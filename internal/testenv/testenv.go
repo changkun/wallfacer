@@ -80,6 +80,16 @@ var goEnvVars = []string{"GOCACHE", "GOMODCACHE", "GOPATH", "GOENV"}
 // test binary's start by at most this long instead of hanging it.
 const goEnvTimeout = 30 * time.Second
 
+// isolatedHomeVar names the isolated home to the processes an isolated test
+// process starts. A test that checks a fatal startup path re-executes the test
+// binary, and that child reaches RunIsolated again through TestMain. Its
+// environment already points into the parent's home, and it leaves through
+// os.Exit, which runs no deferred call: a home it made for itself would stay
+// under TMPDIR for the life of the machine. The variable tells the child the
+// isolation is in place, so it makes nothing and the parent removes the one
+// home when its own run returns.
+const isolatedHomeVar = "WALLFACER_TESTENV_HOME"
+
 // RunIsolated runs the tests in m with HOME, USERPROFILE, XDG_CONFIG_HOME,
 // XDG_DATA_HOME, XDG_CACHE_HOME, AppData and LocalAppData pointed into a fresh
 // temporary directory and with every PATH directory that holds one of
@@ -88,11 +98,17 @@ const goEnvTimeout = 30 * time.Second
 // established. Call it from TestMain:
 //
 //	func TestMain(m *testing.M) { os.Exit(testenv.RunIsolated(m)) }
+//
+// A test binary started by an isolated test process runs its tests in the
+// isolation it inherited: see isolatedHomeVar.
 func RunIsolated(m *testing.M) int {
 	return runIsolated(m.Run, os.Stderr)
 }
 
 func runIsolated(run func() int, stderr io.Writer) int {
+	if inheritsIsolation() {
+		return run()
+	}
 	pinGoEnv(stderr)
 	root, err := os.MkdirTemp("", "wallfacer-test-home-*")
 	if err != nil {
@@ -175,11 +191,34 @@ func holdsAgentCLI(dir string) bool {
 	return false
 }
 
-// isolate points every per-user directory variable into root, then confirms
-// that the standard library resolves the home, config and cache directories
-// inside it.
+// inheritsIsolation reports whether this process was started by an isolated
+// test process and still holds what that process set up: isolatedHomeVar names
+// a directory that exists, the home, config and cache directories resolve
+// inside it, and PATH resolves no agent CLI. Each condition is checked instead
+// of trusting the variable, so a value left in a shell, or a child started
+// with a different HOME or PATH, gets a full isolation of its own.
+func inheritsIsolation() bool {
+	root := os.Getenv(isolatedHomeVar)
+	if root == "" {
+		return false
+	}
+	if info, err := os.Stat(root); err != nil || !info.IsDir() {
+		return false
+	}
+	for _, resolve := range []func() (string, error){os.UserHomeDir, os.UserConfigDir, os.UserCacheDir} {
+		if dir, err := resolve(); err != nil || !Within(dir, root) {
+			return false
+		}
+	}
+	return len(AgentCLIsOnPath()) == 0
+}
+
+// isolate points every per-user directory variable into root, records root in
+// isolatedHomeVar for the processes this one starts, then confirms that the
+// standard library resolves the home, config and cache directories inside it.
 func isolate(root string) error {
 	vars := [][2]string{
+		{isolatedHomeVar, root},
 		{"HOME", root},
 		{"USERPROFILE", root},
 		{"XDG_CONFIG_HOME", filepath.Join(root, ".config")},

@@ -13,12 +13,16 @@ import (
 )
 
 // restoreEnvAfter records every variable runIsolated may change so the test
-// leaves the process environment as it found it.
+// leaves the process environment as it found it. It also clears
+// isolatedHomeVar for the test: TestMain runs this process under RunIsolated,
+// and a test of runIsolated stands for a process started outside any isolated
+// run, which is the one that makes a home of its own.
 func restoreEnvAfter(t *testing.T) {
 	t.Helper()
 	for _, k := range append([]string{"HOME", "USERPROFILE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "AppData", "LocalAppData", "PATH"}, goEnvVars...) {
 		t.Setenv(k, os.Getenv(k))
 	}
+	t.Setenv(isolatedHomeVar, "")
 }
 
 func TestRunIsolatedPointsPerUserLocationsIntoATempDir(t *testing.T) {
@@ -113,5 +117,88 @@ func TestWithin(t *testing.T) {
 		if got := Within(c.path, c.dir); got != c.want {
 			t.Errorf("Within(%q, %q) = %v, want %v", c.path, c.dir, got, c.want)
 		}
+	}
+}
+
+// TestChildProcessThatExitsLeavesNoHomeBehind re-executes the test binary the
+// way a test of a fatal startup path does, with TMPDIR pointed at an empty
+// directory, and has the child leave through os.Exit. The child reaches
+// RunIsolated through TestMain; a home it made for itself would survive the
+// exit, since os.Exit runs no deferred removal.
+func TestChildProcessThatExitsLeavesNoHomeBehind(t *testing.T) {
+	if os.Getenv("WALLFACER_TESTENV_CHILD_EXIT") == "1" {
+		os.Exit(3)
+	}
+	tmp := t.TempDir()
+	cmd := exec.Command(os.Args[0], "-test.run=^TestChildProcessThatExitsLeavesNoHomeBehind$")
+	cmd.Env = append(os.Environ(), "WALLFACER_TESTENV_CHILD_EXIT=1", "TMPDIR="+tmp, "TMP="+tmp, "TEMP="+tmp)
+	out, err := cmd.CombinedOutput()
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) || exitErr.ExitCode() != 3 {
+		t.Fatalf("child: err = %v, want exit status 3; output:\n%s", err, out)
+	}
+	entries, err := os.ReadDir(tmp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		t.Errorf("the child left %s under its TMPDIR", e.Name())
+	}
+}
+
+// TestRunIsolatedInAnIsolatedProcessKeepsTheHome covers the in-process half of
+// the same rule: with the parent's isolation in place, the run sees the
+// parent's home, and returning does not remove it.
+func TestRunIsolatedInAnIsolatedProcessKeepsTheHome(t *testing.T) {
+	outer, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := os.Getenv(isolatedHomeVar); got != outer {
+		t.Fatalf("%s = %q under TestMain, want the isolated home %s", isolatedHomeVar, got, outer)
+	}
+	var inner string
+	var stderr bytes.Buffer
+	code := runIsolated(func() int {
+		inner, _ = os.UserHomeDir()
+		return 5
+	}, &stderr)
+	if code != 5 {
+		t.Errorf("exit code = %d, want the run function's 5", code)
+	}
+	if inner != outer {
+		t.Errorf("home inside the run = %s, want the inherited %s", inner, outer)
+	}
+	if _, err := os.Stat(outer); err != nil {
+		t.Errorf("the inherited home is gone after the run: %v", err)
+	}
+	if stderr.Len() != 0 {
+		t.Errorf("unexpected diagnostics: %s", stderr.String())
+	}
+}
+
+// TestRunIsolatedDoesNotTrustAStaleMarker sets isolatedHomeVar while HOME
+// points somewhere else, as a value exported in a shell would be. The run
+// must get a home of its own, not the directory HOME names.
+func TestRunIsolatedDoesNotTrustAStaleMarker(t *testing.T) {
+	restoreEnvAfter(t)
+	for _, k := range goEnvVars {
+		t.Setenv(k, "preset")
+	}
+	elsewhere := t.TempDir()
+	t.Setenv("HOME", elsewhere)
+	t.Setenv("USERPROFILE", elsewhere)
+	t.Setenv(isolatedHomeVar, t.TempDir())
+	var home string
+	var stderr bytes.Buffer
+	runIsolated(func() int {
+		home, _ = os.UserHomeDir()
+		return 0
+	}, &stderr)
+	if home == "" || home == elsewhere {
+		t.Errorf("home inside the run = %q, want a fresh isolated home, not the one HOME named", home)
+	}
+	if _, err := os.Stat(home); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("isolated home %s still exists after the run: %v", home, err)
 	}
 }

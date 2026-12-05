@@ -32,14 +32,16 @@ func TestCheckRunArgs(t *testing.T) {
 
 // TestRunServer_RefusesFolderArguments runs `wallfacer run /a /b` in a child
 // process and checks it exits with status 2 and the refusal on stderr before
-// starting anything.
+// starting anything. The parent makes the configuration directory and passes
+// its path: the child leaves through os.Exit, which runs no test cleanup, so
+// a t.TempDir of the child's own would stay under TMPDIR.
 func TestRunServer_RefusesFolderArguments(t *testing.T) {
-	if os.Getenv("WALLFACER_TEST_RUN_FOLDER_ARGS") == "1" {
-		RunServer(t.TempDir(), []string{"/repos/api", "/repos/web"}, nil)
+	if dir := os.Getenv("WALLFACER_TEST_RUN_FOLDER_ARGS"); dir != "" {
+		RunServer(dir, []string{"/repos/api", "/repos/web"}, nil)
 		return
 	}
 	cmd := exec.Command(os.Args[0], "-test.run=^TestRunServer_RefusesFolderArguments$")
-	cmd.Env = append(os.Environ(), "WALLFACER_TEST_RUN_FOLDER_ARGS=1")
+	cmd.Env = append(os.Environ(), "WALLFACER_TEST_RUN_FOLDER_ARGS="+t.TempDir())
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	err := cmd.Run()
