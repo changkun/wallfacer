@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package runner orchestrates host-process AI agent execution for tasks.
 //
 // It manages the complete task lifecycle: worktree setup, launching the

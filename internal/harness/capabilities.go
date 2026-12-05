@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 package harness
 
 // Permission scopes what a harness is allowed to do within the cwd.

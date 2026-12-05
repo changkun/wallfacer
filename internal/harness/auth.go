@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 package harness
 
 // AuthConfig is the flat credentials bundle passed to every harness's

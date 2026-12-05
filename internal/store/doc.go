@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package store provides the in-memory task database backed by per-task directory
 // persistence with event sourcing.
 //

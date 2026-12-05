@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package handler implements all HTTP API route handlers for the wallfacer
 // task board server.
 //

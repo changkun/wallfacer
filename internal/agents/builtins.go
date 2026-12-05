@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 package agents
 
 // BuiltinAgents is the table of built-in sub-agent roles: the only roles

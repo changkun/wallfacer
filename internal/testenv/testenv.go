@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package testenv runs a package's tests with the per-user directories pointed
 // at a fresh temporary directory and the coding-agent CLIs hidden from PATH, so
 // tests never touch the user's real sign-in or configuration and never launch

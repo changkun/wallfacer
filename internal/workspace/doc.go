@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package workspace manages workspace lifecycle, scoped store switching, and
 // change subscriptions.
 //

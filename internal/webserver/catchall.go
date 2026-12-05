@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package webserver holds the catch-all routes the console server mounts behind its API and SPA routes.
 package webserver
 

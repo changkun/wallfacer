@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package constants provides consolidated tunable system parameters used
 // throughout wallfacer.
 //

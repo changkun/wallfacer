@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Tests for payload pruning: pruneTaskPayload, saveTask disk-only truncation,
 // and the loadAll load-time migration path.
 package store

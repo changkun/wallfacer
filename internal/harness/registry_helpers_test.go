@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 package harness
 
 // snapshotForTest returns a copy of the current registry and replaces it

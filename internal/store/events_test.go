@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Tests for events.go: InsertEvent, GetEvents, ComputeSpans, and event persistence/reload.
 package store
 

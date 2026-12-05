@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package sse writes Server-Sent Events to an http.ResponseWriter.
 //
 // The package handles the small but repetitive boilerplate every SSE

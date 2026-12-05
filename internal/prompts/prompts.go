@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package prompts renders the agent prompt strings used throughout wallfacer.
 // Templates live alongside this file as *.tmpl files and are embedded into the
 // binary at compile time via go:embed.

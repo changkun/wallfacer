@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 package handler
 
 // Tests that verify workspace isolation: task list endpoints and the SSE

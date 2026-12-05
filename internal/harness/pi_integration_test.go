@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 //go:build pi_integration
 
 // This live integration test is gated behind the pi_integration build tag

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package prompts provides template-based rendering for all agent system
 // prompts, and derives the storage keys that name a workspace's data directory.
 //

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 package agents
 
 // Role is a descriptor for one built-in sub-agent role: what it is, what it

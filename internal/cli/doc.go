@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package cli implements all wallfacer CLI subcommands: run (start server),
 // status (print board state), and doctor (check prerequisites).
 //

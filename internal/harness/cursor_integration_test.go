@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 //go:build cursor_integration
 
 // This live integration test is gated behind the cursor_integration build

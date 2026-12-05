@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 package agents
 
 // Oversight is the descriptor for the oversight-summary sub-agent.

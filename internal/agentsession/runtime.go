@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package agentsession manages the agent session lifecycle. The runtime runs
 // the chat agent as a host process scoped to the workspace, letting it
 // read the full workspace and write to specs/. It delegates launches to
