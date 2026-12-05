@@ -218,6 +218,11 @@ committed: the commit log already holds that.
 
 - Built with Go 1.27.2 and golang.org/x/net v0.60.0, which fix GO-2026-6611, GO-2026-6612, GO-2026-6613 and GO-2026-6617.
 
+- Built with Go 1.27.4 and OpenTelemetry 1.47.0, which fix two flaws this
+  code can reach: GO-2026-6859, a crash of the HTTP server when a request
+  body's size limit races with its headers, and GO-2026-6974, a way past the
+  length limit on telemetry attribute values.
+
 - An agent no longer inherits Wallfacer's own `WALLFACER_*` settings from the
   server's environment or from `~/.wallfacer/.env`, among them
   `WALLFACER_SERVER_API_KEY`, the key to the board's API, so the commands an
