@@ -39,7 +39,7 @@ type Workspace struct {
 	// workspace only. A value of 0 means "unlimited"; negative values are
 	// normalized to nil (inherit the env-file default). Pointer so that an
 	// absent field in on-disk JSON deserializes to nil rather than 0.
-	MaxParallel *int `json:"max_parallel,omitempty"`
+	MaxParallel *int `json:"max_parallel,omitzero"`
 
 	// Dormant marks a workspace whose DataKey addresses real task history but
 	// whose folder the owner has yet to choose. Two kinds of record are
@@ -47,7 +47,7 @@ type Workspace struct {
 	// migration (Folders empty or best-effort recovered), and a record that
 	// names several folders (see LoadGroups). Re-pointing the workspace to one
 	// folder (Manager.UpdateFolders) clears the flag and its tasks reappear.
-	Dormant bool `json:"dormant,omitempty"`
+	Dormant bool `json:"dormant,omitzero"`
 
 	// CreatedAt/UpdatedAt are RFC3339 timestamps for bookkeeping. Empty on
 	// legacy records.

@@ -102,7 +102,7 @@ type threadSummary struct {
 	Created  string `json:"created"`
 	Updated  string `json:"updated"`
 	Archived bool   `json:"archived"`
-	Active   bool   `json:"active,omitempty"`
+	Active   bool   `json:"active,omitzero"`
 	Mode     string `json:"mode"`              // "spec" or "task"
 	TaskID   string `json:"task_id,omitempty"` // set when Mode == "task"
 }

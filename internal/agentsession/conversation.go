@@ -33,7 +33,7 @@ type Message struct {
 	// `Plan-Round: N` trailer and a `<primary-path>(plan): …` subject.
 	// Zero means the round wrote nothing to specs/ (or the message is
 	// from a user). Undo affordances key off this field.
-	PlanRound int `json:"plan_round,omitempty"`
+	PlanRound int `json:"plan_round,omitzero"`
 }
 
 // ResumeInfo tracks the active Claude Code session for --resume.

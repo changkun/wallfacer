@@ -70,12 +70,12 @@ type codexEventLine struct {
 	SessionID    string          `json:"session_id,omitempty"`
 	ThreadID     string          `json:"thread_id,omitempty"`
 	StopReason   string          `json:"stop_reason,omitempty"`
-	TotalCostUSD *float64        `json:"total_cost_usd,omitempty"`
-	Usage        *codexUsageLine `json:"usage,omitempty"`
+	TotalCostUSD *float64        `json:"total_cost_usd,omitzero"`
+	Usage        *codexUsageLine `json:"usage,omitzero"`
 	Result       string          `json:"result,omitempty"`
-	IsError      bool            `json:"is_error,omitempty"`
+	IsError      bool            `json:"is_error,omitzero"`
 	Subtype      string          `json:"subtype,omitempty"`
-	Item         json.RawMessage `json:"item,omitempty"`
+	Item         json.RawMessage `json:"item,omitzero"`
 }
 
 // codexItem is the nested object on an item.* event. Codex's exec --json

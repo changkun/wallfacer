@@ -27,11 +27,11 @@ type SessionMeta struct {
 	Name     string    `json:"name"`
 	Created  time.Time `json:"created"`
 	Updated  time.Time `json:"updated"`
-	Archived bool      `json:"archived,omitempty"`
+	Archived bool      `json:"archived,omitzero"`
 	// AutoArchivedByTaskLifecycle is true when the thread was archived
 	// automatically because its pinned task left the backlog/waiting state.
 	// Cleared when the thread is manually unarchived.
-	AutoArchivedByTaskLifecycle bool `json:"auto_archived_by_task_lifecycle,omitempty"`
+	AutoArchivedByTaskLifecycle bool `json:"auto_archived_by_task_lifecycle,omitzero"`
 }
 
 // threadManifest is the on-disk shape of threads.json.

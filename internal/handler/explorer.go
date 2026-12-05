@@ -49,7 +49,7 @@ const explorerFilePollInterval = 3 * time.Second
 type explorerEntry struct {
 	Name     string    `json:"name"`
 	Type     string    `json:"type"`
-	Size     int64     `json:"size,omitempty"`
+	Size     int64     `json:"size,omitzero"`
 	Modified time.Time `json:"modified"`
 }
 

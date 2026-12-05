@@ -40,7 +40,7 @@ type workspaceDTO struct {
 	Folders     []string `json:"folders"`
 	Dormant     bool     `json:"dormant"`
 	Active      bool     `json:"active"`
-	MaxParallel *int     `json:"max_parallel,omitempty"`
+	MaxParallel *int     `json:"max_parallel,omitzero"`
 }
 
 func (h *Handler) workspaceDTO(ws workspace.Workspace) workspaceDTO {

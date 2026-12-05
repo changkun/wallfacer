@@ -53,7 +53,7 @@ type claudeResultLine struct {
 	Subtype      string       `json:"subtype"`
 	IsError      bool         `json:"is_error"`
 	TotalCostUSD float64      `json:"total_cost_usd"`
-	Usage        *claudeUsage `json:"usage,omitempty"`
+	Usage        *claudeUsage `json:"usage,omitzero"`
 }
 
 type claudeUsage struct {

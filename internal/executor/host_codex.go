@@ -162,14 +162,14 @@ type codexEvent struct {
 	Type         string   `json:"type"`
 	SessionID    string   `json:"session_id,omitempty"`
 	StopReason   string   `json:"stop_reason,omitempty"`
-	TotalCostUSD *float64 `json:"total_cost_usd,omitempty"`
+	TotalCostUSD *float64 `json:"total_cost_usd,omitzero"`
 	Usage        *struct {
 		InputTokens              int `json:"input_tokens"`
 		OutputTokens             int `json:"output_tokens"`
 		CacheReadInputTokens     int `json:"cache_read_input_tokens"`
 		CachedInputTokens        int `json:"cached_input_tokens"`
 		CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
-	} `json:"usage,omitempty"`
+	} `json:"usage,omitzero"`
 }
 
 // teeCodexAndAppendResult forwards each codex stdout line to `out` while

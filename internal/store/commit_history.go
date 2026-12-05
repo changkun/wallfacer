@@ -25,7 +25,7 @@ type TaskCommit struct {
 	Attempt        int       `json:"attempt"`
 	Turn           int       `json:"turn"`
 	Patch          string    `json:"patch"`
-	PatchTruncated bool      `json:"patch_truncated,omitempty"`
+	PatchTruncated bool      `json:"patch_truncated,omitzero"`
 }
 
 // CurrentAttempt returns the task's execution attempt independently of the

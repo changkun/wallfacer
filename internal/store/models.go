@@ -238,29 +238,29 @@ type Task struct {
 	PromptHistory []string      `json:"prompt_history,omitempty"`
 	RetryHistory  []RetryRecord `json:"retry_history,omitempty"`
 	// ExecutionAttempt survives pruning of older retry records. Zero uses the legacy history length.
-	ExecutionAttempt  int                            `json:"execution_attempt,omitempty"`
+	ExecutionAttempt  int                            `json:"execution_attempt,omitzero"`
 	RefineSessions    []RefinementSession            `json:"refine_sessions,omitempty"`
-	CurrentRefinement *RefinementJob                 `json:"current_refinement,omitempty"`
+	CurrentRefinement *RefinementJob                 `json:"current_refinement,omitzero"`
 	Status            TaskStatus                     `json:"status"`
-	Archived          bool                           `json:"archived,omitempty"`
+	Archived          bool                           `json:"archived,omitzero"`
 	SessionID         *string                        `json:"session_id"`
-	FreshStart        bool                           `json:"fresh_start,omitempty"`
+	FreshStart        bool                           `json:"fresh_start,omitzero"`
 	Result            *string                        `json:"result"`
 	StopReason        *string                        `json:"stop_reason"`
 	Turns             int                            `json:"turns"`
 	Timeout           int                            `json:"timeout"`
-	MaxCostUSD        float64                        `json:"max_cost_usd,omitempty"`     // 0 = unlimited
-	MaxInputTokens    int                            `json:"max_input_tokens,omitempty"` // 0 = unlimited; counts input+cache_read+cache_creation
+	MaxCostUSD        float64                        `json:"max_cost_usd,omitzero"`     // 0 = unlimited
+	MaxInputTokens    int                            `json:"max_input_tokens,omitzero"` // 0 = unlimited; counts input+cache_read+cache_creation
 	Usage             TaskUsage                      `json:"usage"`
 	Sandbox           harness.ID                     `json:"sandbox,omitempty"`
 	SandboxByActivity map[SandboxActivity]harness.ID `json:"sandbox_by_activity,omitempty"`
 	// UsageBreakdown tracks token/cost per sub-agent activity.
 	UsageBreakdown map[SandboxActivity]TaskUsage `json:"usage_breakdown,omitempty"`
 	// Environment records the runtime environment captured at the start of execution.
-	Environment *ExecutionEnvironment `json:"environment,omitempty"`
+	Environment *ExecutionEnvironment `json:"environment,omitzero"`
 	Position    int                   `json:"position"`
 	CreatedAt   time.Time             `json:"created_at"`
-	StartedAt   *time.Time            `json:"started_at,omitempty"`
+	StartedAt   *time.Time            `json:"started_at,omitzero"`
 	UpdatedAt   time.Time             `json:"updated_at"`
 
 	// Worktree isolation fields (populated when task moves to in_progress).
@@ -271,7 +271,7 @@ type Task struct {
 	SnapshotDiffs    map[string]string `json:"snapshot_diffs,omitempty"`     // repoPath → diff text (non-git workspaces only)
 	CommitMessage    string            `json:"commit_message,omitempty"`     // generated commit message from the commit pipeline
 	Model            string            `json:"model,omitempty"`              // deprecated: retained for migration compatibility
-	ModelOverride    *string           `json:"model_override,omitempty"`     // per-task model override; nil means use global default
+	ModelOverride    *string           `json:"model_override,omitzero"`      // per-task model override; nil means use global default
 
 	// Kind identifies the execution mode (e.g. TaskKindTask, TaskKindPlanning).
 	// Empty string and "task" are equivalent: a standard implementation task.

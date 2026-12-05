@@ -202,7 +202,7 @@ func (f taskCreateFields) apply(opts *store.TaskCreateOptions) {
 func (h *Handler) CreateTask(w http.ResponseWriter, r *http.Request) {
 	req, ok := httpjson.DecodeBody[struct {
 		taskCreateFields
-		Sandbox           *harness.ID                          `json:"sandbox,omitempty"`
+		Sandbox           *harness.ID                          `json:"sandbox,omitzero"`
 		SandboxByActivity map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity,omitempty"`
 	}](w, r)
 	if !ok {

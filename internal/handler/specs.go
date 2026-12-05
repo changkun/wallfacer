@@ -73,7 +73,7 @@ type specGroup struct {
 	Label     string                   `json:"label"`     // display label (folder basename)
 	Nodes     []spec.NodeResponse      `json:"nodes"`
 	Progress  map[string]spec.Progress `json:"progress"`
-	Index     *spec.Index              `json:"index,omitempty"`
+	Index     *spec.Index              `json:"index,omitzero"`
 }
 
 // groupedTreeResponse is the spec-navigation payload: one group per workspace

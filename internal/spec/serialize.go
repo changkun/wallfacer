@@ -14,7 +14,7 @@ type TreeResponse struct {
 	// frontmatter, no lifecycle, and no dependency edges — it's a
 	// plain-markdown index surface that the explorer pins above
 	// the regular spec tree.
-	Index *Index `json:"index,omitempty"`
+	Index *Index `json:"index,omitzero"`
 }
 
 // NodeResponse represents a single spec node in the API response.
