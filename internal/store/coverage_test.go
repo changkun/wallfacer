@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -1235,7 +1236,7 @@ func TestStartRefinementJobIfIdle_RecentRunnerCompletion(t *testing.T) {
 	// The task's UpdatedAt is just now, so it's within the recent-complete window.
 	newJob := &RefinementJob{ID: "new", Status: RefinementJobStatusRunning}
 	err := s.StartRefinementJobIfIdle(bg(), task.ID, newJob)
-	if err != ErrRefinementAlreadyRunning {
+	if !errors.Is(err, ErrRefinementAlreadyRunning) {
 		t.Errorf("expected ErrRefinementAlreadyRunning for recent runner completion, got %v", err)
 	}
 }
@@ -1282,7 +1283,7 @@ func TestStartRefinementJobIfIdle_FailedRunnerRecent(t *testing.T) {
 
 	newJob := &RefinementJob{ID: "new", Status: RefinementJobStatusRunning}
 	err := s.StartRefinementJobIfIdle(bg(), task.ID, newJob)
-	if err != ErrRefinementAlreadyRunning {
+	if !errors.Is(err, ErrRefinementAlreadyRunning) {
 		t.Errorf("expected ErrRefinementAlreadyRunning for recent failed runner job, got %v", err)
 	}
 }

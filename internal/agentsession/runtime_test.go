@@ -2,6 +2,7 @@ package agentsession
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -250,7 +251,7 @@ func TestRuntimeStartLiveLog_SealsPrevious(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	_, err := r.ReadChunk(ctx)
-	if err != io.EOF {
+	if !errors.Is(err, io.EOF) {
 		t.Fatalf("reader of first live log: err = %v, want io.EOF (it hung instead of being sealed)", err)
 	}
 	p.CloseLiveLog()

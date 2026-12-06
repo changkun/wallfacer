@@ -189,7 +189,7 @@ func checkHostBackend(vals map[string]string) int {
 func resolveHostBinary(explicit, name string) (string, error) {
 	if explicit != "" {
 		if _, err := os.Stat(explicit); err != nil {
-			return "", fmt.Errorf("%s binary not found at %q: %v", name, explicit, err)
+			return "", fmt.Errorf("%s binary not found at %q: %w", name, explicit, err)
 		}
 		return explicit, nil
 	}

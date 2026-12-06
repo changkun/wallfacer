@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"io"
 	"sync"
 	"testing"
@@ -44,7 +45,7 @@ func TestLiveLogWriteAndRead(t *testing.T) {
 	// Close and expect EOF.
 	ll.Close()
 	_, err = r.ReadChunk(ctx)
-	if err != io.EOF {
+	if !errors.Is(err, io.EOF) {
 		t.Fatalf("got err=%v, want io.EOF", err)
 	}
 }
@@ -80,7 +81,7 @@ func TestLiveLogContextCancellation(t *testing.T) {
 }
 
 func isContextErr(err error) bool {
-	return err == context.Canceled || err == context.DeadlineExceeded
+	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 }
 
 func TestLiveLogConcurrentWriteAndRead(t *testing.T) {
@@ -101,7 +102,7 @@ func TestLiveLogConcurrentWriteAndRead(t *testing.T) {
 	for {
 		chunk, err := r.ReadChunk(ctx)
 		got = append(got, chunk...)
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {

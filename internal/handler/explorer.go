@@ -374,7 +374,7 @@ func (h *Handler) ExplorerReadFile(w http.ResponseWriter, r *http.Request) {
 	// Read first 8192 bytes to detect binary content.
 	head := make([]byte, 8192)
 	n, err := f.Read(head)
-	if err != nil && err != io.EOF {
+	if err != nil && !errors.Is(err, io.EOF) {
 		http.Error(w, "failed to read file", http.StatusInternalServerError)
 		return
 	}
