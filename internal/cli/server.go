@@ -280,10 +280,13 @@ func initServer(configDir string, cfg ServerConfig, vueDist fs.FS) *ServerCompon
 	if err != nil {
 		logger.Fatal("listen", "error", err)
 	}
-	ln, err := net.Listen("tcp", cfg.Addr)
+	// The context bounds the address lookup alone; the listener it returns
+	// lives until Shutdown closes it.
+	var lc net.ListenConfig
+	ln, err := lc.Listen(ctx, "tcp", cfg.Addr)
 	if err != nil {
 		logger.Main.Warn("requested address unavailable, finding free port", "addr", cfg.Addr, "error", err)
-		ln, err = net.Listen("tcp", net.JoinHostPort(host, "0"))
+		ln, err = lc.Listen(ctx, "tcp", net.JoinHostPort(host, "0"))
 		if err != nil {
 			logger.Fatal("listen", "error", err)
 		}
@@ -371,7 +374,7 @@ func RunServer(configDir string, args []string, vueDist fs.FS) {
 			logger.Main.Warn("open browser skipped; open the board's address manually", "error", err)
 		} else {
 			go func() {
-				if err := openBrowser(url); err != nil {
+				if err := openBrowser(sc.Ctx, url); err != nil {
 					logger.Main.Warn("open browser failed; open the address manually", "url", url, "error", err)
 				}
 			}()

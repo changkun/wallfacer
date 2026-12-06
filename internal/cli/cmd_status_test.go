@@ -122,7 +122,7 @@ func TestFetchTasks(t *testing.T) {
 		}))
 		defer ts.Close()
 
-		tasks, err := fetchTasks(ts.URL, "")
+		tasks, err := fetchTasks(t.Context(), ts.URL, "")
 		if err != nil {
 			t.Fatalf("fetchTasks failed: %v", err)
 		}
@@ -141,7 +141,7 @@ func TestFetchTasks(t *testing.T) {
 		}))
 		defer ts.Close()
 
-		if _, err := fetchTasks(ts.URL, ""); err == nil {
+		if _, err := fetchTasks(t.Context(), ts.URL, ""); err == nil {
 			t.Fatal("expected error for invalid JSON")
 		}
 	})
@@ -212,10 +212,10 @@ func TestFetchTasks_SendsBearer(t *testing.T) {
 		_, _ = w.Write([]byte(`[]`))
 	}))
 	defer ts.Close()
-	if _, err := fetchTasks(ts.URL, "k-123"); err != nil {
+	if _, err := fetchTasks(t.Context(), ts.URL, "k-123"); err != nil {
 		t.Fatalf("fetchTasks with key: %v", err)
 	}
-	if _, err := fetchTasks(ts.URL, ""); err == nil {
+	if _, err := fetchTasks(t.Context(), ts.URL, ""); err == nil {
 		t.Fatal("fetchTasks without key decoded a 401 body as success")
 	}
 }
@@ -239,7 +239,7 @@ func TestFetchTasks_ReadBodyError(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	_, err := fetchTasks(ts.URL, "")
+	_, err := fetchTasks(t.Context(), ts.URL, "")
 	if err == nil {
 		t.Fatal("expected error when body read fails or JSON is truncated")
 	}
@@ -248,7 +248,7 @@ func TestFetchTasks_ReadBodyError(t *testing.T) {
 // TestFetchTasks_ServerDown verifies that fetchTasks returns an error when
 // the server is unreachable.
 func TestFetchTasks_ServerDown(t *testing.T) {
-	_, err := fetchTasks("http://127.0.0.1:1", "")
+	_, err := fetchTasks(t.Context(), "http://127.0.0.1:1", "")
 	if err == nil {
 		t.Fatal("expected error for unreachable server")
 	}

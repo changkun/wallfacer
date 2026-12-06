@@ -5,6 +5,7 @@ package cli
 
 import (
 	"cmp"
+	"context"
 	"encoding/json/v2"
 	"flag"
 	"fmt"
@@ -102,8 +103,8 @@ func truncate(s string, n int) string {
 // apiGet issues GET addr+path with the server API key as Bearer when one is
 // known. A local instance always has a key (generated at startup when none is
 // configured), so an unauthenticated GET would 401.
-func apiGet(addr, path, key string) (*http.Response, error) {
-	req, err := http.NewRequest(http.MethodGet, addr+path, nil)
+func apiGet(ctx context.Context, addr, path, key string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, addr+path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -119,8 +120,8 @@ func apiGet(addr, path, key string) (*http.Response, error) {
 var statusClient = &http.Client{Transport: http.DefaultTransport}
 
 // fetchTasks calls GET /api/tasks and returns the decoded slice.
-func fetchTasks(addr, key string) ([]taskSummary, error) {
-	resp, err := apiGet(addr, "/api/tasks?include_archived=false", key)
+func fetchTasks(ctx context.Context, addr, key string) ([]taskSummary, error) {
+	resp, err := apiGet(ctx, addr, "/api/tasks?include_archived=false", key)
 	if err != nil {
 		return nil, err
 	}
@@ -196,9 +197,11 @@ func RunStatus(configDir string, args []string) {
 
 	serverAddr := strings.TrimRight(*addr, "/")
 	apiKey := readServerAPIKey(configDir)
+	// The command's own root: Ctrl-C ends the process, so nothing cancels it.
+	ctx := context.Background()
 
 	if *jsonOut {
-		resp, err := apiGet(serverAddr, "/api/tasks?include_archived=false", apiKey)
+		resp, err := apiGet(ctx, serverAddr, "/api/tasks?include_archived=false", apiKey)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "wallfacer: server not reachable at %s\n", serverAddr)
 			os.Exit(1)
@@ -215,7 +218,7 @@ func RunStatus(configDir string, args []string) {
 	}
 
 	render := func() bool {
-		tasks, err := fetchTasks(serverAddr, apiKey)
+		tasks, err := fetchTasks(ctx, serverAddr, apiKey)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "wallfacer: server not reachable at %s\n", serverAddr)
 			return false

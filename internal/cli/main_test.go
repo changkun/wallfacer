@@ -132,7 +132,7 @@ func TestOpenBrowser_InvokesPlatformCommand(t *testing.T) {
 	}
 	t.Setenv("PATH", strings.Join([]string{root, os.Getenv("PATH")}, string(os.PathListSeparator)))
 
-	if err := openBrowser("http://localhost"); err != nil {
+	if err := openBrowser(t.Context(), "http://localhost"); err != nil {
 		t.Fatalf("openBrowser: %v", err)
 	}
 
@@ -151,7 +151,7 @@ func TestOpenBrowser_ReportsMissingLauncher(t *testing.T) {
 	browserLauncher(t)
 	t.Setenv("PATH", t.TempDir())
 
-	if err := openBrowser("http://localhost"); err == nil {
+	if err := openBrowser(t.Context(), "http://localhost"); err == nil {
 		t.Fatal("openBrowser with no launcher on PATH returned nil, want an error")
 	}
 }

@@ -5,6 +5,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -89,19 +90,19 @@ func isWSL() bool {
 // Windows host browser opens. The launcher (open, xdg-open, start) hands the
 // URL to the browser and exits; waiting for it reaps the process and reports
 // a missing or failing launcher. On a platform with no launcher it does
-// nothing and returns nil.
-func openBrowser(url string) error {
+// nothing and returns nil. Cancelling ctx stops a launcher that has not exited.
+func openBrowser(ctx context.Context, url string) error {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
-		cmd = exec.Command("open", url)
+		cmd = exec.CommandContext(ctx, "open", url)
 	case "windows":
-		cmd = exec.Command("cmd", "/c", "start", url)
+		cmd = exec.CommandContext(ctx, "cmd", "/c", "start", url)
 	case "linux":
 		if isWSL() {
-			cmd = exec.Command("cmd.exe", "/c", "start", url)
+			cmd = exec.CommandContext(ctx, "cmd.exe", "/c", "start", url)
 		} else {
-			cmd = exec.Command("xdg-open", url)
+			cmd = exec.CommandContext(ctx, "xdg-open", url)
 		}
 	default:
 		return nil
