@@ -1204,7 +1204,7 @@ func TestSaveTurnOutput_StderrTruncationCoverage(t *testing.T) {
 			largeStderr[i] = 'e'
 		}
 	}
-	if err := s.SaveTurnOutput(task.ID, 1, []byte("ok"), largeStderr); err != nil {
+	if err := s.SaveTurnOutput(bg(), task.ID, 1, []byte("ok"), largeStderr); err != nil {
 		t.Fatalf("SaveTurnOutput: %v", err)
 	}
 	got, _ := s.GetTask(bg(), task.ID)

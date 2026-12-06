@@ -87,7 +87,9 @@ func (s *Store) truncateTurnData(data []byte) ([]byte, int) {
 }
 
 // SaveTurnOutput persists raw stdout/stderr for a given turn via the backend.
-func (s *Store) SaveTurnOutput(taskID uuid.UUID, turn int, stdout, stderr []byte) error {
+// ctx is the context of the truncation mark it records on the task when an
+// output is over the per-turn budget.
+func (s *Store) SaveTurnOutput(ctx context.Context, taskID uuid.UUID, turn int, stdout, stderr []byte) error {
 	truncated := false
 
 	// Apply the server-side per-turn stdout size budget.
@@ -119,7 +121,7 @@ func (s *Store) SaveTurnOutput(taskID uuid.UUID, turn int, stdout, stderr []byte
 	}
 
 	if truncated {
-		if err := s.MarkTurnTruncated(context.Background(), taskID, turn); err != nil {
+		if err := s.MarkTurnTruncated(ctx, taskID, turn); err != nil {
 			logger.Store.Warn("failed to mark turn truncated",
 				"task", taskID, "turn", turn, "error", err)
 		}

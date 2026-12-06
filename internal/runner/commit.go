@@ -71,7 +71,10 @@ func (r *Runner) commit(
 	worktreePaths map[string]string,
 	branchName string,
 ) error {
-	bgCtx := r.shutdownCtx
+	// bgCtx carries what the pipeline records about itself: events, hashes,
+	// diffs. It keeps ctx's values and drops its deadline, so a phase that
+	// ran out of time still gets its failure recorded.
+	bgCtx := context.WithoutCancel(ctx)
 	logger.Runner.Info("auto-commit", "task", taskID, "session", sessionID)
 
 	// Phase 1: stage and commit all uncommitted changes on the host.
@@ -251,7 +254,7 @@ func (r *Runner) hostStageAndCommit(ctx context.Context, taskID uuid.UUID, workt
 	}
 
 	// Persist the commit message so it can be displayed in the UI.
-	if saveErr := r.taskStore(taskID).UpdateTaskCommitMessage(r.shutdownCtx, taskID, msg); saveErr != nil {
+	if saveErr := r.taskStore(taskID).UpdateTaskCommitMessage(context.WithoutCancel(ctx), taskID, msg); saveErr != nil {
 		logger.Runner.Warn("save commit message", "task", taskID, "error", saveErr)
 	}
 
@@ -476,7 +479,7 @@ func looksLikePreamble(line string) bool {
 // ctx is the caller-supplied task context; a 90-second sub-deadline is derived
 // from it so that task cancellation or timeout propagates into the container.
 func (r *Runner) generateCommitMessage(ctx context.Context, taskID uuid.UUID, prompt, diffStat, recentLog string) (string, error) {
-	task, err := r.taskStore(taskID).GetTask(r.shutdownCtx, taskID)
+	task, err := r.taskStore(taskID).GetTask(ctx, taskID)
 	if err != nil {
 		logger.Runner.Warn("generate commit message: get task", "task", taskID, "error", err)
 	}
@@ -515,7 +518,8 @@ func (r *Runner) rebaseAndMerge(
 	branchName string,
 	sessionID string,
 ) (commitHashes, baseHashes, snapshotDiffs map[string]string, err error) {
-	bgCtx := r.shutdownCtx
+	// The event record outlives ctx's deadline; see commit.
+	bgCtx := context.WithoutCancel(ctx)
 	commitHashes = make(map[string]string)
 	baseHashes = make(map[string]string)
 	snapshotDiffs = make(map[string]string)
@@ -701,13 +705,15 @@ func (r *Runner) resolveConflicts(
 	maxAttempts int,
 ) error {
 	repoName := filepath.Base(repoPath)
+	// The event record outlives ctx's deadline; see commit.
+	bgCtx := context.WithoutCancel(ctx)
 
 	prompt := prompts.ConflictResolution(prompts.ConflictData{
 		WorktreePath:  worktreePath,
 		DefaultBranch: defBranch,
 	})
 
-	_ = r.taskStore(taskID).InsertEvent(r.shutdownCtx, taskID, store.EventTypeSystem, map[string]any{
+	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]any{
 
 		"phase":        "conflict_resolver",
 		"status":       "started",
@@ -723,7 +729,7 @@ func (r *Runner) resolveConflicts(
 
 	output, rawStdout, rawStderr, err := r.runContainer(ctx, taskID, prompt, sessionID, override, "", "", activityCommitMessage)
 
-	task, getErr := r.taskStore(taskID).GetTask(r.shutdownCtx, taskID)
+	task, getErr := r.taskStore(taskID).GetTask(bgCtx, taskID)
 	if getErr != nil {
 		logger.Runner.Warn("resolveConflictWithContainer: GetTask failed", "task", taskID, "error", getErr)
 	}
@@ -731,7 +737,7 @@ func (r *Runner) resolveConflicts(
 	if task != nil {
 		turns = task.Turns + 1
 	}
-	_ = r.taskStore(taskID).SaveTurnOutput(taskID, turns, rawStdout, rawStderr)
+	_ = r.taskStore(taskID).SaveTurnOutput(bgCtx, taskID, turns, rawStdout, rawStderr)
 
 	if len(rawStderr) > 0 {
 		stderrFile := fmt.Sprintf("turn-%04d.stderr.txt", turns)
@@ -744,7 +750,7 @@ func (r *Runner) resolveConflicts(
 	}
 
 	if err != nil {
-		_ = r.taskStore(taskID).InsertEvent(r.shutdownCtx, taskID, store.EventTypeError, map[string]any{
+		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]any{
 
 			"phase":        "conflict_resolver",
 			"status":       "failed",
@@ -757,7 +763,7 @@ func (r *Runner) resolveConflicts(
 		return fmt.Errorf("conflict resolver container: %w", err)
 	}
 	if output.IsError {
-		_ = r.taskStore(taskID).InsertEvent(r.shutdownCtx, taskID, store.EventTypeError, map[string]any{
+		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]any{
 
 			"phase":        "conflict_resolver",
 			"status":       "failed",
@@ -770,7 +776,7 @@ func (r *Runner) resolveConflicts(
 		return fmt.Errorf("conflict resolver reported error: %s", truncate(output.Result, 300))
 	}
 
-	_ = r.taskStore(taskID).InsertEvent(r.shutdownCtx, taskID, store.EventTypeSystem, map[string]any{
+	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]any{
 
 		"phase":        "conflict_resolver",
 		"status":       "succeeded",
