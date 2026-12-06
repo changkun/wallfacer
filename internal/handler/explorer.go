@@ -253,7 +253,7 @@ const maxExpandedDirs = 256
 // currently-visible workspace, de-duplicated and capped at maxExpandedDirs.
 // Paths that escape every visible workspace (or no longer exist) are dropped;
 // their parent root or expanded ancestor still catches structural changes.
-func (h *Handler) validatedExpandedDirs(ctx context.Context, raw string) []string {
+func (h *Handler) validatedExpandedDirs(_ context.Context, raw string) []string {
 	if raw == "" {
 		return nil
 	}

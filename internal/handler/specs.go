@@ -36,7 +36,7 @@ import (
 // single TreeResponse and attaches the roadmap index (specs/README.md
 // from the first workspace that has one). Shared by GetSpecTree and
 // the SSE SpecTreeStream so both surfaces emit the same shape.
-func (h *Handler) collectSpecTree(ctx context.Context) spec.TreeResponse {
+func (h *Handler) collectSpecTree(_ context.Context) spec.TreeResponse {
 	workspaces := h.currentWorkspaces()
 
 	var allNodes []spec.NodeResponse
@@ -87,7 +87,7 @@ type groupedTreeResponse struct {
 // folder so the navigation can show each folder's specs separately. A folder is
 // included when it has either spec nodes or a roadmap README. Shared by
 // GetSpecTree and SpecTreeStream.
-func (h *Handler) collectGroupedSpecTree(ctx context.Context) groupedTreeResponse {
+func (h *Handler) collectGroupedSpecTree(_ context.Context) groupedTreeResponse {
 	workspaces := h.currentWorkspaces()
 	groups := make([]specGroup, 0, len(workspaces))
 	for _, ws := range workspaces {

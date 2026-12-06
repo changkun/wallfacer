@@ -1240,14 +1240,14 @@ func TestTaskPromptsEndpoint_TitleTruncatesAtRuneBudget(t *testing.T) {
 
 // symlinkedWorkspace returns a workspace path that is a symlink to a real
 // directory, the shape macOS gives every t.TempDir under /tmp.
-func symlinkedWorkspace(t *testing.T) (link, real string) {
+func symlinkedWorkspace(t *testing.T) (link, target string) {
 	t.Helper()
-	real = t.TempDir()
+	target = t.TempDir()
 	link = filepath.Join(t.TempDir(), "ws")
-	if err := os.Symlink(real, link); err != nil {
+	if err := os.Symlink(target, link); err != nil {
 		t.Skip("symlinks not supported on this platform")
 	}
-	return link, real
+	return link, target
 }
 
 func TestIsWithinWorkspace_MissingFileInsideAccepted(t *testing.T) {
@@ -1275,8 +1275,8 @@ func TestIsWithinWorkspace_MissingFileViaSymlinkRejected(t *testing.T) {
 }
 
 func TestIsWithinWorkspace_SymlinkedRoot(t *testing.T) {
-	link, real := symlinkedWorkspace(t)
-	sub := filepath.Join(real, "sub")
+	link, target := symlinkedWorkspace(t)
+	sub := filepath.Join(target, "sub")
 	if err := os.Mkdir(sub, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -1285,10 +1285,10 @@ func TestIsWithinWorkspace_SymlinkedRoot(t *testing.T) {
 	if _, err := isWithinWorkspace(sub, link); err != nil {
 		t.Errorf("real path under linked workspace rejected: %v", err)
 	}
-	if _, err := isWithinWorkspace(filepath.Join(link, "sub"), real); err != nil {
+	if _, err := isWithinWorkspace(filepath.Join(link, "sub"), target); err != nil {
 		t.Errorf("linked path under real workspace rejected: %v", err)
 	}
-	if _, err := isWithinWorkspace(filepath.Join(real, "missing.txt"), link); err != nil {
+	if _, err := isWithinWorkspace(filepath.Join(target, "missing.txt"), link); err != nil {
 		t.Errorf("missing real path under linked workspace rejected: %v", err)
 	}
 }
@@ -1298,10 +1298,10 @@ func TestIsWithinWorkspace_SymlinkedRoot(t *testing.T) {
 // configured through a symlink, is "not found" (404), not "outside the
 // workspace" (400).
 func TestExplorerReadFile_MissingFileInSymlinkedWorkspace(t *testing.T) {
-	link, real := symlinkedWorkspace(t)
+	link, target := symlinkedWorkspace(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, link)
 
-	fp := filepath.Join(real, "nonexistent.txt")
+	fp := filepath.Join(target, "nonexistent.txt")
 	req := httptest.NewRequest(http.MethodGet, "/api/explorer/file?path="+fp+"&workspace="+link, nil)
 	w := httptest.NewRecorder()
 	h.ExplorerReadFile(w, req)
@@ -1314,10 +1314,10 @@ func TestExplorerReadFile_MissingFileInSymlinkedWorkspace(t *testing.T) {
 // TestExplorerWriteFile_NewFileInSymlinkedWorkspace: a new file named by its
 // real path lands in a workspace configured through a symlink.
 func TestExplorerWriteFile_NewFileInSymlinkedWorkspace(t *testing.T) {
-	link, real := symlinkedWorkspace(t)
+	link, target := symlinkedWorkspace(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, link)
 
-	fp := filepath.Join(real, "brand-new.txt")
+	fp := filepath.Join(target, "brand-new.txt")
 	req := writeFileRequest(t, fp, link, "hello")
 	w := httptest.NewRecorder()
 	h.ExplorerWriteFile(w, req)

@@ -430,7 +430,7 @@ func (r *Runner) launchOne(
 // buildBaseContainerSpec produces. For mountReadOnly it sets WorkDir to
 // the workspace folder so the agent has a natural CWD to inspect from.
 func (r *Runner) buildInspectorSpec(
-	containerName, model string,
+	containerName, _ string,
 	sb harness.ID,
 	mode mountMode,
 ) executor.ContainerSpec {

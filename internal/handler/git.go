@@ -138,7 +138,7 @@ func (h *Handler) refuseWorkspaceMutationIfBlocked(w http.ResponseWriter, r *htt
 }
 
 // GitStatus returns git status for every workspace visible to the caller.
-func (h *Handler) GitStatus(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) GitStatus(w http.ResponseWriter, _ *http.Request) {
 	httpjson.Write(w, http.StatusOK, collectWorkspaceStatuses(h.currentWorkspaces()))
 }
 
@@ -716,6 +716,6 @@ func (h *Handler) OpenFolder(w http.ResponseWriter, r *http.Request) {
 // started with AND is visible to the request's principal. The visibility
 // check keeps an org-scoped workspace from being read or mutated through a
 // session that config.go reports as having "no workspace".
-func (h *Handler) isAllowedWorkspace(ctx context.Context, ws string) bool {
+func (h *Handler) isAllowedWorkspace(_ context.Context, ws string) bool {
 	return slices.Contains(h.currentWorkspaces(), ws)
 }

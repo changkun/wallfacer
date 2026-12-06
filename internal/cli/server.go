@@ -302,7 +302,7 @@ func initServer(configDir string, cfg ServerConfig, vueDist fs.FS) *ServerCompon
 	mux := BuildMux(h, IndexViewData{ServerAPIKey: envCfg.ServerAPIKey}, vueDist)
 
 	// Middleware stack (outermost first): logging → CSRF → server key → mux.
-	var srvHandler http.Handler = handler.BearerAuthMiddleware(envCfg.ServerAPIKey)(mux)
+	srvHandler := handler.BearerAuthMiddleware(envCfg.ServerAPIKey)(mux)
 	srvHandler = handler.CSRFMiddleware(actualHostPort)(srvHandler)
 	srv := &http.Server{
 		Handler:     loggingMiddleware(srvHandler),

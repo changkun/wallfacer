@@ -79,7 +79,7 @@ func (h *Handler) workspaceExists(id string) bool {
 
 // ListWorkspaces returns the workspaces visible to the request's principal,
 // each flagged with whether it is the active one.
-func (h *Handler) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) ListWorkspaces(w http.ResponseWriter, _ *http.Request) {
 	list, err := h.workspace.ListWorkspaces()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
