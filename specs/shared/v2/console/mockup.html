@@ -654,7 +654,6 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
       <p style="font-size:var(--fs-md);line-height:1.6;color:var(--ink-2)">The indexer test waits on a real timer and fails about one run in five on a loaded machine. Raising the timeout to 30 s hides the failure. A fake clock removes it and touches four call sites in <span class="mono">internal/indexer</span>.</p>
       <h3 class="eyebrow">Answer</h3>
       <div class="answer"><textarea id="answer" rows="2" placeholder="Answer the Implementer"></textarea></div>
-      <div class="chips"><span class="chip" data-act="quick">Mock the clock</span><span class="chip" data-act="quick">Raise the timeout to 30 s</span></div>
       <div class="actions">
         <button class="btn primary" data-act="answer"><svg class="i s"><use href="#i-send"/></svg>Send the answer</button>
         <div class="sp"></div>
@@ -1355,7 +1354,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
     if (row) { row.classList.remove('on'); $('#in-resolved').appendChild(row); $('#in-res-empty').style.display = 'none'; }
     $$('[data-edit]', d).forEach(function (f) { f.removeAttribute('data-edit'); f.removeAttribute('contenteditable'); });
     $$('[data-menu]', d).forEach(function (f) { f.removeAttribute('data-menu'); });
-    $$('.answer, .chips', d).forEach(function (n) { n.remove(); });
+    $$('.answer', d).forEach(function (n) { n.remove(); });
     $('.actions', d).outerHTML = '<div class="done-line">' + ico('check', '') + '<span>' + html + '</span></div>';
     inboxCounts();
   }
@@ -1370,7 +1369,6 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
     toast('Approved · 2 operations ran');
   };
   ACT.decline = function () { resolve('approval', 'Declined just now. Nothing was changed.'); toast('Declined'); };
-  ACT.quick = function (c) { var a = $('#answer'); a.value = c.textContent; a.focus(); };
   ACT.answer = function () {
     var v = $('#answer').value.trim(); if (!v) { $('#answer').focus(); toast('Write an answer first'); return; }
     setActivity('HB-47', '<span class="pill run" data-a><span class="dot pulse"></span>Running</span>');
@@ -1625,8 +1623,8 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
       : '<span class="chip" data-menu="choice" data-options="server|web" data-on="taskRepo" data-saved="Repo changed"><svg><use href="#i-repo"/></svg><span data-label>' + esc(repo) + '</span></span>';
     $('#t-title').textContent = title;
     var how = st !== 'in_progress' || !act ? '' : act.classList.contains('err') ? 'failed' : act.classList.contains('warn') ? 'asked' : /Queued/.test(act.textContent) ? 'queued' : '';
-    $('#t-actions').innerHTML = how === 'failed' ? '<button class="btn" data-act="toBacklog">Move to Backlog</button><button class="btn primary" data-act="taskRetry">Continue the run</button>'
-      : how === 'asked' ? '<button class="btn primary" data-act="taskAnswer">Answer the question</button>'
+    $('#t-actions').innerHTML = how === 'failed' ? '<button class="btn" data-act="toBacklog">Move to Backlog</button><button class="btn primary" data-act="taskItem" data-item="failure">Open in the inbox</button>'
+      : how === 'asked' ? '<button class="btn primary" data-act="taskItem" data-item="question">Answer in the inbox</button>'
       : how === 'queued' ? '<button class="btn" data-act="toBacklog">Move to Backlog</button>' : ACTIONS[st];
     $('#t-prompt').textContent = o.prompt === undefined ? title + '.' : o.prompt;
     $('#t-accept').textContent = o.accept || '';
@@ -1677,12 +1675,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
     tidy(c); log(cur, 'Landing set to ' + v);
   };
   ACT.toReady = function () { moveCard(card(cur), 'ready'); };
-  ACT.taskRetry = function () {
-    var key = cur;
-    if (key === 'HB-44' && $('#in-list .item[data-item="failure"]')) { ACT.retry(); return; }
-    setActivity(key, '<span class="pill" data-a>Queued</span>'); railRun(key, 'queued'); log(key, 'A run was queued · continues the stopped one'); toast(key + ' queued');
-  };
-  ACT.taskAnswer = function () { show('inbox'); showItem('question'); var a = $('#answer'); if (a) a.focus(); };
+  ACT.taskItem = function (b) { show('inbox'); showItem(b.dataset.item); var a = $('#answer'); if (a && b.dataset.item === 'question') a.focus(); };
   ACT.toBacklog = function () { moveCard(card(cur), 'backlog'); };
   ACT.approve = function () {
     var c = card(cur), pr = /#\d+/.exec(c.textContent);
