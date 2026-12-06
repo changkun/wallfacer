@@ -603,7 +603,7 @@ func (h *Handler) ExplorerWriteFile(w http.ResponseWriter, r *http.Request) {
 	// mirroring the planning-round path. Runs before the response so the commit
 	// reflects exactly this save; failures never fail the save (the file is
 	// already on disk).
-	h.commitExplorerWrite(req.Workspace, resolved)
+	h.commitExplorerWrite(context.WithoutCancel(r.Context()), req.Workspace, resolved)
 
 	httpjson.Write(w, http.StatusOK, map[string]any{
 		"status": "ok",

@@ -4,7 +4,6 @@
 package handler
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -203,7 +202,7 @@ func (h *Handler) CreateAgentSession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if s, ok := h.currentStore(); ok {
-			if _, lookupErr := s.GetTask(context.Background(), taskUUID); lookupErr != nil {
+			if _, lookupErr := s.GetTask(r.Context(), taskUUID); lookupErr != nil {
 				http.Error(w, "focused_task: task not found", http.StatusNotFound)
 				return
 			}

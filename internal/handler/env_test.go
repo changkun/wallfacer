@@ -97,7 +97,7 @@ func TestValidateBaseURL_SchemeAndIPChecks(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			err := validateBaseURL(tc.url)
+			err := validateBaseURL(t.Context(), tc.url)
 			if tc.wantErr && err == nil {
 				t.Errorf("validateBaseURL(%q): expected error, got nil", tc.url)
 			}
@@ -163,7 +163,7 @@ func TestUpdateEnvConfig_OversightIntervalRoundTrip(t *testing.T) {
 func TestUpdateEnvConfig_CodexModelRoundTrip(t *testing.T) {
 	h, _ := newTestHandlerWithEnv(t)
 
-	if err := validateBaseURL("https://api.openai.com/v1"); err != nil {
+	if err := validateBaseURL(t.Context(), "https://api.openai.com/v1"); err != nil {
 		if strings.Contains(err.Error(), "cannot resolve") {
 			t.Skipf("skipping: DNS resolution unavailable (%v)", err)
 		}
@@ -371,7 +371,7 @@ func TestUpdateEnvConfig_ValidHTTPSBaseURL_AcceptedAndStored(t *testing.T) {
 	const validURL = "https://api.anthropic.com"
 
 	// Pre-check: confirm DNS resolution works in this environment.
-	if err := validateBaseURL(validURL); err != nil {
+	if err := validateBaseURL(t.Context(), validURL); err != nil {
 		if strings.Contains(err.Error(), "cannot resolve") {
 			t.Skipf("skipping: DNS resolution unavailable (%v)", err)
 		}

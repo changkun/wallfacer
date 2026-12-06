@@ -515,7 +515,9 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Run exec in background goroutine. Use a detached context because the
-	// HTTP request context is cancelled as soon as the 202 response is sent.
+	// HTTP request context is cancelled as soon as the 202 response is sent:
+	// turnCtx keeps the request's values and drops its cancellation.
+	turnCtx := context.WithoutCancel(r.Context())
 	go func() {
 		defer func() {
 			// SetBusy must be cleared before CloseLiveLog so that when the
@@ -529,7 +531,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 			}
 		}()
 
-		handle, err := h.agentSession.Exec(context.Background(), cmd, sb)
+		handle, err := h.agentSession.Exec(turnCtx, cmd, sb)
 		if err != nil {
 			slog.Error("agent exec failed", "error", err)
 			raw := writeAgentFailure(ll, "agent_launch_failed", "The agent could not start. Check the selected harness and credentials in Settings.", err.Error())
@@ -592,7 +594,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 			}
 			ll2 := h.agentSession.StartLiveLog()
 			retryCmd := []string{"-p", retryPrompt, "--verbose", "--output-format", "stream-json"}
-			retryHandle, retryErr := h.agentSession.Exec(context.Background(), retryCmd, sb)
+			retryHandle, retryErr := h.agentSession.Exec(turnCtx, retryCmd, sb)
 			if retryErr != nil {
 				slog.Error("agent retry exec failed", "error", retryErr)
 				raw := writeAgentFailure(ll2, "agent_launch_failed", "The agent could not start. Check the selected harness and credentials in Settings.", retryErr.Error())
@@ -656,7 +658,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 			// commit a round to git.
 			if pinnedTaskID != "" && resultText != "" {
 				planRound = h.applyTaskPromptRound(
-					context.Background(), pinnedTaskID, threadID, resultText,
+					turnCtx, pinnedTaskID, threadID, resultText,
 				)
 			} else {
 				// Scan the agent's assistant-text blocks for /spec-new
@@ -689,7 +691,6 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 				// continue on failure, never block the conversation log. The
 				// max round across workspaces attributes the assistant message
 				// for UI undo affordances.
-				commitCtx := context.Background()
 				// h.runner may be nil in narrow test setups; a nil generator
 				// makes commitPlanningRound fall back to its deterministic path.
 				var genCommit commitMessageGenerator
@@ -697,7 +698,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 					genCommit = h.runner.GenerateCommitMessage
 				}
 				for _, ws := range h.currentWorkspaces() {
-					n, cerr := commitPlanningRound(commitCtx, ws, req.Message, resultText, genCommit, threadID)
+					n, cerr := commitPlanningRound(turnCtx, ws, req.Message, resultText, genCommit, threadID)
 					if cerr != nil {
 						slog.Warn("planning commit failed", "workspace", ws, "err", cerr)
 						continue

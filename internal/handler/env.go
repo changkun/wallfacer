@@ -62,7 +62,7 @@ func isPrivateIP(ip net.IP) bool {
 // It rejects: non-https schemes, bare IP addresses, single-label hostnames
 // (e.g. "localhost"), and hostnames that resolve to private/loopback/link-local
 // IP addresses.
-func validateBaseURL(u string) error {
+func validateBaseURL(ctx context.Context, u string) error {
 	parsed, err := url.Parse(u)
 	if err != nil {
 		return fmt.Errorf("invalid URL: %w", err)
@@ -84,9 +84,9 @@ func validateBaseURL(u string) error {
 		return fmt.Errorf("hostname %q must be a fully qualified domain name (must contain at least one dot)", hostname)
 	}
 	// Resolve to IPs and verify none fall in a blocked range.
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	lookupCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	addrs, err := net.DefaultResolver.LookupIPAddr(ctx, hostname)
+	addrs, err := net.DefaultResolver.LookupIPAddr(lookupCtx, hostname)
 	if err != nil {
 		return fmt.Errorf("cannot resolve hostname %q: %w", hostname, err)
 	}
@@ -224,13 +224,13 @@ func (h *Handler) TestSandbox(w http.ResponseWriter, r *http.Request) {
 
 	// Validate base URLs (same checks as regular env updates).
 	if req.BaseURL != nil && *req.BaseURL != "" {
-		if err := validateBaseURL(*req.BaseURL); err != nil {
+		if err := validateBaseURL(r.Context(), *req.BaseURL); err != nil {
 			http.Error(w, "invalid base_url: "+err.Error(), http.StatusUnprocessableEntity)
 			return
 		}
 	}
 	if req.OpenAIBaseURL != nil && *req.OpenAIBaseURL != "" {
-		if err := validateBaseURL(*req.OpenAIBaseURL); err != nil {
+		if err := validateBaseURL(r.Context(), *req.OpenAIBaseURL); err != nil {
 			http.Error(w, "invalid openai_base_url: "+err.Error(), http.StatusUnprocessableEntity)
 			return
 		}
@@ -466,13 +466,13 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 
 	// Validate the base URL if provided to prevent SSRF.
 	if req.BaseURL != nil && *req.BaseURL != "" {
-		if err := validateBaseURL(*req.BaseURL); err != nil {
+		if err := validateBaseURL(r.Context(), *req.BaseURL); err != nil {
 			http.Error(w, "invalid base_url: "+err.Error(), http.StatusUnprocessableEntity)
 			return
 		}
 	}
 	if req.OpenAIBaseURL != nil && *req.OpenAIBaseURL != "" {
-		if err := validateBaseURL(*req.OpenAIBaseURL); err != nil {
+		if err := validateBaseURL(r.Context(), *req.OpenAIBaseURL); err != nil {
 			http.Error(w, "invalid openai_base_url: "+err.Error(), http.StatusUnprocessableEntity)
 			return
 		}

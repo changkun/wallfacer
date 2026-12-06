@@ -119,7 +119,11 @@ func buildExplorerCommitMessage(relPath string) string {
 // Commits are serialized per workspace via explorerCommitMu so a burst of
 // rapid saves queues on the git index instead of colliding on index.lock and
 // silently dropping a commit.
-func (h *Handler) commitExplorerWrite(workspace, resolvedFile string) {
+//
+// ctx is expected to outlive the request (context.WithoutCancel): a client
+// that disconnects between the git add and the git commit would otherwise
+// leave the file staged and uncommitted. explorerCommitTimeout bounds it.
+func (h *Handler) commitExplorerWrite(ctx context.Context, workspace, resolvedFile string) {
 	if inside, err := relpath.Contains(workspace, resolvedFile); err != nil || !inside {
 		return
 	}
@@ -146,7 +150,7 @@ func (h *Handler) commitExplorerWrite(workspace, resolvedFile string) {
 	mu.Lock()
 	defer mu.Unlock()
 
-	ctx, cancel := context.WithTimeout(context.Background(), explorerCommitTimeout)
+	ctx, cancel := context.WithTimeout(ctx, explorerCommitTimeout)
 	defer cancel()
 	if cerr := commitExplorerEdit(ctx, resolvedWS, rel); cerr != nil {
 		logger.Handler.Warn("explorer auto-commit failed", "workspace", resolvedWS, "path", rel, "error", cerr)
