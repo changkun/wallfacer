@@ -426,6 +426,9 @@ input.q::placeholder{color:var(--ink-3)}
 .ev{display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid var(--rule)}
 .ev:first-child{border-top:0}
 .ev .b{width:6px;height:6px;border-radius:50%;background:var(--ink-4);flex:none}
+#t-props .v{min-width:0}
+#t-props .chip.code{max-width:100%;min-width:0}
+.chip .path{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl}
 .run2{display:block;color:var(--ink-3);font-size:12px;margin-top:3px;white-space:normal}
 
 /* specs */
@@ -577,7 +580,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
           <div class="m">Drift watch<span class="chip code"><svg><use href="#i-doc"/></svg>ranking.md</span>12m</div></div>
       </div>
       <div class="eyebrow" data-group>Questions <span class="muted">1</span></div>
-      <div class="item" data-act="item" data-item="question">
+      <div class="item" data-act="item" data-item="question" data-subject="HB-47">
         <span class="kind warn"><svg class="i"><use href="#i-question"/></svg></span>
         <div class="grow"><div class="t">Raise the indexer test timeout to 30 s, or mock the clock?</div>
           <div class="m">Implementer<span class="chip"><b>HB-47</b></span>25m</div></div>
@@ -594,7 +597,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
           <div class="m"><span class="chip"><b>HB-45</b></span>Local merge · +38 −112 · 2h</div></div>
       </div>
       <div class="eyebrow" data-group>Failures <span class="muted">1</span></div>
-      <div class="item" data-act="item" data-item="failure">
+      <div class="item" data-act="item" data-item="failure" data-subject="HB-44">
         <span class="kind err"><svg class="i"><use href="#i-alert"/></svg></span>
         <div class="grow"><div class="t">Run stopped at the 60 minute limit</div>
           <div class="m">Implementer<span class="chip"><b>HB-44</b></span>3h</div></div>
@@ -842,7 +845,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
       <div class="tcard" draggable="true" data-task="HB-45"><div class="top"><span class="key">HB-45</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
         <div class="title">Trim index rebuild logs</div>
         <div class="pills"><span class="pill"><svg class="i s"><use href="#i-branch"/></svg>Local merge</span></div>
-        <div class="meta">Implementer · $0.37</div></div>
+        <div class="meta">Implementer · $0.65</div></div>
     </div></div>
 
     <div class="colw" data-status="done"><div class="col-h"><span class="eyebrow">Done</span><span class="n">3</span><span class="why"></span></div><div class="col">
@@ -1351,6 +1354,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
   // and the detail says what happened.
   function resolve(id, html) {
     var row = $('#s-inbox .item[data-item="' + id + '"]'), d = $('#s-inbox .idetail[data-for="' + id + '"]');
+    if (!$('.actions', d)) return;
     if (row) { row.classList.remove('on'); $('#in-resolved').appendChild(row); $('#in-res-empty').style.display = 'none'; }
     $$('[data-edit]', d).forEach(function (f) { f.removeAttribute('data-edit'); f.removeAttribute('contenteditable'); });
     $$('[data-menu]', d).forEach(function (f) { f.removeAttribute('data-menu'); });
@@ -1358,8 +1362,13 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
     $('.actions', d).outerHTML = '<div class="done-line">' + ico('check', '') + '<span>' + html + '</span></div>';
     inboxCounts();
   }
-  // A review item is open while its task is in Review and leaves with it.
-  function inboxDrop(key) { $$('#in-list .item[data-task="' + key + '"]').forEach(function (r) { r.remove(); }); inboxCounts(); }
+  // An item leaves with its cause: a review item when the task leaves Review,
+  // a question or a failure when the task leaves In progress.
+  function inboxLeave(key, from, why) {
+    if (from === 'review') $$('#in-list .item[data-task="' + key + '"]').forEach(function (r) { r.classList.remove('on'); $('#in-resolved').appendChild(r); $('#in-res-empty').style.display = 'none'; });
+    if (from === 'in_progress') $$('#in-list .item[data-subject="' + key + '"]').forEach(function (r) { resolve(r.dataset.item, why); });
+    inboxCounts();
+  }
   ACT.approve1 = function () {
     var title = $('#op-title').textContent.trim(), repo = $('#op-repo [data-label]').textContent;
     var key = newCard(title, repo, 'ranking.md', $('#op-who [data-label]').textContent);
@@ -1442,7 +1451,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
   var ENTER = { ready: 'Only from Backlog', in_progress: 'Entered when a run starts', review: 'Entered when a run completes', done: 'Entered when the change lands', backlog: '' };
   // What the cards do not show.
   var X = {
-    'HB-41': { spec: 'saved-searches/storage.md', origin: 1, runs: 2 },
+    'HB-41': { spec: 'saved-searches/storage.md', origin: 1, runs: 2, rev: 0.19 },
     'HB-42': { spec: 'saved-searches/api.md', origin: 1, deps: ['HB-41'], runs: 4,
       prompt: 'Add the four routes under /api/searches: create, list, rename and delete. Listing filters by owner in the query. Use the saved_searches table from HB-41 and cover each route with a test.',
       accept: 'Create, list, rename and delete a saved search over the API. A user sees only their own. Listing is one query.',
@@ -1452,7 +1461,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
         ['Moved to Ready · approved in the inbox', 'Dec 3'], ['Created from saved-searches/api.md · Orchestrator', 'Dec 3']] },
     'HB-43': { spec: 'saved-searches/ui.md', origin: 1, deps: ['HB-42'] },
     'HB-44': { spec: 'search/indexer.md' },
-    'HB-45': { landing: 'Local merge' },
+    'HB-45': { landing: 'Local merge', runs: 2, rev: 0.28 },
     'HB-40': { landing: 'Local merge' }
   };
   var nextNo = 53, cur = 'HB-42';
@@ -1481,7 +1490,15 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
     if (!p) { p = el('<div class="pills"></div>'); c.insertBefore(p, $('.meta', c)); }
     p.insertBefore(el(html), first ? p.firstChild : null);
   }
-  function tidy(c) { var p = $('.pills', c); if (p && !p.children.length) p.remove(); }
+  // A card carries two pills at most: activity, then blocked, then the change.
+  function rank(n) { return n.hasAttribute('data-a') ? 0 : /^Blocked/.test(n.textContent) ? 1 : 2; }
+  function tidy(c) {
+    var p = $('.pills', c); if (!p) return;
+    if (!p.children.length) { p.remove(); return; }
+    $$('.pill', p).sort(function (a, b) { return rank(a) - rank(b); }).forEach(function (n, i) { p.appendChild(n); n.style.display = i < 2 ? '' : 'none'; });
+  }
+  // Whether task a depends on task b, directly or through others.
+  function reaches(a, b) { return (x(a).deps || []).some(function (k) { return k === b || reaches(k, b); }); }
   function setActivity(key, html) {
     var c = card(key); if (!c) return;
     $$('[data-a]', c).forEach(function (p) { p.remove(); });
@@ -1497,18 +1514,29 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
     if (bad.length && !p) addPill(c, '<span class="pill">Blocked by ' + bad[0] + '</span>');
     else if (bad.length) p.textContent = 'Blocked by ' + bad[0];
     else if (p) p.remove();
+    // Admission starts only what is unblocked, so a blocked task in Ready is not queued.
+    if (statusOf(c) === 'ready') {
+      var q = $('[data-a]', c);
+      if (bad.length && q) { q.remove(); railRun(key, null); }
+      if (!bad.length && !q) { addPill(c, '<span class="pill" data-a>Queued</span>', true); railRun(key, 'queued'); }
+    }
     tidy(c);
   }
   function moveCard(c, to, before, how) {
-    var from = statusOf(c), key = keyOf(c);
+    var from = statusOf(c), key = keyOf(c), o = x(key);
     $('.colw[data-status="' + to + '"] .col', cols).insertBefore(c, before || null);
     if (from === to) { toast('Order saved'); return; }
+    // A change, once created, stays with its task whatever column the task is in.
+    if (to === 'in_progress') o.change = 1;
+    if (to === 'review') o.reviewed = 1;
+    if (from === 'review') o.approved = 0;
+    if (from === 'done') o.reviewed = 0;
     // Activity is read from runs: leaving a column stops what was running there.
     $$('[data-a]', c).forEach(function (p) { p.remove(); });
     if (from === 'done') $$('.pill', c).forEach(function (p) { p.remove(); });
     railRun(key, null);
-    if (from === 'review') inboxDrop(key);
-    if (to === 'ready' && !$('.pill', c)) { addPill(c, '<span class="pill" data-a>Queued</span>'); railRun(key, 'queued'); }
+    inboxLeave(key, from, 'Resolved just now: ' + key + ' left In progress.');
+    if (to === 'ready') updateBlocked(key);
     if (to === 'in_progress') { addPill(c, '<span class="pill run" data-a><span class="dot pulse"></span>Running</span>', true); railRun(key, 'now'); }
     if (to === 'done') {
       var lm = $$('.pill', c).filter(function (p) { return /Local merge/.test(p.textContent); })[0];
@@ -1559,8 +1587,9 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
     dragging = null; line.remove(); cols.classList.remove('dragging');
     $$('.colw', cols).forEach(function (w) { w.classList.remove('can', 'no', 'over'); });
   }
+  function under(e, sel) { var t = e.target; if (t && t.nodeType !== 1) t = t.parentElement; return t ? t.closest(sel) : null; }
   cols.addEventListener('dragstart', function (e) {
-    var c = e.target.closest ? e.target.closest('.tcard') : null; if (!c) return;
+    var c = under(e, '.tcard'); if (!c) return;
     dragging = c; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', keyOf(c));
     var from = statusOf(c);
     $$('.colw', cols).forEach(function (w) {
@@ -1571,7 +1600,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
     setTimeout(function () { if (dragging) { c.classList.add('drag'); cols.classList.add('dragging'); } }, 0);
   });
   cols.addEventListener('dragover', function (e) {
-    var w = e.target.closest('.colw'); if (!dragging) return;
+    var w = under(e, '.colw'); if (!dragging) return;
     $$('.colw.over', cols).forEach(function (o) { if (o !== w) o.classList.remove('over'); });
     if (!w) return;
     w.classList.add('over');
@@ -1585,7 +1614,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
     if (line.parentNode !== col || line.nextSibling !== ref) col.insertBefore(line, ref);
   });
   cols.addEventListener('drop', function (e) {
-    var w = e.target.closest('.colw'); if (!dragging || !w || !w.classList.contains('can')) return;
+    var w = under(e, '.colw'); if (!dragging || !w || !w.classList.contains('can')) return;
     e.preventDefault();
     var c = dragging, ref = line.parentNode ? line.nextSibling : null;
     if (ref === c) ref = c.nextSibling;
@@ -1612,7 +1641,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
   }
   function renderTask() {
     var c = card(cur); if (!c) { show('board'); return; }
-    var st = statusOf(c), o = x(cur), hasChange = st === 'in_progress' || st === 'review' || st === 'done';
+    var st = statusOf(c), o = x(cur), hasChange = !!o.change, started = st !== 'backlog' && st !== 'ready';
     var repo = $('.repo', c).textContent.trim(), title = $('.title', c).textContent;
     var cost = (/\$[\d.]+/.exec($('.meta', c).textContent) || [''])[0], pp = $('.pills', c), pr = pp ? (/#\d+/.exec(pp.textContent) || [''])[0] : '';
     var act = $('[data-a]', c), full = cur === 'HB-42';
@@ -1625,20 +1654,23 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
     var how = st !== 'in_progress' || !act ? '' : act.classList.contains('err') ? 'failed' : act.classList.contains('warn') ? 'asked' : /Queued/.test(act.textContent) ? 'queued' : '';
     $('#t-actions').innerHTML = how === 'failed' ? '<button class="btn" data-act="toBacklog">Move to Backlog</button><button class="btn primary" data-act="taskItem" data-item="failure">Open in the inbox</button>'
       : how === 'asked' ? '<button class="btn primary" data-act="taskItem" data-item="question">Answer in the inbox</button>'
-      : how === 'queued' ? '<button class="btn" data-act="toBacklog">Move to Backlog</button>' : ACTIONS[st];
+      : how === 'queued' ? '<button class="btn" data-act="toBacklog">Move to Backlog</button>'
+      : st === 'review' && o.approved ? '<button class="btn" data-act="requestChanges">Request changes</button><span class="pill ok">' + ico('check') + 'Approved</span>' : ACTIONS[st];
     $('#t-prompt').textContent = o.prompt === undefined ? title + '.' : o.prompt;
     $('#t-accept').textContent = o.accept || '';
 
     var deps = o.deps || [], blocks = Object.keys(X).filter(function (k) { return (X[k].deps || []).indexOf(cur) >= 0 && card(k); });
-    var landing = o.landing || 'Pull request', fixed = pr || st === 'done';
+    var landing = o.landing || 'Pull request', fixed = !!o.reviewed;
+    var depLock = 'Fixed once the task has started';
     var rows = [
-      ['Spec', o.spec ? '<span class="chip code" data-go="specs" title="Set when the leaf is dispatched"><svg><use href="#i-doc"/></svg>' + esc(o.spec) + '</span>' : '<span class="muted ro" title="Set when a leaf spec is dispatched">None</span>'],
-      ['Depends on', deps.map(function (k) { var d = card(k), s = d ? ST[statusOf(d)] : ST.done; return '<span class="chip" data-menu="dep" data-key="' + k + '"><b>' + k + '</b></span><span class="pill ' + s[1] + '">' + s[0] + '</span>'; }).join('') + '<span class="chip add" data-menu="addDep" title="Add a dependency">' + ico('plus') + '</span>'],
+      ['Spec', o.spec ? '<span class="chip code" data-go="specs" title="' + esc(o.spec) + ' · set when the leaf is dispatched"><svg><use href="#i-doc"/></svg><span class="path">' + esc(o.spec) + '</span></span>' : '<span class="muted ro" title="Set when a leaf spec is dispatched">None</span>'],
+      ['Depends on', deps.map(function (k) { var d = card(k), s = d ? ST[statusOf(d)] : ST.done; return '<span class="chip"' + (started ? '' : ' data-menu="dep" data-key="' + k + '"') + '><b>' + k + '</b></span><span class="pill ' + s[1] + '">' + s[0] + '</span>'; }).join('')
+        + (started ? '<span class="lock" title="' + depLock + '">' + (deps.length ? '' : 'None') + ico('lock') + '</span>' : '<span class="chip add" data-menu="addDep" title="Add a dependency">' + ico('plus') + '</span>')],
       ['Blocks', blocks.length ? blocks.map(function (k) { return '<span class="chip" title="Read from the tasks that depend on this one"><b>' + k + '</b></span>'; }).join('') : '<span class="muted ro" title="Read from the tasks that depend on this one">Nothing</span>'],
       ['Assignee', '<span class="chip" data-menu="worker" data-on="taskAssignee" data-saved="Assignee changed"><svg><use href="#i-agent"/></svg><span data-label>' + esc(o.assignee || 'Implementer') + '</span></span>'],
-      ['Lands by', fixed ? '<span class="lock" title="' + (st === 'done' ? 'The change has landed' : 'Fixed once the pull request is open') + '">' + landing + ico('lock') + '</span>'
+      ['Lands by', fixed ? '<span class="lock" title="' + (st === 'done' ? 'The change has landed' : 'Fixed once the task has been in review') + '">' + landing + ico('lock') + '</span>'
         : '<span class="pick" data-menu="choice" data-options="Pull request~GitHub merges it|Local merge~merged here into the base branch" data-on="taskLanding" data-saved="Landing changed"><span data-label>' + landing + '</span></span>'],
-      ['Cost', '<span class="num ro" title="Summed from the task\'s runs">' + (cost ? cost + ' over ' + (o.runs || 1) + ((o.runs || 1) > 1 ? ' runs' : ' run') : 'No run yet') + '</span>']
+      ['Cost', '<span class="num ro" title="Summed from the runs on the task and on its change">' + (cost ? cost + ' over ' + (o.runs || 1) + ((o.runs || 1) > 1 ? ' runs' : ' run') : 'No run yet') + '</span>']
     ];
     $('#t-props').innerHTML = rows.map(function (r) { return '<div class="row"><span class="k">' + r[0] + '</span><span class="v">' + r[1] + '</span></div>'; }).join('');
 
@@ -1649,10 +1681,15 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
       : '<b>No change yet</b>A change is created with its branch when the first run starts.';
     $('#t-runs-full').style.display = full ? '' : 'none';
     var gen = $('#t-runs-gen'); gen.style.display = full ? 'none' : '';
+    var total = parseFloat(cost.slice(1)) || 0, rev = o.rev || 0;
+    function runRow(av, who, h, amount, pill, first) {
+      return '<div class="row ro"' + (first ? ' style="border-top:0"' : '') + '><span class="av">' + av + '</span><div class="grow"><b style="font-weight:500">' + who + '</b> <span class="muted">· ' + h + '</span></div><span class="num muted" style="font-size:12px">' + (amount ? '$' + amount.toFixed(2) : '') + '</span>' + pill + '</div>';
+    }
     if (!full) gen.innerHTML = cost || act
-      ? '<div class="card"><div class="rows"><div class="row" style="border-top:0"><span class="av">I</span><div class="grow"><b style="font-weight:500">Implementer</b> <span class="muted">· Claude</span></div><span class="num muted" style="font-size:12px">' + cost + '</span>' + (act ? act.outerHTML : '<span class="pill ok">Completed</span>') + '</div></div></div>'
+      ? '<div class="card"><div class="rows">' + (rev ? runRow('R', 'Reviewer', 'Codex · started by the commits', rev, '<span class="pill ok">Completed</span>', true) : '')
+        + runRow('I', 'Implementer', 'Claude', total - rev, act && !/Reviewer/.test(act.textContent) ? act.outerHTML : '<span class="pill ok">Completed</span>', !rev) + '</div></div>'
       : '<div class="empty"><b>No run yet</b>A run starts when the task is Ready and a slot is free.</div>';
-    $('#t-nruns').textContent = full ? 4 : (cost || act ? 1 : '');
+    $('#t-nruns').textContent = full ? 4 : (cost || act ? (o.runs || 1) : '');
     $('#t-origin-card').style.display = o.origin ? '' : 'none';
     if (o.origin) { $('#t-origin-me').textContent = cur; $('#t-origin-leaf').textContent = 'Leaf: ' + o.spec; }
     renderEvents();
@@ -1671,7 +1708,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
     x(cur).landing = v;
     var c = card(cur), lm = $$('.pill', c).filter(function (p) { return /Local merge/.test(p.textContent); })[0];
     if (v !== 'Local merge' && lm) lm.remove();
-    if (v === 'Local merge' && !lm && statusOf(c) === 'review') addPill(c, '<span class="pill">' + ico('branch') + 'Local merge</span>');
+    if (v === 'Local merge' && !lm && x(cur).change) addPill(c, '<span class="pill">' + ico('branch') + 'Local merge</span>');
     tidy(c); log(cur, 'Landing set to ' + v);
   };
   ACT.toReady = function () { moveCard(card(cur), 'ready'); };
@@ -1681,7 +1718,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
     var c = card(cur), pr = /#\d+/.exec(c.textContent);
     log(cur, 'Approved');
     if ((x(cur).landing || 'Pull request') === 'Local merge') moveCard(c, 'done', null, 'merged into main');
-    else toast('Approved · ' + cur + ' lands when ' + (pr ? pr[0] : 'its pull request') + ' is merged on GitHub');
+    else { x(cur).approved = 1; renderTask(); toast('Approved · ' + cur + ' lands when ' + (pr ? pr[0] : 'its pull request') + ' is merged on GitHub'); }
   };
   ACT.requestChanges = function () {
     var drafts = $$('#s-task .cmt.draft');
@@ -1709,11 +1746,17 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
     if (st !== 'done') items.push({ sep: true }, { label: 'Cancel the task', danger: true, pick: cancelTask });
     return items;
   };
-  function cancelTask() { var key = cur, c = card(key); c.remove(); railRun(key, null); inboxDrop(key); counts(); show('board'); toast(key + ' cancelled'); }
+  function cancelTask() {
+    var key = cur, c = card(key), from = statusOf(c);
+    c.remove(); railRun(key, null);
+    inboxLeave(key, from, 'Resolved just now: ' + key + ' was cancelled.');
+    Object.keys(X).forEach(function (k) { if ((X[k].deps || []).indexOf(key) >= 0) updateBlocked(k); });
+    counts(); show('board'); toast(key + ' cancelled');
+  }
   MENUS.taskMore = function () {
     return [{ label: 'Duplicate', pick: function () { var c = card(cur), k = newCard($('.title', c).textContent + ' copy', $('.repo', c).textContent.trim()); toast(k + ' created in Backlog'); } },
-      { label: 'Copy link', pick: function () { toast('Link copied'); } },
-      { sep: true }, { label: 'Cancel the task', danger: true, pick: cancelTask }];
+      { label: 'Copy link', pick: function () { toast('Link copied'); } }]
+      .concat(statusOf(card(cur)) === 'done' ? [] : [{ sep: true }, { label: 'Cancel the task', danger: true, pick: cancelTask }]);
   };
   MENUS.dep = function (tr) {
     var k = tr.dataset.key;
@@ -1722,7 +1765,8 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
   };
   MENUS.addDep = function () {
     var o = x(cur), mine = o.deps || [];
-    var items = $$('.tcard', cols).filter(function (c) { var k = keyOf(c); return k !== cur && mine.indexOf(k) < 0 && (x(k).deps || []).indexOf(cur) < 0; }).map(function (c) {
+    // A task that already waits on this one is left out: the dependencies stay acyclic.
+    var items = $$('.tcard', cols).filter(function (c) { var k = keyOf(c); return k !== cur && mine.indexOf(k) < 0 && !reaches(k, cur); }).map(function (c) {
       var k = keyOf(c);
       return { label: k + '  ' + $('.title', c).textContent, hint: ST[statusOf(c)][0], pick: function () { (o.deps || (o.deps = [])).push(k); updateBlocked(cur); log(cur, 'Depends on ' + k); renderTask(); toast('Dependency added'); } };
     });
@@ -1988,9 +2032,14 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
   HOOK.ag = function (v, f) {
     var a = AG[curAgent], k = f.dataset.f;
     if (k === 'day' || k === 'run') v = '$' + (parseFloat(v.replace(/[^\d.]/g, '')) || 0).toFixed(2);
-    a[k] = v; syncRow(curAgent); renderAgent(curAgent);
+    a[k] = v; syncRow(curAgent);
+    // A text field is patched in place, so the field a person moved on to keeps its focus.
+    if (!f.hasAttribute('data-edit')) { renderAgent(curAgent); return; }
+    f.textContent = v;
+    if (k === 'n') $('#agent .av').textContent = v.charAt(0).toUpperCase();
+    if (k === 'day') $('#agent .meter i').style.width = Math.min(100, (a.spent || 0) / (parseFloat(v.slice(1)) || 1) * 100) + '%';
   };
-  HOOK.trig = function (v, f) { AG[curAgent].trig[f.dataset.f] = v; syncRow(curAgent); renderAgent(curAgent); };
+  HOOK.trig = function (v, f) { AG[curAgent].trig[f.dataset.f] = v; syncRow(curAgent); if (!f.hasAttribute('data-edit')) renderAgent(curAgent); };
   HOOK.pol = function (v, seg) { var a = AG[curAgent], i = +seg.dataset.i; a.pol = a.pol.slice(0, i) + { Allow: 'A', Ask: 'K', Never: 'N' }[v] + a.pol.slice(i + 1); toast('Policy saved'); };
   ACT.runNow = function () { toast(AG[curAgent].n + ' is queued'); };
   ACT.addTrig = function () { AG[curAgent].trig = { kind: 'schedule', when: 'Daily at 09:00', missed: 'Skip', asks: '' }; syncRow(curAgent); renderAgent(curAgent); var f = $('#agent [data-f="asks"]'); if (f) f.focus(); toast('Trigger added'); };
@@ -2034,6 +2083,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
     if (curThread === 't1') $$('[data-bind="thread-title"]').forEach(function (n) { n.textContent = v; });
   };
   arm(document);
+  $$('.tcard', cols).forEach(function (c) { var st = statusOf(c), o = x(keyOf(c)); if (st !== 'backlog' && st !== 'ready') o.change = 1; if (st === 'review' || st === 'done') o.reviewed = 1; });
   $$('#s-agents .arow').forEach(function (r) { $('.av', r).textContent = AG[r.dataset.agent].n.charAt(0).toUpperCase(); });
   counts(); inboxCounts(); selBar(); renderTask(); renderAgent('D');
   show(location.hash.slice(1) || 'inbox');
