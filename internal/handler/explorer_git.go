@@ -136,7 +136,12 @@ func (h *Handler) commitExplorerWrite(workspace, resolvedFile string) {
 	}
 
 	muAny, _ := h.explorerCommitMu.LoadOrStore(resolvedWS, &sync.Mutex{})
-	mu := muAny.(*sync.Mutex)
+	mu, ok := muAny.(*sync.Mutex)
+	if !ok {
+		// Only this function stores into the map, and it stores a mutex.
+		logger.Handler.Error("explorer auto-commit: the workspace lock is not a mutex", "workspace", resolvedWS)
+		return
+	}
 	mu.Lock()
 	defer mu.Unlock()
 

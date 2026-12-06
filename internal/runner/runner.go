@@ -329,8 +329,8 @@ func (r *Runner) currentWorkspaces() []string {
 // viewed store if the mapping is missing or the group is no longer active.
 func (r *Runner) taskStore(taskID uuid.UUID) *store.Store {
 	if key, ok := r.taskWSKey.Load(taskID); ok {
-		if r.workspaceManager != nil {
-			if s, ok := r.workspaceManager.StoreForKey(key.(string)); ok {
+		if name, isString := key.(string); isString && r.workspaceManager != nil {
+			if s, ok := r.workspaceManager.StoreForKey(name); ok {
 				return s
 			}
 		}

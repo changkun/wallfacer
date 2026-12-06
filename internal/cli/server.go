@@ -290,7 +290,11 @@ func initServer(configDir string, cfg ServerConfig, vueDist fs.FS) *ServerCompon
 	}
 
 	actualHostPort := normalizeBrowserVisibleHostPort(cfg.Addr, ln.Addr())
-	actualPort := ln.Addr().(*net.TCPAddr).Port
+	tcpAddr, ok := ln.Addr().(*net.TCPAddr)
+	if !ok {
+		logger.Fatal("listen", "error", fmt.Errorf("the listener's address %s is not a TCP address", ln.Addr()))
+	}
+	actualPort := tcpAddr.Port
 
 	mux := BuildMux(h, IndexViewData{ServerAPIKey: envCfg.ServerAPIKey}, vueDist)
 

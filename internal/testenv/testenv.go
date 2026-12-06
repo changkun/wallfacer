@@ -112,22 +112,22 @@ func runIsolated(run func() int, stderr io.Writer) int {
 	pinGoEnv(stderr)
 	root, err := os.MkdirTemp("", "wallfacer-test-home-*")
 	if err != nil {
-		fmt.Fprintf(stderr, "testenv: create the isolated home: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "testenv: create the isolated home: %v\n", err)
 		return 1
 	}
 	defer func() {
 		// A leftover directory is reported rather than failing the run; the
 		// repository's tempdir gate is the leak detector.
 		if err := os.RemoveAll(root); err != nil {
-			fmt.Fprintf(stderr, "testenv: remove the isolated home %s: %v\n", root, err)
+			_, _ = fmt.Fprintf(stderr, "testenv: remove the isolated home %s: %v\n", root, err)
 		}
 	}()
 	if err := isolate(root); err != nil {
-		fmt.Fprintf(stderr, "testenv: %v; no test ran\n", err)
+		_, _ = fmt.Fprintf(stderr, "testenv: %v; no test ran\n", err)
 		return 1
 	}
 	if err := hideAgentCLIs(stderr); err != nil {
-		fmt.Fprintf(stderr, "testenv: %v; no test ran\n", err)
+		_, _ = fmt.Fprintf(stderr, "testenv: %v; no test ran\n", err)
 		return 1
 	}
 	return run()
@@ -164,7 +164,7 @@ func hideAgentCLIs(stderr io.Writer) error {
 		}
 		for _, tool := range resolvable {
 			if _, err := exec.LookPath(tool); err != nil {
-				fmt.Fprintf(stderr, "testenv: removing %s from PATH to hide the agent CLIs also hides %s; tests that run it fail\n", strings.Join(removed, string(os.PathListSeparator)), tool)
+				_, _ = fmt.Fprintf(stderr, "testenv: removing %s from PATH to hide the agent CLIs also hides %s; tests that run it fail\n", strings.Join(removed, string(os.PathListSeparator)), tool)
 			}
 		}
 	}
@@ -270,12 +270,12 @@ func pinGoEnv(stderr io.Writer) {
 	defer cancel()
 	out, err := exec.CommandContext(ctx, "go", append([]string{"env"}, unset...)...).Output()
 	if err != nil {
-		fmt.Fprintf(stderr, "testenv: go env: %v; the go command in tests uses caches under the isolated home\n", err)
+		_, _ = fmt.Fprintf(stderr, "testenv: go env: %v; the go command in tests uses caches under the isolated home\n", err)
 		return
 	}
 	values := strings.Split(strings.TrimRight(string(out), "\r\n"), "\n")
 	if len(values) != len(unset) {
-		fmt.Fprintf(stderr, "testenv: go env printed %d values for %d variables; the go command in tests uses caches under the isolated home\n", len(values), len(unset))
+		_, _ = fmt.Fprintf(stderr, "testenv: go env printed %d values for %d variables; the go command in tests uses caches under the isolated home\n", len(values), len(unset))
 		return
 	}
 	for i, k := range unset {
@@ -284,7 +284,7 @@ func pinGoEnv(stderr io.Writer) {
 			continue
 		}
 		if err := os.Setenv(k, v); err != nil {
-			fmt.Fprintf(stderr, "testenv: set %s: %v\n", k, err)
+			_, _ = fmt.Fprintf(stderr, "testenv: set %s: %v\n", k, err)
 		}
 	}
 }
