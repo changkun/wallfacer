@@ -652,6 +652,34 @@ func TestGenerateOversightSuccess(t *testing.T) {
 	}
 }
 
+// TestGenerateOversightReportsAFailedOutputListing makes the task's outputs
+// path a file, so listing the turn outputs fails, and checks the oversight
+// records that failure. Reported as "no agent activity found", a storage
+// fault reads as a task that never ran.
+func TestGenerateOversightReportsAFailedOutputListing(t *testing.T) {
+	s, r := setupRunnerWithCmd(t, nil, fakeCmdScript(t, oversightOutput, 0))
+	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "Add feature X", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(s.DataDir(), task.ID.String(), "outputs"), []byte("not a directory"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	r.GenerateOversight(task.ID)
+
+	oversight, err := s.GetOversight(task.ID)
+	if err != nil {
+		t.Fatalf("read oversight: %v", err)
+	}
+	if oversight.Status != store.OversightStatusFailed {
+		t.Fatalf("status = %q, want failed", oversight.Status)
+	}
+	if !strings.Contains(oversight.Error, "build activity log: list turn outputs") {
+		t.Errorf("error = %q, want it to name the failed listing", oversight.Error)
+	}
+}
+
 // TestGenerateOversightAcceptsValidOutputOnNonZeroExit verifies that oversight
 // generation still succeeds when the agent exits non-zero after emitting a
 // valid final result payload.

@@ -165,9 +165,11 @@ type turnActivity struct {
 // activity summary, cross-referencing event timestamps. fromTurn is the first
 // turn number to include (1-indexed); pass 1 to include all turns.
 func (r *Runner) buildActivityLog(ctx context.Context, taskID uuid.UUID, fromTurn int) ([]turnActivity, error) {
+	// A task with no outputs directory lists as empty, so an error here is a
+	// storage fault, and the caller records it as one.
 	keys, err := r.taskStore(taskID).ListBlobs(taskID, "outputs/turn-")
 	if err != nil {
-		return nil, nil
+		return nil, fmt.Errorf("list turn outputs: %w", err)
 	}
 
 	// Filter to .json turn files only (not stderr).
