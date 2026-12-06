@@ -1099,7 +1099,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
       <button class="icon-btn" data-act="soon" data-what="The image tool" title="Image"><svg class="i"><use href="#i-image"/></svg></button>
       <button class="icon-btn" data-act="soon" data-what="Placing a task or spec card" title="Task or spec card"><svg class="i"><use href="#i-board"/></svg></button>
     </div>
-    <div class="wb-foot" style="left:16px">− 100% +</div>
+    <div class="wb-foot" style="left:16px" data-act="soon" data-what="Zooming">− 100% +</div>
     <div class="wb-foot" style="right:16px"><span class="dot" style="color:var(--ok)"></span><span id="wb-ver">Saved · version 37</span></div>
   </div>
 </section>
@@ -1305,9 +1305,12 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
     if (seg.dataset.on) HOOK[seg.dataset.on](s.textContent.trim(), seg);
   }
   function toggleSwitch(sw) {
-    var on = sw.classList.toggle('on'), row = sw.closest('.arow');
+    var row = sw.closest('.arow');
     if (!row) return;
     var a = AG[row.dataset.agent], c3 = $('.c3', row);
+    // A built-in is read-only, its switch included.
+    if (a.builtin) { toast('Built in · it cannot be turned off; a copy of it can'); return; }
+    var on = sw.classList.toggle('on');
     a.off = !on;
     if (!on) { row.dataset.c3 = c3.textContent; c3.textContent = 'Paused'; }
     else c3.textContent = row.dataset.c3 || 'No run yet';
