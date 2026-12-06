@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -652,17 +653,36 @@ func TestGenerateOversightSuccess(t *testing.T) {
 	}
 }
 
-// TestGenerateOversightReportsAFailedOutputListing makes the task's outputs
-// path a file, so listing the turn outputs fails, and checks the oversight
-// records that failure. Reported as "no agent activity found", a storage
-// fault reads as a task that never ran.
+// failingListBackend is a storage backend whose blob listing fails. A path that
+// is a file where a directory is expected fails the listing on Unix and lists
+// as empty on Windows, so the fault is injected at the backend instead.
+type failingListBackend struct {
+	store.StorageBackend
+	err error
+}
+
+func (b failingListBackend) ListBlobs(uuid.UUID, string) ([]string, error) {
+	return nil, b.err
+}
+
+// TestGenerateOversightReportsAFailedOutputListing fails the listing of a
+// task's turn outputs and checks the oversight records that failure. Reported
+// as "no agent activity found", a storage fault reads as a task that never
+// ran.
 func TestGenerateOversightReportsAFailedOutputListing(t *testing.T) {
-	s, r := setupRunnerWithCmd(t, nil, fakeCmdScript(t, oversightOutput, 0))
-	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "Add feature X", Timeout: 5})
+	backend, err := store.NewFilesystemBackend(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(s.DataDir(), task.ID.String(), "outputs"), []byte("not a directory"), 0o644); err != nil {
+	s, err := storetest.NewStore(t, failingListBackend{StorageBackend: backend, err: errors.New("the disk is gone")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := NewRunner(s, RunnerConfig{AgentNice: -1, WorktreesDir: t.TempDir()})
+	t.Cleanup(r.Shutdown)
+
+	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "Add feature X", Timeout: 5})
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -675,8 +695,8 @@ func TestGenerateOversightReportsAFailedOutputListing(t *testing.T) {
 	if oversight.Status != store.OversightStatusFailed {
 		t.Fatalf("status = %q, want failed", oversight.Status)
 	}
-	if !strings.Contains(oversight.Error, "build activity log: list turn outputs") {
-		t.Errorf("error = %q, want it to name the failed listing", oversight.Error)
+	if want := "build activity log: list turn outputs: the disk is gone"; oversight.Error != want {
+		t.Errorf("error = %q, want %q", oversight.Error, want)
 	}
 }
 
