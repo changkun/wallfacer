@@ -110,7 +110,7 @@ A redesign that starts from one object model and draws the console over it befor
 |------|--------|----------|
 | [v2.md](shared/v2.md) | Drafted | **Program record.** Twelve areas (five surfaces, seven foundations), the pure-local rows v2 reverses, the defaults taken so the design could proceed, non-goals, and the order of work. |
 | ↳ [v2/object-model.md](shared/v2/object-model.md) | Drafted | Fifteen kinds (project, repo, spec, task, change, review, run, thread, message, whiteboard, agent, trigger, policy, inbox item, event), their relations, and the one owner of each fact. v1's task record splits into task, run and change. Lessons from the archived specs, five walk-throughs, and requirements on the storage engine. |
-| ↳ [v2/console.md](shared/v2/console.md) | Drafted | Navigation, the layout grammar (list, content, aside), shared components, and seven screens (inbox, thread, board, task, specs, whiteboard, agents) with the model fields each one reads. A static mockup in both themes at [v2/console/mockup.html](shared/v2/console/mockup.html), and the three changes drawing it forced on the model. |
+| ↳ [v2/console.md](shared/v2/console.md) | Drafted | Navigation, the layout grammar (list, content, aside), shared components, which values a person changes and how, and seven screens (inbox, thread, board, task, specs, whiteboard, agents) with the model fields each one reads. A mockup in both themes at [v2/console/mockup.html](shared/v2/console/mockup.html) that acts in the page, and the ten changes drawing it forced on the model. |
 
 ---
 
