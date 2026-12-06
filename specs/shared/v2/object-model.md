@@ -194,7 +194,7 @@ from" is one field per object.
 | `key` | string | stored | Two to five capitals, unique. The prefix of the project's task numbers (`HB-42`). |
 | `orchestrator` | Agent id | stored | The agent that answers a new thread by default. |
 | `policy` | Policy id | stored | The project-level policy. |
-| `repos` | [](Repo id, default flag) | stored | The linked repos. Exactly one is the default for a new task. |
+| `repos` | [](Repo id, default flag, landing) | stored | The linked repos. Exactly one is the default for a new task. `landing` is how a change in that repo lands unless its task says otherwise. |
 | `next_task_number` | int | stored | |
 | `paused_at` | time | stored | While set, admission starts no run in the project. The stop control writes it. |
 | `archived_at` | time | stored | |
@@ -250,15 +250,16 @@ What is wanted. A task holds no execution state and no git state.
 | `prompt` | string | stored | The instructions an agent receives. |
 | `acceptance` | string | stored | Optional free-form criteria a review reads. Not a gate. |
 | `status` | enum | stored | `backlog`, `ready`, `in_progress`, `review`, `done`, `cancelled`. |
-| `repo` | Repo id | stored | The one repo it changes. Null for a task that changes no code. |
+| `repo` | Repo id | stored | The one repo it changes. Null for a task that changes no code. Fixed once the task has a change. |
 | `spec` | `(repo, path)` | stored | The leaf it was dispatched from, if any. |
-| `depends_on` | []Task id | stored | Tasks in the same project that must be `done` first. Acyclic. |
+| `depends_on` | []Task id | stored | Tasks in the same project that must be `done` first. Acyclic. Changed only while the task is `backlog` or `ready`, where it still decides whether a run may start. |
 | `assignee` | Agent id | stored | The worker that runs it. |
+| `landing` | enum | stored | Optional: how the task's next change lands, `merge` or `pull_request`. Empty means the value on the project's link to the repo. Read once, when a change is created. |
 | `position` | int | stored | Order inside its column. |
 | `archived_at` | time | stored | |
 | `blocked` | bool | derived | Some task in `depends_on` is not `done`. |
 | `activity` | enum | derived | `idle`, `queued`, `running`, `needs_input`, `failed`: read from the latest run on the task or on its change, and from its open inbox items. |
-| `usage` | Usage | derived | Sum over the task's runs. |
+| `usage` | Usage | derived | Sum over the runs on the task and on its changes, so a review counts toward what the task cost. |
 | `change` | Change id | derived | The task's change that is neither landed nor abandoned. |
 
 `status` is the stage a person cares about and it changes only through an
@@ -283,7 +284,7 @@ The git result of a task: one branch in the task's repo.
 | `worktree` | string | stored | Path of the checkout while it exists; null after cleanup. |
 | `commits` | []`{hash, subject, authored_at, run}` | stored | Recorded before any cleanup, so history survives the worktree. |
 | `state` | enum | stored | `open`, `landing`, `landed`, `abandoned`. |
-| `landing` | enum | stored | `merge`: wallfacer rebases and merges into the base branch, as v1 does. `pull_request`: the provider merges and wallfacer observes. |
+| `landing` | enum | stored | `merge`: wallfacer rebases and merges into the base branch, as v1 does. `pull_request`: the provider merges and wallfacer observes. Set when the change is created, from the task's `landing` or the project's link to the repo. The user may change it until the task enters `review` with this change, which is when a `pull_request` change is pushed. |
 | `pull_request` | `{number, url}` | stored | Set once the pull request exists. |
 | `pull_request.state`, `.review_decision`, `.synced_at` | | cached from the provider | `state` is `draft`, `open`, `merged` or `closed`. |
 | `checks` | []`{name, source, status, commit, url}` | stored for `source: local`, cached for `source: provider` | `status` is `pending`, `passed` or `failed`. |
@@ -310,6 +311,8 @@ A verdict on a change at one commit.
 A `request_changes` review is the cause of the next run on the task. This
 replaces v1's separate feedback channel and the batching of inline diff
 comments into it.
+
+A review is not modified once written. A changed mind is a second review.
 
 ### Run
 
@@ -365,6 +368,9 @@ automatic review.
 A user message causes one run of the thread's agent; the run's `continues`
 points at the previous run in the thread. Tool calls and raw output are the
 run's transcript, not message fields: v1's `RawOutput` on `Message` goes.
+
+A message is not modified once written: the run it caused has read it. A
+correction is a new message.
 
 `FocusedSpec` and `FocusedTask` go too. A thread about one object says so in
 `subject`; a message that mentions objects lists them in `refs`.
@@ -471,15 +477,24 @@ not subject to them.
 | `subject` | Ref | stored | What it is about. |
 | `run` | Run id | stored | The run that led to it, if any. |
 | `title`, `body` | string | stored | |
-| `operations` | []`{name, args}` | stored | For an approval: what runs on approve. |
+| `operations` | []`{name, args}` | stored | For an approval: what runs on approve. The user may change the `args` of an open item before approving it; what runs is what the item holds then. |
 | `state` | enum | stored | `open`, `resolved`, `dismissed`. |
 | `resolution` | `{by, at, choice, message}` | stored | |
 
 Items are opened and resolved by one reactor that reads the event log. A
-review item opens when a task enters `review` and resolves when it leaves; a
-failure item opens when a run fails and resolves when a later run for the same
-subject starts. Because the same reactor closes what it opened, an item cannot
-outlive its cause.
+review item opens when a task enters `review` and resolves when it leaves. A
+question item opens when a run enters `needs_input` and resolves when it is
+answered or the run is cancelled. A failure item opens when a run fails and
+resolves when a later run for the same subject is queued, or when the task
+leaves `in_progress`. It resolves on the queued run and not on the started
+one, so an item that has been acted on does not offer the action a second
+time. Because the same reactor closes what it opened, an item cannot outlive
+its cause.
+
+Changing the arguments of an open approval is an event of its own with the
+user as actor. The operation that later runs still has the agent as actor and
+the approval as cause, so the log has to show which arguments the agent asked
+for and which the user set.
 
 An approval covers both an agent stopped by an `ask` rule and an ambient agent
 proposing work: the two differ only in whether a run is waiting on the answer.
@@ -517,6 +532,7 @@ The facts most likely to be stored twice, and their one owner:
 | What a task cost | `run.usage` | Task detail, budgets |
 | A pull request is open and green | `change.pull_request`, `change.checks` | The card, task detail |
 | A change is being merged | `change.state` | Task detail |
+| How a change lands | `change.landing`, set at creation from `task.landing` or the project's link to the repo | Task detail, the card |
 | The conversation can be resumed | `run.resume_token` of the thread's last run | The runtime |
 | A spec's title and status | The spec file | The spec tree, the board, the inbox |
 | A leaf has a task | Frontmatter `dispatched_task_id` and `task.spec`, kept equal by the dispatch operation | The spec tree, the card |
@@ -549,7 +565,8 @@ fixture is one project, Harbor (`HB`), that links two repos, `server` and
    and the approval as cause. *Task, agent, `task.status_changed`,
    `inbox.resolved`.*
 7. Admission starts a worker run on HB-41. A change is created with a branch,
-   a base commit and a worktree, and the task moves to `in_progress`. HB-42
+   a base commit, a worktree and the `landing` its task or the project's link
+   to the repo names, and the task moves to `in_progress`. HB-42
    and HB-43 stay `ready` and derive `blocked`. *Change and run, system,
    `change.created`, `run.started`, `task.status_changed`.*
 8. The run completes and its commits are recorded on the change. The change's
@@ -576,10 +593,10 @@ with local checks only, and approving it is what lands it.
 2. The reactor opens a failure item whose subject is the task. *Inbox item,
    system, `inbox.opened`.*
 3. The user retries from the item. A new run is queued with the inbox item as
-   cause and no `continues`. The failed run is not modified. *Run, user,
-   `run.queued`.*
-4. The new run starts and the reactor resolves the failure item. *Inbox item,
-   system, `inbox.resolved`.*
+   cause and no `continues`, and the reactor resolves the failure item. The
+   failed run is not modified. *Run and inbox item, user then system,
+   `run.queued`, `inbox.resolved`.*
+4. Admission starts the new run. *Run, system, `run.started`.*
 
 ### The orchestrator delegates
 
@@ -717,8 +734,11 @@ The model is checked before any surface is built on it.
 - **Invariants as store tests.** One test per rule: an id is never derived; a
   change's repo equals its task's; one non-final change per task; one pull
   request per change; a leaf's two-sided link agrees; a run exists as `queued`
-  before its process and is immutable once ended; every mutation has one actor
-  and at least one event in the same write; `depends_on` is acyclic.
+  before its process and is immutable once ended; a message and a review are
+  immutable once written; a task's repo does not change once it has a change;
+  `depends_on` is acyclic and changes only in `backlog` and `ready`; a
+  change's `landing` does not change once its task has been in `review` with
+  it; every mutation has one actor and at least one event in the same write.
 - **Derived facts.** A test builds runs and inbox items and asserts a task's
   `blocked`, `activity` and `usage`; no test may set them.
 - **Walk-throughs as scenario tests.** The five flows above run against the
