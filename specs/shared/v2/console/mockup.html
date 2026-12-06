@@ -12,8 +12,9 @@
   a screen, and ?theme=dark selects the dark theme.
 
   Token names are those of frontend/src/styles/tokens.css. The color values are
-  the palette specs/shared/v2/console.md sets: cobalt on cool gray, with
-  ?palette=ink for the variant whose accent is the ink itself. Fonts load from
+  the palette specs/shared/v2/console.md sets: ink on neutral gray. ?palette=
+  violet or emerald selects a candidate with a hue, and the three dots at the
+  foot of the rail switch between them. Fonts load from
   frontend/public/fonts when the file is opened inside the repository and fall
   back to the system stack anywhere else.
 -->
@@ -38,31 +39,31 @@
   --r-xs:6px;--r-sm:8px;--r-md:10px;--r-row:12px;--r-lg:14px;--r-xl:18px;--r-main:20px;--r-pill:999px;
   --ease-fluid:cubic-bezier(0.22,1,0.36,1);
   --rail-w:236px;--h-topbar:52px;
-  --bg-deep:#eeeff2;--bg:#fafafb;--bg-sunk:#f2f3f5;--bg-elevated:#fdfdfe;--bg-card:#ffffff;
-  --bg-hover:rgba(17,19,24,0.05);--bg-active:rgba(17,19,24,0.08);
-  --ink:#111318;--ink-2:#4a4f59;--ink-3:#666b75;--ink-4:#969aa4;
-  --rule:rgba(17,19,24,0.08);--rule-2:rgba(17,19,24,0.14);
-  --accent:#2f5fe0;--accent-2:#244dc2;--accent-fg:#ffffff;
-  --accent-soft:rgba(47,95,224,0.1);--accent-tint:rgba(47,95,224,0.07);--accent-line:rgba(47,95,224,0.3);--accent-ring:rgba(47,95,224,0.32);
+  --bg-deep:#f0f0f0;--bg:#fafafa;--bg-sunk:#f3f3f3;--bg-elevated:#fdfdfd;--bg-card:#ffffff;
+  --bg-hover:rgba(20,20,20,0.05);--bg-active:rgba(20,20,20,0.08);
+  --ink:#141414;--ink-2:#4d4d4d;--ink-3:#6b6b6b;--ink-4:#9b9b9b;
+  --rule:rgba(20,20,20,0.08);--rule-2:rgba(20,20,20,0.14);
+  --accent:#141414;--accent-2:#333333;--accent-fg:#ffffff;
+  --accent-soft:rgba(20,20,20,0.08);--accent-tint:rgba(20,20,20,0.05);--accent-line:rgba(20,20,20,0.3);--accent-ring:rgba(20,20,20,0.3);
   --ok:#28704a;--warn:#84590d;--run:#0f766e;--err:#b3353a;--purple:#8a3fa0;
-  --sh-card:0 1px 2px rgba(17,19,24,0.04);
-  --sh-main:0 1px 2px rgba(17,19,24,0.04),0 18px 40px -30px rgba(17,19,24,0.3);
-  --sh-pop:0 10px 30px rgba(17,19,24,0.13),0 1px 2px rgba(17,19,24,0.06);
+  --sh-card:0 1px 2px rgba(20,20,20,0.04);
+  --sh-main:0 1px 2px rgba(20,20,20,0.04),0 18px 40px -30px rgba(20,20,20,0.3);
+  --sh-pop:0 10px 30px rgba(20,20,20,0.13),0 1px 2px rgba(20,20,20,0.06);
   --tint-blue:color-mix(in srgb,var(--run) 14%,transparent);--tint-blue-ink:var(--run);
   --tint-amber:color-mix(in srgb,var(--warn) 16%,transparent);--tint-amber-ink:var(--warn);
   --tint-green:color-mix(in srgb,var(--ok) 14%,transparent);--tint-green-ink:var(--ok);
   --tint-plum:color-mix(in srgb,var(--purple) 14%,transparent);--tint-plum-ink:var(--purple);
   --tint-red:color-mix(in srgb,var(--err) 14%,transparent);--tint-red-ink:var(--err);
   --tint-neutral:color-mix(in srgb,var(--ink) 6%,transparent);--tint-neutral-ink:var(--ink-2);
-  --grid-color:rgba(17,19,24,0.07);
+  --grid-color:rgba(20,20,20,0.07);
 }
 [data-theme="dark"]{
-  --bg-deep:#0d0e11;--bg:#14151a;--bg-sunk:#111216;--bg-elevated:#191b21;--bg-card:#1c1e25;
+  --bg-deep:#0e0e0e;--bg:#161616;--bg-sunk:#121212;--bg-elevated:#1b1b1b;--bg-card:#1e1e1e;
   --bg-hover:rgba(255,255,255,0.05);--bg-active:rgba(255,255,255,0.09);
-  --ink:#e6e8ec;--ink-2:#a6aab4;--ink-3:#878c97;--ink-4:#5e626c;
+  --ink:#ebebeb;--ink-2:#ababab;--ink-3:#8c8c8c;--ink-4:#626262;
   --rule:rgba(255,255,255,0.09);--rule-2:rgba(255,255,255,0.15);
-  --accent:#7ea0ff;--accent-2:#98b3ff;--accent-fg:#0d0e11;
-  --accent-soft:rgba(126,160,255,0.16);--accent-tint:rgba(126,160,255,0.1);--accent-line:rgba(126,160,255,0.4);--accent-ring:rgba(126,160,255,0.42);
+  --accent:#ebebeb;--accent-2:#ffffff;--accent-fg:#0e0e0e;
+  --accent-soft:rgba(235,235,235,0.12);--accent-tint:rgba(235,235,235,0.07);--accent-line:rgba(235,235,235,0.36);--accent-ring:rgba(235,235,235,0.4);
   --ok:#86c29a;--warn:#e2bd7e;--run:#45b8ab;--err:#e58789;--purple:#cf9be0;
   --sh-card:0 1px 2px rgba(0,0,0,0.4);
   --sh-main:0 1px 2px rgba(0,0,0,0.4),0 18px 40px -30px rgba(0,0,0,0.8);
@@ -70,14 +71,27 @@
   --tint-neutral:color-mix(in srgb,var(--ink) 8%,transparent);
   --grid-color:rgba(255,255,255,0.07);
 }
-/* The ink variant: the accent is the ink, so the ramp is the only color. */
-[data-palette="ink"]{
-  --accent:#111318;--accent-2:#2b2f38;--accent-fg:#ffffff;
-  --accent-soft:rgba(17,19,24,0.08);--accent-tint:rgba(17,19,24,0.05);--accent-line:rgba(17,19,24,0.3);--accent-ring:rgba(17,19,24,0.3);
+/* Candidate: a violet accent. The review tone moves to pink to stay clear of it. */
+[data-palette="violet"]{
+  --accent:#6746e0;--accent-2:#5536c9;--accent-fg:#ffffff;
+  --accent-soft:rgba(103,70,224,0.1);--accent-tint:rgba(103,70,224,0.07);--accent-line:rgba(103,70,224,0.3);--accent-ring:rgba(103,70,224,0.32);
+  --purple:#a8327a;
 }
-[data-palette="ink"][data-theme="dark"]{
-  --accent:#e6e8ec;--accent-2:#ffffff;--accent-fg:#0d0e11;
-  --accent-soft:rgba(230,232,236,0.12);--accent-tint:rgba(230,232,236,0.07);--accent-line:rgba(230,232,236,0.36);--accent-ring:rgba(230,232,236,0.4);
+[data-palette="violet"][data-theme="dark"]{
+  --accent:#a896ff;--accent-2:#bdaeff;--accent-fg:#0e0e0e;
+  --accent-soft:rgba(168,150,255,0.16);--accent-tint:rgba(168,150,255,0.1);--accent-line:rgba(168,150,255,0.4);--accent-ring:rgba(168,150,255,0.42);
+  --purple:#ef93c6;
+}
+/* Candidate: an emerald accent. The run tone moves to blue to stay clear of it. */
+[data-palette="emerald"]{
+  --accent:#0b7a4f;--accent-2:#09643f;--accent-fg:#ffffff;
+  --accent-soft:rgba(11,122,79,0.1);--accent-tint:rgba(11,122,79,0.07);--accent-line:rgba(11,122,79,0.3);--accent-ring:rgba(11,122,79,0.32);
+  --run:#2458c9;
+}
+[data-palette="emerald"][data-theme="dark"]{
+  --accent:#5fd3a0;--accent-2:#7fe0b5;--accent-fg:#0e0e0e;
+  --accent-soft:rgba(95,211,160,0.16);--accent-tint:rgba(95,211,160,0.1);--accent-line:rgba(95,211,160,0.4);--accent-ring:rgba(95,211,160,0.42);
+  --run:#8fb0ff;
 }
 
 /* ---- base ---- */
@@ -89,8 +103,10 @@ svg.i.s{width:13px;height:13px}
 .mono{font-family:var(--font-mono)}
 .num{font-variant-numeric:tabular-nums}
 .muted{color:var(--ink-3)}
-.link{color:var(--accent);cursor:pointer;text-decoration:none}
-[data-palette="ink"] .link{text-decoration:underline;text-underline-offset:2px}
+.link{color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.pal{display:flex;gap:5px;align-items:center;padding:0 6px}
+.pal i{width:12px;height:12px;border-radius:50%;cursor:pointer;border:1px solid var(--rule-2)}
+.pal i.on{box-shadow:0 0 0 2px var(--bg-deep),0 0 0 3.5px var(--ink-3)}
 .grow{flex:1;min-width:0}
 .sp{flex:1}
 h1,h2,h3,p{margin:0}
@@ -403,6 +419,7 @@ h1,h2,h3,p{margin:0}
     </div>
     <div style="display:flex;align-items:center">
       <div class="nav grow"><svg class="i"><use href="#i-settings"/></svg>Settings</div>
+      <span class="pal" id="pal" title="Palette. A review control for this mockup: the product keeps the choice under Settings."><i data-p="" style="background:#141414"></i><i data-p="violet" style="background:#6746e0"></i><i data-p="emerald" style="background:#0b7a4f"></i></span>
       <button class="icon-btn" id="theme" title="Switch theme"><svg class="i"><use href="#i-sun"/></svg></button>
     </div>
   </div>
@@ -993,7 +1010,19 @@ h1,h2,h3,p{margin:0}
   var root = document.documentElement;
   var q = new URLSearchParams(location.search);
   if (q.get('theme') === 'dark') root.dataset.theme = 'dark';
-  if (q.get('palette') === 'ink') root.dataset.palette = 'ink';
+  function palette(p) {
+    if (p) root.dataset.palette = p; else delete root.dataset.palette;
+    document.querySelectorAll('#pal i').forEach(function (i) { i.classList.toggle('on', i.dataset.p === (p || '')); });
+  }
+  palette(['violet', 'emerald'].indexOf(q.get('palette')) >= 0 ? q.get('palette') : '');
+  document.getElementById('pal').addEventListener('click', function (e) {
+    if (!e.target.dataset || e.target.dataset.p === undefined) return;
+    palette(e.target.dataset.p);
+    // Keep the choice in the address so a reload shows the same palette.
+    if (e.target.dataset.p) q.set('palette', e.target.dataset.p); else q.delete('palette');
+    var qs = q.toString();
+    history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+  });
   document.getElementById('theme').addEventListener('click', function () {
     root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
   });

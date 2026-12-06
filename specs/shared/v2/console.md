@@ -138,18 +138,20 @@ changes both primitives and replaces that assertion.
 
 ### Color
 
-The default palette is a cobalt accent on cool gray. Surfaces, ink and rules
-share one cool hue.
+The default palette is ink on neutral gray. Surfaces, ink and rules carry no
+hue, and the accent is the ink itself: an action is black on light and white
+on dark, and a link is underlined. The five-tone ramp is then the only color
+on screen, which is what rule 6 asks of it.
 
 | Token | Light | Dark |
 |---|---|---|
-| `--bg-deep` | `#eeeff2` | `#0d0e11` |
-| `--bg` | `#fafafb` | `#14151a` |
-| `--bg-card` | `#ffffff` | `#1c1e25` |
-| `--ink` | `#111318` | `#e6e8ec` |
-| `--ink-3` | `#666b75` | `#878c97` |
-| `--accent` | `#2f5fe0` | `#7ea0ff` |
-| `--accent-fg` | `#ffffff` | `#0d0e11` |
+| `--bg-deep` | `#f0f0f0` | `#0e0e0e` |
+| `--bg` | `#fafafa` | `#161616` |
+| `--bg-card` | `#ffffff` | `#1e1e1e` |
+| `--ink` | `#141414` | `#ebebeb` |
+| `--ink-3` | `#6b6b6b` | `#8c8c8c` |
+| `--accent` | `#141414` | `#ebebeb` |
+| `--accent-fg` | `#ffffff` | `#0e0e0e` |
 | `--ok` | `#28704a` | `#86c29a` |
 | `--warn` | `#84590d` | `#e2bd7e` |
 | `--run` | `#0f766e` | `#45b8ab` |
@@ -159,25 +161,26 @@ share one cool hue.
 The mockup's token block holds the full set, with the hover, rule, shadow and
 tint values derived from these.
 
-- **Separation.** The accent sits at hue 224. `run` is at 175 and `purple` at
-  286, so an action is never mistaken for a status. `purple` moves from v1's
-  259 to make that room; `run` keeps its v1 value.
-- **Contrast.** Ink on the canvas is 17.8 to 1 in light and 14.9 in dark; meta
-  ink is 5.1 and 5.4; the accent as link text is 5.3 and 7.3; the text on an
-  accent fill is 5.5 and 7.7; each ramp tone on its own tint is 4.5 or more.
-  These meet the floors `frontend/tests/designSystem.test.ts` sets.
-- **Text on the accent.** `--accent-fg` differs by theme, dark on the light
-  accent of the dark theme. v1 holds it white in both, and the test's list of
-  tokens a palette may set does not include it; the build adds it.
+- **Contrast.** Ink on the canvas is 17.7 to 1 in light and 15.2 in dark; meta
+  ink is 5.1 and 5.4; each ramp tone on its own tint is 4.5 or more. These
+  meet the floors `frontend/tests/designSystem.test.ts` sets.
+- **Text on the accent.** `--accent-fg` differs by theme. v1 holds it white in
+  both, and the test's list of tokens a palette may set does not include it;
+  the build adds it.
 
-An **ink variant** makes the accent the ink itself: an action is black on
-light and white on dark, a link is underlined, and the ramp is the only color
-on screen. The mockup draws it with `?palette=ink`.
+Two candidates give the accent a hue and move one ramp tone out of its way.
+The mockup draws each: the three dots at the foot of the rail switch between
+them, and `?palette=` selects one by name.
 
-v1's default and its five alternates in `frontend/src/styles/palettes.css` do
-not carry over as they stand. `indigo` sits on `purple`, `amber` on `warn` and
-`rose` on `err`; `paper` and `copper` are built on warm surfaces. Whether v2
-ships alternates beyond the ink variant is left to the build.
+| Candidate | Accent, light and dark | Ramp tone that moves |
+|---|---|---|
+| `violet` | `#6746e0`, `#a896ff` (hue 253) | `purple` to pink, `#a8327a` and `#ef93c6`, so the review tone stays 70 degrees from the accent |
+| `emerald` | `#0b7a4f`, `#5fd3a0` (hue 157) | `run` to blue, `#2458c9` and `#8fb0ff`. The accent shares its hue family with `ok`, so an action and a passed check are both green |
+
+Which palette is the default is an open question. v1's default and its five
+alternates in `frontend/src/styles/palettes.css` do not carry over as they
+stand: `indigo` sits on `purple`, `amber` on `warn` and `rose` on `err`, and
+`paper` and `copper` are built on warm surfaces.
 
 ## Shared components
 
@@ -360,7 +363,8 @@ for a 1440 by 900 window.
 4. Whether an approval with several operations can be approved in part.
 5. Whether the agents screen should show global agents a project does not
    use.
-6. Whether the default palette is the cobalt accent or the ink variant.
+6. Which palette is the default: ink, one of the two candidates with a hue,
+   or another.
 
 ## Testing Strategy
 
