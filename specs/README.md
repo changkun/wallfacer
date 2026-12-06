@@ -18,6 +18,10 @@ What has shipped vs what remains. ✅ = complete, ◐ = in progress, ○ = not s
 ```
 Foundations - 7/7 complete (see Archive)
 
+v2 - design drafted 2026-12-06, nothing built
+  ○ Wallfacer v2 (program record; reverses part of pure-local once validated)
+  ○ Object Model                  ○ Console (drawn, with a static mockup)
+
 Pure-local - the 2026-10-19 cleanup (the active program)
   ◐ Pure-Local Wallfacer (decision record; every removal listed is done)
   ⊘ removed: artifacts, routines, latere.ai sign-in and cloud mode, the
@@ -95,6 +99,17 @@ The active program: the 2026-10-19 cleanup that keeps wallfacer's current shape 
 | Spec | Status | Delivers |
 |------|--------|----------|
 | [pure-local.md](shared/pure-local.md) | Validated | **Decision record.** The maintainer's words, each removal with what happens to stored data and settings (routine cards skipped at load, owner fields dropped on the next save, sign-in and coordination files left on disk unread, a task naming `topos` running on the default harness), what stays, and the open item: container execution. Supersedes [platform-native](.archive/shared/platform-native.md). |
+
+---
+
+## v2
+
+A redesign that starts from one object model and draws the console over it before any code changes. It brings back, in a different shape, several things the pure-local cleanup removed; the program record lists which and why.
+
+| Spec | Status | Delivers |
+|------|--------|----------|
+| [v2.md](shared/v2.md) | Drafted | **Program record.** Twelve areas (five surfaces, seven foundations), the pure-local rows v2 reverses, the defaults taken so the design could proceed, non-goals, and the order of work. |
+| ↳ [v2/object-model.md](shared/v2/object-model.md) | Drafted | Fifteen kinds (project, repo, spec, task, change, review, run, thread, message, whiteboard, agent, trigger, policy, inbox item, event), their relations, and the one owner of each fact. v1's task record splits into task, run and change. Lessons from the archived specs, five walk-throughs, and requirements on the storage engine. |
 
 ---
 
