@@ -21,7 +21,7 @@ func TestSaveTurnOutput_StdoutOnly(t *testing.T) {
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
 
 	stdout := []byte(`{"hello":"world"}`)
-	if err := s.SaveTurnOutput(task.ID, 1, stdout, nil); err != nil {
+	if err := s.SaveTurnOutput(bg(), task.ID, 1, stdout, nil); err != nil {
 		t.Fatalf("SaveTurnOutput: %v", err)
 	}
 
@@ -46,7 +46,7 @@ func TestSaveTurnOutput_WithStderr(t *testing.T) {
 	s, _ := newTestFileStore(t, dir)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
 
-	if err := s.SaveTurnOutput(task.ID, 2, []byte("stdout"), []byte("error output")); err != nil {
+	if err := s.SaveTurnOutput(bg(), task.ID, 2, []byte("stdout"), []byte("error output")); err != nil {
 		t.Fatalf("SaveTurnOutput: %v", err)
 	}
 
@@ -65,7 +65,7 @@ func TestSaveTurnOutput_TurnNumberFormatted(t *testing.T) {
 	s, _ := newTestFileStore(t, dir)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
 
-	if err := s.SaveTurnOutput(task.ID, 42, []byte("data"), nil); err != nil {
+	if err := s.SaveTurnOutput(bg(), task.ID, 42, []byte("data"), nil); err != nil {
 		t.Fatalf("SaveTurnOutput: %v", err)
 	}
 
@@ -114,7 +114,7 @@ func TestSaveTurnOutput_Truncation(t *testing.T) {
 		t.Fatalf("expected %d bytes of NDJSON, got %d", numLines*lineSize, len(stdout))
 	}
 
-	if err := s.SaveTurnOutput(task.ID, turn, stdout, nil); err != nil {
+	if err := s.SaveTurnOutput(bg(), task.ID, turn, stdout, nil); err != nil {
 		t.Fatalf("SaveTurnOutput: %v", err)
 	}
 
@@ -187,7 +187,7 @@ func TestSaveTurnOutput_NoTruncationUnderLimit(t *testing.T) {
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
 	stdout := []byte(`{"type":"result","value":"small"}` + "\n")
 
-	if err := s.SaveTurnOutput(task.ID, 1, stdout, nil); err != nil {
+	if err := s.SaveTurnOutput(bg(), task.ID, 1, stdout, nil); err != nil {
 		t.Fatalf("SaveTurnOutput: %v", err)
 	}
 
@@ -212,7 +212,7 @@ func TestSaveTurnOutput_UnlimitedWhenZero(t *testing.T) {
 	// Build 2 KB of data.
 	big := bytes.Repeat([]byte(`{"x":1}`+"\n"), 300)
 
-	if err := s.SaveTurnOutput(task.ID, 1, big, nil); err != nil {
+	if err := s.SaveTurnOutput(bg(), task.ID, 1, big, nil); err != nil {
 		t.Fatalf("SaveTurnOutput: %v", err)
 	}
 
