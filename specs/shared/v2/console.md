@@ -116,12 +116,30 @@ The shell is the rail (236px) and one main card. Inside the card:
 The aside is always the same thing: facts about the object in the content
 pane. The list is always the same thing: siblings of that object.
 
+## Design language
+
+### Type
+
+Two faces, each with one job.
+
+- The sans face carries every word and every number: labels, statuses, counts,
+  durations, costs. Numbers that line up in a column use tabular figures.
+- The mono face is for literals a person might type or copy: a task key, a
+  path, a branch, code.
+- Labels and statuses are sentence case. Nothing is set in capitals and
+  nothing is letter-spaced.
+
+v1 sets the eyebrow and the pill in mono capitals
+(`frontend/src/styles/primitives.css`), and
+`frontend/tests/designSystem.test.ts` holds the pill to that. The build
+changes both primitives and replaces that assertion.
+
 ## Shared components
 
 | Component | Shows | Built from |
 |---|---|---|
 | Chip | A reference: icon for the kind, then a key or a short name | New. Replaces ad hoc links and tags. |
-| Pill | One status value | `.pill` and its tints |
+| Pill | One status value | `.pill` and its tints, set in the sans face in sentence case |
 | Agent mark | A square with the agent's initial | New |
 | Run row | Agent, subject, duration, cost, status | New. Used in the rail, the fleet card, a task's runs, an agent's recent runs. |
 | Rows card | A card of label and value rows | `.card`, `.rows`, `.row` |

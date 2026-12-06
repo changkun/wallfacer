@@ -76,14 +76,15 @@ body{margin:0;background:var(--bg-deep);color:var(--ink);font:400 var(--fs-base)
 svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 svg.i.s{width:13px;height:13px}
 .mono{font-family:var(--font-mono)}
+.num{font-variant-numeric:tabular-nums}
 .muted{color:var(--ink-3)}
 .grow{flex:1;min-width:0}
 .sp{flex:1}
 h1,h2,h3,p{margin:0}
 
 /* ---- primitives ---- */
-.eyebrow{font:600 var(--fs-9)/1 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
-.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:var(--r-pill);font:600 var(--fs-9)/1.5 var(--font-mono);letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;background:var(--tint-neutral);color:var(--tint-neutral-ink)}
+.eyebrow{font:600 12px/1.2 var(--font-sans);color:var(--ink-3)}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:var(--r-pill);font:600 11px/1.6 var(--font-sans);white-space:nowrap;background:var(--tint-neutral);color:var(--tint-neutral-ink)}
 .pill.run{background:var(--tint-blue);color:var(--tint-blue-ink)}
 .pill.ok{background:var(--tint-green);color:var(--tint-green-ink)}
 .pill.warn{background:var(--tint-amber);color:var(--tint-amber-ink)}
@@ -92,9 +93,10 @@ h1,h2,h3,p{margin:0}
 .dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
 .dot.pulse{animation:pulse 1.6s var(--ease-fluid) infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
-.chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 7px;border-radius:var(--r-xs);background:var(--bg-sunk);border:1px solid var(--rule);font:500 var(--fs-10)/1 var(--font-mono);color:var(--ink-2);white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 7px;border-radius:var(--r-xs);background:var(--bg-sunk);border:1px solid var(--rule);font:500 11.5px/1 var(--font-sans);color:var(--ink-2);white-space:nowrap}
+.chip.code{font:500 11px/1 var(--font-mono)}
 .chip svg{width:12px;height:12px;color:var(--ink-3);fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.chip b{font-weight:600;color:var(--ink)}
+.chip b{font:600 11px/1 var(--font-mono);color:var(--ink)}
 .btn{height:30px;display:inline-flex;align-items:center;gap:6px;padding:0 13px;border-radius:var(--r-pill);border:1px solid var(--rule-2);background:var(--bg-card);color:var(--ink);font:600 12.5px/1 var(--font-sans);cursor:pointer;white-space:nowrap}
 .btn.primary{background:var(--accent);border-color:transparent;color:var(--accent-fg)}
 .btn.ghost{border-color:transparent;background:transparent;color:var(--ink-2)}
@@ -120,11 +122,11 @@ h1,h2,h3,p{margin:0}
 .meter{height:6px;border-radius:999px;background:var(--tint-neutral);overflow:hidden}
 .meter i{display:block;height:100%;border-radius:999px;background:var(--ink-3)}
 .meter.ok i{background:var(--ok)}
-.av{width:24px;height:24px;border-radius:var(--r-sm);background:var(--bg-sunk);border:1px solid var(--rule);display:inline-flex;align-items:center;justify-content:center;font:600 var(--fs-10)/1 var(--font-mono);color:var(--ink-2);flex:none}
+.av{width:24px;height:24px;border-radius:var(--r-sm);background:var(--bg-sunk);border:1px solid var(--rule);display:inline-flex;align-items:center;justify-content:center;font:600 11px/1 var(--font-sans);color:var(--ink-2);flex:none}
 .tabs{display:flex;gap:20px;padding:0 20px;border-bottom:1px solid var(--rule)}
 .tabs span{padding:10px 0 9px;color:var(--ink-3);font-weight:500;border-bottom:2px solid transparent;cursor:pointer}
 .tabs span.on{color:var(--ink);border-color:var(--accent)}
-.tabs span small{font:600 var(--fs-9)/1 var(--font-mono);color:var(--ink-4);margin-left:4px}
+.tabs span small{font:600 11px/1 var(--font-sans);font-variant-numeric:tabular-nums;color:var(--ink-4);margin-left:4px}
 
 /* ---- shell ---- */
 .app{display:flex;height:100vh;min-width:1280px}
@@ -132,18 +134,18 @@ h1,h2,h3,p{margin:0}
 .rail-head{display:flex;align-items:center;gap:8px;min-height:34px;padding:0 4px}
 .rail-name{font:italic 400 20px/1 var(--font-serif)}
 .proj{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r-row);background:var(--bg-card);box-shadow:var(--sh-card);cursor:pointer}
-.proj .key{width:28px;height:28px;border-radius:var(--r-sm);background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font:700 var(--fs-10)/1 var(--font-mono)}
+.proj .key{width:28px;height:28px;border-radius:var(--r-sm);background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font:700 11px/1 var(--font-sans)}
 .proj b{display:block;font-weight:600;line-height:1.2}
 .proj small{color:var(--ink-3);font-size:var(--fs-10)}
 .nav{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:var(--r-row);color:var(--ink-2);font-weight:500;cursor:pointer;user-select:none}
 .nav:hover{background:var(--bg-hover)}
 .nav.on{background:var(--bg-card);color:var(--ink);box-shadow:var(--sh-card)}
-.nav .count{margin-left:auto;font:600 var(--fs-9)/1 var(--font-mono);padding:4px 6px;border-radius:999px;background:var(--accent);color:var(--accent-fg)}
+.nav .count{margin-left:auto;font:600 10.5px/1 var(--font-sans);font-variant-numeric:tabular-nums;padding:4px 6px;border-radius:999px;background:var(--accent);color:var(--accent-fg)}
 .rail-sec{padding:10px 10px 2px}
 .runrow{display:flex;align-items:center;gap:8px;height:28px;padding:0 10px;color:var(--ink-2);font-size:12px}
 .runrow .dot{color:var(--run)}
 .runrow.q .dot{color:var(--ink-4)}
-.runrow span.mono{margin-left:auto;font-size:var(--fs-10);color:var(--ink-3)}
+.runrow span.num{margin-left:auto;font-size:12px;color:var(--ink-3)}
 .rail-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px}
 .budget{padding:10px;border-radius:var(--r-row);border:1px solid var(--rule);display:flex;flex-direction:column;gap:8px}
 .budget .line{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-2)}
@@ -177,7 +179,7 @@ h1,h2,h3,p{margin:0}
 .inbox-detail h3{margin:22px 0 8px}
 .op{display:flex;gap:12px;padding:12px 14px;border-top:1px solid var(--rule)}
 .op:first-child{border-top:0}
-.op .n{width:20px;height:20px;border-radius:50%;background:var(--tint-neutral);font:600 var(--fs-10)/20px var(--font-mono);text-align:center;flex:none;color:var(--ink-2)}
+.op .n{width:20px;height:20px;border-radius:50%;background:var(--tint-neutral);font:600 11px/20px var(--font-sans);text-align:center;flex:none;color:var(--ink-2)}
 .actions{display:flex;gap:8px;align-items:center;margin-top:22px}
 
 /* ---- thread ---- */
@@ -213,7 +215,7 @@ h1,h2,h3,p{margin:0}
 /* ---- board ---- */
 .cols{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:16px 18px;overflow:auto;align-items:start}
 .col-h{display:flex;align-items:center;gap:8px;padding:2px 4px 10px}
-.col-h .n{font:600 var(--fs-10)/1 var(--font-mono);color:var(--ink-4)}
+.col-h .n{font:600 12px/1.2 var(--font-sans);font-variant-numeric:tabular-nums;color:var(--ink-4)}
 .col{display:flex;flex-direction:column;gap:8px}
 .tcard{background:var(--bg-card);border:1px solid var(--rule);border-radius:var(--r-lg);box-shadow:var(--sh-card);padding:11px 12px;display:flex;flex-direction:column;gap:8px;cursor:pointer}
 .tcard:hover{border-color:var(--rule-2)}
@@ -221,9 +223,9 @@ h1,h2,h3,p{margin:0}
 .tcard .key{font:600 var(--fs-10)/1 var(--font-mono);color:var(--ink-3)}
 .tcard .title{font-weight:500;line-height:1.35}
 .tcard .pills{display:flex;flex-wrap:wrap;gap:5px}
-.tcard .meta{font:400 var(--fs-10)/1.3 var(--font-mono);color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tcard .meta{font:400 12px/1.3 var(--font-sans);font-variant-numeric:tabular-nums;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tcard.dim{opacity:.72}
-.repo{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font:500 var(--fs-10)/1 var(--font-mono);color:var(--ink-3)}
+.repo{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font:500 11.5px/1 var(--font-sans);color:var(--ink-3)}
 .repo svg{width:12px;height:12px}
 
 /* ---- task ---- */
@@ -259,7 +261,7 @@ h1,h2,h3,p{margin:0}
 .node .st.stale{background:var(--err)}
 .node .st.testing{background:var(--warn)}
 .node .st.drafted{background:transparent;border:1.5px solid var(--ink-4)}
-.node small{margin-left:auto;font:500 var(--fs-10)/1 var(--font-mono);color:var(--ink-4)}
+.node small{margin-left:auto;font:500 11.5px/1 var(--font-sans);font-variant-numeric:tabular-nums;color:var(--ink-4)}
 .doc{flex:1;padding:30px 40px}
 .doc .wrap{max-width:640px;margin:0 auto}
 .doc h1{font-size:26px;font-weight:600;letter-spacing:-.015em;margin:12px 0 10px}
@@ -280,7 +282,7 @@ h1,h2,h3,p{margin:0}
 .note.b{background:color-mix(in srgb,var(--run) 18%,var(--bg-card))}
 .note.p{background:color-mix(in srgb,var(--purple) 18%,var(--bg-card))}
 .note.sel{outline:2px solid var(--accent);outline-offset:2px}
-.note .tag{margin-top:auto;display:flex;align-items:center;gap:4px;font:500 var(--fs-9)/1 var(--font-mono);color:var(--ink-2);opacity:.85}
+.note .tag{margin-top:auto;display:flex;align-items:center;gap:4px;font:500 10.5px/1 var(--font-sans);color:var(--ink-2);opacity:.85}
 .note .tag{white-space:nowrap}
 .note .tag svg{width:11px;height:11px;flex:none}
 .wb-card{position:absolute;width:282px}
@@ -288,7 +290,7 @@ h1,h2,h3,p{margin:0}
 .wb-tools .icon-btn.on{background:var(--accent-soft);color:var(--accent)}
 .wb-sel{position:absolute;display:flex;align-items:center;gap:4px;padding:5px 6px 5px 12px;border-radius:var(--r-pill);background:var(--bg-card);border:1px solid var(--rule);box-shadow:var(--sh-pop)}
 .wb-sel .sepv{width:1px;height:18px;background:var(--rule-2);margin:0 4px}
-.wb-foot{position:absolute;bottom:14px;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--r-pill);background:var(--bg-card);border:1px solid var(--rule);box-shadow:var(--sh-card);font:500 var(--fs-10)/1 var(--font-mono);color:var(--ink-3)}
+.wb-foot{position:absolute;bottom:14px;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--r-pill);background:var(--bg-card);border:1px solid var(--rule);box-shadow:var(--sh-card);font:500 11.5px/1 var(--font-sans);font-variant-numeric:tabular-nums;color:var(--ink-3)}
 .edges{position:absolute;inset:0;pointer-events:none;color:var(--ink-4)}
 
 /* ---- agents ---- */
@@ -375,14 +377,14 @@ h1,h2,h3,p{margin:0}
 
   <div>
     <div class="rail-sec eyebrow">Runs</div>
-    <div class="runrow" data-go="task"><span class="dot pulse"></span>Reviewer<span class="mono">HB-42 · 1m</span></div>
-    <div class="runrow"><span class="dot pulse"></span>Implementer<span class="mono">HB-46 · 6m</span></div>
-    <div class="runrow q"><span class="dot"></span>Implementer<span class="mono">HB-52 · queued</span></div>
+    <div class="runrow" data-go="task"><span class="dot pulse"></span>Reviewer<span class="num">HB-42 · 1m</span></div>
+    <div class="runrow"><span class="dot pulse"></span>Implementer<span class="num">HB-46 · 6m</span></div>
+    <div class="runrow q"><span class="dot"></span>Implementer<span class="num">HB-52 · queued</span></div>
   </div>
 
   <div class="rail-foot">
     <div class="budget" title="policy.budget.max_cost_per_day and the sum of run.usage today">
-      <div class="line"><span>Spent today</span><span class="mono">$3.10 of $20.00</span></div>
+      <div class="line"><span>Spent today</span><span class="num">$3.10 of $20.00</span></div>
       <div class="meter"><i style="width:15.5%"></i></div>
       <button class="btn sm"><svg class="i s"><use href="#i-pause"/></svg>Pause all runs</button>
     </div>
@@ -409,7 +411,7 @@ h1,h2,h3,p{margin:0}
       <div class="item on">
         <span class="kind warn"><svg class="i"><use href="#i-shield"/></svg></span>
         <div class="grow"><div class="t">Mark the ranking spec stale and create a task</div>
-          <div class="m">Drift watch<span class="chip"><svg><use href="#i-doc"/></svg>ranking.md</span>12m</div></div>
+          <div class="m">Drift watch<span class="chip code"><svg><use href="#i-doc"/></svg>ranking.md</span>12m</div></div>
       </div>
       <div class="eyebrow">Questions <span class="muted">1</span></div>
       <div class="item">
@@ -457,10 +459,10 @@ h1,h2,h3,p{margin:0}
       <h3 class="eyebrow">What it asks to do</h3>
       <div class="card">
         <div class="op"><span class="n">1</span><div class="grow"><b>Mark a spec stale</b>
-          <div class="m" style="display:flex;gap:6px;align-items:center;margin-top:6px"><span class="chip"><svg><use href="#i-doc"/></svg>server · specs/search/ranking.md</span><span class="pill run">Validated</span><svg class="i s muted"><use href="#i-right"/></svg><span class="pill err">Stale</span></div></div></div>
+          <div class="m" style="display:flex;gap:6px;align-items:center;margin-top:6px"><span class="chip code"><svg><use href="#i-doc"/></svg>server · specs/search/ranking.md</span><span class="pill run">Validated</span><svg class="i s muted"><use href="#i-right"/></svg><span class="pill err">Stale</span></div></div></div>
         <div class="op"><span class="n">2</span><div class="grow"><b>Create a task in Backlog</b>
           <div style="margin-top:4px;color:var(--ink-2)">Bring the ranking spec back in line with the four-signal scorer</div>
-          <div class="m" style="display:flex;gap:6px;align-items:center;margin-top:6px"><span class="chip"><svg><use href="#i-repo"/></svg>server</span><span class="chip"><svg><use href="#i-doc"/></svg>ranking.md</span><span class="chip"><svg><use href="#i-agent"/></svg>Implementer</span></div></div></div>
+          <div class="m" style="display:flex;gap:6px;align-items:center;margin-top:6px"><span class="chip"><svg><use href="#i-repo"/></svg>server</span><span class="chip code"><svg><use href="#i-doc"/></svg>ranking.md</span><span class="chip"><svg><use href="#i-agent"/></svg>Implementer</span></div></div></div>
       </div>
 
       <h3 class="eyebrow">Why it asks</h3>
@@ -490,7 +492,7 @@ h1,h2,h3,p{margin:0}
       <button class="btn" style="width:100%;justify-content:center;margin-bottom:10px"><svg class="i s"><use href="#i-plus"/></svg>New thread</button>
       <div class="titem on"><b>Saved searches</b><p>HB-42 is in review with 5 of 6 checks…</p></div>
       <div class="titem"><b>Flaky indexer test</b><p>One question is waiting in the inbox.</p></div>
-      <div class="titem"><b>Ranking drift</b><p><span class="chip"><svg><use href="#i-doc"/></svg>ranking.md</span></p></div>
+      <div class="titem"><b>Ranking drift</b><p><span class="chip code"><svg><use href="#i-doc"/></svg>ranking.md</span></p></div>
       <div class="titem"><b>Release 0.9 checklist</b><p>Three tasks are left before the tag.</p></div>
     </div>
 
@@ -507,7 +509,7 @@ h1,h2,h3,p{margin:0}
           <div class="card rows">
             <div class="trow" style="border-top:0"><span class="kind"><svg class="i"><use href="#i-doc"/></svg></span>
               <div class="grow"><span class="ti">Saved searches</span>
-                <span class="meta"><span class="chip"><svg><use href="#i-repo"/></svg>server · search/saved-searches.md</span><span class="chip"><svg><use href="#i-canvas"/></svg>from 4 notes</span></span></div>
+                <span class="meta"><span class="chip code"><svg><use href="#i-repo"/></svg>server · search/saved-searches.md</span><span class="chip"><svg><use href="#i-canvas"/></svg>from 4 notes</span></span></div>
               <span class="pill">Drafted</span></div>
           </div>
         </div></div>
@@ -549,7 +551,7 @@ h1,h2,h3,p{margin:0}
 
     <div class="pane aside ctx"><div class="stack">
       <div class="card">
-        <div class="card-h"><span class="eyebrow">Fleet</span><div class="sp"></div><span class="mono muted" style="font-size:var(--fs-10)">2 of 2 running</span></div>
+        <div class="card-h"><span class="eyebrow">Fleet</span><div class="sp"></div><span class="num muted" style="font-size:12px">2 of 2 running</span></div>
         <div class="rows">
           <div class="row"><span class="av">R</span><div class="grow"><b style="font-weight:500">Reviewer</b><div class="muted" style="font-size:12px">HB-42 · 1m · $0.06</div></div><span class="pill run"><span class="dot pulse"></span>Running</span></div>
           <div class="row"><span class="av">I</span><div class="grow"><b style="font-weight:500">Implementer</b><div class="muted" style="font-size:12px">HB-46 · 6m · $0.84</div></div><span class="pill run"><span class="dot pulse"></span>Running</span></div>
@@ -560,7 +562,7 @@ h1,h2,h3,p{margin:0}
         <div class="card-h"><span class="eyebrow">Made in this thread</span></div>
         <div class="rows">
           <div class="row" data-go="specs"><svg class="i muted"><use href="#i-doc"/></svg><span class="grow">Saved searches</span><span class="pill run">Validated</span></div>
-          <div class="row" data-go="board"><svg class="i muted"><use href="#i-board"/></svg><span class="grow">HB-41, HB-42, HB-43</span><span class="mono muted" style="font-size:var(--fs-10)">1 of 3 done</span></div>
+          <div class="row" data-go="board"><svg class="i muted"><use href="#i-board"/></svg><span class="grow">HB-41, HB-42, HB-43</span><span class="num muted" style="font-size:12px">1 of 3 done</span></div>
           <div class="row" data-go="whiteboard"><svg class="i muted"><use href="#i-canvas"/></svg><span class="grow">Saved searches brainstorm</span></div>
         </div>
       </div>
@@ -661,9 +663,9 @@ h1,h2,h3,p{margin:0}
     <div class="pane tmain"><div class="stack">
       <div class="card">
         <div class="cbar">
-          <span class="chip"><svg><use href="#i-branch"/></svg>hb-42-saved-search-api</span>
+          <span class="chip code"><svg><use href="#i-branch"/></svg>hb-42-saved-search-api</span>
           <svg class="i s muted"><use href="#i-right"/></svg>
-          <span class="chip">main</span>
+          <span class="chip code">main</span>
           <span class="muted">3 commits · <span style="color:var(--ok)">+182</span> <span style="color:var(--err)">−14</span></span>
           <div class="sp"></div>
           <span class="pill plum"><svg class="i s"><use href="#i-pr"/></svg>Pull request #214 · open</span>
@@ -701,9 +703,9 @@ h1,h2,h3,p{margin:0}
       <div class="card">
         <div class="card-h"><span class="eyebrow">Runs</span></div>
         <div class="rows">
-          <div class="row"><span class="av">R</span><div class="grow"><b style="font-weight:500">Reviewer</b> <span class="muted">· Codex · started by the new commits</span></div><span class="mono muted" style="font-size:var(--fs-10)">1m · $0.06</span><span class="pill run"><span class="dot pulse"></span>Running</span></div>
-          <div class="row"><span class="av">I</span><div class="grow"><b style="font-weight:500">Implementer</b> <span class="muted">· Claude · started by the review, continues the first run</span></div><span class="mono muted" style="font-size:var(--fs-10)">8m · 14 turns · $0.92</span><span class="pill ok">Completed</span></div>
-          <div class="row"><span class="av">I</span><div class="grow"><b style="font-weight:500">Implementer</b> <span class="muted">· Claude · started when the task became ready</span></div><span class="mono muted" style="font-size:var(--fs-10)">21m · 37 turns · $1.00</span><span class="pill ok">Completed</span></div>
+          <div class="row"><span class="av">R</span><div class="grow"><b style="font-weight:500">Reviewer</b> <span class="muted">· Codex · started by the new commits</span></div><span class="num muted" style="font-size:12px">1m · $0.06</span><span class="pill run"><span class="dot pulse"></span>Running</span></div>
+          <div class="row"><span class="av">I</span><div class="grow"><b style="font-weight:500">Implementer</b> <span class="muted">· Claude · started by the review, continues the first run</span></div><span class="num muted" style="font-size:12px">8m · 14 turns · $0.92</span><span class="pill ok">Completed</span></div>
+          <div class="row"><span class="av">I</span><div class="grow"><b style="font-weight:500">Implementer</b> <span class="muted">· Claude · started when the task became ready</span></div><span class="num muted" style="font-size:12px">21m · 37 turns · $1.00</span><span class="pill ok">Completed</span></div>
         </div>
       </div>
     </div></div>
@@ -712,11 +714,11 @@ h1,h2,h3,p{margin:0}
       <div class="card">
         <div class="card-h"><span class="eyebrow">Properties</span></div>
         <div class="rows kv">
-          <div class="row"><span class="k">Spec</span><span class="v"><span class="chip" data-go="specs"><svg><use href="#i-doc"/></svg>saved-searches/api.md</span></span></div>
+          <div class="row"><span class="k">Spec</span><span class="v"><span class="chip code" data-go="specs"><svg><use href="#i-doc"/></svg>saved-searches/api.md</span></span></div>
           <div class="row"><span class="k">Depends on</span><span class="v"><span class="chip"><b>HB-41</b></span><span class="pill ok">Done</span></span></div>
           <div class="row"><span class="k">Blocks</span><span class="v"><span class="chip"><b>HB-43</b></span></span></div>
           <div class="row"><span class="k">Assignee</span><span class="v"><span class="chip"><svg><use href="#i-agent"/></svg>Implementer</span></span></div>
-          <div class="row"><span class="k">Cost</span><span class="v mono">$1.98 over 3 runs</span></div>
+          <div class="row"><span class="k">Cost</span><span class="v num">$1.98 over 3 runs</span></div>
         </div>
       </div>
       <div class="card">
@@ -785,7 +787,7 @@ h1,h2,h3,p{margin:0}
 
     <div class="pane aside bd"><div class="stack">
       <div class="card">
-        <div class="card-h"><span class="eyebrow">Breakdown</span><div class="sp"></div><span class="mono muted" style="font-size:var(--fs-10)">1 of 3 complete</span></div>
+        <div class="card-h"><span class="eyebrow">Breakdown</span><div class="sp"></div><span class="num muted" style="font-size:12px">1 of 3 complete</span></div>
         <div style="padding:0 14px 12px"><div class="meter ok"><i style="width:33%"></i></div></div>
         <div class="rows">
           <div class="trow"><span class="node st complete" style="padding:0;height:7px"></span><div class="grow"><span class="ti">storage</span>
@@ -803,10 +805,10 @@ h1,h2,h3,p{margin:0}
       <div class="card">
         <div class="card-h"><span class="eyebrow">Activity</span></div>
         <div class="rows">
-          <div class="row"><span class="grow">storage completed <span class="muted">· HB-41 landed</span></span><span class="mono muted" style="font-size:var(--fs-10)">Dec 4</span></div>
-          <div class="row"><span class="grow">Broken into 3 leaves <span class="muted">· Orchestrator</span></span><span class="mono muted" style="font-size:var(--fs-10)">Dec 3</span></div>
-          <div class="row"><span class="grow">Validated</span><span class="mono muted" style="font-size:var(--fs-10)">Dec 3</span></div>
-          <div class="row"><span class="grow">Drafted from 4 notes <span class="muted">· Orchestrator</span></span><span class="mono muted" style="font-size:var(--fs-10)">Dec 3</span></div>
+          <div class="row"><span class="grow">storage completed <span class="muted">· HB-41 landed</span></span><span class="num muted" style="font-size:12px">Dec 4</span></div>
+          <div class="row"><span class="grow">Broken into 3 leaves <span class="muted">· Orchestrator</span></span><span class="num muted" style="font-size:12px">Dec 3</span></div>
+          <div class="row"><span class="grow">Validated</span><span class="num muted" style="font-size:12px">Dec 3</span></div>
+          <div class="row"><span class="grow">Drafted from 4 notes <span class="muted">· Orchestrator</span></span><span class="num muted" style="font-size:12px">Dec 3</span></div>
         </div>
       </div>
     </div></div>
@@ -848,7 +850,7 @@ h1,h2,h3,p{margin:0}
     <div class="note p sel" style="left:980px;top:224px">A limit per person?</div>
 
     <div class="wb-sel" style="left:50%;bottom:14px;transform:translateX(-50%)">
-      <span class="mono muted" style="font-size:var(--fs-10);white-space:nowrap">2 selected</span><span class="sepv"></span>
+      <span class="num muted" style="font-size:12px;white-space:nowrap">2 selected</span><span class="sepv"></span>
       <button class="btn sm ghost"><svg class="i s"><use href="#i-doc"/></svg>Draft a spec</button>
       <button class="btn sm ghost"><svg class="i s"><use href="#i-board"/></svg>Create tasks</button>
       <button class="btn sm primary"><svg class="i s"><use href="#i-chat"/></svg>Ask the orchestrator</button>
@@ -910,7 +912,7 @@ h1,h2,h3,p{margin:0}
           <div class="row"><span class="k">Schedule</span><span class="v">Daily at 09:00, Europe/Berlin</span></div>
           <div class="row"><span class="k">If missed</span><span class="v">Run once at the next start</span></div>
           <div class="row"><span class="k">Asks</span><span class="v" style="color:var(--ink-2)">Compare each validated spec with the code it names and report where they disagree.</span></div>
-          <div class="row"><span class="k">Next</span><span class="v mono">tomorrow 09:00</span></div>
+          <div class="row"><span class="k">Next</span><span class="v num">tomorrow 09:00</span></div>
         </div>
       </div>
 
@@ -928,11 +930,11 @@ h1,h2,h3,p{margin:0}
       </div>
 
       <div class="card">
-        <div class="card-h"><span class="eyebrow">Budget</span><div class="sp"></div><span class="mono muted" style="font-size:var(--fs-10)">$0.21 of $2.00 today</span></div>
+        <div class="card-h"><span class="eyebrow">Budget</span><div class="sp"></div><span class="num muted" style="font-size:12px">$0.21 of $2.00 today</span></div>
         <div style="padding:0 14px 12px"><div class="meter"><i style="width:10.5%"></i></div></div>
         <div class="rows kv">
-          <div class="row"><span class="k">Each run</span><span class="v mono">$0.50 · 15 min</span></div>
-          <div class="row"><span class="k">At once</span><span class="v mono">1 run</span></div>
+          <div class="row"><span class="k">Each run</span><span class="v num">$0.50 · 15 min</span></div>
+          <div class="row"><span class="k">At once</span><span class="v num">1 run</span></div>
           <div class="row"><span class="k">Reach</span><span class="v">The project's repos · no network</span></div>
         </div>
       </div>
@@ -940,10 +942,10 @@ h1,h2,h3,p{margin:0}
       <div class="card">
         <div class="card-h"><span class="eyebrow">Recent runs</span></div>
         <div class="rows">
-          <div class="row" data-go="inbox"><span class="grow">Today 10:20 <span class="muted">· asked to mark 1 spec stale and create 1 task</span></span><span class="mono muted" style="font-size:var(--fs-10)">14m · $0.21</span></div>
-          <div class="row"><span class="grow">Yesterday 09:00 <span class="muted">· no drift</span></span><span class="mono muted" style="font-size:var(--fs-10)">9m · $0.14</span></div>
-          <div class="row"><span class="grow">Dec 4, 09:00 <span class="muted">· no drift</span></span><span class="mono muted" style="font-size:var(--fs-10)">8m · $0.12</span></div>
-          <div class="row"><span class="grow">Dec 3, 09:00 <span style="color:var(--err)">· stopped at its $0.50 limit</span></span><span class="mono muted" style="font-size:var(--fs-10)">15m · $0.50</span></div>
+          <div class="row" data-go="inbox"><span class="grow">Today 10:20 <span class="muted">· asked to mark 1 spec stale and create 1 task</span></span><span class="num muted" style="font-size:12px">14m · $0.21</span></div>
+          <div class="row"><span class="grow">Yesterday 09:00 <span class="muted">· no drift</span></span><span class="num muted" style="font-size:12px">9m · $0.14</span></div>
+          <div class="row"><span class="grow">Dec 4, 09:00 <span class="muted">· no drift</span></span><span class="num muted" style="font-size:12px">8m · $0.12</span></div>
+          <div class="row"><span class="grow">Dec 3, 09:00 <span style="color:var(--err)">· stopped at its $0.50 limit</span></span><span class="num muted" style="font-size:12px">15m · $0.50</span></div>
         </div>
       </div>
     </div></div>
