@@ -51,8 +51,10 @@ drawing. They are listed under
 - **Agents.** A settings tab that picks the default harness and configures
   each one. An agent is not something the console shows.
 
-The tokens and primitives carry over unchanged. The mockup copies the token
-values and redraws the primitives it uses; nothing in it needs a new token.
+The token names, the radii, the layout sizes and the primitives carry over.
+The color values and the type of two primitives change, as
+[Design language](#design-language) sets out. The mockup redraws the
+primitives it uses, and nothing in it needs a new token name.
 
 ## Rules
 
@@ -133,6 +135,49 @@ v1 sets the eyebrow and the pill in mono capitals
 (`frontend/src/styles/primitives.css`), and
 `frontend/tests/designSystem.test.ts` holds the pill to that. The build
 changes both primitives and replaces that assertion.
+
+### Color
+
+The default palette is a cobalt accent on cool gray. Surfaces, ink and rules
+share one cool hue.
+
+| Token | Light | Dark |
+|---|---|---|
+| `--bg-deep` | `#eeeff2` | `#0d0e11` |
+| `--bg` | `#fafafb` | `#14151a` |
+| `--bg-card` | `#ffffff` | `#1c1e25` |
+| `--ink` | `#111318` | `#e6e8ec` |
+| `--ink-3` | `#666b75` | `#878c97` |
+| `--accent` | `#2f5fe0` | `#7ea0ff` |
+| `--accent-fg` | `#ffffff` | `#0d0e11` |
+| `--ok` | `#28704a` | `#86c29a` |
+| `--warn` | `#84590d` | `#e2bd7e` |
+| `--run` | `#0f766e` | `#45b8ab` |
+| `--err` | `#b3353a` | `#e58789` |
+| `--purple` | `#8a3fa0` | `#cf9be0` |
+
+The mockup's token block holds the full set, with the hover, rule, shadow and
+tint values derived from these.
+
+- **Separation.** The accent sits at hue 224. `run` is at 175 and `purple` at
+  286, so an action is never mistaken for a status. `purple` moves from v1's
+  259 to make that room; `run` keeps its v1 value.
+- **Contrast.** Ink on the canvas is 17.8 to 1 in light and 14.9 in dark; meta
+  ink is 5.1 and 5.4; the accent as link text is 5.3 and 7.3; the text on an
+  accent fill is 5.5 and 7.7; each ramp tone on its own tint is 4.5 or more.
+  These meet the floors `frontend/tests/designSystem.test.ts` sets.
+- **Text on the accent.** `--accent-fg` differs by theme, dark on the light
+  accent of the dark theme. v1 holds it white in both, and the test's list of
+  tokens a palette may set does not include it; the build adds it.
+
+An **ink variant** makes the accent the ink itself: an action is black on
+light and white on dark, a link is underlined, and the ramp is the only color
+on screen. The mockup draws it with `?palette=ink`.
+
+v1's default and its five alternates in `frontend/src/styles/palettes.css` do
+not carry over as they stand. `indigo` sits on `purple`, `amber` on `warn` and
+`rose` on `err`; `paper` and `copper` are built on warm surfaces. Whether v2
+ships alternates beyond the ink variant is left to the build.
 
 ## Shared components
 
@@ -291,8 +336,8 @@ in the second person.
 [console/mockup.html](console/mockup.html) is one self-contained file: the
 seven screens above in both themes over the Harbor fixture from the model's
 walk-throughs. The rail switches screens, a card on the board opens the task,
-and the URL fragment and a `theme` query parameter select a screen and a theme
-for screenshots. It makes no request and stores nothing.
+and the URL fragment and the `theme` and `palette` query parameters select a
+screen, a theme and a palette for screenshots. It makes no request and stores nothing.
 
 It is a drawing and not a prototype: controls do not act, and it is laid out
 for a 1440 by 900 window.
@@ -315,6 +360,7 @@ for a 1440 by 900 window.
 4. Whether an approval with several operations can be approved in part.
 5. Whether the agents screen should show global agents a project does not
    use.
+6. Whether the default palette is the cobalt accent or the ink variant.
 
 ## Testing Strategy
 
@@ -329,4 +375,6 @@ for a 1440 by 900 window.
   test that renders the screen from the Harbor fixture and fails on a value
   the fixture does not hold.
 - **The design system test.** `frontend/tests/designSystem.test.ts`
-  keeps holding every palette to the contrast floor; v2 adds no token.
+  keeps holding every palette to the contrast floor. v2 changes token values
+  and adds no token name; the assertion that the pill is mono capitals is
+  replaced, and `--accent-fg` joins the tokens a palette may set.

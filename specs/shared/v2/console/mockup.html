@@ -11,7 +11,9 @@
   opens the task. #inbox #thread #board #task #specs #whiteboard #agents select
   a screen, and ?theme=dark selects the dark theme.
 
-  The tokens are copied from frontend/src/styles/tokens.css. Fonts load from
+  Token names are those of frontend/src/styles/tokens.css. The color values are
+  the palette specs/shared/v2/console.md sets: cobalt on cool gray, with
+  ?palette=ink for the variant whose accent is the ink itself. Fonts load from
   frontend/public/fonts when the file is opened inside the repository and fall
   back to the system stack anywhere else.
 -->
@@ -36,37 +38,46 @@
   --r-xs:6px;--r-sm:8px;--r-md:10px;--r-row:12px;--r-lg:14px;--r-xl:18px;--r-main:20px;--r-pill:999px;
   --ease-fluid:cubic-bezier(0.22,1,0.36,1);
   --rail-w:236px;--h-topbar:52px;
-  --bg-deep:#f0efec;--bg:#fafaf9;--bg-sunk:#f3f2ef;--bg-elevated:#fdfdfc;--bg-card:#ffffff;
-  --bg-hover:rgba(20,19,17,0.05);--bg-active:rgba(20,19,17,0.08);
-  --ink:#141311;--ink-2:#55524c;--ink-3:#6f6c66;--ink-4:#9a978f;
-  --rule:rgba(20,19,17,0.08);--rule-2:rgba(20,19,17,0.14);
-  --accent:#c45a33;--accent-2:#a84e2e;--accent-fg:#ffffff;
-  --accent-soft:rgba(196,90,51,0.1);--accent-tint:rgba(196,90,51,0.08);--accent-line:rgba(196,90,51,0.28);--accent-ring:rgba(196,90,51,0.3);
-  --ok:#3f7a55;--warn:#96631f;--run:#0f766e;--err:#a9373b;--purple:#6b4fa8;
-  --sh-card:0 1px 2px rgba(20,19,17,0.04);
-  --sh-main:0 1px 2px rgba(20,19,17,0.04),0 18px 40px -30px rgba(20,19,17,0.3);
-  --sh-pop:0 10px 30px rgba(20,19,17,0.13),0 1px 2px rgba(20,19,17,0.06);
+  --bg-deep:#eeeff2;--bg:#fafafb;--bg-sunk:#f2f3f5;--bg-elevated:#fdfdfe;--bg-card:#ffffff;
+  --bg-hover:rgba(17,19,24,0.05);--bg-active:rgba(17,19,24,0.08);
+  --ink:#111318;--ink-2:#4a4f59;--ink-3:#666b75;--ink-4:#969aa4;
+  --rule:rgba(17,19,24,0.08);--rule-2:rgba(17,19,24,0.14);
+  --accent:#2f5fe0;--accent-2:#244dc2;--accent-fg:#ffffff;
+  --accent-soft:rgba(47,95,224,0.1);--accent-tint:rgba(47,95,224,0.07);--accent-line:rgba(47,95,224,0.3);--accent-ring:rgba(47,95,224,0.32);
+  --ok:#28704a;--warn:#84590d;--run:#0f766e;--err:#b3353a;--purple:#8a3fa0;
+  --sh-card:0 1px 2px rgba(17,19,24,0.04);
+  --sh-main:0 1px 2px rgba(17,19,24,0.04),0 18px 40px -30px rgba(17,19,24,0.3);
+  --sh-pop:0 10px 30px rgba(17,19,24,0.13),0 1px 2px rgba(17,19,24,0.06);
   --tint-blue:color-mix(in srgb,var(--run) 14%,transparent);--tint-blue-ink:var(--run);
   --tint-amber:color-mix(in srgb,var(--warn) 16%,transparent);--tint-amber-ink:var(--warn);
   --tint-green:color-mix(in srgb,var(--ok) 14%,transparent);--tint-green-ink:var(--ok);
   --tint-plum:color-mix(in srgb,var(--purple) 14%,transparent);--tint-plum-ink:var(--purple);
   --tint-red:color-mix(in srgb,var(--err) 14%,transparent);--tint-red-ink:var(--err);
   --tint-neutral:color-mix(in srgb,var(--ink) 6%,transparent);--tint-neutral-ink:var(--ink-2);
-  --grid-color:rgba(0,0,0,0.07);
+  --grid-color:rgba(17,19,24,0.07);
 }
 [data-theme="dark"]{
-  --bg-deep:#101012;--bg:#17171a;--bg-sunk:#141416;--bg-elevated:#1c1c20;--bg-card:#1f1f24;
+  --bg-deep:#0d0e11;--bg:#14151a;--bg-sunk:#111216;--bg-elevated:#191b21;--bg-card:#1c1e25;
   --bg-hover:rgba(255,255,255,0.05);--bg-active:rgba(255,255,255,0.09);
-  --ink:#e9e8e4;--ink-2:#a9a8a2;--ink-3:#8a8983;--ink-4:#63625d;
+  --ink:#e6e8ec;--ink-2:#a6aab4;--ink-3:#878c97;--ink-4:#5e626c;
   --rule:rgba(255,255,255,0.09);--rule-2:rgba(255,255,255,0.15);
-  --accent:#e07a51;--accent-2:#ec8f69;
-  --accent-soft:rgba(224,122,81,0.16);--accent-tint:rgba(224,122,81,0.12);--accent-line:rgba(224,122,81,0.4);--accent-ring:rgba(224,122,81,0.42);
-  --ok:#8fb894;--warn:#e0bb8c;--run:#45b8ab;--err:#db8385;--purple:#b9a6e6;
+  --accent:#7ea0ff;--accent-2:#98b3ff;--accent-fg:#0d0e11;
+  --accent-soft:rgba(126,160,255,0.16);--accent-tint:rgba(126,160,255,0.1);--accent-line:rgba(126,160,255,0.4);--accent-ring:rgba(126,160,255,0.42);
+  --ok:#86c29a;--warn:#e2bd7e;--run:#45b8ab;--err:#e58789;--purple:#cf9be0;
   --sh-card:0 1px 2px rgba(0,0,0,0.4);
   --sh-main:0 1px 2px rgba(0,0,0,0.4),0 18px 40px -30px rgba(0,0,0,0.8);
   --sh-pop:0 14px 38px rgba(0,0,0,0.5),0 1px 2px rgba(0,0,0,0.38);
   --tint-neutral:color-mix(in srgb,var(--ink) 8%,transparent);
   --grid-color:rgba(255,255,255,0.07);
+}
+/* The ink variant: the accent is the ink, so the ramp is the only color. */
+[data-palette="ink"]{
+  --accent:#111318;--accent-2:#2b2f38;--accent-fg:#ffffff;
+  --accent-soft:rgba(17,19,24,0.08);--accent-tint:rgba(17,19,24,0.05);--accent-line:rgba(17,19,24,0.3);--accent-ring:rgba(17,19,24,0.3);
+}
+[data-palette="ink"][data-theme="dark"]{
+  --accent:#e6e8ec;--accent-2:#ffffff;--accent-fg:#0d0e11;
+  --accent-soft:rgba(230,232,236,0.12);--accent-tint:rgba(230,232,236,0.07);--accent-line:rgba(230,232,236,0.36);--accent-ring:rgba(230,232,236,0.4);
 }
 
 /* ---- base ---- */
@@ -78,6 +89,8 @@ svg.i.s{width:13px;height:13px}
 .mono{font-family:var(--font-mono)}
 .num{font-variant-numeric:tabular-nums}
 .muted{color:var(--ink-3)}
+.link{color:var(--accent);cursor:pointer;text-decoration:none}
+[data-palette="ink"] .link{text-decoration:underline;text-underline-offset:2px}
 .grow{flex:1;min-width:0}
 .sp{flex:1}
 h1,h2,h3,p{margin:0}
@@ -466,7 +479,7 @@ h1,h2,h3,p{margin:0}
       </div>
 
       <h3 class="eyebrow">Why it asks</h3>
-      <p class="muted">Drift watch may read the project's repos and specs. Editing a spec and creating a task ask first. <a style="color:var(--accent);cursor:pointer" data-go="agents">See its policy</a></p>
+      <p class="muted">Drift watch may read the project's repos and specs. Editing a spec and creating a task ask first. <a class="link" data-go="agents">See its policy</a></p>
 
       <div class="actions">
         <button class="btn primary"><svg class="i s"><use href="#i-check"/></svg>Approve both</button>
@@ -978,7 +991,9 @@ h1,h2,h3,p{margin:0}
   });
   window.addEventListener('hashchange', function () { show(location.hash.slice(1)); });
   var root = document.documentElement;
-  if (new URLSearchParams(location.search).get('theme') === 'dark') root.dataset.theme = 'dark';
+  var q = new URLSearchParams(location.search);
+  if (q.get('theme') === 'dark') root.dataset.theme = 'dark';
+  if (q.get('palette') === 'ink') root.dataset.palette = 'ink';
   document.getElementById('theme').addEventListener('click', function () {
     root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
   });
