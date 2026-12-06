@@ -122,6 +122,7 @@ func commitPlanningRound(
 ) (int, error) {
 	out, err := cmdexec.Git(ws, "status", "--porcelain", "specs/").WithContext(ctx).Output()
 	if err != nil || out == "" {
+		//nolint:nilerr // a failed status probe is "no round": the commit is best-effort
 		return 0, nil
 	}
 

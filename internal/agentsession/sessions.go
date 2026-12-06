@@ -183,7 +183,8 @@ func (m *Manager) loadActive() error {
 	}
 	var f activeThreadFile
 	if err := json.Unmarshal(data, &f, jsonopt.Read); err != nil {
-		return nil // fall back to default
+		//nolint:nilerr // a file that does not parse leaves the default thread active
+		return nil
 	}
 	m.active = f.ActiveThreadID
 	return nil

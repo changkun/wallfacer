@@ -814,6 +814,7 @@ func collectArchiveTargets(primaryAbs, primaryRel string) ([]archiveTarget, erro
 	companion := strings.TrimSuffix(primaryAbs, ".md")
 	info, err := os.Stat(companion)
 	if err != nil || !info.IsDir() {
+		//nolint:nilerr // no companion directory: the primary spec is the only target
 		return targets, nil
 	}
 

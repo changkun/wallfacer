@@ -48,7 +48,8 @@ func MigrateAgentSessionsDir(root string) (bool, error) {
 		return false, nil // already migrated
 	}
 	if _, err := os.Stat(oldDir); err != nil {
-		return false, nil // nothing to migrate
+		//nolint:nilerr // no legacy directory: nothing to migrate
+		return false, nil
 	}
 	if err := os.Rename(oldDir, newDir); err != nil {
 		return false, err

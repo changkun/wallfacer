@@ -163,6 +163,7 @@ func (cursorHarness) ParseEvent(raw []byte) (Event, error) {
 
 	var line cursorLine
 	if err := json.Unmarshal(raw, &line, jsonopt.Read); err != nil {
+		//nolint:nilerr // a line that does not parse is an unknown event, kept in Raw
 		return evt, nil
 	}
 	evt.SessionID = line.SessionID

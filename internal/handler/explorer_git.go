@@ -74,6 +74,7 @@ func commitExplorerEdit(ctx context.Context, ws, relPath string) error {
 	// not produce empty commits, and bail when the status probe itself fails.
 	out, err := cmdexec.Git(ws, "--literal-pathspecs", "status", "--porcelain", "--", relPath).WithContext(ctx).Output()
 	if err != nil || strings.TrimSpace(out) == "" {
+		//nolint:nilerr // a failed status probe is "no commit": the save already succeeded
 		return nil
 	}
 

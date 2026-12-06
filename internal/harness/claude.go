@@ -88,6 +88,7 @@ func (claudeHarness) ParseEvent(raw []byte) (Event, error) {
 
 	var line claudeStreamLine
 	if err := json.Unmarshal(raw, &line, jsonopt.Read); err != nil {
+		//nolint:nilerr // a line that does not parse is an unknown event, kept in Raw
 		return evt, nil
 	}
 
@@ -113,6 +114,7 @@ func (claudeHarness) ParseEvent(raw []byte) (Event, error) {
 	// stop_reason and must still be recognized as the terminal event.
 	var res claudeResultLine
 	if err := json.Unmarshal(raw, &res, jsonopt.Read); err != nil {
+		//nolint:nilerr // a line that does not parse is an unknown event, kept in Raw
 		return evt, nil
 	}
 	if line.Type != "result" && res.SessionID == "" && res.StopReason == "" &&
