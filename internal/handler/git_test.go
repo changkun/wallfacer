@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -1374,19 +1375,51 @@ func TestOpenFolder_NotAllowedWorkspace(t *testing.T) {
 	}
 }
 
-// TestOpenFolder_AllowedWorkspace verifies that OpenFolder does not reject a
-// path that is a configured workspace (it may fail to launch xdg-open/open in
-// the test environment, but must not return 400).
+// fileManagerLauncher returns the command OpenFolder runs on this platform. It
+// skips the test on Windows, where the command is explorer.exe and a shell
+// script on PATH cannot stand in for it.
+func fileManagerLauncher(t *testing.T) string {
+	t.Helper()
+	switch runtime.GOOS {
+	case "darwin":
+		return "open"
+	case "windows":
+		t.Skip("OpenFolder runs explorer.exe on Windows, which a script on PATH cannot stand in for")
+		return ""
+	default:
+		return "xdg-open"
+	}
+}
+
+// TestOpenFolder_AllowedWorkspace verifies that OpenFolder hands a configured
+// workspace to the platform's file manager launcher. PATH holds a stand-in
+// launcher and nothing else, so the real one cannot run: against the real
+// one, every run of the suite opened a file manager window on the test's
+// temporary directory.
 func TestOpenFolder_AllowedWorkspace(t *testing.T) {
 	dir := t.TempDir()
 	h := newStaticWorkspaceHandler(t, []string{dir})
-	body := jsonObj("path", dir)
-	req := httptest.NewRequest(http.MethodPost, "/api/open-folder", strings.NewReader(body))
+
+	bin := t.TempDir()
+	marker := filepath.Join(bin, "called")
+	script := "#!/bin/sh\necho \"$1\" > \"" + marker + "\"\n"
+	if err := os.WriteFile(filepath.Join(bin, fileManagerLauncher(t)), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/open-folder", strings.NewReader(jsonObj("path", dir)))
 	w := httptest.NewRecorder()
 	h.OpenFolder(w, req)
-	// 400 would mean the workspace wasn't recognized — that is the bug we guard against.
-	if w.Code == http.StatusBadRequest {
-		t.Errorf("should not 400 for a configured workspace, got %d: %s", w.Code, w.Body.String())
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 for a configured workspace: %s", w.Code, w.Body.String())
+	}
+	got, err := os.ReadFile(marker)
+	if err != nil {
+		t.Fatalf("the launcher did not run: %v", err)
+	}
+	if strings.TrimSpace(string(got)) != dir {
+		t.Errorf("the launcher got %q, want the workspace %q", strings.TrimSpace(string(got)), dir)
 	}
 }
 
