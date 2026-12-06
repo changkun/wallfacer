@@ -258,7 +258,7 @@ What is wanted. A task holds no execution state and no git state.
 | `position` | int | stored | Order inside its column. |
 | `archived_at` | time | stored | |
 | `blocked` | bool | derived | Some task in `depends_on` is not `done`. |
-| `activity` | enum | derived | `idle`, `queued`, `running`, `needs_input`, `failed`: read from the latest run on the task or on its change, and from its open inbox items. |
+| `activity` | enum | derived | `idle`, `queued`, `running`, `needs_input`, `failed`: read from the latest run on the task or on its change, and from its open inbox items. `needs_input` and `failed` hold only while the question or the failure item is open, so a task moved back to `backlog` is `idle`. |
 | `usage` | Usage | derived | Sum over the runs on the task and on its changes, so a review counts toward what the task cost. |
 | `change` | Change id | derived | The task's change that is neither landed nor abandoned. |
 
