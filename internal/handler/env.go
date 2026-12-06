@@ -321,6 +321,7 @@ func (h *Handler) TestSandbox(w http.ResponseWriter, r *http.Request) {
 		TmpDir:        h.runner.TmpDir(),
 		CodexAuthPath: h.runner.CodexAuthPath(),
 	})
+	//nolint:contextcheck // a run lives under its runner's own context; the task's timeout bounds the probe
 	probeRunner.Run(task.ID, prompt, "", false)
 
 	updated, err := s.GetTask(r.Context(), task.ID)
