@@ -32,8 +32,8 @@ specs write against.
 
 Drawing the screens found five places where a screen needed a fact the model
 did not hold. Three were closed in the model and two were removed from the
-drawing. Drawing the editing paths found eight more: seven were closed in the
-model and one was removed from the drawing. They are listed under
+drawing. Drawing the editing paths found nine more: seven were closed in the
+model and two were removed from the drawing. They are listed under
 [What the drawing changed in the model](#what-the-drawing-changed-in-the-model).
 
 ## Current State
@@ -245,8 +245,10 @@ the owner is the person, and offers it once.
 7. **Removal sits in the object's menu.** Cancel and delete are in the "more"
    menu of the object's page, never beside the primary action.
 8. **One change, one operation.** A change is one operation and one event,
-   and it is saved when the field is left. A button sends only where sending
-   is the point: a message, an answer, a review.
+   and it is saved when the field is left. A spec's body is a document and
+   not a field: it is written to its file as it is typed, one write for each
+   pause. A button sends only where sending is the point: a message, an
+   answer, a review.
 
 ### How a field behaves
 
@@ -424,10 +426,11 @@ One canvas.
 - Edges between nodes, drawn from the two nodes each one joins, so an edge
   follows a move.
 - A tool strip, a zoom control, and the saved `version`.
-- Direct manipulation: a node is dragged, which writes `x` and `y`; a frame
-  carries the nodes inside it; a double click changes a note's `text`; the
-  note tool places a note and the connector tool joins two nodes. Each
-  accepted write increments `version`.
+- Direct manipulation: a node is dragged, which writes `x` and `y`; a node
+  dropped inside a frame takes it as `parent` and one dropped outside loses
+  it, so a frame carries the nodes inside it; a double click changes a note's
+  `text`; the note tool places a note and the connector tool joins two nodes.
+  Each accepted write increments `version`.
 - With a selection, a bar docks at the bottom: the count, `color`, delete, and
   then draft a spec, create tasks, ask the orchestrator. Each of the last
   three creates objects whose `origin` is the selected nodes.
@@ -448,6 +451,9 @@ agents, which have a trigger.
   runs with each run's `result`.
 - A built-in shows the same values with no control, and a banner that offers a
   copy.
+- Run now fires the agent's trigger once by hand. The firing's actor is the
+  user and the run's `cause` is the trigger, as for a scheduled firing, and
+  the limit of one active run for a trigger still holds.
 
 The policy rows show the effective value. A verdict the project's policy
 forbids cannot be selected, and says so.
@@ -469,6 +475,7 @@ forbids cannot be selected, and says so.
 | A question or a failure item after its task moved back to Backlog, and a failure item after a retry | A failure item resolved only when a later run started; a question item had no stated end. | A failure item resolves when a later run is queued or the task leaves `in_progress`; a question item when it is answered or its run is cancelled. |
 | A task's cost beside a reviewer's run | `task.usage` summed the task's runs, and a reviewer's run is on the change. | `usage` sums the runs on the task and on its changes. |
 | Suggested answers under a question | An inbox item holds no list of choices. | None. Removed from the drawing; the answer is typed. |
+| A triggered agent's last run reported as a comment on a pull request | No action class covers writing to the provider beyond pushing a branch and opening a pull request. | None. Removed from the drawing; the run reports what it found. |
 
 Drawing the task in review also fixed an order the model's first walk-through
 had the other way round: a change that lands by pull request is pushed and its
@@ -497,10 +504,13 @@ and the URL fragment and the `theme` and `palette` query parameters select a
 screen, a theme and a palette for screenshots.
 
 Every path in [Editing](#editing) acts in the page: a field is typed into, a
-menu sets its value, a card and a note are dragged, an inbox item is resolved,
-and what one screen changes the others show. It makes no request and stores
-nothing, so a reload puts the fixture back. A control for something under
-[Not drawn](#not-drawn) says so in a toast.
+menu sets its value, a card and a note are dragged, an inbox item is resolved.
+A change crosses screens where the drawing binds them: a task's status
+reaches the board, the inbox and the rail, and a renamed task, thread, spec or
+whiteboard is renamed wherever it is drawn. The rest keeps the fixture's text,
+so a renamed agent keeps its old name on the cards. The page makes no request
+and stores nothing, so a reload puts the fixture back. A control for something
+under [Not drawn](#not-drawn) says so in a toast.
 
 It is a prototype of how a value is changed, not of the product: no run
 executes, a moved task gets no real run, and only one task, one thread, one
