@@ -1,0 +1,987 @@
+<!doctype html>
+<!--
+  SPDX-FileCopyrightText: 2026 Changkun Ou
+  SPDX-License-Identifier: MIT
+
+  Static mockup for specs/shared/v2/console.md. Seven screens over one fixture
+  (project Harbor, repos server and web), the same fixture the walk-throughs in
+  specs/shared/v2/object-model.md use. Nothing here talks to a server.
+
+  Open the file in a browser. The rail switches screens; a card on the board
+  opens the task. #inbox #thread #board #task #specs #whiteboard #agents select
+  a screen, and ?theme=dark selects the dark theme.
+
+  The tokens are copied from frontend/src/styles/tokens.css. Fonts load from
+  frontend/public/fonts when the file is opened inside the repository and fall
+  back to the system stack anywhere else.
+-->
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wallfacer v2 console mockup</title>
+<style>
+@font-face{font-family:"Inter";font-weight:400;src:url("../../../../frontend/public/fonts/inter-400.woff2") format("woff2")}
+@font-face{font-family:"Inter";font-weight:500;src:url("../../../../frontend/public/fonts/inter-500.woff2") format("woff2")}
+@font-face{font-family:"Inter";font-weight:600;src:url("../../../../frontend/public/fonts/inter-600.woff2") format("woff2")}
+@font-face{font-family:"Inter";font-weight:700;src:url("../../../../frontend/public/fonts/inter-700.woff2") format("woff2")}
+@font-face{font-family:"Instrument Serif";font-style:italic;src:url("../../../../frontend/public/fonts/instrument-serif-italic.woff2") format("woff2")}
+
+/* ---- tokens: frontend/src/styles/tokens.css ---- */
+:root,[data-theme="light"]{
+  --font-sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --font-serif:"Instrument Serif",Georgia,serif;
+  --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --fs-9:10px;--fs-10:11px;--fs-base:13px;--fs-md:14px;--fs-lg:15px;--fs-xl:17px;--fs-2xl:22px;
+  --r-xs:6px;--r-sm:8px;--r-md:10px;--r-row:12px;--r-lg:14px;--r-xl:18px;--r-main:20px;--r-pill:999px;
+  --ease-fluid:cubic-bezier(0.22,1,0.36,1);
+  --rail-w:236px;--h-topbar:52px;
+  --bg-deep:#f0efec;--bg:#fafaf9;--bg-sunk:#f3f2ef;--bg-elevated:#fdfdfc;--bg-card:#ffffff;
+  --bg-hover:rgba(20,19,17,0.05);--bg-active:rgba(20,19,17,0.08);
+  --ink:#141311;--ink-2:#55524c;--ink-3:#6f6c66;--ink-4:#9a978f;
+  --rule:rgba(20,19,17,0.08);--rule-2:rgba(20,19,17,0.14);
+  --accent:#c45a33;--accent-2:#a84e2e;--accent-fg:#ffffff;
+  --accent-soft:rgba(196,90,51,0.1);--accent-tint:rgba(196,90,51,0.08);--accent-line:rgba(196,90,51,0.28);--accent-ring:rgba(196,90,51,0.3);
+  --ok:#3f7a55;--warn:#96631f;--run:#0f766e;--err:#a9373b;--purple:#6b4fa8;
+  --sh-card:0 1px 2px rgba(20,19,17,0.04);
+  --sh-main:0 1px 2px rgba(20,19,17,0.04),0 18px 40px -30px rgba(20,19,17,0.3);
+  --sh-pop:0 10px 30px rgba(20,19,17,0.13),0 1px 2px rgba(20,19,17,0.06);
+  --tint-blue:color-mix(in srgb,var(--run) 14%,transparent);--tint-blue-ink:var(--run);
+  --tint-amber:color-mix(in srgb,var(--warn) 16%,transparent);--tint-amber-ink:var(--warn);
+  --tint-green:color-mix(in srgb,var(--ok) 14%,transparent);--tint-green-ink:var(--ok);
+  --tint-plum:color-mix(in srgb,var(--purple) 14%,transparent);--tint-plum-ink:var(--purple);
+  --tint-red:color-mix(in srgb,var(--err) 14%,transparent);--tint-red-ink:var(--err);
+  --tint-neutral:color-mix(in srgb,var(--ink) 6%,transparent);--tint-neutral-ink:var(--ink-2);
+  --grid-color:rgba(0,0,0,0.07);
+}
+[data-theme="dark"]{
+  --bg-deep:#101012;--bg:#17171a;--bg-sunk:#141416;--bg-elevated:#1c1c20;--bg-card:#1f1f24;
+  --bg-hover:rgba(255,255,255,0.05);--bg-active:rgba(255,255,255,0.09);
+  --ink:#e9e8e4;--ink-2:#a9a8a2;--ink-3:#8a8983;--ink-4:#63625d;
+  --rule:rgba(255,255,255,0.09);--rule-2:rgba(255,255,255,0.15);
+  --accent:#e07a51;--accent-2:#ec8f69;
+  --accent-soft:rgba(224,122,81,0.16);--accent-tint:rgba(224,122,81,0.12);--accent-line:rgba(224,122,81,0.4);--accent-ring:rgba(224,122,81,0.42);
+  --ok:#8fb894;--warn:#e0bb8c;--run:#45b8ab;--err:#db8385;--purple:#b9a6e6;
+  --sh-card:0 1px 2px rgba(0,0,0,0.4);
+  --sh-main:0 1px 2px rgba(0,0,0,0.4),0 18px 40px -30px rgba(0,0,0,0.8);
+  --sh-pop:0 14px 38px rgba(0,0,0,0.5),0 1px 2px rgba(0,0,0,0.38);
+  --tint-neutral:color-mix(in srgb,var(--ink) 8%,transparent);
+  --grid-color:rgba(255,255,255,0.07);
+}
+
+/* ---- base ---- */
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg-deep);color:var(--ink);font:400 var(--fs-base)/1.45 var(--font-sans);-webkit-font-smoothing:antialiased}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+svg.i.s{width:13px;height:13px}
+.mono{font-family:var(--font-mono)}
+.muted{color:var(--ink-3)}
+.grow{flex:1;min-width:0}
+.sp{flex:1}
+h1,h2,h3,p{margin:0}
+
+/* ---- primitives ---- */
+.eyebrow{font:600 var(--fs-9)/1 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:var(--r-pill);font:600 var(--fs-9)/1.5 var(--font-mono);letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;background:var(--tint-neutral);color:var(--tint-neutral-ink)}
+.pill.run{background:var(--tint-blue);color:var(--tint-blue-ink)}
+.pill.ok{background:var(--tint-green);color:var(--tint-green-ink)}
+.pill.warn{background:var(--tint-amber);color:var(--tint-amber-ink)}
+.pill.err{background:var(--tint-red);color:var(--tint-red-ink)}
+.pill.plum{background:var(--tint-plum);color:var(--tint-plum-ink)}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.dot.pulse{animation:pulse 1.6s var(--ease-fluid) infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 7px;border-radius:var(--r-xs);background:var(--bg-sunk);border:1px solid var(--rule);font:500 var(--fs-10)/1 var(--font-mono);color:var(--ink-2);white-space:nowrap}
+.chip svg{width:12px;height:12px;color:var(--ink-3);fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.chip b{font-weight:600;color:var(--ink)}
+.btn{height:30px;display:inline-flex;align-items:center;gap:6px;padding:0 13px;border-radius:var(--r-pill);border:1px solid var(--rule-2);background:var(--bg-card);color:var(--ink);font:600 12.5px/1 var(--font-sans);cursor:pointer;white-space:nowrap}
+.btn.primary{background:var(--accent);border-color:transparent;color:var(--accent-fg)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--ink-2)}
+.btn.sm{height:26px;padding:0 10px;font-size:12px}
+.btn[disabled]{opacity:.5;cursor:default}
+.icon-btn{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--r-md);color:var(--ink-3);cursor:pointer;border:0;background:transparent}
+.icon-btn:hover{background:var(--bg-hover);color:var(--ink)}
+.card{background:var(--bg-card);border:1px solid var(--rule);border-radius:var(--r-lg);box-shadow:var(--sh-card)}
+.card-h{display:flex;align-items:center;gap:8px;padding:12px 14px 10px}
+.rows>.row{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--rule);min-width:0}
+.rows>.row.top{align-items:flex-start}
+.kv .k{width:88px;flex:none;color:var(--ink-3)}
+.kv .v{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:var(--r-pill);background:var(--bg-sunk);border:1px solid var(--rule)}
+.seg span{display:inline-flex;align-items:center;height:24px;padding:0 11px;border-radius:var(--r-pill);font:500 12px/1 var(--font-sans);color:var(--ink-3);cursor:pointer}
+.seg span.on{background:var(--bg-card);color:var(--ink);box-shadow:var(--sh-card)}
+.seg.xs span{height:20px;padding:0 8px;font-size:11px}
+.field{display:flex;align-items:center;gap:8px;min-height:32px;padding:6px 10px;border:1px solid var(--rule);border-radius:var(--r-md);background:var(--bg-sunk);color:var(--ink-3)}
+.switch{width:30px;height:18px;border-radius:999px;background:var(--rule-2);position:relative;flex:none}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--bg-card);box-shadow:var(--sh-card);transition:left .16s var(--ease-fluid)}
+.switch.on{background:var(--accent)}
+.switch.on::after{left:14px}
+.meter{height:6px;border-radius:999px;background:var(--tint-neutral);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:999px;background:var(--ink-3)}
+.meter.ok i{background:var(--ok)}
+.av{width:24px;height:24px;border-radius:var(--r-sm);background:var(--bg-sunk);border:1px solid var(--rule);display:inline-flex;align-items:center;justify-content:center;font:600 var(--fs-10)/1 var(--font-mono);color:var(--ink-2);flex:none}
+.tabs{display:flex;gap:20px;padding:0 20px;border-bottom:1px solid var(--rule)}
+.tabs span{padding:10px 0 9px;color:var(--ink-3);font-weight:500;border-bottom:2px solid transparent;cursor:pointer}
+.tabs span.on{color:var(--ink);border-color:var(--accent)}
+.tabs span small{font:600 var(--fs-9)/1 var(--font-mono);color:var(--ink-4);margin-left:4px}
+
+/* ---- shell ---- */
+.app{display:flex;height:100vh;min-width:1280px}
+.rail{width:var(--rail-w);flex:none;padding:14px 10px 12px;display:flex;flex-direction:column;gap:10px}
+.rail-head{display:flex;align-items:center;gap:8px;min-height:34px;padding:0 4px}
+.rail-name{font:italic 400 20px/1 var(--font-serif)}
+.proj{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r-row);background:var(--bg-card);box-shadow:var(--sh-card);cursor:pointer}
+.proj .key{width:28px;height:28px;border-radius:var(--r-sm);background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font:700 var(--fs-10)/1 var(--font-mono)}
+.proj b{display:block;font-weight:600;line-height:1.2}
+.proj small{color:var(--ink-3);font-size:var(--fs-10)}
+.nav{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:var(--r-row);color:var(--ink-2);font-weight:500;cursor:pointer;user-select:none}
+.nav:hover{background:var(--bg-hover)}
+.nav.on{background:var(--bg-card);color:var(--ink);box-shadow:var(--sh-card)}
+.nav .count{margin-left:auto;font:600 var(--fs-9)/1 var(--font-mono);padding:4px 6px;border-radius:999px;background:var(--accent);color:var(--accent-fg)}
+.rail-sec{padding:10px 10px 2px}
+.runrow{display:flex;align-items:center;gap:8px;height:28px;padding:0 10px;color:var(--ink-2);font-size:12px}
+.runrow .dot{color:var(--run)}
+.runrow.q .dot{color:var(--ink-4)}
+.runrow span.mono{margin-left:auto;font-size:var(--fs-10);color:var(--ink-3)}
+.rail-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px}
+.budget{padding:10px;border-radius:var(--r-row);border:1px solid var(--rule);display:flex;flex-direction:column;gap:8px}
+.budget .line{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-2)}
+.main{flex:1;min-width:0;margin:8px 8px 8px 0;background:var(--bg);border-radius:var(--r-main);box-shadow:var(--sh-main);overflow:hidden;position:relative}
+.screen{position:absolute;inset:0;display:none;flex-direction:column}
+.screen.on{display:flex}
+.topbar{height:var(--h-topbar);flex:none;display:flex;align-items:center;gap:10px;padding:0 18px 0 20px;border-bottom:1px solid var(--rule)}
+.crumb{display:flex;align-items:center;gap:8px;font-weight:600;font-size:var(--fs-md)}
+.crumb .muted{font-weight:500}
+.body{flex:1;min-height:0;display:flex}
+.pane{min-width:0;min-height:0;overflow:auto}
+.pane.side{flex:none;border-right:1px solid var(--rule)}
+.pane.aside{flex:none;border-left:1px solid var(--rule);background:var(--bg)}
+.stack{display:flex;flex-direction:column;gap:12px}
+
+/* ---- inbox ---- */
+.inbox-list{width:400px;padding:14px 10px}
+.inbox-list .eyebrow{padding:14px 10px 8px;display:flex;gap:6px}
+.item{display:flex;gap:10px;padding:10px;border-radius:var(--r-row);cursor:pointer}
+.item:hover{background:var(--bg-hover)}
+.item.on{background:var(--bg-card);box-shadow:var(--sh-card)}
+.item .t{font-weight:500;line-height:1.35}
+.item .m{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:5px;color:var(--ink-3);font-size:12px}
+.kind{width:28px;height:28px;border-radius:var(--r-sm);display:flex;align-items:center;justify-content:center;flex:none;background:var(--tint-neutral);color:var(--tint-neutral-ink)}
+.kind.warn{background:var(--tint-amber);color:var(--tint-amber-ink)}
+.kind.plum{background:var(--tint-plum);color:var(--tint-plum-ink)}
+.kind.err{background:var(--tint-red);color:var(--tint-red-ink)}
+.inbox-detail{flex:1;padding:28px 36px}
+.inbox-detail .wrap{max-width:680px}
+.inbox-detail h1{font-size:var(--fs-2xl);font-weight:600;letter-spacing:-.01em;margin:10px 0 8px}
+.inbox-detail h3{margin:22px 0 8px}
+.op{display:flex;gap:12px;padding:12px 14px;border-top:1px solid var(--rule)}
+.op:first-child{border-top:0}
+.op .n{width:20px;height:20px;border-radius:50%;background:var(--tint-neutral);font:600 var(--fs-10)/20px var(--font-mono);text-align:center;flex:none;color:var(--ink-2)}
+.actions{display:flex;gap:8px;align-items:center;margin-top:22px}
+
+/* ---- thread ---- */
+.thread-list{width:264px;padding:14px 10px}
+.titem{padding:10px;border-radius:var(--r-row);cursor:pointer}
+.titem.on{background:var(--bg-card);box-shadow:var(--sh-card)}
+.titem b{font-weight:500;display:flex;align-items:center;gap:6px}
+.titem p{color:var(--ink-3);font-size:12px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.convo{flex:1;display:flex;flex-direction:column;min-width:0}
+.msgs{flex:1;overflow:auto;padding:18px 0 14px}
+.msgs .in{max-width:680px;margin:0 auto;padding:0 24px;display:flex;flex-direction:column;gap:14px}
+.msg{display:flex;gap:12px}
+.msg .who{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:4px}
+.msg .who small{font-weight:400;color:var(--ink-3);font-size:12px}
+.msg p{color:var(--ink);font-size:var(--fs-md);line-height:1.55}
+.msg .card{margin-top:10px}
+.msg.me{justify-content:flex-end}
+.msg.me .bubble{max-width:76%;background:var(--bg-sunk);border:1px solid var(--rule);border-radius:var(--r-lg);padding:10px 14px}
+.msg.me small{display:block;text-align:right;color:var(--ink-3);font-size:12px;margin-top:4px}
+.sysline{display:flex;align-items:center;gap:10px;color:var(--ink-3);font-size:12px}
+.sysline::before,.sysline::after{content:"";height:1px;background:var(--rule);flex:1}
+.composer{max-width:680px;width:100%;margin:0 auto;padding:0 24px 20px}
+.composer .box{border:1px solid var(--rule-2);border-radius:var(--r-xl);background:var(--bg-card);box-shadow:var(--sh-card);padding:12px 12px 10px 14px}
+.composer .ph{color:var(--ink-4);font-size:var(--fs-md);min-height:30px}
+.composer .bar{display:flex;align-items:center;gap:8px}
+.send{width:30px;height:30px;border-radius:50%;background:var(--accent);color:var(--accent-fg);display:flex;align-items:center;justify-content:center}
+.ctx{width:304px;padding:14px}
+.trow{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--rule)}
+.trow .ti{font-weight:500}
+.trow .grow{display:flex;flex-direction:column;gap:5px}
+.trow .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+
+/* ---- board ---- */
+.cols{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:16px 18px;overflow:auto;align-items:start}
+.col-h{display:flex;align-items:center;gap:8px;padding:2px 4px 10px}
+.col-h .n{font:600 var(--fs-10)/1 var(--font-mono);color:var(--ink-4)}
+.col{display:flex;flex-direction:column;gap:8px}
+.tcard{background:var(--bg-card);border:1px solid var(--rule);border-radius:var(--r-lg);box-shadow:var(--sh-card);padding:11px 12px;display:flex;flex-direction:column;gap:8px;cursor:pointer}
+.tcard:hover{border-color:var(--rule-2)}
+.tcard .top{display:flex;align-items:center;gap:6px}
+.tcard .key{font:600 var(--fs-10)/1 var(--font-mono);color:var(--ink-3)}
+.tcard .title{font-weight:500;line-height:1.35}
+.tcard .pills{display:flex;flex-wrap:wrap;gap:5px}
+.tcard .meta{font:400 var(--fs-10)/1.3 var(--font-mono);color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tcard.dim{opacity:.72}
+.repo{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font:500 var(--fs-10)/1 var(--font-mono);color:var(--ink-3)}
+.repo svg{width:12px;height:12px}
+
+/* ---- task ---- */
+.thead{padding:18px 20px 14px;display:flex;align-items:flex-start;gap:12px}
+.thead h1{font-size:var(--fs-xl);font-weight:600;letter-spacing:-.01em;margin-top:6px}
+.tmain{flex:1;padding:16px 20px 24px}
+.taside{width:328px;padding:16px 16px 24px}
+.cbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:12px 14px}
+.checks{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px;border-top:1px solid var(--rule)}
+.diff{font:400 12px/1.7 var(--font-mono);overflow:hidden;tab-size:4}
+.diff .fh{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--rule);font-size:12px}
+.diff .ln{display:grid;grid-template-columns:40px 18px 1fr;padding-right:14px;white-space:pre}
+.diff .ln i{font-style:normal;color:var(--ink-4);text-align:right;padding-right:8px}
+.diff .ln.a{background:var(--tint-green)}
+.diff .ln.d{background:var(--tint-red)}
+.diff .ln.a b,.diff .ln.d b{font-weight:400}
+.cmt{margin:8px 14px 10px 58px;padding:10px 12px;border:1px solid var(--rule-2);border-radius:var(--r-md);background:var(--bg);font:400 var(--fs-base)/1.45 var(--font-sans);white-space:normal}
+.cmt .who{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:4px}
+.origin{display:flex;flex-direction:column;gap:0;padding:4px 14px 12px}
+.origin .step{display:flex;align-items:center;gap:8px;padding:5px 0;position:relative}
+.origin .step+.step::before{content:"";position:absolute;left:5.5px;top:-7px;height:12px;width:1px;background:var(--rule-2)}
+.origin .b{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--ink-4);flex:none}
+.origin .step.me .b{border-color:var(--accent);background:var(--accent)}
+
+/* ---- specs ---- */
+.tree{width:288px;padding:12px 10px}
+.tree .rh{display:flex;align-items:center;gap:8px;padding:10px 8px 6px}
+.node{display:flex;align-items:center;gap:7px;height:30px;padding:0 8px;border-radius:var(--r-sm);cursor:pointer;color:var(--ink-2)}
+.node.on{background:var(--bg-card);box-shadow:var(--sh-card);color:var(--ink)}
+.node .st{width:7px;height:7px;border-radius:50%;flex:none;background:var(--ink-4)}
+.node .st.validated{background:var(--run)}
+.node .st.complete{background:var(--ok)}
+.node .st.stale{background:var(--err)}
+.node .st.testing{background:var(--warn)}
+.node .st.drafted{background:transparent;border:1.5px solid var(--ink-4)}
+.node small{margin-left:auto;font:500 var(--fs-10)/1 var(--font-mono);color:var(--ink-4)}
+.doc{flex:1;padding:30px 40px}
+.doc .wrap{max-width:640px;margin:0 auto}
+.doc h1{font-size:26px;font-weight:600;letter-spacing:-.015em;margin:12px 0 10px}
+.doc h2{font-size:var(--fs-lg);font-weight:600;margin:24px 0 8px}
+.doc p,.doc li{font-size:var(--fs-md);line-height:1.6;color:var(--ink-2)}
+.doc ul{margin:6px 0 0;padding-left:18px}
+.doc .fm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-bottom:16px;border-bottom:1px solid var(--rule)}
+.doc code{font:500 12px var(--font-mono);background:var(--bg-sunk);padding:1px 5px;border-radius:4px;color:var(--ink)}
+.bd{width:336px;padding:14px}
+
+/* ---- whiteboard ---- */
+.canvas{flex:1;position:relative;overflow:hidden;background-image:radial-gradient(var(--grid-color) 1px,transparent 1px);background-size:20px 20px;background-position:10px 10px}
+.frame{position:absolute;border:1.5px dashed var(--rule-2);border-radius:var(--r-lg)}
+.frame>.eyebrow{position:absolute;top:-8px;left:12px;background:var(--bg);padding:0 6px}
+.note{position:absolute;width:132px;height:100px;padding:10px 11px;border-radius:var(--r-sm);font-size:12.5px;line-height:1.35;font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.06),0 6px 14px -8px rgba(0,0,0,.25);display:flex;flex-direction:column}
+.note.y{background:color-mix(in srgb,var(--warn) 22%,var(--bg-card))}
+.note.g{background:color-mix(in srgb,var(--ok) 20%,var(--bg-card))}
+.note.b{background:color-mix(in srgb,var(--run) 18%,var(--bg-card))}
+.note.p{background:color-mix(in srgb,var(--purple) 18%,var(--bg-card))}
+.note.sel{outline:2px solid var(--accent);outline-offset:2px}
+.note .tag{margin-top:auto;display:flex;align-items:center;gap:4px;font:500 var(--fs-9)/1 var(--font-mono);color:var(--ink-2);opacity:.85}
+.note .tag{white-space:nowrap}
+.note .tag svg{width:11px;height:11px;flex:none}
+.wb-card{position:absolute;width:282px}
+.wb-tools{position:absolute;left:16px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:2px;padding:5px;border-radius:var(--r-lg);background:var(--bg-card);border:1px solid var(--rule);box-shadow:var(--sh-pop)}
+.wb-tools .icon-btn.on{background:var(--accent-soft);color:var(--accent)}
+.wb-sel{position:absolute;display:flex;align-items:center;gap:4px;padding:5px 6px 5px 12px;border-radius:var(--r-pill);background:var(--bg-card);border:1px solid var(--rule);box-shadow:var(--sh-pop)}
+.wb-sel .sepv{width:1px;height:18px;background:var(--rule-2);margin:0 4px}
+.wb-foot{position:absolute;bottom:14px;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:var(--r-pill);background:var(--bg-card);border:1px solid var(--rule);box-shadow:var(--sh-card);font:500 var(--fs-10)/1 var(--font-mono);color:var(--ink-3)}
+.edges{position:absolute;inset:0;pointer-events:none;color:var(--ink-4)}
+
+/* ---- agents ---- */
+.agents-list{flex:1;padding:16px 18px 24px}
+.arow{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid var(--rule);cursor:pointer}
+.arow:first-child{border-top:0}
+.arow.on{background:var(--accent-tint)}
+.arow .nm{font-weight:600}
+.arow .sub{color:var(--ink-3);font-size:12px;margin-top:2px}
+.arow .c2{width:210px;flex:none;font-size:12px;color:var(--ink-2)}
+.arow .c3{width:190px;flex:none;font-size:12px;color:var(--ink-3)}
+.agent-detail{width:440px;padding:16px}
+.prow{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid var(--rule)}
+.prow .seg{margin-left:auto}
+.seg span.ask.on{color:var(--warn)}
+.seg span.allow.on{color:var(--ok)}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5 4.3 3.5h7.4l1.8 6v3h-11v-3Z"/><path d="M2.5 9.5h3.2l.8 1.5h3l.8-1.5h3.2"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 16 16"><path d="M3 3.5h10v7H7.5L4.5 13v-2.5H3v-7Z"/></symbol>
+  <symbol id="i-board" viewBox="0 0 16 16"><rect x="2.5" y="3" width="3" height="10" rx="1"/><rect x="6.5" y="3" width="3" height="6.5" rx="1"/><rect x="10.5" y="3" width="3" height="8.5" rx="1"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 16 16"><path d="M4 2.5h5l3 3v8H4v-11Z"/><path d="M9 2.5v3h3M6 8.5h4M6 11h4"/></symbol>
+  <symbol id="i-canvas" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1"/><circle cx="11" cy="11" r="2.5"/><path d="M8 8l1.2 1.2"/></symbol>
+  <symbol id="i-agent" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="7.5" rx="2"/><path d="M8 5V2.8M6 8.3v1.2M10 8.3v1.2"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 16 16"><path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6"/><circle cx="10" cy="5" r="1.5"/><circle cx="6" cy="11" r="1.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4"/><path d="m10 10 3.5 3.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5-7-4.5Z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 16 16"><path d="M5.5 3.5v9M10.5 3.5v9"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.3"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 16 16"><circle cx="4.5" cy="4" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="11.5" cy="5.5" r="1.5"/><path d="M4.5 5.5v5M11.5 7c0 2.4-4 1.6-6.2 3.6"/></symbol>
+  <symbol id="i-pr" viewBox="0 0 16 16"><circle cx="4.5" cy="4" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="11.5" cy="12" r="1.5"/><path d="M4.5 5.5v5M11.5 10.5V6.5a2 2 0 0 0-2-2H8M9.5 3 8 4.5 9.5 6"/></symbol>
+  <symbol id="i-question" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M6.3 6.4a1.8 1.8 0 1 1 2.6 1.6c-.6.3-.9.7-.9 1.3M8 11.3v.2"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 2.5 3.5 4v4c0 2.6 1.9 4.6 4.5 5.5 2.6-.9 4.5-2.9 4.5-5.5V4L8 2.5Z"/><path d="m6 8 1.5 1.5L10 6.8"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 2.8 2.5 12.5h11L8 2.8Z"/><path d="M8 6.5v3M8 11v.2"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 16 16"><path d="M4.5 11V7.5a3.5 3.5 0 0 1 7 0V11l1 1.5h-9l1-1.5ZM7 14h2"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></symbol>
+  <symbol id="i-right" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></symbol>
+  <symbol id="i-cursor" viewBox="0 0 16 16"><path d="M4 2.5v10l2.8-2.6 1.7 3.6 1.5-.7-1.7-3.5H12L4 2.5Z"/></symbol>
+  <symbol id="i-note" viewBox="0 0 16 16"><path d="M3 3h10v6.5L9.5 13H3V3Z"/><path d="M13 9.5H9.5V13"/></symbol>
+  <symbol id="i-text" viewBox="0 0 16 16"><path d="M3.5 4h9M8 4v8.5M6.5 12.5h3"/></symbol>
+  <symbol id="i-frame" viewBox="0 0 16 16"><path d="M5 2v12M11 2v12M2 5h12M2 11h12"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 13 13 3M7.5 3H13v5.5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 16 16"><path d="M8 13V3.5M4 7.5l4-4 4 4"/></symbol>
+  <symbol id="i-more" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.2"/></symbol>
+  <symbol id="i-repo" viewBox="0 0 16 16"><path d="M3.5 2.5h9v11h-9v-11Z"/><path d="M6 2.5v11M8.5 5.5h2M8.5 8h2"/></symbol>
+  <symbol id="i-image" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="m3 11 3-3 2.5 2.5L11 8l2.5 2.5"/></symbol>
+</svg>
+
+<div class="app">
+
+<!-- ================= rail ================= -->
+<nav class="rail">
+  <div class="rail-head">
+    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+      <rect x="2" y="4" width="8" height="6" rx="1.5" fill="var(--accent)"/>
+      <rect x="12" y="4" width="8" height="6" rx="1.5" fill="var(--accent)" opacity=".55"/>
+      <rect x="2" y="12" width="4" height="6" rx="1.5" fill="var(--accent)" opacity=".55"/>
+      <rect x="8" y="12" width="12" height="6" rx="1.5" fill="var(--accent)"/>
+    </svg>
+    <span class="rail-name">Wallfacer</span>
+  </div>
+
+  <div class="proj" title="project.name, project.key, project.repos">
+    <span class="key">HB</span>
+    <span class="grow"><b>Harbor</b><small>server, web</small></span>
+    <svg class="i s muted"><use href="#i-down"/></svg>
+  </div>
+
+  <div>
+    <div class="nav" data-go="inbox"><svg class="i"><use href="#i-inbox"/></svg>Inbox<span class="count">6</span></div>
+    <div class="nav" data-go="thread"><svg class="i"><use href="#i-chat"/></svg>Threads</div>
+    <div class="nav" data-go="board"><svg class="i"><use href="#i-board"/></svg>Board</div>
+    <div class="nav" data-go="specs"><svg class="i"><use href="#i-doc"/></svg>Specs</div>
+    <div class="nav" data-go="whiteboard"><svg class="i"><use href="#i-canvas"/></svg>Whiteboards</div>
+    <div class="nav" data-go="agents"><svg class="i"><use href="#i-agent"/></svg>Agents</div>
+  </div>
+
+  <div>
+    <div class="rail-sec eyebrow">Runs</div>
+    <div class="runrow" data-go="task"><span class="dot pulse"></span>Reviewer<span class="mono">HB-42 · 1m</span></div>
+    <div class="runrow"><span class="dot pulse"></span>Implementer<span class="mono">HB-46 · 6m</span></div>
+    <div class="runrow q"><span class="dot"></span>Implementer<span class="mono">HB-52 · queued</span></div>
+  </div>
+
+  <div class="rail-foot">
+    <div class="budget" title="policy.budget.max_cost_per_day and the sum of run.usage today">
+      <div class="line"><span>Spent today</span><span class="mono">$3.10 of $20.00</span></div>
+      <div class="meter"><i style="width:15.5%"></i></div>
+      <button class="btn sm"><svg class="i s"><use href="#i-pause"/></svg>Pause all runs</button>
+    </div>
+    <div style="display:flex;align-items:center">
+      <div class="nav grow"><svg class="i"><use href="#i-settings"/></svg>Settings</div>
+      <button class="icon-btn" id="theme" title="Switch theme"><svg class="i"><use href="#i-sun"/></svg></button>
+    </div>
+  </div>
+</nav>
+
+<main class="main">
+
+<!-- ================= inbox ================= -->
+<section class="screen" id="s-inbox">
+  <header class="topbar">
+    <div class="crumb">Inbox</div>
+    <div class="seg" style="margin-left:14px"><span class="on">Open · 6</span><span>Resolved</span></div>
+    <div class="sp"></div>
+    <div class="seg"><span class="on">Harbor</span><span>All projects</span></div>
+  </header>
+  <div class="body">
+    <div class="pane side inbox-list">
+      <div class="eyebrow" style="padding-top:4px">Approvals <span class="muted">1</span></div>
+      <div class="item on">
+        <span class="kind warn"><svg class="i"><use href="#i-shield"/></svg></span>
+        <div class="grow"><div class="t">Mark the ranking spec stale and create a task</div>
+          <div class="m">Drift watch<span class="chip"><svg><use href="#i-doc"/></svg>ranking.md</span>12m</div></div>
+      </div>
+      <div class="eyebrow">Questions <span class="muted">1</span></div>
+      <div class="item">
+        <span class="kind warn"><svg class="i"><use href="#i-question"/></svg></span>
+        <div class="grow"><div class="t">Raise the indexer test timeout to 30 s, or mock the clock?</div>
+          <div class="m">Implementer<span class="chip"><b>HB-47</b></span>25m</div></div>
+      </div>
+      <div class="eyebrow">Reviews <span class="muted">2</span></div>
+      <div class="item" data-go="task">
+        <span class="kind plum"><svg class="i"><use href="#i-pr"/></svg></span>
+        <div class="grow"><div class="t">Saved search API</div>
+          <div class="m"><span class="chip"><b>HB-42</b></span><span class="chip"><svg><use href="#i-pr"/></svg>#214</span>5 of 6 checks passed · 40m</div></div>
+      </div>
+      <div class="item">
+        <span class="kind plum"><svg class="i"><use href="#i-branch"/></svg></span>
+        <div class="grow"><div class="t">Trim index rebuild logs</div>
+          <div class="m"><span class="chip"><b>HB-45</b></span>Local merge · +38 −112 · 2h</div></div>
+      </div>
+      <div class="eyebrow">Failures <span class="muted">1</span></div>
+      <div class="item">
+        <span class="kind err"><svg class="i"><use href="#i-alert"/></svg></span>
+        <div class="grow"><div class="t">Run stopped at the 60 minute limit</div>
+          <div class="m">Implementer<span class="chip"><b>HB-44</b></span>3h</div></div>
+      </div>
+      <div class="eyebrow">Notices <span class="muted">1</span></div>
+      <div class="item">
+        <span class="kind"><svg class="i"><use href="#i-bell"/></svg></span>
+        <div class="grow"><div class="t">Dependency audit found nothing to update</div>
+          <div class="m">Dependency audit · Mon 09:00</div></div>
+      </div>
+    </div>
+
+    <div class="pane inbox-detail"><div class="wrap">
+      <span class="pill warn">Approval</span>
+      <h1>Mark the ranking spec stale and create a task</h1>
+      <div class="m" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--ink-3)">
+        <span class="av">D</span><b style="color:var(--ink)">Drift watch</b>
+        <span>ran for 14 min · $0.21</span>
+        <span class="chip"><svg><use href="#i-clock"/></svg>Daily 09:00, ran at 10:20</span>
+      </div>
+
+      <h3 class="eyebrow">What it found</h3>
+      <p style="font-size:var(--fs-md);line-height:1.6;color:var(--ink-2)">The ranking spec describes a scorer with two signals, text match and recency. The code in <span class="mono">server/internal/rank</span> has scored on four signals since the change that landed with HB-36. The spec's section on tie-breaking no longer matches any code path.</p>
+
+      <h3 class="eyebrow">What it asks to do</h3>
+      <div class="card">
+        <div class="op"><span class="n">1</span><div class="grow"><b>Mark a spec stale</b>
+          <div class="m" style="display:flex;gap:6px;align-items:center;margin-top:6px"><span class="chip"><svg><use href="#i-doc"/></svg>server · specs/search/ranking.md</span><span class="pill run">Validated</span><svg class="i s muted"><use href="#i-right"/></svg><span class="pill err">Stale</span></div></div></div>
+        <div class="op"><span class="n">2</span><div class="grow"><b>Create a task in Backlog</b>
+          <div style="margin-top:4px;color:var(--ink-2)">Bring the ranking spec back in line with the four-signal scorer</div>
+          <div class="m" style="display:flex;gap:6px;align-items:center;margin-top:6px"><span class="chip"><svg><use href="#i-repo"/></svg>server</span><span class="chip"><svg><use href="#i-doc"/></svg>ranking.md</span><span class="chip"><svg><use href="#i-agent"/></svg>Implementer</span></div></div></div>
+      </div>
+
+      <h3 class="eyebrow">Why it asks</h3>
+      <p class="muted">Drift watch may read the project's repos and specs. Editing a spec and creating a task ask first. <a style="color:var(--accent);cursor:pointer" data-go="agents">See its policy</a></p>
+
+      <div class="actions">
+        <button class="btn primary"><svg class="i s"><use href="#i-check"/></svg>Approve both</button>
+        <button class="btn">Decline</button>
+        <div class="sp"></div>
+        <button class="btn ghost">Open the run</button>
+        <button class="btn ghost">Reply in a thread</button>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ================= thread ================= -->
+<section class="screen" id="s-thread">
+  <header class="topbar">
+    <div class="crumb"><span class="muted">Threads</span><svg class="i s muted"><use href="#i-right"/></svg>Saved searches</div>
+    <span class="chip" style="margin-left:6px"><svg><use href="#i-agent"/></svg>Orchestrator · Claude</span>
+    <div class="sp"></div>
+    <button class="icon-btn"><svg class="i"><use href="#i-more"/></svg></button>
+  </header>
+  <div class="body">
+    <div class="pane side thread-list">
+      <button class="btn" style="width:100%;justify-content:center;margin-bottom:10px"><svg class="i s"><use href="#i-plus"/></svg>New thread</button>
+      <div class="titem on"><b>Saved searches</b><p>HB-42 is in review with 5 of 6 checks…</p></div>
+      <div class="titem"><b>Flaky indexer test</b><p>One question is waiting in the inbox.</p></div>
+      <div class="titem"><b>Ranking drift</b><p><span class="chip"><svg><use href="#i-doc"/></svg>ranking.md</span></p></div>
+      <div class="titem"><b>Release 0.9 checklist</b><p>Three tasks are left before the tag.</p></div>
+    </div>
+
+    <div class="convo">
+      <div class="msgs"><div class="in">
+        <div class="msg me"><div class="bubble">
+          <p>Turn the four notes selected on the saved searches whiteboard into a spec. Storage first, then the API, then the UI in web.</p>
+          <small>Dec 3, 14:02</small>
+        </div></div>
+
+        <div class="msg"><span class="av">O</span><div class="grow">
+          <div class="who">Orchestrator <small>Dec 3, 14:06 · run 4m · $0.31</small></div>
+          <p>Drafted. The spec sits in server because the storage and the API live there; the UI leaf will target web.</p>
+          <div class="card rows">
+            <div class="trow" style="border-top:0"><span class="kind"><svg class="i"><use href="#i-doc"/></svg></span>
+              <div class="grow"><span class="ti">Saved searches</span>
+                <span class="meta"><span class="chip"><svg><use href="#i-repo"/></svg>server · search/saved-searches.md</span><span class="chip"><svg><use href="#i-canvas"/></svg>from 4 notes</span></span></div>
+              <span class="pill">Drafted</span></div>
+          </div>
+        </div></div>
+
+        <div class="msg me"><div class="bubble">
+          <p>Validated. Break it down and queue the work.</p>
+          <small>Dec 3, 14:40</small>
+        </div></div>
+
+        <div class="msg"><span class="av">O</span><div class="grow">
+          <div class="who">Orchestrator <small>Dec 3, 14:44 · run 3m · $0.27</small></div>
+          <p>Three leaves, one task each. Scheduling a task asks first in this project, so the three wait in the inbox.</p>
+          <div class="card rows">
+            <div class="trow" style="border-top:0" data-go="board"><span class="chip"><b>HB-41</b></span><div class="grow"><span class="ti">Saved search storage</span></div><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span><span class="pill ok">Done</span></div>
+            <div class="trow" data-go="task"><span class="chip"><b>HB-42</b></span><div class="grow"><span class="ti">Saved search API</span></div><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span><span class="pill plum">Review</span></div>
+            <div class="trow" data-go="board"><span class="chip"><b>HB-43</b></span><div class="grow"><span class="ti">Saved search UI</span></div><span class="repo"><svg class="i"><use href="#i-repo"/></svg>web</span><span class="pill">Ready</span></div>
+          </div>
+        </div></div>
+
+        <div class="sysline">Approved: HB-41, HB-42 and HB-43 moved to Ready · Dec 3, 14:51</div>
+        <div class="sysline" style="margin-top:-8px">HB-41 landed · pull request #212 merged · Dec 4, 11:20</div>
+
+        <div class="msg"><span class="av">O</span><div class="grow">
+          <div class="who">Orchestrator <small>today, 09:38 · run 1m · $0.08</small></div>
+          <p>HB-42 is in review with 5 of 6 checks passed. HB-43 starts when it lands.</p>
+        </div></div>
+      </div></div>
+
+      <div class="composer"><div class="box">
+        <div class="ph">Message the orchestrator</div>
+        <div class="bar">
+          <button class="btn sm ghost"><svg class="i s"><use href="#i-plus"/></svg>Attach</button>
+          <button class="btn sm ghost">@ Mention a task, spec or whiteboard</button>
+          <div class="sp"></div>
+          <span class="send"><svg class="i"><use href="#i-send"/></svg></span>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="pane aside ctx"><div class="stack">
+      <div class="card">
+        <div class="card-h"><span class="eyebrow">Fleet</span><div class="sp"></div><span class="mono muted" style="font-size:var(--fs-10)">2 of 3 running</span></div>
+        <div class="rows">
+          <div class="row"><span class="av">R</span><div class="grow"><b style="font-weight:500">Reviewer</b><div class="muted" style="font-size:12px">HB-42 · 1m · $0.06</div></div><span class="pill run"><span class="dot pulse"></span>Running</span></div>
+          <div class="row"><span class="av">I</span><div class="grow"><b style="font-weight:500">Implementer</b><div class="muted" style="font-size:12px">HB-46 · 6m · $0.84</div></div><span class="pill run"><span class="dot pulse"></span>Running</span></div>
+          <div class="row"><span class="av">I</span><div class="grow"><b style="font-weight:500">Implementer</b><div class="muted" style="font-size:12px">HB-52</div></div><span class="pill">Queued</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><span class="eyebrow">Made in this thread</span></div>
+        <div class="rows">
+          <div class="row" data-go="specs"><svg class="i muted"><use href="#i-doc"/></svg><span class="grow">Saved searches</span><span class="pill run">Validated</span></div>
+          <div class="row" data-go="board"><svg class="i muted"><use href="#i-board"/></svg><span class="grow">HB-41, HB-42, HB-43</span><span class="mono muted" style="font-size:var(--fs-10)">1 of 3 done</span></div>
+          <div class="row" data-go="whiteboard"><svg class="i muted"><use href="#i-canvas"/></svg><span class="grow">Saved searches brainstorm</span></div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ================= board ================= -->
+<section class="screen" id="s-board">
+  <header class="topbar">
+    <div class="crumb">Board</div>
+    <div class="seg" style="margin-left:14px"><span class="on">All repos</span><span>server</span><span>web</span></div>
+    <div class="field" style="width:220px;margin-left:6px"><svg class="i s"><use href="#i-search"/></svg>Search tasks</div>
+    <div class="sp"></div>
+    <button class="btn primary"><svg class="i s"><use href="#i-plus"/></svg>New task</button>
+  </header>
+  <div class="cols">
+    <div><div class="col-h"><span class="eyebrow">Backlog</span><span class="n">2</span></div><div class="col">
+      <div class="tcard"><div class="top"><span class="key">HB-48</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
+        <div class="title">Warm the query cache on deploy</div>
+        <div class="meta">Implementer</div></div>
+      <div class="tcard"><div class="top"><span class="key">HB-49</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>web</span></div>
+        <div class="title">Search analytics events</div>
+        <div class="meta">Implementer</div></div>
+    </div></div>
+
+    <div><div class="col-h"><span class="eyebrow">Ready</span><span class="n">2</span></div><div class="col">
+      <div class="tcard"><div class="top"><span class="key">HB-52</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
+        <div class="title">Rate limit search suggestions</div>
+        <div class="pills"><span class="pill">Queued</span></div>
+        <div class="meta">Implementer</div></div>
+      <div class="tcard"><div class="top"><span class="key">HB-43</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>web</span></div>
+        <div class="title">Saved search UI</div>
+        <div class="pills"><span class="pill">Blocked by HB-42</span></div>
+        <div class="meta">ui.md · Implementer</div></div>
+    </div></div>
+
+    <div><div class="col-h"><span class="eyebrow">In progress</span><span class="n">3</span></div><div class="col">
+      <div class="tcard"><div class="top"><span class="key">HB-46</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>web</span></div>
+        <div class="title">Empty state for search results</div>
+        <div class="pills"><span class="pill run"><span class="dot pulse"></span>Running 6m</span></div>
+        <div class="meta">Implementer · $0.84</div></div>
+      <div class="tcard"><div class="top"><span class="key">HB-47</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
+        <div class="title">Fix the flaky indexer test</div>
+        <div class="pills"><span class="pill warn">Question</span></div>
+        <div class="meta">Implementer · $0.52</div></div>
+      <div class="tcard"><div class="top"><span class="key">HB-44</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
+        <div class="title">Reindex when the schema changes</div>
+        <div class="pills"><span class="pill err">Run failed · time limit</span></div>
+        <div class="meta">indexer.md · Implementer · $2.10</div></div>
+    </div></div>
+
+    <div><div class="col-h"><span class="eyebrow">Review</span><span class="n">2</span></div><div class="col">
+      <div class="tcard" data-go="task"><div class="top"><span class="key">HB-42</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
+        <div class="title">Saved search API</div>
+        <div class="pills"><span class="pill plum"><svg class="i s"><use href="#i-pr"/></svg>#214 · 5/6</span><span class="pill run"><span class="dot pulse"></span>Reviewer</span></div>
+        <div class="meta">api.md · Implementer · $1.98</div></div>
+      <div class="tcard"><div class="top"><span class="key">HB-45</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
+        <div class="title">Trim index rebuild logs</div>
+        <div class="pills"><span class="pill"><svg class="i s"><use href="#i-branch"/></svg>Local merge</span></div>
+        <div class="meta">Implementer · $0.37</div></div>
+    </div></div>
+
+    <div><div class="col-h"><span class="eyebrow">Done</span><span class="n">3</span></div><div class="col">
+      <div class="tcard dim"><div class="top"><span class="key">HB-41</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
+        <div class="title">Saved search storage</div>
+        <div class="pills"><span class="pill ok"><svg class="i s"><use href="#i-pr"/></svg>#212 merged</span></div>
+        <div class="meta">storage.md · Implementer · $1.41</div></div>
+      <div class="tcard dim"><div class="top"><span class="key">HB-40</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
+        <div class="title">Query parser cleanup</div>
+        <div class="pills"><span class="pill ok"><svg class="i s"><use href="#i-branch"/></svg>Merged</span></div>
+        <div class="meta">Implementer · $0.66</div></div>
+      <div class="tcard dim"><div class="top"><span class="key">HB-39</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>web</span></div>
+        <div class="title">Result highlighting</div>
+        <div class="pills"><span class="pill ok"><svg class="i s"><use href="#i-pr"/></svg>#209 merged</span></div>
+        <div class="meta">Implementer · $0.93</div></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ================= task ================= -->
+<section class="screen" id="s-task">
+  <header class="topbar">
+    <div class="crumb"><span class="muted" data-go="board" style="cursor:pointer">Board</span><svg class="i s muted"><use href="#i-right"/></svg><span class="mono" style="font-size:var(--fs-base)">HB-42</span></div>
+    <div class="sp"></div>
+    <button class="btn">Request changes</button>
+    <button class="btn primary"><svg class="i s"><use href="#i-check"/></svg>Approve</button>
+    <button class="icon-btn"><svg class="i"><use href="#i-more"/></svg></button>
+  </header>
+  <div class="thead">
+    <div class="grow">
+      <div style="display:flex;gap:8px;align-items:center"><span class="pill plum">Review</span><span class="repo" style="margin-left:0"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
+      <h1>Saved search API</h1>
+    </div>
+  </div>
+  <div class="tabs"><span class="on">Change</span><span>Runs<small>3</small></span><span>Instructions</span><span>Activity</span></div>
+  <div class="body">
+    <div class="pane tmain"><div class="stack">
+      <div class="card">
+        <div class="cbar">
+          <span class="chip"><svg><use href="#i-branch"/></svg>hb-42-saved-search-api</span>
+          <svg class="i s muted"><use href="#i-right"/></svg>
+          <span class="chip">main</span>
+          <span class="muted">3 commits · <span style="color:var(--ok)">+182</span> <span style="color:var(--err)">−14</span></span>
+          <div class="sp"></div>
+          <span class="pill plum"><svg class="i s"><use href="#i-pr"/></svg>Pull request #214 · open</span>
+        </div>
+        <div class="checks">
+          <span class="pill ok"><svg class="i s"><use href="#i-check"/></svg>build</span>
+          <span class="pill ok"><svg class="i s"><use href="#i-check"/></svg>unit</span>
+          <span class="pill ok"><svg class="i s"><use href="#i-check"/></svg>lint</span>
+          <span class="pill ok"><svg class="i s"><use href="#i-check"/></svg>vet</span>
+          <span class="pill ok"><svg class="i s"><use href="#i-check"/></svg>gate</span>
+          <span class="pill run"><span class="dot pulse"></span>integration</span>
+          <div class="sp"></div>
+          <span class="muted" style="font-size:12px">Lands when the pull request is merged on GitHub</span>
+        </div>
+      </div>
+
+      <div class="card diff">
+        <div class="fh"><svg class="i s muted"><use href="#i-down"/></svg><b>internal/search/saved.go</b><span style="color:var(--ok)">+64</span><span style="color:var(--err)">−3</span></div>
+        <div class="ln"><i>41</i><b> </b><span>func (s *Store) ListSaved(ctx context.Context, owner string) ([]Saved, error) {</span></div>
+        <div class="ln d"><i>42</i><b>-</b><span>	rows, err := s.db.Query(ctx, listAll)</span></div>
+        <div class="ln a"><i>42</i><b>+</b><span>	rows, err := s.db.Query(ctx, listByOwner, owner)</span></div>
+        <div class="ln"><i>43</i><b> </b><span>	if err != nil {</span></div>
+        <div class="ln"><i>44</i><b> </b><span>		return nil, fmt.Errorf("list saved searches: %w", err)</span></div>
+        <div class="ln"><i>45</i><b> </b><span>	}</span></div>
+        <div class="cmt">
+          <div class="who"><span class="av">R</span>Reviewer <span class="muted" style="font-weight:400;font-size:12px">on the first commit</span></div>
+          This read every row and filtered by owner in memory. Filter in the query.
+        </div>
+        <div class="ln a"><i>46</i><b>+</b><span>	defer rows.Close()</span></div>
+        <div class="ln a"><i>47</i><b>+</b><span>	return scanSaved(rows)</span></div>
+        <div class="fh" style="border-top:1px solid var(--rule);border-bottom:0"><svg class="i s muted"><use href="#i-right"/></svg><b>internal/search/saved_test.go</b><span style="color:var(--ok)">+96</span></div>
+        <div class="fh" style="border-top:1px solid var(--rule);border-bottom:0"><svg class="i s muted"><use href="#i-right"/></svg><b>internal/api/routes.go</b><span style="color:var(--ok)">+22</span><span style="color:var(--err)">−11</span></div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><span class="eyebrow">Runs</span></div>
+        <div class="rows">
+          <div class="row"><span class="av">R</span><div class="grow"><b style="font-weight:500">Reviewer</b> <span class="muted">· Codex · started by the new commits</span></div><span class="mono muted" style="font-size:var(--fs-10)">1m · $0.06</span><span class="pill run"><span class="dot pulse"></span>Running</span></div>
+          <div class="row"><span class="av">I</span><div class="grow"><b style="font-weight:500">Implementer</b> <span class="muted">· Claude · started by the review, continues the first run</span></div><span class="mono muted" style="font-size:var(--fs-10)">8m · 14 turns · $0.92</span><span class="pill ok">Completed</span></div>
+          <div class="row"><span class="av">I</span><div class="grow"><b style="font-weight:500">Implementer</b> <span class="muted">· Claude · started when the task became ready</span></div><span class="mono muted" style="font-size:var(--fs-10)">21m · 37 turns · $1.00</span><span class="pill ok">Completed</span></div>
+        </div>
+      </div>
+    </div></div>
+
+    <div class="pane aside taside"><div class="stack">
+      <div class="card">
+        <div class="card-h"><span class="eyebrow">Properties</span></div>
+        <div class="rows kv">
+          <div class="row"><span class="k">Spec</span><span class="v"><span class="chip" data-go="specs"><svg><use href="#i-doc"/></svg>saved-searches/api.md</span></span></div>
+          <div class="row"><span class="k">Depends on</span><span class="v"><span class="chip"><b>HB-41</b></span><span class="pill ok">Done</span></span></div>
+          <div class="row"><span class="k">Blocks</span><span class="v"><span class="chip"><b>HB-43</b></span></span></div>
+          <div class="row"><span class="k">Assignee</span><span class="v"><span class="chip"><svg><use href="#i-agent"/></svg>Implementer</span></span></div>
+          <div class="row"><span class="k">Cost</span><span class="v mono">$1.98 over 3 runs</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><span class="eyebrow">Origin</span></div>
+        <div class="origin">
+          <div class="step" data-go="whiteboard"><span class="b"></span><svg class="i s muted"><use href="#i-canvas"/></svg>4 notes on Saved searches brainstorm</div>
+          <div class="step" data-go="thread"><span class="b"></span><svg class="i s muted"><use href="#i-chat"/></svg>Thread: Saved searches</div>
+          <div class="step" data-go="specs"><span class="b"></span><svg class="i s muted"><use href="#i-doc"/></svg>Spec: Saved searches</div>
+          <div class="step" data-go="specs"><span class="b"></span><svg class="i s muted"><use href="#i-doc"/></svg>Leaf: saved-searches/api.md</div>
+          <div class="step me"><span class="b"></span><b>HB-42</b></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><span class="eyebrow">Acceptance</span></div>
+        <p style="padding:0 14px 14px;color:var(--ink-2)">Create, list, rename and delete a saved search over the API. A user sees only their own. Listing is one query.</p>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ================= specs ================= -->
+<section class="screen" id="s-specs">
+  <header class="topbar">
+    <div class="crumb"><span class="muted">Specs</span><svg class="i s muted"><use href="#i-right"/></svg>Saved searches</div>
+    <div class="sp"></div>
+    <button class="btn">Discuss in a thread</button>
+    <button class="btn">Break down</button>
+    <button class="btn primary" disabled>Dispatch</button>
+  </header>
+  <div class="body">
+    <div class="pane side tree">
+      <div class="rh"><svg class="i muted"><use href="#i-repo"/></svg><b>server</b><span class="mono muted" style="font-size:var(--fs-10)">specs/</span></div>
+      <div class="node"><svg class="i s muted"><use href="#i-down"/></svg>search</div>
+      <div class="node on" style="padding-left:26px"><span class="st validated"></span>saved-searches<small>1/3</small></div>
+      <div class="node" style="padding-left:46px"><span class="st complete"></span>storage</div>
+      <div class="node" style="padding-left:46px"><span class="st validated"></span>api</div>
+      <div class="node" style="padding-left:46px"><span class="st validated"></span>ui</div>
+      <div class="node" style="padding-left:26px"><span class="st validated"></span>ranking<small style="color:var(--warn)">1 in inbox</small></div>
+      <div class="node" style="padding-left:26px"><span class="st complete"></span>indexer</div>
+      <div class="node"><svg class="i s muted"><use href="#i-right"/></svg>platform</div>
+      <div class="rh" style="margin-top:10px"><svg class="i muted"><use href="#i-repo"/></svg><b>web</b><span class="mono muted" style="font-size:var(--fs-10)">specs/</span></div>
+      <div class="node"><span class="st drafted"></span>design-tokens</div>
+    </div>
+
+    <div class="pane doc"><div class="wrap">
+      <div class="fm">
+        <span class="pill run">Validated</span>
+        <span class="chip">effort large</span>
+        <span class="chip">updated Dec 3</span>
+        <span class="chip" data-go="whiteboard"><svg><use href="#i-canvas"/></svg>from 4 notes</span>
+        <span class="chip" data-go="thread"><svg><use href="#i-chat"/></svg>Saved searches</span>
+      </div>
+      <h1>Saved searches</h1>
+      <p>A person can name the query in the search box, find it again in the sidebar, and open it from a link. A saved search belongs to one person and is stored on the server.</p>
+      <h2>Current state</h2>
+      <p>The query lives only in the URL. <code>internal/search</code> parses it on every request and nothing is stored per person. The sidebar in web has no section for search.</p>
+      <h2>Design</h2>
+      <ul>
+        <li>One table, <code>saved_searches</code>, keyed by owner and name. The query is stored as the string the parser already accepts.</li>
+        <li>Four routes under <code>/api/searches</code>: create, list, rename, delete. Listing filters by owner in the query.</li>
+        <li>The sidebar lists saved searches under the search box. Opening one puts its query in the URL, so a link to it works without a new route.</li>
+      </ul>
+      <h2>Out of scope</h2>
+      <p>Sharing a saved search with a team, and notifying when its results change. Both are open questions on the whiteboard.</p>
+    </div></div>
+
+    <div class="pane aside bd"><div class="stack">
+      <div class="card">
+        <div class="card-h"><span class="eyebrow">Breakdown</span><div class="sp"></div><span class="mono muted" style="font-size:var(--fs-10)">1 of 3 complete</span></div>
+        <div style="padding:0 14px 12px"><div class="meter ok"><i style="width:33%"></i></div></div>
+        <div class="rows">
+          <div class="trow"><span class="node st complete" style="padding:0;height:7px"></span><div class="grow"><span class="ti">storage</span>
+            <span class="meta"><span class="chip"><b>HB-41</b></span><span class="repo" style="margin-left:0"><svg class="i"><use href="#i-repo"/></svg>server</span></span></div><span class="pill ok">Done</span></div>
+          <div class="trow" data-go="task"><span class="node st validated" style="padding:0;height:7px"></span><div class="grow"><span class="ti">api</span>
+            <span class="meta"><span class="chip"><b>HB-42</b></span><span class="repo" style="margin-left:0"><svg class="i"><use href="#i-repo"/></svg>server</span></span></div><span class="pill plum">Review</span></div>
+          <div class="trow"><span class="node st validated" style="padding:0;height:7px"></span><div class="grow"><span class="ti">ui</span>
+            <span class="meta"><span class="chip"><b>HB-43</b></span><span class="repo" style="margin-left:0"><svg class="i"><use href="#i-repo"/></svg>web</span></span></div><span class="pill">Blocked</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><span class="eyebrow">Depends on</span></div>
+        <div class="rows"><div class="row"><span class="node st complete" style="padding:0;height:7px"></span><span class="grow">indexer</span><span class="pill ok">Complete</span></div></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><span class="eyebrow">Activity</span></div>
+        <div class="rows">
+          <div class="row"><span class="grow">storage completed <span class="muted">· HB-41 landed</span></span><span class="mono muted" style="font-size:var(--fs-10)">Dec 4</span></div>
+          <div class="row"><span class="grow">Broken into 3 leaves <span class="muted">· Orchestrator</span></span><span class="mono muted" style="font-size:var(--fs-10)">Dec 3</span></div>
+          <div class="row"><span class="grow">Validated</span><span class="mono muted" style="font-size:var(--fs-10)">Dec 3</span></div>
+          <div class="row"><span class="grow">Drafted from 4 notes <span class="muted">· Orchestrator</span></span><span class="mono muted" style="font-size:var(--fs-10)">Dec 3</span></div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+<!-- ================= whiteboard ================= -->
+<section class="screen" id="s-whiteboard">
+  <header class="topbar">
+    <div class="crumb"><span class="muted">Whiteboards</span><svg class="i s muted"><use href="#i-right"/></svg>Saved searches brainstorm</div>
+    <div class="sp"></div>
+    <button class="btn">Discuss in a thread</button>
+  </header>
+  <div class="canvas">
+    <svg class="edges" width="100%" height="100%">
+      <defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1 7 4 1 7" fill="none" stroke="currentColor" stroke-width="1.3"/></marker></defs>
+      <path d="M388 152 C 410 152, 430 152, 454 152" fill="none" stroke="currentColor" stroke-width="1.3" marker-end="url(#ah)"/>
+      <path d="M876 274 C 934 274, 920 152, 976 152" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="4 4" marker-end="url(#ah)"/>
+    </svg>
+
+    <div class="frame" style="left:92px;top:60px;width:312px;height:296px"><span class="eyebrow">Problem</span></div>
+    <div class="note y" style="left:112px;top:102px">The same search is typed again every morning</div>
+    <div class="note y" style="left:254px;top:102px">Support hears "where is my usual filter"</div>
+    <div class="note y" style="left:112px;top:224px">A query cannot be handed to a colleague</div>
+
+    <div class="frame" style="left:438px;top:60px;width:456px;height:440px"><span class="eyebrow">Ideas</span></div>
+    <div class="note g" style="left:458px;top:102px">Save the current query under a name<span class="tag"><svg class="i"><use href="#i-doc"/></svg>Saved searches</span></div>
+    <div class="note g" style="left:600px;top:102px">List saved searches in the sidebar<span class="tag"><svg class="i"><use href="#i-doc"/></svg>Saved searches</span></div>
+    <div class="note g" style="left:742px;top:102px">One owner, stored on the server<span class="tag"><svg class="i"><use href="#i-doc"/></svg>Saved searches</span></div>
+    <div class="note g" style="left:458px;top:224px">Open a saved search from a link<span class="tag"><svg class="i"><use href="#i-doc"/></svg>Saved searches</span></div>
+    <div class="note b" style="left:600px;top:224px">Notify when the results change<span class="tag"><svg class="i"><use href="#i-agent"/></svg>Orchestrator</span></div>
+    <div class="note b" style="left:742px;top:224px">Folders shared by a team</div>
+    <div class="tcard wb-card" style="left:458px;top:352px" data-go="board"><div class="top"><span class="key">HB-43</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>web</span></div>
+      <div class="title">Saved search UI</div>
+      <div class="pills"><span class="pill">Blocked by HB-42</span></div></div>
+
+    <div class="frame" style="left:958px;top:60px;width:176px;height:296px"><span class="eyebrow">Open questions</span></div>
+    <div class="note p sel" style="left:980px;top:102px">Shared across a team, or always private?</div>
+    <div class="note p sel" style="left:980px;top:224px">A limit per person?</div>
+
+    <div class="wb-sel" style="left:50%;bottom:14px;transform:translateX(-50%)">
+      <span class="mono muted" style="font-size:var(--fs-10);white-space:nowrap">2 selected</span><span class="sepv"></span>
+      <button class="btn sm ghost"><svg class="i s"><use href="#i-doc"/></svg>Draft a spec</button>
+      <button class="btn sm ghost"><svg class="i s"><use href="#i-board"/></svg>Create tasks</button>
+      <button class="btn sm primary"><svg class="i s"><use href="#i-chat"/></svg>Ask the orchestrator</button>
+    </div>
+
+    <div class="wb-tools">
+      <button class="icon-btn on" title="Select"><svg class="i"><use href="#i-cursor"/></svg></button>
+      <button class="icon-btn" title="Note"><svg class="i"><use href="#i-note"/></svg></button>
+      <button class="icon-btn" title="Text"><svg class="i"><use href="#i-text"/></svg></button>
+      <button class="icon-btn" title="Frame"><svg class="i"><use href="#i-frame"/></svg></button>
+      <button class="icon-btn" title="Connector"><svg class="i"><use href="#i-arrow"/></svg></button>
+      <button class="icon-btn" title="Image"><svg class="i"><use href="#i-image"/></svg></button>
+      <button class="icon-btn" title="Task or spec card"><svg class="i"><use href="#i-board"/></svg></button>
+    </div>
+    <div class="wb-foot" style="left:16px">− 100% +</div>
+    <div class="wb-foot" style="right:16px"><span class="dot" style="color:var(--ok)"></span>Saved · version 37</div>
+  </div>
+</section>
+
+<!-- ================= agents ================= -->
+<section class="screen" id="s-agents">
+  <header class="topbar">
+    <div class="crumb">Agents</div>
+    <div class="sp"></div>
+    <button class="btn">Project policy</button>
+    <button class="btn primary"><svg class="i s"><use href="#i-plus"/></svg>New agent</button>
+  </header>
+  <div class="body">
+    <div class="pane agents-list"><div class="stack">
+      <div><div class="eyebrow" style="padding:4px 4px 10px">Main orchestrator</div>
+        <div class="card"><div class="arow"><span class="av">O</span><div class="grow"><div class="nm">Orchestrator</div><div class="sub">Claude · answers this project's threads</div></div><div class="c2">Runs when a message arrives</div><div class="c3">Last ran 09:38 · $0.66 today</div><span class="switch on"></span></div></div></div>
+
+      <div><div class="eyebrow" style="padding:8px 4px 10px">Workers</div>
+        <div class="card">
+          <div class="arow"><span class="av">I</span><div class="grow"><div class="nm">Implementer</div><div class="sub">Worker · Claude</div></div><div class="c2">Runs tasks that are ready</div><div class="c3">1 running, 1 queued · $1.78 today</div><span class="switch on"></span></div>
+          <div class="arow"><span class="av">W</span><div class="grow"><div class="nm">Commit writer</div><div class="sub">Utility · Claude · built in</div></div><div class="c2">Called when a change lands</div><div class="c3">Last ran Dec 4</div><span class="switch on"></span></div>
+        </div></div>
+
+      <div><div class="eyebrow" style="padding:8px 4px 10px">Ambient</div>
+        <div class="card">
+          <div class="arow"><span class="av">R</span><div class="grow"><div class="nm">Reviewer</div><div class="sub">Reviewer · Codex</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-branch"/></svg> When a change gets commits</div><div class="c3">1 running · $0.45 today</div><span class="switch on"></span></div>
+          <div class="arow on"><span class="av">D</span><div class="grow"><div class="nm">Drift watch</div><div class="sub">Orchestrator · Claude</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-clock"/></svg> Daily at 09:00</div><div class="c3">Today 10:20 · asked for 1 approval</div><span class="switch on"></span></div>
+          <div class="arow"><span class="av">T</span><div class="grow"><div class="nm">CI triage</div><div class="sub">Orchestrator · Claude</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-pr"/></svg> When a check fails on a pull request</div><div class="c3">Dec 4 · commented on #212</div><span class="switch on"></span></div>
+          <div class="arow"><span class="av">A</span><div class="grow"><div class="nm">Dependency audit</div><div class="sub">Orchestrator · Codex</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-clock"/></svg> Mondays at 09:00</div><div class="c3">Mon · nothing to update</div><span class="switch on"></span></div>
+          <div class="arow"><span class="av">S</span><div class="grow"><div class="nm">Stale branch sweep</div><div class="sub">Orchestrator · Claude</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-clock"/></svg> First of the month</div><div class="c3">Paused</div><span class="switch"></span></div>
+        </div></div>
+    </div></div>
+
+    <div class="pane aside agent-detail"><div class="stack">
+      <div style="display:flex;align-items:center;gap:10px;padding:2px 2px 0">
+        <span class="av" style="width:32px;height:32px;font-size:13px">D</span>
+        <div class="grow"><b style="font-size:var(--fs-lg);font-weight:600">Drift watch</b><div class="muted" style="font-size:12px">Orchestrator · Claude · default model</div></div>
+        <button class="btn sm"><svg class="i s"><use href="#i-play"/></svg>Run now</button>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><span class="eyebrow">Trigger</span><div class="sp"></div><button class="btn sm ghost"><svg class="i s"><use href="#i-plus"/></svg>Add</button></div>
+        <div class="rows kv">
+          <div class="row"><span class="k">Schedule</span><span class="v">Daily at 09:00, Europe/Berlin</span></div>
+          <div class="row"><span class="k">If missed</span><span class="v">Run once at the next start</span></div>
+          <div class="row"><span class="k">Asks</span><span class="v" style="color:var(--ink-2)">Compare each validated spec with the code it names and report where they disagree.</span></div>
+          <div class="row"><span class="k">Next</span><span class="v mono">tomorrow 09:00</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><span class="eyebrow">May do unasked</span><div class="sp"></div><span class="muted" style="font-size:12px">Harbor's policy caps each row</span></div>
+        <div>
+          <div class="prow">Read repos and specs<div class="seg xs"><span class="allow on">Allow</span><span>Ask</span><span>Never</span></div></div>
+          <div class="prow">Edit specs<div class="seg xs"><span>Allow</span><span class="ask on">Ask</span><span>Never</span></div></div>
+          <div class="prow">Create tasks<div class="seg xs"><span>Allow</span><span class="ask on">Ask</span><span>Never</span></div></div>
+          <div class="prow">Schedule tasks<div class="seg xs"><span>Allow</span><span>Ask</span><span class="on">Never</span></div></div>
+          <div class="prow">Run code<div class="seg xs"><span>Allow</span><span>Ask</span><span class="on">Never</span></div></div>
+          <div class="prow">Push and open pull requests<div class="seg xs"><span>Allow</span><span>Ask</span><span class="on">Never</span></div></div>
+          <div class="prow">Land changes<div class="seg xs"><span>Allow</span><span>Ask</span><span class="on">Never</span></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><span class="eyebrow">Budget</span><div class="sp"></div><span class="mono muted" style="font-size:var(--fs-10)">$0.21 of $2.00 today</span></div>
+        <div style="padding:0 14px 12px"><div class="meter"><i style="width:10.5%"></i></div></div>
+        <div class="rows kv">
+          <div class="row"><span class="k">Each run</span><span class="v mono">$0.50 · 15 min</span></div>
+          <div class="row"><span class="k">At once</span><span class="v mono">1 run</span></div>
+          <div class="row"><span class="k">Reach</span><span class="v">The project's repos · no network</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><span class="eyebrow">Recent runs</span></div>
+        <div class="rows">
+          <div class="row" data-go="inbox"><span class="grow">Today 10:20 <span class="muted">· asked to mark 1 spec stale and create 1 task</span></span><span class="mono muted" style="font-size:var(--fs-10)">14m · $0.21</span></div>
+          <div class="row"><span class="grow">Yesterday 09:00 <span class="muted">· no drift</span></span><span class="mono muted" style="font-size:var(--fs-10)">9m · $0.14</span></div>
+          <div class="row"><span class="grow">Dec 4, 09:00 <span class="muted">· no drift</span></span><span class="mono muted" style="font-size:var(--fs-10)">8m · $0.12</span></div>
+          <div class="row"><span class="grow">Dec 3, 09:00 <span style="color:var(--err)">· stopped at its $0.50 limit</span></span><span class="mono muted" style="font-size:var(--fs-10)">15m · $0.50</span></div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+</main>
+</div>
+
+<script>
+(function () {
+  var screens = ['inbox', 'thread', 'board', 'task', 'specs', 'whiteboard', 'agents'];
+  function show(name) {
+    if (screens.indexOf(name) < 0) name = 'inbox';
+    screens.forEach(function (s) {
+      document.getElementById('s-' + s).classList.toggle('on', s === name);
+    });
+    // The task screen belongs to the board in the rail.
+    var rail = name === 'task' ? 'board' : name;
+    document.querySelectorAll('.nav[data-go]').forEach(function (n) {
+      n.classList.toggle('on', n.dataset.go === rail);
+    });
+    var m = document.querySelector('#s-' + name + ' .msgs');
+    if (m) m.scrollTop = m.scrollHeight;
+    if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-go]');
+    if (t) show(t.dataset.go);
+  });
+  window.addEventListener('hashchange', function () { show(location.hash.slice(1)); });
+  var root = document.documentElement;
+  if (new URLSearchParams(location.search).get('theme') === 'dark') root.dataset.theme = 'dark';
+  document.getElementById('theme').addEventListener('click', function () {
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  });
+  show(location.hash.slice(1) || 'inbox');
+})();
+</script>
+</body>
+</html>
