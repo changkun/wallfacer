@@ -93,7 +93,9 @@ Three more constraints come from the same files and apply across kinds:
 2. **One owner per fact.** Each fact is stored in one place or derived from
    stored facts. The tables below mark every field `stored`, `derived` or
    `cached`. A cached field has an owner outside the store (git, the provider)
-   and a refresh time.
+   and a refresh time. The one exception is the link between a leaf spec and
+   its task, which is written on both sides because the spec file is a contract
+   other tools read; one operation writes both and a test holds them equal.
 3. **Intent, execution and result are three kinds.** A [task](#task) says what
    is wanted, a [run](#run) is one attempt by one agent, a [change](#change) is
    the git result. v1 held all three in one record.
@@ -540,23 +542,32 @@ fixture is one project, Harbor (`HB`), that links two repos, `server` and
 5. A second run breaks it into three leaves and dispatches them. Three tasks
    are created in `backlog`: HB-41 (storage, `server`), HB-42 (API, `server`,
    depends on HB-41) and HB-43 (UI, `web`, depends on HB-42). Each task's
-   `origin` is its leaf. *Task, agent, `task.created` three times.*
-6. The user moves the three to `ready`. *Task, user, `task.status_changed`.*
+   `origin` is its leaf. The run asks to move the three to `ready`; the
+   project's policy says `ask` for `schedule_task`, so an approval item opens.
+   *Task and inbox item, agent, `task.created` three times, `inbox.opened`.*
+6. The user approves and the three move to `ready`, with the agent as actor
+   and the approval as cause. *Task, agent, `task.status_changed`,
+   `inbox.resolved`.*
 7. Admission starts a worker run on HB-41. A change is created with a branch,
    a base commit and a worktree, and the task moves to `in_progress`. HB-42
    and HB-43 stay `ready` and derive `blocked`. *Change and run, system,
    `change.created`, `run.started`, `task.status_changed`.*
-8. The run completes. Its commits are recorded on the change, the task moves
-   to `review`, and the reactor opens a review item. *Run, change and inbox
-   item, agent then system, `run.completed`, `task.status_changed`,
-   `inbox.opened`.*
-9. The user approves. The change's `landing` is `pull_request`, so the branch
-   is pushed and a pull request opened. *Review and change, user,
-   `review.created`, `change.pull_request_opened`.*
+8. The run completes and its commits are recorded on the change. The change's
+   `landing` is `pull_request` and the policy allows `push` and
+   `open_pull_request`, so the branch is pushed and a pull request opened
+   before anyone reviews: the provider's checks need both. The task moves to
+   `review` and the reactor opens a review item. *Run, change and inbox item,
+   agent then system, `run.completed`, `change.pull_request_opened`,
+   `task.status_changed`, `inbox.opened`.*
+9. The provider's checks arrive and are cached on the change. The user reads
+   the diff and approves. *Review, user, `review.created`.*
 10. The provider reports the pull request merged. The change moves to
     `landed`, the task to `done`, the review item resolves, and HB-42 stops
     deriving `blocked`. *Change and task, system, `change.landed`,
     `task.status_changed`, `inbox.resolved`.*
+
+A change whose `landing` is `merge` skips the push: the task enters `review`
+with local checks only, and approving it is what lands it.
 
 ### A run fails and is retried
 
@@ -625,9 +636,9 @@ The model is logical. It requires of an engine:
 4. Large blobs stay outside: run transcripts, whiteboard images, attachments.
 
 v1's `FilesystemBackend` (one JSON file per task, written by rename, mirrored
-in memory) meets 2 at today's scale and does not meet 1 or 3: `reconcile.go`
-exists because a task file and its trail can disagree after a crash. The two
-candidates are a single embedded database file, or the filesystem with the
+in memory) meets 2 at today's scale and does not meet 1 or 3: each file is
+replaced atomically, and nothing makes the write of a task file and of its
+trail one step. The two candidates are a single embedded database file, or the filesystem with the
 event log as a write-ahead record that is replayed at start. The choice is
 open and is the first decision of the operations and event log spec.
 
@@ -690,6 +701,14 @@ v1's files stay on disk unread.
    criteria were one free-form field and deliberately not a gate.
 5. Whether the orchestrator's follow-up run in a thread (the last step of the
    delegation walk-through) is automatic or a per-thread setting.
+6. What approving a change with `landing: pull_request` does beyond recording
+   the review: nothing, a merge requested from the provider, or the provider's
+   auto-merge. The walk-through leaves the merge to the provider.
+7. What happens to `dispatched_task_id` in spec files that carry over. The
+   store starts empty, so every such id names a task the store does not hold
+   and the two-sided link fails on the first read. The candidates are clearing
+   the field when a repo is first linked, or treating an id the store does not
+   know as "no task" on a spec that is `complete` or `archived`.
 
 ## Testing Strategy
 

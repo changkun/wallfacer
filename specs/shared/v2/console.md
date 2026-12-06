@@ -29,8 +29,9 @@ to prove, before any code changes, that every surface can be drawn from the
 model's fields and nothing else, and to fix the grammar the surface specs
 write against.
 
-Drawing the screens found four gaps in the model, which were closed in the
-model rather than papered over in the drawing. They are listed under
+Drawing the screens found five places where a screen needed a fact the model
+did not hold. Three were closed in the model and two were removed from the
+drawing. They are listed under
 [What the drawing changed in the model](#what-the-drawing-changed-in-the-model).
 
 ## Current State
@@ -246,11 +247,13 @@ forbids cannot be selected.
 | The rail's stop control | Nothing stored says a project is paused. | `project.paused_at`. |
 | A reviewer running on a task in `review` | `task.activity` read only runs on the task; a reviewer's run is on the change. | `activity` reads runs on the task or its change. |
 | The reviewer listed with how it starts | Automatic review had no stated cause. | It is an event trigger whose agent has the reviewer role. |
-| A review comment marked resolved | No stored fact says a comment is resolved. | Removed from the drawing. A comment shows the commit it was made on. |
+| A review comment marked resolved | No stored fact says a comment is resolved. | None. Removed from the drawing; a comment shows the commit it was made on. |
+| A card on the spec screen reporting the last drift check | No run has a spec tree as its subject, so the card had nothing to read. | None. Removed from the drawing; the spec's events replaced it. |
 
-A fifth was removed from the drawing instead: a card on the spec screen that
-reported the last drift check. No run has a spec tree as its subject, so the
-card had nothing to read. The spec's events replaced it.
+Drawing the task in review also fixed an order the model's first walk-through
+had the other way round: a change that lands by pull request is pushed and its
+pull request opened when the task enters review, because the provider's checks
+shown on that screen need both.
 
 ## Copy
 
