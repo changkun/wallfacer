@@ -5,7 +5,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -62,7 +63,7 @@ func assertChatSessionError(t *testing.T, rec *httptest.ResponseRecorder) {
 		t.Fatalf("status = %d, want 500; body %q", rec.Code, rec.Body.String())
 	}
 	var env httpjson.ErrorEnvelope
-	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &env, jsonopt.Read); err != nil {
 		t.Fatalf("decode envelope: %v (%q)", err, rec.Body.String())
 	}
 	if env.Error.Code != codeChatSessionUnavailable || env.Error.Message != messageChatSessionUnavailable {

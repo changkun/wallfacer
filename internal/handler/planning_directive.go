@@ -4,7 +4,7 @@
 package handler
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/spec"
 )
 
@@ -196,7 +197,7 @@ func extractAssistantLines(raw []byte) []string {
 				} `json:"content"`
 			} `json:"message"`
 		}
-		if err := json.Unmarshal([]byte(trimmed), &obj); err != nil {
+		if err := json.Unmarshal([]byte(trimmed), &obj, jsonopt.Read); err != nil {
 			continue
 		}
 		if obj.Type != "assistant" {

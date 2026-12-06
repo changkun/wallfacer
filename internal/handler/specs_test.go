@@ -5,7 +5,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
@@ -25,7 +26,7 @@ import (
 
 func doTransition(t *testing.T, fn http.HandlerFunc, path string) *httptest.ResponseRecorder {
 	t.Helper()
-	body, _ := json.Marshal(map[string]string{"path": path})
+	body, _ := json.Marshal(map[string]string{"path": path}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPost, "/api/specs/archive", strings.NewReader(string(body)))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
@@ -527,7 +528,7 @@ func TestGetSpecTree_ReturnsIndexField(t *testing.T) {
 		t.Fatalf("status = %d, want 200; body: %s", w.Code, w.Body.String())
 	}
 	var resp groupedTreeResponse
-	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(resp.Groups) != 1 {
@@ -561,7 +562,7 @@ func TestGetSpecTree_IndexNullWhenMissing(t *testing.T) {
 		t.Fatalf("status = %d, want 200", w.Code)
 	}
 	var resp groupedTreeResponse
-	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	// A folder with no specs/ produces no group at all.
@@ -637,7 +638,7 @@ func TestGetSpecTree_GroupsByFolder(t *testing.T) {
 	var resp struct {
 		Groups []relaxedGroup `json:"groups"`
 	}
-	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(resp.Groups) != 2 {

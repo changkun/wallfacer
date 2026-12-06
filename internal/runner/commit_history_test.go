@@ -5,12 +5,13 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -55,7 +56,7 @@ func TestCommitPipelinePersistsCommitHistoryBeforeCleanup(t *testing.T) {
 		t.Fatalf("task lost its commit history after cleanup: %v", err)
 	}
 	var history []store.TaskCommit
-	if err := json.Unmarshal(raw, &history); err != nil {
+	if err := json.Unmarshal(raw, &history, jsonopt.Read); err != nil {
 		t.Fatal(err)
 	}
 	if len(history) != 2 || !strings.Contains(history[0].Patch, "+first change") || !strings.Contains(history[1].Patch, "+second change") {

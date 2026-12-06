@@ -6,7 +6,7 @@ package store
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // pruneTaskPayload trims the three unboundedly-growing slice fields on t to
@@ -129,7 +130,7 @@ func (s *Store) SaveTurnOutput(taskID uuid.UUID, turn int, stdout, stderr []byte
 
 // SaveSummary atomically writes the immutable task summary for a completed task.
 func (s *Store) SaveSummary(id uuid.UUID, summary TaskSummary) error {
-	data, err := json.Marshal(summary)
+	data, err := json.Marshal(summary, jsonopt.Write)
 	if err != nil {
 		return err
 	}
@@ -148,7 +149,7 @@ func (s *Store) LoadSummary(id uuid.UUID) (*TaskSummary, error) {
 		return nil, err
 	}
 	var summary TaskSummary
-	if err := json.Unmarshal(data, &summary); err != nil {
+	if err := json.Unmarshal(data, &summary, jsonopt.Read); err != nil {
 		return nil, err
 	}
 	return &summary, nil

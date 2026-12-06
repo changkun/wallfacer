@@ -5,7 +5,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -26,6 +26,7 @@ import (
 	"latere.ai/x/pkg/statemachine"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
@@ -152,7 +153,7 @@ func (h *Handler) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 	collectTree := func() specTreeResponse { return h.specTree(r.Context()) }
 
 	send := func(tree specTreeResponse) ([]byte, bool) {
-		data, err := json.Marshal(tree)
+		data, err := json.Marshal(tree, jsonopt.Write)
 		if err != nil {
 			return nil, false
 		}
@@ -182,7 +183,7 @@ func (h *Handler) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-ticker.C:
-			nextData, err := json.Marshal(collectTree())
+			nextData, err := json.Marshal(collectTree(), jsonopt.Write)
 			if err != nil {
 				continue
 			}

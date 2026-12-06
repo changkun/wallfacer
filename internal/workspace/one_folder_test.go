@@ -5,13 +5,14 @@ package workspace
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -21,7 +22,7 @@ import (
 // release that allowed several folders per workspace left the file on disk.
 func writeWorkspacesFile(t *testing.T, configDir string, records []map[string]any) {
 	t.Helper()
-	raw, err := json.Marshal(records)
+	raw, err := json.Marshal(records, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("marshal workspaces: %v", err)
 	}
@@ -193,7 +194,7 @@ func TestNewManager_SeveralFolderWorkspaceWaitsForRepoint(t *testing.T) {
 func TestMigrateToWorkspaces_SeveralFolderGroupMigratesDormant(t *testing.T) {
 	configDir, dataDir := t.TempDir(), t.TempDir()
 	a, b := t.TempDir(), t.TempDir()
-	legacy, err := json.Marshal([]map[string]any{{"name": "Pair", "workspaces": []string{a, b}}})
+	legacy, err := json.Marshal([]map[string]any{{"name": "Pair", "workspaces": []string{a, b}}}, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("marshal legacy groups: %v", err)
 	}
@@ -210,7 +211,7 @@ func TestMigrateToWorkspaces_SeveralFolderGroupMigratesDormant(t *testing.T) {
 		t.Fatalf("read workspaces.json: %v", err)
 	}
 	var written []Workspace
-	if err := json.Unmarshal(raw, &written); err != nil {
+	if err := json.Unmarshal(raw, &written, jsonopt.Read); err != nil {
 		t.Fatalf("decode workspaces.json: %v", err)
 	}
 	if len(written) != 1 {

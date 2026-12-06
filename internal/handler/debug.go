@@ -4,7 +4,7 @@
 package handler
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"runtime"
 	"time"
@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -54,7 +55,7 @@ func (h *Handler) BoardManifest(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "failed to generate board manifest: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	b, _ := json.MarshalIndent(manifest, "", "  ")
+	b, _ := json.Marshal(manifest, jsonopt.Write, jsonopt.Indent)
 	const maxBytes = 64 * 1024
 	httpjson.Write(w, http.StatusOK, boardManifestResponse{
 		Manifest:  manifest,
@@ -80,7 +81,7 @@ func (h *Handler) TaskBoardManifest(w http.ResponseWriter, r *http.Request, id u
 		http.Error(w, "failed to generate board manifest: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	b, _ := json.MarshalIndent(manifest, "", "  ")
+	b, _ := json.Marshal(manifest, jsonopt.Write, jsonopt.Indent)
 	const maxBytes = 64 * 1024
 	httpjson.Write(w, http.StatusOK, boardManifestResponse{
 		Manifest:  manifest,

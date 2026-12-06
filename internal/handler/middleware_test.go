@@ -5,7 +5,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +13,8 @@ import (
 	"testing"
 
 	"latere.ai/x/pkg/httpjson"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // oversizedBody creates a JSON reader with a single field whose value is a
@@ -31,7 +33,7 @@ func assertBodyTooLarge(t *testing.T, w *httptest.ResponseRecorder) {
 	}
 
 	var resp map[string]string
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 	if resp["error"] != "request body too large" {
@@ -90,7 +92,7 @@ func TestCSRFMiddleware(t *testing.T) {
 				return
 			}
 			var resp map[string]string
-			if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+			if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 				t.Fatalf("decode response: %v", err)
 			}
 			if resp["error"] != tc.wantErr {
@@ -179,7 +181,7 @@ func TestBearerAuthMiddleware(t *testing.T) {
 				return
 			}
 			var resp map[string]string
-			if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+			if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 				t.Fatalf("decode response: %v", err)
 			}
 			if resp["error"] != tc.wantErr {

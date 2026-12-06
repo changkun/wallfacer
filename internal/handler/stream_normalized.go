@@ -5,10 +5,12 @@ package handler
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"net/http"
 
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // normalizedEvent is the wire shape served by GET /api/tasks/{id}/logs?format=normalized.
@@ -29,11 +31,11 @@ type normalizedEvent struct {
 type normalizedTool struct {
 	// ID pairs a tool_start with its tool_end so the renderer collapses them
 	// into one row (harnesses that emit only one of the two still render).
-	ID     string          `json:"id,omitempty"`
-	Name   string          `json:"name,omitempty"`
-	Input  json.RawMessage `json:"input,omitzero"`
-	Output json.RawMessage `json:"output,omitzero"`
-	Error  string          `json:"error,omitempty"`
+	ID     string         `json:"id,omitempty"`
+	Name   string         `json:"name,omitempty"`
+	Input  jsontext.Value `json:"input,omitzero"`
+	Output jsontext.Value `json:"output,omitzero"`
+	Error  string         `json:"error,omitempty"`
 }
 
 type normalizedUsage struct {
@@ -125,7 +127,7 @@ func (nw *normalizingWriter) emit(line []byte) {
 	if err != nil || evt.Kind == harness.KindUnknown {
 		return
 	}
-	b, err := json.Marshal(toNormalized(evt))
+	b, err := json.Marshal(toNormalized(evt), jsonopt.Write)
 	if err != nil {
 		return
 	}

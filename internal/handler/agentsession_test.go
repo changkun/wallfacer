@@ -5,7 +5,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -32,7 +33,7 @@ func TestGetAgentSessionStatus_NilAgentSession(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("json decode: %v", err)
 	}
 	if resp["running"] != false {
@@ -53,7 +54,7 @@ func TestGetAgentSessionStatus_WithAgentSession(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("json decode: %v", err)
 	}
 	// Not started, so running should be false.
@@ -86,7 +87,7 @@ func TestStopAgentSession_NilAgentSession(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("json decode: %v", err)
 	}
 	if resp["stopped"] != true {
@@ -107,7 +108,7 @@ func TestStopAgentSession_WithAgentSession(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("json decode: %v", err)
 	}
 	if resp["stopped"] != true {
@@ -152,7 +153,7 @@ func TestGetAgentMessages_Empty(t *testing.T) {
 	}
 
 	var msgs []agentsession.Message
-	if err := json.Unmarshal(rec.Body.Bytes(), &msgs); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &msgs, jsonopt.Read); err != nil {
 		t.Fatalf("json decode: %v", err)
 	}
 	if len(msgs) != 0 {
@@ -193,7 +194,7 @@ func TestGetAgentMessages_WithHistory(t *testing.T) {
 	}
 
 	var msgs []agentsession.Message
-	if err := json.Unmarshal(rec.Body.Bytes(), &msgs); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &msgs, jsonopt.Read); err != nil {
 		t.Fatalf("json decode: %v", err)
 	}
 	if len(msgs) != 2 {
@@ -230,7 +231,7 @@ func TestGetAgentMessages_Pagination(t *testing.T) {
 	}
 
 	var msgs []agentsession.Message
-	if err := json.Unmarshal(rec.Body.Bytes(), &msgs); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &msgs, jsonopt.Read); err != nil {
 		t.Fatalf("json decode: %v", err)
 	}
 	if len(msgs) != 2 {
@@ -285,7 +286,7 @@ func TestSendAgentMessage_Busy(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("json decode: %v", err)
 	}
 	if resp["error"] != "agent is busy" {
@@ -415,7 +416,7 @@ func TestGetAgentCommands(t *testing.T) {
 	}
 
 	var cmds []agentsession.Command
-	if err := json.Unmarshal(rec.Body.Bytes(), &cmds); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &cmds, jsonopt.Read); err != nil {
 		t.Fatalf("json decode: %v", err)
 	}
 	if len(cmds) != 12 {
@@ -527,7 +528,7 @@ func agentRoundStdout(input, output, cacheRead, cacheCreation int, cost float64)
 			"cache_creation_input_tokens": cacheCreation,
 		},
 	}
-	b, _ := json.Marshal(payload)
+	b, _ := json.Marshal(payload, jsonopt.Write)
 	return b
 }
 
@@ -754,7 +755,7 @@ func TestSendAgentMessage_ModeMismatch(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("json decode: %v", err)
 	}
 	if errMsg, _ := resp["error"].(string); !strings.Contains(errMsg, "task-mode") {
@@ -791,7 +792,7 @@ func TestUpdateTaskPromptTool_WritesPrompt(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp["prev_prompt"] != "original prompt" {
@@ -930,7 +931,7 @@ func TestUpdateTaskPromptTool_ResumeHintOnWaiting(t *testing.T) {
 	var found bool
 	for _, ev := range events {
 		if ev.EventType == store.EventTypePromptRound {
-			if err := json.Unmarshal(ev.Data, &payload); err != nil {
+			if err := json.Unmarshal(ev.Data, &payload, jsonopt.Read); err != nil {
 				t.Fatalf("unmarshal PromptRoundData: %v", err)
 			}
 			found = true

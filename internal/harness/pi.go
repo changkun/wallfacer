@@ -4,9 +4,12 @@
 package harness
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"io"
 	"strings"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func init() {
@@ -103,24 +106,24 @@ type piUsage struct {
 // would fail the whole line. Usage and StopReason are populated only for
 // assistant messages.
 type piMessage struct {
-	Role       string          `json:"role"`
-	Content    json.RawMessage `json:"content"`
-	Usage      *piUsage        `json:"usage"`
-	StopReason string          `json:"stopReason"`
+	Role       string         `json:"role"`
+	Content    jsontext.Value `json:"content"`
+	Usage      *piUsage       `json:"usage"`
+	StopReason string         `json:"stopReason"`
 }
 
 // piLine captures the fields harness.Pi sniffs from pi's --mode json output.
 // Unknown fields are ignored.
 type piLine struct {
-	Type       string          `json:"type"`
-	ID         string          `json:"id"`         // session header id
-	ToolCallID string          `json:"toolCallId"` // tool_execution_* events
-	ToolName   string          `json:"toolName"`
-	Args       json.RawMessage `json:"args"`
-	Result     json.RawMessage `json:"result"`
-	IsError    bool            `json:"isError"`
-	Message    *piMessage      `json:"message"`  // message_* events
-	Messages   []piMessage     `json:"messages"` // agent_end
+	Type       string         `json:"type"`
+	ID         string         `json:"id"`         // session header id
+	ToolCallID string         `json:"toolCallId"` // tool_execution_* events
+	ToolName   string         `json:"toolName"`
+	Args       jsontext.Value `json:"args"`
+	Result     jsontext.Value `json:"result"`
+	IsError    bool           `json:"isError"`
+	Message    *piMessage     `json:"message"`  // message_* events
+	Messages   []piMessage    `json:"messages"` // agent_end
 }
 
 // ParseEvent maps one JSON line of pi's --mode json output to a canonical
@@ -130,7 +133,7 @@ func (piHarness) ParseEvent(raw []byte) (Event, error) {
 	evt := Event{Raw: append([]byte(nil), raw...)}
 
 	var line piLine
-	if err := json.Unmarshal(raw, &line); err != nil {
+	if err := json.Unmarshal(raw, &line, jsonopt.Read); err != nil {
 		return evt, nil
 	}
 
@@ -186,7 +189,7 @@ func piMessageText(msg *piMessage) string {
 		return ""
 	}
 	var blocks []piTextContent
-	if err := json.Unmarshal(msg.Content, &blocks); err != nil {
+	if err := json.Unmarshal(msg.Content, &blocks, jsonopt.Read); err != nil {
 		// Content is a plain string (user messages), not assistant prose.
 		return ""
 	}

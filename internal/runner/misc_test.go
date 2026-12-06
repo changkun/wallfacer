@@ -5,7 +5,7 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -217,7 +218,7 @@ func TestResolveConflictsSuccess(t *testing.T) {
 			continue
 		}
 		var data map[string]any
-		if err := json.Unmarshal(ev.Data, &data); err != nil {
+		if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err != nil {
 			t.Fatalf("unmarshal event: %v", err)
 		}
 		if data["phase"] == "conflict_resolver" && data["status"] == "started" {

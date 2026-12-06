@@ -4,7 +4,7 @@
 package cli
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -76,7 +77,7 @@ func TestBuildMux_UnknownAPIPathAnswers404JSON(t *testing.T) {
 				return
 			}
 			var env httpjson.ErrorEnvelope
-			if err := json.Unmarshal(rr.Body.Bytes(), &env); err != nil {
+			if err := json.Unmarshal(rr.Body.Bytes(), &env, jsonopt.Read); err != nil {
 				t.Fatalf("decode envelope: %v (%q)", err, rr.Body.String())
 			}
 			if env.Error.Code != "not_found" || env.Error.Message == "" {
@@ -106,7 +107,7 @@ func TestBuildMux_KnownAPIPathWrongMethodAnswers405(t *testing.T) {
 		t.Errorf("Allow = %q names the refused method", allow)
 	}
 	var env httpjson.ErrorEnvelope
-	if err := json.Unmarshal(rr.Body.Bytes(), &env); err != nil {
+	if err := json.Unmarshal(rr.Body.Bytes(), &env, jsonopt.Read); err != nil {
 		t.Fatalf("decode envelope: %v (%q)", err, rr.Body.String())
 	}
 	if env.Error.Code != "method_not_allowed" || env.Error.Message == "" {

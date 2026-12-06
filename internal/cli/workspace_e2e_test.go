@@ -5,7 +5,7 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/v2"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -76,7 +77,7 @@ func wsReq(t *testing.T, method, url, body string) *http.Response {
 // invalid "\U..." escape that fails to parse. Marshaling escapes it correctly.
 func mustJSON(t *testing.T, v any) string {
 	t.Helper()
-	b, err := json.Marshal(v)
+	b, err := json.Marshal(v, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("marshal json: %v", err)
 	}
@@ -87,7 +88,7 @@ func decodeWS(t *testing.T, resp *http.Response) map[string]any {
 	t.Helper()
 	defer func() { _ = resp.Body.Close() }()
 	var m map[string]any
-	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
+	if err := json.UnmarshalRead(resp.Body, &m, jsonopt.Read); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 	return m
@@ -101,7 +102,7 @@ func countTasks(t *testing.T, srvURL string) int {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	var tasks []store.Task
-	if err := json.NewDecoder(resp.Body).Decode(&tasks); err != nil {
+	if err := json.UnmarshalRead(resp.Body, &tasks, jsonopt.Read); err != nil {
 		t.Fatalf("decode tasks: %v", err)
 	}
 	return len(tasks)

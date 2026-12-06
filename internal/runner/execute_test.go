@@ -5,7 +5,7 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -1068,7 +1069,7 @@ func TestRunBudgetCostExceededTransitionsToWaiting(t *testing.T) {
 	for _, ev := range events {
 		if ev.EventType == "system" {
 			var data map[string]any
-			if jsonErr := json.Unmarshal(ev.Data, &data); jsonErr == nil {
+			if jsonErr := json.Unmarshal(ev.Data, &data, jsonopt.Read); jsonErr == nil {
 				if exceeded, ok := data["budget_exceeded"]; ok && exceeded == true {
 					foundBudgetEvent = true
 					break
@@ -1125,7 +1126,7 @@ func TestRunBudgetTokensExceededTransitionsToWaiting(t *testing.T) {
 	for _, ev := range events {
 		if ev.EventType == "system" {
 			var data map[string]any
-			if jsonErr := json.Unmarshal(ev.Data, &data); jsonErr == nil {
+			if jsonErr := json.Unmarshal(ev.Data, &data, jsonopt.Read); jsonErr == nil {
 				if exceeded, ok := data["budget_exceeded"]; ok && exceeded == true {
 					foundBudgetEvent = true
 					break

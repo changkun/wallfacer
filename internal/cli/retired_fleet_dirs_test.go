@@ -5,7 +5,7 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/v2"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // seedRetiredFile writes a definition file into configDir/<dir>/ the way the
@@ -191,7 +192,7 @@ func TestInitServerWarnsAboutRetiredFlowsDir(t *testing.T) {
 	var rec struct {
 		Path string `json:"path"`
 	}
-	if err := json.Unmarshal([]byte(hits[0]), &rec); err != nil {
+	if err := json.Unmarshal([]byte(hits[0]), &rec, jsonopt.Read); err != nil {
 		t.Fatalf("decode warning %q: %v", hits[0], err)
 	}
 	if rec.Path != dir {

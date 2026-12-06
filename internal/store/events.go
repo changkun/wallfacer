@@ -5,7 +5,7 @@ package store
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"slices"
 	"strconv"
@@ -14,11 +14,13 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/pagination"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // InsertEvent appends a new event to the task's audit trail.
 func (s *Store) InsertEvent(_ context.Context, taskID uuid.UUID, eventType EventType, data any) error {
-	jsonData, err := json.Marshal(data)
+	jsonData, err := json.Marshal(data, jsonopt.Write)
 	if err != nil {
 		return err
 	}
@@ -153,7 +155,7 @@ func ComputeSpans(events []TaskEvent) ([]SpanResult, error) {
 			continue
 		}
 		var data SpanData
-		if err := json.Unmarshal(ev.Data, &data); err != nil {
+		if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err != nil {
 			continue
 		}
 		key := spanKey{phase: data.Phase, label: data.Label}

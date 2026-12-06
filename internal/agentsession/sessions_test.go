@@ -4,10 +4,12 @@
 package agentsession
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func TestIsDefaultThreadName(t *testing.T) {
@@ -173,7 +175,7 @@ func TestThreadManager_Migration_FromLegacyLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	legacySess := filepath.Join(root, sessionFile)
-	payload, _ := json.Marshal(ResumeInfo{SessionID: "old-sess"})
+	payload, _ := json.Marshal(ResumeInfo{SessionID: "old-sess"}, jsonopt.Write)
 	if err := os.WriteFile(legacySess, payload, 0o644); err != nil {
 		t.Fatal(err)
 	}

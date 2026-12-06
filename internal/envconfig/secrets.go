@@ -4,7 +4,7 @@
 package envconfig
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -14,6 +14,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/zalando/go-keyring"
 	"latere.ai/x/pkg/atomicfile"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 const secretService = "wallfacer"
@@ -76,7 +78,7 @@ func resolveSecrets(values map[string]string) error {
 		return fmt.Errorf("%w: unlock the system keyring and restore the credential bundle", ErrSecretStore)
 	}
 	var bundle secretBundle
-	if err := json.Unmarshal([]byte(encoded), &bundle); err != nil || bundle.Version != 1 || bundle.Values == nil {
+	if err := json.Unmarshal([]byte(encoded), &bundle, jsonopt.Read); err != nil || bundle.Version != 1 || bundle.Values == nil {
 		return fmt.Errorf("%w: invalid credential bundle", ErrSecretStore)
 	}
 	for _, k := range providerSecretKeys {
@@ -137,7 +139,7 @@ func updateSecrets(path string, raw []byte, updates map[string]*string, clone bo
 					bundle.Values[k] = values[k]
 				}
 			}
-			encoded, err := json.Marshal(bundle)
+			encoded, err := json.Marshal(bundle, jsonopt.Write)
 			if err != nil {
 				return fmt.Errorf("%w: encode credentials", ErrSecretStore)
 			}

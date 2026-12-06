@@ -8,7 +8,7 @@ package executor
 import (
 	"bufio"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"io"
 	"os"
 	"os/exec"
@@ -17,6 +17,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // buildFakeOpenCode compiles testdata/fakeopencode into a temp binary and
@@ -75,7 +77,7 @@ func launchOpenCodeAndDrain(t *testing.T, b *HostBackend, spec ContainerSpec) ([
 			continue
 		}
 		var m map[string]any
-		if err := json.Unmarshal([]byte(line), &m); err != nil {
+		if err := json.Unmarshal([]byte(line), &m, jsonopt.Read); err != nil {
 			t.Logf("skipping non-JSON line: %q (%v)", line, err)
 			continue
 		}

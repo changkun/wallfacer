@@ -5,7 +5,7 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -174,7 +175,7 @@ func TestGenerateCommitMessageStripsPreambleAndFence(t *testing.T) {
 		"session_id":  "abc",
 		"stop_reason": "end_turn",
 		"is_error":    false,
-	})
+	}, jsonopt.Write)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -456,7 +457,7 @@ func collectSpanKeys(events []store.TaskEvent) (started, ended map[[2]string]boo
 			continue
 		}
 		var d store.SpanData
-		if err := json.Unmarshal(ev.Data, &d); err != nil {
+		if err := json.Unmarshal(ev.Data, &d, jsonopt.Read); err != nil {
 			continue
 		}
 		key := [2]string{d.Phase, d.Label}

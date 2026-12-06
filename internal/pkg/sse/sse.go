@@ -13,9 +13,11 @@ package sse
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // Writer writes Server-Sent Events to an http.ResponseWriter. Construct
@@ -80,7 +82,7 @@ func (s *Writer) EventID(id, name string, data []byte) error {
 // JSON marshals v as JSON and writes it as a named event. Returns
 // the marshal error or the underlying write error.
 func (s *Writer) JSON(name string, v any) error {
-	data, err := json.Marshal(v)
+	data, err := json.Marshal(v, jsonopt.Write)
 	if err != nil {
 		return err
 	}

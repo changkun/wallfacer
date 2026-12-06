@@ -4,12 +4,13 @@
 package store
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"maps"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // migrateTaskJSON deserializes raw JSON into a Task and applies any
@@ -31,7 +32,7 @@ import (
 // the record's next save.
 func migrateTaskJSON(raw []byte, fileModTime time.Time) (Task, bool, error) {
 	var task Task
-	if err := json.Unmarshal(raw, &task); err != nil {
+	if err := json.Unmarshal(raw, &task, jsonopt.Read); err != nil {
 		return Task{}, false, err
 	}
 

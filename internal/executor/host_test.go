@@ -7,7 +7,7 @@ package executor
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"io"
 	"os"
@@ -18,6 +18,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // buildFakeAgent compiles testdata/fakeagent into a temp binary named `name`
@@ -111,7 +113,7 @@ func launchAndDrain(t *testing.T, b *HostBackend, spec ContainerSpec) map[string
 	// First NDJSON line is the init record.
 	line, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
 	var got map[string]any
-	if err := json.Unmarshal([]byte(line), &got); err != nil {
+	if err := json.Unmarshal([]byte(line), &got, jsonopt.Read); err != nil {
 		t.Fatalf("decode init line: %v\nline: %s\nfull: %s", err, line, out)
 	}
 	return got

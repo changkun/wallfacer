@@ -4,7 +4,7 @@
 package workspace
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"os"
 	"path/filepath"
@@ -12,6 +12,8 @@ import (
 	"strings"
 
 	"latere.ai/x/pkg/atomicfile"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // Workspace is an owned, stably-identified folder. Its identity (ID) and its
@@ -65,7 +67,7 @@ func (w *Workspace) UnmarshalJSON(data []byte) error {
 		alias
 		LegacyWorkspaces []string `json:"workspaces"`
 	}
-	if err := json.Unmarshal(data, &shadow); err != nil {
+	if err := json.Unmarshal(data, &shadow, jsonopt.Read); err != nil {
 		return err
 	}
 	*w = Workspace(shadow.alias)
@@ -109,7 +111,7 @@ func LoadGroups(configDir string) ([]Workspace, error) {
 		return nil, err
 	}
 	var groups []Workspace
-	if err := json.Unmarshal(raw, &groups); err != nil {
+	if err := json.Unmarshal(raw, &groups, jsonopt.Read); err != nil {
 		return nil, err
 	}
 	groups = NormalizeGroups(groups)

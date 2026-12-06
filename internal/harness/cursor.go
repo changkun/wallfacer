@@ -4,10 +4,13 @@
 package harness
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"io"
 	"os"
 	"strings"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func init() {
@@ -101,7 +104,7 @@ func writeCursorMCPConfig(servers []MCPServer) (string, error) {
 			URL:     s.URL,
 		}
 	}
-	data, err := json.MarshalIndent(cfg, "", "  ")
+	data, err := json.Marshal(cfg, jsonopt.Write, jsonopt.Indent)
 	if err != nil {
 		return "", err
 	}
@@ -141,15 +144,15 @@ type cursorUsage struct {
 // cursorLine captures the fields harness.Cursor sniffs from cursor-agent's
 // stream-json output. Unknown fields are ignored.
 type cursorLine struct {
-	Type      string          `json:"type"`
-	Subtype   string          `json:"subtype"`
-	SessionID string          `json:"session_id"`
-	CallID    string          `json:"call_id"`
-	Message   *cursorMessage  `json:"message"`
-	ToolCall  json.RawMessage `json:"tool_call"`
-	Result    string          `json:"result"`
-	IsError   bool            `json:"is_error"`
-	Usage     *cursorUsage    `json:"usage"`
+	Type      string         `json:"type"`
+	Subtype   string         `json:"subtype"`
+	SessionID string         `json:"session_id"`
+	CallID    string         `json:"call_id"`
+	Message   *cursorMessage `json:"message"`
+	ToolCall  jsontext.Value `json:"tool_call"`
+	Result    string         `json:"result"`
+	IsError   bool           `json:"is_error"`
+	Usage     *cursorUsage   `json:"usage"`
 }
 
 // ParseEvent maps one NDJSON line of cursor-agent output to a canonical
@@ -159,7 +162,7 @@ func (cursorHarness) ParseEvent(raw []byte) (Event, error) {
 	evt := Event{Raw: append([]byte(nil), raw...)}
 
 	var line cursorLine
-	if err := json.Unmarshal(raw, &line); err != nil {
+	if err := json.Unmarshal(raw, &line, jsonopt.Read); err != nil {
 		return evt, nil
 	}
 	evt.SessionID = line.SessionID
@@ -224,12 +227,12 @@ func cursorText(msg *cursorMessage) string {
 // is randomized, so the name is selected deterministically: the "*ToolCall" key
 // wins, else the lexicographically smallest non-envelope key. Returns "" when no
 // candidate key remains.
-func cursorToolName(raw json.RawMessage) string {
+func cursorToolName(raw jsontext.Value) string {
 	if len(raw) == 0 {
 		return ""
 	}
-	var m map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &m); err != nil {
+	var m map[string]jsontext.Value
+	if err := json.Unmarshal(raw, &m, jsonopt.Read); err != nil {
 		return ""
 	}
 	name, fallback := "", ""

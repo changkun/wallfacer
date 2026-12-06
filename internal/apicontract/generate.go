@@ -4,7 +4,9 @@
 package apicontract
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // routeJSON is the JSON representation emitted to docs/internals/api-contract.json.
@@ -34,7 +36,7 @@ func GenerateContractJSON() ([]byte, error) {
 		RouteCount:    len(Routes),
 		Routes:        rs,
 	}
-	b, err := json.MarshalIndent(c, "", "  ")
+	b, err := json.Marshal(c, jsonopt.Write, jsonopt.Indent)
 	if err != nil {
 		return nil, err
 	}

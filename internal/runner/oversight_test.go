@@ -5,7 +5,8 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -52,7 +54,7 @@ func TestParseTurnActivityTextBlock(t *testing.T) {
 // "ToolName(input)" entries.
 func TestParseTurnActivityToolCall(t *testing.T) {
 	input := map[string]any{"file_path": "/workspace/main.go"}
-	inputJSON, _ := json.Marshal(input)
+	inputJSON, _ := json.Marshal(input, jsonopt.Write)
 	ndjson := fmt.Sprintf(`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":%s}]}}`, inputJSON)
 	act := parseTurnActivity([]byte(ndjson), 2)
 	if len(act.ToolCalls) != 1 {
@@ -67,7 +69,7 @@ func TestParseTurnActivityToolCall(t *testing.T) {
 // in a single turn are all captured.
 func TestParseTurnActivityMultipleBlocks(t *testing.T) {
 	input := map[string]any{"command": "go test ./..."}
-	inputJSON, _ := json.Marshal(input)
+	inputJSON, _ := json.Marshal(input, jsonopt.Write)
 	ndjson := `{"type":"assistant","message":{"content":[{"type":"text","text":"Running tests now"},{"type":"tool_use","name":"Bash","input":` + string(inputJSON) + `}]}}
 {"type":"user","message":{"content":[{"type":"tool_result","content":[{"type":"text","text":"PASS"}]}]}}`
 	act := parseTurnActivity([]byte(ndjson), 3)
@@ -107,7 +109,7 @@ func TestParseTurnActivityCodexToolItems(t *testing.T) {
 
 func TestParseTurnActivityLowercaseToolName(t *testing.T) {
 	input := map[string]any{"file_path": "/workspace/main.go"}
-	inputJSON, _ := json.Marshal(input)
+	inputJSON, _ := json.Marshal(input, jsonopt.Write)
 	ndjson := fmt.Sprintf(`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"read_file","input":%s}]}}`, inputJSON)
 	act := parseTurnActivity([]byte(ndjson), 6)
 	if len(act.ToolCalls) != 1 {
@@ -171,8 +173,8 @@ func TestBuildTurnTimestampsCountsAgentTurnSpanStarts(t *testing.T) {
 	t1 := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
 	t2 := time.Date(2024, 1, 15, 10, 5, 0, 0, time.UTC)
 
-	span1, _ := json.Marshal(store.SpanData{Phase: "agent_turn", Label: "agent_turn_1"})
-	span2, _ := json.Marshal(store.SpanData{Phase: "agent_turn", Label: "agent_turn_2"})
+	span1, _ := json.Marshal(store.SpanData{Phase: "agent_turn", Label: "agent_turn_1"}, jsonopt.Write)
+	span2, _ := json.Marshal(store.SpanData{Phase: "agent_turn", Label: "agent_turn_2"}, jsonopt.Write)
 	events := []store.TaskEvent{
 		{EventType: store.EventTypeStateChange, CreatedAt: t1.Add(-1 * time.Second)},
 		{EventType: store.EventTypeSpanStart, Data: span1, CreatedAt: t1},
@@ -198,9 +200,9 @@ func TestBuildTurnTimestampsIgnoresNonAgentTurnPhases(t *testing.T) {
 	t1 := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
 	t2 := time.Date(2024, 1, 15, 10, 5, 0, 0, time.UTC)
 
-	worktreeSpan, _ := json.Marshal(store.SpanData{Phase: "worktree_setup", Label: "worktree_setup"})
-	agentSpan, _ := json.Marshal(store.SpanData{Phase: "agent_turn", Label: "agent_turn_1"})
-	commitSpan, _ := json.Marshal(store.SpanData{Phase: "commit", Label: "commit"})
+	worktreeSpan, _ := json.Marshal(store.SpanData{Phase: "worktree_setup", Label: "worktree_setup"}, jsonopt.Write)
+	agentSpan, _ := json.Marshal(store.SpanData{Phase: "agent_turn", Label: "agent_turn_1"}, jsonopt.Write)
+	commitSpan, _ := json.Marshal(store.SpanData{Phase: "commit", Label: "commit"}, jsonopt.Write)
 	events := []store.TaskEvent{
 		{EventType: store.EventTypeSpanStart, Data: worktreeSpan, CreatedAt: t1.Add(-5 * time.Second)}, // not counted
 		{EventType: store.EventTypeSpanStart, Data: agentSpan, CreatedAt: t1},                          // counted: turn 1
@@ -224,11 +226,11 @@ func TestBuildTurnTimestampsIgnoresNewInstrumentedPhases(t *testing.T) {
 	t1 := time.Date(2024, 1, 15, 10, 1, 0, 0, time.UTC)
 	t2 := time.Date(2024, 1, 15, 10, 2, 0, 0, time.UTC)
 
-	boardSpan, _ := json.Marshal(store.SpanData{Phase: "board_context", Label: "board_context"})
-	boardRefreshSpan, _ := json.Marshal(store.SpanData{Phase: "board_context", Label: "board_context_1"})
-	feedbackSpan, _ := json.Marshal(store.SpanData{Phase: "feedback_waiting", Label: "feedback_waiting"})
-	cleanupSpan, _ := json.Marshal(store.SpanData{Phase: "worktree_cleanup", Label: "worktree_cleanup"})
-	agentSpan, _ := json.Marshal(store.SpanData{Phase: "agent_turn", Label: "implementation_1"})
+	boardSpan, _ := json.Marshal(store.SpanData{Phase: "board_context", Label: "board_context"}, jsonopt.Write)
+	boardRefreshSpan, _ := json.Marshal(store.SpanData{Phase: "board_context", Label: "board_context_1"}, jsonopt.Write)
+	feedbackSpan, _ := json.Marshal(store.SpanData{Phase: "feedback_waiting", Label: "feedback_waiting"}, jsonopt.Write)
+	cleanupSpan, _ := json.Marshal(store.SpanData{Phase: "worktree_cleanup", Label: "worktree_cleanup"}, jsonopt.Write)
+	agentSpan, _ := json.Marshal(store.SpanData{Phase: "agent_turn", Label: "implementation_1"}, jsonopt.Write)
 
 	events := []store.TaskEvent{
 		{EventType: store.EventTypeSpanStart, Data: boardSpan, CreatedAt: t0},                                    // not counted
@@ -1197,14 +1199,14 @@ func TestExtractToolInputGo(t *testing.T) {
 
 func TestParseContentBlocks(t *testing.T) {
 	t.Run("empty raw message returns nil", func(t *testing.T) {
-		got := parseContentBlocks(json.RawMessage{})
+		got := parseContentBlocks(jsontext.Value{})
 		if got != nil {
 			t.Errorf("expected nil, got %v", got)
 		}
 	})
 
 	t.Run("valid JSON array of blocks", func(t *testing.T) {
-		raw := json.RawMessage(`[{"type":"text","text":"hello"},{"type":"tool_use","name":"Read"}]`)
+		raw := jsontext.Value(`[{"type":"text","text":"hello"},{"type":"tool_use","name":"Read"}]`)
 		got := parseContentBlocks(raw)
 		if len(got) != 2 {
 			t.Fatalf("expected 2 blocks, got %d", len(got))
@@ -1218,7 +1220,7 @@ func TestParseContentBlocks(t *testing.T) {
 	})
 
 	t.Run("single valid JSON object wrapped in slice", func(t *testing.T) {
-		raw := json.RawMessage(`{"type":"text","text":"single"}`)
+		raw := jsontext.Value(`{"type":"text","text":"single"}`)
 		got := parseContentBlocks(raw)
 		if len(got) != 1 {
 			t.Fatalf("expected 1 block, got %d", len(got))
@@ -1229,7 +1231,7 @@ func TestParseContentBlocks(t *testing.T) {
 	})
 
 	t.Run("invalid JSON returns nil", func(t *testing.T) {
-		raw := json.RawMessage(`not valid json`)
+		raw := jsontext.Value(`not valid json`)
 		got := parseContentBlocks(raw)
 		if got != nil {
 			t.Errorf("expected nil for invalid JSON, got %v", got)
@@ -1237,7 +1239,7 @@ func TestParseContentBlocks(t *testing.T) {
 	})
 
 	t.Run("empty array returns empty slice", func(t *testing.T) {
-		raw := json.RawMessage(`[]`)
+		raw := jsontext.Value(`[]`)
 		got := parseContentBlocks(raw)
 		if got == nil {
 			t.Errorf("expected non-nil empty slice, got nil")
@@ -1254,14 +1256,14 @@ func TestParseContentBlocks(t *testing.T) {
 
 func TestParseRawInput(t *testing.T) {
 	t.Run("empty raw message returns nil", func(t *testing.T) {
-		got := parseRawInput(json.RawMessage{})
+		got := parseRawInput(jsontext.Value{})
 		if got != nil {
 			t.Errorf("expected nil, got %v", got)
 		}
 	})
 
 	t.Run("direct JSON map decoded correctly", func(t *testing.T) {
-		raw := json.RawMessage(`{"file_path":"/workspace/main.go","command":"ls"}`)
+		raw := jsontext.Value(`{"file_path":"/workspace/main.go","command":"ls"}`)
 		got := parseRawInput(raw)
 		if got == nil {
 			t.Fatal("expected map, got nil")
@@ -1276,8 +1278,8 @@ func TestParseRawInput(t *testing.T) {
 
 	t.Run("string-encoded JSON decoded correctly", func(t *testing.T) {
 		inner := `{"file_path":"/encoded/path.go"}`
-		encoded, _ := json.Marshal(inner)
-		got := parseRawInput(json.RawMessage(encoded))
+		encoded, _ := json.Marshal(inner, jsonopt.Write)
+		got := parseRawInput(jsontext.Value(encoded))
 		if got == nil {
 			t.Fatal("expected map, got nil")
 		}
@@ -1288,8 +1290,8 @@ func TestParseRawInput(t *testing.T) {
 
 	t.Run("invalid JSON string-encoded returns nil map", func(t *testing.T) {
 		// A JSON string whose contents are not valid JSON
-		encoded, _ := json.Marshal("not a json map")
-		got := parseRawInput(json.RawMessage(encoded))
+		encoded, _ := json.Marshal("not a json map", jsonopt.Write)
+		got := parseRawInput(jsontext.Value(encoded))
 		// The string decodes fine but inner decode fails; result is nil
 		if got != nil {
 			t.Errorf("expected nil for non-map string content, got %v", got)
@@ -1305,7 +1307,7 @@ func TestCodexToolFromItem(t *testing.T) {
 	t.Run("type field recognized as tool name", func(t *testing.T) {
 		item := &ndjsonItem{
 			Type:  "bash",
-			Input: json.RawMessage(`{"command":"echo hello"}`),
+			Input: jsontext.Value(`{"command":"echo hello"}`),
 		}
 		tool, input := codexToolFromItem(item)
 		if tool != "Bash" {
@@ -1320,7 +1322,7 @@ func TestCodexToolFromItem(t *testing.T) {
 		item := &ndjsonItem{
 			Type:  "function_call",
 			Name:  "read_file",
-			Input: json.RawMessage(`{"file_path":"/foo.go"}`),
+			Input: jsontext.Value(`{"file_path":"/foo.go"}`),
 		}
 		tool, input := codexToolFromItem(item)
 		if tool != "Read" {
@@ -1336,7 +1338,7 @@ func TestCodexToolFromItem(t *testing.T) {
 		item := &ndjsonItem{
 			Type:     "",
 			ToolName: "write_file",
-			Input:    json.RawMessage(`{"file_path":"/out.txt"}`),
+			Input:    jsontext.Value(`{"file_path":"/out.txt"}`),
 		}
 		tool, input := codexToolFromItem(item)
 		if tool != "Write" {
@@ -1352,7 +1354,7 @@ func TestCodexToolFromItem(t *testing.T) {
 		item := &ndjsonItem{
 			Type:  "",
 			Tool:  "glob",
-			Input: json.RawMessage(`{"pattern":"**/*.go"}`),
+			Input: jsontext.Value(`{"pattern":"**/*.go"}`),
 		}
 		tool, input := codexToolFromItem(item)
 		if tool != "Glob" {
@@ -1378,10 +1380,10 @@ func TestCodexToolFromItem(t *testing.T) {
 
 	t.Run("string-encoded input decoded", func(t *testing.T) {
 		inner := `{"file_path":"/encoded.go"}`
-		encoded, _ := json.Marshal(inner)
+		encoded, _ := json.Marshal(inner, jsonopt.Write)
 		item := &ndjsonItem{
 			Type:  "read",
-			Input: json.RawMessage(encoded),
+			Input: jsontext.Value(encoded),
 		}
 		tool, input := codexToolFromItem(item)
 		if tool != "Read" {

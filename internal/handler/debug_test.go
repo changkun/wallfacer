@@ -5,13 +5,14 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -47,7 +48,7 @@ func TestHealth_TasksByStatusCounts(t *testing.T) {
 	h.Health(w, req)
 
 	var resp healthResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -65,7 +66,7 @@ func TestHealth_RunningContainersEmpty(t *testing.T) {
 	h.Health(w, req)
 
 	var resp healthResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -91,7 +92,7 @@ func TestBoardManifest_Empty(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp boardManifestResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(resp.Manifest.Tasks) != 0 {
@@ -113,7 +114,7 @@ func TestBoardManifest_ContainsBothTasks(t *testing.T) {
 	h.BoardManifest(w, req)
 
 	var resp boardManifestResponse
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	ids := map[string]bool{}
 	for _, bt := range resp.Manifest.Tasks {
@@ -160,7 +161,7 @@ func TestTaskBoardManifest_IsSelfTrue(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp boardManifestResponse
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if resp.Manifest.SelfTaskID != t1.ID.String() {
 		t.Errorf("SelfTaskID: got %s, want %s", resp.Manifest.SelfTaskID, t1.ID)
@@ -188,7 +189,7 @@ func TestBoardManifest_SizeMetadata(t *testing.T) {
 	h.BoardManifest(w, req)
 
 	var resp boardManifestResponse
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if resp.SizeBytes <= 0 {
 		t.Errorf("expected SizeBytes > 0, got %d", resp.SizeBytes)

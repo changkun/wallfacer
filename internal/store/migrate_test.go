@@ -4,7 +4,7 @@
 package store
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"maps"
 	"testing"
 	"time"
@@ -13,6 +13,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // buildMinimalTaskJSON creates a minimal valid task JSON for migration testing.
@@ -25,7 +26,7 @@ func buildMinimalTaskJSON(t *testing.T, overrides map[string]any) []byte {
 		"prompt": "test prompt",
 	}
 	maps.Copy(base, overrides)
-	data, err := json.Marshal(base)
+	data, err := json.Marshal(base, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("marshal task JSON: %v", err)
 	}

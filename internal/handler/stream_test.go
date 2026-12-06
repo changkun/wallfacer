@@ -5,7 +5,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -238,7 +239,7 @@ func TestStreamTasks_DeltaOnUpdate(t *testing.T) {
 		if line == "event: task-updated" && i+1 < len(lines) {
 			data := strings.TrimPrefix(lines[i+1], "data: ")
 			var obj map[string]any
-			if err := json.Unmarshal([]byte(data), &obj); err != nil {
+			if err := json.Unmarshal([]byte(data), &obj, jsonopt.Read); err != nil {
 				t.Errorf("task-updated payload is not a JSON object: %v\ndata: %s", err, data)
 			}
 			break

@@ -5,11 +5,12 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -25,7 +26,7 @@ func TestRebuildIndex_EmptyStore_Returns200(t *testing.T) {
 	}
 
 	var resp rebuildIndexResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp.Repaired < 0 {
@@ -53,7 +54,7 @@ func TestRebuildIndex_WithTasks_ReturnsJSON(t *testing.T) {
 	}
 
 	var resp rebuildIndexResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	// Repaired should be >= 0 (tasks may or may not need repair).

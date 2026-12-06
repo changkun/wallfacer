@@ -16,7 +16,7 @@ package handler
 import (
 	"bufio"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -24,6 +24,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -101,7 +102,7 @@ func TestListTasks_WorkspaceIsolation_StaleCache(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var tasks []store.Task
-	if err := json.NewDecoder(w.Body).Decode(&tasks); err != nil {
+	if err := json.UnmarshalRead(w.Body, &tasks, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	// Must return storeA's task, NOT storeB's empty list.
@@ -175,7 +176,7 @@ func TestStreamTasks_WorkspaceIsolation_StaleCache(t *testing.T) {
 		}
 		data := strings.TrimPrefix(line, "data: ")
 		var tasks []store.Task
-		if err := json.Unmarshal([]byte(data), &tasks); err != nil {
+		if err := json.Unmarshal([]byte(data), &tasks, jsonopt.Read); err != nil {
 			continue // not the snapshot array line
 		}
 		for _, task := range tasks {

@@ -6,7 +6,7 @@ package store
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"os"
 	"path/filepath"
@@ -17,6 +17,8 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/statemachine"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1204,7 +1206,7 @@ func TestPurgeExpired(t *testing.T) {
 	// Back-date the old tombstone to 8 days ago.
 	oldTombPath := filepath.Join(s.dir, old.ID.String(), "tombstone.json")
 	oldTomb := Tombstone{DeletedAt: time.Now().AddDate(0, 0, -8), Reason: "old"}
-	raw, _ := json.Marshal(oldTomb)
+	raw, _ := json.Marshal(oldTomb, jsonopt.Write)
 	if err := os.WriteFile(oldTombPath, raw, 0644); err != nil {
 		t.Fatalf("patch old tombstone: %v", err)
 	}
@@ -1212,7 +1214,7 @@ func TestPurgeExpired(t *testing.T) {
 	// Back-date the recent tombstone to 3 days ago.
 	recentTombPath := filepath.Join(s.dir, recent.ID.String(), "tombstone.json")
 	recentTomb := Tombstone{DeletedAt: time.Now().AddDate(0, 0, -3), Reason: "recent"}
-	raw, _ = json.Marshal(recentTomb)
+	raw, _ = json.Marshal(recentTomb, jsonopt.Write)
 	if err := os.WriteFile(recentTombPath, raw, 0644); err != nil {
 		t.Fatalf("patch recent tombstone: %v", err)
 	}
@@ -1418,13 +1420,13 @@ func TestTaskSpecSourcePath_InTaskJSON(t *testing.T) {
 		Prompt:         "test",
 		SpecSourcePath: "specs/local/bar.md",
 	}
-	data, err := json.Marshal(task)
+	data, err := json.Marshal(task, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
 
 	var got Task
-	if err := json.Unmarshal(data, &got); err != nil {
+	if err := json.Unmarshal(data, &got, jsonopt.Read); err != nil {
 		t.Fatalf("Unmarshal: %v", err)
 	}
 	if got.SpecSourcePath != "specs/local/bar.md" {
@@ -1434,7 +1436,7 @@ func TestTaskSpecSourcePath_InTaskJSON(t *testing.T) {
 
 func TestTaskSpecSourcePath_OmittedFromJSONWhenEmpty(t *testing.T) {
 	task := Task{Prompt: "test"}
-	data, err := json.Marshal(task)
+	data, err := json.Marshal(task, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
@@ -1478,7 +1480,7 @@ func TestCreateTaskWithFlow_PersistsFlowID(t *testing.T) {
 // task records that name no fleet don't grow a spurious "flow_id":"" key.
 func TestTaskFlowID_OmittedFromJSONWhenEmpty(t *testing.T) {
 	task := Task{Prompt: "test"}
-	data, err := json.Marshal(task)
+	data, err := json.Marshal(task, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}

@@ -4,26 +4,28 @@
 package handler
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"net/http"
 	"strings"
 
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // parseLimit decodes a per-workspace concurrency override from a present JSON
 // value: null (or blank) clears the override (nil); a non-negative integer caps
 // it. A negative value is treated as "clear".
-func parseLimit(raw json.RawMessage) *int {
+func parseLimit(raw jsontext.Value) *int {
 	s := strings.TrimSpace(string(raw))
 	if s == "" || s == "null" {
 		return nil
 	}
 	var n int
-	if err := json.Unmarshal(raw, &n); err != nil || n < 0 {
+	if err := json.Unmarshal(raw, &n, jsonopt.Read); err != nil || n < 0 {
 		return nil
 	}
 	return &n
@@ -129,7 +131,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		Folders []string `json:"folders"`
 		// RawMessage so a present-but-null value (clear the override) is
 		// distinguishable from an absent key (leave the override unchanged).
-		MaxParallel json.RawMessage `json:"max_parallel"`
+		MaxParallel jsontext.Value `json:"max_parallel"`
 	}](w, r)
 	if !ok {
 		return

@@ -5,7 +5,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -22,7 +23,7 @@ type spansEnvelope struct {
 }
 
 func makeSpanEvent(eventType store.EventType, phase, label string, ts time.Time) store.TaskEvent {
-	data, _ := json.Marshal(store.SpanData{Phase: phase, Label: label})
+	data, _ := json.Marshal(store.SpanData{Phase: phase, Label: label}, jsonopt.Write)
 	return store.TaskEvent{
 		EventType: eventType,
 		Data:      data,
@@ -57,7 +58,7 @@ func TestGetTaskSpans_EmptyWhenNoSpanEvents(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var env spansEnvelope
-	if err := json.NewDecoder(w.Body).Decode(&env); err != nil {
+	if err := json.UnmarshalRead(w.Body, &env, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(env.Spans) != 0 {
@@ -83,7 +84,7 @@ func TestGetTaskSpans_PairsSingleSpan(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var env spansEnvelope
-	if err := json.NewDecoder(w.Body).Decode(&env); err != nil {
+	if err := json.UnmarshalRead(w.Body, &env, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(env.Spans) != 1 {
@@ -130,7 +131,7 @@ func TestGetTaskSpans_MultipleSpansSortedByStartTime(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var env spansEnvelope
-	if err := json.NewDecoder(w.Body).Decode(&env); err != nil {
+	if err := json.UnmarshalRead(w.Body, &env, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(env.Spans) != 4 {
@@ -180,7 +181,7 @@ func TestGetTaskSpans_DurationMSCorrect(t *testing.T) {
 	h.GetTaskSpans(w, req, task.ID)
 
 	var env spansEnvelope
-	_ = json.NewDecoder(w.Body).Decode(&env)
+	_ = json.UnmarshalRead(w.Body, &env, jsonopt.Read)
 
 	if len(env.Spans) != 1 {
 		t.Fatalf("expected 1 span, got %d", len(env.Spans))
@@ -204,7 +205,7 @@ func TestGetTaskSpans_UnclosedSpanIncluded(t *testing.T) {
 	h.GetTaskSpans(w, req, task.ID)
 
 	var env spansEnvelope
-	_ = json.NewDecoder(w.Body).Decode(&env)
+	_ = json.UnmarshalRead(w.Body, &env, jsonopt.Read)
 
 	if len(env.Spans) != 1 {
 		t.Errorf("expected 1 span for unclosed start, got %d", len(env.Spans))
@@ -270,7 +271,7 @@ func TestGetTaskSpans_NonSpanEventsIgnored(t *testing.T) {
 	h.GetTaskSpans(w, req, task.ID)
 
 	var env spansEnvelope
-	_ = json.NewDecoder(w.Body).Decode(&env)
+	_ = json.UnmarshalRead(w.Body, &env, jsonopt.Read)
 
 	if len(env.Spans) != 1 {
 		t.Errorf("expected 1 span (non-span events ignored), got %d", len(env.Spans))

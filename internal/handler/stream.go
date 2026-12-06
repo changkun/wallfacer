@@ -5,7 +5,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"path/filepath"
@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
 	"latere.ai/x/wallfacer/internal/store"
@@ -105,7 +106,7 @@ func (h *Handler) StreamTasks(w http.ResponseWriter, r *http.Request) {
 		if tasks == nil {
 			tasks = []store.Task{}
 		}
-		snapshot, err := json.Marshal(tasks)
+		snapshot, err := json.Marshal(tasks, jsonopt.Write)
 		if err != nil {
 			return
 		}
@@ -170,9 +171,9 @@ func deltaEventType(d store.TaskDelta) string {
 // marshalDeltaPayload encodes the SSE data payload for a TaskDelta.
 func marshalDeltaPayload(d store.TaskDelta) ([]byte, error) {
 	if d.Deleted {
-		return json.Marshal(map[string]string{"id": d.Task.ID.String()})
+		return json.Marshal(map[string]string{"id": d.Task.ID.String()}, jsonopt.Write)
 	}
-	return json.Marshal(d.Task)
+	return json.Marshal(d.Task, jsonopt.Write)
 }
 
 // StreamLogs streams live container logs for an in-progress task, or serves

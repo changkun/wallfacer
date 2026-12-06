@@ -4,7 +4,7 @@
 package workspace
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"maps"
 	"os"
@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/pkg/atomicfile"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/prompts"
 )
 
@@ -161,7 +162,7 @@ func recoverFolders(dir string) []string {
 		var t struct {
 			WorktreePaths map[string]string `json:"worktree_paths"`
 		}
-		if json.Unmarshal(raw, &t) != nil {
+		if json.Unmarshal(raw, &t, jsonopt.Read) != nil {
 			continue
 		}
 		for src := range t.WorktreePaths {

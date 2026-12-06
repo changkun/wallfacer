@@ -5,7 +5,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/pkg/gitutil"
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -395,7 +396,7 @@ func (h *Handler) undoTaskModeRound(ctx context.Context, w http.ResponseWriter, 
 			continue
 		}
 		var data store.PromptRoundRevertData
-		if err := json.Unmarshal(ev.Data, &data); err != nil {
+		if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err != nil {
 			continue
 		}
 		if data.ThreadID == threadID {
@@ -412,7 +413,7 @@ func (h *Handler) undoTaskModeRound(ctx context.Context, w http.ResponseWriter, 
 			continue
 		}
 		var data store.PromptRoundData
-		if err := json.Unmarshal(ev.Data, &data); err != nil {
+		if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err != nil {
 			continue
 		}
 		if data.ThreadID != threadID || revertedRounds[data.Round] {

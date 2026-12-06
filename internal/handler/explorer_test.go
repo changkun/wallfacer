@@ -7,7 +7,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -49,7 +50,7 @@ func TestExplorerTree_Basic(t *testing.T) {
 	}
 
 	var entries []explorerEntry
-	if err := json.NewDecoder(w.Body).Decode(&entries); err != nil {
+	if err := json.UnmarshalRead(w.Body, &entries, jsonopt.Read); err != nil {
 		t.Fatal(err)
 	}
 
@@ -101,7 +102,7 @@ func TestExplorerTree_HiddenEntries(t *testing.T) {
 	}
 
 	var entries []explorerEntry
-	if err := json.NewDecoder(w.Body).Decode(&entries); err != nil {
+	if err := json.UnmarshalRead(w.Body, &entries, jsonopt.Read); err != nil {
 		t.Fatal(err)
 	}
 
@@ -264,7 +265,7 @@ func TestExplorerReadFile_BinaryFile(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatal(err)
 	}
 	if resp["binary"] != true {
@@ -294,7 +295,7 @@ func TestExplorerReadFile_LargeFile(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatal(err)
 	}
 	if resp["error"] != "file too large" {
@@ -392,7 +393,7 @@ func writeFileRequest(t *testing.T, path, workspace, content string) *http.Reque
 }
 
 func jsonString(s string) string {
-	b, _ := json.Marshal(s)
+	b, _ := json.Marshal(s, jsonopt.Write)
 	return string(b)
 }
 
@@ -415,7 +416,7 @@ func TestExplorerWriteFile_Success(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatal(err)
 	}
 	if resp["status"] != "ok" {
@@ -724,7 +725,7 @@ func TestExplorerStream_SendsRefreshOnChange(t *testing.T) {
 			var payload struct {
 				Paths []string `json:"paths"`
 			}
-			if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &payload); err != nil {
+			if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &payload, jsonopt.Read); err != nil {
 				t.Fatalf("failed to parse refresh data: %v", err)
 			}
 			if len(payload.Paths) == 0 {
@@ -850,7 +851,7 @@ func TestTaskPromptsEndpoint_DefaultBacklog(t *testing.T) {
 	}
 
 	var entries []taskPromptEntry
-	if err := json.NewDecoder(w.Body).Decode(&entries); err != nil {
+	if err := json.UnmarshalRead(w.Body, &entries, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -894,7 +895,7 @@ func TestTaskPromptsEndpoint_WithWaiting(t *testing.T) {
 	}
 
 	var entries []taskPromptEntry
-	if err := json.NewDecoder(w.Body).Decode(&entries); err != nil {
+	if err := json.UnmarshalRead(w.Body, &entries, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -967,7 +968,7 @@ func TestTaskPromptsEndpoint_ExcludesArchivedAndTombstoned(t *testing.T) {
 	}
 
 	var entries []taskPromptEntry
-	if err := json.NewDecoder(w.Body).Decode(&entries); err != nil {
+	if err := json.UnmarshalRead(w.Body, &entries, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -1186,7 +1187,7 @@ func TestTaskPromptsEndpoint_TitleTruncationPreservesUTF8(t *testing.T) {
 	}
 
 	var entries []taskPromptEntry
-	if err := json.NewDecoder(w.Body).Decode(&entries); err != nil {
+	if err := json.UnmarshalRead(w.Body, &entries, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(entries) != 1 {
@@ -1222,7 +1223,7 @@ func TestTaskPromptsEndpoint_TitleTruncatesAtRuneBudget(t *testing.T) {
 	}
 
 	var entries []taskPromptEntry
-	if err := json.NewDecoder(w.Body).Decode(&entries); err != nil {
+	if err := json.UnmarshalRead(w.Body, &entries, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(entries) != 1 {

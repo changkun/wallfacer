@@ -5,7 +5,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -70,7 +71,7 @@ func TestListAgentSessions_DefaultChat1(t *testing.T) {
 		Threads  []map[string]any `json:"threads"`
 		ActiveID string           `json:"active_id"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(resp.Threads) != 1 {
@@ -95,7 +96,7 @@ func TestListAgentSessions_BusyThreadID(t *testing.T) {
 		var resp struct {
 			BusyThreadID string `json:"busy_thread_id"`
 		}
-		_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+		_ = json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read)
 		return resp.BusyThreadID
 	}
 
@@ -121,7 +122,7 @@ func TestCreateRenameArchiveAgentSession(t *testing.T) {
 		t.Fatalf("create status = %d: %s", rec.Code, rec.Body.String())
 	}
 	var created map[string]any
-	_ = json.Unmarshal(rec.Body.Bytes(), &created)
+	_ = json.Unmarshal(rec.Body.Bytes(), &created, jsonopt.Read)
 	id := created["id"].(string)
 	if id == "" {
 		t.Fatal("created id is empty")
@@ -183,7 +184,7 @@ func TestDeleteAgentSession(t *testing.T) {
 		strings.NewReader(`{"name":"Doomed"}`))
 	h.CreateAgentSession(rec, req)
 	var created map[string]any
-	_ = json.Unmarshal(rec.Body.Bytes(), &created)
+	_ = json.Unmarshal(rec.Body.Bytes(), &created, jsonopt.Read)
 	id := created["id"].(string)
 
 	del := func() *httptest.ResponseRecorder {
@@ -234,7 +235,7 @@ func TestDeleteAgentSession_RejectsInFlight(t *testing.T) {
 		strings.NewReader(`{"name":"Busy"}`))
 	h.CreateAgentSession(rec, req)
 	var created map[string]any
-	_ = json.Unmarshal(rec.Body.Bytes(), &created)
+	_ = json.Unmarshal(rec.Body.Bytes(), &created, jsonopt.Read)
 	id := created["id"].(string)
 	if err := h.agentSession.Sessions().Archive(id); err != nil {
 		t.Fatalf("archive: %v", err)
@@ -280,7 +281,7 @@ func TestPatchAgentSession_Activate(t *testing.T) {
 		strings.NewReader(`{"name":"Second"}`))
 	h.CreateAgentSession(rec, req)
 	var created map[string]any
-	_ = json.Unmarshal(rec.Body.Bytes(), &created)
+	_ = json.Unmarshal(rec.Body.Bytes(), &created, jsonopt.Read)
 	id := created["id"].(string)
 
 	rec = httptest.NewRecorder()
@@ -390,7 +391,7 @@ func TestCreateThread_TaskMode(t *testing.T) {
 	}
 
 	var created map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &created, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if created["mode"] != "task" {
@@ -412,7 +413,7 @@ func TestCreateThread_TaskMode(t *testing.T) {
 	var listResp struct {
 		Threads []map[string]any `json:"threads"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &listResp); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &listResp, jsonopt.Read); err != nil {
 		t.Fatalf("decode list: %v", err)
 	}
 	var found bool
@@ -461,7 +462,7 @@ func TestListAgentSessions_DefaultMode(t *testing.T) {
 	var resp struct {
 		Threads []map[string]any `json:"threads"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(resp.Threads) == 0 {

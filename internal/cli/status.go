@@ -5,7 +5,7 @@ package cli
 
 import (
 	"cmp"
-	"encoding/json"
+	"encoding/json/v2"
 	"flag"
 	"fmt"
 	"io"
@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"latere.ai/x/pkg/sanitize"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // taskUsage mirrors the JSON shape of store.TaskUsage (cost field only).
@@ -130,7 +132,7 @@ func fetchTasks(addr, key string) ([]taskSummary, error) {
 		return nil, err
 	}
 	var tasks []taskSummary
-	if err := json.Unmarshal(body, &tasks); err != nil {
+	if err := json.Unmarshal(body, &tasks, jsonopt.Read); err != nil {
 		return nil, err
 	}
 	return tasks, nil

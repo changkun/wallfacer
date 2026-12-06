@@ -6,7 +6,7 @@ package logger
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestInit verifies that Init populates all named loggers for both formats.
@@ -502,7 +503,7 @@ func TestAdoptRoutesNamedLoggersThroughBase(t *testing.T) {
 			Msg       string `json:"msg"`
 			Component string `json:"component"`
 		}
-		if err := json.Unmarshal(buf.Bytes(), &rec); err != nil {
+		if err := json.Unmarshal(buf.Bytes(), &rec, jsonopt.Read); err != nil {
 			t.Fatalf("%s: decode record %q: %v", component, buf.String(), err)
 		}
 		if rec.Msg != "adopted" {

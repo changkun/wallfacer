@@ -4,7 +4,7 @@
 package store
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"os"
 	"strings"
@@ -18,6 +18,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // indexedTaskText holds pre-lowercased searchable text for a single task.
@@ -230,7 +231,7 @@ func (s *Store) loadAll() error {
 		// resurrect as live on restart. Parsing only populates metadata.
 		if tombRaw, err := s.backend.ReadBlob(id, "tombstone.json"); err == nil {
 			var tomb Tombstone
-			if perr := json.Unmarshal(tombRaw, &tomb); perr != nil {
+			if perr := json.Unmarshal(tombRaw, &tomb, jsonopt.Read); perr != nil {
 				logger.Store.Warn("startup: corrupt tombstone, keeping task soft-deleted",
 					"task", id, "error", perr)
 			}

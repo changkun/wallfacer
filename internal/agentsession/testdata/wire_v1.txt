@@ -1,0 +1,15 @@
+Command zero {"name":"","description":"","usage":""}
+Command full {"name":"s\u003c\u0026\u003e\u2028�é","description":"s\u003c\u0026\u003e\u2028�é","usage":"s\u003c\u0026\u003e\u2028�é"}
+Message zero {"role":"","content":"","timestamp":"0001-01-01T00:00:00Z"}
+Message full {"role":"s\u003c\u0026\u003e\u2028�é","content":"s\u003c\u0026\u003e\u2028�é","timestamp":"2026-03-04T05:06:07.123456789Z","focused_spec":"s\u003c\u0026\u003e\u2028�é","focused_task":"s\u003c\u0026\u003e\u2028�é","raw_output":"s\u003c\u0026\u003e\u2028�é","plan_round":7}
+ResumeInfo zero {"session_id":"","last_active":"0001-01-01T00:00:00Z"}
+ResumeInfo full {"session_id":"s\u003c\u0026\u003e\u2028�é","last_active":"2026-03-04T05:06:07.123456789Z","focused_spec":"s\u003c\u0026\u003e\u2028�é","focused_task":"s\u003c\u0026\u003e\u2028�é"}
+SessionMeta zero {"id":"","name":"","created":"0001-01-01T00:00:00Z","updated":"0001-01-01T00:00:00Z"}
+SessionMeta full {"id":"s\u003c\u0026\u003e\u2028�é","name":"s\u003c\u0026\u003e\u2028�é","created":"2026-03-04T05:06:07.123456789Z","updated":"2026-03-04T05:06:07.123456789Z","archived":true,"auto_archived_by_task_lifecycle":true}
+activeThreadFile zero {"active_thread_id":""}
+activeThreadFile full {"active_thread_id":"s\u003c\u0026\u003e\u2028�é"}
+resultLine zero {"type":"","stop_reason":"","total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}
+resultLine full {"type":"s\u003c\u0026\u003e\u2028�é","stop_reason":"s\u003c\u0026\u003e\u2028�é","total_cost_usd":1.5,"usage":{"input_tokens":7,"output_tokens":7,"cache_read_input_tokens":7,"cache_creation_input_tokens":7}}
+threadManifest zero {"version":0,"threads":null}
+threadManifest full {"version":7,"threads":[{"id":"s\u003c\u0026\u003e\u2028�é","name":"s\u003c\u0026\u003e\u2028�é","created":"2026-03-04T05:06:07.123456789Z","updated":"2026-03-04T05:06:07.123456789Z","archived":true,"auto_archived_by_task_lifecycle":true}]}
+threadManifest empty {"version":0,"threads":[]}

@@ -6,12 +6,13 @@ package handler
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -135,7 +136,7 @@ func TestUpdateEnvConfig_InvalidatesParallelLimitCache(t *testing.T) {
 
 	// Call UpdateEnvConfig to change max_parallel_tasks to 9.
 	newLimit := 9
-	body, _ := json.Marshal(map[string]any{"max_parallel_tasks": newLimit})
+	body, _ := json.Marshal(map[string]any{"max_parallel_tasks": newLimit}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPut, "/api/env", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()

@@ -5,7 +5,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +16,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
@@ -82,14 +83,14 @@ type dispatchResponse struct {
 func doDispatch(t *testing.T, h *Handler, paths []string, run bool) (*httptest.ResponseRecorder, dispatchResponse) {
 	t.Helper()
 	body := map[string]any{"paths": paths, "run": run}
-	data, _ := json.Marshal(body)
+	data, _ := json.Marshal(body, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPost, "/api/specs/dispatch", strings.NewReader(string(data)))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	h.DispatchSpecs(w, req)
 	var resp dispatchResponse
 	if w.Code == http.StatusCreated {
-		_ = json.Unmarshal(w.Body.Bytes(), &resp)
+		_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
 	}
 	return w, resp
 }
@@ -98,7 +99,7 @@ func doDispatch(t *testing.T, h *Handler, paths []string, run bool) (*httptest.R
 // point and returns the recorder. action is folded into the JSON body.
 func doSpecTransition(t *testing.T, h *Handler, body map[string]any) *httptest.ResponseRecorder {
 	t.Helper()
-	data, _ := json.Marshal(body)
+	data, _ := json.Marshal(body, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPost, "/api/specs/transition", strings.NewReader(string(data)))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
@@ -121,7 +122,7 @@ func TestSpecTransition_DispatchDelegates(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusCreated, w.Body.String())
 	}
 	var resp dispatchResponse
-	_ = json.Unmarshal(w.Body.Bytes(), &resp)
+	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
 	if len(resp.Dispatched) != 1 || resp.Dispatched[0].TaskID == "" {
 		t.Fatalf("expected one dispatched task, got %+v", resp.Dispatched)
 	}
@@ -139,7 +140,7 @@ func TestSpecTransition_ArchiveUnarchiveDelegates(t *testing.T) {
 		t.Fatalf("archive status = %d, want 200; body: %s", w.Code, w.Body.String())
 	}
 	var arch specTransitionResponse
-	_ = json.Unmarshal(w.Body.Bytes(), &arch)
+	_ = json.Unmarshal(w.Body.Bytes(), &arch, jsonopt.Read)
 	if arch.Status != string(spec.StatusArchived) {
 		t.Errorf("archive status = %q, want %q", arch.Status, spec.StatusArchived)
 	}
@@ -282,7 +283,7 @@ func TestDispatchSpecs_RejectsNonValidated(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusBadRequest, w.Body.String())
 	}
-	_ = json.Unmarshal(w.Body.Bytes(), &resp)
+	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
 	if len(resp.Errors) != 1 {
 		t.Fatalf("errors count = %d, want 1", len(resp.Errors))
 	}
@@ -315,7 +316,7 @@ dispatched_task_id: 550e8400-e29b-41d4-a716-446655440000
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusBadRequest, w.Body.String())
 	}
-	_ = json.Unmarshal(w.Body.Bytes(), &resp)
+	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
 	if len(resp.Errors) != 1 {
 		t.Fatalf("errors count = %d, want 1", len(resp.Errors))
 	}
@@ -386,7 +387,7 @@ func TestDispatchSpecs_FolderDispatch_RejectsUnvalidatedParent(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusBadRequest, w.Body.String())
 	}
-	_ = json.Unmarshal(w.Body.Bytes(), &resp)
+	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
 	if len(resp.Errors) != 1 || !strings.Contains(resp.Errors[0].Error, "validate it before folder dispatch") {
 		t.Fatalf("errors = %+v, want one mentioning validate-before-folder-dispatch", resp.Errors)
 	}
@@ -435,7 +436,7 @@ func TestDispatchSpecs_SpecNotFound(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusBadRequest, w.Body.String())
 	}
-	_ = json.Unmarshal(w.Body.Bytes(), &resp)
+	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
 	if len(resp.Errors) != 1 {
 		t.Fatalf("errors count = %d, want 1", len(resp.Errors))
 	}
@@ -479,13 +480,13 @@ type undispatchResponse struct {
 func doUndispatch(t *testing.T, h *Handler, paths []string) (*httptest.ResponseRecorder, undispatchResponse) {
 	t.Helper()
 	body := map[string]any{"paths": paths}
-	data, _ := json.Marshal(body)
+	data, _ := json.Marshal(body, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPost, "/api/specs/undispatch", strings.NewReader(string(data)))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	h.UndispatchSpecs(w, req)
 	var resp undispatchResponse
-	_ = json.Unmarshal(w.Body.Bytes(), &resp)
+	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
 	return w, resp
 }
 
@@ -660,7 +661,7 @@ func TestDispatch_ArchivedSpecRejectedWithMessage(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusBadRequest, w.Body.String())
 	}
-	_ = json.Unmarshal(w.Body.Bytes(), &resp)
+	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
 	if len(resp.Errors) != 1 {
 		t.Fatalf("errors count = %d, want 1", len(resp.Errors))
 	}

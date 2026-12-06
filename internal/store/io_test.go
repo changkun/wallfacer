@@ -7,12 +7,15 @@ package store
 import (
 	"bufio"
 	"bytes"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func TestSaveTurnOutput_StdoutOnly(t *testing.T) {
@@ -139,7 +142,7 @@ func TestSaveTurnOutput_Truncation(t *testing.T) {
 		if line == "" {
 			continue
 		}
-		if !json.Valid([]byte(line)) {
+		if !jsontext.Value([]byte(line)).IsValid(jsonopt.Read) {
 			t.Errorf("invalid NDJSON line: %q", line)
 		}
 		lastLine = line
@@ -155,7 +158,7 @@ func TestSaveTurnOutput_Truncation(t *testing.T) {
 		TotalBytes  int    `json:"total_bytes"`
 		TruncatedAt int    `json:"truncated_at"`
 	}
-	if err := json.Unmarshal([]byte(lastLine), &sentinel); err != nil {
+	if err := json.Unmarshal([]byte(lastLine), &sentinel, jsonopt.Read); err != nil {
 		t.Fatalf("last line is not valid JSON: %v — line: %q", err, lastLine)
 	}
 	if sentinel.Type != "system" {

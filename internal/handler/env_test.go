@@ -5,7 +5,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -121,7 +122,7 @@ func TestUpdateEnvConfig_SSRFBaseURLReturns422(t *testing.T) {
 	for _, u := range dangerousURLs {
 		t.Run(u, func(t *testing.T) {
 			h, _ := newTestHandlerWithEnv(t)
-			body, _ := json.Marshal(map[string]string{"base_url": u})
+			body, _ := json.Marshal(map[string]string{"base_url": u}, jsonopt.Write)
 			req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(string(body)))
 			w := httptest.NewRecorder()
 			h.UpdateEnvConfig(w, req)
@@ -151,7 +152,7 @@ func TestUpdateEnvConfig_OversightIntervalRoundTrip(t *testing.T) {
 	h.GetEnvConfig(w2, req2)
 
 	var resp envConfigResponse
-	if err := json.NewDecoder(w2.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 	if resp.OversightInterval != 15 {
@@ -175,7 +176,7 @@ func TestUpdateEnvConfig_CodexModelRoundTrip(t *testing.T) {
 		"openai_base_url":     "https://api.openai.com/v1",
 		"codex_default_model": "codex-mini-latest",
 	}
-	raw, _ := json.Marshal(body)
+	raw, _ := json.Marshal(body, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(string(raw)))
 	w := httptest.NewRecorder()
 	h.UpdateEnvConfig(w, req)
@@ -189,7 +190,7 @@ func TestUpdateEnvConfig_CodexModelRoundTrip(t *testing.T) {
 	h.GetEnvConfig(w2, req2)
 
 	var resp envConfigResponse
-	if err := json.NewDecoder(w2.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 	if resp.DefaultModel != "claude-opus-4-1" {
@@ -224,7 +225,7 @@ func TestUpdateEnvConfig_CursorAPIKeyRoundTrip(t *testing.T) {
 	h.GetEnvConfig(w2, req2)
 
 	var resp envConfigResponse
-	if err := json.NewDecoder(w2.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 	if resp.CursorAPIKey == "" || resp.CursorAPIKey == "curs-secret-wxyz" {
@@ -258,7 +259,7 @@ func TestUpdateEnvConfig_EmptyCursorAPIKeyTreatedAsNoChange(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.GetEnvConfig(w, req)
 	var resp envConfigResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp.CursorAPIKey == "" {
@@ -282,7 +283,7 @@ func TestUpdateEnvConfig_OversightIntervalClamped(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			h, _ := newTestHandlerWithEnv(t)
-			body, _ := json.Marshal(map[string]int{"oversight_interval": tc.input})
+			body, _ := json.Marshal(map[string]int{"oversight_interval": tc.input}, jsonopt.Write)
 			req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(string(body)))
 			w := httptest.NewRecorder()
 			h.UpdateEnvConfig(w, req)
@@ -294,7 +295,7 @@ func TestUpdateEnvConfig_OversightIntervalClamped(t *testing.T) {
 			w2 := httptest.NewRecorder()
 			h.GetEnvConfig(w2, req2)
 			var resp envConfigResponse
-			if err := json.NewDecoder(w2.Body).Decode(&resp); err != nil {
+			if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
 				t.Fatalf("decode response: %v", err)
 			}
 			if resp.OversightInterval != tc.want {
@@ -320,7 +321,7 @@ func TestUpdateEnvConfig_ArchivedTasksPerPageRoundTrip(t *testing.T) {
 	h.GetEnvConfig(w2, req2)
 
 	var resp envConfigResponse
-	if err := json.NewDecoder(w2.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 	if resp.ArchivedTasksPerPage != 33 {
@@ -341,7 +342,7 @@ func TestUpdateEnvConfig_ArchivedTasksPerPageClamped(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			h, _ := newTestHandlerWithEnv(t)
-			body, _ := json.Marshal(map[string]int{"archived_tasks_per_page": tc.input})
+			body, _ := json.Marshal(map[string]int{"archived_tasks_per_page": tc.input}, jsonopt.Write)
 			req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(string(body)))
 			w := httptest.NewRecorder()
 			h.UpdateEnvConfig(w, req)
@@ -353,7 +354,7 @@ func TestUpdateEnvConfig_ArchivedTasksPerPageClamped(t *testing.T) {
 			w2 := httptest.NewRecorder()
 			h.GetEnvConfig(w2, req2)
 			var resp envConfigResponse
-			if err := json.NewDecoder(w2.Body).Decode(&resp); err != nil {
+			if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
 				t.Fatalf("decode response: %v", err)
 			}
 			if resp.ArchivedTasksPerPage != tc.want {
@@ -378,7 +379,7 @@ func TestUpdateEnvConfig_ValidHTTPSBaseURL_AcceptedAndStored(t *testing.T) {
 	}
 
 	h, _ := newTestHandlerWithEnv(t)
-	body, _ := json.Marshal(map[string]string{"base_url": validURL})
+	body, _ := json.Marshal(map[string]string{"base_url": validURL}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(string(body)))
 	w := httptest.NewRecorder()
 	h.UpdateEnvConfig(w, req)
@@ -393,7 +394,7 @@ func TestUpdateEnvConfig_ValidHTTPSBaseURL_AcceptedAndStored(t *testing.T) {
 	h.GetEnvConfig(w2, req2)
 
 	var resp envConfigResponse
-	if err := json.NewDecoder(w2.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode GET /api/env response: %v", err)
 	}
 	if resp.BaseURL != validURL {
@@ -405,7 +406,7 @@ func TestTestSandbox_InvalidSandboxRejected(t *testing.T) {
 	h, _ := newTestHandlerWithEnv(t)
 
 	body := map[string]string{"sandbox": "llama"}
-	raw, _ := json.Marshal(body)
+	raw, _ := json.Marshal(body, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPost, "/api/env/test", strings.NewReader(string(raw)))
 	w := httptest.NewRecorder()
 	h.TestSandbox(w, req)
@@ -422,7 +423,7 @@ func TestTestSandbox_InvalidBaseURLRejected(t *testing.T) {
 		"sandbox":  "claude",
 		"base_url": "http://localhost",
 	}
-	raw, _ := json.Marshal(body)
+	raw, _ := json.Marshal(body, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPost, "/api/env/test", strings.NewReader(string(raw)))
 	w := httptest.NewRecorder()
 	h.TestSandbox(w, req)
@@ -442,7 +443,7 @@ func TestTestSandbox_PersistsTaskAfterRun(t *testing.T) {
 		"sandbox": "claude",
 		"timeout": 1,
 	}
-	raw, _ := json.Marshal(body)
+	raw, _ := json.Marshal(body, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPost, "/api/env/test", strings.NewReader(string(raw)))
 	w := httptest.NewRecorder()
 	h.TestSandbox(w, req)
@@ -452,7 +453,7 @@ func TestTestSandbox_PersistsTaskAfterRun(t *testing.T) {
 	}
 
 	var resp sandboxTestResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 	if resp.TaskID == "" {
@@ -513,7 +514,7 @@ func TestTestSandbox_SandboxTestTag(t *testing.T) {
 	h, _ := newTestHandlerWithEnv(t)
 
 	body := map[string]any{"sandbox": "claude", "timeout": 1}
-	raw, _ := json.Marshal(body)
+	raw, _ := json.Marshal(body, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPost, "/api/env/test", strings.NewReader(string(raw)))
 	w := httptest.NewRecorder()
 	h.TestSandbox(w, req)
@@ -523,7 +524,7 @@ func TestTestSandbox_SandboxTestTag(t *testing.T) {
 	}
 
 	var resp sandboxTestResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 

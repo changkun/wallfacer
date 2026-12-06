@@ -4,12 +4,14 @@
 package store
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"slices"
 	"testing"
 
 	"latere.ai/x/pkg/statemachine"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // allStatuses lists every defined TaskStatus for exhaustive negative-case coverage.
@@ -149,13 +151,13 @@ func TestTaskBudgetFieldsRoundTrip(t *testing.T) {
 		MaxInputTokens: 50000,
 	}
 
-	data, err := json.Marshal(original)
+	data, err := json.Marshal(original, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("json.Marshal: %v", err)
 	}
 
 	var decoded Task
-	if err := json.Unmarshal(data, &decoded); err != nil {
+	if err := json.Unmarshal(data, &decoded, jsonopt.Read); err != nil {
 		t.Fatalf("json.Unmarshal: %v", err)
 	}
 
@@ -168,12 +170,12 @@ func TestTaskBudgetFieldsRoundTrip(t *testing.T) {
 
 	// Zero values should be omitted (omitempty).
 	zero := Task{}
-	zeroData, err := json.Marshal(zero)
+	zeroData, err := json.Marshal(zero, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("json.Marshal zero: %v", err)
 	}
 	var m map[string]any
-	if err := json.Unmarshal(zeroData, &m); err != nil {
+	if err := json.Unmarshal(zeroData, &m, jsonopt.Read); err != nil {
 		t.Fatalf("json.Unmarshal zero: %v", err)
 	}
 	if _, ok := m["max_cost_usd"]; ok {

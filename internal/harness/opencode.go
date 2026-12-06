@@ -4,8 +4,11 @@
 package harness
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"io"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func init() {
@@ -80,10 +83,10 @@ type openCodeTokens struct {
 // once the tool has completed or errored, so status is "completed" / "error"
 // in practice; pending/running are handled defensively for schema drift.
 type openCodeToolState struct {
-	Status string          `json:"status"`
-	Input  json.RawMessage `json:"input"`
-	Output string          `json:"output"`
-	Error  string          `json:"error"`
+	Status string         `json:"status"`
+	Input  jsontext.Value `json:"input"`
+	Output string         `json:"output"`
+	Error  string         `json:"error"`
 }
 
 // openCodePart is the message part nested under a real opencode event line.
@@ -97,8 +100,8 @@ type openCodePart struct {
 
 // openCodeError is the session error payload on an "error" event.
 type openCodeError struct {
-	Name string          `json:"name"`
-	Data json.RawMessage `json:"data"`
+	Name string         `json:"name"`
+	Data jsontext.Value `json:"data"`
 }
 
 // openCodeLine captures the fields harness.OpenCode sniffs from opencode's
@@ -128,7 +131,7 @@ func (openCodeHarness) ParseEvent(raw []byte) (Event, error) {
 	evt := Event{Raw: append([]byte(nil), raw...)}
 
 	var line openCodeLine
-	if err := json.Unmarshal(raw, &line); err != nil {
+	if err := json.Unmarshal(raw, &line, jsonopt.Read); err != nil {
 		return evt, nil
 	}
 	evt.SessionID = line.SessionID
@@ -159,7 +162,7 @@ func (openCodeHarness) ParseEvent(raw []byte) (Event, error) {
 				tc.Input = line.Part.State.Input
 				tc.Error = line.Part.State.Error
 				if line.Part.State.Output != "" {
-					if out, err := json.Marshal(line.Part.State.Output); err == nil {
+					if out, err := json.Marshal(line.Part.State.Output, jsonopt.Write); err == nil {
 						tc.Output = out
 					}
 				}

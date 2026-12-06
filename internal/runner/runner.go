@@ -5,7 +5,7 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -435,7 +436,7 @@ func (r *Runner) HostCodexAuthStatus(now time.Time) (bool, string) {
 			RefreshToken string `json:"refresh_token"`
 		} `json:"tokens"`
 	}
-	if err := json.Unmarshal(raw, &parsed); err != nil {
+	if err := json.Unmarshal(raw, &parsed, jsonopt.Read); err != nil {
 		return false, "host codex auth cache is malformed"
 	}
 	access := strings.TrimSpace(parsed.Tokens.AccessToken)

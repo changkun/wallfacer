@@ -5,10 +5,11 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -48,7 +49,7 @@ func (r *Runner) noteRemovedFleet(ctx context.Context, task *store.Task) {
 		var data struct {
 			Kind string `json:"kind"`
 		}
-		if json.Unmarshal(ev.Data, &data) == nil && data.Kind == removedFleetEventKind {
+		if json.Unmarshal(ev.Data, &data, jsonopt.Read) == nil && data.Kind == removedFleetEventKind {
 			return
 		}
 	}

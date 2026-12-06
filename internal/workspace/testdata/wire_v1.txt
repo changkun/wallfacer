@@ -1,0 +1,3 @@
+Workspace zero {"folders":null}
+Workspace full {"id":"s\u003c\u0026\u003e\u2028�é","name":"s\u003c\u0026\u003e\u2028�é","folders":["s\u003c\u0026\u003e\u2028�é"],"data_key":"s\u003c\u0026\u003e\u2028�é","max_parallel":7,"dormant":true,"created_at":"s\u003c\u0026\u003e\u2028�é","updated_at":"s\u003c\u0026\u003e\u2028�é"}
+Workspace empty {"folders":[],"max_parallel":0}

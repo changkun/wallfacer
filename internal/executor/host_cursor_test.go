@@ -8,7 +8,7 @@ package executor
 import (
 	"bufio"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"io"
 	"os"
 	"os/exec"
@@ -17,6 +17,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // buildFakeCursor compiles testdata/fakecursor into a temp binary and returns
@@ -73,7 +75,7 @@ func launchCursorAndDrain(t *testing.T, b *HostBackend, spec ContainerSpec) ([]m
 			continue
 		}
 		var m map[string]any
-		if err := json.Unmarshal([]byte(line), &m); err != nil {
+		if err := json.Unmarshal([]byte(line), &m, jsonopt.Read); err != nil {
 			continue
 		}
 		lines = append(lines, m)

@@ -4,7 +4,7 @@
 package harness
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
 	"io"
 )
 
@@ -65,13 +65,13 @@ type Request struct {
 type Event struct {
 	Kind       EventKind
 	SessionID  string
-	Text       string          // populated for KindAssistantText / KindResult
-	Subtype    string          // harness-specific result subtype (e.g. error_max_tokens)
-	Tool       *ToolCall       // populated for KindToolCall{Start,End}
-	Usage      *Usage          // populated on KindResult when EmitsUsage
-	StopReason string          // populated on KindResult
-	Model      string          // model the harness reports for this event: init lines carry the session primary, assistant lines the per-turn model; empty when the harness does not report one
-	Raw        json.RawMessage // original line — always preserved for replay / debugging
+	Text       string         // populated for KindAssistantText / KindResult
+	Subtype    string         // harness-specific result subtype (e.g. error_max_tokens)
+	Tool       *ToolCall      // populated for KindToolCall{Start,End}
+	Usage      *Usage         // populated on KindResult when EmitsUsage
+	StopReason string         // populated on KindResult
+	Model      string         // model the harness reports for this event: init lines carry the session primary, assistant lines the per-turn model; empty when the harness does not report one
+	Raw        jsontext.Value // original line — always preserved for replay / debugging
 }
 
 // EventKind enumerates canonical event types.
@@ -127,9 +127,9 @@ func (k EventKind) String() string {
 type ToolCall struct {
 	ID     string
 	Name   string
-	Input  json.RawMessage
-	Output json.RawMessage // populated on KindToolCallEnd
-	Error  string          // populated when the tool call failed
+	Input  jsontext.Value
+	Output jsontext.Value // populated on KindToolCallEnd
+	Error  string         // populated when the tool call failed
 }
 
 // Usage carries token and cost accounting from a terminal Result event.

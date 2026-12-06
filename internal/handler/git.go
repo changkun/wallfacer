@@ -5,7 +5,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"os"
@@ -23,6 +23,7 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -153,7 +154,7 @@ func (h *Handler) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 	}
 
 	send := func(statuses []gitutil.WorkspaceGitStatus) bool {
-		data, err := json.Marshal(statuses)
+		data, err := json.Marshal(statuses, jsonopt.Write)
 		if err != nil {
 			return false
 		}
@@ -179,8 +180,8 @@ func (h *Handler) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 			return
 		case <-ticker.C:
 			next := collect()
-			nextData, nextErr := json.Marshal(next)
-			curData, curErr := json.Marshal(current)
+			nextData, nextErr := json.Marshal(next, jsonopt.Write)
+			curData, curErr := json.Marshal(current, jsonopt.Write)
 			if nextErr != nil || curErr != nil {
 				logger.Git.Warn("git status marshal error", "next_err", nextErr, "cur_err", curErr)
 				if !send(next) {
@@ -516,7 +517,7 @@ func (h *Handler) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	payload, err := json.Marshal(map[string]any{
 		"diff":          combined.String(),
 		"behind_counts": behindCounts,
-	})
+	}, jsonopt.Write)
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return

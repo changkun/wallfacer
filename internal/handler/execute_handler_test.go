@@ -5,7 +5,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -19,6 +19,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -116,7 +117,7 @@ func TestSubmitFeedback_Success(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]string
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if resp["status"] != "resumed" {
 		t.Errorf("expected status=resumed, got %q", resp["status"])
@@ -504,7 +505,7 @@ func TestCancelTask_InsertsCancelledEvent(t *testing.T) {
 	for _, ev := range events {
 		if ev.EventType == store.EventTypeStateChange {
 			var data map[string]string
-			if err := json.Unmarshal(ev.Data, &data); err == nil {
+			if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err == nil {
 				if data["to"] == string(store.TaskStatusCancelled) {
 					found = true
 					break
@@ -602,7 +603,7 @@ func TestResumeTask_Success(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]string
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if resp["status"] != "resumed" {
 		t.Errorf("expected status=resumed, got %q", resp["status"])
@@ -676,7 +677,7 @@ func TestResumeTask_SucceedsAtFullCapacity(t *testing.T) {
 		t.Fatalf("expected 200 (resume should bypass capacity), got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]string
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if resp["status"] != "resumed" {
 		t.Errorf("expected status=resumed, got %q", resp["status"])
@@ -712,7 +713,7 @@ func TestSubmitFeedback_SucceedsAtFullCapacity(t *testing.T) {
 		t.Fatalf("expected 200 (feedback should bypass capacity), got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]string
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if resp["status"] != "resumed" {
 		t.Errorf("expected status=resumed, got %q", resp["status"])
@@ -731,7 +732,7 @@ func TestArchiveAllDone_NoTasks(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if archived, ok := resp["archived"].(float64); !ok || archived != 0 {
 		t.Errorf("expected archived=0, got %v", resp["archived"])
@@ -758,7 +759,7 @@ func TestArchiveAllDone_ArchivesDoneTasks(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if archived, ok := resp["archived"].(float64); !ok || archived != 2 {
 		t.Errorf("expected archived=2, got %v", resp["archived"])
@@ -782,7 +783,7 @@ func TestArchiveAllDone_ArchivesCancelledTasks(t *testing.T) {
 	h.ArchiveAllDone(w, req)
 
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if archived, ok := resp["archived"].(float64); !ok || archived != 1 {
 		t.Errorf("expected archived=1, got %v", resp["archived"])
@@ -896,7 +897,7 @@ func TestUnarchiveTask_InsertsEvent(t *testing.T) {
 	for _, ev := range events {
 		if ev.EventType == store.EventTypeStateChange {
 			var data map[string]string
-			if err := json.Unmarshal(ev.Data, &data); err == nil {
+			if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err == nil {
 				if data["to"] == "unarchived" {
 					found = true
 					break
@@ -988,7 +989,7 @@ func TestSyncTask_WaitingWithWorktrees(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]string
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if resp["status"] != "syncing" {
 		t.Errorf("expected status=syncing, got %q", resp["status"])
@@ -1012,7 +1013,7 @@ func TestSyncTask_FailedWithWorktrees(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]string
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if resp["status"] != "syncing" {
 		t.Errorf("expected status=syncing, got %q", resp["status"])
@@ -1049,7 +1050,7 @@ func TestSyncTask_SucceedsAtFullCapacity(t *testing.T) {
 		t.Fatalf("expected 200 (sync should bypass capacity), got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]string
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if resp["status"] != "syncing" {
 		t.Errorf("expected status=syncing, got %q", resp["status"])
@@ -1134,7 +1135,7 @@ func TestCompleteTask_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 		events, _ := h.store.GetEvents(ctx, task.ID)
 		for _, e := range events {
 			var data map[string]string
-			if err := json.Unmarshal(e.Data, &data); err == nil && strings.Contains(data["result"], "returned to waiting") {
+			if err := json.Unmarshal(e.Data, &data, jsonopt.Read); err == nil && strings.Contains(data["result"], "returned to waiting") {
 				returned = true
 			}
 		}

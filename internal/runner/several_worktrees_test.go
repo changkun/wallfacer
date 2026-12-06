@@ -5,12 +5,13 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -28,7 +29,7 @@ func severalWorktreesEvents(t *testing.T, s *store.Store, taskID uuid.UUID) []ma
 			continue
 		}
 		var data map[string]string
-		if err := json.Unmarshal(ev.Data, &data); err != nil {
+		if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err != nil {
 			continue // system events with non-string payloads are not ours
 		}
 		if data["kind"] == severalWorktreesEventKind {

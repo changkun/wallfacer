@@ -5,7 +5,7 @@ package store
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TaskCreateOptions holds parameters for creating a new task.
@@ -194,7 +195,7 @@ func (s *Store) DeleteTask(_ context.Context, id uuid.UUID, reason string) error
 		return fmt.Errorf("task not found: %s", id)
 	}
 	tomb := Tombstone{DeletedAt: time.Now(), Reason: reason}
-	tombData, err := json.Marshal(tomb)
+	tombData, err := json.Marshal(tomb, jsonopt.Write)
 	if err != nil {
 		s.mu.Unlock()
 		return fmt.Errorf("marshal tombstone: %w", err)
@@ -311,7 +312,7 @@ func (s *Store) PurgeExpiredTombstones(retentionDays int) {
 			continue
 		}
 		var tomb Tombstone
-		if err := json.Unmarshal(raw, &tomb); err != nil {
+		if err := json.Unmarshal(raw, &tomb, jsonopt.Read); err != nil {
 			logger.Store.Warn("purge: parse tombstone", "task", id, "error", err)
 			continue
 		}

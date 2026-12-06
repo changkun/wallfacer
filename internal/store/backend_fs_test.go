@@ -5,7 +5,8 @@ package store
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"log/slog"
 	"maps"
 	"os"
@@ -19,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // levelCaptureHandler records the levels and messages of emitted slog records
@@ -272,8 +274,8 @@ func TestFilesystemBackend_LoadAll_DropsRemovedTaskFields(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read %s: %v", id, err)
 		}
-		var saved map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &saved); err != nil {
+		var saved map[string]jsontext.Value
+		if err := json.Unmarshal(raw, &saved, jsonopt.Read); err != nil {
 			t.Fatalf("parse saved %s: %v", id, err)
 		}
 		for k := range removedTaskFields {

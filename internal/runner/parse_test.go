@@ -5,13 +5,14 @@ package runner
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/v2"
 	"flag"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/testenv"
 )
 
@@ -73,7 +74,7 @@ func TestParseOutputGolden(t *testing.T) {
 				result.Err = parseErr.Error()
 			}
 
-			got, err := json.MarshalIndent(result, "", "  ")
+			got, err := json.Marshal(result, jsonopt.Write, jsonopt.Indent)
 			if err != nil {
 				t.Fatalf("marshal result: %v", err)
 			}
@@ -117,7 +118,7 @@ func TestExtractSessionIDGolden(t *testing.T) {
 
 			result := sessionIDGolden{SessionID: extractSessionID(content)}
 
-			got, err := json.MarshalIndent(result, "", "  ")
+			got, err := json.Marshal(result, jsonopt.Write, jsonopt.Indent)
 			if err != nil {
 				t.Fatalf("marshal result: %v", err)
 			}

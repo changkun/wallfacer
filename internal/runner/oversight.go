@@ -5,7 +5,8 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"slices"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -220,7 +222,7 @@ func buildTurnTimestamps(events []store.TaskEvent) map[int]time.Time {
 			continue
 		}
 		var data store.SpanData
-		if err := json.Unmarshal(e.Data, &data); err != nil {
+		if err := json.Unmarshal(e.Data, &data, jsonopt.Read); err != nil {
 			continue
 		}
 		if data.Phase != "agent_turn" {
@@ -234,34 +236,34 @@ func buildTurnTimestamps(events []store.TaskEvent) map[int]time.Time {
 
 // ndjsonLine is used to parse individual NDJSON messages from agent output.
 type ndjsonLine struct {
-	Type    string          `json:"type"`
-	Message json.RawMessage `json:"message"`
-	Item    *ndjsonItem     `json:"item"`
+	Type    string         `json:"type"`
+	Message jsontext.Value `json:"message"`
+	Item    *ndjsonItem    `json:"item"`
 }
 
 type ndjsonMessage struct {
-	Content json.RawMessage `json:"content"`
+	Content jsontext.Value `json:"content"`
 }
 
 type ndjsonContent struct {
-	Type  string          `json:"type"`
-	Text  string          `json:"text"`
-	Name  string          `json:"name"`
-	Tool  string          `json:"tool_name"`
-	Input json.RawMessage `json:"input"`
+	Type  string         `json:"type"`
+	Text  string         `json:"text"`
+	Name  string         `json:"name"`
+	Tool  string         `json:"tool_name"`
+	Input jsontext.Value `json:"input"`
 }
 
 type ndjsonItem struct {
-	ID               string          `json:"id"`
-	Type             string          `json:"type"`
-	Text             string          `json:"text"`
-	Command          string          `json:"command"`
-	Name             string          `json:"name"`
-	Tool             string          `json:"tool"`
-	ToolName         string          `json:"tool_name"`
-	Input            json.RawMessage `json:"input"`
-	AggregatedOutput string          `json:"aggregated_output"`
-	ExitCode         *int            `json:"exit_code"`
+	ID               string         `json:"id"`
+	Type             string         `json:"type"`
+	Text             string         `json:"text"`
+	Command          string         `json:"command"`
+	Name             string         `json:"name"`
+	Tool             string         `json:"tool"`
+	ToolName         string         `json:"tool_name"`
+	Input            jsontext.Value `json:"input"`
+	AggregatedOutput string         `json:"aggregated_output"`
+	ExitCode         *int           `json:"exit_code"`
 }
 
 // parseTurnActivity extracts tool calls and text snippets from a raw turn NDJSON file.
@@ -281,7 +283,7 @@ func parseTurnActivity(raw []byte, turnNum int) turnActivity {
 			continue
 		}
 		var msg ndjsonLine
-		if err := json.Unmarshal([]byte(line), &msg); err != nil {
+		if err := json.Unmarshal([]byte(line), &msg, jsonopt.Read); err != nil {
 			continue
 		}
 		if (msg.Type == "item.started" || msg.Type == "item.completed") && msg.Item != nil {
@@ -342,7 +344,7 @@ func parseTurnActivity(raw []byte, turnNum int) turnActivity {
 			continue
 		}
 		var m ndjsonMessage
-		if err := json.Unmarshal(msg.Message, &m); err != nil {
+		if err := json.Unmarshal(msg.Message, &m, jsonopt.Read); err != nil {
 			continue
 		}
 		for _, block := range parseContentBlocks(m.Content) {
@@ -375,16 +377,16 @@ func parseTurnActivity(raw []byte, turnNum int) turnActivity {
 
 // parseContentBlocks decodes a JSON content field that may be either an array
 // of content blocks or a single content block object.
-func parseContentBlocks(raw json.RawMessage) []ndjsonContent {
+func parseContentBlocks(raw jsontext.Value) []ndjsonContent {
 	if len(raw) == 0 {
 		return nil
 	}
 	var blocks []ndjsonContent
-	if err := json.Unmarshal(raw, &blocks); err == nil {
+	if err := json.Unmarshal(raw, &blocks, jsonopt.Read); err == nil {
 		return blocks
 	}
 	var single ndjsonContent
-	if err := json.Unmarshal(raw, &single); err == nil {
+	if err := json.Unmarshal(raw, &single, jsonopt.Read); err == nil {
 		return []ndjsonContent{single}
 	}
 	return nil
@@ -528,20 +530,20 @@ func extractToolInputGo(name string, input map[string]any) string {
 }
 
 // parseRawInput decodes a JSON raw input into a map for extractToolInputGo.
-func parseRawInput(raw json.RawMessage) map[string]any {
+func parseRawInput(raw jsontext.Value) map[string]any {
 	if len(raw) == 0 {
 		return nil
 	}
 	// Try string first (some formats encode input as a JSON string).
 	var s string
-	if json.Unmarshal(raw, &s) == nil {
+	if json.Unmarshal(raw, &s, jsonopt.Read) == nil {
 		var m map[string]any
-		_ = json.Unmarshal([]byte(s), &m)
+		_ = json.Unmarshal([]byte(s), &m, jsonopt.Read)
 
 		return m
 	}
 	var m map[string]any
-	_ = json.Unmarshal(raw, &m)
+	_ = json.Unmarshal(raw, &m, jsonopt.Read)
 
 	return m
 }
@@ -734,13 +736,13 @@ func parseOversightResult(result string) ([]store.OversightPhase, error) {
 	switch {
 	case strings.HasPrefix(result, "["):
 		// Bare array of phase objects: [{...}, {...}]
-		if err := json.Unmarshal([]byte(result), &rawPhases); err != nil {
+		if err := json.Unmarshal([]byte(result), &rawPhases, jsonopt.Read); err != nil {
 			return nil, err
 		}
 	case strings.HasPrefix(result, "{"):
 		// Object with a "phases" key: {"phases": [{...}]}
 		var r oversightResult
-		if err := json.Unmarshal([]byte(result), &r); err != nil {
+		if err := json.Unmarshal([]byte(result), &r, jsonopt.Read); err != nil {
 			return nil, err
 		}
 		rawPhases = r.Phases
@@ -752,7 +754,7 @@ func parseOversightResult(result string) ([]store.OversightPhase, error) {
 		}
 		result = result[i:]
 		var r oversightResult
-		if err := json.Unmarshal([]byte(result), &r); err != nil {
+		if err := json.Unmarshal([]byte(result), &r, jsonopt.Read); err != nil {
 			return nil, err
 		}
 		rawPhases = r.Phases

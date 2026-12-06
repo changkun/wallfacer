@@ -4,7 +4,7 @@
 package store
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
 	"maps"
 	"slices"
 	"strings"
@@ -486,9 +486,9 @@ type SpanData struct {
 
 // TaskEvent is a single event in a task's audit trail (event sourcing).
 type TaskEvent struct {
-	ID        int64           `json:"id"`
-	TaskID    uuid.UUID       `json:"task_id"`
-	EventType EventType       `json:"event_type"`
-	Data      json.RawMessage `json:"data"`
-	CreatedAt time.Time       `json:"created_at"`
+	ID        int64          `json:"id"`
+	TaskID    uuid.UUID      `json:"task_id"`
+	EventType EventType      `json:"event_type"`
+	Data      jsontext.Value `json:"data"`
+	CreatedAt time.Time      `json:"created_at"`
 }
