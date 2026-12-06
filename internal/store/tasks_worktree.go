@@ -161,7 +161,7 @@ func (s *Store) DismissRefinement(_ context.Context, id uuid.UUID) error {
 // All matching is done against the in-memory search index (pre-lowercased text
 // built at startup and kept in sync with mutations), so no per-query disk I/O
 // is required.
-func (s *Store) SearchTasks(_ context.Context, query string) ([]TaskSearchResult, error) {
+func (s *Store) SearchTasks(ctx context.Context, query string) ([]TaskSearchResult, error) {
 	q := strings.ToLower(query)
 
 	// Match against the in-memory index under a single RLock, then clone only
@@ -186,7 +186,7 @@ func (s *Store) SearchTasks(_ context.Context, query string) ([]TaskSearchResult
 
 	results := make([]TaskSearchResult, 0, len(matches))
 	for _, m := range matches {
-		t, err := s.GetTask(context.Background(), m.id)
+		t, err := s.GetTask(ctx, m.id)
 		if err != nil {
 			continue
 		}

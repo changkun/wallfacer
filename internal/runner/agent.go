@@ -156,19 +156,17 @@ func (r *Runner) runAgent(
 		primary = r.sandboxForTaskActivity(task, binding.Activity)
 	}
 
-	// Derive a per-call context with the role's timeout. Callers that
-	// already own a sub-deadline supply their own context via opts.
+	// Derive a per-call context with the role's timeout.
 	runCtx := ctx
-	var cancel context.CancelFunc
-	if runCtx == nil {
-		runCtx = r.shutdownCtx
-	}
 	if binding.Timeout != nil {
 		if d := binding.Timeout(task); d > 0 {
+			var cancel context.CancelFunc
 			runCtx, cancel = context.WithTimeout(runCtx, d)
 			defer cancel()
 		}
 	}
+	// The span events bracket a launch whether or not it ran out of time.
+	recordCtx := context.WithoutCancel(runCtx)
 
 	// Compose the container name once; the retry reuses it so users
 	// watching logs see the original name rather than two unrelated
@@ -201,10 +199,10 @@ func (r *Runner) runAgent(
 	// span accounting (the heavyweight turn loop will).
 	launchOnce := func(sb harness.ID) (*agentResult, error) {
 		if opts.EmitSpanEvents && task != nil {
-			_ = r.taskStore(task.ID).InsertEvent(r.shutdownCtx, task.ID, store.EventTypeSpanStart,
+			_ = r.taskStore(task.ID).InsertEvent(recordCtx, task.ID, store.EventTypeSpanStart,
 				store.SpanData{Phase: "container_run", Label: string(activity)})
 			defer func() {
-				_ = r.taskStore(task.ID).InsertEvent(r.shutdownCtx, task.ID, store.EventTypeSpanEnd,
+				_ = r.taskStore(task.ID).InsertEvent(recordCtx, task.ID, store.EventTypeSpanEnd,
 					store.SpanData{Phase: "container_run", Label: string(activity)})
 			}()
 		}

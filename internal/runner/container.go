@@ -307,7 +307,7 @@ func (r *Runner) runContainer(
 	slug := slugifyPrompt(prompt, 30)
 	containerName := "wallfacer-" + slug + "-" + taskID.String()[:8]
 
-	task, err := r.taskStore(taskID).GetTask(r.shutdownCtx, taskID)
+	task, err := r.taskStore(taskID).GetTask(ctx, taskID)
 	if err != nil {
 		logger.Runner.Warn("runContainer: get task", "task", taskID, "error", err)
 	}
