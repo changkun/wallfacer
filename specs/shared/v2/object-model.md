@@ -43,7 +43,8 @@ v1 has three stores that do not know about each other.
   `Environment`), and the git state (`WorktreePaths`, `BranchName`,
   `CommitHashes`, `BaseCommitHashes`, `SnapshotDiffs`), the last four as maps
   keyed by host repo path. A retry overwrites the execution fields and folds
-  the previous attempt into a `RetryRecord` cut to 2000 characters. Fields of
+  the previous attempt into a `RetryRecord` whose result is cut to 2000
+  characters. Fields of
   removed features stay on the record so old files load: `FlowID`, `Kind`,
   `SandboxByActivity`, `Model`, `RefineSessions`.
 - **Events.** `TaskEvent` is a per-task trail under `traces/`. One stream mixes
@@ -69,9 +70,9 @@ archive records only that the feature was asked to go, the row says so.
 | Returning | Recorded in the archive | What the model does |
 |---|---|---|
 | Pull requests | No pull request was stored; it was looked up by branch name on every call, so a merged or closed one vanished from its task. Nothing pushed the task branch. Whether the board or GitHub owned the merge stayed an open question (`specs/.archive/intent/github-integration/pull-request.md`). | A [change](#change) stores the pull request's number and URL and says through `landing` which side merges. |
-| Several repos | Workspace identity was a hash of the folder set, so editing the set orphaned history; 26 data directories existed for 9 workspaces (`specs/.archive/local/workspace-model.md`). Relative spec paths were ambiguous across folders. | A [repo](#repo) has an id no field derives. A task targets one repo, so no field is a map keyed by path. A spec is addressed by repo and path together. |
+| Several repos | Workspace identity was a hash of the folder set, so editing the set orphaned history; an inventory found 26 data directories behind 9 workspaces (`specs/.archive/local/workspace-model.md`). Relative spec paths were ambiguous across folders. | A [repo](#repo) has an id no field derives. A task targets one repo, so no field is a map keyed by path. A spec is addressed by repo and path together. |
 | Task dependencies | No reason recorded beyond the removal request. Pitfalls recorded: a dependency on a spec not yet dispatched was dropped silently, and dependencies were invisible on the board (`specs/.archive/local/spec-coordination/spec-coordination/spec-planning-ux/dispatch-workflow/dispatch-api.md`, `specs/.archive/local/spatial-canvas.md`). | `depends_on` holds ids of tasks that exist. Dispatching a subtree creates every leaf's task in one operation so no edge is dropped. "Blocked" is derived and shown on the card. |
-| Scheduled agents | No pain recorded beyond the removal request. Pitfalls recorded: a routine was a task with `Kind: routine`, so every automatic path had to filter it out, and a firing never checked capacity (`specs/.archive/local/routine-tasks/task-kind-and-fields.md`). | A [trigger](#trigger) is its own kind. A firing creates a [run](#run) through the same admission as every other run. |
+| Scheduled agents | No pain recorded beyond the removal request. Pitfalls recorded: a routine was a task with `Kind: routine`, so every automatic path had to filter it out (`specs/.archive/local/routine-tasks/task-kind-and-fields.md`), and a firing moved its task straight to in progress and started it (`specs/.archive/local/routine-tasks/engine-integration.md`). | A [trigger](#trigger) is its own kind. A firing creates a [run](#run) through the same admission as every other run. |
 | Agent definitions | User-authored agents and flows were retired on 2026-10-02. The archive records four execution paths with four worktree and commit contracts, four names for one concept, and that a pipeline of steps was the wrong mental model (`specs/.archive/local/agent-graph-e2e-design.md`, `specs/.archive/local/unified-agent-graph-ui.md`). | An [agent](#agent) is a definition. There is no flow, step or graph kind. Every run follows one contract, and delegation is an agent creating tasks. |
 | Automatic runs | The automatic review launched a duplicate run on every tick, because "should this launch?" read a field that was written only when a run finished (`specs/.archive/local/review-adversarial-verification.md`, revision of 2026-06-26). | A run is stored as `queued` before any process starts. "Is something already running for this subject?" is a query over runs. |
 | Whiteboard | The scene was an opaque Excalidraw blob the server never parsed, with one writer assumed; no conversion to a spec or a task was ever specified (`specs/.archive/local/excalidraw-whiteboard.md`). | A [whiteboard](#whiteboard) scene has its own schema with a stable id per node, so a node can be the origin of a spec or a task. Writes carry a version. |
@@ -125,8 +126,8 @@ One word per concept across storage, API and console.
 | Inbox | The queue of items that need a person | The `waiting` column and the failed column |
 
 "Session" is not used in v2. It named a conversation in v1's Go types and a
-harness id in v1's stored tasks, and the rename that fixed one left the other
-in git trailers.
+harness id in v1's stored tasks (`Task.SessionID`), and the rename that
+settled the first never reached the second.
 
 ## Architecture
 
@@ -193,6 +194,7 @@ from" is one field per object.
 | `policy` | Policy id | stored | The project-level policy. |
 | `repos` | [](Repo id, default flag) | stored | The linked repos. Exactly one is the default for a new task. |
 | `next_task_number` | int | stored | |
+| `paused_at` | time | stored | While set, admission starts no run in the project. The stop control writes it. |
 | `archived_at` | time | stored | |
 
 ### Repo
@@ -253,7 +255,7 @@ What is wanted. A task holds no execution state and no git state.
 | `position` | int | stored | Order inside its column. |
 | `archived_at` | time | stored | |
 | `blocked` | bool | derived | Some task in `depends_on` is not `done`. |
-| `activity` | enum | derived | `idle`, `queued`, `running`, `needs_input`, `failed`: read from the task's latest run and its open inbox items. |
+| `activity` | enum | derived | `idle`, `queued`, `running`, `needs_input`, `failed`: read from the latest run on the task or on its change, and from its open inbox items. |
 | `usage` | Usage | derived | Sum over the task's runs. |
 | `change` | Change id | derived | The task's change that is neither landed nor abandoned. |
 
@@ -432,6 +434,11 @@ A firing appends an event and admits a run whose `cause` is the trigger. A
 trigger has at most one active run; a firing that finds one is recorded as
 skipped and starts nothing.
 
+Automatic review is a trigger like any other: an event trigger on a change
+gaining commits, whose agent has the `reviewer` role. It has no code path of
+its own, which is what v1's automatic review had and what let it launch
+unbounded.
+
 ### Policy
 
 | Field | Type | Owner | Meaning |
@@ -501,6 +508,7 @@ The facts most likely to be stored twice, and their one owner:
 | Fact | Owner | Read by |
 |---|---|---|
 | A task is running | `run.status` | The card's activity badge |
+| A project is paused | `project.paused_at` | Admission, the rail's stop control |
 | A task failed | `run.status`, `run.failure` | The card, the inbox |
 | A task waits on a person | An open inbox item | The card, the inbox |
 | A task is blocked | `task.depends_on` and the status of each | The card |
