@@ -628,7 +628,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
           <div class="m" style="display:flex;gap:6px;align-items:center;margin-top:6px"><span class="chip code"><svg><use href="#i-doc"/></svg>server · specs/search/ranking.md</span><span class="pill run">Validated</span><svg class="i s muted"><use href="#i-right"/></svg><span class="pill err">Stale</span></div></div></div>
         <div class="op"><span class="n">2</span><div class="grow"><b>Create a task in Backlog</b>
           <div style="margin-top:4px;color:var(--ink-2)"><span id="op-title" data-edit data-saved="The request was changed">Bring the ranking spec back in line with the four-signal scorer</span></div>
-          <div class="m" style="display:flex;gap:6px;align-items:center;margin-top:6px"><span class="chip" id="op-repo" data-menu="choice" data-options="server|web" data-saved="The request was changed"><svg><use href="#i-repo"/></svg><span data-label>server</span></span><span class="chip code" title="The spec the task is for"><svg><use href="#i-doc"/></svg>ranking.md</span><span class="chip" data-menu="choice" data-options="Implementer|Unassigned" data-saved="The request was changed"><svg><use href="#i-agent"/></svg><span data-label>Implementer</span></span></div></div></div>
+          <div class="m" style="display:flex;gap:6px;align-items:center;margin-top:6px"><span class="chip" id="op-repo" data-menu="choice" data-options="server|web" data-saved="The request was changed"><svg><use href="#i-repo"/></svg><span data-label>server</span></span><span class="chip code" title="The spec the task is for"><svg><use href="#i-doc"/></svg>ranking.md</span><span class="chip" id="op-who" data-menu="worker" data-saved="The request was changed"><svg><use href="#i-agent"/></svg><span data-label>Implementer</span></span></div></div></div>
       </div>
 
       <h3 class="eyebrow">Why it asks</h3>
@@ -1125,7 +1125,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
         <div class="card">
           <div class="arow" data-act="agent" data-agent="R"><span class="av">R</span><div class="grow"><div class="nm">Reviewer</div><div class="sub">Reviewer · Codex</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-branch"/></svg> When a change gets commits</div><div class="c3">1 running · $0.45 today</div><span class="switch on"></span></div>
           <div class="arow on" data-act="agent" data-agent="D"><span class="av">D</span><div class="grow"><div class="nm">Drift watch</div><div class="sub">Orchestrator · Claude</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-clock"/></svg> Daily at 09:00</div><div class="c3">Today 10:20 · asked for 1 approval</div><span class="switch on"></span></div>
-          <div class="arow" data-act="agent" data-agent="T"><span class="av">T</span><div class="grow"><div class="nm">CI triage</div><div class="sub">Orchestrator · Claude</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-pr"/></svg> When a check fails on a pull request</div><div class="c3">Dec 4 · commented on #212</div><span class="switch on"></span></div>
+          <div class="arow" data-act="agent" data-agent="T"><span class="av">T</span><div class="grow"><div class="nm">CI triage</div><div class="sub">Orchestrator · Claude</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-pr"/></svg> When a check fails on a pull request</div><div class="c3">Dec 4 · reported on #212</div><span class="switch on"></span></div>
           <div class="arow" data-act="agent" data-agent="A"><span class="av">A</span><div class="grow"><div class="nm">Dependency audit</div><div class="sub">Orchestrator · Codex</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-clock"/></svg> Mondays at 09:00</div><div class="c3">Mon · nothing to update</div><span class="switch on"></span></div>
           <div class="arow" data-act="agent" data-agent="S" data-c3="Last ran Dec 1"><span class="av">S</span><div class="grow"><div class="nm">Stale branch sweep</div><div class="sub">Orchestrator · Claude</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-clock"/></svg> First of the month</div><div class="c3">Paused</div><span class="switch"></span></div>
         </div></div>
@@ -1223,6 +1223,11 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
     menu.style.top = y + 'px';
     menuFor = anchor;
   }
+  // The workers a task can be assigned to are the agents with that role.
+  MENUS.worker = function (tr) {
+    tr.dataset.options = Object.keys(AG).filter(function (k) { return AG[k].role === 'Worker'; }).map(function (k) { return AG[k].n + '~' + AG[k].h; }).join('|');
+    return MENUS.choice(tr);
+  };
   // A menu of plain choices: data-options is "Label~hint|Label".
   MENUS.choice = function (tr) {
     var lab = $('[data-label]', tr) || tr, now = lab.textContent.trim();
@@ -1358,7 +1363,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
   function inboxDrop(key) { $$('#in-list .item[data-task="' + key + '"]').forEach(function (r) { r.remove(); }); inboxCounts(); }
   ACT.approve1 = function () {
     var title = $('#op-title').textContent.trim(), repo = $('#op-repo [data-label]').textContent;
-    var key = newCard(title, repo, 'ranking.md');
+    var key = newCard(title, repo, 'ranking.md', $('#op-who [data-label]').textContent);
     x(key).spec = 'search/ranking.md'; x(key).log = [['Created by Drift watch · approved in the inbox', 'just now']];
     var n = $('#node-ranking'); $('.st', n).className = 'st stale'; var mk = $('small', n); if (mk) mk.remove();
     resolve('approval', 'Approved just now. The ranking spec is Stale and <span class="chip"><b>' + key + '</b></span> is in Backlog.');
@@ -1521,12 +1526,13 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
     counts();
     if (cur === key) renderTask();
   }
-  function newCard(title, repo, spec) {
+  function newCard(title, repo, spec, who) {
     var key = 'HB-' + (nextNo++);
-    var c = el('<div class="tcard" draggable="true" data-task="' + key + '"><div class="top"><span class="key">' + key + '</span><span class="repo">' + ico('repo', '') + esc(repo) + '</span></div><div class="title"></div><div class="meta">' + (spec ? esc(spec) + ' · ' : '') + 'Implementer</div></div>');
+    var c = el('<div class="tcard" draggable="true" data-task="' + key + '"><div class="top"><span class="key">' + key + '</span><span class="repo">' + ico('repo', '') + esc(repo) + '</span></div><div class="title"></div><div class="meta">' + (spec ? esc(spec) + ' · ' : '') + esc(who || 'Implementer') + '</div></div>');
     $('.title', c).textContent = title;
     var col = $('.colw[data-status="backlog"] .col', cols); col.insertBefore(c, col.firstChild);
     x(key).log = [['Created in Backlog', 'just now']];
+    if (who) x(key).assignee = who;
     counts();
     return key;
   }
@@ -1631,7 +1637,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
       ['Spec', o.spec ? '<span class="chip code" data-go="specs" title="Set when the leaf is dispatched"><svg><use href="#i-doc"/></svg>' + esc(o.spec) + '</span>' : '<span class="muted ro" title="Set when a leaf spec is dispatched">None</span>'],
       ['Depends on', deps.map(function (k) { var d = card(k), s = d ? ST[statusOf(d)] : ST.done; return '<span class="chip" data-menu="dep" data-key="' + k + '"><b>' + k + '</b></span><span class="pill ' + s[1] + '">' + s[0] + '</span>'; }).join('') + '<span class="chip add" data-menu="addDep" title="Add a dependency">' + ico('plus') + '</span>'],
       ['Blocks', blocks.length ? blocks.map(function (k) { return '<span class="chip" title="Read from the tasks that depend on this one"><b>' + k + '</b></span>'; }).join('') : '<span class="muted ro" title="Read from the tasks that depend on this one">Nothing</span>'],
-      ['Assignee', '<span class="chip" data-menu="choice" data-options="Implementer|Unassigned" data-on="taskAssignee" data-saved="Assignee changed"><svg><use href="#i-agent"/></svg><span data-label>' + esc(o.assignee || 'Implementer') + '</span></span>'],
+      ['Assignee', '<span class="chip" data-menu="worker" data-on="taskAssignee" data-saved="Assignee changed"><svg><use href="#i-agent"/></svg><span data-label>' + esc(o.assignee || 'Implementer') + '</span></span>'],
       ['Lands by', fixed ? '<span class="lock" title="' + (st === 'done' ? 'The change has landed' : 'Fixed once the pull request is open') + '">' + landing + ico('lock') + '</span>'
         : '<span class="pick" data-menu="choice" data-options="Pull request~GitHub merges it|Local merge~merged here into the base branch" data-on="taskLanding" data-saved="Landing changed"><span data-label>' + landing + '</span></span>'],
       ['Cost', '<span class="num ro" title="Summed from the task\'s runs">' + (cost ? cost + ' over ' + (o.runs || 1) + ((o.runs || 1) > 1 ? ' runs' : ' run') : 'No run yet') + '</span>']
@@ -1662,7 +1668,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
   $('#t-prompt')._done = function (v) { x(cur).prompt = v; log(cur, 'Instructions changed'); };
   $('#t-accept')._done = function (v) { x(cur).accept = v; log(cur, 'Acceptance changed'); };
   HOOK.taskRepo = function (v) { $('.repo', card(cur)).lastChild.textContent = v; log(cur, 'Repo set to ' + v); };
-  HOOK.taskAssignee = function (v) { x(cur).assignee = v; var m = $('.meta', card(cur)); m.textContent = m.textContent.replace(/Implementer|Unassigned/, v); log(cur, 'Assignee set to ' + v); };
+  HOOK.taskAssignee = function (v) { var o = x(cur), m = $('.meta', card(cur)); m.textContent = m.textContent.replace(o.assignee || 'Implementer', v); o.assignee = v; log(cur, 'Assigned to ' + v); };
   HOOK.taskLanding = function (v) {
     x(cur).landing = v;
     var c = card(cur), lm = $$('.pill', c).filter(function (p) { return /Local merge/.test(p.textContent); })[0];
@@ -1892,32 +1898,33 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
   };
 
   /* ---------- agents ---------- */
-  var VERBS = ['Read repos and specs', 'Edit specs', 'Create tasks', 'Schedule tasks', 'Run code', 'Push and open pull requests', 'Land changes'];
-  var CAP = 'AAAKAAK';   // The project's policy: the most an agent here may have, row by row.
+  // One row per action class: read, edit_spec, edit_whiteboard, create_task, schedule_task, run_code, push, open_pull_request, land, configure.
+  var VERBS = ['Read repos and specs', 'Edit specs', 'Edit whiteboards', 'Create tasks', 'Schedule tasks', 'Run code', 'Push branches', 'Open pull requests', 'Land changes', 'Change agents and settings'];
+  var CAP = 'AAAAKAAAKK';   // The project's policy: the most an agent here may have, row by row.
   var SCHED = 'Every hour|Daily at 09:00|Mondays at 09:00|First of the month';
   var NEXT = { 'Every hour': '11:00', 'Daily at 09:00': 'tomorrow 09:00', 'Mondays at 09:00': 'Monday 09:00', 'First of the month': 'Jan 1, 09:00' };
   var EVENTS = 'A change gets commits|A check fails on a pull request|A task enters Review|A run fails|A spec goes Stale';
   var AG = {
-    O: { n: 'Orchestrator', role: 'Orchestrator', h: 'Claude', main: 1, c2: 'Runs when a message arrives', starts: 'When a message arrives in one of the project\'s threads', pol: 'AAAKNNN', spent: 0.66, day: '$5.00', run: '$1.00', min: '20 min', n1: '2 runs',
+    O: { n: 'Orchestrator', role: 'Orchestrator', h: 'Claude', main: 1, c2: 'Runs when a message arrives', starts: 'When a message arrives in one of the project\'s threads', pol: 'AAAAKNNNNN', spent: 0.66, day: '$5.00', run: '$1.00', min: '20 min', n1: '2 runs',
       ins: 'Answer in the thread. Turn a request into specs and tasks, hand the tasks to the workers, and report what changed.',
       runs: [['Today 09:38', 'answered in Saved searches', '1m · $0.08'], ['Dec 3, 14:44', 'broke Saved searches into 3 leaves', '3m · $0.27'], ['Dec 3, 14:06', 'drafted Saved searches from 4 notes', '4m · $0.31']] },
-    I: { n: 'Implementer', role: 'Worker', h: 'Claude', c2: 'Runs tasks that are ready', starts: 'When a task assigned to it is Ready and a slot is free', pol: 'ANNNAAK', spent: 5.75, day: '$12.00', run: '$3.00', min: '60 min', n1: '2 runs', fs: 'The task\'s worktree', net: 'Open',
+    I: { n: 'Implementer', role: 'Worker', h: 'Claude', c2: 'Runs tasks that are ready', starts: 'When a task assigned to it is Ready and a slot is free', pol: 'ANNNNAAAKN', spent: 5.75, day: '$12.00', run: '$3.00', min: '60 min', n1: '2 runs', fs: 'The task\'s worktree', net: 'Open',
       ins: 'Do what the task says and nothing else. Run the repo\'s checks before finishing. Commit in small steps, each with a message that says what changed.',
       runs: [['Today 10:26', 'HB-46 · running', '6m · $0.84'], ['Today 10:22', 'HB-42 · completed', '8m · $0.92'], ['Today 06:32', 'HB-44 · stopped at the 60 minute limit', '60m · $2.10', 1]] },
-    W: { n: 'Commit writer', role: 'Utility', h: 'Claude', builtin: 1, c2: 'Called when a change lands', starts: 'When a change lands by a local merge and needs a message', pol: 'ANNNNNN', spent: 0, day: '$1.00', run: '$0.05', min: '1 min', n1: '1 run', fs: 'Nothing',
+    W: { n: 'Commit writer', role: 'Utility', h: 'Claude', builtin: 1, c2: 'Called when a change lands', starts: 'When a change lands by a local merge and needs a message', pol: 'ANNNNNNNNN', spent: 0, day: '$1.00', run: '$0.05', min: '1 min', n1: '1 run',
       ins: 'Write one commit message for the diff: a subject that says what changed, and a body only when the reason is not obvious from the diff.',
       runs: [['Dec 4, 16:02', 'HB-40 · wrote the merge message', '4s · $0.01']] },
-    R: { n: 'Reviewer', role: 'Reviewer', h: 'Codex', trig: { kind: 'event', when: 'A change gets commits', asks: 'Review the new commits against the task and its acceptance. Comment on the lines that are wrong.' }, pol: 'ANNNANN', spent: 0.45, day: '$3.00', run: '$0.50', min: '10 min', n1: '1 run', fs: 'A copy of the change',
+    R: { n: 'Reviewer', role: 'Reviewer', h: 'Codex', trig: { kind: 'event', when: 'A change gets commits', asks: 'Review the new commits against the task and its acceptance. Comment on the lines that are wrong.' }, pol: 'ANNNNANNNN', spent: 0.45, day: '$3.00', run: '$0.50', min: '10 min', n1: '1 run', fs: 'The task\'s worktree',
       ins: 'Review as the person who will maintain this code. Report defects, not style.',
       runs: [['Today 10:31', 'HB-42 · running', '1m · $0.06'], ['Today 09:01', 'HB-42 · commented on 1 line', '3m · $0.11'], ['Today 08:32', 'HB-45 · no comment', '6m · $0.28']] },
-    D: { n: 'Drift watch', role: 'Orchestrator', h: 'Claude', trig: { kind: 'schedule', when: 'Daily at 09:00', missed: 'Run once at the next start', asks: 'Compare each validated spec with the code it names and report where they disagree.' }, pol: 'AKKNNNN', spent: 0.21, day: '$2.00', run: '$0.50', min: '15 min', n1: '1 run',
+    D: { n: 'Drift watch', role: 'Orchestrator', h: 'Claude', trig: { kind: 'schedule', when: 'Daily at 09:00', missed: 'Run once at the next start', asks: 'Compare each validated spec with the code it names and report where they disagree.' }, pol: 'AKNKNNNNNN', spent: 0.21, day: '$2.00', run: '$0.50', min: '15 min', n1: '1 run',
       ins: 'Read, compare and report. Propose a change to a spec or a new task; make neither unasked.',
       runs: [['Today 10:20', 'asked to mark 1 spec stale and create 1 task', '14m · $0.21'], ['Yesterday 09:00', 'no drift', '9m · $0.14'], ['Dec 4, 09:00', 'no drift', '8m · $0.12'], ['Dec 3, 09:00', 'stopped at its $0.50 limit', '15m · $0.50', 1]] },
-    T: { n: 'CI triage', role: 'Orchestrator', h: 'Claude', trig: { kind: 'event', when: 'A check fails on a pull request', asks: 'Read the failing check, say what broke in a comment on the pull request, and open a task when the fix is more than a retry.' }, pol: 'ANKNNNN',
-      ins: 'Explain a failure in two sentences a person can act on.', runs: [['Dec 4, 10:52', 'commented on #212', '2m · $0.07']] },
-    A: { n: 'Dependency audit', role: 'Orchestrator', h: 'Codex', trig: { kind: 'schedule', when: 'Mondays at 09:00', missed: 'Skip', asks: 'List the dependencies that have a newer compatible version and open one task for each group that can be updated together.' }, pol: 'ANKNNNN',
+    T: { n: 'CI triage', role: 'Orchestrator', h: 'Claude', trig: { kind: 'event', when: 'A check fails on a pull request', asks: 'Read the failing check, say what broke, and open a task when the fix is more than a retry.' }, pol: 'ANNKNNNNNN',
+      ins: 'Explain a failure in two sentences a person can act on.', runs: [['Dec 4, 10:52', 'reported the failing check on #212', '2m · $0.07']] },
+    A: { n: 'Dependency audit', role: 'Orchestrator', h: 'Codex', trig: { kind: 'schedule', when: 'Mondays at 09:00', missed: 'Skip', asks: 'List the dependencies that have a newer compatible version and open one task for each group that can be updated together.' }, pol: 'ANNKNNNNNN',
       ins: 'Group updates that have to move together. Leave major versions to a person.', runs: [['Mon 09:00', 'nothing to update', '4m · $0.09']] },
-    S: { n: 'Stale branch sweep', role: 'Orchestrator', h: 'Claude', off: 1, trig: { kind: 'schedule', when: 'First of the month', missed: 'Skip', asks: 'List the branches with no commit in 30 days and no open change.' }, pol: 'ANNNNNN',
+    S: { n: 'Stale branch sweep', role: 'Orchestrator', h: 'Claude', off: 1, trig: { kind: 'schedule', when: 'First of the month', missed: 'Skip', asks: 'List the branches with no commit in 30 days and no open change.' }, pol: 'ANNNNNNNNN',
       ins: 'List; delete nothing.', runs: [['Dec 1, 09:00', 'listed 4 branches', '2m · $0.05']] }
   };
   var curAgent = 'D', agentN = 0;
@@ -1974,7 +1981,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
       + '<div style="padding:0 14px 12px"><div class="meter"><i style="width:' + Math.min(100, spent / (parseFloat(day.slice(1)) || 1) * 100) + '%"></i></div></div><div class="rows kv">'
       + row('Each run', '<span class="num"><span' + ed('run', 'Budget saved') + '>' + (a.run || '$0.50') + '</span> · <span' + ed('min', 'Budget saved') + '>' + (a.min || '10 min') + '</span></span>')
       + row('At once', '<span class="num"><span' + ed('n1', 'Budget saved') + '>' + (a.n1 || '1 run') + '</span></span>')
-      + row('Reach', pick('ag', 'fs', 'The task\'s worktree|A copy of the change|The project\'s repos|This computer|Nothing', a.fs || 'The project\'s repos') + '<span class="muted">·</span>' + pick('ag', 'net', 'No network|Allowed hosts|Open', a.net || 'No network'))
+      + row('Reach', (a.role === 'Utility' ? '<span class="ro" title="A utility is given no files">No files</span>' : pick('ag', 'fs', 'The task\'s worktree|The project\'s repos|This computer', a.fs || 'The project\'s repos')) + '<span class="muted">·</span>' + pick('ag', 'net', 'No network|Allowed hosts|Open', a.net || 'No network'))
       + '</div></div>';
 
     h += '<div class="card"><div class="card-h"><span class="eyebrow">Recent runs</span></div><div class="rows">'
@@ -2007,7 +2014,7 @@ body:has(#s-whiteboard.on) .toast{bottom:68px}
   }
   ACT.newAgent = function () {
     var id = 'N' + (++agentN);
-    AG[id] = { n: 'New agent', role: 'Worker', h: 'Claude', c2: 'Runs tasks that are ready', starts: 'When a task assigned to it is Ready and a slot is free', pol: 'ANNNNNN', fs: 'The task\'s worktree', runs: [] };
+    AG[id] = { n: 'New agent', role: 'Worker', h: 'Claude', c2: 'Runs tasks that are ready', starts: 'When a task assigned to it is Ready and a slot is free', pol: 'ANNNNNNNNN', fs: 'The task\'s worktree', runs: [] };
     addAgentRow(id, $('#ag-workers')); renderAgent(id);
     var f = $('#agent [data-f="n"]'); f.focus(); selectAll(f);
   };
