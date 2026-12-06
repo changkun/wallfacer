@@ -7,9 +7,12 @@
   (project Harbor, repos server and web), the same fixture the walk-throughs in
   specs/shared/v2/object-model.md use. Nothing here talks to a server.
 
-  Open the file in a browser. The rail switches screens; a card on the board
-  opens the task. #inbox #thread #board #task #specs #whiteboard #agents select
-  a screen, and ?theme=dark selects the dark theme.
+  Open the file in a browser. The rail switches screens and a card on the board
+  opens its task. What a person may change can be changed: titles and text are
+  edited in place, a property opens a menu, a card is dragged between Backlog
+  and Ready, a note is moved and retyped. Everything stays in the page and a
+  reload puts the fixture back. #inbox #thread #board #task #specs #whiteboard
+  #agents select a screen, and ?theme=dark selects the dark theme.
 
   Token names are those of frontend/src/styles/tokens.css. The color values are
   the palette specs/shared/v2/console.md sets: ink on neutral gray. ?palette=
@@ -336,6 +339,131 @@ h1,h2,h3,p{margin:0}
 .prow .seg{margin-left:auto}
 .seg span.ask.on{color:var(--warn)}
 .seg span.allow.on{color:var(--ok)}
+
+/* ---- editing ----
+   A value a person owns takes a quiet field on hover and a ring while it is
+   edited. A value the system owns takes neither; one a person could change at
+   another time carries a lock and says why. */
+[data-edit]{outline:0;border-radius:4px;cursor:text;transition:background .12s,box-shadow .12s}
+[data-edit]:hover{background:var(--bg-hover);box-shadow:0 0 0 3px var(--bg-hover)}
+[data-edit]:focus{background:var(--bg-card);box-shadow:0 0 0 3px var(--bg-card),0 0 0 4px var(--accent-line),0 0 0 7px var(--accent-tint)}
+[data-edit]:empty::before{content:attr(data-ph);color:var(--ink-4)}
+[data-edit="text"]{display:block;white-space:pre-wrap;min-height:1.45em}
+[data-menu]{cursor:pointer;user-select:none}
+.pill[data-menu]::after,.chip[data-menu]:not(.add)::after,.pick::after{content:"";width:4px;height:4px;border-right:1.4px solid currentColor;border-bottom:1.4px solid currentColor;transform:translateY(-1px) rotate(45deg);opacity:.55;margin-left:2px;flex:none}
+.pill[data-menu]:hover{box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 35%,transparent)}
+.chip[data-menu]:hover{border-color:var(--rule-2);background:var(--bg-hover)}
+.chip.add{padding:0 5px;color:var(--ink-3)}
+.pick{display:inline-flex;align-items:center;gap:6px;padding:2px 6px;margin:-2px -6px;border-radius:var(--r-xs)}
+.pick:hover{background:var(--bg-hover)}
+.lock{display:inline-flex;align-items:center;gap:5px;color:var(--ink-3)}
+.lock svg.i.s{width:11px;height:11px;color:var(--ink-4)}
+.ro{cursor:default}
+.x{display:none;width:18px;height:18px;border-radius:5px;align-items:center;justify-content:center;color:var(--ink-3);cursor:pointer;flex:none}
+.x svg{width:11px;height:11px}
+.x:hover{background:var(--bg-active);color:var(--ink)}
+.row:hover>.x{display:inline-flex}
+
+.menu{position:fixed;z-index:50;min-width:190px;max-width:340px;padding:5px;border-radius:var(--r-md);background:var(--bg-card);border:1px solid var(--rule);box-shadow:var(--sh-pop);display:none}
+.menu.on{display:block}
+.mi{display:flex;align-items:center;gap:8px;min-height:30px;padding:4px 9px;border-radius:var(--r-xs);cursor:pointer;white-space:nowrap}
+.mi:hover{background:var(--bg-hover)}
+.mi small{margin-left:auto;padding-left:16px;color:var(--ink-3);font-size:11.5px;white-space:normal;text-align:right}
+.mi.cur::before{content:"";order:2;margin-left:auto;width:9px;height:5px;border-left:1.6px solid var(--accent);border-bottom:1.6px solid var(--accent);transform:translateY(-2px) rotate(-45deg);flex:none}
+.mi.cur small{margin-left:0}
+.mi.danger{color:var(--err)}
+.mi.off{color:var(--ink-4);cursor:default}
+.mi.off:hover{background:transparent}
+.mi.off small{color:var(--ink-4)}
+.menu .sep{height:1px;background:var(--rule);margin:5px 0}
+.menu .mh{padding:6px 9px 4px;color:var(--ink-3);font-size:11.5px;font-weight:600}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(8px);padding:9px 14px;border-radius:var(--r-pill);background:var(--ink);color:var(--bg);font:500 12.5px/1 var(--font-sans);opacity:0;pointer-events:none;transition:opacity .16s,transform .16s var(--ease-fluid);z-index:60;white-space:nowrap}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.empty{padding:44px 24px;text-align:center;color:var(--ink-3)}
+.empty b{display:block;color:var(--ink);font-weight:600;margin-bottom:4px}
+.switch{cursor:pointer}
+.btn:hover:not([disabled]):not(.primary){background:var(--bg-hover)}
+.btn.primary:hover{background:var(--accent-2)}
+.rail .nav,.titem,.arow,.tcard,.item,.node,.trow[data-task],.row[data-go],.step[data-go]{cursor:pointer}
+.proj{cursor:pointer}
+input.q{border:0;outline:0;background:transparent;color:var(--ink);font:inherit;width:100%;min-width:0;padding:0}
+input.q::placeholder{color:var(--ink-3)}
+.field:focus-within{border-color:var(--accent-line);box-shadow:0 0 0 3px var(--accent-tint)}
+.save{display:inline-flex;align-items:center;gap:6px;margin-left:10px;font-size:12px;font-weight:400;color:var(--ink-3)}
+
+/* inbox */
+.idetail{display:none}
+.idetail.on{display:block}
+.answer{margin-top:10px;border:1px solid var(--rule-2);border-radius:var(--r-lg);background:var(--bg-card);padding:10px 12px}
+.answer textarea,.composer textarea{display:block;width:100%;border:0;outline:0;resize:none;background:transparent;color:var(--ink);font:400 var(--fs-md)/1.5 var(--font-sans);min-height:30px;max-height:160px;padding:0}
+.answer textarea::placeholder,.composer textarea::placeholder{color:var(--ink-4)}
+.answer:focus-within,.composer .box:focus-within{border-color:var(--accent-line);box-shadow:0 0 0 3px var(--accent-tint)}
+.done-line{display:flex;align-items:center;gap:8px;margin-top:22px;color:var(--ink-2)}
+.send{border:0;cursor:pointer}
+.in{display:none}
+.in.on{display:flex}
+
+/* board */
+.tcard[draggable="true"]{cursor:grab}
+.tcard.drag{opacity:.35}
+.col{min-height:72px;border-radius:var(--r-lg);transition:background .12s,box-shadow .12s}
+.col-h{position:relative}
+.col-h .why{display:none;position:absolute;left:10px;right:10px;top:calc(100% + 18px);z-index:3;padding:7px 10px;border-radius:var(--r-md);background:var(--bg-card);border:1px solid var(--rule-2);box-shadow:var(--sh-pop);color:var(--ink-2);font:500 12px/1.35 var(--font-sans);text-align:center}
+.cols.dragging .colw.can .col{background:var(--accent-tint);box-shadow:0 0 0 6px var(--accent-tint)}
+.cols.dragging .colw.can.over .col{outline:1.5px dashed var(--accent-line);outline-offset:5px}
+.cols.dragging .colw.no .col{opacity:.4}
+.cols.dragging .colw.no.over .why{display:block}
+.drop-line{height:2px;border-radius:2px;background:var(--accent);margin:-5px 0;flex:none}
+.tcard .title[data-edit]{min-height:1.35em}
+
+/* task */
+.tpanel{display:none}
+.tpanel.on{display:block}
+.diff .ln[data-line]{cursor:pointer}
+.diff .ln[data-line]:hover{box-shadow:inset 2px 0 0 var(--accent)}
+.cmt.draft{border-style:dashed;border-color:var(--accent-line)}
+.cmt.draft .who{color:var(--ink-3);font-weight:500}
+.ev{display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid var(--rule)}
+.ev:first-child{border-top:0}
+.ev .b{width:6px;height:6px;border-radius:50%;background:var(--ink-4);flex:none}
+.run2{display:block;color:var(--ink-3);font-size:12px;margin-top:3px;white-space:normal}
+
+/* specs */
+.docbody{outline:0}
+.node .st.vague{background:transparent;border:1.5px dotted var(--ink-4)}
+.tree .rh .icon-btn{width:22px;height:22px;margin-left:auto}
+
+/* whiteboard */
+.note{cursor:grab;user-select:none;touch-action:none}
+.note.moving,.frame.moving,.wb-card.moving{cursor:grabbing}
+.note.src{outline:2px dashed var(--accent);outline-offset:2px}
+.note .tx{outline:0;display:block;min-height:1.35em;overflow:hidden}
+.note .tx[contenteditable]{cursor:text;user-select:text}
+.note .tx:empty::before{content:"Note";color:var(--ink-3);opacity:.7}
+.frame{cursor:grab;touch-action:none}
+.wb-card{touch-action:none}
+.canvas.t-note,.canvas.t-link{cursor:crosshair}
+.canvas.t-link .note{cursor:crosshair}
+.sw{width:16px;height:16px;border-radius:50%;border:1px solid var(--rule-2);cursor:pointer;flex:none}
+.sw:hover{box-shadow:0 0 0 2px var(--accent-line)}
+.sw.y{background:color-mix(in srgb,var(--warn) 30%,var(--bg-card))}
+.sw.g{background:color-mix(in srgb,var(--ok) 28%,var(--bg-card))}
+.sw.b{background:color-mix(in srgb,var(--run) 26%,var(--bg-card))}
+.sw.p{background:color-mix(in srgb,var(--purple) 26%,var(--bg-card))}
+
+/* agents */
+.seg span.off{opacity:.38;cursor:not-allowed;text-decoration:line-through}
+.seg.locked span{cursor:default}
+.seg.locked{opacity:.75}
+.banner{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:var(--r-md);background:var(--bg-sunk);border:1px solid var(--rule);color:var(--ink-2);font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+[data-act],[data-task],[data-go]{cursor:pointer}
+/* The toast stays clear of what sits at the bottom of a screen. */
+body:has(#s-thread.on) .toast{bottom:124px}
+body:has(#s-whiteboard.on) .toast{bottom:68px}
+.msgs .in{display:none}
+.msgs .in.on{display:flex}
+.sw{display:inline-block}
 </style>
 </head>
 <body>
@@ -372,6 +500,8 @@ h1,h2,h3,p{margin:0}
   <symbol id="i-send" viewBox="0 0 16 16"><path d="M8 13V3.5M4 7.5l4-4 4 4"/></symbol>
   <symbol id="i-more" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.2"/></symbol>
   <symbol id="i-repo" viewBox="0 0 16 16"><path d="M3.5 2.5h9v11h-9v-11Z"/><path d="M6 2.5v11M8.5 5.5h2M8.5 8h2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 16 16"><rect x="4" y="7.5" width="8" height="6" rx="1.2"/><path d="M5.8 7.5V5.6a2.2 2.2 0 0 1 4.4 0v1.9"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3.5 4.5h9M6.5 4.5V3h3v1.5M4.8 4.5l.5 8.5h5.4l.5-8.5"/></symbol>
   <symbol id="i-image" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="m3 11 3-3 2.5 2.5L11 8l2.5 2.5"/></symbol>
 </svg>
 
@@ -389,14 +519,14 @@ h1,h2,h3,p{margin:0}
     <span class="rail-name">Wallfacer</span>
   </div>
 
-  <div class="proj" title="project.name, project.key, project.repos">
+  <div class="proj" data-act="soon" data-what="The project switcher" title="project.name, project.key, project.repos">
     <span class="key">HB</span>
     <span class="grow"><b>Harbor</b><small>server, web</small></span>
     <svg class="i s muted"><use href="#i-down"/></svg>
   </div>
 
   <div>
-    <div class="nav" data-go="inbox"><svg class="i"><use href="#i-inbox"/></svg>Inbox<span class="count">6</span></div>
+    <div class="nav" data-go="inbox"><svg class="i"><use href="#i-inbox"/></svg>Inbox<span class="count" id="in-count">6</span></div>
     <div class="nav" data-go="thread"><svg class="i"><use href="#i-chat"/></svg>Threads</div>
     <div class="nav" data-go="board"><svg class="i"><use href="#i-board"/></svg>Board</div>
     <div class="nav" data-go="specs"><svg class="i"><use href="#i-doc"/></svg>Specs</div>
@@ -406,21 +536,23 @@ h1,h2,h3,p{margin:0}
 
   <div>
     <div class="rail-sec eyebrow">Runs</div>
-    <div class="runrow" data-go="task"><span class="dot pulse"></span>Reviewer<span class="num">HB-42 · 1m</span></div>
-    <div class="runrow"><span class="dot pulse"></span>Implementer<span class="num">HB-46 · 6m</span></div>
-    <div class="runrow q"><span class="dot"></span>Implementer<span class="num">HB-52 · queued</span></div>
+    <div id="runs">
+      <div class="runrow" data-task="HB-42"><span class="dot pulse"></span>Reviewer<span class="num">HB-42 · 1m</span></div>
+      <div class="runrow" data-task="HB-46"><span class="dot pulse"></span>Implementer<span class="num">HB-46 · 6m</span></div>
+      <div class="runrow q" data-task="HB-52"><span class="dot"></span>Implementer<span class="num">HB-52 · queued</span></div>
+    </div>
   </div>
 
   <div class="rail-foot">
     <div class="budget" title="policy.budget.max_cost_per_day and the sum of run.usage today">
-      <div class="line"><span>Spent today</span><span class="num">$3.10 of $20.00</span></div>
-      <div class="meter"><i style="width:15.5%"></i></div>
-      <button class="btn sm"><svg class="i s"><use href="#i-pause"/></svg>Pause all runs</button>
+      <div class="line"><span>Spent today</span><span class="num">$7.07 of <span data-edit data-on="dayBudget" data-saved="Daily budget saved">$20.00</span></span></div>
+      <div class="meter"><i id="day-meter" style="width:35.35%"></i></div>
+      <button class="btn sm" data-act="pause"><svg class="i s"><use href="#i-pause"/></svg>Pause all runs</button>
     </div>
     <div style="display:flex;align-items:center">
-      <div class="nav grow"><svg class="i"><use href="#i-settings"/></svg>Settings</div>
-      <span class="pal" id="pal" title="Palette. A review control for this mockup: the product keeps the choice under Settings."><i data-p="" style="background:#141414"></i><i data-p="violet" style="background:#6746e0"></i><i data-p="emerald" style="background:#0b7a4f"></i></span>
-      <button class="icon-btn" id="theme" title="Switch theme"><svg class="i"><use href="#i-sun"/></svg></button>
+      <div class="nav grow" data-act="soon" data-what="Settings"><svg class="i"><use href="#i-settings"/></svg>Settings</div>
+      <span class="pal" id="pal" title="Palette. A review control for this mockup: the product keeps the choice under Settings."><i data-p="" data-act="palette" style="background:#141414"></i><i data-p="violet" data-act="palette" style="background:#6746e0"></i><i data-p="emerald" data-act="palette" style="background:#0b7a4f"></i></span>
+      <button class="icon-btn" id="theme" data-act="theme" title="Switch theme"><svg class="i"><use href="#i-sun"/></svg></button>
     </div>
   </div>
 </nav>
@@ -431,50 +563,54 @@ h1,h2,h3,p{margin:0}
 <section class="screen" id="s-inbox">
   <header class="topbar">
     <div class="crumb">Inbox</div>
-    <div class="seg" style="margin-left:14px"><span class="on">Open · 6</span><span>Resolved</span></div>
+    <div class="seg" style="margin-left:14px" data-on="inboxState"><span class="on" id="in-open">Open · 6</span><span>Resolved</span></div>
     <div class="sp"></div>
-    <div class="seg"><span class="on">Harbor</span><span>All projects</span></div>
+    <div class="seg" data-on="inboxScope"><span class="on">Harbor</span><span>All projects</span></div>
   </header>
   <div class="body">
     <div class="pane side inbox-list">
-      <div class="eyebrow" style="padding-top:4px">Approvals <span class="muted">1</span></div>
-      <div class="item on">
+      <div id="in-list">
+      <div class="eyebrow" data-group style="padding-top:4px">Approvals <span class="muted">1</span></div>
+      <div class="item on" data-act="item" data-item="approval">
         <span class="kind warn"><svg class="i"><use href="#i-shield"/></svg></span>
         <div class="grow"><div class="t">Mark the ranking spec stale and create a task</div>
           <div class="m">Drift watch<span class="chip code"><svg><use href="#i-doc"/></svg>ranking.md</span>12m</div></div>
       </div>
-      <div class="eyebrow">Questions <span class="muted">1</span></div>
-      <div class="item">
+      <div class="eyebrow" data-group>Questions <span class="muted">1</span></div>
+      <div class="item" data-act="item" data-item="question">
         <span class="kind warn"><svg class="i"><use href="#i-question"/></svg></span>
         <div class="grow"><div class="t">Raise the indexer test timeout to 30 s, or mock the clock?</div>
           <div class="m">Implementer<span class="chip"><b>HB-47</b></span>25m</div></div>
       </div>
-      <div class="eyebrow">Reviews <span class="muted">2</span></div>
-      <div class="item" data-go="task">
+      <div class="eyebrow" data-group>Reviews <span class="muted">2</span></div>
+      <div class="item" data-task="HB-42">
         <span class="kind plum"><svg class="i"><use href="#i-pr"/></svg></span>
-        <div class="grow"><div class="t">Saved search API</div>
-          <div class="m"><span class="chip"><b>HB-42</b></span><span class="chip"><svg><use href="#i-pr"/></svg>#214</span>5 of 6 checks passed · 40m</div></div>
+        <div class="grow"><div class="t" data-title="HB-42">Saved search API</div>
+          <div class="m"><span class="chip"><b>HB-42</b></span><span class="chip"><svg><use href="#i-pr"/></svg>#214</span>5 of 6 checks passed · 2m</div></div>
       </div>
-      <div class="item">
+      <div class="item" data-task="HB-45">
         <span class="kind plum"><svg class="i"><use href="#i-branch"/></svg></span>
-        <div class="grow"><div class="t">Trim index rebuild logs</div>
+        <div class="grow"><div class="t" data-title="HB-45">Trim index rebuild logs</div>
           <div class="m"><span class="chip"><b>HB-45</b></span>Local merge · +38 −112 · 2h</div></div>
       </div>
-      <div class="eyebrow">Failures <span class="muted">1</span></div>
-      <div class="item">
+      <div class="eyebrow" data-group>Failures <span class="muted">1</span></div>
+      <div class="item" data-act="item" data-item="failure">
         <span class="kind err"><svg class="i"><use href="#i-alert"/></svg></span>
         <div class="grow"><div class="t">Run stopped at the 60 minute limit</div>
           <div class="m">Implementer<span class="chip"><b>HB-44</b></span>3h</div></div>
       </div>
-      <div class="eyebrow">Notices <span class="muted">1</span></div>
-      <div class="item">
+      <div class="eyebrow" data-group>Notices <span class="muted">1</span></div>
+      <div class="item" data-act="item" data-item="notice">
         <span class="kind"><svg class="i"><use href="#i-bell"/></svg></span>
         <div class="grow"><div class="t">Dependency audit found nothing to update</div>
           <div class="m">Dependency audit · Mon 09:00</div></div>
       </div>
+      </div>
+      <div id="in-resolved" style="display:none"><div class="empty" id="in-res-empty"><b>Nothing resolved yet</b>An item moves here when it is approved, answered or dismissed.</div></div>
     </div>
 
-    <div class="pane inbox-detail"><div class="wrap">
+    <div class="pane inbox-detail">
+    <div class="wrap idetail on" data-for="approval">
       <span class="pill warn">Approval</span>
       <h1>Mark the ranking spec stale and create a task</h1>
       <div class="m" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--ink-3)">
@@ -491,43 +627,97 @@ h1,h2,h3,p{margin:0}
         <div class="op"><span class="n">1</span><div class="grow"><b>Mark a spec stale</b>
           <div class="m" style="display:flex;gap:6px;align-items:center;margin-top:6px"><span class="chip code"><svg><use href="#i-doc"/></svg>server · specs/search/ranking.md</span><span class="pill run">Validated</span><svg class="i s muted"><use href="#i-right"/></svg><span class="pill err">Stale</span></div></div></div>
         <div class="op"><span class="n">2</span><div class="grow"><b>Create a task in Backlog</b>
-          <div style="margin-top:4px;color:var(--ink-2)">Bring the ranking spec back in line with the four-signal scorer</div>
-          <div class="m" style="display:flex;gap:6px;align-items:center;margin-top:6px"><span class="chip"><svg><use href="#i-repo"/></svg>server</span><span class="chip code"><svg><use href="#i-doc"/></svg>ranking.md</span><span class="chip"><svg><use href="#i-agent"/></svg>Implementer</span></div></div></div>
+          <div style="margin-top:4px;color:var(--ink-2)"><span id="op-title" data-edit data-saved="The request was changed">Bring the ranking spec back in line with the four-signal scorer</span></div>
+          <div class="m" style="display:flex;gap:6px;align-items:center;margin-top:6px"><span class="chip" id="op-repo" data-menu="choice" data-options="server|web" data-saved="The request was changed"><svg><use href="#i-repo"/></svg><span data-label>server</span></span><span class="chip code" title="The spec the task is for"><svg><use href="#i-doc"/></svg>ranking.md</span><span class="chip" data-menu="choice" data-options="Implementer|Unassigned" data-saved="The request was changed"><svg><use href="#i-agent"/></svg><span data-label>Implementer</span></span></div></div></div>
       </div>
 
       <h3 class="eyebrow">Why it asks</h3>
       <p class="muted">Drift watch may read the project's repos and specs. Editing a spec and creating a task ask first. <a class="link" data-go="agents">See its policy</a></p>
 
       <div class="actions">
-        <button class="btn primary"><svg class="i s"><use href="#i-check"/></svg>Approve both</button>
-        <button class="btn">Decline</button>
+        <button class="btn primary" data-act="approve1"><svg class="i s"><use href="#i-check"/></svg>Approve both</button>
+        <button class="btn" data-act="decline">Decline</button>
         <div class="sp"></div>
-        <button class="btn ghost">Open the run</button>
-        <button class="btn ghost">Reply in a thread</button>
+        <button class="btn ghost" data-act="soon" data-what="A run's transcript">Open the run</button>
+        <button class="btn ghost" data-go="thread">Reply in a thread</button>
       </div>
-    </div></div>
+    </div>
+
+    <div class="wrap idetail" data-for="question">
+      <span class="pill warn">Question</span>
+      <h1>Raise the indexer test timeout to 30 s, or mock the clock?</h1>
+      <div class="m" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--ink-3)">
+        <span class="av">I</span><b style="color:var(--ink)">Implementer</b><span class="chip"><b>HB-47</b></span>
+        <span>waiting for 25 min · $0.52 so far</span>
+      </div>
+      <h3 class="eyebrow">What it says</h3>
+      <p style="font-size:var(--fs-md);line-height:1.6;color:var(--ink-2)">The indexer test waits on a real timer and fails about one run in five on a loaded machine. Raising the timeout to 30 s hides the failure. A fake clock removes it and touches four call sites in <span class="mono">internal/indexer</span>.</p>
+      <h3 class="eyebrow">Answer</h3>
+      <div class="answer"><textarea id="answer" rows="2" placeholder="Answer the Implementer"></textarea></div>
+      <div class="chips"><span class="chip" data-act="quick">Mock the clock</span><span class="chip" data-act="quick">Raise the timeout to 30 s</span></div>
+      <div class="actions">
+        <button class="btn primary" data-act="answer"><svg class="i s"><use href="#i-send"/></svg>Send the answer</button>
+        <div class="sp"></div>
+        <button class="btn ghost" data-task="HB-47">Open the task</button>
+      </div>
+    </div>
+
+    <div class="wrap idetail" data-for="failure">
+      <span class="pill err">Failure</span>
+      <h1>Run stopped at the 60 minute limit</h1>
+      <div class="m" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--ink-3)">
+        <span class="av">I</span><b style="color:var(--ink)">Implementer</b><span class="chip"><b>HB-44</b></span>
+        <span>ran for 60 min · $2.10</span>
+      </div>
+      <h3 class="eyebrow">What happened</h3>
+      <p style="font-size:var(--fs-md);line-height:1.6;color:var(--ink-2)">The run rebuilt the whole index before each schema test and reached the limit of 60 minutes for one run. Its 3 commits are kept on the task's branch.</p>
+      <div class="actions">
+        <button class="btn primary" data-act="retry">Continue the run</button>
+        <button class="btn" data-act="retryFresh">Start over</button>
+        <div class="sp"></div>
+        <button class="btn ghost" data-task="HB-44">Open the task</button>
+      </div>
+    </div>
+
+    <div class="wrap idetail" data-for="notice">
+      <span class="pill">Notice</span>
+      <h1>Dependency audit found nothing to update</h1>
+      <div class="m" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--ink-3)">
+        <span class="av">A</span><b style="color:var(--ink)">Dependency audit</b>
+        <span>ran for 4 min · $0.09</span>
+        <span class="chip"><svg><use href="#i-clock"/></svg>Mondays 09:00</span>
+      </div>
+      <h3 class="eyebrow">What it found</h3>
+      <p style="font-size:var(--fs-md);line-height:1.6;color:var(--ink-2)">Every dependency of server and web is at its newest compatible version. Nothing was changed.</p>
+      <div class="actions">
+        <button class="btn primary" data-act="dismiss">Dismiss</button>
+        <div class="sp"></div>
+        <button class="btn ghost" data-go="agents">Open the agent</button>
+      </div>
+    </div>
+    </div>
   </div>
 </section>
 
 <!-- ================= thread ================= -->
 <section class="screen" id="s-thread">
   <header class="topbar">
-    <div class="crumb"><span class="muted">Threads</span><svg class="i s muted"><use href="#i-right"/></svg>Saved searches</div>
-    <span class="chip" style="margin-left:6px"><svg><use href="#i-agent"/></svg>Orchestrator · Claude</span>
+    <div class="crumb"><span class="muted">Threads</span><svg class="i s muted"><use href="#i-right"/></svg><span id="th-title" data-edit data-saved="Thread renamed">Saved searches</span></div>
+    <span class="chip" style="margin-left:6px" data-menu="choice" data-options="Orchestrator · Claude~answers this project's threads|Drift watch · Claude|CI triage · Claude|Dependency audit · Codex" data-saved="The next reply comes from this agent" title="thread.agent: who answers"><svg><use href="#i-agent"/></svg><span data-label>Orchestrator · Claude</span></span>
     <div class="sp"></div>
-    <button class="icon-btn"><svg class="i"><use href="#i-more"/></svg></button>
+    <button class="icon-btn" data-menu="threadMore" title="More"><svg class="i"><use href="#i-more"/></svg></button>
   </header>
   <div class="body">
     <div class="pane side thread-list">
-      <button class="btn" style="width:100%;justify-content:center;margin-bottom:10px"><svg class="i s"><use href="#i-plus"/></svg>New thread</button>
-      <div class="titem on"><b>Saved searches</b><p>HB-42 is in review with 5 of 6 checks…</p></div>
-      <div class="titem"><b>Flaky indexer test</b><p>One question is waiting in the inbox.</p></div>
-      <div class="titem"><b>Ranking drift</b><p><span class="chip code"><svg><use href="#i-doc"/></svg>ranking.md</span></p></div>
-      <div class="titem"><b>Release 0.9 checklist</b><p>Three tasks are left before the tag.</p></div>
+      <button class="btn" data-act="newThread" style="width:100%;justify-content:center;margin-bottom:10px"><svg class="i s"><use href="#i-plus"/></svg>New thread</button>
+      <div class="titem on" data-act="thread" data-thread="t1"><b data-bind="thread-title">Saved searches</b><p>HB-42 is in review with 5 of 6 checks…</p></div>
+      <div class="titem" data-act="thread" data-thread="t2"><b>Flaky indexer test</b><p>One question is waiting in the inbox.</p></div>
+      <div class="titem" data-act="thread" data-thread="t3"><b>Ranking drift</b><p><span class="chip code"><svg><use href="#i-doc"/></svg>ranking.md</span></p></div>
+      <div class="titem" data-act="thread" data-thread="t4"><b>Release 0.9 checklist</b><p>Three tasks are left before the tag.</p></div>
     </div>
 
     <div class="convo">
-      <div class="msgs"><div class="in">
+      <div class="msgs"><div class="in on" data-thread="t1">
         <div class="msg me"><div class="bubble">
           <p>Turn the four notes selected on the saved searches whiteboard into a spec. Storage first, then the API, then the UI in web.</p>
           <small>Dec 3, 14:02</small>
@@ -538,7 +728,7 @@ h1,h2,h3,p{margin:0}
           <p>Drafted. The spec sits in server because the storage and the API live there; the UI leaf will target web.</p>
           <div class="card rows">
             <div class="trow" style="border-top:0"><span class="kind"><svg class="i"><use href="#i-doc"/></svg></span>
-              <div class="grow"><span class="ti">Saved searches</span>
+              <div class="grow"><span class="ti" data-bind="spec-title">Saved searches</span>
                 <span class="meta"><span class="chip code"><svg><use href="#i-repo"/></svg>server · search/saved-searches.md</span><span class="chip"><svg><use href="#i-canvas"/></svg>from 4 notes</span></span></div>
               <span class="pill">Drafted</span></div>
           </div>
@@ -553,9 +743,9 @@ h1,h2,h3,p{margin:0}
           <div class="who">Orchestrator <small>Dec 3, 14:44 · run 3m · $0.27</small></div>
           <p>Three leaves, one task each. Scheduling a task asks first in this project, so the three wait in the inbox.</p>
           <div class="card rows">
-            <div class="trow" style="border-top:0" data-go="board"><span class="chip"><b>HB-41</b></span><div class="grow"><span class="ti">Saved search storage</span></div><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span><span class="pill ok">Done</span></div>
-            <div class="trow" data-go="task"><span class="chip"><b>HB-42</b></span><div class="grow"><span class="ti">Saved search API</span></div><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span><span class="pill plum">Review</span></div>
-            <div class="trow" data-go="board"><span class="chip"><b>HB-43</b></span><div class="grow"><span class="ti">Saved search UI</span></div><span class="repo"><svg class="i"><use href="#i-repo"/></svg>web</span><span class="pill">Ready</span></div>
+            <div class="trow" style="border-top:0" data-task="HB-41"><span class="chip"><b>HB-41</b></span><div class="grow"><span class="ti" data-title="HB-41">Saved search storage</span></div><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span><span class="pill ok">Done</span></div>
+            <div class="trow" data-task="HB-42"><span class="chip"><b>HB-42</b></span><div class="grow"><span class="ti" data-title="HB-42">Saved search API</span></div><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span><span class="pill plum">Review</span></div>
+            <div class="trow" data-task="HB-43"><span class="chip"><b>HB-43</b></span><div class="grow"><span class="ti" data-title="HB-43">Saved search UI</span></div><span class="repo"><svg class="i"><use href="#i-repo"/></svg>web</span><span class="pill">Ready</span></div>
           </div>
         </div></div>
 
@@ -569,12 +759,12 @@ h1,h2,h3,p{margin:0}
       </div></div>
 
       <div class="composer"><div class="box">
-        <div class="ph">Message the orchestrator</div>
+        <textarea id="composer" rows="1" placeholder="Message the orchestrator"></textarea>
         <div class="bar">
-          <button class="btn sm ghost"><svg class="i s"><use href="#i-plus"/></svg>Attach</button>
-          <button class="btn sm ghost">@ Mention a task, spec or whiteboard</button>
+          <button class="btn sm ghost" data-act="soon" data-what="Attaching a file"><svg class="i s"><use href="#i-plus"/></svg>Attach</button>
+          <button class="btn sm ghost" data-menu="mention">@ Mention a task, spec or whiteboard</button>
           <div class="sp"></div>
-          <span class="send"><svg class="i"><use href="#i-send"/></svg></span>
+          <button class="send" data-act="send" title="Send"><svg class="i"><use href="#i-send"/></svg></button>
         </div>
       </div></div>
     </div>
@@ -588,12 +778,12 @@ h1,h2,h3,p{margin:0}
           <div class="row"><span class="av">I</span><div class="grow"><b style="font-weight:500">Implementer</b><div class="muted" style="font-size:12px">HB-52</div></div><span class="pill">Queued</span></div>
         </div>
       </div>
-      <div class="card">
+      <div class="card" id="th-made">
         <div class="card-h"><span class="eyebrow">Made in this thread</span></div>
         <div class="rows">
-          <div class="row" data-go="specs"><svg class="i muted"><use href="#i-doc"/></svg><span class="grow">Saved searches</span><span class="pill run">Validated</span></div>
+          <div class="row" data-go="specs"><svg class="i muted"><use href="#i-doc"/></svg><span class="grow" data-bind="spec-title">Saved searches</span><span class="pill run">Validated</span></div>
           <div class="row" data-go="board"><svg class="i muted"><use href="#i-board"/></svg><span class="grow">HB-41, HB-42, HB-43</span><span class="num muted" style="font-size:12px">1 of 3 done</span></div>
-          <div class="row" data-go="whiteboard"><svg class="i muted"><use href="#i-canvas"/></svg><span class="grow">Saved searches brainstorm</span></div>
+          <div class="row" data-go="whiteboard"><svg class="i muted"><use href="#i-canvas"/></svg><span class="grow" data-bind="wb-title">Saved searches brainstorm</span></div>
         </div>
       </div>
     </div></div>
@@ -604,68 +794,68 @@ h1,h2,h3,p{margin:0}
 <section class="screen" id="s-board">
   <header class="topbar">
     <div class="crumb">Board</div>
-    <div class="seg" style="margin-left:14px"><span class="on">All repos</span><span>server</span><span>web</span></div>
-    <div class="field" style="width:220px;margin-left:6px"><svg class="i s"><use href="#i-search"/></svg>Search tasks</div>
+    <div class="seg" style="margin-left:14px" data-on="repoFilter"><span class="on">All repos</span><span>server</span><span>web</span></div>
+    <div class="field" style="width:220px;margin-left:6px"><svg class="i s"><use href="#i-search"/></svg><input class="q" id="q" placeholder="Search tasks" autocomplete="off"></div>
     <div class="sp"></div>
-    <button class="btn primary"><svg class="i s"><use href="#i-plus"/></svg>New task</button>
+    <button class="btn primary" data-act="newTask"><svg class="i s"><use href="#i-plus"/></svg>New task</button>
   </header>
-  <div class="cols">
-    <div><div class="col-h"><span class="eyebrow">Backlog</span><span class="n">2</span></div><div class="col">
-      <div class="tcard"><div class="top"><span class="key">HB-48</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
+  <div class="cols" id="cols">
+    <div class="colw" data-status="backlog"><div class="col-h"><span class="eyebrow">Backlog</span><span class="n">2</span><span class="why"></span></div><div class="col">
+      <div class="tcard" draggable="true" data-task="HB-48"><div class="top"><span class="key">HB-48</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
         <div class="title">Warm the query cache on deploy</div>
         <div class="meta">Implementer</div></div>
-      <div class="tcard"><div class="top"><span class="key">HB-49</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>web</span></div>
+      <div class="tcard" draggable="true" data-task="HB-49"><div class="top"><span class="key">HB-49</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>web</span></div>
         <div class="title">Search analytics events</div>
         <div class="meta">Implementer</div></div>
     </div></div>
 
-    <div><div class="col-h"><span class="eyebrow">Ready</span><span class="n">2</span></div><div class="col">
-      <div class="tcard"><div class="top"><span class="key">HB-52</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
+    <div class="colw" data-status="ready"><div class="col-h"><span class="eyebrow">Ready</span><span class="n">2</span><span class="why"></span></div><div class="col">
+      <div class="tcard" draggable="true" data-task="HB-52"><div class="top"><span class="key">HB-52</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
         <div class="title">Rate limit search suggestions</div>
-        <div class="pills"><span class="pill">Queued</span></div>
+        <div class="pills"><span class="pill" data-a>Queued</span></div>
         <div class="meta">Implementer</div></div>
-      <div class="tcard"><div class="top"><span class="key">HB-43</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>web</span></div>
+      <div class="tcard" draggable="true" data-task="HB-43"><div class="top"><span class="key">HB-43</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>web</span></div>
         <div class="title">Saved search UI</div>
         <div class="pills"><span class="pill">Blocked by HB-42</span></div>
         <div class="meta">ui.md · Implementer</div></div>
     </div></div>
 
-    <div><div class="col-h"><span class="eyebrow">In progress</span><span class="n">3</span></div><div class="col">
-      <div class="tcard"><div class="top"><span class="key">HB-46</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>web</span></div>
+    <div class="colw" data-status="in_progress"><div class="col-h"><span class="eyebrow">In progress</span><span class="n">3</span><span class="why"></span></div><div class="col">
+      <div class="tcard" draggable="true" data-task="HB-46"><div class="top"><span class="key">HB-46</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>web</span></div>
         <div class="title">Empty state for search results</div>
-        <div class="pills"><span class="pill run"><span class="dot pulse"></span>Running 6m</span></div>
+        <div class="pills"><span class="pill run" data-a><span class="dot pulse"></span>Running 6m</span></div>
         <div class="meta">Implementer · $0.84</div></div>
-      <div class="tcard"><div class="top"><span class="key">HB-47</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
+      <div class="tcard" draggable="true" data-task="HB-47"><div class="top"><span class="key">HB-47</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
         <div class="title">Fix the flaky indexer test</div>
-        <div class="pills"><span class="pill warn">Question</span></div>
+        <div class="pills"><span class="pill warn" data-a>Question</span></div>
         <div class="meta">Implementer · $0.52</div></div>
-      <div class="tcard"><div class="top"><span class="key">HB-44</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
+      <div class="tcard" draggable="true" data-task="HB-44"><div class="top"><span class="key">HB-44</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
         <div class="title">Reindex when the schema changes</div>
-        <div class="pills"><span class="pill err">Run failed · time limit</span></div>
+        <div class="pills"><span class="pill err" data-a>Run failed · time limit</span></div>
         <div class="meta">indexer.md · Implementer · $2.10</div></div>
     </div></div>
 
-    <div><div class="col-h"><span class="eyebrow">Review</span><span class="n">2</span></div><div class="col">
-      <div class="tcard" data-go="task"><div class="top"><span class="key">HB-42</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
+    <div class="colw" data-status="review"><div class="col-h"><span class="eyebrow">Review</span><span class="n">2</span><span class="why"></span></div><div class="col">
+      <div class="tcard" draggable="true" data-task="HB-42"><div class="top"><span class="key">HB-42</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
         <div class="title">Saved search API</div>
-        <div class="pills"><span class="pill run"><span class="dot pulse"></span>Reviewer</span><span class="pill plum"><svg class="i s"><use href="#i-pr"/></svg>#214 · 5/6</span></div>
-        <div class="meta">api.md · Implementer · $1.98</div></div>
-      <div class="tcard"><div class="top"><span class="key">HB-45</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
+        <div class="pills"><span class="pill run" data-a><span class="dot pulse"></span>Reviewer</span><span class="pill plum"><svg class="i s"><use href="#i-pr"/></svg>#214 · 5/6</span></div>
+        <div class="meta">api.md · Implementer · $2.09</div></div>
+      <div class="tcard" draggable="true" data-task="HB-45"><div class="top"><span class="key">HB-45</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
         <div class="title">Trim index rebuild logs</div>
         <div class="pills"><span class="pill"><svg class="i s"><use href="#i-branch"/></svg>Local merge</span></div>
         <div class="meta">Implementer · $0.37</div></div>
     </div></div>
 
-    <div><div class="col-h"><span class="eyebrow">Done</span><span class="n">3</span></div><div class="col">
-      <div class="tcard dim"><div class="top"><span class="key">HB-41</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
+    <div class="colw" data-status="done"><div class="col-h"><span class="eyebrow">Done</span><span class="n">3</span><span class="why"></span></div><div class="col">
+      <div class="tcard dim" draggable="false" data-task="HB-41"><div class="top"><span class="key">HB-41</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
         <div class="title">Saved search storage</div>
         <div class="pills"><span class="pill ok"><svg class="i s"><use href="#i-pr"/></svg>#212 merged</span></div>
         <div class="meta">storage.md · Implementer · $1.41</div></div>
-      <div class="tcard dim"><div class="top"><span class="key">HB-40</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
+      <div class="tcard dim" draggable="false" data-task="HB-40"><div class="top"><span class="key">HB-40</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
         <div class="title">Query parser cleanup</div>
         <div class="pills"><span class="pill ok"><svg class="i s"><use href="#i-branch"/></svg>Merged</span></div>
         <div class="meta">Implementer · $0.66</div></div>
-      <div class="tcard dim"><div class="top"><span class="key">HB-39</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>web</span></div>
+      <div class="tcard dim" draggable="false" data-task="HB-39"><div class="top"><span class="key">HB-39</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>web</span></div>
         <div class="title">Result highlighting</div>
         <div class="pills"><span class="pill ok"><svg class="i s"><use href="#i-pr"/></svg>#209 merged</span></div>
         <div class="meta">Implementer · $0.93</div></div>
@@ -676,29 +866,31 @@ h1,h2,h3,p{margin:0}
 <!-- ================= task ================= -->
 <section class="screen" id="s-task">
   <header class="topbar">
-    <div class="crumb"><span class="muted" data-go="board" style="cursor:pointer">Board</span><svg class="i s muted"><use href="#i-right"/></svg><span class="mono" style="font-size:var(--fs-base)">HB-42</span></div>
+    <div class="crumb"><span class="muted" data-go="board" style="cursor:pointer">Board</span><svg class="i s muted"><use href="#i-right"/></svg><span class="mono" style="font-size:var(--fs-base)" id="t-key">HB-42</span></div>
     <div class="sp"></div>
-    <button class="btn">Request changes</button>
-    <button class="btn primary"><svg class="i s"><use href="#i-check"/></svg>Approve</button>
-    <button class="icon-btn"><svg class="i"><use href="#i-more"/></svg></button>
+    <span id="t-actions" style="display:flex;gap:10px"></span>
+    <button class="icon-btn" data-menu="taskMore" title="More"><svg class="i"><use href="#i-more"/></svg></button>
   </header>
   <div class="thead">
     <div class="grow">
-      <div style="display:flex;gap:8px;align-items:center"><span class="pill plum">Review</span><span class="repo" style="margin-left:0"><svg class="i"><use href="#i-repo"/></svg>server</span></div>
-      <h1>Saved search API</h1>
+      <div style="display:flex;gap:8px;align-items:center"><span class="pill plum" id="t-status" data-menu="taskStatus"><span data-label>Review</span></span><span id="t-repo"></span></div>
+      <h1><span id="t-title" data-edit data-saved="Title saved">Saved search API</span></h1>
     </div>
   </div>
-  <div class="tabs"><span class="on">Change</span><span>Runs<small>3</small></span><span>Instructions</span><span>Activity</span></div>
+  <div class="tabs" id="t-tabs"><span class="on" data-act="tab" data-tab="change">Change</span><span data-act="tab" data-tab="runs">Runs<small id="t-nruns">4</small></span><span data-act="tab" data-tab="prompt">Instructions</span><span data-act="tab" data-tab="events">Activity</span></div>
   <div class="body">
-    <div class="pane tmain"><div class="stack">
+    <div class="pane tmain">
+    <div class="tpanel on" id="tp-change">
+    <div class="empty" id="t-change-none" style="display:none"></div>
+    <div class="stack" id="t-change-full">
       <div class="card">
         <div class="cbar">
-          <span class="chip code"><svg><use href="#i-branch"/></svg>hb-42-saved-search-api</span>
+          <span class="chip code ro" title="Chosen when the change was created"><svg><use href="#i-branch"/></svg>hb-42-saved-search-api</span>
           <svg class="i s muted"><use href="#i-right"/></svg>
-          <span class="chip code">main</span>
-          <span class="muted">3 commits · <span style="color:var(--ok)">+182</span> <span style="color:var(--err)">−14</span></span>
+          <span class="chip code ro">main</span>
+          <span class="muted">4 commits · <span style="color:var(--ok)">+182</span> <span style="color:var(--err)">−14</span></span>
           <div class="sp"></div>
-          <span class="pill plum"><svg class="i s"><use href="#i-pr"/></svg>Pull request #214 · open</span>
+          <span class="pill plum" title="Read from GitHub"><svg class="i s"><use href="#i-pr"/></svg>Pull request #214 · open</span>
         </div>
         <div class="checks">
           <span class="pill ok"><svg class="i s"><use href="#i-check"/></svg>build</span>
@@ -706,7 +898,7 @@ h1,h2,h3,p{margin:0}
           <span class="pill ok"><svg class="i s"><use href="#i-check"/></svg>lint</span>
           <span class="pill ok"><svg class="i s"><use href="#i-check"/></svg>vet</span>
           <span class="pill ok"><svg class="i s"><use href="#i-check"/></svg>gate</span>
-          <span class="pill run"><span class="dot pulse"></span>integration</span>
+          <span class="pill run" title="Read from GitHub"><span class="dot pulse"></span>integration</span>
           <div class="sp"></div>
           <span class="muted" style="font-size:12px">Lands when the pull request is merged on GitHub</span>
         </div>
@@ -714,56 +906,66 @@ h1,h2,h3,p{margin:0}
 
       <div class="card diff">
         <div class="fh"><svg class="i s muted"><use href="#i-down"/></svg><b>internal/search/saved.go</b><span style="color:var(--ok)">+64</span><span style="color:var(--err)">−3</span></div>
-        <div class="ln"><i>41</i><b> </b><span>func (s *Store) ListSaved(ctx context.Context, owner string) ([]Saved, error) {</span></div>
-        <div class="ln d"><i>42</i><b>-</b><span>	rows, err := s.db.Query(ctx, listAll)</span></div>
-        <div class="ln a"><i>42</i><b>+</b><span>	rows, err := s.db.Query(ctx, listByOwner, owner)</span></div>
-        <div class="ln"><i>43</i><b> </b><span>	if err != nil {</span></div>
-        <div class="ln"><i>44</i><b> </b><span>		return nil, fmt.Errorf("list saved searches: %w", err)</span></div>
-        <div class="ln"><i>45</i><b> </b><span>	}</span></div>
+        <div class="ln" data-act="lineComment" data-line="41" title="Comment on this line"><i>41</i><b> </b><span>func (s *Store) ListSaved(ctx context.Context, owner string) ([]Saved, error) {</span></div>
+        <div class="ln d" data-act="lineComment" data-line="42" title="Comment on this line"><i>42</i><b>-</b><span>	rows, err := s.db.Query(ctx, listAll)</span></div>
+        <div class="ln a" data-act="lineComment" data-line="42" title="Comment on this line"><i>42</i><b>+</b><span>	rows, err := s.db.Query(ctx, listByOwner, owner)</span></div>
+        <div class="ln" data-act="lineComment" data-line="43" title="Comment on this line"><i>43</i><b> </b><span>	if err != nil {</span></div>
+        <div class="ln" data-act="lineComment" data-line="44" title="Comment on this line"><i>44</i><b> </b><span>		return nil, fmt.Errorf("list saved searches: %w", err)</span></div>
+        <div class="ln" data-act="lineComment" data-line="45" title="Comment on this line"><i>45</i><b> </b><span>	}</span></div>
         <div class="cmt">
           <div class="who"><span class="av">R</span>Reviewer <span class="muted" style="font-weight:400;font-size:12px">on the first commit</span></div>
           This read every row and filtered by owner in memory. Filter in the query.
         </div>
-        <div class="ln a"><i>46</i><b>+</b><span>	defer rows.Close()</span></div>
-        <div class="ln a"><i>47</i><b>+</b><span>	return scanSaved(rows)</span></div>
+        <div class="ln a" data-act="lineComment" data-line="46" title="Comment on this line"><i>46</i><b>+</b><span>	defer rows.Close()</span></div>
+        <div class="ln a" data-act="lineComment" data-line="47" title="Comment on this line"><i>47</i><b>+</b><span>	return scanSaved(rows)</span></div>
         <div class="fh" style="border-top:1px solid var(--rule);border-bottom:0"><svg class="i s muted"><use href="#i-right"/></svg><b>internal/search/saved_test.go</b><span style="color:var(--ok)">+96</span></div>
         <div class="fh" style="border-top:1px solid var(--rule);border-bottom:0"><svg class="i s muted"><use href="#i-right"/></svg><b>internal/api/routes.go</b><span style="color:var(--ok)">+22</span><span style="color:var(--err)">−11</span></div>
       </div>
+    </div>
+    </div>
 
-      <div class="card">
-        <div class="card-h"><span class="eyebrow">Runs</span></div>
+    <div class="tpanel" id="tp-runs">
+      <div id="t-runs-gen" style="display:none"></div>
+      <div class="card" id="t-runs-full">
         <div class="rows">
-          <div class="row"><span class="av">R</span><div class="grow"><b style="font-weight:500">Reviewer</b> <span class="muted">· Codex · started by the new commits</span></div><span class="num muted" style="font-size:12px">1m · $0.06</span><span class="pill run"><span class="dot pulse"></span>Running</span></div>
-          <div class="row"><span class="av">I</span><div class="grow"><b style="font-weight:500">Implementer</b> <span class="muted">· Claude · started by the review, continues the first run</span></div><span class="num muted" style="font-size:12px">8m · 14 turns · $0.92</span><span class="pill ok">Completed</span></div>
-          <div class="row"><span class="av">I</span><div class="grow"><b style="font-weight:500">Implementer</b> <span class="muted">· Claude · started when the task became ready</span></div><span class="num muted" style="font-size:12px">21m · 37 turns · $1.00</span><span class="pill ok">Completed</span></div>
+          <div class="row top ro" style="border-top:0"><span class="av">R</span><div class="grow"><b style="font-weight:500">Reviewer</b> <span class="muted">· Codex · started by the new commits</span></div><span class="num muted" style="font-size:12px">1m · $0.06</span><span class="pill run"><span class="dot pulse"></span>Running</span></div>
+          <div class="row top ro"><span class="av">I</span><div class="grow"><b style="font-weight:500">Implementer</b> <span class="muted">· Claude · started by the review, continues the first run</span><span class="run2">Listing now filters by owner in the query. One commit.</span></div><span class="num muted" style="font-size:12px">8m · 14 turns · $0.92</span><span class="pill ok">Completed</span></div>
+          <div class="row top ro"><span class="av">R</span><div class="grow"><b style="font-weight:500">Reviewer</b> <span class="muted">· Codex · started by the first commits</span><span class="run2">One comment: listing reads every row and filters in memory.</span></div><span class="num muted" style="font-size:12px">3m · 9 turns · $0.11</span><span class="pill ok">Completed</span></div>
+          <div class="row top ro"><span class="av">I</span><div class="grow"><b style="font-weight:500">Implementer</b> <span class="muted">· Claude · started when the task became ready</span><span class="run2">Four routes under /api/searches with a test for each. Three commits.</span></div><span class="num muted" style="font-size:12px">21m · 37 turns · $1.00</span><span class="pill ok">Completed</span></div>
         </div>
       </div>
-    </div></div>
+    </div>
+
+    <div class="tpanel" id="tp-prompt">
+      <div class="card">
+        <div class="card-h"><span class="eyebrow">Instructions</span><div class="sp"></div><span class="muted" style="font-size:12px">Read by the next run</span></div>
+        <div style="padding:0 14px 14px"><div id="t-prompt" data-edit="text" data-ph="What should be done" data-saved="Instructions saved" style="font-size:var(--fs-md);line-height:1.6;color:var(--ink-2)"></div></div>
+      </div>
+    </div>
+
+    <div class="tpanel" id="tp-events">
+      <div class="card ro" id="t-events"></div>
+    </div>
+    </div>
 
     <div class="pane aside taside"><div class="stack">
       <div class="card">
         <div class="card-h"><span class="eyebrow">Properties</span></div>
-        <div class="rows kv">
-          <div class="row"><span class="k">Spec</span><span class="v"><span class="chip code" data-go="specs"><svg><use href="#i-doc"/></svg>saved-searches/api.md</span></span></div>
-          <div class="row"><span class="k">Depends on</span><span class="v"><span class="chip"><b>HB-41</b></span><span class="pill ok">Done</span></span></div>
-          <div class="row"><span class="k">Blocks</span><span class="v"><span class="chip"><b>HB-43</b></span></span></div>
-          <div class="row"><span class="k">Assignee</span><span class="v"><span class="chip"><svg><use href="#i-agent"/></svg>Implementer</span></span></div>
-          <div class="row"><span class="k">Cost</span><span class="v num">$1.98 over 3 runs</span></div>
-        </div>
+        <div class="rows kv" id="t-props"></div>
       </div>
-      <div class="card">
+      <div class="card" id="t-origin-card">
         <div class="card-h"><span class="eyebrow">Origin</span></div>
         <div class="origin">
-          <div class="step" data-go="whiteboard"><span class="b"></span><svg class="i s muted"><use href="#i-canvas"/></svg>4 notes on Saved searches brainstorm</div>
-          <div class="step" data-go="thread"><span class="b"></span><svg class="i s muted"><use href="#i-chat"/></svg>Thread: Saved searches</div>
-          <div class="step" data-go="specs"><span class="b"></span><svg class="i s muted"><use href="#i-doc"/></svg>Spec: Saved searches</div>
-          <div class="step" data-go="specs"><span class="b"></span><svg class="i s muted"><use href="#i-doc"/></svg>Leaf: saved-searches/api.md</div>
-          <div class="step me"><span class="b"></span><b>HB-42</b></div>
+          <div class="step" data-go="whiteboard"><span class="b"></span><svg class="i s muted"><use href="#i-canvas"/></svg><span>4 notes on <span data-bind="wb-title">Saved searches brainstorm</span></span></div>
+          <div class="step" data-go="thread"><span class="b"></span><svg class="i s muted"><use href="#i-chat"/></svg><span>Thread: <span data-bind="thread-title">Saved searches</span></span></div>
+          <div class="step" data-go="specs"><span class="b"></span><svg class="i s muted"><use href="#i-doc"/></svg><span>Spec: <span data-bind="spec-title">Saved searches</span></span></div>
+          <div class="step" data-go="specs"><span class="b"></span><svg class="i s muted"><use href="#i-doc"/></svg><span id="t-origin-leaf">Leaf: saved-searches/api.md</span></div>
+          <div class="step me"><span class="b"></span><b id="t-origin-me">HB-42</b></div>
         </div>
       </div>
       <div class="card">
         <div class="card-h"><span class="eyebrow">Acceptance</span></div>
-        <p style="padding:0 14px 14px;color:var(--ink-2)">Create, list, rename and delete a saved search over the API. A user sees only their own. Listing is one query.</p>
+        <div style="padding:0 14px 14px"><div id="t-accept" data-edit="text" data-ph="What a review should check" data-saved="Acceptance saved" style="color:var(--ink-2)"></div></div>
       </div>
     </div></div>
   </div>
@@ -772,35 +974,36 @@ h1,h2,h3,p{margin:0}
 <!-- ================= specs ================= -->
 <section class="screen" id="s-specs">
   <header class="topbar">
-    <div class="crumb"><span class="muted">Specs</span><svg class="i s muted"><use href="#i-right"/></svg>Saved searches</div>
+    <div class="crumb"><span class="muted">Specs</span><svg class="i s muted"><use href="#i-right"/></svg><span data-bind="spec-title">Saved searches</span><span class="save" id="spec-save" title="The document is the file">Saved</span></div>
     <div class="sp"></div>
-    <button class="btn">Discuss in a thread</button>
-    <button class="btn">Break down</button>
-    <button class="btn primary" disabled>Dispatch</button>
+    <button class="btn" data-go="thread">Discuss in a thread</button>
+    <button class="btn" data-act="breakDown">Break down</button>
+    <button class="btn primary" disabled title="Every leaf has a task">Dispatch</button>
   </header>
   <div class="body">
     <div class="pane side tree">
-      <div class="rh"><svg class="i muted"><use href="#i-repo"/></svg><b>server</b><span class="mono muted" style="font-size:var(--fs-10)">specs/</span></div>
-      <div class="node"><svg class="i s muted"><use href="#i-down"/></svg>search</div>
+      <div class="rh"><svg class="i muted"><use href="#i-repo"/></svg><b>server</b><span class="mono muted" style="font-size:var(--fs-10)">specs/</span><button class="icon-btn" data-act="newSpec" data-repo="server" title="New spec"><svg class="i s"><use href="#i-plus"/></svg></button></div>
+      <div class="node" data-act="soon" data-what="This spec"><svg class="i s muted"><use href="#i-down"/></svg>search</div>
       <div class="node on" style="padding-left:26px"><span class="st validated"></span>saved-searches<small>1/3</small></div>
-      <div class="node" style="padding-left:46px"><span class="st complete"></span>storage</div>
-      <div class="node" style="padding-left:46px"><span class="st validated"></span>api</div>
-      <div class="node" style="padding-left:46px"><span class="st validated"></span>ui</div>
-      <div class="node" style="padding-left:26px"><span class="st validated"></span>ranking<small style="color:var(--warn)">1 in inbox</small></div>
-      <div class="node" style="padding-left:26px"><span class="st complete"></span>indexer</div>
-      <div class="node"><svg class="i s muted"><use href="#i-right"/></svg>platform</div>
-      <div class="rh" style="margin-top:10px"><svg class="i muted"><use href="#i-repo"/></svg><b>web</b><span class="mono muted" style="font-size:var(--fs-10)">specs/</span></div>
-      <div class="node"><span class="st drafted"></span>design-tokens</div>
+      <div class="node" data-act="soon" data-what="This spec" style="padding-left:46px"><span class="st complete"></span>storage</div>
+      <div class="node" data-act="soon" data-what="This spec" style="padding-left:46px"><span class="st validated"></span>api</div>
+      <div class="node" data-act="soon" data-what="This spec" style="padding-left:46px"><span class="st validated"></span>ui</div>
+      <div class="node" id="node-ranking" data-act="soon" data-what="This spec" style="padding-left:26px"><span class="st validated"></span>ranking<small style="color:var(--warn)">1 in inbox</small></div>
+      <div class="node" data-act="soon" data-what="This spec" style="padding-left:26px"><span class="st complete"></span>indexer</div>
+      <div class="node" data-act="soon" data-what="This spec"><svg class="i s muted"><use href="#i-right"/></svg>platform</div>
+      <div class="rh" style="margin-top:10px"><svg class="i muted"><use href="#i-repo"/></svg><b>web</b><span class="mono muted" style="font-size:var(--fs-10)">specs/</span><button class="icon-btn" data-act="newSpec" data-repo="web" title="New spec"><svg class="i s"><use href="#i-plus"/></svg></button></div>
+      <div class="node" data-act="soon" data-what="This spec"><span class="st drafted"></span>design-tokens</div>
     </div>
 
     <div class="pane doc"><div class="wrap">
       <div class="fm">
-        <span class="pill run">Validated</span>
-        <span class="chip">effort large</span>
-        <span class="chip">updated Dec 3</span>
+        <span class="pill run" data-menu="specStatus"><span data-label>Validated</span></span>
+        <span class="chip" data-menu="choice" data-options="small|medium|large|xlarge" data-saved="Effort written to the file">effort&nbsp;<span data-label>large</span></span>
+        <span class="chip ro" id="spec-upd" title="Written when the file is saved">updated Dec 3</span>
         <span class="chip" data-go="whiteboard"><svg><use href="#i-canvas"/></svg>from 4 notes</span>
         <span class="chip" data-go="thread"><svg><use href="#i-chat"/></svg>Saved searches</span>
       </div>
+      <div class="docbody" id="doc" contenteditable="true" spellcheck="false">
       <h1>Saved searches</h1>
       <p>A person can name the query in the search box, find it again in the sidebar, and open it from a link. A saved search belongs to one person and is stored on the server.</p>
       <h2>Current state</h2>
@@ -813,6 +1016,7 @@ h1,h2,h3,p{margin:0}
       </ul>
       <h2>Out of scope</h2>
       <p>Sharing a saved search with a team, and notifying when its results change. Both are open questions on the whiteboard.</p>
+      </div>
     </div></div>
 
     <div class="pane aside bd"><div class="stack">
@@ -820,21 +1024,21 @@ h1,h2,h3,p{margin:0}
         <div class="card-h"><span class="eyebrow">Breakdown</span><div class="sp"></div><span class="num muted" style="font-size:12px">1 of 3 complete</span></div>
         <div style="padding:0 14px 12px"><div class="meter ok"><i style="width:33%"></i></div></div>
         <div class="rows">
-          <div class="trow"><span class="node st complete" style="padding:0;height:7px"></span><div class="grow"><span class="ti">storage</span>
+          <div class="trow" data-task="HB-41"><span class="node st complete" style="padding:0;height:7px"></span><div class="grow"><span class="ti">storage</span>
             <span class="meta"><span class="chip"><b>HB-41</b></span><span class="repo" style="margin-left:0"><svg class="i"><use href="#i-repo"/></svg>server</span></span></div><span class="pill ok">Done</span></div>
-          <div class="trow" data-go="task"><span class="node st validated" style="padding:0;height:7px"></span><div class="grow"><span class="ti">api</span>
+          <div class="trow" data-task="HB-42"><span class="node st validated" style="padding:0;height:7px"></span><div class="grow"><span class="ti">api</span>
             <span class="meta"><span class="chip"><b>HB-42</b></span><span class="repo" style="margin-left:0"><svg class="i"><use href="#i-repo"/></svg>server</span></span></div><span class="pill plum">Review</span></div>
-          <div class="trow"><span class="node st validated" style="padding:0;height:7px"></span><div class="grow"><span class="ti">ui</span>
+          <div class="trow" data-task="HB-43"><span class="node st validated" style="padding:0;height:7px"></span><div class="grow"><span class="ti">ui</span>
             <span class="meta"><span class="chip"><b>HB-43</b></span><span class="repo" style="margin-left:0"><svg class="i"><use href="#i-repo"/></svg>web</span></span></div><span class="pill">Blocked</span></div>
         </div>
       </div>
       <div class="card">
-        <div class="card-h"><span class="eyebrow">Depends on</span></div>
-        <div class="rows"><div class="row"><span class="node st complete" style="padding:0;height:7px"></span><span class="grow">indexer</span><span class="pill ok">Complete</span></div></div>
+        <div class="card-h"><span class="eyebrow">Depends on</span><div class="sp"></div><button class="btn sm ghost" data-menu="addSpecDep"><svg class="i s"><use href="#i-plus"/></svg>Add</button></div>
+        <div class="rows" id="spec-deps"><div class="row"><span class="node st complete" style="padding:0;height:7px"></span><span class="grow">indexer</span><span class="pill ok">Complete</span><span class="x" data-act="rmDep" title="Remove"><svg class="i s"><use href="#i-x"/></svg></span></div></div>
       </div>
       <div class="card">
         <div class="card-h"><span class="eyebrow">Activity</span></div>
-        <div class="rows">
+        <div class="rows ro" id="spec-events">
           <div class="row"><span class="grow">storage completed <span class="muted">· HB-41 landed</span></span><span class="num muted" style="font-size:12px">Dec 4</span></div>
           <div class="row"><span class="grow">Broken into 3 leaves <span class="muted">· Orchestrator</span></span><span class="num muted" style="font-size:12px">Dec 3</span></div>
           <div class="row"><span class="grow">Validated</span><span class="num muted" style="font-size:12px">Dec 3</span></div>
@@ -848,55 +1052,53 @@ h1,h2,h3,p{margin:0}
 <!-- ================= whiteboard ================= -->
 <section class="screen" id="s-whiteboard">
   <header class="topbar">
-    <div class="crumb"><span class="muted">Whiteboards</span><svg class="i s muted"><use href="#i-right"/></svg>Saved searches brainstorm</div>
+    <div class="crumb"><span class="muted">Whiteboards</span><svg class="i s muted"><use href="#i-right"/></svg><span id="wb-title" data-edit data-bind="wb-title" data-saved="Whiteboard renamed">Saved searches brainstorm</span></div>
     <div class="sp"></div>
-    <button class="btn">Discuss in a thread</button>
+    <button class="btn" data-go="thread">Discuss in a thread</button>
   </header>
-  <div class="canvas">
-    <svg class="edges" width="100%" height="100%">
+  <div class="canvas" id="canvas">
+    <svg class="edges" id="edges" width="100%" height="100%">
       <defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1 7 4 1 7" fill="none" stroke="currentColor" stroke-width="1.3"/></marker></defs>
-      <path d="M388 152 C 410 152, 430 152, 454 152" fill="none" stroke="currentColor" stroke-width="1.3" marker-end="url(#ah)"/>
-      <path d="M876 274 C 934 274, 920 152, 976 152" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="4 4" marker-end="url(#ah)"/>
     </svg>
 
-    <div class="frame" style="left:92px;top:60px;width:312px;height:296px"><span class="eyebrow">Problem</span></div>
-    <div class="note y" style="left:112px;top:102px">The same search is typed again every morning</div>
-    <div class="note y" style="left:254px;top:102px">Support hears "where is my usual filter"</div>
-    <div class="note y" style="left:112px;top:224px">A query cannot be handed to a colleague</div>
-
-    <div class="frame" style="left:438px;top:60px;width:456px;height:440px"><span class="eyebrow">Ideas</span></div>
-    <div class="note g" style="left:458px;top:102px">Save the current query under a name<span class="tag"><svg class="i"><use href="#i-doc"/></svg>Saved searches</span></div>
-    <div class="note g" style="left:600px;top:102px">List saved searches in the sidebar<span class="tag"><svg class="i"><use href="#i-doc"/></svg>Saved searches</span></div>
-    <div class="note g" style="left:742px;top:102px">One owner, stored on the server<span class="tag"><svg class="i"><use href="#i-doc"/></svg>Saved searches</span></div>
-    <div class="note g" style="left:458px;top:224px">Open a saved search from a link<span class="tag"><svg class="i"><use href="#i-doc"/></svg>Saved searches</span></div>
-    <div class="note b" style="left:600px;top:224px">Notify when the results change<span class="tag"><svg class="i"><use href="#i-agent"/></svg>Orchestrator</span></div>
-    <div class="note b" style="left:742px;top:224px">Folders shared by a team</div>
-    <div class="tcard wb-card" style="left:458px;top:352px" data-go="board"><div class="top"><span class="key">HB-43</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>web</span></div>
-      <div class="title">Saved search UI</div>
+    <div class="frame" id="f1" style="left:92px;top:60px;width:312px;height:296px"><span class="eyebrow" data-edit data-saved="Frame renamed">Problem</span></div>
+    <div class="frame" id="f2" style="left:438px;top:60px;width:456px;height:440px"><span class="eyebrow" data-edit data-saved="Frame renamed">Ideas</span></div>
+    <div class="frame" id="f3" style="left:958px;top:60px;width:176px;height:296px"><span class="eyebrow" data-edit data-saved="Frame renamed">Open questions</span></div>
+    <div class="note y" id="n1" style="left:112px;top:102px"><span class="tx">The same search is typed again every morning</span></div>
+    <div class="note y" id="n2" style="left:254px;top:102px"><span class="tx">Support hears "where is my usual filter"</span></div>
+    <div class="note y" id="n3" style="left:112px;top:224px"><span class="tx">A query cannot be handed to a colleague</span></div>
+    <div class="note g" id="n4" style="left:458px;top:102px"><span class="tx">Save the current query under a name</span><span class="tag" data-go="specs" title="node.ref: what the note became"><svg class="i"><use href="#i-doc"/></svg><span data-bind="spec-title">Saved searches</span></span></div>
+    <div class="note g" id="n5" style="left:600px;top:102px"><span class="tx">List saved searches in the sidebar</span><span class="tag" data-go="specs" title="node.ref: what the note became"><svg class="i"><use href="#i-doc"/></svg><span data-bind="spec-title">Saved searches</span></span></div>
+    <div class="note g" id="n6" style="left:742px;top:102px"><span class="tx">One owner, stored on the server</span><span class="tag" data-go="specs" title="node.ref: what the note became"><svg class="i"><use href="#i-doc"/></svg><span data-bind="spec-title">Saved searches</span></span></div>
+    <div class="note g" id="n7" style="left:458px;top:224px"><span class="tx">Open a saved search from a link</span><span class="tag" data-go="specs" title="node.ref: what the note became"><svg class="i"><use href="#i-doc"/></svg><span data-bind="spec-title">Saved searches</span></span></div>
+    <div class="note b" id="n8" style="left:600px;top:224px"><span class="tx">Notify when the results change</span><span class="tag" title="node.created_by"><svg class="i"><use href="#i-agent"/></svg>Orchestrator</span></div>
+    <div class="note b" id="n9" style="left:742px;top:224px"><span class="tx">Folders shared by a team</span></div>
+    <div class="note p sel" id="n10" style="left:980px;top:102px"><span class="tx">Shared across a team, or always private?</span></div>
+    <div class="note p sel" id="n11" style="left:980px;top:224px"><span class="tx">A limit per person?</span></div>
+    <div class="tcard wb-card" id="c1" style="left:458px;top:352px" data-task="HB-43"><div class="top"><span class="key">HB-43</span><span class="repo"><svg class="i"><use href="#i-repo"/></svg>web</span></div>
+      <div class="title" data-title="HB-43">Saved search UI</div>
       <div class="pills"><span class="pill">Blocked by HB-42</span></div></div>
 
-    <div class="frame" style="left:958px;top:60px;width:176px;height:296px"><span class="eyebrow">Open questions</span></div>
-    <div class="note p sel" style="left:980px;top:102px">Shared across a team, or always private?</div>
-    <div class="note p sel" style="left:980px;top:224px">A limit per person?</div>
-
-    <div class="wb-sel" style="left:50%;bottom:14px;transform:translateX(-50%)">
-      <span class="num muted" style="font-size:12px;white-space:nowrap">2 selected</span><span class="sepv"></span>
-      <button class="btn sm ghost"><svg class="i s"><use href="#i-doc"/></svg>Draft a spec</button>
-      <button class="btn sm ghost"><svg class="i s"><use href="#i-board"/></svg>Create tasks</button>
-      <button class="btn sm primary"><svg class="i s"><use href="#i-chat"/></svg>Ask the orchestrator</button>
+    <div class="wb-sel" id="wb-sel" style="left:50%;bottom:14px;transform:translateX(-50%)">
+      <span class="num muted" id="wb-count" style="font-size:12px;white-space:nowrap">2 selected</span><span class="sepv"></span>
+      <i class="sw y" data-act="noteColor" data-c="y" title="Yellow"></i><i class="sw g" data-act="noteColor" data-c="g" title="Green"></i><i class="sw b" data-act="noteColor" data-c="b" title="Teal"></i><i class="sw p" data-act="noteColor" data-c="p" title="Purple"></i>
+      <button class="icon-btn" style="width:26px;height:26px" data-act="noteDelete" title="Delete"><svg class="i s"><use href="#i-trash"/></svg></button><span class="sepv"></span>
+      <button class="btn sm ghost" data-act="wbSpec"><svg class="i s"><use href="#i-doc"/></svg>Draft a spec</button>
+      <button class="btn sm ghost" data-act="wbTasks"><svg class="i s"><use href="#i-board"/></svg>Create tasks</button>
+      <button class="btn sm primary" data-act="wbAsk"><svg class="i s"><use href="#i-chat"/></svg>Ask the orchestrator</button>
     </div>
 
     <div class="wb-tools">
-      <button class="icon-btn on" title="Select"><svg class="i"><use href="#i-cursor"/></svg></button>
-      <button class="icon-btn" title="Note"><svg class="i"><use href="#i-note"/></svg></button>
-      <button class="icon-btn" title="Text"><svg class="i"><use href="#i-text"/></svg></button>
-      <button class="icon-btn" title="Frame"><svg class="i"><use href="#i-frame"/></svg></button>
-      <button class="icon-btn" title="Connector"><svg class="i"><use href="#i-arrow"/></svg></button>
-      <button class="icon-btn" title="Image"><svg class="i"><use href="#i-image"/></svg></button>
-      <button class="icon-btn" title="Task or spec card"><svg class="i"><use href="#i-board"/></svg></button>
+      <button class="icon-btn on" data-act="tool" data-tool="select" title="Select and move"><svg class="i"><use href="#i-cursor"/></svg></button>
+      <button class="icon-btn" data-act="tool" data-tool="note" title="Note"><svg class="i"><use href="#i-note"/></svg></button>
+      <button class="icon-btn" data-act="soon" data-what="The text tool" title="Text"><svg class="i"><use href="#i-text"/></svg></button>
+      <button class="icon-btn" data-act="soon" data-what="The frame tool" title="Frame"><svg class="i"><use href="#i-frame"/></svg></button>
+      <button class="icon-btn" data-act="tool" data-tool="link" title="Connector"><svg class="i"><use href="#i-arrow"/></svg></button>
+      <button class="icon-btn" data-act="soon" data-what="The image tool" title="Image"><svg class="i"><use href="#i-image"/></svg></button>
+      <button class="icon-btn" data-act="soon" data-what="Placing a task or spec card" title="Task or spec card"><svg class="i"><use href="#i-board"/></svg></button>
     </div>
     <div class="wb-foot" style="left:16px">− 100% +</div>
-    <div class="wb-foot" style="right:16px"><span class="dot" style="color:var(--ok)"></span>Saved · version 37</div>
+    <div class="wb-foot" style="right:16px"><span class="dot" style="color:var(--ok)"></span><span id="wb-ver">Saved · version 37</span></div>
   </div>
 </section>
 
@@ -905,127 +1107,935 @@ h1,h2,h3,p{margin:0}
   <header class="topbar">
     <div class="crumb">Agents</div>
     <div class="sp"></div>
-    <button class="btn">Project policy</button>
-    <button class="btn primary"><svg class="i s"><use href="#i-plus"/></svg>New agent</button>
+    <button class="btn" data-act="soon" data-what="The project policy editor">Project policy</button>
+    <button class="btn primary" data-act="newAgent"><svg class="i s"><use href="#i-plus"/></svg>New agent</button>
   </header>
   <div class="body">
     <div class="pane agents-list"><div class="stack">
       <div><div class="eyebrow" style="padding:4px 4px 10px">Main orchestrator</div>
-        <div class="card"><div class="arow"><span class="av">O</span><div class="grow"><div class="nm">Orchestrator</div><div class="sub">Claude · answers this project's threads</div></div><div class="c2">Runs when a message arrives</div><div class="c3">Last ran 09:38 · $0.66 today</div><span class="switch on"></span></div></div></div>
+        <div class="card"><div class="arow" data-act="agent" data-agent="O"><span class="av">O</span><div class="grow"><div class="nm">Orchestrator</div><div class="sub">Claude · answers this project's threads</div></div><div class="c2">Runs when a message arrives</div><div class="c3">Last ran 09:38 · $0.66 today</div><span class="switch on"></span></div></div></div>
 
       <div><div class="eyebrow" style="padding:8px 4px 10px">Workers</div>
-        <div class="card">
-          <div class="arow"><span class="av">I</span><div class="grow"><div class="nm">Implementer</div><div class="sub">Worker · Claude</div></div><div class="c2">Runs tasks that are ready</div><div class="c3">1 running, 1 queued · $1.78 today</div><span class="switch on"></span></div>
-          <div class="arow"><span class="av">W</span><div class="grow"><div class="nm">Commit writer</div><div class="sub">Utility · Claude · built in</div></div><div class="c2">Called when a change lands</div><div class="c3">Last ran Dec 4</div><span class="switch on"></span></div>
+        <div class="card" id="ag-workers">
+          <div class="arow" data-act="agent" data-agent="I"><span class="av">I</span><div class="grow"><div class="nm">Implementer</div><div class="sub">Worker · Claude</div></div><div class="c2">Runs tasks that are ready</div><div class="c3">1 running, 1 queued · $5.75 today</div><span class="switch on"></span></div>
+          <div class="arow" data-act="agent" data-agent="W"><span class="av">W</span><div class="grow"><div class="nm">Commit writer</div><div class="sub">Utility · Claude · built in</div></div><div class="c2">Called when a change lands</div><div class="c3">Last ran Dec 4</div><span class="switch on"></span></div>
         </div></div>
 
       <div><div class="eyebrow" style="padding:8px 4px 10px">Ambient</div>
         <div class="card">
-          <div class="arow"><span class="av">R</span><div class="grow"><div class="nm">Reviewer</div><div class="sub">Reviewer · Codex</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-branch"/></svg> When a change gets commits</div><div class="c3">1 running · $0.45 today</div><span class="switch on"></span></div>
-          <div class="arow on"><span class="av">D</span><div class="grow"><div class="nm">Drift watch</div><div class="sub">Orchestrator · Claude</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-clock"/></svg> Daily at 09:00</div><div class="c3">Today 10:20 · asked for 1 approval</div><span class="switch on"></span></div>
-          <div class="arow"><span class="av">T</span><div class="grow"><div class="nm">CI triage</div><div class="sub">Orchestrator · Claude</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-pr"/></svg> When a check fails on a pull request</div><div class="c3">Dec 4 · commented on #212</div><span class="switch on"></span></div>
-          <div class="arow"><span class="av">A</span><div class="grow"><div class="nm">Dependency audit</div><div class="sub">Orchestrator · Codex</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-clock"/></svg> Mondays at 09:00</div><div class="c3">Mon · nothing to update</div><span class="switch on"></span></div>
-          <div class="arow"><span class="av">S</span><div class="grow"><div class="nm">Stale branch sweep</div><div class="sub">Orchestrator · Claude</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-clock"/></svg> First of the month</div><div class="c3">Paused</div><span class="switch"></span></div>
+          <div class="arow" data-act="agent" data-agent="R"><span class="av">R</span><div class="grow"><div class="nm">Reviewer</div><div class="sub">Reviewer · Codex</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-branch"/></svg> When a change gets commits</div><div class="c3">1 running · $0.45 today</div><span class="switch on"></span></div>
+          <div class="arow on" data-act="agent" data-agent="D"><span class="av">D</span><div class="grow"><div class="nm">Drift watch</div><div class="sub">Orchestrator · Claude</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-clock"/></svg> Daily at 09:00</div><div class="c3">Today 10:20 · asked for 1 approval</div><span class="switch on"></span></div>
+          <div class="arow" data-act="agent" data-agent="T"><span class="av">T</span><div class="grow"><div class="nm">CI triage</div><div class="sub">Orchestrator · Claude</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-pr"/></svg> When a check fails on a pull request</div><div class="c3">Dec 4 · commented on #212</div><span class="switch on"></span></div>
+          <div class="arow" data-act="agent" data-agent="A"><span class="av">A</span><div class="grow"><div class="nm">Dependency audit</div><div class="sub">Orchestrator · Codex</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-clock"/></svg> Mondays at 09:00</div><div class="c3">Mon · nothing to update</div><span class="switch on"></span></div>
+          <div class="arow" data-act="agent" data-agent="S" data-c3="Last ran Dec 1"><span class="av">S</span><div class="grow"><div class="nm">Stale branch sweep</div><div class="sub">Orchestrator · Claude</div></div><div class="c2"><svg class="i s muted" style="vertical-align:-2px"><use href="#i-clock"/></svg> First of the month</div><div class="c3">Paused</div><span class="switch"></span></div>
         </div></div>
     </div></div>
 
-    <div class="pane aside agent-detail"><div class="stack">
-      <div style="display:flex;align-items:center;gap:10px;padding:2px 2px 0">
-        <span class="av" style="width:32px;height:32px;font-size:13px">D</span>
-        <div class="grow"><b style="font-size:var(--fs-lg);font-weight:600">Drift watch</b><div class="muted" style="font-size:12px">Orchestrator · Claude · default model</div></div>
-        <button class="btn sm"><svg class="i s"><use href="#i-play"/></svg>Run now</button>
-      </div>
-
-      <div class="card">
-        <div class="card-h"><span class="eyebrow">Trigger</span><div class="sp"></div><button class="btn sm ghost"><svg class="i s"><use href="#i-plus"/></svg>Add</button></div>
-        <div class="rows kv">
-          <div class="row"><span class="k">Schedule</span><span class="v">Daily at 09:00, Europe/Berlin</span></div>
-          <div class="row"><span class="k">If missed</span><span class="v">Run once at the next start</span></div>
-          <div class="row"><span class="k">Asks</span><span class="v" style="color:var(--ink-2)">Compare each validated spec with the code it names and report where they disagree.</span></div>
-          <div class="row"><span class="k">Next</span><span class="v num">tomorrow 09:00</span></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-h"><span class="eyebrow">May do unasked</span><div class="sp"></div><span class="muted" style="font-size:12px">Harbor's policy caps each row</span></div>
-        <div>
-          <div class="prow">Read repos and specs<div class="seg xs"><span class="allow on">Allow</span><span>Ask</span><span>Never</span></div></div>
-          <div class="prow">Edit specs<div class="seg xs"><span>Allow</span><span class="ask on">Ask</span><span>Never</span></div></div>
-          <div class="prow">Create tasks<div class="seg xs"><span>Allow</span><span class="ask on">Ask</span><span>Never</span></div></div>
-          <div class="prow">Schedule tasks<div class="seg xs"><span>Allow</span><span>Ask</span><span class="on">Never</span></div></div>
-          <div class="prow">Run code<div class="seg xs"><span>Allow</span><span>Ask</span><span class="on">Never</span></div></div>
-          <div class="prow">Push and open pull requests<div class="seg xs"><span>Allow</span><span>Ask</span><span class="on">Never</span></div></div>
-          <div class="prow">Land changes<div class="seg xs"><span>Allow</span><span>Ask</span><span class="on">Never</span></div></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-h"><span class="eyebrow">Budget</span><div class="sp"></div><span class="num muted" style="font-size:12px">$0.21 of $2.00 today</span></div>
-        <div style="padding:0 14px 12px"><div class="meter"><i style="width:10.5%"></i></div></div>
-        <div class="rows kv">
-          <div class="row"><span class="k">Each run</span><span class="v num">$0.50 · 15 min</span></div>
-          <div class="row"><span class="k">At once</span><span class="v num">1 run</span></div>
-          <div class="row"><span class="k">Reach</span><span class="v">The project's repos · no network</span></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-h"><span class="eyebrow">Recent runs</span></div>
-        <div class="rows">
-          <div class="row" data-go="inbox"><span class="grow">Today 10:20 <span class="muted">· asked to mark 1 spec stale and create 1 task</span></span><span class="num muted" style="font-size:12px">14m · $0.21</span></div>
-          <div class="row"><span class="grow">Yesterday 09:00 <span class="muted">· no drift</span></span><span class="num muted" style="font-size:12px">9m · $0.14</span></div>
-          <div class="row"><span class="grow">Dec 4, 09:00 <span class="muted">· no drift</span></span><span class="num muted" style="font-size:12px">8m · $0.12</span></div>
-          <div class="row"><span class="grow">Dec 3, 09:00 <span style="color:var(--err)">· stopped at its $0.50 limit</span></span><span class="num muted" style="font-size:12px">15m · $0.50</span></div>
-        </div>
-      </div>
-    </div></div>
+    <div class="pane aside agent-detail"><div class="stack" id="agent"></div></div>
   </div>
 </section>
 
 </main>
 </div>
+<div class="menu" id="menu"></div>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
 (function () {
+  'use strict';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var root = document.documentElement;
+  function el(html) { var t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; }
+  function ico(n, c) { return '<svg class="i' + (c === undefined ? ' s' : c) + '"><use href="#i-' + n + '"/></svg>'; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function selectAll(n) { var r = document.createRange(); r.selectNodeContents(n); var s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+
+  /* The mockup keeps everything in the page: an edit changes what is drawn and
+     a reload puts the fixture back. HOOK holds what an edit also changes
+     elsewhere, ACT what a button does, MENUS what a menu offers. */
+  var HOOK = {}, ACT = {}, MENUS = {};
+
+  /* ---------- screens ---------- */
   var screens = ['inbox', 'thread', 'board', 'task', 'specs', 'whiteboard', 'agents'];
   function show(name) {
     if (screens.indexOf(name) < 0) name = 'inbox';
-    screens.forEach(function (s) {
-      document.getElementById('s-' + s).classList.toggle('on', s === name);
-    });
+    closeMenu();
+    screens.forEach(function (s) { $('#s-' + s).classList.toggle('on', s === name); });
     // The task screen belongs to the board in the rail.
     var rail = name === 'task' ? 'board' : name;
-    document.querySelectorAll('.nav[data-go]').forEach(function (n) {
-      n.classList.toggle('on', n.dataset.go === rail);
-    });
-    var m = document.querySelector('#s-' + name + ' .msgs');
-    if (m) m.scrollTop = m.scrollHeight;
+    $$('.nav[data-go]').forEach(function (n) { n.classList.toggle('on', n.dataset.go === rail); });
+    if (name === 'thread') scrollThread();
+    if (name === 'whiteboard') drawEdges();
     if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
   }
-  document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-go]');
-    if (t) show(t.dataset.go);
-  });
   window.addEventListener('hashchange', function () { show(location.hash.slice(1)); });
-  var root = document.documentElement;
+
+  /* ---------- theme and palette ---------- */
   var q = new URLSearchParams(location.search);
   if (q.get('theme') === 'dark') root.dataset.theme = 'dark';
   function palette(p) {
     if (p) root.dataset.palette = p; else delete root.dataset.palette;
-    document.querySelectorAll('#pal i').forEach(function (i) { i.classList.toggle('on', i.dataset.p === (p || '')); });
+    $$('#pal i').forEach(function (i) { i.classList.toggle('on', i.dataset.p === (p || '')); });
   }
   palette(['violet', 'emerald'].indexOf(q.get('palette')) >= 0 ? q.get('palette') : '');
-  document.getElementById('pal').addEventListener('click', function (e) {
-    if (!e.target.dataset || e.target.dataset.p === undefined) return;
-    palette(e.target.dataset.p);
+  ACT.theme = function () { root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'; };
+  ACT.palette = function (i) {
+    palette(i.dataset.p);
     // Keep the choice in the address so a reload shows the same palette.
-    if (e.target.dataset.p) q.set('palette', e.target.dataset.p); else q.delete('palette');
+    if (i.dataset.p) q.set('palette', i.dataset.p); else q.delete('palette');
     var qs = q.toString();
     history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+  };
+
+  /* ---------- toast and menu ---------- */
+  var toastEl = $('#toast'), toastT;
+  function toast(msg) {
+    toastEl.textContent = msg; toastEl.classList.add('on');
+    clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('on'); }, 2200);
+  }
+  ACT.soon = function (a) { toast((a.dataset.what || 'This') + ' is not drawn in the mockup'); };
+
+  var menu = $('#menu'), menuFor = null;
+  function closeMenu() { menu.classList.remove('on'); menuFor = null; }
+  function openMenu(anchor, items) {
+    menu.innerHTML = '';
+    items.forEach(function (it) {
+      var n;
+      if (it.sep) n = el('<div class="sep"></div>');
+      else if (it.head) { n = el('<div class="mh"></div>'); n.textContent = it.head; }
+      else {
+        n = el('<div class="mi"><span></span></div>');
+        n.firstChild.textContent = it.label;
+        if (it.hint) { var h = document.createElement('small'); h.textContent = it.hint; n.appendChild(h); }
+        if (it.cur) n.classList.add('cur');
+        if (it.off) n.classList.add('off');
+        if (it.danger) n.classList.add('danger');
+        if (!it.off) n.addEventListener('click', function () { closeMenu(); if (it.pick) it.pick(); });
+      }
+      menu.appendChild(n);
+    });
+    menu.classList.add('on');
+    var r = anchor.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+    var y = r.bottom + 6;
+    if (y + h > innerHeight - 8) y = Math.max(8, r.top - h - 6);
+    menu.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+    menu.style.top = y + 'px';
+    menuFor = anchor;
+  }
+  // A menu of plain choices: data-options is "Label~hint|Label".
+  MENUS.choice = function (tr) {
+    var lab = $('[data-label]', tr) || tr, now = lab.textContent.trim();
+    return tr.dataset.options.split('|').map(function (o) {
+      var p = o.split('~');
+      return { label: p[0], hint: p[1], cur: p[0] === now, pick: function () {
+        if (p[0] === now) return;
+        lab.textContent = p[0];
+        var saved = tr.dataset.saved;
+        if (tr.dataset.on) HOOK[tr.dataset.on](p[0], tr);
+        toast(saved || 'Saved');
+      } };
+    });
+  };
+
+  /* ---------- inline edit ----------
+     Every [data-edit] is a plain-text field. Enter commits a one-line field,
+     Escape restores it, and leaving the field commits. */
+  function arm(scope) {
+    $$('[data-edit]', scope).forEach(function (f) {
+      if (f.hasAttribute('contenteditable')) return;
+      f.setAttribute('contenteditable', 'plaintext-only');
+      if (f.contentEditable !== 'plaintext-only') f.setAttribute('contenteditable', 'true');
+      f.spellcheck = false;
+    });
+  }
+  function field(e) { return e.target.closest ? e.target.closest('[data-edit]') : null; }
+  document.addEventListener('focusin', function (e) { var f = field(e); if (f) f._was = f.textContent; });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeMenu();
+    var f = field(e); if (!f || e.isComposing) return;
+    if (e.key === 'Escape') { f.textContent = f._was; f.blur(); }
+    else if (e.key === 'Enter' && (f.dataset.edit !== 'text' || e.metaKey || e.ctrlKey)) { e.preventDefault(); f.blur(); }
   });
-  document.getElementById('theme').addEventListener('click', function () {
-    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.addEventListener('focusout', function (e) {
+    var f = field(e); if (!f) return;
+    var v = f.textContent.replace(/ /g, ' ').trim(), isNew = f.hasAttribute('data-new');
+    if (!v && isNew) { if (f._cancel) f._cancel(); return; }
+    if (!v && !f.dataset.ph) { f.textContent = f._was; return; }
+    f.textContent = v;
+    if (v === f._was && !isNew) return;
+    f.removeAttribute('data-new');
+    var saved = f.dataset.saved;
+    if (f.dataset.bind) $$('[data-bind="' + f.dataset.bind + '"]').forEach(function (o) { if (o !== f) o.textContent = v; });
+    if (f.dataset.on) HOOK[f.dataset.on](v, f);
+    if (f._done) f._done(v);
+    toast(saved || 'Saved');
   });
+
+  /* ---------- one click handler ---------- */
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t.closest('#menu')) return;
+    var m = t.closest('[data-menu]');
+    if (m) { if (menuFor === m) closeMenu(); else openMenu(m, MENUS[m.dataset.menu](m)); return; }
+    closeMenu();
+    if (t.closest('[contenteditable], textarea, input')) return;
+    var sw = t.closest('.switch'); if (sw) { toggleSwitch(sw); return; }
+    var sg = t.closest('.seg span'); if (sg) { pickSeg(sg); return; }
+    var a = t.closest('[data-act]'); if (a) { ACT[a.dataset.act](a, e); return; }
+    var tk = t.closest('[data-task]'); if (tk) { openTask(tk.dataset.task); return; }
+    // A reference is a chip, and it navigates.
+    var chip = t.closest('.chip');
+    if (chip) { var k = chip.textContent.trim(); if (/^HB-\d+$/.test(k) && card(k)) { openTask(k); return; } }
+    var g = t.closest('[data-go]'); if (g) show(g.dataset.go);
+  });
+
+  function pickSeg(s) {
+    var seg = s.parentNode;
+    if (s.classList.contains('off')) { toast(s.title || 'Not available'); return; }
+    if (seg.classList.contains('locked') || s.classList.contains('on')) return;
+    $$('span', seg).forEach(function (o) { o.classList.toggle('on', o === s); });
+    if (seg.dataset.on) HOOK[seg.dataset.on](s.textContent.trim(), seg);
+  }
+  function toggleSwitch(sw) {
+    var on = sw.classList.toggle('on'), row = sw.closest('.arow');
+    if (!row) return;
+    var a = AG[row.dataset.agent], c3 = $('.c3', row);
+    a.off = !on;
+    if (!on) { row.dataset.c3 = c3.textContent; c3.textContent = 'Paused'; }
+    else c3.textContent = row.dataset.c3 || 'No run yet';
+    if (row.dataset.agent === curAgent) renderAgent(curAgent);
+    toast(a.n + (on ? ' is on' : ' is paused'));
+  }
+
+  /* ---------- rail ---------- */
+  ACT.pause = function (b) {
+    var paused = b.classList.toggle('paused');
+    b.innerHTML = paused ? ico('play') + 'Resume runs' : ico('pause') + 'Pause all runs';
+    $$('#runs .dot').forEach(function (d) { d.classList.toggle('pulse', !paused && !d.parentNode.classList.contains('q')); });
+    toast(paused ? 'Harbor is paused · no new run starts' : 'Harbor resumed');
+  };
+  HOOK.dayBudget = function (v, f) {
+    var n = parseFloat(v.replace(/[^\d.]/g, '')) || 20;
+    f.textContent = '$' + n.toFixed(2);
+    $('#day-meter').style.width = Math.min(100, 7.07 / n * 100) + '%';
+  };
+  function railRun(key, state) {
+    $$('#runs .runrow').forEach(function (r) { if ($('.num', r).textContent.indexOf(key + ' ') === 0) r.remove(); });
+    if (!state) return;
+    var r = el('<div class="runrow' + (state === 'queued' ? ' q' : '') + '" data-task="' + key + '"><span class="dot' + (state === 'queued' ? '' : ' pulse') + '"></span>Implementer<span class="num">' + key + ' · ' + state + '</span></div>');
+    $('#runs').appendChild(r);
+  }
+
+  /* ---------- inbox ---------- */
+  function inboxCounts() {
+    var n = $$('#in-list .item').length;
+    $('#in-open').textContent = 'Open · ' + n;
+    var c = $('#in-count'); c.textContent = n; c.style.display = n ? '' : 'none';
+    $$('#s-inbox [data-group]').forEach(function (g) {
+      var k = 0, s = g.nextElementSibling;
+      while (s && s.classList.contains('item')) { k++; s = s.nextElementSibling; }
+      if (k) $('span', g).textContent = k; else g.remove();
+    });
+  }
+  function showItem(id) {
+    $$('#s-inbox .idetail').forEach(function (d) { d.classList.toggle('on', d.dataset.for === id); });
+    $$('#s-inbox .item').forEach(function (r) { r.classList.toggle('on', r.dataset.item === id); });
+  }
+  ACT.item = function (r) { showItem(r.dataset.item); };
+  // An item is resolved by the action taken on it: the row leaves the queue
+  // and the detail says what happened.
+  function resolve(id, html) {
+    var row = $('#s-inbox .item[data-item="' + id + '"]'), d = $('#s-inbox .idetail[data-for="' + id + '"]');
+    if (row) { row.classList.remove('on'); $('#in-resolved').appendChild(row); $('#in-res-empty').style.display = 'none'; }
+    $$('[data-edit]', d).forEach(function (f) { f.removeAttribute('data-edit'); f.removeAttribute('contenteditable'); });
+    $$('[data-menu]', d).forEach(function (f) { f.removeAttribute('data-menu'); });
+    $$('.answer, .chips', d).forEach(function (n) { n.remove(); });
+    $('.actions', d).outerHTML = '<div class="done-line">' + ico('check', '') + '<span>' + html + '</span></div>';
+    inboxCounts();
+  }
+  // A review item is open while its task is in Review and leaves with it.
+  function inboxDrop(key) { $$('#in-list .item[data-task="' + key + '"]').forEach(function (r) { r.remove(); }); inboxCounts(); }
+  ACT.approve1 = function () {
+    var title = $('#op-title').textContent.trim(), repo = $('#op-repo [data-label]').textContent;
+    var key = newCard(title, repo, 'ranking.md');
+    x(key).spec = 'search/ranking.md'; x(key).log = [['Created by Drift watch · approved in the inbox', 'just now']];
+    var n = $('#node-ranking'); $('.st', n).className = 'st stale'; var mk = $('small', n); if (mk) mk.remove();
+    resolve('approval', 'Approved just now. The ranking spec is Stale and <span class="chip"><b>' + key + '</b></span> is in Backlog.');
+    toast('Approved · 2 operations ran');
+  };
+  ACT.decline = function () { resolve('approval', 'Declined just now. Nothing was changed.'); toast('Declined'); };
+  ACT.quick = function (c) { var a = $('#answer'); a.value = c.textContent; a.focus(); };
+  ACT.answer = function () {
+    var v = $('#answer').value.trim(); if (!v) { $('#answer').focus(); toast('Write an answer first'); return; }
+    setActivity('HB-47', '<span class="pill run" data-a><span class="dot pulse"></span>Running</span>');
+    log('HB-47', 'Question answered · the run continues');
+    resolve('question', 'Answered just now: “' + esc(v) + '”. The run continues.');
+    toast('Answer sent · the run continues');
+  };
+  function retry(how, text) {
+    setActivity('HB-44', '<span class="pill" data-a>Queued</span>'); railRun('HB-44', 'queued');
+    log('HB-44', how);
+    resolve('failure', text);
+    toast('HB-44 queued');
+  }
+  ACT.retry = function () { retry('A run was queued · continues the stopped one', 'A new run is queued. It continues the stopped one and keeps its 3 commits.'); };
+  ACT.retryFresh = function () { retry('A run was queued · starts over', 'A new run is queued. It starts from the task alone; the 3 commits stay on the branch.'); };
+  ACT.dismiss = function () { resolve('notice', 'Dismissed just now.'); toast('Dismissed'); };
+  HOOK.inboxScope = function () {};
+  HOOK.inboxState = function (v) {
+    var open = v.indexOf('Open') === 0;
+    $('#in-list').style.display = open ? '' : 'none'; $('#in-resolved').style.display = open ? 'none' : '';
+  };
+
+  /* ---------- thread ---------- */
+  var curThread = 't1';
+  function scrollThread() { var m = $('#s-thread .msgs'); m.scrollTop = m.scrollHeight; }
+  ACT.thread = function (it) {
+    curThread = it.dataset.thread;
+    $$('#s-thread .titem').forEach(function (o) { o.classList.toggle('on', o === it); });
+    var inn = $('#s-thread .in[data-thread="' + curThread + '"]');
+    if (!inn) {
+      inn = el('<div class="in" data-thread="' + curThread + '"><div class="empty"><b>' + (it.dataset.fresh ? 'A new thread' : 'Not drawn') + '</b>' + (it.dataset.fresh ? 'Ask the orchestrator for something.' : 'The mockup draws the messages of Saved searches.') + '</div></div>');
+      $('#s-thread .msgs').appendChild(inn);
+    }
+    $$('#s-thread .in').forEach(function (o) { o.classList.toggle('on', o === inn); });
+    $('#th-title').textContent = $('b', it).textContent;
+    $('#th-made').style.display = curThread === 't1' ? '' : 'none';
+    scrollThread();
+  };
+  ACT.newThread = function () {
+    var it = el('<div class="titem" data-act="thread" data-thread="n' + Date.now() + '" data-fresh="1"><b>New thread</b><p>No message yet</p></div>');
+    var list = $('#s-thread .thread-list'); list.insertBefore(it, $('.titem', list));
+    ACT.thread(it); $('#composer').focus();
+  };
+  ACT.send = function () {
+    var ta = $('#composer'), v = ta.value.trim(); if (!v) { ta.focus(); return; }
+    var inn = $('#s-thread .in.on'), e0 = $('.empty', inn); if (e0) e0.remove();
+    var m = el('<div class="msg me"><div class="bubble"><p></p><small>just now</small></div></div>');
+    $('p', m).textContent = v; inn.appendChild(m);
+    inn.appendChild(el('<div class="sysline">A run of the orchestrator is queued</div>'));
+    ta.value = ''; ta.style.height = '';
+    var it = $('#s-thread .titem.on');
+    $('p', it).textContent = v;
+    if (it.dataset.fresh) { delete it.dataset.fresh; $('b', it).textContent = v.length > 36 ? v.slice(0, 36) + '…' : v; $('#th-title').textContent = $('b', it).textContent; }
+    scrollThread();
+  };
+  MENUS.mention = function () {
+    return [['HB-42  Saved search API', 'HB-42'], ['HB-43  Saved search UI', 'HB-43'], ['Spec: Saved searches', 'saved-searches.md'], ['Whiteboard: Saved searches brainstorm', 'Saved searches brainstorm']].map(function (s) {
+      return { label: s[0], pick: function () { var ta = $('#composer'); ta.value += (ta.value && !/\s$/.test(ta.value) ? ' ' : '') + '@' + s[1] + ' '; ta.focus(); } };
+    });
+  };
+  MENUS.threadMore = function () {
+    return [{ label: 'Rename', pick: function () { var f = $('#th-title'); f.focus(); selectAll(f); } },
+      { label: 'Archive', pick: function () { toast('Archiving a thread is not drawn in the mockup'); } }];
+  };
+
+  /* ---------- board and tasks ---------- */
+  var ST = { backlog: ['Backlog', ''], ready: ['Ready', ''], in_progress: ['In progress', 'run'], review: ['Review', 'plum'], done: ['Done', 'ok'] };
+  var ORDER = ['backlog', 'ready', 'in_progress', 'review', 'done'];
+  // The moves a person makes. The system makes the others.
+  var MOVES = { backlog: ['ready'], ready: ['backlog'], in_progress: ['backlog'], review: ['backlog'], done: [] };
+  var ENTER = { ready: 'Only from Backlog', in_progress: 'Entered when a run starts', review: 'Entered when a run completes', done: 'Entered when the change lands', backlog: '' };
+  // What the cards do not show.
+  var X = {
+    'HB-41': { spec: 'saved-searches/storage.md', origin: 1, runs: 2 },
+    'HB-42': { spec: 'saved-searches/api.md', origin: 1, deps: ['HB-41'], runs: 4,
+      prompt: 'Add the four routes under /api/searches: create, list, rename and delete. Listing filters by owner in the query. Use the saved_searches table from HB-41 and cover each route with a test.',
+      accept: 'Create, list, rename and delete a saved search over the API. A user sees only their own. Listing is one query.',
+      log: [['Reviewer started on the new commits', '10:31'], ['Moved to Review · the run completed', '10:30'], ['Implementer pushed 1 commit', '10:30'],
+        ['Moved to In progress · a run started on the review', '10:22'], ['Changes requested', '10:21'], ['Reviewer commented on the first commit', '09:04'],
+        ['Pull request #214 opened', '09:01'], ['Moved to Review · the run completed', '09:01'], ['Moved to In progress · a run started', '08:40'],
+        ['Moved to Ready · approved in the inbox', 'Dec 3'], ['Created from saved-searches/api.md · Orchestrator', 'Dec 3']] },
+    'HB-43': { spec: 'saved-searches/ui.md', origin: 1, deps: ['HB-42'] },
+    'HB-44': { spec: 'search/indexer.md' },
+    'HB-45': { landing: 'Local merge' },
+    'HB-40': { landing: 'Local merge' }
+  };
+  var nextNo = 53, cur = 'HB-42';
+  var cols = $('#cols'), line = el('<div class="drop-line"></div>'), dragging = null, filter = { repo: '', q: '' };
+
+  function x(key) { return X[key] || (X[key] = {}); }
+  function keyOf(c) { return $('.key', c).textContent; }
+  function card(key) { return $$('.tcard', cols).filter(function (c) { return keyOf(c) === key; })[0]; }
+  function statusOf(c) { return c.closest('.colw').dataset.status; }
+  function counts() {
+    $$('.colw', cols).forEach(function (w) { $('.n', w).textContent = $$('.tcard', w).filter(function (c) { return c.style.display !== 'none'; }).length; });
+  }
+  function seed(st) {
+    var done = st === 'done', d0 = done ? 'Dec 2' : 'Dec 5', d1 = done ? 'Dec 3' : 'today', L = [['Created in Backlog', d0]];
+    if (st !== 'backlog') L.unshift(['Moved to Ready', d0]);
+    if (st !== 'backlog' && st !== 'ready') L.unshift(['Moved to In progress · a run started', d1]);
+    if (st === 'review' || done) L.unshift(['Moved to Review · the run completed', d1]);
+    if (done) L.unshift(['Moved to Done · the change landed', 'Dec 4']);
+    return L;
+  }
+  function logOf(key) { var o = x(key), c = card(key); return o.log || (o.log = seed(c ? statusOf(c) : 'backlog')); }
+  // Every change a person or the system makes is one line in the task's activity.
+  function log(key, text) { logOf(key).unshift([text, 'just now']); if (key === cur) renderEvents(); }
+  function addPill(c, html, first) {
+    var p = $('.pills', c);
+    if (!p) { p = el('<div class="pills"></div>'); c.insertBefore(p, $('.meta', c)); }
+    p.insertBefore(el(html), first ? p.firstChild : null);
+  }
+  function tidy(c) { var p = $('.pills', c); if (p && !p.children.length) p.remove(); }
+  function setActivity(key, html) {
+    var c = card(key); if (!c) return;
+    $$('[data-a]', c).forEach(function (p) { p.remove(); });
+    if (html) addPill(c, html, true);
+    tidy(c);
+    if (key === cur) renderTask();
+  }
+  // Blocked is read from the dependencies, never stored.
+  function updateBlocked(key) {
+    var c = card(key); if (!c) return;
+    var bad = (x(key).deps || []).filter(function (k) { var d = card(k); return d && statusOf(d) !== 'done'; });
+    var p = $$('.pill', c).filter(function (n) { return /^Blocked/.test(n.textContent); })[0];
+    if (bad.length && !p) addPill(c, '<span class="pill">Blocked by ' + bad[0] + '</span>');
+    else if (bad.length) p.textContent = 'Blocked by ' + bad[0];
+    else if (p) p.remove();
+    tidy(c);
+  }
+  function moveCard(c, to, before, how) {
+    var from = statusOf(c), key = keyOf(c);
+    $('.colw[data-status="' + to + '"] .col', cols).insertBefore(c, before || null);
+    if (from === to) { toast('Order saved'); return; }
+    // Activity is read from runs: leaving a column stops what was running there.
+    $$('[data-a]', c).forEach(function (p) { p.remove(); });
+    if (from === 'done') $$('.pill', c).forEach(function (p) { p.remove(); });
+    railRun(key, null);
+    if (from === 'review') inboxDrop(key);
+    if (to === 'ready' && !$('.pill', c)) { addPill(c, '<span class="pill" data-a>Queued</span>'); railRun(key, 'queued'); }
+    if (to === 'in_progress') { addPill(c, '<span class="pill run" data-a><span class="dot pulse"></span>Running</span>', true); railRun(key, 'now'); }
+    if (to === 'done') {
+      var lm = $$('.pill', c).filter(function (p) { return /Local merge/.test(p.textContent); })[0];
+      if (lm) lm.outerHTML = '<span class="pill ok">' + ico('branch') + 'Merged</span>';
+    }
+    tidy(c);
+    c.classList.toggle('dim', to === 'done');
+    c.draggable = to !== 'done';
+    var stopped = (from === 'in_progress' || from === 'review') && to === 'backlog';
+    log(key, 'Moved to ' + ST[to][0] + (how ? ' · ' + how : '') + (stopped ? ' · the run was stopped' : ''));
+    toast(key + ' moved to ' + ST[to][0] + (stopped ? ' · its run was stopped' : ''));
+    Object.keys(X).forEach(function (k) { if ((X[k].deps || []).indexOf(key) >= 0) updateBlocked(k); });
+    counts();
+    if (cur === key) renderTask();
+  }
+  function newCard(title, repo, spec) {
+    var key = 'HB-' + (nextNo++);
+    var c = el('<div class="tcard" draggable="true" data-task="' + key + '"><div class="top"><span class="key">' + key + '</span><span class="repo">' + ico('repo', '') + esc(repo) + '</span></div><div class="title"></div><div class="meta">' + (spec ? esc(spec) + ' · ' : '') + 'Implementer</div></div>');
+    $('.title', c).textContent = title;
+    var col = $('.colw[data-status="backlog"] .col', cols); col.insertBefore(c, col.firstChild);
+    x(key).log = [['Created in Backlog', 'just now']];
+    counts();
+    return key;
+  }
+  ACT.newTask = function () {
+    var key = newCard('', 'server'), c = card(key), t = $('.title', c);
+    c.draggable = false; c.style.display = '';
+    t.setAttribute('data-edit', ''); t.setAttribute('data-new', ''); t.dataset.ph = 'Task title'; t.dataset.saved = key + ' created in Backlog';
+    arm(c);
+    t._cancel = function () { c.remove(); nextNo--; delete X[key]; counts(); };
+    t._done = function () { t.removeAttribute('data-edit'); t.removeAttribute('contenteditable'); c.draggable = true; };
+    t.focus();
+  };
+  function applyFilter() {
+    $$('.tcard', cols).forEach(function (c) {
+      var ok = (!filter.repo || $('.repo', c).textContent.trim() === filter.repo) && (!filter.q || c.textContent.toLowerCase().indexOf(filter.q) >= 0);
+      c.style.display = ok ? '' : 'none';
+    });
+    counts();
+  }
+  HOOK.repoFilter = function (v) { filter.repo = v === 'All repos' ? '' : v; applyFilter(); };
+  $('#q').addEventListener('input', function () { filter.q = this.value.trim().toLowerCase(); applyFilter(); });
+
+  // Drag: a column takes a card only for a move a person may make.
+  function endDrag() {
+    if (dragging) dragging.classList.remove('drag');
+    dragging = null; line.remove(); cols.classList.remove('dragging');
+    $$('.colw', cols).forEach(function (w) { w.classList.remove('can', 'no', 'over'); });
+  }
+  cols.addEventListener('dragstart', function (e) {
+    var c = e.target.closest ? e.target.closest('.tcard') : null; if (!c) return;
+    dragging = c; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', keyOf(c));
+    var from = statusOf(c);
+    $$('.colw', cols).forEach(function (w) {
+      var s = w.dataset.status, ok = MOVES[from].indexOf(s) >= 0 || (s === from && (s === 'backlog' || s === 'ready'));
+      w.classList.toggle('can', ok); w.classList.toggle('no', !ok && s !== from);
+      $('.why', w).textContent = ok || s === from ? '' : ENTER[s];
+    });
+    setTimeout(function () { if (dragging) { c.classList.add('drag'); cols.classList.add('dragging'); } }, 0);
+  });
+  cols.addEventListener('dragover', function (e) {
+    var w = e.target.closest('.colw'); if (!dragging) return;
+    $$('.colw.over', cols).forEach(function (o) { if (o !== w) o.classList.remove('over'); });
+    if (!w) return;
+    w.classList.add('over');
+    // A column that does not take the card says why, and refuses the drop.
+    if (!w.classList.contains('can')) { line.remove(); return; }
+    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    var col = $('.col', w), after = null;
+    $$('.tcard', col).forEach(function (c) { if (c !== dragging) { var r = c.getBoundingClientRect(); if (e.clientY > r.top + r.height / 2) after = c; } });
+    var ref = after ? after.nextSibling : col.firstChild;
+    if (ref === line) ref = line.nextSibling;
+    if (line.parentNode !== col || line.nextSibling !== ref) col.insertBefore(line, ref);
+  });
+  cols.addEventListener('drop', function (e) {
+    var w = e.target.closest('.colw'); if (!dragging || !w || !w.classList.contains('can')) return;
+    e.preventDefault();
+    var c = dragging, ref = line.parentNode ? line.nextSibling : null;
+    if (ref === c) ref = c.nextSibling;
+    endDrag(); moveCard(c, w.dataset.status, ref);
+  });
+  cols.addEventListener('dragend', endDrag);
+
+  /* ---------- task ---------- */
+  var ACTIONS = {
+    backlog: '<button class="btn primary" data-act="toReady">Move to Ready</button>',
+    ready: '<button class="btn" data-act="toBacklog">Move to Backlog</button>',
+    in_progress: '<button class="btn" data-act="toBacklog">' + ico('pause') + 'Stop the run</button>',
+    review: '<button class="btn" data-act="requestChanges">Request changes</button><button class="btn primary" data-act="approve">' + ico('check') + 'Approve</button>',
+    done: ''
+  };
+  function tab(n) {
+    $$('#t-tabs [data-tab]').forEach(function (s) { s.classList.toggle('on', s.dataset.tab === n); });
+    $$('#s-task .tpanel').forEach(function (p) { p.classList.toggle('on', p.id === 'tp-' + n); });
+  }
+  ACT.tab = function (a) { tab(a.dataset.tab); };
+  function openTask(key) { if (!card(key)) return; cur = key; tab('change'); renderTask(); show('task'); }
+  function renderEvents() {
+    $('#t-events').innerHTML = logOf(cur).map(function (e) { return '<div class="ev"><span class="b"></span><span class="grow">' + esc(e[0]) + '</span><span class="num muted" style="font-size:12px">' + e[1] + '</span></div>'; }).join('');
+  }
+  function renderTask() {
+    var c = card(cur); if (!c) { show('board'); return; }
+    var st = statusOf(c), o = x(cur), hasChange = st === 'in_progress' || st === 'review' || st === 'done';
+    var repo = $('.repo', c).textContent.trim(), title = $('.title', c).textContent;
+    var cost = (/\$[\d.]+/.exec($('.meta', c).textContent) || [''])[0], pp = $('.pills', c), pr = pp ? (/#\d+/.exec(pp.textContent) || [''])[0] : '';
+    var act = $('[data-a]', c), full = cur === 'HB-42';
+    $('#t-key').textContent = cur;
+    var sp = $('#t-status'); sp.className = 'pill ' + ST[st][1]; $('[data-label]', sp).textContent = ST[st][0];
+    $('#t-repo').innerHTML = hasChange
+      ? '<span class="repo lock" style="margin-left:0" title="Fixed once the task has a change">' + ico('repo', '') + esc(repo) + ico('lock') + '</span>'
+      : '<span class="chip" data-menu="choice" data-options="server|web" data-on="taskRepo" data-saved="Repo changed"><svg><use href="#i-repo"/></svg><span data-label>' + esc(repo) + '</span></span>';
+    $('#t-title').textContent = title;
+    var how = st !== 'in_progress' || !act ? '' : act.classList.contains('err') ? 'failed' : act.classList.contains('warn') ? 'asked' : /Queued/.test(act.textContent) ? 'queued' : '';
+    $('#t-actions').innerHTML = how === 'failed' ? '<button class="btn" data-act="toBacklog">Move to Backlog</button><button class="btn primary" data-act="taskRetry">Continue the run</button>'
+      : how === 'asked' ? '<button class="btn primary" data-act="taskAnswer">Answer the question</button>'
+      : how === 'queued' ? '<button class="btn" data-act="toBacklog">Move to Backlog</button>' : ACTIONS[st];
+    $('#t-prompt').textContent = o.prompt === undefined ? title + '.' : o.prompt;
+    $('#t-accept').textContent = o.accept || '';
+
+    var deps = o.deps || [], blocks = Object.keys(X).filter(function (k) { return (X[k].deps || []).indexOf(cur) >= 0 && card(k); });
+    var landing = o.landing || 'Pull request', fixed = pr || st === 'done';
+    var rows = [
+      ['Spec', o.spec ? '<span class="chip code" data-go="specs" title="Set when the leaf is dispatched"><svg><use href="#i-doc"/></svg>' + esc(o.spec) + '</span>' : '<span class="muted ro" title="Set when a leaf spec is dispatched">None</span>'],
+      ['Depends on', deps.map(function (k) { var d = card(k), s = d ? ST[statusOf(d)] : ST.done; return '<span class="chip" data-menu="dep" data-key="' + k + '"><b>' + k + '</b></span><span class="pill ' + s[1] + '">' + s[0] + '</span>'; }).join('') + '<span class="chip add" data-menu="addDep" title="Add a dependency">' + ico('plus') + '</span>'],
+      ['Blocks', blocks.length ? blocks.map(function (k) { return '<span class="chip" title="Read from the tasks that depend on this one"><b>' + k + '</b></span>'; }).join('') : '<span class="muted ro" title="Read from the tasks that depend on this one">Nothing</span>'],
+      ['Assignee', '<span class="chip" data-menu="choice" data-options="Implementer|Unassigned" data-on="taskAssignee" data-saved="Assignee changed"><svg><use href="#i-agent"/></svg><span data-label>' + esc(o.assignee || 'Implementer') + '</span></span>'],
+      ['Lands by', fixed ? '<span class="lock" title="' + (st === 'done' ? 'The change has landed' : 'Fixed once the pull request is open') + '">' + landing + ico('lock') + '</span>'
+        : '<span class="pick" data-menu="choice" data-options="Pull request~GitHub merges it|Local merge~merged here into the base branch" data-on="taskLanding" data-saved="Landing changed"><span data-label>' + landing + '</span></span>'],
+      ['Cost', '<span class="num ro" title="Summed from the task\'s runs">' + (cost ? cost + ' over ' + (o.runs || 1) + ((o.runs || 1) > 1 ? ' runs' : ' run') : 'No run yet') + '</span>']
+    ];
+    $('#t-props').innerHTML = rows.map(function (r) { return '<div class="row"><span class="k">' + r[0] + '</span><span class="v">' + r[1] + '</span></div>'; }).join('');
+
+    $('#t-change-full').style.display = full ? '' : 'none';
+    var none = $('#t-change-none'); none.style.display = full ? 'none' : '';
+    if (!full) none.innerHTML = hasChange
+      ? '<b>' + esc(cur.toLowerCase() + '-' + title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')) + '</b>The branch, commits, checks and diff of this task sit here. The mockup draws them for HB-42.'
+      : '<b>No change yet</b>A change is created with its branch when the first run starts.';
+    $('#t-runs-full').style.display = full ? '' : 'none';
+    var gen = $('#t-runs-gen'); gen.style.display = full ? 'none' : '';
+    if (!full) gen.innerHTML = cost || act
+      ? '<div class="card"><div class="rows"><div class="row" style="border-top:0"><span class="av">I</span><div class="grow"><b style="font-weight:500">Implementer</b> <span class="muted">· Claude</span></div><span class="num muted" style="font-size:12px">' + cost + '</span>' + (act ? act.outerHTML : '<span class="pill ok">Completed</span>') + '</div></div></div>'
+      : '<div class="empty"><b>No run yet</b>A run starts when the task is Ready and a slot is free.</div>';
+    $('#t-nruns').textContent = full ? 4 : (cost || act ? 1 : '');
+    $('#t-origin-card').style.display = o.origin ? '' : 'none';
+    if (o.origin) { $('#t-origin-me').textContent = cur; $('#t-origin-leaf').textContent = 'Leaf: ' + o.spec; }
+    renderEvents();
+    arm($('#s-task'));
+  }
+  $('#t-title')._done = function (v) {
+    $('.title', card(cur)).textContent = v;
+    $$('[data-title="' + cur + '"]').forEach(function (n) { n.textContent = v; });
+    log(cur, 'Title changed');
+  };
+  $('#t-prompt')._done = function (v) { x(cur).prompt = v; log(cur, 'Instructions changed'); };
+  $('#t-accept')._done = function (v) { x(cur).accept = v; log(cur, 'Acceptance changed'); };
+  HOOK.taskRepo = function (v) { $('.repo', card(cur)).lastChild.textContent = v; log(cur, 'Repo set to ' + v); };
+  HOOK.taskAssignee = function (v) { x(cur).assignee = v; var m = $('.meta', card(cur)); m.textContent = m.textContent.replace(/Implementer|Unassigned/, v); log(cur, 'Assignee set to ' + v); };
+  HOOK.taskLanding = function (v) {
+    x(cur).landing = v;
+    var c = card(cur), lm = $$('.pill', c).filter(function (p) { return /Local merge/.test(p.textContent); })[0];
+    if (v !== 'Local merge' && lm) lm.remove();
+    if (v === 'Local merge' && !lm && statusOf(c) === 'review') addPill(c, '<span class="pill">' + ico('branch') + 'Local merge</span>');
+    tidy(c); log(cur, 'Landing set to ' + v);
+  };
+  ACT.toReady = function () { moveCard(card(cur), 'ready'); };
+  ACT.taskRetry = function () {
+    var key = cur;
+    if (key === 'HB-44' && $('#in-list .item[data-item="failure"]')) { ACT.retry(); return; }
+    setActivity(key, '<span class="pill" data-a>Queued</span>'); railRun(key, 'queued'); log(key, 'A run was queued · continues the stopped one'); toast(key + ' queued');
+  };
+  ACT.taskAnswer = function () { show('inbox'); showItem('question'); var a = $('#answer'); if (a) a.focus(); };
+  ACT.toBacklog = function () { moveCard(card(cur), 'backlog'); };
+  ACT.approve = function () {
+    var c = card(cur), pr = /#\d+/.exec(c.textContent);
+    log(cur, 'Approved');
+    if ((x(cur).landing || 'Pull request') === 'Local merge') moveCard(c, 'done', null, 'merged into main');
+    else toast('Approved · ' + cur + ' lands when ' + (pr ? pr[0] : 'its pull request') + ' is merged on GitHub');
+  };
+  ACT.requestChanges = function () {
+    var drafts = $$('#s-task .cmt.draft');
+    drafts.forEach(function (d) { d.classList.remove('draft'); $('.who', d).textContent = 'Sent with the review'; var f = $('[data-edit]', d); f.removeAttribute('data-edit'); f.removeAttribute('contenteditable'); });
+    log(cur, 'Changes requested' + (drafts.length ? ' · ' + drafts.length + (drafts.length > 1 ? ' comments' : ' comment') : ''));
+    moveCard(card(cur), 'in_progress', null, 'a run started on the review');
+  };
+  // A comment is drafted on a line and sent with the review.
+  ACT.lineComment = function (ln) {
+    var nx = ln.nextElementSibling;
+    if (nx && nx.classList.contains('draft')) { $('[data-edit]', nx).focus(); return; }
+    var d = el('<div class="cmt draft"><div class="who">Draft · sent with the review</div><div data-edit="text" data-new data-ph="Comment on this line" data-saved="Comment drafted"></div></div>');
+    ln.parentNode.insertBefore(d, ln.nextSibling); arm(d);
+    var f = $('[data-edit]', d); f._cancel = function () { d.remove(); }; f.focus();
+  };
+  // The status menu lists every status. The ones a person cannot choose say what moves a task there.
+  MENUS.taskStatus = function () {
+    var st = statusOf(card(cur)), items = [{ head: 'Move to' }];
+    ORDER.forEach(function (s) {
+      if (s === st) items.push({ label: ST[s][0], cur: true });
+      else if (MOVES[st].indexOf(s) >= 0) items.push({ label: ST[s][0], hint: s === 'backlog' && st !== 'ready' ? 'stops the run, keeps the change' : '', pick: function () { moveCard(card(cur), s); } });
+      else if (s === 'backlog') items.push({ label: 'Backlog', hint: 'reopens the task', pick: function () { moveCard(card(cur), 'backlog', null, 'reopened'); } });
+      else items.push({ label: ST[s][0], off: true, hint: s === 'ready' ? 'from Backlog' : ENTER[s].replace('Entered ', '') });
+    });
+    if (st !== 'done') items.push({ sep: true }, { label: 'Cancel the task', danger: true, pick: cancelTask });
+    return items;
+  };
+  function cancelTask() { var key = cur, c = card(key); c.remove(); railRun(key, null); inboxDrop(key); counts(); show('board'); toast(key + ' cancelled'); }
+  MENUS.taskMore = function () {
+    return [{ label: 'Duplicate', pick: function () { var c = card(cur), k = newCard($('.title', c).textContent + ' copy', $('.repo', c).textContent.trim()); toast(k + ' created in Backlog'); } },
+      { label: 'Copy link', pick: function () { toast('Link copied'); } },
+      { sep: true }, { label: 'Cancel the task', danger: true, pick: cancelTask }];
+  };
+  MENUS.dep = function (tr) {
+    var k = tr.dataset.key;
+    return [{ label: 'Open ' + k, pick: function () { openTask(k); } },
+      { label: 'Remove the dependency', pick: function () { var o = x(cur); o.deps = o.deps.filter(function (d) { return d !== k; }); updateBlocked(cur); log(cur, 'No longer depends on ' + k); renderTask(); toast('Dependency removed'); } }];
+  };
+  MENUS.addDep = function () {
+    var o = x(cur), mine = o.deps || [];
+    var items = $$('.tcard', cols).filter(function (c) { var k = keyOf(c); return k !== cur && mine.indexOf(k) < 0 && (x(k).deps || []).indexOf(cur) < 0; }).map(function (c) {
+      var k = keyOf(c);
+      return { label: k + '  ' + $('.title', c).textContent, hint: ST[statusOf(c)][0], pick: function () { (o.deps || (o.deps = [])).push(k); updateBlocked(cur); log(cur, 'Depends on ' + k); renderTask(); toast('Dependency added'); } };
+    });
+    return [{ head: 'Depends on' }].concat(items);
+  };
+
+  /* ---------- specs ---------- */
+  var LEGAL = { vague: ['drafted', 'archived'], drafted: ['validated', 'stale', 'archived'], validated: ['testing', 'stale'], testing: ['complete', 'stale', 'archived'], complete: ['stale', 'archived'], stale: ['drafted', 'validated', 'archived'], archived: ['drafted'] };
+  var TONE = { vague: '', drafted: '', validated: 'run', testing: 'warn', complete: 'ok', stale: 'err', archived: '' };
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function specEvent(text) { var rows = $('#spec-events'); rows.insertBefore(el('<div class="row"><span class="grow">' + esc(text) + '</span><span class="num muted" style="font-size:12px">just now</span></div>'), rows.firstChild); }
+  // The file's lifecycle decides which statuses the menu offers.
+  MENUS.specStatus = function (tr) {
+    var lab = $('[data-label]', tr), now = lab.textContent.toLowerCase(), items = [{ head: 'Move to' }];
+    ['drafted', 'validated', 'testing', 'complete', 'stale', 'archived'].forEach(function (s) {
+      if (s === now) items.push({ label: cap(s), cur: true });
+      else if (LEGAL[now].indexOf(s) >= 0) items.push({ label: cap(s), pick: function () {
+        lab.textContent = cap(s); tr.className = 'pill ' + TONE[s]; $('#s-specs .node.on .st').className = 'st ' + s;
+        specEvent(cap(s)); toast('Status written to the file');
+      } });
+      else items.push({ label: cap(s), off: true, hint: s === 'complete' ? 'only from Testing' : 'not from ' + cap(now) });
+    });
+    return items;
+  };
+  var docT;
+  $('#doc').addEventListener('input', function () {
+    var s = $('#spec-save'); s.textContent = 'Editing';
+    var h = $('#doc h1'); if (h) $$('[data-bind="spec-title"]').forEach(function (n) { n.textContent = h.textContent; });
+    clearTimeout(docT);
+    docT = setTimeout(function () { s.textContent = 'Saved to server/specs/search/saved-searches.md'; $('#spec-upd').textContent = 'updated today'; }, 700);
+  });
+  MENUS.addSpecDep = function () {
+    var have = $$('#spec-deps .grow').map(function (n) { return n.textContent; });
+    return [{ head: 'Depends on' }].concat([['ranking', 'validated', 'Validated'], ['platform/auth', 'complete', 'Complete'], ['platform/deploy', 'drafted', 'Drafted']].filter(function (s) { return have.indexOf(s[0]) < 0; }).map(function (s) {
+      return { label: s[0], hint: s[2], pick: function () {
+        $('#spec-deps').appendChild(el('<div class="row"><span class="node st ' + s[1] + '" style="padding:0;height:7px"></span><span class="grow">' + s[0] + '</span><span class="pill ' + TONE[s[1]] + '">' + s[2] + '</span><span class="x" data-act="rmDep" title="Remove">' + ico('x') + '</span></div>'));
+        toast('Dependency written to the file');
+      } };
+    }));
+  };
+  ACT.rmDep = function (b) { b.closest('.row').remove(); toast('Dependency removed from the file'); };
+  ACT.newSpec = function (b) {
+    var n = el('<div class="node"><span class="st vague"></span><span data-edit data-new data-ph="spec-name"></span></div>');
+    var h = b.closest('.rh'); h.parentNode.insertBefore(n, h.nextSibling); arm(n);
+    var f = $('[data-edit]', n);
+    f._cancel = function () { n.remove(); };
+    f._done = function (v) { f.textContent = v.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); f.removeAttribute('data-edit'); f.removeAttribute('contenteditable'); n.dataset.act = 'soon'; n.dataset.what = 'This spec'; };
+    f.dataset.saved = 'Spec created as Vague in ' + b.dataset.repo;
+    f.focus();
+  };
+  ACT.breakDown = function () { toast('A run of the orchestrator is queued · break down Saved searches'); };
+
+  /* ---------- whiteboard ---------- */
+  var canvas = $('#canvas'), tool = 'select', drag = null, linkFrom = null, suppress = false, version = 37;
+  var EDGES = [['n2', 'n4', 0], ['n9', 'n10', 1]];
+  function wbSaved() { version++; $('#wb-ver').textContent = 'Saved · version ' + version; }
+  function box(n) { return { x: n.offsetLeft, y: n.offsetTop, w: n.offsetWidth, h: n.offsetHeight }; }
+  // An edge is drawn from the two notes it joins, so it follows them.
+  function drawEdges() {
+    var svg = $('#edges');
+    $$('path.e', svg).forEach(function (p) { p.remove(); });
+    EDGES.forEach(function (e) {
+      var a = document.getElementById(e[0]), b = document.getElementById(e[1]); if (!a || !b) return;
+      var A = box(a), B = box(b), ax = A.x + A.w / 2, ay = A.y + A.h / 2, bx = B.x + B.w / 2, by = B.y + B.h / 2, d, s, k;
+      if (Math.abs(bx - ax) >= Math.abs(by - ay)) {
+        s = bx > ax ? 1 : -1; var x1 = ax + s * (A.w / 2 + 2), x2 = bx - s * (B.w / 2 + 4); k = Math.max(20, Math.abs(x2 - x1) / 2);
+        d = 'M' + x1 + ' ' + ay + ' C ' + (x1 + s * k) + ' ' + ay + ', ' + (x2 - s * k) + ' ' + by + ', ' + x2 + ' ' + by;
+      } else {
+        s = by > ay ? 1 : -1; var y1 = ay + s * (A.h / 2 + 2), y2 = by - s * (B.h / 2 + 4); k = Math.max(20, Math.abs(y2 - y1) / 2);
+        d = 'M' + ax + ' ' + y1 + ' C ' + ax + ' ' + (y1 + s * k) + ', ' + bx + ' ' + (y2 - s * k) + ', ' + bx + ' ' + y2;
+      }
+      var p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p.setAttribute('class', 'e'); p.setAttribute('d', d); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor');
+      p.setAttribute('stroke-width', '1.3'); p.setAttribute('marker-end', 'url(#ah)');
+      if (e[2]) p.setAttribute('stroke-dasharray', '4 4');
+      svg.appendChild(p);
+    });
+  }
+  function selection() { return $$('.note.sel', canvas); }
+  function selBar() {
+    var n = selection().length, bar = $('#wb-sel');
+    bar.style.display = n ? '' : 'none';
+    $('#wb-count').textContent = n + ' selected';
+  }
+  function setTool(t) {
+    tool = t; if (linkFrom) linkFrom.classList.remove('src'); linkFrom = null;
+    canvas.classList.toggle('t-note', t === 'note'); canvas.classList.toggle('t-link', t === 'link');
+    $$('.wb-tools [data-tool]').forEach(function (b) { b.classList.toggle('on', b.dataset.tool === t); });
+  }
+  ACT.tool = function (b) { setTool(b.dataset.tool); if (b.dataset.tool === 'link') toast('Pick the note the connector starts from, then the note it ends at'); };
+  function editNote(n, isNew) {
+    var tx = $('.tx', n), was = tx.textContent;
+    tx.setAttribute('contenteditable', 'plaintext-only'); if (tx.contentEditable !== 'plaintext-only') tx.setAttribute('contenteditable', 'true');
+    tx.focus(); selectAll(tx);
+    tx.onkeydown = function (e) { if (e.isComposing) return; if (e.key === 'Escape') { tx.textContent = was; tx.blur(); } else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); tx.blur(); } };
+    tx.onblur = function () {
+      tx.removeAttribute('contenteditable'); tx.onblur = tx.onkeydown = null;
+      var v = tx.textContent.trim(); tx.textContent = v;
+      if (!v && isNew) { n.remove(); selBar(); return; }
+      if (!v) { tx.textContent = was; return; }
+      if (v !== was || isNew) wbSaved();
+    };
+  }
+  canvas.addEventListener('dblclick', function (e) { var n = e.target.closest('.note'); if (n && !e.target.closest('.tag')) editNote(n); });
+  canvas.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0 || e.target.closest('.wb-tools, .wb-sel, .wb-foot, [contenteditable]')) return;
+    var n = e.target.closest('.note, .wb-card, .frame'), r = canvas.getBoundingClientRect();
+    if (tool === 'note') {
+      var nn = el('<div class="note y" id="n' + Date.now() + '"><span class="tx"></span></div>');
+      nn.style.left = Math.round(e.clientX - r.left - 66) + 'px'; nn.style.top = Math.round(e.clientY - r.top - 50) + 'px';
+      canvas.insertBefore(nn, $('#wb-sel')); setTool('select'); e.preventDefault(); editNote(nn, true); return;
+    }
+    if (tool === 'link') {
+      if (!n || !n.classList.contains('note')) { setTool('select'); return; }
+      if (!linkFrom) { linkFrom = n; n.classList.add('src'); return; }
+      if (linkFrom !== n) { EDGES.push([linkFrom.id, n.id, 0]); drawEdges(); wbSaved(); toast('Connector added'); }
+      setTool('select'); return;
+    }
+    if (!n) { selection().forEach(function (s) { s.classList.remove('sel'); }); selBar(); return; }
+    var group = [n];
+    if (n.classList.contains('frame')) {
+      // A frame carries what sits inside it.
+      var F = box(n);
+      $$('.note, .wb-card', canvas).forEach(function (m) { var M = box(m), cx = M.x + M.w / 2, cy = M.y + M.h / 2; if (cx > F.x && cx < F.x + F.w && cy > F.y && cy < F.y + F.h) group.push(m); });
+    } else if (n.classList.contains('sel')) group = selection();
+    drag = { n: n, group: group.map(function (g) { return { n: g, x: g.offsetLeft, y: g.offsetTop }; }), sx: e.clientX, sy: e.clientY, moved: false };
+  });
+  window.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+    if (!drag.moved) { drag.moved = true; drag.n.classList.add('moving'); }
+    drag.group.forEach(function (g) { g.n.style.left = g.x + dx + 'px'; g.n.style.top = g.y + dy + 'px'; });
+    drawEdges();
+  });
+  function endWbDrag() {
+    if (!drag) return;
+    var d = drag; drag = null; d.n.classList.remove('moving');
+    if (d.moved) { suppress = true; setTimeout(function () { suppress = false; }, 0); wbSaved(); return; }
+    if (d.n.classList.contains('note')) { d.n.classList.toggle('sel'); selBar(); }
+  }
+  window.addEventListener('pointerup', endWbDrag);
+  window.addEventListener('pointercancel', endWbDrag);
+  // A drag that ends on a card must not open it.
+  canvas.addEventListener('click', function (e) { if (suppress) { e.stopPropagation(); e.preventDefault(); } }, true);
+  ACT.noteColor = function (s) { selection().forEach(function (n) { n.classList.remove('y', 'g', 'b', 'p'); n.classList.add(s.dataset.c); }); wbSaved(); };
+  ACT.noteDelete = function () {
+    var ids = selection().map(function (n) { var id = n.id; n.remove(); return id; });
+    EDGES = EDGES.filter(function (e) { return ids.indexOf(e[0]) < 0 && ids.indexOf(e[1]) < 0; });
+    drawEdges(); selBar(); wbSaved(); toast(ids.length + (ids.length > 1 ? ' notes deleted' : ' note deleted'));
+  };
+  // Converting a selection makes objects whose origin is the notes, and each note says what it became.
+  ACT.wbTasks = function () {
+    var made = selection().map(function (n) {
+      var key = newCard($('.tx', n).textContent, 'server'), old = $('.tag', n); if (old) old.remove();
+      x(key).log = [['Created from a note on Saved searches brainstorm', 'just now']];
+      n.appendChild(el('<span class="tag" data-task="' + key + '">' + ico('board', '') + key + '</span>')); n.classList.remove('sel');
+      return key;
+    });
+    selBar(); wbSaved(); toast(made.length + (made.length > 1 ? ' tasks' : ' task') + ' created in Backlog: ' + made.join(', '));
+  };
+  ACT.wbSpec = function () { var n = selection().length; toast('A run of the orchestrator is queued · draft a spec from ' + n + (n > 1 ? ' notes' : ' note')); };
+  ACT.wbAsk = function () {
+    var n = selection().length; show('thread');
+    var ta = $('#composer'); ta.value = 'About the ' + n + (n > 1 ? ' notes' : ' note') + ' selected on ' + $('#wb-title').textContent + ': '; ta.focus();
+  };
+
+  /* ---------- agents ---------- */
+  var VERBS = ['Read repos and specs', 'Edit specs', 'Create tasks', 'Schedule tasks', 'Run code', 'Push and open pull requests', 'Land changes'];
+  var CAP = 'AAAKAAK';   // The project's policy: the most an agent here may have, row by row.
+  var SCHED = 'Every hour|Daily at 09:00|Mondays at 09:00|First of the month';
+  var NEXT = { 'Every hour': '11:00', 'Daily at 09:00': 'tomorrow 09:00', 'Mondays at 09:00': 'Monday 09:00', 'First of the month': 'Jan 1, 09:00' };
+  var EVENTS = 'A change gets commits|A check fails on a pull request|A task enters Review|A run fails|A spec goes Stale';
+  var AG = {
+    O: { n: 'Orchestrator', role: 'Orchestrator', h: 'Claude', main: 1, c2: 'Runs when a message arrives', starts: 'When a message arrives in one of the project\'s threads', pol: 'AAAKNNN', spent: 0.66, day: '$5.00', run: '$1.00', min: '20 min', n1: '2 runs',
+      ins: 'Answer in the thread. Turn a request into specs and tasks, hand the tasks to the workers, and report what changed.',
+      runs: [['Today 09:38', 'answered in Saved searches', '1m · $0.08'], ['Dec 3, 14:44', 'broke Saved searches into 3 leaves', '3m · $0.27'], ['Dec 3, 14:06', 'drafted Saved searches from 4 notes', '4m · $0.31']] },
+    I: { n: 'Implementer', role: 'Worker', h: 'Claude', c2: 'Runs tasks that are ready', starts: 'When a task assigned to it is Ready and a slot is free', pol: 'ANNNAAK', spent: 5.75, day: '$12.00', run: '$3.00', min: '60 min', n1: '2 runs', fs: 'The task\'s worktree', net: 'Open',
+      ins: 'Do what the task says and nothing else. Run the repo\'s checks before finishing. Commit in small steps, each with a message that says what changed.',
+      runs: [['Today 10:26', 'HB-46 · running', '6m · $0.84'], ['Today 10:22', 'HB-42 · completed', '8m · $0.92'], ['Today 06:32', 'HB-44 · stopped at the 60 minute limit', '60m · $2.10', 1]] },
+    W: { n: 'Commit writer', role: 'Utility', h: 'Claude', builtin: 1, c2: 'Called when a change lands', starts: 'When a change lands by a local merge and needs a message', pol: 'ANNNNNN', spent: 0, day: '$1.00', run: '$0.05', min: '1 min', n1: '1 run', fs: 'Nothing',
+      ins: 'Write one commit message for the diff: a subject that says what changed, and a body only when the reason is not obvious from the diff.',
+      runs: [['Dec 4, 16:02', 'HB-40 · wrote the merge message', '4s · $0.01']] },
+    R: { n: 'Reviewer', role: 'Reviewer', h: 'Codex', trig: { kind: 'event', when: 'A change gets commits', asks: 'Review the new commits against the task and its acceptance. Comment on the lines that are wrong.' }, pol: 'ANNNANN', spent: 0.45, day: '$3.00', run: '$0.50', min: '10 min', n1: '1 run', fs: 'A copy of the change',
+      ins: 'Review as the person who will maintain this code. Report defects, not style.',
+      runs: [['Today 10:31', 'HB-42 · running', '1m · $0.06'], ['Today 09:01', 'HB-42 · commented on 1 line', '3m · $0.11'], ['Today 08:32', 'HB-45 · no comment', '6m · $0.28']] },
+    D: { n: 'Drift watch', role: 'Orchestrator', h: 'Claude', trig: { kind: 'schedule', when: 'Daily at 09:00', missed: 'Run once at the next start', asks: 'Compare each validated spec with the code it names and report where they disagree.' }, pol: 'AKKNNNN', spent: 0.21, day: '$2.00', run: '$0.50', min: '15 min', n1: '1 run',
+      ins: 'Read, compare and report. Propose a change to a spec or a new task; make neither unasked.',
+      runs: [['Today 10:20', 'asked to mark 1 spec stale and create 1 task', '14m · $0.21'], ['Yesterday 09:00', 'no drift', '9m · $0.14'], ['Dec 4, 09:00', 'no drift', '8m · $0.12'], ['Dec 3, 09:00', 'stopped at its $0.50 limit', '15m · $0.50', 1]] },
+    T: { n: 'CI triage', role: 'Orchestrator', h: 'Claude', trig: { kind: 'event', when: 'A check fails on a pull request', asks: 'Read the failing check, say what broke in a comment on the pull request, and open a task when the fix is more than a retry.' }, pol: 'ANKNNNN',
+      ins: 'Explain a failure in two sentences a person can act on.', runs: [['Dec 4, 10:52', 'commented on #212', '2m · $0.07']] },
+    A: { n: 'Dependency audit', role: 'Orchestrator', h: 'Codex', trig: { kind: 'schedule', when: 'Mondays at 09:00', missed: 'Skip', asks: 'List the dependencies that have a newer compatible version and open one task for each group that can be updated together.' }, pol: 'ANKNNNN',
+      ins: 'Group updates that have to move together. Leave major versions to a person.', runs: [['Mon 09:00', 'nothing to update', '4m · $0.09']] },
+    S: { n: 'Stale branch sweep', role: 'Orchestrator', h: 'Claude', off: 1, trig: { kind: 'schedule', when: 'First of the month', missed: 'Skip', asks: 'List the branches with no commit in 30 days and no open change.' }, pol: 'ANNNNNN',
+      ins: 'List; delete nothing.', runs: [['Dec 1, 09:00', 'listed 4 branches', '2m · $0.05']] }
+  };
+  var curAgent = 'D', agentN = 0;
+  function syncRow(id) {
+    var a = AG[id], r = $('#s-agents .arow[data-agent="' + id + '"]'); if (!r) return;
+    $('.av', r).textContent = a.n.charAt(0).toUpperCase();
+    $('.nm', r).textContent = a.n;
+    $('.sub', r).textContent = a.main ? a.h + ' · answers this project\'s threads' : a.role + ' · ' + a.h + (a.builtin ? ' · built in' : '');
+    var t = a.trig;
+    $('.c2', r).innerHTML = !t ? esc(a.c2 || 'Runs when asked')
+      : '<svg class="i s muted" style="vertical-align:-2px"><use href="#i-' + (t.kind === 'schedule' ? 'clock' : /pull request/.test(t.when) ? 'pr' : 'branch') + '"/></svg> ' + esc(t.kind === 'schedule' ? t.when : 'When ' + t.when.charAt(0).toLowerCase() + t.when.slice(1));
+  }
+  function renderAgent(id) {
+    curAgent = id;
+    var a = AG[id], ro = !!a.builtin, t = a.trig, h = '';
+    $$('#s-agents .arow').forEach(function (r) { r.classList.toggle('on', r.dataset.agent === id); });
+    function ed(f, saved) { return ro ? '' : ' data-edit data-on="ag" data-f="' + f + '"' + (saved ? ' data-saved="' + saved + '"' : ''); }
+    function chip(f, opts, v) { return ro ? '<span class="chip ro">' + esc(v) + '</span>' : '<span class="chip" data-menu="choice" data-on="ag" data-f="' + f + '" data-options="' + opts + '"><span data-label>' + esc(v) + '</span></span>'; }
+    function pick(on, f, opts, v) { return ro ? '<span class="ro">' + esc(v) + '</span>' : '<span class="pick" data-menu="choice" data-on="' + on + '" data-f="' + f + '" data-options="' + opts + '"><span data-label>' + esc(v) + '</span></span>'; }
+    function row(k, v, top) { return '<div class="row' + (top ? ' top' : '') + '"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>'; }
+
+    h += '<div style="display:flex;align-items:flex-start;gap:10px;padding:2px 2px 0"><span class="av" style="width:32px;height:32px;font-size:13px">' + esc(a.n.charAt(0).toUpperCase()) + '</span>'
+      + '<div class="grow"><b style="font-size:var(--fs-lg);font-weight:600"><span' + ed('n', 'Agent renamed') + '>' + esc(a.n) + '</span></b>'
+      + '<div class="chips">' + chip('role', 'Orchestrator|Worker|Reviewer|Utility', a.role) + chip('h', 'Claude|Codex|Cursor|OpenCode|Pi', a.h) + chip('model', 'Default model|A larger model|A faster model', a.model || 'Default model') + '</div></div>'
+      + (t ? '<button class="btn sm" data-act="runNow">' + ico('play') + 'Run now</button>' : '')
+      + '<button class="icon-btn" data-menu="agentMore" title="More">' + ico('more', '') + '</button></div>';
+    if (ro) h += '<div class="banner">' + ico('lock') + '<span class="grow">Built in. It cannot be changed; a copy of it can.</span><button class="btn sm" data-act="dupAgent">Duplicate</button></div>';
+
+    h += '<div class="card"><div class="card-h"><span class="eyebrow">Instructions</span></div><div style="padding:0 14px 14px"><div'
+      + (ro ? '' : ' data-edit="text" data-on="ag" data-f="ins" data-ph="What this agent is for and how it should work" data-saved="Instructions saved"') + ' style="color:var(--ink-2)">' + esc(a.ins || '') + '</div></div></div>';
+
+    h += '<div class="card"><div class="card-h"><span class="eyebrow">' + (t ? 'Trigger' : 'Starts') + '</span><div class="sp"></div>'
+      + (ro ? '' : t ? '<button class="icon-btn" style="width:24px;height:24px" data-menu="trigMore" title="More">' + ico('more', '') + '</button>' : '<button class="btn sm ghost" data-act="addTrig">' + ico('plus') + 'Add a trigger</button>') + '</div><div class="rows kv">';
+    if (!t) h += row('How', '<span class="ro" title="Follows from the agent\'s role">' + esc(a.starts || 'When it is asked') + '</span>');
+    else {
+      var asks = '<span' + (ro ? '' : ' data-edit="text" data-on="trig" data-f="asks" data-saved="Trigger saved"') + ' style="color:var(--ink-2)">' + esc(t.asks) + '</span>';
+      if (t.kind === 'schedule') h += row('Schedule', pick('trig', 'when', SCHED, t.when) + '<span class="muted">Europe/Berlin</span>') + row('If missed', pick('trig', 'missed', 'Run once at the next start|Skip', t.missed)) + row('Asks', asks, 1)
+        + row('Next', '<span class="num ro" title="Worked out from the schedule">' + (a.off ? 'Paused' : NEXT[t.when]) + '</span>');
+      else h += row('When', pick('trig', 'when', EVENTS, t.when)) + row('Asks', asks, 1);
+    }
+    h += '</div></div>';
+
+    h += '<div class="card"><div class="card-h"><span class="eyebrow">May do unasked</span><div class="sp"></div><span class="muted" style="font-size:12px">Harbor\'s policy caps each row</span></div><div>';
+    VERBS.forEach(function (v, i) {
+      var now = a.pol.charAt(i), capped = CAP.charAt(i) !== 'A';
+      h += '<div class="prow">' + v + '<div class="seg xs' + (ro ? ' locked' : '') + '" data-on="pol" data-i="' + i + '">'
+        + '<span class="allow' + (now === 'A' ? ' on' : '') + (capped ? ' off" title="Harbor\'s policy stops at Ask' : '') + '">Allow</span>'
+        + '<span class="ask' + (now === 'K' ? ' on' : '') + '">Ask</span><span class="' + (now === 'N' ? 'on' : '') + '">Never</span></div></div>';
+    });
+    h += '</div></div>';
+
+    var spent = a.spent || 0, day = a.day || '$2.00';
+    h += '<div class="card"><div class="card-h"><span class="eyebrow">Budget</span><div class="sp"></div><span class="num muted" style="font-size:12px">$' + spent.toFixed(2) + ' of <span' + ed('day', 'Budget saved') + '>' + day + '</span> today</span></div>'
+      + '<div style="padding:0 14px 12px"><div class="meter"><i style="width:' + Math.min(100, spent / (parseFloat(day.slice(1)) || 1) * 100) + '%"></i></div></div><div class="rows kv">'
+      + row('Each run', '<span class="num"><span' + ed('run', 'Budget saved') + '>' + (a.run || '$0.50') + '</span> · <span' + ed('min', 'Budget saved') + '>' + (a.min || '10 min') + '</span></span>')
+      + row('At once', '<span class="num"><span' + ed('n1', 'Budget saved') + '>' + (a.n1 || '1 run') + '</span></span>')
+      + row('Reach', pick('ag', 'fs', 'The task\'s worktree|A copy of the change|The project\'s repos|This computer|Nothing', a.fs || 'The project\'s repos') + '<span class="muted">·</span>' + pick('ag', 'net', 'No network|Allowed hosts|Open', a.net || 'No network'))
+      + '</div></div>';
+
+    h += '<div class="card"><div class="card-h"><span class="eyebrow">Recent runs</span></div><div class="rows">'
+      + ((a.runs || []).map(function (r) { return '<div class="row ro"><span class="grow">' + r[0] + ' <span' + (r[3] ? ' style="color:var(--err)"' : ' class="muted"') + '>· ' + esc(r[1]) + '</span></span><span class="num muted" style="font-size:12px">' + r[2] + '</span></div>'; }).join('')
+        || '<div class="row ro"><span class="muted">No run yet</span></div>')
+      + '</div></div>';
+    $('#agent').innerHTML = h;
+    arm($('#agent'));
+  }
+  ACT.agent = function (r) { renderAgent(r.dataset.agent); };
+  HOOK.ag = function (v, f) {
+    var a = AG[curAgent], k = f.dataset.f;
+    if (k === 'day' || k === 'run') v = '$' + (parseFloat(v.replace(/[^\d.]/g, '')) || 0).toFixed(2);
+    a[k] = v; syncRow(curAgent); renderAgent(curAgent);
+  };
+  HOOK.trig = function (v, f) { AG[curAgent].trig[f.dataset.f] = v; syncRow(curAgent); renderAgent(curAgent); };
+  HOOK.pol = function (v, seg) { var a = AG[curAgent], i = +seg.dataset.i; a.pol = a.pol.slice(0, i) + { Allow: 'A', Ask: 'K', Never: 'N' }[v] + a.pol.slice(i + 1); toast('Policy saved'); };
+  ACT.runNow = function () { toast(AG[curAgent].n + ' is queued'); };
+  ACT.addTrig = function () { AG[curAgent].trig = { kind: 'schedule', when: 'Daily at 09:00', missed: 'Skip', asks: '' }; syncRow(curAgent); renderAgent(curAgent); var f = $('#agent [data-f="asks"]'); if (f) f.focus(); toast('Trigger added'); };
+  MENUS.trigMore = function () {
+    var a = AG[curAgent], t = a.trig;
+    return [{ label: t.kind === 'schedule' ? 'Fire on an event instead' : 'Fire on a schedule instead', pick: function () {
+        if (t.kind === 'schedule') { t.kind = 'event'; t.when = 'A change gets commits'; } else { t.kind = 'schedule'; t.when = 'Daily at 09:00'; t.missed = 'Skip'; }
+        syncRow(curAgent); renderAgent(curAgent); toast('Trigger saved'); } },
+      { sep: true }, { label: 'Remove the trigger', danger: true, pick: function () { a.trig = null; syncRow(curAgent); renderAgent(curAgent); toast('Trigger removed'); } }];
+  };
+  function addAgentRow(id, into) {
+    var r = el('<div class="arow" data-act="agent" data-agent="' + id + '"><span class="av"></span><div class="grow"><div class="nm"></div><div class="sub"></div></div><div class="c2"></div><div class="c3">No run yet</div><span class="switch on"></span></div>');
+    into.appendChild(r); syncRow(id);
+  }
+  ACT.newAgent = function () {
+    var id = 'N' + (++agentN);
+    AG[id] = { n: 'New agent', role: 'Worker', h: 'Claude', c2: 'Runs tasks that are ready', starts: 'When a task assigned to it is Ready and a slot is free', pol: 'ANNNNNN', fs: 'The task\'s worktree', runs: [] };
+    addAgentRow(id, $('#ag-workers')); renderAgent(id);
+    var f = $('#agent [data-f="n"]'); f.focus(); selectAll(f);
+  };
+  function dupAgent() {
+    var id = 'N' + (++agentN), src = AG[curAgent], a = JSON.parse(JSON.stringify(src));
+    a.n = src.n + ' copy'; a.builtin = 0; a.main = 0; a.spent = 0; a.runs = [];
+    AG[id] = a; addAgentRow(id, $('#s-agents .arow[data-agent="' + curAgent + '"]').parentNode); renderAgent(id);
+    toast(a.n + ' created');
+  }
+  ACT.dupAgent = dupAgent;
+  MENUS.agentMore = function () {
+    var a = AG[curAgent];
+    return [{ label: 'Duplicate', pick: dupAgent }, { sep: true },
+      { label: 'Delete', danger: !(a.builtin || a.main), off: !!(a.builtin || a.main), hint: a.main ? 'the project\'s orchestrator' : a.builtin ? 'built in' : '', pick: function () {
+        var id = curAgent; $('#s-agents .arow[data-agent="' + id + '"]').remove(); delete AG[id]; renderAgent(AG.D ? 'D' : Object.keys(AG)[0]); toast(a.n + ' deleted'); } }];
+  };
+
+  /* ---------- start ---------- */
+  var ta = $('#composer');
+  ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ACT.send(); } });
+  ta.addEventListener('input', function () { ta.style.height = ''; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; });
+  $('#th-title')._done = function (v) {
+    $('#s-thread .titem.on b').textContent = v;
+    if (curThread === 't1') $$('[data-bind="thread-title"]').forEach(function (n) { n.textContent = v; });
+  };
+  arm(document);
+  $$('#s-agents .arow').forEach(function (r) { $('.av', r).textContent = AG[r.dataset.agent].n.charAt(0).toUpperCase(); });
+  counts(); inboxCounts(); selBar(); renderTask(); renderAgent('D');
   show(location.hash.slice(1) || 'inbox');
 })();
 </script>
