@@ -347,7 +347,7 @@ h1,h2,h3,p{margin:0}
 [data-edit]{outline:0;border-radius:4px;cursor:text;transition:background .12s,box-shadow .12s}
 [data-edit]:hover{background:var(--bg-hover);box-shadow:0 0 0 3px var(--bg-hover)}
 [data-edit]:focus{background:var(--bg-card);box-shadow:0 0 0 3px var(--bg-card),0 0 0 4px var(--accent-line),0 0 0 7px var(--accent-tint)}
-[data-edit]:empty::before{content:attr(data-ph);color:var(--ink-4)}
+[data-edit]:empty::before{content:attr(data-ph);color:var(--ink-3)}
 [data-edit="text"]{display:block;white-space:pre-wrap;min-height:1.45em}
 [data-menu]{cursor:pointer;user-select:none}
 .pill[data-menu]::after,.chip[data-menu]:not(.add)::after,.pick::after{content:"";width:4px;height:4px;border-right:1.4px solid currentColor;border-bottom:1.4px solid currentColor;transform:translateY(-1px) rotate(45deg);opacity:.55;margin-left:2px;flex:none}
@@ -374,7 +374,7 @@ h1,h2,h3,p{margin:0}
 .mi.danger{color:var(--err)}
 .mi.off{color:var(--ink-4);cursor:default}
 .mi.off:hover{background:transparent}
-.mi.off small{color:var(--ink-4)}
+.mi.off small{color:var(--ink-3)}
 .menu .sep{height:1px;background:var(--rule);margin:5px 0}
 .menu .mh{padding:6px 9px 4px;color:var(--ink-3);font-size:11.5px;font-weight:600}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(8px);padding:9px 14px;border-radius:var(--r-pill);background:var(--ink);color:var(--bg);font:500 12.5px/1 var(--font-sans);opacity:0;pointer-events:none;transition:opacity .16s,transform .16s var(--ease-fluid);z-index:60;white-space:nowrap}
@@ -396,7 +396,7 @@ input.q::placeholder{color:var(--ink-3)}
 .idetail.on{display:block}
 .answer{margin-top:10px;border:1px solid var(--rule-2);border-radius:var(--r-lg);background:var(--bg-card);padding:10px 12px}
 .answer textarea,.composer textarea{display:block;width:100%;border:0;outline:0;resize:none;background:transparent;color:var(--ink);font:400 var(--fs-md)/1.5 var(--font-sans);min-height:30px;max-height:160px;padding:0}
-.answer textarea::placeholder,.composer textarea::placeholder{color:var(--ink-4)}
+.answer textarea::placeholder,.composer textarea::placeholder{color:var(--ink-3)}
 .answer:focus-within,.composer .box:focus-within{border-color:var(--accent-line);box-shadow:0 0 0 3px var(--accent-tint)}
 .done-line{display:flex;align-items:center;gap:8px;margin-top:22px;color:var(--ink-2)}
 .send{border:0;cursor:pointer}
@@ -442,7 +442,7 @@ input.q::placeholder{color:var(--ink-3)}
 .note.src{outline:2px dashed var(--accent);outline-offset:2px}
 .note .tx{outline:0;display:block;min-height:1.35em;overflow:hidden}
 .note .tx[contenteditable]{cursor:text;user-select:text}
-.note .tx:empty::before{content:"Note";color:var(--ink-3);opacity:.7}
+.note .tx:empty::before{content:"Note";color:var(--ink-3)}
 .frame{cursor:grab;touch-action:none}
 .wb-card{touch-action:none}
 .canvas.t-note,.canvas.t-link{cursor:crosshair}
