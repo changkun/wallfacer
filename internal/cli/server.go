@@ -564,7 +564,11 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) *Serv
 	}
 
 	actualHostPort := normalizeBrowserVisibleHostPort(cfg.Addr, ln.Addr())
-	actualPort := ln.Addr().(*net.TCPAddr).Port
+	tcpAddr, ok := ln.Addr().(*net.TCPAddr)
+	if !ok {
+		logger.Fatal("listen", "error", fmt.Errorf("the listener's address %s is not a TCP address", ln.Addr()))
+	}
+	actualPort := tcpAddr.Port
 
 	// The default redirect URL names the requested port. On any other port the
 	// issuer would return the browser, with the authorization code, to whatever
