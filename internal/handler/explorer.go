@@ -196,7 +196,7 @@ func (h *Handler) ExplorerStream(w http.ResponseWriter, r *http.Request) {
 	// roots plus the client's validated expanded dirs, re-validated every tick.
 	targets := func() []string {
 		dirs := h.currentWorkspaces()
-		return append(dirs, h.validatedExpandedDirs(r.Context(), expandedRaw)...)
+		return append(dirs, h.validatedExpandedDirs(expandedRaw)...)
 	}
 
 	prevFingerprints := make(map[string]string)
@@ -253,7 +253,7 @@ const maxExpandedDirs = 256
 // currently-visible workspace, de-duplicated and capped at maxExpandedDirs.
 // Paths that escape every visible workspace (or no longer exist) are dropped;
 // their parent root or expanded ancestor still catches structural changes.
-func (h *Handler) validatedExpandedDirs(_ context.Context, raw string) []string {
+func (h *Handler) validatedExpandedDirs(raw string) []string {
 	if raw == "" {
 		return nil
 	}

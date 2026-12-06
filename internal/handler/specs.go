@@ -36,7 +36,7 @@ import (
 // single TreeResponse and attaches the roadmap index (specs/README.md
 // from the first workspace that has one). Shared by GetSpecTree and
 // the SSE SpecTreeStream so both surfaces emit the same shape.
-func (h *Handler) collectSpecTree(_ context.Context) spec.TreeResponse {
+func (h *Handler) collectSpecTree() spec.TreeResponse {
 	workspaces := h.currentWorkspaces()
 
 	var allNodes []spec.NodeResponse
@@ -87,7 +87,7 @@ type groupedTreeResponse struct {
 // folder so the navigation can show each folder's specs separately. A folder is
 // included when it has either spec nodes or a roadmap README. Shared by
 // GetSpecTree and SpecTreeStream.
-func (h *Handler) collectGroupedSpecTree(_ context.Context) groupedTreeResponse {
+func (h *Handler) collectGroupedSpecTree() groupedTreeResponse {
 	workspaces := h.currentWorkspaces()
 	groups := make([]specGroup, 0, len(workspaces))
 	for _, ws := range workspaces {
@@ -124,18 +124,18 @@ type specTreeResponse struct {
 }
 
 // specTree assembles the combined flat + grouped payload.
-func (h *Handler) specTree(ctx context.Context) specTreeResponse {
+func (h *Handler) specTree() specTreeResponse {
 	return specTreeResponse{
-		TreeResponse: h.collectSpecTree(ctx),
-		Groups:       h.collectGroupedSpecTree(ctx).Groups,
+		TreeResponse: h.collectSpecTree(),
+		Groups:       h.collectGroupedSpecTree().Groups,
 	}
 }
 
 // GetSpecTree returns the spec tree both merged (flat Nodes/Progress/Index) and
 // grouped per workspace folder (Groups), so the navigation can show specs from
 // different folders separately while older consumers keep working.
-func (h *Handler) GetSpecTree(w http.ResponseWriter, r *http.Request) {
-	httpjson.Write(w, http.StatusOK, h.specTree(r.Context()))
+func (h *Handler) GetSpecTree(w http.ResponseWriter, _ *http.Request) {
+	httpjson.Write(w, http.StatusOK, h.specTree())
 }
 
 // SpecTreeStream sends SSE notifications when the spec tree changes.
@@ -150,7 +150,7 @@ func (h *Handler) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	collectTree := func() specTreeResponse { return h.specTree(r.Context()) }
+	collectTree := h.specTree
 
 	send := func(tree specTreeResponse) ([]byte, bool) {
 		data, err := json.Marshal(tree, jsonopt.Write)
