@@ -5,6 +5,7 @@ package livelog
 
 import (
 	"context"
+	"errors"
 	"io"
 	"sync"
 	"testing"
@@ -52,7 +53,7 @@ func TestPostCloseReaderGetsEOF(t *testing.T) {
 	if string(got) != "hello" {
 		t.Fatalf("ReadChunk = %q, want %q", got, "hello")
 	}
-	if _, err := r.ReadChunk(context.Background()); err != io.EOF {
+	if _, err := r.ReadChunk(context.Background()); !errors.Is(err, io.EOF) {
 		t.Fatalf("second ReadChunk err = %v, want io.EOF", err)
 	}
 }

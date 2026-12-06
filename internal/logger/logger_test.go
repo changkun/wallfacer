@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -68,7 +69,7 @@ func TestFatal(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected Fatal to exit with non-zero code")
 	}
-	exitErr, ok := err.(*exec.ExitError)
+	exitErr, ok := errors.AsType[*exec.ExitError](err)
 	if !ok {
 		t.Fatalf("expected *exec.ExitError, got %T: %v", err, err)
 	}

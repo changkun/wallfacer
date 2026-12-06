@@ -5,6 +5,7 @@ package agentsession
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -49,7 +50,7 @@ func TestThreadManager_Delete(t *testing.T) {
 	}
 
 	// A visible thread cannot be deleted.
-	if err := tm.Delete(meta.ID); err != ErrThreadNotArchived {
+	if err := tm.Delete(meta.ID); !errors.Is(err, ErrThreadNotArchived) {
 		t.Fatalf("Delete(visible) = %v, want ErrThreadNotArchived", err)
 	}
 
@@ -69,7 +70,7 @@ func TestThreadManager_Delete(t *testing.T) {
 		t.Errorf("thread dir should be removed, stat err = %v", err)
 	}
 	// Deleting a missing thread reports not found.
-	if err := tm.Delete("nope"); err != ErrThreadNotFound {
+	if err := tm.Delete("nope"); !errors.Is(err, ErrThreadNotFound) {
 		t.Errorf("Delete(missing) = %v, want ErrThreadNotFound", err)
 	}
 }

@@ -5,6 +5,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -284,7 +285,7 @@ func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.U
 			return
 		}
 		if err := validateTaskWorktreesForCommit(task); err != nil {
-			if se, ok := err.(*statusError); ok {
+			if se, ok := errors.AsType[*statusError](err); ok {
 				http.Error(w, se.msg, se.code)
 				return
 			}

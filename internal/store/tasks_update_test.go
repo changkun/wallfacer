@@ -4,6 +4,7 @@
 package store
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -82,7 +83,7 @@ func TestMutateTask_AbortOnFnError(t *testing.T) {
 	// We need a fn that actually returns an error.  Use mutateTask directly.
 	callErr := fmt.Errorf("intentional fn error")
 	err = s.mutateTask(task.ID, func(_ *Task) error { return callErr })
-	if err != callErr {
+	if !errors.Is(err, callErr) {
 		t.Fatalf("expected callErr back, got %v", err)
 	}
 
