@@ -176,7 +176,10 @@ const resolveAuthorTimeout = 5 * time.Second
 // ResolveAuthor returns the local git user.name. Falls back to
 // "unknown" when git is not installed, does not answer within
 // resolveAuthorTimeout, or no name is configured, so Scaffold remains usable
-// in throwaway environments.
+// in throwaway environments. It takes no context: the callers build a spec
+// file's frontmatter and carry none, and the call bounds itself.
+//
+//nolint:contextcheck // a local configuration read that bounds itself
 func ResolveAuthor() string {
 	ctx, cancel := context.WithTimeout(context.Background(), resolveAuthorTimeout)
 	defer cancel()

@@ -280,6 +280,7 @@ func (h *Handler) TestSandbox(w http.ResponseWriter, r *http.Request) {
 		TmpDir:        h.runner.TmpDir(),
 		CodexAuthPath: h.runner.CodexAuthPath(),
 	})
+	//nolint:contextcheck // a run lives under its runner's own context; the task's timeout bounds the probe
 	probeRunner.Run(task.ID, prompt, "", false)
 	// Run starts the oversight summary in the background when the probe ends
 	// its turn; wait for it so it runs on the probed credentials before the

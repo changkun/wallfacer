@@ -190,6 +190,12 @@ func (h *Handler) resumeWaitingTaskWithFeedbackLocked(ctx context.Context, s *st
 // On success it transitions the task to done; on failure it transitions to
 // failed (or back to waiting for recoverable commit-message errors). The
 // trigger is recorded on the state-change events.
+//
+// The goroutine runs under the runner's shutdown context and not the
+// request's: the pipeline starts after the response is sent and stops when
+// the server does.
+//
+//nolint:contextcheck // the commit pipeline outlives the request that started it
 func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionID string, trigger store.Trigger, failurePrefix string) {
 	go func() {
 		if s == nil {
