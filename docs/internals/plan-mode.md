@@ -339,7 +339,7 @@ Each directive captures:
 - `Title`, `Status`, `Effort`, optional `key=value` attributes; quoted values (`title="two words"`) survive tokenization.
 - `Body`, every non-directive line emitted between this directive and the next (or the end of the turn) is appended as the spec's body.
 
-`processDirectives` runs each captured directive through `scaffoldDirective`, which calls `spec.Scaffold` with `Force=false`: racing scaffolds are rejected atomically by `O_CREATE|O_EXCL`, and a collision surfaces as a `system`-role chat message rather than silently overwriting. On success, `scaffoldDirective` also calls `spec.EnsureReadme` so the workspace roadmap gains a row for the new spec. A successful scaffold emits no chat message, the agent's original text flows through untouched.
+`processDirectives` runs each captured directive through `scaffoldDirective`, which writes the spec with its body in one step and gives it a row in the workspace roadmap with `spec.EnsureReadme`. A path that is already taken is refused, and a `system`-role chat message says so. When only the roadmap could not be updated, the message says that the spec was created and that its row is missing. A successful scaffold emits no chat message, the agent's original text flows through untouched.
 
 `applySlashSpecNew` is the symmetric case on the user side: when a slash-expanded prompt begins with `/spec-new ...`, the handler scaffolds the file server-side immediately, strips the directive line from the prompt the agent sees, and threads the scaffolded path through as `FocusedSpec`. This prevents the agent from echoing the directive and re-triggering the scanner.
 

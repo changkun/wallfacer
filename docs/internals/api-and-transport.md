@@ -280,15 +280,16 @@ The subscription is created **before** reading any state, ensuring no events are
 
 #### Event Types
 
-Three SSE event types are emitted:
+Four SSE event types are emitted:
 
 | SSE `event:` | When | `data:` payload |
 |---|---|---|
 | `snapshot` | Initial connection or gap-too-old reconnect | Full `[]Task` JSON array |
 | `task-updated` | Task created or mutated | Single `Task` JSON object |
 | `task-deleted` | Task soft-deleted | `{"id": "<uuid>"}` |
+| `active_groups` | After the snapshot or the replay, and after each change | Task counts of every open workspace group |
 
-Every SSE frame includes an `id:` field set to the delta sequence number, enabling the browser's built-in `Last-Event-ID` reconnection mechanism.
+Every `snapshot`, `task-updated` and `task-deleted` frame includes an `id:` field set to the delta sequence number, enabling the browser's built-in `Last-Event-ID` reconnection mechanism.
 
 #### Reconnection and Replay
 
