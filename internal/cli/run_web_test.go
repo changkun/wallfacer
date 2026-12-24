@@ -38,6 +38,7 @@ func startWeb(t *testing.T, ids *identityService, audience string) *liveServer {
 	}
 	frontend := fstest.MapFS{
 		"frontend/dist/index.html":       {Data: []byte("<title>Wallfacer</title>")},
+		"frontend/dist/app.html":         {Data: []byte("<title>Wallfacer</title>")},
 		"frontend/dist/assets/app-1a.js": {Data: []byte("app()")},
 	}
 	return startCommand(t, func(addr string) { RunWeb([]string{"-addr", addr}, frontend) })

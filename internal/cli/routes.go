@@ -43,7 +43,7 @@ func mountConsole(mux *http.ServeMux, vueDist fs.FS, serverAPIKey string, cloudM
 	if vueDist == nil {
 		return
 	}
-	if err := webserver.Mount(mux, vueDist, consolePage(serverAPIKey, cloudMode)); err != nil {
+	if err := webserver.Mount(mux, vueDist, cloudMode, consolePage(serverAPIKey, cloudMode)); err != nil {
 		logger.Main.Warn("the console is not served; run 'cd frontend && bun run build'", "error", err)
 	}
 }

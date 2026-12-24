@@ -34,13 +34,14 @@ func testFS(t *testing.T) fs.FS {
 	return os.DirFS(repoRoot(t))
 }
 
-// stubVueFS returns a minimal in-memory filesystem with a frontend/dist/
-// index.html, so BuildMux mounts the Vue SPA at "/" without depending on a
+// stubVueFS returns a build of the frontend with the page of the product and the
+// empty page, so that BuildMux mounts the console without depending on a
 // built frontend/dist (which is gitignored and absent in plain `go test`).
 func stubVueFS(t *testing.T) fs.FS {
 	t.Helper()
 	return fstest.MapFS{
-		"frontend/dist/index.html": {Data: []byte("<!doctype html><head></head><body><div id=\"app\"></div></body>")},
+		"frontend/dist/index.html": {Data: []byte("<!doctype html><head></head><body><div id=\"app\">what the product does</div></body>")},
+		"frontend/dist/app.html":   {Data: []byte("<!doctype html><head></head><body><div id=\"app\"></div></body>")},
 	}
 }
 

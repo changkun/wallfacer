@@ -123,7 +123,7 @@ func runWeb(args []string, frontendFS fs.FS) error {
 	}
 
 	handler.MountUnknownAPI(mux)
-	if err := webserver.Mount(mux, frontendFS, webserver.PlainPage); err != nil {
+	if err := webserver.Mount(mux, frontendFS, true, webserver.WritePage); err != nil {
 		slog.Warn("the frontend is not served", "error", err)
 	}
 

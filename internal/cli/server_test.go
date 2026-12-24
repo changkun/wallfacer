@@ -25,7 +25,6 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
-	"latere.ai/x/wallfacer/internal/webserver"
 )
 
 // TestInitServer verifies that initServer returns valid components with a
@@ -910,25 +909,14 @@ func TestGauge_CircuitBreakerOpen(t *testing.T) {
 	}
 }
 
-// TestConsolePage_NoLandingFlashOnDeepRoutes pins the clearing that
-// keeps a logged-in user from seeing the ProductPage landing flash before Vue
-// swaps in the real route on a deep-link refresh. The prerendered index.html
-// bakes in the "/" route (ProductPage in cloud); serving it verbatim for any
-// other path paints the landing markup for a frame. Only cloud "/" keeps the
-// prerender; every other path mounts from a blank #app.
-func TestConsolePage_NoLandingFlashOnDeepRoutes(t *testing.T) {
-	const indexHTML = `<html><head></head><body>` +
-		`<div id="app" data-server-rendered="true"><section class="product-hero">landing</section></div>` +
-		`<script type="module" src="/assets/app.js"></script></body></html>`
-	dist := fstest.MapFS{
-		"frontend/dist/index.html": {Data: []byte(indexHTML)},
-	}
-
+// TestMountConsole_Pages holds which page of the build an address gets. The page
+// of the product is for the website's start address only: under any other one,
+// and in a local console, it would show for a moment before the real page
+// replaces it.
+func TestMountConsole_Pages(t *testing.T) {
 	get := func(cloudMode bool, path string) string {
 		mux := http.NewServeMux()
-		if err := webserver.Mount(mux, dist, consolePage("k", cloudMode)); err != nil {
-			t.Fatal(err)
-		}
+		mountConsole(mux, stubVueFS(t), "k", cloudMode)
 		rr := httptest.NewRecorder()
 		mux.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
 		if rr.Code != http.StatusOK {
@@ -936,26 +924,21 @@ func TestConsolePage_NoLandingFlashOnDeepRoutes(t *testing.T) {
 		}
 		return rr.Body.String()
 	}
-
-	const cleared = `e.textContent=""` // the script of clearPrerendered
-
-	// Cloud "/" keeps the prerender: ProductPage hydration legitimately matches.
-	if body := get(true, "/"); !strings.Contains(body, "data-server-rendered") ||
-		!strings.Contains(body, "product-hero") || strings.Contains(body, cleared) {
-		t.Errorf("cloud /: want intact SSG ProductPage, got %q", body)
-	}
-
-	// Cloud deep route (e.g. /dashboard) must NOT serve the landing markup as
-	// server-rendered content, or it flashes. #app is cleared before mount.
-	if body := get(true, "/dashboard"); strings.Contains(body, "data-server-rendered") ||
-		!strings.Contains(body, cleared) {
-		t.Errorf("cloud /dashboard: want stripped shell (no flash), got %q", body)
-	}
-
-	// Local mode strips for every route, including "/", since local routes are
-	// not prerendered (the SSG index.html is the cloud ProductPage).
-	if body := get(false, "/"); strings.Contains(body, "data-server-rendered") ||
-		!strings.Contains(body, cleared) || !strings.Contains(body, `mode:"local"`) {
-		t.Errorf("local /: want stripped shell, got %q", body)
+	const product = "what the product does" // in index.html of stubVueFS
+	for _, tt := range []struct {
+		cloudMode bool
+		path      string
+		product   bool
+		mode      string
+	}{
+		{true, "/", true, "cloud"},
+		{true, "/dashboard", false, "cloud"},
+		{false, "/", false, "local"},
+		{false, "/board", false, "local"},
+	} {
+		body := get(tt.cloudMode, tt.path)
+		if strings.Contains(body, product) != tt.product || !strings.Contains(body, fmt.Sprintf("mode:%q", tt.mode)) {
+			t.Errorf("GET %s (cloud=%v) = %q, want the page of the product: %v, mode %s", tt.path, tt.cloudMode, body, tt.product, tt.mode)
+		}
 	}
 }

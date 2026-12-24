@@ -13,12 +13,18 @@ import (
 	"testing/fstest"
 )
 
-const indexPage = `<!doctype html><div id="app"></div>`
+const (
+	startPage   = `<!doctype html><div id="app">what the product does</div>`
+	installPage = `<!doctype html><div id="app">how to install it</div>`
+	blankPage   = `<!doctype html><div id="app"></div>`
+)
 
 // builtFrontend is a frontend build with one file in each of its directories.
 func builtFrontend() fstest.MapFS {
 	return fstest.MapFS{
-		"frontend/dist/index.html":        {Data: []byte(indexPage)},
+		"frontend/dist/index.html":        {Data: []byte(startPage)},
+		"frontend/dist/install.html":      {Data: []byte(installPage)},
+		"frontend/dist/app.html":          {Data: []byte(blankPage)},
 		"frontend/dist/manifest.json":     {Data: []byte("{}")},
 		"frontend/dist/assets/app.js":     {Data: []byte("console.log('ok')")},
 		"frontend/dist/fonts/inter.woff2": {Data: []byte("font bytes")},
@@ -41,7 +47,7 @@ func get(h http.Handler, target string) *httptest.ResponseRecorder {
 // cache may keep it.
 func TestMount_Addresses(t *testing.T) {
 	mux := http.NewServeMux()
-	if err := Mount(mux, builtFrontend(), PlainPage); err != nil {
+	if err := Mount(mux, builtFrontend(), true, WritePage); err != nil {
 		t.Fatal(err)
 	}
 	tests := []struct {
@@ -50,10 +56,12 @@ func TestMount_Addresses(t *testing.T) {
 		body         string
 		cacheControl string
 	}{
-		{"the start page", "/", http.StatusOK, indexPage, "no-store"},
-		{"the page by its file name", "/index.html", http.StatusOK, indexPage, "no-store"},
-		{"a page address", "/docs/guide/usage", http.StatusOK, indexPage, "no-store"},
-		{"an unknown page address", "/nope", http.StatusOK, indexPage, "no-store"},
+		{"the start page", "/", http.StatusOK, startPage, "no-store"},
+		{"the page by its file name", "/index.html", http.StatusOK, startPage, "no-store"},
+		{"another rendered page", "/install", http.StatusOK, installPage, "no-store"},
+		{"the empty page is no address of its own", "/app", http.StatusOK, blankPage, "no-store"},
+		{"a page address", "/docs/guide/usage", http.StatusOK, blankPage, "no-store"},
+		{"an unknown page address", "/nope", http.StatusOK, blankPage, "no-store"},
 		{"a hashed asset is cached for good", "/assets/app.js", http.StatusOK, "console.log('ok')", "public, max-age=31536000, immutable"},
 		{"a font is cached and renewed", "/fonts/inter.woff2", http.StatusOK, "font bytes", "public, max-age=604800, stale-while-revalidate=86400"},
 		{"a static file", "/static/robots.txt", http.StatusOK, "User-agent: *", ""},
@@ -79,17 +87,32 @@ func TestMount_Addresses(t *testing.T) {
 	}
 }
 
+// TestMount_WithoutPrerendered holds that a console never shows a page of the
+// website, not even while it loads.
+func TestMount_WithoutPrerendered(t *testing.T) {
+	mux := http.NewServeMux()
+	if err := Mount(mux, builtFrontend(), false, WritePage); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{"/", "/index.html", "/install", "/board"} {
+		if got := get(mux, target).Body.String(); got != blankPage {
+			t.Errorf("GET %s = %q, want the empty page", target, got)
+		}
+	}
+}
+
 // TestMount_WithoutABuild holds that a missing build is an error and mounts
 // nothing.
 func TestMount_WithoutABuild(t *testing.T) {
 	for name, frontend := range map[string]fs.FS{
-		"no index.html":    fstest.MapFS{"frontend/dist/assets/app.js": {Data: []byte("x")}},
+		"no pages":         fstest.MapFS{"frontend/dist/assets/app.js": {Data: []byte("x")}},
+		"no empty page":    fstest.MapFS{"frontend/dist/index.html": {Data: []byte(startPage)}},
 		"empty filesystem": fstest.MapFS{},
 		"no subtree":       noSubtreeFS{builtFrontend()},
 	} {
 		t.Run(name, func(t *testing.T) {
 			mux := http.NewServeMux()
-			if err := Mount(mux, frontend, PlainPage); err == nil {
+			if err := Mount(mux, frontend, true, WritePage); err == nil {
 				t.Error("Mount = nil, want an error")
 			}
 			for _, target := range []string{"/", "/assets/app.js"} {
