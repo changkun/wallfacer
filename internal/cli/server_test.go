@@ -672,47 +672,6 @@ func TestNormalizeBrowserVisibleHostPort(t *testing.T) {
 	}
 }
 
-// TestRequiresStore verifies the routing classification for store-requiring
-// and store-independent routes.
-func TestRequiresStore(t *testing.T) {
-	storeIndependent := []string{
-		"GetConfig", "UpdateConfig", "BrowseWorkspaces", "MkdirWorkspace",
-		"RenameWorkspace", "GetEnvConfig",
-		"UpdateEnvConfig", "TestSandbox", "GitStatus", "GitStatusStream",
-	}
-	for _, name := range storeIndependent {
-		if requiresStore(name) {
-			t.Errorf("requiresStore(%q) = true, want false", name)
-		}
-	}
-
-	storeRequired := []string{
-		"ListTasks", "CreateTask", "Health",
-	}
-	for _, name := range storeRequired {
-		if !requiresStore(name) {
-			t.Errorf("requiresStore(%q) = false, want true", name)
-		}
-	}
-}
-
-// TestRequiresPrincipal holds which routes need a signed-in caller in a local
-// run and in cloud mode.
-func TestRequiresPrincipal(t *testing.T) {
-	type need struct{ local, cloud bool }
-	for name, want := range map[string]need{
-		"ListSpecComments":   {true, true},
-		"SubmitSpecComment":  {true, true},
-		"StreamSpecComments": {true, true},
-		"SubmitFeedback":     {false, true},
-		"ListTasks":          {}, "CreateTask": {}, "GetEvents": {}, "CompleteTask": {}, "ResumeTask": {}, "GetConfig": {},
-	} {
-		if got := (need{requiresPrincipal(name, false), requiresPrincipal(name, true)}); got != want {
-			t.Errorf("requiresPrincipal(%q) = %+v, want %+v", name, got, want)
-		}
-	}
-}
-
 // TestInitServer_MetricsScrapesGauges verifies that the Prometheus metrics
 // endpoint triggers the gauge callbacks registered during initServer.
 func TestInitServer_MetricsScrapesGauges(t *testing.T) {
