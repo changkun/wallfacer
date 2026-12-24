@@ -749,6 +749,7 @@ func TestAgentTurn_RefusedMessages(t *testing.T) {
 	}{
 		{"the body is not JSON", "{", http.StatusBadRequest, "invalid JSON"},
 		{"the task id is not a UUID", `{"message":"hi","focused_task":"7"}`, http.StatusBadRequest, "focused_task: invalid UUID"},
+		{"the command lacks its title", `{"message":"/create"}`, http.StatusBadRequest, "slash command"},
 		{"the thread does not exist", `{"message":"hi","thread":"nope"}`, http.StatusNotFound, "thread not found"},
 	}
 	for _, tc := range cases {

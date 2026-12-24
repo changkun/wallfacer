@@ -364,32 +364,11 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Append user message to conversation store.
-	userMsg := agentsession.Message{
-		Role:        "user",
-		Content:     req.Message,
-		Timestamp:   time.Now().UTC(),
-		FocusedSpec: req.FocusedSpec,
-		FocusedTask: focusedTaskID,
-	}
-	if err := cs.AppendMessage(userMsg); err != nil {
-		http.Error(w, "failed to persist message", http.StatusInternalServerError)
-		return
-	}
-	threads.Touch(threadID)
-
-	// Pin thread mode before exec so the mode is durable even if exec crashes.
-	if existingSess.FocusedTask == "" && existingSess.FocusedSpec == "" {
-		if focusedTaskID != "" {
-			_ = cs.SaveSession(agentsession.ResumeInfo{
-				SessionID:   existingSess.SessionID,
-				FocusedTask: focusedTaskID,
-			})
-		} else if req.FocusedSpec != "" {
-			_ = cs.SaveSession(agentsession.ResumeInfo{
-				SessionID:   existingSess.SessionID,
-				FocusedSpec: req.FocusedSpec,
-			})
+	// Auto-start the agent session if not already running.
+	if !h.agentSession.IsRunning() {
+		if err := h.agentSession.Start(r.Context()); err != nil {
+			http.Error(w, "failed to start agent session: "+err.Error(), http.StatusInternalServerError)
+			return
 		}
 	}
 
@@ -401,6 +380,8 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	specsBefore := snapshotSpecs(r.Context(), h.currentWorkspaces())
+	focusedSpec := req.FocusedSpec
+	createdSpec, notListed := "", ""
 
 	// Slash commands can expand to a leading `/spec-new <path>` line
 	// (see create-command-expansion). When they do, scaffold the file
@@ -415,14 +396,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if serr != nil {
-			if err := cs.AppendMessage(agentsession.Message{
-				Role:        "system",
-				Content:     directiveProblem(createdPath, serr),
-				Timestamp:   time.Now().UTC(),
-				FocusedSpec: createdPath,
-			}); err != nil {
-				slog.Warn("agent turn: store a message", "thread", threadID, "err", err)
-			}
+			createdSpec, notListed = createdPath, directiveProblem(createdPath, serr)
 		}
 		prompt = next
 		if createdPath != "" {
@@ -450,11 +424,43 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		prompt = assembleAgentPrompt(h.currentWorkspaces(), req.FocusedSpec, prompt)
 	}
 
-	// Auto-start the agent session if not already running.
-	if !h.agentSession.IsRunning() {
-		if err := h.agentSession.Start(r.Context()); err != nil {
-			http.Error(w, "failed to start agent session: "+err.Error(), http.StatusInternalServerError)
-			return
+	// Append user message to conversation store.
+	userMsg := agentsession.Message{
+		Role:        "user",
+		Content:     req.Message,
+		Timestamp:   time.Now().UTC(),
+		FocusedSpec: focusedSpec,
+		FocusedTask: focusedTaskID,
+	}
+	if err := cs.AppendMessage(userMsg); err != nil {
+		http.Error(w, "failed to persist message", http.StatusInternalServerError)
+		return
+	}
+	threads.Touch(threadID)
+
+	// Pin thread mode before exec so the mode is durable even if exec crashes.
+	if existingSess.FocusedTask == "" && existingSess.FocusedSpec == "" {
+		if focusedTaskID != "" {
+			_ = cs.SaveSession(agentsession.ResumeInfo{
+				SessionID:   existingSess.SessionID,
+				FocusedTask: focusedTaskID,
+			})
+		} else if focusedSpec != "" {
+			_ = cs.SaveSession(agentsession.ResumeInfo{
+				SessionID:   existingSess.SessionID,
+				FocusedSpec: focusedSpec,
+			})
+		}
+	}
+
+	if notListed != "" {
+		if err := cs.AppendMessage(agentsession.Message{
+			Role:        "system",
+			Content:     notListed,
+			Timestamp:   time.Now().UTC(),
+			FocusedSpec: createdSpec,
+		}); err != nil {
+			slog.Warn("agent turn: store a message", "thread", threadID, "err", err)
 		}
 	}
 
