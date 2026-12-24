@@ -4,7 +4,7 @@ import (
 	"bufio"
 	"cmp"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"flag"
 	"fmt"
@@ -39,6 +39,8 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // IndexViewData carries server-injected runtime config for the Vue SPA's
@@ -1082,7 +1084,7 @@ func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		if err := json.NewEncoder(w).Encode(entries); err != nil {
+		if err := json.MarshalWrite(w, entries, jsonopt.Write); err != nil {
 			logger.Main.Debug("docs list response write failed", "error", err)
 		}
 	})
@@ -1147,7 +1149,7 @@ func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData
 			hits = []DocSearchHit{}
 		}
 		w.Header().Set("Content-Type", "application/json")
-		if err := json.NewEncoder(w).Encode(hits); err != nil {
+		if err := json.MarshalWrite(w, hits, jsonopt.Write); err != nil {
 			logger.Main.Debug("docs search response write failed", "error", err)
 		}
 	})

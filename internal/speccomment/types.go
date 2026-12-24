@@ -89,8 +89,8 @@ type Event struct {
 	Type    string   `json:"type"` // always coordinator.FrameSpecComment
 	Op      string   `json:"op"`
 	Repo    string   `json:"repo"`
-	Thread  *Thread  `json:"thread,omitempty"`
-	Comment *Comment `json:"comment,omitempty"`
+	Thread  *Thread  `json:"thread,omitzero"`
+	Comment *Comment `json:"comment,omitzero"`
 	Threads []Thread `json:"threads,omitempty"` // op == sync
 }
 

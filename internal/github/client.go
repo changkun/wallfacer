@@ -2,7 +2,7 @@ package github
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +13,8 @@ import (
 
 	"latere.ai/x/pkg/otel"
 	"latere.ai/x/pkg/sanitize"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // DefaultBaseURL is the GitHub REST API root. Overridable on [Client] so tests
@@ -168,7 +170,7 @@ func apiMessage(data []byte) string {
 	var payload struct {
 		Message string `json:"message"`
 	}
-	if err := json.Unmarshal(data, &payload); err == nil && payload.Message != "" {
+	if err := json.Unmarshal(data, &payload, jsonopt.Read); err == nil && payload.Message != "" {
 		return payload.Message
 	}
 	s := sanitize.Truncate(strings.TrimSpace(string(data)), 200)

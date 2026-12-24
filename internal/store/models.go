@@ -1,7 +1,7 @@
 package store
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
 	"maps"
 	"slices"
 	"strings"
@@ -255,7 +255,7 @@ type Task struct {
 	SchemaVersion   int       `json:"schema_version"`
 	ID              uuid.UUID `json:"id"`
 	Title           string    `json:"title,omitempty"`
-	TitleGenerating bool      `json:"title_generating,omitempty"`
+	TitleGenerating bool      `json:"title_generating,omitzero"`
 	Prompt          string    `json:"prompt"`
 	// Criteria is user-defined free-form acceptance criteria for the test
 	// verification agent (and review critics). When non-empty it renders into the
@@ -265,38 +265,38 @@ type Task struct {
 	PromptHistory []string      `json:"prompt_history,omitempty"`
 	RetryHistory  []RetryRecord `json:"retry_history,omitempty"`
 	// ExecutionAttempt survives pruning of older retry records. Zero uses the legacy history length.
-	ExecutionAttempt  int                 `json:"execution_attempt,omitempty"`
+	ExecutionAttempt  int                 `json:"execution_attempt,omitzero"`
 	RefineSessions    []RefinementSession `json:"refine_sessions,omitempty"`
-	CurrentRefinement *RefinementJob      `json:"current_refinement,omitempty"`
+	CurrentRefinement *RefinementJob      `json:"current_refinement,omitzero"`
 	Status            TaskStatus          `json:"status"`
-	Archived          bool                `json:"archived,omitempty"`
+	Archived          bool                `json:"archived,omitzero"`
 	SessionID         *string             `json:"session_id"`
-	FreshStart        bool                `json:"fresh_start,omitempty"`
+	FreshStart        bool                `json:"fresh_start,omitzero"`
 	Result            *string             `json:"result"`
 	// Trace holds the JSON-marshaled agentgraph.Trace (nodes + edges),
 	// produced by an agentic-flow run through internal/agentgraph. Nil
 	// for every non-agentic task. Persisted as an opaque string so the
 	// store does not depend on the topos package; the graph endpoint
 	// (M5) unmarshals it. See specs/local/topos-runtime-integration.md.
-	Trace *string `json:"trace,omitempty"`
+	Trace *string `json:"trace,omitzero"`
 	// Lineage is the pre-schema-3 name of Trace, kept only so a task.json
 	// written before the rename still loads. migrateTaskJSON folds it into
 	// Trace and clears it, so it is always nil on a migrated task.
 	//
 	// Deprecated: use Trace.
-	Lineage           *string                        `json:"lineage,omitempty"`
+	Lineage           *string                        `json:"lineage,omitzero"`
 	StopReason        *string                        `json:"stop_reason"`
 	Turns             int                            `json:"turns"`
 	Timeout           int                            `json:"timeout"`
-	MaxCostUSD        float64                        `json:"max_cost_usd,omitempty"`     // 0 = unlimited
-	MaxInputTokens    int                            `json:"max_input_tokens,omitempty"` // 0 = unlimited; counts input+cache_read+cache_creation
+	MaxCostUSD        float64                        `json:"max_cost_usd,omitzero"`     // 0 = unlimited
+	MaxInputTokens    int                            `json:"max_input_tokens,omitzero"` // 0 = unlimited; counts input+cache_read+cache_creation
 	Usage             TaskUsage                      `json:"usage"`
 	Sandbox           harness.ID                     `json:"sandbox,omitempty"`
 	SandboxByActivity map[SandboxActivity]harness.ID `json:"sandbox_by_activity,omitempty"`
 	// UsageBreakdown tracks token/cost per sub-agent activity.
 	UsageBreakdown map[SandboxActivity]TaskUsage `json:"usage_breakdown,omitempty"`
 	// Environment records the runtime environment captured at the start of execution.
-	Environment *ExecutionEnvironment `json:"environment,omitempty"`
+	Environment *ExecutionEnvironment `json:"environment,omitzero"`
 	Position    int                   `json:"position"`
 	CreatedAt   time.Time             `json:"created_at"`
 	StartedAt   *time.Time            `json:"started_at,omitempty"`
@@ -322,14 +322,14 @@ type Task struct {
 	BaseCommitHashes map[string]string `json:"base_commit_hashes,omitempty"` // host repoPath → defBranch HEAD before merge
 	SnapshotDiffs    map[string]string `json:"snapshot_diffs,omitempty"`     // repoPath → diff text (non-git workspaces only)
 	CommitMessage    string            `json:"commit_message,omitempty"`     // generated commit message from the commit pipeline
-	MountWorktrees   bool              `json:"mount_worktrees,omitempty"`
-	Model            string            `json:"model,omitempty"`          // deprecated: retained for migration compatibility
-	ModelOverride    *string           `json:"model_override,omitempty"` // per-task model override; nil means use global default
+	MountWorktrees   bool              `json:"mount_worktrees,omitzero"`
+	Model            string            `json:"model,omitempty"`         // deprecated: retained for migration compatibility
+	ModelOverride    *string           `json:"model_override,omitzero"` // per-task model override; nil means use global default
 
 	// Test verification fields.
-	IsTestRun           bool   `json:"is_test_run,omitempty"`           // true while the task is running as a test verifier
+	IsTestRun           bool   `json:"is_test_run,omitzero"`            // true while the task is running as a test verifier
 	LastTestResult      string `json:"last_test_result,omitempty"`      // "pass", "fail", or "" (not yet tested)
-	TestRunStartTurn    int    `json:"test_run_start_turn,omitempty"`   // turn count when the test run started (implementation turn boundary)
+	TestRunStartTurn    int    `json:"test_run_start_turn,omitzero"`    // turn count when the test run started (implementation turn boundary)
 	PendingTestFeedback string `json:"pending_test_feedback,omitempty"` // failing test outcome awaiting auto-resume as feedback
 
 	// CustomPassPatterns are user-supplied regex patterns applied to test output
@@ -385,12 +385,12 @@ type Task struct {
 
 	// AutoRetryCount is the total number of auto-retries consumed across all
 	// categories. Capped at MaxAutoRetries.
-	AutoRetryCount int `json:"auto_retry_count,omitempty"`
+	AutoRetryCount int `json:"auto_retry_count,omitzero"`
 
 	// TestFailCount tracks the number of consecutive test failures for this task.
 	// Used to cap the auto-resume cycle and prevent infinite test-fail loops.
 	// Reset when the user manually provides feedback or when a test passes.
-	TestFailCount int `json:"test_fail_count,omitempty"`
+	TestFailCount int `json:"test_fail_count,omitzero"`
 
 	// LastFetchError is the most recent git fetch error message, cleared on success.
 	LastFetchError string `json:"last_fetch_error,omitempty"`
@@ -404,10 +404,10 @@ type Task struct {
 
 	// RoutineIntervalSeconds is the fixed interval between scheduled fires.
 	// Zero means the routine is paused. Must be >= 60 when set via the API.
-	RoutineIntervalSeconds int `json:"routine_interval_seconds,omitempty"`
+	RoutineIntervalSeconds int `json:"routine_interval_seconds,omitzero"`
 	// RoutineEnabled toggles the schedule without discarding the interval, so
 	// users can pause and resume a routine without re-entering its config.
-	RoutineEnabled bool `json:"routine_enabled,omitempty"`
+	RoutineEnabled bool `json:"routine_enabled,omitzero"`
 	// RoutineNextRun is the next scheduled fire time. Written by the handler
 	// whenever the engine re-arms; displayed in the UI as a countdown. Nil
 	// when the routine is disabled or paused.
@@ -435,7 +435,7 @@ type Task struct {
 	// nil ReviewUnresolved means review has not run for this task.
 	// 0 means it ran and found no unresolved attacks (clean).
 	// >0 means open disputes remain; ReviewHeadline holds the claim text.
-	ReviewUnresolved *int   `json:"review_unresolved,omitempty"`
+	ReviewUnresolved *int   `json:"review_unresolved,omitzero"`
 	ReviewHeadline   string `json:"review_headline,omitempty"`
 	ReviewSessionDir string `json:"review_session_dir,omitempty"`
 }
@@ -644,11 +644,11 @@ type SpanData struct {
 
 // TaskEvent is a single event in a task's audit trail (event sourcing).
 type TaskEvent struct {
-	ID        int64           `json:"id"`
-	TaskID    uuid.UUID       `json:"task_id"`
-	EventType EventType       `json:"event_type"`
-	Data      json.RawMessage `json:"data"`
-	CreatedAt time.Time       `json:"created_at"`
+	ID        int64          `json:"id"`
+	TaskID    uuid.UUID      `json:"task_id"`
+	EventType EventType      `json:"event_type"`
+	Data      jsontext.Value `json:"data"`
+	CreatedAt time.Time      `json:"created_at"`
 
 	// ActorSub is the principal ID (JWT `sub`) of the caller who caused
 	// this event. Empty for events written on anonymous calls, by the

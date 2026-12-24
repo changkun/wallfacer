@@ -2,7 +2,7 @@ package github
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"net/http"
@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"latere.ai/x/pkg/otel"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // HTTPBroker is the live [Broker]: it obtains the principal's GitHub token from
@@ -75,7 +77,7 @@ func (b *HTTPBroker) Token(ctx context.Context, _ Principal) (*Token, error) {
 		ExpiresAt   string `json:"expires_at"`
 		Login       string `json:"login"`
 	}
-	if err := json.Unmarshal(body, &out); err != nil {
+	if err := json.Unmarshal(body, &out, jsonopt.Read); err != nil {
 		return nil, fmt.Errorf("github: decode broker token: %w", err)
 	}
 	if out.AccessToken == "" {

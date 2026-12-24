@@ -2,15 +2,17 @@ package handler
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func postFlowJSON(t *testing.T, h *Handler, body map[string]any) *httptest.ResponseRecorder {
 	t.Helper()
-	raw, _ := json.Marshal(body)
+	raw, _ := json.Marshal(body, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPost, "/api/flows", bytes.NewReader(raw))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
@@ -94,7 +96,7 @@ func TestUpdateFlow_BuiltinReturns409(t *testing.T) {
 	body, _ := json.Marshal(map[string]any{
 		"name":  "Tamper",
 		"steps": []map[string]any{{"agent_slug": "impl"}},
-	})
+	}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPut, "/api/flows/implement", bytes.NewReader(body))
 	req.SetPathValue("slug", "implement")
 	rec := httptest.NewRecorder()

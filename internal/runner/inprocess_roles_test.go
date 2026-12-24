@@ -2,7 +2,7 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +14,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // The tests in this file cover the sub-agent roles of a task pinned to the
@@ -30,7 +32,7 @@ import (
 // and an accessor for the recorded bodies.
 func scriptedModel(t *testing.T, reply string) (envFile string, requests func() []string) {
 	t.Helper()
-	delta, err := json.Marshal(reply)
+	delta, err := json.Marshal(reply, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("marshal reply: %v", err)
 	}

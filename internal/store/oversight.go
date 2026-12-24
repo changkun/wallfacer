@@ -1,12 +1,14 @@
 package store
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"os"
 	"strings"
 
 	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // oversightText concatenates all phase titles and summaries from an oversight
@@ -29,7 +31,7 @@ func oversightText(o TaskOversight) string {
 // SaveOversight writes the oversight summary for a task via the backend and
 // updates the in-memory search index.
 func (s *Store) SaveOversight(taskID uuid.UUID, oversight TaskOversight) error {
-	data, err := json.Marshal(oversight)
+	data, err := json.Marshal(oversight, jsonopt.Write)
 	if err != nil {
 		return err
 	}
@@ -59,7 +61,7 @@ func (s *Store) GetOversight(taskID uuid.UUID) (*TaskOversight, error) {
 		return nil, err
 	}
 	var o TaskOversight
-	if err := json.Unmarshal(data, &o); err != nil {
+	if err := json.Unmarshal(data, &o, jsonopt.Read); err != nil {
 		return nil, err
 	}
 	return &o, nil
@@ -67,7 +69,7 @@ func (s *Store) GetOversight(taskID uuid.UUID) (*TaskOversight, error) {
 
 // SaveTestOversight writes the test-agent oversight summary for a task via the backend.
 func (s *Store) SaveTestOversight(taskID uuid.UUID, oversight TaskOversight) error {
-	data, err := json.Marshal(oversight)
+	data, err := json.Marshal(oversight, jsonopt.Write)
 	if err != nil {
 		return err
 	}
@@ -86,7 +88,7 @@ func (s *Store) LoadOversightText(taskID uuid.UUID) (string, error) {
 		return "", err
 	}
 	var o TaskOversight
-	if err := json.Unmarshal(data, &o); err != nil {
+	if err := json.Unmarshal(data, &o, jsonopt.Read); err != nil {
 		return "", err
 	}
 	return oversightText(o), nil
@@ -104,7 +106,7 @@ func (s *Store) GetTestOversight(taskID uuid.UUID) (*TaskOversight, error) {
 		return nil, err
 	}
 	var o TaskOversight
-	if err := json.Unmarshal(data, &o); err != nil {
+	if err := json.Unmarshal(data, &o, jsonopt.Read); err != nil {
 		return nil, err
 	}
 	return &o, nil

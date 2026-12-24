@@ -1,7 +1,8 @@
 package handler
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"net/http"
 	"strings"
 
@@ -9,18 +10,20 @@ import (
 
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/workspace"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // parseLimit decodes a per-workspace concurrency override from a present JSON
 // value: null (or blank) clears the override (nil); a non-negative integer caps
 // it. A negative value is treated as "clear".
-func parseLimit(raw json.RawMessage) *int {
+func parseLimit(raw jsontext.Value) *int {
 	s := strings.TrimSpace(string(raw))
 	if s == "" || s == "null" {
 		return nil
 	}
 	var n int
-	if err := json.Unmarshal(raw, &n); err != nil || n < 0 {
+	if err := json.Unmarshal(raw, &n, jsonopt.Read); err != nil || n < 0 {
 		return nil
 	}
 	return &n
@@ -33,8 +36,8 @@ type workspaceDTO struct {
 	Folders         []string `json:"folders"`
 	Dormant         bool     `json:"dormant"`
 	Active          bool     `json:"active"`
-	MaxParallel     *int     `json:"max_parallel,omitempty"`
-	MaxTestParallel *int     `json:"max_test_parallel,omitempty"`
+	MaxParallel     *int     `json:"max_parallel,omitzero"`
+	MaxTestParallel *int     `json:"max_test_parallel,omitzero"`
 }
 
 func (h *Handler) workspaceDTO(ws workspace.Workspace) workspaceDTO {
@@ -149,8 +152,8 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		Folders []string `json:"folders"`
 		// RawMessage so a present-but-null value (clear the override) is
 		// distinguishable from an absent key (leave the override unchanged).
-		MaxParallel     json.RawMessage `json:"max_parallel"`
-		MaxTestParallel json.RawMessage `json:"max_test_parallel"`
+		MaxParallel     jsontext.Value `json:"max_parallel"`
+		MaxTestParallel jsontext.Value `json:"max_test_parallel"`
 	}](w, r)
 	if !ok {
 		return

@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // captureRW is a minimal http.ResponseWriter that records everything written,
@@ -64,7 +65,7 @@ func runNormalized(t *testing.T, id harness.ID, raw []byte, byteByByte bool) []n
 			continue
 		}
 		var e normalizedEvent
-		if err := json.Unmarshal([]byte(line), &e); err != nil {
+		if err := json.Unmarshal([]byte(line), &e, jsonopt.Read); err != nil {
 			t.Fatalf("normalized line is not valid JSON: %q: %v", line, err)
 		}
 		out = append(out, e)

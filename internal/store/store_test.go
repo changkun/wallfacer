@@ -3,7 +3,7 @@
 package store
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"math"
 	"os"
@@ -15,6 +15,8 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/constants"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func TestNewStore_EmptyDir(t *testing.T) {
@@ -508,7 +510,7 @@ func TestLoadAll_MigratesLegacyJSON(t *testing.T) {
 		t.Fatalf("read migrated task.json: %v", err)
 	}
 	var persisted Task
-	if err := json.Unmarshal(raw, &persisted); err != nil {
+	if err := json.Unmarshal(raw, &persisted, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal persisted task.json: %v", err)
 	}
 	if persisted.SchemaVersion != constants.CurrentTaskSchemaVersion {
@@ -537,7 +539,7 @@ func TestCreateTask_StampsSchemaVersion(t *testing.T) {
 		t.Fatalf("read task.json: %v", err)
 	}
 	var persisted Task
-	if err := json.Unmarshal(raw, &persisted); err != nil {
+	if err := json.Unmarshal(raw, &persisted, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	if persisted.SchemaVersion != constants.CurrentTaskSchemaVersion {
@@ -580,7 +582,7 @@ func TestMutationMethods_StampSchemaVersion(t *testing.T) {
 		t.Fatalf("read task.json: %v", err)
 	}
 	var persisted Task
-	if err := json.Unmarshal(raw, &persisted); err != nil {
+	if err := json.Unmarshal(raw, &persisted, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	if persisted.SchemaVersion != constants.CurrentTaskSchemaVersion {

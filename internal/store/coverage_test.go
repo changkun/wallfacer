@@ -2,7 +2,8 @@ package store
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func TestParseFailureCategory_KnownValues(t *testing.T) {
@@ -906,7 +908,7 @@ func TestPurgeExpiredTombstones_PurgesOldTombstone(t *testing.T) {
 
 	// Back-date the tombstone to 30 days ago.
 	tomb := Tombstone{DeletedAt: time.Now().AddDate(0, 0, -30), Reason: "old"}
-	tombData, _ := json.Marshal(tomb)
+	tombData, _ := json.Marshal(tomb, jsonopt.Write)
 	s.backend.SaveBlob(task.ID, "tombstone.json", tombData) //nolint:errcheck
 
 	s.PurgeExpiredTombstones(7) // retention = 7 days
@@ -1176,9 +1178,9 @@ func TestGetEventsPage_WithTypeFilter(t *testing.T) {
 	s := newTestStore(t)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "event filter", Timeout: 5})
 
-	s.InsertEvent(bg(), task.ID, EventTypeStateChange, json.RawMessage(`{"from":"backlog","to":"in_progress"}`)) //nolint:errcheck
-	s.InsertEvent(bg(), task.ID, EventTypeOutput, json.RawMessage(`{"data":"output"}`))                          //nolint:errcheck
-	s.InsertEvent(bg(), task.ID, EventTypeError, json.RawMessage(`{"error":"something"}`))                       //nolint:errcheck
+	s.InsertEvent(bg(), task.ID, EventTypeStateChange, jsontext.Value(`{"from":"backlog","to":"in_progress"}`)) //nolint:errcheck
+	s.InsertEvent(bg(), task.ID, EventTypeOutput, jsontext.Value(`{"data":"output"}`))                          //nolint:errcheck
+	s.InsertEvent(bg(), task.ID, EventTypeError, jsontext.Value(`{"error":"something"}`))                       //nolint:errcheck
 
 	typeSet := map[EventType]struct{}{EventTypeOutput: {}}
 	page, err := s.GetEventsPage(bg(), task.ID, 0, 10, typeSet)
@@ -1197,7 +1199,7 @@ func TestGetEventsPage_LazyLoadFromTerminalState(t *testing.T) {
 	s := newTestStore(t)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "lazy load", Timeout: 5})
 
-	s.InsertEvent(bg(), task.ID, EventTypeOutput, json.RawMessage(`{"data":"hello"}`)) //nolint:errcheck
+	s.InsertEvent(bg(), task.ID, EventTypeOutput, jsontext.Value(`{"data":"hello"}`)) //nolint:errcheck
 
 	// Mark events as not loaded to trigger lazy loading path.
 	s.mu.Lock()
@@ -1570,7 +1572,7 @@ func TestSaveEvent_CreatesTracesDir(t *testing.T) {
 	backend, _ := NewFilesystemBackend(dir)
 	taskID := uuid.New()
 	// Don't Init — let SaveEvent create the traces dir.
-	evt := TaskEvent{ID: 1, EventType: EventTypeOutput, Data: json.RawMessage(`{}`), CreatedAt: time.Now()}
+	evt := TaskEvent{ID: 1, EventType: EventTypeOutput, Data: jsontext.Value(`{}`), CreatedAt: time.Now()}
 	if err := backend.SaveEvent(taskID, 1, evt); err != nil {
 		t.Fatalf("SaveEvent: %v", err)
 	}
@@ -1741,7 +1743,7 @@ func TestInsertEvent_UnmarshalableDataCoverage(t *testing.T) {
 
 func TestComputeSpans_InvalidSpanDataCoverage(t *testing.T) {
 	events := []TaskEvent{
-		{EventType: EventTypeSpanStart, Data: json.RawMessage(`bad`), CreatedAt: time.Now()},
+		{EventType: EventTypeSpanStart, Data: jsontext.Value(`bad`), CreatedAt: time.Now()},
 	}
 	spans, _ := ComputeSpans(events)
 	if len(spans) != 0 {

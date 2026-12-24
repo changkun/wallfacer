@@ -1,9 +1,12 @@
 package harness
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"io"
 	"strings"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func init() {
@@ -67,12 +70,12 @@ type codexEventLine struct {
 	SessionID    string          `json:"session_id,omitempty"`
 	ThreadID     string          `json:"thread_id,omitempty"`
 	StopReason   string          `json:"stop_reason,omitempty"`
-	TotalCostUSD *float64        `json:"total_cost_usd,omitempty"`
-	Usage        *codexUsageLine `json:"usage,omitempty"`
+	TotalCostUSD *float64        `json:"total_cost_usd,omitzero"`
+	Usage        *codexUsageLine `json:"usage,omitzero"`
 	Result       string          `json:"result,omitempty"`
-	IsError      bool            `json:"is_error,omitempty"`
+	IsError      bool            `json:"is_error,omitzero"`
 	Subtype      string          `json:"subtype,omitempty"`
-	Item         json.RawMessage `json:"item,omitempty"`
+	Item         jsontext.Value  `json:"item,omitzero"`
 }
 
 // codexItem is the nested object on an item.* event. Codex's exec --json
@@ -101,7 +104,7 @@ func (codexHarness) ParseEvent(raw []byte) (Event, error) {
 	evt := Event{Raw: append([]byte(nil), raw...)}
 
 	var line codexEventLine
-	if err := json.Unmarshal(raw, &line); err != nil {
+	if err := json.Unmarshal(raw, &line, jsonopt.Read); err != nil {
 		return evt, nil
 	}
 
@@ -189,9 +192,9 @@ func (codexHarness) ParseEvent(raw []byte) (Event, error) {
 //
 // An unrecognised item with text degrades to assistant text; otherwise it is
 // left KindUnknown (dropped from the normalized view, preserved in Raw).
-func codexParseItem(evt *Event, rawItem json.RawMessage) {
+func codexParseItem(evt *Event, rawItem jsontext.Value) {
 	var it codexItem
-	if err := json.Unmarshal(rawItem, &it); err != nil {
+	if err := json.Unmarshal(rawItem, &it, jsonopt.Read); err != nil {
 		return
 	}
 	switch it.Type {
@@ -204,11 +207,11 @@ func codexParseItem(evt *Event, rawItem json.RawMessage) {
 	case "command_execution":
 		evt.Kind = KindToolCallEnd
 		tc := &ToolCall{ID: it.ID, Name: "shell"}
-		if input, err := json.Marshal(map[string]string{"command": it.Command}); err == nil {
+		if input, err := json.Marshal(map[string]string{"command": it.Command}, jsonopt.Write); err == nil {
 			tc.Input = input
 		}
 		if it.AggregatedOutput != "" {
-			if out, err := json.Marshal(it.AggregatedOutput); err == nil {
+			if out, err := json.Marshal(it.AggregatedOutput, jsonopt.Write); err == nil {
 				tc.Output = out
 			}
 		}

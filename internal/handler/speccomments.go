@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"net/http"
 	"os"
@@ -19,6 +19,8 @@ import (
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/speccomment"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // SetCommentRelay attaches the instance-side spec-comment relay. Without it the
@@ -117,7 +119,7 @@ func (h *Handler) SetCoordinationOptIn(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Enabled bool `json:"enabled"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.UnmarshalRead(r.Body, &req, jsonopt.Read); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
@@ -167,7 +169,7 @@ func (h *Handler) ListSpecComments(w http.ResponseWriter, r *http.Request) {
 func writeCommentJSON(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(v)
+	_ = json.MarshalWrite(w, v, jsonopt.Write)
 }
 
 // submitSpecCommentReq is the browser's op. Spec is the spec path relative to
@@ -180,8 +182,8 @@ type submitSpecCommentReq struct {
 	Body      string `json:"body,omitempty"`
 	ThreadID  string `json:"thread_id,omitempty"`
 	ParentID  string `json:"parent_id,omitempty"`
-	StartLine int    `json:"start_line,omitempty"`
-	EndLine   int    `json:"end_line,omitempty"`
+	StartLine int    `json:"start_line,omitzero"`
+	EndLine   int    `json:"end_line,omitzero"`
 }
 
 // SubmitSpecComment forwards a browser-initiated op (create/reply/resolve/
@@ -195,7 +197,7 @@ func (h *Handler) SubmitSpecComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req submitSpecCommentReq
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.UnmarshalRead(r.Body, &req, jsonopt.Read); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}

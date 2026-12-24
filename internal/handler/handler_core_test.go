@@ -2,7 +2,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,6 +16,8 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/store"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestSetAutoimplement verifies that autoimplement state can be toggled.
@@ -126,7 +128,7 @@ func TestWriteJSON_EncodesValue(t *testing.T) {
 	httpjson.Write(w, http.StatusOK, data)
 
 	var decoded map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&decoded); err != nil {
+	if err := json.UnmarshalRead(w.Body, &decoded, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if decoded["count"] != float64(42) {
@@ -142,7 +144,7 @@ func TestWriteJSON_EncodesSlice(t *testing.T) {
 	httpjson.Write(w, http.StatusOK, []string{"a", "b", "c"})
 
 	var decoded []string
-	if err := json.NewDecoder(w.Body).Decode(&decoded); err != nil {
+	if err := json.UnmarshalRead(w.Body, &decoded, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(decoded) != 3 {
@@ -163,7 +165,7 @@ func TestGetEnvConfig_Success(t *testing.T) {
 	}
 
 	var resp envConfigResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	// Defaults should be sensible.
@@ -180,7 +182,7 @@ func TestGetEnvConfig_DefaultMaxParallel(t *testing.T) {
 	h.GetEnvConfig(w, req)
 
 	var resp envConfigResponse
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	// When not configured, should fall back to constants.DefaultMaxConcurrentTasks.
 	if resp.MaxParallelTasks != constants.DefaultMaxConcurrentTasks {
@@ -196,7 +198,7 @@ func TestGetEnvConfig_DefaultArchivedTasksPerPage(t *testing.T) {
 	h.GetEnvConfig(w, req)
 
 	var resp envConfigResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp.ArchivedTasksPerPage != constants.DefaultArchivedTasksPerPage {
@@ -214,7 +216,7 @@ func TestEnvConfig_ResourceGovernanceRoundTrip(t *testing.T) {
 		w := httptest.NewRecorder()
 		h.GetEnvConfig(w, httptest.NewRequest(http.MethodGet, "/api/env", nil))
 		var resp envConfigResponse
-		if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+		if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 			t.Fatalf("decode: %v", err)
 		}
 		return resp
@@ -279,7 +281,7 @@ func TestUpdateEnvConfig_ClampsMinParallel(t *testing.T) {
 	w2 := httptest.NewRecorder()
 	h.GetEnvConfig(w2, req2)
 	var resp envConfigResponse
-	_ = json.NewDecoder(w2.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w2.Body, &resp, jsonopt.Read)
 
 	if resp.MaxParallelTasks != 1 {
 		t.Errorf("expected clamped value of 1, got %d", resp.MaxParallelTasks)
@@ -447,7 +449,7 @@ func TestRequireStoreMiddleware_WithoutStore(t *testing.T) {
 		t.Errorf("expected 503, got %d", w.Code)
 	}
 	var resp map[string]string
-	if err := json.NewDecoder(strings.NewReader(w.Body.String())).Decode(&resp); err == nil {
+	if err := json.UnmarshalRead(strings.NewReader(w.Body.String()), &resp, jsonopt.Read); err == nil {
 		if resp["error"] == "" {
 			t.Error("expected non-empty error in response body")
 		}

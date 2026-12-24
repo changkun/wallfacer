@@ -2,12 +2,14 @@ package store_test
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"path/filepath"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestInsertEvent_StampsActorFromContext covers the main contract:
@@ -80,7 +82,7 @@ func TestInsertEvent_NoActorCtx(t *testing.T) {
 func TestTaskEvent_LegacyRoundTrip(t *testing.T) {
 	legacy := []byte(`{"id":7,"task_id":"00000000-0000-0000-0000-000000000000","event_type":"system","data":null,"created_at":"2026-01-01T00:00:00Z"}`)
 	var got store.TaskEvent
-	if err := json.Unmarshal(legacy, &got); err != nil {
+	if err := json.Unmarshal(legacy, &got, jsonopt.Read); err != nil {
 		t.Fatalf("legacy JSON unmarshal: %v", err)
 	}
 	if got.ActorSub != "" || got.ActorType != "" {

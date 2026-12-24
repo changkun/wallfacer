@@ -1,13 +1,15 @@
 package handler
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/harness"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestSandboxUsable_ToposRequiresModelCredential asserts the in-process harness
@@ -55,7 +57,7 @@ func TestGetConfig_ReportsToposUnusableWithoutModelCredential(t *testing.T) {
 		Usable  map[string]bool   `json:"sandbox_usable"`
 		Reasons map[string]string `json:"sandbox_reasons"`
 	}
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if usable, present := resp.Usable["topos"]; !present || usable {

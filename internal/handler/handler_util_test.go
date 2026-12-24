@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +12,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // --- currentWorkspaces fallback path ---
@@ -121,7 +123,7 @@ func TestBrowseWorkspaces_ValidDir(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 	entries, ok := resp["entries"].([]any)
@@ -151,7 +153,7 @@ func TestBrowseWorkspaces_HiddenFilesFiltering(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp1 map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp1)
+	_ = json.UnmarshalRead(w.Body, &resp1, jsonopt.Read)
 
 	entries1 := resp1["entries"].([]any)
 	if len(entries1) != 1 {
@@ -166,7 +168,7 @@ func TestBrowseWorkspaces_HiddenFilesFiltering(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w2.Code)
 	}
 	var resp2 map[string]any
-	_ = json.NewDecoder(w2.Body).Decode(&resp2)
+	_ = json.UnmarshalRead(w2.Body, &resp2, jsonopt.Read)
 
 	entries2 := resp2["entries"].([]any)
 	if len(entries2) != 2 {
@@ -193,7 +195,7 @@ func TestBrowseWorkspaces_FilesNotIncluded(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	entries := resp["entries"].([]any)
 	if len(entries) != 1 {
@@ -213,7 +215,7 @@ func TestBrowseWorkspaces_EmptyDirReturnsEmptyEntries(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if resp["path"] != dir {
 		t.Errorf("expected path=%q in response, got %q", dir, resp["path"])

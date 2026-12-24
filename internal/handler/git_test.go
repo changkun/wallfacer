@@ -2,7 +2,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/pkg/cache"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -43,7 +44,7 @@ func jsonObj(kvs ...string) string {
 	for i := 0; i < len(kvs)-1; i += 2 {
 		m[kvs[i]] = kvs[i+1]
 	}
-	b, _ := json.Marshal(m)
+	b, _ := json.Marshal(m, jsonopt.Write)
 	return string(b)
 }
 
@@ -175,7 +176,7 @@ func callTaskDiff(t *testing.T, h *Handler, taskID uuid.UUID) diffResponse {
 		t.Fatalf("TaskDiff returned %d: %s", w.Code, w.Body.String())
 	}
 	var resp diffResponse
-	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal diff response: %v", err)
 	}
 	return resp
@@ -527,7 +528,7 @@ func TestGitPush_Success(t *testing.T) {
 		t.Errorf("expected 200 for successful push, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 	if _, ok := resp["output"]; !ok {
@@ -571,7 +572,7 @@ func TestGitRebaseOnMain_RejectsWhenTasksInProgress(t *testing.T) {
 		t.Errorf("expected 409 when tasks are in progress, got %d", w.Code)
 	}
 	var resp gitWorkspaceConflictResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode conflict response: %v", err)
 	}
 	if len(resp.BlockingTasks) != 1 || resp.BlockingTasks[0].ID != task.ID.String() {
@@ -631,7 +632,7 @@ func TestGitCheckout_BlocksWaitingTaskWithWorkspaceWorktree(t *testing.T) {
 		t.Fatalf("expected 409, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp gitWorkspaceConflictResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode conflict response: %v", err)
 	}
 	if len(resp.BlockingTasks) != 1 {
@@ -737,7 +738,7 @@ func TestGitBranches_IncludesMainBranch(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	branches, ok := resp["branches"].([]any)
@@ -774,7 +775,7 @@ func TestGitBranches_IncludesMultipleBranches(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	branches, _ := resp["branches"].([]any)
 	if len(branches) < 3 {
@@ -807,7 +808,7 @@ func TestGitCheckout_Success(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]string
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp["branch"] != "other-branch" {
@@ -834,7 +835,7 @@ func TestGitCreateBranch_Success(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]string
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp["branch"] != "new-feature" {
@@ -1075,7 +1076,7 @@ func TestDiffCacheInvalidation(t *testing.T) {
 	}
 	// Fresh diff should include file2.txt (added after the initial cache population).
 	var resp diffResponse
-	if err := json.Unmarshal(w3.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(w3.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	if !strings.Contains(resp.Diff, "file2.txt") {
@@ -1136,7 +1137,7 @@ func TestDiffCacheTTLExpiry(t *testing.T) {
 		t.Errorf("after TTL expiry: expected 200 (cache miss), got %d", w3.Code)
 	}
 	var resp diffResponse
-	if err := json.Unmarshal(w3.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(w3.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	if !strings.Contains(resp.Diff, "file2.txt") {

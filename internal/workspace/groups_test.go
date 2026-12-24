@@ -1,10 +1,12 @@
 package workspace
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestUnmarshalLegacyWorkspacesKey verifies that a record persisted by the
@@ -15,7 +17,7 @@ import (
 func TestUnmarshalLegacyWorkspacesKey(t *testing.T) {
 	const legacy = `{"name":"Legacy","workspaces":["/a","/b"],"autoimplement":false}`
 	var w Workspace
-	if err := json.Unmarshal([]byte(legacy), &w); err != nil {
+	if err := json.Unmarshal([]byte(legacy), &w, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal legacy record: %v", err)
 	}
 	if w.Name != "Legacy" {
@@ -34,7 +36,7 @@ func TestUnmarshalLegacyWorkspacesKey(t *testing.T) {
 func TestUnmarshalFoldersKeyWinsOverLegacy(t *testing.T) {
 	const both = `{"id":"id-1","data_key":"abc123","folders":["/new"],"workspaces":["/old"],"dormant":true}`
 	var w Workspace
-	if err := json.Unmarshal([]byte(both), &w); err != nil {
+	if err := json.Unmarshal([]byte(both), &w, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	if len(w.Folders) != 1 || w.Folders[0] != "/new" {

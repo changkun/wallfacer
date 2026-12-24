@@ -1,13 +1,15 @@
 package handler
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/flow"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestDescribeFlow_AgenticFields asserts describeFlow serializes the agentic
@@ -24,7 +26,7 @@ func TestDescribeFlow_AgenticFields(t *testing.T) {
 	}
 	plain, _ := json.Marshal(describeFlow(flow.Flow{
 		Slug: "impl", Name: "Implement", Steps: []flow.Step{{AgentSlug: "impl"}},
-	}))
+	}), jsonopt.Write)
 	for _, k := range []string{"agentic", "dynamic", "topology", "max_handoff_depth"} {
 		if strings.Contains(string(plain), k) {
 			t.Errorf("ordinary flow leaked %q: %s", k, plain)
@@ -86,7 +88,7 @@ func TestListFlows_ReturnsBuiltins(t *testing.T) {
 		t.Fatalf("status = %d, want 200; body=%s", w.Code, w.Body.String())
 	}
 	var got []FlowResponse
-	if err := json.NewDecoder(w.Body).Decode(&got); err != nil {
+	if err := json.UnmarshalRead(w.Body, &got, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	bySlug := map[string]FlowResponse{}
@@ -143,7 +145,7 @@ func TestGetFlow_ResolvesAgentNames(t *testing.T) {
 		t.Fatalf("status = %d, want 200; body=%s", w.Code, w.Body.String())
 	}
 	var got FlowResponse
-	if err := json.NewDecoder(w.Body).Decode(&got); err != nil {
+	if err := json.UnmarshalRead(w.Body, &got, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if got.Slug != "implement" {

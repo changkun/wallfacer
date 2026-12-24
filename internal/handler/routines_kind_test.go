@@ -2,13 +2,15 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/store"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestTryAutoPromote_SkipsRoutineCards verifies that a routine card in
@@ -61,7 +63,7 @@ func TestPatchRoutineTask_RejectsStatusChange(t *testing.T) {
 	}
 
 	body := map[string]any{"status": string(store.TaskStatusInProgress)}
-	bodyBytes, _ := json.Marshal(body)
+	bodyBytes, _ := json.Marshal(body, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPatch, "/api/tasks/"+routine.ID.String(), strings.NewReader(string(bodyBytes)))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()

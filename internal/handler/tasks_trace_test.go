@@ -2,12 +2,14 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/store"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // storedTraceJSON mirrors the opaque string the runner persists from a topos
@@ -39,7 +41,7 @@ func TestTaskTrace_WithTrace(t *testing.T) {
 	}
 
 	var resp taskTraceResp
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(resp.Nodes) != 2 {
@@ -86,7 +88,7 @@ func TestTaskTrace_NoTrace(t *testing.T) {
 	}
 
 	var resp taskTraceResp
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(resp.Nodes) != 0 || len(resp.Edges) != 0 {

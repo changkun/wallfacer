@@ -16,7 +16,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -31,6 +31,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/logger"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // authHTTPClient calls the auth service with the otel transport so the
@@ -278,7 +280,7 @@ func fetchOrgs(ctx context.Context, authURL, accessToken string) ([]orgEntry, er
 		return nil, fmt.Errorf("/me/orgs returned %d: %s", resp.StatusCode, string(body))
 	}
 	var out []orgEntry
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+	if err := json.UnmarshalRead(resp.Body, &out, jsonopt.Read); err != nil {
 		return nil, fmt.Errorf("decode /me/orgs: %w", err)
 	}
 	return out, nil

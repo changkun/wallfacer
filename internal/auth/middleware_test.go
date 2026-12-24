@@ -6,7 +6,7 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
+	"encoding/json/v2"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +17,8 @@ import (
 	"latere.ai/x/pkg/authkit/oidc"
 
 	"latere.ai/x/wallfacer/internal/auth"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // --- Test helpers ----------------------------------------------------------
@@ -40,7 +42,7 @@ func rsaKid(pub *rsa.PublicKey) string {
 }
 
 func b64(v any) string {
-	b, _ := json.Marshal(v)
+	b, _ := json.Marshal(v, jsonopt.Write)
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
@@ -80,7 +82,7 @@ func serveJWKS(t *testing.T, keys ...*rsa.PrivateKey) *httptest.Server {
 			E:   base64.RawURLEncoding.EncodeToString(big.NewInt(int64(k.E)).Bytes()),
 		})
 	}
-	data, _ := json.Marshal(out)
+	data, _ := json.Marshal(out, jsonopt.Write)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(data)

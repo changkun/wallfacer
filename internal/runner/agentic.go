@@ -2,7 +2,7 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"net/url"
 	"strings"
@@ -17,6 +17,8 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // agenticModelConfig derives the model selection for an in-process run from
@@ -156,7 +158,7 @@ func agenticEvent(ev agentgraph.Event) (store.EventType, map[string]string, bool
 		var p struct {
 			Text string `json:"text"`
 		}
-		_ = json.Unmarshal(ev.PayloadJSON, &p)
+		_ = json.Unmarshal(ev.PayloadJSON, &p, jsonopt.Read)
 		if p.Text == "" {
 			return "", nil, false
 		}
@@ -169,7 +171,7 @@ func agenticEvent(ev agentgraph.Event) (store.EventType, map[string]string, bool
 				Name string `json:"name"`
 			} `json:"tool_call"`
 		}
-		_ = json.Unmarshal(ev.PayloadJSON, &p)
+		_ = json.Unmarshal(ev.PayloadJSON, &p, jsonopt.Read)
 		if p.ToolCall.Name == "" {
 			return "", nil, false
 		}
@@ -286,7 +288,7 @@ func (r *Runner) driveToposRun(bgCtx context.Context, taskID uuid.UUID, task sto
 	// Persist the result and trace before transitioning so the durable record
 	// is complete the moment the task reaches done.
 	_ = r.taskStore(taskID).UpdateTaskResult(bgCtx, taskID, res.Final, "", "end_turn", 0)
-	if data, mErr := json.Marshal(res.Trace); mErr == nil {
+	if data, mErr := json.Marshal(res.Trace, jsonopt.Write); mErr == nil {
 		if lErr := r.taskStore(taskID).UpdateTaskTrace(bgCtx, taskID, string(data)); lErr != nil {
 			logger.Runner.Warn("agentic flow trace persist", "task", taskID, "error", lErr)
 		}

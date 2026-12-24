@@ -3,10 +3,9 @@ package handler
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"latere.ai/x/pkg/wait/waittest"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -17,7 +16,10 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/pkg/wait/waittest"
+
 	"github.com/google/uuid"
+
 	"latere.ai/x/wallfacer/internal/runner"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
@@ -25,6 +27,8 @@ import (
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 type autoimplementPhase1Store struct {
@@ -937,7 +941,7 @@ func TestUpdateEnvConfig_InvalidatesParallelLimitCache(t *testing.T) {
 
 	// Call UpdateEnvConfig to change max_parallel_tasks to 9.
 	newLimit := 9
-	body, _ := json.Marshal(map[string]any{"max_parallel_tasks": newLimit})
+	body, _ := json.Marshal(map[string]any{"max_parallel_tasks": newLimit}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPut, "/api/env", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
@@ -964,7 +968,7 @@ func TestUpdateEnvConfig_InvalidatesTestParallelLimitCache(t *testing.T) {
 	}
 
 	newLimit := 6
-	body, _ := json.Marshal(map[string]any{"max_test_parallel_tasks": newLimit})
+	body, _ := json.Marshal(map[string]any{"max_test_parallel_tasks": newLimit}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPut, "/api/env", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()

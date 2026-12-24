@@ -3,7 +3,7 @@ package cli
 import (
 	"cmp"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"flag"
 	"io/fs"
 	"log/slog"
@@ -20,6 +20,8 @@ import (
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/webserver"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // RunWeb starts the wallfacer web frontend server with OIDC authentication.
@@ -109,7 +111,7 @@ func runWeb(args []string, frontendFS fs.FS) error {
 				*oidc.User
 				AuthURL string `json:"auth_url,omitempty"`
 			}{User: user, AuthURL: authClient.AuthURL()}
-			_ = json.NewEncoder(w).Encode(resp)
+			_ = json.MarshalWrite(w, resp, jsonopt.Write)
 		})
 		slog.Info("auth: OIDC enabled", "auth_url", authCfg.AuthURL)
 	} else {

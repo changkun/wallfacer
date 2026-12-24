@@ -2,7 +2,7 @@ package agentgraph
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
 	"time"
 
 	"latere.ai/x/topos"
@@ -142,7 +142,7 @@ type Event struct {
 	Node        string
 	AgentID     string
 	At          time.Time
-	PayloadJSON json.RawMessage
+	PayloadJSON jsontext.Value
 }
 
 // toResult converts a topos.RunResult into the topos-free host Result.

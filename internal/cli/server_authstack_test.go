@@ -6,7 +6,7 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
+	"encoding/json/v2"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +19,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/handler"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // The three tests below cover the middleware-composition contract the
@@ -63,7 +65,7 @@ func mintRSAKeyAndJWKS(t *testing.T) (*rsa.PrivateKey, *httptest.Server) {
 			"n":   base64.RawURLEncoding.EncodeToString(key.N.Bytes()),
 			"e":   base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.E)).Bytes()),
 		}},
-	})
+	}, jsonopt.Write)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(jwks)
@@ -85,7 +87,7 @@ func signJWTFor(t *testing.T, key *rsa.PrivateKey, sub, aud string, exp time.Tim
 	t.Helper()
 	kidHash := sha256.Sum256(key.N.Bytes())
 	kid := base64.RawURLEncoding.EncodeToString(kidHash[:])[:8]
-	header, _ := json.Marshal(map[string]any{"alg": "RS256", "typ": "JWT", "kid": kid})
+	header, _ := json.Marshal(map[string]any{"alg": "RS256", "typ": "JWT", "kid": kid}, jsonopt.Write)
 	payload, _ := json.Marshal(map[string]any{
 		"sub":            sub,
 		"iss":            "https://auth.latere.ai",
@@ -93,7 +95,7 @@ func signJWTFor(t *testing.T, key *rsa.PrivateKey, sub, aud string, exp time.Tim
 		"exp":            float64(exp.Unix()),
 		"iat":            float64(time.Now().Unix()),
 		"principal_type": "user",
-	})
+	}, jsonopt.Write)
 	in := base64.RawURLEncoding.EncodeToString(header) + "." + base64.RawURLEncoding.EncodeToString(payload)
 	digest := sha256.Sum256([]byte(in))
 	sig, err := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, digest[:])

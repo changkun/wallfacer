@@ -2,7 +2,7 @@ package handler
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -12,6 +12,8 @@ import (
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // newTestHandlerWithPrompts creates a Handler wired with a real prompts.Manager
@@ -48,7 +50,7 @@ func TestListSystemPrompts_ReturnsAll(t *testing.T) {
 		t.Fatalf("status = %d, want 200", w.Code)
 	}
 	var result []map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&result); err != nil {
+	if err := json.UnmarshalRead(w.Body, &result, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(result) != 9 {
@@ -74,7 +76,7 @@ func TestListSystemPrompts_NoOverrideByDefault(t *testing.T) {
 	h.ListSystemPrompts(w, req)
 
 	var result []map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&result)
+	_ = json.UnmarshalRead(w.Body, &result, jsonopt.Read)
 
 	for _, item := range result {
 		if hasOverride, _ := item["has_override"].(bool); hasOverride {
@@ -96,7 +98,7 @@ func TestGetSystemPrompt_KnownName(t *testing.T) {
 		t.Fatalf("status = %d, want 200", w.Code)
 	}
 	var result map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&result)
+	_ = json.UnmarshalRead(w.Body, &result, jsonopt.Read)
 
 	if result["name"] != "title" {
 		t.Errorf("name = %v, want title", result["name"])
@@ -120,7 +122,7 @@ func TestGetSystemPrompt_UnknownName(t *testing.T) {
 func TestUpdateSystemPrompt_ValidTemplate(t *testing.T) {
 	h, mgr := newTestHandlerWithPrompts(t)
 
-	body, _ := json.Marshal(map[string]string{"content": "Custom: {{.Prompt}}"})
+	body, _ := json.Marshal(map[string]string{"content": "Custom: {{.Prompt}}"}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPut, "/api/system-prompts/title", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.SetPathValue("name", "title")
@@ -143,7 +145,7 @@ func TestUpdateSystemPrompt_ValidTemplate(t *testing.T) {
 func TestUpdateSystemPrompt_InvalidTemplate(t *testing.T) {
 	h, _ := newTestHandlerWithPrompts(t)
 
-	body, _ := json.Marshal(map[string]string{"content": "{{broken"})
+	body, _ := json.Marshal(map[string]string{"content": "{{broken"}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPut, "/api/system-prompts/title", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.SetPathValue("name", "title")
@@ -164,7 +166,7 @@ func TestUpdateSystemPrompt_ExecutionError(t *testing.T) {
 
 	// {{.FieldThatDoesNotExist}} parses fine but fails on execution against
 	// RefinementData which has no such field.
-	body, _ := json.Marshal(map[string]string{"content": "{{.FieldThatDoesNotExist}}"})
+	body, _ := json.Marshal(map[string]string{"content": "{{.FieldThatDoesNotExist}}"}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPut, "/api/system-prompts/task_prompt_refine", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.SetPathValue("name", "task_prompt_refine")
@@ -182,7 +184,7 @@ func TestUpdateSystemPrompt_ExecutionError(t *testing.T) {
 func TestUpdateSystemPrompt_UnknownName(t *testing.T) {
 	h, _ := newTestHandlerWithPrompts(t)
 
-	body, _ := json.Marshal(map[string]string{"content": "some content"})
+	body, _ := json.Marshal(map[string]string{"content": "some content"}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPut, "/api/system-prompts/doesnotexist", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.SetPathValue("name", "doesnotexist")

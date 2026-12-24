@@ -2,7 +2,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +13,8 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/store"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // writeReviewSession lays down a synthetic review session dir under the task's
@@ -74,7 +76,7 @@ func TestReviewTranscript_ReturnsForkRounds(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp reviewTranscriptResp
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if !resp.Running {
@@ -103,7 +105,7 @@ func TestReviewTranscript_ReturnsForkRounds(t *testing.T) {
 	w2 := httptest.NewRecorder()
 	h.ReviewTranscript(w2, httptest.NewRequest(http.MethodGet, "/x", nil), task.ID)
 	var resp2 reviewTranscriptResp
-	if err := json.NewDecoder(w2.Body).Decode(&resp2); err != nil {
+	if err := json.UnmarshalRead(w2.Body, &resp2, jsonopt.Read); err != nil {
 		t.Fatalf("decode 2: %v", err)
 	}
 	if resp2.Running {
@@ -163,7 +165,7 @@ func getReviewTranscript(t *testing.T, h *Handler, id uuid.UUID) map[string]any 
 		t.Fatalf("status = %d, want 200: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	return resp

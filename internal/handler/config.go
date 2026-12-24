@@ -221,8 +221,8 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 		Name            string   `json:"name,omitempty"`
 		Workspaces      []string `json:"workspaces"`
 		Key             string   `json:"key"`
-		MaxParallel     *int     `json:"max_parallel,omitempty"`
-		MaxTestParallel *int     `json:"max_test_parallel,omitempty"`
+		MaxParallel     *int     `json:"max_parallel,omitzero"`
+		MaxTestParallel *int     `json:"max_test_parallel,omitzero"`
 	}
 	keyedGroups := make([]keyedGroup, 0, len(groups))
 	for _, g := range groups {

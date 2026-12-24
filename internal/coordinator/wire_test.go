@@ -1,8 +1,10 @@
 package coordinator
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func TestDecodeEnvelope(t *testing.T) {
@@ -16,7 +18,7 @@ func TestDecodeEnvelope(t *testing.T) {
 			t.Fatalf("type = %q, want %q", e.Type, FrameManifest)
 		}
 		var m Manifest
-		if err := json.Unmarshal(e.Raw, &m); err != nil {
+		if err := json.Unmarshal(e.Raw, &m, jsonopt.Read); err != nil {
 			t.Fatalf("second decode: %v", err)
 		}
 		if m.InstanceID != "inst_1" {
@@ -54,13 +56,13 @@ func TestManifestRoundTrip(t *testing.T) {
 		[]WorkspaceRef{{Remote: "github.com/latere-ai/wallfacer", LocalKey: "k1"}},
 		[]string{"presence", "comments"})
 
-	b, err := json.Marshal(m)
+	b, err := json.Marshal(m, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
 	// No principal/org on the wire: the coordinator derives them from the JWT.
 	var raw map[string]any
-	if err := json.Unmarshal(b, &raw); err != nil {
+	if err := json.Unmarshal(b, &raw, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	for _, forbidden := range []string{"principal", "org", "sub", "org_id"} {
@@ -70,7 +72,7 @@ func TestManifestRoundTrip(t *testing.T) {
 	}
 
 	var got Manifest
-	if err := json.Unmarshal(b, &got); err != nil {
+	if err := json.Unmarshal(b, &got, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if got.Type != FrameManifest {

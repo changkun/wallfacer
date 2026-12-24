@@ -133,7 +133,7 @@ type sandboxTestResponse struct {
 	LastTestResult  string     `json:"last_test_result,omitempty"`
 	Result          string     `json:"result,omitempty"`
 	StopReason      string     `json:"stop_reason,omitempty"`
-	ReauthAvailable bool       `json:"reauth_available,omitempty"`
+	ReauthAvailable bool       `json:"reauth_available,omitzero"`
 }
 
 // sandboxTestRequest is the JSON body accepted by POST /api/env/test.

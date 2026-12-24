@@ -1,7 +1,7 @@
 package agentsession
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/workspace"
 
 	"github.com/google/uuid"
@@ -24,11 +25,11 @@ type SessionMeta struct {
 	Name     string    `json:"name"`
 	Created  time.Time `json:"created"`
 	Updated  time.Time `json:"updated"`
-	Archived bool      `json:"archived,omitempty"`
+	Archived bool      `json:"archived,omitzero"`
 	// AutoArchivedByTaskLifecycle is true when the thread was archived
 	// automatically because its pinned task left the backlog/waiting state.
 	// Cleared when the thread is manually unarchived.
-	AutoArchivedByTaskLifecycle bool `json:"auto_archived_by_task_lifecycle,omitempty"`
+	AutoArchivedByTaskLifecycle bool `json:"auto_archived_by_task_lifecycle,omitzero"`
 }
 
 // threadManifest is the on-disk shape of threads.json.
@@ -88,7 +89,7 @@ func (m *Manager) loadOrMigrate() error {
 	data, err := os.ReadFile(manifestPath)
 	switch {
 	case err == nil:
-		if err := json.Unmarshal(data, &m.manifest); err != nil {
+		if err := json.Unmarshal(data, &m.manifest, jsonopt.Read); err != nil {
 			return fmt.Errorf("thread manifest: %w", err)
 		}
 		// Clean up any legacy files that survived a crashed migration:
@@ -178,7 +179,7 @@ func (m *Manager) loadActive() error {
 		return err
 	}
 	var f activeThreadFile
-	if err := json.Unmarshal(data, &f); err != nil {
+	if err := json.Unmarshal(data, &f, jsonopt.Read); err != nil {
 		return nil // fall back to default
 	}
 	m.active = f.ActiveThreadID

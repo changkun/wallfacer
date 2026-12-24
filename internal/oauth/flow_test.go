@@ -3,7 +3,7 @@ package oauth
 import (
 	"context"
 	"crypto/rand"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"net"
 	"net/http"
@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 var testProvider = Provider{
@@ -188,7 +190,7 @@ func TestExchangeToken(t *testing.T) {
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"access_token": "tok_abc123"})
+		_ = json.MarshalWrite(w, map[string]string{"access_token": "tok_abc123"}, jsonopt.Write)
 	}))
 	defer ts.Close()
 
@@ -207,7 +209,7 @@ func TestExchangeToken(t *testing.T) {
 func TestExchangeToken_ErrorResponse(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
-		_ = json.NewEncoder(w).Encode(map[string]string{"error": "invalid_grant"})
+		_ = json.MarshalWrite(w, map[string]string{"error": "invalid_grant"}, jsonopt.Write)
 	}))
 	defer ts.Close()
 
@@ -297,7 +299,7 @@ func TestManager_FlowOAuthError(t *testing.T) {
 func TestManager_FlowStateMismatch(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"access_token": "tok"})
+		_ = json.MarshalWrite(w, map[string]string{"access_token": "tok"}, jsonopt.Write)
 	}))
 	defer ts.Close()
 
@@ -389,7 +391,7 @@ func TestManager_FlowTokenExchangeError(t *testing.T) {
 func TestManager_FlowTokenWriterError(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"access_token": "tok"})
+		_ = json.MarshalWrite(w, map[string]string{"access_token": "tok"}, jsonopt.Write)
 	}))
 	defer ts.Close()
 
@@ -447,7 +449,7 @@ func TestExchangeToken_JSON(t *testing.T) {
 		}
 
 		var body map[string]string
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		if err := json.UnmarshalRead(r.Body, &body, jsonopt.Read); err != nil {
 			t.Fatalf("decode body: %v", err)
 		}
 		if body["grant_type"] != "authorization_code" {
@@ -461,7 +463,7 @@ func TestExchangeToken_JSON(t *testing.T) {
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"access_token": "json-tok"})
+		_ = json.MarshalWrite(w, map[string]string{"access_token": "json-tok"}, jsonopt.Write)
 	}))
 	defer ts.Close()
 
@@ -481,14 +483,14 @@ func TestExchangeToken_JSON(t *testing.T) {
 func TestExchangeToken_JSONEmptyState(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]string
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		if err := json.UnmarshalRead(r.Body, &body, jsonopt.Read); err != nil {
 			t.Fatalf("decode body: %v", err)
 		}
 		if _, ok := body["state"]; ok {
 			t.Errorf("state should not be present when empty")
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"access_token": "tok"})
+		_ = json.MarshalWrite(w, map[string]string{"access_token": "tok"}, jsonopt.Write)
 	}))
 	defer ts.Close()
 
@@ -505,7 +507,7 @@ func TestExchangeToken_JSONEmptyState(t *testing.T) {
 func TestExchangeToken_APIKey(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"api_key": "sk-abc123"})
+		_ = json.MarshalWrite(w, map[string]string{"api_key": "sk-abc123"}, jsonopt.Write)
 	}))
 	defer ts.Close()
 
@@ -524,7 +526,7 @@ func TestExchangeToken_APIKey(t *testing.T) {
 func TestExchangeToken_NoToken(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"something_else": "value"})
+		_ = json.MarshalWrite(w, map[string]string{"something_else": "value"}, jsonopt.Write)
 	}))
 	defer ts.Close()
 
@@ -688,7 +690,7 @@ func TestManager_FullFlow(t *testing.T) {
 	// Mock token endpoint.
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"access_token": "full-flow-token"})
+		_ = json.MarshalWrite(w, map[string]string{"access_token": "full-flow-token"}, jsonopt.Write)
 	}))
 	defer ts.Close()
 
@@ -755,7 +757,7 @@ func TestManager_FullFlow(t *testing.T) {
 func TestManager_RunFlowCancelsContextOnSuccess(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"access_token": "tok"})
+		_ = json.MarshalWrite(w, map[string]string{"access_token": "tok"}, jsonopt.Write)
 	}))
 	defer ts.Close()
 

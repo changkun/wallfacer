@@ -1,12 +1,14 @@
 package handler
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 
 	"github.com/google/uuid"
 
 	"latere.ai/x/pkg/httpjson"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // traceNode is one agent in an agentic run's trace graph. It is the thin,
@@ -60,7 +62,7 @@ func (h *Handler) TaskTrace(w http.ResponseWriter, r *http.Request, id uuid.UUID
 
 	resp := taskTraceResp{Nodes: []traceNode{}, Edges: []traceEdge{}}
 	if task.Trace != nil && *task.Trace != "" {
-		if err := json.Unmarshal([]byte(*task.Trace), &resp); err != nil {
+		if err := json.Unmarshal([]byte(*task.Trace), &resp, jsonopt.Read); err != nil {
 			http.Error(w, "trace parse error", http.StatusInternalServerError)
 			return
 		}

@@ -3,11 +3,13 @@ package github
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // The write surface (spec: github-integration component 4): create a pull
@@ -34,7 +36,7 @@ func CreatePull(ctx context.Context, c *Client, token *Token, owner, repo string
 		"head":  p.Head,
 		"base":  p.Base,
 		"draft": p.Draft,
-	})
+	}, jsonopt.Write)
 	if err != nil {
 		return nil, fmt.Errorf("github: encode pull: %w", err)
 	}
@@ -50,7 +52,7 @@ func CreatePull(ctx context.Context, c *Client, token *Token, owner, repo string
 		return nil, fmt.Errorf("github: create pull: %w", err)
 	}
 	var pr prPayload
-	if err := json.Unmarshal(resp.Body, &pr); err != nil {
+	if err := json.Unmarshal(resp.Body, &pr, jsonopt.Read); err != nil {
 		return nil, fmt.Errorf("github: decode created pull: %w", err)
 	}
 	out := pr.toPullRequest()
@@ -70,7 +72,7 @@ func PullForBranch(ctx context.Context, c *Client, token *Token, owner, repo, he
 		return nil, err
 	}
 	var raw []prPayload
-	if err := json.Unmarshal(resp.Body, &raw); err != nil {
+	if err := json.Unmarshal(resp.Body, &raw, jsonopt.Read); err != nil {
 		return nil, err
 	}
 	for _, p := range raw {
@@ -83,7 +85,7 @@ func PullForBranch(ctx context.Context, c *Client, token *Token, owner, repo, he
 // CreateComment posts a conversation comment to a PR or issue (both share the
 // issues/{number}/comments endpoint) and returns the created comment.
 func CreateComment(ctx context.Context, c *Client, token *Token, owner, repo string, number int, commentBody string) (*Comment, error) {
-	body, err := json.Marshal(map[string]string{"body": commentBody})
+	body, err := json.Marshal(map[string]string{"body": commentBody}, jsonopt.Write)
 	if err != nil {
 		return nil, fmt.Errorf("github: encode comment: %w", err)
 	}
@@ -94,7 +96,7 @@ func CreateComment(ctx context.Context, c *Client, token *Token, owner, repo str
 		return nil, fmt.Errorf("github: create comment: %w", err)
 	}
 	var cm commentPayload
-	if err := json.Unmarshal(resp.Body, &cm); err != nil {
+	if err := json.Unmarshal(resp.Body, &cm, jsonopt.Read); err != nil {
 		return nil, fmt.Errorf("github: decode comment: %w", err)
 	}
 	return &Comment{

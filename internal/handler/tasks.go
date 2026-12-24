@@ -2,7 +2,8 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http"
@@ -18,6 +19,8 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // SearchTasks handles GET /api/tasks/search?q=<text>.
@@ -180,7 +183,7 @@ func (h *Handler) CreateTask(w http.ResponseWriter, r *http.Request) {
 		Criteria           string                               `json:"criteria"`
 		Timeout            int                                  `json:"timeout"`
 		MountWorktrees     bool                                 `json:"mount_worktrees"`
-		Sandbox            *harness.ID                          `json:"sandbox,omitempty"`
+		Sandbox            *harness.ID                          `json:"sandbox,omitzero"`
 		SandboxByActivity  map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity,omitempty"`
 		Kind               store.TaskKind                       `json:"kind"`
 		Flow               string                               `json:"flow"`
@@ -265,8 +268,8 @@ type batchTaskInput struct {
 	Criteria          string                                `json:"criteria"`
 	Timeout           int                                   `json:"timeout"`
 	Tags              []string                              `json:"tags"`
-	Sandbox           *harness.ID                           `json:"sandbox,omitempty"`
-	SandboxByActivity *map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity,omitempty"`
+	Sandbox           *harness.ID                           `json:"sandbox,omitzero"`
+	SandboxByActivity *map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity,omitzero"`
 	Flow              string                                `json:"flow"`
 	Kind              store.TaskKind                        `json:"kind"`
 	MountWorktrees    bool                                  `json:"mount_worktrees"`
@@ -604,9 +607,9 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		Model *string `json:"model"`
 		// ScheduledAt uses json.RawMessage so we can distinguish "absent" (nil)
 		// from explicitly-sent "null" (clear the schedule) or a valid time (set it).
-		ScheduledAt        json.RawMessage `json:"scheduled_at"`
-		CustomPassPatterns []string        `json:"custom_pass_patterns,omitempty"`
-		CustomFailPatterns []string        `json:"custom_fail_patterns,omitempty"`
+		ScheduledAt        jsontext.Value `json:"scheduled_at"`
+		CustomPassPatterns []string       `json:"custom_pass_patterns,omitempty"`
+		CustomFailPatterns []string       `json:"custom_fail_patterns,omitempty"`
 	}](w, r)
 	if !ok {
 		return
@@ -728,7 +731,7 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		// "null" clears the schedule; any other value is parsed as a time.
 		if string(req.ScheduledAt) != "null" {
 			var t time.Time
-			if err := json.Unmarshal(req.ScheduledAt, &t); err != nil {
+			if err := json.Unmarshal(req.ScheduledAt, &t, jsonopt.Read); err != nil {
 				http.Error(w, "invalid scheduled_at: "+err.Error(), http.StatusBadRequest)
 				return
 			}

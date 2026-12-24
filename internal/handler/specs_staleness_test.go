@@ -1,13 +1,14 @@
 package handler
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/spec"
 )
 
@@ -75,7 +76,7 @@ func TestDismissAllStaleCandidates(t *testing.T) {
 	var resp struct {
 		Dismissed int `json:"dismissed"`
 	}
-	_ = json.Unmarshal(w.Body.Bytes(), &resp)
+	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
 	if resp.Dismissed != 1 {
 		t.Errorf("dismissed = %d, want 1", resp.Dismissed)
 	}
@@ -100,7 +101,7 @@ func fetchStaleCandidates(t *testing.T, h *Handler) []spec.StaleCandidate {
 	var resp struct {
 		Candidates []spec.StaleCandidate `json:"candidates"`
 	}
-	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	return resp.Candidates

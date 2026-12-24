@@ -2,7 +2,7 @@ package coordinator
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"maps"
 	"slices"
 	"time"
@@ -11,6 +11,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"latere.ai/x/wallfacer/internal/speccomment"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // pgStore is the durable, Postgres-backed CommentStore. Every query is scoped by
@@ -79,7 +81,7 @@ func (s *pgStore) GetThread(ctx context.Context, org, threadID string) (speccomm
 // PutThread upserts a thread and its comments in one transaction. v1 never
 // deletes comments, so absent comments are not pruned.
 func (s *pgStore) PutThread(ctx context.Context, t speccomment.Thread) error {
-	anchorJSON, err := json.Marshal(t.Anchor)
+	anchorJSON, err := json.Marshal(t.Anchor, jsonopt.Write)
 	if err != nil {
 		return err
 	}
@@ -162,7 +164,7 @@ func scanThreads(rows pgx.Rows) (order []string, byID map[string]*speccomment.Th
 			&t.AuthorSub, &t.CreatedAt, &t.Resolved, &t.ResolvedBy, &resolvedAt, &t.Status); err != nil {
 			return nil, nil, err
 		}
-		if err := json.Unmarshal(anchorJSON, &t.Anchor); err != nil {
+		if err := json.Unmarshal(anchorJSON, &t.Anchor, jsonopt.Read); err != nil {
 			return nil, nil, err
 		}
 		if resolvedAt != nil {

@@ -6,7 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
-	"encoding/json"
+	"encoding/json/v2"
 	"net"
 	"net/http"
 	"net/url"
@@ -28,6 +28,8 @@ import (
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/pty"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // terminalSession holds the state for a single PTY-backed shell session.
@@ -411,7 +413,7 @@ func (h *Handler) HandleTerminalWS(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			var msg terminalMessage
-			if err := json.Unmarshal(data, &msg); err != nil {
+			if err := json.Unmarshal(data, &msg, jsonopt.Read); err != nil {
 				continue
 			}
 			switch msg.Type {
@@ -489,8 +491,8 @@ func (h *Handler) HandleTerminalWS(w http.ResponseWriter, r *http.Request) {
 type terminalMessage struct {
 	Type    string `json:"type"`
 	Data    string `json:"data,omitempty"`
-	Cols    int    `json:"cols,omitempty"`
-	Rows    int    `json:"rows,omitempty"`
+	Cols    int    `json:"cols,omitzero"`
+	Rows    int    `json:"rows,omitzero"`
 	Session string `json:"session,omitempty"`
 }
 
@@ -512,7 +514,7 @@ func (r *sessionRegistry) sendSessionsList(conn *websocket.Conn) {
 	payload, err := json.Marshal(struct {
 		Type     string        `json:"type"`
 		Sessions []sessionInfo `json:"sessions"`
-	}{Type: "sessions", Sessions: infos})
+	}{Type: "sessions", Sessions: infos}, jsonopt.Write)
 	if err != nil {
 		return
 	}

@@ -10,8 +10,11 @@
 package coordinator
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // Frame type discriminators. Every frame on the connection is a JSON object
@@ -31,8 +34,8 @@ const (
 // remaining bytes are decoded into the concrete payload by the capability that
 // owns the frame type.
 type Envelope struct {
-	Type string          `json:"type"`
-	Raw  json.RawMessage `json:"-"`
+	Type string         `json:"type"`
+	Raw  jsontext.Value `json:"-"`
 }
 
 // DecodeEnvelope reads the type discriminator and retains the raw bytes for a
@@ -43,13 +46,13 @@ func DecodeEnvelope(b []byte) (Envelope, error) {
 	var e struct {
 		Type string `json:"type"`
 	}
-	if err := json.Unmarshal(b, &e); err != nil {
+	if err := json.Unmarshal(b, &e, jsonopt.Read); err != nil {
 		return Envelope{}, fmt.Errorf("decode envelope: %w", err)
 	}
 	if e.Type == "" {
 		return Envelope{}, fmt.Errorf("frame has no type")
 	}
-	return Envelope{Type: e.Type, Raw: append(json.RawMessage(nil), b...)}, nil
+	return Envelope{Type: e.Type, Raw: append(jsontext.Value(nil), b...)}, nil
 }
 
 // Manifest is the first frame an instance sends after the handshake. It carries

@@ -3,7 +3,7 @@ package handler
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -12,6 +12,8 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/store"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // patchRoutine is a small test helper that fires PATCH
@@ -19,7 +21,7 @@ import (
 // real HTTP client will send, including the {id} path value wiring.
 func patchRoutine(t *testing.T, h *Handler, id uuid.UUID, body any) *httptest.ResponseRecorder {
 	t.Helper()
-	raw, err := json.Marshal(body)
+	raw, err := json.Marshal(body, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
@@ -33,7 +35,7 @@ func patchRoutine(t *testing.T, h *Handler, id uuid.UUID, body any) *httptest.Re
 
 func postRoutine(t *testing.T, h *Handler, body any) *httptest.ResponseRecorder {
 	t.Helper()
-	raw, err := json.Marshal(body)
+	raw, err := json.Marshal(body, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
@@ -54,7 +56,7 @@ func TestCreateRoutine_Valid(t *testing.T) {
 		t.Fatalf("status = %d, want 201; body=%s", rec.Code, rec.Body.String())
 	}
 	var resp RoutineResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp.Kind != store.TaskKindRoutine {
@@ -88,7 +90,7 @@ func TestCreateRoutine_AcceptsSpawnFlow(t *testing.T) {
 		t.Fatalf("status = %d, want 201; body=%s", rec.Code, rec.Body.String())
 	}
 	var resp RoutineResponse
-	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+	_ = json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read)
 	if resp.RoutineSpawnFlow != "implement" {
 		t.Fatalf("spawn flow = %q, want implement", resp.RoutineSpawnFlow)
 	}
@@ -170,7 +172,7 @@ func TestListRoutines_FiltersByKind(t *testing.T) {
 	var resp struct {
 		Routines []RoutineResponse `json:"routines"`
 	}
-	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+	_ = json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read)
 	if len(resp.Routines) != 1 {
 		t.Fatalf("got %d routines, want 1", len(resp.Routines))
 	}
@@ -288,7 +290,7 @@ func TestTriggerRoutine_AcceptsAndWritesEvent(t *testing.T) {
 	for _, e := range events {
 		if e.EventType == store.EventTypeSystem {
 			var payload map[string]any
-			if err := json.Unmarshal(e.Data, &payload); err == nil && payload["kind"] == "routine:triggered" {
+			if err := json.Unmarshal(e.Data, &payload, jsonopt.Read); err == nil && payload["kind"] == "routine:triggered" {
 				found = true
 				break
 			}

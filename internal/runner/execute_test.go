@@ -2,7 +2,7 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,6 +14,8 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // setupRunnerWithCmd creates a Store and Runner for testing with a custom
@@ -1286,7 +1288,7 @@ func TestFinalizeTestRunEventOrder(t *testing.T) {
 		switch e.EventType {
 		case store.EventTypeSystem:
 			var d map[string]string
-			if jsonErr := json.Unmarshal(e.Data, &d); jsonErr == nil {
+			if jsonErr := json.Unmarshal(e.Data, &d, jsonopt.Read); jsonErr == nil {
 				if strings.Contains(d["result"], "Test verification complete") {
 					systemID = e.ID
 				}
@@ -1294,14 +1296,14 @@ func TestFinalizeTestRunEventOrder(t *testing.T) {
 		case store.EventTypeStateChange:
 			// Only the inProgress→waiting transition.
 			var d map[string]string
-			if jsonErr := json.Unmarshal(e.Data, &d); jsonErr == nil {
+			if jsonErr := json.Unmarshal(e.Data, &d, jsonopt.Read); jsonErr == nil {
 				if d["to"] == string(store.TaskStatusWaiting) {
 					stateChangeID = e.ID
 				}
 			}
 		case store.EventTypeSpanStart:
 			var d store.SpanData
-			if jsonErr := json.Unmarshal(e.Data, &d); jsonErr == nil {
+			if jsonErr := json.Unmarshal(e.Data, &d, jsonopt.Read); jsonErr == nil {
 				if d.Phase == "feedback_waiting" {
 					spanStartID = e.ID
 				}
@@ -1571,7 +1573,7 @@ func TestRunBudgetCostExceededTransitionsToWaiting(t *testing.T) {
 	for _, ev := range events {
 		if ev.EventType == "system" {
 			var data map[string]any
-			if jsonErr := json.Unmarshal(ev.Data, &data); jsonErr == nil {
+			if jsonErr := json.Unmarshal(ev.Data, &data, jsonopt.Read); jsonErr == nil {
 				if exceeded, ok := data["budget_exceeded"]; ok && exceeded == true {
 					foundBudgetEvent = true
 					break
@@ -1628,7 +1630,7 @@ func TestRunBudgetTokensExceededTransitionsToWaiting(t *testing.T) {
 	for _, ev := range events {
 		if ev.EventType == "system" {
 			var data map[string]any
-			if jsonErr := json.Unmarshal(ev.Data, &data); jsonErr == nil {
+			if jsonErr := json.Unmarshal(ev.Data, &data, jsonopt.Read); jsonErr == nil {
 				if exceeded, ok := data["budget_exceeded"]; ok && exceeded == true {
 					foundBudgetEvent = true
 					break

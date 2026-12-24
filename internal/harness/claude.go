@@ -1,8 +1,10 @@
 package harness
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"io"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func init() {
@@ -50,7 +52,7 @@ type claudeResultLine struct {
 	Subtype      string       `json:"subtype"`
 	IsError      bool         `json:"is_error"`
 	TotalCostUSD float64      `json:"total_cost_usd"`
-	Usage        *claudeUsage `json:"usage,omitempty"`
+	Usage        *claudeUsage `json:"usage,omitzero"`
 }
 
 type claudeUsage struct {
@@ -82,7 +84,7 @@ func (claudeHarness) ParseEvent(raw []byte) (Event, error) {
 	evt := Event{Raw: append([]byte(nil), raw...)}
 
 	var line claudeStreamLine
-	if err := json.Unmarshal(raw, &line); err != nil {
+	if err := json.Unmarshal(raw, &line, jsonopt.Read); err != nil {
 		return evt, nil
 	}
 
@@ -107,7 +109,7 @@ func (claudeHarness) ParseEvent(raw []byte) (Event, error) {
 	// the waiting / test-run states carry an empty result with an empty
 	// stop_reason and must still be recognized as the terminal event.
 	var res claudeResultLine
-	if err := json.Unmarshal(raw, &res); err != nil {
+	if err := json.Unmarshal(raw, &res, jsonopt.Read); err != nil {
 		return evt, nil
 	}
 	if line.Type != "result" && res.SessionID == "" && res.StopReason == "" &&

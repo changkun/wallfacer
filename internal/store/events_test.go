@@ -4,7 +4,8 @@ package store
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"math"
 	"os"
@@ -17,6 +18,8 @@ import (
 	"latere.ai/x/pkg/atomicfile"
 
 	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // insertOutputEvents inserts count output events sequentially for a task.
@@ -44,7 +47,7 @@ func readCompactEvents(t *testing.T, path string) ([]TaskEvent, []byte) {
 			continue
 		}
 		var evt TaskEvent
-		if err := json.Unmarshal(line, &evt); err != nil {
+		if err := json.Unmarshal(line, &evt, jsonopt.Read); err != nil {
 			t.Fatalf("unmarshal compact line: %v", err)
 		}
 		events = append(events, evt)
@@ -54,7 +57,7 @@ func readCompactEvents(t *testing.T, path string) ([]TaskEvent, []byte) {
 
 // makeSpanEvt constructs a TaskEvent for span testing without a real store.
 func makeSpanEvt(eventType EventType, phase, label string, ts time.Time) TaskEvent {
-	data, _ := json.Marshal(SpanData{Phase: phase, Label: label})
+	data, _ := json.Marshal(SpanData{Phase: phase, Label: label}, jsonopt.Write)
 	return TaskEvent{
 		EventType: eventType,
 		Data:      data,
@@ -189,7 +192,7 @@ func TestInsertEvent_PersistsAndReloads(t *testing.T) {
 	}
 
 	var data string
-	_ = json.Unmarshal(events[0].Data, &data)
+	_ = json.Unmarshal(events[0].Data, &data, jsonopt.Read)
 	if data != "hello world" {
 		t.Errorf("event data = %q, want 'hello world'", data)
 	}
@@ -401,7 +404,7 @@ func TestCompactTaskEvents_HybridLoad(t *testing.T) {
 			ID:        int64(i),
 			TaskID:    task.ID,
 			EventType: EventTypeOutput,
-			Data:      json.RawMessage([]byte(`{"n":` + strconv.Itoa(i) + `}`)),
+			Data:      jsontext.Value([]byte(`{"n":` + strconv.Itoa(i) + `}`)),
 			CreatedAt: time.Now(),
 		}
 		if err := atomicfile.WriteJSON(filepath.Join(tracesDir, fmt.Sprintf("%04d.json", i)), event, 0644); err != nil {
@@ -874,7 +877,7 @@ func TestPromptRoundEvent_RoundTrip(t *testing.T) {
 		t.Errorf("EventType = %q, want %q", events[0].EventType, EventTypePromptRound)
 	}
 	var got PromptRoundData
-	if err := json.Unmarshal(events[0].Data, &got); err != nil {
+	if err := json.Unmarshal(events[0].Data, &got, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	if got.ThreadID != "thread-1" {
@@ -916,7 +919,7 @@ func TestPromptRoundRevertEvent_RoundTrip(t *testing.T) {
 		t.Errorf("EventType = %q, want %q", events[0].EventType, EventTypePromptRoundRevert)
 	}
 	var got PromptRoundRevertData
-	if err := json.Unmarshal(events[0].Data, &got); err != nil {
+	if err := json.Unmarshal(events[0].Data, &got, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	if got.ThreadID != "thread-2" {
@@ -954,8 +957,8 @@ func TestPromptRoundEvent_ResumeHintFlag(t *testing.T) {
 		t.Fatalf("expected 2 events, got %d", len(events))
 	}
 	var p0, p1 PromptRoundData
-	_ = json.Unmarshal(events[0].Data, &p0)
-	_ = json.Unmarshal(events[1].Data, &p1)
+	_ = json.Unmarshal(events[0].Data, &p0, jsonopt.Read)
+	_ = json.Unmarshal(events[1].Data, &p1, jsonopt.Read)
 	if p0.ResumeHint {
 		t.Error("first event ResumeHint should be false")
 	}

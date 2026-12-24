@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -11,6 +11,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // noSummary is a loadSummary stub that always returns (nil, nil), simulating
@@ -786,8 +788,8 @@ func TestGetStats_ExecutionUnchangedByAgentSession(t *testing.T) {
 	// via JSON round-trip to catch any silent drift in execution buckets.
 	baseline.AgentSessions = nil
 	withAgentSession.AgentSessions = nil
-	wantJSON, _ := json.Marshal(baseline)
-	gotJSON, _ := json.Marshal(withAgentSession)
+	wantJSON, _ := json.Marshal(baseline, jsonopt.Write)
+	gotJSON, _ := json.Marshal(withAgentSession, jsonopt.Write)
 	if string(wantJSON) != string(gotJSON) {
 		t.Errorf("execution buckets drifted when agent-session data is present\nbaseline: %s\n     got: %s", wantJSON, gotJSON)
 	}
@@ -815,7 +817,7 @@ func TestGetStats_AgentSessionEndpoint(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	var resp StatsResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp.AgentSessions == nil {

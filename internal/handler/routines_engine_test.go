@@ -2,7 +2,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"slices"
 	"testing"
 	"time"
@@ -13,6 +13,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // installRoutineEngine replaces h.routineEngine with a version that
@@ -153,7 +155,7 @@ func TestFireRoutine_CreatesAndRunsInstanceTask(t *testing.T) {
 		if e.EventType != store.EventTypeStateChange {
 			continue
 		}
-		if err := json.Unmarshal(e.Data, &stateChange); err != nil {
+		if err := json.Unmarshal(e.Data, &stateChange, jsonopt.Read); err != nil {
 			t.Fatalf("unmarshal state_change: %v", err)
 		}
 		break

@@ -46,7 +46,7 @@ func flowRegistry() *flow.Registry {
 type StepResponse struct {
 	AgentSlug         string   `json:"agent_slug"`
 	AgentName         string   `json:"agent_name,omitempty"`
-	Optional          bool     `json:"optional,omitempty"`
+	Optional          bool     `json:"optional,omitzero"`
 	InputFrom         string   `json:"input_from,omitempty"`
 	RunInParallelWith []string `json:"run_in_parallel_with,omitempty"`
 }
@@ -60,10 +60,10 @@ type FlowResponse struct {
 	Steps       []StepResponse `json:"steps"`
 	// Agentic execution fields (run the flow through the topos runtime). Omitted
 	// for ordinary flows so their responses are byte-identical.
-	Agentic         bool   `json:"agentic,omitempty"`
-	Dynamic         bool   `json:"dynamic,omitempty"`
+	Agentic         bool   `json:"agentic,omitzero"`
+	Dynamic         bool   `json:"dynamic,omitzero"`
 	Topology        string `json:"topology,omitempty"`
-	MaxHandoffDepth int    `json:"max_handoff_depth,omitempty"`
+	MaxHandoffDepth int    `json:"max_handoff_depth,omitzero"`
 }
 
 func agentNameForSlug(slug string) string {

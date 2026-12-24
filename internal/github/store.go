@@ -4,11 +4,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // Principal is the owner key a stored [Token] is scoped to: the tenant (OrgID)
@@ -77,7 +79,7 @@ func (s *FileStore) Save(_ context.Context, p Principal, t *Token) error {
 	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
 		return fmt.Errorf("github: create token dir: %w", err)
 	}
-	data, err := json.Marshal(t)
+	data, err := json.Marshal(t, jsonopt.Write)
 	if err != nil {
 		return fmt.Errorf("github: marshal token: %w", err)
 	}
@@ -121,7 +123,7 @@ func (s *FileStore) Load(_ context.Context, p Principal) (*Token, error) {
 		return nil, fmt.Errorf("github: read token: %w", err)
 	}
 	var t Token
-	if err := json.Unmarshal(data, &t); err != nil {
+	if err := json.Unmarshal(data, &t, jsonopt.Read); err != nil {
 		return nil, fmt.Errorf("github: unmarshal token: %w", err)
 	}
 	return &t, nil

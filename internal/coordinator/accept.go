@@ -2,7 +2,7 @@ package coordinator
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -14,6 +14,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/speccomment"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // Timing for the accept-side connection. The client pings every pingInterval;
@@ -129,7 +131,7 @@ func (c *Coordinator) readManifest(ctx context.Context, conn *websocket.Conn) (M
 		return Manifest{}, fmt.Errorf("first frame must be %q, got %q", FrameManifest, env.Type)
 	}
 	var m Manifest
-	if err := json.Unmarshal(env.Raw, &m); err != nil {
+	if err := json.Unmarshal(env.Raw, &m, jsonopt.Read); err != nil {
 		return Manifest{}, err
 	}
 	if m.InstanceID == "" {
@@ -151,7 +153,7 @@ func (c *Coordinator) dispatch(ctx context.Context, p Principal, instanceID stri
 	switch env.Type {
 	case FrameManifest:
 		var m Manifest
-		if err := json.Unmarshal(env.Raw, &m); err != nil {
+		if err := json.Unmarshal(env.Raw, &m, jsonopt.Read); err != nil {
 			c.log.WarnContext(ctx, "coordinator: bad manifest update", "err", err)
 			return
 		}
@@ -182,7 +184,7 @@ func (c *Coordinator) dispatchComment(ctx context.Context, p Principal, raw []by
 		return
 	}
 	var ev speccomment.Event
-	if err := json.Unmarshal(raw, &ev); err != nil {
+	if err := json.Unmarshal(raw, &ev, jsonopt.Read); err != nil {
 		c.log.WarnContext(ctx, "coordinator: bad spec-comment frame", "err", err)
 		return
 	}
@@ -225,7 +227,7 @@ type wsSender struct {
 
 // Send marshals v to JSON and writes it as a text frame.
 func (s *wsSender) Send(v any) error {
-	b, err := json.Marshal(v)
+	b, err := json.Marshal(v, jsonopt.Write)
 	if err != nil {
 		return err
 	}

@@ -2,10 +2,12 @@ package handler
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"net/http"
 
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // normalizedEvent is the wire shape served by GET /api/tasks/{id}/logs?format=normalized.
@@ -17,8 +19,8 @@ type normalizedEvent struct {
 	Kind       string           `json:"kind"`
 	Text       string           `json:"text,omitempty"`
 	Subtype    string           `json:"subtype,omitempty"`
-	Tool       *normalizedTool  `json:"tool,omitempty"`
-	Usage      *normalizedUsage `json:"usage,omitempty"`
+	Tool       *normalizedTool  `json:"tool,omitzero"`
+	Usage      *normalizedUsage `json:"usage,omitzero"`
 	StopReason string           `json:"stop_reason,omitempty"`
 	SessionID  string           `json:"session_id,omitempty"`
 }
@@ -26,19 +28,19 @@ type normalizedEvent struct {
 type normalizedTool struct {
 	// ID pairs a tool_start with its tool_end so the renderer collapses them
 	// into one row (harnesses that emit only one of the two still render).
-	ID     string          `json:"id,omitempty"`
-	Name   string          `json:"name,omitempty"`
-	Input  json.RawMessage `json:"input,omitempty"`
-	Output json.RawMessage `json:"output,omitempty"`
-	Error  string          `json:"error,omitempty"`
+	ID     string         `json:"id,omitempty"`
+	Name   string         `json:"name,omitempty"`
+	Input  jsontext.Value `json:"input,omitzero"`
+	Output jsontext.Value `json:"output,omitzero"`
+	Error  string         `json:"error,omitempty"`
 }
 
 type normalizedUsage struct {
-	InputTokens         int     `json:"input_tokens,omitempty"`
-	OutputTokens        int     `json:"output_tokens,omitempty"`
-	CacheReadTokens     int     `json:"cache_read_tokens,omitempty"`
-	CacheCreationTokens int     `json:"cache_creation_tokens,omitempty"`
-	CostUSD             float64 `json:"cost_usd,omitempty"`
+	InputTokens         int     `json:"input_tokens,omitzero"`
+	OutputTokens        int     `json:"output_tokens,omitzero"`
+	CacheReadTokens     int     `json:"cache_read_tokens,omitzero"`
+	CacheCreationTokens int     `json:"cache_creation_tokens,omitzero"`
+	CostUSD             float64 `json:"cost_usd,omitzero"`
 }
 
 // toNormalized projects a parsed harness.Event onto the wire DTO.
@@ -122,7 +124,7 @@ func (nw *normalizingWriter) emit(line []byte) {
 	if err != nil || evt.Kind == harness.KindUnknown {
 		return
 	}
-	b, err := json.Marshal(toNormalized(evt))
+	b, err := json.Marshal(toNormalized(evt), jsonopt.Write)
 	if err != nil {
 		return
 	}

@@ -3,7 +3,7 @@ package handler
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -59,7 +60,7 @@ func TestBuildConfigResponse_HidesCrossOrgWorkspace(t *testing.T) {
 // correctly on Windows (backslashes would otherwise produce invalid JSON).
 func workspacesBody(t *testing.T, paths ...string) *bytes.Reader {
 	t.Helper()
-	b, err := json.Marshal(map[string][]string{"workspaces": paths})
+	b, err := json.Marshal(map[string][]string{"workspaces": paths}, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("marshal workspaces body: %v", err)
 	}
@@ -141,7 +142,7 @@ func TestGetConfig_ReturnsWorkspaces(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	workspaces, ok := resp["workspaces"].([]any)
@@ -187,7 +188,7 @@ func TestGetConfig_ExcludesDormantFromWorkspaceGroups(t *testing.T) {
 			Workspaces *[]string `json:"workspaces"` // pointer distinguishes null from []
 		} `json:"workspace_groups"`
 	}
-	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	for _, g := range resp.WorkspaceGroups {
@@ -226,7 +227,7 @@ func TestGetConfig_PromotesActiveGroupToFront(t *testing.T) {
 			Workspaces []string `json:"workspaces"`
 		} `json:"workspace_groups"`
 	}
-	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	got := make([]string, 0, len(resp.WorkspaceGroups))
@@ -257,7 +258,7 @@ func TestGetConfig_UsesCWDForWorkspaceBrowserPathWithoutWorkspaces(t *testing.T)
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if got, ok := resp["workspace_browser_path"].(string); !ok || got != cwd {
@@ -274,7 +275,7 @@ func TestUpdateConfig_PersistsWorkspaceGroups(t *testing.T) {
 	type wsGroupReq struct {
 		WorkspaceGroups []wsGroup `json:"workspace_groups"`
 	}
-	b, _ := json.Marshal(wsGroupReq{WorkspaceGroups: []wsGroup{{Workspaces: []string{ws, ws + "/../" + filepath.Base(ws)}}}})
+	b, _ := json.Marshal(wsGroupReq{WorkspaceGroups: []wsGroup{{Workspaces: []string{ws, ws + "/../" + filepath.Base(ws)}}}}, jsonopt.Write)
 	body := strings.NewReader(string(b))
 	req := httptest.NewRequest(http.MethodPut, "/api/config", body)
 	w := httptest.NewRecorder()
@@ -288,7 +289,7 @@ func TestUpdateConfig_PersistsWorkspaceGroups(t *testing.T) {
 	cfgW := httptest.NewRecorder()
 	h.GetConfig(cfgW, cfgReq)
 	var resp map[string]any
-	if err := json.NewDecoder(cfgW.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(cfgW.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	groups, ok := resp["workspace_groups"].([]any)
@@ -312,7 +313,7 @@ func TestUpdateWorkspaces_RoundTripsToConfig(t *testing.T) {
 	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
 	pick := t.TempDir()
 
-	body, _ := json.Marshal(map[string]any{"workspaces": []string{pick}})
+	body, _ := json.Marshal(map[string]any{"workspaces": []string{pick}}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPut, "/api/workspaces", bytes.NewReader(body))
 	w := httptest.NewRecorder()
 	switchWorkspacesViaConfig(h, w, req)
@@ -327,7 +328,7 @@ func TestUpdateWorkspaces_RoundTripsToConfig(t *testing.T) {
 		t.Fatalf("GET /api/config: expected 200, got %d", cfgW.Code)
 	}
 	var resp map[string]any
-	if err := json.NewDecoder(cfgW.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(cfgW.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	workspaces, ok := resp["workspaces"].([]any)
@@ -353,7 +354,7 @@ func TestUpdateWorkspaces_RoundTripsForOrgPrincipal(t *testing.T) {
 	ctx := auth.WithIdentity(context.Background(), id)
 
 	// Create (stamps CreatedBy=user-1, OrgID=org-a).
-	createBody, _ := json.Marshal(map[string]any{"name": "w", "folders": []string{pick}})
+	createBody, _ := json.Marshal(map[string]any{"name": "w", "folders": []string{pick}}, jsonopt.Write)
 	createReq := httptest.NewRequest(http.MethodPost, "/api/workspaces", bytes.NewReader(createBody)).WithContext(ctx)
 	createW := httptest.NewRecorder()
 	h.CreateWorkspace(createW, createReq)
@@ -363,7 +364,7 @@ func TestUpdateWorkspaces_RoundTripsForOrgPrincipal(t *testing.T) {
 	var created struct {
 		ID string `json:"id"`
 	}
-	if err := json.Unmarshal(createW.Body.Bytes(), &created); err != nil || created.ID == "" {
+	if err := json.Unmarshal(createW.Body.Bytes(), &created, jsonopt.Read); err != nil || created.ID == "" {
 		t.Fatalf("decode create: %v (%s)", err, createW.Body.String())
 	}
 
@@ -381,7 +382,7 @@ func TestUpdateWorkspaces_RoundTripsForOrgPrincipal(t *testing.T) {
 	cfgW := httptest.NewRecorder()
 	h.GetConfig(cfgW, cfgReq)
 	var resp map[string]any
-	if err := json.NewDecoder(cfgW.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(cfgW.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	workspaces, ok := resp["workspaces"].([]any)
@@ -436,7 +437,7 @@ func configActiveWorkspaces(t *testing.T, ctx context.Context, h *Handler) []str
 	w := httptest.NewRecorder()
 	h.GetConfig(w, req)
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode /api/config: %v", err)
 	}
 	raw, _ := resp["workspaces"].([]any)
@@ -510,7 +511,7 @@ func TestGetConfig_AutoimplementFalseByDefault(t *testing.T) {
 	h.GetConfig(w, req)
 
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 	if autoimplement, ok := resp["autoimplement"].(bool); !ok || autoimplement {
 		t.Errorf("expected autoimplement=false by default, got %v", resp["autoimplement"])
 	}
@@ -523,7 +524,7 @@ func TestGetConfig_OmitsRetiredIdeationSchedulerFields(t *testing.T) {
 	h.GetConfig(w, req)
 
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	for _, key := range []string{"ideation", "ideation_running", "ideation_interval", "ideation_next_run"} {
 		if _, ok := resp[key]; ok {
@@ -543,7 +544,7 @@ func TestUpdateConfig_AcceptsRetiredIdeationSchedulerFields(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 	for _, key := range []string{"ideation", "ideation_running", "ideation_interval", "ideation_next_run"} {
 		if _, ok := resp[key]; ok {
 			t.Fatalf("update response included retired key %q", key)
@@ -572,7 +573,7 @@ func TestBrowseWorkspaces_HiddenFoldersExcludedByDefault(t *testing.T) {
 	var resp struct {
 		Entries []workspaceBrowseEntry `json:"entries"`
 	}
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	for _, entry := range resp.Entries {
@@ -595,7 +596,7 @@ func TestBrowseWorkspaces_AcceptsTrailingSlash(t *testing.T) {
 	var resp struct {
 		Path string `json:"path"`
 	}
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp.Path != ws {
@@ -620,7 +621,7 @@ func TestBrowseWorkspaces_HiddenFoldersIncludedWhenRequested(t *testing.T) {
 	var resp struct {
 		Entries []workspaceBrowseEntry `json:"entries"`
 	}
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	found := false
@@ -647,7 +648,7 @@ func TestGetConfig_AlwaysIncludesCodexSandbox(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	raw, ok := resp["sandboxes"].([]any)
@@ -702,7 +703,7 @@ func TestGetConfig_CursorUsableByDefault(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	usable, ok := resp["sandbox_usable"].(map[string]any)
@@ -727,7 +728,7 @@ func TestGetConfig_OpenCodeUsableByDefault(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	usable, ok := resp["sandbox_usable"].(map[string]any)
@@ -757,7 +758,7 @@ func TestGetConfig_ReportsCodexUnavailableWhenUntested(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	usable, ok := resp["sandbox_usable"].(map[string]any)
@@ -781,7 +782,7 @@ func TestGetConfig_ReportsCodexUsableWithHostAuth(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	usable, ok := resp["sandbox_usable"].(map[string]any)
@@ -803,7 +804,7 @@ func TestGetConfig_SandboxActivities(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -867,7 +868,7 @@ func TestUpdateConfig_EnableAutoimplement(t *testing.T) {
 	}
 
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if enabled, ok := resp["autoimplement"].(bool); !ok || !enabled {
 		t.Errorf("expected autoimplement=true in response, got %v", resp["autoimplement"])
@@ -924,7 +925,7 @@ func TestGetFiles_EmptyWorkspace(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	files, ok := resp["files"].([]any)
 	if !ok {
@@ -951,7 +952,7 @@ func TestGetFiles_ListsWorkspaceFiles(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	files, ok := resp["files"].([]any)
 	if !ok {
@@ -987,7 +988,7 @@ func TestGetFiles_SkipsHiddenDirs(t *testing.T) {
 	h.GetFiles(w, req)
 
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	files, _ := resp["files"].([]any)
 
@@ -1013,7 +1014,7 @@ func TestGetFiles_SkipsNodeModules(t *testing.T) {
 	h.GetFiles(w, req)
 
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	files, _ := resp["files"].([]any)
 
@@ -1036,7 +1037,7 @@ func TestGitStatus_NoWorkspaces(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var statuses []any
-	_ = json.NewDecoder(w.Body).Decode(&statuses)
+	_ = json.UnmarshalRead(w.Body, &statuses, jsonopt.Read)
 
 	if len(statuses) != 0 {
 		t.Errorf("expected 0 statuses (no workspaces), got %d", len(statuses))
@@ -1131,7 +1132,7 @@ func TestGitBranches_ValidRepo(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if _, ok := resp["branches"]; !ok {
 		t.Error("expected branches in response")
@@ -1387,7 +1388,7 @@ func switchWorkspacesViaConfig(h *Handler, w http.ResponseWriter, r *http.Reques
 		Workspaces []string `json:"workspaces"`
 	}
 	if r.Body != nil {
-		_ = json.NewDecoder(r.Body).Decode(&body)
+		_ = json.UnmarshalRead(r.Body, &body, jsonopt.Read)
 	}
 	if _, err := h.workspace.Switch(body.Workspaces); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -1407,7 +1408,7 @@ func TestUpdateWorkspaces_SwitchesToNewWorkspace(t *testing.T) {
 	type wsReq struct {
 		Workspaces []string `json:"workspaces"`
 	}
-	b, _ := json.Marshal(wsReq{Workspaces: []string{newWS}})
+	b, _ := json.Marshal(wsReq{Workspaces: []string{newWS}}, jsonopt.Write)
 	body := strings.NewReader(string(b))
 	req := httptest.NewRequest(http.MethodPost, "/api/workspaces", body)
 	w := httptest.NewRecorder()
@@ -1418,7 +1419,7 @@ func TestUpdateWorkspaces_SwitchesToNewWorkspace(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	workspaces, ok := resp["workspaces"].([]any)
@@ -1453,7 +1454,7 @@ func TestUpdateWorkspaces_AllowedDuringInProgress(t *testing.T) {
 	type wsReq struct {
 		Workspaces []string `json:"workspaces"`
 	}
-	b, _ := json.Marshal(wsReq{Workspaces: []string{newWS}})
+	b, _ := json.Marshal(wsReq{Workspaces: []string{newWS}}, jsonopt.Write)
 	body := strings.NewReader(string(b))
 	req := httptest.NewRequest(http.MethodPost, "/api/workspaces", body)
 	w := httptest.NewRecorder()
@@ -1495,7 +1496,7 @@ func TestUpdateWorkspaces_SubscriptionUpdatesHandlerStore(t *testing.T) {
 	type wsReq struct {
 		Workspaces []string `json:"workspaces"`
 	}
-	b, _ := json.Marshal(wsReq{Workspaces: []string{newWS}})
+	b, _ := json.Marshal(wsReq{Workspaces: []string{newWS}}, jsonopt.Write)
 	body := strings.NewReader(string(b))
 	req := httptest.NewRequest(http.MethodPost, "/api/workspaces", body)
 	w := httptest.NewRecorder()
@@ -1687,7 +1688,7 @@ func TestMaxConcurrentTasks_PerGroupOverride(t *testing.T) {
 	}
 	two := 2
 	body := reqBody{WorkspaceGroups: []workspace.Workspace{{Folders: []string{ws}, MaxParallel: &two}}}
-	b, _ := json.Marshal(body)
+	b, _ := json.Marshal(body, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(string(b)))
 	w := httptest.NewRecorder()
 	h.UpdateConfig(w, req)
@@ -1702,7 +1703,7 @@ func TestMaxConcurrentTasks_PerGroupOverride(t *testing.T) {
 	// Stored override of 0 means unlimited (sentinel huge value).
 	zero := 0
 	body = reqBody{WorkspaceGroups: []workspace.Workspace{{Folders: []string{ws}, MaxParallel: &zero}}}
-	b, _ = json.Marshal(body)
+	b, _ = json.Marshal(body, jsonopt.Write)
 	req = httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(string(b)))
 	w = httptest.NewRecorder()
 	h.UpdateConfig(w, req)
@@ -1715,7 +1716,7 @@ func TestMaxConcurrentTasks_PerGroupOverride(t *testing.T) {
 
 	// Removing the override (nil pointer) falls back to the env default.
 	body = reqBody{WorkspaceGroups: []workspace.Workspace{{Folders: []string{ws}}}}
-	b, _ = json.Marshal(body)
+	b, _ = json.Marshal(body, jsonopt.Write)
 	req = httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(string(b)))
 	w = httptest.NewRecorder()
 	h.UpdateConfig(w, req)
@@ -1742,7 +1743,7 @@ func TestAutomationToggles_ScopedPerWorkspaceGroup(t *testing.T) {
 	b, _ := json.Marshal(struct {
 		Autoimplement *bool `json:"autoimplement"`
 		Autotest      *bool `json:"autotest"`
-	}{&pilot, &tst})
+	}{&pilot, &tst}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(string(b)))
 	w := httptest.NewRecorder()
 	h.UpdateConfig(w, req)
@@ -1883,7 +1884,7 @@ func TestDefaultSandbox_EmptyConfigReturnsClaude(t *testing.T) {
 // jsonStr returns the JSON-encoded form of s (with surrounding quotes).
 // Needed for Windows paths that contain backslashes.
 func jsonStr(s string) string {
-	b, _ := json.Marshal(s)
+	b, _ := json.Marshal(s, jsonopt.Write)
 	return string(b)
 }
 
@@ -1906,7 +1907,7 @@ func TestMkdirWorkspace_CreatesDirectory(t *testing.T) {
 		t.Fatal("expected a directory")
 	}
 	var resp map[string]string
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp["path"] != target {
@@ -1983,7 +1984,7 @@ func TestRenameWorkspace_RenamesDirectory(t *testing.T) {
 		t.Fatalf("expected new directory to exist: %v", err)
 	}
 	var resp map[string]string
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp["path"] != newPath {
@@ -2093,7 +2094,7 @@ func TestGetConfig_IncludesTerminalEnabled(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	te, ok := resp["terminal_enabled"]
@@ -2136,7 +2137,7 @@ func TestConfigResponse_IncludesAgentSessionWindowDays(t *testing.T) {
 		t.Fatalf("status = %d, want 200: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -2163,7 +2164,7 @@ func TestConfigResponse_AgentSessionWindowDaysDefault(t *testing.T) {
 		t.Fatalf("status = %d, want 200: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	got, ok := resp["agent_session_window_days"]

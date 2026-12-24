@@ -2,7 +2,8 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"math"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -47,7 +49,7 @@ func TestGenerateBoardContext_Basic(t *testing.T) {
 	}
 
 	var manifest BoardManifest
-	if err := json.Unmarshal(data, &manifest); err != nil {
+	if err := json.Unmarshal(data, &manifest, jsonopt.Read); err != nil {
 		t.Fatalf("invalid JSON: %v", err)
 	}
 
@@ -72,7 +74,7 @@ func TestGenerateBoardContext_Basic(t *testing.T) {
 	}
 
 	// Verify no session_id in the raw JSON output.
-	if json.Valid(data) {
+	if jsontext.Value(data).IsValid(jsonopt.Read) {
 		raw := string(data)
 		if strings.Contains(raw, "sess-secret") {
 			t.Error("session_id should not appear in board.json output")
@@ -101,7 +103,7 @@ func TestGenerateBoardContext_Empty(t *testing.T) {
 	}
 
 	var manifest BoardManifest
-	if err := json.Unmarshal(data, &manifest); err != nil {
+	if err := json.Unmarshal(data, &manifest, jsonopt.Read); err != nil {
 		t.Fatalf("invalid JSON: %v", err)
 	}
 	if manifest.Tasks == nil {
@@ -224,7 +226,7 @@ func TestGenerateBoardContext_AllStatuses(t *testing.T) {
 	}
 
 	var manifest BoardManifest
-	if err := json.Unmarshal(data, &manifest); err != nil {
+	if err := json.Unmarshal(data, &manifest, jsonopt.Read); err != nil {
 		t.Fatalf("invalid JSON: %v", err)
 	}
 
@@ -283,7 +285,7 @@ func TestGenerateBoardContext_WorktreeMountPath(t *testing.T) {
 	}
 
 	var manifest BoardManifest
-	if err := json.Unmarshal(data, &manifest); err != nil {
+	if err := json.Unmarshal(data, &manifest, jsonopt.Read); err != nil {
 		t.Fatalf("invalid JSON: %v", err)
 	}
 
@@ -331,7 +333,7 @@ func TestGenerateBoardContext_ArchivedTaskExcluded(t *testing.T) {
 	}
 
 	var manifest BoardManifest
-	if err := json.Unmarshal(data, &manifest); err != nil {
+	if err := json.Unmarshal(data, &manifest, jsonopt.Read); err != nil {
 		t.Fatalf("invalid JSON: %v", err)
 	}
 
@@ -537,7 +539,7 @@ func TestGenerateBoardContext_TruncationAndSizeLimit(t *testing.T) {
 	}
 
 	var manifest BoardManifest
-	if err := json.Unmarshal(data, &manifest); err != nil {
+	if err := json.Unmarshal(data, &manifest, jsonopt.Read); err != nil {
 		t.Fatalf("invalid JSON: %v", err)
 	}
 

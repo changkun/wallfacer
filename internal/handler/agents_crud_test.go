@@ -2,15 +2,17 @@ package handler
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func postAgentJSON(t *testing.T, h *Handler, body map[string]any) *httptest.ResponseRecorder {
 	t.Helper()
-	raw, _ := json.Marshal(body)
+	raw, _ := json.Marshal(body, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPost, "/api/agents", bytes.NewReader(raw))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
@@ -59,7 +61,7 @@ func TestCreateAgent_RejectsInvalidHarness(t *testing.T) {
 
 func TestUpdateAgent_BuiltinReturns409(t *testing.T) {
 	h, _ := newTestHandlerWithPrompts(t)
-	body, _ := json.Marshal(map[string]any{"title": "tampered"})
+	body, _ := json.Marshal(map[string]any{"title": "tampered"}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPut, "/api/agents/impl", bytes.NewReader(body))
 	req.SetPathValue("slug", "impl")
 	rec := httptest.NewRecorder()

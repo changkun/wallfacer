@@ -2,9 +2,10 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -39,7 +40,7 @@ func TestRunEmitsSystemEventForNonEmptyStderr(t *testing.T) {
 			continue
 		}
 		var data map[string]string
-		if err := json.Unmarshal(ev.Data, &data); err != nil {
+		if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err != nil {
 			continue
 		}
 		if data["stderr_file"] == "turn-0001.stderr.txt" {
@@ -84,7 +85,7 @@ func TestRunNoSystemEventWhenStderrEmpty(t *testing.T) {
 			continue
 		}
 		var data map[string]string
-		if err := json.Unmarshal(ev.Data, &data); err != nil {
+		if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err != nil {
 			continue
 		}
 		if _, ok := data["stderr_file"]; ok {

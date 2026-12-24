@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +12,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/speccomment"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestSpecFilePath verifies the path resolution tolerates both conventions: the
@@ -315,7 +317,7 @@ func TestCoordinationStatusUnauthorized(t *testing.T) {
 				State        string `json:"state"`
 				AuthRejected bool   `json:"auth_rejected"`
 			}
-			if err := json.NewDecoder(w.Body).Decode(&got); err != nil {
+			if err := json.UnmarshalRead(w.Body, &got, jsonopt.Read); err != nil {
 				t.Fatal(err)
 			}
 			if got.State != tc.wantState {

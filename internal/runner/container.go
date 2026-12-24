@@ -2,7 +2,7 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,6 +18,8 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/store"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // agentUsage mirrors the token-usage JSON object emitted by the
@@ -149,7 +151,7 @@ func writeSiblingManifest(boardDir string, siblingMounts map[string]map[string]s
 		return "", nil
 	}
 	path := filepath.Join(boardDir, "sibling_worktrees.json")
-	data, err := json.MarshalIndent(siblingMounts, "", "  ")
+	data, err := json.Marshal(siblingMounts, jsonopt.Write, jsonopt.Indent)
 	if err != nil {
 		return "", err
 	}

@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // writeArtifactFixture builds a workspace whose artifacts/ dir holds a deck, a
@@ -116,7 +118,7 @@ func TestListArtifacts_ListsWebFilesOnly(t *testing.T) {
 	var resp struct {
 		Artifacts []ArtifactInfo `json:"artifacts"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	paths := map[string]ArtifactInfo{}
@@ -171,7 +173,7 @@ func TestListArtifacts_NewestFirst(t *testing.T) {
 	var resp struct {
 		Artifacts []ArtifactInfo `json:"artifacts"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	got := make([]string, 0, len(resp.Artifacts))

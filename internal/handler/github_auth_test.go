@@ -2,7 +2,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -10,12 +10,14 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/github"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func decodeStatus(t *testing.T, body []byte) githubAuthStatus {
 	t.Helper()
 	var st githubAuthStatus
-	if err := json.Unmarshal(body, &st); err != nil {
+	if err := json.Unmarshal(body, &st, jsonopt.Read); err != nil {
 		t.Fatalf("decode status: %v (body %s)", err, body)
 	}
 	return st
@@ -127,7 +129,7 @@ func TestGitHubAuthConnect_ReturnsInstallURL(t *testing.T) {
 	var resp struct {
 		InstallURL string `json:"install_url"`
 	}
-	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+	_ = json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read)
 	if !strings.HasPrefix(resp.InstallURL, "https://auth.latere.ai/me/integrations/github/install/start") {
 		t.Errorf("install_url = %q", resp.InstallURL)
 	}

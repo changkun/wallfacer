@@ -1,12 +1,14 @@
 package store
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // mkRoutine creates a routine card in the given store with sane defaults
@@ -205,7 +207,7 @@ func TestRoutineFields_OmitEmptyForNonRoutineTask(t *testing.T) {
 	// A plain task must not serialize any routine_* field, so existing
 	// task.json files on disk remain byte-identical after upgrade.
 	task := &Task{ID: uuid.New(), Kind: TaskKindTask, Status: TaskStatusBacklog}
-	raw, err := json.Marshal(task)
+	raw, err := json.Marshal(task, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}

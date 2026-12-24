@@ -2,7 +2,7 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -225,7 +226,7 @@ func TestResolveConflictsSuccess(t *testing.T) {
 			continue
 		}
 		var data map[string]any
-		if err := json.Unmarshal(ev.Data, &data); err != nil {
+		if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err != nil {
 			t.Fatalf("unmarshal event: %v", err)
 		}
 		if data["phase"] == "conflict_resolver" && data["status"] == "started" {
@@ -596,14 +597,14 @@ func TestGenerateTitlePublishesLoadingState(t *testing.T) {
 			for {
 				select {
 				case change := <-changes:
-					raw, _ := json.Marshal(change)
+					raw, _ := json.Marshal(change, jsonopt.Write)
 					started = started || strings.Contains(string(raw), `"title_generating":true`)
 				default:
 					if !started {
 						t.Fatal("title generation never published its loading state")
 					}
 					final, _ := s.GetTask(t.Context(), task.ID)
-					raw, _ := json.Marshal(final)
+					raw, _ := json.Marshal(final, jsonopt.Write)
 					if strings.Contains(string(raw), `"title_generating":true`) {
 						t.Fatal("title generation stayed busy after completion")
 					}

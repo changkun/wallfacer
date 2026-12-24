@@ -2,7 +2,7 @@ package handler
 
 import (
 	"cmp"
-	"encoding/json"
+	"encoding/json/v2"
 	"math"
 	"net/http"
 	"runtime"
@@ -15,6 +15,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // containerSummary is a compact representation of a running container for the
@@ -114,7 +116,7 @@ func (h *Handler) BoardManifest(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "failed to generate board manifest: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	b, _ := json.MarshalIndent(manifest, "", "  ")
+	b, _ := json.Marshal(manifest, jsonopt.Write, jsonopt.Indent)
 	const maxBytes = 64 * 1024
 	httpjson.Write(w, http.StatusOK, boardManifestResponse{
 		Manifest:  manifest,
@@ -141,7 +143,7 @@ func (h *Handler) TaskBoardManifest(w http.ResponseWriter, r *http.Request, id u
 		http.Error(w, "failed to generate board manifest: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	b, _ := json.MarshalIndent(manifest, "", "  ")
+	b, _ := json.Marshal(manifest, jsonopt.Write, jsonopt.Indent)
 	const maxBytes = 64 * 1024
 	httpjson.Write(w, http.StatusOK, boardManifestResponse{
 		Manifest:  manifest,

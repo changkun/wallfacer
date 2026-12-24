@@ -2,7 +2,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,6 +10,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func TestGetUsageStats_EmptyStore(t *testing.T) {
@@ -24,7 +26,7 @@ func TestGetUsageStats_EmptyStore(t *testing.T) {
 	}
 
 	var resp usageResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp.TaskCount != 0 {
@@ -60,7 +62,7 @@ func TestGetUsageStats_DefaultSevenDays(t *testing.T) {
 	}
 
 	var resp usageResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp.PeriodDays != 7 {
@@ -94,7 +96,7 @@ func TestGetUsageStats_AllTime_Days0(t *testing.T) {
 	h.GetUsageStats(w, req)
 
 	var resp usageResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp.PeriodDays != 0 {
@@ -136,7 +138,7 @@ func TestGetUsageStats_ByStatus(t *testing.T) {
 	h.GetUsageStats(w, req)
 
 	var resp usageResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp.Total.InputTokens != 30 {
@@ -171,7 +173,7 @@ func TestGetUsageStats_BySubAgent(t *testing.T) {
 	h.GetUsageStats(w, req)
 
 	var resp usageResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if got := resp.BySubAgent["implementation"].InputTokens; got != 100 {
@@ -193,7 +195,7 @@ func TestGetUsageStats_InvalidDaysParam(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp usageResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	// Invalid parse falls back to default of 7.
@@ -221,7 +223,7 @@ func TestGetUsageStats_MultipleTasksAggregated(t *testing.T) {
 	h.GetUsageStats(w, req)
 
 	var resp usageResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp.TaskCount != 3 {
@@ -245,7 +247,7 @@ func usageResponseFromHandler(t *testing.T, h *Handler, url string) usageRespons
 		t.Fatalf("status = %d, want %d: %s", w.Code, http.StatusOK, w.Body.String())
 	}
 	var resp usageResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	return resp

@@ -2,7 +2,7 @@ package store
 
 import (
 	"cmp"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/pkg/ndjson"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // FilesystemBackend implements StorageBackend using per-task directories
@@ -171,7 +172,7 @@ func (b *FilesystemBackend) LoadEvents(taskID uuid.UUID) ([]TaskEvent, int64, er
 			continue
 		}
 		var evt TaskEvent
-		if err := json.Unmarshal(raw, &evt); err != nil {
+		if err := json.Unmarshal(raw, &evt, jsonopt.Read); err != nil {
 			logger.Store.Warn("skipping trace", "task", dirName, "trace", te.Name(), "error", err)
 			continue
 		}
@@ -210,7 +211,7 @@ func (b *FilesystemBackend) CompactEvents(taskID uuid.UUID, events []TaskEvent) 
 	// Build compact.ndjson from the provided events.
 	var compact []byte
 	for _, evt := range events {
-		line, err := json.Marshal(evt)
+		line, err := json.Marshal(evt, jsonopt.Write)
 		if err != nil {
 			logger.Store.Warn("compact: skipping unmarshalable event", "task", taskID, "event_id", evt.ID, "error", err)
 			continue

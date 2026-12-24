@@ -5,7 +5,8 @@ package handler
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -21,6 +22,8 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/pty"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // newTerminalTestServer creates a handler with terminal enabled and returns
@@ -280,7 +283,7 @@ func TestTerminalWS_Ping(t *testing.T) {
 		}
 		if typ == websocket.MessageText {
 			var resp struct{ Type string }
-			if json.Unmarshal(data, &resp) == nil && resp.Type == "pong" {
+			if json.Unmarshal(data, &resp, jsonopt.Read) == nil && resp.Type == "pong" {
 				return // success
 			}
 		}
@@ -548,7 +551,7 @@ func TestRelayDispatcher_SessionExit(t *testing.T) {
 				Type    string `json:"type"`
 				Session string `json:"session"`
 			}
-			if json.Unmarshal(data, &resp) == nil && resp.Type == "session_exited" {
+			if json.Unmarshal(data, &resp, jsonopt.Read) == nil && resp.Type == "session_exited" {
 				if resp.Session == "" {
 					t.Error("session_exited message has empty session ID")
 				}
@@ -559,7 +562,7 @@ func TestRelayDispatcher_SessionExit(t *testing.T) {
 
 // readTextMessage reads WebSocket messages until a text message matching the
 // given type is found, or the deadline expires.
-func readTextMessage(t *testing.T, ctx context.Context, conn *websocket.Conn, msgType string, timeout time.Duration) json.RawMessage { //nolint:revive // testing.T conventionally precedes context in test helpers
+func readTextMessage(t *testing.T, ctx context.Context, conn *websocket.Conn, msgType string, timeout time.Duration) jsontext.Value { //nolint:revive // testing.T conventionally precedes context in test helpers
 	t.Helper()
 	deadline := time.After(timeout)
 	for {
@@ -583,8 +586,8 @@ func readTextMessage(t *testing.T, ctx context.Context, conn *websocket.Conn, ms
 		var envelope struct {
 			Type string `json:"type"`
 		}
-		if json.Unmarshal(data, &envelope) == nil && envelope.Type == msgType {
-			return json.RawMessage(data)
+		if json.Unmarshal(data, &envelope, jsonopt.Read) == nil && envelope.Type == msgType {
+			return jsontext.Value(data)
 		}
 	}
 }
@@ -607,7 +610,7 @@ func TestTerminalWS_CreateSession(t *testing.T) {
 	var sessionsMsg struct {
 		Sessions []sessionInfo `json:"sessions"`
 	}
-	if err := json.Unmarshal(raw, &sessionsMsg); err != nil {
+	if err := json.Unmarshal(raw, &sessionsMsg, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal sessions: %v", err)
 	}
 	if len(sessionsMsg.Sessions) != 1 {
@@ -624,7 +627,7 @@ func TestTerminalWS_CreateSession(t *testing.T) {
 	var created struct {
 		Session string `json:"session"`
 	}
-	if err := json.Unmarshal(raw, &created); err != nil {
+	if err := json.Unmarshal(raw, &created, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal session_created: %v", err)
 	}
 	if created.Session == "" {
@@ -633,7 +636,7 @@ func TestTerminalWS_CreateSession(t *testing.T) {
 
 	// Expect updated sessions list with 2 sessions.
 	raw = readTextMessage(t, ctx, conn, "sessions", 3*time.Second)
-	if err := json.Unmarshal(raw, &sessionsMsg); err != nil {
+	if err := json.Unmarshal(raw, &sessionsMsg, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal sessions: %v", err)
 	}
 	if len(sessionsMsg.Sessions) != 2 {
@@ -665,7 +668,7 @@ func TestTerminalWS_SwitchSession(t *testing.T) {
 	var sessionsMsg struct {
 		Sessions []sessionInfo `json:"sessions"`
 	}
-	if err := json.Unmarshal(raw, &sessionsMsg); err != nil {
+	if err := json.Unmarshal(raw, &sessionsMsg, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	firstID := sessionsMsg.Sessions[0].ID
@@ -687,7 +690,7 @@ func TestTerminalWS_SwitchSession(t *testing.T) {
 	var switched struct {
 		Session string `json:"session"`
 	}
-	if err := json.Unmarshal(raw, &switched); err != nil {
+	if err := json.Unmarshal(raw, &switched, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	if switched.Session != firstID {
@@ -696,7 +699,7 @@ func TestTerminalWS_SwitchSession(t *testing.T) {
 
 	// Expect updated sessions list.
 	raw = readTextMessage(t, ctx, conn, "sessions", 3*time.Second)
-	if err := json.Unmarshal(raw, &sessionsMsg); err != nil {
+	if err := json.Unmarshal(raw, &sessionsMsg, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	// Verify first session is active.
@@ -733,7 +736,7 @@ func TestTerminalWS_SwitchInvalidSession(t *testing.T) {
 	var errMsg struct {
 		Data string `json:"data"`
 	}
-	if err := json.Unmarshal(raw, &errMsg); err != nil {
+	if err := json.Unmarshal(raw, &errMsg, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	if !strings.Contains(errMsg.Data, "nonexistent") {
@@ -759,7 +762,7 @@ func TestTerminalWS_CloseSession(t *testing.T) {
 	var sessionsMsg struct {
 		Sessions []sessionInfo `json:"sessions"`
 	}
-	if err := json.Unmarshal(raw, &sessionsMsg); err != nil {
+	if err := json.Unmarshal(raw, &sessionsMsg, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	firstID := sessionsMsg.Sessions[0].ID
@@ -781,7 +784,7 @@ func TestTerminalWS_CloseSession(t *testing.T) {
 	var closed struct {
 		Session string `json:"session"`
 	}
-	if err := json.Unmarshal(raw, &closed); err != nil {
+	if err := json.Unmarshal(raw, &closed, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	if closed.Session != firstID {
@@ -790,7 +793,7 @@ func TestTerminalWS_CloseSession(t *testing.T) {
 
 	// Expect sessions list with 1 remaining session.
 	raw = readTextMessage(t, ctx, conn, "sessions", 3*time.Second)
-	if err := json.Unmarshal(raw, &sessionsMsg); err != nil {
+	if err := json.Unmarshal(raw, &sessionsMsg, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	if len(sessionsMsg.Sessions) != 1 {
@@ -815,7 +818,7 @@ func TestTerminalWS_CloseLastSession(t *testing.T) {
 	var sessionsMsg struct {
 		Sessions []sessionInfo `json:"sessions"`
 	}
-	if err := json.Unmarshal(raw, &sessionsMsg); err != nil {
+	if err := json.Unmarshal(raw, &sessionsMsg, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	onlyID := sessionsMsg.Sessions[0].ID
@@ -860,7 +863,7 @@ func TestTerminalWS_SessionsList(t *testing.T) {
 	var sessionsMsg struct {
 		Sessions []sessionInfo `json:"sessions"`
 	}
-	if err := json.Unmarshal(raw, &sessionsMsg); err != nil {
+	if err := json.Unmarshal(raw, &sessionsMsg, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	if len(sessionsMsg.Sessions) != 1 {

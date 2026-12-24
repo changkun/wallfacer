@@ -1,11 +1,13 @@
 package handler
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 
 	"latere.ai/x/pkg/authkit/oidc"
 	"latere.ai/x/pkg/httpjson"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // The error /login and the org switch answer with when the authorization-code
@@ -184,11 +186,11 @@ func (h *Handler) AuthMe(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
-		_ = json.NewEncoder(w).Encode(struct {
+		_ = json.MarshalWrite(w, struct {
 			*oidc.Me
 			PrincipalID string `json:"principal_id"`
 			AuthURL     string `json:"auth_url,omitempty"`
-		}{Me: me, PrincipalID: me.Sub, AuthURL: h.authURL})
+		}{Me: me, PrincipalID: me.Sub, AuthURL: h.authURL}, jsonopt.Write)
 		return
 	}
 
@@ -200,11 +202,11 @@ func (h *Handler) AuthMe(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(struct {
+	_ = json.MarshalWrite(w, struct {
 		Sub     string `json:"sub"`
 		Email   string `json:"email"`
 		Name    string `json:"name"`
 		Picture string `json:"picture"`
 		AuthURL string `json:"auth_url,omitempty"`
-	}{u.Sub, u.Email, u.Name, u.Picture, h.authURL})
+	}{u.Sub, u.Email, u.Name, u.Picture, h.authURL}, jsonopt.Write)
 }

@@ -1,7 +1,7 @@
 package cli
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"net"
 	"net/http"
@@ -16,6 +16,8 @@ import (
 	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/authkit/oidc"
 	"latere.ai/x/pkg/httpjson"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // redirectSignInUnavailable is the wire code /login and the org switch answer
@@ -125,7 +127,7 @@ func wantRedirectSignInUnavailable(t *testing.T, name string, w *httptest.Respon
 		t.Fatalf("%s: status = %d, want 503; body %s", name, w.Code, w.Body.String())
 	}
 	var env httpjson.ErrorEnvelope
-	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
+	if err := json.Unmarshal(w.Body.Bytes(), &env, jsonopt.Read); err != nil {
 		t.Fatalf("%s: decode error envelope: %v; body %s", name, err, w.Body.String())
 	}
 	if env.Error.Code != redirectSignInUnavailable {
@@ -146,7 +148,7 @@ func configFlag(t *testing.T, sc *ServerComponents, key string) bool {
 		t.Fatalf("GET /api/config: status = %d; body %s", w.Code, w.Body.String())
 	}
 	var cfg map[string]any
-	if err := json.Unmarshal(w.Body.Bytes(), &cfg); err != nil {
+	if err := json.Unmarshal(w.Body.Bytes(), &cfg, jsonopt.Read); err != nil {
 		t.Fatalf("decode /api/config: %v", err)
 	}
 	enabled, ok := cfg["auth_redirect_enabled"].(bool)
@@ -321,7 +323,7 @@ func TestInitServer_OrgSwitch_ClearsSessionAndReachesLogin(t *testing.T) {
 	var body struct {
 		Redirect string `json:"redirect"`
 	}
-	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+	if err := json.Unmarshal(w.Body.Bytes(), &body, jsonopt.Read); err != nil {
 		t.Fatalf("decode switch answer: %v; body %s", err, w.Body.String())
 	}
 	if body.Redirect != "/login?org_id=" {

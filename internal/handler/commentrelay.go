@@ -2,7 +2,7 @@ package handler
 
 import (
 	"cmp"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"log/slog"
 	"slices"
@@ -10,6 +10,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/speccomment"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // ErrCoordinatorUnavailable is returned by Submit when no coordination
@@ -60,7 +62,7 @@ func (r *CommentRelay) HandleInbound(data []byte) {
 		return
 	}
 	var ev speccomment.Event
-	if err := json.Unmarshal(data, &ev); err != nil {
+	if err := json.Unmarshal(data, &ev, jsonopt.Read); err != nil {
 		r.log.Warn("comment relay: bad spec-comment frame", "err", err)
 		return
 	}

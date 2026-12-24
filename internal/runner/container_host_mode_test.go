@@ -1,13 +1,15 @@
 package runner
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/harness"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // newHostModeRunner creates a Runner for testing buildContainerSpecForSandbox
@@ -77,7 +79,7 @@ func TestBuildContainerSpec_HostMode_BoardAndSiblingsViaEnv(t *testing.T) {
 		t.Fatalf("read manifest: %v", err)
 	}
 	var got map[string]map[string]string
-	if err := json.Unmarshal(data, &got); err != nil {
+	if err := json.Unmarshal(data, &got, jsonopt.Read); err != nil {
 		t.Fatalf("decode manifest: %v", err)
 	}
 	if got["aaaa1111"]["/repo/a"] != "/host/worktree-a" {

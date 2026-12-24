@@ -2,7 +2,7 @@ package agentsession
 
 import (
 	"bufio"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"io"
 	"log/slog"
@@ -15,6 +15,8 @@ import (
 
 	"latere.ai/x/pkg/atomicfile"
 	"latere.ai/x/pkg/sanitize"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // Message is a single entry in the agent-session conversation log.
@@ -30,7 +32,7 @@ type Message struct {
 	// `Plan-Round: N` trailer and a `<primary-path>(plan): …` subject.
 	// Zero means the round wrote nothing to specs/ (or the message is
 	// from a user). Undo affordances key off this field.
-	PlanRound int `json:"plan_round,omitempty"`
+	PlanRound int `json:"plan_round,omitzero"`
 }
 
 // ResumeInfo tracks the active Claude Code session for --resume.
@@ -72,7 +74,7 @@ func (s *ConversationStore) AppendMessage(msg Message) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	line, err := json.Marshal(msg)
+	line, err := json.Marshal(msg, jsonopt.Write)
 	if err != nil {
 		return err
 	}
@@ -135,7 +137,7 @@ func readMessages(r io.Reader, maxLen int) ([]Message, error) {
 				"line", lineNum, "file", messagesFile, "limit_bytes", maxLen)
 		case len(line) > 0:
 			var m Message
-			if uerr := json.Unmarshal(line, &m); uerr != nil {
+			if uerr := json.Unmarshal(line, &m, jsonopt.Read); uerr != nil {
 				slog.Warn("conversation: skipping malformed line",
 					"line", lineNum, "file", messagesFile, "err", uerr)
 			} else {
@@ -215,7 +217,7 @@ func (s *ConversationStore) LoadSession() (ResumeInfo, error) {
 		return ResumeInfo{}, err
 	}
 	var info ResumeInfo
-	if err := json.Unmarshal(data, &info); err != nil {
+	if err := json.Unmarshal(data, &info, jsonopt.Read); err != nil {
 		return ResumeInfo{}, err
 	}
 	return info, nil
@@ -262,7 +264,7 @@ func ExtractSessionID(raw []byte) string {
 			SessionID string `json:"session_id"`
 			ThreadID  string `json:"thread_id"`
 		}
-		if json.Unmarshal([]byte(line), &obj) == nil {
+		if json.Unmarshal([]byte(line), &obj, jsonopt.Read) == nil {
 			if obj.SessionID != "" {
 				return obj.SessionID
 			}
@@ -291,7 +293,7 @@ func ExtractResultText(raw []byte) string {
 			Type   string `json:"type"`
 			Result string `json:"result"`
 		}
-		if json.Unmarshal([]byte(line), &obj) == nil && obj.Type == "result" && obj.Result != "" {
+		if json.Unmarshal([]byte(line), &obj, jsonopt.Read) == nil && obj.Type == "result" && obj.Result != "" {
 			return obj.Result
 		}
 	}
@@ -312,7 +314,7 @@ func ExtractResultText(raw []byte) string {
 				} `json:"content"`
 			} `json:"message"`
 		}
-		if json.Unmarshal([]byte(line), &obj) == nil && obj.Type == "assistant" {
+		if json.Unmarshal([]byte(line), &obj, jsonopt.Read) == nil && obj.Type == "assistant" {
 			for _, c := range obj.Message.Content {
 				if c.Type == "text" && c.Text != "" {
 					text.WriteString(c.Text)
@@ -339,7 +341,7 @@ func IsStaleSessionError(raw []byte) bool {
 			Errors  []string `json:"errors"`
 			Result  string   `json:"result"`
 		}
-		if json.Unmarshal([]byte(line), &obj) != nil || obj.Type != "result" || !obj.IsError {
+		if json.Unmarshal([]byte(line), &obj, jsonopt.Read) != nil || obj.Type != "result" || !obj.IsError {
 			continue
 		}
 		// Check errors array and result text for session-related failures.
@@ -367,7 +369,7 @@ func IsErrorResult(raw []byte) bool {
 			Type    string `json:"type"`
 			IsError bool   `json:"is_error"`
 		}
-		if json.Unmarshal([]byte(line), &obj) == nil && obj.Type == "result" {
+		if json.Unmarshal([]byte(line), &obj, jsonopt.Read) == nil && obj.Type == "result" {
 			return obj.IsError
 		}
 	}

@@ -2,7 +2,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -53,7 +54,7 @@ func TestGetOversight_PendingWhenNoFile(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var oversight store.TaskOversight
-	if err := json.NewDecoder(w.Body).Decode(&oversight); err != nil {
+	if err := json.UnmarshalRead(w.Body, &oversight, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if oversight.Status != store.OversightStatusPending {
@@ -82,7 +83,7 @@ func TestGetOversight_ReturnsStoredOversight(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var oversight store.TaskOversight
-	_ = json.NewDecoder(w.Body).Decode(&oversight)
+	_ = json.UnmarshalRead(w.Body, &oversight, jsonopt.Read)
 
 	if oversight.Status != store.OversightStatusReady {
 		t.Errorf("expected ready, got %s", oversight.Status)
@@ -107,7 +108,7 @@ func TestGetOversight_TestPhase_PendingWhenNoFile(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var oversight store.TaskOversight
-	_ = json.NewDecoder(w.Body).Decode(&oversight)
+	_ = json.UnmarshalRead(w.Body, &oversight, jsonopt.Read)
 
 	if oversight.Status != store.OversightStatusPending {
 		t.Errorf("expected pending, got %s", oversight.Status)
@@ -135,7 +136,7 @@ func TestGetOversight_TestPhase_ReturnsStoredOversight(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp oversightResponse
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if resp.Status != store.OversightStatusReady {
 		t.Errorf("expected ready, got %s", resp.Status)
@@ -179,7 +180,7 @@ func TestGetOversight_TestPhase_ServedByBaseRoute(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp oversightResponse
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 	if got := resp.Phases[0].Summary; got != "test summary" {
 		t.Errorf("phase=test summary: want %q, got %q", "test summary", got)
 	}
@@ -188,7 +189,7 @@ func TestGetOversight_TestPhase_ServedByBaseRoute(t *testing.T) {
 	req = httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/oversight", nil)
 	w = httptest.NewRecorder()
 	h.GetOversight(w, req, task.ID)
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 	if got := resp.Phases[0].Summary; got != "impl summary" {
 		t.Errorf("default phase summary: want %q, got %q", "impl summary", got)
 	}
@@ -210,7 +211,7 @@ func TestGenerateMissingOversight_NoEligible(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if queued, ok := resp["queued"].(float64); !ok || queued != 0 {
 		t.Errorf("expected queued=0, got %v", resp["queued"])
@@ -237,7 +238,7 @@ func TestGenerateMissingOversight_SkipsAlreadyReady(t *testing.T) {
 	h.GenerateMissingOversight(w, req)
 
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if queued, ok := resp["queued"].(float64); !ok || queued != 0 {
 		t.Errorf("expected queued=0 (already ready), got %v", resp["queued"])
@@ -267,7 +268,7 @@ func TestGenerateMissingOversight_QueuesEligibleTasks(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if total, ok := resp["total_without_oversight"].(float64); !ok || total != 2 {
 		t.Errorf("expected total_without_oversight=2, got %v", resp["total_without_oversight"])
@@ -291,7 +292,7 @@ func TestGenerateMissingOversight_LimitParam(t *testing.T) {
 	h.GenerateMissingOversight(w, req)
 
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if queued, ok := resp["queued"].(float64); !ok || queued != 2 {
 		t.Errorf("expected queued=2, got %v", resp["queued"])
@@ -316,7 +317,7 @@ func TestGenerateMissingOversight_SkipsZeroTurns(t *testing.T) {
 	h.GenerateMissingOversight(w, req)
 
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if queued, ok := resp["queued"].(float64); !ok || queued != 0 {
 		t.Errorf("expected queued=0 for zero-turn task, got %v", resp["queued"])

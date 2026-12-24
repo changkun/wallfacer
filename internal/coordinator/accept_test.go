@@ -2,7 +2,7 @@ package coordinator
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,6 +16,8 @@ import (
 	"latere.ai/x/pkg/authkit"
 
 	"latere.ai/x/wallfacer/internal/auth"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // acceptHarness stands up the accept handler behind a context-injected
@@ -48,7 +50,7 @@ func dial(t *testing.T, url string) *websocket.Conn {
 
 func writeFrame(t *testing.T, conn *websocket.Conn, v any) {
 	t.Helper()
-	b, err := json.Marshal(v)
+	b, err := json.Marshal(v, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("marshal frame: %v", err)
 	}

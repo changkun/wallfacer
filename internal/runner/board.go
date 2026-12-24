@@ -3,7 +3,7 @@ package runner
 import (
 	"cmp"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"maps"
 	"os"
@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -208,7 +209,7 @@ func (r *Runner) generateBoardContextAndMounts(selfTaskID uuid.UUID, mountWorktr
 		Tasks:       boardTasks,
 	}
 
-	jsonBytes, err := json.MarshalIndent(manifest, "", "  ")
+	jsonBytes, err := json.Marshal(manifest, jsonopt.Write, jsonopt.Indent)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -221,7 +222,7 @@ func (r *Runner) generateBoardContextAndMounts(selfTaskID uuid.UUID, mountWorktr
 			bytes int
 		}, 0, len(boardTasks))
 		for _, bt := range boardTasks {
-			if b, merr := json.Marshal(bt); merr == nil {
+			if b, merr := json.Marshal(bt, jsonopt.Write); merr == nil {
 				sizes = append(sizes, struct {
 					id    string
 					bytes int
@@ -267,7 +268,7 @@ func (r *Runner) GenerateBoardManifest(ctx context.Context, selfTaskID uuid.UUID
 		return nil, err
 	}
 	var m BoardManifest
-	if err := json.Unmarshal(jsonBytes, &m); err != nil {
+	if err := json.Unmarshal(jsonBytes, &m, jsonopt.Read); err != nil {
 		return nil, err
 	}
 	return &m, nil

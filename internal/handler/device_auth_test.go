@@ -3,7 +3,7 @@ package handler
 import (
 	"bytes"
 	"encoding/base64"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +16,8 @@ import (
 	"latere.ai/x/pkg/authkit/oidc"
 
 	"golang.org/x/oauth2"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func newDeviceServer(t *testing.T, deviceBody, tokenBody string, tokenStatus int) (*oidc.Client, *httptest.Server) {
@@ -64,7 +66,7 @@ func TestDeviceAuth_Lifecycle(t *testing.T) {
 		t.Fatalf("start = %d body=%s", rec.Code, rec.Body.String())
 	}
 	var sresp startResponse
-	if err := json.NewDecoder(rec.Body).Decode(&sresp); err != nil {
+	if err := json.UnmarshalRead(rec.Body, &sresp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if sresp.UserCode != "UC-1234" || !strings.Contains(sresp.VerificationURIComplete, "UC-1234") {
@@ -79,7 +81,7 @@ func TestDeviceAuth_Lifecycle(t *testing.T) {
 		rec = httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/auth/device/poll", nil))
 		var presp pollResponse
-		if err := json.NewDecoder(rec.Body).Decode(&presp); err != nil {
+		if err := json.UnmarshalRead(rec.Body, &presp, jsonopt.Read); err != nil {
 			t.Fatalf("poll decode: %v", err)
 		}
 		switch presp.Status {
@@ -120,7 +122,7 @@ func TestDeviceAuth_Lifecycle(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/auth/device/poll", nil))
 	var presp pollResponse
-	_ = json.NewDecoder(rec.Body).Decode(&presp)
+	_ = json.UnmarshalRead(rec.Body, &presp, jsonopt.Read)
 	if presp.Status != "idle" {
 		t.Fatalf("idle poll = %q", presp.Status)
 	}
@@ -158,7 +160,7 @@ func TestDeviceAuth_SaveFailureReportsFailedNotDenied(t *testing.T) {
 		rec = httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/auth/device/poll", nil))
 		presp = pollResponse{}
-		_ = json.NewDecoder(rec.Body).Decode(&presp)
+		_ = json.UnmarshalRead(rec.Body, &presp, jsonopt.Read)
 		if presp.Status == "pending" {
 			time.Sleep(100 * time.Millisecond)
 			continue
@@ -271,7 +273,7 @@ func TestDeviceAuth_SignsInViaAuthMe(t *testing.T) {
 		rec := httptest.NewRecorder()
 		h.AuthDevicePoll(rec, httptest.NewRequest(http.MethodGet, "/api/auth/device/poll", nil))
 		var presp pollResponse
-		_ = json.NewDecoder(rec.Body).Decode(&presp)
+		_ = json.UnmarshalRead(rec.Body, &presp, jsonopt.Read)
 		switch presp.Status {
 		case "done":
 			doneCookies = rec.Result().Cookies()
@@ -296,7 +298,7 @@ func TestDeviceAuth_SignsInViaAuthMe(t *testing.T) {
 		t.Fatalf("post-login /api/me = %d body=%s; want 200", meRec.Code, meRec.Body.String())
 	}
 	var me map[string]any
-	if err := json.Unmarshal(meRec.Body.Bytes(), &me); err != nil {
+	if err := json.Unmarshal(meRec.Body.Bytes(), &me, jsonopt.Read); err != nil {
 		t.Fatalf("decode /api/me: %v", err)
 	}
 	if me["principal_id"] != "u-dev" {
@@ -363,7 +365,7 @@ func TestDeviceAuth_Cancel(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/auth/device/poll", nil))
 	var presp pollResponse
-	_ = json.NewDecoder(rec.Body).Decode(&presp)
+	_ = json.UnmarshalRead(rec.Body, &presp, jsonopt.Read)
 	if presp.Status != "idle" {
 		t.Fatalf("post-cancel poll = %q", presp.Status)
 	}

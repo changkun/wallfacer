@@ -9,7 +9,7 @@ package client
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"log/slog"
 	"math/rand/v2"
@@ -26,6 +26,8 @@ import (
 	"latere.ai/x/pkg/otel"
 
 	"latere.ai/x/wallfacer/internal/coordinator"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // dialClient carries the WebSocket handshake. It is otel-instrumented so the
@@ -321,7 +323,7 @@ func (c *Connector) jitter(d time.Duration) time.Duration {
 }
 
 func writeJSON(ctx context.Context, conn *websocket.Conn, v any) error {
-	b, err := json.Marshal(v)
+	b, err := json.Marshal(v, jsonopt.Write)
 	if err != nil {
 		return err
 	}

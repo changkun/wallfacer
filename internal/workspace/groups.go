@@ -1,7 +1,7 @@
 package workspace
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"os"
 	"path/filepath"
@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"latere.ai/x/pkg/atomicfile"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // Workspace is an owned, stably-identified set of folder paths. Its identity
@@ -30,9 +32,9 @@ type Workspace struct {
 	// workspace only. A value of 0 means "unlimited"; negative values are
 	// normalized to nil (inherit the env-file default). Pointer so that an
 	// absent field in on-disk JSON deserializes to nil rather than 0.
-	MaxParallel *int `json:"max_parallel,omitempty"`
+	MaxParallel *int `json:"max_parallel,omitzero"`
 	// MaxTestParallel does the same for WALLFACER_MAX_TEST_PARALLEL.
-	MaxTestParallel *int `json:"max_test_parallel,omitempty"`
+	MaxTestParallel *int `json:"max_test_parallel,omitzero"`
 
 	// Automation toggles are per-workspace so that switching workspaces does
 	// not carry an "autoimplement on" state into a workspace the user expected
@@ -41,10 +43,10 @@ type Workspace struct {
 	// from an explicit false the user saved. Autopush is intentionally
 	// NOT per-workspace: push credentials / remote setup are global, so the
 	// auto-push flag continues to live in the env file.
-	Autoimplement *bool `json:"autoimplement,omitempty"`
-	Autotest      *bool `json:"autotest,omitempty"`
-	Autosubmit    *bool `json:"autosubmit,omitempty"`
-	Autosync      *bool `json:"autosync,omitempty"`
+	Autoimplement *bool `json:"autoimplement,omitzero"`
+	Autotest      *bool `json:"autotest,omitzero"`
+	Autosubmit    *bool `json:"autosubmit,omitzero"`
+	Autosync      *bool `json:"autosync,omitzero"`
 
 	// CreatedBy records the principal sub of the user who first owned
 	// this workspace in cloud mode. Empty on workspaces created pre-cloud or in
@@ -58,7 +60,7 @@ type Workspace struct {
 	// Dormant marks a workspace recovered from orphaned task history during
 	// migration: its DataKey addresses real history but its Folders may be
 	// empty or only best-effort recovered. The owner re-points it later.
-	Dormant bool `json:"dormant,omitempty"`
+	Dormant bool `json:"dormant,omitzero"`
 
 	// CreatedAt/UpdatedAt are RFC3339 timestamps for bookkeeping. Empty on
 	// legacy records.
@@ -76,7 +78,7 @@ func (w *Workspace) UnmarshalJSON(data []byte) error {
 		alias
 		LegacyWorkspaces []string `json:"workspaces"`
 	}
-	if err := json.Unmarshal(data, &shadow); err != nil {
+	if err := json.Unmarshal(data, &shadow, jsonopt.Read); err != nil {
 		return err
 	}
 	*w = Workspace(shadow.alias)
@@ -114,7 +116,7 @@ func LoadGroups(configDir string) ([]Workspace, error) {
 		return nil, err
 	}
 	var groups []Workspace
-	if err := json.Unmarshal(raw, &groups); err != nil {
+	if err := json.Unmarshal(raw, &groups, jsonopt.Read); err != nil {
 		return nil, err
 	}
 	return NormalizeGroups(groups), nil

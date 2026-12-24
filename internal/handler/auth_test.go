@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,6 +14,8 @@ import (
 	"latere.ai/x/wallfacer/internal/oauth"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func newAuthTestServer(t *testing.T) *httptest.Server {
@@ -96,7 +98,7 @@ func TestStartOAuth_ReturnsAuthorizeURL(t *testing.T) {
 	var result struct {
 		AuthorizeURL string `json:"authorize_url"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+	if err := json.UnmarshalRead(resp.Body, &result, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if result.AuthorizeURL == "" {
@@ -119,7 +121,7 @@ func TestOAuthStatus_NoActiveFlow(t *testing.T) {
 	var status struct {
 		State string `json:"state"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&status); err != nil {
+	if err := json.UnmarshalRead(resp.Body, &status, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if status.State != "error" {
@@ -162,7 +164,7 @@ func TestStartOAuth_Integration(t *testing.T) {
 	var status struct {
 		State string `json:"state"`
 	}
-	_ = json.NewDecoder(resp.Body).Decode(&status)
+	_ = json.UnmarshalRead(resp.Body, &status, jsonopt.Read)
 	_ = resp.Body.Close()
 	if status.State != "pending" {
 		t.Errorf("state = %q; want 'pending'", status.State)
@@ -183,7 +185,7 @@ func TestStartOAuth_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("status after cancel: %v", err)
 	}
-	_ = json.NewDecoder(resp.Body).Decode(&status)
+	_ = json.UnmarshalRead(resp.Body, &status, jsonopt.Read)
 	_ = resp.Body.Close()
 	if status.State != "error" {
 		t.Errorf("state after cancel = %q; want 'error'", status.State)

@@ -1,17 +1,19 @@
 package handler
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"testing"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/speccomment"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func frame(ev speccomment.Event) []byte {
 	ev.Type = coordinator.FrameSpecComment
-	b, _ := json.Marshal(ev)
+	b, _ := json.Marshal(ev, jsonopt.Write)
 	return b
 }
 

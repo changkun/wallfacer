@@ -2,7 +2,7 @@ package handler
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -11,6 +11,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/store"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // withIdentity returns a request whose context carries the given identity,
@@ -37,7 +39,7 @@ func TestCreateTask_PopulatesPrincipalFields(t *testing.T) {
 		t.Fatalf("status = %d, want 201: %s", w.Code, w.Body.String())
 	}
 	var got store.Task
-	if err := json.NewDecoder(w.Body).Decode(&got); err != nil {
+	if err := json.UnmarshalRead(w.Body, &got, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if got.CreatedBy != "user-abc" {
@@ -63,7 +65,7 @@ func TestCreateTask_AnonymousLeavesPrincipalFieldsEmpty(t *testing.T) {
 		t.Fatalf("status = %d, want 201", w.Code)
 	}
 	var got store.Task
-	if err := json.NewDecoder(w.Body).Decode(&got); err != nil {
+	if err := json.UnmarshalRead(w.Body, &got, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if got.CreatedBy != "" || got.OrgID != "" {
@@ -99,7 +101,7 @@ func TestListTasks_OrgScopedFiltering(t *testing.T) {
 		t.Fatalf("status = %d, want 200: %s", w.Code, w.Body.String())
 	}
 	var tasks []store.Task
-	if err := json.NewDecoder(w.Body).Decode(&tasks); err != nil {
+	if err := json.UnmarshalRead(w.Body, &tasks, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	// Alice@orgA sees only org-a tasks (strict). Legacy, bob's
@@ -136,7 +138,7 @@ func TestListTasks_LocalModeSeesEverything(t *testing.T) {
 		t.Fatalf("status = %d, want 200", w.Code)
 	}
 	var tasks []store.Task
-	if err := json.NewDecoder(w.Body).Decode(&tasks); err != nil {
+	if err := json.UnmarshalRead(w.Body, &tasks, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(tasks) != 3 {

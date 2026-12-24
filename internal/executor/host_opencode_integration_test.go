@@ -16,13 +16,15 @@ package executor
 import (
 	"bufio"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"io"
 	"os/exec"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestOpenCode_Integration_OneShot runs a real `opencode run` through the host
@@ -82,7 +84,7 @@ func TestOpenCode_Integration_OneShot(t *testing.T) {
 			continue
 		}
 		var m map[string]any
-		if json.Unmarshal([]byte(line), &m) == nil {
+		if json.Unmarshal([]byte(line), &m, jsonopt.Read) == nil {
 			final = m
 		}
 	}

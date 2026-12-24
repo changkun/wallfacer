@@ -2,11 +2,13 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -31,7 +33,7 @@ func TestGetRuntimeStatus_ValidJSON(t *testing.T) {
 	h.GetRuntimeStatus(w, req)
 
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("response is not valid JSON: %v", err)
 	}
 
@@ -51,7 +53,7 @@ func TestGetRuntimeStatus_GoroutinesIsSlice(t *testing.T) {
 	h.GetRuntimeStatus(w, req)
 
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -68,7 +70,7 @@ func TestGetRuntimeStatus_TaskStatesIsObject(t *testing.T) {
 	h.GetRuntimeStatus(w, req)
 
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -95,7 +97,7 @@ func TestGetRuntimeStatus_TaskStatesBacklogCount(t *testing.T) {
 	h.GetRuntimeStatus(w, req)
 
 	var resp runtimeStatusResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -112,7 +114,7 @@ func TestGetRuntimeStatus_GoGoroutineCountPositive(t *testing.T) {
 	h.GetRuntimeStatus(w, req)
 
 	var resp runtimeStatusResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -129,7 +131,7 @@ func TestGetRuntimeStatus_TimestampPresent(t *testing.T) {
 	h.GetRuntimeStatus(w, req)
 
 	var resp runtimeStatusResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -146,8 +148,8 @@ func TestDebugRuntimeIncludesWorkerStats(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.GetRuntimeStatus(w, req)
 
-	var raw map[string]json.RawMessage
-	if err := json.NewDecoder(w.Body).Decode(&raw); err != nil {
+	var raw map[string]jsontext.Value
+	if err := json.UnmarshalRead(w.Body, &raw, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	ws, ok := raw["worker_stats"]
@@ -158,7 +160,7 @@ func TestDebugRuntimeIncludesWorkerStats(t *testing.T) {
 		Enabled       bool `json:"enabled"`
 		ActiveWorkers int  `json:"active_workers"`
 	}
-	if err := json.Unmarshal(ws, &stats); err != nil {
+	if err := json.Unmarshal(ws, &stats, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal worker_stats: %v", err)
 	}
 	// Default test handler has no worker manager, so stats should be zero.

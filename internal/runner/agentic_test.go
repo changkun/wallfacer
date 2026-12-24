@@ -2,7 +2,7 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"os"
 	"path/filepath"
@@ -14,6 +14,8 @@ import (
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // writeEnvFile writes lines to a temp .env file and returns its path.
@@ -179,7 +181,7 @@ func TestRun_NativeToposHarnessReachesDoneInProcess(t *testing.T) {
 		t.Fatal("trace was not persisted")
 	}
 	var lin agentgraph.Trace
-	if err := json.Unmarshal([]byte(*updated.Trace), &lin); err != nil {
+	if err := json.Unmarshal([]byte(*updated.Trace), &lin, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal trace: %v", err)
 	}
 	if len(lin.Nodes) != 1 {
@@ -241,7 +243,7 @@ func TestRun_AgenticFlowReachesDoneWithTrace(t *testing.T) {
 		t.Fatal("trace was not persisted")
 	}
 	var lin agentgraph.Trace
-	if err := json.Unmarshal([]byte(*updated.Trace), &lin); err != nil {
+	if err := json.Unmarshal([]byte(*updated.Trace), &lin, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal trace: %v", err)
 	}
 	if len(lin.Nodes) != 2 {
@@ -431,7 +433,7 @@ func TestRun_ToposWithoutModelCredentialIsRefused(t *testing.T) {
 					continue
 				}
 				var data map[string]string
-				if err := json.Unmarshal(ev.Data, &data); err != nil {
+				if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err != nil {
 					t.Fatalf("unmarshal error event: %v", err)
 				}
 				errEvents = append(errEvents, data)

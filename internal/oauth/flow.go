@@ -3,7 +3,7 @@ package oauth
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,6 +15,8 @@ import (
 	"latere.ai/x/pkg/otel"
 
 	"latere.ai/x/wallfacer/internal/logger"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // FlowState represents the state of an OAuth flow.
@@ -237,7 +239,7 @@ func exchangeToken(ctx context.Context, client *http.Client, provider Provider, 
 		if state != "" {
 			body["state"] = state
 		}
-		payload, _ := json.Marshal(body)
+		payload, _ := json.Marshal(body, jsonopt.Write)
 		logger.Handler.Info("oauth: token exchange request",
 			"url", provider.TokenURL,
 			"redirect_uri", redirectURI,
@@ -281,7 +283,7 @@ func exchangeToken(ctx context.Context, client *http.Client, provider Provider, 
 	}
 
 	var result map[string]any
-	if err := json.Unmarshal(body, &result); err != nil {
+	if err := json.Unmarshal(body, &result, jsonopt.Read); err != nil {
 		return "", fmt.Errorf("parse token response: %w", err)
 	}
 

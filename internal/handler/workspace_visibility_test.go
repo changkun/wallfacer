@@ -3,7 +3,7 @@ package handler
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -12,6 +12,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/workspace"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestArchiveSpec_ForbiddenForHiddenWorkspace pins the mutation-side guard:
@@ -28,7 +30,7 @@ func TestArchiveSpec_ForbiddenForHiddenWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	body, _ := json.Marshal(map[string]any{"path": "specs/foo.md"})
+	body, _ := json.Marshal(map[string]any{"path": "specs/foo.md"}, jsonopt.Write)
 
 	// Personal caller (cannot see the org workspace): 403.
 	personal := httptest.NewRequest(http.MethodPost, "/api/specs/archive", bytes.NewReader(body))

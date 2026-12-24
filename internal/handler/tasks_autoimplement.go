@@ -3,7 +3,7 @@ package handler
 import (
 	"cmp"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
@@ -25,6 +25,8 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // maxConcurrentTasks returns the configured parallel task limit. Per-group
@@ -1267,7 +1269,7 @@ func readReviewUsage(sessionDir string) store.TaskUsage {
 		return store.TaskUsage{}
 	}
 	var ef reviewEndFile
-	if err := json.Unmarshal(b, &ef); err != nil || ef.Stats.TokenUsage == nil {
+	if err := json.Unmarshal(b, &ef, jsonopt.Read); err != nil || ef.Stats.TokenUsage == nil {
 		return store.TaskUsage{}
 	}
 	return store.TaskUsage{

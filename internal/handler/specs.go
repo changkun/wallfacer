@@ -2,7 +2,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -23,6 +23,7 @@ import (
 	"latere.ai/x/pkg/statemachine"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
@@ -70,7 +71,7 @@ type specGroup struct {
 	Label     string                   `json:"label"`     // display label (folder basename)
 	Nodes     []spec.NodeResponse      `json:"nodes"`
 	Progress  map[string]spec.Progress `json:"progress"`
-	Index     *spec.Index              `json:"index,omitempty"`
+	Index     *spec.Index              `json:"index,omitzero"`
 }
 
 // groupedTreeResponse is the spec-navigation payload: one group per workspace
@@ -149,7 +150,7 @@ func (h *Handler) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 	collectTree := func() specTreeResponse { return h.specTree(r.Context()) }
 
 	send := func(tree specTreeResponse) ([]byte, bool) {
-		data, err := json.Marshal(tree)
+		data, err := json.Marshal(tree, jsonopt.Write)
 		if err != nil {
 			return nil, false
 		}
@@ -179,7 +180,7 @@ func (h *Handler) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-ticker.C:
-			nextData, err := json.Marshal(collectTree())
+			nextData, err := json.Marshal(collectTree(), jsonopt.Write)
 			if err != nil {
 				continue
 			}

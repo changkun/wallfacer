@@ -1,12 +1,14 @@
 package handler
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/agents"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestListAgents_ReturnsBuiltins asserts every built-in role shows up
@@ -22,7 +24,7 @@ func TestListAgents_ReturnsBuiltins(t *testing.T) {
 		t.Fatalf("status = %d, want 200", w.Code)
 	}
 	var got []AgentResponse
-	if err := json.NewDecoder(w.Body).Decode(&got); err != nil {
+	if err := json.UnmarshalRead(w.Body, &got, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(got) != len(agents.BuiltinAgents) {
@@ -76,7 +78,7 @@ func TestGetAgent_ReturnsPromptBody(t *testing.T) {
 		t.Fatalf("status = %d, want 200; body=%s", w.Code, w.Body.String())
 	}
 	var got AgentResponse
-	if err := json.NewDecoder(w.Body).Decode(&got); err != nil {
+	if err := json.UnmarshalRead(w.Body, &got, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if got.Slug != "title" {
@@ -113,7 +115,7 @@ func TestGetAgent_ImplementationHasNoPromptBody(t *testing.T) {
 		t.Fatalf("status = %d, want 200", w.Code)
 	}
 	var got AgentResponse
-	if err := json.NewDecoder(w.Body).Decode(&got); err != nil {
+	if err := json.UnmarshalRead(w.Body, &got, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if got.PromptTmpl != "" {

@@ -2,13 +2,14 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -32,7 +33,7 @@ func TestGetTurnUsage_NoRecords(t *testing.T) {
 	}
 
 	var records []store.TurnUsageRecord
-	if err := json.NewDecoder(w.Body).Decode(&records); err != nil {
+	if err := json.UnmarshalRead(w.Body, &records, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(records) != 0 {
@@ -70,7 +71,7 @@ func TestGetTurnUsage_WithRecords(t *testing.T) {
 	}
 
 	var records []store.TurnUsageRecord
-	if err := json.NewDecoder(w.Body).Decode(&records); err != nil {
+	if err := json.UnmarshalRead(w.Body, &records, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(records) != 1 {
@@ -108,7 +109,7 @@ func TestGetEvents_Paged_DefaultLimit(t *testing.T) {
 	}
 
 	var resp eventsPageResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode paged response: %v", err)
 	}
 	if resp.Events == nil {
@@ -143,7 +144,7 @@ func TestGetEvents_Paged_Limit2(t *testing.T) {
 	}
 
 	var resp eventsPageResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(resp.Events) > 2 {

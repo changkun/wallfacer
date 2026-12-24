@@ -83,7 +83,7 @@ func (wb *watcherBreaker) recordSuccess() {
 type watcherHealthEntry struct {
 	Name       string     `json:"name"`
 	Healthy    bool       `json:"healthy"`
-	Failures   int        `json:"failures,omitempty"`
+	Failures   int        `json:"failures,omitzero"`
 	RetryAt    *time.Time `json:"retry_at,omitempty"`
 	LastReason string     `json:"last_reason,omitempty"`
 }

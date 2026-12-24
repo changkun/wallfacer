@@ -2,7 +2,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -43,7 +44,7 @@ func TestUndoPlanningRound_Success(t *testing.T) {
 	}
 
 	var resp undoResult
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("json decode: %v", err)
 	}
 	if resp.Round != 1 {
@@ -110,7 +111,7 @@ func TestUndoPlanningRound_RepeatedUndo(t *testing.T) {
 		t.Fatalf("undo1 status = %d, want 200\nbody: %s", rec.Code, rec.Body.String())
 	}
 	var r1 undoResult
-	if err := json.Unmarshal(rec.Body.Bytes(), &r1); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &r1, jsonopt.Read); err != nil {
 		t.Fatalf("undo1 decode: %v", err)
 	}
 	if r1.Round != 2 {
@@ -123,7 +124,7 @@ func TestUndoPlanningRound_RepeatedUndo(t *testing.T) {
 		t.Fatalf("undo2 status = %d, want 200\nbody: %s", rec.Code, rec.Body.String())
 	}
 	var r2 undoResult
-	if err := json.Unmarshal(rec.Body.Bytes(), &r2); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &r2, jsonopt.Read); err != nil {
 		t.Fatalf("undo2 decode: %v", err)
 	}
 	if r2.Round != 1 {
@@ -365,7 +366,7 @@ func TestUndo_TaskMode_RewindsLastRound(t *testing.T) {
 		t.Fatalf("status = %d, want 200\nbody: %s", rec.Code, rec.Body.String())
 	}
 	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("json decode: %v", err)
 	}
 	if got := resp["reverted_round"]; got != float64(2) {
@@ -395,7 +396,7 @@ func TestUndo_TaskMode_RewindsLastRound(t *testing.T) {
 			continue
 		}
 		var data store.PromptRoundRevertData
-		if err := json.Unmarshal(ev.Data, &data); err != nil {
+		if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err != nil {
 			continue
 		}
 		if data.ThreadID == threadID && data.RevertedRound == 2 {
@@ -443,7 +444,7 @@ func TestUndo_TaskMode_RepeatedUndo(t *testing.T) {
 		t.Fatalf("undo2 status = %d: %s", rec.Code, rec.Body.String())
 	}
 	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("json decode: %v", err)
 	}
 	if got := resp["reverted_round"]; got != float64(1) {
@@ -532,7 +533,7 @@ func TestUndo_FileMode_Unchanged(t *testing.T) {
 
 	// Verify the response is not a task-mode payload.
 	var resp map[string]any
-	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+	_ = json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read)
 	if resp["mode"] == "task" {
 		t.Errorf("spec-mode thread returned mode=task; git-revert path was bypassed")
 	}

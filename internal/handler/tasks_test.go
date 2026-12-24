@@ -2,7 +2,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -27,6 +27,8 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestListTasks_Empty verifies that an empty store returns an empty JSON array.
@@ -40,7 +42,7 @@ func TestListTasks_Empty(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var tasks []store.Task
-	if err := json.NewDecoder(w.Body).Decode(&tasks); err != nil {
+	if err := json.UnmarshalRead(w.Body, &tasks, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(tasks) != 0 {
@@ -69,7 +71,7 @@ func TestListTasks_IncludesCreated(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var tasks []store.Task
-	if err := json.NewDecoder(w.Body).Decode(&tasks); err != nil {
+	if err := json.UnmarshalRead(w.Body, &tasks, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(tasks) != 2 {
@@ -107,7 +109,7 @@ func TestListTasks_ExcludesArchivedByDefault(t *testing.T) {
 	h.ListTasks(w, req)
 
 	var tasks []store.Task
-	_ = json.NewDecoder(w.Body).Decode(&tasks)
+	_ = json.UnmarshalRead(w.Body, &tasks, jsonopt.Read)
 
 	if len(tasks) != 0 {
 		t.Errorf("expected 0 tasks (archived excluded), got %d", len(tasks))
@@ -131,7 +133,7 @@ func TestListTasks_IncludeArchived(t *testing.T) {
 	h.ListTasks(w, req)
 
 	var tasks []store.Task
-	_ = json.NewDecoder(w.Body).Decode(&tasks)
+	_ = json.UnmarshalRead(w.Body, &tasks, jsonopt.Read)
 
 	if len(tasks) != 1 {
 		t.Errorf("expected 1 task (archived included), got %d", len(tasks))
@@ -168,7 +170,7 @@ func TestListTasks_ArchivedPaged(t *testing.T) {
 		BeforeCursor  string       `json:"before_cursor"`
 		AfterCursor   string       `json:"after_cursor"`
 	}
-	if err := json.NewDecoder(w.Body).Decode(&page1); err != nil {
+	if err := json.UnmarshalRead(w.Body, &page1, jsonopt.Read); err != nil {
 		t.Fatalf("decode page1: %v", err)
 	}
 	if page1.TotalArchived != 5 {
@@ -196,7 +198,7 @@ func TestListTasks_ArchivedPaged(t *testing.T) {
 		HasMoreBefore bool         `json:"has_more_before"`
 		HasMoreAfter  bool         `json:"has_more_after"`
 	}
-	if err := json.NewDecoder(w2.Body).Decode(&page2); err != nil {
+	if err := json.UnmarshalRead(w2.Body, &page2, jsonopt.Read); err != nil {
 		t.Fatalf("decode page2: %v", err)
 	}
 	if len(page2.Tasks) != 2 {
@@ -250,7 +252,7 @@ func TestCreateTask_PersistsCriteria(t *testing.T) {
 		t.Fatalf("expected 201, got %d: %s", w.Code, w.Body.String())
 	}
 	var task store.Task
-	if err := json.NewDecoder(w.Body).Decode(&task); err != nil {
+	if err := json.UnmarshalRead(w.Body, &task, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if task.Criteria != "run make test; /health returns 200" {
@@ -311,7 +313,7 @@ func TestCreateTask_Success(t *testing.T) {
 		t.Fatalf("expected 201, got %d: %s", w.Code, w.Body.String())
 	}
 	var task store.Task
-	if err := json.NewDecoder(w.Body).Decode(&task); err != nil {
+	if err := json.UnmarshalRead(w.Body, &task, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if task.Prompt != "build a thing" {
@@ -486,7 +488,7 @@ func TestUpdateTask_UpdatesPosition(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var updated store.Task
-	_ = json.NewDecoder(w.Body).Decode(&updated)
+	_ = json.UnmarshalRead(w.Body, &updated, jsonopt.Read)
 
 	if updated.Position != 5 {
 		t.Errorf("expected position 5, got %d", updated.Position)
@@ -508,7 +510,7 @@ func TestUpdateTask_UpdatesBacklogFields(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var updated store.Task
-	_ = json.NewDecoder(w.Body).Decode(&updated)
+	_ = json.UnmarshalRead(w.Body, &updated, jsonopt.Read)
 
 	if updated.Prompt != "new prompt" {
 		t.Errorf("expected 'new prompt', got %q", updated.Prompt)
@@ -534,7 +536,7 @@ func TestUpdateTask_RetryFromDone(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var updated store.Task
-	_ = json.NewDecoder(w.Body).Decode(&updated)
+	_ = json.UnmarshalRead(w.Body, &updated, jsonopt.Read)
 
 	if updated.Status != store.TaskStatusBacklog {
 		t.Errorf("expected backlog, got %s", updated.Status)
@@ -557,7 +559,7 @@ func TestUpdateTask_RetryFromFailed(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var updated store.Task
-	_ = json.NewDecoder(w.Body).Decode(&updated)
+	_ = json.UnmarshalRead(w.Body, &updated, jsonopt.Read)
 
 	if updated.Status != store.TaskStatusBacklog {
 		t.Errorf("expected backlog, got %s", updated.Status)
@@ -580,7 +582,7 @@ func TestUpdateTask_RetryWithNewPrompt(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var updated store.Task
-	_ = json.NewDecoder(w.Body).Decode(&updated)
+	_ = json.UnmarshalRead(w.Body, &updated, jsonopt.Read)
 
 	if updated.Prompt != "new retry prompt" {
 		t.Errorf("expected 'new retry prompt', got %q", updated.Prompt)
@@ -636,7 +638,7 @@ func TestGetEvents_Empty(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var events []store.TaskEvent
-	_ = json.NewDecoder(w.Body).Decode(&events)
+	_ = json.UnmarshalRead(w.Body, &events, jsonopt.Read)
 
 	// Events may include the initial state_change from CreateTask in the handler.
 	// We just verify the response is valid JSON.
@@ -664,7 +666,7 @@ func TestGetEvents_ContainsInserted(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var events []store.TaskEvent
-	_ = json.NewDecoder(w.Body).Decode(&events)
+	_ = json.UnmarshalRead(w.Body, &events, jsonopt.Read)
 
 	if len(events) == 0 {
 		t.Error("expected at least one event")
@@ -698,7 +700,7 @@ func TestGetEvents_BackwardCompatNoParams(t *testing.T) {
 	}
 	// Must decode as a plain array, not an object.
 	var events []store.TaskEvent
-	if err := json.NewDecoder(w.Body).Decode(&events); err != nil {
+	if err := json.UnmarshalRead(w.Body, &events, jsonopt.Read); err != nil {
 		t.Fatalf("expected plain JSON array: %v", err)
 	}
 	if len(events) == 0 {
@@ -725,7 +727,7 @@ func TestGetEvents_PagedEnvelopeWithLimitParam(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp eventsPageResponse
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode envelope: %v", err)
 	}
 	if len(resp.Events) != 3 {
@@ -752,7 +754,7 @@ func TestGetEvents_PagedAfterCursor(t *testing.T) {
 	h.GetEvents(w1, req1, task.ID)
 
 	var page1 eventsPageResponse
-	_ = json.NewDecoder(w1.Body).Decode(&page1)
+	_ = json.UnmarshalRead(w1.Body, &page1, jsonopt.Read)
 
 	// Use cursor from page1 to get page2.
 	url2 := fmt.Sprintf("/api/tasks/%s/events?after=%d&limit=10", task.ID.String(), page1.NextAfter)
@@ -764,7 +766,7 @@ func TestGetEvents_PagedAfterCursor(t *testing.T) {
 		t.Fatalf("expected 200 for page2, got %d", w2.Code)
 	}
 	var page2 eventsPageResponse
-	_ = json.NewDecoder(w2.Body).Decode(&page2)
+	_ = json.UnmarshalRead(w2.Body, &page2, jsonopt.Read)
 
 	// All events in page2 must have IDs strictly greater than the cursor.
 	for _, ev := range page2.Events {
@@ -799,7 +801,7 @@ func TestGetEvents_TypeFilter(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp eventsPageResponse
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	for _, ev := range resp.Events {
 		if ev.EventType != store.EventTypeOutput {
@@ -831,7 +833,7 @@ func TestGetEvents_MultiTypeFilter(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp eventsPageResponse
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if resp.TotalFiltered != 2 {
 		t.Errorf("TotalFiltered = %d, want 2", resp.TotalFiltered)
@@ -927,7 +929,7 @@ func TestGetEvents_LimitCappedAt1000(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp eventsPageResponse
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if len(resp.Events) == 0 {
 		t.Error("expected some events")
@@ -986,7 +988,7 @@ func TestGetEvents_EmptyTypesParamNoFilter(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp eventsPageResponse
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if resp.TotalFiltered < 2 {
 		t.Errorf("expected at least 2 events (no type filter), got TotalFiltered=%d", resp.TotalFiltered)
@@ -1009,7 +1011,7 @@ func TestGetEvents_HasMoreFalseWhenAllFit(t *testing.T) {
 	h.GetEvents(w, req, task.ID)
 
 	var resp eventsPageResponse
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if resp.HasMore {
 		t.Error("expected HasMore=false when all events fit in one page")
@@ -1034,7 +1036,7 @@ func TestGetEvents_TotalFilteredAccountsForTypeFilter(t *testing.T) {
 	h.GetEvents(w, req, task.ID)
 
 	var resp eventsPageResponse
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if len(resp.Events) != 2 {
 		t.Errorf("expected 2 events in page, got %d", len(resp.Events))
@@ -1136,7 +1138,7 @@ func TestGenerateMissingTitles_NoUntitled(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if queued, ok := resp["queued"].(float64); !ok || queued != 0 {
 		t.Errorf("expected queued=0, got %v", resp["queued"])
@@ -1159,7 +1161,7 @@ func TestGenerateMissingTitles_WithUntitled(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if total, ok := resp["total_without_title"].(float64); !ok || total != 2 {
 		t.Errorf("expected total_without_title=2, got %v", resp["total_without_title"])
@@ -1180,7 +1182,7 @@ func TestGenerateMissingTitles_LimitParam(t *testing.T) {
 	h.GenerateMissingTitles(w, req)
 
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if queued, ok := resp["queued"].(float64); !ok || queued != 2 {
 		t.Errorf("expected queued=2, got %v", resp["queued"])
@@ -1208,7 +1210,7 @@ func TestUpdateTask_SetDependsOn_Valid(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var updated store.Task
-	_ = json.NewDecoder(w.Body).Decode(&updated)
+	_ = json.UnmarshalRead(w.Body, &updated, jsonopt.Read)
 
 	if len(updated.DependsOn) != 1 || updated.DependsOn[0] != a.ID.String() {
 		t.Errorf("expected DependsOn=[%s], got %v", a.ID, updated.DependsOn)
@@ -1232,7 +1234,7 @@ func TestUpdateTask_SetDependsOn_Multiple(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var updated store.Task
-	_ = json.NewDecoder(w.Body).Decode(&updated)
+	_ = json.UnmarshalRead(w.Body, &updated, jsonopt.Read)
 
 	if len(updated.DependsOn) != 2 {
 		t.Errorf("expected 2 DependsOn entries, got %v", updated.DependsOn)
@@ -1257,7 +1259,7 @@ func TestUpdateTask_SetDependsOn_ClearsWithEmpty(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var updated store.Task
-	_ = json.NewDecoder(w.Body).Decode(&updated)
+	_ = json.UnmarshalRead(w.Body, &updated, jsonopt.Read)
 
 	if len(updated.DependsOn) != 0 {
 		t.Errorf("expected DependsOn nil/empty after clear, got %v", updated.DependsOn)
@@ -1375,7 +1377,7 @@ func TestUpdateTask_SetDependsOn_AbsentFieldNoOp(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var updated store.Task
-	_ = json.NewDecoder(w.Body).Decode(&updated)
+	_ = json.UnmarshalRead(w.Body, &updated, jsonopt.Read)
 
 	if len(updated.DependsOn) != 1 || updated.DependsOn[0] != a.ID.String() {
 		t.Errorf("expected DependsOn unchanged, got %v", updated.DependsOn)
@@ -2275,7 +2277,7 @@ func TestTryAutoPromote_ResumesFailedTestFeedbackWhenAutoimplementEnabled(t *tes
 			continue
 		}
 		var data map[string]string
-		if err := json.Unmarshal(event.Data, &data); err != nil {
+		if err := json.Unmarshal(event.Data, &data, jsonopt.Read); err != nil {
 			t.Fatalf("json.Unmarshal(feedback): %v", err)
 		}
 		if strings.Contains(data["message"], "fix the broken assertion") {
@@ -2420,7 +2422,7 @@ func TestTryAutoSubmit_ProcessesOnlyWaitingTasks(t *testing.T) {
 			continue
 		}
 		var data map[string]string
-		if err := json.Unmarshal(event.Data, &data); err != nil {
+		if err := json.Unmarshal(event.Data, &data, jsonopt.Read); err != nil {
 			t.Fatalf("json.Unmarshal(event data): %v", err)
 		}
 		if data["trigger"] == string(store.TriggerAutoSubmit) {
@@ -2670,7 +2672,7 @@ func TestTryAutoSubmit_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 		events, _ := h.store.GetEvents(ctx, task.ID)
 		for _, e := range events {
 			var data map[string]string
-			if err := json.Unmarshal(e.Data, &data); err == nil && strings.Contains(data["result"], "returned to waiting") {
+			if err := json.Unmarshal(e.Data, &data, jsonopt.Read); err == nil && strings.Contains(data["result"], "returned to waiting") {
 				returned = true
 			}
 		}
@@ -2728,7 +2730,7 @@ func TestTryAutoPromote_EventHasAutoPromoteTrigger(t *testing.T) {
 			continue
 		}
 		var data map[string]string
-		if err := json.Unmarshal(ev.Data, &data); err != nil {
+		if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err != nil {
 			continue
 		}
 		if data["from"] == string(store.TaskStatusBacklog) && data["to"] == string(store.TaskStatusInProgress) {
@@ -2771,7 +2773,7 @@ func TestSubmitFeedback_EventHasFeedbackTrigger(t *testing.T) {
 			continue
 		}
 		var data map[string]string
-		if err := json.Unmarshal(ev.Data, &data); err != nil {
+		if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err != nil {
 			continue
 		}
 		if data["from"] == string(store.TaskStatusWaiting) && data["to"] == string(store.TaskStatusInProgress) {
@@ -2932,7 +2934,7 @@ func TestTryAutoPromote_ConcurrentPhase1DoesNotBlock(t *testing.T) {
 // batchBody is a helper that marshals v to JSON and returns the body bytes.
 func batchBody(t *testing.T, v any) *strings.Reader {
 	t.Helper()
-	b, err := json.Marshal(v)
+	b, err := json.Marshal(v, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
@@ -2964,7 +2966,7 @@ func TestBatchCreateTasks_HappyPath(t *testing.T) {
 		Tasks   []store.Task      `json:"tasks"`
 		RefToID map[string]string `json:"ref_to_id"`
 	}
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -3035,7 +3037,7 @@ func TestBatchCreateTasks_CycleDetection(t *testing.T) {
 	}
 
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	if resp["error"] != "cycle detected" {
 		t.Errorf("expected 'cycle detected' error, got %v", resp["error"])
@@ -3062,7 +3064,7 @@ func TestBatchCreateTasks_SelfRefRejected(t *testing.T) {
 		t.Fatalf("expected 422 for self-ref, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 	if resp["error"] != "cycle detected" {
 		t.Errorf("expected 'cycle detected' error, got %v", resp["error"])
 	}
@@ -3142,7 +3144,7 @@ func TestBatchCreateTasks_CrossBatchDep(t *testing.T) {
 		Tasks   []store.Task      `json:"tasks"`
 		RefToID map[string]string `json:"ref_to_id"`
 	}
-	_ = json.NewDecoder(w.Body).Decode(&resp)
+	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
 	newID := resp.RefToID["new"]
 	newTask, err := h.store.GetTask(ctx, uuid.MustParse(newID))
@@ -3272,7 +3274,7 @@ func TestUpdateTask_SetScheduledAt(t *testing.T) {
 	future := time.Now().Add(2 * time.Hour).UTC().Truncate(time.Second)
 	body, _ := json.Marshal(map[string]any{
 		"scheduled_at": future.Format(time.RFC3339),
-	})
+	}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPatch, "/api/tasks/"+task.ID.String(), strings.NewReader(string(body)))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
@@ -3396,7 +3398,7 @@ func TestListTasks_ModelOverrideSerialized(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var tasks []store.Task
-	if err := json.NewDecoder(w.Body).Decode(&tasks); err != nil {
+	if err := json.UnmarshalRead(w.Body, &tasks, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(tasks) != 1 {
@@ -3529,7 +3531,7 @@ func TestBatchCreateTasks_SuccessABCTopologicalOrder(t *testing.T) {
 		Tasks   []store.Task      `json:"tasks"`
 		RefToID map[string]string `json:"ref_to_id"`
 	}
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -3600,7 +3602,7 @@ func TestCreateTask_ReturnsSandboxBudgetAndScheduleInBody(t *testing.T) {
 		"max_cost_usd":     5.5,
 		"max_input_tokens": 1000,
 		"scheduled_at":     futureTime,
-	})
+	}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(string(body)))
 	w := httptest.NewRecorder()
 	h.CreateTask(w, req)
@@ -3609,7 +3611,7 @@ func TestCreateTask_ReturnsSandboxBudgetAndScheduleInBody(t *testing.T) {
 		t.Fatalf("expected 201, got %d: %s", w.Code, w.Body.String())
 	}
 	var task store.Task
-	if err := json.NewDecoder(w.Body).Decode(&task); err != nil {
+	if err := json.UnmarshalRead(w.Body, &task, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if task.MaxCostUSD != 5.5 {
@@ -3648,7 +3650,7 @@ func TestCreateTask_EmitsOnlyOneDelta(t *testing.T) {
 		"max_cost_usd":     3.0,
 		"max_input_tokens": 500,
 		"scheduled_at":     futureTime,
-	})
+	}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(string(body)))
 	w := httptest.NewRecorder()
 	h.CreateTask(w, req)
@@ -3698,7 +3700,7 @@ func TestBatchCreateTasks_ReturnsTasksAndDeps(t *testing.T) {
 		Tasks   []store.Task      `json:"tasks"`
 		RefToID map[string]string `json:"ref_to_id"`
 	}
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(resp.Tasks) != 2 {
@@ -3794,7 +3796,7 @@ func TestCreateTask_ScheduledTaskNotAutoPromotedBeforeScheduledAt(t *testing.T) 
 	body, _ := json.Marshal(map[string]any{
 		"prompt":       "scheduled task",
 		"scheduled_at": futureTime,
-	})
+	}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(string(body)))
 	w := httptest.NewRecorder()
 	h.CreateTask(w, req)
@@ -3803,7 +3805,7 @@ func TestCreateTask_ScheduledTaskNotAutoPromotedBeforeScheduledAt(t *testing.T) 
 		t.Fatalf("expected 201, got %d: %s", w.Code, w.Body.String())
 	}
 	var created store.Task
-	if err := json.NewDecoder(w.Body).Decode(&created); err != nil {
+	if err := json.UnmarshalRead(w.Body, &created, jsonopt.Read); err != nil {
 		t.Fatalf("decode created: %v", err)
 	}
 	// ScheduledAt must be present in the response body immediately.
@@ -4077,7 +4079,7 @@ func TestGetConfig_IncludesWatcherHealth(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -4120,7 +4122,7 @@ func TestGetConfig_IncludesWatcherHealth(t *testing.T) {
 	h.GetConfig(w2, req2)
 
 	var resp2 map[string]any
-	if err := json.NewDecoder(w2.Body).Decode(&resp2); err != nil {
+	if err := json.UnmarshalRead(w2.Body, &resp2, jsonopt.Read); err != nil {
 		t.Fatalf("decode 2: %v", err)
 	}
 	health2 := resp2["watcher_health"].([]any)
@@ -4173,7 +4175,7 @@ func TestSearchTasks_NoResults(t *testing.T) {
 		t.Errorf("expected 200, got %d", w.Code)
 	}
 	var results []any
-	if err := json.NewDecoder(w.Body).Decode(&results); err != nil {
+	if err := json.UnmarshalRead(w.Body, &results, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(results) != 0 {
@@ -4197,7 +4199,7 @@ func TestSearchTasks_MatchesPrompt(t *testing.T) {
 		t.Errorf("expected 200, got %d", w.Code)
 	}
 	var results []any
-	if err := json.NewDecoder(w.Body).Decode(&results); err != nil {
+	if err := json.UnmarshalRead(w.Body, &results, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(results) == 0 {
@@ -4219,7 +4221,7 @@ func TestGetStats_EmptyStore(t *testing.T) {
 		t.Errorf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var stats any
-	if err := json.NewDecoder(w.Body).Decode(&stats); err != nil {
+	if err := json.UnmarshalRead(w.Body, &stats, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 }
@@ -4255,7 +4257,7 @@ func TestUpdateTask_SetTags(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var updated store.Task
-	_ = json.NewDecoder(w.Body).Decode(&updated)
+	_ = json.UnmarshalRead(w.Body, &updated, jsonopt.Read)
 
 	if len(updated.Tags) != 3 {
 		t.Fatalf("expected 3 tags, got %d: %v", len(updated.Tags), updated.Tags)
@@ -4283,7 +4285,7 @@ func TestUpdateTask_SetTagsEmpty(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var updated store.Task
-	_ = json.NewDecoder(w.Body).Decode(&updated)
+	_ = json.UnmarshalRead(w.Body, &updated, jsonopt.Read)
 
 	if len(updated.Tags) != 0 {
 		t.Errorf("expected empty tags, got %v", updated.Tags)
@@ -4308,7 +4310,7 @@ func TestUpdateTask_WaitingBudgetUpdate(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var updated store.Task
-	_ = json.NewDecoder(w.Body).Decode(&updated)
+	_ = json.UnmarshalRead(w.Body, &updated, jsonopt.Read)
 
 	if updated.MaxCostUSD != maxCost {
 		t.Errorf("expected MaxCostUSD %g, got %g", maxCost, updated.MaxCostUSD)
@@ -4331,7 +4333,7 @@ func TestUpdateTask_RetryFromWaiting(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var updated store.Task
-	_ = json.NewDecoder(w.Body).Decode(&updated)
+	_ = json.UnmarshalRead(w.Body, &updated, jsonopt.Read)
 
 	if updated.Status != store.TaskStatusBacklog {
 		t.Errorf("expected backlog, got %s", updated.Status)
@@ -4371,7 +4373,7 @@ func TestUpdateTask_CustomPassPattern(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var updated store.Task
-	_ = json.NewDecoder(w.Body).Decode(&updated)
+	_ = json.UnmarshalRead(w.Body, &updated, jsonopt.Read)
 
 	if len(updated.CustomPassPatterns) != 2 {
 		t.Errorf("expected 2 custom pass patterns, got %d", len(updated.CustomPassPatterns))
@@ -4431,7 +4433,7 @@ func TestUpdateTask_FreshStartRetry(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var updated store.Task
-	_ = json.NewDecoder(w.Body).Decode(&updated)
+	_ = json.UnmarshalRead(w.Body, &updated, jsonopt.Read)
 
 	if updated.Status != store.TaskStatusBacklog {
 		t.Errorf("expected backlog, got %s", updated.Status)
@@ -4566,7 +4568,7 @@ func TestCreateTask_FlowFieldPersisted(t *testing.T) {
 		t.Fatalf("expected 201, got %d: %s", w.Code, w.Body.String())
 	}
 	var task store.Task
-	if err := json.NewDecoder(w.Body).Decode(&task); err != nil {
+	if err := json.UnmarshalRead(w.Body, &task, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if task.FlowID != "refine-only" {
@@ -4606,7 +4608,7 @@ func TestPatchTask_RejectedWhenLocked(t *testing.T) {
 		t.Fatalf("status = %d, want 409; body = %s", rec.Code, rec.Body.String())
 	}
 	var resp map[string]string
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp["thread_id"] != threadID {

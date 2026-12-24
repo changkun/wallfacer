@@ -2,7 +2,7 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +17,8 @@ import (
 
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/workspace"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // fakeTokenStore is an in-memory cli.TokenStore for exercising the token
@@ -254,7 +256,7 @@ func TestManifestLocalKeyIsHashedNotPath(t *testing.T) {
 	m := coordinator.NewManifest("inst_1", "host", "dev",
 		[]coordinator.WorkspaceRef{{Remote: "github.com/acme/widgets", LocalKey: localKey}},
 		[]string{"comments"})
-	b, err := json.Marshal(m)
+	b, err := json.Marshal(m, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("marshal manifest: %v", err)
 	}

@@ -1,13 +1,15 @@
 package handler
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/github"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func TestGitHubCreatePull_Creates(t *testing.T) {
@@ -26,7 +28,7 @@ func TestGitHubCreatePull_Creates(t *testing.T) {
 		t.Fatalf("status = %d (body %s)", rec.Code, rec.Body)
 	}
 	var pr github.PullRequest
-	_ = json.Unmarshal(rec.Body.Bytes(), &pr)
+	_ = json.Unmarshal(rec.Body.Bytes(), &pr, jsonopt.Read)
 	if pr.Number != 7 {
 		t.Errorf("pr = %+v", pr)
 	}
@@ -66,7 +68,7 @@ func TestGitHubCreateComment_Posts(t *testing.T) {
 		t.Fatalf("status = %d (body %s)", rec.Code, rec.Body)
 	}
 	var cm github.Comment
-	_ = json.Unmarshal(rec.Body.Bytes(), &cm)
+	_ = json.Unmarshal(rec.Body.Bytes(), &cm, jsonopt.Read)
 	if cm.Body != "hi" || cm.Author != "me" {
 		t.Errorf("comment = %+v", cm)
 	}

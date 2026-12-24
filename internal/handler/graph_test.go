@@ -2,7 +2,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -15,6 +15,8 @@ import (
 	"latere.ai/x/wallfacer/internal/graph"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func getGraph(t *testing.T, h *Handler, req *http.Request) graph.Graph {
@@ -25,7 +27,7 @@ func getGraph(t *testing.T, h *Handler, req *http.Request) graph.Graph {
 		t.Fatalf("status = %d, want 200; body: %s", w.Code, w.Body.String())
 	}
 	var g graph.Graph
-	if err := json.Unmarshal(w.Body.Bytes(), &g); err != nil {
+	if err := json.Unmarshal(w.Body.Bytes(), &g, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v; body: %s", err, w.Body.String())
 	}
 	return g

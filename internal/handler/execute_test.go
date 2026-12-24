@@ -3,7 +3,7 @@ package handler
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,6 +13,8 @@ import (
 
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/store"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // createWaitingTask creates a task in the store and moves it to waiting status.
@@ -73,7 +75,7 @@ func TestTestTask_StartsTestRunOnSameTask(t *testing.T) {
 	}
 
 	var resp map[string]string
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 	if resp["status"] != "testing" {
@@ -98,7 +100,7 @@ func TestTestTask_StartsTestRunOnSameTask(t *testing.T) {
 	for _, ev := range events {
 		if ev.EventType == store.EventTypeStateChange {
 			var data map[string]string
-			if jsonErr := json.Unmarshal(ev.Data, &data); jsonErr == nil {
+			if jsonErr := json.Unmarshal(ev.Data, &data, jsonopt.Read); jsonErr == nil {
 				if data["from"] == "waiting" && data["to"] == "in_progress" {
 					foundStateChange = true
 				}
@@ -106,7 +108,7 @@ func TestTestTask_StartsTestRunOnSameTask(t *testing.T) {
 		}
 		if ev.EventType == store.EventTypeSystem {
 			var data map[string]string
-			if jsonErr := json.Unmarshal(ev.Data, &data); jsonErr == nil {
+			if jsonErr := json.Unmarshal(ev.Data, &data, jsonopt.Read); jsonErr == nil {
 				if strings.Contains(data["result"], "Test verification started") {
 					foundSystem = true
 				}
@@ -159,7 +161,7 @@ func TestTestTask_IncludesCriteriaInTestPrompt(t *testing.T) {
 	parentID := createWaitingTask(t, h, "build a widget")
 
 	criteria := "the widget must render in under 100ms"
-	body, _ := json.Marshal(map[string]string{"criteria": criteria})
+	body, _ := json.Marshal(map[string]string{"criteria": criteria}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+parentID.String()+"/test", bytes.NewReader(body))
 	req.SetPathValue("id", parentID.String())
 	w := httptest.NewRecorder()
@@ -179,7 +181,7 @@ func TestTestTask_IncludesCriteriaInTestPrompt(t *testing.T) {
 	for _, ev := range events {
 		if ev.EventType == store.EventTypeSystem {
 			var data map[string]string
-			if jsonErr := json.Unmarshal(ev.Data, &data); jsonErr == nil {
+			if jsonErr := json.Unmarshal(ev.Data, &data, jsonopt.Read); jsonErr == nil {
 				if strings.Contains(data["test_prompt"], criteria) {
 					foundCriteria = true
 				}
@@ -331,7 +333,7 @@ func TestReviewTask_Accepts202ForWaitingTaskWithSession(t *testing.T) {
 		t.Errorf("expected 202 for valid review trigger, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]string
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 	if resp["status"] != "running" {

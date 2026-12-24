@@ -1,13 +1,15 @@
 package cli
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestCodexEntrypointPreservesUsageFromStream verifies that the Codex sandbox
@@ -82,7 +84,7 @@ printf 'final answer from codex' > "$LAST_MSG"
 			CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
 		} `json:"usage"`
 	}
-	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &envelope); err != nil {
+	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &envelope, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal final envelope: %v\nraw: %s", err, lines[len(lines)-1])
 	}
 

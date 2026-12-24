@@ -2,7 +2,7 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -24,7 +25,7 @@ func TestListSummaries_Empty(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var summaries []store.TaskSummary
-	if err := json.NewDecoder(w.Body).Decode(&summaries); err != nil {
+	if err := json.UnmarshalRead(w.Body, &summaries, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(summaries) != 0 {
@@ -61,7 +62,7 @@ func TestListSummaries_WithSavedSummary(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var summaries []store.TaskSummary
-	if err := json.NewDecoder(w.Body).Decode(&summaries); err != nil {
+	if err := json.UnmarshalRead(w.Body, &summaries, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(summaries) != 1 {
@@ -83,7 +84,7 @@ func TestListDeletedTasks_Empty(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var tasks []store.Task
-	if err := json.NewDecoder(w.Body).Decode(&tasks); err != nil {
+	if err := json.UnmarshalRead(w.Body, &tasks, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(tasks) != 0 {
@@ -112,7 +113,7 @@ func TestListDeletedTasks_AfterSoftDelete(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var tasks []store.Task
-	if err := json.NewDecoder(w.Body).Decode(&tasks); err != nil {
+	if err := json.UnmarshalRead(w.Body, &tasks, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(tasks) != 1 {
@@ -261,7 +262,7 @@ func TestFilterByFailureCategory_ViaListTasksHandler(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var tasks []store.Task
-	if err := json.NewDecoder(w.Body).Decode(&tasks); err != nil {
+	if err := json.UnmarshalRead(w.Body, &tasks, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(tasks) != 1 {
@@ -333,7 +334,7 @@ func TestListTasks_ArchivedPaginationSuccess(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if _, ok := resp["tasks"]; !ok {

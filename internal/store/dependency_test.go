@@ -1,10 +1,12 @@
 package store
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestAreDependenciesSatisfied_NoDependencies verifies that a task with no
@@ -210,7 +212,7 @@ func TestUpdateTaskDependsOn_ClearsToNil(t *testing.T) {
 		t.Fatal(err)
 	}
 	var m map[string]any
-	if err := json.Unmarshal(raw, &m); err != nil {
+	if err := json.Unmarshal(raw, &m, jsonopt.Read); err != nil {
 		t.Fatal(err)
 	}
 	if _, present := m["depends_on"]; present {

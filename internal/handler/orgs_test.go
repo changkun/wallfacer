@@ -2,7 +2,7 @@ package handler
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/v2"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -17,6 +17,8 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/auth"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // fakeAuthClientWithSession extends the fakeAuthProvider used in other
@@ -113,7 +115,7 @@ func TestAuthOrgs_MultiOrgReturns200(t *testing.T) {
 		t.Fatalf("status = %d, want 200: %s", w.Code, w.Body.String())
 	}
 	var got orgsResponse
-	if err := json.NewDecoder(w.Body).Decode(&got); err != nil {
+	if err := json.UnmarshalRead(w.Body, &got, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(got.Orgs) != 2 {
@@ -171,7 +173,7 @@ func TestPatchAuthMe_HappyPath(t *testing.T) {
 		t.Fatalf("status = %d, want 200: %s", w.Code, w.Body.String())
 	}
 	var got patchAuthMeResponse
-	if err := json.NewDecoder(w.Body).Decode(&got); err != nil {
+	if err := json.UnmarshalRead(w.Body, &got, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if got.RedirectURL != "/login?org_id=org-b" {
@@ -243,7 +245,7 @@ func TestPatchAuthMe_EmptyOrgIDSwitchesToPersonal(t *testing.T) {
 		t.Fatalf("status = %d, want 200", w.Code)
 	}
 	var got patchAuthMeResponse
-	if err := json.NewDecoder(w.Body).Decode(&got); err != nil {
+	if err := json.UnmarshalRead(w.Body, &got, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if got.RedirectURL != "/login?org_id=" {
@@ -359,7 +361,7 @@ func TestOrgSwitch_RedirectSignInOff_KeepsSession(t *testing.T) {
 				t.Fatalf("status = %d, want 503: %s", w.Code, w.Body.String())
 			}
 			var env httpjson.ErrorEnvelope
-			if err := json.NewDecoder(w.Body).Decode(&env); err != nil {
+			if err := json.UnmarshalRead(w.Body, &env, jsonopt.Read); err != nil {
 				t.Fatalf("decode: %v", err)
 			}
 			if env.Error.Code != codeRedirectSignInUnavailable {

@@ -1,7 +1,8 @@
 package store
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"maps"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // buildMinimalTaskJSON creates a minimal valid task JSON for migration testing.
@@ -22,7 +24,7 @@ func buildMinimalTaskJSON(t *testing.T, overrides map[string]any) []byte {
 		"prompt": "test prompt",
 	}
 	maps.Copy(base, overrides)
-	data, err := json.Marshal(base)
+	data, err := json.Marshal(base, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("marshal task JSON: %v", err)
 	}
@@ -218,12 +220,12 @@ func TestMigrateTaskJSON_LegacyLineageFoldedIntoTrace(t *testing.T) {
 	}
 
 	// The migrated task must serialize under the new key only.
-	out, err := json.Marshal(task)
+	out, err := json.Marshal(task, jsonopt.Write)
 	if err != nil {
 		t.Fatalf("marshal migrated task: %v", err)
 	}
-	var keys map[string]json.RawMessage
-	if err := json.Unmarshal(out, &keys); err != nil {
+	var keys map[string]jsontext.Value
+	if err := json.Unmarshal(out, &keys, jsonopt.Read); err != nil {
 		t.Fatalf("unmarshal migrated task: %v", err)
 	}
 	if _, stale := keys["lineage"]; stale {

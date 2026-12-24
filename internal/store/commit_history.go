@@ -1,13 +1,15 @@
 package store
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
 	"time"
 
 	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TaskCommit preserves a commit as first observed, before an agent amend,
@@ -22,7 +24,7 @@ type TaskCommit struct {
 	Attempt        int       `json:"attempt"`
 	Turn           int       `json:"turn"`
 	Patch          string    `json:"patch"`
-	PatchTruncated bool      `json:"patch_truncated,omitempty"`
+	PatchTruncated bool      `json:"patch_truncated,omitzero"`
 }
 
 // CurrentAttempt returns the task's execution attempt independently of the
@@ -60,7 +62,7 @@ func (s *Store) readTaskCommits(id uuid.UUID) ([]TaskCommit, error) {
 		return nil, err
 	}
 	var commits []TaskCommit
-	if err := json.Unmarshal(data, &commits); err != nil {
+	if err := json.Unmarshal(data, &commits, jsonopt.Read); err != nil {
 		return nil, fmt.Errorf("decode commit history: %w", err)
 	}
 	return commits, nil
@@ -92,7 +94,7 @@ func (s *Store) AppendTaskCommits(id uuid.UUID, commits []TaskCommit) error {
 	if len(merged) == len(saved) {
 		return nil
 	}
-	data, err := json.Marshal(merged)
+	data, err := json.Marshal(merged, jsonopt.Write)
 	if err != nil {
 		return err
 	}

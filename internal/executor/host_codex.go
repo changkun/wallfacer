@@ -3,7 +3,7 @@ package executor
 import (
 	"bufio"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"os"
@@ -13,6 +13,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // launchCodex runs the codex CLI in host mode. The runner emits
@@ -159,14 +160,14 @@ type codexEvent struct {
 	Type         string   `json:"type"`
 	SessionID    string   `json:"session_id,omitempty"`
 	StopReason   string   `json:"stop_reason,omitempty"`
-	TotalCostUSD *float64 `json:"total_cost_usd,omitempty"`
+	TotalCostUSD *float64 `json:"total_cost_usd,omitzero"`
 	Usage        *struct {
 		InputTokens              int `json:"input_tokens"`
 		OutputTokens             int `json:"output_tokens"`
 		CacheReadInputTokens     int `json:"cache_read_input_tokens"`
 		CachedInputTokens        int `json:"cached_input_tokens"`
 		CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
-	} `json:"usage,omitempty"`
+	} `json:"usage,omitzero"`
 }
 
 // teeCodexAndAppendResult forwards each codex stdout line to `out` while
@@ -205,7 +206,7 @@ func teeCodexAndAppendResult(codexStdout io.Reader, out *io.PipeWriter, lastMsgF
 
 		// Peek at the event for fields we need.
 		var evt codexEvent
-		if err := json.Unmarshal(line, &evt); err != nil {
+		if err := json.Unmarshal(line, &evt, jsonopt.Read); err != nil {
 			continue
 		}
 		if evt.SessionID != "" {
@@ -246,7 +247,7 @@ func teeCodexAndAppendResult(codexStdout io.Reader, out *io.PipeWriter, lastMsgF
 		record.Subtype = "error_during_execution"
 	}
 
-	final, err := json.Marshal(record)
+	final, err := json.Marshal(record, jsonopt.Write)
 	if err != nil {
 		_ = out.CloseWithError(fmt.Errorf("marshal codex result: %w", err))
 		return

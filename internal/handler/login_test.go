@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,6 +11,8 @@ import (
 
 	"latere.ai/x/pkg/authkit/oidc"
 	"latere.ai/x/pkg/httpjson"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // fakeMeAuth is an AuthProvider that also implements meBuilder, so AuthMe takes
@@ -50,7 +52,7 @@ func TestAuthMe_BuildMe_IncludesOrgs(t *testing.T) {
 		t.Fatalf("code = %d, want 200", w.Code)
 	}
 	var got map[string]any
-	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+	if err := json.Unmarshal(w.Body.Bytes(), &got, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if got["principal_id"] != "u-1" {
@@ -158,7 +160,7 @@ func TestAuthMe_WithSession_Returns200(t *testing.T) {
 	var got struct {
 		Sub, Email, Name, Picture string
 	}
-	if err := json.NewDecoder(w.Body).Decode(&got); err != nil {
+	if err := json.UnmarshalRead(w.Body, &got, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if got.Sub != "u-123" || got.Email != "a@b.com" || got.Name != "Alice" || got.Picture != "https://cdn/a.png" {
@@ -221,7 +223,7 @@ func TestLogin_RedirectSignInOff_AnswersErrorEnvelope(t *testing.T) {
 		t.Fatalf("code = %d; want 503", w.Code)
 	}
 	var env httpjson.ErrorEnvelope
-	if err := json.NewDecoder(w.Body).Decode(&env); err != nil {
+	if err := json.UnmarshalRead(w.Body, &env, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if env.Error.Code != "redirect_sign_in_unavailable" {
@@ -344,7 +346,7 @@ func TestGetConfig_CloudFlagFalse(t *testing.T) {
 	h.GetConfig(w, req)
 
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if got, _ := resp["auth_enabled"].(bool); got {
@@ -366,7 +368,7 @@ func TestGetConfig_CloudFlagTrue(t *testing.T) {
 	h.GetConfig(w, req)
 
 	var resp map[string]any
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if got, _ := resp["auth_enabled"].(bool); !got {
@@ -386,7 +388,7 @@ func TestGetConfig_AuthRedirectEnabled(t *testing.T) {
 		w := httptest.NewRecorder()
 		h.GetConfig(w, httptest.NewRequest(http.MethodGet, "/api/config", nil))
 		var resp map[string]any
-		if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+		if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 			t.Fatalf("decode: %v", err)
 		}
 		got, ok := resp["auth_redirect_enabled"].(bool)

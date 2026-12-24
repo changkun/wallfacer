@@ -3,7 +3,7 @@ package handler
 import (
 	"bufio"
 	"bytes"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -17,6 +17,8 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/logger"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // maxReviewRoundBytes caps a single round body in the transcript response so one
@@ -68,10 +70,10 @@ type reviewOutcome struct {
 type reviewTranscriptResp struct {
 	SessionID string           `json:"session_id"`
 	Running   bool             `json:"running"`
-	Config    *reviewRunConfig `json:"config,omitempty"`
-	Outcome   *reviewOutcome   `json:"outcome,omitempty"`
+	Config    *reviewRunConfig `json:"config,omitzero"`
+	Outcome   *reviewOutcome   `json:"outcome,omitzero"`
 	Forks     []reviewFork     `json:"forks"`
-	Truncated bool             `json:"truncated,omitempty"`
+	Truncated bool             `json:"truncated,omitzero"`
 }
 
 // reviewTranscriptLine mirrors the subset of review's state.TranscriptRecord we read
@@ -151,7 +153,7 @@ func readReviewOutcome(sessionDir string) *reviewOutcome {
 			WallSeconds  int            `json:"wall_seconds"`
 		} `json:"stats"`
 	}
-	if err := json.Unmarshal(b, &ef); err != nil {
+	if err := json.Unmarshal(b, &ef, jsonopt.Read); err != nil {
 		return nil
 	}
 	return &reviewOutcome{
@@ -220,7 +222,7 @@ func readReviewTranscript(sessionDir string) ([]reviewFork, error) {
 			continue
 		}
 		var rec reviewTranscriptLine
-		if err := json.Unmarshal(line, &rec); err != nil {
+		if err := json.Unmarshal(line, &rec, jsonopt.Read); err != nil {
 			continue
 		}
 		body := readRoundBody(sessionDir, rec.Path)

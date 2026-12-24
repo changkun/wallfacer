@@ -24,7 +24,7 @@ type Token struct {
 	// Login is the authenticated GitHub user login the token acts as.
 	Login string `json:"login,omitempty"`
 	// InstallationID is the GitHub App installation the grant belongs to.
-	InstallationID int64 `json:"installation_id,omitempty"`
+	InstallationID int64 `json:"installation_id,omitzero"`
 	// Account is the org/owner the "Latere AI" app is installed on.
 	Account string `json:"account,omitempty"`
 	// Permissions are the granted permission keys (e.g. "contents",

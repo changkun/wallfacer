@@ -89,7 +89,7 @@ func deviceUnavailable(w http.ResponseWriter, _ *http.Request) {
 
 type startRequest struct {
 	OrgID    string `json:"org_id,omitempty"`
-	Personal bool   `json:"personal,omitempty"`
+	Personal bool   `json:"personal,omitzero"`
 }
 
 type startResponse struct {

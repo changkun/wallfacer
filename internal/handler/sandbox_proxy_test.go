@@ -6,7 +6,7 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
+	"encoding/json/v2"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +18,8 @@ import (
 	"latere.ai/x/pkg/authkit/oidc"
 
 	"latere.ai/x/wallfacer/internal/auth"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // proxyKeyAndJWKS returns an RSA key and a JWKS server exposing its
@@ -37,7 +39,7 @@ func proxyKeyAndJWKS(t *testing.T) (*rsa.PrivateKey, *httptest.Server) {
 			"n":   base64.RawURLEncoding.EncodeToString(key.N.Bytes()),
 			"e":   base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.E)).Bytes()),
 		}},
-	})
+	}, jsonopt.Write)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write(jwks)
@@ -55,7 +57,7 @@ func proxyKid(key *rsa.PrivateKey) string {
 // and scopes.
 func signProxyJWT(t *testing.T, key *rsa.PrivateKey, sub, aud string, scopes []string) string {
 	t.Helper()
-	header, _ := json.Marshal(map[string]any{"alg": "RS256", "typ": "JWT", "kid": proxyKid(key)})
+	header, _ := json.Marshal(map[string]any{"alg": "RS256", "typ": "JWT", "kid": proxyKid(key)}, jsonopt.Write)
 	payload, _ := json.Marshal(map[string]any{
 		"sub":            sub,
 		"iss":            "https://auth.latere.ai",
@@ -64,7 +66,7 @@ func signProxyJWT(t *testing.T, key *rsa.PrivateKey, sub, aud string, scopes []s
 		"iat":            float64(time.Now().Unix()),
 		"principal_type": "user",
 		"scp":            scopes,
-	})
+	}, jsonopt.Write)
 	in := base64.RawURLEncoding.EncodeToString(header) + "." + base64.RawURLEncoding.EncodeToString(payload)
 	digest := sha256.Sum256([]byte(in))
 	sig, err := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, digest[:])
