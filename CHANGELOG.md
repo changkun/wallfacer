@@ -71,6 +71,10 @@ committed: the commit log already holds that.
   first repository's own folder, where it could rebase what was checked out
   there, and it was told a path that does not exist.
 
+- A commit takes the work of an agent that left the task's branch for a branch
+  of its own or a detached HEAD. The task was shown as merged and the work was
+  deleted with the worktree.
+
 - A failed turn of Codex, OpenCode or Pi is a failure. A Codex turn that failed
   with half an answer, an OpenCode error after some text, and an aborted Pi run
   counted as finished. The task shows the agent's own error message.

@@ -368,3 +368,38 @@ func TestEdge_CommitKeepsInstructionFiles(t *testing.T) {
 		}
 	}
 }
+
+// TestEdge_CommitOfAnotherCheckout checks a worktree that the agent did not
+// leave on the task's branch. Commits on top of the branch are merged, wherever
+// they are; when the branch holds others, nothing is merged and nothing goes.
+func TestEdge_CommitOfAnotherCheckout(t *testing.T) {
+	t.Parallel()
+	for name, leave := range map[string]func(t *testing.T, wt string){
+		"another branch": func(t *testing.T, wt string) { git(t, wt, "checkout", "-b", "mine") },
+		"no branch":      func(t *testing.T, wt string) { git(t, wt, "checkout", "--detach") },
+		"work on both of them": func(t *testing.T, wt string) {
+			commit(t, wt, "first.txt", "1")
+			git(t, wt, "checkout", "--detach", "HEAD~1")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo := newRepo(t)
+			b := newBench(t, []string{repo}, always())
+			task, wt := b.addWorktreeTask(store.TaskStatusCommitting)
+			leave(t, wt)
+			commit(t, wt, "work.txt", "edit")
+			commit(t, repo, "other.txt", "meanwhile")
+			err := b.Commit(task.ID, "")
+			if name == "work on both of them" {
+				if err == nil || !strings.Contains(err.Error(), repo) || !exists(wt) {
+					t.Errorf("err = %v, worktree there: %v, want an error that names %s and the worktree", err, exists(wt), repo)
+				}
+				return
+			}
+			if err != nil || readFile(filepath.Join(repo, "work.txt")) != "edit" {
+				t.Errorf("err = %v and work.txt = %q, want the work merged", err, readFile(filepath.Join(repo, "work.txt")))
+			}
+		})
+	}
+}

@@ -669,7 +669,7 @@ func (r *Runner) rebaseAndMerge(
 		if err := checkWorktree(repo, worktreePaths[repo]); err != nil {
 			return l, err
 		}
-		b, err := r.prepareBranch(ctx, taskID, repo, worktreePaths[repo], sessionID)
+		b, err := r.prepareBranch(ctx, taskID, repo, worktreePaths[repo], branchName, sessionID)
 		if err != nil {
 			return l, err
 		}
@@ -686,7 +686,7 @@ func (r *Runner) rebaseAndMerge(
 
 // prepareBranch rebases the task branch of one repository onto its main
 // branch, with the help of an agent when there are conflicts.
-func (r *Runner) prepareBranch(ctx context.Context, taskID uuid.UUID, repo, worktree, sessionID string) (readyBranch, error) {
+func (r *Runner) prepareBranch(ctx context.Context, taskID uuid.UUID, repo, worktree, branch, sessionID string) (readyBranch, error) {
 	b := readyBranch{repo: repo, worktree: worktree}
 	if !gitutil.IsGitRepo(repo) || !gitutil.HasCommits(repo) {
 		return b, nil
@@ -704,7 +704,27 @@ func (r *Runner) prepareBranch(ctx context.Context, taskID uuid.UUID, repo, work
 	if !b.ahead {
 		return b, nil
 	}
+	if err := returnToBranch(ctx, repo, worktree, branch); err != nil {
+		return b, err
+	}
 	return b, r.rebaseWithResolver(ctx, taskID, repo, worktree, sessionID, b.main)
+}
+
+// returnToBranch puts the task's branch on the commit the worktree is at. An
+// agent may have left it for a branch of its own or for none, and only the
+// task's branch is merged. A branch with commits that the worktree does not
+// have is left alone.
+func returnToBranch(ctx context.Context, repo, worktree, branch string) error {
+	if current, err := cmdexec.Git(worktree, "symbolic-ref", "--short", "HEAD").WithContext(ctx).Output(); err == nil && current == branch {
+		return nil
+	}
+	if err := cmdexec.Git(worktree, "merge-base", "--is-ancestor", branch, "HEAD").WithContext(ctx).Run(); err != nil {
+		return fmt.Errorf("the worktree of %s left the branch %s, which has commits that the worktree does not have: %w", repo, branch, err)
+	}
+	if out, err := cmdexec.Git(worktree, "checkout", "-B", branch).WithContext(ctx).Combined(); err != nil {
+		return gitFailure("git checkout -B "+branch, repo, err, out)
+	}
+	return nil
 }
 
 // rebaseWithResolver rebases the worktree's branch onto main. A conflict goes
@@ -790,6 +810,10 @@ func (r *Runner) landBranch(ctx context.Context, taskID uuid.UUID, b readyBranch
 		return nil
 	}
 	record(fmt.Sprintf("Fast-forward merging %s into %s...", branchName, b.main))
+	// The agent that resolved a conflict may have left the branch as well.
+	if err := returnToBranch(ctx, b.repo, b.worktree, branchName); err != nil {
+		return err
+	}
 	if err := gitutil.FFMerge(b.repo, branchName); err != nil {
 		delete(l.bases, b.repo)
 		return fmt.Errorf("ff-merge %s: %w", b.repo, err)
