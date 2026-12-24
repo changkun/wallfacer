@@ -5,16 +5,19 @@ package handler
 
 import (
 	"net/http"
-	"os"
 	"strconv"
 	"time"
 
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/analytics"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// usageResponse is the JSON body returned by GET /api/usage.
+// usageResponse is the JSON body returned by GET /api/usage. The rows of
+// ByStatus and of BySubAgent add up to Total; "unattributed" is the row for what
+// no status or no sub-agent accounts for.
 type usageResponse struct {
 	Total      store.TaskUsage                           `json:"total"`
 	ByStatus   map[store.TaskStatus]store.TaskUsage      `json:"by_status"`
@@ -23,102 +26,91 @@ type usageResponse struct {
 	PeriodDays int                                       `json:"period_days"`
 }
 
-// agentSessionRecordAsUsage projects a TurnUsageRecord into the TaskUsage shape
-// so it can flow through the same TaskUsage.Add path as task-side data.
-func agentSessionRecordAsUsage(rec store.TurnUsageRecord) store.TaskUsage {
-	return store.TaskUsage{
-		InputTokens:          rec.InputTokens,
-		OutputTokens:         rec.OutputTokens,
-		CacheReadInputTokens: rec.CacheReadInputTokens,
-		CacheCreationTokens:  rec.CacheCreationTokens,
-		CostUSD:              rec.CostUSD,
+var (
+	failAnalyticsDays = newFailure(http.StatusUnprocessableEntity, "analytics_days_invalid",
+		"The number of days has to be a whole number from 0 to 3650. Use 0 for all time.")
+	failAnalyticsWorkspace = newFailure(http.StatusBadRequest, "analytics_folder_without_tasks",
+		"No task has worked in this folder. Choose another one.")
+)
+
+// analyticsDays reads the days parameter of the analytics requests: how many
+// days up to and including today are asked for, with 0 for all time.
+func analyticsDays(w http.ResponseWriter, r *http.Request, absent int) (days int, ok bool) {
+	v := r.URL.Query().Get("days")
+	if v == "" {
+		return absent, true
 	}
+	days, err := strconv.Atoi(v)
+	if err != nil || days < 0 || days > 3650 {
+		fail(w, r, failAnalyticsDays, nil)
+		return 0, false
+	}
+	return days, true
 }
 
-// mergeAgentSessionUsage scans <configDir>/agent-sessions/<group>/usage.jsonl files
-// and merges records into BySubAgent["agent-session"] and Total, honoring the
-// caller's cutoff. It is a no-op when configDir is empty or the agent-sessions
-// directory does not exist. TaskCount is deliberately untouched — it counts
-// tasks, not agent-session rounds.
-func mergeAgentSessionUsage(resp *usageResponse, configDir string, cutoff time.Time) {
-	if configDir == "" {
-		return
+// spent reports what the viewed workspace spent in a period: its tasks,
+// archived ones included, and its chats. With a folder, only the tasks that
+// worked in it count, and no chats, which belong to no folder.
+func (h *Handler) spent(w http.ResponseWriter, r *http.Request, p analytics.Period, folder string) (report analytics.Report, ok bool) {
+	s, ok := h.requireStore(w, r)
+	if !ok {
+		return report, false
 	}
-	entries, err := os.ReadDir(store.AgentSessionsRoot(configDir))
+	stored, err := s.ListTasks(r.Context(), true)
 	if err != nil {
-		return
+		fail(w, r, failInternal, err)
+		return report, false
 	}
-	for _, e := range entries {
-		if !e.IsDir() {
+	var tasks []analytics.Task
+	for _, t := range stored {
+		if _, in := t.WorktreePaths[folder]; folder != "" && !in {
 			continue
 		}
-		recs, err := store.ReadAgentSessionUsage(configDir, e.Name(), cutoff)
+		turns, err := s.GetTurnUsages(t.ID)
 		if err != nil {
-			continue
+			// What was spent is still known from the task, only not when.
+			logger.Handler.WarnContext(r.Context(), "analytics: read the turns of a task", "task", t.ID, "error", err)
 		}
-		for _, rec := range recs {
-			u := agentSessionRecordAsUsage(rec)
-			a := resp.BySubAgent[store.SandboxActivityAgentSession]
-			a.Add(u)
-			resp.BySubAgent[store.SandboxActivityAgentSession] = a
-			resp.Total.Add(u)
+		tasks = append(tasks, analytics.Task{Task: t, Turns: turns})
+	}
+	if folder != "" && len(tasks) == 0 {
+		fail(w, r, failAnalyticsWorkspace, nil)
+		return report, false
+	}
+	folders := h.visibleWorkspaces(r.Context())
+	var chats []store.TurnUsageRecord
+	if folder == "" && len(folders) > 0 && h.configDir != "" {
+		if chats, err = store.ReadAgentSessionUsage(h.configDir, h.activeDataKey(), time.Time{}); err != nil {
+			fail(w, r, failInternal, err)
+			return report, false
 		}
 	}
+	return analytics.Of(p, folders, tasks, chats), true
 }
 
-// GetUsageStats aggregates token/cost data across tasks and returns a summary.
+// GetUsageStats aggregates token/cost data and returns a summary.
 // Query param: days=N (0 = all time, default 7).
 func (h *Handler) GetUsageStats(w http.ResponseWriter, r *http.Request) {
-	daysStr := r.URL.Query().Get("days")
-	days := 7
-	if daysStr != "" {
-		if v, err := strconv.Atoi(daysStr); err == nil {
-			days = v
-		}
-	}
-
-	s, ok := h.requireStore(w, r)
+	days, ok := analyticsDays(w, r, 7)
 	if !ok {
 		return
 	}
-
-	tasks, err := s.ListTasks(r.Context(), true /* includeArchived */)
-	if err != nil {
-		fail(w, r, failInternal, err)
+	report, ok := h.spent(w, r, analytics.Last(days, time.Now()), "")
+	if !ok {
 		return
 	}
-
-	var cutoff time.Time
-	if days > 0 {
-		cutoff = time.Now().UTC().AddDate(0, 0, -days)
-	}
-
 	resp := usageResponse{
+		Total:      report.Total,
 		ByStatus:   make(map[store.TaskStatus]store.TaskUsage),
 		BySubAgent: make(map[store.SandboxActivity]store.TaskUsage),
+		TaskCount:  report.Tasks,
 		PeriodDays: days,
 	}
-
-	for _, t := range tasks {
-		if days > 0 && t.UpdatedAt.Before(cutoff) {
-			continue
-		}
-		resp.TaskCount++
-
-		resp.Total.Add(t.Usage)
-
-		s := resp.ByStatus[t.Status]
-		s.Add(t.Usage)
-		resp.ByStatus[t.Status] = s
-
-		for agent, u := range t.UsageBreakdown {
-			a := resp.BySubAgent[agent]
-			a.Add(u)
-			resp.BySubAgent[agent] = a
-		}
+	for status, row := range report.ByStatus {
+		resp.ByStatus[status] = row.TaskUsage
 	}
-
-	mergeAgentSessionUsage(&resp, h.configDir, cutoff)
-
+	for activity, row := range report.ByActivity {
+		resp.BySubAgent[activity] = row.TaskUsage
+	}
 	httpjson.Write(w, http.StatusOK, resp)
 }

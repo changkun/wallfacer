@@ -28,12 +28,12 @@ func TestGitRequest_FolderWithoutGitIsRefused(t *testing.T) {
 	folder := t.TempDir()
 	a := newAPI(t, folder)
 	for _, path := range []string{"push", "sync", "rebase-on-main"} {
-		wantReply(t, a.do(http.MethodPost, "/api/git/"+path, workspaceBody(t, folder)), http.StatusBadRequest, "is not a git repository")
+		wantReply(t, a.do(http.MethodPost, "/api/git/"+path, workspaceBody(t, folder)), http.StatusBadRequest, `"code":"git_no_repository"`)
 	}
 	for _, path := range []string{"checkout", "create-branch"} {
-		wantReply(t, a.do(http.MethodPost, "/api/git/"+path, workspaceBody(t, folder, "x")), http.StatusBadRequest, "is not a git repository")
+		wantReply(t, a.do(http.MethodPost, "/api/git/"+path, workspaceBody(t, folder, "x")), http.StatusBadRequest, `"code":"git_no_repository"`)
 	}
-	wantReply(t, a.do(http.MethodGet, "/api/git/branches?workspace="+queryEscape(folder), ""), http.StatusBadRequest, "is not a git repository")
+	wantReply(t, a.do(http.MethodGet, "/api/git/branches?workspace="+queryEscape(folder), ""), http.StatusBadRequest, `"code":"git_no_repository"`)
 }
 
 // Both ways of catching up move the local commits on top of the remote ones.
@@ -61,7 +61,7 @@ func TestGitRequest_ConflictLeavesTheWorkspaceAsItWas(t *testing.T) {
 	head := git(t, repo, "rev-parse", "HEAD")
 
 	a := newAPI(t, repo)
-	wantReply(t, a.do(http.MethodPost, "/api/git/sync", workspaceBody(t, repo)), http.StatusConflict, "rebase conflict: resolve manually")
+	wantReply(t, a.do(http.MethodPost, "/api/git/sync", workspaceBody(t, repo)), http.StatusConflict, `"code":"git_rebase_conflict"`)
 	if got := git(t, repo, "rev-parse", "HEAD"); got != head {
 		t.Errorf("HEAD moved from %s to %s", head, got)
 	}
@@ -84,9 +84,9 @@ func TestGitRequest_GitFailuresAreShown(t *testing.T) {
 	repo, origin := newClone(t)
 	must(t, os.RemoveAll(origin))
 	a := newAPI(t, repo)
-	wantReply(t, a.do(http.MethodPost, "/api/git/sync", workspaceBody(t, repo)), http.StatusInternalServerError, "fetch failed: ")
-	wantReply(t, a.do(http.MethodPost, "/api/git/checkout", workspaceBody(t, repo, "nowhere")), http.StatusInternalServerError, "nowhere")
-	wantReply(t, a.do(http.MethodPost, "/api/git/create-branch", workspaceBody(t, repo, "main")), http.StatusInternalServerError, "already exists")
+	wantReply(t, a.do(http.MethodPost, "/api/git/sync", workspaceBody(t, repo)), http.StatusInternalServerError, `"code":"git_fetch_failed"`)
+	wantReply(t, a.do(http.MethodPost, "/api/git/checkout", workspaceBody(t, repo, "nowhere")), http.StatusConflict, "nowhere")
+	wantReply(t, a.do(http.MethodPost, "/api/git/create-branch", workspaceBody(t, repo, "main")), http.StatusConflict, "already exists")
 	if got := git(t, repo, "branch", "--show-current"); got != "main" {
 		t.Errorf("current branch = %q, want main", got)
 	}
@@ -183,5 +183,77 @@ func TestGitRequest_DiffOverSeveralRepositories(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("the diff lacks %q", want)
 		}
+	}
+}
+
+// unfinished are git operations that stop on a conflict in the folder that
+// conflicted returns, and wait there for the user.
+var unfinished = map[string][]string{
+	"rebase":      {"rebase", "origin/main"},
+	"merge":       {"merge", "origin/main"},
+	"cherry-pick": {"cherry-pick", "origin/main"},
+	"revert":      {"revert", "--no-edit", "HEAD~1"},
+}
+
+// conflicted creates a repository with two local commits that conflict with
+// the remote one.
+func conflicted(t *testing.T) string {
+	t.Helper()
+	repo, origin := newClone(t)
+	pushFrom(t, origin, "file.txt", "remote\n")
+	commitFile(t, repo, "file.txt", "local\n")
+	commitFile(t, repo, "file.txt", "local again\n")
+	git(t, repo, "fetch", "-q", "origin")
+	return repo
+}
+
+// stopIn starts a git operation that stops on a conflict, and returns what git
+// says about the folder then.
+func stopIn(t *testing.T, folder string, operation []string) string {
+	t.Helper()
+	if out, err := gitCommand(folder, operation...).CombinedOutput(); err == nil {
+		t.Fatalf("git %v went through, want a conflict: %s", operation, out)
+	}
+	return git(t, folder, "status")
+}
+
+// What the user has started in the folder and not finished stays theirs.
+func TestGitRequest_UnfinishedOperationIsLeftAlone(t *testing.T) {
+	for name, operation := range unfinished {
+		t.Run(name, func(t *testing.T) {
+			repo := conflicted(t)
+			state := stopIn(t, repo, operation)
+			a := newAPI(t, repo)
+			for _, path := range []string{"sync", "rebase-on-main", "checkout", "create-branch"} {
+				var branch []string
+				if path == "checkout" || path == "create-branch" {
+					branch = []string{"other"}
+				}
+				wantReply(t, a.do(http.MethodPost, "/api/git/"+path, workspaceBody(t, repo, branch...)),
+					http.StatusConflict, `"code":"git_operation_in_progress"`)
+				if got := git(t, repo, "status"); got != state {
+					t.Fatalf("after %s git says\n%s\nwant\n%s", path, got, state)
+				}
+			}
+		})
+	}
+}
+
+// The same holds for the worktree of a task, whoever asks for the sync.
+func TestGitRequest_UnfinishedOperationInAWorktreeIsLeftAlone(t *testing.T) {
+	repo := conflicted(t)
+	wt := addWorktree(t, repo, "task/x")
+	git(t, repo, "reset", "-q", "--hard", "origin/main")
+	state := stopIn(t, wt, unfinished["merge"])
+	a := newAPI(t, repo)
+	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, wt)
+
+	wantReply(t, a.post(id, "/sync", ""), http.StatusConflict, `"code":"task_git_operation_in_progress"`)
+	a.switchOn(t, "autosync")
+	if got := a.status(t, id); got != store.TaskStatusWaiting {
+		t.Errorf("status = %s, want the task still waiting", got)
+	}
+	if got := git(t, wt, "status"); got != state {
+		t.Errorf("git says\n%s\nwant\n%s", got, state)
 	}
 }

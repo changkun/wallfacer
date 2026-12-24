@@ -114,7 +114,7 @@ func TestNewCriticWorktree_CreatesAndCleansUp(t *testing.T) {
 	runGit("init")
 	runGit("commit", "--allow-empty", "-m", "init")
 
-	path, cleanup, err := newCriticWorktree(repo)
+	path, cleanup, err := newCriticWorktree(t.Context(), repo)
 	if err != nil {
 		t.Fatalf("newCriticWorktree: %v", err)
 	}
@@ -140,5 +140,22 @@ func TestNewReviewVerifier_DefaultsToClaude(t *testing.T) {
 	}
 	if got := v.criticHarnessForFork(2); got != harness.Claude {
 		t.Errorf("default rotation -> %q, want claude", got)
+	}
+}
+
+// TestStopReason_OnlyACompleteRunHasNone treats an ending it does not know as one
+// that came too early.
+func TestStopReason_OnlyACompleteRunHasNone(t *testing.T) {
+	for termination, want := range map[string]StopReason{
+		"steady-state":     "",
+		"max-turn":         "",
+		"cost-cap":         StoppedByCostCap,
+		"malformed-output": StoppedByBadOutput,
+		"interrupted":      StoppedByInterrupt,
+		"something new":    "something new",
+	} {
+		if got := stopReason(termination); got != want {
+			t.Errorf("stopReason(%q) = %q, want %q", termination, got, want)
+		}
 	}
 }

@@ -406,3 +406,85 @@ func TestAutomation_RetriesPassingFailures(t *testing.T) {
 		t.Errorf("status = %s, want a failure of this kind to stay", got)
 	}
 }
+
+// A failure that keeps coming back is retried a few times and then left for a
+// person, whose own retry grants the task a new round.
+func TestAutomation_StopsRetryingAFailureThatStays(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		failures []store.FailureCategory // one for each run
+	}{
+		{"of one kind", []store.FailureCategory{
+			store.FailureCategoryContainerCrash, store.FailureCategoryContainerCrash, store.FailureCategoryContainerCrash,
+		}},
+		{"of several kinds", []store.FailureCategory{
+			store.FailureCategorySyncError, store.FailureCategorySyncError, store.FailureCategoryContainerCrash, store.FailureCategoryContainerCrash,
+		}},
+		{"of the worktree", []store.FailureCategory{store.FailureCategoryWorktree, store.FailureCategoryWorktree}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := newAPI(t)
+			id := a.seed(t, store.TaskStatusBacklog, "sess-1")
+			ctx, cancel := context.WithCancel(t.Context())
+			t.Cleanup(cancel)
+			a.h.StartAutoRetrier(ctx)
+			fail := func(cat store.FailureCategory) {
+				t.Helper()
+				must(t, a.s.SetTaskFailureCategory(ctx, id, cat))
+				must(t, a.s.ForceUpdateTaskStatus(ctx, id, store.TaskStatusFailed))
+			}
+			retried := func(round int) {
+				t.Helper()
+				waittest.For(t, waitLimit, func() bool {
+					task := a.task(t, id)
+					return task.Status == store.TaskStatusBacklog && len(task.RetryHistory) == round
+				})
+			}
+
+			last := len(tc.failures) - 1
+			for i, cat := range tc.failures[:last] {
+				fail(cat)
+				retried(i + 1)
+				if got := a.task(t, id).AutoRetryCount; got != i+1 {
+					t.Fatalf("after %d retries the task counts %d", i+1, got)
+				}
+			}
+			fail(tc.failures[last])
+			// The answer to a second task shows that the watcher has seen the first.
+			other := a.seed(t, store.TaskStatusFailed, "")
+			must(t, a.s.SetTaskFailureCategory(ctx, other, store.FailureCategoryWorktree))
+			waittest.For(t, waitLimit, func() bool { return a.status(t, other) == store.TaskStatusBacklog })
+			if got := a.status(t, id); got != store.TaskStatusFailed {
+				t.Fatalf("status = %s, want the task left for a person after %d retries", got, last)
+			}
+
+			if rec := a.patch(id, `{"status":"backlog"}`); rec.Code != http.StatusOK {
+				t.Fatalf("retry by a person: %d %s", rec.Code, rec.Body)
+			}
+			rounds := len(a.task(t, id).RetryHistory)
+			fail(tc.failures[last])
+			retried(rounds + 1)
+			cancel()
+			a.settle(t)
+		})
+	}
+}
+
+// Crashes are not retried while no agent can be started at all.
+func TestAutomation_RetriesNoCrashWhileAgentsCannotRun(t *testing.T) {
+	a := newAPI(t)
+	a.r.circuitOpen = true
+	crashed := a.seed(t, store.TaskStatusFailed, "")
+	must(t, a.s.SetTaskFailureCategory(t.Context(), crashed, store.FailureCategoryContainerCrash))
+	unsynced := a.seed(t, store.TaskStatusFailed, "")
+	must(t, a.s.SetTaskFailureCategory(t.Context(), unsynced, store.FailureCategorySyncError))
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	a.h.StartAutoRetrier(ctx)
+	waittest.For(t, waitLimit, func() bool { return a.status(t, unsynced) == store.TaskStatusBacklog })
+	cancel()
+	a.settle(t)
+	if got := a.status(t, crashed); got != store.TaskStatusFailed {
+		t.Errorf("status = %s, want the crashed task left alone", got)
+	}
+}

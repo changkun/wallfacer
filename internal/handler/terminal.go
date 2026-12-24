@@ -184,7 +184,7 @@ func (r *sessionRegistry) handleSessionExit(id string, connCancel context.Cancel
 	}
 	sess.cleanup()
 
-	_ = conn.Write(r.connCtx, websocket.MessageText, []byte(`{"type":"session_exited","session":"`+id+`"}`))
+	r.send(conn, terminalEvent{Type: "session_exited", Session: id})
 	if left == 0 {
 		connCancel()
 		_ = conn.Close(websocket.StatusNormalClosure, "shell exited")
@@ -411,6 +411,9 @@ func (h *Handler) HandleTerminalWS(w http.ResponseWriter, r *http.Request) {
 	// WebSocket → PTY: relay client input to the active session.
 	go func() {
 		defer wg.Done()
+		// Without the client nobody is left to end the shells. The relay above
+		// would notice only at their next output, which may never come.
+		defer connCancel()
 		for {
 			typ, data, err := conn.Read(connCtx)
 			if err != nil {
@@ -439,31 +442,31 @@ func (h *Handler) HandleTerminalWS(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			case "ping":
-				_ = conn.Write(connCtx, websocket.MessageText, []byte(`{"type":"pong"}`))
+				registry.send(conn, terminalEvent{Type: "pong"})
 			case "create_session":
 				newID, createErr := registry.create(connCtx, shell, cwd, cols, rows)
 				if createErr != nil {
-					_ = conn.Write(connCtx, websocket.MessageText, []byte(`{"type":"error","data":"failed to create session"}`))
+					registry.send(conn, terminalEvent{Type: "error", Data: "failed to create session"})
 					continue
 				}
 				newSess, _ := registry.get(newID)
 				go registry.monitorSession(newSess, connCancel, conn)
-				_ = conn.Write(connCtx, websocket.MessageText, []byte(`{"type":"session_created","session":"`+newID+`"}`))
+				registry.send(conn, terminalEvent{Type: "session_created", Session: newID})
 				registry.sendSessionsList(conn, "")
 			case "switch_session":
 				if !registry.switchTo(msg.Session) {
-					_ = conn.Write(connCtx, websocket.MessageText, []byte(`{"type":"error","data":"session not found: `+msg.Session+`"}`))
+					registry.send(conn, terminalEvent{Type: "error", Data: "session not found: " + msg.Session})
 					continue
 				}
-				_ = conn.Write(connCtx, websocket.MessageText, []byte(`{"type":"session_switched","session":"`+msg.Session+`"}`))
+				registry.send(conn, terminalEvent{Type: "session_switched", Session: msg.Session})
 				registry.sendSessionsList(conn, "")
 			case "close_session":
 				if _, ok := registry.get(msg.Session); !ok {
-					_ = conn.Write(connCtx, websocket.MessageText, []byte(`{"type":"error","data":"session not found: `+msg.Session+`"}`))
+					registry.send(conn, terminalEvent{Type: "error", Data: "session not found: " + msg.Session})
 					continue
 				}
 				next, left := registry.remove(msg.Session)
-				_ = conn.Write(connCtx, websocket.MessageText, []byte(`{"type":"session_closed","session":"`+msg.Session+`"}`))
+				registry.send(conn, terminalEvent{Type: "session_closed", Session: msg.Session})
 				if left == 0 {
 					connCancel()
 					_ = conn.Close(websocket.StatusNormalClosure, "all sessions closed")
@@ -506,11 +509,23 @@ func (r *sessionRegistry) sendSessionsList(conn *websocket.Conn, active string) 
 	}
 	r.mu.Unlock()
 
-	payload, err := json.Marshal(struct {
-		Type     string        `json:"type"`
-		Sessions []sessionInfo `json:"sessions"`
-	}{Type: "sessions", Sessions: infos}, jsonopt.Write)
+	r.send(conn, terminalEvent{Type: "sessions", Sessions: infos})
+}
+
+// terminalEvent is the JSON envelope for server→client messages.
+type terminalEvent struct {
+	Type     string        `json:"type"`
+	Data     string        `json:"data,omitempty"`
+	Session  string        `json:"session,omitempty"`
+	Sessions []sessionInfo `json:"sessions,omitzero"`
+}
+
+// send tells the client what happened. A client that is gone needs no message,
+// and the loop that reads from it notices.
+func (r *sessionRegistry) send(conn *websocket.Conn, event terminalEvent) {
+	payload, err := json.Marshal(event, jsonopt.Write)
 	if err != nil {
+		logger.Handler.Error("terminal: encode message", "type", event.Type, "error", err)
 		return
 	}
 	_ = conn.Write(r.connCtx, websocket.MessageText, payload)

@@ -122,7 +122,7 @@ func TestReadRequest_StatsForTheLastDays(t *testing.T) {
 			Rounds int `json:"round_count"`
 		} `json:"agent_sessions"`
 	}
-	for query, want := range map[string]int{"": 2, "?days=7": 1, "?days=x": 2} {
+	for query, want := range map[string]int{"": 2, "?days=7": 1} {
 		rec := a.do(http.MethodGet, "/api/stats"+query, "")
 		wantReply(t, rec, http.StatusOK, "")
 		if got := decode[stats](t, rec).Sessions["group"].Rounds; got != want {

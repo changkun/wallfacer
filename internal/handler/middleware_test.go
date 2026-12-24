@@ -59,7 +59,9 @@ func TestCreateTask_BodyTooLarge(t *testing.T) {
 
 	h.CreateTask(w, r)
 
-	assertBodyTooLarge(t, w)
+	if w.Code != http.StatusRequestEntityTooLarge || !strings.Contains(w.Body.String(), `"body_too_large"`) {
+		t.Fatalf("answer = %d %s, want 413 body_too_large", w.Code, w.Body.String())
+	}
 }
 
 // TestCSRFMiddleware validates the CSRF middleware's Origin/Referer checking

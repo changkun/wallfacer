@@ -108,37 +108,22 @@ func classifyFailure(err error, isError bool, result string) store.FailureCatego
 	return store.FailureCategoryUnknown
 }
 
-// tryAutoRetry checks whether the task should be automatically retried given
-// the failure category. It returns true and resets the task to backlog when:
-//   - the per-category budget is > 0, AND
-//   - the total auto-retry count is < constants.MaxAutoRetries.
-//
-// The caller must set statusSet=true before calling and return immediately
-// when tryAutoRetry returns true, so the deferred guard does not overwrite
-// the backlog status.
-func (r *Runner) tryAutoRetry(bgCtx context.Context, taskID uuid.UUID, category store.FailureCategory) bool {
-	t, err := r.taskStore(taskID).GetTask(bgCtx, taskID)
-	if err != nil {
-		return false
+// failTask ends a running task with the kind of its failure. It is the last
+// thing a run writes: once the task has failed, the automation may start it
+// again.
+func (r *Runner) failTask(ctx context.Context, taskID uuid.UUID, category store.FailureCategory) {
+	s := r.taskStore(taskID)
+	if err := s.SetTaskFailureCategory(ctx, taskID, category); err != nil {
+		logger.Runner.Error("record failure category", "task", taskID, "category", category, "error", err)
 	}
-	if !store.IsAutoRetryEligible(*t, category) {
-		return false
+	if err := s.UpdateTaskStatus(ctx, taskID, store.TaskStatusFailed); err != nil {
+		logger.Runner.Error("mark task failed", "task", taskID, "error", err)
+		return
 	}
-	if err := r.taskStore(taskID).IncrementAutoRetryCount(bgCtx, taskID, category); err != nil {
-		logger.Runner.Warn("tryAutoRetry: IncrementAutoRetryCount failed", "task", taskID, "category", category, "error", err)
-		return false
+	if err := s.InsertEvent(ctx, taskID, store.EventTypeStateChange,
+		store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusFailed, store.TriggerSystem, nil)); err != nil {
+		logger.Runner.Error("record failure event", "task", taskID, "error", err)
 	}
-	// Re-read to get the updated count for the event message.
-	if updated, err := r.taskStore(taskID).GetTask(bgCtx, taskID); err == nil {
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-			"message": fmt.Sprintf("auto-retry %d/%d after %s",
-				updated.AutoRetryCount, constants.MaxAutoRetries, category),
-		})
-	}
-	_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusBacklog)
-
-	return true
 }
 
 // Run is the main task execution loop. It sets up worktrees, runs the agent
@@ -164,17 +149,7 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 			logger.Runner.Error("run panic", "task", taskID, "panic", p)
 		}
 		if !statusSet {
-			category := store.FailureCategoryUnknown
-			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, category)
-
-			if r.tryAutoRetry(bgCtx, taskID, category) {
-				return
-			}
-			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
-
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-
-				store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusFailed, store.TriggerSystem, nil))
+			r.failTask(bgCtx, taskID, store.FailureCategoryUnknown)
 		}
 	}()
 	// The per-task oversight mutex is intentionally NOT deleted here. Background
@@ -234,12 +209,9 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 		if !ok {
 			err := fmt.Errorf("unknown flow %q", flowSlug)
 			logger.Runner.Error("flow resolve", "task", taskID, "error", err)
-			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
-			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, classifyFailure(err, false, ""))
 			_ = r.taskStore(taskID).UpdateTaskResult(bgCtx, taskID, err.Error(), "", "", 0)
 			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]string{"error": err.Error()})
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-				store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusFailed, store.TriggerSystem, nil))
+			r.failTask(bgCtx, taskID, classifyFailure(err, false, ""))
 			return
 		}
 		flowTimeout := time.Duration(task.Timeout) * time.Minute
@@ -252,16 +224,9 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 			if cur, _ := r.taskStore(taskID).GetTask(bgCtx, taskID); cur != nil && cur.Status == store.TaskStatusCancelled {
 				return
 			}
-			category := classifyFailure(runErr, false, "")
-			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, category)
-			if r.tryAutoRetry(bgCtx, taskID, category) {
-				return
-			}
-			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
 			_ = r.taskStore(taskID).UpdateTaskResult(bgCtx, taskID, runErr.Error(), "", "", 0)
 			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]string{"error": runErr.Error()})
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-				store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusFailed, store.TriggerSystem, nil))
+			r.failTask(bgCtx, taskID, classifyFailure(runErr, false, ""))
 			return
 		}
 		// Follow the in_progress → waiting → committing → done path
@@ -369,17 +334,11 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 		if err != nil {
 			logger.Runner.Error("setup worktrees", "task", taskID, "error", err)
 			statusSet = true
-			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
-
-			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, store.FailureCategoryWorktree)
-
 			_ = r.taskStore(taskID).UpdateTaskResult(bgCtx, taskID, err.Error(), sessionID, "", task.Turns)
 
 			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]string{"error": err.Error()})
 
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-
-				store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusFailed, store.TriggerSystem, nil))
+			r.failTask(bgCtx, taskID, store.FailureCategoryWorktree)
 			return
 		}
 		if err := r.taskStore(taskID).UpdateTaskWorktrees(bgCtx, taskID, worktreePaths, branchName); err != nil {
@@ -517,22 +476,12 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 				statusSet = true
 				return
 			}
-			category := classifyFailure(err, false, "")
-			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, category)
-
 			_ = r.taskStore(taskID).UpdateTaskResult(bgCtx, taskID, err.Error(), sessionID, "", turns)
 
 			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]string{"error": err.Error()})
 
 			statusSet = true
-			if r.tryAutoRetry(bgCtx, taskID, category) {
-				return
-			}
-			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
-
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-
-				store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusFailed, store.TriggerSystem, nil))
+			r.failTask(bgCtx, taskID, classifyFailure(err, false, ""))
 			return
 		}
 
@@ -650,18 +599,8 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 				prompt = task.Prompt
 				continue
 			}
-			category := classifyFailure(nil, true, output.Result)
-			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, category)
-
 			statusSet = true
-			if r.tryAutoRetry(bgCtx, taskID, category) {
-				return
-			}
-			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
-
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-
-				store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusFailed, store.TriggerSystem, nil))
+			r.failTask(bgCtx, taskID, classifyFailure(nil, true, output.Result))
 			return
 		}
 
@@ -1014,15 +953,8 @@ func (r *Runner) failSync(ctx context.Context, taskID uuid.UUID, sessionID strin
 	logger.Runner.Error("sync failed", "task", taskID, "error", msg)
 	_ = r.taskStore(taskID).InsertEvent(ctx, taskID, store.EventTypeError, map[string]string{"error": msg})
 
-	_ = r.taskStore(taskID).UpdateTaskStatus(ctx, taskID, store.TaskStatusFailed)
-
-	_ = r.taskStore(taskID).SetTaskFailureCategory(ctx, taskID, store.FailureCategorySyncError)
-
-	_ = r.taskStore(taskID).InsertEvent(ctx, taskID, store.EventTypeStateChange,
-
-		store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusFailed, store.TriggerSystem, nil))
 	_ = r.taskStore(taskID).UpdateTaskResult(ctx, taskID, "Sync failed: "+msg, sessionID, "sync_failed", turns)
-
+	r.failTask(ctx, taskID, store.FailureCategorySyncError)
 }
 
 // parseTestVerdict extracts "pass" or "fail" from a test agent's result text.

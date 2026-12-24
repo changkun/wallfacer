@@ -491,7 +491,7 @@ func (r *Runner) launchOne(
 			// auto-retry classifier treats it as Unknown (no retry).
 			// Matches pre-migration behavior in the heavyweight
 			// runContainer path.
-			return nil, fmt.Errorf("%s container exited with code %d: stderr=%s",
+			return nil, fmt.Errorf("%s: the agent exited with code %d: stderr=%s",
 				role.Slug, exitCode, truncate(string(rawStderr), 200))
 		}
 		return nil, fmt.Errorf("%s: empty output", role.Slug)
@@ -506,7 +506,7 @@ func (r *Runner) launchOne(
 	output, err := r.parseAgentStream(sb, raw)
 	if err != nil {
 		if exitCode != 0 {
-			return nil, fmt.Errorf("%s container exited with code %d: stderr=%s stdout=%s",
+			return nil, fmt.Errorf("%s: the agent exited with code %d: stderr=%s stdout=%s",
 				role.Slug, exitCode, truncate(string(rawStderr), 200), truncate(raw, 200))
 		}
 		// Wording matches the pre-migration message so callers that

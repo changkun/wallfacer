@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/analytics"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 
@@ -59,10 +60,12 @@ type phaseStats struct {
 type spanStatsCache struct {
 	mu        sync.Mutex
 	resp      *spanStatsResponse
+	store     *store.Store // of the workspace that resp is about
+	days      int
 	expiresAt time.Time
 }
 
-// DayCount holds the number of completed tasks for a single UTC calendar day.
+// DayCount holds the number of completed tasks for a single local calendar day.
 type DayCount struct {
 	Date  string `json:"date"` // "2006-01-02"
 	Count int    `json:"count"`
@@ -157,22 +160,32 @@ func (h *Handler) TaskBoardManifest(w http.ResponseWriter, r *http.Request, id u
 
 // GetSpanStats aggregates span timing data across all tasks (including archived)
 // and returns per-phase latency statistics (count, sum, min, p50, p95, p99, max).
+// Query param: days=N, for the spans that began and the tasks that ended in the
+// last N days (0 or omitted = all time).
 // Results are cached for 60 seconds so repeated dashboard refreshes are free.
 func (h *Handler) GetSpanStats(w http.ResponseWriter, r *http.Request) {
-	h.spanCache.mu.Lock()
-	defer h.spanCache.mu.Unlock()
-
-	if h.spanCache.resp != nil && time.Now().Before(h.spanCache.expiresAt) {
-		httpjson.Write(w, http.StatusOK, h.spanCache.resp)
+	days, ok := analyticsDays(w, r, 0)
+	if !ok {
 		return
 	}
-
 	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
+	h.spanCache.mu.Lock()
+	defer h.spanCache.mu.Unlock()
+	if c := &h.spanCache; c.resp != nil && c.store == s && c.days == days && time.Now().Before(c.expiresAt) {
+		httpjson.Write(w, http.StatusOK, c.resp)
+		return
+	}
+	period := analytics.Last(days, time.Now())
 
-	tasks, _ := s.ListTasks(r.Context(), true)
+	tasks, err := s.ListTasks(r.Context(), true)
+	if err != nil {
+		fail(w, r, failInternal, err)
+		return
+	}
+	tasks = slices.DeleteFunc(tasks, func(t store.Task) bool { return t.IsHarnessTest() })
 	durations := make(map[string][]int64) // phase → []durationMs
 	spansTotal := 0
 
@@ -189,29 +202,31 @@ func (h *Handler) GetSpanStats(w http.ResponseWriter, r *http.Request) {
 		}
 		spans, _ := store.ComputeSpans(events)
 		for _, sr := range spans {
+			if !period.Includes(sr.StartedAt) {
+				continue
+			}
 			durations[sr.Phase] = append(durations[sr.Phase], sr.DurationMS)
 			spansTotal++
 		}
 
 		switch t.Status {
 		case store.TaskStatusDone:
-			totalCompleted++
 			summary, _ := s.LoadSummary(t.ID)
-			var execS float64
-			if summary != nil {
-				if summary.ExecutionDurationSeconds > 0 {
-					execS = summary.ExecutionDurationSeconds
-				} else {
-					execS = summary.DurationSeconds
-				}
-				dayKey := summary.CompletedAt.UTC().Format("2006-01-02")
-				dailyBuckets[dayKey]++
+			if summary == nil {
+				summary = &store.TaskSummary{CompletedAt: t.UpdatedAt}
 			}
-			if execS > 0 {
+			if !period.Includes(summary.CompletedAt) {
+				continue
+			}
+			totalCompleted++
+			dailyBuckets[period.Date(summary.CompletedAt)]++
+			if execS := cmp.Or(max(0, summary.ExecutionDurationSeconds), summary.DurationSeconds); execS > 0 {
 				execDurations = append(execDurations, execS)
 			}
 		case store.TaskStatusFailed:
-			totalFailed++
+			if period.Includes(failedAt(t, events)) {
+				totalFailed++
+			}
 		}
 	}
 
@@ -234,13 +249,10 @@ func (h *Handler) GetSpanStats(w http.ResponseWriter, r *http.Request) {
 		successRatePct = float64(totalCompleted) / float64(total) * 100.0
 	}
 
-	// Build 30-day daily completions, always emitting exactly 30 entries.
-	now := time.Now().UTC()
-	dailyCompletions := make([]DayCount, 30)
-	for i := range 30 {
-		day := now.AddDate(0, 0, -(29 - i))
-		key := day.Format("2006-01-02")
-		dailyCompletions[i] = DayCount{Date: key, Count: dailyBuckets[key]}
+	dates := period.Dates()
+	dailyCompletions := make([]DayCount, len(dates))
+	for i, date := range dates {
+		dailyCompletions[i] = DayCount{Date: date, Count: dailyBuckets[date]}
 	}
 
 	phases := make(map[string]phaseStats, len(durations))
@@ -276,9 +288,23 @@ func (h *Handler) GetSpanStats(w http.ResponseWriter, r *http.Request) {
 			DailyCompletions: dailyCompletions,
 		},
 	}
-	h.spanCache.resp = resp
+	h.spanCache.resp, h.spanCache.store, h.spanCache.days = resp, s, days
 	h.spanCache.expiresAt = time.Now().Add(60 * time.Second)
 	httpjson.Write(w, http.StatusOK, resp)
+}
+
+// failedAt returns when a failed task failed. A later change, such as putting
+// it into the archive, does not move that.
+func failedAt(t store.Task, events []store.TaskEvent) time.Time {
+	for _, e := range slices.Backward(events) {
+		var change struct {
+			To store.TaskStatus `json:"to"`
+		}
+		if e.EventType == store.EventTypeStateChange && json.Unmarshal(e.Data, &change, jsonopt.Read) == nil && change.To == store.TaskStatusFailed {
+			return e.CreatedAt
+		}
+	}
+	return t.UpdatedAt
 }
 
 // Health returns a lightweight operational health snapshot:

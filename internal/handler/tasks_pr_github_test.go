@@ -147,6 +147,14 @@ func TestTaskPR_CreateFillsMissingFieldsFromTheTask(t *testing.T) {
 	}
 }
 
+// A request that cannot be read creates nothing.
+func TestTaskPR_CreateRefusesABrokenBody(t *testing.T) {
+	f := newTaskPRFixture(t, nil)
+	for _, body := range []string{"{", `{"draft":"yes"}`} {
+		wantReply(t, f.post(f.id, "/pr", body), http.StatusBadRequest, `"code":"invalid_body"`)
+	}
+}
+
 func TestTaskPR_CommentGoesToTheOpenPull(t *testing.T) {
 	f := newTaskPRFixture(t, map[string]http.HandlerFunc{
 		"GET /repos/o/r/pulls":              reply(http.StatusOK, openPull),

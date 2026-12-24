@@ -67,7 +67,7 @@ func TestPruneTaskPayload(t *testing.T) {
 	}
 
 	// ── Step 2: saveTask – only disk is pruned ──────────────────────────────
-	if err := s.saveTask(task.ID, tp); err != nil {
+	if err := s.saveTask(tp); err != nil {
 		s.mu.Unlock()
 		t.Fatalf("saveTask: %v", err)
 	}
@@ -245,7 +245,7 @@ func TestPruneTaskPayload_ZeroLimitDisablesPruning(t *testing.T) {
 			Status:    TaskStatusFailed,
 		})
 	}
-	if err := s.saveTask(task.ID, tp); err != nil {
+	if err := s.saveTask(tp); err != nil {
 		s.mu.Unlock()
 		t.Fatalf("saveTask: %v", err)
 	}

@@ -65,6 +65,9 @@ type MockRunner struct {
 	// AssessDriftFn lets tests stub the drift-assessment agent call.
 	AssessDriftFn func(ctx context.Context, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error)
 
+	// CheckHarnessFn answers CheckHarness when it is set.
+	CheckHarnessFn func(ctx context.Context, sb harness.ID, envFile, prompt string) (HarnessCheck, error)
+
 	// RunCriticRoundFn lets tests stub review critic invocations and assert the
 	// working directory the critic is run in.
 	RunCriticRoundFn func(ctx context.Context, prompt string, sb harness.ID, cwd string, deadline time.Duration) (CriticRoundResult, error)
@@ -248,6 +251,14 @@ func (m *MockRunner) RunCriticRound(ctx context.Context, prompt string, sb harne
 		return m.RunCriticRoundFn(ctx, prompt, sb, cwd, deadline)
 	}
 	return CriticRoundResult{}, nil
+}
+
+// CheckHarness delegates to CheckHarnessFn when set; otherwise every harness works.
+func (m *MockRunner) CheckHarness(ctx context.Context, sb harness.ID, envFile, prompt string) (HarnessCheck, error) {
+	if m.CheckHarnessFn != nil {
+		return m.CheckHarnessFn(ctx, sb, envFile, prompt)
+	}
+	return HarnessCheck{Answer: "PASS", Verdict: "pass"}, nil
 }
 
 // GenerateAgentSessionTitle delegates to GenerateAgentSessionTitleFn when

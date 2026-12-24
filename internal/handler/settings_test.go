@@ -4,10 +4,18 @@
 package handler_test
 
 import (
+	"context"
+	"encoding/json/jsontext"
+	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/runner"
 )
 
 type settings struct {
@@ -32,31 +40,72 @@ func (a *api) settings(t *testing.T) settings {
 	return decode[settings](t, rec)
 }
 
-// Numbers outside their range are stored as the nearest allowed one.
-func TestSettings_NumbersAreKeptInRange(t *testing.T) {
-	cases := []struct {
-		name, body string
-		read       func(settings) int
-		want       int
+// A number that a setting cannot hold is refused with its range, and nothing of
+// the request is stored.
+func TestSettings_NumbersOutOfRangeAreRefused(t *testing.T) {
+	for field, tc := range map[string]struct {
+		good, bad []string
+		limits    string
 	}{
-		{"agents below zero", `{"max_agents":-3}`, func(s settings) int { return s.MaxAgents }, 0},
-		{"agents", `{"max_agents":7}`, func(s settings) int { return s.MaxAgents }, 7},
-		{"priority below its minimum", `{"agent_nice":-9}`, func(s settings) int { return s.AgentNice }, -1},
-		{"priority above its maximum", `{"agent_nice":40}`, func(s settings) int { return s.AgentNice }, 19},
-		{"reviewers", `{"review_forks":0}`, func(s settings) int { return s.ReviewForks }, 1},
-		{"review rounds", `{"review_rounds":-1}`, func(s settings) int { return s.ReviewRounds }, 1},
-		{"review budget", `{"review_cost_cap":0}`, func(s settings) int { return s.ReviewCostCap }, 1},
-		{"review budget in range", `{"review_cost_cap":5000}`, func(s settings) int { return s.ReviewCostCap }, 5000},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
+		"max_parallel_tasks":      {[]string{"1", "20"}, []string{"0", "-1", "2.7"}, `"min":1`},
+		"max_test_parallel_tasks": {[]string{"1", "3"}, []string{"0", "1.5"}, `"min":1`},
+		"max_agents":              {[]string{"0", "7"}, []string{"-3"}, `"min":0`},
+		"agent_nice":              {[]string{"-1", "5", "19"}, []string{"-9", "40"}, `"max":19`},
+		"review_forks":            {[]string{"1", "2"}, []string{"0"}, `"min":1`},
+		"review_rounds":           {[]string{"1", "5"}, []string{"-1"}, `"min":1`},
+		"review_cost_cap":         {[]string{"1", "5000"}, []string{"0", "1e12"}, `"min":1`},
+		"oversight_interval":      {[]string{"0", "60", "120"}, []string{"-5", "500"}, `"max":120`},
+		"archived_tasks_per_page": {[]string{"1", "200"}, []string{"0", "999"}, `"max":200`},
+		"auto_push_threshold":     {[]string{"1", "5"}, []string{"0"}, `"min":1`},
+	} {
+		t.Run(field, func(t *testing.T) {
 			a := newAPI(t)
-			wantReply(t, a.do(http.MethodPut, "/api/env", tc.body), http.StatusNoContent, "")
-			if got := tc.read(a.settings(t)); got != tc.want {
-				t.Errorf("stored %d, want %d", got, tc.want)
+			stored := func() string {
+				t.Helper()
+				rec := a.do(http.MethodGet, "/api/env", "")
+				wantReply(t, rec, http.StatusOK, "")
+				return string(decode[map[string]jsontext.Value](t, rec)[field])
+			}
+			for _, v := range tc.good {
+				wantReply(t, a.do(http.MethodPut, "/api/env", `{"`+field+`":`+v+`}`), http.StatusNoContent, "")
+				if got := stored(); got != v {
+					t.Errorf("stored %s, want %s", got, v)
+				}
+			}
+			before := stored()
+			for _, v := range tc.bad {
+				rec := a.do(http.MethodPut, "/api/env", `{"default_model":"other","`+field+`":`+v+`}`)
+				wantReply(t, rec, http.StatusUnprocessableEntity, `"code":"settings_number_out_of_range"`)
+				for _, want := range []string{`"field":"` + field + `"`, tc.limits} {
+					if !strings.Contains(rec.Body.String(), want) {
+						t.Errorf("the refusal of %s lacks %s: %s", v, want, rec.Body)
+					}
+				}
+				if got := stored(); got != before {
+					t.Errorf("%s changed the setting from %s to %s", v, before, got)
+				}
+			}
+			b, err := os.ReadFile(a.env)
+			must(t, err)
+			if strings.Contains(string(b), "other") {
+				t.Error("the rest of a refused request was stored")
 			}
 		})
 	}
+}
+
+// A harness or an activity that does not exist is refused.
+func TestSettings_UnknownHarnessIsRefused(t *testing.T) {
+	a := newAPI(t)
+	for _, body := range []string{
+		`{"default_sandbox":"cluade"}`,
+		`{"sandbox_by_activity":{"testing":"cluade"}}`,
+		`{"sandbox_by_activity":{"tseting":"codex"}}`,
+	} {
+		wantReply(t, a.do(http.MethodPut, "/api/env", body), http.StatusUnprocessableEntity, `"code":"settings_harness_unknown"`)
+	}
+	wantReply(t, a.do(http.MethodPut, "/api/env", `{"default_sandbox":"codex","sandbox_by_activity":{"testing":"","title":"Claude"}}`), http.StatusNoContent, "")
+	wantReply(t, a.do(http.MethodGet, "/api/config", ""), http.StatusOK, `"activity_sandboxes":{"title":"claude"}`)
 }
 
 func TestSettings_SwitchesAreStored(t *testing.T) {
@@ -116,17 +165,34 @@ func TestSettings_FileThatCannotBeReadOrWritten(t *testing.T) {
 	wantReply(t, a.do(http.MethodPut, "/api/env", `{"max_agents":2}`), http.StatusInternalServerError, "failed to update env file")
 }
 
-// The auto-push switch of the board is also the one the runner reads.
-func TestConfig_AutoPushIsWrittenToTheSettings(t *testing.T) {
+// Auto-push is one setting: what one screen writes the other one shows.
+func TestConfig_AutoPushIsOneSwitch(t *testing.T) {
 	a := newAPI(t)
+	check := func(on bool) {
+		t.Helper()
+		if got := a.settings(t).AutoPushEnabled; got != on {
+			t.Errorf("the settings say auto push %v, want %v", got, on)
+		}
+		if got := decode[struct{ Autopush bool }](t, a.do(http.MethodGet, "/api/config", "")).Autopush; got != on {
+			t.Errorf("the board says auto push %v, want %v", got, on)
+		}
+	}
 	for _, on := range []bool{true, false} {
 		body := toJSON(t, map[string]bool{"autopush": on})
 		wantReply(t, a.do(http.MethodPut, "/api/config", body), http.StatusOK, body[1:len(body)-1])
-		wantReply(t, a.do(http.MethodGet, "/api/config", ""), http.StatusOK, body[1:len(body)-1])
-		if got := a.settings(t).AutoPushEnabled; got != on {
-			t.Errorf("settings say auto push %v, want %v", got, on)
-		}
+		check(on)
+		wantReply(t, a.do(http.MethodPut, "/api/env", toJSON(t, map[string]bool{"auto_push_enabled": !on})), http.StatusNoContent, "")
+		check(!on)
 	}
+}
+
+// A switch that cannot be saved is not turned, and neither are those sent along.
+func TestConfig_AutoPushThatCannotBeSaved(t *testing.T) {
+	a := newAPI(t)
+	must(t, os.Remove(a.env))
+	must(t, os.Mkdir(a.env, 0o700))
+	wantReply(t, a.do(http.MethodPut, "/api/config", `{"autopush":true,"autotest":true}`), http.StatusInternalServerError, `"code":"settings_not_saved"`)
+	wantReply(t, a.do(http.MethodGet, "/api/config", ""), http.StatusOK, `"autotest":false`)
 }
 
 func TestConfig_HarnessChoicesAreShown(t *testing.T) {
@@ -148,4 +214,44 @@ func TestConfig_HarnessChoicesAreShown(t *testing.T) {
 		}
 		seen[s] = true
 	}
+}
+
+// Testing a harness asks its agent with the settings that were sent, and leaves
+// no task behind.
+func TestHarnessTest_AsksTheAgent(t *testing.T) {
+	const key = "sk-ant-from-the-form-0123456789"
+	a := newAPI(t)
+	for _, tc := range []struct {
+		name  string
+		check runner.HarnessCheck
+		err   error
+		want  []string
+	}{
+		{"works", runner.HarnessCheck{Answer: "PASS", Verdict: "pass"}, nil, []string{`"status":"done"`, `"last_test_result":"pass"`}},
+		{"says no", runner.HarnessCheck{Answer: "FAIL: no network", Verdict: "fail"}, nil, []string{`"status":"failed"`, `"last_test_result":"fail"`, "no network"}},
+		{"says something else", runner.HarnessCheck{Answer: "Hello"}, nil, []string{`"status":"failed"`, "Hello"}},
+		{"not signed in", runner.HarnessCheck{}, errors.New("Invalid API key"), []string{`"status":"failed"`, "Invalid API key", `"reauth_available":true`}},
+		{"not installed", runner.HarnessCheck{}, fmt.Errorf("launch agent: %w", &executor.MissingBinaryError{Command: "claude", Setting: "WALLFACER_HOST_CLAUDE_BINARY"}),
+			[]string{`"status":"failed"`, "The command claude was not found. Install it, or set WALLFACER_HOST_CLAUDE_BINARY"}},
+		{"too slow", runner.HarnessCheck{}, context.DeadlineExceeded, []string{`"status":"failed"`, "no answer within 2 min"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a.r.CheckHarnessFn = func(_ context.Context, id harness.ID, envFile, prompt string) (runner.HarnessCheck, error) {
+				b, err := os.ReadFile(envFile)
+				must(t, err)
+				if id != harness.Claude || !strings.Contains(string(b), key) || !strings.Contains(prompt, "PASS") {
+					t.Errorf("asked %s %q with the settings %s", id, prompt, b)
+				}
+				return tc.check, tc.err
+			}
+			rec := a.do(http.MethodPost, "/api/env/test", `{"sandbox":"claude","timeout":2,"api_key":"`+key+`"}`)
+			for _, want := range tc.want {
+				wantReply(t, rec, http.StatusOK, want)
+			}
+		})
+	}
+	if tasks, err := a.s.ListTasks(t.Context(), true); err != nil || len(tasks) != 0 {
+		t.Errorf("the tests left %d tasks (%v)", len(tasks), err)
+	}
+	wantReply(t, a.do(http.MethodPost, "/api/env/test", `{"timeout":0}`), http.StatusUnprocessableEntity, `"field":"timeout"`)
 }

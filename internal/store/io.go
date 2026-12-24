@@ -40,8 +40,7 @@ func lastN[T any](s []T, n int) []T {
 // saveTask stamps the schema version, prunes payload, and delegates
 // persistence to the storage backend.
 // Must be called with s.mu held for writing.
-func (s *Store) saveTask(id uuid.UUID, task *Task) error {
-	_ = id // task.ID is authoritative; id kept for call-site clarity
+func (s *Store) saveTask(task *Task) error {
 	task.SchemaVersion = constants.CurrentTaskSchemaVersion
 	// Shallow copy: pruning operates on the copy's slice headers so the
 	// in-memory task retains its full-length slices while the disk copy

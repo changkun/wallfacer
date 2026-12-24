@@ -359,3 +359,22 @@ func TestCanonicalizeDependsOn_TrimsWhitespace(t *testing.T) {
 		t.Errorf("result = %q, want %q", result[0], id.String())
 	}
 }
+
+// TestMigrateTaskJSON_NamesTheOutcomeOfAReview reads a review that was stored as
+// a number of attacks only.
+func TestMigrateTaskJSON_NamesTheOutcomeOfAReview(t *testing.T) {
+	for field, want := range map[string]ReviewOutcome{
+		`,"review_unresolved":0`: ReviewClean,
+		`,"review_unresolved":2`: ReviewAttacks,
+		``:                       "",
+		`,"review_outcome":"unfinished","review_reason":"why"`: ReviewUnfinished,
+	} {
+		task, _, err := migrateTaskJSON([]byte(`{"id":"`+uuid.NewString()+`","status":"waiting"`+field+`}`), time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if task.ReviewOutcome != want {
+			t.Errorf("outcome with %q = %q, want %q", field, task.ReviewOutcome, want)
+		}
+	}
+}

@@ -10,13 +10,9 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
-	"slices"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -364,44 +360,6 @@ func TestUpdateEnvConfig_EmptyCursorAPIKeyTreatedAsNoChange(t *testing.T) {
 	}
 }
 
-// TestUpdateEnvConfig_OversightIntervalClamped verifies that values outside
-// [0, 120] are clamped before writing to the env file.
-func TestUpdateEnvConfig_OversightIntervalClamped(t *testing.T) {
-	tests := []struct {
-		name  string
-		input int
-		want  int
-	}{
-		{"negative clamped to 0", -5, 0},
-		{"above max clamped to 120", 200, 120},
-		{"zero stays zero", 0, 0},
-		{"valid stays", 60, 60},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			h, _ := newTestHandlerWithEnv(t)
-			body, _ := json.Marshal(map[string]int{"oversight_interval": tc.input}, jsonopt.Write)
-			req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(string(body)))
-			w := httptest.NewRecorder()
-			h.UpdateEnvConfig(w, req)
-			if w.Code != http.StatusNoContent {
-				t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
-			}
-
-			req2 := httptest.NewRequest(http.MethodGet, "/api/env", nil)
-			w2 := httptest.NewRecorder()
-			h.GetEnvConfig(w2, req2)
-			var resp envConfigResponse
-			if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
-				t.Fatalf("decode response: %v", err)
-			}
-			if resp.OversightInterval != tc.want {
-				t.Errorf("oversight_interval: want %d, got %d", tc.want, resp.OversightInterval)
-			}
-		})
-	}
-}
-
 func TestUpdateEnvConfig_ArchivedTasksPerPageRoundTrip(t *testing.T) {
 	h, _ := newTestHandlerWithEnv(t)
 
@@ -423,41 +381,6 @@ func TestUpdateEnvConfig_ArchivedTasksPerPageRoundTrip(t *testing.T) {
 	}
 	if resp.ArchivedTasksPerPage != 33 {
 		t.Errorf("archived_tasks_per_page: want 33, got %d", resp.ArchivedTasksPerPage)
-	}
-}
-
-func TestUpdateEnvConfig_ArchivedTasksPerPageClamped(t *testing.T) {
-	tests := []struct {
-		name  string
-		input int
-		want  int
-	}{
-		{"minimum clamp", 0, 1},
-		{"maximum clamp", 999, 200},
-		{"valid", 25, 25},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			h, _ := newTestHandlerWithEnv(t)
-			body, _ := json.Marshal(map[string]int{"archived_tasks_per_page": tc.input}, jsonopt.Write)
-			req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(string(body)))
-			w := httptest.NewRecorder()
-			h.UpdateEnvConfig(w, req)
-			if w.Code != http.StatusNoContent {
-				t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
-			}
-
-			req2 := httptest.NewRequest(http.MethodGet, "/api/env", nil)
-			w2 := httptest.NewRecorder()
-			h.GetEnvConfig(w2, req2)
-			var resp envConfigResponse
-			if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
-				t.Fatalf("decode response: %v", err)
-			}
-			if resp.ArchivedTasksPerPage != tc.want {
-				t.Errorf("archived_tasks_per_page: want %d, got %d", tc.want, resp.ArchivedTasksPerPage)
-			}
-		})
 	}
 }
 
@@ -527,116 +450,6 @@ func TestTestSandbox_InvalidBaseURLRejected(t *testing.T) {
 
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("expected 422, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-func TestTestSandbox_PersistsTaskAfterRun(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("requires Unix shell")
-	}
-	h, _ := newTestHandlerWithEnv(t)
-
-	body := map[string]any{
-		"sandbox": "claude",
-		"timeout": 1,
-	}
-	raw, _ := json.Marshal(body, jsonopt.Write)
-	req := httptest.NewRequest(http.MethodPost, "/api/env/test", strings.NewReader(string(raw)))
-	w := httptest.NewRecorder()
-	h.TestSandbox(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	var resp sandboxTestResponse
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	if resp.TaskID == "" {
-		t.Fatalf("expected task_id in response")
-	}
-
-	ctx := context.Background()
-
-	// The task must still be retrievable (not deleted) for auditability.
-	taskID, err := uuid.Parse(resp.TaskID)
-	if err != nil {
-		t.Fatalf("parse task_id: %v", err)
-	}
-	task, err := h.store.GetTask(ctx, taskID)
-	if err != nil {
-		t.Fatalf("GetTask failed: task should still exist after archive, got error: %v", err)
-	}
-
-	// The task must be archived so it does not appear on the main board.
-	if !task.Archived {
-		t.Errorf("expected smoke-test task to be archived, got archived=%v status=%q", task.Archived, task.Status)
-	}
-
-	// The task must not appear in the default board view (includeArchived=false).
-	visible, err := h.store.ListTasks(ctx, false)
-	if err != nil {
-		t.Fatalf("ListTasks failed: %v", err)
-	}
-	for _, vt := range visible {
-		if vt.ID.String() == resp.TaskID {
-			t.Errorf("archived smoke-test task should not appear in default board view")
-		}
-	}
-
-	// But it must appear when archived tasks are included.
-	all, err := h.store.ListTasks(ctx, true)
-	if err != nil {
-		t.Fatalf("ListTasks(includeArchived=true) failed: %v", err)
-	}
-	found := false
-	for _, vt := range all {
-		if vt.ID.String() == resp.TaskID {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Errorf("archived smoke-test task should appear when includeArchived=true")
-	}
-}
-
-// TestTestSandbox_SandboxTestTag verifies that the smoke-test task is created
-// with the "sandbox-test" tag so it can be found by tag search after archiving.
-func TestTestSandbox_SandboxTestTag(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("requires Unix shell")
-	}
-	h, _ := newTestHandlerWithEnv(t)
-
-	body := map[string]any{"sandbox": "claude", "timeout": 1}
-	raw, _ := json.Marshal(body, jsonopt.Write)
-	req := httptest.NewRequest(http.MethodPost, "/api/env/test", strings.NewReader(string(raw)))
-	w := httptest.NewRecorder()
-	h.TestSandbox(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	var resp sandboxTestResponse
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-
-	taskID, err := uuid.Parse(resp.TaskID)
-	if err != nil {
-		t.Fatalf("parse task_id: %v", err)
-	}
-	task, err := h.store.GetTask(context.Background(), taskID)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
-	}
-
-	hasTag := slices.Contains(task.Tags, "sandbox-test")
-	if !hasTag {
-		t.Errorf("expected task to have tag %q, got tags=%v", "sandbox-test", task.Tags)
 	}
 }
 
@@ -742,59 +555,6 @@ func TestUpdateEnvConfig_MaxTestParallelTasks(t *testing.T) {
 	h.UpdateEnvConfig(w, req)
 	if w.Code != http.StatusNoContent {
 		t.Errorf("expected 204, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-// TestUpdateEnvConfig_MaxTestParallelTasksClampedToOne verifies that
-// max_test_parallel_tasks below 1 is clamped to 1.
-func TestUpdateEnvConfig_MaxTestParallelTasksClampedToOne(t *testing.T) {
-	h, envPath := newTestHandlerWithEnv(t)
-	body := `{"max_test_parallel_tasks":0}`
-	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, req)
-	if w.Code != http.StatusNoContent {
-		t.Errorf("expected 204, got %d: %s", w.Code, w.Body.String())
-	}
-	cfg, err := envconfig.Parse(envPath)
-	if err != nil {
-		t.Fatalf("parse env: %v", err)
-	}
-	if cfg.MaxTestParallelTasks < 1 {
-		t.Errorf("MaxTestParallelTasks = %d; want >= 1", cfg.MaxTestParallelTasks)
-	}
-}
-
-// TestUpdateEnvConfig_AutoPushThreshold verifies that auto_push_threshold is
-// accepted and clamped to a minimum of 1.
-func TestUpdateEnvConfig_AutoPushThreshold(t *testing.T) {
-	h, _ := newTestHandlerWithEnv(t)
-	body := `{"auto_push_threshold":5}`
-	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, req)
-	if w.Code != http.StatusNoContent {
-		t.Errorf("expected 204, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-// TestUpdateEnvConfig_AutoPushThresholdClampedToOne verifies that an
-// auto_push_threshold of 0 is clamped to 1.
-func TestUpdateEnvConfig_AutoPushThresholdClampedToOne(t *testing.T) {
-	h, envPath := newTestHandlerWithEnv(t)
-	body := `{"auto_push_threshold":0}`
-	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, req)
-	if w.Code != http.StatusNoContent {
-		t.Errorf("expected 204, got %d: %s", w.Code, w.Body.String())
-	}
-	cfg, err := envconfig.Parse(envPath)
-	if err != nil {
-		t.Fatalf("parse env: %v", err)
-	}
-	if cfg.AutoPushThreshold < 1 {
-		t.Errorf("AutoPushThreshold = %d; want >= 1", cfg.AutoPushThreshold)
 	}
 }
 

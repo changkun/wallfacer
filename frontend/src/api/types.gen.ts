@@ -58,6 +58,33 @@ export interface ExecutionEnvironment {
 /** FailureCategory identifies the root cause of a task failure. */
 export type FailureCategory = 'agent_error' | 'budget_exceeded' | 'container_crash' | 'model_credential_missing' | 'sync_error' | 'timeout' | 'unknown' | 'worktree_setup';
 
+/**
+ * gitBlockingTask is a task that keeps a git operation on a workspace folder
+ * from running, as listed in the details of the failure git_tasks_depend.
+ */
+export interface GitBlockingTask {
+  id: string;
+  title: string;
+  status: string;
+}
+
+/** gitBranch is the branch a workspace folder is on after a switch. */
+export interface GitBranch {
+  branch: string;
+}
+
+/** gitBranches lists the local branches of a workspace folder. */
+export interface GitBranches {
+  branches: string[] | null;
+  /** empty when no branch is checked out */
+  current: string;
+}
+
+/** gitReport is what git printed about an operation that went through. */
+export interface GitOutput {
+  output: string;
+}
+
 /** Graph is the full serialized response for GET /api/graph. */
 export interface Graph {
   nodes: GraphNode[] | null;
@@ -184,6 +211,9 @@ export interface RetryRecord {
   /** root cause of the retired run */
   failure_category?: FailureCategory;
 }
+
+/** ReviewOutcome is what a review of a task's work came to. */
+export type ReviewOutcome = 'attacks' | 'clean' | 'unfinished';
 
 /**
  * SandboxActivity identifies which phase of a task a container run belongs to.
@@ -362,7 +392,7 @@ export interface Task {
   truncated_turns?: number[];
   /**
    * AutoRetryBudget maps each FailureCategory to the number of automatic
-   * retries remaining for that category. Decremented by IncrementAutoRetryCount.
+   * retries remaining for that category. Spent by AutoRetryTask.
    * Nil or missing key means zero budget (no auto-retry for that category).
    */
   auto_retry_budget?: Record<string, number>;
@@ -420,13 +450,21 @@ export interface Task {
    */
   routine_spawn_flow?: string;
   /**
-   * Review adversarial-verification fields. Set by tryAutoAdon / the
-   * manual /api/tasks/{id}/review trigger after a run completes.
-   * nil ReviewUnresolved means review has not run for this task.
-   * 0 means it ran and found no unresolved attacks (clean).
-   * >0 means open disputes remain; ReviewHeadline holds the claim text.
+   * ReviewOutcome is what the last review of the task's work came to; empty
+   * when none has ended since the work last changed.
+   */
+  review_outcome?: ReviewOutcome;
+  /**
+   * ReviewReason says why a review is not finished, in a sentence for the
+   * person who reads the task.
+   */
+  review_reason?: string;
+  /**
+   * ReviewUnresolved is the number of attacks that stand. It is absent unless
+   * the outcome is clean or attacks.
    */
   review_unresolved?: number;
+  /** ReviewHeadline is the claim of the most disputed attack that stands. */
   review_headline?: string;
   review_session_dir?: string;
 }
@@ -446,6 +484,17 @@ export interface TaskCommit {
   turn: number;
   patch: string;
   patch_truncated?: boolean;
+}
+
+/** taskDiff is what a task changed, as one patch over all its repositories. */
+export interface TaskDiff {
+  diff: string;
+  /**
+   * BehindCounts is the number of commits each repository's task branch is
+   * behind the default branch, by the name of the folder. Those up to date are
+   * left out.
+   */
+  behind_counts: Record<string, number> | null;
 }
 
 /** TaskEvent is a single event in a task's audit trail (event sourcing). */
@@ -647,7 +696,7 @@ export interface TaskSearchResult {
   truncated_turns?: number[];
   /**
    * AutoRetryBudget maps each FailureCategory to the number of automatic
-   * retries remaining for that category. Decremented by IncrementAutoRetryCount.
+   * retries remaining for that category. Spent by AutoRetryTask.
    * Nil or missing key means zero budget (no auto-retry for that category).
    */
   auto_retry_budget?: Record<string, number>;
@@ -705,13 +754,21 @@ export interface TaskSearchResult {
    */
   routine_spawn_flow?: string;
   /**
-   * Review adversarial-verification fields. Set by tryAutoAdon / the
-   * manual /api/tasks/{id}/review trigger after a run completes.
-   * nil ReviewUnresolved means review has not run for this task.
-   * 0 means it ran and found no unresolved attacks (clean).
-   * >0 means open disputes remain; ReviewHeadline holds the claim text.
+   * ReviewOutcome is what the last review of the task's work came to; empty
+   * when none has ended since the work last changed.
+   */
+  review_outcome?: ReviewOutcome;
+  /**
+   * ReviewReason says why a review is not finished, in a sentence for the
+   * person who reads the task.
+   */
+  review_reason?: string;
+  /**
+   * ReviewUnresolved is the number of attacks that stand. It is absent unless
+   * the outcome is clean or attacks.
    */
   review_unresolved?: number;
+  /** ReviewHeadline is the claim of the most disputed attack that stands. */
   review_headline?: string;
   review_session_dir?: string;
   /** "title" | "prompt" | "tags" | "oversight" */

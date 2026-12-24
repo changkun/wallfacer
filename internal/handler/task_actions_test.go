@@ -218,6 +218,16 @@ func oneRoundReview(t *testing.T, a *api, critic func(ctx context.Context, cwd s
 	}
 }
 
+// criticPrompt lets see read the prompt of each critic round before it runs.
+func criticPrompt(see func(prompt string), next criticRound) criticRound {
+	return func(ctx context.Context, prompt string, id harness.ID, cwd string, limit time.Duration) (runner.CriticRoundResult, error) {
+		see(prompt)
+		return next(ctx, prompt, id, cwd, limit)
+	}
+}
+
+type criticRound = func(context.Context, string, harness.ID, string, time.Duration) (runner.CriticRoundResult, error)
+
 const (
 	noAttacks = "# Critic 1 - round 1 attacks\n\naspect: safety\n"
 	oneAttack = noAttacks + "\n## c1-1 [parser.go:3]\n\nclaim: The parser reads past the end of its input.\n\n" +
@@ -263,7 +273,7 @@ func TestTaskAction_ReviewStoresTheVerdict(t *testing.T) {
 	}
 }
 
-// A review that fails leaves no verdict, so that it can be asked for again, and
+// A review that fails leaves no verdict and can be asked for again, and
 // a second one is refused while the first still runs.
 func TestTaskAction_ReviewFailureAndSecondRequest(t *testing.T) {
 	repo := newRepo(t)
@@ -279,7 +289,7 @@ func TestTaskAction_ReviewFailureAndSecondRequest(t *testing.T) {
 	if got := a.task(t, id); got.ReviewUnresolved != nil || got.Status != store.TaskStatusWaiting {
 		t.Errorf("unresolved = %v in %s, want no verdict and a waiting task", got.ReviewUnresolved, got.Status)
 	}
-	if !a.hasEvent(t, id, store.EventTypeSystem, "Review: verification failed") || !a.hasEvent(t, id, store.EventTypeSystem, "no credits") {
+	if !a.hasEvent(t, id, store.EventTypeSystem, "Review: not finished") || !a.hasEvent(t, id, store.EventTypeSystem, "no credits") {
 		t.Error("the failure is not recorded with its cause")
 	}
 }

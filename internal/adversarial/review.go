@@ -69,12 +69,12 @@ func (v *ReviewVerifier) Verify(ctx context.Context, in VerifyInput) (*VerifyRes
 	}
 	proposer := NewSessionProposer(in.SessionID, in.Cwd)
 
-	// Critics run in a throwaway worktree at the task's HEAD, not in.Cwd (the
+	// Critics run in a throwaway copy of the work, not in in.Cwd (the
 	// real worktree). wallfacer's claude harness runs agents with
 	// --dangerously-skip-permissions, so a critic in the real tree could write
 	// to it and run tests that the commit pipeline would stage. Fail the run
 	// rather than fall back to the unsafe real-tree path.
-	criticCwd, cleanup, err := newCriticWorktree(in.Cwd)
+	criticCwd, cleanup, err := newCriticWorktree(ctx, in.Cwd)
 	if err != nil {
 		return nil, fmt.Errorf("review: create critic worktree: %w", err)
 	}
@@ -99,11 +99,23 @@ func (v *ReviewVerifier) Verify(ctx context.Context, in VerifyInput) (*VerifyRes
 		return nil, err
 	}
 	return &VerifyResult{
+		Stopped:    stopReason(sum.Termination),
 		Unresolved: sum.Unresolved,
 		Headline:   sum.Headline,
 		SessionDir: sum.SessionDir,
 		USD:        sum.USD,
 	}, nil
+}
+
+// stopReason returns why the engine ended the run early, or "" when the critics
+// had nothing more to say or the agreed rounds were over.
+func stopReason(termination string) StopReason {
+	switch termination {
+	case "steady-state", "max-turn":
+		return ""
+	default:
+		return StopReason(termination)
+	}
 }
 
 // buildTaskContext combines the task prompt and acceptance criteria into

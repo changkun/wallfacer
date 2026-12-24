@@ -68,6 +68,17 @@ type TurnUsageRecord struct {
 	SubAgent             SandboxActivity `json:"sub_agent,omitempty"`
 }
 
+// Usage returns what the turn spent.
+func (r TurnUsageRecord) Usage() TaskUsage {
+	return TaskUsage{
+		InputTokens:          r.InputTokens,
+		OutputTokens:         r.OutputTokens,
+		CacheReadInputTokens: r.CacheReadInputTokens,
+		CacheCreationTokens:  r.CacheCreationTokens,
+		CostUSD:              r.CostUSD,
+	}
+}
+
 // RefinementMessage is a single turn in a refinement chat session.
 // Kept for backward compatibility with older chat-based refinement sessions.
 type RefinementMessage struct {
@@ -386,7 +397,7 @@ type Task struct {
 	TruncatedTurns []int `json:"truncated_turns,omitempty"`
 
 	// AutoRetryBudget maps each FailureCategory to the number of automatic
-	// retries remaining for that category. Decremented by IncrementAutoRetryCount.
+	// retries remaining for that category. Spent by AutoRetryTask.
 	// Nil or missing key means zero budget (no auto-retry for that category).
 	AutoRetryBudget map[FailureCategory]int `json:"auto_retry_budget,omitempty"`
 
@@ -437,22 +448,37 @@ type Task struct {
 	// cycle).
 	RoutineSpawnFlow string `json:"routine_spawn_flow,omitempty"`
 
-	// Review adversarial-verification fields. Set by tryAutoAdon / the
-	// manual /api/tasks/{id}/review trigger after a run completes.
-	// nil ReviewUnresolved means review has not run for this task.
-	// 0 means it ran and found no unresolved attacks (clean).
-	// >0 means open disputes remain; ReviewHeadline holds the claim text.
-	ReviewUnresolved *int   `json:"review_unresolved,omitzero"`
+	// ReviewOutcome is what the last review of the task's work came to; empty
+	// when none has ended since the work last changed.
+	ReviewOutcome ReviewOutcome `json:"review_outcome,omitempty"`
+	// ReviewReason says why a review is not finished, in a sentence for the
+	// person who reads the task.
+	ReviewReason string `json:"review_reason,omitempty"`
+	// ReviewUnresolved is the number of attacks that stand. It is absent unless
+	// the outcome is clean or attacks.
+	ReviewUnresolved *int `json:"review_unresolved,omitzero"`
+	// ReviewHeadline is the claim of the most disputed attack that stands.
 	ReviewHeadline   string `json:"review_headline,omitempty"`
 	ReviewSessionDir string `json:"review_session_dir,omitempty"`
 }
+
+// ReviewOutcome is what a review of a task's work came to.
+type ReviewOutcome string
+
+const (
+	// ReviewClean means that the critics finished and nothing they raised
+	// stands. It is the only outcome that lets work be submitted.
+	ReviewClean ReviewOutcome = "clean"
+	// ReviewAttacks means that something the critics raised stands.
+	ReviewAttacks ReviewOutcome = "attacks"
+	// ReviewUnfinished means that the review ended before it could judge.
+	ReviewUnfinished ReviewOutcome = "unfinished"
+)
 
 // IsAutoRetryEligible reports whether task t is eligible for an automatic retry
 // given the failure category that caused it to fail. It returns false when:
 //   - the per-category budget in AutoRetryBudget is zero or missing
 //   - the total AutoRetryCount has reached constants.MaxAutoRetries
-//
-// This is the single authoritative check used by both the runner and handler.
 func IsAutoRetryEligible(t Task, category FailureCategory) bool {
 	return t.AutoRetryBudget[category] > 0 && t.AutoRetryCount < constants.MaxAutoRetries
 }
@@ -473,6 +499,22 @@ func (t *Task) EffectiveModel() string {
 // forever and are filtered out of autoimplement, archiving, and dep-graph walks.
 func (t *Task) IsRoutine() bool {
 	return t.Kind == TaskKindRoutine
+}
+
+// IsHarnessTest reports whether the task is the record of a harness test. Such
+// tests ran as archived tasks once; they are not work and appear in no count.
+func (t *Task) IsHarnessTest() bool {
+	return slices.Contains(t.Tags, "sandbox-test")
+}
+
+// Label names the task for a person: its title or, as long as it has none, the
+// first line of its prompt.
+func (t *Task) Label() string {
+	if t.Title != "" {
+		return t.Title
+	}
+	first, _, _ := strings.Cut(strings.TrimSpace(t.Prompt), "\n")
+	return strings.TrimSpace(first)
 }
 
 // cloneRefinementSessionSlice deep-copies a []RefinementSession, duplicating

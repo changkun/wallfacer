@@ -176,17 +176,12 @@ func (s *Store) StartRefinementJobIfIdle(_ context.Context, id uuid.UUID, job *R
 // The current prompt is pushed into PromptHistory before being replaced.
 // The CurrentRefinement job is cleared after applying.
 func (s *Store) ApplyRefinement(_ context.Context, id uuid.UUID, newPrompt string, session RefinementSession) error {
-	loweredPrompt := strings.ToLower(newPrompt)
 	return s.mutateTask(id, func(t *Task) error {
 		session.ResultPrompt = newPrompt
 		t.PromptHistory = append(t.PromptHistory, t.Prompt)
 		t.RefineSessions = append(t.RefineSessions, session)
 		t.Prompt = newPrompt
 		t.CurrentRefinement = nil
-		if entry, ok := s.searchIndex[id]; ok {
-			entry.prompt = loweredPrompt
-			s.searchIndex[id] = entry
-		}
 		return nil
 	})
 }
@@ -302,22 +297,6 @@ func buildSnippet(src string, idx, matchLen int) string {
 func (s *Store) MarkTurnTruncated(_ context.Context, taskID uuid.UUID, turn int) error {
 	return s.mutateTask(taskID, func(t *Task) error {
 		t.TruncatedTurns = append(t.TruncatedTurns, turn)
-		return nil
-	})
-}
-
-// IncrementAutoRetryCount records one auto-retry attempt for the given
-// FailureCategory: it increments AutoRetryCount and decrements the per-category
-// budget in AutoRetryBudget (flooring at zero).
-func (s *Store) IncrementAutoRetryCount(_ context.Context, id uuid.UUID, category FailureCategory) error {
-	return s.mutateTask(id, func(t *Task) error {
-		t.AutoRetryCount++
-		if t.AutoRetryBudget == nil {
-			t.AutoRetryBudget = make(map[FailureCategory]int)
-		}
-		if t.AutoRetryBudget[category] > 0 {
-			t.AutoRetryBudget[category]--
-		}
 		return nil
 	})
 }

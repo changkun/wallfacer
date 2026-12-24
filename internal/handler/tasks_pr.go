@@ -106,11 +106,14 @@ func (h *Handler) CreateTaskPR(w http.ResponseWriter, r *http.Request, id uuid.U
 	if !ok {
 		return
 	}
-	body, _ := httpjson.DecodeOptionalBody[struct {
+	body, ok := decodeOptionalBody[struct {
 		Title string `json:"title"`
 		Body  string `json:"body"`
 		Draft bool   `json:"draft"`
 	}](w, r)
+	if !ok {
+		return
+	}
 	title := strings.TrimSpace(body.Title)
 	if title == "" {
 		title = prTitleForTask(task)

@@ -9,12 +9,17 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json/v2"
+	"errors"
 	"net/http/httptest"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/coder/websocket"
+	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -173,11 +178,35 @@ func TestTerminalSession_SurvivesBrokenMessages(t *testing.T) {
 	must(t, c.conn.Write(c.ctx, websocket.MessageBinary, []byte("raw")))
 	must(t, c.conn.Write(c.ctx, websocket.MessageText, []byte("{")))
 	c.send(t, map[string]any{"type": "input", "data": "%%%"})
-	c.send(t, map[string]any{"type": "close_session", "session": "none"})
-	if got := c.next(t, "error").Data; got != "session not found: none" {
-		t.Errorf("error = %q", got)
+	for _, request := range []string{"close_session", "switch_session"} {
+		c.send(t, map[string]any{"type": request, "session": `no"ne`})
+		if got := c.next(t, "error").Data; got != `session not found: no"ne` {
+			t.Errorf("%s: error = %q", request, got)
+		}
 	}
 	c.run(t, "echo $((40+2))ok")
 	c.output(t, "42ok")
 	c.leave(t)
+}
+
+// A shell that has nothing to say ends when its window is closed.
+func TestTerminalSession_EndsWithItsWindow(t *testing.T) {
+	a := newAPI(t, t.TempDir())
+	c := openTerminal(t, a)
+	c.run(t, "echo pid=$$=")
+	var seen strings.Builder
+	pid := 0
+	for pid == 0 {
+		_, data, err := c.conn.Read(c.ctx)
+		must(t, err)
+		seen.Write(data)
+		if m := regexp.MustCompile(`pid=(\d+)=`).FindStringSubmatch(seen.String()); m != nil {
+			pid, err = strconv.Atoi(m[1])
+			must(t, err)
+		}
+	}
+	c.run(t, "PS1=; echo $((40+2))quiet; exec sleep 1000")
+	c.output(t, "42quiet")
+	must(t, c.conn.CloseNow())
+	waittest.For(t, waitLimit, func() bool { return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) })
 }

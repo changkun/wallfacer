@@ -152,7 +152,6 @@ type Handler struct {
 	autotest      atomic.Bool
 	autosubmit    atomic.Bool
 	autosync      atomic.Bool
-	autopush      atomic.Bool
 	reviewEnabled atomic.Bool
 
 	// verifier drives adversarial post-run verification (review). It is set
@@ -310,10 +309,6 @@ func NewHandler(s *store.Store, r runner.Interface, configDir string, workspaces
 	// Initialize the review verifier once; ReviewEnabled() is the runtime gate.
 	// Critics rotate the configured harnesses per fork for perspective diversity.
 	h.verifier = wadversarial.NewReviewVerifier(r, reviewCriticHarnessIDs...)
-	// Initialize auto-push from env config so the header toggle reflects the persisted state.
-	if envCfg, err := envconfig.Parse(r.EnvFile()); err == nil {
-		h.autopush.Store(envCfg.AutoPushEnabled)
-	}
 	// Populate the per-group concurrency override cache from disk.
 	h.reloadGroupLimits()
 	// Initialize handler state from the current workspace snapshot.
@@ -730,11 +725,12 @@ func (h *Handler) AutosyncEnabled() bool { return h.autosync.Load() }
 // SetAutosync enables or disables auto-sync (catch up) mode.
 func (h *Handler) SetAutosync(enabled bool) { h.autosync.Store(enabled) }
 
-// AutopushEnabled returns whether auto-push mode is active.
-func (h *Handler) AutopushEnabled() bool { return h.autopush.Load() }
-
-// SetAutopush enables or disables auto-push mode.
-func (h *Handler) SetAutopush(enabled bool) { h.autopush.Store(enabled) }
+// AutopushEnabled returns whether finished work is pushed. It is a setting and
+// not kept here: the runner reads it from the settings file at every commit.
+func (h *Handler) AutopushEnabled() bool {
+	cfg, err := envconfig.Parse(h.envFile)
+	return err == nil && cfg.AutoPushEnabled
+}
 
 // openWatcherBreaker opens the circuit breaker for a specific watcher.
 // It does NOT disable other watchers. Returns true if the breaker was

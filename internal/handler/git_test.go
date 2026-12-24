@@ -161,13 +161,12 @@ type diffResponse struct {
 }
 
 type gitWorkspaceConflictResponse struct {
-	Error         string `json:"error"`
-	Workspace     string `json:"workspace"`
-	BlockingTasks []struct {
-		ID     string `json:"id"`
-		Title  string `json:"title"`
-		Status string `json:"status"`
-	} `json:"blocking_tasks"`
+	Error struct {
+		Code    string `json:"code"`
+		Details struct {
+			BlockingTasks []gitBlockingTask `json:"blocking_tasks"`
+		} `json:"details"`
+	} `json:"error"`
 }
 
 func callTaskDiff(t *testing.T, h *Handler, taskID uuid.UUID) diffResponse {
@@ -578,8 +577,8 @@ func TestGitRebaseOnMain_RejectsWhenTasksInProgress(t *testing.T) {
 	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode conflict response: %v", err)
 	}
-	if len(resp.BlockingTasks) != 1 || resp.BlockingTasks[0].ID != task.ID.String() {
-		t.Fatalf("unexpected blocking tasks: %+v", resp.BlockingTasks)
+	if len(resp.Error.Details.BlockingTasks) != 1 || resp.Error.Details.BlockingTasks[0].ID != task.ID.String() {
+		t.Fatalf("unexpected blocking tasks: %+v", resp.Error.Details.BlockingTasks)
 	}
 }
 
@@ -638,11 +637,11 @@ func TestGitCheckout_BlocksWaitingTaskWithWorkspaceWorktree(t *testing.T) {
 	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode conflict response: %v", err)
 	}
-	if len(resp.BlockingTasks) != 1 {
-		t.Fatalf("expected 1 blocking task, got %+v", resp.BlockingTasks)
+	if len(resp.Error.Details.BlockingTasks) != 1 {
+		t.Fatalf("expected 1 blocking task, got %+v", resp.Error.Details.BlockingTasks)
 	}
-	if resp.BlockingTasks[0].Status != string(store.TaskStatusWaiting) {
-		t.Fatalf("expected waiting blocker, got %+v", resp.BlockingTasks[0])
+	if resp.Error.Details.BlockingTasks[0].Status != string(store.TaskStatusWaiting) {
+		t.Fatalf("expected waiting blocker, got %+v", resp.Error.Details.BlockingTasks[0])
 	}
 }
 
@@ -1393,33 +1392,34 @@ func fileManagerLauncher(t *testing.T) string {
 
 // TestOpenFolder_AllowedWorkspace verifies that OpenFolder hands a configured
 // workspace to the platform's file manager launcher. PATH holds a stand-in
-// launcher and nothing else, so the real one cannot run: against the real
-// one, every run of the suite opened a file manager window on the test's
-// temporary directory.
+// launcher and nothing else, so the real one cannot run.
 func TestOpenFolder_AllowedWorkspace(t *testing.T) {
-	dir := t.TempDir()
-	h := newStaticWorkspaceHandler(t, []string{dir})
+	launcher := fileManagerLauncher(t)
+	for _, field := range []string{"workspace", "path"} {
+		t.Run(field, func(t *testing.T) {
+			dir := t.TempDir()
+			h := newStaticWorkspaceHandler(t, []string{dir})
+			bin := t.TempDir()
+			marker := filepath.Join(bin, "called")
+			script := "#!/bin/sh\necho \"$1\" > \"" + marker + "\"\n"
+			if err := os.WriteFile(filepath.Join(bin, launcher), []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", bin)
 
-	bin := t.TempDir()
-	marker := filepath.Join(bin, "called")
-	script := "#!/bin/sh\necho \"$1\" > \"" + marker + "\"\n"
-	if err := os.WriteFile(filepath.Join(bin, fileManagerLauncher(t)), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/open-folder", strings.NewReader(jsonObj("path", dir)))
-	w := httptest.NewRecorder()
-	h.OpenFolder(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200 for a configured workspace: %s", w.Code, w.Body.String())
-	}
-	got, err := os.ReadFile(marker)
-	if err != nil {
-		t.Fatalf("the launcher did not run: %v", err)
-	}
-	if strings.TrimSpace(string(got)) != dir {
-		t.Errorf("the launcher got %q, want the workspace %q", strings.TrimSpace(string(got)), dir)
+			w := httptest.NewRecorder()
+			h.OpenFolder(w, httptest.NewRequest(http.MethodPost, "/api/git/open-folder", strings.NewReader(jsonObj(field, dir))))
+			if w.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200 for a configured workspace: %s", w.Code, w.Body.String())
+			}
+			got, err := os.ReadFile(marker)
+			if err != nil {
+				t.Fatalf("the launcher did not run: %v", err)
+			}
+			if strings.TrimSpace(string(got)) != dir {
+				t.Errorf("the launcher got %q, want the workspace %q", strings.TrimSpace(string(got)), dir)
+			}
+		})
 	}
 }
 
