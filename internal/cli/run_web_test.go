@@ -18,6 +18,7 @@ import (
 
 	"golang.org/x/oauth2"
 
+	"latere.ai/x/pkg/httpjson"
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -140,6 +141,55 @@ func TestCommand_ForcedSignInReturnsToThePage(t *testing.T) {
 			t.Errorf("signing in from %s ends at %q, want %q", tt.page, got, tt.want)
 		}
 	}
+}
+
+// TestCommand_UnknownAPIAddress holds that an address under /api/ that a server
+// does not know is a failure a client can read, on either server and with or
+// without a sign-in, and never the page.
+func TestCommand_UnknownAPIAddress(t *testing.T) {
+	tests := []struct {
+		name       string
+		start      func(t *testing.T) *liveServer
+		known      string // an address that takes no DELETE
+		knownAllow string
+	}{
+		{"run", func(t *testing.T) *liveServer {
+			ownSignIn(t)
+			return startRun(t, t.TempDir(), testDocsFS())
+		}, "/api/config", "GET, HEAD, PUT"},
+		{"web", func(t *testing.T) *liveServer { return startWeb(t, newIdentityService(t), "wallfacer") }, "/api/me", "GET, HEAD"},
+		{"web without a sign-in", func(t *testing.T) *liveServer {
+			for _, k := range []string{"AUTH_CLIENT_ID", "WALLFACERD_ADDR", "WALLFACER_DATABASE_URL"} {
+				t.Setenv(k, "")
+			}
+			s := startCommand(t, func(addr string) { RunWeb([]string{"-addr", addr}, stubVueFS(t)) })
+			s.fails(t, http.MethodGet, "/api/me", http.StatusNotFound, "unknown_endpoint")
+			return s
+		}, "/api/coordination/ws", "GET, HEAD"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := tt.start(t)
+			s.fails(t, http.MethodGet, "/api/nope", http.StatusNotFound, "unknown_endpoint")
+			s.fails(t, http.MethodPost, "/api/nope/deeper", http.StatusNotFound, "unknown_endpoint")
+			resp := s.fails(t, http.MethodDelete, tt.known, http.StatusMethodNotAllowed, "method_not_allowed")
+			if got := resp.Header.Get("Allow"); got != tt.knownAllow {
+				t.Errorf("DELETE %s: Allow = %q, want %q", tt.known, got, tt.knownAllow)
+			}
+		})
+	}
+}
+
+// fails sends a request that must fail with the status and the code, and
+// returns the answer.
+func (s *liveServer) fails(t *testing.T, method, path string, status int, code string) *http.Response {
+	t.Helper()
+	resp, body := s.do(t, method, path, "")
+	var failure httpjson.ErrorEnvelope
+	if err := json.Unmarshal([]byte(body), &failure, jsonopt.Read); err != nil || resp.StatusCode != status || failure.Error.Code != code || failure.Error.Message == "" {
+		t.Errorf("%s %s = %d %q, want %d with the code %s", method, path, resp.StatusCode, body, status, code)
+	}
+	return resp
 }
 
 // withCookies gets path as a browser holding cookies. They are sent by hand

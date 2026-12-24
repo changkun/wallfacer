@@ -813,6 +813,7 @@ func docAssetContentType(p string) string {
 func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData, docsFS, vueDist fs.FS, cloudMode bool) *http.ServeMux {
 	mux := http.NewServeMux()
 
+	handler.MountUnknownAPI(mux)
 	if vueDist != nil {
 		if err := webserver.Mount(mux, vueDist, consolePage(indexData.ServerAPIKey, cloudMode)); err != nil {
 			logger.Main.Warn("the console is not served; run 'cd frontend && bun run build'", "error", err)

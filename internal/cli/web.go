@@ -22,6 +22,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/coordinator"
+	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/webserver"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -121,6 +122,7 @@ func runWeb(args []string, frontendFS fs.FS) error {
 		slog.Info("auth: disabled (no AUTH_CLIENT_ID)")
 	}
 
+	handler.MountUnknownAPI(mux)
 	if err := webserver.Mount(mux, frontendFS, webserver.PlainPage); err != nil {
 		slog.Warn("the frontend is not served", "error", err)
 	}
