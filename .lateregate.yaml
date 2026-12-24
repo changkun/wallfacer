@@ -47,14 +47,6 @@ golangci:
         - revive
 
 waive:
-  lint:
-    reason: >-
-      the shared config holds linters this tree never ran: contextcheck (62
-      findings), errorlint (20), nilerr (15), noctx (10), errchkjson (7),
-      revive (6), errcheck (4), bodyclose, copyloopvar and govet (1 each);
-      each is a code change in handler, runner or coordinator rather than a
-      rule to turn off, and the goimports grouping it also wanted is applied
-    until: 2026-10-31
   race:
     reason: >-
       TestConcurrentCompleteTaskSameRepo in internal/runner drives two real
