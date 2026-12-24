@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -408,13 +409,8 @@ func (s *Store) UpdateTaskSandbox(_ context.Context, id uuid.UUID, sb harness.ID
 // UpdateTaskModelOverride replaces the task's per-task model pin;
 // empty string clears it.
 func (s *Store) UpdateTaskModelOverride(_ context.Context, id uuid.UUID, model string) error {
-	model = strings.TrimSpace(model)
 	return s.mutateTask(id, func(t *Task) error {
-		if model == "" {
-			t.ModelOverride = nil
-		} else {
-			t.ModelOverride = &model
-		}
+		t.ModelOverride = modelOverride(model)
 		return nil
 	})
 }
@@ -595,6 +591,70 @@ func (s *Store) UpdateRoutineEnabled(_ context.Context, id uuid.UUID, enabled bo
 		}
 		return nil
 	})
+}
+
+// RoutineEdit is a change to what a routine tells the tasks it makes. A nil
+// field stays as it is.
+type RoutineEdit struct {
+	Title              *string
+	Prompt             *string
+	Criteria           *string
+	Timeout            *int
+	Model              *string
+	Sandbox            *harness.ID
+	SandboxByActivity  *map[SandboxActivity]harness.ID
+	MaxCostUSD         *float64
+	MaxInputTokens     *int
+	CustomPassPatterns []string
+	CustomFailPatterns []string
+}
+
+// EditRoutine makes all the changes of e or, when they cannot be saved, none.
+func (s *Store) EditRoutine(_ context.Context, id uuid.UUID, e RoutineEdit) error {
+	return s.mutateTask(id, func(t *Task) error {
+		if !t.IsRoutine() {
+			return fmt.Errorf("task %s is not a routine", id)
+		}
+		set(&t.Title, e.Title)
+		set(&t.Prompt, e.Prompt)
+		set(&t.Criteria, e.Criteria)
+		set(&t.MaxCostUSD, e.MaxCostUSD)
+		set(&t.MaxInputTokens, e.MaxInputTokens)
+		if e.Timeout != nil {
+			t.Timeout = clampTimeout(*e.Timeout)
+		}
+		if e.Model != nil {
+			t.ModelOverride = modelOverride(*e.Model)
+		}
+		if e.Sandbox != nil {
+			t.Sandbox = harness.NormalizeID(string(*e.Sandbox))
+		}
+		if e.SandboxByActivity != nil {
+			t.SandboxByActivity = normalizeSandboxByActivity(*e.SandboxByActivity)
+		}
+		if e.CustomPassPatterns != nil {
+			t.CustomPassPatterns = slices.Clone(e.CustomPassPatterns)
+		}
+		if e.CustomFailPatterns != nil {
+			t.CustomFailPatterns = slices.Clone(e.CustomFailPatterns)
+		}
+		return nil
+	})
+}
+
+func set[T any](field, to *T) {
+	if to != nil {
+		*field = *to
+	}
+}
+
+// modelOverride is the stored form of a model that was asked for; nil means
+// the default.
+func modelOverride(model string) *string {
+	if model = strings.TrimSpace(model); model == "" {
+		return nil
+	}
+	return &model
 }
 
 // UpdateRoutineNextRun records the engine's computed next-fire time. nil

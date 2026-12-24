@@ -134,6 +134,9 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 			_, _, err := s.UpdateTaskPromptDirect(ctx, id, text)
 			return err
 		}},
+		{name: "EditRoutine", routine: true, update: func(s *store.Store, id uuid.UUID) error {
+			return s.EditRoutine(ctx, id, store.RoutineEdit{Title: &text, Prompt: &text, MaxCostUSD: &cost})
+		}},
 		{name: "UpdateRoutineSchedule", routine: true, update: func(s *store.Store, id uuid.UUID) error {
 			return s.UpdateRoutineSchedule(ctx, id, number)
 		}},

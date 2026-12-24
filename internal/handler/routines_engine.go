@@ -255,16 +255,22 @@ func (h *Handler) fireRoutine(ctx context.Context, routineID uuid.UUID) {
 		logger.Handler.Warn("routine: record last-fired", "routine", routineID, "error", err)
 	}
 
-	prompt := h.buildRoutineInstancePrompt(*routineTask)
-	tags := append(slices.Clone(routineTask.Tags), "spawned-by:"+routineID.String())
-	spawnFlow := flowRegistry().ResolveRoutineFlow(routineTask)
-
+	prompt := routineTask.Prompt
 	instance, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt:  prompt,
-		Kind:    routineTask.RoutineSpawnKind,
-		FlowID:  spawnFlow,
-		Tags:    tags,
-		Timeout: routineTask.Timeout,
+		Title:              routineTask.Title,
+		Prompt:             prompt,
+		Criteria:           routineTask.Criteria,
+		Kind:               routineTask.RoutineSpawnKind,
+		FlowID:             h.flowsRegistry().ResolveRoutineFlow(routineTask),
+		Tags:               append(slices.Clone(routineTask.Tags), "spawned-by:"+routineID.String()),
+		Timeout:            routineTask.Timeout,
+		ModelOverride:      value(routineTask.ModelOverride),
+		Sandbox:            routineTask.Sandbox,
+		SandboxByActivity:  routineTask.SandboxByActivity,
+		MaxCostUSD:         routineTask.MaxCostUSD,
+		MaxInputTokens:     routineTask.MaxInputTokens,
+		CustomPassPatterns: routineTask.CustomPassPatterns,
+		CustomFailPatterns: routineTask.CustomFailPatterns,
 	})
 	if err != nil {
 		logger.Handler.Warn("routine: create instance", "routine", routineID, "error", err)
@@ -287,10 +293,4 @@ func (h *Handler) fireRoutine(ctx context.Context, routineID uuid.UUID) {
 
 	h.runner.RunBackground(instance.ID, prompt, "", false)
 	logger.Handler.Info("routine: fired", "routine", routineID, "instance", instance.ID)
-}
-
-// buildRoutineInstancePrompt decides what prompt the spawned instance
-// runs with: the routine card's own prompt verbatim.
-func (h *Handler) buildRoutineInstancePrompt(routineTask store.Task) string {
-	return routineTask.Prompt
 }

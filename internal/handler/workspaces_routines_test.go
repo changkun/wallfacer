@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/wait/waittest"
 
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -284,12 +285,48 @@ func TestRoutineRequest_RunNow(t *testing.T) {
 	}
 }
 
+// A routine keeps what it was created with and gives it to its tasks.
+func TestRoutineRequest_SettingsReachTheTasks(t *testing.T) {
+	a := newAPI(t)
+	const settings = `"title":"Links","criteria":"none is broken","model":"opus","sandbox":"claude",` +
+		`"max_cost_usd":3,"max_input_tokens":2000,"timeout":15`
+	rec := a.do(http.MethodPost, "/api/routines", `{"prompt":"check links","interval_minutes":30,"flow":"x",`+settings+`}`)
+	wantReply(t, rec, http.StatusBadRequest, `"invalid_body"`)
+	rec = a.do(http.MethodPost, "/api/routines", `{"prompt":"check links","interval_minutes":30,`+settings+`}`)
+	wantReply(t, rec, http.StatusCreated, "")
+	id := decode[routineReply](t, rec).ID
+	list := a.do(http.MethodGet, "/api/routines", "").Body.String()
+	for field := range strings.SplitSeq(settings, ",") {
+		if !strings.Contains(rec.Body.String(), field) || !strings.Contains(list, field) {
+			t.Errorf("%s is missing in the answers:\n%s\n%s", field, rec.Body.String(), list)
+		}
+	}
+
+	wantReply(t, a.do(http.MethodPost, "/api/routines/"+id+"/trigger", ""), http.StatusAccepted, "")
+	waittest.For(t, waitLimit, func() bool { return a.r.started() == 1 })
+	a.settle(t)
+	tasks, err := a.s.ListTasksByStatus(t.Context(), store.TaskStatusInProgress)
+	must(t, err)
+	got := tasks[0]
+	if got.Title != "Links" || got.Criteria != "none is broken" || got.ModelOverride == nil || *got.ModelOverride != "opus" ||
+		got.Sandbox != harness.Claude || got.MaxCostUSD != 3 || got.MaxInputTokens != 2000 || got.Timeout != 15 {
+		t.Errorf("the task is %+v, want the settings of the routine", got)
+	}
+
+	for _, body := range []string{`"timeout":-5`, `"max_cost_usd":-1`, `"sandbox":"none"`} {
+		wantReply(t, a.do(http.MethodPost, "/api/routines", `{"prompt":"x","interval_minutes":30,`+body+`}`),
+			http.StatusUnprocessableEntity, `"task_`)
+	}
+}
+
 func TestRoutineRequest_Refusals(t *testing.T) {
 	a := newAPI(t)
 	ordinary := a.seed(t, store.TaskStatusBacklog, "").String()
-	wantReply(t, a.do(http.MethodPost, "/api/routines/"+ordinary+"/trigger", ""), http.StatusUnprocessableEntity, "task is not a routine")
+	wantReply(t, a.do(http.MethodPost, "/api/routines/"+ordinary+"/trigger", ""), http.StatusUnprocessableEntity, `"routine_expected"`)
 	wantReply(t, a.do(http.MethodPost, "/api/routines", `{`), http.StatusBadRequest, "")
-	wantReply(t, a.do(http.MethodPatch, "/api/routines/"+ordinary+"/schedule", `{`), http.StatusBadRequest, "")
+	rec := a.do(http.MethodPost, "/api/routines", `{"prompt":"x","interval_minutes":30}`)
+	wantReply(t, rec, http.StatusCreated, "")
+	wantReply(t, a.do(http.MethodPatch, "/api/routines/"+decode[routineReply](t, rec).ID+"/schedule", `{`), http.StatusBadRequest, `"invalid_body"`)
 	wantReply(t, a.do(http.MethodPatch, "/api/routines/none/schedule", `{}`), http.StatusBadRequest, "")
 	wantReply(t, a.do(http.MethodPost, "/api/routines/none/trigger", ""), http.StatusBadRequest, "")
 }
@@ -305,9 +342,9 @@ func TestRoutineRequest_StoreFailures(t *testing.T) {
 		if method == http.MethodPost {
 			body = `{"prompt":"x","interval_minutes":45}`
 		}
-		wantReply(t, a.do(method, path, body), http.StatusInternalServerError, errDiskFull.Error())
+		wantReply(t, a.do(method, path, body), http.StatusInternalServerError, `"routine_not_saved"`)
 	}
-	wantReply(t, a.do(http.MethodPatch, schedule, `{"enabled":false}`), http.StatusInternalServerError, errDiskFull.Error())
+	wantReply(t, a.do(http.MethodPatch, schedule, `{"enabled":false}`), http.StatusInternalServerError, `"routine_not_saved"`)
 }
 
 // The scheduler follows the workspace that is opened: a routine added there

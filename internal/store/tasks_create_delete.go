@@ -195,10 +195,7 @@ func newTask(opts TaskCreateOptions) *Task {
 		task.ScheduledAt = &ts
 	}
 
-	// ModelOverride: nil when empty so omitempty keeps JSON clean.
-	if model := strings.TrimSpace(opts.ModelOverride); model != "" {
-		task.ModelOverride = &model
-	}
+	task.ModelOverride = modelOverride(opts.ModelOverride)
 
 	// CustomPassPatterns / CustomFailPatterns: deep-copy.
 	if len(opts.CustomPassPatterns) > 0 {

@@ -35,7 +35,8 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `POST /api/workspaces/{id}/activate` | Switch the scoped task board to this workspace |
 | **Routines** | |
 | `GET /api/routines` | List routine cards with their schedules and next-run times |
-| `POST /api/routines` | Create a routine card that spawns instance tasks on a fixed interval |
+| `POST /api/routines` | Create a routine: prompt, interval, flow and tags, and what its tasks are given (`title`, `criteria`, `model`, `sandbox`, `timeout`, `max_cost_usd`, `max_input_tokens`) |
+| `PATCH /api/routines/{id}` | Change the prompt or what the tasks are given; fields that are left out stay as they are |
 | `PATCH /api/routines/{id}/schedule` | Update a routine's interval or enabled flag; unset fields left unchanged |
 | `POST /api/routines/{id}/trigger` | Fire a routine immediately, bypassing the schedule; the scheduled cycle continues |
 | **Agents** (sub-agent catalog) | |
