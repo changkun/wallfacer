@@ -114,6 +114,7 @@
   --accent-line: rgba(196, 90, 51, 0.28);
   --accent-ring: rgba(196, 90, 51, 0.3);
   --accent-gradient: linear-gradient(135deg, #d97757 0%, #c4623f 60%, #a84e2e 100%);
+  --topos-gradient: linear-gradient(135deg, #55707a 0%, #6f8a56 58%, #a07045 100%);
 
   /* Semantic ramp. Muted rather than saturated: five states appear together
      on one board and must rank themselves rather than compete. These also

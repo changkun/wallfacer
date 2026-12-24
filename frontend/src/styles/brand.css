@@ -1,0 +1,21 @@
+/* The wordmark of a Latere product: Instrument Serif italic in the product's
+   gradient. latere-ui sets it with !important in styles that only the website
+   loads, so it stands here whole, and [data-theme] lets it win where both are
+   present. */
+[data-theme] .wallfacer-brand,
+[data-theme] .topos-brand {
+  font-family: var(--font-serif) !important;
+  font-style: italic !important;
+  font-weight: 400 !important;
+  letter-spacing: 0;
+  padding-right: 0.15em;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+[data-theme] .wallfacer-brand {
+  background-image: var(--accent-gradient) !important;
+}
+[data-theme] .topos-brand {
+  background-image: var(--topos-gradient);
+}

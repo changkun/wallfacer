@@ -1,0 +1,8 @@
+/* The look of the website. It is loaded with the website's pages only: its rules
+   for plain elements (body, headings, links) would change the console. */
+@import './shell.css';
+@import './navbar-auth.css';
+@import './buttons-hero.css';
+@import './content.css';
+@import './pricing-download.css';
+@import './responsive-motion.css';

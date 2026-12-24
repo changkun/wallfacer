@@ -1,0 +1,103 @@
+/* ===== Page Shell (sticky footer) ===== */
+.page-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+:where(.page-shell) .page-content {
+  flex: 1;
+}
+
+/* ===== Base ===== */
+html:has(.page-shell) {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+}
+
+.page-shell {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+}
+
+:where(.page-shell) a {
+  color: var(--accent);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+:where(.page-shell) a:hover {
+  color: var(--accent-hover);
+}
+
+/* ===== Typography ===== */
+:where(.page-shell) h1,
+:where(.page-shell) h2,
+:where(.page-shell) h3,
+:where(.page-shell) h4 {
+  font-family: 'Inter', sans-serif;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--text);
+  letter-spacing: -0.025em;
+}
+
+:where(.page-shell) h1 {
+  font-size: 2.5rem;
+}
+
+:where(.page-shell) h2 {
+  font-size: 1.5rem;
+}
+
+:where(.page-shell) h3 {
+  font-size: 1.15rem;
+}
+
+:where(.page-shell) h1 em,
+:where(.page-shell) h2 em {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+}
+
+/* ===== Layout ===== */
+:where(.page-shell) .section {
+  padding: 48px 0;
+  position: relative;
+}
+
+:where(.page-shell) .section + .section::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(400px, 60%);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border-strong), transparent);
+}
+
+:where(.page-shell) .section-container {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+
+:where(.page-shell) .section-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  color: var(--accent);
+  margin-bottom: 12px;
+  text-align: center;
+  font-family: ui-monospace, 'SF Mono', 'Fira Code', Menlo, monospace;
+}

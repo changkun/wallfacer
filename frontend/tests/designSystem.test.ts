@@ -178,7 +178,7 @@ describe('primitives.css defines the shared classes', () => {
 
   // Color and geometry come from tokens in every stylesheet and component.
   // The files that define them, and the public site's own pages, are apart.
-  const EXEMPT = /^src\/(styles\/(tokens|palettes)\.css|styles\/app\/|site\/)/;
+  const EXEMPT = /^src\/(styles\/(tokens|palettes)\.css|site\/)/;
   const styled = [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')].map(rel);
   it.each(styled.filter((f) => !EXEMPT.test(f)))('%s uses tokens only', (file) => {
     const whole = read(file);
@@ -186,6 +186,14 @@ describe('primitives.css defines the shared classes', () => {
     expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     // 50% is a circle and 0 removes a radius; neither is a rung on the ladder.
     expect(src.replace(/border-radius:\s*(50%|0)(?=[;\s])/g, '')).not.toMatch(/border-radius:\s*\d/);
+  });
+
+  // One stylesheet of the website changes every heading and button of the
+  // console as soon as both are loaded, unless its rules stay inside its pages.
+  it.each(walk(resolve(root, 'src/site/styles'), '.css').map(rel))('%s reaches the website only', (file) => {
+    const css = read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes [^{]*\{(?:[^{}]*\{[^}]*\})*\s*\}/g, '');
+    const selectors = [...css.matchAll(/([^{};]+)\{/g)].map((m) => m[1].trim()).filter((s) => !s.startsWith('@'));
+    for (const selector of selectors.flatMap((s) => s.split(',\n'))) expect(selector).toContain('.page-shell');
   });
 
   it('the file editor reads the console theme, not a bundled palette', () => {
