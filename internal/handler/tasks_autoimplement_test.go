@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -699,14 +700,14 @@ func TestAutoTester_SettleDelayDefersTrigger(t *testing.T) {
 	// Send wake signals repeatedly so at least one arrives after the
 	// goroutine has subscribed. On fast machines the first signal lands;
 	// on slow CI the retry ensures delivery without a fragile sleep.
-	wakeCount := 0
-	go func() {
+	var wakes sync.WaitGroup
+	wakes.Go(func() {
 		for i := range 20 {
 			time.Sleep(25 * time.Millisecond)
 			_ = h.store.UpdateTaskTitle(ctx, task.ID, fmt.Sprintf("trigger wake %d", i))
-			wakeCount++
 		}
-	}()
+	})
+	t.Cleanup(wakes.Wait) // the writes end before the store directory is removed
 
 	// During the settle delay (300ms) the task should remain in waiting
 	// even after the first wake signal.
@@ -769,12 +770,14 @@ func TestAutoSubmitter_SettleDelayDefersTrigger(t *testing.T) {
 
 	// Send wake signals repeatedly so at least one arrives after the
 	// goroutine has subscribed (avoids race on slow CI).
-	go func() {
+	var wakes sync.WaitGroup
+	wakes.Go(func() {
 		for i := range 20 {
 			time.Sleep(25 * time.Millisecond)
 			_ = h.store.UpdateTaskTitle(ctx, task.ID, fmt.Sprintf("trigger wake %d", i))
 		}
-	}()
+	})
+	t.Cleanup(wakes.Wait) // the writes end before the store directory is removed
 
 	// During the settle delay the task must remain in waiting.
 	time.Sleep(50 * time.Millisecond)

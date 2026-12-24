@@ -28,11 +28,17 @@ const routineReconcileSettle = 250 * time.Millisecond
 func (h *Handler) StartRoutineEngine(ctx context.Context) {
 	h.routineMu.Lock()
 	if h.routineEngine == nil {
-		h.routineEngine = routine.NewEngine(ctx, nil, h.fireRoutine)
+		h.routineEngine = routine.NewEngine(ctx, nil, func(ctx context.Context, id uuid.UUID) {
+			// The engine fires in a goroutine of its own.
+			if h.background.Add("routine") {
+				defer h.background.Done("routine")
+				h.fireRoutine(ctx, id)
+			}
+		})
 	}
 	h.routineMu.Unlock()
 
-	watcher.Start(ctx, watcher.Config{
+	h.startWatcher(ctx, "routine-reconcile", watcher.Config{
 		// A resubscribing wake source follows the active workspace group
 		// across switches. Using h.store here would pin the watcher to
 		// the initial store forever — archives/deletes in later groups

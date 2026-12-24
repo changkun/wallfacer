@@ -94,7 +94,7 @@ var promoteMu sync.Mutex
 // precise one-shot timer for the soonest scheduled task so promotion happens
 // within milliseconds of the due time rather than waiting up to 60 seconds.
 func (h *Handler) StartAutoPromoter(ctx context.Context) {
-	watcher.Start(ctx, watcher.Config{
+	h.startWatcher(ctx, "auto-promote", watcher.Config{
 		Wake:     h.newResubscribingWakeSource(),
 		Interval: constants.AutoPromoteInterval,
 		Action:   h.tryAutoPromote,
@@ -129,7 +129,7 @@ func (h *Handler) ensureScheduledPromoteTrigger(ctx context.Context, due time.Ti
 		}
 	}
 	h.scheduledPromoteTimer = time.AfterFunc(delay, func() {
-		h.tryAutoPromote(ctx)
+		h.goBackground("scheduled-promote", func() { h.tryAutoPromote(ctx) })
 	})
 }
 
@@ -154,7 +154,7 @@ func (h *Handler) StartAutoRetrier(ctx context.Context) {
 			}
 		})
 	}
-	watcher.Start(ctx, watcher.Config{
+	h.startWatcher(ctx, "auto-retry", watcher.Config{
 		Wake:   h.newResubscribingWakeSource(),
 		Init:   retryAll,
 		Action: retryAll,
@@ -519,7 +519,7 @@ func (h *Handler) tryAutoRetry(ctx context.Context, s *store.Store, task store.T
 // checks all waiting tasks and automatically syncs any whose worktrees have
 // fallen behind the default branch.
 func (h *Handler) StartWaitingSyncWatcher(ctx context.Context) {
-	watcher.Start(ctx, watcher.Config{
+	h.startWatcher(ctx, "waiting-sync", watcher.Config{
 		Interval: constants.WaitingSyncInterval,
 		Action:   h.checkAndSyncWaitingTasks,
 	})
@@ -662,7 +662,7 @@ func (h *Handler) checkAndSyncWaitingTasks(ctx context.Context) {
 // triggers the test agent for waiting tasks that are untested and not behind
 // the default branch tip.
 func (h *Handler) StartAutoTester(ctx context.Context) {
-	watcher.Start(ctx, watcher.Config{
+	h.startWatcher(ctx, "auto-test", watcher.Config{
 		Wake:        h.newResubscribingWakeSource(),
 		Interval:    constants.AutoTestInterval,
 		SettleDelay: constants.WatcherSettleDelay,
@@ -846,7 +846,7 @@ func (h *Handler) tryAutoTest(ctx context.Context) {
 // moves waiting tasks to done when they are verified (LastTestResult == "pass"),
 // not behind the default branch tip, and have no unresolved worktree conflicts.
 func (h *Handler) StartAutoSubmitter(ctx context.Context) {
-	watcher.Start(ctx, watcher.Config{
+	h.startWatcher(ctx, "auto-submit", watcher.Config{
 		Wake:        h.newResubscribingWakeSource(),
 		Interval:    constants.AutoSubmitInterval,
 		SettleDelay: constants.WatcherSettleDelay,
@@ -1080,7 +1080,7 @@ func (h *Handler) submitAutoSubmitCandidate(ctx context.Context, c autoSubmitCan
 // each tick so review verification runs automatically for waiting tasks when the
 // toggle is enabled.
 func (h *Handler) StartAutoReview(ctx context.Context) {
-	watcher.Start(ctx, watcher.Config{
+	h.startWatcher(ctx, "auto-review", watcher.Config{
 		Wake:        h.newResubscribingWakeSource(),
 		Interval:    constants.AutoTestInterval, // same cadence as the auto-tester
 		SettleDelay: constants.WatcherSettleDelay,
@@ -1169,13 +1169,13 @@ func (h *Handler) tryAutoReview(ctx context.Context) {
 		if !h.beginReview(c.task.ID) {
 			continue
 		}
-		go func() {
+		h.goBackground("review", func() {
 			defer h.endReview(c.task.ID)
 			if err := h.runReview(ctx, c.store, c.task); err != nil {
 				logger.Handler.Warn("review: verification run failed",
 					"task", c.task.ID, "error", err)
 			}
-		}()
+		})
 	}
 }
 

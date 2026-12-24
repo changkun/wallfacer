@@ -81,7 +81,7 @@ func TestIncAutoimplementPhase2Miss_WithRegistry(t *testing.T) {
 	t.Cleanup(r.WaitBackground)
 	t.Cleanup(r.Shutdown)
 
-	h := NewHandler(s, r, t.TempDir(), nil, reg)
+	h := newHandler(t, s, r, t.TempDir(), nil, reg)
 	// Should not panic and should increment the counter.
 	h.incAutoimplementPhase2Miss("auto-promote")
 }

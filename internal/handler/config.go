@@ -361,11 +361,11 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		h.reloadGroupLimits()
 	}
-	applyBoolToggle(req.Autoimplement, h.SetAutoimplement, h.AutoimplementEnabled, h.tryAutoPromote)
-	applyBoolToggle(req.Autotest, h.SetAutotest, h.AutotestEnabled, h.tryAutoTest)
-	applyBoolToggle(req.Autosubmit, h.SetAutosubmit, h.AutosubmitEnabled, h.tryAutoSubmit)
-	applyBoolToggle(req.Autosync, h.SetAutosync, h.AutosyncEnabled, h.checkAndSyncWaitingTasks)
-	applyBoolToggle(req.Review, h.SetReview, h.ReviewEnabled, h.tryAutoReview)
+	h.applyBoolToggle(req.Autoimplement, h.SetAutoimplement, h.AutoimplementEnabled, h.tryAutoPromote)
+	h.applyBoolToggle(req.Autotest, h.SetAutotest, h.AutotestEnabled, h.tryAutoTest)
+	h.applyBoolToggle(req.Autosubmit, h.SetAutosubmit, h.AutosubmitEnabled, h.tryAutoSubmit)
+	h.applyBoolToggle(req.Autosync, h.SetAutosync, h.AutosyncEnabled, h.checkAndSyncWaitingTasks)
+	h.applyBoolToggle(req.Review, h.SetReview, h.ReviewEnabled, h.tryAutoReview)
 	// Persist any toggle changes to the viewed group so switching away
 	// and back does not reset the user's automation choices, and a
 	// different group on this server stays manual unless the user turns
@@ -408,12 +408,12 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 // caller.
 //
 //nolint:contextcheck // the background pass outlives the request that enabled it
-func applyBoolToggle(reqVal *bool, set func(bool), enabled func() bool, onEnable func(context.Context)) {
+func (h *Handler) applyBoolToggle(reqVal *bool, set func(bool), enabled func() bool, onEnable func(context.Context)) {
 	if reqVal == nil {
 		return
 	}
 	set(*reqVal)
 	if enabled() {
-		go onEnable(context.Background())
+		h.goBackground("automation-enabled", func() { onEnable(context.Background()) })
 	}
 }

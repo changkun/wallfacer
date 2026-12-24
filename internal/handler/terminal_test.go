@@ -66,7 +66,7 @@ func newTerminalTestServer(t *testing.T, apiKey string, terminalEnabled bool) (*
 	t.Cleanup(r.WaitBackground)
 	t.Cleanup(r.Shutdown)
 
-	h := NewHandler(s, r, t.TempDir(), []string{ws}, nil)
+	h := newHandler(t, s, r, t.TempDir(), []string{ws}, nil)
 
 	mux := http.NewServeMux()
 	var handler http.Handler = http.HandlerFunc(h.HandleTerminalWS)

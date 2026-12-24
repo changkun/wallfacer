@@ -48,7 +48,7 @@ func newAuthTestServer(t *testing.T) *httptest.Server {
 	t.Cleanup(r.WaitBackground)
 	t.Cleanup(r.Shutdown)
 
-	h := NewHandler(s, r, t.TempDir(), []string{ws}, nil)
+	h := newHandler(t, s, r, t.TempDir(), []string{ws}, nil)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/auth/{provider}/start", h.StartOAuth)

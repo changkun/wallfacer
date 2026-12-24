@@ -129,7 +129,7 @@ func newTestHandlerWithWorkspaces(t *testing.T) (*Handler, string) {
 		Workspaces: []string{ws},
 	})
 	t.Cleanup(r.WaitBackground)
-	h := NewHandler(s, r, configDir, []string{ws}, nil)
+	h := newHandler(t, s, r, configDir, []string{ws}, nil)
 	return h, ws
 }
 
@@ -1336,7 +1336,7 @@ func newTestHandlerWithWorkspacesFromRepo(t *testing.T, repo string) (*Handler, 
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{Workspaces: []string{repo}})
 	t.Cleanup(r.WaitBackground)
-	return NewHandler(s, r, configDir, []string{repo}, nil), repo
+	return newHandler(t, s, r, configDir, []string{repo}, nil), repo
 }
 
 // --- UpdateWorkspaces ---
@@ -1378,7 +1378,7 @@ func newTestHandlerWithRealWorkspaceManager(t *testing.T) (*Handler, *workspace.
 	t.Cleanup(r.WaitBackground)
 	t.Cleanup(r.Shutdown)
 
-	h := NewHandler(s, r, configDir, []string{ws}, nil)
+	h := newHandler(t, s, r, configDir, []string{ws}, nil)
 	return h, wsMgr, ws
 }
 
@@ -2130,7 +2130,7 @@ func TestConfigResponse_IncludesAgentSessionWindowDays(t *testing.T) {
 		Workspaces: []string{ws},
 	})
 	t.Cleanup(r.WaitBackground)
-	h := NewHandler(s, r, configDir, []string{ws}, nil)
+	h := newHandler(t, s, r, configDir, []string{ws}, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
 	w := httptest.NewRecorder()
@@ -2179,17 +2179,15 @@ func TestConfigResponse_AgentSessionWindowDaysDefault(t *testing.T) {
 	}
 }
 
-// TestApplyBoolToggle verifies the toggle helper: it invokes onEnable with the
-// caller-supplied (detached) context when the feature becomes enabled, forwards
-// that context unchanged, skips onEnable when disabled, and is a no-op for a nil
-// request value. The detached context must outlive the request, so a context
-// the caller later cancels (as the HTTP server cancels r.Context()) must not be
-// what onEnable receives.
+// TestApplyBoolToggle verifies the toggle helper: it invokes onEnable with a
+// live context when the feature becomes enabled, skips onEnable when disabled,
+// and is a no-op for a nil request value.
 func TestApplyBoolToggle(t *testing.T) {
-	t.Run("enabled forwards detached context", func(t *testing.T) {
+	h := newTestHandler(t)
+	t.Run("enabled runs the pass with a live context", func(t *testing.T) {
 		enable := true
 		got := make(chan context.Context, 1)
-		applyBoolToggle(&enable,
+		h.applyBoolToggle(&enable,
 			func(bool) {}, func() bool { return true },
 			func(c context.Context) { got <- c })
 		select {
@@ -2205,7 +2203,7 @@ func TestApplyBoolToggle(t *testing.T) {
 	t.Run("disabled does not invoke onEnable", func(t *testing.T) {
 		enable := false
 		called := make(chan struct{}, 1)
-		applyBoolToggle(&enable,
+		h.applyBoolToggle(&enable,
 			func(bool) {}, func() bool { return false },
 			func(context.Context) { called <- struct{}{} })
 		select {
@@ -2217,7 +2215,7 @@ func TestApplyBoolToggle(t *testing.T) {
 
 	t.Run("nil request value is a no-op", func(t *testing.T) {
 		setCalled := false
-		applyBoolToggle(nil,
+		h.applyBoolToggle(nil,
 			func(bool) { setCalled = true }, func() bool { return true },
 			func(context.Context) { t.Fatal("onEnable invoked for nil reqVal") })
 		if setCalled {

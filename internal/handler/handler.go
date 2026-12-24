@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/pkg/httpjson"
 	"latere.ai/x/pkg/metrics"
 	"latere.ai/x/pkg/routine"
+	"latere.ai/x/pkg/trackedwg"
 
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/agentsession"
@@ -131,6 +132,10 @@ type Handler struct {
 	envFile       string
 	startTime     time.Time
 	reg           *metrics.Registry
+
+	// background tracks the goroutines the handler starts and does not wait
+	// for; see goBackground.
+	background trackedwg.WaitGroup
 
 	// commentRelay is the instance side of the spec-comment relay (cache + SSE
 	// fan-out + forward-up). Nil until SetCommentRelay; the comment endpoints

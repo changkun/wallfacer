@@ -241,7 +241,7 @@ func (h *Handler) resumeWaitingTaskWithFeedbackLocked(ctx context.Context, task 
 //
 //nolint:contextcheck // the commit pipeline outlives the request that started it
 func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionID string, trigger store.Trigger, failurePrefix string) {
-	go func() {
+	h.goBackground("commit-transition", func() {
 		if s == nil {
 			logger.Handler.Error("commit transition skipped: no store", "task", taskID)
 			return
@@ -303,7 +303,7 @@ func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionI
 		}
 		h.insertEventOrLogTo(bgCtx, s, taskID, store.EventTypeStateChange,
 			store.NewStateChangeData(store.TaskStatusCommitting, store.TaskStatusDone, trigger, nil))
-	}()
+	})
 }
 
 // CompleteTask marks a waiting task as done and triggers the commit pipeline.
@@ -801,13 +801,13 @@ func (h *Handler) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	stateDir := reviewStateDir(primaryWorktree(task.WorktreePaths))
 
 	//nolint:contextcheck // the verification outlives the request, and its events carry no caller
-	go func() {
+	h.goBackground("review", func() {
 		defer h.endReview(id)
 		if err := h.runReview(context.Background(), s, *task); err != nil {
 			logger.Handler.Warn("review: manual verification run failed",
 				"task", id, "error", err)
 		}
-	}()
+	})
 
 	httpjson.Write(w, http.StatusAccepted, map[string]string{
 		"status":    "running",

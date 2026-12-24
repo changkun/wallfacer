@@ -49,7 +49,7 @@ func newTestHandlerWithRegistry(t *testing.T) (*Handler, *metrics.Registry) {
 		"wallfacer_autoimplement_actions_total",
 		"Total number of autonomous actions taken by autoimplement watchers, by watcher and outcome.",
 	)
-	h := NewHandler(s, r, t.TempDir(), nil, reg)
+	h := newHandler(t, s, r, t.TempDir(), nil, reg)
 	return h, reg
 }
 

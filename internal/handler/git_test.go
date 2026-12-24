@@ -120,7 +120,7 @@ func newTestHandler(t *testing.T) *Handler {
 	t.Cleanup(r.WaitBackground)
 	t.Cleanup(r.Shutdown)
 
-	return NewHandler(s, r, t.TempDir(), nil, nil)
+	return newHandler(t, s, r, t.TempDir(), nil, nil)
 }
 
 func newStaticWorkspaceHandler(t *testing.T, workspaces []string) *Handler {
@@ -150,7 +150,7 @@ func newStaticWorkspaceHandler(t *testing.T, workspaces []string) *Handler {
 	t.Cleanup(r.WaitBackground)
 	t.Cleanup(r.Shutdown)
 
-	return NewHandler(s, r, t.TempDir(), workspaces, nil)
+	return newHandler(t, s, r, t.TempDir(), workspaces, nil)
 
 }
 

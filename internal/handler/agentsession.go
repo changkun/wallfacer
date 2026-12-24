@@ -470,7 +470,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 	// HTTP request context is cancelled as soon as the 202 response is sent:
 	// turnCtx keeps the request's values and drops its cancellation.
 	turnCtx := context.WithoutCancel(r.Context())
-	go func() {
+	h.goBackground("agent-turn", func() {
 		defer func() {
 			// SetBusy must be cleared before CloseLiveLog so that when the
 			// frontend receives the stream EOF and immediately drains its
@@ -670,7 +670,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
-	}()
+	})
 
 	httpjson.Write(w, http.StatusAccepted, map[string]any{"status": "accepted"})
 }

@@ -274,7 +274,7 @@ func (h *Handler) TriggerRoutine(w http.ResponseWriter, r *http.Request) {
 		// Detached context: the instance task outlives this request (the
 		// engine's own dispatch uses its long-lived context).
 		//nolint:contextcheck // the instance outlives the request, and its events carry no caller
-		go h.fireRoutine(context.Background(), id)
+		h.goBackground("routine", func() { h.fireRoutine(context.Background(), id) })
 	} else {
 		eng.Trigger(id)
 	}
