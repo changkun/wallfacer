@@ -144,7 +144,15 @@ func TestEdge_RecoveryAfterARestart(t *testing.T) {
 	writeFile(t, filepath.Join(wt, "work.txt"), "not committed yet")
 	lost, wt := b.addWorktreeTask(store.TaskStatusInProgress)
 	remove(t, wt)
+	if err := b.store.UpdateTaskTestRun(t.Context(), stopped.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
 	b.RecoverOrphanedTasks(context.Background(), b.store)
+	// The test ended without a verdict. While it counts as running, no other
+	// one starts and nothing is submitted.
+	if got := b.task(stopped); got.IsTestRun || got.LastTestResult != "" {
+		t.Errorf("still testing %v, verdict %q, want neither", got.IsTestRun, got.LastTestResult)
+	}
 	for _, tc := range []struct {
 		task   *store.Task
 		status store.TaskStatus

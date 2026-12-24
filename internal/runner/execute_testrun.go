@@ -4,12 +4,9 @@
 package runner
 
 import (
-	"context"
 	"regexp"
 	"slices"
 	"strings"
-
-	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/store"
@@ -65,44 +62,27 @@ var (
 	llmFailureGuardPattern = regexp.MustCompile(`(?i)\b(?:requirement.*(?:not|un)\s*met|does\s+not\s+(?:meet|satisfy)|fail(?:s|ed)?\s+to\s+(?:meet|satisfy)|missing\s+requirement|unmet\s+requirement)\b`)
 )
 
-// finalizeTestRun handles the common path for a completed test-run agent turn:
-// it parses the verdict, updates test state, generates synchronous oversight,
-// moves the task to Waiting, and emits the standard event sequence.
-// It must be called without holding any store lock.
-func (r *Runner) finalizeTestRun(
-	ctx context.Context,
-	taskID uuid.UUID,
-	task store.Task,
-	result string,
-) {
-	// Parse the test agent's output to determine pass/fail. When no verdict
-	// is detectable, default to "fail" to prevent auto-submit from promoting
-	// a potentially broken task to done without human review.
-	verdict := parseTestVerdict(result, task.CustomPassPatterns, task.CustomFailPatterns)
+// finishTest stores the verdict in the test agent's answer and hands the task
+// to its user. An answer without a verdict counts as a failure, so that nothing
+// is merged on the strength of it.
+func (x *taskRun) finishTest(answer string) {
+	verdict := parseTestVerdict(answer, x.task.CustomPassPatterns, x.task.CustomFailPatterns)
 	if verdict == "" {
 		verdict = "fail"
 	}
-	_ = r.taskStore(taskID).UpdateTaskTestRun(ctx, taskID, false, verdict)
-
+	x.check("the verdict", x.store.UpdateTaskTestRun(x.ctx, x.id, false, verdict))
 	if verdict == "fail" {
-		_ = r.taskStore(taskID).IncrementTestFailCount(ctx, taskID)
-		_ = r.taskStore(taskID).UpdateTaskPendingTestFeedback(ctx, taskID, buildTestFailureFeedback(result))
+		x.check("the count of failed tests", x.store.IncrementTestFailCount(x.ctx, x.id))
+		x.check("the feedback of the test", x.store.UpdateTaskPendingTestFeedback(x.ctx, x.id, buildTestFailureFeedback(answer)))
 	} else {
-		_ = r.taskStore(taskID).ResetTestFailCount(ctx, taskID)
+		x.check("the count of failed tests", x.store.ResetTestFailCount(x.ctx, x.id))
 	}
-
-	// GenerateTestOversight is synchronous: oversight must be in terminal
-	// state before the task becomes visible as 'waiting'.
-	r.GenerateTestOversight(taskID, task.TestRunStartTurn)
-
-	_ = r.taskStore(taskID).InsertEvent(ctx, taskID, store.EventTypeSystem, map[string]string{
-		"result": "Test verification complete: " + strings.ToUpper(verdict),
-	})
-	_ = r.taskStore(taskID).UpdateTaskStatus(ctx, taskID, store.TaskStatusWaiting)
-	_ = r.taskStore(taskID).InsertEvent(ctx, taskID, store.EventTypeStateChange,
-		store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusWaiting, store.TriggerSystem, nil))
-	_ = r.taskStore(taskID).InsertEvent(ctx, taskID, store.EventTypeSpanStart,
-		store.SpanData{Phase: "feedback_waiting", Label: "feedback_waiting"})
+	// The summary of the test is there when the task shows its verdict.
+	x.r.GenerateTestOversight(x.id, x.task.TestRunStartTurn)
+	x.note("Test verification complete: " + strings.ToUpper(verdict))
+	if x.move(store.TaskStatusWaiting, store.TriggerSystem) == nil {
+		x.beginWaiting()
+	}
 }
 
 // parseTestVerdict extracts "pass" or "fail" from a test agent's result text.

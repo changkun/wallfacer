@@ -467,6 +467,10 @@ func TestEdge_ShutdownStopsAgents(t *testing.T) {
 	if b.ShutdownCtx().Err() == nil || len(b.running()) != 0 {
 		t.Errorf("after the shutdown: context %v, running %v", b.ShutdownCtx().Err(), b.running())
 	}
+	// The next start hands the task to its user; the agent did not fail.
+	if got := b.task(task); got.Status != store.TaskStatusInProgress || got.FailureCategory != "" {
+		t.Errorf("status %s, failure %q, want the task left for the next start", got.Status, got.FailureCategory)
+	}
 	b.RunBackground(task.ID, "go", "", false)
 	b.settle()
 	if n := len(b.launches()); n > 1 {

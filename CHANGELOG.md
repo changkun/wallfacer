@@ -71,6 +71,20 @@ committed: the commit log already holds that.
   first repository's own folder, where it could rebase what was checked out
   there, and it was told a path that does not exist.
 
+- Stopping the server leaves a running task for the next start, which hands it
+  to the user as after a crash. It was marked failed, or sent back to the
+  backlog to begin again. A test that was running can be started again; the
+  task was taken to be under test for good.
+
+- A run that breaks down in a fixed-sequence or agentic fleet fails its task,
+  which stayed in progress for ever, and every failed task says why.
+
+- A task whose commits cannot be recorded keeps its answer and its session. Both
+  were replaced by the error.
+
+- The output of each attempt to resolve a conflict is kept as a turn of its own.
+  Each attempt, and then the next turn, replaced the one before.
+
 - When Claude reaches its limit and Codex takes over, Codex gets its own
   configured model and the whole task. It was started with the task's Claude
   model, and with an empty prompt when Claude had been cut off before.

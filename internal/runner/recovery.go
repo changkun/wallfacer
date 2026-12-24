@@ -49,6 +49,10 @@ func recoverRun(t taskRecord, task store.Task) {
 		_ = t.force(store.TaskStatusFailed, store.TriggerRecovery) // logged; the next start tries again
 		return
 	}
+	if task.IsTestRun {
+		// It ended without a verdict, and can be started again.
+		t.check("the end of a test", t.store.UpdateTaskTestRun(t.ctx, task.ID, false, ""))
+	}
 	if t.force(store.TaskStatusWaiting, store.TriggerRecovery) == nil {
 		t.note("Server restarted while task was running. The agent is no longer active — please review the output and decide whether to continue or mark as done.")
 	}

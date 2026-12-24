@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/cmdexec"
@@ -49,11 +48,7 @@ func (r *Runner) Commit(taskID uuid.UUID, sessionID string) error {
 		logger.Runner.Error("commit get task", "task", taskID, "error", err)
 		return fmt.Errorf("get task: %w", err)
 	}
-	timeout := time.Duration(task.Timeout) * time.Minute
-	if timeout <= 0 {
-		timeout = constants.DefaultTaskTimeout
-	}
-	ctx, cancel := context.WithTimeout(r.shutdownCtx, timeout)
+	ctx, cancel := context.WithTimeout(r.shutdownCtx, taskTimeout(task))
 	defer cancel()
 	defer r.holdHome(taskID)()
 	return r.commit(ctx, taskID, sessionID, task.Turns, task.WorktreePaths, task.BranchName)
@@ -70,176 +65,109 @@ func (r *Runner) commit(
 	worktreePaths map[string]string,
 	branchName string,
 ) error {
-	// bgCtx carries what the pipeline records about itself: events, hashes,
-	// diffs. It keeps ctx's values and drops its deadline, so a phase that
-	// ran out of time still gets its failure recorded.
-	bgCtx := context.WithoutCancel(ctx)
+	t := r.record(taskID)
 	logger.Runner.Info("auto-commit", "task", taskID, "session", sessionID)
-
-	// Phase 1: stage and commit all uncommitted changes on the host.
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-		"result": "Phase 1/3: Staging and committing changes...",
-	})
-	task, getErr := r.taskStore(taskID).GetTask(bgCtx, taskID)
-	if getErr != nil {
-		logger.Runner.Warn("autoCommit: GetTask failed", "task", taskID, "error", getErr)
-	}
-	taskPrompt := ""
-	if task != nil {
-		taskPrompt = task.Prompt
-	}
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "commit", Label: "stage"})
-
-	stageErr := r.hostStageAndCommit(ctx, taskID, worktreePaths, taskPrompt)
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanEnd, store.SpanData{Phase: "commit", Label: "stage"})
-
-	if stageErr != nil {
-		logger.Runner.Error("host stage/commit failed", "task", taskID, "error", stageErr)
-		eventMessage := "stage/commit failed: " + stageErr.Error()
-		if IsCommitMessageGenerationError(stageErr) {
-			eventMessage = stageErr.Error()
+	refuse := func(phase string, err error) error {
+		logger.Runner.Error("commit", "task", taskID, "phase", phase, "error", err)
+		text := phase + " failed: " + err.Error()
+		if IsCommitMessageGenerationError(err) {
+			text = err.Error()
 		}
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]string{
-
-			"error": eventMessage,
-		})
-		return fmt.Errorf("stage and commit: %w", stageErr)
+		t.event(store.EventTypeError, map[string]string{"error": text})
+		return fmt.Errorf("%s: %w", phase, err)
 	}
 
+	t.note("Phase 1/3: Staging and committing changes...")
+	task, err := t.read()
+	if err != nil {
+		return refuse("stage/commit", err)
+	}
+	end := t.span("commit", "stage")
+	err = r.hostStageAndCommit(ctx, taskID, worktreePaths, task.Prompt)
+	end()
+	if err != nil {
+		return refuse("stage/commit", err)
+	}
 	if err := r.captureTaskCommits(ctx, taskID, turn, worktreePaths); err != nil {
-		// Keep request trace values while recording a failure after its deadline.
-		r.failCommitHistory(context.WithoutCancel(ctx), taskID, err)
-		return err
+		t.event(store.EventTypeError, map[string]string{"error": commitHistoryText(err)})
+		return fmt.Errorf("commit history: %w", err)
 	}
 
-	// Phase 2: host-side rebase and merge for each git worktree.
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-		"result": "Phase 2/3: Rebasing and merging into default branch...",
-	})
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "commit", Label: "rebase_merge"})
-
-	landed, mergeErr := r.rebaseAndMerge(ctx, taskID, worktreePaths, branchName, sessionID)
-	r.saveLanding(bgCtx, taskID, landed)
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanEnd, store.SpanData{Phase: "commit", Label: "rebase_merge"})
-
-	if mergeErr != nil {
+	t.note("Phase 2/3: Rebasing and merging into default branch...")
+	end = t.span("commit", "rebase_merge")
+	landed, err := r.rebaseAndMerge(ctx, taskID, worktreePaths, branchName, sessionID)
+	r.saveLanding(context.WithoutCancel(ctx), taskID, landed)
+	end()
+	if err != nil {
 		if repos := landed.merged(); len(repos) > 0 {
-			mergeErr = fmt.Errorf("%w\nalready merged: %s", mergeErr, strings.Join(repos, ", "))
+			err = fmt.Errorf("%w\nalready merged: %s", err, strings.Join(repos, ", "))
 		}
-		logger.Runner.Error("rebase/merge failed", "task", taskID, "error", mergeErr)
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]string{
-
-			"error": "rebase/merge failed: " + mergeErr.Error(),
-		})
-		return fmt.Errorf("rebase/merge: %w", mergeErr)
+		return refuse("rebase/merge", err)
 	}
 
-	// Phase 3: every repository holds the work, so the worktrees can go.
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-		"result": "Phase 3/3: Cleaning up...",
-	})
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "commit", Label: "cleanup"})
-
+	// Every repository holds the work, so the worktrees can go.
+	t.note("Phase 3/3: Cleaning up...")
+	end = t.span("commit", "cleanup")
 	r.CleanupWorktrees(taskID, worktreePaths, branchName)
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanEnd, store.SpanData{Phase: "commit", Label: "cleanup"})
-
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-		"result": "Commit pipeline completed.",
-	})
+	end()
+	t.note("Commit pipeline completed.")
 	logger.Runner.Info("commit completed", "task", taskID)
 
-	// Auto-push: if enabled, push each workspace whose local branch is at
-	// least AutoPushThreshold commits ahead of its upstream.
-	r.maybeAutoPush(bgCtx, taskID, worktreePaths)
-
+	r.pushTask(context.WithoutCancel(ctx), t, slices.Sorted(maps.Keys(worktreePaths)))
 	return nil
 }
 
-// maybeAutoPush checks the auto-push configuration and, for each repo that
-// qualifies (ahead_count >= threshold), runs `git push`.
-func (r *Runner) maybeAutoPush(ctx context.Context, taskID uuid.UUID, worktreePaths map[string]string) {
-	if r.envFile == "" {
-		return
-	}
-	cfg, err := envconfig.Parse(r.envFile)
-	if err != nil || !cfg.AutoPushEnabled {
-		return
-	}
-	threshold := cfg.AutoPushThreshold
-	if threshold <= 0 {
-		threshold = 1
-	}
-
-	for repoPath := range worktreePaths {
-		if !gitutil.IsGitRepo(repoPath) {
+// pushTask pushes the repositories that a task was merged into, when the user
+// has automatic pushes on. The work is safe by now, so a push that fails is on
+// the task's timeline and fails nothing.
+func (r *Runner) pushTask(ctx context.Context, t taskRecord, repos []string) {
+	for _, repo := range repos {
+		ahead, due := r.pushDue(repo)
+		if !due {
 			continue
 		}
-		s := gitutil.WorkspaceStatus(repoPath)
-		if !s.HasRemote || s.AheadCount < threshold {
-			continue
-		}
-		logger.Runner.Info("auto-push", "task", taskID, "repo", repoPath, "ahead", s.AheadCount)
-		_ = r.taskStore(taskID).InsertEvent(ctx, taskID, store.EventTypeSystem, map[string]string{
-
-			"result": fmt.Sprintf("Auto-pushing %s (%d commit(s) ahead)...", repoPath, s.AheadCount),
-		})
-		pushLabel := "push_" + filepath.Base(repoPath)
-		_ = r.taskStore(taskID).InsertEvent(ctx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "commit", Label: pushLabel})
-
-		out, pushErr := cmdexec.Git(repoPath, "push").WithContext(ctx).Combined()
-		_ = r.taskStore(taskID).InsertEvent(ctx, taskID, store.EventTypeSpanEnd, store.SpanData{Phase: "commit", Label: pushLabel})
-
-		if pushErr != nil {
-			logger.Runner.Error("auto-push failed", "task", taskID, "repo", repoPath, "error", pushErr)
-			_ = r.taskStore(taskID).InsertEvent(ctx, taskID, store.EventTypeError, map[string]string{
-
-				"error": fmt.Sprintf("auto-push failed for %s: %v\n%s", repoPath, pushErr, out),
-			})
+		t.note(fmt.Sprintf("Auto-pushing %s (%d commit(s) ahead)...", repo, ahead))
+		end := t.span("commit", "push_"+filepath.Base(repo))
+		err := push(ctx, repo, ahead)
+		end()
+		if err != nil {
+			t.event(store.EventTypeError, map[string]string{"error": "auto-push failed: " + err.Error()})
 		} else {
-			logger.Runner.Info("auto-push succeeded", "task", taskID, "repo", repoPath)
-			_ = r.taskStore(taskID).InsertEvent(ctx, taskID, store.EventTypeSystem, map[string]string{
-
-				"result": fmt.Sprintf("Auto-push succeeded for %s.", repoPath),
-			})
+			t.note(fmt.Sprintf("Auto-push succeeded for %s.", repo))
 		}
 	}
 }
 
-// MaybeAutoPushWorkspace performs auto-push for a single workspace if
-// auto-push is enabled and the repo is at least AutoPushThreshold commits
-// ahead of its upstream. Unlike maybeAutoPush it does not require a task ID
-// — log events are written via slog. Used by callers that have no task in
-// scope, e.g. the planning commit pipeline.
+// MaybeAutoPushWorkspace pushes one repository when the user has automatic
+// pushes on, for a commit that belongs to no task.
 func (r *Runner) MaybeAutoPushWorkspace(ctx context.Context, ws string) {
+	if ahead, due := r.pushDue(ws); due {
+		_ = push(ctx, ws, ahead) // logged; there is no task to tell
+	}
+}
+
+// pushDue reports whether repo has as many commits to push as the user's
+// threshold for automatic pushes, and how many there are.
+func (r *Runner) pushDue(repo string) (ahead int, due bool) {
 	if r.envFile == "" {
-		return
+		return 0, false
 	}
 	cfg, err := envconfig.Parse(r.envFile)
-	if err != nil || !cfg.AutoPushEnabled {
-		return
+	if err != nil || !cfg.AutoPushEnabled || !gitutil.IsGitRepo(repo) {
+		return 0, false
 	}
-	threshold := cfg.AutoPushThreshold
-	if threshold <= 0 {
-		threshold = 1
+	s := gitutil.WorkspaceStatus(repo)
+	return s.AheadCount, s.HasRemote && s.AheadCount >= max(cfg.AutoPushThreshold, 1)
+}
+
+func push(ctx context.Context, repo string, ahead int) error {
+	logger.Runner.Info("auto-push", "repo", repo, "ahead", ahead)
+	out, err := cmdexec.Git(repo, "push").WithContext(ctx).Combined()
+	if err != nil {
+		err = gitFailure("git push", repo, err, out)
+		logger.Runner.Error("auto-push", "error", err)
 	}
-	if !gitutil.IsGitRepo(ws) {
-		return
-	}
-	s := gitutil.WorkspaceStatus(ws)
-	if !s.HasRemote || s.AheadCount < threshold {
-		return
-	}
-	logger.Runner.Info("planning auto-push", "workspace", ws, "ahead", s.AheadCount)
-	out, pushErr := cmdexec.Git(ws, "push").WithContext(ctx).Combined()
-	if pushErr != nil {
-		logger.Runner.Error("planning auto-push failed", "workspace", ws, "error", pushErr, "output", out)
-	} else {
-		logger.Runner.Info("planning auto-push succeeded", "workspace", ws)
-	}
+	return err
 }
 
 // stagedChange is a worktree whose changes are staged and wait for a commit.
@@ -605,13 +533,9 @@ func returnToBranch(ctx context.Context, repo, worktree, branch string) error {
 // rebaseWithResolver rebases the worktree's branch onto main. A conflict goes
 // to an agent, and the rebase is tried again on what it left.
 func (r *Runner) rebaseWithResolver(ctx context.Context, taskID uuid.UUID, repoPath, worktreePath, sessionID, defBranch string) error {
-	// The event record outlives ctx's deadline; see commit.
-	bgCtx := context.WithoutCancel(ctx)
+	t := r.record(taskID)
 	for attempt := 1; ; attempt++ {
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-			"result": fmt.Sprintf("Rebasing %s onto %s (attempt %d/%d)...", repoPath, defBranch, attempt, constants.MaxRebaseRetries),
-		})
+		t.note(fmt.Sprintf("Rebasing %s onto %s (attempt %d/%d)...", repoPath, defBranch, attempt, constants.MaxRebaseRetries))
 
 		rebaseErr := gitutil.RebaseOntoDefault(repoPath, worktreePath)
 		if rebaseErr == nil {
@@ -621,8 +545,7 @@ func (r *Runner) rebaseWithResolver(ctx context.Context, taskID uuid.UUID, repoP
 		// Emit a structured event with conflicted file paths for observability.
 		var ce *gitutil.ConflictError
 		if errors.As(rebaseErr, &ce) && len(ce.ConflictedFiles) > 0 {
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]any{
-
+			t.event(store.EventTypeError, map[string]any{
 				"error":            ce.Error(),
 				"phase":            "rebase",
 				"conflicted_files": ce.ConflictedFiles,
@@ -643,10 +566,7 @@ func (r *Runner) rebaseWithResolver(ctx context.Context, taskID uuid.UUID, repoP
 
 		logger.Runner.Warn("rebase conflict, invoking resolver",
 			"task", taskID, "repo", repoPath, "attempt", attempt)
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-			"result": fmt.Sprintf("Conflict in %s — running resolver (attempt %d)...", repoPath, attempt),
-		})
+		t.note(fmt.Sprintf("Conflict in %s — running resolver (attempt %d)...", repoPath, attempt))
 
 		if resolveErr := r.resolveConflicts(ctx, taskID, repoPath, worktreePath, sessionID, defBranch, ConflictResolverTriggerCommit, attempt, constants.MaxRebaseRetries); resolveErr != nil {
 			return fmt.Errorf("conflict resolution failed in %s: %w", repoPath, resolveErr)
@@ -657,9 +577,7 @@ func (r *Runner) rebaseWithResolver(ctx context.Context, taskID uuid.UUID, repoP
 // landBranch moves main in one repository to the task branch, or copies the
 // work back into a folder that is no repository, and adds the result to l.
 func (r *Runner) landBranch(ctx context.Context, taskID uuid.UUID, b readyBranch, branchName string, l landing) error {
-	record := func(text string) {
-		_ = r.taskStore(taskID).InsertEvent(context.WithoutCancel(ctx), taskID, store.EventTypeSystem, map[string]string{"result": text})
-	}
+	record := r.record(taskID).note
 	if b.main == "" {
 		record(fmt.Sprintf("Extracting changes from sandbox to %s...", filepath.Base(b.repo)))
 		// The copy is still a repository; its diff is gone with it later.
@@ -749,10 +667,10 @@ func isConflictError(err error) bool {
 	return errors.Is(err, gitutil.ErrConflict)
 }
 
-// resolveConflicts runs a Claude container session to resolve rebase conflicts.
-// The rebase has already been aborted by RebaseOntoDefault, so the worktree is
-// on the task branch in a clean state. The agent must start the rebase itself,
-// resolve any conflicts, and complete the rebase with `git rebase --continue`.
+// resolveConflicts has an agent rebase the branch and resolve the conflicts.
+// Before it starts, the worktree is on the task's branch without a rebase under
+// way. The agent takes a turn of the task: its output is kept with the others,
+// and its tokens are booked.
 func (r *Runner) resolveConflicts(
 	ctx context.Context,
 	taskID uuid.UUID,
@@ -763,75 +681,40 @@ func (r *Runner) resolveConflicts(
 	attempt int,
 	maxAttempts int,
 ) error {
+	t := r.record(taskID)
 	repoName := filepath.Base(repoPath)
-	// The event record outlives ctx's deadline; see commit.
-	bgCtx := context.WithoutCancel(ctx)
-
-	prompt := r.promptsMgr.ConflictResolution(prompts.ConflictData{
-		ContainerPath: worktreePath,
-		DefaultBranch: defBranch,
-	})
-
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]any{
-
-		"phase":        "conflict_resolver",
-		"status":       "started",
-		"trigger":      string(trigger),
-		"repo":         repoName,
-		"attempt":      attempt,
-		"max_attempts": maxAttempts,
-		"result":       fmt.Sprintf("Conflict resolver started for %s (%s, attempt %d/%d).", repoName, trigger, attempt, maxAttempts),
-	})
-
-	// Mount only the conflicted worktree for this targeted fix.
-	override := map[string]string{repoPath: worktreePath}
-
-	task, err := r.taskStore(taskID).GetTask(bgCtx, taskID)
-	if err != nil {
-		return err
-	}
-	turns := task.Turns + 1
-	res, err := r.runTaskAgent(ctx, agents.Implementation, task, prompt, runAgentOpts{
-		Session: sessionID, Fresh: prompt, Activity: activityCommitMessage, Turn: turns, Worktrees: override,
-	})
-	if res == nil {
-		res = &agentResult{}
-	}
-	rawStdout, rawStderr := res.RawStdout, res.RawStderr
-	_ = r.taskStore(taskID).SaveTurnOutput(bgCtx, taskID, turns, rawStdout, rawStderr)
-
-	if len(rawStderr) > 0 {
-		stderrFile := fmt.Sprintf("turn-%04d.stderr.txt", turns)
-		_ = r.taskStore(taskID).InsertEvent(ctx, taskID, store.EventTypeSystem, map[string]string{
-
-			"stderr_file": stderrFile,
-			"turn":        fmt.Sprintf("%d", turns),
-			"phase":       "conflict_resolver",
-		})
-	}
-
-	if err != nil {
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]any{
-
+	progress := func(kind store.EventType, status, key, text string) {
+		t.event(kind, map[string]any{
 			"phase":        "conflict_resolver",
-			"status":       "failed",
+			"status":       status,
 			"trigger":      string(trigger),
 			"repo":         repoName,
 			"attempt":      attempt,
 			"max_attempts": maxAttempts,
-			"error":        fmt.Sprintf("Conflict resolver container failed for %s: %v", repoName, err),
+			key:            text,
 		})
-		return fmt.Errorf("conflict resolver container: %w", err)
 	}
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]any{
+	task, err := t.read()
+	if err != nil {
+		return err
+	}
+	progress(store.EventTypeSystem, "started", "result",
+		fmt.Sprintf("Conflict resolver started for %s (%s, attempt %d/%d).", repoName, trigger, attempt, maxAttempts))
 
-		"phase":        "conflict_resolver",
-		"status":       "succeeded",
-		"trigger":      string(trigger),
-		"repo":         repoName,
-		"attempt":      attempt,
-		"max_attempts": maxAttempts,
-		"result":       "Conflict resolver: " + truncate(res.Output.Result, 500),
+	prompt := r.promptsMgr.ConflictResolution(prompts.ConflictData{ContainerPath: worktreePath, DefaultBranch: defBranch})
+	turn := task.Turns + 1
+	res, err := r.runTaskAgent(ctx, agents.Implementation, task, prompt, runAgentOpts{
+		Session: sessionID, Fresh: prompt, Activity: activityCommitMessage, Turn: turn,
+		Worktrees: map[string]string{repoPath: worktreePath}, // the one with the conflict
 	})
+	if res != nil {
+		t.saveTurn(turn, res, map[string]string{"phase": "conflict_resolver"})
+		t.setTurns(turn)
+	}
+	if err != nil {
+		progress(store.EventTypeError, "failed", "error", fmt.Sprintf("Conflict resolver failed for %s: %v", repoName, err))
+		return fmt.Errorf("conflict resolver: %w", err)
+	}
+	progress(store.EventTypeSystem, "succeeded", "result", "Conflict resolver: "+truncate(res.Output.Result, 500))
 	return nil
 }

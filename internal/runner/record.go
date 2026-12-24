@@ -5,6 +5,9 @@ package runner
 
 import (
 	"context"
+	"fmt"
+	"maps"
+	"strconv"
 
 	"github.com/google/uuid"
 
@@ -40,6 +43,17 @@ func (t taskRecord) check(what string, err error) {
 	}
 }
 
+// read returns the task as it is now.
+func (t taskRecord) read() (*store.Task, error) { return t.store.GetTask(t.ctx, t.id) }
+
+func (t taskRecord) setTurns(turns int) {
+	t.check("the turns", t.store.UpdateTaskTurns(t.ctx, t.id, turns))
+}
+
+func (t taskRecord) setResult(result, session, stop string, turns int) {
+	t.check("the result", t.store.UpdateTaskResult(t.ctx, t.id, result, session, stop, turns))
+}
+
 func (t taskRecord) event(kind store.EventType, data any) {
 	t.check("an event", t.store.InsertEvent(t.ctx, t.id, kind, data))
 }
@@ -56,6 +70,34 @@ func (t taskRecord) span(phase, label string) (end func()) {
 	return func() { t.event(store.EventTypeSpanEnd, data) }
 }
 
+// beginWaiting and endWaiting mark the time that the task waits for its user.
+func (t taskRecord) beginWaiting() { t.event(store.EventTypeSpanStart, waitingSpan) }
+func (t taskRecord) endWaiting()   { t.event(store.EventTypeSpanEnd, waitingSpan) }
+
+var waitingSpan = store.SpanData{Phase: "feedback_waiting", Label: "feedback_waiting"}
+
+// saveTurn stores what an agent printed in a turn. The event for what it wrote
+// to stderr also carries the given fields.
+func (t taskRecord) saveTurn(turn int, res *agentResult, fields map[string]string) {
+	t.check("the output of a turn", t.store.SaveTurnOutput(t.ctx, t.id, turn, res.RawStdout, res.RawStderr))
+	if len(res.RawStderr) == 0 {
+		return
+	}
+	data := map[string]string{"stderr_file": fmt.Sprintf("turn-%04d.stderr.txt", turn), "turn": strconv.Itoa(turn)}
+	maps.Copy(data, fields)
+	t.event(store.EventTypeSystem, data)
+}
+
+// moveAlong makes several moves in a row and stops at one that is refused.
+func (t taskRecord) moveAlong(steps ...store.TaskStatus) error {
+	for _, to := range steps {
+		if err := t.move(to, store.TriggerSystem); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // move changes the task's status and records the change. The event is written
 // only for a change that is stored.
 func (t taskRecord) move(to store.TaskStatus, trigger store.Trigger) error {
@@ -69,7 +111,7 @@ func (t taskRecord) force(to store.TaskStatus, trigger store.Trigger) error {
 }
 
 func (t taskRecord) change(to store.TaskStatus, trigger store.Trigger, set func(context.Context, uuid.UUID, store.TaskStatus) error) error {
-	task, err := t.store.GetTask(t.ctx, t.id)
+	task, err := t.read()
 	if err == nil {
 		err = set(t.ctx, t.id, to)
 	}

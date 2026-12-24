@@ -205,12 +205,12 @@ func TestRun_AgenticFlowReachesDoneWithTrace(t *testing.T) {
 		agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan"},
 		agents.Role{Slug: "ag-builder", Title: "Builder", PromptTmpl: "you build"},
 	))
-	r.flows = catalogOf(flow.NewRegistry(flow.Flow{
+	r.flows = withFlows(flow.Flow{
 		Slug:    "agentic-pair",
 		Name:    "Agentic Pair",
 		Agentic: true,
 		Steps:   []flow.Step{{AgentSlug: "ag-planner"}, {AgentSlug: "ag-builder"}},
-	}))
+	})
 
 	ctx := context.Background()
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
@@ -326,12 +326,12 @@ func TestRun_AgenticFlowCommitsWorktreeEdits(t *testing.T) {
 		agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan"},
 		agents.Role{Slug: "ag-builder", Title: "Builder", PromptTmpl: "you build"},
 	))
-	r.flows = catalogOf(flow.NewRegistry(flow.Flow{
+	r.flows = withFlows(flow.Flow{
 		Slug:    "agentic-pair",
 		Name:    "Agentic Pair",
 		Agentic: true,
 		Steps:   []flow.Step{{AgentSlug: "ag-planner"}, {AgentSlug: "ag-builder"}},
-	}))
+	})
 	initialHash := gitRun(t, repo, "rev-parse", "HEAD")
 
 	ctx := context.Background()
@@ -391,13 +391,13 @@ func TestRun_ToposWithoutModelCredentialIsRefused(t *testing.T) {
 				agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan"},
 				agents.Role{Slug: "ag-builder", Title: "Builder", PromptTmpl: "you build"},
 			))
-			r.flows = catalogOf(flow.NewRegistry(flow.Flow{
+			r.flows = withFlows(flow.Flow{
 				Slug:    "agentic-pair",
 				Name:    "Agentic Pair",
 				Agentic: true,
 				Dynamic: true,
 				Steps:   []flow.Step{{AgentSlug: "ag-planner"}, {AgentSlug: "ag-builder"}},
-			}))
+			})
 			initialHash := gitRun(t, repo, "rev-parse", "HEAD")
 
 			ctx := context.Background()
@@ -478,4 +478,9 @@ func TestAgenticModelConfigRejectsUnavailableSecret(t *testing.T) {
 	if _, err := r.agenticModelConfig(); !errors.Is(err, envconfig.ErrSecretStore) {
 		t.Fatalf("err = %v, want ErrSecretStore", err)
 	}
+}
+
+// withFlows returns the flows that ship with the program and f.
+func withFlows(f flow.Flow) *catalog[flow.Registry] {
+	return catalogOf(flow.NewRegistry(append(flow.NewBuiltinRegistry().List(), f)...))
 }

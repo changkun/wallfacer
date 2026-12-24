@@ -4,11 +4,13 @@
 package runner
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -80,4 +82,68 @@ func classifyFailure(err error) store.FailureCategory {
 		return store.FailureCategoryContainerCrash
 	}
 	return store.FailureCategoryUnknown
+}
+
+// failure is why a task ends as failed, and what is left of its run.
+type failure struct {
+	err      error
+	category store.FailureCategory // empty: the one of err
+	text     string                // the sentence to show; empty: the one of err
+	detail   string                // for a developer, beside the text
+	keep     bool                  // the task has an answer, which stays its result
+
+	session string // empty: the one on record stays
+	stop    string
+	turns   int  // 0: the number on record stays
+	noRetry bool // the task needs its user, or whoever failed it tries again
+}
+
+// failTask is the one way in which a task fails: the reason is on its record
+// before its status changes, because the status is what others react to. A
+// failure that may pass is tried again from the backlog.
+//
+// A task that is not under way any more, such as a cancelled one, stays as it
+// is. So does every task while the server stops: that ended the agent, and the
+// next start hands the task to its user.
+func (r *Runner) failTask(t taskRecord, f failure) {
+	logger.Runner.Error("task failed", "task", t.id, "error", f.err)
+	if r.shutdownCtx.Err() != nil {
+		return
+	}
+	task, err := t.read()
+	if err != nil {
+		t.check("a failure", err)
+		return
+	}
+	if task.Status != store.TaskStatusInProgress && task.Status != store.TaskStatusCommitting {
+		return
+	}
+	category := cmp.Or(f.category, classifyFailure(f.err))
+	text := cmp.Or(f.text, failureText(f.err))
+	t.check("the failure category", t.store.SetTaskFailureCategory(t.ctx, t.id, category))
+	if !f.keep {
+		session := f.session
+		if session == "" && task.SessionID != nil {
+			session = *task.SessionID
+		}
+		t.setResult(text, session, f.stop, cmp.Or(f.turns, task.Turns))
+	}
+	event := map[string]string{"error": text}
+	if f.detail != "" {
+		event["detail"] = f.detail
+	}
+	t.event(store.EventTypeError, event)
+	if !f.noRetry && r.tryAutoRetry(t.ctx, t.id, category) {
+		return
+	}
+	_ = t.move(store.TaskStatusFailed, store.TriggerSystem) // logged
+}
+
+// failureText is an error as the user reads it. An agent's own words need no
+// name in front of them.
+func failureText(err error) string {
+	if e, ok := errors.AsType[*agentError](err); ok && e.text != "" {
+		return e.text
+	}
+	return err.Error()
 }

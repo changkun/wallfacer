@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 
@@ -1068,42 +1069,6 @@ func TestRunTestRunMultiTurnContinuesWithTestSession(t *testing.T) {
 	}
 }
 
-// TestRunOversightTerminalBeforeWaiting verifies that when a task transitions
-// to "waiting", the oversight has already reached a terminal state (ready or
-// failed — never pending or generating). Oversight is generated synchronously
-// before the status update so it is always viewable when the task is waiting.
-func TestRunOversightTerminalBeforeWaiting(t *testing.T) {
-	repo := setupTestRepo(t)
-	cmd := fakeCmdScript(t, waitingOutput, 0)
-	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Oversight before waiting test", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	r.Run(task.ID, "some prompt", "", false)
-
-	updated, _ := s.GetTask(ctx, task.ID)
-	if updated.Status != "waiting" {
-		t.Fatalf("expected status=waiting, got %q", updated.Status)
-	}
-
-	// Oversight must be in a terminal state (ready or failed) — NOT pending or
-	// generating — because it is generated synchronously before the status update.
-	oversight, err := s.GetOversight(task.ID)
-	if err != nil {
-		t.Fatalf("unexpected error reading oversight: %v", err)
-	}
-	if oversight.Status == store.OversightStatusPending || oversight.Status == store.OversightStatusGenerating {
-		t.Fatalf("oversight should be in terminal state when task is waiting, got %q", oversight.Status)
-	}
-}
-
 // TestRunTestRunOversightTerminalBeforeWaiting verifies that when a test run
 // completes (end_turn path), the impl oversight is preserved in terminal state
 // and the test-agent oversight is also in terminal state before the task
@@ -1206,103 +1171,6 @@ func TestRunTestRunDefaultStopReasonTestOversightTerminal(t *testing.T) {
 	}
 	if testOversight.Status == store.OversightStatusPending || testOversight.Status == store.OversightStatusGenerating {
 		t.Fatalf("test oversight should be in terminal state when task is waiting, got %q", testOversight.Status)
-	}
-}
-
-// TestFinalizeTestRunEventOrder verifies that finalizeTestRun emits events in
-// the required order: oversight reaches terminal state before the
-// "Test verification complete" system event, which precedes
-// UpdateTaskStatus(Waiting), the StateChange event, and the SpanStart event.
-func TestFinalizeTestRunEventOrder(t *testing.T) {
-	repo := setupTestRepo(t)
-	s, r := setupTestRunner(t, []string{repo})
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "finalize test run order", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Mark as in_progress so status transitions are valid.
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	// Mark as an active test run so the store reflects realistic state.
-	if err := s.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
-		t.Fatal(err)
-	}
-	task, err = s.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	r.finalizeTestRun(ctx, task.ID, *task, "All checks passed. **PASS**")
-
-	// 1. Task must be in waiting state.
-	after, err := s.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if after.Status != store.TaskStatusWaiting {
-		t.Fatalf("expected status=waiting, got %q", after.Status)
-	}
-
-	// 2. Test oversight must be in terminal state (not pending/generating).
-	testOversight, err := s.GetTestOversight(task.ID)
-	if err != nil {
-		t.Fatalf("unexpected error reading test oversight: %v", err)
-	}
-	if testOversight.Status == store.OversightStatusPending || testOversight.Status == store.OversightStatusGenerating {
-		t.Fatalf("test oversight should be terminal before task is waiting, got %q", testOversight.Status)
-	}
-
-	// 3. Verify event order: system "Test verification complete" < StateChange(waiting) < SpanStart.
-	events, err := s.GetEvents(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var systemID, stateChangeID, spanStartID int64
-	for _, e := range events {
-		switch e.EventType {
-		case store.EventTypeSystem:
-			var d map[string]string
-			if jsonErr := json.Unmarshal(e.Data, &d, jsonopt.Read); jsonErr == nil {
-				if strings.Contains(d["result"], "Test verification complete") {
-					systemID = e.ID
-				}
-			}
-		case store.EventTypeStateChange:
-			// Only the inProgress→waiting transition.
-			var d map[string]string
-			if jsonErr := json.Unmarshal(e.Data, &d, jsonopt.Read); jsonErr == nil {
-				if d["to"] == string(store.TaskStatusWaiting) {
-					stateChangeID = e.ID
-				}
-			}
-		case store.EventTypeSpanStart:
-			var d store.SpanData
-			if jsonErr := json.Unmarshal(e.Data, &d, jsonopt.Read); jsonErr == nil {
-				if d.Phase == "feedback_waiting" {
-					spanStartID = e.ID
-				}
-			}
-		}
-	}
-
-	if systemID == 0 {
-		t.Fatal("expected a 'Test verification complete' system event, none found")
-	}
-	if stateChangeID == 0 {
-		t.Fatal("expected a StateChange(→waiting) event, none found")
-	}
-	if spanStartID == 0 {
-		t.Fatal("expected a SpanStart(feedback_waiting) event, none found")
-	}
-	if systemID >= stateChangeID {
-		t.Fatalf("system event (id=%d) must come before StateChange event (id=%d)", systemID, stateChangeID)
-	}
-	if stateChangeID >= spanStartID {
-		t.Fatalf("StateChange event (id=%d) must come before SpanStart event (id=%d)", stateChangeID, spanStartID)
 	}
 }
 
@@ -1766,34 +1634,31 @@ func TestMockPauseTurnAutoContinue(t *testing.T) {
 	}
 }
 
-// TestMockDeferredPanicRecovery verifies that a panic inside RunArgs is caught
-// by Run()'s deferred recover and the task transitions to failed with
-// FailureCategoryUnknown.
-func TestMockDeferredPanicRecovery(t *testing.T) {
-	repo := setupTestRepo(t)
-	mock := &MockSandboxBackend{
-		responses: []ContainerResponse{
-			{Panic: true},
-		},
-	}
-	s, r := setupRunnerWithMockBackend(t, []string{repo}, mock)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "panic recovery test", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	r.Run(task.ID, "do the task", "", false)
-
-	updated, _ := s.GetTask(ctx, task.ID)
-	if updated.Status != store.TaskStatusFailed {
-		t.Fatalf("expected status=failed after panic, got %q", updated.Status)
-	}
-	if updated.FailureCategory != store.FailureCategoryUnknown {
-		t.Fatalf("expected failure_category=unknown after panic, got %q", updated.FailureCategory)
+// TestAPanicFailsTheTask checks that a run that breaks down, in a turn or in a
+// step of a flow, leaves a failed task and says so.
+func TestAPanicFailsTheTask(t *testing.T) {
+	for _, flowID := range []string{"", "steps"} {
+		t.Run("flow "+flowID, func(t *testing.T) {
+			mock := &MockSandboxBackend{responses: []ContainerResponse{{Panic: true}}}
+			s, r := setupRunnerWithMockBackend(t, []string{setupTestRepo(t)}, mock)
+			r.flows = withFlows(flow.Flow{Slug: "steps", Steps: []flow.Step{{AgentSlug: "impl"}}})
+			ctx := t.Context()
+			task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "break", Timeout: 5, FlowID: flowID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+				t.Fatal(err)
+			}
+			r.Run(task.ID, "do the task", "", false)
+			got, err := s.GetTask(ctx, task.ID)
+			if err != nil || got.Status != store.TaskStatusFailed || got.FailureCategory != store.FailureCategoryUnknown {
+				t.Fatalf("task = %+v, %v, want it failed for an unknown reason", got, err)
+			}
+			if got.Result == nil || !strings.Contains(*got.Result, "broke down") {
+				t.Errorf("result = %v, want what happened", got.Result)
+			}
+		})
 	}
 }
 

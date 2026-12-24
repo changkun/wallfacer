@@ -222,18 +222,18 @@ func TestCommitHistoryFailureKeepsWorktree(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(s.DataDir(), task.ID.String(), "commit-history.json"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusCommitting); err != nil {
-		t.Fatal(err)
-	}
 	if err := r.commit(ctx, task.ID, "", 1, paths, branch); err == nil {
 		t.Fatal("history persistence failure ignored")
 	}
 	if _, err := os.Stat(wt); err != nil {
 		t.Fatal("worktree deleted despite history failure")
 	}
-	updated, _ := s.GetTask(ctx, task.ID)
-	if updated.Status != store.TaskStatusFailed || updated.Result == nil || !strings.Contains(*updated.Result, "worktrees were kept") {
-		t.Fatal("history failure not visible")
+	events, err := s.GetEvents(ctx, task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last := events[len(events)-1]; last.EventType != store.EventTypeError || !strings.Contains(string(last.Data), "worktrees were kept") {
+		t.Fatalf("history failure not visible: %s", last.Data)
 	}
 }
 

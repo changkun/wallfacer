@@ -7,15 +7,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
@@ -26,9 +27,7 @@ import (
 //   - the per-category budget is > 0, AND
 //   - the total auto-retry count is < constants.MaxAutoRetries.
 //
-// The caller must set statusSet=true before calling and return immediately
-// when tryAutoRetry returns true, so the deferred guard does not overwrite
-// the backlog status.
+// The caller leaves the task alone when it returns true.
 func (r *Runner) tryAutoRetry(bgCtx context.Context, taskID uuid.UUID, category store.FailureCategory) bool {
 	t, err := r.taskStore(taskID).GetTask(bgCtx, taskID)
 	if err != nil {
@@ -54,560 +53,343 @@ func (r *Runner) tryAutoRetry(bgCtx context.Context, taskID uuid.UUID, category 
 	return true
 }
 
-// Run is the main task execution loop. It sets up worktrees, runs the agent
-// in a container, handles auto-continue turns, and transitions the task to the
-// appropriate terminal state (done/waiting/failed).
+// taskRun is one execution of a task: from its start until the task waits, is
+// over, or goes back to the backlog.
+type taskRun struct {
+	taskRecord
+	r       *Runner
+	task    *store.Task // as it was at the start
+	env     store.ExecutionEnvironment
+	flow    flow.Flow
+	testing bool // the run verifies the work of an earlier one
+
+	prompt  string // of the next turn; empty to go on after a cut
+	fresh   string // for an agent that does not know the conversation
+	session string // the conversation to go on with
+	turns   int
+
+	worktrees map[string]string
+	boardDir  string // where the board is described to the agent; empty without one
+	siblings  map[string]map[string]string
+}
+
+// Run executes a task that is in progress and returns when it is not any more.
+// The prompt is what the run was started for: the task itself, the user's
+// feedback, or a test to run. With a session the agent goes on in it.
+//
+// A task without a flow of its own takes turns with one agent until it has an
+// answer, and then waits for review. The steps of another flow run one after
+// the other, and an agentic flow runs in this process; both end in done.
 func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWaiting bool) {
-	bgCtx := r.shutdownCtx
-
-	// Close the feedback_waiting span opened when the task entered waiting.
+	t := r.record(taskID)
 	if resumedFromWaiting {
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanEnd, store.SpanData{Phase: "feedback_waiting", Label: "feedback_waiting"})
-
+		t.endWaiting()
 	}
-
-	// Guard: if this goroutine returns without explicitly setting the task
-	// status (panic, early error), move to "failed" so the task doesn't
-	// stay stuck in "in_progress" forever. Every exit path in the turn loop
-	// must set statusSet=true before returning; the defer only fires when
-	// an unexpected code path (e.g. panic recovery) skips the explicit transition.
-	statusSet := false
+	// Whatever happens, the task does not stay in progress without a run.
 	defer func() {
 		if p := recover(); p != nil {
-			logger.Runner.Error("run panic", "task", taskID, "panic", p)
-		}
-		if !statusSet {
-			category := store.FailureCategoryUnknown
-			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, category)
-
-			if r.tryAutoRetry(bgCtx, taskID, category) {
-				return
-			}
-			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
-
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-
-				store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusFailed, store.TriggerSystem, nil))
+			r.failTask(t, failure{err: fmt.Errorf("the run broke down: %v", p)})
 		}
 	}()
-	// The per-task oversight mutex is intentionally NOT deleted here. Background
-	// oversight generations (brainstorm/budget/end_turn) and the periodic worker
-	// can outlive Run; deleting the entry would let a later oversightLock hand out
-	// a fresh mutex, breaking serialization and racing two writers on
-	// oversight.json. The entry is a single small *sync.Mutex per distinct task
-	// ID, so retaining it for the server's lifetime is negligible.
 
-	task, err := r.taskStore(taskID).GetTask(bgCtx, taskID)
+	run, err := r.newTaskRun(t, prompt, sessionID)
 	if err != nil {
-		logger.Runner.Error("get task", "task", taskID, "error", err)
-		return // defer moves to "failed"
-	}
-
-	// Record the execution environment for reproducibility auditing.
-	execEnv := r.captureExecutionEnvironment(*task)
-	if err := r.taskStore(taskID).UpdateTaskEnvironment(bgCtx, taskID, execEnv); err != nil {
-		slog.Warn("failed to record execution environment", "task", taskID, "err", err)
-		// non-fatal: continue execution
-	}
-
-	// Resolve the task's flow: task.FlowID when it names a registered flow,
-	// otherwise "implement". The implement path stays on the turn loop
-	// below (multi-turn semantics the linear engine does not express
-	// yet); any other flow runs through the flow engine.
-	flows := r.flows.get()
-	flowSlug := flows.ResolveForTask(task)
-
-	// A flow marked Agentic (a delegating fleet, or a pinned chain saved with
-	// the flag) runs through the in-process topos agent-graph runtime
-	// (internal/agentgraph) rather than the flow engine. The flow is compiled
-	// into a topos.Region and run on the model the env file configures; a run
-	// without a model credential is refused before worktree setup. The run
-	// executes in the task worktree, which is set up below, and driveToposRun
-	// persists the trace, then commits and merges the worktree. It has no test
-	// step and no oversight, and the task passes through waiting to done
-	// without stopping there.
-	agenticFlow, foundAgenticFlow := flows.Get(flowSlug)
-	agentic := foundAgenticFlow && agenticFlow.Agentic
-
-	// Non-implement flows: run through the flow engine.
-	// The engine walks the flow's steps linearly (with parallel-sibling
-	// fan-out) and launches each agent via Runner.RunAgent. The
-	// implement flow stays on the turn loop below because it needs
-	// multi-turn semantics the engine does not express yet.
-	//
-	// This branch returns before worktree setup, so the steps run in the
-	// workspace folders themselves and nothing is committed: the task walks
-	// waiting -> committing -> done without calling the commit pipeline. That
-	// is a known gap of the fixed-sequence path, not a guarantee.
-	if !agentic && flowSlug != "implement" {
-		statusSet = true
-		f, ok := flows.Get(flowSlug)
-		if !ok {
-			err := fmt.Errorf("unknown flow %q", flowSlug)
-			logger.Runner.Error("flow resolve", "task", taskID, "error", err)
-			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
-			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, classifyFailure(err))
-			_ = r.taskStore(taskID).UpdateTaskResult(bgCtx, taskID, err.Error(), "", "", 0)
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]string{"error": err.Error()})
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-				store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusFailed, store.TriggerSystem, nil))
-			return
-		}
-		flowTimeout := time.Duration(task.Timeout) * time.Minute
-		if flowTimeout <= 0 {
-			flowTimeout = constants.DefaultTaskTimeout
-		}
-		flowCtx, flowCancel := context.WithTimeout(bgCtx, flowTimeout)
-		defer flowCancel()
-		if runErr := r.flowEngine.Execute(flowCtx, f, task); runErr != nil {
-			if cur, _ := r.taskStore(taskID).GetTask(bgCtx, taskID); cur != nil && cur.Status == store.TaskStatusCancelled {
-				return
-			}
-			category := classifyFailure(runErr)
-			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, category)
-			if r.tryAutoRetry(bgCtx, taskID, category) {
-				return
-			}
-			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
-			_ = r.taskStore(taskID).UpdateTaskResult(bgCtx, taskID, runErr.Error(), "", "", 0)
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]string{"error": runErr.Error()})
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-				store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusFailed, store.TriggerSystem, nil))
-			return
-		}
-		// Follow the in_progress → waiting → committing → done path
-		// (the state machine does not allow a direct in_progress → done
-		// transition).
-		_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusWaiting)
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-			store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusWaiting, store.TriggerSystem, nil))
-		_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusCommitting)
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-			store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusCommitting, store.TriggerSystem, nil))
-		_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusDone)
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-			store.NewStateChangeData(store.TaskStatusCommitting, store.TaskStatusDone, store.TriggerSystem, nil))
+		r.failTask(t, failure{err: err})
 		return
 	}
-
-	// Native Topos harness: an implement-path task whose resolved harness runs
-	// in-process executes as a single in-process topos agent (a one-node region)
-	// instead of launching a subprocess harness. Agentic flows share its worktree
-	// setup below but dispatch through their compiled region. Dispatch happens
-	// after worktree setup, so the agent's tools run in the task's worktree;
-	// the oversight worker and turn loop are skipped for it, and driveToposRun
-	// commits and merges without stopping in waiting. While harness.Default() is
-	// Claude this only triggers for a task explicitly pinned to the topos
-	// harness. A test run of such a task stays on the turn loop, where the
-	// testing activity resolves to the default subprocess harness.
-	nativeTopos := !task.IsTestRun && harness.InProcess(r.sandboxForTask(task))
-	toposRun := agentic || nativeTopos
-
-	// An in-process run needs a model config. Resolve it here, before the
-	// worktree is set up, so a run that has none (no model credential, or a
-	// secret store that cannot be read) is refused with nothing created and
-	// nothing run on its behalf.
-	if toposRun {
-		if _, cfgErr := r.agenticModelConfig(); cfgErr != nil {
-			statusSet = true
-			r.failToposRun(bgCtx, taskID, cfgErr)
-			return
-		}
-	}
-
-	isTestRun := task.IsTestRun
-
-	// Extract per-task model override (empty string means use global default).
-	modelOverride := task.EffectiveModel()
-
-	// Apply per-task total timeout across all turns.
-	timeout := time.Duration(task.Timeout) * time.Minute
-	if timeout <= 0 {
-		timeout = constants.DefaultTaskTimeout
-	}
-	ctx, cancel := context.WithTimeout(bgCtx, timeout)
+	ctx, cancel := context.WithTimeout(r.shutdownCtx, taskTimeout(run.task))
 	defer cancel()
 
-	// Launch periodic oversight generation while the turn-loop executes.
-	// The goroutine exits when Run returns (oversightCancel is deferred).
-	// Skip for test runs — those are short verification passes where the
-	// implementation oversight is already finalized — and for native topos
-	// runs, which produce their own live trace and never enter the turn loop.
-	if !isTestRun && !toposRun {
-		oversightCtx, oversightCancel := context.WithCancel(ctx)
-		defer oversightCancel()
-		go r.periodicOversightWorker(oversightCtx, taskID)
+	switch {
+	case run.inProcess():
+		run.runInProcess(ctx)
+	case run.flow.Slug != "implement":
+		run.runSteps(ctx)
+	default:
+		run.takeTurns(ctx)
 	}
+}
 
-	// Set up worktrees only if not already present.
-	worktreePaths := task.WorktreePaths
-	var branchName string
-	needSetup := len(worktreePaths) == 0
-	if !needSetup {
-		for repo, wt := range worktreePaths {
-			if err := checkWorktree(repo, wt); err != nil {
-				logger.Runner.Warn("worktree needs repair", "task", taskID, "error", err)
-				needSetup = true
-			}
-		}
+// newTaskRun reads the task and records what it runs with.
+func (r *Runner) newTaskRun(t taskRecord, prompt, sessionID string) (*taskRun, error) {
+	task, err := t.read()
+	if err != nil {
+		return nil, err
 	}
-	if needSetup {
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "worktree_setup", Label: "worktree_setup"})
-
-		// A retry counts its turns from zero and may begin again at the head
-		// of the repository; a task that goes on must find its work.
-		worktreePaths, branchName, err = r.ensureTaskWorktrees(taskID, task.WorktreePaths, task.BranchName, task.Turns == 0)
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanEnd, store.SpanData{Phase: "worktree_setup", Label: "worktree_setup"})
-
-		if err != nil {
-			logger.Runner.Error("setup worktrees", "task", taskID, "error", err)
-			statusSet = true
-			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
-
-			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, store.FailureCategoryWorktree)
-
-			_ = r.taskStore(taskID).UpdateTaskResult(bgCtx, taskID, err.Error(), sessionID, "", task.Turns)
-
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]string{"error": err.Error()})
-
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-
-				store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusFailed, store.TriggerSystem, nil))
-			return
-		}
-		if err := r.taskStore(taskID).UpdateTaskWorktrees(bgCtx, taskID, worktreePaths, branchName); err != nil {
-			logger.Runner.Error("save worktree paths", "task", taskID, "error", err)
-		}
+	flows := r.flows.get()
+	f, ok := flows.Get(flows.ResolveForTask(task))
+	if !ok {
+		return nil, fmt.Errorf("unknown flow %q", task.FlowID)
 	}
-
-	// Agentic flow dispatch: now that the worktree exists, run the compiled
-	// multi-agent region rooted there so its edits enter the shared commit path.
-	if agentic {
-		statusSet = true
-		r.runAgenticFlow(bgCtx, taskID, *task, agenticFlow, prompt, r.homeOf(taskID).workDir(worktreePaths))
-		return
+	run := &taskRun{
+		taskRecord: t, r: r, task: task, flow: f, testing: task.IsTestRun,
+		env:    r.captureExecutionEnvironment(*task),
+		prompt: prompt, fresh: prompt, session: sessionID, turns: task.Turns,
 	}
-
-	// Native Topos harness dispatch: now that the worktree exists, run the task
-	// as a single in-process topos agent rooted at that worktree (so its tools
-	// edit the real repo), bypassing the subprocess turn loop below.
-	if nativeTopos {
-		statusSet = true
-		r.runNativeTopos(bgCtx, taskID, *task, prompt, r.homeOf(taskID).workDir(worktreePaths))
-		return
-	}
-
-	turns := task.Turns
-
+	t.check("the environment", t.store.UpdateTaskEnvironment(t.ctx, t.id, run.env))
 	// An agent that starts over, or one without sessions, has to be told the
-	// whole task again and what this run was started for.
-	freshPrompt := prompt
-	if !isTestRun && prompt != task.Prompt {
-		freshPrompt = task.Prompt + "\n\n" + prompt
+	// whole task again and what this run was started for. A test says all of
+	// it by itself.
+	if !run.testing && prompt != task.Prompt {
+		run.fresh = task.Prompt + "\n\n" + prompt
 	}
+	return run, nil
+}
 
-	// testSessionID tracks the test agent's session across turns so that
-	// multi-turn test runs (max_tokens/pause_turn) can resume their own
-	// session rather than starting a fresh empty-prompt session.
-	// It is kept separate from sessionID which holds the implementation session.
-	var testSessionID string
-
-	// NOTE: The agent's -p --resume mode reports per-invocation totals for both
-	// cost (total_cost_usd) and usage tokens — they are NOT session-cumulative.
-	// Each container invocation's values represent only that invocation's
-	// consumption, so we accumulate them directly without delta subtraction.
-
-	// Prepare board context and sibling mounts in a single fused call.
-	var siblingMounts map[string]map[string]string
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "board_context", Label: "board_context"})
-
-	boardJSON, siblingMounts, boardErr := r.generateBoardContextAndMounts(taskID, task.MountWorktrees)
-	if boardErr != nil {
-		logger.Runner.Warn("board context failed", "task", taskID, "error", boardErr)
+// taskTimeout is how long a run or a commit of the task may take.
+func taskTimeout(task *store.Task) time.Duration {
+	if task.Timeout <= 0 {
+		return constants.DefaultTaskTimeout
 	}
-	var boardDir string
-	if boardJSON != nil {
-		boardDir, boardErr = writeBoardDir(boardJSON, r.tmpDir)
-		if boardErr != nil {
-			logger.Runner.Warn("board context write failed", "task", taskID, "error", boardErr)
-		}
-	}
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanEnd, store.SpanData{Phase: "board_context", Label: "board_context"})
+	return time.Duration(task.Timeout) * time.Minute
+}
 
+// inProcess reports whether agents of this process do the work: those of an
+// agentic flow, or the one of a harness that has no command of its own. A test
+// of such a task needs turns, and runs on another harness.
+func (x *taskRun) inProcess() bool {
+	return x.flow.Agentic || !x.testing && x.flow.Slug == "implement" && harness.InProcess(x.r.sandboxForTask(x.task))
+}
+
+// runSteps runs a flow with a fixed sequence of agents.
+//
+// The steps work in the folders of the workspace themselves, and nothing is
+// committed. That is a gap in this kind of flow.
+func (x *taskRun) runSteps(ctx context.Context) {
+	if err := x.r.flowEngine.Execute(ctx, x.flow, x.task); err != nil {
+		x.r.failTask(x.taskRecord, failure{err: err})
+		return
+	}
+	_ = x.moveAlong(store.TaskStatusWaiting, store.TaskStatusCommitting, store.TaskStatusDone) // logged
+}
+
+// takeTurns runs the task's agent until it has an answer or fails.
+func (x *taskRun) takeTurns(ctx context.Context) {
+	if !x.testing {
+		// A summary of the work so far, while it goes on.
+		overseen, stop := context.WithCancel(ctx)
+		defer stop()
+		x.r.taskBackground("oversight watch", x.id, func() { x.r.periodicOversightWorker(overseen, x.id) })
+	}
+	if err := x.prepareWorktrees(); err != nil {
+		x.r.failTask(x.taskRecord, failure{err: err, category: store.FailureCategoryWorktree, session: x.session, noRetry: true})
+		return
+	}
 	defer func() {
-		if boardDir != "" {
-			_ = os.RemoveAll(boardDir)
-
+		if x.boardDir != "" {
+			_ = os.RemoveAll(x.boardDir) // a copy in the temporary folder
 		}
 	}()
+	for x.turn(ctx) {
+	}
+}
 
-	for {
-		turns++
-		logger.Runner.Info("turn", "task", taskID, "turn", turns, "session", sessionID, "timeout", timeout)
-
-		// Refresh board.json and sibling mounts before each turn so they reflect latest state.
-		if boardDir != "" {
-			boardRefreshLabel := fmt.Sprintf("board_context_%d", turns)
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "board_context", Label: boardRefreshLabel})
-
-			if data, mounts, err := r.generateBoardContextAndMounts(taskID, task.MountWorktrees); err == nil {
-				_ = os.WriteFile(filepath.Join(boardDir, "board.json"), data, 0644)
-
-				siblingMounts = mounts
-			}
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanEnd, store.SpanData{Phase: "board_context", Label: boardRefreshLabel})
-
-		}
-
-		turnLabel := fmt.Sprintf("implementation_%d", turns)
-		if isTestRun {
-			turnLabel = fmt.Sprintf("test_%d", turns)
-		}
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "agent_turn", Label: turnLabel})
-
-		role := agents.Implementation
-		if isTestRun {
-			role = agents.Testing
-		}
-		res, err := r.runTaskAgent(ctx, role, task, prompt, runAgentOpts{
-			Session: sessionID, Fresh: freshPrompt, Model: modelOverride, Turn: turns,
-			Worktrees: worktreePaths, Env: boardEnv(boardDir, siblingMounts),
-		})
-		var output *agentOutput
-		var rawStdout, rawStderr []byte
-		if res != nil {
-			output, rawStdout, rawStderr = res.Output, res.RawStdout, res.RawStderr
-		}
-		reported, isError := errors.AsType[*agentError](err)
-		if isError {
-			err = nil
-		}
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanEnd, store.SpanData{Phase: "agent_turn", Label: turnLabel})
-
-		if saveErr := r.taskStore(taskID).SaveTurnOutput(bgCtx, taskID, turns, rawStdout, rawStderr); saveErr != nil {
-			logger.Runner.Error("save turn output", "task", taskID, "turn", turns, "error", saveErr)
-		}
-		if captureErr := r.captureTaskCommits(bgCtx, taskID, turns, worktreePaths); captureErr != nil {
-			r.failCommitHistory(bgCtx, taskID, captureErr)
-			statusSet = true
-			return
-		}
-
-		if len(rawStderr) > 0 {
-			stderrFile := fmt.Sprintf("turn-%04d.stderr.txt", turns)
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-				"stderr_file": stderrFile,
-				"turn":        fmt.Sprintf("%d", turns),
-			})
-		}
-		if err != nil {
-			// Try to salvage session_id from partial output so the task
-			// can be resumed even when the container fails (e.g. timeout).
-			if sessionID == "" && output != nil {
-				sessionID = output.SessionID
-			}
-
-			// If resume produced empty output, drop the session and retry.
-			if sessionID != "" && (errors.Is(err, errEmptyOutput) || errors.Is(err, errSessionLost)) {
-				logger.Runner.Warn("resume produced empty output, retrying without session",
-					"task", taskID, "session", sessionID)
-				_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-					"result": "Session resume failed (empty output). Retrying with fresh session...",
-				})
-				sessionID = ""
-				prompt = freshPrompt
-				continue
-			}
-
-			logger.Runner.Error("container error", "task", taskID, "error", err)
-			// Don't overwrite a cancelled status.
-			if cur, _ := r.taskStore(taskID).GetTask(bgCtx, taskID); cur != nil && cur.Status == store.TaskStatusCancelled {
-				statusSet = true
-				return
-			}
-			category := classifyFailure(err)
-			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, category)
-
-			_ = r.taskStore(taskID).UpdateTaskResult(bgCtx, taskID, err.Error(), sessionID, "", turns)
-
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]string{"error": err.Error()})
-
-			statusSet = true
-			if r.tryAutoRetry(bgCtx, taskID, category) {
-				return
-			}
-			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
-
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-
-				store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusFailed, store.TriggerSystem, nil))
-			return
-		}
-
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeOutput, map[string]string{
-
-			"result":      output.Result,
-			"stop_reason": output.StopReason,
-			"session_id":  output.SessionID,
-		})
-
-		// Supersede the best-effort requested model captured at task start
-		// (often empty when the harness self-selects) with the model the
-		// harness actually reported. The init line carries it on the first
-		// turn; read-modify-write execEnv so the other provenance fields are
-		// preserved, and only rewrite when the model changed.
-		if output.ObservedModel != "" && output.ObservedModel != execEnv.ModelName {
-			execEnv.ModelName = output.ObservedModel
-			if err := r.taskStore(taskID).UpdateTaskEnvironment(bgCtx, taskID, execEnv); err != nil {
-				slog.Warn("failed to update execution environment with observed model", "task", taskID, "err", err)
-			}
-		}
-
-		if isTestRun {
-			// During a test run, preserve the implementation agent's result and
-			// session ID — only track the turn count so progress is visible.
-			// Also capture the test agent's session ID for multi-turn continuation.
-			if output.SessionID != "" {
-				testSessionID = output.SessionID
-			}
-			_ = r.taskStore(taskID).UpdateTaskTurns(bgCtx, taskID, turns)
-
-		} else {
-			if output.SessionID != "" {
-				sessionID = output.SessionID
-			}
-			_ = r.taskStore(taskID).UpdateTaskResult(bgCtx, taskID, output.Result, sessionID, output.StopReason, turns)
-
-		}
-
-		// Budget guardrail: pause the task when accumulated spend exceeds user-set limits.
-		if currentTask, gErr := r.taskStore(taskID).GetTask(bgCtx, taskID); gErr == nil {
-			u := currentTask.Usage
-			totalInputTokens := u.InputTokens + u.CacheReadInputTokens + u.CacheCreationTokens
-			budgetExceeded := (currentTask.MaxCostUSD > 0 && u.CostUSD >= currentTask.MaxCostUSD) ||
-				(currentTask.MaxInputTokens > 0 && totalInputTokens >= currentTask.MaxInputTokens)
-			if budgetExceeded {
-				var reason string
-				if currentTask.MaxCostUSD > 0 && u.CostUSD >= currentTask.MaxCostUSD {
-					reason = fmt.Sprintf("cost budget exceeded: $%.4f of $%.4f", u.CostUSD, currentTask.MaxCostUSD)
-				} else {
-					reason = fmt.Sprintf("token budget exceeded: %d of %d input tokens", totalInputTokens, currentTask.MaxInputTokens)
-				}
-				statusSet = true
-				_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusWaiting)
-
-				_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, store.FailureCategoryBudget)
-
-				_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-
-					store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusWaiting, store.TriggerSystem, nil))
-				_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]any{
-
-					"message":         reason,
-					"budget_exceeded": true,
-				})
-				r.GenerateOversightBackground(taskID)
-				_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "feedback_waiting", Label: "feedback_waiting"})
-
-				return
-			}
-		}
-
-		if isError {
-			// If the error is a stale session ("No conversation found"),
-			// drop the session and retry with the original prompt instead
-			// of failing permanently.
-			if sessionID != "" && errors.Is(reported, errSessionLost) {
-				logger.Runner.Warn("session not found, retrying without session",
-					"task", taskID, "session", sessionID)
-				_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-					"result": "Session expired or lost. Retrying with fresh session...",
-				})
-				sessionID = ""
-				prompt = freshPrompt
-				continue
-			}
-			category := classifyFailure(reported)
-			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, category)
-
-			statusSet = true
-			if r.tryAutoRetry(bgCtx, taskID, category) {
-				return
-			}
-			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
-
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-
-				store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusFailed, store.TriggerSystem, nil))
-			return
-		}
-
-		// Route the agent's stop_reason to the appropriate state transition.
-		// "end_turn" means the agent finished normally; "max_tokens"/"pause_turn"
-		// mean it hit a limit and should auto-continue; empty/unknown means it
-		// needs user feedback.
-		switch output.StopReason {
-		case "end_turn":
-			statusSet = true
-			if isTestRun {
-				// Test verification complete: don't commit, return to waiting with verdict.
-				r.finalizeTestRun(bgCtx, taskID, *task, output.Result)
-				return
-			}
-			// Move to waiting for human review. Auto-submit (if enabled)
-			// will pick up the task and run the commit pipeline.
-			r.GenerateOversightBackground(taskID)
-			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusWaiting)
-
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-
-				store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusWaiting, store.TriggerSystem, nil))
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-				"result": "Task complete — awaiting review.",
-			})
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "feedback_waiting", Label: "feedback_waiting"})
-
-			return
-
-		case "max_tokens", "pause_turn":
-			if output.StopReason == "max_tokens" {
-				r.notifyStopReason(taskID, output.StopReason)
-			}
-			logger.Runner.Info("auto-continuing", "task", taskID, "stop_reason", output.StopReason)
-			prompt = ""
-			// For test runs, resume the test agent's own session rather than
-			// the implementation session (which must be preserved untouched).
-			if isTestRun && testSessionID != "" {
-				sessionID = testSessionID
-			}
-			continue
-
-		default:
-			// Empty or unknown stop_reason — waiting for user feedback.
-			if cur, _ := r.taskStore(taskID).GetTask(bgCtx, taskID); cur != nil && cur.Status == store.TaskStatusCancelled {
-				statusSet = true
-				return
-			}
-			statusSet = true
-			if isTestRun {
-				// Test run ended without an explicit stop_reason. Record
-				// "fail" when no verdict is detected so the task is not auto-submitted.
-				r.finalizeTestRun(bgCtx, taskID, *task, output.Result)
-				return
-			}
-			r.GenerateOversight(taskID)
-			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusWaiting)
-
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-
-				store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusWaiting, store.TriggerSystem, nil))
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "feedback_waiting", Label: "feedback_waiting"})
-
-			return
+// prepareWorktrees gives the task a worktree for every folder of its
+// workspace. Those of an earlier run are kept when they are in order.
+func (x *taskRun) prepareWorktrees() error {
+	x.worktrees = x.task.WorktreePaths
+	ready := len(x.worktrees) > 0
+	for repo, worktree := range x.worktrees {
+		if err := checkWorktree(repo, worktree); err != nil {
+			logger.Runner.Warn("worktree needs repair", "task", x.id, "error", err)
+			ready = false
 		}
 	}
+	if ready {
+		return nil
+	}
+	defer x.span("worktree_setup", "worktree_setup")()
+	// A retry counts its turns from zero and may begin again at the head of
+	// the repository; a task that goes on must find its work.
+	worktrees, branch, err := x.r.ensureTaskWorktrees(x.id, x.task.WorktreePaths, x.task.BranchName, x.task.Turns == 0)
+	if err != nil {
+		return err
+	}
+	x.worktrees = worktrees
+	return x.store.UpdateTaskWorktrees(x.ctx, x.id, worktrees, branch)
+}
+
+// turn runs the agent once and reports whether it has to go on.
+func (x *taskRun) turn(ctx context.Context) (goOn bool) {
+	x.turns++
+	logger.Runner.Info("turn", "task", x.id, "turn", x.turns, "session", x.session)
+	res, err := x.launch(ctx)
+	if x.session != "" && (errors.Is(err, errSessionLost) || errors.Is(err, errEmptyOutput)) {
+		x.keepOutput(res)
+		x.startOver(err)
+		return true
+	}
+	x.keepOutput(res)
+	// A failure that the agent reported is an answer as well.
+	_, reported := errors.AsType[*agentError](err)
+	answered := err == nil || reported
+	if answered {
+		x.keepAnswer(res.Output)
+	}
+	if err := x.keepCommits(x.turns); err != nil {
+		x.r.failTask(x.taskRecord, commitHistoryFailure(err))
+		return false
+	}
+	if answered {
+		if spent := x.overBudget(); spent != "" {
+			x.pauseForBudget(spent)
+			return false
+		}
+	}
+	if err != nil {
+		x.fail(res, err)
+		return false
+	}
+	return x.next(res.Output)
+}
+
+// launch runs the agent for the current turn.
+func (x *taskRun) launch(ctx context.Context) (*agentResult, error) {
+	role, label := agents.Implementation, "implementation_"+strconv.Itoa(x.turns)
+	if x.testing {
+		role, label = agents.Testing, "test_"+strconv.Itoa(x.turns)
+	}
+	board := x.describeBoard()
+	defer x.span("agent_turn", label)()
+	return x.r.runTaskAgent(ctx, role, x.task, x.prompt, runAgentOpts{
+		Session: x.session, Fresh: x.fresh, Model: x.task.EffectiveModel(), Turn: x.turns,
+		Worktrees: x.worktrees, Env: board,
+	})
+}
+
+// describeBoard writes the current board to a file for the agent. The agent
+// can do without, so a board that cannot be written is only logged.
+func (x *taskRun) describeBoard() map[string]string {
+	defer x.span("board_context", "board_context_"+strconv.Itoa(x.turns))()
+	data, siblings, err := x.r.generateBoardContextAndMounts(x.id, x.task.MountWorktrees)
+	switch {
+	case err != nil:
+	case x.boardDir == "":
+		x.boardDir, err = writeBoardDir(data, x.r.tmpDir)
+	default:
+		err = os.WriteFile(filepath.Join(x.boardDir, "board.json"), data, 0o644)
+	}
+	if err != nil {
+		logger.Runner.Warn("describe the board", "task", x.id, "error", err)
+	} else {
+		x.siblings = siblings
+	}
+	return boardEnv(x.boardDir, x.siblings)
+}
+
+// keepOutput stores what the agent printed.
+func (x *taskRun) keepOutput(res *agentResult) {
+	if res == nil {
+		return // no process ran
+	}
+	x.saveTurn(x.turns, res, nil)
+}
+
+// keepCommits records the commits that the agent made up to a turn, also when
+// the time of the run is up.
+func (x *taskRun) keepCommits(turn int) error {
+	return x.r.captureTaskCommits(x.ctx, x.id, turn, x.worktrees)
+}
+
+// keepAnswer stores the agent's answer, with the session it can be resumed in.
+// A test leaves the answer and the session of the work that it verifies.
+func (x *taskRun) keepAnswer(out *agentOutput) {
+	x.event(store.EventTypeOutput, map[string]string{
+		"result": out.Result, "stop_reason": out.StopReason, "session_id": out.SessionID,
+	})
+	if out.SessionID != "" {
+		x.session = out.SessionID
+	}
+	if x.testing {
+		x.setTurns(x.turns)
+	} else {
+		x.setResult(out.Result, x.session, out.StopReason, x.turns)
+	}
+	// The harness may have chosen the model itself.
+	if out.ObservedModel != "" && out.ObservedModel != x.env.ModelName {
+		x.env.ModelName = out.ObservedModel
+		x.check("the environment", x.store.UpdateTaskEnvironment(x.ctx, x.id, x.env))
+	}
+}
+
+// startOver drops a conversation that the agent cannot go on with.
+func (x *taskRun) startOver(why error) {
+	logger.Runner.Warn("the agent starts over without its session", "task", x.id, "session", x.session, "error", why)
+	if errors.Is(why, errSessionLost) {
+		x.note("Session expired or lost. Retrying with fresh session...")
+	} else {
+		x.note("Session resume failed (empty output). Retrying with fresh session...")
+	}
+	x.session, x.prompt = "", x.fresh
+}
+
+// overBudget returns what the task has spent beyond the limit that its user
+// set, or "" while it is within.
+func (x *taskRun) overBudget() string {
+	task, err := x.read()
+	if err != nil {
+		return ""
+	}
+	u := task.Usage
+	input := u.InputTokens + u.CacheReadInputTokens + u.CacheCreationTokens
+	switch {
+	case task.MaxCostUSD > 0 && u.CostUSD >= task.MaxCostUSD:
+		return fmt.Sprintf("cost budget exceeded: $%.4f of $%.4f", u.CostUSD, task.MaxCostUSD)
+	case task.MaxInputTokens > 0 && input >= task.MaxInputTokens:
+		return fmt.Sprintf("token budget exceeded: %d of %d input tokens", input, task.MaxInputTokens)
+	default:
+		return ""
+	}
+}
+
+// pauseForBudget hands the task to its user, who can raise the limit.
+func (x *taskRun) pauseForBudget(spent string) {
+	x.check("the failure category", x.store.SetTaskFailureCategory(x.ctx, x.id, store.FailureCategoryBudget))
+	x.event(store.EventTypeSystem, map[string]any{"message": spent, "budget_exceeded": true})
+	x.wait()
+}
+
+// wait hands the task to its user, with a summary of what was done.
+func (x *taskRun) wait() {
+	x.r.GenerateOversightBackground(x.id)
+	if x.move(store.TaskStatusWaiting, store.TriggerSystem) == nil {
+		x.beginWaiting()
+	}
+}
+
+// fail ends a run whose agent did not come to an end by itself.
+func (x *taskRun) fail(res *agentResult, err error) {
+	f := failure{err: err, session: x.session, turns: x.turns}
+	if res != nil && res.Output != nil {
+		f.stop = res.Output.StopReason
+		if f.session == "" {
+			// A run that was cut off can still be resumed.
+			f.session = res.Output.SessionID
+		}
+	}
+	x.r.failTask(x.taskRecord, f)
+}
+
+// next decides by the reason that the agent stopped for. It reports whether
+// the agent has to go on, which it does after a limit on one answer.
+func (x *taskRun) next(out *agentOutput) (goOn bool) {
+	switch out.StopReason {
+	case "max_tokens", "pause_turn":
+		if out.StopReason == "max_tokens" {
+			x.r.notifyStopReason(x.id, out.StopReason)
+		}
+		logger.Runner.Info("auto-continuing", "task", x.id, "stop_reason", out.StopReason)
+		x.prompt = ""
+		return true
+	}
+	switch {
+	case x.testing:
+		x.finishTest(out.Result)
+	default:
+		if out.StopReason == "end_turn" {
+			x.note("Task complete — awaiting review.")
+		}
+		x.wait()
+	}
+	return false
 }

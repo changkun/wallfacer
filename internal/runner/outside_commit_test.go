@@ -191,7 +191,8 @@ func TestEdge_PushAfterACommit(t *testing.T) {
 	}{
 		{"default threshold", "", false, true, store.EventTypeSystem, "Auto-push succeeded"},
 		{"below the threshold", "WALLFACER_AUTO_PUSH_THRESHOLD=2", false, false, store.EventTypeError, ""},
-		{"remote gone", "", true, false, store.EventTypeError, "auto-push failed for"},
+		{"remote gone", "", true, false, store.EventTypeError, "auto-push failed"},
+		{"switched off", "WALLFACER_AUTO_PUSH=false", false, false, store.EventTypeError, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -269,6 +270,12 @@ func TestEdge_SyncHandsAConflictToTheAgent(t *testing.T) {
 	last := strings.Join(b.taskLaunches()[1].Args, " ")
 	if !strings.Contains(last, "conflicting changes") || !strings.Contains(last, "--resume s0") {
 		t.Errorf("the agent was told %q, want the conflict in its session", last)
+	}
+	// Both agents have a turn of their own, so neither output is lost.
+	for name, want := range map[string]string{"outputs/turn-0001.stderr.txt": "resolver died", "outputs/turn-0002.json": "merged by hand"} {
+		if got, err := b.store.ReadBlob(task.ID, name); err != nil || !strings.Contains(string(got), want) {
+			t.Errorf("%s = %q, %v, want %q", name, got, err, want)
+		}
 	}
 	if got := readFile(filepath.Join(wt, "README.md")); got != "task side\n" || git(t, wt, "branch", "--show-current") != task.BranchName {
 		t.Errorf("README.md = %q on %q", got, git(t, wt, "branch", "--show-current"))
