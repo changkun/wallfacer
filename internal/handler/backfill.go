@@ -12,12 +12,16 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
+var failBackfillLimit = newFailure(http.StatusUnprocessableEntity, "task_backfill_limit_invalid",
+	"The number of tasks has to be a whole number. Enter 0 for all of them.")
+
 // runBackfillBatch is the shared scaffolding for "scan all tasks, queue
 // background work for those missing X" endpoints (GenerateMissingTitles,
 // GenerateMissingOversight, and any future backfills with the same
 // shape).
 //
-// limit comes from ?limit=N with a default of 10 and 0 meaning "no cap".
+// limit comes from ?limit=N or {"limit": N} with a default of 10 and 0 meaning
+// "no cap".
 // eligible decides which tasks qualify (consulted after the full task
 // list is loaded); queue performs the side effect for each accepted
 // task — typically a background goroutine that calls the runner.
@@ -36,11 +40,26 @@ func (h *Handler) runBackfillBatch(
 		return
 	}
 
+	req, ok := decodeOptionalBody[struct {
+		Limit *int `json:"limit"`
+	}](w, r)
+	if !ok {
+		return
+	}
 	limit := 10
+	if req.Limit != nil {
+		limit = *req.Limit
+	}
 	if v := r.URL.Query().Get("limit"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
-			limit = n
+		n, err := strconv.Atoi(v)
+		if err != nil {
+			n = -1
 		}
+		limit = n
+	}
+	if limit < 0 {
+		fail(w, r, failBackfillLimit, nil)
+		return
 	}
 
 	tasks, err := s.ListTasks(r.Context(), true)
