@@ -1,0 +1,379 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package cli
+
+import (
+	"encoding/json/v2"
+	"fmt"
+	"io"
+	"io/fs"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"syscall"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"golang.org/x/oauth2"
+
+	"latere.ai/x/pkg/wait/waittest"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/store/storetest"
+)
+
+// liveServer is a server command running in this process.
+type liveServer struct {
+	URL string
+	key string // sent as the bearer token when set
+}
+
+// startCommand runs a server command on a free port of this machine, waits
+// until it answers and returns its address. The command is stopped the way an
+// operator stops it, with SIGTERM, and must return before the test ends.
+func startCommand(t *testing.T, run func(addr string)) *liveServer {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("a process cannot send itself the signal that stops the server")
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	if err := ln.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// While this channel is registered, a SIGTERM the command does not catch
+	// does not end the test process.
+	caught := make(chan os.Signal, 1)
+	signal.Notify(caught, syscall.SIGTERM)
+	done := make(chan struct{})
+	go func() { defer close(done); run(addr) }()
+	t.Cleanup(func() {
+		defer signal.Stop(caught)
+		self, err := os.FindProcess(os.Getpid())
+		if err == nil {
+			err = self.Signal(syscall.SIGTERM)
+		}
+		if err != nil {
+			t.Errorf("stop the server: %v", err)
+		}
+		select {
+		case <-done:
+		case <-time.After(20 * time.Second):
+			t.Error("the server still runs 20 s after SIGTERM")
+		}
+	})
+	s := &liveServer{URL: "http://" + addr}
+	waittest.For(t, 20*time.Second, func() bool {
+		conn, err := net.DialTimeout("tcp", addr, time.Second)
+		if err != nil {
+			return false
+		}
+		_ = conn.Close()
+		return true
+	})
+	return s
+}
+
+// startRun starts `wallfacer run` with the config directory dir. lines are
+// added to its env file. Nothing it does reaches past this machine: the agent
+// CLI is a file that is never run, and the sign-in service and the coordinator
+// are closed ports unless lines or the environment say otherwise.
+func startRun(t *testing.T, dir string, docs fs.FS, lines ...string) *liveServer {
+	t.Helper()
+	for _, k := range []string{
+		"AUTH_URL", "AUTH_CLIENT_ID", "AUTH_CLIENT_SECRET", "AUTH_AUDIENCE", "AUTH_ISSUER", "AUTH_JWKS_URL", "AUTH_REDIRECT_URL", "AUTH_COOKIE_KEY",
+		"WALLFACER_CLOUD", "WALLFACER_SERVER_API_KEY", "WALLFACER_COORDINATION", "ADDR", "DATA_DIR", "ENV_FILE", "LOG_FORMAT",
+	} {
+		t.Setenv(k, "")
+	}
+	if os.Getenv("WALLFACER_COORDINATION_URL") == "" {
+		t.Setenv("WALLFACER_COORDINATION_URL", "ws://127.0.0.1:1/")
+	}
+	env := filepath.Join(dir, ".env")
+	lines = append([]string{"WALLFACER_HOST_CLAUDE_BINARY=" + env, "AUTH_URL=http://127.0.0.1:1", "WALLFACER_SERVER_API_KEY=key-1"}, lines...)
+	if err := os.WriteFile(env, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := startCommand(t, func(addr string) {
+		RunServer(dir, []string{"-no-browser", "-addr", addr}, stubVueFS(t), docs)
+	})
+	s.key = "key-1"
+	return s
+}
+
+// do sends a request and returns the response with its body read.
+func (s *liveServer) do(t *testing.T, method, path, body string) (*http.Response, string) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), method, s.URL+path, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.key != "" {
+		req.Header.Set("Authorization", "Bearer "+s.key)
+	}
+	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	defer client.CloseIdleConnections()
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("%s %s: %v", method, path, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("%s %s: read: %v", method, path, err)
+	}
+	return resp, string(b)
+}
+
+// getJSON reads a 200 answer into v.
+func (s *liveServer) getJSON(t *testing.T, path string, v any) {
+	t.Helper()
+	resp, body := s.do(t, http.MethodGet, path, "")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET %s: status %d: %s", path, resp.StatusCode, body)
+	}
+	if err := json.Unmarshal([]byte(body), v, jsonopt.Read); err != nil {
+		t.Fatalf("GET %s: %v: %s", path, err, body)
+	}
+}
+
+// TestCommand_RunOpensTheBoard holds that `wallfacer run` hands the browser
+// the address the board answers on, and that the page carries the server key.
+func TestCommand_RunOpensTheBoard(t *testing.T) {
+	bin, dir := t.TempDir(), t.TempDir()
+	opened := filepath.Join(bin, "opened")
+	launcher := filepath.Join(bin, browserLauncher(t))
+	if err := os.WriteFile(launcher, []byte("#!/bin/sh\necho \"$1\" > '"+opened+".tmp' && mv '"+opened+".tmp' '"+opened+"'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	ownSignIn(t)
+	env := filepath.Join(dir, "my.env")
+	if err := os.WriteFile(env, []byte("WALLFACER_HOST_CLAUDE_BINARY="+env+"\nWALLFACER_SERVER_API_KEY=key-1\nAUTH_URL=http://127.0.0.1:1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := startCommand(t, func(addr string) {
+		RunServer(dir, []string{"-addr", addr, "-env-file", env, "-data", filepath.Join(dir, "tasks")}, stubVueFS(t), testDocsFS())
+	})
+
+	var got []byte
+	waittest.For(t, 20*time.Second, func() bool {
+		var err error
+		got, err = os.ReadFile(opened)
+		return err == nil
+	})
+	if string(got) != s.URL+"\n" {
+		t.Errorf("the browser got %q, want %s", got, s.URL)
+	}
+	if resp, body := s.do(t, http.MethodGet, "/", ""); resp.StatusCode != http.StatusOK || !strings.Contains(body, `serverApiKey:"key-1"`) || !strings.Contains(body, `mode:"local"`) {
+		t.Errorf("page = %d %s, want the local board with the key", resp.StatusCode, body)
+	}
+	if resp, _ := s.do(t, http.MethodGet, "/api/config", ""); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("API without the key: status %d, want 401", resp.StatusCode)
+	}
+}
+
+// TestCommand_RunKeepsEarlierState starts on a config directory of an earlier
+// version. The workspace opens with its tasks, which the metrics count, and
+// the agent sessions move to their present place.
+func TestCommand_RunKeepsEarlierState(t *testing.T) {
+	ownSignIn(t)
+	dir, folder := t.TempDir(), t.TempDir()
+	groups, err := json.Marshal([]map[string]any{{"workspaces": []string{folder}}}, jsonopt.Write)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeSpecFile(t, filepath.Join(dir, "workspace-groups.json"), string(groups))
+	writeSpecFile(t, filepath.Join(dir, "planning", "group", "usage.jsonl"), "{}\n")
+
+	tasks, err := storetest.NewFileStore(t, filepath.Join(dir, "data", prompts.WorkspaceDataKey([]string{folder})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, category := range []store.FailureCategory{store.FailureCategoryTimeout, store.FailureCategoryTimeout, "", "archived"} {
+		task, err := tasks.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 5})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := tasks.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusFailed); err != nil {
+			t.Fatal(err)
+		}
+		if category == "archived" {
+			err = tasks.SetTaskArchived(t.Context(), task.ID, true)
+		} else if category != "" {
+			err = tasks.SetTaskFailureCategory(t.Context(), task.ID, category)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	tasks.Close()
+
+	s := startRun(t, dir, testDocsFS())
+	_, metrics := s.do(t, http.MethodGet, "/metrics", "")
+	for _, want := range []string{
+		`wallfacer_tasks_total{archived="false",status="failed"} 3`,
+		`wallfacer_tasks_total{archived="true",status="failed"} 1`,
+		`wallfacer_failed_tasks_by_category{category="timeout"} 2`,
+		`wallfacer_failed_tasks_by_category{category="unknown"} 1`,
+		`wallfacer_circuit_breaker_open 0`,
+		`wallfacer_running_containers 0`,
+	} {
+		if !strings.Contains(metrics, want+"\n") {
+			t.Errorf("metrics lack %q:\n%s", want, metrics)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "agent-sessions", "group", "usage.jsonl")); err != nil {
+		t.Errorf("the earlier agent session did not move: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "planning")); !os.IsNotExist(err) {
+		t.Errorf("the former directory is still there: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "workspaces.json")); err != nil {
+		t.Errorf("the workspace was not recorded anew: %v", err)
+	}
+}
+
+// TestCommand_RunDocs holds the documentation the board serves: which pages
+// are listed in which order, their text, their pictures and the search.
+func TestCommand_RunDocs(t *testing.T) {
+	ownSignIn(t)
+	long := strings.Repeat("word ", 40)
+	docs := fstest.MapFS{
+		"docs/guide/usage.md": {Data: []byte("# Manual\n\n[Skipped](zebra.md)\n\n## Reading Order\n\n### 1. First steps\n\n- [Two](two.md)\n- [Gone](gone.md)\n- [Elsewhere](../internals/one.md)\n\n### 2. More\n\n[One](one.md)\n\n## After\n\n[Zebra](zebra.md)\n")},
+		"docs/guide/one.md":   {Data: []byte("# One\n\n" + long + "the needle\n here " + long)},
+		"docs/guide/two.md":   {Data: []byte("# Two needles\n\n## Part\n\n  First paragraph.  \nSecond.\n")},
+		"docs/guide/zebra.md": {Data: []byte("No heading here.\n")},
+		"docs/guide/pic.png":  {Data: []byte("png bytes")},
+
+		"docs/internals/internals.md": {Data: []byte("## Reading Order\n\n[Deep](deep.md)\n[Gone](gone.md)\n")},
+		"docs/internals/deep.md":      {Data: []byte("# Deep\n")},
+		"docs/internals/other.md":     {Data: []byte("# Other\n")},
+	}
+	for name := range map[string]string{"a.jpg": "", "a.jpeg": "", "a.svg": "", "a.webp": "", "a.gif": ""} {
+		docs["docs/guide/"+name] = &fstest.MapFile{Data: []byte("picture")}
+	}
+	s := startRun(t, t.TempDir(), docs)
+
+	type page struct {
+		Slug     string `json:"slug"`
+		Title    string `json:"title"`
+		Category string `json:"category"`
+		Section  string `json:"section"`
+		Order    int    `json:"order"`
+	}
+	var pages []page
+	s.getJSON(t, "/api/docs", &pages)
+	want := []page{
+		{"guide/usage", "Manual", "guide", "1. First steps", 0},
+		{"guide/two", "Two needles", "guide", "1. First steps", 1},
+		{"guide/one", "One", "guide", "2. More", 2},
+		{"guide/zebra", "zebra", "guide", "", 0},
+		{"internals/internals", "Technical Internals", "internals", "", 0},
+		{"internals/deep", "Deep", "internals", "", 1},
+		{"internals/other", "Other", "internals", "", 0},
+	}
+	if !slices.Equal(pages, want) {
+		t.Errorf("pages = %+v\nwant    %+v", pages, want)
+	}
+
+	for _, tt := range []struct {
+		path, contentType, body string
+		status                  int
+	}{
+		{"/api/docs/guide/zebra", "text/markdown; charset=utf-8", "No heading here.\n", 200},
+		{"/api/docs/guide/gone", "", "", 404},
+		{"/api/docs-asset/guide/pic.png", "image/png", "png bytes", 200},
+		{"/api/docs-asset/guide/a.jpg", "image/jpeg", "picture", 200},
+		{"/api/docs-asset/guide/a.jpeg", "image/jpeg", "picture", 200},
+		{"/api/docs-asset/guide/a.svg", "image/svg+xml", "picture", 200},
+		{"/api/docs-asset/guide/a.webp", "image/webp", "picture", 200},
+		{"/api/docs-asset/guide/a.gif", "image/gif", "picture", 200},
+		{"/api/docs-asset/guide/one.md", "", "", 400},
+		{"/api/docs-asset/guide/gone.png", "", "", 404},
+	} {
+		resp, body := s.do(t, http.MethodGet, tt.path, "")
+		if resp.StatusCode != tt.status {
+			t.Errorf("GET %s: status %d, want %d", tt.path, resp.StatusCode, tt.status)
+		} else if tt.status == 200 && (body != tt.body || resp.Header.Get("Content-Type") != tt.contentType) {
+			t.Errorf("GET %s = %s %q, want %s %q", tt.path, resp.Header.Get("Content-Type"), body, tt.contentType, tt.body)
+		}
+	}
+
+	type hit struct {
+		Slug    string `json:"slug"`
+		Title   string `json:"title"`
+		Snippet string `json:"snippet"`
+	}
+	for query, want := range map[string][]hit{
+		"NEEDLE": {
+			{"guide/two", "Two needles", "First paragraph."},
+			{"guide/one", "One", "… " + strings.Repeat("word ", 13) + "the needle here " + strings.Repeat("word ", 12) + "wor …"},
+		},
+		"no heading": {{"guide/zebra", "zebra", "No heading here."}},
+		"n":          {},
+		"nowhere":    {},
+	} {
+		var got []hit
+		s.getJSON(t, "/api/docs-search?q="+url.QueryEscape(query), &got)
+		if got == nil || !slices.Equal(got, want) {
+			t.Errorf("search %q = %+v\nwant %+v", query, got, want)
+		}
+	}
+}
+
+// TestCommand_RunGitHubConnection holds that the board asks the sign-in
+// service for the GitHub connection with the user's own sign-in, and never
+// shows the credential it gets.
+func TestCommand_RunGitHubConnection(t *testing.T) {
+	ids, signIn := newIdentityService(t), ownSignIn(t)
+	dir := t.TempDir()
+	s := startRun(t, dir, testDocsFS(), "AUTH_URL="+ids.URL, "WALLFACER_COORDINATION=0")
+	var status struct {
+		Connected bool `json:"connected"`
+	}
+	s.openWorkspace(t, t.TempDir())
+	s.getJSON(t, "/api/github/auth/status", &status)
+	if status.Connected {
+		t.Error("connected without a sign-in")
+	}
+	if err := signIn.Save(&oauth2.Token{AccessToken: "login-1", Expiry: time.Now().Add(time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	s.getJSON(t, "/api/github/auth/status", &status)
+	if _, bearers := ids.asked("/me/integrations/github/token"); !status.Connected || !slices.Equal(bearers, []string{"login-1"}) {
+		t.Errorf("connected = %v after asking with %q, want one question as login-1", status.Connected, bearers)
+	}
+	if _, body := s.do(t, http.MethodGet, "/api/github/auth/status", ""); strings.Contains(body, "gh-secret") {
+		t.Errorf("the status shows the credential: %s", body)
+	}
+}
+
+// openWorkspace creates a workspace of one folder and opens it.
+func (s *liveServer) openWorkspace(t *testing.T, folder string) {
+	t.Helper()
+	body := fmt.Sprintf(`{"name":"w","folders":[%q]}`, folder)
+	resp, got := s.do(t, http.MethodPost, "/api/workspaces", body)
+	var made struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal([]byte(got), &made, jsonopt.Read); err != nil || made.ID == "" || resp.StatusCode/100 != 2 {
+		t.Fatalf("create a workspace: %d %s", resp.StatusCode, got)
+	}
+	if resp, got := s.do(t, http.MethodPost, "/api/workspaces/"+made.ID+"/activate", ""); resp.StatusCode/100 != 2 {
+		t.Fatalf("open the workspace: %d %s", resp.StatusCode, got)
+	}
+}
