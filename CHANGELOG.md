@@ -10,6 +10,16 @@ committed: the commit log already holds that.
 
 ## Unreleased
 
+### Security
+
+- Built with Go 1.27.5, golang.org/x/net v0.64.0 and OpenTelemetry 1.47.0,
+  past every known vulnerability in the standard library and the Go modules
+  that this code can reach. Among them are a flaw in certificate verification
+  (GO-2026-6809), a crash of the HTTP server when a request body's size limit
+  races with its headers (GO-2026-6859), a way past the length limit on
+  telemetry attribute values (GO-2026-6974), and excessive CPU use on
+  international domain names (GO-2026-7051).
+
 ### Changed
 
 - gRPC-Go v1.83.2, past GO-2026-6443 (GHSA-2v4p-qf9q-27wj), in which a gRPC
