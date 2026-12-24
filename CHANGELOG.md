@@ -60,6 +60,19 @@ committed: the commit log already holds that.
   the main branch, fails in one repository after another has already received
   the work, the error says which ones have it.
 
+- A worktree that loses its link to the repository keeps its files. Every two
+  minutes the health check looked for such worktrees and, like the next run of
+  the task, deleted the folder and checked the branch out again, without the
+  changes nobody had committed. The folder is now linked again in place. A
+  worktree that is gone together with its branch is reported as lost; it is no
+  longer replaced by an empty one that then commits as "nothing to merge".
+
+- A task that cannot be set up in one repository keeps its worktrees in the
+  others. They were deleted with the failed one.
+
+- Two workspace folders with the same last name, such as `api/app` and
+  `web/app`, get a worktree each. The second one was given the first one's.
+
 - A `CLAUDE.md` or `AGENTS.md` that a task creates is committed. Until now it
   was deleted before the commit.
 

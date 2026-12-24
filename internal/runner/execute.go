@@ -331,37 +331,19 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 	var branchName string
 	needSetup := len(worktreePaths) == 0
 	if !needSetup {
-		// Verify stored paths still exist on disk and are valid git repos.
-		// A directory can exist but have a broken .git link (e.g. if the
-		// container deleted the .git file), so check both.
-		for _, wt := range worktreePaths {
-			if _, statErr := os.Stat(wt); statErr != nil {
-				logger.Runner.Warn("stored worktree path missing, will recreate",
-					"task", taskID, "path", wt)
+		for repo, wt := range worktreePaths {
+			if err := checkWorktree(repo, wt); err != nil {
+				logger.Runner.Warn("worktree needs repair", "task", taskID, "error", err)
 				needSetup = true
-				break
-			}
-			if !gitutil.IsGitRepo(wt) {
-				logger.Runner.Warn("stored worktree path is not a valid git repo, will recreate",
-					"task", taskID, "path", wt)
-				needSetup = true
-				break
 			}
 		}
 	}
 	if needSetup {
 		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "worktree_setup", Label: "worktree_setup"})
 
-		// Use ensureTaskWorktrees with the stored paths and branch name so
-		// that existing branches are reattached (preserving committed changes)
-		// rather than creating fresh worktrees from HEAD. When the task has
-		// no stored paths (first run), this falls back to setupWorktrees
-		// behavior which uses r.Workspaces().
-		if len(task.WorktreePaths) > 0 {
-			worktreePaths, branchName, err = r.ensureTaskWorktrees(taskID, task.WorktreePaths, task.BranchName)
-		} else {
-			worktreePaths, branchName, err = r.setupWorktrees(taskID)
-		}
+		// A retry counts its turns from zero and may begin again at the head
+		// of the repository; a task that goes on must find its work.
+		worktreePaths, branchName, err = r.ensureTaskWorktrees(taskID, task.WorktreePaths, task.BranchName, task.Turns == 0)
 		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanEnd, store.SpanData{Phase: "worktree_setup", Label: "worktree_setup"})
 
 		if err != nil {

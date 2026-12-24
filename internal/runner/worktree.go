@@ -7,119 +7,209 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/google/uuid"
+	"latere.ai/x/pkg/cmdexec"
 	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// setupWorktrees creates an isolated working directory for each workspace.
-// For git-backed workspaces a proper git worktree is created.
-// For non-git workspaces a snapshot copy is created and tracked with a local
-// git repo so that the same commit pipeline can be used for both cases.
-// Returns (worktreePaths, branchName, error).
-// Idempotent: if the worktree/snapshot directory already exists it is reused.
+// errWorkLost is a recorded worktree whose folder is gone together with what
+// it could be rebuilt from.
+var errWorkLost = errors.New("the work of the task is gone")
+
+// setupWorktrees creates the worktrees of a task that has none yet, one for
+// each workspace, and returns them with the task's branch.
 func (r *Runner) setupWorktrees(taskID uuid.UUID) (map[string]string, string, error) {
-	return r.ensureTaskWorktrees(taskID, nil, "")
+	return r.ensureTaskWorktrees(taskID, nil, "", true)
 }
 
-// ensureTaskWorktrees creates or reuses worktrees for each workspace. When existing
-// is non-nil, only those repos are processed (reattach mode). Otherwise all configured
-// workspaces are used. For git repos a proper worktree is created; for non-git
-// workspaces a snapshot copy with a local git repo is set up instead. The worktreeMu
-// must be held by the caller (or this method acquires it internally).
-func (r *Runner) ensureTaskWorktrees(taskID uuid.UUID, existing map[string]string, branchName string) (map[string]string, string, error) {
+// EnsureTaskWorktrees makes the recorded worktrees of a task usable again. One
+// that is in order stays as it is, one that lost its link to the repository is
+// linked again with its files in place, and one whose folder is gone is
+// checked out from the task's branch. When the branch is gone too, the work
+// is lost, and that is an error rather than a fresh worktree.
+func (r *Runner) EnsureTaskWorktrees(taskID uuid.UUID, existing map[string]string, branchName string) (map[string]string, string, error) {
+	return r.ensureTaskWorktrees(taskID, existing, branchName, len(existing) == 0)
+}
+
+// ensureTaskWorktrees sets up or repairs the worktrees in existing, or one for
+// each workspace when existing is empty. startOver allows a worktree whose
+// folder and branch are both gone to begin again at the head of its
+// repository, which is right for a task that runs from its first turn.
+//
+// When a workspace fails, the worktrees this call created are removed again
+// and all others stay.
+func (r *Runner) ensureTaskWorktrees(taskID uuid.UUID, existing map[string]string, branchName string, startOver bool) (map[string]string, string, error) {
 	r.worktreeMu.Lock()
 	defer r.worktreeMu.Unlock()
 
 	if branchName == "" {
 		branchName = "task/" + taskID.String()[:8]
 	}
-	worktreePaths := make(map[string]string)
-	createdPaths := make(map[string]string)
-
-	repos := r.Workspaces()
-	if len(existing) > 0 {
-		repos = make([]string, 0, len(existing))
-		for repoPath := range existing {
-			repos = append(repos, repoPath)
-		}
+	planned := existing
+	if len(planned) == 0 {
+		planned = r.planWorktrees(taskID, r.Workspaces())
 	}
 
-	for _, ws := range repos {
-		basename := filepath.Base(ws)
-		worktreePath := ""
-		if existing != nil {
-			worktreePath = existing[ws]
-		}
-		if worktreePath == "" {
-			worktreePath = filepath.Join(r.worktreesDir, taskID.String(), basename)
-		}
-
-		// Idempotent: reuse existing worktree/snapshot (e.g. task resumed from waiting).
-		// The directory must also be a valid git repo; if the .git link inside the
-		// worktree was deleted or corrupted (e.g. by a container), we tear the
-		// directory down and recreate it below.
-		if _, err := os.Stat(worktreePath); err == nil {
-			if gitutil.IsGitRepo(worktreePath) {
-				worktreePaths[ws] = worktreePath
-				continue
+	var created []func()
+	for _, ws := range slices.Sorted(maps.Keys(planned)) {
+		undo, err := ensureWorktree(ws, planned[ws], branchName, startOver)
+		if err != nil {
+			for _, undo := range created {
+				undo()
 			}
-			logger.Runner.Warn("worktree directory exists but is not a valid git repo, removing",
-				"workspace", ws, "path", worktreePath)
-			if removeErr := os.RemoveAll(worktreePath); removeErr != nil {
-				logger.Runner.Warn("failed to remove broken worktree directory",
-					"workspace", ws, "path", worktreePath, "error", removeErr)
-			}
-
+			return nil, "", err
 		}
-
-		if err := os.MkdirAll(filepath.Dir(worktreePath), 0755); err != nil {
-			r.cleanupWorktrees(taskID, createdPaths, branchName)
-			return nil, "", fmt.Errorf("mkdir worktree parent: %w", err)
+		if undo != nil {
+			created = append(created, undo)
 		}
-
-		if gitutil.IsGitRepo(ws) {
-			if err := gitutil.CreateWorktree(ws, worktreePath, branchName); errors.Is(err, gitutil.ErrEmptyRepo) {
-				// Empty repo (no commits) — fall back to snapshot so
-				// the task can still run with a local git for tracking.
-				logger.Runner.Warn("empty git repo, using snapshot instead", "workspace", ws)
-				if err := setupNonGitSnapshot(ws, worktreePath); err != nil {
-					r.cleanupWorktrees(taskID, createdPaths, branchName)
-					return nil, "", fmt.Errorf("snapshot for empty repo %s: %w", ws, err)
-				}
-			} else if err != nil {
-				r.cleanupWorktrees(taskID, createdPaths, branchName)
-				return nil, "", fmt.Errorf("createWorktree for %s: %w", ws, err)
-			}
-		} else {
-			if err := setupNonGitSnapshot(ws, worktreePath); err != nil {
-				r.cleanupWorktrees(taskID, createdPaths, branchName)
-				return nil, "", fmt.Errorf("snapshot for %s: %w", ws, err)
-			}
-		}
-
-		worktreePaths[ws] = worktreePath
-		createdPaths[ws] = worktreePath
 	}
-
-	return worktreePaths, branchName, nil
+	return maps.Clone(planned), branchName, nil
 }
 
-// EnsureTaskWorktrees recreates missing task worktrees when the task branch
-// still exists (for example after a lost linked-worktree directory). Existing
-// worktrees are reused unchanged.
-func (r *Runner) EnsureTaskWorktrees(taskID uuid.UUID, existing map[string]string, branchName string) (map[string]string, string, error) {
-	return r.ensureTaskWorktrees(taskID, existing, branchName)
+// planWorktrees names a folder for the worktree of each workspace. Workspaces
+// that share their last name are told apart by a number.
+func (r *Runner) planWorktrees(taskID uuid.UUID, workspaces []string) map[string]string {
+	planned := make(map[string]string, len(workspaces))
+	taken := map[string]bool{}
+	for _, ws := range workspaces {
+		if _, again := planned[ws]; again {
+			continue
+		}
+		name := filepath.Base(ws)
+		for n := 2; taken[name]; n++ {
+			name = fmt.Sprintf("%s-%d", filepath.Base(ws), n)
+		}
+		taken[name] = true
+		planned[ws] = filepath.Join(r.worktreesDir, taskID.String(), name)
+	}
+	return planned
+}
+
+// ensureWorktree makes worktree a usable checkout of the task's branch in ws.
+// undo is set when it had to be created, and removes it.
+func ensureWorktree(ws, worktree, branch string, startOver bool) (undo func(), err error) {
+	if _, statErr := os.Stat(worktree); statErr == nil {
+		if isWorktreeRoot(worktree) {
+			return nil, nil
+		}
+		logger.Runner.Warn("worktree lost its link to the repository, linking it again", "workspace", ws, "path", worktree)
+		return nil, relinkWorktree(ws, worktree, branch)
+	} else if !os.IsNotExist(statErr) {
+		return nil, fmt.Errorf("the worktree of %s cannot be read: %w", ws, statErr)
+	}
+
+	repo := gitutil.IsGitRepo(ws) && gitutil.HasCommits(ws)
+	hadBranch := repo && cmdexec.Git(ws, "rev-parse", "--verify", "-q", "refs/heads/"+branch).Run() == nil
+	switch {
+	case startOver || hadBranch:
+	case repo:
+		return nil, fmt.Errorf("%w: %s has neither the worktree nor the branch %s", errWorkLost, ws, branch)
+	default:
+		return nil, fmt.Errorf("%w: the copy of %s is not at %s", errWorkLost, ws, worktree)
+	}
+	if err := createWorktree(ws, worktree, branch, repo); err != nil {
+		return nil, err
+	}
+	return func() {
+		if repo {
+			if out, err := cmdexec.Git(ws, "worktree", "remove", "--force", worktree).Combined(); err != nil {
+				logger.Runner.Warn("remove worktree after a failed set-up", "repo", ws, "error", err, "output", out)
+			}
+			if !hadBranch {
+				if out, err := cmdexec.Git(ws, "branch", "-D", branch).Combined(); err != nil {
+					logger.Runner.Warn("remove branch after a failed set-up", "repo", ws, "error", err, "output", out)
+				}
+			}
+		}
+		if err := os.RemoveAll(worktree); err != nil {
+			logger.Runner.Warn("remove worktree folder after a failed set-up", "path", worktree, "error", err)
+		}
+		// Only an empty folder of the task goes with it.
+		_ = os.Remove(filepath.Dir(worktree))
+	}, nil
+}
+
+// createWorktree checks branch out at worktree, or copies ws there when it is
+// no repository or has no commit to branch from.
+func createWorktree(ws, worktree, branch string, repo bool) error {
+	if err := os.MkdirAll(filepath.Dir(worktree), 0755); err != nil {
+		return fmt.Errorf("mkdir worktree parent: %w", err)
+	}
+	if !repo {
+		if err := setupNonGitSnapshot(ws, worktree); err != nil {
+			return fmt.Errorf("snapshot for %s: %w", ws, err)
+		}
+		return nil
+	}
+	if err := gitutil.CreateWorktree(ws, worktree, branch); err != nil {
+		return fmt.Errorf("createWorktree for %s: %w", ws, err)
+	}
+	return nil
+}
+
+// relinkWorktree turns a folder that lost its git link back into a checkout of
+// branch without touching the files in it, so that what nobody committed shows
+// up as changes. When the repository no longer knows the worktree either, a
+// second one is made beside it and hands over its link.
+func relinkWorktree(ws, worktree, branch string) error {
+	failed := func(err error) error {
+		return fmt.Errorf("the worktree of %s lost its link to the repository; its files are in %s: %w", ws, worktree, err)
+	}
+	repo := gitutil.IsGitRepo(ws) && gitutil.HasCommits(ws)
+	if repo {
+		// The exit code also covers other worktrees of the repository.
+		_ = cmdexec.Git(ws, "worktree", "repair", worktree).Run()
+		if isWorktreeRoot(worktree) {
+			return nil
+		}
+	}
+
+	donor, err := os.MkdirTemp(filepath.Dir(worktree), ".relink-")
+	if err != nil {
+		return failed(err)
+	}
+	defer func() { _ = os.RemoveAll(donor) }() // it holds a second copy at most
+	if repo {
+		out, err := cmdexec.Git(ws, "worktree", "add", "--force", "--no-checkout", donor, branch).Combined()
+		if err != nil {
+			return failed(gitFailure("git worktree add", ws, err, out))
+		}
+	} else if err := setupNonGitSnapshot(ws, donor); err != nil {
+		return failed(err)
+	}
+
+	link := filepath.Join(worktree, ".git")
+	if info, err := os.Lstat(link); err == nil && !info.IsDir() {
+		if err := os.Remove(link); err != nil {
+			return failed(err)
+		}
+	}
+	if err := os.Rename(filepath.Join(donor, ".git"), link); err != nil {
+		return failed(err)
+	}
+	if repo {
+		if out, err := cmdexec.Git(ws, "worktree", "repair", worktree).Combined(); err != nil {
+			return failed(gitFailure("git worktree repair", ws, err, out))
+		}
+	}
+	// The index is that of an empty checkout; this fills it from the branch.
+	if out, err := cmdexec.Git(worktree, "reset", "-q").Combined(); err != nil {
+		return failed(gitFailure("git reset", ws, err, out))
+	}
+	return nil
 }
 
 // CleanupWorktrees is the exported variant of cleanupWorktrees for handler use.

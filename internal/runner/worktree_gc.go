@@ -12,7 +12,6 @@ import (
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/cmdexec"
 	"latere.ai/x/pkg/envutil"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -20,8 +19,8 @@ import (
 )
 
 // ScanMissingTaskWorktrees iterates over all tasks in in_progress, waiting,
-// and committing states and returns those where at least one WorktreePaths
-// entry is missing on disk. It does not remove anything.
+// and committing states and returns those with a worktree that is missing or no
+// longer linked to its repository. It changes nothing.
 func (r *Runner) ScanMissingTaskWorktrees(ctx context.Context) ([]store.Task, error) {
 	s := r.currentStore()
 	if s == nil {
@@ -45,16 +44,7 @@ func (r *Runner) ScanMissingTaskWorktrees(ctx context.Context) ([]store.Task, er
 				if _, statErr := os.Stat(path); os.IsNotExist(statErr) {
 					missing = append(missing, task)
 					break // one missing path is enough to flag the task
-				} else if statErr == nil && !gitutil.IsGitRepo(path) {
-					// Directory exists but .git link is broken — this happens
-					// when the container agent deletes or corrupts the .git
-					// file inside the worktree. Remove the broken directory
-					// so ensureTaskWorktrees can recreate it cleanly from
-					// the task branch (preserving committed work).
-					logger.Runner.Warn("worktree health: directory exists but is not a valid git repo, removing",
-						"task", task.ID, "path", path)
-					_ = os.RemoveAll(path)
-
+				} else if statErr == nil && !isWorktreeRoot(path) {
 					missing = append(missing, task)
 					break
 				}
@@ -65,7 +55,7 @@ func (r *Runner) ScanMissingTaskWorktrees(ctx context.Context) ([]store.Task, er
 }
 
 // RestoreMissingTaskWorktrees attempts to recreate worktrees for each task in
-// the slice by calling ensureTaskWorktrees. On success it appends a system
+// the slice with EnsureTaskWorktrees. On success it appends a system
 // event to the task's audit trail and increments the
 // wallfacer_worktree_restorations_total counter. Returns the count of
 // successfully restored tasks.
@@ -81,7 +71,7 @@ func (r *Runner) RestoreMissingTaskWorktrees(ctx context.Context, tasks []store.
 			logger.Runner.Debug("worktree health: skipping task with empty branch name", "task", task.ID)
 			continue
 		}
-		if _, _, err := r.ensureTaskWorktrees(task.ID, task.WorktreePaths, task.BranchName); err != nil {
+		if _, _, err := r.EnsureTaskWorktrees(task.ID, task.WorktreePaths, task.BranchName); err != nil {
 			logger.Runner.Warn("worktree health: restore failed", "task", task.ID, "error", err)
 			continue
 		}
