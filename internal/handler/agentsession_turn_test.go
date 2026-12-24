@@ -189,6 +189,7 @@ func (f *turnFixture) resumeInfo(t *testing.T) agentsession.ResumeInfo {
 // The specs the agent wrote become one planning commit that names the thread,
 // the reply carries that round, and the next turn resumes the same session.
 func TestAgentTurn_ReplyCommitsSpecsAndResumes(t *testing.T) {
+	t.Parallel()
 	ws := initGitTestRepo(t)
 	f := newTurnFixture(t, []string{ws},
 		scriptedTurn{

@@ -60,6 +60,7 @@ func driftOn() bool { return true }
 // TestDriftRoute_TesterSeesTheTaskChanges gives the tester the diff of the
 // task's commits, while the spec is in testing and names the commit range.
 func TestDriftRoute_TesterSeesTheTaskChanges(t *testing.T) {
+	t.Parallel()
 	ws := newDriftWorkspace(t)
 	base := gitOutput(t, ws, "rev-parse", "HEAD")
 	writeTestSpec(t, ws, "internal/x/a.go", "package x\n")
@@ -92,6 +93,7 @@ func TestDriftRoute_TesterSeesTheTaskChanges(t *testing.T) {
 // TestDriftRoute_VerdictWithoutCommit applies the outcome to the file when git
 // refuses to commit.
 func TestDriftRoute_VerdictWithoutCommit(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name    string
 		verdict spec.DriftVerdict

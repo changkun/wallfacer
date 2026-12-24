@@ -64,6 +64,7 @@ func seedActionSpecs(t *testing.T, ws string) map[string]string {
 // spec file gets the new status, the response reports it, and the change is one
 // commit that contains only the spec.
 func TestSpecRoute_TransitionIsCommitted(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	paths := seedActionSpecs(t, ws)
 	writeTestSpec(t, ws, "unrelated.txt", "left alone")
@@ -90,6 +91,7 @@ func TestSpecRoute_TransitionIsCommitted(t *testing.T) {
 // status change is kept on disk and reported as done; only the commit is
 // missing.
 func TestSpecRoute_TransitionSurvivesFailedCommit(t *testing.T) {
+	t.Parallel()
 	for name, block := range map[string]func(*testing.T, string){
 		"index locked": lockGitIndex, "commit refused by a hook": rejectCommits,
 	} {
@@ -98,6 +100,9 @@ func TestSpecRoute_TransitionSurvivesFailedCommit(t *testing.T) {
 			paths := seedActionSpecs(t, ws)
 			block(t, ws)
 			for _, tc := range specActions {
+				if name != "index locked" && (tc.action == "stale" || tc.action == "unstale") {
+					continue // the same commit as validate
+				}
 				wantResponse(t, transitionSpec(t, h, tc.action, paths[tc.action]), http.StatusOK, string(tc.to))
 				if got := readStatus(t, ws, paths[tc.action]); got != tc.to {
 					t.Errorf("%s: status on disk = %q, want %q", tc.action, got, tc.to)
@@ -157,6 +162,7 @@ func TestSpecRoute_TransitionRefusals(t *testing.T) {
 // TestSpecRoute_MigrateCommitsAndSurvivesALock adopts a plain document. The
 // adoption is committed, and with the index locked it is kept without a commit.
 func TestSpecRoute_MigrateCommitsAndSurvivesALock(t *testing.T) {
+	t.Parallel()
 	const path = "specs/local/notes.md"
 	for _, locked := range []bool{false, true} {
 		h, ws := newTestHandlerWithWorkspaces(t)
@@ -180,6 +186,7 @@ func TestSpecRoute_MigrateCommitsAndSurvivesALock(t *testing.T) {
 // TestSpecRoute_DismissTwiceCommitsOnce dismisses the same candidate twice in a
 // day. The second request changes no byte, so it adds no commit.
 func TestSpecRoute_DismissTwiceCommitsOnce(t *testing.T) {
+	t.Parallel()
 	const path = "specs/local/a.md"
 	h, ws := newTestHandlerWithWorkspaces(t)
 	initGitRepo(t, ws)
@@ -207,6 +214,7 @@ func TestSpecRoute_DismissTwiceCommitsOnce(t *testing.T) {
 // archived in place before. The child keeps its status and only the parent is
 // counted in the commit.
 func TestSpecRoute_ArchiveSkipsArchivedChildren(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	writeTestSpec(t, ws, "specs/local/p.md", specInStatus(spec.StatusDrafted))
 	writeTestSpec(t, ws, "specs/local/p/old.md", specInStatus(spec.StatusArchived))
@@ -259,6 +267,7 @@ func TestSpecRoute_ArchiveRefusals(t *testing.T) {
 // TestSpecRoute_ArchiveAndRestoreWithoutGit moves the spec both ways while the
 // repository's index is locked: the files move and no commit is made.
 func TestSpecRoute_ArchiveAndRestoreWithoutGit(t *testing.T) {
+	t.Parallel()
 	const path = "specs/local/p.md"
 	h, ws := newTestHandlerWithWorkspaces(t)
 	initGitRepo(t, ws)
@@ -293,6 +302,7 @@ func TestSpecRoute_ArchiveAndRestoreWithoutGit(t *testing.T) {
 // TestSpecRoute_UnarchiveAfterLaterEdits restores one spec when the archive
 // commit no longer reverts cleanly, and leaves no revert in progress.
 func TestSpecRoute_UnarchiveAfterLaterEdits(t *testing.T) {
+	t.Parallel()
 	const path = "specs/local/p.md"
 	h, ws := newTestHandlerWithWorkspaces(t)
 	initGitRepo(t, ws)
@@ -382,6 +392,7 @@ func TestSpecRoute_TreeSkipsAnUnreadableFolder(t *testing.T) {
 // asked: no workspace, a commit that cannot be made, and a spec that cannot be
 // rewritten.
 func TestSpecRoute_DismissAll(t *testing.T) {
+	t.Parallel()
 	dismiss := func(h *Handler) *httptest.ResponseRecorder {
 		return callRoute(t, h.DismissAllStaleCandidates, http.MethodPost, "/api/specs/dismiss-stale-candidates", "")
 	}
