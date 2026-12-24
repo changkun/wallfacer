@@ -1,17 +1,21 @@
 // ApiError is a failed API call: the HTTP status, the parsed body, the sentence
 // to show (message), and the server's stable error code. code is set when the
 // body is the error envelope and is '' otherwise; callers branch on it instead
-// of matching the message. The envelope's developer detail stays on body.
+// of matching the message. details is what the envelope says beside the message,
+// such as the tasks that stand in the way.
 // status is 0 and code 'unreachable' when no answer came at all.
 export class ApiError extends Error {
   status: number;
   body: unknown;
   code: string;
+  details: Record<string, unknown>;
   constructor(status: number, body: unknown, message: string, code = '') {
     super(message);
     this.status = status;
     this.body = body;
     this.code = code;
+    const envelope = (body as { error?: { details?: unknown } } | null)?.error;
+    this.details = envelope?.details && typeof envelope.details === 'object' ? envelope.details as Record<string, unknown> : {};
   }
 }
 

@@ -1,67 +1,54 @@
-import { describe, expect, it } from 'vitest';
-import { createApp, nextTick } from 'vue';
-import { createRouter, createMemoryHistory } from 'vue-router';
-import { createPinia } from 'pinia';
-
-import Topbar from './Topbar.vue';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { nextTick } from 'vue';
+import type { ServerConfig, Workspace } from '../api/types';
+import { useChatWindowStore } from '../chat/chatWindow';
+import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
+import { useWorkspacesStore } from '../stores/workspaces';
+import { useDockStore } from '../terminal/dock';
+import { press, show, stores } from '../../tests/page';
+import Topbar from './Topbar.vue';
 
-// The topbar replaced the status bar's Terminal and Shortcuts buttons and
-// carries the crumb (specs/shared/console-redesign/shell.md).
-async function mountTopbar(path: string) {
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [{ path: '/', component: { template: '<div />' } }, { path: '/:rest(.*)', component: { template: '<div />' } }],
-  });
-  await router.push(path);
-  await router.isReady();
-  const host = document.createElement('div');
-  document.body.appendChild(host);
-  const app = createApp(Topbar);
-  const pinia = createPinia();
-  app.use(pinia);
-  app.use(router);
-  app.mount(host);
-  await nextTick();
-  return { host, app, pinia };
-}
+let pinia: ReturnType<typeof stores>;
+beforeEach(() => { pinia = stores(); });
 
-describe('Topbar', () => {
-  it('names the page in the crumb and appends a leaf set by the page', async () => {
-    const { host, app, pinia } = await mountTopbar('/plan');
-    expect(host.querySelector('.crumb')!.textContent).toContain('Plan');
-    const ui = useUiStore(pinia);
-    ui.setCrumbLeaf('roadmap.md');
+describe('the top bar', () => {
+  it('names the workspace and the page', async () => {
+    useTaskStore().config = { workspace_id: 'one' } as ServerConfig;
+    useWorkspacesStore().workspaces = [{ id: 'one', name: 'demo', folders: ['/srv/demo'] } as Workspace];
+    const { host, router } = await show(Topbar, { pinia, at: '/plan' });
+    expect(host.querySelector('.crumb')!.textContent).toBe('demo›Plan');
+    await router.push('/routines');
     await nextTick();
-    expect(host.querySelector('.crumb .leaf')!.textContent).toBe('roadmap.md');
-    ui.clearCrumbLeaf();
-    await nextTick();
-    expect(host.querySelector('.crumb .leaf')!.textContent).toBe('Plan');
-    app.unmount(); host.remove();
+    expect(host.querySelector('.crumb')!.textContent).toBe('demo›Routines');
   });
 
-  it('renders the page actions a page registers and toggles the terminal', async () => {
-    const { host, app, pinia } = await mountTopbar('/');
-    const ui = useUiStore(pinia);
-    expect(host.querySelector('#topbar-actions')).toBeNull();
-    const Actions = { template: '<button data-action="page">page</button>' };
-    ui.setTopbarActions(Actions);
+  it('shows the controls of the page while it is there', async () => {
+    const ui = useUiStore();
+    const { host } = await show(Topbar, { pinia });
+    const controls = { template: '<i class="mine" />' };
+    ui.setTopbarActions(controls);
     await nextTick();
-    expect(host.querySelector('#topbar-actions [data-action="page"]')).toBeTruthy();
-    ui.clearTopbarActions(Actions);
+    expect(host.querySelector('.mine')).not.toBeNull();
+    ui.clearTopbarActions(controls);
     await nextTick();
-    expect(host.querySelector('#topbar-actions')).toBeNull();
-    const before = ui.showTerminal;
-    (host.querySelector('[data-action="terminal"]') as HTMLButtonElement).click();
-    await nextTick();
-    expect(ui.showTerminal).toBe(!before);
-    app.unmount(); host.remove();
+    expect(host.querySelector('.mine')).toBeNull();
   });
 
-  it('opens the shortcuts modal', async () => {
-    const { host, app, pinia } = await mountTopbar('/');
-    (host.querySelector('[data-action="shortcuts"]') as HTMLButtonElement).click();
-    expect(useUiStore(pinia).showShortcuts).toBe(true);
-    app.unmount(); host.remove();
+  it('opens and closes the terminal and the chat', async () => {
+    const { host } = await show(Topbar, { pinia });
+    await press('Terminal');
+    await press('Chat');
+    expect([useDockStore().terminalOpen, useChatWindowStore().open]).toEqual([true, true]);
+    expect(host.querySelectorAll('[aria-pressed="true"]')).toHaveLength(2);
+    await press('Terminal');
+    await press('Chat');
+    expect([useDockStore().terminalOpen, useChatWindowStore().open]).toEqual([false, false]);
+  });
+
+  it('offers no second chat on a page that is one', async () => {
+    useChatWindowStore().pageHasChat = true;
+    const { host } = await show(Topbar, { pinia, at: '/chat' });
+    expect(host.querySelector('[aria-label="Chat"]')).toBeNull();
   });
 });

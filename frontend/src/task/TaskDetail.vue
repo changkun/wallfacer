@@ -31,6 +31,7 @@ import { harnessLabel, supportedHarnesses } from '../harness/harness';
 import { renderMarkdown as renderResultMarkdown } from '../lib/markdown';
 import { ansiToHtml } from './ansi';
 import { useFocusTrap } from '../ui/useFocusTrap';
+import { taskLink } from '../lib/links';
 
 const props = defineProps<{ task: Task; initialTab?: string }>();
 const emit = defineEmits<{ close: [] }>();
@@ -69,7 +70,7 @@ const envRows = computed<{ label: string; value: string; mono?: boolean }[]>(() 
   return rows;
 });
 function openDep(id: string) {
-  detailRouter.push({ path: '/', query: { task: id } });
+  detailRouter.push(taskLink(id));
 }
 
 // Source spec link (Links → spec). The basename is shown as the label; the

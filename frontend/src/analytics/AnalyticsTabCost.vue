@@ -2,10 +2,11 @@
 import { ref, onMounted, watch, useTemplateRef, nextTick, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../api/client';
-import { basename } from '../shell/workspaceLabel';
+import { basename } from '../lib/workspaceName';
 import AppSelect from '../ui/AppSelect.vue';
 import { chartPalette, watchPalette } from './chartPalette';
 import { statusPill } from '../task/statusPill';
+import { taskLink } from '../lib/links';
 
 const WINDOW_OPTIONS = [
   { value: 7, label: 'Last 7 days' },
@@ -17,7 +18,7 @@ const router = useRouter();
 // Open a task from a Top Tasks row — deep-link via the hash route handler,
 // matching legacy modal-stats' closeStatsModal→openModal hop.
 function openTask(id: string) {
-  if (id) void router.push({ path: '/', hash: `#${id}` });
+  if (id) void router.push(taskLink(id));
 }
 
 interface Bucket {

@@ -122,12 +122,17 @@ button {
   color: var(--ink-4);
   border-color: var(--rule);
 }
-/* Destructive controls are named in the tone of what they do only once the
-   pointer is on them. */
-.btn.danger:hover {
-  background: color-mix(in srgb, var(--err) 12%, transparent);
+/* A button that destroys something says so at rest: it must not look like the
+   one beside it that cancels. */
+.btn.danger {
+  background: var(--tint-red);
   color: var(--err);
   border-color: color-mix(in srgb, var(--err) 35%, transparent);
+}
+.btn.danger:hover {
+  background: var(--err);
+  color: var(--bg-card);
+  border-color: var(--err);
 }
 /* A control that is waiting on work keeps its place and breathes. */
 .btn.pending,

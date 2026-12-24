@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { api } from '../api/client';
@@ -8,7 +7,7 @@ import type { Task } from '../api/types';
 import { renderMarkdown } from '../lib/markdown';
 import { highlightMatch } from '../lib/highlight';
 import { orderTags } from './tagBadge';
-import { cardActionsFor, primaryCardAction, CARD_ACTION_DEFS, type CardAction } from './cardActions';
+import { TASK_ACTIONS, actionsFor, mainActionFor, useTaskActions, type TaskAction } from '../task/actions';
 import AppSelect from '../ui/AppSelect.vue';
 import HarnessLogo from '../harness/HarnessLogo.vue';
 import { dependencyBadge, failureLabel } from './cardBadges';
@@ -182,13 +181,6 @@ const behind = useBehindCounts(
   toRef(props.task, 'updated_at'),
 );
 
-async function syncFromCard(e: Event) {
-  e.stopPropagation();
-  try {
-    await api('POST', '/api/git/sync', { task_id: props.task.id });
-  } catch { /* handled by SSE state refresh */ }
-}
-
 // Test-verification badge for the card's Row 1. Mirrors ui/js/render.js:
 // pass → ✓ verified; fail → ✗ verify failed; unknown → no verdict; an
 // untested waiting task → unverified. Other statuses get nothing.
@@ -252,12 +244,10 @@ const showResultPreview = computed(() => {
   return true;
 });
 
-const cardActions = computed(() =>
-  cardActionsFor(props.task).map((id) => CARD_ACTION_DEFS[id]),
-);
-const primaryAction = computed(() => primaryCardAction(props.task));
+const actions = useTaskActions();
+const cardActions = computed(() => actionsFor(props.task).map((id) => ({ id, ...TASK_ACTIONS[id] })));
+const primaryAction = computed(() => mainActionFor(props.task));
 
-const router = useRouter();
 const taskStore = useTaskStore();
 
 // Highlight the active board filter inside the card title (legacy parity).
@@ -347,19 +337,6 @@ function filterByTag(tag: string, e: Event) {
   taskStore.filterQuery = ('#' + tag).toLowerCase();
 }
 
-async function runCardAction(action: CardAction, e: Event) {
-  e.stopPropagation();
-  const id = props.task.id;
-  switch (action) {
-    case 'plan': router.push({ path: '/plan', query: { task: id } }); break;
-    case 'start': await api('PATCH', `/api/tasks/${id}`, { status: 'in_progress' }); break;
-    case 'retry': await api('PATCH', `/api/tasks/${id}`, { status: 'backlog' }); break;
-    case 'done': await api('POST', `/api/tasks/${id}/done`); break;
-    case 'resume': await api('POST', `/api/tasks/${id}/resume`); break;
-    case 'test': await api('POST', `/api/tasks/${id}/test`); break;
-  }
-}
-
 const cardRoot = ref<HTMLDivElement | null>(null);
 
 function focusSibling(direction: 'next' | 'prev' | 'left' | 'right') {
@@ -424,15 +401,15 @@ function onCardKeydown(e: KeyboardEvent) {
   // Per-status quick actions. Only fire when the action is in the matrix
   // for this card's current status (e.g. "s" → start on backlog only).
   if (e.key === 's' || e.key === 'd' || e.key === 'r' || e.key === 't' || e.key === 'p') {
-    const wanted: CardAction | null =
+    const wanted: TaskAction | null =
       e.key === 's' ? 'start'
         : e.key === 'd' ? 'done'
         : e.key === 'r' ? (props.task.session_id && props.task.status === 'waiting' ? 'resume' : 'retry')
         : e.key === 't' ? 'test'
         : 'plan';
-    if (wanted && cardActionsFor(props.task).includes(wanted)) {
+    if (wanted && actionsFor(props.task).includes(wanted)) {
       e.preventDefault();
-      void runCardAction(wanted, e);
+      void actions.run(props.task, wanted);
     }
   }
 }
@@ -512,7 +489,7 @@ function onCardKeydown(e: KeyboardEvent) {
     <!-- Behind-upstream: clicking Sync fires POST /api/git/sync for this task. -->
     <div v-if="showsBehind && behind.total.value > 0" class="task-card__behind" @click.stop>
       <span>{{ behind.total.value }} commit{{ behind.total.value === 1 ? '' : 's' }} behind</span>
-      <button type="button" class="btn sm ghost" @click="syncFromCard">Sync</button>
+      <button type="button" class="btn sm ghost" @click.stop="actions.run(props.task, 'sync')" :disabled="actions.busy(props.task)">Sync</button>
     </div>
 
     <!-- Cost budget bar (running/waiting with a max_cost_usd). -->
@@ -571,7 +548,8 @@ function onCardKeydown(e: KeyboardEvent) {
         :class="['btn', 'sm', a.id === primaryAction ? '' : 'ghost']"
         :title="a.title"
         :data-action="a.id"
-        @click="(e) => runCardAction(a.id, e)"
+        :disabled="actions.busy(props.task)"
+        @click.stop="actions.run(props.task, a.id)"
       >{{ a.label }}</button>
     </div>
   </div>

@@ -20,8 +20,10 @@ export const SHORTCUTS = {
   terminal: { keys: 'ctrl+`', label: 'Open or close the terminal', where: 'Everywhere' },
   explorer: { keys: 'e', label: 'Open or close the files', where: 'Everywhere' },
   plan: { keys: 'p', label: 'Switch between Board and Plan', where: 'Everywhere' },
+  chat: { keys: 'c', label: 'Open or close the chat', where: 'Everywhere' },
   settings: { keys: 'mod+,', label: 'Settings', where: 'Everywhere' },
   help: { keys: '?', label: 'This list', where: 'Everywhere' },
+  close: { keys: 'escape', label: 'Close what is on top', where: 'Everywhere' },
   filter: { keys: '/', label: 'Filter the tasks', where: 'Board' },
   cardOpen: { keys: 'enter', label: 'Open the task', where: 'A card with the focus' },
   cardMove: { keys: 'arrows', label: 'Go to the next card', where: 'A card with the focus' },
@@ -29,11 +31,9 @@ export const SHORTCUTS = {
   cardDone: { keys: 'd', label: 'Mark as done', where: 'A card with the focus' },
   cardRetry: { keys: 'r', label: 'Resume or retry', where: 'A card with the focus' },
   cardTest: { keys: 't', label: 'Test', where: 'A card with the focus' },
-  chat: { keys: 'c', label: 'Open or close the chat', where: 'Plan' },
   dispatch: { keys: 'd', label: 'Dispatch the open spec', where: 'Plan' },
   breakdown: { keys: 'b', label: 'Break the open spec down', where: 'Plan' },
   submit: { keys: 'mod+enter', label: 'Save or send', where: 'Writing' },
-  close: { keys: 'escape', label: 'Close what is on top', where: 'Everywhere' },
 } as const satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;

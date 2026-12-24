@@ -40,6 +40,8 @@ const boardActions = markRaw(BoardActions);
 onMounted(() => ui.setTopbarActions(boardActions));
 onUnmounted(() => ui.clearTopbarActions(boardActions));
 const editorTabs = useEditorTabsStore();
+// A new task is written on the board, not beside an open file.
+watch(() => ui.newTask, (on) => { if (on) editorTabs.activeId = BOARD_TAB_ID; }, { immediate: true });
 const route = useRoute();
 const router = useRouter();
 
@@ -71,7 +73,7 @@ function closeDetail() {
   if (route.query.task || route.query.tab) {
     const q = { ...route.query };
     delete q.task; delete q.tab;
-    void router.replace({ path: '/', query: q });
+    void router.replace({ path: route.path, query: q });
   }
 }
 
@@ -122,11 +124,7 @@ const maxParallel = computed<string | number>(() => {
 // every column, archived or not), show a centered prompt + auto-expanded
 // composer instead of the four columns. Mirrors ui/js/board-composer.js's
 // #board-empty-composer slot.
-const hasWorkspace = computed(() => (store.config?.workspaces?.length ?? 0) > 0);
-const isEmptyBoard = computed(() =>
-  hasWorkspace.value && store.tasks.length === 0 && !store.loading,
-);
-const needsWorkspace = computed(() => store.config != null && !hasWorkspace.value);
+const isEmptyBoard = computed(() => store.tasks.length === 0 && !store.loading);
 
 async function archiveAllDone() {
   await api('POST', '/api/tasks/archive-done');
@@ -180,7 +178,7 @@ onMounted(async () => {
 onUnmounted(() => colObserver?.disconnect());
 // Re-attach the observer when the board grid (re)appears, e.g. after the empty
 // state clears once the first task lands.
-watch(() => isEmptyBoard.value || needsWorkspace.value, () => { void nextTick(setupColObserver); });
+watch(isEmptyBoard, () => { void nextTick(setupColObserver); });
 
 // Open/replace the detail modal whenever ?task= changes (command palette,
 // deep links) or once the task list arrives.
@@ -241,68 +239,13 @@ async function onInProgressAdd(evt: { added?: { element: Task } }) {
   <div class="board-with-explorer">
     <!-- Left side panel; only renders once a workspace exists (nothing to
          browse before one is picked). The board stays visible beside it. -->
-    <ExplorerPanel v-if="ui.showExplorer && hasWorkspace" @close="ui.closeExplorer()" />
-
-    <!-- Collapsed rail: when the explorer is hidden but a workspace exists, a
-         thin strip on the left edge advertises that the file tree can be
-         reopened. The header toggle alone wasn't discoverable. Click or press e. -->
-    <button
-      v-else-if="hasWorkspace"
-      type="button"
-      class="explorer-rail"
-      title="Open Explorer (e)"
-      aria-label="Open Explorer"
-      @click="ui.openExplorer()"
-    >
-      <svg
-        class="explorer-rail__icon"
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-        <line x1="9" y1="9" x2="9" y2="21"></line>
-      </svg>
-      <svg
-        class="explorer-rail__chevron"
-        width="13"
-        height="13"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <polyline points="9 18 15 12 9 6"></polyline>
-      </svg>
-    </button>
+    <ExplorerPanel v-if="ui.showExplorer" @close="ui.showExplorer = false" />
 
     <!-- Center pane. The board itself is a tab; switching to a file tab swaps
          it for that file's editor. v-show (not v-if) preserves board scroll and
          filter, and each editor's buffer, across tab switches. -->
     <div class="board-host" v-show="editorTabs.activeId === BOARD_TAB_ID">
-  <main v-if="needsWorkspace" class="board-empty">
-    <div class="board-empty__inner">
-      <h1 class="board-empty__title">Pick a workspace to begin</h1>
-      <p class="board-empty__hint">
-        Wallfacer scopes every task to a workspace directory. Choose
-        one (or more) before creating tasks.
-      </p>
-      <button
-        type="button"
-        class="btn"
-        @click="ui.showWorkspaces = true"
-      >Open workspace picker</button>
-    </div>
-  </main>
-
-  <main v-else-if="isEmptyBoard && !composerDismissed" class="board-empty">
+  <main v-if="isEmptyBoard && !composerDismissed" class="board-empty">
     <div class="board-empty__inner">
       <button type="button" class="board-empty__dismiss" title="Dismiss" aria-label="Dismiss composer" @click="dismissComposer">&times;</button>
       <h1 class="board-empty__title">What do you want to work on?</h1>
@@ -408,7 +351,7 @@ async function onInProgressAdd(evt: { added?: { element: Task } }) {
 
   <!-- Mobile-only column nav: jump between the snap-scrolled columns. -->
   <nav
-    v-if="!isEmptyBoard && !needsWorkspace && editorTabs.activeId === BOARD_TAB_ID"
+    v-if="!isEmptyBoard && editorTabs.activeId === BOARD_TAB_ID"
     class="board-mobile-nav"
     aria-label="Board columns"
   >

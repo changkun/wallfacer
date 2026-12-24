@@ -1,38 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
-import { RouterView, useRouter } from 'vue-router';
+import { RouterView } from 'vue-router';
 import AppLayout from './shell/AppLayout.vue';
-import WorkspaceRequired from './shell/WorkspaceRequired.vue';
-import { hashToRoute } from './shell/hashRoute';
+import FirstRunPage from './shell/FirstRunPage.vue';
+import { isLocal } from './lib/mode';
 import { useWorkspaceGate } from './shell/useWorkspaceGate';
 
-const router = useRouter();
-
-// Workspace-scoped routes fall back to the WorkspaceRequired prompt when no
-// workspace is visible to this session, matching the board's empty state.
-const blockForWorkspace = useWorkspaceGate();
-
-const isLocal = computed(() => {
-  if (typeof window !== 'undefined' && window.__WALLFACER__) {
-    return window.__WALLFACER__.mode === 'local';
-  }
-  return false;
-});
-
-// Migrate legacy hash-mode bookmarks (#<uuid>, #plan/<path>) to history routes.
-onMounted(() => {
-  if (typeof window === 'undefined' || !window.location.hash) return;
-  const target = hashToRoute(window.location.hash);
-  if (!target) return;
-  history.replaceState(null, '', window.location.pathname + window.location.search);
-  void router.replace(target);
-});
+const workspaceMissing = useWorkspaceGate();
 </script>
 
 <template>
-  <AppLayout v-if="isLocal" v-slot="{ connected, connState }">
-    <WorkspaceRequired v-if="blockForWorkspace" />
-    <RouterView v-else :connected="connected" :conn-state="connState" />
+  <AppLayout v-if="isLocal">
+    <FirstRunPage v-if="workspaceMissing" />
+    <RouterView v-else />
   </AppLayout>
   <RouterView v-else />
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, computed, onMounted, watch } from 'vue';
 import { useTaskStore } from '../stores/tasks';
+import { useUiStore } from '../stores/ui';
 import { api } from '../api/client';
 import { splitBatch } from './composer';
 import { useMentions } from '../chat/useMentions';
@@ -168,6 +169,14 @@ onMounted(() => {
   // explicit autoExpand prop — surface the work the user already typed.
   if (props.autoExpand || prompt.value.trim()) void expand();
 });
+
+// The shortcut and the search ask for a new task from any page.
+const ui = useUiStore();
+onMounted(() => watch(() => ui.newTask, (on) => {
+  if (!on) return;
+  ui.newTask = false;
+  void expand();
+}, { immediate: true }));
 
 async function expand() {
   expanded.value = true;

@@ -133,7 +133,7 @@ describe('BoardPage Open Explorer toggle', () => {
     // The page registers its controls on the ui store for the topbar; the
     // explorer toggle flips the store flag without navigating.
     expect(ui.topbarActions).not.toBeNull();
-    ui.toggleExplorer();
+    ui.showExplorer = !ui.showExplorer;
     await nextTick();
     await nextTick();
 
@@ -144,7 +144,7 @@ describe('BoardPage Open Explorer toggle', () => {
     expect(router.currentRoute.value.path).toBe('/');
 
     // Toggling again hides the panel; board still there.
-    ui.toggleExplorer();
+    ui.showExplorer = !ui.showExplorer;
     await nextTick();
     expect(ui.showExplorer).toBe(false);
     expect(host.querySelector('.explorer-panel')).toBeNull();

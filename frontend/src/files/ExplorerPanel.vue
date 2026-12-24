@@ -7,6 +7,7 @@ import { useEditorTabsStore } from './editorTabs';
 import { mapEntries, type RawExplorerEntry, type TreeEntry } from './explorerTree';
 import { fileIcon, type FileIcon } from './fileIcon';
 import { statusPill } from '../task/statusPill';
+import { taskLink } from '../lib/links';
 
 // Collapsible file-explorer side panel. Lives inside BoardPage to the left of
 // the board grid (see specs/foundations/file-explorer.md) so browsing files
@@ -47,7 +48,7 @@ async function loadTaskPrompts() {
 function openTaskPrompt(entry: TaskPromptEntry) {
   // Deep-link via the hash route handler in App.vue. The panel already lives
   // on the board route, so this just opens the task detail overlay.
-  void router.push({ path: '/', hash: `#${entry.task_id}` });
+  void router.push(taskLink(entry.task_id));
 }
 
 const children = ref<Map<string, TreeEntry[]>>(new Map());

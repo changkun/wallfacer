@@ -69,7 +69,7 @@ watch(text, (value) => dialog.setPromptValue(value), { flush: 'sync' });
 .confirm-overlay {
   position: fixed;
   inset: 0;
-  z-index: var(--z-layer);
+  z-index: calc(var(--z-layer) + 1);
   display: flex;
   align-items: center;
   justify-content: center;
