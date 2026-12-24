@@ -5,14 +5,10 @@ package agentsession
 
 import (
 	"context"
-	"errors"
-	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
@@ -75,23 +71,6 @@ func TestRuntimeUpdateWorkspaces(t *testing.T) {
 	}
 	if p.IsRunning() {
 		t.Error("IsRunning() should be false after UpdateWorkspaces (calls Stop)")
-	}
-}
-
-func TestRuntimeExecNotStarted(t *testing.T) {
-	p := New(Config{})
-	_, err := p.Exec(context.Background(), []string{"echo", "hello"}, harness.Claude)
-	if err == nil {
-		t.Error("Exec should fail when runtime is not started")
-	}
-}
-
-func TestRuntimeExecNoBackend(t *testing.T) {
-	p := New(Config{})
-	_ = p.Start(context.Background())
-	_, err := p.Exec(context.Background(), []string{"echo", "hello"}, harness.Claude)
-	if err == nil {
-		t.Error("Exec should fail when no backend is configured")
 	}
 }
 
@@ -181,168 +160,6 @@ func TestTruncFingerprint(t *testing.T) {
 	}
 	if got := truncFingerprint("short"); got != "short" {
 		t.Errorf("truncFingerprint short = %q, want %q", got, "short")
-	}
-}
-
-// --- Mock types for testing ---
-
-type mockHandle struct{}
-
-func (h *mockHandle) State() executor.BackendState { return executor.StateRunning }
-func (h *mockHandle) Stdout() io.ReadCloser        { return io.NopCloser(strings.NewReader("")) }
-func (h *mockHandle) Stderr() io.ReadCloser        { return io.NopCloser(strings.NewReader("")) }
-func (h *mockHandle) Wait() (int, error)           { return 0, nil }
-func (h *mockHandle) Kill() error                  { return nil }
-func (h *mockHandle) Name() string                 { return "mock" }
-
-type mockBackend struct {
-	launchErr error
-}
-
-func (b *mockBackend) Launch(_ context.Context, _ executor.ContainerSpec) (executor.Handle, error) {
-	if b.launchErr != nil {
-		return nil, b.launchErr
-	}
-	return &mockHandle{}, nil
-}
-
-func (b *mockBackend) List(_ context.Context) ([]executor.ContainerInfo, error) {
-	return nil, nil
-}
-
-// --- StartLiveLog / CloseLiveLog / LogReader ---
-
-func TestRuntimeStartLiveLog(t *testing.T) {
-	p := New(Config{})
-	l := p.StartLiveLog()
-	if l == nil {
-		t.Fatal("StartLiveLog returned nil")
-	}
-	// Write something and verify LogReader works.
-	_, _ = l.Write([]byte("hello"))
-	r := p.LogReader("")
-	if r == nil {
-		t.Fatal("LogReader returned nil while live log active")
-	}
-
-	p.CloseLiveLog()
-	// After close, LogReader should return nil.
-	r2 := p.LogReader("")
-	if r2 != nil {
-		t.Error("LogReader should return nil after CloseLiveLog")
-	}
-}
-
-// TestRuntimeStartLiveLog_SealsPrevious verifies that starting a new live log
-// seals the previous one so its readers receive io.EOF. The stale-session retry
-// path starts a second live log without closing the first; without sealing, a
-// reader of the first turn would hang until the client disconnects.
-func TestRuntimeStartLiveLog_SealsPrevious(t *testing.T) {
-	p := New(Config{})
-	first := p.StartLiveLog()
-	_, _ = first.Write([]byte("turn one"))
-	r := first.NewReader()
-
-	// Drain the buffered data first.
-	if _, err := r.ReadChunk(context.Background()); err != nil {
-		t.Fatalf("draining first chunk: %v", err)
-	}
-
-	// Starting a second live log (the retry) must seal the first.
-	p.StartLiveLog()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	_, err := r.ReadChunk(ctx)
-	if !errors.Is(err, io.EOF) {
-		t.Fatalf("reader of first live log: err = %v, want io.EOF (it hung instead of being sealed)", err)
-	}
-	p.CloseLiveLog()
-}
-
-func TestRuntimeLogReader_NoLiveLog(t *testing.T) {
-	p := New(Config{})
-	if p.LogReader("") != nil {
-		t.Error("LogReader should return nil when no live log")
-	}
-}
-
-func TestRuntimeCloseLiveLog_NoOp(_ *testing.T) {
-	p := New(Config{})
-	// Should not panic.
-	p.CloseLiveLog()
-}
-
-// --- Interrupt ---
-
-func TestRuntimeInterrupt_NotBusy(t *testing.T) {
-	p := New(Config{})
-	err := p.Interrupt()
-	if err == nil {
-		t.Error("expected error when interrupting non-busy runtime")
-	}
-}
-
-func TestRuntimeInterrupt_Busy(t *testing.T) {
-	p := New(Config{})
-	p.SetBusy(true, "")
-	p.handle = &mockHandle{}
-	l := p.StartLiveLog()
-	_ = l
-
-	err := p.Interrupt()
-	if err != nil {
-		t.Fatalf("Interrupt: %v", err)
-	}
-	if p.IsBusy() {
-		t.Error("should not be busy after Interrupt")
-	}
-	if p.LogReader("") != nil {
-		t.Error("live log should be closed after Interrupt")
-	}
-}
-
-// --- Stop with handle ---
-
-func TestRuntimeStop_WithHandle(t *testing.T) {
-	p := New(Config{})
-	_ = p.Start(context.Background())
-	p.handle = &mockHandle{}
-	p.Stop()
-	if p.handle != nil {
-		t.Error("handle should be nil after Stop")
-	}
-	if p.IsRunning() {
-		t.Error("should not be running after Stop")
-	}
-}
-
-// --- Exec with mock backend ---
-
-func TestRuntimeExec_Success(t *testing.T) {
-	mb := &mockBackend{}
-	p := New(Config{Fingerprint: "abc123def456789"})
-	p.backend = mb
-	_ = p.Start(context.Background())
-
-	h, err := p.Exec(context.Background(), []string{"echo", "hello"}, harness.Claude)
-	if err != nil {
-		t.Fatalf("Exec: %v", err)
-	}
-	if h == nil {
-		t.Error("expected non-nil handle")
-	}
-}
-
-func TestRuntimeExec_BackendError(t *testing.T) {
-	mb := &mockBackend{launchErr: fmt.Errorf("container failed")}
-	p := New(Config{Fingerprint: "abc"})
-	p.backend = mb
-	_ = p.Start(context.Background())
-
-	_, err := p.Exec(context.Background(), []string{"echo"}, harness.Claude)
-	if err == nil {
-		t.Error("expected error from backend")
 	}
 }
 

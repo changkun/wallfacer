@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/pkg/wait/waittest"
+
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -273,7 +275,7 @@ func TestSendAgentMessage_Busy(t *testing.T) {
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	_ = p.Start(context.Background())
-	p.SetBusy(true, "")
+	defer beginTurn(t, p, "").End()
 	h.agentSession = p
 
 	rec := httptest.NewRecorder()
@@ -377,23 +379,16 @@ func TestStreamAgentMessages_LiveData(t *testing.T) {
 	p := newAgentSessionWithStore(t)
 	h.agentSession = p
 
-	// Simulate a live log with some data, then close it.
-	ll := p.StartLiveLog()
-	_, _ = ll.Write([]byte(`{"result":"hello"}`))
-	ll.Close()
+	turn := beginTurn(t, p, "")
+	_, _ = turn.Write([]byte(`{"result":"hello"}`))
 
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/agent/messages/stream", nil)
-	h.StreamAgentMessages(rec, req)
+	client := newDroppedClient("the client stays")
+	done, _ := startStream(t, h.StreamAgentMessages, client, "/api/agent/messages/stream")
+	waittest.For(t, 10*time.Second, func() bool { return strings.Contains(client.text(), `{"result":"hello"}`) })
+	turn.End()
+	waitClosed(t, done)
 
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
-	}
-
-	body := rec.Body.String()
-	if !strings.Contains(body, `{"result":"hello"}`) {
-		t.Errorf("response body missing data: %q", body)
-	}
+	body := client.text()
 	// Plain text stream (no SSE framing).
 	if strings.Contains(body, "event:") {
 		t.Errorf("should not contain SSE framing: %q", body)
@@ -477,8 +472,7 @@ func TestInterruptAgentMessage_Busy(t *testing.T) {
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
 	_ = p.Start(context.Background())
-	p.SetBusy(true, "")
-	_ = p.StartLiveLog()
+	defer beginTurn(t, p, "").End()
 	h.agentSession = p
 
 	rec := httptest.NewRecorder()
@@ -990,8 +984,7 @@ func TestIsTaskLocked_TrueDuringTurn(t *testing.T) {
 	}
 
 	// Mark the agent session busy on this thread.
-	h.agentSession.SetBusy(true, threadID)
-	defer h.agentSession.SetBusy(false, "")
+	turn := beginTurn(t, h.agentSession, threadID)
 
 	locked, gotThreadID := h.isTaskLockedByAgent(taskID)
 	if !locked {
@@ -1007,7 +1000,7 @@ func TestIsTaskLocked_TrueDuringTurn(t *testing.T) {
 	}
 
 	// Clear busy — should return false again.
-	h.agentSession.SetBusy(false, "")
+	turn.End()
 	if locked3, _ := h.isTaskLockedByAgent(taskID); locked3 {
 		t.Error("isTaskLockedByAgent: want false after exec ends")
 	}

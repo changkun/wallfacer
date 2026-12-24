@@ -428,21 +428,6 @@ func TestExtractResultText_Empty(t *testing.T) {
 	}
 }
 
-func TestRuntimeIsBusy(t *testing.T) {
-	p := New(Config{})
-	if p.IsBusy() {
-		t.Error("new runtime should not be busy")
-	}
-	p.SetBusy(true, "")
-	if !p.IsBusy() {
-		t.Error("IsBusy should be true after SetBusy(true)")
-	}
-	p.SetBusy(false, "")
-	if p.IsBusy() {
-		t.Error("IsBusy should be false after SetBusy(false)")
-	}
-}
-
 // --- BuildHistoryContext ---
 
 func TestBuildHistoryContext_Empty(t *testing.T) {

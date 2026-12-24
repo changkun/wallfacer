@@ -15,7 +15,6 @@ import (
 	"sync"
 
 	"latere.ai/x/wallfacer/internal/executor"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 )
 
@@ -48,12 +47,9 @@ type Runtime struct {
 	envFile     string
 	fingerprint string
 
-	handle       executor.Handle // non-nil when a agent invocation is active
-	active       bool            // true after Start, false after Stop
-	busy         bool            // true while a chat exec is in flight
-	busyThreadID string          // thread ID of the in-flight exec (empty when !busy)
-	liveLog      *livelog.Log    // live output buffer for the current exec (nil when idle)
-	threads      *Manager        // multi-thread chat persistence (nil if configDir empty)
+	active  bool     // true after Start, false after Stop
+	turn    *Turn    // the running turn, nil when idle
+	threads *Manager // multi-thread chat persistence (nil if configDir empty)
 
 	configDir string // root config directory; kept so UpdateWorkspaces can open a new ThreadManager
 }
@@ -82,11 +78,13 @@ func New(cfg Config) *Runtime {
 // Sessions returns the multi-thread chat manager, or nil if thread
 // persistence is not configured.
 func (p *Runtime) Sessions() *Manager {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	return p.threads
 }
 
 // Start marks the runtime as active. The agent process is spawned lazily
-// on the first Exec call.
+// by [Turn.Run].
 func (p *Runtime) Start(_ context.Context) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -99,9 +97,8 @@ func (p *Runtime) Stop() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	if p.handle != nil {
-		_ = p.handle.Kill()
-		p.handle = nil
+	if p.turn != nil && p.turn.handle != nil {
+		_ = p.turn.handle.Kill() // it fails when the process has already exited
 	}
 	p.active = false
 }
@@ -113,51 +110,13 @@ func (p *Runtime) IsRunning() bool {
 	return p.active
 }
 
-// Exec launches a command as a agent process via the execution
-// backend. Each call spawns a fresh process tagged with the stable
-// agentSessionTaskID for monitor and usage attribution. sb selects the harness
-// that runs the turn; an empty or unregistered id falls back to the default.
-// The Claude-shaped cmd is harness-agnostic once the host backend re-decodes it
-// (it keys off WALLFACER_AGENT, which buildSpec sets from sb).
-func (p *Runtime) Exec(ctx context.Context, cmd []string, sb harness.ID) (executor.Handle, error) {
-	p.mu.Lock()
-	if !p.active {
-		p.mu.Unlock()
-		return nil, fmt.Errorf("agentsession: not started")
-	}
-	if p.backend == nil {
-		p.mu.Unlock()
-		return nil, fmt.Errorf("agentsession: no backend configured")
-	}
-	p.mu.Unlock()
-
-	name := "wallfacer-agent-" + truncFingerprint(p.fingerprint)
-	spec := p.buildSpec(name, sb.OrDefault())
-	spec.Cmd = cmd
-
-	h, err := p.backend.Launch(ctx, spec)
-	if err != nil {
-		return nil, fmt.Errorf("agentsession exec: %w", err)
-	}
-
-	p.mu.Lock()
-	p.handle = h
-	p.mu.Unlock()
-
-	return h, nil
-}
-
 // IsTaskLocked reports whether any task-mode thread currently has an
 // in-flight turn pinned to taskID. Returns (true, threadID) when locked,
 // (false, "") otherwise.
 func (p *Runtime) IsTaskLocked(taskID string) (bool, string) {
-	p.mu.Lock()
-	busy := p.busy
-	threadID := p.busyThreadID
-	threads := p.threads
-	p.mu.Unlock()
-
-	if !busy || threadID == "" || threads == nil {
+	threadID := p.BusyThreadID()
+	threads := p.Sessions()
+	if threadID == "" || threads == nil {
 		return false, ""
 	}
 	cs, err := threads.Store(threadID)
@@ -171,106 +130,54 @@ func (p *Runtime) IsTaskLocked(taskID string) (bool, string) {
 	return true, threadID
 }
 
-// IsBusy reports whether a chat exec is currently in flight.
+// IsBusy reports whether a turn is running.
 func (p *Runtime) IsBusy() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.busy
+	return p.turn != nil
 }
 
-// BusyThreadID returns the thread ID of the in-flight exec, or the empty
-// string if nothing is running.
+// BusyThreadID returns the thread of the running turn, or the empty string if
+// nothing is running.
 func (p *Runtime) BusyThreadID() string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if !p.busy {
+	if p.turn == nil {
 		return ""
 	}
-	return p.busyThreadID
+	return p.turn.threadID
 }
 
-// SetBusy marks the runtime as busy (exec in flight) and records the
-// thread ID that owns the exec. Pass an empty threadID when clearing.
-func (p *Runtime) SetBusy(b bool, threadID string) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.busy = b
-	if b {
-		p.busyThreadID = threadID
-	} else {
-		p.busyThreadID = ""
-	}
-}
-
-// StartLiveLog creates a new live log buffer for the current exec.
-// Returns the log so the caller can tee stdout into it.
-func (p *Runtime) StartLiveLog() *livelog.Log {
-	l := livelog.New()
-	p.mu.Lock()
-	prev := p.liveLog
-	p.liveLog = l
-	p.mu.Unlock()
-	// Seal any previous live log so its readers (e.g. SSE consumers of the
-	// prior turn) receive io.EOF instead of hanging until the client
-	// disconnects. The stale-session retry path starts a second live log
-	// without closing the first.
-	if prev != nil {
-		prev.Close()
-	}
-	return l
-}
-
-// CloseLiveLog closes and removes the current live log.
-func (p *Runtime) CloseLiveLog() {
-	p.mu.Lock()
-	l := p.liveLog
-	p.liveLog = nil
-	p.mu.Unlock()
-	if l != nil {
-		l.Close()
-	}
-}
-
-// LogReader returns a reader for the current exec's live log, scoped to
-// the thread that owns the exec. Pass an empty threadID to read
-// regardless of thread (used by callers that don't yet track threads).
-// Returns nil if no exec is in flight, or if threadID is non-empty and
-// does not match the thread that owns the exec.
+// LogReader returns a reader of the running turn's live output. It returns nil
+// when nothing is running, or when threadID is given and another thread's turn
+// is running.
 func (p *Runtime) LogReader(threadID string) *livelog.Reader {
 	p.mu.Lock()
-	l := p.liveLog
-	owner := p.busyThreadID
-	p.mu.Unlock()
-	if l == nil {
+	defer p.mu.Unlock()
+	if p.turn == nil || (threadID != "" && p.turn.threadID != "" && threadID != p.turn.threadID) {
 		return nil
 	}
-	if threadID != "" && owner != "" && threadID != owner {
-		return nil
-	}
-	return l.NewReader()
+	return p.turn.log.NewReader()
 }
 
-// Interrupt kills the current exec handle and clears the busy flag,
-// but does NOT clear the session ID so --resume still works on the
-// next message. Also closes the live log so SSE consumers see EOF.
+// Interrupt kills the agent of the running turn, frees the runtime for the next
+// one and ends the live output. The stored session ID stays, so the next
+// message resumes the conversation.
 func (p *Runtime) Interrupt() error {
 	p.mu.Lock()
-	if !p.busy {
+	t := p.turn
+	if t == nil {
 		p.mu.Unlock()
 		return fmt.Errorf("agentsession: not busy")
 	}
-	h := p.handle
-	l := p.liveLog
-	p.busy = false
-	p.liveLog = nil
+	p.turn = nil
+	h, log := t.handle, t.log
 	p.mu.Unlock()
 
 	if h != nil {
-		_ = h.Kill()
+		_ = h.Kill() // it fails when the process has already exited
 	}
-	if l != nil {
-		l.Close()
-	}
+	log.Close()
 	return nil
 }
 
@@ -278,7 +185,7 @@ func (p *Runtime) Interrupt() error {
 // stores new workspace configuration, and re-opens the thread manager
 // rooted at the new fingerprint's agent-session directory so thread CRUD,
 // messages, and undo target the right workspace group after a switch.
-// A subsequent Start+Exec spawns a fresh process in the updated workspace.
+// The next turn after a Start spawns a fresh process in the updated workspace.
 func (p *Runtime) UpdateWorkspaces(workspaces []string, fingerprint string) {
 	p.Stop()
 
