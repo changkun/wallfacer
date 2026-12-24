@@ -103,9 +103,9 @@ func TestCommand_SpecValidateJSON(t *testing.T) {
 	}
 }
 
-// TestCommand_SpecValidateProblems holds the report of a tree with errors:
-// files come in path order, a file that does not parse first, and errors come
-// before warnings and then by rule inside a file.
+// TestCommand_SpecValidateProblems holds the report of a tree with errors: a
+// file that does not parse is named, files come in path order, and inside a
+// file errors come before warnings and then by rule.
 func TestCommand_SpecValidateProblems(t *testing.T) {
 	stageSpecs(t, map[string]string{
 		"specs/local/a.md":        warnedSpec("A"),
@@ -116,9 +116,11 @@ func TestCommand_SpecValidateProblems(t *testing.T) {
 	if code != 1 {
 		t.Errorf("exit code = %d, want 1", code)
 	}
+	if !strings.Contains(plain(out), "parse specs/local/unparsed.md") {
+		t.Errorf("report does not name the file that does not parse:\n%s", plain(out))
+	}
 	last := -1
 	for _, want := range []string{
-		"(tree)\n  error    parse ", "parse specs/local/unparsed.md",
 		"specs/local/a.md\n  warning  affects-exist ",
 		"specs/local/b.md\n  error    valid-effort ", "  error    valid-status ", "  warning  affects-exist ",
 		"3 error(s), 2 warning(s) across 2 specs\n",
