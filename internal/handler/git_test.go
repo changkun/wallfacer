@@ -161,13 +161,12 @@ type diffResponse struct {
 }
 
 type gitWorkspaceConflictResponse struct {
-	Error         string `json:"error"`
-	Workspace     string `json:"workspace"`
-	BlockingTasks []struct {
-		ID     string `json:"id"`
-		Title  string `json:"title"`
-		Status string `json:"status"`
-	} `json:"blocking_tasks"`
+	Error struct {
+		Code    string `json:"code"`
+		Details struct {
+			BlockingTasks []gitBlockingTask `json:"blocking_tasks"`
+		} `json:"details"`
+	} `json:"error"`
 }
 
 func callTaskDiff(t *testing.T, h *Handler, taskID uuid.UUID) diffResponse {
@@ -578,8 +577,8 @@ func TestGitRebaseOnMain_RejectsWhenTasksInProgress(t *testing.T) {
 	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode conflict response: %v", err)
 	}
-	if len(resp.BlockingTasks) != 1 || resp.BlockingTasks[0].ID != task.ID.String() {
-		t.Fatalf("unexpected blocking tasks: %+v", resp.BlockingTasks)
+	if len(resp.Error.Details.BlockingTasks) != 1 || resp.Error.Details.BlockingTasks[0].ID != task.ID.String() {
+		t.Fatalf("unexpected blocking tasks: %+v", resp.Error.Details.BlockingTasks)
 	}
 }
 
@@ -638,11 +637,11 @@ func TestGitCheckout_BlocksWaitingTaskWithWorkspaceWorktree(t *testing.T) {
 	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 		t.Fatalf("decode conflict response: %v", err)
 	}
-	if len(resp.BlockingTasks) != 1 {
-		t.Fatalf("expected 1 blocking task, got %+v", resp.BlockingTasks)
+	if len(resp.Error.Details.BlockingTasks) != 1 {
+		t.Fatalf("expected 1 blocking task, got %+v", resp.Error.Details.BlockingTasks)
 	}
-	if resp.BlockingTasks[0].Status != string(store.TaskStatusWaiting) {
-		t.Fatalf("expected waiting blocker, got %+v", resp.BlockingTasks[0])
+	if resp.Error.Details.BlockingTasks[0].Status != string(store.TaskStatusWaiting) {
+		t.Fatalf("expected waiting blocker, got %+v", resp.Error.Details.BlockingTasks[0])
 	}
 }
 

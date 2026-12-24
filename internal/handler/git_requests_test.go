@@ -28,12 +28,12 @@ func TestGitRequest_FolderWithoutGitIsRefused(t *testing.T) {
 	folder := t.TempDir()
 	a := newAPI(t, folder)
 	for _, path := range []string{"push", "sync", "rebase-on-main"} {
-		wantReply(t, a.do(http.MethodPost, "/api/git/"+path, workspaceBody(t, folder)), http.StatusBadRequest, "is not a git repository")
+		wantReply(t, a.do(http.MethodPost, "/api/git/"+path, workspaceBody(t, folder)), http.StatusBadRequest, `"code":"git_no_repository"`)
 	}
 	for _, path := range []string{"checkout", "create-branch"} {
-		wantReply(t, a.do(http.MethodPost, "/api/git/"+path, workspaceBody(t, folder, "x")), http.StatusBadRequest, "is not a git repository")
+		wantReply(t, a.do(http.MethodPost, "/api/git/"+path, workspaceBody(t, folder, "x")), http.StatusBadRequest, `"code":"git_no_repository"`)
 	}
-	wantReply(t, a.do(http.MethodGet, "/api/git/branches?workspace="+queryEscape(folder), ""), http.StatusBadRequest, "is not a git repository")
+	wantReply(t, a.do(http.MethodGet, "/api/git/branches?workspace="+queryEscape(folder), ""), http.StatusBadRequest, `"code":"git_no_repository"`)
 }
 
 // Both ways of catching up move the local commits on top of the remote ones.
@@ -61,7 +61,7 @@ func TestGitRequest_ConflictLeavesTheWorkspaceAsItWas(t *testing.T) {
 	head := git(t, repo, "rev-parse", "HEAD")
 
 	a := newAPI(t, repo)
-	wantReply(t, a.do(http.MethodPost, "/api/git/sync", workspaceBody(t, repo)), http.StatusConflict, "rebase conflict: resolve manually")
+	wantReply(t, a.do(http.MethodPost, "/api/git/sync", workspaceBody(t, repo)), http.StatusConflict, `"code":"git_rebase_conflict"`)
 	if got := git(t, repo, "rev-parse", "HEAD"); got != head {
 		t.Errorf("HEAD moved from %s to %s", head, got)
 	}
@@ -84,9 +84,9 @@ func TestGitRequest_GitFailuresAreShown(t *testing.T) {
 	repo, origin := newClone(t)
 	must(t, os.RemoveAll(origin))
 	a := newAPI(t, repo)
-	wantReply(t, a.do(http.MethodPost, "/api/git/sync", workspaceBody(t, repo)), http.StatusInternalServerError, "fetch failed: ")
-	wantReply(t, a.do(http.MethodPost, "/api/git/checkout", workspaceBody(t, repo, "nowhere")), http.StatusInternalServerError, "nowhere")
-	wantReply(t, a.do(http.MethodPost, "/api/git/create-branch", workspaceBody(t, repo, "main")), http.StatusInternalServerError, "already exists")
+	wantReply(t, a.do(http.MethodPost, "/api/git/sync", workspaceBody(t, repo)), http.StatusInternalServerError, `"code":"git_fetch_failed"`)
+	wantReply(t, a.do(http.MethodPost, "/api/git/checkout", workspaceBody(t, repo, "nowhere")), http.StatusConflict, "nowhere")
+	wantReply(t, a.do(http.MethodPost, "/api/git/create-branch", workspaceBody(t, repo, "main")), http.StatusConflict, "already exists")
 	if got := git(t, repo, "branch", "--show-current"); got != "main" {
 		t.Errorf("current branch = %q, want main", got)
 	}

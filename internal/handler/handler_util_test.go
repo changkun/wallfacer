@@ -225,18 +225,3 @@ func TestBrowseWorkspaces_EmptyDirReturnsEmptyEntries(t *testing.T) {
 	}
 }
 
-// --- refuseWorkspaceMutationIfBlocked happy path ---
-
-// TestRefuseWorkspaceMutationIfBlocked_NoBlockingTasks verifies the function
-// returns false (does not refuse) when there are no blocking tasks for the workspace.
-func TestRefuseWorkspaceMutationIfBlocked_NoBlockingTasks(t *testing.T) {
-	repo := setupRepo(t)
-	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
-
-	req := httptest.NewRequest(http.MethodPost, "/", nil)
-	w := httptest.NewRecorder()
-	refused := h.refuseWorkspaceMutationIfBlocked(w, req, repo, "push")
-	if refused {
-		t.Errorf("expected refuseWorkspaceMutationIfBlocked to return false with no blocking tasks, got true (status %d: %s)", w.Code, w.Body.String())
-	}
-}

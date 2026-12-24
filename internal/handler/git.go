@@ -29,21 +29,63 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// workspaceMutationBlockingTask is a lightweight task summary included in
-// 409 Conflict responses when a git mutation (push, checkout, sync) is
-// blocked by active tasks that hold worktrees in the affected workspace.
-type workspaceMutationBlockingTask struct {
+var (
+	failGitFolder = newFailure(http.StatusBadRequest, "git_folder_not_in_workspace",
+		"This folder does not belong to the open workspace.")
+	failGitNoRepository = newFailure(http.StatusBadRequest, "git_no_repository",
+		"This folder is not a git repository.")
+	failGitBranchName = newFailure(http.StatusBadRequest, "git_branch_name_invalid",
+		"This is not a valid branch name. Leave out spaces, two dots in a row and a dash at the start.")
+	failGitTasksDepend = newFailure(http.StatusConflict, "git_tasks_depend",
+		"Tasks still work on this repository. Finish or cancel them first.")
+	failGitConflict = newFailure(http.StatusConflict, "git_rebase_conflict",
+		"The local commits conflict with the remote ones, so nothing was changed. Rebase by hand to resolve the conflict.")
+	failGitRebase = newFailure(http.StatusInternalServerError, "git_rebase_failed",
+		"Git could not rebase the branch, so nothing was changed. The answer of git says why.")
+	failGitFetch = newFailure(http.StatusInternalServerError, "git_fetch_failed",
+		"Git could not fetch from the remote repository. Check the connection and the access to it.")
+	failGitPush = newFailure(http.StatusInternalServerError, "git_push_failed",
+		"Git could not push the branch. The answer of git says why.")
+	failGitListBranches = newFailure(http.StatusInternalServerError, "git_branches_failed",
+		"Git could not list the branches of this repository.")
+	failGitCheckout = newFailure(http.StatusConflict, "git_checkout_failed",
+		"Git did not switch the branch. The answer of git says why.")
+	failGitCreateBranch = newFailure(http.StatusConflict, "git_create_branch_failed",
+		"Git did not create the branch. The answer of git says why.")
+	failGitOpenFolder = newFailure(http.StatusInternalServerError, "git_open_folder_failed",
+		"The folder could not be opened on the machine Wallfacer runs on.")
+)
+
+// gitReport is what git printed about an operation that went through.
+//
+//ts:export GitOutput
+type gitReport struct {
+	Output string `json:"output"`
+}
+
+// gitBranch is the branch a workspace folder is on after a switch.
+//
+//ts:export GitBranch
+type gitBranch struct {
+	Branch string `json:"branch"`
+}
+
+// gitBranches lists the local branches of a workspace folder.
+//
+//ts:export GitBranches
+type gitBranches struct {
+	Branches []string `json:"branches"`
+	Current  string   `json:"current"` // empty when no branch is checked out
+}
+
+// gitBlockingTask is a task that keeps a git operation on a workspace folder
+// from running, as listed in the details of the failure git_tasks_depend.
+//
+//ts:export GitBlockingTask
+type gitBlockingTask struct {
 	ID     string `json:"id"`
 	Title  string `json:"title"`
 	Status string `json:"status"`
-}
-
-// workspaceMutationConflictResponse is the 409 Conflict response body
-// returned when a workspace git operation is refused due to blocking tasks.
-type workspaceMutationConflictResponse struct {
-	Error         string                          `json:"error"`
-	Workspace     string                          `json:"workspace"`
-	BlockingTasks []workspaceMutationBlockingTask `json:"blocking_tasks"`
 }
 
 // collectWorkspaceStatuses fetches git status for all workspaces concurrently,
@@ -92,8 +134,8 @@ func taskBlocksWorkspaceMutation(task store.Task, workspace string) bool {
 
 // workspaceMutationBlockingTasks returns all tasks that would block a git
 // mutation on the given workspace, checking tasks in all guard statuses.
-func workspaceMutationBlockingTasks(ctx context.Context, s *store.Store, workspace string) ([]workspaceMutationBlockingTask, error) {
-	var blocking []workspaceMutationBlockingTask
+func workspaceMutationBlockingTasks(ctx context.Context, s *store.Store, workspace string) ([]gitBlockingTask, error) {
+	var blocking []gitBlockingTask
 	for _, status := range workspaceMutationGuardStatuses() {
 		tasks, err := s.ListTasksByStatus(ctx, status)
 		if err != nil {
@@ -103,7 +145,7 @@ func workspaceMutationBlockingTasks(ctx context.Context, s *store.Store, workspa
 			if !taskBlocksWorkspaceMutation(task, workspace) {
 				continue
 			}
-			blocking = append(blocking, workspaceMutationBlockingTask{
+			blocking = append(blocking, gitBlockingTask{
 				ID:     task.ID.String(),
 				Title:  task.Title,
 				Status: string(task.Status),
@@ -113,27 +155,24 @@ func workspaceMutationBlockingTasks(ctx context.Context, s *store.Store, workspa
 	return blocking, nil
 }
 
-// refuseWorkspaceMutationIfBlocked checks for blocking tasks and writes a
-// 409 Conflict response if any exist. Returns true when the mutation was
-// refused and the caller should abort; false when it is safe to proceed.
-func (h *Handler) refuseWorkspaceMutationIfBlocked(w http.ResponseWriter, r *http.Request, workspace, action string) bool {
-	s, ok := h.currentStore()
-	if !ok || s == nil {
-		fail(w, r, failNoWorkspace, nil)
+// refuseIfTasksDepend answers the request when tasks still need the folder's
+// git state as it is, and reports whether it did.
+func (h *Handler) refuseIfTasksDepend(w http.ResponseWriter, r *http.Request, folder string) bool {
+	s, ok := h.requireStore(w, r)
+	if !ok {
 		return true
 	}
-	blocking, err := workspaceMutationBlockingTasks(r.Context(), s, workspace)
+	blocking, err := workspaceMutationBlockingTasks(r.Context(), s, folder)
 	if err != nil {
-		httpjson.Write(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		fail(w, r, failInternal, err)
 		return true
 	}
 	if len(blocking) == 0 {
 		return false
 	}
-	httpjson.Write(w, http.StatusConflict, workspaceMutationConflictResponse{
-		Error:         fmt.Sprintf("cannot %s workspace while tasks still depend on its local git state", action),
-		Workspace:     workspace,
-		BlockingTasks: blocking,
+	failWith(w, r, failGitTasksDepend, nil, map[string]any{
+		"workspace":      folder,
+		"blocking_tasks": blocking,
 	})
 	return true
 }
@@ -201,90 +240,92 @@ func (h *Handler) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// requireGitRepo checks that workspace is a git repository and writes a
-// 400 error if it is not. Returns true when the caller should proceed.
-func requireGitRepo(w http.ResponseWriter, workspace string) bool {
-	if !gitutil.IsGitRepo(workspace) {
-		httpjson.Write(w, http.StatusBadRequest, map[string]string{
-			"error": filepath.Base(workspace) + " is not a git repository",
-		})
+// requireGitFolder checks that a request may run git in a folder, and answers
+// it when it may not.
+func (h *Handler) requireGitFolder(w http.ResponseWriter, r *http.Request, folder string) bool {
+	if !h.isAllowedWorkspace(r.Context(), folder) {
+		fail(w, r, failGitFolder, nil)
+		return false
+	}
+	if !gitutil.IsGitRepo(folder) {
+		fail(w, r, failGitNoRepository, nil)
 		return false
 	}
 	return true
 }
 
+// failGit answers a request with f and with what git printed.
+func failGit(w http.ResponseWriter, r *http.Request, f failure, err error, output string) {
+	failWith(w, r, f, err, map[string]any{"output": strings.TrimSpace(output)})
+}
+
 // GitPush runs `git push` for the requested workspace.
 func (h *Handler) GitPush(w http.ResponseWriter, r *http.Request) {
-	req, ok := httpjson.DecodeBody[struct {
+	req, ok := decodeBody[struct {
 		Workspace string `json:"workspace"`
 	}](w, r)
-	if !ok {
-		return
-	}
-
-	if !h.isAllowedWorkspace(r.Context(), req.Workspace) {
-		http.Error(w, "workspace not configured", http.StatusBadRequest)
-		return
-	}
-	if !requireGitRepo(w, req.Workspace) {
+	if !ok || !h.requireGitFolder(w, r, req.Workspace) {
 		return
 	}
 
 	logger.Git.Info("push", "workspace", req.Workspace)
 	out, err := cmdexec.Git(req.Workspace, "push").WithContext(r.Context()).Combined()
 	if err != nil {
-		logger.Git.Error("push failed", "workspace", req.Workspace, "error", err)
-		http.Error(w, out, http.StatusInternalServerError)
+		failGit(w, r, failGitPush, err, out)
 		return
 	}
-
-	httpjson.Write(w, http.StatusOK, map[string]string{"output": out})
+	httpjson.Write(w, http.StatusOK, gitReport{out})
 }
 
 // GitSyncWorkspace fetches from remote and rebases the current branch onto its upstream.
 func (h *Handler) GitSyncWorkspace(w http.ResponseWriter, r *http.Request) {
-	req, ok := httpjson.DecodeBody[struct {
+	req, ok := decodeBody[struct {
 		Workspace string `json:"workspace"`
 	}](w, r)
-	if !ok {
+	if !ok || !h.requireGitFolder(w, r, req.Workspace) {
 		return
 	}
+	h.rebaseFolder(w, r, req.Workspace, "@{u}")
+}
 
-	if !h.isAllowedWorkspace(r.Context(), req.Workspace) {
-		http.Error(w, "workspace not configured", http.StatusBadRequest)
+// GitRebaseOnMain fetches the remote default branch and rebases the current branch onto it.
+func (h *Handler) GitRebaseOnMain(w http.ResponseWriter, r *http.Request) {
+	req, ok := decodeBody[struct {
+		Workspace string `json:"workspace"`
+	}](w, r)
+	if !ok || !h.requireGitFolder(w, r, req.Workspace) {
 		return
 	}
-	if !requireGitRepo(w, req.Workspace) {
-		return
-	}
-	if h.refuseWorkspaceMutationIfBlocked(w, r, req.Workspace, "sync") {
-		return
-	}
+	mainBranch := gitutil.RemoteDefaultBranch(req.Workspace)
+	h.rebaseFolder(w, r, req.Workspace, "origin/"+mainBranch, "origin", mainBranch)
+}
 
-	logger.Git.Info("sync workspace", "workspace", req.Workspace)
-
-	if out, err := cmdexec.Git(req.Workspace, "fetch").WithContext(r.Context()).Combined(); err != nil {
-		logger.Git.Error("fetch failed", "workspace", req.Workspace, "error", err)
-		http.Error(w, "fetch failed: "+out, http.StatusInternalServerError)
+// rebaseFolder fetches what fetchArgs name, rebases the folder's branch onto
+// upstream, and answers the request. A rebase that fails is undone.
+func (h *Handler) rebaseFolder(w http.ResponseWriter, r *http.Request, folder, upstream string, fetchArgs ...string) {
+	if h.refuseIfTasksDepend(w, r, folder) {
 		return
 	}
+	logger.Git.Info("rebase workspace", "workspace", folder, "upstream", upstream)
 
-	out, err := cmdexec.Git(req.Workspace, "rebase", "@{u}").WithContext(r.Context()).Combined()
+	fetch := append([]string{"fetch"}, fetchArgs...)
+	if out, err := cmdexec.Git(folder, fetch...).WithContext(r.Context()).Combined(); err != nil {
+		failGit(w, r, failGitFetch, err, out)
+		return
+	}
+	out, err := cmdexec.Git(folder, "rebase", upstream).WithContext(r.Context()).Combined()
 	if err != nil {
-		conflicted := rebaseLeftConflicts(req.Workspace, out)
-		if abortErr := cmdexec.Git(req.Workspace, "rebase", "--abort").Run(); abortErr != nil {
-			logger.Git.Warn("rebase abort failed", "workspace", req.Workspace, "error", abortErr)
+		f := failGitRebase
+		if rebaseLeftConflicts(folder, out) {
+			f = failGitConflict
 		}
-		logger.Git.Error("sync rebase failed", "workspace", req.Workspace, "error", err)
-		if conflicted {
-			http.Error(w, "rebase conflict: resolve manually in "+req.Workspace, http.StatusConflict)
-			return
+		if abortErr := cmdexec.Git(folder, "rebase", "--abort").Run(); abortErr != nil {
+			logger.Git.Warn("rebase abort failed", "workspace", folder, "error", abortErr)
 		}
-		http.Error(w, "rebase failed: "+out, http.StatusInternalServerError)
+		failGit(w, r, f, err, out)
 		return
 	}
-
-	httpjson.Write(w, http.StatusOK, map[string]string{"output": out})
+	httpjson.Write(w, http.StatusOK, gitReport{out})
 }
 
 // rebaseLeftConflicts reports whether a failed rebase stopped on a merge
@@ -301,55 +342,6 @@ func rebaseLeftConflicts(workspace, out string) bool {
 		return gitutil.IsConflictOutput(out)
 	}
 	return hasConflicts
-}
-
-// GitRebaseOnMain fetches the remote default branch and rebases the current branch onto it.
-func (h *Handler) GitRebaseOnMain(w http.ResponseWriter, r *http.Request) {
-	req, ok := httpjson.DecodeBody[struct {
-		Workspace string `json:"workspace"`
-	}](w, r)
-	if !ok {
-		return
-	}
-
-	if !h.isAllowedWorkspace(r.Context(), req.Workspace) {
-		http.Error(w, "workspace not configured", http.StatusBadRequest)
-		return
-	}
-	if !requireGitRepo(w, req.Workspace) {
-		return
-	}
-	if h.refuseWorkspaceMutationIfBlocked(w, r, req.Workspace, "rebase") {
-		return
-	}
-
-	mainBranch := gitutil.RemoteDefaultBranch(req.Workspace)
-	logger.Git.Info("rebase-on-main", "workspace", req.Workspace, "main", mainBranch)
-
-	// Fetch the remote default branch.
-	if out, err := cmdexec.Git(req.Workspace, "fetch", "origin", mainBranch).WithContext(r.Context()).Combined(); err != nil {
-		logger.Git.Error("fetch failed", "workspace", req.Workspace, "error", err)
-		http.Error(w, "fetch failed: "+out, http.StatusInternalServerError)
-		return
-	}
-
-	// Rebase onto origin/<main>.
-	out, err := cmdexec.Git(req.Workspace, "rebase", "origin/"+mainBranch).WithContext(r.Context()).Combined()
-	if err != nil {
-		conflicted := rebaseLeftConflicts(req.Workspace, out)
-		if abortErr := cmdexec.Git(req.Workspace, "rebase", "--abort").Run(); abortErr != nil {
-			logger.Git.Warn("rebase abort failed", "workspace", req.Workspace, "error", abortErr)
-		}
-		logger.Git.Error("rebase-on-main failed", "workspace", req.Workspace, "error", err)
-		if conflicted {
-			http.Error(w, "rebase conflict: resolve manually in "+req.Workspace, http.StatusConflict)
-			return
-		}
-		http.Error(w, "rebase failed: "+out, http.StatusInternalServerError)
-		return
-	}
-
-	httpjson.Write(w, http.StatusOK, map[string]string{"output": out})
 }
 
 // diffWithUntracked computes a git diff against baseRef and appends diffs for
@@ -434,6 +426,17 @@ func appendWorkspaceDiff(combined *strings.Builder, multiWS bool, repoPath, diff
 	combined.WriteString(diff)
 }
 
+// taskDiff is what a task changed, as one patch over all its repositories.
+//
+//ts:export TaskDiff
+type taskDiff struct {
+	Diff string `json:"diff"`
+	// BehindCounts is the number of commits each repository's task branch is
+	// behind the default branch, by the name of the folder. Those up to date are
+	// left out.
+	BehindCounts map[string]int `json:"behind_counts"`
+}
+
 // TaskDiff returns the git diff for a task's worktrees versus the default branch.
 // Responses are cached: terminal tasks (done/cancelled/archived) are cached
 // indefinitely; active tasks are cached for constants.DiffCacheTTL (10 s). ETag and
@@ -445,11 +448,11 @@ func (h *Handler) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	}
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
-		http.Error(w, "task not found", http.StatusNotFound)
+		fail(w, r, failTaskNotFound, err)
 		return
 	}
 	if len(task.WorktreePaths) == 0 {
-		httpjson.Write(w, http.StatusOK, map[string]any{"diff": "", "behind_counts": map[string]int{}})
+		httpjson.Write(w, http.StatusOK, taskDiff{BehindCounts: map[string]int{}})
 		return
 	}
 
@@ -523,12 +526,9 @@ func (h *Handler) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	}
 
 	// Serialize, cache, and write the response.
-	payload, err := json.Marshal(map[string]any{
-		"diff":          combined.String(),
-		"behind_counts": behindCounts,
-	}, jsonopt.Write)
+	payload, err := json.Marshal(taskDiff{Diff: combined.String(), BehindCounts: behindCounts}, jsonopt.Write)
 	if err != nil {
-		http.Error(w, "internal error", http.StatusInternalServerError)
+		fail(w, r, failInternal, err)
 		return
 	}
 
@@ -566,42 +566,20 @@ func (h *Handler) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 
 // GitBranches returns the list of local branches for a workspace.
 func (h *Handler) GitBranches(w http.ResponseWriter, r *http.Request) {
-	ws := r.URL.Query().Get("workspace")
-	if ws == "" {
-		http.Error(w, "workspace query param required", http.StatusBadRequest)
+	folder := r.URL.Query().Get("workspace")
+	if !h.requireGitFolder(w, r, folder) {
 		return
 	}
-	if !h.isAllowedWorkspace(r.Context(), ws) {
-		http.Error(w, "workspace not configured", http.StatusBadRequest)
-		return
-	}
-	if !requireGitRepo(w, ws) {
-		return
-	}
-
-	out, err := cmdexec.Git(ws, "branch", "--list", "--format=%(refname:short)").WithContext(r.Context()).Output()
+	out, err := cmdexec.Git(folder, "branch", "--list", "--format=%(refname:short)").WithContext(r.Context()).Output()
 	if err != nil {
-		http.Error(w, "failed to list branches", http.StatusInternalServerError)
+		fail(w, r, failGitListBranches, err)
 		return
 	}
-
-	var branches []string
-	for line := range strings.SplitSeq(out, "\n") {
-		line = strings.TrimSpace(line)
-		if line != "" {
-			branches = append(branches, line)
-		}
+	resp := gitBranches{Branches: strings.Fields(out)} // a branch name has no spaces
+	if current, err := cmdexec.Git(folder, "branch", "--show-current").WithContext(r.Context()).Output(); err == nil {
+		resp.Current = current
 	}
-
-	current := ""
-	if curOut, err := cmdexec.Git(ws, "branch", "--show-current").WithContext(r.Context()).Output(); err == nil {
-		current = curOut
-	}
-
-	httpjson.Write(w, http.StatusOK, map[string]any{
-		"branches": branches,
-		"current":  current,
-	})
+	httpjson.Write(w, http.StatusOK, resp)
 }
 
 // isValidBranchName rejects branch names that are empty, contain "..", contain
@@ -617,81 +595,44 @@ func isValidBranchName(b string) bool {
 
 // GitCheckout switches the active branch for a workspace.
 func (h *Handler) GitCheckout(w http.ResponseWriter, r *http.Request) {
-	req, ok := httpjson.DecodeBody[struct {
-		Workspace string `json:"workspace"`
-		Branch    string `json:"branch"`
-	}](w, r)
-	if !ok {
-		return
-	}
-
-	if !h.isAllowedWorkspace(r.Context(), req.Workspace) {
-		http.Error(w, "workspace not configured", http.StatusBadRequest)
-		return
-	}
-	if !requireGitRepo(w, req.Workspace) {
-		return
-	}
-
-	if !isValidBranchName(req.Branch) {
-		http.Error(w, "invalid branch name", http.StatusBadRequest)
-		return
-	}
-	if h.refuseWorkspaceMutationIfBlocked(w, r, req.Workspace, "switch branches for") {
-		return
-	}
-
-	logger.Git.Info("checkout", "workspace", req.Workspace, "branch", req.Branch)
-	out, err := cmdexec.Git(req.Workspace, "checkout", req.Branch).WithContext(r.Context()).Combined()
-	if err != nil {
-		logger.Git.Error("checkout failed", "workspace", req.Workspace, "branch", req.Branch, "error", err)
-		http.Error(w, out, http.StatusInternalServerError)
-		return
-	}
-
-	httpjson.Write(w, http.StatusOK, map[string]string{"branch": req.Branch})
+	h.switchBranch(w, r, failGitCheckout, "checkout")
 }
 
 // GitCreateBranch creates a new branch in the workspace and checks it out.
 func (h *Handler) GitCreateBranch(w http.ResponseWriter, r *http.Request) {
-	req, ok := httpjson.DecodeBody[struct {
+	h.switchBranch(w, r, failGitCreateBranch, "checkout", "-b")
+}
+
+// switchBranch runs a git command that ends on the requested branch, and
+// answers with f when git refuses.
+func (h *Handler) switchBranch(w http.ResponseWriter, r *http.Request, f failure, args ...string) {
+	req, ok := decodeBody[struct {
 		Workspace string `json:"workspace"`
 		Branch    string `json:"branch"`
 	}](w, r)
-	if !ok {
+	if !ok || !h.requireGitFolder(w, r, req.Workspace) {
 		return
 	}
-
-	if !h.isAllowedWorkspace(r.Context(), req.Workspace) {
-		http.Error(w, "workspace not configured", http.StatusBadRequest)
-		return
-	}
-	if !requireGitRepo(w, req.Workspace) {
-		return
-	}
-
 	if !isValidBranchName(req.Branch) {
-		http.Error(w, "invalid branch name", http.StatusBadRequest)
+		fail(w, r, failGitBranchName, nil)
 		return
 	}
-	if h.refuseWorkspaceMutationIfBlocked(w, r, req.Workspace, "create branches for") {
+	if h.refuseIfTasksDepend(w, r, req.Workspace) {
 		return
 	}
-
-	logger.Git.Info("create-branch", "workspace", req.Workspace, "branch", req.Branch)
-	out, err := cmdexec.Git(req.Workspace, "checkout", "-b", req.Branch).WithContext(r.Context()).Combined()
+	args = append(args, req.Branch)
+	logger.Git.Info("switch branch", "workspace", req.Workspace, "args", args)
+	out, err := cmdexec.Git(req.Workspace, args...).WithContext(r.Context()).Combined()
 	if err != nil {
-		logger.Git.Error("create-branch failed", "workspace", req.Workspace, "branch", req.Branch, "error", err)
-		http.Error(w, out, http.StatusInternalServerError)
+		failGit(w, r, f, err, out)
 		return
 	}
-
-	httpjson.Write(w, http.StatusOK, map[string]string{"branch": req.Branch})
+	httpjson.Write(w, http.StatusOK, gitBranch{req.Branch})
 }
 
 // OpenFolder opens a workspace directory in the OS file manager (Finder on macOS, xdg-open on Linux).
 func (h *Handler) OpenFolder(w http.ResponseWriter, r *http.Request) {
-	req, ok := httpjson.DecodeBody[struct {
+	req, ok := decodeBody[struct {
 		Path string `json:"path"`
 	}](w, r)
 	if !ok {
@@ -699,7 +640,7 @@ func (h *Handler) OpenFolder(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !h.isAllowedWorkspace(r.Context(), req.Path) {
-		http.Error(w, "workspace not configured", http.StatusBadRequest)
+		fail(w, r, failGitFolder, nil)
 		return
 	}
 
@@ -714,10 +655,9 @@ func (h *Handler) OpenFolder(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := cmd.Run(); err != nil {
-		http.Error(w, "failed to open folder: "+err.Error(), http.StatusInternalServerError)
+		fail(w, r, failGitOpenFolder, err)
 		return
 	}
-
 	httpjson.Write(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
