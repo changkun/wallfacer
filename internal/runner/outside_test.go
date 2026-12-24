@@ -1,0 +1,435 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package runner_test
+
+import (
+	"context"
+	"encoding/json/v2"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/store/storetest"
+)
+
+// The tests of this package see the runner from outside: they build it with
+// NewRunner, call its exported methods, and check the stored task, its events,
+// the files and the git history. Every agent is this test binary, started
+// again as a fake that answers from a script.
+
+// agentDirVar names the folder that holds the script of the fake agents and
+// receives a record of each launch. It turns the test binary into an agent.
+const agentDirVar = "WALLFACER_OUTSIDE_AGENT_DIR"
+
+// reply is what one launch of the fake agent does, in the order of the fields.
+type reply struct {
+	Hold   bool              // wait until the test calls release
+	Files  map[string]string // files to write in the working folder
+	Git    [][]string        // git commands to run there
+	Stdout string
+	Stderr string
+	Last   string // codex's last message, which codex writes to a file
+	Exit   int
+}
+
+// rule holds the replies for the launches whose command line contains Match.
+// They are used in order, each once. The first rule that matches counts.
+type rule struct {
+	Match   string
+	Replies []reply
+}
+
+// launch is the record of one launch.
+type launch struct {
+	Harness string
+	Dir     string
+	Args    []string
+}
+
+func init() {
+	if dir := os.Getenv(agentDirVar); dir != "" && os.Getenv("WALLFACER_AGENT") != "" {
+		os.Exit(runFakeAgent(dir))
+	}
+}
+
+// runFakeAgent plays one launch and returns its exit code.
+func runFakeAgent(dir string) int {
+	fail := func(err error) int {
+		fmt.Fprintln(os.Stderr, "fake agent:", err)
+		return 97
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "script.json"))
+	if err != nil {
+		return fail(err)
+	}
+	var rules []rule
+	if err := json.Unmarshal(data, &rules, jsonopt.Read); err != nil {
+		return fail(err)
+	}
+	cwd, _ := os.Getwd()
+	record, err := json.Marshal(launch{Harness: os.Getenv("WALLFACER_AGENT"), Dir: cwd, Args: os.Args[1:]}, jsonopt.Write)
+	if err != nil {
+		return fail(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("launch-%03d.json", claim(dir, "launch"))), record, 0o600); err != nil {
+		return fail(err)
+	}
+	line := strings.Join(os.Args[1:], " ")
+	i := slices.IndexFunc(rules, func(r rule) bool { return strings.Contains(line, r.Match) })
+	if i < 0 {
+		return fail(fmt.Errorf("no rule for %q", line))
+	}
+	n := claim(dir, fmt.Sprintf("rule-%d", i))
+	if n >= len(rules[i].Replies) {
+		return fail(fmt.Errorf("no reply left for %q", rules[i].Match))
+	}
+	rep := rules[i].Replies[n]
+
+	fmt.Print(rep.Stdout)
+	for deadline := time.Now().Add(time.Minute); rep.Hold && time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		if _, err := os.Stat(filepath.Join(dir, "release")); err == nil {
+			break
+		}
+	}
+	for name, content := range rep.Files {
+		if err := os.WriteFile(name, []byte(content), 0o600); err != nil {
+			return fail(err)
+		}
+	}
+	for _, args := range rep.Git {
+		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+			return fail(fmt.Errorf("git %v: %w\n%s", args, err, out))
+		}
+	}
+	if k := slices.Index(os.Args, "--output-last-message"); k > 0 && rep.Last != "" {
+		if err := os.WriteFile(os.Args[k+1], []byte(rep.Last), 0o600); err != nil {
+			return fail(err)
+		}
+	}
+	fmt.Fprint(os.Stderr, rep.Stderr)
+	return rep.Exit
+}
+
+// claim returns how many times name was claimed before. Making a folder either
+// succeeds or finds it taken, so two agents never get the same number.
+func claim(dir, name string) int {
+	for n := 0; ; n++ {
+		err := os.Mkdir(filepath.Join(dir, fmt.Sprintf("%s.%d", name, n)), 0o755)
+		if err == nil {
+			return n
+		}
+		if !os.IsExist(err) {
+			panic(err)
+		}
+	}
+}
+
+// says is a run of claude that ends with text.
+func says(text string) reply { return ends(text, "end_turn", false) }
+
+// ends is a run of claude in session s1 that ends for the given reason. It
+// used 7 input and 3 output tokens for half a dollar.
+func ends(text, reason string, isError bool) reply {
+	return reply{Stdout: fmt.Sprintf(`{"type":"result","result":%q,"session_id":"s1","stop_reason":%q,"is_error":%v,"total_cost_usd":0.5,`+
+		`"usage":{"input_tokens":7,"output_tokens":3}}`+"\n", text, reason, isError)}
+}
+
+// codexSays is a run of codex that ends with text.
+func codexSays(text string) reply {
+	return reply{Stdout: `{"type":"turn.completed","session_id":"c1"}` + "\n", Last: text}
+}
+
+// always is a rule that answers any launch.
+func always(replies ...reply) []rule { return []rule{{Match: "", Replies: replies}} }
+
+// Phrases by which a rule tells the prompts of the roles apart.
+const (
+	oversightPrompt = "analyzing the execution trace"
+	commitPrompt    = "Write a git commit message"
+	conflictPrompt  = "needs to be rebased onto"
+	titlePrompt     = "word title that captures"
+)
+
+// oversightReply is a summary the runner accepts.
+var oversightReply = says(`{"phases":[{"title":"Did the work","summary":"All of it"}]}`)
+
+// bench is a runner with its store and its fake agents.
+type bench struct {
+	*runner.Runner
+	t     *testing.T
+	store *store.Store
+	cfg   runner.RunnerConfig
+	dir   string // the folder of the fake agents
+}
+
+// newBench builds a runner on the given workspaces whose agents follow rules.
+// configure may change the configuration first.
+func newBench(t *testing.T, workspaces []string, rules []rule, configure ...func(*runner.RunnerConfig)) *bench {
+	t.Helper()
+	b := &bench{t: t, dir: t.TempDir()}
+	script, err := json.Marshal(rules, jsonopt.Write)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(b.dir, "script.json"), string(script))
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	b.cfg = runner.RunnerConfig{
+		Workspaces: workspaces, WorktreesDir: filepath.Join(root, "worktrees"), TmpDir: filepath.Join(root, "tmp"),
+		AgentsDir: filepath.Join(root, "agents"), FlowsDir: filepath.Join(root, "flows"),
+		HostClaudeBinary: self, HostCodexBinary: self, AgentNice: -1,
+	}
+	b.cfg.EnvFile = filepath.Join(root, ".env")
+	// The agents get the lines of the env file as variables. A binary built with
+	// the race detector would sleep a second before it exits.
+	writeFile(t, b.cfg.EnvFile, agentDirVar+"="+b.dir+"\nGORACE=atexit_sleep_ms=0\n")
+	for _, c := range configure {
+		c(&b.cfg)
+	}
+	for _, dir := range []string{b.cfg.WorktreesDir, b.cfg.TmpDir} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if b.store, err = storetest.NewFileStore(t, filepath.Join(root, "data")); err != nil {
+		t.Fatal(err)
+	}
+	b.Runner = runner.NewRunner(b.store, b.cfg)
+	t.Cleanup(func() {
+		b.release()
+		b.Shutdown()
+		b.store.WaitCompaction()
+	})
+	return b
+}
+
+// withEnv adds lines to the env file of the runner.
+func withEnv(t *testing.T, lines ...string) func(*runner.RunnerConfig) {
+	t.Helper()
+	return func(c *runner.RunnerConfig) {
+		writeFile(t, c.EnvFile, readFile(c.EnvFile)+strings.Join(lines, "\n")+"\n")
+	}
+}
+
+// release lets the agents that hold go on.
+func (b *bench) release() {
+	b.t.Helper()
+	writeFile(b.t, filepath.Join(b.dir, "release"), "")
+}
+
+// launches returns the launches so far, in order.
+func (b *bench) launches() []launch {
+	b.t.Helper()
+	paths, err := filepath.Glob(filepath.Join(b.dir, "launch-*.json"))
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	slices.Sort(paths)
+	var out []launch
+	for _, p := range paths {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			b.t.Fatal(err)
+		}
+		var l launch
+		if err := json.Unmarshal(data, &l, jsonopt.Read); err != nil {
+			b.t.Fatal(err)
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+// harnesses names the harness of each launch.
+func (b *bench) harnesses() string {
+	b.t.Helper()
+	var ids []string
+	for _, l := range b.launches() {
+		ids = append(ids, l.Harness)
+	}
+	return strings.Join(ids, " ")
+}
+
+// addTask creates a task and moves it to status.
+func (b *bench) addTask(status store.TaskStatus, opts store.TaskCreateOptions) *store.Task {
+	b.t.Helper()
+	if opts.Prompt == "" {
+		opts.Prompt = "do the work"
+	}
+	opts.Timeout = 5
+	task, err := b.store.CreateTaskWithOptions(context.Background(), opts)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	if status != store.TaskStatusBacklog {
+		if err := b.store.ForceUpdateTaskStatus(context.Background(), task.ID, status); err != nil {
+			b.t.Fatal(err)
+		}
+	}
+	return b.task(task)
+}
+
+// addWorktreeTask creates a task in status whose worktrees are set up, and
+// returns it with the worktree of the first workspace.
+func (b *bench) addWorktreeTask(status store.TaskStatus) (*store.Task, string) {
+	b.t.Helper()
+	task := b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{})
+	paths, branch, err := b.EnsureTaskWorktrees(task.ID, nil, "")
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	if err := b.store.UpdateTaskWorktrees(context.Background(), task.ID, paths, branch); err != nil {
+		b.t.Fatal(err)
+	}
+	if err := b.store.ForceUpdateTaskStatus(context.Background(), task.ID, status); err != nil {
+		b.t.Fatal(err)
+	}
+	return b.task(task), paths[b.cfg.Workspaces[0]]
+}
+
+// task reads the stored state of a task.
+func (b *bench) task(task *store.Task) *store.Task {
+	b.t.Helper()
+	got, err := b.store.GetTask(context.Background(), task.ID)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	return got
+}
+
+// run starts a turn on the task and waits for it and its follow-up work.
+func (b *bench) run(task *store.Task, prompt, session string) *store.Task {
+	b.t.Helper()
+	b.RunBackground(task.ID, prompt, session, false)
+	b.settle()
+	return b.task(task)
+}
+
+// settle waits for all background work. WaitBackground would do so once only:
+// a runner starts nothing in the background after it.
+func (b *bench) settle() {
+	b.t.Helper()
+	waitUntil(b.t, "the background work is done", func() bool { return len(b.PendingGoroutines()) == 0 })
+}
+
+// events returns the payloads of a task's events of one type, one per line.
+func (b *bench) events(task *store.Task, typ store.EventType) string {
+	b.t.Helper()
+	events, err := b.store.GetEvents(context.Background(), task.ID)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	var sb strings.Builder
+	for _, e := range events {
+		if e.EventType == typ {
+			sb.Write(e.Data)
+			sb.WriteByte('\n')
+		}
+	}
+	return sb.String()
+}
+
+// running lists the agents the runner reports as running.
+func (b *bench) running() []executor.ContainerInfo {
+	b.t.Helper()
+	infos, err := b.ListContainers()
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	return infos
+}
+
+// text returns what p points to, or a note that it is unset.
+func text(p *string) string {
+	if p == nil {
+		return "<unset>"
+	}
+	return *p
+}
+
+// writeFile creates path with its parents.
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// readFile returns the content of path, or a note that there is none.
+func readFile(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "<no file>"
+	}
+	return string(data)
+}
+
+// remove deletes path and what is below it.
+func remove(t *testing.T, path string) {
+	t.Helper()
+	if err := os.RemoveAll(path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// exists reports whether something is at path.
+func exists(path string) bool {
+	_, err := os.Lstat(path)
+	return err == nil
+}
+
+// waitUntil polls until ok holds.
+func waitUntil(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(20 * time.Second); !ok(); time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("gave up waiting until %s", what)
+		}
+	}
+}
+
+// git runs one git command and returns its trimmed output.
+func git(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// newRepo returns a repository with one commit on main.
+func newRepo(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	git(t, dir, "init", "-b", "main")
+	for k, v := range map[string]string{"user.name": "Test", "user.email": "test@test.com", "core.autocrlf": "false"} {
+		git(t, dir, "config", k, v)
+	}
+	commit(t, dir, "README.md", "start\n")
+	return dir
+}
+
+// commit commits one file on the branch checked out in dir.
+func commit(t *testing.T, dir, name, content string) {
+	t.Helper()
+	writeFile(t, filepath.Join(dir, name), content)
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-m", "change "+name)
+}
