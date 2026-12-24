@@ -127,7 +127,7 @@ func (t agentTurn) saveSession(id string) {
 // about, and adds it to the conversation.
 func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, raw []byte) {
 	text := agentsession.ExtractResultText(raw)
-	round := 0
+	var round int
 	var promptErr error
 	if t.pinnedTask != "" && text != "" {
 		round, promptErr = applyTaskPromptRound(ctx, t.store, t.pinnedTask, t.threadID, text)
