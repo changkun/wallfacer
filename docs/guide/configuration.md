@@ -132,7 +132,7 @@ wallfacer spec validate [flags] [paths...]
 
 `spec new` scaffolds a spec file with valid frontmatter. The path must be under a track directory, for example `specs/local/my-feature.md`. Flags: `-title` (default: title-cased filename), `-status` (default `vague`), `-effort` (default `medium`), `-author` (default: git `user.name`), `-force`.
 
-`spec validate` checks the spec tree against the document model rules. Flags: `-specs-dir` (default `specs`), `-json`, `-warnings` (default `true`). Cross-spec checks (cycle detection, unique dispatch) always run across the full graph; positional paths only filter the output. Exit codes: `0` clean, `1` on validation errors, `2` on usage or tree-build failure.
+`spec validate` checks the spec tree against the document model rules. Flags: `-specs-dir` (default `specs`), `-json`, `-warnings` (default `true`). Cross-spec checks (cycle detection, unique dispatch) always run across the full graph; positional paths only filter the output. A dependency is looked up in the tree that is checked, and an affected path in the folder that holds it. In the JSON report each entry of `results` has `path`, `severity`, `rule` and `message`. Exit codes: `0` clean, `1` on validation errors and on a file that cannot be parsed, `2` on a wrong flag, a path that names no spec file, or a tree that is missing or cannot be read.
 
 ### wallfacer doctor
 

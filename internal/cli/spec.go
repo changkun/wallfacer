@@ -67,29 +67,11 @@ func runSpecValidate(args []string) {
 	warnings := fs.Bool("warnings", true, "include warnings (errors are always shown)")
 	_ = fs.Parse(args)
 
-	tree, err := spec.BuildTree(*specsDir)
+	tree, results, err := validateSpecs(*specsDir, fs.Args())
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "wallfacer spec validate: build tree from %s: %v\n", *specsDir, err)
+		fmt.Fprintf(os.Stderr, "wallfacer spec validate: %v\n", err)
 		os.Exit(2)
 	}
-
-	results := spec.ValidateTree(tree, ".")
-
-	// Parse-level errors are carried on the tree but not on the results
-	// list; surface them too so typos in frontmatter don't go silent.
-	for _, e := range tree.Errs {
-		results = append(results, spec.Result{
-			Severity: spec.SeverityError,
-			Rule:     "parse",
-			Message:  e.Error(),
-		})
-	}
-
-	filter := pathFilter(fs.Args(), *specsDir)
-	if filter != nil {
-		results = filterResults(results, filter)
-	}
-
 	if !*warnings {
 		results = filterSeverity(results, spec.SeverityError)
 	}
@@ -110,7 +92,7 @@ func runSpecValidate(args []string) {
 		}
 		fmt.Println(string(report))
 	} else {
-		printValidateReport(tree, results, errCount, warnCount, len(fs.Args()) == 0)
+		printValidateReport(tree, results, errCount, warnCount, fs.NArg() == 0)
 	}
 
 	if errCount > 0 {
@@ -118,42 +100,105 @@ func runSpecValidate(args []string) {
 	}
 }
 
-// pathFilter canonicalizes the user-provided paths so each can be compared
-// against the `Path` field on spec.Result (which is stored as a path
-// relative to the repo root, e.g. "specs/local/foo.md"). It accepts paths
-// that are relative to CWD, already-relative-to-repo-root, or absolute;
-// returns nil when no paths are provided.
-func pathFilter(userPaths []string, specsDir string) map[string]bool {
-	if len(userPaths) == 0 {
-		return nil
+// validateSpecs checks the tree in specsDir and returns the findings, narrowed
+// to the given paths if there are any. It fails when the tree or one of its
+// directories cannot be read, and for a path that names no file of the tree.
+func validateSpecs(specsDir string, paths []string) (*spec.Tree, []spec.Result, error) {
+	root, err := filepath.Abs(specsDir)
+	if err != nil {
+		return nil, nil, fmt.Errorf("resolve %s: %w", specsDir, err)
 	}
-	wanted := make(map[string]bool, len(userPaths))
-	cwd, _ := os.Getwd()
-	for _, p := range userPaths {
-		candidates := []string{p}
-		if !filepath.IsAbs(p) {
-			// Try the path verbatim plus as-resolved from CWD.
-			if cwd != "" {
-				candidates = append(candidates, filepath.Join(cwd, p))
-			}
-		}
-		for _, c := range candidates {
-			// Normalize: any form reduces to a forward-slash path rooted
-			// at specsDir (matching what spec.Path records).
-			if rel, err := filepath.Rel(filepath.Dir(specsDir), c); err == nil && !strings.HasPrefix(rel, "..") {
-				wanted[filepath.ToSlash(rel)] = true
-			}
-		}
-		// Also accept the user's input verbatim.
-		wanted[filepath.ToSlash(p)] = true
+	// BuildTree takes a missing directory for an empty tree.
+	if _, err := os.Stat(root); err != nil {
+		return nil, nil, fmt.Errorf("specs directory: %w", err)
 	}
-	return wanted
+	tree, err := spec.BuildTree(root)
+	if err != nil {
+		return nil, nil, fmt.Errorf("build tree from %s: %w", specsDir, err)
+	}
+	unusable, err := unusableFiles(tree)
+	if err != nil {
+		return nil, nil, fmt.Errorf("build tree from %s: %w", specsDir, err)
+	}
+	filter, err := pathFilter(paths, root, tree)
+	if err != nil {
+		return nil, nil, err
+	}
+	results := append(spec.ValidateTree(tree, filepath.Dir(root)), unusable...)
+	if filter != nil {
+		results = filterResults(results, filter)
+	}
+	return tree, results, nil
+}
+
+// unusableFiles returns a finding for every file that is missing from the tree
+// because it cannot be used, or an error when a directory could not be read.
+func unusableFiles(tree *spec.Tree) ([]spec.Result, error) {
+	var results []spec.Result
+	for _, err := range tree.Errs {
+		file, ok := errors.AsType[*spec.FileError](err)
+		if !ok {
+			return nil, err
+		}
+		results = append(results, spec.Result{
+			Path:     file.Path,
+			Severity: spec.SeverityError,
+			Rule:     "parse",
+			Message:  file.Err.Error(),
+		})
+	}
+	return results, nil
+}
+
+// pathFilter returns the logical paths ("specs/local/foo.md") of the given
+// files, or nil when none are given. A path may be absolute, relative to the
+// working directory, or relative to the parent of root, the specs directory.
+func pathFilter(paths []string, root string, tree *spec.Tree) (map[string]bool, error) {
+	if len(paths) == 0 {
+		return nil, nil
+	}
+	wanted := make(map[string]bool, len(paths))
+	for _, p := range paths {
+		key, ok := specKey(p, root, tree)
+		if !ok {
+			return nil, fmt.Errorf("no spec file %s under %s", p, root)
+		}
+		wanted[key] = true
+	}
+	return wanted, nil
+}
+
+// specKey returns the logical path of the file p under root and whether there
+// is such a file.
+func specKey(p, root string, tree *spec.Tree) (string, bool) {
+	candidates := []string{p}
+	if !filepath.IsAbs(p) {
+		candidates = append(candidates, filepath.Join(filepath.Dir(root), p))
+	}
+	for _, candidate := range candidates {
+		abs, err := filepath.Abs(candidate)
+		if err != nil {
+			continue
+		}
+		rel, err := filepath.Rel(root, abs)
+		if err != nil || !filepath.IsLocal(rel) {
+			continue
+		}
+		key := spec.LogicalPath("specs/" + filepath.ToSlash(rel))
+		if _, ok := tree.All[key]; ok {
+			return key, true
+		}
+		if info, err := os.Stat(abs); err == nil && !info.IsDir() {
+			return key, true
+		}
+	}
+	return "", false
 }
 
 func filterResults(results []spec.Result, wanted map[string]bool) []spec.Result {
 	out := make([]spec.Result, 0, len(results))
 	for _, r := range results {
-		if wanted[r.Path] {
+		if wanted[spec.LogicalPath(r.Path)] {
 			out = append(out, r)
 		}
 	}

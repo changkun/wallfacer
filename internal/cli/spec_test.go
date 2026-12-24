@@ -42,28 +42,6 @@ func validSpec(title string) string {
 		"# " + title + "\n"
 }
 
-func TestPathFilter_AbsoluteAndRelative(t *testing.T) {
-	dir := t.TempDir()
-	abs := filepath.Join(dir, "specs", "local", "foo.md")
-	// The filter keys are canonicalized paths relative to specsDir's parent.
-	filter := pathFilter([]string{abs, "specs/local/bar.md"}, filepath.Join(dir, "specs"))
-	if filter == nil {
-		t.Fatal("expected non-nil filter for non-empty inputs")
-	}
-	if !filter["specs/local/foo.md"] {
-		t.Errorf("filter missing specs/local/foo.md, got keys: %v", keys(filter))
-	}
-	if !filter["specs/local/bar.md"] {
-		t.Errorf("filter missing specs/local/bar.md, got keys: %v", keys(filter))
-	}
-}
-
-func TestPathFilter_Empty(t *testing.T) {
-	if got := pathFilter(nil, "specs"); got != nil {
-		t.Errorf("empty input should yield nil, got %v", got)
-	}
-}
-
 func TestFilterResults_MatchesPath(t *testing.T) {
 	results := []spec.Result{
 		{Path: "specs/a.md", Severity: spec.SeverityError, Rule: "r1"},
@@ -166,16 +144,6 @@ func TestSpecValidate_DetectsInvalidStatus(t *testing.T) {
 	if !hit {
 		t.Errorf("expected a valid-enums error, got %+v", results)
 	}
-}
-
-// keys returns the sorted keys of a string→bool map for error-message
-// readability when a filter-membership check fails.
-func keys(m map[string]bool) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	return out
 }
 
 // TestRunSpecNew_EndToEnd_CreatesFileAndValidates exercises the full

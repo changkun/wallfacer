@@ -5,6 +5,7 @@ package cli
 
 import (
 	"encoding/json/v2"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -97,6 +98,11 @@ func TestCommand_SpecValidateJSON(t *testing.T) {
 	if got.SpecsDir != "specs" || got.SpecCount != 2 || got.Errors != 0 || got.Warnings != 1 {
 		t.Errorf("report = %+v, want 2 specs of specs/ with 1 warning", got)
 	}
+	for _, key := range []string{`"path"`, `"severity"`, `"rule"`, `"message"`} {
+		if !strings.Contains(out, key) {
+			t.Errorf("report lacks the key %s:\n%s", key, out)
+		}
+	}
 	want := spec.Result{Path: "specs/local/warned.md", Severity: spec.SeverityWarning, Rule: "affects-exist", Message: `affected path "missing/dir" does not exist`}
 	if len(got.Results) != 1 || got.Results[0] != want {
 		t.Errorf("results = %+v, want %+v", got.Results, want)
@@ -116,13 +122,11 @@ func TestCommand_SpecValidateProblems(t *testing.T) {
 	if code != 1 {
 		t.Errorf("exit code = %d, want 1", code)
 	}
-	if !strings.Contains(plain(out), "parse specs/local/unparsed.md") {
-		t.Errorf("report does not name the file that does not parse:\n%s", plain(out))
-	}
 	last := -1
 	for _, want := range []string{
 		"specs/local/a.md\n  warning  affects-exist ",
 		"specs/local/b.md\n  error    valid-effort ", "  error    valid-status ", "  warning  affects-exist ",
+		"specs/local/unparsed.md\n  error    parse ",
 		"3 error(s), 2 warning(s) across 2 specs\n",
 	} {
 		at := strings.Index(plain(out)[last+1:], want)
@@ -130,6 +134,40 @@ func TestCommand_SpecValidateProblems(t *testing.T) {
 			t.Fatalf("report lacks %q at its place:\n%s", want, plain(out))
 		}
 		last += 1 + at
+	}
+}
+
+// TestCommand_SpecValidateFindsTheTree holds that a dependency is looked up in
+// the tree that is validated, whatever its directory is called, and that a file
+// can be named from the working directory, from the repository or absolutely.
+func TestCommand_SpecValidateFindsTheTree(t *testing.T) {
+	dependent := strings.Replace(warnedSpec("B"), "depends_on: []", "depends_on: [specs/local/a.md, specs/local/old.md, specs/local/gone.md]", 1)
+	files := map[string]string{}
+	for _, root := range []string{"other/specs", "other/plans"} {
+		files[root+"/local/a.md"] = validSpec("A")
+		files[root+"/local/b.md"] = dependent
+		files[root+"/.archive/local/old.md"] = validSpec("Old")
+	}
+	stageSpecs(t, files)
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"-specs-dir", filepath.Join("other", "specs")},
+		{"-specs-dir", filepath.Join("other", "plans")},
+		{"-specs-dir", filepath.Join("other", "specs"), filepath.Join("other", "specs", "local", "b.md")},
+		{"-specs-dir", filepath.Join("other", "specs"), "specs/local/b.md"},
+		{"-specs-dir", filepath.Join(cwd, "other", "specs"), filepath.Join(cwd, "other", "specs", "local", "b.md")},
+	} {
+		code, out := runCommand(t, ".", nil, append([]string{"spec", "validate"}, args...)...)
+		if code != 1 || strings.Count(out, "does not exist") != 2 || !strings.Contains(out, `dependency "specs/local/gone.md" does not exist`) {
+			t.Errorf("validate %q: exit code %d; want 1 with one missing dependency and one missing path:\n%s", args, code, plain(out))
+		}
+	}
+	// A file of the tree without findings, by its place in the archive.
+	if code, out := runCommand(t, ".", nil, "spec", "validate", "-specs-dir", "other/specs", "specs/.archive/local/old.md"); code != 0 {
+		t.Errorf("validate the archived file: exit code %d, want 0:\n%s", code, plain(out))
 	}
 }
 

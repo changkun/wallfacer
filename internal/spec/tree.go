@@ -23,8 +23,19 @@ type Node = gentree.Node[string, *Spec]
 // Tree holds the complete spec tree built from the filesystem.
 type Tree struct {
 	*gentree.Tree[string, *Spec]
-	Errs []error // parse errors collected during tree building
+	Errs []error // problems met while building; a *FileError names one file
 }
+
+// FileError is a spec file that is left out of the tree because it cannot be
+// used. Every other error in Tree.Errs is a directory that could not be read.
+type FileError struct {
+	Path string // where the file is, as "specs/..." with forward slashes
+	Err  error
+}
+
+func (e *FileError) Error() string { return e.Path + ": " + e.Err.Error() }
+
+func (e *FileError) Unwrap() error { return e.Err }
 
 // BuildTree walks the specs directory and assembles the spec tree.
 // The specsDir should be the path to the top-level specs/ directory.
@@ -93,7 +104,7 @@ func scanArchiveDir(tree *Tree, archiveDir, specsDir string) []error {
 
 	for _, e := range entries {
 		if _, exists := tree.All[e.logical]; exists {
-			errs = append(errs, fmt.Errorf("archived spec %s collides with a live spec at %s", e.physRel, e.logical))
+			errs = append(errs, &FileError{Path: e.physRel, Err: fmt.Errorf("a live spec exists at %s", e.logical)})
 			continue
 		}
 		s, parseErr := ParseFile(e.mdPath)
@@ -101,7 +112,7 @@ func scanArchiveDir(tree *Tree, archiveDir, specsDir string) []error {
 			if errors.Is(parseErr, ErrMissingFrontmatter) {
 				s = docNode(e.mdPath)
 			} else {
-				errs = append(errs, fmt.Errorf("parse %s: %w", e.physRel, parseErr))
+				errs = append(errs, &FileError{Path: e.physRel, Err: parseErr})
 				continue
 			}
 		}
@@ -191,7 +202,7 @@ func scanDir(tree *Tree, dir, specsDir string, parentKey *string) []error {
 			if errors.Is(parseErr, ErrMissingFrontmatter) {
 				s = docNode(mdPath)
 			} else {
-				errs = append(errs, fmt.Errorf("parse %s: %w", relPath, parseErr))
+				errs = append(errs, &FileError{Path: relPath, Err: parseErr})
 				continue
 			}
 		}

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -86,7 +87,10 @@ func TestCommand_ExitCodes(t *testing.T) {
 		{name: "spec alone", args: []string{"spec"}, code: 2, want: "Usage: wallfacer spec"},
 		{name: "unknown spec command", args: []string{"spec", "fold"}, code: 2, want: `unknown subcommand "fold"`},
 		{name: "a spec with an error", args: []string{"spec", "validate", "-specs-dir", "broken"}, code: 1, want: `invalid status "nonsense"`},
-		{name: "a spec that does not parse", args: []string{"spec", "validate", "-specs-dir", "unparsed"}, code: 1, want: "parse specs/local/bad.md"},
+		{name: "a spec that does not parse", args: []string{"spec", "validate", "-specs-dir", "unparsed"}, code: 1, want: "specs/local/bad.md"},
+		{name: "a spec that does not parse, by name", args: []string{"spec", "validate", "-specs-dir", "unparsed", filepath.Join("unparsed", "local", "bad.md")}, code: 1, want: "specs/local/bad.md"},
+		{name: "a specs root that is missing", args: []string{"spec", "validate", "-specs-dir", "spces"}, code: 2, want: "specs directory:"},
+		{name: "a spec file that is missing", args: []string{"spec", "validate", "specs/local/tehre.md"}, code: 2, want: "no spec file specs/local/tehre.md"},
 		{name: "a specs root that is a file", args: []string{"spec", "validate", "-specs-dir", "specs/local/there.md"}, code: 2, want: "build tree from"},
 		{name: "new without a path", args: []string{"spec", "new"}, code: 2, want: "Usage: wallfacer spec new"},
 		{name: "new over a file", args: []string{"spec", "new", "specs/local/there.md"}, code: 1, want: "already exists"},
@@ -105,6 +109,24 @@ func TestCommand_ExitCodes(t *testing.T) {
 				t.Errorf("exit code %d, want %d with %q; output:\n%s", code, tt.code, tt.want, out)
 			}
 		})
+	}
+}
+
+// TestCommand_SpecValidateUnreadableFolder holds that a folder of the tree that
+// cannot be read ends the run, since the specs in it are not checked.
+func TestCommand_SpecValidateUnreadableFolder(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a folder that its owner cannot read")
+	}
+	dir := t.TempDir()
+	writeSpecFile(t, filepath.Join(dir, "specs", "local", "fine.md"), validSpec("Fine"))
+	closed := filepath.Join(dir, "specs", "closed")
+	if err := os.Mkdir(closed, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Remove(closed) })
+	if code, out := runCommand(t, dir, nil, "spec", "validate"); code != 2 || !strings.Contains(out, "permission denied") {
+		t.Errorf("exit code %d, want 2 and the reason; output:\n%s", code, out)
 	}
 }
 

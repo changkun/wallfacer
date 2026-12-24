@@ -112,13 +112,13 @@ func TestCheckDependsOnExist_ResolvesArchivedDep(t *testing.T) {
 	}
 
 	s := &Spec{Path: "specs/local/a.md", DependsOn: []string{"specs/local/dep.md"}}
-	if res := checkDependsOnExist(s, repo); len(res) != 0 {
+	if res := checkDependsOnExist(s, repo, nil); len(res) != 0 {
 		t.Errorf("archived dependency should resolve via .archive, got %+v", res)
 	}
 
 	// A genuinely missing dependency still errors.
 	s2 := &Spec{Path: "specs/local/a.md", DependsOn: []string{"specs/local/missing.md"}}
-	if res := checkDependsOnExist(s2, repo); len(res) != 1 {
+	if res := checkDependsOnExist(s2, repo, nil); len(res) != 1 {
 		t.Errorf("missing dependency should error, got %+v", res)
 	}
 }
