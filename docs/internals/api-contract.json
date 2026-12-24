@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 134,
+  "route_count": 135,
   "routes": [
     {
       "method": "GET",
@@ -297,9 +297,9 @@
       "name": "SpecTreeStream",
       "description": "SSE stream of spec tree change notifications.",
       "tags": [
-        "specs",
-        "sse"
-      ]
+        "specs"
+      ],
+      "stream": true
     },
     {
       "method": "GET",
@@ -362,9 +362,9 @@
       "name": "StreamSpecComments",
       "description": "SSE stream of spec-comment events relayed from the coordinator (create/reply/resolve/reopen/sync).",
       "tags": [
-        "spec-comments",
-        "sse"
-      ]
+        "spec-comments"
+      ],
+      "stream": true
     },
     {
       "method": "GET",
@@ -383,6 +383,16 @@
       "tags": [
         "spec-comments"
       ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/terminal/ws",
+      "name": "HandleTerminalWS",
+      "description": "WebSocket of the interactive host terminal; 403 when the terminal is disabled or the origin is another host.",
+      "tags": [
+        "terminal"
+      ],
+      "stream": true
     },
     {
       "method": "GET",
@@ -615,9 +625,9 @@
       "name": "GitStatusStream",
       "description": "SSE stream of git status updates for all workspaces.",
       "tags": [
-        "git",
-        "sse"
-      ]
+        "git"
+      ],
+      "stream": true
     },
     {
       "method": "POST",
@@ -715,9 +725,9 @@
       "name": "StreamTasks",
       "description": "SSE stream: full snapshot then incremental task-updated/task-deleted events.",
       "tags": [
-        "tasks",
-        "sse"
-      ]
+        "tasks"
+      ],
+      "stream": true
     },
     {
       "method": "POST",
@@ -945,9 +955,9 @@
       "name": "StreamLogs",
       "description": "SSE stream of live container logs for a running task.",
       "tags": [
-        "tasks",
-        "sse"
-      ]
+        "tasks"
+      ],
+      "stream": true
     },
     {
       "method": "GET",
@@ -1009,9 +1019,9 @@
       "name": "ExplorerStream",
       "description": "SSE stream of file tree change notifications for workspace directories.",
       "tags": [
-        "explorer",
-        "sse"
-      ]
+        "explorer"
+      ],
+      "stream": true
     },
     {
       "method": "GET",
@@ -1037,9 +1047,9 @@
       "name": "ExplorerFileStream",
       "description": "SSE stream that notifies when a single watched file's contents change.",
       "tags": [
-        "explorer",
-        "sse"
-      ]
+        "explorer"
+      ],
+      "stream": true
     },
     {
       "method": "GET",

@@ -13,6 +13,7 @@ import (
 	"latere.ai/x/pkg/bearer"
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/constants"
 )
@@ -87,10 +88,9 @@ func CSRFMiddleware(serverHostPort string) func(http.Handler) http.Handler {
 	}
 }
 
-// BearerAuthMiddleware enforces bearer-token authentication on non-SSE routes.
-// SSE and WebSocket paths use a ?token= query parameter instead of the
-// Authorization header because EventSource and WebSocket APIs do not support
-// custom request headers. UI shell routes and embedded assets are public so
+// BearerAuthMiddleware requires the server key as a bearer token. The streams of
+// the route table also take it as ?token=, because EventSource and WebSocket
+// cannot send a header. UI shell routes and embedded assets are public so
 // the browser can load before it reads the injected local API key. The
 // redirect sign-in passes without the key for a peer on this machine (see
 // signInRoute).
@@ -116,13 +116,7 @@ func BearerAuthMiddleware(apiKey string, cloudMode bool) func(http.Handler) http
 		// No API key configured — authentication is disabled.
 		return func(next http.Handler) http.Handler { return next }
 	}
-	isSSEPath := func(path string) bool {
-		if path == "/api/tasks/stream" || path == "/api/git/stream" || path == "/api/terminal/ws" ||
-			path == "/api/explorer/stream" || path == "/api/explorer/file/stream" || path == "/api/specs/stream" {
-			return true
-		}
-		return strings.HasPrefix(path, "/api/tasks/") && strings.HasSuffix(path, "/logs")
-	}
+	isStream := streamMatcher()
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			// The SPA shell loads for everyone, and the Prometheus scrape
@@ -145,11 +139,7 @@ func BearerAuthMiddleware(apiKey string, cloudMode bool) func(http.Handler) http
 			}
 			// Constant-time compares: a plain == returns on the first differing
 			// byte and leaks how much of the key a probe got right.
-			if isSSEPath(r.URL.Path) {
-				if !bearer.Equal(r.URL.Query().Get("token"), key) {
-					httpjson.Write(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
-					return
-				}
+			if isStream(r) && bearer.Equal(r.URL.Query().Get("token"), key) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -160,6 +150,21 @@ func BearerAuthMiddleware(apiKey string, cloudMode bool) func(http.Handler) http
 			}
 			next.ServeHTTP(w, r)
 		})
+	}
+}
+
+// streamMatcher returns a function that reports whether a request is for one of
+// the streams of the route table.
+func streamMatcher() func(*http.Request) bool {
+	streams := http.NewServeMux()
+	for _, route := range apicontract.Routes {
+		if route.Stream {
+			streams.Handle(route.FullPattern(), http.NotFoundHandler())
+		}
+	}
+	return func(r *http.Request) bool {
+		_, pattern := streams.Handler(r)
+		return pattern != ""
 	}
 }
 

@@ -1251,6 +1251,8 @@ func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData
 		"UpdateRoutineSchedule": h.UpdateRoutineSchedule,
 		"TriggerRoutine":        h.TriggerRoutine,
 
+		"HandleTerminalWS": h.HandleTerminalWS,
+
 		// Agent session.
 		"GetAgentSessionStatus": h.GetAgentSessionStatus,
 		"StartAgentSession":     h.StartAgentSession,
@@ -1477,10 +1479,6 @@ func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData
 		mux.Handle(route.FullPattern(), registered)
 	}
 
-	// WebSocket endpoint: interactive host terminal. Not in apicontract because
-	// WebSocket upgrades don't follow REST request/response semantics.
-	mux.HandleFunc("GET /api/terminal/ws", h.HandleTerminalWS)
-
 	// Sandbox trust-plane proxy. Not in apicontract because these
 	// are server-to-server calls the sandbox credential sidecar
 	// makes, not part of the browser client contract. Handlers 503
@@ -1635,7 +1633,9 @@ func requiresStore(name string) bool {
 	case "GetConfig", "UpdateConfig", "BrowseWorkspaces", "PickFolder", "MkdirWorkspace", "RenameWorkspace", "GetEnvConfig", "UpdateEnvConfig", "TestSandbox", "GitStatus", "GitStatusStream",
 		// Workspace management works before any workspace is open (the picker
 		// needs to list/create/activate without an active store).
-		"ListWorkspaces", "CreateWorkspace", "UpdateWorkspace", "DeleteWorkspace", "ActivateWorkspace":
+		"ListWorkspaces", "CreateWorkspace", "UpdateWorkspace", "DeleteWorkspace", "ActivateWorkspace",
+		// The terminal opens in the temporary directory when no workspace is open.
+		"HandleTerminalWS":
 		return false
 	default:
 		return true

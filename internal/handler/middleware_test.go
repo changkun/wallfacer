@@ -6,15 +6,20 @@ package handler
 import (
 	"context"
 	"encoding/json/v2"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/auth"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -156,7 +161,9 @@ func TestBearerAuthMiddleware(t *testing.T) {
 		{name: "basic scheme with key", method: http.MethodGet, target: "/api/config", headers: map[string]string{"Authorization": "Basic secret"}, want: http.StatusUnauthorized, wantErr: "unauthorized"},
 		{name: "sse wrong query token", method: http.MethodGet, target: "/api/tasks/stream?token=secre", want: http.StatusUnauthorized, wantErr: "unauthorized"},
 		{name: "sse query token", method: http.MethodGet, target: "/api/tasks/stream?token=secret", want: http.StatusNoContent},
-		{name: "sse wrong header only", method: http.MethodGet, target: "/api/tasks/stream", headers: map[string]string{"Authorization": "Bearer secret"}, want: http.StatusUnauthorized, wantErr: "unauthorized"},
+		{name: "sse header", method: http.MethodGet, target: "/api/tasks/stream", headers: map[string]string{"Authorization": "Bearer secret"}, want: http.StatusNoContent},
+		{name: "query token off a stream", method: http.MethodGet, target: "/api/config?token=secret", want: http.StatusUnauthorized, wantErr: "unauthorized"},
+		{name: "query token with another method", method: http.MethodPost, target: "/api/tasks/stream?token=secret", want: http.StatusUnauthorized, wantErr: "unauthorized"},
 		{name: "logs sse query token", method: http.MethodGet, target: "/api/tasks/123/logs?token=secret", want: http.StatusNoContent},
 	}
 
@@ -188,6 +195,84 @@ func TestBearerAuthMiddleware(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestBearerAuthMiddleware_TokenOnEveryStream opens each stream of the route
+// table the way a browser on another host does, with the key in the address.
+func TestBearerAuthMiddleware_TokenOnEveryStream(t *testing.T) {
+	next := BearerAuthMiddleware("secret", false)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	streams := 0
+	for _, route := range apicontract.Routes {
+		if !route.Stream {
+			continue
+		}
+		streams++
+		for token, want := range map[string]int{"secret": http.StatusNoContent, "wrong": http.StatusUnauthorized, "": http.StatusUnauthorized} {
+			req := httptest.NewRequest(route.Method, strings.ReplaceAll(route.Pattern, "{id}", "123")+"?token="+token, nil)
+			w := httptest.NewRecorder()
+			next.ServeHTTP(w, req)
+			if w.Code != want {
+				t.Errorf("%s with token %q: status %d, want %d", route.Pattern, token, w.Code, want)
+			}
+		}
+	}
+	if streams == 0 {
+		t.Fatal("the route table has no stream")
+	}
+}
+
+// TestStreams_AreMarkedInTheRouteTable reads this package's source: a handler
+// that opens an event stream or a WebSocket must be a Stream in the route
+// table, or a browser on another host could not open it.
+func TestStreams_AreMarkedInTheRouteTable(t *testing.T) {
+	stream := map[string]bool{}
+	for _, route := range apicontract.Routes {
+		stream[route.Name] = route.Stream
+	}
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := 0
+	for _, file := range files {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, decl := range parsed.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Body == nil || !opensStream(fn.Body) {
+				continue
+			}
+			found++
+			if !stream[fn.Name.Name] {
+				t.Errorf("%s: %s opens a stream, but its route is not marked Stream in internal/apicontract/routes.go", file, fn.Name.Name)
+			}
+		}
+	}
+	if found == 0 {
+		t.Fatal("no handler opens a stream; the check no longer sees them")
+	}
+}
+
+// opensStream reports whether body calls sse.NewWriter or websocket.Accept.
+func opensStream(body *ast.BlockStmt) bool {
+	found := false
+	ast.Inspect(body, func(n ast.Node) bool {
+		if sel, ok := n.(*ast.SelectorExpr); ok {
+			if pkg, ok := sel.X.(*ast.Ident); ok {
+				call := pkg.Name + "." + sel.Sel.Name
+				found = found || call == "sse.NewWriter" || call == "websocket.Accept"
+			}
+		}
+		return !found
+	})
+	return found
 }
 
 func TestBearerAuthMiddleware_PublicUIShell(t *testing.T) {

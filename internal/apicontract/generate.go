@@ -16,6 +16,7 @@ type routeJSON struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description"`
 	Tags        []string `json:"tags"`
+	Stream      bool     `json:"stream,omitzero"`
 }
 
 // GenerateContractJSON returns the pretty-printed JSON content for

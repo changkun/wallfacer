@@ -17,6 +17,10 @@ type Route struct {
 	Description string
 	// Tags are logical group labels used for documentation and filtering.
 	Tags []string
+	// Stream marks an endpoint that a browser opens with EventSource or
+	// WebSocket. Neither can send an Authorization header, so the server key is
+	// also accepted there as ?token=.
+	Stream bool
 }
 
 // FullPattern returns the combined "METHOD /pattern" string expected by
@@ -215,7 +219,8 @@ var Routes = []Route{
 	{
 		Method: http.MethodGet, Pattern: "/api/specs/stream", Name: "SpecTreeStream",
 		Description: "SSE stream of spec tree change notifications.",
-		Tags:        []string{"specs", "sse"},
+		Tags:        []string{"specs"},
+		Stream:      true,
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/graph", Name: "GetGraph",
@@ -252,7 +257,8 @@ var Routes = []Route{
 	{
 		Method: http.MethodGet, Pattern: "/api/spec-comments/stream", Name: "StreamSpecComments",
 		Description: "SSE stream of spec-comment events relayed from the coordinator (create/reply/resolve/reopen/sync).",
-		Tags:        []string{"spec-comments", "sse"},
+		Tags:        []string{"spec-comments"},
+		Stream:      true,
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/coordination/status", Name: "GetCoordinationStatus",
@@ -263,6 +269,15 @@ var Routes = []Route{
 		Method: http.MethodPost, Pattern: "/api/coordination/opt-in", Name: "SetCoordinationOptIn",
 		Description: "Flip the coordination opt-in (the data-boundary gate). Body {enabled}.",
 		Tags:        []string{"spec-comments"},
+	},
+
+	// --- Terminal ---
+
+	{
+		Method: http.MethodGet, Pattern: "/api/terminal/ws", Name: "HandleTerminalWS",
+		Description: "WebSocket of the interactive host terminal; 403 when the terminal is disabled or the origin is another host.",
+		Tags:        []string{"terminal"},
+		Stream:      true,
 	},
 
 	// --- Agent session ---
@@ -412,7 +427,8 @@ var Routes = []Route{
 	{
 		Method: http.MethodGet, Pattern: "/api/git/stream", Name: "GitStatusStream",
 		Description: "SSE stream of git status updates for all workspaces.",
-		Tags:        []string{"git", "sse"},
+		Tags:        []string{"git"},
+		Stream:      true,
 	},
 	{
 		Method: http.MethodPost, Pattern: "/api/git/push", Name: "GitPush",
@@ -473,7 +489,8 @@ var Routes = []Route{
 	{
 		Method: http.MethodGet, Pattern: "/api/tasks/stream", Name: "StreamTasks",
 		Description: "SSE stream: full snapshot then incremental task-updated/task-deleted events.",
-		Tags:        []string{"tasks", "sse"},
+		Tags:        []string{"tasks"},
+		Stream:      true,
 	},
 	{
 		Method: http.MethodPost, Pattern: "/api/tasks", Name: "CreateTask",
@@ -602,7 +619,8 @@ var Routes = []Route{
 	{
 		Method: http.MethodGet, Pattern: "/api/tasks/{id}/logs", Name: "StreamLogs",
 		Description: "SSE stream of live container logs for a running task.",
-		Tags:        []string{"tasks", "sse"},
+		Tags:        []string{"tasks"},
+		Stream:      true,
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/tasks/{id}/outputs/{filename}", Name: "ServeOutput",
@@ -643,7 +661,8 @@ var Routes = []Route{
 	{
 		Method: http.MethodGet, Pattern: "/api/explorer/stream", Name: "ExplorerStream",
 		Description: "SSE stream of file tree change notifications for workspace directories.",
-		Tags:        []string{"explorer", "sse"},
+		Tags:        []string{"explorer"},
+		Stream:      true,
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/explorer/file", Name: "ExplorerReadFile",
@@ -658,7 +677,8 @@ var Routes = []Route{
 	{
 		Method: http.MethodGet, Pattern: "/api/explorer/file/stream", Name: "ExplorerFileStream",
 		Description: "SSE stream that notifies when a single watched file's contents change.",
-		Tags:        []string{"explorer", "sse"},
+		Tags:        []string{"explorer"},
+		Stream:      true,
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/explorer/task-prompts", Name: "ExplorerTaskPrompts",
