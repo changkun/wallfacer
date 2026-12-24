@@ -76,8 +76,8 @@ func TestCSRFMiddleware(t *testing.T) {
 		{name: "matching origin", method: http.MethodPost, headers: map[string]string{"Origin": "http://localhost:8080"}, want: http.StatusNoContent},
 		{name: "matching referer", method: http.MethodDelete, headers: map[string]string{"Referer": "http://localhost:8080/tasks/1"}, want: http.StatusNoContent},
 		{name: "missing origin and referer", method: http.MethodPatch, want: http.StatusNoContent},
-		{name: "mismatched origin", method: http.MethodPost, headers: map[string]string{"Origin": "http://evil.example"}, want: http.StatusForbidden, wantErr: "forbidden: invalid origin"},
-		{name: "malformed referer", method: http.MethodPut, headers: map[string]string{"Referer": ":"}, want: http.StatusForbidden, wantErr: "forbidden: invalid origin"},
+		{name: "mismatched origin", method: http.MethodPost, headers: map[string]string{"Origin": "http://evil.example"}, want: http.StatusForbidden, wantErr: "foreign_origin"},
+		{name: "malformed referer", method: http.MethodPut, headers: map[string]string{"Referer": ":"}, want: http.StatusForbidden, wantErr: "foreign_origin"},
 	}
 
 	mw := CSRFMiddleware("localhost:8080")
@@ -99,12 +99,12 @@ func TestCSRFMiddleware(t *testing.T) {
 			if tc.wantErr == "" {
 				return
 			}
-			var resp map[string]string
+			var resp httpjson.ErrorEnvelope
 			if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 				t.Fatalf("decode response: %v", err)
 			}
-			if resp["error"] != tc.wantErr {
-				t.Fatalf("error = %q, want %q", resp["error"], tc.wantErr)
+			if resp.Error.Code != tc.wantErr || resp.Error.Message == "" {
+				t.Fatalf("error = %+v, want the code %q and a sentence", resp.Error, tc.wantErr)
 			}
 		})
 	}
@@ -186,12 +186,12 @@ func TestBearerAuthMiddleware(t *testing.T) {
 			if tc.wantErr == "" {
 				return
 			}
-			var resp map[string]string
+			var resp httpjson.ErrorEnvelope
 			if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 				t.Fatalf("decode response: %v", err)
 			}
-			if resp["error"] != tc.wantErr {
-				t.Fatalf("error = %q, want %q", resp["error"], tc.wantErr)
+			if resp.Error.Code != tc.wantErr || resp.Error.Message == "" {
+				t.Fatalf("error = %+v, want the code %q and a sentence", resp.Error, tc.wantErr)
 			}
 		})
 	}

@@ -367,8 +367,8 @@ func TestOrgSwitch_RedirectSignInOff_KeepsSession(t *testing.T) {
 			if err := json.UnmarshalRead(w.Body, &env, jsonopt.Read); err != nil {
 				t.Fatalf("decode: %v", err)
 			}
-			if env.Error.Code != codeRedirectSignInUnavailable {
-				t.Errorf("code = %q, want %q", env.Error.Code, codeRedirectSignInUnavailable)
+			if env.Error.Code != failRedirectSignInOff.code {
+				t.Errorf("code = %q, want %q", env.Error.Code, failRedirectSignInOff.code)
 			}
 			if cookies := w.Result().Cookies(); len(cookies) != 0 {
 				t.Errorf("Set-Cookie = %v, want the session left alone", cookies)

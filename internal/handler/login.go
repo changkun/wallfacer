@@ -13,12 +13,13 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// The error /login and the org switch answer with when the authorization-code
-// sign-in cannot complete on this instance: one code and the one user sentence
-// for it. The developer detail travels separately, in the envelope's details.
-const (
-	codeRedirectSignInUnavailable    = "redirect_sign_in_unavailable"
-	messageRedirectSignInUnavailable = "Sign-in by browser redirect is off because Wallfacer is not running on its configured port. Sign in with a device code from the account menu, or restart Wallfacer when that port is free."
+var (
+	// /login and the org switch answer with this when the authorization-code
+	// sign-in cannot complete on this instance.
+	failRedirectSignInOff = newFailure(http.StatusServiceUnavailable, "redirect_sign_in_unavailable",
+		"Sign-in by browser redirect is off because Wallfacer is not running on its configured port. Sign in with a device code from the account menu, or restart Wallfacer when that port is free.")
+	failSignInNotConfigured = newFailure(http.StatusServiceUnavailable, "sign_in_not_configured",
+		"Sign-in is not set up on this server.")
 )
 
 // AuthProvider is the subset of *oidc.Client the HTTP handlers need. Kept
@@ -76,9 +77,9 @@ func (h *Handler) redirectSignInUnavailable(w http.ResponseWriter) bool {
 	if !h.redirectSignInOff {
 		return false
 	}
-	httpjson.WriteError(w, http.StatusServiceUnavailable, httpjson.Error{
-		Code:    codeRedirectSignInUnavailable,
-		Message: messageRedirectSignInUnavailable,
+	httpjson.WriteError(w, failRedirectSignInOff.status, httpjson.Error{
+		Code:    failRedirectSignInOff.code,
+		Message: failRedirectSignInOff.message,
 		Details: h.redirectSignInDetails,
 	})
 	return true
@@ -104,7 +105,7 @@ func (h *Handler) HasAuth() bool { return h.auth != nil }
 // this instance (see SetRedirectSignInOff).
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	if h.auth == nil {
-		http.Error(w, "auth not configured", http.StatusServiceUnavailable)
+		fail(w, r, failSignInNotConfigured, nil)
 		return
 	}
 	if h.redirectSignInUnavailable(w) {
@@ -116,7 +117,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 // Callback completes the OAuth exchange and sets the session cookie.
 func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 	if h.auth == nil {
-		http.Error(w, "auth not configured", http.StatusServiceUnavailable)
+		fail(w, r, failSignInNotConfigured, nil)
 		return
 	}
 	h.auth.HandleCallback(w, r)

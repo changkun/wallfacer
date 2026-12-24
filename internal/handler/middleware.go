@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"fmt"
 	"net"
 	"net/http"
 	"net/url"
@@ -11,7 +12,6 @@ import (
 	"strings"
 
 	"latere.ai/x/pkg/bearer"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/auth"
@@ -36,6 +36,13 @@ func MaxBytesMiddleware(limit int64) func(http.Handler) http.Handler {
 		})
 	}
 }
+
+var (
+	failUnauthorized = newFailure(http.StatusUnauthorized, "unauthorized",
+		"Access needs a sign-in or the server key. Reload the page, or open it with ?token= followed by the key.")
+	failForeignOrigin = newFailure(http.StatusForbidden, "foreign_origin",
+		"The request came from another site and was refused.")
+)
 
 // CSRFMiddleware validates the Origin/Referer header against the expected host.
 // Safe methods (GET, HEAD, OPTIONS) are always allowed. State-changing methods
@@ -72,7 +79,7 @@ func CSRFMiddleware(serverHostPort string) func(http.Handler) http.Handler {
 			}
 			parsed, err := url.Parse(raw)
 			if err != nil || parsed.Host == "" {
-				httpjson.Write(w, http.StatusForbidden, map[string]string{"error": "forbidden: invalid origin"})
+				fail(w, r, failForeignOrigin, fmt.Errorf("origin %q names no host", raw))
 				return
 			}
 			// Accept if the origin matches either the server's known host:port
@@ -83,7 +90,7 @@ func CSRFMiddleware(serverHostPort string) func(http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-			httpjson.Write(w, http.StatusForbidden, map[string]string{"error": "forbidden: invalid origin"})
+			fail(w, r, failForeignOrigin, fmt.Errorf("origin %q is neither %q nor %q", raw, allowedHost, r.Host))
 		})
 	}
 }
@@ -144,7 +151,7 @@ func BearerAuthMiddleware(apiKey string, cloudMode bool) func(http.Handler) http
 			}
 			got, ok := auth.BearerToken(r.Header.Get("Authorization"))
 			if !ok || !bearer.Equal(got, key) {
-				httpjson.Write(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+				fail(w, r, failUnauthorized, nil)
 				return
 			}
 			next.ServeHTTP(w, r)
