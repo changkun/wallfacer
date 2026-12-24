@@ -74,13 +74,22 @@ func (f *dispatchFixture) tasks(t *testing.T) []store.Task {
 	return tasks
 }
 
-// assertNothingDispatched checks that the board is empty and that the specs are
-// validated and linked to no task.
-func (f *dispatchFixture) assertNothingDispatched(t *testing.T, specs ...string) {
+// assertNoTasks checks that there is no task on the board or in the trash.
+func (f *dispatchFixture) assertNoTasks(t *testing.T) {
 	t.Helper()
 	if tasks := f.tasks(t); len(tasks) != 0 {
 		t.Errorf("%d tasks are on the board, want none", len(tasks))
 	}
+	if deleted, err := f.store.ListDeletedTasks(t.Context()); err != nil || len(deleted) != 0 {
+		t.Errorf("%d tasks are in the trash (%v), want none", len(deleted), err)
+	}
+}
+
+// assertNothingDispatched checks that the board is empty and that the specs are
+// validated and linked to no task.
+func (f *dispatchFixture) assertNothingDispatched(t *testing.T, specs ...string) {
+	t.Helper()
+	f.assertNoTasks(t)
 	for _, rel := range specs {
 		if s := readSpec(t, f.ws, rel); s.DispatchedTaskID != nil || s.Status != spec.StatusValidated {
 			t.Errorf("%s has status %q and task %v, want it validated and unlinked", rel, s.Status, s.DispatchedTaskID)
@@ -184,7 +193,7 @@ func TestDispatchRoute_FailedBatchIsRolledBack(t *testing.T) {
 		f := newDispatchFixtureWithStore(t, s)
 		writeTestSpec(t, f.ws, first, testSpecValidated)
 		writeFanoutSpec(t, f.ws, "other/b.md", "validated", "unsavable", nil, nil)
-		wantResponse(t, f.post(t, "dispatch", false, first, second), http.StatusInternalServerError, "create task for "+second)
+		wantResponse(t, f.post(t, "dispatch", false, first, second), http.StatusInternalServerError, "create the tasks")
 		f.assertNothingDispatched(t, first, second)
 	})
 	t.Run("spec cannot be written", func(t *testing.T) {
@@ -263,9 +272,7 @@ func TestDispatchRoute_FailureLeavesEverySpecAsItWas(t *testing.T) {
 					t.Errorf("%s changed:\n%s\nwant:\n%s", path, got, want)
 				}
 			}
-			if tasks := f.tasks(t); len(tasks) != 0 {
-				t.Errorf("%d tasks are on the board, want none", len(tasks))
-			}
+			f.assertNoTasks(t)
 			if n := f.runner.RunCalls(); len(n) != 0 {
 				t.Errorf("the runner started %v", n)
 			}

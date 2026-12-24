@@ -5,7 +5,6 @@ package handler
 
 import (
 	"bytes"
-	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -369,31 +368,26 @@ func (h *Handler) DispatchSpecs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Phase 4: Create the tasks. The order does not matter, because
-	// dependencies name the pre-assigned IDs.
-	tasks := make([]*store.Task, 0, len(resolved))
+	// Phase 4: Create the tasks.
+	options := make([]store.TaskCreateOptions, len(resolved))
 	for i, rs := range resolved {
 		tags := []string{"spec-dispatched"}
 		if track := spec.Track(rs.relPath); track != "" {
 			tags = append(tags, track)
 		}
-		task, err := s.CreateTaskWithOptions(r.Context(), store.TaskCreateOptions{
+		options[i] = store.TaskCreateOptions{
 			ID:             preAssignedIDs[i],
 			Prompt:         rs.spec.Body,
 			Timeout:        60,
 			Tags:           tags,
 			SpecSourcePath: rs.relPath,
 			DependsOn:      rs.taskDeps,
-		})
-		if err != nil {
-			err = fmt.Errorf("create task for %s: %w", rs.relPath, err)
-			for _, created := range tasks {
-				err = errors.Join(err, s.DeleteTask(context.WithoutCancel(r.Context()), created.ID, "dispatch rollback"))
-			}
-			http.Error(w, errors.Join(err, restoreSpecs()).Error(), http.StatusInternalServerError)
-			return
 		}
-		tasks = append(tasks, task)
+	}
+	tasks, err := s.CreateTasks(r.Context(), options)
+	if err != nil {
+		http.Error(w, errors.Join(fmt.Errorf("create the tasks: %w", err), restoreSpecs()).Error(), http.StatusInternalServerError)
+		return
 	}
 	for _, task := range tasks {
 		h.insertEventOrLog(r.Context(), task.ID, store.EventTypeStateChange,
