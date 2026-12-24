@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"strconv"
 
 	"latere.ai/x/wallfacer/internal/logger"
 )
@@ -58,7 +59,7 @@ func browserURL(addr string, port int) string {
 	if isWildcardHost(host) {
 		host = "localhost"
 	}
-	return fmt.Sprintf("http://%s:%d", host, port)
+	return "http://" + net.JoinHostPort(host, strconv.Itoa(port))
 }
 
 // isWildcardHost reports whether a listener on host takes connections on every

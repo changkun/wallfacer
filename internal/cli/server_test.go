@@ -646,6 +646,23 @@ func TestNormalizeBrowserVisibleHostPort_InvalidAddr(t *testing.T) {
 	}
 }
 
+// TestBrowserURL holds where the browser is sent for each kind of address that
+// -addr takes.
+func TestBrowserURL(t *testing.T) {
+	for addr, want := range map[string]string{
+		":8080":          "http://localhost:4000",
+		"0.0.0.0:8080":   "http://localhost:4000",
+		"[::]:8080":      "http://localhost:4000",
+		"127.0.0.1:8080": "http://127.0.0.1:4000",
+		"[::1]:8080":     "http://[::1]:4000",
+		"board.test:80":  "http://board.test:4000",
+	} {
+		if got := browserURL(addr, 4000); got != want {
+			t.Errorf("browserURL(%q) = %s, want %s", addr, got, want)
+		}
+	}
+}
+
 func TestNormalizeBrowserVisibleHostPort(t *testing.T) {
 	tests := []struct {
 		name      string

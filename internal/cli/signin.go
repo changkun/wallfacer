@@ -186,7 +186,7 @@ func defaultRedirectURL(addr string) string {
 	case "", "0.0.0.0", "::", "[::]", "127.0.0.1", "::1", "localhost":
 		return fmt.Sprintf("http://localhost:%s/callback", port)
 	default:
-		return fmt.Sprintf("https://%s:%s/callback", host, port)
+		return "https://" + net.JoinHostPort(host, port) + "/callback"
 	}
 }
 
