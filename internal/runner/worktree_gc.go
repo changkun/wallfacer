@@ -22,7 +22,7 @@ import (
 // and committing states and returns those with a worktree that is missing or no
 // longer linked to its repository. It changes nothing.
 func (r *Runner) ScanMissingTaskWorktrees(ctx context.Context) ([]store.Task, error) {
-	s := r.currentStore()
+	s := r.shown().store
 	if s == nil {
 		return nil, nil
 	}
@@ -60,7 +60,7 @@ func (r *Runner) ScanMissingTaskWorktrees(ctx context.Context) ([]store.Task, er
 // wallfacer_worktree_restorations_total counter. Returns the count of
 // successfully restored tasks.
 func (r *Runner) RestoreMissingTaskWorktrees(ctx context.Context, tasks []store.Task) int {
-	s := r.currentStore()
+	s := r.shown().store
 	if s == nil {
 		return 0
 	}
@@ -135,7 +135,7 @@ func (r *Runner) StartWorktreeHealthWatcher(ctx context.Context) {
 // Tasks in backlog, in_progress, waiting, committing, or failed still need
 // their worktrees and are skipped.
 func (r *Runner) ScanOrphanedWorktrees(ctx context.Context) ([]uuid.UUID, error) {
-	s := r.currentStore()
+	s := r.shown().store
 	if s == nil {
 		return nil, nil
 	}

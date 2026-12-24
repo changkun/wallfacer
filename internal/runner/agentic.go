@@ -208,16 +208,6 @@ func (r *Runner) runNativeTopos(bgCtx context.Context, taskID uuid.UUID, task st
 	})
 }
 
-// firstWorktreePath returns one worktree path from the map (the primary repo's
-// worktree), or "" when none is set up. WorktreePaths is keyed by host repo path;
-// a single-repo task has one entry.
-func firstWorktreePath(worktreePaths map[string]string) string {
-	for _, wt := range worktreePaths {
-		return wt
-	}
-	return ""
-}
-
 // driveToposRun executes an in-process topos run (a multi-agent agentic flow or a
 // single-agent native-harness run) supplied as runFn, and maps the outcome onto
 // the task. It forwards the run's live trace events onto the task timeline (so

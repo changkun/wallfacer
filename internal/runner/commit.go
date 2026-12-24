@@ -62,6 +62,7 @@ func (r *Runner) Commit(taskID uuid.UUID, sessionID string) error {
 	}
 	ctx, cancel := context.WithTimeout(r.shutdownCtx, timeout)
 	defer cancel()
+	defer r.holdHome(taskID)()
 	return r.commit(ctx, taskID, sessionID, task.Turns, task.WorktreePaths, task.BranchName)
 }
 
@@ -863,14 +864,12 @@ func (r *Runner) resolveConflicts(
 	attempt int,
 	maxAttempts int,
 ) error {
-	basename := filepath.Base(worktreePath)
-	containerPath := "/workspace/" + basename
 	repoName := filepath.Base(repoPath)
 	// The event record outlives ctx's deadline; see commit.
 	bgCtx := context.WithoutCancel(ctx)
 
 	prompt := r.promptsMgr.ConflictResolution(prompts.ConflictData{
-		ContainerPath: containerPath,
+		ContainerPath: worktreePath,
 		DefaultBranch: defBranch,
 	})
 

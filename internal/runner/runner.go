@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -18,7 +17,6 @@ import (
 	"latere.ai/x/pkg/circuitbreaker"
 	"latere.ai/x/pkg/envutil"
 	"latere.ai/x/pkg/metrics"
-	"latere.ai/x/pkg/pubsub"
 	"latere.ai/x/pkg/syncmap"
 	"latere.ai/x/pkg/trackedwg"
 
@@ -144,14 +142,10 @@ func defaultAgentsDir() string {
 // Runner orchestrates agent container execution for tasks.
 // It manages worktree isolation, container lifecycle, and the commit pipeline.
 type Runner struct {
-	store            *store.Store
-	storeMu          sync.RWMutex
-	wsKey            string   // workspace key of the currently viewed group (guarded by storeMu)
-	taskWSKey        sync.Map // uuid.UUID → string: maps task IDs to their workspace group key
+	fixed            home // the only workspace of a runner without a workspace manager
 	command          string
 	envFile          string
 	defaultEnvFile   string // fallback env file when envFile goes missing (see RunnerConfig.DefaultEnvFile)
-	workspaces       []string
 	worktreesDir     string
 	tmpDir           string
 	workspaceManager *workspace.Manager
@@ -169,25 +163,10 @@ type Runner struct {
 	onStopReason     func(taskID uuid.UUID, stopReason string)
 	agentSession     *agentsession.Runtime // agent session for chat; may be nil
 
-	// Board context cache: avoids redundant store.ListTasks calls on every turn
-	// when no task has changed since the last generation. Keyed by
-	// (boardChangeSeq, selfTaskID): a cache hit means no store mutation
-	// occurred and the requesting task hasn't changed, so the serialized
-	// board.json and sibling mount map can be reused as-is.
-	boardCache struct {
-		mu         sync.Mutex
-		seq        uint64                       // snapshot of boardChangeSeq at generation time
-		selfTaskID uuid.UUID                    // which task the cached result was built for
-		json       []byte                       // serialized board.json
-		mounts     map[string]map[string]string // shortID → (repoPath → worktreePath)
-	}
-	boardChangeSeq      atomic.Uint64  // incremented on every store notification
-	shutdownCh          chan struct{}  // closed by Shutdown to stop the subscription goroutine
-	shutdownOnce        sync.Once      // ensures Shutdown runs at most once
-	boardSubscriptionWg sync.WaitGroup // tracks the board-cache-invalidator goroutine only
-	shutdownCtx         context.Context
-	shutdownCancel      context.CancelFunc
-	reg                 *metrics.Registry // optional; nil disables metric collection
+	shutdownOnce   sync.Once // ensures Shutdown runs at most once
+	shutdownCtx    context.Context
+	shutdownCancel context.CancelFunc
+	reg            *metrics.Registry // optional; nil disables metric collection
 
 	// agents and flows are the built-in roles and flows merged with the user's
 	// files in agentsDir and flowsDir. The folder watchers and the API reload
@@ -298,9 +277,6 @@ func (r *Runner) SetAgentSession(p *agentsession.Runtime) {
 func (r *Runner) Shutdown() {
 	r.shutdownOnce.Do(func() {
 		r.shutdownCancel()
-		// Signal the board-cache-invalidator goroutine to exit and wait for it.
-		close(r.shutdownCh)
-		r.boardSubscriptionWg.Wait()
 
 		done := make(chan struct{})
 		go func() {
@@ -323,47 +299,23 @@ func (r *Runner) Shutdown() {
 	})
 }
 
-// RunBackground launches Run in a background goroutine tracked by backgroundWg.
-// Callers (handlers, autoimplement) should use this instead of a bare "go r.Run(...)"
-// so that WaitBackground can drain all outstanding work — particularly useful
-// in tests to prevent cleanup races with temp-dir removal.
+// RunBackground starts the task's agent and returns at once.
 func (r *Runner) RunBackground(taskID uuid.UUID, prompt, sessionID string, resumedFromWaiting bool) {
-	// Bail out if shutdown has already been initiated. This prevents a race
-	// where backgroundWg.Add (inside Go) runs concurrently with
-	// backgroundWg.Wait in Shutdown — sync.WaitGroup forbids that when the
-	// counter is zero.
+	r.taskBackground("run", taskID, func() { r.Run(taskID, prompt, sessionID, resumedFromWaiting) })
+}
+
+// taskBackground runs fn for a task on a goroutine that Shutdown waits for,
+// and keeps the task's workspace open until fn returns. After the shutdown has
+// begun it does nothing.
+func (r *Runner) taskBackground(label string, taskID uuid.UUID, fn func()) {
 	if r.shutdownCtx.Err() != nil {
 		return
 	}
-
-	// Capture the current workspace key at dispatch time so the task uses the
-	// correct store even if the user switches workspaces during execution.
-	wsKey := r.currentWSKey()
-	r.taskWSKey.Store(taskID, wsKey)
-	if r.workspaceManager != nil {
-		r.workspaceManager.IncrementTaskCount(wsKey)
-	}
-
-	r.backgroundWg.Go("run:"+taskID.String()[:8], func() {
-		defer r.taskWSKey.Delete(taskID)
-		defer func() {
-			if r.workspaceManager != nil {
-				r.workspaceManager.DecrementAndCleanup(wsKey)
-			}
-		}()
-		// Note: StopTaskWorker is NOT deferred here because title, oversight,
-		// and commit agents run in separate background goroutines after Run()
-		// returns and need the worker container alive. Worker cleanup happens
-		// in CleanupWorktrees (commit pipeline), the cancel path, and Shutdown.
-		r.Run(taskID, prompt, sessionID, resumedFromWaiting)
+	release := r.holdHome(taskID)
+	r.backgroundWg.Go(label+":"+taskID.String()[:8], func() {
+		defer release()
+		fn()
 	})
-}
-
-// taskBackground launches fn on the backgroundWg with a "<label>:<short-id>"
-// goroutine name. Shared by every task-keyed background launcher except
-// RunBackground (which also tracks workspace counts and shutdown-guards).
-func (r *Runner) taskBackground(label string, taskID uuid.UUID, fn func()) {
-	r.backgroundWg.Go(label+":"+taskID.String()[:8], fn)
 }
 
 // SyncWorktreesBackground launches SyncWorktrees in a background goroutine
@@ -392,26 +344,23 @@ func (r *Runner) GenerateTitleBackground(taskID uuid.UUID, prompt string) {
 
 // NewRunner constructs a Runner from the given store and config. The returned
 // Runner is ready for use: it has an initialized circuit breaker, sandbox
-// backend, and a background goroutine watching for store mutations to
-// invalidate the board context cache. Call Shutdown() to drain background work.
+// backend. Call Shutdown() to drain background work.
 func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 	mgr := cfg.Prompts
 	if mgr == nil {
 		mgr = prompts.Default
 	}
 	r := &Runner{
-		store:            s,
+		fixed:            home{store: s, folders: cfg.Workspaces},
 		command:          cfg.Command,
 		envFile:          cfg.EnvFile,
 		defaultEnvFile:   cfg.DefaultEnvFile,
-		workspaces:       cfg.Workspaces,
 		worktreesDir:     cfg.WorktreesDir,
 		tmpDir:           cfg.TmpDir,
 		codexAuthPath:    strings.TrimSpace(cfg.CodexAuthPath),
 		promptsMgr:       mgr,
 		workspaceManager: cfg.WorkspaceManager,
 		taskContainers:   &containerRegistry{},
-		shutdownCh:       make(chan struct{}),
 	}
 	agentsDir := cfg.AgentsDir
 	if agentsDir == "" {
@@ -477,20 +426,6 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 	r.backend = hb
 	r.reg = cfg.Reg
 
-	if r.workspaceManager != nil {
-		snap := r.workspaceManager.Snapshot()
-		r.applyWorkspaceSnapshot(snap)
-	}
-
-	// Subscribe to store changes to drive the board-context cache invalidation.
-	// Each store mutation increments boardChangeSeq so generateBoardContextAndMounts
-	// knows when a cached result is stale.
-	// Tracked by boardSubscriptionWg (not backgroundWg) so that WaitBackground()
-	// remains unaffected — tests often call WaitBackground() directly in the test
-	// body before cleanup has a chance to close shutdownCh.
-	// Guard against nil store (some tests construct a Runner without a store).
-	r.startBoardSubscriptionLoop(s)
-
 	return r
 }
 
@@ -536,110 +471,6 @@ func (r *Runner) ReloadFlows() error {
 // WorkspaceManager returns the runner's workspace manager.
 func (r *Runner) WorkspaceManager() *workspace.Manager {
 	return r.workspaceManager
-}
-
-// applyWorkspaceSnapshot atomically replaces the runner's store, workspace paths,
-// and instructions path from a workspace manager snapshot. Called when the active
-// workspace group changes at runtime.
-func (r *Runner) applyWorkspaceSnapshot(s workspace.Snapshot) {
-	r.storeMu.Lock()
-	r.store = s.Store
-	r.wsKey = s.Key
-	r.workspaces = s.Workspaces
-	r.storeMu.Unlock()
-}
-
-// currentStore returns the runner's active store under a read lock.
-// The store may change when workspaces are switched at runtime.
-func (r *Runner) currentStore() *store.Store {
-	r.storeMu.RLock()
-	defer r.storeMu.RUnlock()
-	return r.store
-}
-
-// currentWSKey returns the workspace key of the currently viewed group.
-func (r *Runner) currentWSKey() string {
-	r.storeMu.RLock()
-	defer r.storeMu.RUnlock()
-	return r.wsKey
-}
-
-// currentWorkspaces returns the runner's workspace paths under a read lock.
-// The slice may change when workspaces are switched at runtime via
-// applyWorkspaceSnapshot, so callers outside storeMu must use this accessor
-// instead of reading r.workspaces directly.
-func (r *Runner) currentWorkspaces() []string {
-	r.storeMu.RLock()
-	defer r.storeMu.RUnlock()
-	return r.workspaces
-}
-
-// taskStore returns the store for the workspace group that owns the given task.
-// It first checks the task-to-group mapping, then falls back to the currently
-// viewed store if the mapping is missing or the group is no longer active.
-func (r *Runner) taskStore(taskID uuid.UUID) *store.Store {
-	if key, ok := r.taskWSKey.Load(taskID); ok {
-		if name, isString := key.(string); isString && r.workspaceManager != nil {
-			if s, ok := r.workspaceManager.StoreForKey(name); ok {
-				return s
-			}
-		}
-	}
-	return r.currentStore()
-}
-
-// startBoardSubscriptionLoop spawns a goroutine that listens for store task
-// mutations and workspace switches, incrementing boardChangeSeq on each event
-// so that generateBoardContextAndMounts can detect stale cache entries.
-func (r *Runner) startBoardSubscriptionLoop(initial *store.Store) {
-	r.boardSubscriptionWg.Go(func() {
-		var (
-			wsSubID int
-			wsCh    <-chan workspace.Snapshot
-			subID   int
-			subCh   <-chan pubsub.Sequenced[store.TaskDelta]
-			cur     = initial
-		)
-		if r.workspaceManager != nil {
-			wsSubID, wsCh = r.workspaceManager.Subscribe()
-			defer r.workspaceManager.Unsubscribe(wsSubID)
-			cur = r.workspaceManager.Snapshot().Store
-		}
-		subscribeStore := func(s *store.Store) {
-			if cur != nil && subCh != nil {
-				cur.Unsubscribe(subID)
-			}
-			cur = s
-			subCh = nil
-			subID = 0
-			if s != nil {
-				subID, subCh = s.Subscribe()
-			}
-		}
-		subscribeStore(cur)
-		defer func() {
-			if cur != nil && subCh != nil {
-				cur.Unsubscribe(subID)
-			}
-		}()
-
-		for {
-			select {
-			case <-r.shutdownCh:
-				return
-			case <-subCh:
-				r.boardChangeSeq.Add(1)
-			case snap, ok := <-wsCh:
-				if !ok {
-					wsCh = nil
-					continue
-				}
-				r.applyWorkspaceSnapshot(snap)
-				r.boardChangeSeq.Add(1)
-				subscribeStore(snap.Store)
-			}
-		}
-	})
 }
 
 // Command returns the container runtime binary path (podman/docker).
@@ -708,21 +539,6 @@ func (r *Runner) HostCodexAuthStatus(now time.Time) (bool, string) {
 		return false, "host codex access token is expired and no refresh token is present"
 	}
 	return true, ""
-}
-
-// Workspaces returns the list of configured workspace paths.
-// When a workspace manager is present, it delegates to the manager (which
-// has its own lock). Otherwise it reads the runner's field under storeMu
-// to avoid racing with applyWorkspaceSnapshot.
-func (r *Runner) Workspaces() []string {
-	if r.workspaceManager != nil {
-		return r.workspaceManager.Workspaces()
-	}
-	ws := r.currentWorkspaces()
-	if len(ws) == 0 {
-		return nil
-	}
-	return ws
 }
 
 // hostCodexAuthPath validates and returns the host Codex auth cache directory

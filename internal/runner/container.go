@@ -95,12 +95,6 @@ func (r *Runner) buildContainerSpecForSandbox(
 // execution. The composed workspace instructions, the board manifest, and
 // the sibling-worktree table are surfaced to the agent via WALLFACER_*
 // environment variables the HostBackend and agents can consult.
-//
-// CWD:
-//   - Single workspace: CWD is the host path of that workspace (worktree
-//     override applied when available).
-//   - Multi-workspace: pick the first; the agent can reach the others via
-//     the manifest file referenced by WALLFACER_SIBLING_WORKTREES_JSON.
 func (r *Runner) buildHostSpec(
 	spec executor.ContainerSpec,
 	prompt, model, sessionID string,
@@ -109,22 +103,8 @@ func (r *Runner) buildHostSpec(
 	boardDir string,
 	siblingMounts map[string]map[string]string,
 ) executor.ContainerSpec {
-	// Resolve CWD from the workspace list, preferring the worktree override.
-	workspaces := r.currentWorkspaces()
-	workDir := ""
-	for _, ws := range workspaces {
-		ws = strings.TrimSpace(ws)
-		if ws == "" {
-			continue
-		}
-		if wt, ok := worktreeOverrides[ws]; ok {
-			workDir = wt
-		} else {
-			workDir = ws
-		}
-		break
-	}
-	spec.WorkDir = workDir
+	owner, _ := uuid.Parse(spec.Labels["wallfacer.task.id"]) // no task: the workspace on screen
+	spec.WorkDir = r.homeOf(owner).workDir(worktreeOverrides)
 
 	// Surface board / siblings via env vars.
 	if boardDir != "" {

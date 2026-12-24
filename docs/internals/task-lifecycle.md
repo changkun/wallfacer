@@ -404,10 +404,6 @@ Each `BoardTask` entry includes:
 6. Determines eligible sibling worktree mounts (tasks in `waiting`, `failed`, or `done` with extant worktree directories).
 7. Marshals to JSON with indent; logs a warning if the manifest exceeds 64 KB.
 
-### Caching
-
-Results are cached by `(boardChangeSeq, selfTaskID)`. The cache is invalidated when any store mutation increments the change sequence. Per-turn calls cost nearly nothing when no task has changed since the last generation.
-
 ### Worktree Mounts
 
 When `MountWorktrees` is enabled, eligible sibling worktree paths are written to a sibling manifest in the BoardDir and surfaced to the agent via `WALLFACER_SIBLING_WORKTREES_JSON`. Eligibility is determined by `canMountWorktree`:

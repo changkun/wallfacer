@@ -385,7 +385,7 @@ func TestPruneUnknownWorktreesMissingDir(t *testing.T) {
 func TestPruneUnknownWorktreesNilStore(t *testing.T) {
 	repo := setupTestRepo(t)
 	_, runner := setupRunnerWithCmd(t, []string{repo}, "echo")
-	runner.store = nil
+	runner.fixed.store = nil
 
 	orphanDir := filepath.Join(runner.worktreesDir, uuid.New().String())
 	if err := os.MkdirAll(orphanDir, 0o755); err != nil {

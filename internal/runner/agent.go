@@ -550,15 +550,7 @@ func (r *Runner) buildInspectorSpec(
 		return spec
 	}
 
-	// Host backend runs in a real workspace directory; cwd is the first
-	// configured workspace.
-	for _, ws := range r.currentWorkspaces() {
-		ws = strings.TrimSpace(ws)
-		if ws != "" {
-			spec.WorkDir = ws
-			break
-		}
-	}
+	spec.WorkDir = r.shown().workDir(nil)
 	return spec
 }
 

@@ -396,6 +396,19 @@ func move(t *testing.T, from, to string) {
 	}
 }
 
+// realPath resolves the links in the longest part of path that exists.
+func realPath(t *testing.T, path string) string {
+	t.Helper()
+	resolved, err := filepath.EvalSymlinks(path)
+	if os.IsNotExist(err) {
+		return filepath.Join(realPath(t, filepath.Dir(path)), filepath.Base(path))
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resolved
+}
+
 // exists reports whether something is at path.
 func exists(path string) bool {
 	_, err := os.Lstat(path)

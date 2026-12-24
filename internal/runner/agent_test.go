@@ -131,29 +131,6 @@ func TestRunAgent_HeadlessHappyPath(t *testing.T) {
 	}
 }
 
-// TestRunAgent_MountReadOnly_SetsWorkspaceCWD verifies the inspector
-// mount profile runs the agent in the configured workspace directory
-// (host mode has no mounts; the workspace is the process cwd).
-func TestRunAgent_MountReadOnly_SetsWorkspaceCWD(t *testing.T) {
-	r, backend, s := newAgentTestRunner(t)
-	ws := t.TempDir()
-	r.workspaces = []string{ws}
-	backend.responses = []ContainerResponse{{Stdout: []byte(happyHeadlessStdout)}}
-
-	role := makeTestRole(t, "t-ro", mountReadOnly)
-	task, _ := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p", Timeout: 5})
-	if _, err := r.runAgent(context.Background(), role, task, "hi", runAgentOpts{}); err != nil {
-		t.Fatalf("runAgent: %v", err)
-	}
-	calls := backend.RunArgsCalls()
-	if len(calls) != 1 {
-		t.Fatalf("expected 1 Launch call, got %d", len(calls))
-	}
-	if calls[0].WorkDir != ws {
-		t.Errorf("expected WorkDir %q, got %q", ws, calls[0].WorkDir)
-	}
-}
-
 // TestRunAgent_HarnessPinOverridesTaskSandbox verifies that an
 // agent descriptor with an explicit Harness pin reaches that
 // harness even when the task itself picks the other one. This is

@@ -60,6 +60,17 @@ committed: the commit log already holds that.
   the main branch, fails in one repository after another has already received
   the work, the error says which ones have it.
 
+- A task keeps to its own workspace when another one is opened while it runs.
+  From the next turn on its agent was started in the first folder of the
+  workspace on screen, in the folder itself and not in a worktree. A task that
+  started after the switch got worktrees of the other workspace, and titles
+  and summaries written after a task had finished were lost.
+
+- The agent that resolves a conflict works in the worktree that has the
+  conflict. For any repository of a task but the first it was started in the
+  first repository's own folder, where it could rebase what was checked out
+  there, and it was told a path that does not exist.
+
 - A worktree that loses its link to the repository keeps its files. Every two
   minutes the health check looked for such worktrees and, like the next run of
   the task, deleted the folder and checked the branch out again, without the

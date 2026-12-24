@@ -7,12 +7,10 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
@@ -348,105 +346,6 @@ func TestGenerateBoardContext_ArchivedTaskExcluded(t *testing.T) {
 	}
 	if strings.Contains(string(data), archived.ID.String()) {
 		t.Error("archived task ID should not appear in the board manifest")
-	}
-}
-
-// waitBoardSeqStable blocks until boardChangeSeq has not changed for one
-// millisecond, meaning the board-cache-invalidator goroutine has drained its
-// pending store notifications and the cache is safe to prime.
-func waitBoardSeqStable(r *Runner) {
-	prev := r.boardChangeSeq.Load()
-	for {
-		time.Sleep(time.Millisecond)
-		cur := r.boardChangeSeq.Load()
-		if cur == prev {
-			return
-		}
-		prev = cur
-	}
-}
-
-// TestBoardCacheHit asserts that a second call to generateBoardContextAndMounts
-// (with no intervening store mutations) completes in under 5 µs — the cache
-// hit path avoids store.ListTasks entirely.
-func TestBoardCacheHit(t *testing.T) {
-	s, r := setupRunnerWithCmd(t, nil, "echo")
-	ctx := context.Background()
-	var selfID [16]byte
-	for i := range 100 {
-		task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task prompt", Timeout: 5})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if i == 50 {
-			selfID = task.ID
-		}
-	}
-
-	// Wait for the board-cache-invalidator goroutine to drain all pending
-	// store notifications so boardChangeSeq is stable before we prime the cache.
-	waitBoardSeqStable(r)
-
-	// Prime the cache.
-	if _, _, err := r.generateBoardContextAndMounts(selfID, false); err != nil {
-		t.Fatal(err)
-	}
-
-	// The cache hit path copies JSON bytes and skips store.ListTasks entirely.
-	// With 100 tasks (~35 KB of JSON), copying should complete well within 500 µs
-	// even on a loaded system — far below the multi-ms cost of a full ListTasks call.
-	// Shared CI runners add noise, so we take the best of several measurements:
-	// the minimum observed time is the most reliable signal that the cache path
-	// is hot. As long as one iteration clears the bar, the cache is doing its job.
-	const limit = 500 * time.Microsecond
-	best := time.Duration(math.MaxInt64)
-	for range 10 {
-		start := time.Now()
-		_, _, err := r.generateBoardContextAndMounts(selfID, false)
-		elapsed := time.Since(start)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if elapsed < best {
-			best = elapsed
-		}
-	}
-	if best > limit {
-		t.Errorf("cache hit best-of-10 took %v, want < %v", best, limit)
-	}
-}
-
-// BenchmarkGenerateBoardContext measures per-turn board context cost with
-// a warm cache (no store mutations between calls).
-// Run with: go test ./internal/runner/ -bench=BenchmarkGenerateBoardContext -benchmem
-func BenchmarkGenerateBoardContext(b *testing.B) {
-	s, r := setupRunnerWithCmd(b, nil, "echo")
-	ctx := context.Background()
-	var selfID [16]byte
-	for i := range 100 {
-		task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task prompt", Timeout: 5})
-		if err != nil {
-			b.Fatal(err)
-		}
-		if i == 50 {
-			selfID = task.ID
-		}
-	}
-
-	// Wait for all pending notifications to be processed before priming.
-	waitBoardSeqStable(r)
-
-	// Prime the cache with one call.
-	if _, _, err := r.generateBoardContextAndMounts(selfID, false); err != nil {
-		b.Fatal(err)
-	}
-
-	b.ReportAllocs()
-	for b.Loop() {
-		_, _, err := r.generateBoardContextAndMounts(selfID, false)
-		if err != nil {
-			b.Fatal(err)
-		}
 	}
 }
 

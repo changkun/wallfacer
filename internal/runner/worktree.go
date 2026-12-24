@@ -60,7 +60,7 @@ func (r *Runner) ensureTaskWorktrees(taskID uuid.UUID, existing map[string]strin
 	}
 	planned := existing
 	if len(planned) == 0 {
-		planned = r.planWorktrees(taskID, r.Workspaces())
+		planned = r.planWorktrees(taskID, r.homeOf(taskID).folders)
 	}
 
 	var created []func()
@@ -264,7 +264,7 @@ func (r *Runner) PruneUnknownWorktrees() {
 		return
 	}
 
-	s := r.currentStore()
+	s := r.shown().store
 	if s == nil {
 		return
 	}

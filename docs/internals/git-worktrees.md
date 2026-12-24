@@ -151,7 +151,7 @@ Additionally, siblings must share at least one workspace with the requesting tas
 
 ### Sibling Manifest
 
-`generateBoardContextAndMounts()` (`internal/runner/board.go`) produces both the `board.json` content and the sibling map in a single `ListTasks` call. For each eligible sibling, it records that sibling's host `WorktreePaths` keyed by short ID (first 8 chars of UUID). Results are cached by `(boardChangeSeq, selfTaskID)` to avoid redundant computation across turns.
+`generateBoardContextAndMounts()` (`internal/runner/board.go`) produces both the `board.json` content and the sibling map in a single `ListTasks` call. For each eligible sibling, it records that sibling's host `WorktreePaths` keyed by short ID (first 8 chars of UUID).
 
 `writeSiblingManifest()` (`internal/runner/container.go`) serializes that map to `sibling_worktrees.json` in the board directory and the host process receives its path via `WALLFACER_SIBLING_WORKTREES_JSON`. The manifest maps each sibling's short ID to a `{repoPath: hostWorktreePath}` object, so the agent reads the sibling's files directly on the host filesystem:
 

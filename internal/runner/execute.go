@@ -371,7 +371,7 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 	// multi-agent region rooted there so its edits enter the shared commit path.
 	if agentic {
 		statusSet = true
-		r.runAgenticFlow(bgCtx, taskID, *task, agenticFlow, prompt, firstWorktreePath(worktreePaths))
+		r.runAgenticFlow(bgCtx, taskID, *task, agenticFlow, prompt, r.homeOf(taskID).workDir(worktreePaths))
 		return
 	}
 
@@ -380,7 +380,7 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 	// edit the real repo), bypassing the subprocess turn loop below.
 	if nativeTopos {
 		statusSet = true
-		r.runNativeTopos(bgCtx, taskID, *task, prompt, firstWorktreePath(worktreePaths))
+		r.runNativeTopos(bgCtx, taskID, *task, prompt, r.homeOf(taskID).workDir(worktreePaths))
 		return
 	}
 
