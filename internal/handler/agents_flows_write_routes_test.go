@@ -5,6 +5,7 @@ package handler
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -133,6 +134,24 @@ func TestRegistryRoute_ParallelSteps(t *testing.T) {
 	body := `{"slug":"both","name":"Both","steps":[{"agent_slug":"impl","run_in_parallel_with":["test"]},{"agent_slug":"test"}]}`
 	wantResponse(t, callRoute(t, h.CreateFlow, http.MethodPost, "/", body), http.StatusCreated, "")
 	wantResponse(t, callRoute(t, h.GetFlow, http.MethodGet, "/", "", "slug", "both"), http.StatusOK, `"run_in_parallel_with":["test"]`)
+}
+
+// TestRegistryRoute_StepsNameUserAgents gives the steps of a flow the title of
+// their agent, whoever wrote it, in every answer that has a flow.
+func TestRegistryRoute_StepsNameUserAgents(t *testing.T) {
+	h, _ := newDefinitionHandler(t)
+	wantResponse(t, callRoute(t, h.CreateAgent, http.MethodPost, "/", `{"slug":"poet","title":"The Poet"}`), http.StatusCreated, "")
+	body := `{"slug":"verse","name":"Verse","steps":[{"agent_slug":"poet"},{"agent_slug":"impl"}]}`
+	for name, rec := range map[string]*httptest.ResponseRecorder{
+		"create": callRoute(t, h.CreateFlow, http.MethodPost, "/", body),
+		"update": callRoute(t, h.UpdateFlow, http.MethodPut, "/", body, "slug", "verse"),
+		"get":    callRoute(t, h.GetFlow, http.MethodGet, "/", "", "slug", "verse"),
+		"list":   callRoute(t, h.ListFlows, http.MethodGet, "/", ""),
+	} {
+		if got := rec.Body.String(); !strings.Contains(got, `"agent_slug":"poet","agent_name":"The Poet"`) {
+			t.Errorf("%s: %s, want the title of the step's agent", name, got)
+		}
+	}
 }
 
 // TestRegistryRoute_StorageFailures reports a definition that cannot be removed
