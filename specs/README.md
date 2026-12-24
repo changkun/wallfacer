@@ -461,6 +461,10 @@ Abstraction interfaces that all tracks build on. All seven are shipped and stabl
 | [oauth-token-setup.md](.archive/local/oauth-token-setup.md) | Browser-based OAuth sign-in for Claude and Codex credentials |
 | [pixel-agents.md](.archive/local/pixel-agents.md) | Pixel art office view, animated characters representing task agents |
 | [vue-frontend-migration.md](.archive/local/vue-frontend-migration.md) | Converged the vanilla-JS `ui/` board and the Vue `frontend/` site into one Vue 3 + TypeScript SPA; legacy `ui/` and its build/CI pipeline removed, single embedded `frontend/dist` served by the Go server. Superseded typescript-migration and typed-dom-hooks. |
+| [deferred-chat-creation.md](.archive/local/deferred-chat-creation.md) | A chat is created and named when its first message is sent, so "New chat" leaves no empty session behind |
+| [review-supersede-test.md](.archive/local/review-supersede-test.md) | When review is enabled it takes the place of the test agent for tasks it can review; other tasks keep the test agent |
+| [review-trajectory-streaming.md](.archive/local/review-trajectory-streaming.md) | The rounds of a running review, streamed into the task's Verification tab |
+| [validation-barrier.md](.archive/local/validation-barrier.md) | Acceptance criteria stored on a task and given to the test agent. Shipped as the `criteria` field |
 
 ### Local: archived (superseded or dropped)
 
@@ -472,6 +476,8 @@ Specs that were never implemented and whose designs target architecture since re
 | [file-panel-viewer.md](.archive/local/file-panel-viewer.md) | Built on `ui/js/explorer.js` (removed). Replaced by [inline-file-panel.md](.archive/local/inline-file-panel.md). |
 | [diff-review-comments.md](.archive/local/diff-review-comments.md) | Vue-targeted redraft of the diff-comment feature. Folded back into the revived [inline-diff-feedback.md](.archive/local/inline-diff-feedback.md), which adds login-gating and owns the key-bug fix. |
 | [spatial-canvas.md](.archive/local/spatial-canvas.md) | Exploratory infinite-canvas view targeting `ui/js/` (removed). No replacement specced. |
+| [typescript-migration.md](.archive/local/typescript-migration.md) | Typed the vanilla-JS `ui/` sources (removed). Replaced by [vue-frontend-migration.md](.archive/local/vue-frontend-migration.md). |
+| [typed-dom-hooks.md](.archive/local/typed-dom-hooks.md) | Typed element lookups for the vanilla-JS `ui/` (removed). Replaced by [vue-frontend-migration.md](.archive/local/vue-frontend-migration.md). |
 
 ### Cloud: archived
 
