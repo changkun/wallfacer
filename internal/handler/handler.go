@@ -384,13 +384,6 @@ func (h *Handler) currentWorkspaces() []string {
 	return slices.Clone(ws)
 }
 
-// CurrentWorkspaces returns the active workspace paths. Exported so that
-// cross-package hooks (e.g., the spec completion callback) can resolve
-// workspace-relative paths at call time.
-func (h *Handler) CurrentWorkspaces() []string {
-	return h.currentWorkspaces()
-}
-
 // activeDataKey returns the active workspace's stable storage key (DataKey),
 // which addresses both data/<key>/ and the agent-session storage directory.
 // Unlike recomputing the key from the current folder paths, this stays stable

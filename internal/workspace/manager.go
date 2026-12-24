@@ -92,6 +92,9 @@ type Manager struct {
 	// newStore is the factory used to open scoped stores. It defaults to
 	// store.NewFileStore and can be replaced in tests to intercept created stores.
 	newStore func(dir string) (*store.Store, error)
+
+	storeOpenMu sync.Mutex // guards storeOpen
+	storeOpen   []func(Snapshot)
 }
 
 // NewManager creates a Manager and switches to the initial workspace set.
@@ -317,6 +320,12 @@ func (m *Manager) activate(ws Workspace) (Snapshot, error) {
 		}
 	}
 
+	if !reusedStore {
+		opened := swap.next
+		opened.Workspaces = validated
+		m.runStoreOpen(opened)
+	}
+
 	// All external effects succeeded: atomically install the new snapshot
 	// and update activeGroups. The write lock ensures no concurrent reader
 	// sees a partially updated state (e.g. current.Store pointing to the
@@ -377,6 +386,57 @@ func (m *Manager) AllActiveSnapshots() []Snapshot {
 		out = append(out, cloneSnapshot(ag.snapshot))
 	}
 	return out
+}
+
+// OnStoreOpen registers fn to run once for every store the manager opens: at
+// once for the stores already open, and later for each new one before anything
+// else can reach it. A store that is closed and opened again counts as new.
+// fn must not call back into the manager to switch workspaces.
+func (m *Manager) OnStoreOpen(fn func(Snapshot)) {
+	m.storeOpenMu.Lock()
+	m.storeOpen = append(m.storeOpen, fn)
+	m.storeOpenMu.Unlock()
+	for _, snap := range m.AllActiveSnapshots() {
+		if snap.Store != nil {
+			fn(snap)
+		}
+	}
+}
+
+func (m *Manager) runStoreOpen(snap Snapshot) {
+	m.storeOpenMu.Lock()
+	fns := slices.Clone(m.storeOpen)
+	m.storeOpenMu.Unlock()
+	for _, fn := range fns {
+		fn(cloneSnapshot(snap))
+	}
+}
+
+// FoldersForKey returns the folders of the workspace whose data key is key. It
+// answers for a workspace that is no longer open as well, from the saved
+// records, and returns nil for an unknown key.
+func (m *Manager) FoldersForKey(key string) []string {
+	m.mu.RLock()
+	ag, ok := m.activeGroups[key]
+	var folders []string
+	if ok {
+		folders = cloneStrings(ag.snapshot.Workspaces)
+	}
+	m.mu.RUnlock()
+	if ok {
+		return folders
+	}
+	groups, err := LoadGroups(m.configDir)
+	if err != nil {
+		logger.Main.Warn("read workspaces", "error", err)
+		return nil
+	}
+	for _, g := range groups {
+		if g.DataKey == key {
+			return cloneStrings(g.Folders)
+		}
+	}
+	return nil
 }
 
 // StoreForKey returns the store for a workspace key, if it is still active.

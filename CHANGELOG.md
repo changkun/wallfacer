@@ -51,6 +51,16 @@ committed: the commit log already holds that.
 
 ### Fixed
 
+- A spec is marked complete when its task is done in every workspace. It
+  happened only in the workspace Wallfacer started on, and only while that
+  workspace was the one shown; started without a workspace, no spec was ever
+  completed.
+
+- A task that was running when Wallfacer stopped unexpectedly moves to Waiting
+  as soon as its workspace is opened. In any workspace other than the first it
+  stayed In progress for good, with no agent behind it. Deleted tasks past
+  their retention are likewise removed in every workspace.
+
 - A second Wallfacer instance on one machine, which starts on a free port when
   its own is taken, no longer sends the browser to a sign-in that returns to
   the first instance: sign-in by browser redirect and organization switching

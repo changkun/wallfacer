@@ -192,16 +192,6 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) *Serv
 		logger.Fatal("workspace manager", "error", err)
 	}
 	snapshot := wsMgr.Snapshot()
-	s := snapshot.Store
-	if s != nil {
-		logger.Main.Info("store loaded", "path", snapshot.ScopedDataDir)
-
-		tombstoneRetentionDays := constants.DefaultTombstoneRetentionDays
-		if v, err := strconv.Atoi(os.Getenv("WALLFACER_TOMBSTONE_RETENTION_DAYS")); err == nil && v > 0 {
-			tombstoneRetentionDays = v
-		}
-		s.PurgeExpiredTombstones(tombstoneRetentionDays)
-	}
 
 	worktreesDir := filepath.Join(configDir, "worktrees")
 	if err := os.MkdirAll(worktreesDir, 0755); err != nil {
@@ -226,7 +216,7 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) *Serv
 	reg := metrics.NewRegistry()
 
 	promptsDir := filepath.Join(configDir, "prompts")
-	r := runner.NewRunner(s, runner.RunnerConfig{
+	r := runner.NewRunner(snapshot.Store, runner.RunnerConfig{
 		EnvFile:            cfg.EnvFile,
 		DefaultEnvFile:     filepath.Join(configDir, ".env"),
 		Workspaces:         workspaces,
@@ -249,19 +239,24 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) *Serv
 
 	ctx, stop := signal.NotifyContext(context.Background(), shutdownSignals...)
 
-	// Recover tasks that were in_progress when the server last crashed or
-	// was killed. They are moved back to backlog so the auto-promoter can
-	// re-schedule them.
-	if s != nil {
-		runner.RecoverOrphanedTasks(ctx, s, r)
-	}
+	// Every workspace gets the same treatment when its store opens, whether it
+	// is the one the server starts on or one opened hours later.
+	driftTester := handler.NewRunnerDriftTester(r)
+	retentionDays := tombstoneRetentionDays()
+	wsMgr.OnStoreOpen(func(snap workspace.Snapshot) {
+		logger.Main.Info("store loaded", "path", snap.ScopedDataDir)
+		folders := func() []string { return wsMgr.FoldersForKey(snap.Key) }
+		snap.Store.OnDone = handler.SpecCompletionHook(folders, driftTester, nil)
+		snap.Store.PurgeExpiredTombstones(retentionDays)
+		runner.RecoverOrphanedTasks(ctx, snap.Store, r)
+	})
 	// Background goroutines for worktree maintenance: GC removes stale
 	// worktrees from completed/cancelled tasks; health watcher detects and
 	// repairs corrupted worktree checkouts.
 	go r.StartWorktreeGC(ctx)
 	go r.StartWorktreeHealthWatcher(ctx)
 
-	h := handler.NewHandler(s, r, configDir, workspaces, reg)
+	h := handler.NewHandler(snapshot.Store, r, configDir, workspaces, reg)
 
 	// GitHub integration: a principal-scoped token store under the config dir
 	// backs /api/github/*. The live broker (the "Latere AI" GitHub App via the
@@ -411,14 +406,6 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) *Serv
 		})
 	}
 
-	// When a dispatched task completes, update the source spec to "complete".
-	if s != nil {
-		// Drift pipeline: the agent-backed tester is wired, but gated behind
-		// WALLFACER_DRIFT_TESTER (off by default). With the flag off the hook
-		// preserves the historical complete-on-done behavior; with it on, a
-		// completed task runs the drift tester before the spec lands.
-		s.OnDone = handler.SpecCompletionHook(h.CurrentWorkspaces, handler.NewRunnerDriftTester(r), nil)
-	}
 	// Safety valve: disable autoimplement if any task hits the max_tokens limit,
 	// which indicates context window exhaustion — continuing blindly would
 	// waste budget without progress.
@@ -642,6 +629,14 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) *Serv
 
 		TelemetryShutdown: telShutdown,
 	}
+}
+
+// tombstoneRetentionDays is how long a deleted task can still be restored.
+func tombstoneRetentionDays() int {
+	if v, err := strconv.Atoi(os.Getenv("WALLFACER_TOMBSTONE_RETENTION_DAYS")); err == nil && v > 0 {
+		return v
+	}
+	return constants.DefaultTombstoneRetentionDays
 }
 
 // resolveAuthConfig fills the AUTH_* config with public-client defaults so a
