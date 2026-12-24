@@ -152,9 +152,6 @@ const MaxSearchResults = 50
 // search match in task search results.
 const SnippetPadding = 60
 
-// MaxTailLines is the number of tail lines checked for test verdict detection.
-const MaxTailLines = 15
-
 // LogValueMaxLen is the maximum length for value truncation in pretty logging.
 const LogValueMaxLen = 200
 

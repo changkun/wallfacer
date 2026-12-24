@@ -78,6 +78,13 @@ committed: the commit log already holds that.
   off ends; both left the task marked as under test, and neither testing nor
   submitting went on.
 
+- The verdict of a test is the last line of the answer that says PASS or FAIL.
+  A quoted `**PASS**` counted although the answer ended in `**FAIL**`, "BYPASS"
+  was a pass, and an answer without a verdict could pass on phrases such as "5
+  passed" or "no changes needed". Such an answer now counts as failed. The pass
+  and fail patterns of a task are applied before the verdict is read, as
+  documented; they were ignored when the answer had one.
+
 - Stopping the server leaves a running task for the next start, which hands it
   to the user as after a crash. It was marked failed, or sent back to the
   backlog to begin again. A test that was running can be started again; the

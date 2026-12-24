@@ -190,7 +190,8 @@ Test agent runs (IsTestRun = true):
   Agent must end its response with **PASS** or **FAIL**.
 
 On end_turn, also when the budget is spent:
-  parseTestVerdict() reads "pass" or "fail" from the answer; none counts as "fail".
+  parseTestVerdict() reads the task's custom patterns, then the last line of the
+  answer that ends with PASS or FAIL. An answer without a verdict counts as "fail".
   Records verdict in LastTestResult.
   Transitions in_progress → waiting (no commit).
 

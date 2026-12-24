@@ -94,18 +94,3 @@ func TestEdge_OversightResultMustBeJSON(t *testing.T) {
 		}
 	}
 }
-
-// TestEdge_TestVerdictText checks verdicts at the edges of the search: a line of
-// symbols below it, a verdict too far above the end, and a count of failures
-// beside a count of passes.
-func TestEdge_TestVerdictText(t *testing.T) {
-	for _, tc := range []struct{ name, in, want string }{
-		{"symbols below the verdict", "Result: PASS\n----- ✓ -----\n", "pass"},
-		{"too far above the end", "Result: FAIL\n" + strings.Repeat("log line\n", 15), ""},
-		{"failures among passes", "12 passed, 3 failed\nsee the log", "fail"},
-	} {
-		if got := parseTestVerdict(tc.in, nil, nil); got != tc.want {
-			t.Errorf("%s: verdict = %q, want %q", tc.name, got, tc.want)
-		}
-	}
-}
