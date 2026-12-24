@@ -81,7 +81,7 @@ WALLFACER_TEST_DATABASE_URL=postgres://user:pass@localhost:5432/wallfacer_test?s
 | `make check` | The shared Go bar: `go tool lateregate`, with the waivers in `.lateregate.yaml` |
 | `make lint-all` | The bar, the frontend typecheck, and the UTF-8 truncation guardrail |
 | `make test-frontend` | Frontend Vitest runner (`cd frontend && bun run test`) |
-| `make test-all` | Everything CI runs: `check`, the frontend suite and typecheck, the skills mirror, the truncation guardrail |
+| `make test-all` | Everything CI runs: `check`, the frontend suite and typecheck, the truncation guardrail |
 | `make frontend-build` | Build the Vue SPA into `frontend/dist/` for embedding |
 | `make api-contract` | Regenerate API route artifacts from `internal/apicontract/routes.go` |
 | `make e2e-lifecycle` | E2E task-lifecycle test (supports `SANDBOX=claude\|codex`) |
@@ -96,7 +96,7 @@ The repository's own checks, folded into `make lint-all` beside the bar (golangc
 | `make lint-js` | Frontend type check (`vue-tsc --noEmit`) |
 | `make lint-truncate` | Fail on byte-index truncation of strings, which can cut a multi-byte rune |
 
-The `wallfacerd` web-server variant and the release/skills helpers:
+The `wallfacerd` web-server variant and the release helpers:
 
 | Target | Description |
 |---|---|
@@ -107,9 +107,6 @@ The `wallfacerd` web-server variant and the release/skills helpers:
 | `make release-prod` | Build and publish the prod image (`VERSION=`, else the short HEAD sha) |
 | `make commit-seq MSG=...` | Commit one staged scope with a required message |
 | `make push-once` | Push once via `scripts/push-once.sh` (`REMOTE=`, `BRANCH=`) |
-| `make skills-check` | Fail on any difference between `.claude/skills/` and upstream (CI gate) |
-| `make skills-pull` | Adopt upstream skill changes into this repo |
-| `make skills-push` | Promote local skill edits into `../claude-plugins` |
 
 Not every E2E script has a make target. `scripts/e2e-auth-flow.sh` walks the
 full cloud-mode auth chain (`/login` → `/authorize` → email OTP → `/callback` →

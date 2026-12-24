@@ -4,7 +4,7 @@ SHELL            := /bin/bash
 -include .env
 export
 
-.PHONY: build build-binary server frontend-build api-contract fmt hooks check lint-js lint-truncate test-all lint-all test-frontend e2e-lifecycle e2e-dependency-dag ui-test commit-seq push-once skills-check skills-pull skills-push web-frontend web-run web-dev web-docker
+.PHONY: build build-binary server frontend-build api-contract fmt hooks check lint-js lint-truncate test-all lint-all test-frontend e2e-lifecycle e2e-dependency-dag ui-test commit-seq push-once web-frontend web-run web-dev web-docker
 
 # Full build gate: fmt + frontend assets + the shared bar and the repo's own
 # checks + binary.
@@ -78,7 +78,7 @@ lint-all: check lint-js lint-truncate
 
 # Everything CI runs: the whole shared bar, the frontend suite and typecheck,
 # and the repo-specific guardrails.
-test-all: check test-frontend lint-js lint-truncate skills-check
+test-all: check test-frontend lint-js lint-truncate
 
 # End-to-end: task lifecycle (create, run, archive) for both Claude and Codex.
 # Requires a running wallfacer server with valid credentials.
@@ -107,22 +107,6 @@ endif
 #   SKIP_BUILD=1 make ui-test
 ui-test:
 	bash frontend/scripts/ui-shots/ui-test.sh
-
-# The wf-spec-* skills in .claude/skills/ are a mirror of the `spec` plugin in
-# latere-ai/agent-skills. They stay committed because the Claude harness runs
-# `claude -p`, which auto-discovers .claude/skills/ but does not install
-# plugins. Upstream is canonical; edits are legal in either place.
-#   make skills-check   fail on any difference (CI gate)
-#   make skills-pull    adopt upstream changes here
-#   make skills-push    promote local edits into ../agent-skills
-skills-check:
-	./scripts/skills.sh check
-
-skills-pull:
-	./scripts/skills.sh pull
-
-skills-push:
-	./scripts/skills.sh push
 
 # ---- wallfacerd (wf.latere.ai) ----
 

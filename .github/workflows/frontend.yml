@@ -1,8 +1,7 @@
 name: frontend
 
 # This repository's own checks beside the shared bar: the Vue typecheck and
-# suite, the skills mirror, and the UTF-8 truncation guardrail. The Go gates
-# are ci.yml's job.
+# suite, and the UTF-8 truncation guardrail. The Go gates are ci.yml's job.
 
 on:
   push:
@@ -24,8 +23,6 @@ jobs:
         run: make lint-js
       - name: Test
         run: make test-frontend
-      - name: Skills match latere-ai/agent-skills
-        run: make skills-check
       - name: UTF-8 truncation guardrail
         run: make lint-truncate
 
