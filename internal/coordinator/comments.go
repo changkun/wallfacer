@@ -92,16 +92,27 @@ func (s *CommentService) create(ctx context.Context, p Principal, ev speccomment
 	return nil
 }
 
+// thread returns the thread an op names. It is also the permission check: a
+// member of the tenant that owns the thread may reply to it, settle it and
+// reopen it, and to anyone else the thread does not exist.
+func (s *CommentService) thread(ctx context.Context, p Principal, id string) (speccomment.Thread, error) {
+	t, ok, err := s.store.GetThread(ctx, tenantKey(p), id)
+	if err != nil {
+		return speccomment.Thread{}, err
+	}
+	if !ok {
+		return speccomment.Thread{}, fmt.Errorf("%w: unknown thread", errInvalid)
+	}
+	return t, nil
+}
+
 func (s *CommentService) reply(ctx context.Context, p Principal, ev speccomment.Event) error {
 	if ev.Comment == nil || ev.Comment.ThreadID == "" || ev.Comment.Body == "" {
 		return fmt.Errorf("%w: reply needs a thread_id and body", errInvalid)
 	}
-	t, ok, err := s.store.GetThread(ctx, tenantKey(p), ev.Comment.ThreadID)
+	t, err := s.thread(ctx, p, ev.Comment.ThreadID)
 	if err != nil {
 		return err
-	}
-	if !ok {
-		return fmt.Errorf("%w: unknown thread", errInvalid)
 	}
 	now := s.now()
 	t.Comments = append(t.Comments, speccomment.Comment{
@@ -123,15 +134,9 @@ func (s *CommentService) setResolved(ctx context.Context, p Principal, ev specco
 	if ev.Thread == nil || ev.Thread.ID == "" {
 		return fmt.Errorf("%w: resolve/reopen needs a thread id", errInvalid)
 	}
-	t, ok, err := s.store.GetThread(ctx, tenantKey(p), ev.Thread.ID)
+	t, err := s.thread(ctx, p, ev.Thread.ID)
 	if err != nil {
 		return err
-	}
-	if !ok {
-		return fmt.Errorf("%w: unknown thread", errInvalid)
-	}
-	if !canResolve(p, t) {
-		return fmt.Errorf("not permitted to resolve thread")
 	}
 	now := s.now()
 	op := speccomment.OpResolve
@@ -167,15 +172,9 @@ func (s *CommentService) setOutdated(ctx context.Context, p Principal, ev specco
 	if ev.Thread == nil || ev.Thread.ID == "" {
 		return fmt.Errorf("%w: outdated needs a thread id", errInvalid)
 	}
-	t, ok, err := s.store.GetThread(ctx, tenantKey(p), ev.Thread.ID)
+	t, err := s.thread(ctx, p, ev.Thread.ID)
 	if err != nil {
 		return err
-	}
-	if !ok {
-		return fmt.Errorf("%w: unknown thread", errInvalid)
-	}
-	if !canResolve(p, t) {
-		return fmt.Errorf("not permitted to outdate thread")
 	}
 	t.Status = speccomment.StatusOutdated
 	// Persist before fanning out, matching setResolved: a failed store write
@@ -196,14 +195,6 @@ func tenantKey(p Principal) string {
 		return p.OrgID
 	}
 	return "u:" + p.Sub
-}
-
-// canResolve gates resolve/reopen. v1: any member of the owning tenant may
-// resolve (collaboration default), enforced structurally by the tenant boundary.
-// Per-role gating (viewers read-only) re-homes from multi-user-collaboration's
-// RBAC and is a follow-up; the seam is here so it slots in without touching callers.
-func canResolve(p Principal, t speccomment.Thread) bool {
-	return tenantKey(p) == t.OrgID
 }
 
 // fanout pushes the authoritative thread to every instance serving repo in the
