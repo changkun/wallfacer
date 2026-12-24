@@ -410,9 +410,19 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 	// so surface a 400 rather than spinning the agent.
 	if strings.HasPrefix(strings.TrimSpace(prompt), "/spec-new") {
 		next, createdPath, serr := applySlashSpecNew(prompt, firstWorkspace(h.currentWorkspaces()), time.Now().UTC())
-		if serr != nil {
+		if serr != nil && createdPath == "" {
 			http.Error(w, "slash command: "+serr.Error(), http.StatusBadRequest)
 			return
+		}
+		if serr != nil {
+			if err := cs.AppendMessage(agentsession.Message{
+				Role:        "system",
+				Content:     directiveProblem(createdPath, serr),
+				Timestamp:   time.Now().UTC(),
+				FocusedSpec: createdPath,
+			}); err != nil {
+				slog.Warn("agent turn: store a message", "thread", threadID, "err", err)
+			}
 		}
 		prompt = next
 		if createdPath != "" {
