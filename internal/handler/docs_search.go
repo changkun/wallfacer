@@ -61,16 +61,6 @@ func (d *Docs) search(query string) []docSearchHit {
 	return hits[:min(docSearchLimit, len(hits))]
 }
 
-// docTitle returns the first "# " heading in body, or fallback if none.
-func docTitle(body, fallback string) string {
-	for _, line := range strings.SplitN(body, "\n", 30) {
-		if t, ok := strings.CutPrefix(line, "# "); ok {
-			return strings.TrimSpace(t)
-		}
-	}
-	return fallback
-}
-
 // indexFold finds the first place where text holds query, ignoring case, and
 // returns its byte range in text. A letter and its lowercase form can differ in
 // length, so a place found in lowercased text is not one in text.

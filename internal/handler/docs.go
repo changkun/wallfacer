@@ -63,7 +63,7 @@ func (d *Docs) list(tree docTree) []docEntry {
 	order := readingOrder(string(index))
 
 	entry := func(name, fallback string) docEntry {
-		return docEntry{Slug: tree.category + "/" + name, Title: d.readTitle(dir+"/"+name+".md", fallback), Category: tree.category}
+		return docEntry{Slug: tree.category + "/" + name, Title: d.title(dir, name, fallback), Category: tree.category}
 	}
 	first := entry(tree.index, tree.indexTitle)
 	if tree.sections && len(order) > 0 {
@@ -105,11 +105,17 @@ func (d *Docs) pages(dir string) []string {
 	return names
 }
 
-func (d *Docs) readTitle(path, fallback string) string {
-	data, _ := fs.ReadFile(d.files, path)
-	for _, line := range strings.SplitN(string(data), "\n", 10) {
+// title returns the title of the page called name in dir.
+func (d *Docs) title(dir, name, fallback string) string {
+	page, _ := fs.ReadFile(d.files, dir+"/"+name+".md")
+	return docTitle(string(page), fallback)
+}
+
+// docTitle returns the first heading of a page, or fallback if it has none.
+func docTitle(page, fallback string) string {
+	for line := range strings.SplitSeq(page, "\n") {
 		if title, ok := strings.CutPrefix(line, "# "); ok {
-			return title
+			return strings.TrimSpace(title)
 		}
 	}
 	return fallback
