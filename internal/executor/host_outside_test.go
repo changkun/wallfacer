@@ -1,0 +1,188 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package executor_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+)
+
+// The variables that turn this test binary into an agent: what it prints, what
+// it leaves in codex's last-message file, and whether it then stays running
+// until it is stopped.
+const (
+	stdoutVar = "WALLFACER_OUTSIDE_STDOUT"
+	lastVar   = "WALLFACER_OUTSIDE_LAST"
+	stayVar   = "WALLFACER_OUTSIDE_STAY"
+)
+
+func init() {
+	out, isAgent := os.LookupEnv(stdoutVar)
+	if !isAgent {
+		return
+	}
+	if k := slices.Index(os.Args, "--output-last-message"); k > 0 {
+		if err := os.WriteFile(os.Args[k+1], []byte(os.Getenv(lastVar)), 0o600); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	}
+	fmt.Print(out)
+	if os.Getenv(stayVar) != "" {
+		time.Sleep(time.Minute)
+	}
+	os.Exit(0)
+}
+
+// newBackend returns a backend for one agent at a time that runs this binary.
+func newBackend(t *testing.T) *executor.HostBackend {
+	t.Helper()
+	// A binary built with the race detector sleeps a second before it exits.
+	t.Setenv("GORACE", strings.TrimSpace(os.Getenv("GORACE")+" atexit_sleep_ms=0"))
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := executor.NewHostBackend(executor.HostBackendConfig{
+		ClaudeBinary: self, CodexBinary: self, OpenCodeBinary: self, AgentNice: -1, MaxAgents: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// agentSpec describes a run of the agent id that prints stdout.
+func agentSpec(t *testing.T, id harness.ID, stdout string, env ...string) executor.ContainerSpec {
+	t.Helper()
+	spec := executor.ContainerSpec{
+		Name:    "wallfacer-outside-" + string(id),
+		Labels:  map[string]string{"wallfacer.task.id": "task-1"},
+		Env:     map[string]string{"WALLFACER_AGENT": string(id), stdoutVar: stdout},
+		Cmd:     []string{"-p", "hello"},
+		WorkDir: t.TempDir(),
+	}
+	for i := 0; i < len(env); i += 2 {
+		spec.Env[env[i]] = env[i+1]
+	}
+	return spec
+}
+
+// TestEdge_StreamEndsInAResult checks what the caller reads from an agent that
+// has no result record of its own: each line as the agent printed it, JSON or
+// not, and then one record with the answer, the session and the usage.
+func TestEdge_StreamEndsInAResult(t *testing.T) {
+	const noise = "warning: update available\n"
+	for _, tc := range []struct {
+		name   string
+		id     harness.ID
+		stdout string
+		last   string
+		want   map[string]any
+	}{
+		{
+			"codex", harness.Codex,
+			noise + `{"type":"turn.completed","session_id":"s1","usage":{"input_tokens":5,"cache_read_input_tokens":4,"cached_input_tokens":9}}` + "\n", "  all done \n",
+			map[string]any{"session_id": "s1", "result": "all done", "is_error": false},
+		},
+		{"codex without output", harness.Codex, "", "", map[string]any{"result": "", "is_error": true}},
+		{
+			"opencode", harness.OpenCode, noise + `{"type":"text","sessionID":"s2","part":{"text":"hi"}}` + "\n", "",
+			map[string]any{"sessionID": "s2", "result": "hi", "is_error": false, "stop_reason": "end_turn"},
+		},
+		{
+			"opencode with a session error", harness.OpenCode, `{"type":"error","sessionID":"s3"}` + "\n", "",
+			map[string]any{"sessionID": "s3", "is_error": true, "stop_reason": "error_during_execution"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h, err := newBackend(t).Launch(context.Background(), agentSpec(t, tc.id, tc.stdout, lastVar, tc.last))
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, readErr := io.ReadAll(h.Stdout())
+			if code, err := h.Wait(); code != 0 || err != nil || readErr != nil {
+				t.Fatalf("exit code %d, %v, read error %v", code, err, readErr)
+			}
+			rest, copied := bytes.CutPrefix(out, []byte(tc.stdout))
+			if !copied {
+				t.Fatalf("the stream %q does not start with the agent's own lines", out)
+			}
+			var final map[string]any
+			if err := json.Unmarshal(rest, &final, jsonopt.Read); err != nil {
+				t.Fatalf("the rest is not one record: %v\n%s", err, rest)
+			}
+			for k, want := range tc.want {
+				if final[k] != want {
+					t.Errorf("%s = %v, want %v", k, final[k], want)
+				}
+			}
+			// Codex reports cached tokens under either name; the first wins.
+			if usage, _ := final["usage"].(map[string]any); tc.name == "codex" && usage["cache_read_input_tokens"] != float64(4) {
+				t.Errorf("usage = %v, want 4 cached tokens", usage)
+			}
+		})
+	}
+}
+
+// TestEdge_BudgetOfOne checks a backend that may run one agent: a second
+// launch waits until its context ends, the running agent is listed with its
+// task, and once it is stopped the next launch goes through.
+func TestEdge_BudgetOfOne(t *testing.T) {
+	b := newBackend(t)
+	ctx := context.Background()
+	first, err := b.Launch(ctx, agentSpec(t, harness.Claude, "", stayVar, "1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	infos, err := b.List(ctx)
+	if err != nil || len(infos) != 1 || infos[0].TaskID != "task-1" || infos[0].State != "running" || infos[0].Name != first.Name() {
+		t.Errorf("List = %+v, %v, want the running agent with its task", infos, err)
+	}
+	short, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
+	defer cancel()
+	if _, err := b.Launch(short, agentSpec(t, harness.Claude, "")); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("a launch without a free slot = %v, want the context's error", err)
+	}
+	if err := first.Kill(); err != nil {
+		t.Errorf("Kill = %v", err)
+	}
+	if code, err := first.Wait(); code == 0 {
+		t.Errorf("exit code of the stopped agent = 0, %v", err)
+	}
+	if infos, _ := b.List(ctx); len(infos) != 0 {
+		t.Errorf("List after the end = %+v, want none", infos)
+	}
+	next, err := b.Launch(ctx, agentSpec(t, harness.Claude, "answer"))
+	if err != nil {
+		t.Fatalf("launch after the slot was freed: %v", err)
+	}
+	if out, err := io.ReadAll(next.Stdout()); err != nil || string(out) != "answer" {
+		t.Errorf("output = %q, %v", out, err)
+	}
+	if code, err := next.Wait(); code != 0 || err != nil {
+		t.Errorf("Wait = %d, %v", code, err)
+	}
+}
+
+// TestEdge_InProcessHarnessIsNoProcess checks that the harness that runs inside
+// wallfacer cannot be launched as a process.
+func TestEdge_InProcessHarnessIsNoProcess(t *testing.T) {
+	if _, err := newBackend(t).Launch(context.Background(), agentSpec(t, harness.Topos, "")); err == nil || !strings.Contains(err.Error(), `unsupported agent "topos"`) {
+		t.Errorf("Launch = %v, want it refused", err)
+	}
+}
