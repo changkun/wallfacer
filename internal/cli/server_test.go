@@ -37,7 +37,7 @@ func TestInitServer(t *testing.T) {
 		t.Fatalf("write env file: %v", err)
 	}
 
-	sc := initServer(configDir, ServerConfig{
+	sc := startServer(t, configDir, ServerConfig{
 		LogFormat: "text",
 		Addr:      ":0",
 		DataDir:   filepath.Join(configDir, "data"),
@@ -681,7 +681,7 @@ func TestInitServer_MetricsScrapesGauges(t *testing.T) {
 		t.Fatalf("write env file: %v", err)
 	}
 
-	sc := initServer(configDir, ServerConfig{
+	sc := startServer(t, configDir, ServerConfig{
 		LogFormat: "text",
 		Addr:      ":0",
 		DataDir:   filepath.Join(configDir, "data"),
@@ -726,7 +726,7 @@ func TestInitServer_WithExistingStore(t *testing.T) {
 		t.Fatalf("write env file: %v", err)
 	}
 
-	sc := initServer(configDir, ServerConfig{
+	sc := startServer(t, configDir, ServerConfig{
 		LogFormat: "text",
 		Addr:      ":0",
 		DataDir:   filepath.Join(configDir, "data"),
@@ -757,7 +757,7 @@ func TestInitServer_PortFallback(t *testing.T) {
 	defer func() { _ = ln.Close() }()
 
 	// Now try to init server on the same port.
-	sc := initServer(configDir, ServerConfig{
+	sc := startServer(t, configDir, ServerConfig{
 		LogFormat: "text",
 		Addr:      fmt.Sprintf(":%d", occupiedPort),
 		DataDir:   filepath.Join(configDir, "data"),
@@ -784,7 +784,7 @@ func TestInitServer_TombstoneRetentionDays(t *testing.T) {
 	}
 	t.Setenv("WALLFACER_TOMBSTONE_RETENTION_DAYS", "30")
 
-	sc := initServer(configDir, ServerConfig{
+	sc := startServer(t, configDir, ServerConfig{
 		LogFormat: "text",
 		Addr:      ":0",
 		DataDir:   filepath.Join(configDir, "data"),

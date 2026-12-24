@@ -56,3 +56,13 @@ func testDocsFS() fstest.MapFS {
 		"docs/guide/images/board.png": {Data: []byte("not markdown")},
 	}
 }
+
+// startServer is initServer for a test, which it ends when that fails.
+func startServer(t *testing.T, configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) *ServerComponents {
+	t.Helper()
+	sc, err := initServer(configDir, cfg, vueDist, docsFS)
+	if err != nil {
+		t.Fatalf("start the server: %v", err)
+	}
+	return sc
+}

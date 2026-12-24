@@ -13,7 +13,7 @@ import (
 
 // listen binds addr, or a free port on the same host when it is taken, by
 // another wallfacer for example. It returns the port it got.
-func listen(ctx context.Context, addr string) (net.Listener, int) {
+func listen(ctx context.Context, addr string) (net.Listener, int, error) {
 	// ctx bounds the lookup of the address and not the listener.
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp", addr)
@@ -22,14 +22,15 @@ func listen(ctx context.Context, addr string) (net.Listener, int) {
 		host, _, _ := net.SplitHostPort(addr)
 		ln, err = lc.Listen(ctx, "tcp", net.JoinHostPort(host, "0"))
 		if err != nil {
-			logger.Fatal("listen", "error", err)
+			return nil, 0, fmt.Errorf("listen: %w", err)
 		}
 	}
 	bound, ok := ln.Addr().(*net.TCPAddr)
 	if !ok {
-		logger.Fatal("listen", "error", fmt.Errorf("the listener's address %s is not a TCP address", ln.Addr()))
+		_ = ln.Close() // it was never used
+		return nil, 0, fmt.Errorf("listen: %s is not a TCP address", ln.Addr())
 	}
-	return ln, bound.Port
+	return ln, bound.Port, nil
 }
 
 // normalizeBrowserVisibleHostPort derives a host:port string suitable for

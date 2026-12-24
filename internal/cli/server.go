@@ -149,12 +149,15 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 
 	requireClaudeOrExit(*envFile)
 
-	sc := initServer(configDir, ServerConfig{
+	sc, err := initServer(configDir, ServerConfig{
 		LogFormat: *logFormat,
 		Addr:      *addr,
 		DataDir:   *dataDir,
 		EnvFile:   *envFile,
 	}, vueDist, docsFS)
+	if err != nil {
+		logger.Fatal(err.Error())
+	}
 	defer sc.Stop()
 
 	if !*noBrowser {

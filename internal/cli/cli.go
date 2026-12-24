@@ -49,9 +49,9 @@ func PrintUsage() {
 
 // initConfigDir ensures the configuration directory exists and seeds the .env
 // template file if it does not already exist.
-func initConfigDir(configDir, envFile string) {
+func initConfigDir(configDir, envFile string) error {
 	if err := os.MkdirAll(configDir, 0755); err != nil {
-		logger.Fatal("create config dir", "error", err)
+		return fmt.Errorf("create config dir: %w", err)
 	}
 
 	if _, err := os.Stat(envFile); os.IsNotExist(err) {
@@ -80,10 +80,11 @@ func initConfigDir(configDir, envFile string) {
 			"# Optional: model for auto-generating task titles with Codex (falls back to CODEX_DEFAULT_MODEL).\n" +
 			"# CODEX_TITLE_MODEL=codex-mini-latest\n"
 		if err := os.WriteFile(envFile, []byte(content), 0600); err != nil {
-			logger.Fatal("create env file", "error", err)
+			return fmt.Errorf("create env file: %w", err)
 		}
 		logger.Main.Info("created env file — edit it and set your token", "path", envFile)
 	}
+	return nil
 }
 
 // isWSL reports whether the process is running inside Windows Subsystem for Linux.

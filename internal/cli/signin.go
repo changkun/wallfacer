@@ -6,6 +6,7 @@ package cli
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/url"
@@ -49,7 +50,7 @@ type account struct {
 	ownRedirect bool
 }
 
-func newAccount(settings serverSettings, addr, configDir string) account {
+func newAccount(settings serverSettings, addr, configDir string) (account, error) {
 	configured := oidc.Config{
 		AuthURL:      settings.lookup("AUTH_URL"),
 		ClientID:     settings.lookup("AUTH_CLIENT_ID"),
@@ -59,11 +60,11 @@ func newAccount(settings serverSettings, addr, configDir string) account {
 	}
 	config, err := resolveAuthConfig(configured, addr, configDir)
 	if err != nil {
-		logger.Fatal("auth: resolve configuration", "error", err)
+		return account{}, fmt.Errorf("auth: resolve configuration: %w", err)
 	}
 	client := oidc.New(config)
 	if client == nil {
-		logger.Fatal("auth: client construction failed; check AUTH_* configuration")
+		return account{}, errors.New("auth: client construction failed; check AUTH_* configuration")
 	}
 	audience := cmp.Or(settings.lookup("AUTH_AUDIENCE"), config.ClientID)
 	return account{
@@ -73,7 +74,7 @@ func newAccount(settings serverSettings, addr, configDir string) account {
 		validator:   auth.BuildValidator(config, settings.lookup("AUTH_JWKS_URL"), settings.lookup("AUTH_ISSUER"), audience),
 		tokens:      newCoordinationTokenStore(),
 		ownRedirect: configured.RedirectURL == "",
-	}
+	}, nil
 }
 
 // offerDeviceSignIn lets the console sign in with a device code (RFC 8628). The

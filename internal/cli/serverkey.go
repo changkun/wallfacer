@@ -38,19 +38,19 @@ func loadOrCreateServerAPIKey(configDir string) (string, error) {
 // any request from any host that reaches the listener. The browser gets it with
 // the page (see indexKeyAllowed). In cloud mode the session is the credential,
 // and a configured key is for scripts only.
-func generatedServerAPIKey(configDir string) string {
+func generatedServerAPIKey(configDir string) (string, error) {
 	path := filepath.Join(configDir, serverAPIKeyFile)
 	_, statErr := os.Stat(path)
 	key, err := loadOrCreateServerAPIKey(configDir)
 	if err != nil {
-		logger.Fatal("server api key", "error", err)
+		return "", fmt.Errorf("server api key: %w", err)
 	}
 	if statErr != nil {
 		logger.Main.Info("server api key: none configured; generated one for this machine", "path", path)
 	} else {
 		logger.Main.Info("server api key: none configured; using the generated one", "path", path)
 	}
-	return key
+	return key, nil
 }
 
 // readServerAPIKey returns the key a same-machine client presents to the

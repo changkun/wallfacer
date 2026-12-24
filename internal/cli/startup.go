@@ -5,7 +5,7 @@ package cli
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"io/fs"
 	"net"
 	"net/http"
@@ -32,27 +32,46 @@ import (
 )
 
 // initServer starts everything behind `wallfacer run` and returns it with the
-// listener bound and nothing served yet. The caller serves and shuts down.
-func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) *ServerComponents {
+// listener bound and nothing served yet. The caller serves and shuts down. When
+// it fails, the workers it has started are stopped.
+func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *ServerComponents, err error) {
 	telemetryShutdown := startTelemetry(cfg.LogFormat)
-	initConfigDir(configDir, cfg.EnvFile)
+	if err := initConfigDir(configDir, cfg.EnvFile); err != nil {
+		return nil, err
+	}
 	migrateConfigDir(configDir, cfg.DataDir)
 
-	wsMgr := openWorkspaces(configDir, cfg)
-	settings := readSettings(cfg.EnvFile)
+	// Without a list of folders it opens the workspace that was open last.
+	wsMgr, err := workspace.NewManager(configDir, cfg.DataDir, cfg.EnvFile, nil)
+	if err != nil {
+		return nil, fmt.Errorf("workspace manager: %w", err)
+	}
+	settings, err := readSettings(configDir, cfg.EnvFile)
+	if err != nil {
+		return nil, err
+	}
+	signIn, err := newAccount(settings, cfg.Addr, configDir)
+	if err != nil {
+		return nil, err
+	}
 	reg := metrics.NewRegistry()
-	r := newRunner(configDir, cfg.EnvFile, settings.Config, wsMgr, reg)
+	r, err := newRunner(configDir, cfg.EnvFile, settings.Config, wsMgr, reg)
+	if err != nil {
+		return nil, err
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), shutdownSignals...)
+	defer func() {
+		if err != nil {
+			stop()
+			r.Shutdown()
+		}
+	}()
 	prepareStores(ctx, wsMgr, r)
 	go r.StartWorktreeGC(ctx)
 	go r.StartWorktreeHealthWatcher(ctx)
 
 	h := handler.NewHandler(wsMgr.Snapshot().Store, r, configDir, nil, reg)
-	if !settings.cloudMode && settings.ServerAPIKey == "" {
-		settings.ServerAPIKey = generatedServerAPIKey(configDir)
-	}
-	signIn := newAccount(settings, cfg.Addr, configDir)
 	h.SetAuth(signIn.client)
 	h.SetCloudMode(settings.cloudMode)
 	connectGitHub(h, configDir, signIn)
@@ -67,7 +86,10 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) *Serv
 	startAutomation(ctx, h, r)
 	registerMetrics(reg, wsMgr, r)
 
-	ln, port := listen(ctx, cfg.Addr)
+	ln, port, err := listen(ctx, cfg.Addr)
+	if err != nil {
+		return nil, err
+	}
 	switchOffStrayRedirect(h, signIn, cfg.Addr, port)
 
 	mux := BuildMux(h, reg, IndexViewData{ServerAPIKey: settings.ServerAPIKey}, docsFS, vueDist, settings.cloudMode)
@@ -83,7 +105,7 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) *Serv
 		Stop:              stop,
 		ActualPort:        port,
 		TelemetryShutdown: telemetryShutdown,
-	}
+	}, nil
 }
 
 // serverSettings is what the env file and the environment configure. A variable
@@ -97,18 +119,26 @@ type serverSettings struct {
 
 func (s serverSettings) lookup(key string) string { return envconfig.Lookup(s.file, key) }
 
-func readSettings(envFile string) serverSettings {
-	var s serverSettings
-	if parsed, err := envconfig.Parse(envFile); err == nil {
-		s.Config = parsed
+// readSettings reads the env file and gives a local instance without a server
+// key the one generated for it. A file that cannot be read is an error, since a
+// server that goes on without it may be missing its key or its cloud mode.
+func readSettings(configDir, envFile string) (serverSettings, error) {
+	parsed, err := envconfig.Parse(envFile)
+	if err != nil {
+		return serverSettings{}, fmt.Errorf("read the settings: %w", err)
 	}
 	file, err := envconfig.ReadRaw(envFile)
-	if errors.Is(err, envconfig.ErrSecretStore) {
-		logger.Fatal("read provider credentials", "error", err)
+	if err != nil {
+		return serverSettings{}, fmt.Errorf("read the settings: %w", err)
 	}
-	s.file = file
+	s := serverSettings{Config: parsed, file: file}
 	s.cloudMode = envconfig.ParseBoolFlag(s.lookup("WALLFACER_CLOUD"))
-	return s
+	if !s.cloudMode && s.ServerAPIKey == "" {
+		if s.ServerAPIKey, err = generatedServerAPIKey(configDir); err != nil {
+			return serverSettings{}, err
+		}
+	}
+	return s, nil
 }
 
 // startTelemetry sets up the process's tracing and log export and returns what
@@ -144,16 +174,13 @@ func migrateConfigDir(configDir, dataDir string) {
 	}
 }
 
-// openWorkspaces opens the workspace that was open last, if any.
-func openWorkspaces(configDir string, cfg ServerConfig) *workspace.Manager {
-	wsMgr, err := workspace.NewManager(configDir, cfg.DataDir, cfg.EnvFile, nil)
-	if err != nil {
-		logger.Fatal("workspace manager", "error", err)
+func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace.Manager, reg *metrics.Registry) (*runner.Runner, error) {
+	worktreesDir, tmpDir := filepath.Join(configDir, "worktrees"), filepath.Join(configDir, "tmp")
+	for _, dir := range []string{worktreesDir, tmpDir} {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			return nil, fmt.Errorf("create the working directories: %w", err)
+		}
 	}
-	return wsMgr
-}
-
-func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace.Manager, reg *metrics.Registry) *runner.Runner {
 	codexAuthPath := ""
 	if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
 		codexAuthPath = filepath.Join(home, ".codex")
@@ -161,8 +188,8 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 	r := runner.NewRunner(wsMgr.Snapshot().Store, runner.RunnerConfig{
 		EnvFile:            envFile,
 		DefaultEnvFile:     filepath.Join(configDir, ".env"),
-		WorktreesDir:       makeDir(configDir, "worktrees"),
-		TmpDir:             makeDir(configDir, "tmp"),
+		WorktreesDir:       worktreesDir,
+		TmpDir:             tmpDir,
 		CodexAuthPath:      codexAuthPath,
 		HostClaudeBinary:   env.HostClaudeBinary,
 		HostCodexBinary:    env.HostCodexBinary,
@@ -176,16 +203,7 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 		Reg:                reg,
 	})
 	r.PruneUnknownWorktrees()
-	return r
-}
-
-// makeDir returns the directory called name in configDir, which it creates.
-func makeDir(configDir, name string) string {
-	dir := filepath.Join(configDir, name)
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		logger.Fatal("create "+name+" dir", "error", err)
-	}
-	return dir
+	return r, nil
 }
 
 // prepareStores has every workspace treated the same when its tasks are opened,
