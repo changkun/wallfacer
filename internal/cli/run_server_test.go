@@ -266,7 +266,7 @@ func TestCommand_RunDocs(t *testing.T) {
 		"docs/guide/zebra.md": {Data: []byte("No heading here.\n")},
 		"docs/guide/pic.png":  {Data: []byte("png bytes")},
 
-		"docs/internals/internals.md": {Data: []byte("## Reading Order\n\n[Deep](deep.md)\n[Gone](gone.md)\n")},
+		"docs/internals/internals.md": {Data: []byte("## Reading Order\n\n### 1. First\n\n[Deep](deep.md)\n[Gone](gone.md)\n")},
 		"docs/internals/deep.md":      {Data: []byte("# Deep\n")},
 		"docs/internals/other.md":     {Data: []byte("# Other\n")},
 	}
