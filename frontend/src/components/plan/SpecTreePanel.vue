@@ -9,7 +9,7 @@ import { isNodeCheckable, nodeUnmetDeps, selectableRange } from './specTreeSelec
 import { useTaskStore } from '../../stores/tasks';
 import { useUiStore } from '../../stores/ui';
 import { useDialogStore } from '../../stores/dialog';
-import AppSelect from '../AppSelect.vue';
+import AppSelect from '../../ui/AppSelect.vue';
 
 // Folding the tree to a rail is owned by the parent (PlanPage) which controls
 // the layout slot; we just ask to be collapsed.

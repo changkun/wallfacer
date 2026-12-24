@@ -4,7 +4,7 @@ import { api } from '../../api/client';
 import { useEnvConfig } from '../../composables/useEnvConfig';
 import { useTaskStore } from '../../stores/tasks';
 import { useAutomationToggles } from '../../composables/useAutomationToggles';
-import AppSelect from '../AppSelect.vue';
+import AppSelect from '../../ui/AppSelect.vue';
 import SettingToggle from './SettingToggle.vue';
 
 const LIMIT_OPTIONS = [

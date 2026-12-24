@@ -6,7 +6,7 @@ import { splitBatch } from '../lib/composer';
 import { useMentions } from '../composables/useMentions';
 import DependencyPicker from './DependencyPicker.vue';
 import HarnessSelect from './HarnessSelect.vue';
-import AppSelect from './AppSelect.vue';
+import AppSelect from '../ui/AppSelect.vue';
 import { getStored, setStored, removeStored } from '../lib/storage';
 import { coordinationOf, type Coordination } from '../lib/flowDraft';
 import type { FlowTopology } from '../api/types';

@@ -1,17 +1,18 @@
 <script setup lang="ts">
+import AppIcon from './AppIcon.vue';
 import { useToastStore } from '../stores/toast';
 const toast = useToastStore();
 </script>
 
 <template>
   <Teleport to="body">
-    <div class="toaster" aria-live="polite">
+    <div class="toaster">
       <div
         v-for="t in toast.toasts"
         :key="t.id"
         class="pop toast"
         :class="'toast--' + t.kind"
-        role="status"
+        :role="t.kind === 'error' ? 'alert' : 'status'"
       >
         <span class="toast__dot" aria-hidden="true"></span>
         <span class="toast__msg">{{ t.message }}</span>
@@ -21,9 +22,7 @@ const toast = useToastStore();
           class="btn sm toast__action"
           @click="t.action.run()"
         >{{ t.action.label }}</button>
-        <button type="button" class="icon-btn sm toast__close" aria-label="Dismiss" @click="toast.dismiss(t.id)">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg>
-        </button>
+        <button type="button" class="icon-btn sm toast__close" aria-label="Dismiss" @click="toast.dismiss(t.id)"><AppIcon name="close" :size="12" /></button>
       </div>
     </div>
   </Teleport>
@@ -36,7 +35,7 @@ const toast = useToastStore();
   position: fixed;
   right: 16px;
   bottom: 16px;
-  z-index: 120;
+  z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -62,6 +61,7 @@ const toast = useToastStore();
 .toast__msg {
   flex: 1 1 auto;
   min-width: 0;
+  overflow-wrap: anywhere;
   line-height: 1.4;
 }
 .toast__action {

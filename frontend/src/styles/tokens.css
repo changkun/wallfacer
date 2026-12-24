@@ -69,6 +69,12 @@
   --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-hover: 0.16s;
 
+  /* Dialogs, menus and lists, over everything on the page. Among themselves the
+     one opened last is on top, because each is appended to the body. Toasts
+     lie above them. */
+  --z-layer: 100;
+  --z-toast: 110;
+
   /* Chrome geometry */
   --rail-w: 236px;
   --rail-w-fold: 64px;

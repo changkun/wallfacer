@@ -9,7 +9,7 @@ import { renderMarkdown } from '../lib/markdown';
 import { highlightMatch } from '../lib/highlight';
 import { orderTags } from '../lib/tagBadge';
 import { cardActionsFor, primaryCardAction, CARD_ACTION_DEFS, type CardAction } from '../lib/cardActions';
-import AppSelect from './AppSelect.vue';
+import AppSelect from '../ui/AppSelect.vue';
 import HarnessLogo from './HarnessLogo.vue';
 import { dependencyBadge, failureLabel } from '../lib/cardBadges';
 import { useGithubPrStore } from '../stores/githubPr';

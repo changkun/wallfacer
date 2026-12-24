@@ -15,8 +15,8 @@ function mount<T extends string | number>(props: {
   modelValue: T;
   options: { value: T; label: string; disabled?: boolean }[];
   placeholder?: string;
-}) {
-  host = document.createElement('div');
+}, tag = 'div') {
+  host = document.createElement(tag);
   document.body.appendChild(host);
   const model = ref<T>(props.modelValue);
   const emitted: T[] = [];
@@ -73,16 +73,16 @@ describe('AppSelect', () => {
       { value: 'b', label: 'Banana' },
     ] });
     await nextTick();
-    expect(host.querySelector('[role="listbox"]')).toBeNull();
+    expect(document.querySelector('[role="listbox"]')).toBeNull();
 
     (host.querySelector('.app-select__trigger') as HTMLElement).click();
     await nextTick();
-    expect(host.querySelector('[role="listbox"]')).not.toBeNull();
+    expect(document.querySelector('[role="listbox"]')).not.toBeNull();
 
-    const opts = host.querySelectorAll('.app-select__opt');
+    const opts = document.querySelectorAll('.app-select__opt');
     (opts[1] as HTMLElement).click();
     await nextTick();
-    expect(host.querySelector('[role="listbox"]')).toBeNull();
+    expect(document.querySelector('[role="listbox"]')).toBeNull();
   });
 
   it('emits the picked value preserving its number type', async () => {
@@ -93,7 +93,7 @@ describe('AppSelect', () => {
     await nextTick();
     (host.querySelector('.app-select__trigger') as HTMLElement).click();
     await nextTick();
-    const opts = host.querySelectorAll('.app-select__opt');
+    const opts = document.querySelectorAll('.app-select__opt');
     (opts[1] as HTMLElement).click();
     await nextTick();
     expect(emitted).toEqual([60]);
@@ -108,9 +108,72 @@ describe('AppSelect', () => {
     await nextTick();
     (host.querySelector('.app-select__trigger') as HTMLElement).click();
     await nextTick();
-    const opts = host.querySelectorAll('.app-select__opt');
+    const opts = document.querySelectorAll('.app-select__opt');
     (opts[1] as HTMLElement).click();
     await nextTick();
     expect(emitted).toEqual([]);
+  });
+
+  const FRUIT = [
+    { value: 'a', label: 'Apple' },
+    { value: 'b', label: 'Banana', disabled: true },
+    { value: 'c', label: 'Cherry' },
+    { value: 'd', label: 'Date' },
+  ];
+  const press = (key: string) => {
+    const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    document.activeElement!.dispatchEvent(e);
+    return e;
+  };
+  const active = () => document.querySelector('.app-select__opt.is-active')?.textContent?.trim();
+  const settle = async () => { await nextTick(); await nextTick(); };
+
+  it('works with the keyboard alone and gives the focus back', async () => {
+    const { emitted } = mount({ modelValue: 'a', options: FRUIT });
+    const trigger = host.querySelector<HTMLElement>('.app-select__trigger')!;
+    trigger.focus();
+    press('ArrowDown');
+    await settle();
+    expect(document.activeElement).toBe(document.querySelector('[role="listbox"]'));
+    press('ArrowDown'); // over Banana, which cannot be chosen
+    await settle();
+    expect(active()).toBe('Cherry');
+    press('d');
+    await settle();
+    expect(active()).toBe('Date');
+    press('Home');
+    press('ArrowUp');
+    await settle();
+    expect(active()).toBe('Date');
+    press('Enter');
+    await settle();
+    expect(emitted).toEqual(['d']);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('closes on Escape and on a press elsewhere without a choice', async () => {
+    const { emitted } = mount({ modelValue: 'a', options: FRUIT });
+    const trigger = host.querySelector<HTMLElement>('.app-select__trigger')!;
+    for (const leave of [() => press('Escape'), () => document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))]) {
+      trigger.click();
+      await settle();
+      expect(document.querySelector('[role="listbox"]')).not.toBeNull();
+      leave();
+      await settle();
+      expect(document.querySelector('[role="listbox"]')).toBeNull();
+    }
+    expect(emitted).toEqual([]);
+  });
+
+  // A press inside a <label> is passed on to the control it labels, which
+  // opened the list again right after a choice.
+  it('stays closed after a choice when it stands in a label', async () => {
+    const { emitted } = mount({ modelValue: 'a', options: FRUIT }, 'label');
+    host.querySelector<HTMLElement>('.app-select__trigger')!.click();
+    await settle();
+    document.querySelectorAll<HTMLElement>('.app-select__opt')[2].click();
+    await settle();
+    expect(emitted).toEqual(['c']);
+    expect(document.querySelector('[role="listbox"]')).toBeNull();
   });
 });

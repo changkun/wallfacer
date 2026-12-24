@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { SHORTCUTS, hint, isTyping, keysOf, matches, type ShortcutId } from './shortcuts';
+
+const key = (k: string, init: KeyboardEventInit = {}) => new KeyboardEvent('keydown', { key: k, ...init });
+
+describe('shortcuts', () => {
+  it('uses ⌘ on a Mac and Ctrl elsewhere', () => {
+    expect(matches('palette', key('k', { metaKey: true }), true)).toBe(true);
+    expect(matches('palette', key('k', { ctrlKey: true }), true)).toBe(false);
+    expect(matches('palette', key('k', { ctrlKey: true }), false)).toBe(true);
+    expect(hint('palette', true)).toBe('⌘K');
+    expect(hint('palette', false)).toBe('Ctrl+K');
+    expect(keysOf('submit', false)).toEqual(['Ctrl', 'Enter']);
+  });
+
+  // ⌘P prints and ⌘E searches; the letters alone are ours.
+  it('leaves the browser\'s own keys alone', () => {
+    for (const [id, k] of [['plan', 'p'], ['explorer', 'e'], ['newTask', 'n']] as [ShortcutId, string][]) {
+      expect(matches(id, key(k), true)).toBe(true);
+      for (const held of ['metaKey', 'ctrlKey', 'altKey'] as const) expect(matches(id, key(k, { [held]: true }), true)).toBe(false);
+    }
+  });
+
+  it('finds the terminal key where it is a dead key', () => {
+    expect(matches('terminal', key('Dead', { code: 'Backquote', ctrlKey: true }), true)).toBe(true);
+  });
+
+  it('knows a field from a button', () => {
+    expect(isTyping(document.createElement('textarea'))).toBe(true);
+    expect(isTyping(document.createElement('button'))).toBe(false);
+    expect(isTyping(null)).toBe(false);
+  });
+
+  it('gives no two actions of one place the same keys', () => {
+    const seen = new Set<string>();
+    for (const s of Object.values(SHORTCUTS)) {
+      expect(seen.has(`${s.where} ${s.keys}`)).toBe(false);
+      expect(s.where !== 'Everywhere' && seen.has(`Everywhere ${s.keys}`)).toBe(false);
+      seen.add(`${s.where} ${s.keys}`);
+    }
+  });
+});

@@ -6,7 +6,7 @@
 // and the enabled flag; the prompt and the agent graph are fixed at creation.
 import { ref, computed, onMounted } from 'vue';
 import { api } from '../api/client';
-import AppSelect from '../components/AppSelect.vue';
+import AppSelect from '../ui/AppSelect.vue';
 import SettingToggle from '../components/settings/SettingToggle.vue';
 import { useDialogStore } from '../stores/dialog';
 import { useToastStore } from '../stores/toast';

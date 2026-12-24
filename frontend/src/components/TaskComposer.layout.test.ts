@@ -52,7 +52,7 @@ describe('TaskComposer layout', () => {
     expect(select).not.toBeNull();
     select!.click();
     await nextTick();
-    const custom = Array.from(host.querySelectorAll<HTMLElement>('.app-select__opt')).find((o) => o.textContent?.includes('Custom'));
+    const custom = Array.from(document.querySelectorAll<HTMLElement>('.app-select__opt')).find((o) => o.textContent?.includes('Custom'));
     expect(custom).not.toBeUndefined();
     custom!.click();
     await nextTick();

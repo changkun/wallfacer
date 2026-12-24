@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue';
 import { api } from '../../api/client';
-import AppSelect from '../AppSelect.vue';
+import AppSelect from '../../ui/AppSelect.vue';
 import { statusPill } from '../../lib/statusPill';
 
 const PERIOD_OPTIONS = [

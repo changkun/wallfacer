@@ -6,7 +6,7 @@ import { useEnvConfig } from '../../composables/useEnvConfig';
 import { claudeModelsFor, codexModelsFor } from '../../lib/knownModels';
 import { supportedHarnesses } from '../../lib/harness';
 import HarnessBadge from '../HarnessBadge.vue';
-import AppSelect from '../AppSelect.vue';
+import AppSelect from '../../ui/AppSelect.vue';
 import type {
   EnvConfig,
   EnvUpdatePayload,
