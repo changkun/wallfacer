@@ -283,7 +283,8 @@ func TestCommand_SpecCommentInAWorkspaceOpenedLater(t *testing.T) {
 // spec and waits for the comment on the live stream.
 func (s *liveServer) commentComesBack(t *testing.T, events <-chan speccomment.Event, spec, repo string) {
 	t.Helper()
-	for nextEvent(t, events, speccomment.OpSync).Repo != repo {
+	for known := false; !known; {
+		known = nextEvent(t, events, speccomment.OpSync).Repo == repo
 	}
 	comment := `{"op":"create","spec":"` + spec + `","body":"why?","start_line":1,"end_line":1}`
 	if resp, body := s.do(t, http.MethodPost, "/api/spec-comments", comment); resp.StatusCode != http.StatusAccepted {

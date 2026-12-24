@@ -246,6 +246,7 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) *Serv
 	wsMgr.OnStoreOpen(func(snap workspace.Snapshot) {
 		logger.Main.Info("store loaded", "path", snap.ScopedDataDir)
 		folders := func() []string { return wsMgr.FoldersForKey(snap.Key) }
+		//nolint:contextcheck // the hook runs when a task finishes and has no caller's context
 		snap.Store.OnDone = handler.SpecCompletionHook(folders, driftTester, nil)
 		snap.Store.PurgeExpiredTombstones(retentionDays)
 		runner.RecoverOrphanedTasks(ctx, snap.Store, r)
