@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package oauth provides OAuth 2.0 PKCE utilities and token management.
 package oauth
 

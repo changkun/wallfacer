@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package flow defines the Flow primitive: an ordered composition of
 // sub-agent roles from internal/agents. A Flow is a user-facing
 // declaration (pick a sequence of agents, declare which can run in

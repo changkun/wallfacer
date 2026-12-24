@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package webserver serves the wallfacer SPA frontend from embedded assets.
 package webserver
 

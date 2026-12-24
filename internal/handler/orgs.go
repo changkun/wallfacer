@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Org listing + switching endpoints. Both are cloud-only; local mode
 // mounts no handler (same pattern as the other Phase 1 auth routes).
 //

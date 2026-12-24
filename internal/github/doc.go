@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package github holds wallfacer's GitHub integration: the credential model
 // for the brokered "Latere AI" GitHub App token, a principal-scoped token
 // store, and (in later commits) the authenticated API client and read/write

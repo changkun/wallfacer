@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 package spec
 
 // TreeResponse is the JSON response for the spec tree API.

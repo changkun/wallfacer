@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package constants consolidates tunable system parameters: timeouts,
 // intervals, retry counts, size limits, concurrency caps, and pagination
 // defaults used across the wallfacer backend.

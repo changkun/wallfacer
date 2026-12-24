@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package adversarial wires wallfacer's harnesses into the topos adversarial
 // debate protocol. It provides implementations of [Verifier] — the
 // wallfacer-side verification interface — backed by wallfacer's runner.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Authorization primitive: RequireSuperadmin is a thin wrapper that
 // inspects the validated principal already in context (placed there
 // by OptionalAuth / Auth / CookieAuth) and short-circuits the request

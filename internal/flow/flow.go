@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 package flow
 
 // Flow is an ordered composition of sub-agent roles that a task

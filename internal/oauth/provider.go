@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 package oauth
 
 // Provider holds the OAuth 2.0 configuration for an identity provider.

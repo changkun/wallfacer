@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package agents is the authoritative catalog of sub-agent role
 // descriptors. A Role names what an agent is, what prompt template
 // it renders, and what capabilities it needs — but not how the

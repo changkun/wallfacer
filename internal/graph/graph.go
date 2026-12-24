@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package graph builds the unified spec+task dependency graph that the Map
 // surface renders and drives. It is the authoritative, server-side replacement
 // for the node/edge derivation that used to live in the vendored client-side

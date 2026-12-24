@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // ForceLogin middleware: redirect unauthenticated browser requests to
 // /login when cloud mode is on. API routes stay as 401 (upstream
 // layers handle that); the goal is to stop anonymous HTML navigation

@@ -13,6 +13,13 @@ cover:
       the migration runner needs a Postgres beside the suite; the store logic
       it drives is covered in internal/store against the in-memory backend
 
+license:
+  # The terms and the holder LICENSE states. Neither has a default, because an
+  # identifier guessed on a repository's behalf would be printed into every
+  # file it has.
+  spdx: MIT
+  holder: Changkun Ou
+
 hermetic:
   # git for the tests that read the tree, and bash/curl/grep for the smoke
   # script test in release_evidence_test.go, which skips without them but
@@ -78,12 +85,6 @@ waive:
       the spec tree is nested (specs/{cloud,identity,intent,local,shared} and
       a nested .archive) and spec-lint reads only specs/*.md today; the gate
       turns on when it reads subdirectories, which is ci-gate work
-    until: 2026-10-31
-  license:
-    reason: >-
-      LICENSE names a personal holder while the org gate expects one holder
-      per repository; which holder every file should carry is undecided, and
-      an identifier printed into 300 files is not a guess to make
     until: 2026-10-31
 
 # The identity shape of the family: specs/infrastructure/identity.md in latere-ai/specs

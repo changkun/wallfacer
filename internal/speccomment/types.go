@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package speccomment defines the domain types for inline spec comments: the
 // cloud-resident, coordinator-authoritative collaboration artifact of the
 // coordination plane (the one scoped exception to relay-not-mirror). The types

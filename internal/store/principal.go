@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Principal identifies the caller of a store operation for org-scoped
 // reads. Defined here (not imported from internal/auth) so the store
 // stays domain-layer and never depends on the HTTP or JWT packages.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package auth is wallfacer's HTTP authentication layer: the middleware that
 // resolves a request's principal and the wrappers that gate a route on it.
 //

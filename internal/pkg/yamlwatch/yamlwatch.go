@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package yamlwatch debounces filesystem events on a YAML directory.
 //
 // Several subsystems (agents, flows, prompts, ...) load YAML

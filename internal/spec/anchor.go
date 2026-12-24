@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 package spec
 
 // Spec-comment anchoring. A comment thread pins to a line or section of a spec

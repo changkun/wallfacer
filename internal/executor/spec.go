@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 package executor
 
 // ContainerSpec is a declarative description of a host process launch: the

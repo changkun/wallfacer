@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package client is the dial side of the coordination plane: the connector a
 // signed-in, opted-in local wallfacer instance runs to hold one long-lived
 // outbound WebSocket to the coordinator. It shares the wire types with the

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Benchmarks for tasks.go: measure lock hold time reduction for
 // buildIndexEntry-before-lock optimizations.
 package store

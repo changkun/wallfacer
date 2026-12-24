@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 package spec
 
 // Adjacency builds a forward adjacency map (spec path → its depends_on targets)

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 //go:build !windows
 
 // Package pty provides minimal PTY allocation for macOS and Linux.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package oteltest installs a real OpenTelemetry SDK in a test process so
 // instrumentation can be checked by what it produces rather than by the type of
 // the round tripper it is built from.

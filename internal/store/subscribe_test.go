@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Tests for subscribe.go: Subscribe, Unsubscribe, and notify.
 package store
 

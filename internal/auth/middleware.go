@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // JWT validation middleware for /api/* routes in cloud mode. Wraps an
 // http.Handler so a valid Authorization: Bearer <jwt> surfaces as
 // an *authkit.Identity in the request context. Local mode (cfg.Cloud == false)

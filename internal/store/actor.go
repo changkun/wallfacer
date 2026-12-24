@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Actor context carries the identity of the caller who triggered a
 // store mutation. Handlers at the request boundary stamp the context
 // via WithActorPrincipal; background writers (runner goroutines,

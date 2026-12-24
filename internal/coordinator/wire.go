@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package coordinator implements the cloud coordination plane: the wallfacerd
 // role that signed-in local wallfacer instances connect to over a single
 // outbound WebSocket for presence, remote control, metadata projection, and

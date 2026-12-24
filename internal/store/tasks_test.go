@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Tests for tasks.go: all task CRUD operations and clampTimeout.
 package store
 

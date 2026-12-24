@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 package flow
 
 // builtins is the embedded catalog seeded on first boot. Each Flow

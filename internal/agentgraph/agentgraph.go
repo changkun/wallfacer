@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package agentgraph embeds the topos runtime SDK (latere.ai/x/topos) as
 // wallfacer's in-process agent-graph execution path. It is the single seam
 // through which wallfacer uses topos: no other wallfacer package imports the

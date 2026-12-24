@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Shared test utilities for the cli package. These helpers resolve the
 // repository root and provide an fs.FS suitable for BuildMux, which reads
 // docs from a "docs/" subtree and serves the Vue SPA from a "frontend/dist/"

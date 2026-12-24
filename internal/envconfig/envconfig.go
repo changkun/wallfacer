@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package envconfig provides helpers for reading and updating the wallfacer
 // .env file and provider credentials used by task agents.
 package envconfig

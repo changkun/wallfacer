@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package livelog provides a concurrency-safe append-only byte buffer with
 // multiple independent readers. It is used to tee container stdout during
 // execution so that HTTP handlers can serve live output.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 //go:build windows
 
 // Package pty is not supported on Windows. All functions return errUnsupported.

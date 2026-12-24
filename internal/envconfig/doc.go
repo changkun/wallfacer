@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package envconfig reads and writes the wallfacer .env configuration file
 // (~/.wallfacer/.env).
 //

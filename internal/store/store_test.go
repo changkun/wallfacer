@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Tests for store.go: NewStore, loadAll, loadEvents, Close,
 // and full persistence round-trip integration tests.
 package store

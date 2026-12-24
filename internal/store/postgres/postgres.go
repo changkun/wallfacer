@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
 // Package postgres is the single owner of the wallfacer Postgres pool. It opens
 // that pool on the serving endpoint and runs embedded golang-migrate versioned
 // migrations on the direct one at New, then hands the live pool
