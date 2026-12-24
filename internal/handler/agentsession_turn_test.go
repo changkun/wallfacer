@@ -459,26 +459,66 @@ func promptRounds(t *testing.T, s *store.Store, id uuid.UUID) []store.PromptRoun
 	return rounds
 }
 
-// TestAgentTurn_ReplyThatCannotBecomeThePrompt pins the thread to a task that
-// is already running. The reply is stored in the thread without a round, and
-// the task keeps its prompt.
-func TestAgentTurn_ReplyThatCannotBecomeThePrompt(t *testing.T) {
-	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", "new")})
-	id := seedTask(t, f.store, store.TaskStatusInProgress)
-	f.sendAccepted(t, map[string]any{"message": "refine it", "focused_task": id})
+// TestAgentTurn_TaskThatCannotChange sends messages to a chat about a task whose
+// prompt is fixed. They are refused with the reason and leave no trace.
+func TestAgentTurn_TaskThatCannotChange(t *testing.T) {
+	f := newTurnFixture(t, []string{t.TempDir()})
+	started := seedTask(t, f.store, store.TaskStatusInProgress)
+	rec := f.send(t, map[string]any{"message": "refine it", "focused_task": started})
+	wantResponse(t, rec, http.StatusConflict, "already started")
 
-	if msgs := f.messages(t); len(msgs) != 2 || msgs[1].Content != "new" || msgs[1].PlanRound != 0 {
-		t.Errorf("messages = %+v, want the reply without a round", msgs)
-	}
-	task, err := f.store.GetTask(t.Context(), uuid.MustParse(id))
-	if err != nil {
+	_, cs := f.thread(t)
+	if err := cs.SaveSession(agentsession.ResumeInfo{FocusedTask: uuid.NewString()}); err != nil {
 		t.Fatal(err)
 	}
-	if task.Prompt != "seed" {
-		t.Errorf("task prompt = %q, want it unchanged", task.Prompt)
+	wantResponse(t, f.send(t, map[string]any{"message": "refine it"}), http.StatusConflict, "no longer exists")
+
+	if msgs := f.messages(t); len(msgs) != 0 {
+		t.Errorf("messages = %+v, want none", msgs)
 	}
-	if rounds := promptRounds(t, f.store, task.ID); len(rounds) != 0 {
-		t.Errorf("recorded rounds = %+v, want none", rounds)
+	if n := len(f.agent.commands()); n != 0 {
+		t.Errorf("agent launched %d times, want 0", n)
+	}
+}
+
+// TestAgentTurn_TaskThatStartsMeanwhile starts, or removes, the task while the
+// agent rewrites its prompt. The chat keeps the reply and says that the task
+// did not get it.
+func TestAgentTurn_TaskThatStartsMeanwhile(t *testing.T) {
+	for name, tc := range map[string]struct {
+		change func(s *store.Store, id uuid.UUID) error
+		reason string
+	}{
+		"started": {func(s *store.Store, id uuid.UUID) error {
+			return s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusInProgress)
+		}, "already started"},
+		"deleted": {func(s *store.Store, id uuid.UUID) error {
+			return s.DeleteTask(t.Context(), id, "")
+		}, "no longer exists"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var f *turnFixture
+			var id string
+			f = newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{
+				stdout: agentReply("s1", "new"),
+				onLaunch: func() {
+					if err := tc.change(f.store, uuid.MustParse(id)); err != nil {
+						t.Error(err)
+					}
+				},
+			})
+			id = seedTask(t, f.store, store.TaskStatusBacklog)
+			f.sendAccepted(t, map[string]any{"message": "refine it", "focused_task": id})
+
+			msgs := f.messages(t)
+			if len(msgs) != 3 || msgs[1].Content != "new" || msgs[1].PlanRound != 0 ||
+				msgs[2].Role != "system" || !strings.Contains(msgs[2].Content, tc.reason) {
+				t.Errorf("messages = %+v, want the reply without a round and why the task kept its prompt", msgs)
+			}
+			if task, err := f.store.GetTask(t.Context(), uuid.MustParse(id)); err == nil && task.Prompt != "seed" {
+				t.Errorf("task prompt = %q, want it unchanged", task.Prompt)
+			}
+		})
 	}
 }
 

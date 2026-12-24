@@ -5,6 +5,8 @@ package handler
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"math"
 	"net/http"
@@ -107,26 +109,16 @@ func archivedSpecGuard(workspaces []string, focusedSpec string) string {
 		"(Unarchive button in the focused view).\n\n"
 }
 
-// applyTaskPromptRound writes the assistant's output as the new task.Prompt
-// and records a prompt_round event. It mirrors the logic in the explicit
-// /api/agent/tool/update_task_prompt HTTP bridge so both entry points
-// produce the same durable state, and is invoked automatically at the end
-// of a task-mode agent turn (the agent has no way to reach back and
-// call the HTTP bridge itself). Returns the round number assigned, or 0
-// on failure — errors are logged, never bubbled up.
-func applyTaskPromptRound(ctx context.Context, s *store.Store, pinnedTaskID, threadID, newPrompt string) int {
-	if s == nil {
-		return 0
-	}
+// applyTaskPromptRound makes the agent's reply the prompt of the task and
+// records the round in the task's history. It returns the number of the round.
+func applyTaskPromptRound(ctx context.Context, s *store.Store, pinnedTaskID, threadID, newPrompt string) (int, error) {
 	taskUUID, err := uuid.Parse(pinnedTaskID)
 	if err != nil {
-		return 0
+		return 0, err
 	}
-	// Count existing prompt_round events to number this one.
 	events, err := s.GetEvents(ctx, taskUUID)
 	if err != nil {
-		slog.Warn("task-mode: read events", "task", pinnedTaskID, "err", err)
-		return 0
+		return 0, fmt.Errorf("read the events of the task: %w", err)
 	}
 	round := 1
 	for _, ev := range events {
@@ -134,20 +126,19 @@ func applyTaskPromptRound(ctx context.Context, s *store.Store, pinnedTaskID, thr
 			round++
 		}
 	}
-	trimmed := strings.TrimSpace(newPrompt)
-	if trimmed == "" {
-		return 0
+	newPrompt = strings.TrimSpace(newPrompt)
+	if newPrompt == "" {
+		return 0, errors.New("the reply is blank")
 	}
-	prevPrompt, resumeHint, err := s.UpdateTaskPromptDirect(ctx, taskUUID, trimmed)
+	prevPrompt, resumeHint, err := s.UpdateTaskPromptDirect(ctx, taskUUID, newPrompt)
 	if err != nil {
-		slog.Warn("task-mode: update prompt", "task", pinnedTaskID, "err", err)
-		return 0
+		return 0, err
 	}
-	payload := store.NewPromptRoundEvent(threadID, round, prevPrompt, trimmed, resumeHint)
+	payload := store.NewPromptRoundEvent(threadID, round, prevPrompt, newPrompt, resumeHint)
 	if err := s.InsertEvent(ctx, taskUUID, store.EventTypePromptRound, payload); err != nil {
 		slog.Warn("task-mode: insert prompt_round event", "task", pinnedTaskID, "err", err)
 	}
-	return round
+	return round, nil
 }
 
 // buildTaskModeSystemPrompt renders the task-prompt refinement system prompt
@@ -357,6 +348,22 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	pinnedTaskID := existingSess.FocusedTask
+	if pinnedTaskID == "" {
+		pinnedTaskID = focusedTaskID
+	}
+	taskStore, _ := h.currentStore()
+	if pinnedTaskID != "" {
+		if taskStore == nil {
+			fail(w, r, failNoWorkspace, nil)
+			return
+		}
+		if reason := refusedPromptChange(r.Context(), taskStore, pinnedTaskID); reason != "" {
+			httpjson.Write(w, http.StatusConflict, map[string]any{"error": reason})
+			return
+		}
+	}
+
 	// Append user message to conversation store.
 	userMsg := agentsession.Message{
 		Role:        "user",
@@ -423,12 +430,6 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		prompt = "[Focused spec: " + req.FocusedSpec + "]\n\n" + prompt
 	}
 
-	// Determine the effective pinned task for this turn.
-	pinnedTaskID := existingSess.FocusedTask
-	if pinnedTaskID == "" {
-		pinnedTaskID = focusedTaskID
-	}
-
 	if pinnedTaskID != "" {
 		// Task-mode: inject the task-prompt refinement system prompt instead of
 		// the spec system prompt.
@@ -447,7 +448,6 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	s, _ := h.currentStore()
 	accepted = true
 	// The turn outlives the request, whose context ends with the response.
 	turnCtx := context.WithoutCancel(r.Context())
@@ -463,7 +463,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 			focusedTask:  focusedTaskID,
 			pinnedTask:   pinnedTaskID,
 			specsBefore:  specsBefore,
-			store:        s,
+			store:        taskStore,
 			threads:      threads,
 			workspaces:   h.currentWorkspaces(),
 			usageKey:     h.activeDataKey(),

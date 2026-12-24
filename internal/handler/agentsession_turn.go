@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
 	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
@@ -127,8 +128,9 @@ func (t agentTurn) saveSession(id string) {
 func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, raw []byte) {
 	text := agentsession.ExtractResultText(raw)
 	round := 0
+	var promptErr error
 	if t.pinnedTask != "" && text != "" {
-		round = applyTaskPromptRound(ctx, t.store, t.pinnedTask, t.threadID, text)
+		round, promptErr = applyTaskPromptRound(ctx, t.store, t.pinnedTask, t.threadID, text)
 	} else {
 		round = h.applySpecRound(ctx, t, raw, text)
 	}
@@ -144,8 +146,51 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, raw []byte) 
 		RawOutput:   string(raw),
 		PlanRound:   round,
 	})
+	if promptErr != nil {
+		slog.Warn("agent turn: the reply did not become the task's prompt", "task", t.pinnedTask, "err", promptErr)
+		t.append(agentsession.Message{
+			Role:        "system",
+			Content:     t.explainKeptPrompt(ctx),
+			Timestamp:   time.Now().UTC(),
+			FocusedTask: t.focusedTask,
+		})
+	}
 	t.threads.Touch(t.threadID)
 	h.maybeAutoTitleThread(ctx, t.threads, t.threadID, t.message)
+}
+
+// Reasons why a chat cannot change the prompt of its task.
+const (
+	promptTaskGone    = "The task of this chat no longer exists. Start a new chat to go on."
+	promptTaskStarted = "The prompt of this task can no longer be changed, because the task has already started. " +
+		"Create a new task to use another prompt."
+	promptNotSaved = "The task kept its old prompt, because the new one could not be saved. Send your message again."
+)
+
+// refusedPromptChange returns why the prompt of the task cannot be changed now,
+// or the empty string when it can.
+func refusedPromptChange(ctx context.Context, s *store.Store, taskID string) string {
+	id, err := uuid.Parse(taskID)
+	if err != nil {
+		return promptTaskGone
+	}
+	task, err := s.GetTask(ctx, id)
+	switch {
+	case err != nil:
+		return promptTaskGone
+	case task.Status != store.TaskStatusBacklog && task.Status != store.TaskStatusWaiting:
+		return promptTaskStarted
+	}
+	return ""
+}
+
+// explainKeptPrompt says why the task still has the prompt it had when the
+// message was sent.
+func (t agentTurn) explainKeptPrompt(ctx context.Context) string {
+	if reason := refusedPromptChange(ctx, t.store, t.pinnedTask); reason != "" {
+		return reason
+	}
+	return promptNotSaved
 }
 
 func (t agentTurn) append(m agentsession.Message) {
