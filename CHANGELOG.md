@@ -20,6 +20,10 @@ committed: the commit log already holds that.
   telemetry attribute values (GO-2026-6974), and excessive CPU use on
   international domain names (GO-2026-7051).
 
+- The console is built with updated frontend packages, DOMPurify, Mermaid and
+  markdown-it among them, which fix published vulnerabilities in what the
+  console renders and in the tools that build and test it.
+
 ### Changed
 
 - gRPC-Go v1.83.2, past GO-2026-6443 (GHSA-2v4p-qf9q-27wj), in which a gRPC
