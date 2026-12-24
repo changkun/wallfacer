@@ -1,18 +1,15 @@
 <script setup lang="ts">
-// Connector between the shared latere-ui AccountMenu and wallfacer's session +
-// prefs stores: feeds the principal in, wires switch-org / logout / login /
-// navigate back to the store and router, tracks the org being switched for the
-// per-row spinner, and hosts theme + language via the shared AccountPrefs in
-// the menu's #prefs slot. Same pattern as the other latere.ai products so the
-// chrome matches.
+// The account at the foot of the rail: the menu every latere.ai product has,
+// fed from this console's session. It offers the theme and not the language:
+// the console's text is not translated.
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
-import { AccountMenu, AccountPrefs, type LocaleOption, type AccountMenuItem, type Principal } from 'latere-ui';
+import { AccountMenu, type AccountMenuItem, type Principal } from 'latere-ui';
 
 import { useAuthStore } from '../stores/auth';
 import { accountRole } from './accountRole';
-import { usePrefsStore, type Locale } from '../stores/prefs';
+import { usePrefsStore } from '../stores/prefs';
 import { useSignIn } from './useSignIn';
 import DeviceSignInModal from './DeviceSignInModal.vue';
 
@@ -27,11 +24,8 @@ withDefaults(
 
 const auth = useAuthStore();
 
-// Derive the account role so the shared AccountMenu renders the role badge +
-// dropdown descriptor (as in lux). null in anonymous local-run mode.
-// wallfacer's /api/me carries no org-admin signal, so org users are left
-// roleless (the dropdown shows the org name, not a fabricated tier); the
-// platform_admin role and the no-org individual are unambiguous.
+// Users of an organization stay without a role: /api/me does not say which one
+// they have there, and the menu must not guess.
 const principal = computed<Principal | null>(() => {
   const m = auth.me;
   if (!m) return null;
@@ -40,19 +34,17 @@ const principal = computed<Principal | null>(() => {
 });
 const prefs = usePrefsStore();
 const router = useRouter();
-const { theme, locale } = storeToRefs(prefs);
+const { theme } = storeToRefs(prefs);
 const switching = ref<string | null>(null);
 
-// Sign-in is the shared flow in useSignIn: device code first, the browser
-// redirect to /login as the fallback, and the reason in the modal where the
-// server reports that redirect off.
 const signIn = useSignIn();
 const { modalOpen: signInModalOpen, modalProps: signInModalProps } = signIn;
 
-const localeOptions: LocaleOption[] = [
-  { code: 'en', label: 'EN', name: 'English' },
-  { code: 'zh', label: '中', name: '中文' },
-];
+const THEMES = [
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'auto', label: 'System' },
+] as const;
 
 function onSwitch(id: string) {
   // An org switch completes through /login, so it is not started where that
@@ -63,9 +55,6 @@ function onSwitch(id: string) {
   }
   switching.value = id;
   void auth.switchOrg(id);
-}
-function onSetLocale(code: string) {
-  prefs.setLocale(code as Locale);
 }
 </script>
 
@@ -82,13 +71,15 @@ function onSetLocale(code: string) {
     @navigate="(p: string) => router.push(p)"
   >
     <template #prefs>
-      <AccountPrefs
-        :theme="theme"
-        :locale="locale"
-        :locale-options="localeOptions"
-        @set-theme="prefs.setTheme"
-        @set-locale="onSetLocale"
-      />
+      <div class="account-theme">
+        <span>Theme</span>
+        <div class="seg compact" role="group" aria-label="Theme">
+          <button
+            v-for="o in THEMES" :key="o.id" type="button" class="seg-btn" :class="{ on: theme === o.id }"
+            :aria-pressed="theme === o.id" @click="prefs.setTheme(o.id)"
+          >{{ o.label }}</button>
+        </div>
+      </div>
     </template>
   </AccountMenu>
 
@@ -99,3 +90,14 @@ function onSetLocale(code: string) {
     @retry="signIn.start()"
   />
 </template>
+
+<style scoped>
+.account-theme {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  font-size: var(--fs-base);
+}
+</style>

@@ -72,6 +72,17 @@ describe('useDeviceSignIn', () => {
     d.reset();
   });
 
+  it('stays on the page and says so when latere.ai cannot be reached', async () => {
+    apiMock.mockRejectedValueOnce(new ApiError(502, null, 'bad gateway'));
+    const d = useDeviceSignIn();
+    const fallback = vi.fn();
+
+    await d.loginOrFallback(fallback);
+
+    expect(fallback).not.toHaveBeenCalled();
+    expect([d.status.value, d.error.value]).toEqual(['error', 'unreachable']);
+  });
+
   it('failRedirectUnavailable as the fallback ends in the error state with its reason', async () => {
     apiMock.mockRejectedValueOnce(new ApiError(503, null, 'unavailable'));
     const d = useDeviceSignIn();

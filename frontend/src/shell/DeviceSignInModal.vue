@@ -1,108 +1,52 @@
 <script setup lang="ts">
-// Presentational modal for the local-mode device-code sign-in. State and the
-// start/poll/cancel flow live in useDeviceSignIn, which each sign-in control
-// owns through useSignIn; this renders the user code, the verification link,
-// and the terminal states, and emits cancel / retry. Styling mirrors
-// ConfirmDialog.vue.
+// The sign-in with a code: the person enters it on latere.ai, and this dialog
+// waits for the answer.
 import { computed } from 'vue';
 import { useT } from '../i18n';
-import type { DeviceSignInStatus } from './useDeviceSignIn';
+import AppDialog from '../ui/AppDialog.vue';
+import type { DeviceSignInError, DeviceSignInStatus } from './useDeviceSignIn';
 
 const props = defineProps<{
   status: DeviceSignInStatus;
   userCode: string;
   verificationUri: string;
   verificationUriComplete: string;
-  error: string;
+  error: DeviceSignInError | '';
 }>();
-
-const emit = defineEmits<{ (e: 'cancel'): void; (e: 'retry'): void }>();
+const emit = defineEmits<{ cancel: []; retry: [] }>();
 
 const t = useT();
-
-const errorMessage = computed(() => {
-  switch (props.error) {
-    case 'denied':
-      return t.value('auth.device.error.denied');
-    case 'expired':
-      return t.value('auth.device.error.expired');
-    case 'redirect_unavailable':
-      return t.value('auth.redirect_unavailable');
-    default:
-      return t.value('auth.device.error.generic');
-  }
-});
+const REASONS = {
+  denied: 'auth.device.error.denied',
+  expired: 'auth.device.error.expired',
+  unreachable: 'auth.device.error.unreachable',
+  redirect_unavailable: 'auth.redirect_unavailable',
+  failed: 'auth.device.error.generic',
+} as const;
+const reason = computed(() => t.value(REASONS[props.error || 'failed']));
 </script>
 
 <template>
-  <Teleport to="body">
-    <div
-      class="modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4"
-      style="z-index: 60;"
-      tabindex="-1"
-      @click.self="emit('cancel')"
-      @keydown.esc="emit('cancel')"
-    >
-      <div class="dialog device" role="dialog" aria-modal="true">
-        <div class="dialog-head">
-          <div class="dialog-head__main">
-            <h3 class="dialog-title device-title">{{ t('auth.device.title') }}</h3>
-          </div>
-        </div>
-
-        <template v-if="status === 'pending' || status === 'starting'">
-          <div class="dialog-body">
-            <p class="device-step">{{ t('auth.device.step') }}</p>
-            <div class="device-code" aria-label="verification code">{{ userCode }}</div>
-            <a
-              class="link device-open"
-              :href="verificationUriComplete || verificationUri"
-              target="_blank"
-              rel="noopener"
-            >{{ t('auth.device.open') }}</a>
-            <p class="device-waiting muted">{{ t('auth.device.waiting') }}</p>
-          </div>
-          <div class="dialog-foot device-actions">
-            <button type="button" class="btn ghost device-btn device-btn--ghost" @click="emit('cancel')">
-              {{ t('auth.device.cancel') }}
-            </button>
-          </div>
-        </template>
-
-        <template v-else-if="status === 'done'">
-          <div class="dialog-body">
-            <p class="device-success">{{ t('auth.device.success') }}</p>
-          </div>
-        </template>
-
-        <template v-else-if="status === 'error'">
-          <div class="dialog-body">
-            <p class="device-error">{{ errorMessage }}</p>
-          </div>
-          <div class="dialog-foot device-actions">
-            <button type="button" class="btn ghost device-btn device-btn--ghost" @click="emit('cancel')">
-              {{ t('auth.device.close') }}
-            </button>
-            <button type="button" class="btn device-btn device-btn--primary" @click="emit('retry')">
-              {{ t('auth.device.retry') }}
-            </button>
-          </div>
-        </template>
-      </div>
-    </div>
-  </Teleport>
+  <AppDialog open :title="t('auth.device.title')" @close="emit('cancel')">
+    <p v-if="status === 'done'" class="device-text">{{ t('auth.device.success') }}</p>
+    <p v-else-if="status === 'error'" class="device-text device-error" role="alert">{{ reason }}</p>
+    <template v-else>
+      <p class="device-text">{{ t('auth.device.step') }}</p>
+      <div class="device-code">{{ userCode }}</div>
+      <a class="btn" :href="verificationUriComplete || verificationUri" target="_blank" rel="noopener">{{ t('auth.device.open') }}</a>
+      <p class="device-waiting" role="status">{{ t('auth.device.waiting') }}</p>
+    </template>
+    <template v-if="status !== 'done'" #foot>
+      <button type="button" class="btn ghost" @click="emit('cancel')">{{ t(status === 'error' ? 'auth.device.close' : 'auth.device.cancel') }}</button>
+      <button v-if="status === 'error'" type="button" class="btn" @click="emit('retry')">{{ t('auth.device.retry') }}</button>
+    </template>
+  </AppDialog>
 </template>
 
 <style scoped>
-/* Device sign-in is the 440px dialog: the one-time code sits in a sunk mono
-   block the user can select in one gesture. */
-.device-step,
-.device-success,
-.device-error {
+.device-text {
   margin: 0;
-  font-size: var(--fs-md);
   line-height: 1.5;
-  color: var(--ink);
 }
 .device-error {
   color: var(--err);
@@ -113,18 +57,15 @@ const errorMessage = computed(() => {
   font: 700 26px / 1 var(--font-mono);
   letter-spacing: 0.12em;
   text-align: center;
-  color: var(--ink);
   background: var(--bg-sunk);
   border: 1px solid var(--rule);
   border-radius: var(--r-lg);
+  /* One press selects the whole code. */
   user-select: all;
-}
-.device-open {
-  display: inline-block;
-  font-size: var(--fs-base);
 }
 .device-waiting {
   margin: 10px 0 0;
-  font-size: var(--fs-10);
+  font-size: 12px;
+  color: var(--ink-3);
 }
 </style>

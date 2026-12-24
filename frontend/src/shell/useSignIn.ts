@@ -1,18 +1,7 @@
-// The one way the SPA starts a latere.ai sign-in, shared by every "Sign in"
-// control (the account menu, the GitHub settings tab) so they cannot diverge.
-// It composes the device-code flow (useDeviceSignIn) with the session store
-// and the server's redirect flag:
-//
-//   - start() begins the RFC 8628 device-code flow. Where device sign-in is
-//     not wired (cloud deployments answer 503) it falls back to the session
-//     store's browser redirect to /login, unless the server reports that
-//     redirect off, in which case the modal shows the reason.
-//   - A completed flow refreshes the principal, so every view bound to the
-//     session store re-renders as signed in, then clears the modal.
-//
-// Each caller owns one flow and renders DeviceSignInModal from modalOpen and
-// modalProps. The server keeps at most one device flow, so starting a second
-// one cancels the first.
+// The one way to sign in, for every control that offers it: with a code where
+// the server supports that, else by a redirect to latere.ai. Where neither
+// works, the dialog says why. The server keeps one sign-in at a time, so
+// starting a second one ends the first.
 import { computed, watch } from 'vue';
 
 import { useAuthStore } from '../stores/auth';

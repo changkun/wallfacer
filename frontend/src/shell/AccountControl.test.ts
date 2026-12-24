@@ -41,7 +41,6 @@ vi.mock('latere-ui', async () => {
           ]);
       },
     }),
-    AccountPrefs: defineComponent({ render: () => null }),
   };
 });
 
@@ -49,6 +48,7 @@ import { ApiError } from '../api/client';
 import type { ServerConfig } from '../api/types';
 import { en } from '../i18n/en';
 import { useTaskStore } from '../stores/tasks';
+import { control } from '../../tests/page';
 import AccountControl from './AccountControl.vue';
 
 const startBody = {
@@ -96,7 +96,6 @@ beforeEach(() => {
 afterEach(() => {
   app?.unmount();
   host?.remove();
-  document.querySelectorAll('.modal-overlay').forEach((n) => n.remove());
 });
 
 describe('AccountControl', () => {
@@ -132,7 +131,7 @@ describe('AccountControl', () => {
     expect(document.body.querySelector('.device-code')?.textContent).toContain('ABCD-1234');
     // Unmounting does not stop the poll timer; cancel the flow to clear it.
     apiMock.mockResolvedValueOnce(null);
-    (document.body.querySelector('.device-btn--ghost') as HTMLElement).click();
+    control('Cancel').click();
     await settle();
   });
 

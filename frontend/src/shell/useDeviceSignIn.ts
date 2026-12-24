@@ -1,10 +1,6 @@
-// Drives the local-mode RFC 8628 device-code sign-in: start the flow, poll
-// until the user approves on auth.latere.ai, and expose reactive state for the
-// modal. On a 503 (device sign-in not wired, e.g. a cloud deployment) `start`
-// reports "not started" so the caller falls back to the browser /login
-// redirect. Sign-in controls reach it through useSignIn, which adds that
-// fallback and the session refresh. Mirrors the start/poll/cancel shape of the
-// provider OAuth flow in SettingsTabSandbox.vue.
+// The sign-in with a code (RFC 8628): asks the server for one, then for the
+// answer until the person has confirmed it on latere.ai. useSignIn adds what
+// happens after it and where there is no such sign-in.
 import { ref } from 'vue';
 
 import { api, ApiError } from '../api/client';
@@ -13,6 +9,9 @@ import type { DeviceStartResponse, DevicePollResponse } from '../api/types';
 // idle: nothing in flight. starting: /start in flight. pending: waiting for the
 // user to approve. done: signed in. error: denied/expired/failed.
 export type DeviceSignInStatus = 'idle' | 'starting' | 'pending' | 'done' | 'error';
+
+/** Why the sign-in ended without an account. */
+export type DeviceSignInError = 'denied' | 'expired' | 'failed' | 'unreachable' | 'redirect_unavailable';
 
 // pollIntervalMs is the cadence for the local /poll endpoint (cheap, same
 // origin); the backend owns the slower upstream device-token polling.
@@ -23,9 +22,7 @@ export function useDeviceSignIn() {
   const userCode = ref('');
   const verificationUri = ref('');
   const verificationUriComplete = ref('');
-  // error holds the terminal reason ('denied' | 'expired' | 'failed' |
-  // 'redirect_unavailable') for the modal to localize; empty otherwise.
-  const error = ref('');
+  const error = ref<DeviceSignInError | ''>('');
 
   let poller: number | undefined;
 
@@ -128,16 +125,15 @@ export function useDeviceSignIn() {
     status.value = 'error';
   }
 
-  // loginOrFallback starts the device flow, or invokes fallback (the browser
-  // /login redirect) when device sign-in is unavailable or fails to start.
+  // Only a server without this kind of sign-in sends the person elsewhere. Any
+  // other failure is said here, on the page they are on.
   async function loginOrFallback(fallback: () => void): Promise<void> {
-    let started = false;
     try {
-      started = await start();
+      if (!(await start())) fallback();
     } catch {
-      started = false;
+      error.value = 'unreachable';
+      status.value = 'error';
     }
-    if (!started) fallback();
   }
 
   return {

@@ -5,8 +5,9 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { nextTick, h, createApp, type App } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import DeviceSignInModal from './DeviceSignInModal.vue';
-import type { DeviceSignInStatus } from './useDeviceSignIn';
+import type { DeviceSignInError, DeviceSignInStatus } from './useDeviceSignIn';
 import { en } from '../i18n/en';
+import { control } from '../../tests/page';
 
 let app: App | null = null;
 let host: HTMLElement;
@@ -16,7 +17,7 @@ function mount(props: {
   userCode?: string;
   verificationUri?: string;
   verificationUriComplete?: string;
-  error?: string;
+  error?: DeviceSignInError;
 }) {
   host = document.createElement('div');
   document.body.appendChild(host);
@@ -45,7 +46,6 @@ beforeEach(() => {
 afterEach(() => {
   app?.unmount();
   host?.remove();
-  document.querySelectorAll('.modal-overlay').forEach((n) => n.remove());
 });
 
 describe('DeviceSignInModal', () => {
@@ -59,7 +59,7 @@ describe('DeviceSignInModal', () => {
     await nextTick();
     const code = document.body.querySelector('.device-code') as HTMLElement;
     expect(code.textContent).toContain('ABCD-1234');
-    const link = document.body.querySelector('.device-open') as HTMLAnchorElement;
+    const link = document.body.querySelector('.dialog-body a') as HTMLAnchorElement;
     expect(link.getAttribute('href')).toBe('https://auth.latere.ai/device?user_code=ABCD-1234');
   });
 
@@ -69,9 +69,7 @@ describe('DeviceSignInModal', () => {
     const err = document.body.querySelector('.device-error') as HTMLElement;
     expect(err.textContent).toContain('expired');
 
-    const buttons = document.body.querySelectorAll('.device-btn');
-    // Last button is "Try again".
-    (buttons[buttons.length - 1] as HTMLElement).click();
+    control('Try again').click();
     await nextTick();
     expect(events.retry).toBe(1);
   });
@@ -86,7 +84,7 @@ describe('DeviceSignInModal', () => {
   it('emits cancel from the pending cancel button', async () => {
     const { events } = mount({ status: 'pending', userCode: 'X-1' });
     await nextTick();
-    (document.body.querySelector('.device-btn--ghost') as HTMLElement).click();
+    control('Cancel').click();
     await nextTick();
     expect(events.cancel).toBe(1);
   });
