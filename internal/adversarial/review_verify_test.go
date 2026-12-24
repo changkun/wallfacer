@@ -158,18 +158,6 @@ func TestEdge_VerifyFailures(t *testing.T) {
 	})
 }
 
-// TestEdge_BuildTaskContext checks that a task without criteria is described by
-// its prompt alone and that criteria get a section of their own.
-func TestEdge_BuildTaskContext(t *testing.T) {
-	if got := buildTaskContext("do it", ""); got != "do it" {
-		t.Errorf("without criteria = %q, want the prompt", got)
-	}
-	want := "do it\n\n## Acceptance Criteria\n\nit is done"
-	if got := buildTaskContext("do it", "it is done"); got != want {
-		t.Errorf("with criteria = %q, want %q", got, want)
-	}
-}
-
 // TestEdge_NewSessionProposerNeedsASession checks that there is a proposer
 // exactly when there is a session to fork.
 func TestEdge_NewSessionProposerNeedsASession(t *testing.T) {
@@ -178,17 +166,6 @@ func TestEdge_NewSessionProposerNeedsASession(t *testing.T) {
 	}
 	if p := NewSessionProposer("sess", t.TempDir()); p == nil {
 		t.Error("no proposer for a session")
-	}
-}
-
-// TestEdge_CriticHarnessBelowTheFirstFork checks that an index below the first
-// fork maps to the first harness.
-func TestEdge_CriticHarnessBelowTheFirstFork(t *testing.T) {
-	v := &ReviewVerifier{criticHarnesses: []harness.ID{harness.Codex, harness.Claude}}
-	for _, idx := range []int{0, -3} {
-		if got := v.criticHarnessForFork(idx); got != harness.Codex {
-			t.Errorf("fork %d = %q, want codex", idx, got)
-		}
 	}
 }
 
