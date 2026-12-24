@@ -62,6 +62,9 @@ type goType struct {
 	doc  *ast.CommentGroup
 	file *ast.File
 	enum []string // values of the type's string constants
+	// computed is set when a constant's value is not a string written in place,
+	// so that enum may not hold all values.
+	computed bool
 }
 
 type generator struct {
@@ -183,15 +186,19 @@ func (g *generator) collectConst(pkg string, tok token.Token, spec *ast.ValueSpe
 	if tok != token.CONST || !ok {
 		return
 	}
+	t := g.at(pkg, typ.Name)
 	for _, v := range spec.Values {
 		lit, ok := v.(*ast.BasicLit)
 		if !ok || lit.Kind != token.STRING {
+			t.computed = true
 			continue
 		}
-		if s, err := strconv.Unquote(lit.Value); err == nil {
-			t := g.at(pkg, typ.Name)
-			t.enum = append(t.enum, s)
+		s, err := strconv.Unquote(lit.Value)
+		if err != nil {
+			t.computed = true
+			continue
 		}
+		t.enum = append(t.enum, s)
 	}
 }
 
@@ -214,6 +221,9 @@ func (g *generator) declare(t *goType) string {
 	doc := comment(t.doc.Text(), "")
 	if st, ok := t.spec.Type.(*ast.StructType); ok {
 		return doc + "export interface " + t.ts + " " + g.object(t, st, "") + "\n"
+	}
+	if len(t.enum) > 0 && t.computed {
+		g.fail("%s.%s: a constant's value is computed; write it as a string, or the union would miss it", t.pkg, t.name)
 	}
 	if len(t.enum) > 0 {
 		values := slices.Compact(slices.Sorted(slices.Values(t.enum)))

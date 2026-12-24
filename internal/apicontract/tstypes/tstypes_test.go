@@ -114,6 +114,8 @@ func TestGenerateReportsWhatItCannotTranslate(t *testing.T) {
 	_, err := Generate(tree(t, map[string]string{
 		"a/a.go": "package a\n\n//ts:export\ntype Thing struct {\n\tC chan int `json:\"c\"`\n\tNoTag int\n}\n",
 		"b/b.go": "package b\n\n//ts:export\ntype Thing struct{}\n",
+		"c/c.go": "package c\n\n//ts:export\ntype Mode string\n\nconst (\n\tA Mode = \"a\"\n\tB Mode = \"b\" + suffix\n)\n",
+		"d/d.go": "package d\n\n//ts:export\ntype Wrap struct {\n\t*Unknown\n}\n",
 	}))
 	if err == nil {
 		t.Fatal("no error")
@@ -122,9 +124,70 @@ func TestGenerateReportsWhatItCannotTranslate(t *testing.T) {
 		"internal/a.Thing: no TypeScript form for *ast.ChanType",
 		"internal/a.Thing: field NoTag has no json name",
 		"Thing: the name Thing is taken",
+		"internal/c.Mode: a constant's value is computed",
+		"internal/d.Wrap: cannot embed *Unknown",
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error does not mention %q:\n%v", want, err)
 		}
+	}
+}
+
+// What JSON does with a value decides its form, not the Go syntax of the type.
+func TestGenerateForms(t *testing.T) {
+	root := tree(t, map[string]string{
+		"a/a.go": `package a
+
+import (
+	"encoding/json/jsontext"
+	h "latere.ai/x/wallfacer/internal/b"
+)
+
+// It's a set
+// of forms. */
+//
+//ts:export Forms
+type forms struct {
+	Raw    jsontext.Value          ` + "`json:\"raw,omitzero\"`" + `
+	Bytes  []byte                  ` + "`json:\"bytes,omitempty\"`" + `
+	Nested struct {
+		N int ` + "`json:\"n\"`" + `
+	} ` + "`json:\"nested\"`" + `
+	Lists  [][]string              ` + "`json:\"lists,omitempty\"`" + `
+	Fixed  [2]h.Kind               ` + "`json:\"fixed\"`" + `
+	Any    interface{}             ` + "`json:\"any\"`" + `
+	h.Base
+}
+`,
+		"b/b.go":          "package b\n\ntype (\n\tKind string\n\tBase struct {\n\t\tPath string `json:\"path\"`\n\t}\n)\n\nconst K Kind = \"it's\"\n",
+		"a/testdata/x.go": "package broken {",
+	})
+	got, err := Generate(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"/**\n * It's a set\n * of forms. * /\n */\nexport interface Forms {",
+		"  raw?: unknown;\n",
+		"  bytes?: string;\n",
+		"  nested: {\n    n: number;\n  };\n",
+		"  lists?: (string[] | null)[];\n",
+		"  fixed: Kind[];\n",
+		"  any: unknown;\n",
+		"  path: string;\n",
+		`export type Kind = 'it\'s';`,
+	} {
+		if !strings.Contains(string(got), want) {
+			t.Errorf("missing %q in\n%s", want, got)
+		}
+	}
+}
+
+func TestGenerateNeedsReadableGo(t *testing.T) {
+	if _, err := Generate(tree(t, map[string]string{"a/a.go": "package {"})); err == nil {
+		t.Error("a file that is no Go was accepted")
+	}
+	if _, err := Generate(filepath.Join(t.TempDir(), "missing")); err == nil {
+		t.Error("a missing tree was accepted")
 	}
 }
