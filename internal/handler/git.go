@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"fmt"
@@ -685,13 +686,14 @@ func (h *Handler) switchBranch(w http.ResponseWriter, r *http.Request, f failure
 // OpenFolder opens a workspace directory in the OS file manager (Finder on macOS, xdg-open on Linux).
 func (h *Handler) OpenFolder(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
-		Path string `json:"path"`
+		Workspace string `json:"workspace"`
+		Path      string `json:"path"` // the older name of workspace
 	}](w, r)
 	if !ok {
 		return
 	}
-
-	if !h.isAllowedWorkspace(r.Context(), req.Path) {
+	folder := cmp.Or(req.Workspace, req.Path)
+	if !h.isAllowedWorkspace(r.Context(), folder) {
 		fail(w, r, failGitFolder, nil)
 		return
 	}
@@ -699,11 +701,11 @@ func (h *Handler) OpenFolder(w http.ResponseWriter, r *http.Request) {
 	var cmd *cmdexec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
-		cmd = cmdexec.New("open", req.Path).WithContext(r.Context())
+		cmd = cmdexec.New("open", folder).WithContext(r.Context())
 	case "windows":
-		cmd = cmdexec.New("explorer", req.Path).WithContext(r.Context())
+		cmd = cmdexec.New("explorer", folder).WithContext(r.Context())
 	default:
-		cmd = cmdexec.New("xdg-open", req.Path).WithContext(r.Context())
+		cmd = cmdexec.New("xdg-open", folder).WithContext(r.Context())
 	}
 
 	if err := cmd.Run(); err != nil {
