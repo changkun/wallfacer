@@ -309,7 +309,7 @@ func TestCommand_RunDocs(t *testing.T) {
 		{"/api/docs-asset/guide/a.svg", "image/svg+xml", "picture", 200},
 		{"/api/docs-asset/guide/a.webp", "image/webp", "picture", 200},
 		{"/api/docs-asset/guide/a.gif", "image/gif", "picture", 200},
-		{"/api/docs-asset/guide/one.md", "", "", 400},
+		{"/api/docs-asset/guide/one.md", "", "", 404},
 		{"/api/docs-asset/guide/gone.png", "", "", 404},
 	} {
 		resp, body := s.do(t, http.MethodGet, tt.path, "")

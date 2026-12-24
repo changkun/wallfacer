@@ -313,13 +313,13 @@ func TestBuildMux_DocsAsset(t *testing.T) {
 
 	// Non-image extensions (e.g. markdown) are rejected, so the route cannot
 	// be used to read arbitrary embedded docs.
-	if rr := get("guide/board.md"); rr.Code != http.StatusBadRequest {
-		t.Fatalf("markdown via asset route: status %d, want 400", rr.Code)
+	if rr := get("guide/board.md"); rr.Code != http.StatusNotFound {
+		t.Fatalf("markdown via asset route: status %d, want 404", rr.Code)
 	}
 	// Path traversal is rejected (%2F keeps the ".." in the captured value
 	// instead of being cleaned away by the router).
-	if rr := get("..%2F..%2Fetc%2Fpasswd.png"); rr.Code != http.StatusBadRequest {
-		t.Fatalf("traversal: status %d, want 400", rr.Code)
+	if rr := get("..%2F..%2Fetc%2Fpasswd.png"); rr.Code != http.StatusNotFound {
+		t.Fatalf("traversal: status %d, want 404", rr.Code)
 	}
 	// Missing image is a 404.
 	if rr := get("guide/images/missing.png"); rr.Code != http.StatusNotFound {

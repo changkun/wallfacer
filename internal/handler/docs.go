@@ -4,13 +4,22 @@
 package handler
 
 import (
+	"fmt"
 	"io/fs"
 	"net/http"
+	"path"
 	"strings"
 
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/logger"
+)
+
+var (
+	failDocNotFound = newFailure(http.StatusNotFound, "doc_not_found",
+		"The documentation has no such page.")
+	failDocAssetNotFound = newFailure(http.StatusNotFound, "doc_asset_not_found",
+		"The documentation has no such picture.")
 )
 
 // Docs serves the documentation that ships in the binary: the pages, their
@@ -158,18 +167,14 @@ func readingOrder(index string) []orderedPage {
 
 // GetDoc serves the Markdown of one page.
 func (d *Docs) GetDoc(w http.ResponseWriter, r *http.Request) {
-	slug := r.PathValue("slug")
-	if strings.Contains(slug, "..") {
-		http.Error(w, "invalid path", http.StatusBadRequest)
-		return
-	}
-	data, err := fs.ReadFile(d.files, "docs/"+slug+".md")
+	// An fs.FS refuses a path with "..", so nothing outside docs/ is read.
+	page, err := fs.ReadFile(d.files, "docs/"+r.PathValue("slug")+".md")
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		fail(w, r, failDocNotFound, err)
 		return
 	}
 	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
-	if _, err := w.Write(data); err != nil {
+	if _, err := w.Write(page); err != nil {
 		logger.Handler.Debug("docs content response write failed", "error", err)
 	}
 }
@@ -177,45 +182,30 @@ func (d *Docs) GetDoc(w http.ResponseWriter, r *http.Request) {
 // ServeDocAsset serves a picture that a page refers to. The console turns the
 // relative address in the page into /api/docs-asset/<category>/<path>.
 func (d *Docs) ServeDocAsset(w http.ResponseWriter, r *http.Request) {
-	path := r.PathValue("path")
-	if strings.Contains(path, "..") {
-		http.Error(w, "invalid path", http.StatusBadRequest)
+	name := r.PathValue("path")
+	contentType, ok := pictureTypes[path.Ext(name)]
+	if !ok {
+		fail(w, r, failDocAssetNotFound, fmt.Errorf("%q does not end like a picture", name))
 		return
 	}
-	contentType := docAssetContentType(path)
-	if contentType == "" {
-		http.Error(w, "unsupported asset type", http.StatusBadRequest)
-		return
-	}
-	data, err := fs.ReadFile(d.files, "docs/"+path)
+	picture, err := fs.ReadFile(d.files, "docs/"+name)
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		fail(w, r, failDocAssetNotFound, err)
 		return
 	}
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "public, max-age=3600")
-	if _, err := w.Write(data); err != nil {
+	if _, err := w.Write(picture); err != nil {
 		logger.Handler.Debug("docs asset response write failed", "error", err)
 	}
 }
 
-// docAssetContentType maps a docs asset path to its image content type, or ""
-// if the extension is not an embeddable doc image. The whitelist doubles as an
-// access guard: only image files under docs/ are reachable via the asset route,
-// never markdown or other embedded content.
-func docAssetContentType(p string) string {
-	switch {
-	case strings.HasSuffix(p, ".png"):
-		return "image/png"
-	case strings.HasSuffix(p, ".jpg"), strings.HasSuffix(p, ".jpeg"):
-		return "image/jpeg"
-	case strings.HasSuffix(p, ".svg"):
-		return "image/svg+xml"
-	case strings.HasSuffix(p, ".webp"):
-		return "image/webp"
-	case strings.HasSuffix(p, ".gif"):
-		return "image/gif"
-	default:
-		return ""
-	}
+// pictureTypes are the files that ServeDocAsset serves, by extension.
+var pictureTypes = map[string]string{
+	".png":  "image/png",
+	".jpg":  "image/jpeg",
+	".jpeg": "image/jpeg",
+	".svg":  "image/svg+xml",
+	".webp": "image/webp",
+	".gif":  "image/gif",
 }
