@@ -5,7 +5,19 @@ package coordinator
 
 import (
 	"strings"
+
+	"latere.ai/x/pkg/cmdexec"
 )
+
+// RepoKey returns the key of the repository that folder is checked out from,
+// in the form of NormalizeRemoteURL. It is "" for a folder with no origin.
+func RepoKey(folder string) string {
+	origin, err := cmdexec.Git(folder, "remote", "get-url", "origin").Output()
+	if err != nil {
+		return ""
+	}
+	return NormalizeRemoteURL(origin)
+}
 
 // NormalizeRemoteURL canonicalizes a git remote URL into the cross-machine
 // workspace join key. Two teammates cloning the same repo over different
