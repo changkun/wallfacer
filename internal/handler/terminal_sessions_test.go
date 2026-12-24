@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/json/v2"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -132,6 +133,37 @@ func TestTerminalSession_AnotherShellTakesOver(t *testing.T) {
 			c.leave(t)
 		})
 	}
+}
+
+// The neighbour takes over, and the client learns which one it is before it
+// gets any output of it.
+func TestTerminalSession_NeighbourTakesOver(t *testing.T) {
+	a := newAPI(t, t.TempDir())
+	c := openTerminal(t, a)
+	ids := []string{c.next(t, "sessions").Sessions[0].ID}
+	for range 3 {
+		c.send(t, map[string]any{"type": "create_session"})
+		ids = append(ids, c.next(t, "session_created").Session)
+		c.next(t, "sessions")
+	}
+	c.send(t, map[string]any{"type": "switch_session", "session": ids[2]})
+	c.next(t, "sessions")
+
+	c.run(t, "exit")
+	c.next(t, "session_exited")
+	var got []string
+	for _, s := range c.next(t, "sessions").Sessions {
+		got = append(got, s.ID)
+		if s.Active != (s.ID == ids[1]) {
+			t.Errorf("session %s active = %v, want only the one opened before the ended one", s.ID, s.Active)
+		}
+	}
+	if want := []string{ids[0], ids[1], ids[3]}; !slices.Equal(got, want) {
+		t.Errorf("sessions = %v, want %v", got, want)
+	}
+	c.send(t, map[string]any{"type": "close_session", "session": ids[0]})
+	c.send(t, map[string]any{"type": "close_session", "session": ids[3]})
+	c.leave(t)
 }
 
 // Messages that make no sense are passed over and the shell goes on.

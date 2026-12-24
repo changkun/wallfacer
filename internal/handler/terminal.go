@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -49,6 +50,7 @@ type terminalSession struct {
 type sessionRegistry struct {
 	mu       sync.Mutex
 	sessions map[string]*terminalSession
+	order    []string        // the sessions as they were opened
 	active   string          // ID of the currently active session
 	switchCh chan struct{}   // signaled when active session changes
 	connCtx  context.Context // connection-level context
@@ -102,6 +104,7 @@ func (r *sessionRegistry) create(connCtx context.Context, shell, cwd string, col
 
 	r.mu.Lock()
 	r.sessions[id] = sess
+	r.order = append(r.order, id)
 	r.active = id
 	r.mu.Unlock()
 
@@ -140,46 +143,54 @@ func (r *sessionRegistry) monitorSession(sess *terminalSession, connCancel conte
 	r.handleSessionExit(sess.id, connCancel, conn)
 }
 
-// handleSessionExit removes an exited session and manages the active session fallback.
-// It sends a session_exited message to the client. If the exited session was active
-// and other sessions remain, it switches to one of them. If no sessions remain,
-// it cancels the connection context to close the WebSocket.
-func (r *sessionRegistry) handleSessionExit(id string, connCancel context.CancelFunc, conn *websocket.Conn) {
+// take removes a session. When it was the active one, next is the session to
+// show in its place: the one opened before it, else the one after. left counts
+// the sessions that remain. The caller cleans up the session.
+func (r *sessionRegistry) take(id string) (sess *terminalSession, next string, left int) {
 	r.mu.Lock()
+	defer r.mu.Unlock()
 	sess, ok := r.sessions[id]
 	if !ok {
-		r.mu.Unlock()
-		return
+		return nil, "", len(r.sessions)
 	}
+	at := slices.Index(r.order, id)
+	r.order = slices.Delete(r.order, at, at+1)
 	delete(r.sessions, id)
-	wasActive := r.active == id
-	if wasActive {
+	if r.active == id {
 		r.active = ""
-	}
-
-	// Find a fallback session if the active one exited.
-	var fallbackID string
-	if wasActive {
-		for fid := range r.sessions {
-			fallbackID = fid
-			break
+		if len(r.order) > 0 {
+			next = r.order[max(at-1, 0)]
 		}
 	}
-	remaining := len(r.sessions)
-	r.mu.Unlock()
+	return sess, next, len(r.sessions)
+}
 
+// showNext tells the client which sessions are left. It names the one that
+// takes over before that one's output is relayed, so the client never draws
+// the output under another tab.
+func (r *sessionRegistry) showNext(conn *websocket.Conn, next string) {
+	r.sendSessionsList(conn, next)
+	if next != "" {
+		r.switchTo(next)
+	}
+}
+
+// handleSessionExit removes a session whose shell has ended. With the last one
+// the connection ends too.
+func (r *sessionRegistry) handleSessionExit(id string, connCancel context.CancelFunc, conn *websocket.Conn) {
+	sess, next, left := r.take(id)
+	if sess == nil {
+		return
+	}
 	sess.cleanup()
 
-	// Notify the client.
-	msg := `{"type":"session_exited","session":"` + id + `"}`
-	_ = conn.Write(r.connCtx, websocket.MessageText, []byte(msg))
-
-	if wasActive && remaining > 0 {
-		r.switchTo(fallbackID)
-	} else if remaining == 0 {
+	_ = conn.Write(r.connCtx, websocket.MessageText, []byte(`{"type":"session_exited","session":"`+id+`"}`))
+	if left == 0 {
 		connCancel()
 		_ = conn.Close(websocket.StatusNormalClosure, "shell exited")
+		return
 	}
+	r.showNext(conn, next)
 }
 
 // get retrieves a session by ID.
@@ -190,21 +201,13 @@ func (r *sessionRegistry) get(id string) (*terminalSession, bool) {
 	return sess, ok
 }
 
-// remove cleans up a session and removes it from the registry.
-func (r *sessionRegistry) remove(id string) {
-	r.mu.Lock()
-	sess, ok := r.sessions[id]
-	if !ok {
-		r.mu.Unlock()
-		return
+// remove closes a session and says what takes its place; see take.
+func (r *sessionRegistry) remove(id string) (next string, left int) {
+	sess, next, left := r.take(id)
+	if sess != nil {
+		sess.cleanup()
 	}
-	delete(r.sessions, id)
-	if r.active == id {
-		r.active = ""
-	}
-	r.mu.Unlock()
-
-	sess.cleanup()
+	return next, left
 }
 
 // closeAll cleans up all sessions.
@@ -215,6 +218,7 @@ func (r *sessionRegistry) closeAll() {
 		all = append(all, s)
 	}
 	r.sessions = make(map[string]*terminalSession)
+	r.order = nil
 	r.active = ""
 	r.mu.Unlock()
 
@@ -345,7 +349,7 @@ func (h *Handler) HandleTerminalWS(w http.ResponseWriter, r *http.Request) {
 	go registry.monitorSession(sess, connCancel, conn)
 
 	// Send initial sessions list to the client.
-	registry.sendSessionsList(conn)
+	registry.sendSessionsList(conn, "")
 
 	var wg sync.WaitGroup
 	wg.Add(2)
@@ -445,43 +449,27 @@ func (h *Handler) HandleTerminalWS(w http.ResponseWriter, r *http.Request) {
 				newSess, _ := registry.get(newID)
 				go registry.monitorSession(newSess, connCancel, conn)
 				_ = conn.Write(connCtx, websocket.MessageText, []byte(`{"type":"session_created","session":"`+newID+`"}`))
-				registry.sendSessionsList(conn)
+				registry.sendSessionsList(conn, "")
 			case "switch_session":
 				if !registry.switchTo(msg.Session) {
 					_ = conn.Write(connCtx, websocket.MessageText, []byte(`{"type":"error","data":"session not found: `+msg.Session+`"}`))
 					continue
 				}
 				_ = conn.Write(connCtx, websocket.MessageText, []byte(`{"type":"session_switched","session":"`+msg.Session+`"}`))
-				registry.sendSessionsList(conn)
+				registry.sendSessionsList(conn, "")
 			case "close_session":
 				if _, ok := registry.get(msg.Session); !ok {
 					_ = conn.Write(connCtx, websocket.MessageText, []byte(`{"type":"error","data":"session not found: `+msg.Session+`"}`))
 					continue
 				}
-				registry.remove(msg.Session)
+				next, left := registry.remove(msg.Session)
 				_ = conn.Write(connCtx, websocket.MessageText, []byte(`{"type":"session_closed","session":"`+msg.Session+`"}`))
-
-				// If the closed session was active, pick a fallback.
-				if _, ok := registry.activeSession(); !ok {
-					// No active session — try to find one.
-					registry.mu.Lock()
-					var fallback string
-					for fid := range registry.sessions {
-						fallback = fid
-						break
-					}
-					remaining := len(registry.sessions)
-					registry.mu.Unlock()
-
-					if remaining > 0 {
-						registry.switchTo(fallback)
-					} else {
-						connCancel()
-						_ = conn.Close(websocket.StatusNormalClosure, "all sessions closed")
-						return
-					}
+				if left == 0 {
+					connCancel()
+					_ = conn.Close(websocket.StatusNormalClosure, "all sessions closed")
+					return
 				}
-				registry.sendSessionsList(conn)
+				registry.showNext(conn, next)
 			}
 		}
 	}()
@@ -505,12 +493,16 @@ type sessionInfo struct {
 	Active bool   `json:"active"`
 }
 
-// sendSessionsList sends the current sessions list to the client.
-func (r *sessionRegistry) sendSessionsList(conn *websocket.Conn) {
+// sendSessionsList sends the sessions in the order they were opened, with
+// active as the one in front; empty means the present one.
+func (r *sessionRegistry) sendSessionsList(conn *websocket.Conn, active string) {
 	r.mu.Lock()
-	infos := make([]sessionInfo, 0, len(r.sessions))
-	for id := range r.sessions {
-		infos = append(infos, sessionInfo{ID: id, Active: id == r.active})
+	if active == "" {
+		active = r.active
+	}
+	infos := make([]sessionInfo, 0, len(r.order))
+	for _, id := range r.order {
+		infos = append(infos, sessionInfo{ID: id, Active: id == active})
 	}
 	r.mu.Unlock()
 

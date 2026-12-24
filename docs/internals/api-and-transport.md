@@ -365,8 +365,8 @@ The feature is gated on `WALLFACER_TERMINAL_ENABLED` (default `true`; set to `fa
 |------|--------|-------------|
 | `input` | `data` (base64) | Terminal input bytes |
 | `resize` | `cols`, `rows` | Resize the active session's PTY |
-| `ping` |, | Keep-alive; server responds with `pong` |
-| `create_session` |, | Spawn a new host shell session |
+| `ping` | none | Keep-alive; server responds with `pong` |
+| `create_session` | none | Spawn a new host shell session |
 | `switch_session` | `session` (ID) | Switch the active session |
 | `close_session` | `session` (ID) | Close and remove a session |
 
@@ -374,8 +374,8 @@ The feature is gated on `WALLFACER_TERMINAL_ENABLED` (default `true`; set to `fa
 
 | Type | Fields | Description |
 |------|--------|-------------|
-| `pong` |, | Keep-alive response |
-| `sessions` | `sessions` (array of `{id, active}`) | Full session list; sent on connect and after any session change |
+| `pong` | none | Keep-alive response |
+| `sessions` | `sessions` (array of `{id, active}`) | Every shell in the order it was opened, and the one whose output follows; sent on connect and after any change |
 | `session_created` | `session` (ID) | New session spawned |
 | `session_switched` | `session` (ID) | Active session changed |
 | `session_closed` | `session` (ID) | Session removed |
@@ -386,10 +386,10 @@ The feature is gated on `WALLFACER_TERMINAL_ENABLED` (default `true`; set to `fa
 
 ### Architecture
 
-- **`sessionRegistry`** (`terminal.go`): manages `map[string]*terminalSession`, tracks the active session, and provides `create`, `switchTo`, `remove`, `closeAll`, and `activeSession` methods. A `switchCh` channel signals the relay dispatcher when the active session changes.
+- **`sessionRegistry`** (`terminal.go`): holds the shells of one connection in the order they were opened, and which of them is active. A `switchCh` channel tells the relay when the active one changes.
 - **Relay goroutines** (started in `HandleTerminalWS`): the PTY→WS goroutine re-resolves the active session on each switch signal. The WS→PTY goroutine resolves `activeSession()` per message.
-- **`monitorSession`**: per-session goroutine that waits for shell exit, then calls `handleSessionExit` which removes the session, sends `session_exited`, and auto-switches to a fallback or closes the WebSocket.
-- **Frontend** (`frontend/src/terminal/TerminalPanel.vue`): tab bar UI with per-session output buffering (~100KB cap). On `session_switched`, xterm is cleared and the target session's buffer is replayed.
+- **`monitorSession`**: one goroutine per shell that waits for it to end, then calls `handleSessionExit`. That removes the shell and sends `session_exited`; when it was the active one, its neighbor takes over, and the `sessions` list that names it goes out before its output. The connection ends with its last shell.
+- **Frontend**: `frontend/src/terminal/connection.ts` speaks the protocol and keeps the last 100 KB of output of every shell; it reconnects by itself and keeps the text on screen meanwhile. `TerminalPanel.vue` draws the tabs and the xterm, and writes the kept output again when another shell is shown.
 
 ## Host Execution
 
