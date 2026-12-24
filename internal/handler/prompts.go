@@ -7,9 +7,10 @@ import (
 	"errors"
 	"net/http"
 	"os"
-	"strings"
 
 	"latere.ai/x/pkg/httpjson"
+
+	"latere.ai/x/wallfacer/internal/prompts"
 )
 
 // systemPromptResponse is the JSON shape for a single system prompt template.
@@ -48,7 +49,7 @@ func (h *Handler) GetSystemPrompt(w http.ResponseWriter, r *http.Request) {
 	mgr := h.runner.Prompts()
 	content, hasOverride, err := mgr.Content(name)
 	if err != nil {
-		if isUnknownTemplateName(err) {
+		if errors.Is(err, prompts.ErrUnknownTemplate) {
 			http.Error(w, err.Error(), http.StatusNotFound)
 			return
 		}
@@ -61,6 +62,9 @@ func (h *Handler) GetSystemPrompt(w http.ResponseWriter, r *http.Request) {
 		Content:     content,
 	})
 }
+
+var failPromptNotSaved = newFailure(http.StatusInternalServerError, "prompt_not_saved",
+	"The prompt could not be saved. The server log has the reason.")
 
 // UpdateSystemPrompt writes a user override for the named built-in prompt
 // template. The template is validated before writing; an invalid Go template
@@ -75,7 +79,7 @@ func (h *Handler) UpdateSystemPrompt(w http.ResponseWriter, r *http.Request) {
 	}
 	mgr := h.runner.Prompts()
 	if err := mgr.Validate(name, req.Content); err != nil {
-		if isUnknownTemplateName(err) {
+		if errors.Is(err, prompts.ErrUnknownTemplate) {
 			http.Error(w, err.Error(), http.StatusNotFound)
 			return
 		}
@@ -83,12 +87,7 @@ func (h *Handler) UpdateSystemPrompt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := mgr.WriteOverride(name, req.Content); err != nil {
-		if isUnknownTemplateName(err) {
-			http.Error(w, err.Error(), http.StatusNotFound)
-			return
-		}
-		// Template parse errors and other write errors return 422.
-		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+		fail(w, r, failPromptNotSaved, err)
 		return
 	}
 	httpjson.Write(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -100,7 +99,7 @@ func (h *Handler) DeleteSystemPrompt(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	mgr := h.runner.Prompts()
 	if err := mgr.DeleteOverride(name); err != nil {
-		if isUnknownTemplateName(err) {
+		if errors.Is(err, prompts.ErrUnknownTemplate) {
 			http.Error(w, err.Error(), http.StatusNotFound)
 			return
 		}
@@ -112,16 +111,4 @@ func (h *Handler) DeleteSystemPrompt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpjson.Write(w, http.StatusOK, map[string]string{"status": "ok"})
-}
-
-// isUnknownTemplateName reports whether the error was produced by an unknown
-// template name lookup (e.g. prompts.Content returned "unknown template name").
-// This relies on string matching because the prompts package uses fmt.Errorf
-// rather than a sentinel error type. If the prompts package changes its error
-// format, this function must be updated.
-func isUnknownTemplateName(err error) bool {
-	if err == nil {
-		return false
-	}
-	return strings.HasPrefix(err.Error(), "unknown template name")
 }

@@ -14,6 +14,7 @@ package prompts
 import (
 	"bytes"
 	"embed"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -168,6 +169,9 @@ func executeOverride(name string, content []byte, data any) (string, error) {
 	return buf.String(), nil
 }
 
+// ErrUnknownTemplate is returned for a name that no built-in template has.
+var ErrUnknownTemplate = errors.New("unknown template name")
+
 // Content returns the effective template content for the given API name:
 // the user override file content if it exists and is readable, otherwise the
 // embedded default. hasOverride is true when a user override file was found
@@ -175,7 +179,7 @@ func executeOverride(name string, content []byte, data any) (string, error) {
 func (m *Manager) Content(apiName string) (content string, hasOverride bool, err error) {
 	embeddedName, ok := apiToEmbedded[apiName]
 	if !ok {
-		return "", false, fmt.Errorf("unknown template name %q", apiName)
+		return "", false, fmt.Errorf("%w %q", ErrUnknownTemplate, apiName)
 	}
 	if m.userDir != "" {
 		overridePath := filepath.Join(m.userDir, apiName+".tmpl")
@@ -199,7 +203,7 @@ func (m *Manager) Content(apiName string) (content string, hasOverride bool, err
 // API name. Returns an error if the template does not parse correctly.
 func (m *Manager) WriteOverride(apiName, content string) error {
 	if _, ok := apiToEmbedded[apiName]; !ok {
-		return fmt.Errorf("unknown template name %q", apiName)
+		return fmt.Errorf("%w %q", ErrUnknownTemplate, apiName)
 	}
 	if err := ValidateTemplate(content); err != nil {
 		return err
@@ -217,7 +221,7 @@ func (m *Manager) WriteOverride(apiName, content string) error {
 // Returns an os.ErrNotExist-wrapped error if no override file was present.
 func (m *Manager) DeleteOverride(apiName string) error {
 	if _, ok := apiToEmbedded[apiName]; !ok {
-		return fmt.Errorf("unknown template name %q", apiName)
+		return fmt.Errorf("%w %q", ErrUnknownTemplate, apiName)
 	}
 	if m.userDir == "" {
 		return fmt.Errorf("no user prompts directory configured")
@@ -275,7 +279,7 @@ func mockContextFor(apiName string) (any, bool) {
 // does not exist on the context struct) at write time.
 func (m *Manager) Validate(apiName, content string) error {
 	if _, ok := apiToEmbedded[apiName]; !ok {
-		return fmt.Errorf("unknown template name %q", apiName)
+		return fmt.Errorf("%w %q", ErrUnknownTemplate, apiName)
 	}
 	tmpl, err := template.New(apiName).Funcs(templateFuncMap()).Parse(content)
 	if err != nil {
@@ -283,7 +287,7 @@ func (m *Manager) Validate(apiName, content string) error {
 	}
 	ctx, ok := mockContextFor(apiName)
 	if !ok {
-		return fmt.Errorf("unknown template name %q", apiName)
+		return fmt.Errorf("%w %q", ErrUnknownTemplate, apiName)
 	}
 	if err := tmpl.Execute(io.Discard, ctx); err != nil {
 		return fmt.Errorf("template execution error: %w", err)

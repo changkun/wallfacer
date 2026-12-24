@@ -249,3 +249,12 @@ func TestDeleteSystemPrompt_UnknownName(t *testing.T) {
 		t.Errorf("status = %d, want 404", w.Code)
 	}
 }
+
+// TestUpdateSystemPrompt_DiskFailure answers a valid prompt that cannot be
+// stored with a fault of the server, not of the prompt.
+func TestUpdateSystemPrompt_DiskFailure(t *testing.T) {
+	h, mgr := newTestHandlerWithPrompts(t)
+	replaceWithDir(t, filepath.Join(mgr.PromptsDir(), "title.tmpl"))
+	rec := callRoute(t, h.UpdateSystemPrompt, http.MethodPut, "/", `{"content":"Custom: {{.Prompt}}"}`, "name", "title")
+	wantResponse(t, rec, http.StatusInternalServerError, "")
+}
