@@ -43,6 +43,9 @@ type prPayload struct {
 	User      struct {
 		Login string `json:"login"`
 	} `json:"user"`
+	Head struct {
+		Label string `json:"label"` // "user:branch"
+	} `json:"head"`
 }
 
 func (p prPayload) toPullRequest() PullRequest {

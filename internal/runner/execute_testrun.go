@@ -45,7 +45,7 @@ func (x *taskRun) finishTest(answer string) {
 // Without any work, as in a check of a harness, the task itself fails.
 func (x *taskRun) failTest(err error) {
 	if x.task.Result == nil {
-		x.r.failTask(x.taskRecord, failure{err: err, turns: x.turns, noRetry: true})
+		x.r.failTask(x.taskRecord, failure{err: err, turns: x.turns})
 		return
 	}
 	logger.Runner.Error("test failed to run", "task", x.id, "error", err)

@@ -1,26 +1,25 @@
-// The workspace-isolation fix relies on every workspace-scoped local route
-// carrying meta.needsWorkspace so App.vue can swap in the WorkspaceRequired
-// prompt when no workspace is visible. A missing flag re-opens the leak
-// (e.g. the Plan chat rendering under "No workspace"), so pin the wiring.
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { createMemoryHistory, createRouter } from 'vue-router';
 import { localRoutes } from './router';
+import { NAV_GROUPS } from './shell/nav';
 
-function metaFor(path: string): boolean {
-  const r = localRoutes.find((route) => route.path === path);
-  if (!r) throw new Error(`route ${path} not found`);
-  return r.meta?.needsWorkspace === true;
-}
+const router = createRouter({ history: createMemoryHistory(), routes: localRoutes });
 
-describe('localRoutes workspace gating', () => {
-  it('marks every workspace-scoped view as needsWorkspace', () => {
-    for (const path of ['/', '/agents', '/flows', '/routines', '/analytics', '/chat', '/plan', '/mission', '/map']) {
-      expect(metaFor(path), `${path} should require a workspace`).toBe(true);
+describe('the addresses of the console', () => {
+  it('has a page for every entry of the navigation', () => {
+    for (const item of NAV_GROUPS.flatMap((g) => g.items)) {
+      expect(router.resolve(item.to).meta.unknown, item.to).toBeUndefined();
     }
   });
 
-  it('leaves workspace-independent views ungated', () => {
-    for (const path of ['/settings', '/docs', '/docs/:slug(.*)']) {
-      expect(metaFor(path), `${path} should not require a workspace`).toBe(false);
-    }
+  // A page that shows a workspace and lacks the mark shows the data of the
+  // last one, or none, where the first-run page belongs.
+  it('stands the first-run page in for all but Settings and Docs', () => {
+    const open = NAV_GROUPS.flatMap((g) => g.items).filter((i) => !router.resolve(i.to).meta.needsWorkspace);
+    expect(open.map((i) => i.id).sort()).toEqual(['docs', 'settings']);
+  });
+
+  it('says so when no page has the address', () => {
+    expect(router.resolve('/nope').meta.unknown).toBe(true);
   });
 });

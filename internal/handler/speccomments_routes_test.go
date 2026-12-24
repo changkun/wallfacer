@@ -1,0 +1,272 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler
+
+import (
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"latere.ai/x/pkg/wait/waittest"
+
+	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/speccomment"
+)
+
+const commentRepo = "github.com/acme/widgets"
+
+// commentFixture is a handler whose workspace has a git remote and whose relay
+// keeps what the browser submits.
+type commentFixture struct {
+	h     *Handler
+	ws    string
+	relay *CommentRelay
+	sent  []speccomment.Event
+}
+
+func newCommentFixture(t *testing.T) *commentFixture {
+	t.Helper()
+	f := &commentFixture{ws: t.TempDir(), relay: NewCommentRelay()}
+	runGit(t, f.ws, "init")
+	runGit(t, f.ws, "remote", "add", "origin", "https://"+commentRepo+".git")
+	f.relay.SetSendUp(func(ev speccomment.Event) error {
+		f.sent = append(f.sent, ev)
+		return nil
+	})
+	// The second folder has neither the specs nor a remote.
+	f.h = newHandler(t, nil, &runner.MockRunner{}, t.TempDir(), []string{t.TempDir(), f.ws}, nil)
+	f.h.SetCommentRelay(f.relay)
+	return f
+}
+
+func (f *commentFixture) submit(t *testing.T, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	return callRoute(t, f.h.SubmitSpecComment, http.MethodPost, "/api/spec-comments", body)
+}
+
+// listedThread is one thread of the list response.
+type listedThread struct {
+	ID       string `json:"id"`
+	Line     int    `json:"line"`
+	Orphaned bool   `json:"orphaned"`
+	Outdated bool   `json:"outdated"`
+}
+
+func (f *commentFixture) list(t *testing.T) map[string]listedThread {
+	t.Helper()
+	rec := callRoute(t, f.h.ListSpecComments, http.MethodGet, "/api/spec-comments", "")
+	wantResponse(t, rec, http.StatusOK, "threads")
+	out := map[string]listedThread{}
+	for _, th := range decodeResponse[struct {
+		Threads []listedThread `json:"threads"`
+	}](t, rec).Threads {
+		out[th.ID] = th
+	}
+	return out
+}
+
+// TestCommentRoute_ThreadFollowsItsLine creates a comment and lists it while
+// the spec changes: it moves with its line, is marked outdated once the file
+// differs, and is orphaned when the line or the file is gone.
+func TestCommentRoute_ThreadFollowsItsLine(t *testing.T) {
+	t.Parallel()
+	const path = "specs/local/a.md"
+	f := newCommentFixture(t)
+	writeTestSpec(t, f.ws, path, "First paragraph here.\n\nThe cache expires after an hour.\n\nLast paragraph here.\n")
+	wantResponse(t, f.submit(t, `{"op":"create","spec":"`+path+`","body":"Why an hour?","start_line":3,"end_line":3}`), http.StatusAccepted, "")
+	if len(f.sent) != 1 || f.sent[0].Repo != commentRepo || f.sent[0].Thread == nil || f.sent[0].Thread.Comments[0].Body != "Why an hour?" {
+		t.Fatalf("sent %+v, want one new thread for %s", f.sent, commentRepo)
+	}
+	created := *f.sent[0].Thread
+	created.ID, created.Status = "t1", speccomment.StatusActive
+	closed := created
+	closed.ID, closed.Status = "t2", speccomment.StatusOutdated
+	f.relay.HandleInbound(frame(speccomment.Event{
+		Op: speccomment.OpSync, Repo: commentRepo, Threads: []speccomment.Thread{created, closed},
+	}))
+
+	steps := []struct {
+		name, content string
+		want          listedThread
+	}{
+		{"unchanged", "", listedThread{ID: "t1", Line: 3}},
+		{"a line is added above", "New opening.\n\nFirst paragraph here.\n\nThe cache expires after an hour.\n\nLast paragraph here.\n", listedThread{ID: "t1", Line: 5, Outdated: true}},
+		{"the line is gone", "Something else entirely.\n", listedThread{ID: "t1", Orphaned: true}},
+		{"the spec does not parse", unparseableSpec, listedThread{ID: "t1", Orphaned: true}},
+	}
+	for _, step := range steps {
+		if step.content != "" {
+			writeTestSpec(t, f.ws, path, step.content)
+		}
+		got := f.list(t)
+		if got["t1"] != step.want {
+			t.Errorf("%s: thread = %+v, want %+v", step.name, got["t1"], step.want)
+		}
+		if got["t2"] != (listedThread{ID: "t2"}) {
+			t.Errorf("%s: closed thread = %+v, want it without a line", step.name, got["t2"])
+		}
+	}
+	if err := os.Remove(filepath.Join(f.ws, filepath.FromSlash(path))); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.list(t)["t1"]; !got.Orphaned {
+		t.Errorf("the spec is deleted: thread = %+v, want it orphaned", got)
+	}
+}
+
+// TestCommentRoute_ReplyNamesItsThread forwards a reply with the thread and the
+// comment it answers.
+func TestCommentRoute_ReplyNamesItsThread(t *testing.T) {
+	f := newCommentFixture(t)
+	writeTestSpec(t, f.ws, "specs/a.md", "# A\n")
+	wantResponse(t, f.submit(t, `{"op":"reply","spec":"specs/a.md","thread_id":"t1","parent_id":"c1","body":"Agreed."}`), http.StatusAccepted, "")
+	if len(f.sent) != 1 || f.sent[0].Comment == nil {
+		t.Fatalf("sent %+v, want one reply", f.sent)
+	}
+	if c := f.sent[0].Comment; c.ThreadID != "t1" || c.ParentID != "c1" || c.Body != "Agreed." {
+		t.Errorf("reply = %+v, want it to name t1 and c1", c)
+	}
+}
+
+// TestCommentRoute_RefusedSubmissions lists what is not forwarded, and the
+// answers when the coordinator does not take an operation.
+func TestCommentRoute_RefusedSubmissions(t *testing.T) {
+	t.Parallel()
+	f := newCommentFixture(t)
+	writeTestSpec(t, f.ws, "specs/a.md", "# A\n")
+	writeTestSpec(t, f.ws, "specs/broken.md", unparseableSpec)
+	for _, tc := range []struct {
+		name, body string
+		code       int
+		text       string
+	}{
+		{"broken JSON", "{", http.StatusBadRequest, "bad request"},
+		{"no spec", `{"op":"create"}`, http.StatusBadRequest, "spec required"},
+		{"unknown spec", `{"op":"create","spec":"specs/none.md"}`, http.StatusNotFound, "spec_not_found"},
+		{"spec that does not parse", `{"op":"create","spec":"specs/broken.md"}`, http.StatusUnprocessableEntity, "spec parse failed"},
+		{"unknown operation", `{"op":"delete","spec":"specs/a.md"}`, http.StatusBadRequest, "unsupported op"},
+	} {
+		t.Run(tc.name, func(t *testing.T) { wantResponse(t, f.submit(t, tc.body), tc.code, tc.text) })
+	}
+	if len(f.sent) != 0 {
+		t.Errorf("forwarded %+v, want nothing", f.sent)
+	}
+
+	resolve := `{"op":"resolve","spec":"specs/a.md","thread_id":"t1"}`
+	f.relay.SetSendUp(func(speccomment.Event) error { return errors.New("socket closed") })
+	wantResponse(t, f.submit(t, resolve), http.StatusBadGateway, "submit failed")
+	f.relay.SetSendUp(nil)
+	wantResponse(t, f.submit(t, resolve), http.StatusServiceUnavailable, "coordination unavailable")
+}
+
+// TestCommentRoute_StreamSendsEvents delivers an inbound event to a browser
+// that listens, and ends when the browser is gone.
+func TestCommentRoute_StreamSendsEvents(t *testing.T) {
+	f := newCommentFixture(t)
+	event := frame(speccomment.Event{
+		Op: speccomment.OpCreate, Repo: commentRepo, Thread: &speccomment.Thread{ID: "t9", Status: speccomment.StatusActive},
+	})
+
+	rec := newSyncSSERecorder()
+	done, cancel := startStream(t, f.h.StreamSpecComments, rec, "/api/spec-comments/stream")
+	waittest.For(t, 10*time.Second, func() bool {
+		f.relay.HandleInbound(event) // the stream may not listen yet
+		return strings.Contains(rec.body(), "event: spec-comment") && strings.Contains(rec.body(), `"t9"`)
+	})
+	cancel()
+	waitClosed(t, done)
+
+	gone, _ := startStream(t, f.h.StreamSpecComments, newDroppedClient(""), "/api/spec-comments/stream")
+	waittest.For(t, 10*time.Second, func() bool {
+		f.relay.HandleInbound(event)
+		select {
+		case <-gone:
+			return true
+		default:
+			return false
+		}
+	})
+
+	w := newNonFlushingWriter()
+	f.h.StreamSpecComments(w, httptest.NewRequest(http.MethodGet, "/api/spec-comments/stream", nil))
+	if w.code != http.StatusInternalServerError {
+		t.Errorf("status without streaming = %d, want 500", w.code)
+	}
+}
+
+// TestCommentRoute_RelayInput keeps a thread that names no workspace under the
+// repository of its event, ignores frames it cannot use, and never waits for a
+// browser that does not read.
+func TestCommentRoute_RelayInput(t *testing.T) {
+	relay := NewCommentRelay()
+	id, ch := relay.Subscribe()
+	defer relay.Unsubscribe(id)
+
+	for _, data := range []string{"{", `{"type":"presence"}`, `{"type":"spec-comment","threads":7}`} {
+		relay.HandleInbound([]byte(data))
+	}
+	relay.HandleInbound(frame(speccomment.Event{Op: speccomment.OpReply, Repo: commentRepo}))
+	if got := relay.ThreadsForRepo(commentRepo); len(got) != 0 {
+		t.Errorf("threads = %+v, want none", got)
+	}
+	if n := len(ch); n != 1 {
+		t.Errorf("listener got %d events, want only the usable one", n)
+	}
+
+	for range 2 * cap(ch) {
+		relay.HandleInbound(frame(speccomment.Event{Op: speccomment.OpCreate, Repo: commentRepo, Thread: &speccomment.Thread{ID: "t1"}}))
+	}
+	if got := relay.ThreadsForRepo(commentRepo); len(got) != 1 || got[0].ID != "t1" {
+		t.Errorf("threads = %+v, want t1", got)
+	}
+	if len(ch) != cap(ch) {
+		t.Errorf("listener holds %d events, want a full buffer of %d", len(ch), cap(ch))
+	}
+}
+
+// TestCommentRoute_WithoutCoordination answers every request when the server
+// has no connection to a coordinator.
+func TestCommentRoute_WithoutCoordination(t *testing.T) {
+	h := newTestHandler(t)
+	wantResponse(t, callRoute(t, h.GetCoordinationStatus, http.MethodGet, "/api/coordination/status", ""), http.StatusOK, `"available":false`)
+	wantResponse(t, callRoute(t, h.SetCoordinationOptIn, http.MethodPost, "/api/coordination/opt-in", `{"enabled":true}`), http.StatusServiceUnavailable, "coordination unavailable")
+	wantResponse(t, callRoute(t, h.ListSpecComments, http.MethodGet, "/api/spec-comments", ""), http.StatusOK, `"threads":[]`)
+	wantResponse(t, callRoute(t, h.SubmitSpecComment, http.MethodPost, "/api/spec-comments", "{}"), http.StatusServiceUnavailable, "coordination unavailable")
+	wantResponse(t, callRoute(t, h.StreamSpecComments, http.MethodGet, "/api/spec-comments/stream", ""), http.StatusServiceUnavailable, "stream unavailable")
+}
+
+// TestCommentRoute_OptIn switches coordination on and off and reports the state
+// that follows from it and from the sign-in.
+func TestCommentRoute_OptIn(t *testing.T) {
+	h := newTestHandler(t)
+	toggle := &stubToggle{}
+	h.SetCoordinationToggle(toggle)
+	status := func() string {
+		return decodeResponse[struct {
+			State string `json:"state"`
+		}](t, callRoute(t, h.GetCoordinationStatus, http.MethodGet, "/api/coordination/status", "")).State
+	}
+	optIn := func(body string) *httptest.ResponseRecorder {
+		return callRoute(t, h.SetCoordinationOptIn, http.MethodPost, "/api/coordination/opt-in", body)
+	}
+
+	if got := status(); got != "signed-out" {
+		t.Errorf("state = %q, want signed-out", got)
+	}
+	toggle.signedIn = true
+	for _, tc := range []struct{ body, state string }{
+		{`{"enabled":true}`, "connecting"}, {`{"enabled":false}`, "opted-out"},
+	} {
+		wantResponse(t, optIn(tc.body), http.StatusOK, "opted_in")
+		if got := status(); got != tc.state {
+			t.Errorf("after %s: state = %q, want %q", tc.body, got, tc.state)
+		}
+	}
+	wantResponse(t, optIn("{"), http.StatusBadRequest, "bad request")
+}

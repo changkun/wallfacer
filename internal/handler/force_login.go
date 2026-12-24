@@ -49,7 +49,7 @@ var unprotectedPrefixes = []string{
 }
 
 // ForceLogin returns a middleware that redirects unauthenticated
-// HTML navigation to /login?next=<original-path>. The redirect only
+// HTML navigation to /login?return_to=<original-path>. The redirect only
 // fires when:
 //
 //   - `Handler.HasAuth()` is true (cloud mode), AND
@@ -105,22 +105,15 @@ func shouldForceLogin(r *http.Request) bool {
 	return strings.Contains(accept, "text/html")
 }
 
-// loginRedirectURL constructs the /login?next=<path> target. `next`
-// is validated to be path-only (no scheme/host), defeating the
-// open-redirect class of bug. An invalid `next` is dropped; the
-// caller just lands on /login with no return target.
+// loginRedirectURL returns the /login address that brings the browser back to
+// the page r asked for. The parameter is the one the sign-in client reads. A
+// request whose target names another host gets a plain /login, so the sign-in
+// can only end on this server.
 func loginRedirectURL(r *http.Request) string {
-	next := r.URL.RequestURI()
-	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") {
+	page := r.URL.RequestURI()
+	u, err := url.Parse(page)
+	if err != nil || u.Host != "" || u.Scheme != "" || !strings.HasPrefix(page, "/") {
 		return "/login"
 	}
-	// A URL like /login?next=http://evil/ must not parse as an
-	// off-site redirect. url.Parse treats it as a path-only URL, but
-	// belt-and-suspenders: drop anything that parses with a host set.
-	u, err := url.Parse(next)
-	if err != nil || u.Host != "" || u.Scheme != "" {
-		return "/login"
-	}
-	q := url.Values{"next": {next}}.Encode()
-	return "/login?" + q
+	return "/login?" + url.Values{"return_to": {page}}.Encode()
 }

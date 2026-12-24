@@ -4,14 +4,14 @@ status: complete
 depends_on:
   - specs/shared/console-redesign/tokens-and-primitives.md
 affects:
-  - frontend/src/layouts/AppLayout.vue
+  - frontend/src/shell/AppLayout.vue
   - frontend/src/components/Sidebar.vue
-  - frontend/src/components/AppRail.vue
-  - frontend/src/components/Topbar.vue
-  - frontend/src/components/WorkspaceChip.vue
+  - frontend/src/shell/AppRail.vue
+  - frontend/src/shell/Topbar.vue
+  - frontend/src/shell/WorkspaceChip.vue
   - frontend/src/components/StatusBar.vue
-  - frontend/src/components/BranchDropdown.vue
-  - frontend/src/components/AccountControl.vue
+  - frontend/src/shell/BranchDropdown.vue
+  - frontend/src/shell/AccountControl.vue
   - frontend/src/styles/status-bar.css
   - frontend/src/styles/header/
   - frontend/src/styles/rail.css
@@ -135,13 +135,13 @@ buttons as its topbar actions.
 
 ## Testing Strategy
 
-- `tests/appRail.test.ts` (rename and extend the two sidebar tests): nav
+- `src/shell/appRail.test.ts` (rename and extend the two sidebar tests): nav
   model renders the same items and routes, fold persists, workspace popover
   opens and switches, product switcher still reachable from the brand row.
-- `tests/workspaceChip.test.ts`: connection dot class per `connState`, branch
+- `src/shell/workspaceChip.test.ts`: connection dot class per `connState`, branch
   actions call the same endpoints `StatusBar` did (moved tests from
   `StatusBar`'s coverage).
-- `tests/topbar.test.ts`: crumb renders from the store, actions slot renders,
+- `src/shell/topbar.test.ts`: crumb renders from the store, actions slot renders,
   terminal button toggles `ui.showTerminal`, page unmount clears the slice.
 - `tests/designSystem.test.ts`: `rail.css` and `topbar.css` have no
   `backdrop-filter`; `Sidebar.vue`, `StatusBar.vue`, `status-bar.css`,

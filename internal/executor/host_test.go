@@ -67,8 +67,9 @@ func TestNewHostBackend_UnresolvedClaudeDefersToLaunch(t *testing.T) {
 
 func TestRequireClaude(t *testing.T) {
 	// RequireClaude is the explicit gate `wallfacer run` uses to fail fast.
-	if err := RequireClaude("/no/such/binary"); err == nil {
-		t.Error("expected error for missing claude binary")
+	err := RequireClaude("/no/such/binary")
+	if err == nil || !strings.Contains(err.Error(), "npm i -g") || !strings.Contains(err.Error(), "WALLFACER_HOST_CLAUDE_BINARY") {
+		t.Errorf("error = %v, want one that says how to get the claude binary", err)
 	}
 	bin := buildFakeAgent(t, "fakeagent")
 	if err := RequireClaude(bin); err != nil {

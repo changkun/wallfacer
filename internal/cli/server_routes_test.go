@@ -21,12 +21,9 @@ import (
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
 
-// TestContractRoutes_AllRegisteredInMux verifies that every route declared in
-// apicontract.Routes is actually registered in the HTTP multiplexer built by
-// buildMux. This catches drift where a new route is added to the contract but
-// no handler entry is wired up (which would panic at server startup), and also
-// ensures routes cannot be accidentally removed from the handlers map without
-// a corresponding contract removal.
+// TestContractRoutes_AllRegisteredInMux asks the server for every route of the
+// contract. BuildMux itself panics on a route without an endpoint and on an
+// endpoint without a route.
 func TestContractRoutes_AllRegisteredInMux(t *testing.T) {
 	workdir := t.TempDir()
 	worktrees := filepath.Join(workdir, "worktrees")
@@ -48,8 +45,6 @@ func TestContractRoutes_AllRegisteredInMux(t *testing.T) {
 	h := handler.NewHandler(s, r, workdir, []string{workdir}, nil)
 	reg := metrics.NewRegistry()
 
-	// BuildMux panics if any route in the contract lacks a handler entry, so
-	// getting past this call already validates the handlers map is complete.
 	mux := BuildMux(h, reg, IndexViewData{}, testFS(t), nil, false)
 
 	// Substitute path parameters with concrete values so the mux can match the
@@ -62,6 +57,8 @@ func TestContractRoutes_AllRegisteredInMux(t *testing.T) {
 			path := route.Pattern
 			path = strings.ReplaceAll(path, "{id}", dummyID)
 			path = strings.ReplaceAll(path, "{filename}", dummyFile)
+			path = strings.ReplaceAll(path, "{path...}", "a/b.html")
+			path = strings.ReplaceAll(path, "{slug...}", "guide/board")
 
 			req := httptest.NewRequest(route.Method, path, nil)
 			_, matchedPattern := mux.Handler(req)

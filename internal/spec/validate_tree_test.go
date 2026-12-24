@@ -31,7 +31,7 @@ func buildTestTree(specs map[string]*Spec) *Tree {
 	for _, path := range paths {
 		s := specs[path]
 		s.Path = path
-		s.Track = trackFromPath(path)
+		s.Track = Track(path)
 		dir := posixpath.Dir(path)
 		parentPath := dir + ".md"
 		if _, ok := tree.NodeAt(parentPath); ok && parentPath != path {

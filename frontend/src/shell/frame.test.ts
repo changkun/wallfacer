@@ -1,0 +1,111 @@
+// What the frame of the console keeps in step with the rest: the live tasks,
+// the address and the title of the browser's tab.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createHead } from '@unhead/vue/client';
+import type { ServerConfig, Task, Workspace } from '../api/types';
+import { useTaskStore } from '../stores/tasks';
+import { useWorkspacesStore } from '../stores/workspaces';
+import { useToastStore } from '../ui/toast';
+import { FakeEventSource, serve, settle, show, stores } from '../../tests/page';
+import { useLiveTasks } from './useLiveTasks';
+import { usePageTitle } from './usePageTitle';
+import { useWorkspaceAddress } from './useWorkspaceAddress';
+
+let pinia: ReturnType<typeof stores>;
+beforeEach(() => {
+  pinia = stores();
+  useWorkspacesStore().workspaces = [
+    { id: 'one', name: 'app', folders: ['/srv/app'] }, { id: 'two', name: 'site', folders: ['/srv/site'] },
+  ] as Workspace[];
+});
+/** Runs a composable inside a component, and gives back what it returns. */
+async function use<T>(composable: () => T, at?: string) {
+  let got!: T;
+  const page = await show({ setup() { got = composable(); return () => null; } }, { pinia, at });
+  return { got, ...page };
+}
+const task = { id: 'a', status: 'in_progress', title: 'A' } as Task;
+
+describe('the live tasks', () => {
+  it('follow the stream', async () => {
+    await use(useLiveTasks);
+    const stream = FakeEventSource.of('/api/tasks/stream');
+    stream.send('snapshot', [task]);
+    stream.send('task-updated', { ...task, title: 'B' });
+    expect(useTaskStore().tasks.map((t) => t.title)).toEqual(['B']);
+    stream.send('task-deleted', { id: 'a' });
+    expect(useTaskStore().tasks).toEqual([]);
+  });
+
+  it('are out of date only once the stream has been away for a moment', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      let got!: ReturnType<typeof useLiveTasks>;
+      void show({ setup() { got = useLiveTasks(); return () => null; } }, { pinia });
+      await vi.advanceTimersByTimeAsync(20);
+      const stream = FakeEventSource.of('/api/tasks/stream');
+      stream.onopen?.();
+      stream.onerror?.();
+      await vi.advanceTimersByTimeAsync(400);
+      expect(got.offline.value).toBe(false);
+      await vi.advanceTimersByTimeAsync(700);
+      expect(got.offline.value).toBe(true);
+      FakeEventSource.of('/api/tasks/stream').onopen?.();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(got.offline.value).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('the address', () => {
+  const config = (id: string) => ({ workspace_id: id, workspaces: [`/srv/${id}`] }) as ServerConfig;
+
+  it('names the workspace, and keeps the rest of itself', async () => {
+    const { router } = await use(useWorkspaceAddress, '/docs/guide?q=a#limits');
+    useTaskStore().config = config('one');
+    await settle();
+    expect(router.currentRoute.value.fullPath).toBe('/docs/guide?q=a&ws=one#limits');
+    await router.push('/plan#top');
+    expect(router.currentRoute.value.fullPath).toBe('/plan?ws=one#top');
+  });
+
+  it('opens the workspace of a link', async () => {
+    const server = serve({ 'POST /api/workspaces/two/activate': config('two'), 'GET /api/tasks': [] });
+    const { got, router } = await use(useWorkspaceAddress, '/board?task=a&ws=two');
+    useTaskStore().config = config('one');
+    await settle();
+    await got.openAsked();
+    await settle();
+    expect(server.calls[0].call).toBe('POST /api/workspaces/two/activate');
+    expect(router.currentRoute.value.fullPath).toBe('/board?task=a&ws=two');
+  });
+
+  it('says when a link names a workspace that is not here', async () => {
+    useTaskStore().config = config('one');
+    const { got } = await use(useWorkspaceAddress, '/board?ws=gone');
+    await got.openAsked();
+    expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The workspace of this link does not exist here.']);
+  });
+});
+
+it('the title counts the running tasks and names the page and the workspace', async () => {
+  const head = createHead();
+  useTaskStore().config = { workspace_id: 'one' } as ServerConfig;
+  const titled = {
+    setup() { usePageTitle(); return () => null; },
+  };
+  const { createApp } = await import('vue');
+  const { createMemoryHistory, createRouter } = await import('vue-router');
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:rest(.*)*', component: titled }] });
+  await router.push('/routines');
+  const app = createApp(titled).use(pinia).use(router).use(head);
+  app.mount(document.createElement('div'));
+  await settle();
+  expect(document.title).toBe('Routines · app · Wallfacer');
+  useTaskStore().setTasks([task, { ...task, id: 'b' }]);
+  await settle();
+  expect(document.title).toBe('(2) Routines · app · Wallfacer');
+  app.unmount();
+});

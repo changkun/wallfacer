@@ -9,8 +9,8 @@ affects:
   - internal/handler/tasks.go
   - internal/handler/workspace.go
   - internal/apicontract/routes.go
-  - frontend/src/components/TaskComposer.vue
-  - frontend/src/components/TaskDetail.vue
+  - frontend/src/board/TaskComposer.vue
+  - frontend/src/task/TaskDetail.vue
 effort: medium
 created: 2026-03-25
 updated: 2026-10-02
@@ -194,7 +194,7 @@ Sensitive-path checks are intentionally conservative: wallfacer simply declines 
 
 ## UI Flow
 
-### Task creation form (`frontend/src/components/TaskComposer.vue`)
+### Task creation form (`frontend/src/board/TaskComposer.vue`)
 
 Below the prompt textarea, add a "Host Paths" section:
 
@@ -215,7 +215,7 @@ Below the prompt textarea, add a "Host Paths" section:
 - **Chips**: Each staged reference displays as a removable chip showing the path (or label if set) and a `×` button.
 - Chips are included as `host_mounts` in the `POST /api/tasks` request body.
 
-### Task detail view (`frontend/src/components/TaskDetail.vue`)
+### Task detail view (`frontend/src/task/TaskDetail.vue`)
 
 When viewing a task with host path references:
 
@@ -275,8 +275,8 @@ This spec does **NOT** include:
 | `internal/handler/tasks.go` | Validate `host_mounts` in create/batch/update handlers |
 | `internal/handler/workspace.go` | `include_files` query param and `is_file` field in `BrowseWorkspaces` |
 | `internal/apicontract/routes.go` | Document `include_files` param on browse route |
-| `frontend/src/components/TaskComposer.vue` | Host Paths section in the task creation form: input, browse, chips, include in create/update payload |
-| `frontend/src/components/TaskDetail.vue` | Display host path references in task detail; edit for backlog/waiting |
+| `frontend/src/board/TaskComposer.vue` | Host Paths section in the task creation form: input, browse, chips, include in create/update payload |
+| `frontend/src/task/TaskDetail.vue` | Display host path references in task detail; edit for backlog/waiting |
 
 No changes to `go.mod`, git/worktree logic, or the instructions system. Because the change is prompt-only, `internal/runner/container.go`'s host spec builder (`buildHostSpec`) is unaffected; the references flow through `execute.go`'s prompt assembly.
 

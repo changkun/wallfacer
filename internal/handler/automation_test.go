@@ -1,0 +1,490 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler_test
+
+import (
+	"context"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"latere.ai/x/pkg/wait/waittest"
+
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+// switchOn turns an automation on and waits for the pass that this starts.
+// Doing it again starts another pass.
+func (a *api) switchOn(t *testing.T, names ...string) {
+	t.Helper()
+	fields := map[string]bool{}
+	for _, name := range names {
+		fields[name] = true
+	}
+	wantReply(t, a.do(http.MethodPut, "/api/config", toJSON(t, fields)), http.StatusOK, "")
+	a.settle(t)
+}
+
+// pausedFor returns why the named watcher is paused, and whether it is.
+func (a *api) pausedFor(t *testing.T, watcher string) (string, bool) {
+	t.Helper()
+	cfg := decode[struct {
+		Watchers []struct {
+			Name       string `json:"name"`
+			Healthy    bool   `json:"healthy"`
+			LastReason string `json:"last_reason"`
+		} `json:"watcher_health"`
+	}](t, a.do(http.MethodGet, "/api/config", ""))
+	for _, w := range cfg.Watchers {
+		if w.Name == watcher {
+			return w.LastReason, !w.Healthy
+		}
+	}
+	t.Fatalf("no watcher named %s", watcher)
+	return "", false
+}
+
+func (a *api) status(t *testing.T, id uuid.UUID) store.TaskStatus {
+	t.Helper()
+	return a.task(t, id).Status
+}
+
+// newUnrelated creates a repository that shares no commit with any other.
+func newUnrelated(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	git(t, dir, "init", "-q", "-b", "main")
+	setIdentity(t, dir)
+	commitFile(t, dir, "other.txt", dir)
+	return dir
+}
+
+// With one free slot the task that holds up others goes first, then the lower
+// position, then the older one.
+func TestAutomation_StartsTheMostBlockingTaskFirst(t *testing.T) {
+	a := newAPI(t)
+	create := func(position int, deps ...string) uuid.UUID {
+		t.Helper()
+		task, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", DependsOn: deps})
+		must(t, err)
+		must(t, a.s.UpdateTaskPosition(t.Context(), task.ID, position))
+		waitForClock(t)
+		return task.ID
+	}
+	older, newer, low, blocking := create(5), create(5), create(1), create(9)
+	last := create(0, blocking.String())
+	for _, want := range []uuid.UUID{blocking, last, low, older, newer} {
+		a.switchOn(t, "autoimplement")
+		if got := a.status(t, want); got != store.TaskStatusInProgress {
+			t.Fatalf("status = %s, want this task to be started next", got)
+		}
+		if n := len(a.r.RunCalls()); a.s.CountRegularInProgress() != 1 {
+			t.Fatalf("%d tasks run at once (%d started), want 1", a.s.CountRegularInProgress(), n)
+		}
+		must(t, a.s.ForceUpdateTaskStatus(t.Context(), want, store.TaskStatusDone))
+	}
+}
+
+func TestAutomation_StartContinuesASession(t *testing.T) {
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusBacklog, "sess-1")
+	a.switchOn(t, "autoimplement")
+	if run, _ := a.r.run(id); run.session != "sess-1" || run.prompt != "add a parser" {
+		t.Errorf("run = %+v, want the task's prompt in sess-1", run)
+	}
+	if !a.hasEvent(t, id, store.EventTypeStateChange, string(store.TriggerAutoPromote)) {
+		t.Error("the start is not attributed to the automation")
+	}
+}
+
+// While agents cannot be started at all, tasks stay in the backlog instead of
+// failing one after the other.
+func TestAutomation_StartsNothingWhileAgentsCannotRun(t *testing.T) {
+	a := newAPI(t)
+	a.r.circuitOpen = true
+	id := a.seed(t, store.TaskStatusBacklog, "")
+	a.switchOn(t, "autoimplement")
+	if a.status(t, id) != store.TaskStatusBacklog || a.r.started() != 0 {
+		t.Errorf("status = %s with %d runs, want the task untouched", a.status(t, id), a.r.started())
+	}
+}
+
+// A task whose test failed goes on with the test's feedback, even when no slot
+// is free, until it has failed too often in a row.
+func TestAutomation_FailedTestSendsTheTaskBack(t *testing.T) {
+	a := newAPI(t)
+	a.seed(t, store.TaskStatusInProgress, "")
+	failed := func(session string, times int) uuid.UUID {
+		t.Helper()
+		id := a.seed(t, store.TaskStatusWaiting, session)
+		must(t, a.s.UpdateTaskTestRun(t.Context(), id, false, "fail"))
+		must(t, a.s.UpdateTaskPendingTestFeedback(t.Context(), id, "signs are not read"))
+		for range times {
+			must(t, a.s.IncrementTestFailCount(t.Context(), id))
+		}
+		return id
+	}
+	resumed, noSession, tooOften := failed("sess-1", 1), failed("", 1), failed("sess-2", 3)
+	a.switchOn(t, "autoimplement")
+
+	if run, _ := a.r.run(resumed); run != (agentRun{"signs are not read", "sess-1"}) {
+		t.Errorf("run = %+v, want the feedback in sess-1", run)
+	}
+	if !a.hasEvent(t, resumed, store.EventTypeFeedback, "signs are not read") {
+		t.Error("the feedback is not recorded")
+	}
+	for name, id := range map[string]uuid.UUID{"without a session": noSession, "that failed too often": tooOften} {
+		if got := a.status(t, id); got != store.TaskStatusWaiting {
+			t.Errorf("a task %s is %s, want it to wait for a person", name, got)
+		}
+	}
+}
+
+// An automation that cannot store its change pauses, says why, and leaves the
+// next task alone.
+func TestAutomation_PausesWhenItsChangeCannotBeStored(t *testing.T) {
+	repo := newRepo(t)
+	cases := []struct {
+		toggle, watcher string
+		saves           int
+		seed            func(*api) uuid.UUID
+	}{
+		{"autoimplement", "auto-promote", 0, func(a *api) uuid.UUID { return a.seed(t, store.TaskStatusBacklog, "") }},
+		{"autoimplement", "auto-promote", 1, func(a *api) uuid.UUID {
+			id := a.seed(t, store.TaskStatusWaiting, "sess-1")
+			must(t, a.s.UpdateTaskTestRun(t.Context(), id, false, "fail"))
+			must(t, a.s.UpdateTaskPendingTestFeedback(t.Context(), id, "signs are not read"))
+			return id
+		}},
+		{"autotest", "auto-test", 0, func(a *api) uuid.UUID { return a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, repo) }},
+		{"autotest", "auto-test", 1, func(a *api) uuid.UUID { return a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, repo) }},
+		{"autosubmit", "auto-submit", 0, func(a *api) uuid.UUID { return a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, repo) }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.watcher, func(t *testing.T) {
+			a := newAPI(t)
+			tc.seed(a)
+			a.b.failSavesAfter(tc.saves)
+			a.switchOn(t, tc.toggle)
+			if reason, paused := a.pausedFor(t, tc.watcher); !paused || reason != "disk full" {
+				t.Fatalf("paused = %v for %q, want a pause because the disk is full", paused, reason)
+			}
+			a.b.failSavesAfter(-1)
+			next := tc.seed(a)
+			before := a.status(t, next)
+			a.switchOn(t, tc.toggle)
+			if got := a.status(t, next); got != before || a.r.started() != 0 {
+				t.Errorf("status = %s with %d runs, want nothing to happen during the pause", got, a.r.started())
+			}
+		})
+	}
+}
+
+// The test agent is started for finished work that is up to date. Work that is
+// behind, or cannot be compared, is left for later.
+func TestAutomation_TestsWorkThatIsUpToDate(t *testing.T) {
+	repo, _ := newClone(t)
+	ready, behind := addWorktree(t, repo, "task/ready"), addWorktree(t, repo, "task/behind")
+	commitFile(t, repo, "new.txt", "new\n")
+	git(t, ready, "merge", "-q", "main")
+	commitFile(t, ready, "parser.go", "package parser\n")
+	git(t, repo, "push", "-q", "origin", "main")
+
+	a := newAPI(t)
+	want := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, ready)
+	must(t, a.s.UpdateTaskCriteria(t.Context(), want, "numbers are read"))
+	skipped := map[string]uuid.UUID{
+		"behind":               a.seedWith(t, store.TaskStatusWaiting, "sess-2", repo, behind),
+		"in an unrelated tree": a.seedWith(t, store.TaskStatusWaiting, "sess-3", repo, newUnrelated(t)),
+		"without a worktree":   a.seed(t, store.TaskStatusWaiting, "sess-4"),
+	}
+	a.switchOn(t, "autotest")
+
+	run, _ := a.r.run(want)
+	for _, text := range []string{"add a parser", "parser added", "numbers are read", "+package parser"} {
+		if !strings.Contains(run.prompt, text) {
+			t.Errorf("the test prompt lacks %q", text)
+		}
+	}
+	if got := a.task(t, want); !got.IsTestRun || got.Status != store.TaskStatusInProgress {
+		t.Errorf("task is %s, test run = %v, want a running test", got.Status, got.IsTestRun)
+	}
+	for name, id := range skipped {
+		if got := a.status(t, id); got != store.TaskStatusWaiting {
+			t.Errorf("a task %s is %s, want it to wait", name, got)
+		}
+	}
+}
+
+// Finished work is committed without a person once it is up to date and free of
+// conflicts.
+func TestAutomation_SubmitsFinishedWork(t *testing.T) {
+	repo, _ := newClone(t)
+	ready, conflict, unreadable := addWorktree(t, repo, "task/ready"), addWorktree(t, repo, "task/conflict"), addWorktree(t, repo, "task/unreadable")
+	commitFile(t, conflict, "file.txt", "mine\n")
+	git(t, conflict, "branch", "theirs", "main")
+	git(t, conflict, "checkout", "-q", "theirs")
+	commitFile(t, conflict, "file.txt", "theirs\n")
+	git(t, conflict, "checkout", "-q", "task/conflict")
+	mergeWithConflict(t, conflict, "theirs")
+	index := git(t, unreadable, "rev-parse", "--git-path", "index")
+	must(t, os.WriteFile(index, []byte("no index"), 0o600))
+
+	a := newAPI(t)
+	want := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, ready)
+	waiting := map[string]uuid.UUID{
+		"with a conflict":       a.seedWith(t, store.TaskStatusWaiting, "sess-2", repo, conflict),
+		"in an unreadable tree": a.seedWith(t, store.TaskStatusWaiting, "sess-3", repo, unreadable),
+		"in an unrelated tree":  a.seedWith(t, store.TaskStatusWaiting, "sess-4", repo, newUnrelated(t)),
+	}
+	a.switchOn(t, "autosubmit")
+
+	if got := a.status(t, want); got != store.TaskStatusDone || len(a.r.CommitCallsSnapshot()) != 1 {
+		t.Errorf("status = %s after %d commits, want done after one", got, len(a.r.CommitCallsSnapshot()))
+	}
+	for name, id := range waiting {
+		if got := a.status(t, id); got != store.TaskStatusWaiting {
+			t.Errorf("a task %s is %s, want it to wait", name, got)
+		}
+	}
+}
+
+// mergeWithConflict merges a branch that conflicts and leaves the conflict.
+func mergeWithConflict(t *testing.T, dir, branch string) {
+	t.Helper()
+	if out, err := gitCommand(dir, "merge", "-q", branch).CombinedOutput(); err == nil {
+		t.Fatalf("the merge of %s has no conflict: %s", branch, out)
+	}
+}
+
+// A commit that fails while no one is watching pauses the automation.
+func TestAutomation_FailedCommitPausesSubmitting(t *testing.T) {
+	repo := newRepo(t)
+	a := newAPI(t)
+	a.r.commitErr = errDiskFull
+	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, repo)
+	a.switchOn(t, "autosubmit")
+	if got := a.status(t, id); got != store.TaskStatusFailed {
+		t.Errorf("status = %s, want failed", got)
+	}
+	if !a.hasEvent(t, id, store.EventTypeError, "auto-submit: commit failed: disk full") {
+		t.Error("the failure is not recorded with its cause")
+	}
+	if reason, paused := a.pausedFor(t, "auto-submit"); !paused || reason != "disk full" {
+		t.Errorf("paused = %v for %q, want a pause with the cause", paused, reason)
+	}
+}
+
+// With reviews on, only a review without open attacks lets work be submitted,
+// and the test agent is not used for the same work.
+func TestAutomation_ReviewDecidesWhatIsSubmitted(t *testing.T) {
+	repo := newRepo(t)
+	clean, attacked := addWorktree(t, repo, "task/clean"), addWorktree(t, repo, "task/attacked")
+	commitFile(t, attacked, "attack.txt", "x\n")
+	a := newAPI(t)
+	oneRoundReview(t, a, func(_ context.Context, cwd string) (string, error) {
+		if _, err := os.Stat(filepath.Join(cwd, "attack.txt")); err == nil {
+			return oneAttack, nil
+		}
+		return noAttacks, nil
+	})
+	good := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, clean)
+	bad := a.seedWith(t, store.TaskStatusWaiting, "sess-2", repo, attacked)
+	a.switchOn(t, "review")
+	a.switchOn(t, "autotest", "autosubmit")
+	if got := a.status(t, good); got != store.TaskStatusDone {
+		t.Errorf("work with a clean review is %s, want done", got)
+	}
+	if got := a.status(t, bad); got != store.TaskStatusWaiting {
+		t.Errorf("work with an open attack is %s, want it to wait for a person", got)
+	}
+	if n := len(a.r.RunCalls()); n != 0 {
+		t.Errorf("%d test agents started although reviews are on", n)
+	}
+}
+
+func TestAutomation_ReviewPausesAfterAFailure(t *testing.T) {
+	repo := newRepo(t)
+	a := newAPI(t)
+	calls := 0
+	oneRoundReview(t, a, func(context.Context, string) (string, error) { calls++; return "", errDiskFull })
+	a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, addWorktree(t, repo, "task/a"))
+	a.switchOn(t, "review")
+	if reason, paused := a.pausedFor(t, "auto-review"); !paused || !strings.Contains(reason, "disk full") {
+		t.Fatalf("paused = %v for %q, want a pause with the cause", paused, reason)
+	}
+	a.switchOn(t, "review")
+	if calls != 1 {
+		t.Errorf("the critic was asked %d times, want 1", calls)
+	}
+}
+
+// Waiting work that fell behind its origin is brought up to date in its session.
+// Work that cannot be compared is skipped, and an origin that cannot be reached
+// is noted on the task.
+func TestAutomation_SyncsWorkThatFellBehind(t *testing.T) {
+	repo, _ := newClone(t)
+	behind, current := addWorktree(t, repo, "task/behind"), addWorktree(t, repo, "task/current")
+	commitFile(t, repo, "new.txt", "new\n")
+	git(t, repo, "push", "-q", "origin", "main")
+	git(t, current, "merge", "-q", "main")
+	offline, origin := newClone(t)
+	offlineWT := addWorktree(t, offline, "task/offline")
+	must(t, os.RemoveAll(origin))
+
+	a := newAPI(t)
+	want := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, behind)
+	unreachable := a.seedWith(t, store.TaskStatusWaiting, "sess-2", offline, offlineWT)
+	skipped := map[string]uuid.UUID{
+		"that is up to date":         a.seedWith(t, store.TaskStatusWaiting, "sess-3", repo, current),
+		"without its worktree":       a.seedWith(t, store.TaskStatusWaiting, "sess-4", repo, filepath.Join(t.TempDir(), "gone")),
+		"in a folder without git":    a.seedWith(t, store.TaskStatusWaiting, "sess-5", repo, t.TempDir()),
+		"in an unrelated tree":       a.seedWith(t, store.TaskStatusWaiting, "sess-6", repo, newUnrelated(t)),
+		"with an unreachable origin": unreachable,
+	}
+	a.switchOn(t, "autosync")
+
+	if session, ok := a.r.syncedWith(want); !ok || session != "sess-1" {
+		t.Errorf("synced with %q (%v), want sess-1", session, ok)
+	}
+	if !a.hasEvent(t, want, store.EventTypeStateChange, string(store.TriggerSync)) {
+		t.Error("the sync is not recorded")
+	}
+	for name, id := range skipped {
+		if _, ok := a.r.syncedWith(id); ok || a.status(t, id) != store.TaskStatusWaiting {
+			t.Errorf("a task %s was synced", name)
+		}
+	}
+	if got := a.task(t, unreachable); got.LastFetchErrorAt == nil || !strings.Contains(got.LastFetchError, "git fetch origin") {
+		t.Errorf("fetch error = %q at %v, want it on the task", got.LastFetchError, got.LastFetchErrorAt)
+	}
+}
+
+func TestAutomation_SyncPausesWhenItCannotBeStored(t *testing.T) {
+	repo, _ := newClone(t)
+	wt := addWorktree(t, repo, "task/behind")
+	commitFile(t, repo, "new.txt", "new\n")
+	a := newAPI(t)
+	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, wt)
+	a.b.failSavesAfter(0)
+	a.switchOn(t, "autosync")
+	if reason, paused := a.pausedFor(t, "auto-sync"); !paused || reason != "disk full" {
+		t.Errorf("paused = %v for %q, want a pause with the cause", paused, reason)
+	}
+	if _, ok := a.r.syncedWith(id); ok {
+		t.Error("the sync started although it could not be stored")
+	}
+}
+
+// Failures that are known to pass by themselves are tried again, others are
+// left for a person.
+func TestAutomation_RetriesPassingFailures(t *testing.T) {
+	a := newAPI(t)
+	failed := func(cat store.FailureCategory) uuid.UUID {
+		t.Helper()
+		id := a.seed(t, store.TaskStatusFailed, "sess-1")
+		must(t, a.s.SetTaskFailureCategory(t.Context(), id, cat))
+		return id
+	}
+	final := failed(store.FailureCategoryBudget)
+	passing := failed(store.FailureCategoryWorktree)
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	a.h.StartAutoRetrier(ctx)
+	waittest.For(t, waitLimit, func() bool { return a.hasEvent(t, passing, store.EventTypeStateChange, string(store.TriggerAutoRetry)) })
+	cancel()
+	a.settle(t)
+	if got := a.status(t, passing); got != store.TaskStatusBacklog {
+		t.Errorf("status = %s, want the task back in the backlog", got)
+	}
+	if got := a.status(t, final); got != store.TaskStatusFailed {
+		t.Errorf("status = %s, want a failure of this kind to stay", got)
+	}
+}
+
+// A failure that keeps coming back is retried a few times and then left for a
+// person, whose own retry grants the task a new round.
+func TestAutomation_StopsRetryingAFailureThatStays(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		failures []store.FailureCategory // one for each run
+	}{
+		{"of one kind", []store.FailureCategory{
+			store.FailureCategoryContainerCrash, store.FailureCategoryContainerCrash, store.FailureCategoryContainerCrash,
+		}},
+		{"of several kinds", []store.FailureCategory{
+			store.FailureCategorySyncError, store.FailureCategorySyncError, store.FailureCategoryContainerCrash, store.FailureCategoryContainerCrash,
+		}},
+		{"of the worktree", []store.FailureCategory{store.FailureCategoryWorktree, store.FailureCategoryWorktree}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := newAPI(t)
+			id := a.seed(t, store.TaskStatusBacklog, "sess-1")
+			ctx, cancel := context.WithCancel(t.Context())
+			t.Cleanup(cancel)
+			a.h.StartAutoRetrier(ctx)
+			fail := func(cat store.FailureCategory) {
+				t.Helper()
+				must(t, a.s.SetTaskFailureCategory(ctx, id, cat))
+				must(t, a.s.ForceUpdateTaskStatus(ctx, id, store.TaskStatusFailed))
+			}
+			retried := func(round int) {
+				t.Helper()
+				waittest.For(t, waitLimit, func() bool {
+					task := a.task(t, id)
+					return task.Status == store.TaskStatusBacklog && len(task.RetryHistory) == round
+				})
+			}
+
+			last := len(tc.failures) - 1
+			for i, cat := range tc.failures[:last] {
+				fail(cat)
+				retried(i + 1)
+				if got := a.task(t, id).AutoRetryCount; got != i+1 {
+					t.Fatalf("after %d retries the task counts %d", i+1, got)
+				}
+			}
+			fail(tc.failures[last])
+			// The answer to a second task shows that the watcher has seen the first.
+			other := a.seed(t, store.TaskStatusFailed, "")
+			must(t, a.s.SetTaskFailureCategory(ctx, other, store.FailureCategoryWorktree))
+			waittest.For(t, waitLimit, func() bool { return a.status(t, other) == store.TaskStatusBacklog })
+			if got := a.status(t, id); got != store.TaskStatusFailed {
+				t.Fatalf("status = %s, want the task left for a person after %d retries", got, last)
+			}
+
+			if rec := a.patch(id, `{"status":"backlog"}`); rec.Code != http.StatusOK {
+				t.Fatalf("retry by a person: %d %s", rec.Code, rec.Body)
+			}
+			rounds := len(a.task(t, id).RetryHistory)
+			fail(tc.failures[last])
+			retried(rounds + 1)
+			cancel()
+			a.settle(t)
+		})
+	}
+}
+
+// Crashes are not retried while no agent can be started at all.
+func TestAutomation_RetriesNoCrashWhileAgentsCannotRun(t *testing.T) {
+	a := newAPI(t)
+	a.r.circuitOpen = true
+	crashed := a.seed(t, store.TaskStatusFailed, "")
+	must(t, a.s.SetTaskFailureCategory(t.Context(), crashed, store.FailureCategoryContainerCrash))
+	unsynced := a.seed(t, store.TaskStatusFailed, "")
+	must(t, a.s.SetTaskFailureCategory(t.Context(), unsynced, store.FailureCategorySyncError))
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	a.h.StartAutoRetrier(ctx)
+	waittest.For(t, waitLimit, func() bool { return a.status(t, unsynced) == store.TaskStatusBacklog })
+	cancel()
+	a.settle(t)
+	if got := a.status(t, crashed); got != store.TaskStatusFailed {
+		t.Errorf("status = %s, want the crashed task left alone", got)
+	}
+}

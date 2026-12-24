@@ -1,0 +1,99 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package cli
+
+import (
+	"fmt"
+	"io/fs"
+	"net/http"
+	"os"
+
+	"latere.ai/x/pkg/authkit/jwt"
+	"latere.ai/x/pkg/authkit/oidc"
+	"latere.ai/x/pkg/metrics"
+
+	"latere.ai/x/wallfacer/internal/apicontract"
+	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/webserver"
+)
+
+// IndexViewData carries server-injected runtime config for the Vue SPA's
+// index.html (delivered via the window.__WALLFACER__ script tag).
+type IndexViewData struct {
+	ServerAPIKey string
+}
+
+// BuildMux returns the routes of `wallfacer run`: the ones of the contract, the
+// console, and those that are no part of the API the console uses.
+func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData, docsFS, vueDist fs.FS, cloudMode bool) *http.ServeMux {
+	mux := http.NewServeMux()
+	handler.MountUnknownAPI(mux)
+	mountConsole(mux, vueDist, indexData.ServerAPIKey, cloudMode)
+	mountContract(mux, h, endpoints(h, handler.NewDocs(docsFS), cloudMode))
+	mountSandboxProxy(mux)
+	mountMetrics(mux, reg)
+	return mux
+}
+
+// mountConsole mounts the console, if the binary holds a build of it.
+func mountConsole(mux *http.ServeMux, vueDist fs.FS, serverAPIKey string, cloudMode bool) {
+	if vueDist == nil {
+		return
+	}
+	if err := webserver.Mount(mux, vueDist, cloudMode, consolePage(serverAPIKey, cloudMode)); err != nil {
+		logger.Main.Warn("the console is not served; run 'cd frontend && bun run build'", "error", err)
+	}
+}
+
+// mountContract mounts every route of the contract with its endpoint. It
+// panics on a route without an endpoint and on an endpoint without a route, so
+// neither gets past the first test or start.
+func mountContract(mux *http.ServeMux, h *handler.Handler, table map[string]endpoint) {
+	for _, route := range apicontract.Routes {
+		e, ok := table[route.Name]
+		if !ok {
+			panic(fmt.Sprintf("cli: the route %s (%s) has no endpoint", route.Name, route.FullPattern()))
+		}
+		mux.Handle(route.FullPattern(), e.guarded(h))
+		delete(table, route.Name)
+	}
+	for name := range table {
+		panic(fmt.Sprintf("cli: the endpoint %s has no route", name))
+	}
+}
+
+// mountSandboxProxy mounts the proxy through which a sandbox reaches the model
+// providers. The caller is the credential sidecar of the sandbox and not the
+// console, so the routes are not in the contract. They answer 503 unless
+// SANDBOX_PROXY_* configures them, and reject every request when
+// SANDBOX_PROXY_AUTH_URL, against which the callers are checked, is missing.
+func mountSandboxProxy(mux *http.ServeMux) {
+	var callers *jwt.Validator
+	if u := os.Getenv("SANDBOX_PROXY_AUTH_URL"); u != "" {
+		callers = auth.BuildValidator(
+			oidc.Config{AuthURL: u},
+			os.Getenv("SANDBOX_PROXY_AUTH_JWKS_URL"),
+			os.Getenv("SANDBOX_PROXY_AUTH_ISSUER"),
+			"",
+		)
+	}
+	proxy := handler.NewSandboxProxy(handler.LoadSandboxProxyConfig(), callers)
+	// A pattern without a method conflicts with the "GET /" of the console. The
+	// proxy itself decides which method and path it forwards.
+	for _, method := range []string{http.MethodGet, http.MethodPost} {
+		mux.HandleFunc(method+" /internal/sandbox-proxy/llm/anthropic/", proxy.LLMAnthropic)
+		mux.HandleFunc(method+" /internal/sandbox-proxy/llm/openai/", proxy.LLMOpenAI)
+	}
+}
+
+// mountMetrics mounts the Prometheus endpoint. It is not in the contract, whose
+// routes need the server key, which a scraper cannot present.
+func mountMetrics(mux *http.ServeMux, reg *metrics.Registry) {
+	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+		reg.WritePrometheus(w)
+	})
+}

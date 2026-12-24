@@ -4,15 +4,15 @@
 package handler
 
 import (
+	"fmt"
 	"net"
 	"net/http"
 	"net/url"
-	"path"
 	"strings"
 
 	"latere.ai/x/pkg/bearer"
-	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/constants"
 )
@@ -24,6 +24,7 @@ const (
 	BodyLimitDefault    = constants.BodyLimitDefault
 	BodyLimitFeedback   = constants.BodyLimitFeedback
 	BodyLimitWhiteboard = constants.BodyLimitWhiteboard
+	BodyLimitFile       = constants.BodyLimitFile
 )
 
 // MaxBytesMiddleware limits the size of the request body for downstream handlers.
@@ -35,6 +36,13 @@ func MaxBytesMiddleware(limit int64) func(http.Handler) http.Handler {
 		})
 	}
 }
+
+var (
+	failUnauthorized = newFailure(http.StatusUnauthorized, "unauthorized",
+		"Access needs a sign-in or the server key. Reload the page, or open it with ?token= followed by the key.")
+	failForeignOrigin = newFailure(http.StatusForbidden, "foreign_origin",
+		"The request came from another site and was refused.")
+)
 
 // CSRFMiddleware validates the Origin/Referer header against the expected host.
 // Safe methods (GET, HEAD, OPTIONS) are always allowed. State-changing methods
@@ -71,7 +79,7 @@ func CSRFMiddleware(serverHostPort string) func(http.Handler) http.Handler {
 			}
 			parsed, err := url.Parse(raw)
 			if err != nil || parsed.Host == "" {
-				httpjson.Write(w, http.StatusForbidden, map[string]string{"error": "forbidden: invalid origin"})
+				fail(w, r, failForeignOrigin, fmt.Errorf("origin %q names no host", raw))
 				return
 			}
 			// Accept if the origin matches either the server's known host:port
@@ -82,18 +90,15 @@ func CSRFMiddleware(serverHostPort string) func(http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-			httpjson.Write(w, http.StatusForbidden, map[string]string{"error": "forbidden: invalid origin"})
+			fail(w, r, failForeignOrigin, fmt.Errorf("origin %q is neither %q nor %q", raw, allowedHost, r.Host))
 		})
 	}
 }
 
-// BearerAuthMiddleware enforces bearer-token authentication on non-SSE routes.
-// SSE and WebSocket paths use a ?token= query parameter instead of the
-// Authorization header because EventSource and WebSocket APIs do not support
-// custom request headers. UI shell routes and embedded assets are public so
-// the browser can load before it reads the injected local API key. The
-// redirect sign-in passes without the key for a peer on this machine (see
-// signInRoute).
+// BearerAuthMiddleware requires the server key as a bearer token. Routes
+// marked KeyInURL in the route table also take it as ?token=. The console and
+// /metrics need no key (see openMatcher). The redirect sign-in passes without
+// the key for a peer on this machine (see signInRoute).
 //
 // A request that already carries an identity from the session cookie or a
 // bearer JWT (populated upstream by auth.CookieAuth and auth.OptionalAuth)
@@ -116,20 +121,10 @@ func BearerAuthMiddleware(apiKey string, cloudMode bool) func(http.Handler) http
 		// No API key configured — authentication is disabled.
 		return func(next http.Handler) http.Handler { return next }
 	}
-	isSSEPath := func(path string) bool {
-		if path == "/api/tasks/stream" || path == "/api/git/stream" || path == "/api/terminal/ws" ||
-			path == "/api/explorer/stream" || path == "/api/explorer/file/stream" || path == "/api/specs/stream" {
-			return true
-		}
-		return strings.HasPrefix(path, "/api/tasks/") && strings.HasSuffix(path, "/logs")
-	}
+	keyInURL, isOpen := keyInURLMatcher(), openMatcher()
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// The SPA shell loads for everyone, and the Prometheus scrape
-			// carries no credential: /metrics is operational telemetry
-			// with no user data, and a scraper cannot present the key.
-			if ((r.Method == http.MethodGet || r.Method == http.MethodHead) && publicUIPath(r.URL.Path)) ||
-				(r.Method == http.MethodGet && r.URL.Path == "/metrics") {
+			if isOpen(r) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -145,21 +140,32 @@ func BearerAuthMiddleware(apiKey string, cloudMode bool) func(http.Handler) http
 			}
 			// Constant-time compares: a plain == returns on the first differing
 			// byte and leaks how much of the key a probe got right.
-			if isSSEPath(r.URL.Path) {
-				if !bearer.Equal(r.URL.Query().Get("token"), key) {
-					httpjson.Write(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
-					return
-				}
+			if keyInURL(r) && bearer.Equal(r.URL.Query().Get("token"), key) {
 				next.ServeHTTP(w, r)
 				return
 			}
 			got, ok := auth.BearerToken(r.Header.Get("Authorization"))
 			if !ok || !bearer.Equal(got, key) {
-				httpjson.Write(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+				fail(w, r, failUnauthorized, nil)
 				return
 			}
 			next.ServeHTTP(w, r)
 		})
+	}
+}
+
+// keyInURLMatcher returns a function that reports whether the route table lets
+// a request carry the server key in its address.
+func keyInURLMatcher() func(*http.Request) bool {
+	routes := http.NewServeMux()
+	for _, route := range apicontract.Routes {
+		if route.KeyInURL {
+			routes.Handle(route.FullPattern(), http.NotFoundHandler())
+		}
+	}
+	return func(r *http.Request) bool {
+		_, pattern := routes.Handler(r)
+		return pattern != ""
 	}
 }
 
@@ -196,15 +202,24 @@ func IsLoopbackPeer(remoteAddr string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// publicUIPath admits only embedded assets and known client-side routes.
-// Workspace artifacts, API data, and internal endpoints still require a key.
-func publicUIPath(rawPath string) bool {
-	p := path.Clean(rawPath)
-	switch p {
-	case "/", "/favicon.ico", "/install", "/dashboard", "/agent-graph", "/agents", "/workflows", "/flows",
-		"/routines", "/analytics", "/chat", "/plan", "/whiteboard", "/artifacts", "/mission", "/map", "/settings", "/docs":
-		return true
+// openMatcher returns a function that reports whether a request needs no key:
+// a GET that no route of the table and nothing under /api/ or /internal/ takes.
+// What is left is the console, which must load before it can show anything, an
+// address it does not know included, and /metrics, whose scraper cannot present
+// a key and which holds no user data.
+func openMatcher() func(*http.Request) bool {
+	closed := http.NewServeMux()
+	for _, pattern := range []string{"GET /api/", "GET /internal/"} {
+		closed.Handle(pattern, http.NotFoundHandler())
 	}
-	return strings.HasPrefix(p, "/assets/") || strings.HasPrefix(p, "/fonts/") ||
-		strings.HasPrefix(p, "/static/") || strings.HasPrefix(p, "/docs/")
+	for _, route := range apicontract.Routes {
+		closed.Handle(route.FullPattern(), http.NotFoundHandler())
+	}
+	return func(r *http.Request) bool {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			return false
+		}
+		_, pattern := closed.Handler(r)
+		return pattern == ""
+	}
 }

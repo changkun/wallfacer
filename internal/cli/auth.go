@@ -9,13 +9,18 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
+
+	"golang.org/x/oauth2"
 
 	"latere.ai/x/pkg/authkit/cli"
+	"latere.ai/x/pkg/authkit/jwt"
 	"latere.ai/x/pkg/authkit/oidc"
 )
 
@@ -82,9 +87,12 @@ func runAuthLogin(args []string) error {
 	clientID := fs.String("client-id", cmp.Or(os.Getenv("AUTH_CLIENT_ID"), "wallfacer-cli"), "OAuth client id")
 	scopes := fs.String("scopes", "openid email profile offline_access", "space-separated scopes")
 	orgID := fs.String("org", "", "scope login to this org_id (empty string = personal context)")
-	personal := fs.Bool("personal", false, "force personal context (equivalent to --org=\"\" being set)")
+	personal := fs.Bool("personal", false, "force personal context (same as --org=\"\"; not with an --org)")
 	noBrowser := fs.Bool("no-browser", false, "do not open the browser automatically")
 	_ = fs.Parse(args)
+	if *personal && *orgID != "" {
+		return errors.New("--personal and --org name two different contexts; use one of them")
+	}
 
 	storePath, err := cli.DefaultFileTokenStorePath()
 	if err != nil {
@@ -156,11 +164,36 @@ func runAuthWhoami() error {
 		fmt.Fprintln(os.Stderr, "not signed in (no token at", storePath+")")
 		return nil
 	}
-	// Print a one-line summary. The access token itself is intentionally
-	// not echoed so command substitution does not leak it into logs;
-	// `latere auth print-token` is the supported way to retrieve it.
-	fmt.Fprintf(os.Stderr, "Signed in. Token expires at %s.\n", tok.Expiry.Format("2006-01-02 15:04:05 MST"))
+	printSignIn(os.Stderr, tok, time.Now())
 	return nil
+}
+
+// printSignIn writes who tok belongs to and whether it still holds at now. The
+// token itself is not written, so it does not leak into logs; `latere auth
+// print-token` is the supported way to get it.
+func printSignIn(w io.Writer, tok *oauth2.Token, now time.Time) {
+	var claims struct {
+		Sub   string `json:"sub"`
+		OrgID string `json:"org_id"`
+	}
+	principal, org := "unknown (the token does not name one)", "unknown (the token does not name one)"
+	// The claims are only shown, so the signature need not be checked here. A
+	// token that is no JWT names nobody.
+	if err := jwt.DecodePayload(tok.AccessToken, &claims); err == nil && claims.Sub != "" {
+		principal, org = claims.Sub, cmp.Or(claims.OrgID, "none (personal)")
+	}
+
+	expiry := tok.Expiry.Format("2006-01-02 15:04:05 MST")
+	state, validity := "Signed in.", "Token expires at "+expiry+"."
+	switch {
+	case tok.Expiry.IsZero():
+		validity = "Token has no expiry."
+	case now.After(tok.Expiry) && tok.RefreshToken != "":
+		validity = "Token expired at " + expiry + "; the next use renews it."
+	case now.After(tok.Expiry):
+		state, validity = "The sign-in has expired; run 'wallfacer auth login'.", "Token expired at "+expiry+"."
+	}
+	_, _ = fmt.Fprintf(w, "%s\n  principal_id: %s\n  org_id:       %s\n%s\n", state, principal, org, validity)
 }
 
 // splitFields splits s on spaces, commas, tabs and newlines, discarding empty

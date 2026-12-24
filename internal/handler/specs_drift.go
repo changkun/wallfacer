@@ -140,10 +140,7 @@ func runDriftPipeline(ctx context.Context, task store.Task, absPath string, work
 		logger.Store.Error("drift pipeline: enter testing", "spec", relPath, "error", err)
 		return
 	}
-	if err := commitSpecChanges(ctx, workspaces, absPath, []string{relPath},
-		fmt.Sprintf("%s: enter testing", relPath)); err != nil {
-		logger.Store.Warn("drift pipeline: commit enter-testing", "spec", relPath, "error", err)
-	}
+	commitSpecs(ctx, ws, fmt.Sprintf("%s: enter testing", relPath), relPath)
 
 	// 2. Run the tester on the spec body + actual diff.
 	changed := gitDiffNames(ctx, ws, base, tip)
@@ -164,10 +161,7 @@ func runDriftPipeline(ctx context.Context, task store.Task, absPath string, work
 			logger.Store.Error("drift pipeline: write testing_pending", "spec", relPath, "error", err)
 			return
 		}
-		if err := commitSpecChanges(ctx, workspaces, absPath, []string{relPath},
-			fmt.Sprintf("%s: tester failed, awaiting retry", relPath)); err != nil {
-			logger.Store.Warn("drift pipeline: commit testing_pending", "spec", relPath, "error", err)
-		}
+		commitSpecs(ctx, ws, fmt.Sprintf("%s: tester failed, awaiting retry", relPath), relPath)
 		logger.Store.Warn("drift pipeline: tester failed", "spec", relPath, "error", terr)
 		return
 	}
@@ -212,9 +206,7 @@ func runDriftPipeline(ctx context.Context, task store.Task, absPath string, work
 	if status == spec.StatusStale {
 		subject = fmt.Sprintf("%s: mark stale (drift: %s)", relPath, level)
 	}
-	if err := commitSpecChanges(ctx, workspaces, absPath, relPaths, subject); err != nil {
-		logger.Store.Warn("drift pipeline: commit verdict", "spec", relPath, "error", err)
-	}
+	commitSpecs(ctx, ws, subject, relPaths...)
 	logger.Store.Info("drift pipeline: verdict applied",
 		"spec", relPath, "drift", level, "status", status, "fanout", len(relPaths)-1)
 }

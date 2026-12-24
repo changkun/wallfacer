@@ -58,7 +58,7 @@ type deviceFlowState struct {
 }
 
 // AuthDeviceStart is exposed as a *Handler method so the apicontract-driven
-// route registry in internal/cli/server.go can map it like any other endpoint.
+// route registry in internal/cli/endpoints.go can map it like any other endpoint.
 // AuthDevicePoll and AuthDeviceCancel below mirror the same pattern.
 func (h *Handler) AuthDeviceStart(w http.ResponseWriter, r *http.Request) {
 	if h.deviceAuth == nil {

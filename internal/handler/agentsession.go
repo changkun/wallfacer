@@ -5,8 +5,8 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"math"
 	"net/http"
@@ -16,7 +16,6 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/httpjson"
-	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/harness"
@@ -110,27 +109,16 @@ func archivedSpecGuard(workspaces []string, focusedSpec string) string {
 		"(Unarchive button in the focused view).\n\n"
 }
 
-// applyTaskPromptRound writes the assistant's output as the new task.Prompt
-// and records a prompt_round event. It mirrors the logic in the explicit
-// /api/agent/tool/update_task_prompt HTTP bridge so both entry points
-// produce the same durable state, and is invoked automatically at the end
-// of a task-mode agent turn (the agent has no way to reach back and
-// call the HTTP bridge itself). Returns the round number assigned, or 0
-// on failure — errors are logged, never bubbled up.
-func (h *Handler) applyTaskPromptRound(ctx context.Context, pinnedTaskID, threadID, newPrompt string) int {
-	s, ok := h.currentStore()
-	if !ok {
-		return 0
-	}
+// applyTaskPromptRound makes the agent's reply the prompt of the task and
+// records the round in the task's history. It returns the number of the round.
+func applyTaskPromptRound(ctx context.Context, s *store.Store, pinnedTaskID, threadID, newPrompt string) (int, error) {
 	taskUUID, err := uuid.Parse(pinnedTaskID)
 	if err != nil {
-		return 0
+		return 0, err
 	}
-	// Count existing prompt_round events to number this one.
 	events, err := s.GetEvents(ctx, taskUUID)
 	if err != nil {
-		slog.Warn("task-mode: read events", "task", pinnedTaskID, "err", err)
-		return 0
+		return 0, fmt.Errorf("read the events of the task: %w", err)
 	}
 	round := 1
 	for _, ev := range events {
@@ -138,20 +126,19 @@ func (h *Handler) applyTaskPromptRound(ctx context.Context, pinnedTaskID, thread
 			round++
 		}
 	}
-	trimmed := strings.TrimSpace(newPrompt)
-	if trimmed == "" {
-		return 0
+	newPrompt = strings.TrimSpace(newPrompt)
+	if newPrompt == "" {
+		return 0, errors.New("the reply is blank")
 	}
-	prevPrompt, resumeHint, err := s.UpdateTaskPromptDirect(ctx, taskUUID, trimmed)
+	prevPrompt, resumeHint, err := s.UpdateTaskPromptDirect(ctx, taskUUID, newPrompt)
 	if err != nil {
-		slog.Warn("task-mode: update prompt", "task", pinnedTaskID, "err", err)
-		return 0
+		return 0, err
 	}
-	payload := store.NewPromptRoundEvent(threadID, round, prevPrompt, trimmed, resumeHint)
+	payload := store.NewPromptRoundEvent(threadID, round, prevPrompt, newPrompt, resumeHint)
 	if err := s.InsertEvent(ctx, taskUUID, store.EventTypePromptRound, payload); err != nil {
 		slog.Warn("task-mode: insert prompt_round event", "task", pinnedTaskID, "err", err)
 	}
-	return round
+	return round, nil
 }
 
 // buildTaskModeSystemPrompt renders the task-prompt refinement system prompt
@@ -266,10 +253,6 @@ func (h *Handler) GetAgentMessages(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, msgs)
 }
 
-// agentStderrLogRunes bounds the stderr excerpt logged when an agent exits
-// non-zero: enough to identify a crash or an auth failure, not the whole stream.
-const agentStderrLogRunes = 2000
-
 // SendAgentMessage sends a user message to the agent.
 // The agent exec runs in a background goroutine; returns 202 immediately.
 // Returns 409 if an exec is already in flight. The `?thread=<id>` query
@@ -283,13 +266,6 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "agent session not configured", http.StatusServiceUnavailable)
 		return
 	}
-	if h.agentSession.IsBusy() {
-		httpjson.Write(w, http.StatusConflict, map[string]any{
-			"error": "agent is busy",
-		})
-		return
-	}
-
 	req, ok := httpjson.DecodeBody[struct {
 		Message     string `json:"message"`
 		FocusedSpec string `json:"focused_spec"`
@@ -335,11 +311,27 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 	if threadID == "" {
 		threadID = h.threadIDFromRequest(r)
 	}
+	threads := h.threadsManager()
 	cs := h.lookupThreadStore(threadID)
 	if cs == nil {
 		http.Error(w, "thread not found", http.StatusNotFound)
 		return
 	}
+
+	// What follows reads and changes the thread, so it needs the turn first.
+	turn, ok := h.agentSession.Begin(threadID)
+	if !ok {
+		httpjson.Write(w, http.StatusConflict, map[string]any{
+			"error": "agent is busy",
+		})
+		return
+	}
+	accepted := false
+	defer func() {
+		if !accepted {
+			turn.End()
+		}
+	}()
 
 	// Check thread mode pin — reject if the incoming message is for the wrong mode.
 	existingSess, _ := cs.LoadSession()
@@ -356,6 +348,22 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	pinnedTaskID := existingSess.FocusedTask
+	if pinnedTaskID == "" {
+		pinnedTaskID = focusedTaskID
+	}
+	taskStore, _ := h.currentStore()
+	if pinnedTaskID != "" {
+		if taskStore == nil {
+			fail(w, r, failNoWorkspace, nil)
+			return
+		}
+		if reason := refusedPromptChange(r.Context(), taskStore, pinnedTaskID); reason != "" {
+			httpjson.Write(w, http.StatusConflict, map[string]any{"error": reason})
+			return
+		}
+	}
+
 	// Append user message to conversation store.
 	userMsg := agentsession.Message{
 		Role:        "user",
@@ -368,9 +376,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "failed to persist message", http.StatusInternalServerError)
 		return
 	}
-	if tm := h.threadsManager(); tm != nil {
-		tm.Touch(threadID)
-	}
+	threads.Touch(threadID)
 
 	// Pin thread mode before exec so the mode is durable even if exec crashes.
 	if existingSess.FocusedTask == "" && existingSess.FocusedSpec == "" {
@@ -394,6 +400,8 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 			prompt = expanded
 		}
 	}
+	specsBefore := snapshotSpecs(r.Context(), h.currentWorkspaces())
+
 	// Slash commands can expand to a leading `/spec-new <path>` line
 	// (see create-command-expansion). When they do, scaffold the file
 	// server-side immediately so the agent sees an already-created spec
@@ -401,15 +409,20 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 	// fixable (empty title, collision-loop exhausted, invalid path),
 	// so surface a 400 rather than spinning the agent.
 	if strings.HasPrefix(strings.TrimSpace(prompt), "/spec-new") {
-		workspaces := h.currentWorkspaces()
-		scaffoldWs := ""
-		if len(workspaces) > 0 {
-			scaffoldWs = workspaces[0]
-		}
-		next, createdPath, serr := applySlashSpecNew(prompt, scaffoldWs, time.Now().UTC())
-		if serr != nil {
+		next, createdPath, serr := applySlashSpecNew(prompt, firstWorkspace(h.currentWorkspaces()), time.Now().UTC())
+		if serr != nil && createdPath == "" {
 			http.Error(w, "slash command: "+serr.Error(), http.StatusBadRequest)
 			return
+		}
+		if serr != nil {
+			if err := cs.AppendMessage(agentsession.Message{
+				Role:        "system",
+				Content:     directiveProblem(createdPath, serr),
+				Timestamp:   time.Now().UTC(),
+				FocusedSpec: createdPath,
+			}); err != nil {
+				slog.Warn("agent turn: store a message", "thread", threadID, "err", err)
+			}
 		}
 		prompt = next
 		if createdPath != "" {
@@ -422,14 +435,9 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if req.FocusedSpec != "" && !strings.HasPrefix(req.Message, "/") {
+	// A command names the focused spec in its own words.
+	if req.FocusedSpec != "" && !strings.HasPrefix(strings.TrimSpace(req.Message), "/") {
 		prompt = "[Focused spec: " + req.FocusedSpec + "]\n\n" + prompt
-	}
-
-	// Determine the effective pinned task for this turn.
-	pinnedTaskID := existingSess.FocusedTask
-	if pinnedTaskID == "" {
-		pinnedTaskID = focusedTaskID
 	}
 
 	if pinnedTaskID != "" {
@@ -442,19 +450,6 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		prompt = assembleAgentPrompt(h.currentWorkspaces(), req.FocusedSpec, prompt)
 	}
 
-	cmd := []string{"-p", prompt, "--verbose", "--output-format", "stream-json"}
-
-	// Task-mode: strip file-edit tools so the agent cannot modify workspace files.
-	if pinnedTaskID != "" {
-		cmd = append(cmd, "--disallowedTools", "Write,Edit,MultiEdit,NotebookEdit")
-	}
-
-	// Resume existing session if available.
-	sess, _ := cs.LoadSession()
-	if sess.SessionID != "" {
-		cmd = append(cmd, "--resume", sess.SessionID)
-	}
-
 	// Auto-start the agent session if not already running.
 	if !h.agentSession.IsRunning() {
 		if err := h.agentSession.Start(r.Context()); err != nil {
@@ -463,213 +458,26 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	h.agentSession.SetBusy(true, threadID)
-	ll := h.agentSession.StartLiveLog()
-
-	// Run exec in background goroutine. Use a detached context because the
-	// HTTP request context is cancelled as soon as the 202 response is sent:
-	// turnCtx keeps the request's values and drops its cancellation.
+	accepted = true
+	// The turn outlives the request, whose context ends with the response.
 	turnCtx := context.WithoutCancel(r.Context())
 	h.goBackground("agent-turn", func() {
-		defer func() {
-			// SetBusy must be cleared before CloseLiveLog so that when the
-			// frontend receives the stream EOF and immediately drains its
-			// message queue, the backend is already ready to accept the next
-			// request (otherwise the queued message races and gets a 409).
-			h.agentSession.SetBusy(false, "")
-			h.agentSession.CloseLiveLog()
-			if rec := recover(); rec != nil {
-				slog.Error("agent exec panic", "recover", rec)
-			}
-		}()
-
-		handle, err := h.agentSession.Exec(turnCtx, cmd, sb)
-		if err != nil {
-			slog.Error("agent exec failed", "error", err)
-			raw := writeAgentFailure(ll, "agent_launch_failed", "The agent could not start. Check the selected harness and credentials in Settings.", err.Error())
-			persistAgentFailure(cs, raw, req.FocusedSpec, focusedTaskID)
-			return
-		}
-
-		// Tee stdout into the live log so SSE consumers can stream it.
-		tee := io.TeeReader(handle.Stdout(), ll)
-		rawStdout, _ := io.ReadAll(tee)
-		stderr, _ := io.ReadAll(handle.Stderr())
-		// Non-zero exits must not become blank or apparently successful replies.
-		if code, err := handle.Wait(); err != nil || code != 0 {
-			slog.Error("agent exited non-zero", "code", code, "error", err,
-				"stderr", sanitize.Truncate(string(stderr), agentStderrLogRunes))
-			if !agentsession.IsErrorResult(rawStdout) {
-				rawStdout = append(rawStdout, writeAgentFailure(ll, "agent_exit_failed", "The agent stopped before completing its reply. Check harness credentials in Settings and try again.", fmt.Sprintf("exit code %d: %v", code, err))...)
-			}
-		}
-
-		// Extract session ID and save for future --resume calls.
-		// Load the existing session first to preserve both mode pins.
-		// Use pinned.FocusedSpec as fallback when req.FocusedSpec is empty so
-		// that spec-mode remains pinned across free-form (non-focused) messages.
-		sessionID := agentsession.ExtractSessionID(rawStdout)
-		if sessionID != "" {
-			pinned, _ := cs.LoadSession()
-			savedSpec := req.FocusedSpec
-			if savedSpec == "" {
-				savedSpec = pinned.FocusedSpec
-			}
-			_ = cs.SaveSession(agentsession.ResumeInfo{
-				SessionID:   sessionID,
-				LastActive:  time.Now().UTC(),
-				FocusedSpec: savedSpec,
-				FocusedTask: pinned.FocusedTask,
-			})
-		}
-
-		// If the error is a stale session, clear session (not history) and retry
-		// with conversation history prepended to give the agent prior context.
-		if agentsession.IsErrorResult(rawStdout) && agentsession.IsStaleSessionError(rawStdout) {
-			slog.Warn("agentsession: stale session, retrying with history context")
-			// Preserve mode pin while clearing the stale session ID.
-			pinned, _ := cs.LoadSession()
-			_ = cs.SaveSession(agentsession.ResumeInfo{
-				FocusedSpec: pinned.FocusedSpec,
-				FocusedTask: pinned.FocusedTask,
-			})
-			historyCtx := cs.BuildHistoryContext()
-			retryPrompt := prompt
-			if historyCtx != "" {
-				retryPrompt = historyCtx + retryPrompt
-			}
-			ll2 := h.agentSession.StartLiveLog()
-			retryCmd := []string{"-p", retryPrompt, "--verbose", "--output-format", "stream-json"}
-			retryHandle, retryErr := h.agentSession.Exec(turnCtx, retryCmd, sb)
-			if retryErr != nil {
-				slog.Error("agent retry exec failed", "error", retryErr)
-				raw := writeAgentFailure(ll2, "agent_launch_failed", "The agent could not start. Check the selected harness and credentials in Settings.", retryErr.Error())
-				persistAgentFailure(cs, raw, req.FocusedSpec, focusedTaskID)
-				return
-			}
-			retryTee := io.TeeReader(retryHandle.Stdout(), ll2)
-			rawStdout, _ = io.ReadAll(retryTee)
-			retryStderr, _ := io.ReadAll(retryHandle.Stderr())
-			if code, err := retryHandle.Wait(); err != nil || code != 0 {
-				slog.Error("agent retry exited non-zero", "code", code, "error", err,
-					"stderr", sanitize.Truncate(string(retryStderr), agentStderrLogRunes))
-				if !agentsession.IsErrorResult(rawStdout) {
-					rawStdout = append(rawStdout, writeAgentFailure(ll2, "agent_exit_failed", "The agent stopped before completing its reply. Check harness credentials in Settings and try again.", fmt.Sprintf("exit code %d: %v", code, err))...)
-				}
-			}
-			h.agentSession.CloseLiveLog()
-
-			sessionID = agentsession.ExtractSessionID(rawStdout)
-			if sessionID != "" {
-				pinned2, _ := cs.LoadSession()
-				savedSpec2 := req.FocusedSpec
-				if savedSpec2 == "" {
-					savedSpec2 = pinned2.FocusedSpec
-				}
-				_ = cs.SaveSession(agentsession.ResumeInfo{
-					SessionID:   sessionID,
-					LastActive:  time.Now().UTC(),
-					FocusedSpec: savedSpec2,
-					FocusedTask: pinned2.FocusedTask,
-				})
-			}
-		}
-
-		if agentsession.IsErrorResult(rawStdout) {
-			persistAgentFailure(cs, rawStdout, req.FocusedSpec, focusedTaskID)
-			return
-		}
-
-		// Persist round usage before building the assistant message so the
-		// stats/usage dashboards reflect the round even if the commit
-		// pipeline below produces a warning. Best-effort: errors are logged
-		// and never fail the round.
-		h.persistAgentRoundUsage(rawStdout, sb)
-
-		// Parse response text and append assistant message (skip errors).
-		if !agentsession.IsErrorResult(rawStdout) {
-			resultText := agentsession.ExtractResultText(rawStdout)
-			planRound := 0
-
-			// Task-mode: the agent's output IS the new task prompt. Write it
-			// through to task.Prompt and record a prompt_round event so the
-			// task's timeline reflects the refinement and undo has something
-			// to rewind. Spec-mode continues to emit /spec-new scaffolds and
-			// commit a round to git.
-			if pinnedTaskID != "" && resultText != "" {
-				planRound = h.applyTaskPromptRound(
-					turnCtx, pinnedTaskID, threadID, resultText,
-				)
-			} else {
-				// Scan the agent's assistant-text blocks for /spec-new
-				// directives. Scaffold each one into the first mounted
-				// workspace so the file is present before commitPlanningRound
-				// runs (and therefore included in the round's git commit).
-				// Scaffold errors surface as `system`-role messages; the
-				// agent's original text still flows through to the assistant
-				// log untouched.
-				dirScanner := &DirectiveScanner{}
-				for _, line := range extractAssistantLines(rawStdout) {
-					dirScanner.ScanLine(line)
-				}
-				directives := dirScanner.Directives()
-				if len(directives) > 0 {
-					workspaces := h.currentWorkspaces()
-					var scaffoldWs string
-					if len(workspaces) > 0 {
-						scaffoldWs = workspaces[0]
-					}
-					now := time.Now().UTC()
-					for _, sysMsg := range processDirectives(
-						scaffoldWs, directives, req.FocusedSpec, now,
-					) {
-						_ = cs.AppendMessage(sysMsg)
-					}
-				}
-				// Commit any spec writes from this round to git so the undo
-				// stack has a distinct commit per round. Best-effort: log and
-				// continue on failure, never block the conversation log. The
-				// max round across workspaces attributes the assistant message
-				// for UI undo affordances.
-				// h.runner may be nil in narrow test setups; a nil generator
-				// makes commitPlanningRound fall back to its deterministic path.
-				var genCommit commitMessageGenerator
-				if h.runner != nil {
-					genCommit = h.runner.GenerateCommitMessage
-				}
-				for _, ws := range h.currentWorkspaces() {
-					n, cerr := commitPlanningRound(turnCtx, ws, req.Message, resultText, genCommit, threadID)
-					if cerr != nil {
-						slog.Warn("planning commit failed", "workspace", ws, "err", cerr)
-						continue
-					}
-					planRound = max(planRound, n)
-					// Auto-push after a successful planning commit, mirroring the
-					// behavior of the task "mark as done" flow.
-					if n > 0 && h.runner != nil {
-						h.runner.MaybeAutoPushWorkspace(turnCtx, ws)
-					}
-				}
-			}
-			if resultText != "" {
-				_ = cs.AppendMessage(agentsession.Message{
-					Role:        "assistant",
-					Content:     resultText,
-					Timestamp:   time.Now().UTC(),
-					FocusedSpec: req.FocusedSpec,
-					FocusedTask: focusedTaskID,
-					RawOutput:   string(rawStdout),
-					PlanRound:   planRound,
-				})
-				// Touch the thread so the UI can sort by recent activity.
-				if tm := h.threadsManager(); tm != nil {
-					tm.Touch(threadID)
-					// Name a still-default ("Chat N") thread from its opening
-					// message, like ChatGPT/Claude auto-titling a conversation.
-					h.maybeAutoTitleThread(turnCtx, tm, threadID, req.Message)
-				}
-			}
-		}
+		h.runAgentTurn(turnCtx, agentTurn{
+			Turn:         turn,
+			conversation: cs,
+			threadID:     threadID,
+			message:      req.Message,
+			prompt:       prompt,
+			harness:      sb,
+			focusedSpec:  req.FocusedSpec,
+			focusedTask:  focusedTaskID,
+			pinnedTask:   pinnedTaskID,
+			specsBefore:  specsBefore,
+			store:        taskStore,
+			threads:      threads,
+			workspaces:   h.currentWorkspaces(),
+			usageKey:     h.activeDataKey(),
+		})
 	})
 
 	httpjson.Write(w, http.StatusAccepted, map[string]any{"status": "accepted"})
@@ -803,21 +611,20 @@ func (h *Handler) InterruptAgentMessage(w http.ResponseWriter, r *http.Request) 
 }
 
 // persistAgentRoundUsage appends a record of one round, run on harness sb, to
-// the agent-session usage log for the current workspace group. The record is
-// attributed to sb. Token and cost figures are read only from a Claude round:
+// the agent-session usage log of the workspace group with the storage key
+// groupKey. The record is attributed to sb. Token and cost figures are read only from a Claude round:
 // agentsession.ExtractUsage parses Claude's stream-json result line, and the
 // other harnesses' streams either lack a line it accepts or carry usage under
 // different field names, so their rounds are recorded with zero usage rather
 // than with figures read from the wrong fields. Failed rounds, a Claude round
-// with no result line, and missing workspace configuration short-circuit
+// with no result line, and a missing key short-circuit
 // silently. Append errors are logged so a persistence failure never fails the
 // user-facing round.
-func (h *Handler) persistAgentRoundUsage(raw []byte, sb harness.ID) {
+func (h *Handler) persistAgentRoundUsage(groupKey string, raw []byte, sb harness.ID) {
 	if agentsession.IsErrorResult(raw) {
 		return
 	}
-	workspaces := h.currentWorkspaces()
-	if len(workspaces) == 0 || h.configDir == "" {
+	if groupKey == "" || h.configDir == "" {
 		return
 	}
 	var usage agentsession.RoundUsage
@@ -827,12 +634,6 @@ func (h *Handler) persistAgentRoundUsage(raw []byte, sb harness.ID) {
 			return
 		}
 		usage = parsed
-	}
-	// Key by the active workspace's stable DataKey, not by a hash recomputed
-	// from the current folders: editing folders must not strand prior usage.
-	groupKey := h.activeDataKey()
-	if groupKey == "" {
-		return
 	}
 	existing, _ := store.ReadAgentSessionUsage(h.configDir, groupKey, time.Time{})
 	rec := store.TurnUsageRecord{

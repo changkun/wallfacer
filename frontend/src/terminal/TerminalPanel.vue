@@ -1,0 +1,135 @@
+<script setup lang="ts">
+// The terminal, a panel that can be docked at any edge. DockWorkspace mounts it
+// once and names the element it is shown in; Teleport moves it there, so the
+// screen and the shells go on. xterm must keep its DOM renderer: one that draws
+// on a canvas loses its content when it is moved.
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import type { Terminal } from '@xterm/xterm';
+import type { FitAddon } from '@xterm/addon-fit';
+import AppIcon from '../ui/AppIcon.vue';
+import { hint } from '../ui/shortcuts';
+import { useTerminalConnection } from './connection';
+import { useDockStore } from './dock';
+import { DOCK_DRAG_KEY } from './drag';
+import { terminalTheme } from './theme';
+import type { DockRegion } from './types';
+
+const props = defineProps<{ target: HTMLElement | null }>();
+
+const EDGES: DockRegion[] = ['left', 'bottom', 'top', 'right'];
+const KILL_LINE = '\x15';
+const KILL_TO_END = '\x0b';
+
+const dock = useDockStore();
+const open = computed(() => dock.isOpen('terminal'));
+const maximized = computed(() => dock.maximized === 'terminal');
+const region = computed(() => dock.regionOf('terminal'));
+
+const container = ref<HTMLElement | null>(null);
+let term: Terminal | undefined;
+let fitter: FitAddon | undefined;
+const watchers: { disconnect: () => void }[] = [];
+
+const shells = useTerminalConnection({
+  size: () => ({ cols: term?.cols ?? 80, rows: term?.rows ?? 24 }),
+  write: (data) => term?.write(data),
+  // The last line stays on clear(); this empties the screen too.
+  clear: () => { term?.clear(); term?.write('\x1b[2J\x1b[H'); },
+  focus: () => term?.focus(),
+}, () => dock.closeTerminal());
+
+function fit() {
+  // A hidden panel has no size to fit.
+  if (open.value && container.value?.offsetWidth) fitter?.fit();
+}
+
+async function start() {
+  const [{ Terminal }, { FitAddon }] = await Promise.all([
+    import('@xterm/xterm'), import('@xterm/addon-fit'), import('@xterm/xterm/css/xterm.css'),
+  ]);
+  if (term || !container.value) return;
+  term = new Terminal({
+    cursorBlink: true,
+    fontSize: 12,
+    fontFamily: 'ui-monospace, "SF Mono", Menlo, Monaco, "Courier New", monospace',
+    theme: terminalTheme(),
+    macOptionIsMeta: true,
+  });
+  fitter = new FitAddon();
+  term.loadAddon(fitter);
+  term.open(container.value);
+  term.onData(shells.input);
+  term.onResize(shells.resize);
+  term.attachCustomKeyEventHandler((e) => {
+    const line = e.metaKey ? { Backspace: KILL_LINE, k: KILL_TO_END }[e.key] : undefined;
+    if (!line) return true;
+    e.preventDefault();
+    if (e.type === 'keydown') shells.input(line);
+    return false;
+  });
+
+  const size = new ResizeObserver(fit);
+  size.observe(container.value);
+  const theme = new MutationObserver(() => { if (term) term.options.theme = terminalTheme(); });
+  theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-palette'] });
+  watchers.push(size, theme);
+}
+
+async function show() {
+  await nextTick();
+  if (!term) await start();
+  else if (!shells.connected()) term.reset();
+  fit();
+  shells.connect();
+  term?.focus();
+}
+watch(open, (on) => { if (on) void show(); });
+watch(() => props.target, async () => {
+  await nextTick();
+  fit();
+  if (open.value) term?.focus();
+});
+onMounted(() => { if (open.value) void show(); });
+onBeforeUnmount(() => {
+  for (const w of watchers) w.disconnect();
+  shells.disconnect();
+  term?.dispose();
+});
+
+const drag = inject(DOCK_DRAG_KEY, null);
+function onBarDown(e: MouseEvent) {
+  if (!(e.target as HTMLElement).closest('button')) drag?.begin('terminal', e);
+}
+</script>
+
+<template>
+  <Teleport :to="props.target" :disabled="!props.target">
+    <section v-show="open" class="dock-panel terminal-panel" aria-label="Terminal">
+      <div class="terminal-tab-bar dock-panel__grip" @mousedown="onBarDown">
+        <div class="terminal-tabs">
+          <div v-for="tab in shells.tabs.value" :key="tab.id" class="terminal-tab" :class="{ 'terminal-tab--active': tab.active }">
+            <button type="button" class="terminal-tab__name" :aria-pressed="tab.active" @click="shells.select(tab.id)">{{ tab.label }}</button>
+            <button type="button" class="terminal-tab__close" :title="`End ${tab.label}`" :aria-label="`End ${tab.label}`" @click="shells.close(tab.id)">
+              <AppIcon name="close" :size="11" />
+            </button>
+          </div>
+          <button type="button" class="icon-btn sm" title="New shell" aria-label="New shell" @click="shells.add()"><AppIcon name="add" :size="13" /></button>
+        </div>
+        <div class="dock-panel__controls">
+          <button
+            v-for="edge in EDGES" :key="edge" type="button" class="icon-btn sm" :class="{ on: region === edge && !maximized }"
+            :aria-pressed="region === edge && !maximized" :title="`Dock at the ${edge}`" :aria-label="`Dock at the ${edge}`" @click="dock.dockTo('terminal', edge)"
+          ><AppIcon :name="`dock-${edge}`" :size="14" /></button>
+          <button
+            type="button" class="icon-btn sm" :class="{ on: maximized }" :aria-pressed="maximized"
+            :title="maximized ? 'Smaller' : 'Fill the page'" :aria-label="maximized ? 'Smaller' : 'Fill the page'" @click="dock.toggleMaximize('terminal')"
+          ><AppIcon name="window" :size="14" /></button>
+          <button type="button" class="icon-btn sm" :title="`Close (${hint('terminal')})`" aria-label="Close the terminal" @click="dock.closeTerminal()">
+            <AppIcon name="close" :size="14" />
+          </button>
+        </div>
+      </div>
+      <div ref="container" class="terminal-screen" />
+    </section>
+  </Teleport>
+</template>

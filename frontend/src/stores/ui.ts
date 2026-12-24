@@ -1,112 +1,65 @@
+// What is open around the page: the dialogs and panels that any screen can ask
+// for, and the controls the page on screen puts in the top bar.
 import { defineStore } from 'pinia';
-import { ref, computed, shallowRef, type Component } from 'vue';
-import { useDockStore } from './dock';
+import { ref, shallowRef, type Component } from 'vue';
+import { getStored, setStored } from '../lib/storage';
 
 const SHOW_ARCHIVED_KEY = 'wallfacer-show-archived';
 
-function readShowArchived(): boolean {
-  try {
-    if (typeof localStorage === 'undefined') return false;
-    return localStorage.getItem(SHOW_ARCHIVED_KEY) === 'true';
-  } catch { return false; }
-}
-
 export const useUiStore = defineStore('ui', () => {
-  const showWorkspaces = ref(false);
-  // Id of the workspace whose settings popup (WorkspaceEditModal) is open, or
-  // null when closed. Opened from the sidebar switcher and the picker's per-row
-  // Edit. A single app-level modal reads this so any surface can raise it.
-  const editWorkspaceId = ref<string | null>(null);
   const showPalette = ref(false);
+  // Text the search opens with.
+  const paletteSeed = ref('');
+  function openPaletteWith(seed: string) {
+    paletteSeed.value = seed;
+    showPalette.value = true;
+  }
+
+  const showShortcuts = ref(false);
+  const showNewWorkspace = ref(false);
+  // The workspace whose settings are open.
+  const editWorkspaceId = ref<string | null>(null);
   const showSystemPrompts = ref(false);
-  // Terminal visibility now lives in the dock store (the terminal is a dockable
-  // panel). These delegate so existing callers keep working unchanged.
-  const showTerminal = computed(() => useDockStore().terminalOpen);
+  // True while the server changes the workspace: the page still shows the old one.
+  const switchingWorkspace = ref(false);
+  // Below the phone breakpoint the navigation is a drawer.
+  const railOpen = ref(false);
+
+  // The board's composer opens when this is set, and clears it.
+  const newTask = ref(false);
   const showExplorer = ref(false);
   const showTrash = ref(false);
-  const showShortcuts = ref(false);
-  const showArchived = ref(readShowArchived());
+  const showArchived = ref(getStored(SHOW_ARCHIVED_KEY) === 'true');
+  function setShowArchived(on: boolean) {
+    showArchived.value = on;
+    setStored(SHOW_ARCHIVED_KEY, String(on));
+  }
 
-  // True while a workspace switch is in flight. AppLayout renders a full-UI
-  // blocking overlay (above every modal) so the user never sees the new active
-  // state painted over stale old content mid-switch.
-  const switchingWorkspace = ref(false);
-
-  // The topbar crumb. AppLayout derives the first segment from the route; a
-  // page that shows a leaf (an open spec, a file) appends it here and clears
-  // it on unmount.
-  const crumbLeaf = ref('');
-  function setCrumbLeaf(leaf: string) { crumbLeaf.value = leaf; }
-  function clearCrumbLeaf() { crumbLeaf.value = ''; }
-
-  // The page's own controls in the topbar (search, toggles). A page registers
-  // a component on mount and clears it on unmount; Topbar renders it. Held
-  // shallow so the component definition is never made reactive.
+  // The page registers its controls when it mounts and clears them when it
+  // goes. Shallow, so that Vue does not make the component itself reactive.
   const topbarActions = shallowRef<Component | null>(null);
   function setTopbarActions(c: Component | null) { topbarActions.value = c; }
   function clearTopbarActions(c?: Component) {
     if (!c || topbarActions.value === c) topbarActions.value = null;
   }
 
-  // Below the phone breakpoint the rail is a drawer; this is its open state.
-  const railOpen = ref(false);
-  function openRail() { railOpen.value = true; }
-  function closeRail() { railOpen.value = false; }
-  function toggleRail() { railOpen.value = !railOpen.value; }
-
-  // Task ids freshly dispatched from Plan mode; a TaskCard consumes its own id
-  // on mount to play a one-shot "just created" pulse, even after navigating to
-  // the board (mirrors ui/js/dispatch-toast.js highlight).
+  // Tasks that have just been dispatched from a spec; the card of each shows
+  // that once, also when the person comes to the board later.
   const dispatchedIds = ref<Set<string>>(new Set());
   function markDispatched(ids: string[]) {
-    if (!ids.length) return;
-    const next = new Set(dispatchedIds.value);
-    for (const id of ids) next.add(id);
-    dispatchedIds.value = next;
+    dispatchedIds.value = new Set([...dispatchedIds.value, ...ids]);
   }
   function consumeDispatched(id: string) {
-    if (!dispatchedIds.value.has(id)) return;
     const next = new Set(dispatchedIds.value);
-    next.delete(id);
-    dispatchedIds.value = next;
+    if (next.delete(id)) dispatchedIds.value = next;
   }
-
-  function setShowArchived(v: boolean) {
-    showArchived.value = v;
-    try { if (typeof localStorage !== 'undefined') localStorage.setItem(SHOW_ARCHIVED_KEY, String(v)); }
-    catch { /* ignore */ }
-  }
-
-  function openWorkspaces() { showWorkspaces.value = true; }
-  function openWorkspaceEdit(id: string) { editWorkspaceId.value = id; }
-  function closeWorkspaceEdit() { editWorkspaceId.value = null; }
-  const paletteSeed = ref('');
-  function openPaletteWith(seed: string) { paletteSeed.value = seed; showPalette.value = true; }
-  function openTerminal() { useDockStore().openTerminal(); }
-  function closeTerminal() { useDockStore().closeTerminal(); }
-  function toggleTerminal() { useDockStore().toggleTerminal(); }
-  function openExplorer() { showExplorer.value = true; }
-  function closeExplorer() { showExplorer.value = false; }
-  function toggleExplorer() { showExplorer.value = !showExplorer.value; }
-  function openTrash() { showTrash.value = true; }
-  function openShortcuts() { showShortcuts.value = true; }
 
   return {
-    showWorkspaces, editWorkspaceId, showPalette,
-    showSystemPrompts, showTerminal,
-    showExplorer, showTrash, showShortcuts, showArchived, setShowArchived,
-    switchingWorkspace,
-    crumbLeaf, setCrumbLeaf, clearCrumbLeaf,
+    showPalette, paletteSeed, openPaletteWith,
+    showShortcuts, showNewWorkspace, editWorkspaceId, showSystemPrompts,
+    switchingWorkspace, railOpen,
+    newTask, showExplorer, showTrash, showArchived, setShowArchived,
     topbarActions, setTopbarActions, clearTopbarActions,
-    railOpen, openRail, closeRail, toggleRail,
     dispatchedIds, markDispatched, consumeDispatched,
-    paletteSeed,
-    openWorkspaces,
-    openWorkspaceEdit, closeWorkspaceEdit,
-    openPaletteWith,
-    openTerminal, closeTerminal, toggleTerminal,
-    openExplorer, closeExplorer, toggleExplorer,
-    openTrash,
-    openShortcuts,
   };
 });

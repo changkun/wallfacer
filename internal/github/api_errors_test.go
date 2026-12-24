@@ -173,7 +173,7 @@ func TestGitHub_PullForBranchMapsThePull(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path, state, head = r.URL.Path, r.URL.Query().Get("state"), r.URL.Query().Get("head")
 		_, _ = w.Write([]byte(`[{"number":5,"title":"T","state":"open","draft":true,"body":"B","html_url":"https://github.com/o/r/pull/5",
-			"created_at":"2026-01-02T03:04:05Z","updated_at":"yesterday","user":{"login":"me"}}]`))
+			"created_at":"2026-01-02T03:04:05Z","updated_at":"yesterday","user":{"login":"me"},"head":{"label":"O:task/a b&c"}}]`))
 	}))
 	defer srv.Close()
 	pr, err := PullForBranch(context.Background(), &Client{BaseURL: srv.URL}, liveToken(), "o", "r", "task/a b&c")
@@ -191,6 +191,26 @@ func TestGitHub_PullForBranchMapsThePull(t *testing.T) {
 	}
 	if *pr != want {
 		t.Errorf("pull = %+v\nwant   %+v", *pr, want)
+	}
+}
+
+// TestGitHub_PullForBranchPicksItsBranch answers with every open pull request,
+// as GitHub does for a filter it does not understand, and expects the one of
+// the branch or none.
+func TestGitHub_PullForBranchPicksItsBranch(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`[{"number":1,"head":{"label":"o:other"}},{"number":2,"head":{"label":"fork:mine"}},
+			{"number":3,"head":{"label":"o:mine"}},{"number":4}]`))
+	}))
+	defer srv.Close()
+	for head, want := range map[string]int{"mine": 3, "fork:mine": 2, "other": 1, "Mine": 0, "gone": 0} {
+		got, err := PullForBranch(context.Background(), &Client{BaseURL: srv.URL}, liveToken(), "o", "r", head)
+		if err != nil {
+			t.Fatalf("PullForBranch(%q): %v", head, err)
+		}
+		if (got == nil) != (want == 0) || got != nil && got.Number != want {
+			t.Errorf("PullForBranch(%q) = %+v, want number %d", head, got, want)
+		}
 	}
 }
 

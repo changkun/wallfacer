@@ -1,5 +1,11 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { writeFile } from 'node:fs/promises';
+
+// The page without anything rendered into it, as the last step of the build
+// writes it. The server hands it out for every address that was not rendered in
+// advance: the console, whole, and the website's own pages behind a sign-in.
+let emptyPage = '';
 
 const wfProxy = process.env.WF_PROXY || 'http://localhost:8080';
 
@@ -14,9 +20,12 @@ export default defineConfig({
   optimizeDeps: { include: ['vue', 'pinia'], exclude: ['vue-router'] },
   ssr: { noExternal: ['latere-ui'] },
   ssgOptions: {
-    includedRoutes(paths: string[]) {
-      return paths.filter(p => !p.includes(':') && !p.includes('*'));
+    includedRoutes: () => ['/', '/install'],
+    onBeforePageRender(_address: string, page: string) {
+      emptyPage = page;
+      return page;
     },
+    onFinished: () => writeFile('dist/app.html', emptyPage),
   },
   server: {
     port: 5173,

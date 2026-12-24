@@ -4,11 +4,11 @@ status: complete
 depends_on:
   - specs/shared/console-redesign/chat.md
 affects:
-  - frontend/src/views/PlanPage.vue
-  - frontend/src/components/plan/SpecTreePanel.vue
-  - frontend/src/components/plan/SpecFocusedView.vue
-  - frontend/src/components/plan/SpecCommentsLayer.vue
-  - frontend/src/components/plan/FloatingToc.vue
+  - frontend/src/plan/PlanPage.vue
+  - frontend/src/plan/SpecTreePanel.vue
+  - frontend/src/plan/SpecFocusedView.vue
+  - frontend/src/plan/SpecCommentsLayer.vue
+  - frontend/src/plan/FloatingToc.vue
   - frontend/src/styles/spec-mode.css
   - frontend/src/styles/docs.css
 effort: large

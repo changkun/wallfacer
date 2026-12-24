@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -21,10 +22,9 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// defaultAutoRetryBudget defines the per-category retry allowances granted to
-// every newly created task. ResetTaskForRetry uses this same map so that a
-// manual retry after a budget-exhausted auto-retry cycle restores the full
-// budget, allowing the auto-retrier to act again on the next failure.
+// defaultAutoRetryBudget is how often a failure of each kind is retried without
+// a person asking for it. A new task starts with it, and so does a task that a
+// person retries.
 var defaultAutoRetryBudget = map[FailureCategory]int{
 	FailureCategoryContainerCrash: 2,
 	FailureCategorySyncError:      2,
@@ -35,6 +35,7 @@ var defaultAutoRetryBudget = map[FailureCategory]int{
 type TaskCreateOptions struct {
 	// ID is an optional pre-assigned UUID. When zero, a new UUID is generated.
 	ID             uuid.UUID
+	Title          string // empty: one is generated from the prompt
 	Prompt         string
 	Criteria       string
 	Timeout        int
@@ -72,11 +73,68 @@ type TaskCreateOptions struct {
 // All fields in opts are normalized (sandbox maps, budget clamps) and persisted
 // together, so no watcher or SSE subscriber can observe a partially-initialized
 // task.  notify is called exactly once.
-func (s *Store) CreateTaskWithOptions(_ context.Context, opts TaskCreateOptions) (*Task, error) {
-	// Build the task struct from opts outside the lock.  Position is the only
-	// field that requires a locked scan of s.tasks; it is set inside the lock
-	// below.  All search-indexed fields (Prompt, Tags) are available from opts
-	// so buildIndexEntry can run before we take any lock.
+func (s *Store) CreateTaskWithOptions(ctx context.Context, opts TaskCreateOptions) (*Task, error) {
+	tasks, err := s.CreateTasks(ctx, []TaskCreateOptions{opts})
+	if err != nil {
+		return nil, err
+	}
+	return &tasks[0], nil
+}
+
+// CreateTasks creates several backlog tasks, each above the one before it, or
+// none when one of them cannot be saved.
+func (s *Store) CreateTasks(_ context.Context, opts []TaskCreateOptions) ([]Task, error) {
+	tasks := make([]*Task, len(opts))
+	for i := range opts {
+		tasks[i] = newTask(opts[i])
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	// New tasks go to the top of the backlog.
+	top, placed := 0, false
+	for _, t := range s.tasks {
+		if t.Status == TaskStatusBacklog && (!placed || t.Position < top) {
+			top, placed = t.Position, true
+		}
+	}
+	for i, task := range tasks {
+		if placed {
+			top--
+		}
+		placed = true
+		task.Position = top
+		err := s.backend.Init(task.ID)
+		if err == nil {
+			err = s.saveTask(task)
+		}
+		if err != nil {
+			for _, saved := range tasks[:i+1] {
+				if rmErr := s.backend.RemoveTask(saved.ID); rmErr != nil {
+					logger.Store.Error("remove a task that was not created", "task", saved.ID, "error", rmErr)
+				}
+			}
+			return nil, err
+		}
+	}
+
+	created := make([]Task, len(tasks))
+	for i, task := range tasks {
+		s.tasks[task.ID] = task
+		s.addToStatusIndex(task.Status, task.ID)
+		s.events[task.ID] = nil
+		s.nextSeq[task.ID] = 1
+		s.eventsLoaded[task.ID] = true
+		s.searchIndex[task.ID] = buildIndexEntry(task, "")
+		s.notify(task, false)
+		created[i] = deepCloneTask(task)
+	}
+	return created, nil
+}
+
+// newTask returns the task that opts describe, without a position.
+func newTask(opts TaskCreateOptions) *Task {
 	id := opts.ID
 	if id == (uuid.UUID{}) {
 		id = uuid.New()
@@ -85,26 +143,20 @@ func (s *Store) CreateTaskWithOptions(_ context.Context, opts TaskCreateOptions)
 	now := time.Now()
 
 	task := &Task{
-		SchemaVersion:  constants.CurrentTaskSchemaVersion,
-		ID:             id,
-		Prompt:         opts.Prompt,
-		Criteria:       opts.Criteria,
-		Status:         TaskStatusBacklog,
-		Turns:          0,
-		Timeout:        clampTimeout(opts.Timeout),
-		MountWorktrees: opts.MountWorktrees,
-		Kind:           opts.Kind,
-		FlowID:         opts.FlowID,
-		// Position is set under the lock after scanning existing backlog tasks.
-		CreatedAt: now,
-		UpdatedAt: now,
-		// AutoRetryBudget provides per-category retry allowances for transient
-		// failures. Budget is only granted for categories where retrying is safe.
-		AutoRetryBudget: map[FailureCategory]int{
-			FailureCategoryContainerCrash: defaultAutoRetryBudget[FailureCategoryContainerCrash],
-			FailureCategorySyncError:      defaultAutoRetryBudget[FailureCategorySyncError],
-			FailureCategoryWorktree:       defaultAutoRetryBudget[FailureCategoryWorktree],
-		},
+		SchemaVersion:   constants.CurrentTaskSchemaVersion,
+		ID:              id,
+		Title:           opts.Title,
+		Prompt:          opts.Prompt,
+		Criteria:        opts.Criteria,
+		Status:          TaskStatusBacklog,
+		Turns:           0,
+		Timeout:         clampTimeout(opts.Timeout),
+		MountWorktrees:  opts.MountWorktrees,
+		Kind:            opts.Kind,
+		FlowID:          opts.FlowID,
+		CreatedAt:       now,
+		UpdatedAt:       now,
+		AutoRetryBudget: maps.Clone(defaultAutoRetryBudget),
 	}
 
 	// Tags: deep-copy to protect store state from caller mutation.
@@ -171,52 +223,7 @@ func (s *Store) CreateTaskWithOptions(_ context.Context, opts TaskCreateOptions)
 		task.RoutineSpawnFlow = opts.RoutineSpawnFlow
 	}
 
-	// Build the search index entry before acquiring the lock.  Position is not
-	// a search-indexed field, so the entry is fully accurate even though
-	// task.Position has not been set yet.
-	entry := buildIndexEntry(task, "")
-
-	// Create the task directory outside the lock; the directory name is derived
-	// from the UUID which is already fixed, so no race is possible.
-	if err := s.backend.Init(task.ID); err != nil {
-		return nil, err
-	}
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	// Compute top-of-backlog position under the lock.
-	// New tasks get position = (minimum existing backlog position) - 1 so
-	// they appear at the top of the backlog column in the UI. When no
-	// backlog tasks exist, position defaults to 0.
-	minPos := 0
-	hasBacklog := false
-	for _, t := range s.tasks {
-		if t.Status == TaskStatusBacklog {
-			if !hasBacklog || t.Position < minPos {
-				minPos = t.Position
-				hasBacklog = true
-			}
-		}
-	}
-	if hasBacklog {
-		task.Position = minPos - 1
-	}
-
-	if err := s.saveTask(task.ID, task); err != nil {
-		return nil, err
-	}
-
-	s.tasks[task.ID] = task
-	s.addToStatusIndex(task.Status, task.ID)
-	s.events[task.ID] = nil
-	s.nextSeq[task.ID] = 1
-	s.eventsLoaded[task.ID] = true
-	s.searchIndex[task.ID] = entry
-	s.notify(task, false)
-
-	ret := deepCloneTask(task)
-	return &ret, nil
+	return task
 }
 
 // normalizeSandboxByActivity validates and normalizes a sandbox-by-activity map.
@@ -438,9 +445,3 @@ func (s *Store) PurgeExpiredTombstones(retentionDays int) {
 		}
 	}
 }
-
-// UpdateTaskStatus sets a task's status field, enforcing the state machine.
-// Returns statemachine.ErrInvalidTransition if the requested transition is not allowed.
-// When transitioning to TaskStatusDone, a summary.json is written atomically
-// before subscribers are notified, so the file is always present by the time
-// any observer sees the done state.

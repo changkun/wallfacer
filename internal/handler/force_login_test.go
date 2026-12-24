@@ -58,7 +58,7 @@ func (fakeAuthProvider) AuthURL() string { return "https://auth.latere.ai" }
 
 // TestForceLogin_AnonymousBrowserRedirectsToLogin covers the core
 // contract: cloud mode + anonymous HTML GET → 302 to /login with
-// the original path preserved in ?next=.
+// the original path preserved in ?return_to=.
 func TestForceLogin_AnonymousBrowserRedirectsToLogin(t *testing.T) {
 	h := newAuthHandler(t)
 	mw := h.ForceLogin(neverReached(t))
@@ -75,8 +75,8 @@ func TestForceLogin_AnonymousBrowserRedirectsToLogin(t *testing.T) {
 	if !strings.HasPrefix(loc, "/login") {
 		t.Fatalf("Location = %q, want /login prefix", loc)
 	}
-	if !strings.Contains(loc, "next=%2Fmode%2Fboard") {
-		t.Errorf("Location = %q, want next=%%2Fmode%%2Fboard", loc)
+	if !strings.Contains(loc, "return_to=%2Fmode%2Fboard") {
+		t.Errorf("Location = %q, want return_to=%%2Fmode%%2Fboard", loc)
 	}
 }
 
@@ -156,7 +156,7 @@ func TestForceLogin_LocalModeIsIdentity(t *testing.T) {
 
 // TestForceLogin_RejectsAbsoluteNext confirms the open-redirect
 // guard: a crafted request path that looks like an absolute URL
-// must not survive into the ?next= parameter.
+// must not survive into the ?return_to= parameter.
 func TestForceLogin_RejectsAbsoluteNext(t *testing.T) {
 	h := newAuthHandler(t)
 	mw := h.ForceLogin(neverReached(t))
@@ -172,7 +172,7 @@ func TestForceLogin_RejectsAbsoluteNext(t *testing.T) {
 	}
 	loc := w.Header().Get("Location")
 	if loc != "/login" {
-		t.Errorf("Location = %q, want bare /login (next dropped)", loc)
+		t.Errorf("Location = %q, want bare /login (return address dropped)", loc)
 	}
 }
 

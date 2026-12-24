@@ -1,0 +1,103 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler
+
+import (
+	"encoding/json/v2"
+	"fmt"
+	"io/fs"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"testing"
+	"testing/fstest"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+)
+
+func testDocsFS() fstest.MapFS {
+	return fstest.MapFS{
+		"docs/guide/automation.md": {Data: []byte(
+			"# Automation\n\nEach toggle drives one server-side watcher that promotes backlog tasks.\n")},
+		"docs/guide/workspaces.md": {Data: []byte(
+			"# Workspaces\n\nA workspace scopes every task to a directory on disk.\n")},
+		"docs/internals/architecture.md": {Data: []byte(
+			"# Architecture\n\nThe server embeds a watcher engine for automation lifecycles.\n")},
+		"docs/guide/images/board.png": {Data: []byte("not markdown")},
+	}
+}
+
+// searchDocs asks the documentation in files for query.
+func searchDocs(t *testing.T, files fs.FS, query string) []docSearchHit {
+	t.Helper()
+	w := httptest.NewRecorder()
+	NewDocs(files).SearchDocs(w, httptest.NewRequest(http.MethodGet, "/api/docs-search?q="+url.QueryEscape(query), nil))
+	var hits []docSearchHit
+	if err := json.Unmarshal(w.Body.Bytes(), &hits, jsonopt.Read); err != nil || hits == nil || w.Code != http.StatusOK {
+		t.Fatalf("search %q: %d %s", query, w.Code, w.Body)
+	}
+	return hits
+}
+
+func TestSearchDocsTitleMatchRanksFirst(t *testing.T) {
+	// "automation" matches the title of automation.md AND the body of
+	// architecture.md; the title hit must come first.
+	hits := searchDocs(t, testDocsFS(), "automation")
+	if len(hits) < 2 {
+		t.Fatalf("want >=2 hits, got %d: %+v", len(hits), hits)
+	}
+	if hits[0].Slug != "guide/automation" {
+		t.Errorf("title match should rank first, got slug %q", hits[0].Slug)
+	}
+	foundArch := false
+	for _, h := range hits {
+		if h.Slug == "internals/architecture" {
+			foundArch = true
+		}
+	}
+	if !foundArch {
+		t.Errorf("body match internals/architecture missing from %+v", hits)
+	}
+}
+
+func TestSearchDocsBodyOnlyMatch(t *testing.T) {
+	// "directory" appears only in the body of workspaces.md, never a title.
+	hits := searchDocs(t, testDocsFS(), "directory")
+	if len(hits) != 1 {
+		t.Fatalf("want 1 hit, got %d: %+v", len(hits), hits)
+	}
+	if hits[0].Slug != "guide/workspaces" {
+		t.Errorf("got slug %q, want guide/workspaces", hits[0].Slug)
+	}
+	if hits[0].Title != "Workspaces" {
+		t.Errorf("got title %q, want Workspaces", hits[0].Title)
+	}
+	if hits[0].Snippet == "" {
+		t.Error("body match should carry a context snippet")
+	}
+}
+
+func TestSearchDocsShortQueryFindsNothing(t *testing.T) {
+	for _, query := range []string{"a", "   ", ""} {
+		if hits := searchDocs(t, testDocsFS(), query); len(hits) != 0 {
+			t.Errorf("search %q found %+v", query, hits)
+		}
+	}
+}
+
+func TestSearchDocsCaseInsensitive(t *testing.T) {
+	if hits := searchDocs(t, testDocsFS(), "WORKSPACE"); len(hits) == 0 {
+		t.Error("search should be case-insensitive")
+	}
+}
+
+func TestSearchDocsReturnsTwentyAtMost(t *testing.T) {
+	files := fstest.MapFS{}
+	for i := range 25 {
+		files[fmt.Sprintf("docs/guide/page-%02d.md", i)] = &fstest.MapFile{Data: []byte("# Page\n\nThe needle.\n")}
+	}
+	if hits := searchDocs(t, files, "needle"); len(hits) != 20 {
+		t.Errorf("%d hits, want 20", len(hits))
+	}
+}

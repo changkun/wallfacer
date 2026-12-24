@@ -16,7 +16,6 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/circuitbreaker"
-	"latere.ai/x/pkg/httpjson"
 	"latere.ai/x/pkg/metrics"
 	"latere.ai/x/pkg/routine"
 	"latere.ai/x/pkg/trackedwg"
@@ -153,7 +152,6 @@ type Handler struct {
 	autotest      atomic.Bool
 	autosubmit    atomic.Bool
 	autosync      atomic.Bool
-	autopush      atomic.Bool
 	reviewEnabled atomic.Bool
 
 	// verifier drives adversarial post-run verification (review). It is set
@@ -210,12 +208,6 @@ type Handler struct {
 	commitsBehindCache *commitsBehindCache
 	fileIndex          *fileIndex
 	spanCache          spanStatsCache
-
-	// explorerCommitMu serializes explorer auto-commits per workspace so a
-	// burst of rapid saves queues on the git index instead of colliding on
-	// index.lock and silently dropping a commit. Keyed by resolved workspace
-	// path; values are *sync.Mutex.
-	explorerCommitMu sync.Map
 
 	// cachedMaxParallel and cachedMaxTestParallel cache the configured parallel
 	// task limits so that maxConcurrentTasks/maxTestConcurrentTasks do not
@@ -317,10 +309,6 @@ func NewHandler(s *store.Store, r runner.Interface, configDir string, workspaces
 	// Initialize the review verifier once; ReviewEnabled() is the runtime gate.
 	// Critics rotate the configured harnesses per fork for perspective diversity.
 	h.verifier = wadversarial.NewReviewVerifier(r, reviewCriticHarnessIDs...)
-	// Initialize auto-push from env config so the header toggle reflects the persisted state.
-	if envCfg, err := envconfig.Parse(r.EnvFile()); err == nil {
-		h.autopush.Store(envCfg.AutoPushEnabled)
-	}
 	// Populate the per-group concurrency override cache from disk.
 	h.reloadGroupLimits()
 	// Initialize handler state from the current workspace snapshot.
@@ -358,12 +346,12 @@ func (h *Handler) currentStore() (*store.Store, bool) {
 	return s, s != nil
 }
 
-// requireStore returns the active store or writes a 503 Service Unavailable
-// response if no store is configured. Returns (nil, false) on failure.
-func (h *Handler) requireStore(w http.ResponseWriter) (*store.Store, bool) {
+// requireStore returns the active store. It answers the request with
+// failNoWorkspace when it returns false.
+func (h *Handler) requireStore(w http.ResponseWriter, r *http.Request) (*store.Store, bool) {
 	s, ok := h.currentStore()
 	if !ok || s == nil {
-		httpjson.Write(w, http.StatusServiceUnavailable, map[string]string{"error": "no workspaces configured"})
+		fail(w, r, failNoWorkspace, nil)
 		return nil, false
 	}
 	return s, true
@@ -629,7 +617,7 @@ func (h *Handler) hasStore() bool {
 func (h *Handler) RequireStoreMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !h.hasStore() {
-			httpjson.Write(w, http.StatusServiceUnavailable, map[string]string{"error": "no workspaces configured"})
+			fail(w, r, failNoWorkspace, nil)
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -648,7 +636,7 @@ func (h *Handler) RequireStoreMiddleware(next http.Handler) http.Handler {
 func (h *Handler) RequirePrincipalMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if h.HasAuth() && principalFromRequest(r) == nil {
-			httpjson.Write(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
+			fail(w, r, failSignInRequired, nil)
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -737,11 +725,12 @@ func (h *Handler) AutosyncEnabled() bool { return h.autosync.Load() }
 // SetAutosync enables or disables auto-sync (catch up) mode.
 func (h *Handler) SetAutosync(enabled bool) { h.autosync.Store(enabled) }
 
-// AutopushEnabled returns whether auto-push mode is active.
-func (h *Handler) AutopushEnabled() bool { return h.autopush.Load() }
-
-// SetAutopush enables or disables auto-push mode.
-func (h *Handler) SetAutopush(enabled bool) { h.autopush.Store(enabled) }
+// AutopushEnabled returns whether finished work is pushed. It is a setting and
+// not kept here: the runner reads it from the settings file at every commit.
+func (h *Handler) AutopushEnabled() bool {
+	cfg, err := envconfig.Parse(h.envFile)
+	return err == nil && cfg.AutoPushEnabled
+}
 
 // openWatcherBreaker opens the circuit breaker for a specific watcher.
 // It does NOT disable other watchers. Returns true if the breaker was

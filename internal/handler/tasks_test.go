@@ -23,7 +23,6 @@ import (
 	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
-	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -322,38 +321,6 @@ func TestCreateTask_Success(t *testing.T) {
 	}
 	if task.Status != store.TaskStatusBacklog {
 		t.Errorf("expected status backlog, got %s", task.Status)
-	}
-}
-
-// TestCreateTask_RejectsSandboxField covers the retirement of the
-// per-task sandbox field on POST. Harness choice now lives on the
-// agent a flow step references; per-task overrides are applied
-// via PATCH /api/tasks/{id} after creation.
-func TestCreateTask_RejectsSandboxField(t *testing.T) {
-	h, _ := newTestHandlerWithEnv(t)
-	body := `{"prompt": "build a thing", "sandbox": "codex"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.CreateTask(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
-	}
-	if !strings.Contains(w.Body.String(), "PATCH") {
-		t.Errorf("expected error body to reference PATCH migration path; got %q", w.Body.String())
-	}
-}
-
-// TestCreateTask_RejectsSandboxByActivity is the sibling guard
-// for the old per-activity sandbox map. Same migration guidance
-// applies: use the Harness pin on the agent definition.
-func TestCreateTask_RejectsSandboxByActivity(t *testing.T) {
-	h, _ := newTestHandlerWithEnv(t)
-	body := `{"prompt": "build a thing", "sandbox_by_activity": {"implementation": "codex"}}`
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.CreateTask(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
 	}
 }
 
@@ -1278,12 +1245,12 @@ func TestUpdateTask_SetDependsOn_SelfDependency(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.UpdateTask(w, req, a.ID)
 
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for self-dependency, got %d", w.Code)
+	if w.Code != http.StatusUnprocessableEntity {
+		t.Errorf("expected 422 for self-dependency, got %d", w.Code)
 	}
 }
 
-// TestUpdateTask_SetDependsOn_UnknownUUID verifies that a non-existent dependency UUID returns 400.
+// TestUpdateTask_SetDependsOn_UnknownUUID verifies that a non-existent dependency UUID returns 422.
 func TestUpdateTask_SetDependsOn_UnknownUUID(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -1295,8 +1262,8 @@ func TestUpdateTask_SetDependsOn_UnknownUUID(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.UpdateTask(w, req, a.ID)
 
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for unknown UUID, got %d", w.Code)
+	if w.Code != http.StatusUnprocessableEntity {
+		t.Errorf("expected 422 for unknown UUID, got %d", w.Code)
 	}
 }
 
@@ -1331,8 +1298,8 @@ func TestUpdateTask_SetDependsOn_DirectCycle(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.UpdateTask(w, req, b.ID)
 
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for direct cycle, got %d", w.Code)
+	if w.Code != http.StatusUnprocessableEntity {
+		t.Errorf("expected 422 for direct cycle, got %d", w.Code)
 	}
 }
 
@@ -1354,8 +1321,8 @@ func TestUpdateTask_SetDependsOn_TransitiveCycle(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.UpdateTask(w, req, c.ID)
 
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for transitive cycle, got %d", w.Code)
+	if w.Code != http.StatusUnprocessableEntity {
+		t.Errorf("expected 422 for transitive cycle, got %d", w.Code)
 	}
 }
 
@@ -1492,188 +1459,6 @@ func TestTryAutoPromote_DoesNotCountTestRuns(t *testing.T) {
 	got, _ := h.store.GetTask(ctx, backlog.ID)
 	if got.Status != store.TaskStatusInProgress {
 		t.Errorf("expected backlog task to be promoted (test-run should not block regular slots), got %s", got.Status)
-	}
-}
-
-func TestTryAutoRetry_ContainerCrash(t *testing.T) {
-	h := newTestHandler(t)
-	ctx := context.Background()
-
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "retry me", Timeout: 15})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed)
-
-	if err := h.store.SetTaskFailureCategory(ctx, task.ID, store.FailureCategoryContainerCrash); err != nil {
-		t.Fatalf("SetTaskFailureCategory: %v", err)
-	}
-
-	failed, err := h.store.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
-	}
-	h.tryAutoRetry(ctx, h.store, *failed)
-
-	got, err := h.store.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatalf("GetTask after tryAutoRetry: %v", err)
-	}
-	if got.Status != store.TaskStatusBacklog {
-		t.Fatalf("Status = %q, want %q", got.Status, store.TaskStatusBacklog)
-	}
-}
-
-func TestTryAutoRetry_AgentError(t *testing.T) {
-	h := newTestHandler(t)
-	ctx := context.Background()
-
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "do not retry", Timeout: 15})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed)
-
-	if err := h.store.SetTaskFailureCategory(ctx, task.ID, store.FailureCategoryAgentError); err != nil {
-		t.Fatalf("SetTaskFailureCategory: %v", err)
-	}
-
-	failed, err := h.store.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
-	}
-	h.tryAutoRetry(ctx, h.store, *failed)
-
-	got, err := h.store.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatalf("GetTask after tryAutoRetry: %v", err)
-	}
-	if got.Status != store.TaskStatusFailed {
-		t.Fatalf("Status = %q, want %q", got.Status, store.TaskStatusFailed)
-	}
-}
-
-func TestTryAutoRetry_MaxRetries(t *testing.T) {
-	h := newTestHandler(t)
-	ctx := context.Background()
-
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "retry budget exhausted", Timeout: 15})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed)
-
-	if err := h.store.SetTaskFailureCategory(ctx, task.ID, store.FailureCategoryContainerCrash); err != nil {
-		t.Fatalf("SetTaskFailureCategory: %v", err)
-	}
-	for i := range constants.MaxAutoRetries {
-		if err := h.store.IncrementAutoRetryCount(ctx, task.ID, store.FailureCategoryContainerCrash); err != nil {
-			t.Fatalf("IncrementAutoRetryCount(%d): %v", i, err)
-		}
-	}
-
-	failed, err := h.store.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
-	}
-	if got := failed.AutoRetryCount; got != constants.MaxAutoRetries {
-		t.Fatalf("AutoRetryCount = %d, want %d", got, constants.MaxAutoRetries)
-	}
-	h.tryAutoRetry(ctx, h.store, *failed)
-
-	got, err := h.store.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatalf("GetTask after tryAutoRetry: %v", err)
-	}
-	if got.Status != store.TaskStatusFailed {
-		t.Fatalf("Status = %q, want %q", got.Status, store.TaskStatusFailed)
-	}
-}
-
-func TestTryAutoRetry_CircuitOpen(t *testing.T) {
-	h := newTestHandler(t)
-	ctx := context.Background()
-
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "blocked by circuit", Timeout: 15})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed)
-
-	if err := h.store.SetTaskFailureCategory(ctx, task.ID, store.FailureCategoryContainerCrash); err != nil {
-		t.Fatalf("SetTaskFailureCategory: %v", err)
-	}
-	for range constants.DefaultCBThreshold {
-		h.runner.RecordContainerFailure()
-	}
-
-	failed, err := h.store.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
-	}
-	h.tryAutoRetry(ctx, h.store, *failed)
-
-	got, err := h.store.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatalf("GetTask after tryAutoRetry: %v", err)
-	}
-	if got.Status != store.TaskStatusFailed {
-		t.Fatalf("Status = %q, want %q", got.Status, store.TaskStatusFailed)
-	}
-}
-
-// TestTryAutoRetry_ManualRetriesDoNotBlock verifies that manual retries
-// (via ResetTaskForRetry, which increments RetryHistory but not AutoRetryCount)
-// do not consume the auto-retry budget. A task with a long RetryHistory but
-// AutoRetryCount=0 and remaining budget should still be auto-retried.
-func TestTryAutoRetry_ManualRetriesDoNotBlock(t *testing.T) {
-	h := newTestHandler(t)
-	ctx := context.Background()
-
-	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "manual retries should not block auto-retry", Timeout: 15})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed)
-
-	if err := h.store.SetTaskFailureCategory(ctx, task.ID, store.FailureCategoryContainerCrash); err != nil {
-		t.Fatalf("SetTaskFailureCategory: %v", err)
-	}
-
-	// Simulate two manual retries: RetryHistory grows but AutoRetryCount stays 0.
-	for i := range 2 {
-		if err := h.store.ResetTaskForRetry(ctx, task.ID, task.Prompt, false); err != nil {
-			t.Fatalf("ResetTaskForRetry(%d): %v", i, err)
-		}
-		_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed)
-
-		if err := h.store.SetTaskFailureCategory(ctx, task.ID, store.FailureCategoryContainerCrash); err != nil {
-			t.Fatalf("SetTaskFailureCategory(%d): %v", i, err)
-		}
-	}
-
-	failed, err := h.store.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
-	}
-	if len(failed.RetryHistory) != 2 {
-		t.Fatalf("RetryHistory len = %d, want 2", len(failed.RetryHistory))
-	}
-	if failed.AutoRetryCount != 0 {
-		t.Fatalf("AutoRetryCount = %d, want 0", failed.AutoRetryCount)
-	}
-
-	// tryAutoRetry should NOT be suppressed: AutoRetryCount=0 < constants.MaxAutoRetries
-	// and budget remains (container_crash starts with 2).
-	h.tryAutoRetry(ctx, h.store, *failed)
-
-	got, err := h.store.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatalf("GetTask after tryAutoRetry: %v", err)
-	}
-	if got.Status != store.TaskStatusBacklog {
-		t.Fatalf("Status = %q, want %q (manual retries should not block auto-retry)",
-			got.Status, store.TaskStatusBacklog)
 	}
 }
 
@@ -3036,8 +2821,8 @@ func TestBatchCreateTasks_CycleDetection(t *testing.T) {
 	var resp map[string]any
 	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
-	if resp["error"] != "cycle detected" {
-		t.Errorf("expected 'cycle detected' error, got %v", resp["error"])
+	if e, _ := resp["error"].(map[string]any); e["code"] != "task_dependency_cycle" {
+		t.Errorf("expected a refusal for the cycle, got %v", resp["error"])
 	}
 }
 
@@ -3062,8 +2847,8 @@ func TestBatchCreateTasks_SelfRefRejected(t *testing.T) {
 	}
 	var resp map[string]any
 	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
-	if resp["error"] != "cycle detected" {
-		t.Errorf("expected 'cycle detected' error, got %v", resp["error"])
+	if e, _ := resp["error"].(map[string]any); e["code"] != "task_dependency_cycle" {
+		t.Errorf("expected a refusal for the cycle, got %v", resp["error"])
 	}
 }
 
@@ -3429,27 +3214,6 @@ func storeTaskCount(t *testing.T, h *Handler) int {
 	return len(tasks)
 }
 
-// TestBatchCreateTasks_RejectsSandboxLeavesStoreEmpty confirms the
-// deprecated sandbox field bails out of the batch atomically: the
-// handler 400s on the first offending ref and nothing lands in the
-// store.
-func TestBatchCreateTasks_RejectsSandboxLeavesStoreEmpty(t *testing.T) {
-	h := newTestHandler(t)
-
-	body := `{"tasks":[
-		{"ref":"A","prompt":"do A"},
-		{"ref":"B","prompt":"do B","sandbox":"codex"}
-	]}`
-	w := callBatchCreate(t, h, body)
-
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
-	}
-	if storeTaskCount(t, h) != 0 {
-		t.Errorf("expected store to be empty after validation failure, got %d tasks", storeTaskCount(t, h))
-	}
-}
-
 // TestBatchCreateTasks_NonexistentExternalDepLeavesStoreEmpty verifies that a
 // depends_on_refs entry pointing to a UUID that does not exist in the store
 // causes a 422 response with zero tasks persisted.
@@ -3724,25 +3488,6 @@ func TestBatchCreateTasks_ReturnsTasksAndDeps(t *testing.T) {
 	}
 }
 
-// TestBatchCreateTasks_RejectsSandboxField guards the Phase-5
-// cleanup at the batch endpoint: per-task sandbox overrides must
-// not leak back through the batch path.
-func TestBatchCreateTasks_RejectsSandboxField(t *testing.T) {
-	h := newTestHandler(t)
-
-	body := `{"tasks":[{"ref":"A","prompt":"task A","sandbox":"claude"}]}`
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/batch", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.BatchCreateTasks(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
-	}
-	if !strings.Contains(w.Body.String(), "ref \"A\"") {
-		t.Errorf("expected error body to cite the offending ref; got %q", w.Body.String())
-	}
-}
-
 // TestBatchCreateTasks_EmitsOneDeltaPerTask verifies that each batch task
 // emits exactly one SSE delta.
 func TestBatchCreateTasks_EmitsOneDeltaPerTask(t *testing.T) {
@@ -3819,182 +3564,6 @@ func TestCreateTask_ScheduledTaskNotAutoPromotedBeforeScheduledAt(t *testing.T) 
 	}
 	if got.Status != store.TaskStatusBacklog {
 		t.Errorf("scheduled task was auto-promoted before scheduled_at: status=%s", got.Status)
-	}
-}
-
-// ---------------------------------------------------------------------------
-// Auto-retry integration tests
-// ---------------------------------------------------------------------------
-
-func autoRetryCrashCmd(t *testing.T) string {
-	t.Helper()
-	dir := t.TempDir()
-	script := filepath.Join(dir, "fake-cmd")
-	if err := os.WriteFile(script, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	return script
-}
-
-func autoRetryBudgetErrorCmd(t *testing.T) string {
-	t.Helper()
-	dir := t.TempDir()
-	out := `{"result":"budget exceeded","session_id":"s1","stop_reason":"end_turn","is_error":true,"total_cost_usd":0.001}`
-	script := filepath.Join(dir, "fake-cmd")
-	content := fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' '%s'\nexit 0\n", out)
-	if err := os.WriteFile(script, []byte(content), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	return script
-}
-
-func setupAutoRetryRunner(t *testing.T, cmd string) (*store.Store, *runner.Runner) {
-	t.Helper()
-	repo := setupRepo(t)
-
-	// Use os.MkdirTemp for the store directory so that background compaction
-	// goroutines (fired on status transitions) do not race with t.TempDir
-	// cleanup. On Linux /dev/shm is preferred for speed; on macOS it falls
-	// back to the default tmp dir.
-	dataDir, err := os.MkdirTemp("/dev/shm", "wallfacer-ar-*")
-	if err != nil {
-		dataDir, err = os.MkdirTemp("", "wallfacer-ar-*")
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	s, storeErr := storetest.NewFileStore(t, dataDir)
-	if storeErr != nil {
-		_ = os.RemoveAll(dataDir)
-		t.Fatal(storeErr)
-	}
-
-	worktreesDir, err := os.MkdirTemp("", "wallfacer-ar-wt-*")
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := runner.NewRunner(s, runner.RunnerConfig{
-		Command:          cmd,
-		Workspaces:       []string{repo},
-		WorktreesDir:     worktreesDir,
-		HostClaudeBinary: cmd,
-		HostCodexBinary:  cmd,
-	})
-	// Cleanups run LIFO: first drain background goroutines and compaction,
-	// then remove temp directories.
-	t.Cleanup(func() { _ = os.RemoveAll(dataDir) })
-	t.Cleanup(func() { _ = os.RemoveAll(worktreesDir) })
-	t.Cleanup(s.WaitCompaction)
-	t.Cleanup(r.WaitBackground)
-	t.Cleanup(r.Shutdown)
-	return s, r
-}
-
-func TestAutoRetry_ContainerCrash(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("requires Unix shell")
-	}
-	cmd := autoRetryCrashCmd(t)
-	s, r := setupAutoRetryRunner(t, cmd)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "crash retry test", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	for i := range 3 {
-		if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-			t.Fatalf("run %d: UpdateTaskStatus in_progress: %v", i+1, err)
-		}
-		r.Run(task.ID, "do the task", "", false)
-
-		got, err := s.GetTask(ctx, task.ID)
-		if err != nil {
-			t.Fatalf("run %d: GetTask: %v", i+1, err)
-		}
-		if i < 2 {
-			if got.Status != store.TaskStatusBacklog {
-				t.Errorf("run %d: expected backlog after auto-retry, got %s", i+1, got.Status)
-			}
-		} else {
-			if got.Status != store.TaskStatusFailed {
-				t.Errorf("run %d: expected failed after budget exhausted, got %s", i+1, got.Status)
-			}
-			if got.FailureCategory != store.FailureCategoryContainerCrash {
-				t.Errorf("run %d: expected failure_category=%s, got %s",
-					i+1, store.FailureCategoryContainerCrash, got.FailureCategory)
-			}
-			if got.AutoRetryCount != 2 {
-				t.Errorf("run %d: expected AutoRetryCount=2, got %d", i+1, got.AutoRetryCount)
-			}
-		}
-	}
-}
-
-func TestAutoRetry_BudgetCategoryDoesNotRetry(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("requires Unix shell")
-	}
-	cmd := autoRetryBudgetErrorCmd(t)
-	s, r := setupAutoRetryRunner(t, cmd)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "budget exceeded test", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	r.Run(task.ID, "do the task", "", false)
-
-	got, err := s.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Status != store.TaskStatusFailed {
-		t.Errorf("expected failed (no retry budget for budget_exceeded), got %s", got.Status)
-	}
-	if got.AutoRetryCount != 0 {
-		t.Errorf("expected AutoRetryCount=0 (no retry attempted), got %d", got.AutoRetryCount)
-	}
-}
-
-func TestAutoRetry_MaxTotalCap(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("requires Unix shell")
-	}
-	cmd := autoRetryCrashCmd(t)
-	s, r := setupAutoRetryRunner(t, cmd)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "total cap test", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	for range 3 {
-		if err := s.IncrementAutoRetryCount(ctx, task.ID, store.FailureCategorySyncError); err != nil {
-			t.Fatalf("IncrementAutoRetryCount: %v", err)
-		}
-	}
-
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	r.Run(task.ID, "do the task", "", false)
-
-	got, err := s.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Status != store.TaskStatusFailed {
-		t.Errorf("expected failed (global cap reached), got %s", got.Status)
-	}
-	if got.AutoRetryCount != 3 {
-		t.Errorf("expected AutoRetryCount=3 (unchanged after cap), got %d", got.AutoRetryCount)
 	}
 }
 
@@ -4556,7 +4125,7 @@ func TestAutoPromote_PromotesAfterOrphanedDepCleared(t *testing.T) {
 // bodies round-trip to the stored task without mutation.
 func TestCreateTask_FlowFieldPersisted(t *testing.T) {
 	h := newTestHandler(t)
-	body := `{"prompt": "refine this", "flow": "refine-only", "timeout": 5}`
+	body := `{"prompt": "refine this", "flow": "implement", "timeout": 5}`
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(body))
 	w := httptest.NewRecorder()
 	h.CreateTask(w, req)
@@ -4568,8 +4137,8 @@ func TestCreateTask_FlowFieldPersisted(t *testing.T) {
 	if err := json.UnmarshalRead(w.Body, &task, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if task.FlowID != "refine-only" {
-		t.Errorf("FlowID = %q, want refine-only", task.FlowID)
+	if task.FlowID != "implement" {
+		t.Errorf("FlowID = %q, want implement", task.FlowID)
 	}
 }
 
@@ -4591,8 +4160,7 @@ func TestPatchTask_RejectedWhenLocked(t *testing.T) {
 	threadID := threads[0].ID
 	cs, _ := tm.Store(threadID)
 	_ = cs.SaveSession(agentsession.ResumeInfo{FocusedTask: task.ID.String()})
-	h.agentSession.SetBusy(true, threadID)
-	defer h.agentSession.SetBusy(false, "")
+	defer beginTurn(t, h.agentSession, threadID).End()
 
 	// Attempt to move the task to in_progress — should be rejected with 409.
 	body := `{"status":"in_progress"}`

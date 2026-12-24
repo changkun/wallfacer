@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/apicontract/tstypes"
 )
 
 // repoRoot returns the repository root directory by walking up from this
@@ -42,6 +44,22 @@ func TestGeneratedContractJSON_NotStale(t *testing.T) {
 		t.Errorf("docs/internals/api-contract.json is stale.\n"+
 			"Run 'make api-contract' to regenerate from internal/apicontract/routes.go.\n"+
 			"want len=%d got len=%d", len(want), len(got))
+	}
+}
+
+// The console's types follow the Go types they are generated from.
+func TestGeneratedTypes_NotStale(t *testing.T) {
+	want, err := tstypes.Generate(repoRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(repoRoot(t), "frontend", "src", "api", "types.gen.ts")
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v\nRun 'make api-contract' to generate it.", path, err)
+	}
+	if string(got) != string(want) {
+		t.Error("frontend/src/api/types.gen.ts is stale. Run 'make api-contract'.")
 	}
 }
 

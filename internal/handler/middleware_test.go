@@ -6,15 +6,20 @@ package handler
 import (
 	"context"
 	"encoding/json/v2"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/apicontract"
 	"latere.ai/x/wallfacer/internal/auth"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -54,7 +59,9 @@ func TestCreateTask_BodyTooLarge(t *testing.T) {
 
 	h.CreateTask(w, r)
 
-	assertBodyTooLarge(t, w)
+	if w.Code != http.StatusRequestEntityTooLarge || !strings.Contains(w.Body.String(), `"body_too_large"`) {
+		t.Fatalf("answer = %d %s, want 413 body_too_large", w.Code, w.Body.String())
+	}
 }
 
 // TestCSRFMiddleware validates the CSRF middleware's Origin/Referer checking
@@ -71,8 +78,8 @@ func TestCSRFMiddleware(t *testing.T) {
 		{name: "matching origin", method: http.MethodPost, headers: map[string]string{"Origin": "http://localhost:8080"}, want: http.StatusNoContent},
 		{name: "matching referer", method: http.MethodDelete, headers: map[string]string{"Referer": "http://localhost:8080/tasks/1"}, want: http.StatusNoContent},
 		{name: "missing origin and referer", method: http.MethodPatch, want: http.StatusNoContent},
-		{name: "mismatched origin", method: http.MethodPost, headers: map[string]string{"Origin": "http://evil.example"}, want: http.StatusForbidden, wantErr: "forbidden: invalid origin"},
-		{name: "malformed referer", method: http.MethodPut, headers: map[string]string{"Referer": ":"}, want: http.StatusForbidden, wantErr: "forbidden: invalid origin"},
+		{name: "mismatched origin", method: http.MethodPost, headers: map[string]string{"Origin": "http://evil.example"}, want: http.StatusForbidden, wantErr: "foreign_origin"},
+		{name: "malformed referer", method: http.MethodPut, headers: map[string]string{"Referer": ":"}, want: http.StatusForbidden, wantErr: "foreign_origin"},
 	}
 
 	mw := CSRFMiddleware("localhost:8080")
@@ -94,12 +101,12 @@ func TestCSRFMiddleware(t *testing.T) {
 			if tc.wantErr == "" {
 				return
 			}
-			var resp map[string]string
+			var resp httpjson.ErrorEnvelope
 			if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 				t.Fatalf("decode response: %v", err)
 			}
-			if resp["error"] != tc.wantErr {
-				t.Fatalf("error = %q, want %q", resp["error"], tc.wantErr)
+			if resp.Error.Code != tc.wantErr || resp.Error.Message == "" {
+				t.Fatalf("error = %+v, want the code %q and a sentence", resp.Error, tc.wantErr)
 			}
 		})
 	}
@@ -156,7 +163,9 @@ func TestBearerAuthMiddleware(t *testing.T) {
 		{name: "basic scheme with key", method: http.MethodGet, target: "/api/config", headers: map[string]string{"Authorization": "Basic secret"}, want: http.StatusUnauthorized, wantErr: "unauthorized"},
 		{name: "sse wrong query token", method: http.MethodGet, target: "/api/tasks/stream?token=secre", want: http.StatusUnauthorized, wantErr: "unauthorized"},
 		{name: "sse query token", method: http.MethodGet, target: "/api/tasks/stream?token=secret", want: http.StatusNoContent},
-		{name: "sse wrong header only", method: http.MethodGet, target: "/api/tasks/stream", headers: map[string]string{"Authorization": "Bearer secret"}, want: http.StatusUnauthorized, wantErr: "unauthorized"},
+		{name: "sse header", method: http.MethodGet, target: "/api/tasks/stream", headers: map[string]string{"Authorization": "Bearer secret"}, want: http.StatusNoContent},
+		{name: "query token off a stream", method: http.MethodGet, target: "/api/config?token=secret", want: http.StatusUnauthorized, wantErr: "unauthorized"},
+		{name: "query token with another method", method: http.MethodPost, target: "/api/tasks/stream?token=secret", want: http.StatusUnauthorized, wantErr: "unauthorized"},
 		{name: "logs sse query token", method: http.MethodGet, target: "/api/tasks/123/logs?token=secret", want: http.StatusNoContent},
 	}
 
@@ -179,15 +188,106 @@ func TestBearerAuthMiddleware(t *testing.T) {
 			if tc.wantErr == "" {
 				return
 			}
-			var resp map[string]string
+			var resp httpjson.ErrorEnvelope
 			if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
 				t.Fatalf("decode response: %v", err)
 			}
-			if resp["error"] != tc.wantErr {
-				t.Fatalf("error = %q, want %q", resp["error"], tc.wantErr)
+			if resp.Error.Code != tc.wantErr || resp.Error.Message == "" {
+				t.Fatalf("error = %+v, want the code %q and a sentence", resp.Error, tc.wantErr)
 			}
 		})
 	}
+}
+
+// TestBearerAuthMiddleware_KeyInHeaderOrURL opens every route of the table with
+// the key in the header, which each accepts, and in the address, which only the
+// marked ones do.
+func TestBearerAuthMiddleware_KeyInHeaderOrURL(t *testing.T) {
+	next := BearerAuthMiddleware("secret", false)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	open := func(route apicontract.Route, header, token string) int {
+		p := strings.NewReplacer("{id}", "123", "{filename}", "turn-0001.json", "{path...}", "a/b.html").Replace(route.Pattern)
+		req := httptest.NewRequest(route.Method, p+"?token="+token, nil)
+		req.Header.Set("Authorization", header)
+		w := httptest.NewRecorder()
+		next.ServeHTTP(w, req)
+		return w.Code
+	}
+	for _, route := range apicontract.Routes {
+		inURL := http.StatusUnauthorized
+		if route.KeyInURL {
+			inURL = http.StatusNoContent
+			if route.Method != http.MethodGet {
+				t.Errorf("%s takes the key in the address but is no GET", route.FullPattern())
+			}
+		}
+		for _, tt := range []struct {
+			header, token string
+			want          int
+		}{
+			{"Bearer secret", "", http.StatusNoContent},
+			{"", "secret", inURL},
+			{"", "wrong", http.StatusUnauthorized},
+			{"", "", http.StatusUnauthorized},
+		} {
+			if got := open(route, tt.header, tt.token); got != tt.want {
+				t.Errorf("%s with header %q and token %q: status %d, want %d", route.FullPattern(), tt.header, tt.token, got, tt.want)
+			}
+		}
+	}
+}
+
+// TestStreams_AreMarkedInTheRouteTable reads this package's source: a handler
+// that opens an event stream or a WebSocket must be marked KeyInURL in the
+// route table, or the console could not open it.
+func TestStreams_AreMarkedInTheRouteTable(t *testing.T) {
+	marked := map[string]bool{}
+	for _, route := range apicontract.Routes {
+		marked[route.Name] = route.KeyInURL
+	}
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := 0
+	for _, file := range files {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, decl := range parsed.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Body == nil || !opensStream(fn.Body) {
+				continue
+			}
+			found++
+			if !marked[fn.Name.Name] {
+				t.Errorf("%s: %s opens a stream, but its route is not marked KeyInURL in internal/apicontract/routes.go", file, fn.Name.Name)
+			}
+		}
+	}
+	if found == 0 {
+		t.Fatal("no handler opens a stream; the check no longer sees them")
+	}
+}
+
+// opensStream reports whether body calls sse.NewWriter or websocket.Accept.
+func opensStream(body *ast.BlockStmt) bool {
+	found := false
+	ast.Inspect(body, func(n ast.Node) bool {
+		if sel, ok := n.(*ast.SelectorExpr); ok {
+			if pkg, ok := sel.X.(*ast.Ident); ok {
+				call := pkg.Name + "." + sel.Sel.Name
+				found = found || call == "sse.NewWriter" || call == "websocket.Accept"
+			}
+		}
+		return !found
+	})
+	return found
 }
 
 func TestBearerAuthMiddleware_PublicUIShell(t *testing.T) {
@@ -198,6 +298,7 @@ func TestBearerAuthMiddleware_PublicUIShell(t *testing.T) {
 		"/", "/assets/app-123.js", "/assets/app-123.css", "/fonts/ui.woff2", "/static/overview.png", "/favicon.ico",
 		"/install", "/dashboard", "/agent-graph", "/agents", "/workflows", "/flows", "/routines", "/analytics",
 		"/chat", "/plan", "/whiteboard", "/artifacts", "/mission", "/map", "/settings", "/docs", "/docs/guide/start",
+		"/nope", "/nope/deeper", "/apiary", "/metrics",
 	}
 	for _, target := range public {
 		for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodPost} {
@@ -214,7 +315,7 @@ func TestBearerAuthMiddleware_PublicUIShell(t *testing.T) {
 			})
 		}
 	}
-	for _, target := range []string{"/api/config", "/api/tasks", "/api/docs/guide", "/artifact/private.html", "/internal/sandbox-proxy/llm/anthropic/v1/messages", "/assets/../api/config", "/static/../artifact/private.html"} {
+	for _, target := range []string{"/api/config", "/api/tasks", "/api/docs/guide", "/artifact/private.html", "/internal/sandbox-proxy/llm/anthropic/v1/messages", "/assets/../api/config", "/static/../artifact/private.html", "//api/config", "/%61pi/config", "/api", "/api/", "/api/nope", "/logout", "/artifact/"} {
 		t.Run("protected"+target, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 			next.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
@@ -256,7 +357,7 @@ func TestBearerAuthMiddleware_SignInRoutes(t *testing.T) {
 		{"login by POST", http.MethodPost, "/login", loopback, http.StatusUnauthorized},
 		{"login by HEAD", http.MethodHead, "/login", loopback, http.StatusUnauthorized},
 		{"callback by POST", http.MethodPost, "/callback", loopback, http.StatusUnauthorized},
-		{"path under login", http.MethodGet, "/login/x", loopback, http.StatusUnauthorized},
+		{"an unknown page under login", http.MethodGet, "/login/x", loopback, http.StatusNoContent},
 		{"unclean path to login", http.MethodGet, "/api/../login", loopback, http.StatusUnauthorized},
 		{"logout from this machine", http.MethodGet, "/logout", loopback, http.StatusUnauthorized},
 		{"logout notify from this machine", http.MethodGet, "/logout/notify", loopback, http.StatusUnauthorized},

@@ -92,6 +92,7 @@ class MockEventSource {
 interface Tab {
   connState: { value: string };
   received: Array<{ data: unknown; lastEventId: string }>;
+  unnamed: unknown[];
   // Number of times this tab refetched its source-of-truth (onStaleRestart) —
   // followers fire it once on subscribe to seed the snapshot they missed.
   seedCount: number;
@@ -116,11 +117,13 @@ async function spawnTab(): Promise<Tab> {
       return origAdd(type, cb as EventListener, opts as never);
     });
 
-  const { useSse } = await import('../composables/useSse');
+  const { useSse } = await import('./useSse');
   const received: Tab['received'] = [];
+  const unnamed: unknown[] = [];
   const seed = { count: 0 };
   const { connState } = useSse({
     url: '/api/tasks/stream',
+    onMessage: (e) => { unnamed.push(e.data); },
     listeners: {
       snapshot: (data, lastEventId) => { received.push({ data, lastEventId }); },
     },
@@ -134,6 +137,7 @@ async function spawnTab(): Promise<Tab> {
   return {
     connState: connState as unknown as { value: string },
     received,
+    unnamed,
     get seedCount() { return seed.count; },
     closeTab: () => beforeUnload?.(),
   };
@@ -178,6 +182,12 @@ describe('tabLeader cross-tab SSE relay', () => {
         lastEventId: 'evt-1',
       });
     }
+  });
+
+  it('relays events without a name too', async () => {
+    const tabs = [await spawnTab(), await spawnTab()];
+    esInstances[0].onmessage?.({ data: '[{"branch":"next"}]', lastEventId: '' } as MessageEvent);
+    for (const tab of tabs) expect(tab.unnamed).toEqual(['[{"branch":"next"}]']);
   });
 
   it('promotes a follower to leader when the leader tab closes (failover)', async () => {

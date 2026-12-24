@@ -57,7 +57,7 @@ func runServerOn(t *testing.T, port int, env string) (*ServerComponents, string)
 	if err := os.WriteFile(envFile, []byte(env), 0600); err != nil {
 		t.Fatalf("write env file: %v", err)
 	}
-	sc := initServer(configDir, ServerConfig{
+	sc := startServer(t, configDir, ServerConfig{
 		LogFormat: "text",
 		Addr:      fmt.Sprintf(":%d", port),
 		DataDir:   filepath.Join(configDir, "data"),

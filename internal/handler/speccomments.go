@@ -17,7 +17,6 @@ import (
 	"latere.ai/x/wallfacer/internal/workspace"
 
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/spec"
@@ -189,6 +188,9 @@ type submitSpecCommentReq struct {
 	EndLine   int    `json:"end_line,omitzero"`
 }
 
+var failSpecNotFound = newFailure(http.StatusNotFound, "spec_not_found",
+	"This spec does not exist or was moved.")
+
 // SubmitSpecComment forwards a browser-initiated op (create/reply/resolve/
 // reopen/outdated) up the coordination connection. The coordinator is authoritative: it
 // mints ids, stamps the principal, and echoes the result back down, which the
@@ -209,7 +211,11 @@ func (h *Handler) SubmitSpecComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	repo, root, ok := h.resolveSpecRepo(r, req.Spec)
-	if !ok || repo == "" {
+	if !ok {
+		fail(w, r, failSpecNotFound, nil)
+		return
+	}
+	if repo == "" {
 		// Spec-comment threads are keyed by git remote (the cross-machine join
 		// key), so the spec's workspace folder must have one. Say so plainly:
 		// this is the honest boundary for a local-only checkout, not a transient
@@ -305,7 +311,7 @@ func (h *Handler) StreamSpecComments(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) repoRoots(r *http.Request) map[string]string {
 	out := make(map[string]string)
 	for _, ws := range h.visibleWorkspaces(r.Context()) {
-		repo := coordinator.NormalizeRemoteURL(gitutil.WorkspaceStatus(ws).RemoteURL)
+		repo := coordinator.RepoKey(ws)
 		if repo != "" {
 			out[repo] = ws
 		}
@@ -327,7 +333,7 @@ func (h *Handler) resolveSpecRepo(r *http.Request, specPath string) (repo, root 
 		if _, found := specFilePath(ws, specPath); !found {
 			continue
 		}
-		remote := coordinator.NormalizeRemoteURL(gitutil.WorkspaceStatus(ws).RemoteURL)
+		remote := coordinator.RepoKey(ws)
 		if remote != "" {
 			return remote, ws, true
 		}

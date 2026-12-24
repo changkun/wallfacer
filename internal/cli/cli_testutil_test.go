@@ -34,12 +34,36 @@ func testFS(t *testing.T) fs.FS {
 	return os.DirFS(repoRoot(t))
 }
 
-// stubVueFS returns a minimal in-memory filesystem with a frontend/dist/
-// index.html, so BuildMux mounts the Vue SPA at "/" without depending on a
+// stubVueFS returns a build of the frontend with the page of the product and the
+// empty page, so that BuildMux mounts the console without depending on a
 // built frontend/dist (which is gitignored and absent in plain `go test`).
 func stubVueFS(t *testing.T) fs.FS {
 	t.Helper()
 	return fstest.MapFS{
-		"frontend/dist/index.html": {Data: []byte("<!doctype html><head></head><body><div id=\"app\"></div></body>")},
+		"frontend/dist/index.html": {Data: []byte("<!doctype html><head></head><body><div id=\"app\">what the product does</div></body>")},
+		"frontend/dist/app.html":   {Data: []byte("<!doctype html><head></head><body><div id=\"app\"></div></body>")},
 	}
+}
+
+// testDocsFS returns a small documentation in place of the embedded one.
+func testDocsFS() fstest.MapFS {
+	return fstest.MapFS{
+		"docs/guide/automation.md": {Data: []byte(
+			"# Automation\n\nEach toggle drives one server-side watcher that promotes backlog tasks.\n")},
+		"docs/guide/workspaces.md": {Data: []byte(
+			"# Workspaces\n\nA workspace scopes every task to a directory on disk.\n")},
+		"docs/internals/architecture.md": {Data: []byte(
+			"# Architecture\n\nThe server embeds a watcher engine for automation lifecycles.\n")},
+		"docs/guide/images/board.png": {Data: []byte("not markdown")},
+	}
+}
+
+// startServer is initServer for a test, which it ends when that fails.
+func startServer(t *testing.T, configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) *ServerComponents {
+	t.Helper()
+	sc, err := initServer(configDir, cfg, vueDist, docsFS)
+	if err != nil {
+		t.Fatalf("start the server: %v", err)
+	}
+	return sc
 }

@@ -21,8 +21,6 @@ import (
 	"latere.ai/x/pkg/authkit/cli"
 	"latere.ai/x/pkg/authkit/oidc"
 
-	"latere.ai/x/pkg/gitutil"
-
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/coordinator/client"
 	"latere.ai/x/wallfacer/internal/handler"
@@ -94,6 +92,28 @@ func loadOptIn(path string) bool {
 	return coordinationDefault()
 }
 
+// startCoordination connects the instance to the coordinator, over which people
+// share spec comments. Nothing is dialed before there is a login and the user
+// has not opted out.
+func startCoordination(ctx context.Context, h *handler.Handler, configDir string, wsMgr *workspace.Manager, a account) {
+	relay := handler.NewCommentRelay()
+	h.SetCommentRelay(relay)
+	h.SetCoordinationToggle(startCoordinationClient(ctx, configDir, wsMgr, relay, a.tokens,
+		authConfigForRefresh{AuthURL: a.config.AuthURL, ClientID: a.config.ClientID, Audience: a.audience},
+		logger.Main))
+	if a.tokens == nil {
+		return
+	}
+	// Signing out in the console clears the login of the whole machine. The
+	// connector finds none and drops its connection, so nothing arrives while
+	// signed out.
+	h.SetCoordinationLogout(func() {
+		if err := a.tokens.Clear(); err != nil {
+			logger.Main.Warn("coordination: clear token on logout failed", "err", err)
+		}
+	})
+}
+
 // startCoordinationClient wires and runs the outbound coordination connector in
 // a goroutine. It returns the gate so the settings layer can toggle opt-in. The
 // connector self-gates on sign-in (a stored token) and opt-in, so calling this
@@ -160,7 +180,25 @@ func startCoordinationClient(ctx context.Context, configDir string, wsMgr *works
 		})
 	}
 	go connector.Run(ctx)
+	go announceWorkspaceChanges(ctx, wsMgr, connector)
 	return gate
+}
+
+// announceWorkspaceChanges sends the coordinator a new manifest whenever the
+// open workspaces or their folders change, until ctx ends. The manifest is
+// built from the manager's present state, so a notification the manager drops
+// for a full channel loses nothing.
+func announceWorkspaceChanges(ctx context.Context, wsMgr *workspace.Manager, connector *client.Connector) {
+	id, changes := wsMgr.Subscribe()
+	defer wsMgr.Unsubscribe(id)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-changes:
+			connector.Announce()
+		}
+	}
 }
 
 // newCoordinationTokenStore opens the persisted token store the connector reads
@@ -319,7 +357,7 @@ func coordinationManifestFunc(instanceID, hostLabel, version string, wsMgr *work
 				// ignores it anyway; it joins on the canonical remote.
 				localKey := hashLocalKey(snap.Key)
 				for _, path := range snap.Workspaces {
-					remote := coordinator.NormalizeRemoteURL(gitutil.WorkspaceStatus(path).RemoteURL)
+					remote := coordinator.RepoKey(path)
 					if remote == "" || seen[remote] {
 						continue
 					}
@@ -360,7 +398,7 @@ func servingDatabaseURL() string {
 // on restart and shares nothing across replicas, so a misconfigured cloud
 // coordinator must be loud, not silent. The unset-DSN path once reached prod
 // unnoticed precisely because it logged nothing.
-func newCommentStore(ctx context.Context) coordinator.CommentStore {
+func newCommentStore(ctx context.Context, log *slog.Logger) coordinator.CommentStore {
 	dsn := os.Getenv("WALLFACER_DATABASE_URL")
 	var openErr error
 	if dsn != "" {
@@ -370,12 +408,12 @@ func newCommentStore(ctx context.Context) coordinator.CommentStore {
 		// migrator keeps the direct one it is given here.
 		st, err := postgres.New(ctx, servingDatabaseURL(), dsn)
 		if err == nil {
-			logger.Main.Info("coordination: using Postgres comment store")
+			log.Info("coordination: using Postgres comment store")
 			return coordinator.NewPostgresCommentStore(st.Pool())
 		}
 		openErr = err
 	}
-	logger.Main.Error("coordination: spec comments NON-DURABLE (in-memory store)",
+	log.Error("coordination: spec comments NON-DURABLE (in-memory store)",
 		"reason", commentStoreFallbackReason(dsn, openErr))
 	return coordinator.NewMemCommentStore()
 }

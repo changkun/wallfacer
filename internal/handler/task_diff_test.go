@@ -1,0 +1,125 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler_test
+
+import (
+	"context"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+// changedWorktree adds a worktree in which a task has committed one file,
+// changed and deleted others without committing, and left new ones untracked.
+func changedWorktree(t *testing.T, repo string) string {
+	t.Helper()
+	commitFile(t, repo, "gone.txt", "to be deleted\n")
+	wt := addWorktree(t, repo, "task/a")
+	commitFile(t, repo, "later.txt", "the default branch moves on\n")
+	commitFile(t, wt, "committed.txt", "committed line\n")
+	must(t, os.WriteFile(filepath.Join(wt, "file.txt"), []byte("edited line\n"), 0o600))
+	must(t, os.Remove(filepath.Join(wt, "gone.txt")))
+	must(t, os.WriteFile(filepath.Join(wt, "new.txt"), []byte("untracked line\n"), 0o600))
+	must(t, os.WriteFile(filepath.Join(wt, "größe.txt"), []byte("line in a file with another name\n"), 0o600))
+	return wt
+}
+
+// allChanges are the lines of the diff of a changedWorktree.
+var allChanges = []string{
+	"+committed line", "+edited line", "-to be deleted", "+untracked line", "+line in a file with another name",
+}
+
+// Whoever looks at the work of a task sees the same: what it changed since it
+// began, committed or not, and nothing that others did meanwhile.
+func TestTaskDiff_IsTheSameForEveryReader(t *testing.T) {
+	repo := newRepo(t)
+	wt := changedWorktree(t, repo)
+	status := git(t, wt, "status", "--porcelain")
+	a := newAPI(t, repo)
+	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, wt)
+	check := func(reader, diff string) {
+		t.Helper()
+		for _, want := range allChanges {
+			if !strings.Contains(diff, want) {
+				t.Errorf("%s does not see %q", reader, want)
+			}
+		}
+		if strings.Contains(diff, "moves on") {
+			t.Errorf("%s sees a change of the default branch", reader)
+		}
+	}
+
+	rec := a.get(id, "/diff")
+	wantReply(t, rec, http.StatusOK, "")
+	check("the diff view", decode[struct{ Diff string }](t, rec).Diff)
+
+	oneRoundReview(t, a, func(_ context.Context, cwd string) (string, error) {
+		for name, want := range map[string]string{
+			"committed.txt": "committed line\n", "file.txt": "edited line\n", "new.txt": "untracked line\n",
+		} {
+			if got, err := os.ReadFile(filepath.Join(cwd, name)); err != nil || string(got) != want {
+				t.Errorf("the critic's %s = %q, %v, want %q", name, got, err, want)
+			}
+		}
+		if _, err := os.Stat(filepath.Join(cwd, "gone.txt")); !os.IsNotExist(err) {
+			t.Error("the critic still has the deleted file")
+		}
+		return noAttacks, nil
+	})
+	inner := a.r.RunCriticRoundFn
+	a.r.RunCriticRoundFn = criticPrompt(func(prompt string) { check("the critic", prompt) }, inner)
+	wantReply(t, a.post(id, "/review", ""), http.StatusAccepted, "running")
+	a.settle(t)
+
+	wantReply(t, a.post(id, "/test", ""), http.StatusOK, "testing")
+	run, _ := a.r.run(id)
+	check("the test agent", run.prompt)
+
+	if got := git(t, wt, "status", "--porcelain"); got != status {
+		t.Errorf("looking at the work changed it:\n%s\nwant\n%s", got, status)
+	}
+}
+
+// The automatic test gets the same diff as one that a person starts.
+func TestTaskDiff_AutomaticTestSeesUncommittedWork(t *testing.T) {
+	repo := newRepo(t)
+	a := newAPI(t, repo)
+	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, changedWorktree(t, repo))
+	a.switchOn(t, "autotest")
+	run, ok := a.r.run(id)
+	if !ok {
+		t.Fatal("no test agent started")
+	}
+	for _, want := range allChanges {
+		if !strings.Contains(run.prompt, want) {
+			t.Errorf("the prompt lacks %q", want)
+		}
+	}
+}
+
+// A diff that cannot be made is not an empty one: nothing is judged by it.
+func TestTaskDiff_FailureIsNotAnEmptyDiff(t *testing.T) {
+	repo := newRepo(t)
+	wt := changedWorktree(t, repo)
+	index := filepath.Join(git(t, wt, "rev-parse", "--absolute-git-dir"), "index")
+	must(t, os.WriteFile(index, []byte("damaged"), 0o600))
+	a := newAPI(t, repo)
+	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, wt)
+
+	wantReply(t, a.get(id, "/diff"), http.StatusInternalServerError, `"code":"task_diff_failed"`)
+	wantReply(t, a.post(id, "/test", ""), http.StatusInternalServerError, `"code":"task_diff_failed"`)
+	if got := a.status(t, id); got != store.TaskStatusWaiting {
+		t.Errorf("status = %s, want the task still waiting", got)
+	}
+	oneRoundReview(t, a, func(context.Context, string) (string, error) { return noAttacks, nil })
+	wantReply(t, a.post(id, "/review", ""), http.StatusAccepted, "running")
+	a.settle(t)
+	if got := a.task(t, id).ReviewUnresolved; got != nil {
+		t.Errorf("the review found %d attacks in work it could not read", *got)
+	}
+}

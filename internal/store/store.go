@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -283,25 +284,63 @@ func isTerminalStatus(status TaskStatus) bool {
 	return false
 }
 
-// mutateTask acquires the write lock, finds the task by id, calls fn to mutate
-// it (fn may return an error to abort without saving), sets UpdatedAt, persists
-// with saveTask, and notifies subscribers. fn must not acquire s.mu itself.
+// mutateTask changes one task: fn edits it, the result is saved, and
+// subscribers are told. When fn or the save fails, nothing has changed.
+// fn must not take s.mu.
 func (s *Store) mutateTask(id uuid.UUID, fn func(t *Task) error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	t, ok := s.tasks[id]
-	if !ok {
-		return fmt.Errorf("task not found: %s", id)
-	}
-	if err := fn(t); err != nil {
-		return err
-	}
-	t.UpdatedAt = time.Now()
-	if err := s.saveTask(id, t); err != nil {
+	t, err := s.applyLocked(id, fn)
+	if err != nil {
 		return err
 	}
 	s.notify(t, false)
 	return nil
+}
+
+// applyLocked runs fn on a copy of the task, saves the copy, and only then
+// makes it the task that readers see, together with its places in the status
+// and search indexes. The caller holds s.mu for writing and notifies
+// subscribers.
+func (s *Store) applyLocked(id uuid.UUID, fn func(t *Task) error) (*Task, error) {
+	current, ok := s.tasks[id]
+	if !ok {
+		return nil, fmt.Errorf("task not found: %s", id)
+	}
+	next := deepCloneTask(current)
+	if err := fn(&next); err != nil {
+		return nil, err
+	}
+	next.UpdatedAt = time.Now()
+	if err := s.saveTask(&next); err != nil {
+		return nil, err
+	}
+	s.tasks[id] = &next
+	if next.Status != current.Status {
+		s.removeFromStatusIndex(current.Status, id)
+		s.addToStatusIndex(next.Status, id)
+	}
+	s.reindexLocked(current, &next)
+	return &next, nil
+}
+
+// reindexLocked updates the search text of the fields that differ between two
+// versions of a task. The oversight text is not part of the task and stays.
+func (s *Store) reindexLocked(before, after *Task) {
+	entry, ok := s.searchIndex[after.ID]
+	if !ok {
+		return
+	}
+	if after.Title != before.Title {
+		entry.title = strings.ToLower(after.Title)
+	}
+	if after.Prompt != before.Prompt {
+		entry.prompt = strings.ToLower(after.Prompt)
+	}
+	if !slices.Equal(after.Tags, before.Tags) {
+		entry.tags = strings.ToLower(strings.Join(after.Tags, " "))
+	}
+	s.searchIndex[after.ID] = entry
 }
 
 // ensureEventsLoadedLocked lazily loads events for a task if they haven't been

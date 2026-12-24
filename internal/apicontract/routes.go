@@ -11,12 +11,17 @@ type Route struct {
 	Method string
 	// Pattern is the URL pattern accepted by http.ServeMux (may contain {id}, {filename}).
 	Pattern string
-	// Name is the unique Go handler method name in internal/handler (e.g. "ListTasks").
+	// Name is the name of the handler method in internal/handler (e.g.
+	// "ListTasks") and unique.
 	Name string
 	// Description is a short human-readable summary of what the route does.
 	Description string
 	// Tags are logical group labels used for documentation and filtering.
 	Tags []string
+	// KeyInURL marks an address that a browser opens without being able to set
+	// a header: an event stream, a WebSocket, a frame, an image or a download.
+	// The server key is accepted there as ?token= too.
+	KeyInURL bool
 }
 
 // FullPattern returns the combined "METHOD /pattern" string expected by
@@ -205,6 +210,12 @@ var Routes = []Route{
 		Tags:        []string{"flows"},
 	},
 
+	{
+		Method: http.MethodGet, Pattern: "/api/definitions/problems", Name: "ListDefinitionProblems",
+		Description: "List the user's agent and flow files that could not be used, each with the reason.",
+		Tags:        []string{"agents", "flows"},
+	},
+
 	// --- Spec tree ---
 
 	{
@@ -215,7 +226,8 @@ var Routes = []Route{
 	{
 		Method: http.MethodGet, Pattern: "/api/specs/stream", Name: "SpecTreeStream",
 		Description: "SSE stream of spec tree change notifications.",
-		Tags:        []string{"specs", "sse"},
+		Tags:        []string{"specs"},
+		KeyInURL:    true,
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/graph", Name: "GetGraph",
@@ -252,7 +264,8 @@ var Routes = []Route{
 	{
 		Method: http.MethodGet, Pattern: "/api/spec-comments/stream", Name: "StreamSpecComments",
 		Description: "SSE stream of spec-comment events relayed from the coordinator (create/reply/resolve/reopen/sync).",
-		Tags:        []string{"spec-comments", "sse"},
+		Tags:        []string{"spec-comments"},
+		KeyInURL:    true,
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/coordination/status", Name: "GetCoordinationStatus",
@@ -263,6 +276,54 @@ var Routes = []Route{
 		Method: http.MethodPost, Pattern: "/api/coordination/opt-in", Name: "SetCoordinationOptIn",
 		Description: "Flip the coordination opt-in (the data-boundary gate). Body {enabled}.",
 		Tags:        []string{"spec-comments"},
+	},
+
+	// --- Artifacts ---
+
+	{
+		Method: http.MethodGet, Pattern: "/api/artifacts", Name: "ListArtifacts",
+		Description: "List the self-contained web files under artifacts/ in the workspace.",
+		Tags:        []string{"artifacts"},
+	},
+	{
+		// Singular, so it never collides with the console page at /artifacts.
+		Method: http.MethodGet, Pattern: "/artifact/{path...}", Name: "ServeArtifact",
+		Description: "Serve one artifact.",
+		Tags:        []string{"artifacts"},
+		KeyInURL:    true,
+	},
+
+	// --- Documentation ---
+
+	{
+		Method: http.MethodGet, Pattern: "/api/docs", Name: "ListDocs",
+		Description: "List the pages of the embedded docs in reading order.",
+		Tags:        []string{"docs"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/docs/{slug...}", Name: "GetDoc",
+		Description: "Serve one page of the docs as Markdown.",
+		Tags:        []string{"docs"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/docs-search", Name: "SearchDocs",
+		Description: "Search the titles and the text of the docs for ?q=; at most 20 hits, those in a title first.",
+		Tags:        []string{"docs"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/docs-asset/{path...}", Name: "ServeDocAsset",
+		Description: "Serve a picture of the embedded docs; other files are refused.",
+		Tags:        []string{"docs"},
+		KeyInURL:    true,
+	},
+
+	// --- Terminal ---
+
+	{
+		Method: http.MethodGet, Pattern: "/api/terminal/ws", Name: "HandleTerminalWS",
+		Description: "WebSocket of the interactive host terminal; 403 when the terminal is disabled or the origin is another host.",
+		Tags:        []string{"terminal"},
+		KeyInURL:    true,
 	},
 
 	// --- Agent session ---
@@ -412,7 +473,8 @@ var Routes = []Route{
 	{
 		Method: http.MethodGet, Pattern: "/api/git/stream", Name: "GitStatusStream",
 		Description: "SSE stream of git status updates for all workspaces.",
-		Tags:        []string{"git", "sse"},
+		Tags:        []string{"git"},
+		KeyInURL:    true,
 	},
 	{
 		Method: http.MethodPost, Pattern: "/api/git/push", Name: "GitPush",
@@ -473,7 +535,8 @@ var Routes = []Route{
 	{
 		Method: http.MethodGet, Pattern: "/api/tasks/stream", Name: "StreamTasks",
 		Description: "SSE stream: full snapshot then incremental task-updated/task-deleted events.",
-		Tags:        []string{"tasks", "sse"},
+		Tags:        []string{"tasks"},
+		KeyInURL:    true,
 	},
 	{
 		Method: http.MethodPost, Pattern: "/api/tasks", Name: "CreateTask",
@@ -601,13 +664,15 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/tasks/{id}/logs", Name: "StreamLogs",
-		Description: "SSE stream of live container logs for a running task.",
-		Tags:        []string{"tasks", "sse"},
+		Description: "Transcript of a task as text: the saved turns, then the running one live.",
+		Tags:        []string{"tasks"},
+		KeyInURL:    true,
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/tasks/{id}/outputs/{filename}", Name: "ServeOutput",
 		Description: "Raw Claude Code output file for a single agent turn.",
 		Tags:        []string{"tasks"},
+		KeyInURL:    true,
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/tasks/{id}/turn-usage", Name: "GetTurnUsage",
@@ -643,7 +708,8 @@ var Routes = []Route{
 	{
 		Method: http.MethodGet, Pattern: "/api/explorer/stream", Name: "ExplorerStream",
 		Description: "SSE stream of file tree change notifications for workspace directories.",
-		Tags:        []string{"explorer", "sse"},
+		Tags:        []string{"explorer"},
+		KeyInURL:    true,
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/explorer/file", Name: "ExplorerReadFile",
@@ -658,7 +724,8 @@ var Routes = []Route{
 	{
 		Method: http.MethodGet, Pattern: "/api/explorer/file/stream", Name: "ExplorerFileStream",
 		Description: "SSE stream that notifies when a single watched file's contents change.",
-		Tags:        []string{"explorer", "sse"},
+		Tags:        []string{"explorer"},
+		KeyInURL:    true,
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/explorer/task-prompts", Name: "ExplorerTaskPrompts",

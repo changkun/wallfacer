@@ -12,8 +12,8 @@ affects:
   - internal/runner/execute.go
   - internal/runner/worktree.go
   - internal/handler/execute.go
-  - frontend/src/components/TaskComposer.vue
-  - frontend/src/components/TaskDetail.vue
+  - frontend/src/board/TaskComposer.vue
+  - frontend/src/task/TaskDetail.vue
 effort: medium
 created: 2026-06-14
 updated: 2026-10-02
@@ -27,7 +27,7 @@ Supersedes the archived [[file-attachments]] (specs/local/file-attachments.md), 
 
 ## Problem
 
-The task composer (`frontend/src/components/TaskComposer.vue`) accepts plain Markdown text only. There is no way to attach screenshots, diagrams, reference PDFs, or small data files for the agent to use as context. Users describe visual artifacts in prose (lossy) or paste text inline. The feedback composer on waiting tasks (`internal/handler/execute.go` `SubmitFeedback`) has the same gap.
+The task composer (`frontend/src/board/TaskComposer.vue`) accepts plain Markdown text only. There is no way to attach screenshots, diagrams, reference PDFs, or small data files for the agent to use as context. Users describe visual artifacts in prose (lossy) or paste text inline. The feedback composer on waiting tasks (`internal/handler/execute.go` `SubmitFeedback`) has the same gap.
 
 ## Goal
 
@@ -35,8 +35,8 @@ Let users drag-and-drop or click-select files and images onto the task composer 
 
 ## Current State
 
-- **Composer**: `frontend/src/components/TaskComposer.vue` holds the prompt textarea, flow/tags/timeout options, mentions, batch and schedule toggles, and `submit()` which calls `store.createTask` / `store.batchCreateTasks`. No file input.
-- **Task detail**: `frontend/src/components/TaskDetail.vue` renders a task; no attachment surface.
+- **Composer**: `frontend/src/board/TaskComposer.vue` holds the prompt textarea, flow/tags/timeout options, mentions, batch and schedule toggles, and `submit()` which calls `store.createTask` / `store.batchCreateTasks`. No file input.
+- **Task detail**: `frontend/src/task/TaskDetail.vue` renders a task; no attachment surface.
 - **Task model**: `internal/store/models.go`, `Task` struct (line 262). Every optional field uses `omitempty`, so adding a slice field needs no migration.
 - **Per-task blob storage**: the store backend already persists named per-task byte payloads. `Store.ReadBlob(taskID, key)` and `Store.ListBlobs(taskID, prefix)` (`internal/store/store.go`) read them; `backend.SaveBlob(taskID, key, data)` writes them (used by `internal/store/io.go` `SaveTurnOutput` for `outputs/turn-NNNN.json`, and by `oversight.json`, `summary.json`, `tombstone.json`). Keys are slash-namespaced paths under the task data dir.
 - **Blob serving precedent**: `internal/handler/tasks_events.go` `ServeOutput` serves `outputs/<filename>` via `ReadBlob`, with a `strings.Contains(filename, "/"|"..")` traversal guard. Wired in `internal/cli/server.go` (the `ServeOutput` closure pulls `{id}` and `{filename}` path values). Route declared in `internal/apicontract/routes.go` as `GET /api/tasks/{id}/outputs/{filename}`.

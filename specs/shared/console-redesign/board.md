@@ -4,13 +4,13 @@ status: complete
 depends_on:
   - specs/shared/console-redesign/shell.md
 affects:
-  - frontend/src/views/BoardPage.vue
-  - frontend/src/components/TaskCard.vue
-  - frontend/src/components/TaskComposer.vue
-  - frontend/src/components/SearchBar.vue
-  - frontend/src/components/AutomationMenu.vue
-  - frontend/src/components/HarnessBadge.vue
-  - frontend/src/components/HarnessLogo.vue
+  - frontend/src/board/BoardPage.vue
+  - frontend/src/board/TaskCard.vue
+  - frontend/src/board/TaskComposer.vue
+  - frontend/src/board/SearchBar.vue
+  - frontend/src/board/AutomationMenu.vue
+  - frontend/src/harness/HarnessBadge.vue
+  - frontend/src/harness/HarnessLogo.vue
   - frontend/src/styles/board.css
   - frontend/src/styles/search.css
   - frontend/src/styles/palettes.css

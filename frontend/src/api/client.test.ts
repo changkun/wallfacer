@@ -94,7 +94,7 @@ describe('api error messages', () => {
     vi.stubGlobal('fetch', mockFetch(503, 'Service Unavailable',
       JSON.stringify({ error: { code: 'redirect_sign_in_unavailable' } }), 'application/json'));
     await expect(api('GET', '/api/x')).rejects.toMatchObject({
-      message: 'Service Unavailable',
+      message: 'The server answered with an error (503).',
       code: 'redirect_sign_in_unavailable',
     });
   });
@@ -108,9 +108,18 @@ describe('api error messages', () => {
     await expect(api('GET', '/api/x')).rejects.toMatchObject({ message: 'auth not configured', code: '' });
   });
 
-  it('falls back to the status text when the body is empty', async () => {
+  it('says in words that no answer came', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    await expect(api('GET', '/api/x')).rejects.toMatchObject({ status: 0, code: 'unreachable', message: expect.stringContaining('does not answer') });
+  });
+  it('leaves a request that the caller took back alone', async () => {
+    const aborted = new DOMException('aborted', 'AbortError');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(aborted));
+    await expect(api('GET', '/api/x', undefined, AbortSignal.abort())).rejects.toBe(aborted);
+  });
+  it('says that the server failed when the body is empty', async () => {
     vi.stubGlobal('fetch', mockFetch(500, 'Internal Server Error', '', 'text/plain'));
-    await expect(api('GET', '/api/x')).rejects.toMatchObject({ message: 'Internal Server Error' });
+    await expect(api('GET', '/api/x')).rejects.toMatchObject({ message: 'The server answered with an error (500).' });
   });
 
   it('throws ApiError carrying the parsed body', async () => {

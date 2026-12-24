@@ -160,6 +160,99 @@ committed: the commit log already holds that.
 - A `CLAUDE.md` or `AGENTS.md` that a task creates is committed. Until now it
   was deleted before the commit.
 
+- Commits that Wallfacer makes in a workspace contain only the files it wrote.
+  A chat round, a change of a spec's state and a spec saved in the explorer
+  also took in what was staged or changed beside them; those files now stay as
+  they are. Undoing a chat round or restoring a spec keeps edits that are not
+  committed yet.
+
+- Sending specs to the board either creates every task or changes nothing. A
+  failure halfway left specs linked to tasks that did not exist.
+
+- A task made from a spec carries the track of its spec as a tag.
+
+- A chat answers one message at a time. Two messages sent together could both
+  start, and an answer that had to be asked for again ran without the limits
+  of the first try. The answer is stored in the workspace the message was sent
+  in, also after a switch to another one.
+
+- A chat about a task whose prompt can no longer be changed says so. The reply
+  looked as if it had been applied.
+
+- `/create` reports a spec as created when only its row in `specs/README.md`
+  could not be written.
+
+- An agent that a fleet uses cannot be deleted. The answer names the fleets.
+  A step of a fleet with an agent the user wrote shows the name of that agent.
+
+- One broken agent or fleet file no longer stops the others from loading or
+  from being saved. `GET /api/definitions/problems` lists the files that could
+  not be used and why.
+
+- A prompt that cannot be saved is reported as a failure of the server, a
+  comment on a spec that does not exist as not found, and a file opened as a
+  folder in the explorer as a wrong request.
+
+- A log line that arrives in two parts is shown. A signal that keeps the
+  connection open could land in the middle and break it.
+
+- A task without saved output says so in the console, where its log was empty.
+
+- After a lost connection the task counts of other workspaces are right at
+  once, and a file open in the explorer shows a change made while the view was
+  connecting.
+
+- The transcript of a task is shown again in a local run, and artifacts open
+  in the console and by their direct link. The server refused both, because it
+  did not take the server key in the way the console sends it. The key is now
+  accepted in the `Authorization` header on every address, and as `?token=` on
+  those a browser opens by itself.
+
+- `wallfacer run -addr '[::1]:8080'` opens the browser on the board. The
+  address it was sent to, and the sign-in's return address for an IPv6 host,
+  lacked the brackets that such an address needs.
+
+- A signed-out user of a local run can answer a task that waits for feedback.
+  It needed an account although creating and starting the task did not.
+
+- Comments on a spec arrive in a workspace that was opened after Wallfacer
+  connected, and on a console opened from another machine. They were stored,
+  and showed up only after a restart or not at all.
+
+- An address the console does not know shows its "Page not found" in a local
+  run instead of a bare JSON error. An unknown address under `/api/` is an
+  error with status 404 and never the page; `wallfacer web` without a sign-in
+  answered `/api/me` with the page, which the console took for a signed-in
+  user.
+
+- Signing in on a hosted console returns to the page that was asked for. It
+  always ended on the start page.
+
+- Searching the docs no longer fails on a page with certain letters before the
+  match, and the excerpt shows the match.
+
+- A task shows the pull request of its own branch or none. It could show, and
+  comment on, another open pull request of the repository.
+
+- `wallfacer spec validate` fails on a file it cannot parse when that file is
+  named, on a specs directory that is missing or cannot be read, and on a path
+  that names no spec. It reported all of these as clean. With `-specs-dir`,
+  dependencies are looked up in that tree. In the `-json` report the keys of a
+  result are now `path`, `severity`, `rule` and `message`, in lower case like
+  the rest.
+
+- `wallfacer auth whoami` prints the `principal_id` and `org_id` of the sign-in
+  and says when it has expired. `wallfacer auth login` refuses `--personal`
+  together with `--org`, where the organization used to win silently.
+
+- `wallfacer status` reports a refused request as such and not as a server
+  that cannot be reached, and with `-json` it exits with code 1 when the
+  request failed.
+
+- Enter in a question such as "Delete this workspace?" presses the button that
+  has the focus. It confirmed the question even while "Cancel" had it, and so
+  deleted what the reader meant to keep.
+
 - A spec is marked complete when its task is done in every workspace. It
   happened only in the workspace Wallfacer started on, and only while that
   workspace was the one shown; started without a workspace, no spec was ever

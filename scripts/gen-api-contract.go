@@ -8,6 +8,7 @@
 //
 // Generated files:
 //   - docs/internals/api-contract.json — machine-readable route catalog
+//   - frontend/src/api/types.gen.ts — the Go types marked //ts:export
 //
 // The Vue frontend uses literal /api/... paths, so no JS path-builder
 // helpers are generated.
@@ -27,6 +28,7 @@ import (
 	"runtime"
 
 	"latere.ai/x/wallfacer/internal/apicontract"
+	"latere.ai/x/wallfacer/internal/apicontract/tstypes"
 )
 
 func main() {
@@ -45,6 +47,16 @@ func main() {
 		log.Fatalf("write %s: %v", contractPath, err)
 	}
 	fmt.Printf("wrote %s (%d bytes)\n", contractPath, len(contractJSON))
+
+	types, err := tstypes.Generate(root)
+	if err != nil {
+		log.Fatal(err)
+	}
+	typesPath := filepath.Join(root, "frontend", "src", "api", "types.gen.ts")
+	if err := os.WriteFile(typesPath, types, 0o644); err != nil {
+		log.Fatalf("write %s: %v", typesPath, err)
+	}
+	fmt.Printf("wrote %s (%d bytes)\n", typesPath, len(types))
 
 	fmt.Printf("ok — %d routes\n", len(apicontract.Routes))
 }

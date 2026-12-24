@@ -1,0 +1,50 @@
+// Keeps the tasks on screen in step with the server: the stream of changes, a
+// fresh list whenever something may have been missed, and whether the server
+// answers at all.
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import type { Task } from '../api/types';
+import { useSse } from '../lib/useSse';
+import { useTaskStore } from '../stores/tasks';
+import { useUiStore } from '../stores/ui';
+
+/** A short gap, as after a change of tabs, is no reason for an alarm. */
+const GRACE_MS = 1000;
+
+export function useLiveTasks() {
+  const tasks = useTaskStore();
+  const ui = useUiStore();
+
+  function refetch() {
+    if (tasks.config?.workspaces?.length) void tasks.fetchTasks({ includeArchived: ui.showArchived });
+  }
+
+  const { connected, connState } = useSse({
+    url: '/api/tasks/stream',
+    listeners: {
+      snapshot: (data) => tasks.setTasks(data as Task[]),
+      'task-updated': (data) => tasks.updateTask(data as Task),
+      'task-deleted': (data) => tasks.removeTask((data as { id: string }).id),
+    },
+    onStaleRestart: refetch,
+  });
+
+  const offline = ref(false);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  watch(connected, (now) => {
+    clearTimeout(timer);
+    if (now) offline.value = false;
+    else timer = setTimeout(() => { offline.value = true; }, GRACE_MS);
+  }, { immediate: true });
+
+  // A browser may hold back the stream of a tab in the background.
+  function onVisible() {
+    if (document.visibilityState === 'visible') refetch();
+  }
+  onMounted(() => document.addEventListener('visibilitychange', onVisible));
+  onBeforeUnmount(() => {
+    document.removeEventListener('visibilitychange', onVisible);
+    clearTimeout(timer);
+  });
+
+  return { connState, offline };
+}

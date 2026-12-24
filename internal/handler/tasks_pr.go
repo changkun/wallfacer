@@ -44,10 +44,9 @@ func taskRepoRef(task *store.Task) (owner, name, base, head string, ok bool) {
 		if !gitutil.IsGitRepo(repoPath) {
 			continue
 		}
-		origin := gitutil.WorkspaceStatus(repoPath).RemoteURL
-		// NormalizeRemoteURL yields "host/owner/repo"; the write API wants
-		// owner/name on github.com.
-		parts := strings.SplitN(coordinator.NormalizeRemoteURL(origin), "/", 3)
+		// The key is "host/owner/repo"; the write API wants owner/name on
+		// github.com.
+		parts := strings.SplitN(coordinator.RepoKey(repoPath), "/", 3)
 		if len(parts) != 3 || parts[0] != "github.com" {
 			continue
 		}
@@ -65,7 +64,7 @@ func taskRepoRef(task *store.Task) (owner, name, base, head string, ok bool) {
 // taskForPR loads the task and resolves its repo ref, writing the appropriate
 // error response when the task is missing or has no GitHub branch.
 func (h *Handler) taskForPR(w http.ResponseWriter, r *http.Request, id uuid.UUID) (*store.Task, string, string, string, string, bool) {
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return nil, "", "", "", "", false
 	}
@@ -107,11 +106,14 @@ func (h *Handler) CreateTaskPR(w http.ResponseWriter, r *http.Request, id uuid.U
 	if !ok {
 		return
 	}
-	body, _ := httpjson.DecodeOptionalBody[struct {
+	body, ok := decodeOptionalBody[struct {
 		Title string `json:"title"`
 		Body  string `json:"body"`
 		Draft bool   `json:"draft"`
 	}](w, r)
+	if !ok {
+		return
+	}
 	title := strings.TrimSpace(body.Title)
 	if title == "" {
 		title = prTitleForTask(task)

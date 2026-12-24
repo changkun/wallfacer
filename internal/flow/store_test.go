@@ -6,11 +6,12 @@ package flow
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
 func TestLoadUserFlows_MissingDirIsNotError(t *testing.T) {
-	flows, err := LoadUserFlows(filepath.Join(t.TempDir(), "does-not-exist"))
+	flows, _, err := LoadUserFlows(filepath.Join(t.TempDir(), "does-not-exist"))
 	if err != nil {
 		t.Fatalf("LoadUserFlows: %v", err)
 	}
@@ -32,7 +33,7 @@ steps:
 	if err := os.WriteFile(filepath.Join(dir, "tdd.yaml"), []byte(yaml), 0o644); err != nil {
 		t.Fatalf("write: %v", err)
 	}
-	flows, err := LoadUserFlows(dir)
+	flows, _, err := LoadUserFlows(dir)
 	if err != nil {
 		t.Fatalf("LoadUserFlows: %v", err)
 	}
@@ -45,41 +46,6 @@ steps:
 	}
 	if f.Steps[1].InputFrom != "test" {
 		t.Errorf("input_from = %q, want test", f.Steps[1].InputFrom)
-	}
-}
-
-func TestLoadUserFlows_RejectsMissingSteps(t *testing.T) {
-	dir := t.TempDir()
-	body := "slug: empty-flow\nname: Empty\n"
-	if err := os.WriteFile(filepath.Join(dir, "empty.yaml"), []byte(body), 0o644); err != nil {
-		t.Fatalf("write: %v", err)
-	}
-	if _, err := LoadUserFlows(dir); err == nil {
-		t.Fatal("expected error for empty steps")
-	}
-}
-
-func TestLoadUserFlows_RejectsDuplicateAgentSlug(t *testing.T) {
-	dir := t.TempDir()
-	// AgentSlug is the engine's unique key for result wiring and parallel
-	// grouping; two steps on the same agent must be rejected at load.
-	body := "slug: dup-flow\nname: Dup\nsteps:\n  - agent_slug: impl\n  - agent_slug: impl\n"
-	if err := os.WriteFile(filepath.Join(dir, "dup.yaml"), []byte(body), 0o644); err != nil {
-		t.Fatalf("write: %v", err)
-	}
-	if _, err := LoadUserFlows(dir); err == nil {
-		t.Fatal("expected error for duplicate agent_slug across steps")
-	}
-}
-
-func TestLoadUserFlows_RejectsStepWithoutAgentSlug(t *testing.T) {
-	dir := t.TempDir()
-	body := "slug: bad-step\nname: Bad\nsteps:\n  - optional: true\n"
-	if err := os.WriteFile(filepath.Join(dir, "bad.yaml"), []byte(body), 0o644); err != nil {
-		t.Fatalf("write: %v", err)
-	}
-	if _, err := LoadUserFlows(dir); err == nil {
-		t.Fatal("expected error for step missing agent_slug")
 	}
 }
 
@@ -98,7 +64,7 @@ steps:
 	if err := os.WriteFile(filepath.Join(dir, "mesh.yaml"), []byte(yaml), 0o644); err != nil {
 		t.Fatalf("write: %v", err)
 	}
-	flows, err := LoadUserFlows(dir)
+	flows, _, err := LoadUserFlows(dir)
 	if err != nil {
 		t.Fatalf("LoadUserFlows: %v", err)
 	}
@@ -117,17 +83,6 @@ steps:
 	}
 }
 
-func TestLoadUserFlows_RejectsUnknownTopology(t *testing.T) {
-	dir := t.TempDir()
-	body := "slug: bad-topo\nname: Bad\ntopology: clique\nsteps:\n  - agent_slug: impl\n"
-	if err := os.WriteFile(filepath.Join(dir, "bad.yaml"), []byte(body), 0o644); err != nil {
-		t.Fatalf("write: %v", err)
-	}
-	if _, err := LoadUserFlows(dir); err == nil {
-		t.Fatal("expected error for an unknown topology value")
-	}
-}
-
 func TestWriteAndLoadUserFlow_AgenticRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	f := Flow{
@@ -142,7 +97,7 @@ func TestWriteAndLoadUserFlow_AgenticRoundTrip(t *testing.T) {
 	if err := WriteUserFlow(dir, f); err != nil {
 		t.Fatalf("WriteUserFlow: %v", err)
 	}
-	flows, err := LoadUserFlows(dir)
+	flows, _, err := LoadUserFlows(dir)
 	if err != nil {
 		t.Fatalf("LoadUserFlows: %v", err)
 	}
@@ -173,17 +128,6 @@ func TestNewMergedRegistry_IncludesBuiltinAndUser(t *testing.T) {
 	}
 }
 
-func TestNewMergedRegistry_RejectsBuiltinShadow(t *testing.T) {
-	dir := t.TempDir()
-	body := "slug: implement\nname: Shadowed\nsteps:\n  - agent_slug: impl\n"
-	if err := os.WriteFile(filepath.Join(dir, "implement.yaml"), []byte(body), 0o644); err != nil {
-		t.Fatalf("write: %v", err)
-	}
-	if _, err := NewMergedRegistry(dir); err == nil {
-		t.Fatal("expected error for built-in slug shadow")
-	}
-}
-
 func TestWriteAndDeleteUserFlow_RoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	f := Flow{
@@ -194,7 +138,7 @@ func TestWriteAndDeleteUserFlow_RoundTrip(t *testing.T) {
 	if err := WriteUserFlow(dir, f); err != nil {
 		t.Fatalf("WriteUserFlow: %v", err)
 	}
-	flows, err := LoadUserFlows(dir)
+	flows, _, err := LoadUserFlows(dir)
 	if err != nil {
 		t.Fatalf("LoadUserFlows: %v", err)
 	}
@@ -215,5 +159,45 @@ func TestIsBuiltin_Flow(t *testing.T) {
 	}
 	if IsBuiltin("implement-extended") {
 		t.Error("implement-extended should not be built-in")
+	}
+}
+
+// TestBrokenFlowFile puts a file that cannot become a flow beside a sound one.
+// The sound one works, and the registry names the broken file and what is wrong
+// with it.
+func TestBrokenFlowFile(t *testing.T) {
+	const steps = "steps:\n  - agent_slug: impl\n"
+	for name, tc := range map[string]struct{ body, want string }{
+		"not YAML":           {"slug: [unclosed", "yaml:"},
+		"no name":            {"slug: some-flow\n" + steps, "name is required"},
+		"no steps":           {"slug: some-flow\nname: N\n", "at least one step"},
+		"step without agent": {"slug: some-flow\nname: N\nsteps:\n  - optional: true\n", "missing agent_slug"},
+		"agent twice":        {"slug: some-flow\nname: N\n" + steps + "  - agent_slug: impl\n", "duplicate agent_slug"},
+		"unknown topology":   {"slug: some-flow\nname: N\ntopology: clique\n" + steps, "topology"},
+		"built-in slug":      {"slug: implement\nname: Shadowed\n" + steps, "built in"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "broken.yaml")
+			for file, body := range map[string]string{path: tc.body, filepath.Join(dir, "sound.yaml"): "slug: sound\nname: Sound\n" + steps} {
+				if err := os.WriteFile(file, []byte(body), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			reg, err := NewMergedRegistry(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, ok := reg.Get("sound"); !ok {
+				t.Error("the sound flow is missing")
+			}
+			if f, _ := reg.Get("implement"); !f.Builtin {
+				t.Errorf("implement = %+v, want the built-in flow", f)
+			}
+			problems := reg.Problems()
+			if len(problems) != 1 || problems[0].Path != path || !strings.Contains(problems[0].Err.Error(), tc.want) {
+				t.Errorf("problems = %v, want %q for %s", problems, tc.want, path)
+			}
+		})
 	}
 }

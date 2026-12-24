@@ -3,6 +3,12 @@
 
 package agents
 
+import (
+	"slices"
+
+	"latere.ai/x/wallfacer/internal/pkg/yamldir"
+)
+
 // Role is a descriptor for one sub-agent role: what it is, what it
 // reads from, and what prompt template it renders. The runner owns
 // the dispatch plumbing (mount profile, parse function, sandbox
@@ -67,13 +73,16 @@ const (
 	CapBoardContext   = "board.context"
 )
 
-// Registry is the merged catalog of built-in and user-authored
-// agents. User-authored loading lands in a later task; for now the
-// registry wraps the built-in list.
+// Registry is the merged catalog of built-in and user-authored agents.
 type Registry struct {
 	order []string
 	byKey map[string]Role
+
+	problems []yamldir.Problem
 }
+
+// Problems returns the files in the user's directory that define no agent.
+func (r *Registry) Problems() []yamldir.Problem { return slices.Clone(r.problems) }
 
 // NewBuiltinRegistry returns the registry populated with the five
 // built-in agent roles in registration order.

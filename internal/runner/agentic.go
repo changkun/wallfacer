@@ -154,7 +154,7 @@ func (x *taskRun) runInProcess(ctx context.Context) {
 		return
 	}
 	if err := x.prepareWorktrees(); err != nil {
-		x.r.failTask(x.taskRecord, failure{err: err, category: store.FailureCategoryWorktree, session: x.session, noRetry: true})
+		x.r.failTask(x.taskRecord, failure{err: err, category: store.FailureCategoryWorktree, session: x.session})
 		return
 	}
 	res, runErr := x.runGraph(ctx, cfg)
@@ -174,7 +174,7 @@ func (x *taskRun) runInProcess(ctx context.Context) {
 	// A task without a workspace has no worktree, and nothing to commit.
 	if len(x.worktrees) > 0 {
 		if err := x.r.Commit(x.id, ""); err != nil {
-			x.r.failTask(x.taskRecord, failure{err: err, keep: true, noRetry: true})
+			x.r.failTask(x.taskRecord, failure{err: err, keep: true})
 			return
 		}
 	}

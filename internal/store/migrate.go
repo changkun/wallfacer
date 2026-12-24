@@ -34,7 +34,8 @@ import (
 //  5. Backfill AutoRetryBudget for tasks created before schema version 2.
 //  6. Fold the deprecated Lineage field into Trace, renamed in schema
 //     version 3.
-//  7. Stamp SchemaVersion = constants.CurrentTaskSchemaVersion.
+//  7. Name the outcome of a review that was stored by its number of attacks.
+//  8. Stamp SchemaVersion = constants.CurrentTaskSchemaVersion.
 func migrateTaskJSON(raw []byte, fileModTime time.Time) (Task, bool, error) {
 	var task Task
 	if err := json.Unmarshal(raw, &task, jsonopt.Read); err != nil {
@@ -112,7 +113,14 @@ func migrateTaskJSON(raw []byte, fileModTime time.Time) (Task, bool, error) {
 		changed = true
 	}
 
-	// (6) Guarantee SchemaVersion is current.
+	// (6) A review stored before it had an outcome is known by its number of
+	// attacks.
+	if task.ReviewOutcome == "" && task.ReviewUnresolved != nil {
+		task.ReviewOutcome = reviewOutcomeOf(*task.ReviewUnresolved)
+		changed = true
+	}
+
+	// (7) Guarantee SchemaVersion is current.
 	if task.SchemaVersion != constants.CurrentTaskSchemaVersion {
 		task.SchemaVersion = constants.CurrentTaskSchemaVersion
 		changed = true

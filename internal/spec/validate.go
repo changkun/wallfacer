@@ -24,16 +24,22 @@ const (
 
 // Result represents a single validation finding for a spec.
 type Result struct {
-	Path     string   // spec relative path
-	Severity Severity // error or warning
-	Rule     string   // rule identifier (e.g., "required-fields")
-	Message  string   // human-readable description
+	Path     string   `json:"path"`     // spec relative path
+	Severity Severity `json:"severity"` // error or warning
+	Rule     string   `json:"rule"`     // rule identifier (e.g., "required-fields")
+	Message  string   `json:"message"`  // human-readable description
 }
 
 // ValidateSpec runs all per-spec validation rules and returns all violations.
 // The repoRoot is used to resolve depends_on and affects paths on disk.
 // isLeaf indicates whether the spec has no children in the tree.
 func ValidateSpec(s *Spec, repoRoot string, isLeaf bool) []Result {
+	return validateSpec(s, repoRoot, isLeaf, nil)
+}
+
+// validateSpec is ValidateSpec for a spec of tree, which may be nil. A
+// dependency found in tree exists, wherever the specs directory lies.
+func validateSpec(s *Spec, repoRoot string, isLeaf bool, tree *Tree) []Result {
 	var results []Result
 
 	results = append(results, checkRequiredFields(s)...)
@@ -41,7 +47,7 @@ func ValidateSpec(s *Spec, repoRoot string, isLeaf bool) []Result {
 	results = append(results, checkDateOrdering(s)...)
 	results = append(results, checkNoSelfDependency(s)...)
 	results = append(results, checkDispatchConsistency(s, isLeaf)...)
-	results = append(results, checkDependsOnExist(s, repoRoot)...)
+	results = append(results, checkDependsOnExist(s, repoRoot, tree)...)
 	results = append(results, checkAffectsExist(s, repoRoot)...)
 	results = append(results, checkBodyNotEmpty(s)...)
 
@@ -111,12 +117,17 @@ func checkDispatchConsistency(s *Spec, isLeaf bool) []Result {
 	return nil
 }
 
-func checkDependsOnExist(s *Spec, repoRoot string) []Result {
+func checkDependsOnExist(s *Spec, repoRoot string, tree *Tree) []Result {
 	if repoRoot == "" {
 		return nil
 	}
 	var results []Result
 	for _, dep := range s.DependsOn {
+		if tree != nil {
+			if _, ok := tree.All[dep]; ok {
+				continue
+			}
+		}
 		if _, err := os.Stat(filepath.Join(repoRoot, dep)); err == nil {
 			continue
 		}
@@ -156,7 +167,7 @@ func ValidateTree(tree *Tree, repoRoot string) []Result {
 	// Per-spec validation for each node.
 	for _, node := range tree.All {
 		if node.Value != nil {
-			results = append(results, ValidateSpec(node.Value, repoRoot, node.IsLeaf)...)
+			results = append(results, validateSpec(node.Value, repoRoot, node.IsLeaf, tree)...)
 		}
 	}
 

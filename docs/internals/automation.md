@@ -1,6 +1,6 @@
 # Automation
 
-Wallfacer runs seven background watchers that form an autonomous pipeline: **AutoPromoter**, **AutoRetrier**, **RoutineEngine**, **WaitingSyncWatcher**, **AutoTester**, **AutoSubmitter**, and **AutoReview** (started in that order in `internal/cli/server.go`). Together with oversight generation and circuit breakers, these watchers let the task board operate hands-free, promoting backlog tasks, running tests or review verification, submitting results, retrying failures, syncing worktrees, firing scheduled routines, and generating oversight summaries without manual intervention. Auto-push is not a watcher; it runs inside the commit pipeline (see [Auto-Push](#auto-push)).
+Wallfacer runs seven background watchers that form an autonomous pipeline: **AutoPromoter**, **AutoRetrier**, **RoutineEngine**, **WaitingSyncWatcher**, **AutoTester**, **AutoSubmitter**, and **AutoReview** (started in that order in `internal/cli/startup.go`). Together with oversight generation and circuit breakers, these watchers let the task board operate hands-free, promoting backlog tasks, running tests or review verification, submitting results, retrying failures, syncing worktrees, firing scheduled routines, and generating oversight summaries without manual intervention. Auto-push is not a watcher; it runs inside the commit pipeline (see [Auto-Push](#auto-push)).
 
 ## Background Goroutine Model
 
@@ -24,7 +24,7 @@ Tasks are long-running and IO-bound (host-process agent runs, git operations), s
 
 ## Watcher Initialization & Startup
 
-### Startup Sequence in `server.go`
+### Startup Sequence in `startup.go`
 
 The server starts watchers and recovery routines in a specific order after constructing the `Runner` and `Handler`:
 
@@ -165,7 +165,7 @@ Auto-submit is part of the autoimplement pipeline. When enabled via `PUT /api/co
 The submit gate depends on which verifier owns the task (`internal/handler/tasks_autoimplement.go`):
 
 - **Test gate (default)**: the task's `LastTestResult` is `"pass"`, or the task completed naturally (`stop_reason = "end_turn"`, never tested) while auto-test is off. Tasks that failed testing are never auto-submitted.
-- **Review gate**: when review supersedes the test agent for the task (`reviewSupersedesTest`: the review toggle is on and the task has a `SessionID` to fork from), the gate is a clean review verdict (`ReviewUnresolved == 0`). The test-pass and natural-complete shortcuts do not apply; review must clear the task first.
+- **Review gate**: when review supersedes the test agent for the task (`reviewSupersedesTest`: the review toggle is on and the task has a `SessionID` to fork from), the gate is a clean review (`ReviewOutcome == "clean"`). Work with open attacks (`"attacks"`) or a review that ended before the critics were done (`"unfinished"`, with the reason in `ReviewReason`) waits for a person. The test-pass and natural-complete shortcuts do not apply; review must clear the task first.
 
 This completes the autonomous loop: autoimplement promotes → agent executes → auto-tester (or auto-review) verifies → auto-submit commits.
 
@@ -181,7 +181,7 @@ Auto-push is not a watcher. After a successful commit pipeline, `Runner.maybeAut
 
 ## Auto-Retry
 
-The `StartAutoRetrier` watcher performs a startup recovery scan for tasks that failed with transient categories (`container_crash`, `worktree`, `sync_error`) while the server was down, then subscribes to store changes for ongoing monitoring.
+The `StartAutoRetrier` watcher performs a startup recovery scan for tasks that failed with transient categories (`container_crash`, `worktree_setup`, `sync_error`) while the server was down, then follows the store for new failures. It is the only place that retries a task by itself.
 
 See [Task Lifecycle](task-lifecycle.md#auto-retry) for the retry budget model,
 the failure categories, and retry history.

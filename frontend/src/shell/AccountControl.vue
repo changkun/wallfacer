@@ -1,0 +1,103 @@
+<script setup lang="ts">
+// The account at the foot of the rail: the menu every latere.ai product has,
+// fed from this console's session. It offers the theme and not the language:
+// the console's text is not translated.
+import { computed, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { storeToRefs } from 'pinia';
+import { AccountMenu, type AccountMenuItem, type Principal } from 'latere-ui';
+
+import { useAuthStore } from '../stores/auth';
+import { accountRole } from './accountRole';
+import { usePrefsStore } from '../stores/prefs';
+import { useSignIn } from './useSignIn';
+import DeviceSignInModal from './DeviceSignInModal.vue';
+
+withDefaults(
+  defineProps<{
+    placement?: 'top-end' | 'bottom-start';
+    /** App-specific rows (e.g. Me / Admin) rendered inside the menu. */
+    extraItems?: AccountMenuItem[];
+  }>(),
+  { placement: 'bottom-start', extraItems: () => [] },
+);
+
+const auth = useAuthStore();
+
+// Users of an organization stay without a role: /api/me does not say which one
+// they have there, and the menu must not guess.
+const principal = computed<Principal | null>(() => {
+  const m = auth.me;
+  if (!m) return null;
+  const role = accountRole(m);
+  return { ...m, role };
+});
+const prefs = usePrefsStore();
+const router = useRouter();
+const { theme } = storeToRefs(prefs);
+const switching = ref<string | null>(null);
+
+const signIn = useSignIn();
+const { modalOpen: signInModalOpen, modalProps: signInModalProps } = signIn;
+
+const THEMES = [
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'auto', label: 'System' },
+] as const;
+
+function onSwitch(id: string) {
+  // An org switch completes through /login, so it is not started where that
+  // redirect is off; the session and its org stay as they are.
+  if (!signIn.redirectEnabled.value) {
+    signIn.failRedirectUnavailable();
+    return;
+  }
+  switching.value = id;
+  void auth.switchOrg(id);
+}
+</script>
+
+<template>
+  <AccountMenu
+    :principal="principal"
+    :placement="placement"
+    :extra-items="extraItems"
+    :labels="{ signIn: 'Sign in via latere.ai' }"
+    :switching-org-id="switching"
+    @switch-org="onSwitch"
+    @logout="auth.logout()"
+    @login="signIn.start()"
+    @navigate="(p: string) => router.push(p)"
+  >
+    <template #prefs>
+      <div class="account-theme">
+        <span>Theme</span>
+        <div class="seg compact" role="group" aria-label="Theme">
+          <button
+            v-for="o in THEMES" :key="o.id" type="button" class="seg-btn" :class="{ on: theme === o.id }"
+            :aria-pressed="theme === o.id" @click="prefs.setTheme(o.id)"
+          >{{ o.label }}</button>
+        </div>
+      </div>
+    </template>
+  </AccountMenu>
+
+  <DeviceSignInModal
+    v-if="signInModalOpen"
+    v-bind="signInModalProps"
+    @cancel="signIn.cancel()"
+    @retry="signIn.start()"
+  />
+</template>
+
+<style scoped>
+.account-theme {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  font-size: var(--fs-base);
+}
+</style>

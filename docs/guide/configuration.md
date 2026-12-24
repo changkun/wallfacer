@@ -22,7 +22,7 @@ Open Settings from the bottom of the sidebar or press `Cmd+,` (or `Ctrl+,`). The
 
 ### Harness tab
 
-Credentials, models, and routing for the coding CLIs. A warning banner appears on first launch while no credential is configured. Each harness has its own block with a **Test** connectivity button:
+Credentials, models, and routing for the coding CLIs. A warning banner appears on first launch while no credential is configured. Each harness has its own block with a **Test** button, which asks its agent a short question with the values in the block and shows whether it answers. A test starts the same program as a task and leaves no card on the board:
 
 - **Claude**: OAuth token (`CLAUDE_CODE_OAUTH_TOKEN`), API key (`ANTHROPIC_API_KEY`), base URL, default and title models, plus a **Sign in with Claude** OAuth button.
 - **Codex**: OpenAI API key, base URL, default and title models, plus a **Sign in with OpenAI** button.
@@ -132,7 +132,7 @@ wallfacer spec validate [flags] [paths...]
 
 `spec new` scaffolds a spec file with valid frontmatter. The path must be under a track directory, for example `specs/local/my-feature.md`. Flags: `-title` (default: title-cased filename), `-status` (default `vague`), `-effort` (default `medium`), `-author` (default: git `user.name`), `-force`.
 
-`spec validate` checks the spec tree against the document model rules. Flags: `-specs-dir` (default `specs`), `-json`, `-warnings` (default `true`). Cross-spec checks (cycle detection, unique dispatch) always run across the full graph; positional paths only filter the output. Exit codes: `0` clean, `1` on validation errors, `2` on usage or tree-build failure.
+`spec validate` checks the spec tree against the document model rules. Flags: `-specs-dir` (default `specs`), `-json`, `-warnings` (default `true`). Cross-spec checks (cycle detection, unique dispatch) always run across the full graph; positional paths only filter the output. A dependency is looked up in the tree that is checked, and an affected path in the folder that holds it. In the JSON report each entry of `results` has `path`, `severity`, `rule` and `message`. Exit codes: `0` clean, `1` on validation errors and on a file that cannot be parsed, `2` on a wrong flag, a path that names no spec file, or a tree that is missing or cannot be read.
 
 ### wallfacer doctor
 
@@ -151,7 +151,7 @@ Sign the CLI (and the local web UI) in to auth.latere.ai using the device-author
 ```
 wallfacer auth login    # Sign in (opens a browser for confirmation)
 wallfacer auth logout   # Remove the locally stored token
-wallfacer auth whoami   # Print the saved token's expiry
+wallfacer auth whoami   # Print the saved principal_id and org_id and the token's expiry
 ```
 
 Login flags: `-auth-url` (default `https://auth.latere.ai`), `-client-id` (default `wallfacer-cli`), `-scopes`, `-org` (scope the login to an organization), `-personal` (force personal context), `-no-browser` (print the verification URL instead of opening it).

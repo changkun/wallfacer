@@ -6,7 +6,7 @@ This document covers the HTTP API surface, request processing pipeline, real-tim
 
 All state changes flow through `handler.go`. The handler never blocks; long-running work is always handed off to a goroutine.
 
-The REST routes are canonically defined in `internal/apicontract/routes.go`. `BuildMux` (`internal/cli/server.go`) registers each one, and `server_routes_test.go` asserts the two agree. A handful of endpoints are registered directly in `BuildMux` and are deliberately not in the contract (WebSocket terminal, docs API, metrics, sandbox trust-plane proxy); they are listed in [Routes outside the contract](#routes-outside-the-contract).
+The REST routes are canonically defined in `internal/apicontract/routes.go`. `BuildMux` (`internal/cli/routes.go`) mounts each one with its entry in the table of `internal/cli/endpoints.go`, which holds the handler and what a request needs to reach it. A route without an entry and an entry without a route both stop the server and the tests. A few endpoints are deliberately not in the contract (metrics, sandbox trust-plane proxy); they are listed in [Routes outside the contract](#routes-outside-the-contract).
 
 ### Routes
 
@@ -14,7 +14,7 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 |---|---|
 | **Debug & monitoring** | |
 | `GET /api/debug/health` | Operational health check: goroutine count, task counts, uptime |
-| `GET /api/debug/spans` | Aggregate span timing statistics across all tasks |
+| `GET /api/debug/spans` | Aggregate span timing statistics across all tasks; optional `?days=N` |
 | `GET /api/debug/runtime` | Live server internals: pending goroutines, memory, task states, running processes |
 | `GET /api/debug/board` | Board manifest as seen by a hypothetical new task (no self-task, no worktree mounts) |
 | `GET /api/tasks/{id}/board` | Board manifest as it appeared to a specific task (is_self=true, MountWorktrees applied) |
@@ -43,17 +43,18 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `GET /api/agents/{slug}` | Get one agent's full descriptor including its prompt template body |
 | `POST /api/agents` | Create a user-authored agent (rejects slugs that shadow a built-in) |
 | `PUT /api/agents/{slug}` | Update a user-authored agent; 409 for built-in slugs |
-| `DELETE /api/agents/{slug}` | Delete a user-authored agent; 409 for built-in slugs |
+| `DELETE /api/agents/{slug}` | Delete a user-authored agent; 409 for built-in slugs and for an agent that a flow uses (`agent_in_use`, with the flows in `details.flows`) |
 | **Flows** (flow catalog) | |
 | `GET /api/flows` | List all registered flows (built-in catalog plus user-authored) |
 | `GET /api/flows/{slug}` | Get one flow's full descriptor including its step chain and agent names |
 | `POST /api/flows` | Create a user-authored flow (rejects slugs that shadow a built-in) |
 | `PUT /api/flows/{slug}` | Update a user-authored flow; 409 for built-in slugs |
 | `DELETE /api/flows/{slug}` | Delete a user-authored flow; 409 for built-in slugs |
+| `GET /api/definitions/problems` | List the agent and flow files that could not be used, each with `kind`, `file` and `reason` |
 | **Environment configuration** | |
 | `GET /api/env` | Get environment configuration (tokens masked) |
 | `PUT /api/env` | Update environment file; omitted/empty token fields are preserved |
-| `POST /api/env/test` | Test harness configuration by running a lightweight probe task |
+| `POST /api/env/test` | Ask the agent of a harness a short question with the sent or saved credentials; no task is made |
 | **System prompt templates** | |
 | `GET /api/system-prompts` | List all built-in system prompt templates with override status and content |
 | `GET /api/system-prompts/{name}` | Get a single built-in system prompt template by name |
@@ -70,13 +71,14 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `POST /api/git/create-branch` | Create and check out a new branch in a workspace |
 | `POST /api/git/open-folder` | Open a workspace directory in the OS file manager |
 | **Usage & statistics** | |
-| `GET /api/usage` | Aggregated token and cost usage statistics |
-| `GET /api/stats` | Task status and workspace cost statistics, plus an `agent_sessions` section keyed by workspace group. Optional `?workspace=<path>` restricts task aggregation; optional `?days=N` restricts agent-session aggregation to rounds newer than N days (execution buckets are unchanged by `?days`). |
+| `GET /api/usage` | Tokens and cost by status and by sub-agent. `?days=N` (default 7) |
+| `GET /api/stats` | Tokens and cost by status, activity, workspace folder and day, the top tasks, and an `agent_sessions` section keyed by workspace. Optional `?workspace=<path>` keeps the tasks that worked in one folder; optional `?days=N` |
+| | The three requests above and `GET /api/debug/spans` share `internal/analytics`: `days` counts whole local days up to and including today and `0` is all time; rows add up to the totals, with the rest under the key `unattributed`. |
 | **Task collection (no {id})** | |
 | `GET /api/tasks` | List all tasks (optionally including archived) |
 | `GET /api/tasks/stream` | SSE: full snapshot then incremental task-updated/task-deleted events |
-| `POST /api/tasks` | Create a new task in the backlog. **Does not accept `sandbox` or `sandbox_by_activity`**; the harness (Claude, Codex, Cursor) is selected by the agent a flow step references, and the per-task override is applied via `PATCH /api/tasks/{id}` after creation. |
-| `POST /api/tasks/batch` | Create multiple tasks atomically with symbolic dependency wiring. Same harness-rejection policy as the singular endpoint. |
+| `POST /api/tasks` | Create a task in the backlog with all of its settings: prompt, criteria, flow, tags, schedule, `depends_on`, `sandbox`, `sandbox_by_activity`, model, limits and test patterns. A value that cannot be used is refused and nothing is created. |
+| `POST /api/tasks/batch` | Create up to 50 tasks, all or none. Each takes what `POST /api/tasks` takes, and may name others of the batch in `depends_on_refs`. |
 | `POST /api/tasks/generate-titles` | Bulk-generate titles for tasks that lack one |
 | `POST /api/tasks/generate-oversight` | Bulk-generate oversight summaries for eligible tasks |
 | `GET /api/tasks/search` | Search tasks by keyword |
@@ -92,6 +94,7 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `POST /api/tasks/{id}/resume` | Resume a failed or waiting task using its existing session |
 | `POST /api/tasks/{id}/sync` | Rebase task worktrees onto the latest default branch |
 | `POST /api/tasks/{id}/test` | Trigger the test agent for a task |
+| `GET /api/tasks/{id}/commits` | Task commits and patches kept across feedback turns and retries |
 | `GET /api/tasks/{id}/diff` | Git diff of task worktrees versus the default branch |
 | `GET /api/tasks/{id}/logs` | Live log stream for a running task (`text/plain`, not SSE; see [Live Task Logs](#live-task-logs-get-apitasksidlogs)) |
 | `GET /api/tasks/{id}/outputs/{filename}` | Raw Claude Code output file for a single agent turn |
@@ -130,6 +133,14 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `GET /api/spec-comments/stream` | SSE: spec comment updates |
 | `GET /api/coordination/status` | Report whether the coordination opt-in is enabled (and available) |
 | `POST /api/coordination/opt-in` | Flip the coordination opt-in (the data-boundary gate). Body `{enabled}` |
+| **Artifacts** | |
+| `GET /api/artifacts` | List the web files under `artifacts/` in the workspace |
+| `GET /artifact/{path...}` | Serve one artifact |
+| **Documentation** (embedded in the binary; no workspace needed) | |
+| `GET /api/docs` | List the pages (`{slug, title, category, section, order}`) in reading order |
+| `GET /api/docs/{slug...}` | Serve one page as `text/markdown` |
+| `GET /api/docs-search` | Search titles and text for `?q=`, at most 20 hits; backs the command palette |
+| `GET /api/docs-asset/{path...}` | Serve a picture that a page refers to; other files are 404 |
 | **Whiteboard** | |
 | `GET /api/whiteboard` | Read the per-workspace whiteboard document |
 | `PUT /api/whiteboard` | Write the per-workspace whiteboard document (dedicated body limit) |
@@ -138,7 +149,7 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `POST /api/agent` | Start the agent session (idempotent) |
 | `DELETE /api/agent` | Stop the agent session |
 | `GET /api/agent/messages` | Retrieve conversation history. `?thread=<id>` selects the session; defaults to the active session. |
-| `POST /api/agent/messages` | Send user message (triggers agent execution). Body `thread` field (or `?thread=`) selects the session. |
+| `POST /api/agent/messages` | Send user message (triggers agent execution). Body `thread` field (or `?thread=`) selects the session. 409 while another turn runs, and when the task the session refines has started or is gone. |
 | `DELETE /api/agent/messages` | Clear a session's conversation history and resume state (`?thread=<id>`). |
 | `GET /api/agent/messages/stream` | Stream agent response tokens for the in-flight session. Returns 204 when `?thread=<id>` does not match the session that owns the exec. |
 | `POST /api/agent/messages/interrupt` | Interrupt current agent turn. `?thread=<id>` must match the in-flight session or 409. |
@@ -182,24 +193,15 @@ The same pattern applies to feedback resumption and commit-and-push.
 
 ### Routes outside the contract
 
-A few endpoints are registered directly in `BuildMux` and are intentionally absent from `internal/apicontract/routes.go`, since they do not follow the browser-client REST contract:
+`BuildMux` mounts a few endpoints that are intentionally absent from `internal/apicontract/routes.go`, since they do not follow the browser-client REST contract:
 
 | Method + Path | Purpose |
 |---|---|
-| `GET /api/terminal/ws` | Interactive host shell over WebSocket (PTY relay). See [WebSocket Terminal](#websocket-terminal). |
-| `GET /api/docs` | List embedded docs (`{slug, title, category, order}`), reading-order sorted |
-| `GET /api/docs/{slug...}` | Serve one embedded doc as `text/markdown` (path-traversal guarded) |
-| `GET /api/docs-asset/{path...}` | Serve embedded doc images; only whitelisted image extensions are served |
-| `GET /api/docs-search` | Full-text search over embedded doc bodies (not just titles), capped at 20 hits; backs the command palette |
-| `GET /api/artifacts` | List the self-contained web files under `<workspace>/artifacts/` |
-| `GET /artifact/{path...}` | Serve one artifact. Singular on purpose, so the raw route never collides with the SPA gallery page at `/artifacts` |
-| `GET /metrics` | Prometheus text exposition (see [Metrics Reference](#metrics-reference)) |
+| `GET /metrics` | Prometheus text exposition (see [Metrics Reference](#metrics-reference)). Outside the contract because its routes need the server key, which a scraper cannot present |
 | `/internal/sandbox-proxy/llm/anthropic/` | Trust-plane LLM proxy (Anthropic). Forwards only `POST /v1/messages` and `POST /v1/messages/count_tokens`; every other path 404s |
 | `/internal/sandbox-proxy/llm/openai/` | Trust-plane LLM proxy (OpenAI). Forwards only `POST /v1/chat/completions`, `POST /v1/responses`, `POST /v1/embeddings`, `GET /v1/models`; every other path 404s |
-| `GET /` | Serves the embedded SPA index for every non-API path, so client-side routes survive a hard load |
-| `GET /assets/`, `GET /fonts/` | Embedded SPA assets with long-lived `Cache-Control` |
-| `GET /static/` | Embedded SPA assets served without the cache wrapper |
-| `GET /favicon.ico` | Embedded favicon, 404 when the build did not produce one |
+| `/api/` | Any address under it that no route has: 404 with the code `unknown_endpoint`, or 405 with `method_not_allowed` for a known address with another method (`MountUnknownAPI`, `internal/handler/unknown_api.go`). `wallfacer web` does the same |
+| `GET /` | Serves the embedded SPA: a file of the build (`assets/` and `fonts/` with a long-lived `Cache-Control`), the index page for an address without a file extension, so client-side routes survive a hard load, and 404 for a missing file |
 
 The `/internal/sandbox-proxy/*` endpoints are server-to-server calls the sandbox credential sidecar makes, not part of the browser contract. They are wired unconditionally but respond 503 when `SandboxProxyConfig.Enabled` is false (local runs with no provider key). When `SANDBOX_PROXY_AUTH_URL` is set, requests are validated against the JWKS built from `SANDBOX_PROXY_AUTH_JWKS_URL` and `SANDBOX_PROXY_AUTH_ISSUER`. When it is unset no validator is built, and `requireClaims` fails closed: an enabled proxy rejects every trust-plane request with 503 rather than treating the caller as anonymous-but-authorized.
 
@@ -209,44 +211,34 @@ The HTTP server wraps the `ServeMux` in a layered middleware chain. Each request
 
 ```mermaid
 flowchart TD
-    Request --> Logging["loggingMiddleware<br/>(server.go)"]
+    Request --> Logging["loggingMiddleware<br/>(cli/middleware.go)"]
     Logging --> CSRF["CSRFMiddleware<br/>(handler/middleware.go)"]
     CSRF --> Cookie["CookieAuth<br/>(internal/auth)"]
     Cookie --> Optional["OptionalAuth<br/>(internal/auth)"]
     Optional --> Bearer["BearerAuthMiddleware<br/>(handler/middleware.go)"]
     Bearer --> Force["ForceLogin<br/>(handler/force_login.go)"]
     Force --> Mux["ServeMux route matching"]
-    Mux --> BodyLimit["MaxBytesMiddleware<br/>(per-route,<br/>handler/middleware.go)"]
-    BodyLimit --> StoreGuard["RequireStoreMiddleware<br/>(per-route,<br/>handler/handler.go)"]
-    StoreGuard --> Handler["Handler method"]
+    Mux --> Principal["RequirePrincipalMiddleware<br/>(per-route,<br/>handler/handler.go)"]
+    Principal --> StoreGuard["RequireStoreMiddleware<br/>(per-route,<br/>handler/handler.go)"]
+    StoreGuard --> BodyLimit["MaxBytesMiddleware<br/>(per-route,<br/>handler/middleware.go)"]
+    BodyLimit --> Handler["Handler method"]
 ```
 
-The chain is assembled in `internal/cli/server.go` (outermost first: logging, CSRF, CookieAuth, OptionalAuth, BearerAuth, ForceLogin, mux). `CSRFMiddleware` is unconditional. `ForceLogin` is only inserted in cloud mode:
-```go
-srvHandler := mux
-if cloud {
-    srvHandler = h.ForceLogin(mux)
-}
-srvHandler = handler.BearerAuthMiddleware(envCfg.ServerAPIKey, cloud)(srvHandler)
-srvHandler = auth.OptionalAuth(jwtValidator, srvHandler)
-srvHandler = auth.CookieAuth(authClient, srvHandler)
-srvHandler = handler.CSRFMiddleware(actualHostPort)(srvHandler)
-srv := &http.Server{Handler: loggingMiddleware(srvHandler, reg), ...}
-```
+The chain is assembled in `withMiddleware` (`internal/cli/middleware.go`), and the checks of a single route in `endpoint.guarded` (`internal/cli/endpoints.go`). `CSRFMiddleware` is unconditional. `ForceLogin` is only inserted in cloud mode.
 
 ### What each middleware does
 
 | Layer | Location | Behavior |
 |---|---|---|
-| **Logging** | `cli/server.go` `loggingMiddleware()` | Wraps the response writer to capture status codes. Logs every API request with method, path, status, and duration. Records `wallfacer_http_requests_total` counter and `wallfacer_http_request_duration_seconds` histogram. Uses `r.Pattern` for route labels; unmatched requests (404, empty `r.Pattern`) collapse to a single `route="<unmatched>"` series to bound label cardinality. |
+| **Logging** | `cli/middleware.go` `loggingMiddleware()` | Wraps the response writer to capture status codes. Logs every API request with method, path, status, and duration. Records `wallfacer_http_requests_total` counter and `wallfacer_http_request_duration_seconds` histogram. Uses `r.Pattern` for route labels; unmatched requests (404, empty `r.Pattern`) collapse to a single `route="<unmatched>"` series to bound label cardinality. |
 | **CSRF** | `handler/middleware.go` `CSRFMiddleware()` | Unconditional. For mutating methods (POST, PUT, PATCH, DELETE), validates that the `Origin` or `Referer` header matches the server's host:port. GET/HEAD/OPTIONS pass through. Requests with no Origin/Referer also pass (for CLI/API clients). |
 | **CookieAuth** | `internal/auth` `CookieAuth(authClient, next)` | Resolves the session cookie into a principal (user + org claims) and injects it into the request context. No-op when the request has no cookie. Takes the auth client and the next handler (no JWT validator). |
 | **OptionalAuth** | `internal/auth` `OptionalAuth(jwtValidator, next)` | If a `Bearer` JWT is present, validates it against the configured JWKS and puts the resulting `*Claims` into the request context. JWT wins over the cookie when both are present; missing tokens pass through. |
-| **BearerAuth** | `handler/middleware.go` `BearerAuthMiddleware()` | When `WALLFACER_SERVER_API_KEY` is configured, requires `Authorization: Bearer <key>` on all requests except: the SPA shell routes and embedded assets (`GET`/`HEAD`, see `publicUIPath`), `GET /metrics`, the two requests of the redirect sign-in (`GET /login`, `GET /callback`) when the TCP peer is loopback, and streaming/WebSocket paths (`/api/tasks/stream`, `/api/git/stream`, `/api/explorer/stream`, `/api/specs/stream`, `*/logs`, `/api/terminal/ws`) which accept `?token=<key>` as a query parameter instead. An identity already populated by CookieAuth or OptionalAuth stands in for the key in two cases only: in cloud mode, from any peer, so cookie-only browser requests succeed alongside script clients; and outside cloud mode, from a loopback TCP peer, which the index page hands the key to anyway. Outside cloud mode a peer on another host needs the key whatever identity it presents. `/logout` and `/logout/notify` are not exempt: a signed-in browser on this machine, or on any host in cloud mode, reaches `/logout` through its session. No-op when no API key is configured. |
+| **BearerAuth** | `handler/middleware.go` `BearerAuthMiddleware()` | When `WALLFACER_SERVER_API_KEY` is configured, requires `Authorization: Bearer <key>` on all requests except: the console, which is every `GET`/`HEAD` that no route takes and that is not under `/api/` or `/internal/` (see `openMatcher`), `GET /metrics`, the two requests of the redirect sign-in (`GET /login`, `GET /callback`) when the TCP peer is loopback, and routes marked `KeyInURL` in `internal/apicontract/routes.go` (streams, the terminal, artifacts, pictures of the docs, raw outputs), which also accept the key as `?token=<key>`, because a browser opens them without a way to set a header. An identity already populated by CookieAuth or OptionalAuth stands in for the key in two cases only: in cloud mode, from any peer, so cookie-only browser requests succeed alongside script clients; and outside cloud mode, from a loopback TCP peer, which the index page hands the key to anyway. Outside cloud mode a peer on another host needs the key whatever identity it presents. `/logout` and `/logout/notify` are not exempt: a signed-in browser on this machine, or on any host in cloud mode, reaches `/logout` through its session. No-op when no API key is configured. |
 | **ForceLogin** | `handler/force_login.go` `ForceLogin()` | Cloud-mode only: redirects unauthenticated browser requests for the app shell to `/login`. API routes return 401 instead. Not inserted in local mode. |
-| **Body limits** | `handler/middleware.go` `MaxBytesMiddleware()` | Applied per-route via `bodyLimits` map in `BuildMux`. Default: 1 MiB. Feedback: 512 KiB. Wraps `r.Body` with `http.MaxBytesReader` to reject oversized payloads. |
-| **Store guard** | `handler/handler.go` `RequireStoreMiddleware()` | Applied per-route via `requiresStore()` check. Returns 503 when no workspace/store is configured. Exempted routes: `GetConfig`, `UpdateConfig`, `BrowseWorkspaces`, `PickFolder`, `MkdirWorkspace`, `RenameWorkspace`, `GetEnvConfig`, `UpdateEnvConfig`, `TestSandbox`, `GitStatus`, `GitStatusStream`, and the workspace CRUD routes (`ListWorkspaces`, `CreateWorkspace`, `UpdateWorkspace`, `DeleteWorkspace`, `ActivateWorkspace`), which must work before any workspace is open. |
-| **Principal guard** | `handler/handler.go` `RequirePrincipalMiddleware()` | Applied per-route via `requiresPrincipal()`. When auth is configured, `ListSpecComments`, `SubmitSpecComment`, `StreamSpecComments`, and `SubmitFeedback` require a signed-in principal; local mode without auth is a no-op. |
+| **Body limits** | `handler/middleware.go` `MaxBytesMiddleware()` | On every route: 1 MiB, or the `bodyLimit` of its entry in `endpoints` (`cli/endpoints.go`). Feedback: 512 KiB. Saving a file: 13 MiB. Whiteboard: 32 MiB. Wraps `r.Body` with `http.MaxBytesReader` to reject oversized payloads. |
+| **Store guard** | `handler/handler.go` `RequireStoreMiddleware()` | Every route whose entry in `endpoints` does not say `withoutStore`. Returns 503 with the code `no_workspace` when no store is open. The exceptions are the configuration, the folder picker, workspace management, the git status, artifacts, the docs and the terminal. |
+| **Principal guard** | `handler/handler.go` `RequirePrincipalMiddleware()` | The routes whose entry in `endpoints` says `principal`. Where sign-in is configured, which it is by default in a local run too, `ListSpecComments`, `SubmitSpecComment` and `StreamSpecComments` require a signed-in principal. `SubmitFeedback` requires one in cloud mode only. It is asked before the store guard. |
 
 ## SSE Live Updates
 
@@ -289,15 +281,16 @@ The subscription is created **before** reading any state, ensuring no events are
 
 #### Event Types
 
-Three SSE event types are emitted:
+Four SSE event types are emitted:
 
 | SSE `event:` | When | `data:` payload |
 |---|---|---|
 | `snapshot` | Initial connection or gap-too-old reconnect | Full `[]Task` JSON array |
 | `task-updated` | Task created or mutated | Single `Task` JSON object |
 | `task-deleted` | Task soft-deleted | `{"id": "<uuid>"}` |
+| `active_groups` | After the snapshot or the replay, and after each change | Task counts of every open workspace group |
 
-Every SSE frame includes an `id:` field set to the delta sequence number, enabling the browser's built-in `Last-Event-ID` reconnection mechanism.
+Every `snapshot`, `task-updated` and `task-deleted` frame includes an `id:` field set to the delta sequence number, enabling the browser's built-in `Last-Event-ID` reconnection mechanism.
 
 #### Reconnection and Replay
 
@@ -351,17 +344,17 @@ Implemented in `Handler.SpecTreeStream()` (`internal/handler/specs.go`). Uses a 
 
 ### Live Task Logs (`GET /api/tasks/{id}/logs`)
 
-Not SSE in the strict sense; this endpoint streams raw `text/plain` output. Execution is host-process, so there is no container to shell out to. When a turn is running, the handler prefers the in-process live-log reader: `h.runner.TaskLogReader(id)` returns a `*runner.LiveLogReader` (`internal/handler/stream.go:214`), and `streamLiveLog` first writes the completed turns saved on disk (so the client has full history), then relays the current turn's live chunks. When no turn is running, it falls back to the stored turn outputs on disk. A keepalive ticker keeps the connection alive and detects client disconnects.
+Not SSE in the strict sense; this endpoint streams raw `text/plain` output. Execution is host-process, so there is no container to shell out to. When a turn is running, the handler prefers the in-process live-log reader: `h.runner.TaskLogReader(id)` returns a `*runner.LiveLogReader` (`internal/handler/stream.go`), and `streamLiveLog` first writes the completed turns saved on disk (so the client has full history), then relays the current turn's live chunks. When no turn is running, it falls back to the stored turn outputs on disk. While nothing arrives, a newline keeps the connection open and detects a client that left; it is sent only between lines, never inside one. With `?format=normalized` each line is one event, and a task without output gets one that says so.
 
 ## WebSocket Terminal
 
-`GET /api/terminal/ws` is the project's only WebSocket endpoint. It provides an interactive host shell via a PTY relay. Unlike the REST routes defined in `internal/apicontract/routes.go`, this endpoint is registered directly in `BuildMux` (`internal/cli/server.go`) because WebSocket upgrades don't follow REST request/response semantics.
+`GET /api/terminal/ws` is the project's only WebSocket endpoint. It provides an interactive host shell via a PTY relay. It is a route of the contract like the others.
 
 The handler (`internal/handler/terminal.go`) manages multiple concurrent shell sessions per WebSocket connection via a `sessionRegistry`. On connect, one session is auto-created. The relay dispatcher routes PTY output from the active session to the client and directs client input to the active session's PTY. Session switching re-resolves the active session without reconnecting.
 
 Every session is a host shell rooted at the workspace directory. (Earlier builds could exec into a sandbox container; the shipping host-process runtime has no container to exec into, so the `create_session` message carries no target and always spawns a host shell.)
 
-The feature is gated on `WALLFACER_TERMINAL_ENABLED` (default `true`; set to `false` to disable). Authentication uses `?token=` query parameter (same mechanism as SSE paths), since the browser `WebSocket` constructor cannot set custom headers. The upgrade also enforces a same-host `Origin` check: the origin must match the request `Host`, or both must be loopback aliases (`localhost`, `127.0.0.1`, `::1`) on the same port. A foreign origin gets 403, so a web page open in the same browser cannot dial the local shell. Requests without an `Origin` header (non-browser clients) pass.
+The feature is gated on `WALLFACER_TERMINAL_ENABLED` (default `true`; set to `false` to disable). The server key is accepted as `?token=` as well as in the `Authorization` header, as on every route marked `KeyInURL` in `internal/apicontract/routes.go`, since the browser `WebSocket` constructor cannot set custom headers. The upgrade also enforces a same-host `Origin` check: the origin must match the request `Host`, or both must be loopback aliases (`localhost`, `127.0.0.1`, `::1`) on the same port. A foreign origin gets 403, so a web page open in the same browser cannot dial the local shell. Requests without an `Origin` header (non-browser clients) pass.
 
 ### Message Protocol
 
@@ -371,8 +364,8 @@ The feature is gated on `WALLFACER_TERMINAL_ENABLED` (default `true`; set to `fa
 |------|--------|-------------|
 | `input` | `data` (base64) | Terminal input bytes |
 | `resize` | `cols`, `rows` | Resize the active session's PTY |
-| `ping` |, | Keep-alive; server responds with `pong` |
-| `create_session` |, | Spawn a new host shell session |
+| `ping` | none | Keep-alive; server responds with `pong` |
+| `create_session` | none | Spawn a new host shell session |
 | `switch_session` | `session` (ID) | Switch the active session |
 | `close_session` | `session` (ID) | Close and remove a session |
 
@@ -380,8 +373,8 @@ The feature is gated on `WALLFACER_TERMINAL_ENABLED` (default `true`; set to `fa
 
 | Type | Fields | Description |
 |------|--------|-------------|
-| `pong` |, | Keep-alive response |
-| `sessions` | `sessions` (array of `{id, active}`) | Full session list; sent on connect and after any session change |
+| `pong` | none | Keep-alive response |
+| `sessions` | `sessions` (array of `{id, active}`) | Every shell in the order it was opened, and the one whose output follows; sent on connect and after any change |
 | `session_created` | `session` (ID) | New session spawned |
 | `session_switched` | `session` (ID) | Active session changed |
 | `session_closed` | `session` (ID) | Session removed |
@@ -392,10 +385,10 @@ The feature is gated on `WALLFACER_TERMINAL_ENABLED` (default `true`; set to `fa
 
 ### Architecture
 
-- **`sessionRegistry`** (`terminal.go`): manages `map[string]*terminalSession`, tracks the active session, and provides `create`, `switchTo`, `remove`, `closeAll`, and `activeSession` methods. A `switchCh` channel signals the relay dispatcher when the active session changes.
+- **`sessionRegistry`** (`terminal.go`): holds the shells of one connection in the order they were opened, and which of them is active. A `switchCh` channel tells the relay when the active one changes.
 - **Relay goroutines** (started in `HandleTerminalWS`): the PTY→WS goroutine re-resolves the active session on each switch signal. The WS→PTY goroutine resolves `activeSession()` per message.
-- **`monitorSession`**: per-session goroutine that waits for shell exit, then calls `handleSessionExit` which removes the session, sends `session_exited`, and auto-switches to a fallback or closes the WebSocket.
-- **Frontend** (`frontend/src/components/TerminalPanel.vue`): tab bar UI with per-session output buffering (~100KB cap). On `session_switched`, xterm is cleared and the target session's buffer is replayed.
+- **`monitorSession`**: one goroutine per shell that waits for it to end, then calls `handleSessionExit`. That removes the shell and sends `session_exited`; when it was the active one, its neighbor takes over, and the `sessions` list that names it goes out before its output. The connection ends with its last shell.
+- **Frontend**: `frontend/src/terminal/connection.ts` speaks the protocol and keeps the last 100 KB of output of every shell; it reconnects by itself and keeps the text on screen meanwhile. `TerminalPanel.vue` draws the tabs and the xterm, and writes the kept output again when another shell is shown.
 
 ## Host Execution
 

@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/metrics"
 
+	"latere.ai/x/wallfacer/internal/pkg/yamldir"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -237,8 +238,8 @@ func TestEdge_CodexSignIn(t *testing.T) {
 }
 
 // TestEdge_ReloadOfUserFiles checks that a role and a flow written to disk are
-// known after a reload, and that a file that cannot be read keeps what was
-// loaded before and is an error.
+// known after a reload, and that a broken file beside them is reported and
+// changes nothing else.
 func TestEdge_ReloadOfUserFiles(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, nil, nil)
@@ -254,13 +255,16 @@ func TestEdge_ReloadOfUserFiles(t *testing.T) {
 	}
 	writeFile(t, filepath.Join(b.AgentsDir(), "broken.yaml"), "slug: [")
 	writeFile(t, filepath.Join(b.FlowsDir(), "broken.yaml"), "slug: [")
-	for name, err := range map[string]error{"agents": b.ReloadAgents(), "flows": b.ReloadFlows()} {
-		if err == nil || !strings.Contains(err.Error(), "broken.yaml") {
-			t.Errorf("reload of %s = %v, want the broken file named", name, err)
+	if err := errors.Join(b.ReloadAgents(), b.ReloadFlows()); err != nil {
+		t.Errorf("reload beside a broken file: %v", err)
+	}
+	for name, problems := range map[string][]yamldir.Problem{"agents": b.AgentsRegistry().Problems(), "flows": b.FlowsRegistry().Problems()} {
+		if len(problems) != 1 || filepath.Base(problems[0].Path) != "broken.yaml" {
+			t.Errorf("problems of the %s = %v, want the broken file", name, problems)
 		}
 	}
 	if !known() {
-		t.Error("the failed reload dropped what was loaded")
+		t.Error("the broken file took the sound one with it")
 	}
 }
 

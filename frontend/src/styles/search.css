@@ -17,8 +17,6 @@ mark.search-highlight {
   left: 10px;
   color: var(--ink-4);
   pointer-events: none;
-  display: flex;
-  align-items: center;
 }
 .task-search-input {
   box-sizing: border-box;
@@ -52,19 +50,14 @@ mark.search-highlight {
 .task-search-input::placeholder {
   color: var(--ink-4);
 }
-.task-search-input::-webkit-search-cancel-button {
-  display: none;
-}
 .task-search-clear {
-  display: none;
+  display: flex;
   position: absolute;
   right: 8px;
   background: none;
   border: none;
   cursor: pointer;
   color: var(--ink-4);
-  font-size: 17px;
-  line-height: 1;
   padding: 0;
   transition: color var(--dur-hover);
 }

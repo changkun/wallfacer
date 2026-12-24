@@ -14,6 +14,8 @@ import (
 )
 
 // NodeKind distinguishes spec nodes from task nodes.
+//
+//ts:export GraphNodeKind
 type NodeKind string
 
 // Node kinds.
@@ -23,6 +25,8 @@ const (
 )
 
 // EdgeKind enumerates the four relationship types the graph draws.
+//
+//ts:export GraphEdgeKind
 type EdgeKind string
 
 // Edge kinds.
@@ -55,6 +59,8 @@ const (
 )
 
 // Node is one vertex of the unified graph.
+//
+//ts:export GraphNode
 type Node struct {
 	ID               string   `json:"id"`     // "spec:<path>" or "task:<uuid>"
 	Kind             NodeKind `json:"kind"`   // spec | task
@@ -67,6 +73,8 @@ type Node struct {
 
 // Edge is one directed relationship; direction is prerequisite → dependent so a
 // longest-path walk follows the flow of work.
+//
+//ts:export GraphEdge
 type Edge struct {
 	From string   `json:"from"`
 	To   string   `json:"to"`
@@ -74,6 +82,8 @@ type Edge struct {
 }
 
 // Graph is the full serialized response for GET /api/graph.
+//
+//ts:export
 type Graph struct {
 	Nodes        []Node   `json:"nodes"`
 	Edges        []Edge   `json:"edges"`
@@ -191,7 +201,7 @@ func Build(specs []spec.NodeResponse, tasks []store.Task, includeArchived bool) 
 		node := Node{
 			ID:     id,
 			Kind:   NodeTask,
-			Label:  taskLabel(t),
+			Label:  t.Label(),
 			Status: string(t.Status),
 			Ref:    tid,
 		}
@@ -199,7 +209,8 @@ func Build(specs []spec.NodeResponse, tasks []store.Task, includeArchived bool) 
 			g.Blocked = append(g.Blocked, id)
 		}
 		// Start action: a ready (unblocked) backlog task can be promoted.
-		if t.Status == store.TaskStatusBacklog && !blocked {
+		// A routine stays in the backlog and makes tasks of its own.
+		if t.Status == store.TaskStatusBacklog && !blocked && !t.IsRoutine() {
 			node.AvailableActions = append(node.AvailableActions, ActionStart)
 		}
 		g.Nodes = append(g.Nodes, node)
@@ -263,18 +274,6 @@ func specLabel(n spec.NodeResponse) string {
 		return n.Spec.Title
 	}
 	return n.Path
-}
-
-// taskLabel prefers the task title, falling back to a short UUID prefix.
-func taskLabel(t store.Task) string {
-	if t.Title != "" {
-		return t.Title
-	}
-	id := t.ID.String()
-	if len(id) >= 8 {
-		return id[:8] // utf8-safe: UUID text is ASCII
-	}
-	return id
 }
 
 // criticalPath returns the longest directed chain (as a node-ID sequence)

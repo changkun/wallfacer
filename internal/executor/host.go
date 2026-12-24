@@ -97,10 +97,14 @@ type HostBackend struct {
 	procs  map[string]*hostHandle // keyed by container name
 }
 
-// commands names the CLI of each harness that runs as a process.
-var commands = map[harness.ID]string{
-	harness.Claude: "claude", harness.Codex: "codex", harness.Cursor: "cursor-agent",
-	harness.OpenCode: "opencode", harness.Pi: "pi",
+// commands names the CLI of each harness that runs as a process, and the
+// variable that names another place for it.
+var commands = map[harness.ID]MissingBinaryError{
+	harness.Claude:   {"claude", "WALLFACER_HOST_CLAUDE_BINARY"},
+	harness.Codex:    {"codex", "WALLFACER_HOST_CODEX_BINARY"},
+	harness.Cursor:   {"cursor-agent", "WALLFACER_HOST_CURSOR_BINARY"},
+	harness.OpenCode: {"opencode", "WALLFACER_HOST_OPENCODE_BINARY"},
+	harness.Pi:       {"pi", "WALLFACER_HOST_PI_BINARY"},
 }
 
 // NewHostBackend resolves binaries best-effort and returns a HostBackend
@@ -115,7 +119,7 @@ func NewHostBackend(cfg HostBackendConfig) (*HostBackend, error) {
 		harness.Claude: cfg.ClaudeBinary, harness.Codex: cfg.CodexBinary, harness.Cursor: cfg.CursorBinary,
 		harness.OpenCode: cfg.OpenCodeBinary, harness.Pi: cfg.PiBinary,
 	} {
-		binaries[id], _ = resolveBinary(explicit, commands[id]) // Launch reports the missing one
+		binaries[id], _ = ResolveBinary(explicit, commands[id].Command) // Launch reports the missing one
 	}
 	// Resolve niceness: 0 ⇒ default, negative ⇒ disabled (applyAgentPriority
 	// treats 0 as "no change").
@@ -154,19 +158,19 @@ func (b *HostBackend) acquireSlot(ctx context.Context) (func(), error) {
 	}
 }
 
-// RequireClaude verifies the claude binary can be resolved, returning the
-// actionable error used by `wallfacer run` to fail fast at startup. Backend
-// construction is best-effort (see NewHostBackend); this is the explicit gate
-// for the run command so an operator gets a clear message instead of a cryptic
-// first-task failure.
+// RequireClaude verifies that the claude binary can be resolved. The error says
+// how to get it, so that `wallfacer run` can stop at startup with a message the
+// user can act on.
 func RequireClaude(explicit string) error {
-	_, err := resolveBinary(explicit, "claude")
-	return err
+	if _, err := ResolveBinary(explicit, "claude"); err != nil {
+		return fmt.Errorf("%w; install it with 'npm i -g @anthropic-ai/claude-code' or set WALLFACER_HOST_CLAUDE_BINARY to its path", err)
+	}
+	return nil
 }
 
-// resolveBinary returns the explicit path if non-empty and stat-able,
-// otherwise looks the name up on $PATH.
-func resolveBinary(explicit, name string) (string, error) {
+// ResolveBinary returns the path of an agent CLI: the explicit path when there
+// is one, otherwise where name is found in PATH.
+func ResolveBinary(explicit, name string) (string, error) {
 	if explicit != "" {
 		if _, err := os.Stat(explicit); err != nil {
 			return "", fmt.Errorf("%s binary not found at %q: %w", name, explicit, err)
@@ -175,11 +179,19 @@ func resolveBinary(explicit, name string) (string, error) {
 	}
 	path, err := exec.LookPath(name)
 	if err != nil {
-		envKey := "WALLFACER_HOST_" + strings.ToUpper(name) + "_BINARY"
-		return "", fmt.Errorf("%s binary not found in PATH; install it (e.g. 'npm i -g @anthropic-ai/claude-code') or set %s", name, envKey)
+		return "", fmt.Errorf("%s binary not found in PATH", name)
 	}
 	return path, nil
 }
+
+// MissingBinaryError is why an agent was not launched: its command was not found
+// when the backend was made.
+type MissingBinaryError struct {
+	Command string // what was looked for in PATH
+	Setting string // the variable that names another place
+}
+
+func (e *MissingBinaryError) Error() string { return e.Command + " binary not resolved" }
 
 // Launch starts the agent that spec.Env["WALLFACER_AGENT"] names and returns
 // once it runs. It waits for a free slot when the number of agents is limited.
@@ -199,7 +211,8 @@ func (b *HostBackend) Launch(ctx context.Context, spec ContainerSpec) (Handle, e
 	}
 	bin := b.binaries[agent]
 	if bin == "" {
-		return nil, fmt.Errorf("%s binary not resolved", commands[agent])
+		missing := commands[agent]
+		return nil, &missing
 	}
 	env, err := b.buildChildEnv(spec)
 	if err != nil {

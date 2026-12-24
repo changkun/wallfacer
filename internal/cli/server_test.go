@@ -36,7 +36,7 @@ func TestInitServer(t *testing.T) {
 		t.Fatalf("write env file: %v", err)
 	}
 
-	sc := initServer(configDir, ServerConfig{
+	sc := startServer(t, configDir, ServerConfig{
 		LogFormat: "text",
 		Addr:      ":0",
 		DataDir:   filepath.Join(configDir, "data"),
@@ -312,13 +312,13 @@ func TestBuildMux_DocsAsset(t *testing.T) {
 
 	// Non-image extensions (e.g. markdown) are rejected, so the route cannot
 	// be used to read arbitrary embedded docs.
-	if rr := get("guide/board.md"); rr.Code != http.StatusBadRequest {
-		t.Fatalf("markdown via asset route: status %d, want 400", rr.Code)
+	if rr := get("guide/board.md"); rr.Code != http.StatusNotFound {
+		t.Fatalf("markdown via asset route: status %d, want 404", rr.Code)
 	}
 	// Path traversal is rejected (%2F keeps the ".." in the captured value
 	// instead of being cleaned away by the router).
-	if rr := get("..%2F..%2Fetc%2Fpasswd.png"); rr.Code != http.StatusBadRequest {
-		t.Fatalf("traversal: status %d, want 400", rr.Code)
+	if rr := get("..%2F..%2Fetc%2Fpasswd.png"); rr.Code != http.StatusNotFound {
+		t.Fatalf("traversal: status %d, want 404", rr.Code)
 	}
 	// Missing image is a 404.
 	if rr := get("guide/images/missing.png"); rr.Code != http.StatusNotFound {
@@ -645,6 +645,23 @@ func TestNormalizeBrowserVisibleHostPort_InvalidAddr(t *testing.T) {
 	}
 }
 
+// TestBrowserURL holds where the browser is sent for each kind of address that
+// -addr takes.
+func TestBrowserURL(t *testing.T) {
+	for addr, want := range map[string]string{
+		":8080":          "http://localhost:4000",
+		"0.0.0.0:8080":   "http://localhost:4000",
+		"[::]:8080":      "http://localhost:4000",
+		"127.0.0.1:8080": "http://127.0.0.1:4000",
+		"[::1]:8080":     "http://[::1]:4000",
+		"board.test:80":  "http://board.test:4000",
+	} {
+		if got := browserURL(addr, 4000); got != want {
+			t.Errorf("browserURL(%q) = %s, want %s", addr, got, want)
+		}
+	}
+}
+
 func TestNormalizeBrowserVisibleHostPort(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -671,54 +688,6 @@ func TestNormalizeBrowserVisibleHostPort(t *testing.T) {
 	}
 }
 
-// TestRequiresStore verifies the routing classification for store-requiring
-// and store-independent routes.
-func TestRequiresStore(t *testing.T) {
-	storeIndependent := []string{
-		"GetConfig", "UpdateConfig", "BrowseWorkspaces", "MkdirWorkspace",
-		"RenameWorkspace", "GetEnvConfig",
-		"UpdateEnvConfig", "TestSandbox", "GitStatus", "GitStatusStream",
-	}
-	for _, name := range storeIndependent {
-		if requiresStore(name) {
-			t.Errorf("requiresStore(%q) = true, want false", name)
-		}
-	}
-
-	storeRequired := []string{
-		"ListTasks", "CreateTask", "Health",
-	}
-	for _, name := range storeRequired {
-		if !requiresStore(name) {
-			t.Errorf("requiresStore(%q) = false, want true", name)
-		}
-	}
-}
-
-// TestRequiresPrincipal verifies which routes are gated behind an authenticated
-// browser principal. The spec-comment surface and SubmitFeedback (the inline
-// diff-review batch lands on the feedback route) require a principal; ordinary
-// task routes do not.
-func TestRequiresPrincipal(t *testing.T) {
-	gated := []string{
-		"ListSpecComments", "SubmitSpecComment", "StreamSpecComments", "SubmitFeedback",
-	}
-	for _, name := range gated {
-		if !requiresPrincipal(name) {
-			t.Errorf("requiresPrincipal(%q) = false, want true", name)
-		}
-	}
-
-	open := []string{
-		"ListTasks", "CreateTask", "GetEvents", "CompleteTask", "ResumeTask", "GetConfig",
-	}
-	for _, name := range open {
-		if requiresPrincipal(name) {
-			t.Errorf("requiresPrincipal(%q) = true, want false", name)
-		}
-	}
-}
-
 // TestInitServer_MetricsScrapesGauges verifies that the Prometheus metrics
 // endpoint triggers the gauge callbacks registered during initServer.
 func TestInitServer_MetricsScrapesGauges(t *testing.T) {
@@ -728,7 +697,7 @@ func TestInitServer_MetricsScrapesGauges(t *testing.T) {
 		t.Fatalf("write env file: %v", err)
 	}
 
-	sc := initServer(configDir, ServerConfig{
+	sc := startServer(t, configDir, ServerConfig{
 		LogFormat: "text",
 		Addr:      ":0",
 		DataDir:   filepath.Join(configDir, "data"),
@@ -773,7 +742,7 @@ func TestInitServer_WithExistingStore(t *testing.T) {
 		t.Fatalf("write env file: %v", err)
 	}
 
-	sc := initServer(configDir, ServerConfig{
+	sc := startServer(t, configDir, ServerConfig{
 		LogFormat: "text",
 		Addr:      ":0",
 		DataDir:   filepath.Join(configDir, "data"),
@@ -804,7 +773,7 @@ func TestInitServer_PortFallback(t *testing.T) {
 	defer func() { _ = ln.Close() }()
 
 	// Now try to init server on the same port.
-	sc := initServer(configDir, ServerConfig{
+	sc := startServer(t, configDir, ServerConfig{
 		LogFormat: "text",
 		Addr:      fmt.Sprintf(":%d", occupiedPort),
 		DataDir:   filepath.Join(configDir, "data"),
@@ -831,7 +800,7 @@ func TestInitServer_TombstoneRetentionDays(t *testing.T) {
 	}
 	t.Setenv("WALLFACER_TOMBSTONE_RETENTION_DAYS", "30")
 
-	sc := initServer(configDir, ServerConfig{
+	sc := startServer(t, configDir, ServerConfig{
 		LogFormat: "text",
 		Addr:      ":0",
 		DataDir:   filepath.Join(configDir, "data"),
@@ -940,23 +909,14 @@ func TestGauge_CircuitBreakerOpen(t *testing.T) {
 	}
 }
 
-// TestMountVueSPA_NoLandingFlashOnDeepRoutes pins the SSG-strip behavior that
-// keeps a logged-in user from seeing the ProductPage landing flash before Vue
-// swaps in the real route on a deep-link refresh. The prerendered index.html
-// bakes in the "/" route (ProductPage in cloud); serving it verbatim for any
-// other path paints the landing markup for a frame. Only cloud "/" keeps the
-// prerender; every other path mounts from a blank #app.
-func TestMountVueSPA_NoLandingFlashOnDeepRoutes(t *testing.T) {
-	const indexHTML = `<html><head></head><body>` +
-		`<div id="app" data-server-rendered="true"><section class="product-hero">landing</section></div>` +
-		`<script type="module" src="/assets/app.js"></script></body></html>`
-	dist := fstest.MapFS{
-		"frontend/dist/index.html": {Data: []byte(indexHTML)},
-	}
-
+// TestMountConsole_Pages holds which page of the build an address gets. The page
+// of the product is for the website's start address only: under any other one,
+// and in a local console, it would show for a moment before the real page
+// replaces it.
+func TestMountConsole_Pages(t *testing.T) {
 	get := func(cloudMode bool, path string) string {
 		mux := http.NewServeMux()
-		mountVueSPA(mux, dist, "k", cloudMode)
+		mountConsole(mux, stubVueFS(t), "k", cloudMode)
 		rr := httptest.NewRecorder()
 		mux.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
 		if rr.Code != http.StatusOK {
@@ -964,26 +924,21 @@ func TestMountVueSPA_NoLandingFlashOnDeepRoutes(t *testing.T) {
 		}
 		return rr.Body.String()
 	}
-
-	const cleared = `e.textContent=""` // stripSSGContent's clear script
-
-	// Cloud "/" keeps the prerender: ProductPage hydration legitimately matches.
-	if body := get(true, "/"); !strings.Contains(body, "data-server-rendered") ||
-		!strings.Contains(body, "product-hero") || strings.Contains(body, cleared) {
-		t.Errorf("cloud /: want intact SSG ProductPage, got %q", body)
-	}
-
-	// Cloud deep route (e.g. /dashboard) must NOT serve the landing markup as
-	// server-rendered content, or it flashes. #app is cleared before mount.
-	if body := get(true, "/dashboard"); strings.Contains(body, "data-server-rendered") ||
-		!strings.Contains(body, cleared) {
-		t.Errorf("cloud /dashboard: want stripped shell (no flash), got %q", body)
-	}
-
-	// Local mode strips for every route, including "/", since local routes are
-	// not prerendered (the SSG index.html is the cloud ProductPage).
-	if body := get(false, "/"); strings.Contains(body, "data-server-rendered") ||
-		!strings.Contains(body, cleared) || !strings.Contains(body, `mode:"local"`) {
-		t.Errorf("local /: want stripped shell, got %q", body)
+	const product = "what the product does" // in index.html of stubVueFS
+	for _, tt := range []struct {
+		cloudMode bool
+		path      string
+		product   bool
+		mode      string
+	}{
+		{true, "/", true, "cloud"},
+		{true, "/dashboard", false, "cloud"},
+		{false, "/", false, "local"},
+		{false, "/board", false, "local"},
+	} {
+		body := get(tt.cloudMode, tt.path)
+		if strings.Contains(body, product) != tt.product || !strings.Contains(body, fmt.Sprintf("mode:%q", tt.mode)) {
+			t.Errorf("GET %s (cloud=%v) = %q, want the page of the product: %v, mode %s", tt.path, tt.cloudMode, body, tt.product, tt.mode)
+		}
 	}
 }

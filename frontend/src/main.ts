@@ -2,7 +2,8 @@ import { ViteSSG } from 'vite-ssg';
 import { createPinia } from 'pinia';
 import App from './App.vue';
 import { routes } from './router';
-import { rememberRoute, routeToRestore, storedRoute } from './lib/lastRoute';
+import { isLocal } from './lib/mode';
+import { rememberRoute } from './shell/home';
 import './styles/tokens.css';
 import './styles/palettes.css';
 import './styles/base.css';
@@ -20,8 +21,6 @@ import './styles/mermaid.css';
 import './styles/diffs.css';
 import './styles/multi-turn.css';
 import './styles/search.css';
-import './styles/command-palette.css';
-import './styles/workspace-picker.css';
 import './styles/explorer.css';
 import './styles/spec-mode.css';
 import './styles/docs.css';
@@ -30,28 +29,15 @@ import './styles/agents.css';
 import './styles/syntax.css';
 import './styles/utilities.css';
 import './styles/scroll-fade.css';
-import './styles/app.css';
-import './styles/brand-override.css';
-import { vScrollFade } from './directives/scrollFade';
+import './styles/brand.css';
+import { vScrollFade } from './lib/scrollFade';
 
 export const createApp = ViteSSG(App, { routes }, ({ app, router, isClient }) => {
   app.use(createPinia());
   app.directive('scrollfade', vScrollFade);
 
-  // Remember where the user left off (local mode only — cloud `/` is the
-  // marketing page). Persist each navigation, then on a cold launch that
-  // landed on the default board restore the last route. A stale path degrades
-  // gracefully; see lib/lastRoute.ts.
-  if (isClient && typeof window !== 'undefined' && window.__WALLFACER__?.mode === 'local') {
-    // Capture the stored route before afterEach overwrites it with the initial
-    // landing (which fires for the first navigation too).
-    const previous = storedRoute();
-    router.afterEach((to) => rememberRoute(to.fullPath));
-    void router.isReady().then(() => {
-      const target = routeToRestore(router.currentRoute.value.fullPath, previous);
-      if (target) void router.replace(target).catch(() => {});
-    });
-  }
+  if (isClient && isLocal) router.afterEach(rememberRoute);
+
   // Browser RUM: only enable in cloud mode — that's the only deployment
   // where the backend exposes /v1/telemetry/* (TelemetryProxy). Local-mode
   // binaries (and dev) have no proxy, so initializing here would spam the

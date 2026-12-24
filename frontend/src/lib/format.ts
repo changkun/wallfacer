@@ -1,0 +1,152 @@
+// How the console writes times, amounts and counts. Every screen takes them
+// from here, so that one value reads the same everywhere. The console is in
+// English, so the words are English on every system; only the clock (12 or 24
+// hours) follows the system.
+
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+type Instant = string | number | null | undefined;
+
+/** Milliseconds since 1970, or NaN. The server writes "never" as year 1. */
+export function instant(at: Instant): number {
+  if (at === null || at === undefined || at === '') return NaN;
+  const ms = typeof at === 'number' ? at : Date.parse(at);
+  return ms > 0 ? ms : NaN;
+}
+
+/** "42s", "3m 20s", "2h 5m", "3d 4h": at most two units, the smaller one left out when zero. */
+export function duration(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return '';
+  if (ms < SECOND) return `${Math.round(ms)}ms`;
+  if (ms < 10 * SECOND) return `${Number((ms / SECOND).toFixed(1))}s`;
+  const units: [number, string][] = [[DAY, 'd'], [HOUR, 'h'], [MINUTE, 'm'], [SECOND, 's']];
+  const i = units.findIndex(([size]) => ms >= size);
+  const [size, name] = units[i];
+  const whole = `${Math.floor(ms / size)}${name}`;
+  const next = units[i + 1];
+  if (!next) return whole;
+  const rest = Math.floor((ms % size) / next[0]);
+  return rest ? `${whole} ${rest}${next[1]}` : whole;
+}
+
+/** A timeout, which is kept in minutes: "45m", "1h 30m". */
+export function minutes(n: number): string {
+  return duration(n * MINUTE);
+}
+
+/** How long ago, in one unit: "just now", "5m ago", "3h ago", "2d ago"; the date after a month. */
+export function ago(at: Instant, now: number): string {
+  const ms = instant(at);
+  if (Number.isNaN(ms)) return '';
+  const past = now - ms;
+  if (past < MINUTE) return 'just now';
+  if (past < HOUR) return `${Math.floor(past / MINUTE)}m ago`;
+  if (past < DAY) return `${Math.floor(past / HOUR)}h ago`;
+  if (past < 30 * DAY) return `${Math.floor(past / DAY)}d ago`;
+  return date(ms, now);
+}
+
+/** The time left: "in 3h 20m", or "now" once it has come. */
+export function until(at: Instant, now: number): string {
+  const ms = instant(at);
+  if (Number.isNaN(ms)) return '';
+  const left = ms - now;
+  return left < SECOND ? 'now' : `in ${duration(Math.floor(left / SECOND) * SECOND)}`;
+}
+
+/** The time between two events; up to now while the second has not happened. */
+export function elapsed(from: Instant, to: Instant, now: number): string {
+  const start = instant(from);
+  const end = instant(to);
+  if (Number.isNaN(start)) return '';
+  return duration(Math.max(0, Math.floor(((Number.isNaN(end) ? now : end) - start) / SECOND) * SECOND));
+}
+
+function hourCycle(): 'h12' | 'h23' {
+  const system = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hourCycle;
+  return system === 'h11' || system === 'h12' ? 'h12' : 'h23';
+}
+
+/** "Dec 25", with the year when it is not the current one. */
+export function date(at: Instant, now: number = Date.now()): string {
+  const ms = instant(at);
+  if (Number.isNaN(ms)) return '';
+  const thisYear = new Date(ms).getFullYear() === new Date(now).getFullYear();
+  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: thisYear ? undefined : 'numeric' }).format(ms);
+}
+
+/** "14:03", or "14:03:27" where seconds matter, as in a log. */
+export function time(at: Instant, seconds = false): string {
+  const ms = instant(at);
+  if (Number.isNaN(ms)) return '';
+  const cycle = hourCycle();
+  return new Intl.DateTimeFormat('en-US', {
+    hour: cycle === 'h12' ? 'numeric' : '2-digit', minute: '2-digit', second: seconds ? '2-digit' : undefined, hourCycle: cycle,
+  }).format(ms).replaceAll('\u202f', ' ');
+}
+
+/** "Dec 25, 14:03". For the tooltip of a relative time, and wherever the moment matters. */
+export function dateTime(at: Instant, now: number = Date.now()): string {
+  const day = date(at, now);
+  return day && `${day}, ${time(at)}`;
+}
+
+/** "every 5 minutes", "every hour", "every day", "every 1h 30m". */
+export function every(seconds: number): string {
+  if (!(seconds > 0)) return '';
+  const units: [number, string][] = [[86400, 'day'], [3600, 'hour'], [60, 'minute'], [1, 'second']];
+  const [size, name] = units.find(([s]) => seconds % s === 0) ?? units[3];
+  const n = seconds / size;
+  if (n === 1) return `every ${name}`;
+  // 90 minutes read better as hours and minutes.
+  if (name === 'minute' && n > 60) return `every ${duration(seconds * SECOND)}`;
+  return `every ${plural(n, name)}`;
+}
+
+/** "$12.34"; an amount too small for cents is "<$0.01", never "$0.00". */
+export function cost(usd: number | null | undefined): string {
+  const n = usd ?? 0;
+  if (n === 0) return '$0';
+  if (n < 0.01) return '<$0.01';
+  return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/** The amount with four decimals, for a tooltip or a table whose rows must add up. */
+export function exactCost(usd: number | null | undefined): string {
+  return `$${(usd ?? 0).toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`;
+}
+
+/** "1,234" */
+export function count(n: number | null | undefined): string {
+  return (n ?? 0).toLocaleString('en-US');
+}
+
+/** "1 task", "3 tasks", "1,204 tasks". */
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${count(n)} ${n === 1 ? one : many}`;
+}
+
+function scaled(n: number, step: number, units: string[]): string {
+  let i = 0;
+  while (i < units.length - 1 && Math.round(n * (i ? 10 : 1)) / (i ? 10 : 1) >= step) { n /= step; i++; }
+  return `${i ? Number(n.toFixed(n < 100 ? 1 : 0)) : n}${units[i]}`;
+}
+
+/** Tokens, which run into millions: "950", "1.2k", "3.4M". */
+export function tokens(n: number | null | undefined): string {
+  return scaled(n ?? 0, 1000, ['', 'k', 'M', 'B']);
+}
+
+/** "950 B", "1.2 KB", "3.4 MB". */
+export function bytes(n: number | null | undefined): string {
+  return scaled(n ?? 0, 1024, [' B', ' KB', ' MB', ' GB', ' TB']);
+}
+
+/** "12%" of a ratio between 0 and 1; something small is "<1%", never "0%". */
+export function percent(ratio: number): string {
+  if (ratio > 0 && ratio < 0.01) return '<1%';
+  return `${Math.round(ratio * 100)}%`;
+}

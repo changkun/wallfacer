@@ -149,12 +149,7 @@ func TaskCommits(ctx context.Context, s *store.Store, id uuid.UUID) ([]store.Tas
 // commitHistoryFailure is a task whose commits cannot be recorded. Its answer
 // and its worktrees stay.
 func commitHistoryFailure(err error) failure {
-	return failure{
-		err:     err,
-		text:    commitHistoryText(err),
-		keep:    true,
-		noRetry: true,
-	}
+	return failure{err: err, text: commitHistoryText(err), keep: true}
 }
 
 func commitHistoryText(err error) string {

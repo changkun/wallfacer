@@ -431,9 +431,9 @@ The `tasks` slice can decode the server's task JSON directly or use a local mirr
 | Pattern | Source | Reused For |
 |---------|--------|------------|
 | SSE client | `frontend/src/stores/tasks.ts` (SSE handling for `/api/tasks/stream`) | Go SSE client for task/git streams |
-| Task list rendering | `frontend/src/components/TaskCard.vue` and the board grouping in `tasks.ts` | Board panel task grouping and display |
-| Log streaming | `frontend/src/components/TaskDetail.vue` (logs view) | Log viewer with auto-scroll |
-| Diff rendering | `frontend/src/components/TaskDetail.vue` (diff view) | Diff viewer with color highlighting |
+| Task list rendering | `frontend/src/board/TaskCard.vue` and the board grouping in `tasks.ts` | Board panel task grouping and display |
+| Log streaming | `frontend/src/task/TaskDetail.vue` (logs view) | Log viewer with auto-scroll |
+| Diff rendering | `frontend/src/task/TaskDetail.vue` (diff view) | Diff viewer with color highlighting |
 | API client patterns | `internal/apicontract/routes.go` (route catalog) | Go HTTP client for all endpoints |
 | Server startup | `internal/cli/server.go` (`initServer`) | Embedded server for standalone mode |
 | Status display | `internal/cli/status.go` (`statusOrder`, ANSI colors) | Base patterns for terminal task display |

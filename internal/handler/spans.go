@@ -16,18 +16,18 @@ import (
 // by phase+label, and returns a JSON object {"spans": [...]} sorted by started_at.
 // Unclosed spans are included with a zero ended_at and duration_ms=0.
 func (h *Handler) GetTaskSpans(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
 	if _, err := s.GetTask(r.Context(), id); err != nil {
-		http.Error(w, "task not found", http.StatusNotFound)
+		fail(w, r, failTaskNotFound, err)
 		return
 	}
 
 	events, err := s.GetEvents(r.Context(), id)
 	if err != nil {
-		http.Error(w, "failed to read events", http.StatusInternalServerError)
+		fail(w, r, failInternal, err)
 		return
 	}
 

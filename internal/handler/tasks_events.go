@@ -16,8 +16,8 @@ import (
 )
 
 // GetTurnUsage returns token usage for a specific task turn.
-func (h *Handler) GetTurnUsage(w http.ResponseWriter, _ *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w)
+func (h *Handler) GetTurnUsage(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -65,7 +65,7 @@ func (h *Handler) GetEvents(w http.ResponseWriter, r *http.Request, id uuid.UUID
 	q := r.URL.Query()
 	isPaged := q.Has("after") || q.Has("limit") || q.Has("types")
 
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -147,14 +147,14 @@ func (h *Handler) GetEvents(w http.ResponseWriter, r *http.Request, id uuid.UUID
 }
 
 // ServeOutput serves a raw turn output file for a task.
-func (h *Handler) ServeOutput(w http.ResponseWriter, _ *http.Request, id uuid.UUID, filename string) {
+func (h *Handler) ServeOutput(w http.ResponseWriter, r *http.Request, id uuid.UUID, filename string) {
 	// Validate filename to prevent path traversal.
 	if strings.Contains(filename, "/") || strings.Contains(filename, "..") {
 		http.Error(w, "invalid filename", http.StatusBadRequest)
 		return
 	}
 
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}

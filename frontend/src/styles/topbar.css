@@ -65,13 +65,29 @@
 
 @media (max-width: 860px) {
   .topbar {
-    padding: 0 10px;
-    gap: 8px;
+    padding: 0 8px;
+    gap: 4px;
   }
   .topbar .topbar-menu {
     display: inline-flex;
   }
+  /* The page is named in the navigation, and its controls need the room. */
+  .topbar:has(.topbar-page-actions) .crumb,
+  .topbar .topbar-help {
+    display: none;
+  }
+  .topbar-actions,
+  .topbar-page-actions {
+    gap: 2px;
+  }
+  .topbar:has(.topbar-page-actions) .topbar-actions,
+  .topbar-page-actions {
+    flex: 1;
+    min-width: 0;
+  }
   .topbar-page-actions .task-search-wrapper {
-    width: 160px;
+    flex: 1;
+    width: auto;
+    min-width: 0;
   }
 }

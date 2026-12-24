@@ -105,7 +105,7 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 		},
 		{
 			name: "crash on the way", replies: []reply{{Stdout: started, Stderr: "segfault", Exit: 3}},
-			status: store.TaskStatusBacklog, launches: "claude", event: "auto-retry 1/3 after container_crash",
+			status: store.TaskStatusFailed, category: store.FailureCategoryContainerCrash, launches: "claude", event: "segfault",
 		},
 		{
 			name: "limit after a cut", replies: []reply{ends("part", "max_tokens", false), ends("rate limit exceeded", "", true), codexSays("done")},
@@ -142,7 +142,7 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 		},
 		{
 			name: "no output", replies: []reply{{}},
-			status: store.TaskStatusBacklog, launches: "claude", event: "auto-retry 1/3",
+			status: store.TaskStatusFailed, category: store.FailureCategoryContainerCrash, launches: "claude",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -174,7 +174,7 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 			if !strings.Contains(last, tc.last) || (tc.session != "" && strings.Contains(last, "--resume")) {
 				t.Errorf("last command line = %q, want %q", last, tc.last)
 			}
-			if got := b.events(task, store.EventTypeSystem); !strings.Contains(got, tc.event) {
+			if got := b.events(task, store.EventTypeSystem) + b.events(task, store.EventTypeError); !strings.Contains(got, tc.event) {
 				t.Errorf("events = %s, want %q", got, tc.event)
 			}
 			if tc.name == "cut off, then finished" && strings.Join(stopped, " ") != "max_tokens" {

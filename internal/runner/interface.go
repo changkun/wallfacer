@@ -73,6 +73,10 @@ type Interface interface {
 	// attribute the spend to the task.
 	RunCriticRound(ctx context.Context, prompt string, sb harness.ID, cwd string, deadline time.Duration) (CriticRoundResult, error)
 
+	// CheckHarness asks the agent of a harness one question, with the settings
+	// of envFile, to see whether the harness works. It belongs to no task.
+	CheckHarness(ctx context.Context, sb harness.ID, envFile, prompt string) (HarnessCheck, error)
+
 	// Agent-session title generation (task-free flavor). Names a chat
 	// thread from its opening user message using the lightweight title model.
 	GenerateAgentSessionTitle(ctx context.Context, firstUserMessage string) (string, error)

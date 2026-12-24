@@ -94,7 +94,7 @@ flowchart TD
 
 ## Background Automation
 
-Seven long-lived watchers run, each as a single goroutine started in `RunServer` (`internal/cli/server.go`). Scheduled work, including recurring idea generation, is not a watcher; it is a routine fired by the routine engine (recurring ideation is an ordinary routine tagged `system:ideation`, not a distinct engine).
+Seven long-lived watchers run, each as a single goroutine started in `startAutomation` (`internal/cli/startup.go`). Scheduled work, including recurring idea generation, is not a watcher; it is a routine fired by the routine engine (recurring ideation is an ordinary routine tagged `system:ideation`, not a distinct engine).
 
 ```mermaid
 flowchart LR
@@ -142,7 +142,7 @@ See [Agent Graph](../guide/agent-graph.md) for the full user-facing model.
 
 **Harness** (`internal/harness/`), Harness identities, capabilities, and stream parsers for the five subprocess harnesses (`claude`, `codex`, `cursor`, `opencode`, `pi`) plus the in-process `topos` harness. `harness.Default()` returns Claude. The `cursor` harness adapts the `cursor-agent` CLI and emits Claude-style stream-json.
 
-**Webserver** (`internal/webserver/`), Serves the SPA embedded from `frontend/dist` and passed in as an `fs.FS` (`MountSPA`, `internal/webserver/spa.go`); falls through to `index.html` for client-side routes.
+**Webserver** (`internal/webserver/`), Serves the SPA embedded from `frontend/dist` and passed in as an `fs.FS` (`Mount`, `internal/webserver/spa.go`), for `wallfacer run` and `wallfacer web` alike: a file of the build, `index.html` for an address without a file extension, 404 for a missing file.
 
 **Frontend** (`frontend/`), Vue 3 + TypeScript SPA (Vite, Vue Router, Pinia). Task board, modals, timeline/flamegraph, diff viewer, usage dashboard. All live updates via SSE.
 
@@ -155,14 +155,14 @@ See [Agent Graph](../guide/agent-graph.md) for the full user-facing model.
 
 ### Cloud-mode middleware
 
-Cloud Identity is wired in `RunServer` (`internal/cli/server.go`). The request handler chain wraps the mux outside-in, so requests flow CSRF -> CookieAuth -> OptionalAuth -> BearerAuth -> (ForceLogin in cloud mode) -> mux:
+Cloud Identity is wired in `newAccount` (`internal/cli/signin.go`) and `withMiddleware` (`internal/cli/middleware.go`). The request handler chain wraps the mux outside-in, so requests flow CSRF -> CookieAuth -> OptionalAuth -> BearerAuth -> (ForceLogin in cloud mode) -> mux:
 
 - `handler.CSRFMiddleware(hostPort)`, unconditional CSRF protection (no skip flag).
 - `auth.CookieAuth(authClient, next)`, two args; resolves an `Identity` from the session cookie. There is no separate jwt validator argument and no CSRF skip.
 - `auth.OptionalAuth(jwtValidator, next)`, populates the principal from a bearer JWT when present, without forcing auth.
 - `handler.BearerAuthMiddleware(serverAPIKey, cloudMode)`, static-key check that an already populated identity satisfies in cloud mode, so a cookie-only browser request succeeds, and outside cloud mode only for a loopback peer; a peer on another host of a local instance needs the key whatever identity it presents.
 - `Handler.ForceLogin(mux)`, applied only when `cloudMode` is true; a local `wallfacer run` stays reachable anonymously.
-- `auth.RequireSuperadmin(next)`, a per-route admin gate (`server.go:921`), not part of the global chain.
+- `auth.RequireSuperadmin(next)`, a per-route admin gate (`superadmin` in `internal/cli/endpoints.go`), not part of the global chain.
 
 Tasks carry `CreatedBy` and `OrgID` (`internal/store/models.go`); `TasksForPrincipal` (`internal/store/principal.go`) tenant-filters listings. The principal route is `GET /api/me`; `PATCH /api/auth/me` switches org.
 
@@ -271,7 +271,7 @@ After the commit pipeline succeeds, `runCommitTransition` transitions the task t
 
 There is no worker pool. Each task execution gets its own goroutine via `Runner.RunBackground`, which calls `backgroundWg.Add(label)` before launching `go r.Run(...)` and `backgroundWg.Done(label)` in a deferred cleanup. The same `backgroundWg` (`trackedwg.WaitGroup`) tracks all fire-and-forget background work: title generation (`GenerateTitleBackground`), oversight generation (`GenerateOversightBackground`), and worktree sync (`SyncWorktreesBackground`). Each goroutine registers with a human-readable label (e.g. `"run:abcd1234"`, `"title:abcd1234"`). `Runner.PendingGoroutines()` returns the sorted list of outstanding labels for diagnostics.
 
-The seven automation watchers (`StartAutoPromoter`, `StartAutoRetrier`, `StartRoutineEngine`, `StartWaitingSyncWatcher`, `StartAutoTester`, `StartAutoSubmitter`, `StartAutoReview`) each run as a single long-lived goroutine started in `RunServer` (`internal/cli/server.go`). They block on `SubscribeWake` channels and wake when any task mutates, then inspect the current task list to decide whether to act.
+The seven automation watchers (`StartAutoPromoter`, `StartAutoRetrier`, `StartRoutineEngine`, `StartWaitingSyncWatcher`, `StartAutoTester`, `StartAutoSubmitter`, `StartAutoReview`) each run as a single long-lived goroutine started in `startAutomation` (`internal/cli/startup.go`). They block on `SubscribeWake` channels and wake when any task mutates, then inspect the current task list to decide whether to act.
 
 ### Pub/sub channels
 
@@ -302,7 +302,7 @@ sequenceDiagram
     R-->>Srv: Shutdown() returns
 ```
 
-The shutdown sequence is driven by `signal.NotifyContext(ctx, SIGTERM, Interrupt)` in `RunServer` (`internal/cli/server.go`). When a signal arrives, `ctx.Done()` fires. The HTTP server gets `srv.Shutdown(5s)` to drain in-flight requests; SSE handlers exit immediately because their request contexts derive from the now-cancelled base context. Then `Runner.Shutdown()` (`internal/runner/runner.go`) is called: it invokes `shutdownCancel()` to cancel `shutdownCtx` (which propagates to any agent launches or store operations using it), then waits on `backgroundWg` with a 3-second ticker that logs still-pending goroutine labels. Tasks that were in progress are settled by `RecoverOrphanedTasks` (`internal/runner/recovery.go`) on the next startup.
+The shutdown sequence is driven by `signal.NotifyContext(ctx, SIGTERM, Interrupt)` in `initServer` (`internal/cli/startup.go`) and `ServerComponents.Serve` (`internal/cli/server.go`). When a signal arrives, `ctx.Done()` fires. The HTTP server gets `srv.Shutdown(5s)` to drain in-flight requests; SSE handlers exit immediately because their request contexts derive from the now-cancelled base context. Then `Runner.Shutdown()` (`internal/runner/runner.go`) is called: it invokes `shutdownCancel()` to cancel `shutdownCtx` (which propagates to any agent launches or store operations using it), then waits on `backgroundWg` with a 3-second ticker that logs still-pending goroutine labels. Tasks that were in progress are settled by `RecoverOrphanedTasks` (`internal/runner/recovery.go`) on the next startup.
 
 ## Where to Look
 
@@ -325,7 +325,7 @@ Quick-reference for common maintenance tasks. Each entry names the starting file
 | Change the UI | `frontend/src/` (Vue components, composables, Pinia stores) |
 | Debug startup recovery | `internal/runner/recovery.go` (`RecoverOrphanedTasks()`) |
 | Change pub/sub behavior | `internal/store/subscribe.go` (`notify()`, `Subscribe()`, `SubscribeWake()`) |
-| Change cloud auth wiring | `internal/cli/server.go` (middleware chain) + `internal/auth/` |
+| Change cloud auth wiring | `internal/cli/signin.go`, `internal/cli/middleware.go` + `internal/auth/` |
 
 ## Package Map
 
@@ -352,7 +352,7 @@ Every `internal/` package and its role in the system:
 | `metrics` | Lightweight Prometheus-compatible metrics registry (no external deps) | `Registry`, `Counter`, `Histogram`, `LabeledValue`, `NewRegistry()` |
 | `runner` | Orchestration, turn loop, commit pipeline, worktree management (execs agents as host processes) | `Runner`, `NewRunner()`, `RunnerConfig`, `ContainerInfo`, `CircuitBreaker`, `Interface` |
 | `store` | Per-task persistence (via `StorageBackend`), data models, event sourcing, pub/sub | `Store`, `Task`, `TaskEvent`, `TaskUsage`, `SandboxActivity`, `TaskDelta`, `StorageBackend` |
-| `webserver` | Serves the SPA embedded from `frontend/dist` | `MountSPA()` |
+| `webserver` | Serves the SPA embedded from `frontend/dist` | `Mount()` |
 | `workspace` | Workspace lifecycle manager; stable-identity workspace records (`workspaces.json`, migrated from `workspace-groups.json`); DataKey-scoped data directories; hot-swap and per-workspace parallelism/automation settings | `Manager`, `Workspace`, `Snapshot`, `NewManager()`, `LoadGroups()`, `SaveGroups()`, `MigrateToWorkspaces()` |
 | `constants` | Consolidated system parameters: timeouts, intervals, retry counts, size limits | Named constants grouped by concern |
 | `oauth` | OAuth 2.0 PKCE flow engine for agent-CLI sign-in, ephemeral callback server, provider configs (Claude, Codex). The latere.ai device-code sign-in is separate: `internal/handler/device_auth.go` drives RFC 8628 against the auth service | `Flow`, `Manager`, `NewManager()`, `Manager.Start()`, `Provider`, `ClaudeProvider`, `CodexProvider` |
@@ -391,7 +391,7 @@ Shared utility packages under `internal/pkg/`:
 | `pkg/uuidutil` | UUID validation helper | `IsValid()` |
 | `pkg/watcher` | Event-loop background watcher | `Start()`, `Config`, `WakeSource` |
 | `pkg/registry` | Merges a built-in catalog with user-authored items keyed by slug; shared by the agent and flow stores | `MergeUnique()`, `ContainsSlug()` |
-| `pkg/yamldir` | Reads YAML definition files from a user directory | `ReadAll()`, `File`, `Remove()` |
+| `pkg/yamldir` | Stores user-written definitions, one YAML file each, in a directory; a broken file affects no other | `Kind`, `Problem`, `ErrFileTaken` |
 | `pkg/yamlwatch` | Debounces filesystem events on a YAML directory | `Watch()` |
 | `pkg/dag` | Generic DAG operations (ReverseEdges, DetectCycles, Reachable) | `ReverseEdges()`, `DetectCycles()`, `Reachable()` |
 | `pkg/livelog` | Concurrency-safe append-only byte buffer with multiple readers for live streaming | `Log`, `New()`, `Log.NewReader()`, `Reader` |
@@ -409,6 +409,7 @@ Each handler file in `internal/handler/` owns a specific concern area. The table
 | `principal.go` | Request principal plumbing used by auth/cloud middleware |, (internal) |
 | `force_login.go` | Force-login gate applied in cloud mode (`Handler.ForceLogin`) |, (internal) |
 | `agents.go` | User-authored agent catalog CRUD backed by `~/.wallfacer/agents/` | `GET/POST /api/agents`, `PUT/DELETE /api/agents/{slug}` |
+| `definition_problems.go` | Agent and flow files that could not be used | `GET /api/definitions/problems` |
 | `flows.go` | User-authored flow catalog CRUD backed by `~/.wallfacer/flows/` | `GET/POST /api/flows`, `PUT/DELETE /api/flows/{slug}` |
 | `routines.go` | Routine card CRUD (list, create, update schedule, trigger) | `GET/POST /api/routines`, `PATCH /api/routines/{id}/schedule`, `POST /api/routines/{id}/trigger` |
 | `routines_engine.go` | Scheduler loop that fires routine tasks (user-defined) on their cadence | `StartRoutineEngine()` (internal loop) |

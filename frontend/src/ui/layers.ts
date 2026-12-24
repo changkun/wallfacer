@@ -1,0 +1,123 @@
+// Everything that lies over the page is a layer: a dialog, a menu, the list of
+// a select. The layers form one stack, and this module alone listens for the
+// keys and clicks that concern them:
+//
+//   - Escape closes the topmost layer and nothing else. A control inside it
+//     that uses Escape itself (a rename field, the code editor) calls
+//     preventDefault and is left alone.
+//   - A modal layer keeps Tab inside it.
+//   - A press outside a layer that is not modal closes it.
+//   - A layer that closes gives the focus back to where it came from.
+//
+// The page's own shortcuts rest while a layer is open; see shortcuts.ts.
+import { nextTick, onBeforeUnmount, shallowReactive, watch, type Ref } from 'vue';
+
+interface Layer {
+  panel: Ref<HTMLElement | null>;
+  /** The control that opened a layer that is not modal; a press on it is no press outside. */
+  anchor?: Ref<HTMLElement | null>;
+  modal: boolean;
+  close: () => void;
+}
+
+export interface LayerOptions {
+  /** Whether the page behind is out of reach while the layer is open. */
+  modal: boolean;
+  /** Asks the owner to close; the owner may refuse, for instance to keep unsaved text. */
+  close: () => void;
+  anchor?: Ref<HTMLElement | null>;
+  /** Takes the focus when the layer opens. Default: the first control in it. */
+  initialFocus?: () => HTMLElement | null | undefined;
+}
+
+const stack = shallowReactive<Layer[]>([]);
+
+/** Whether any layer is open. Reactive. */
+export function layerOpen(): boolean {
+  return stack.length > 0;
+}
+
+const FOCUSABLE = [
+  'a[href]', 'button:not([disabled])', 'textarea:not([disabled])', 'input:not([disabled])',
+  'select:not([disabled])', 'summary', '[contenteditable="true"]', '[tabindex]',
+].map((s) => `${s}:not([tabindex="-1"])`).join(',');
+
+function focusables(root: HTMLElement): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)]
+    .filter((el) => el.checkVisibility?.() ?? true);
+}
+
+function keepTabInside(root: HTMLElement, e: KeyboardEvent) {
+  const all = focusables(root);
+  const active = document.activeElement;
+  const [from, to] = e.shiftKey ? [all[0], all.at(-1)] : [all.at(-1), all[0]];
+  if (to && root.contains(active) && active !== from && active !== root) return;
+  e.preventDefault();
+  (to ?? root).focus();
+}
+
+function onKeydown(e: KeyboardEvent) {
+  const top = stack.at(-1);
+  if (!top || e.defaultPrevented) return;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    top.close();
+  } else if (e.key === 'Tab' && top.modal && top.panel.value) {
+    keepTabInside(top.panel.value, e);
+  }
+}
+
+function onPointerdown(e: Event) {
+  const target = e.target as Node;
+  for (const layer of [...stack].reverse()) {
+    if (layer.modal || layer.panel.value?.contains(target) || layer.anchor?.value?.contains(target)) return;
+    layer.close();
+  }
+}
+
+function push(layer: Layer) {
+  if (stack.length === 0) {
+    document.addEventListener('keydown', onKeydown);
+    document.addEventListener('pointerdown', onPointerdown, true);
+  }
+  stack.push(layer);
+}
+
+function remove(layer: Layer) {
+  const i = stack.indexOf(layer);
+  if (i < 0) return;
+  stack.splice(i, 1);
+  if (stack.length === 0) {
+    document.removeEventListener('keydown', onKeydown);
+    document.removeEventListener('pointerdown', onPointerdown, true);
+  }
+}
+
+/** Makes panel a layer for as long as open() is true and the component lives. */
+export function useLayer(panel: Ref<HTMLElement | null>, open: () => boolean, options: LayerOptions) {
+  const layer: Layer = { panel, anchor: options.anchor, modal: options.modal, close: options.close };
+  let cameFrom: HTMLElement | null = null;
+
+  async function enter() {
+    cameFrom = document.activeElement as HTMLElement | null;
+    push(layer);
+    await nextTick();
+    const root = panel.value;
+    if (!root || !stack.includes(layer) || root.contains(document.activeElement)) return;
+    (options.initialFocus?.() ?? focusables(root)[0] ?? root).focus();
+  }
+
+  function leave() {
+    if (!stack.includes(layer)) return;
+    remove(layer);
+    // Only when the focus would be lost: a press elsewhere has already moved it.
+    const active = document.activeElement;
+    const lost = !active || active === document.body || !!panel.value?.contains(active);
+    if (lost && cameFrom?.isConnected) cameFrom.focus();
+    cameFrom = null;
+  }
+
+  // Before the DOM changes, so that leave() still sees the focus in the panel.
+  watch(open, (now) => { if (now) void enter(); else leave(); }, { immediate: true, flush: 'pre' });
+  onBeforeUnmount(leave);
+}

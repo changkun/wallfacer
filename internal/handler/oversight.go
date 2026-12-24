@@ -25,7 +25,7 @@ type oversightResponse struct {
 // the test-phase summary (`test`, generated when a test run transitions back
 // to waiting). Both phases share the same JSON envelope.
 func (h *Handler) GetOversight(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -58,7 +58,7 @@ func (h *Handler) GetOversight(w http.ResponseWriter, r *http.Request, id uuid.U
 // Only tasks in a terminal state (done, waiting, failed, cancelled) with at least
 // one turn are eligible, since there must be agent activity to summarize.
 func (h *Handler) GenerateMissingOversight(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}

@@ -84,7 +84,7 @@ The `Task` struct (`internal/store/models.go`) is the core domain model. All fie
 | `Turns` | `int` | `turns` | Number of agent turns completed |
 | `Timeout` | `int` | `timeout` | Timeout in minutes (clamped to 1-1440, default 60) |
 | `Sandbox` | `harness.ID` | `sandbox` | Workspace-level harness hint (e.g. `"claude"`, `"codex"`, `"cursor"`, `"opencode"`, `"pi"`, `"topos"`, or empty). Set via `PATCH /api/tasks/{id}` after creation; POST no longer accepts this field. The runner's resolver reads it below the agent's Harness pin. |
-| `SandboxByActivity` | `map[SandboxActivity]harness.ID` | `sandbox_by_activity` | **Deprecated.** Per-activity harness overrides. New tasks don't populate this; harness routing lives on the agent definition now. The runner still reads it if present for back-compat. |
+| `SandboxByActivity` | `map[SandboxActivity]harness.ID` | `sandbox_by_activity` | Harness for single activities of this task, used before the one of the task. An agent definition that names a harness wins over both. |
 | `ModelOverride` | `*string` | `model_override` | Per-task model override; nil = global default |
 | `Environment` | `*ExecutionEnvironment` | `environment` | Runtime environment snapshot for reproducibility |
 

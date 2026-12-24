@@ -2,8 +2,8 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { api } from '../api/client';
 import { useUiStore } from './ui';
-import { matchesTaskFilter } from '../lib/taskFilter';
-import { isSystemRoutineCard } from '../lib/boardVisibility';
+import { matchesTaskFilter } from '../board/taskFilter';
+import { isSystemRoutineCard } from '../board/boardVisibility';
 import type { Task, ServerConfig } from '../api/types';
 
 export const useTaskStore = defineStore('tasks', () => {
@@ -59,6 +59,18 @@ export const useTaskStore = defineStore('tasks', () => {
         return bt - at;
       }),
   );
+
+  // How many tasks of the workspace are where, whatever the board filters.
+  const counts = computed(() => {
+    const n = { running: 0, waiting: 0, failed: 0 };
+    for (const t of tasks.value) {
+      if (t.archived || isSystemRoutineCard(t)) continue;
+      if (t.status === 'in_progress' || t.status === 'committing') n.running++;
+      else if (t.status === 'waiting') n.waiting++;
+      else if (t.status === 'failed') n.failed++;
+    }
+    return n;
+  });
 
   function setTasks(list: Task[]) {
     tasks.value = list;
@@ -183,7 +195,7 @@ export const useTaskStore = defineStore('tasks', () => {
   return {
     tasks, config, loading, filterQuery,
     tasksById,
-    backlog, inProgress, waiting, done,
+    backlog, inProgress, waiting, done, counts,
     setTasks, updateTask, removeTask, patchTaskLocal,
     fetchTasks, fetchConfig,
     createTask, batchCreateTasks, patchTask, cancelTask, deleteTask,

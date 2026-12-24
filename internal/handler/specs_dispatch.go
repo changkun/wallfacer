@@ -5,6 +5,7 @@ package handler
 
 import (
 	"bytes"
+	"context"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -302,7 +303,7 @@ func (h *Handler) DispatchSpecs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -345,16 +346,37 @@ func (h *Handler) DispatchSpecs(w http.ResponseWriter, r *http.Request) {
 		resolved[i].taskDeps = deps
 	}
 
-	// Phase 3: Create tasks.
-	// Simple sequential creation (topological sort is not strictly needed since
-	// dependencies are resolved by pre-assigned UUIDs, not creation order).
-	createdTaskIDs := make([]uuid.UUID, len(resolved))
+	// Phase 3: Link the specs to their tasks and mark them, and the drafted
+	// parents between them, validated. Every spec is written or none is.
+	now := time.Now()
+	edits := make([]spec.Edit, 0, len(resolved)+len(exp.promote))
+	for i, rs := range resolved {
+		edits = append(edits, spec.Edit{Path: rs.absPath, Updates: map[string]any{
+			"dispatched_task_id": preAssignedIDs[i].String(),
+			"status":             string(spec.StatusValidated),
+			"updated":            now,
+		}})
+	}
+	for _, pt := range exp.promote {
+		edits = append(edits, spec.Edit{Path: pt.absPath, Updates: map[string]any{
+			"status":  string(spec.StatusValidated),
+			"updated": now,
+		}})
+	}
+	restoreSpecs, err := spec.UpdateAll(edits)
+	if err != nil {
+		http.Error(w, "write the specs: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	// Phase 4: Create the tasks. The order does not matter, because
+	// dependencies name the pre-assigned IDs.
+	tasks := make([]*store.Task, 0, len(resolved))
 	for i, rs := range resolved {
 		tags := []string{"spec-dispatched"}
-		if rs.spec.Track != "" {
-			tags = append(tags, rs.spec.Track)
+		if track := spec.Track(rs.relPath); track != "" {
+			tags = append(tags, track)
 		}
-
 		task, err := s.CreateTaskWithOptions(r.Context(), store.TaskCreateOptions{
 			ID:             preAssignedIDs[i],
 			Prompt:         rs.spec.Body,
@@ -364,75 +386,35 @@ func (h *Handler) DispatchSpecs(w http.ResponseWriter, r *http.Request) {
 			DependsOn:      rs.taskDeps,
 		})
 		if err != nil {
-			// Rollback: delete any tasks created so far.
-			for j := range i {
-				_ = s.DeleteTask(r.Context(), createdTaskIDs[j], "dispatch rollback")
+			err = fmt.Errorf("create task for %s: %w", rs.relPath, err)
+			for _, created := range tasks {
+				err = errors.Join(err, s.DeleteTask(context.WithoutCancel(r.Context()), created.ID, "dispatch rollback"))
 			}
-			http.Error(w, fmt.Sprintf("create task for %s: %v", rs.relPath, err), http.StatusInternalServerError)
+			http.Error(w, errors.Join(err, restoreSpecs()).Error(), http.StatusInternalServerError)
 			return
 		}
-
-		createdTaskIDs[i] = task.ID
-
+		tasks = append(tasks, task)
+	}
+	for _, task := range tasks {
 		h.insertEventOrLog(r.Context(), task.ID, store.EventTypeStateChange,
 			store.NewStateChangeData("", store.TaskStatusBacklog, store.TriggerUser, nil))
 		h.runner.GenerateTitleBackground(task.ID, task.Prompt)
 	}
 
-	// Phase 4: Write dispatched_task_id back to spec files.
-	for i, rs := range resolved {
-		taskIDStr := createdTaskIDs[i].String()
-		err := spec.UpdateFrontmatter(rs.absPath, map[string]any{
-			"dispatched_task_id": &taskIDStr,
-			"status":             string(spec.StatusValidated),
-			"updated":            time.Now(),
-		})
-		if err != nil {
-			// Rollback: delete all created tasks.
-			for j := range resolved {
-				_ = s.DeleteTask(r.Context(), createdTaskIDs[j], "dispatch rollback: frontmatter write failed")
-			}
-			// Attempt to revert any frontmatter already written.
-			for j := range i {
-				_ = spec.UpdateFrontmatter(resolved[j].absPath, map[string]any{
-					"dispatched_task_id": nil,
-				})
-			}
-			http.Error(w, fmt.Sprintf("write dispatched_task_id to %s: %v", rs.relPath, err), http.StatusInternalServerError)
-			return
-		}
-	}
-
-	// Phase 4b: Promote drafted non-leaf ancestors in dispatched subtrees to
-	// validated. Best-effort — the leaves are already dispatched; a failed
-	// promotion is cosmetic and logged, not fatal.
-	for _, pt := range exp.promote {
-		if pt.absPath == "" {
-			continue
-		}
-		if err := spec.UpdateFrontmatter(pt.absPath, map[string]any{
-			"status":  string(spec.StatusValidated),
-			"updated": time.Now(),
-		}); err != nil {
-			logger.Handler.Error("folder dispatch: failed to promote non-leaf to validated",
-				"spec", pt.relPath, "error", err)
-		}
-	}
-
 	// Phase 5: If run is true, transition tasks to in_progress.
 	if req.Run {
 		for i := range resolved {
-			if err := s.UpdateTaskStatus(r.Context(), createdTaskIDs[i], store.TaskStatusInProgress); err != nil {
+			if err := s.UpdateTaskStatus(r.Context(), tasks[i].ID, store.TaskStatusInProgress); err != nil {
 				// The store write did not persist; do not emit a state-change
 				// event for a transition that never happened, and do not launch
 				// a runner for a task the store still believes is in backlog.
 				logger.Handler.Error("dispatch: failed to transition task to in_progress",
-					"task", createdTaskIDs[i], "spec", resolved[i].relPath, "error", err)
+					"task", tasks[i].ID, "spec", resolved[i].relPath, "error", err)
 				continue
 			}
-			h.insertEventOrLog(r.Context(), createdTaskIDs[i], store.EventTypeStateChange,
+			h.insertEventOrLog(r.Context(), tasks[i].ID, store.EventTypeStateChange,
 				store.NewStateChangeData(store.TaskStatusBacklog, store.TaskStatusInProgress, store.TriggerUser, nil))
-			h.runner.RunBackground(createdTaskIDs[i], resolved[i].spec.Body, "", false)
+			h.runner.RunBackground(tasks[i].ID, resolved[i].spec.Body, "", false)
 		}
 	}
 
@@ -441,7 +423,7 @@ func (h *Handler) DispatchSpecs(w http.ResponseWriter, r *http.Request) {
 	for i, rs := range resolved {
 		dispatched[i] = dispatchResult{
 			SpecPath: rs.relPath,
-			TaskID:   createdTaskIDs[i].String(),
+			TaskID:   tasks[i].ID.String(),
 		}
 	}
 
@@ -483,7 +465,7 @@ func (h *Handler) UndispatchSpecs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	st, ok := h.requireStore(w)
+	st, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}

@@ -266,7 +266,7 @@ func TestCommand_RunDocs(t *testing.T) {
 		"docs/guide/zebra.md": {Data: []byte("No heading here.\n")},
 		"docs/guide/pic.png":  {Data: []byte("png bytes")},
 
-		"docs/internals/internals.md": {Data: []byte("## Reading Order\n\n[Deep](deep.md)\n[Gone](gone.md)\n")},
+		"docs/internals/internals.md": {Data: []byte("## Reading Order\n\n### 1. First\n\n[Deep](deep.md)\n[Gone](gone.md)\n")},
 		"docs/internals/deep.md":      {Data: []byte("# Deep\n")},
 		"docs/internals/other.md":     {Data: []byte("# Other\n")},
 	}
@@ -309,7 +309,7 @@ func TestCommand_RunDocs(t *testing.T) {
 		{"/api/docs-asset/guide/a.svg", "image/svg+xml", "picture", 200},
 		{"/api/docs-asset/guide/a.webp", "image/webp", "picture", 200},
 		{"/api/docs-asset/guide/a.gif", "image/gif", "picture", 200},
-		{"/api/docs-asset/guide/one.md", "", "", 400},
+		{"/api/docs-asset/guide/one.md", "", "", 404},
 		{"/api/docs-asset/guide/gone.png", "", "", 404},
 	} {
 		resp, body := s.do(t, http.MethodGet, tt.path, "")
@@ -342,6 +342,139 @@ func TestCommand_RunDocs(t *testing.T) {
 	}
 }
 
+// TestCommand_RunDocsSearchInAnyText holds that the excerpt shows the match
+// when letters before it change length in lowercase: Ⱥ grows and İ shrinks.
+func TestCommand_RunDocsSearchInAnyText(t *testing.T) {
+	ownSignIn(t)
+	s := startRun(t, t.TempDir(), fstest.MapFS{
+		"docs/guide/grow.md":   {Data: []byte("# Grow\n" + strings.Repeat("Ⱥ", 300) + " first Needle")},
+		"docs/guide/shrink.md": {Data: []byte("# Shrink\n" + strings.Repeat("İ", 300) + " second Needle and after")},
+		"docs/guide/upper.md":  {Data: []byte("# Upper\nÄPFEL and more")},
+	})
+	for query, want := range map[string][]string{
+		"needle": {"first Needle", "second Needle and after"},
+		"äpfel":  {"# Upper ÄPFEL and more"},
+	} {
+		var hits []struct {
+			Snippet string `json:"snippet"`
+		}
+		s.getJSON(t, "/api/docs-search?q="+url.QueryEscape(query), &hits)
+		if len(hits) != len(want) {
+			t.Fatalf("search %q: %d hits, want %d", query, len(hits), len(want))
+		}
+		for i, hit := range hits {
+			if !strings.HasSuffix(hit.Snippet, want[i]) {
+				t.Errorf("search %q: excerpt %q, want it to end in %q", query, hit.Snippet, want[i])
+			}
+		}
+	}
+}
+
+// TestCommand_RunUnknownPage holds that a browser without the key gets the
+// console for an address nobody knows, so the console can say so itself.
+func TestCommand_RunUnknownPage(t *testing.T) {
+	ownSignIn(t)
+	browser := &liveServer{URL: startRun(t, t.TempDir(), testDocsFS()).URL}
+	if resp, body := browser.do(t, http.MethodGet, "/nope", ""); resp.StatusCode != http.StatusOK || !strings.Contains(body, `id="app"`) {
+		t.Errorf("GET /nope = %d %q, want the console", resp.StatusCode, body)
+	}
+	if resp, body := browser.do(t, http.MethodGet, "/api/nope", ""); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("GET /api/nope without the key = %d %q, want 401", resp.StatusCode, body)
+	}
+}
+
+// TestCommand_RunFeedbackWithoutAccount holds that a signed-out user of a local
+// run can answer a task, while the comments of other people stay closed.
+func TestCommand_RunFeedbackWithoutAccount(t *testing.T) {
+	ownSignIn(t)
+	s := startRun(t, t.TempDir(), testDocsFS())
+	s.openWorkspace(t, t.TempDir())
+	id := s.createTask(t)
+	// The task is not waiting, so the answer is refused, by the task and not by
+	// the check of the caller.
+	if resp, body := s.do(t, http.MethodPost, "/api/tasks/"+id+"/feedback", `{"message":"go on"}`); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "waiting") {
+		t.Errorf("feedback without an account = %d %q, want 400 because the task is not waiting", resp.StatusCode, body)
+	}
+	if resp, body := s.do(t, http.MethodGet, "/api/spec-comments", ""); resp.StatusCode != http.StatusUnauthorized || !strings.Contains(body, "sign_in_required") {
+		t.Errorf("spec comments without an account = %d %q, want 401 sign_in_required", resp.StatusCode, body)
+	}
+}
+
+// TestCommand_RunRefusesLargeRequests sends each kind of request that carries
+// JSON more than the board takes, and a file of an ordinary size.
+func TestCommand_RunRefusesLargeRequests(t *testing.T) {
+	ownSignIn(t)
+	folder := t.TempDir()
+	s := startRun(t, t.TempDir(), testDocsFS())
+	id := s.openWorkspace(t, folder)
+	tooLarge := `{"x":"` + strings.Repeat("a", 1<<20) + `"}`
+	for _, target := range []string{
+		"POST /api/tasks", "PUT /api/config", "PUT /api/env",
+		"POST /api/workspaces", "PUT /api/workspaces/" + id,
+		"POST /api/agents", "POST /api/flows", "PATCH /api/auth/me", "POST /api/me/switch-org", "POST /api/auth/device/start",
+		"POST /api/github/pulls", "POST /api/github/comments",
+	} {
+		method, path, _ := strings.Cut(target, " ")
+		if resp, body := s.do(t, method, path, tooLarge); resp.StatusCode != http.StatusRequestEntityTooLarge {
+			t.Errorf("%s with over a mebibyte = %d %q, want 413", target, resp.StatusCode, body)
+		}
+	}
+
+	name, content := filepath.Join(folder, "notes.txt"), strings.Repeat("a\n", 1<<20-1)
+	request, err := json.Marshal(map[string]string{"path": name, "workspace": folder, "content": content}, jsonopt.Write)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp, body := s.do(t, http.MethodPut, "/api/explorer/file", string(request)); resp.StatusCode != http.StatusOK {
+		t.Errorf("save a file of two mebibytes = %d %q", resp.StatusCode, body)
+	}
+	if saved, err := os.ReadFile(name); err != nil || string(saved) != content {
+		t.Errorf("the saved file holds %d bytes (%v), want %d", len(saved), err, len(content))
+	}
+}
+
+// createTask creates a task and returns its id.
+func (s *liveServer) createTask(t *testing.T) string {
+	t.Helper()
+	resp, body := s.do(t, http.MethodPost, "/api/tasks", `{"prompt":"p","timeout":5}`)
+	var task struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal([]byte(body), &task, jsonopt.Read); err != nil || task.ID == "" {
+		t.Fatalf("create a task: %d %s", resp.StatusCode, body)
+	}
+	return task.ID
+}
+
+// TestCommand_RunOpensFilesInTheBrowser opens what the console shows in a
+// frame, an image or a download, which carry the key in the address, and the
+// transcript of a task, which the console reads with the key in a header.
+func TestCommand_RunOpensFilesInTheBrowser(t *testing.T) {
+	ownSignIn(t)
+	dir, folder := t.TempDir(), t.TempDir()
+	writeSpecFile(t, filepath.Join(folder, "artifacts", "deck.html"), "<h1>Deck</h1>")
+	s := startRun(t, dir, fstest.MapFS{"docs/guide/images/board.png": {Data: []byte("a picture")}})
+	s.openWorkspace(t, folder)
+	logs := "/api/tasks/" + s.createTask(t) + "/logs"
+	if resp, body := s.do(t, http.MethodGet, logs, ""); resp.StatusCode/100 != 2 {
+		t.Errorf("transcript with the key in the header: %d %s", resp.StatusCode, body)
+	}
+
+	key, browser := url.QueryEscape(s.key), &liveServer{URL: s.URL}
+	for path, want := range map[string]string{
+		"/artifact/deck.html":                    "<h1>Deck</h1>",
+		"/api/docs-asset/guide/images/board.png": "a picture",
+		logs:                                     "",
+	} {
+		if resp, _ := browser.do(t, http.MethodGet, path, ""); resp.StatusCode != http.StatusUnauthorized {
+			t.Errorf("GET %s without the key: %d, want 401", path, resp.StatusCode)
+		}
+		if resp, body := browser.do(t, http.MethodGet, path+"?token="+key, ""); resp.StatusCode/100 != 2 || !strings.Contains(body, want) {
+			t.Errorf("GET %s with the key in the address: %d %q, want %q", path, resp.StatusCode, body, want)
+		}
+	}
+}
+
 // TestCommand_RunGitHubConnection holds that the board asks the sign-in
 // service for the GitHub connection with the user's own sign-in, and never
 // shows the credential it gets.
@@ -369,8 +502,8 @@ func TestCommand_RunGitHubConnection(t *testing.T) {
 	}
 }
 
-// openWorkspace creates a workspace of one folder and opens it.
-func (s *liveServer) openWorkspace(t *testing.T, folder string) {
+// openWorkspace creates a workspace of one folder, opens it and returns its id.
+func (s *liveServer) openWorkspace(t *testing.T, folder string) string {
 	t.Helper()
 	body := fmt.Sprintf(`{"name":"w","folders":[%q]}`, folder)
 	resp, got := s.do(t, http.MethodPost, "/api/workspaces", body)
@@ -383,4 +516,5 @@ func (s *liveServer) openWorkspace(t *testing.T, folder string) {
 	if resp, got := s.do(t, http.MethodPost, "/api/workspaces/"+made.ID+"/activate", ""); resp.StatusCode/100 != 2 {
 		t.Fatalf("open the workspace: %d %s", resp.StatusCode, got)
 	}
+	return made.ID
 }

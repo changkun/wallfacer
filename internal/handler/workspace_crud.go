@@ -7,7 +7,6 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"net/http"
-	"strings"
 
 	"latere.ai/x/pkg/httpjson"
 
@@ -17,19 +16,20 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// parseLimit decodes a per-workspace concurrency override from a present JSON
-// value: null (or blank) clears the override (nil); a non-negative integer caps
-// it. A negative value is treated as "clear".
-func parseLimit(raw jsontext.Value) *int {
-	s := strings.TrimSpace(string(raw))
-	if s == "" || s == "null" {
-		return nil
+var failWorkspaceLimit = newFailure(http.StatusUnprocessableEntity, "workspace_limit_out_of_range",
+	"A limit has to be a whole number, 0 or more. Leave it empty to use the limit of the settings.")
+
+// parseLimit decodes a limit of a workspace that a request holds: null clears it
+// (nil), a whole number of at least 0 sets it, and anything else is not a limit.
+func parseLimit(raw jsontext.Value) (limit *int, ok bool) {
+	if raw.Kind() == 'n' {
+		return nil, true
 	}
 	var n int
 	if err := json.Unmarshal(raw, &n, jsonopt.Read); err != nil || n < 0 {
-		return nil
+		return nil, false
 	}
-	return &n
+	return &n, true
 }
 
 // workspaceDTO is the JSON shape of a workspace returned by the CRUD endpoints.
@@ -161,6 +161,20 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	limits := map[string]*int{}
+	for field, raw := range map[string]jsontext.Value{
+		"max_parallel": req.MaxParallel, "max_test_parallel": req.MaxTestParallel,
+	} {
+		if raw == nil {
+			continue
+		}
+		limit, ok := parseLimit(raw)
+		if !ok {
+			failWith(w, r, failWorkspaceLimit, nil, map[string]any{"field": field, "min": 0})
+			return
+		}
+		limits[field] = limit
+	}
 	var (
 		ws  workspace.Workspace
 		err error
@@ -180,7 +194,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 		updated = true
 	}
-	if req.MaxParallel != nil || req.MaxTestParallel != nil {
+	if len(limits) > 0 {
 		// Merge against the current record so an absent field is left unchanged
 		// while a present (incl. null) field is applied.
 		cur, found, cerr := h.workspace.WorkspaceByID(id)
@@ -189,11 +203,11 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		mp, mtp := cur.MaxParallel, cur.MaxTestParallel
-		if req.MaxParallel != nil {
-			mp = parseLimit(req.MaxParallel)
+		if limit, sent := limits["max_parallel"]; sent {
+			mp = limit
 		}
-		if req.MaxTestParallel != nil {
-			mtp = parseLimit(req.MaxTestParallel)
+		if limit, sent := limits["max_test_parallel"]; sent {
+			mtp = limit
 		}
 		if ws, err = h.workspace.SetLimits(id, mp, mtp); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)

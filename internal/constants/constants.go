@@ -120,6 +120,9 @@ const (
 	// megabytes. The whiteboard is a local single-user feature, so a generous
 	// cap is acceptable.
 	BodyLimitWhiteboard int64 = 32 << 20 // 32 MiB
+	// BodyLimitFile caps saving a file in the explorer, which takes files of up
+	// to 2 MiB. A character can take six bytes in JSON.
+	BodyLimitFile int64 = 13 << 20 // 13 MiB
 )
 
 // ExplorerMaxFileSize is the maximum file size the explorer will read (2 MiB).

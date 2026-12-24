@@ -4,6 +4,7 @@
 package cli
 
 import (
+	"encoding/base64"
 	"maps"
 	"net/url"
 	"slices"
@@ -113,6 +114,53 @@ func TestCommand_AuthWhoamiAndLogout(t *testing.T) {
 	if out := whoami(); !strings.Contains(out, "not signed in") {
 		t.Errorf("whoami after logout = %q", out)
 	}
+}
+
+// TestCommand_AuthWhoamiSaysWho holds what whoami says about a stored token: who
+// it belongs to, and whether it has run out.
+func TestCommand_AuthWhoamiSaysWho(t *testing.T) {
+	store := ownSignIn(t)
+	past, future := time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
+	tests := []struct {
+		name string
+		tok  oauth2.Token
+		want []string
+		not  string
+	}{
+		{"an organization", oauth2.Token{AccessToken: accessToken(t, `{"sub":"u-1","org_id":"o-1"}`), Expiry: future},
+			[]string{"Signed in.", "principal_id: u-1\n", "org_id:       o-1\n", "expires at " + future.Format("2006-01-02 15:04:05")}, "expired"},
+		{"personal", oauth2.Token{AccessToken: accessToken(t, `{"sub":"u-1"}`), Expiry: future},
+			[]string{"principal_id: u-1\n", "org_id:       none (personal)\n"}, "expired"},
+		{"an opaque token without an expiry", oauth2.Token{AccessToken: "opaque"},
+			[]string{"Signed in.", "principal_id: unknown", "org_id:       unknown", "no expiry"}, "0001"},
+		{"run out", oauth2.Token{AccessToken: accessToken(t, `{"sub":"u-1"}`), Expiry: past},
+			[]string{"The sign-in has expired; run 'wallfacer auth login'.", "principal_id: u-1\n", "expired at " + past.Format("2006-01-02 15:04:05")}, "Signed in"},
+		{"run out but renewable", oauth2.Token{AccessToken: accessToken(t, `{"sub":"u-1"}`), RefreshToken: "r", Expiry: past},
+			[]string{"Signed in.", "expired at ", "the next use renews it"}, "auth login"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := store.Save(&tt.tok); err != nil {
+				t.Fatal(err)
+			}
+			out := captureStderr(func() { RunAuth("", []string{"whoami"}) })
+			for _, want := range tt.want {
+				if !strings.Contains(out, want) {
+					t.Errorf("whoami lacks %q:\n%s", want, out)
+				}
+			}
+			if strings.Contains(out, tt.not) || strings.Contains(out, tt.tok.AccessToken) {
+				t.Errorf("whoami shows %q or the token:\n%s", tt.not, out)
+			}
+		})
+	}
+}
+
+// accessToken returns an unsigned JWT with the given claims.
+func accessToken(t *testing.T, claims string) string {
+	t.Helper()
+	part := base64.RawURLEncoding.EncodeToString
+	return part([]byte(`{"alg":"none"}`)) + "." + part([]byte(claims)) + "." + part([]byte("signature"))
 }
 
 func TestCommand_AuthHelp(t *testing.T) {

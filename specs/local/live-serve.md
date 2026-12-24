@@ -357,7 +357,7 @@ The vanilla `ui/` tree is gone; the frontend is Vue under `frontend/src/`. Live 
 
 ### Entry Point
 
-Add a "Serve" control to the rail (`frontend/src/components/AppRail.vue`) and/or a task action in `TaskDetail.vue`. The control shows:
+Add a "Serve" control to the rail (`frontend/src/shell/AppRail.vue`) and/or a task action in `TaskDetail.vue`. The control shows:
 - **Idle state**: Play icon + "Serve"
 - **Discovering state**: Spinner + "Detecting..."
 - **Running state**: Green dot + "Serving on :PORT" (clickable to open `http://localhost:PORT`)
@@ -517,8 +517,8 @@ The fingerprint is `prompts.InstructionsKey(workspaces)` (sorted workspace paths
 |------|--------|
 | `frontend/src/components/ServePanel.vue` (new) | Serve panel: scope selector, config editor sub-tabs, log view, action buttons |
 | `frontend/src/stores/serve.ts` (new) | Pinia store for serve session state + SSE handling |
-| `frontend/src/components/AppRail.vue` | "Serve" entry point with state-driven label/icon |
-| `frontend/src/components/TaskDetail.vue` | Optional per-task "Serve this worktree" action |
+| `frontend/src/shell/AppRail.vue` | "Serve" entry point with state-driven label/icon |
+| `frontend/src/task/TaskDetail.vue` | Optional per-task "Serve this worktree" action |
 | `frontend/src/api` (generated client) | Regenerated via `make api-contract` so the new routes are typed |
 
 **Effort:** Medium. New panel + log view, following the `components/settings/` tabs and `TerminalPanel.vue` patterns.

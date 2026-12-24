@@ -104,15 +104,3 @@ func BodyForAnchoring(data []byte, path string) (string, error) {
 		return "", err
 	}
 }
-
-// trackFromPath extracts the track (second directory component) from a
-// spec's relative path. E.g., "specs/local/foo/bar.md" → "local".
-// The leading "specs/" prefix is stripped before extracting the track.
-func trackFromPath(path string) string {
-	p := strings.TrimPrefix(path, "specs/")
-	track, _, ok := strings.Cut(p, "/")
-	if !ok {
-		return ""
-	}
-	return track
-}

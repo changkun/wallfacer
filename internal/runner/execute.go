@@ -22,37 +22,6 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// tryAutoRetry checks whether the task should be automatically retried given
-// the failure category. It returns true and resets the task to backlog when:
-//   - the per-category budget is > 0, AND
-//   - the total auto-retry count is < constants.MaxAutoRetries.
-//
-// The caller leaves the task alone when it returns true.
-func (r *Runner) tryAutoRetry(bgCtx context.Context, taskID uuid.UUID, category store.FailureCategory) bool {
-	t, err := r.taskStore(taskID).GetTask(bgCtx, taskID)
-	if err != nil {
-		return false
-	}
-	if !store.IsAutoRetryEligible(*t, category) {
-		return false
-	}
-	if err := r.taskStore(taskID).IncrementAutoRetryCount(bgCtx, taskID, category); err != nil {
-		logger.Runner.Warn("tryAutoRetry: IncrementAutoRetryCount failed", "task", taskID, "category", category, "error", err)
-		return false
-	}
-	// Re-read to get the updated count for the event message.
-	if updated, err := r.taskStore(taskID).GetTask(bgCtx, taskID); err == nil {
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-			"message": fmt.Sprintf("auto-retry %d/%d after %s",
-				updated.AutoRetryCount, constants.MaxAutoRetries, category),
-		})
-	}
-	_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusBacklog)
-
-	return true
-}
-
 // taskRun is one execution of a task: from its start until the task waits, is
 // over, or goes back to the backlog.
 type taskRun struct {
@@ -173,7 +142,7 @@ func (x *taskRun) takeTurns(ctx context.Context) {
 	}
 	if err := x.prepareWorktrees(); err != nil {
 		x.r.failTask(x.taskRecord, failure{
-			err: err, category: store.FailureCategoryWorktree, session: x.session, noRetry: true,
+			err: err, category: store.FailureCategoryWorktree, session: x.session,
 			keep: x.testing && x.task.Result != nil,
 		})
 		return

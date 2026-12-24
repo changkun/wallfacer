@@ -60,8 +60,9 @@ const (
 )
 
 // Config wires the connector to the host instance. The function fields are
-// re-evaluated on each connect so a token refresh, an opt-in toggle, or a
-// workspace switch is picked up on the next cycle without restarting Run.
+// re-evaluated on each connect, so a token refresh or an opt-in toggle is
+// picked up on the next cycle without restarting Run. A change of the
+// workspaces is sent at once by Announce.
 type Config struct {
 	// URL is the coordinator WebSocket endpoint (wss://wf.latere.ai/api/coordination/ws).
 	URL string
@@ -69,7 +70,8 @@ type Config struct {
 	Token func() (string, bool)
 	// OptedIn reports the coordination opt-in (the data-boundary gate; default off).
 	OptedIn func() bool
-	// Manifest builds the registration frame sent first on every connection.
+	// Manifest builds the registration frame, sent first on every connection
+	// and again by Announce.
 	Manifest func() coordinator.Manifest
 	// OnInbound, if set, receives the raw bytes of every coordinator-to-instance
 	// text frame (presence snapshots, comment relay). The capability layer
@@ -99,6 +101,9 @@ type Connector struct {
 	conn    *websocket.Conn
 	connCtx context.Context
 	writeMu sync.Mutex
+	// manifestMu is held from building a manifest until it is sent, so an older
+	// one never follows a newer one.
+	manifestMu sync.Mutex
 
 	// authRejected is set when the last dial was refused with 401/403 (a bad or
 	// wrong-audience token), cleared on a successful dial. It lets the status
@@ -207,13 +212,11 @@ func (c *Connector) connectOnce(ctx context.Context) bool {
 	connCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	c.setConn(connCtx, conn)
-	defer c.clearConn()
-
-	if err := c.write(connCtx, conn, c.cfg.Manifest()); err != nil {
+	if err := c.register(connCtx, conn); err != nil {
 		c.cfg.Logger.Debug("coordinator client: manifest send failed", "err", err)
 		return true
 	}
+	defer c.clearConn()
 
 	go c.pinger(connCtx, cancel, conn)
 	go c.watchGate(connCtx, cancel)
@@ -229,6 +232,33 @@ func (c *Connector) connectOnce(ctx context.Context) bool {
 		if typ == websocket.MessageText && c.cfg.OnInbound != nil {
 			c.cfg.OnInbound(data)
 		}
+	}
+}
+
+// register sends the manifest, which must be the first frame on conn, and then
+// opens conn to Send and Announce.
+func (c *Connector) register(ctx context.Context, conn *websocket.Conn) error {
+	c.manifestMu.Lock()
+	defer c.manifestMu.Unlock()
+	if err := c.write(ctx, conn, c.cfg.Manifest()); err != nil {
+		return err
+	}
+	c.setConn(ctx, conn)
+	return nil
+}
+
+// Announce tells the coordinator which workspaces the instance serves now. The
+// host calls it after that set changed; the coordinator answers with the
+// comments of every repository in it. Without a connection there is nothing to
+// tell, because the next one starts with a fresh manifest.
+func (c *Connector) Announce() {
+	c.manifestMu.Lock()
+	defer c.manifestMu.Unlock()
+	if !c.Connected() {
+		return
+	}
+	if err := c.Send(c.cfg.Manifest()); err != nil {
+		c.cfg.Logger.Debug("coordinator client: manifest update failed", "err", err)
 	}
 }
 

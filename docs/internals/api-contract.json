@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 134,
+  "route_count": 142,
   "routes": [
     {
       "method": "GET",
@@ -284,6 +284,16 @@
     },
     {
       "method": "GET",
+      "pattern": "/api/definitions/problems",
+      "name": "ListDefinitionProblems",
+      "description": "List the user's agent and flow files that could not be used, each with the reason.",
+      "tags": [
+        "agents",
+        "flows"
+      ]
+    },
+    {
+      "method": "GET",
       "pattern": "/api/specs/tree",
       "name": "GetSpecTree",
       "description": "Get the full spec tree with metadata and progress.",
@@ -297,9 +307,9 @@
       "name": "SpecTreeStream",
       "description": "SSE stream of spec tree change notifications.",
       "tags": [
-        "specs",
-        "sse"
-      ]
+        "specs"
+      ],
+      "key_in_url": true
     },
     {
       "method": "GET",
@@ -362,9 +372,9 @@
       "name": "StreamSpecComments",
       "description": "SSE stream of spec-comment events relayed from the coordinator (create/reply/resolve/reopen/sync).",
       "tags": [
-        "spec-comments",
-        "sse"
-      ]
+        "spec-comments"
+      ],
+      "key_in_url": true
     },
     {
       "method": "GET",
@@ -383,6 +393,72 @@
       "tags": [
         "spec-comments"
       ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/artifacts",
+      "name": "ListArtifacts",
+      "description": "List the self-contained web files under artifacts/ in the workspace.",
+      "tags": [
+        "artifacts"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/artifact/{path...}",
+      "name": "ServeArtifact",
+      "description": "Serve one artifact.",
+      "tags": [
+        "artifacts"
+      ],
+      "key_in_url": true
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/docs",
+      "name": "ListDocs",
+      "description": "List the pages of the embedded docs in reading order.",
+      "tags": [
+        "docs"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/docs/{slug...}",
+      "name": "GetDoc",
+      "description": "Serve one page of the docs as Markdown.",
+      "tags": [
+        "docs"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/docs-search",
+      "name": "SearchDocs",
+      "description": "Search the titles and the text of the docs for ?q=; at most 20 hits, those in a title first.",
+      "tags": [
+        "docs"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/docs-asset/{path...}",
+      "name": "ServeDocAsset",
+      "description": "Serve a picture of the embedded docs; other files are refused.",
+      "tags": [
+        "docs"
+      ],
+      "key_in_url": true
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/terminal/ws",
+      "name": "HandleTerminalWS",
+      "description": "WebSocket of the interactive host terminal; 403 when the terminal is disabled or the origin is another host.",
+      "tags": [
+        "terminal"
+      ],
+      "key_in_url": true
     },
     {
       "method": "GET",
@@ -615,9 +691,9 @@
       "name": "GitStatusStream",
       "description": "SSE stream of git status updates for all workspaces.",
       "tags": [
-        "git",
-        "sse"
-      ]
+        "git"
+      ],
+      "key_in_url": true
     },
     {
       "method": "POST",
@@ -715,9 +791,9 @@
       "name": "StreamTasks",
       "description": "SSE stream: full snapshot then incremental task-updated/task-deleted events.",
       "tags": [
-        "tasks",
-        "sse"
-      ]
+        "tasks"
+      ],
+      "key_in_url": true
     },
     {
       "method": "POST",
@@ -943,11 +1019,11 @@
       "method": "GET",
       "pattern": "/api/tasks/{id}/logs",
       "name": "StreamLogs",
-      "description": "SSE stream of live container logs for a running task.",
+      "description": "Transcript of a task as text: the saved turns, then the running one live.",
       "tags": [
-        "tasks",
-        "sse"
-      ]
+        "tasks"
+      ],
+      "key_in_url": true
     },
     {
       "method": "GET",
@@ -956,7 +1032,8 @@
       "description": "Raw Claude Code output file for a single agent turn.",
       "tags": [
         "tasks"
-      ]
+      ],
+      "key_in_url": true
     },
     {
       "method": "GET",
@@ -1009,9 +1086,9 @@
       "name": "ExplorerStream",
       "description": "SSE stream of file tree change notifications for workspace directories.",
       "tags": [
-        "explorer",
-        "sse"
-      ]
+        "explorer"
+      ],
+      "key_in_url": true
     },
     {
       "method": "GET",
@@ -1037,9 +1114,9 @@
       "name": "ExplorerFileStream",
       "description": "SSE stream that notifies when a single watched file's contents change.",
       "tags": [
-        "explorer",
-        "sse"
-      ]
+        "explorer"
+      ],
+      "key_in_url": true
     },
     {
       "method": "GET",

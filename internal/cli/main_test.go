@@ -30,7 +30,9 @@ func TestInitConfigDir_CreatesEnvTemplate(t *testing.T) {
 	configDir := t.TempDir()
 	envFile := filepath.Join(configDir, ".env")
 
-	initConfigDir(configDir, envFile)
+	if err := initConfigDir(configDir, envFile); err != nil {
+		t.Fatal(err)
+	}
 
 	raw, err := os.ReadFile(envFile)
 	if err != nil {
@@ -45,7 +47,9 @@ func TestInitConfigDir_CreatesEnvTemplate(t *testing.T) {
 	}
 
 	// Calling again should keep existing file intact.
-	initConfigDir(configDir, envFile)
+	if err := initConfigDir(configDir, envFile); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := os.Stat(envFile); err != nil {
 		t.Fatalf("expected env file after second call: %v", err)
 	}

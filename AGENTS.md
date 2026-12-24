@@ -44,6 +44,36 @@ commit what was left as it was.
   caller. It does not retell the next line, the history of a change, or what an
   earlier version did.
 
+## Console
+
+`frontend/src/` has one folder per feature (`board`, `task`, `plan`, `chat`, …)
+with its screens, stores, functions and tests together. Under them are `api/`
+(the server), `lib/` (functions without a screen) and `ui/` (the console's own
+parts), which import from no feature. A screen is built from `ui/`; what a
+screen needs and it lacks is added there, not beside the screen.
+
+- **Everything over the page is a layer.** `AppDialog`, `AppMenu` and
+  `AppSelect` share one stack (`layers.ts`) that owns Escape, Tab, the press
+  outside and the focus. No component listens for keys on the document or sets
+  a `z-index` above 10.
+- **Everything a person does that reaches the server is an action**
+  (`useAction`): it runs once at a time and shows the server's sentence when it
+  fails. No `catch` that only logs, and no control that looks saved before it is.
+- **Everything loaded has four states**: loading, failed, nothing there, and the
+  content (`useResource`, `LoadState`). A failed load is never an empty list.
+- **Values are formatted once** (`lib/format.ts`) **and named once**
+  (`lib/labels.ts`). No status, error code or other value of the server is shown
+  as it is. The types of the server's answers are generated
+  (`api/types.gen.ts`, `make api-contract`), never written by hand.
+- **An icon is an `AppIcon`**, not a character or an emoji. A button that shows
+  only an icon has an `aria-label`, and one that destroys something is red.
+- **Shortcuts are listed once** (`ui/shortcuts.ts`): the listener, the help and
+  the tooltips read the same table.
+- **Text in controls is short and plain**: a button says what it does ("Delete
+  task"), and one thing has one name on every screen.
+- A component over 400 lines is several components. A store holds what the
+  server said; what a screen derives from it is computed.
+
 ## Tests
 
 - Test through what callers use: an HTTP request, a command, an exported
@@ -53,6 +83,8 @@ commit what was left as it was.
   and file; the suite fails on what is left in the temporary directory.
 - A test never starts a real agent, browser or sign-in, and never reads the home
   directory.
+- A test of the console mounts the component and uses it as a person would: it
+  finds a control by its name, presses it, and reads what is on the screen.
 
 ## Writing
 

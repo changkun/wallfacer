@@ -69,6 +69,12 @@
   --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-hover: 0.16s;
 
+  /* Dialogs, menus and lists, over everything on the page. Among themselves the
+     one opened last is on top, because each is appended to the body. Toasts
+     lie above them. */
+  --z-layer: 100;
+  --z-toast: 110;
+
   /* Chrome geometry */
   --rail-w: 236px;
   --rail-w-fold: 64px;
@@ -108,6 +114,7 @@
   --accent-line: rgba(196, 90, 51, 0.28);
   --accent-ring: rgba(196, 90, 51, 0.3);
   --accent-gradient: linear-gradient(135deg, #d97757 0%, #c4623f 60%, #a84e2e 100%);
+  --topos-gradient: linear-gradient(135deg, #55707a 0%, #6f8a56 58%, #a07045 100%);
 
   /* Semantic ramp. Muted rather than saturated: five states appear together
      on one board and must rank themselves rather than compete. These also

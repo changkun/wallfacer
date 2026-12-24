@@ -94,8 +94,7 @@ type failure struct {
 
 	session string // empty: the one on record stays
 	stop    string
-	turns   int  // 0: the number on record stays
-	noRetry bool // the task needs its user, or whoever failed it tries again
+	turns   int // 0: the number on record stays
 }
 
 // underWay returns the task when a failure is one of the task: while it is
@@ -112,9 +111,10 @@ func (r *Runner) underWay(t taskRecord) (*store.Task, bool) {
 	return task, task.Status == store.TaskStatusInProgress || task.Status == store.TaskStatusCommitting
 }
 
-// failTask is the one way in which a task fails: the reason is on its record
-// before its status changes, because the status is what others react to. A
-// failure that may pass is tried again from the backlog.
+// failTask is the one way in which a task fails, and the last thing that a run
+// writes. The reason is on the task's record before its status changes, because
+// the status is what others react to: once the task has failed, the automation
+// may start it again.
 //
 // A task that is not under way any more, such as a cancelled one, stays as it
 // is. So does every task while the server stops: that ended the agent, and the
@@ -143,9 +143,6 @@ func (r *Runner) failTask(t taskRecord, f failure) {
 		event["detail"] = f.detail
 	}
 	t.event(store.EventTypeError, event)
-	if !f.noRetry && r.tryAutoRetry(t.ctx, t.id, category) {
-		return
-	}
 	_ = t.move(store.TaskStatusFailed, store.TriggerSystem) // logged
 }
 

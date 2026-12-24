@@ -32,8 +32,25 @@ type VerifyInput struct {
 
 // VerifyResult is returned by a successful [Verifier.Verify] call.
 type VerifyResult struct {
-	Unresolved int    // open attacks at run end
+	// Stopped says why the run ended before the critics were done. It is empty
+	// for a run that finished; only then does Unresolved == 0 mean that they
+	// found nothing.
+	Stopped    StopReason
+	Unresolved int    // attacks that stand at run end
 	Headline   string // markdown claim of highest-contention unresolved attack
 	SessionDir string // absolute path to the session folder
 	USD        float64
 }
+
+// StopReason is why a review ended before the critics were done.
+type StopReason string
+
+const (
+	// StoppedByCostCap means that the token budget was used up.
+	StoppedByCostCap StopReason = "cost-cap"
+	// StoppedByBadOutput means that a critic did not answer in the form the
+	// protocol asks for, so that its reply says nothing about the work.
+	StoppedByBadOutput StopReason = "malformed-output"
+	// StoppedByInterrupt means that the run was cancelled.
+	StoppedByInterrupt StopReason = "interrupted"
+)

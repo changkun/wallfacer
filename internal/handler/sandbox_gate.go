@@ -78,7 +78,7 @@ func (h *Handler) sandboxUsable(sb harness.ID) (bool, string) {
 	}
 	// Check 3: API key present but not yet validated — require a smoke test first.
 	if !h.sandboxTestPassedState(harness.Codex) {
-		return false, "Codex unavailable: run Settings -> API Configuration -> Test (Codex) first."
+		return false, "Codex unavailable: its OpenAI API key has not been tested yet. Test Codex once, then try again."
 	}
 	return true, ""
 }

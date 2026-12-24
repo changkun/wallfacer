@@ -13,8 +13,8 @@ affects:
   - internal/prompts/revert.tmpl
   - internal/prompts/prompts.go
   - frontend/src/api/types.ts
-  - frontend/src/components/TaskDetail.vue
-  - frontend/src/components/TaskCard.vue
+  - frontend/src/task/TaskDetail.vue
+  - frontend/src/board/TaskCard.vue
   - docs/guide/board.md
 effort: medium
 created: 2026-04-01
@@ -286,7 +286,7 @@ task's harness, then the configured default. Its token usage appears under
 
 ### UI
 
-**Task detail** (`frontend/src/components/TaskDetail.vue`). A Revert row in
+**Task detail** (`frontend/src/task/TaskDetail.vue`). A Revert row in
 the task's action stack, shown when the task has `commit_hashes`:
 
 | `revert_status` | Row |
@@ -296,7 +296,7 @@ the task's action stack, shown when the task has `commit_hashes`:
 | `reverted` | "Reverted", with the revert commit per repository and the time |
 | `revert_failed` | the error, the repositories already reverted, and "Retry" |
 
-**Board card** (`frontend/src/components/TaskCard.vue`). One more entry in
+**Board card** (`frontend/src/board/TaskCard.vue`). One more entry in
 the card's `signals` list: `reverting`, `reverted`, or `revert failed`, using
 the existing pill classes.
 

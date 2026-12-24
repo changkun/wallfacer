@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/pkg/otel"
 	"latere.ai/x/pkg/sanitize"
 
+	"latere.ai/x/wallfacer/internal/pkg/ansi"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -37,21 +38,15 @@ type taskSummary struct {
 	Tags   []string  `json:"tags"`
 }
 
-// ANSI escape sequences for terminal formatting.
-const (
-	ansiReset = "\033[0m"
-	ansiBold  = "\033[1m"
-)
-
-// statusColors maps status names to ANSI foreground color codes.
+// statusColors maps a status to its colour on the board.
 var statusColors = map[string]string{
-	"backlog":     "\033[37m", // white
-	"in_progress": "\033[34m", // blue
-	"waiting":     "\033[33m", // yellow
-	"committing":  "\033[36m", // cyan
-	"done":        "\033[32m", // green
-	"failed":      "\033[31m", // red
-	"cancelled":   "\033[90m", // dark gray
+	"backlog":     ansi.White,
+	"in_progress": ansi.Blue,
+	"waiting":     ansi.Yellow,
+	"committing":  ansi.Cyan,
+	"done":        ansi.Green,
+	"failed":      ansi.Red,
+	"cancelled":   ansi.Gray,
 }
 
 // statusOrder controls the top-to-bottom display order of sections.
@@ -101,36 +96,41 @@ func truncate(s string, n int) string {
 	return sanitize.Truncate(s, n)
 }
 
-// apiGet issues GET addr+path with the server API key as Bearer when one is
-// known. A local instance always has a key (generated at startup when none is
-// configured), so an unauthenticated GET would 401.
-func apiGet(ctx context.Context, addr, path, key string) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, addr+path, nil)
+// getTasks calls GET /api/tasks and returns the body of a successful answer. key
+// is the server key; it is sent when it is known, and a local instance always
+// has one. The error names the server and what went wrong.
+func getTasks(ctx context.Context, addr, key string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, addr+"/api/tasks?include_archived=false", nil)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("server address %s: %w", addr, err)
 	}
 	if key != "" {
 		req.Header.Set("Authorization", "Bearer "+key)
 	}
-	return otel.HTTPClient().Do(req)
+	resp, err := otel.HTTPClient().Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("server not reachable at %s: %w", addr, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("the server at %s answered %s", addr, resp.Status)
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read the answer of %s: %w", addr, err)
+	}
+	return body, nil
 }
 
-// fetchTasks calls GET /api/tasks and returns the decoded slice.
+// fetchTasks returns the tasks of the server at addr.
 func fetchTasks(ctx context.Context, addr, key string) ([]taskSummary, error) {
-	resp, err := apiGet(ctx, addr, "/api/tasks?include_archived=false", key)
-	if err != nil {
-		return nil, err
-	}
-	defer func() {
-		_ = resp.Body.Close()
-	}()
-	body, err := io.ReadAll(resp.Body)
+	body, err := getTasks(ctx, addr, key)
 	if err != nil {
 		return nil, err
 	}
 	var tasks []taskSummary
 	if err := json.Unmarshal(body, &tasks, jsonopt.Read); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read the answer of %s: %w", addr, err)
 	}
 	return tasks, nil
 }
@@ -138,7 +138,7 @@ func fetchTasks(ctx context.Context, addr, key string) ([]taskSummary, error) {
 // printBoard renders the formatted board to stdout.
 func printBoard(addr string, tasks []taskSummary) {
 	fmt.Printf("%sWallfacer%s  %s   %s\n\n",
-		ansiBold, ansiReset,
+		ansi.Bold, ansi.Reset,
 		addr,
 		time.Now().Format("2006-01-02 15:04:05"),
 	)
@@ -151,7 +151,7 @@ func printBoard(addr string, tasks []taskSummary) {
 			continue
 		}
 		color := statusColors[status]
-		fmt.Printf("%s%s%s%s (%d)\n", ansiBold, color, statusLabel(status), ansiReset, len(group))
+		fmt.Printf("%s%s%s%s (%d)\n", ansi.Bold, color, statusLabel(status), ansi.Reset, len(group))
 
 		for _, t := range group {
 			display := t.Title
@@ -197,16 +197,9 @@ func RunStatus(configDir string, args []string) {
 	ctx := context.Background()
 
 	if *jsonOut {
-		resp, err := apiGet(ctx, serverAddr, "/api/tasks?include_archived=false", apiKey)
+		body, err := getTasks(ctx, serverAddr, apiKey)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "wallfacer: server not reachable at %s\n", serverAddr)
-			os.Exit(1)
-		}
-		body, err := io.ReadAll(resp.Body)
-		_ = resp.Body.Close()
-
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "wallfacer: read response: %v\n", err)
+			fmt.Fprintf(os.Stderr, "wallfacer: %v\n", err)
 			os.Exit(1)
 		}
 		fmt.Println(string(body))
@@ -216,7 +209,7 @@ func RunStatus(configDir string, args []string) {
 	render := func() bool {
 		tasks, err := fetchTasks(ctx, serverAddr, apiKey)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "wallfacer: server not reachable at %s\n", serverAddr)
+			fmt.Fprintf(os.Stderr, "wallfacer: %v\n", err)
 			return false
 		}
 		printBoard(serverAddr, tasks)

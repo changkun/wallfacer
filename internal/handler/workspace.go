@@ -12,6 +12,8 @@ import (
 
 	"latere.ai/x/pkg/gitutil"
 	"latere.ai/x/pkg/httpjson"
+
+	"latere.ai/x/wallfacer/internal/logger"
 )
 
 // workspaceBrowseEntry describes a single directory entry returned by
@@ -69,6 +71,32 @@ func (h *Handler) BrowseWorkspaces(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+var failWorkspaceFolder = newFailure(http.StatusForbidden, "workspace_folder_out_of_reach",
+	"Folders can be created and renamed only in your home folder and inside the folders of a workspace. Choose one there.")
+
+// folderInReach reports whether the folder picker may change what is in path:
+// the home folder, where the picker opens, and the folders of the workspaces the
+// caller can see, with everything below them.
+func (h *Handler) folderInReach(r *http.Request, path string) bool {
+	roots := slices.Clone(h.visibleWorkspaces(r.Context()))
+	if home, err := os.UserHomeDir(); err == nil {
+		roots = append(roots, home)
+	}
+	if h.workspace != nil {
+		known, err := h.workspace.ListWorkspaces(h.visibilityPrincipal(r))
+		if err != nil {
+			logger.Handler.WarnContext(r.Context(), "folder picker: list workspaces", "error", err)
+		}
+		for _, ws := range known {
+			roots = append(roots, ws.Folders...)
+		}
+	}
+	return slices.ContainsFunc(roots, func(root string) bool {
+		_, err := isWithinWorkspace(path, root)
+		return err == nil
+	})
+}
+
 // MkdirWorkspace creates a new directory under an absolute host path.
 func (h *Handler) MkdirWorkspace(w http.ResponseWriter, r *http.Request) {
 	req, ok := httpjson.DecodeBody[struct {
@@ -80,6 +108,10 @@ func (h *Handler) MkdirWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	if !filepath.IsAbs(req.Path) {
 		http.Error(w, "path must be absolute", http.StatusBadRequest)
+		return
+	}
+	if !h.folderInReach(r, req.Path) {
+		fail(w, r, failWorkspaceFolder, nil)
 		return
 	}
 	info, err := os.Stat(req.Path)
@@ -115,6 +147,11 @@ func (h *Handler) RenameWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	if !filepath.IsAbs(req.Path) {
 		http.Error(w, "path must be absolute", http.StatusBadRequest)
+		return
+	}
+	// Renaming changes the folder that holds the one renamed.
+	if !h.folderInReach(r, filepath.Dir(filepath.Clean(req.Path))) {
+		fail(w, r, failWorkspaceFolder, nil)
 		return
 	}
 	if _, err := os.Stat(req.Path); err != nil {

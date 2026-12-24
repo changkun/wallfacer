@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/pkg/ansi"
 )
 
 // Package-level named loggers, populated by Init.
@@ -96,18 +97,6 @@ func Fatal(msg string, args ...any) {
 	}
 	os.Exit(1)
 }
-
-// ANSI escape codes.
-const (
-	ansiReset  = "\033[0m"
-	ansiDim    = "\033[2m"
-	ansiBold   = "\033[1m"
-	ansiGray   = "\033[90m"
-	ansiGreen  = "\033[32m"
-	ansiYellow = "\033[33m"
-	ansiRed    = "\033[31m"
-	ansiCyan   = "\033[36m"
-)
 
 // prettyHandler formats log records for human consumption with alignment and color.
 type prettyHandler struct {
@@ -208,7 +197,7 @@ func (h *prettyHandler) Handle(_ context.Context, r slog.Record) error {
 	// col wraps s in an ANSI escape sequence when colors are enabled.
 	col := func(code, s string) string {
 		if h.color {
-			return code + s + ansiReset
+			return code + s + ansi.Reset
 		}
 		return s
 	}
@@ -216,45 +205,45 @@ func (h *prettyHandler) Handle(_ context.Context, r slog.Record) error {
 	var b strings.Builder
 
 	// Timestamp: HH:MM:SS.mmm — dim, de-emphasized.
-	b.WriteString(col(ansiDim, r.Time.Format("15:04:05.000")))
+	b.WriteString(col(ansi.Dim, r.Time.Format("15:04:05.000")))
 	b.WriteString("  ")
 
 	// Level: 3-char badge with color.
 	switch r.Level {
 	case slog.LevelDebug:
-		b.WriteString(col(ansiGray, "DBG"))
+		b.WriteString(col(ansi.Gray, "DBG"))
 	case slog.LevelInfo:
-		b.WriteString(col(ansiGreen+ansiBold, "INF"))
+		b.WriteString(col(ansi.Green+ansi.Bold, "INF"))
 	case slog.LevelWarn:
-		b.WriteString(col(ansiYellow+ansiBold, "WRN"))
+		b.WriteString(col(ansi.Yellow+ansi.Bold, "WRN"))
 	default: // Error and above
-		b.WriteString(col(ansiRed+ansiBold, "ERR"))
+		b.WriteString(col(ansi.Red+ansi.Bold, "ERR"))
 	}
 	b.WriteString("  ")
 
 	// Component: fixed 8-char column, dim cyan (de-emphasized label).
-	b.WriteString(col(ansiCyan+ansiDim, fmt.Sprintf("%-8s", component)))
+	b.WriteString(col(ansi.Cyan+ansi.Dim, fmt.Sprintf("%-8s", component)))
 	b.WriteString("  ")
 
 	// Source: file:line, dim so it does not dominate the message.
 	if r.PC != 0 {
 		frame := slogSource(r.PC)
-		b.WriteString(col(ansiDim, fmt.Sprintf("%s:%d", filepath.Base(frame.File), frame.Line)))
+		b.WriteString(col(ansi.Dim, fmt.Sprintf("%s:%d", filepath.Base(frame.File), frame.Line)))
 		b.WriteString("  ")
 	}
 
 	// Message: bold so it stands out from surrounding metadata.
-	b.WriteString(col(ansiBold, r.Message))
+	b.WriteString(col(ansi.Bold, r.Message))
 
 	// Key=value pairs, separated from the message by a dim pipe.
 	if len(extra) > 0 {
-		b.WriteString(col(ansiDim, "  │"))
+		b.WriteString(col(ansi.Dim, "  │"))
 		for _, a := range extra {
 			b.WriteString("  ")
-			b.WriteString(col(ansiDim, a.Key+"="))
+			b.WriteString(col(ansi.Dim, a.Key+"="))
 			v := prettyValue(a.Value.Resolve())
 			if a.Key == "error" {
-				b.WriteString(col(ansiRed+ansiBold, v))
+				b.WriteString(col(ansi.Red+ansi.Bold, v))
 			} else {
 				b.WriteString(v)
 			}

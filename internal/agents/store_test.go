@@ -10,7 +10,7 @@ import (
 )
 
 func TestLoadUserAgents_MissingDirIsNotError(t *testing.T) {
-	roles, err := LoadUserAgents(filepath.Join(t.TempDir(), "does-not-exist"))
+	roles, _, err := LoadUserAgents(filepath.Join(t.TempDir(), "does-not-exist"))
 	if err != nil {
 		t.Fatalf("LoadUserAgents: %v", err)
 	}
@@ -31,7 +31,7 @@ multiturn: true
 	if err := os.WriteFile(filepath.Join(dir, "impl-codex.yaml"), []byte(yaml), 0o644); err != nil {
 		t.Fatalf("write: %v", err)
 	}
-	roles, err := LoadUserAgents(dir)
+	roles, _, err := LoadUserAgents(dir)
 	if err != nil {
 		t.Fatalf("LoadUserAgents: %v", err)
 	}
@@ -44,42 +44,6 @@ multiturn: true
 	}
 	if len(r.Capabilities) != 2 {
 		t.Errorf("capabilities: got %v", r.Capabilities)
-	}
-}
-
-func TestLoadUserAgents_RejectsMalformedYAML(t *testing.T) {
-	dir := t.TempDir()
-	// Missing required title.
-	if err := os.WriteFile(filepath.Join(dir, "bad.yaml"), []byte("slug: ok-slug"), 0o644); err != nil {
-		t.Fatalf("write: %v", err)
-	}
-	if _, err := LoadUserAgents(dir); err == nil {
-		t.Fatal("expected error for missing title")
-	}
-}
-
-func TestLoadUserAgents_RejectsInvalidSlug(t *testing.T) {
-	dir := t.TempDir()
-	body := "slug: Bad_Slug\ntitle: Bad\n"
-	if err := os.WriteFile(filepath.Join(dir, "bad.yaml"), []byte(body), 0o644); err != nil {
-		t.Fatalf("write: %v", err)
-	}
-	if _, err := LoadUserAgents(dir); err == nil {
-		t.Fatal("expected error for invalid slug")
-	}
-}
-
-func TestLoadUserAgents_SkipsNonYAMLFiles(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("notes"), 0o644); err != nil {
-		t.Fatalf("write: %v", err)
-	}
-	roles, err := LoadUserAgents(dir)
-	if err != nil {
-		t.Fatalf("LoadUserAgents: %v", err)
-	}
-	if len(roles) != 0 {
-		t.Errorf("roles = %v, want empty", roles)
 	}
 }
 
@@ -104,25 +68,13 @@ func TestNewMergedRegistry_IncludesBuiltinAndUser(t *testing.T) {
 	}
 }
 
-func TestNewMergedRegistry_RejectsBuiltinShadow(t *testing.T) {
-	dir := t.TempDir()
-	// Shadow the "impl" built-in.
-	body := "slug: impl\ntitle: Shadowed\n"
-	if err := os.WriteFile(filepath.Join(dir, "impl.yaml"), []byte(body), 0o644); err != nil {
-		t.Fatalf("write: %v", err)
-	}
-	if _, err := NewMergedRegistry(dir); err == nil {
-		t.Fatal("expected error for built-in slug shadow")
-	}
-}
-
 func TestWriteAndDeleteUserAgent_RoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	role := Role{Slug: "test-agent", Title: "Test Agent", Harness: "claude"}
 	if err := WriteUserAgent(dir, role); err != nil {
 		t.Fatalf("WriteUserAgent: %v", err)
 	}
-	roles, err := LoadUserAgents(dir)
+	roles, _, err := LoadUserAgents(dir)
 	if err != nil {
 		t.Fatalf("LoadUserAgents: %v", err)
 	}
@@ -136,7 +88,7 @@ func TestWriteAndDeleteUserAgent_RoundTrip(t *testing.T) {
 	if err := DeleteUserAgent(dir, "test-agent"); err != nil {
 		t.Errorf("second delete: %v", err)
 	}
-	roles, _ = LoadUserAgents(dir)
+	roles, _, _ = LoadUserAgents(dir)
 	if len(roles) != 0 {
 		t.Errorf("post-delete: got %v", roles)
 	}

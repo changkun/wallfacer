@@ -76,7 +76,7 @@ func toRoutineResponse(t store.Task) RoutineResponse {
 // the active workspace store, sorted by creation time so the list order
 // is stable across reloads.
 func (h *Handler) ListRoutines(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -145,7 +145,7 @@ func (h *Handler) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		enabled = *req.Enabled
 	}
 
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -191,7 +191,7 @@ func (h *Handler) UpdateRoutineSchedule(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -247,7 +247,7 @@ func (h *Handler) TriggerRoutine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}

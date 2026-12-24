@@ -4,13 +4,13 @@ status: complete
 depends_on:
   - specs/shared/console-redesign/shell.md
 affects:
-  - frontend/src/views/ChatPage.vue
-  - frontend/src/components/plan/AgentChatPanel.vue
-  - frontend/src/components/plan/ChatMessageList.vue
-  - frontend/src/components/plan/ChatComposer.vue
-  - frontend/src/components/plan/ChatModelBadge.vue
-  - frontend/src/components/plan/SpecChatPopup.vue
-  - frontend/src/components/plan/SessionList.vue
+  - frontend/src/chat/ChatPage.vue
+  - frontend/src/chat/AgentChatPanel.vue
+  - frontend/src/chat/ChatMessageList.vue
+  - frontend/src/chat/ChatComposer.vue
+  - frontend/src/chat/ChatModelBadge.vue
+  - frontend/src/chat/SpecChatPopup.vue
+  - frontend/src/chat/SessionList.vue
   - frontend/src/styles/multi-turn.css
 effort: medium
 created: 2026-09-05

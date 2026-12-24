@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -33,6 +34,8 @@ func TestCommand_ExitHelper(t *testing.T) {
 		RunSpec("", rest)
 	case "auth":
 		RunAuth("", rest)
+	case "status":
+		RunStatus("", rest)
 	case "web":
 		RunWeb(rest, stubVueFS(t))
 	case "run":
@@ -86,7 +89,10 @@ func TestCommand_ExitCodes(t *testing.T) {
 		{name: "spec alone", args: []string{"spec"}, code: 2, want: "Usage: wallfacer spec"},
 		{name: "unknown spec command", args: []string{"spec", "fold"}, code: 2, want: `unknown subcommand "fold"`},
 		{name: "a spec with an error", args: []string{"spec", "validate", "-specs-dir", "broken"}, code: 1, want: `invalid status "nonsense"`},
-		{name: "a spec that does not parse", args: []string{"spec", "validate", "-specs-dir", "unparsed"}, code: 1, want: "parse specs/local/bad.md"},
+		{name: "a spec that does not parse", args: []string{"spec", "validate", "-specs-dir", "unparsed"}, code: 1, want: "specs/local/bad.md"},
+		{name: "a spec that does not parse, by name", args: []string{"spec", "validate", "-specs-dir", "unparsed", filepath.Join("unparsed", "local", "bad.md")}, code: 1, want: "specs/local/bad.md"},
+		{name: "a specs root that is missing", args: []string{"spec", "validate", "-specs-dir", "spces"}, code: 2, want: "specs directory:"},
+		{name: "a spec file that is missing", args: []string{"spec", "validate", "specs/local/tehre.md"}, code: 2, want: "no spec file specs/local/tehre.md"},
 		{name: "a specs root that is a file", args: []string{"spec", "validate", "-specs-dir", "specs/local/there.md"}, code: 2, want: "build tree from"},
 		{name: "new without a path", args: []string{"spec", "new"}, code: 2, want: "Usage: wallfacer spec new"},
 		{name: "new over a file", args: []string{"spec", "new", "specs/local/there.md"}, code: 1, want: "already exists"},
@@ -94,9 +100,10 @@ func TestCommand_ExitCodes(t *testing.T) {
 		{name: "auth alone", args: []string{"auth"}, code: 2, want: "wallfacer auth login"},
 		{name: "unknown auth command", args: []string{"auth", "fold"}, code: 2, want: `unknown command "fold"`},
 		{name: "login without a client", args: []string{"auth", "login", "-no-browser", "-client-id="}, code: 1, want: "wallfacer auth login: oidc: missing AuthURL or ClientID"},
+		{name: "login for two contexts", args: []string{"auth", "login", "--no-browser", "--auth-url=http://127.0.0.1:1", "--personal", "--org=org-1"}, code: 1, want: "--personal and --org"},
 		{name: "web on a taken address", args: []string{"web", "-addr", occupied.Addr().String()}, env: []string{"WALLFACERD_ADDR=", "WALLFACER_DATABASE_URL=", "AUTH_CLIENT_ID="}, code: 1, want: "server error"},
 		{name: "run with a key it cannot keep", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "env")}, env: []string{"WALLFACER_CLOUD=", "WALLFACER_SERVER_API_KEY="}, code: 1, want: "fatal: server api key: persist server api key"},
-		{name: "run without the claude CLI", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "none")}, code: 1, want: "claude binary not found"},
+		{name: "run without the claude CLI", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "none")}, code: 1, want: "claude binary not found in PATH; install it with"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -105,6 +112,43 @@ func TestCommand_ExitCodes(t *testing.T) {
 				t.Errorf("exit code %d, want %d with %q; output:\n%s", code, tt.code, tt.want, out)
 			}
 		})
+	}
+}
+
+// TestCommand_WebLogsInOneFormat holds that every line the web server logs is
+// a JSON object, the warning that comments are not kept among them.
+func TestCommand_WebLogsInOneFormat(t *testing.T) {
+	occupied, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = occupied.Close() }()
+	_, out := runCommand(t, t.TempDir(), []string{"WALLFACERD_ADDR=", "WALLFACER_DATABASE_URL=", "AUTH_CLIENT_ID="}, "web", "-addr", occupied.Addr().String())
+	if !strings.Contains(out, "NON-DURABLE") {
+		t.Errorf("the log lacks the warning about the comments:\n%s", out)
+	}
+	for line := range strings.Lines(out) {
+		if !strings.HasPrefix(line, "{") {
+			t.Errorf("a line of the log is no JSON object: %s", line)
+		}
+	}
+}
+
+// TestCommand_SpecValidateUnreadableFolder holds that a folder of the tree that
+// cannot be read ends the run, since the specs in it are not checked.
+func TestCommand_SpecValidateUnreadableFolder(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a folder that its owner cannot read")
+	}
+	dir := t.TempDir()
+	writeSpecFile(t, filepath.Join(dir, "specs", "local", "fine.md"), validSpec("Fine"))
+	closed := filepath.Join(dir, "specs", "closed")
+	if err := os.Mkdir(closed, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Remove(closed) })
+	if code, out := runCommand(t, dir, nil, "spec", "validate"); code != 2 || !strings.Contains(out, "permission denied") {
+		t.Errorf("exit code %d, want 2 and the reason; output:\n%s", code, out)
 	}
 }
 

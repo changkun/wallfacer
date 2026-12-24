@@ -11,6 +11,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -52,7 +53,7 @@ func newWorkspaceServer(t *testing.T) *workspaceServer {
 		t.Fatalf("write env file: %v", err)
 	}
 	dataDir := filepath.Join(configDir, "data")
-	sc := initServer(configDir, ServerConfig{
+	sc := startServer(t, configDir, ServerConfig{
 		LogFormat: "text", Addr: "127.0.0.1:0", DataDir: dataDir, EnvFile: envFile,
 	}, testFS(t), testFS(t))
 	t.Cleanup(sc.Shutdown)
@@ -147,7 +148,7 @@ func TestServer_RecoversInterruptedTasksInAWorkspaceOpenedLater(t *testing.T) {
 	task := s.task(st, store.TaskStatusBacklog)
 	s.open(s.folder()) // closes the first store, as nothing in it is active
 
-	crashed, err := store.NewFileStore(dir)
+	crashed, err := storetest.NewFileStore(t, dir)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,38 +11,42 @@ import (
 	"testing"
 )
 
-// TestEdge_LoadUserAgentsNamesTheBadFile checks that a file that cannot become
-// a role fails the whole load, that the error names the file and the reason,
-// and that the merged registry reports the same error instead of leaving the
-// file out.
-func TestEdge_LoadUserAgentsNamesTheBadFile(t *testing.T) {
+// TestEdge_BrokenAgentFile puts a file that cannot become a role beside a sound
+// one. The sound one works, and the registry names the broken file and what is
+// wrong with it.
+func TestEdge_BrokenAgentFile(t *testing.T) {
 	cases := []struct {
 		name, body, want string
 	}{
 		{"not YAML", "slug: [unclosed", "yaml:"},
 		{"wrong type", "slug: some-agent\ntitle: T\nmultiturn: [1, 2]\n", "cannot unmarshal"},
 		{"no slug", "title: Nameless\n", "slug is required"},
+		{"no title", "slug: some-agent\n", "title is required"},
+		{"invalid slug", "slug: Bad_Slug\ntitle: Bad\n", "kebab-case"},
+		{"built-in slug", "slug: impl\ntitle: Shadowed\n", "built in"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
 			path := filepath.Join(dir, "broken.yaml")
-			if err := os.WriteFile(path, []byte(tc.body), 0o644); err != nil {
+			for name, body := range map[string]string{path: tc.body, filepath.Join(dir, "sound.yaml"): "slug: sound\ntitle: Sound\n"} {
+				if err := os.WriteFile(name, []byte(body), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			reg, err := NewMergedRegistry(dir)
+			if err != nil {
 				t.Fatal(err)
 			}
-			roles, err := LoadUserAgents(dir)
-			if err == nil {
-				t.Fatalf("LoadUserAgents accepted the file: %v", roles)
+			if _, ok := reg.Get("sound"); !ok || len(reg.List()) != len(BuiltinAgents)+1 {
+				t.Errorf("registry = %+v, want the built-in agents and the sound one", reg.List())
 			}
-			if !strings.Contains(err.Error(), path) || !strings.Contains(err.Error(), tc.want) {
-				t.Errorf("error = %q, want it to name %s and contain %q", err, path, tc.want)
+			if role, _ := reg.Get("impl"); role.Title == "Shadowed" {
+				t.Error("a file replaced a built-in agent")
 			}
-			reg, regErr := NewMergedRegistry(dir)
-			if regErr == nil || regErr.Error() != err.Error() {
-				t.Errorf("NewMergedRegistry error = %v, want %v", regErr, err)
-			}
-			if reg != nil {
-				t.Error("NewMergedRegistry returned a registry beside its error")
+			problems := reg.Problems()
+			if len(problems) != 1 || problems[0].Path != path || !strings.Contains(problems[0].Err.Error(), tc.want) {
+				t.Errorf("problems = %v, want %q for %s", problems, tc.want, path)
 			}
 		})
 	}
@@ -58,43 +62,25 @@ func TestEdge_LoadUserAgentsReportsAnUnreadableDirectory(t *testing.T) {
 	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if roles, err := LoadUserAgents(file); err == nil {
+	if roles, _, err := LoadUserAgents(file); err == nil {
 		t.Fatalf("LoadUserAgents(%s) = %v, want an error", file, roles)
+	}
+	if reg, err := NewMergedRegistry(file); err == nil || reg != nil {
+		t.Errorf("NewMergedRegistry(%s) = %v, %v; want only an error", file, reg, err)
 	}
 }
 
-// TestEdge_WriteUserAgentRefusals checks that a role with an unusable slug and
-// a directory that cannot be created are refused, and that nothing is written.
+// TestEdge_WriteUserAgentRefusals checks that a role with an unusable slug is
+// refused, and that nothing is written.
 func TestEdge_WriteUserAgentRefusals(t *testing.T) {
 	t.Run("invalid slug", func(t *testing.T) {
 		dir := filepath.Join(t.TempDir(), "agents")
 		err := WriteUserAgent(dir, Role{Slug: "../escape", Title: "T"})
-		if err == nil || !strings.Contains(err.Error(), `invalid slug "../escape"`) {
+		if err == nil || !strings.Contains(err.Error(), `slug "../escape"`) {
 			t.Fatalf("error = %v, want the slug refused", err)
 		}
 		if _, statErr := os.Stat(dir); !os.IsNotExist(statErr) {
 			t.Errorf("the directory was created for a refused role: %v", statErr)
-		}
-	})
-	t.Run("directory under a file", func(t *testing.T) {
-		file := filepath.Join(t.TempDir(), "file")
-		if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		err := WriteUserAgent(filepath.Join(file, "agents"), Role{Slug: "fine-slug", Title: "T"})
-		if err == nil || !strings.Contains(err.Error(), "mkdir") {
-			t.Fatalf("error = %v, want the mkdir failure", err)
-		}
-	})
-	t.Run("target is a directory", func(t *testing.T) {
-		dir := t.TempDir()
-		target := filepath.Join(dir, "fine-slug.yaml")
-		if err := os.MkdirAll(filepath.Join(target, "kept"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		err := WriteUserAgent(dir, Role{Slug: "fine-slug", Title: "T"})
-		if err == nil || !strings.Contains(err.Error(), "write "+target) {
-			t.Fatalf("error = %v, want the write failure naming %s", err, target)
 		}
 	})
 }

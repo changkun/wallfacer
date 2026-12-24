@@ -15,7 +15,7 @@ import (
 // TaskCommits serves the selected workspace's task history, including live
 // commits that have not reached an execution checkpoint yet.
 func (h *Handler) TaskCommits(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}

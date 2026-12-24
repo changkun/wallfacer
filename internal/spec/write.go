@@ -214,3 +214,45 @@ func toYAMLNode(v any) *yaml.Node {
 		return &yaml.Node{Kind: yaml.ScalarNode, Value: fmt.Sprint(val)}
 	}
 }
+
+// Edit is a change to the frontmatter of one file, as [UpdateFrontmatter] takes it.
+type Edit struct {
+	Path    string
+	Updates map[string]any
+}
+
+// UpdateAll applies every edit or none: when one fails, the files written
+// before it get their old content back. On success it returns undo, which gives
+// every file its old content back.
+func UpdateAll(edits []Edit) (undo func() error, err error) {
+	type original struct {
+		path string
+		data []byte
+		perm os.FileMode
+	}
+	var originals []original
+	undo = func() error {
+		var errs []error
+		for _, o := range originals {
+			if err := atomicfile.Write(o.path, o.data, o.perm); err != nil {
+				errs = append(errs, fmt.Errorf("restore %s: %w", o.path, err))
+			}
+		}
+		return errors.Join(errs...)
+	}
+	for _, e := range edits {
+		info, err := os.Stat(e.Path)
+		if err != nil {
+			return nil, errors.Join(err, undo())
+		}
+		data, err := os.ReadFile(e.Path)
+		if err != nil {
+			return nil, errors.Join(err, undo())
+		}
+		if err := UpdateFrontmatter(e.Path, e.Updates); err != nil {
+			return nil, errors.Join(fmt.Errorf("%s: %w", e.Path, err), undo())
+		}
+		originals = append(originals, original{e.Path, data, info.Mode()})
+	}
+	return undo, nil
+}

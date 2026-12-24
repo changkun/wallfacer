@@ -18,6 +18,7 @@ import (
 
 	"golang.org/x/oauth2"
 
+	"latere.ai/x/pkg/httpjson"
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -37,6 +38,7 @@ func startWeb(t *testing.T, ids *identityService, audience string) *liveServer {
 	}
 	frontend := fstest.MapFS{
 		"frontend/dist/index.html":       {Data: []byte("<title>Wallfacer</title>")},
+		"frontend/dist/app.html":         {Data: []byte("<title>Wallfacer</title>")},
 		"frontend/dist/assets/app-1a.js": {Data: []byte("app()")},
 	}
 	return startCommand(t, func(addr string) { RunWeb([]string{"-addr", addr}, frontend) })
@@ -53,6 +55,7 @@ func TestCommand_WebServesThePageAndProbes(t *testing.T) {
 		{"/board/some/route", http.StatusOK, "<title>Wallfacer</title>"},
 		{"/assets/app-1a.js", http.StatusOK, "app()"},
 		{"/assets/gone.js", http.StatusNotFound, ""},
+		{"/favicon.ico", http.StatusNotFound, ""},
 		{"/livez", http.StatusOK, ""},
 		{"/readyz", http.StatusOK, ""},
 		{"/api/me", http.StatusUnauthorized, "not authenticated"},
@@ -101,6 +104,95 @@ func TestCommand_WebSignIn(t *testing.T) {
 	}
 }
 
+// TestCommand_ForcedSignInReturnsToThePage opens a page of a hosted board while
+// signed out and follows the sign-in back: to that page with its query, and
+// never to another host.
+func TestCommand_ForcedSignInReturnsToThePage(t *testing.T) {
+	ids := newIdentityService(t)
+	ownSignIn(t)
+	dir := t.TempDir()
+	env := filepath.Join(dir, ".env")
+	for k, v := range map[string]string{
+		"WALLFACER_CLOUD": "true", "AUTH_URL": ids.URL, "WALLFACER_COORDINATION_URL": "ws://127.0.0.1:1/",
+		"AUTH_CLIENT_ID": "", "AUTH_CLIENT_SECRET": "", "AUTH_REDIRECT_URL": "", "AUTH_COOKIE_KEY": "", "AUTH_AUDIENCE": "", "ENV_FILE": "",
+	} {
+		t.Setenv(k, v)
+	}
+	writeSpecFile(t, env, "WALLFACER_HOST_CLAUDE_BINARY="+env+"\n")
+	s := startCommand(t, func(addr string) {
+		RunServer(dir, []string{"-no-browser", "-addr", addr}, stubVueFS(t), testDocsFS())
+	})
+	for _, tt := range []struct{ page, want string }{
+		{"/plan?spec=specs/local/a.md&tab=2", "/plan?spec=specs/local/a.md&tab=2"},
+		{"//evil.example/page", "/"},
+		{"/%5Cevil.example/page", "/%5Cevil.example/page"},
+	} {
+		resp, body := s.doWith(t, http.MethodGet, tt.page, "", http.Header{"Accept": {"text/html"}})
+		login := resp.Header.Get("Location")
+		if resp.StatusCode != http.StatusFound || !strings.HasPrefix(login, "/login") {
+			t.Fatalf("GET %s signed out = %d to %q, want the sign-in: %s", tt.page, resp.StatusCode, login, body)
+		}
+		resp, _ = s.do(t, http.MethodGet, login, "")
+		to, err := url.Parse(resp.Header.Get("Location"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, _ = s.withCookies(t, "/callback?code=c-1&state="+url.QueryEscape(to.Query().Get("state")), resp.Cookies())
+		if got := resp.Header.Get("Location"); got != tt.want {
+			t.Errorf("signing in from %s ends at %q, want %q", tt.page, got, tt.want)
+		}
+	}
+}
+
+// TestCommand_UnknownAPIAddress holds that an address under /api/ that a server
+// does not know is a failure a client can read, on either server and with or
+// without a sign-in, and never the page.
+func TestCommand_UnknownAPIAddress(t *testing.T) {
+	tests := []struct {
+		name       string
+		start      func(t *testing.T) *liveServer
+		known      string // an address that takes no DELETE
+		knownAllow string
+	}{
+		{"run", func(t *testing.T) *liveServer {
+			ownSignIn(t)
+			return startRun(t, t.TempDir(), testDocsFS())
+		}, "/api/config", "GET, HEAD, PUT"},
+		{"web", func(t *testing.T) *liveServer { return startWeb(t, newIdentityService(t), "wallfacer") }, "/api/me", "GET, HEAD"},
+		{"web without a sign-in", func(t *testing.T) *liveServer {
+			for _, k := range []string{"AUTH_CLIENT_ID", "WALLFACERD_ADDR", "WALLFACER_DATABASE_URL"} {
+				t.Setenv(k, "")
+			}
+			s := startCommand(t, func(addr string) { RunWeb([]string{"-addr", addr}, stubVueFS(t)) })
+			s.fails(t, http.MethodGet, "/api/me", http.StatusNotFound, "unknown_endpoint")
+			return s
+		}, "/api/coordination/ws", "GET, HEAD"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := tt.start(t)
+			s.fails(t, http.MethodGet, "/api/nope", http.StatusNotFound, "unknown_endpoint")
+			s.fails(t, http.MethodPost, "/api/nope/deeper", http.StatusNotFound, "unknown_endpoint")
+			resp := s.fails(t, http.MethodDelete, tt.known, http.StatusMethodNotAllowed, "method_not_allowed")
+			if got := resp.Header.Get("Allow"); got != tt.knownAllow {
+				t.Errorf("DELETE %s: Allow = %q, want %q", tt.known, got, tt.knownAllow)
+			}
+		})
+	}
+}
+
+// fails sends a request that must fail with the status and the code, and
+// returns the answer.
+func (s *liveServer) fails(t *testing.T, method, path string, status int, code string) *http.Response {
+	t.Helper()
+	resp, body := s.do(t, method, path, "")
+	var failure httpjson.ErrorEnvelope
+	if err := json.Unmarshal([]byte(body), &failure, jsonopt.Read); err != nil || resp.StatusCode != status || failure.Error.Code != code || failure.Error.Message == "" {
+		t.Errorf("%s %s = %d %q, want %d with the code %s", method, path, resp.StatusCode, body, status, code)
+	}
+	return resp
+}
+
 // withCookies gets path as a browser holding cookies. They are sent by hand
 // because a cookie jar keeps Secure cookies from a plain HTTP address.
 func (s *liveServer) withCookies(t *testing.T, path string, cookies []*http.Cookie) (*http.Response, string) {
@@ -130,17 +222,25 @@ func (s *liveServer) waitForCoordination(t *testing.T, want coordination) {
 	})
 }
 
-// startSignedInRun starts a board on a repository with one spec, signed in at
-// ids and pointed at the coordinator of web.
-func startSignedInRun(t *testing.T, ids *identityService, web *liveServer) *liveServer {
+// specRepo returns a repository with the given origin and one spec in
+// specs/local.
+func specRepo(t *testing.T, origin, specName string) string {
 	t.Helper()
-	repo, dir := t.TempDir(), t.TempDir()
-	for _, args := range [][]string{{"init", "-q"}, {"remote", "add", "origin", "git@github.com:acme/app.git"}} {
+	repo := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"remote", "add", "origin", origin}} {
 		if out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v: %s", args, err, out)
 		}
 	}
-	writeSpecFile(t, filepath.Join(repo, "specs", "local", "a.md"), warnedSpec("A")+"\nA line to talk about.\n")
+	writeSpecFile(t, filepath.Join(repo, "specs", "local", specName), warnedSpec("A")+"\nA line to talk about.\n")
+	return repo
+}
+
+// startSignedInRun starts a board on a repository with one spec, signed in at
+// ids and pointed at the coordinator of web.
+func startSignedInRun(t *testing.T, ids *identityService, web *liveServer) *liveServer {
+	t.Helper()
+	repo, dir := specRepo(t, "git@github.com:acme/app.git", "a.md"), t.TempDir()
 	groups, err := json.Marshal([]map[string]any{{"workspaces": []string{repo}}}, jsonopt.Write)
 	if err != nil {
 		t.Fatal(err)
@@ -205,6 +305,46 @@ func TestCommand_SpecCommentRoundTrip(t *testing.T) {
 		return resp.StatusCode == http.StatusServiceUnavailable
 	})
 	s.waitForCoordination(t, coordination{State: "opted-out", SignedIn: true})
+}
+
+// TestCommand_SpecCommentInAWorkspaceOpenedLater holds that a comment comes
+// back for a repository that was not open when the board connected, and for one
+// added to the open workspace afterwards.
+func TestCommand_SpecCommentInAWorkspaceOpenedLater(t *testing.T) {
+	ids := newIdentityService(t)
+	s := startSignedInRun(t, ids, startWeb(t, ids, "wallfacer"))
+	s.waitForCoordination(t, coordination{State: "connected", OptedIn: true, SignedIn: true})
+	events := s.commentStream(t)
+
+	later := specRepo(t, "git@github.com:acme/later.git", "b.md")
+	id := s.openWorkspace(t, later)
+	s.commentComesBack(t, events, "specs/local/b.md", "github.com/acme/later")
+
+	added := specRepo(t, "git@github.com:acme/added.git", "c.md")
+	folders, err := json.Marshal(map[string]any{"folders": []string{later, added}}, jsonopt.Write)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp, body := s.do(t, http.MethodPut, "/api/workspaces/"+id, string(folders)); resp.StatusCode != http.StatusOK {
+		t.Fatalf("add a folder: %d %s", resp.StatusCode, body)
+	}
+	s.commentComesBack(t, events, "specs/local/c.md", "github.com/acme/added")
+}
+
+// commentComesBack waits until the coordinator knows repo, comments on the
+// spec and waits for the comment on the live stream.
+func (s *liveServer) commentComesBack(t *testing.T, events <-chan speccomment.Event, spec, repo string) {
+	t.Helper()
+	for known := false; !known; {
+		known = nextEvent(t, events, speccomment.OpSync).Repo == repo
+	}
+	comment := `{"op":"create","spec":"` + spec + `","body":"why?","start_line":1,"end_line":1}`
+	if resp, body := s.do(t, http.MethodPost, "/api/spec-comments", comment); resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("comment on %s: %d %s", spec, resp.StatusCode, body)
+	}
+	if ev := nextEvent(t, events, speccomment.OpCreate); ev.Repo != repo || ev.Thread == nil || ev.Thread.SpecPath != spec {
+		t.Errorf("event = %+v, want the comment on %s of %s", ev, spec, repo)
+	}
 }
 
 // TestCommand_CoordinatorRefusesTheToken holds that a board whose token the

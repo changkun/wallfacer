@@ -35,6 +35,10 @@ var oneShots = []struct {
 		res, err := b.RunCriticRound(context.Background(), request, harness.Claude, b.dir, time.Minute)
 		return res.Text, err
 	}},
+	{"harness check", false, func(b *bench) (string, error) {
+		res, err := b.CheckHarness(context.Background(), harness.Claude, b.cfg.EnvFile, request)
+		return res.Answer, err
+	}},
 	{"session title", true, func(b *bench) (string, error) {
 		return b.GenerateAgentSessionTitle(context.Background(), request)
 	}},
@@ -180,5 +184,25 @@ func TestEdge_SessionTitle(t *testing.T) {
 	}
 	if args := strings.Join(b.launches()[0].Args, " "); b.harnesses() != "codex" || !strings.Contains(args, "small-model") {
 		t.Errorf("ran %q with %q, want codex with small-model", b.harnesses(), args)
+	}
+}
+
+// TestEdge_HarnessCheck checks that the agent of the harness is started with
+// the binary of the runner and the settings of the file that is passed, and that
+// the verdict is read from its answer.
+func TestEdge_HarnessCheck(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, nil, always(codexSays("PASS")), withEnv(t, "CODEX_DEFAULT_MODEL=saved-model"))
+	file := filepath.Join(t.TempDir(), "test.env")
+	writeFile(t, file, strings.ReplaceAll(readFile(b.cfg.EnvFile), "saved-model", "tried-model"))
+	got, err := b.CheckHarness(context.Background(), harness.Codex, file, "Reply with PASS.")
+	if err != nil || got != (runner.HarnessCheck{Answer: "PASS", Verdict: "pass"}) {
+		t.Fatalf("got %+v, %v, want a pass", got, err)
+	}
+	if args := strings.Join(b.launches()[0].Args, " "); b.harnesses() != "codex" || !strings.Contains(args, "tried-model") {
+		t.Errorf("ran %q with %q, want codex with tried-model", b.harnesses(), args)
+	}
+	if _, err := b.CheckHarness(context.Background(), harness.Topos, file, "Reply with PASS."); err == nil {
+		t.Error("topos without a key: no error")
 	}
 }
