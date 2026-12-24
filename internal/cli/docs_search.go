@@ -6,6 +6,8 @@ package cli
 import (
 	"io/fs"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // DocSearchHit is a single docs-search result: the doc slug, its title, and a
@@ -24,7 +26,7 @@ var docSearchRoots = []string{"docs/guide", "docs/internals"}
 // rank ahead of body-only matches so the most relevant page surfaces first.
 // Returns nil for queries shorter than two characters.
 func searchDocs(docsFS fs.FS, query string, limit int) []DocSearchHit {
-	q := strings.TrimSpace(strings.ToLower(query))
+	q := strings.TrimSpace(query)
 	if len(q) < 2 {
 		return nil
 	}
@@ -48,12 +50,12 @@ func searchDocs(docsFS fs.FS, query string, limit int) []DocSearchHit {
 			title := docTitle(body, strings.TrimSuffix(e.Name(), ".md"))
 			slug := strings.TrimPrefix(strings.TrimSuffix(full, ".md"), "docs/")
 
-			if strings.Contains(strings.ToLower(title), q) {
+			if _, _, ok := indexFold(title, q); ok {
 				titleHits = append(titleHits, DocSearchHit{Slug: slug, Title: title, Snippet: leadSnippet(body)})
 				continue
 			}
-			if idx := strings.Index(strings.ToLower(body), q); idx >= 0 {
-				bodyHits = append(bodyHits, DocSearchHit{Slug: slug, Title: title, Snippet: snippetAround(body, idx, len(q))})
+			if start, end, ok := indexFold(body, q); ok {
+				bodyHits = append(bodyHits, DocSearchHit{Slug: slug, Title: title, Snippet: snippetAround(body, start, end)})
 			}
 		}
 	}
@@ -77,12 +79,37 @@ func docTitle(body, fallback string) string {
 	return fallback
 }
 
+// indexFold finds the first place where text holds query, ignoring case, and
+// returns its byte range in text. A letter and its lowercase form can differ in
+// length, so a place found in lowercased text is not one in text.
+func indexFold(text, query string) (start, end int, ok bool) {
+	for start := range text {
+		if n, ok := prefixFold(text[start:], query); ok {
+			return start, start + n, true
+		}
+	}
+	return 0, 0, false
+}
+
+// prefixFold reports whether text starts with prefix, ignoring case, and the
+// bytes that prefix takes up in text.
+func prefixFold(text, prefix string) (n int, ok bool) {
+	for _, want := range prefix {
+		got, size := utf8.DecodeRuneInString(text[n:])
+		if size == 0 || unicode.ToLower(got) != unicode.ToLower(want) {
+			return 0, false
+		}
+		n += size
+	}
+	return n, true
+}
+
 // snippetAround returns a whitespace-collapsed context window around the match
-// at byte offset idx (qlen bytes long), with ellipses when truncated.
-func snippetAround(body string, idx, qlen int) string {
+// at the bytes from matchStart to matchEnd, with ellipses when truncated.
+func snippetAround(body string, matchStart, matchEnd int) string {
 	const radius = 70
-	start := max(idx-radius, 0)
-	end := min(idx+qlen+radius, len(body))
+	start := max(matchStart-radius, 0)
+	end := min(matchEnd+radius, len(body))
 	frag := strings.Join(strings.Fields(body[start:end]), " ")
 	frag = strings.ToValidUTF8(frag, "")
 	if start > 0 {

@@ -342,6 +342,34 @@ func TestCommand_RunDocs(t *testing.T) {
 	}
 }
 
+// TestCommand_RunDocsSearchInAnyText holds that the excerpt shows the match
+// when letters before it change length in lowercase: Ⱥ grows and İ shrinks.
+func TestCommand_RunDocsSearchInAnyText(t *testing.T) {
+	ownSignIn(t)
+	s := startRun(t, t.TempDir(), fstest.MapFS{
+		"docs/guide/grow.md":   {Data: []byte("# Grow\n" + strings.Repeat("Ⱥ", 300) + " first Needle")},
+		"docs/guide/shrink.md": {Data: []byte("# Shrink\n" + strings.Repeat("İ", 300) + " second Needle and after")},
+		"docs/guide/upper.md":  {Data: []byte("# Upper\nÄPFEL and more")},
+	})
+	for query, want := range map[string][]string{
+		"needle": {"first Needle", "second Needle and after"},
+		"äpfel":  {"# Upper ÄPFEL and more"},
+	} {
+		var hits []struct {
+			Snippet string `json:"snippet"`
+		}
+		s.getJSON(t, "/api/docs-search?q="+url.QueryEscape(query), &hits)
+		if len(hits) != len(want) {
+			t.Fatalf("search %q: %d hits, want %d", query, len(hits), len(want))
+		}
+		for i, hit := range hits {
+			if !strings.HasSuffix(hit.Snippet, want[i]) {
+				t.Errorf("search %q: excerpt %q, want it to end in %q", query, hit.Snippet, want[i])
+			}
+		}
+	}
+}
+
 // TestCommand_RunGitHubConnection holds that the board asks the sign-in
 // service for the GitHub connection with the user's own sign-in, and never
 // shows the credential it gets.
