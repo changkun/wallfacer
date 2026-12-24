@@ -1,0 +1,433 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler_test
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/google/uuid"
+
+	"latere.ai/x/pkg/authkit"
+	"latere.ai/x/pkg/metrics"
+	"latere.ai/x/pkg/wait/waittest"
+
+	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/cli"
+	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/store/storetest"
+)
+
+// The tests in this package send requests through the server's own router and
+// look at the answers, the stored tasks and their events. Nothing here depends
+// on how a handler is built inside.
+
+// errDiskFull is what a brittleBackend returns once it fails.
+var errDiskFull = errors.New("disk full")
+
+// brittleBackend is a filesystem backend that can be made to fail, so a test
+// can check what a request answers when the store cannot read or write.
+type brittleBackend struct {
+	*store.FilesystemBackend
+
+	mu        sync.Mutex
+	savesLeft int // task saves that still succeed; negative means all of them
+	blobReads bool
+	events    bool
+}
+
+// failSavesAfter lets n more task saves succeed and fails every later one.
+func (b *brittleBackend) failSavesAfter(n int) {
+	b.mu.Lock()
+	b.savesLeft = n
+	b.mu.Unlock()
+}
+
+// failBlobReads makes reading a task's files fail with something other than
+// "not found".
+func (b *brittleBackend) failBlobReads() {
+	b.mu.Lock()
+	b.blobReads = true
+	b.mu.Unlock()
+}
+
+// failEvents makes event writes fail.
+func (b *brittleBackend) failEvents() {
+	b.mu.Lock()
+	b.events = true
+	b.mu.Unlock()
+}
+
+func (b *brittleBackend) SaveTask(t *store.Task) error {
+	b.mu.Lock()
+	fail := b.savesLeft == 0
+	if b.savesLeft > 0 {
+		b.savesLeft--
+	}
+	b.mu.Unlock()
+	if fail {
+		return errDiskFull
+	}
+	return b.FilesystemBackend.SaveTask(t)
+}
+
+func (b *brittleBackend) ReadBlob(id uuid.UUID, key string) ([]byte, error) {
+	if b.isSet(&b.blobReads) {
+		return nil, errDiskFull
+	}
+	return b.FilesystemBackend.ReadBlob(id, key)
+}
+
+func (b *brittleBackend) SaveEvent(id uuid.UUID, seq int, ev store.TaskEvent) error {
+	if b.isSet(&b.events) {
+		return errDiskFull
+	}
+	return b.FilesystemBackend.SaveEvent(id, seq, ev)
+}
+
+func (b *brittleBackend) isSet(flag *bool) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return *flag
+}
+
+// agentRun is what a stubRunner was asked to start for a task.
+type agentRun struct{ prompt, session string }
+
+// stubRunner records what it is asked to do and never starts an agent.
+type stubRunner struct {
+	*runner.MockRunner
+
+	commitErr   error
+	ensureErr   error
+	containers  []executor.ContainerInfo
+	circuitOpen bool
+
+	mu     sync.Mutex
+	runs   map[uuid.UUID]agentRun
+	synced map[uuid.UUID]string // task to the session it was synced with
+}
+
+func newStubRunner() *stubRunner {
+	return &stubRunner{
+		MockRunner: &runner.MockRunner{},
+		runs:       map[uuid.UUID]agentRun{},
+		synced:     map[uuid.UUID]string{},
+	}
+}
+
+func (r *stubRunner) RunBackground(id uuid.UUID, prompt, session string, resumed bool) {
+	r.mu.Lock()
+	r.runs[id] = agentRun{prompt, session}
+	r.mu.Unlock()
+	r.MockRunner.RunBackground(id, prompt, session, resumed)
+}
+
+// run returns what was started for the task, and whether anything was.
+func (r *stubRunner) run(id uuid.UUID) (agentRun, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	run, ok := r.runs[id]
+	return run, ok
+}
+
+func (r *stubRunner) SyncWorktreesBackground(id uuid.UUID, session string, _ store.TaskStatus, onDone ...func()) {
+	r.mu.Lock()
+	r.synced[id] = session
+	r.mu.Unlock()
+	for _, fn := range onDone {
+		fn()
+	}
+}
+
+// syncedWith returns the session a task was synced with, and whether it was.
+func (r *stubRunner) syncedWith(id uuid.UUID) (string, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	session, ok := r.synced[id]
+	return session, ok
+}
+
+func (r *stubRunner) Commit(id uuid.UUID, session string) error {
+	_ = r.MockRunner.Commit(id, session)
+	return r.commitErr
+}
+
+func (r *stubRunner) EnsureTaskWorktrees(id uuid.UUID, existing map[string]string, branch string) (map[string]string, string, error) {
+	if r.ensureErr != nil {
+		return nil, "", r.ensureErr
+	}
+	return r.MockRunner.EnsureTaskWorktrees(id, existing, branch)
+}
+
+func (r *stubRunner) ListContainers() ([]executor.ContainerInfo, error) { return r.containers, nil }
+
+func (r *stubRunner) ContainerCircuitAllow() bool { return !r.circuitOpen }
+
+// started counts the agents and commits that were started.
+func (r *stubRunner) started() int { return len(r.RunCalls()) + len(r.CommitCallsSnapshot()) }
+
+// api is a server without a network: a handler behind the real router, a store
+// that can be made to fail and a runner that starts nothing.
+type api struct {
+	h    *handler.Handler
+	mux  http.Handler
+	s    *store.Store // nil without a workspace
+	b    *brittleBackend
+	r    *stubRunner
+	env  string            // path of the settings file
+	user *authkit.Identity // signed-in caller, if any
+}
+
+// newAPI starts a server that has the given workspace folders open.
+func newAPI(t *testing.T, workspaces ...string) *api {
+	t.Helper()
+	fs, err := store.NewFilesystemBackend(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := &brittleBackend{FilesystemBackend: fs, savesLeft: -1}
+	s, err := storetest.NewStore(t, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := buildAPI(t, s, workspaces)
+	a.b = b
+	return a
+}
+
+// newAPIWithoutStore starts a server on which no workspace has been opened.
+// The folders are known to it all the same.
+func newAPIWithoutStore(t *testing.T, workspaces ...string) *api {
+	t.Helper()
+	return buildAPI(t, nil, workspaces)
+}
+
+func buildAPI(t *testing.T, s *store.Store, workspaces []string) *api {
+	t.Helper()
+	a := &api{s: s, r: newStubRunner(), env: filepath.Join(t.TempDir(), ".env")}
+	if err := os.WriteFile(a.env, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a.r.EnvFilePath = a.env
+	waitForHandlers(t)
+	a.h = handler.NewHandler(s, a.r, t.TempDir(), workspaces, nil)
+	a.mux = cli.BuildMux(a.h, metrics.NewRegistry(), cli.IndexViewData{}, fstest.MapFS{}, nil, false)
+	return a
+}
+
+// waitForHandlers makes the test wait, before its files are removed, for every
+// goroutine that a handler started for it.
+func waitForHandlers(t *testing.T) {
+	t.Helper()
+	before := handlerGoroutines()
+	t.Cleanup(func() {
+		waittest.For(t, 5*time.Second, func() bool {
+			for id := range handlerGoroutines() {
+				if _, old := before[id]; !old {
+					return false
+				}
+			}
+			return true
+		})
+	})
+}
+
+// handlerGoroutines returns the goroutines that run a method of the handler.
+func handlerGoroutines() map[string]struct{} {
+	buf := make([]byte, 1<<20)
+	for {
+		n := runtime.Stack(buf, true)
+		if n < len(buf) {
+			buf = buf[:n]
+			break
+		}
+		buf = make([]byte, 2*len(buf))
+	}
+	found := map[string]struct{}{}
+	for stack := range strings.SplitSeq(string(buf), "\n\n") {
+		if strings.Contains(stack, "internal/handler.(*Handler)") {
+			id, _, _ := strings.Cut(stack, " [")
+			found[id] = struct{}{}
+		}
+	}
+	return found
+}
+
+// do sends a request through the router.
+func (a *api) do(method, path, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	if a.user != nil {
+		req = req.WithContext(auth.WithIdentity(req.Context(), a.user))
+	}
+	rec := httptest.NewRecorder()
+	a.mux.ServeHTTP(rec, req)
+	return rec
+}
+
+// post, get and patch send a request for a task: suffix follows the task's path.
+func (a *api) post(id uuid.UUID, suffix, body string) *httptest.ResponseRecorder {
+	return a.do(http.MethodPost, taskPath(id)+suffix, body)
+}
+
+func (a *api) get(id uuid.UUID, suffix string) *httptest.ResponseRecorder {
+	return a.do(http.MethodGet, taskPath(id)+suffix, "")
+}
+
+func (a *api) patch(id uuid.UUID, body string) *httptest.ResponseRecorder {
+	return a.do(http.MethodPatch, taskPath(id), body)
+}
+
+func taskPath(id uuid.UUID) string { return "/api/tasks/" + id.String() }
+
+// seed creates a task and puts it into the given status. A non-empty session
+// is stored on it together with a result.
+func (a *api) seed(t *testing.T, status store.TaskStatus, session string) uuid.UUID {
+	t.Helper()
+	ctx := context.Background()
+	task, err := a.s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "add a parser", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if session != "" {
+		must(t, a.s.UpdateTaskResult(ctx, task.ID, "parser added", session, "end_turn", 1))
+	}
+	if status != store.TaskStatusBacklog {
+		must(t, a.s.ForceUpdateTaskStatus(ctx, task.ID, status))
+	}
+	return task.ID
+}
+
+// seedWith is seed for a task that has a worktree of repo at path.
+func (a *api) seedWith(t *testing.T, status store.TaskStatus, session, repo, path string) uuid.UUID {
+	t.Helper()
+	id := a.seed(t, status, session)
+	must(t, a.s.UpdateTaskWorktrees(context.Background(), id, map[string]string{repo: path}, "task/x"))
+	return id
+}
+
+// task reads a task that has to exist.
+func (a *api) task(t *testing.T, id uuid.UUID) *store.Task {
+	t.Helper()
+	task, err := a.s.GetTask(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return task
+}
+
+// hasEvent reports whether the task has an event of the type that contains text.
+func (a *api) hasEvent(t *testing.T, id uuid.UUID, typ store.EventType, text string) bool {
+	t.Helper()
+	events, err := a.s.GetEvents(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ev := range events {
+		if ev.EventType == typ && strings.Contains(string(ev.Data), text) {
+			return true
+		}
+	}
+	return false
+}
+
+// waitEvent waits for an event of the type that contains text.
+func (a *api) waitEvent(t *testing.T, id uuid.UUID, typ store.EventType, text string) {
+	t.Helper()
+	waittest.For(t, 5*time.Second, func() bool { return a.hasEvent(t, id, typ, text) })
+}
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// wantReply checks the status code and that the body contains text.
+func wantReply(t *testing.T, rec *httptest.ResponseRecorder, code int, text string) {
+	t.Helper()
+	if rec.Code != code || !strings.Contains(rec.Body.String(), text) {
+		t.Fatalf("answer = %d %q, want %d with %q", rec.Code, rec.Body, code, text)
+	}
+}
+
+// decode reads a JSON answer.
+func decode[T any](t *testing.T, rec *httptest.ResponseRecorder) T {
+	t.Helper()
+	var v T
+	if err := json.Unmarshal(rec.Body.Bytes(), &v, jsonopt.Read); err != nil {
+		t.Fatalf("answer %q: %v", rec.Body, err)
+	}
+	return v
+}
+
+// git runs a git command in dir and returns its trimmed output.
+func git(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// newRepo creates a git repository with one commit of file.txt on main.
+func newRepo(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	git(t, dir, "init", "-q", "-b", "main")
+	setIdentity(t, dir)
+	commitFile(t, dir, "file.txt", "initial\n")
+	return dir
+}
+
+func setIdentity(t *testing.T, dir string) {
+	t.Helper()
+	git(t, dir, "config", "user.email", "test@example.com")
+	git(t, dir, "config", "user.name", "Test")
+	git(t, dir, "config", "core.autocrlf", "false")
+}
+
+// commitFile writes a file and commits it.
+func commitFile(t *testing.T, dir, name, content string) {
+	t.Helper()
+	must(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600))
+	git(t, dir, "add", name)
+	git(t, dir, "commit", "-q", "-m", "write "+name)
+}
+
+// addWorktree adds a worktree of repo on a new branch and returns its path.
+func addWorktree(t *testing.T, repo, branch string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "wt")
+	git(t, repo, "worktree", "add", "-q", "-b", branch, path)
+	return path
+}
+
+// toJSON encodes a request body.
+func toJSON(t *testing.T, v any) string {
+	t.Helper()
+	out, err := json.Marshal(v, jsonopt.Write)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out)
+}

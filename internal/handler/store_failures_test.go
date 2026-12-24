@@ -1,12 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package handler_test
 
 import (
-	"context"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -20,12 +18,12 @@ import (
 // agent. The number of saves that still succeed selects which of the writes of
 // a request fails.
 func TestStoreFailure_TaskChangesAnswer500(t *testing.T) {
-	update, feedback, test := (*Handler).UpdateTask, (*Handler).SubmitFeedback, (*Handler).TestTask
+	const update, feedback, test = "", "/feedback", "/test"
 	cases := []struct {
 		name   string
 		status store.TaskStatus
 		saves  int
-		fn     taskMethod
+		path   string
 		body   string
 	}{
 		{"prompt", store.TaskStatusBacklog, 0, update, `{"prompt":"new"}`},
@@ -51,47 +49,41 @@ func TestStoreFailure_TaskChangesAnswer500(t *testing.T) {
 		{"feedback: status", store.TaskStatusWaiting, 5, feedback, `{"message":"go on"}`},
 		{"test: test run flag", store.TaskStatusWaiting, 0, test, ""},
 		{"test: status", store.TaskStatusWaiting, 1, test, ""},
-		{"complete without session", store.TaskStatusWaiting, 0, (*Handler).CompleteTask, ""},
+		{"complete without session", store.TaskStatusWaiting, 0, "/done", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			r := newStubRunner()
-			h, s, b := newStubHandler(t, r)
-			id := seedTaskIn(t, s, tc.status, "")
-			b.failSavesAfter(tc.saves)
-			wantReply(t, serve(onTask(tc.fn, h, id), http.MethodPost, "/", tc.body, ""), http.StatusInternalServerError, "disk full")
-			if calls := r.RunCalls(); len(calls) != 0 {
-				t.Errorf("an agent was started although the request failed: %v", calls)
+			a := newAPI(t)
+			id := a.seed(t, tc.status, "")
+			a.b.failSavesAfter(tc.saves)
+			method := http.MethodPost
+			if tc.path == update {
+				method = http.MethodPatch
+			}
+			wantReply(t, a.do(method, taskPath(id)+tc.path, tc.body), http.StatusInternalServerError, "disk full")
+			if n := a.r.started(); n != 0 {
+				t.Errorf("%d agents started although the request failed", n)
 			}
 		})
 	}
 }
 
 func TestStoreFailure_SessionTasksAnswer500(t *testing.T) {
-	cases := []struct {
-		name   string
-		status store.TaskStatus
-		fn     taskMethod
-	}{
-		{"resume", store.TaskStatusFailed, (*Handler).ResumeTask},
-		{"sync", store.TaskStatusFailed, (*Handler).SyncTask},
-		{"complete", store.TaskStatusWaiting, (*Handler).CompleteTask},
-	}
-	repo := setupRepo(t)
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			r := newStubRunner()
-			h, s, b := newStubHandler(t, r)
-			id := seedTaskIn(t, s, tc.status, "sess-1")
-			if err := s.UpdateTaskWorktrees(t.Context(), id, map[string]string{repo: repo}, "task/x"); err != nil {
-				t.Fatal(err)
-			}
-			b.failSavesAfter(0)
-			wantReply(t, serve(onTask(tc.fn, h, id), http.MethodPost, "/", "", ""), http.StatusInternalServerError, "disk full")
-			if n := len(r.RunCalls()) + len(r.CommitCallsSnapshot()); n != 0 {
+	repo := newRepo(t)
+	for path, status := range map[string]store.TaskStatus{
+		"/resume": store.TaskStatusFailed,
+		"/sync":   store.TaskStatusFailed,
+		"/done":   store.TaskStatusWaiting,
+	} {
+		t.Run(path, func(t *testing.T) {
+			a := newAPI(t)
+			id := a.seedWith(t, status, "sess-1", repo, repo)
+			a.b.failSavesAfter(0)
+			wantReply(t, a.post(id, path, ""), http.StatusInternalServerError, "disk full")
+			if n := a.r.started(); n != 0 {
 				t.Errorf("%d runs or commits started although the request failed", n)
 			}
-			if _, synced := r.syncedSessions.Load(id); synced {
+			if _, synced := a.r.syncedWith(id); synced {
 				t.Error("a sync started although the request failed")
 			}
 		})
@@ -101,58 +93,49 @@ func TestStoreFailure_SessionTasksAnswer500(t *testing.T) {
 // The review verdict is cleared after the task has been resumed. Failing to
 // clear it is logged and does not stop the resumed task.
 func TestStoreFailure_ResumeSurvivesStaleReviewVerdict(t *testing.T) {
-	r := newStubRunner()
-	h, s, b := newStubHandler(t, r)
-	id := seedTaskIn(t, s, store.TaskStatusFailed, "sess-1")
-	b.failSavesAfter(1)
-	wantReply(t, serve(idCall(h.ResumeTask, id), http.MethodPost, "/", "", ""), http.StatusOK, "resumed")
-	if got, _ := r.runSessions.Load(id); got != "sess-1" {
-		t.Errorf("resumed session = %v, want sess-1", got)
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusFailed, "sess-1")
+	a.b.failSavesAfter(1)
+	wantReply(t, a.post(id, "/resume", ""), http.StatusOK, "resumed")
+	if run, _ := a.r.run(id); run.session != "sess-1" {
+		t.Errorf("resumed session = %q, want sess-1", run.session)
 	}
 }
 
 func TestStoreFailure_CollectionEndpointsAnswer500(t *testing.T) {
-	routine := func(t *testing.T, s *store.Store) string {
+	routine := func(t *testing.T, a *api) uuid.UUID {
 		t.Helper()
-		task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{
+		task, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{
 			Prompt: "tidy", Kind: store.TaskKindRoutine, RoutineIntervalSeconds: 60, RoutineEnabled: true,
 		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return task.ID.String()
-	}
-	done := func(t *testing.T, s *store.Store) string {
-		t.Helper()
-		return seedTaskIn(t, s, store.TaskStatusDone, "").String()
+		must(t, err)
+		return task.ID
 	}
 	cases := []struct {
-		name  string
-		seed  func(*testing.T, *store.Store) string
-		saves int
-		fn    func(*Handler, http.ResponseWriter, *http.Request)
-		body  string
+		name               string
+		saves              int
+		method, path, body string
 	}{
-		{"create", nil, 0, (*Handler).CreateTask, `{"prompt":"x"}`},
-		{"batch create", nil, 0, (*Handler).BatchCreateTasks, `{"tasks":[{"prompt":"x"}]}`},
-		{"archive done", done, 0, (*Handler).ArchiveAllDone, ""},
-		{"create routine", nil, 0, (*Handler).CreateRoutine, `{"prompt":"x","interval_minutes":5}`},
-		{"routine interval", routine, 0, (*Handler).UpdateRoutineSchedule, `{"interval_minutes":5}`},
-		{"routine enabled", routine, 0, (*Handler).UpdateRoutineSchedule, `{"enabled":false}`},
-		{"sandbox test: create", nil, 0, (*Handler).TestSandbox, `{}`},
-		{"sandbox test: start", nil, 1, (*Handler).TestSandbox, `{}`},
-		{"sandbox test: mark", nil, 2, (*Handler).TestSandbox, `{}`},
+		{"create", 0, http.MethodPost, "/api/tasks", `{"prompt":"x"}`},
+		{"batch create", 0, http.MethodPost, "/api/tasks/batch", `{"tasks":[{"prompt":"x"}]}`},
+		{"archive done", 0, http.MethodPost, "/api/tasks/archive-done", ""},
+		{"create routine", 0, http.MethodPost, "/api/routines", `{"prompt":"x","interval_minutes":5}`},
+		{"routine interval", 0, http.MethodPatch, "/api/routines/ID/schedule", `{"interval_minutes":5}`},
+		{"routine enabled", 0, http.MethodPatch, "/api/routines/ID/schedule", `{"enabled":false}`},
+		{"sandbox test: create", 0, http.MethodPost, "/api/env/test", `{}`},
+		{"sandbox test: start", 1, http.MethodPost, "/api/env/test", `{}`},
+		{"sandbox test: mark", 2, http.MethodPost, "/api/env/test", `{}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			h, s, b := newStubHandler(t, newStubRunner())
-			id := ""
-			if tc.seed != nil {
-				id = tc.seed(t, s)
+			a := newAPI(t)
+			a.seed(t, store.TaskStatusDone, "")
+			path := tc.path
+			if tc.method == http.MethodPatch {
+				path = "/api/routines/" + routine(t, a).String() + "/schedule"
 			}
-			b.failSavesAfter(tc.saves)
-			fn := func(w http.ResponseWriter, r *http.Request) { tc.fn(h, w, r) }
-			wantReply(t, serve(fn, http.MethodPost, "/", tc.body, id), http.StatusInternalServerError, "disk full")
+			a.b.failSavesAfter(tc.saves)
+			wantReply(t, a.do(tc.method, path, tc.body), http.StatusInternalServerError, "disk full")
 		})
 	}
 }
@@ -160,59 +143,30 @@ func TestStoreFailure_CollectionEndpointsAnswer500(t *testing.T) {
 // Files of a task that exist but cannot be read are an error, unlike files that
 // were never written.
 func TestStoreFailure_UnreadableTaskFiles(t *testing.T) {
-	h, s, b := newStubHandler(t, newStubRunner())
-	id := seedTaskIn(t, s, store.TaskStatusDone, "")
-	b.failBlobReads()
-	call := func(fn func(http.ResponseWriter, *http.Request, uuid.UUID), target string) *httptest.ResponseRecorder {
-		return serve(idCall(fn, id), http.MethodGet, target, "", "")
-	}
-	wantReply(t, call(h.GetOversight, "/"), http.StatusInternalServerError, "failed to read oversight")
-	wantReply(t, call(h.GetOversight, "/?phase=test"), http.StatusInternalServerError, "failed to read test oversight")
-	wantReply(t, call(h.TaskCommits, "/"), http.StatusInternalServerError, "could not read task commit history")
-
-	wantReply(t, serve(h.ListSummaries, http.MethodGet, "/", "", ""), http.StatusInternalServerError, "list summary owners")
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusDone, "")
+	must(t, a.s.UpdateTaskTurns(t.Context(), id, 2))
+	a.b.failBlobReads()
+	wantReply(t, a.get(id, "/oversight"), http.StatusInternalServerError, "failed to read oversight")
+	wantReply(t, a.get(id, "/oversight?phase=test"), http.StatusInternalServerError, "failed to read test oversight")
+	wantReply(t, a.get(id, "/commits"), http.StatusInternalServerError, "could not read task commit history")
 
 	// A task whose oversight cannot be read is left out of the batch rather
 	// than being generated over the unreadable file.
-	if err := s.UpdateTaskTurns(t.Context(), id, 2); err != nil {
-		t.Fatal(err)
-	}
-	rec := serve(h.GenerateMissingOversight, http.MethodPost, "/", "", "")
-	wantReply(t, rec, http.StatusOK, `"queued":0`)
-}
+	wantReply(t, a.do(http.MethodPost, "/api/tasks/generate-oversight", ""), http.StatusOK, `"queued":0`)
 
-func TestStoreFailure_UnreadableTurnUsage(t *testing.T) {
-	h := newTestHandler(t)
-	id := seedTaskIn(t, h.store, store.TaskStatusDone, "")
-	// A directory in place of the log makes it unreadable on every system.
-	if err := os.MkdirAll(filepath.Join(h.store.DataDir(), id.String(), "turn-usage.jsonl"), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	rec := serve(idCall(h.GetTurnUsage, id), http.MethodGet, "/", "", "")
-	if rec.Code != http.StatusInternalServerError {
-		t.Errorf("status = %d, want 500 (body %s)", rec.Code, rec.Body)
-	}
-}
-
-// The index is rebuilt task by task, so a request the client gave up on stops
-// it and is reported.
-func TestStoreFailure_RebuildIndexStopsWithTheRequest(t *testing.T) {
-	h, s, _ := newStubHandler(t, newStubRunner())
-	seedTaskIn(t, s, store.TaskStatusBacklog, "")
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	rec := httptest.NewRecorder()
-	h.RebuildIndex(rec, httptest.NewRequest(http.MethodPost, "/", nil).WithContext(ctx))
-	wantReply(t, rec, http.StatusInternalServerError, "rebuild failed: context canceled")
+	// A directory in place of the usage log makes it unreadable on every system.
+	must(t, os.MkdirAll(filepath.Join(a.s.DataDir(), id.String(), "turn-usage.jsonl"), 0o750))
+	wantReply(t, a.get(id, "/turn-usage"), http.StatusInternalServerError, "")
 }
 
 // Event writes are best effort: the change itself succeeds.
 func TestStoreFailure_EventsAreBestEffort(t *testing.T) {
-	h, s, b := newStubHandler(t, newStubRunner())
-	id := seedTaskIn(t, s, store.TaskStatusDone, "")
-	b.failEvents()
-	wantReply(t, serve(idCall(h.UpdateTask, id), http.MethodPatch, "/", `{"archived":true}`, ""), http.StatusOK, `"archived":true`)
-	if hasEventText(t, s, id, store.EventTypeStateChange, "archived") {
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusDone, "")
+	a.b.failEvents()
+	wantReply(t, a.patch(id, `{"archived":true}`), http.StatusOK, `"archived":true`)
+	if a.hasEvent(t, id, store.EventTypeStateChange, "archived") {
 		t.Error("an event is listed although it was not written")
 	}
 }

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package handler_test
 
 import (
 	"net/http"
@@ -13,114 +13,97 @@ import (
 // Before a workspace is chosen there is no store. Every endpoint that reads or
 // changes tasks says so with 503 instead of failing in its own way.
 func TestNoWorkspace_TaskEndpointsAnswer503(t *testing.T) {
-	r := newStubRunner()
-	h := NewHandler(nil, r, t.TempDir(), nil, nil)
-	id := uuid.New()
-
-	cases := []struct {
-		name   string
-		fn     http.HandlerFunc
-		target string
-		body   string
-	}{
-		{"search", h.SearchTasks, "/?q=parser", ""},
-		{"summaries", h.ListSummaries, "/", ""},
-		{"list", h.ListTasks, "/", ""},
-		{"create", h.CreateTask, "/", `{"prompt":"x"}`},
-		{"batch create", h.BatchCreateTasks, "/", `{"tasks":[{"prompt":"x"}]}`},
-		{"update", idCall(h.UpdateTask, id), "/", `{"position":1}`},
-		{"delete", idCall(h.DeleteTask, id), "/", ""},
-		{"list deleted", h.ListDeletedTasks, "/", ""},
-		{"feedback", idCall(h.SubmitFeedback, id), "/", `{"message":"x"}`},
-		{"complete", idCall(h.CompleteTask, id), "/", ""},
-		{"resume", idCall(h.ResumeTask, id), "/", ""},
-		{"archive done", h.ArchiveAllDone, "/", ""},
-		{"test", idCall(h.TestTask, id), "/", ""},
-		{"review", idCall(h.ReviewTask, id), "/", ""},
-		{"review transcript", idCall(h.ReviewTranscript, id), "/", ""},
-		{"sync", idCall(h.SyncTask, id), "/", ""},
-		{"pull request status", idCall(h.TaskPRStatus, id), "/", ""},
-		{"diff", idCall(h.TaskDiff, id), "/", ""},
-		{"commits", idCall(h.TaskCommits, id), "/", ""},
-		{"trace", idCall(h.TaskTrace, id), "/", ""},
-		{"spans", idCall(h.GetTaskSpans, id), "/", ""},
-		{"events", idCall(h.GetEvents, id), "/", ""},
-		{"turn usage", idCall(h.GetTurnUsage, id), "/", ""},
-		{"output", func(w http.ResponseWriter, r *http.Request) { h.ServeOutput(w, r, id, "turn-0001.json") }, "/", ""},
-		{"oversight", idCall(h.GetOversight, id), "/", ""},
-		{"generate oversight", h.GenerateMissingOversight, "/", ""},
-		{"generate titles", h.GenerateMissingTitles, "/", ""},
-		{"task board", idCall(h.TaskBoardManifest, id), "/", ""},
-		{"span statistics", h.GetSpanStats, "/", ""},
-		{"health", h.Health, "/", ""},
-		{"runtime", h.GetRuntimeStatus, "/", ""},
-		{"usage", h.GetUsageStats, "/", ""},
-		{"statistics", h.GetStats, "/", ""},
-		{"rebuild index", h.RebuildIndex, "/", ""},
-		{"graph", h.GetGraph, "/", ""},
-		{"sandbox test", h.TestSandbox, "/", `{}`},
-		{"routines", h.ListRoutines, "/", ""},
-		{"create routine", h.CreateRoutine, "/", `{"prompt":"x","interval_minutes":5}`},
-		{"change routine", h.UpdateRoutineSchedule, "/", `{"enabled":true}`},
-		{"trigger routine", h.TriggerRoutine, "/", ""},
+	a := newAPIWithoutStore(t)
+	task := taskPath(uuid.New())
+	routine := "/api/routines/" + uuid.NewString()
+	cases := []struct{ method, path, body string }{
+		{http.MethodGet, "/api/tasks", ""},
+		{http.MethodPost, "/api/tasks", `{"prompt":"x"}`},
+		{http.MethodPost, "/api/tasks/batch", `{"tasks":[{"prompt":"x"}]}`},
+		{http.MethodPost, "/api/tasks/generate-titles", ""},
+		{http.MethodPost, "/api/tasks/generate-oversight", ""},
+		{http.MethodGet, "/api/tasks/search?q=parser", ""},
+		{http.MethodPost, "/api/tasks/archive-done", ""},
+		{http.MethodGet, "/api/tasks/deleted", ""},
+		{http.MethodPatch, task, `{"position":1}`},
+		{http.MethodDelete, task, ""},
+		{http.MethodGet, task + "/events", ""},
+		{http.MethodPost, task + "/feedback", `{"message":"x"}`},
+		{http.MethodPost, task + "/done", ""},
+		{http.MethodPost, task + "/resume", ""},
+		{http.MethodPost, task + "/sync", ""},
+		{http.MethodPost, task + "/test", ""},
+		{http.MethodPost, task + "/review", ""},
+		{http.MethodGet, task + "/review/transcript", ""},
+		{http.MethodGet, task + "/trace", ""},
+		{http.MethodGet, task + "/commits", ""},
+		{http.MethodGet, task + "/diff", ""},
+		{http.MethodGet, task + "/pr", ""},
+		{http.MethodGet, task + "/turn-usage", ""},
+		{http.MethodGet, task + "/spans", ""},
+		{http.MethodGet, task + "/oversight", ""},
+		{http.MethodGet, "/api/debug/health", ""},
+		{http.MethodGet, "/api/debug/spans", ""},
+		{http.MethodGet, "/api/debug/runtime", ""},
+		{http.MethodGet, "/api/usage", ""},
+		{http.MethodGet, "/api/stats", ""},
+		{http.MethodGet, "/api/graph", ""},
+		{http.MethodPost, "/api/env/test", `{}`},
+		{http.MethodGet, "/api/routines", ""},
+		{http.MethodPost, "/api/routines", `{"prompt":"x","interval_minutes":5}`},
+		{http.MethodPatch, routine + "/schedule", `{"enabled":true}`},
+		{http.MethodPost, routine + "/trigger", ""},
 	}
 	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			rec := serve(tc.fn, http.MethodPost, tc.target, tc.body, id.String())
-			wantReply(t, rec, http.StatusServiceUnavailable, "no workspaces configured")
+		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
+			wantReply(t, a.do(tc.method, tc.path, tc.body), http.StatusServiceUnavailable, "no workspaces configured")
 		})
 	}
-	if calls := r.RunCalls(); len(calls) != 0 {
-		t.Errorf("runs started without a store: %v", calls)
+	if n := a.r.started(); n != 0 {
+		t.Errorf("%d agents started without a store", n)
 	}
 }
 
 // Changing the local git state is refused as well: without a store it is
 // unknown whether a task still depends on it.
 func TestNoWorkspace_GitMutationsAreRefused(t *testing.T) {
-	repo := setupRepo(t)
-	h := NewHandler(nil, newStubRunner(), t.TempDir(), []string{repo}, nil)
-	for name, fn := range map[string]http.HandlerFunc{
-		"sync": h.GitSyncWorkspace, "rebase": h.GitRebaseOnMain,
-		"checkout": h.GitCheckout, "create branch": h.GitCreateBranch,
-	} {
-		t.Run(name, func(t *testing.T) {
-			body := jsonObj("workspace", repo)
-			if name == "checkout" || name == "create branch" {
-				body = jsonObj("workspace", repo, "branch", "topic")
+	repo := newRepo(t)
+	a := newAPIWithoutStore(t, repo)
+	for _, path := range []string{"sync", "rebase-on-main", "checkout", "create-branch"} {
+		t.Run(path, func(t *testing.T) {
+			body := map[string]string{"workspace": repo}
+			if path == "checkout" || path == "create-branch" {
+				body["branch"] = "topic"
 			}
-			wantReply(t, serve(fn, http.MethodPost, "/", body, ""), http.StatusServiceUnavailable, "no workspaces configured")
+			wantReply(t, a.do(http.MethodPost, "/api/git/"+path, toJSON(t, body)), http.StatusServiceUnavailable, "no workspaces configured")
 		})
 	}
-	if got := gitRun(t, repo, "branch", "--show-current"); got != "main" {
+	if got := git(t, repo, "branch", "--show-current"); got != "main" {
 		t.Errorf("current branch = %q, want main", got)
 	}
 }
 
-// The watchers run on a timer from the moment the server starts, so they must
-// tolerate a missing store.
-func TestNoWorkspace_WatchersDoNothing(t *testing.T) {
-	r := newStubRunner()
-	h := NewHandler(nil, r, t.TempDir(), nil, nil)
-	h.autoimplement.Store(true)
-	h.autotest.Store(true)
-	h.autosubmit.Store(true)
-	h.autosync.Store(true)
-	h.reviewEnabled.Store(true)
-
-	ctx := t.Context()
-	h.tryAutoPromote(ctx)
-	h.tryAutoTest(ctx)
-	h.tryAutoSubmit(ctx)
-	h.tryAutoReview(ctx)
-	h.checkAndSyncWaitingTasks(ctx)
-
-	if calls := r.RunCalls(); len(calls) != 0 {
-		t.Errorf("runs started without a store: %v", calls)
+// Automation can be switched on before a workspace is open. It finds nothing to
+// do and stays healthy.
+func TestNoWorkspace_AutomationStaysHealthy(t *testing.T) {
+	a := newAPIWithoutStore(t)
+	rec := a.do(http.MethodPut, "/api/config", `{"autoimplement":true,"autotest":true,"autosubmit":true,"autosync":true,"review":true}`)
+	wantReply(t, rec, http.StatusOK, `"autoimplement":true`)
+	health := decode[struct {
+		Watchers []struct {
+			Name    string `json:"name"`
+			Healthy bool   `json:"healthy"`
+		} `json:"watcher_health"`
+	}](t, a.do(http.MethodGet, "/api/config", ""))
+	if len(health.Watchers) == 0 {
+		t.Fatal("the configuration lists no watchers")
 	}
-	for name, b := range h.breakers {
-		if b.isOpen() {
-			t.Errorf("%s stopped itself because no workspace was open", name)
+	for _, w := range health.Watchers {
+		if !w.Healthy {
+			t.Errorf("%s stopped itself because no workspace was open", w.Name)
 		}
+	}
+	if n := a.r.started(); n != 0 {
+		t.Errorf("%d agents started without a store", n)
 	}
 }

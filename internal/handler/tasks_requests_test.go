@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package handler_test
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -21,20 +20,16 @@ import (
 
 // A page size outside 1 to 200 is moved to the nearest allowed size.
 func TestTaskRequest_ArchivedPageSizeIsClamped(t *testing.T) {
-	h, s, _ := newStubHandler(t, newStubRunner())
+	a := newAPI(t)
 	for range 201 {
-		task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "old"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := s.SetTaskArchived(t.Context(), task.ID, true); err != nil {
-			t.Fatal(err)
-		}
+		task, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "old"})
+		must(t, err)
+		must(t, a.s.SetTaskArchived(t.Context(), task.ID, true))
 	}
 	for size, want := range map[string]int{"-5": 1, "0": 1, "7": 7, "5000": 200} {
-		rec := serve(h.ListTasks, http.MethodGet, "/?include_archived=true&archived_page_size="+size, "", "")
+		rec := a.do(http.MethodGet, "/api/tasks?include_archived=true&archived_page_size="+size, "")
 		wantReply(t, rec, http.StatusOK, `"total_archived":201`)
-		page := decodeReply[struct {
+		page := decode[struct {
 			Tasks         []store.Task `json:"tasks"`
 			HasMoreBefore bool         `json:"has_more_before"`
 		}](t, rec)
@@ -45,7 +40,7 @@ func TestTaskRequest_ArchivedPageSizeIsClamped(t *testing.T) {
 }
 
 func TestTaskRequest_BatchRefusals(t *testing.T) {
-	h, s, _ := newStubHandler(t, newStubRunner())
+	a := newAPI(t)
 	many := `{"tasks":[` + strings.TrimSuffix(strings.Repeat(`{"prompt":"x"},`, 51), ",") + `]}`
 	cases := []struct {
 		name, body string
@@ -68,10 +63,10 @@ func TestTaskRequest_BatchRefusals(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			wantReply(t, serve(h.BatchCreateTasks, http.MethodPost, "/", tc.body, ""), tc.code, tc.text)
+			wantReply(t, a.do(http.MethodPost, "/api/tasks/batch", tc.body), tc.code, tc.text)
 		})
 	}
-	if tasks, _ := s.ListTasks(t.Context(), true); len(tasks) != 0 {
+	if tasks, _ := a.s.ListTasks(t.Context(), true); len(tasks) != 0 {
 		t.Errorf("refused batches left %d tasks behind", len(tasks))
 	}
 }
@@ -79,20 +74,17 @@ func TestTaskRequest_BatchRefusals(t *testing.T) {
 // Tasks of a batch belong to the signed-in caller, and may depend on tasks that
 // have dependencies of their own.
 func TestTaskRequest_BatchRecordsOwnerAndOuterDependencies(t *testing.T) {
-	h, s, _ := newStubHandler(t, newStubRunner())
-	first := seedTaskIn(t, s, store.TaskStatusBacklog, "")
-	second, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{
+	a := newAPI(t)
+	first := a.seed(t, store.TaskStatusBacklog, "")
+	second, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{
 		Prompt: "after first", DependsOn: []string{first.String()},
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	must(t, err)
 	body := `{"tasks":[{"prompt":"last","depends_on_refs":["` + second.ID.String() + `"]}]}`
-	req := withIdentity(httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body)), &authkit.Identity{Sub: "user-1", OrgID: "org-1"})
-	rec := httptest.NewRecorder()
-	h.BatchCreateTasks(rec, req)
+	a.user = &authkit.Identity{Sub: "user-1", OrgID: "org-1"}
+	rec := a.do(http.MethodPost, "/api/tasks/batch", body)
 	wantReply(t, rec, http.StatusCreated, "")
-	got := decodeReply[struct {
+	got := decode[struct {
 		Tasks []store.Task `json:"tasks"`
 	}](t, rec).Tasks
 	if len(got) != 1 || got[0].CreatedBy != "user-1" || got[0].OrgID != "org-1" {
@@ -104,29 +96,29 @@ func TestTaskRequest_BatchRecordsOwnerAndOuterDependencies(t *testing.T) {
 }
 
 func TestTaskRequest_InvalidFieldsAreRefused(t *testing.T) {
-	h, s, _ := newStubHandler(t, newStubRunner())
-	id := seedTaskIn(t, s, store.TaskStatusBacklog, "")
-	wantReply(t, serve(h.CreateTask, http.MethodPost, "/", `{"prompt":"x","custom_pass_patterns":["("]}`, ""),
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusBacklog, "")
+	wantReply(t, a.do(http.MethodPost, "/api/tasks", `{"prompt":"x","custom_pass_patterns":["("]}`),
 		http.StatusBadRequest, "invalid custom_pass_pattern")
-	wantReply(t, serve(idCall(h.UpdateTask, id), http.MethodPatch, "/", `{"scheduled_at":"tomorrow"}`, ""),
+	wantReply(t, a.patch(id, `{"scheduled_at":"tomorrow"}`),
 		http.StatusBadRequest, "invalid scheduled_at")
-	wantReply(t, serve(idCall(h.UpdateTask, id), http.MethodPatch, "/", `{"deleted":true}`, ""),
+	wantReply(t, a.patch(id, `{"deleted":true}`),
 		http.StatusBadRequest, "soft-delete uses DELETE")
-	wantReply(t, serve(idCall(h.DeleteTask, id), http.MethodDelete, "/", `{"reason":`, ""),
+	wantReply(t, a.do(http.MethodDelete, taskPath(id), `{"reason":`),
 		http.StatusBadRequest, "invalid JSON")
-	if got := mustTask(t, s, id); got.ScheduledAt != nil {
+	if got := a.task(t, id); got.ScheduledAt != nil {
 		t.Errorf("scheduled_at = %v, want none", got.ScheduledAt)
 	}
 }
 
 // Fields that are not part of a change keep their value.
 func TestTaskRequest_PartialEditKeepsTheRest(t *testing.T) {
-	h, s, _ := newStubHandler(t, newStubRunner())
-	id := seedTaskIn(t, s, store.TaskStatusBacklog, "")
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusBacklog, "")
 	patch := func(body string) *store.Task {
 		t.Helper()
-		wantReply(t, serve(idCall(h.UpdateTask, id), http.MethodPatch, "/", body, ""), http.StatusOK, id.String())
-		return mustTask(t, s, id)
+		wantReply(t, a.patch(id, body), http.StatusOK, id.String())
+		return a.task(t, id)
 	}
 	patch(`{"custom_pass_patterns":["ok$"]}`)
 	got := patch(`{"custom_fail_patterns":["bad$"]}`)
@@ -154,19 +146,16 @@ func TestTaskRequest_RetryAndStart(t *testing.T) {
 		{"fresh start", `{"status":"backlog","fresh_start":true}`, "", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			r := newStubRunner()
-			h, s, _ := newStubHandler(t, r)
-			id := seedTaskIn(t, s, store.TaskStatusFailed, "sess-1")
-			if err := s.UpdateTaskWorktrees(t.Context(), id, map[string]string{"/repo": "/wt"}, "task/x"); err != nil {
-				t.Fatal(err)
-			}
-			wantReply(t, serve(idCall(h.UpdateTask, id), http.MethodPatch, "/", tc.retry, ""), http.StatusOK, `"status":"backlog"`)
-			if n := len(r.CleanupWorktreesCalls); n != tc.cleanups {
+			a := newAPI(t)
+			id := a.seed(t, store.TaskStatusFailed, "sess-1")
+			must(t, a.s.UpdateTaskWorktrees(t.Context(), id, map[string]string{"/repo": "/wt"}, "task/x"))
+			wantReply(t, a.patch(id, tc.retry), http.StatusOK, `"status":"backlog"`)
+			if n := len(a.r.CleanupWorktreesCalls); n != tc.cleanups {
 				t.Errorf("worktree cleanups = %d, want %d", n, tc.cleanups)
 			}
-			wantReply(t, serve(idCall(h.UpdateTask, id), http.MethodPatch, "/", `{"status":"in_progress"}`, ""), http.StatusOK, `"status":"in_progress"`)
-			if got, _ := r.runSessions.Load(id); got != tc.session {
-				t.Errorf("started with session %q, want %q", got, tc.session)
+			wantReply(t, a.patch(id, `{"status":"in_progress"}`), http.StatusOK, `"status":"in_progress"`)
+			if run, _ := a.r.run(id); run.session != tc.session {
+				t.Errorf("started with session %q, want %q", run.session, tc.session)
 			}
 		})
 	}
@@ -174,10 +163,10 @@ func TestTaskRequest_RetryAndStart(t *testing.T) {
 
 // Moving a running task by hand records who moved it.
 func TestTaskRequest_StatusChangeIsRecorded(t *testing.T) {
-	h, s, _ := newStubHandler(t, newStubRunner())
-	id := seedTaskIn(t, s, store.TaskStatusInProgress, "")
-	wantReply(t, serve(idCall(h.UpdateTask, id), http.MethodPatch, "/", `{"status":"waiting"}`, ""), http.StatusOK, `"status":"waiting"`)
-	if !hasEventText(t, s, id, store.EventTypeStateChange, `"to":"waiting"`) {
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusInProgress, "")
+	wantReply(t, a.patch(id, `{"status":"waiting"}`), http.StatusOK, `"status":"waiting"`)
+	if !a.hasEvent(t, id, store.EventTypeStateChange, `"to":"waiting"`) {
 		t.Error("no state change event for the move to waiting")
 	}
 }
@@ -185,99 +174,58 @@ func TestTaskRequest_StatusChangeIsRecorded(t *testing.T) {
 // A test run does not count against the limit for ordinary tasks, so it starts
 // even when no slot is free.
 func TestTaskRequest_TestRunStartsWithoutAFreeSlot(t *testing.T) {
-	r := newStubRunner()
-	h, s, _ := newStubHandler(t, r)
-	seedTaskIn(t, s, store.TaskStatusInProgress, "")
-	id := seedTaskIn(t, s, store.TaskStatusBacklog, "sess-1")
+	a := newAPI(t)
+	a.seed(t, store.TaskStatusInProgress, "")
+	id := a.seed(t, store.TaskStatusBacklog, "sess-1")
 
 	start := func() *httptest.ResponseRecorder {
-		return serve(idCall(h.UpdateTask, id), http.MethodPatch, "/", `{"status":"in_progress"}`, "")
+		return a.patch(id, `{"status":"in_progress"}`)
 	}
 	wantReply(t, start(), http.StatusConflict, "max concurrent tasks (1) reached")
-	if err := s.UpdateTaskTestRun(t.Context(), id, true, ""); err != nil {
-		t.Fatal(err)
-	}
+	must(t, a.s.UpdateTaskTestRun(t.Context(), id, true, ""))
 	wantReply(t, start(), http.StatusOK, `"status":"in_progress"`)
-	if got, _ := r.runSessions.Load(id); got != "sess-1" {
-		t.Errorf("started with session %v, want sess-1", got)
+	if run, _ := a.r.run(id); run.session != "sess-1" {
+		t.Errorf("started with session %q, want sess-1", run.session)
 	}
 }
 
 // Deleting or cancelling a task removes its worktrees.
 func TestTaskRequest_RemovalCleansWorktrees(t *testing.T) {
-	for name, remove := range map[string]func(*Handler, uuid.UUID) *httptest.ResponseRecorder{
-		"delete": func(h *Handler, id uuid.UUID) *httptest.ResponseRecorder {
-			return serve(idCall(h.DeleteTask, id), http.MethodDelete, "/", "", "")
+	for name, remove := range map[string]func(*api, uuid.UUID) *httptest.ResponseRecorder{
+		"delete": func(a *api, id uuid.UUID) *httptest.ResponseRecorder {
+			return a.do(http.MethodDelete, taskPath(id), "")
 		},
-		"cancel": func(h *Handler, id uuid.UUID) *httptest.ResponseRecorder {
-			return serve(idCall(h.UpdateTask, id), http.MethodPatch, "/", `{"status":"cancelled"}`, "")
+		"cancel": func(a *api, id uuid.UUID) *httptest.ResponseRecorder {
+			return a.patch(id, `{"status":"cancelled"}`)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			r := newStubRunner()
-			h, s, _ := newStubHandler(t, r)
-			id := seedTaskIn(t, s, store.TaskStatusWaiting, "")
-			if err := s.UpdateTaskWorktrees(t.Context(), id, map[string]string{"/repo": "/wt"}, "task/x"); err != nil {
-				t.Fatal(err)
-			}
-			if rec := remove(h, id); rec.Code/100 != 2 {
+			a := newAPI(t)
+			id := a.seed(t, store.TaskStatusWaiting, "")
+			must(t, a.s.UpdateTaskWorktrees(t.Context(), id, map[string]string{"/repo": "/wt"}, "task/x"))
+			if rec := remove(a, id); rec.Code/100 != 2 {
 				t.Fatalf("status = %d (body %s)", rec.Code, rec.Body)
 			}
-			if !slices.Equal(r.CleanupWorktreesCalls, []uuid.UUID{id}) {
-				t.Errorf("cleaned worktrees of %v, want %s", r.CleanupWorktreesCalls, id)
+			if !slices.Equal(a.r.CleanupWorktreesCalls, []uuid.UUID{id}) {
+				t.Errorf("cleaned worktrees of %v, want %s", a.r.CleanupWorktreesCalls, id)
 			}
 		})
 	}
 }
 
-func TestTaskRequest_RestoreWithoutWorkspace(t *testing.T) {
-	h := NewHandler(nil, newStubRunner(), t.TempDir(), nil, nil)
-	if err := h.applyRestore(context.Background(), uuid.New()); err == nil || err.Error() != "no workspaces configured" {
-		t.Errorf("error = %v, want no workspaces configured", err)
-	}
-}
-
-func TestTaskRequest_EventFiltersAndOutputs(t *testing.T) {
-	h, s, b := newStubHandler(t, newStubRunner())
-	id := seedTaskIn(t, s, store.TaskStatusBacklog, "")
+func TestTaskRequest_EventFilters(t *testing.T) {
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusBacklog, "")
 	for _, typ := range []store.EventType{store.EventTypeSystem, store.EventTypeError} {
-		if err := s.InsertEvent(t.Context(), id, typ, map[string]string{"x": "y"}); err != nil {
-			t.Fatal(err)
-		}
+		must(t, a.s.InsertEvent(t.Context(), id, typ, map[string]string{"x": "y"}))
 	}
 	// Empty entries in the filter are ignored; a filter of only empty entries
 	// is no filter.
 	for query, want := range map[string]int{"types=,system,": 1, "types=system,error": 2, "types=,": 2, "types=output": 0} {
-		rec := serve(idCall(h.GetEvents, id), http.MethodGet, "/?"+query, "", "")
+		rec := a.get(id, "/events?"+query)
 		wantReply(t, rec, http.StatusOK, `"events":[`)
-		if got := decodeReply[eventsPageResponse](t, rec); len(got.Events) != want {
+		if got := decode[store.EventsPage](t, rec); len(got.Events) != want {
 			t.Errorf("%s: %d events, want %d", query, len(got.Events), want)
-		}
-	}
-
-	// Output that was cut on the server is marked, and anything but JSON is
-	// served as text.
-	outputs := map[string]string{
-		"turn-0001.json":       `{"result":"ok"}`,
-		"turn-0002.json":       `{"type":"system","subtype":"truncation_notice","truncation_notice":true}`,
-		"turn-0001.stderr.txt": "warning",
-	}
-	for name, content := range outputs {
-		if err := b.SaveBlob(id, "outputs/"+name, []byte(content)); err != nil {
-			t.Fatal(err)
-		}
-		rec := httptest.NewRecorder()
-		h.ServeOutput(rec, httptest.NewRequest(http.MethodGet, "/", nil), id, name)
-		wantReply(t, rec, http.StatusOK, content)
-		wantType := "application/json"
-		if strings.HasSuffix(name, ".txt") {
-			wantType = "text/plain; charset=utf-8"
-		}
-		if got := rec.Header().Get("Content-Type"); got != wantType {
-			t.Errorf("%s: content type %q, want %q", name, got, wantType)
-		}
-		if got := rec.Header().Get("X-Wallfacer-Truncated") == "true"; got != (name == "turn-0002.json") {
-			t.Errorf("%s: marked as truncated = %v", name, got)
 		}
 	}
 }
