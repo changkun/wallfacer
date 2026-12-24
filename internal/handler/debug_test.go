@@ -439,7 +439,7 @@ func TestGetSpanStats_ThroughputWithDoneAndFailed(t *testing.T) {
 		t.Errorf("expected 30 DailyCompletions, got %d", len(tp.DailyCompletions))
 	}
 	// Today's completions should reflect the 2 done tasks.
-	today := time.Now().UTC().Format("2006-01-02")
+	today := time.Now().Format("2006-01-02")
 	var todayCount int
 	for _, dc := range tp.DailyCompletions {
 		if dc.Date == today {

@@ -94,6 +94,8 @@ Open **Analytics** from the sidebar (or navigate to `/analytics`). The page has 
 
 ![Analytics page with cost tiles, daily spend chart, and per-activity tables](images/analytics.png)
 
+A cost belongs to the day of the turn that spent it, in the time zone of the machine Wallfacer runs on, and a period of seven days is today and the six days before. What the workspace's chats spent is part of the totals. The rows of a table add up to its total; what no activity, folder, or status accounts for is a row of its own, *unattributed*. A task that works in several folders is counted once, under the first of them.
+
 ### Usage
 
 Token and cost accounting over a selectable period (last 7, 30, or 90 days, or all time): total cost and task count, plus **By Status** and **By Sub-Agent** tables. Sub-agents cover implementation, test, refinement, title generation, oversight, testing oversight, and agent sessions.
@@ -102,7 +104,7 @@ Token and cost accounting over a selectable period (last 7, 30, or 90 days, or a
 
 The cost dashboard: summary tiles for total cost, input, output, and cache tokens; a daily spend chart over the last 30 days; tables by status, by activity, and by workspace; agent-session usage with a trend sparkline; and the top 10 tasks by cost, each clickable to open the task.
 
-Numbers for completed tasks come from immutable task summaries: snapshots written exactly once when a task reaches done, covering final cost, per-activity usage, duration, and turn count. The summaries are also served directly for external dashboards:
+Summaries of completed tasks, written once when a task reaches done with its final cost, per-activity usage, duration, and turn count, are served for external dashboards:
 
 ```
 GET /api/tasks/summaries

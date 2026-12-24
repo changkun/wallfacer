@@ -68,6 +68,17 @@ type TurnUsageRecord struct {
 	SubAgent             SandboxActivity `json:"sub_agent,omitempty"`
 }
 
+// Usage returns what the turn spent.
+func (r TurnUsageRecord) Usage() TaskUsage {
+	return TaskUsage{
+		InputTokens:          r.InputTokens,
+		OutputTokens:         r.OutputTokens,
+		CacheReadInputTokens: r.CacheReadInputTokens,
+		CacheCreationTokens:  r.CacheCreationTokens,
+		CostUSD:              r.CostUSD,
+	}
+}
+
 // RefinementMessage is a single turn in a refinement chat session.
 // Kept for backward compatibility with older chat-based refinement sessions.
 type RefinementMessage struct {

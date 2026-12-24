@@ -1367,6 +1367,14 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 		if uErr := s.AccumulateSubAgentUsage(ctx, t.ID, store.SandboxActivityReview, usage); uErr != nil {
 			logger.Handler.Warn("review: accumulate usage", "task", t.ID, "error", uErr)
 		}
+		if uErr := s.AppendTurnUsage(t.ID, store.TurnUsageRecord{
+			Turn: t.Turns, Timestamp: time.Now().UTC(), SubAgent: store.SandboxActivityReview,
+			InputTokens: usage.InputTokens, OutputTokens: usage.OutputTokens,
+			CacheReadInputTokens: usage.CacheReadInputTokens, CacheCreationTokens: usage.CacheCreationTokens,
+			CostUSD: usage.CostUSD,
+		}); uErr != nil {
+			logger.Handler.Warn("review: record when it was spent", "task", t.ID, "error", uErr)
+		}
 	}
 
 	if result.Stopped != "" && result.Unresolved == 0 {
