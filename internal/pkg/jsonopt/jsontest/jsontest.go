@@ -33,7 +33,7 @@ import (
 // listed type must have a line and every line must name a listed type, so a
 // type added to the package without a record is reported, and so is a record
 // left behind by a removed type.
-func RoundTrip(t *testing.T, file string, types ...any) {
+func RoundTrip(t testing.TB, file string, types ...any) {
 	t.Helper()
 	data, err := os.ReadFile(file)
 	if err != nil {
