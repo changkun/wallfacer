@@ -47,6 +47,12 @@ body {
   font: var(--fs-base) / 1.5 var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--font-mono);
+}
 /* Color and decoration are inherited by default: a link looks like a link
  * because it opted in (.link), never because an author forgot a class. */
 a {
