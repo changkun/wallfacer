@@ -62,6 +62,7 @@ func TestContractRoutes_AllRegisteredInMux(t *testing.T) {
 			path := route.Pattern
 			path = strings.ReplaceAll(path, "{id}", dummyID)
 			path = strings.ReplaceAll(path, "{filename}", dummyFile)
+			path = strings.ReplaceAll(path, "{path...}", "a/b.html")
 
 			req := httptest.NewRequest(route.Method, path, nil)
 			_, matchedPattern := mux.Handler(req)

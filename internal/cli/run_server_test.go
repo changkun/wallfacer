@@ -370,6 +370,42 @@ func TestCommand_RunDocsSearchInAnyText(t *testing.T) {
 	}
 }
 
+// TestCommand_RunOpensFilesInTheBrowser opens what the console shows in a
+// frame, an image or a download, which carry the key in the address, and the
+// transcript of a task, which the console reads with the key in a header.
+func TestCommand_RunOpensFilesInTheBrowser(t *testing.T) {
+	ownSignIn(t)
+	dir, folder := t.TempDir(), t.TempDir()
+	writeSpecFile(t, filepath.Join(folder, "artifacts", "deck.html"), "<h1>Deck</h1>")
+	s := startRun(t, dir, fstest.MapFS{"docs/guide/images/board.png": {Data: []byte("a picture")}})
+	s.openWorkspace(t, folder)
+	resp, body := s.do(t, http.MethodPost, "/api/tasks", `{"prompt":"p","timeout":5}`)
+	var task struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal([]byte(body), &task, jsonopt.Read); err != nil || task.ID == "" {
+		t.Fatalf("create a task: %d %s", resp.StatusCode, body)
+	}
+	logs := "/api/tasks/" + task.ID + "/logs"
+	if resp, body := s.do(t, http.MethodGet, logs, ""); resp.StatusCode/100 != 2 {
+		t.Errorf("transcript with the key in the header: %d %s", resp.StatusCode, body)
+	}
+
+	key, browser := url.QueryEscape(s.key), &liveServer{URL: s.URL}
+	for path, want := range map[string]string{
+		"/artifact/deck.html":                    "<h1>Deck</h1>",
+		"/api/docs-asset/guide/images/board.png": "a picture",
+		logs:                                     "",
+	} {
+		if resp, _ := browser.do(t, http.MethodGet, path, ""); resp.StatusCode != http.StatusUnauthorized {
+			t.Errorf("GET %s without the key: %d, want 401", path, resp.StatusCode)
+		}
+		if resp, body := browser.do(t, http.MethodGet, path+"?token="+key, ""); resp.StatusCode/100 != 2 || !strings.Contains(body, want) {
+			t.Errorf("GET %s with the key in the address: %d %q, want %q", path, resp.StatusCode, body, want)
+		}
+	}
+}
+
 // TestCommand_RunGitHubConnection holds that the board asks the sign-in
 // service for the GitHub connection with the user's own sign-in, and never
 // shows the credential it gets.

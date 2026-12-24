@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 135,
+  "route_count": 138,
   "routes": [
     {
       "method": "GET",
@@ -299,7 +299,7 @@
       "tags": [
         "specs"
       ],
-      "stream": true
+      "key_in_url": true
     },
     {
       "method": "GET",
@@ -364,7 +364,7 @@
       "tags": [
         "spec-comments"
       ],
-      "stream": true
+      "key_in_url": true
     },
     {
       "method": "GET",
@@ -386,13 +386,42 @@
     },
     {
       "method": "GET",
+      "pattern": "/api/artifacts",
+      "name": "ListArtifacts",
+      "description": "List the self-contained web files under artifacts/ in the workspace.",
+      "tags": [
+        "artifacts"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/artifact/{path...}",
+      "name": "ServeArtifact",
+      "description": "Serve one artifact.",
+      "tags": [
+        "artifacts"
+      ],
+      "key_in_url": true
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/docs-asset/{path...}",
+      "name": "ServeDocAsset",
+      "description": "Serve a picture of the embedded docs; other files are refused.",
+      "tags": [
+        "docs"
+      ],
+      "key_in_url": true
+    },
+    {
+      "method": "GET",
       "pattern": "/api/terminal/ws",
       "name": "HandleTerminalWS",
       "description": "WebSocket of the interactive host terminal; 403 when the terminal is disabled or the origin is another host.",
       "tags": [
         "terminal"
       ],
-      "stream": true
+      "key_in_url": true
     },
     {
       "method": "GET",
@@ -627,7 +656,7 @@
       "tags": [
         "git"
       ],
-      "stream": true
+      "key_in_url": true
     },
     {
       "method": "POST",
@@ -727,7 +756,7 @@
       "tags": [
         "tasks"
       ],
-      "stream": true
+      "key_in_url": true
     },
     {
       "method": "POST",
@@ -953,11 +982,11 @@
       "method": "GET",
       "pattern": "/api/tasks/{id}/logs",
       "name": "StreamLogs",
-      "description": "SSE stream of live container logs for a running task.",
+      "description": "Transcript of a task as text: the saved turns, then the running one live.",
       "tags": [
         "tasks"
       ],
-      "stream": true
+      "key_in_url": true
     },
     {
       "method": "GET",
@@ -966,7 +995,8 @@
       "description": "Raw Claude Code output file for a single agent turn.",
       "tags": [
         "tasks"
-      ]
+      ],
+      "key_in_url": true
     },
     {
       "method": "GET",
@@ -1021,7 +1051,7 @@
       "tags": [
         "explorer"
       ],
-      "stream": true
+      "key_in_url": true
     },
     {
       "method": "GET",
@@ -1049,7 +1079,7 @@
       "tags": [
         "explorer"
       ],
-      "stream": true
+      "key_in_url": true
     },
     {
       "method": "GET",

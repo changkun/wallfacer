@@ -197,39 +197,52 @@ func TestBearerAuthMiddleware(t *testing.T) {
 	}
 }
 
-// TestBearerAuthMiddleware_TokenOnEveryStream opens each stream of the route
-// table the way a browser on another host does, with the key in the address.
-func TestBearerAuthMiddleware_TokenOnEveryStream(t *testing.T) {
+// TestBearerAuthMiddleware_KeyInHeaderOrURL opens every route of the table with
+// the key in the header, which each accepts, and in the address, which only the
+// marked ones do.
+func TestBearerAuthMiddleware_KeyInHeaderOrURL(t *testing.T) {
 	next := BearerAuthMiddleware("secret", false)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
-	streams := 0
+	open := func(route apicontract.Route, header, token string) int {
+		p := strings.NewReplacer("{id}", "123", "{filename}", "turn-0001.json", "{path...}", "a/b.html").Replace(route.Pattern)
+		req := httptest.NewRequest(route.Method, p+"?token="+token, nil)
+		req.Header.Set("Authorization", header)
+		w := httptest.NewRecorder()
+		next.ServeHTTP(w, req)
+		return w.Code
+	}
 	for _, route := range apicontract.Routes {
-		if !route.Stream {
-			continue
-		}
-		streams++
-		for token, want := range map[string]int{"secret": http.StatusNoContent, "wrong": http.StatusUnauthorized, "": http.StatusUnauthorized} {
-			req := httptest.NewRequest(route.Method, strings.ReplaceAll(route.Pattern, "{id}", "123")+"?token="+token, nil)
-			w := httptest.NewRecorder()
-			next.ServeHTTP(w, req)
-			if w.Code != want {
-				t.Errorf("%s with token %q: status %d, want %d", route.Pattern, token, w.Code, want)
+		inURL := http.StatusUnauthorized
+		if route.KeyInURL {
+			inURL = http.StatusNoContent
+			if route.Method != http.MethodGet {
+				t.Errorf("%s takes the key in the address but is no GET", route.FullPattern())
 			}
 		}
-	}
-	if streams == 0 {
-		t.Fatal("the route table has no stream")
+		for _, tt := range []struct {
+			header, token string
+			want          int
+		}{
+			{"Bearer secret", "", http.StatusNoContent},
+			{"", "secret", inURL},
+			{"", "wrong", http.StatusUnauthorized},
+			{"", "", http.StatusUnauthorized},
+		} {
+			if got := open(route, tt.header, tt.token); got != tt.want {
+				t.Errorf("%s with header %q and token %q: status %d, want %d", route.FullPattern(), tt.header, tt.token, got, tt.want)
+			}
+		}
 	}
 }
 
 // TestStreams_AreMarkedInTheRouteTable reads this package's source: a handler
-// that opens an event stream or a WebSocket must be a Stream in the route
-// table, or a browser on another host could not open it.
+// that opens an event stream or a WebSocket must be marked KeyInURL in the
+// route table, or the console could not open it.
 func TestStreams_AreMarkedInTheRouteTable(t *testing.T) {
-	stream := map[string]bool{}
+	marked := map[string]bool{}
 	for _, route := range apicontract.Routes {
-		stream[route.Name] = route.Stream
+		marked[route.Name] = route.KeyInURL
 	}
 	files, err := filepath.Glob("*.go")
 	if err != nil {
@@ -250,8 +263,8 @@ func TestStreams_AreMarkedInTheRouteTable(t *testing.T) {
 				continue
 			}
 			found++
-			if !stream[fn.Name.Name] {
-				t.Errorf("%s: %s opens a stream, but its route is not marked Stream in internal/apicontract/routes.go", file, fn.Name.Name)
+			if !marked[fn.Name.Name] {
+				t.Errorf("%s: %s opens a stream, but its route is not marked KeyInURL in internal/apicontract/routes.go", file, fn.Name.Name)
 			}
 		}
 	}

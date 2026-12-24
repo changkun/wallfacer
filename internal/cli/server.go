@@ -1116,7 +1116,7 @@ func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData
 	// ![](images/board.png). The client rewrites a doc-relative src to
 	// /api/docs-asset/<category>/<path>; only whitelisted image extensions are
 	// served, so this cannot leak markdown or other embedded files.
-	mux.HandleFunc("GET /api/docs-asset/{path...}", func(w http.ResponseWriter, r *http.Request) {
+	serveDocAsset := func(w http.ResponseWriter, r *http.Request) {
 		p := r.PathValue("path")
 		if strings.Contains(p, "..") {
 			http.Error(w, "invalid path", http.StatusBadRequest)
@@ -1137,15 +1137,7 @@ func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData
 		if _, err := w.Write(data); err != nil {
 			logger.Main.Debug("docs asset response write failed", "error", err)
 		}
-	})
-
-	// Static artifacts — serve self-contained web files (decks, reports,
-	// visualizations) that agents or the user place under <workspace>/artifacts/.
-	// Same-origin, local-only; see specs/local/static-artifacts.md. The raw
-	// route is singular (/artifact/) so it never collides with the client-side
-	// gallery page at /artifacts served by the SPA catch-all.
-	mux.HandleFunc("GET /api/artifacts", h.ListArtifacts)
-	mux.HandleFunc("GET /artifact/{path...}", h.ServeArtifact)
+	}
 
 	// Docs full-text search — scans the embedded markdown body (not just
 	// titles) so the command palette can find docs by content.
@@ -1251,6 +1243,9 @@ func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData
 		"UpdateRoutineSchedule": h.UpdateRoutineSchedule,
 		"TriggerRoutine":        h.TriggerRoutine,
 
+		"ListArtifacts":    h.ListArtifacts,
+		"ServeArtifact":    h.ServeArtifact,
+		"ServeDocAsset":    serveDocAsset,
 		"HandleTerminalWS": h.HandleTerminalWS,
 
 		// Agent session.
@@ -1634,6 +1629,8 @@ func requiresStore(name string) bool {
 		// Workspace management works before any workspace is open (the picker
 		// needs to list/create/activate without an active store).
 		"ListWorkspaces", "CreateWorkspace", "UpdateWorkspace", "DeleteWorkspace", "ActivateWorkspace",
+		// Without a workspace there are no artifacts, and the docs are embedded.
+		"ListArtifacts", "ServeArtifact", "ServeDocAsset",
 		// The terminal opens in the temporary directory when no workspace is open.
 		"HandleTerminalWS":
 		return false

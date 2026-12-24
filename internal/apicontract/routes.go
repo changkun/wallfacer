@@ -17,10 +17,10 @@ type Route struct {
 	Description string
 	// Tags are logical group labels used for documentation and filtering.
 	Tags []string
-	// Stream marks an endpoint that a browser opens with EventSource or
-	// WebSocket. Neither can send an Authorization header, so the server key is
-	// also accepted there as ?token=.
-	Stream bool
+	// KeyInURL marks an address that a browser opens without being able to set
+	// a header: an event stream, a WebSocket, a frame, an image or a download.
+	// The server key is accepted there as ?token= too.
+	KeyInURL bool
 }
 
 // FullPattern returns the combined "METHOD /pattern" string expected by
@@ -220,7 +220,7 @@ var Routes = []Route{
 		Method: http.MethodGet, Pattern: "/api/specs/stream", Name: "SpecTreeStream",
 		Description: "SSE stream of spec tree change notifications.",
 		Tags:        []string{"specs"},
-		Stream:      true,
+		KeyInURL:    true,
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/graph", Name: "GetGraph",
@@ -258,7 +258,7 @@ var Routes = []Route{
 		Method: http.MethodGet, Pattern: "/api/spec-comments/stream", Name: "StreamSpecComments",
 		Description: "SSE stream of spec-comment events relayed from the coordinator (create/reply/resolve/reopen/sync).",
 		Tags:        []string{"spec-comments"},
-		Stream:      true,
+		KeyInURL:    true,
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/coordination/status", Name: "GetCoordinationStatus",
@@ -271,13 +271,34 @@ var Routes = []Route{
 		Tags:        []string{"spec-comments"},
 	},
 
+	// --- Artifacts and pictures of the docs ---
+
+	{
+		Method: http.MethodGet, Pattern: "/api/artifacts", Name: "ListArtifacts",
+		Description: "List the self-contained web files under artifacts/ in the workspace.",
+		Tags:        []string{"artifacts"},
+	},
+	{
+		// Singular, so it never collides with the console page at /artifacts.
+		Method: http.MethodGet, Pattern: "/artifact/{path...}", Name: "ServeArtifact",
+		Description: "Serve one artifact.",
+		Tags:        []string{"artifacts"},
+		KeyInURL:    true,
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/docs-asset/{path...}", Name: "ServeDocAsset",
+		Description: "Serve a picture of the embedded docs; other files are refused.",
+		Tags:        []string{"docs"},
+		KeyInURL:    true,
+	},
+
 	// --- Terminal ---
 
 	{
 		Method: http.MethodGet, Pattern: "/api/terminal/ws", Name: "HandleTerminalWS",
 		Description: "WebSocket of the interactive host terminal; 403 when the terminal is disabled or the origin is another host.",
 		Tags:        []string{"terminal"},
-		Stream:      true,
+		KeyInURL:    true,
 	},
 
 	// --- Agent session ---
@@ -428,7 +449,7 @@ var Routes = []Route{
 		Method: http.MethodGet, Pattern: "/api/git/stream", Name: "GitStatusStream",
 		Description: "SSE stream of git status updates for all workspaces.",
 		Tags:        []string{"git"},
-		Stream:      true,
+		KeyInURL:    true,
 	},
 	{
 		Method: http.MethodPost, Pattern: "/api/git/push", Name: "GitPush",
@@ -490,7 +511,7 @@ var Routes = []Route{
 		Method: http.MethodGet, Pattern: "/api/tasks/stream", Name: "StreamTasks",
 		Description: "SSE stream: full snapshot then incremental task-updated/task-deleted events.",
 		Tags:        []string{"tasks"},
-		Stream:      true,
+		KeyInURL:    true,
 	},
 	{
 		Method: http.MethodPost, Pattern: "/api/tasks", Name: "CreateTask",
@@ -618,14 +639,15 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/tasks/{id}/logs", Name: "StreamLogs",
-		Description: "SSE stream of live container logs for a running task.",
+		Description: "Transcript of a task as text: the saved turns, then the running one live.",
 		Tags:        []string{"tasks"},
-		Stream:      true,
+		KeyInURL:    true,
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/tasks/{id}/outputs/{filename}", Name: "ServeOutput",
 		Description: "Raw Claude Code output file for a single agent turn.",
 		Tags:        []string{"tasks"},
+		KeyInURL:    true,
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/tasks/{id}/turn-usage", Name: "GetTurnUsage",
@@ -662,7 +684,7 @@ var Routes = []Route{
 		Method: http.MethodGet, Pattern: "/api/explorer/stream", Name: "ExplorerStream",
 		Description: "SSE stream of file tree change notifications for workspace directories.",
 		Tags:        []string{"explorer"},
-		Stream:      true,
+		KeyInURL:    true,
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/explorer/file", Name: "ExplorerReadFile",
@@ -678,7 +700,7 @@ var Routes = []Route{
 		Method: http.MethodGet, Pattern: "/api/explorer/file/stream", Name: "ExplorerFileStream",
 		Description: "SSE stream that notifies when a single watched file's contents change.",
 		Tags:        []string{"explorer"},
-		Stream:      true,
+		KeyInURL:    true,
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/explorer/task-prompts", Name: "ExplorerTaskPrompts",
