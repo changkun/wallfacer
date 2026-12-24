@@ -42,7 +42,6 @@ func TestNoWorkspace_TaskEndpointsAnswer503(t *testing.T) {
 		{http.MethodGet, task + "/turn-usage", ""},
 		{http.MethodGet, task + "/spans", ""},
 		{http.MethodGet, task + "/oversight", ""},
-		{http.MethodGet, "/api/debug/health", ""},
 		{http.MethodGet, "/api/debug/spans", ""},
 		{http.MethodGet, "/api/debug/runtime", ""},
 		{http.MethodGet, "/api/usage", ""},

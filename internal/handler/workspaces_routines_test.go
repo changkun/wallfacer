@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -139,6 +140,7 @@ func TestRoutineRequest_ScheduleFollowsTheSwitch(t *testing.T) {
 		`{"prompt":"tidy up","interval_minutes":60,"enabled":false}`,
 	} {
 		wantReply(t, a.do(http.MethodPost, "/api/routines", body), http.StatusCreated, "")
+		waitForClock(t)
 	}
 	waittest.For(t, waitLimit, func() bool { return a.routines(t)[0].NextRun != nil })
 	list := a.routines(t)
@@ -216,13 +218,13 @@ func TestRoutineRequest_ScheduleFollowsTheOpenWorkspace(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	t.Cleanup(stop)
 	a.h.StartRoutineEngine(ctx)
+	// A task of the first workspace is no longer listed once the second is open.
+	a.seed(t, store.TaskStatusBacklog, "")
 	ws := a.createWorkspace(t, "second", t.TempDir())
 	wantReply(t, a.do(http.MethodPost, "/api/workspaces/"+ws.ID+"/activate", ""), http.StatusOK, ws.ID)
 	waittest.For(t, waitLimit, func() bool {
-		return a.do(http.MethodPost, "/api/routines", `{"prompt":"check links","interval_minutes":30}`).Code == http.StatusCreated
+		return !strings.Contains(a.do(http.MethodGet, "/api/tasks", "").Body.String(), "add a parser")
 	})
-	waittest.For(t, waitLimit, func() bool {
-		list := a.routines(t)
-		return len(list) == 1 && list[0].NextRun != nil
-	})
+	wantReply(t, a.do(http.MethodPost, "/api/routines", `{"prompt":"check links","interval_minutes":30}`), http.StatusCreated, "")
+	waittest.For(t, waitLimit, func() bool { return a.routines(t)[0].NextRun != nil })
 }

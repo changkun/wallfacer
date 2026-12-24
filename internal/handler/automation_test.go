@@ -73,6 +73,7 @@ func TestAutomation_StartsTheMostBlockingTaskFirst(t *testing.T) {
 		task, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", DependsOn: deps})
 		must(t, err)
 		must(t, a.s.UpdateTaskPosition(t.Context(), task.ID, position))
+		waitForClock(t)
 		return task.ID
 	}
 	older, newer, low, blocking := create(5), create(5), create(1), create(9)

@@ -479,33 +479,28 @@ func writeFirstRepo(t *testing.T, dir string) {
 func newClone(t *testing.T) (repo, origin string) {
 	t.Helper()
 	repo = newRepo(t)
-	bare := t.TempDir()
-	writeFirstRepo(t, bare)
-	origin = filepath.Join(bare, ".git")
-	addConfig(t, origin, "[core]\n\tbare = true\n")
-
-	gitDir := filepath.Join(repo, ".git")
-	addConfig(t, gitDir, "[remote \"origin\"]\n\turl = \""+filepath.ToSlash(origin)+"\"\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"+
-		"[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/main\n")
-	head, err := os.ReadFile(filepath.Join(gitDir, "refs", "heads", "main"))
-	must(t, err)
-	remotes := filepath.Join(gitDir, "refs", "remotes", "origin")
-	must(t, os.MkdirAll(remotes, 0o700))
-	must(t, os.WriteFile(filepath.Join(remotes, "main"), head, 0o600))
+	origin = filepath.Join(t.TempDir(), "origin.git")
+	git(t, repo, "clone", "-q", "--bare", repo, origin)
+	git(t, repo, "remote", "add", "origin", origin)
+	git(t, repo, "fetch", "-q", "origin")
+	git(t, repo, "branch", "-q", "--set-upstream-to=origin/main")
 	return repo, origin
+}
+
+// waitForClock returns once the clock shows a later time than before: two
+// things made one after the other can otherwise carry the same time.
+func waitForClock(t *testing.T) {
+	t.Helper()
+	start := time.Now().Round(0)
+	waittest.For(t, waitLimit, func() bool { return time.Now().Round(0).After(start) })
 }
 
 // setIdentity names the author of the commits made in dir.
 func setIdentity(t *testing.T, dir string) {
 	t.Helper()
-	addConfig(t, filepath.Join(dir, ".git"), "[user]\n\temail = test@example.com\n\tname = Test\n[core]\n\tautocrlf = false\n")
-}
-
-func addConfig(t *testing.T, gitDir, lines string) {
-	t.Helper()
-	f, err := os.OpenFile(filepath.Join(gitDir, "config"), os.O_APPEND|os.O_WRONLY, 0)
+	f, err := os.OpenFile(filepath.Join(dir, ".git", "config"), os.O_APPEND|os.O_WRONLY, 0)
 	must(t, err)
-	_, err = f.WriteString(lines)
+	_, err = f.WriteString("[user]\n\temail = test@example.com\n\tname = Test\n[core]\n\tautocrlf = false\n")
 	must(t, errors.Join(err, f.Close()))
 }
 
