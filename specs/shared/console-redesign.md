@@ -5,7 +5,7 @@ depends_on:
   - specs/shared/visual-identity/theme-system.md
 affects:
   - frontend/src/styles/
-  - frontend/src/layouts/AppLayout.vue
+  - frontend/src/shell/AppLayout.vue
   - frontend/src/components/
   - frontend/src/views/
   - frontend/src/main.ts

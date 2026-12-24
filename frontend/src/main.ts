@@ -2,7 +2,7 @@ import { ViteSSG } from 'vite-ssg';
 import { createPinia } from 'pinia';
 import App from './App.vue';
 import { routes } from './router';
-import { rememberRoute, routeToRestore, storedRoute } from './lib/lastRoute';
+import { rememberRoute, routeToRestore, storedRoute } from './shell/lastRoute';
 import './styles/tokens.css';
 import './styles/palettes.css';
 import './styles/base.css';
@@ -32,7 +32,7 @@ import './styles/utilities.css';
 import './styles/scroll-fade.css';
 import './styles/app.css';
 import './styles/brand-override.css';
-import { vScrollFade } from './directives/scrollFade';
+import { vScrollFade } from './lib/scrollFade';
 
 export const createApp = ViteSSG(App, { routes }, ({ app, router, isClient }) => {
   app.use(createPinia());

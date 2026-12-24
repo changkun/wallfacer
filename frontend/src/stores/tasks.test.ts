@@ -7,7 +7,7 @@ vi.mock('../api/client', () => ({
 }));
 
 import { useTaskStore } from './tasks';
-import { dependencyBadge } from '../lib/cardBadges';
+import { dependencyBadge } from '../board/cardBadges';
 import type { Task } from '../api/types';
 
 beforeEach(() => {

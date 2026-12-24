@@ -2,8 +2,8 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { api } from '../api/client';
 import { useUiStore } from './ui';
-import { matchesTaskFilter } from '../lib/taskFilter';
-import { isSystemRoutineCard } from '../lib/boardVisibility';
+import { matchesTaskFilter } from '../board/taskFilter';
+import { isSystemRoutineCard } from '../board/boardVisibility';
 import type { Task, ServerConfig } from '../api/types';
 
 export const useTaskStore = defineStore('tasks', () => {

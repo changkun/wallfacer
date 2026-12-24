@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, computed, shallowRef, type Component } from 'vue';
-import { useDockStore } from './dock';
+import { useDockStore } from '../terminal/dock';
 
 const SHOW_ARCHIVED_KEY = 'wallfacer-show-archived';
 

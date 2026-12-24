@@ -4,14 +4,14 @@ status: complete
 depends_on:
   - specs/shared/console-redesign/shell.md
 affects:
-  - frontend/src/views/SettingsPage.vue
-  - frontend/src/components/settings/SettingsTabExecution.vue
-  - frontend/src/components/settings/SettingsTabAppearance.vue
-  - frontend/src/components/settings/SettingsTabSandbox.vue
-  - frontend/src/components/settings/SettingsTabGithub.vue
-  - frontend/src/components/settings/SettingsTabAbout.vue
+  - frontend/src/settings/SettingsPage.vue
+  - frontend/src/settings/SettingsTabExecution.vue
+  - frontend/src/settings/SettingsTabAppearance.vue
+  - frontend/src/settings/SettingsTabSandbox.vue
+  - frontend/src/settings/SettingsTabGithub.vue
+  - frontend/src/settings/SettingsTabAbout.vue
   - frontend/src/components/AppSelect.vue
-  - frontend/src/components/HarnessSelect.vue
+  - frontend/src/harness/HarnessSelect.vue
   - frontend/src/styles/settings-page.css
   - frontend/src/styles/settings-modal.css
   - frontend/src/styles/forms.css

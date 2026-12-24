@@ -4,19 +4,19 @@ status: complete
 depends_on:
   - specs/shared/console-redesign/shell.md
 affects:
-  - frontend/src/views/AnalyticsPage.vue
-  - frontend/src/components/analytics/AnalyticsTabCost.vue
-  - frontend/src/components/analytics/AnalyticsTabTiming.vue
-  - frontend/src/components/analytics/AnalyticsTabUsage.vue
-  - frontend/src/views/RoutinesPage.vue
+  - frontend/src/analytics/AnalyticsPage.vue
+  - frontend/src/analytics/AnalyticsTabCost.vue
+  - frontend/src/analytics/AnalyticsTabTiming.vue
+  - frontend/src/analytics/AnalyticsTabUsage.vue
+  - frontend/src/routines/RoutinesPage.vue
   - frontend/src/styles/routines.css
-  - frontend/src/views/MapPage.vue
-  - frontend/src/components/map/GraphCanvas.vue
-  - frontend/src/components/map/MapNodePopup.vue
-  - frontend/src/views/WhiteboardPage.vue
+  - frontend/src/mission/MapPage.vue
+  - frontend/src/mission/GraphCanvas.vue
+  - frontend/src/mission/MapNodePopup.vue
+  - frontend/src/whiteboard/WhiteboardPage.vue
   - frontend/src/styles/whiteboard.css
-  - frontend/src/views/ArtifactsView.vue
-  - frontend/src/views/LocalDocsPage.vue
+  - frontend/src/artifacts/ArtifactsView.vue
+  - frontend/src/docs/LocalDocsPage.vue
   - frontend/src/styles/docs.css
   - frontend/src/lib/mermaidRender.ts
 effort: large

@@ -2,7 +2,7 @@
 // runs once at a time, says so while it runs, and never fails without a word:
 // the server's sentence is shown in a toast, or beside the form it came from.
 import { reactive, readonly, ref, type Ref } from 'vue';
-import { useToastStore } from '../stores/toast';
+import { useToastStore } from './toast';
 
 export interface ActionOptions<Args extends unknown[], T> {
   /** What did not happen, as in "The task was not started." */

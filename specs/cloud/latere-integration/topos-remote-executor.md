@@ -12,8 +12,8 @@ affects:
   - internal/handler/env.go
   - internal/envconfig/envconfig.go
   - internal/cli/server.go
-  - frontend/src/components/TaskComposer.vue
-  - frontend/src/components/HarnessSelect.vue
+  - frontend/src/board/TaskComposer.vue
+  - frontend/src/harness/HarnessSelect.vue
   - frontend/src/components/settings/
   - docs/guide/
 effort: large

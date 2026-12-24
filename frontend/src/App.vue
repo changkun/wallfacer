@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue';
 import { RouterView, useRouter } from 'vue-router';
-import AppLayout from './layouts/AppLayout.vue';
-import WorkspaceRequired from './components/WorkspaceRequired.vue';
-import { hashToRoute } from './lib/hashRoute';
-import { useWorkspaceGate } from './composables/useWorkspaceGate';
+import AppLayout from './shell/AppLayout.vue';
+import WorkspaceRequired from './shell/WorkspaceRequired.vue';
+import { hashToRoute } from './shell/hashRoute';
+import { useWorkspaceGate } from './shell/useWorkspaceGate';
 
 const router = useRouter();
 

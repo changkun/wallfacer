@@ -4,7 +4,7 @@
 // "## Reading Order" section of usage.md (parseReadingOrder in
 // internal/cli/server.go). The cloud SPA cannot read the embedded FS at
 // build time, so this script derives the same structure into
-// frontend/src/data/docs.ts. usage.md stays the single source of truth;
+// frontend/src/site/docs.ts. usage.md stays the single source of truth;
 // re-run this after editing its Reading Order:
 //
 //   node frontend/scripts/gen-docs-index.mjs
@@ -86,6 +86,6 @@ ${rows}
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const md = readFileSync(resolve(repoRoot, 'docs/guide/usage.md'), 'utf8');
   const out = renderDocsTs(parseReadingOrder(md));
-  writeFileSync(resolve(here, '../src/data/docs.ts'), out);
-  console.log('wrote src/data/docs.ts');
+  writeFileSync(resolve(here, '../src/site/docs.ts'), out);
+  console.log('wrote src/site/docs.ts');
 }

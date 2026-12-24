@@ -4,7 +4,7 @@
 import { nextTick, ref, watch } from 'vue';
 import AppIcon from './AppIcon.vue';
 import { useLayer } from './layers';
-import { useDialogStore } from '../stores/dialog';
+import { useDialogStore } from './dialog';
 
 const dialog = useDialogStore();
 const panel = ref<HTMLElement | null>(null);

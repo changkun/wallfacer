@@ -1,4 +1,4 @@
-// The cloud docs index (src/data/docs.ts) is generated from the Reading
+// The cloud docs index (src/site/docs.ts) is generated from the Reading
 // Order in docs/guide/usage.md, which the Go server also parses for the
 // local-mode sidebar. This test fails when the two drift: re-run
 // `node frontend/scripts/gen-docs-index.mjs` after editing usage.md.
@@ -14,7 +14,7 @@ const usageMd = readFileSync(resolve(root, 'docs/guide/usage.md'), 'utf8');
 describe('docs index generation', () => {
   it('checked-in docs.ts matches what the generator produces from usage.md', () => {
     const generated = renderDocsTs(parseReadingOrder(usageMd));
-    const checkedIn = readFileSync(resolve(process.cwd(), 'src/data/docs.ts'), 'utf8');
+    const checkedIn = readFileSync(resolve(process.cwd(), 'src/site/docs.ts'), 'utf8');
     expect(checkedIn).toBe(generated);
   });
 

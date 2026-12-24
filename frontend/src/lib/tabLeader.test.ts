@@ -116,7 +116,7 @@ async function spawnTab(): Promise<Tab> {
       return origAdd(type, cb as EventListener, opts as never);
     });
 
-  const { useSse } = await import('../composables/useSse');
+  const { useSse } = await import('./useSse');
   const received: Tab['received'] = [];
   const seed = { count: 0 };
   const { connState } = useSse({

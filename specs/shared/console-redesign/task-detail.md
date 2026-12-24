@@ -4,12 +4,12 @@ status: complete
 depends_on:
   - specs/shared/console-redesign/board.md
 affects:
-  - frontend/src/components/TaskDetail.vue
-  - frontend/src/components/TaskPrPanel.vue
-  - frontend/src/components/ReviewVerification.vue
-  - frontend/src/components/AgentTrace.vue
-  - frontend/src/components/SpanFlamegraph.vue
-  - frontend/src/components/DiffLineRow.vue
+  - frontend/src/task/TaskDetail.vue
+  - frontend/src/task/TaskPrPanel.vue
+  - frontend/src/task/ReviewVerification.vue
+  - frontend/src/task/AgentTrace.vue
+  - frontend/src/task/SpanFlamegraph.vue
+  - frontend/src/task/DiffLineRow.vue
   - frontend/src/styles/modal.css
   - frontend/src/styles/task-detail.css
   - frontend/src/styles/diffs.css

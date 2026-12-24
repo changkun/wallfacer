@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppIcon from './AppIcon.vue';
-import { useToastStore } from '../stores/toast';
+import { useToastStore } from './toast';
 const toast = useToastStore();
 </script>
 

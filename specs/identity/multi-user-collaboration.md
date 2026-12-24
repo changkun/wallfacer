@@ -503,13 +503,13 @@ All UI work lives under `frontend/src/` (the legacy vanilla `ui/` tree was delet
 - Avatar chip for logged-in user on the right, with dropdown: name, email, role badges, sign-out. The account-menu data source (`GET /api/me`, plus org list/switch via `stores/auth.ts`) already ships; this adds the role badges and presence stack.
 - Avatar stack for other present members to the left of the user's avatar. Hover reveals name + what card / thread they have focused.
 
-### Task card (`frontend/src/components/TaskCard.vue`)
+### Task card (`frontend/src/board/TaskCard.vue`)
 
 - Small `created_by` chip in the lower-left of the card. Distinct color for service actors.
 - Top-right corner: stacked avatars of current viewers (max 3, then `+N`).
 - Conflict banner when a 409 comes in: *"Alice moved this card while you were editing, refresh?"*
 
-### Timeline drawer (`frontend/src/components/TaskDetail.vue`)
+### Timeline drawer (`frontend/src/task/TaskDetail.vue`)
 
 Every event line prefixed with the actor (from `TaskEvent.ActorSub` / `ActorType`). Service actors rendered with a small gear icon; legacy events with empty actor render as a muted *"(unknown)"* chip.
 

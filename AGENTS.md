@@ -46,8 +46,11 @@ commit what was left as it was.
 
 ## Console
 
-The console's own parts are in `frontend/src/ui/`. A screen is built from them;
-what a screen needs and they lack is added there, not beside the screen.
+`frontend/src/` has one folder per feature (`board`, `task`, `plan`, `chat`, …)
+with its screens, stores, functions and tests together. Under them are `api/`
+(the server), `lib/` (functions without a screen) and `ui/` (the console's own
+parts), which import from no feature. A screen is built from `ui/`; what a
+screen needs and it lacks is added there, not beside the screen.
 
 - **Everything over the page is a layer.** `AppDialog`, `AppMenu` and
   `AppSelect` share one stack (`layers.ts`) that owns Escape, Tab, the press

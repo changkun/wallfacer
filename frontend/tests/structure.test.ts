@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, normalize, resolve } from 'node:path';
+
+// The console has one folder per screen or feature, and three folders under
+// them all: api/ (the server), lib/ (functions without a screen) and ui/ (the
+// parts every screen is built from). Those three know nothing of the features.
+const src = resolve(process.cwd(), 'src');
+const BASE = ['api', 'lib', 'ui'];
+
+function files(folder: string): string[] {
+  return readdirSync(join(src, folder), { recursive: true, encoding: 'utf8' })
+    .filter((name) => /\.(ts|vue)$/.test(name) && !name.endsWith('.test.ts'))
+    .map((name) => join(folder, name));
+}
+
+function imports(file: string): string[] {
+  const text = readFileSync(join(src, file), 'utf8');
+  return [...text.matchAll(/(?:from|import\()\s*['"](\.[^'"]+)['"]/g)].map((m) => normalize(join(dirname(file), m[1])));
+}
+
+describe('the folders of the console', () => {
+  it.each(BASE.flatMap(files))('%s imports from no feature', (file) => {
+    const outside = imports(file).filter((target) => !BASE.includes(target.split('/')[0]));
+    expect(outside).toEqual([]);
+  });
+});

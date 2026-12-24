@@ -5,7 +5,7 @@ depends_on: []
 affects:
   - frontend/src/views/
   - frontend/src/components/
-  - frontend/src/components/WorkspaceRequired.vue
+  - frontend/src/shell/WorkspaceRequired.vue
   - frontend/src/views/AgentsPage.vue
   - frontend/src/views/FlowsPage.vue
   - docs/guide/getting-started.md

@@ -4,10 +4,10 @@ status: complete
 depends_on:
   - specs/shared/console-redesign/shell.md
 affects:
-  - frontend/src/views/AgentGraphPage.vue
-  - frontend/src/components/AgentGraphCanvas.vue
-  - frontend/src/components/AgentEditor.vue
-  - frontend/src/components/SystemPromptsManager.vue
+  - frontend/src/agents/AgentGraphPage.vue
+  - frontend/src/agents/AgentGraphCanvas.vue
+  - frontend/src/agents/AgentEditor.vue
+  - frontend/src/settings/SystemPromptsManager.vue
   - frontend/src/styles/agents.css
 effort: medium
 created: 2026-09-05

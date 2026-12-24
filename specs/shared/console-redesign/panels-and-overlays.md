@@ -4,20 +4,20 @@ status: complete
 depends_on:
   - specs/shared/console-redesign/shell.md
 affects:
-  - frontend/src/components/CommandPalette.vue
-  - frontend/src/components/WorkspacePicker.vue
-  - frontend/src/components/WorkspaceEditModal.vue
-  - frontend/src/components/WorkspaceRequired.vue
+  - frontend/src/shell/CommandPalette.vue
+  - frontend/src/shell/WorkspacePicker.vue
+  - frontend/src/shell/WorkspaceEditModal.vue
+  - frontend/src/shell/WorkspaceRequired.vue
   - frontend/src/components/ConfirmDialog.vue
   - frontend/src/components/Toaster.vue
-  - frontend/src/components/KeyboardShortcutsModal.vue
-  - frontend/src/components/DeviceSignInModal.vue
-  - frontend/src/components/TrashModal.vue
-  - frontend/src/components/DockWorkspace.vue
-  - frontend/src/components/TerminalPanel.vue
-  - frontend/src/components/ExplorerPanel.vue
-  - frontend/src/components/editor/EditorTabStrip.vue
-  - frontend/src/components/editor/FileEditor.vue
+  - frontend/src/shell/KeyboardShortcutsModal.vue
+  - frontend/src/shell/DeviceSignInModal.vue
+  - frontend/src/board/TrashModal.vue
+  - frontend/src/terminal/DockWorkspace.vue
+  - frontend/src/terminal/TerminalPanel.vue
+  - frontend/src/files/ExplorerPanel.vue
+  - frontend/src/files/EditorTabStrip.vue
+  - frontend/src/files/FileEditor.vue
   - frontend/src/styles/command-palette.css
   - frontend/src/styles/workspace-picker.css
   - frontend/src/styles/explorer.css

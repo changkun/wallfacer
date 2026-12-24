@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { useAction } from './action';
-import { useToastStore } from '../stores/toast';
+import { useToastStore } from './toast';
 
 beforeEach(() => setActivePinia(createPinia()));
 const messages = () => useToastStore().toasts.map((t) => `${t.kind}: ${t.message}`);

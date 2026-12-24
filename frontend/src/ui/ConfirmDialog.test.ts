@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createApp, nextTick, type App } from 'vue';
 import { createPinia, setActivePinia, type Pinia } from 'pinia';
 import ConfirmDialog from './ConfirmDialog.vue';
-import { useDialogStore } from '../stores/dialog';
+import { useDialogStore } from './dialog';
 
 let pinia: Pinia;
 let app: App | null = null;

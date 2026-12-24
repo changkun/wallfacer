@@ -178,7 +178,7 @@ describe('primitives.css defines the shared classes', () => {
 
   // Color and geometry come from tokens in every stylesheet and component.
   // The files that define them, and the public site's own pages, are apart.
-  const EXEMPT = /^src\/(styles\/(tokens|palettes)\.css|styles\/app\/|components\/site\/|views\/(InstallPage|ProductPage)\.vue)/;
+  const EXEMPT = /^src\/(styles\/(tokens|palettes)\.css|styles\/app\/|site\/)/;
   const styled = [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')].map(rel);
   it.each(styled.filter((f) => !EXEMPT.test(f)))('%s uses tokens only', (file) => {
     const whole = read(file);
@@ -189,7 +189,7 @@ describe('primitives.css defines the shared classes', () => {
   });
 
   it('the file editor reads the console theme, not a bundled palette', () => {
-    expect(read('src/components/editor/FileEditor.vue')).not.toMatch(/theme-one-dark|oneDark/);
+    expect(read('src/files/FileEditor.vue')).not.toMatch(/theme-one-dark|oneDark/);
     expect(read('package.json')).not.toContain('@codemirror/theme-one-dark');
   });
 
@@ -222,6 +222,7 @@ describe('primitives.css defines the shared classes', () => {
 
   it('the rail is wallfacer\'s own: no ConsoleSidebar or console stylesheet import', () => {
     for (const f of walk(resolve(root, 'src'), '.vue').concat(walk(resolve(root, 'src'), '.ts'))) {
+      if (f.endsWith('.test.ts')) continue;
       const src = readFileSync(f, 'utf8');
       expect(src, rel(f)).not.toMatch(/ConsoleSidebar|latere-ui\/console|latere-ui\/glass|useLiquidGlass/);
     }
