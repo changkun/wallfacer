@@ -2186,7 +2186,7 @@ func TestApplyBoolToggle(t *testing.T) {
 	t.Run("enabled forwards detached context", func(t *testing.T) {
 		enable := true
 		got := make(chan context.Context, 1)
-		applyBoolToggle(context.Background(), &enable,
+		applyBoolToggle(&enable,
 			func(bool) {}, func() bool { return true },
 			func(c context.Context) { got <- c })
 		select {
@@ -2202,7 +2202,7 @@ func TestApplyBoolToggle(t *testing.T) {
 	t.Run("disabled does not invoke onEnable", func(t *testing.T) {
 		enable := false
 		called := make(chan struct{}, 1)
-		applyBoolToggle(context.Background(), &enable,
+		applyBoolToggle(&enable,
 			func(bool) {}, func() bool { return false },
 			func(context.Context) { called <- struct{}{} })
 		select {
@@ -2214,7 +2214,7 @@ func TestApplyBoolToggle(t *testing.T) {
 
 	t.Run("nil request value is a no-op", func(t *testing.T) {
 		setCalled := false
-		applyBoolToggle(context.Background(), nil,
+		applyBoolToggle(nil,
 			func(bool) { setCalled = true }, func() bool { return true },
 			func(context.Context) { t.Fatal("onEnable invoked for nil reqVal") })
 		if setCalled {

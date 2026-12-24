@@ -663,7 +663,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 					tm.Touch(threadID)
 					// Name a still-default ("Chat N") thread from its opening
 					// message, like ChatGPT/Claude auto-titling a conversation.
-					h.maybeAutoTitleThread(tm, threadID, req.Message)
+					h.maybeAutoTitleThread(turnCtx, tm, threadID, req.Message)
 				}
 			}
 		}
@@ -678,7 +678,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 // the message is blank. Runs inline on the caller's (already detached) exec
 // goroutine; title generation carries its own timeout and never blocks the
 // HTTP response.
-func (h *Handler) maybeAutoTitleThread(tm *agentsession.Manager, threadID, firstMessage string) {
+func (h *Handler) maybeAutoTitleThread(ctx context.Context, tm *agentsession.Manager, threadID, firstMessage string) {
 	if h.runner == nil || strings.TrimSpace(firstMessage) == "" {
 		return
 	}
@@ -686,7 +686,7 @@ func (h *Handler) maybeAutoTitleThread(tm *agentsession.Manager, threadID, first
 	if err != nil || !agentsession.IsDefaultThreadName(meta.Name) {
 		return
 	}
-	title, err := h.runner.GenerateAgentSessionTitle(context.Background(), firstMessage)
+	title, err := h.runner.GenerateAgentSessionTitle(ctx, firstMessage)
 	if err != nil {
 		slog.Warn("agent session auto-title failed", "thread", threadID, "err", err)
 		return

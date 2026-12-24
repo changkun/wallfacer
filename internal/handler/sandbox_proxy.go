@@ -252,14 +252,3 @@ func (p *SandboxProxy) requireClaims(w http.ResponseWriter, r *http.Request, sco
 func proxyScopes(raw string) []string {
 	return jwt.Scopes(raw)
 }
-
-// callerSub is the user a proxied call acts for. It used to resolve an RFC
-// 8693 delegator first, so a delegated agent's call attributed to its grantor;
-// the identity service removed agent delegation and no longer mints a token
-// carrying a delegator, so the principal IS the user.
-func callerSub(c *jwt.Claims) string {
-	if c == nil {
-		return ""
-	}
-	return c.Sub
-}

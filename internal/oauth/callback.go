@@ -20,6 +20,7 @@ type CallbackResult struct {
 // exactly one OAuth callback redirect, then shuts down.
 type CallbackServer struct {
 	listener net.Listener
+	port     int
 	server   *http.Server
 	resultCh chan CallbackResult
 	cancel   context.CancelFunc
@@ -34,9 +35,17 @@ type CallbackServer struct {
 // The caller should wrap ctx with context.WithTimeout to enforce a deadline.
 func NewCallbackServer(ctx context.Context, port int, callbackPath string) (*CallbackServer, error) {
 	addr := fmt.Sprintf("127.0.0.1:%d", port)
-	ln, err := net.Listen("tcp", addr)
+	// The context bounds the bind alone; Close and Wait end the listener.
+	var lc net.ListenConfig
+	ln, err := lc.Listen(ctx, "tcp", addr)
 	if err != nil {
 		return nil, fmt.Errorf("oauth callback: bind %s failed: %w", addr, err)
+	}
+
+	tcpAddr, ok := ln.Addr().(*net.TCPAddr)
+	if !ok {
+		_ = ln.Close()
+		return nil, fmt.Errorf("oauth callback: %s is not a TCP address", ln.Addr())
 	}
 
 	if callbackPath == "" {
@@ -51,6 +60,7 @@ func NewCallbackServer(ctx context.Context, port int, callbackPath string) (*Cal
 
 	cs := &CallbackServer{
 		listener: ln,
+		port:     tcpAddr.Port,
 		server:   srv,
 		resultCh: resultCh,
 		cancel:   cancel,
@@ -79,8 +89,9 @@ func NewCallbackServer(ctx context.Context, port int, callbackPath string) (*Cal
 		default:
 		}
 
-		// Shut down after responding.
-		go func() { _ = srv.Shutdown(context.Background()) }()
+		// Shut down after responding, which cancels this request's context.
+		shutdownCtx := context.WithoutCancel(r.Context())
+		go func() { _ = srv.Shutdown(shutdownCtx) }()
 	})
 
 	cs.wg.Go(func() {
@@ -92,7 +103,7 @@ func NewCallbackServer(ctx context.Context, port int, callbackPath string) (*Cal
 
 // Port returns the port the callback server is listening on.
 func (s *CallbackServer) Port() int {
-	return s.listener.Addr().(*net.TCPAddr).Port
+	return s.port
 }
 
 // Wait blocks until a callback result is received or the context expires.

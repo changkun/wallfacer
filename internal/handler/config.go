@@ -358,14 +358,11 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		h.reloadGroupLimits()
 	}
-	// Background passes outlive the HTTP request, so they must run on a
-	// detached context: r.Context() is cancelled the moment UpdateConfig
-	// returns (mirrors the agent exec goroutine).
-	applyBoolToggle(context.Background(), req.Autoimplement, h.SetAutoimplement, h.AutoimplementEnabled, h.tryAutoPromote)
-	applyBoolToggle(context.Background(), req.Autotest, h.SetAutotest, h.AutotestEnabled, h.tryAutoTest)
-	applyBoolToggle(context.Background(), req.Autosubmit, h.SetAutosubmit, h.AutosubmitEnabled, h.tryAutoSubmit)
-	applyBoolToggle(context.Background(), req.Autosync, h.SetAutosync, h.AutosyncEnabled, h.checkAndSyncWaitingTasks)
-	applyBoolToggle(context.Background(), req.Review, h.SetReview, h.ReviewEnabled, h.tryAutoReview)
+	applyBoolToggle(req.Autoimplement, h.SetAutoimplement, h.AutoimplementEnabled, h.tryAutoPromote)
+	applyBoolToggle(req.Autotest, h.SetAutotest, h.AutotestEnabled, h.tryAutoTest)
+	applyBoolToggle(req.Autosubmit, h.SetAutosubmit, h.AutosubmitEnabled, h.tryAutoSubmit)
+	applyBoolToggle(req.Autosync, h.SetAutosync, h.AutosyncEnabled, h.checkAndSyncWaitingTasks)
+	applyBoolToggle(req.Review, h.SetReview, h.ReviewEnabled, h.tryAutoReview)
 	// Persist any toggle changes to the viewed group so switching away
 	// and back does not reset the user's automation choices, and a
 	// different group on this server stays manual unless the user turns
@@ -401,15 +398,19 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 
 // applyBoolToggle applies a tri-state bool field from a config update: when
 // reqVal is non-nil it stores the value, and if the feature is then enabled it
-// kicks an immediate background pass via onEnable. ctx must be detached from
-// the HTTP request because the pass outlives the request; callers pass
-// context.Background().
-func applyBoolToggle(ctx context.Context, reqVal *bool, set func(bool), enabled func() bool, onEnable func(context.Context)) {
+// kicks an immediate background pass via onEnable.
+//
+// The pass runs under a context of its own and not the request's: it outlives
+// the request, and what it records is the automation's doing and carries no
+// caller.
+//
+//nolint:contextcheck // the background pass outlives the request that enabled it
+func applyBoolToggle(reqVal *bool, set func(bool), enabled func() bool, onEnable func(context.Context)) {
 	if reqVal == nil {
 		return
 	}
 	set(*reqVal)
 	if enabled() {
-		go onEnable(ctx)
+		go onEnable(context.Background())
 	}
 }

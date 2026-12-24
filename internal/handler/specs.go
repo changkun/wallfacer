@@ -147,7 +147,7 @@ func (h *Handler) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	collectTree := func() specTreeResponse { return h.specTree(r.Context()) }
+	collectTree := func(ctx context.Context) specTreeResponse { return h.specTree(ctx) }
 
 	send := func(tree specTreeResponse) ([]byte, bool) {
 		data, err := json.Marshal(tree, jsonopt.Write)
@@ -160,7 +160,7 @@ func (h *Handler) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 		return data, true
 	}
 
-	curData, ok := send(collectTree())
+	curData, ok := send(collectTree(r.Context()))
 	if !ok {
 		return
 	}
@@ -180,7 +180,7 @@ func (h *Handler) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-ticker.C:
-			nextData, err := json.Marshal(collectTree(), jsonopt.Write)
+			nextData, err := json.Marshal(collectTree(r.Context()), jsonopt.Write)
 			if err != nil {
 				continue
 			}

@@ -116,7 +116,7 @@ func TestCommitsBehindCache_CachesError(t *testing.T) {
 	if !ok {
 		t.Fatal("expected cache hit for error result, got miss")
 	}
-	if err != sentinel {
+	if !errors.Is(err, sentinel) {
 		t.Errorf("expected sentinel error, got %v", err)
 	}
 }

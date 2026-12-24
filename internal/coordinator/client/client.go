@@ -179,6 +179,7 @@ func (c *Connector) connectOnce(ctx context.Context) bool {
 		return false
 	}
 	dctx, dcancel := context.WithTimeout(ctx, dialTimeout)
+	//nolint:bodyclose // Dial closes the body itself and hands back one that is safe to drop
 	conn, resp, err := websocket.Dial(dctx, c.cfg.URL, &websocket.DialOptions{
 		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + token}},
 		HTTPClient: dialClient,

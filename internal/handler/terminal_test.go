@@ -338,7 +338,7 @@ func TestSessionRegistry_CreateAndGet(t *testing.T) {
 
 	reg := &sessionRegistry{sessions: make(map[string]*terminalSession), switchCh: make(chan struct{}, 1), connCtx: ctx}
 
-	id, err := reg.create("/bin/sh", t.TempDir(), 80, 24)
+	id, err := reg.create(ctx, "/bin/sh", t.TempDir(), 80, 24)
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -374,7 +374,7 @@ func TestSessionRegistry_Remove(t *testing.T) {
 
 	reg := &sessionRegistry{sessions: make(map[string]*terminalSession), switchCh: make(chan struct{}, 1), connCtx: ctx}
 
-	id, err := reg.create("/bin/sh", t.TempDir(), 80, 24)
+	id, err := reg.create(ctx, "/bin/sh", t.TempDir(), 80, 24)
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -400,11 +400,11 @@ func TestSessionRegistry_CloseAll(t *testing.T) {
 
 	reg := &sessionRegistry{sessions: make(map[string]*terminalSession), switchCh: make(chan struct{}, 1), connCtx: ctx}
 
-	id1, err := reg.create("/bin/sh", t.TempDir(), 80, 24)
+	id1, err := reg.create(ctx, "/bin/sh", t.TempDir(), 80, 24)
 	if err != nil {
 		t.Fatalf("create 1: %v", err)
 	}
-	id2, err := reg.create("/bin/sh", t.TempDir(), 80, 24)
+	id2, err := reg.create(ctx, "/bin/sh", t.TempDir(), 80, 24)
 	if err != nil {
 		t.Fatalf("create 2: %v", err)
 	}
@@ -433,7 +433,7 @@ func TestSessionRegistry_ActiveSession(t *testing.T) {
 		t.Error("activeSession should return false with no sessions")
 	}
 
-	id1, err := reg.create("/bin/sh", t.TempDir(), 80, 24)
+	id1, err := reg.create(ctx, "/bin/sh", t.TempDir(), 80, 24)
 	if err != nil {
 		t.Fatalf("create 1: %v", err)
 	}
@@ -445,7 +445,7 @@ func TestSessionRegistry_ActiveSession(t *testing.T) {
 	}
 
 	// Second session becomes active (create sets active).
-	id2, err := reg.create("/bin/sh", t.TempDir(), 80, 24)
+	id2, err := reg.create(ctx, "/bin/sh", t.TempDir(), 80, 24)
 	if err != nil {
 		t.Fatalf("create 2: %v", err)
 	}
@@ -477,11 +477,11 @@ func TestRelayDispatcher_SwitchActive(t *testing.T) {
 	reg := &sessionRegistry{sessions: make(map[string]*terminalSession), switchCh: make(chan struct{}, 1), connCtx: ctx}
 
 	// Create two sessions (both are /bin/sh shells).
-	id1, err := reg.create("/bin/sh", t.TempDir(), 80, 24)
+	id1, err := reg.create(ctx, "/bin/sh", t.TempDir(), 80, 24)
 	if err != nil {
 		t.Fatalf("create 1: %v", err)
 	}
-	_, err = reg.create("/bin/sh", t.TempDir(), 80, 24)
+	_, err = reg.create(ctx, "/bin/sh", t.TempDir(), 80, 24)
 	if err != nil {
 		t.Fatalf("create 2: %v", err)
 	}
@@ -954,12 +954,12 @@ func TestTerminalSessionCleanup_SingleReaper(t *testing.T) {
 // accepted when the workspace is configured through a symlink to it, which is
 // what a shell reports for a workspace under macOS /tmp.
 func TestResolveTerminalCwd_SymlinkedWorkspace(t *testing.T) {
-	real := t.TempDir()
+	target := t.TempDir()
 	link := filepath.Join(t.TempDir(), "ws")
-	if err := os.Symlink(real, link); err != nil {
+	if err := os.Symlink(target, link); err != nil {
 		t.Skip("symlinks not supported on this platform")
 	}
-	sub := filepath.Join(real, "sub")
+	sub := filepath.Join(target, "sub")
 	if err := os.Mkdir(sub, 0o755); err != nil {
 		t.Fatal(err)
 	}

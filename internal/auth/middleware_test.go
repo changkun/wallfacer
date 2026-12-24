@@ -439,12 +439,12 @@ func TestBuildValidator_AcceptsOnlyTheConfiguredAudience(t *testing.T) {
 			payload := defaultPayload(time.Now().Add(time.Hour))
 			payload["aud"] = c.aud
 			tok := signToken(t, key, defaultHeader(key), payload)
-			cap := &claimsCapture{}
+			got := &claimsCapture{}
 			req := httptest.NewRequest(http.MethodGet, "/", nil)
 			req.Header.Set("Authorization", "Bearer "+tok)
-			auth.OptionalAuth(v, cap.handler()).ServeHTTP(httptest.NewRecorder(), req)
-			if cap.ok != c.want {
-				t.Fatalf("identity present = %v, want %v", cap.ok, c.want)
+			auth.OptionalAuth(v, got.handler()).ServeHTTP(httptest.NewRecorder(), req)
+			if got.ok != c.want {
+				t.Fatalf("identity present = %v, want %v", got.ok, c.want)
 			}
 		})
 	}

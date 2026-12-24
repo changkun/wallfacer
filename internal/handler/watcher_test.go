@@ -315,7 +315,7 @@ func TestRunTwoPhase_Phase1Error_CallsOnPhase1Error(t *testing.T) {
 		},
 	})
 
-	if gotErr != sentinelErr {
+	if !errors.Is(gotErr, sentinelErr) {
 		t.Fatalf("expected OnPhase1Error to receive sentinel error, got %v", gotErr)
 	}
 	if phase2Called {

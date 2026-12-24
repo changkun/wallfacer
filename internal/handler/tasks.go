@@ -1014,12 +1014,12 @@ func (h *Handler) applyRestore(ctx context.Context, id uuid.UUID) error {
 func validateCustomPatterns(passPatterns, failPatterns []string) error {
 	for _, p := range passPatterns {
 		if _, err := regexp.Compile(p); err != nil {
-			return fmt.Errorf("invalid custom_pass_pattern %q: %v", p, err)
+			return fmt.Errorf("invalid custom_pass_pattern %q: %w", p, err)
 		}
 	}
 	for _, p := range failPatterns {
 		if _, err := regexp.Compile(p); err != nil {
-			return fmt.Errorf("invalid custom_fail_pattern %q: %v", p, err)
+			return fmt.Errorf("invalid custom_fail_pattern %q: %w", p, err)
 		}
 	}
 	return nil

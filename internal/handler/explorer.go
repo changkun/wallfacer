@@ -194,13 +194,13 @@ func (h *Handler) ExplorerStream(w http.ResponseWriter, r *http.Request) {
 	// currentWorkspaces) and per-tick re-validation ensure a session that cannot
 	// see the active org-scoped group never receives refresh events naming those
 	// paths, matching GitStatusStream and the other explorer handlers' gate.
-	targets := func() []string {
-		dirs := h.visibleWorkspaces(r.Context())
-		return append(dirs, h.validatedExpandedDirs(r.Context(), expandedRaw)...)
+	targets := func(ctx context.Context) []string {
+		dirs := h.visibleWorkspaces(ctx)
+		return append(dirs, h.validatedExpandedDirs(ctx, expandedRaw)...)
 	}
 
 	prevFingerprints := make(map[string]string)
-	for _, d := range targets() {
+	for _, d := range targets(r.Context()) {
 		prevFingerprints[d] = fingerprint(d)
 	}
 
@@ -225,7 +225,7 @@ func (h *Handler) ExplorerStream(w http.ResponseWriter, r *http.Request) {
 		case <-ticker.C:
 			var changed []string
 			newFingerprints := make(map[string]string)
-			for _, d := range targets() {
+			for _, d := range targets(r.Context()) {
 				fp := fingerprint(d)
 				newFingerprints[d] = fp
 				if fp != prevFingerprints[d] {

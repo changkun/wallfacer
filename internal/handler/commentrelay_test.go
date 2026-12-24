@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"testing"
 	"time"
 
@@ -55,7 +56,7 @@ func TestCommentRelaySubmitForwards(t *testing.T) {
 	r := NewCommentRelay()
 
 	// Without a send-up wired, Submit reports the coordinator unavailable.
-	if err := r.Submit(speccomment.Event{Op: speccomment.OpCreate, Repo: "r"}); err != ErrCoordinatorUnavailable {
+	if err := r.Submit(speccomment.Event{Op: speccomment.OpCreate, Repo: "r"}); !errors.Is(err, ErrCoordinatorUnavailable) {
 		t.Fatalf("Submit without sendUp = %v, want ErrCoordinatorUnavailable", err)
 	}
 

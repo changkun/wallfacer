@@ -52,9 +52,9 @@ type sessionRegistry struct {
 }
 
 // create spawns a new PTY-backed shell session and registers it as the active session.
-func (r *sessionRegistry) create(shell, cwd string, cols, rows int) (string, error) {
+func (r *sessionRegistry) create(connCtx context.Context, shell, cwd string, cols, rows int) (string, error) {
 	id := uuid.New().String()
-	ctx, cancel := context.WithCancel(r.connCtx)
+	ctx, cancel := context.WithCancel(connCtx)
 
 	cmd := exec.CommandContext(ctx, shell)
 	cmd.Dir = cwd
@@ -330,7 +330,7 @@ func (h *Handler) HandleTerminalWS(w http.ResponseWriter, r *http.Request) {
 		connCtx:  connCtx,
 	}
 
-	sessionID, err := registry.create(shell, cwd, cols, rows)
+	sessionID, err := registry.create(connCtx, shell, cwd, cols, rows)
 	if err != nil {
 		logger.Handler.Error("terminal: pty start failed", "error", err)
 		_ = conn.Close(websocket.StatusInternalError, "failed to start shell")
@@ -434,7 +434,7 @@ func (h *Handler) HandleTerminalWS(w http.ResponseWriter, r *http.Request) {
 			case "ping":
 				_ = conn.Write(connCtx, websocket.MessageText, []byte(`{"type":"pong"}`))
 			case "create_session":
-				newID, createErr := registry.create(shell, cwd, cols, rows)
+				newID, createErr := registry.create(connCtx, shell, cwd, cols, rows)
 				if createErr != nil {
 					_ = conn.Write(connCtx, websocket.MessageText, []byte(`{"type":"error","data":"failed to create session"}`))
 					continue

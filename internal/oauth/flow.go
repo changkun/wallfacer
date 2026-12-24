@@ -77,7 +77,7 @@ func NewManager() *Manager {
 // Start begins an OAuth flow for the given provider. If a flow is already
 // in progress for this provider, it is cancelled first. Returns the
 // authorization URL the user should open in their browser.
-func (m *Manager) Start(_ context.Context, provider Provider) (string, error) {
+func (m *Manager) Start(ctx context.Context, provider Provider) (string, error) {
 	m.Cancel(provider.Name)
 
 	verifier, err := GenerateCodeVerifier()
@@ -91,8 +91,8 @@ func (m *Manager) Start(_ context.Context, provider Provider) (string, error) {
 		return "", fmt.Errorf("generate state: %w", err)
 	}
 
-	// Use Background — the flow outlives the HTTP request that started it.
-	flowCtx, flowCancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	// The flow outlives the HTTP request that started it.
+	flowCtx, flowCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
 
 	cbPath := provider.CallbackPath
 	if cbPath == "" {

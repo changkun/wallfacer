@@ -1166,7 +1166,6 @@ func (h *Handler) tryAutoReview(ctx context.Context) {
 		if !h.beginReview(c.task.ID) {
 			continue
 		}
-		c := c // capture loop variable
 		go func() {
 			defer h.endReview(c.task.ID)
 			if err := h.runReview(ctx, c.store, c.task); err != nil {
@@ -1366,6 +1365,7 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 	// result onto a task whose worktree has already moved on.
 	ft, err := s.GetTask(ctx, t.ID)
 	if err != nil || ft == nil || ft.Status != store.TaskStatusWaiting {
+		//nolint:nilerr // a task that is gone has no result to keep, like one that moved on
 		return nil
 	}
 	if err := s.UpdateTaskReview(ctx, t.ID, result.Unresolved, result.Headline, result.SessionDir); err != nil {

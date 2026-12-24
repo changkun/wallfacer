@@ -80,7 +80,8 @@ func (h *Handler) ListArtifacts(w http.ResponseWriter, r *http.Request) {
 	if root != "" {
 		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
-				return nil // unreadable entry: skip, keep listing the rest
+				//nolint:nilerr // an unreadable entry is skipped and the rest is listed
+				return nil
 			}
 			if d.IsDir() {
 				if p != root && (strings.HasPrefix(d.Name(), ".") || skipDirs[d.Name()]) {
@@ -93,6 +94,7 @@ func (h *Handler) ListArtifacts(w http.ResponseWriter, r *http.Request) {
 			}
 			rel, rerr := filepath.Rel(root, p)
 			if rerr != nil {
+				//nolint:nilerr // an entry with no path under the root is skipped and the rest is listed
 				return nil
 			}
 			rel = filepath.ToSlash(rel)

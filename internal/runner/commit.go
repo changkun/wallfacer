@@ -43,6 +43,8 @@ func newCommitMessageGenerationError(format string, args ...any) error {
 // Commit creates its own timeout context and runs the full commit pipeline
 // (stage → rebase → merge → cleanup) for a task.
 // Returns an error if any phase of the pipeline fails.
+//
+//nolint:contextcheck // the pipeline runs under the runner's context and the task's timeout, whoever starts it
 func (r *Runner) Commit(taskID uuid.UUID, sessionID string) error {
 	task, err := r.taskStore(taskID).GetTask(r.shutdownCtx, taskID)
 	if err != nil {

@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -96,7 +97,7 @@ func TestCallbackServer_Timeout(t *testing.T) {
 	if err == nil {
 		t.Fatal("Wait should return error on timeout")
 	}
-	if err != context.DeadlineExceeded {
+	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("err = %v; want context.DeadlineExceeded", err)
 	}
 }

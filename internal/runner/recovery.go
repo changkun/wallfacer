@@ -223,9 +223,9 @@ func monitorContainerUntilStoppedWithConfig(ctx context.Context, s *store.Store,
 
 	// storeCtx is intentionally decoupled from the monitor lifetime so that
 	// store writes always complete even when ctx is cancelled or timed out.
-	// Using context.Background() here prevents a server shutdown from
-	// aborting the final status transition that moves the task to waiting.
-	storeCtx := context.Background()
+	// Dropping the cancellation prevents a server shutdown from aborting the
+	// final status transition that moves the task to waiting.
+	storeCtx := context.WithoutCancel(ctx)
 
 	transitionToWaiting := func() {
 		cur, getErr := s.GetTask(storeCtx, taskID)

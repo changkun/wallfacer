@@ -147,8 +147,8 @@ func (h *Handler) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	collect := func() []gitutil.WorkspaceGitStatus {
-		return collectWorkspaceStatuses(h.visibleWorkspaces(r.Context()))
+	collect := func(ctx context.Context) []gitutil.WorkspaceGitStatus {
+		return collectWorkspaceStatuses(h.visibleWorkspaces(ctx))
 	}
 
 	send := func(statuses []gitutil.WorkspaceGitStatus) bool {
@@ -164,7 +164,7 @@ func (h *Handler) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 		return true
 	}
 
-	current := collect()
+	current := collect(r.Context())
 	if !send(current) {
 		return
 	}
@@ -177,7 +177,7 @@ func (h *Handler) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		case <-ticker.C:
-			next := collect()
+			next := collect(r.Context())
 			nextData, nextErr := json.Marshal(next, jsonopt.Write)
 			curData, curErr := json.Marshal(current, jsonopt.Write)
 			if nextErr != nil || curErr != nil {

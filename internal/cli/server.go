@@ -387,7 +387,7 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) *Serv
 	// (ForceLogin) and have no writable per-user token store, so the endpoints
 	// stay 503 there — which is also the signal the SPA uses to fall back to the
 	// /login redirect instead of showing the device modal.
-	if !cloudMode && authClient != nil && coordTokenStore != nil {
+	if !cloudMode && coordTokenStore != nil {
 		h.SetDeviceAuth(&handler.DeviceAuth{OIDC: authClient, Store: coordTokenStore})
 	}
 

@@ -646,9 +646,11 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 	// When the parallel task limit changes, re-evaluate immediately so new
 	// capacity is filled without waiting for the next store event.
 	if req.MaxParallelTasks != nil {
+		//nolint:contextcheck // the pass outlives the request and stops with the server
 		go h.tryAutoPromote(h.runner.ShutdownCtx())
 	}
 	if req.MaxTestParallelTasks != nil {
+		//nolint:contextcheck // the pass outlives the request and stops with the server
 		go h.tryAutoTest(h.runner.ShutdownCtx())
 	}
 

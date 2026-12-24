@@ -122,7 +122,9 @@ func (d *DeviceAuth) start(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+	// The sign-in is completed on another device after this request has been
+	// answered, so the flow drops the request's cancellation.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 15*time.Minute)
 	extra := url.Values{}
 	if body.Personal || body.OrgID != "" {
 		extra["org_id"] = []string{body.OrgID}
