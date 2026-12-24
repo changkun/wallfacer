@@ -167,7 +167,7 @@ Auto-submit is part of the autoimplement pipeline. When enabled via `PUT /api/co
 The submit gate depends on which verifier owns the task (`internal/handler/tasks_autoimplement.go`):
 
 - **Test gate (default)**: the task's `LastTestResult` is `"pass"`, or the task completed naturally (`stop_reason = "end_turn"`, never tested) while auto-test is off. Tasks that failed testing are never auto-submitted.
-- **Review gate**: when review supersedes the test agent for the task (`reviewSupersedesTest`: the review toggle is on and the task has a `SessionID` to fork from), the gate is a clean review verdict (`ReviewUnresolved == 0`). The test-pass and natural-complete shortcuts do not apply; review must clear the task first.
+- **Review gate**: when review supersedes the test agent for the task (`reviewSupersedesTest`: the review toggle is on and the task has a `SessionID` to fork from), the gate is a clean review (`ReviewOutcome == "clean"`). Work with open attacks (`"attacks"`) or a review that ended before the critics were done (`"unfinished"`, with the reason in `ReviewReason`) waits for a person. The test-pass and natural-complete shortcuts do not apply; review must clear the task first.
 
 This completes the autonomous loop: autoimplement promotes → agent executes → auto-tester (or auto-review) verifies → auto-submit commits.
 

@@ -60,7 +60,7 @@ type reviewRunConfig struct {
 
 // reviewOutcome is the terminal result of a finished run, from end.json.
 type reviewOutcome struct {
-	Termination  string         `json:"termination"`   // steady_state | cost_cap | max_turn | ...
+	Termination  string         `json:"termination"`   // steady-state, max-turn, cost-cap, malformed-output or interrupted
 	TotalAttacks int            `json:"total_attacks"` // distinct attacks raised
 	ByStatus     map[string]int `json:"by_status"`     // open/conceded/rebutted/...
 	WallSeconds  int            `json:"wall_seconds"`

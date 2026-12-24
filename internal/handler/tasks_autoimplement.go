@@ -923,7 +923,7 @@ func (h *Handler) tryAutoSubmit(ctx context.Context) {
 				reviewGate := h.reviewSupersedesTest(t)
 				var tested, naturallyComplete bool
 				if reviewGate {
-					tested = t.ReviewUnresolved != nil && *t.ReviewUnresolved == 0
+					tested = t.ReviewOutcome == store.ReviewClean
 				} else {
 					// (a) Passed verification ("pass").
 					// (b) Naturally completed (stop_reason="end_turn") and not yet tested,
@@ -1089,7 +1089,7 @@ const maxConcurrentReview = 2
 
 // beginReview reserves an in-flight slot for an review run on the given task. It
 // returns false when the task already has a run in flight or the global
-// maxConcurrentReview cap is reached. The dedup is essential: ReviewUnresolved is
+// maxConcurrentReview cap is reached. The dedup is essential: ReviewOutcome is
 // only written when a run finishes, so without this guard a multi-minute run
 // would be re-launched on every watcher tick. Callers that get true MUST call
 // endReview when the run completes.
@@ -1141,7 +1141,7 @@ type reviewCandidate struct {
 }
 
 // tryAutoReview scans all waiting tasks that have a SessionID and have not yet
-// been verified by review (ReviewUnresolved == nil), then fires a goroutine for
+// an outcome of a review, then fires a goroutine for
 // each that is not already running and fits within maxConcurrentReview. Does
 // nothing when review is disabled or its circuit breaker is open.
 func (h *Handler) tryAutoReview(ctx context.Context) {
@@ -1297,7 +1297,7 @@ func reviewStateDir(worktreePath string) string {
 // persists the result onto the given store (captured at scan time so a group
 // switch mid-run cannot redirect the write). The task must have a non-nil
 // SessionID and at least one worktree path. Returns nil on success; on error
-// the ReviewUnresolved field is left nil so the next tick retries.
+// the review is stored as not finished and waits for a person to ask again.
 func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) error {
 	if t.SessionID == nil || *t.SessionID == "" {
 		return nil
@@ -1335,11 +1335,19 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 	if err == nil {
 		result, err = h.verifier.Verify(ctx, input)
 	}
+	if ctx.Err() != nil {
+		// The server is stopping. The review has no outcome, so the next start
+		// picks the task up again.
+		return ctx.Err()
+	}
 	if err != nil {
 		h.breakers["auto-review"].recordFailure(&t.ID, err.Error())
 		h.insertEventOrLog(ctx, t.ID, store.EventTypeSystem, map[string]string{
-			"result": "Review: verification failed: " + err.Error(),
+			"result": "Review: not finished: " + err.Error(),
 		})
+		if sErr := h.storeUnfinishedReview(ctx, s, t.ID, reviewFailed, ""); sErr != nil {
+			return errors.Join(err, sErr)
+		}
 		return err
 	}
 	h.breakers["auto-review"].recordSuccess()
@@ -1361,25 +1369,26 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 		}
 	}
 
-	// Only persist if the task is still waiting: a run that completes after the
-	// task was resumed, submitted, or failed would otherwise stamp a stale
-	// result onto a task whose worktree has already moved on.
-	ft, err := s.GetTask(ctx, t.ID)
-	if err != nil || ft == nil || ft.Status != store.TaskStatusWaiting {
-		//nolint:nilerr // a task that is gone has no result to keep, like one that moved on
+	if result.Stopped != "" && result.Unresolved == 0 {
+		reason, ok := reviewStopReasons[result.Stopped]
+		if !ok {
+			reason = reviewFailed
+		}
+		h.insertEventOrLog(ctx, t.ID, store.EventTypeSystem, map[string]string{
+			"result": "Review: not finished. " + reason,
+		})
+		return h.storeUnfinishedReview(ctx, s, t.ID, reason, result.SessionDir)
+	}
+	if !stillWaiting(ctx, s, t.ID) {
 		return nil
 	}
 	if err := s.UpdateTaskReview(ctx, t.ID, result.Unresolved, result.Headline, result.SessionDir); err != nil {
 		return err
 	}
 
-	// Verdict gate. A clean verdict lets autoimplement proceed (auto-submit checks
-	// ReviewUnresolved == 0); any unresolved attack is a hard barrier — the task
-	// stays parked in waiting and autoimplement does not auto-resume it. Clearing the
-	// barrier is a human act: confirm the work, or resume with steering, which
-	// calls ClearReviewResult and triggers fresh re-verification. (Autoimplement used
-	// to auto-resume with the attacks as feedback up to MaxReviewRetries; that loop
-	// was removed in favor of explicit human confirmation.)
+	// Only a clean outcome lets autoimplement submit the task. With an open
+	// attack the task stays in waiting until a person confirms the work or
+	// resumes it, which clears the outcome and leads to a new review.
 	if result.Unresolved == 0 {
 		h.insertEventOrLog(ctx, t.ID, store.EventTypeSystem, map[string]string{
 			"result": "Review: verification clean — no unresolved attacks.",
@@ -1390,4 +1399,29 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 		})
 	}
 	return nil
+}
+
+const reviewFailed = "A reviewer could not be run or stopped with an error. The timeline of the task has the details."
+
+// reviewStopReasons say to the person who reads the task why a review ended
+// before the critics were done.
+var reviewStopReasons = map[wadversarial.StopReason]string{
+	wadversarial.StoppedByCostCap:   "The token limit for reviews was reached before the reviewers were done.",
+	wadversarial.StoppedByBadOutput: "A reviewer did not answer in the expected form.",
+	wadversarial.StoppedByInterrupt: "The review was interrupted.",
+}
+
+func (h *Handler) storeUnfinishedReview(ctx context.Context, s *store.Store, id uuid.UUID, reason, sessionDir string) error {
+	if !stillWaiting(ctx, s, id) {
+		return nil
+	}
+	return s.UpdateTaskReviewUnfinished(ctx, id, reason, sessionDir)
+}
+
+// stillWaiting reports whether the task has stayed in waiting during a review.
+// Once it was resumed, submitted or removed the review speaks of work that has
+// moved on, and its outcome is dropped.
+func stillWaiting(ctx context.Context, s *store.Store, id uuid.UUID) bool {
+	t, err := s.GetTask(ctx, id)
+	return err == nil && t.Status == store.TaskStatusWaiting
 }

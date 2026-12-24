@@ -87,6 +87,9 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		{name: "UpdateTaskReview", update: func(s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskReview(ctx, id, number, text, text)
 		}},
+		{name: "UpdateTaskReviewUnfinished", update: func(s *store.Store, id uuid.UUID) error {
+			return s.UpdateTaskReviewUnfinished(ctx, id, text, text)
+		}},
 		{name: "ClearReviewResult", update: func(s *store.Store, id uuid.UUID) error {
 			return s.ClearReviewResult(ctx, id)
 		}},

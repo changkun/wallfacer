@@ -51,7 +51,7 @@ Waiting tasks that have not been verified (`LastTestResult` empty), have all wor
 Verified waiting tasks move to done automatically. The gate depends on the verifier in play:
 
 - **Test gate** (default): the task's last test result is `pass`. As a shortcut, a task that ended naturally (`end_turn` stop reason) and was never tested qualifies, but only while auto-test is off; with auto-test on, testing runs first.
-- **Review gate**: when Review supersedes the test agent for a task, the gate is a clean Review verdict (zero unresolved attacks). The test-pass and natural-completion shortcuts do not apply.
+- **Review gate**: when Review supersedes the test agent for a task, the gate is a clean Review verdict: the critics finished and nothing they raised stands. The test-pass and natural-completion shortcuts do not apply.
 
 In addition, every worktree must be up to date with the default branch and free of merge conflicts. Tasks with a session go through the commit pipeline (committing state, commit message generation); sessionless tasks move straight to done. Tasks that failed testing are never auto-submitted.
 
@@ -72,6 +72,7 @@ Scope and behavior:
 - Review supersedes the test agent **only for tasks with a session** (Review forks the session to build the proposer). Sessionless tasks fall back to the regular test agent even with Review on.
 - Eligible waiting tasks are verified automatically when the `review` toggle is on; at most 2 Review runs execute concurrently, outside the regular task caps.
 - A clean verdict (zero unresolved attacks) lets auto-submit proceed. Any unresolved attack is a hard barrier: the task stays parked in waiting and is not auto-resumed. Clearing the barrier is a human act, either confirming the work or resuming with steering, which discards the verdict and triggers fresh re-verification.
+- A run that ends before the critics are done, because the token budget is used up or an agent fails, is **not finished**. It submits nothing and is not repeated by itself: start Review again on the task, with a larger `WALLFACER_REVIEW_COST_CAP` if the budget was the reason.
 - The full debate transcript, verdict, and cost render in the task detail's Adversarial Verification panel; Review spend is attributed to the task's usage breakdown.
 
 Depth knobs, as environment variables:

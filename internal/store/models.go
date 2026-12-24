@@ -437,15 +437,32 @@ type Task struct {
 	// cycle).
 	RoutineSpawnFlow string `json:"routine_spawn_flow,omitempty"`
 
-	// Review adversarial-verification fields. Set by tryAutoAdon / the
-	// manual /api/tasks/{id}/review trigger after a run completes.
-	// nil ReviewUnresolved means review has not run for this task.
-	// 0 means it ran and found no unresolved attacks (clean).
-	// >0 means open disputes remain; ReviewHeadline holds the claim text.
-	ReviewUnresolved *int   `json:"review_unresolved,omitzero"`
+	// ReviewOutcome is what the last review of the task's work came to; empty
+	// when none has ended since the work last changed.
+	ReviewOutcome ReviewOutcome `json:"review_outcome,omitempty"`
+	// ReviewReason says why a review is not finished, in a sentence for the
+	// person who reads the task.
+	ReviewReason string `json:"review_reason,omitempty"`
+	// ReviewUnresolved is the number of attacks that stand. It is absent unless
+	// the outcome is clean or attacks.
+	ReviewUnresolved *int `json:"review_unresolved,omitzero"`
+	// ReviewHeadline is the claim of the most disputed attack that stands.
 	ReviewHeadline   string `json:"review_headline,omitempty"`
 	ReviewSessionDir string `json:"review_session_dir,omitempty"`
 }
+
+// ReviewOutcome is what a review of a task's work came to.
+type ReviewOutcome string
+
+const (
+	// ReviewClean means that the critics finished and nothing they raised
+	// stands. It is the only outcome that lets work be submitted.
+	ReviewClean ReviewOutcome = "clean"
+	// ReviewAttacks means that something the critics raised stands.
+	ReviewAttacks ReviewOutcome = "attacks"
+	// ReviewUnfinished means that the review ended before it could judge.
+	ReviewUnfinished ReviewOutcome = "unfinished"
+)
 
 // IsAutoRetryEligible reports whether task t is eligible for an automatic retry
 // given the failure category that caused it to fail. It returns false when:

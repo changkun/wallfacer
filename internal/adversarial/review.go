@@ -99,11 +99,23 @@ func (v *ReviewVerifier) Verify(ctx context.Context, in VerifyInput) (*VerifyRes
 		return nil, err
 	}
 	return &VerifyResult{
+		Stopped:    stopReason(sum.Termination),
 		Unresolved: sum.Unresolved,
 		Headline:   sum.Headline,
 		SessionDir: sum.SessionDir,
 		USD:        sum.USD,
 	}, nil
+}
+
+// stopReason returns why the engine ended the run early, or "" when the critics
+// had nothing more to say or the agreed rounds were over.
+func stopReason(termination string) StopReason {
+	switch termination {
+	case "steady-state", "max-turn":
+		return ""
+	default:
+		return StopReason(termination)
+	}
 }
 
 // buildTaskContext combines the task prompt and acceptance criteria into

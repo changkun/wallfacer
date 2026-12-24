@@ -179,6 +179,9 @@ export interface RetryRecord {
   failure_category?: FailureCategory;
 }
 
+/** ReviewOutcome is what a review of a task's work came to. */
+export type ReviewOutcome = 'attacks' | 'clean' | 'unfinished';
+
 /**
  * SandboxActivity identifies which phase of a task a container run belongs to.
  * The routing constants (Implementation through AgentSession) are used for
@@ -414,13 +417,21 @@ export interface Task {
    */
   routine_spawn_flow?: string;
   /**
-   * Review adversarial-verification fields. Set by tryAutoAdon / the
-   * manual /api/tasks/{id}/review trigger after a run completes.
-   * nil ReviewUnresolved means review has not run for this task.
-   * 0 means it ran and found no unresolved attacks (clean).
-   * >0 means open disputes remain; ReviewHeadline holds the claim text.
+   * ReviewOutcome is what the last review of the task's work came to; empty
+   * when none has ended since the work last changed.
+   */
+  review_outcome?: ReviewOutcome;
+  /**
+   * ReviewReason says why a review is not finished, in a sentence for the
+   * person who reads the task.
+   */
+  review_reason?: string;
+  /**
+   * ReviewUnresolved is the number of attacks that stand. It is absent unless
+   * the outcome is clean or attacks.
    */
   review_unresolved?: number;
+  /** ReviewHeadline is the claim of the most disputed attack that stands. */
   review_headline?: string;
   review_session_dir?: string;
 }
@@ -710,13 +721,21 @@ export interface TaskSearchResult {
    */
   routine_spawn_flow?: string;
   /**
-   * Review adversarial-verification fields. Set by tryAutoAdon / the
-   * manual /api/tasks/{id}/review trigger after a run completes.
-   * nil ReviewUnresolved means review has not run for this task.
-   * 0 means it ran and found no unresolved attacks (clean).
-   * >0 means open disputes remain; ReviewHeadline holds the claim text.
+   * ReviewOutcome is what the last review of the task's work came to; empty
+   * when none has ended since the work last changed.
+   */
+  review_outcome?: ReviewOutcome;
+  /**
+   * ReviewReason says why a review is not finished, in a sentence for the
+   * person who reads the task.
+   */
+  review_reason?: string;
+  /**
+   * ReviewUnresolved is the number of attacks that stand. It is absent unless
+   * the outcome is clean or attacks.
    */
   review_unresolved?: number;
+  /** ReviewHeadline is the claim of the most disputed attack that stands. */
   review_headline?: string;
   review_session_dir?: string;
   /** "title" | "prompt" | "tags" | "oversight" */

@@ -187,16 +187,45 @@ func (s *Store) UpdateTaskTrace(_ context.Context, id uuid.UUID, traceJSON strin
 	})
 }
 
-// UpdateTaskReview persists review adversarial-verification results onto a task.
-// unresolved is 0 for a clean run; headline holds the highest-contention claim.
-// sessionDir is the absolute path to the .review/sessions/<id>/ folder.
+// UpdateTaskReview stores the verdict of a review that has judged the work.
+// unresolved is the number of attacks that stand, headline the claim of the most
+// disputed one, and sessionDir the .review/sessions/<id>/ folder of the run.
 func (s *Store) UpdateTaskReview(_ context.Context, id uuid.UUID, unresolved int, headline, sessionDir string) error {
 	return s.mutateTask(id, func(t *Task) error {
+		t.clearReview()
+		t.ReviewOutcome = reviewOutcomeOf(unresolved)
 		t.ReviewUnresolved = &unresolved
 		t.ReviewHeadline = headline
 		t.ReviewSessionDir = sessionDir
 		return nil
 	})
+}
+
+// UpdateTaskReviewUnfinished stores that a review ended without a verdict, and
+// why. sessionDir is empty when the run did not get as far as having one.
+func (s *Store) UpdateTaskReviewUnfinished(_ context.Context, id uuid.UUID, reason, sessionDir string) error {
+	return s.mutateTask(id, func(t *Task) error {
+		t.clearReview()
+		t.ReviewOutcome = ReviewUnfinished
+		t.ReviewReason = reason
+		t.ReviewSessionDir = sessionDir
+		return nil
+	})
+}
+
+func reviewOutcomeOf(unresolved int) ReviewOutcome {
+	if unresolved == 0 {
+		return ReviewClean
+	}
+	return ReviewAttacks
+}
+
+func (t *Task) clearReview() {
+	t.ReviewOutcome = ""
+	t.ReviewReason = ""
+	t.ReviewUnresolved = nil
+	t.ReviewHeadline = ""
+	t.ReviewSessionDir = ""
 }
 
 // UpdateTaskCriteria sets a task's free-form acceptance Criteria. Callers gate
@@ -209,15 +238,12 @@ func (s *Store) UpdateTaskCriteria(_ context.Context, id uuid.UUID, criteria str
 	})
 }
 
-// ClearReviewResult clears a task's review verdict (ReviewUnresolved back to nil) so
-// the task is eligible for re-verification. Called when a task is resumed for
-// more work: the prior verdict was computed against an earlier diff and is stale
-// once new commits land. A no-op when nothing was set.
+// ClearReviewResult removes the outcome of a task's review, so that the task is
+// reviewed again. A review judges the work as it was, and says nothing about it
+// once a resumed task has changed it.
 func (s *Store) ClearReviewResult(_ context.Context, id uuid.UUID) error {
 	return s.mutateTask(id, func(t *Task) error {
-		t.ReviewUnresolved = nil
-		t.ReviewHeadline = ""
-		t.ReviewSessionDir = ""
+		t.clearReview()
 		return nil
 	})
 }

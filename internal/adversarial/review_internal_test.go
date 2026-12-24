@@ -142,3 +142,20 @@ func TestNewReviewVerifier_DefaultsToClaude(t *testing.T) {
 		t.Errorf("default rotation -> %q, want claude", got)
 	}
 }
+
+// TestStopReason_OnlyACompleteRunHasNone treats an ending it does not know as one
+// that came too early.
+func TestStopReason_OnlyACompleteRunHasNone(t *testing.T) {
+	for termination, want := range map[string]StopReason{
+		"steady-state":     "",
+		"max-turn":         "",
+		"cost-cap":         StoppedByCostCap,
+		"malformed-output": StoppedByBadOutput,
+		"interrupted":      StoppedByInterrupt,
+		"something new":    "something new",
+	} {
+		if got := stopReason(termination); got != want {
+			t.Errorf("stopReason(%q) = %q, want %q", termination, got, want)
+		}
+	}
+}

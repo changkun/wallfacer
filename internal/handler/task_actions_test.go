@@ -273,7 +273,7 @@ func TestTaskAction_ReviewStoresTheVerdict(t *testing.T) {
 	}
 }
 
-// A review that fails leaves no verdict, so that it can be asked for again, and
+// A review that fails leaves no verdict and can be asked for again, and
 // a second one is refused while the first still runs.
 func TestTaskAction_ReviewFailureAndSecondRequest(t *testing.T) {
 	repo := newRepo(t)
@@ -289,7 +289,7 @@ func TestTaskAction_ReviewFailureAndSecondRequest(t *testing.T) {
 	if got := a.task(t, id); got.ReviewUnresolved != nil || got.Status != store.TaskStatusWaiting {
 		t.Errorf("unresolved = %v in %s, want no verdict and a waiting task", got.ReviewUnresolved, got.Status)
 	}
-	if !a.hasEvent(t, id, store.EventTypeSystem, "Review: verification failed") || !a.hasEvent(t, id, store.EventTypeSystem, "no credits") {
+	if !a.hasEvent(t, id, store.EventTypeSystem, "Review: not finished") || !a.hasEvent(t, id, store.EventTypeSystem, "no credits") {
 		t.Error("the failure is not recorded with its cause")
 	}
 }
