@@ -266,31 +266,6 @@ func TestUpdateEnvConfig_InvalidJSON(t *testing.T) {
 	}
 }
 
-// TestUpdateEnvConfig_ClampsMinParallel verifies that max_parallel_tasks < 1 is clamped to 1.
-func TestUpdateEnvConfig_ClampsMinParallel(t *testing.T) {
-	h, _ := newTestHandlerWithEnv(t)
-
-	body := `{"max_parallel_tasks": 0}`
-	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, req)
-
-	if w.Code != http.StatusNoContent {
-		t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
-	}
-
-	// Verify the stored value is 1 (clamped from 0).
-	req2 := httptest.NewRequest(http.MethodGet, "/api/env", nil)
-	w2 := httptest.NewRecorder()
-	h.GetEnvConfig(w2, req2)
-	var resp envConfigResponse
-	_ = json.UnmarshalRead(w2.Body, &resp, jsonopt.Read)
-
-	if resp.MaxParallelTasks != 1 {
-		t.Errorf("expected clamped value of 1, got %d", resp.MaxParallelTasks)
-	}
-}
-
 // TestUpdateEnvConfig_EmptyTokenTreatedAsNoChange verifies that empty oauth_token is ignored.
 func TestUpdateEnvConfig_EmptyTokenTreatedAsNoChange(t *testing.T) {
 	h, _ := newTestHandlerWithEnv(t)
@@ -540,18 +515,5 @@ func TestLogout_ClearsCoordinationToken(t *testing.T) {
 	h.LogoutNotify(httptest.NewRecorder(), req2)
 	if called != 2 {
 		t.Fatalf("LogoutNotify: hook called %d times, want 2", called)
-	}
-}
-
-// TestSetAutopush_Toggle verifies that SetAutopush toggles the autopush state.
-func TestSetAutopush_Toggle(t *testing.T) {
-	h := newTestHandler(t)
-	h.SetAutopush(true)
-	if !h.AutopushEnabled() {
-		t.Error("expected autopush=true after SetAutopush(true)")
-	}
-	h.SetAutopush(false)
-	if h.AutopushEnabled() {
-		t.Error("expected autopush=false after SetAutopush(false)")
 	}
 }

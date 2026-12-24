@@ -6,10 +6,13 @@ package handler
 import (
 	"context"
 	"fmt"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -453,17 +456,17 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		CodexTitleModel      *string                              `json:"codex_title_model"`
 		DefaultSandbox       *harness.ID                          `json:"default_sandbox"`
 		SandboxByActivity    map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity"`
-		MaxParallelTasks     *int                                 `json:"max_parallel_tasks"`
-		MaxTestParallelTasks *int                                 `json:"max_test_parallel_tasks"`
-		MaxAgents            *int                                 `json:"max_agents"`
-		AgentNice            *int                                 `json:"agent_nice"`
-		ReviewForks          *int                                 `json:"review_forks"`
-		ReviewRounds         *int                                 `json:"review_rounds"`
-		ReviewCostCap        *int                                 `json:"review_cost_cap"`
-		OversightInterval    *int                                 `json:"oversight_interval"`
-		ArchivedTasksPerPage *int                                 `json:"archived_tasks_per_page"`
+		MaxParallelTasks     *float64                             `json:"max_parallel_tasks"`
+		MaxTestParallelTasks *float64                             `json:"max_test_parallel_tasks"`
+		MaxAgents            *float64                             `json:"max_agents"`
+		AgentNice            *float64                             `json:"agent_nice"`
+		ReviewForks          *float64                             `json:"review_forks"`
+		ReviewRounds         *float64                             `json:"review_rounds"`
+		ReviewCostCap        *float64                             `json:"review_cost_cap"`
+		OversightInterval    *float64                             `json:"oversight_interval"`
+		ArchivedTasksPerPage *float64                             `json:"archived_tasks_per_page"`
 		AutoPushEnabled      *bool                                `json:"auto_push_enabled"`
-		AutoPushThreshold    *int                                 `json:"auto_push_threshold"`
+		AutoPushThreshold    *float64                             `json:"auto_push_threshold"`
 		TerminalEnabled      *bool                                `json:"terminal_enabled"`
 	}](w, r)
 	if !ok {
@@ -483,101 +486,42 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 	if req.CursorAPIKey != nil && *req.CursorAPIKey == "" {
 		req.CursorAPIKey = nil
 	}
-	// Convert max_parallel_tasks int to string for the env file.
-	var maxParallel *string
-	if req.MaxParallelTasks != nil {
-		v := max(*req.MaxParallelTasks, 1)
-		s := fmt.Sprintf("%d", v)
-		maxParallel = &s
-	}
 
-	// Convert max_test_parallel_tasks int to string for the env file.
-	var maxTestParallel *string
-	if req.MaxTestParallelTasks != nil {
-		v := max(*req.MaxTestParallelTasks, 1)
-		s := fmt.Sprintf("%d", v)
-		maxTestParallel = &s
+	updates := envconfig.Updates{
+		SecretStore: req.SecretStore, OAuthToken: req.OAuthToken,
+		APIKey:            req.APIKey,
+		BaseURL:           req.BaseURL,
+		OpenAIAPIKey:      req.OpenAIAPIKey,
+		OpenAIBaseURL:     req.OpenAIBaseURL,
+		CursorAPIKey:      req.CursorAPIKey,
+		DefaultModel:      req.DefaultModel,
+		TitleModel:        req.TitleModel,
+		CodexDefaultModel: req.CodexDefaultModel,
+		CodexTitleModel:   req.CodexTitleModel,
+		AutoPush:          envBool(req.AutoPushEnabled),
+		TerminalEnabled:   envBool(req.TerminalEnabled),
 	}
-
-	// Convert max_agents int to string. Clamp to [0, ∞): 0 = unlimited.
-	var maxAgents *string
-	if req.MaxAgents != nil {
-		v := max(*req.MaxAgents, 0)
-		s := fmt.Sprintf("%d", v)
-		maxAgents = &s
-	}
-
-	// Convert agent_nice int to string. Clamp to [-1, 19]: -1 disables
-	// throttling, 0 keeps the backend default, 1..19 sets the niceness.
-	var agentNice *string
-	if req.AgentNice != nil {
-		v := min(max(*req.AgentNice, -1), 19)
-		s := fmt.Sprintf("%d", v)
-		agentNice = &s
-	}
-
-	// Convert review forks/rounds/cost-cap. Forks/rounds clamp to [1, ∞);
-	// cost cap to [1, ∞). These apply live (reviewTuning re-reads on each run).
-	var reviewForks *string
-	if req.ReviewForks != nil {
-		v := max(*req.ReviewForks, 1)
-		s := fmt.Sprintf("%d", v)
-		reviewForks = &s
-	}
-	var reviewRounds *string
-	if req.ReviewRounds != nil {
-		v := max(*req.ReviewRounds, 1)
-		s := fmt.Sprintf("%d", v)
-		reviewRounds = &s
-	}
-	var reviewCostCap *string
-	if req.ReviewCostCap != nil {
-		v := max(*req.ReviewCostCap, 1)
-		s := fmt.Sprintf("%d", v)
-		reviewCostCap = &s
-	}
-
-	// Convert oversight_interval int to string for the env file.
-	// Clamp to [0, 120]: 0 = disabled; 120 minutes = max.
-	var oversightInterval *string
-	if req.OversightInterval != nil {
-		v := min(max(*req.OversightInterval, 0), 120)
-		s := fmt.Sprintf("%d", v)
-		oversightInterval = &s
-	}
-	var archivedTasksPerPage *string
-	if req.ArchivedTasksPerPage != nil {
-		v := min(max(*req.ArchivedTasksPerPage, 1), 200)
-		s := fmt.Sprintf("%d", v)
-		archivedTasksPerPage = &s
-	}
-
-	// Convert auto_push_enabled bool to string for the env file.
-	var autoPush *string
-	if req.AutoPushEnabled != nil {
-		v := "false"
-		if *req.AutoPushEnabled {
-			v = "true"
+	for _, n := range []envNumber{
+		{"max_parallel_tasks", req.MaxParallelTasks, 1, noMaximum, &updates.MaxParallel},
+		{"max_test_parallel_tasks", req.MaxTestParallelTasks, 1, noMaximum, &updates.MaxTestParallel},
+		{"max_agents", req.MaxAgents, 0, noMaximum, &updates.MaxAgents}, // 0 means no limit
+		// -1 leaves the priority of agents alone, 0 means the default one.
+		{"agent_nice", req.AgentNice, -1, 19, &updates.AgentNice},
+		{"review_forks", req.ReviewForks, 1, noMaximum, &updates.ReviewForks},
+		{"review_rounds", req.ReviewRounds, 1, noMaximum, &updates.ReviewRounds},
+		{"review_cost_cap", req.ReviewCostCap, 1, noMaximum, &updates.ReviewCostCap},
+		{"oversight_interval", req.OversightInterval, 0, 120, &updates.OversightInterval}, // minutes; 0 turns it off
+		{"archived_tasks_per_page", req.ArchivedTasksPerPage, 1, 200, &updates.ArchivedTasksPerPage},
+		{"auto_push_threshold", req.AutoPushThreshold, 1, noMaximum, &updates.AutoPushThreshold},
+	} {
+		if !n.store() {
+			failWith(w, r, failSettingsNumber, nil, n.limits())
+			return
 		}
-		autoPush = &v
 	}
-
-	// Convert auto_push_threshold int to string for the env file.
-	// Clamp to [1, ∞): minimum threshold is 1 commit ahead.
-	var autoPushThreshold *string
-	if req.AutoPushThreshold != nil {
-		v := max(*req.AutoPushThreshold, 1)
-		s := fmt.Sprintf("%d", v)
-		autoPushThreshold = &s
-	}
-
-	var terminalEnabled *string
-	if req.TerminalEnabled != nil {
-		v := "false"
-		if *req.TerminalEnabled {
-			v = "true"
-		}
-		terminalEnabled = &v
+	if !knownHarnesses(req.DefaultSandbox, req.SandboxByActivity) {
+		fail(w, r, failSettingsHarness, nil)
+		return
 	}
 
 	// Validate the base URL if provided to prevent SSRF.
@@ -599,30 +543,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := envconfig.Update(h.envFile, envconfig.Updates{
-		SecretStore: req.SecretStore, OAuthToken: req.OAuthToken,
-		APIKey:               req.APIKey,
-		BaseURL:              req.BaseURL,
-		OpenAIAPIKey:         req.OpenAIAPIKey,
-		OpenAIBaseURL:        req.OpenAIBaseURL,
-		CursorAPIKey:         req.CursorAPIKey,
-		DefaultModel:         req.DefaultModel,
-		TitleModel:           req.TitleModel,
-		CodexDefaultModel:    req.CodexDefaultModel,
-		CodexTitleModel:      req.CodexTitleModel,
-		MaxParallel:          maxParallel,
-		MaxTestParallel:      maxTestParallel,
-		MaxAgents:            maxAgents,
-		AgentNice:            agentNice,
-		ReviewForks:          reviewForks,
-		ReviewRounds:         reviewRounds,
-		ReviewCostCap:        reviewCostCap,
-		OversightInterval:    oversightInterval,
-		ArchivedTasksPerPage: archivedTasksPerPage,
-		AutoPush:             autoPush,
-		AutoPushThreshold:    autoPushThreshold,
-		TerminalEnabled:      terminalEnabled,
-	}); err != nil {
+	if err := envconfig.Update(h.envFile, updates); err != nil {
 		http.Error(w, "failed to update env file: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -658,6 +579,76 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+var (
+	failSettingsNumber = newFailure(http.StatusUnprocessableEntity, "settings_number_out_of_range",
+		"A number is outside the range of its setting. Enter a whole number within the range.")
+	failSettingsHarness = newFailure(http.StatusUnprocessableEntity, "settings_harness_unknown",
+		"The settings name an agent or an activity that does not exist. Choose one of those listed.")
+	failSettingsNotSaved = newFailure(http.StatusInternalServerError, "settings_not_saved",
+		"The settings could not be saved. Check that the settings file can be written, then try again.")
+)
+
+// noMaximum is the upper limit of a number that has none of its own. It keeps
+// what is stored within the integers of every platform.
+const noMaximum = math.MaxInt32
+
+// envNumber is a number of a settings request and the range it has to be in.
+type envNumber struct {
+	field    string
+	value    *float64
+	min, max int
+	into     **string
+}
+
+// store hands the number over to be written, and reports false when the setting
+// cannot hold it. An absent number leaves the setting alone.
+func (n envNumber) store() bool {
+	if n.value == nil {
+		return true
+	}
+	v := *n.value
+	if v != math.Trunc(v) || v < float64(n.min) || v > float64(n.max) {
+		return false
+	}
+	s := strconv.Itoa(int(v))
+	*n.into = &s
+	return true
+}
+
+func (n envNumber) limits() map[string]any {
+	limits := map[string]any{"field": n.field, "min": n.min}
+	if n.max != noMaximum {
+		limits["max"] = n.max
+	}
+	return limits
+}
+
+func envBool(v *bool) *string {
+	if v == nil {
+		return nil
+	}
+	s := strconv.FormatBool(*v)
+	return &s
+}
+
+// knownHarnesses reports whether everything a request names exists. An empty
+// name clears a choice.
+func knownHarnesses(def *harness.ID, byActivity map[store.SandboxActivity]harness.ID) bool {
+	known := func(id harness.ID) bool {
+		id = harness.NormalizeID(string(id))
+		return id == "" || id.IsValid()
+	}
+	if def != nil && !known(*def) {
+		return false
+	}
+	for activity, id := range byActivity {
+		if !slices.Contains(store.SandboxActivities, activity) || !known(id) {
+			return false
+		}
+	}
+	return true
 }
 
 // isAuthError checks if the test output contains authentication error indicators.

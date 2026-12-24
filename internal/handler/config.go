@@ -15,7 +15,6 @@ import (
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -354,6 +353,13 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// First, because it is the only switch that can fail to be saved.
+	if req.Autopush != nil {
+		if err := envconfig.Update(h.envFile, envconfig.Updates{AutoPush: envBool(req.Autopush)}); err != nil {
+			fail(w, r, failSettingsNotSaved, err)
+			return
+		}
+	}
 	if req.WorkspaceGroups != nil {
 		if err := workspace.SaveGroups(h.configDir, req.WorkspaceGroups); err != nil {
 			http.Error(w, "save workspace groups: "+err.Error(), http.StatusInternalServerError)
@@ -373,20 +379,6 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 	if req.Autoimplement != nil || req.Autotest != nil ||
 		req.Autosubmit != nil || req.Autosync != nil {
 		h.persistCurrentGroupToggles()
-	}
-	// Auto-push: update both the in-memory toggle and the .env file so the
-	// runner (which reads .env on every commit) picks it up immediately.
-	if req.Autopush != nil {
-		h.SetAutopush(*req.Autopush)
-		if h.envFile != "" {
-			v := "false"
-			if *req.Autopush {
-				v = "true"
-			}
-			if err := envconfig.Update(h.envFile, envconfig.Updates{AutoPush: &v}); err != nil {
-				logger.Handler.Warn("config: failed to persist autopush setting to .env", "error", err)
-			}
-		}
 	}
 	resp := map[string]any{
 		"autoimplement": h.AutoimplementEnabled(),
