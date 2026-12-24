@@ -1,0 +1,255 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package runner_test
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"latere.ai/x/pkg/metrics"
+
+	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+// TestEdge_HealthWatcherRestoresAWorktree checks the first scan of the watcher
+// on worktrees that lost their folder or their link to the repository: they
+// are rebuilt with the work committed on the branch, and the task's events and
+// the counter record it. The watcher ends with its context.
+func TestEdge_HealthWatcherRestoresAWorktree(t *testing.T) {
+	t.Parallel()
+	for _, lost := range []string{"", ".git"} {
+		t.Run("lost folder/"+lost, func(t *testing.T) {
+			t.Parallel()
+			reg := metrics.NewRegistry()
+			b := newBench(t, []string{newRepo(t)}, nil, func(c *runner.RunnerConfig) { c.Reg = reg })
+			task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+			commit(t, wt, "work.txt", "committed work")
+			remove(t, filepath.Join(wt, lost))
+
+			stop := start(t, b.StartWorktreeHealthWatcher)
+			waitUntil(t, "the restore is on record", func() bool {
+				return strings.Contains(b.events(task, store.EventTypeSystem), "worktree restored")
+			})
+			stop()
+			if got := readFile(filepath.Join(wt, "work.txt")); got != "committed work" || git(t, wt, "branch", "--show-current") != task.BranchName {
+				t.Errorf("work.txt = %q on %q, want the committed work on the task's branch", got, git(t, wt, "branch", "--show-current"))
+			}
+			var sb strings.Builder
+			reg.WritePrometheus(&sb)
+			if !strings.Contains(sb.String(), "wallfacer_worktree_restorations_total 1") {
+				t.Errorf("metrics lack the restoration:\n%s", sb.String())
+			}
+		})
+	}
+}
+
+// start runs a watcher and returns a function that stops it and waits.
+func start(t *testing.T, watcher func(context.Context)) (stop func()) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		watcher(ctx)
+	}()
+	stop = func() {
+		cancel()
+		<-done
+	}
+	t.Cleanup(stop)
+	return stop
+}
+
+// TestEdge_CollectionRemovesFinishedWorktrees checks both ways in which the
+// folders of finished tasks go, the periodic collection and the one at start:
+// the folder of a cancelled task goes, while that of a waiting task, an
+// unknown task and a plain file stay.
+func TestEdge_CollectionRemovesFinishedWorktrees(t *testing.T) {
+	t.Setenv("WALLFACER_WORKTREE_GC_INTERVAL", "10ms")
+	for name, collect := range map[string]func(*testing.T, *bench) func(){
+		"periodic": func(t *testing.T, b *bench) func() { return start(t, b.StartWorktreeGC) },
+		"prune":    func(_ *testing.T, b *bench) func() { b.PruneUnknownWorktrees(); return func() {} },
+		"recovery": func(_ *testing.T, b *bench) func() {
+			runner.RecoverOrphanedTasks(context.Background(), b.store, b.Runner)
+			return func() {}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := newBench(t, []string{newRepo(t)}, nil)
+			_, gone := b.addWorktreeTask(store.TaskStatusCancelled)
+			_, waiting := b.addWorktreeTask(store.TaskStatusWaiting)
+			unknown, plain := filepath.Join(b.WorktreesDir(), uuid.NewString(), "a.txt"), filepath.Join(b.WorktreesDir(), "file.txt")
+			writeFile(t, unknown, "x")
+			writeFile(t, plain, "x")
+			stop := collect(t, b)
+			waitUntil(t, "the folder is gone", func() bool { return !exists(filepath.Dir(gone)) })
+			stop()
+			for _, kept := range []string{waiting, unknown, plain} {
+				if !exists(kept) {
+					t.Errorf("%s was removed", kept)
+				}
+			}
+			if got := git(t, waiting, "status", "--porcelain"); got != "" {
+				t.Errorf("the waiting task's worktree reports %q", got)
+			}
+		})
+	}
+}
+
+// TestEdge_WorktreesOfSeveralWorkspaces checks the set-up and removal of a task
+// on two workspaces, and that a workspace that cannot be set up takes the
+// worktrees before it back.
+func TestEdge_WorktreesOfSeveralWorkspaces(t *testing.T) {
+	t.Parallel()
+	repo, folder := newRepo(t), t.TempDir()
+	writeFile(t, filepath.Join(folder, "a.txt"), "a")
+	b := newBench(t, []string{repo, folder}, nil)
+	task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
+	if got := readFile(filepath.Join(task.WorktreePaths[folder], "a.txt")); got != "a" || !exists(filepath.Join(task.WorktreePaths[repo], "README.md")) {
+		t.Errorf("a.txt = %q, README.md there: %v, want a copy of both workspaces", got, exists(filepath.Join(task.WorktreePaths[repo], "README.md")))
+	}
+	b.CleanupWorktrees(task.ID, task.WorktreePaths, task.BranchName)
+	if exists(filepath.Join(b.WorktreesDir(), task.ID.String())) || git(t, repo, "branch", "--list", "task/*") != "" {
+		t.Error("the task's folder or branch is still there")
+	}
+
+	b = newBench(t, []string{repo, filepath.Join(folder, "gone")}, nil)
+	task = b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}), "go", "")
+	if task.Status != store.TaskStatusFailed || task.FailureCategory != store.FailureCategoryWorktree || len(b.launches()) != 0 {
+		t.Errorf("status %s, category %q after %d launches, want the failed set-up", task.Status, task.FailureCategory, len(b.launches()))
+	}
+	if exists(filepath.Join(b.WorktreesDir(), task.ID.String())) || git(t, repo, "branch", "--list", "task/*") != "" {
+		t.Error("the failed set-up left a folder or a branch")
+	}
+}
+
+// TestEdge_RecoveryAfterARestart checks what a start does with the tasks it
+// finds under way: an agent that stopped with the server leaves its task
+// waiting, and a task without its worktree or in the middle of a commit fails.
+func TestEdge_RecoveryAfterARestart(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{newRepo(t)}, nil)
+	stopped, _ := b.addWorktreeTask(store.TaskStatusInProgress)
+	committing, _ := b.addWorktreeTask(store.TaskStatusCommitting)
+	lost, wt := b.addWorktreeTask(store.TaskStatusInProgress)
+	remove(t, wt)
+	runner.RecoverOrphanedTasks(context.Background(), b.store, b.Runner)
+	for _, tc := range []struct {
+		task   *store.Task
+		status store.TaskStatus
+		typ    store.EventType
+		event  string
+	}{
+		{stopped, store.TaskStatusWaiting, store.EventTypeSystem, "Server restarted while task was running"},
+		{committing, store.TaskStatusFailed, store.EventTypeError, "server restarted during commit"},
+		{lost, store.TaskStatusFailed, store.EventTypeError, "worktree missing"},
+	} {
+		if got := b.task(tc.task).Status; got != tc.status {
+			t.Errorf("%q: status = %s, want %s", tc.event, got, tc.status)
+		}
+		if got := b.events(tc.task, tc.typ); !strings.Contains(got, tc.event) {
+			t.Errorf("events = %s, want %q", got, tc.event)
+		}
+	}
+}
+
+// TestEdge_BoardShowsTheWorkspace checks what a task is told about the others:
+// the tasks on its own workspace, itself marked, with a shortened prompt, and
+// none of another workspace.
+func TestEdge_BoardShowsTheWorkspace(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, nil, nil)
+	add := func(repo, prompt string) *store.Task {
+		task := b.addTask(store.TaskStatusWaiting, store.TaskCreateOptions{Prompt: prompt})
+		if err := b.store.UpdateTaskWorktrees(t.Context(), task.ID, map[string]string{repo: "wt"}, "task/x"); err != nil {
+			t.Fatal(err)
+		}
+		return task
+	}
+	self, sibling, _ := add("repo-a", "self"), add("repo-a", strings.Repeat("long ", 1000)), add("repo-b", "elsewhere")
+	m, err := b.GenerateBoardManifest(t.Context(), self.ID, true)
+	if err != nil || len(m.Tasks) != 2 {
+		t.Fatalf("board = %+v, %v, want the two tasks of the workspace", m, err)
+	}
+	for _, got := range m.Tasks {
+		if got.IsSelf != (got.ID == self.ID.String()) || len(got.Prompt) >= 5000 {
+			t.Errorf("task %s: marked as itself %v, prompt of %d bytes", got.ShortID, got.IsSelf, len(got.Prompt))
+		}
+		if got.ID == sibling.ID.String() && got.WorktreeMount == nil {
+			t.Error("the sibling's worktree is not named")
+		}
+	}
+}
+
+// TestEdge_CodexSignIn checks which files of the codex CLI count as signed in.
+func TestEdge_CodexSignIn(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(1_800_000_000, 0)
+	token := func(exp int64) string {
+		return "h." + base64.RawURLEncoding.EncodeToString(fmt.Appendf(nil, `{"exp":%d}`, exp)) + ".s"
+	}
+	tokens := func(access, refresh string) string {
+		return fmt.Sprintf(`{"tokens":{"access_token":%q,"refresh_token":%q}}`, access, refresh)
+	}
+	for _, tc := range []struct {
+		name, file string
+		ok         bool
+		reason     string
+	}{
+		{"valid token", tokens(token(now.Unix()+60), ""), true, ""},
+		{"expired token", tokens(token(now.Unix()), ""), false, "expired"},
+		{"expired token that can be renewed", tokens(token(now.Unix()), "r"), true, ""},
+		{"no token", tokens("", ""), false, "no tokens"},
+		{"broken file", "{", false, "malformed"},
+		{"no file", "", false, "not found"},
+	} {
+		dir := t.TempDir()
+		if tc.file != "" {
+			writeFile(t, filepath.Join(dir, "auth.json"), tc.file)
+		}
+		b := newBench(t, nil, nil, func(c *runner.RunnerConfig) { c.CodexAuthPath = dir })
+		if ok, reason := b.HostCodexAuthStatus(now); ok != tc.ok || !strings.Contains(reason, tc.reason) {
+			t.Errorf("%s: %v, %q, want %v with %q", tc.name, ok, reason, tc.ok, tc.reason)
+		}
+		if got := b.CodexAuthPath(); (got == dir) != (tc.file != "") {
+			t.Errorf("%s: path = %q", tc.name, got)
+		}
+	}
+}
+
+// TestEdge_ReloadOfUserFiles checks that a role and a flow written to disk are
+// known after a reload, and that a file that cannot be read keeps what was
+// loaded before and is an error.
+func TestEdge_ReloadOfUserFiles(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, nil, nil)
+	writeFile(t, filepath.Join(b.AgentsDir(), "mine.yaml"), "slug: mine\ntitle: Mine\n")
+	writeFile(t, filepath.Join(b.FlowsDir(), "mine.yaml"), "slug: mine\nname: Mine\nsteps:\n  - agent_slug: title\n")
+	known := func() bool {
+		_, role := b.AgentsRegistry().Get("mine")
+		_, flow := b.FlowsRegistry().Get("mine")
+		return role && flow
+	}
+	if err := errors.Join(b.ReloadAgents(), b.ReloadFlows()); err != nil || !known() {
+		t.Fatalf("reload = %v, known: %v", err, known())
+	}
+	writeFile(t, filepath.Join(b.AgentsDir(), "broken.yaml"), "slug: [")
+	writeFile(t, filepath.Join(b.FlowsDir(), "broken.yaml"), "slug: [")
+	for name, err := range map[string]error{"agents": b.ReloadAgents(), "flows": b.ReloadFlows()} {
+		if err == nil || !strings.Contains(err.Error(), "broken.yaml") {
+			t.Errorf("reload of %s = %v, want the broken file named", name, err)
+		}
+	}
+	if !known() {
+		t.Error("the failed reload dropped what was loaded")
+	}
+}
