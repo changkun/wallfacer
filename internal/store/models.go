@@ -490,6 +490,22 @@ func (t *Task) IsRoutine() bool {
 	return t.Kind == TaskKindRoutine
 }
 
+// IsHarnessTest reports whether the task is the record of a harness test. Such
+// tests ran as archived tasks once; they are not work and appear in no count.
+func (t *Task) IsHarnessTest() bool {
+	return slices.Contains(t.Tags, "sandbox-test")
+}
+
+// Label names the task for a person: its title or, as long as it has none, the
+// first line of its prompt.
+func (t *Task) Label() string {
+	if t.Title != "" {
+		return t.Title
+	}
+	first, _, _ := strings.Cut(strings.TrimSpace(t.Prompt), "\n")
+	return strings.TrimSpace(first)
+}
+
 // cloneRefinementSessionSlice deep-copies a []RefinementSession, duplicating
 // each element's Messages slice so the clone does not share backing arrays with
 // the original.  It is called by the generated deepCloneTask function.

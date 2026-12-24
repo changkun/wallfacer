@@ -63,6 +63,9 @@ func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 		store.TaskStatusCommitting: 0,
 	}
 	for _, t := range tasks {
+		if t.IsHarnessTest() {
+			continue
+		}
 		taskStates[t.Status]++
 	}
 
