@@ -4,6 +4,8 @@
 package webserver
 
 import (
+	"errors"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,33 +13,90 @@ import (
 	"testing/fstest"
 )
 
-func TestMountSPAUsesFrontendDistFromEmbeddedRoot(t *testing.T) {
-	frontend := fstest.MapFS{
-		"frontend/dist/index.html":    {Data: []byte("<!doctype html><div id=\"app\"></div>")},
-		"frontend/dist/assets/app.js": {Data: []byte("console.log('ok')")},
+const indexPage = `<!doctype html><div id="app"></div>`
+
+// builtFrontend is a frontend build with one file in each of its directories.
+func builtFrontend() fstest.MapFS {
+	return fstest.MapFS{
+		"frontend/dist/index.html":        {Data: []byte(indexPage)},
+		"frontend/dist/manifest.json":     {Data: []byte("{}")},
+		"frontend/dist/assets/app.js":     {Data: []byte("console.log('ok')")},
+		"frontend/dist/fonts/inter.woff2": {Data: []byte("font bytes")},
+		"frontend/dist/static/robots.txt": {Data: []byte("User-agent: *")},
 	}
+}
+
+// noSubtreeFS is a filesystem that cannot hand out a subtree.
+type noSubtreeFS struct{ fstest.MapFS }
+
+func (noSubtreeFS) Sub(string) (fs.FS, error) { return nil, errors.New("no subtree") }
+
+func get(h http.Handler, target string) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+	return rec
+}
+
+// TestMount_Addresses holds what each kind of address answers and how long a
+// cache may keep it.
+func TestMount_Addresses(t *testing.T) {
 	mux := http.NewServeMux()
+	if err := Mount(mux, builtFrontend(), PlainPage); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name, target string
+		status       int
+		body         string
+		cacheControl string
+	}{
+		{"the start page", "/", http.StatusOK, indexPage, "no-store"},
+		{"the page by its file name", "/index.html", http.StatusOK, indexPage, "no-store"},
+		{"a page address", "/docs/guide/usage", http.StatusOK, indexPage, "no-store"},
+		{"an unknown page address", "/nope", http.StatusOK, indexPage, "no-store"},
+		{"a hashed asset is cached for good", "/assets/app.js", http.StatusOK, "console.log('ok')", "public, max-age=31536000, immutable"},
+		{"a font is cached and renewed", "/fonts/inter.woff2", http.StatusOK, "font bytes", "public, max-age=604800, stale-while-revalidate=86400"},
+		{"a static file", "/static/robots.txt", http.StatusOK, "User-agent: *", ""},
+		{"a file beside the page", "/manifest.json", http.StatusOK, "{}", ""},
+		{"a missing asset is not cached", "/assets/gone.js", http.StatusNotFound, "404", ""},
+		{"a missing file", "/favicon.ico", http.StatusNotFound, "404", ""},
+		{"a directory is not listed", "/assets/", http.StatusNotFound, "404", ""},
+		{"a missing file without an extension", "/static/LICENSE", http.StatusNotFound, "404", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := get(mux, tt.target)
+			if rec.Code != tt.status || !strings.Contains(rec.Body.String(), tt.body) {
+				t.Errorf("GET %s = %d %q, want %d with %q", tt.target, rec.Code, rec.Body.String(), tt.status, tt.body)
+			}
+			if got := rec.Header().Get("Cache-Control"); got != tt.cacheControl {
+				t.Errorf("GET %s: Cache-Control = %q, want %q", tt.target, got, tt.cacheControl)
+			}
+		})
+	}
+	if got := get(mux, "/nope").Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
+		t.Errorf("Content-Type of the page = %q", got)
+	}
+}
 
-	if !MountSPA(mux, frontend) {
-		t.Fatal("MountSPA returned false for frontend/dist fixture")
-	}
-	SPAFallback(mux, frontend)
-
-	rr := httptest.NewRecorder()
-	mux.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/docs/usage", nil))
-	if rr.Code != http.StatusOK {
-		t.Fatalf("fallback status = %d, want %d", rr.Code, http.StatusOK)
-	}
-	if !strings.Contains(rr.Body.String(), `id="app"`) {
-		t.Fatalf("fallback body = %q, want embedded index.html", rr.Body.String())
-	}
-
-	rr = httptest.NewRecorder()
-	mux.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/assets/app.js", nil))
-	if rr.Code != http.StatusOK {
-		t.Fatalf("asset status = %d, want %d", rr.Code, http.StatusOK)
-	}
-	if got := strings.TrimSpace(rr.Body.String()); got != "console.log('ok')" {
-		t.Fatalf("asset body = %q, want app.js", got)
+// TestMount_WithoutABuild holds that a missing build is an error and mounts
+// nothing.
+func TestMount_WithoutABuild(t *testing.T) {
+	for name, frontend := range map[string]fs.FS{
+		"no index.html":    fstest.MapFS{"frontend/dist/assets/app.js": {Data: []byte("x")}},
+		"empty filesystem": fstest.MapFS{},
+		"no subtree":       noSubtreeFS{builtFrontend()},
+	} {
+		t.Run(name, func(t *testing.T) {
+			mux := http.NewServeMux()
+			if err := Mount(mux, frontend, PlainPage); err == nil {
+				t.Error("Mount = nil, want an error")
+			}
+			for _, target := range []string{"/", "/assets/app.js"} {
+				if rec := get(mux, target); rec.Code != http.StatusNotFound {
+					t.Errorf("GET %s = %d, want 404 from an empty mux", target, rec.Code)
+				}
+			}
+		})
 	}
 }

@@ -53,6 +53,7 @@ func TestCommand_WebServesThePageAndProbes(t *testing.T) {
 		{"/board/some/route", http.StatusOK, "<title>Wallfacer</title>"},
 		{"/assets/app-1a.js", http.StatusOK, "app()"},
 		{"/assets/gone.js", http.StatusNotFound, ""},
+		{"/favicon.ico", http.StatusNotFound, ""},
 		{"/livez", http.StatusOK, ""},
 		{"/readyz", http.StatusOK, ""},
 		{"/api/me", http.StatusUnauthorized, "not authenticated"},

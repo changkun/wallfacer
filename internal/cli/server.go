@@ -41,6 +41,7 @@ import (
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/webserver"
 	"latere.ai/x/wallfacer/internal/workspace"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -781,127 +782,6 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 	}
 }
 
-// stripSSGContent disables vite-ssg hydration and injects a script that
-// clears the pre-rendered HTML before Vue mounts. This prevents the
-// hydration mismatch when the SSG-rendered page (ProductPage for cloud)
-// differs from the client route (BoardPage for local).
-func stripSSGContent(html string) string {
-	html = strings.Replace(html, `data-server-rendered="true"`, "", 1)
-	// Insert a classic (non-deferred) script right before the first module
-	// script. It runs synchronously before Vue's deferred module, clearing
-	// the stale SSG content so Vue does a fresh mount.
-	const clearScript = `<script>var e=document.getElementById("app");if(e)e.textContent=""</script>`
-	html = strings.Replace(html, `<script type="module"`, clearScript+`<script type="module"`, 1)
-	return html
-}
-
-// mountVueSPA overlays Vue SPA routes onto an existing mux, claiming the
-// root path and static assets. The API routes registered by BuildMux are
-// preserved because the SPA handler only claims GET / and the /assets/
-// prefix, not /api/*.
-func mountVueSPA(mux *http.ServeMux, vueDist fs.FS, serverAPIKey string, cloudMode bool) {
-	dist, err := fs.Sub(vueDist, "frontend/dist")
-	if err != nil {
-		logger.Main.Warn("vue-ui: no frontend/dist embedded", "error", err)
-		return
-	}
-	if _, err := fs.Stat(dist, "index.html"); err != nil {
-		logger.Main.Warn("vue-ui: frontend/dist has no index.html; run 'cd frontend && bun run build'")
-		return
-	}
-
-	mode := "local"
-	if cloudMode {
-		mode = "cloud"
-	}
-	version := Version
-
-	rawHTML, err := fs.ReadFile(dist, "index.html")
-	if err != nil {
-		logger.Main.Warn("vue-ui: failed to read index.html", "error", err)
-		return
-	}
-	// render bakes the runtime config into the shell. The SSG-prerendered
-	// index.html bakes in the "/" route (ProductPage in cloud). Serving it
-	// verbatim for any other path flashes the landing page before Vue swaps
-	// in the real route, so the stripped variant drops the stale markup.
-	// Only cloud "/" keeps the prerender intact, where ProductPage hydration
-	// legitimately matches; everything else (local routes, cloud deep links
-	// like /dashboard) mounts from a blank #app.
-	render := func(apiKey string) (full, stripped string) {
-		inject := fmt.Sprintf(
-			`<script>window.__WALLFACER__={mode:%q,serverApiKey:%q,version:%q};</script>`,
-			mode, apiKey, version,
-		)
-		full = strings.Replace(string(rawHTML), "</head>", inject+"</head>", 1)
-		return full, stripSSGContent(full)
-	}
-	// Two variants: the key is released only to callers indexKeyAllowed
-	// admits; everyone else gets the shell with an empty serverApiKey.
-	keyedHTML, keyedStripped := render(serverAPIKey)
-	anonHTML, anonStripped := render("")
-
-	serveVueIndex := func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-store")
-		full, stripped := anonHTML, anonStripped
-		if indexKeyAllowed(r, serverAPIKey) {
-			full, stripped = keyedHTML, keyedStripped
-		}
-		if cloudMode && r.URL.Path == "/" {
-			_, _ = w.Write([]byte(full))
-			return
-		}
-		_, _ = w.Write([]byte(stripped))
-	}
-
-	files := http.FS(dist)
-	fileServer := http.FileServer(files)
-	cachedFileServer := withAssetCache(fileServer)
-	mux.HandleFunc("GET /", serveVueIndex)
-	mux.Handle("GET /assets/", cachedFileServer)
-	mux.Handle("GET /fonts/", cachedFileServer)
-	mux.Handle("GET /static/", fileServer)
-	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
-		if _, err := fs.Stat(dist, "favicon.ico"); err == nil {
-			fileServer.ServeHTTP(w, r)
-			return
-		}
-		http.NotFound(w, r)
-	})
-	logger.Main.Info("ui: serving Vue SPA", "mode", mode)
-}
-
-const (
-	immutableAssetCache = "public, max-age=31536000, immutable"
-	staticAssetCache    = "public, max-age=604800, stale-while-revalidate=86400"
-)
-
-// assetCacheControl returns the Cache-Control value for a static asset
-// path, or "" when none applies. Hashed /assets/* are immutable; the
-// preloaded /fonts/ get a long stale-while-revalidate so the FOUT fix
-// benefits repeat visits too.
-func assetCacheControl(p string) string {
-	if strings.HasPrefix(p, "/assets/") {
-		return immutableAssetCache
-	}
-	if strings.HasPrefix(p, "/fonts/") {
-		return staticAssetCache
-	}
-	return ""
-}
-
-// withAssetCache wraps a file server, stamping a Cache-Control header
-// on hashed assets and preloaded fonts before delegating.
-func withAssetCache(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if cc := assetCacheControl(r.URL.Path); cc != "" {
-			w.Header().Set("Cache-Control", cc)
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
 // docAssetContentType maps a docs asset path to its image content type, or ""
 // if the extension is not an embeddable doc image. The whitelist doubles as an
 // access guard: only image files under docs/ are reachable via the asset route,
@@ -934,7 +814,9 @@ func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData
 	mux := http.NewServeMux()
 
 	if vueDist != nil {
-		mountVueSPA(mux, vueDist, indexData.ServerAPIKey, cloudMode)
+		if err := webserver.Mount(mux, vueDist, consolePage(indexData.ServerAPIKey, cloudMode)); err != nil {
+			logger.Main.Warn("the console is not served; run 'cd frontend && bun run build'", "error", err)
+		}
 	}
 
 	// Docs API — list and serve embedded documentation.

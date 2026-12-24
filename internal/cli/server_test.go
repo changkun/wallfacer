@@ -25,6 +25,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/webserver"
 )
 
 // TestInitServer verifies that initServer returns valid components with a
@@ -940,13 +941,13 @@ func TestGauge_CircuitBreakerOpen(t *testing.T) {
 	}
 }
 
-// TestMountVueSPA_NoLandingFlashOnDeepRoutes pins the SSG-strip behavior that
+// TestConsolePage_NoLandingFlashOnDeepRoutes pins the clearing that
 // keeps a logged-in user from seeing the ProductPage landing flash before Vue
 // swaps in the real route on a deep-link refresh. The prerendered index.html
 // bakes in the "/" route (ProductPage in cloud); serving it verbatim for any
 // other path paints the landing markup for a frame. Only cloud "/" keeps the
 // prerender; every other path mounts from a blank #app.
-func TestMountVueSPA_NoLandingFlashOnDeepRoutes(t *testing.T) {
+func TestConsolePage_NoLandingFlashOnDeepRoutes(t *testing.T) {
 	const indexHTML = `<html><head></head><body>` +
 		`<div id="app" data-server-rendered="true"><section class="product-hero">landing</section></div>` +
 		`<script type="module" src="/assets/app.js"></script></body></html>`
@@ -956,7 +957,9 @@ func TestMountVueSPA_NoLandingFlashOnDeepRoutes(t *testing.T) {
 
 	get := func(cloudMode bool, path string) string {
 		mux := http.NewServeMux()
-		mountVueSPA(mux, dist, "k", cloudMode)
+		if err := webserver.Mount(mux, dist, consolePage("k", cloudMode)); err != nil {
+			t.Fatal(err)
+		}
 		rr := httptest.NewRecorder()
 		mux.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
 		if rr.Code != http.StatusOK {
@@ -965,7 +968,7 @@ func TestMountVueSPA_NoLandingFlashOnDeepRoutes(t *testing.T) {
 		return rr.Body.String()
 	}
 
-	const cleared = `e.textContent=""` // stripSSGContent's clear script
+	const cleared = `e.textContent=""` // the script of clearPrerendered
 
 	// Cloud "/" keeps the prerender: ProductPage hydration legitimately matches.
 	if body := get(true, "/"); !strings.Contains(body, "data-server-rendered") ||

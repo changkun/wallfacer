@@ -121,8 +121,9 @@ func runWeb(args []string, frontendFS fs.FS) error {
 		slog.Info("auth: disabled (no AUTH_CLIENT_ID)")
 	}
 
-	webserver.MountSPA(mux, frontendFS)
-	webserver.SPAFallback(mux, frontendFS)
+	if err := webserver.Mount(mux, frontendFS, webserver.PlainPage); err != nil {
+		slog.Warn("the frontend is not served", "error", err)
+	}
 
 	// otel.Handler wraps the mux with server-request tracing/metrics and the
 	// X-Trace-Id response header.
