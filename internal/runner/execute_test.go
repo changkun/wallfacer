@@ -6,7 +6,6 @@ package runner
 import (
 	"context"
 	"encoding/json/v2"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -148,30 +147,6 @@ func TestRunIsErrorTransitionsToFailed(t *testing.T) {
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Status != "failed" {
 		t.Fatalf("expected status=failed, got %q", updated.Status)
-	}
-}
-
-// TestRunContainerErrorTransitionsToFailed verifies that a container error
-// (empty output + non-zero exit) moves the task to "failed".
-func TestRunContainerErrorTransitionsToFailed(t *testing.T) {
-	repo := setupTestRepo(t)
-	cmd := fakeCmdScript(t, "", 1) // empty output, exit 1
-	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Test container error", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	r.Run(task.ID, "prompt", "", false)
-
-	updated, _ := s.GetTask(ctx, task.ID)
-	if updated.Status != "failed" {
-		t.Fatalf("expected status=failed on container error, got %q", updated.Status)
 	}
 }
 
@@ -1819,44 +1794,6 @@ func TestMockDeferredPanicRecovery(t *testing.T) {
 	}
 	if updated.FailureCategory != store.FailureCategoryUnknown {
 		t.Fatalf("expected failure_category=unknown after panic, got %q", updated.FailureCategory)
-	}
-}
-
-// TestMockFailureCategoryContainerCrash verifies that empty stdout combined
-// with a non-zero exit error causes classifyFailure to return
-// FailureCategoryContainerCrash and the task to transition to failed.
-func TestMockFailureCategoryContainerCrash(t *testing.T) {
-	repo := setupTestRepo(t)
-	// Provide 3 crash responses: 2 consumed by auto-retries, 1 for final failure.
-	mock := &MockSandboxBackend{
-		responses: []ContainerResponse{
-			{Stdout: nil, Stderr: nil, Err: fmt.Errorf("exit status 1")},
-			{Stdout: nil, Stderr: nil, Err: fmt.Errorf("exit status 1")},
-			{Stdout: nil, Stderr: nil, Err: fmt.Errorf("exit status 1")},
-		},
-	}
-	s, r := setupRunnerWithMockBackend(t, []string{repo}, mock)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "container crash test", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// Run 3 times: 2 auto-retries then permanent failure.
-	for i := range 3 {
-		if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-			t.Fatalf("run %d: UpdateTaskStatus: %v", i+1, err)
-		}
-		r.Run(task.ID, "do the task", "", false)
-	}
-
-	updated, _ := s.GetTask(ctx, task.ID)
-	if updated.Status != store.TaskStatusFailed {
-		t.Fatalf("expected status=failed after budget exhausted, got %q", updated.Status)
-	}
-	if updated.FailureCategory != store.FailureCategoryContainerCrash {
-		t.Fatalf("expected failure_category=container_crash, got %q", updated.FailureCategory)
 	}
 }
 

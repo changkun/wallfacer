@@ -35,7 +35,7 @@ var oneShots = []struct {
 		res, err := b.RunCriticRound(context.Background(), request, harness.Claude, b.dir, time.Minute)
 		return res.Text, err
 	}},
-	{"session title", false, func(b *bench) (string, error) {
+	{"session title", true, func(b *bench) (string, error) {
 		return b.GenerateAgentSessionTitle(context.Background(), request)
 	}},
 }
@@ -82,16 +82,9 @@ func TestEdge_OneShotFailures(t *testing.T) {
 		}{
 			{"no output", reply{Stdout: " \n"}, "empty"},
 			{"no record", reply{Stdout: "plain words"}, "pars"},
-		}
-		if tc.name != "session title" {
-			cases = append(cases, []struct {
-				name  string
-				reply reply
-				want  string
-			}{
-				{"crash", reply{Stderr: "segfault", Exit: 3}, "segfault"},
-				{"agent error", ends("not signed in", "", true), "not signed in"},
-			}...)
+			{"crash", reply{Stderr: "segfault", Exit: 3}, "segfault"},
+			{"crash on the way", reply{Stdout: started, Stderr: "segfault", Exit: 3}, "segfault"},
+			{"agent error", ends("not signed in", "", true), "not signed in"},
 		}
 		for _, c := range cases {
 			t.Run(tc.name+" "+c.name, func(t *testing.T) {
@@ -120,7 +113,7 @@ func TestEdge_OneShotFailures(t *testing.T) {
 // claude hits its limit, and that a review critic stays on its harness.
 func TestEdge_OneShotAtTheLimit(t *testing.T) {
 	t.Parallel()
-	for _, tc := range oneShots[:3] {
+	for _, tc := range oneShots {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			b := newBench(t, nil, always(reply{Stderr: "rate limit exceeded", Exit: 1}, codexSays(answer(tc.name, "from codex"))))

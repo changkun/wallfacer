@@ -14,7 +14,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
@@ -24,33 +23,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
-
-// agentUsage mirrors the token-usage JSON object emitted by the
-// agent container.
-type agentUsage struct {
-	InputTokens              int `json:"input_tokens"`
-	OutputTokens             int `json:"output_tokens"`
-	CacheReadInputTokens     int `json:"cache_read_input_tokens"`
-	CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
-}
-
-// agentOutput is the top-level result object emitted by an agent
-// container. ActualSandbox is populated by the runner, not parsed.
-type agentOutput struct {
-	Result        string     `json:"result"`
-	SessionID     string     `json:"session_id"`
-	ThreadID      string     `json:"thread_id,omitempty"`
-	StopReason    string     `json:"stop_reason"`
-	Subtype       string     `json:"subtype"`
-	IsError       bool       `json:"is_error"`
-	TotalCostUSD  float64    `json:"total_cost_usd"`
-	Usage         agentUsage `json:"usage"`
-	ActualSandbox harness.ID `json:"-"`
-	// ObservedModel is the model the harness reported during the run (from
-	// the init/assistant events), not the model the runner requested. Empty
-	// when the harness does not report one. Populated by parseHarnessOutput.
-	ObservedModel string `json:"-"`
-}
 
 // Package-level aliases for SandboxActivity constants to reduce verbosity
 // in sandbox routing call sites throughout the runner package.
@@ -62,68 +34,25 @@ const (
 	activityCommitMessage  = store.SandboxActivityCommitMessage
 )
 
-// buildContainerSpecForSandbox constructs a ContainerSpec for the given sandbox
-// with all workspace mounts, labels, board context, and agent command configured.
-func (r *Runner) buildContainerSpecForSandbox(
-	containerName, taskID, prompt, sessionID string,
-	worktreeOverrides map[string]string,
-	boardDir string,
-	siblingMounts map[string]map[string]string,
-	modelOverride string,
-	sb harness.ID,
-) executor.ContainerSpec {
-	// Resolve model once: override takes priority, then env default.
-	model := modelOverride
-	if model == "" {
-		model = r.modelFromEnvForSandbox(sb)
+// boardEnv tells an agent where the board and the worktrees of the other tasks
+// are described. dir is the folder of the board; without one there is neither.
+func boardEnv(dir string, siblings map[string]map[string]string) map[string]string {
+	env := map[string]string{}
+	if dir == "" {
+		return env
 	}
-
-	spec := r.buildBaseContainerSpec(containerName, model, sb)
-
-	// Label the task so the monitor can correlate the host process to a task.
-	if taskID != "" {
-		spec.Labels = map[string]string{
-			"wallfacer.task.id":     taskID,
-			"wallfacer.task.prompt": truncate(prompt, 80),
-		}
+	board := filepath.Join(dir, "board.json")
+	if _, err := os.Stat(board); err == nil {
+		env["WALLFACER_BOARD_JSON"] = board
 	}
-
-	return r.buildHostSpec(spec, prompt, model, sessionID, sb, worktreeOverrides, boardDir, siblingMounts)
-}
-
-// buildHostSpec fills in the fields of a base launch spec for host-mode
-// execution. The composed workspace instructions, the board manifest, and
-// the sibling-worktree table are surfaced to the agent via WALLFACER_*
-// environment variables the HostBackend and agents can consult.
-func (r *Runner) buildHostSpec(
-	spec executor.ContainerSpec,
-	prompt, model, sessionID string,
-	_ harness.ID,
-	worktreeOverrides map[string]string,
-	boardDir string,
-	siblingMounts map[string]map[string]string,
-) executor.ContainerSpec {
-	owner, _ := uuid.Parse(spec.Labels["wallfacer.task.id"]) // no task: the workspace on screen
-	spec.WorkDir = r.homeOf(owner).workDir(worktreeOverrides)
-
-	// Surface board / siblings via env vars.
-	if boardDir != "" {
-		boardPath := filepath.Join(boardDir, "board.json")
-		if _, err := os.Stat(boardPath); err == nil {
-			spec.Env["WALLFACER_BOARD_JSON"] = boardPath
-		}
-		if manifestPath, err := writeSiblingManifest(boardDir, siblingMounts); err == nil && manifestPath != "" {
-			spec.Env["WALLFACER_SIBLING_WORKTREES_JSON"] = manifestPath
-		} else if err != nil {
-			logger.Runner.Warn("host mode: write sibling manifest", "error", err)
-		}
+	manifest, err := writeSiblingManifest(dir, siblings)
+	if err != nil {
+		logger.Runner.Warn("write the list of sibling worktrees", "error", err)
 	}
-
-	spec.Cmd = buildAgentCmd(prompt, model)
-	if sessionID != "" {
-		spec.Cmd = append(spec.Cmd, "--resume", sessionID)
+	if manifest != "" {
+		env["WALLFACER_SIBLING_WORKTREES_JSON"] = manifest
 	}
-	return spec
+	return env
 }
 
 // writeSiblingManifest serializes the siblingMounts map to
@@ -144,30 +73,6 @@ func writeSiblingManifest(boardDir string, siblingMounts map[string]map[string]s
 	return path, nil
 }
 
-// buildAgentCmd returns the standard agent Cmd slice for the given prompt and
-// optional model. All sub-agent invocations follow this pattern:
-//
-//	-p <prompt> --verbose --output-format stream-json [--model <model>]
-func buildAgentCmd(prompt, model string) []string {
-	cmd := []string{"-p", prompt, "--verbose", "--output-format", "stream-json"}
-	if model != "" {
-		cmd = append(cmd, "--model", model)
-	}
-	return cmd
-}
-
-// buildBaseContainerSpec creates a ContainerSpec pre-populated with the
-// configuration shared across all sub-agent invocations:
-//   - Runtime, Name, and the unified sandbox-agents image
-//   - EnvFile (when configured)
-//   - WALLFACER_AGENT environment variable (claude or codex) so the image
-//     entrypoint dispatches to the correct CLI
-//   - CLAUDE_CODE_MODEL environment variable (when model is non-empty)
-//   - claude-config named volume for agent configuration persistence
-//   - Codex auth.json bind-mount (when sandbox=="codex" and the file exists)
-//
-// Callers set Labels, additional Volumes (workspace directories, instructions
-// file, board context), WorkDir, and Cmd for their specific needs.
 // resolveEnvFile returns the env-file path to hand the sandbox backend,
 // guarding against a configured path that has vanished by launch time.
 //
@@ -196,18 +101,6 @@ func (r *Runner) resolveEnvFile() string {
 		return r.defaultEnvFile
 	}
 	return r.envFile
-}
-
-func (r *Runner) buildBaseContainerSpec(containerName, model string, sb harness.ID) executor.ContainerSpec {
-	spec := executor.ContainerSpec{Name: containerName}
-	if envFile := r.resolveEnvFile(); envFile != "" {
-		spec.EnvFile = envFile
-	}
-	spec.Env = map[string]string{"WALLFACER_AGENT": string(sb)}
-	if model != "" {
-		spec.Env["CLAUDE_CODE_MODEL"] = model
-	}
-	return spec
 }
 
 // sandboxForTask returns the resolved sandbox type for the task's implementation activity.
@@ -329,207 +222,37 @@ func (r *Runner) titleModelFromEnvForSandbox(sb harness.ID) string {
 	}
 }
 
-// roleImplementation and roleTesting are the heavyweight descriptors the
-// multi-turn agent turn loop in execute.go calls runAgent through. They
-// carry no timeout (the turn loop owns the deadline via ctx), no
-// ParseResult (the caller operates directly on the raw agentOutput),
-// and a noop ParseResult stub so runAgent's required-field check
-// passes. Turn sequencing, session recovery, and verdict inference
-// stay in execute.go — runAgent handles only the per-turn launch.
-// roleImplementation and roleTesting bind to the descriptors in the
-// internal/agents package; the runner's dispatch plumbing lives in
-// agent_bindings.go.
-var (
-	roleImplementation = agents.Implementation
-	roleTesting        = agents.Testing
-)
-
-// runContainer executes an agent container and parses its NDJSON output.
-// Returns (output, rawStdout, rawStderr, error). Wraps runAgent with the
-// heavyweight-specific concerns: slugged container name, live-log tee,
-// container-runtime circuit breaker, and the per-activity descriptor
-// dispatch. The outer turn loop in execute.go owns session handling
-// and retry policy beyond the Claude→Codex token-limit fallback.
-func (r *Runner) runContainer(
-	ctx context.Context,
-	taskID uuid.UUID,
-	prompt, sessionID string,
-	worktreeOverrides map[string]string,
-	boardDir string,
-	siblingMounts map[string]map[string]string,
-	modelOverride string,
-	activity store.SandboxActivity,
-) (*agentOutput, []byte, []byte, error) {
-	slug := slugifyPrompt(prompt, 30)
-	containerName := "wallfacer-" + slug + "-" + taskID.String()[:8]
-
-	task, err := r.taskStore(taskID).GetTask(ctx, taskID)
-	if err != nil {
-		logger.Runner.Warn("runContainer: get task", "task", taskID, "error", err)
-	}
-
-	role := roleImplementation
-	if activity == store.SandboxActivityTesting {
-		role = roleTesting
-	}
-
-	// Set up the live-log buffer that StreamLogs attaches to while the
-	// container is running. The tee is wired via LiveLogWriter so
-	// runAgent drains both streams through it.
-	ll := livelog.New()
-	r.liveLogs.Store(taskID, ll)
+// runTaskAgent runs an agent that works on the task itself. While it runs, its
+// output can be read as the task's live log, and KillContainer stops it.
+func (r *Runner) runTaskAgent(ctx context.Context, role AgentRole, task *store.Task, prompt string, opts runAgentOpts) (*agentResult, error) {
+	live := livelog.New()
+	r.liveLogs.Store(task.ID, live)
 	defer func() {
-		ll.Close()
-		r.liveLogs.Delete(taskID)
+		live.Close()
+		r.liveLogs.Delete(task.ID)
 	}()
 
-	// Initial name-only registration so KillContainer can find the
-	// container even before Launch returns a handle; the OnLaunch
-	// callback upgrades to a handle entry.
-	r.taskContainers.Set(taskID, containerName)
-	defer r.taskContainers.Delete(taskID)
-
-	res, err := r.runAgent(ctx, role, task, prompt, runAgentOpts{
-		ContainerName:     containerName,
-		SessionID:         sessionID,
-		ModelOverride:     modelOverride,
-		WorktreeOverrides: worktreeOverrides,
-		BoardDir:          boardDir,
-		SiblingMounts:     siblingMounts,
-		LiveLogWriter:     ll,
-		CircuitBreaker:    r.containerCB,
-		EmitSpanEvents:    true,
-		// Upgrade the name-only registration to a handle entry so
-		// KillContainer can actually signal the running agent when the
-		// user cancels the task mid-run.
-		OnLaunch: func(_ string, handle executor.Handle) {
-			r.taskContainers.SetHandle(taskID, handle)
-		},
-		// Heavyweight turn invocations rebind the activity bucket
-		// for each turn's usage ledger — implementation or testing.
-		ActivityOverride: activity,
-		// Usage is accounted in the outer turn-loop; runAgent does not
-		// bill heavyweight turns itself because the loop already does.
-	})
-	var output *agentOutput
-	var rawStdout, rawStderr []byte
-	if res != nil {
-		output = res.Output
-		rawStdout = res.RawStdout
-		rawStderr = res.RawStderr
-	}
-	if err != nil {
-		// Retry with codex on a token/rate limit. The first launch
-		// already consumed the primary sandbox via the role's
-		// sandboxForTaskActivity resolution, so the fallback is a
-		// separate runAgent call that hard-forces Codex by pinning
-		// the model override.
-		if task != nil && r.sandboxForTaskActivity(task, activity) == harness.Claude &&
-			isLikelyTokenLimitError(err.Error(), string(rawStderr)) {
-			logger.Runner.Warn("claude sandbox token limit hit; retrying with codex",
-				"task", taskID, "activity", activity)
-			_ = r.taskStore(taskID).InsertEvent(ctx, taskID, store.EventTypeSystem, map[string]string{
-				"result": "Sandbox fallback: claude → codex (token/rate limit hit)",
-			})
-			return r.runContainerOnSandbox(ctx, role, taskID, task, containerName, prompt, sessionID,
-				modelOverride, worktreeOverrides, boardDir, siblingMounts, ll, harness.Codex)
-		}
-		return nil, rawStdout, rawStderr, err
-	}
-	if task != nil && r.sandboxForTaskActivity(task, activity) == harness.Claude &&
-		output != nil && output.IsError && isLikelyTokenLimitError(output.Result, output.Subtype) {
-		logger.Runner.Warn("claude sandbox reported token limit in output; retrying with codex",
-			"task", taskID, "activity", activity)
-		_ = r.taskStore(taskID).InsertEvent(ctx, taskID, store.EventTypeSystem, map[string]string{
-			"result": "Sandbox fallback: claude → codex (token/rate limit in output)",
-		})
-		return r.runContainerOnSandbox(ctx, role, taskID, task, containerName, prompt, sessionID,
-			modelOverride, worktreeOverrides, boardDir, siblingMounts, ll, harness.Codex)
+	// Until there is a process to ask, stopping the agent ends the wait for a
+	// free place.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	r.stopAgent.Store(task.ID, cancel)
+	defer r.stopAgent.Delete(task.ID)
+	if r.isCancelled(task.ID) {
+		return nil, context.Canceled
 	}
 
-	return output, rawStdout, rawStderr, nil
+	opts.Name = "wallfacer-" + slugifyPrompt(prompt, 30) + "-" + task.ID.String()[:8]
+	opts.Live = live
+	opts.Breaker = r.containerCB
+	opts.Launched = func(h executor.Handle) {
+		r.stopAgent.Store(task.ID, func() { _ = h.Kill() })
+	}
+	return r.runAgent(ctx, role, task, prompt, opts)
 }
 
-// runContainerOnSandbox is the inner codex-fallback helper. It re-runs
-// the heavyweight launch against a pinned sandbox type by forcing
-// the model override to the sandbox's env-derived default. Used from
-// runContainer when the first attempt surfaced a token/rate limit.
-func (r *Runner) runContainerOnSandbox(
-	ctx context.Context,
-	role AgentRole,
-	taskID uuid.UUID,
-	task *store.Task,
-	containerName, prompt, sessionID, modelOverride string,
-	worktreeOverrides map[string]string,
-	boardDir string,
-	siblingMounts map[string]map[string]string,
-	ll *livelog.Log,
-	sb harness.ID,
-) (*agentOutput, []byte, []byte, error) {
-	// Override the per-activity sandbox resolution by temporarily
-	// assigning Sandbox on a shallow task copy so sandboxForTaskActivity
-	// returns the pinned sandbox.
-	var taskCopy *store.Task
-	if task != nil {
-		c := *task
-		c.Sandbox = sb
-		c.SandboxByActivity = nil
-		taskCopy = &c
-	}
-	res, err := r.runAgent(ctx, role, taskCopy, prompt, runAgentOpts{
-		ContainerName:     containerName,
-		SessionID:         sessionID,
-		ModelOverride:     modelOverride,
-		WorktreeOverrides: worktreeOverrides,
-		BoardDir:          boardDir,
-		SiblingMounts:     siblingMounts,
-		LiveLogWriter:     ll,
-		CircuitBreaker:    r.containerCB,
-		EmitSpanEvents:    true,
-		// Register the fallback launch's handle too, so a cancel during
-		// the codex-fallback turn can still kill the running agent.
-		OnLaunch: func(_ string, handle executor.Handle) {
-			r.taskContainers.SetHandle(taskID, handle)
-		},
-	})
-	if res == nil {
-		return nil, nil, nil, err
-	}
-	return res.Output, res.RawStdout, res.RawStderr, err
-}
-
-// isLikelyTokenLimitError heuristically detects rate-limit and token-limit errors
-// by scanning the joined lowercase text for known keyword groups. Used to trigger
-// claude→codex sandbox fallback when the claude sandbox hits API limits.
-func isLikelyTokenLimitError(parts ...string) bool {
-	joined := strings.ToLower(strings.Join(parts, " "))
-	if joined == "" {
-		return false
-	}
-	// Each entry is a group of keywords that must ALL appear in the text.
-	// This is more resilient to phrasing variations than exact substring matching.
-	keywordGroups := [][]string{
-		{"hit", "limit"},
-		{"rate", "limit"},
-		{"token", "limit"},
-		{"too many", "token"},
-		{"quota"},
-		{"insufficient", "credit"},
-		{"credit", "too low"},
-		{"context", "length"},
-		{"prompt", "too long"},
-	}
-	for _, group := range keywordGroups {
-		match := true
-		for _, kw := range group {
-			if !strings.Contains(joined, kw) {
-				match = false
-				break
-			}
-		}
-		if match {
-			return true
-		}
-	}
-	return false
+// isCancelled reports whether the user has cancelled the task.
+func (r *Runner) isCancelled(taskID uuid.UUID) bool {
+	task, err := r.taskStore(taskID).GetTask(r.shutdownCtx, taskID)
+	return err == nil && task.Status == store.TaskStatusCancelled
 }

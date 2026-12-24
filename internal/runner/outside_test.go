@@ -144,6 +144,9 @@ func ends(text, reason string, isError bool) reply {
 		`"usage":{"input_tokens":7,"output_tokens":3}}`+"\n", text, reason, isError)}
 }
 
+// started is what claude prints first.
+const started = `{"type":"system","subtype":"init","session_id":"s1"}` + "\n"
+
 // codexSays is a run of codex that ends with text.
 func codexSays(text string) reply {
 	return reply{Stdout: `{"type":"turn.completed","session_id":"c1"}` + "\n", Last: text}

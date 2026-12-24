@@ -71,6 +71,30 @@ committed: the commit log already holds that.
   first repository's own folder, where it could rebase what was checked out
   there, and it was told a path that does not exist.
 
+- When Claude reaches its limit and Codex takes over, Codex gets its own
+  configured model and the whole task. It was started with the task's Claude
+  model, and with an empty prompt when Claude had been cut off before.
+
+- An agent that crashes after its first line of output is a crash, and the task
+  is tried again. It was taken for a finished turn and waited for review.
+
+- A chat title, a commit message, a drift check or a review round never uses the
+  text of an error as its answer.
+
+- When Claude no longer knows the conversation of a task, the new conversation
+  gets the task and the feedback it was started with. The feedback was dropped,
+  and an agent that answered nothing at all was not started again.
+
+- Agents that a user wrote run in fixed-sequence fleets. Every such task failed
+  with "no binding registered". An agent gets a workspace folder when it asks for
+  `workspace.read` or `workspace.write`.
+
+- A task that is cancelled while it waits for a free agent does not start any
+  more.
+
+- What an agent printed before it failed is kept with the turn, and the tokens of
+  failed runs and of conflict resolution are counted.
+
 - A commit takes the work of an agent that left the task's branch for a branch
   of its own or a detached HEAD. The task was shown as merged and the work was
   deleted with the worktree.

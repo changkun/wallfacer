@@ -40,27 +40,6 @@ func (r *Runner) ListContainers() ([]executor.ContainerInfo, error) {
 	return r.backend.List(context.Background())
 }
 
-// ContainerName returns the active container name for a task.
-// It first checks the in-memory map populated when a container is launched,
-// then falls back to scanning the container list and matching by task ID label.
-// Returns an empty string if no container is found.
-func (r *Runner) ContainerName(taskID uuid.UUID) string {
-	if name, ok := r.taskContainers.Get(taskID); ok {
-		return name
-	}
-	// Fallback: search all wallfacer containers by label.
-	containers, err := r.ListContainers()
-	if err != nil {
-		return ""
-	}
-	for _, c := range containers {
-		if c.TaskID == taskID.String() {
-			return c.Name
-		}
-	}
-	return ""
-}
-
 // TaskLogReader returns a new liveLogReader for the currently-running turn
 // of the given task. Returns nil when no live log is active (the task is
 // between turns or not running). Each call returns an independent reader
@@ -153,7 +132,7 @@ type Runner struct {
 	promptsMgr       *prompts.Manager                     // prompt template manager
 	worktreeMu       sync.Mutex                           // serializes all worktree filesystem operations on worktreesDir
 	repoMu           syncmap.Map[string, *sync.Mutex]     // per-repo mutex for serializing rebase+merge
-	taskContainers   *containerRegistry                   // taskID → container name
+	stopAgent        syncmap.Map[uuid.UUID, func()]       // stops the agent that works on a task, while there is one
 	liveLogs         syncmap.Map[uuid.UUID, *livelog.Log] // live log buffers for in-progress turns
 	oversightMu      syncmap.Map[string, *sync.Mutex]     // per-task mutex for serializing oversight generation
 	containerCB      *circuitbreaker.Breaker              // circuit breaker for container launch operations
@@ -360,7 +339,6 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 		codexAuthPath:    strings.TrimSpace(cfg.CodexAuthPath),
 		promptsMgr:       mgr,
 		workspaceManager: cfg.WorkspaceManager,
-		taskContainers:   &containerRegistry{},
 	}
 	agentsDir := cfg.AgentsDir
 	if agentsDir == "" {
@@ -585,13 +563,11 @@ func (r *Runner) oversightLock(taskID uuid.UUID) *sync.Mutex {
 	return mu
 }
 
-// KillContainer sends a kill signal to the running container for a task.
-// Kill goes through the SandboxHandle when registered; otherwise it is a no-op
-// (container already exited or was never launched).
-// Safe to call when no container is running — errors are silently ignored.
+// KillContainer asks the agent that works on the task to end. It does nothing
+// when none runs.
 func (r *Runner) KillContainer(taskID uuid.UUID) {
-	if h := r.taskContainers.GetHandle(taskID); h != nil {
-		_ = h.Kill()
+	if stop, ok := r.stopAgent.Load(taskID); ok {
+		stop()
 	}
 }
 

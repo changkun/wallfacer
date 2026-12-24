@@ -4,106 +4,45 @@
 package runner
 
 import (
+	"slices"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// mountMode enumerates the three container-mount profiles the runner
-// uses to dispatch agent roles. Kept unexported because it is a pure
-// runner-plumbing concern: the agents package exposes high-level
-// capabilities instead.
-type mountMode int
-
-const (
-	mountNone mountMode = iota
-	mountReadOnly
-	mountReadWrite
-)
-
-// agentBinding is the runner-private dispatch info for one agent
-// role. Every field is orchestration detail that does not belong on
-// the public agents.Role descriptor: which sandbox-routing activity
-// bucket the role maps to, what container-mount profile it needs,
-// whether the turn loop drives it, how to parse its output, and an
-// optional per-role model resolver.
+// agentBinding is what the runner does with a role beyond its descriptor.
 type agentBinding struct {
-	Activity    store.SandboxActivity
-	Timeout     func(*store.Task) time.Duration
-	MountMode   mountMode
-	MountBoard  bool
-	SingleTurn  bool
-	ParseResult func(*agentOutput) (any, error)
-	Model       func(harness.ID) string
+	// Activity selects the harness settings that apply, and names the use of
+	// tokens in the task's accounts.
+	Activity store.SandboxActivity
+	// Timeout ends a single run. A role without one runs as long as its task may.
+	Timeout time.Duration
+	// Workspace is set for a role that works in the task's folders. The others
+	// only read their prompt.
+	Workspace bool
+	// Parse turns the agent's answer into the value the caller uses.
+	Parse func(answer string) (any, error)
 }
 
-// agentBindings keys the private per-slug dispatch info off the
-// Role.Slug values declared in internal/agents. New agent slugs added
-// to BuiltinAgents without a matching entry here will fail at lookup
-// time — runAgent surfaces a clear error rather than running with
-// zero-value fields.
 var agentBindings = map[string]agentBinding{
-	agents.Title.Slug: {
-		Activity:    store.SandboxActivityTitle,
-		Timeout:     func(*store.Task) time.Duration { return constants.TitleAgentTimeout },
-		MountMode:   mountNone,
-		SingleTurn:  true,
-		ParseResult: parseTitleResult,
-	},
-	agents.Oversight.Slug: {
-		Activity:    store.SandboxActivityOversight,
-		Timeout:     func(*store.Task) time.Duration { return constants.OversightAgentTimeout },
-		MountMode:   mountNone,
-		SingleTurn:  true,
-		ParseResult: parseOversightAgentResult,
-	},
-	agents.CommitMessage.Slug: {
-		Activity:    store.SandboxActivityCommitMessage,
-		Timeout:     func(*store.Task) time.Duration { return constants.CommitMessageAgentTimeout },
-		MountMode:   mountNone,
-		SingleTurn:  true,
-		ParseResult: parseCommitMessageResult,
-	},
-	agents.Implementation.Slug: {
-		Activity: store.SandboxActivityImplementation,
-		Timeout: func(t *store.Task) time.Duration {
-			if t == nil {
-				return 0
-			}
-			return time.Duration(t.Timeout) * time.Minute
-		},
-		MountMode:   mountReadWrite,
-		MountBoard:  true,
-		SingleTurn:  false,
-		ParseResult: passthroughParse,
-	},
-	agents.Testing.Slug: {
-		Activity: store.SandboxActivityTesting,
-		Timeout: func(t *store.Task) time.Duration {
-			if t == nil {
-				return 0
-			}
-			return time.Duration(t.Timeout) * time.Minute
-		},
-		MountMode:   mountReadWrite,
-		MountBoard:  true,
-		SingleTurn:  false,
-		ParseResult: passthroughParse,
-	},
+	agents.Title.Slug:          {Activity: activityTitle, Timeout: constants.TitleAgentTimeout, Parse: parseTitle},
+	agents.Oversight.Slug:      {Activity: activityOversight, Timeout: constants.OversightAgentTimeout, Parse: parseOversight},
+	agents.CommitMessage.Slug:  {Activity: activityCommitMessage, Timeout: constants.CommitMessageAgentTimeout, Parse: parseCommitMessage},
+	agents.Implementation.Slug: {Activity: activityImplementation, Workspace: true, Parse: plainAnswer},
+	agents.Testing.Slug:        {Activity: activityTesting, Workspace: true, Parse: plainAnswer},
 }
 
-// bindingFor looks up the runner-side dispatch plumbing for an agent
-// slug. Returns zero-value + false when the slug is unknown so
-// runAgent can surface a "no binding registered" error.
-func bindingFor(slug string) (agentBinding, bool) {
-	b, ok := agentBindings[slug]
-	return b, ok
+// bindingFor returns the binding of a built-in role. A role the user wrote is
+// treated like the implementation: it gets the task's folders when it asks for
+// a part of the workspace, and its answer is handed on as it is.
+func bindingFor(role AgentRole) agentBinding {
+	if b, ok := agentBindings[role.Slug]; ok {
+		return b
+	}
+	usesFolders := slices.Contains(role.Capabilities, agents.CapWorkspaceRead) || slices.Contains(role.Capabilities, agents.CapWorkspaceWrite)
+	return agentBinding{Activity: activityImplementation, Workspace: usesFolders, Parse: plainAnswer}
 }
 
-// passthroughParse hands the raw *agentOutput back to the caller.
-// Heavyweight roles use this because the turn loop consumes every
-// field of agentOutput directly.
-func passthroughParse(o *agentOutput) (any, error) { return o, nil }
+func plainAnswer(answer string) (any, error) { return answer, nil }

@@ -36,7 +36,6 @@ type Interface interface {
 
 	// Container management.
 	ListContainers() ([]executor.ContainerInfo, error)
-	ContainerName(taskID uuid.UUID) string
 	TaskLogReader(taskID uuid.UUID) *livelog.Reader
 	KillContainer(taskID uuid.UUID)
 	StopTaskWorker(taskID uuid.UUID)

@@ -17,7 +17,6 @@ import (
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 
@@ -678,20 +677,11 @@ type oversightResult struct {
 	Phases []oversightPhaseRaw `json:"phases"`
 }
 
-// roleOversight is the headless-tier descriptor for the oversight-
-// summary sub-agent. Parses the post-run event timeline and returns a
-// structured []OversightPhase; the caller then fills in missing phase
-// timestamps from the real activity log. Both the regular and the
-// test-run oversight share this descriptor; callers pass the
-// activity-specific label via runAgentOpts.ActivityOverride so usage
-// is split correctly in the cost dashboard.
-// parseOversightAgentResult decodes the structured JSON the oversight
-// agent emits into a typed store.OversightPhase list. The runner-side
-// binding wires this in agent_bindings.go.
-func parseOversightAgentResult(o *agentOutput) (any, error) {
-	phases, err := parseOversightResult(o.Result)
+// parseOversight reads the phases from the answer of the oversight agent.
+func parseOversight(answer string) (any, error) {
+	phases, err := parseOversightResult(answer)
 	if err != nil {
-		return nil, fmt.Errorf("parse oversight JSON: %w (raw: %s)", err, truncate(o.Result, 400))
+		return nil, fmt.Errorf("parse oversight JSON: %w (raw: %s)", err, truncate(answer, 400))
 	}
 	return phases, nil
 }
@@ -715,13 +705,8 @@ func (r *Runner) runOversightAgent(taskID uuid.UUID, agent store.SandboxActivity
 	}
 
 	res, err := r.runAgent(r.shutdownCtx, agents.Oversight, task, prompt, runAgentOpts{
-		EmitSpanEvents:   true,
-		TrackUsage:       true,
-		Turn:             1,
-		ActivityOverride: agent,
-		// Oversight historically uses the same "small model" env var
-		// as title so operators can route both to a cheaper model.
-		ModelResolver: func(sb harness.ID) string { return r.titleModelFromEnvForSandbox(sb) },
+		Activity:   agent,
+		SmallModel: true,
 	})
 	if err != nil {
 		logger.Runner.Warn("oversight: agent container failed",

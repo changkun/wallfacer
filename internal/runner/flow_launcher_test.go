@@ -55,7 +55,7 @@ func catalogOf[T any](reg *T) *catalog[T] {
 // clear error rather than running with zero-value fields.
 func TestRunner_RunAgentAdapterResolvesSlug(t *testing.T) {
 	r, backend, _ := newAgentTestRunner(t)
-	role := makeTestRole(t, "t-adapter", mountNone)
+	role := agents.Role{Slug: "t-adapter"}
 
 	// Replace the built-in registry with one that exposes our test
 	// role under its own slug. The built-in registry is agents-only,
@@ -88,7 +88,7 @@ func TestRunner_RunAgentAdapterResolvesSlug(t *testing.T) {
 // actually runs.
 func TestRun_CustomFlowExecutesViaEngine(t *testing.T) {
 	r, backend, s := newAgentTestRunner(t)
-	role := makeTestRole(t, "t-engine-step", mountNone)
+	role := agents.Role{Slug: "t-engine-step"}
 	r.agents = catalogOf(agents.NewRegistry(role))
 
 	// Register a custom "test-engine-only" flow that the task will

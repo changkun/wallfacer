@@ -78,7 +78,7 @@ func toposFailure(err error) (category store.FailureCategory, message, detail st
 	if errors.Is(err, agentgraph.ErrNoModelCredential) {
 		return store.FailureCategoryModelCredential, harness.ToposCredentialRequired, err.Error()
 	}
-	return classifyFailure(err, false, ""), err.Error(), ""
+	return classifyFailure(err), err.Error(), ""
 }
 
 // failToposRun moves an in-progress task to failed for an in-process run that
@@ -301,7 +301,7 @@ func (r *Runner) driveToposRun(bgCtx context.Context, taskID uuid.UUID, task sto
 	if cur, gErr := r.taskStore(taskID).GetTask(bgCtx, taskID); gErr == nil && cur != nil && len(cur.WorktreePaths) > 0 {
 		if err := r.Commit(taskID, ""); err != nil {
 			logger.Runner.Error("topos run commit", "task", taskID, "error", err)
-			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, classifyFailure(err, false, ""))
+			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, classifyFailure(err))
 			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
 			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]string{"error": err.Error()})
 			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,

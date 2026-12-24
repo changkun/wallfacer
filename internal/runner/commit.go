@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -37,12 +36,6 @@ var ErrCommitMessageGeneration = errors.New("commit message generation failed")
 // prompt-derived fallback commit message.
 func IsCommitMessageGenerationError(err error) bool {
 	return errors.Is(err, ErrCommitMessageGeneration)
-}
-
-// newCommitMessageGenerationError wraps a formatted message with ErrCommitMessageGeneration
-// so callers can distinguish commit-message failures from other commit pipeline errors.
-func newCommitMessageGenerationError(format string, args ...any) error {
-	return fmt.Errorf("%w: %s", ErrCommitMessageGeneration, fmt.Sprintf(format, args...))
 }
 
 // Commit creates its own timeout context and runs the full commit pipeline
@@ -381,140 +374,32 @@ func gitFailure(command, repo string, err error, output string) error {
 	return fmt.Errorf("%s in %s: %w", command, repo, err)
 }
 
-// runCommitContainer launches one commit-message agent container and
-// returns the parsed output. This is the lowest-level primitive shared by
-// both the task-aware commit path and the planning-facing public method;
-// callers are responsible for timeouts, retry policy, spans, and usage
-// attribution.
-func (r *Runner) runCommitContainer(
-	ctx context.Context,
-	containerName, commitPrompt string,
-	sb harness.ID,
-	labels map[string]string,
-) (*agentOutput, error) {
-	return r.runOneShotContainer(ctx, containerName, commitPrompt, sb, "", labels)
-}
-
-// runOneShotContainer is runCommitContainer with an explicit working directory.
-// cwd sets the agent process's WorkDir (empty = the server's cwd, the
-// commit-message default); the review critic passes the task worktree so the
-// critic can read the codebase, not just the diff patch.
-func (r *Runner) runOneShotContainer(
-	ctx context.Context,
-	containerName, commitPrompt string,
-	sb harness.ID,
-	cwd string,
-	labels map[string]string,
-) (*agentOutput, error) {
-	model := r.modelFromEnvForSandbox(sb)
-
-	spec := r.buildBaseContainerSpec(containerName, model, sb)
-	spec.Labels = labels
-	spec.WorkDir = cwd
-	spec.Cmd = buildAgentCmd(commitPrompt, model)
-
-	handle, launchErr := r.backend.Launch(ctx, spec)
-	if launchErr != nil {
-		return nil, fmt.Errorf("launch commit message container: %w", launchErr)
-	}
-	rawStdout, _ := io.ReadAll(handle.Stdout())
-	rawStderr, _ := io.ReadAll(handle.Stderr())
-	exitCode, _ := handle.Wait()
-
-	if exitCode != 0 && ctx.Err() == nil {
-		return nil, fmt.Errorf("container exited with code %d: stderr=%s", exitCode, truncate(string(rawStderr), 200))
-	}
-
-	raw := strings.TrimSpace(string(rawStdout))
-	if raw == "" {
-		return nil, fmt.Errorf("empty output")
-	}
-
-	output, err := r.parseAgentStream(sb, raw)
-	if err != nil {
-		return nil, fmt.Errorf("parse failure: raw=%s", truncate(raw, 200))
-	}
-	output.ActualSandbox = sb
-	return output, nil
-}
-
-// GenerateCommitMessage runs the commit-message agent on the given inputs
-// (a task-free flavor of generateCommitMessage). Used by callers that do
-// not have a task ID in scope — notably the planning pipeline, which fires
-// this after each planning round to produce a scope-prefixed commit message.
-// Applies a 90-second sub-deadline and retries once with codex on a
-// claude token-limit hit. Does not record span events or sub-agent usage,
-// since there is no task to attribute them to.
+// GenerateCommitMessage writes a commit message for a change that belongs to no
+// task, such as one of a chat. For a task there is generateCommitMessage.
 func (r *Runner) GenerateCommitMessage(ctx context.Context, data prompts.CommitData) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, constants.CommitMessageAgentTimeout)
 	defer cancel()
-
-	containerName := "wallfacer-plancommit-" + uuid.NewString()[:8]
-	commitPrompt := r.promptsMgr.CommitMessage(data)
-	labels := map[string]string{"wallfacer.task.activity": "commit_message_planning"}
-
-	initial := harness.Default()
-	output, err := r.runCommitContainer(ctx, containerName, commitPrompt, initial, labels)
+	out, err := r.ask(ctx, harness.Default(), agentRun{
+		role:   "plancommit",
+		prompt: r.promptsMgr.CommitMessage(data),
+		labels: map[string]string{"wallfacer.task.activity": "commit_message_planning"},
+	}, true)
 	if err != nil {
-		if isLikelyTokenLimitError(err.Error()) {
-			logger.Runner.Warn("plan commit message: claude token limit hit; retrying with codex")
-			output, err = r.runCommitContainer(ctx, containerName, commitPrompt, harness.Codex, labels)
-		}
-		if err != nil {
-			return "", err
-		}
+		return "", err
 	}
-	if output != nil && output.IsError && isLikelyTokenLimitError(output.Result, output.Subtype) {
-		logger.Runner.Warn("plan commit message: claude reported token limit in output; retrying with codex")
-		output, err = r.runCommitContainer(ctx, containerName, commitPrompt, harness.Codex, labels)
-		if err != nil {
-			return "", err
-		}
-	}
-	if output == nil {
-		return "", fmt.Errorf("commit message agent returned nil output")
-	}
-	if output.IsError {
-		msg := strings.TrimSpace(output.Result)
-		if msg == "" {
-			msg = "agent returned error"
-		}
-		return "", fmt.Errorf("commit message agent: %s", msg)
-	}
+	return commitMessageIn(out.Result)
+}
 
-	msg := sanitizeCommitMessage(output.Result)
+// commitMessageIn returns the commit message in an agent's answer.
+func commitMessageIn(answer string) (string, error) {
+	msg := sanitizeCommitMessage(answer)
 	if msg == "" {
-		return "", fmt.Errorf("commit message agent returned blank result")
+		return "", errors.New("the commit message is blank")
 	}
 	return msg, nil
 }
 
-// roleCommitMessage is the headless-tier descriptor for the commit-
-// message generation sub-agent. Returns the agent's message string,
-// already trimmed of surrounding whitespace and backticks (the two
-// quoting patterns Claude consistently emits). Exported through a
-// wrapper so the commit pipeline's error-type mapping stays intact.
-// roleCommitMessage binds to the agents.CommitMessage descriptor; the
-// runner's dispatch plumbing lives in agent_bindings.go.
-var roleCommitMessage = agents.CommitMessage
-
-// parseCommitMessageResult trims the commit-message agent output and
-// surfaces a typed error when the agent returned an error result or
-// an empty string. Callers unwrap the string via type assertion.
-func parseCommitMessageResult(o *agentOutput) (any, error) {
-	if o.IsError {
-		msg := strings.TrimSpace(o.Result)
-		if msg == "" {
-			msg = "agent returned an error result"
-		}
-		return "", fmt.Errorf("%s", msg)
-	}
-	msg := sanitizeCommitMessage(o.Result)
-	if msg == "" {
-		return "", fmt.Errorf("blank result")
-	}
-	return msg, nil
-}
+func parseCommitMessage(answer string) (any, error) { return commitMessageIn(answer) }
 
 // sanitizeCommitMessage normalizes raw commit-message agent output into a bare
 // commit message. Despite the prompt asking for raw text, agents sometimes
@@ -603,22 +488,12 @@ func (r *Runner) generateCommitMessage(ctx context.Context, taskID uuid.UUID, pr
 
 	// runAgent runs the role in-process when the task's harness is in-process
 	// (topos), so such a task gets a real message as well.
-	res, err := r.runAgent(ctx, roleCommitMessage, task, commitPrompt, runAgentOpts{
-		EmitSpanEvents: true,
-		TrackUsage:     true,
-		Turn:           1,
-	})
+	res, err := r.runAgent(ctx, agents.CommitMessage, task, commitPrompt, runAgentOpts{})
 	if err != nil {
 		logger.Runner.Warn("commit message generation failed", "task", taskID, "error", err)
-		return "", newCommitMessageGenerationError("%v", err)
+		return "", fmt.Errorf("%w: %w", ErrCommitMessageGeneration, err)
 	}
-	msg, _ := res.Parsed.(string)
-	if msg == "" {
-		logger.Runner.Warn("commit message generation: blank result", "task", taskID)
-		return "", newCommitMessageGenerationError("blank result")
-	}
-
-	return msg, nil
+	return res.Parsed.(string), nil //nolint:errcheck // parseCommitMessage returns nothing else
 }
 
 // landing is what the merge phase of a commit brought into the repositories,
@@ -911,16 +786,18 @@ func (r *Runner) resolveConflicts(
 	// Mount only the conflicted worktree for this targeted fix.
 	override := map[string]string{repoPath: worktreePath}
 
-	output, rawStdout, rawStderr, err := r.runContainer(ctx, taskID, prompt, sessionID, override, "", nil, "", activityCommitMessage)
-
-	task, getErr := r.taskStore(taskID).GetTask(bgCtx, taskID)
-	if getErr != nil {
-		logger.Runner.Warn("resolveConflictWithContainer: GetTask failed", "task", taskID, "error", getErr)
+	task, err := r.taskStore(taskID).GetTask(bgCtx, taskID)
+	if err != nil {
+		return err
 	}
-	turns := 0
-	if task != nil {
-		turns = task.Turns + 1
+	turns := task.Turns + 1
+	res, err := r.runTaskAgent(ctx, agents.Implementation, task, prompt, runAgentOpts{
+		Session: sessionID, Fresh: prompt, Activity: activityCommitMessage, Turn: turns, Worktrees: override,
+	})
+	if res == nil {
+		res = &agentResult{}
 	}
+	rawStdout, rawStderr := res.RawStdout, res.RawStderr
 	_ = r.taskStore(taskID).SaveTurnOutput(bgCtx, taskID, turns, rawStdout, rawStderr)
 
 	if len(rawStderr) > 0 {
@@ -946,20 +823,6 @@ func (r *Runner) resolveConflicts(
 		})
 		return fmt.Errorf("conflict resolver container: %w", err)
 	}
-	if output.IsError {
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]any{
-
-			"phase":        "conflict_resolver",
-			"status":       "failed",
-			"trigger":      string(trigger),
-			"repo":         repoName,
-			"attempt":      attempt,
-			"max_attempts": maxAttempts,
-			"error":        "Conflict resolver reported error: " + truncate(output.Result, 300),
-		})
-		return fmt.Errorf("conflict resolver reported error: %s", truncate(output.Result, 300))
-	}
-
 	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]any{
 
 		"phase":        "conflict_resolver",
@@ -968,7 +831,7 @@ func (r *Runner) resolveConflicts(
 		"repo":         repoName,
 		"attempt":      attempt,
 		"max_attempts": maxAttempts,
-		"result":       "Conflict resolver: " + truncate(output.Result, 500),
+		"result":       "Conflict resolver: " + truncate(res.Output.Result, 500),
 	})
 	return nil
 }

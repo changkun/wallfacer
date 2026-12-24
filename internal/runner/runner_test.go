@@ -131,17 +131,6 @@ func newTestRunner(t *testing.T) *Runner {
 	return r
 }
 
-// containsConsecutive returns true if slice contains needle1 immediately
-// followed by needle2.
-func containsConsecutive(slice []string, needle1, needle2 string) bool {
-	for i := 0; i+1 < len(slice); i++ {
-		if slice[i] == needle1 && slice[i+1] == needle2 {
-			return true
-		}
-	}
-	return false
-}
-
 func TestHostCodexAuthStatus_Valid(t *testing.T) {
 	codexAuthDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(codexAuthDir, "auth.json"), []byte(`{"auth_mode":"chatgpt","tokens":{"access_token":"header.payload.sig","refresh_token":"rt"}}`), 0600); err != nil {

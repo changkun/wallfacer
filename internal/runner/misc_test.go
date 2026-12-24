@@ -102,14 +102,6 @@ func TestWorkspacesMethod_PathsWithSpaces(t *testing.T) {
 	}
 }
 
-// TestKillContainer verifies that KillContainer does not panic when no
-// container is running (error from exec is silently ignored).
-func TestKillContainer(t *testing.T) {
-	_, r := setupRunnerWithCmd(t, nil, "echo")
-	// Should not panic or return an error.
-	r.KillContainer(uuid.New())
-}
-
 // ---------------------------------------------------------------------------
 // isConflictError
 // ---------------------------------------------------------------------------
@@ -244,54 +236,6 @@ func TestResolveConflictsSuccess(t *testing.T) {
 	}
 }
 
-// TestResolveConflictsContainerError verifies that resolveConflicts returns a
-// wrapped error when the container itself fails.
-func TestResolveConflictsContainerError(t *testing.T) {
-	cmd := fakeCmdScript(t, "", 1) // empty output, exit 1
-	s, r := setupRunnerWithCmd(t, nil, cmd)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "conflict error test", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	repoPath := t.TempDir()
-	worktreePath := t.TempDir()
-
-	err = r.resolveConflicts(ctx, task.ID, repoPath, worktreePath, "", "main", ConflictResolverTriggerCommit, 1, 3)
-	if err == nil {
-		t.Fatal("expected error from container failure")
-	}
-	if !strings.Contains(err.Error(), "conflict resolver container") {
-		t.Fatalf("expected 'conflict resolver container' error, got: %v", err)
-	}
-}
-
-// TestResolveConflictsIsError verifies that resolveConflicts returns an error
-// when the container reports is_error=true.
-func TestResolveConflictsIsError(t *testing.T) {
-	cmd := fakeCmdScript(t, isErrorOutput, 0)
-	s, r := setupRunnerWithCmd(t, nil, cmd)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "conflict is_error test", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	repoPath := t.TempDir()
-	worktreePath := t.TempDir()
-
-	err = r.resolveConflicts(ctx, task.ID, repoPath, worktreePath, "", "main", ConflictResolverTriggerCommit, 1, 3)
-	if err == nil {
-		t.Fatal("expected error when container reports is_error=true")
-	}
-	if !strings.Contains(err.Error(), "conflict resolver reported error") {
-		t.Fatalf("expected 'conflict resolver reported error', got: %v", err)
-	}
-}
-
 // ---------------------------------------------------------------------------
 // CleanupWorktrees (exported)
 // ---------------------------------------------------------------------------
@@ -335,138 +279,6 @@ func TestCommitNonExistentTask(t *testing.T) {
 // ---------------------------------------------------------------------------
 // runContainer
 // ---------------------------------------------------------------------------
-
-// TestRunContainerSuccess verifies that runContainer parses valid JSON output
-// and returns the structured result.
-func TestRunContainerSuccess(t *testing.T) {
-	cmd := fakeCmdScript(t, endTurnOutput, 0)
-	r := runnerWithCmd(t, cmd)
-
-	out, stdout, stderr, err := r.runContainer(context.Background(), uuid.New(), "prompt", "", nil, "", nil, "", "")
-	if err != nil {
-		t.Fatalf("expected no error, got: %v", err)
-	}
-	if out.StopReason != "end_turn" {
-		t.Fatalf("expected stop_reason=end_turn, got %q", out.StopReason)
-	}
-	_ = stdout
-	_ = stderr
-}
-
-// TestRunContainerNonZeroExitWithValidOutput verifies that a non-zero exit is
-// tolerated when the container produced parseable JSON output.
-func TestRunContainerNonZeroExitWithValidOutput(t *testing.T) {
-	cmd := fakeCmdScript(t, endTurnOutput, 1)
-	r := runnerWithCmd(t, cmd)
-
-	out, _, _, err := r.runContainer(context.Background(), uuid.New(), "prompt", "", nil, "", nil, "", "")
-	if err != nil {
-		t.Fatalf("expected no error for non-zero exit with valid output, got: %v", err)
-	}
-	if out.StopReason != "end_turn" {
-		t.Fatalf("expected stop_reason=end_turn, got %q", out.StopReason)
-	}
-}
-
-// TestRunContainerEmptyOutputNonZeroExit verifies that empty stdout + exit 1
-// returns an appropriate error.
-func TestRunContainerEmptyOutputNonZeroExit(t *testing.T) {
-	cmd := fakeCmdScript(t, "", 1)
-	r := runnerWithCmd(t, cmd)
-
-	_, _, _, err := r.runContainer(context.Background(), uuid.New(), "prompt", "", nil, "", nil, "", "")
-	if err == nil {
-		t.Fatal("expected error for empty container output with non-zero exit")
-	}
-}
-
-// TestRunContainerEmptyOutputZeroExit verifies that empty stdout + exit 0
-// returns an "empty output" error.
-func TestRunContainerEmptyOutputZeroExit(t *testing.T) {
-	cmd := fakeCmdScript(t, "", 0)
-	r := runnerWithCmd(t, cmd)
-
-	_, _, _, err := r.runContainer(context.Background(), uuid.New(), "prompt", "", nil, "", nil, "", "")
-	if err == nil {
-		t.Fatal("expected error for empty container output with exit 0")
-	}
-	if !strings.Contains(err.Error(), "empty output") {
-		t.Fatalf("expected 'empty output' error, got: %v", err)
-	}
-}
-
-// TestRunContainerSessionID verifies that a non-empty sessionID is passed to
-// the container args as --resume.
-func TestRunContainerWithSessionID(t *testing.T) {
-	cmd := fakeCmdScript(t, endTurnOutput, 0)
-	r := runnerWithCmd(t, cmd)
-
-	// Should succeed; session ID is passed to args (verified via args tests).
-	out, _, _, err := r.runContainer(context.Background(), uuid.New(), "prompt", "sess-xyz", nil, "", nil, "", "")
-	if err != nil {
-		t.Fatalf("expected no error, got: %v", err)
-	}
-	if out.StopReason != "end_turn" {
-		t.Fatalf("expected stop_reason=end_turn, got %q", out.StopReason)
-	}
-}
-
-// TestRunContainerFallsBackToCodexOnTokenLimit verifies that when the initial
-// claude run reports a token/quota error, runContainer retries once using the
-// codex sandbox and returns the successful retry output.
-func TestRunContainerFallsBackToCodexOnTokenLimit(t *testing.T) {
-	tokenLimit := `{"result":"rate limit exceeded: token limit reached","session_id":"sess1","stop_reason":"end_turn","is_error":true,"total_cost_usd":0.001}`
-	cmd := fakeStatefulCmd(t, []string{tokenLimit, endTurnOutput})
-	r := runnerWithCmd(t, cmd)
-
-	out, _, _, err := r.runContainer(context.Background(), uuid.New(), "prompt", "", nil, "", nil, "", "")
-	if err != nil {
-		t.Fatalf("expected fallback success, got error: %v", err)
-	}
-	if out == nil || out.IsError {
-		t.Fatalf("expected non-error output after fallback, got: %+v", out)
-	}
-	if out.StopReason != "end_turn" {
-		t.Fatalf("expected stop_reason=end_turn after fallback, got %q", out.StopReason)
-	}
-}
-
-// TestRunContainerRegistersHandleForKill verifies that a heavyweight task
-// container registers its launch handle so KillContainer can actually signal
-// the running agent. Before OnLaunch was wired into runContainer the
-// registration was name-only, GetHandle returned nil, and KillContainer was a
-// permanent no-op — so a user cancel never stopped the running agent.
-func TestRunContainerRegistersHandleForKill(t *testing.T) {
-	cmd := fakeBlockingCmd(t)
-	r := runnerWithCmd(t, cmd)
-
-	taskID := uuid.New()
-	done := make(chan error, 1)
-	go func() {
-		_, _, _, err := r.runContainer(context.Background(), taskID, "prompt", "", nil, "", nil, "", "")
-		done <- err
-	}()
-
-	// OnLaunch fires after the process starts and upgrades the name-only entry
-	// to a handle entry. Before the fix GetHandle stays nil forever.
-	deadline := time.Now().Add(3 * time.Second)
-	for r.taskContainers.GetHandle(taskID) == nil {
-		if time.Now().After(deadline) {
-			t.Fatal("launch handle was never registered; KillContainer would be a no-op")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-
-	// KillContainer must now terminate the blocking agent.
-	r.KillContainer(taskID)
-
-	select {
-	case <-done:
-		// runContainer returned after the kill — success.
-	case <-time.After(3 * time.Second):
-		t.Fatal("KillContainer did not terminate the running container")
-	}
-}
 
 // ---------------------------------------------------------------------------
 // GenerateTitle
@@ -650,60 +462,6 @@ func TestGenerateTitleUnknownTask(t *testing.T) {
 // runContainer additional paths
 // ---------------------------------------------------------------------------
 
-// TestRunContainerParseErrorExitZero verifies that non-JSON stdout with exit 0
-// returns a parse error.
-func TestRunContainerParseErrorExitZero(t *testing.T) {
-	cmd := fakeCmdScript(t, "this is not valid json output at all", 0)
-	r := runnerWithCmd(t, cmd)
-
-	_, _, _, err := r.runContainer(context.Background(), uuid.New(), "prompt", "", nil, "", nil, "", "")
-	if err == nil {
-		t.Fatal("expected error for non-JSON output")
-	}
-	if !strings.Contains(err.Error(), "parse output") {
-		t.Fatalf("expected parse error, got: %v", err)
-	}
-}
-
-// TestRunContainerParseErrorWithExitCode verifies that non-JSON stdout with a
-// non-zero exit code returns an exit-code error (not a parse error), because
-// the exit code is more informative.
-func TestRunContainerParseErrorWithExitCode(t *testing.T) {
-	cmd := fakeCmdScript(t, "not valid json", 1)
-	r := runnerWithCmd(t, cmd)
-
-	_, _, _, err := r.runContainer(context.Background(), uuid.New(), "prompt", "", nil, "", nil, "", "")
-	if err == nil {
-		t.Fatal("expected error for invalid JSON with exit code 1")
-	}
-	if !strings.Contains(err.Error(), "container exited with code") {
-		t.Fatalf("expected exit code error, got: %v", err)
-	}
-}
-
-// TestRunContainerContextCancelled verifies that cancelling the context while
-// the container is running causes runContainer to return a "container terminated"
-// error immediately.
-func TestRunContainerContextCancelled(t *testing.T) {
-	cmd := fakeBlockingCmd(t)
-	r := runnerWithCmd(t, cmd)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
-	defer cancel()
-
-	_, _, _, err := r.runContainer(ctx, uuid.New(), "prompt", "", nil, "", nil, "", "")
-	if err == nil {
-		t.Fatal("expected error when context is cancelled")
-	}
-	// The context may expire before Launch (yielding "launch container: …
-	// context deadline exceeded") or after Launch during Wait (yielding
-	// "container terminated: context deadline exceeded"). Both are correct.
-	errMsg := err.Error()
-	if !strings.Contains(errMsg, "container terminated") && !strings.Contains(errMsg, "context deadline exceeded") {
-		t.Fatalf("expected context cancellation error, got: %v", err)
-	}
-}
-
 // ---------------------------------------------------------------------------
 // slugifyPrompt
 // ---------------------------------------------------------------------------
@@ -816,28 +574,6 @@ func TestParseTestVerdict(t *testing.T) {
 				t.Errorf("parseTestVerdict(%q) = %q, want %q", tc.input, got, tc.expected)
 			}
 		})
-	}
-}
-
-// TestParseOutputPrefersStopReason verifies that parseOutput returns the JSON
-// line with stop_reason set even when additional JSON lines appear after it
-// (e.g. verbose debug output appended by the agent's --verbose flag).
-func TestParseOutputPrefersStopReason(t *testing.T) {
-	// Simulate NDJSON stream where a debug/verbose line follows the result.
-	ndjson := `{"type":"system","session_id":"s1"}
-{"type":"assistant","session_id":"s1","message":{"content":[{"type":"text","text":"**PASS**"}]}}
-{"type":"result","subtype":"success","result":"All tests passed.\n\n**PASS**","session_id":"s1","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.01}
-{"type":"debug","data":{"elapsed_ms":1234}}`
-
-	out, err := parseOutput(ndjson)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if out.StopReason != "end_turn" {
-		t.Fatalf("expected stop_reason=end_turn, got %q", out.StopReason)
-	}
-	if !strings.Contains(out.Result, "**PASS**") {
-		t.Fatalf("expected PASS in result, got %q", out.Result)
 	}
 }
 

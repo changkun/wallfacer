@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/gitutil"
 
+	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -73,40 +74,6 @@ var (
 	// agent to prevent false-positive pass inference from the patterns above.
 	llmFailureGuardPattern = regexp.MustCompile(`(?i)\b(?:requirement.*(?:not|un)\s*met|does\s+not\s+(?:meet|satisfy)|fail(?:s|ed)?\s+to\s+(?:meet|satisfy)|missing\s+requirement|unmet\s+requirement)\b`)
 )
-
-// classifyFailure returns the machine-readable FailureCategory for a task
-// failure given the available error context. It is a pure function with no
-// side effects, intended to be called immediately before a TaskStatusFailed
-// transition so the category can be persisted alongside the status update.
-//
-// Priority order:
-//  1. Context deadline exceeded → timeout
-//  2. Result text contains "budget exceeded" → budget_exceeded
-//  3. isError flag set by agent → agent_error
-//  4. err message contains "empty output" or "exit status" → container_crash
-//  5. Default → unknown
-//
-// The worktree_setup, sync_error, and model_credential_missing categories are
-// not returned by this function — they are set directly at their respective
-// call sites where the cause is unambiguous.
-func classifyFailure(err error, isError bool, result string) store.FailureCategory {
-	if err != nil && errors.Is(err, context.DeadlineExceeded) {
-		return store.FailureCategoryTimeout
-	}
-	if strings.Contains(result, "budget exceeded") {
-		return store.FailureCategoryBudget
-	}
-	if isError {
-		return store.FailureCategoryAgentError
-	}
-	if err != nil {
-		msg := err.Error()
-		if strings.Contains(msg, "empty output") || strings.Contains(msg, "exit status") {
-			return store.FailureCategoryContainerCrash
-		}
-	}
-	return store.FailureCategoryUnknown
-}
 
 // tryAutoRetry checks whether the task should be automatically retried given
 // the failure category. It returns true and resets the task to backlog when:
@@ -233,7 +200,7 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 			err := fmt.Errorf("unknown flow %q", flowSlug)
 			logger.Runner.Error("flow resolve", "task", taskID, "error", err)
 			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
-			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, classifyFailure(err, false, ""))
+			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, classifyFailure(err))
 			_ = r.taskStore(taskID).UpdateTaskResult(bgCtx, taskID, err.Error(), "", "", 0)
 			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]string{"error": err.Error()})
 			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
@@ -250,7 +217,7 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 			if cur, _ := r.taskStore(taskID).GetTask(bgCtx, taskID); cur != nil && cur.Status == store.TaskStatusCancelled {
 				return
 			}
-			category := classifyFailure(runErr, false, "")
+			category := classifyFailure(runErr)
 			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, category)
 			if r.tryAutoRetry(bgCtx, taskID, category) {
 				return
@@ -386,6 +353,13 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 
 	turns := task.Turns
 
+	// An agent that starts over, or one without sessions, has to be told the
+	// whole task again and what this run was started for.
+	freshPrompt := prompt
+	if !isTestRun && prompt != task.Prompt {
+		freshPrompt = task.Prompt + "\n\n" + prompt
+	}
+
 	// testSessionID tracks the test agent's session across turns so that
 	// multi-turn test runs (max_tokens/pause_turn) can resume their own
 	// session rather than starting a fresh empty-prompt session.
@@ -439,17 +413,29 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 
 		}
 
-		runActivity := activityImplementation
-		if isTestRun {
-			runActivity = activityTesting
-		}
 		turnLabel := fmt.Sprintf("implementation_%d", turns)
 		if isTestRun {
 			turnLabel = fmt.Sprintf("test_%d", turns)
 		}
 		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "agent_turn", Label: turnLabel})
 
-		output, rawStdout, rawStderr, err := r.runContainer(ctx, taskID, prompt, sessionID, worktreePaths, boardDir, siblingMounts, modelOverride, runActivity)
+		role := agents.Implementation
+		if isTestRun {
+			role = agents.Testing
+		}
+		res, err := r.runTaskAgent(ctx, role, task, prompt, runAgentOpts{
+			Session: sessionID, Fresh: freshPrompt, Model: modelOverride, Turn: turns,
+			Worktrees: worktreePaths, Env: boardEnv(boardDir, siblingMounts),
+		})
+		var output *agentOutput
+		var rawStdout, rawStderr []byte
+		if res != nil {
+			output, rawStdout, rawStderr = res.Output, res.RawStdout, res.RawStderr
+		}
+		reported, isError := errors.AsType[*agentError](err)
+		if isError {
+			err = nil
+		}
 		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanEnd, store.SpanData{Phase: "agent_turn", Label: turnLabel})
 
 		if saveErr := r.taskStore(taskID).SaveTurnOutput(bgCtx, taskID, turns, rawStdout, rawStderr); saveErr != nil {
@@ -472,14 +458,12 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 		if err != nil {
 			// Try to salvage session_id from partial output so the task
 			// can be resumed even when the container fails (e.g. timeout).
-			if sessionID == "" && len(rawStdout) > 0 {
-				if sid := extractSessionID(rawStdout); sid != "" {
-					sessionID = sid
-				}
+			if sessionID == "" && output != nil {
+				sessionID = output.SessionID
 			}
 
 			// If resume produced empty output, drop the session and retry.
-			if sessionID != "" && strings.Contains(err.Error(), "empty output from container") {
+			if sessionID != "" && (errors.Is(err, errEmptyOutput) || errors.Is(err, errSessionLost)) {
 				logger.Runner.Warn("resume produced empty output, retrying without session",
 					"task", taskID, "session", sessionID)
 				_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
@@ -487,7 +471,7 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 					"result": "Session resume failed (empty output). Retrying with fresh session...",
 				})
 				sessionID = ""
-				prompt = task.Prompt
+				prompt = freshPrompt
 				continue
 			}
 
@@ -497,7 +481,7 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 				statusSet = true
 				return
 			}
-			category := classifyFailure(err, false, "")
+			category := classifyFailure(err)
 			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, category)
 
 			_ = r.taskStore(taskID).UpdateTaskResult(bgCtx, taskID, err.Error(), sessionID, "", turns)
@@ -552,35 +536,6 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 
 		}
 
-		// Accumulate per-invocation cost and token values directly.
-		// Attribute to Test sub-agent when in test mode, Implementation otherwise.
-		subAgent := store.SandboxActivityImplementation
-		if isTestRun {
-			subAgent = store.SandboxActivityTest
-		}
-		_ = r.taskStore(taskID).AccumulateSubAgentUsage(bgCtx, taskID, subAgent, store.TaskUsage{
-
-			InputTokens:          output.Usage.InputTokens,
-			OutputTokens:         output.Usage.OutputTokens,
-			CacheReadInputTokens: output.Usage.CacheReadInputTokens,
-			CacheCreationTokens:  output.Usage.CacheCreationInputTokens,
-			CostUSD:              output.TotalCostUSD,
-		})
-		if err := r.taskStore(taskID).AppendTurnUsage(task.ID, store.TurnUsageRecord{
-			Turn:                 turns,
-			Timestamp:            time.Now().UTC(),
-			InputTokens:          output.Usage.InputTokens,
-			OutputTokens:         output.Usage.OutputTokens,
-			CacheReadInputTokens: output.Usage.CacheReadInputTokens,
-			CacheCreationTokens:  output.Usage.CacheCreationInputTokens,
-			CostUSD:              output.TotalCostUSD,
-			StopReason:           output.StopReason,
-			Sandbox:              output.ActualSandbox,
-			SubAgent:             subAgent,
-		}); err != nil {
-			logger.Runner.Warn("append turn usage", "task", task.ID, "error", err)
-		}
-
 		// Budget guardrail: pause the task when accumulated spend exceeds user-set limits.
 		if currentTask, gErr := r.taskStore(taskID).GetTask(bgCtx, taskID); gErr == nil {
 			u := currentTask.Usage
@@ -614,12 +569,11 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 			}
 		}
 
-		if output.IsError {
+		if isError {
 			// If the error is a stale session ("No conversation found"),
 			// drop the session and retry with the original prompt instead
 			// of failing permanently.
-			combinedErr := output.Result + " " + string(rawStdout)
-			if sessionID != "" && strings.Contains(combinedErr, "No conversation found") {
+			if sessionID != "" && errors.Is(reported, errSessionLost) {
 				logger.Runner.Warn("session not found, retrying without session",
 					"task", taskID, "session", sessionID)
 				_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
@@ -627,10 +581,10 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 					"result": "Session expired or lost. Retrying with fresh session...",
 				})
 				sessionID = ""
-				prompt = task.Prompt
+				prompt = freshPrompt
 				continue
 			}
-			category := classifyFailure(nil, true, output.Result)
+			category := classifyFailure(reported)
 			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, category)
 
 			statusSet = true
