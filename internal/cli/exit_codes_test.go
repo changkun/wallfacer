@@ -34,6 +34,8 @@ func TestCommand_ExitHelper(t *testing.T) {
 		RunSpec("", rest)
 	case "auth":
 		RunAuth("", rest)
+	case "status":
+		RunStatus("", rest)
 	case "web":
 		RunWeb(rest, stubVueFS(t))
 	case "run":

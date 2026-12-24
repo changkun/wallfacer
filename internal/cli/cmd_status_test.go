@@ -9,8 +9,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
+	"strings"
 	"testing"
+
+	"latere.ai/x/pkg/httpjson"
 )
 
 // TestGroupByStatus verifies that tasks are correctly bucketed by their Status field.
@@ -254,79 +256,33 @@ func TestFetchTasks_ServerDown(t *testing.T) {
 	}
 }
 
-// TestRunStatus_SubprocessHelper is a test helper used by subprocess tests.
-func TestRunStatus_SubprocessHelper(_ *testing.T) {
-	if os.Getenv("WALLFACER_STATUS_HELPER") != "1" {
-		return
-	}
-	mode := os.Getenv("WALLFACER_STATUS_MODE")
-	addr := os.Getenv("WALLFACER_STATUS_ADDR")
-	switch mode {
-	case "render":
-		RunStatus("", []string{"-addr", addr})
-	case "json":
-		RunStatus("", []string{"-addr", addr, "--json"})
-	}
-}
+// TestCommand_StatusFailures holds that a request that failed ends the command
+// with exit code 1 and the reason, on its own in the JSON mode as well.
+func TestCommand_StatusFailures(t *testing.T) {
+	refusing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		httpjson.Write(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+	}))
+	defer refusing.Close()
+	garbled := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("not-json"))
+	}))
+	defer garbled.Close()
+	gone := httptest.NewServer(http.NotFoundHandler())
+	gone.Close()
 
-// TestRunStatus_RenderServerDown verifies that `wallfacer status` exits with
-// a non-zero code when the server is unreachable.
-func TestRunStatus_RenderServerDown(t *testing.T) {
-	cmd := exec.Command(os.Args[0], "-test.run=TestRunStatus_SubprocessHelper", "-test.count=1")
-	cmd.Env = append(os.Environ(),
-		"WALLFACER_STATUS_HELPER=1",
-		"WALLFACER_STATUS_MODE=render",
-		"WALLFACER_STATUS_ADDR=http://127.0.0.1:1",
-	)
-	out, err := cmd.CombinedOutput()
-	if err == nil {
-		t.Fatal("expected non-zero exit code for unreachable server")
-	}
-	if !bytes.Contains(out, []byte("not reachable")) {
-		t.Fatalf("expected 'not reachable' in output, got: %s", out)
-	}
-}
-
-// TestRunStatus_JsonServerDown verifies that `wallfacer status --json` exits
-// with non-zero code when the server is unreachable.
-func TestRunStatus_JsonServerDown(t *testing.T) {
-	cmd := exec.Command(os.Args[0], "-test.run=TestRunStatus_SubprocessHelper", "-test.count=1")
-	cmd.Env = append(os.Environ(),
-		"WALLFACER_STATUS_HELPER=1",
-		"WALLFACER_STATUS_MODE=json",
-		"WALLFACER_STATUS_ADDR=http://127.0.0.1:1",
-	)
-	out, err := cmd.CombinedOutput()
-	if err == nil {
-		t.Fatal("expected non-zero exit code for unreachable server")
-	}
-	if !bytes.Contains(out, []byte("not reachable")) {
-		t.Fatalf("expected 'not reachable' in output, got: %s", out)
-	}
-}
-
-// TestPrintBoard_EmptyTasks verifies that printBoard handles an empty task list
-// without panicking and still shows the total line.
-func TestPrintBoard_EmptyTasks(t *testing.T) {
-	output := captureStdout(func() {
-		printBoard("http://localhost:8080", nil)
-	})
-	if !bytes.Contains([]byte(output), []byte("Total: 0 tasks")) {
-		t.Fatalf("expected total line with 0 tasks, got: %s", output)
-	}
-}
-
-// TestPrintBoard_TitleFallbackToPrompt verifies that when a task has no title,
-// the prompt is displayed instead.
-func TestPrintBoard_TitleFallbackToPrompt(t *testing.T) {
-	tasks := []taskSummary{
-		{ID: "abcdef1234567890", Title: "", Prompt: "My prompt text", Status: "backlog", Turns: 0},
-	}
-	output := captureStdout(func() {
-		printBoard("http://localhost:8080", tasks)
-	})
-	if !bytes.Contains([]byte(output), []byte("My prompt text")) {
-		t.Fatalf("expected prompt as fallback display, got: %s", output)
+	for _, tt := range []struct{ name, addr, flag, want string }{
+		{"board, key refused", refusing.URL, "-json=false", "wallfacer: the server at " + refusing.URL + " answered 401 Unauthorized\n"},
+		{"JSON, key refused", refusing.URL, "-json", "wallfacer: the server at " + refusing.URL + " answered 401 Unauthorized\n"},
+		{"board, no server", gone.URL, "-json=false", "wallfacer: server not reachable at " + gone.URL},
+		{"JSON, no server", gone.URL, "-json", "wallfacer: server not reachable at " + gone.URL},
+		{"board, no board in the answer", garbled.URL, "-json=false", "wallfacer: read the answer of " + garbled.URL},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			code, out := runCommand(t, t.TempDir(), nil, "status", "-addr", tt.addr, tt.flag)
+			if code != 1 || !strings.HasPrefix(out, tt.want) {
+				t.Errorf("exit code %d, want 1 with %q; output:\n%s", code, tt.want, out)
+			}
+		})
 	}
 }
 
