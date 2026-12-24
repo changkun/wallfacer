@@ -53,6 +53,8 @@ type ExecutionEnvironment struct {
 }
 
 // TurnUsageRecord captures token consumption and stop reason for a single agent turn.
+//
+//ts:export
 type TurnUsageRecord struct {
 	Turn                 int             `json:"turn"`
 	Timestamp            time.Time       `json:"timestamp"`
@@ -254,6 +256,8 @@ type PayloadLimits struct {
 //go:generate go run ../../scripts/gen-clone.go
 
 // Task is the core domain model: a unit of work executed by an agent.
+//
+//ts:export
 type Task struct {
 	SchemaVersion   int       `json:"schema_version"`
 	ID              uuid.UUID `json:"id"`
@@ -290,7 +294,7 @@ type Task struct {
 	Lineage           *string                        `json:"lineage,omitzero"`
 	StopReason        *string                        `json:"stop_reason"`
 	Turns             int                            `json:"turns"`
-	Timeout           int                            `json:"timeout"`
+	Timeout           int                            `json:"timeout"`                   // of one run, in minutes
 	MaxCostUSD        float64                        `json:"max_cost_usd,omitzero"`     // 0 = unlimited
 	MaxInputTokens    int                            `json:"max_input_tokens,omitzero"` // 0 = unlimited; counts input+cache_read+cache_creation
 	Usage             TaskUsage                      `json:"usage"`
@@ -499,6 +503,8 @@ type Tombstone struct {
 // transitions to TaskStatusDone. It captures the final cost, usage breakdown,
 // and key metadata so that analytics endpoints can avoid re-reading the full
 // task.json for completed tasks.
+//
+//ts:export
 type TaskSummary struct {
 	TaskID                   uuid.UUID                     `json:"task_id"`
 	Title                    string                        `json:"title"`
@@ -516,6 +522,8 @@ type TaskSummary struct {
 }
 
 // TaskSearchResult wraps a Task with search match metadata.
+//
+//ts:export
 type TaskSearchResult struct {
 	*Task
 	MatchedField string `json:"matched_field"` // "title" | "prompt" | "tags" | "oversight"
@@ -545,6 +553,8 @@ type OversightPhase struct {
 
 // TaskOversight holds the aggregated high-level summary of a task's agent execution trace.
 // It is generated asynchronously when a task transitions to waiting, done, or failed.
+//
+//ts:export
 type TaskOversight struct {
 	Status      OversightStatus  `json:"status"`
 	GeneratedAt time.Time        `json:"generated_at"`
@@ -646,6 +656,8 @@ type SpanData struct {
 }
 
 // TaskEvent is a single event in a task's audit trail (event sourcing).
+//
+//ts:export
 type TaskEvent struct {
 	ID        int64          `json:"id"`
 	TaskID    uuid.UUID      `json:"task_id"`

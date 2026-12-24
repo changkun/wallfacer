@@ -14,6 +14,8 @@ import (
 )
 
 // NodeKind distinguishes spec nodes from task nodes.
+//
+//ts:export GraphNodeKind
 type NodeKind string
 
 // Node kinds.
@@ -23,6 +25,8 @@ const (
 )
 
 // EdgeKind enumerates the four relationship types the graph draws.
+//
+//ts:export GraphEdgeKind
 type EdgeKind string
 
 // Edge kinds.
@@ -55,6 +59,8 @@ const (
 )
 
 // Node is one vertex of the unified graph.
+//
+//ts:export GraphNode
 type Node struct {
 	ID               string   `json:"id"`     // "spec:<path>" or "task:<uuid>"
 	Kind             NodeKind `json:"kind"`   // spec | task
@@ -67,6 +73,8 @@ type Node struct {
 
 // Edge is one directed relationship; direction is prerequisite → dependent so a
 // longest-path walk follows the flow of work.
+//
+//ts:export GraphEdge
 type Edge struct {
 	From string   `json:"from"`
 	To   string   `json:"to"`
@@ -74,6 +82,8 @@ type Edge struct {
 }
 
 // Graph is the full serialized response for GET /api/graph.
+//
+//ts:export
 type Graph struct {
 	Nodes        []Node   `json:"nodes"`
 	Edges        []Edge   `json:"edges"`

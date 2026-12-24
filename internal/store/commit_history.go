@@ -18,6 +18,8 @@ import (
 // TaskCommit preserves a commit as first observed, before an agent amend,
 // task rebase, or snapshot cleanup can make its object unreachable.
 // Patches live in task blobs, never in the board's Task payload.
+//
+//ts:export
 type TaskCommit struct {
 	Repository     string    `json:"repository"`
 	Hash           string    `json:"hash"`

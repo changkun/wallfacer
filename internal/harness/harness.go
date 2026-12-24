@@ -10,6 +10,8 @@ import (
 
 // ID identifies a harness implementation. String values match the
 // existing sandbox.Type values for forward compatibility.
+//
+//ts:export HarnessID
 type ID string
 
 // Tier-A harness identifiers.

@@ -139,6 +139,8 @@ func (s *Store) GetEventsPage(_ context.Context, taskID uuid.UUID, afterID int64
 
 // SpanResult holds the paired timing data for a single execution span.
 // EndedAt is zero and DurationMS is 0 for unclosed spans (no matching span_end).
+//
+//ts:export
 type SpanResult struct {
 	Phase      string    `json:"phase"`
 	Label      string    `json:"label"`
