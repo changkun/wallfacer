@@ -345,7 +345,7 @@ func TestSyncWorktreesAlreadyUpToDate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(task.ID, wt, br) })
+	t.Cleanup(func() { runner.CleanupWorktrees(task.ID, wt, br) })
 
 	if err := s.UpdateTaskWorktrees(ctx, task.ID, wt, br); err != nil {
 		t.Fatal(err)
@@ -379,7 +379,7 @@ func TestSyncWorktreesBehindMain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(task.ID, wt, br) })
+	t.Cleanup(func() { runner.CleanupWorktrees(task.ID, wt, br) })
 
 	if err := s.UpdateTaskWorktrees(ctx, task.ID, wt, br); err != nil {
 		t.Fatal(err)
@@ -428,7 +428,7 @@ func TestSyncWorktreesNonGitWorkspaceSkipped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(task.ID, wt, br) })
+	t.Cleanup(func() { runner.CleanupWorktrees(task.ID, wt, br) })
 
 	if err := s.UpdateTaskWorktrees(ctx, task.ID, wt, br); err != nil {
 		t.Fatal(err)
@@ -564,7 +564,7 @@ func TestRunWithPreexistingWorktrees(t *testing.T) {
 	}
 
 	// Cleanup (worktrees still exist since Run didn't commit).
-	r.cleanupWorktrees(task.ID, wt, br)
+	r.CleanupWorktrees(task.ID, wt, br)
 }
 
 // TestSyncWorktreesUnknownTask verifies that SyncWorktrees on a non-existent
@@ -740,7 +740,7 @@ func TestSyncWorktreesPrevStatusRestored(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(task.ID, wt, br) })
+	t.Cleanup(func() { runner.CleanupWorktrees(task.ID, wt, br) })
 
 	if err := s.UpdateTaskWorktrees(ctx, task.ID, wt, br); err != nil {
 		t.Fatal(err)
@@ -1347,7 +1347,7 @@ func TestSyncWorktreesBehindMainDirtyWorktree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(task.ID, wt, br) })
+	t.Cleanup(func() { runner.CleanupWorktrees(task.ID, wt, br) })
 
 	if err := s.UpdateTaskWorktrees(ctx, task.ID, wt, br); err != nil {
 		t.Fatal(err)
@@ -1411,7 +1411,7 @@ func TestSyncWorktreesConflictDirtyWorktreePreservesStash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(task.ID, wt, br) })
+	t.Cleanup(func() { runner.CleanupWorktrees(task.ID, wt, br) })
 
 	if err := s.UpdateTaskWorktrees(ctx, task.ID, wt, br); err != nil {
 		t.Fatal(err)
@@ -1495,7 +1495,7 @@ func TestSyncWorktreesConflictHandedOffToAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(task.ID, wt, br) })
+	t.Cleanup(func() { runner.CleanupWorktrees(task.ID, wt, br) })
 
 	if err := s.UpdateTaskWorktrees(ctx, task.ID, wt, br); err != nil {
 		t.Fatal(err)

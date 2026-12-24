@@ -71,6 +71,15 @@ committed: the commit log already holds that.
   first repository's own folder, where it could rebase what was checked out
   there, and it was told a path that does not exist.
 
+- After a restart in the middle of a commit, a task is done only when every one
+  of its repositories has the work. It was marked done when one branch had a
+  recent commit, merged or not, and its worktrees were then deleted.
+
+- The clean-up of finished tasks keeps a worktree with work that is nowhere
+  else, and the worktrees of failed tasks that are archived. It also removes
+  the branches it left behind so far, and it covers every open workspace, as
+  does the repair of damaged worktrees.
+
 - A worktree that loses its link to the repository keeps its files. Every two
   minutes the health check looked for such worktrees and, like the next run of
   the task, deleted the folder and checked the branch out again, without the

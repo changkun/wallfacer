@@ -235,8 +235,6 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) *Serv
 		Reg:                reg,
 	})
 
-	r.PruneUnknownWorktrees()
-
 	ctx, stop := signal.NotifyContext(context.Background(), shutdownSignals...)
 
 	// Every workspace gets the same treatment when its store opens, whether it
@@ -248,7 +246,7 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) *Serv
 		folders := func() []string { return wsMgr.FoldersForKey(snap.Key) }
 		snap.Store.OnDone = handler.SpecCompletionHook(folders, driftTester, nil)
 		snap.Store.PurgeExpiredTombstones(retentionDays)
-		runner.RecoverOrphanedTasks(ctx, snap.Store, r)
+		r.RecoverOrphanedTasks(ctx, snap.Store)
 	})
 	// Background goroutines for worktree maintenance: GC removes stale
 	// worktrees from completed/cancelled tasks; health watcher detects and

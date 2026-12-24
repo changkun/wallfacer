@@ -197,7 +197,7 @@ func TestWorktreeSetup(t *testing.T) {
 	if err != nil {
 		t.Fatal("setupWorktrees:", err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(taskID, worktreePaths, branchName) })
+	t.Cleanup(func() { runner.CleanupWorktrees(taskID, worktreePaths, branchName) })
 	if len(worktreePaths) != 1 {
 		t.Fatalf("expected 1 worktree, got %d", len(worktreePaths))
 	}
@@ -623,7 +623,7 @@ func TestSetupWorktreesRecreatesMissingDir(t *testing.T) {
 	if err != nil {
 		t.Fatalf("setupWorktrees after dir deletion: %v", err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(taskID, worktreePaths2, branchName2) })
+	t.Cleanup(func() { runner.CleanupWorktrees(taskID, worktreePaths2, branchName2) })
 	if branchName2 != branchName {
 		t.Fatalf("branch name changed: want %q, got %q", branchName, branchName2)
 	}
@@ -717,7 +717,7 @@ func TestRunDetectsMissingWorktreePaths(t *testing.T) {
 	if err != nil {
 		t.Fatalf("setupWorktrees after simulated restart: %v", err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(task.ID, newPaths, newBranch) })
+	t.Cleanup(func() { runner.CleanupWorktrees(task.ID, newPaths, newBranch) })
 	newWt := newPaths[repo]
 	// Verify the recreated worktree is on the correct branch.
 	branch := gitRun(t, newWt, "branch", "--show-current")
@@ -747,12 +747,12 @@ func TestParallelWorktreeIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(taskA, wtA, brA) })
+	t.Cleanup(func() { runner.CleanupWorktrees(taskA, wtA, brA) })
 	wtB, brB, err := runner.setupWorktrees(taskB)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(taskB, wtB, brB) })
+	t.Cleanup(func() { runner.CleanupWorktrees(taskB, wtB, brB) })
 	pathA := wtA[repo]
 	pathB := wtB[repo]
 	// Write a file in worktree A.

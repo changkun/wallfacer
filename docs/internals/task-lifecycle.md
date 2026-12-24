@@ -225,21 +225,17 @@ See [Data & Storage](data-and-storage.md).
 
 ## Crash Recovery
 
-On startup, `RecoverOrphanedTasks` in `runner/recovery.go` reconciles tasks that were interrupted by a server restart. It first calls the backend's `ListContainers` through the `ContainerLister` interface to determine which task processes are still running (for HostBackend this enumerates host processes, not `podman/docker ps`), then handles each interrupted task as follows:
+When a store opens, `Runner.RecoverOrphanedTasks` in `runner/recovery.go` settles the tasks that a server stop interrupted. Agents are children of the server and are not picked up again.
 
-| Previous status | Process state | Recovery action |
+| Status at restart | Condition | Outcome |
 |---|---|---|
-| `committing` | any | Inspect worktree: if commit landed after `UpdatedAt` → `done`; otherwise → `failed` |
-| `in_progress` | still running | Stay `in_progress`; a monitor goroutine watches the process and transitions to `waiting` once it stops |
-| `in_progress` | already stopped | → `waiting`, user can review partial output, provide feedback, or mark as done |
+| `committing` | every repository of the task holds its work: the worktree is clean and has no commit that the main branch lacks, or the worktree is gone and the merge is on record | `done` |
+| `committing` | otherwise | `failed`, with an `error` event that names the repository. The worktrees stay. |
+| `in_progress` | the worktrees exist | `waiting`, so the user can review the partial output |
+| `in_progress` | a worktree is missing | `failed` with `FailureCategory = worktree_setup` |
 
-If worktrees are missing during recovery, the task is marked `failed` with `FailureCategory = worktree_setup`.
-
-**Why `waiting` instead of `failed` for stopped processes?**
+**Why `waiting` instead of `failed` for an interrupted run?**
 The task may have produced useful partial output. Moving to `waiting` lets the user inspect results and choose the next action (resume with feedback, mark as done, or cancel) rather than forcing a retry from scratch.
-
-**Monitor goroutine** (`monitorContainerUntilStopped`):
-When a task process is found still running after a restart, a background goroutine polls the backend's `ListContainers` (host-process enumeration under HostBackend) every 5 seconds. Once the process stops it moves the task from `in_progress` to `waiting` with an explanatory output event. If the task was already transitioned by another path (e.g. cancelled by the user) the goroutine exits cleanly.
 
 ## Oversight Generation
 

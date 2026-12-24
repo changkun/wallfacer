@@ -189,7 +189,7 @@ func TestSetupWorktreesIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal("first setupWorktrees:", err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(taskID, wt1, br1) })
+	t.Cleanup(func() { runner.CleanupWorktrees(taskID, wt1, br1) })
 
 	// Second call — worktree directory already exists, should be reused.
 	wt2, _, err := runner.setupWorktrees(taskID)
@@ -316,117 +316,6 @@ func TestCleanupWorktreesExported(t *testing.T) {
 
 	if _, err := os.Stat(worktreePath); !os.IsNotExist(err) {
 		t.Fatal("worktree should be removed after exported CleanupWorktrees")
-	}
-}
-
-// ---------------------------------------------------------------------------
-// PruneUnknownWorktrees
-// ---------------------------------------------------------------------------
-
-// TestPruneUnknownWorktrees verifies that directories for unknown task UUIDs
-// (not in store) are preserved, while archived/done/cancelled task directories
-// are removed.
-func TestPruneUnknownWorktrees(t *testing.T) {
-	repo := setupTestRepo(t)
-	s, runner := setupTestRunner(t, []string{repo})
-	ctx := context.Background()
-
-	// A backlog task — should be preserved.
-	backlogTask, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// A done task — should be pruned.
-	doneTask, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "done task", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.ForceUpdateTaskStatus(ctx, doneTask.ID, store.TaskStatusDone); err != nil {
-		t.Fatal(err)
-	}
-
-	// An unknown UUID (not in store) — should be preserved (may belong to
-	// another workspace scope).
-	unknownDir := filepath.Join(runner.worktreesDir, uuid.New().String())
-
-	backlogDir := filepath.Join(runner.worktreesDir, backlogTask.ID.String())
-	doneDir := filepath.Join(runner.worktreesDir, doneTask.ID.String())
-
-	for _, d := range []string{backlogDir, doneDir, unknownDir} {
-		if err := os.MkdirAll(d, 0755); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	runner.PruneUnknownWorktrees()
-
-	if _, err := os.Stat(backlogDir); err != nil {
-		t.Fatal("backlog task worktree dir should be preserved:", err)
-	}
-	if _, err := os.Stat(unknownDir); err != nil {
-		t.Fatal("unknown UUID worktree dir should be preserved:", err)
-	}
-	if _, err := os.Stat(doneDir); !os.IsNotExist(err) {
-		t.Fatal("done task worktree dir should be pruned")
-	}
-}
-
-// TestPruneUnknownWorktreesMissingDir verifies PruneUnknownWorktrees handles
-// a missing worktrees directory gracefully (no panic).
-func TestPruneUnknownWorktreesMissingDir(t *testing.T) {
-	_, runner := setupRunnerWithCmd(t, nil, "echo")
-	// Point worktreesDir to a path that doesn't exist.
-	runner.worktreesDir = filepath.Join(t.TempDir(), "nonexistent_worktrees")
-	// Should not panic.
-	runner.PruneUnknownWorktrees()
-}
-
-func TestPruneUnknownWorktreesNilStore(t *testing.T) {
-	repo := setupTestRepo(t)
-	_, runner := setupRunnerWithCmd(t, []string{repo}, "echo")
-	runner.fixed.store = nil
-
-	orphanDir := filepath.Join(runner.worktreesDir, uuid.New().String())
-	if err := os.MkdirAll(orphanDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	runner.PruneUnknownWorktrees()
-
-	// With nil store we cannot determine task status, so nothing is pruned.
-	if _, err := os.Stat(orphanDir); err != nil {
-		t.Fatal("worktree dir should be preserved when store is nil:", err)
-	}
-}
-
-// TestPruneUnknownWorktrees_PreservesWaitingTasks is a regression test for a
-// bug where PruneUnknownWorktrees destroyed worktrees for tasks in waiting
-// status, losing all committed work.
-func TestPruneUnknownWorktrees_PreservesWaitingTasks(t *testing.T) {
-	repo := setupTestRepo(t)
-	s, runner := setupTestRunner(t, []string{repo})
-	ctx := context.Background()
-
-	// Create a task and move it to waiting status (simulating a task that
-	// paused for user feedback).
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
-		t.Fatal(err)
-	}
-
-	waitingDir := filepath.Join(runner.worktreesDir, task.ID.String())
-	if err := os.MkdirAll(waitingDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-
-	runner.PruneUnknownWorktrees()
-
-	if _, err := os.Stat(waitingDir); err != nil {
-		t.Fatal("waiting task worktree dir must be preserved:", err)
 	}
 }
 

@@ -80,7 +80,7 @@ func TestEdge_CollectionRemovesFinishedWorktrees(t *testing.T) {
 		"periodic": func(t *testing.T, b *bench) func() { return start(t, b.StartWorktreeGC) },
 		"prune":    func(_ *testing.T, b *bench) func() { b.PruneUnknownWorktrees(); return func() {} },
 		"recovery": func(_ *testing.T, b *bench) func() {
-			runner.RecoverOrphanedTasks(context.Background(), b.store, b.Runner)
+			b.RecoverOrphanedTasks(context.Background(), b.store)
 			return func() {}
 		},
 	} {
@@ -135,15 +135,16 @@ func TestEdge_WorktreesOfSeveralWorkspaces(t *testing.T) {
 
 // TestEdge_RecoveryAfterARestart checks what a start does with the tasks it
 // finds under way: an agent that stopped with the server leaves its task
-// waiting, and a task without its worktree or in the middle of a commit fails.
+// waiting, and a task without its worktree or with work not merged yet fails.
 func TestEdge_RecoveryAfterARestart(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{newRepo(t)}, nil)
 	stopped, _ := b.addWorktreeTask(store.TaskStatusInProgress)
-	committing, _ := b.addWorktreeTask(store.TaskStatusCommitting)
+	committing, wt := b.addWorktreeTask(store.TaskStatusCommitting)
+	writeFile(t, filepath.Join(wt, "work.txt"), "not committed yet")
 	lost, wt := b.addWorktreeTask(store.TaskStatusInProgress)
 	remove(t, wt)
-	runner.RecoverOrphanedTasks(context.Background(), b.store, b.Runner)
+	b.RecoverOrphanedTasks(context.Background(), b.store)
 	for _, tc := range []struct {
 		task   *store.Task
 		status store.TaskStatus

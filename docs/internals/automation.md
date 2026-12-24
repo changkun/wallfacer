@@ -32,12 +32,10 @@ The server starts watchers and recovery routines in a specific order after const
 flowchart TD
     subgraph "Runner Construction (NewRunner)"
         A1["Initialize circuit breaker<br/>(DefaultCBThreshold=5, 30s open)"]
-        A2["Start board subscription loop<br/>(cache invalidation)"]
     end
 
     subgraph "Pre-watcher Recovery"
-        B1["r.PruneUnknownWorktrees()"]
-        B2["runner.RecoverOrphanedTasks(ctx, s, r)"]
+        B2["r.RecoverOrphanedTasks(ctx, s)<br/>for each store that opens"]
         B3["go r.StartWorktreeGC(ctx)"]
         B4["go r.StartWorktreeHealthWatcher(ctx)"]
     end
@@ -52,16 +50,15 @@ flowchart TD
         C7["h.StartAutoReview(ctx)"]
     end
 
-    A1 --> A2 --> B1 --> B2 --> B3 --> B4
+    A1 --> B2 --> B3 --> B4
     B4 --> C1 --> C2 --> C3 --> C4 --> C5 --> C6 --> C7
 ```
 
 ### Recovery Scans
 
-Before watchers begin, two recovery operations run synchronously:
+Before watchers begin, recovery runs synchronously:
 
-- **`PruneUnknownWorktrees()`**: Scans the `worktrees/` directory and removes any worktree directories that do not correspond to a known task. Also runs `git worktree prune` on each workspace repository to clean up stale Git worktree references.
-- **`RecoverOrphanedTasks()`**: Reconciles tasks left in `in_progress` or `committing` after a server restart. See [RecoverOrphanedTasks](#recoverorphanedtasks) below for the per-branch behavior.
+- **`RecoverOrphanedTasks()`**: Settles tasks left in `in_progress` or `committing` when their store opens, and collects the worktrees of finished tasks. See [RecoverOrphanedTasks](#recoverorphanedtasks) below.
 
 ### Subscription Patterns
 
@@ -92,15 +89,16 @@ The supplementary ticker (60 seconds for the promoter) ensures scheduled tasks a
 
 ### RecoverOrphanedTasks
 
-On startup, `RecoverOrphanedTasks` in `runner/recovery.go` reconciles tasks that were interrupted by a server restart. It queries the host process state (via `ContainerLister.ListContainers()`, legacy vocabulary for "what agent processes are still running") to learn which tasks still have a live agent process, then handles each interrupted task:
+When a store opens, `Runner.RecoverOrphanedTasks` in `runner/recovery.go` settles the tasks that a server stop interrupted. Agents are children of the server and are not picked up again.
 
-| Status at restart | Process state | Outcome |
+| Status at restart | Condition | Outcome |
 |---|---|---|
-| `committing` | n/a | Inspect each worktree's branch tip. If a commit landed after the task's `UpdatedAt`, the commit pipeline finished just before the crash, so promote to `done`. Otherwise mark `failed`. |
-| `in_progress` | still running | Stay `in_progress`; a monitor goroutine watches the process and transitions to `waiting` once it stops. |
-| `in_progress` | already stopped | Transition to `waiting` so the user can review partial output and decide whether to continue or mark done. |
+| `committing` | every repository of the task holds its work: the worktree is clean and has no commit that the main branch lacks, or the worktree is gone and the merge is on record | `done` |
+| `committing` | otherwise | `failed`, with an `error` event that names the repository. The worktrees stay. |
+| `in_progress` | the worktrees exist | `waiting`, so the user can review the partial output |
+| `in_progress` | a worktree is missing | `failed` with `FailureCategory = worktree_setup` |
 
-If worktrees are missing during recovery, the task is marked `failed` with `FailureCategory = worktree_setup`. This matches the state machine in [Task Lifecycle](task-lifecycle.md#crash-recovery). A stopped `in_progress` task with its worktree intact goes to `waiting`, not `failed`.
+It ends with a collection of the worktrees of finished tasks, described in [Git Worktrees](git-worktrees.md#worktree-garbage-collection).
 
 ### Circuit Breaker Initialization
 

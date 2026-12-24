@@ -22,7 +22,6 @@ import (
 	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/store"
 )
 
 // errWorkLost is a recorded worktree whose folder is gone together with what
@@ -212,108 +211,30 @@ func relinkWorktree(ws, worktree, branch string) error {
 	return nil
 }
 
-// CleanupWorktrees is the exported variant of cleanupWorktrees for handler use.
+// CleanupWorktrees removes the worktrees and the branches of a task with
+// whatever they hold. A repository that git refuses to clean up is logged.
 func (r *Runner) CleanupWorktrees(taskID uuid.UUID, worktreePaths map[string]string, branchName string) {
-	// Stop the per-task worker container before removing worktrees.
-	// This is the final cleanup point — title/oversight/commit are done by now.
-	r.StopTaskWorker(taskID)
 	r.worktreeMu.Lock()
 	defer r.worktreeMu.Unlock()
-	r.cleanupWorktrees(taskID, worktreePaths, branchName)
+	r.cleanupWorktrees(r.record(taskID), worktreePaths, branchName)
 }
 
-// cleanupWorktrees removes all worktrees/snapshots for a task and the task's
-// directory. Must be called with r.worktreeMu held (use CleanupWorktrees for
-// the public API). Safe to call multiple times — errors are logged as warnings.
-func (r *Runner) cleanupWorktrees(taskID uuid.UUID, worktreePaths map[string]string, branchName string) {
-	bgCtx := r.shutdownCtx
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "worktree_cleanup", Label: "worktree_cleanup"})
-
-	for repoPath, wt := range worktreePaths {
-		if !gitutil.IsGitRepo(repoPath) || !gitutil.HasCommits(repoPath) {
-			// Non-git snapshots and empty-repo snapshots are cleaned by
-			// os.RemoveAll below — they were never real git worktrees.
-			continue
+// cleanupWorktrees is CleanupWorktrees for a caller that holds worktreeMu.
+func (r *Runner) cleanupWorktrees(t taskRecord, worktreePaths map[string]string, branchName string) {
+	defer t.span("worktree_cleanup", "worktree_cleanup")()
+	for repo, worktree := range worktreePaths {
+		if !gitutil.IsGitRepo(repo) || !gitutil.HasCommits(repo) {
+			continue // a copy, which goes with the folder below
 		}
-		if err := gitutil.RemoveWorktree(repoPath, wt, branchName); err != nil {
-			logger.Runner.Warn("remove worktree", "task", taskID, "repo", repoPath, "error", err)
+		if err := gitutil.RemoveWorktree(repo, worktree, branchName); err != nil {
+			logger.Runner.Warn("remove worktree", "task", t.id, "repo", repo, "error", err)
 		}
 	}
-	taskWorktreeDir := filepath.Join(r.worktreesDir, taskID.String())
-	killWorktreeProcesses(taskWorktreeDir)
-	if err := os.RemoveAll(taskWorktreeDir); err != nil && !os.IsNotExist(err) {
-		logger.Runner.Warn("remove worktree dir", "task", taskID, "error", err)
+	dir := filepath.Join(r.worktreesDir, t.id.String())
+	killWorktreeProcesses(dir)
+	if err := os.RemoveAll(dir); err != nil {
+		logger.Runner.Warn("remove worktree dir", "task", t.id, "error", err)
 	}
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanEnd, store.SpanData{Phase: "worktree_cleanup", Label: "worktree_cleanup"})
-
-}
-
-// PruneUnknownWorktrees scans worktreesDir for directories whose task is in a
-// terminal state (archived or deleted) and removes them. Directories whose
-// task UUID is not found in the current store are left alone — they may belong
-// to a different workspace scope and must not be destroyed.
-func (r *Runner) PruneUnknownWorktrees() {
-	r.worktreeMu.Lock()
-	defer r.worktreeMu.Unlock()
-
-	entries, err := os.ReadDir(r.worktreesDir)
-	if err != nil {
-		if !os.IsNotExist(err) {
-			logger.Runner.Warn("read worktrees dir", "error", err)
-		}
-		return
-	}
-
-	s := r.shown().store
-	if s == nil {
-		return
-	}
-
-	ctx := r.shutdownCtx
-
-	// Build a map of task IDs to their pruning eligibility.
-	// Only tasks that are archived or deleted (tombstoned) should have
-	// their worktrees removed. Tasks not in the store are left alone
-	// because they may belong to a different workspace scope.
-	pruneIDs := map[string]bool{}
-	tasks, _ := s.ListTasks(ctx, true)
-	for _, t := range tasks {
-		if t.Archived ||
-			t.Status == store.TaskStatusDone ||
-			t.Status == store.TaskStatusCancelled {
-			pruneIDs[t.ID.String()] = true
-		}
-	}
-	// Also include soft-deleted (tombstoned) tasks.
-	deleted, _ := s.ListDeletedTasks(ctx)
-	for _, t := range deleted {
-		pruneIDs[t.ID.String()] = true
-	}
-
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		if !pruneIDs[entry.Name()] {
-			continue
-		}
-		orphanDir := filepath.Join(r.worktreesDir, entry.Name())
-		logger.Runner.Warn("pruning orphaned worktree dir", "dir", orphanDir)
-		_ = os.RemoveAll(orphanDir)
-	}
-
-	// NOTE: do NOT run `git worktree prune` here. Pruning removes
-	// .git/worktrees/<name>/ entries whose linked directories were just
-	// deleted above (orphan removal). However, an active task's worktree
-	// may share the same entry name (e.g. "wallfacer") if the entry was
-	// reused after a previous task completed. Pruning that entry breaks
-	// the active worktree's .git file (which references the now-deleted
-	// .git/worktrees/<name>/), causing the health watcher to detect a
-	// broken repo, delete the directory, and recreate the worktree from
-	// HEAD — destroying all committed work on the task branch.
-	//
-	// Stale worktree entries are cleaned up by the periodic GC
-	// (StartWorktreeGC) and by RemoveWorktree during normal task cleanup.
 }
 
 // cwdInDir reports whether cwdPath is dir itself or a path strictly inside dir.

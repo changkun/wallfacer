@@ -199,79 +199,29 @@ The same guard is applied to `git sync`, `git push`, and `git rebase-on-main` op
 
 `POST /api/git/checkout` follows the same validation and guard pattern, then runs `git checkout <branch>`. The UI header displays a branch switcher dropdown per workspace.
 
-## Orphan Pruning
-
-`PruneUnknownWorktrees()` (`internal/runner/worktree.go`) runs synchronously on every server startup (called from `server.go`):
-
-1. Scan `~/.wallfacer/worktrees/` for subdirectories
-2. Load all task IDs from the store (including archived)
-3. For each directory whose name is not a known task UUID: remove the directory
-4. Run `git worktree prune` on all git workspaces to clear stale internal refs from `.git/worktrees/`
-
-This handles crashes or ungraceful shutdowns where cleanup never ran.
-
 ## Worktree Garbage Collection
 
-`StartWorktreeGC(ctx)` (`internal/runner/worktree_gc.go`) runs as a background goroutine, started from `server.go`. It periodically scans for and removes orphaned worktrees that belong to terminal tasks.
+The worktrees of a task normally go when it is committed, cancelled or deleted. A collection (`collectWorktrees` in `internal/runner/worktree_gc.go`) removes what a crash or an interrupted cleanup left behind. It looks at every open workspace and runs:
 
-### Scan Phase: `ScanOrphanedWorktrees()`
+- when a store opens, as the last step of `RecoverOrphanedTasks`,
+- when a workspace is activated or deleted (`PruneUnknownWorktrees`),
+- every 24 hours (`StartWorktreeGC`). `WALLFACER_WORKTREE_GC_INTERVAL` sets another interval, such as `"6h"`.
 
-Inspects `~/.wallfacer/worktrees/` and returns task UUIDs whose:
-- Task does not exist in the store, OR
-- Task is in a terminal state (`done`, `cancelled`) or is `archived`
+| Task | Its worktrees and branches |
+|---|---|
+| `cancelled` or deleted | removed |
+| `done`, and all its work is on another branch, on a remote, or copied back into the folder | removed |
+| `done`, with uncommitted changes or commits that only its own branch has | kept, with a warning in the log |
+| any other status, archived or not | kept |
+| not in an open workspace | kept |
 
-Tasks in `backlog`, `in_progress`, `waiting`, `committing`, or `failed` are preserved.
-
-### Prune Phase: `PruneOrphanedWorktrees()`
-
-For each orphaned task ID:
-1. Reads subdirectories under `~/.wallfacer/worktrees/<task-uuid>/`
-2. Matches subdirectory names to workspace basenames
-3. Runs `git worktree remove --force` for each matched worktree (best-effort)
-4. Removes the entire task directory via `os.RemoveAll`
-5. After all orphans are processed, runs `git worktree prune` on all workspaces
-
-Holds `worktreeMu` for the entire operation to prevent concurrent worktree mutations.
-
-### Timing
-
-- Default interval: **24 hours** (configurable via `WALLFACER_WORKTREE_GC_INTERVAL`, e.g. `"6h"`, `"30m"`)
-- Does **not** run an initial scan at startup (that is handled by `PruneUnknownWorktrees()`)
+The collection holds `worktreeMu` while it reads and cleans up one task, so a task that starts again keeps its worktrees. It never runs a blanket `git worktree prune`: an entry in `.git/worktrees/` can have the name of another task's worktree.
 
 ## Worktree Health Watcher
 
-`StartWorktreeHealthWatcher(ctx)` (`internal/runner/worktree_gc.go`) runs as a separate background goroutine, distinct from the GC. Its concern is the opposite: instead of removing orphans, it **restores missing worktrees** for live tasks.
+`StartWorktreeHealthWatcher(ctx)` (`internal/runner/worktree_gc.go`) repairs the worktrees of tasks in `in_progress`, `waiting` and `committing`, in every open workspace. It runs at startup and then every 2 minutes (`constants.DefaultWorktreeHealthInterval`).
 
-### Scan Phase: `ScanMissingTaskWorktrees()`
-
-Iterates over tasks in `in_progress`, `waiting`, and `committing` states. For each task, checks every `WorktreePaths` entry:
-- If the path does not exist on disk: flagged as missing
-- If the path exists but is not a valid git repo (`.git` link broken): directory is removed and task is flagged for restoration
-
-### Restore Phase: `RestoreMissingTaskWorktrees()`
-
-For each flagged task (skipping those with an empty `BranchName`):
-1. Calls `ensureTaskWorktrees()` to recreate the worktree from the existing branch
-2. Inserts a `system` event: "worktree restored by health watcher"
-3. Increments the `wallfacer_worktree_restorations_total` Prometheus counter
-
-### Timing
-
-- Runs an initial scan **immediately at startup** (before the first tick)
-- Then repeats every **2 minutes** (`constants.DefaultWorktreeHealthInterval`)
-
-```mermaid
-flowchart LR
-    subgraph Startup["Server Start"]
-        Prune["PruneUnknownWorktrees()<br/>(synchronous)"]
-    end
-    subgraph Background["Background Goroutines"]
-        GC["StartWorktreeGC<br/>every 24h: remove orphans"]
-        Health["StartWorktreeHealthWatcher<br/>every 2min: restore missing"]
-    end
-    Prune --> GC
-    Prune --> Health
-```
+A worktree that is missing, or whose `.git` link no longer leads to its repository, is restored from the task's branch with `EnsureTaskWorktrees`. Files in an unlinked worktree stay as they are. Each repair adds a `system` event, "worktree restored by health watcher", and increments `wallfacer_worktree_restorations_total`. When the work cannot be found, nothing is created in its place; the next run or commit of the task fails and names the repository.
 
 ## Worktree Sync (Rebase Without Merge)
 
