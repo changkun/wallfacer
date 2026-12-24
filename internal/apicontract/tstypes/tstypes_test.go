@@ -123,7 +123,7 @@ func TestGenerateReportsWhatItCannotTranslate(t *testing.T) {
 	for _, want := range []string{
 		"internal/a.Thing: no TypeScript form for *ast.ChanType",
 		"internal/a.Thing: field NoTag has no json name",
-		"Thing: the name Thing is taken",
+		"internal/b.Thing: the name Thing is taken",
 		"internal/c.Mode: a constant's value is computed",
 		"internal/d.Wrap: cannot embed *Unknown",
 	} {
