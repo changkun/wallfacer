@@ -62,45 +62,50 @@ func Watch(ctx context.Context, label, dir string, onChange func()) (stop func()
 	wCtx, cancel := context.WithCancel(ctx)
 	go func() {
 		defer func() { _ = w.Close() }()
+		run(wCtx, w.Events, w.Errors, label, dir, onChange)
+	}()
+	return cancel, nil
+}
 
-		var timer *time.Timer
-		trigger := func() {
+// run calls onChange, debounced, for the YAML events a watcher on dir reports.
+// It returns when ctx ends or the watcher closes one of its channels.
+func run(ctx context.Context, events <-chan fsnotify.Event, errs <-chan error, label, dir string, onChange func()) {
+	var timer *time.Timer
+	trigger := func() {
+		if timer != nil {
+			timer.Stop()
+		}
+		timer = time.AfterFunc(debounceInterval, func() {
+			defer func() {
+				if p := recover(); p != nil {
+					slog.Error(label+" watch: onChange panic", "panic", p)
+				}
+			}()
+			onChange()
+		})
+	}
+
+	for {
+		select {
+		case <-ctx.Done():
 			if timer != nil {
 				timer.Stop()
 			}
-			timer = time.AfterFunc(debounceInterval, func() {
-				defer func() {
-					if p := recover(); p != nil {
-						slog.Error(label+" watch: onChange panic", "panic", p)
-					}
-				}()
-				onChange()
-			})
-		}
-
-		for {
-			select {
-			case <-wCtx.Done():
-				if timer != nil {
-					timer.Stop()
-				}
+			return
+		case evt, ok := <-events:
+			if !ok {
 				return
-			case evt, ok := <-w.Events:
-				if !ok {
-					return
-				}
-				ext := strings.ToLower(filepath.Ext(evt.Name))
-				if ext != ".yaml" && ext != ".yml" && ext != "" {
-					continue
-				}
-				trigger()
-			case err, ok := <-w.Errors:
-				if !ok {
-					return
-				}
-				slog.Warn(label+" watch: fsnotify error", "dir", dir, "error", err)
 			}
+			ext := strings.ToLower(filepath.Ext(evt.Name))
+			if ext != ".yaml" && ext != ".yml" && ext != "" {
+				continue
+			}
+			trigger()
+		case err, ok := <-errs:
+			if !ok {
+				return
+			}
+			slog.Warn(label+" watch: fsnotify error", "dir", dir, "error", err)
 		}
-	}()
-	return cancel, nil
+	}
 }
