@@ -1,0 +1,325 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler
+
+import (
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/store/storetest"
+)
+
+// unparseableSpec is a document whose frontmatter is not valid YAML.
+const unparseableSpec = "---\nstatus: [\n---\n"
+
+// dispatchFixture is a handler with one workspace whose runner only records
+// what it is asked to run.
+type dispatchFixture struct {
+	h      *Handler
+	store  *store.Store
+	runner *runner.MockRunner
+	ws     string
+}
+
+func newDispatchFixture(t *testing.T) *dispatchFixture {
+	t.Helper()
+	s, err := storetest.NewFileStore(t, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return newDispatchFixtureWithStore(t, s)
+}
+
+func newDispatchFixtureWithStore(t *testing.T, s *store.Store) *dispatchFixture {
+	t.Helper()
+	f := &dispatchFixture{store: s, runner: &runner.MockRunner{}, ws: t.TempDir()}
+	f.h = NewHandler(s, f.runner, t.TempDir(), []string{f.ws}, nil)
+	return f
+}
+
+// post sends a dispatch or undispatch request for the given specs.
+func (f *dispatchFixture) post(t *testing.T, action string, run bool, paths ...string) *httptest.ResponseRecorder {
+	t.Helper()
+	body := map[string]any{"action": action, "paths": paths}
+	if run {
+		body["run"] = true
+	}
+	return doSpecTransition(t, f.h, body)
+}
+
+// dispatch sends a dispatch request the server must accept.
+func (f *dispatchFixture) dispatch(t *testing.T, run bool, paths ...string) dispatchResponse {
+	t.Helper()
+	rec := f.post(t, "dispatch", run, paths...)
+	wantResponse(t, rec, http.StatusCreated, "")
+	return decodeResponse[dispatchResponse](t, rec)
+}
+
+// tasks returns the tasks on the board.
+func (f *dispatchFixture) tasks(t *testing.T) []store.Task {
+	t.Helper()
+	tasks, err := f.store.ListTasks(t.Context(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tasks
+}
+
+// assertNothingDispatched checks that the board is empty and that the specs are
+// validated and linked to no task.
+func (f *dispatchFixture) assertNothingDispatched(t *testing.T, specs ...string) {
+	t.Helper()
+	if tasks := f.tasks(t); len(tasks) != 0 {
+		t.Errorf("%d tasks are on the board, want none", len(tasks))
+	}
+	for _, rel := range specs {
+		if s := readSpec(t, f.ws, rel); s.DispatchedTaskID != nil || s.Status != spec.StatusValidated {
+			t.Errorf("%s has status %q and task %v, want it validated and unlinked", rel, s.Status, s.DispatchedTaskID)
+		}
+	}
+}
+
+// readSpec parses a spec of the workspace.
+func readSpec(t *testing.T, ws, rel string) *spec.Spec {
+	t.Helper()
+	s, err := spec.ParseFile(filepath.Join(ws, filepath.FromSlash(rel)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// dispatchedAs returns a validated spec linked to a task id.
+func dispatchedAs(id string) string {
+	return strings.Replace(testSpecValidated, "dispatched_task_id: null", "dispatched_task_id: "+id, 1)
+}
+
+// TestDispatchRoute_RunStartsTheTask dispatches a spec and runs it at once: the
+// task is in progress, both state changes are recorded, and the runner got it.
+func TestDispatchRoute_RunStartsTheTask(t *testing.T) {
+	f := newDispatchFixture(t)
+	writeTestSpec(t, f.ws, "specs/local/a.md", testSpecValidated)
+	resp := f.dispatch(t, true, "specs/local/a.md")
+
+	tasks := f.tasks(t)
+	if len(tasks) != 1 || len(resp.Dispatched) != 1 || resp.Dispatched[0].TaskID != tasks[0].ID.String() {
+		t.Fatalf("tasks = %+v, response = %+v; want one dispatched task", tasks, resp)
+	}
+	if tasks[0].Status != store.TaskStatusInProgress {
+		t.Errorf("status = %q, want in_progress", tasks[0].Status)
+	}
+	if calls := f.runner.RunCalls(); len(calls) != 1 || calls[0] != tasks[0].ID {
+		t.Errorf("runner started %v, want the dispatched task", calls)
+	}
+	events, err := f.store.GetEvents(t.Context(), tasks[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changes := 0
+	for _, ev := range events {
+		if ev.EventType == store.EventTypeStateChange {
+			changes++
+		}
+	}
+	if changes != 2 {
+		t.Errorf("recorded %d state changes, want backlog and in_progress", changes)
+	}
+}
+
+// TestDispatchRoute_DependencyOutsideTheBatch links the new task to the task of
+// a dependency dispatched earlier. A dependency that is missing or unreadable
+// is left out.
+func TestDispatchRoute_DependencyOutsideTheBatch(t *testing.T) {
+	f := newDispatchFixture(t)
+	earlier := seedTask(t, f.store, store.TaskStatusDone)
+	writeTestSpec(t, f.ws, "specs/local/earlier.md", dispatchedAs(earlier))
+	writeTestSpec(t, f.ws, "specs/local/broken.md", unparseableSpec)
+	writeFanoutSpec(t, f.ws, "local/a.md", "validated", "A.",
+		[]string{"specs/local/earlier.md", "specs/local/broken.md", "specs/local/none.md"}, nil)
+
+	resp := f.dispatch(t, false, "specs/local/a.md")
+	tasks := f.tasks(t)
+	i := slices.IndexFunc(tasks, func(task store.Task) bool { return task.ID.String() == resp.Dispatched[0].TaskID })
+	if i < 0 {
+		t.Fatal("the dispatched task is not on the board")
+	}
+	if got := tasks[i].DependsOn; !slices.Equal(got, []string{earlier}) {
+		t.Errorf("task depends on %v, want only %s", got, earlier)
+	}
+}
+
+// failOnUnsavableBackend refuses to save tasks whose prompt says so.
+type failOnUnsavableBackend struct{ store.StorageBackend }
+
+func (b failOnUnsavableBackend) SaveTask(task *store.Task) error {
+	if strings.Contains(task.Prompt, "unsavable") {
+		return errors.New("injected save failure")
+	}
+	return b.StorageBackend.SaveTask(task)
+}
+
+// TestDispatchRoute_FailedBatchIsRolledBack dispatches two specs of which the
+// second fails, once when its task is created and once when its file is
+// written. No task stays on the board and no spec stays linked.
+func TestDispatchRoute_FailedBatchIsRolledBack(t *testing.T) {
+	const first, second = "specs/local/a.md", "specs/other/b.md"
+	t.Run("task cannot be created", func(t *testing.T) {
+		fs, err := store.NewFilesystemBackend(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := storetest.NewStore(t, failOnUnsavableBackend{fs})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f := newDispatchFixtureWithStore(t, s)
+		writeTestSpec(t, f.ws, first, testSpecValidated)
+		writeFanoutSpec(t, f.ws, "other/b.md", "validated", "unsavable", nil, nil)
+		wantResponse(t, f.post(t, "dispatch", false, first, second), http.StatusInternalServerError, "create task for "+second)
+		f.assertNothingDispatched(t, first, second)
+	})
+	t.Run("spec cannot be written", func(t *testing.T) {
+		f := newDispatchFixture(t)
+		writeTestSpec(t, f.ws, first, testSpecValidated)
+		writeTestSpec(t, f.ws, second, testSpecValidated)
+		makeReadOnlyDir(t, filepath.Join(f.ws, "specs", "other"))
+		wantResponse(t, f.post(t, "dispatch", false, first, second),
+			http.StatusInternalServerError, "write dispatched_task_id to "+second)
+		f.assertNothingDispatched(t, first, second)
+	})
+}
+
+// TestDispatchRoute_FolderRefusals dispatches a parent spec whose subtree
+// cannot be dispatched as a whole. Nothing is dispatched.
+func TestDispatchRoute_FolderRefusals(t *testing.T) {
+	const parent, child, other = "specs/local/p.md", "specs/local/p/c.md", "specs/local/other.md"
+	cases := []struct {
+		name, parent, child, want string
+	}{
+		{"the parent does not parse", unparseableSpec, testSpecValidated, "parse error"},
+		{"every child is archived", testSpecValidated, specInStatus(spec.StatusArchived), "no dispatchable leaves in subtree"},
+		{"a child is complete", testSpecValidated, specInStatus(spec.StatusComplete), `spec status is \"complete\"`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newDispatchFixture(t)
+			writeTestSpec(t, f.ws, parent, tc.parent)
+			writeTestSpec(t, f.ws, child, tc.child)
+			writeTestSpec(t, f.ws, other, testSpecValidated)
+			wantResponse(t, f.post(t, "dispatch", false, parent, other), http.StatusBadRequest, tc.want)
+			f.assertNothingDispatched(t, other)
+		})
+	}
+}
+
+// TestDispatchRoute_ParentThatCannotBePromoted dispatches the leaves of a
+// folder although a drafted parent between them cannot be rewritten.
+func TestDispatchRoute_ParentThatCannotBePromoted(t *testing.T) {
+	f := newDispatchFixture(t)
+	writeTestSpec(t, f.ws, "specs/local/p.md", testSpecValidated)
+	writeTestSpec(t, f.ws, "specs/local/p/q.md", specInStatus(spec.StatusDrafted))
+	writeTestSpec(t, f.ws, "specs/local/p/q/leaf.md", testSpecValidated)
+	makeReadOnlyDir(t, filepath.Join(f.ws, "specs", "local", "p"))
+
+	resp := f.dispatch(t, false, "specs/local/p.md")
+	if len(resp.Dispatched) != 1 || resp.Dispatched[0].SpecPath != "specs/local/p/q/leaf.md" {
+		t.Errorf("dispatched = %+v, want the leaf", resp.Dispatched)
+	}
+	if got := readStatus(t, f.ws, "specs/local/p/q.md"); got != spec.StatusDrafted {
+		t.Errorf("status of the parent = %q, want drafted", got)
+	}
+}
+
+// TestDispatchRoute_UnparseableSpec reports a leaf that does not parse and
+// still dispatches the other.
+func TestDispatchRoute_UnparseableSpec(t *testing.T) {
+	f := newDispatchFixture(t)
+	writeTestSpec(t, f.ws, "specs/local/a.md", testSpecValidated)
+	writeTestSpec(t, f.ws, "specs/local/bad.md", unparseableSpec)
+	resp := f.dispatch(t, false, "specs/local/bad.md", "specs/local/a.md")
+	if len(resp.Dispatched) != 1 || resp.Dispatched[0].SpecPath != "specs/local/a.md" {
+		t.Errorf("dispatched = %+v, want the readable spec", resp.Dispatched)
+	}
+	if len(resp.Errors) != 1 || !strings.HasPrefix(resp.Errors[0].Error, "parse error") {
+		t.Errorf("errors = %+v, want the parse error of the other", resp.Errors)
+	}
+}
+
+// TestDispatchRoute_UndispatchErrors undispatches specs that cannot be released
+// next to one that can. The response lists each with its reason.
+func TestDispatchRoute_UndispatchErrors(t *testing.T) {
+	f := newDispatchFixture(t)
+	task := seedTask(t, f.store, store.TaskStatusDone)
+	writeTestSpec(t, f.ws, "specs/local/good.md", dispatchedAs(task))
+	writeTestSpec(t, f.ws, "specs/local/bad.md", unparseableSpec)
+	writeTestSpec(t, f.ws, "specs/local/odd.md", dispatchedAs("task-1"))
+
+	rec := f.post(t, "undispatch", false,
+		"specs/local/none.md", "specs/local/bad.md", "specs/local/odd.md", "specs/local/good.md")
+	wantResponse(t, rec, http.StatusOK, "")
+	resp := decodeResponse[struct {
+		Undispatched []undispatchResult `json:"undispatched"`
+		Errors       []dispatchError    `json:"errors"`
+	}](t, rec)
+	if want := []undispatchResult{{SpecPath: "specs/local/good.md", TaskID: task}}; !slices.Equal(resp.Undispatched, want) {
+		t.Errorf("undispatched = %+v, want %+v", resp.Undispatched, want)
+	}
+	wantErrs := []string{"spec file not found", "parse error", "invalid dispatched_task_id"}
+	if len(resp.Errors) != len(wantErrs) {
+		t.Fatalf("errors = %+v, want %d", resp.Errors, len(wantErrs))
+	}
+	for i, want := range wantErrs {
+		if !strings.HasPrefix(resp.Errors[i].Error, want) {
+			t.Errorf("error %d = %+v, want %q", i, resp.Errors[i], want)
+		}
+	}
+	if s := readSpec(t, f.ws, "specs/local/good.md"); s.DispatchedTaskID != nil {
+		t.Errorf("the released spec still names task %s", *s.DispatchedTaskID)
+	}
+}
+
+// TestDispatchRoute_UndispatchReadOnlySpec reports a spec file that cannot be
+// rewritten and keeps its link.
+func TestDispatchRoute_UndispatchReadOnlySpec(t *testing.T) {
+	f := newDispatchFixture(t)
+	task := seedTask(t, f.store, store.TaskStatusDone)
+	writeTestSpec(t, f.ws, "specs/local/a.md", dispatchedAs(task))
+	makeReadOnlyDir(t, filepath.Join(f.ws, "specs", "local"))
+	wantResponse(t, f.post(t, "undispatch", false, "specs/local/a.md"), http.StatusBadRequest, "update frontmatter")
+	if s := readSpec(t, f.ws, "specs/local/a.md"); s.DispatchedTaskID == nil || *s.DispatchedTaskID != task {
+		t.Errorf("task link = %v, want %s", s.DispatchedTaskID, task)
+	}
+}
+
+// TestDispatchRoute_RefusedRequests lists requests refused before any spec is
+// read.
+func TestDispatchRoute_RefusedRequests(t *testing.T) {
+	f := newDispatchFixture(t)
+	writeTestSpec(t, f.ws, "specs/local/a.md", testSpecValidated)
+	noWorkspace := &dispatchFixture{h: newTestHandler(t)}
+	noStore := newDispatchFixtureWithStore(t, nil)
+	writeTestSpec(t, noStore.ws, "specs/local/a.md", testSpecValidated)
+
+	for _, action := range []string{"dispatch", "undispatch"} {
+		wantResponse(t, f.post(t, action, false), http.StatusBadRequest, "paths must not be empty")
+		wantResponse(t, doSpecTransition(t, f.h, map[string]any{"action": action, "specs": "all"}), http.StatusBadRequest, "invalid JSON")
+		wantResponse(t, noWorkspace.post(t, action, false, "specs/local/a.md"), http.StatusInternalServerError, "no workspaces configured")
+		wantResponse(t, noStore.post(t, action, false, "specs/local/a.md"), http.StatusServiceUnavailable, "")
+	}
+
+	const target = "/api/specs/transition"
+	wantResponse(t, callRoute(t, f.h.SpecTransition, http.MethodPost, target, "{"), http.StatusBadRequest, "invalid JSON")
+	wantResponse(t, callWithBrokenBody(f.h.SpecTransition, http.MethodPost, target, errors.New("connection reset")),
+		http.StatusBadRequest, "read body: connection reset")
+	wantResponse(t, callWithBrokenBody(f.h.SpecTransition, http.MethodPost, target, &http.MaxBytesError{Limit: 1}),
+		http.StatusRequestEntityTooLarge, "request body too large")
+}
