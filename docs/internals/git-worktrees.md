@@ -201,7 +201,7 @@ The same guard is applied to `git sync`, `git push`, and `git rebase-on-main` op
 
 ## Orphan Pruning
 
-`PruneUnknownWorktrees()` (`internal/runner/worktree.go`) runs synchronously on every server startup (called from `server.go`):
+`PruneUnknownWorktrees()` (`internal/runner/worktree.go`) runs synchronously on every server startup (called from `newRunner` in `internal/cli/startup.go`):
 
 1. Scan `~/.wallfacer/worktrees/` for subdirectories
 2. Load all task IDs from the store (including archived)
@@ -212,7 +212,7 @@ This handles crashes or ungraceful shutdowns where cleanup never ran.
 
 ## Worktree Garbage Collection
 
-`StartWorktreeGC(ctx)` (`internal/runner/worktree_gc.go`) runs as a background goroutine, started from `server.go`. It periodically scans for and removes orphaned worktrees that belong to terminal tasks.
+`StartWorktreeGC(ctx)` (`internal/runner/worktree_gc.go`) runs as a background goroutine, started from `initServer`. It periodically scans for and removes orphaned worktrees that belong to terminal tasks.
 
 ### Scan Phase: `ScanOrphanedWorktrees()`
 

@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/logger"
 )
 
 // serverAPIKeyFile is the file under the config dir that holds the server
@@ -30,6 +31,26 @@ const serverAPIKeyFile = "server-api-key"
 // API that supervises those agents must not travel with them.
 func loadOrCreateServerAPIKey(configDir string) (string, error) {
 	return loadOrCreateSecret(filepath.Join(configDir, serverAPIKeyFile), "server api key")
+}
+
+// generatedServerAPIKey returns the key of a local instance that has none
+// configured. Such an instance is never open: without a key the API would take
+// any request from any host that reaches the listener. The browser gets it with
+// the page (see indexKeyAllowed). In cloud mode the session is the credential,
+// and a configured key is for scripts only.
+func generatedServerAPIKey(configDir string) string {
+	path := filepath.Join(configDir, serverAPIKeyFile)
+	_, statErr := os.Stat(path)
+	key, err := loadOrCreateServerAPIKey(configDir)
+	if err != nil {
+		logger.Fatal("server api key", "error", err)
+	}
+	if statErr != nil {
+		logger.Main.Info("server api key: none configured; generated one for this machine", "path", path)
+	} else {
+		logger.Main.Info("server api key: none configured; using the generated one", "path", path)
+	}
+	return key
 }
 
 // readServerAPIKey returns the key a same-machine client presents to the

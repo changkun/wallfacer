@@ -4,6 +4,8 @@
 package cli
 
 import (
+	"cmp"
+	"context"
 	"fmt"
 	"net"
 	"net/url"
@@ -11,8 +13,125 @@ import (
 	"strconv"
 	"strings"
 
+	"latere.ai/x/pkg/authkit/cli"
+	"latere.ai/x/pkg/authkit/jwt"
+
+	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/logger"
+
 	"latere.ai/x/pkg/authkit/oidc"
 )
+
+// account is the sign-in of the server: the client of the identity service, and
+// what it takes to accept and to obtain that service's tokens.
+//
+// It is always there. The defaults name the public "wallfacer" client, which has
+// no secret, so a plain `wallfacer run` offers a sign-in without any setup, and
+// each AUTH_* variable overrides one of them. Cloud mode decides only whether a
+// sign-in is forced.
+type account struct {
+	config oidc.Config
+	client *oidc.Client
+	// audience is the one audience a token must be made out to for this API:
+	// AUTH_AUDIENCE, or the client id. A login token and a token for another
+	// service are refused. A local instance reaches the API of another one with
+	// a token it has minted for this audience from its own session.
+	audience  string
+	validator *jwt.Validator
+	// tokens keeps the login of this machine, which `wallfacer auth login` and
+	// the latere command line share. It is nil when no file can hold it.
+	tokens cli.TokenStore
+	// ownRedirect is set when the redirect URL was derived from the listen
+	// address. One that was configured names the address the server is reached
+	// on, whatever port it listens on.
+	ownRedirect bool
+}
+
+func newAccount(settings serverSettings, addr, configDir string) account {
+	configured := oidc.Config{
+		AuthURL:      settings.lookup("AUTH_URL"),
+		ClientID:     settings.lookup("AUTH_CLIENT_ID"),
+		ClientSecret: settings.lookup("AUTH_CLIENT_SECRET"),
+		RedirectURL:  settings.lookup("AUTH_REDIRECT_URL"),
+		CookieKey:    settings.lookup("AUTH_COOKIE_KEY"),
+	}
+	config, err := resolveAuthConfig(configured, addr, configDir)
+	if err != nil {
+		logger.Fatal("auth: resolve configuration", "error", err)
+	}
+	client := oidc.New(config)
+	if client == nil {
+		logger.Fatal("auth: client construction failed; check AUTH_* configuration")
+	}
+	audience := cmp.Or(settings.lookup("AUTH_AUDIENCE"), config.ClientID)
+	return account{
+		config:      config,
+		client:      client,
+		audience:    audience,
+		validator:   auth.BuildValidator(config, settings.lookup("AUTH_JWKS_URL"), settings.lookup("AUTH_ISSUER"), audience),
+		tokens:      newCoordinationTokenStore(),
+		ownRedirect: configured.RedirectURL == "",
+	}
+}
+
+// offerDeviceSignIn lets the console sign in with a device code (RFC 8628). The
+// session it ends in is encrypted by the same client as one from /callback, and
+// the token goes to the store the rest of this machine reads. In cloud mode it
+// is not offered: the browser is sent to /login there, and the server has no
+// place for one user's token.
+func offerDeviceSignIn(h *handler.Handler, a account) {
+	if a.tokens != nil {
+		h.SetDeviceAuth(&handler.DeviceAuth{OIDC: a.client, Store: a.tokens})
+	}
+}
+
+// connectGitHub gives the console the GitHub connection of the signed-in
+// account. The credential comes from the identity service, which is asked with
+// the login of this machine.
+func connectGitHub(h *handler.Handler, configDir string, a account) {
+	if tokens, err := github.NewFileStore(filepath.Join(configDir, "github")); err != nil {
+		logger.Main.Warn("github: token store unavailable", "error", err)
+	} else {
+		h.SetGitHub(&github.Provider{Store: tokens})
+	}
+	if a.tokens == nil {
+		return
+	}
+	h.SetGitHubBroker(&github.HTTPBroker{
+		AuthBaseURL: a.config.AuthURL,
+		TokenSource: func(context.Context) (string, error) {
+			login, err := a.tokens.Load()
+			if err != nil || login == nil {
+				return "", err
+			}
+			return login.AccessToken, nil
+		},
+	})
+}
+
+// switchOffStrayRedirect switches the redirect sign-in off when the redirect URL
+// derived from the requested address does not name port, which happens when the
+// requested one was taken. The identity service would send the browser, with the
+// authorization code, to whatever holds that port, often another wallfacer. The
+// sign-in with a device code needs no redirect and stays.
+func switchOffStrayRedirect(h *handler.Handler, a account, requested string, port int) {
+	if !a.ownRedirect {
+		return
+	}
+	reason := redirectPortMismatch(a.config.RedirectURL, port)
+	if reason == "" {
+		return
+	}
+	logger.Main.Warn("auth: redirect sign-in is off for this instance: the default redirect URL does not lead to the bound port",
+		"reason", reason, "redirect_url", a.config.RedirectURL, "requested_addr", requested, "bound_port", port)
+	h.SetRedirectSignInOff(map[string]any{
+		"reason":       reason,
+		"redirect_url": a.config.RedirectURL,
+		"bound_port":   port,
+	})
+}
 
 // resolveAuthConfig fills the AUTH_* config with public-client defaults so a
 // plain `wallfacer run` signs in through the browser with no env setup. Any

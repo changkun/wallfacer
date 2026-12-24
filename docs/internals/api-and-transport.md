@@ -92,6 +92,7 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `POST /api/tasks/{id}/resume` | Resume a failed or waiting task using its existing session |
 | `POST /api/tasks/{id}/sync` | Rebase task worktrees onto the latest default branch |
 | `POST /api/tasks/{id}/test` | Trigger the test agent for a task |
+| `GET /api/tasks/{id}/commits` | Task commits and patches kept across feedback turns and retries |
 | `GET /api/tasks/{id}/diff` | Git diff of task worktrees versus the default branch |
 | `GET /api/tasks/{id}/logs` | Live log stream for a running task (`text/plain`, not SSE; see [Live Task Logs](#live-task-logs-get-apitasksidlogs)) |
 | `GET /api/tasks/{id}/outputs/{filename}` | Raw Claude Code output file for a single agent turn |
@@ -208,36 +209,26 @@ The HTTP server wraps the `ServeMux` in a layered middleware chain. Each request
 
 ```mermaid
 flowchart TD
-    Request --> Logging["loggingMiddleware<br/>(server.go)"]
+    Request --> Logging["loggingMiddleware<br/>(cli/middleware.go)"]
     Logging --> CSRF["CSRFMiddleware<br/>(handler/middleware.go)"]
     CSRF --> Cookie["CookieAuth<br/>(internal/auth)"]
     Cookie --> Optional["OptionalAuth<br/>(internal/auth)"]
     Optional --> Bearer["BearerAuthMiddleware<br/>(handler/middleware.go)"]
     Bearer --> Force["ForceLogin<br/>(handler/force_login.go)"]
     Force --> Mux["ServeMux route matching"]
-    Mux --> BodyLimit["MaxBytesMiddleware<br/>(per-route,<br/>handler/middleware.go)"]
-    BodyLimit --> StoreGuard["RequireStoreMiddleware<br/>(per-route,<br/>handler/handler.go)"]
-    StoreGuard --> Handler["Handler method"]
+    Mux --> Principal["RequirePrincipalMiddleware<br/>(per-route,<br/>handler/handler.go)"]
+    Principal --> StoreGuard["RequireStoreMiddleware<br/>(per-route,<br/>handler/handler.go)"]
+    StoreGuard --> BodyLimit["MaxBytesMiddleware<br/>(per-route,<br/>handler/middleware.go)"]
+    BodyLimit --> Handler["Handler method"]
 ```
 
-The chain is assembled in `internal/cli/server.go` (outermost first: logging, CSRF, CookieAuth, OptionalAuth, BearerAuth, ForceLogin, mux). `CSRFMiddleware` is unconditional. `ForceLogin` is only inserted in cloud mode:
-```go
-srvHandler := mux
-if cloud {
-    srvHandler = h.ForceLogin(mux)
-}
-srvHandler = handler.BearerAuthMiddleware(envCfg.ServerAPIKey, cloud)(srvHandler)
-srvHandler = auth.OptionalAuth(jwtValidator, srvHandler)
-srvHandler = auth.CookieAuth(authClient, srvHandler)
-srvHandler = handler.CSRFMiddleware(actualHostPort)(srvHandler)
-srv := &http.Server{Handler: loggingMiddleware(srvHandler, reg), ...}
-```
+The chain is assembled in `withMiddleware` (`internal/cli/middleware.go`), and the checks of a single route in `endpoint.guarded` (`internal/cli/endpoints.go`). `CSRFMiddleware` is unconditional. `ForceLogin` is only inserted in cloud mode.
 
 ### What each middleware does
 
 | Layer | Location | Behavior |
 |---|---|---|
-| **Logging** | `cli/server.go` `loggingMiddleware()` | Wraps the response writer to capture status codes. Logs every API request with method, path, status, and duration. Records `wallfacer_http_requests_total` counter and `wallfacer_http_request_duration_seconds` histogram. Uses `r.Pattern` for route labels; unmatched requests (404, empty `r.Pattern`) collapse to a single `route="<unmatched>"` series to bound label cardinality. |
+| **Logging** | `cli/middleware.go` `loggingMiddleware()` | Wraps the response writer to capture status codes. Logs every API request with method, path, status, and duration. Records `wallfacer_http_requests_total` counter and `wallfacer_http_request_duration_seconds` histogram. Uses `r.Pattern` for route labels; unmatched requests (404, empty `r.Pattern`) collapse to a single `route="<unmatched>"` series to bound label cardinality. |
 | **CSRF** | `handler/middleware.go` `CSRFMiddleware()` | Unconditional. For mutating methods (POST, PUT, PATCH, DELETE), validates that the `Origin` or `Referer` header matches the server's host:port. GET/HEAD/OPTIONS pass through. Requests with no Origin/Referer also pass (for CLI/API clients). |
 | **CookieAuth** | `internal/auth` `CookieAuth(authClient, next)` | Resolves the session cookie into a principal (user + org claims) and injects it into the request context. No-op when the request has no cookie. Takes the auth client and the next handler (no JWT validator). |
 | **OptionalAuth** | `internal/auth` `OptionalAuth(jwtValidator, next)` | If a `Bearer` JWT is present, validates it against the configured JWKS and puts the resulting `*Claims` into the request context. JWT wins over the cookie when both are present; missing tokens pass through. |

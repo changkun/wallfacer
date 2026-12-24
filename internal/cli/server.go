@@ -158,20 +158,16 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 	defer sc.Stop()
 
 	if !*noBrowser {
-		host, _, _ := net.SplitHostPort(*addr)
-		browserHost := host
-		if browserHost == "" || browserHost == "0.0.0.0" || browserHost == "::" || browserHost == "[::]" {
-			browserHost = "localhost"
-		}
-		url := fmt.Sprintf("http://%s:%d", browserHost, sc.ActualPort)
-		go func() {
-			if err := openBrowser(sc.Ctx, url); err != nil {
-				logger.Main.Warn("open browser failed; open the address manually", "url", url, "error", err)
-			}
-		}()
+		go showBoard(sc.Ctx, browserURL(*addr, sc.ActualPort))
 	}
 
 	if err := sc.Serve(); err != nil {
 		logger.Fatal("server", "error", err)
+	}
+}
+
+func showBoard(ctx context.Context, url string) {
+	if err := openBrowser(ctx, url); err != nil {
+		logger.Main.Warn("open browser failed; open the address manually", "url", url, "error", err)
 	}
 }

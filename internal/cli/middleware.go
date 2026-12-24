@@ -13,9 +13,38 @@ import (
 	"time"
 
 	"latere.ai/x/pkg/metrics"
+	"latere.ai/x/pkg/otel"
 
+	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
 )
+
+// withMiddleware wraps the routes in what every request passes, from the inside
+// out in the order written here.
+func withMiddleware(routes http.Handler, h *handler.Handler, reg *metrics.Registry, settings serverSettings, a account, hostPort string) http.Handler {
+	next := routes
+	// A local board can be used without an account, so only cloud mode sends a
+	// visitor to the sign-in.
+	if settings.cloudMode {
+		next = h.ForceLogin(next)
+	}
+	next = handler.BearerAuthMiddleware(settings.ServerAPIKey, settings.cloudMode)(next)
+	// The two ways to say who is asking put the same identity into the request.
+	// CookieAuth runs first and OptionalAuth after it, so a token wins over a
+	// cookie. The server key is checked behind both, because an identity can
+	// stand in for it.
+	next = auth.OptionalAuth(a.validator, next)
+	next = auth.CookieAuth(a.client, next)
+	// Signing in through the console signs in the machine as well.
+	next = newSessionTokenBridge(a.client, a.tokens).wrap(next)
+	next = handler.CSRFMiddleware(hostPort)(next)
+	// The log and the wallfacer_* series are not a hook of otel.Handler: it
+	// reports a class of status ("2xx") where the series carry the exact one, and
+	// leaves out the probes, which are to be counted.
+	next = loggingMiddleware(next, reg)
+	return otel.Handler(next, "wallfacer", otel.WithSkip(skipTracing))
+}
 
 // statusResponseWriter wraps http.ResponseWriter to capture the HTTP status code.
 type statusResponseWriter struct {
