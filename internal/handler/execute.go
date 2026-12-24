@@ -861,6 +861,23 @@ func generateWorktreeDiff(worktreePaths map[string]string) string {
 	return combined
 }
 
+var failTaskGitUnfinished = newFailure(http.StatusConflict, "task_git_operation_in_progress",
+	"A rebase, merge, cherry-pick or revert is not finished in the worktree of this task. Finish or abort it there first.")
+
+// unfinishedInWorktrees reports whether a git operation waits in one of the
+// task's worktrees to be continued. A sync would abort it.
+func unfinishedInWorktrees(ctx context.Context, task *store.Task) (bool, error) {
+	for _, worktree := range task.WorktreePaths {
+		if !gitutil.IsGitRepo(worktree) {
+			continue
+		}
+		if unfinished, err := unfinishedGitOperation(ctx, worktree); err != nil || unfinished {
+			return unfinished, err
+		}
+	}
+	return false, nil
+}
+
 // SyncTask rebases task worktrees onto the latest default branch without merging.
 func (h *Handler) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	s, ok := h.requireStore(w, r)
@@ -882,6 +899,16 @@ func (h *Handler) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	}
 	if len(task.WorktreePaths) == 0 {
 		http.Error(w, "task has no worktrees to sync", http.StatusBadRequest)
+		return
+	}
+
+	unfinished, err := unfinishedInWorktrees(r.Context(), task)
+	if err != nil {
+		fail(w, r, failInternal, err)
+		return
+	}
+	if unfinished {
+		fail(w, r, failTaskGitUnfinished, nil)
 		return
 	}
 

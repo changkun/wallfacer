@@ -185,3 +185,75 @@ func TestGitRequest_DiffOverSeveralRepositories(t *testing.T) {
 		}
 	}
 }
+
+// unfinished are git operations that stop on a conflict in the folder that
+// conflicted returns, and wait there for the user.
+var unfinished = map[string][]string{
+	"rebase":      {"rebase", "origin/main"},
+	"merge":       {"merge", "origin/main"},
+	"cherry-pick": {"cherry-pick", "origin/main"},
+	"revert":      {"revert", "--no-edit", "HEAD~1"},
+}
+
+// conflicted creates a repository with two local commits that conflict with
+// the remote one.
+func conflicted(t *testing.T) string {
+	t.Helper()
+	repo, origin := newClone(t)
+	pushFrom(t, origin, "file.txt", "remote\n")
+	commitFile(t, repo, "file.txt", "local\n")
+	commitFile(t, repo, "file.txt", "local again\n")
+	git(t, repo, "fetch", "-q", "origin")
+	return repo
+}
+
+// stopIn starts a git operation that stops on a conflict, and returns what git
+// says about the folder then.
+func stopIn(t *testing.T, folder string, operation []string) string {
+	t.Helper()
+	if out, err := gitCommand(folder, operation...).CombinedOutput(); err == nil {
+		t.Fatalf("git %v went through, want a conflict: %s", operation, out)
+	}
+	return git(t, folder, "status")
+}
+
+// What the user has started in the folder and not finished stays theirs.
+func TestGitRequest_UnfinishedOperationIsLeftAlone(t *testing.T) {
+	for name, operation := range unfinished {
+		t.Run(name, func(t *testing.T) {
+			repo := conflicted(t)
+			state := stopIn(t, repo, operation)
+			a := newAPI(t, repo)
+			for _, path := range []string{"sync", "rebase-on-main", "checkout", "create-branch"} {
+				var branch []string
+				if path == "checkout" || path == "create-branch" {
+					branch = []string{"other"}
+				}
+				wantReply(t, a.do(http.MethodPost, "/api/git/"+path, workspaceBody(t, repo, branch...)),
+					http.StatusConflict, `"code":"git_operation_in_progress"`)
+				if got := git(t, repo, "status"); got != state {
+					t.Fatalf("after %s git says\n%s\nwant\n%s", path, got, state)
+				}
+			}
+		})
+	}
+}
+
+// The same holds for the worktree of a task, whoever asks for the sync.
+func TestGitRequest_UnfinishedOperationInAWorktreeIsLeftAlone(t *testing.T) {
+	repo := conflicted(t)
+	wt := addWorktree(t, repo, "task/x")
+	git(t, repo, "reset", "-q", "--hard", "origin/main")
+	state := stopIn(t, wt, unfinished["merge"])
+	a := newAPI(t, repo)
+	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, wt)
+
+	wantReply(t, a.post(id, "/sync", ""), http.StatusConflict, `"code":"task_git_operation_in_progress"`)
+	a.switchOn(t, "autosync")
+	if got := a.status(t, id); got != store.TaskStatusWaiting {
+		t.Errorf("status = %s, want the task still waiting", got)
+	}
+	if got := git(t, wt, "status"); got != state {
+		t.Errorf("git says\n%s\nwant\n%s", got, state)
+	}
+}

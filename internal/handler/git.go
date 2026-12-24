@@ -36,6 +36,8 @@ var (
 		"This folder is not a git repository.")
 	failGitBranchName = newFailure(http.StatusBadRequest, "git_branch_name_invalid",
 		"This is not a valid branch name. Leave out spaces, two dots in a row and a dash at the start.")
+	failGitUnfinished = newFailure(http.StatusConflict, "git_operation_in_progress",
+		"A rebase, merge, cherry-pick or revert is not finished in this folder. Finish or abort it first.")
 	failGitTasksDepend = newFailure(http.StatusConflict, "git_tasks_depend",
 		"Tasks still work on this repository. Finish or cancel them first.")
 	failGitConflict = newFailure(http.StatusConflict, "git_rebase_conflict",
@@ -254,6 +256,45 @@ func (h *Handler) requireGitFolder(w http.ResponseWriter, r *http.Request, folde
 	return true
 }
 
+// refuseIfUnfinished answers the request when a git operation waits in the
+// folder for the user to finish it, and reports whether it did.
+func refuseIfUnfinished(w http.ResponseWriter, r *http.Request, folder string) bool {
+	unfinished, err := unfinishedGitOperation(r.Context(), folder)
+	if err != nil {
+		fail(w, r, failInternal, err)
+		return true
+	}
+	if unfinished {
+		fail(w, r, failGitUnfinished, nil)
+	}
+	return unfinished
+}
+
+// unfinishedGitOperation reports whether a rebase, merge, cherry-pick or revert
+// has stopped in a repository or worktree and waits to be continued.
+func unfinishedGitOperation(ctx context.Context, folder string) (bool, error) {
+	out, err := cmdexec.Git(folder, "rev-parse",
+		"--git-path", "rebase-merge", "--git-path", "rebase-apply").WithContext(ctx).Output()
+	if err != nil {
+		return false, fmt.Errorf("locate the rebase state of %s: %w", folder, err)
+	}
+	for dir := range strings.Lines(out) {
+		dir = strings.TrimSpace(dir)
+		if !filepath.IsAbs(dir) {
+			dir = filepath.Join(folder, dir)
+		}
+		if _, err := os.Stat(dir); err == nil {
+			return true, nil
+		}
+	}
+	for _, ref := range []string{"MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"} {
+		if cmdexec.Git(folder, "rev-parse", "-q", "--verify", ref).WithContext(ctx).Run() == nil {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // failGit answers a request with f and with what git printed.
 func failGit(w http.ResponseWriter, r *http.Request, f failure, err error, output string) {
 	failWith(w, r, f, err, map[string]any{"output": strings.TrimSpace(output)})
@@ -303,7 +344,7 @@ func (h *Handler) GitRebaseOnMain(w http.ResponseWriter, r *http.Request) {
 // rebaseFolder fetches what fetchArgs name, rebases the folder's branch onto
 // upstream, and answers the request. A rebase that fails is undone.
 func (h *Handler) rebaseFolder(w http.ResponseWriter, r *http.Request, folder, upstream string, fetchArgs ...string) {
-	if h.refuseIfTasksDepend(w, r, folder) {
+	if refuseIfUnfinished(w, r, folder) || h.refuseIfTasksDepend(w, r, folder) {
 		return
 	}
 	logger.Git.Info("rebase workspace", "workspace", folder, "upstream", upstream)
@@ -319,13 +360,24 @@ func (h *Handler) rebaseFolder(w http.ResponseWriter, r *http.Request, folder, u
 		if rebaseLeftConflicts(folder, out) {
 			f = failGitConflict
 		}
-		if abortErr := cmdexec.Git(folder, "rebase", "--abort").Run(); abortErr != nil {
-			logger.Git.Warn("rebase abort failed", "workspace", folder, "error", abortErr)
-		}
+		undoRebase(folder)
 		failGit(w, r, f, err, out)
 		return
 	}
 	httpjson.Write(w, http.StatusOK, gitReport{out})
+}
+
+// undoRebase aborts a rebase that this server has started in the folder. It
+// outlives the request that started it: a client that goes away must not leave
+// the folder in the middle of a rebase.
+func undoRebase(folder string) {
+	unfinished, err := unfinishedGitOperation(context.Background(), folder)
+	if err == nil && !unfinished {
+		return // git refused before it began
+	}
+	if err := cmdexec.Git(folder, "rebase", "--abort").Run(); err != nil {
+		logger.Git.Error("rebase abort failed", "workspace", folder, "error", err)
+	}
 }
 
 // rebaseLeftConflicts reports whether a failed rebase stopped on a merge
@@ -617,7 +669,7 @@ func (h *Handler) switchBranch(w http.ResponseWriter, r *http.Request, f failure
 		fail(w, r, failGitBranchName, nil)
 		return
 	}
-	if h.refuseIfTasksDepend(w, r, req.Workspace) {
+	if refuseIfUnfinished(w, r, req.Workspace) || h.refuseIfTasksDepend(w, r, req.Workspace) {
 		return
 	}
 	args = append(args, req.Branch)

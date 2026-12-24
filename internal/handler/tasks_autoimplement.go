@@ -589,6 +589,13 @@ func (h *Handler) checkAndSyncWaitingTasks(ctx context.Context) {
 				logger.Handler.Warn("auto-sync: clear fetch failure", "task", t.ID, "error", err)
 			}
 			if behind {
+				unfinished, err := unfinishedInWorktrees(ctx, t)
+				if err != nil {
+					logger.Handler.Warn("auto-sync: check for an unfinished git operation", "task", t.ID, "error", err)
+				}
+				if err != nil || unfinished {
+					continue
+				}
 				syncCandidates = append(syncCandidates, syncCandidate{task: *t, store: s})
 			}
 		}
