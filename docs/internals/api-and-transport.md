@@ -43,13 +43,14 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `GET /api/agents/{slug}` | Get one agent's full descriptor including its prompt template body |
 | `POST /api/agents` | Create a user-authored agent (rejects slugs that shadow a built-in) |
 | `PUT /api/agents/{slug}` | Update a user-authored agent; 409 for built-in slugs |
-| `DELETE /api/agents/{slug}` | Delete a user-authored agent; 409 for built-in slugs |
+| `DELETE /api/agents/{slug}` | Delete a user-authored agent; 409 for built-in slugs and for an agent that a flow uses (`agent_in_use`, with the flows in `details.flows`) |
 | **Flows** (flow catalog) | |
 | `GET /api/flows` | List all registered flows (built-in catalog plus user-authored) |
 | `GET /api/flows/{slug}` | Get one flow's full descriptor including its step chain and agent names |
 | `POST /api/flows` | Create a user-authored flow (rejects slugs that shadow a built-in) |
 | `PUT /api/flows/{slug}` | Update a user-authored flow; 409 for built-in slugs |
 | `DELETE /api/flows/{slug}` | Delete a user-authored flow; 409 for built-in slugs |
+| `GET /api/definitions/problems` | List the agent and flow files that could not be used, each with `kind`, `file` and `reason` |
 | **Environment configuration** | |
 | `GET /api/env` | Get environment configuration (tokens masked) |
 | `PUT /api/env` | Update environment file; omitted/empty token fields are preserved |

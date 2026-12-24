@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/flow"
+	"latere.ai/x/wallfacer/internal/pkg/yamldir"
 )
 
 // flowRegistry returns the merged built-in + user-authored flow
@@ -218,6 +219,9 @@ func (h *Handler) validateFlowWrite(req flowWriteRequest) error {
 	return nil
 }
 
+var failFlowFileTaken = newFailure(http.StatusConflict, "flow_file_taken",
+	"There is already a file for this fleet, and it cannot be read. Repair or delete the file, or use another name.")
+
 // CreateFlow handles POST /api/flows.
 func (h *Handler) CreateFlow(w http.ResponseWriter, r *http.Request) {
 	req, ok := httpjson.DecodeBody[flowWriteRequest](w, r)
@@ -242,7 +246,10 @@ func (h *Handler) CreateFlow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := req.toFlow()
-	if err := flow.WriteUserFlow(dir, f); err != nil {
+	if err := flow.WriteUserFlow(dir, f); errors.Is(err, yamldir.ErrFileTaken) {
+		fail(w, r, failFlowFileTaken, err)
+		return
+	} else if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}

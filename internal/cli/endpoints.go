@@ -123,6 +123,8 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 		"UpdateFlow": {serve: h.UpdateFlow},
 		"DeleteFlow": {serve: h.DeleteFlow},
 
+		"ListDefinitionProblems": {serve: h.ListDefinitionProblems},
+
 		// Routines.
 		"ListRoutines":          {serve: h.ListRoutines},
 		"CreateRoutine":         {serve: h.CreateRoutine},

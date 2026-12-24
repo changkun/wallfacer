@@ -394,7 +394,7 @@ Shared utility packages under `internal/pkg/`:
 | `pkg/uuidutil` | UUID validation helper | `IsValid()` |
 | `pkg/watcher` | Event-loop background watcher | `Start()`, `Config`, `WakeSource` |
 | `pkg/registry` | Merges a built-in catalog with user-authored items keyed by slug; shared by the agent and flow stores | `MergeUnique()`, `ContainsSlug()` |
-| `pkg/yamldir` | Reads YAML definition files from a user directory | `ReadAll()`, `File`, `Remove()` |
+| `pkg/yamldir` | Stores user-written definitions, one YAML file each, in a directory; a broken file affects no other | `Kind`, `Problem`, `ErrFileTaken` |
 | `pkg/yamlwatch` | Debounces filesystem events on a YAML directory | `Watch()` |
 | `pkg/dag` | Generic DAG operations (ReverseEdges, DetectCycles, Reachable) | `ReverseEdges()`, `DetectCycles()`, `Reachable()` |
 | `pkg/livelog` | Concurrency-safe append-only byte buffer with multiple readers for live streaming | `Log`, `New()`, `Log.NewReader()`, `Reader` |
@@ -412,6 +412,7 @@ Each handler file in `internal/handler/` owns a specific concern area. The table
 | `principal.go` | Request principal plumbing used by auth/cloud middleware |, (internal) |
 | `force_login.go` | Force-login gate applied in cloud mode (`Handler.ForceLogin`) |, (internal) |
 | `agents.go` | User-authored agent catalog CRUD backed by `~/.wallfacer/agents/` | `GET/POST /api/agents`, `PUT/DELETE /api/agents/{slug}` |
+| `definition_problems.go` | Agent and flow files that could not be used | `GET /api/definitions/problems` |
 | `flows.go` | User-authored flow catalog CRUD backed by `~/.wallfacer/flows/` | `GET/POST /api/flows`, `PUT/DELETE /api/flows/{slug}` |
 | `routines.go` | Routine card CRUD (list, create, update schedule, trigger) | `GET/POST /api/routines`, `PATCH /api/routines/{id}/schedule`, `POST /api/routines/{id}/trigger` |
 | `routines_engine.go` | Scheduler loop that fires routine tasks (user-defined) on their cadence | `StartRoutineEngine()` (internal loop) |

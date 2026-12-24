@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/flow"
+	"latere.ai/x/wallfacer/internal/pkg/yamldir"
 )
 
 // AgentResponse is the wire shape for an agent descriptor surfaced on
@@ -152,6 +153,9 @@ func validateAgentWrite(req agentWriteRequest) error {
 	return nil
 }
 
+var failAgentFileTaken = newFailure(http.StatusConflict, "agent_file_taken",
+	"There is already a file for this agent, and it cannot be read. Repair or delete the file, or use another name.")
+
 // CreateAgent handles POST /api/agents. Writes the role to the
 // user-authored agents directory and reloads the runner's merged
 // registry so subsequent task launches see it immediately.
@@ -177,7 +181,10 @@ func (h *Handler) CreateAgent(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "agents directory not configured", http.StatusServiceUnavailable)
 		return
 	}
-	if err := agents.WriteUserAgent(dir, req.toRole()); err != nil {
+	if err := agents.WriteUserAgent(dir, req.toRole()); errors.Is(err, yamldir.ErrFileTaken) {
+		fail(w, r, failAgentFileTaken, err)
+		return
+	} else if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}

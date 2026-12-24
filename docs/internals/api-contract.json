@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 141,
+  "route_count": 142,
   "routes": [
     {
       "method": "GET",
@@ -279,6 +279,16 @@
       "name": "DeleteFlow",
       "description": "Delete a user-authored flow; 409 for built-in slugs.",
       "tags": [
+        "flows"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/definitions/problems",
+      "name": "ListDefinitionProblems",
+      "description": "List the user's agent and flow files that could not be used, each with the reason.",
+      "tags": [
+        "agents",
         "flows"
       ]
     },

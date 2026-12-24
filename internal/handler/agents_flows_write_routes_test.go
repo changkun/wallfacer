@@ -6,6 +6,7 @@ package handler
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -168,6 +169,41 @@ func TestRegistryRoute_AgentInUse(t *testing.T) {
 
 	wantResponse(t, callRoute(t, h.DeleteFlow, http.MethodDelete, "/", "", "slug", "verse"), http.StatusNoContent, "")
 	wantResponse(t, callRoute(t, h.DeleteAgent, http.MethodDelete, "/", "", "slug", "poet"), http.StatusNoContent, "")
+}
+
+// TestRegistryRoute_BrokenFile has one file the server cannot read. Everything
+// else can be created, changed and deleted, the broken file is reported by name
+// and is not overwritten, and it can be deleted.
+func TestRegistryRoute_BrokenFile(t *testing.T) {
+	h, dir := newDefinitionHandler(t)
+	for _, k := range definitionKinds(h, dir) {
+		t.Run(k.kind, func(t *testing.T) {
+			broken := filepath.Join(k.dir, "broken.yaml")
+			if err := os.MkdirAll(k.dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(broken, []byte("slug: [unclosed"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			wantResponse(t, callRoute(t, k.create, http.MethodPost, "/", `{"slug":"own",`+k.valid+`}`), http.StatusCreated, "")
+			wantResponse(t, callRoute(t, k.update, http.MethodPut, "/", `{"slug":"own",`+k.changed+`}`, "slug", "own"), http.StatusOK, k.changedText)
+			wantResponse(t, callRoute(t, k.get, http.MethodGet, "/", "", "slug", "own"), http.StatusOK, k.changedText)
+			wantResponse(t, callRoute(t, k.del, http.MethodDelete, "/", "", "slug", "own"), http.StatusNoContent, "")
+
+			problems := callRoute(t, h.ListDefinitionProblems, http.MethodGet, "/", "")
+			wantResponse(t, problems, http.StatusOK, `{"kind":"`+k.kind+`","file":"broken.yaml","reason":"yaml: `)
+
+			wantResponse(t, callRoute(t, k.create, http.MethodPost, "/", `{"slug":"broken",`+k.valid+`}`), http.StatusConflict, k.kind+"_file_taken")
+			if got, err := os.ReadFile(broken); err != nil || string(got) != "slug: [unclosed" {
+				t.Errorf("the broken file is %q (err %v), want it unchanged", got, err)
+			}
+			wantResponse(t, callRoute(t, k.del, http.MethodDelete, "/", "", "slug", "broken"), http.StatusNoContent, "")
+			wantResponse(t, callRoute(t, k.create, http.MethodPost, "/", `{"slug":"broken",`+k.valid+`}`), http.StatusCreated, "")
+			if problems := callRoute(t, h.ListDefinitionProblems, http.MethodGet, "/", "").Body.String(); problems != "[]\n" {
+				t.Errorf("problems = %s, want none", problems)
+			}
+		})
+	}
 }
 
 // TestRegistryRoute_StorageFailures reports a definition that cannot be removed
