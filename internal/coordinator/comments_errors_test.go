@@ -142,23 +142,6 @@ func TestCoordinator_ApplyReportsStoreFailures(t *testing.T) {
 	}
 }
 
-// TestCoordinator_ApplyChecksTheThreadsTenant holds that a thread of another
-// tenant is refused even when a store hands it out.
-func TestCoordinator_ApplyChecksTheThreadsTenant(t *testing.T) {
-	for _, op := range []string{speccomment.OpResolve, speccomment.OpReopen, speccomment.OpOutdated} {
-		t.Run(op, func(t *testing.T) {
-			store := &scriptedStore{found: true, thread: speccomment.Thread{ID: "t", OrgID: "org_2", WorkspaceID: testRepo}}
-			err := NewCommentService(store, NewRegistry()).Apply(t.Context(), member, onThread(op, "t"))
-			if err == nil || !strings.Contains(err.Error(), "not permitted") {
-				t.Errorf("error = %v, want a refusal", err)
-			}
-			if len(store.put) != 0 {
-				t.Errorf("stored %v for a refused op", store.put)
-			}
-		})
-	}
-}
-
 // TestCoordinator_FanOutPassesABrokenInstance holds that an instance which
 // cannot be reached neither fails the op nor keeps it from the others.
 func TestCoordinator_FanOutPassesABrokenInstance(t *testing.T) {

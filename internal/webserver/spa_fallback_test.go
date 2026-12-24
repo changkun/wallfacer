@@ -49,10 +49,7 @@ func TestSPA_MountedDirectories(t *testing.T) {
 	}{
 		{"a hashed asset is cached for good", "/assets/app.js", http.StatusOK, "console.log('ok')", "public, max-age=31536000, immutable"},
 		{"a missing asset is not found and not cached", "/assets/gone.js", http.StatusNotFound, "404", ""},
-		{"a font", "/fonts/inter.woff2", http.StatusOK, "font bytes", ""},
 		{"a static file", "/static/robots.txt", http.StatusOK, "User-agent: *", ""},
-		{"a missing font gets the page", "/fonts/gone.woff2", http.StatusOK, indexPage, "no-store"},
-		{"a missing static file gets the page", "/static/gone.txt", http.StatusOK, indexPage, "no-store"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

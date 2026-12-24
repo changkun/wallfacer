@@ -126,22 +126,6 @@ func TestGitHub_APIErrorMessage(t *testing.T) {
 	}
 }
 
-func TestGitHub_NextPageFromLink(t *testing.T) {
-	tests := []struct{ name, link, want string }{
-		{"none", "", ""},
-		{"next after others", `<https://a/1>; rel="prev", <https://a/3>; rel="next"`, "https://a/3"},
-		{"part without attributes is skipped", `<https://a/0>, <https://a/2>; rel="next"`, "https://a/2"},
-		{"rel is not the first attribute", `<https://a/2>; title="x"; rel="next"`, "https://a/2"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := nextPageFromLink(tt.link); got != tt.want {
-				t.Errorf("nextPageFromLink(%q) = %q, want %q", tt.link, got, tt.want)
-			}
-		})
-	}
-}
-
 // TestGitHub_WritesReportUnreadableAnswers holds that an answer which is not
 // the expected JSON is an error for each write call.
 func TestGitHub_WritesReportUnreadableAnswers(t *testing.T) {

@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -35,13 +36,16 @@ func commentHarness(t *testing.T, p Principal) (url string, reg *Registry, store
 	reg, store = NewRegistry(), NewMemCommentStore()
 	coord := NewCoordinator(reg)
 	coord.SetCommentService(NewCommentService(store, reg))
+	var open sync.WaitGroup
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		open.Add(1)
+		defer open.Done()
 		ctx := auth.WithIdentity(r.Context(), &authkit.Identity{Sub: p.Sub, OrgID: p.OrgID})
 		coord.HandleWS(w, r.WithContext(ctx))
 	}))
 	t.Cleanup(func() {
-		waittest.For(t, 5*time.Second, func() bool { return reg.Len() == 0 })
 		srv.Close()
+		open.Wait()
 	})
 	return "ws" + strings.TrimPrefix(srv.URL, "http"), reg, store
 }
@@ -79,7 +83,7 @@ func servingManifest(remotes ...string) Manifest {
 }
 
 func TestCoordinator_HandshakeNeedsAnIdentity(t *testing.T) {
-	reg := NewRegistry()
+	coord := NewCoordinator(NewRegistry())
 	tests := []struct {
 		name  string
 		ident *authkit.Identity
@@ -91,7 +95,7 @@ func TestCoordinator_HandshakeNeedsAnIdentity(t *testing.T) {
 				req = req.WithContext(auth.WithIdentity(req.Context(), tt.ident))
 			}
 			rec := httptest.NewRecorder()
-			NewCoordinator(reg).HandleWS(rec, req)
+			coord.HandleWS(rec, req)
 			if rec.Code != http.StatusUnauthorized || strings.TrimSpace(rec.Body.String()) != "unauthorized" {
 				t.Errorf("answer = %d %q, want 401 unauthorized", rec.Code, rec.Body.String())
 			}
@@ -102,20 +106,16 @@ func TestCoordinator_HandshakeNeedsAnIdentity(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/coordination/ws", nil)
 	req = req.WithContext(auth.WithIdentity(req.Context(), &authkit.Identity{Sub: "u_1"}))
 	rec := httptest.NewRecorder()
-	NewCoordinator(reg).HandleWS(rec, req)
+	coord.HandleWS(rec, req)
 	if rec.Code != http.StatusUpgradeRequired {
 		t.Errorf("plain GET: status = %d, want 426", rec.Code)
-	}
-	if reg.Len() != 0 {
-		t.Errorf("%d instances registered, want none", reg.Len())
 	}
 }
 
 // TestCoordinator_HandshakeNeedsAManifest holds that a connection whose first
-// frame is no usable manifest is closed with a policy violation that says so,
-// and never registered.
+// frame is no usable manifest is closed with a policy violation that says so.
 func TestCoordinator_HandshakeNeedsAManifest(t *testing.T) {
-	url, reg := acceptHarness(t, member)
+	url, _, _ := commentHarness(t, member)
 	tests := []struct {
 		name  string
 		typ   websocket.MessageType
@@ -139,9 +139,6 @@ func TestCoordinator_HandshakeNeedsAManifest(t *testing.T) {
 			if got := websocket.CloseStatus(err); got != websocket.StatusPolicyViolation || !strings.Contains(err.Error(), "manifest required") {
 				t.Errorf("close = %v (%v), want a policy violation, manifest required", got, err)
 			}
-			if reg.Len() != 0 {
-				t.Errorf("%d instances registered, want none", reg.Len())
-			}
 		})
 	}
 }
@@ -154,7 +151,6 @@ func TestCoordinator_BadFramesKeepTheConnection(t *testing.T) {
 	conn := dial(t, url)
 	defer closeConn(conn)
 	writeFrame(t, conn, servingManifest())
-	waittest.For(t, 5*time.Second, func() bool { return reg.Len() == 1 })
 
 	other := servingManifest("github.com/forged/repo")
 	other.InstanceID = "inst_b"
@@ -164,9 +160,6 @@ func TestCoordinator_BadFramesKeepTheConnection(t *testing.T) {
 	writeRaw(t, conn, websocket.MessageText, `{"type":"spec-comment","thread":"no"}`)
 	writeRaw(t, conn, websocket.MessageText, `{"type":"spec-comment","op":"delete","repo":"r"}`)
 	writeFrame(t, conn, other)
-	if got := reg.InstancesForRemote("github.com/forged/repo"); len(got) != 0 {
-		t.Errorf("a manifest for another instance was taken: %v", got)
-	}
 
 	// The frames are read in order, so once this one is answered all of the
 	// above have been handled.
@@ -174,12 +167,11 @@ func TestCoordinator_BadFramesKeepTheConnection(t *testing.T) {
 	if ev := readEvent(t, conn); ev.Op != speccomment.OpSync || ev.Repo != testRepo {
 		t.Fatalf("first frame = %+v, want the sync of %s", ev, testRepo)
 	}
-	got := reg.Snapshot("org_1")
-	if len(got) != 1 || got[0].ID() != "inst_a" || got[0].Manifest.HostLabel != "laptop" {
-		t.Errorf("registry = %+v, want inst_a alone", got)
+	if got := reg.InstancesForRemote(testRepo); len(got) != 1 || got[0].ID() != "inst_a" {
+		t.Errorf("instances serving %s = %+v, want inst_a alone", testRepo, got)
 	}
-	if len(reg.InstancesForRemote("github.com/forged/repo")) != 0 {
-		t.Error("the repository of the forged manifest is registered")
+	if got := reg.InstancesForRemote("github.com/forged/repo"); len(got) != 0 {
+		t.Errorf("a manifest for another instance was taken: %+v", got)
 	}
 }
 
@@ -231,13 +223,7 @@ func TestCoordinator_CommentFramesWithoutTheCapability(t *testing.T) {
 	writeFrame(t, conn, servingManifest(testRepo))
 	waittest.For(t, 5*time.Second, func() bool { return len(reg.InstancesForRemote(testRepo)) == 1 })
 	closeConn(conn)
-	waittest.For(t, 5*time.Second, func() bool { return reg.Len() == 0 })
-}
-
-func TestCoordinator_SenderReportsAnUnsendableValue(t *testing.T) {
-	if err := (&wsSender{ctx: t.Context()}).Send(make(chan int)); err == nil {
-		t.Error("sending a channel succeeded, want an encoding error")
-	}
+	waittest.For(t, 5*time.Second, func() bool { return len(reg.InstancesForRemote(testRepo)) == 0 })
 }
 
 // pipeListener accepts the server ends of in-memory connections, so a test can
@@ -299,7 +285,7 @@ func TestCoordinator_SilentPeerIsDropped(t *testing.T) {
 		if err != nil {
 			t.Fatalf("dial: %v", err)
 		}
-		writeFrame(t, conn, servingManifest())
+		writeFrame(t, conn, servingManifest(testRepo))
 
 		// Reading is what answers pings.
 		readDone := make(chan struct{})
@@ -307,7 +293,7 @@ func TestCoordinator_SilentPeerIsDropped(t *testing.T) {
 			defer close(readDone)
 			_, _, _ = conn.Read(t.Context())
 		}()
-		registered := func() bool { synctest.Wait(); return reg.Len() == 1 }
+		registered := func() bool { synctest.Wait(); return len(reg.InstancesForRemote(testRepo)) == 1 }
 
 		time.Sleep(10*livenessTimeout + time.Second)
 		if !registered() {

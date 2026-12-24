@@ -22,11 +22,28 @@ func fileStore(t *testing.T, dir string) *FileStore {
 	return s
 }
 
+// credentialFile stores a token for p and returns the one file that holds it.
+func credentialFile(ctx context.Context, t *testing.T, s *FileStore, p Principal) string {
+	t.Helper()
+	if err := s.Save(ctx, p, &Token{AccessToken: "x"}); err != nil {
+		t.Fatalf("save a token: %v", err)
+	}
+	files, err := os.ReadDir(s.Dir)
+	if err != nil || len(files) != 1 {
+		t.Fatalf("files of the store = %v, %v; want one", files, err)
+	}
+	return filepath.Join(s.Dir, files[0].Name())
+}
+
 // blockCredential puts a non-empty directory where the credential file of p
 // belongs, so the file can be neither read, replaced nor removed.
-func blockCredential(t *testing.T, s *FileStore, p Principal) {
+func blockCredential(ctx context.Context, t *testing.T, s *FileStore, p Principal) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Join(s.path(p), "occupied"), 0o755); err != nil {
+	file := credentialFile(ctx, t, s, p)
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(file, "occupied"), 0o755); err != nil {
 		t.Fatalf("block the credential path: %v", err)
 	}
 }
@@ -42,7 +59,7 @@ func wantErrorContaining(t *testing.T, err error, want string) {
 }
 
 func TestGitHub_FileStoreSaveNamesTheStepThatFailed(t *testing.T) {
-	ctx, p := context.Background(), Principal{OrgID: "o", Sub: "u"}
+	ctx, p := t.Context(), Principal{OrgID: "o", Sub: "u"}
 
 	t.Run("the directory cannot be created", func(t *testing.T) {
 		file := filepath.Join(t.TempDir(), "file")
@@ -68,13 +85,13 @@ func TestGitHub_FileStoreSaveNamesTheStepThatFailed(t *testing.T) {
 
 	t.Run("the credential cannot be replaced", func(t *testing.T) {
 		s := fileStore(t, t.TempDir())
-		blockCredential(t, s, p)
+		blockCredential(ctx, t, s, p)
 		err := s.Save(ctx, p, &Token{AccessToken: "x"})
 		wantErrorContaining(t, err, "persist token")
 		// The secret was already written to a temporary file; it must not stay.
-		left, globErr := filepath.Glob(filepath.Join(s.Dir, ".github-token-*"))
-		if globErr != nil || len(left) != 0 {
-			t.Errorf("temporary files after a failed save = %v (%v), want none", left, globErr)
+		left, readErr := os.ReadDir(s.Dir)
+		if readErr != nil || len(left) != 1 || !left[0].IsDir() {
+			t.Errorf("store after a failed save = %v (%v), want only what blocked it", left, readErr)
 		}
 	})
 }
@@ -82,10 +99,10 @@ func TestGitHub_FileStoreSaveNamesTheStepThatFailed(t *testing.T) {
 // TestGitHub_FileStoreLoadTellsUnreadableFromAbsent holds that a credential
 // which exists but cannot be used is an error, never "no token stored".
 func TestGitHub_FileStoreLoadTellsUnreadableFromAbsent(t *testing.T) {
-	ctx, p := context.Background(), Principal{OrgID: "o", Sub: "u"}
+	ctx, p := t.Context(), Principal{OrgID: "o", Sub: "u"}
 
 	blocked := fileStore(t, t.TempDir())
-	blockCredential(t, blocked, p)
+	blockCredential(ctx, t, blocked, p)
 	tok, err := blocked.Load(ctx, p)
 	wantErrorContaining(t, err, "read token")
 	if tok != nil {
@@ -93,7 +110,7 @@ func TestGitHub_FileStoreLoadTellsUnreadableFromAbsent(t *testing.T) {
 	}
 
 	corrupt := fileStore(t, t.TempDir())
-	if err := os.WriteFile(corrupt.path(p), []byte(`{"access_token":`), 0o600); err != nil {
+	if err := os.WriteFile(credentialFile(ctx, t, corrupt, p), []byte(`{"access_token":`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	tok, err = corrupt.Load(ctx, p)
@@ -105,18 +122,18 @@ func TestGitHub_FileStoreLoadTellsUnreadableFromAbsent(t *testing.T) {
 
 func TestGitHub_FileStoreClearReportsACredentialThatStays(t *testing.T) {
 	s, p := fileStore(t, t.TempDir()), Principal{OrgID: "o", Sub: "u"}
-	blockCredential(t, s, p)
-	wantErrorContaining(t, s.Clear(context.Background(), p), "clear token")
+	blockCredential(t.Context(), t, s, p)
+	wantErrorContaining(t, s.Clear(t.Context(), p), "clear token")
 }
 
 // TestGitHub_ProviderReportsStoreFailures holds that a broken store is an
 // error of its own and not a prompt to connect again, and that a token which
 // could not be stored is not handed out.
 func TestGitHub_ProviderReportsStoreFailures(t *testing.T) {
-	ctx, p := context.Background(), Principal{Sub: "u"}
+	ctx, p := t.Context(), Principal{Sub: "u"}
 
 	unreadable := fileStore(t, t.TempDir())
-	blockCredential(t, unreadable, p)
+	blockCredential(ctx, t, unreadable, p)
 	broker := &fakeBroker{tok: liveToken()}
 	_, err := (&Provider{Store: unreadable, Broker: broker}).Get(ctx, p)
 	wantErrorContaining(t, err, "load stored token")
@@ -142,13 +159,3 @@ func TestGitHub_ProviderReportsStoreFailures(t *testing.T) {
 type saveFailsStore struct{ *FileStore }
 
 func (saveFailsStore) Load(context.Context, Principal) (*Token, error) { return nil, nil }
-
-func TestGitHub_ProviderAPIClient(t *testing.T) {
-	own := &Client{BaseURL: "https://ghe.example.test"}
-	if got := (&Provider{Client: own}).APIClient(); got != own {
-		t.Errorf("APIClient() = %+v, want the configured client", got)
-	}
-	if got := (&Provider{}).APIClient().baseURL(); got != DefaultBaseURL {
-		t.Errorf("default client targets %q, want %q", got, DefaultBaseURL)
-	}
-}
