@@ -1,0 +1,273 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package runner_test
+
+import (
+	"context"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+// refuseCommits makes git refuse every commit in the repository of dir: it
+// asks for a signature from a program that does not exist.
+func refuseCommits(t *testing.T, dir string) {
+	t.Helper()
+	git(t, dir, "config", "commit.gpgsign", "true")
+	git(t, dir, "config", "gpg.program", filepath.Join(dir, "no-such-program"))
+}
+
+// lockIndex makes git refuse every change to the index of the checkout in dir.
+func lockIndex(t *testing.T, dir string) {
+	t.Helper()
+	writeFile(t, filepath.Join(git(t, dir, "rev-parse", "--absolute-git-dir"), "index.lock"), "")
+}
+
+// TestEdge_CommitMergesTheWork checks the way of a task's edits into main: one
+// commit with the agent's message, rebased onto what was committed meanwhile.
+// The hashes and the commit are stored, and the worktree and its branch go.
+func TestEdge_CommitMergesTheWork(t *testing.T) {
+	t.Parallel()
+	repo := newRepo(t)
+	b := newBench(t, []string{repo}, []rule{{Match: commitPrompt, Replies: []reply{says("sum: add the operand")}}})
+	task, wt := b.addWorktreeTask(store.TaskStatusCommitting)
+	writeFile(t, filepath.Join(wt, "work.txt"), "edit")
+	commit(t, repo, "other.txt", "meanwhile")
+	base := git(t, repo, "rev-parse", "main")
+
+	if err := b.Commit(task.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	head := git(t, repo, "rev-parse", "main")
+	if got := git(t, repo, "log", "-1", "--format=%s %P", "main"); got != "sum: add the operand "+base {
+		t.Errorf("last commit = %q, want the agent's message on top of %s", got, base)
+	}
+	if got := readFile(filepath.Join(repo, "work.txt")); got != "edit" {
+		t.Errorf("work.txt = %q, want the edit", got)
+	}
+	task = b.task(task)
+	if task.CommitHashes[repo] != head || task.BaseCommitHashes[repo] != base {
+		t.Errorf("stored hashes %v on %v, want %s on %s", task.CommitHashes, task.BaseCommitHashes, head, base)
+	}
+	if saved, err := b.store.GetTaskCommits(task.ID); err != nil || len(saved) != 1 || saved[0].Subject != "sum: add the operand" || !strings.Contains(saved[0].Patch, "+edit") {
+		t.Errorf("stored commits = %+v, %v, want the one with its patch", saved, err)
+	}
+	if exists(wt) || git(t, repo, "branch", "--list", task.BranchName) != "" {
+		t.Error("the worktree or its branch is still there")
+	}
+}
+
+// TestEdge_CommitIntoAFolder checks a workspace that is no repository: the
+// edits, a new and a deleted file, reach the folder, which stays a plain one.
+func TestEdge_CommitIntoAFolder(t *testing.T) {
+	t.Parallel()
+	ws := t.TempDir()
+	writeFile(t, filepath.Join(ws, "kept.txt"), "kept")
+	b := newBench(t, []string{ws}, []rule{{Match: commitPrompt, Replies: []reply{says("add work")}}})
+	task, wt := b.addWorktreeTask(store.TaskStatusCommitting)
+	writeFile(t, filepath.Join(wt, "sub", "work.txt"), "edit")
+	if err := b.Commit(task.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(filepath.Join(ws, "sub", "work.txt")); got != "edit" || readFile(filepath.Join(ws, "kept.txt")) != "kept" || exists(filepath.Join(ws, ".git")) {
+		t.Errorf("the folder holds %q, a repository: %v", got, exists(filepath.Join(ws, ".git")))
+	}
+	if got := b.task(task).SnapshotDiffs[ws]; !strings.Contains(got, "+edit") {
+		t.Errorf("stored diff = %q, want the edit", got)
+	}
+}
+
+// TestEdge_CommitResolvesAConflict checks that an agent is asked to rebase the
+// worktree when git cannot, and that the merge goes on from what it did.
+func TestEdge_CommitResolvesAConflict(t *testing.T) {
+	t.Parallel()
+	repo := newRepo(t)
+	b := newBench(t, []string{repo}, []rule{{Match: conflictPrompt, Replies: []reply{{
+		Git: [][]string{{"rebase", "-X", "theirs", "main"}}, Stdout: says("resolved").Stdout, Stderr: "a warning",
+	}}}})
+	task, wt := b.addWorktreeTask(store.TaskStatusCommitting)
+	commit(t, wt, "README.md", "task side\n")
+	commit(t, repo, "README.md", "main side\n")
+	if err := b.Commit(task.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(filepath.Join(repo, "README.md")); got != "task side\n" {
+		t.Errorf("README.md = %q, want the resolved text", got)
+	}
+	if got := b.events(task, store.EventTypeSystem); !strings.Contains(got, "conflict_resolver") || !strings.Contains(got, "stderr.txt") {
+		t.Errorf("events = %s, want the resolver and its stderr", got)
+	}
+}
+
+// TestEdge_CommitKeepsTheWorkOnFailure checks the steps at which the pipeline
+// can fail: the error and an event name the step, the worktree stays, and main
+// does not move.
+func TestEdge_CommitKeepsTheWorkOnFailure(t *testing.T) {
+	t.Parallel()
+	message := rule{Match: commitPrompt, Replies: []reply{says("add work")}}
+	for _, tc := range []struct {
+		name    string
+		rule    rule
+		prepare func(t *testing.T, repo, wt string)
+		want    string
+	}{
+		{"staging", message, func(t *testing.T, _, wt string) {
+			writeFile(t, filepath.Join(wt, "work.txt"), "edit")
+			lockIndex(t, wt)
+		}, "staging failed"},
+		{"message", rule{Match: commitPrompt, Replies: []reply{{Stderr: "no agent today", Exit: 1}}}, func(t *testing.T, _, wt string) {
+			writeFile(t, filepath.Join(wt, "work.txt"), "edit")
+		}, "no agent today"},
+		{"committing", message, func(t *testing.T, _, wt string) {
+			writeFile(t, filepath.Join(wt, "work.txt"), "edit")
+			refuseCommits(t, wt)
+		}, "commit failed"},
+		{"merging", message, func(t *testing.T, repo, wt string) {
+			commit(t, wt, "work.txt", "edit")
+			lockIndex(t, repo)
+		}, "ff-merge"},
+		{"resolving a conflict", rule{Match: conflictPrompt, Replies: []reply{{Stderr: "resolver died", Exit: 1}}}, func(t *testing.T, repo, wt string) {
+			commit(t, wt, "README.md", "task side\n")
+			commit(t, repo, "README.md", "main side\n")
+		}, "resolver died"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			repo := newRepo(t)
+			b := newBench(t, []string{repo}, []rule{tc.rule})
+			task, wt := b.addWorktreeTask(store.TaskStatusCommitting)
+			tc.prepare(t, repo, wt)
+			before := git(t, repo, "rev-parse", "main")
+			if err := b.Commit(task.ID, ""); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %v, want %q", err, tc.want)
+			}
+			if got := b.events(task, store.EventTypeError); !strings.Contains(got, tc.want) {
+				t.Errorf("error events = %s, want %q", got, tc.want)
+			}
+			if !exists(wt) || git(t, repo, "rev-parse", "main") != before {
+				t.Errorf("worktree there: %v, main moved: %v", exists(wt), git(t, repo, "rev-parse", "main") != before)
+			}
+		})
+	}
+}
+
+// TestEdge_CommitWithoutAWorktree checks that a task whose worktree is gone, or
+// that never had one, cannot be committed.
+func TestEdge_CommitWithoutAWorktree(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, nil, nil)
+	task := b.addTask(store.TaskStatusCommitting, store.TaskCreateOptions{})
+	if err := b.Commit(task.ID, ""); err == nil || !strings.Contains(err.Error(), "no worktrees") {
+		t.Errorf("without a worktree: err = %v", err)
+	}
+	gone := map[string]string{"repo": filepath.Join(t.TempDir(), "gone")}
+	if err := b.store.UpdateTaskWorktrees(context.Background(), task.ID, gone, "task/x"); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Commit(task.ID, ""); err == nil || !strings.Contains(err.Error(), "all worktrees missing") {
+		t.Errorf("missing worktree: err = %v", err)
+	}
+}
+
+// TestEdge_PushAfterACommit checks the push that follows a commit: from the
+// threshold on the work reaches the remote, below it nothing is sent, and a
+// push the remote refuses is an error on the task, which is committed all the
+// same. A workspace without a task follows the same settings.
+func TestEdge_PushAfterACommit(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name      string
+		threshold string
+		broken    bool
+		pushed    bool
+		typ       store.EventType
+		event     string
+	}{
+		{"default threshold", "", false, true, store.EventTypeSystem, "Auto-push succeeded"},
+		{"below the threshold", "WALLFACER_AUTO_PUSH_THRESHOLD=2", false, false, store.EventTypeError, ""},
+		{"remote gone", "", true, false, store.EventTypeError, "auto-push failed for"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			origin, repo := t.TempDir(), newRepo(t)
+			git(t, origin, "init", "--bare", "-b", "main")
+			git(t, repo, "remote", "add", "origin", origin)
+			git(t, repo, "push", "-u", "origin", "main")
+			if tc.broken {
+				git(t, repo, "remote", "set-url", "--push", "origin", filepath.Join(origin, "gone"))
+			}
+			b := newBench(t, []string{repo}, nil, withEnv(t, "WALLFACER_AUTO_PUSH=true", tc.threshold))
+			pushed := func() bool { return git(t, origin, "rev-parse", "main") == git(t, repo, "rev-parse", "main") }
+
+			task, wt := b.addWorktreeTask(store.TaskStatusCommitting)
+			commit(t, wt, "work.txt", "edit")
+			if err := b.Commit(task.ID, ""); err != nil {
+				t.Fatal(err)
+			}
+			if got := b.events(task, tc.typ); pushed() != tc.pushed || !strings.Contains(got, tc.event) || (tc.event == "" && got != "") {
+				t.Errorf("pushed: %v, events = %s, want %v and %q", pushed(), got, tc.pushed, tc.event)
+			}
+			if tc.threshold == "" {
+				commit(t, repo, "plan.md", "plan")
+				b.MaybeAutoPushWorkspace(context.Background(), repo)
+				if pushed() != tc.pushed {
+					t.Errorf("workspace pushed: %v, want %v", pushed(), tc.pushed)
+				}
+			}
+		})
+	}
+}
+
+// TestEdge_SyncBringsInMain checks a task that is behind main: its commits and
+// uncommitted edits end up on top of main, main itself does not move, and the
+// task returns to the state it had.
+func TestEdge_SyncBringsInMain(t *testing.T) {
+	t.Parallel()
+	repo := newRepo(t)
+	b := newBench(t, []string{repo}, nil)
+	task, wt := b.addWorktreeTask(store.TaskStatusInProgress)
+	commit(t, wt, "work.txt", "edit")
+	writeFile(t, filepath.Join(wt, "draft.txt"), "not committed")
+	commit(t, repo, "other.txt", "meanwhile")
+	done := 0
+	b.SyncWorktreesBackground(task.ID, "", store.TaskStatusWaiting, func() { done++ })
+	b.settle()
+	if got := b.task(task).Status; got != store.TaskStatusWaiting || done != 1 {
+		t.Errorf("status = %s after %d callbacks, want waiting after one", got, done)
+	}
+	for name, want := range map[string]string{"work.txt": "edit", "other.txt": "meanwhile", "draft.txt": "not committed"} {
+		if got := readFile(filepath.Join(wt, name)); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+	if got := git(t, wt, "rev-list", "--count", "HEAD..main"); got != "0" || exists(filepath.Join(repo, "work.txt")) {
+		t.Errorf("behind main by %s, main has the work: %v", got, exists(filepath.Join(repo, "work.txt")))
+	}
+}
+
+// TestEdge_SyncHandsAConflictToTheAgent checks that a conflict the resolver
+// cannot clear becomes a turn of the task's own agent, which is told what to
+// do, and that the worktree is on its branch with its commits.
+func TestEdge_SyncHandsAConflictToTheAgent(t *testing.T) {
+	t.Parallel()
+	repo := newRepo(t)
+	b := newBench(t, []string{repo}, append([]rule{{Match: conflictPrompt, Replies: []reply{{Stderr: "resolver died", Exit: 1}}}}, taskRules(says("merged by hand"))...))
+	task, wt := b.addWorktreeTask(store.TaskStatusInProgress)
+	commit(t, wt, "README.md", "task side\n")
+	commit(t, repo, "README.md", "main side\n")
+	b.SyncWorktreesBackground(task.ID, "s0", store.TaskStatusWaiting)
+	b.settle()
+	if got := b.task(task); got.Status != store.TaskStatusWaiting || text(got.Result) != "merged by hand" {
+		t.Errorf("status %s, result %q, want the agent's turn", got.Status, text(got.Result))
+	}
+	last := strings.Join(b.taskLaunches()[1].Args, " ")
+	if !strings.Contains(last, "conflicting changes") || !strings.Contains(last, "--resume s0") {
+		t.Errorf("the agent was told %q, want the conflict in its session", last)
+	}
+	if got := readFile(filepath.Join(wt, "README.md")); got != "task side\n" || git(t, wt, "branch", "--show-current") != task.BranchName {
+		t.Errorf("README.md = %q on %q", got, git(t, wt, "branch", "--show-current"))
+	}
+}
