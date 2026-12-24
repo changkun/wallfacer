@@ -114,9 +114,8 @@ func archivedSpecGuard(workspaces []string, focusedSpec string) string {
 // of a task-mode agent turn (the agent has no way to reach back and
 // call the HTTP bridge itself). Returns the round number assigned, or 0
 // on failure — errors are logged, never bubbled up.
-func (h *Handler) applyTaskPromptRound(ctx context.Context, pinnedTaskID, threadID, newPrompt string) int {
-	s, ok := h.currentStore()
-	if !ok {
+func applyTaskPromptRound(ctx context.Context, s *store.Store, pinnedTaskID, threadID, newPrompt string) int {
+	if s == nil {
 		return 0
 	}
 	taskUUID, err := uuid.Parse(pinnedTaskID)
@@ -321,6 +320,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 	if threadID == "" {
 		threadID = h.threadIDFromRequest(r)
 	}
+	threads := h.threadsManager()
 	cs := h.lookupThreadStore(threadID)
 	if cs == nil {
 		http.Error(w, "thread not found", http.StatusNotFound)
@@ -369,9 +369,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "failed to persist message", http.StatusInternalServerError)
 		return
 	}
-	if tm := h.threadsManager(); tm != nil {
-		tm.Touch(threadID)
-	}
+	threads.Touch(threadID)
 
 	// Pin thread mode before exec so the mode is durable even if exec crashes.
 	if existingSess.FocusedTask == "" && existingSess.FocusedSpec == "" {
@@ -449,6 +447,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	s, _ := h.currentStore()
 	accepted = true
 	// The turn outlives the request, whose context ends with the response.
 	turnCtx := context.WithoutCancel(r.Context())
@@ -464,6 +463,10 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 			focusedTask:  focusedTaskID,
 			pinnedTask:   pinnedTaskID,
 			specsBefore:  specsBefore,
+			store:        s,
+			threads:      threads,
+			workspaces:   h.currentWorkspaces(),
+			usageKey:     h.activeDataKey(),
 		})
 	})
 
@@ -598,21 +601,20 @@ func (h *Handler) InterruptAgentMessage(w http.ResponseWriter, r *http.Request) 
 }
 
 // persistAgentRoundUsage appends a record of one round, run on harness sb, to
-// the agent-session usage log for the current workspace group. The record is
-// attributed to sb. Token and cost figures are read only from a Claude round:
+// the agent-session usage log of the workspace group with the storage key
+// groupKey. The record is attributed to sb. Token and cost figures are read only from a Claude round:
 // agentsession.ExtractUsage parses Claude's stream-json result line, and the
 // other harnesses' streams either lack a line it accepts or carry usage under
 // different field names, so their rounds are recorded with zero usage rather
 // than with figures read from the wrong fields. Failed rounds, a Claude round
-// with no result line, and missing workspace configuration short-circuit
+// with no result line, and a missing key short-circuit
 // silently. Append errors are logged so a persistence failure never fails the
 // user-facing round.
-func (h *Handler) persistAgentRoundUsage(raw []byte, sb harness.ID) {
+func (h *Handler) persistAgentRoundUsage(groupKey string, raw []byte, sb harness.ID) {
 	if agentsession.IsErrorResult(raw) {
 		return
 	}
-	workspaces := h.currentWorkspaces()
-	if len(workspaces) == 0 || h.configDir == "" {
+	if groupKey == "" || h.configDir == "" {
 		return
 	}
 	var usage agentsession.RoundUsage
@@ -622,12 +624,6 @@ func (h *Handler) persistAgentRoundUsage(raw []byte, sb harness.ID) {
 			return
 		}
 		usage = parsed
-	}
-	// Key by the active workspace's stable DataKey, not by a hash recomputed
-	// from the current folders: editing folders must not strand prior usage.
-	groupKey := h.activeDataKey()
-	if groupKey == "" {
-		return
 	}
 	existing, _ := store.ReadAgentSessionUsage(h.configDir, groupKey, time.Time{})
 	rec := store.TurnUsageRecord{

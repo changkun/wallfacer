@@ -27,6 +27,7 @@ import (
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // scriptedTurn is what the agent does on one launch.
@@ -629,6 +630,57 @@ func TestAgentTurn_MessagesSentTogether(t *testing.T) {
 	}
 	if msgs := f.messages(t); len(msgs) != 2 {
 		t.Errorf("stored %+v, want one message and its reply", msgs)
+	}
+}
+
+// TestAgentTurn_StaysInItsWorkspace switches to another workspace group while
+// the agent answers. The specs, the prompt, the reply and the usage of the turn
+// belong to the group the message was sent in.
+func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
+	for _, taskMode := range []bool{false, true} {
+		t.Run(map[bool]string{false: "specs", true: "task"}[taskMode], func(t *testing.T) {
+			first, second := t.TempDir(), t.TempDir()
+			other, err := storetest.NewFileStore(t, t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			var f *turnFixture
+			f = newTurnFixture(t, []string{first}, scriptedTurn{
+				stdout: agentSays("/spec-new specs/local/flow.md title=\"Flow\"\nBody.") + agentReply("s1", "Done."),
+				onLaunch: func() {
+					f.h.applySnapshot(workspace.Snapshot{Store: other, Workspaces: []string{second}, Key: "second", ScopedDataDir: "second"})
+				},
+			})
+			f.h.workspace = nil // the switch below replaces what the handler reads
+			f.h.applySnapshot(workspace.Snapshot{Store: f.store, Workspaces: []string{first}, Key: "first", ScopedDataDir: "first"})
+			_, conversation := f.thread(t)
+			body := map[string]any{"message": "write it"}
+			id := seedTask(t, f.store, store.TaskStatusBacklog)
+			if taskMode {
+				body["focused_task"] = id
+			}
+			f.sendAccepted(t, body)
+			f.h.WaitBackground()
+
+			if taskMode {
+				if task, _ := f.store.GetTask(t.Context(), uuid.MustParse(id)); task.Prompt != "Done." {
+					t.Errorf("task prompt = %q, want the reply", task.Prompt)
+				}
+			} else if _, err := os.Stat(filepath.Join(first, "specs/local/flow.md")); err != nil {
+				t.Errorf("the spec is not in the workspace of the message: %v", err)
+			}
+			if entries, err := os.ReadDir(second); err != nil || len(entries) != 0 {
+				t.Errorf("the other workspace has %v (err %v), want nothing", entries, err)
+			}
+			if msgs, err := conversation.Messages(); err != nil || len(msgs) != 2 {
+				t.Errorf("messages = %+v (err %v), want the message and its reply", msgs, err)
+			}
+			for group, want := range map[string]int{"first": 1, "second": 0} {
+				if recs, err := store.ReadAgentSessionUsage(f.h.configDir, group, time.Time{}); err != nil || len(recs) != want {
+					t.Errorf("usage records of %q = %d (err %v), want %d", group, len(recs), err, want)
+				}
+			}
+		})
 	}
 }
 

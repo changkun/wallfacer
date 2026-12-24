@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/store"
 )
 
 // agentStderrLogRunes bounds the stderr excerpt logged when an agent exits
@@ -32,6 +33,13 @@ type agentTurn struct {
 	focusedTask  string // task named by the message
 	pinnedTask   string // task the thread refines, empty when it plans specs
 	specsBefore  []specsSnapshot
+
+	// The workspace group the message was sent in. The user may switch to
+	// another one while the agent answers.
+	store      *store.Store
+	threads    *agentsession.Manager
+	workspaces []string
+	usageKey   string // storage key of the group, which outlives a change of its folders
 }
 
 // runAgentTurn asks the agent and stores its reply. When the harness no longer
@@ -59,7 +67,7 @@ func (h *Handler) runAgentTurn(ctx context.Context, t agentTurn) {
 		persistAgentFailure(t.conversation, raw, t.focusedSpec, t.focusedTask)
 		return
 	}
-	h.persistAgentRoundUsage(raw, t.harness)
+	h.persistAgentRoundUsage(t.usageKey, raw, t.harness)
 	h.storeAgentReply(ctx, t, raw)
 }
 
@@ -120,7 +128,7 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, raw []byte) 
 	text := agentsession.ExtractResultText(raw)
 	round := 0
 	if t.pinnedTask != "" && text != "" {
-		round = h.applyTaskPromptRound(ctx, t.pinnedTask, t.threadID, text)
+		round = applyTaskPromptRound(ctx, t.store, t.pinnedTask, t.threadID, text)
 	} else {
 		round = h.applySpecRound(ctx, t, raw, text)
 	}
@@ -136,10 +144,8 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, raw []byte) 
 		RawOutput:   string(raw),
 		PlanRound:   round,
 	})
-	if tm := h.threadsManager(); tm != nil {
-		tm.Touch(t.threadID)
-		h.maybeAutoTitleThread(ctx, tm, t.threadID, t.message)
-	}
+	t.threads.Touch(t.threadID)
+	h.maybeAutoTitleThread(ctx, t.threads, t.threadID, t.message)
 }
 
 func (t agentTurn) append(m agentsession.Message) {
@@ -157,7 +163,7 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, raw []byte, t
 		scanner.ScanLine(line)
 	}
 	if directives := scanner.Directives(); len(directives) > 0 {
-		for _, m := range processDirectives(firstWorkspace(h.currentWorkspaces()), directives, t.focusedSpec, time.Now().UTC()) {
+		for _, m := range processDirectives(firstWorkspace(t.workspaces), directives, t.focusedSpec, time.Now().UTC()) {
 			t.append(m)
 		}
 	}
