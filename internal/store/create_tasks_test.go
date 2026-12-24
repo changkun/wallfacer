@@ -6,6 +6,8 @@ package store_test
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/store"
@@ -58,5 +60,29 @@ func TestCreateTasks_AllOrNone(t *testing.T) {
 	}
 	if created[0].Prompt != "one" || created[0].Position <= created[1].Position || created[1].Position <= created[2].Position {
 		t.Errorf("created %+v, want each above the one before it", created)
+	}
+}
+
+// What a store writes past its backend lands in the backend's folder, also when
+// the backend is wrapped.
+func TestNewStore_TurnUsageStaysInTheBackendsFolder(t *testing.T) {
+	dir := t.TempDir()
+	fs, err := store.NewFilesystemBackend(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := storetest.NewStore(t, &nearlyFullDisk{FilesystemBackend: fs, room: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "one"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AppendTurnUsage(task.ID, store.TurnUsageRecord{Turn: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, task.ID.String(), "turn-usage.jsonl")); err != nil {
+		t.Error(err)
 	}
 }

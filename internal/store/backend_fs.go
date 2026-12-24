@@ -38,6 +38,9 @@ func NewFilesystemBackend(dir string) (*FilesystemBackend, error) {
 	return &FilesystemBackend{dir: dir}, nil
 }
 
+// Dir returns the folder that holds the tasks.
+func (b *FilesystemBackend) Dir() string { return b.dir }
+
 // Init creates the task directory and traces subdirectory.
 func (b *FilesystemBackend) Init(taskID uuid.UUID) error {
 	tracesDir := filepath.Join(b.dir, taskID.String(), "traces")

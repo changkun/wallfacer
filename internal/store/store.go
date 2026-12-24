@@ -121,6 +121,10 @@ func NewStore(backend StorageBackend) (*Store, error) {
 		maxTurnOutputBytes:  envutil.Int("WALLFACER_MAX_TURN_OUTPUT_BYTES", constants.DefaultMaxTurnOutputBytes),
 	}
 
+	if b, ok := backend.(interface{ Dir() string }); ok {
+		s.dir = b.Dir()
+	}
+
 	if err := s.loadAll(); err != nil {
 		return nil, fmt.Errorf("load store: %w", err)
 	}
@@ -140,12 +144,7 @@ func NewFileStore(dir string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s, err := NewStore(backend)
-	if err != nil {
-		return nil, err
-	}
-	s.dir = dir
-	return s, nil
+	return NewStore(backend)
 }
 
 // Close marks the store as closed and drains any in-flight background
