@@ -176,35 +176,11 @@ describe('primitives.css defines the shared classes', () => {
     expect(css).toMatch(/\.pill \{[^}]*var\(--font-mono\)/s);
   });
 
-  // Surface stylesheets rebuilt on the system carry no hex literal and no
-  // radius literal: color and geometry come from tokens. Each surface spec
-  // adds its files here as it lands.
-  const tokenOnly = [
-    'src/styles/board.css', 'src/styles/search.css', 'src/styles/rail.css', 'src/styles/topbar.css',
-    'src/styles/modal.css', 'src/styles/task-detail.css', 'src/styles/diffs.css', 'src/styles/syntax.css', 'src/styles/mermaid.css',
-    'src/components/TaskDetail.vue', 'src/components/TaskPrPanel.vue', 'src/components/AgentTrace.vue',
-    'src/components/ReviewVerification.vue', 'src/components/SpanFlamegraph.vue', 'src/components/TaskCard.vue',
-    'src/components/TaskComposer.vue', 'src/components/AppRail.vue', 'src/components/Topbar.vue', 'src/components/WorkspaceChip.vue',
-    'src/views/ChatPage.vue', 'src/components/plan/SessionList.vue', 'src/components/plan/SpecChatPopup.vue', 'src/components/plan/ChatModelBadge.vue',
-    'src/components/plan/ChatMessageList.css', 'src/components/plan/ChatComposer.css', 'src/components/plan/AgentChatPanel.css', 'src/styles/multi-turn.css',
-    'src/views/PlanPage.vue', 'src/components/plan/SpecTreePanel.vue', 'src/components/plan/SpecFocusedView.vue', 'src/components/plan/SpecCommentsLayer.vue',
-    'src/components/plan/FloatingToc.vue', 'src/styles/spec-mode/prose-toc.css',
-    'src/styles/settings-page.css', 'src/views/SettingsPage.vue', 'src/components/settings/SettingsTabExecution.vue', 'src/components/settings/SettingsTabAppearance.vue',
-    'src/components/settings/SettingsTabSandbox.vue', 'src/components/settings/SettingsTabGithub.vue', 'src/components/settings/SettingsTabAbout.vue',
-    'src/components/settings/SettingToggle.vue', 'src/components/AppSelect.vue', 'src/components/HarnessSelect.vue',
-    'src/views/AgentGraphPage.vue', 'src/components/AgentGraphCanvas.vue', 'src/components/AgentEditor.vue', 'src/styles/agents.css', 'src/components/SystemPromptsManager.vue',
-    'src/styles/command-palette.css', 'src/styles/workspace-picker.css', 'src/styles/explorer.css', 'src/styles/dock.css',
-    'src/components/CommandPalette.vue', 'src/components/WorkspacePicker.vue', 'src/components/WorkspaceEditModal.vue', 'src/components/FolderBrowser.vue',
-    'src/components/WorkspaceRequired.vue', 'src/components/ConfirmDialog.vue', 'src/components/Toaster.vue', 'src/components/KeyboardShortcutsModal.vue',
-    'src/components/DeviceSignInModal.vue', 'src/components/TrashModal.vue', 'src/components/DockWorkspace.vue', 'src/components/TerminalPanel.vue',
-    'src/components/ExplorerPanel.vue', 'src/components/editor/EditorTabStrip.vue', 'src/components/editor/FileEditor.vue', 'src/lib/editorTheme.ts',
-    'src/styles/analytics.css', 'src/styles/routines.css', 'src/styles/mission.css', 'src/styles/docs.css', 'src/styles/whiteboard.css',
-    'src/views/AnalyticsPage.vue', 'src/components/analytics/AnalyticsTabCost.vue', 'src/components/analytics/AnalyticsTabTiming.vue',
-    'src/components/analytics/AnalyticsTabUsage.vue', 'src/views/RoutinesPage.vue', 'src/views/MapPage.vue', 'src/components/map/GraphCanvas.vue',
-    'src/components/map/MapNodePopup.vue', 'src/components/map/nodeColors.ts', 'src/views/WhiteboardPage.vue', 'src/views/ArtifactsView.vue',
-    'src/views/LocalDocsPage.vue', 'src/lib/mermaidRender.ts', 'src/lib/chartPalette.ts',
-  ];
-  it.each(tokenOnly)('%s uses tokens only', (file) => {
+  // Color and geometry come from tokens in every stylesheet and component.
+  // The files that define them, and the public site's own pages, are apart.
+  const EXEMPT = /^src\/(styles\/(tokens|palettes)\.css|styles\/app\/|components\/site\/|views\/(InstallPage|ProductPage)\.vue)/;
+  const styled = [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')].map(rel);
+  it.each(styled.filter((f) => !EXEMPT.test(f)))('%s uses tokens only', (file) => {
     const whole = read(file);
     const src = file.endsWith('.vue') ? whole.split(/<style[^>]*>/).slice(1).join('\n') : whole;
     expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
@@ -231,13 +207,6 @@ describe('primitives.css defines the shared classes', () => {
     for (const f of walk(resolve(root, 'src'), '.vue')) {
       const src = readFileSync(f, 'utf8');
       expect(src, rel(f)).not.toMatch(/[\s"'`](badge-[a-z]|btn-(accent|green|yellow|ghost|dashed|danger|icon)|tag-chip|composer__btn--)/);
-    }
-  });
-
-  it('no .vue style block carries a hex literal', () => {
-    for (const f of walk(resolve(root, 'src'), '.vue')) {
-      const styles = readFileSync(f, 'utf8').split(/<style[^>]*>/).slice(1).join('\n');
-      expect(styles, rel(f)).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     }
   });
 

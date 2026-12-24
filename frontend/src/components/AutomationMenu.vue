@@ -157,7 +157,7 @@ onUnmounted(() => {
   display: inline-block;
   width: 30px;
   height: 18px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--bg-sunk);
   border: 1px solid var(--rule-2);
   transition: background 0.14s, border-color 0.14s;

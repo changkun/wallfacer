@@ -465,7 +465,7 @@ async function onInProgressAdd(evt: { added?: { element: Task } }) {
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: var(--r-xs);
 }
 .board-empty__dismiss:hover { color: var(--ink); background: var(--bg-hover); }
 .board-empty__title {

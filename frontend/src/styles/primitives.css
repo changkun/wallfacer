@@ -295,7 +295,7 @@ button {
   flex: none;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: var(--r-xs);
   background: color-mix(in srgb, currentColor 13%, transparent);
 }
 .rows {
@@ -463,7 +463,7 @@ kbd.key {
   align-items: center;
   height: 18px;
   padding: 0 5px;
-  border-radius: 5px;
+  border-radius: var(--r-xs);
   border: 1px solid var(--rule-2);
   background: var(--bg-card);
   color: var(--ink-3);

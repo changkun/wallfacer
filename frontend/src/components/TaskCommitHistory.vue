@@ -48,7 +48,7 @@ onBeforeUnmount(() => { generation++; });
 .task-commits { margin-bottom: 18px; min-width: 0; }
 .task-commits h3 { font-size: 13px; margin: 0 0 8px; }
 .task-commits p, .commit-meta { color: var(--text-muted); font-size: 12px; }
-.task-commit { border: 1px solid var(--border); border-radius: 6px; margin: 6px 0; overflow: hidden; }
+.task-commit { border: 1px solid var(--border); border-radius: var(--r-xs); margin: 6px 0; overflow: hidden; }
 .task-commit summary { cursor: pointer; padding: 10px; }
 .commit-subject { font-size: 13px; overflow-wrap: anywhere; }
 .commit-subject code { color: var(--text-muted); margin-right: 6px; }
