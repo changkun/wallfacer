@@ -42,6 +42,8 @@ import (
 //	event: snapshot      — full task list (data: []Task JSON)
 //	event: task-updated  — a single task was created or mutated (data: Task JSON)
 //	event: task-deleted  — a task was deleted (data: {"id":"<uuid>"})
+//	event: active_groups — task counts of every open workspace group, sent on
+//	                       connecting and after each change
 func (h *Handler) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	// Capture the store once so that all operations in this handler (subscribe,
 	// delta replay, snapshot) use the same workspace store. Without this, a
@@ -116,10 +118,10 @@ func (h *Handler) StreamTasks(w http.ResponseWriter, r *http.Request) {
 		if err := stream.EventID(strconv.FormatInt(currentSeq, 10), "snapshot", snapshot); err != nil {
 			return
 		}
-		// Include cross-group task counts in the initial payload.
-		if err := stream.JSON("active_groups", h.activeGroupInfos(r.Context())); err != nil {
-			return
-		}
+	}
+	// The counts of the other groups are no part of the snapshot or the replay.
+	if err := stream.JSON("active_groups", h.activeGroupInfos(r.Context())); err != nil {
+		return
 	}
 
 	keepalive := time.NewTicker(constants.SSEKeepaliveInterval)

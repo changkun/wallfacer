@@ -170,6 +170,22 @@ func TestStreamRoute_EmptyBoard(t *testing.T) {
 	}
 }
 
+// TestStreamRoute_CountsAfterReplay reconnects with the last event seen. The
+// counts of the workspace groups may have changed while the client was away, so
+// they come without waiting for the next change.
+func TestStreamRoute_CountsAfterReplay(t *testing.T) {
+	f := newDispatchFixture(t)
+	seedTask(t, f.store, store.TaskStatusWaiting)
+	rec := newSyncSSERecorder()
+	startStream(t, f.h.StreamTasks, rec, "/api/tasks/stream?last_event_id=0")
+	if !waitForBody(rec, "event: active_groups\n", 10*time.Second) {
+		t.Errorf("sent %q, want the counts", rec.body())
+	}
+	if strings.Contains(rec.body(), "event: snapshot") {
+		t.Errorf("sent %q, want a replay", rec.body())
+	}
+}
+
 // TestStreamRoute_TaskStreamClientLeaves ends the task stream when the client
 // is gone at the snapshot, after it, at a replayed change, at a heartbeat and
 // at a new change.
