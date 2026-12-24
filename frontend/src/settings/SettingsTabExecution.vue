@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { api } from '../api/client';
 import { useEnvConfig } from './useEnvConfig';
 import { useTaskStore } from '../stores/tasks';
-import { useAutomationToggles } from '../board/useAutomationToggles';
+import AutomationSwitches from '../board/AutomationSwitches.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import SettingToggle from './SettingToggle.vue';
 
@@ -16,17 +16,6 @@ const LIMIT_OPTIONS = [
 ];
 
 const taskStore = useTaskStore();
-
-// Automation toggles share one source of truth with the board AutomationMenu
-// popover via useAutomationToggles (server config, not the shell env).
-const {
-  AUTOMATION_KEYS,
-  automationLabels,
-  automationHints,
-  isOn: automationOn,
-  isBusy: automationBusy,
-  toggle: toggleAutomation,
-} = useAutomationToggles();
 
 const { env, fetchEnv, updateEnv } = useEnvConfig();
 
@@ -190,18 +179,7 @@ async function generateMissingOversight() {
 <template>
   <div class="card compact" data-settings-tab="execution">
     <div class="card-head"><span class="eyebrow">Automation</span></div>
-    <div class="rows">
-      <div v-for="k in AUTOMATION_KEYS" :key="k" class="set-row">
-        <div class="set-row__main">
-          <span class="set-row__label">{{ automationLabels[k] }}</span>
-          <span class="set-row__help">{{ automationHints[k] }}<template v-if="automationBusy(k)"> · saving…</template></span>
-        </div>
-        <div class="set-row__end">
-          <SettingToggle :model-value="automationOn(k)" :disabled="automationBusy(k)" :label="automationLabels[k]" @update:model-value="toggleAutomation(k)" />
-        </div>
-      </div>
-    </div>
-    <div class="card-foot"><span class="set-row__help">Each toggle drives one server-side watcher; see the automation guide for the full lifecycle and budgets.</span></div>
+    <AutomationSwitches />
   </div>
 
   <div class="card compact">

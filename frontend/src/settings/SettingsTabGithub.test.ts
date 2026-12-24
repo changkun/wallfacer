@@ -37,6 +37,7 @@ import { ApiError } from '../api/client';
 import type { ServerConfig } from '../api/types';
 import { en } from '../i18n/en';
 import { useTaskStore } from '../stores/tasks';
+import { control } from '../../tests/page';
 import SettingsTabGithub from './SettingsTabGithub.vue';
 
 const startBody = {
@@ -81,7 +82,6 @@ afterEach(() => {
   vi.useRealTimers();
   app?.unmount();
   host?.remove();
-  document.querySelectorAll('.modal-overlay').forEach((n) => n.remove());
 });
 
 describe('SettingsTabGithub sign-in', () => {
@@ -97,7 +97,7 @@ describe('SettingsTabGithub sign-in', () => {
     expect(document.body.querySelector('.device-code')?.textContent).toContain('ABCD-1234');
     // Unmounting does not stop the poll timer; cancel the flow to clear it.
     apiMock.mockResolvedValueOnce(null);
-    (document.body.querySelector('.device-btn--ghost') as HTMLElement).click();
+    control('Cancel').click();
     await settle();
   });
 
