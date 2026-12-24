@@ -6,8 +6,10 @@ package handler_test
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -98,9 +100,58 @@ func TestWorkspaceRequest_OthersWorkspacesAreHidden(t *testing.T) {
 	wantReply(t, a.do(http.MethodGet, "/api/workspaces", ""), http.StatusOK, ws.ID)
 }
 
+// home makes a folder the user's home, where the folder picker opens.
+func home(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
+	return dir
+}
+
+// Folders are made and renamed where the picker opens and in the folders of
+// workspaces, and nowhere else.
+func TestWorkspaceRequest_FoldersOutOfReach(t *testing.T) {
+	home, elsewhere := home(t), t.TempDir()
+	member := filepath.Join(t.TempDir(), "member")
+	for _, dir := range []string{
+		filepath.Join(home, "code"), filepath.Join(elsewhere, "etc"), filepath.Join(member, "sub"),
+	} {
+		must(t, os.MkdirAll(dir, 0o700))
+	}
+	a := newManagedAPI(t, t.TempDir())
+	a.createWorkspace(t, "other", member)
+	request := func(kind, path, name string) *httptest.ResponseRecorder {
+		return a.do(http.MethodPost, "/api/workspaces/"+kind, toJSON(t, map[string]string{"path": path, "name": name}))
+	}
+
+	refused := []struct{ kind, path string }{
+		{"mkdir", elsewhere},
+		{"mkdir", filepath.Join(home, "..")},
+		{"rename", filepath.Join(elsewhere, "etc")},
+		{"rename", home},
+	}
+	if runtime.GOOS != "windows" { // making a link needs a privilege there
+		must(t, os.Symlink(elsewhere, filepath.Join(home, "link")))
+		refused = append(refused, struct{ kind, path string }{"mkdir", filepath.Join(home, "link")},
+			struct{ kind, path string }{"rename", filepath.Join(home, "link", "etc")})
+	}
+	for _, tc := range refused {
+		wantReply(t, request(tc.kind, tc.path, "x"), http.StatusForbidden, `"code":"workspace_folder_out_of_reach"`)
+	}
+	if _, err := os.Stat(filepath.Join(elsewhere, "etc")); err != nil {
+		t.Errorf("a refused request moved the folder: %v", err)
+	}
+
+	wantReply(t, request("mkdir", filepath.Join(home, "code"), "new"), http.StatusCreated, "")
+	wantReply(t, request("rename", filepath.Join(home, "code"), "src"), http.StatusOK, "")
+	wantReply(t, request("mkdir", member, "new"), http.StatusCreated, "")
+	wantReply(t, request("rename", filepath.Join(member, "sub"), "renamed"), http.StatusOK, "")
+}
+
 func TestWorkspaceRequest_RenamingAFolder(t *testing.T) {
+	folder := home(t)
 	a := newAPI(t)
-	folder := t.TempDir()
 	for _, tc := range []struct{ path, name, text string }{
 		{"relative", "x", "path must be absolute"},
 		{filepath.Join(folder, "missing"), "x", "path does not exist"},
