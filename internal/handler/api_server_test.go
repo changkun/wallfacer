@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -33,6 +34,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // The tests in this package send requests through the server's own router and
@@ -195,8 +197,10 @@ type api struct {
 	s    *store.Store // nil without a workspace
 	b    *brittleBackend
 	r    *stubRunner
-	env  string            // path of the settings file
 	user *authkit.Identity // signed-in caller, if any
+
+	env    string // path of the settings file
+	config string // folder of the workspace registry
 
 	settle func(t *testing.T) // waits for the goroutines the handler started
 }
@@ -225,16 +229,34 @@ func newAPIWithoutStore(t *testing.T, workspaces ...string) *api {
 	return buildAPI(t, nil, workspaces)
 }
 
+// newManagedAPI starts a server whose workspaces can be created, changed,
+// opened and deleted. The given folders are opened first.
+func newManagedAPI(t *testing.T, folders ...string) *api {
+	t.Helper()
+	a := &api{r: newStubRunner(), config: t.TempDir(), env: filepath.Join(t.TempDir(), ".env")}
+	must(t, os.WriteFile(a.env, nil, 0o600))
+	m, err := workspace.NewManager(a.config, t.TempDir(), a.env, folders)
+	must(t, err)
+	a.r.WorkspaceMgr = m
+	a.s, _ = m.Store()
+	return a.start(t, folders)
+}
+
 func buildAPI(t *testing.T, s *store.Store, workspaces []string) *api {
 	t.Helper()
-	a := &api{s: s, r: newStubRunner(), env: filepath.Join(t.TempDir(), ".env")}
+	a := &api{s: s, r: newStubRunner(), config: t.TempDir(), env: filepath.Join(t.TempDir(), ".env")}
 	if err := os.WriteFile(a.env, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	return a.start(t, workspaces)
+}
+
+func (a *api) start(t *testing.T, workspaces []string) *api {
+	t.Helper()
 	a.r.EnvFilePath = a.env
 	a.settle = handlerWaiter()
 	t.Cleanup(func() { a.settle(t) }) // before the test's files are removed
-	a.h = handler.NewHandler(s, a.r, t.TempDir(), workspaces, nil)
+	a.h = handler.NewHandler(a.s, a.r, a.config, workspaces, nil)
 	a.mux = cli.BuildMux(a.h, metrics.NewRegistry(), cli.IndexViewData{}, fstest.MapFS{}, nil, false)
 	return a
 }
@@ -438,3 +460,5 @@ func toJSON(t *testing.T, v any) string {
 	}
 	return string(out)
 }
+
+func queryEscape(s string) string { return url.QueryEscape(s) }

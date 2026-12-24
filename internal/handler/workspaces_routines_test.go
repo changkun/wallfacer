@@ -1,0 +1,210 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler_test
+
+import (
+	"context"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
+
+	"latere.ai/x/pkg/authkit"
+	"latere.ai/x/pkg/wait/waittest"
+
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+type workspaceReply struct {
+	ID      string   `json:"id"`
+	Name    string   `json:"name"`
+	Folders []string `json:"folders"`
+	Active  bool     `json:"active"`
+}
+
+func (a *api) createWorkspace(t *testing.T, name string, folders ...string) workspaceReply {
+	t.Helper()
+	rec := a.do(http.MethodPost, "/api/workspaces", toJSON(t, map[string]any{"name": name, "folders": folders}))
+	wantReply(t, rec, http.StatusCreated, "")
+	return decode[workspaceReply](t, rec)
+}
+
+func TestWorkspaceRequest_Refusals(t *testing.T) {
+	a := newManagedAPI(t, t.TempDir())
+	folder := t.TempDir()
+	ws := a.createWorkspace(t, "tools", folder)
+	missing := filepath.Join(folder, "missing")
+	one := "/api/workspaces/" + ws.ID
+	cases := []struct {
+		name, method, path, body string
+		code                     int
+		text                     string
+	}{
+		{"new one without folders", http.MethodPost, "/api/workspaces", `{"name":"x"}`, http.StatusBadRequest, "at least one folder"},
+		{"new one on a missing folder", http.MethodPost, "/api/workspaces", toJSON(t, map[string]any{"folders": []string{missing}}), http.StatusBadRequest, ""},
+		{"new one with a broken body", http.MethodPost, "/api/workspaces", `{`, http.StatusBadRequest, ""},
+		{"move to a missing folder", http.MethodPut, one, toJSON(t, map[string]any{"folders": []string{missing}}), http.StatusBadRequest, ""},
+		{"change with a broken body", http.MethodPut, one, `{`, http.StatusBadRequest, ""},
+		{"change of an unknown one", http.MethodPut, "/api/workspaces/none", `{"name":"x"}`, http.StatusNotFound, "workspace not found"},
+		{"opening an unknown one", http.MethodPost, "/api/workspaces/none/activate", "", http.StatusNotFound, "workspace not found"},
+		{"deleting an unknown one", http.MethodDelete, "/api/workspaces/none", "", http.StatusNotFound, "workspace not found"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			wantReply(t, a.do(tc.method, tc.path, tc.body), tc.code, tc.text)
+		})
+	}
+	rec := a.do(http.MethodPut, one, `{}`)
+	wantReply(t, rec, http.StatusOK, "")
+	if got := decode[workspaceReply](t, rec); got.Name != "tools" || len(got.Folders) != 1 {
+		t.Errorf("the workspace changed to %+v", got)
+	}
+}
+
+// A workspace whose folder has disappeared cannot be opened, and the one that
+// is open stays open.
+func TestWorkspaceRequest_OpeningOneWhoseFolderIsGone(t *testing.T) {
+	a := newManagedAPI(t, t.TempDir())
+	folder := filepath.Join(t.TempDir(), "gone")
+	must(t, os.Mkdir(folder, 0o700))
+	ws := a.createWorkspace(t, "gone", folder)
+	must(t, os.Remove(folder))
+
+	type registry struct {
+		Active string `json:"active_id"`
+	}
+	before := decode[registry](t, a.do(http.MethodGet, "/api/workspaces", "")).Active
+	if rec := a.do(http.MethodPost, "/api/workspaces/"+ws.ID+"/activate", ""); rec.Code != http.StatusBadRequest {
+		t.Errorf("opening = %d %s, want 400", rec.Code, rec.Body)
+	}
+	if after := decode[registry](t, a.do(http.MethodGet, "/api/workspaces", "")).Active; after != before || before == "" {
+		t.Errorf("active workspace = %q, was %q", after, before)
+	}
+}
+
+// Another person's workspace answers like one that does not exist.
+func TestWorkspaceRequest_OthersWorkspacesAreHidden(t *testing.T) {
+	a := newManagedAPI(t, t.TempDir())
+	a.user = &authkit.Identity{Sub: "alice", OrgID: "acme"}
+	ws := a.createWorkspace(t, "private", t.TempDir())
+	a.user = &authkit.Identity{Sub: "bob", OrgID: "globex"}
+	wantReply(t, a.do(http.MethodPost, "/api/workspaces/"+ws.ID+"/activate", ""), http.StatusNotFound, "workspace not found")
+	wantReply(t, a.do(http.MethodDelete, "/api/workspaces/"+ws.ID, ""), http.StatusNotFound, "workspace not found")
+	a.user = &authkit.Identity{Sub: "alice", OrgID: "acme"}
+	wantReply(t, a.do(http.MethodGet, "/api/workspaces", ""), http.StatusOK, ws.ID)
+}
+
+func TestWorkspaceRequest_RenamingAFolder(t *testing.T) {
+	a := newAPI(t)
+	folder := t.TempDir()
+	for _, tc := range []struct{ path, name, text string }{
+		{"relative", "x", "path must be absolute"},
+		{filepath.Join(folder, "missing"), "x", "path does not exist"},
+	} {
+		body := toJSON(t, map[string]string{"path": tc.path, "name": tc.name})
+		wantReply(t, a.do(http.MethodPost, "/api/workspaces/rename", body), http.StatusBadRequest, tc.text)
+	}
+}
+
+type routineReply struct {
+	ID       string     `json:"id"`
+	Prompt   string     `json:"prompt"`
+	Interval int        `json:"routine_interval_seconds"`
+	Enabled  bool       `json:"routine_enabled"`
+	NextRun  *time.Time `json:"routine_next_run"`
+}
+
+func (a *api) routines(t *testing.T) []routineReply {
+	t.Helper()
+	rec := a.do(http.MethodGet, "/api/routines", "")
+	wantReply(t, rec, http.StatusOK, "")
+	return decode[struct {
+		Routines []routineReply `json:"routines"`
+	}](t, rec).Routines
+}
+
+// The scheduler shows when a routine runs next, and stops showing it once the
+// routine is switched off.
+func TestRoutineRequest_ScheduleFollowsTheSwitch(t *testing.T) {
+	a := newAPI(t)
+	ctx, stop := context.WithCancel(t.Context())
+	t.Cleanup(stop) // before the test's goroutines are waited for
+	a.h.StartRoutineEngine(ctx)
+
+	for _, body := range []string{
+		`{"prompt":"check links","interval_minutes":30}`,
+		`{"prompt":"tidy up","interval_minutes":60,"enabled":false}`,
+	} {
+		wantReply(t, a.do(http.MethodPost, "/api/routines", body), http.StatusCreated, "")
+	}
+	waittest.For(t, waitLimit, func() bool { return a.routines(t)[0].NextRun != nil })
+	list := a.routines(t)
+	if len(list) != 2 || list[0].Prompt != "check links" || list[1].Prompt != "tidy up" {
+		t.Fatalf("routines = %+v, want the oldest first", list)
+	}
+	if next := time.Until(*list[0].NextRun); next < 25*time.Minute || next > 30*time.Minute {
+		t.Errorf("next run in %v, want about 30 minutes", next)
+	}
+	if list[1].Enabled || list[1].NextRun != nil {
+		t.Errorf("a routine created switched off = %+v", list[1])
+	}
+
+	wantReply(t, a.do(http.MethodPatch, "/api/routines/"+list[0].ID+"/schedule", `{"enabled":false}`), http.StatusOK, `"routine_enabled":false`)
+	waittest.For(t, waitLimit, func() bool { return a.routines(t)[0].NextRun == nil })
+}
+
+// Running a routine now starts a task with its prompt.
+func TestRoutineRequest_RunNow(t *testing.T) {
+	a := newAPI(t)
+	ctx, stop := context.WithCancel(t.Context())
+	t.Cleanup(stop)
+	a.h.StartRoutineEngine(ctx)
+	rec := a.do(http.MethodPost, "/api/routines", `{"prompt":"check links","interval_minutes":30,"tags":["docs"]}`)
+	wantReply(t, rec, http.StatusCreated, "")
+	id := decode[routineReply](t, rec).ID
+	waittest.For(t, waitLimit, func() bool { return a.routines(t)[0].NextRun != nil })
+
+	wantReply(t, a.do(http.MethodPost, "/api/routines/"+id+"/trigger", ""), http.StatusAccepted, `"queued":true`)
+	waittest.For(t, waitLimit, func() bool { return a.r.started() == 1 })
+	stop()
+	a.settle(t)
+	tasks, err := a.s.ListTasksByStatus(t.Context(), store.TaskStatusInProgress)
+	if err != nil || len(tasks) != 1 {
+		t.Fatalf("tasks in progress = %v (%v), want one", tasks, err)
+	}
+	if !slices.Contains(tasks[0].Tags, "docs") || !slices.Contains(tasks[0].Tags, "spawned-by:"+id) {
+		t.Errorf("tags = %v, want the routine's and its origin", tasks[0].Tags)
+	}
+	if run, _ := a.r.run(tasks[0].ID); run.prompt != "check links" {
+		t.Errorf("the agent was told %q", run.prompt)
+	}
+}
+
+func TestRoutineRequest_Refusals(t *testing.T) {
+	a := newAPI(t)
+	ordinary := a.seed(t, store.TaskStatusBacklog, "").String()
+	wantReply(t, a.do(http.MethodPost, "/api/routines/"+ordinary+"/trigger", ""), http.StatusUnprocessableEntity, "task is not a routine")
+	wantReply(t, a.do(http.MethodPost, "/api/routines", `{`), http.StatusBadRequest, "")
+	wantReply(t, a.do(http.MethodPatch, "/api/routines/"+ordinary+"/schedule", `{`), http.StatusBadRequest, "")
+	wantReply(t, a.do(http.MethodPatch, "/api/routines/none/schedule", `{}`), http.StatusBadRequest, "")
+	wantReply(t, a.do(http.MethodPost, "/api/routines/none/trigger", ""), http.StatusBadRequest, "")
+}
+
+func TestRoutineRequest_StoreFailures(t *testing.T) {
+	a := newAPI(t)
+	rec := a.do(http.MethodPost, "/api/routines", `{"prompt":"check links","interval_minutes":30}`)
+	wantReply(t, rec, http.StatusCreated, "")
+	schedule := "/api/routines/" + decode[routineReply](t, rec).ID + "/schedule"
+	a.b.failSavesAfter(0)
+	for method, path := range map[string]string{http.MethodPost: "/api/routines", http.MethodPatch: schedule} {
+		body := `{"interval_minutes":45}`
+		if method == http.MethodPost {
+			body = `{"prompt":"x","interval_minutes":45}`
+		}
+		wantReply(t, a.do(method, path, body), http.StatusInternalServerError, errDiskFull.Error())
+	}
+	wantReply(t, a.do(http.MethodPatch, schedule, `{"enabled":false}`), http.StatusInternalServerError, errDiskFull.Error())
+}
