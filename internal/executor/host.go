@@ -130,11 +130,11 @@ func (b *HostBackend) SetBinaryForTest(t harness.ID, path string) {
 // — on hosts without the agent CLI installed; `wallfacer run` enforces claude
 // availability up front via RequireClaude.
 func NewHostBackend(cfg HostBackendConfig) (*HostBackend, error) {
-	claude, _ := resolveBinary(cfg.ClaudeBinary, "claude")
-	codex, _ := resolveBinary(cfg.CodexBinary, "codex")
-	cursor, _ := resolveBinary(cfg.CursorBinary, "cursor-agent")
-	opencode, _ := resolveBinary(cfg.OpenCodeBinary, "opencode")
-	pi, _ := resolveBinary(cfg.PiBinary, "pi")
+	claude, _ := ResolveBinary(cfg.ClaudeBinary, "claude")
+	codex, _ := ResolveBinary(cfg.CodexBinary, "codex")
+	cursor, _ := ResolveBinary(cfg.CursorBinary, "cursor-agent")
+	opencode, _ := ResolveBinary(cfg.OpenCodeBinary, "opencode")
+	pi, _ := ResolveBinary(cfg.PiBinary, "pi")
 	// Resolve niceness: 0 ⇒ default, negative ⇒ disabled (applyAgentPriority
 	// treats 0 as "no change").
 	nice := cfg.AgentNice
@@ -176,19 +176,19 @@ func (b *HostBackend) acquireSlot(ctx context.Context) (func(), error) {
 	}
 }
 
-// RequireClaude verifies the claude binary can be resolved, returning the
-// actionable error used by `wallfacer run` to fail fast at startup. Backend
-// construction is best-effort (see NewHostBackend); this is the explicit gate
-// for the run command so an operator gets a clear message instead of a cryptic
-// first-task failure.
+// RequireClaude verifies that the claude binary can be resolved. The error says
+// how to get it, so that `wallfacer run` can stop at startup with a message the
+// user can act on.
 func RequireClaude(explicit string) error {
-	_, err := resolveBinary(explicit, "claude")
-	return err
+	if _, err := ResolveBinary(explicit, "claude"); err != nil {
+		return fmt.Errorf("%w; install it with 'npm i -g @anthropic-ai/claude-code' or set WALLFACER_HOST_CLAUDE_BINARY to its path", err)
+	}
+	return nil
 }
 
-// resolveBinary returns the explicit path if non-empty and stat-able,
-// otherwise looks the name up on $PATH.
-func resolveBinary(explicit, name string) (string, error) {
+// ResolveBinary returns the path of an agent CLI: the explicit path when there
+// is one, otherwise where name is found in PATH.
+func ResolveBinary(explicit, name string) (string, error) {
 	if explicit != "" {
 		if _, err := os.Stat(explicit); err != nil {
 			return "", fmt.Errorf("%s binary not found at %q: %w", name, explicit, err)
@@ -197,8 +197,7 @@ func resolveBinary(explicit, name string) (string, error) {
 	}
 	path, err := exec.LookPath(name)
 	if err != nil {
-		envKey := "WALLFACER_HOST_" + strings.ToUpper(name) + "_BINARY"
-		return "", fmt.Errorf("%s binary not found in PATH; install it (e.g. 'npm i -g @anthropic-ai/claude-code') or set %s", name, envKey)
+		return "", fmt.Errorf("%s binary not found in PATH", name)
 	}
 	return path, nil
 }

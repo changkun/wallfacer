@@ -73,7 +73,7 @@ func TestCommand_DoctorCLIThatFails(t *testing.T) {
 func TestCommand_DoctorWithoutGit(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	wantInReport(t, doctorReport(t, "ANTHROPIC_API_KEY=sk-ant-test1234\n"),
-		"[!] Git not found", "[!] claude binary not found in $PATH", "2 issue(s) found")
+		"[!] Git not found", "[!] claude binary not found in PATH", "2 issue(s) found")
 }
 
 func TestCommand_DoctorUnreadableEnvFile(t *testing.T) {
