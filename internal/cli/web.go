@@ -85,7 +85,7 @@ func runWeb(args []string, frontendFS fs.FS) error {
 	// The durable store is Postgres when WALLFACER_DATABASE_URL is set; otherwise
 	// an in-memory store (single-replica dev). Either way the capability mints
 	// ids, stamps the principal, and fans out per org+repo.
-	commentStore := newCommentStore(context.Background())
+	commentStore := newCommentStore(context.Background(), logger)
 	coord.SetCommentService(coordinator.NewCommentService(commentStore, coordReg))
 	mux.Handle("GET /api/coordination/ws", auth.Auth(jwtValidator, http.HandlerFunc(coord.HandleWS)))
 

@@ -115,6 +115,25 @@ func TestCommand_ExitCodes(t *testing.T) {
 	}
 }
 
+// TestCommand_WebLogsInOneFormat holds that every line the web server logs is
+// a JSON object, the warning that comments are not kept among them.
+func TestCommand_WebLogsInOneFormat(t *testing.T) {
+	occupied, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = occupied.Close() }()
+	_, out := runCommand(t, t.TempDir(), []string{"WALLFACERD_ADDR=", "WALLFACER_DATABASE_URL=", "AUTH_CLIENT_ID="}, "web", "-addr", occupied.Addr().String())
+	if !strings.Contains(out, "NON-DURABLE") {
+		t.Errorf("the log lacks the warning about the comments:\n%s", out)
+	}
+	for line := range strings.Lines(out) {
+		if !strings.HasPrefix(line, "{") {
+			t.Errorf("a line of the log is no JSON object: %s", line)
+		}
+	}
+}
+
 // TestCommand_SpecValidateUnreadableFolder holds that a folder of the tree that
 // cannot be read ends the run, since the specs in it are not checked.
 func TestCommand_SpecValidateUnreadableFolder(t *testing.T) {

@@ -378,7 +378,7 @@ func servingDatabaseURL() string {
 // on restart and shares nothing across replicas, so a misconfigured cloud
 // coordinator must be loud, not silent. The unset-DSN path once reached prod
 // unnoticed precisely because it logged nothing.
-func newCommentStore(ctx context.Context) coordinator.CommentStore {
+func newCommentStore(ctx context.Context, log *slog.Logger) coordinator.CommentStore {
 	dsn := os.Getenv("WALLFACER_DATABASE_URL")
 	var openErr error
 	if dsn != "" {
@@ -388,12 +388,12 @@ func newCommentStore(ctx context.Context) coordinator.CommentStore {
 		// migrator keeps the direct one it is given here.
 		st, err := postgres.New(ctx, servingDatabaseURL(), dsn)
 		if err == nil {
-			logger.Main.Info("coordination: using Postgres comment store")
+			log.Info("coordination: using Postgres comment store")
 			return coordinator.NewPostgresCommentStore(st.Pool())
 		}
 		openErr = err
 	}
-	logger.Main.Error("coordination: spec comments NON-DURABLE (in-memory store)",
+	log.Error("coordination: spec comments NON-DURABLE (in-memory store)",
 		"reason", commentStoreFallbackReason(dsn, openErr))
 	return coordinator.NewMemCommentStore()
 }
