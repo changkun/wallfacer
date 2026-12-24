@@ -394,6 +394,8 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 			prompt = expanded
 		}
 	}
+	specsBefore := snapshotSpecs(r.Context(), h.currentWorkspaces())
+
 	// Slash commands can expand to a leading `/spec-new <path>` line
 	// (see create-command-expansion). When they do, scaffold the file
 	// server-side immediately so the agent sees an already-created spec
@@ -637,8 +639,13 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 				if h.runner != nil {
 					genCommit = h.runner.GenerateCommitMessage
 				}
-				for _, ws := range h.currentWorkspaces() {
-					n, cerr := commitPlanningRound(turnCtx, ws, req.Message, resultText, genCommit, threadID)
+				for _, before := range specsBefore {
+					ws := before.workspace
+					files, cerr := before.files.Written(turnCtx, ws)
+					n := 0
+					if cerr == nil {
+						n, cerr = commitPlanningRound(turnCtx, ws, files, req.Message, resultText, genCommit, threadID)
+					}
 					if cerr != nil {
 						slog.Warn("planning commit failed", "workspace", ws, "err", cerr)
 						continue

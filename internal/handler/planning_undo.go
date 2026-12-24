@@ -6,6 +6,7 @@ package handler
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -15,9 +16,9 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -96,75 +97,43 @@ func (h *Handler) UndoPlanningRound(w http.ResponseWriter, r *http.Request) {
 		}
 
 		diff, _ := cmdexec.Git(ws, "show", hash, "--", "specs/").WithContext(ctx).Output()
-		files, _ := cmdexec.Git(ws, "show", "--name-only", "--format=", hash).WithContext(ctx).Output()
+		priorRound, summary := parsePlanMessage(subject, body)
+		commitMsg := buildRevertSubject(summary, priorRound) +
+			"\n\n" + planRoundTrailerPrefix + strconv.Itoa(nextPlanRound(ctx, ws)) +
+			"\n" + planThreadTrailerPrefix + threadID
 
-		stashed := gitutil.StashIfDirty(ws)
-
-		// Apply the revert without committing so we can attach our own
-		// thread/round trailers via a hand-built commit message.
-		revertErr := cmdexec.Git(ws, "revert", "--no-commit", hash).WithContext(ctx).Run()
-		if revertErr != nil {
-			// Conflict (or any other revert failure) leaves the index in
-			// a mid-revert state. Abort so the working tree is clean and
-			// let the stash pop restore the user's edits.
-			_ = cmdexec.Git(ws, "revert", "--abort").WithContext(ctx).Run()
-			if stashed {
-				_ = gitutil.StashPop(ws)
-			}
+		files, err := gitcommit.Revert(ctx, ws, hash, commitMsg)
+		stashed := errors.Is(err, gitcommit.ErrEditsStashed)
+		switch {
+		case errors.Is(err, gitcommit.ErrConflict):
 			httpjson.Write(w, http.StatusConflict, map[string]any{
 				"error":     "revert conflict; working tree left unchanged",
-				"detail":    revertErr.Error(),
+				"detail":    err.Error(),
 				"workspace": ws,
 			})
 			return
-		}
-
-		priorRound, summary := parsePlanMessage(subject, body)
-		nextRound := nextPlanRound(ctx, ws)
-		revertSubject := buildRevertSubject(summary, priorRound)
-		commitMsg := revertSubject +
-			"\n\n" + planRoundTrailerPrefix + strconv.Itoa(nextRound) +
-			"\n" + planThreadTrailerPrefix + threadID
-
-		args := []string{"-C", ws}
-		args = append(args, gitutil.GlobalIdentityOverrides(ctx)...)
-		args = append(args, "commit", "-m", commitMsg)
-		if err := cmdexec.New("git", args...).WithContext(ctx).Run(); err != nil {
-			_ = cmdexec.Git(ws, "revert", "--abort").WithContext(ctx).Run()
-			if stashed {
-				_ = gitutil.StashPop(ws)
-			}
+		case err != nil && !stashed:
 			http.Error(w, "git commit (revert): "+err.Error(), http.StatusInternalServerError)
 			return
 		}
 
-		// The revert is now in history, so any tasks it dispatched must be
-		// cancelled regardless of what happens to the stash below. Do this
-		// before the stash pop so a pop conflict cannot leave the reverted round
-		// with its dispatched tasks still live.
+		// The revert is in history, so the tasks the round dispatched are
+		// cancelled even when the user's edits could not be put back.
 		for _, id := range extractDispatchedTaskIDs(diff) {
 			h.cancelDispatchedTask(ctx, id)
 		}
-
 		if stashed {
-			if err := gitutil.StashPop(ws); err != nil {
-				httpjson.Write(w, http.StatusConflict, map[string]any{
-					"error":     "stash pop conflict after undo; stash retained for manual resolution",
-					"detail":    err.Error(),
-					"workspace": ws,
-				})
-				return
-			}
-		}
-
-		var filesReverted []string
-		if files != "" {
-			filesReverted = strings.Split(strings.TrimSpace(files), "\n")
+			httpjson.Write(w, http.StatusConflict, map[string]any{
+				"error":     "stash pop conflict after undo; stash retained for manual resolution",
+				"detail":    err.Error(),
+				"workspace": ws,
+			})
+			return
 		}
 		httpjson.Write(w, http.StatusOK, undoResult{
 			Round:         priorRound,
 			Summary:       summary,
-			FilesReverted: filesReverted,
+			FilesReverted: files,
 			Workspace:     ws,
 		})
 		return
@@ -274,7 +243,7 @@ func findLatestThreadPlanCommit(ctx context.Context, ws, threadID string) (hash,
 
 // nextPlanRound returns the next round number to use for a planning
 // commit in ws. Counts the number of `Plan-Round:` trailers reachable
-// from HEAD and adds one. Mirrors the logic in commitPlanningRound.
+// from HEAD and adds one.
 func nextPlanRound(ctx context.Context, ws string) int {
 	out, err := cmdexec.Git(ws, "log", "--format=%H",
 		"--grep=^"+planRoundTrailerPrefix).WithContext(ctx).Output()
