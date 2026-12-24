@@ -4,6 +4,7 @@
 package cli
 
 import (
+	"cmp"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -17,7 +18,8 @@ import (
 // and what a request needs to reach it.
 type endpoint struct {
 	serve http.HandlerFunc
-	// bodyLimit is how many bytes the request may carry; 0 sets no limit.
+	// bodyLimit is how many bytes the request may carry, where
+	// handler.BodyLimitDefault does not fit.
 	bodyLimit int64
 	// withoutStore lets the route answer while no workspace is open.
 	withoutStore bool
@@ -35,9 +37,7 @@ func (e endpoint) guarded(h *handler.Handler) http.Handler {
 	if e.superadmin {
 		next = auth.RequireSuperadmin(next)
 	}
-	if e.bodyLimit > 0 {
-		next = handler.MaxBytesMiddleware(e.bodyLimit)(next)
-	}
+	next = handler.MaxBytesMiddleware(cmp.Or(e.bodyLimit, handler.BodyLimitDefault))(next)
 	if !e.withoutStore {
 		next = h.RequireStoreMiddleware(next)
 	}
@@ -76,11 +76,11 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 
 		// Server configuration.
 		"GetConfig":        {serve: h.GetConfig, withoutStore: true},
-		"UpdateConfig":     {serve: h.UpdateConfig, bodyLimit: handler.BodyLimitDefault, withoutStore: true},
+		"UpdateConfig":     {serve: h.UpdateConfig, withoutStore: true},
 		"BrowseWorkspaces": {serve: h.BrowseWorkspaces, withoutStore: true},
 		"PickFolder":       {serve: h.PickFolder, withoutStore: true},
-		"MkdirWorkspace":   {serve: h.MkdirWorkspace, bodyLimit: handler.BodyLimitDefault, withoutStore: true},
-		"RenameWorkspace":  {serve: h.RenameWorkspace, bodyLimit: handler.BodyLimitDefault, withoutStore: true},
+		"MkdirWorkspace":   {serve: h.MkdirWorkspace, withoutStore: true},
+		"RenameWorkspace":  {serve: h.RenameWorkspace, withoutStore: true},
 
 		// Workspace management. The picker lists, creates and opens workspaces
 		// before one is open.
@@ -94,7 +94,7 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 		"GetSpecTree":               {serve: h.GetSpecTree},
 		"SpecTreeStream":            {serve: h.SpecTreeStream},
 		"GetGraph":                  {serve: h.GetGraph},
-		"SpecTransition":            {serve: h.SpecTransition, bodyLimit: handler.BodyLimitDefault},
+		"SpecTransition":            {serve: h.SpecTransition},
 		"StaleCandidates":           {serve: h.StaleCandidates},
 		"DismissAllStaleCandidates": {serve: h.DismissAllStaleCandidates},
 
@@ -102,7 +102,7 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 		// people wrote, from a relay that holds it whoever asks, so the console
 		// hiding them is not enough.
 		"ListSpecComments":   {serve: h.ListSpecComments, principal: true},
-		"SubmitSpecComment":  {serve: h.SubmitSpecComment, bodyLimit: handler.BodyLimitDefault, principal: true},
+		"SubmitSpecComment":  {serve: h.SubmitSpecComment, principal: true},
 		"StreamSpecComments": {serve: h.StreamSpecComments, principal: true},
 
 		// Connection to the coordinator.
@@ -125,9 +125,9 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 
 		// Routines.
 		"ListRoutines":          {serve: h.ListRoutines},
-		"CreateRoutine":         {serve: h.CreateRoutine, bodyLimit: handler.BodyLimitDefault},
-		"UpdateRoutineSchedule": {serve: h.UpdateRoutineSchedule, bodyLimit: handler.BodyLimitDefault},
-		"TriggerRoutine":        {serve: h.TriggerRoutine, bodyLimit: handler.BodyLimitDefault},
+		"CreateRoutine":         {serve: h.CreateRoutine},
+		"UpdateRoutineSchedule": {serve: h.UpdateRoutineSchedule},
+		"TriggerRoutine":        {serve: h.TriggerRoutine},
 
 		// Without a workspace there are no artifacts, and the docs are embedded.
 		"ListArtifacts": {serve: h.ListArtifacts, withoutStore: true},
@@ -139,32 +139,32 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 
 		// The agent session and its messages.
 		"GetAgentSessionStatus": {serve: h.GetAgentSessionStatus},
-		"StartAgentSession":     {serve: h.StartAgentSession, bodyLimit: handler.BodyLimitDefault},
+		"StartAgentSession":     {serve: h.StartAgentSession},
 		"StopAgentSession":      {serve: h.StopAgentSession},
 		"GetAgentMessages":      {serve: h.GetAgentMessages},
-		"SendAgentMessage":      {serve: h.SendAgentMessage, bodyLimit: handler.BodyLimitDefault},
+		"SendAgentMessage":      {serve: h.SendAgentMessage},
 		"ClearAgentMessages":    {serve: h.ClearAgentMessages},
 		"StreamAgentMessages":   {serve: h.StreamAgentMessages},
-		"InterruptAgentMessage": {serve: h.InterruptAgentMessage, bodyLimit: handler.BodyLimitDefault},
-		"UndoPlanningRound":     {serve: h.UndoPlanningRound, bodyLimit: handler.BodyLimitDefault},
+		"InterruptAgentMessage": {serve: h.InterruptAgentMessage},
+		"UndoPlanningRound":     {serve: h.UndoPlanningRound},
 		"GetAgentCommands":      {serve: h.GetAgentCommands},
 		"UpdateTaskPromptTool":  {serve: h.UpdateTaskPromptTool},
 
 		// The list of agent sessions.
 		"ListAgentSessions":  {serve: h.ListAgentSessions},
-		"CreateAgentSession": {serve: h.CreateAgentSession, bodyLimit: handler.BodyLimitDefault},
-		"PatchAgentSession":  {serve: h.PatchAgentSession, bodyLimit: handler.BodyLimitDefault},
+		"CreateAgentSession": {serve: h.CreateAgentSession},
+		"PatchAgentSession":  {serve: h.PatchAgentSession},
 		"DeleteAgentSession": {serve: h.DeleteAgentSession},
 
 		// Environment configuration.
 		"GetEnvConfig":    {serve: h.GetEnvConfig, withoutStore: true},
-		"UpdateEnvConfig": {serve: h.UpdateEnvConfig, bodyLimit: handler.BodyLimitDefault, withoutStore: true},
-		"TestSandbox":     {serve: h.TestSandbox, bodyLimit: handler.BodyLimitDefault, withoutStore: true},
+		"UpdateEnvConfig": {serve: h.UpdateEnvConfig, withoutStore: true},
+		"TestSandbox":     {serve: h.TestSandbox, withoutStore: true},
 
 		// System prompt templates.
 		"ListSystemPrompts":  {serve: h.ListSystemPrompts},
 		"GetSystemPrompt":    {serve: h.GetSystemPrompt},
-		"UpdateSystemPrompt": {serve: h.UpdateSystemPrompt, bodyLimit: handler.BodyLimitDefault},
+		"UpdateSystemPrompt": {serve: h.UpdateSystemPrompt},
 		"DeleteSystemPrompt": {serve: h.DeleteSystemPrompt},
 
 		// Whiteboard.
@@ -175,20 +175,20 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 		"ExplorerTree":        {serve: h.ExplorerTree},
 		"ExplorerStream":      {serve: h.ExplorerStream},
 		"ExplorerReadFile":    {serve: h.ExplorerReadFile},
-		"ExplorerWriteFile":   {serve: h.ExplorerWriteFile},
+		"ExplorerWriteFile":   {serve: h.ExplorerWriteFile, bodyLimit: handler.BodyLimitFile},
 		"ExplorerFileStream":  {serve: h.ExplorerFileStream},
 		"ExplorerTaskPrompts": {serve: h.ExplorerTaskPrompts},
 
 		// Git workspace operations.
 		"GitStatus":        {serve: h.GitStatus, withoutStore: true},
 		"GitStatusStream":  {serve: h.GitStatusStream, withoutStore: true},
-		"GitPush":          {serve: h.GitPush, bodyLimit: handler.BodyLimitDefault},
-		"GitSyncWorkspace": {serve: h.GitSyncWorkspace, bodyLimit: handler.BodyLimitDefault},
-		"GitRebaseOnMain":  {serve: h.GitRebaseOnMain, bodyLimit: handler.BodyLimitDefault},
+		"GitPush":          {serve: h.GitPush},
+		"GitSyncWorkspace": {serve: h.GitSyncWorkspace},
+		"GitRebaseOnMain":  {serve: h.GitRebaseOnMain},
 		"GitBranches":      {serve: h.GitBranches},
-		"GitCheckout":      {serve: h.GitCheckout, bodyLimit: handler.BodyLimitDefault},
-		"GitCreateBranch":  {serve: h.GitCreateBranch, bodyLimit: handler.BodyLimitDefault},
-		"OpenFolder":       {serve: h.OpenFolder, bodyLimit: handler.BodyLimitDefault},
+		"GitCheckout":      {serve: h.GitCheckout},
+		"GitCreateBranch":  {serve: h.GitCreateBranch},
+		"OpenFolder":       {serve: h.OpenFolder},
 
 		// Usage & statistics.
 		"GetUsageStats": {serve: h.GetUsageStats},
@@ -197,28 +197,28 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 		// All tasks.
 		"ListTasks":                {serve: h.ListTasks},
 		"StreamTasks":              {serve: h.StreamTasks},
-		"CreateTask":               {serve: h.CreateTask, bodyLimit: handler.BodyLimitDefault},
-		"BatchCreateTasks":         {serve: h.BatchCreateTasks, bodyLimit: handler.BodyLimitDefault},
-		"GenerateMissingTitles":    {serve: h.GenerateMissingTitles, bodyLimit: handler.BodyLimitDefault},
-		"GenerateMissingOversight": {serve: h.GenerateMissingOversight, bodyLimit: handler.BodyLimitDefault},
+		"CreateTask":               {serve: h.CreateTask},
+		"BatchCreateTasks":         {serve: h.BatchCreateTasks},
+		"GenerateMissingTitles":    {serve: h.GenerateMissingTitles},
+		"GenerateMissingOversight": {serve: h.GenerateMissingOversight},
 		"SearchTasks":              {serve: h.SearchTasks},
-		"ArchiveAllDone":           {serve: h.ArchiveAllDone, bodyLimit: handler.BodyLimitDefault},
+		"ArchiveAllDone":           {serve: h.ArchiveAllDone},
 		"ListSummaries":            {serve: h.ListSummaries},
 		"ListDeletedTasks":         {serve: h.ListDeletedTasks},
 
 		// One task.
-		"UpdateTask": {serve: withID(h.UpdateTask), bodyLimit: handler.BodyLimitDefault},
-		"DeleteTask": {serve: withID(h.DeleteTask), bodyLimit: handler.BodyLimitDefault},
+		"UpdateTask": {serve: withID(h.UpdateTask)},
+		"DeleteTask": {serve: withID(h.DeleteTask)},
 		"GetEvents":  {serve: withID(h.GetEvents)},
 		// Feedback needs a sign-in in cloud mode only. A local run belongs to its
 		// one user, who can create and start tasks without an account and must be
 		// able to answer them.
 		"SubmitFeedback":   {serve: withID(h.SubmitFeedback), bodyLimit: handler.BodyLimitFeedback, principal: cloudMode},
-		"CompleteTask":     {serve: withID(h.CompleteTask), bodyLimit: handler.BodyLimitDefault},
-		"ResumeTask":       {serve: withID(h.ResumeTask), bodyLimit: handler.BodyLimitDefault},
+		"CompleteTask":     {serve: withID(h.CompleteTask)},
+		"ResumeTask":       {serve: withID(h.ResumeTask)},
 		"SyncTask":         {serve: withID(h.SyncTask)},
-		"TestTask":         {serve: withID(h.TestTask), bodyLimit: handler.BodyLimitDefault},
-		"ReviewTask":       {serve: withID(h.ReviewTask), bodyLimit: handler.BodyLimitDefault},
+		"TestTask":         {serve: withID(h.TestTask)},
+		"ReviewTask":       {serve: withID(h.ReviewTask)},
 		"ReviewTranscript": {serve: withID(h.ReviewTranscript)},
 		"TaskTrace":        {serve: withID(h.TaskTrace)},
 
