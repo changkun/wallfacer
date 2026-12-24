@@ -45,3 +45,8 @@ for (const target of [globalThis, globalThis.window].filter(Boolean)) {
     writable: true,
   });
 }
+
+// Node's BroadcastChannel reaches the other test files of a run, and tabs that
+// share a stream elect one of them to hold it. Without it each page is alone;
+// tabLeader.test.ts brings a channel of its own.
+Reflect.deleteProperty(globalThis, 'BroadcastChannel');
