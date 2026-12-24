@@ -1,0 +1,139 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package cli
+
+import (
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"latere.ai/x/pkg/authkit/cli"
+)
+
+// exitArgsVar carries a command line, one argument per line, to the child
+// process that TestCommand_ExitHelper runs it in. The child leaves through
+// os.Exit, so it keeps its files in its working directory, which the parent
+// removes.
+const exitArgsVar = "WALLFACER_TEST_COMMAND"
+
+// TestCommand_ExitHelper runs the command line in exitArgsVar and does nothing
+// in an ordinary run.
+func TestCommand_ExitHelper(t *testing.T) {
+	line := os.Getenv(exitArgsVar)
+	if line == "" {
+		return
+	}
+	args := strings.Split(line, "\n")
+	switch name, rest := args[0], args[1:]; name {
+	case "spec":
+		RunSpec("", rest)
+	case "auth":
+		RunAuth("", rest)
+	case "web":
+		RunWeb(rest, stubVueFS(t))
+	case "run":
+		RunServer("config", rest, stubVueFS(t), testDocsFS())
+	}
+}
+
+// runCommand runs args in a child process with dir as its working directory
+// and returns its exit code and everything it printed.
+func runCommand(t *testing.T, dir string, env []string, args ...string) (int, string) {
+	t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dir, err = filepath.Abs(dir); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(t.Context(), exe, "-test.run=^TestCommand_ExitHelper$", "-test.count=1")
+	cmd.Dir = dir
+	cmd.Env = append(append(os.Environ(), env...), exitArgsVar+"="+strings.Join(args, "\n"))
+	out, err := cmd.CombinedOutput()
+	if cmd.ProcessState == nil {
+		t.Fatalf("start the command: %v", err)
+	}
+	return cmd.ProcessState.ExitCode(), string(out)
+}
+
+// TestCommand_ExitCodes holds the exit code and the reason a command ends
+// with when it cannot do what was asked.
+func TestCommand_ExitCodes(t *testing.T) {
+	dir := t.TempDir()
+	writeSpecFile(t, filepath.Join(dir, "broken", "local", "bad.md"), strings.Replace(validSpec("Bad"), "drafted", "nonsense", 1))
+	writeSpecFile(t, filepath.Join(dir, "unparsed", "local", "bad.md"), "---\ntitle: [\n---\n")
+	writeSpecFile(t, filepath.Join(dir, "specs", "local", "there.md"), validSpec("There"))
+	writeSpecFile(t, filepath.Join(dir, "env"), "WALLFACER_HOST_CLAUDE_BINARY="+filepath.Join(dir, "env")+"\n")
+	writeSpecFile(t, filepath.Join(dir, "config", serverAPIKeyFile, "occupied"), "")
+	occupied, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = occupied.Close() }()
+
+	tests := []struct {
+		name string
+		args []string
+		env  []string
+		code int
+		want string
+	}{
+		{name: "spec alone", args: []string{"spec"}, code: 2, want: "Usage: wallfacer spec"},
+		{name: "unknown spec command", args: []string{"spec", "fold"}, code: 2, want: `unknown subcommand "fold"`},
+		{name: "a spec with an error", args: []string{"spec", "validate", "-specs-dir", "broken"}, code: 1, want: `invalid status "nonsense"`},
+		{name: "a spec that does not parse", args: []string{"spec", "validate", "-specs-dir", "unparsed"}, code: 1, want: "parse specs/local/bad.md"},
+		{name: "a specs root that is a file", args: []string{"spec", "validate", "-specs-dir", "specs/local/there.md"}, code: 2, want: "build tree from"},
+		{name: "new without a path", args: []string{"spec", "new"}, code: 2, want: "Usage: wallfacer spec new"},
+		{name: "new over a file", args: []string{"spec", "new", "specs/local/there.md"}, code: 1, want: "already exists"},
+		{name: "new with a bad status", args: []string{"spec", "new", "-status", "nonsense", "specs/local/x.md"}, code: 2, want: "nonsense"},
+		{name: "auth alone", args: []string{"auth"}, code: 2, want: "wallfacer auth login"},
+		{name: "unknown auth command", args: []string{"auth", "fold"}, code: 2, want: `unknown command "fold"`},
+		{name: "login without a client", args: []string{"auth", "login", "-no-browser", "-client-id="}, code: 1, want: "wallfacer auth login: oidc: missing AuthURL or ClientID"},
+		{name: "web on a taken address", args: []string{"web", "-addr", occupied.Addr().String()}, env: []string{"WALLFACERD_ADDR=", "WALLFACER_DATABASE_URL=", "AUTH_CLIENT_ID="}, code: 1, want: "server error"},
+		{name: "run with a key it cannot keep", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "env")}, env: []string{"WALLFACER_CLOUD=", "WALLFACER_SERVER_API_KEY="}, code: 1, want: "fatal: server api key: persist server api key"},
+		{name: "run without the claude CLI", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "none")}, code: 1, want: "claude binary not found"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			code, out := runCommand(t, dir, tt.env, tt.args...)
+			if code != tt.code || !strings.Contains(out, tt.want) {
+				t.Errorf("exit code %d, want %d with %q; output:\n%s", code, tt.code, tt.want, out)
+			}
+		})
+	}
+}
+
+// TestCommand_AuthExitsOnAnUnreadableSignIn holds that a damaged token file is
+// an error to whoami and that logout reports a token it cannot remove.
+func TestCommand_AuthExitsOnAnUnreadableSignIn(t *testing.T) {
+	path, err := cli.DefaultFileTokenStorePath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(path) })
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := runCommand(t, t.TempDir(), nil, "auth", "whoami"); code != 1 || !strings.Contains(out, "wallfacer auth whoami:") || !strings.Contains(out, "parse token") {
+		t.Errorf("whoami: exit code %d, want 1 and the parse error; output:\n%s", code, out)
+	}
+
+	// A directory with something in it stands where the file should be.
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(path, "kept"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := runCommand(t, t.TempDir(), nil, "auth", "logout"); code != 1 || !strings.Contains(out, "wallfacer auth logout:") || strings.Contains(out, "Signed out") {
+		t.Errorf("logout: exit code %d, want 1 and no success; output:\n%s", code, out)
+	}
+}
