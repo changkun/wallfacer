@@ -51,6 +51,18 @@ committed: the commit log already holds that.
 
 ### Fixed
 
+- A task on several repositories is merged into all of them or into none.
+  When one repository refused the commit, could not be staged or had lost its
+  worktree, the task was marked done, and that repository's worktree was
+  deleted with its uncommitted work. The task now fails, the error names the
+  repository and git's answer, nothing is merged, and every worktree and
+  branch is kept, so the task can be committed again. If the last step, moving
+  the main branch, fails in one repository after another has already received
+  the work, the error says which ones have it.
+
+- A `CLAUDE.md` or `AGENTS.md` that a task creates is committed. Until now it
+  was deleted before the commit.
+
 - A spec is marked complete when its task is done in every workspace. It
   happened only in the workspace Wallfacer started on, and only while that
   workspace was the one shown; started without a workspace, no spec was ever

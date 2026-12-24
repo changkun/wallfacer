@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -63,9 +65,9 @@ func (r *Runner) Commit(taskID uuid.UUID, sessionID string) error {
 	return r.commit(ctx, taskID, sessionID, task.Turns, task.WorktreePaths, task.BranchName)
 }
 
-// commit runs Phase 1 (host-side commit in worktree), Phase 2 (host-side
-// rebase+merge), Phase 3 (worktree cleanup).
-// Returns an error if the rebase/merge phase fails.
+// commit commits a task's work in every worktree, brings each branch into its
+// repository, and removes the worktrees. The rule for several repositories is
+// in the package documentation.
 func (r *Runner) commit(
 	ctx context.Context,
 	taskID uuid.UUID,
@@ -95,7 +97,7 @@ func (r *Runner) commit(
 	}
 	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "commit", Label: "stage"})
 
-	_, stageErr := r.hostStageAndCommit(ctx, taskID, worktreePaths, taskPrompt)
+	stageErr := r.hostStageAndCommit(ctx, taskID, worktreePaths, taskPrompt)
 	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanEnd, store.SpanData{Phase: "commit", Label: "stage"})
 
 	if stageErr != nil {
@@ -124,10 +126,14 @@ func (r *Runner) commit(
 	})
 	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "commit", Label: "rebase_merge"})
 
-	commitHashes, baseHashes, snapshotDiffs, mergeErr := r.rebaseAndMerge(ctx, taskID, worktreePaths, branchName, sessionID)
+	landed, mergeErr := r.rebaseAndMerge(ctx, taskID, worktreePaths, branchName, sessionID)
+	r.saveLanding(bgCtx, taskID, landed)
 	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanEnd, store.SpanData{Phase: "commit", Label: "rebase_merge"})
 
 	if mergeErr != nil {
+		if repos := landed.merged(); len(repos) > 0 {
+			mergeErr = fmt.Errorf("%w\nalready merged: %s", mergeErr, strings.Join(repos, ", "))
+		}
 		logger.Runner.Error("rebase/merge failed", "task", taskID, "error", mergeErr)
 		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]string{
 
@@ -136,29 +142,14 @@ func (r *Runner) commit(
 		return fmt.Errorf("rebase/merge: %w", mergeErr)
 	}
 
-	// Phase 3: persist commit hashes and clean up worktrees.
+	// Phase 3: every repository holds the work, so the worktrees can go.
 	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
 
 		"result": "Phase 3/3: Cleaning up...",
 	})
-	if len(commitHashes) > 0 {
-		if err := r.taskStore(taskID).UpdateTaskCommitHashes(bgCtx, taskID, commitHashes); err != nil {
-			logger.Runner.Warn("save commit hashes", "task", taskID, "error", err)
-		}
-	}
-	if len(baseHashes) > 0 {
-		if err := r.taskStore(taskID).UpdateTaskBaseCommitHashes(bgCtx, taskID, baseHashes); err != nil {
-			logger.Runner.Warn("save base commit hashes", "task", taskID, "error", err)
-		}
-	}
-	if len(snapshotDiffs) > 0 {
-		if err := r.taskStore(taskID).UpdateTaskSnapshotDiffs(bgCtx, taskID, snapshotDiffs); err != nil {
-			logger.Runner.Warn("save snapshot diffs", "task", taskID, "error", err)
-		}
-	}
 	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "commit", Label: "cleanup"})
 
-	r.cleanupWorktrees(taskID, worktreePaths, branchName)
+	r.CleanupWorktrees(taskID, worktreePaths, branchName)
 	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanEnd, store.SpanData{Phase: "commit", Label: "cleanup"})
 
 	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
@@ -257,141 +248,136 @@ func (r *Runner) MaybeAutoPushWorkspace(ctx context.Context, ws string) {
 	}
 }
 
-// hostStageAndCommit stages and commits all uncommitted changes in each
-// worktree directly on the host. Returns true if any new commits were created.
-// Returns an error if changes were present but could not be staged or committed.
-// ctx is the task timeout context: all git subprocesses are tied to it so that
-// a task timeout or server shutdown interrupts them promptly.
-func (r *Runner) hostStageAndCommit(ctx context.Context, taskID uuid.UUID, worktreePaths map[string]string, prompt string) (bool, error) {
+// stagedChange is a worktree whose changes are staged and wait for a commit.
+type stagedChange struct {
+	repo      string
+	worktree  string
+	diffStat  string
+	recentLog string
+}
+
+// hostStageAndCommit commits the uncommitted changes of every worktree under
+// one message. A repository that is missing, cannot be read or refuses a step
+// is an error that names it with git's answer. Nothing is committed anywhere
+// before every worktree is checked and staged, and the message exists.
+//
+// ctx bounds every git command, so a timeout or a shutdown stops them.
+func (r *Runner) hostStageAndCommit(ctx context.Context, taskID uuid.UUID, worktreePaths map[string]string, prompt string) error {
 	if len(worktreePaths) == 0 {
-		return false, fmt.Errorf("no worktrees to commit")
+		return errors.New("no worktrees to commit")
+	}
+	repos := slices.Sorted(maps.Keys(worktreePaths))
+
+	var errs []error
+	for _, repo := range repos {
+		errs = append(errs, checkWorktree(repo, worktreePaths[repo]))
+	}
+	if err := errors.Join(errs...); err != nil {
+		return err
 	}
 
-	// First pass: stage all changes and collect diff stats for each worktree
-	// that has pending changes.
-	type pendingCommit struct {
-		repoPath     string
-		worktreePath string
-		diffStat     string
-		recentLog    string
-	}
-	var pending []pendingCommit
-	var errs []string
-
-	var missing []string
-	for repoPath, worktreePath := range worktreePaths {
-		if _, err := os.Stat(worktreePath); err != nil {
-			logger.Runner.Warn("host commit: worktree missing, skipping", "repo", repoPath, "path", worktreePath)
-			missing = append(missing, repoPath)
-			continue
-		}
-		if !gitutil.IsGitRepo(worktreePath) {
-			logger.Runner.Warn("host commit: worktree is not a valid git repo, skipping", "repo", repoPath, "path", worktreePath)
-			missing = append(missing, repoPath)
-			continue
-		}
-		// Clean up instructions files injected by the container mount.
-		// The workspace CLAUDE.md / AGENTS.md is bind-mounted into the
-		// worktree for the agent to read, but it must not be committed.
-		// Remove the file if it is not already tracked by git (i.e. the
-		// original repo didn't have one). If the repo does track it, leave
-		// it alone so legitimate edits are preserved.
-		for _, instrFile := range []string{prompts.ClaudeInstructionsFilename, prompts.CodexInstructionsFilename} {
-			p := filepath.Join(worktreePath, instrFile)
-			if _, err := os.Stat(p); err != nil {
-				continue // file doesn't exist
-			}
-			// git ls-files exits 0 with output if the file is tracked.
-			out, err := cmdexec.Git(worktreePath, "ls-files", instrFile).WithContext(ctx).Output()
-			if err != nil || strings.TrimSpace(out) == "" {
-				_ = os.Remove(p) // untracked — remove before staging
-			}
-		}
-
-		if out, err := cmdexec.Git(worktreePath, "add", "-A").WithContext(ctx).Combined(); err != nil {
-			if ctx.Err() != nil {
-				return false, fmt.Errorf("context canceled during git add: %w", ctx.Err())
-			}
-			logger.Runner.Warn("host commit: git add -A", "repo", repoPath, "worktree", worktreePath, "error", err, "output", out)
-			errs = append(errs, fmt.Sprintf("git add in %s (worktree %s): %v: %s", repoPath, worktreePath, err, out))
-			continue
-		}
-
-		hasChanges, _ := gitutil.HasChanges(ctx, worktreePath)
-		if !hasChanges {
-			logger.Runner.Info("host commit: nothing to commit", "repo", repoPath)
-			continue
-		}
-
-		statOut, _ := cmdexec.Git(worktreePath, "diff", "--cached", "--stat").WithContext(ctx).Output()
-		logOut, _ := cmdexec.Git(worktreePath, "log", "--format=%s", "-5").WithContext(ctx).Output()
-		pending = append(pending, pendingCommit{repoPath, worktreePath, statOut, logOut})
-	}
-
-	if len(pending) == 0 {
-		if len(errs) > 0 {
-			return false, fmt.Errorf("staging failed: %s", strings.Join(errs, "; "))
-		}
-		if len(missing) > 0 && len(missing) == len(worktreePaths) {
-			return false, fmt.Errorf("all worktrees missing: %s", strings.Join(missing, ", "))
-		}
-		return false, nil
-	}
-
-	// Build combined diff stat and git log context across all worktrees, then
-	// generate a descriptive commit message via a lightweight Claude container.
-	var allStats strings.Builder
-	var allLogs strings.Builder
-	for _, p := range pending {
-		if len(pending) > 1 {
-			allStats.WriteString("Repository: " + p.repoPath + "\n")
-			allLogs.WriteString("Repository: " + p.repoPath + "\n")
-		}
-		allStats.WriteString(p.diffStat + "\n")
-		if p.recentLog != "" {
-			allLogs.WriteString(p.recentLog + "\n")
+	var staged []stagedChange
+	for _, repo := range repos {
+		change, err := stageWorktree(ctx, repo, worktreePaths[repo])
+		if err != nil {
+			errs = append(errs, err)
+		} else if change != nil {
+			staged = append(staged, *change)
 		}
 	}
-	msg, err := r.generateCommitMessage(ctx, taskID, prompt, allStats.String(), allLogs.String())
+	if err := errors.Join(errs...); err != nil {
+		return fmt.Errorf("staging failed: %w", err)
+	}
+	if len(staged) == 0 {
+		return nil
+	}
+
+	stats, logs := describeChanges(staged)
+	msg, err := r.generateCommitMessage(ctx, taskID, prompt, stats, logs)
 	if err != nil {
-		// Do not fabricate a commit message. Surface the failure (already wrapped
-		// with ErrCommitMessageGeneration) so the caller returns the task to
-		// waiting for human review rather than merging a placeholder commit into
-		// the default branch and possibly auto-pushing it.
-		logger.Runner.Warn("commit message generation failed, returning task to waiting", "task", taskID, "error", err)
-		return false, err
+		return err
 	}
-
-	// Persist the commit message so it can be displayed in the UI.
+	// The message is shown beside the commit, which carries it anyway.
 	if saveErr := r.taskStore(taskID).UpdateTaskCommitMessage(context.WithoutCancel(ctx), taskID, msg); saveErr != nil {
 		logger.Runner.Warn("save commit message", "task", taskID, "error", saveErr)
 	}
 
-	// Second pass: commit each worktree with the generated message.
-	// Use global git identity (via -c overrides) to prevent sandbox-set
-	// local configs from overriding the host user's author information.
-	gitConfigOverrides := gitutil.GlobalIdentityOverrides(ctx)
-
-	committed := false
-	for _, p := range pending {
-		args := append([]string{"-C", p.worktreePath}, gitConfigOverrides...)
-		args = append(args, "commit", "-m", msg)
+	// An agent may have set another identity in the worktree's own config.
+	identity := gitutil.GlobalIdentityOverrides(ctx)
+	for _, c := range staged {
+		args := append(append([]string{"-C", c.worktree}, identity...), "commit", "-m", msg)
 		if out, err := cmdexec.New("git", args...).WithContext(ctx).Combined(); err != nil {
-			if ctx.Err() != nil {
-				return false, fmt.Errorf("context canceled during git commit: %w", ctx.Err())
-			}
-			logger.Runner.Warn("host commit: git commit", "repo", p.repoPath, "error", err, "output", out)
-			errs = append(errs, fmt.Sprintf("git commit in %s: %v", p.repoPath, err))
-			continue
+			errs = append(errs, gitFailure("git commit", c.repo, err, out))
 		}
-		committed = true
-		logger.Runner.Info("host commit: committed changes", "repo", p.repoPath)
 	}
+	if err := errors.Join(errs...); err != nil {
+		return fmt.Errorf("commit failed: %w", err)
+	}
+	return nil
+}
 
-	if !committed && len(errs) > 0 {
-		return false, fmt.Errorf("commit failed: %s", strings.Join(errs, "; "))
+// checkWorktree reports a worktree that is not there, or that is no checkout
+// of its own. Git answers for the nearest repository above a folder, so a
+// folder that lost its link must not be taken for one.
+func checkWorktree(repo, worktree string) error {
+	if _, err := os.Stat(worktree); err != nil {
+		return fmt.Errorf("the worktree of %s is missing: %w", repo, err)
 	}
-	return committed, nil
+	if !isWorktreeRoot(worktree) {
+		return fmt.Errorf("the worktree of %s is no longer linked to its repository: %s", repo, worktree)
+	}
+	return nil
+}
+
+// isWorktreeRoot reports whether dir is the top folder of a git checkout.
+func isWorktreeRoot(dir string) bool {
+	up, err := cmdexec.Git(dir, "rev-parse", "--show-cdup").Output()
+	return err == nil && up == ""
+}
+
+// stageWorktree stages everything in worktree. It returns nil when there is
+// nothing to commit.
+func stageWorktree(ctx context.Context, repo, worktree string) (*stagedChange, error) {
+	if out, err := cmdexec.Git(worktree, "add", "-A").WithContext(ctx).Combined(); err != nil {
+		return nil, gitFailure("git add", repo, err, out)
+	}
+	changed, err := gitutil.HasChanges(ctx, worktree)
+	if err != nil {
+		return nil, gitFailure("git status", repo, err, "")
+	}
+	if !changed {
+		return nil, nil
+	}
+	c := &stagedChange{repo: repo, worktree: worktree}
+	// Both only describe the change to the agent that writes the message.
+	c.diffStat, _ = cmdexec.Git(worktree, "diff", "--cached", "--stat").WithContext(ctx).Output()
+	c.recentLog, _ = cmdexec.Git(worktree, "log", "--format=%s", "-5").WithContext(ctx).Output()
+	return c, nil
+}
+
+// describeChanges joins the diff stats and the recent subjects of all changes,
+// each under its repository when there are several.
+func describeChanges(changes []stagedChange) (stats, logs string) {
+	var s, l strings.Builder
+	for _, c := range changes {
+		if len(changes) > 1 {
+			s.WriteString("Repository: " + c.repo + "\n")
+			l.WriteString("Repository: " + c.repo + "\n")
+		}
+		s.WriteString(c.diffStat + "\n")
+		if c.recentLog != "" {
+			l.WriteString(c.recentLog + "\n")
+		}
+	}
+	return s.String(), l.String()
+}
+
+// gitFailure is a git command that failed in a repository, with its output.
+func gitFailure(command, repo string, err error, output string) error {
+	if output = strings.TrimSpace(output); output != "" {
+		return fmt.Errorf("%s in %s: %w: %s", command, repo, err, output)
+	}
+	return fmt.Errorf("%s in %s: %w", command, repo, err)
 }
 
 // runCommitContainer launches one commit-message agent container and
@@ -634,124 +620,106 @@ func (r *Runner) generateCommitMessage(ctx context.Context, taskID uuid.UUID, pr
 	return msg, nil
 }
 
-// rebaseAndMerge performs the host-side git pipeline for all worktrees:
-// rebase onto default branch (with conflict-resolution retries), ff-merge, collect hashes.
-// Returns (commitHashes, baseHashes, error).
+// landing is what the merge phase of a commit brought into the repositories,
+// by repository path.
+type landing struct {
+	hashes map[string]string // the commit main, or the folder's copy, ended on
+	bases  map[string]string // the commit main was on before
+	diffs  map[string]string // the change to a folder that is no repository
+}
+
+// merged lists the repositories that received the work.
+func (l landing) merged() []string { return slices.Sorted(maps.Keys(l.hashes)) }
+
+// readyBranch is a task branch that sits on top of main, or a folder's copy.
+type readyBranch struct {
+	repo     string
+	worktree string
+	main     string // empty for a folder that is no repository
+	base     string
+	ahead    bool
+}
+
+// rebaseAndMerge rebases the task branch in every repository, and moves the
+// main branches only when all of them are ready. It returns what landed, also
+// when a later repository failed.
 func (r *Runner) rebaseAndMerge(
 	ctx context.Context,
 	taskID uuid.UUID,
 	worktreePaths map[string]string,
 	branchName string,
 	sessionID string,
-) (commitHashes, baseHashes, snapshotDiffs map[string]string, err error) {
-	// The event record outlives ctx's deadline; see commit.
-	bgCtx := context.WithoutCancel(ctx)
-	commitHashes = make(map[string]string)
-	baseHashes = make(map[string]string)
-	snapshotDiffs = make(map[string]string)
+) (landing, error) {
+	l := landing{hashes: map[string]string{}, bases: map[string]string{}, diffs: map[string]string{}}
+	repos := slices.Sorted(maps.Keys(worktreePaths))
 
-	var missing int
-	for repoPath, worktreePath := range worktreePaths {
-		if _, err := os.Stat(worktreePath); err != nil {
-			logger.Runner.Warn("rebase+merge: worktree missing, skipping", "task", taskID, "repo", repoPath, "path", worktreePath)
-			missing++
-			continue
-		}
-		logger.Runner.Info("rebase+merge", "task", taskID, "repo", repoPath)
-
-		// Serialize rebase+merge per repo so concurrent tasks on the same
-		// repo don't race (the second task sees the first task's merge
-		// before rebasing). Tasks on different repos remain fully concurrent.
-		mu := r.repoLock(repoPath)
+	// Another task must not move a main branch between the rebase onto it and
+	// the merge into it. The sorted order keeps two tasks that share several
+	// repositories from waiting for each other.
+	for _, repo := range repos {
+		mu := r.repoLock(repo)
 		mu.Lock()
+		defer mu.Unlock()
+	}
 
-		err := r.rebaseAndMergeOne(ctx, taskID, repoPath, worktreePath, branchName, sessionID, bgCtx, commitHashes, baseHashes, snapshotDiffs)
-		mu.Unlock()
+	var ready []readyBranch
+	for _, repo := range repos {
+		logger.Runner.Info("rebase", "task", taskID, "repo", repo)
+		if err := checkWorktree(repo, worktreePaths[repo]); err != nil {
+			return l, err
+		}
+		b, err := r.prepareBranch(ctx, taskID, repo, worktreePaths[repo], sessionID)
 		if err != nil {
-			return commitHashes, baseHashes, snapshotDiffs, err
+			return l, err
+		}
+		ready = append(ready, b)
+	}
+	for _, b := range ready {
+		logger.Runner.Info("merge", "task", taskID, "repo", b.repo)
+		if err := r.landBranch(ctx, taskID, b, branchName, l); err != nil {
+			return l, err
 		}
 	}
-
-	if missing > 0 && missing == len(worktreePaths) {
-		return commitHashes, baseHashes, snapshotDiffs, fmt.Errorf("all worktrees missing, nothing to rebase/merge")
-	}
-
-	return commitHashes, baseHashes, snapshotDiffs, nil
+	return l, nil
 }
 
-// rebaseAndMergeOne handles the rebase+merge pipeline for a single repo/worktree pair.
-// Extracted so the caller can hold/release the per-repo lock cleanly.
-func (r *Runner) rebaseAndMergeOne(
-	ctx context.Context,
-	taskID uuid.UUID,
-	repoPath, worktreePath, branchName, sessionID string,
-	bgCtx context.Context, //nolint:revive // bgCtx is a separate long-lived context, not a replacement for ctx
-	commitHashes, baseHashes, snapshotDiffs map[string]string,
-) error {
-	if !gitutil.IsGitRepo(repoPath) || !gitutil.HasCommits(repoPath) {
-		// Non-git workspace or empty git repo (no commits): the worktree was
-		// set up as a snapshot — copy changes back to the original directory.
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-			"result": fmt.Sprintf("Extracting changes from sandbox to %s...", filepath.Base(repoPath)),
-		})
-
-		// Capture the diff before extraction so we can show it in the UI.
-		// The snapshot has an initial commit + agent changes committed on top.
-		if diff := gitutil.SnapshotDiff(ctx, worktreePath); diff != "" {
-			snapshotDiffs[repoPath] = diff
-		}
-
-		if err := extractSnapshotToWorkspace(worktreePath, repoPath); err != nil {
-			return fmt.Errorf("extract snapshot for %s: %w", repoPath, err)
-		}
-		if hash, err := gitutil.GetCommitHash(worktreePath); err == nil {
-			commitHashes[repoPath] = hash
-		}
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-			"result": fmt.Sprintf("Changes extracted to %s.", filepath.Base(repoPath)),
-		})
-		return nil
+// prepareBranch rebases the task branch of one repository onto its main
+// branch, with the help of an agent when there are conflicts.
+func (r *Runner) prepareBranch(ctx context.Context, taskID uuid.UUID, repo, worktree, sessionID string) (readyBranch, error) {
+	b := readyBranch{repo: repo, worktree: worktree}
+	if !gitutil.IsGitRepo(repo) || !gitutil.HasCommits(repo) {
+		return b, nil
 	}
-
-	defBranch, err := gitutil.DefaultBranch(repoPath)
-	if err != nil {
-		return fmt.Errorf("defaultBranch for %s: %w", repoPath, err)
+	var err error
+	if b.main, err = gitutil.DefaultBranch(repo); err != nil {
+		return b, fmt.Errorf("defaultBranch for %s: %w", repo, err)
 	}
-
-	// Always capture defBranch HEAD for diff reconstruction, even if there
-	// are no commits to merge. This ensures TaskDiff can show "genuinely no
-	// changes" rather than failing silently when the early return fires.
-	if base, err := gitutil.GetCommitHashForRef(repoPath, defBranch); err == nil {
-		baseHashes[repoPath] = base
+	if b.base, err = gitutil.GetCommitHashForRef(repo, b.main); err != nil {
+		return b, fmt.Errorf("read %s of %s: %w", b.main, repo, err)
 	}
-
-	// Skip if there are no commits to merge.
-	ahead, err := gitutil.HasCommitsAheadOf(worktreePath, defBranch)
-	if err != nil {
-		logger.Runner.Warn("rev-list check", "task", taskID, "repo", repoPath, "error", err)
+	if b.ahead, err = gitutil.HasCommitsAheadOf(worktree, b.main); err != nil {
+		return b, fmt.Errorf("compare the task branch with %s in %s: %w", b.main, repo, err)
 	}
-	if !ahead {
-		logger.Runner.Info("no commits to merge, skipping", "task", taskID, "repo", repoPath)
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-			"result": fmt.Sprintf("Skipping %s — no new commits to merge.", repoPath),
-		})
-		return nil
+	if !b.ahead {
+		return b, nil
 	}
+	return b, r.rebaseWithResolver(ctx, taskID, repo, worktree, sessionID, b.main)
+}
 
-	// Rebase with conflict-resolution retry loop.
-	var rebaseErr error
-	for attempt := 1; attempt <= constants.MaxRebaseRetries; attempt++ {
+// rebaseWithResolver rebases the worktree's branch onto main. A conflict goes
+// to an agent, and the rebase is tried again on what it left.
+func (r *Runner) rebaseWithResolver(ctx context.Context, taskID uuid.UUID, repoPath, worktreePath, sessionID, defBranch string) error {
+	// The event record outlives ctx's deadline; see commit.
+	bgCtx := context.WithoutCancel(ctx)
+	for attempt := 1; ; attempt++ {
 		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
 
 			"result": fmt.Sprintf("Rebasing %s onto %s (attempt %d/%d)...", repoPath, defBranch, attempt, constants.MaxRebaseRetries),
 		})
 
-		rebaseErr = gitutil.RebaseOntoDefault(repoPath, worktreePath)
+		rebaseErr := gitutil.RebaseOntoDefault(repoPath, worktreePath)
 		if rebaseErr == nil {
-			break
+			return nil
 		}
 
 		// Emit a structured event with conflicted file paths for observability.
@@ -785,30 +753,95 @@ func (r *Runner) rebaseAndMergeOne(
 		})
 
 		if resolveErr := r.resolveConflicts(ctx, taskID, repoPath, worktreePath, sessionID, defBranch, ConflictResolverTriggerCommit, attempt, constants.MaxRebaseRetries); resolveErr != nil {
-			return fmt.Errorf("conflict resolution failed: %w", resolveErr)
+			return fmt.Errorf("conflict resolution failed in %s: %w", repoPath, resolveErr)
 		}
 	}
+}
 
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-		"result": fmt.Sprintf("Fast-forward merging %s into %s...", branchName, defBranch),
-	})
-	if err := gitutil.FFMerge(repoPath, branchName); err != nil {
-		return fmt.Errorf("ff-merge %s: %w", repoPath, err)
+// landBranch moves main in one repository to the task branch, or copies the
+// work back into a folder that is no repository, and adds the result to l.
+func (r *Runner) landBranch(ctx context.Context, taskID uuid.UUID, b readyBranch, branchName string, l landing) error {
+	record := func(text string) {
+		_ = r.taskStore(taskID).InsertEvent(context.WithoutCancel(ctx), taskID, store.EventTypeSystem, map[string]string{"result": text})
+	}
+	if b.main == "" {
+		record(fmt.Sprintf("Extracting changes from sandbox to %s...", filepath.Base(b.repo)))
+		// The copy is still a repository; its diff is gone with it later.
+		if diff := gitutil.SnapshotDiff(ctx, b.worktree); diff != "" {
+			l.diffs[b.repo] = diff
+		}
+		if err := extractSnapshotToWorkspace(b.worktree, b.repo); err != nil {
+			return fmt.Errorf("extract snapshot for %s: %w", b.repo, err)
+		}
+		hash, err := gitutil.GetCommitHash(b.worktree)
+		if err != nil {
+			return fmt.Errorf("read the commit of %s: %w", b.worktree, err)
+		}
+		l.hashes[b.repo] = hash
+		record(fmt.Sprintf("Changes extracted to %s.", filepath.Base(b.repo)))
+		return nil
 	}
 
-	hash, err := gitutil.GetCommitHash(repoPath)
+	// The base alone tells the diff view that there was nothing to merge.
+	l.bases[b.repo] = b.base
+	if !b.ahead {
+		record(fmt.Sprintf("Skipping %s — no new commits to merge.", b.repo))
+		return nil
+	}
+	record(fmt.Sprintf("Fast-forward merging %s into %s...", branchName, b.main))
+	if err := gitutil.FFMerge(b.repo, branchName); err != nil {
+		delete(l.bases, b.repo)
+		return fmt.Errorf("ff-merge %s: %w", b.repo, err)
+	}
+	hash, err := gitutil.GetCommitHashForRef(b.repo, b.main)
 	if err != nil {
-		logger.Runner.Warn("get commit hash", "task", taskID, "repo", repoPath, "error", err)
-	} else {
-		commitHashes[repoPath] = hash
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
-
-			"result": fmt.Sprintf("Merged %s — commit %s", repoPath, hash[:8]),
-		})
+		return fmt.Errorf("read %s of %s after the merge: %w", b.main, b.repo, err)
 	}
-
+	l.hashes[b.repo] = hash
+	record(fmt.Sprintf("Merged %s — commit %s", b.repo, hash[:8]))
 	return nil
+}
+
+// saveLanding stores what landed beside what an earlier attempt at the same
+// commit landed. The work itself is in the repositories by now, so a store
+// that refuses costs the diff view and nothing else.
+func (r *Runner) saveLanding(ctx context.Context, taskID uuid.UUID, l landing) {
+	s := r.taskStore(taskID)
+	task, err := s.GetTask(ctx, taskID)
+	if err != nil {
+		logger.Runner.Warn("save commit hashes", "task", taskID, "error", err)
+		return
+	}
+	bases := maps.Clone(l.bases)
+	for repo := range l.bases {
+		// Nothing was left to merge here; what the earlier attempt merged
+		// starts at the base it stored.
+		if l.hashes[repo] == "" && task.CommitHashes[repo] != "" {
+			delete(bases, repo)
+		}
+	}
+	for _, save := range []struct {
+		what    string
+		stored  map[string]string
+		landed  map[string]string
+		persist func(context.Context, uuid.UUID, map[string]string) error
+	}{
+		{"commit hashes", task.CommitHashes, l.hashes, s.UpdateTaskCommitHashes},
+		{"base commit hashes", task.BaseCommitHashes, bases, s.UpdateTaskBaseCommitHashes},
+		{"snapshot diffs", task.SnapshotDiffs, l.diffs, s.UpdateTaskSnapshotDiffs},
+	} {
+		if len(save.landed) == 0 {
+			continue
+		}
+		merged := maps.Clone(save.stored)
+		if merged == nil {
+			merged = map[string]string{}
+		}
+		maps.Copy(merged, save.landed)
+		if err := save.persist(ctx, taskID, merged); err != nil {
+			logger.Runner.Warn("save "+save.what, "task", taskID, "error", err)
+		}
+	}
 }
 
 // isConflictError reports whether err wraps ErrConflict.

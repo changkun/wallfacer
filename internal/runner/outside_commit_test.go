@@ -154,21 +154,24 @@ func TestEdge_CommitKeepsTheWorkOnFailure(t *testing.T) {
 	}
 }
 
-// TestEdge_CommitWithoutAWorktree checks that a task whose worktree is gone, or
-// that never had one, cannot be committed.
+// TestEdge_CommitWithoutAWorktree checks that a task without a worktree, and
+// one whose server is stopping, is an error and no commit.
 func TestEdge_CommitWithoutAWorktree(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, nil, nil)
+	repo := newRepo(t)
+	b := newBench(t, []string{repo}, nil)
 	task := b.addTask(store.TaskStatusCommitting, store.TaskCreateOptions{})
 	if err := b.Commit(task.ID, ""); err == nil || !strings.Contains(err.Error(), "no worktrees") {
 		t.Errorf("without a worktree: err = %v", err)
 	}
-	gone := map[string]string{"repo": filepath.Join(t.TempDir(), "gone")}
-	if err := b.store.UpdateTaskWorktrees(context.Background(), task.ID, gone, "task/x"); err != nil {
-		t.Fatal(err)
+	task, wt := b.addWorktreeTask(store.TaskStatusCommitting)
+	writeFile(t, filepath.Join(wt, "work.txt"), "edit")
+	b.Shutdown()
+	if err := b.Commit(task.ID, ""); err == nil || !strings.Contains(err.Error(), context.Canceled.Error()) {
+		t.Errorf("after the shutdown: err = %v", err)
 	}
-	if err := b.Commit(task.ID, ""); err == nil || !strings.Contains(err.Error(), "all worktrees missing") {
-		t.Errorf("missing worktree: err = %v", err)
+	if git(t, wt, "status", "--porcelain") == "" || len(b.launches()) != 0 {
+		t.Error("the stopped commit went on")
 	}
 }
 
@@ -269,5 +272,99 @@ func TestEdge_SyncHandsAConflictToTheAgent(t *testing.T) {
 	}
 	if got := readFile(filepath.Join(wt, "README.md")); got != "task side\n" || git(t, wt, "branch", "--show-current") != task.BranchName {
 		t.Errorf("README.md = %q on %q", got, git(t, wt, "branch", "--show-current"))
+	}
+}
+
+// TestEdge_CommitOfSeveralRepositoriesIsAllOrNothing checks a task on two
+// repositories of which one cannot go through. Neither is merged, both keep
+// their worktree, their branch and the work on it, and the error and an event
+// name the repository. The same commit goes through once the cause is gone.
+func TestEdge_CommitOfSeveralRepositoriesIsAllOrNothing(t *testing.T) {
+	t.Parallel()
+	index := func(t *testing.T, dir string) string {
+		return filepath.Join(git(t, dir, "rev-parse", "--absolute-git-dir"), "index.lock")
+	}
+	for _, tc := range []struct {
+		name          string
+		breakIt, mend func(t *testing.T, repo, wt string)
+		says          string
+	}{
+		{"commit refused", func(t *testing.T, _, wt string) { refuseCommits(t, wt) },
+			func(t *testing.T, _, wt string) { git(t, wt, "config", "commit.gpgsign", "false") }, "no-such-program"},
+		{"not staged", func(t *testing.T, _, wt string) { lockIndex(t, wt) },
+			func(t *testing.T, _, wt string) { remove(t, index(t, wt)) }, "index.lock"},
+		{"worktree gone", func(t *testing.T, _, wt string) { move(t, wt, wt+".away") },
+			func(t *testing.T, _, wt string) { move(t, wt+".away", wt) }, "missing"},
+		{"link to the repository gone", func(t *testing.T, _, wt string) { move(t, filepath.Join(wt, ".git"), wt+".link") },
+			func(t *testing.T, _, wt string) { move(t, wt+".link", filepath.Join(wt, ".git")) }, "no longer linked"},
+		{"main cannot move", func(t *testing.T, repo, _ string) { lockIndex(t, repo) },
+			func(t *testing.T, repo, _ string) { remove(t, index(t, repo)) }, "index.lock"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			good, bad := newRepo(t), newRepo(t)
+			b := newBench(t, []string{good, bad}, []rule{{Match: commitPrompt, Replies: []reply{says("add work"), says("add work")}}})
+			task, _ := b.addWorktreeTask(store.TaskStatusCommitting)
+			for _, wt := range task.WorktreePaths {
+				writeFile(t, filepath.Join(wt, "work.txt"), "edit")
+			}
+			tc.breakIt(t, bad, task.WorktreePaths[bad])
+
+			err := b.Commit(task.ID, "")
+			if err == nil || !strings.Contains(err.Error(), bad) || !strings.Contains(err.Error(), tc.says) {
+				t.Errorf("err = %v, want %s and %q", err, bad, tc.says)
+			}
+			if got := b.events(task, store.EventTypeError); !strings.Contains(got, filepath.Base(bad)) || !strings.Contains(got, tc.says) {
+				t.Errorf("error events = %s, want the repository and %q", got, tc.says)
+			}
+			if got := b.events(task, store.EventTypeSystem); strings.Contains(got, "Commit pipeline completed") {
+				t.Errorf("a success is on record: %s", got)
+			}
+			if !exists(filepath.Join(task.WorktreePaths[good], "work.txt")) {
+				t.Error("the worktree of the other repository is gone")
+			}
+			for _, repo := range []string{good, bad} {
+				if git(t, repo, "branch", "--list", task.BranchName) == "" {
+					t.Errorf("the branch in %s is gone", repo)
+				}
+			}
+			if tc.name != "main cannot move" && exists(filepath.Join(good, "work.txt")) {
+				t.Error("the other repository was merged alone")
+			}
+
+			tc.mend(t, bad, task.WorktreePaths[bad])
+			if err := b.Commit(task.ID, ""); err != nil {
+				t.Fatalf("second commit: %v", err)
+			}
+			got := b.task(task)
+			for _, repo := range []string{good, bad} {
+				if readFile(filepath.Join(repo, "work.txt")) != "edit" {
+					t.Errorf("%s does not hold the work", repo)
+				}
+				if head := git(t, repo, "rev-parse", "main"); got.CommitHashes[repo] != head || got.BaseCommitHashes[repo] == head {
+					t.Errorf("stored hashes of %s: %s on %s, main is at %s", repo, got.CommitHashes[repo], got.BaseCommitHashes[repo], head)
+				}
+			}
+		})
+	}
+}
+
+// TestEdge_CommitKeepsInstructionFiles checks that a CLAUDE.md or AGENTS.md the
+// task wrote is committed like any other file.
+func TestEdge_CommitKeepsInstructionFiles(t *testing.T) {
+	t.Parallel()
+	repo := newRepo(t)
+	b := newBench(t, []string{repo}, []rule{{Match: commitPrompt, Replies: []reply{says("add instructions")}}})
+	task, wt := b.addWorktreeTask(store.TaskStatusCommitting)
+	for _, name := range []string{"CLAUDE.md", "AGENTS.md"} {
+		writeFile(t, filepath.Join(wt, name), "rules")
+	}
+	if err := b.Commit(task.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"CLAUDE.md", "AGENTS.md"} {
+		if got := readFile(filepath.Join(repo, name)); got != "rules" {
+			t.Errorf("%s = %q, want what the task wrote", name, got)
+		}
 	}
 }

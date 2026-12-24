@@ -388,6 +388,14 @@ func remove(t *testing.T, path string) {
 	}
 }
 
+// move renames a file or a folder.
+func move(t *testing.T, from, to string) {
+	t.Helper()
+	if err := os.Rename(from, to); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // exists reports whether something is at path.
 func exists(path string) bool {
 	_, err := os.Lstat(path)
