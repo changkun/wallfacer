@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -30,6 +31,9 @@ const (
 	stayVar   = "WALLFACER_OUTSIDE_STAY"
 )
 
+// printArgs as the text to print makes the agent print its command line.
+const printArgs = "<args>"
+
 func init() {
 	out, isAgent := os.LookupEnv(stdoutVar)
 	if !isAgent {
@@ -40,6 +44,9 @@ func init() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+	}
+	if out == printArgs {
+		out = strings.Join(os.Args[1:], " ") + "\n"
 	}
 	fmt.Print(out)
 	if os.Getenv(stayVar) != "" {
@@ -167,7 +174,9 @@ func TestEdge_BudgetOfOne(t *testing.T) {
 	if infos, _ := b.List(ctx); len(infos) != 0 {
 		t.Errorf("List after the end = %+v, want none", infos)
 	}
-	next, err := b.Launch(ctx, agentSpec(t, harness.Claude, "answer"))
+	last, stop := context.WithTimeout(ctx, 10*time.Second)
+	defer stop()
+	next, err := b.Launch(last, agentSpec(t, harness.Claude, "answer"))
 	if err != nil {
 		t.Fatalf("launch after the slot was freed: %v", err)
 	}
@@ -184,5 +193,74 @@ func TestEdge_BudgetOfOne(t *testing.T) {
 func TestEdge_InProcessHarnessIsNoProcess(t *testing.T) {
 	if _, err := newBackend(t).Launch(context.Background(), agentSpec(t, harness.Topos, "")); err == nil || !strings.Contains(err.Error(), `unsupported agent "topos"`) {
 		t.Errorf("Launch = %v, want it refused", err)
+	}
+}
+
+// TestEdge_LaunchFailureLeavesNothingBehind launches every agent without a
+// binary, and with a binary that was removed after the start. Each launch reports the
+// cause, frees its slot of a budget of one, is not listed as running, and
+// leaves no temp folder.
+func TestEdge_LaunchFailureLeavesNothingBehind(t *testing.T) {
+	tmp := t.TempDir()
+	for _, k := range []string{"TMPDIR", "TMP", "TEMP"} {
+		t.Setenv(k, tmp)
+	}
+	gone := filepath.Join(t.TempDir(), "gone.exe")
+	if err := os.WriteFile(gone, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	backends := map[string]*executor.HostBackend{}
+	for want, cfg := range map[string]executor.HostBackendConfig{
+		"binary not resolved": {},
+		"start host agent": {
+			ClaudeBinary: gone, CodexBinary: gone, CursorBinary: gone, OpenCodeBinary: gone, PiBinary: gone,
+		},
+	} {
+		cfg.AgentNice, cfg.MaxAgents = -1, 1
+		b, err := executor.NewHostBackend(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		backends[want] = b
+	}
+	if err := os.Remove(gone); err != nil {
+		t.Fatal(err)
+	}
+	for want, b := range backends {
+		for _, id := range []harness.ID{harness.Claude, harness.Codex, harness.Cursor, harness.OpenCode, harness.Pi} {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			h, err := b.Launch(ctx, agentSpec(t, id, ""))
+			cancel()
+			if h != nil || err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("Launch of %s = %v, %v, want an error with %q", id, h, err, want)
+			}
+		}
+		if infos, err := b.List(context.Background()); err != nil || len(infos) != 0 {
+			t.Errorf("List = %v, %v, want nothing running", infos, err)
+		}
+	}
+	if left, _ := os.ReadDir(tmp); len(left) != 0 {
+		t.Errorf("left in the temp folder: %v", left)
+	}
+}
+
+// TestEdge_CodexModelFromTheEnvironment checks that a codex launch without a
+// model uses CODEX_DEFAULT_MODEL and that a model on the command line wins.
+func TestEdge_CodexModelFromTheEnvironment(t *testing.T) {
+	b := newBackend(t)
+	for want, args := range map[string][]string{"from-env": nil, "from-task": {"--model", "from-task"}} {
+		spec := agentSpec(t, harness.Codex, printArgs, "CODEX_DEFAULT_MODEL", "from-env")
+		spec.Cmd = append(spec.Cmd, args...)
+		h, err := b.Launch(context.Background(), spec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, _ := io.ReadAll(h.Stdout())
+		if code, err := h.Wait(); code != 0 || err != nil {
+			t.Fatalf("Wait = %d, %v", code, err)
+		}
+		if line, _, _ := strings.Cut(string(out), "\n"); !strings.Contains(line, "--model "+want+" ") {
+			t.Errorf("with %q codex got %q, want the model %s", args, line, want)
+		}
 	}
 }
