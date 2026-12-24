@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/wait/waittest"
 
@@ -207,6 +208,53 @@ func TestRoutineRequest_ScheduleFollowsTheSwitch(t *testing.T) {
 
 	wantReply(t, a.do(http.MethodPatch, "/api/routines/"+list[0].ID+"/schedule", `{"enabled":false}`), http.StatusOK, `"routine_enabled":false`)
 	waittest.For(t, waitLimit, func() bool { return a.routines(t)[0].NextRun == nil })
+}
+
+// A routine runs an interval after its last run, however often the server was
+// started since. One whose time has passed runs at once, and only once.
+func TestRoutineRequest_ScheduleSurvivesARestart(t *testing.T) {
+	a := newAPI(t)
+	routine := func(prompt string, last time.Time, enabled bool) uuid.UUID {
+		task, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{
+			Prompt: prompt, Kind: store.TaskKindRoutine, RoutineIntervalSeconds: 3600, RoutineEnabled: enabled,
+		})
+		must(t, err)
+		must(t, a.s.UpdateRoutineLastFiredAt(t.Context(), task.ID, &last))
+		return task.ID
+	}
+	waiting := time.Now().Add(-40 * time.Minute)
+	routine("not yet", waiting, true)
+	overdue := routine("overdue", time.Now().Add(-26*time.Hour), true)
+	routine("switched off", time.Now().Add(-26*time.Hour), false)
+
+	next := func(prompt string) *time.Time {
+		for _, r := range a.routines(t) {
+			if r.Prompt == prompt {
+				return r.NextRun
+			}
+		}
+		return nil
+	}
+	ctx, stop := context.WithCancel(t.Context())
+	t.Cleanup(stop)
+	a.h.StartRoutineEngine(ctx)
+
+	waittest.For(t, waitLimit, func() bool { return a.r.started() > 0 && next("not yet") != nil })
+	if got, want := *next("not yet"), waiting.Add(time.Hour); got.Sub(want).Abs() > time.Second {
+		t.Errorf("next run at %v, want an hour after the last one, %v", got, want)
+	}
+	waittest.For(t, waitLimit, func() bool {
+		last, at := a.task(t, overdue).RoutineLastFiredAt, next("overdue")
+		return at != nil && at.Sub(last.Add(time.Hour)).Abs() < time.Second && time.Until(*at) > 50*time.Minute
+	})
+	stop()
+	a.settle(t)
+	if n := a.r.started(); n != 1 {
+		t.Errorf("%d tasks were started, want one, of the overdue routine", n)
+	}
+	if next("switched off") != nil {
+		t.Error("a routine that is switched off has a next run")
+	}
 }
 
 // Running a routine now starts a task with its prompt.

@@ -229,6 +229,9 @@ type Handler struct {
 	// tests that reinitialize the engine don't race with reconcile calls.
 	routineMu     sync.Mutex
 	routineEngine *routine.Engine
+	// routineArmed holds the schedules given to the engine; only
+	// reconcileRoutines, which runs one at a time, uses it.
+	routineArmed map[uuid.UUID]sinceLastRun
 
 	sandboxTestMu     sync.RWMutex
 	sandboxTestPassed map[harness.ID]bool

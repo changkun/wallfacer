@@ -14,7 +14,9 @@ Create routines from the Routines page. The form takes:
 - **Interval**: the firing cadence, chosen from presets between 1 minute and 1440 minutes (24 hours). The API enforces a 1 minute minimum to keep instance-task churn reasonable.
 - **Agent graph**: which fleet the spawned tasks execute against (see [Agent Graph](agent-graph.md)). Defaults to `implement`.
 
-New routines are enabled immediately and arm their first timer on creation.
+New routines are switched on, and run for the first time one interval after they were created.
+
+The next run is always one interval after the last one, also when the server was stopped in between. A routine whose time passed while the server was off, while another workspace was open, or while it was paused runs once as soon as it can.
 
 ## The routine card
 
