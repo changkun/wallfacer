@@ -74,7 +74,7 @@ describe('SpecFocusedView mermaid rendering', () => {
 
     router.push('/');
     await router.isReady();
-    app = createApp(SpecFocusedView, { chatVisible: true });
+    app = createApp(SpecFocusedView);
     app.use(router);
     app.use(pinia);
     app.mount(el);
@@ -104,7 +104,7 @@ describe('SpecFocusedView mermaid rendering', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(`---\ntitle: Example\nstatus: ${status}\n---\nExample scope.\n`)));
     await router.push('/');
     await router.isReady();
-    app = createApp(SpecFocusedView, { chatVisible: true });
+    app = createApp(SpecFocusedView);
     app.use(router); app.use(pinia); app.mount(el);
     await flushUntil(() => el.textContent?.includes('Example scope.') === true);
     expect(el.querySelector('.spec-next-step')?.textContent).toContain(expected);

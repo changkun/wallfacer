@@ -61,7 +61,7 @@ describe('SpecFocusedView spec-link interception', () => {
     await router.isReady();
 
     const onFocusSibling = vi.fn();
-    app = createApp(SpecFocusedView, { chatVisible: true, onFocusSibling });
+    app = createApp(SpecFocusedView, { onFocusSibling });
     app.use(router);
     app.use(pinia);
     app.mount(el);

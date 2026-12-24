@@ -5,6 +5,7 @@
 // stream on the first send. Supersedes chat-first mode as the single empty
 // state. All conversation behavior comes from the shared chat core.
 import { ref, computed } from 'vue';
+import { usePageChat } from './chatWindow';
 import { useChatSession } from './useChatSession';
 import { aggregateUsage, formatTokens, formatCost, formatPercent } from '../task/agentUsage';
 import BrandMark from '../ui/BrandMark.vue';
@@ -14,6 +15,7 @@ import ChatComposer from './ChatComposer.vue';
 import ChatModelBadge from './ChatModelBadge.vue';
 
 const chat = useChatSession();
+usePageChat(() => true);
 
 // Fold the session sub-sidebar to a thin rail, mirroring the Board's file
 // explorer and the Plan spec tree: collapsed, a left-edge strip advertises that

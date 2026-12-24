@@ -9,9 +9,10 @@ import GraphCanvas from './GraphCanvas.vue';
 import MapNodePopup from './MapNodePopup.vue';
 import { stateColor } from './nodeColors';
 import { ACTION_LABELS, hasPrimaryAction, primaryActions } from './actions';
-import SpecChatPopup from '../chat/SpecChatPopup.vue';
+import { useChatWindowStore } from '../chat/chatWindow';
 import TaskDetail from '../task/TaskDetail.vue';
 import type { Graph, GraphNode, GraphAction, Task } from '../api/types';
+import { taskLink } from '../lib/links';
 
 // MapPage renders the unified spec+task graph served authoritatively by
 // GET /api/graph (internal/graph). The legacy vendored depgraph renderer and
@@ -22,10 +23,7 @@ const store = useTaskStore();
 const toast = useToastStore();
 const agentStore = useAgentStore();
 const router = useRouter();
-// The shared planning chat, mounted here so generative spec ops (refine,
-// break-down, …) run from the graph without rebuilding chat. We just set the
-// focused spec and open the same popup Plan uses.
-const chatPopupRef = ref<InstanceType<typeof SpecChatPopup> | null>(null);
+const chatWindow = useChatWindowStore();
 
 const graph = ref<Graph>({ nodes: [], edges: [], critical_path: [], blocked: [] });
 const loadError = ref(false);
@@ -115,11 +113,10 @@ function onOpen(id: string) {
 function openInPlan(path: string) {
   void router.push({ path: '/plan', query: { spec: path } });
 }
-// Generative ops (refine, break-down, validate-by-agent, …) reuse the planning
-// chat: focus its spec and open the shared popup, scoped to this node.
+// The chat talks about the spec that has the focus.
 function discussSpec(specPath: string) {
   agentStore.focusSpec(specPath);
-  chatPopupRef.value?.open();
+  chatWindow.show();
 }
 function openInBoard(taskId: string) {
   if (store.tasks.some((t) => t.id === taskId)) detailTaskId.value = taskId;
@@ -151,7 +148,7 @@ async function runAction(node: GraphNode, action: GraphAction) {
       const taskId = action === 'dispatch' ? resp.dispatched?.[0]?.task_id : undefined;
       if (taskId) {
         toast.pushWithAction('Spec dispatched to the board', 'View on Board →', () => {
-          router.push({ path: '/', query: { task: taskId } });
+          router.push(taskLink(taskId));
         }, { kind: 'success' });
       } else {
         toast.push(`${ACTION_LABELS[action]} done`, { kind: 'success' });
@@ -338,7 +335,6 @@ watch(showArchived, () => void loadGraph());
       @discuss="popup && discussSpec(popup.path)"
       @close="popup = null"
     />
-    <SpecChatPopup ref="chatPopupRef" />
   </div>
 </template>
 

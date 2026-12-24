@@ -14,11 +14,9 @@ import { useGithubPrStore } from '../task/githubPr';
 import { useDialogStore } from '../ui/dialog';
 import FloatingToc from './FloatingToc.vue';
 import SpecCommentsLayer from './SpecCommentsLayer.vue';
+import { taskLink } from '../lib/links';
 
-withDefaults(defineProps<{ chatVisible: boolean; chatEnabled?: boolean }>(), {
-  chatEnabled: true,
-});
-const emit = defineEmits<{ toggleChat: []; focusSibling: [path: string]; sendChat: [text: string] }>();
+const emit = defineEmits<{ focusSibling: [path: string]; sendChat: [text: string] }>();
 
 const agentStore = useAgentStore();
 const tasks = useTaskStore();
@@ -186,7 +184,7 @@ const nextStep = computed(() => {
 });
 function openDispatchedTask() {
   if (!dispatchedTaskId.value) return;
-  void router.push({ path: '/', query: { task: dispatchedTaskId.value } });
+  void router.push(taskLink(dispatchedTaskId.value));
 }
 
 // The spec's PR is the PR of its dispatched task; surface a link when present.
@@ -303,7 +301,7 @@ async function onDispatch() {
     const taskId = resp.dispatched?.[0]?.task_id;
     if (taskId) {
       toast.pushWithAction('Spec dispatched to the board', 'View on Board →', () => {
-        router.push({ path: '/', query: { task: taskId } });
+        router.push(taskLink(taskId));
       }, { kind: 'success' });
     } else {
       toast.push('Spec dispatched', { kind: 'success' });
@@ -586,15 +584,6 @@ defineExpose({ dispatchFocused, breakdownFocused });
           @click="onBreakdown"
         >Break Down</button>
         <button
-          v-if="chatEnabled"
-          type="button"
-          class="btn sm ghost sf-action sf-chat-toggle"
-          :class="{ 'sf-chat-toggle--folded': !chatVisible }"
-          :aria-pressed="chatVisible"
-          :title="chatVisible ? 'Hide chat pane (C)' : 'Show chat pane (C)'"
-          @click="emit('toggleChat')"
-        >Chat</button>
-        <button
           v-if="showValidate"
           type="button"
           class="btn sm ghost sf-action"
@@ -794,10 +783,6 @@ defineExpose({ dispatchFocused, breakdownFocused });
 
 .sf-spacer {
   flex: 1;
-}
-
-.sf-chat-toggle--folded {
-  opacity: 0.7;
 }
 
 .sf-title {
