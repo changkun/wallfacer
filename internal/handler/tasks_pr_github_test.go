@@ -19,7 +19,7 @@ import (
 )
 
 // openPull is GitHub's answer to a list of the open pull requests of a branch.
-const openPull = `[{"number":7,"title":"Parser","state":"open","html_url":"https://github.com/o/r/pull/7","user":{"login":"me"}}]`
+const openPull = `[{"number":7,"title":"Parser","state":"open","html_url":"https://github.com/o/r/pull/7","user":{"login":"me"},"head":{"label":"o:task/parser"}}]`
 
 // taskPRFixture is a handler connected to a fake GitHub, and a task whose
 // branch belongs to the GitHub repository o/r.

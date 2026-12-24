@@ -42,7 +42,7 @@ func TestCreatePull_ExistingReturnsOpenPR(t *testing.T) {
 			return
 		}
 		// list open pulls by head
-		_, _ = w.Write([]byte(`[{"number":42,"title":"Existing","state":"open","html_url":"https://github.com/o/repo/pull/42","user":{"login":"me"}}]`))
+		_, _ = w.Write([]byte(`[{"number":42,"title":"Existing","state":"open","html_url":"https://github.com/o/repo/pull/42","user":{"login":"me"},"head":{"label":"o:feature"}}]`))
 	}))
 	defer srv.Close()
 

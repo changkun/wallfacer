@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -62,14 +63,16 @@ func CreatePull(ctx context.Context, c *Client, token *Token, owner, repo string
 	return &out, nil
 }
 
-// PullForBranch returns the open PR whose head branch matches, or (nil, nil) if
-// none. Used for existing-PR detection and task PR-status lookup. head is
-// matched as owner:branch per the GitHub list filter.
+// PullForBranch returns the open pull request of the branch head in owner/repo,
+// or (nil, nil) if it has none. head is a branch of the repository itself, or
+// "user:branch" for one in a fork, as GitHub names it when a pull is created.
 func PullForBranch(ctx context.Context, c *Client, token *Token, owner, repo, head string) (*PullRequest, error) {
-	// GitHub's head filter is "user:ref"; the branch alone also works for
-	// same-repo PRs. Query by branch and match client-side to be safe.
-	path := fmt.Sprintf("/repos/%s/%s/pulls?state=open&head=%s:%s&per_page=10",
-		url.PathEscape(owner), url.PathEscape(repo), url.PathEscape(owner), url.QueryEscape(head))
+	headOwner, branch, inFork := strings.Cut(head, ":")
+	if !inFork {
+		headOwner, branch = owner, head
+	}
+	path := fmt.Sprintf("/repos/%s/%s/pulls?state=open&head=%s&per_page=10",
+		url.PathEscape(owner), url.PathEscape(repo), url.QueryEscape(headOwner+":"+branch))
 	resp, err := c.Do(ctx, token, http.MethodGet, path, nil)
 	if err != nil {
 		return nil, err
@@ -78,9 +81,14 @@ func PullForBranch(ctx context.Context, c *Client, token *Token, owner, repo, he
 	if err := json.Unmarshal(resp.Body, &raw, jsonopt.Read); err != nil {
 		return nil, err
 	}
+	// GitHub lists every open pull request when it does not understand the
+	// filter, so what it returns is compared. A label is "user:branch".
 	for _, p := range raw {
-		out := p.toPullRequest()
-		return &out, nil
+		gotOwner, gotBranch, _ := strings.Cut(p.Head.Label, ":")
+		if gotBranch == branch && strings.EqualFold(gotOwner, headOwner) {
+			out := p.toPullRequest()
+			return &out, nil
+		}
 	}
 	return nil, nil
 }
