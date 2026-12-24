@@ -98,6 +98,7 @@ func TestCommand_ExitCodes(t *testing.T) {
 		{name: "auth alone", args: []string{"auth"}, code: 2, want: "wallfacer auth login"},
 		{name: "unknown auth command", args: []string{"auth", "fold"}, code: 2, want: `unknown command "fold"`},
 		{name: "login without a client", args: []string{"auth", "login", "-no-browser", "-client-id="}, code: 1, want: "wallfacer auth login: oidc: missing AuthURL or ClientID"},
+		{name: "login for two contexts", args: []string{"auth", "login", "--no-browser", "--auth-url=http://127.0.0.1:1", "--personal", "--org=org-1"}, code: 1, want: "--personal and --org"},
 		{name: "web on a taken address", args: []string{"web", "-addr", occupied.Addr().String()}, env: []string{"WALLFACERD_ADDR=", "WALLFACER_DATABASE_URL=", "AUTH_CLIENT_ID="}, code: 1, want: "server error"},
 		{name: "run with a key it cannot keep", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "env")}, env: []string{"WALLFACER_CLOUD=", "WALLFACER_SERVER_API_KEY="}, code: 1, want: "fatal: server api key: persist server api key"},
 		{name: "run without the claude CLI", args: []string{"run", "-no-browser", "-addr", "127.0.0.1:0", "-env-file", filepath.Join(dir, "none")}, code: 1, want: "claude binary not found"},

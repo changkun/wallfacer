@@ -87,9 +87,12 @@ func runAuthLogin(args []string) error {
 	clientID := fs.String("client-id", cmp.Or(os.Getenv("AUTH_CLIENT_ID"), "wallfacer-cli"), "OAuth client id")
 	scopes := fs.String("scopes", "openid email profile offline_access", "space-separated scopes")
 	orgID := fs.String("org", "", "scope login to this org_id (empty string = personal context)")
-	personal := fs.Bool("personal", false, "force personal context (equivalent to --org=\"\" being set)")
+	personal := fs.Bool("personal", false, "force personal context (same as --org=\"\"; not with an --org)")
 	noBrowser := fs.Bool("no-browser", false, "do not open the browser automatically")
 	_ = fs.Parse(args)
+	if *personal && *orgID != "" {
+		return errors.New("--personal and --org name two different contexts; use one of them")
+	}
 
 	storePath, err := cli.DefaultFileTokenStorePath()
 	if err != nil {
