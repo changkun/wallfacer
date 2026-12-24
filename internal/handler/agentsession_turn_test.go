@@ -1,0 +1,679 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"latere.ai/x/pkg/wait/waittest"
+
+	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/store/storetest"
+)
+
+// scriptedTurn is what the agent does on one launch.
+type scriptedTurn struct {
+	stdout    string
+	exitCode  int
+	launchErr error
+	onLaunch  func() // edits the agent makes while it runs
+}
+
+// scriptedAgent is an execution backend that plays one scripted turn per
+// launch and records the command line of each.
+type scriptedAgent struct {
+	executor.Backend
+	mu    sync.Mutex
+	turns []scriptedTurn
+	cmds  [][]string
+}
+
+func (a *scriptedAgent) Launch(_ context.Context, s executor.ContainerSpec) (executor.Handle, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.cmds = append(a.cmds, s.Cmd)
+	if len(a.turns) == 0 {
+		return nil, errors.New("no scripted turn left")
+	}
+	turn := a.turns[0]
+	a.turns = a.turns[1:]
+	if turn.onLaunch != nil {
+		turn.onLaunch()
+	}
+	if turn.launchErr != nil {
+		return nil, turn.launchErr
+	}
+	return &errorSessionHandle{output: turn.stdout, code: turn.exitCode}, nil
+}
+
+// commands returns the command line of every launch so far.
+func (a *scriptedAgent) commands() [][]string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.cmds)
+}
+
+// flagValue returns the argument that follows flag, and whether flag is there.
+func flagValue(cmd []string, flag string) (string, bool) {
+	i := slices.Index(cmd, flag)
+	if i < 0 || i+1 >= len(cmd) {
+		return "", false
+	}
+	return cmd[i+1], true
+}
+
+// agentReply is the output of a successful turn.
+func agentReply(sessionID, text string) string {
+	line, _ := json.Marshal(map[string]any{
+		"type": "result", "result": text, "session_id": sessionID,
+		"stop_reason": "end_turn", "is_error": false,
+	}, jsonopt.Write)
+	return string(line) + "\n"
+}
+
+// agentSays is an assistant message in the middle of a turn's output.
+func agentSays(text string) string {
+	line, _ := json.Marshal(map[string]any{
+		"type":    "assistant",
+		"message": map[string]any{"content": []map[string]any{{"type": "text", "text": text}}},
+	}, jsonopt.Write)
+	return string(line) + "\n"
+}
+
+const staleSessionReply = `{"type":"result","subtype":"error","is_error":true,"session_id":"gone","result":"No conversation found with session ID gone"}` + "\n"
+
+// turnFixture is a handler whose agent session is driven by a scripted agent.
+type turnFixture struct {
+	h       *Handler
+	store   *store.Store
+	session *agentsession.Runtime
+	agent   *scriptedAgent
+	runner  *runner.MockRunner
+	dir     string // storage directory of the agent sessions
+}
+
+func newTurnFixture(t *testing.T, workspaces []string, turns ...scriptedTurn) *turnFixture {
+	t.Helper()
+	s, err := storetest.NewFileStore(t, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return newTurnFixtureWithStore(t, s, workspaces, turns...)
+}
+
+func newTurnFixtureWithStore(t *testing.T, s *store.Store, workspaces []string, turns ...scriptedTurn) *turnFixture {
+	t.Helper()
+	configDir := t.TempDir()
+	f := &turnFixture{
+		store:  s,
+		agent:  &scriptedAgent{turns: turns},
+		runner: &runner.MockRunner{},
+		dir:    filepath.Join(configDir, "agent-sessions", "turns"),
+	}
+	f.session = agentsession.New(agentsession.Config{Backend: f.agent, ConfigDir: configDir, Fingerprint: "turns"})
+	f.h = NewHandler(s, f.runner, t.TempDir(), workspaces, nil)
+	f.h.SetAgentSession(f.session)
+	return f
+}
+
+// thread returns the active thread's id and conversation store.
+func (f *turnFixture) thread(t *testing.T) (string, *agentsession.ConversationStore) {
+	t.Helper()
+	return f.session.Sessions().ActiveID(), activeThreadStore(t, f.session)
+}
+
+// messagesPath is the message log of the active thread.
+func (f *turnFixture) messagesPath() string {
+	return filepath.Join(f.dir, "threads", f.session.Sessions().ActiveID(), "messages.jsonl")
+}
+
+// send posts one message and waits for the turn to end.
+func (f *turnFixture) send(t *testing.T, body map[string]any) *httptest.ResponseRecorder {
+	t.Helper()
+	raw, err := json.Marshal(body, jsonopt.Write)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := callRoute(t, f.h.SendAgentMessage, http.MethodPost, "/api/agent/messages", string(raw))
+	waittest.For(t, 10*time.Second, func() bool {
+		return !f.session.IsBusy() && f.session.LogReader("") == nil
+	})
+	return rec
+}
+
+// sendAccepted is send for a message the server must accept.
+func (f *turnFixture) sendAccepted(t *testing.T, body map[string]any) {
+	t.Helper()
+	wantResponse(t, f.send(t, body), http.StatusAccepted, `"accepted"`)
+}
+
+func (f *turnFixture) messages(t *testing.T) []agentsession.Message {
+	t.Helper()
+	_, cs := f.thread(t)
+	msgs, err := cs.Messages()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return msgs
+}
+
+func (f *turnFixture) resumeInfo(t *testing.T) agentsession.ResumeInfo {
+	t.Helper()
+	_, cs := f.thread(t)
+	info, err := cs.LoadSession()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return info
+}
+
+// TestAgentTurn_ReplyCommitsSpecsAndResumes runs two turns in a git workspace.
+// The specs the agent wrote become one planning commit that names the thread,
+// the reply carries that round, and the next turn resumes the same session.
+func TestAgentTurn_ReplyCommitsSpecsAndResumes(t *testing.T) {
+	ws := initGitTestRepo(t)
+	f := newTurnFixture(t, []string{ws},
+		scriptedTurn{
+			stdout:   agentReply("s1", "Wrote the login spec."),
+			onLaunch: func() { writeFanoutSpec(t, ws, "local/login.md", "drafted", "Login.", nil, nil) },
+		},
+		scriptedTurn{stdout: agentReply("s1", "Nothing more to change.")},
+	)
+	f.runner.GenerateAgentSessionTitleFn = func(context.Context, string) (string, error) { return "Login work", nil }
+	threadID, _ := f.thread(t)
+
+	f.sendAccepted(t, map[string]any{"message": "write a login spec"})
+	f.sendAccepted(t, map[string]any{"message": "anything else?"})
+
+	msgs := f.messages(t)
+	if len(msgs) != 4 {
+		t.Fatalf("stored %d messages, want 4: %+v", len(msgs), msgs)
+	}
+	if msgs[1].Role != "assistant" || msgs[1].Content != "Wrote the login spec." || msgs[1].PlanRound != 1 {
+		t.Errorf("first reply = %+v, want the reply with plan round 1", msgs[1])
+	}
+	if msgs[3].PlanRound != 0 {
+		t.Errorf("second reply has plan round %d, want 0: that turn wrote no spec", msgs[3].PlanRound)
+	}
+
+	head := gitHeadMessage(t, ws)
+	for _, line := range []string{"Plan-Round: 1", "Plan-Thread: " + threadID} {
+		if !strings.Contains(head, line) {
+			t.Errorf("planning commit lacks %q:\n%s", line, head)
+		}
+	}
+	if got := f.runner.AutoPushWorkspaceCalls(); !slices.Equal(got, []string{ws}) {
+		t.Errorf("auto-push asked for %v, want one push of %s", got, ws)
+	}
+	if meta, _ := f.session.Sessions().Meta(threadID); meta.Name != "Login work" {
+		t.Errorf("thread name = %q, want the generated title", meta.Name)
+	}
+
+	cmds := f.agent.commands()
+	if len(cmds) != 2 {
+		t.Fatalf("agent launched %d times, want 2", len(cmds))
+	}
+	if id, ok := flagValue(cmds[0], "--resume"); ok {
+		t.Errorf("first turn resumed %q, want a fresh session", id)
+	}
+	if id, _ := flagValue(cmds[1], "--resume"); id != "s1" {
+		t.Errorf("second turn resumed %q, want s1", id)
+	}
+}
+
+// TestAgentTurn_CommitFailureKeepsTheReply holds the repository's index locked
+// during the turn. The planning commit fails, and the reply is still stored,
+// without a plan round.
+func TestAgentTurn_CommitFailureKeepsTheReply(t *testing.T) {
+	ws := initGitTestRepo(t)
+	f := newTurnFixture(t, []string{ws}, scriptedTurn{
+		stdout: agentReply("s1", "Done."),
+		onLaunch: func() {
+			writeFanoutSpec(t, ws, "local/a.md", "drafted", "A.", nil, nil)
+			lockGitIndex(t, ws)
+		},
+	})
+	f.sendAccepted(t, map[string]any{"message": "write a spec"})
+
+	msgs := f.messages(t)
+	if len(msgs) != 2 || msgs[1].Content != "Done." || msgs[1].PlanRound != 0 {
+		t.Fatalf("messages = %+v, want the reply with no plan round", msgs)
+	}
+	if got := f.runner.AutoPushWorkspaceCalls(); len(got) != 0 {
+		t.Errorf("auto-push asked for %v although nothing was committed", got)
+	}
+}
+
+// TestAgentTurn_FocusedSpecPinsTheThread sends a message about one spec. The
+// prompt names the spec, the thread stays pinned to it, and a later message
+// about a task is refused.
+func TestAgentTurn_FocusedSpecPinsTheThread(t *testing.T) {
+	const focused = "specs/local/login.md"
+	ws := t.TempDir()
+	writeTestSpec(t, ws, focused, testSpecDrafted)
+	f := newTurnFixture(t, []string{ws},
+		scriptedTurn{stdout: agentReply("s1", "ok")},
+		scriptedTurn{stdout: agentReply("s2", "ok")},
+	)
+	f.sendAccepted(t, map[string]any{"message": "tighten the scope", "focused_spec": focused})
+	if got := f.resumeInfo(t); got.FocusedSpec != focused || got.SessionID != "s1" {
+		t.Errorf("session = %+v, want s1 pinned to %s", got, focused)
+	}
+
+	f.sendAccepted(t, map[string]any{"message": "and the title"})
+	if got := f.resumeInfo(t); got.FocusedSpec != focused || got.SessionID != "s2" {
+		t.Errorf("session after a message without a focus = %+v, want s2 still pinned to %s", got, focused)
+	}
+
+	prompt, _ := flagValue(f.agent.commands()[0], "-p")
+	if !strings.HasSuffix(prompt, "[Focused spec: "+focused+"]\n\ntighten the scope") {
+		t.Errorf("prompt does not end with the focused spec and the message:\n%s", prompt)
+	}
+
+	task, err := f.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := f.send(t, map[string]any{"message": "now the task", "focused_task": task.ID.String()})
+	wantResponse(t, rec, http.StatusConflict, "pinned to spec-mode")
+}
+
+// TestAgentTurn_CreateCommandScaffoldsTheSpec expands /create on the server:
+// the spec file exists before the agent runs, and the agent is told which file
+// to fill rather than given the scaffolding directive.
+func TestAgentTurn_CreateCommandScaffoldsTheSpec(t *testing.T) {
+	ws := t.TempDir()
+	const created = "specs/local/login-flow.md"
+	f := newTurnFixture(t, []string{ws}, scriptedTurn{
+		stdout: agentReply("s1", "Drafted."),
+		onLaunch: func() {
+			if _, err := os.Stat(filepath.Join(ws, created)); err != nil {
+				t.Errorf("the spec does not exist when the agent starts: %v", err)
+			}
+		},
+	})
+	f.sendAccepted(t, map[string]any{"message": "/create Login Flow"})
+
+	prompt, _ := flagValue(f.agent.commands()[0], "-p")
+	if !strings.Contains(prompt, "[Focused spec: "+created+"]") {
+		t.Errorf("prompt does not name the scaffolded spec:\n%s", prompt)
+	}
+	if strings.Contains(prompt, "/spec-new specs/") {
+		t.Errorf("prompt still carries the directive the server handled:\n%s", prompt)
+	}
+	if got := f.resumeInfo(t).FocusedSpec; got != created {
+		t.Errorf("session focuses %q, want %q", got, created)
+	}
+
+	rec := f.send(t, map[string]any{"message": "/create"})
+	wantResponse(t, rec, http.StatusBadRequest, "slash command:")
+	if n := len(f.agent.commands()); n != 1 {
+		t.Errorf("agent launched %d times, want 1: a refused command starts no turn", n)
+	}
+}
+
+// TestAgentTurn_DirectivesInTheReply has the agent ask for two specs. The valid
+// one is created; the other is reported in the thread as a system message.
+func TestAgentTurn_DirectivesInTheReply(t *testing.T) {
+	ws := t.TempDir()
+	f := newTurnFixture(t, []string{ws}, scriptedTurn{
+		stdout: agentSays("Creating both.\n/spec-new specs/local/cache.md title=\"Cache\"\nCache reads.") +
+			agentSays("/spec-new notes/cache.md") +
+			agentReply("s1", "Created."),
+	})
+	f.sendAccepted(t, map[string]any{"message": "split it"})
+
+	s, err := spec.ParseFile(filepath.Join(ws, "specs", "local", "cache.md"))
+	if err != nil {
+		t.Fatalf("the requested spec was not created: %v", err)
+	}
+	if s.Title != "Cache" || !strings.Contains(s.Body, "Cache reads.") {
+		t.Errorf("spec title %q, body %q; want the title and body of the directive", s.Title, s.Body)
+	}
+	msgs := f.messages(t)
+	if len(msgs) != 3 {
+		t.Fatalf("stored %d messages, want user, system and assistant: %+v", len(msgs), msgs)
+	}
+	if msgs[1].Role != "system" || !strings.HasPrefix(msgs[1].Content, "Couldn't create notes/cache.md: ") {
+		t.Errorf("second message = %+v, want the failed directive", msgs[1])
+	}
+	if msgs[2].Role != "assistant" || msgs[2].Content != "Created." {
+		t.Errorf("third message = %+v, want the reply", msgs[2])
+	}
+}
+
+// TestAgentTurn_TaskModeRewritesTheTaskPrompt pins a thread to a task. The
+// agent sees the refinement instructions and may not edit files, and each reply
+// replaces the task's prompt and is recorded as one round.
+func TestAgentTurn_TaskModeRewritesTheTaskPrompt(t *testing.T) {
+	f := newTurnFixture(t, []string{t.TempDir()},
+		scriptedTurn{stdout: agentReply("s1", "  Better prompt.  ")},
+		scriptedTurn{stdout: agentReply("s1", "Best prompt.")},
+	)
+	task, err := f.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "rough idea", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	threadID, _ := f.thread(t)
+	f.sendAccepted(t, map[string]any{"message": "refine it", "focused_task": task.ID.String()})
+	// The thread stays pinned, so the second message needs no focused task.
+	f.sendAccepted(t, map[string]any{"message": "once more"})
+
+	for i, prev := range []string{"rough idea", "Better prompt."} {
+		cmd := f.agent.commands()[i]
+		if tools, _ := flagValue(cmd, "--disallowedTools"); tools != "Write,Edit,MultiEdit,NotebookEdit" {
+			t.Errorf("turn %d disallows %q, want every editing tool", i+1, tools)
+		}
+		prompt, _ := flagValue(cmd, "-p")
+		if !strings.Contains(prompt, "task specification writer") || !strings.Contains(prompt, prev) {
+			t.Errorf("turn %d prompt lacks the refinement instructions or the task prompt %q:\n%s", i+1, prev, prompt)
+		}
+	}
+
+	got, err := f.store.GetTask(t.Context(), task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Prompt != "Best prompt." {
+		t.Errorf("task prompt = %q, want the last reply", got.Prompt)
+	}
+	want := []store.PromptRoundData{
+		{ThreadID: threadID, Round: 1, PrevPrompt: "rough idea", NewPrompt: "Better prompt."},
+		{ThreadID: threadID, Round: 2, PrevPrompt: "Better prompt.", NewPrompt: "Best prompt."},
+	}
+	if rounds := promptRounds(t, f.store, task.ID); !slices.Equal(rounds, want) {
+		t.Errorf("recorded rounds = %+v, want %+v", rounds, want)
+	}
+	if msgs := f.messages(t); msgs[1].PlanRound != 1 || msgs[3].PlanRound != 2 {
+		t.Errorf("replies carry rounds %d and %d, want 1 and 2", msgs[1].PlanRound, msgs[3].PlanRound)
+	}
+	if got := f.resumeInfo(t).FocusedTask; got != task.ID.String() {
+		t.Errorf("session focuses task %q, want %s", got, task.ID)
+	}
+}
+
+// promptRounds returns the prompt rounds recorded for a task, in order.
+func promptRounds(t *testing.T, s *store.Store, id uuid.UUID) []store.PromptRoundData {
+	t.Helper()
+	events, err := s.GetEvents(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rounds []store.PromptRoundData
+	for _, ev := range events {
+		if ev.EventType != store.EventTypePromptRound {
+			continue
+		}
+		var data store.PromptRoundData
+		if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err != nil {
+			t.Fatal(err)
+		}
+		rounds = append(rounds, data)
+	}
+	return rounds
+}
+
+// TestAgentTurn_ReplyThatCannotBecomeThePrompt pins the thread to a task that
+// is already running. The reply is stored in the thread without a round, and
+// the task keeps its prompt.
+func TestAgentTurn_ReplyThatCannotBecomeThePrompt(t *testing.T) {
+	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", "new")})
+	id := seedTask(t, f.store, store.TaskStatusInProgress)
+	f.sendAccepted(t, map[string]any{"message": "refine it", "focused_task": id})
+
+	if msgs := f.messages(t); len(msgs) != 2 || msgs[1].Content != "new" || msgs[1].PlanRound != 0 {
+		t.Errorf("messages = %+v, want the reply without a round", msgs)
+	}
+	task, err := f.store.GetTask(t.Context(), uuid.MustParse(id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if task.Prompt != "seed" {
+		t.Errorf("task prompt = %q, want it unchanged", task.Prompt)
+	}
+	if rounds := promptRounds(t, f.store, task.ID); len(rounds) != 0 {
+		t.Errorf("recorded rounds = %+v, want none", rounds)
+	}
+}
+
+// failOnPromptRoundBackend refuses to persist prompt_round events.
+type failOnPromptRoundBackend struct{ store.StorageBackend }
+
+func (b failOnPromptRoundBackend) SaveEvent(id uuid.UUID, seq int, ev store.TaskEvent) error {
+	if ev.EventType == store.EventTypePromptRound {
+		return errors.New("injected event failure")
+	}
+	return b.StorageBackend.SaveEvent(id, seq, ev)
+}
+
+// TestAgentTurn_PromptKeptWithoutItsEvent keeps the new prompt when the event
+// that records the round cannot be written.
+func TestAgentTurn_PromptKeptWithoutItsEvent(t *testing.T) {
+	fs, err := store.NewFilesystemBackend(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := storetest.NewStore(t, failOnPromptRoundBackend{fs})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newTurnFixtureWithStore(t, s, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", "new")})
+	id := seedTask(t, s, store.TaskStatusBacklog)
+	f.sendAccepted(t, map[string]any{"message": "refine it", "focused_task": id})
+	if task, _ := s.GetTask(t.Context(), uuid.MustParse(id)); task.Prompt != "new" {
+		t.Errorf("prompt = %q, want the reply", task.Prompt)
+	}
+	if msgs := f.messages(t); len(msgs) != 2 || msgs[1].PlanRound != 1 {
+		t.Errorf("messages = %+v, want the reply with round 1", msgs)
+	}
+}
+
+// TestAgentTurn_StaleSessionIsRetried lets the harness refuse to resume. The
+// server drops the session and tries once more with the conversation so far in
+// the prompt; what the retry does is what the user sees.
+func TestAgentTurn_StaleSessionIsRetried(t *testing.T) {
+	const focused = "specs/local/login.md"
+	cases := []struct {
+		name        string
+		retry       scriptedTurn
+		wantReply   string
+		wantSession string
+	}{
+		{"the retry answers", scriptedTurn{stdout: agentReply("s2", "Recovered.")}, "Recovered.", "s2"},
+		{"the retry cannot start", scriptedTurn{launchErr: errors.New("binary missing")}, "The agent could not start. Check the selected harness and credentials in Settings.", ""},
+		{"the retry exits early", scriptedTurn{exitCode: 3}, "The agent stopped before completing its reply. Check harness credentials in Settings and try again.", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: staleSessionReply, exitCode: 1}, tc.retry)
+			_, cs := f.thread(t)
+			if err := cs.AppendMessage(agentsession.Message{Role: "assistant", Content: "We chose cookies."}); err != nil {
+				t.Fatal(err)
+			}
+			if err := cs.SaveSession(agentsession.ResumeInfo{SessionID: "gone", FocusedSpec: focused}); err != nil {
+				t.Fatal(err)
+			}
+			f.sendAccepted(t, map[string]any{"message": "go on"})
+
+			cmds := f.agent.commands()
+			if len(cmds) != 2 {
+				t.Fatalf("agent launched %d times, want 2", len(cmds))
+			}
+			if id, _ := flagValue(cmds[0], "--resume"); id != "gone" {
+				t.Errorf("first launch resumed %q, want the stored session", id)
+			}
+			if id, ok := flagValue(cmds[1], "--resume"); ok {
+				t.Errorf("retry resumed %q, want a fresh session", id)
+			}
+			prompt, _ := flagValue(cmds[1], "-p")
+			if !strings.HasPrefix(prompt, "[Previous conversation context") || !strings.Contains(prompt, "Assistant: We chose cookies.") {
+				t.Errorf("retry prompt does not open with the conversation so far:\n%s", prompt)
+			}
+
+			msgs := f.messages(t)
+			if last := msgs[len(msgs)-1]; last.Role != "assistant" || last.Content != tc.wantReply {
+				t.Errorf("last message = %+v, want %q", last, tc.wantReply)
+			}
+			if got := f.resumeInfo(t); got.SessionID != tc.wantSession || got.FocusedSpec != focused {
+				t.Errorf("session = %+v, want id %q still pinned to %s", got, tc.wantSession, focused)
+			}
+		})
+	}
+}
+
+// TestAgentTurn_PanicFreesTheSession recovers from a panic in the backend, so
+// the next message is accepted instead of finding the agent busy forever.
+func TestAgentTurn_PanicFreesTheSession(t *testing.T) {
+	f := newTurnFixture(t, []string{t.TempDir()},
+		scriptedTurn{onLaunch: func() { panic("backend bug") }},
+		scriptedTurn{stdout: agentReply("s1", "Back.")},
+	)
+	f.sendAccepted(t, map[string]any{"message": "one"})
+	f.sendAccepted(t, map[string]any{"message": "two"})
+	msgs := f.messages(t)
+	if last := msgs[len(msgs)-1]; last.Content != "Back." {
+		t.Errorf("last message = %+v, want the reply of the second turn", last)
+	}
+}
+
+// TestAgentTurn_RefusedMessages lists the messages that start no turn.
+func TestAgentTurn_RefusedMessages(t *testing.T) {
+	f := newTurnFixture(t, []string{t.TempDir()})
+	cases := []struct {
+		name, body string
+		code       int
+		text       string
+	}{
+		{"the body is not JSON", "{", http.StatusBadRequest, "invalid JSON"},
+		{"the task id is not a UUID", `{"message":"hi","focused_task":"7"}`, http.StatusBadRequest, "focused_task: invalid UUID"},
+		{"the thread does not exist", `{"message":"hi","thread":"nope"}`, http.StatusNotFound, "thread not found"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			wantResponse(t, callRoute(t, f.h.SendAgentMessage, http.MethodPost, "/api/agent/messages", tc.body), tc.code, tc.text)
+		})
+	}
+	if msgs := f.messages(t); len(msgs) != 0 {
+		t.Errorf("refused messages were stored: %+v", msgs)
+	}
+	if n := len(f.agent.commands()); n != 0 {
+		t.Errorf("agent launched %d times, want 0", n)
+	}
+
+	unconfigured := newTestHandler(t)
+	rec := callRoute(t, unconfigured.SendAgentMessage, http.MethodPost, "/api/agent/messages", `{"message":"hi"}`)
+	wantResponse(t, rec, http.StatusServiceUnavailable, "agent session not configured")
+}
+
+// TestAgentTurn_UnusableMessageLog puts a directory where the message log
+// belongs. Reading, sending and clearing each report a server error, and no
+// turn starts for a message that was not stored.
+func TestAgentTurn_UnusableMessageLog(t *testing.T) {
+	f := newTurnFixture(t, []string{t.TempDir()})
+	replaceWithDir(t, f.messagesPath())
+
+	wantResponse(t, callRoute(t, f.h.GetAgentMessages, http.MethodGet, "/api/agent/messages", ""), http.StatusInternalServerError, "")
+	wantResponse(t, callRoute(t, f.h.SendAgentMessage, http.MethodPost, "/api/agent/messages", `{"message":"hi"}`),
+		http.StatusInternalServerError, "failed to persist message")
+	wantResponse(t, callRoute(t, f.h.ClearAgentMessages, http.MethodDelete, "/api/agent/messages", ""), http.StatusInternalServerError, "")
+	if n := len(f.agent.commands()); n != 0 {
+		t.Errorf("agent launched %d times, want 0", n)
+	}
+}
+
+// TestAgentTurn_FailureThatCannotBeStored ends the turn normally when the
+// message log breaks while the agent runs.
+func TestAgentTurn_FailureThatCannotBeStored(t *testing.T) {
+	f := newTurnFixture(t, []string{t.TempDir()})
+	log := f.messagesPath()
+	f.agent.turns = []scriptedTurn{{
+		launchErr: errors.New("binary missing"),
+		onLaunch:  func() { replaceWithDir(t, log) },
+	}}
+	f.sendAccepted(t, map[string]any{"message": "hi"})
+	if f.session.IsBusy() {
+		t.Error("the session is still busy")
+	}
+}
+
+// TestAgentTurn_MessagesBeforeNeedsATimestamp refuses a page cursor that is not
+// a timestamp.
+func TestAgentTurn_MessagesBeforeNeedsATimestamp(t *testing.T) {
+	f := newTurnFixture(t, nil)
+	rec := callRoute(t, f.h.GetAgentMessages, http.MethodGet, "/api/agent/messages?before=yesterday", "")
+	wantResponse(t, rec, http.StatusBadRequest, "invalid before timestamp")
+}
+
+// TestAgentTurn_InterruptIsScopedToTheThread refuses to stop another thread's
+// turn and stops the named thread's own.
+func TestAgentTurn_InterruptIsScopedToTheThread(t *testing.T) {
+	f := newTurnFixture(t, nil)
+	f.session.SetBusy(true, "t1")
+
+	rec := callRoute(t, f.h.InterruptAgentMessage, http.MethodPost, "/api/agent/messages/interrupt?thread=t2", "")
+	wantResponse(t, rec, http.StatusConflict, "a different thread is currently running")
+	if !f.session.IsBusy() {
+		t.Fatal("the other thread's turn was stopped")
+	}
+	rec = callRoute(t, f.h.InterruptAgentMessage, http.MethodPost, "/api/agent/messages/interrupt?thread=t1", "")
+	wantResponse(t, rec, http.StatusOK, "interrupted")
+	if f.session.IsBusy() {
+		t.Error("the thread's own turn still runs")
+	}
+}
+
+// TestAgentTurn_StreamWithoutATurn covers the two ways the live stream ends
+// without output: the client leaves while the server waits for a turn, and the
+// connection cannot stream.
+func TestAgentTurn_StreamWithoutATurn(t *testing.T) {
+	f := newTurnFixture(t, nil)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	rec := httptest.NewRecorder()
+	f.h.StreamAgentMessages(rec, httptest.NewRequest(http.MethodGet, "/api/agent/messages/stream", nil).WithContext(ctx))
+	if rec.Body.Len() != 0 || len(rec.Header()) != 0 {
+		t.Errorf("wrote %q with headers %v to a client that left", rec.Body.String(), rec.Header())
+	}
+
+	f.session.StartLiveLog()
+	t.Cleanup(f.session.CloseLiveLog)
+	w := newNonFlushingWriter()
+	f.h.StreamAgentMessages(w, httptest.NewRequest(http.MethodGet, "/api/agent/messages/stream", nil))
+	if w.code != http.StatusInternalServerError || !strings.Contains(w.Body(), "streaming not supported") {
+		t.Errorf("response = %d %q, want 500 streaming not supported", w.code, w.Body())
+	}
+}
+
+// TestAgentTurn_TitleThatCannotBeUsed keeps the default thread name when the
+// title model fails or answers with blanks.
+func TestAgentTurn_TitleThatCannotBeUsed(t *testing.T) {
+	for _, tc := range []struct {
+		title string
+		err   error
+	}{{"", errors.New("model unavailable")}, {"", nil}, {"   ", nil}} {
+		f := newTurnFixture(t, nil, scriptedTurn{stdout: agentReply("s1", "ok")})
+		f.runner.GenerateAgentSessionTitleFn = func(context.Context, string) (string, error) { return tc.title, tc.err }
+		f.sendAccepted(t, map[string]any{"message": "refactor auth"})
+		if meta, _ := f.session.Sessions().Meta(f.session.Sessions().ActiveID()); meta.Name != "Chat 1" {
+			t.Errorf("title %q with error %v renamed the thread to %q", tc.title, tc.err, meta.Name)
+		}
+	}
+}
