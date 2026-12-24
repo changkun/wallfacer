@@ -71,6 +71,13 @@ committed: the commit log already holds that.
   first repository's own folder, where it could rebase what was checked out
   there, and it was told a path that does not exist.
 
+- A test run never replaces the answer of the work that it tests. When its
+  agent crashes or reports an error, the task waits for review as before with
+  the reason on its timeline, and the test counts as failed. A verdict counts
+  when the test spent the rest of the budget, and a test that the budget cut
+  off ends; both left the task marked as under test, and neither testing nor
+  submitting went on.
+
 - Stopping the server leaves a running task for the next start, which hands it
   to the user as after a crash. It was marked failed, or sent back to the
   backlog to begin again. A test that was running can be started again; the

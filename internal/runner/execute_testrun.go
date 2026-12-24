@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -80,6 +81,33 @@ func (x *taskRun) finishTest(answer string) {
 	// The summary of the test is there when the task shows its verdict.
 	x.r.GenerateTestOversight(x.id, x.task.TestRunStartTurn)
 	x.note("Test verification complete: " + strings.ToUpper(verdict))
+	if x.move(store.TaskStatusWaiting, store.TriggerSystem) == nil {
+		x.beginWaiting()
+	}
+}
+
+// failTest ends a test whose agent failed. The failure is on the task's
+// timeline and says nothing about the work, which goes on waiting for review.
+// Without any work, as in a check of a harness, the task itself fails.
+func (x *taskRun) failTest(err error) {
+	if x.task.Result == nil {
+		x.r.failTask(x.taskRecord, failure{err: err, turns: x.turns, noRetry: true})
+		return
+	}
+	logger.Runner.Error("test failed to run", "task", x.id, "error", err)
+	if _, ok := x.r.underWay(x.taskRecord); !ok {
+		return
+	}
+	x.setTurns(x.turns)
+	x.event(store.EventTypeError, map[string]string{"error": failureText(err)})
+	x.dropTest()
+}
+
+// dropTest ends a test without a verdict. It counts as failed: nothing is
+// merged on the strength of it, and no other test starts by itself. The agent
+// of the work is not sent back, because there is nothing to tell it.
+func (x *taskRun) dropTest() {
+	x.check("the verdict", x.store.UpdateTaskTestRun(x.ctx, x.id, false, "fail"))
 	if x.move(store.TaskStatusWaiting, store.TriggerSystem) == nil {
 		x.beginWaiting()
 	}

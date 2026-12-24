@@ -98,6 +98,20 @@ type failure struct {
 	noRetry bool // the task needs its user, or whoever failed it tries again
 }
 
+// underWay returns the task when a failure is one of the task: while it is
+// worked on, and the server does not stop.
+func (r *Runner) underWay(t taskRecord) (*store.Task, bool) {
+	if r.shutdownCtx.Err() != nil {
+		return nil, false
+	}
+	task, err := t.read()
+	if err != nil {
+		t.check("a failure", err)
+		return nil, false
+	}
+	return task, task.Status == store.TaskStatusInProgress || task.Status == store.TaskStatusCommitting
+}
+
 // failTask is the one way in which a task fails: the reason is on its record
 // before its status changes, because the status is what others react to. A
 // failure that may pass is tried again from the backlog.
@@ -107,16 +121,12 @@ type failure struct {
 // next start hands the task to its user.
 func (r *Runner) failTask(t taskRecord, f failure) {
 	logger.Runner.Error("task failed", "task", t.id, "error", f.err)
-	if r.shutdownCtx.Err() != nil {
+	task, ok := r.underWay(t)
+	if !ok {
 		return
 	}
-	task, err := t.read()
-	if err != nil {
-		t.check("a failure", err)
-		return
-	}
-	if task.Status != store.TaskStatusInProgress && task.Status != store.TaskStatusCommitting {
-		return
+	if task.IsTestRun {
+		t.check("the end of a test", t.store.UpdateTaskTestRun(t.ctx, t.id, false, ""))
 	}
 	category := cmp.Or(f.category, classifyFailure(f.err))
 	text := cmp.Or(f.text, failureText(f.err))

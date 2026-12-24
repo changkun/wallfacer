@@ -172,7 +172,10 @@ func (x *taskRun) takeTurns(ctx context.Context) {
 		x.r.taskBackground("oversight watch", x.id, func() { x.r.periodicOversightWorker(overseen, x.id) })
 	}
 	if err := x.prepareWorktrees(); err != nil {
-		x.r.failTask(x.taskRecord, failure{err: err, category: store.FailureCategoryWorktree, session: x.session, noRetry: true})
+		x.r.failTask(x.taskRecord, failure{
+			err: err, category: store.FailureCategoryWorktree, session: x.session, noRetry: true,
+			keep: x.testing && x.task.Result != nil,
+		})
 		return
 	}
 	defer func() {
@@ -230,7 +233,9 @@ func (x *taskRun) turn(ctx context.Context) (goOn bool) {
 		x.r.failTask(x.taskRecord, commitHistoryFailure(err))
 		return false
 	}
-	if answered {
+	// The verdict of a finished test counts, whatever it cost.
+	verdict := x.testing && err == nil && !cut(res.Output)
+	if answered && !verdict {
 		if spent := x.overBudget(); spent != "" {
 			x.pauseForBudget(spent)
 			return false
@@ -346,6 +351,10 @@ func (x *taskRun) overBudget() string {
 func (x *taskRun) pauseForBudget(spent string) {
 	x.check("the failure category", x.store.SetTaskFailureCategory(x.ctx, x.id, store.FailureCategoryBudget))
 	x.event(store.EventTypeSystem, map[string]any{"message": spent, "budget_exceeded": true})
+	if x.testing {
+		x.dropTest()
+		return
+	}
 	x.wait()
 }
 
@@ -359,6 +368,10 @@ func (x *taskRun) wait() {
 
 // fail ends a run whose agent did not come to an end by itself.
 func (x *taskRun) fail(res *agentResult, err error) {
+	if x.testing {
+		x.failTest(err)
+		return
+	}
 	f := failure{err: err, session: x.session, turns: x.turns}
 	if res != nil && res.Output != nil {
 		f.stop = res.Output.StopReason
@@ -370,11 +383,16 @@ func (x *taskRun) fail(res *agentResult, err error) {
 	x.r.failTask(x.taskRecord, f)
 }
 
-// next decides by the reason that the agent stopped for. It reports whether
-// the agent has to go on, which it does after a limit on one answer.
+// cut reports whether the agent stopped at a limit on one answer, and so has
+// more to say.
+func cut(out *agentOutput) bool {
+	return out.StopReason == "max_tokens" || out.StopReason == "pause_turn"
+}
+
+// next decides what follows an answer, and reports whether the agent has to go
+// on.
 func (x *taskRun) next(out *agentOutput) (goOn bool) {
-	switch out.StopReason {
-	case "max_tokens", "pause_turn":
+	if cut(out) {
 		if out.StopReason == "max_tokens" {
 			x.r.notifyStopReason(x.id, out.StopReason)
 		}
@@ -382,14 +400,13 @@ func (x *taskRun) next(out *agentOutput) (goOn bool) {
 		x.prompt = ""
 		return true
 	}
-	switch {
-	case x.testing:
+	if x.testing {
 		x.finishTest(out.Result)
-	default:
-		if out.StopReason == "end_turn" {
-			x.note("Task complete — awaiting review.")
-		}
-		x.wait()
+		return false
 	}
+	if out.StopReason == "end_turn" {
+		x.note("Task complete — awaiting review.")
+	}
+	x.wait()
 	return false
 }

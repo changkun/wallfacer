@@ -199,23 +199,34 @@ func TestEdge_CrashIsOnRecord(t *testing.T) {
 	}
 }
 
-// TestEdge_TestRunKeepsTheWork checks a verification turn: the verdict and the
-// feedback of a failure are stored, while the answer and the session of the
-// implementation stay.
+// TestEdge_TestRunKeepsTheWork checks a verification: its verdict is stored,
+// also when it spent the rest of the budget, and the answer and the session of
+// the implementation stay, also when the verification itself fails. The task
+// waits in every case. Feedback for the implementation comes only from a test
+// that found something.
 func TestEdge_TestRunKeepsTheWork(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name, answer, verdict string
+		name     string
+		reply    reply
+		budget   float64
+		verdict  string
+		feedback string // empty: none
+		event    string // among the errors, or the budget's
 	}{
-		{"pass", "all good\n\n**PASS**", "pass"},
-		{"fail", "the sum is wrong\n\n**FAIL**", "fail"},
-		{"no verdict counts as a failure", "I looked at it", "fail"},
+		{name: "pass", reply: says("all good\n\n**PASS**"), verdict: "pass"},
+		{name: "fail", reply: says("the sum is wrong\n\n**FAIL**"), verdict: "fail", feedback: "the sum is wrong"},
+		{name: "no verdict counts as a failure", reply: says("I looked at it"), verdict: "fail", feedback: "I looked at it"},
+		{name: "pass at the end of the budget", reply: says("**PASS**"), budget: 0.001, verdict: "pass"},
+		{name: "cut off at the end of the budget", reply: ends("half", "max_tokens", false), budget: 0.001, verdict: "fail", event: "cost budget exceeded"},
+		{name: "crash", reply: reply{Stdout: started, Stderr: "segfault", Exit: 3}, verdict: "fail", event: "segfault"},
+		{name: "agent error", reply: ends("not signed in", "", true), verdict: "fail", event: "not signed in"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
-			b := newBench(t, []string{t.TempDir()}, taskRules(says(tc.answer)))
-			task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
+			b := newBench(t, []string{t.TempDir()}, taskRules(tc.reply))
+			task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{MaxCostUSD: tc.budget})
 			if err := b.store.UpdateTaskResult(ctx, task.ID, "implemented", "impl-session", "end_turn", 0); err != nil {
 				t.Fatal(err)
 			}
@@ -229,11 +240,38 @@ func TestEdge_TestRunKeepsTheWork(t *testing.T) {
 			if text(task.Result) != "implemented" || text(task.SessionID) != "impl-session" {
 				t.Errorf("result %q, session %q, want the implementation's", text(task.Result), text(task.SessionID))
 			}
-			if got := strings.Contains(task.PendingTestFeedback, tc.answer); got != (tc.verdict == "fail") {
-				t.Errorf("feedback = %q for the verdict %s", task.PendingTestFeedback, tc.verdict)
+			if got := task.PendingTestFeedback; !strings.Contains(got, tc.feedback) || tc.feedback == "" && got != "" {
+				t.Errorf("feedback = %q, want %q", got, tc.feedback)
+			}
+			if got := b.events(task, store.EventTypeError) + b.events(task, store.EventTypeSystem); !strings.Contains(got, tc.event) {
+				t.Errorf("events = %s, want %q", got, tc.event)
+			}
+			if tc.event != "" {
+				return
 			}
 			if o, err := b.store.GetTestOversight(task.ID); err != nil || o.Status != store.OversightStatusReady {
 				t.Errorf("test summary = %+v, %v, want it ready", o, err)
+			}
+		})
+	}
+}
+
+// TestEdge_AFailedSmokeCheckSaysWhy checks a test of a task that has no answer
+// yet, such as the check of a harness in the settings: there is nothing to
+// review, so the task fails, once, and the failure is its result.
+func TestEdge_AFailedSmokeCheckSaysWhy(t *testing.T) {
+	t.Parallel()
+	for why, r := range map[string]reply{"not signed in": ends("not signed in", "", true), "segfault": {Stderr: "segfault", Exit: 3}} {
+		t.Run(why, func(t *testing.T) {
+			t.Parallel()
+			b := newBench(t, []string{t.TempDir()}, taskRules(r))
+			task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
+			if err := b.store.UpdateTaskTestRun(t.Context(), task.ID, true, ""); err != nil {
+				t.Fatal(err)
+			}
+			task = b.run(task, "say PASS", "")
+			if task.Status != store.TaskStatusFailed || !strings.Contains(text(task.Result), why) || task.IsTestRun || task.LastTestResult != "" {
+				t.Errorf("status %s, result %q, still testing %v, verdict %q, want it failed with the reason", task.Status, text(task.Result), task.IsTestRun, task.LastTestResult)
 			}
 		})
 	}

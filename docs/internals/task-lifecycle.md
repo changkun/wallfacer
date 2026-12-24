@@ -189,10 +189,15 @@ Test agent runs (IsTestRun = true):
   Process executes: inspect code, run tests, verify requirements.
   Agent must end its response with **PASS** or **FAIL**.
 
-On end_turn:
-  parseTestVerdict() extracts "pass", "fail", or "unknown" from the result.
+On end_turn, also when the budget is spent:
+  parseTestVerdict() reads "pass" or "fail" from the answer; none counts as "fail".
   Records verdict in LastTestResult.
   Transitions in_progress → waiting (no commit).
+
+When the agent fails, or the budget cuts it off:
+  The task keeps the implementation's Result and SessionID.
+  Records "fail" without feedback, so no agent is sent back to work on it.
+  Transitions in_progress → waiting, with an error event that says why.
   Test output is shown separately from implementation output in the task detail panel.
 ```
 
