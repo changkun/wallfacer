@@ -97,8 +97,11 @@ func (p *Runtime) Stop() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	if p.turn != nil && p.turn.handle != nil {
-		_ = p.turn.handle.Kill() // it fails when the process has already exited
+	if p.turn != nil {
+		p.turn.stopped = true
+		if p.turn.handle != nil {
+			_ = p.turn.handle.Kill() // it fails when the process has already exited
+		}
 	}
 	p.active = false
 }
@@ -171,6 +174,7 @@ func (p *Runtime) Interrupt() error {
 		return fmt.Errorf("agentsession: not busy")
 	}
 	p.turn = nil
+	t.stopped = true
 	h, log := t.handle, t.log
 	p.mu.Unlock()
 

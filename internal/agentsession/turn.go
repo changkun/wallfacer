@@ -29,6 +29,8 @@ type Turn struct {
 	log    *livelog.Log    // output of the current run
 	ran    bool            // log belongs to a run
 	handle executor.Handle // process of the current run, nil before it started
+	// stopped is set by whoever ended the turn before the agent did.
+	stopped bool
 }
 
 // Begin claims the runtime for a turn in the given thread. It reports false,
@@ -53,6 +55,14 @@ func (t *Turn) End() {
 	log := t.log
 	t.runtime.mu.Unlock()
 	log.Close()
+}
+
+// Stopped reports whether the turn was interrupted, or its session stopped,
+// before the turn ended.
+func (t *Turn) Stopped() bool {
+	t.runtime.mu.Lock()
+	defer t.runtime.mu.Unlock()
+	return t.stopped
 }
 
 // Write adds to the live output.

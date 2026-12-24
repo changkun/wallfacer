@@ -64,6 +64,10 @@ func (h *Handler) runAgentTurn(ctx context.Context, t agentTurn) {
 		t.saveSession("")
 		raw = t.ask(ctx, t.conversation.BuildHistoryContext()+t.prompt, "")
 	}
+	if t.Stopped() && !agentsession.HasResult(raw) {
+		t.storeStoppedReply(raw)
+		return
+	}
 	if agentsession.IsErrorResult(raw) {
 		persistAgentFailure(t.conversation, raw, t.focusedSpec, t.focusedTask)
 		return
@@ -72,8 +76,32 @@ func (h *Handler) runAgentTurn(ctx context.Context, t agentTurn) {
 	h.storeAgentReply(ctx, t, raw)
 }
 
-// ask runs the agent once and returns its output. A run that fails ends in an
-// error result, whether the agent wrote one or not.
+// storeStoppedReply keeps what the agent had said when the turn was stopped, and
+// says that it was.
+func (t agentTurn) storeStoppedReply(raw []byte) {
+	if text := agentsession.ExtractResultText(raw); text != "" {
+		t.append(agentsession.Message{
+			Role:        "assistant",
+			Content:     text,
+			Timestamp:   time.Now().UTC(),
+			FocusedSpec: t.focusedSpec,
+			FocusedTask: t.focusedTask,
+			RawOutput:   string(raw),
+		})
+	}
+	t.append(agentsession.Message{
+		Role:        "system",
+		Content:     replyStopped,
+		Timestamp:   time.Now().UTC(),
+		FocusedSpec: t.focusedSpec,
+		FocusedTask: t.focusedTask,
+	})
+}
+
+const replyStopped = "The reply was stopped before it was complete."
+
+// ask runs the agent once and returns its output. A run that fails on its own
+// ends in an error result, whether the agent wrote one or not.
 func (t agentTurn) ask(ctx context.Context, prompt, resume string) []byte {
 	cmd := []string{"-p", prompt, "--verbose", "--output-format", "stream-json"}
 	if t.pinnedTask != "" {
@@ -86,6 +114,7 @@ func (t agentTurn) ask(ctx context.Context, prompt, resume string) []byte {
 	res, err := t.Run(ctx, cmd, t.harness)
 	raw := res.Stdout
 	switch {
+	case t.Stopped():
 	case errors.Is(err, agentsession.ErrNotStarted):
 		slog.Error("agent did not start", "thread", t.threadID, "error", err)
 		return writeAgentFailure(t, "agent_launch_failed",

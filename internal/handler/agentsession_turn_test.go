@@ -807,6 +807,41 @@ func TestAgentTurn_MessagesBeforeNeedsATimestamp(t *testing.T) {
 	wantResponse(t, rec, http.StatusBadRequest, "invalid before timestamp")
 }
 
+// TestAgentTurn_StoppedReply stops the agent in the middle of its answer. What
+// had arrived is kept, and the conversation says that the reply was stopped
+// instead of blaming the agent.
+func TestAgentTurn_StoppedReply(t *testing.T) {
+	f := newTurnFixture(t, nil)
+	for name, stop := range map[string]func(){
+		"by an interrupt":        func() { _ = f.session.Interrupt() },
+		"with the whole session": f.session.Stop,
+	} {
+		for _, said := range []string{"First I read the", ""} {
+			_, cs := f.thread(t)
+			if err := cs.Clear(); err != nil {
+				t.Fatal(err)
+			}
+			out := ""
+			want := []string{"user", "system"}
+			if said != "" {
+				out, want = agentSays(said), []string{"user", "assistant", "system"}
+			}
+			f.agent.turns = []scriptedTurn{{stdout: out, exitCode: -1, onLaunch: stop}}
+			f.sendAccepted(t, map[string]any{"message": "explain the store"})
+			waittest.For(t, 10*time.Second, func() bool { return len(f.messages(t)) == len(want) })
+
+			msgs := f.messages(t)
+			var roles []string
+			for _, m := range msgs {
+				roles = append(roles, m.Role)
+			}
+			if !slices.Equal(roles, want) || msgs[len(msgs)-1].Content != "The reply was stopped before it was complete." || (said != "" && msgs[1].Content != said) {
+				t.Errorf("stopped %s after %q: messages = %+v", name, said, msgs)
+			}
+		}
+	}
+}
+
 // TestAgentTurn_InterruptIsScopedToTheThread refuses to stop another thread's
 // turn and stops the named thread's own.
 func TestAgentTurn_InterruptIsScopedToTheThread(t *testing.T) {
