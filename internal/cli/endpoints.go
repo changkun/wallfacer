@@ -235,14 +235,9 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 		"StreamLogs":    {serve: withID(h.StreamLogs)},
 		"GetTurnUsage":  {serve: withID(h.GetTurnUsage)},
 
-		"ServeOutput": {serve: func(w http.ResponseWriter, r *http.Request) {
-			id, err := uuid.Parse(r.PathValue("id"))
-			if err != nil {
-				http.Error(w, "invalid task id", http.StatusBadRequest)
-				return
-			}
+		"ServeOutput": {serve: withID(func(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 			h.ServeOutput(w, r, id, r.PathValue("filename"))
-		}},
+		})},
 
 		// Task span / oversight analytics.
 		"GetTaskSpans": {serve: withID(h.GetTaskSpans)},
