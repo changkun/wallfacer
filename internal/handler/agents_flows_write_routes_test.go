@@ -58,7 +58,7 @@ func newDefinitionHandler(t *testing.T) (*Handler, string) {
 	// The runner also watches the folders and reloads them on a goroutine of its
 	// own. These tests are about the requests, so the watchers are stopped.
 	r.Shutdown()
-	return NewHandler(s, r, dir, nil, nil), dir
+	return newHandler(t, s, r, dir, nil, nil), dir
 }
 
 // TestRegistryRoute_Lifecycle creates, changes, reads and deletes one agent and

@@ -129,7 +129,7 @@ func newTurnFixtureWithStore(t *testing.T, s *store.Store, workspaces []string, 
 		dir:    filepath.Join(configDir, "agent-sessions", "turns"),
 	}
 	f.session = agentsession.New(agentsession.Config{Backend: f.agent, ConfigDir: configDir, Fingerprint: "turns"})
-	f.h = NewHandler(s, f.runner, t.TempDir(), workspaces, nil)
+	f.h = newHandler(t, s, f.runner, t.TempDir(), workspaces, nil)
 	f.h.SetAgentSession(f.session)
 	return f
 }

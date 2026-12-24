@@ -50,7 +50,7 @@ func newRunningTask(t *testing.T, agent harness.ID, storedTurn string) runningTa
 		t.Fatal(err)
 	}
 	live := livelog.New()
-	h := NewHandler(f.store, liveRunner{&runner.MockRunner{}, live}, t.TempDir(), []string{f.ws}, nil)
+	h := newHandler(t, f.store, liveRunner{&runner.MockRunner{}, live}, t.TempDir(), []string{f.ws}, nil)
 	return runningTask{h: h, id: task.ID, live: live}
 }
 

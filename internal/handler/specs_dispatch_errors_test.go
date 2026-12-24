@@ -42,7 +42,7 @@ func newDispatchFixture(t *testing.T) *dispatchFixture {
 func newDispatchFixtureWithStore(t *testing.T, s *store.Store) *dispatchFixture {
 	t.Helper()
 	f := &dispatchFixture{store: s, runner: &runner.MockRunner{}, ws: t.TempDir()}
-	f.h = NewHandler(s, f.runner, t.TempDir(), []string{f.ws}, nil)
+	f.h = newHandler(t, s, f.runner, t.TempDir(), []string{f.ws}, nil)
 	return f
 }
 

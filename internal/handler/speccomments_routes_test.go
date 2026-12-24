@@ -40,7 +40,7 @@ func newCommentFixture(t *testing.T) *commentFixture {
 		return nil
 	})
 	// The second folder has neither the specs nor a remote.
-	f.h = NewHandler(nil, &runner.MockRunner{}, t.TempDir(), []string{t.TempDir(), f.ws}, nil)
+	f.h = newHandler(t, nil, &runner.MockRunner{}, t.TempDir(), []string{t.TempDir(), f.ws}, nil)
 	f.h.SetCommentRelay(f.relay)
 	return f
 }
