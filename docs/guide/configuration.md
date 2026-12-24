@@ -151,7 +151,7 @@ Sign the CLI (and the local web UI) in to auth.latere.ai using the device-author
 ```
 wallfacer auth login    # Sign in (opens a browser for confirmation)
 wallfacer auth logout   # Remove the locally stored token
-wallfacer auth whoami   # Print the saved token's expiry
+wallfacer auth whoami   # Print the saved principal_id and org_id and the token's expiry
 ```
 
 Login flags: `-auth-url` (default `https://auth.latere.ai`), `-client-id` (default `wallfacer-cli`), `-scopes`, `-org` (scope the login to an organization), `-personal` (force personal context), `-no-browser` (print the verification URL instead of opening it).

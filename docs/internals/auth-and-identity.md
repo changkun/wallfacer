@@ -34,7 +34,7 @@ Two consumers drive the device-authorization grant:
 
 The driver is wired only in local mode (`!cloudMode` in `internal/cli/server.go`). Cloud deployments force the browser `/login` flow and have no writable per-user token store, so the endpoints answer 503 there, which is also the signal the SPA uses to fall back to the `/login` redirect instead of showing the device modal. Where `/api/config` reports `auth_redirect_enabled: false`, the SPA does not take that fallback and shows the reason in the modal.
 
-**The CLI.** `wallfacer auth login|logout|whoami` (`internal/cli/auth.go`) runs the same grant from a terminal via `authkit.NewDeviceCodeClient`, defaulting to the `wallfacer-cli` public client. Flags: `-auth-url`, `-client-id`, `-scopes`, `-org=<uuid>` / `-personal` (org-scoped login), `-no-browser`. `whoami` prints token expiry only; the access token is intentionally never echoed (`latere auth print-token` is the supported retrieval path).
+**The CLI.** `wallfacer auth login|logout|whoami` (`internal/cli/auth.go`) runs the same grant from a terminal via `authkit.NewDeviceCodeClient`, defaulting to the `wallfacer-cli` public client. Flags: `-auth-url`, `-client-id`, `-scopes`, `-org=<uuid>` / `-personal` (org-scoped login), `-no-browser`. `whoami` prints the principal_id and org_id the token names and its expiry; the access token is intentionally never echoed (`latere auth print-token` is the supported retrieval path).
 
 ## Middleware Chain
 
