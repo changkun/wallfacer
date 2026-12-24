@@ -160,7 +160,25 @@ func startCoordinationClient(ctx context.Context, configDir string, wsMgr *works
 		})
 	}
 	go connector.Run(ctx)
+	go announceWorkspaceChanges(ctx, wsMgr, connector)
 	return gate
+}
+
+// announceWorkspaceChanges sends the coordinator a new manifest whenever the
+// open workspaces or their folders change, until ctx ends. The manifest is
+// built from the manager's present state, so a notification the manager drops
+// for a full channel loses nothing.
+func announceWorkspaceChanges(ctx context.Context, wsMgr *workspace.Manager, connector *client.Connector) {
+	id, changes := wsMgr.Subscribe()
+	defer wsMgr.Unsubscribe(id)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-changes:
+			connector.Announce()
+		}
+	}
 }
 
 // newCoordinationTokenStore opens the persisted token store the connector reads

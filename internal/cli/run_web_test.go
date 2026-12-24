@@ -130,17 +130,25 @@ func (s *liveServer) waitForCoordination(t *testing.T, want coordination) {
 	})
 }
 
-// startSignedInRun starts a board on a repository with one spec, signed in at
-// ids and pointed at the coordinator of web.
-func startSignedInRun(t *testing.T, ids *identityService, web *liveServer) *liveServer {
+// specRepo returns a repository with the given origin and one spec in
+// specs/local.
+func specRepo(t *testing.T, origin, specName string) string {
 	t.Helper()
-	repo, dir := t.TempDir(), t.TempDir()
-	for _, args := range [][]string{{"init", "-q"}, {"remote", "add", "origin", "git@github.com:acme/app.git"}} {
+	repo := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"remote", "add", "origin", origin}} {
 		if out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v: %s", args, err, out)
 		}
 	}
-	writeSpecFile(t, filepath.Join(repo, "specs", "local", "a.md"), warnedSpec("A")+"\nA line to talk about.\n")
+	writeSpecFile(t, filepath.Join(repo, "specs", "local", specName), warnedSpec("A")+"\nA line to talk about.\n")
+	return repo
+}
+
+// startSignedInRun starts a board on a repository with one spec, signed in at
+// ids and pointed at the coordinator of web.
+func startSignedInRun(t *testing.T, ids *identityService, web *liveServer) *liveServer {
+	t.Helper()
+	repo, dir := specRepo(t, "git@github.com:acme/app.git", "a.md"), t.TempDir()
 	groups, err := json.Marshal([]map[string]any{{"workspaces": []string{repo}}}, jsonopt.Write)
 	if err != nil {
 		t.Fatal(err)
@@ -205,6 +213,45 @@ func TestCommand_SpecCommentRoundTrip(t *testing.T) {
 		return resp.StatusCode == http.StatusServiceUnavailable
 	})
 	s.waitForCoordination(t, coordination{State: "opted-out", SignedIn: true})
+}
+
+// TestCommand_SpecCommentInAWorkspaceOpenedLater holds that a comment comes
+// back for a repository that was not open when the board connected, and for one
+// added to the open workspace afterwards.
+func TestCommand_SpecCommentInAWorkspaceOpenedLater(t *testing.T) {
+	ids := newIdentityService(t)
+	s := startSignedInRun(t, ids, startWeb(t, ids, "wallfacer"))
+	s.waitForCoordination(t, coordination{State: "connected", OptedIn: true, SignedIn: true})
+	events := s.commentStream(t)
+
+	later := specRepo(t, "git@github.com:acme/later.git", "b.md")
+	id := s.openWorkspace(t, later)
+	s.commentComesBack(t, events, "specs/local/b.md", "github.com/acme/later")
+
+	added := specRepo(t, "git@github.com:acme/added.git", "c.md")
+	folders, err := json.Marshal(map[string]any{"folders": []string{later, added}}, jsonopt.Write)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp, body := s.do(t, http.MethodPut, "/api/workspaces/"+id, string(folders)); resp.StatusCode != http.StatusOK {
+		t.Fatalf("add a folder: %d %s", resp.StatusCode, body)
+	}
+	s.commentComesBack(t, events, "specs/local/c.md", "github.com/acme/added")
+}
+
+// commentComesBack waits until the coordinator knows repo, comments on the
+// spec and waits for the comment on the live stream.
+func (s *liveServer) commentComesBack(t *testing.T, events <-chan speccomment.Event, spec, repo string) {
+	t.Helper()
+	for nextEvent(t, events, speccomment.OpSync).Repo != repo {
+	}
+	comment := `{"op":"create","spec":"` + spec + `","body":"why?","start_line":1,"end_line":1}`
+	if resp, body := s.do(t, http.MethodPost, "/api/spec-comments", comment); resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("comment on %s: %d %s", spec, resp.StatusCode, body)
+	}
+	if ev := nextEvent(t, events, speccomment.OpCreate); ev.Repo != repo || ev.Thread == nil || ev.Thread.SpecPath != spec {
+		t.Errorf("event = %+v, want the comment on %s of %s", ev, spec, repo)
+	}
 }
 
 // TestCommand_CoordinatorRefusesTheToken holds that a board whose token the

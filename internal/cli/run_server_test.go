@@ -369,8 +369,8 @@ func TestCommand_RunGitHubConnection(t *testing.T) {
 	}
 }
 
-// openWorkspace creates a workspace of one folder and opens it.
-func (s *liveServer) openWorkspace(t *testing.T, folder string) {
+// openWorkspace creates a workspace of one folder, opens it and returns its id.
+func (s *liveServer) openWorkspace(t *testing.T, folder string) string {
 	t.Helper()
 	body := fmt.Sprintf(`{"name":"w","folders":[%q]}`, folder)
 	resp, got := s.do(t, http.MethodPost, "/api/workspaces", body)
@@ -383,4 +383,5 @@ func (s *liveServer) openWorkspace(t *testing.T, folder string) {
 	if resp, got := s.do(t, http.MethodPost, "/api/workspaces/"+made.ID+"/activate", ""); resp.StatusCode/100 != 2 {
 		t.Fatalf("open the workspace: %d %s", resp.StatusCode, got)
 	}
+	return made.ID
 }
