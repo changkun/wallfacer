@@ -154,6 +154,22 @@ func TestRegistryRoute_StepsNameUserAgents(t *testing.T) {
 	}
 }
 
+// TestRegistryRoute_AgentInUse keeps an agent as long as a flow has a step for
+// it, and names the flow.
+func TestRegistryRoute_AgentInUse(t *testing.T) {
+	h, _ := newDefinitionHandler(t)
+	wantResponse(t, callRoute(t, h.CreateAgent, http.MethodPost, "/", `{"slug":"poet","title":"The Poet"}`), http.StatusCreated, "")
+	wantResponse(t, callRoute(t, h.CreateFlow, http.MethodPost, "/", `{"slug":"verse","name":"Verse","steps":[{"agent_slug":"poet"}]}`), http.StatusCreated, "")
+
+	rec := callRoute(t, h.DeleteAgent, http.MethodDelete, "/", "", "slug", "poet")
+	wantResponse(t, rec, http.StatusConflict, "agent_in_use")
+	wantResponse(t, rec, http.StatusConflict, `"flows":["Verse"]`)
+	wantResponse(t, callRoute(t, h.GetAgent, http.MethodGet, "/", "", "slug", "poet"), http.StatusOK, "The Poet")
+
+	wantResponse(t, callRoute(t, h.DeleteFlow, http.MethodDelete, "/", "", "slug", "verse"), http.StatusNoContent, "")
+	wantResponse(t, callRoute(t, h.DeleteAgent, http.MethodDelete, "/", "", "slug", "poet"), http.StatusNoContent, "")
+}
+
 // TestRegistryRoute_StorageFailures reports a definition that cannot be removed
 // and, once the folder is no folder at all, one that cannot be stored.
 func TestRegistryRoute_StorageFailures(t *testing.T) {

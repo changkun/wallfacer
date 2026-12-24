@@ -7,11 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"latere.ai/x/pkg/httpjson"
 	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/agents"
+	"latere.ai/x/wallfacer/internal/flow"
 )
 
 // AgentResponse is the wire shape for an agent descriptor surfaced on
@@ -224,13 +226,32 @@ func (h *Handler) UpdateAgent(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, describeAgent(req.toRole()))
 }
 
-// DeleteAgent handles DELETE /api/agents/{slug}. Built-in agents
-// cannot be deleted; the response is idempotent for user-authored
-// agents (204 even if the file was already gone).
+var failAgentInUse = newFailure(http.StatusConflict, "agent_in_use",
+	"A fleet uses this agent. Remove the agent from the fleet first.")
+
+// flowsWithAgent returns the names of the flows that have a step for the agent.
+func (h *Handler) flowsWithAgent(slug string) []string {
+	var names []string
+	for _, f := range h.flowsRegistry().List() {
+		if slices.ContainsFunc(f.Steps, func(s flow.Step) bool { return s.AgentSlug == slug }) {
+			names = append(names, f.Name)
+		}
+	}
+	return names
+}
+
+// DeleteAgent handles DELETE /api/agents/{slug}. An agent that is built in or
+// that a flow uses cannot be deleted; the refusal names the flows in
+// details.flows. The response is idempotent (204 even if the file was already
+// gone).
 func (h *Handler) DeleteAgent(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
 	if agents.IsBuiltin(slug) {
 		http.Error(w, fmt.Sprintf("agent %q is built-in and cannot be deleted", slug), http.StatusConflict)
+		return
+	}
+	if flows := h.flowsWithAgent(slug); len(flows) > 0 {
+		failWith(w, r, failAgentInUse, nil, map[string]any{"flows": flows})
 		return
 	}
 	dir := h.runner.AgentsDir()
