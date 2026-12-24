@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"latere.ai/x/pkg/authkit"
@@ -150,6 +151,38 @@ func TestWorkspaceUpdate_Limits(t *testing.T) {
 	d = put(`{"max_parallel":null}`)
 	if d.MaxParallel != nil || d.MaxTestParallel == nil || *d.MaxTestParallel != 1 {
 		t.Fatalf("null should clear only max_parallel: %+v", d)
+	}
+}
+
+// TestWorkspaceUpdate_UnusableLimit verifies that a limit that is not a whole
+// number of at least 0 is refused, and that the request changes nothing then.
+func TestWorkspaceUpdate_UnusableLimit(t *testing.T) {
+	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
+	created, err := h.workspace.Create("A", []string{ws}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	two := 2
+	if _, err := h.workspace.SetLimits(created.ID, &two, &two); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"max_parallel", "max_test_parallel"} {
+		for _, value := range []string{"2.5", "-3", `"4"`, "true"} {
+			r := httptest.NewRequest(http.MethodPut, "/api/workspaces/"+created.ID, strings.NewReader(`{"name":"B","`+field+`":`+value+`}`))
+			r.SetPathValue("id", created.ID)
+			w := httptest.NewRecorder()
+			h.UpdateWorkspace(w, r)
+			if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), `"field":"`+field+`"`) {
+				t.Errorf("%s = %s: %d %s, want 422 that names the field", field, value, w.Code, w.Body)
+			}
+		}
+	}
+	got, _, err := h.workspace.WorkspaceByID(created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Name != "A" || got.MaxParallel == nil || *got.MaxParallel != 2 || got.MaxTestParallel == nil || *got.MaxTestParallel != 2 {
+		t.Errorf("workspace = %+v, want it as it was", got)
 	}
 }
 
