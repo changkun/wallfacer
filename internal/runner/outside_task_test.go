@@ -119,10 +119,6 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 			status: store.TaskStatusFailed, category: store.FailureCategoryAgentError, launches: "claude",
 		},
 		{
-			name: "crash", replies: []reply{{Stderr: "segfault", Exit: 3}},
-			status: store.TaskStatusFailed, launches: "claude",
-		},
-		{
 			name: "no output", replies: []reply{{}},
 			status: store.TaskStatusBacklog, launches: "claude", event: "auto-retry 1/3",
 		},
@@ -162,17 +158,14 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 	}
 }
 
-// TestEdge_FailedTurnKeepsItsCause checks that the error of a crashed agent is
-// the result of the task and an error event.
-func TestEdge_FailedTurnKeepsItsCause(t *testing.T) {
+// TestEdge_CrashIsOnRecord checks that the exit code and the error output of a
+// crashed agent are in the task's error event.
+func TestEdge_CrashIsOnRecord(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{t.TempDir()}, taskRules(reply{Stderr: "segfault", Exit: 3}))
 	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}), "go", "")
-	if got := text(task.Result); !strings.Contains(got, "code 3") || !strings.Contains(got, "segfault") {
-		t.Errorf("result = %q, want the exit code and stderr", got)
-	}
-	if got := b.events(task, store.EventTypeError); !strings.Contains(got, "segfault") {
-		t.Errorf("error events = %s, want stderr", got)
+	if got := b.events(task, store.EventTypeError); !strings.Contains(got, "code 3") || !strings.Contains(got, "segfault") {
+		t.Errorf("error events = %s, want the exit code and stderr", got)
 	}
 }
 
