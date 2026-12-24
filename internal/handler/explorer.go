@@ -479,11 +479,13 @@ func (h *Handler) ExplorerFileStream(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// The client reads the file when it hears "connected", so every change after
+	// that must differ from this fingerprint.
+	last := fileFingerprint(resolved)
 	if err := stream.Event("connected", []byte("{}")); err != nil {
 		return
 	}
 
-	last := fileFingerprint(resolved)
 	emitIfChanged := func() error {
 		fp := fileFingerprint(resolved)
 		if fp == last {

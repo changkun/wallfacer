@@ -144,6 +144,33 @@ func TestExplorerRoute_StreamsEnd(t *testing.T) {
 	}
 }
 
+// fileChangingClient changes the watched file at the moment it hears that the
+// stream is connected.
+type fileChangingClient struct {
+	*syncSSERecorder
+	change func()
+}
+
+func (c fileChangingClient) Write(p []byte) (int, error) {
+	if strings.Contains(string(p), "connected") {
+		c.change()
+	}
+	return c.syncSSERecorder.Write(p)
+}
+
+// TestExplorerRoute_FileStreamMissesNoChange reports a change that comes as
+// soon as the stream says that it is connected.
+func TestExplorerRoute_FileStreamMissesNoChange(t *testing.T) {
+	ws := t.TempDir()
+	h := newStaticWorkspaceHandler(t, []string{ws})
+	writeTestSpec(t, ws, "a.md", "before")
+	client := fileChangingClient{newSyncSSERecorder(), func() { writeTestSpec(t, ws, "a.md", "changed since") }}
+	startStream(t, h.ExplorerFileStream, client, explorerURL("file/stream", ws, filepath.Join(ws, "a.md")))
+	if !waitForBody(client.syncSSERecorder, "event: changed\n", 10*time.Second) {
+		t.Errorf("sent %q, want the change", client.body())
+	}
+}
+
 // TestExplorerRoute_FileStreamEndsOnChange ends the stream when the change of
 // the file can no longer be sent.
 func TestExplorerRoute_FileStreamEndsOnChange(t *testing.T) {
