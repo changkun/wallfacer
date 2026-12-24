@@ -180,17 +180,18 @@ The write path uses `os.OpenFile(..., O_CREATE|O_EXCL|O_WRONLY, 0o644)` by defau
 
 ### Runtime
 
-`internal/agentsession/runtime.go` manages a singleton runtime per workspace group, keyed by the workspace **fingerprint** (sha256 of the sorted workspace paths, truncated to 12 chars in the spec name as `wallfacer-agent-<fp>`). Each chat message execs a fresh agent process via the host backend (`Exec`); continuity across messages comes from persisted session history and session resume, not a reused process. A fixed synthetic task ID, `agentSessionTaskID = "agent-session"`, tags these execs via the `wallfacer.task.id` label.
+`internal/agentsession/runtime.go` manages a singleton runtime per workspace group, keyed by the workspace **fingerprint** (sha256 of the sorted workspace paths, truncated to 12 chars in the spec name as `wallfacer-agent-<fp>`). Each chat message execs a fresh agent process via the host backend (`Turn.Run`); continuity across messages comes from persisted session history and session resume, not a reused process. A fixed synthetic task ID, `agentSessionTaskID = "agent-session"`, tags these execs via the `wallfacer.task.id` label.
 
 Key lifecycle methods:
 
 | Method                                      | Role                                                                                   |
 |---------------------------------------------|----------------------------------------------------------------------------------------|
-| `Start(ctx)`                                | Mark the runtime active. A process is launched on the next `Exec`.                     |
+| `Start(ctx)`                                | Mark the runtime active. A process is launched by the next turn.                      |
 | `Stop()`                                    | Kill the current process handle and mark the runtime inactive.                         |
-| `Exec(ctx, cmd)`                            | Exec `cmd` as a fresh host process via the backend; returns its handle.                |
-| `IsBusy / SetBusy / BusyThreadID`           | Single-turn-at-a-time constraint across all sessions.                                   |
-| `StartLiveLog / CloseLiveLog / LogReader`   | Tee raw stdout into a `livelog.Log`; SSE consumers subscribe via per-session readers.  |
+| `Begin(threadID)`                           | Claim the runtime for one turn, in one step; reports false while another turn has it.   |
+| `Turn.Run(ctx, cmd, harness)`               | Run the agent once as a fresh host process and return its output and exit code.         |
+| `Turn.End()`                                | Free the runtime for the next turn and end the live output.                             |
+| `IsBusy / BusyThreadID / LogReader`         | Which session has the turn, and a reader of its live output for SSE consumers.          |
 | `Interrupt()`                               | Kill the handle, close the live log, but keep the session ID so the next message `--resume`s. |
 | `UpdateWorkspaces(paths, fingerprint)`      | Stop the current process and re-open a `Manager` rooted at the new fingerprint. |
 
@@ -199,7 +200,7 @@ Key lifecycle methods:
 `internal/agentsession/conversation.go` persists chat history to `~/.wallfacer/agent-sessions/<fingerprint>/threads/<thread-id>/`:
 
 - `messages.jsonl`, append-only newline-delimited JSON of `Message{Role, Content, Timestamp, FocusedSpec, FocusedTask, RawOutput, PlanRound}` records. `FocusedSpec` records the spec path a turn ran against (spec-mode); `FocusedTask` records the task ID (task-mode). The scanner buffer is bumped to 32 MiB because a single assistant round's raw NDJSON easily exceeds `bufio.Scanner`'s default; oversized records are skipped with a warning so one pathological round cannot bury the whole session.
-- `session.json`, the `ResumeInfo{SessionID, LastActive, FocusedSpec, FocusedTask}` blob, written atomically via `atomicfile.WriteJSON`. `SaveSession` / `LoadSession` drive the `--resume` argument on subsequent `Exec` calls. A non-empty `FocusedTask` marks the session as **task-mode** (task-pinned); see the note below.
+- `session.json`, the `ResumeInfo{SessionID, LastActive, FocusedSpec, FocusedTask}` blob, written atomically via `atomicfile.WriteJSON`. `SaveSession` / `LoadSession` drive the `--resume` argument of the next turn. A non-empty `FocusedTask` marks the session as **task-mode** (task-pinned); see the note below.
 
 Helpers `ExtractSessionID`, `ExtractResultText`, `IsStaleSessionError`, and `IsErrorResult` parse the Claude Code NDJSON stream so the handler can distinguish a successful round, a stale session (retry with `BuildHistoryContext()` prepended), and a generic error (skip the assistant append).
 
@@ -268,13 +269,13 @@ A session is either **spec-mode** (pinned to a spec path via `FocusedSpec`) or *
 
 ### Dispatch Pipeline
 
-`internal/handler/specs_dispatch.go` turns a set of validated specs into board tasks atomically. Per the handler comment, each spec reaches `dispatched_task_id` or is rolled back, the frontmatter write and task creation are mutually-recoverable.
+`internal/handler/specs_dispatch.go` turns a set of validated specs into board tasks atomically. Either every spec is linked to a task or no spec is changed: the specs are written first, all or none, and put back as they were when a task cannot be created.
 
 ```mermaid
 flowchart LR
     P1["Phase 1<br/>Resolve + validate paths<br/>status=validated, unarchived,<br/>leaf, not dispatched"] --> P2["Phase 2<br/>Pre-assign UUIDs<br/>resolve intra-batch deps<br/>fall back to dispatched IDs<br/>skip archived deps"]
-    P2 --> P3["Phase 3<br/>CreateTaskWithOptions<br/>rollback previous tasks<br/>on any failure"]
-    P3 --> P4["Phase 4<br/>Write dispatched_task_id<br/>into frontmatter<br/>rollback tasks + previously<br/>written frontmatter on failure"]
+    P2 --> P3["Phase 3<br/>Write dispatched_task_id<br/>and status into every spec<br/>none is written on a failure"]
+    P3 --> P4["Phase 4<br/>CreateTaskWithOptions<br/>on a failure delete the tasks<br/>and restore the specs"]
     P4 --> P5["Phase 5 (optional)<br/>if req.Run:<br/>UpdateTaskStatus → in_progress<br/>runner.RunBackground"]
 ```
 
@@ -284,9 +285,13 @@ Every task carries `SpecSourcePath` so the completion hook can find its way back
 
 ### Archive / Unarchive
 
-`ArchiveSpec` collects the primary spec plus every non-archived descendant under its companion directory (`collectArchiveTargets` walks the `foo/` subtree for a `foo.md` target). The whole cascade is rejected if any target has a live `dispatched_task_id` (409 Conflict) or an invalid status transition (422 Unprocessable Entity). On success, every target's frontmatter is flipped to `archived` and all paths are staged into a single commit with subject `<relPath>: archive` or `<relPath>: archive (1 + N descendants)`, the pinned subject prefix is what unarchive greps for.
+`ArchiveSpec` collects the primary spec plus every non-archived descendant under its companion directory (`collectArchiveTargets` walks the `foo/` subtree for a `foo.md` target). The whole cascade is rejected if any target has a live `dispatched_task_id` (409 Conflict) or an invalid status transition (422 Unprocessable Entity). On success, every target moves below `specs/.archive/`, its frontmatter is flipped to `archived`, and exactly the files that moved are recorded in a single commit with subject `<relPath>: archive` or `<relPath>: archive (1 + N descendants)`, the pinned subject prefix is what unarchive greps for.
 
-`UnarchiveSpec` locates the archive commit via `git log --format=%H -1 --grep '^<relPath>: archive' -- <relPath>` and runs `git revert --no-edit`. A successful revert restores every descendant's pre-archive status losslessly. If the grep finds nothing (spec was archived by hand, outside the UI) or the revert hits a conflict (`revertArchiveCommit` aborts cleanly via `git revert --abort`), the handler falls back to a single-spec `archived → drafted` transition via `spec.UpdateFrontmatter` and `commitSpecTransition`.
+`UnarchiveSpec` locates the archive commit via `git log --format=%H -1 --grep '^<relPath>: archive' -- <relPath>` and reverts it with `gitcommit.Revert`. A successful revert restores every descendant's pre-archive status losslessly. Uncommitted edits to the reverted files are put back on top; when they do not fit, the answer is 409 and they stay in the git stash. If the grep finds nothing (the spec was archived by hand, outside the UI) or the revert hits a conflict, the handler falls back to a single-spec `archived → drafted` transition, which moves the file back to its place.
+
+### Commits of Specs
+
+Every commit of specs the server makes goes through `internal/pkg/gitcommit` and names its files: what the user has staged stays staged, and what the user has edited elsewhere stays edited. `Files` commits the given files, `Take` and `Snapshot.Written` find the ones that changed since a moment, and `Revert` undoes a commit in a new one.
 
 ### Agent Session Chat
 
@@ -299,13 +304,13 @@ Every task carries `SpecSourcePath` so the completion hook can find its way back
 - `selectSpecSystemPrompt(workspaces)` picks the "empty" prompt when every workspace's `BuildTree` yields no non-archived parseable specs and the "nonempty" prompt otherwise. Evaluated per-turn so archiving the last spec takes effect on the very next message. I/O errors (permission denied, EIO) default to the **nonempty** variant on the principle that falsely signaling "no specs" would invite the agent to scaffold against an unknown tree.
 - `archivedSpecGuard(workspaces, focusedSpec)` returns a guard prefix only when the focused spec's status is `archived`, instructing the agent to refuse writes. Empty string otherwise.
 
-The assembled prompt is passed to `runtime.Exec` with `--verbose --output-format stream-json`; an `--resume <session-id>` flag is appended when `LoadSession()` yields a non-empty session. If the round fails with `IsStaleSessionError`, the handler clears the session (keeping history) and retries with `BuildHistoryContext()` prepended.
+Accepting a message claims the turn with `Runtime.Begin` before anything is read or written; while another turn runs, the answer is 409. `runAgentTurn` in `agentsession_turn.go` does the rest. The assembled prompt is passed to `Turn.Run` with `--verbose --output-format stream-json`; an `--resume <session-id>` flag is appended when `LoadSession()` yields a non-empty session. If the round fails with `IsStaleSessionError`, the handler clears the session (keeping history) and asks again under the same rules with `BuildHistoryContext()` prepended. A turn belongs to the workspace group its message was sent in, also when the user switches to another one while the agent answers.
 
 After a successful round, the handler:
 
 1. Persists per-round usage via `persistAgentRoundUsage` (best-effort; errors logged).
 2. Scans the assistant-authored text for `/spec-new` directives (see below).
-3. Calls `commitPlanningRound` for each workspace with any staged specs changes.
+3. Calls `commitPlanningRound` for each workspace, with the specs whose content changed since the turn began.
 4. Appends the assistant message with `PlanRound = max(round)` so the UI can attach an "Undo" affordance.
 5. Touches the session so recent-activity sort works.
 
@@ -350,13 +355,9 @@ Every planning round carries three commit attributes:
 
 `findLatestThreadPlanCommit(ctx, ws, threadID)` greps commit bodies for `^Plan-Round:`, filters to matching `Plan-Thread:` entries, and uses a revert-aware walk (rounds toggled on/off by forward and revert commits) to pick the most recent commit of the caller's session that is still "applied". Critically, the caller's session is targeted even when another session committed after it, each session's rounds are independently revertible.
 
-The revert runs in three stages:
+`gitcommit.Revert` undoes the commit. It stashes the user's uncommitted edits to the files of that commit, reverts them, commits with a subject of the form `planning(plan): revert round <N>` (so that `revertedRoundFromSubject` can identify reverts on future walks) and the trailers `Plan-Round: <next>` and `Plan-Thread: <id>`, and puts the edits back. On a conflict nothing changes and the handler returns **409**.
 
-1. `gitutil.StashIfDirty(ws)` stashes any user edits.
-2. `git revert --no-commit <hash>` stages the reversal. On conflict, `git revert --abort` restores the tree and the stash is popped; the handler returns **409**.
-3. A hand-built commit message carries `Plan-Round: <next>` and `Plan-Thread: <id>` trailers and a subject of the form `planning(plan): revert round <N>` so `revertedRoundFromSubject` can identify reverts on future walks.
-
-After the revert commits, `extractDispatchedTaskIDs(diff)` greps the reverted diff for added lines of the form `+dispatched_task_id: <uuid>`, and `cancelDispatchedTask` cancels each one (best-effort, missing or terminal tasks are logged and skipped). Finally, `gitutil.StashPop` restores the user's edits; a stash-pop conflict also returns 409 with the stash retained for manual resolution.
+After the revert commits, `extractDispatchedTaskIDs(diff)` greps the reverted diff for added lines of the form `+dispatched_task_id: <uuid>`, and `cancelDispatchedTask` cancels each one (best-effort, missing or terminal tasks are logged and skipped). When the user's edits do not fit on the reverted files, the round is undone all the same, and the answer is 409 with the edits kept in the stash.
 
 ## Frontend
 
