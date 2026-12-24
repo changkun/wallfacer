@@ -266,7 +266,7 @@ func TestCommand_RunDocs(t *testing.T) {
 		"docs/guide/zebra.md": {Data: []byte("No heading here.\n")},
 		"docs/guide/pic.png":  {Data: []byte("png bytes")},
 
-		"docs/internals/internals.md": {Data: []byte("## Reading Order\n\n[Deep](deep.md)\n[Gone](gone.md)\n")},
+		"docs/internals/internals.md": {Data: []byte("## Reading Order\n\n### 1. First\n\n[Deep](deep.md)\n[Gone](gone.md)\n")},
 		"docs/internals/deep.md":      {Data: []byte("# Deep\n")},
 		"docs/internals/other.md":     {Data: []byte("# Other\n")},
 	}
@@ -309,7 +309,7 @@ func TestCommand_RunDocs(t *testing.T) {
 		{"/api/docs-asset/guide/a.svg", "image/svg+xml", "picture", 200},
 		{"/api/docs-asset/guide/a.webp", "image/webp", "picture", 200},
 		{"/api/docs-asset/guide/a.gif", "image/gif", "picture", 200},
-		{"/api/docs-asset/guide/one.md", "", "", 400},
+		{"/api/docs-asset/guide/one.md", "", "", 404},
 		{"/api/docs-asset/guide/gone.png", "", "", 404},
 	} {
 		resp, body := s.do(t, http.MethodGet, tt.path, "")
@@ -397,6 +397,39 @@ func TestCommand_RunFeedbackWithoutAccount(t *testing.T) {
 	}
 	if resp, body := s.do(t, http.MethodGet, "/api/spec-comments", ""); resp.StatusCode != http.StatusUnauthorized || !strings.Contains(body, "sign_in_required") {
 		t.Errorf("spec comments without an account = %d %q, want 401 sign_in_required", resp.StatusCode, body)
+	}
+}
+
+// TestCommand_RunRefusesLargeRequests sends each kind of request that carries
+// JSON more than the board takes, and a file of an ordinary size.
+func TestCommand_RunRefusesLargeRequests(t *testing.T) {
+	ownSignIn(t)
+	folder := t.TempDir()
+	s := startRun(t, t.TempDir(), testDocsFS())
+	id := s.openWorkspace(t, folder)
+	tooLarge := `{"x":"` + strings.Repeat("a", 1<<20) + `"}`
+	for _, target := range []string{
+		"POST /api/tasks", "PUT /api/config", "PUT /api/env",
+		"POST /api/workspaces", "PUT /api/workspaces/" + id,
+		"POST /api/agents", "POST /api/flows", "PATCH /api/auth/me", "POST /api/me/switch-org", "POST /api/auth/device/start",
+		"POST /api/github/pulls", "POST /api/github/comments",
+	} {
+		method, path, _ := strings.Cut(target, " ")
+		if resp, body := s.do(t, method, path, tooLarge); resp.StatusCode != http.StatusRequestEntityTooLarge {
+			t.Errorf("%s with over a mebibyte = %d %q, want 413", target, resp.StatusCode, body)
+		}
+	}
+
+	name, content := filepath.Join(folder, "notes.txt"), strings.Repeat("a\n", 1<<20-1)
+	request, err := json.Marshal(map[string]string{"path": name, "workspace": folder, "content": content})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp, body := s.do(t, http.MethodPut, "/api/explorer/file", string(request)); resp.StatusCode != http.StatusOK {
+		t.Errorf("save a file of two mebibytes = %d %q", resp.StatusCode, body)
+	}
+	if saved, err := os.ReadFile(name); err != nil || string(saved) != content {
+		t.Errorf("the saved file holds %d bytes (%v), want %d", len(saved), err, len(content))
 	}
 }
 

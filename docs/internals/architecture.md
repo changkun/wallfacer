@@ -94,7 +94,7 @@ flowchart TD
 
 ## Background Automation
 
-Seven long-lived watchers run, each as a single goroutine started in `RunServer` (`internal/cli/server.go`). Scheduled work, including recurring idea generation, is not a watcher; it is a routine fired by the routine engine (recurring ideation is an ordinary routine tagged `system:ideation`, not a distinct engine).
+Seven long-lived watchers run, each as a single goroutine started in `startAutomation` (`internal/cli/startup.go`). Scheduled work, including recurring idea generation, is not a watcher; it is a routine fired by the routine engine (recurring ideation is an ordinary routine tagged `system:ideation`, not a distinct engine).
 
 ```mermaid
 flowchart LR
@@ -155,14 +155,14 @@ See [Agent Graph](../guide/agent-graph.md) for the full user-facing model.
 
 ### Cloud-mode middleware
 
-Cloud Identity is wired in `RunServer` (`internal/cli/server.go`). The request handler chain wraps the mux outside-in, so requests flow CSRF -> CookieAuth -> OptionalAuth -> BearerAuth -> (ForceLogin in cloud mode) -> mux:
+Cloud Identity is wired in `newAccount` (`internal/cli/signin.go`) and `withMiddleware` (`internal/cli/middleware.go`). The request handler chain wraps the mux outside-in, so requests flow CSRF -> CookieAuth -> OptionalAuth -> BearerAuth -> (ForceLogin in cloud mode) -> mux:
 
 - `handler.CSRFMiddleware(hostPort)`, unconditional CSRF protection (no skip flag).
 - `auth.CookieAuth(authClient, next)`, two args; resolves an `Identity` from the session cookie. There is no separate jwt validator argument and no CSRF skip.
 - `auth.OptionalAuth(jwtValidator, next)`, populates the principal from a bearer JWT when present, without forcing auth.
 - `handler.BearerAuthMiddleware(serverAPIKey, cloudMode)`, static-key check that an already populated identity satisfies in cloud mode, so a cookie-only browser request succeeds, and outside cloud mode only for a loopback peer; a peer on another host of a local instance needs the key whatever identity it presents.
 - `Handler.ForceLogin(mux)`, applied only when `cloudMode` is true; a local `wallfacer run` stays reachable anonymously.
-- `auth.RequireSuperadmin(next)`, a per-route admin gate (`server.go:921`), not part of the global chain.
+- `auth.RequireSuperadmin(next)`, a per-route admin gate (`superadmin` in `internal/cli/endpoints.go`), not part of the global chain.
 
 Tasks carry `CreatedBy` and `OrgID` (`internal/store/models.go`); `TasksForPrincipal` (`internal/store/principal.go`) tenant-filters listings. The principal route is `GET /api/me`; `PATCH /api/auth/me` switches org.
 
@@ -272,7 +272,7 @@ After the commit pipeline succeeds, `runCommitTransition` transitions the task t
 
 There is no worker pool. Each task execution gets its own goroutine via `Runner.RunBackground`, which calls `backgroundWg.Add(label)` before launching `go r.Run(...)` and `backgroundWg.Done(label)` in a deferred cleanup. The same `backgroundWg` (`trackedwg.WaitGroup`) tracks all fire-and-forget background work: title generation (`GenerateTitleBackground`), oversight generation (`GenerateOversightBackground`), and worktree sync (`SyncWorktreesBackground`). Each goroutine registers with a human-readable label (e.g. `"run:abcd1234"`, `"title:abcd1234"`). `Runner.PendingGoroutines()` returns the sorted list of outstanding labels for diagnostics.
 
-The seven automation watchers (`StartAutoPromoter`, `StartAutoRetrier`, `StartRoutineEngine`, `StartWaitingSyncWatcher`, `StartAutoTester`, `StartAutoSubmitter`, `StartAutoReview`) each run as a single long-lived goroutine started in `RunServer` (`internal/cli/server.go`). They block on `SubscribeWake` channels and wake when any task mutates, then inspect the current task list to decide whether to act.
+The seven automation watchers (`StartAutoPromoter`, `StartAutoRetrier`, `StartRoutineEngine`, `StartWaitingSyncWatcher`, `StartAutoTester`, `StartAutoSubmitter`, `StartAutoReview`) each run as a single long-lived goroutine started in `startAutomation` (`internal/cli/startup.go`). They block on `SubscribeWake` channels and wake when any task mutates, then inspect the current task list to decide whether to act.
 
 ### Pub/sub channels
 
@@ -305,7 +305,7 @@ sequenceDiagram
     R-->>Srv: Shutdown() returns
 ```
 
-The shutdown sequence is driven by `signal.NotifyContext(ctx, SIGTERM, Interrupt)` in `RunServer` (`internal/cli/server.go`). When a signal arrives, `ctx.Done()` fires. The HTTP server gets `srv.Shutdown(5s)` to drain in-flight requests; SSE handlers exit immediately because their request contexts derive from the now-cancelled base context. Then `Runner.Shutdown()` (`internal/runner/runner.go`) is called: it invokes `shutdownCancel()` to cancel `shutdownCtx` (which propagates to any agent launches or store operations using it), closes `shutdownCh` to stop the board-cache subscription goroutine, waits on `boardSubscriptionWg`, then waits on `backgroundWg` with a 3-second ticker that logs still-pending goroutine labels. In-progress agent processes are intentionally left running; they continue independently and are recovered by `RecoverOrphanedTasks` (`internal/runner/recovery.go`) on the next startup.
+The shutdown sequence is driven by `signal.NotifyContext(ctx, SIGTERM, Interrupt)` in `initServer` (`internal/cli/startup.go`) and `ServerComponents.Serve` (`internal/cli/server.go`). When a signal arrives, `ctx.Done()` fires. The HTTP server gets `srv.Shutdown(5s)` to drain in-flight requests; SSE handlers exit immediately because their request contexts derive from the now-cancelled base context. Then `Runner.Shutdown()` (`internal/runner/runner.go`) is called: it invokes `shutdownCancel()` to cancel `shutdownCtx` (which propagates to any agent launches or store operations using it), closes `shutdownCh` to stop the board-cache subscription goroutine, waits on `boardSubscriptionWg`, then waits on `backgroundWg` with a 3-second ticker that logs still-pending goroutine labels. In-progress agent processes are intentionally left running; they continue independently and are recovered by `RecoverOrphanedTasks` (`internal/runner/recovery.go`) on the next startup.
 
 ## Where to Look
 
@@ -328,7 +328,7 @@ Quick-reference for common maintenance tasks. Each entry names the starting file
 | Change the UI | `frontend/src/` (Vue components, composables, Pinia stores) |
 | Debug startup recovery | `internal/runner/recovery.go` (`RecoverOrphanedTasks()`) |
 | Change pub/sub behavior | `internal/store/subscribe.go` (`notify()`, `Subscribe()`, `SubscribeWake()`) |
-| Change cloud auth wiring | `internal/cli/server.go` (middleware chain) + `internal/auth/` |
+| Change cloud auth wiring | `internal/cli/signin.go`, `internal/cli/middleware.go` + `internal/auth/` |
 
 ## Package Map
 

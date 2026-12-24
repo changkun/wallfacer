@@ -24,6 +24,7 @@ const (
 	BodyLimitDefault    = constants.BodyLimitDefault
 	BodyLimitFeedback   = constants.BodyLimitFeedback
 	BodyLimitWhiteboard = constants.BodyLimitWhiteboard
+	BodyLimitFile       = constants.BodyLimitFile
 )
 
 // MaxBytesMiddleware limits the size of the request body for downstream handlers.

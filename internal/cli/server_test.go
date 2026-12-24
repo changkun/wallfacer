@@ -37,7 +37,7 @@ func TestInitServer(t *testing.T) {
 		t.Fatalf("write env file: %v", err)
 	}
 
-	sc := initServer(configDir, ServerConfig{
+	sc := startServer(t, configDir, ServerConfig{
 		LogFormat: "text",
 		Addr:      ":0",
 		DataDir:   filepath.Join(configDir, "data"),
@@ -313,13 +313,13 @@ func TestBuildMux_DocsAsset(t *testing.T) {
 
 	// Non-image extensions (e.g. markdown) are rejected, so the route cannot
 	// be used to read arbitrary embedded docs.
-	if rr := get("guide/board.md"); rr.Code != http.StatusBadRequest {
-		t.Fatalf("markdown via asset route: status %d, want 400", rr.Code)
+	if rr := get("guide/board.md"); rr.Code != http.StatusNotFound {
+		t.Fatalf("markdown via asset route: status %d, want 404", rr.Code)
 	}
 	// Path traversal is rejected (%2F keeps the ".." in the captured value
 	// instead of being cleaned away by the router).
-	if rr := get("..%2F..%2Fetc%2Fpasswd.png"); rr.Code != http.StatusBadRequest {
-		t.Fatalf("traversal: status %d, want 400", rr.Code)
+	if rr := get("..%2F..%2Fetc%2Fpasswd.png"); rr.Code != http.StatusNotFound {
+		t.Fatalf("traversal: status %d, want 404", rr.Code)
 	}
 	// Missing image is a 404.
 	if rr := get("guide/images/missing.png"); rr.Code != http.StatusNotFound {
@@ -646,6 +646,23 @@ func TestNormalizeBrowserVisibleHostPort_InvalidAddr(t *testing.T) {
 	}
 }
 
+// TestBrowserURL holds where the browser is sent for each kind of address that
+// -addr takes.
+func TestBrowserURL(t *testing.T) {
+	for addr, want := range map[string]string{
+		":8080":          "http://localhost:4000",
+		"0.0.0.0:8080":   "http://localhost:4000",
+		"[::]:8080":      "http://localhost:4000",
+		"127.0.0.1:8080": "http://127.0.0.1:4000",
+		"[::1]:8080":     "http://[::1]:4000",
+		"board.test:80":  "http://board.test:4000",
+	} {
+		if got := browserURL(addr, 4000); got != want {
+			t.Errorf("browserURL(%q) = %s, want %s", addr, got, want)
+		}
+	}
+}
+
 func TestNormalizeBrowserVisibleHostPort(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -672,47 +689,6 @@ func TestNormalizeBrowserVisibleHostPort(t *testing.T) {
 	}
 }
 
-// TestRequiresStore verifies the routing classification for store-requiring
-// and store-independent routes.
-func TestRequiresStore(t *testing.T) {
-	storeIndependent := []string{
-		"GetConfig", "UpdateConfig", "BrowseWorkspaces", "MkdirWorkspace",
-		"RenameWorkspace", "GetEnvConfig",
-		"UpdateEnvConfig", "TestSandbox", "GitStatus", "GitStatusStream",
-	}
-	for _, name := range storeIndependent {
-		if requiresStore(name) {
-			t.Errorf("requiresStore(%q) = true, want false", name)
-		}
-	}
-
-	storeRequired := []string{
-		"ListTasks", "CreateTask", "Health",
-	}
-	for _, name := range storeRequired {
-		if !requiresStore(name) {
-			t.Errorf("requiresStore(%q) = false, want true", name)
-		}
-	}
-}
-
-// TestRequiresPrincipal holds which routes need a signed-in caller in a local
-// run and in cloud mode.
-func TestRequiresPrincipal(t *testing.T) {
-	type need struct{ local, cloud bool }
-	for name, want := range map[string]need{
-		"ListSpecComments":   {true, true},
-		"SubmitSpecComment":  {true, true},
-		"StreamSpecComments": {true, true},
-		"SubmitFeedback":     {false, true},
-		"ListTasks":          {}, "CreateTask": {}, "GetEvents": {}, "CompleteTask": {}, "ResumeTask": {}, "GetConfig": {},
-	} {
-		if got := (need{requiresPrincipal(name, false), requiresPrincipal(name, true)}); got != want {
-			t.Errorf("requiresPrincipal(%q) = %+v, want %+v", name, got, want)
-		}
-	}
-}
-
 // TestInitServer_MetricsScrapesGauges verifies that the Prometheus metrics
 // endpoint triggers the gauge callbacks registered during initServer.
 func TestInitServer_MetricsScrapesGauges(t *testing.T) {
@@ -722,7 +698,7 @@ func TestInitServer_MetricsScrapesGauges(t *testing.T) {
 		t.Fatalf("write env file: %v", err)
 	}
 
-	sc := initServer(configDir, ServerConfig{
+	sc := startServer(t, configDir, ServerConfig{
 		LogFormat: "text",
 		Addr:      ":0",
 		DataDir:   filepath.Join(configDir, "data"),
@@ -767,7 +743,7 @@ func TestInitServer_WithExistingStore(t *testing.T) {
 		t.Fatalf("write env file: %v", err)
 	}
 
-	sc := initServer(configDir, ServerConfig{
+	sc := startServer(t, configDir, ServerConfig{
 		LogFormat: "text",
 		Addr:      ":0",
 		DataDir:   filepath.Join(configDir, "data"),
@@ -798,7 +774,7 @@ func TestInitServer_PortFallback(t *testing.T) {
 	defer func() { _ = ln.Close() }()
 
 	// Now try to init server on the same port.
-	sc := initServer(configDir, ServerConfig{
+	sc := startServer(t, configDir, ServerConfig{
 		LogFormat: "text",
 		Addr:      fmt.Sprintf(":%d", occupiedPort),
 		DataDir:   filepath.Join(configDir, "data"),
@@ -825,7 +801,7 @@ func TestInitServer_TombstoneRetentionDays(t *testing.T) {
 	}
 	t.Setenv("WALLFACER_TOMBSTONE_RETENTION_DAYS", "30")
 
-	sc := initServer(configDir, ServerConfig{
+	sc := startServer(t, configDir, ServerConfig{
 		LogFormat: "text",
 		Addr:      ":0",
 		DataDir:   filepath.Join(configDir, "data"),

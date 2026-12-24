@@ -57,6 +57,10 @@ committed: the commit log already holds that.
   accepted in the `Authorization` header on every address, and as `?token=` on
   those a browser opens by itself.
 
+- `wallfacer run -addr '[::1]:8080'` opens the browser on the board. The
+  address it was sent to, and the sign-in's return address for an IPv6 host,
+  lacked the brackets that such an address needs.
+
 - A signed-out user of a local run can answer a task that waits for feedback.
   It needed an account although creating and starting the task did not.
 

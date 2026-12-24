@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 138,
+  "route_count": 141,
   "routes": [
     {
       "method": "GET",
@@ -402,6 +402,33 @@
         "artifacts"
       ],
       "key_in_url": true
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/docs",
+      "name": "ListDocs",
+      "description": "List the pages of the embedded docs in reading order.",
+      "tags": [
+        "docs"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/docs/{slug...}",
+      "name": "GetDoc",
+      "description": "Serve one page of the docs as Markdown.",
+      "tags": [
+        "docs"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/docs-search",
+      "name": "SearchDocs",
+      "description": "Search the titles and the text of the docs for ?q=; at most 20 hits, those in a title first.",
+      "tags": [
+        "docs"
+      ]
     },
     {
       "method": "GET",

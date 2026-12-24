@@ -109,6 +109,7 @@ func TestDefaultRedirectURL(t *testing.T) {
 		"0.0.0.0:8080":     "http://localhost:8080/callback",
 		"localhost:3000":   "http://localhost:3000/callback",
 		"wf.latere.ai:443": "https://wf.latere.ai:443/callback",
+		"[2001:db8::1]:80": "https://[2001:db8::1]:80/callback",
 	}
 	for addr, want := range cases {
 		if got := defaultRedirectURL(addr); got != want {

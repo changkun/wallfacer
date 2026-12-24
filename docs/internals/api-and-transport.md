@@ -6,7 +6,7 @@ This document covers the HTTP API surface, request processing pipeline, real-tim
 
 All state changes flow through `handler.go`. The handler never blocks; long-running work is always handed off to a goroutine.
 
-The REST routes are canonically defined in `internal/apicontract/routes.go`. `BuildMux` (`internal/cli/server.go`) registers each one, and `server_routes_test.go` asserts the two agree. A handful of endpoints are registered directly in `BuildMux` and are deliberately not in the contract (docs API, metrics, sandbox trust-plane proxy); they are listed in [Routes outside the contract](#routes-outside-the-contract).
+The REST routes are canonically defined in `internal/apicontract/routes.go`. `BuildMux` (`internal/cli/routes.go`) mounts each one with its entry in the table of `internal/cli/endpoints.go`, which holds the handler and what a request needs to reach it. A route without an entry and an entry without a route both stop the server and the tests. A few endpoints are deliberately not in the contract (metrics, sandbox trust-plane proxy); they are listed in [Routes outside the contract](#routes-outside-the-contract).
 
 ### Routes
 
@@ -92,6 +92,7 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `POST /api/tasks/{id}/resume` | Resume a failed or waiting task using its existing session |
 | `POST /api/tasks/{id}/sync` | Rebase task worktrees onto the latest default branch |
 | `POST /api/tasks/{id}/test` | Trigger the test agent for a task |
+| `GET /api/tasks/{id}/commits` | Task commits and patches kept across feedback turns and retries |
 | `GET /api/tasks/{id}/diff` | Git diff of task worktrees versus the default branch |
 | `GET /api/tasks/{id}/logs` | Live log stream for a running task (`text/plain`, not SSE; see [Live Task Logs](#live-task-logs-get-apitasksidlogs)) |
 | `GET /api/tasks/{id}/outputs/{filename}` | Raw Claude Code output file for a single agent turn |
@@ -130,6 +131,14 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `GET /api/spec-comments/stream` | SSE: spec comment updates |
 | `GET /api/coordination/status` | Report whether the coordination opt-in is enabled (and available) |
 | `POST /api/coordination/opt-in` | Flip the coordination opt-in (the data-boundary gate). Body `{enabled}` |
+| **Artifacts** | |
+| `GET /api/artifacts` | List the web files under `artifacts/` in the workspace |
+| `GET /artifact/{path...}` | Serve one artifact |
+| **Documentation** (embedded in the binary; no workspace needed) | |
+| `GET /api/docs` | List the pages (`{slug, title, category, section, order}`) in reading order |
+| `GET /api/docs/{slug...}` | Serve one page as `text/markdown` |
+| `GET /api/docs-search` | Search titles and text for `?q=`, at most 20 hits; backs the command palette |
+| `GET /api/docs-asset/{path...}` | Serve a picture that a page refers to; other files are 404 |
 | **Whiteboard** | |
 | `GET /api/whiteboard` | Read the per-workspace whiteboard document |
 | `PUT /api/whiteboard` | Write the per-workspace whiteboard document (dedicated body limit) |
@@ -182,14 +191,11 @@ The same pattern applies to feedback resumption and commit-and-push.
 
 ### Routes outside the contract
 
-A few endpoints are registered directly in `BuildMux` and are intentionally absent from `internal/apicontract/routes.go`, since they do not follow the browser-client REST contract:
+`BuildMux` mounts a few endpoints that are intentionally absent from `internal/apicontract/routes.go`, since they do not follow the browser-client REST contract:
 
 | Method + Path | Purpose |
 |---|---|
-| `GET /api/docs` | List embedded docs (`{slug, title, category, order}`), reading-order sorted |
-| `GET /api/docs/{slug...}` | Serve one embedded doc as `text/markdown` (path-traversal guarded) |
-| `GET /api/docs-search` | Full-text search over embedded doc bodies (not just titles), capped at 20 hits; backs the command palette |
-| `GET /metrics` | Prometheus text exposition (see [Metrics Reference](#metrics-reference)) |
+| `GET /metrics` | Prometheus text exposition (see [Metrics Reference](#metrics-reference)). Outside the contract because its routes need the server key, which a scraper cannot present |
 | `/internal/sandbox-proxy/llm/anthropic/` | Trust-plane LLM proxy (Anthropic). Forwards only `POST /v1/messages` and `POST /v1/messages/count_tokens`; every other path 404s |
 | `/internal/sandbox-proxy/llm/openai/` | Trust-plane LLM proxy (OpenAI). Forwards only `POST /v1/chat/completions`, `POST /v1/responses`, `POST /v1/embeddings`, `GET /v1/models`; every other path 404s |
 | `/api/` | Any address under it that no route has: 404 with the code `unknown_endpoint`, or 405 with `method_not_allowed` for a known address with another method (`MountUnknownAPI`, `internal/handler/unknown_api.go`). `wallfacer web` does the same |
@@ -203,44 +209,34 @@ The HTTP server wraps the `ServeMux` in a layered middleware chain. Each request
 
 ```mermaid
 flowchart TD
-    Request --> Logging["loggingMiddleware<br/>(server.go)"]
+    Request --> Logging["loggingMiddleware<br/>(cli/middleware.go)"]
     Logging --> CSRF["CSRFMiddleware<br/>(handler/middleware.go)"]
     CSRF --> Cookie["CookieAuth<br/>(internal/auth)"]
     Cookie --> Optional["OptionalAuth<br/>(internal/auth)"]
     Optional --> Bearer["BearerAuthMiddleware<br/>(handler/middleware.go)"]
     Bearer --> Force["ForceLogin<br/>(handler/force_login.go)"]
     Force --> Mux["ServeMux route matching"]
-    Mux --> BodyLimit["MaxBytesMiddleware<br/>(per-route,<br/>handler/middleware.go)"]
-    BodyLimit --> StoreGuard["RequireStoreMiddleware<br/>(per-route,<br/>handler/handler.go)"]
-    StoreGuard --> Handler["Handler method"]
+    Mux --> Principal["RequirePrincipalMiddleware<br/>(per-route,<br/>handler/handler.go)"]
+    Principal --> StoreGuard["RequireStoreMiddleware<br/>(per-route,<br/>handler/handler.go)"]
+    StoreGuard --> BodyLimit["MaxBytesMiddleware<br/>(per-route,<br/>handler/middleware.go)"]
+    BodyLimit --> Handler["Handler method"]
 ```
 
-The chain is assembled in `internal/cli/server.go` (outermost first: logging, CSRF, CookieAuth, OptionalAuth, BearerAuth, ForceLogin, mux). `CSRFMiddleware` is unconditional. `ForceLogin` is only inserted in cloud mode:
-```go
-srvHandler := mux
-if cloud {
-    srvHandler = h.ForceLogin(mux)
-}
-srvHandler = handler.BearerAuthMiddleware(envCfg.ServerAPIKey, cloud)(srvHandler)
-srvHandler = auth.OptionalAuth(jwtValidator, srvHandler)
-srvHandler = auth.CookieAuth(authClient, srvHandler)
-srvHandler = handler.CSRFMiddleware(actualHostPort)(srvHandler)
-srv := &http.Server{Handler: loggingMiddleware(srvHandler, reg), ...}
-```
+The chain is assembled in `withMiddleware` (`internal/cli/middleware.go`), and the checks of a single route in `endpoint.guarded` (`internal/cli/endpoints.go`). `CSRFMiddleware` is unconditional. `ForceLogin` is only inserted in cloud mode.
 
 ### What each middleware does
 
 | Layer | Location | Behavior |
 |---|---|---|
-| **Logging** | `cli/server.go` `loggingMiddleware()` | Wraps the response writer to capture status codes. Logs every API request with method, path, status, and duration. Records `wallfacer_http_requests_total` counter and `wallfacer_http_request_duration_seconds` histogram. Uses `r.Pattern` for route labels; unmatched requests (404, empty `r.Pattern`) collapse to a single `route="<unmatched>"` series to bound label cardinality. |
+| **Logging** | `cli/middleware.go` `loggingMiddleware()` | Wraps the response writer to capture status codes. Logs every API request with method, path, status, and duration. Records `wallfacer_http_requests_total` counter and `wallfacer_http_request_duration_seconds` histogram. Uses `r.Pattern` for route labels; unmatched requests (404, empty `r.Pattern`) collapse to a single `route="<unmatched>"` series to bound label cardinality. |
 | **CSRF** | `handler/middleware.go` `CSRFMiddleware()` | Unconditional. For mutating methods (POST, PUT, PATCH, DELETE), validates that the `Origin` or `Referer` header matches the server's host:port. GET/HEAD/OPTIONS pass through. Requests with no Origin/Referer also pass (for CLI/API clients). |
 | **CookieAuth** | `internal/auth` `CookieAuth(authClient, next)` | Resolves the session cookie into a principal (user + org claims) and injects it into the request context. No-op when the request has no cookie. Takes the auth client and the next handler (no JWT validator). |
 | **OptionalAuth** | `internal/auth` `OptionalAuth(jwtValidator, next)` | If a `Bearer` JWT is present, validates it against the configured JWKS and puts the resulting `*Claims` into the request context. JWT wins over the cookie when both are present; missing tokens pass through. |
 | **BearerAuth** | `handler/middleware.go` `BearerAuthMiddleware()` | When `WALLFACER_SERVER_API_KEY` is configured, requires `Authorization: Bearer <key>` on all requests except: the console, which is every `GET`/`HEAD` that no route takes and that is not under `/api/` or `/internal/` (see `openMatcher`), `GET /metrics`, the two requests of the redirect sign-in (`GET /login`, `GET /callback`) when the TCP peer is loopback, and routes marked `KeyInURL` in `internal/apicontract/routes.go` (streams, the terminal, artifacts, pictures of the docs, raw outputs), which also accept the key as `?token=<key>`, because a browser opens them without a way to set a header. An identity already populated by CookieAuth or OptionalAuth stands in for the key in two cases only: in cloud mode, from any peer, so cookie-only browser requests succeed alongside script clients; and outside cloud mode, from a loopback TCP peer, which the index page hands the key to anyway. Outside cloud mode a peer on another host needs the key whatever identity it presents. `/logout` and `/logout/notify` are not exempt: a signed-in browser on this machine, or on any host in cloud mode, reaches `/logout` through its session. No-op when no API key is configured. |
 | **ForceLogin** | `handler/force_login.go` `ForceLogin()` | Cloud-mode only: redirects unauthenticated browser requests for the app shell to `/login`. API routes return 401 instead. Not inserted in local mode. |
-| **Body limits** | `handler/middleware.go` `MaxBytesMiddleware()` | Applied per-route via `bodyLimits` map in `BuildMux`. Default: 1 MiB. Feedback: 512 KiB. Wraps `r.Body` with `http.MaxBytesReader` to reject oversized payloads. |
-| **Store guard** | `handler/handler.go` `RequireStoreMiddleware()` | Applied per-route via `requiresStore()` check. Returns 503 when no workspace/store is configured. Exempted routes: `GetConfig`, `UpdateConfig`, `BrowseWorkspaces`, `PickFolder`, `MkdirWorkspace`, `RenameWorkspace`, `GetEnvConfig`, `UpdateEnvConfig`, `TestSandbox`, `GitStatus`, `GitStatusStream`, and the workspace CRUD routes (`ListWorkspaces`, `CreateWorkspace`, `UpdateWorkspace`, `DeleteWorkspace`, `ActivateWorkspace`), which must work before any workspace is open. |
-| **Principal guard** | `handler/handler.go` `RequirePrincipalMiddleware()` | Applied per-route via `requiresPrincipal()`. Where sign-in is configured, which it is by default in a local run too, `ListSpecComments`, `SubmitSpecComment` and `StreamSpecComments` require a signed-in principal. `SubmitFeedback` requires one in cloud mode only. |
+| **Body limits** | `handler/middleware.go` `MaxBytesMiddleware()` | On every route: 1 MiB, or the `bodyLimit` of its entry in `endpoints` (`cli/endpoints.go`). Feedback: 512 KiB. Saving a file: 13 MiB. Whiteboard: 32 MiB. Wraps `r.Body` with `http.MaxBytesReader` to reject oversized payloads. |
+| **Store guard** | `handler/handler.go` `RequireStoreMiddleware()` | Every route whose entry in `endpoints` does not say `withoutStore`. Returns 503 with the code `no_workspace` when no store is open. The exceptions are the configuration, the folder picker, workspace management, the git status, artifacts, the docs and the terminal. |
+| **Principal guard** | `handler/handler.go` `RequirePrincipalMiddleware()` | The routes whose entry in `endpoints` says `principal`. Where sign-in is configured, which it is by default in a local run too, `ListSpecComments`, `SubmitSpecComment` and `StreamSpecComments` require a signed-in principal. `SubmitFeedback` requires one in cloud mode only. It is asked before the store guard. |
 
 ## SSE Live Updates
 

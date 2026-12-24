@@ -43,3 +43,26 @@ func stubVueFS(t *testing.T) fs.FS {
 		"frontend/dist/index.html": {Data: []byte("<!doctype html><head></head><body><div id=\"app\"></div></body>")},
 	}
 }
+
+// testDocsFS returns a small documentation in place of the embedded one.
+func testDocsFS() fstest.MapFS {
+	return fstest.MapFS{
+		"docs/guide/automation.md": {Data: []byte(
+			"# Automation\n\nEach toggle drives one server-side watcher that promotes backlog tasks.\n")},
+		"docs/guide/workspaces.md": {Data: []byte(
+			"# Workspaces\n\nA workspace scopes every task to a directory on disk.\n")},
+		"docs/internals/architecture.md": {Data: []byte(
+			"# Architecture\n\nThe server embeds a watcher engine for automation lifecycles.\n")},
+		"docs/guide/images/board.png": {Data: []byte("not markdown")},
+	}
+}
+
+// startServer is initServer for a test, which it ends when that fails.
+func startServer(t *testing.T, configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) *ServerComponents {
+	t.Helper()
+	sc, err := initServer(configDir, cfg, vueDist, docsFS)
+	if err != nil {
+		t.Fatalf("start the server: %v", err)
+	}
+	return sc
+}

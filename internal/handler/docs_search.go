@@ -1,82 +1,68 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package cli
+package handler
 
 import (
 	"io/fs"
+	"net/http"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"latere.ai/x/pkg/httpjson"
 )
 
-// DocSearchHit is a single docs-search result: the doc slug, its title, and a
-// context snippet around the match for display in the command palette.
-type DocSearchHit struct {
+// docSearchHit is a page that a search of the docs found, with an excerpt
+// around the match.
+//
+//ts:export DocSearchHit
+type docSearchHit struct {
 	Slug    string `json:"slug"`
 	Title   string `json:"title"`
 	Snippet string `json:"snippet"`
 }
 
-// docSearchRoots are the embedded markdown trees the search scans.
-var docSearchRoots = []string{"docs/guide", "docs/internals"}
+// docSearchLimit is how many hits a search returns at most.
+const docSearchLimit = 20
 
-// searchDocs scans the embedded markdown docs for a case-insensitive match of
-// query in each doc's title or body and returns up to limit hits. Title matches
-// rank ahead of body-only matches so the most relevant page surfaces first.
-// Returns nil for queries shorter than two characters.
-func searchDocs(docsFS fs.FS, query string, limit int) []DocSearchHit {
+// SearchDocs answers a search over the titles and the text of all pages.
+func (d *Docs) SearchDocs(w http.ResponseWriter, r *http.Request) {
+	httpjson.Write(w, http.StatusOK, d.search(r.URL.Query().Get("q")))
+}
+
+// search returns the pages that hold query in any case, the ones with it in
+// their title first. A query under two bytes finds nothing.
+func (d *Docs) search(query string) []docSearchHit {
 	q := strings.TrimSpace(query)
 	if len(q) < 2 {
-		return nil
+		return []docSearchHit{}
 	}
 
-	var titleHits, bodyHits []DocSearchHit
-	for _, root := range docSearchRoots {
-		entries, err := fs.ReadDir(docsFS, root)
-		if err != nil {
-			continue
-		}
-		for _, e := range entries {
-			if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
-				continue
-			}
-			full := root + "/" + e.Name()
-			data, err := fs.ReadFile(docsFS, full)
+	var titleHits, bodyHits []docSearchHit
+	for _, tree := range docTrees {
+		dir := "docs/" + tree.category
+		for _, name := range d.pages(dir) {
+			data, err := fs.ReadFile(d.files, dir+"/"+name+".md")
 			if err != nil {
 				continue
 			}
 			body := string(data)
-			title := docTitle(body, strings.TrimSuffix(e.Name(), ".md"))
-			slug := strings.TrimPrefix(strings.TrimSuffix(full, ".md"), "docs/")
+			title := docTitle(body, name)
+			slug := tree.category + "/" + name
 
 			if _, _, ok := indexFold(title, q); ok {
-				titleHits = append(titleHits, DocSearchHit{Slug: slug, Title: title, Snippet: leadSnippet(body)})
+				titleHits = append(titleHits, docSearchHit{Slug: slug, Title: title, Snippet: leadSnippet(body)})
 				continue
 			}
 			if start, end, ok := indexFold(body, q); ok {
-				bodyHits = append(bodyHits, DocSearchHit{Slug: slug, Title: title, Snippet: snippetAround(body, start, end)})
+				bodyHits = append(bodyHits, docSearchHit{Slug: slug, Title: title, Snippet: snippetAround(body, start, end)})
 			}
 		}
 	}
 
-	hits := make([]DocSearchHit, 0, len(titleHits)+len(bodyHits))
-	hits = append(hits, titleHits...)
-	hits = append(hits, bodyHits...)
-	if limit > 0 && len(hits) > limit {
-		hits = hits[:limit]
-	}
-	return hits
-}
-
-// docTitle returns the first "# " heading in body, or fallback if none.
-func docTitle(body, fallback string) string {
-	for _, line := range strings.SplitN(body, "\n", 30) {
-		if t, ok := strings.CutPrefix(line, "# "); ok {
-			return strings.TrimSpace(t)
-		}
-	}
-	return fallback
+	hits := append(append([]docSearchHit{}, titleHits...), bodyHits...)
+	return hits[:min(docSearchLimit, len(hits))]
 }
 
 // indexFold finds the first place where text holds query, ignoring case, and

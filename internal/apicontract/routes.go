@@ -11,7 +11,8 @@ type Route struct {
 	Method string
 	// Pattern is the URL pattern accepted by http.ServeMux (may contain {id}, {filename}).
 	Pattern string
-	// Name is the unique Go handler method name in internal/handler (e.g. "ListTasks").
+	// Name is the name of the handler method in internal/handler (e.g.
+	// "ListTasks") and unique.
 	Name string
 	// Description is a short human-readable summary of what the route does.
 	Description string
@@ -271,7 +272,7 @@ var Routes = []Route{
 		Tags:        []string{"spec-comments"},
 	},
 
-	// --- Artifacts and pictures of the docs ---
+	// --- Artifacts ---
 
 	{
 		Method: http.MethodGet, Pattern: "/api/artifacts", Name: "ListArtifacts",
@@ -284,6 +285,24 @@ var Routes = []Route{
 		Description: "Serve one artifact.",
 		Tags:        []string{"artifacts"},
 		KeyInURL:    true,
+	},
+
+	// --- Documentation ---
+
+	{
+		Method: http.MethodGet, Pattern: "/api/docs", Name: "ListDocs",
+		Description: "List the pages of the embedded docs in reading order.",
+		Tags:        []string{"docs"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/docs/{slug...}", Name: "GetDoc",
+		Description: "Serve one page of the docs as Markdown.",
+		Tags:        []string{"docs"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/docs-search", Name: "SearchDocs",
+		Description: "Search the titles and the text of the docs for ?q=; at most 20 hits, those in a title first.",
+		Tags:        []string{"docs"},
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/docs-asset/{path...}", Name: "ServeDocAsset",
