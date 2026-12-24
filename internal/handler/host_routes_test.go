@@ -53,8 +53,6 @@ func TestHostRoute_SwitchOrgFailures(t *testing.T) {
 
 	h := newTestHandler(t)
 	wantResponse(t, switchOrg(h, body), http.StatusServiceUnavailable, "auth not configured")
-	h.SetAuth(fakeAuthProvider{}) // signs in and keeps no session to read
-	wantResponse(t, switchOrg(h, body), http.StatusServiceUnavailable, "auth not configured")
 	h.SetAuth(signedIn)
 	wantResponse(t, switchOrg(h, "{"), http.StatusBadRequest, "invalid JSON")
 

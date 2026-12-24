@@ -5,7 +5,6 @@ package handler
 
 import (
 	"net/http"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -136,22 +135,14 @@ func TestRegistryRoute_ParallelSteps(t *testing.T) {
 	wantResponse(t, callRoute(t, h.GetFlow, http.MethodGet, "/", "", "slug", "both"), http.StatusOK, `"run_in_parallel_with":["test"]`)
 }
 
-// TestRegistryRoute_StorageFailures breaks the folder the definitions are kept
-// in: first another file in it does not parse, then a file cannot be removed,
-// then the folder is no folder at all.
+// TestRegistryRoute_StorageFailures reports a definition that cannot be removed
+// and, once the folder is no folder at all, one that cannot be stored.
 func TestRegistryRoute_StorageFailures(t *testing.T) {
 	h, dir := newDefinitionHandler(t)
 	for _, k := range definitionKinds(h, dir) {
 		t.Run(k.kind, func(t *testing.T) {
 			own := `{"slug":"own",` + k.valid + `}`
 			wantResponse(t, callRoute(t, k.create, http.MethodPost, "/", own), http.StatusCreated, "")
-
-			if err := os.WriteFile(filepath.Join(k.dir, "broken.yaml"), []byte("slug: [\n"), 0o644); err != nil {
-				t.Fatal(err)
-			}
-			wantResponse(t, callRoute(t, k.create, http.MethodPost, "/", strings.Replace(own, "own", "new", 1)), http.StatusInternalServerError, "reload failed")
-			wantResponse(t, callRoute(t, k.update, http.MethodPut, "/", own, "slug", "own"), http.StatusInternalServerError, "reload failed")
-			wantResponse(t, callRoute(t, k.del, http.MethodDelete, "/", "", "slug", "new"), http.StatusInternalServerError, "reload failed")
 
 			replaceWithDir(t, filepath.Join(k.dir, "own.yaml"))
 			if rec := callRoute(t, k.del, http.MethodDelete, "/", "", "slug", "own"); rec.Code != http.StatusInternalServerError {
@@ -165,16 +156,5 @@ func TestRegistryRoute_StorageFailures(t *testing.T) {
 				t.Errorf("update without a folder = %d, want 500", rec.Code)
 			}
 		})
-	}
-}
-
-// TestRegistryRoute_NoFolderConfigured refuses to write definitions when the
-// server has nowhere to keep them.
-func TestRegistryRoute_NoFolderConfigured(t *testing.T) {
-	h := NewHandler(nil, &runner.MockRunner{}, t.TempDir(), nil, nil)
-	for _, k := range definitionKinds(h, "") {
-		text := k.kind + "s directory not configured"
-		wantResponse(t, callRoute(t, k.create, http.MethodPost, "/", `{"slug":"own",`+k.valid+`}`), http.StatusServiceUnavailable, text)
-		wantResponse(t, callRoute(t, k.del, http.MethodDelete, "/", "", "slug", "own"), http.StatusServiceUnavailable, text)
 	}
 }

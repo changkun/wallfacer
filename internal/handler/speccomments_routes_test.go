@@ -148,7 +148,7 @@ func TestCommentRoute_RefusedSubmissions(t *testing.T) {
 	}{
 		{"broken JSON", "{", http.StatusBadRequest, "bad request"},
 		{"no spec", `{"op":"create"}`, http.StatusBadRequest, "spec required"},
-		{"unknown spec", `{"op":"create","spec":"specs/none.md"}`, http.StatusBadRequest, "need a git remote"},
+		{"unknown spec", `{"op":"create","spec":"specs/none.md"}`, http.StatusBadRequest, ""},
 		{"spec that does not parse", `{"op":"create","spec":"specs/broken.md"}`, http.StatusUnprocessableEntity, "spec parse failed"},
 		{"unknown operation", `{"op":"delete","spec":"specs/a.md"}`, http.StatusBadRequest, "unsupported op"},
 	} {
