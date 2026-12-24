@@ -374,8 +374,8 @@ func (h *Handler) DispatchSpecs(w http.ResponseWriter, r *http.Request) {
 	tasks := make([]*store.Task, 0, len(resolved))
 	for i, rs := range resolved {
 		tags := []string{"spec-dispatched"}
-		if rs.spec.Track != "" {
-			tags = append(tags, rs.spec.Track)
+		if track := spec.Track(rs.relPath); track != "" {
+			tags = append(tags, track)
 		}
 		task, err := s.CreateTaskWithOptions(r.Context(), store.TaskCreateOptions{
 			ID:             preAssignedIDs[i],

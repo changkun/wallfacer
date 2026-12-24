@@ -273,6 +273,16 @@ func TestDispatchRoute_FailureLeavesEverySpecAsItWas(t *testing.T) {
 	}
 }
 
+// TestDispatchRoute_TaskCarriesTheTrack finds the tasks of a track by its tag.
+func TestDispatchRoute_TaskCarriesTheTrack(t *testing.T) {
+	f := newDispatchFixture(t)
+	writeTestSpec(t, f.ws, "specs/local/a.md", testSpecValidated)
+	f.dispatch(t, false, "specs/local/a.md")
+	if tags := f.tasks(t)[0].Tags; !slices.Equal(tags, []string{"spec-dispatched", "local"}) {
+		t.Errorf("tags = %q", tags)
+	}
+}
+
 // TestDispatchRoute_UnparseableSpec reports a leaf that does not parse and
 // still dispatches the other.
 func TestDispatchRoute_UnparseableSpec(t *testing.T) {
