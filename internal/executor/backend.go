@@ -6,79 +6,12 @@ package executor
 import (
 	"context"
 	"io"
-	"sync/atomic"
-
-	"latere.ai/x/pkg/statemachine"
-
-	"latere.ai/x/wallfacer/internal/logger"
 )
-
-// BackendState represents the lifecycle state of a sandbox container.
-type BackendState int
-
-// Backend lifecycle states.
-const (
-	StateCreating  BackendState = iota // Backend is provisioning the container.
-	StateRunning                       // Container process is alive but has not yet produced output.
-	StateStreaming                     // Reserved: never entered under host execution (transition() is never called with it). Kept as exported API and a valid StateMachine edge.
-	StateStopping                      // Kill() has been called; waiting for exit.
-	StateStopped                       // Container exited (success or non-zero). Terminal.
-	StateFailed                        // Container could not be created or crashed. Terminal.
-)
-
-// String returns the human-readable name of the backend state.
-func (s BackendState) String() string {
-	switch s {
-	case StateCreating:
-		return "creating"
-	case StateRunning:
-		return "running"
-	case StateStreaming:
-		return "streaming"
-	case StateStopping:
-		return "stopping"
-	case StateStopped:
-		return "stopped"
-	case StateFailed:
-		return "failed"
-	default:
-		return "unknown"
-	}
-}
-
-// StateMachine defines the valid lifecycle transitions for sandbox containers.
-var StateMachine = statemachine.New(map[BackendState][]BackendState{
-	StateCreating:  {StateRunning, StateFailed},
-	StateRunning:   {StateStreaming, StateStopping, StateStopped, StateFailed},
-	StateStreaming: {StateStopping, StateStopped, StateFailed},
-	StateStopping:  {StateStopped},
-	StateStopped:   {},
-	StateFailed:    {},
-})
-
-// transition atomically validates and applies a state change using
-// compare-and-swap. If the transition is invalid, the state is left
-// unchanged and the violation is logged.
-func transition(state *atomic.Int32, to BackendState) {
-	for {
-		from := BackendState(state.Load())
-		if err := StateMachine.Validate(from, to); err != nil {
-			logger.Runner.Warn("invalid sandbox state transition",
-				"from", from, "to", to, "error", err)
-			return
-		}
-		if state.CompareAndSwap(int32(from), int32(to)) {
-			return
-		}
-		// State changed between Load and CAS — retry with new state.
-	}
-}
 
 // Backend launches and lists sandbox containers.
 type Backend interface {
 	// Launch starts a new sandbox container from the given spec and returns
-	// a handle for interacting with it. The container may still be starting
-	// when Launch returns (check handle.State()).
+	// a handle for interacting with it.
 	Launch(ctx context.Context, spec ContainerSpec) (Handle, error)
 	// List returns info about all running wallfacer containers.
 	List(ctx context.Context) ([]ContainerInfo, error)
@@ -86,8 +19,6 @@ type Backend interface {
 
 // Handle is a stateful reference to a running sandbox container.
 type Handle interface {
-	// State returns the current lifecycle state of the container.
-	State() BackendState
 	// Stdout returns a reader for the container's stdout stream.
 	Stdout() io.ReadCloser
 	// Stderr returns a reader for the container's stderr stream.

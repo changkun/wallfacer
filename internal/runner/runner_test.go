@@ -16,7 +16,6 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/executor"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -109,13 +108,11 @@ func enableCommitMessageGeneration(t *testing.T, runner *Runner) {
 	t.Helper()
 	cmd := fakeCmdScript(t, `{"result":"wallfacer: generated commit","session_id":"abc123","stop_reason":"end_turn","is_error":false}`, 0)
 	runner.command = cmd
-	// Host backend resolved Claude/Codex binaries at construction; swap
-	// them to the fake script so commit-message generation does not shell
-	// out to the real CLI.
-	if hb, ok := runner.backend.(*executor.HostBackend); ok {
-		hb.SetBinaryForTest(harness.Claude, cmd)
-		hb.SetBinaryForTest(harness.Codex, cmd)
+	backend, err := executor.NewHostBackend(executor.HostBackendConfig{ClaudeBinary: cmd, CodexBinary: cmd, AgentNice: -1})
+	if err != nil {
+		t.Fatal(err)
 	}
+	runner.backend = backend
 }
 
 // newTestRunner creates a Runner backed by a fresh temporary file store.

@@ -71,6 +71,14 @@ committed: the commit log already holds that.
   first repository's own folder, where it could rebase what was checked out
   there, and it was told a path that does not exist.
 
+- A failed turn of Codex, OpenCode or Pi is a failure. A Codex turn that failed
+  with half an answer, an OpenCode error after some text, and an aborted Pi run
+  counted as finished. The task shows the agent's own error message.
+
+- An agent cannot hang any more because it writes a lot to its error output,
+  prints a line of more than 1 MiB, or leaves a background process behind. The
+  task then stayed in progress until its timeout.
+
 - After a restart in the middle of a commit, a task is done only when every one
   of its repositories has the work. It was marked done when one branch had a
   recent commit, merged or not, and its worktrees were then deleted.

@@ -188,12 +188,11 @@ func TestTruncFingerprint(t *testing.T) {
 
 type mockHandle struct{}
 
-func (h *mockHandle) State() executor.BackendState { return executor.StateRunning }
-func (h *mockHandle) Stdout() io.ReadCloser        { return io.NopCloser(strings.NewReader("")) }
-func (h *mockHandle) Stderr() io.ReadCloser        { return io.NopCloser(strings.NewReader("")) }
-func (h *mockHandle) Wait() (int, error)           { return 0, nil }
-func (h *mockHandle) Kill() error                  { return nil }
-func (h *mockHandle) Name() string                 { return "mock" }
+func (h *mockHandle) Stdout() io.ReadCloser { return io.NopCloser(strings.NewReader("")) }
+func (h *mockHandle) Stderr() io.ReadCloser { return io.NopCloser(strings.NewReader("")) }
+func (h *mockHandle) Wait() (int, error)    { return 0, nil }
+func (h *mockHandle) Kill() error           { return nil }
+func (h *mockHandle) Name() string          { return "mock" }
 
 type mockBackend struct {
 	launchErr error

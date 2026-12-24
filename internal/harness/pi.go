@@ -110,6 +110,7 @@ type piMessage struct {
 	Content    jsontext.Value `json:"content"`
 	Usage      *piUsage       `json:"usage"`
 	StopReason string         `json:"stopReason"`
+	Error      string         `json:"errorMessage"`
 }
 
 // piLine captures the fields harness.Pi sniffs from pi's --mode json output.
@@ -167,8 +168,11 @@ func (piHarness) ParseEvent(raw []byte) (Event, error) {
 		if msg := piLastAssistant(line.Messages); msg != nil {
 			evt.Text = piMessageText(msg)
 			evt.StopReason = msg.StopReason
-			if msg.StopReason == "error" {
+			if msg.StopReason == "error" || msg.StopReason == "aborted" {
 				evt.Kind = KindError
+				if msg.Error != "" {
+					evt.Text = msg.Error
+				}
 			}
 			if msg.Usage != nil {
 				evt.Usage = &Usage{

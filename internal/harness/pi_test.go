@@ -223,10 +223,11 @@ func TestPi_ParseEvent_AgentEndNoAssistant(t *testing.T) {
 }
 
 func TestPi_ParseEvent_AgentEndError(t *testing.T) {
-	raw := []byte(`{"type":"agent_end","messages":[{"role":"assistant","content":[],"stopReason":"error"}]}`)
-	evt, _ := piHarness{}.ParseEvent(raw)
-	if evt.Kind != KindError {
-		t.Errorf("Kind = %v, want KindError for stopReason=error", evt.Kind)
+	for _, reason := range []string{"error", "aborted"} {
+		evt, _ := piHarness{}.ParseEvent([]byte(`{"type":"agent_end","messages":[{"role":"assistant","content":[],"stopReason":"` + reason + `","errorMessage":"overloaded"}]}`))
+		if evt.Kind != KindError || evt.Text != "overloaded" {
+			t.Errorf("%s: kind %v with text %q, want an error with its message", reason, evt.Kind, evt.Text)
+		}
 	}
 }
 

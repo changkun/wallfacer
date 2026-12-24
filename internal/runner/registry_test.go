@@ -10,8 +10,6 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-
-	"latere.ai/x/wallfacer/internal/executor"
 )
 
 func TestContainerRegistry_SetGetDelete(t *testing.T) {
@@ -184,9 +182,8 @@ type stubHandle struct {
 	killed bool
 }
 
-func (h *stubHandle) State() executor.BackendState { return executor.StateRunning }
-func (h *stubHandle) Stdout() io.ReadCloser        { return nil }
-func (h *stubHandle) Stderr() io.ReadCloser        { return nil }
-func (h *stubHandle) Wait() (int, error)           { return 0, nil }
-func (h *stubHandle) Kill() error                  { h.killed = true; return nil }
-func (h *stubHandle) Name() string                 { return h.name }
+func (h *stubHandle) Stdout() io.ReadCloser { return nil }
+func (h *stubHandle) Stderr() io.ReadCloser { return nil }
+func (h *stubHandle) Wait() (int, error)    { return 0, nil }
+func (h *stubHandle) Kill() error           { h.killed = true; return nil }
+func (h *stubHandle) Name() string          { return h.name }
