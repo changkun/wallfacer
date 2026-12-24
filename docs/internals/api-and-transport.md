@@ -6,7 +6,7 @@ This document covers the HTTP API surface, request processing pipeline, real-tim
 
 All state changes flow through `handler.go`. The handler never blocks; long-running work is always handed off to a goroutine.
 
-The REST routes are canonically defined in `internal/apicontract/routes.go`. `BuildMux` (`internal/cli/server.go`) registers each one, and `server_routes_test.go` asserts the two agree. A handful of endpoints are registered directly in `BuildMux` and are deliberately not in the contract (docs API, metrics, sandbox trust-plane proxy); they are listed in [Routes outside the contract](#routes-outside-the-contract).
+The REST routes are canonically defined in `internal/apicontract/routes.go`. `BuildMux` (`internal/cli/routes.go`) mounts each one with its entry in the table of `internal/cli/endpoints.go`, which holds the handler and what a request needs to reach it. A route without an entry and an entry without a route both stop the server and the tests. A few endpoints are deliberately not in the contract (metrics, sandbox trust-plane proxy); they are listed in [Routes outside the contract](#routes-outside-the-contract).
 
 ### Routes
 
@@ -130,6 +130,14 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `GET /api/spec-comments/stream` | SSE: spec comment updates |
 | `GET /api/coordination/status` | Report whether the coordination opt-in is enabled (and available) |
 | `POST /api/coordination/opt-in` | Flip the coordination opt-in (the data-boundary gate). Body `{enabled}` |
+| **Artifacts** | |
+| `GET /api/artifacts` | List the web files under `artifacts/` in the workspace |
+| `GET /artifact/{path...}` | Serve one artifact |
+| **Documentation** (embedded in the binary; no workspace needed) | |
+| `GET /api/docs` | List the pages (`{slug, title, category, section, order}`) in reading order |
+| `GET /api/docs/{slug...}` | Serve one page as `text/markdown` |
+| `GET /api/docs-search` | Search titles and text for `?q=`, at most 20 hits; backs the command palette |
+| `GET /api/docs-asset/{path...}` | Serve a picture that a page refers to; other files are 404 |
 | **Whiteboard** | |
 | `GET /api/whiteboard` | Read the per-workspace whiteboard document |
 | `PUT /api/whiteboard` | Write the per-workspace whiteboard document (dedicated body limit) |
@@ -182,14 +190,11 @@ The same pattern applies to feedback resumption and commit-and-push.
 
 ### Routes outside the contract
 
-A few endpoints are registered directly in `BuildMux` and are intentionally absent from `internal/apicontract/routes.go`, since they do not follow the browser-client REST contract:
+`BuildMux` mounts a few endpoints that are intentionally absent from `internal/apicontract/routes.go`, since they do not follow the browser-client REST contract:
 
 | Method + Path | Purpose |
 |---|---|
-| `GET /api/docs` | List embedded docs (`{slug, title, category, order}`), reading-order sorted |
-| `GET /api/docs/{slug...}` | Serve one embedded doc as `text/markdown` (path-traversal guarded) |
-| `GET /api/docs-search` | Full-text search over embedded doc bodies (not just titles), capped at 20 hits; backs the command palette |
-| `GET /metrics` | Prometheus text exposition (see [Metrics Reference](#metrics-reference)) |
+| `GET /metrics` | Prometheus text exposition (see [Metrics Reference](#metrics-reference)). Outside the contract because its routes need the server key, which a scraper cannot present |
 | `/internal/sandbox-proxy/llm/anthropic/` | Trust-plane LLM proxy (Anthropic). Forwards only `POST /v1/messages` and `POST /v1/messages/count_tokens`; every other path 404s |
 | `/internal/sandbox-proxy/llm/openai/` | Trust-plane LLM proxy (OpenAI). Forwards only `POST /v1/chat/completions`, `POST /v1/responses`, `POST /v1/embeddings`, `GET /v1/models`; every other path 404s |
 | `/api/` | Any address under it that no route has: 404 with the code `unknown_endpoint`, or 405 with `method_not_allowed` for a known address with another method (`MountUnknownAPI`, `internal/handler/unknown_api.go`). `wallfacer web` does the same |

@@ -13,6 +13,10 @@ import (
 	"latere.ai/x/pkg/httpjson"
 )
 
+// docSearchHit is a page that a search of the docs found, with an excerpt
+// around the match.
+//
+//ts:export DocSearchHit
 type docSearchHit struct {
 	Slug    string `json:"slug"`
 	Title   string `json:"title"`

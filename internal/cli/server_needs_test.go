@@ -53,7 +53,7 @@ func TestBuildMux_WithoutWorkspaceOrAccount(t *testing.T) {
 		"BrowseWorkspaces", "PickFolder", "MkdirWorkspace", "RenameWorkspace",
 		"ListWorkspaces", "CreateWorkspace", "UpdateWorkspace", "DeleteWorkspace", "ActivateWorkspace",
 		"GitStatus", "GitStatusStream",
-		"ListArtifacts", "ServeArtifact", "ServeDocAsset", "HandleTerminalWS",
+		"ListArtifacts", "ServeArtifact", "ListDocs", "GetDoc", "SearchDocs", "ServeDocAsset", "HandleTerminalWS",
 	}
 	withAccount := []string{"ListSpecComments", "SubmitSpecComment", "StreamSpecComments"}
 	fill := strings.NewReplacer("{id}", "8d2b6f0e-6c0f-4a51-9d0a-3f2f7f0f7f01", "{path...}", "guide/images/board.png")

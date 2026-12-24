@@ -47,6 +47,9 @@ var docTrees = []docTree{
 	{category: "internals", index: "internals", indexTitle: "Technical Internals"},
 }
 
+// docEntry is a page in the listing of the docs.
+//
+//ts:export DocEntry
 type docEntry struct {
 	Slug     string `json:"slug"`
 	Title    string `json:"title"`

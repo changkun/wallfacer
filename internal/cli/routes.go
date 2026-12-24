@@ -30,13 +30,9 @@ type IndexViewData struct {
 // console, and those that are no part of the API the console uses.
 func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData, docsFS, vueDist fs.FS, cloudMode bool) *http.ServeMux {
 	mux := http.NewServeMux()
-	docs := handler.NewDocs(docsFS)
 	handler.MountUnknownAPI(mux)
 	mountConsole(mux, vueDist, indexData.ServerAPIKey, cloudMode)
-	mountContract(mux, h, endpoints(h, docs, cloudMode))
-	mux.HandleFunc("GET /api/docs", docs.ListDocs)
-	mux.HandleFunc("GET /api/docs/{slug...}", docs.GetDoc)
-	mux.HandleFunc("GET /api/docs-search", docs.SearchDocs)
+	mountContract(mux, h, endpoints(h, handler.NewDocs(docsFS), cloudMode))
 	mountSandboxProxy(mux)
 	mountMetrics(mux, reg)
 	return mux

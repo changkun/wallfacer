@@ -129,9 +129,14 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 		"UpdateRoutineSchedule": {serve: h.UpdateRoutineSchedule},
 		"TriggerRoutine":        {serve: h.TriggerRoutine},
 
-		// Without a workspace there are no artifacts, and the docs are embedded.
+		// Artifacts. Without a workspace there are none.
 		"ListArtifacts": {serve: h.ListArtifacts, withoutStore: true},
 		"ServeArtifact": {serve: h.ServeArtifact, withoutStore: true},
+
+		// The docs, which are embedded.
+		"ListDocs":      {serve: docs.ListDocs, withoutStore: true},
+		"GetDoc":        {serve: docs.GetDoc, withoutStore: true},
+		"SearchDocs":    {serve: docs.SearchDocs, withoutStore: true},
 		"ServeDocAsset": {serve: docs.ServeDocAsset, withoutStore: true},
 
 		// The terminal opens in the temporary directory when no workspace is open.
