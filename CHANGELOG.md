@@ -51,6 +51,48 @@ committed: the commit log already holds that.
 
 ### Fixed
 
+- Commits that Wallfacer makes in a workspace contain only the files it wrote.
+  A chat round, a change of a spec's state and a spec saved in the explorer
+  also took in what was staged or changed beside them; those files now stay as
+  they are. Undoing a chat round or restoring a spec keeps edits that are not
+  committed yet.
+
+- Sending specs to the board either creates every task or changes nothing. A
+  failure halfway left specs linked to tasks that did not exist.
+
+- A task made from a spec carries the track of its spec as a tag.
+
+- A chat answers one message at a time. Two messages sent together could both
+  start, and an answer that had to be asked for again ran without the limits
+  of the first try. The answer is stored in the workspace the message was sent
+  in, also after a switch to another one.
+
+- A chat about a task whose prompt can no longer be changed says so. The reply
+  looked as if it had been applied.
+
+- `/create` reports a spec as created when only its row in `specs/README.md`
+  could not be written.
+
+- An agent that a fleet uses cannot be deleted. The answer names the fleets.
+  A step of a fleet with an agent the user wrote shows the name of that agent.
+
+- One broken agent or fleet file no longer stops the others from loading or
+  from being saved. `GET /api/definitions/problems` lists the files that could
+  not be used and why.
+
+- A prompt that cannot be saved is reported as a failure of the server, a
+  comment on a spec that does not exist as not found, and a file opened as a
+  folder in the explorer as a wrong request.
+
+- A log line that arrives in two parts is shown. A signal that keeps the
+  connection open could land in the middle and break it.
+
+- A task without saved output says so in the console, where its log was empty.
+
+- After a lost connection the task counts of other workspaces are right at
+  once, and a file open in the explorer shows a change made while the view was
+  connecting.
+
 - The transcript of a task is shown again in a local run, and artifacts open
   in the console and by their direct link. The server refused both, because it
   did not take the server key in the way the console sends it. The key is now
