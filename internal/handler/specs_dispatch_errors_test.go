@@ -193,7 +193,7 @@ func TestDispatchRoute_FailedBatchIsRolledBack(t *testing.T) {
 		writeTestSpec(t, f.ws, second, testSpecValidated)
 		makeReadOnlyDir(t, filepath.Join(f.ws, "specs", "other"))
 		wantResponse(t, f.post(t, "dispatch", false, first, second),
-			http.StatusInternalServerError, "write dispatched_task_id to "+second)
+			http.StatusInternalServerError, "write the specs")
 		f.assertNothingDispatched(t, first, second)
 	})
 }
@@ -221,21 +221,55 @@ func TestDispatchRoute_FolderRefusals(t *testing.T) {
 	}
 }
 
-// TestDispatchRoute_ParentThatCannotBePromoted dispatches the leaves of a
-// folder although a drafted parent between them cannot be rewritten.
-func TestDispatchRoute_ParentThatCannotBePromoted(t *testing.T) {
-	f := newDispatchFixture(t)
-	writeTestSpec(t, f.ws, "specs/local/p.md", testSpecValidated)
-	writeTestSpec(t, f.ws, "specs/local/p/q.md", specInStatus(spec.StatusDrafted))
-	writeTestSpec(t, f.ws, "specs/local/p/q/leaf.md", testSpecValidated)
-	makeReadOnlyDir(t, filepath.Join(f.ws, "specs", "local", "p"))
+// TestDispatchRoute_FailureLeavesEverySpecAsItWas dispatches a folder whose last
+// file cannot be written, and one whose last task cannot be created. Specs that
+// were drafted stay drafted.
+func TestDispatchRoute_FailureLeavesEverySpecAsItWas(t *testing.T) {
+	const parent, middle, leaf, last = "specs/local/p.md", "specs/local/p/q.md", "specs/local/p/q/leaf.md", "specs/local/p/q/z.md"
+	for _, tc := range []struct {
+		name string
+		fail func(t *testing.T, f *dispatchFixture)
+	}{
+		{"a spec cannot be written", func(t *testing.T, f *dispatchFixture) {
+			makeReadOnlyDir(t, filepath.Join(f.ws, "specs", "local", "p"))
+		}},
+		{"a task cannot be created", func(t *testing.T, f *dispatchFixture) {
+			writeFanoutSpec(t, f.ws, "local/p/q/z.md", "drafted", "unsavable", nil, nil)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fs, err := store.NewFilesystemBackend(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			s, err := storetest.NewStore(t, failOnUnsavableBackend{fs})
+			if err != nil {
+				t.Fatal(err)
+			}
+			f := newDispatchFixtureWithStore(t, s)
+			writeTestSpec(t, f.ws, parent, testSpecValidated)
+			for _, path := range []string{middle, leaf, last} {
+				writeTestSpec(t, f.ws, path, specInStatus(spec.StatusDrafted))
+			}
+			tc.fail(t, f)
+			before := map[string]string{}
+			for _, path := range []string{parent, middle, leaf, last} {
+				before[path] = readTestFile(t, f.ws, path)
+			}
 
-	resp := f.dispatch(t, false, "specs/local/p.md")
-	if len(resp.Dispatched) != 1 || resp.Dispatched[0].SpecPath != "specs/local/p/q/leaf.md" {
-		t.Errorf("dispatched = %+v, want the leaf", resp.Dispatched)
-	}
-	if got := readStatus(t, f.ws, "specs/local/p/q.md"); got != spec.StatusDrafted {
-		t.Errorf("status of the parent = %q, want drafted", got)
+			wantResponse(t, f.post(t, "dispatch", true, parent), http.StatusInternalServerError, "")
+			for path, want := range before {
+				if got := readTestFile(t, f.ws, path); got != want {
+					t.Errorf("%s changed:\n%s\nwant:\n%s", path, got, want)
+				}
+			}
+			if tasks := f.tasks(t); len(tasks) != 0 {
+				t.Errorf("%d tasks are on the board, want none", len(tasks))
+			}
+			if n := f.runner.RunCalls(); len(n) != 0 {
+				t.Errorf("the runner started %v", n)
+			}
+		})
 	}
 }
 
