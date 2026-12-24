@@ -208,3 +208,21 @@ func TestRoutineRequest_StoreFailures(t *testing.T) {
 	}
 	wantReply(t, a.do(http.MethodPatch, schedule, `{"enabled":false}`), http.StatusInternalServerError, errDiskFull.Error())
 }
+
+// The scheduler follows the workspace that is opened: a routine added there
+// gets its next run.
+func TestRoutineRequest_ScheduleFollowsTheOpenWorkspace(t *testing.T) {
+	a := newManagedAPI(t, t.TempDir())
+	ctx, stop := context.WithCancel(t.Context())
+	t.Cleanup(stop)
+	a.h.StartRoutineEngine(ctx)
+	ws := a.createWorkspace(t, "second", t.TempDir())
+	wantReply(t, a.do(http.MethodPost, "/api/workspaces/"+ws.ID+"/activate", ""), http.StatusOK, ws.ID)
+	waittest.For(t, waitLimit, func() bool {
+		return a.do(http.MethodPost, "/api/routines", `{"prompt":"check links","interval_minutes":30}`).Code == http.StatusCreated
+	})
+	waittest.For(t, waitLimit, func() bool {
+		list := a.routines(t)
+		return len(list) == 1 && list[0].NextRun != nil
+	})
+}
