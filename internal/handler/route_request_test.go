@@ -170,6 +170,13 @@ func (c *droppedClient) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// leave disconnects the client now.
+func (c *droppedClient) leave() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.gone = true
+}
+
 func (c *droppedClient) text() string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
