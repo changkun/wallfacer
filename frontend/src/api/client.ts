@@ -2,6 +2,7 @@
 // to show (message), and the server's stable error code. code is set when the
 // body is the error envelope and is '' otherwise; callers branch on it instead
 // of matching the message. The envelope's developer detail stays on body.
+// status is 0 and code 'unreachable' when no answer came at all.
 export class ApiError extends Error {
   status: number;
   body: unknown;
@@ -65,6 +66,7 @@ export async function api<T = unknown>(
   method: string,
   path: string,
   body?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> {
   const headers: Record<string, string> = { 'Accept': 'application/json' };
   const key = getServerApiKey();
@@ -76,13 +78,15 @@ export async function api<T = unknown>(
     headers['Content-Type'] = 'application/json';
     payload = JSON.stringify(body);
   }
-  const res = await fetch(path, {
-    method,
-    credentials: 'same-origin',
-    headers,
-    body: payload,
-  });
-  const text = await res.text();
+  let res: Response;
+  let text: string;
+  try {
+    res = await fetch(path, { method, credentials: 'same-origin', headers, body: payload, signal });
+    text = await res.text();
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    throw new ApiError(0, null, 'Wallfacer does not answer. Check that it is running, then try again.', 'unreachable');
+  }
   let data: unknown = null;
   if (text) {
     try { data = JSON.parse(text); } catch { data = text; }
@@ -90,7 +94,7 @@ export async function api<T = unknown>(
   if (!res.ok) {
     // Prefer a server-provided message over the status text.
     const { message, code } = errorFields(data);
-    throw new ApiError(res.status, data, message || res.statusText, code);
+    throw new ApiError(res.status, data, message || `The server answered with an error (${res.status}).`, code);
   }
   return data as T;
 }
