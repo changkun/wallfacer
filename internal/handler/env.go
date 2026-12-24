@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
@@ -62,7 +59,7 @@ func isPrivateIP(ip net.IP) bool {
 // It rejects: non-https schemes, bare IP addresses, single-label hostnames
 // (e.g. "localhost"), and hostnames that resolve to private/loopback/link-local
 // IP addresses.
-func validateBaseURL(ctx context.Context, u string) error {
+func validateBaseURL(u string) error {
 	parsed, err := url.Parse(u)
 	if err != nil {
 		return fmt.Errorf("invalid URL: %w", err)
@@ -84,9 +81,9 @@ func validateBaseURL(ctx context.Context, u string) error {
 		return fmt.Errorf("hostname %q must be a fully qualified domain name (must contain at least one dot)", hostname)
 	}
 	// Resolve to IPs and verify none fall in a blocked range.
-	lookupCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	addrs, err := net.DefaultResolver.LookupIPAddr(lookupCtx, hostname)
+	addrs, err := net.DefaultResolver.LookupIPAddr(ctx, hostname)
 	if err != nil {
 		return fmt.Errorf("cannot resolve hostname %q: %w", hostname, err)
 	}
@@ -109,26 +106,34 @@ type envConfigResponse struct {
 	OpenAIBaseURL        string                               `json:"openai_base_url"`
 	CursorAPIKey         string                               `json:"cursor_api_key"` // masked
 	DefaultModel         string                               `json:"default_model"`
+	TitleModel           string                               `json:"title_model"`
 	CodexDefaultModel    string                               `json:"codex_default_model"`
+	CodexTitleModel      string                               `json:"codex_title_model"`
 	DefaultSandbox       harness.ID                           `json:"default_sandbox"`
 	SandboxByActivity    map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity,omitempty"`
 	MaxParallelTasks     int                                  `json:"max_parallel_tasks"`
+	MaxTestParallelTasks int                                  `json:"max_test_parallel_tasks"`
 	MaxAgents            int                                  `json:"max_agents"`
 	AgentNice            int                                  `json:"agent_nice"`
+	ReviewForks          int                                  `json:"review_forks"`
+	ReviewRounds         int                                  `json:"review_rounds"`
+	ReviewCostCap        int                                  `json:"review_cost_cap"`
 	OversightInterval    int                                  `json:"oversight_interval"`
 	ArchivedTasksPerPage int                                  `json:"archived_tasks_per_page"`
+	AutoPushEnabled      bool                                 `json:"auto_push_enabled"`
+	AutoPushThreshold    int                                  `json:"auto_push_threshold"`
 }
 
 // sandboxTestResponse is the JSON body returned after running a sandbox
-// smoke-check via POST /api/env/test. Passed is true when the probe run
-// ended with the harness's answer rather than an error.
+// smoke-check via POST /api/env/test.
 type sandboxTestResponse struct {
-	TaskID     string     `json:"task_id"`
-	Sandbox    harness.ID `json:"sandbox"`
-	Status     string     `json:"status"`
-	Passed     bool       `json:"passed"`
-	Result     string     `json:"result,omitempty"`
-	StopReason string     `json:"stop_reason,omitempty"`
+	TaskID          string     `json:"task_id"`
+	Sandbox         harness.ID `json:"sandbox"`
+	Status          string     `json:"status"`
+	LastTestResult  string     `json:"last_test_result,omitempty"`
+	Result          string     `json:"result,omitempty"`
+	StopReason      string     `json:"stop_reason,omitempty"`
+	ReauthAvailable bool       `json:"reauth_available,omitempty"`
 }
 
 // sandboxTestRequest is the JSON body accepted by POST /api/env/test.
@@ -144,7 +149,9 @@ type sandboxTestRequest struct {
 	OpenAIBaseURL     *string                              `json:"openai_base_url"`
 	CursorAPIKey      *string                              `json:"cursor_api_key"`
 	DefaultModel      *string                              `json:"default_model"`
+	TitleModel        *string                              `json:"title_model"`
 	CodexDefaultModel *string                              `json:"codex_default_model"`
+	CodexTitleModel   *string                              `json:"codex_title_model"`
 	DefaultSandbox    *harness.ID                          `json:"default_sandbox"`
 	SandboxByActivity map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity"`
 }
@@ -160,12 +167,33 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, _ *http.Request) {
 	if maxParallel <= 0 {
 		maxParallel = constants.DefaultMaxConcurrentTasks
 	}
+	maxTestParallel := cfg.MaxTestParallelTasks
+	if maxTestParallel <= 0 {
+		maxTestParallel = constants.DefaultMaxTestConcurrentTasks
+	}
+	autoPushThreshold := cfg.AutoPushThreshold
+	if autoPushThreshold <= 0 {
+		autoPushThreshold = 1
+	}
 	archivedTasksPerPage := cfg.ArchivedTasksPerPage
 	if archivedTasksPerPage <= 0 {
 		archivedTasksPerPage = constants.DefaultArchivedTasksPerPage
 	}
-	// agentNice 0 reports the backend default; negative means throttling is
-	// disabled. maxAgents 0 means unlimited.
+	// Review depth: report the effective value (env override, else the minimum
+	// floor defaults). agentNice 0 reports the backend default; negative means
+	// throttling is disabled. maxAgents 0 means unlimited.
+	reviewForks := cfg.ReviewForkCount
+	if reviewForks <= 0 {
+		reviewForks = reviewForkCount
+	}
+	reviewRounds := cfg.ReviewMaxRounds
+	if reviewRounds <= 0 {
+		reviewRounds = reviewMaxRounds
+	}
+	reviewCap := cfg.ReviewCostCap
+	if reviewCap <= 0 {
+		reviewCap = reviewCostCap
+	}
 	agentNice := cfg.AgentNice
 	if agentNice == 0 {
 		agentNice = executor.DefaultAgentNice
@@ -178,14 +206,22 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, _ *http.Request) {
 		OpenAIBaseURL:        cfg.OpenAIBaseURL,
 		CursorAPIKey:         envconfig.MaskToken(cfg.CursorAPIKey),
 		DefaultModel:         cfg.DefaultModel,
+		TitleModel:           cfg.TitleModel,
 		CodexDefaultModel:    cfg.CodexDefaultModel,
+		CodexTitleModel:      cfg.CodexTitleModel,
 		DefaultSandbox:       cfg.DefaultSandbox,
 		SandboxByActivity:    cfg.SandboxByActivity(),
 		MaxParallelTasks:     maxParallel,
+		MaxTestParallelTasks: maxTestParallel,
 		MaxAgents:            cfg.MaxAgents,
 		AgentNice:            agentNice,
+		ReviewForks:          reviewForks,
+		ReviewRounds:         reviewRounds,
+		ReviewCostCap:        reviewCap,
 		OversightInterval:    cfg.OversightInterval,
 		ArchivedTasksPerPage: archivedTasksPerPage,
+		AutoPushEnabled:      cfg.AutoPushEnabled,
+		AutoPushThreshold:    autoPushThreshold,
 	})
 }
 
@@ -224,13 +260,13 @@ func (h *Handler) TestSandbox(w http.ResponseWriter, r *http.Request) {
 
 	// Validate base URLs (same checks as regular env updates).
 	if req.BaseURL != nil && *req.BaseURL != "" {
-		if err := validateBaseURL(r.Context(), *req.BaseURL); err != nil {
+		if err := validateBaseURL(*req.BaseURL); err != nil {
 			http.Error(w, "invalid base_url: "+err.Error(), http.StatusUnprocessableEntity)
 			return
 		}
 	}
 	if req.OpenAIBaseURL != nil && *req.OpenAIBaseURL != "" {
-		if err := validateBaseURL(r.Context(), *req.OpenAIBaseURL); err != nil {
+		if err := validateBaseURL(*req.OpenAIBaseURL); err != nil {
 			http.Error(w, "invalid openai_base_url: "+err.Error(), http.StatusUnprocessableEntity)
 			return
 		}
@@ -272,20 +308,20 @@ func (h *Handler) TestSandbox(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	if err := s.UpdateTaskTestRun(r.Context(), task.ID, true, ""); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 
 	probeRunner := runner.NewRunner(s, runner.RunnerConfig{
+		Command:       h.runner.Command(),
 		EnvFile:       tempEnvFile,
 		Workspaces:    h.currentWorkspaces(),
 		WorktreesDir:  h.runner.WorktreesDir(),
 		TmpDir:        h.runner.TmpDir(),
 		CodexAuthPath: h.runner.CodexAuthPath(),
 	})
-	//nolint:contextcheck // a run lives under its runner's own context; the task's timeout bounds the probe
 	probeRunner.Run(task.ID, prompt, "", false)
-	// Run starts the oversight summary in the background when the probe ends
-	// its turn; wait for it so it runs on the probed credentials before the
-	// deferred cleanup removes the temporary env file.
-	probeRunner.WaitBackground()
 
 	updated, err := s.GetTask(r.Context(), task.ID)
 	if err != nil {
@@ -293,12 +329,11 @@ func (h *Handler) TestSandbox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// The probe passes when the run ends waiting for review with no failure
-	// category: the harness started, authenticated and answered. A probe
-	// that passes is recorded as a done task; failures keep their natural
+	// Keep test tasks visible for auditability and quick re-test.
+	// In the happy path a sandbox connectivity test that returns a PASS
+	// is represented as a terminal done task; failures keep their natural
 	// terminal state from the runner.
-	passed := updated.Status == store.TaskStatusWaiting && updated.FailureCategory == ""
-	if passed {
+	if updated.Status == store.TaskStatusWaiting && updated.LastTestResult == "pass" {
 		if err := s.ForceUpdateTaskStatus(r.Context(), task.ID, store.TaskStatusDone); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -318,10 +353,10 @@ func (h *Handler) TestSandbox(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp := sandboxTestResponse{
-		TaskID:  updated.ID.String(),
-		Sandbox: sb,
-		Status:  string(updated.Status),
-		Passed:  passed,
+		TaskID:         updated.ID.String(),
+		Sandbox:        sb,
+		Status:         string(updated.Status),
+		LastTestResult: updated.LastTestResult,
 	}
 	if updated.Result != nil {
 		resp.Result = *updated.Result
@@ -330,7 +365,15 @@ func (h *Handler) TestSandbox(w http.ResponseWriter, r *http.Request) {
 		resp.StopReason = *updated.StopReason
 	}
 
+	passed := strings.EqualFold(updated.LastTestResult, "pass") &&
+		(updated.Status == store.TaskStatusDone || updated.Status == store.TaskStatusWaiting)
 	h.setSandboxTestPassed(sb, passed)
+
+	// Detect auth errors and offer re-auth when OAuth is available.
+	if !passed {
+		resp.ReauthAvailable = isAuthError(resp.Result, resp.LastTestResult) &&
+			isOAuthAvailable(sb, h.envFile)
+	}
 
 	httpjson.Write(w, http.StatusOK, resp)
 }
@@ -364,7 +407,9 @@ func (h *Handler) buildTestEnvFile(req *sandboxTestRequest) (string, error) {
 		OpenAIBaseURL:     req.OpenAIBaseURL,
 		CursorAPIKey:      req.CursorAPIKey,
 		DefaultModel:      req.DefaultModel,
+		TitleModel:        req.TitleModel,
 		CodexDefaultModel: req.CodexDefaultModel,
+		CodexTitleModel:   req.CodexTitleModel,
 	}); err != nil {
 		return "", err
 	}
@@ -399,14 +444,23 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		OpenAIBaseURL        *string                              `json:"openai_base_url"`
 		CursorAPIKey         *string                              `json:"cursor_api_key"`
 		DefaultModel         *string                              `json:"default_model"`
+		TitleModel           *string                              `json:"title_model"`
 		CodexDefaultModel    *string                              `json:"codex_default_model"`
+		CodexTitleModel      *string                              `json:"codex_title_model"`
 		DefaultSandbox       *harness.ID                          `json:"default_sandbox"`
 		SandboxByActivity    map[store.SandboxActivity]harness.ID `json:"sandbox_by_activity"`
 		MaxParallelTasks     *int                                 `json:"max_parallel_tasks"`
+		MaxTestParallelTasks *int                                 `json:"max_test_parallel_tasks"`
 		MaxAgents            *int                                 `json:"max_agents"`
 		AgentNice            *int                                 `json:"agent_nice"`
+		ReviewForks          *int                                 `json:"review_forks"`
+		ReviewRounds         *int                                 `json:"review_rounds"`
+		ReviewCostCap        *int                                 `json:"review_cost_cap"`
 		OversightInterval    *int                                 `json:"oversight_interval"`
 		ArchivedTasksPerPage *int                                 `json:"archived_tasks_per_page"`
+		AutoPushEnabled      *bool                                `json:"auto_push_enabled"`
+		AutoPushThreshold    *int                                 `json:"auto_push_threshold"`
+		TerminalEnabled      *bool                                `json:"terminal_enabled"`
 	}](w, r)
 	if !ok {
 		return
@@ -433,6 +487,14 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		maxParallel = &s
 	}
 
+	// Convert max_test_parallel_tasks int to string for the env file.
+	var maxTestParallel *string
+	if req.MaxTestParallelTasks != nil {
+		v := max(*req.MaxTestParallelTasks, 1)
+		s := fmt.Sprintf("%d", v)
+		maxTestParallel = &s
+	}
+
 	// Convert max_agents int to string. Clamp to [0, ∞): 0 = unlimited.
 	var maxAgents *string
 	if req.MaxAgents != nil {
@@ -450,6 +512,27 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		agentNice = &s
 	}
 
+	// Convert review forks/rounds/cost-cap. Forks/rounds clamp to [1, ∞);
+	// cost cap to [1, ∞). These apply live (reviewTuning re-reads on each run).
+	var reviewForks *string
+	if req.ReviewForks != nil {
+		v := max(*req.ReviewForks, 1)
+		s := fmt.Sprintf("%d", v)
+		reviewForks = &s
+	}
+	var reviewRounds *string
+	if req.ReviewRounds != nil {
+		v := max(*req.ReviewRounds, 1)
+		s := fmt.Sprintf("%d", v)
+		reviewRounds = &s
+	}
+	var reviewCostCap *string
+	if req.ReviewCostCap != nil {
+		v := max(*req.ReviewCostCap, 1)
+		s := fmt.Sprintf("%d", v)
+		reviewCostCap = &s
+	}
+
 	// Convert oversight_interval int to string for the env file.
 	// Clamp to [0, 120]: 0 = disabled; 120 minutes = max.
 	var oversightInterval *string
@@ -465,15 +548,43 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		archivedTasksPerPage = &s
 	}
 
+	// Convert auto_push_enabled bool to string for the env file.
+	var autoPush *string
+	if req.AutoPushEnabled != nil {
+		v := "false"
+		if *req.AutoPushEnabled {
+			v = "true"
+		}
+		autoPush = &v
+	}
+
+	// Convert auto_push_threshold int to string for the env file.
+	// Clamp to [1, ∞): minimum threshold is 1 commit ahead.
+	var autoPushThreshold *string
+	if req.AutoPushThreshold != nil {
+		v := max(*req.AutoPushThreshold, 1)
+		s := fmt.Sprintf("%d", v)
+		autoPushThreshold = &s
+	}
+
+	var terminalEnabled *string
+	if req.TerminalEnabled != nil {
+		v := "false"
+		if *req.TerminalEnabled {
+			v = "true"
+		}
+		terminalEnabled = &v
+	}
+
 	// Validate the base URL if provided to prevent SSRF.
 	if req.BaseURL != nil && *req.BaseURL != "" {
-		if err := validateBaseURL(r.Context(), *req.BaseURL); err != nil {
+		if err := validateBaseURL(*req.BaseURL); err != nil {
 			http.Error(w, "invalid base_url: "+err.Error(), http.StatusUnprocessableEntity)
 			return
 		}
 	}
 	if req.OpenAIBaseURL != nil && *req.OpenAIBaseURL != "" {
-		if err := validateBaseURL(r.Context(), *req.OpenAIBaseURL); err != nil {
+		if err := validateBaseURL(*req.OpenAIBaseURL); err != nil {
 			http.Error(w, "invalid openai_base_url: "+err.Error(), http.StatusUnprocessableEntity)
 			return
 		}
@@ -492,12 +603,21 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		OpenAIBaseURL:        req.OpenAIBaseURL,
 		CursorAPIKey:         req.CursorAPIKey,
 		DefaultModel:         req.DefaultModel,
+		TitleModel:           req.TitleModel,
 		CodexDefaultModel:    req.CodexDefaultModel,
+		CodexTitleModel:      req.CodexTitleModel,
 		MaxParallel:          maxParallel,
+		MaxTestParallel:      maxTestParallel,
 		MaxAgents:            maxAgents,
 		AgentNice:            agentNice,
+		ReviewForks:          reviewForks,
+		ReviewRounds:         reviewRounds,
+		ReviewCostCap:        reviewCostCap,
 		OversightInterval:    oversightInterval,
 		ArchivedTasksPerPage: archivedTasksPerPage,
+		AutoPush:             autoPush,
+		AutoPushThreshold:    autoPushThreshold,
+		TerminalEnabled:      terminalEnabled,
 	}); err != nil {
 		http.Error(w, "failed to update env file: "+err.Error(), http.StatusInternalServerError)
 		return
@@ -517,9 +637,52 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Invalidate the cached parallel limit so the next call to
-	// maxConcurrentTasks re-reads it from the env file.
+	// Invalidate the cached parallel-limit values so the next call to
+	// maxConcurrentTasks / maxTestConcurrentTasks re-reads from the env file.
 	h.cachedMaxParallel.Invalidate()
+	h.cachedMaxTestParallel.Invalidate()
+
+	// When the parallel task limit changes, re-evaluate immediately so new
+	// capacity is filled without waiting for the next store event.
+	if req.MaxParallelTasks != nil {
+		go h.tryAutoPromote(h.runner.ShutdownCtx())
+	}
+	if req.MaxTestParallelTasks != nil {
+		go h.tryAutoTest(h.runner.ShutdownCtx())
+	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// isAuthError checks if the test output contains authentication error indicators.
+func isAuthError(result, lastTestResult string) bool {
+	combined := strings.ToLower(result + " " + lastTestResult)
+	for _, pattern := range []string{
+		"unauthorized", "401", "403",
+		"invalid token", "invalid_token", "invalid api key", "invalid_api_key",
+		"expired token", "expired_token",
+		"authentication", "permission denied",
+	} {
+		if strings.Contains(combined, pattern) {
+			return true
+		}
+	}
+	return false
+}
+
+// isOAuthAvailable returns true if the sandbox type supports OAuth sign-in
+// and no custom base URL is configured (custom endpoints won't use standard OAuth).
+func isOAuthAvailable(sb harness.ID, envFile string) bool {
+	cfg, err := envconfig.Parse(envFile)
+	if err != nil {
+		return false
+	}
+	switch sb {
+	case harness.Claude:
+		return cfg.BaseURL == ""
+	case harness.Codex:
+		return cfg.OpenAIBaseURL == ""
+	default:
+		return false
+	}
 }

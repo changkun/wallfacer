@@ -1,11 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"path/filepath"
@@ -18,7 +15,6 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
 	"latere.ai/x/wallfacer/internal/store"
@@ -106,7 +102,7 @@ func (h *Handler) StreamTasks(w http.ResponseWriter, r *http.Request) {
 		if tasks == nil {
 			tasks = []store.Task{}
 		}
-		snapshot, err := json.Marshal(tasks, jsonopt.Write)
+		snapshot, err := json.Marshal(tasks)
 		if err != nil {
 			return
 		}
@@ -171,13 +167,15 @@ func deltaEventType(d store.TaskDelta) string {
 // marshalDeltaPayload encodes the SSE data payload for a TaskDelta.
 func marshalDeltaPayload(d store.TaskDelta) ([]byte, error) {
 	if d.Deleted {
-		return json.Marshal(map[string]string{"id": d.Task.ID.String()}, jsonopt.Write)
+		return json.Marshal(map[string]string{"id": d.Task.ID.String()})
 	}
-	return json.Marshal(d.Task, jsonopt.Write)
+	return json.Marshal(d.Task)
 }
 
 // StreamLogs streams live container logs for an in-progress task, or serves
 // saved turn outputs for tasks that are no longer running.
+// When phase=impl is specified, serves only the implementation-phase turn files
+// (up to task.TestRunStartTurn) so the UI can display impl and test outputs separately.
 func (h *Handler) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	s, ok := h.requireStore(w)
 	if !ok {
@@ -192,7 +190,7 @@ func (h *Handler) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	// ?format=normalized rewrites the raw harness-native stream into
 	// normalized-event NDJSON via the task's harness ParseEvent, so the client
 	// renders one trajectory shape across every harness. Installed before the
-	// live/stored branching so both serve paths inherit it. If the task's
+	// phase/live/stored branching so all serve paths inherit it. If the task's
 	// harness is unregistered, fall through serving the raw stream unchanged.
 	if r.URL.Query().Get("format") == "normalized" {
 		if hImpl, ok := harness.Lookup(task.Sandbox); ok {
@@ -200,6 +198,21 @@ func (h *Handler) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUI
 			defer nw.finish()
 			w = nw
 		}
+	}
+
+	// Implementation-phase logs: serve only the turns that belong to the
+	// implementation agent (before the test run started).
+	if r.URL.Query().Get("phase") == "impl" {
+		h.serveStoredLogsUpTo(w, r, id, task.TestRunStartTurn)
+		return
+	}
+
+	// Test-phase logs: serve only the turns that belong to the test agent
+	// (after the implementation turns). Only meaningful for completed tasks
+	// where the test agent has already run.
+	if r.URL.Query().Get("phase") == "test" && task.Status != store.TaskStatusInProgress && task.Status != store.TaskStatusCommitting {
+		h.serveStoredLogsFrom(w, r, id, task.TestRunStartTurn)
+		return
 	}
 
 	if task.Status != store.TaskStatusInProgress && task.Status != store.TaskStatusCommitting {
@@ -331,6 +344,18 @@ func (h *Handler) writeStoredTurns(w http.ResponseWriter, id uuid.UUID) {
 // serveStoredLogs serves saved turn output for tasks no longer running.
 func (h *Handler) serveStoredLogs(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	h.serveStoredLogsRange(w, r, id, 0, 0)
+}
+
+// serveStoredLogsUpTo serves saved turn files up to maxTurn (inclusive).
+// If maxTurn is 0, all turn files are served.
+func (h *Handler) serveStoredLogsUpTo(w http.ResponseWriter, r *http.Request, id uuid.UUID, maxTurn int) {
+	h.serveStoredLogsRange(w, r, id, 0, maxTurn)
+}
+
+// serveStoredLogsFrom serves saved turn files after fromTurn (exclusive).
+// If fromTurn is 0, all turn files are served.
+func (h *Handler) serveStoredLogsFrom(w http.ResponseWriter, r *http.Request, id uuid.UUID, fromTurn int) {
+	h.serveStoredLogsRange(w, r, id, fromTurn, 0)
 }
 
 // serveStoredLogsRange serves saved turn files in the range (fromTurn, maxTurn].

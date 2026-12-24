@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package apicontract
 
 import "net/http"
@@ -37,6 +34,11 @@ var Routes = []Route{
 		Tags:        []string{"debug"},
 	},
 	{
+		Method: http.MethodGet, Pattern: "/api/debug/spans", Name: "GetSpanStats",
+		Description: "Aggregate span timing statistics across all tasks.",
+		Tags:        []string{"debug"},
+	},
+	{
 		Method: http.MethodGet, Pattern: "/api/debug/runtime", Name: "GetRuntimeStatus",
 		Description: "Live server internals: pending goroutines, memory, task states, containers.",
 		Tags:        []string{"debug"},
@@ -48,7 +50,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/tasks/{id}/board", Name: "TaskBoardManifest",
-		Description: "Board manifest as it appeared to a specific task (is_self=true for that task).",
+		Description: "Board manifest as it appeared to a specific task (is_self=true, MountWorktrees applied).",
 		Tags:        []string{"tasks", "debug"},
 	},
 
@@ -64,12 +66,12 @@ var Routes = []Route{
 
 	{
 		Method: http.MethodGet, Pattern: "/api/config", Name: "GetConfig",
-		Description: "Get server configuration (workspaces, workspace groups, sandbox list).",
+		Description: "Get server configuration (workspaces, autoimplement flags, sandbox list).",
 		Tags:        []string{"config"},
 	},
 	{
 		Method: http.MethodPut, Pattern: "/api/config", Name: "UpdateConfig",
-		Description: "Update server configuration (workspace groups and their parallel limits).",
+		Description: "Update server configuration (autoimplement, autotest, autosubmit, sandbox assignments).",
 		Tags:        []string{"config"},
 	},
 
@@ -97,28 +99,107 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/workspaces", Name: "ListWorkspaces",
-		Description: "List workspaces, each flagged active or dormant (a dormant one waits to be re-pointed to one folder).",
+		Description: "List workspaces visible to the caller, each flagged active or dormant.",
 		Tags:        []string{"workspaces"},
 	},
 	{
 		Method: http.MethodPost, Pattern: "/api/workspaces", Name: "CreateWorkspace",
-		Description: "Create a workspace (stable id, random storage key) from a name and one folder; 400 when more than one folder is given.",
+		Description: "Create a workspace (stable id, random storage key) from a name and folder set.",
 		Tags:        []string{"workspaces"},
 	},
 	{
 		Method: http.MethodPut, Pattern: "/api/workspaces/{id}", Name: "UpdateWorkspace",
-		Description: "Rename a workspace and/or re-point it to one folder without re-keying its history; re-pointing clears dormant. 400 when more than one folder is given.",
+		Description: "Rename a workspace and/or replace its folder set without re-keying its history.",
 		Tags:        []string{"workspaces"},
 	},
 	{
 		Method: http.MethodDelete, Pattern: "/api/workspaces/{id}", Name: "DeleteWorkspace",
-		Description: "Delete a workspace and wipe its task history and session data; folders on disk are not touched. Returns the resulting config.",
+		Description: "Delete a workspace record (its data directory is left on disk).",
 		Tags:        []string{"workspaces"},
 	},
 	{
 		Method: http.MethodPost, Pattern: "/api/workspaces/{id}/activate", Name: "ActivateWorkspace",
-		Description: "Activate a workspace by id and switch the scoped task board; 400 for a dormant workspace that still names several folders.",
+		Description: "Activate a workspace by id and switch the scoped task board.",
 		Tags:        []string{"workspaces"},
+	},
+
+	// --- Routines ---
+
+	{
+		Method: http.MethodGet, Pattern: "/api/routines", Name: "ListRoutines",
+		Description: "List routine task cards with their schedules and next-run times.",
+		Tags:        []string{"routines"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/routines", Name: "CreateRoutine",
+		Description: "Create a new routine card that spawns instance tasks on a fixed interval.",
+		Tags:        []string{"routines"},
+	},
+	{
+		Method: http.MethodPatch, Pattern: "/api/routines/{id}/schedule", Name: "UpdateRoutineSchedule",
+		Description: "Update a routine's interval or enabled flag; unset fields are left unchanged.",
+		Tags:        []string{"routines"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/routines/{id}/trigger", Name: "TriggerRoutine",
+		Description: "Fire a routine immediately, bypassing the schedule; the scheduled cycle continues.",
+		Tags:        []string{"routines"},
+	},
+
+	// --- Agents ---
+
+	{
+		Method: http.MethodGet, Pattern: "/api/agents", Name: "ListAgents",
+		Description: "List all registered sub-agent roles (built-in catalog).",
+		Tags:        []string{"agents"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/agents/{slug}", Name: "GetAgent",
+		Description: "Get one agent's full descriptor including its prompt template body.",
+		Tags:        []string{"agents"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/agents", Name: "CreateAgent",
+		Description: "Create a user-authored agent (rejects slugs that shadow a built-in).",
+		Tags:        []string{"agents"},
+	},
+	{
+		Method: http.MethodPut, Pattern: "/api/agents/{slug}", Name: "UpdateAgent",
+		Description: "Update a user-authored agent; 409 for built-in slugs.",
+		Tags:        []string{"agents"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: "/api/agents/{slug}", Name: "DeleteAgent",
+		Description: "Delete a user-authored agent; 409 for built-in slugs.",
+		Tags:        []string{"agents"},
+	},
+
+	// --- Flows ---
+
+	{
+		Method: http.MethodGet, Pattern: "/api/flows", Name: "ListFlows",
+		Description: "List all registered flows (built-in catalog).",
+		Tags:        []string{"flows"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/flows/{slug}", Name: "GetFlow",
+		Description: "Get one flow's full descriptor including its step chain and agent names.",
+		Tags:        []string{"flows"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/flows", Name: "CreateFlow",
+		Description: "Create a user-authored flow (rejects slugs that shadow a built-in).",
+		Tags:        []string{"flows"},
+	},
+	{
+		Method: http.MethodPut, Pattern: "/api/flows/{slug}", Name: "UpdateFlow",
+		Description: "Update a user-authored flow; 409 for built-in slugs.",
+		Tags:        []string{"flows"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: "/api/flows/{slug}", Name: "DeleteFlow",
+		Description: "Delete a user-authored flow; 409 for built-in slugs.",
+		Tags:        []string{"flows"},
 	},
 
 	// --- Spec tree ---
@@ -134,6 +215,11 @@ var Routes = []Route{
 		Tags:        []string{"specs", "sse"},
 	},
 	{
+		Method: http.MethodGet, Pattern: "/api/graph", Name: "GetGraph",
+		Description: "Get the unified spec+task dependency graph (nodes, typed edges, critical path, blocked set) for the Map.",
+		Tags:        []string{"specs", "tasks"},
+	},
+	{
 		Method: http.MethodGet, Pattern: "/api/specs/stale-candidates", Name: "StaleCandidates",
 		Description: "Advisory scan: complete specs whose affects files changed since the spec's updated date. No mutation; returns {candidates:[{path,files,reason}]}.",
 		Tags:        []string{"specs"},
@@ -147,6 +233,33 @@ var Routes = []Route{
 		Method: http.MethodPost, Pattern: "/api/specs/transition", Name: "SpecTransition",
 		Description: "Spec lifecycle transition. Body {action, ...}: dispatch/undispatch take paths[] (and run for dispatch) and return per-spec arrays; archive/unarchive/validate/stale/dismiss-stale/force-complete take a single path and return {path, status}.",
 		Tags:        []string{"specs"},
+	},
+
+	// --- Spec comments (coordination plane) ---
+	{
+		Method: http.MethodGet, Pattern: "/api/spec-comments", Name: "ListSpecComments",
+		Description: "List cloud-resident spec comment threads for the visible repos, each repositioned against the current spec body (orphaned flag set when the anchor is lost).",
+		Tags:        []string{"spec-comments"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/spec-comments", Name: "SubmitSpecComment",
+		Description: "Forward a spec-comment op (create/reply/resolve/reopen) up the coordination connection. The coordinator is authoritative and echoes the result back over the SSE stream.",
+		Tags:        []string{"spec-comments"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/spec-comments/stream", Name: "StreamSpecComments",
+		Description: "SSE stream of spec-comment events relayed from the coordinator (create/reply/resolve/reopen/sync).",
+		Tags:        []string{"spec-comments", "sse"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/coordination/status", Name: "GetCoordinationStatus",
+		Description: "Report whether the coordination opt-in is enabled (and available).",
+		Tags:        []string{"spec-comments"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/coordination/opt-in", Name: "SetCoordinationOptIn",
+		Description: "Flip the coordination opt-in (the data-boundary gate). Body {enabled}.",
+		Tags:        []string{"spec-comments"},
 	},
 
 	// --- Agent session ---
@@ -250,6 +363,41 @@ var Routes = []Route{
 		Description: "Test sandbox configuration by running a lightweight probe task.",
 		Tags:        []string{"env"},
 	},
+	// --- System prompt templates (user-overridable built-in prompts) ---
+
+	{
+		Method: http.MethodGet, Pattern: "/api/system-prompts", Name: "ListSystemPrompts",
+		Description: "List all built-in system prompt templates with override status and content.",
+		Tags:        []string{"system-prompts"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/system-prompts/{name}", Name: "GetSystemPrompt",
+		Description: "Get a single built-in system prompt template by name.",
+		Tags:        []string{"system-prompts"},
+	},
+	{
+		Method: http.MethodPut, Pattern: "/api/system-prompts/{name}", Name: "UpdateSystemPrompt",
+		Description: "Write a user override for a built-in system prompt template; validates the template before writing.",
+		Tags:        []string{"system-prompts"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: "/api/system-prompts/{name}", Name: "DeleteSystemPrompt",
+		Description: "Remove the user override for a built-in system prompt template, restoring the embedded default.",
+		Tags:        []string{"system-prompts"},
+	},
+
+	// --- Whiteboard ---
+
+	{
+		Method: http.MethodGet, Pattern: "/api/whiteboard", Name: "GetWhiteboard",
+		Description: "Load the active workspace's whiteboard scene JSON (empty body when none saved yet).",
+		Tags:        []string{"whiteboard"},
+	},
+	{
+		Method: http.MethodPut, Pattern: "/api/whiteboard", Name: "PutWhiteboard",
+		Description: "Save the active workspace's whiteboard scene JSON.",
+		Tags:        []string{"whiteboard"},
+	},
 
 	// --- Git workspace operations ---
 
@@ -301,6 +449,17 @@ var Routes = []Route{
 
 	// --- Usage & statistics ---
 
+	{
+		Method: http.MethodGet, Pattern: "/api/usage", Name: "GetUsageStats",
+		Description: "Aggregated token and cost usage statistics.",
+		Tags:        []string{"stats"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/stats", Name: "GetStats",
+		Description: "Task status and workspace cost statistics. Optional ?workspace=<repo-root-path> restricts aggregation to tasks for that workspace (400 if no tasks match).",
+		Tags:        []string{"stats"},
+	},
+
 	// --- Task collection (no {id}) ---
 
 	{
@@ -316,6 +475,16 @@ var Routes = []Route{
 	{
 		Method: http.MethodPost, Pattern: "/api/tasks", Name: "CreateTask",
 		Description: "Create a new task in the backlog.",
+		Tags:        []string{"tasks"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/tasks/batch", Name: "BatchCreateTasks",
+		Description: "Create multiple tasks atomically with symbolic dependency wiring.",
+		Tags:        []string{"tasks"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/tasks/generate-titles", Name: "GenerateMissingTitles",
+		Description: "Bulk-generate titles for tasks that lack one.",
 		Tags:        []string{"tasks"},
 	},
 	{
@@ -382,6 +551,27 @@ var Routes = []Route{
 		Tags:        []string{"tasks"},
 	},
 	{
+		Method: http.MethodPost, Pattern: "/api/tasks/{id}/test", Name: "TestTask",
+		Description: "Trigger the test agent for a task.",
+		Tags:        []string{"tasks"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/tasks/{id}/review", Name: "ReviewTask",
+		Description: "Trigger adversarial review verification for a task.",
+		Tags:        []string{"tasks"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/tasks/{id}/review/transcript", Name: "ReviewTranscript",
+		Description: "Read the review verification trajectory (per-fork, per-round transcripts).",
+		Tags:        []string{"tasks"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/tasks/{id}/trace", Name: "TaskTrace",
+		Description: "Read the agent-graph trace (nodes + edges) of an agentic-flow run.",
+		Tags:        []string{"tasks"},
+	},
+
+	{
 		Method: http.MethodGet, Pattern: "/api/tasks/{id}/commits", Name: "TaskCommits",
 		Description: "Read preserved task commits and patches across feedback turns and retries.",
 		Tags:        []string{"tasks"},
@@ -390,6 +580,21 @@ var Routes = []Route{
 		Method: http.MethodGet, Pattern: "/api/tasks/{id}/diff", Name: "TaskDiff",
 		Description: "Git diff of task worktrees versus the default branch.",
 		Tags:        []string{"tasks"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/tasks/{id}/pr", Name: "TaskPRStatus",
+		Description: "The GitHub pull request for the task's branch, or null.",
+		Tags:        []string{"tasks", "github"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/tasks/{id}/pr", Name: "CreateTaskPR",
+		Description: "Create (or return the existing) GitHub pull request for the task's branch; repo and base derived from the workspace.",
+		Tags:        []string{"tasks", "github"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/tasks/{id}/pr/comment", Name: "TaskPRComment",
+		Description: "Post a comment to the task's pull request.",
+		Tags:        []string{"tasks", "github"},
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/tasks/{id}/logs", Name: "StreamLogs",
@@ -413,7 +618,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/tasks/{id}/oversight", Name: "GetOversight",
-		Description: "Oversight summary for a task.",
+		Description: "Oversight summary for a task. ?phase=impl (default) or ?phase=test selects the implementation- or test-agent summary.",
 		Tags:        []string{"tasks"},
 	},
 
@@ -456,5 +661,106 @@ var Routes = []Route{
 		Method: http.MethodGet, Pattern: "/api/explorer/task-prompts", Name: "ExplorerTaskPrompts",
 		Description: "List backlog (and optionally waiting) tasks as virtual entries for the workspace explorer Task Prompts section.",
 		Tags:        []string{"explorer"},
+	},
+
+	// --- OAuth authentication ---
+
+	{
+		Method: http.MethodPost, Pattern: "/api/auth/{provider}/start", Name: "StartOAuth",
+		Description: "Start an OAuth authorization flow for the given provider (claude or codex).",
+		Tags:        []string{"auth"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/auth/{provider}/status", Name: "OAuthStatus",
+		Description: "Poll the current status of an OAuth flow for the given provider.",
+		Tags:        []string{"auth"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/auth/{provider}/cancel", Name: "CancelOAuth",
+		Description: "Cancel an in-progress OAuth flow for the given provider.",
+		Tags:        []string{"auth"},
+	},
+
+	// --- Latere.ai sign-in (cloud mode only; mounted when WALLFACER_CLOUD=true) ---
+
+	{
+		Method: http.MethodGet, Pattern: "/login", Name: "Login",
+		Description: "Redirect to the latere.ai auth service to begin sign-in.",
+		Tags:        []string{"login"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/callback", Name: "Callback",
+		Description: "OAuth2 authorization-code callback; sets the session cookie.",
+		Tags:        []string{"login"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/logout", Name: "Logout",
+		Description: "Clear the local session and redirect to the auth service logout.",
+		Tags:        []string{"login"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/logout/notify", Name: "LogoutNotify",
+		Description: "Front-channel logout target: clear the local cookie when the user signs out centrally.",
+		Tags:        []string{"login"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/me", Name: "AuthMe",
+		Description: "Return the current signed-in user, or 204 when unauthenticated.",
+		Tags:        []string{"login"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/auth/orgs", Name: "AuthOrgs",
+		Description: "List the signed-in user's organizations; 204 when single-org or unauthenticated.",
+		Tags:        []string{"login"},
+	},
+	{
+		Method: http.MethodPatch, Pattern: "/api/auth/me", Name: "PatchAuthMe",
+		Description: "Mutate the signed-in principal — currently only org_id (active organization). Clears session and returns a redirect to /login?org_id=<target>.",
+		Tags:        []string{"login"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/me/switch-org", Name: "SwitchOrg",
+		Description: "Switch the active organization (latere-ui session convention). Validates membership, clears the session, and returns {redirect} to /login?org_id=<target>.",
+		Tags:        []string{"login"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/auth/device/start", Name: "AuthDeviceStart",
+		Description: "Local-mode RFC 8628 device-code: start a sign-in flow and return the user code + verification URI.",
+		Tags:        []string{"login"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/auth/device/poll", Name: "AuthDevicePoll",
+		Description: "Poll the in-flight local-mode device-code flow; returns {status: idle|pending|done|denied|expired}.",
+		Tags:        []string{"login"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/auth/device/cancel", Name: "AuthDeviceCancel",
+		Description: "Cancel the in-flight local-mode device-code flow.",
+		Tags:        []string{"login"},
+	},
+	{
+		Method: http.MethodGet, Pattern: "/api/github/auth/status", Name: "GitHubAuthStatus",
+		Description: "GitHub connection state for the principal: connected, login, account, granted permissions, and whether the connect flow is available.",
+		Tags:        []string{"github"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/github/auth/connect", Name: "GitHubAuthConnect",
+		Description: "Start the brokered \"Latere AI\" GitHub App install + grant flow. Gated on the Latere identity broker.",
+		Tags:        []string{"github"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/github/auth/disconnect", Name: "GitHubAuthDisconnect",
+		Description: "Disconnect GitHub by clearing the principal's stored token.",
+		Tags:        []string{"github"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/github/pulls", Name: "GitHubCreatePull",
+		Description: "Create a pull request from head into base; returns the open PR if one already exists for the branch.",
+		Tags:        []string{"github"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/github/comments", Name: "GitHubCreateComment",
+		Description: "Post a conversation comment to a pull request or issue.",
+		Tags:        []string{"github"},
 	},
 }

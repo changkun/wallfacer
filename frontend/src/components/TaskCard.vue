@@ -9,17 +9,59 @@ import { renderMarkdown } from '../lib/markdown';
 import { highlightMatch } from '../lib/highlight';
 import { orderTags } from '../lib/tagBadge';
 import { cardActionsFor, primaryCardAction, CARD_ACTION_DEFS, type CardAction } from '../lib/cardActions';
+import AppSelect from './AppSelect.vue';
 import HarnessLogo from './HarnessLogo.vue';
-import { failureLabel } from '../lib/cardBadges';
+import { dependencyBadge, failureLabel } from '../lib/cardBadges';
+import { useGithubPrStore } from '../stores/githubPr';
 import { useBehindCounts } from '../composables/useBehindCounts';
+import { useNow } from '../composables/useNow';
+import { routineCountdown as routineCountdownFor, routineLastFired as routineLastFiredFor } from '../lib/routineTime';
 import { toRef } from 'vue';
 
 const props = defineProps<{ task: Task; rank?: number }>();
+
+const ROUTINE_INTERVAL_OPTIONS = [1, 5, 15, 30, 60, 180, 360, 720, 1440];
+
+const isRoutine = computed(() => props.task.kind === 'routine');
+
+const routineMinutes = computed(() => {
+  const sec = props.task.routine_interval_seconds || 0;
+  return Math.max(1, Math.round(sec / 60));
+});
+
+const routineEnabled = computed(() => !!props.task.routine_enabled);
+
+const routineSpawnLabel = computed(() => {
+  return props.task.routine_spawn_flow || props.task.routine_spawn_kind || 'task';
+});
+
+const routineIntervalChoices = computed(() => {
+  const set = new Set<number>(ROUTINE_INTERVAL_OPTIONS);
+  if (routineMinutes.value > 0) set.add(routineMinutes.value);
+  return Array.from(set).sort((a, b) => a - b);
+});
+const routineIntervalOptions = computed(() =>
+  routineIntervalChoices.value.map((m) => ({ value: m, label: `${m} min` })),
+);
+
+// Shared 1s clock: one interval across all cards rather than one per card.
+const now = useNow();
 
 // One-shot "just created" pulse for cards freshly dispatched from Plan mode.
 const uiStore = useUiStore();
 const justDispatched = ref(false);
 let pulseHandle: ReturnType<typeof setTimeout> | null = null;
+
+const prStore = useGithubPrStore();
+
+// PR signal: the task branch's PR state. Reads the per-task PR cache;
+// populated by the fetch below for branched tasks.
+const prBadge = computed<{ label: string; cls: string; title: string } | null>(() => {
+  const pr = prStore.prFor(props.task.id);
+  if (!pr) return null;
+  const cls = pr.state === 'open' ? 'pill-ok' : pr.state === 'merged' ? 'pill-pub' : 'pill-err';
+  return { label: `#${pr.number} ${pr.state}`, cls, title: `Pull request #${pr.number} (${pr.state})` };
+});
 
 onMounted(() => {
   if (uiStore.dispatchedIds.has(props.task.id)) {
@@ -29,11 +71,46 @@ onMounted(() => {
       uiStore.consumeDispatched(props.task.id);
     }, 1500);
   }
+  // Populate the PR badge for tasks that have a branch (only a subset of the
+  // board), so the card can show PR state without opening the task.
+  if (props.task.branch_name && prStore.prFor(props.task.id) === undefined) {
+    void prStore.fetchTaskPR(props.task.id);
+  }
 });
 
 onBeforeUnmount(() => {
   if (pulseHandle !== null) clearTimeout(pulseHandle);
 });
+
+const routineCountdown = computed(() => routineCountdownFor(props.task, now.value));
+const routineLastFired = computed(() => routineLastFiredFor(props.task, now.value));
+
+async function onRoutineIntervalChange(minutes: number) {
+  if (!Number.isFinite(minutes) || minutes < 1) return;
+  try {
+    await api('PATCH', `/api/routines/${props.task.id}/schedule`, { interval_minutes: minutes });
+  } catch (err) {
+    console.error('Error updating routine interval:', err);
+  }
+}
+
+async function onRoutineEnabledChange(e: Event) {
+  const target = e.target as HTMLInputElement;
+  try {
+    await api('PATCH', `/api/routines/${props.task.id}/schedule`, { enabled: target.checked });
+  } catch (err) {
+    console.error('Error toggling routine:', err);
+  }
+}
+
+async function onRoutineTrigger(e: Event) {
+  e.stopPropagation();
+  try {
+    await api('POST', `/api/routines/${props.task.id}/trigger`);
+  } catch (err) {
+    console.error('Error triggering routine:', err);
+  }
+}
 
 function statusLabel(task: Task): string {
   if (task.archived) return 'archived';
@@ -60,6 +137,7 @@ function cardClasses(task: Task): Record<string, boolean> {
   return {
     'task-card': true,
     [`task-card--${task.archived ? 'archived' : task.status}`]: true,
+    'task-card--routine': task.kind === 'routine',
     'task-card--just-created': justDispatched.value,
   };
 }
@@ -95,9 +173,9 @@ function waitingSnippet(task: Task): string {
 }
 
 // Behind-upstream chip: fetched lazily via the shared composable, only
-// for statuses where falling behind matters.
+// for statuses where falling behind matters. Routine cards opt out.
 const showsBehind = computed(() =>
-  props.task.status === 'waiting' || props.task.status === 'failed',
+  !isRoutine.value && (props.task.status === 'waiting' || props.task.status === 'failed'),
 );
 const behind = useBehindCounts(
   computed(() => (showsBehind.value ? props.task.id : '')),
@@ -111,7 +189,24 @@ async function syncFromCard(e: Event) {
   } catch { /* handled by SSE state refresh */ }
 }
 
-// Tags as one meta line: priority, impact, labels.
+// Test-verification badge for the card's Row 1. Mirrors ui/js/render.js:
+// pass → ✓ verified; fail → ✗ verify failed; unknown → no verdict; an
+// untested waiting task → unverified. Other statuses get nothing.
+const testBadge = computed<{ label: string; cls: string; title: string } | null>(() => {
+  const t = props.task;
+  switch (t.last_test_result) {
+    case 'pass': return { label: 'verified', cls: 'pill-ok', title: 'Verification passed' };
+    case 'fail': return { label: 'verify failed', cls: 'pill-err', title: 'Verification failed' };
+    case 'unknown': return { label: 'no verdict', cls: 'pill-neutral', title: 'Tested — no clear verdict detected' };
+    default:
+      if (t.status === 'waiting') {
+        return { label: 'unverified', cls: 'pill-neutral', title: 'Not yet verified' };
+      }
+      return null;
+  }
+});
+
+// Tags as one meta line: priority, impact, labels, provenance.
 const tags = computed(() => orderTags(props.task.tags ?? []));
 
 function formatCost(usd: number): string {
@@ -168,6 +263,37 @@ const taskStore = useTaskStore();
 // Highlight the active board filter inside the card title (legacy parity).
 const titleHtml = computed(() => highlightMatch(props.task.title || '', taskStore.filterQuery));
 
+// Dependency-state badge for backlog cards (blocked / ready / cancelled),
+// resolved against the live task list. Mirrors render.js renderDependencyBadge.
+const depBadge = computed(() => {
+  // Only backlog cards carry a dependency badge; skip the map lookup entirely
+  // for every other card so a tasks change does not touch them.
+  if (props.task.status !== 'backlog') return null;
+  return dependencyBadge(props.task, taskStore.tasksById);
+});
+const depBadgeClass = computed(() => {
+  switch (depBadge.value?.kind) {
+    case 'blocked': return 'pill-warn';
+    case 'ready': return 'pill-ok';
+    case 'cancelled': return 'pill-warn';
+    default: return '';
+  }
+});
+const depBadgeText = computed(() => {
+  const b = depBadge.value;
+  if (!b) return '';
+  if (b.kind === 'ready') return 'ready';
+  if (b.kind === 'cancelled') return 'dependency cancelled';
+  return `${b.count} dep${b.count !== 1 ? 's' : ''}`;
+});
+const depBadgeTitle = computed(() => {
+  const b = depBadge.value;
+  if (!b) return '';
+  if (b.kind === 'blocked') return `Blocked by: ${b.blocking}`;
+  if (b.kind === 'cancelled') return 'A dependency was cancelled or removed; this task may be unblocked after the next sync';
+  return 'All dependencies satisfied; ready for promotion';
+});
+
 // Friendly failure-category label (Timeout/Budget/…) for failed cards.
 const failureBadge = computed(() => failureLabel(props.task.failure_category));
 
@@ -177,7 +303,11 @@ const failureBadge = computed(() => failureLabel(props.task.failure_category));
 interface Signal { label: string; cls: string; title: string }
 const signals = computed<Signal[]>(() => {
   const out: Signal[] = [];
+  if (testBadge.value) out.push(testBadge.value);
   if (failureBadge.value) out.push({ label: failureBadge.value, cls: 'pill-err', title: 'Failure reason: ' + props.task.failure_category });
+  if (depBadge.value) out.push({ label: depBadgeText.value, cls: depBadgeClass.value, title: depBadgeTitle.value });
+  if (scheduledLabel.value) out.push({ label: scheduledLabel.value, cls: 'pill-neutral', title: 'Scheduled start' });
+  if (prBadge.value) out.push(prBadge.value);
   return out;
 });
 const qualifier = computed(() => signals.value[0] ?? null);
@@ -194,7 +324,20 @@ const costBar = computed(() => {
   return { pct, color, title: `Cost: $${spent.toFixed(4)} of $${max.toFixed(2)} budget` };
 });
 
-
+// Scheduled badge with relative time on backlog cards (one-shot scheduled_at).
+const scheduledLabel = computed(() => {
+  const t = props.task;
+  if (t.status !== 'backlog' || !t.scheduled_at) return '';
+  const at = new Date(t.scheduled_at).getTime();
+  if (Number.isNaN(at)) return '';
+  const diff = at - now.value;
+  if (diff <= 0) return 'scheduled';
+  const m = Math.round(diff / 60000);
+  if (m < 60) return `in ${m}m`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `in ${h}h`;
+  return `in ${Math.round(h / 24)}d`;
+});
 
 // Clicking a tag chip filters the board to that exact tag using the
 // `#tag` search prefix matchesFilter understands. stopPropagation keeps
@@ -213,6 +356,7 @@ async function runCardAction(action: CardAction, e: Event) {
     case 'retry': await api('PATCH', `/api/tasks/${id}`, { status: 'backlog' }); break;
     case 'done': await api('POST', `/api/tasks/${id}/done`); break;
     case 'resume': await api('POST', `/api/tasks/${id}/resume`); break;
+    case 'test': await api('POST', `/api/tasks/${id}/test`); break;
   }
 }
 
@@ -257,9 +401,10 @@ function focusSibling(direction: 'next' | 'prev' | 'left' | 'right') {
 }
 
 function onCardKeydown(e: KeyboardEvent) {
-  // Don't hijack typing inside a form control on the card.
+  // Don't hijack typing inside the routine footer's interval picker + spawn icon.
   const target = e.target as HTMLElement;
   if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return;
+  if (target.closest('.app-select')) return;
 
   if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault();
@@ -275,6 +420,21 @@ function onCardKeydown(e: KeyboardEvent) {
   if (e.key === 'ArrowUp')   { e.preventDefault(); focusSibling('prev'); return; }
   if (e.key === 'ArrowLeft') { e.preventDefault(); focusSibling('left'); return; }
   if (e.key === 'ArrowRight'){ e.preventDefault(); focusSibling('right'); return; }
+
+  // Per-status quick actions. Only fire when the action is in the matrix
+  // for this card's current status (e.g. "s" → start on backlog only).
+  if (e.key === 's' || e.key === 'd' || e.key === 'r' || e.key === 't' || e.key === 'p') {
+    const wanted: CardAction | null =
+      e.key === 's' ? 'start'
+        : e.key === 'd' ? 'done'
+        : e.key === 'r' ? (props.task.session_id && props.task.status === 'waiting' ? 'resume' : 'retry')
+        : e.key === 't' ? 'test'
+        : 'plan';
+    if (wanted && cardActionsFor(props.task).includes(wanted)) {
+      e.preventDefault();
+      void runCardAction(wanted, e);
+    }
+  }
 }
 </script>
 
@@ -306,10 +466,13 @@ function onCardKeydown(e: KeyboardEvent) {
     </div>
 
     <!-- Row 2: title -->
+    <div v-if="props.task.title_generating" class="task-card__title" role="status" aria-live="polite">
+      <span class="spinner" aria-hidden="true"></span> Generating title…
+    </div>
     <div v-if="props.task.title" class="task-card__title" :title="props.task.title" v-html="titleHtml"></div>
 
-    <!-- Row 3: the meta line. priority · impact · labels · the signals that
-         did not fit the first row. A label filters the board. -->
+    <!-- Row 3: the meta line. priority · impact · labels · provenance · the
+         signals that did not fit the first row. A label filters the board. -->
     <div v-if="tags.length || extraSignals.length" class="task-card__tags">
       <template v-for="t in tags" :key="t.rawTag">
         <button
@@ -366,8 +529,41 @@ function onCardKeydown(e: KeyboardEvent) {
       <span title="Total cost">{{ formatCost(props.task.usage.cost_usd) }}</span>
     </div>
 
-    <!-- Row 8: actions. The forward transition is the ink button. -->
-    <div v-if="cardActions.length" class="task-card__actions">
+    <!-- Row 8a: routine footer (replaces action buttons for routine cards) -->
+    <div v-if="isRoutine" class="routine-footer" @click.stop>
+      <div class="routine-footer-row">
+        <span class="pill pill-brand" title="Routine schedule">routine</span>
+        <span class="pill pill-neutral" :title="'Spawns ' + routineSpawnLabel + ' tasks'">{{ routineSpawnLabel }}</span>
+        <span class="routine-next-run" title="Next scheduled fire">{{ routineCountdown }}</span>
+      </div>
+      <div class="routine-footer-row">
+        <label class="routine-interval-label">
+          Every
+          <AppSelect
+            class="routine-interval-select"
+            :model-value="routineMinutes"
+            :options="routineIntervalOptions"
+            aria-label="Routine interval"
+            @update:model-value="onRoutineIntervalChange"
+          />
+        </label>
+        <label class="routine-enabled-label">
+          <input
+            type="checkbox"
+            class="routine-enabled-toggle"
+            :checked="routineEnabled"
+            aria-label="Routine enabled"
+            @change="onRoutineEnabledChange"
+          />
+          <span>Enabled</span>
+        </label>
+        <button type="button" class="btn sm ghost routine-trigger-btn" title="Spawn an instance task now" @click="onRoutineTrigger">Run now</button>
+      </div>
+      <div v-if="routineLastFired" class="routine-footer-row routine-last-fired">{{ routineLastFired }}</div>
+    </div>
+
+    <!-- Row 8b: actions. The forward transition is the ink button. -->
+    <div v-else-if="cardActions.length" class="task-card__actions">
       <button
         v-for="a in cardActions"
         :key="a.id"

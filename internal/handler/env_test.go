@@ -1,11 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,12 +11,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/envconfig"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
 
@@ -50,7 +48,7 @@ func newTestHandlerWithEnv(t *testing.T) (*Handler, string) {
 	t.Cleanup(r.WaitBackground)
 	t.Cleanup(r.Shutdown)
 
-	h := NewHandler(s, r, t.TempDir(), nil)
+	h := NewHandler(s, r, t.TempDir(), nil, nil)
 	return h, envPath
 }
 
@@ -71,8 +69,95 @@ func newTestHandlerWithEnvAndCodexAuth(t *testing.T) (*Handler, string, string) 
 	r := runner.NewRunner(s, runner.RunnerConfig{AgentNice: -1, EnvFile: envPath, CodexAuthPath: codexAuthDir})
 	t.Cleanup(r.WaitBackground)
 	t.Cleanup(r.Shutdown)
-	h := NewHandler(s, r, t.TempDir(), nil)
+	h := NewHandler(s, r, t.TempDir(), nil, nil)
 	return h, envPath, codexAuthDir
+}
+
+// TestUpdateEnvConfig_TriggersAutoPromote verifies that updating
+// max_parallel_tasks immediately triggers auto-promotion when autoimplement is
+// enabled and there are backlog tasks waiting.
+func TestUpdateEnvConfig_TriggersAutoPromote(t *testing.T) {
+	h, _ := newTestHandlerWithEnv(t)
+
+	// Enable autoimplement so tryAutoPromote will act.
+	h.autoimplement.Store(true)
+
+	// Create a backlog task.
+	ctx := context.Background()
+	_, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 15})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Update max_parallel_tasks to 1 via the HTTP handler.
+	body := `{"max_parallel_tasks": 1}`
+	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
+	w := httptest.NewRecorder()
+	h.UpdateEnvConfig(w, req)
+
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// Poll briefly for the backlog task to leave backlog status.
+	// The promotion happens in a background goroutine; the task moves to
+	// in_progress (and may then move to failed if the runner has no command),
+	// but either outcome proves tryAutoPromote was triggered.
+	promoted := false
+	deadline := time.Now().Add(500 * time.Millisecond)
+	for time.Now().Before(deadline) {
+		tasks, err := h.store.ListTasks(ctx, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(tasks) > 0 && tasks[0].Status != "backlog" {
+			promoted = true
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	if !promoted {
+		tasks, _ := h.store.ListTasks(ctx, false)
+		status := store.TaskStatus("unknown")
+		if len(tasks) > 0 {
+			status = tasks[0].Status
+		}
+		t.Errorf("expected backlog task to be promoted (leave backlog status), got %s", status)
+	}
+}
+
+// TestUpdateEnvConfig_NoAutoPromoteWhenAutoimplementOff verifies that no
+// auto-promotion happens when autoimplement is disabled.
+func TestUpdateEnvConfig_NoAutoPromoteWhenAutoimplementOff(t *testing.T) {
+	h, _ := newTestHandlerWithEnv(t)
+	// autoimplement is false by default.
+
+	ctx := context.Background()
+	_, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 15})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	body := `{"max_parallel_tasks": 1}`
+	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
+	w := httptest.NewRecorder()
+	h.UpdateEnvConfig(w, req)
+
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// Wait long enough that a goroutine would have run.
+	time.Sleep(100 * time.Millisecond)
+
+	tasks, err := h.store.ListTasks(ctx, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tasks) > 0 && tasks[0].Status == "in_progress" {
+		t.Errorf("expected task to remain in backlog when autoimplement is off, got in_progress")
+	}
 }
 
 // TestValidateBaseURL_SchemeAndIPChecks verifies the scheme, bare-IP, and
@@ -97,7 +182,7 @@ func TestValidateBaseURL_SchemeAndIPChecks(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			err := validateBaseURL(t.Context(), tc.url)
+			err := validateBaseURL(tc.url)
 			if tc.wantErr && err == nil {
 				t.Errorf("validateBaseURL(%q): expected error, got nil", tc.url)
 			}
@@ -122,7 +207,7 @@ func TestUpdateEnvConfig_SSRFBaseURLReturns422(t *testing.T) {
 	for _, u := range dangerousURLs {
 		t.Run(u, func(t *testing.T) {
 			h, _ := newTestHandlerWithEnv(t)
-			body, _ := json.Marshal(map[string]string{"base_url": u}, jsonopt.Write)
+			body, _ := json.Marshal(map[string]string{"base_url": u})
 			req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(string(body)))
 			w := httptest.NewRecorder()
 			h.UpdateEnvConfig(w, req)
@@ -152,7 +237,7 @@ func TestUpdateEnvConfig_OversightIntervalRoundTrip(t *testing.T) {
 	h.GetEnvConfig(w2, req2)
 
 	var resp envConfigResponse
-	if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w2.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 	if resp.OversightInterval != 15 {
@@ -163,7 +248,7 @@ func TestUpdateEnvConfig_OversightIntervalRoundTrip(t *testing.T) {
 func TestUpdateEnvConfig_CodexModelRoundTrip(t *testing.T) {
 	h, _ := newTestHandlerWithEnv(t)
 
-	if err := validateBaseURL(t.Context(), "https://api.openai.com/v1"); err != nil {
+	if err := validateBaseURL("https://api.openai.com/v1"); err != nil {
 		if strings.Contains(err.Error(), "cannot resolve") {
 			t.Skipf("skipping: DNS resolution unavailable (%v)", err)
 		}
@@ -172,11 +257,13 @@ func TestUpdateEnvConfig_CodexModelRoundTrip(t *testing.T) {
 
 	body := map[string]string{
 		"default_model":       "claude-opus-4-1",
+		"title_model":         "claude-haiku-4-5",
 		"openai_api_key":      "sk-openai-test",
 		"openai_base_url":     "https://api.openai.com/v1",
 		"codex_default_model": "codex-mini-latest",
+		"codex_title_model":   "codex-title-test",
 	}
-	raw, _ := json.Marshal(body, jsonopt.Write)
+	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(string(raw)))
 	w := httptest.NewRecorder()
 	h.UpdateEnvConfig(w, req)
@@ -190,14 +277,20 @@ func TestUpdateEnvConfig_CodexModelRoundTrip(t *testing.T) {
 	h.GetEnvConfig(w2, req2)
 
 	var resp envConfigResponse
-	if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w2.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 	if resp.DefaultModel != "claude-opus-4-1" {
 		t.Errorf("DefaultModel = %q; want claude-opus-4-1", resp.DefaultModel)
 	}
+	if resp.TitleModel != "claude-haiku-4-5" {
+		t.Errorf("TitleModel = %q; want claude-haiku-4-5", resp.TitleModel)
+	}
 	if resp.CodexDefaultModel != "codex-mini-latest" {
 		t.Errorf("CodexDefaultModel = %q; want codex-mini-latest", resp.CodexDefaultModel)
+	}
+	if resp.CodexTitleModel != "codex-title-test" {
+		t.Errorf("CodexTitleModel = %q; want codex-title-test", resp.CodexTitleModel)
 	}
 	if resp.OpenAIAPIKey != "sk-o...test" {
 		t.Errorf("OpenAIAPIKey = %q; want masked value", resp.OpenAIAPIKey)
@@ -225,7 +318,7 @@ func TestUpdateEnvConfig_CursorAPIKeyRoundTrip(t *testing.T) {
 	h.GetEnvConfig(w2, req2)
 
 	var resp envConfigResponse
-	if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w2.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 	if resp.CursorAPIKey == "" || resp.CursorAPIKey == "curs-secret-wxyz" {
@@ -259,7 +352,7 @@ func TestUpdateEnvConfig_EmptyCursorAPIKeyTreatedAsNoChange(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.GetEnvConfig(w, req)
 	var resp envConfigResponse
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp.CursorAPIKey == "" {
@@ -283,7 +376,7 @@ func TestUpdateEnvConfig_OversightIntervalClamped(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			h, _ := newTestHandlerWithEnv(t)
-			body, _ := json.Marshal(map[string]int{"oversight_interval": tc.input}, jsonopt.Write)
+			body, _ := json.Marshal(map[string]int{"oversight_interval": tc.input})
 			req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(string(body)))
 			w := httptest.NewRecorder()
 			h.UpdateEnvConfig(w, req)
@@ -295,7 +388,7 @@ func TestUpdateEnvConfig_OversightIntervalClamped(t *testing.T) {
 			w2 := httptest.NewRecorder()
 			h.GetEnvConfig(w2, req2)
 			var resp envConfigResponse
-			if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
+			if err := json.NewDecoder(w2.Body).Decode(&resp); err != nil {
 				t.Fatalf("decode response: %v", err)
 			}
 			if resp.OversightInterval != tc.want {
@@ -321,7 +414,7 @@ func TestUpdateEnvConfig_ArchivedTasksPerPageRoundTrip(t *testing.T) {
 	h.GetEnvConfig(w2, req2)
 
 	var resp envConfigResponse
-	if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w2.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 	if resp.ArchivedTasksPerPage != 33 {
@@ -342,7 +435,7 @@ func TestUpdateEnvConfig_ArchivedTasksPerPageClamped(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			h, _ := newTestHandlerWithEnv(t)
-			body, _ := json.Marshal(map[string]int{"archived_tasks_per_page": tc.input}, jsonopt.Write)
+			body, _ := json.Marshal(map[string]int{"archived_tasks_per_page": tc.input})
 			req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(string(body)))
 			w := httptest.NewRecorder()
 			h.UpdateEnvConfig(w, req)
@@ -354,7 +447,7 @@ func TestUpdateEnvConfig_ArchivedTasksPerPageClamped(t *testing.T) {
 			w2 := httptest.NewRecorder()
 			h.GetEnvConfig(w2, req2)
 			var resp envConfigResponse
-			if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
+			if err := json.NewDecoder(w2.Body).Decode(&resp); err != nil {
 				t.Fatalf("decode response: %v", err)
 			}
 			if resp.ArchivedTasksPerPage != tc.want {
@@ -371,7 +464,7 @@ func TestUpdateEnvConfig_ValidHTTPSBaseURL_AcceptedAndStored(t *testing.T) {
 	const validURL = "https://api.anthropic.com"
 
 	// Pre-check: confirm DNS resolution works in this environment.
-	if err := validateBaseURL(t.Context(), validURL); err != nil {
+	if err := validateBaseURL(validURL); err != nil {
 		if strings.Contains(err.Error(), "cannot resolve") {
 			t.Skipf("skipping: DNS resolution unavailable (%v)", err)
 		}
@@ -379,7 +472,7 @@ func TestUpdateEnvConfig_ValidHTTPSBaseURL_AcceptedAndStored(t *testing.T) {
 	}
 
 	h, _ := newTestHandlerWithEnv(t)
-	body, _ := json.Marshal(map[string]string{"base_url": validURL}, jsonopt.Write)
+	body, _ := json.Marshal(map[string]string{"base_url": validURL})
 	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(string(body)))
 	w := httptest.NewRecorder()
 	h.UpdateEnvConfig(w, req)
@@ -394,7 +487,7 @@ func TestUpdateEnvConfig_ValidHTTPSBaseURL_AcceptedAndStored(t *testing.T) {
 	h.GetEnvConfig(w2, req2)
 
 	var resp envConfigResponse
-	if err := json.UnmarshalRead(w2.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w2.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode GET /api/env response: %v", err)
 	}
 	if resp.BaseURL != validURL {
@@ -406,7 +499,7 @@ func TestTestSandbox_InvalidSandboxRejected(t *testing.T) {
 	h, _ := newTestHandlerWithEnv(t)
 
 	body := map[string]string{"sandbox": "llama"}
-	raw, _ := json.Marshal(body, jsonopt.Write)
+	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPost, "/api/env/test", strings.NewReader(string(raw)))
 	w := httptest.NewRecorder()
 	h.TestSandbox(w, req)
@@ -423,7 +516,7 @@ func TestTestSandbox_InvalidBaseURLRejected(t *testing.T) {
 		"sandbox":  "claude",
 		"base_url": "http://localhost",
 	}
-	raw, _ := json.Marshal(body, jsonopt.Write)
+	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPost, "/api/env/test", strings.NewReader(string(raw)))
 	w := httptest.NewRecorder()
 	h.TestSandbox(w, req)
@@ -443,7 +536,7 @@ func TestTestSandbox_PersistsTaskAfterRun(t *testing.T) {
 		"sandbox": "claude",
 		"timeout": 1,
 	}
-	raw, _ := json.Marshal(body, jsonopt.Write)
+	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPost, "/api/env/test", strings.NewReader(string(raw)))
 	w := httptest.NewRecorder()
 	h.TestSandbox(w, req)
@@ -453,7 +546,7 @@ func TestTestSandbox_PersistsTaskAfterRun(t *testing.T) {
 	}
 
 	var resp sandboxTestResponse
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 	if resp.TaskID == "" {
@@ -514,7 +607,7 @@ func TestTestSandbox_SandboxTestTag(t *testing.T) {
 	h, _ := newTestHandlerWithEnv(t)
 
 	body := map[string]any{"sandbox": "claude", "timeout": 1}
-	raw, _ := json.Marshal(body, jsonopt.Write)
+	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPost, "/api/env/test", strings.NewReader(string(raw)))
 	w := httptest.NewRecorder()
 	h.TestSandbox(w, req)
@@ -524,7 +617,7 @@ func TestTestSandbox_SandboxTestTag(t *testing.T) {
 	}
 
 	var resp sandboxTestResponse
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 
@@ -612,5 +705,116 @@ func TestUpdateEnvConfig_OpenAIBaseURLSSRFRejected(t *testing.T) {
 	h.UpdateEnvConfig(w, req)
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Errorf("expected 422 for private openai_base_url, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+// TestUpdateEnvConfig_SetTitleModel verifies that title_model can be set.
+func TestUpdateEnvConfig_SetTitleModel(t *testing.T) {
+	h, envPath := newTestHandlerWithEnv(t)
+	model := "claude-haiku-4-5"
+	body := `{"title_model":"claude-haiku-4-5"}`
+	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
+	w := httptest.NewRecorder()
+	h.UpdateEnvConfig(w, req)
+	if w.Code != http.StatusNoContent {
+		t.Errorf("expected 204, got %d: %s", w.Code, w.Body.String())
+	}
+	cfg, err := envconfig.Parse(envPath)
+	if err != nil {
+		t.Fatalf("parse env: %v", err)
+	}
+	if cfg.TitleModel != model {
+		t.Errorf("TitleModel = %q; want %q", cfg.TitleModel, model)
+	}
+}
+
+// TestUpdateEnvConfig_MaxTestParallelTasks verifies that max_test_parallel_tasks
+// is accepted and clamped to a minimum of 1.
+func TestUpdateEnvConfig_MaxTestParallelTasks(t *testing.T) {
+	h, _ := newTestHandlerWithEnv(t)
+	body := `{"max_test_parallel_tasks":2}`
+	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
+	w := httptest.NewRecorder()
+	h.UpdateEnvConfig(w, req)
+	if w.Code != http.StatusNoContent {
+		t.Errorf("expected 204, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+// TestUpdateEnvConfig_MaxTestParallelTasksClampedToOne verifies that
+// max_test_parallel_tasks below 1 is clamped to 1.
+func TestUpdateEnvConfig_MaxTestParallelTasksClampedToOne(t *testing.T) {
+	h, envPath := newTestHandlerWithEnv(t)
+	body := `{"max_test_parallel_tasks":0}`
+	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
+	w := httptest.NewRecorder()
+	h.UpdateEnvConfig(w, req)
+	if w.Code != http.StatusNoContent {
+		t.Errorf("expected 204, got %d: %s", w.Code, w.Body.String())
+	}
+	cfg, err := envconfig.Parse(envPath)
+	if err != nil {
+		t.Fatalf("parse env: %v", err)
+	}
+	if cfg.MaxTestParallelTasks < 1 {
+		t.Errorf("MaxTestParallelTasks = %d; want >= 1", cfg.MaxTestParallelTasks)
+	}
+}
+
+// TestUpdateEnvConfig_AutoPushThreshold verifies that auto_push_threshold is
+// accepted and clamped to a minimum of 1.
+func TestUpdateEnvConfig_AutoPushThreshold(t *testing.T) {
+	h, _ := newTestHandlerWithEnv(t)
+	body := `{"auto_push_threshold":5}`
+	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
+	w := httptest.NewRecorder()
+	h.UpdateEnvConfig(w, req)
+	if w.Code != http.StatusNoContent {
+		t.Errorf("expected 204, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+// TestUpdateEnvConfig_AutoPushThresholdClampedToOne verifies that an
+// auto_push_threshold of 0 is clamped to 1.
+func TestUpdateEnvConfig_AutoPushThresholdClampedToOne(t *testing.T) {
+	h, envPath := newTestHandlerWithEnv(t)
+	body := `{"auto_push_threshold":0}`
+	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
+	w := httptest.NewRecorder()
+	h.UpdateEnvConfig(w, req)
+	if w.Code != http.StatusNoContent {
+		t.Errorf("expected 204, got %d: %s", w.Code, w.Body.String())
+	}
+	cfg, err := envconfig.Parse(envPath)
+	if err != nil {
+		t.Fatalf("parse env: %v", err)
+	}
+	if cfg.AutoPushThreshold < 1 {
+		t.Errorf("AutoPushThreshold = %d; want >= 1", cfg.AutoPushThreshold)
+	}
+}
+
+func TestIsAuthError(t *testing.T) {
+	tests := []struct {
+		result, lastTestResult string
+		want                   bool
+	}{
+		{"", "pass", false},
+		{"timeout", "fail", false},
+		{"401 unauthorized", "fail", true},
+		{"", "401", true},
+		{"invalid token provided", "", true},
+		{"Error: authentication failed", "", true},
+		{"permission denied", "", true},
+		{"403 Forbidden", "fail", true},
+		{"expired_token", "", true},
+		{"invalid_api_key", "", true},
+		{"network error", "fail", false},
+	}
+	for _, tt := range tests {
+		got := isAuthError(tt.result, tt.lastTestResult)
+		if got != tt.want {
+			t.Errorf("isAuthError(%q, %q) = %v; want %v", tt.result, tt.lastTestResult, got, tt.want)
+		}
 	}
 }

@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 // Package constants provides consolidated tunable system parameters used
 // throughout wallfacer.
 //
@@ -20,5 +17,5 @@
 // # Usage
 //
 //	timeout := constants.DefaultTaskTimeout
-//	ticker := time.NewTicker(constants.DefaultWorktreeGCInterval)
+//	ticker := time.NewTicker(constants.AutoPromoteInterval)
 package constants

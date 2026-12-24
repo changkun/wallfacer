@@ -8,8 +8,8 @@
 #   SKIP_BUILD=1 ./frontend/scripts/ui-shots/ui-test.sh   # reuse an existing ./wallfacer + dist
 #   PW_WITH_DEPS=1 make ui-test                         # CI: also install Chromium's system libs
 #
-# Playwright lives in a throwaway /tmp sandbox (never under frontend/, where
-# an npm install breaks the build), mirroring regen.sh.
+# Playwright lives in a throwaway /tmp sandbox (never under frontend/, which
+# would break the vite-ssg build), mirroring regen.sh.
 set -euo pipefail
 
 cd "$(dirname "$0")/../../.."   # repo root
@@ -36,9 +36,6 @@ go build -o "$HOME_DIR/fakeagent" ./internal/executor/testdata/fakeagent/main.go
 {
   printf 'WALLFACER_HOST_CLAUDE_BINARY=%s\n' "$HOME_DIR/fakeagent"
   printf 'WALLFACER_HOST_CODEX_BINARY=%s\n' "$HOME_DIR/fakeagent"
-  # pi points at a path that does not exist, so the chat-error scene has a
-  # harness whose launch fails the same way on every machine.
-  printf 'WALLFACER_HOST_PI_BINARY=%s\n' "$HOME_DIR/missing-agent"
 } >> "$HOME_DIR/.wallfacer/.env"
 
 echo "==> Ensuring playwright sandbox at $PW"

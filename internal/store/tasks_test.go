@@ -1,12 +1,9 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 // Tests for tasks.go: all task CRUD operations and clampTimeout.
 package store
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -17,8 +14,6 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/statemachine"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -156,6 +151,27 @@ func TestGetTask_ReturnsCopy(t *testing.T) {
 	}
 }
 
+func TestGetTask_ReturnsDeepCloneForNestedFields(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original", Timeout: 5})
+
+	s.mu.Lock()
+	want := setTaskCloneFixture(t, s.tasks[task.ID])
+	s.mu.Unlock()
+
+	got, err := s.GetTask(bg(), task.ID)
+	if err != nil {
+		t.Fatalf("GetTask: %v", err)
+	}
+	mutateTaskCloneForIsolation(got)
+
+	got2, err := s.GetTask(bg(), task.ID)
+	if err != nil {
+		t.Fatalf("GetTask after mutation: %v", err)
+	}
+	assertTaskMatchesSnapshot(t, got2, want)
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // ListTasks
 // ─────────────────────────────────────────────────────────────────────────────
@@ -215,6 +231,89 @@ func TestListTasks_IncludesArchivedWhenRequested(t *testing.T) {
 	if len(all) != 1 {
 		t.Errorf("expected 1 archived task, got %d", len(all))
 	}
+}
+
+func TestListTasks_ReturnsDeepCloneForNestedFields(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "listed", Timeout: 5})
+
+	s.mu.Lock()
+	want := setTaskCloneFixture(t, s.tasks[task.ID])
+	s.mu.Unlock()
+
+	tasks, err := s.ListTasks(bg(), false)
+	if err != nil {
+		t.Fatalf("ListTasks: %v", err)
+	}
+	if len(tasks) != 1 {
+		t.Fatalf("expected 1 task, got %d", len(tasks))
+	}
+	mutateTaskCloneForIsolation(&tasks[0])
+
+	got, err := s.GetTask(bg(), task.ID)
+	if err != nil {
+		t.Fatalf("GetTask after ListTasks mutation: %v", err)
+	}
+	assertTaskMatchesSnapshot(t, got, want)
+}
+
+func TestListTasksAndSeq_ReturnsDeepCloneForNestedFields(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "listed", Timeout: 5})
+
+	s.mu.Lock()
+	want := setTaskCloneFixture(t, s.tasks[task.ID])
+	s.mu.Unlock()
+
+	tasks, _, err := s.ListTasksAndSeq(bg(), false)
+	if err != nil {
+		t.Fatalf("ListTasksAndSeq: %v", err)
+	}
+	if len(tasks) != 1 {
+		t.Fatalf("expected 1 task, got %d", len(tasks))
+	}
+	mutateTaskCloneForIsolation(&tasks[0])
+
+	got, err := s.GetTask(bg(), task.ID)
+	if err != nil {
+		t.Fatalf("GetTask after list mutation: %v", err)
+	}
+	assertTaskMatchesSnapshot(t, got, want)
+}
+
+func TestListDeletedTasks_ReturnsDeepCloneForNestedFields(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "deleted", Timeout: 5})
+
+	s.mu.Lock()
+	_ = setTaskCloneFixture(t, s.tasks[task.ID])
+	s.mu.Unlock()
+
+	if err := s.DeleteTask(bg(), task.ID, "test"); err != nil {
+		t.Fatalf("DeleteTask: %v", err)
+	}
+
+	s.mu.RLock()
+	want := deepCloneTask(s.deleted[task.ID])
+	s.mu.RUnlock()
+
+	deleted, err := s.ListDeletedTasks(bg())
+	if err != nil {
+		t.Fatalf("ListDeletedTasks: %v", err)
+	}
+	if len(deleted) != 1 {
+		t.Fatalf("expected 1 deleted task, got %d", len(deleted))
+	}
+	mutateTaskCloneForIsolation(&deleted[0])
+
+	deleted2, err := s.ListDeletedTasks(bg())
+	if err != nil {
+		t.Fatalf("ListDeletedTasks after mutation: %v", err)
+	}
+	if len(deleted2) != 1 {
+		t.Fatalf("expected 1 deleted task on reread, got %d", len(deleted2))
+	}
+	assertTaskMatchesSnapshot(t, &deleted2[0], want)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -397,6 +496,30 @@ func TestForceUpdateTaskStatus_BypassesValidation(t *testing.T) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// UpdateTaskTitle
+// ─────────────────────────────────────────────────────────────────────────────
+
+func TestUpdateTaskTitle(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+
+	if err := s.UpdateTaskTitle(bg(), task.ID, "New Title"); err != nil {
+		t.Fatalf("UpdateTaskTitle: %v", err)
+	}
+	got, _ := s.GetTask(bg(), task.ID)
+	if got.Title != "New Title" {
+		t.Errorf("Title = %q, want 'New Title'", got.Title)
+	}
+}
+
+func TestUpdateTaskTitle_NotFound(t *testing.T) {
+	s := newTestStore(t)
+	if err := s.UpdateTaskTitle(bg(), uuid.New(), "t"); err == nil {
+		t.Error("expected error for unknown task")
+	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // UpdateTaskResult
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -427,6 +550,49 @@ func TestUpdateTaskResult(t *testing.T) {
 func TestUpdateTaskResult_NotFound(t *testing.T) {
 	s := newTestStore(t)
 	if err := s.UpdateTaskResult(bg(), uuid.New(), "", "", "", 0); err == nil {
+		t.Error("expected error for unknown task")
+	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// UpdateTaskTurns
+// ─────────────────────────────────────────────────────────────────────────────
+
+func TestUpdateTaskTurns_OnlyUpdatesTurns(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+
+	// Store an implementation result first.
+	if err := s.UpdateTaskResult(bg(), task.ID, "impl output", "impl-sess", "end_turn", 3); err != nil {
+		t.Fatalf("UpdateTaskResult: %v", err)
+	}
+
+	// UpdateTaskTurns should only change Turns.
+	if err := s.UpdateTaskTurns(bg(), task.ID, 7); err != nil {
+		t.Fatalf("UpdateTaskTurns: %v", err)
+	}
+
+	got, _ := s.GetTask(bg(), task.ID)
+	if got.Turns != 7 {
+		t.Errorf("Turns = %d, want 7", got.Turns)
+	}
+	// Result must not be overwritten.
+	if got.Result == nil || *got.Result != "impl output" {
+		t.Errorf("Result = %v, want 'impl output'", got.Result)
+	}
+	// SessionID must not be overwritten.
+	if got.SessionID == nil || *got.SessionID != "impl-sess" {
+		t.Errorf("SessionID = %v, want 'impl-sess'", got.SessionID)
+	}
+	// StopReason must not be overwritten.
+	if got.StopReason == nil || *got.StopReason != "end_turn" {
+		t.Errorf("StopReason = %v, want 'end_turn'", got.StopReason)
+	}
+}
+
+func TestUpdateTaskTurns_NotFound(t *testing.T) {
+	s := newTestStore(t)
+	if err := s.UpdateTaskTurns(bg(), uuid.New(), 0); err == nil {
 		t.Error("expected error for unknown task")
 	}
 }
@@ -485,6 +651,36 @@ func TestUpdateTaskSandbox_TrimsWhitespace(t *testing.T) {
 	got, _ := s.GetTask(bg(), task.ID)
 	if got.Sandbox != "codex" {
 		t.Fatalf("expected sandbox to trim whitespace, got %q", got.Sandbox)
+	}
+}
+
+func TestUpdateTaskTestRun(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+	if err := s.UpdateTaskTurns(bg(), task.ID, 4); err != nil {
+		t.Fatalf("seed turns: %v", err)
+	}
+
+	if err := s.UpdateTaskTestRun(bg(), task.ID, true, ""); err != nil {
+		t.Fatalf("start test run: %v", err)
+	}
+	got, _ := s.GetTask(bg(), task.ID)
+	if !got.IsTestRun {
+		t.Fatal("expected IsTestRun=true while running test")
+	}
+	if got.TestRunStartTurn != 4 {
+		t.Fatalf("expected TestRunStartTurn 4, got %d", got.TestRunStartTurn)
+	}
+
+	if err := s.UpdateTaskTestRun(bg(), task.ID, false, "pass"); err != nil {
+		t.Fatalf("finish test run: %v", err)
+	}
+	got, _ = s.GetTask(bg(), task.ID)
+	if got.IsTestRun {
+		t.Fatal("expected IsTestRun=false after test completion")
+	}
+	if got.LastTestResult != "pass" {
+		t.Fatalf("expected LastTestResult 'pass', got %q", got.LastTestResult)
 	}
 }
 
@@ -611,7 +807,7 @@ func TestUpdateTaskBacklog_UpdatesPrompt(t *testing.T) {
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original", Timeout: 5})
 	newPrompt := "updated prompt"
 
-	if err := s.UpdateTaskBacklog(bg(), task.ID, &newPrompt, nil, nil, nil, nil, nil); err != nil {
+	if err := s.UpdateTaskBacklog(bg(), task.ID, &newPrompt, nil, nil, nil, nil, nil, nil); err != nil {
 		t.Fatalf("UpdateTaskBacklog: %v", err)
 	}
 	got, _ := s.GetTask(bg(), task.ID)
@@ -625,7 +821,7 @@ func TestUpdateTaskBacklog_UpdatesTimeout(t *testing.T) {
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
 	newTimeout := 30
 
-	_ = s.UpdateTaskBacklog(bg(), task.ID, nil, &newTimeout, nil, nil, nil, nil)
+	_ = s.UpdateTaskBacklog(bg(), task.ID, nil, &newTimeout, nil, nil, nil, nil, nil)
 
 	got, _ := s.GetTask(bg(), task.ID)
 	if got.Timeout != 30 {
@@ -638,7 +834,7 @@ func TestUpdateTaskBacklog_ClampsTimeout(t *testing.T) {
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
 	big := 9999
 
-	_ = s.UpdateTaskBacklog(bg(), task.ID, nil, &big, nil, nil, nil, nil)
+	_ = s.UpdateTaskBacklog(bg(), task.ID, nil, &big, nil, nil, nil, nil, nil)
 
 	got, _ := s.GetTask(bg(), task.ID)
 	if got.Timeout != 1440 {
@@ -651,7 +847,7 @@ func TestUpdateTaskBacklog_UpdatesFreshStart(t *testing.T) {
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
 	fresh := true
 
-	_ = s.UpdateTaskBacklog(bg(), task.ID, nil, nil, &fresh, nil, nil, nil)
+	_ = s.UpdateTaskBacklog(bg(), task.ID, nil, nil, &fresh, nil, nil, nil, nil)
 
 	got, _ := s.GetTask(bg(), task.ID)
 	if !got.FreshStart {
@@ -663,7 +859,7 @@ func TestUpdateTaskBacklog_NilFieldsAreNoOps(t *testing.T) {
 	s := newTestStore(t)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original", Timeout: 5})
 
-	if err := s.UpdateTaskBacklog(bg(), task.ID, nil, nil, nil, nil, nil, nil); err != nil {
+	if err := s.UpdateTaskBacklog(bg(), task.ID, nil, nil, nil, nil, nil, nil, nil); err != nil {
 		t.Fatalf("UpdateTaskBacklog with all nils: %v", err)
 	}
 	got, _ := s.GetTask(bg(), task.ID)
@@ -674,8 +870,66 @@ func TestUpdateTaskBacklog_NilFieldsAreNoOps(t *testing.T) {
 
 func TestUpdateTaskBacklog_NotFound(t *testing.T) {
 	s := newTestStore(t)
-	if err := s.UpdateTaskBacklog(bg(), uuid.New(), nil, nil, nil, nil, nil, nil); err == nil {
+	if err := s.UpdateTaskBacklog(bg(), uuid.New(), nil, nil, nil, nil, nil, nil, nil); err == nil {
 		t.Error("expected error for unknown task")
+	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MountWorktrees
+// ─────────────────────────────────────────────────────────────────────────────
+
+func TestCreateTask_MountWorktrees(t *testing.T) {
+	s := newTestStore(t)
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "mount test", Timeout: 5, MountWorktrees: true})
+	if err != nil {
+		t.Fatalf("CreateTask: %v", err)
+	}
+	if !task.MountWorktrees {
+		t.Error("expected MountWorktrees=true")
+	}
+
+	got, _ := s.GetTask(bg(), task.ID)
+	if !got.MountWorktrees {
+		t.Error("MountWorktrees should persist after reload")
+	}
+}
+
+func TestUpdateTaskBacklog_MountWorktrees(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+
+	// Enable mount_worktrees.
+	enable := true
+	_ = s.UpdateTaskBacklog(bg(), task.ID, nil, nil, nil, &enable, nil, nil, nil)
+
+	got, _ := s.GetTask(bg(), task.ID)
+	if !got.MountWorktrees {
+		t.Error("expected MountWorktrees=true after update")
+	}
+
+	// Disable mount_worktrees.
+	disable := false
+	_ = s.UpdateTaskBacklog(bg(), task.ID, nil, nil, nil, &disable, nil, nil, nil)
+
+	got, _ = s.GetTask(bg(), task.ID)
+	if got.MountWorktrees {
+		t.Error("expected MountWorktrees=false after toggle off")
+	}
+}
+
+func TestResetTaskForRetry_PreservesMountWorktrees(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "mount retry", Timeout: 5, MountWorktrees: true})
+	_ = s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusDone)
+
+	if err := s.ResetTaskForRetry(bg(), task.ID, "retry prompt", true); err != nil {
+		t.Fatalf("ResetTaskForRetry: %v", err)
+	}
+
+	got, _ := s.GetTask(bg(), task.ID)
+	if !got.MountWorktrees {
+		t.Error("MountWorktrees should be preserved across retry")
 	}
 }
 
@@ -1107,6 +1361,68 @@ func TestConcurrentUpdateStatus(t *testing.T) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// UpdateTaskScheduledAt
+// ─────────────────────────────────────────────────────────────────────────────
+
+func TestUpdateTaskScheduledAt_SetAndClear(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
+
+	future := time.Now().Add(2 * time.Hour)
+	if err := s.UpdateTaskScheduledAt(bg(), task.ID, &future); err != nil {
+		t.Fatalf("UpdateTaskScheduledAt set: %v", err)
+	}
+	got, _ := s.GetTask(bg(), task.ID)
+	if got.ScheduledAt == nil {
+		t.Fatal("expected ScheduledAt to be set, got nil")
+	}
+	if !got.ScheduledAt.Equal(future) {
+		t.Errorf("ScheduledAt = %v, want %v", got.ScheduledAt, future)
+	}
+
+	// Clear it.
+	if err := s.UpdateTaskScheduledAt(bg(), task.ID, nil); err != nil {
+		t.Fatalf("UpdateTaskScheduledAt clear: %v", err)
+	}
+	got, _ = s.GetTask(bg(), task.ID)
+	if got.ScheduledAt != nil {
+		t.Errorf("expected ScheduledAt to be nil after clear, got %v", got.ScheduledAt)
+	}
+}
+
+func TestUpdateTaskScheduledAt_PersistsAndLoads(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := newTestFileStore(t, dir)
+
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "persist-scheduled", Timeout: 5})
+	future := time.Now().Add(3 * time.Hour).Truncate(time.Second)
+	if err := s.UpdateTaskScheduledAt(bg(), task.ID, &future); err != nil {
+		t.Fatalf("UpdateTaskScheduledAt: %v", err)
+	}
+
+	// Reload from disk.
+	s2, _ := newTestFileStore(t, dir)
+	got, err := s2.GetTask(bg(), task.ID)
+	if err != nil {
+		t.Fatalf("GetTask after reload: %v", err)
+	}
+	if got.ScheduledAt == nil {
+		t.Fatal("expected ScheduledAt to survive disk round-trip, got nil")
+	}
+	if !got.ScheduledAt.Equal(future) {
+		t.Errorf("ScheduledAt after reload = %v, want %v", got.ScheduledAt, future)
+	}
+}
+
+func TestUpdateTaskScheduledAt_NotFound(t *testing.T) {
+	s := newTestStore(t)
+	future := time.Now().Add(time.Hour)
+	if err := s.UpdateTaskScheduledAt(bg(), uuid.New(), &future); err == nil {
+		t.Error("expected error for unknown task")
+	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Soft-delete / restore / purge
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -1206,7 +1522,7 @@ func TestPurgeExpired(t *testing.T) {
 	// Back-date the old tombstone to 8 days ago.
 	oldTombPath := filepath.Join(s.dir, old.ID.String(), "tombstone.json")
 	oldTomb := Tombstone{DeletedAt: time.Now().AddDate(0, 0, -8), Reason: "old"}
-	raw, _ := json.Marshal(oldTomb, jsonopt.Write)
+	raw, _ := json.Marshal(oldTomb)
 	if err := os.WriteFile(oldTombPath, raw, 0644); err != nil {
 		t.Fatalf("patch old tombstone: %v", err)
 	}
@@ -1214,7 +1530,7 @@ func TestPurgeExpired(t *testing.T) {
 	// Back-date the recent tombstone to 3 days ago.
 	recentTombPath := filepath.Join(s.dir, recent.ID.String(), "tombstone.json")
 	recentTomb := Tombstone{DeletedAt: time.Now().AddDate(0, 0, -3), Reason: "recent"}
-	raw, _ = json.Marshal(recentTomb, jsonopt.Write)
+	raw, _ = json.Marshal(recentTomb)
 	if err := os.WriteFile(recentTombPath, raw, 0644); err != nil {
 		t.Fatalf("patch recent tombstone: %v", err)
 	}
@@ -1299,9 +1615,11 @@ func TestUpdateTaskEnvironment_RoundTrip(t *testing.T) {
 
 	recorded := time.Date(2026, 3, 9, 12, 0, 0, 0, time.UTC)
 	env := ExecutionEnvironment{
-		ModelName:  "claude-opus-4-6",
-		APIBaseURL: "https://api.example.com",
-		RecordedAt: recorded,
+		ContainerImage:  "wallfacer-sandbox:latest",
+		ContainerDigest: "sha256:abc123def456",
+		ModelName:       "claude-opus-4-6",
+		APIBaseURL:      "https://api.example.com",
+		RecordedAt:      recorded,
 	}
 
 	if err := s.UpdateTaskEnvironment(bg(), task.ID, env); err != nil {
@@ -1315,6 +1633,12 @@ func TestUpdateTaskEnvironment_RoundTrip(t *testing.T) {
 
 	if got.Environment == nil {
 		t.Fatal("Environment should not be nil after UpdateTaskEnvironment")
+	}
+	if got.Environment.ContainerImage != env.ContainerImage {
+		t.Errorf("ContainerImage = %q, want %q", got.Environment.ContainerImage, env.ContainerImage)
+	}
+	if got.Environment.ContainerDigest != env.ContainerDigest {
+		t.Errorf("ContainerDigest = %q, want %q", got.Environment.ContainerDigest, env.ContainerDigest)
 	}
 	if got.Environment.ModelName != env.ModelName {
 		t.Errorf("ModelName = %q, want %q", got.Environment.ModelName, env.ModelName)
@@ -1340,8 +1664,9 @@ func TestUpdateTaskEnvironment_PersistsAcrossLoad(t *testing.T) {
 	}
 
 	env := ExecutionEnvironment{
-		ModelName:  "claude-sonnet-4",
-		RecordedAt: time.Now().Truncate(time.Second),
+		ContainerImage: "wallfacer:test",
+		ModelName:      "claude-sonnet-4",
+		RecordedAt:     time.Now().Truncate(time.Second),
 	}
 	if err := s.UpdateTaskEnvironment(bg(), task.ID, env); err != nil {
 		t.Fatalf("UpdateTaskEnvironment: %v", err)
@@ -1361,6 +1686,9 @@ func TestUpdateTaskEnvironment_PersistsAcrossLoad(t *testing.T) {
 	}
 	if got.Environment == nil {
 		t.Fatal("Environment should not be nil after reload")
+	}
+	if got.Environment.ContainerImage != env.ContainerImage {
+		t.Errorf("ContainerImage = %q, want %q after reload", got.Environment.ContainerImage, env.ContainerImage)
 	}
 	if got.Environment.ModelName != env.ModelName {
 		t.Errorf("ModelName = %q, want %q after reload", got.Environment.ModelName, env.ModelName)
@@ -1420,13 +1748,13 @@ func TestTaskSpecSourcePath_InTaskJSON(t *testing.T) {
 		Prompt:         "test",
 		SpecSourcePath: "specs/local/bar.md",
 	}
-	data, err := json.Marshal(task, jsonopt.Write)
+	data, err := json.Marshal(task)
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
 
 	var got Task
-	if err := json.Unmarshal(data, &got, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(data, &got); err != nil {
 		t.Fatalf("Unmarshal: %v", err)
 	}
 	if got.SpecSourcePath != "specs/local/bar.md" {
@@ -1436,7 +1764,7 @@ func TestTaskSpecSourcePath_InTaskJSON(t *testing.T) {
 
 func TestTaskSpecSourcePath_OmittedFromJSONWhenEmpty(t *testing.T) {
 	task := Task{Prompt: "test"}
-	data, err := json.Marshal(task, jsonopt.Write)
+	data, err := json.Marshal(task)
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
@@ -1446,8 +1774,7 @@ func TestTaskSpecSourcePath_OmittedFromJSONWhenEmpty(t *testing.T) {
 }
 
 // TestCreateTaskWithFlow_PersistsFlowID asserts FlowID round-trips
-// through CreateTaskWithOptions and the JSON persistence layer, so a
-// stored task keeps the fleet name it carries.
+// through CreateTaskWithOptions and the JSON persistence layer.
 func TestCreateTaskWithFlow_PersistsFlowID(t *testing.T) {
 	s, err := newTestFileStore(t, t.TempDir())
 	if err != nil {
@@ -1477,118 +1804,14 @@ func TestCreateTaskWithFlow_PersistsFlowID(t *testing.T) {
 }
 
 // TestTaskFlowID_OmittedFromJSONWhenEmpty guards the omitempty tag so
-// task records that name no fleet don't grow a spurious "flow_id":"" key.
+// pre-migration task records don't grow a spurious "flow_id":"" key.
 func TestTaskFlowID_OmittedFromJSONWhenEmpty(t *testing.T) {
 	task := Task{Prompt: "test"}
-	data, err := json.Marshal(task, jsonopt.Write)
+	data, err := json.Marshal(task)
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
 	if strings.Contains(string(data), "flow_id") {
 		t.Error("flow_id should be omitted from JSON when empty")
 	}
-}
-
-func TestGetTask_ReturnsDeepCloneForNestedFields(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original", Timeout: 5})
-
-	s.mu.Lock()
-	want := setTaskCloneFixture(t, s.tasks[task.ID])
-	s.mu.Unlock()
-
-	got, err := s.GetTask(bg(), task.ID)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
-	}
-	mutateTaskCloneForIsolation(got)
-
-	got2, err := s.GetTask(bg(), task.ID)
-	if err != nil {
-		t.Fatalf("GetTask after mutation: %v", err)
-	}
-	assertTaskMatchesSnapshot(t, got2, want)
-}
-
-func TestListTasks_ReturnsDeepCloneForNestedFields(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "listed", Timeout: 5})
-
-	s.mu.Lock()
-	want := setTaskCloneFixture(t, s.tasks[task.ID])
-	s.mu.Unlock()
-
-	tasks, err := s.ListTasks(bg(), false)
-	if err != nil {
-		t.Fatalf("ListTasks: %v", err)
-	}
-	if len(tasks) != 1 {
-		t.Fatalf("expected 1 task, got %d", len(tasks))
-	}
-	mutateTaskCloneForIsolation(&tasks[0])
-
-	got, err := s.GetTask(bg(), task.ID)
-	if err != nil {
-		t.Fatalf("GetTask after ListTasks mutation: %v", err)
-	}
-	assertTaskMatchesSnapshot(t, got, want)
-}
-
-func TestListTasksAndSeq_ReturnsDeepCloneForNestedFields(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "listed", Timeout: 5})
-
-	s.mu.Lock()
-	want := setTaskCloneFixture(t, s.tasks[task.ID])
-	s.mu.Unlock()
-
-	tasks, _, err := s.ListTasksAndSeq(bg(), false)
-	if err != nil {
-		t.Fatalf("ListTasksAndSeq: %v", err)
-	}
-	if len(tasks) != 1 {
-		t.Fatalf("expected 1 task, got %d", len(tasks))
-	}
-	mutateTaskCloneForIsolation(&tasks[0])
-
-	got, err := s.GetTask(bg(), task.ID)
-	if err != nil {
-		t.Fatalf("GetTask after list mutation: %v", err)
-	}
-	assertTaskMatchesSnapshot(t, got, want)
-}
-
-func TestListDeletedTasks_ReturnsDeepCloneForNestedFields(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "deleted", Timeout: 5})
-
-	s.mu.Lock()
-	_ = setTaskCloneFixture(t, s.tasks[task.ID])
-	s.mu.Unlock()
-
-	if err := s.DeleteTask(bg(), task.ID, "test"); err != nil {
-		t.Fatalf("DeleteTask: %v", err)
-	}
-
-	s.mu.RLock()
-	want := deepCloneTask(s.deleted[task.ID])
-	s.mu.RUnlock()
-
-	deleted, err := s.ListDeletedTasks(bg())
-	if err != nil {
-		t.Fatalf("ListDeletedTasks: %v", err)
-	}
-	if len(deleted) != 1 {
-		t.Fatalf("expected 1 deleted task, got %d", len(deleted))
-	}
-	mutateTaskCloneForIsolation(&deleted[0])
-
-	deleted2, err := s.ListDeletedTasks(bg())
-	if err != nil {
-		t.Fatalf("ListDeletedTasks after mutation: %v", err)
-	}
-	if len(deleted2) != 1 {
-		t.Fatalf("expected 1 deleted task on reread, got %d", len(deleted2))
-	}
-	assertTaskMatchesSnapshot(t, &deleted2[0], want)
 }

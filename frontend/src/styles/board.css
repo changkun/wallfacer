@@ -1,7 +1,43 @@
+/* Automation button: an accent dot marks that at least one watcher is armed. */
+.automation-btn {
+  position: relative;
+}
+.automation-btn--on::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+/* The automation menu anchors under its topbar button. */
+.automation-menu {
+  position: fixed;
+  min-width: 240px;
+  max-width: 320px;
+  padding: 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-lg);
+  background: var(--bg-card);
+  box-shadow: var(--sh-pop);
+  z-index: 30;
+}
+.automation-menu__header {
+  font: 600 var(--fs-9) / 1 var(--font-mono);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding: 0 4px 8px;
+}
+
 /* --- Columns ---
    Four equal columns; each header is an eyebrow with the column's state dot,
    its count, and quiet controls. The column body is a soft tray on the sunk
-   surface; cards float on it. See specs/.archive/shared/console-redesign/board.md. */
+   surface; cards float on it. See specs/shared/console-redesign/board.md. */
 .board-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -198,6 +234,9 @@
 .task-card--failed {
   border-color: color-mix(in srgb, var(--err) 30%, var(--rule));
 }
+.task-card--routine {
+  border-color: var(--accent-line);
+}
 
 .task-card__row {
   display: flex;
@@ -350,6 +389,57 @@
   gap: 4px;
   flex-wrap: wrap;
   margin-top: 2px;
+}
+
+/* Routine footer: schedule controls in place of the actions. */
+.routine-footer {
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--fs-10);
+  color: var(--ink-3);
+}
+.routine-footer-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.routine-next-run {
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.routine-interval-label,
+.routine-enabled-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-3);
+}
+.routine-interval-select .app-select__trigger {
+  font-size: var(--fs-10);
+  padding: 1px 6px;
+  background: var(--bg-sunk);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-sm);
+}
+.routine-enabled-toggle {
+  width: 12px;
+  height: 12px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.routine-trigger-btn {
+  margin-left: auto;
+}
+.routine-last-fired {
+  color: var(--ink-4);
+  font-size: var(--fs-9);
 }
 
 /* --- Markdown in card previews (compact overrides) --- */

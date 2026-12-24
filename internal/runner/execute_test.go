@@ -1,21 +1,17 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package runner
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -53,6 +49,7 @@ func setupRunnerWithCmd(t testing.TB, workspaces []string, cmd string) (*store.S
 	resolved := resolveTestCmd(cmd)
 	r := NewRunner(s, RunnerConfig{
 		AgentNice:        -1, // deterministic fake-process deadlines
+		Command:          cmd,
 		Workspaces:       workspaces,
 		WorktreesDir:     worktreesDir,
 		HostClaudeBinary: resolved,
@@ -198,6 +195,34 @@ func TestRunMaxTokensAutoContinues(t *testing.T) {
 	}
 	if updated.Turns < 2 {
 		t.Fatalf("expected at least 2 turns after auto-continue, got %d", updated.Turns)
+	}
+}
+
+func TestRunMaxTokensTriggersStopReasonHandler(t *testing.T) {
+	repo := setupTestRepo(t)
+	cmd := fakeStatefulCmd(t, []string{maxTokensOutput, endTurnOutput})
+	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
+	ctx := context.Background()
+
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Stop reason handler test", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+
+	seen := false
+	r.SetStopReasonHandler(func(_ uuid.UUID, reason string) {
+		if reason == "max_tokens" {
+			seen = true
+		}
+	})
+	r.Run(task.ID, "prompt", "", false)
+
+	if !seen {
+		t.Fatal("expected max_tokens stop-reason handler to be called")
 	}
 }
 
@@ -788,6 +813,281 @@ func TestRunWaitingFeedbackDonePreservesChanges(t *testing.T) {
 	}
 }
 
+// TestRunTestRunPreservesImplementationResult verifies that a test run (IsTestRun=true)
+// does not overwrite the implementation agent's Result or SessionID. The test
+// verdict is recorded in LastTestResult but the implementation output is left intact
+// so the user can still see what was implemented and resume the same session.
+func TestRunTestRunPreservesImplementationResult(t *testing.T) {
+	repo := setupTestRepo(t)
+
+	// Implementation agent: pauses at "waiting" (empty stop_reason).
+	implOutput := `{"result":"implementation complete","session_id":"impl-sess","stop_reason":"","is_error":false,"total_cost_usd":0.001}`
+	// Test agent: concludes with PASS verdict.
+	testOutput := `{"result":"All checks passed. **PASS**","session_id":"test-sess","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001}`
+
+	cmd := fakeStatefulCmd(t, []string{implOutput, testOutput})
+	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
+	ctx := context.Background()
+
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Preserve impl result test", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Phase 1: implementation run → task goes to "waiting".
+	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	r.Run(task.ID, "implement the feature", "", false)
+
+	afterImpl, _ := s.GetTask(ctx, task.ID)
+	if afterImpl.Status != "waiting" {
+		t.Fatalf("expected status=waiting after implementation run, got %q", afterImpl.Status)
+	}
+	if afterImpl.Result == nil || *afterImpl.Result != "implementation complete" {
+		t.Fatalf("expected implementation result, got %v", afterImpl.Result)
+	}
+	if afterImpl.SessionID == nil || *afterImpl.SessionID != "impl-sess" {
+		t.Fatalf("expected impl-sess session ID, got %v", afterImpl.SessionID)
+	}
+
+	// Phase 2: mark as test run and run the test agent (fresh session "").
+	if err := s.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateTaskStatus(ctx, task.ID, "in_progress"); err != nil {
+		t.Fatal(err)
+	}
+
+	r.Run(task.ID, "verify the implementation", "", false)
+
+	afterTest, _ := s.GetTask(ctx, task.ID)
+	if afterTest.Status != "waiting" {
+		t.Fatalf("expected status=waiting after test run, got %q", afterTest.Status)
+	}
+
+	// Implementation result must NOT be overwritten by the test agent.
+	if afterTest.Result == nil || *afterTest.Result != "implementation complete" {
+		t.Fatalf("test run overwrote implementation result; got %v, want 'implementation complete'", afterTest.Result)
+	}
+	// Implementation session ID must NOT be overwritten by the test agent's session.
+	if afterTest.SessionID == nil || *afterTest.SessionID != "impl-sess" {
+		t.Fatalf("test run overwrote implementation session ID; got %v, want 'impl-sess'", afterTest.SessionID)
+	}
+	// Test verdict must be recorded.
+	if afterTest.LastTestResult != "pass" {
+		t.Fatalf("expected last_test_result=pass, got %q", afterTest.LastTestResult)
+	}
+	if afterTest.PendingTestFeedback != "" {
+		t.Fatalf("expected no pending test feedback on pass, got %q", afterTest.PendingTestFeedback)
+	}
+	// IsTestRun must be cleared after the test completes.
+	if afterTest.IsTestRun {
+		t.Fatal("IsTestRun should be false after test completion")
+	}
+}
+
+func TestRunTestRunFailStoresPendingFeedback(t *testing.T) {
+	repo := setupTestRepo(t)
+
+	implOutput := `{"result":"implementation done","session_id":"impl-sess","stop_reason":"","is_error":false,"total_cost_usd":0.001}`
+	testOutput := `{"result":"pytest failed\n\n- TestFoo: expected 200, got 500\n\n**FAIL**","session_id":"test-sess","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001}`
+
+	cmd := fakeStatefulCmd(t, []string{implOutput, testOutput})
+	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
+	ctx := context.Background()
+
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Store test failure feedback", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	r.Run(task.ID, "implement the feature", "", false)
+
+	if err := s.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+
+	r.Run(task.ID, "verify the implementation", "", false)
+
+	afterTest, _ := s.GetTask(ctx, task.ID)
+	if afterTest.Status != "waiting" {
+		t.Fatalf("expected status=waiting after failed test run, got %q", afterTest.Status)
+	}
+	if afterTest.LastTestResult != "fail" {
+		t.Fatalf("expected last_test_result=fail, got %q", afterTest.LastTestResult)
+	}
+	if !strings.Contains(afterTest.PendingTestFeedback, "Automated test verification failed.") {
+		t.Fatalf("expected pending feedback header, got %q", afterTest.PendingTestFeedback)
+	}
+	if !strings.Contains(afterTest.PendingTestFeedback, "expected 200, got 500") {
+		t.Fatalf("expected failing test details in pending feedback, got %q", afterTest.PendingTestFeedback)
+	}
+}
+
+// TestRunTestRunFailVerdictWhenNoMarker verifies that when the test agent's
+// output does not contain a recognizable PASS/FAIL marker, the verdict is stored
+// as "fail" (not "") so the task is not auto-submitted without explicit confirmation.
+func TestRunTestRunFailVerdictWhenNoMarker(t *testing.T) {
+	repo := setupTestRepo(t)
+
+	// Implementation agent: pauses at "waiting".
+	implOutput := `{"result":"implementation done","session_id":"impl-sess","stop_reason":"","is_error":false,"total_cost_usd":0.001}`
+	// Test agent: outputs a result without any explicit PASS/FAIL marker.
+	testOutput := `{"result":"I reviewed the code and everything looks correct.","session_id":"test-sess","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001}`
+
+	cmd := fakeStatefulCmd(t, []string{implOutput, testOutput})
+	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
+	ctx := context.Background()
+
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "No marker verdict test", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	r.Run(task.ID, "implement the feature", "", false)
+
+	// Mark as test run and run the test agent.
+	if err := s.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateTaskStatus(ctx, task.ID, "in_progress"); err != nil {
+		t.Fatal(err)
+	}
+
+	r.Run(task.ID, "verify the implementation", "", false)
+
+	afterTest, _ := s.GetTask(ctx, task.ID)
+	if afterTest.Status != "waiting" {
+		t.Fatalf("expected status=waiting after test run, got %q", afterTest.Status)
+	}
+	// No clear verdict → should be "fail", not "".
+	if afterTest.LastTestResult != "fail" {
+		t.Fatalf("expected last_test_result=fail for ambiguous output, got %q", afterTest.LastTestResult)
+	}
+	if afterTest.IsTestRun {
+		t.Fatal("IsTestRun should be false after test completion")
+	}
+}
+
+// TestRunTestRunDefaultStopReasonSetsFail verifies that when the test
+// agent's container produces an empty stop_reason (the "default" case), the
+// task is still correctly transitioned to "waiting" with last_test_result set
+// to "fail" — NOT left as "" ("unverified"). This covers the scenario where
+// the agent's --verbose flag appends extra JSON after the result message and
+// parseOutput ends up returning the wrong line.
+func TestRunTestRunDefaultStopReasonSetsFail(t *testing.T) {
+	repo := setupTestRepo(t)
+
+	// Implementation agent: pauses at "waiting" (empty stop_reason).
+	implOutput := `{"result":"impl done","session_id":"impl-sess","stop_reason":"","is_error":false,"total_cost_usd":0.001}`
+	// Test agent: returns output with empty stop_reason (simulates parseOutput
+	// picking up a verbose/debug line instead of the real result message).
+	testOutput := `{"result":"","session_id":"test-sess","stop_reason":"","is_error":false,"total_cost_usd":0.001}`
+
+	cmd := fakeStatefulCmd(t, []string{implOutput, testOutput})
+	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
+	ctx := context.Background()
+
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Default stop_reason test run", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	r.Run(task.ID, "implement the feature", "", false)
+
+	// Mark as test run and run the test agent.
+	if err := s.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateTaskStatus(ctx, task.ID, "in_progress"); err != nil {
+		t.Fatal(err)
+	}
+
+	r.Run(task.ID, "verify the implementation", "", false)
+
+	afterTest, _ := s.GetTask(ctx, task.ID)
+	if afterTest.Status != "waiting" {
+		t.Fatalf("expected status=waiting after test run, got %q", afterTest.Status)
+	}
+	// Must NOT be "" (unverified) — must be "fail" so the task is not auto-submitted.
+	if afterTest.LastTestResult != "fail" {
+		t.Fatalf("expected last_test_result=fail for empty stop_reason, got %q", afterTest.LastTestResult)
+	}
+	if afterTest.IsTestRun {
+		t.Fatal("IsTestRun should be false after test completion")
+	}
+}
+
+// TestRunTestRunMultiTurnContinuesWithTestSession verifies that when a test
+// agent hits max_tokens and the loop auto-continues, it resumes the test
+// agent's own session (not the implementation session) and correctly records
+// the verdict when the second turn produces end_turn.
+func TestRunTestRunMultiTurnContinuesWithTestSession(t *testing.T) {
+	repo := setupTestRepo(t)
+
+	// Implementation agent: pauses at "waiting" (empty stop_reason).
+	implOutput := `{"result":"impl done","session_id":"impl-sess","stop_reason":"","is_error":false,"total_cost_usd":0.001}`
+	// Test agent turn 1: hits max_tokens.
+	testTurn1 := `{"result":"partial verification","session_id":"test-sess","stop_reason":"max_tokens","is_error":false,"total_cost_usd":0.001}`
+	// Test agent turn 2: completes with PASS verdict.
+	testTurn2 := `{"result":"All checks passed.\n\n**PASS**","session_id":"test-sess","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001}`
+
+	cmd := fakeStatefulCmd(t, []string{implOutput, testTurn1, testTurn2})
+	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
+	ctx := context.Background()
+
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Multi-turn test run", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	r.Run(task.ID, "implement the feature", "", false)
+
+	// Mark as test run and run the test agent.
+	if err := s.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateTaskStatus(ctx, task.ID, "in_progress"); err != nil {
+		t.Fatal(err)
+	}
+
+	r.Run(task.ID, "verify the implementation", "", false)
+
+	afterTest, _ := s.GetTask(ctx, task.ID)
+	if afterTest.Status != "waiting" {
+		t.Fatalf("expected status=waiting after multi-turn test run, got %q", afterTest.Status)
+	}
+	if afterTest.LastTestResult != "pass" {
+		t.Fatalf("expected last_test_result=pass, got %q", afterTest.LastTestResult)
+	}
+	// Implementation result and session must be preserved.
+	if afterTest.Result == nil || *afterTest.Result != "impl done" {
+		t.Fatalf("test run overwrote implementation result; got %v", afterTest.Result)
+	}
+	if afterTest.SessionID == nil || *afterTest.SessionID != "impl-sess" {
+		t.Fatalf("test run overwrote implementation session; got %v", afterTest.SessionID)
+	}
+	if afterTest.IsTestRun {
+		t.Fatal("IsTestRun should be false after test completion")
+	}
+}
+
 // TestRunOversightTerminalBeforeWaiting verifies that when a task transitions
 // to "waiting", the oversight has already reached a terminal state (ready or
 // failed — never pending or generating). Oversight is generated synchronously
@@ -821,6 +1121,208 @@ func TestRunOversightTerminalBeforeWaiting(t *testing.T) {
 	}
 	if oversight.Status == store.OversightStatusPending || oversight.Status == store.OversightStatusGenerating {
 		t.Fatalf("oversight should be in terminal state when task is waiting, got %q", oversight.Status)
+	}
+}
+
+// TestRunTestRunOversightTerminalBeforeWaiting verifies that when a test run
+// completes (end_turn path), the impl oversight is preserved in terminal state
+// and the test-agent oversight is also in terminal state before the task
+// becomes visible as "waiting".
+func TestRunTestRunOversightTerminalBeforeWaiting(t *testing.T) {
+	repo := setupTestRepo(t)
+
+	implOutput := `{"result":"impl done","session_id":"impl-sess","stop_reason":"","is_error":false,"total_cost_usd":0.001}`
+	testOutput := `{"result":"All checks passed. **PASS**","session_id":"test-sess","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001}`
+
+	cmd := fakeStatefulCmd(t, []string{implOutput, testOutput})
+	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
+	ctx := context.Background()
+
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Test run oversight before waiting", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	r.Run(task.ID, "implement feature", "", false)
+
+	if err := s.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateTaskStatus(ctx, task.ID, "in_progress"); err != nil {
+		t.Fatal(err)
+	}
+
+	r.Run(task.ID, "verify implementation", "", false)
+
+	afterTest, _ := s.GetTask(ctx, task.ID)
+	if afterTest.Status != "waiting" {
+		t.Fatalf("expected status=waiting after test run, got %q", afterTest.Status)
+	}
+
+	// Implementation oversight must still be in terminal state (not overwritten).
+	oversight, err := s.GetOversight(task.ID)
+	if err != nil {
+		t.Fatalf("unexpected error reading impl oversight: %v", err)
+	}
+	if oversight.Status == store.OversightStatusPending || oversight.Status == store.OversightStatusGenerating {
+		t.Fatalf("impl oversight should be in terminal state when task is waiting, got %q", oversight.Status)
+	}
+
+	// Test-agent oversight must also be in terminal state.
+	testOversight, err := s.GetTestOversight(task.ID)
+	if err != nil {
+		t.Fatalf("unexpected error reading test oversight: %v", err)
+	}
+	if testOversight.Status == store.OversightStatusPending || testOversight.Status == store.OversightStatusGenerating {
+		t.Fatalf("test oversight should be in terminal state when task is waiting, got %q", testOversight.Status)
+	}
+}
+
+// TestRunTestRunDefaultStopReasonTestOversightTerminal verifies that when a
+// test run ends without an explicit stop_reason (default case), the
+// test-agent oversight is also in terminal state before the task becomes
+// visible as "waiting".
+func TestRunTestRunDefaultStopReasonTestOversightTerminal(t *testing.T) {
+	repo := setupTestRepo(t)
+
+	implOutput := `{"result":"impl done","session_id":"impl-sess","stop_reason":"","is_error":false,"total_cost_usd":0.001}`
+	testOutput := `{"result":"","session_id":"test-sess","stop_reason":"","is_error":false,"total_cost_usd":0.001}`
+
+	cmd := fakeStatefulCmd(t, []string{implOutput, testOutput})
+	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
+	ctx := context.Background()
+
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Test run default stop_reason test oversight", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	r.Run(task.ID, "implement feature", "", false)
+
+	if err := s.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateTaskStatus(ctx, task.ID, "in_progress"); err != nil {
+		t.Fatal(err)
+	}
+
+	r.Run(task.ID, "verify implementation", "", false)
+
+	afterTest, _ := s.GetTask(ctx, task.ID)
+	if afterTest.Status != "waiting" {
+		t.Fatalf("expected status=waiting after test run, got %q", afterTest.Status)
+	}
+
+	// Test-agent oversight must be in terminal state.
+	testOversight, err := s.GetTestOversight(task.ID)
+	if err != nil {
+		t.Fatalf("unexpected error reading test oversight: %v", err)
+	}
+	if testOversight.Status == store.OversightStatusPending || testOversight.Status == store.OversightStatusGenerating {
+		t.Fatalf("test oversight should be in terminal state when task is waiting, got %q", testOversight.Status)
+	}
+}
+
+// TestFinalizeTestRunEventOrder verifies that finalizeTestRun emits events in
+// the required order: oversight reaches terminal state before the
+// "Test verification complete" system event, which precedes
+// UpdateTaskStatus(Waiting), the StateChange event, and the SpanStart event.
+func TestFinalizeTestRunEventOrder(t *testing.T) {
+	repo := setupTestRepo(t)
+	s, r := setupTestRunner(t, []string{repo})
+	ctx := context.Background()
+
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "finalize test run order", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Mark as in_progress so status transitions are valid.
+	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	// Mark as an active test run so the store reflects realistic state.
+	if err := s.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	task, err = s.GetTask(ctx, task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	r.finalizeTestRun(ctx, task.ID, *task, "All checks passed. **PASS**")
+
+	// 1. Task must be in waiting state.
+	after, err := s.GetTask(ctx, task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Status != store.TaskStatusWaiting {
+		t.Fatalf("expected status=waiting, got %q", after.Status)
+	}
+
+	// 2. Test oversight must be in terminal state (not pending/generating).
+	testOversight, err := s.GetTestOversight(task.ID)
+	if err != nil {
+		t.Fatalf("unexpected error reading test oversight: %v", err)
+	}
+	if testOversight.Status == store.OversightStatusPending || testOversight.Status == store.OversightStatusGenerating {
+		t.Fatalf("test oversight should be terminal before task is waiting, got %q", testOversight.Status)
+	}
+
+	// 3. Verify event order: system "Test verification complete" < StateChange(waiting) < SpanStart.
+	events, err := s.GetEvents(ctx, task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var systemID, stateChangeID, spanStartID int64
+	for _, e := range events {
+		switch e.EventType {
+		case store.EventTypeSystem:
+			var d map[string]string
+			if jsonErr := json.Unmarshal(e.Data, &d); jsonErr == nil {
+				if strings.Contains(d["result"], "Test verification complete") {
+					systemID = e.ID
+				}
+			}
+		case store.EventTypeStateChange:
+			// Only the inProgress→waiting transition.
+			var d map[string]string
+			if jsonErr := json.Unmarshal(e.Data, &d); jsonErr == nil {
+				if d["to"] == string(store.TaskStatusWaiting) {
+					stateChangeID = e.ID
+				}
+			}
+		case store.EventTypeSpanStart:
+			var d store.SpanData
+			if jsonErr := json.Unmarshal(e.Data, &d); jsonErr == nil {
+				if d.Phase == "feedback_waiting" {
+					spanStartID = e.ID
+				}
+			}
+		}
+	}
+
+	if systemID == 0 {
+		t.Fatal("expected a 'Test verification complete' system event, none found")
+	}
+	if stateChangeID == 0 {
+		t.Fatal("expected a StateChange(→waiting) event, none found")
+	}
+	if spanStartID == 0 {
+		t.Fatal("expected a SpanStart(feedback_waiting) event, none found")
+	}
+	if systemID >= stateChangeID {
+		t.Fatalf("system event (id=%d) must come before StateChange event (id=%d)", systemID, stateChangeID)
+	}
+	if stateChangeID >= spanStartID {
+		t.Fatalf("StateChange event (id=%d) must come before SpanStart event (id=%d)", stateChangeID, spanStartID)
 	}
 }
 
@@ -1069,7 +1571,7 @@ func TestRunBudgetCostExceededTransitionsToWaiting(t *testing.T) {
 	for _, ev := range events {
 		if ev.EventType == "system" {
 			var data map[string]any
-			if jsonErr := json.Unmarshal(ev.Data, &data, jsonopt.Read); jsonErr == nil {
+			if jsonErr := json.Unmarshal(ev.Data, &data); jsonErr == nil {
 				if exceeded, ok := data["budget_exceeded"]; ok && exceeded == true {
 					foundBudgetEvent = true
 					break
@@ -1126,7 +1628,7 @@ func TestRunBudgetTokensExceededTransitionsToWaiting(t *testing.T) {
 	for _, ev := range events {
 		if ev.EventType == "system" {
 			var data map[string]any
-			if jsonErr := json.Unmarshal(ev.Data, &data, jsonopt.Read); jsonErr == nil {
+			if jsonErr := json.Unmarshal(ev.Data, &data); jsonErr == nil {
 				if exceeded, ok := data["budget_exceeded"]; ok && exceeded == true {
 					foundBudgetEvent = true
 					break
@@ -1136,6 +1638,49 @@ func TestRunBudgetTokensExceededTransitionsToWaiting(t *testing.T) {
 	}
 	if !foundBudgetEvent {
 		t.Fatal("expected a system event with budget_exceeded:true when token budget is exceeded")
+	}
+}
+
+func TestSyncWorktrees_PreservesTestVerdictAfterCleanSync(t *testing.T) {
+	repo := setupTestRepo(t)
+	cmd := fakeCmdScript(t, "", 0)
+	s, runner := setupRunnerWithCmd(t, []string{repo}, cmd)
+	ctx := context.Background()
+
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Sync preserves test verdict on clean rebase", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	wt := filepath.Join(t.TempDir(), "wt")
+	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
+	if err := s.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-branch"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpdateTaskTestRun(ctx, task.ID, false, "pass"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(repo, "upstream.txt"), []byte("upstream\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, repo, "add", ".")
+	gitRun(t, repo, "commit", "-m", "main: upstream change")
+
+	runner.SyncWorktrees(task.ID, "", "waiting")
+
+	updated, err := s.GetTask(ctx, task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Status != "waiting" {
+		t.Fatalf("expected status=waiting after sync, got %q", updated.Status)
+	}
+	if updated.LastTestResult != "pass" {
+		t.Fatalf("expected clean sync to preserve test verdict, got %q", updated.LastTestResult)
 	}
 }
 
@@ -1202,43 +1747,6 @@ func TestMockMaxTokensAutoContinue(t *testing.T) {
 	calls := filterTaskCalls(mock.RunArgsCalls())
 	if len(calls) != 2 {
 		t.Fatalf("expected exactly 2 task RunArgs calls, got %d", len(calls))
-	}
-}
-
-// TestMockResumeEmptyOutputRetriesFreshSession verifies that a resumed session
-// that exits cleanly without output is retried once with a fresh session.
-func TestMockResumeEmptyOutputRetriesFreshSession(t *testing.T) {
-	repo := setupTestRepo(t)
-	mock := &MockSandboxBackend{
-		responses: []ContainerResponse{
-			{Stdout: nil},
-			{Stdout: []byte(`{"result":"done","session_id":"sess-new","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001}`)},
-		},
-	}
-	s, r := setupRunnerWithMockBackend(t, []string{repo}, mock)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "resume empty output", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	r.Run(task.ID, "continue", "sess-old", false)
-
-	calls := filterTaskCalls(mock.RunArgsCalls())
-	if len(calls) != 2 {
-		t.Fatalf("task launches = %d, want 2 (the resume, then a fresh session)", len(calls))
-	}
-	if !slices.Contains(calls[0].Args, "--resume") {
-		t.Errorf("first launch did not resume: %v", calls[0].Args)
-	}
-	if slices.Contains(calls[1].Args, "--resume") {
-		t.Errorf("retry still resumes: %v", calls[1].Args)
-	}
-	if updated, _ := s.GetTask(ctx, task.ID); updated.Status != store.TaskStatusWaiting {
-		t.Errorf("status = %q, want waiting", updated.Status)
 	}
 }
 
@@ -1314,8 +1822,11 @@ func TestMockDeferredPanicRecovery(t *testing.T) {
 // FailureCategoryContainerCrash and the task to transition to failed.
 func TestMockFailureCategoryContainerCrash(t *testing.T) {
 	repo := setupTestRepo(t)
+	// Provide 3 crash responses: 2 consumed by auto-retries, 1 for final failure.
 	mock := &MockSandboxBackend{
 		responses: []ContainerResponse{
+			{Stdout: nil, Stderr: nil, Err: fmt.Errorf("exit status 1")},
+			{Stdout: nil, Stderr: nil, Err: fmt.Errorf("exit status 1")},
 			{Stdout: nil, Stderr: nil, Err: fmt.Errorf("exit status 1")},
 		},
 	}
@@ -1327,14 +1838,17 @@ func TestMockFailureCategoryContainerCrash(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus: %v", err)
+	// Run 3 times: 2 auto-retries then permanent failure.
+	for i := range 3 {
+		if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+			t.Fatalf("run %d: UpdateTaskStatus: %v", i+1, err)
+		}
+		r.Run(task.ID, "do the task", "", false)
 	}
-	r.Run(task.ID, "do the task", "", false)
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Status != store.TaskStatusFailed {
-		t.Fatalf("expected status=failed, got %q", updated.Status)
+		t.Fatalf("expected status=failed after budget exhausted, got %q", updated.Status)
 	}
 	if updated.FailureCategory != store.FailureCategoryContainerCrash {
 		t.Fatalf("expected failure_category=container_crash, got %q", updated.FailureCategory)
@@ -1382,5 +1896,168 @@ func TestMockSessionIDPassedToResume(t *testing.T) {
 	}
 	if !foundResume {
 		t.Fatalf("expected --resume %s in turn-2 args, got: %v", wantSession, args2)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Auto-retry tests
+// ---------------------------------------------------------------------------
+
+func TestAutoRetry_ContainerCrash(t *testing.T) {
+	repo := setupTestRepo(t)
+	cmd := fakeCmdScript(t, "", 0)
+	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
+	ctx := context.Background()
+
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "crash retry test", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for i := range 3 {
+		if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+			t.Fatalf("run %d: UpdateTaskStatus in_progress: %v", i+1, err)
+		}
+		r.Run(task.ID, "do the task", "", false)
+
+		got, err := s.GetTask(ctx, task.ID)
+		if err != nil {
+			t.Fatalf("run %d: GetTask: %v", i+1, err)
+		}
+		if i < 2 {
+			if got.Status != store.TaskStatusBacklog {
+				t.Errorf("run %d: expected backlog after retry, got %s", i+1, got.Status)
+			}
+		} else {
+			if got.Status != store.TaskStatusFailed {
+				t.Errorf("run %d: expected failed after budget exhausted, got %s", i+1, got.Status)
+			}
+			if got.FailureCategory != store.FailureCategoryContainerCrash {
+				t.Errorf("run %d: expected failure_category=container_crash, got %s", i+1, got.FailureCategory)
+			}
+			if got.AutoRetryCount != 2 {
+				t.Errorf("run %d: expected AutoRetryCount=2, got %d", i+1, got.AutoRetryCount)
+			}
+		}
+	}
+}
+
+func TestAutoRetry_BudgetCategoryDoesNotRetry(t *testing.T) {
+	repo := setupTestRepo(t)
+	budgetErrOutput := `{"result":"budget exceeded","session_id":"s1","stop_reason":"end_turn","is_error":true,"total_cost_usd":0.001}`
+	cmd := fakeCmdScript(t, budgetErrOutput, 0)
+	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
+	ctx := context.Background()
+
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "budget exceeded test", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	r.Run(task.ID, "do the task", "", false)
+
+	got, err := s.GetTask(ctx, task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != store.TaskStatusFailed {
+		t.Errorf("expected failed (no retry budget for budget_exceeded), got %s", got.Status)
+	}
+	if got.AutoRetryCount != 0 {
+		t.Errorf("expected AutoRetryCount=0 (no retry attempted), got %d", got.AutoRetryCount)
+	}
+}
+
+func TestAutoRetry_MaxTotalCap(t *testing.T) {
+	repo := setupTestRepo(t)
+	cmd := fakeCmdScript(t, "", 0)
+	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
+	ctx := context.Background()
+
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "total cap test", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for range constants.MaxAutoRetries {
+		if err := s.IncrementAutoRetryCount(ctx, task.ID, store.FailureCategorySyncError); err != nil {
+			t.Fatalf("IncrementAutoRetryCount: %v", err)
+		}
+	}
+
+	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	r.Run(task.ID, "do the task", "", false)
+
+	got, err := s.GetTask(ctx, task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != store.TaskStatusFailed {
+		t.Errorf("expected failed (total cap hit), got %s", got.Status)
+	}
+	if got.AutoRetryCount != constants.MaxAutoRetries {
+		t.Errorf("expected AutoRetryCount=%d (unchanged), got %d", constants.MaxAutoRetries, got.AutoRetryCount)
+	}
+}
+
+// TestParseTestVerdictCustomPatterns verifies that user-supplied regex patterns
+// are evaluated before the built-in heuristics.
+func TestParseTestVerdictCustomPatterns(t *testing.T) {
+	cases := []struct {
+		name       string
+		input      string
+		customPass []string
+		customFail []string
+		expected   string
+	}{
+		{
+			name:       "custom fail pattern matches",
+			input:      "something went BOOM in the pipeline",
+			customFail: []string{"BOOM"},
+			expected:   "fail",
+		},
+		{
+			name:       "custom pass pattern matches",
+			input:      "compilation finished: BUILD OK",
+			customPass: []string{"BUILD OK"},
+			expected:   "pass",
+		},
+		{
+			name:       "custom fail takes precedence over built-in pass heuristic",
+			input:      "ok  github.com/foo/bar\t0.003s\nCUSTOM_FAIL_MARKER",
+			customFail: []string{"CUSTOM_FAIL_MARKER"},
+			expected:   "fail",
+		},
+		{
+			name:       "invalid custom regex is silently skipped, falls through to built-in",
+			input:      "ok  github.com/foo/bar\t0.003s",
+			customFail: []string{"[invalid"},
+			expected:   "pass", // built-in goTestOKPattern fires
+		},
+		{
+			name:     "empty custom slices reproduce existing behavior",
+			input:    "5 passing (23ms)",
+			expected: "pass",
+		},
+		{
+			name:     "empty custom slices, no match",
+			input:    "no verdict here",
+			expected: "",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := parseTestVerdict(tc.input, tc.customPass, tc.customFail)
+			if got != tc.expected {
+				t.Errorf("parseTestVerdict(%q, pass=%v, fail=%v) = %q, want %q",
+					tc.input, tc.customPass, tc.customFail, got, tc.expected)
+			}
+		})
 	}
 }

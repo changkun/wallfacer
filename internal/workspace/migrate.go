@@ -1,10 +1,7 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package workspace
 
 import (
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
@@ -15,7 +12,6 @@ import (
 
 	"latere.ai/x/pkg/atomicfile"
 
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/prompts"
 )
 
@@ -162,7 +158,7 @@ func recoverFolders(dir string) []string {
 		var t struct {
 			WorktreePaths map[string]string `json:"worktree_paths"`
 		}
-		if json.Unmarshal(raw, &t, jsonopt.Read) != nil {
+		if json.Unmarshal(raw, &t) != nil {
 			continue
 		}
 		for src := range t.WorktreePaths {

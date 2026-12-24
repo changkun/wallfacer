@@ -1,11 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
 	"bytes"
-	"encoding/json/v2"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -20,7 +17,6 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -46,7 +42,7 @@ func (h *Handler) SpecTransition(w http.ResponseWriter, r *http.Request) {
 	var probe struct {
 		Action string `json:"action"`
 	}
-	if err := json.Unmarshal(raw, &probe, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(raw, &probe); err != nil {
 		http.Error(w, "invalid JSON: "+err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -98,9 +94,10 @@ type dispatchError struct {
 
 // resolvedSpec holds a parsed spec along with its absolute filesystem path.
 type resolvedSpec struct {
-	spec    *spec.Spec
-	absPath string
-	relPath string // original path from request (e.g. "specs/local/foo.md")
+	spec     *spec.Spec
+	absPath  string
+	relPath  string   // original path from request (e.g. "specs/local/foo.md")
+	taskDeps []string // resolved task dependency UUIDs
 }
 
 // promoteTarget is a non-leaf spec marked validated as part of folder dispatch.
@@ -194,6 +191,9 @@ func (h *Handler) expandDispatchPaths(workspaces []string, paths []string) dispa
 // YAML frontmatter. Both task creation and frontmatter update succeed or
 // both are rolled back.
 func (h *Handler) DispatchSpecs(w http.ResponseWriter, r *http.Request) {
+	if !h.requireVisibleWorkspace(w, r) {
+		return
+	}
 	req, ok := httpjson.DecodeBody[dispatchRequest](w, r)
 	if !ok {
 		return
@@ -225,6 +225,12 @@ func (h *Handler) DispatchSpecs(w http.ResponseWriter, r *http.Request) {
 	// Phase 1: Resolve and validate all specs.
 	resolved := make([]resolvedSpec, 0, len(exp.leafPaths))
 	errs := exp.errs
+
+	// Track which paths are in this batch for intra-batch dependency resolution.
+	batchPaths := make(map[string]int) // relPath → index in resolved
+	for _, p := range exp.leafPaths {
+		batchPaths[p] = -1 // placeholder, updated after validation
+	}
 
 	for _, relPath := range exp.leafPaths {
 		absPath := findSpecFile(workspaces, relPath)
@@ -265,6 +271,7 @@ func (h *Handler) DispatchSpecs(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
+		batchPaths[relPath] = len(resolved)
 		resolved = append(resolved, resolvedSpec{
 			spec:    s,
 			absPath: absPath,
@@ -296,8 +303,47 @@ func (h *Handler) DispatchSpecs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Phase 2: Create tasks. A spec's depends_on stays in the spec tree; the
-	// created task carries no link to the tasks of the specs it depends on.
+	// Phase 2: Resolve dependencies.
+	// For each spec's depends_on, check if the dependency is in this batch
+	// (use pre-assigned UUID) or already dispatched (use existing task ID).
+	preAssignedIDs := make([]uuid.UUID, len(resolved))
+	for i := range resolved {
+		preAssignedIDs[i] = uuid.New()
+	}
+
+	for i, rs := range resolved {
+		var deps []string
+		for _, depPath := range rs.spec.DependsOn {
+			// Check if dependency is in the current batch.
+			if idx, ok := batchPaths[depPath]; ok && idx >= 0 {
+				deps = append(deps, preAssignedIDs[idx].String())
+				continue
+			}
+			// Check if dependency spec is already dispatched.
+			depAbsPath := findSpecFile(workspaces, depPath)
+			if depAbsPath == "" {
+				continue // dependency not found, skip
+			}
+			depSpec, err := spec.ParseFile(depAbsPath)
+			if err != nil {
+				continue
+			}
+			// Archived dependencies are considered already satisfied — they
+			// contribute no blocker edge to the resulting board task.
+			if depSpec.Status == spec.StatusArchived {
+				continue
+			}
+			if depSpec.DispatchedTaskID != nil {
+				deps = append(deps, *depSpec.DispatchedTaskID)
+			}
+			// If dependency exists but isn't dispatched, no blocker is added.
+		}
+		resolved[i].taskDeps = deps
+	}
+
+	// Phase 3: Create tasks.
+	// Simple sequential creation (topological sort is not strictly needed since
+	// dependencies are resolved by pre-assigned UUIDs, not creation order).
 	createdTaskIDs := make([]uuid.UUID, len(resolved))
 	for i, rs := range resolved {
 		tags := []string{"spec-dispatched"}
@@ -306,10 +352,12 @@ func (h *Handler) DispatchSpecs(w http.ResponseWriter, r *http.Request) {
 		}
 
 		task, err := s.CreateTaskWithOptions(r.Context(), store.TaskCreateOptions{
+			ID:             preAssignedIDs[i],
 			Prompt:         rs.spec.Body,
 			Timeout:        60,
 			Tags:           tags,
 			SpecSourcePath: rs.relPath,
+			DependsOn:      rs.taskDeps,
 		})
 		if err != nil {
 			// Rollback: delete any tasks created so far.
@@ -324,9 +372,10 @@ func (h *Handler) DispatchSpecs(w http.ResponseWriter, r *http.Request) {
 
 		h.insertEventOrLog(r.Context(), task.ID, store.EventTypeStateChange,
 			store.NewStateChangeData("", store.TaskStatusBacklog, store.TriggerUser, nil))
+		h.runner.GenerateTitleBackground(task.ID, task.Prompt)
 	}
 
-	// Phase 3: Write dispatched_task_id back to spec files.
+	// Phase 4: Write dispatched_task_id back to spec files.
 	for i, rs := range resolved {
 		taskIDStr := createdTaskIDs[i].String()
 		err := spec.UpdateFrontmatter(rs.absPath, map[string]any{
@@ -350,7 +399,7 @@ func (h *Handler) DispatchSpecs(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Phase 3b: Promote drafted non-leaf ancestors in dispatched subtrees to
+	// Phase 4b: Promote drafted non-leaf ancestors in dispatched subtrees to
 	// validated. Best-effort — the leaves are already dispatched; a failed
 	// promotion is cosmetic and logged, not fatal.
 	for _, pt := range exp.promote {
@@ -366,7 +415,7 @@ func (h *Handler) DispatchSpecs(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Phase 4: If run is true, transition tasks to in_progress.
+	// Phase 5: If run is true, transition tasks to in_progress.
 	if req.Run {
 		for i := range resolved {
 			if err := s.UpdateTaskStatus(r.Context(), createdTaskIDs[i], store.TaskStatusInProgress); err != nil {
@@ -411,6 +460,9 @@ type undispatchResult struct {
 // UndispatchSpecs cancels the board tasks linked to dispatched specs and
 // clears each spec's dispatched_task_id, returning the spec to validated status.
 func (h *Handler) UndispatchSpecs(w http.ResponseWriter, r *http.Request) {
+	if !h.requireVisibleWorkspace(w, r) {
+		return
+	}
 	req, ok := httpjson.DecodeBody[undispatchRequest](w, r)
 	if !ok {
 		return

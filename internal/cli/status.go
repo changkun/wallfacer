@@ -1,12 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package cli
 
 import (
 	"cmp"
-	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -15,9 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"latere.ai/x/pkg/otel"
 	"latere.ai/x/pkg/sanitize"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // taskUsage mirrors the JSON shape of store.TaskUsage (cost field only).
@@ -103,25 +98,20 @@ func truncate(s string, n int) string {
 // apiGet issues GET addr+path with the server API key as Bearer when one is
 // known. A local instance always has a key (generated at startup when none is
 // configured), so an unauthenticated GET would 401.
-func apiGet(ctx context.Context, addr, path, key string) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, addr+path, nil)
+func apiGet(addr, path, key string) (*http.Response, error) {
+	req, err := http.NewRequest(http.MethodGet, addr+path, nil)
 	if err != nil {
 		return nil, err
 	}
 	if key != "" {
 		req.Header.Set("Authorization", "Bearer "+key)
 	}
-	return statusClient.Do(req)
+	return otel.HTTPClient().Do(req)
 }
 
-// statusClient carries the status command's requests to the local server.
-// Wallfacer exports no traces, so the default transport is set explicitly
-// rather than a tracing one.
-var statusClient = &http.Client{Transport: http.DefaultTransport}
-
 // fetchTasks calls GET /api/tasks and returns the decoded slice.
-func fetchTasks(ctx context.Context, addr, key string) ([]taskSummary, error) {
-	resp, err := apiGet(ctx, addr, "/api/tasks?include_archived=false", key)
+func fetchTasks(addr, key string) ([]taskSummary, error) {
+	resp, err := apiGet(addr, "/api/tasks?include_archived=false", key)
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +123,7 @@ func fetchTasks(ctx context.Context, addr, key string) ([]taskSummary, error) {
 		return nil, err
 	}
 	var tasks []taskSummary
-	if err := json.Unmarshal(body, &tasks, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(body, &tasks); err != nil {
 		return nil, err
 	}
 	return tasks, nil
@@ -197,11 +187,9 @@ func RunStatus(configDir string, args []string) {
 
 	serverAddr := strings.TrimRight(*addr, "/")
 	apiKey := readServerAPIKey(configDir)
-	// The command's own root: Ctrl-C ends the process, so nothing cancels it.
-	ctx := context.Background()
 
 	if *jsonOut {
-		resp, err := apiGet(ctx, serverAddr, "/api/tasks?include_archived=false", apiKey)
+		resp, err := apiGet(serverAddr, "/api/tasks?include_archived=false", apiKey)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "wallfacer: server not reachable at %s\n", serverAddr)
 			os.Exit(1)
@@ -218,7 +206,7 @@ func RunStatus(configDir string, args []string) {
 	}
 
 	render := func() bool {
-		tasks, err := fetchTasks(ctx, serverAddr, apiKey)
+		tasks, err := fetchTasks(serverAddr, apiKey)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "wallfacer: server not reachable at %s\n", serverAddr)
 			return false

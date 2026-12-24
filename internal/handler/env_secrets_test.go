@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
@@ -48,18 +45,16 @@ func TestEnvKeyringSettingsAndTestIsolation(t *testing.T) {
 	if err != nil || cfg.APIKey != "provider-secret-value" {
 		t.Fatal("test modified saved credentials")
 	}
-	putToken := httptest.NewRecorder()
-	h.UpdateEnvConfig(putToken, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"oauth_token":"oauth-secret"}`)))
-	if putToken.Code != 204 {
-		t.Fatalf("save token: %d %s", putToken.Code, putToken.Body.String())
+	if err := newOAuthTokenWriter(path)("CLAUDE_CODE_OAUTH_TOKEN", "oauth-secret"); err != nil {
+		t.Fatal(err)
 	}
 	cfg, err = envconfig.Parse(path)
 	if err != nil || cfg.OAuthToken != "oauth-secret" || cfg.APIKey != "provider-secret-value" {
-		t.Fatal("saving the OAuth token did not preserve provider storage")
+		t.Fatal("OAuth did not preserve provider storage")
 	}
 	raw, _ = os.ReadFile(path)
 	if strings.Contains(string(raw), "oauth-secret") {
-		t.Fatal("saving the OAuth token wrote plaintext")
+		t.Fatal("OAuth wrote plaintext")
 	}
 	keyring.MockInitWithError(errors.New("locked"))
 	failed := httptest.NewRecorder()

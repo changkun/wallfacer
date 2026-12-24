@@ -1,11 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -26,7 +23,6 @@ import (
 	"latere.ai/x/pkg/statemachine"
 
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
@@ -36,8 +32,8 @@ import (
 // single TreeResponse and attaches the roadmap index (specs/README.md
 // from the first workspace that has one). Shared by GetSpecTree and
 // the SSE SpecTreeStream so both surfaces emit the same shape.
-func (h *Handler) collectSpecTree() spec.TreeResponse {
-	workspaces := h.currentWorkspaces()
+func (h *Handler) collectSpecTree(ctx context.Context) spec.TreeResponse {
+	workspaces := h.visibleWorkspaces(ctx)
 
 	var allNodes []spec.NodeResponse
 	allProgress := make(map[string]spec.Progress)
@@ -74,7 +70,7 @@ type specGroup struct {
 	Label     string                   `json:"label"`     // display label (folder basename)
 	Nodes     []spec.NodeResponse      `json:"nodes"`
 	Progress  map[string]spec.Progress `json:"progress"`
-	Index     *spec.Index              `json:"index,omitzero"`
+	Index     *spec.Index              `json:"index,omitempty"`
 }
 
 // groupedTreeResponse is the spec-navigation payload: one group per workspace
@@ -87,8 +83,8 @@ type groupedTreeResponse struct {
 // folder so the navigation can show each folder's specs separately. A folder is
 // included when it has either spec nodes or a roadmap README. Shared by
 // GetSpecTree and SpecTreeStream.
-func (h *Handler) collectGroupedSpecTree() groupedTreeResponse {
-	workspaces := h.currentWorkspaces()
+func (h *Handler) collectGroupedSpecTree(ctx context.Context) groupedTreeResponse {
+	workspaces := h.visibleWorkspaces(ctx)
 	groups := make([]specGroup, 0, len(workspaces))
 	for _, ws := range workspaces {
 		tree, err := spec.BuildTree(filepath.Join(ws, "specs"))
@@ -124,18 +120,18 @@ type specTreeResponse struct {
 }
 
 // specTree assembles the combined flat + grouped payload.
-func (h *Handler) specTree() specTreeResponse {
+func (h *Handler) specTree(ctx context.Context) specTreeResponse {
 	return specTreeResponse{
-		TreeResponse: h.collectSpecTree(),
-		Groups:       h.collectGroupedSpecTree().Groups,
+		TreeResponse: h.collectSpecTree(ctx),
+		Groups:       h.collectGroupedSpecTree(ctx).Groups,
 	}
 }
 
 // GetSpecTree returns the spec tree both merged (flat Nodes/Progress/Index) and
 // grouped per workspace folder (Groups), so the navigation can show specs from
 // different folders separately while older consumers keep working.
-func (h *Handler) GetSpecTree(w http.ResponseWriter, _ *http.Request) {
-	httpjson.Write(w, http.StatusOK, h.specTree())
+func (h *Handler) GetSpecTree(w http.ResponseWriter, r *http.Request) {
+	httpjson.Write(w, http.StatusOK, h.specTree(r.Context()))
 }
 
 // SpecTreeStream sends SSE notifications when the spec tree changes.
@@ -150,10 +146,10 @@ func (h *Handler) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	collectTree := h.specTree
+	collectTree := func() specTreeResponse { return h.specTree(r.Context()) }
 
 	send := func(tree specTreeResponse) ([]byte, bool) {
-		data, err := json.Marshal(tree, jsonopt.Write)
+		data, err := json.Marshal(tree)
 		if err != nil {
 			return nil, false
 		}
@@ -183,7 +179,7 @@ func (h *Handler) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-ticker.C:
-			nextData, err := json.Marshal(collectTree(), jsonopt.Write)
+			nextData, err := json.Marshal(collectTree())
 			if err != nil {
 				continue
 			}
@@ -264,6 +260,9 @@ func findWorkspaceRoot(workspaces []string, absPath string) string {
 // descendants so the subtree moves as a unit. All status changes land in a
 // single commit; unarchive reverses the cascade by reverting that commit.
 func (h *Handler) ArchiveSpec(w http.ResponseWriter, r *http.Request) {
+	if !h.requireVisibleWorkspace(w, r) {
+		return
+	}
 	req, ok := httpjson.DecodeBody[specTransitionRequest](w, r)
 	if !ok {
 		return
@@ -369,6 +368,9 @@ func (h *Handler) ArchiveSpec(w http.ResponseWriter, r *http.Request) {
 // back to a single-spec `archived → drafted` transition when no matching archive
 // commit can be found (spec was archived by hand, outside the UI).
 func (h *Handler) UnarchiveSpec(w http.ResponseWriter, r *http.Request) {
+	if !h.requireVisibleWorkspace(w, r) {
+		return
+	}
 	req, ok := httpjson.DecodeBody[specTransitionRequest](w, r)
 	if !ok {
 		return
@@ -455,6 +457,9 @@ func (h *Handler) UnarchiveSpec(w http.ResponseWriter, r *http.Request) {
 // is an intent signal, not a process. The state machine rejects every source
 // status but drafted and stale (complete/archived/vague → 422).
 func (h *Handler) ValidateSpecTransition(w http.ResponseWriter, r *http.Request) {
+	if !h.requireVisibleWorkspace(w, r) {
+		return
+	}
 	req, ok := httpjson.DecodeBody[specTransitionRequest](w, r)
 	if !ok {
 		return
@@ -509,6 +514,9 @@ func (h *Handler) ValidateSpecTransition(w http.ResponseWriter, r *http.Request)
 // testing → complete, clears the testing markers, and records the override in
 // the Outcome section so history shows the skipped check.
 func (h *Handler) ForceCompleteSpec(w http.ResponseWriter, r *http.Request) {
+	if !h.requireVisibleWorkspace(w, r) {
+		return
+	}
 	req, ok := httpjson.DecodeBody[specTransitionRequest](w, r)
 	if !ok {
 		return
@@ -568,6 +576,9 @@ func (h *Handler) ForceCompleteSpec(w http.ResponseWriter, r *http.Request) {
 // stale (e.g. complete → stale) so the explorer surfaces it for re-refinement.
 // The state machine rejects illegal sources (vague, archived) with 422.
 func (h *Handler) MarkStaleTransition(w http.ResponseWriter, r *http.Request) {
+	if !h.requireVisibleWorkspace(w, r) {
+		return
+	}
 	req, ok := httpjson.DecodeBody[specTransitionRequest](w, r)
 	if !ok {
 		return
@@ -621,6 +632,9 @@ func (h *Handler) MarkStaleTransition(w http.ResponseWriter, r *http.Request) {
 // for rework" action. The state machine allows stale → drafted; all other
 // source statuses are rejected with 422.
 func (h *Handler) UnstaleSpec(w http.ResponseWriter, r *http.Request) {
+	if !h.requireVisibleWorkspace(w, r) {
+		return
+	}
 	req, ok := httpjson.DecodeBody[specTransitionRequest](w, r)
 	if !ok {
 		return
@@ -674,6 +688,9 @@ func (h *Handler) UnstaleSpec(w http.ResponseWriter, r *http.Request) {
 // status — the "I looked, it's fine" action for a stale candidate. The next
 // scan ignores commits older than the new timestamp.
 func (h *Handler) DismissStaleCandidate(w http.ResponseWriter, r *http.Request) {
+	if !h.requireVisibleWorkspace(w, r) {
+		return
+	}
 	req, ok := httpjson.DecodeBody[specTransitionRequest](w, r)
 	if !ok {
 		return
@@ -723,6 +740,9 @@ func (h *Handler) DismissStaleCandidate(w http.ResponseWriter, r *http.Request) 
 // change is committed like other spec mutations. Rejects files that already
 // carry frontmatter (nothing to migrate).
 func (h *Handler) MigrateSpec(w http.ResponseWriter, r *http.Request) {
+	if !h.requireVisibleWorkspace(w, r) {
+		return
+	}
 	req, ok := httpjson.DecodeBody[specTransitionRequest](w, r)
 	if !ok {
 		return
@@ -814,7 +834,6 @@ func collectArchiveTargets(primaryAbs, primaryRel string) ([]archiveTarget, erro
 	companion := strings.TrimSuffix(primaryAbs, ".md")
 	info, err := os.Stat(companion)
 	if err != nil || !info.IsDir() {
-		//nolint:nilerr // no companion directory: the primary spec is the only target
 		return targets, nil
 	}
 

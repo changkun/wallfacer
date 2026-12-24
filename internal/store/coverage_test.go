@@ -1,13 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package store
 
 import (
 	"context"
-	"encoding/json/jsontext"
-	"encoding/json/v2"
-	"errors"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,7 +14,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func TestParseFailureCategory_KnownValues(t *testing.T) {
@@ -30,6 +24,7 @@ func TestParseFailureCategory_KnownValues(t *testing.T) {
 		FailureCategoryContainerCrash,
 		FailureCategoryAgentError,
 		FailureCategorySyncError,
+		FailureCategoryModelCredential,
 		FailureCategoryUnknown,
 	}
 	for _, cat := range known {
@@ -77,6 +72,20 @@ func TestNewStateChangeData_Basic(t *testing.T) {
 	}
 	if data["trigger"] != "user" {
 		t.Errorf("trigger = %q, want user", data["trigger"])
+	}
+}
+
+func TestNewStateChangeData_WithExtra(t *testing.T) {
+	extra := map[string]string{"reason": "manual", "note": "test"}
+	data := NewStateChangeData(TaskStatusFailed, TaskStatusBacklog, TriggerAutoRetry, extra)
+	if data["from"] != "failed" {
+		t.Errorf("from = %q, want failed", data["from"])
+	}
+	if data["reason"] != "manual" {
+		t.Errorf("reason = %q, want manual", data["reason"])
+	}
+	if data["note"] != "test" {
+		t.Errorf("note = %q, want test", data["note"])
 	}
 }
 
@@ -370,6 +379,57 @@ func TestUpdateTaskModelOverride_UnknownID(t *testing.T) {
 	}
 }
 
+func TestUpdateTaskCustomPatterns_SetAndClear(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "pattern task", Timeout: 5})
+
+	pass := []string{"PASS", "OK"}
+	fail := []string{"FAIL", "ERROR"}
+	if err := s.UpdateTaskCustomPatterns(bg(), task.ID, pass, fail); err != nil {
+		t.Fatalf("UpdateTaskCustomPatterns set: %v", err)
+	}
+	got, _ := s.GetTask(bg(), task.ID)
+	if len(got.CustomPassPatterns) != 2 || got.CustomPassPatterns[0] != "PASS" {
+		t.Errorf("CustomPassPatterns = %v, want [PASS OK]", got.CustomPassPatterns)
+	}
+	if len(got.CustomFailPatterns) != 2 || got.CustomFailPatterns[0] != "FAIL" {
+		t.Errorf("CustomFailPatterns = %v, want [FAIL ERROR]", got.CustomFailPatterns)
+	}
+
+	if err := s.UpdateTaskCustomPatterns(bg(), task.ID, nil, nil); err != nil {
+		t.Fatalf("UpdateTaskCustomPatterns clear: %v", err)
+	}
+	got, _ = s.GetTask(bg(), task.ID)
+	if got.CustomPassPatterns != nil {
+		t.Errorf("CustomPassPatterns should be nil after clearing, got %v", got.CustomPassPatterns)
+	}
+	if got.CustomFailPatterns != nil {
+		t.Errorf("CustomFailPatterns should be nil after clearing, got %v", got.CustomFailPatterns)
+	}
+}
+
+func TestUpdateTaskCustomPatterns_EmptySliceClearsField(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "pattern task", Timeout: 5})
+
+	s.UpdateTaskCustomPatterns(bg(), task.ID, []string{"PASS"}, []string{"FAIL"}) //nolint:errcheck
+
+	if err := s.UpdateTaskCustomPatterns(bg(), task.ID, []string{}, []string{}); err != nil {
+		t.Fatalf("UpdateTaskCustomPatterns empty: %v", err)
+	}
+	got, _ := s.GetTask(bg(), task.ID)
+	if got.CustomPassPatterns != nil {
+		t.Errorf("CustomPassPatterns should be nil when empty slice provided, got %v", got.CustomPassPatterns)
+	}
+}
+
+func TestUpdateTaskCustomPatterns_UnknownID(t *testing.T) {
+	s := newTestStore(t)
+	if err := s.UpdateTaskCustomPatterns(bg(), uuid.New(), nil, nil); err == nil {
+		t.Error("expected error for unknown task ID")
+	}
+}
+
 func TestArchiveAllDone_ArchivesDoneAndCancelled(t *testing.T) {
 	s := newTestStore(t)
 
@@ -416,6 +476,170 @@ func TestArchiveAllDone_SkipsAlreadyArchived(t *testing.T) {
 	}
 	if len(archived) != 0 {
 		t.Errorf("expected 0 newly archived, got %d", len(archived))
+	}
+}
+
+func TestUpdateTaskPendingTestFeedback_SetAndClear(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "feedback task", Timeout: 5})
+
+	if err := s.UpdateTaskPendingTestFeedback(bg(), task.ID, "tests failed: assert eq"); err != nil {
+		t.Fatalf("UpdateTaskPendingTestFeedback set: %v", err)
+	}
+	got, _ := s.GetTask(bg(), task.ID)
+	if got.PendingTestFeedback != "tests failed: assert eq" {
+		t.Errorf("PendingTestFeedback = %q, want tests failed: assert eq", got.PendingTestFeedback)
+	}
+
+	if err := s.UpdateTaskPendingTestFeedback(bg(), task.ID, ""); err != nil {
+		t.Fatalf("UpdateTaskPendingTestFeedback clear: %v", err)
+	}
+	got, _ = s.GetTask(bg(), task.ID)
+	if got.PendingTestFeedback != "" {
+		t.Errorf("PendingTestFeedback should be empty after clear, got %q", got.PendingTestFeedback)
+	}
+}
+
+func TestUpdateTaskPendingTestFeedback_UnknownID(t *testing.T) {
+	s := newTestStore(t)
+	if err := s.UpdateTaskPendingTestFeedback(bg(), uuid.New(), "msg"); err == nil {
+		t.Error("expected error for unknown task ID")
+	}
+}
+
+func TestIncrementAutoRetryCount_BasicIncrement(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "retry task", Timeout: 5})
+
+	if err := s.IncrementAutoRetryCount(bg(), task.ID, FailureCategoryTimeout); err != nil {
+		t.Fatalf("IncrementAutoRetryCount: %v", err)
+	}
+	got, _ := s.GetTask(bg(), task.ID)
+	if got.AutoRetryCount != 1 {
+		t.Errorf("AutoRetryCount = %d, want 1", got.AutoRetryCount)
+	}
+}
+
+func TestIncrementAutoRetryCount_DecrementsBudget(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "retry task", Timeout: 5})
+
+	s.mu.Lock()
+	s.tasks[task.ID].AutoRetryBudget = map[FailureCategory]int{
+		FailureCategoryTimeout: 3,
+	}
+	s.mu.Unlock()
+
+	if err := s.IncrementAutoRetryCount(bg(), task.ID, FailureCategoryTimeout); err != nil {
+		t.Fatalf("IncrementAutoRetryCount: %v", err)
+	}
+
+	got, _ := s.GetTask(bg(), task.ID)
+	if got.AutoRetryCount != 1 {
+		t.Errorf("AutoRetryCount = %d, want 1", got.AutoRetryCount)
+	}
+	if got.AutoRetryBudget[FailureCategoryTimeout] != 2 {
+		t.Errorf("AutoRetryBudget[timeout] = %d, want 2", got.AutoRetryBudget[FailureCategoryTimeout])
+	}
+}
+
+func TestIncrementAutoRetryCount_BudgetFloorAtZero(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "retry task", Timeout: 5})
+
+	s.mu.Lock()
+	s.tasks[task.ID].AutoRetryBudget = map[FailureCategory]int{
+		FailureCategoryTimeout: 0,
+	}
+	s.mu.Unlock()
+
+	if err := s.IncrementAutoRetryCount(bg(), task.ID, FailureCategoryTimeout); err != nil {
+		t.Fatalf("IncrementAutoRetryCount: %v", err)
+	}
+
+	got, _ := s.GetTask(bg(), task.ID)
+	if got.AutoRetryBudget[FailureCategoryTimeout] != 0 {
+		t.Errorf("AutoRetryBudget[timeout] = %d, want 0", got.AutoRetryBudget[FailureCategoryTimeout])
+	}
+}
+
+func TestIncrementAutoRetryCount_InitializesNilBudget(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "retry task", Timeout: 5})
+
+	if err := s.IncrementAutoRetryCount(bg(), task.ID, FailureCategoryAgentError); err != nil {
+		t.Fatalf("IncrementAutoRetryCount: %v", err)
+	}
+
+	got, _ := s.GetTask(bg(), task.ID)
+	if got.AutoRetryBudget == nil {
+		t.Error("expected AutoRetryBudget to be initialized")
+	}
+}
+
+func TestIncrementAutoRetryCount_UnknownID(t *testing.T) {
+	s := newTestStore(t)
+	if err := s.IncrementAutoRetryCount(bg(), uuid.New(), FailureCategoryTimeout); err == nil {
+		t.Error("expected error for unknown task ID")
+	}
+}
+
+// --- IsAutoRetryEligible ---
+
+func TestIsAutoRetryEligible_Eligible(t *testing.T) {
+	task := Task{
+		AutoRetryBudget: map[FailureCategory]int{FailureCategoryTimeout: 2},
+		AutoRetryCount:  0,
+	}
+	if !IsAutoRetryEligible(task, FailureCategoryTimeout) {
+		t.Error("expected eligible with budget>0 and count<max")
+	}
+}
+
+func TestIsAutoRetryEligible_BudgetZero(t *testing.T) {
+	task := Task{
+		AutoRetryBudget: map[FailureCategory]int{FailureCategoryTimeout: 0},
+		AutoRetryCount:  0,
+	}
+	if IsAutoRetryEligible(task, FailureCategoryTimeout) {
+		t.Error("expected ineligible with zero budget")
+	}
+}
+
+func TestIsAutoRetryEligible_BudgetMissing(t *testing.T) {
+	task := Task{
+		AutoRetryBudget: map[FailureCategory]int{},
+		AutoRetryCount:  0,
+	}
+	if IsAutoRetryEligible(task, FailureCategoryTimeout) {
+		t.Error("expected ineligible with missing category in budget")
+	}
+}
+
+func TestIsAutoRetryEligible_NilBudget(t *testing.T) {
+	task := Task{AutoRetryCount: 0}
+	if IsAutoRetryEligible(task, FailureCategoryTimeout) {
+		t.Error("expected ineligible with nil budget")
+	}
+}
+
+func TestIsAutoRetryEligible_CountAtMax(t *testing.T) {
+	task := Task{
+		AutoRetryBudget: map[FailureCategory]int{FailureCategoryTimeout: 5},
+		AutoRetryCount:  constants.MaxAutoRetries,
+	}
+	if IsAutoRetryEligible(task, FailureCategoryTimeout) {
+		t.Error("expected ineligible when count has reached max")
+	}
+}
+
+func TestIsAutoRetryEligible_CountAboveMax(t *testing.T) {
+	task := Task{
+		AutoRetryBudget: map[FailureCategory]int{FailureCategoryTimeout: 5},
+		AutoRetryCount:  constants.MaxAutoRetries + 1,
+	}
+	if IsAutoRetryEligible(task, FailureCategoryTimeout) {
+		t.Error("expected ineligible when count exceeds max")
 	}
 }
 
@@ -485,10 +709,11 @@ func TestStore_ListBlobs_NoDir(t *testing.T) {
 func TestCreateTask_DeprecatedWrapper(t *testing.T) {
 	s := newTestStore(t)
 	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
-		Prompt:  "test prompt",
-		Timeout: 10,
-		Kind:    TaskKindTask,
-		Tags:    []string{"tag1"},
+		Prompt:         "test prompt",
+		Timeout:        10,
+		MountWorktrees: true,
+		Kind:           TaskKindTask,
+		Tags:           []string{"tag1"},
 	})
 	if err != nil {
 		t.Fatalf("CreateTaskWithOptions: %v", err)
@@ -498,6 +723,9 @@ func TestCreateTask_DeprecatedWrapper(t *testing.T) {
 	}
 	if task.Timeout != 10 {
 		t.Errorf("Timeout = %d, want 10", task.Timeout)
+	}
+	if !task.MountWorktrees {
+		t.Error("expected MountWorktrees=true")
 	}
 	if len(task.Tags) != 1 || task.Tags[0] != "tag1" {
 		t.Errorf("Tags = %v, want [tag1]", task.Tags)
@@ -524,10 +752,143 @@ func TestCancelTask_MovesToCancelled(t *testing.T) {
 	}
 }
 
+func TestCancelTask_RemovesOrphanedDependents(t *testing.T) {
+	s := newTestStore(t)
+	parent, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "parent", Timeout: 5})
+	child, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
+		Prompt:    "child",
+		Timeout:   5,
+		DependsOn: []string{parent.ID.String()},
+	})
+
+	if err := s.CancelTask(bg(), parent.ID); err != nil {
+		t.Fatalf("CancelTask: %v", err)
+	}
+
+	got, _ := s.GetTask(bg(), child.ID)
+	if len(got.DependsOn) != 0 {
+		t.Errorf("child DependsOn = %v, want empty after parent cancelled", got.DependsOn)
+	}
+}
+
 func TestCancelTask_UnknownID(t *testing.T) {
 	s := newTestStore(t)
 	if err := s.CancelTask(bg(), uuid.New()); err == nil {
 		t.Error("expected error for unknown task ID")
+	}
+}
+
+// --- IncrementTestFailCount / ResetTestFailCount ---
+
+func TestIncrementTestFailCount(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test fail", Timeout: 5})
+
+	if err := s.IncrementTestFailCount(bg(), task.ID); err != nil {
+		t.Fatalf("IncrementTestFailCount: %v", err)
+	}
+	got, _ := s.GetTask(bg(), task.ID)
+	if got.TestFailCount != 1 {
+		t.Errorf("TestFailCount = %d, want 1", got.TestFailCount)
+	}
+
+	if err := s.IncrementTestFailCount(bg(), task.ID); err != nil {
+		t.Fatalf("IncrementTestFailCount: %v", err)
+	}
+	got, _ = s.GetTask(bg(), task.ID)
+	if got.TestFailCount != 2 {
+		t.Errorf("TestFailCount = %d, want 2", got.TestFailCount)
+	}
+}
+
+func TestIncrementTestFailCount_UnknownID(t *testing.T) {
+	s := newTestStore(t)
+	if err := s.IncrementTestFailCount(bg(), uuid.New()); err == nil {
+		t.Error("expected error for unknown task ID")
+	}
+}
+
+func TestResetTestFailCount(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test fail", Timeout: 5})
+
+	s.IncrementTestFailCount(bg(), task.ID) //nolint:errcheck
+	s.IncrementTestFailCount(bg(), task.ID) //nolint:errcheck
+
+	if err := s.ResetTestFailCount(bg(), task.ID); err != nil {
+		t.Fatalf("ResetTestFailCount: %v", err)
+	}
+	got, _ := s.GetTask(bg(), task.ID)
+	if got.TestFailCount != 0 {
+		t.Errorf("TestFailCount = %d, want 0", got.TestFailCount)
+	}
+}
+
+func TestResetTestFailCount_UnknownID(t *testing.T) {
+	s := newTestStore(t)
+	if err := s.ResetTestFailCount(bg(), uuid.New()); err == nil {
+		t.Error("expected error for unknown task ID")
+	}
+}
+
+// --- RecordFetchFailure / ClearFetchFailure ---
+
+func TestRecordFetchFailure(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "fetch fail", Timeout: 5})
+
+	if err := s.RecordFetchFailure(bg(), task.ID, "connection refused"); err != nil {
+		t.Fatalf("RecordFetchFailure: %v", err)
+	}
+	got, _ := s.GetTask(bg(), task.ID)
+	if got.LastFetchError != "connection refused" {
+		t.Errorf("LastFetchError = %q, want %q", got.LastFetchError, "connection refused")
+	}
+	if got.LastFetchErrorAt == nil {
+		t.Error("LastFetchErrorAt should be set")
+	}
+}
+
+func TestRecordFetchFailure_UnknownID(t *testing.T) {
+	s := newTestStore(t)
+	if err := s.RecordFetchFailure(bg(), uuid.New(), "err"); err == nil {
+		t.Error("expected error for unknown task ID")
+	}
+}
+
+func TestClearFetchFailure(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "fetch fail", Timeout: 5})
+
+	s.RecordFetchFailure(bg(), task.ID, "error") //nolint:errcheck
+
+	if err := s.ClearFetchFailure(bg(), task.ID); err != nil {
+		t.Fatalf("ClearFetchFailure: %v", err)
+	}
+	got, _ := s.GetTask(bg(), task.ID)
+	if got.LastFetchError != "" {
+		t.Errorf("LastFetchError = %q, want empty", got.LastFetchError)
+	}
+	if got.LastFetchErrorAt != nil {
+		t.Error("LastFetchErrorAt should be nil after clear")
+	}
+}
+
+func TestClearFetchFailure_NoopWhenNoFailure(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "no fail", Timeout: 5})
+
+	// Should be a no-op (fast path, no write).
+	if err := s.ClearFetchFailure(bg(), task.ID); err != nil {
+		t.Fatalf("ClearFetchFailure: %v", err)
+	}
+}
+
+func TestClearFetchFailure_UnknownID(t *testing.T) {
+	s := newTestStore(t)
+	// Unknown ID with no task in s.tasks → early return (no error, no write).
+	if err := s.ClearFetchFailure(bg(), uuid.New()); err != nil {
+		t.Fatalf("ClearFetchFailure for unknown ID should silently return nil, got: %v", err)
 	}
 }
 
@@ -545,7 +906,7 @@ func TestPurgeExpiredTombstones_PurgesOldTombstone(t *testing.T) {
 
 	// Back-date the tombstone to 30 days ago.
 	tomb := Tombstone{DeletedAt: time.Now().AddDate(0, 0, -30), Reason: "old"}
-	tombData, _ := json.Marshal(tomb, jsonopt.Write)
+	tombData, _ := json.Marshal(tomb)
 	s.backend.SaveBlob(task.ID, "tombstone.json", tombData) //nolint:errcheck
 
 	s.PurgeExpiredTombstones(7) // retention = 7 days
@@ -616,6 +977,61 @@ func TestCreateTaskWithOptions_NegativeBudgets(t *testing.T) {
 	}
 	if task.MaxInputTokens != 0 {
 		t.Errorf("MaxInputTokens = %d, want 0", task.MaxInputTokens)
+	}
+}
+
+func TestCreateTaskWithOptions_PreAssignedID(t *testing.T) {
+	s := newTestStore(t)
+	preID := uuid.New()
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
+		ID:      preID,
+		Prompt:  "pre-assigned",
+		Timeout: 5,
+	})
+	if err != nil {
+		t.Fatalf("CreateTaskWithOptions: %v", err)
+	}
+	if task.ID != preID {
+		t.Errorf("ID = %s, want %s", task.ID, preID)
+	}
+}
+
+func TestCreateTaskWithOptions_WithAllOptionalFields(t *testing.T) {
+	s := newTestStore(t)
+	scheduled := time.Now().Add(time.Hour)
+	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
+		Prompt:             "full opts",
+		Timeout:            30,
+		MountWorktrees:     true,
+		Kind:               TaskKindPlanning,
+		Tags:               []string{"tag1", "tag2"},
+		Sandbox:            harness.Claude,
+		SandboxByActivity:  map[SandboxActivity]harness.ID{SandboxActivityImplementation: harness.Claude},
+		MaxCostUSD:         10.0,
+		MaxInputTokens:     50000,
+		ScheduledAt:        &scheduled,
+		DependsOn:          []string{uuid.New().String()},
+		ModelOverride:      "  claude-opus-4-5  ",
+		CustomPassPatterns: []string{"PASS"},
+		CustomFailPatterns: []string{"FAIL"},
+	})
+	if err != nil {
+		t.Fatalf("CreateTaskWithOptions: %v", err)
+	}
+	if task.Kind != TaskKindPlanning {
+		t.Errorf("Kind = %q, want planning", task.Kind)
+	}
+	if task.ModelOverride == nil || *task.ModelOverride != "claude-opus-4-5" {
+		t.Errorf("ModelOverride = %v, want claude-opus-4-5", task.ModelOverride)
+	}
+	if len(task.CustomPassPatterns) != 1 {
+		t.Errorf("CustomPassPatterns = %v, want [PASS]", task.CustomPassPatterns)
+	}
+	if len(task.CustomFailPatterns) != 1 {
+		t.Errorf("CustomFailPatterns = %v, want [FAIL]", task.CustomFailPatterns)
+	}
+	if task.ScheduledAt == nil {
+		t.Error("ScheduledAt should be set")
 	}
 }
 
@@ -743,15 +1159,26 @@ func TestGetOversight_ReturnsError(t *testing.T) {
 
 // --- SaveTestOversight / GetTestOversight ---
 
+func TestGetTestOversight_InvalidJSON(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad json", Timeout: 5})
+	s.backend.SaveBlob(task.ID, "oversight-test.json", []byte("bad")) //nolint:errcheck
+
+	_, err := s.GetTestOversight(task.ID)
+	if err == nil {
+		t.Error("expected error for invalid JSON")
+	}
+}
+
 // --- GetEventsPage: type filter, lazy loading ---
 
 func TestGetEventsPage_WithTypeFilter(t *testing.T) {
 	s := newTestStore(t)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "event filter", Timeout: 5})
 
-	s.InsertEvent(bg(), task.ID, EventTypeStateChange, jsontext.Value(`{"from":"backlog","to":"in_progress"}`)) //nolint:errcheck
-	s.InsertEvent(bg(), task.ID, EventTypeOutput, jsontext.Value(`{"data":"output"}`))                          //nolint:errcheck
-	s.InsertEvent(bg(), task.ID, EventTypeError, jsontext.Value(`{"error":"something"}`))                       //nolint:errcheck
+	s.InsertEvent(bg(), task.ID, EventTypeStateChange, json.RawMessage(`{"from":"backlog","to":"in_progress"}`)) //nolint:errcheck
+	s.InsertEvent(bg(), task.ID, EventTypeOutput, json.RawMessage(`{"data":"output"}`))                          //nolint:errcheck
+	s.InsertEvent(bg(), task.ID, EventTypeError, json.RawMessage(`{"error":"something"}`))                       //nolint:errcheck
 
 	typeSet := map[EventType]struct{}{EventTypeOutput: {}}
 	page, err := s.GetEventsPage(bg(), task.ID, 0, 10, typeSet)
@@ -770,7 +1197,7 @@ func TestGetEventsPage_LazyLoadFromTerminalState(t *testing.T) {
 	s := newTestStore(t)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "lazy load", Timeout: 5})
 
-	s.InsertEvent(bg(), task.ID, EventTypeOutput, jsontext.Value(`{"data":"hello"}`)) //nolint:errcheck
+	s.InsertEvent(bg(), task.ID, EventTypeOutput, json.RawMessage(`{"data":"hello"}`)) //nolint:errcheck
 
 	// Mark events as not loaded to trigger lazy loading path.
 	s.mu.Lock()
@@ -806,7 +1233,7 @@ func TestStartRefinementJobIfIdle_RecentRunnerCompletion(t *testing.T) {
 	// The task's UpdatedAt is just now, so it's within the recent-complete window.
 	newJob := &RefinementJob{ID: "new", Status: RefinementJobStatusRunning}
 	err := s.StartRefinementJobIfIdle(bg(), task.ID, newJob)
-	if !errors.Is(err, ErrRefinementAlreadyRunning) {
+	if err != ErrRefinementAlreadyRunning {
 		t.Errorf("expected ErrRefinementAlreadyRunning for recent runner completion, got %v", err)
 	}
 }
@@ -853,7 +1280,7 @@ func TestStartRefinementJobIfIdle_FailedRunnerRecent(t *testing.T) {
 
 	newJob := &RefinementJob{ID: "new", Status: RefinementJobStatusRunning}
 	err := s.StartRefinementJobIfIdle(bg(), task.ID, newJob)
-	if !errors.Is(err, ErrRefinementAlreadyRunning) {
+	if err != ErrRefinementAlreadyRunning {
 		t.Errorf("expected ErrRefinementAlreadyRunning for recent failed runner job, got %v", err)
 	}
 }
@@ -888,7 +1315,7 @@ func TestUpdateTaskBacklog_PartialUpdate(t *testing.T) {
 
 	newPrompt := "updated prompt"
 	newTimeout := 30
-	if err := s.UpdateTaskBacklog(bg(), task.ID, &newPrompt, &newTimeout, nil, nil, nil, nil); err != nil {
+	if err := s.UpdateTaskBacklog(bg(), task.ID, &newPrompt, &newTimeout, nil, nil, nil, nil, nil); err != nil {
 		t.Fatalf("UpdateTaskBacklog: %v", err)
 	}
 	got, _ := s.GetTask(bg(), task.ID)
@@ -905,7 +1332,7 @@ func TestUpdateTaskBacklog_SandboxByActivity(t *testing.T) {
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "sandbox", Timeout: 5})
 
 	sba := map[SandboxActivity]harness.ID{SandboxActivityImplementation: harness.Claude}
-	if err := s.UpdateTaskBacklog(bg(), task.ID, nil, nil, nil, &sba, nil, nil); err != nil {
+	if err := s.UpdateTaskBacklog(bg(), task.ID, nil, nil, nil, nil, &sba, nil, nil); err != nil {
 		t.Fatalf("UpdateTaskBacklog: %v", err)
 	}
 	got, _ := s.GetTask(bg(), task.ID)
@@ -920,7 +1347,7 @@ func TestUpdateTaskBacklog_BudgetClamp(t *testing.T) {
 
 	negCost := -1.0
 	negTokens := -100
-	if err := s.UpdateTaskBacklog(bg(), task.ID, nil, nil, nil, nil, &negCost, &negTokens); err != nil {
+	if err := s.UpdateTaskBacklog(bg(), task.ID, nil, nil, nil, nil, nil, &negCost, &negTokens); err != nil {
 		t.Fatalf("UpdateTaskBacklog: %v", err)
 	}
 	got, _ := s.GetTask(bg(), task.ID)
@@ -932,17 +1359,21 @@ func TestUpdateTaskBacklog_BudgetClamp(t *testing.T) {
 	}
 }
 
-func TestUpdateTaskBacklog_FreshStart(t *testing.T) {
+func TestUpdateTaskBacklog_FreshStartAndMount(t *testing.T) {
 	s := newTestStore(t)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "flags", Timeout: 5})
 
 	fs := true
-	if err := s.UpdateTaskBacklog(bg(), task.ID, nil, nil, &fs, nil, nil, nil); err != nil {
+	mw := true
+	if err := s.UpdateTaskBacklog(bg(), task.ID, nil, nil, &fs, &mw, nil, nil, nil); err != nil {
 		t.Fatalf("UpdateTaskBacklog: %v", err)
 	}
 	got, _ := s.GetTask(bg(), task.ID)
 	if !got.FreshStart {
 		t.Error("FreshStart should be true")
+	}
+	if !got.MountWorktrees {
+		t.Error("MountWorktrees should be true")
 	}
 }
 
@@ -1061,6 +1492,48 @@ func TestParseNumberedTraceFile_Valid(t *testing.T) {
 	}
 }
 
+// --- AreDependenciesSatisfied edge cases ---
+
+func TestAreDependenciesSatisfied_MalformedUUID(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
+		Prompt:    "deps",
+		Timeout:   5,
+		DependsOn: []string{"not-a-uuid"},
+	})
+
+	sat, err := s.AreDependenciesSatisfied(bg(), task.ID)
+	if err != nil {
+		t.Fatalf("AreDependenciesSatisfied: %v", err)
+	}
+	if sat {
+		t.Error("expected unsatisfied for malformed UUID dependency")
+	}
+}
+
+func TestAreDependenciesSatisfied_DeletedDepCoverage(t *testing.T) {
+	s := newTestStore(t)
+	dep, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "dep", Timeout: 5})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
+		Prompt:    "main",
+		Timeout:   5,
+		DependsOn: []string{dep.ID.String()},
+	})
+
+	// Directly remove the dep from s.tasks (bypassing removeOrphanedDependents).
+	s.mu.Lock()
+	delete(s.tasks, dep.ID)
+	s.mu.Unlock()
+
+	sat, err := s.AreDependenciesSatisfied(bg(), task.ID)
+	if err != nil {
+		t.Fatalf("AreDependenciesSatisfied: %v", err)
+	}
+	if sat {
+		t.Error("expected unsatisfied when dependency is deleted")
+	}
+}
+
 // --- RestoreTask: concurrent guard ---
 
 func TestRestoreTask_UnknownID(t *testing.T) {
@@ -1097,7 +1570,7 @@ func TestSaveEvent_CreatesTracesDir(t *testing.T) {
 	backend, _ := NewFilesystemBackend(dir)
 	taskID := uuid.New()
 	// Don't Init — let SaveEvent create the traces dir.
-	evt := TaskEvent{ID: 1, EventType: EventTypeOutput, Data: jsontext.Value(`{}`), CreatedAt: time.Now()}
+	evt := TaskEvent{ID: 1, EventType: EventTypeOutput, Data: json.RawMessage(`{}`), CreatedAt: time.Now()}
 	if err := backend.SaveEvent(taskID, 1, evt); err != nil {
 		t.Fatalf("SaveEvent: %v", err)
 	}
@@ -1204,7 +1677,7 @@ func TestSaveTurnOutput_StderrTruncationCoverage(t *testing.T) {
 			largeStderr[i] = 'e'
 		}
 	}
-	if err := s.SaveTurnOutput(bg(), task.ID, 1, []byte("ok"), largeStderr); err != nil {
+	if err := s.SaveTurnOutput(task.ID, 1, []byte("ok"), largeStderr); err != nil {
 		t.Fatalf("SaveTurnOutput: %v", err)
 	}
 	got, _ := s.GetTask(bg(), task.ID)
@@ -1268,7 +1741,7 @@ func TestInsertEvent_UnmarshalableDataCoverage(t *testing.T) {
 
 func TestComputeSpans_InvalidSpanDataCoverage(t *testing.T) {
 	events := []TaskEvent{
-		{EventType: EventTypeSpanStart, Data: jsontext.Value(`bad`), CreatedAt: time.Now()},
+		{EventType: EventTypeSpanStart, Data: json.RawMessage(`bad`), CreatedAt: time.Now()},
 	}
 	spans, _ := ComputeSpans(events)
 	if len(spans) != 0 {
@@ -1305,6 +1778,14 @@ func TestRebuildSearchIndex_RepairsChangedEntriesCoverage(t *testing.T) {
 	}
 }
 
+func TestCriticalPathScores_MalformedDepCoverage(t *testing.T) {
+	s := newTestStore(t)
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad dep", Timeout: 5, DependsOn: []string{"not-a-uuid"}})
+	if score := s.CriticalPathScores([]uuid.UUID{task.ID})[task.ID]; score != 1 {
+		t.Errorf("expected 1, got %d", score)
+	}
+}
+
 func TestSaveOversight_NotInSearchIndexCoverage(t *testing.T) {
 	s := newTestStore(t)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "no idx", Timeout: 5})
@@ -1313,6 +1794,19 @@ func TestSaveOversight_NotInSearchIndexCoverage(t *testing.T) {
 	s.mu.Unlock()
 	if err := s.SaveOversight(task.ID, TaskOversight{Status: OversightStatusReady}); err != nil {
 		t.Fatalf("SaveOversight: %v", err)
+	}
+}
+
+func TestDeleteTask_RemovesOrphanedDepsMultipleCoverage(t *testing.T) {
+	s := newTestStore(t)
+	parent, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "parent", Timeout: 5})
+	child1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "c1", Timeout: 5, DependsOn: []string{parent.ID.String()}})
+	child2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "c2", Timeout: 5, DependsOn: []string{parent.ID.String()}})
+	s.DeleteTask(bg(), parent.ID, "cleanup") //nolint:errcheck
+	got1, _ := s.GetTask(bg(), child1.ID)
+	got2, _ := s.GetTask(bg(), child2.ID)
+	if len(got1.DependsOn) != 0 || len(got2.DependsOn) != 0 {
+		t.Error("children should have empty DependsOn after parent delete")
 	}
 }
 
@@ -1420,43 +1914,5 @@ func TestResetTaskForRetry_TruncationPreservesUTF8(t *testing.T) {
 	}
 	if want := strings.Repeat("汉", 2000) + "…"; result != want {
 		t.Errorf("result not rune-truncated: %d runes", len([]rune(result)))
-	}
-}
-
-func TestNewStateChangeData_WithExtra(t *testing.T) {
-	extra := map[string]string{"reason": "manual", "note": "test"}
-	data := NewStateChangeData(TaskStatusFailed, TaskStatusBacklog, TriggerUser, extra)
-	if data["from"] != "failed" {
-		t.Errorf("from = %q, want failed", data["from"])
-	}
-	if data["reason"] != "manual" {
-		t.Errorf("reason = %q, want manual", data["reason"])
-	}
-	if data["note"] != "test" {
-		t.Errorf("note = %q, want test", data["note"])
-	}
-}
-
-func TestCreateTaskWithOptions_WithAllOptionalFields(t *testing.T) {
-	s := newTestStore(t)
-	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{
-		Prompt:            "full opts",
-		Timeout:           30,
-		Kind:              TaskKindPlanning,
-		Tags:              []string{"tag1", "tag2"},
-		Sandbox:           harness.Claude,
-		SandboxByActivity: map[SandboxActivity]harness.ID{SandboxActivityImplementation: harness.Claude},
-		MaxCostUSD:        10.0,
-		MaxInputTokens:    50000,
-		ModelOverride:     "  claude-opus-4-5  ",
-	})
-	if err != nil {
-		t.Fatalf("CreateTaskWithOptions: %v", err)
-	}
-	if task.Kind != TaskKindPlanning {
-		t.Errorf("Kind = %q, want planning", task.Kind)
-	}
-	if task.ModelOverride == nil || *task.ModelOverride != "claude-opus-4-5" {
-		t.Errorf("ModelOverride = %v, want claude-opus-4-5", task.ModelOverride)
 	}
 }

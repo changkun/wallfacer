@@ -8,7 +8,7 @@ vi.mock('../api/client', () => ({ api: vi.fn(async () => ({})), ApiError: class 
 import SettingsPage from './SettingsPage.vue';
 
 // The settings page is one underline tab strip and one tab body at a time,
-// with the tab in the route query (specs/.archive/shared/console-redesign/settings.md).
+// with the tab in the route query (specs/shared/console-redesign/settings.md).
 async function mount(query = '') {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/settings', component: SettingsPage }] });
   await router.push('/settings' + query); await router.isReady();
@@ -26,14 +26,6 @@ describe('SettingsPage', () => {
     expect(host.querySelector('.tab.on')!.getAttribute('data-tab')).toBe('appearance');
     expect(host.querySelectorAll('[data-settings-tab]').length).toBe(1);
     expect(host.querySelector('[data-settings-tab="appearance"]')).toBeTruthy();
-    app.unmount(); host.remove();
-  });
-
-  it('offers no GitHub tab, and a github query opens the default tab', async () => {
-    const { host, app } = await mount('?tab=github');
-    const keys = Array.from(host.querySelectorAll('.tab')).map((el) => el.getAttribute('data-tab'));
-    expect(keys).toEqual(['execution', 'appearance', 'sandbox', 'about']);
-    expect(host.querySelector('.tab.on')!.getAttribute('data-tab')).toBe('execution');
     app.unmount(); host.remove();
   });
 

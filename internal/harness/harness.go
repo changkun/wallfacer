@@ -1,10 +1,7 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package harness
 
 import (
-	"encoding/json/jsontext"
+	"encoding/json"
 	"io"
 )
 
@@ -19,6 +16,13 @@ const (
 	Cursor   ID = "cursor"
 	OpenCode ID = "opencode"
 	Pi       ID = "pi"
+
+	// Topos is the native, in-process latere.ai harness. Unlike the Tier-A
+	// CLI harnesses it does not shell out to a subprocess; the runner drives
+	// it in-process through internal/agentgraph (a single-agent run is a
+	// one-node topos region). BuildArgv therefore returns an error — see
+	// topos.go — and callers must route Topos through the in-process seam.
+	Topos ID = "topos"
 )
 
 // Harness adapts a coding-agent CLI to wallfacer's canonical task model.
@@ -65,13 +69,13 @@ type Request struct {
 type Event struct {
 	Kind       EventKind
 	SessionID  string
-	Text       string         // populated for KindAssistantText / KindResult
-	Subtype    string         // harness-specific result subtype (e.g. error_max_tokens)
-	Tool       *ToolCall      // populated for KindToolCall{Start,End}
-	Usage      *Usage         // populated on KindResult when EmitsUsage
-	StopReason string         // populated on KindResult
-	Model      string         // model the harness reports for this event: init lines carry the session primary, assistant lines the per-turn model; empty when the harness does not report one
-	Raw        jsontext.Value // original line — always preserved for replay / debugging
+	Text       string          // populated for KindAssistantText / KindResult
+	Subtype    string          // harness-specific result subtype (e.g. error_max_tokens)
+	Tool       *ToolCall       // populated for KindToolCall{Start,End}
+	Usage      *Usage          // populated on KindResult when EmitsUsage
+	StopReason string          // populated on KindResult
+	Model      string          // model the harness reports for this event: init lines carry the session primary, assistant lines the per-turn model; empty when the harness does not report one
+	Raw        json.RawMessage // original line — always preserved for replay / debugging
 }
 
 // EventKind enumerates canonical event types.
@@ -127,9 +131,9 @@ func (k EventKind) String() string {
 type ToolCall struct {
 	ID     string
 	Name   string
-	Input  jsontext.Value
-	Output jsontext.Value // populated on KindToolCallEnd
-	Error  string         // populated when the tool call failed
+	Input  json.RawMessage
+	Output json.RawMessage // populated on KindToolCallEnd
+	Error  string          // populated when the tool call failed
 }
 
 // Usage carries token and cost accounting from a terminal Result event.

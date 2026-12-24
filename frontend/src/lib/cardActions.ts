@@ -4,7 +4,7 @@
 
 import type { Task } from '../api/types';
 
-export type CardAction = 'plan' | 'start' | 'resume' | 'done' | 'retry' | 'sync';
+export type CardAction = 'plan' | 'start' | 'resume' | 'test' | 'done' | 'retry' | 'sync';
 
 export interface CardActionDef {
   id: CardAction;
@@ -17,20 +17,22 @@ export const CARD_ACTION_DEFS: Record<CardAction, CardActionDef> = {
   plan: { id: 'plan', label: 'Plan', icon: '✎', title: 'Send to Plan' },
   start: { id: 'start', label: 'Start', icon: '▶', title: 'Move to In Progress' },
   resume: { id: 'resume', label: 'Resume', icon: '↻', title: 'Resume in existing session' },
+  test: { id: 'test', label: 'Test', icon: '▶', title: 'Run test agent' },
   done: { id: 'done', label: 'Done', icon: '✓', title: 'Mark done and commit' },
   retry: { id: 'retry', label: 'Retry', icon: '↩', title: 'Move back to Backlog' },
   sync: { id: 'sync', label: 'Sync with default', icon: '⟳', title: 'Rebase worktrees onto the default branch' },
 };
 
 // Returns the ordered list of quick actions for a task's current status.
-// Archived cards have no quick actions; they are read-only.
-export function cardActionsFor(task: Pick<Task, 'status' | 'archived' | 'session_id'>): CardAction[] {
-  if (task.archived) return [];
+// Routine cards and archived cards have no quick actions (routines get their
+// own footer; archived cards are read-only).
+export function cardActionsFor(task: Pick<Task, 'status' | 'archived' | 'kind' | 'session_id'>): CardAction[] {
+  if (task.archived || task.kind === 'routine') return [];
   switch (task.status) {
     case 'backlog':
       return ['plan', 'start'];
     case 'waiting':
-      return task.session_id ? ['resume', 'done'] : ['done'];
+      return task.session_id ? ['resume', 'test', 'done'] : ['test', 'done'];
     case 'failed':
       return task.session_id ? ['resume', 'retry'] : ['retry'];
     case 'cancelled':
@@ -45,7 +47,7 @@ export function cardActionsFor(task: Pick<Task, 'status' | 'archived' | 'session
 // it as the ink button and everything else as a ghost. Waiting moves forward
 // by Done, failed by Resume when a session exists (Retry otherwise), backlog by
 // Start, and a finished task can only be reopened.
-export function primaryCardAction(task: Pick<Task, 'status' | 'archived' | 'session_id'>): CardAction | null {
+export function primaryCardAction(task: Pick<Task, 'status' | 'archived' | 'kind' | 'session_id'>): CardAction | null {
   const actions = cardActionsFor(task);
   if (actions.length === 0) return null;
   switch (task.status) {
@@ -60,7 +62,7 @@ export function primaryCardAction(task: Pick<Task, 'status' | 'archived' | 'sess
 // action for waiting/failed tasks (the board surfaces sync via the behind
 // chip, so it's palette-only here). Mirrors ui/js/command-palette.js.
 export function commandPaletteActionsFor(
-  task: Pick<Task, 'status' | 'archived' | 'session_id'>,
+  task: Pick<Task, 'status' | 'archived' | 'kind' | 'session_id'>,
 ): CardAction[] {
   const base = cardActionsFor(task);
   if (task.status === 'waiting' || task.status === 'failed') {

@@ -2,7 +2,7 @@
 //
 // The file explorer used to be a standalone /explorer route, so opening it
 // navigated away and hid the board entirely (see
-// specs/.archive/foundations/file-explorer.md — it was always meant to be a left side
+// specs/foundations/file-explorer.md — it was always meant to be a left side
 // panel with the board still visible). This test pins the corrected behavior:
 // the folder button toggles an in-board ExplorerPanel without a route change,
 // and the board grid stays mounted alongside it.
@@ -37,8 +37,11 @@ function makeTask(id: string, overrides: Partial<Task> = {}): Task {
     model: '',
     kind: '',
     tags: [],
+    depends_on: [],
     failure_category: '',
     fresh_start: false,
+    is_test_run: false,
+    last_test_result: '',
     session_id: null,
     worktree_paths: {},
     usage_breakdown: {},

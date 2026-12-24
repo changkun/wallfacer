@@ -1,48 +1,40 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
-	"encoding/json/jsontext"
-	"encoding/json/v2"
+	"encoding/json"
 	"net/http"
 	"strings"
 
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/envconfig"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // parseLimit decodes a per-workspace concurrency override from a present JSON
 // value: null (or blank) clears the override (nil); a non-negative integer caps
 // it. A negative value is treated as "clear".
-func parseLimit(raw jsontext.Value) *int {
+func parseLimit(raw json.RawMessage) *int {
 	s := strings.TrimSpace(string(raw))
 	if s == "" || s == "null" {
 		return nil
 	}
 	var n int
-	if err := json.Unmarshal(raw, &n, jsonopt.Read); err != nil || n < 0 {
+	if err := json.Unmarshal(raw, &n); err != nil || n < 0 {
 		return nil
 	}
 	return &n
 }
 
 // workspaceDTO is the JSON shape of a workspace returned by the CRUD endpoints.
-// Folders holds the workspace's one folder. It stays a list because a dormant
-// workspace may hold none (recovered history) or several (saved before a
-// workspace became one folder), and the picker shows those so the owner can
-// choose the one folder to re-point it to.
 type workspaceDTO struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Folders     []string `json:"folders"`
-	Dormant     bool     `json:"dormant"`
-	Active      bool     `json:"active"`
-	MaxParallel *int     `json:"max_parallel,omitzero"`
+	ID              string   `json:"id"`
+	Name            string   `json:"name"`
+	Folders         []string `json:"folders"`
+	Dormant         bool     `json:"dormant"`
+	Active          bool     `json:"active"`
+	MaxParallel     *int     `json:"max_parallel,omitempty"`
+	MaxTestParallel *int     `json:"max_test_parallel,omitempty"`
 }
 
 func (h *Handler) workspaceDTO(ws workspace.Workspace) workspaceDTO {
@@ -53,12 +45,13 @@ func (h *Handler) workspaceDTO(ws workspace.Workspace) workspaceDTO {
 		folders = []string{}
 	}
 	return workspaceDTO{
-		ID:          ws.ID,
-		Name:        ws.Name,
-		Folders:     folders,
-		Dormant:     ws.Dormant,
-		Active:      ws.ID != "" && ws.ID == h.activeWorkspaceID(),
-		MaxParallel: ws.MaxParallel,
+		ID:              ws.ID,
+		Name:            ws.Name,
+		Folders:         folders,
+		Dormant:         ws.Dormant,
+		Active:          ws.ID != "" && ws.ID == h.activeWorkspaceID(),
+		MaxParallel:     ws.MaxParallel,
+		MaxTestParallel: ws.MaxTestParallel,
 	}
 }
 
@@ -70,17 +63,46 @@ func (h *Handler) activeWorkspaceID() string {
 	return h.workspace.Snapshot().WorkspaceID
 }
 
-// workspaceExists reports whether a workspace with the given id is saved, so
-// the id-addressed handlers answer 404 for an unknown one.
-func (h *Handler) workspaceExists(id string) bool {
-	_, found, err := h.workspace.WorkspaceByID(id)
-	return err == nil && found
+// visibilityPrincipal returns the principal used to scope which workspaces a
+// caller may see. Scoping is by principal presence, not deployment mode: an
+// anonymous caller (no session) returns nil and sees everything; a signed-in
+// caller (local or cloud) is scoped to their personal/org view, matching the
+// task filter.
+func (h *Handler) visibilityPrincipal(r *http.Request) *workspace.Principal {
+	if p := principalFromRequest(r); p != nil {
+		return &workspace.Principal{Sub: p.Sub, OrgID: p.OrgID}
+	}
+	return nil
+}
+
+// ownerPrincipal returns the principal to stamp as a new workspace's owner, or
+// nil when the request is unauthenticated.
+func (h *Handler) ownerPrincipal(r *http.Request) *workspace.Principal {
+	if p := principalFromRequest(r); p != nil {
+		return &workspace.Principal{Sub: p.Sub, OrgID: p.OrgID}
+	}
+	return nil
+}
+
+// workspaceVisibleByID reports whether the workspace with the given id is
+// visible to the request's principal. A missing or out-of-scope workspace is
+// reported as not visible so callers return 404 without leaking existence.
+func (h *Handler) workspaceVisibleByID(r *http.Request, id string) bool {
+	ws, found, err := h.workspace.WorkspaceByID(id)
+	if err != nil || !found {
+		return false
+	}
+	p := h.visibilityPrincipal(r)
+	if p == nil {
+		return true
+	}
+	return len(workspace.WorkspacesForPrincipal([]workspace.Workspace{ws}, p)) == 1
 }
 
 // ListWorkspaces returns the workspaces visible to the request's principal,
 // each flagged with whether it is the active one.
-func (h *Handler) ListWorkspaces(w http.ResponseWriter, _ *http.Request) {
-	list, err := h.workspace.ListWorkspaces()
+func (h *Handler) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
+	list, err := h.workspace.ListWorkspaces(h.visibilityPrincipal(r))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -95,9 +117,8 @@ func (h *Handler) ListWorkspaces(w http.ResponseWriter, _ *http.Request) {
 	})
 }
 
-// CreateWorkspace creates a new workspace on one folder. A request naming more
-// than one folder is refused with 400. It does not activate the workspace; the
-// caller activates via POST /api/workspaces/{id}/activate.
+// CreateWorkspace creates a new workspace owned by the request's principal. It
+// does not activate it; the caller activates via POST /api/workspaces/{id}/activate.
 func (h *Handler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 	req, ok := httpjson.DecodeBody[struct {
 		Name    string   `json:"name"`
@@ -106,7 +127,7 @@ func (h *Handler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ws, err := h.workspace.Create(req.Name, req.Folders)
+	ws, err := h.workspace.Create(req.Name, req.Folders, h.ownerPrincipal(r))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -114,15 +135,12 @@ func (h *Handler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusCreated, h.workspaceDTO(ws))
 }
 
-// UpdateWorkspace renames a workspace and/or re-points it to one folder.
-// Re-pointing keeps the workspace's identity and history, and a dormant
-// workspace (one that named several folders, or recovered history) leaves the
-// dormant state, so its tasks reappear. A request naming more than one folder
-// is refused with 400. When it is the active workspace, the live view updates
-// in place.
+// UpdateWorkspace renames a workspace and/or replaces its folder set. Replacing
+// folders is the membership edit: the workspace's identity and history are
+// preserved. When it is the active workspace, the live view updates in place.
 func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !h.workspaceExists(id) {
+	if !h.workspaceVisibleByID(r, id) {
 		http.Error(w, "workspace not found", http.StatusNotFound)
 		return
 	}
@@ -131,7 +149,8 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		Folders []string `json:"folders"`
 		// RawMessage so a present-but-null value (clear the override) is
 		// distinguishable from an absent key (leave the override unchanged).
-		MaxParallel jsontext.Value `json:"max_parallel"`
+		MaxParallel     json.RawMessage `json:"max_parallel"`
+		MaxTestParallel json.RawMessage `json:"max_test_parallel"`
 	}](w, r)
 	if !ok {
 		return
@@ -155,14 +174,22 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 		updated = true
 	}
-	if req.MaxParallel != nil {
-		// A present (incl. null) field is applied; an absent one leaves the
-		// override unchanged.
-		if !h.workspaceExists(id) {
+	if req.MaxParallel != nil || req.MaxTestParallel != nil {
+		// Merge against the current record so an absent field is left unchanged
+		// while a present (incl. null) field is applied.
+		cur, found, cerr := h.workspace.WorkspaceByID(id)
+		if cerr != nil || !found {
 			http.Error(w, "workspace not found", http.StatusNotFound)
 			return
 		}
-		if ws, err = h.workspace.SetLimits(id, parseLimit(req.MaxParallel)); err != nil {
+		mp, mtp := cur.MaxParallel, cur.MaxTestParallel
+		if req.MaxParallel != nil {
+			mp = parseLimit(req.MaxParallel)
+		}
+		if req.MaxTestParallel != nil {
+			mtp = parseLimit(req.MaxTestParallel)
+		}
+		if ws, err = h.workspace.SetLimits(id, mp, mtp); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
@@ -184,7 +211,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 // caller can refresh the sidebar and active board in one round-trip.
 func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !h.workspaceExists(id) {
+	if !h.workspaceVisibleByID(r, id) {
 		http.Error(w, "workspace not found", http.StatusNotFound)
 		return
 	}
@@ -203,7 +230,7 @@ func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 // config payload (mirroring the legacy path-based switch).
 func (h *Handler) ActivateWorkspace(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !h.workspaceExists(id) {
+	if !h.workspaceVisibleByID(r, id) {
 		http.Error(w, "workspace not found", http.StatusNotFound)
 		return
 	}

@@ -1,19 +1,15 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package executor
 
 import (
 	"bufio"
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os/exec"
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // launchOpenCode runs the opencode CLI in host mode. opencode's
@@ -160,7 +156,7 @@ func teeOpenCodeAndAppendResult(ocStdout io.Reader, out *io.PipeWriter) {
 		}
 
 		var evt openCodeSniff
-		if err := json.Unmarshal(line, &evt, jsonopt.Read); err != nil {
+		if err := json.Unmarshal(line, &evt); err != nil {
 			continue
 		}
 		if evt.SessionID != "" {
@@ -208,7 +204,7 @@ func teeOpenCodeAndAppendResult(ocStdout io.Reader, out *io.PipeWriter) {
 		}
 	}
 
-	final, err := json.Marshal(record, jsonopt.Write)
+	final, err := json.Marshal(record)
 	if err != nil {
 		_ = out.CloseWithError(fmt.Errorf("marshal opencode result: %w", err))
 		return

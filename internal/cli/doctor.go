@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package cli
 
 import (
@@ -40,6 +37,7 @@ func RunDoctor(configDir string, args []string) {
 	fmt.Printf("Config directory:  %s\n", configDir)
 	fmt.Printf("Data directory:    %s\n", cmp.Or(os.Getenv("DATA_DIR"), filepath.Join(configDir, "data")))
 	fmt.Printf("Env file:          %s\n", envFile)
+	fmt.Printf("Prompts dir:       %s\n", filepath.Join(configDir, "prompts"))
 	fmt.Println()
 
 	// --- Config directory ---
@@ -85,6 +83,7 @@ func RunDoctor(configDir string, args []string) {
 	}
 	printOptionalVar(vals, "ANTHROPIC_BASE_URL", "using default")
 	printOptionalVar(vals, "CLAUDE_DEFAULT_MODEL", "using Claude Code default")
+	printOptionalVar(vals, "CLAUDE_TITLE_MODEL", "falls back to default model")
 
 	// --- OpenAI Codex sandbox credentials ---
 	fmt.Println()
@@ -96,6 +95,7 @@ func RunDoctor(configDir string, args []string) {
 	}
 	printOptionalVar(vals, "OPENAI_BASE_URL", "using OpenAI default")
 	printOptionalVar(vals, "CODEX_DEFAULT_MODEL", "using Codex default")
+	printOptionalVar(vals, "CODEX_TITLE_MODEL", "falls back to CODEX_DEFAULT_MODEL")
 
 	fmt.Println()
 	issues += checkHostBackend(vals)
@@ -104,7 +104,7 @@ func RunDoctor(configDir string, args []string) {
 	fmt.Println()
 	if gitPath, err := exec.LookPath("git"); err != nil {
 		fmt.Printf("[!] Git not found\n")
-		fmt.Printf("    Git is needed for worktrees, diffs, and commits.\n")
+		fmt.Printf("    Git is needed for worktrees, diffs, and auto-push.\n")
 		issues++
 	} else {
 		out, _ := cmdexec.New(gitPath, "--version").Output()
@@ -189,7 +189,7 @@ func checkHostBackend(vals map[string]string) int {
 func resolveHostBinary(explicit, name string) (string, error) {
 	if explicit != "" {
 		if _, err := os.Stat(explicit); err != nil {
-			return "", fmt.Errorf("%s binary not found at %q: %w", name, explicit, err)
+			return "", fmt.Errorf("%s binary not found at %q: %v", name, explicit, err)
 		}
 		return explicit, nil
 	}

@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package store
 
 import (
@@ -48,8 +45,7 @@ func MigrateAgentSessionsDir(root string) (bool, error) {
 		return false, nil // already migrated
 	}
 	if _, err := os.Stat(oldDir); err != nil {
-		//nolint:nilerr // no legacy directory: nothing to migrate
-		return false, nil
+		return false, nil // nothing to migrate
 	}
 	if err := os.Rename(oldDir, newDir); err != nil {
 		return false, err

@@ -1,13 +1,10 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
 	"bufio"
 	"bytes"
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -21,9 +18,12 @@ import (
 	"latere.ai/x/pkg/wait"
 	"latere.ai/x/pkg/wait/waittest"
 
+	"latere.ai/x/pkg/authkit"
+
+	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 func TestExplorerTree_Basic(t *testing.T) {
@@ -50,7 +50,7 @@ func TestExplorerTree_Basic(t *testing.T) {
 	}
 
 	var entries []explorerEntry
-	if err := json.UnmarshalRead(w.Body, &entries, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&entries); err != nil {
 		t.Fatal(err)
 	}
 
@@ -102,7 +102,7 @@ func TestExplorerTree_HiddenEntries(t *testing.T) {
 	}
 
 	var entries []explorerEntry
-	if err := json.UnmarshalRead(w.Body, &entries, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&entries); err != nil {
 		t.Fatal(err)
 	}
 
@@ -265,7 +265,7 @@ func TestExplorerReadFile_BinaryFile(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatal(err)
 	}
 	if resp["binary"] != true {
@@ -295,7 +295,7 @@ func TestExplorerReadFile_LargeFile(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatal(err)
 	}
 	if resp["error"] != "file too large" {
@@ -393,7 +393,7 @@ func writeFileRequest(t *testing.T, path, workspace, content string) *http.Reque
 }
 
 func jsonString(s string) string {
-	b, _ := json.Marshal(s, jsonopt.Write)
+	b, _ := json.Marshal(s)
 	return string(b)
 }
 
@@ -416,7 +416,7 @@ func TestExplorerWriteFile_Success(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatal(err)
 	}
 	if resp["status"] != "ok" {
@@ -725,7 +725,7 @@ func TestExplorerStream_SendsRefreshOnChange(t *testing.T) {
 			var payload struct {
 				Paths []string `json:"paths"`
 			}
-			if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &payload, jsonopt.Read); err != nil {
+			if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &payload); err != nil {
 				t.Fatalf("failed to parse refresh data: %v", err)
 			}
 			if len(payload.Paths) == 0 {
@@ -793,6 +793,56 @@ func TestExplorerStream_DetectsDeepChangeInExpandedDir(t *testing.T) {
 	<-done
 }
 
+// TestExplorerStream_HiddenWorkspaceNoLeak verifies that in cloud mode a session
+// whose principal cannot see the active org-stamped workspace receives no refresh
+// events naming that workspace. ExplorerStream must fingerprint visibleWorkspaces,
+// not currentWorkspaces; before the fix the hidden workspace was fingerprinted and
+// its changes leaked via "refresh" events.
+func TestExplorerStream_HiddenWorkspaceNoLeak(t *testing.T) {
+	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
+	h.SetCloudMode(true)
+	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
+		{Folders: []string{ws}, CreatedBy: "owner", OrgID: "org-a"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Personal caller (OrgID "") cannot see the org-a workspace.
+	ctx, cancel := context.WithCancel(auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: ""}))
+	req := httptest.NewRequest(http.MethodGet, "/api/explorer/stream", nil).WithContext(ctx)
+	w := newSyncResponseWriter()
+
+	done := make(chan struct{})
+	go func() { defer close(done); h.ExplorerStream(w, req) }()
+
+	// Wait for the connected event.
+	deadline := time.After(5 * time.Second)
+	for !strings.Contains(w.bodyString(), "event: connected") {
+		select {
+		case <-deadline:
+			cancel()
+			<-done
+			t.Fatal("timed out waiting for connected event")
+		default:
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	// Mutate the hidden workspace, then wait past the 3s poll interval.
+	if err := os.WriteFile(filepath.Join(ws, "leak.txt"), []byte("secret"), 0644); err != nil {
+		cancel()
+		<-done
+		t.Fatal(err)
+	}
+	time.Sleep(4 * time.Second)
+	cancel()
+	<-done
+
+	if strings.Contains(w.bodyString(), "event: refresh") {
+		t.Errorf("hidden workspace leaked a refresh event:\n%s", w.bodyString())
+	}
+}
+
 func TestExplorerStream_NoRefreshWhenUnchanged(t *testing.T) {
 	h, _ := newTestHandlerWithWorkspaces(t)
 
@@ -851,7 +901,7 @@ func TestTaskPromptsEndpoint_DefaultBacklog(t *testing.T) {
 	}
 
 	var entries []taskPromptEntry
-	if err := json.UnmarshalRead(w.Body, &entries, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&entries); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -895,7 +945,7 @@ func TestTaskPromptsEndpoint_WithWaiting(t *testing.T) {
 	}
 
 	var entries []taskPromptEntry
-	if err := json.UnmarshalRead(w.Body, &entries, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&entries); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -968,7 +1018,7 @@ func TestTaskPromptsEndpoint_ExcludesArchivedAndTombstoned(t *testing.T) {
 	}
 
 	var entries []taskPromptEntry
-	if err := json.UnmarshalRead(w.Body, &entries, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&entries); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -1187,7 +1237,7 @@ func TestTaskPromptsEndpoint_TitleTruncationPreservesUTF8(t *testing.T) {
 	}
 
 	var entries []taskPromptEntry
-	if err := json.UnmarshalRead(w.Body, &entries, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&entries); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(entries) != 1 {
@@ -1203,9 +1253,8 @@ func TestTaskPromptsEndpoint_TitleTruncationPreservesUTF8(t *testing.T) {
 	}
 }
 
-// TestTaskPromptsEndpoint_TitleTruncatesAtRuneBudget verifies the title of a
-// task created from a long multi-byte prompt is cut at the title rune budget
-// plus the ellipsis, not at a byte offset.
+// TestTaskPromptsEndpoint_TitleTruncatesAtRuneBudget verifies the fallback
+// title is capped at 80 runes plus the ellipsis, not 80 bytes.
 func TestTaskPromptsEndpoint_TitleTruncatesAtRuneBudget(t *testing.T) {
 	h, _ := newTestHandlerWithWorkspaces(t)
 	ctx := t.Context()
@@ -1223,7 +1272,7 @@ func TestTaskPromptsEndpoint_TitleTruncatesAtRuneBudget(t *testing.T) {
 	}
 
 	var entries []taskPromptEntry
-	if err := json.UnmarshalRead(w.Body, &entries, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&entries); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(entries) != 1 {
@@ -1233,21 +1282,21 @@ func TestTaskPromptsEndpoint_TitleTruncatesAtRuneBudget(t *testing.T) {
 	if strings.ContainsRune(title, '\uFFFD') {
 		t.Fatalf("title contains replacement char: %q", title)
 	}
-	if want := strings.Repeat("汉", store.TitleMaxRunes-1) + "…"; title != want {
-		t.Errorf("expected %d runes plus ellipsis, got %q", store.TitleMaxRunes-1, title)
+	if want := strings.Repeat("汉", 80) + "…"; title != want {
+		t.Errorf("expected 80 runes plus ellipsis, got %q", title)
 	}
 }
 
 // symlinkedWorkspace returns a workspace path that is a symlink to a real
 // directory, the shape macOS gives every t.TempDir under /tmp.
-func symlinkedWorkspace(t *testing.T) (link, target string) {
+func symlinkedWorkspace(t *testing.T) (link, real string) {
 	t.Helper()
-	target = t.TempDir()
+	real = t.TempDir()
 	link = filepath.Join(t.TempDir(), "ws")
-	if err := os.Symlink(target, link); err != nil {
+	if err := os.Symlink(real, link); err != nil {
 		t.Skip("symlinks not supported on this platform")
 	}
-	return link, target
+	return link, real
 }
 
 func TestIsWithinWorkspace_MissingFileInsideAccepted(t *testing.T) {
@@ -1275,8 +1324,8 @@ func TestIsWithinWorkspace_MissingFileViaSymlinkRejected(t *testing.T) {
 }
 
 func TestIsWithinWorkspace_SymlinkedRoot(t *testing.T) {
-	link, target := symlinkedWorkspace(t)
-	sub := filepath.Join(target, "sub")
+	link, real := symlinkedWorkspace(t)
+	sub := filepath.Join(real, "sub")
 	if err := os.Mkdir(sub, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -1285,10 +1334,10 @@ func TestIsWithinWorkspace_SymlinkedRoot(t *testing.T) {
 	if _, err := isWithinWorkspace(sub, link); err != nil {
 		t.Errorf("real path under linked workspace rejected: %v", err)
 	}
-	if _, err := isWithinWorkspace(filepath.Join(link, "sub"), target); err != nil {
+	if _, err := isWithinWorkspace(filepath.Join(link, "sub"), real); err != nil {
 		t.Errorf("linked path under real workspace rejected: %v", err)
 	}
-	if _, err := isWithinWorkspace(filepath.Join(target, "missing.txt"), link); err != nil {
+	if _, err := isWithinWorkspace(filepath.Join(real, "missing.txt"), link); err != nil {
 		t.Errorf("missing real path under linked workspace rejected: %v", err)
 	}
 }
@@ -1298,10 +1347,10 @@ func TestIsWithinWorkspace_SymlinkedRoot(t *testing.T) {
 // configured through a symlink, is "not found" (404), not "outside the
 // workspace" (400).
 func TestExplorerReadFile_MissingFileInSymlinkedWorkspace(t *testing.T) {
-	link, target := symlinkedWorkspace(t)
+	link, real := symlinkedWorkspace(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, link)
 
-	fp := filepath.Join(target, "nonexistent.txt")
+	fp := filepath.Join(real, "nonexistent.txt")
 	req := httptest.NewRequest(http.MethodGet, "/api/explorer/file?path="+fp+"&workspace="+link, nil)
 	w := httptest.NewRecorder()
 	h.ExplorerReadFile(w, req)
@@ -1314,10 +1363,10 @@ func TestExplorerReadFile_MissingFileInSymlinkedWorkspace(t *testing.T) {
 // TestExplorerWriteFile_NewFileInSymlinkedWorkspace: a new file named by its
 // real path lands in a workspace configured through a symlink.
 func TestExplorerWriteFile_NewFileInSymlinkedWorkspace(t *testing.T) {
-	link, target := symlinkedWorkspace(t)
+	link, real := symlinkedWorkspace(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, link)
 
-	fp := filepath.Join(target, "brand-new.txt")
+	fp := filepath.Join(real, "brand-new.txt")
 	req := writeFileRequest(t, fp, link, "hello")
 	w := httptest.NewRecorder()
 	h.ExplorerWriteFile(w, req)

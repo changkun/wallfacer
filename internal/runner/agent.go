@@ -1,11 +1,7 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package runner
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -15,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/agentgraph"
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
@@ -59,7 +56,9 @@ type runAgentOpts struct {
 	// index. Defaults to 1 for single-turn roles.
 	Turn int
 	// ActivityOverride lets a caller attribute usage under a different
-	// activity tag than the role's default.
+	// activity tag than the role's default. Oversight uses this to
+	// split regular-run oversight and test-run oversight accounting
+	// while sharing a single descriptor.
 	ActivityOverride store.SandboxActivity
 	// ContainerName, when non-empty, overrides the default
 	// wallfacer-<role.Slug>-<uuid8> pattern. Refinement and ideation
@@ -83,7 +82,8 @@ type runAgentOpts struct {
 	// use this for per-task model pinning.
 	ModelOverride string
 	// ModelResolver, when set, provides a per-call model lookup
-	// used when ModelOverride is empty, without mutating the role
+	// used when ModelOverride is empty. Title and oversight use this
+	// to route to the small-model env var without mutating the role
 	// descriptor.
 	ModelResolver func(harness.ID) string
 	// WorktreeOverrides maps workspace host paths to the task's
@@ -91,15 +91,35 @@ type runAgentOpts struct {
 	// place of the raw workspaces so commits land on the task's
 	// branch.
 	WorktreeOverrides map[string]string
-	// BoardDir is the host directory holding board.json, surfaced to the
-	// agent through WALLFACER_BOARD_JSON. Only honored for mountReadWrite
-	// roles.
+	// BoardDir is the host directory containing board.json, mounted
+	// read-only at /workspace/.tasks/ alongside any siblings. Only
+	// honored for mountReadWrite roles with MountBoard=true.
 	BoardDir string
+	// SiblingMounts maps shortID → (repoPath → worktreePath) for
+	// read-only mounts of other in-progress task worktrees, so the
+	// agent can reference sibling work without modifying it.
+	SiblingMounts map[string]map[string]string
 	// LiveLogWriter, when set, is tee'd alongside stdout and stderr
 	// during the container run so callers can stream output while the
 	// container is still alive. Heavyweight roles wire this to their
 	// liveLogs registry.
 	LiveLogWriter io.Writer
+	// CircuitBreaker, when set, is consulted before every launch
+	// attempt (Allow returning false short-circuits to an error) and
+	// notified of failures (RecordFailure) and successes
+	// (RecordSuccess). Only the heavyweight container-runtime CB is
+	// currently wired.
+	CircuitBreaker runAgentCircuitBreaker
+}
+
+// runAgentCircuitBreaker is the narrow surface runAgent needs from the
+// container-runtime circuit breaker. Defined as an interface so tests
+// and future backends can substitute a fake without importing the
+// circuitbreaker package.
+type runAgentCircuitBreaker interface {
+	Allow() bool
+	RecordFailure()
+	RecordSuccess()
 }
 
 // agentResult is runAgent's return envelope. It bundles the parsed
@@ -119,9 +139,10 @@ type agentResult struct {
 // construction, Launch, stdout/stderr drain, wait, NDJSON parsing,
 // usage accumulation, and token-limit fallback. Spec construction
 // dispatches on the role's mount mode: mountReadWrite roles get the
-// full heavyweight spec (task worktree, board context, per-task
-// labels), while mountReadOnly and mountNone roles get an inspector
-// spec.
+// full heavyweight spec (worktree mounts, board + sibling context,
+// per-task labels), while mountReadOnly and mountNone roles get an
+// inspector spec. A role that resolves to an in-process harness skips
+// the executor and runs through launchInProcess.
 func (r *Runner) runAgent(
 	ctx context.Context,
 	role AgentRole,
@@ -140,10 +161,29 @@ func (r *Runner) runAgent(
 		return nil, fmt.Errorf("runAgent: binding for %s has no ParseResult", role.Slug)
 	}
 
+	// role.PromptTmpl carries a user-authored preamble that shapes
+	// the agent's behavior. When non-empty, prepend it to the
+	// caller's prompt so the agent sees the preamble first and
+	// the runtime input second, separated by a blank line. No
+	// template substitution — the preamble is whatever the user
+	// typed into the Agents-tab editor, verbatim. Built-in roles
+	// leave PromptTmpl empty, so the default path is a no-op.
+	//
+	// Effective for agents invoked via Runner.RunAgent (the flow
+	// engine's launcher). The turn-loop callers (GenerateTitle,
+	// GenerateCommitMessage, GenerateOversight, RunRefinement,
+	// RunIdeation) construct their own rendered prompts and
+	// bypass this preamble; they're scoped to built-in roles with
+	// empty PromptTmpl, so their behavior is unchanged.
+	if role.PromptTmpl != "" {
+		prompt = role.PromptTmpl + "\n\n" + prompt
+	}
+
 	// Resolve the sandbox, newest tier first:
-	//   1. role.Harness: a per-call pin a caller sets on a copy of a
-	//      built-in role. Wins over every per-task / env tier so a
-	//      role pinned to "codex" always reaches Codex.
+	//   1. role.Harness — the agent descriptor's explicit harness
+	//      pin (set by user-authored clones). Wins over every
+	//      per-task / env tier so a role marked "codex" always
+	//      reaches Codex.
 	//   2. Per-task per-activity override (SandboxByActivity).
 	//   3. Per-task sandbox.
 	//   4. Env-file per-activity setting.
@@ -156,17 +196,19 @@ func (r *Runner) runAgent(
 		primary = r.sandboxForTaskActivity(task, binding.Activity)
 	}
 
-	// Derive a per-call context with the role's timeout.
+	// Derive a per-call context with the role's timeout. Callers that
+	// already own a sub-deadline supply their own context via opts.
 	runCtx := ctx
+	var cancel context.CancelFunc
+	if runCtx == nil {
+		runCtx = r.shutdownCtx
+	}
 	if binding.Timeout != nil {
 		if d := binding.Timeout(task); d > 0 {
-			var cancel context.CancelFunc
 			runCtx, cancel = context.WithTimeout(runCtx, d)
 			defer cancel()
 		}
 	}
-	// The span events bracket a launch whether or not it ran out of time.
-	recordCtx := context.WithoutCancel(runCtx)
 
 	// Compose the container name once; the retry reuses it so users
 	// watching logs see the original name rather than two unrelated
@@ -178,7 +220,8 @@ func (r *Runner) runAgent(
 	}
 
 	// Activity used for sandbox resolution, label, span events, and
-	// usage attribution. Callers may override it via opts.
+	// usage attribution. Callers may override via opts to split
+	// sub-variants of the same role (oversight vs oversight-test).
 	activity := binding.Activity
 	if opts.ActivityOverride != "" {
 		activity = opts.ActivityOverride
@@ -199,12 +242,17 @@ func (r *Runner) runAgent(
 	// span accounting (the heavyweight turn loop will).
 	launchOnce := func(sb harness.ID) (*agentResult, error) {
 		if opts.EmitSpanEvents && task != nil {
-			_ = r.taskStore(task.ID).InsertEvent(recordCtx, task.ID, store.EventTypeSpanStart,
+			_ = r.taskStore(task.ID).InsertEvent(r.shutdownCtx, task.ID, store.EventTypeSpanStart,
 				store.SpanData{Phase: "container_run", Label: string(activity)})
 			defer func() {
-				_ = r.taskStore(task.ID).InsertEvent(recordCtx, task.ID, store.EventTypeSpanEnd,
+				_ = r.taskStore(task.ID).InsertEvent(r.shutdownCtx, task.ID, store.EventTypeSpanEnd,
 					store.SpanData{Phase: "container_run", Label: string(activity)})
 			}()
+		}
+		// The executor has no in-process harness to launch, so a role that
+		// resolves to one runs through the agent-graph seam instead.
+		if harness.InProcess(sb) {
+			return r.launchInProcess(runCtx, role, binding, containerName, prompt, sb, opts)
 		}
 		return r.launchOne(runCtx, role, binding, containerName, prompt, sb, labels, task, opts)
 	}
@@ -282,15 +330,50 @@ func (r *Runner) roleModel(binding agentBinding, sb harness.ID, opts runAgentOpt
 	return r.modelFromEnvForSandbox(sb)
 }
 
-// errEmptyOutput reports an agent run that exited cleanly without writing
-// any output. The turn loop retries a resumed session that ends this way
-// with a fresh session.
-var errEmptyOutput = errors.New("empty output")
+// launchInProcess runs one sub-agent invocation on an in-process harness
+// through the agent-graph seam, for a role whose resolved harness the
+// executor cannot launch. Only prompt-only roles (mountNone: title,
+// oversight, commit message) qualify: the run gets no worktree, its
+// result is the run's final text, and the binding's ParseResult reads it
+// like a subprocess result. A role that mounts the workspace is driven
+// by the subprocess turn loop and has no in-process form here, so it is
+// refused. sessionID seeds the run's trace node ids.
+//
+// The in-process run reports no usage to the runner, so the returned
+// output carries zero tokens and cost.
+func (r *Runner) launchInProcess(
+	ctx context.Context,
+	role AgentRole,
+	binding agentBinding,
+	sessionID, prompt string,
+	sb harness.ID,
+	opts runAgentOpts,
+) (*agentResult, error) {
+	if binding.MountMode != mountNone {
+		return nil, fmt.Errorf("%s: harness %q runs in-process and cannot launch a role that mounts the workspace", role.Slug, sb)
+	}
+	cfg, err := r.agenticModelConfig()
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", role.Slug, err)
+	}
+	if model := r.roleModel(binding, sb, opts); model != "" {
+		cfg.Model = model
+	}
+	res, err := agentgraph.RunAgent(ctx, sessionID, cfg, role.Slug, "", prompt, "", nil)
+	if err != nil {
+		return nil, fmt.Errorf("%s: in-process run: %w", role.Slug, err)
+	}
+	return &agentResult{
+		Output:      &agentOutput{Result: res.Final, StopReason: "end_turn", ActualSandbox: sb},
+		SandboxUsed: sb,
+	}, nil
+}
 
 // launchOne builds the container spec, invokes backend.Launch, drains
 // the streams, and parses the NDJSON result for a single sub-agent
 // invocation. It dispatches on binding.MountMode to add the right volume
-// mounts and feeds the optional live-log tee when supplied via opts.
+// mounts and feeds optional heavyweight concerns (live-log tee,
+// circuit breaker) when supplied via opts.
 func (r *Runner) launchOne(
 	ctx context.Context,
 	role AgentRole,
@@ -301,6 +384,12 @@ func (r *Runner) launchOne(
 	task *store.Task,
 	opts runAgentOpts,
 ) (*agentResult, error) {
+	// Short-circuit on an open container-runtime circuit breaker. Only
+	// heavyweight callers wire this today; the header roles pass nil.
+	if opts.CircuitBreaker != nil && !opts.CircuitBreaker.Allow() {
+		return nil, fmt.Errorf("%s: container circuit breaker open: container runtime may be unavailable", role.Slug)
+	}
+
 	// Resolve the model with the explicit override > role-specific
 	// resolver > env-derived default. This mirrors the priority
 	// buildContainerSpecForSandbox applied before the migration.
@@ -309,8 +398,8 @@ func (r *Runner) launchOne(
 	var spec executor.ContainerSpec
 	switch binding.MountMode {
 	case mountReadWrite:
-		// Heavyweight spec builder already handles the task worktree,
-		// board context, and per-task labels.
+		// Heavyweight spec builder already handles worktree mounts,
+		// board + sibling context, and per-task labels.
 		spec = r.buildContainerSpecForSandbox(
 			containerName,
 			taskIDString(task),
@@ -318,6 +407,7 @@ func (r *Runner) launchOne(
 			opts.SessionID,
 			opts.WorktreeOverrides,
 			opts.BoardDir,
+			opts.SiblingMounts,
 			opts.ModelOverride,
 			sb,
 		)
@@ -339,6 +429,9 @@ func (r *Runner) launchOne(
 
 	handle, launchErr := r.backend.Launch(ctx, spec)
 	if launchErr != nil {
+		if opts.CircuitBreaker != nil {
+			opts.CircuitBreaker.RecordFailure()
+		}
 		return nil, fmt.Errorf("launch %s container: %w", role.Slug, launchErr)
 	}
 	if opts.OnLaunch != nil {
@@ -367,6 +460,13 @@ func (r *Runner) launchOne(
 	}
 	exitCode, waitErr := handle.Wait()
 
+	// Exit code 125 is the container runtime's "engine error" signal
+	// (podman / docker). Record it against the circuit breaker even
+	// when ctx is still alive so repeated engine failures trip it.
+	if exitCode == 125 && ctx.Err() == nil && opts.CircuitBreaker != nil {
+		opts.CircuitBreaker.RecordFailure()
+	}
+
 	// Context cancellation → report as terminated (matches the legacy
 	// title/oversight/commit behavior).
 	if ctx.Err() != nil {
@@ -387,11 +487,13 @@ func (r *Runner) launchOne(
 		}
 		if exitCode != 0 {
 			// No wait error: distinguish this from a crash so the
-			// failure classifier records it as Unknown.
+			// auto-retry classifier treats it as Unknown (no retry).
+			// Matches pre-migration behavior in the heavyweight
+			// runContainer path.
 			return nil, fmt.Errorf("%s container exited with code %d: stderr=%s",
 				role.Slug, exitCode, truncate(string(rawStderr), 200))
 		}
-		return nil, fmt.Errorf("%s: %w", role.Slug, errEmptyOutput)
+		return nil, fmt.Errorf("%s: empty output", role.Slug)
 	}
 
 	// Parse first so a non-zero exit with a valid final NDJSON payload
@@ -414,6 +516,12 @@ func (r *Runner) launchOne(
 		logger.Runner.Warn(role.Slug+": container exited non-zero but produced valid output",
 			"code", exitCode, "sandbox", sb, "model", model)
 	}
+	// Successful happy-path → mark the circuit breaker healthy if one
+	// is configured. Opening-then-closing tracks runtime state when a
+	// transient engine issue resolved itself.
+	if opts.CircuitBreaker != nil {
+		opts.CircuitBreaker.RecordSuccess()
+	}
 	output.ActualSandbox = sb
 	return &agentResult{
 		Output:      output,
@@ -425,20 +533,24 @@ func (r *Runner) launchOne(
 
 // buildInspectorSpec produces a ContainerSpec for headless or read-only
 // inspector roles. For mountNone it returns the same spec
-// buildBaseContainerSpec produces. For mountReadOnly it sets WorkDir to
-// the workspace folder so the agent has a natural CWD to inspect from.
+// buildBaseContainerSpec produces. For mountReadOnly it layers every
+// configured workspace as a read-only volume plus the workspace
+// instructions file (CLAUDE.md / AGENTS.md) and sets WorkDir so the
+// agent has a natural CWD to inspect from. Worker-container mode is
+// intentionally not involved — inspector roles are short-lived and
+// cheap to spin up ephemerally.
 func (r *Runner) buildInspectorSpec(
-	containerName, _ string,
+	containerName, model string,
 	sb harness.ID,
 	mode mountMode,
 ) executor.ContainerSpec {
-	spec := r.buildBaseContainerSpec(containerName, sb)
+	spec := r.buildBaseContainerSpec(containerName, model, sb)
 	if mode != mountReadOnly {
 		return spec
 	}
 
-	// Host backend runs in a real workspace directory; cwd is the
-	// workspace folder.
+	// Host backend runs in a real workspace directory; cwd is the first
+	// configured workspace.
 	for _, ws := range r.currentWorkspaces() {
 		ws = strings.TrimSpace(ws)
 		if ws != "" {

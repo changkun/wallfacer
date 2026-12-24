@@ -1,11 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package runner
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -13,7 +10,6 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/spec"
 )
@@ -33,7 +29,7 @@ func (r *Runner) AssessDrift(ctx context.Context, specBody string, affects, chan
 	ctx, cancel := context.WithTimeout(ctx, 120*time.Second)
 	defer cancel()
 
-	prompt := prompts.DriftAssessment(prompts.DriftData{
+	prompt := r.promptsMgr.DriftAssessment(prompts.DriftData{
 		SpecBody:     specBody,
 		Affects:      strings.Join(affects, "\n"),
 		ChangedFiles: strings.Join(changedFiles, "\n"),
@@ -84,7 +80,7 @@ func parseDriftVerdict(raw string) (spec.DriftVerdict, error) {
 		return spec.DriftVerdict{}, fmt.Errorf("no JSON object in drift output: %s", truncate(raw, 200))
 	}
 	var v spec.DriftVerdict
-	if err := json.Unmarshal([]byte(s[start:end+1]), &v, jsonopt.Read); err != nil {
+	if err := json.Unmarshal([]byte(s[start:end+1]), &v); err != nil {
 		return spec.DriftVerdict{}, fmt.Errorf("parse drift verdict: %w", err)
 	}
 	return v, nil

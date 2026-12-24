@@ -1,12 +1,9 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
 	"bytes"
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,21 +14,52 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/pkg/authkit"
+
+	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
+// TestBuildConfigResponse_HidesCrossOrgWorkspace guards the per-org active
+// workspace: the active set is global server state, so after an org switch it
+// can still point at the previous org's group. A principal that can't see that
+// group must not get it back as the active workspace (it would carry the prior
+// org's board across the switch).
+func TestBuildConfigResponse_HidesCrossOrgWorkspace(t *testing.T) {
+	h, ws := newTestHandlerWithWorkspaces(t)
+	h.SetCloudMode(true) // org isolation only applies to cloud deployments
+	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
+		{Folders: []string{ws}, OrgID: "org-a"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Same org: the active workspace is presented.
+	ctxA := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: "org-a"})
+	respA := h.buildConfigResponse(ctxA, nil)
+	if got, _ := respA["workspaces"].([]string); len(got) != 1 || got[0] != ws {
+		t.Errorf("org-a workspaces = %v, want [%s]", respA["workspaces"], ws)
+	}
+
+	// Different org: the cross-org active workspace is hidden.
+	ctxB := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: "org-b"})
+	respB := h.buildConfigResponse(ctxB, nil)
+	if got, _ := respB["workspaces"].([]string); len(got) != 0 {
+		t.Errorf("org-b workspaces = %v, want empty (cross-org hidden)", respB["workspaces"])
+	}
+}
+
 // workspacesBody returns a JSON body for POST /api/workspaces containing the
 // provided paths. It uses json.Marshal so that path separators are escaped
 // correctly on Windows (backslashes would otherwise produce invalid JSON).
 func workspacesBody(t *testing.T, paths ...string) *bytes.Reader {
 	t.Helper()
-	b, err := json.Marshal(map[string][]string{"workspaces": paths}, jsonopt.Write)
+	b, err := json.Marshal(map[string][]string{"workspaces": paths})
 	if err != nil {
 		t.Fatalf("marshal workspaces body: %v", err)
 	}
@@ -97,7 +125,7 @@ func newTestHandlerWithWorkspaces(t *testing.T) (*Handler, string) {
 		Workspaces: []string{ws},
 	})
 	t.Cleanup(r.WaitBackground)
-	h := NewHandler(s, r, configDir, []string{ws})
+	h := NewHandler(s, r, configDir, []string{ws}, nil)
 	return h, ws
 }
 
@@ -113,7 +141,7 @@ func TestGetConfig_ReturnsWorkspaces(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	workspaces, ok := resp["workspaces"].([]any)
@@ -159,7 +187,7 @@ func TestGetConfig_ExcludesDormantFromWorkspaceGroups(t *testing.T) {
 			Workspaces *[]string `json:"workspaces"` // pointer distinguishes null from []
 		} `json:"workspace_groups"`
 	}
-	if err := json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	for _, g := range resp.WorkspaceGroups {
@@ -198,7 +226,7 @@ func TestGetConfig_PromotesActiveGroupToFront(t *testing.T) {
 			Workspaces []string `json:"workspaces"`
 		} `json:"workspace_groups"`
 	}
-	if err := json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	got := make([]string, 0, len(resp.WorkspaceGroups))
@@ -229,7 +257,7 @@ func TestGetConfig_UsesCWDForWorkspaceBrowserPathWithoutWorkspaces(t *testing.T)
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if got, ok := resp["workspace_browser_path"].(string); !ok || got != cwd {
@@ -246,7 +274,7 @@ func TestUpdateConfig_PersistsWorkspaceGroups(t *testing.T) {
 	type wsGroupReq struct {
 		WorkspaceGroups []wsGroup `json:"workspace_groups"`
 	}
-	b, _ := json.Marshal(wsGroupReq{WorkspaceGroups: []wsGroup{{Workspaces: []string{ws, ws + "/../" + filepath.Base(ws)}}}}, jsonopt.Write)
+	b, _ := json.Marshal(wsGroupReq{WorkspaceGroups: []wsGroup{{Workspaces: []string{ws, ws + "/../" + filepath.Base(ws)}}}})
 	body := strings.NewReader(string(b))
 	req := httptest.NewRequest(http.MethodPut, "/api/config", body)
 	w := httptest.NewRecorder()
@@ -260,7 +288,7 @@ func TestUpdateConfig_PersistsWorkspaceGroups(t *testing.T) {
 	cfgW := httptest.NewRecorder()
 	h.GetConfig(cfgW, cfgReq)
 	var resp map[string]any
-	if err := json.UnmarshalRead(cfgW.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(cfgW.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	groups, ok := resp["workspace_groups"].([]any)
@@ -284,7 +312,7 @@ func TestUpdateWorkspaces_RoundTripsToConfig(t *testing.T) {
 	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
 	pick := t.TempDir()
 
-	body, _ := json.Marshal(map[string]any{"workspaces": []string{pick}}, jsonopt.Write)
+	body, _ := json.Marshal(map[string]any{"workspaces": []string{pick}})
 	req := httptest.NewRequest(http.MethodPut, "/api/workspaces", bytes.NewReader(body))
 	w := httptest.NewRecorder()
 	switchWorkspacesViaConfig(h, w, req)
@@ -299,7 +327,7 @@ func TestUpdateWorkspaces_RoundTripsToConfig(t *testing.T) {
 		t.Fatalf("GET /api/config: expected 200, got %d", cfgW.Code)
 	}
 	var resp map[string]any
-	if err := json.UnmarshalRead(cfgW.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(cfgW.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	workspaces, ok := resp["workspaces"].([]any)
@@ -311,6 +339,183 @@ func TestUpdateWorkspaces_RoundTripsToConfig(t *testing.T) {
 	}
 }
 
+// TestUpdateWorkspaces_RoundTripsForOrgPrincipal pins the real create+activate
+// flow (what WorkspacePicker uses) for an org caller: creating a workspace
+// stamps it for the caller's org (ownerPrincipal), so activating it and the
+// very next GET /api/config keep it visible rather than dropping the board to
+// "Pick a workspace". Ownership is claimed at create, not activate — a raw
+// path-switch to an unowned folder is intentionally out-of-scope under strict
+// isolation.
+func TestUpdateWorkspaces_RoundTripsForOrgPrincipal(t *testing.T) {
+	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
+	pick := t.TempDir()
+	id := &authkit.Identity{Sub: "user-1", OrgID: "org-a"}
+	ctx := auth.WithIdentity(context.Background(), id)
+
+	// Create (stamps CreatedBy=user-1, OrgID=org-a).
+	createBody, _ := json.Marshal(map[string]any{"name": "w", "folders": []string{pick}})
+	createReq := httptest.NewRequest(http.MethodPost, "/api/workspaces", bytes.NewReader(createBody)).WithContext(ctx)
+	createW := httptest.NewRecorder()
+	h.CreateWorkspace(createW, createReq)
+	if createW.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", createW.Code, createW.Body.String())
+	}
+	var created struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(createW.Body.Bytes(), &created); err != nil || created.ID == "" {
+		t.Fatalf("decode create: %v (%s)", err, createW.Body.String())
+	}
+
+	// Activate by id.
+	actReq := httptest.NewRequest(http.MethodPost, "/api/workspaces/"+created.ID+"/activate", nil).WithContext(ctx)
+	actReq.SetPathValue("id", created.ID)
+	actW := httptest.NewRecorder()
+	h.ActivateWorkspace(actW, actReq)
+	if actW.Code != http.StatusOK {
+		t.Fatalf("activate: %d %s", actW.Code, actW.Body.String())
+	}
+
+	// GET /api/config as the org principal: the activated org-owned workspace stays visible.
+	cfgReq := httptest.NewRequest(http.MethodGet, "/api/config", nil).WithContext(ctx)
+	cfgW := httptest.NewRecorder()
+	h.GetConfig(cfgW, cfgReq)
+	var resp map[string]any
+	if err := json.NewDecoder(cfgW.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	workspaces, ok := resp["workspaces"].([]any)
+	if !ok || len(workspaces) == 0 {
+		t.Fatalf("expected activated org-owned workspace visible to org principal, got %#v", resp["workspaces"])
+	}
+	if workspaces[0].(string) != pick {
+		t.Errorf("expected workspace %q, got %q", pick, workspaces[0])
+	}
+}
+
+// TestVisibleWorkspaces_HidesOrgWorkspaceFromMismatchedPrincipal is the
+// regression guard for the isolation leak: when the active workspace group is
+// stamped to org A, a personal (or org-B) caller must see no active workspace,
+// matching what buildConfigResponse already reports. Local callers (no
+// principal) and the owning org still see it.
+func TestVisibleWorkspaces_HidesOrgWorkspaceFromMismatchedPrincipal(t *testing.T) {
+	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
+	h.SetCloudMode(true) // org isolation only applies to cloud deployments
+	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
+		{Folders: []string{ws}, CreatedBy: "owner", OrgID: "org-a"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Local mode (no principal): visible.
+	if got := h.visibleWorkspaces(context.Background()); len(got) != 1 || got[0] != ws {
+		t.Errorf("local visibleWorkspaces = %v, want [%s]", got, ws)
+	}
+	// Owning org: visible.
+	ctxA := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: "org-a"})
+	if got := h.visibleWorkspaces(ctxA); len(got) != 1 || got[0] != ws {
+		t.Errorf("org-a visibleWorkspaces = %v, want [%s]", got, ws)
+	}
+	// Personal caller: hidden (org group not in personal view).
+	ctxPersonal := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: ""})
+	if got := h.visibleWorkspaces(ctxPersonal); len(got) != 0 {
+		t.Errorf("personal visibleWorkspaces = %v, want empty", got)
+	}
+	// Different org: hidden.
+	ctxB := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: "org-b"})
+	if got := h.visibleWorkspaces(ctxB); len(got) != 0 {
+		t.Errorf("org-b visibleWorkspaces = %v, want empty", got)
+	}
+}
+
+// configActiveWorkspaces GETs /api/config as ctx and returns the reported
+// active workspace folders.
+func configActiveWorkspaces(t *testing.T, ctx context.Context, h *Handler) []string { //nolint:revive // testing.T conventionally precedes context in test helpers
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, "/api/config", nil).WithContext(ctx)
+	w := httptest.NewRecorder()
+	h.GetConfig(w, req)
+	var resp map[string]any
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode /api/config: %v", err)
+	}
+	raw, _ := resp["workspaces"].([]any)
+	out := make([]string, 0, len(raw))
+	for _, v := range raw {
+		out = append(out, v.(string))
+	}
+	return out
+}
+
+// TestConfig_OrgViewDropsLegacyActiveWorkspace is the reproducer for "can still
+// see the active workspace after switch": a legacy (unowned) active workspace —
+// the state of every project before per-account isolation — stays visible in
+// personal view but must NOT carry across into an org view. Switching to an org
+// gives a clean slate, not the previous personal board.
+func TestConfig_OrgViewDropsLegacyActiveWorkspace(t *testing.T) {
+	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
+	// Active workspace is legacy: no CreatedBy, no OrgID.
+	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
+		{Folders: []string{ws}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	personal := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: ""})
+	if got := configActiveWorkspaces(t, personal, h); len(got) != 1 || got[0] != ws {
+		t.Errorf("personal view: active workspaces = %v, want [%s]", got, ws)
+	}
+
+	org := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: "org-a"})
+	if got := configActiveWorkspaces(t, org, h); len(got) != 0 {
+		t.Errorf("org view after switch: active workspaces = %v, want [] (clean slate)", got)
+	}
+}
+
+// TestGetSpecTree_HiddenForMismatchedPrincipal proves the leak fix reaches a
+// browser-facing read surface: the Plan spec tree must be empty for a caller
+// who cannot see the org-stamped active workspace, even though the workspace
+// has specs on disk.
+func TestGetSpecTree_HiddenForMismatchedPrincipal(t *testing.T) {
+	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
+	h.SetCloudMode(true) // org isolation only applies to cloud deployments
+	specsDir := filepath.Join(ws, "specs")
+	if err := os.MkdirAll(specsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(specsDir, "README.md"), []byte("# Specs\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
+		{Folders: []string{ws}, CreatedBy: "owner", OrgID: "org-a"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Local caller sees the roadmap index.
+	if tree := h.collectSpecTree(context.Background()); tree.Index == nil {
+		t.Fatal("expected roadmap index for local caller, got nil")
+	}
+	// Personal caller (cannot see org workspace) gets an empty tree.
+	ctxPersonal := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: ""})
+	if tree := h.collectSpecTree(ctxPersonal); tree.Index != nil || len(tree.Nodes) != 0 {
+		t.Errorf("expected empty spec tree for mismatched principal, got index=%v nodes=%d", tree.Index, len(tree.Nodes))
+	}
+}
+
+func TestGetConfig_AutoimplementFalseByDefault(t *testing.T) {
+	h, _ := newTestHandlerWithWorkspaces(t)
+	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
+	w := httptest.NewRecorder()
+	h.GetConfig(w, req)
+
+	var resp map[string]any
+	_ = json.NewDecoder(w.Body).Decode(&resp)
+	if autoimplement, ok := resp["autoimplement"].(bool); !ok || autoimplement {
+		t.Errorf("expected autoimplement=false by default, got %v", resp["autoimplement"])
+	}
+}
+
 func TestGetConfig_OmitsRetiredIdeationSchedulerFields(t *testing.T) {
 	h, _ := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
@@ -318,11 +523,30 @@ func TestGetConfig_OmitsRetiredIdeationSchedulerFields(t *testing.T) {
 	h.GetConfig(w, req)
 
 	var resp map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&resp)
 
 	for _, key := range []string{"ideation", "ideation_running", "ideation_interval", "ideation_next_run"} {
 		if _, ok := resp[key]; ok {
 			t.Fatalf("config response included retired key %q", key)
+		}
+	}
+}
+
+func TestUpdateConfig_AcceptsRetiredIdeationSchedulerFields(t *testing.T) {
+	h, _ := newTestHandlerWithWorkspaces(t)
+	body := strings.NewReader(`{"ideation": true, "ideation_interval": 15}`)
+	req := httptest.NewRequest(http.MethodPut, "/api/config", body)
+	w := httptest.NewRecorder()
+	h.UpdateConfig(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	var resp map[string]any
+	_ = json.NewDecoder(w.Body).Decode(&resp)
+	for _, key := range []string{"ideation", "ideation_running", "ideation_interval", "ideation_next_run"} {
+		if _, ok := resp[key]; ok {
+			t.Fatalf("update response included retired key %q", key)
 		}
 	}
 }
@@ -348,7 +572,7 @@ func TestBrowseWorkspaces_HiddenFoldersExcludedByDefault(t *testing.T) {
 	var resp struct {
 		Entries []workspaceBrowseEntry `json:"entries"`
 	}
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	for _, entry := range resp.Entries {
@@ -371,7 +595,7 @@ func TestBrowseWorkspaces_AcceptsTrailingSlash(t *testing.T) {
 	var resp struct {
 		Path string `json:"path"`
 	}
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp.Path != ws {
@@ -396,7 +620,7 @@ func TestBrowseWorkspaces_HiddenFoldersIncludedWhenRequested(t *testing.T) {
 	var resp struct {
 		Entries []workspaceBrowseEntry `json:"entries"`
 	}
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	found := false
@@ -423,7 +647,7 @@ func TestGetConfig_AlwaysIncludesCodexSandbox(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	raw, ok := resp["sandboxes"].([]any)
@@ -478,7 +702,7 @@ func TestGetConfig_CursorUsableByDefault(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	usable, ok := resp["sandbox_usable"].(map[string]any)
@@ -503,7 +727,7 @@ func TestGetConfig_OpenCodeUsableByDefault(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	usable, ok := resp["sandbox_usable"].(map[string]any)
@@ -533,7 +757,7 @@ func TestGetConfig_ReportsCodexUnavailableWhenUntested(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	usable, ok := resp["sandbox_usable"].(map[string]any)
@@ -557,7 +781,7 @@ func TestGetConfig_ReportsCodexUsableWithHostAuth(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	usable, ok := resp["sandbox_usable"].(map[string]any)
@@ -579,7 +803,7 @@ func TestGetConfig_SandboxActivities(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -627,6 +851,67 @@ func TestUpdateConfig_InvalidJSON(t *testing.T) {
 	}
 }
 
+func TestUpdateConfig_EnableAutoimplement(t *testing.T) {
+	h := newTestHandler(t)
+	if h.AutoimplementEnabled() {
+		t.Fatal("autoimplement should be off initially")
+	}
+
+	body := `{"autoimplement": true}`
+	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(body))
+	w := httptest.NewRecorder()
+	h.UpdateConfig(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+
+	var resp map[string]any
+	_ = json.NewDecoder(w.Body).Decode(&resp)
+
+	if enabled, ok := resp["autoimplement"].(bool); !ok || !enabled {
+		t.Errorf("expected autoimplement=true in response, got %v", resp["autoimplement"])
+	}
+	if !h.AutoimplementEnabled() {
+		t.Error("expected autoimplement to be enabled after update")
+	}
+}
+
+func TestUpdateConfig_DisableAutoimplement(t *testing.T) {
+	h := newTestHandler(t)
+	h.SetAutoimplement(true)
+
+	body := `{"autoimplement": false}`
+	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(body))
+	w := httptest.NewRecorder()
+	h.UpdateConfig(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", w.Code)
+	}
+	if h.AutoimplementEnabled() {
+		t.Error("expected autoimplement to be disabled")
+	}
+}
+
+func TestUpdateConfig_NoFieldChangesNothing(t *testing.T) {
+	h := newTestHandler(t)
+	h.SetAutoimplement(true)
+
+	// Empty body — should not change autoimplement.
+	body := `{}`
+	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(body))
+	w := httptest.NewRecorder()
+	h.UpdateConfig(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", w.Code)
+	}
+	if !h.AutoimplementEnabled() {
+		t.Error("expected autoimplement to remain enabled when not specified in request")
+	}
+}
+
 // --- GetFiles ---
 
 func TestGetFiles_EmptyWorkspace(t *testing.T) {
@@ -639,7 +924,7 @@ func TestGetFiles_EmptyWorkspace(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&resp)
 
 	files, ok := resp["files"].([]any)
 	if !ok {
@@ -666,7 +951,7 @@ func TestGetFiles_ListsWorkspaceFiles(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&resp)
 
 	files, ok := resp["files"].([]any)
 	if !ok {
@@ -702,7 +987,7 @@ func TestGetFiles_SkipsHiddenDirs(t *testing.T) {
 	h.GetFiles(w, req)
 
 	var resp map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&resp)
 
 	files, _ := resp["files"].([]any)
 
@@ -728,7 +1013,7 @@ func TestGetFiles_SkipsNodeModules(t *testing.T) {
 	h.GetFiles(w, req)
 
 	var resp map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&resp)
 
 	files, _ := resp["files"].([]any)
 
@@ -751,7 +1036,7 @@ func TestGitStatus_NoWorkspaces(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var statuses []any
-	_ = json.UnmarshalRead(w.Body, &statuses, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&statuses)
 
 	if len(statuses) != 0 {
 		t.Errorf("expected 0 statuses (no workspaces), got %d", len(statuses))
@@ -846,7 +1131,7 @@ func TestGitBranches_ValidRepo(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&resp)
 
 	if _, ok := resp["branches"]; !ok {
 		t.Error("expected branches in response")
@@ -1047,7 +1332,7 @@ func newTestHandlerWithWorkspacesFromRepo(t *testing.T, repo string) (*Handler, 
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{Workspaces: []string{repo}})
 	t.Cleanup(r.WaitBackground)
-	return NewHandler(s, r, configDir, []string{repo}), repo
+	return NewHandler(s, r, configDir, []string{repo}, nil), repo
 }
 
 // --- UpdateWorkspaces ---
@@ -1077,7 +1362,7 @@ func newTestHandlerWithRealWorkspaceManager(t *testing.T) (*Handler, *workspace.
 	}
 
 	ws := t.TempDir()
-	wsMgr, err := workspace.NewManager(configDir, dataDir, []string{ws})
+	wsMgr, err := workspace.NewManager(configDir, dataDir, envFile, []string{ws})
 	if err != nil {
 		t.Fatalf("NewManager: %v", err)
 	}
@@ -1089,7 +1374,7 @@ func newTestHandlerWithRealWorkspaceManager(t *testing.T) (*Handler, *workspace.
 	t.Cleanup(r.WaitBackground)
 	t.Cleanup(r.Shutdown)
 
-	h := NewHandler(s, r, configDir, []string{ws})
+	h := NewHandler(s, r, configDir, []string{ws}, nil)
 	return h, wsMgr, ws
 }
 
@@ -1102,7 +1387,7 @@ func switchWorkspacesViaConfig(h *Handler, w http.ResponseWriter, r *http.Reques
 		Workspaces []string `json:"workspaces"`
 	}
 	if r.Body != nil {
-		_ = json.UnmarshalRead(r.Body, &body, jsonopt.Read)
+		_ = json.NewDecoder(r.Body).Decode(&body)
 	}
 	if _, err := h.workspace.Switch(body.Workspaces); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -1122,7 +1407,7 @@ func TestUpdateWorkspaces_SwitchesToNewWorkspace(t *testing.T) {
 	type wsReq struct {
 		Workspaces []string `json:"workspaces"`
 	}
-	b, _ := json.Marshal(wsReq{Workspaces: []string{newWS}}, jsonopt.Write)
+	b, _ := json.Marshal(wsReq{Workspaces: []string{newWS}})
 	body := strings.NewReader(string(b))
 	req := httptest.NewRequest(http.MethodPost, "/api/workspaces", body)
 	w := httptest.NewRecorder()
@@ -1133,7 +1418,7 @@ func TestUpdateWorkspaces_SwitchesToNewWorkspace(t *testing.T) {
 	}
 
 	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	workspaces, ok := resp["workspaces"].([]any)
@@ -1168,7 +1453,7 @@ func TestUpdateWorkspaces_AllowedDuringInProgress(t *testing.T) {
 	type wsReq struct {
 		Workspaces []string `json:"workspaces"`
 	}
-	b, _ := json.Marshal(wsReq{Workspaces: []string{newWS}}, jsonopt.Write)
+	b, _ := json.Marshal(wsReq{Workspaces: []string{newWS}})
 	body := strings.NewReader(string(b))
 	req := httptest.NewRequest(http.MethodPost, "/api/workspaces", body)
 	w := httptest.NewRecorder()
@@ -1210,7 +1495,7 @@ func TestUpdateWorkspaces_SubscriptionUpdatesHandlerStore(t *testing.T) {
 	type wsReq struct {
 		Workspaces []string `json:"workspaces"`
 	}
-	b, _ := json.Marshal(wsReq{Workspaces: []string{newWS}}, jsonopt.Write)
+	b, _ := json.Marshal(wsReq{Workspaces: []string{newWS}})
 	body := strings.NewReader(string(b))
 	req := httptest.NewRequest(http.MethodPost, "/api/workspaces", body)
 	w := httptest.NewRecorder()
@@ -1249,6 +1534,139 @@ func TestUpdateWorkspaces_SubscriptionUpdatesHandlerStore(t *testing.T) {
 	}
 }
 
+// TestForCurrentStore_ScopesToViewedGroup verifies that automation actions
+// (auto-promote, auto-retry, auto-test, auto-submit, auto-sync)
+// see only the currently viewed workspace group's store, even when other
+// groups have active stores holding backlog tasks. Pinned against regressing
+// to the global behavior where automation fanned out across every active
+// group.
+func TestForCurrentStore_ScopesToViewedGroup(t *testing.T) {
+	h, wsMgr, _ := newTestHandlerWithRealWorkspaceManager(t)
+	ctx := context.Background()
+
+	// Create a backlog task in the initial group (A).
+	sA, ok := h.currentStore()
+	if !ok || sA == nil {
+		t.Fatal("expected initial store")
+	}
+	taskA, err := sA.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task in group A", Timeout: 15})
+	if err != nil {
+		t.Fatalf("CreateTask A: %v", err)
+	}
+	// Keep the store alive across the switch by pinning an in-progress task.
+	if err := sA.UpdateTaskStatus(ctx, taskA.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatalf("UpdateTaskStatus A: %v", err)
+	}
+
+	// Switch to a second workspace group (B).
+	newWS := t.TempDir()
+	req := httptest.NewRequest(http.MethodPost, "/api/workspaces", workspacesBody(t, newWS))
+	w := httptest.NewRecorder()
+	switchWorkspacesViaConfig(h, w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("switch group: expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// Wait for the subscription goroutine to propagate the snapshot.
+	deadline := time.Now().Add(500 * time.Millisecond)
+	for time.Now().Before(deadline) {
+		if s, _ := h.currentStore(); s != nil && s != sA {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	sB, ok := h.currentStore()
+	if !ok || sB == nil || sB == sA {
+		t.Fatalf("expected new store for group B; got sA=%p sB=%p", sA, sB)
+	}
+	if _, err := sB.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task in group B", Timeout: 15}); err != nil {
+		t.Fatalf("CreateTask B: %v", err)
+	}
+
+	// Workspace A stays active while it has an in-progress task pinning it.
+	if snaps := wsMgr.AllActiveSnapshots(); len(snaps) < 2 {
+		t.Fatalf("both groups should stay active while A has in-progress work; saw %d", len(snaps))
+	}
+
+	// forCurrentStore must visit only the viewed group (B). Workspace A, though
+	// still active, is out of scope for automation.
+	var seenByCurrent []*store.Store
+	h.forCurrentStore(func(s *store.Store, _ []string) {
+		seenByCurrent = append(seenByCurrent, s)
+	})
+	if len(seenByCurrent) != 1 {
+		t.Fatalf("forCurrentStore should visit exactly 1 store (the viewed group); got %d", len(seenByCurrent))
+	}
+	if seenByCurrent[0] != sB {
+		t.Errorf("forCurrentStore should visit group B's store; got a different store")
+	}
+	if seenByCurrent[0] == sA {
+		t.Error("forCurrentStore leaked group A's store into scope")
+	}
+}
+
+// TestCountInProgress_ScopedToViewedGroup pins that parallel budgets
+// (WALLFACER_MAX_PARALLEL / WALLFACER_MAX_TEST_PARALLEL) are per-group:
+// tasks in-flight in other groups do not consume the viewed group's
+// concurrency budget.
+func TestCountInProgress_ScopedToViewedGroup(t *testing.T) {
+	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
+	ctx := context.Background()
+
+	sA, _ := h.currentStore()
+	// Create one regular in-progress task and one test in-progress task in A.
+	tA, err := sA.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "regular A", Timeout: 15})
+	if err != nil {
+		t.Fatalf("CreateTask regular A: %v", err)
+	}
+	if err := sA.UpdateTaskStatus(ctx, tA.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatalf("UpdateTaskStatus regular A: %v", err)
+	}
+	tAT, err := sA.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test A", Timeout: 15})
+	if err != nil {
+		t.Fatalf("CreateTask test A: %v", err)
+	}
+	if err := sA.UpdateTaskTestRun(ctx, tAT.ID, true, ""); err != nil {
+		t.Fatalf("UpdateTaskTestRun A: %v", err)
+	}
+	if err := sA.UpdateTaskStatus(ctx, tAT.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatalf("UpdateTaskStatus test A: %v", err)
+	}
+
+	// Sanity: viewed group is A; counts reflect A.
+	if got := h.countGlobalInProgress(); got != 1 {
+		t.Fatalf("viewing A: countGlobalInProgress = %d, want 1", got)
+	}
+	if got := h.countGlobalTestsInProgress(ctx); got != 1 {
+		t.Fatalf("viewing A: countGlobalTestsInProgress = %d, want 1", got)
+	}
+
+	// Switch to group B (A stays active via its in-progress tasks).
+	newWS := t.TempDir()
+	req := httptest.NewRequest(http.MethodPost, "/api/workspaces", workspacesBody(t, newWS))
+	w := httptest.NewRecorder()
+	switchWorkspacesViaConfig(h, w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("switch group: %d: %s", w.Code, w.Body.String())
+	}
+	deadline := time.Now().Add(500 * time.Millisecond)
+	for time.Now().Before(deadline) {
+		if s, _ := h.currentStore(); s != nil && s != sA {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	// Workspace B is empty; its concurrency budget must be fresh (0), even
+	// though group A still has a regular + test task running.
+	if got := h.countGlobalInProgress(); got != 0 {
+		t.Errorf("viewing empty B: countGlobalInProgress = %d, want 0 (A's in-flight must not consume B's budget)", got)
+	}
+	if got := h.countGlobalTestsInProgress(ctx); got != 0 {
+		t.Errorf("viewing empty B: countGlobalTestsInProgress = %d, want 0", got)
+	}
+}
+
 // TestMaxConcurrentTasks_PerGroupOverride pins that setting a per-group
 // limit via workspace_groups in PUT /api/config overrides
 // WALLFACER_MAX_PARALLEL only for the viewed group, and that a stored
@@ -1269,7 +1687,7 @@ func TestMaxConcurrentTasks_PerGroupOverride(t *testing.T) {
 	}
 	two := 2
 	body := reqBody{WorkspaceGroups: []workspace.Workspace{{Folders: []string{ws}, MaxParallel: &two}}}
-	b, _ := json.Marshal(body, jsonopt.Write)
+	b, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(string(b)))
 	w := httptest.NewRecorder()
 	h.UpdateConfig(w, req)
@@ -1284,7 +1702,7 @@ func TestMaxConcurrentTasks_PerGroupOverride(t *testing.T) {
 	// Stored override of 0 means unlimited (sentinel huge value).
 	zero := 0
 	body = reqBody{WorkspaceGroups: []workspace.Workspace{{Folders: []string{ws}, MaxParallel: &zero}}}
-	b, _ = json.Marshal(body, jsonopt.Write)
+	b, _ = json.Marshal(body)
 	req = httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(string(b)))
 	w = httptest.NewRecorder()
 	h.UpdateConfig(w, req)
@@ -1297,7 +1715,7 @@ func TestMaxConcurrentTasks_PerGroupOverride(t *testing.T) {
 
 	// Removing the override (nil pointer) falls back to the env default.
 	body = reqBody{WorkspaceGroups: []workspace.Workspace{{Folders: []string{ws}}}}
-	b, _ = json.Marshal(body, jsonopt.Write)
+	b, _ = json.Marshal(body)
 	req = httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(string(b)))
 	w = httptest.NewRecorder()
 	h.UpdateConfig(w, req)
@@ -1309,12 +1727,90 @@ func TestMaxConcurrentTasks_PerGroupOverride(t *testing.T) {
 	}
 }
 
+// TestAutomationToggles_ScopedPerWorkspaceGroup pins that automation
+// toggles (autoimplement, autotest, etc.) are stored per workspace group:
+// toggling autoimplement on in group A and switching to group B (which has
+// never been toggled) must leave autoimplement off in B. Switching back to
+// A must restore it. Autopush stays global and is deliberately excluded.
+func TestAutomationToggles_ScopedPerWorkspaceGroup(t *testing.T) {
+	h, wsMgr, wsA := newTestHandlerWithRealWorkspaceManager(t)
+
+	// Enable autoimplement and autotest in group A via the HTTP handler so
+	// the persistence side-effect matches production.
+	pilot := true
+	tst := true
+	b, _ := json.Marshal(struct {
+		Autoimplement *bool `json:"autoimplement"`
+		Autotest      *bool `json:"autotest"`
+	}{&pilot, &tst})
+	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(string(b)))
+	w := httptest.NewRecorder()
+	h.UpdateConfig(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("enable in A: %d: %s", w.Code, w.Body.String())
+	}
+	if !h.AutoimplementEnabled() || !h.AutotestEnabled() {
+		t.Fatalf("toggles should be on in A")
+	}
+
+	// Switch to a fresh group B.
+	wsB := t.TempDir()
+	req = httptest.NewRequest(http.MethodPost, "/api/workspaces", workspacesBody(t, wsB))
+	w = httptest.NewRecorder()
+	switchWorkspacesViaConfig(h, w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("switch to B: %d: %s", w.Code, w.Body.String())
+	}
+	// Poll until the subscription goroutine has applied the B snapshot
+	// and cleared the toggles. The HTTP PUT completes before
+	// applySnapshot runs on the manager's subscription goroutine.
+	deadline := time.Now().Add(500 * time.Millisecond)
+	for time.Now().Before(deadline) {
+		if !h.AutoimplementEnabled() && !h.AutotestEnabled() {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	// Workspace B has never seen a toggle before — every automation must be
+	// off regardless of what A had on.
+	if h.AutoimplementEnabled() {
+		t.Errorf("autoimplement leaked into fresh group B")
+	}
+	if h.AutotestEnabled() {
+		t.Errorf("autotest leaked into fresh group B")
+	}
+
+	// Switch back to A and the toggles must return to their saved state.
+	req = httptest.NewRequest(http.MethodPost, "/api/workspaces", workspacesBody(t, wsA))
+	w = httptest.NewRecorder()
+	switchWorkspacesViaConfig(h, w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("switch back to A: %d: %s", w.Code, w.Body.String())
+	}
+	// Poll until the subscription goroutine has reapplied the A snapshot
+	// and the toggles have been restored — the workspace update returns
+	// before applySnapshot runs on the subscription goroutine.
+	deadline = time.Now().Add(500 * time.Millisecond)
+	for time.Now().Before(deadline) {
+		if h.AutoimplementEnabled() && h.AutotestEnabled() {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !h.AutoimplementEnabled() || !h.AutotestEnabled() {
+		t.Errorf("toggles should be restored in A after round-trip (autoimplement=%v autotest=%v)",
+			h.AutoimplementEnabled(), h.AutotestEnabled())
+	}
+	_ = wsMgr
+}
+
 // --- strict JSON decoding ---
 
 // TestUpdateConfig_RejectsUnknownFields verifies that unknown JSON keys return 400.
 func TestUpdateConfig_RejectsUnknownFields(t *testing.T) {
 	h, _ := newTestHandlerWithWorkspaces(t)
-	body := `{"workspace_groups": [], "unknown_field": "surprise"}`
+	body := `{"autoimplement": true, "unknown_field": "surprise"}`
 	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(body))
 	w := httptest.NewRecorder()
 	h.UpdateConfig(w, req)
@@ -1328,7 +1824,7 @@ func TestUpdateConfig_RejectsUnknownFields(t *testing.T) {
 // the JSON object returns 400.
 func TestUpdateConfig_RejectsTrailingContent(t *testing.T) {
 	h, _ := newTestHandlerWithWorkspaces(t)
-	body := `{"workspace_groups": []} trailing`
+	body := `{"autoimplement": true} trailing`
 	req := httptest.NewRequest(http.MethodPut, "/api/config", strings.NewReader(body))
 	w := httptest.NewRecorder()
 	h.UpdateConfig(w, req)
@@ -1387,7 +1883,7 @@ func TestDefaultSandbox_EmptyConfigReturnsClaude(t *testing.T) {
 // jsonStr returns the JSON-encoded form of s (with surrounding quotes).
 // Needed for Windows paths that contain backslashes.
 func jsonStr(s string) string {
-	b, _ := json.Marshal(s, jsonopt.Write)
+	b, _ := json.Marshal(s)
 	return string(b)
 }
 
@@ -1410,7 +1906,7 @@ func TestMkdirWorkspace_CreatesDirectory(t *testing.T) {
 		t.Fatal("expected a directory")
 	}
 	var resp map[string]string
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp["path"] != target {
@@ -1487,7 +1983,7 @@ func TestRenameWorkspace_RenamesDirectory(t *testing.T) {
 		t.Fatalf("expected new directory to exist: %v", err)
 	}
 	var resp map[string]string
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp["path"] != newPath {
@@ -1587,48 +2083,141 @@ func TestActiveGroupInfosNilManager(t *testing.T) {
 	}
 }
 
-// TestCountInProgress_ScopedToViewedGroup pins that the parallel budget
-// (WALLFACER_MAX_PARALLEL) is per-group:
-// tasks in-flight in other groups do not consume the viewed group's
-// concurrency budget.
-func TestCountInProgress_ScopedToViewedGroup(t *testing.T) {
-	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
-	ctx := context.Background()
-
-	sA, _ := h.currentStore()
-	// Create one in-progress task in A.
-	tA, err := sA.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "regular A", Timeout: 15})
-	if err != nil {
-		t.Fatalf("CreateTask regular A: %v", err)
-	}
-	if err := sA.UpdateTaskStatus(ctx, tA.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus regular A: %v", err)
-	}
-
-	// Sanity: viewed group is A; counts reflect A.
-	if got := h.countGlobalInProgress(); got != 1 {
-		t.Fatalf("viewing A: countGlobalInProgress = %d, want 1", got)
-	}
-
-	// Switch to group B (A stays active via its in-progress tasks).
-	newWS := t.TempDir()
-	req := httptest.NewRequest(http.MethodPost, "/api/workspaces", workspacesBody(t, newWS))
+func TestGetConfig_IncludesTerminalEnabled(t *testing.T) {
+	h, _ := newTestHandlerWithWorkspaces(t)
+	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
 	w := httptest.NewRecorder()
-	switchWorkspacesViaConfig(h, w, req)
+	h.GetConfig(w, req)
+
 	if w.Code != http.StatusOK {
-		t.Fatalf("switch group: %d: %s", w.Code, w.Body.String())
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
-	deadline := time.Now().Add(500 * time.Millisecond)
-	for time.Now().Before(deadline) {
-		if s, _ := h.currentStore(); s != nil && s != sA {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
+	var resp map[string]any
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	te, ok := resp["terminal_enabled"]
+	if !ok {
+		t.Fatal("terminal_enabled key missing from config response")
+	}
+	if te.(bool) != true {
+		t.Errorf("terminal_enabled = %v; want true by default", te)
+	}
+}
+
+func TestConfigResponse_IncludesAgentSessionWindowDays(t *testing.T) {
+	ws := t.TempDir()
+	configDir := t.TempDir()
+
+	s, err := storetest.NewFileStore(t, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
 	}
 
-	// Workspace B is empty; its concurrency budget must be fresh (0), even
-	// though group A still has tasks running.
-	if got := h.countGlobalInProgress(); got != 0 {
-		t.Errorf("viewing empty B: countGlobalInProgress = %d, want 0 (A's in-flight must not consume B's budget)", got)
+	// Seed the env file with an explicit override so we can verify that
+	// /api/config surfaces the parsed value (not just the default).
+	envPath := filepath.Join(t.TempDir(), ".env")
+	if err := os.WriteFile(envPath, []byte("WALLFACER_PLANNING_WINDOW_DAYS=14\n"), 0600); err != nil {
+		t.Fatalf("write env: %v", err)
 	}
+
+	r := runner.NewRunner(s, runner.RunnerConfig{
+		EnvFile:    envPath,
+		Workspaces: []string{ws},
+	})
+	t.Cleanup(r.WaitBackground)
+	h := NewHandler(s, r, configDir, []string{ws}, nil)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
+	w := httptest.NewRecorder()
+	h.GetConfig(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", w.Code, w.Body.String())
+	}
+	var resp map[string]any
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+
+	got, ok := resp["agent_session_window_days"]
+	if !ok {
+		t.Fatal("agent_session_window_days missing from config response")
+	}
+	// JSON numbers decode into float64 when the target is map[string]any.
+	if n, _ := got.(float64); int(n) != 14 {
+		t.Errorf("agent_session_window_days = %v, want 14", got)
+	}
+}
+
+func TestConfigResponse_AgentSessionWindowDaysDefault(t *testing.T) {
+	// With no env file configured (h.envFile == ""), the handler must still
+	// return a sensible default so the UI always has a value to start with.
+	h, _ := newTestHandlerWithWorkspacesFromRepo(t, t.TempDir())
+
+	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
+	w := httptest.NewRecorder()
+	h.GetConfig(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", w.Code, w.Body.String())
+	}
+	var resp map[string]any
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	got, ok := resp["agent_session_window_days"]
+	if !ok {
+		t.Fatal("agent_session_window_days missing from config response")
+	}
+	if n, _ := got.(float64); int(n) != 30 {
+		t.Errorf("agent_session_window_days = %v, want 30 (default)", got)
+	}
+}
+
+// TestApplyBoolToggle verifies the toggle helper: it invokes onEnable with the
+// caller-supplied (detached) context when the feature becomes enabled, forwards
+// that context unchanged, skips onEnable when disabled, and is a no-op for a nil
+// request value. The detached context must outlive the request, so a context
+// the caller later cancels (as the HTTP server cancels r.Context()) must not be
+// what onEnable receives.
+func TestApplyBoolToggle(t *testing.T) {
+	t.Run("enabled forwards detached context", func(t *testing.T) {
+		enable := true
+		got := make(chan context.Context, 1)
+		applyBoolToggle(context.Background(), &enable,
+			func(bool) {}, func() bool { return true },
+			func(c context.Context) { got <- c })
+		select {
+		case c := <-got:
+			if c.Err() != nil {
+				t.Fatalf("onEnable received a cancelled context: %v", c.Err())
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("onEnable was not invoked when enabled")
+		}
+	})
+
+	t.Run("disabled does not invoke onEnable", func(t *testing.T) {
+		enable := false
+		called := make(chan struct{}, 1)
+		applyBoolToggle(context.Background(), &enable,
+			func(bool) {}, func() bool { return false },
+			func(context.Context) { called <- struct{}{} })
+		select {
+		case <-called:
+			t.Fatal("onEnable was invoked while disabled")
+		case <-time.After(200 * time.Millisecond):
+		}
+	})
+
+	t.Run("nil request value is a no-op", func(t *testing.T) {
+		setCalled := false
+		applyBoolToggle(context.Background(), nil,
+			func(bool) { setCalled = true }, func() bool { return true },
+			func(context.Context) { t.Fatal("onEnable invoked for nil reqVal") })
+		if setCalled {
+			t.Fatal("set invoked for nil reqVal")
+		}
+	})
 }

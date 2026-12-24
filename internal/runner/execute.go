@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package runner
 
 import (
@@ -10,6 +7,8 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,8 +16,59 @@ import (
 	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
+)
+
+// Compiled regex patterns for test verdict extraction. These are evaluated in
+// priority order by parseTestVerdict: markdown bold markers first, then
+// explicit labeled patterns, then content-level heuristics, then LLM-style
+// inference. Adding a new pattern here requires updating the corresponding
+// section in inferPassFromContent or parseTestVerdictFromLine.
+var (
+	// verdictLabelPattern detects explicit labeled verdict lines such as:
+	// "Result: PASS", "Verdict: FAILED", "Status - Pass", etc.
+	verdictLabelPattern = regexp.MustCompile(`(?i)\b(?:RESULT|VERDICT|STATUS|OUTCOME|CONCLUSION|SUMMARY)\s*[:\-]?\s*(PASS|PASSED|PASSING|FAIL|FAILED|FAILURE|FAILS)\b`)
+	// negatedPassPattern catches explicit negative-pass language near a verdict token.
+	// This is treated as a failure to avoid false positives like "NO PASS".
+	negatedPassPattern = regexp.MustCompile(`(?i)\b(?:NO|NOT)\s+PASS(?:ED|ING)?\b`)
+
+	// Content-level pass inference patterns for common test runner output formats
+	// that don't use the explicit PASS/FAIL vocabulary.
+
+	// xPassingPattern matches Mocha/Jest style: "5 passing", "5 passing (23ms)".
+	xPassingPattern = regexp.MustCompile(`(?i)\b\d+\s+passing\b`)
+	// allPassedPattern matches "all tests passed", "all 5 checks passed", etc.
+	allPassedPattern = regexp.MustCompile(`(?i)\ball\s+(?:\d+\s+)?(?:tests?|checks?|specs?|examples?)\s+pass(?:ed)?\b`)
+	// goTestOKPattern matches Go's "ok  github.com/foo/bar  0.003s" at line start.
+	goTestOKPattern = regexp.MustCompile(`(?im)^ok\s+\S`)
+	// buildSuccessPattern matches Maven/Gradle "BUILD SUCCESS".
+	buildSuccessPattern = regexp.MustCompile(`(?i)\bBUILD\s+SUCCESS\b`)
+	// nPassedPattern matches "5 passed", "5 tests passed", "5 examples passed" (pytest, rspec, etc.).
+	nPassedPattern = regexp.MustCompile(`(?i)\b\d+\s+(?:tests?\s+|specs?\s+|examples?\s+)?passed\b`)
+	// allGreenPattern matches "all green", "all 4 cases ... green", "(all green)", etc.
+	allGreenPattern = regexp.MustCompile(`(?i)\ball\s+green\b`)
+	// succeedPattern matches "passes succeed", "tests succeed", "both succeed", etc.
+	succeedPattern = regexp.MustCompile(`(?i)\b(?:pass(?:es)?|tests?|both|all)\s+succeed(?:ed|s)?\b`)
+	// failureInContentPattern detects non-zero failure counts used to guard
+	// against false-positive pass inference in mixed output like "5 passed, 1 failed".
+	failureInContentPattern = regexp.MustCompile(`(?i)\b[1-9]\d*\s+(?:tests?\s+)?(?:failed|failures?|failing)\b`)
+
+	// LLM-style verdict inference patterns for test agents that conclude
+	// everything passes but forget to emit the explicit **PASS** marker.
+
+	// satisfiesRequirementsPattern matches "satisfies every requirement", "satisfies all requirements", etc.
+	satisfiesRequirementsPattern = regexp.MustCompile(`(?i)\bsatisfies\s+(?:every|all)\s+requirement`)
+	// allRequirementsMetPattern matches "all requirements are met", "all requirements met", "meets all requirements", etc.
+	allRequirementsMetPattern = regexp.MustCompile(`(?i)\b(?:all\s+requirements?\s+(?:are\s+)?met|meets?\s+(?:all|every)\s+requirements?)\b`)
+	// noChangesNeededPattern matches "no changes are needed", "no changes needed", "no changes required", etc.
+	noChangesNeededPattern = regexp.MustCompile(`(?i)\bno\s+changes\s+(?:are\s+)?(?:needed|required|necessary)\b`)
+	// correctAsWrittenPattern matches "correct as written", "correct as-is", etc.
+	correctAsWrittenPattern = regexp.MustCompile(`(?i)\bcorrect\s+as[\s\-](?:written|is)\b`)
+	// llmFailureGuardPattern detects explicit failure language from an LLM test
+	// agent to prevent false-positive pass inference from the patterns above.
+	llmFailureGuardPattern = regexp.MustCompile(`(?i)\b(?:requirement.*(?:not|un)\s*met|does\s+not\s+(?:meet|satisfy)|fail(?:s|ed)?\s+to\s+(?:meet|satisfy)|missing\s+requirement|unmet\s+requirement)\b`)
 )
 
 // classifyFailure returns the machine-readable FailureCategory for a task
@@ -55,6 +105,39 @@ func classifyFailure(err error, isError bool, result string) store.FailureCatego
 	return store.FailureCategoryUnknown
 }
 
+// tryAutoRetry checks whether the task should be automatically retried given
+// the failure category. It returns true and resets the task to backlog when:
+//   - the per-category budget is > 0, AND
+//   - the total auto-retry count is < constants.MaxAutoRetries.
+//
+// The caller must set statusSet=true before calling and return immediately
+// when tryAutoRetry returns true, so the deferred guard does not overwrite
+// the backlog status.
+func (r *Runner) tryAutoRetry(bgCtx context.Context, taskID uuid.UUID, category store.FailureCategory) bool {
+	t, err := r.taskStore(taskID).GetTask(bgCtx, taskID)
+	if err != nil {
+		return false
+	}
+	if !store.IsAutoRetryEligible(*t, category) {
+		return false
+	}
+	if err := r.taskStore(taskID).IncrementAutoRetryCount(bgCtx, taskID, category); err != nil {
+		logger.Runner.Warn("tryAutoRetry: IncrementAutoRetryCount failed", "task", taskID, "category", category, "error", err)
+		return false
+	}
+	// Re-read to get the updated count for the event message.
+	if updated, err := r.taskStore(taskID).GetTask(bgCtx, taskID); err == nil {
+		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
+
+			"message": fmt.Sprintf("auto-retry %d/%d after %s",
+				updated.AutoRetryCount, constants.MaxAutoRetries, category),
+		})
+	}
+	_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusBacklog)
+
+	return true
+}
+
 // Run is the main task execution loop. It sets up worktrees, runs the agent
 // in a container, handles auto-continue turns, and transitions the task to the
 // appropriate terminal state (done/waiting/failed).
@@ -81,6 +164,9 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 			category := store.FailureCategoryUnknown
 			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, category)
 
+			if r.tryAutoRetry(bgCtx, taskID, category) {
+				return
+			}
 			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
 
 			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
@@ -108,11 +194,114 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 		// non-fatal: continue execution
 	}
 
-	// Every task runs the built-in pipeline. A record written while fleets
-	// existed may still name one in FlowID; the field is not read for
-	// dispatch, and the task's timeline says once that the fleet is gone.
-	r.noteRemovedFleet(bgCtx, task)
-	r.noteSeveralWorktrees(bgCtx, task)
+	// Resolve the task's flow: task.FlowID when it names a registered flow,
+	// otherwise "implement". The implement path stays on the turn loop
+	// below (multi-turn semantics the linear engine does not express
+	// yet); any other flow runs through the flow engine.
+	flowSlug := "implement"
+	if r.flows != nil {
+		flowSlug = r.flows.ResolveForTask(task)
+	}
+
+	// A flow marked Agentic (a delegating fleet, or a pinned chain saved with
+	// the flag) runs through the in-process topos agent-graph runtime
+	// (internal/agentgraph) rather than the flow engine. The flow is compiled
+	// into a topos.Region and run on the model the env file configures; a run
+	// without a model credential is refused before worktree setup. The run
+	// executes in the task worktree, which is set up below, and driveToposRun
+	// persists the trace, then commits and merges the worktree. It has no test
+	// step and no oversight, and the task passes through waiting to done
+	// without stopping there.
+	agenticFlow, foundAgenticFlow := r.flowBySlug(flowSlug)
+	agentic := foundAgenticFlow && agenticFlow.Agentic
+
+	// Non-implement flows: run through the flow engine.
+	// The engine walks the flow's steps linearly (with parallel-sibling
+	// fan-out) and launches each agent via Runner.RunAgent. The
+	// implement flow stays on the turn loop below because it needs
+	// multi-turn semantics the engine does not express yet.
+	//
+	// This branch returns before worktree setup, so the steps run in the
+	// workspace folders themselves and nothing is committed: the task walks
+	// waiting -> committing -> done without calling the commit pipeline. That
+	// is a known gap of the fixed-sequence path, not a guarantee.
+	if !agentic && flowSlug != "implement" && r.flowEngine != nil {
+		statusSet = true
+		f, ok := r.flows.Get(flowSlug)
+		if !ok {
+			err := fmt.Errorf("unknown flow %q", flowSlug)
+			logger.Runner.Error("flow resolve", "task", taskID, "error", err)
+			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
+			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, classifyFailure(err, false, ""))
+			_ = r.taskStore(taskID).UpdateTaskResult(bgCtx, taskID, err.Error(), "", "", 0)
+			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]string{"error": err.Error()})
+			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
+				store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusFailed, store.TriggerSystem, nil))
+			return
+		}
+		flowTimeout := time.Duration(task.Timeout) * time.Minute
+		if flowTimeout <= 0 {
+			flowTimeout = constants.DefaultTaskTimeout
+		}
+		flowCtx, flowCancel := context.WithTimeout(bgCtx, flowTimeout)
+		defer flowCancel()
+		if runErr := r.flowEngine.Execute(flowCtx, f, task); runErr != nil {
+			if cur, _ := r.taskStore(taskID).GetTask(bgCtx, taskID); cur != nil && cur.Status == store.TaskStatusCancelled {
+				return
+			}
+			category := classifyFailure(runErr, false, "")
+			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, category)
+			if r.tryAutoRetry(bgCtx, taskID, category) {
+				return
+			}
+			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
+			_ = r.taskStore(taskID).UpdateTaskResult(bgCtx, taskID, runErr.Error(), "", "", 0)
+			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]string{"error": runErr.Error()})
+			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
+				store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusFailed, store.TriggerSystem, nil))
+			return
+		}
+		// Follow the in_progress → waiting → committing → done path
+		// (the state machine does not allow a direct in_progress → done
+		// transition).
+		_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusWaiting)
+		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
+			store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusWaiting, store.TriggerSystem, nil))
+		_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusCommitting)
+		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
+			store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusCommitting, store.TriggerSystem, nil))
+		_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusDone)
+		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
+			store.NewStateChangeData(store.TaskStatusCommitting, store.TaskStatusDone, store.TriggerSystem, nil))
+		return
+	}
+
+	// Native Topos harness: an implement-path task whose resolved harness runs
+	// in-process executes as a single in-process topos agent (a one-node region)
+	// instead of launching a subprocess harness. Agentic flows share its worktree
+	// setup below but dispatch through their compiled region. Dispatch happens
+	// after worktree setup, so the agent's tools run in the task's worktree;
+	// the oversight worker and turn loop are skipped for it, and driveToposRun
+	// commits and merges without stopping in waiting. While harness.Default() is
+	// Claude this only triggers for a task explicitly pinned to the topos
+	// harness. A test run of such a task stays on the turn loop, where the
+	// testing activity resolves to the default subprocess harness.
+	nativeTopos := !task.IsTestRun && harness.InProcess(r.sandboxForTask(task))
+	toposRun := agentic || nativeTopos
+
+	// An in-process run needs a model config. Resolve it here, before the
+	// worktree is set up, so a run that has none (no model credential, or a
+	// secret store that cannot be read) is refused with nothing created and
+	// nothing run on its behalf.
+	if toposRun {
+		if _, cfgErr := r.agenticModelConfig(); cfgErr != nil {
+			statusSet = true
+			r.failToposRun(bgCtx, taskID, cfgErr)
+			return
+		}
+	}
+
+	isTestRun := task.IsTestRun
 
 	// Extract per-task model override (empty string means use global default).
 	modelOverride := task.EffectiveModel()
@@ -127,9 +316,14 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 
 	// Launch periodic oversight generation while the turn-loop executes.
 	// The goroutine exits when Run returns (oversightCancel is deferred).
-	oversightCtx, oversightCancel := context.WithCancel(ctx)
-	defer oversightCancel()
-	go r.periodicOversightWorker(oversightCtx, taskID)
+	// Skip for test runs — those are short verification passes where the
+	// implementation oversight is already finalized — and for native topos
+	// runs, which produce their own live trace and never enter the turn loop.
+	if !isTestRun && !toposRun {
+		oversightCtx, oversightCancel := context.WithCancel(ctx)
+		defer oversightCancel()
+		go r.periodicOversightWorker(oversightCtx, taskID)
+	}
 
 	// Set up worktrees only if not already present.
 	worktreePaths := task.WorktreePaths
@@ -190,17 +384,41 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 		}
 	}
 
+	// Agentic flow dispatch: now that the worktree exists, run the compiled
+	// multi-agent region rooted there so its edits enter the shared commit path.
+	if agentic {
+		statusSet = true
+		r.runAgenticFlow(bgCtx, taskID, *task, agenticFlow, prompt, firstWorktreePath(worktreePaths))
+		return
+	}
+
+	// Native Topos harness dispatch: now that the worktree exists, run the task
+	// as a single in-process topos agent rooted at that worktree (so its tools
+	// edit the real repo), bypassing the subprocess turn loop below.
+	if nativeTopos {
+		statusSet = true
+		r.runNativeTopos(bgCtx, taskID, *task, prompt, firstWorktreePath(worktreePaths))
+		return
+	}
+
 	turns := task.Turns
+
+	// testSessionID tracks the test agent's session across turns so that
+	// multi-turn test runs (max_tokens/pause_turn) can resume their own
+	// session rather than starting a fresh empty-prompt session.
+	// It is kept separate from sessionID which holds the implementation session.
+	var testSessionID string
 
 	// NOTE: The agent's -p --resume mode reports per-invocation totals for both
 	// cost (total_cost_usd) and usage tokens — they are NOT session-cumulative.
 	// Each container invocation's values represent only that invocation's
 	// consumption, so we accumulate them directly without delta subtraction.
 
-	// Prepare board context.
+	// Prepare board context and sibling mounts in a single fused call.
+	var siblingMounts map[string]map[string]string
 	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "board_context", Label: "board_context"})
 
-	boardJSON, boardErr := r.generateBoardContext(taskID)
+	boardJSON, siblingMounts, boardErr := r.generateBoardContextAndMounts(taskID, task.MountWorktrees)
 	if boardErr != nil {
 		logger.Runner.Warn("board context failed", "task", taskID, "error", boardErr)
 	}
@@ -224,25 +442,34 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 		turns++
 		logger.Runner.Info("turn", "task", taskID, "turn", turns, "session", sessionID, "timeout", timeout)
 
-		// Refresh board.json before each turn so it reflects the latest state.
+		// Refresh board.json and sibling mounts before each turn so they reflect latest state.
 		if boardDir != "" {
 			boardRefreshLabel := fmt.Sprintf("board_context_%d", turns)
 			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "board_context", Label: boardRefreshLabel})
 
-			if data, err := r.generateBoardContext(taskID); err == nil {
+			if data, mounts, err := r.generateBoardContextAndMounts(taskID, task.MountWorktrees); err == nil {
 				_ = os.WriteFile(filepath.Join(boardDir, "board.json"), data, 0644)
+
+				siblingMounts = mounts
 			}
 			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanEnd, store.SpanData{Phase: "board_context", Label: boardRefreshLabel})
 
 		}
 
+		runActivity := activityImplementation
+		if isTestRun {
+			runActivity = activityTesting
+		}
 		turnLabel := fmt.Sprintf("implementation_%d", turns)
+		if isTestRun {
+			turnLabel = fmt.Sprintf("test_%d", turns)
+		}
 		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "agent_turn", Label: turnLabel})
 
-		output, rawStdout, rawStderr, err := r.runContainer(ctx, taskID, prompt, sessionID, worktreePaths, boardDir, modelOverride, activityImplementation)
+		output, rawStdout, rawStderr, err := r.runContainer(ctx, taskID, prompt, sessionID, worktreePaths, boardDir, siblingMounts, modelOverride, runActivity)
 		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSpanEnd, store.SpanData{Phase: "agent_turn", Label: turnLabel})
 
-		if saveErr := r.taskStore(taskID).SaveTurnOutput(bgCtx, taskID, turns, rawStdout, rawStderr); saveErr != nil {
+		if saveErr := r.taskStore(taskID).SaveTurnOutput(taskID, turns, rawStdout, rawStderr); saveErr != nil {
 			logger.Runner.Error("save turn output", "task", taskID, "turn", turns, "error", saveErr)
 		}
 		if captureErr := r.captureTaskCommits(bgCtx, taskID, turns, worktreePaths); captureErr != nil {
@@ -269,7 +496,7 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 			}
 
 			// If resume produced empty output, drop the session and retry.
-			if sessionID != "" && errors.Is(err, errEmptyOutput) {
+			if sessionID != "" && strings.Contains(err.Error(), "empty output from container") {
 				logger.Runner.Warn("resume produced empty output, retrying without session",
 					"task", taskID, "session", sessionID)
 				_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]string{
@@ -295,6 +522,9 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]string{"error": err.Error()})
 
 			statusSet = true
+			if r.tryAutoRetry(bgCtx, taskID, category) {
+				return
+			}
 			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
 
 			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
@@ -322,13 +552,29 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 			}
 		}
 
-		if output.SessionID != "" {
-			sessionID = output.SessionID
+		if isTestRun {
+			// During a test run, preserve the implementation agent's result and
+			// session ID — only track the turn count so progress is visible.
+			// Also capture the test agent's session ID for multi-turn continuation.
+			if output.SessionID != "" {
+				testSessionID = output.SessionID
+			}
+			_ = r.taskStore(taskID).UpdateTaskTurns(bgCtx, taskID, turns)
+
+		} else {
+			if output.SessionID != "" {
+				sessionID = output.SessionID
+			}
+			_ = r.taskStore(taskID).UpdateTaskResult(bgCtx, taskID, output.Result, sessionID, output.StopReason, turns)
+
 		}
-		_ = r.taskStore(taskID).UpdateTaskResult(bgCtx, taskID, output.Result, sessionID, output.StopReason, turns)
 
 		// Accumulate per-invocation cost and token values directly.
+		// Attribute to Test sub-agent when in test mode, Implementation otherwise.
 		subAgent := store.SandboxActivityImplementation
+		if isTestRun {
+			subAgent = store.SandboxActivityTest
+		}
 		_ = r.taskStore(taskID).AccumulateSubAgentUsage(bgCtx, taskID, subAgent, store.TaskUsage{
 
 			InputTokens:          output.Usage.InputTokens,
@@ -405,6 +651,9 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, category)
 
 			statusSet = true
+			if r.tryAutoRetry(bgCtx, taskID, category) {
+				return
+			}
 			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
 
 			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
@@ -420,7 +669,13 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 		switch output.StopReason {
 		case "end_turn":
 			statusSet = true
-			// Move to waiting for human review; Done runs the commit pipeline.
+			if isTestRun {
+				// Test verification complete: don't commit, return to waiting with verdict.
+				r.finalizeTestRun(bgCtx, taskID, *task, output.Result)
+				return
+			}
+			// Move to waiting for human review. Auto-submit (if enabled)
+			// will pick up the task and run the commit pipeline.
 			r.GenerateOversightBackground(taskID)
 			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusWaiting)
 
@@ -436,8 +691,16 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 			return
 
 		case "max_tokens", "pause_turn":
+			if output.StopReason == "max_tokens" {
+				r.notifyStopReason(taskID, output.StopReason)
+			}
 			logger.Runner.Info("auto-continuing", "task", taskID, "stop_reason", output.StopReason)
 			prompt = ""
+			// For test runs, resume the test agent's own session rather than
+			// the implementation session (which must be preserved untouched).
+			if isTestRun && testSessionID != "" {
+				sessionID = testSessionID
+			}
 			continue
 
 		default:
@@ -447,6 +710,12 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 				return
 			}
 			statusSet = true
+			if isTestRun {
+				// Test run ended without an explicit stop_reason. Record
+				// "fail" when no verdict is detected so the task is not auto-submitted.
+				r.finalizeTestRun(bgCtx, taskID, *task, output.Result)
+				return
+			}
 			r.GenerateOversight(taskID)
 			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusWaiting)
 
@@ -466,7 +735,12 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 // in_progress and Run() is invoked so the agent can resolve them
 // interactively; the task returns to prevStatus only after the agent finishes.
 func (r *Runner) SyncWorktrees(taskID uuid.UUID, sessionID string, prevStatus store.TaskStatus) {
+	// Stop the per-task worker before rebasing — the worker holds bind mounts
+	// to the worktree. It will be auto-recreated on the next Launch() call.
+	r.StopTaskWorker(taskID)
+
 	bgCtx := r.shutdownCtx
+	testStateInvalidated := false
 
 	statusSet := false
 	defer func() {
@@ -635,6 +909,10 @@ func (r *Runner) SyncWorktrees(taskID uuid.UUID, sessionID string, prevStatus st
 				"max_attempts": constants.MaxRebaseRetries,
 				"result":       fmt.Sprintf("Automatic conflict resolver exhausted retries for %s. Handing off to the main agent for interactive resolution.", filepath.Base(repoPath)),
 			})
+			if !testStateInvalidated {
+				_ = r.taskStore(taskID).UpdateTaskTestRun(bgCtx, taskID, false, "")
+
+			}
 			conflictPrompt := fmt.Sprintf(
 				"Syncing your worktree with the latest %s branch failed due to conflicting "+
 					"changes in %s. The rebase was aborted and the worktree is back to its "+
@@ -675,6 +953,10 @@ func (r *Runner) SyncWorktrees(taskID uuid.UUID, sessionID string, prevStatus st
 						"`git stash list`. Handing off to agent to re-apply them.",
 					filepath.Base(repoPath)),
 			})
+			if !testStateInvalidated {
+				_ = r.taskStore(taskID).UpdateTaskTestRun(bgCtx, taskID, false, "")
+
+			}
 			stashPrompt := fmt.Sprintf(
 				"The worktree %s was successfully rebased onto %s, but your "+
 					"uncommitted changes could not be automatically restored because "+
@@ -695,6 +977,11 @@ func (r *Runner) SyncWorktrees(taskID uuid.UUID, sessionID string, prevStatus st
 
 			"result": fmt.Sprintf("Successfully synced %s with %s.", filepath.Base(repoPath), defBranch),
 		})
+		if !testStateInvalidated && conflictDetected {
+			_ = r.taskStore(taskID).UpdateTaskTestRun(bgCtx, taskID, false, "")
+
+			testStateInvalidated = true
+		}
 	}
 
 	statusSet = true
@@ -733,4 +1020,176 @@ func (r *Runner) failSync(ctx context.Context, taskID uuid.UUID, sessionID strin
 		store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusFailed, store.TriggerSystem, nil))
 	_ = r.taskStore(taskID).UpdateTaskResult(ctx, taskID, "Sync failed: "+msg, sessionID, "sync_failed", turns)
 
+}
+
+// parseTestVerdict extracts "pass" or "fail" from a test agent's result text.
+// Returns "" if no clear verdict is found.
+//
+// Detection strategy (in priority order):
+//  1. User-defined customFail patterns (immediate fail on match).
+//  2. User-defined customPass patterns (immediate pass on match).
+//  3. Explicit markdown bold markers (**PASS** or **FAIL**) anywhere in the text.
+//  4. The last non-empty line ends with the verdict word, after stripping common
+//     trailing punctuation (handles "PASS.", "Result: PASS", etc.).
+func parseTestVerdict(result string, customPass, customFail []string) string {
+	upper := strings.ToUpper(result)
+
+	// Highest confidence: explicit markdown bold markers.
+	if strings.Contains(upper, "**PASS**") {
+		return "pass"
+	}
+	if strings.Contains(upper, "**FAIL**") {
+		return "fail"
+	}
+
+	// Scan lines from the end, stripping trailing punctuation, and check
+	// whether the line contains an explicit labeled verdict or ends with a
+	// verdict word. Check a small tail window so trailing status text does not
+	// hide a valid verdict.
+	lines := strings.Split(upper, "\n")
+	maxTailLines := constants.MaxTailLines
+	seen := 0
+	for _, line := range slices.Backward(lines) {
+		line := strings.TrimRight(strings.TrimSpace(line), ".*!?:;,-")
+		if line == "" {
+			continue
+		}
+
+		seen++
+		if seen > maxTailLines {
+			break
+		}
+
+		if verdict := parseTestVerdictFromLine(line); verdict != "" {
+			return verdict
+		}
+
+		// Legacy compatibility with the older "ends-with PASS/FAIL" logic.
+		if strings.HasSuffix(line, "PASS") {
+			return "pass"
+		}
+		if strings.HasSuffix(line, "FAIL") {
+			return "fail"
+		}
+	}
+
+	// Broader content scan for common test runner passing summaries when
+	// neither explicit markers nor tail-line heuristics found a verdict.
+	if v := inferPassFromContent(result, customPass, customFail); v != "" {
+		return v
+	}
+
+	return ""
+}
+
+// buildTestFailureFeedback wraps the test agent's result text into a
+// structured feedback message for the implementation agent to address.
+func buildTestFailureFeedback(result string) string {
+	result = strings.TrimSpace(result)
+	if result == "" {
+		result = "The test agent did not provide detailed failure output."
+	}
+	return "Automated test verification failed. Address the following issues before continuing:\n\n" + result
+}
+
+// inferPassFromContent scans the full test output for common test runner
+// success patterns that don't use the explicit PASS/FAIL vocabulary.
+// customFail patterns are checked first (immediate fail); customPass patterns
+// are checked next (immediate pass); then built-in heuristics follow.
+// Returns "pass" if a passing pattern is found and no non-zero failure count
+// is detected, otherwise "".
+func inferPassFromContent(result string, customPass, customFail []string) string {
+	// User-defined patterns take priority.
+	for _, p := range customFail {
+		if re, err := regexp.Compile(p); err == nil && re.MatchString(result) {
+			return "fail"
+		}
+	}
+	for _, p := range customPass {
+		if re, err := regexp.Compile(p); err == nil && re.MatchString(result) {
+			return "pass"
+		}
+	}
+
+	// If a non-zero number of failures is mentioned, don't infer pass.
+	if failureInContentPattern.MatchString(result) {
+		return ""
+	}
+	// "N passing" — Mocha/Jest style.
+	if xPassingPattern.MatchString(result) {
+		return "pass"
+	}
+	// "all tests passed", "all 5 checks passed", etc.
+	if allPassedPattern.MatchString(result) {
+		return "pass"
+	}
+	// Go test: "ok  github.com/..." at start of line.
+	if goTestOKPattern.MatchString(result) {
+		return "pass"
+	}
+	// Maven/Gradle: "BUILD SUCCESS".
+	if buildSuccessPattern.MatchString(result) {
+		return "pass"
+	}
+	// Pytest/RSpec: "N passed", "N tests passed", "N examples passed".
+	if nPassedPattern.MatchString(result) {
+		return "pass"
+	}
+	// Informal pass indicators: "all green", "passes succeed", etc.
+	if allGreenPattern.MatchString(result) {
+		return "pass"
+	}
+	if succeedPattern.MatchString(result) {
+		return "pass"
+	}
+
+	// LLM-style verdict inference: the test agent concluded everything is
+	// fine but forgot to emit the **PASS** marker.
+	if !llmFailureGuardPattern.MatchString(result) {
+		if satisfiesRequirementsPattern.MatchString(result) ||
+			allRequirementsMetPattern.MatchString(result) ||
+			noChangesNeededPattern.MatchString(result) ||
+			correctAsWrittenPattern.MatchString(result) {
+			return "pass"
+		}
+	}
+
+	return ""
+}
+
+// parseTestVerdictFromLine checks a single uppercase line for a labeled verdict
+// pattern (e.g. "Result: PASS") or a trailing verdict word (e.g. "...PASS").
+// Returns "pass", "fail", or "" if no verdict is detected.
+func parseTestVerdictFromLine(line string) string {
+	if m := verdictLabelPattern.FindStringSubmatch(line); m != nil {
+		return verdictTokenToValue(m[1])
+	}
+
+	words := strings.FieldsFunc(line, func(r rune) bool {
+		return (r < 'A' || r > 'Z') && (r < '0' || r > '9')
+	})
+	if len(words) == 0 {
+		return ""
+	}
+
+	// Check negation before default token matching.
+	if negatedPassPattern.MatchString(line) {
+		return "fail"
+	}
+
+	last := words[len(words)-1]
+	return verdictTokenToValue(last)
+}
+
+// verdictTokenToValue maps uppercase verdict tokens (PASS, PASSED, FAIL, etc.)
+// to their normalized values ("pass" or "fail"). Returns "" for unrecognized tokens.
+func verdictTokenToValue(token string) string {
+	switch strings.ToUpper(token) {
+	case "PASS", "PASSED", "PASSING":
+		return "pass"
+	case "FAIL", "FAILS", "FAILED", "FAILING", "FAILURE", "FAILURES":
+		return "fail"
+	default:
+		return ""
+	}
 }

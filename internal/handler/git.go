@@ -1,11 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -23,8 +20,8 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
+	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -138,8 +135,8 @@ func (h *Handler) refuseWorkspaceMutationIfBlocked(w http.ResponseWriter, r *htt
 }
 
 // GitStatus returns git status for every workspace visible to the caller.
-func (h *Handler) GitStatus(w http.ResponseWriter, _ *http.Request) {
-	httpjson.Write(w, http.StatusOK, collectWorkspaceStatuses(h.currentWorkspaces()))
+func (h *Handler) GitStatus(w http.ResponseWriter, r *http.Request) {
+	httpjson.Write(w, http.StatusOK, collectWorkspaceStatuses(h.visibleWorkspaces(r.Context())))
 }
 
 // GitStatusStream streams git status for all workspaces as SSE (5-second poll).
@@ -150,11 +147,11 @@ func (h *Handler) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 	}
 
 	collect := func() []gitutil.WorkspaceGitStatus {
-		return collectWorkspaceStatuses(h.currentWorkspaces())
+		return collectWorkspaceStatuses(h.visibleWorkspaces(r.Context()))
 	}
 
 	send := func(statuses []gitutil.WorkspaceGitStatus) bool {
-		data, err := json.Marshal(statuses, jsonopt.Write)
+		data, err := json.Marshal(statuses)
 		if err != nil {
 			return false
 		}
@@ -180,8 +177,8 @@ func (h *Handler) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 			return
 		case <-ticker.C:
 			next := collect()
-			nextData, nextErr := json.Marshal(next, jsonopt.Write)
-			curData, curErr := json.Marshal(current, jsonopt.Write)
+			nextData, nextErr := json.Marshal(next)
+			curData, curErr := json.Marshal(current)
 			if nextErr != nil || curErr != nil {
 				logger.Git.Warn("git status marshal error", "next_err", nextErr, "cur_err", curErr)
 				if !send(next) {
@@ -352,12 +349,15 @@ func (h *Handler) GitRebaseOnMain(w http.ResponseWriter, r *http.Request) {
 }
 
 // diffWithUntracked computes a git diff against baseRef and appends diffs for
-// untracked files. Output is newline-separated so each file's "diff --git"
-// header starts on its own line.
-func diffWithUntracked(ctx context.Context, worktreePath, baseRef string) string {
-	out, _ := cmdexec.Git(worktreePath, "diff", baseRef, "--", ".").WithContext(ctx).Output()
+// untracked files. The optional excludes are passed as pathspec negations to
+// both git-diff and ls-files (e.g. ":!AGENTS.md"). Output is newline-separated
+// so each file's "diff --git" header starts on its own line.
+func diffWithUntracked(ctx context.Context, worktreePath, baseRef string, excludes ...string) string {
+	args := append([]string{"diff", baseRef, "--", "."}, excludes...)
+	out, _ := cmdexec.Git(worktreePath, args...).WithContext(ctx).Output()
 
-	untrackedRaw, err := cmdexec.Git(worktreePath, "ls-files", "--others", "--exclude-standard", "--", ".").WithContext(ctx).Output()
+	lsArgs := append([]string{"ls-files", "--others", "--exclude-standard", "--", "."}, excludes...)
+	untrackedRaw, err := cmdexec.Git(worktreePath, lsArgs...).WithContext(ctx).Output()
 	if err == nil {
 		for file := range strings.SplitSeq(untrackedRaw, "\n") {
 			if file == "" {
@@ -506,7 +506,12 @@ func (h *Handler) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		if err != nil {
 			base = defBranch
 		}
-		out := diffWithUntracked(r.Context(), worktreePath, base)
+		// Exclude instructions files (CLAUDE.md / AGENTS.md) from the diff.
+		// Podman leaves empty mount-point files in the worktree when a file
+		// is bind-mounted into a directory that is itself a bind mount; these
+		// are not real changes and should not appear in task diffs.
+		out := diffWithUntracked(r.Context(), worktreePath, base,
+			":!"+prompts.ClaudeInstructionsFilename, ":!"+prompts.CodexInstructionsFilename)
 		appendWorkspaceDiff(&combined, multiWS, repoPath, out)
 		if n, err := gitutil.CommitsBehind(repoPath, worktreePath); err == nil && n > 0 {
 			behindCounts[filepath.Base(repoPath)] = n
@@ -517,7 +522,7 @@ func (h *Handler) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	payload, err := json.Marshal(map[string]any{
 		"diff":          combined.String(),
 		"behind_counts": behindCounts,
-	}, jsonopt.Write)
+	})
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -716,6 +721,6 @@ func (h *Handler) OpenFolder(w http.ResponseWriter, r *http.Request) {
 // started with AND is visible to the request's principal. The visibility
 // check keeps an org-scoped workspace from being read or mutated through a
 // session that config.go reports as having "no workspace".
-func (h *Handler) isAllowedWorkspace(_ context.Context, ws string) bool {
-	return slices.Contains(h.currentWorkspaces(), ws)
+func (h *Handler) isAllowedWorkspace(ctx context.Context, ws string) bool {
+	return slices.Contains(h.visibleWorkspaces(ctx), ws)
 }

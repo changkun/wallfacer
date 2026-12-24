@@ -1,37 +1,27 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package runner
 
 import (
 	"bytes"
-	"encoding/json/v2"
+	"encoding/json"
 	"flag"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/testenv"
 )
 
 var update = flag.Bool("update", false, "regenerate golden files instead of comparing")
 
 func TestMain(m *testing.M) {
-	// Re-exec mode: when FAKE_AGENT_MODE is set, the test binary acts as a
+	// Re-exec mode: when WALLFACER_FAKE_MODE is set, the test binary acts as a
 	// fake container command instead of running tests. This replaces shell scripts
 	// that are not portable to Windows.
-	if mode := os.Getenv("FAKE_AGENT_MODE"); mode != "" {
+	if mode := os.Getenv("WALLFACER_FAKE_MODE"); mode != "" {
 		runFakeCmd(mode)
 		return
 	}
 	flag.Parse()
-	// Tests must never touch the user's real configuration: a runner built
-	// without AgentsDir or FlowsDir creates ~/.wallfacer/agents and
-	// ~/.wallfacer/flows. A re-executed fake command inherits the isolated
-	// environment, so the branch above needs none of its own.
-	os.Exit(testenv.RunIsolated(m))
+	os.Exit(m.Run())
 }
 
 // parseGolden wraps the result of parseOutput for golden-file comparison.
@@ -74,7 +64,7 @@ func TestParseOutputGolden(t *testing.T) {
 				result.Err = parseErr.Error()
 			}
 
-			got, err := json.Marshal(result, jsonopt.Write, jsonopt.Indent)
+			got, err := json.MarshalIndent(result, "", "  ")
 			if err != nil {
 				t.Fatalf("marshal result: %v", err)
 			}
@@ -118,7 +108,7 @@ func TestExtractSessionIDGolden(t *testing.T) {
 
 			result := sessionIDGolden{SessionID: extractSessionID(content)}
 
-			got, err := json.Marshal(result, jsonopt.Write, jsonopt.Indent)
+			got, err := json.MarshalIndent(result, "", "  ")
 			if err != nil {
 				t.Fatalf("marshal result: %v", err)
 			}

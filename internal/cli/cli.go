@@ -1,11 +1,7 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 // Package cli implements the wallfacer CLI subcommands.
 package cli
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -41,6 +37,8 @@ func PrintUsage() {
 	fmt.Fprintf(os.Stderr, "  run          start the task board server\n")
 	fmt.Fprintf(os.Stderr, "  status       print running board state to terminal\n")
 	fmt.Fprintf(os.Stderr, "  spec         spec document tools (new, validate)\n")
+	fmt.Fprintf(os.Stderr, "  auth         sign in to latere.ai (login, logout, whoami)\n")
+	fmt.Fprintf(os.Stderr, "  web          start the cloud web server (wallfacerd)\n")
 	fmt.Fprintf(os.Stderr, "  doctor       check prerequisites and configuration\n")
 	fmt.Fprintf(os.Stderr, "\nRun 'wallfacer <command> -help' for more information on a command.\n")
 }
@@ -64,6 +62,8 @@ func initConfigDir(configDir, envFile string) {
 			"# ANTHROPIC_BASE_URL=https://api.anthropic.com\n\n" +
 			"# Optional: default model for Claude tasks.\n" +
 			"# CLAUDE_DEFAULT_MODEL=\n\n" +
+			"# Optional: model for auto-generating task titles (falls back to default model).\n" +
+			"# CLAUDE_TITLE_MODEL=\n\n" +
 			"# =============================================================================\n" +
 			"# OpenAI Codex (set OPENAI_API_KEY to enable Codex-typed tasks).\n" +
 			"# =============================================================================\n\n" +
@@ -72,7 +72,9 @@ func initConfigDir(configDir, envFile string) {
 			"# Optional: custom OpenAI-compatible API base URL.\n" +
 			"# OPENAI_BASE_URL=https://api.openai.com/v1\n\n" +
 			"# Optional: default model for Codex tasks.\n" +
-			"# CODEX_DEFAULT_MODEL=codex-mini-latest\n"
+			"# CODEX_DEFAULT_MODEL=codex-mini-latest\n\n" +
+			"# Optional: model for auto-generating task titles with Codex (falls back to CODEX_DEFAULT_MODEL).\n" +
+			"# CODEX_TITLE_MODEL=codex-mini-latest\n"
 		if err := os.WriteFile(envFile, []byte(content), 0600); err != nil {
 			logger.Fatal("create env file", "error", err)
 		}
@@ -85,30 +87,19 @@ func isWSL() bool {
 	return os.Getenv("WSL_DISTRO_NAME") != "" || os.Getenv("WSL_INTEROP") != ""
 }
 
-// openBrowser launches the platform's default browser with the given URL and
-// returns once the launcher exits. Under WSL, it delegates to cmd.exe so the
-// Windows host browser opens. The launcher (open, xdg-open, start) hands the
-// URL to the browser and exits; waiting for it reaps the process and reports
-// a missing or failing launcher. On a platform with no launcher it does
-// nothing and returns nil. Cancelling ctx stops a launcher that has not exited.
-func openBrowser(ctx context.Context, url string) error {
-	var cmd *exec.Cmd
+// openBrowser launches the platform's default browser with the given URL.
+// Under WSL, it delegates to cmd.exe so the Windows host browser opens.
+func openBrowser(url string) {
 	switch runtime.GOOS {
 	case "darwin":
-		cmd = exec.CommandContext(ctx, "open", url)
+		_ = exec.Command("open", url).Start()
 	case "windows":
-		cmd = exec.CommandContext(ctx, "cmd", "/c", "start", url)
+		_ = exec.Command("cmd", "/c", "start", url).Start()
 	case "linux":
 		if isWSL() {
-			cmd = exec.CommandContext(ctx, "cmd.exe", "/c", "start", url)
+			_ = exec.Command("cmd.exe", "/c", "start", url).Start()
 		} else {
-			cmd = exec.CommandContext(ctx, "xdg-open", url)
+			_ = exec.Command("xdg-open", url).Start()
 		}
-	default:
-		return nil
 	}
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("open browser with %s: %w", cmd.Path, err)
-	}
-	return nil
 }

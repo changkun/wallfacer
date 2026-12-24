@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 // Package apicontract is the single source of truth for all HTTP API route
 // definitions in wallfacer.
 //

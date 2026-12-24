@@ -21,9 +21,13 @@ frontend/dist/*
 !assets/*.png
 .playwright-mcp/
 frontend/test-results/
+release-evidence.md
+deploy/prebuilt/wallfacer
 
 # Local dev workspace
 go.work
 go.work.sum
 
+# Runtime-served static artifacts (decks, reports); user content, not source.
+/artifacts/
 frontend/coverage-js/

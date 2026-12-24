@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 // Package envconfig provides helpers for reading and updating the wallfacer
 // .env file and provider credentials used by task agents.
 package envconfig
@@ -8,6 +5,7 @@ package envconfig
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -17,23 +15,32 @@ import (
 
 // Config holds the known configuration values from the .env file.
 type Config struct {
-	SecretStore          string // WALLFACER_SECRET_STORE (file or keyring)
-	OAuthToken           string // CLAUDE_CODE_OAUTH_TOKEN
-	APIKey               string // ANTHROPIC_API_KEY
-	AuthToken            string // ANTHROPIC_AUTH_TOKEN (gateway proxy token)
-	BaseURL              string // ANTHROPIC_BASE_URL
-	ServerAPIKey         string // WALLFACER_SERVER_API_KEY
-	DefaultModel         string // CLAUDE_DEFAULT_MODEL
-	MaxParallelTasks     int    // WALLFACER_MAX_PARALLEL (0 means use default)
-	MaxAgents            int    // WALLFACER_MAX_AGENTS global agent-process budget (0 means unlimited)
-	AgentNice            int    // WALLFACER_AGENT_NICE niceness for agent processes (0 means default, negative disables)
-	OversightInterval    int    // WALLFACER_OVERSIGHT_INTERVAL in minutes (0 = disabled)
-	ArchivedTasksPerPage int    // WALLFACER_ARCHIVED_TASKS_PER_PAGE (0 means use default)
+	SecretStore            string // WALLFACER_SECRET_STORE (file or keyring)
+	OAuthToken             string // CLAUDE_CODE_OAUTH_TOKEN
+	APIKey                 string // ANTHROPIC_API_KEY
+	AuthToken              string // ANTHROPIC_AUTH_TOKEN (gateway proxy token)
+	BaseURL                string // ANTHROPIC_BASE_URL
+	ServerAPIKey           string // WALLFACER_SERVER_API_KEY
+	DefaultModel           string // CLAUDE_DEFAULT_MODEL
+	TitleModel             string // CLAUDE_TITLE_MODEL
+	MaxParallelTasks       int    // WALLFACER_MAX_PARALLEL (0 means use default)
+	MaxTestParallelTasks   int    // WALLFACER_MAX_TEST_PARALLEL (0 means use default)
+	MaxAgents              int    // WALLFACER_MAX_AGENTS global agent-process budget (0 means unlimited)
+	AgentNice              int    // WALLFACER_AGENT_NICE niceness for agent processes (0 means default, negative disables)
+	OversightInterval      int    // WALLFACER_OVERSIGHT_INTERVAL in minutes (0 = disabled)
+	ArchivedTasksPerPage   int    // WALLFACER_ARCHIVED_TASKS_PER_PAGE (0 means use default)
+	AutoPushEnabled        bool   // WALLFACER_AUTO_PUSH ("true"/"false")
+	AutoPushThreshold      int    // WALLFACER_AUTO_PUSH_THRESHOLD (0 means use default of 1)
+	ReviewForkCount        int    // WALLFACER_REVIEW_FORKS (0 means use default)
+	ReviewMaxRounds        int    // WALLFACER_REVIEW_ROUNDS (0 means use default)
+	ReviewCostCap          int    // WALLFACER_REVIEW_COST_CAP in tokens (0 means use default)
+	AgentSessionWindowDays int    // WALLFACER_AGENT_SESSION_WINDOW_DAYS (deprecated alias: WALLFACER_PLANNING_WINDOW_DAYS) — default agent-session cost window (days); 0 = all time
 
 	// OpenAI Codex sandbox fields.
 	OpenAIAPIKey      string // OPENAI_API_KEY
 	OpenAIBaseURL     string // OPENAI_BASE_URL
 	CodexDefaultModel string // CODEX_DEFAULT_MODEL
+	CodexTitleModel   string // CODEX_TITLE_MODEL
 
 	// Cursor sandbox fields.
 	CursorAPIKey string // CURSOR_API_KEY
@@ -45,6 +52,8 @@ type Config struct {
 
 	DefaultSandbox        harness.ID // WALLFACER_DEFAULT_SANDBOX
 	ImplementationSandbox harness.ID // WALLFACER_SANDBOX_IMPLEMENTATION
+	TestingSandbox        harness.ID // WALLFACER_SANDBOX_TESTING
+	TitleSandbox          harness.ID // WALLFACER_SANDBOX_TITLE
 	OversightSandbox      harness.ID // WALLFACER_SANDBOX_OVERSIGHT
 	CommitMessageSandbox  harness.ID // WALLFACER_SANDBOX_COMMIT_MESSAGE
 
@@ -53,6 +62,15 @@ type Config struct {
 	HostCursorBinary   string // WALLFACER_HOST_CURSOR_BINARY, optional override of $PATH lookup
 	HostOpenCodeBinary string // WALLFACER_HOST_OPENCODE_BINARY, optional override of $PATH lookup
 	HostPiBinary       string // WALLFACER_HOST_PI_BINARY, optional override of $PATH lookup
+	TerminalEnabled    bool   // WALLFACER_TERMINAL_ENABLED ("true"/"false"), defaults to true when unset
+
+	Workspaces []string // WALLFACER_WORKSPACES (path-list separated absolute paths)
+
+	// Cloud marks a hosted deployment: sign-in is forced on every route
+	// and the SPA boots in cloud mode, which turns on its cloud-only
+	// surfaces. Sourced from WALLFACER_CLOUD; parsed here so the CLI
+	// entry point reads a single config surface.
+	Cloud bool // WALLFACER_CLOUD ("true"/"1"/"yes", case-insensitive)
 }
 
 // knownKeys is the ordered list of keys managed by this package.
@@ -67,16 +85,28 @@ var knownKeys = []string{
 	"OPENAI_API_KEY",
 	"OPENAI_BASE_URL",
 	"CLAUDE_DEFAULT_MODEL",
+	"CLAUDE_TITLE_MODEL",
 	"CODEX_DEFAULT_MODEL",
+	"CODEX_TITLE_MODEL",
 	"CURSOR_API_KEY",
 	"OPENCODE_SERVER_PASSWORD",
 	"WALLFACER_MAX_PARALLEL",
+	"WALLFACER_MAX_TEST_PARALLEL",
 	"WALLFACER_MAX_AGENTS",
 	"WALLFACER_AGENT_NICE",
 	"WALLFACER_OVERSIGHT_INTERVAL",
 	"WALLFACER_ARCHIVED_TASKS_PER_PAGE",
+	"WALLFACER_AUTO_PUSH",
+	"WALLFACER_AUTO_PUSH_THRESHOLD",
+	"WALLFACER_REVIEW_FORKS",
+	"WALLFACER_REVIEW_ROUNDS",
+	"WALLFACER_REVIEW_COST_CAP",
+	"WALLFACER_AGENT_SESSION_WINDOW_DAYS",
+	"WALLFACER_PLANNING_WINDOW_DAYS",
 	"WALLFACER_DEFAULT_SANDBOX",
 	"WALLFACER_SANDBOX_IMPLEMENTATION",
+	"WALLFACER_SANDBOX_TESTING",
+	"WALLFACER_SANDBOX_TITLE",
 	"WALLFACER_SANDBOX_OVERSIGHT",
 	"WALLFACER_SANDBOX_COMMIT_MESSAGE",
 	"WALLFACER_HOST_CLAUDE_BINARY",
@@ -84,6 +114,9 @@ var knownKeys = []string{
 	"WALLFACER_HOST_CURSOR_BINARY",
 	"WALLFACER_HOST_OPENCODE_BINARY",
 	"WALLFACER_HOST_PI_BINARY",
+	"WALLFACER_TERMINAL_ENABLED",
+	"WALLFACER_WORKSPACES",
+	"WALLFACER_CLOUD",
 }
 
 // Parse reads the env file at path and returns the known configuration values.
@@ -93,8 +126,17 @@ func Parse(path string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	// TerminalEnabled defaults to true; only an explicit "false" value in the
+	// file disables it. This opt-out semantic means a missing key preserves the
+	// safer default (feature enabled).
+	//
+	// AgentSessionWindowDays defaults to 30 so the agent-session cost period
+	// picker opens on a sensible "last month" view when the user hasn't
+	// configured anything. An explicit 0 in the file still means "all time".
 	cfg := Config{
-		SecretStore: "file",
+		SecretStore:            "file",
+		TerminalEnabled:        true,
+		AgentSessionWindowDays: 30,
 	}
 	for line := range strings.SplitSeq(string(raw), "\n") {
 		k, v, ok := parseEnvLine(line)
@@ -116,9 +158,15 @@ func Parse(path string) (Config, error) {
 			cfg.ServerAPIKey = v
 		case "CLAUDE_DEFAULT_MODEL":
 			cfg.DefaultModel = v
+		case "CLAUDE_TITLE_MODEL":
+			cfg.TitleModel = v
 		case "WALLFACER_MAX_PARALLEL":
 			if n, err := strconv.Atoi(v); err == nil && n > 0 {
 				cfg.MaxParallelTasks = n
+			}
+		case "WALLFACER_MAX_TEST_PARALLEL":
+			if n, err := strconv.Atoi(v); err == nil && n > 0 {
+				cfg.MaxTestParallelTasks = n
 			}
 		case "WALLFACER_MAX_AGENTS":
 			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
@@ -138,12 +186,39 @@ func Parse(path string) (Config, error) {
 			if n, err := strconv.Atoi(v); err == nil && n > 0 {
 				cfg.ArchivedTasksPerPage = n
 			}
+		case "WALLFACER_AUTO_PUSH":
+			cfg.AutoPushEnabled = v == "true"
+		case "WALLFACER_AUTO_PUSH_THRESHOLD":
+			if n, err := strconv.Atoi(v); err == nil && n > 0 {
+				cfg.AutoPushThreshold = n
+			}
+		case "WALLFACER_REVIEW_FORKS":
+			if n, err := strconv.Atoi(v); err == nil && n > 0 {
+				cfg.ReviewForkCount = n
+			}
+		case "WALLFACER_REVIEW_ROUNDS":
+			if n, err := strconv.Atoi(v); err == nil && n > 0 {
+				cfg.ReviewMaxRounds = n
+			}
+		case "WALLFACER_REVIEW_COST_CAP":
+			if n, err := strconv.Atoi(v); err == nil && n > 0 {
+				cfg.ReviewCostCap = n
+			}
+		case "WALLFACER_AGENT_SESSION_WINDOW_DAYS", "WALLFACER_PLANNING_WINDOW_DAYS":
+			// 0 means "all time"; negative values are rejected silently (keeps
+			// the initialized default of 30). WALLFACER_PLANNING_WINDOW_DAYS is
+			// the deprecated alias; when both appear, file order decides.
+			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+				cfg.AgentSessionWindowDays = n
+			}
 		case "OPENAI_API_KEY":
 			cfg.OpenAIAPIKey = v
 		case "OPENAI_BASE_URL":
 			cfg.OpenAIBaseURL = v
 		case "CODEX_DEFAULT_MODEL":
 			cfg.CodexDefaultModel = v
+		case "CODEX_TITLE_MODEL":
+			cfg.CodexTitleModel = v
 		case "CURSOR_API_KEY":
 			cfg.CursorAPIKey = v
 		case "OPENCODE_SERVER_PASSWORD":
@@ -152,6 +227,10 @@ func Parse(path string) (Config, error) {
 			cfg.DefaultSandbox = harness.NormalizeID(v)
 		case "WALLFACER_SANDBOX_IMPLEMENTATION":
 			cfg.ImplementationSandbox = harness.NormalizeID(v)
+		case "WALLFACER_SANDBOX_TESTING":
+			cfg.TestingSandbox = harness.NormalizeID(v)
+		case "WALLFACER_SANDBOX_TITLE":
+			cfg.TitleSandbox = harness.NormalizeID(v)
 		case "WALLFACER_SANDBOX_OVERSIGHT":
 			cfg.OversightSandbox = harness.NormalizeID(v)
 		case "WALLFACER_SANDBOX_COMMIT_MESSAGE":
@@ -166,6 +245,12 @@ func Parse(path string) (Config, error) {
 			cfg.HostOpenCodeBinary = v
 		case "WALLFACER_HOST_PI_BINARY":
 			cfg.HostPiBinary = v
+		case "WALLFACER_TERMINAL_ENABLED":
+			cfg.TerminalEnabled = v != "false"
+		case "WALLFACER_WORKSPACES":
+			cfg.Workspaces = ParseWorkspaces(v)
+		case "WALLFACER_CLOUD":
+			cfg.Cloud = ParseBoolFlag(v)
 		}
 	}
 	cfg.OAuthToken = values["CLAUDE_CODE_OAUTH_TOKEN"]
@@ -179,12 +264,70 @@ func Parse(path string) (Config, error) {
 
 // ReadRaw returns the full set of key-value pairs declared in an env file,
 // without applying the type-aware decoding that Parse does. Unknown keys
-// are preserved, so callers that need values not modeled in Config can read
-// them without round-tripping through a separate parser. Lines that don't
+// are preserved, so callers that need values not yet modeled in Config
+// (e.g. OIDC AUTH_* vars handled by an external package) can read them
+// without round-tripping through a separate parser. Lines that don't
 // match KEY=VALUE are skipped silently, matching Parse's semantics.
 func ReadRaw(path string) (map[string]string, error) {
 	_, values, err := readConfigFile(path)
 	return values, err
+}
+
+// Lookup returns the value for key from shell env (os.Getenv) when set,
+// otherwise the value from the .env file map. Used at server boot to
+// honor a user's expectation that `WALLFACER_CLOUD=foo wallfacer run`
+// takes precedence over the same key in ~/.wallfacer/.env while also
+// letting users drop the key in the file and leave the shell clean.
+func Lookup(envFile map[string]string, key string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return envFile[key]
+}
+
+// ParseBoolFlag accepts the common truthy spellings used in environment
+// variables: "true", "1", and "yes" (all case-insensitive). Everything
+// else — including empty, "false", "0", "no" — parses as false. Used by
+// flags that are explicitly documented as accepting "true/1/yes", not
+// the older WALLFACER_* flags that use `v == "true"` or `v != "false"`.
+// Exported so callers can apply the same semantics to shell-env
+// overrides (e.g. `WALLFACER_CLOUD=true wallfacer run`).
+func ParseBoolFlag(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "true", "1", "yes":
+		return true
+	}
+	return false
+}
+
+// ParseWorkspaces decodes WALLFACER_WORKSPACES from an OS path-list formatted
+// string (':' on Unix, ';' on Windows), trimming empty entries.
+func ParseWorkspaces(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	parts := filepath.SplitList(raw)
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		out = append(out, part)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// FormatWorkspaces encodes workspaces for WALLFACER_WORKSPACES using the OS
+// path-list separator.
+func FormatWorkspaces(workspaces []string) string {
+	if len(workspaces) == 0 {
+		return ""
+	}
+	return strings.Join(workspaces, string(os.PathListSeparator))
 }
 
 // SandboxByActivity returns the per-activity sandbox type overrides derived from config.
@@ -192,6 +335,12 @@ func (c Config) SandboxByActivity() map[store.SandboxActivity]harness.ID {
 	out := map[store.SandboxActivity]harness.ID{}
 	if c.ImplementationSandbox != "" {
 		out[store.SandboxActivityImplementation] = c.ImplementationSandbox
+	}
+	if c.TestingSandbox != "" {
+		out[store.SandboxActivityTesting] = c.TestingSandbox
+	}
+	if c.TitleSandbox != "" {
+		out[store.SandboxActivityTitle] = c.TitleSandbox
 	}
 	if c.OversightSandbox != "" {
 		out[store.SandboxActivityOversight] = c.OversightSandbox
@@ -290,12 +439,22 @@ type Updates struct {
 	OpenAIBaseURL        *string
 	CursorAPIKey         *string
 	DefaultModel         *string
+	TitleModel           *string
 	CodexDefaultModel    *string
+	CodexTitleModel      *string
 	MaxParallel          *string
+	MaxTestParallel      *string
 	MaxAgents            *string
 	AgentNice            *string
+	ReviewForks          *string
+	ReviewRounds         *string
+	ReviewCostCap        *string
 	OversightInterval    *string
 	ArchivedTasksPerPage *string
+	AutoPush             *string
+	AutoPushThreshold    *string
+	TerminalEnabled      *string
+	Workspaces           *string
 }
 
 // Update merges changes into the env file at path.
@@ -312,22 +471,32 @@ func Update(path string, u Updates) error {
 		"OPENAI_BASE_URL":                   u.OpenAIBaseURL,
 		"CURSOR_API_KEY":                    u.CursorAPIKey,
 		"CLAUDE_DEFAULT_MODEL":              u.DefaultModel,
+		"CLAUDE_TITLE_MODEL":                u.TitleModel,
 		"CODEX_DEFAULT_MODEL":               u.CodexDefaultModel,
+		"CODEX_TITLE_MODEL":                 u.CodexTitleModel,
 		"WALLFACER_MAX_PARALLEL":            u.MaxParallel,
+		"WALLFACER_MAX_TEST_PARALLEL":       u.MaxTestParallel,
 		"WALLFACER_MAX_AGENTS":              u.MaxAgents,
 		"WALLFACER_AGENT_NICE":              u.AgentNice,
+		"WALLFACER_REVIEW_FORKS":            u.ReviewForks,
+		"WALLFACER_REVIEW_ROUNDS":           u.ReviewRounds,
+		"WALLFACER_REVIEW_COST_CAP":         u.ReviewCostCap,
 		"WALLFACER_OVERSIGHT_INTERVAL":      u.OversightInterval,
 		"WALLFACER_ARCHIVED_TASKS_PER_PAGE": u.ArchivedTasksPerPage,
+		"WALLFACER_AUTO_PUSH":               u.AutoPush,
+		"WALLFACER_AUTO_PUSH_THRESHOLD":     u.AutoPushThreshold,
+		"WALLFACER_TERMINAL_ENABLED":        u.TerminalEnabled,
+		"WALLFACER_WORKSPACES":              u.Workspaces,
 	}
 	return updateFile(path, updates)
 }
 
 // UpdateSandboxSettings merges global sandbox-routing settings into the env file.
 // defaultSandbox controls WALLFACER_DEFAULT_SANDBOX.
-// sandboxByActivity supports keys: implementation, oversight,
-// commit_message.
+// sandboxByActivity supports keys: implementation, testing, title,
+// oversight, commit_message.
 func UpdateSandboxSettings(path string, defaultSandbox *harness.ID, sandboxByActivity map[store.SandboxActivity]harness.ID) error {
-	var impl, oversight, commit *string
+	var impl, test, title, oversight, commit *string
 	var defaultSandboxValue *string
 	if sandboxByActivity != nil {
 		// Two-phase approach: start with all activity pointers set to empty strings,
@@ -335,12 +504,22 @@ func UpdateSandboxSettings(path string, defaultSandbox *harness.ID, sandboxByAct
 		// activities present in the caller's map with their actual values.
 		// This ensures that omitted activities are actively removed rather than
 		// silently left stale.
-		emptyImpl, emptyOversight, emptyCommit := "", "", ""
-		impl, oversight, commit = &emptyImpl, &emptyOversight, &emptyCommit
+		emptyImpl, emptyTest := "", ""
+		emptyTitle, emptyOversight, emptyCommit := "", "", ""
+		impl, test = &emptyImpl, &emptyTest
+		title, oversight, commit = &emptyTitle, &emptyOversight, &emptyCommit
 
 		if v, ok := sandboxByActivity[store.SandboxActivityImplementation]; ok {
 			s := string(harness.NormalizeID(string(v)))
 			impl = &s
+		}
+		if v, ok := sandboxByActivity[store.SandboxActivityTesting]; ok {
+			s := string(harness.NormalizeID(string(v)))
+			test = &s
+		}
+		if v, ok := sandboxByActivity[store.SandboxActivityTitle]; ok {
+			s := string(harness.NormalizeID(string(v)))
+			title = &s
 		}
 		if v, ok := sandboxByActivity[store.SandboxActivityOversight]; ok {
 			s := string(harness.NormalizeID(string(v)))
@@ -360,6 +539,8 @@ func UpdateSandboxSettings(path string, defaultSandbox *harness.ID, sandboxByAct
 	updates := map[string]*string{
 		"WALLFACER_DEFAULT_SANDBOX":        defaultSandboxValue,
 		"WALLFACER_SANDBOX_IMPLEMENTATION": impl,
+		"WALLFACER_SANDBOX_TESTING":        test,
+		"WALLFACER_SANDBOX_TITLE":          title,
 		"WALLFACER_SANDBOX_OVERSIGHT":      oversight,
 		"WALLFACER_SANDBOX_COMMIT_MESSAGE": commit,
 	}

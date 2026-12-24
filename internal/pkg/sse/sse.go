@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 // Package sse writes Server-Sent Events to an http.ResponseWriter.
 //
 // The package handles the small but repetitive boilerplate every SSE
@@ -13,11 +10,9 @@ package sse
 
 import (
 	"bytes"
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"net/http"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // Writer writes Server-Sent Events to an http.ResponseWriter. Construct
@@ -82,7 +77,7 @@ func (s *Writer) EventID(id, name string, data []byte) error {
 // JSON marshals v as JSON and writes it as a named event. Returns
 // the marshal error or the underlying write error.
 func (s *Writer) JSON(name string, v any) error {
-	data, err := json.Marshal(v, jsonopt.Write)
+	data, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
@@ -116,6 +111,11 @@ func (s *Writer) writeData(data []byte) error {
 		data = rest
 	}
 }
+
+// Flush pushes the headers and any buffered frames to the client without
+// writing a frame. Call it once after NewWriter so an EventSource sees the
+// stream open before the first event arrives.
+func (s *Writer) Flush() { s.flusher.Flush() }
 
 // Heartbeat writes a "heartbeat" event with empty data. Sent as a real
 // event (not an SSE comment) so the browser EventSource dispatches it

@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package runner
 
 import (
@@ -34,17 +31,25 @@ type agentBinding struct {
 	Activity    store.SandboxActivity
 	Timeout     func(*store.Task) time.Duration
 	MountMode   mountMode
+	MountBoard  bool
 	SingleTurn  bool
 	ParseResult func(*agentOutput) (any, error)
 	Model       func(harness.ID) string
 }
 
 // agentBindings keys the private per-slug dispatch info off the
-// Role.Slug values declared in internal/agents. A slug added to
-// BuiltinAgents without a matching entry here fails the binding
-// coverage test, and at run time runAgent surfaces a clear error
-// rather than running with zero-value fields.
+// Role.Slug values declared in internal/agents. New agent slugs added
+// to BuiltinAgents without a matching entry here will fail at lookup
+// time — runAgent surfaces a clear error rather than running with
+// zero-value fields.
 var agentBindings = map[string]agentBinding{
+	agents.Title.Slug: {
+		Activity:    store.SandboxActivityTitle,
+		Timeout:     func(*store.Task) time.Duration { return constants.TitleAgentTimeout },
+		MountMode:   mountNone,
+		SingleTurn:  true,
+		ParseResult: parseTitleResult,
+	},
 	agents.Oversight.Slug: {
 		Activity:    store.SandboxActivityOversight,
 		Timeout:     func(*store.Task) time.Duration { return constants.OversightAgentTimeout },
@@ -68,6 +73,20 @@ var agentBindings = map[string]agentBinding{
 			return time.Duration(t.Timeout) * time.Minute
 		},
 		MountMode:   mountReadWrite,
+		MountBoard:  true,
+		SingleTurn:  false,
+		ParseResult: passthroughParse,
+	},
+	agents.Testing.Slug: {
+		Activity: store.SandboxActivityTesting,
+		Timeout: func(t *store.Task) time.Duration {
+			if t == nil {
+				return 0
+			}
+			return time.Duration(t.Timeout) * time.Minute
+		},
+		MountMode:   mountReadWrite,
+		MountBoard:  true,
 		SingleTurn:  false,
 		ParseResult: passthroughParse,
 	},

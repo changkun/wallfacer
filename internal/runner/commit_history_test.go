@@ -1,17 +1,13 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package runner
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -56,7 +52,7 @@ func TestCommitPipelinePersistsCommitHistoryBeforeCleanup(t *testing.T) {
 		t.Fatalf("task lost its commit history after cleanup: %v", err)
 	}
 	var history []store.TaskCommit
-	if err := json.Unmarshal(raw, &history, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(raw, &history); err != nil {
 		t.Fatal(err)
 	}
 	if len(history) != 2 || !strings.Contains(history[0].Patch, "+first change") || !strings.Contains(history[1].Patch, "+second change") {
@@ -78,15 +74,13 @@ func TestCommitPipelinePersistsCommitHistoryBeforeCleanup(t *testing.T) {
 
 func TestTaskCommitsAmendRetryAndMultipleRepositories(t *testing.T) {
 	a, b := setupTestRepo(t), setupTestRepo(t)
-	s, r := setupTestRunner(t, []string{a})
+	s, r := setupTestRunner(t, []string{a, b})
 	ctx := context.Background()
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "history"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A task stored with worktrees in two folders, from before a workspace
-	// became one folder.
-	paths, branch, err := r.EnsureTaskWorktrees(task.ID, map[string]string{a: "", b: ""}, "")
+	paths, branch, err := r.setupWorktrees(task.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

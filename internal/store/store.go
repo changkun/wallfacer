@@ -1,10 +1,7 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package store
 
 import (
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
@@ -18,7 +15,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // indexedTaskText holds pre-lowercased searchable text for a single task.
@@ -221,6 +217,8 @@ func (s *Store) loadAll() error {
 	}
 
 	for _, task := range allTasks {
+		// Title agents do not survive a server restart.
+		task.TitleGenerating = false
 		id := task.ID
 
 		// Check for a tombstone marker; if present this task is soft-deleted.
@@ -228,10 +226,11 @@ func (s *Store) loadAll() error {
 		// excluded from ListTasks but can still be restored or purged. The
 		// presence of the marker is authoritative: a corrupt/unparseable
 		// tombstone still means deleted, otherwise a soft-deleted task would
-		// resurrect as live on restart. Parsing only populates metadata.
+		// resurrect as live on restart (and could be picked up by the
+		// auto-promoter). Parsing only populates metadata.
 		if tombRaw, err := s.backend.ReadBlob(id, "tombstone.json"); err == nil {
 			var tomb Tombstone
-			if perr := json.Unmarshal(tombRaw, &tomb, jsonopt.Read); perr != nil {
+			if perr := json.Unmarshal(tombRaw, &tomb); perr != nil {
 				logger.Store.Warn("startup: corrupt tombstone, keeping task soft-deleted",
 					"task", id, "error", perr)
 			}

@@ -3,15 +3,17 @@ import { ref, computed, watch, onUnmounted, nextTick } from 'vue';
 import { specStatusPill } from '../../lib/specStatus';
 import { storeToRefs } from 'pinia';
 import { api, authHeaders, withAuthToken } from '../../api/client';
-import { renderMarkdown } from '../../lib/markdown';
+import { renderMarkdown, renderMarkdownWithSourceLines } from '../../lib/markdown';
 import { enhanceMermaid } from '../../lib/mermaidRender';
 import { parseSpecFrontmatter } from '../../lib/specFrontmatter';
 import { useRouter } from 'vue-router';
 import { useAgentStore } from '../../stores/agentSession';
 import { useTaskStore } from '../../stores/tasks';
 import { useToastStore } from '../../stores/toast';
+import { useGithubPrStore } from '../../stores/githubPr';
 import { useDialogStore } from '../../stores/dialog';
 import FloatingToc from './FloatingToc.vue';
+import SpecCommentsLayer from './SpecCommentsLayer.vue';
 
 withDefaults(defineProps<{ chatVisible: boolean; chatEnabled?: boolean }>(), {
   chatEnabled: true,
@@ -174,7 +176,7 @@ const nextStep = computed(() => {
   if (status.value === 'archived') return 'This spec is read-only. Choose Unarchive to resume planning.';
   if (status.value === 'complete') return 'Review the completed work, then choose Archive when this spec is no longer needed.';
   if (status.value === 'stale') return 'Choose Reopen as Draft, update the design, then validate it again.';
-  if (status.value === 'testing') return 'Check the linked task\'s changes before completing this spec.';
+  if (status.value === 'testing') return 'Check verification on the linked task before completing this spec.';
   if (dispatchedTaskId.value) return 'Open the linked task to start work or review agent progress.';
   if (status.value === 'vague') return 'Describe the intended behavior and acceptance criteria in Chat to draft this spec.';
   if (!isLeaf.value) return 'Review the child specs. Use Break Down in Chat to split any remaining broad work into smaller specs.';
@@ -187,6 +189,14 @@ function openDispatchedTask() {
   void router.push({ path: '/', query: { task: dispatchedTaskId.value } });
 }
 
+// The spec's PR is the PR of its dispatched task; surface a link when present.
+const prStore = useGithubPrStore();
+const specPr = computed(() =>
+  dispatchedTaskId.value ? prStore.prFor(dispatchedTaskId.value) : undefined);
+watch(dispatchedTaskId, (id) => {
+  if (id && prStore.prFor(id) === undefined) void prStore.fetchTaskPR(id);
+}, { immediate: true });
+
 const metaParts = computed(() => {
   const out: string[] = [];
   const fm = parsed.value.frontmatter;
@@ -198,7 +208,10 @@ const metaParts = computed(() => {
 
 const renderedBody = computed(() => {
   if (!parsed.value.body) return '';
-  let html = renderMarkdown(parsed.value.body);
+  // Source-line stamping so the spec-comments layer can map a selection (and a
+  // server-resolved thread line) onto rendered DOM. Other bodies (task prompt,
+  // docs) keep the unstamped render.
+  let html = renderMarkdownWithSourceLines(parsed.value.body);
   // Strip the leading <h1> and <hr> so they don't duplicate the title bar.
   html = html.replace(/^\s*<h1\b[^>]*>[\s\S]*?<\/h1>\s*/, '');
   html = html.replace(/^\s*<hr\s*\/?>\s*/, '');
@@ -502,6 +515,11 @@ watch([renderedBody, renderedTaskPrompt, bodyRef], () => {
 // old onMounted addEventListener ran when bodyRef was still null (the body is
 // gated behind v-if="renderedBody", absent until the async fetch resolves), so
 // it never attached and spec-link clicks were never intercepted.
+
+// Exposed for the PlanPage keyboard shortcuts (d = dispatch, b = break down).
+function dispatchFocused() { if (showDispatch.value) void onDispatch(); }
+function breakdownFocused() { if (showBreakdown.value) onBreakdown(); }
+defineExpose({ dispatchFocused, breakdownFocused });
 </script>
 
 <template>
@@ -527,6 +545,14 @@ watch([renderedBody, renderedTaskPrompt, bodyRef], () => {
           :title="`Linked task ${dispatchedTaskId} — click to open on board`"
           @click="openDispatchedTask"
         >→ task {{ dispatchedTaskId.slice(0, 8) }}</button>
+        <a
+          v-if="specPr"
+          class="pill pill-brand sf-dispatched-pill"
+          :href="specPr.html_url"
+          target="_blank"
+          rel="noopener"
+          :title="`Pull request #${specPr.number} (${specPr.state})`"
+        >PR #{{ specPr.number }} · {{ specPr.state }}</a>
         <span class="sf-spacer" />
         <button
           v-if="showUnstale"
@@ -565,7 +591,7 @@ watch([renderedBody, renderedTaskPrompt, bodyRef], () => {
           class="btn sm ghost sf-action sf-chat-toggle"
           :class="{ 'sf-chat-toggle--folded': !chatVisible }"
           :aria-pressed="chatVisible"
-          :title="chatVisible ? 'Hide chat pane' : 'Show chat pane'"
+          :title="chatVisible ? 'Hide chat pane (C)' : 'Show chat pane (C)'"
           @click="emit('toggleChat')"
         >Chat</button>
         <button
@@ -679,13 +705,19 @@ watch([renderedBody, renderedTaskPrompt, bodyRef], () => {
           class="sf-frontmatter-warning"
           role="alert"
         >⚠ {{ parsed.warning }}</div>
-        <div
-          v-if="renderedBody"
-          ref="bodyRef"
-          class="sf-content sf-content--spec prose-content"
-          v-html="renderedBody"
-          @click="onBodyClick"
-        />
+        <div v-if="renderedBody" class="sf-comment-host">
+          <div
+            ref="bodyRef"
+            class="sf-content sf-content--spec prose-content"
+            v-html="renderedBody"
+            @click="onBodyClick"
+          />
+          <SpecCommentsLayer
+            :body-el="bodyRef"
+            :content-key="renderedBody"
+            :spec-path="focusedSpecPath || ''"
+          />
+        </div>
         <div v-else-if="!loading && !parsed.warning" class="sf-loading">Select a spec from the tree.</div>
       </template>
       <FloatingToc
@@ -894,6 +926,16 @@ watch([renderedBody, renderedTaskPrompt, bodyRef], () => {
   }
 }
 
+/* Positioning context for the spec-comments marker overlay, which absolutely
+   positions gutter markers against the body content's top-left. Flex column so
+   the comments header strip (order:-1) can sit above the prose; the rail and
+   markers offset themselves by the content's top to stay line-aligned. */
+.sf-comment-host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
 .sf-content--spec {
   max-width: 76ch;
   font-size: var(--fs-md);
@@ -998,6 +1040,25 @@ watch([renderedBody, renderedTaskPrompt, bodyRef], () => {
   color: var(--ink-3);
 }
 
+/* Inline spec-comment highlight: the anchored text is marked in place (the
+   SpecCommentsLayer wraps it in <mark class="sc-mark">), so a comment is visible
+   on the prose it annotates, not only as a gutter badge. Tinted background plus
+   an accent underline; the open thread reads brighter; resolved is muted. */
+.sf-content :deep(mark.sc-mark) {
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--accent-line);
+  color: inherit;
+  cursor: pointer;
+  transition: background var(--dur-hover);
+}
+.sf-content :deep(mark.sc-mark:hover),
+.sf-content :deep(mark.sc-mark.sc-mark--open) {
+  background: var(--accent-ring);
+}
+.sf-content :deep(mark.sc-mark.sc-mark--resolved) {
+  background: var(--tint-neutral);
+  border-bottom-color: var(--rule-2);
+}
 .sf-content :deep(table) {
   border-collapse: collapse;
   margin: 1em 0;

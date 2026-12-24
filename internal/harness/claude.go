@@ -1,13 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package harness
 
 import (
-	"encoding/json/v2"
+	"encoding/json"
 	"io"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func init() {
@@ -55,7 +50,7 @@ type claudeResultLine struct {
 	Subtype      string       `json:"subtype"`
 	IsError      bool         `json:"is_error"`
 	TotalCostUSD float64      `json:"total_cost_usd"`
-	Usage        *claudeUsage `json:"usage,omitzero"`
+	Usage        *claudeUsage `json:"usage,omitempty"`
 }
 
 type claudeUsage struct {
@@ -87,8 +82,7 @@ func (claudeHarness) ParseEvent(raw []byte) (Event, error) {
 	evt := Event{Raw: append([]byte(nil), raw...)}
 
 	var line claudeStreamLine
-	if err := json.Unmarshal(raw, &line, jsonopt.Read); err != nil {
-		//nolint:nilerr // a line that does not parse is an unknown event, kept in Raw
+	if err := json.Unmarshal(raw, &line); err != nil {
 		return evt, nil
 	}
 
@@ -110,11 +104,10 @@ func (claudeHarness) ParseEvent(raw []byte) (Event, error) {
 
 	// Terminal result line: claude emits it either typeless or with
 	// type:"result". Key on the line shape, not on a non-empty result —
-	// the waiting state carries an empty result with an empty
+	// the waiting / test-run states carry an empty result with an empty
 	// stop_reason and must still be recognized as the terminal event.
 	var res claudeResultLine
-	if err := json.Unmarshal(raw, &res, jsonopt.Read); err != nil {
-		//nolint:nilerr // a line that does not parse is an unknown event, kept in Raw
+	if err := json.Unmarshal(raw, &res); err != nil {
 		return evt, nil
 	}
 	if line.Type != "result" && res.SessionID == "" && res.StopReason == "" &&

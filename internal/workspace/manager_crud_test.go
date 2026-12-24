@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package workspace
 
 import (
@@ -20,7 +17,11 @@ func newCountingManager(t *testing.T) (m *Manager, configDir string, opens *int)
 	t.Helper()
 	configDir = t.TempDir()
 	dataDir := t.TempDir()
-	mgr, err := NewManager(configDir, dataDir, []string{}) // empty: no restore
+	envFile := filepath.Join(t.TempDir(), ".env")
+	if err := os.WriteFile(envFile, nil, 0o600); err != nil {
+		t.Fatalf("write env file: %v", err)
+	}
+	mgr, err := NewManager(configDir, dataDir, envFile, []string{}) // empty: no restore
 	if err != nil {
 		t.Fatalf("NewManager: %v", err)
 	}
@@ -33,14 +34,14 @@ func newCountingManager(t *testing.T) (m *Manager, configDir string, opens *int)
 }
 
 // TestUpdateFolders_PreservesIdentityAndHistory is the keystone test of the
-// redesign: re-pointing a workspace to another folder must NOT re-key its
-// storage. The store pointer, DataKey, and agent-session history must all
-// survive, while the snapshot's folder path updates.
+// redesign: editing a workspace's folder set must NOT re-key its storage. The
+// store pointer, DataKey, and agent-session history must all survive, while the
+// snapshot's folder paths update.
 func TestUpdateFolders_PreservesIdentityAndHistory(t *testing.T) {
 	m, configDir, opens := newCountingManager(t)
 	dirA, dirB := t.TempDir(), t.TempDir()
 
-	ws, err := m.Create("proj", []string{dirA})
+	ws, err := m.Create("proj", []string{dirA}, nil)
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -58,8 +59,8 @@ func TestUpdateFolders_PreservesIdentityAndHistory(t *testing.T) {
 		t.Fatalf("seed agent-session usage: %v", err)
 	}
 
-	// The edit: re-point the workspace to another folder.
-	if _, err := m.UpdateFolders(ws.ID, []string{dirB}); err != nil {
+	// The membership edit: add a folder.
+	if _, err := m.UpdateFolders(ws.ID, []string{dirA, dirB}); err != nil {
 		t.Fatalf("UpdateFolders: %v", err)
 	}
 	snap2 := m.Snapshot()
@@ -76,8 +77,8 @@ func TestUpdateFolders_PreservesIdentityAndHistory(t *testing.T) {
 	if snap2.Store != snap1.Store {
 		t.Error("store pointer changed on folder edit; history would be orphaned")
 	}
-	if len(snap2.Workspaces) != 1 || snap2.Workspaces[0] != dirB {
-		t.Errorf("folder not updated: got %v", snap2.Workspaces)
+	if len(snap2.Workspaces) != 2 || snap2.Workspaces[0] != min(dirA, dirB) {
+		t.Errorf("folders not updated: got %v", snap2.Workspaces)
 	}
 	recs, err := store.ReadAgentSessionUsage(configDir, snap2.Key, time.Time{})
 	if err != nil {
@@ -95,7 +96,7 @@ func TestCreate_RandomKeyStartsEmpty(t *testing.T) {
 	m, configDir, _ := newCountingManager(t)
 	dirA := t.TempDir()
 
-	ws1, err := m.Create("first", []string{dirA})
+	ws1, err := m.Create("first", []string{dirA}, nil)
 	if err != nil {
 		t.Fatalf("Create ws1: %v", err)
 	}
@@ -107,7 +108,7 @@ func TestCreate_RandomKeyStartsEmpty(t *testing.T) {
 		t.Fatalf("seed usage: %v", err)
 	}
 
-	ws2, err := m.Create("second", []string{dirA})
+	ws2, err := m.Create("second", []string{dirA}, nil)
 	if err != nil {
 		t.Fatalf("Create ws2: %v", err)
 	}
@@ -137,16 +138,16 @@ func TestSameFolderWorkspacesCoexist(t *testing.T) {
 	m, _, _ := newCountingManager(t)
 	dirA := t.TempDir()
 
-	ws1, err := m.Create("one", []string{dirA})
+	ws1, err := m.Create("one", []string{dirA}, nil)
 	if err != nil {
 		t.Fatalf("Create ws1: %v", err)
 	}
-	ws2, err := m.Create("two", []string{dirA})
+	ws2, err := m.Create("two", []string{dirA}, nil)
 	if err != nil {
 		t.Fatalf("Create ws2: %v", err)
 	}
 
-	got, err := m.ListWorkspaces()
+	got, err := m.ListWorkspaces(nil)
 	if err != nil {
 		t.Fatalf("ListWorkspaces: %v", err)
 	}
@@ -173,11 +174,11 @@ func TestSameFolderWorkspacesCoexist(t *testing.T) {
 func TestDelete_WipesDataAndAutoSwitches(t *testing.T) {
 	m, configDir, _ := newCountingManager(t)
 	dirA, dirB := t.TempDir(), t.TempDir()
-	a, err := m.Create("A", []string{dirA})
+	a, err := m.Create("A", []string{dirA}, nil)
 	if err != nil {
 		t.Fatalf("Create A: %v", err)
 	}
-	b, err := m.Create("B", []string{dirB})
+	b, err := m.Create("B", []string{dirB}, nil)
 	if err != nil {
 		t.Fatalf("Create B: %v", err)
 	}
@@ -225,7 +226,7 @@ func TestDelete_WipesDataAndAutoSwitches(t *testing.T) {
 	if snap2.WorkspaceID != "" || len(snap2.Workspaces) != 0 {
 		t.Fatalf("expected no active workspace after deleting the last, got id=%q ws=%v", snap2.WorkspaceID, snap2.Workspaces)
 	}
-	if list, _ := m.ListWorkspaces(); len(list) != 0 {
+	if list, _ := m.ListWorkspaces(nil); len(list) != 0 {
 		t.Fatalf("expected empty registry, got %d", len(list))
 	}
 
@@ -238,7 +239,7 @@ func TestDelete_WipesDataAndAutoSwitches(t *testing.T) {
 // TestRename updates the display name without disturbing identity.
 func TestRename(t *testing.T) {
 	m, _, _ := newCountingManager(t)
-	ws, err := m.Create("old", []string{t.TempDir()})
+	ws, err := m.Create("old", []string{t.TempDir()}, nil)
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -248,5 +249,18 @@ func TestRename(t *testing.T) {
 	}
 	if renamed.Name != "new" || renamed.ID != ws.ID || renamed.DataKey != ws.DataKey {
 		t.Fatalf("rename altered identity: %+v", renamed)
+	}
+}
+
+// TestCreate_StampsOwner verifies a signed-in principal is recorded at creation,
+// replacing the lazy ClaimGroup-on-switch path.
+func TestCreate_StampsOwner(t *testing.T) {
+	m, _, _ := newCountingManager(t)
+	ws, err := m.Create("p", []string{t.TempDir()}, &Principal{Sub: "alice", OrgID: "org-a"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if ws.CreatedBy != "alice" || ws.OrgID != "org-a" {
+		t.Fatalf("owner not stamped at creation: %+v", ws)
 	}
 }

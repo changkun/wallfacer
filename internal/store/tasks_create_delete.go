@@ -1,11 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package store
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -18,65 +15,102 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
+
+// defaultAutoRetryBudget defines the per-category retry allowances granted to
+// every newly created task. ResetTaskForRetry uses this same map so that a
+// manual retry after a budget-exhausted auto-retry cycle restores the full
+// budget, allowing the auto-retrier to act again on the next failure.
+var defaultAutoRetryBudget = map[FailureCategory]int{
+	FailureCategoryContainerCrash: 2,
+	FailureCategorySyncError:      2,
+	FailureCategoryWorktree:       1,
+}
 
 // TaskCreateOptions holds parameters for creating a new task.
 type TaskCreateOptions struct {
-	// Title is the task's display title. When blank after trimming, the
-	// title is derived from Prompt by DeriveTitle.
-	Title   string
-	Prompt  string
-	Timeout int
-	Kind    TaskKind
-	// FlowID sets Task.FlowID, a record field the runner does not read for
-	// dispatch (see Task.FlowID). No handler sets it; it lets a caller build
-	// a record that carries the field, as a stored task may.
-	FlowID            string
-	Tags              []string
-	Sandbox           harness.ID
-	SandboxByActivity map[SandboxActivity]harness.ID
-	MaxCostUSD        float64
-	MaxInputTokens    int
-	SpecSourcePath    string
-	ModelOverride     string
+	// ID is an optional pre-assigned UUID. When zero, a new UUID is generated.
+	ID             uuid.UUID
+	Prompt         string
+	Criteria       string
+	Timeout        int
+	MountWorktrees bool
+	Kind           TaskKind
+	// FlowID is the slug of the flow this task runs against. Empty means
+	// the runner's legacy Kind→Flow resolver picks the default ("implement").
+	FlowID             string
+	Tags               []string
+	Sandbox            harness.ID
+	SandboxByActivity  map[SandboxActivity]harness.ID
+	MaxCostUSD         float64
+	MaxInputTokens     int
+	ScheduledAt        *time.Time
+	DependsOn          []string
+	SpecSourcePath     string
+	ModelOverride      string
+	CustomPassPatterns []string
+	CustomFailPatterns []string
+
+	// Routine fields — only meaningful when Kind == TaskKindRoutine. Ignored
+	// for any other Kind.
+	RoutineIntervalSeconds int
+	RoutineEnabled         bool
+	RoutineSpawnKind       TaskKind // legacy; prefer RoutineSpawnFlow
+	RoutineSpawnFlow       string   // flow slug; wins over SpawnKind
+
+	// Principal / org attribution. Empty on anonymous / local calls;
+	// populated at the handler boundary from auth.PrincipalFromContext.
+	CreatedBy string
+	OrgID     string
 }
 
 // CreateTaskWithOptions creates a new backlog task in a single atomic write.
 // All fields in opts are normalized (sandbox maps, budget clamps) and persisted
-// together, so no SSE subscriber can observe a partially-initialized
+// together, so no watcher or SSE subscriber can observe a partially-initialized
 // task.  notify is called exactly once.
 func (s *Store) CreateTaskWithOptions(_ context.Context, opts TaskCreateOptions) (*Task, error) {
 	// Build the task struct from opts outside the lock.  Position is the only
 	// field that requires a locked scan of s.tasks; it is set inside the lock
 	// below.  All search-indexed fields (Prompt, Tags) are available from opts
 	// so buildIndexEntry can run before we take any lock.
-	id := uuid.New()
+	id := opts.ID
+	if id == (uuid.UUID{}) {
+		id = uuid.New()
+	}
 
 	now := time.Now()
 
 	task := &Task{
-		SchemaVersion: constants.CurrentTaskSchemaVersion,
-		ID:            id,
-		Title:         strings.TrimSpace(opts.Title),
-		Prompt:        opts.Prompt,
-		Status:        TaskStatusBacklog,
-		Turns:         0,
-		Timeout:       clampTimeout(opts.Timeout),
-		Kind:          opts.Kind,
-		FlowID:        opts.FlowID,
+		SchemaVersion:  constants.CurrentTaskSchemaVersion,
+		ID:             id,
+		Prompt:         opts.Prompt,
+		Criteria:       opts.Criteria,
+		Status:         TaskStatusBacklog,
+		Turns:          0,
+		Timeout:        clampTimeout(opts.Timeout),
+		MountWorktrees: opts.MountWorktrees,
+		Kind:           opts.Kind,
+		FlowID:         opts.FlowID,
 		// Position is set under the lock after scanning existing backlog tasks.
 		CreatedAt: now,
 		UpdatedAt: now,
-	}
-
-	if task.Title == "" {
-		task.Title = DeriveTitle(opts.Prompt)
+		// AutoRetryBudget provides per-category retry allowances for transient
+		// failures. Budget is only granted for categories where retrying is safe.
+		AutoRetryBudget: map[FailureCategory]int{
+			FailureCategoryContainerCrash: defaultAutoRetryBudget[FailureCategoryContainerCrash],
+			FailureCategorySyncError:      defaultAutoRetryBudget[FailureCategorySyncError],
+			FailureCategoryWorktree:       defaultAutoRetryBudget[FailureCategoryWorktree],
+		},
 	}
 
 	// Tags: deep-copy to protect store state from caller mutation.
 	if len(opts.Tags) > 0 {
 		task.Tags = append([]string(nil), opts.Tags...)
+	}
+
+	// DependsOn: deep-copy.
+	if len(opts.DependsOn) > 0 {
+		task.DependsOn = append([]string(nil), opts.DependsOn...)
 	}
 
 	task.SpecSourcePath = opts.SpecSourcePath
@@ -99,9 +133,38 @@ func (s *Store) CreateTaskWithOptions(_ context.Context, opts TaskCreateOptions)
 	}
 	task.MaxInputTokens = max(opts.MaxInputTokens, 0)
 
+	// ScheduledAt: copy to avoid aliasing the caller's pointer.
+	if opts.ScheduledAt != nil {
+		ts := *opts.ScheduledAt
+		task.ScheduledAt = &ts
+	}
+
 	// ModelOverride: nil when empty so omitempty keeps JSON clean.
 	if model := strings.TrimSpace(opts.ModelOverride); model != "" {
 		task.ModelOverride = &model
+	}
+
+	// CustomPassPatterns / CustomFailPatterns: deep-copy.
+	if len(opts.CustomPassPatterns) > 0 {
+		task.CustomPassPatterns = append([]string(nil), opts.CustomPassPatterns...)
+	}
+	if len(opts.CustomFailPatterns) > 0 {
+		task.CustomFailPatterns = append([]string(nil), opts.CustomFailPatterns...)
+	}
+
+	// Principal / org attribution. Copied as-is; zero values (empty
+	// strings) remain empty and JSON round-trips via omitempty.
+	task.CreatedBy = opts.CreatedBy
+	task.OrgID = opts.OrgID
+
+	// Routine fields: only persisted when the kind matches so a misuse of
+	// the options struct for a non-routine task doesn't accidentally set
+	// schedule metadata that the engine would then try to act on.
+	if opts.Kind == TaskKindRoutine {
+		task.RoutineIntervalSeconds = opts.RoutineIntervalSeconds
+		task.RoutineEnabled = opts.RoutineEnabled
+		task.RoutineSpawnKind = opts.RoutineSpawnKind
+		task.RoutineSpawnFlow = opts.RoutineSpawnFlow
 	}
 
 	// Build the search index entry before acquiring the lock.  Position is not
@@ -186,7 +249,9 @@ func normalizeSandboxByActivity(input map[SandboxActivity]harness.ID) map[Sandbo
 // The task directory is retained on disk; the task is moved from s.tasks to
 // s.deleted so it no longer appears in ListTasks but can be restored.
 // reason is optional human-readable context for why the task was deleted.
-func (s *Store) DeleteTask(_ context.Context, id uuid.UUID, reason string) error {
+// After the tombstone is written, any non-terminal tasks that depend on id have
+// id removed from their DependsOn list so they are no longer permanently blocked.
+func (s *Store) DeleteTask(ctx context.Context, id uuid.UUID, reason string) error {
 	s.mu.Lock()
 
 	t, ok := s.tasks[id]
@@ -195,7 +260,7 @@ func (s *Store) DeleteTask(_ context.Context, id uuid.UUID, reason string) error
 		return fmt.Errorf("task not found: %s", id)
 	}
 	tomb := Tombstone{DeletedAt: time.Now(), Reason: reason}
-	tombData, err := json.Marshal(tomb, jsonopt.Write)
+	tombData, err := json.Marshal(tomb)
 	if err != nil {
 		s.mu.Unlock()
 		return fmt.Errorf("marshal tombstone: %w", err)
@@ -210,13 +275,57 @@ func (s *Store) DeleteTask(_ context.Context, id uuid.UUID, reason string) error
 	s.deleted[id] = t
 	s.notify(t, true) // task-deleted delta — SSE clients work unchanged
 	s.mu.Unlock()
+
+	// Clean up orphaned dependencies: any backlog/in_progress/waiting/failed task
+	// that listed id in DependsOn is now permanently blocked, so remove id from
+	// each dependent's DependsOn slice.
+	s.removeOrphanedDependents(ctx, id)
 	return nil
 }
 
-// CancelTask moves a task to TaskStatusCancelled using ForceUpdateTaskStatus,
-// which bypasses the normal state-machine transitions.
+// removeOrphanedDependents finds all non-terminal tasks that depend on cancelledID
+// and removes cancelledID from their DependsOn slices. This unblocks tasks whose
+// only blocker was a task that is now cancelled or deleted.
+func (s *Store) removeOrphanedDependents(ctx context.Context, cancelledID uuid.UUID) {
+	deps, err := s.TasksDependingOn(ctx, cancelledID)
+	if err != nil {
+		logger.Store.Warn("orphan cleanup: list dependents", "task", cancelledID, "error", err)
+		return
+	}
+	cancelledIDStr := cancelledID.String()
+	for _, dep := range deps {
+		if err := s.mutateTask(dep.ID, func(t *Task) error {
+			updated := t.DependsOn[:0:0] // preserve nil if empty
+			for _, idStr := range t.DependsOn {
+				if idStr != cancelledIDStr {
+					updated = append(updated, idStr)
+				}
+			}
+			if len(updated) == 0 {
+				t.DependsOn = nil
+			} else {
+				t.DependsOn = updated
+			}
+			return nil
+		}); err != nil {
+			logger.Store.Warn("orphan cleanup: remove dep", "dependent", dep.ID, "cancelled", cancelledID, "error", err)
+		} else {
+			logger.Store.Info("removed orphaned dependency", "dependent", dep.ID, "cancelled_dep", cancelledID)
+		}
+	}
+}
+
+// CancelTask moves a task to TaskStatusCancelled using ForceUpdateTaskStatus
+// (which bypasses the normal state-machine transitions) and then removes the
+// task's ID from the DependsOn list of any non-terminal tasks that reference it.
+// Cancelled tasks can never reach done, so their dependents would otherwise be
+// permanently blocked by the auto-promoter's dependency check.
 func (s *Store) CancelTask(ctx context.Context, id uuid.UUID) error {
-	return s.ForceUpdateTaskStatus(ctx, id, TaskStatusCancelled)
+	if err := s.ForceUpdateTaskStatus(ctx, id, TaskStatusCancelled); err != nil {
+		return err
+	}
+	s.removeOrphanedDependents(ctx, id)
+	return nil
 }
 
 // ListDeletedTasks returns all soft-deleted (tombstoned) tasks sorted by UpdatedAt DESC.
@@ -312,7 +421,7 @@ func (s *Store) PurgeExpiredTombstones(retentionDays int) {
 			continue
 		}
 		var tomb Tombstone
-		if err := json.Unmarshal(raw, &tomb, jsonopt.Read); err != nil {
+		if err := json.Unmarshal(raw, &tomb); err != nil {
 			logger.Store.Warn("purge: parse tombstone", "task", id, "error", err)
 			continue
 		}

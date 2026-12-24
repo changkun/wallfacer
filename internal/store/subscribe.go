@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package store
 
 import "latere.ai/x/pkg/pubsub"
@@ -27,6 +24,18 @@ func (s *Store) SubscriberCount() int {
 // Unsubscribe removes the subscriber and drains any buffered deltas.
 func (s *Store) Unsubscribe(id int) {
 	s.hub.Unsubscribe(id)
+}
+
+// SubscribeWake registers a lightweight wake channel that receives a struct{}
+// signal whenever task state changes. The channel has capacity 1 so that rapid
+// bursts of notifications coalesce.
+func (s *Store) SubscribeWake() (int, <-chan struct{}) {
+	return s.hub.SubscribeWake()
+}
+
+// UnsubscribeWake removes the wake subscriber.
+func (s *Store) UnsubscribeWake(id int) {
+	s.hub.UnsubscribeWake(id)
 }
 
 // notify stamps a TaskDelta with a sequence number and fans out to all

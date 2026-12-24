@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package executor
 
 import (
@@ -10,7 +7,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -19,7 +15,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/logger"
 )
 
 // requestFromClaudeSpec translates a runner-built ContainerSpec (whose Cmd
@@ -65,7 +60,7 @@ type HostBackendConfig struct {
 	// a negative value disables throttling. See applyAgentPriority.
 	AgentNice int
 	// MaxAgents caps the number of agent processes that may run concurrently
-	// across all callers. 0 ⇒ unlimited. This is
+	// across all callers (regular tasks, test runs, review). 0 ⇒ unlimited. This is
 	// the hard ceiling beneath the per-kind admission gates: Launch blocks until a
 	// slot frees (honoring the caller's context).
 	MaxAgents int
@@ -253,34 +248,17 @@ func (b *HostBackend) Launch(ctx context.Context, spec ContainerSpec) (Handle, e
 		return nil, fmt.Errorf("host backend: spec.Env[WALLFACER_AGENT] is missing or unknown (got %q)", agentStr)
 	}
 
+	// Reject container paths early: a leftover /workspace/<basename> here
+	// would run the agent in the wrong directory and produce confusing diffs.
+	if strings.HasPrefix(spec.WorkDir, "/workspace/") || spec.WorkDir == "/workspace" {
+		return nil, fmt.Errorf("host backend: WorkDir %q is a container path; runner must translate to a host path", spec.WorkDir)
+	}
+
 	// Reserve a global budget slot before spawning. Held for the process
 	// lifetime and freed when the handle's Wait reaps it.
 	release, err := b.acquireSlot(ctx)
 	if err != nil {
 		return nil, err
-	}
-
-	// A role that works on no workspace (title, oversight, commit message,
-	// review) starts in a fresh empty directory rather than the server's own
-	// working directory. The directory is removed when the process is reaped.
-	scratch := ""
-	if spec.WorkDir == "" {
-		dir, err := os.MkdirTemp("", "wallfacer-agent-")
-		if err != nil {
-			release()
-			return nil, fmt.Errorf("host backend: scratch directory: %w", err)
-		}
-		scratch = dir
-		spec.WorkDir = dir
-	}
-	free := func() {
-		release()
-		if scratch == "" {
-			return
-		}
-		if err := os.RemoveAll(scratch); err != nil {
-			logger.Runner.Warn("host backend: remove scratch directory", "dir", scratch, "error", err)
-		}
 	}
 
 	var h Handle
@@ -299,13 +277,13 @@ func (b *HostBackend) Launch(ctx context.Context, spec ContainerSpec) (Handle, e
 		err = fmt.Errorf("host backend: unsupported agent %q", agent)
 	}
 	if err != nil {
-		free()
+		release()
 		return nil, err
 	}
 	if hh, ok := h.(*hostHandle); ok {
-		hh.release = free
+		hh.release = release
 	} else {
-		free() // unknown handle type cannot free the slot on exit
+		release() // unknown handle type cannot free the slot on exit
 	}
 	return h, nil
 }
@@ -390,27 +368,16 @@ func (b *HostBackend) launchPlainHostAgent(ctx context.Context, spec ContainerSp
 	return h, nil
 }
 
-// serverSettingPrefix marks Wallfacer's own settings. They configure the
-// server, and one of them is the key to its API, so an agent inherits none of
-// them; the runner passes the few an agent needs through spec.Env.
-const serverSettingPrefix = "WALLFACER_"
-
 // buildChildEnv returns os.Environ() with spec.EnvFile values merged in
-// and spec.Env overlaid on top, leaving out Wallfacer's own settings from
-// the first two. spec.Env wins on collision.
+// and spec.Env overlaid on top. spec.Env wins on collision.
 func (b *HostBackend) buildChildEnv(spec ContainerSpec) ([]string, error) {
-	env := slices.DeleteFunc(os.Environ(), func(kv string) bool {
-		return strings.HasPrefix(kv, serverSettingPrefix)
-	})
+	env := os.Environ()
 	if spec.EnvFile != "" {
 		fromFile, err := envconfig.ReadRaw(spec.EnvFile)
 		if err != nil {
 			return nil, fmt.Errorf("host backend: read credentials: %w", err)
 		}
 		for k, v := range fromFile {
-			if strings.HasPrefix(k, serverSettingPrefix) {
-				continue
-			}
 			env = setEnv(env, k, v)
 		}
 	}

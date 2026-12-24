@@ -1,11 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -16,9 +13,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -117,6 +112,66 @@ func TestServeStoredLogs_ServesTurnFiles(t *testing.T) {
 	}
 	if !strings.Contains(body, `"result": "done"`) {
 		t.Errorf("expected turn 2 output in response, got: %s", body)
+	}
+}
+
+func TestServeStoredLogsUpTo_FiltersHigherTurns(t *testing.T) {
+	h := newTestHandler(t)
+	ctx := context.Background()
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+
+	outputsDir := filepath.Join(h.store.DataDir(), task.ID.String(), "outputs")
+	_ = os.MkdirAll(outputsDir, 0755)
+
+	_ = os.WriteFile(filepath.Join(outputsDir, "turn-0001.json"), []byte(`{"turn": 1}`), 0644)
+
+	_ = os.WriteFile(filepath.Join(outputsDir, "turn-0002.json"), []byte(`{"turn": 2}`), 0644)
+
+	_ = os.WriteFile(filepath.Join(outputsDir, "turn-0003.json"), []byte(`{"turn": 3}`), 0644)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/logs", nil)
+	w := httptest.NewRecorder()
+	h.serveStoredLogsUpTo(w, req, task.ID, 2)
+
+	body := w.Body.String()
+	if !strings.Contains(body, `"turn": 1`) {
+		t.Error("expected turn 1 in response")
+	}
+	if !strings.Contains(body, `"turn": 2`) {
+		t.Error("expected turn 2 in response")
+	}
+	if strings.Contains(body, `"turn": 3`) {
+		t.Error("turn 3 should be excluded (above maxTurn=2)")
+	}
+}
+
+func TestServeStoredLogsFrom_FiltersLowerTurns(t *testing.T) {
+	h := newTestHandler(t)
+	ctx := context.Background()
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+
+	outputsDir := filepath.Join(h.store.DataDir(), task.ID.String(), "outputs")
+	_ = os.MkdirAll(outputsDir, 0755)
+
+	_ = os.WriteFile(filepath.Join(outputsDir, "turn-0001.json"), []byte(`{"turn": 1}`), 0644)
+
+	_ = os.WriteFile(filepath.Join(outputsDir, "turn-0002.json"), []byte(`{"turn": 2}`), 0644)
+
+	_ = os.WriteFile(filepath.Join(outputsDir, "turn-0003.json"), []byte(`{"turn": 3}`), 0644)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/logs", nil)
+	w := httptest.NewRecorder()
+	h.serveStoredLogsFrom(w, req, task.ID, 2)
+
+	body := w.Body.String()
+	if strings.Contains(body, `"turn": 1`) {
+		t.Error("turn 1 should be excluded (at or below fromTurn=2)")
+	}
+	if strings.Contains(body, `"turn": 2`) {
+		t.Error("turn 2 should be excluded (exclusive: fromTurn=2 means >2)")
+	}
+	if !strings.Contains(body, `"turn": 3`) {
+		t.Error("expected turn 3 in response (above fromTurn=2)")
 	}
 }
 
@@ -239,7 +294,7 @@ func TestStreamTasks_DeltaOnUpdate(t *testing.T) {
 		if line == "event: task-updated" && i+1 < len(lines) {
 			data := strings.TrimPrefix(lines[i+1], "data: ")
 			var obj map[string]any
-			if err := json.Unmarshal([]byte(data), &obj, jsonopt.Read); err != nil {
+			if err := json.Unmarshal([]byte(data), &obj); err != nil {
 				t.Errorf("task-updated payload is not a JSON object: %v\ndata: %s", err, data)
 			}
 			break
@@ -595,7 +650,8 @@ func TestStreamTasks_ReplayViaLastEventIDHeader(t *testing.T) {
 // --- Additional StreamLogs coverage tests ---
 
 // newTestHandlerWithMockRunner creates a Handler backed by a temp-dir store and
-// a MockRunner (not a real Runner), so its fields can be configured per-test.
+// a MockRunner (not a real Runner), so individual fields like ContainerNameFn
+// can be configured per-test.
 func newTestHandlerWithMockRunner(t *testing.T, mock *runner.MockRunner) (*Handler, *store.Store) {
 	t.Helper()
 	// t.TempDir registers its removal first, so it runs after the compaction
@@ -671,6 +727,69 @@ func TestStreamLogs_CancelledTaskServesStoredLogs(t *testing.T) {
 	}
 }
 
+// TestStreamLogs_PhaseImplQueryParam verifies that ?phase=impl routes to
+// serveStoredLogsUpTo. With TestRunStartTurn=0 (default), maxTurn=0 means
+// no upper bound and all saved turns are served.
+func TestStreamLogs_PhaseImplQueryParam(t *testing.T) {
+	h := newTestHandler(t)
+	ctx := context.Background()
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "impl phase test", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
+
+	outputsDir := filepath.Join(h.store.DataDir(), task.ID.String(), "outputs")
+	_ = os.MkdirAll(outputsDir, 0755)
+
+	_ = os.WriteFile(filepath.Join(outputsDir, "turn-0001.json"), []byte(`{"turn":1}`), 0644)
+
+	_ = os.WriteFile(filepath.Join(outputsDir, "turn-0002.json"), []byte(`{"turn":2}`), 0644)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/logs?phase=impl", nil)
+	w := httptest.NewRecorder()
+	h.StreamLogs(w, req, task.ID)
+
+	if w.Code != http.StatusOK {
+		t.Errorf("expected 200 for impl phase with turn files, got %d", w.Code)
+	}
+	body := w.Body.String()
+	if !strings.Contains(body, `"turn":1`) {
+		t.Error("expected turn 1 in impl phase output")
+	}
+	if !strings.Contains(body, `"turn":2`) {
+		t.Error("expected turn 2 in impl phase output")
+	}
+}
+
+// TestStreamLogs_PhaseTestQueryParam verifies that ?phase=test routes to
+// serveStoredLogsFrom for non-running tasks.
+func TestStreamLogs_PhaseTestQueryParam(t *testing.T) {
+	h := newTestHandler(t)
+	ctx := context.Background()
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test phase test", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
+
+	outputsDir := filepath.Join(h.store.DataDir(), task.ID.String(), "outputs")
+	_ = os.MkdirAll(outputsDir, 0755)
+
+	_ = os.WriteFile(filepath.Join(outputsDir, "turn-0001.json"), []byte(`{"turn":1}`), 0644)
+
+	_ = os.WriteFile(filepath.Join(outputsDir, "turn-0002.json"), []byte(`{"turn":2}`), 0644)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/logs?phase=test", nil)
+	w := httptest.NewRecorder()
+	h.StreamLogs(w, req, task.ID)
+
+	if w.Code != http.StatusOK {
+		t.Errorf("expected 200 for test phase with turn files, got %d", w.Code)
+	}
+	body := w.Body.String()
+	if !strings.Contains(body, `"turn":1`) {
+		t.Error("expected turn 1 in test phase output (fromTurn=0 means no lower bound)")
+	}
+	if !strings.Contains(body, `"turn":2`) {
+		t.Error("expected turn 2 in test phase output")
+	}
+}
+
 // TestStreamLogs_InProgressNoContainerExitsOnContextCancel verifies that
 // StreamLogs for an in-progress task with no live container (runner returns "")
 // falls back gracefully (serveStoredLogs) rather than panicking.
@@ -692,10 +811,14 @@ func TestStreamLogs_InProgressNoContainerExitsOnContextCancel(t *testing.T) {
 }
 
 // TestStreamLogs_InProgress_NoFlusher verifies that StreamLogs returns 500 when
-// the ResponseWriter does not implement http.Flusher and the task is in-progress.
-// Uses nonFlushingWriter which deliberately omits the http.Flusher interface.
+// the ResponseWriter does not implement http.Flusher and the task is in-progress
+// with a live container name. Uses nonFlushingWriter which deliberately omits
+// the http.Flusher interface.
 func TestStreamLogs_InProgress_NoFlusher(t *testing.T) {
-	mock := &runner.MockRunner{}
+	mock := &runner.MockRunner{
+		Cmd:             "echo",
+		ContainerNameFn: func(_ uuid.UUID) string { return "test-container" },
+	}
 	h, s := newTestHandlerWithMockRunner(t, mock)
 
 	ctx := context.Background()
@@ -719,9 +842,14 @@ func TestStreamLogs_InProgress_NoFlusher(t *testing.T) {
 
 // TestStreamLogs_InProgress_NoLiveReader_ServesStoredLogs verifies that an
 // in-progress task with no live log reader serves stored turn output rather
-// than failing.
+// than shelling out to a container runtime. Host execution has no container
+// log to stream, so the runner's Cmd (a nonexistent binary here) must never be
+// exec'd — a 200 with the stored output proves the container fallback is gone.
 func TestStreamLogs_InProgress_NoLiveReader_ServesStoredLogs(t *testing.T) {
-	mock := &runner.MockRunner{}
+	mock := &runner.MockRunner{
+		Cmd:             "/nonexistent-binary-that-must-not-run",
+		ContainerNameFn: func(_ uuid.UUID) string { return "ignored-name" },
+	}
 	h, s := newTestHandlerWithMockRunner(t, mock)
 
 	ctx := context.Background()
@@ -751,6 +879,26 @@ func TestStreamLogs_InProgress_NoLiveReader_ServesStoredLogs(t *testing.T) {
 	}
 	if !strings.Contains(w.Body.String(), "stored ok") {
 		t.Errorf("expected stored turn output in response, got: %s", w.Body.String())
+	}
+}
+
+// TestStreamLogs_PhaseTest_InProgress verifies that ?phase=test for an
+// in-progress task does NOT go to serveStoredLogsFrom but instead falls
+// through to the live container path (or stored logs if no container).
+func TestStreamLogs_PhaseTest_InProgress(t *testing.T) {
+	h := newTestHandler(t)
+	ctx := context.Background()
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "phase-test in-progress", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
+
+	// No container (real runner returns ""), so falls back to serveStoredLogs.
+	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/logs?phase=test", nil)
+	w := httptest.NewRecorder()
+	h.StreamLogs(w, req, task.ID)
+
+	// No turn files saved → serveStoredLogs → 200 with "no output" message.
+	if w.Code != http.StatusOK {
+		t.Errorf("expected 200 (no logs), got %d", w.Code)
 	}
 }
 

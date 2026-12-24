@@ -1,12 +1,9 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package store
 
 import (
 	"bytes"
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -15,7 +12,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // pruneTaskPayload trims the three unboundedly-growing slice fields on t to
@@ -87,9 +83,7 @@ func (s *Store) truncateTurnData(data []byte) ([]byte, int) {
 }
 
 // SaveTurnOutput persists raw stdout/stderr for a given turn via the backend.
-// ctx is the context of the truncation mark it records on the task when an
-// output is over the per-turn budget.
-func (s *Store) SaveTurnOutput(ctx context.Context, taskID uuid.UUID, turn int, stdout, stderr []byte) error {
+func (s *Store) SaveTurnOutput(taskID uuid.UUID, turn int, stdout, stderr []byte) error {
 	truncated := false
 
 	// Apply the server-side per-turn stdout size budget.
@@ -121,7 +115,7 @@ func (s *Store) SaveTurnOutput(ctx context.Context, taskID uuid.UUID, turn int, 
 	}
 
 	if truncated {
-		if err := s.MarkTurnTruncated(ctx, taskID, turn); err != nil {
+		if err := s.MarkTurnTruncated(context.Background(), taskID, turn); err != nil {
 			logger.Store.Warn("failed to mark turn truncated",
 				"task", taskID, "turn", turn, "error", err)
 		}
@@ -132,7 +126,7 @@ func (s *Store) SaveTurnOutput(ctx context.Context, taskID uuid.UUID, turn int, 
 
 // SaveSummary atomically writes the immutable task summary for a completed task.
 func (s *Store) SaveSummary(id uuid.UUID, summary TaskSummary) error {
-	data, err := json.Marshal(summary, jsonopt.Write)
+	data, err := json.Marshal(summary)
 	if err != nil {
 		return err
 	}
@@ -151,7 +145,7 @@ func (s *Store) LoadSummary(id uuid.UUID) (*TaskSummary, error) {
 		return nil, err
 	}
 	var summary TaskSummary
-	if err := json.Unmarshal(data, &summary, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(data, &summary); err != nil {
 		return nil, err
 	}
 	return &summary, nil

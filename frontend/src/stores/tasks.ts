@@ -3,6 +3,7 @@ import { ref, computed } from 'vue';
 import { api } from '../api/client';
 import { useUiStore } from './ui';
 import { matchesTaskFilter } from '../lib/taskFilter';
+import { isSystemRoutineCard } from '../lib/boardVisibility';
 import type { Task, ServerConfig } from '../api/types';
 
 export const useTaskStore = defineStore('tasks', () => {
@@ -13,11 +14,22 @@ export const useTaskStore = defineStore('tasks', () => {
   const ui = useUiStore();
 
   function matchesFilter(t: Task): boolean {
+    // System routine schedule cards live behind Automation settings, never on
+    // the board (mirrors ui/js/render.js grouping).
+    if (isSystemRoutineCard(t)) return false;
     // Multi-token AND search with #tag filters — see lib/taskFilter (ported
     // from ui/js/search.js's matchesFilter). The `@`-prefixed server search
     // is handled separately by SearchBar handing off to the command palette.
     return matchesTaskFilter(t, filterQuery.value);
   }
+
+  // Shared id->task index, built once per tasks change. Reused by card badges
+  // so each card does not rebuild an N-entry map on every tasks update.
+  const tasksById = computed(() => {
+    const m = new Map<string, Task>();
+    for (const t of tasks.value) m.set(t.id, t);
+    return m;
+  });
 
   const backlog = computed(() =>
     tasks.value
@@ -106,6 +118,8 @@ export const useTaskStore = defineStore('tasks', () => {
   async function createTask(
     prompt: string,
     opts?: {
+      flow?: string;
+      criteria?: string;
       timeout?: number;
       tags?: string[];
       model?: string;
@@ -114,12 +128,44 @@ export const useTaskStore = defineStore('tasks', () => {
     },
   ) {
     const body: Record<string, unknown> = { prompt };
+    if (opts?.criteria?.trim()) body.criteria = opts.criteria.trim();
     if (opts?.timeout !== undefined) body.timeout = opts.timeout;
+    if (opts?.flow) body.flow = opts.flow;
     if (opts?.tags?.length) body.tags = opts.tags;
     if (opts?.model) body.model = opts.model;
     if (opts?.maxCostUsd && opts.maxCostUsd > 0) body.max_cost_usd = opts.maxCostUsd;
     if (opts?.maxInputTokens && opts.maxInputTokens > 0) body.max_input_tokens = opts.maxInputTokens;
     return api<Task>('POST', '/api/tasks', body);
+  }
+
+  /** Create up to 50 tasks in a single round-trip via POST /api/tasks/batch.
+   *  All entries share the same flow / tags / timeout / model / budget; the
+   *  server rejects per-task sandbox overrides, follow up with PATCH if needed.
+   */
+  async function batchCreateTasks(
+    prompts: string[],
+    opts?: {
+      flow?: string;
+      criteria?: string;
+      timeout?: number;
+      tags?: string[];
+      model?: string;
+      maxCostUsd?: number;
+      maxInputTokens?: number;
+    },
+  ) {
+    const tasks = prompts.map((prompt) => {
+      const t: Record<string, unknown> = { prompt };
+      if (opts?.criteria?.trim()) t.criteria = opts.criteria.trim();
+      if (opts?.timeout !== undefined) t.timeout = opts.timeout;
+      if (opts?.flow) t.flow = opts.flow;
+      if (opts?.tags?.length) t.tags = opts.tags;
+      if (opts?.model) t.model = opts.model;
+      if (opts?.maxCostUsd && opts.maxCostUsd > 0) t.max_cost_usd = opts.maxCostUsd;
+      if (opts?.maxInputTokens && opts.maxInputTokens > 0) t.max_input_tokens = opts.maxInputTokens;
+      return t;
+    });
+    return api<{ tasks: Task[] }>('POST', '/api/tasks/batch', { tasks });
   }
 
   async function patchTask(id: string, patch: Record<string, unknown>) {
@@ -136,9 +182,10 @@ export const useTaskStore = defineStore('tasks', () => {
 
   return {
     tasks, config, loading, filterQuery,
+    tasksById,
     backlog, inProgress, waiting, done,
     setTasks, updateTask, removeTask, patchTaskLocal,
     fetchTasks, fetchConfig,
-    createTask, patchTask, cancelTask, deleteTask,
+    createTask, batchCreateTasks, patchTask, cancelTask, deleteTask,
   };
 });

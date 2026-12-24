@@ -3,15 +3,16 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 // Regression guard for the console design system
-// (specs/.archive/shared/console-redesign.md). Four contracts:
+// (specs/shared/console-redesign.md). Four contracts:
 //   1. The material is matte: no backdrop-filter anywhere in src/styles, and
 //      (as surface specs land) in any component style block. `none` is allowed:
-//      it switches a filter off.
+//      it is how a shared latere-ui surface's own filter is switched off.
 //   2. Palettes set surfaces, ink, rules, accent and the semantic ramp only.
 //      Tint pairs, shadows, terminal and glass tokens derive in tokens.css.
 //   3. Every palette keeps meta text readable (ink-3 on bg >= 4.5:1) and body
 //      text off glare (bg vs ink >= 12:1) in both themes.
-//   4. The primitive classes every surface composes from exist.
+//   4. The primitive classes every surface composes from exist, and the glass
+//      runtime is no longer imported.
 //
 // CSS is read from disk (not the DOM) so the assertions stay fast and
 // independent of a full render.
@@ -100,6 +101,19 @@ describe('material is matte', () => {
     const style = read(file).split(/<style[^>]*>/).slice(1).join('\n');
     expect(style).not.toMatch(/backdrop-filter\s*:(?!\s*none\b)/);
   });
+
+  it('the glass runtime is not imported', () => {
+    expect(read('src/main.ts')).not.toContain('latere-ui/glass');
+    expect(read('src/App.vue')).not.toContain('useLiquidGlass');
+  });
+
+  it('glass tokens the shared components still read are pinned opaque', () => {
+    for (const k of ['--glass-blur', '--glass-blur-thin', '--glass-blur-thick']) {
+      expect(defaultLight.tokens[k]).toBe('0');
+    }
+    expect(defaultLight.tokens['--glass-bg']).toBe('var(--bg-card)');
+    expect(defaultLight.tokens['--glass-edge-top']).toBe('none');
+  });
 });
 
 // ---- 2. palettes derive -----------------------------------------------------
@@ -168,22 +182,27 @@ describe('primitives.css defines the shared classes', () => {
   const tokenOnly = [
     'src/styles/board.css', 'src/styles/search.css', 'src/styles/rail.css', 'src/styles/topbar.css',
     'src/styles/modal.css', 'src/styles/task-detail.css', 'src/styles/diffs.css', 'src/styles/syntax.css', 'src/styles/mermaid.css',
-    'src/components/TaskDetail.vue',
-    'src/components/SpanFlamegraph.vue', 'src/components/TaskCard.vue',
-    'src/components/TaskComposer.vue', 'src/components/AppRail.vue', 'src/components/Topbar.vue', 'src/components/WorkspaceChip.vue', 'src/components/plan/SpecChatPopup.vue', 'src/components/plan/ChatModelBadge.vue',
+    'src/components/TaskDetail.vue', 'src/components/TaskPrPanel.vue', 'src/components/AgentTrace.vue',
+    'src/components/ReviewVerification.vue', 'src/components/SpanFlamegraph.vue', 'src/components/TaskCard.vue',
+    'src/components/TaskComposer.vue', 'src/components/AppRail.vue', 'src/components/Topbar.vue', 'src/components/WorkspaceChip.vue',
+    'src/views/ChatPage.vue', 'src/components/plan/SessionList.vue', 'src/components/plan/SpecChatPopup.vue', 'src/components/plan/ChatModelBadge.vue',
     'src/components/plan/ChatMessageList.css', 'src/components/plan/ChatComposer.css', 'src/components/plan/AgentChatPanel.css', 'src/styles/multi-turn.css',
-    'src/views/PlanPage.vue', 'src/components/plan/SpecTreePanel.vue', 'src/components/plan/SpecFocusedView.vue',
+    'src/views/PlanPage.vue', 'src/components/plan/SpecTreePanel.vue', 'src/components/plan/SpecFocusedView.vue', 'src/components/plan/SpecCommentsLayer.vue',
     'src/components/plan/FloatingToc.vue', 'src/styles/spec-mode/prose-toc.css',
     'src/styles/settings-page.css', 'src/views/SettingsPage.vue', 'src/components/settings/SettingsTabExecution.vue', 'src/components/settings/SettingsTabAppearance.vue',
-    'src/components/settings/SettingsTabSandbox.vue', 'src/components/settings/SettingsTabAbout.vue',
-    'src/components/AppSelect.vue', 'src/components/HarnessSelect.vue',
-    'src/views/LocalNotFoundPage.vue',
-    'src/styles/command-palette.css', 'src/styles/workspace-picker.css', 'src/styles/explorer.css',
+    'src/components/settings/SettingsTabSandbox.vue', 'src/components/settings/SettingsTabGithub.vue', 'src/components/settings/SettingsTabAbout.vue',
+    'src/components/settings/SettingToggle.vue', 'src/components/AppSelect.vue', 'src/components/HarnessSelect.vue',
+    'src/views/AgentGraphPage.vue', 'src/components/AgentGraphCanvas.vue', 'src/components/AgentEditor.vue', 'src/styles/agents.css', 'src/components/SystemPromptsManager.vue',
+    'src/styles/command-palette.css', 'src/styles/workspace-picker.css', 'src/styles/explorer.css', 'src/styles/dock.css',
     'src/components/CommandPalette.vue', 'src/components/WorkspacePicker.vue', 'src/components/WorkspaceEditModal.vue', 'src/components/FolderBrowser.vue',
-    'src/components/WorkspaceRequired.vue', 'src/components/ConfirmDialog.vue', 'src/components/Toaster.vue',
-    'src/components/TrashModal.vue',
+    'src/components/WorkspaceRequired.vue', 'src/components/ConfirmDialog.vue', 'src/components/Toaster.vue', 'src/components/KeyboardShortcutsModal.vue',
+    'src/components/DeviceSignInModal.vue', 'src/components/TrashModal.vue', 'src/components/DockWorkspace.vue', 'src/components/TerminalPanel.vue',
     'src/components/ExplorerPanel.vue', 'src/components/editor/EditorTabStrip.vue', 'src/components/editor/FileEditor.vue', 'src/lib/editorTheme.ts',
-    'src/lib/mermaidRender.ts',
+    'src/styles/analytics.css', 'src/styles/routines.css', 'src/styles/mission.css', 'src/styles/docs.css', 'src/styles/whiteboard.css',
+    'src/views/AnalyticsPage.vue', 'src/components/analytics/AnalyticsTabCost.vue', 'src/components/analytics/AnalyticsTabTiming.vue',
+    'src/components/analytics/AnalyticsTabUsage.vue', 'src/views/RoutinesPage.vue', 'src/views/MapPage.vue', 'src/components/map/GraphCanvas.vue',
+    'src/components/map/MapNodePopup.vue', 'src/components/map/nodeColors.ts', 'src/views/WhiteboardPage.vue', 'src/views/ArtifactsView.vue',
+    'src/views/LocalDocsPage.vue', 'src/lib/mermaidRender.ts', 'src/lib/chartPalette.ts',
   ];
   it.each(tokenOnly)('%s uses tokens only', (file) => {
     const whole = read(file);
@@ -229,6 +248,13 @@ describe('primitives.css defines the shared classes', () => {
       'src/components/Sidebar.vue', 'src/components/StatusBar.vue',
     ]) {
       expect(existsSync(resolve(root, f)), f).toBe(false);
+    }
+  });
+
+  it('the rail is wallfacer\'s own: no ConsoleSidebar or console stylesheet import', () => {
+    for (const f of walk(resolve(root, 'src'), '.vue').concat(walk(resolve(root, 'src'), '.ts'))) {
+      const src = readFileSync(f, 'utf8');
+      expect(src, rel(f)).not.toMatch(/ConsoleSidebar|latere-ui\/console|latere-ui\/glass|useLiquidGlass/);
     }
   });
 });

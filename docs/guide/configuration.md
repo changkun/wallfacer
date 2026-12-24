@@ -1,29 +1,31 @@
 # Configuration
 
-Wallfacer is configured through the Settings page, environment variables in `~/.wallfacer/.env`, and CLI flags. The `.env` file is created with a commented template on first run; edit it directly or through the Settings UI. The server re-reads it before each task run, so most changes take effect on the next task without a restart.
+Wallfacer is configured through the Settings page, environment variables in `~/.wallfacer/.env`, CLI flags, and file-based overrides for system prompt templates. The `.env` file is created with a commented template on first run; edit it directly or through the Settings UI. The server re-reads it before each task run, so most changes take effect on the next task without a restart.
 
 ## Settings page
 
-Open Settings from the bottom of the sidebar. The page has four tabs.
+Open Settings from the bottom of the sidebar or press `Cmd+,` (or `Ctrl+,`). The page has five tabs.
 
 ### Execution tab
 
+- **Automation toggles**: the same five toggles as the board header menu (autoimplement, autotest, autosubmit, autosync, autopush). See [Automation](automation.md).
 - **Parallel tasks**: maximum concurrent running tasks (1 to 20). Maps to `WALLFACER_MAX_PARALLEL`.
 - **Archived tasks**: page size for the archived-task list (1 to 200). Maps to `WALLFACER_ARCHIVED_TASKS_PER_PAGE`.
 - **Oversight interval**: minutes between periodic oversight summaries while a task runs (0 to 120; 0 generates summaries only at completion). Maps to `WALLFACER_OVERSIGHT_INTERVAL`.
-- **Trace oversight**: a batch backfill button that generates missing oversight summaries for existing tasks, with a selectable batch limit.
+- **Auto push**: enable automatic `git push` after commits, with a threshold field (push only when the workspace is at least N commits ahead of upstream). Maps to `WALLFACER_AUTO_PUSH` and `WALLFACER_AUTO_PUSH_THRESHOLD`.
+- **Task titles** and **Trace oversight**: batch backfill buttons that generate missing titles or oversight summaries for existing tasks, with a selectable batch limit.
 
 ### Appearance tab
 
-- **Mode**: Light, Dark, or Auto (follow the operating system). Stored at `wallfacer-theme` in browser storage.
+- **Mode**: Light, Dark, or Auto (follow the operating system). Also cycled from the account menu; stored at `wallfacer-theme` in browser storage.
 - **Color theme**: named palettes applied to the whole workspace in both light and dark mode. `Clay` (the clay accent on a neutral canvas) is the default; `Paper` is the original cream canvas, and `Indigo`, `Amber`, `Rose`, and `Copper` are alternatives. Stored at `wallfacer-palette`; the choice is per browser.
 
 ### Harness tab
 
 Credentials, models, and routing for the coding CLIs. A warning banner appears on first launch while no credential is configured. Each harness has its own block with a **Test** connectivity button:
 
-- **Claude**: OAuth token (`CLAUDE_CODE_OAUTH_TOKEN`), API key (`ANTHROPIC_API_KEY`), base URL, and default model. With no token or key set, Claude tasks use the sign-in of the `claude` CLI on the machine.
-- **Codex**: OpenAI API key, base URL, and default model. With no key set, Codex tasks use the sign-in of the `codex` CLI (`~/.codex/auth.json`).
+- **Claude**: OAuth token (`CLAUDE_CODE_OAUTH_TOKEN`), API key (`ANTHROPIC_API_KEY`), base URL, default and title models, plus a **Sign in with Claude** OAuth button.
+- **Codex**: OpenAI API key, base URL, default and title models, plus a **Sign in with OpenAI** button.
 - **Cursor**: `CURSOR_API_KEY`, or run `cursor-agent login` once outside Wallfacer.
 - **OpenCode**: no key field; the `opencode` CLI manages provider credentials itself (`opencode auth login`).
 - **Pi**: no key field; the `pi` CLI reads provider keys (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) from the same environment.
@@ -53,9 +55,37 @@ OpenRouter, and select a provider model using
 Use the configured default or enter its provider/model identifier on the task.
 Wallfacer passes the model through to OpenCode.
 
+### GitHub tab
+
+Shows the GitHub connection state. Wallfacer does not run its own GitHub OAuth flow; the connection is borrowed from the signed-in latere.ai account:
+
+- Signed out: an explanation and a **Sign in via latere.ai** button.
+- Signed in, not connected: a **Connect GitHub at latere.ai** link that opens the install flow on the account page.
+- Connected: the connected login and a **Manage connections at latere.ai** link.
+
+Once connected, tasks can open pull requests and post PR comments from the task detail panel. See [Board](board.md).
+
 ### About tab
 
-Version information, the project link, license, and a read-only system status block (goroutines, memory, active agents, task counts).
+Version information, the project link, license, and a read-only system status block (goroutines, memory, active agents, circuit breaker state, task counts).
+
+## System prompt templates
+
+Built-in Go templates instruct each agent activity. Nine templates exist:
+
+| Template | Purpose |
+|---|---|
+| `title.tmpl` | Task title generation |
+| `commit.tmpl` | Commit message generation |
+| `test.tmpl` | Test verification agent |
+| `oversight.tmpl` | Oversight summary generation |
+| `conflict.tmpl` | Merge conflict resolution |
+| `task_prompt_refine.tmpl` | Task prompt refinement in Plan mode |
+| `spec.tmpl` | Spec authoring |
+| `spec_system_empty.tmpl` | Plan session system prompt (empty spec tree) |
+| `spec_system_nonempty.tmpl` | Plan session system prompt (existing spec tree) |
+
+Overrides live as files under `~/.wallfacer/prompts/`: creating `~/.wallfacer/prompts/title.tmpl` overrides the title template. The templates manager (`/api/system-prompts`) lists each template, shows whether an override exists, and validates edits as Go templates before saving; invalid templates are rejected with a parse error. Delete an override file (or use the delete endpoint) to restore the embedded default.
 
 ## CLI reference
 
@@ -74,8 +104,6 @@ wallfacer run [flags]
 | `-env-file` | `ENV_FILE` | `~/.wallfacer/.env` | Env file with credentials and runtime settings |
 | `-no-browser` | | `false` | Skip auto-opening the browser |
 | `-log-format` | `LOG_FORMAT` | `text` | Log output format: `text` or `json` |
-
-The command takes flags only. A folder named on the command line is refused with exit status 2: the board reopens the most recently used workspace, and workspaces are created and switched in the workspace picker.
 
 Startup requires the `claude` binary on `PATH` (or `WALLFACER_HOST_CLAUDE_BINARY`); the server exits with an install hint otherwise.
 
@@ -116,6 +144,32 @@ wallfacer doctor
 
 Output marks passing checks `[ok]`, issues `[!]`, and unconfigured optional items `[ ]`. Credential values are masked.
 
+### wallfacer auth
+
+Sign the CLI (and the local web UI) in to auth.latere.ai using the device-authorization flow. The token is stored at `<UserConfigDir>/latere/token.json`, shared with the `latere` CLI.
+
+```
+wallfacer auth login    # Sign in (opens a browser for confirmation)
+wallfacer auth logout   # Remove the locally stored token
+wallfacer auth whoami   # Print the saved token's expiry
+```
+
+Login flags: `-auth-url` (default `https://auth.latere.ai`), `-client-id` (default `wallfacer-cli`), `-scopes`, `-org` (scope the login to an organization), `-personal` (force personal context), `-no-browser` (print the verification URL instead of opening it).
+
+### wallfacer web
+
+Start the cloud-mode server (`wallfacerd`): OIDC-authenticated SPA, coordination WebSocket acceptor, and spec comment store (Postgres via `WALLFACER_DATABASE_URL`, falling back to memory).
+
+```
+wallfacer web [flags]
+```
+
+| Flag | Env var | Default | Description |
+|---|---|---|---|
+| `-addr` | `WALLFACERD_ADDR` | `:8080` | Listen address |
+
+Cloud deployment is documented in [Auth & Identity](../internals/auth-and-identity.md).
+
 ## Environment variables
 
 All variables live in `~/.wallfacer/.env` unless set in the shell environment, which takes precedence.
@@ -129,10 +183,12 @@ All variables live in `~/.wallfacer/.env` unless set in the shell environment, w
 | `ANTHROPIC_AUTH_TOKEN` | Bearer token for a gateway proxy (read-only, managed externally) |
 | `ANTHROPIC_BASE_URL` | Custom Anthropic-compatible endpoint |
 | `CLAUDE_DEFAULT_MODEL` | Default model for Claude tasks |
+| `CLAUDE_TITLE_MODEL` | Model for title generation; falls back to the default model |
 | `CLAUDE_CODE_MODEL` | Model passed through to the Claude CLI for a specific run |
 | `OPENAI_API_KEY` | OpenAI key for Codex; optional when `~/.codex/auth.json` exists |
 | `OPENAI_BASE_URL` | Custom OpenAI-compatible endpoint |
 | `CODEX_DEFAULT_MODEL` | Default model for Codex tasks |
+| `CODEX_TITLE_MODEL` | Codex title model; falls back to `CODEX_DEFAULT_MODEL` |
 | `CURSOR_API_KEY` | Headless credential for `cursor-agent` |
 | `OPENCODE_SERVER_PASSWORD` | Reserved for a future OpenCode server-attach path |
 
@@ -141,28 +197,53 @@ All variables live in `~/.wallfacer/.env` unless set in the shell environment, w
 | Variable | Default | Description |
 |---|---|---|
 | `WALLFACER_MAX_PARALLEL` | `1` | Concurrent running tasks. Defaults to 1 because the harness CLIs share state under `~/.claude` and `~/.codex`; set explicitly to opt into more |
+| `WALLFACER_MAX_TEST_PARALLEL` | `2` | Concurrent test verification runs |
 | `WALLFACER_MAX_AGENTS` | unlimited | Global budget on concurrent agent processes |
 | `WALLFACER_AGENT_NICE` | | Niceness applied to agent processes; negative disables |
 | `WALLFACER_OVERSIGHT_INTERVAL` | `0` | Minutes between periodic oversight generation (0 = only at completion) |
 | `WALLFACER_ARCHIVED_TASKS_PER_PAGE` | `20` | Pagination size for archived tasks |
+| `WALLFACER_AUTO_PUSH` | `false` | Automatic `git push` after commits |
+| `WALLFACER_AUTO_PUSH_THRESHOLD` | `1` | Minimum commits ahead of upstream before auto-push fires |
+| `WALLFACER_REVIEW_FORKS` | `1` | Independent critic forks per Review verification run |
+| `WALLFACER_REVIEW_ROUNDS` | `3` | Per-fork debate round cap |
+| `WALLFACER_REVIEW_COST_CAP` | `50000` | Soft token budget per Review run |
+| `WALLFACER_AGENT_SESSION_WINDOW_DAYS` | `30` | Default window for session cost analytics; 0 = all time. `WALLFACER_PLANNING_WINDOW_DAYS` is a deprecated alias |
 | `WALLFACER_DEFAULT_SANDBOX` | `claude` | Default harness for all activities |
 | `WALLFACER_SANDBOX_IMPLEMENTATION` | | Harness override for implementation |
+| `WALLFACER_SANDBOX_TESTING` | | Harness override for test verification |
+| `WALLFACER_SANDBOX_TITLE` | | Harness override for title generation |
 | `WALLFACER_SANDBOX_OVERSIGHT` | | Harness override for oversight |
 | `WALLFACER_SANDBOX_COMMIT_MESSAGE` | | Harness override for commit messages |
 | `WALLFACER_HOST_CLAUDE_BINARY` | `$PATH` lookup | Explicit path to the `claude` binary; likewise `_CODEX_`, `_CURSOR_`, `_OPENCODE_`, `_PI_` variants |
+| `WALLFACER_TERMINAL_ENABLED` | `true` | Integrated host terminal panel; set `false` to disable |
+| `WALLFACER_WORKSPACES` | | Active workspace folders (colon-separated on Unix, semicolon on Windows) |
+| `WALLFACER_CLOUD` | `false` | Forces sign-in for HTML navigation; sign-in stays available either way |
 
 ### Operational
 
 | Variable | Default | Description |
 |---|---|---|
-| `WALLFACER_SERVER_API_KEY` | generated at `~/.wallfacer/server-api-key` | Require `Authorization: Bearer <key>` on API requests. SSE endpoints accept `?token=`. A local run without a configured key generates one on first start and logs the file path; `wallfacer status` reads it from there. The browser receives the key through the page only over a loopback connection, so a client on another host opens `http://<host>:<port>/?token=<key>` once |
+| `WALLFACER_SERVER_API_KEY` | generated at `~/.wallfacer/server-api-key` | Require `Authorization: Bearer <key>` on API requests; bypassed when a signed-in identity is present. SSE endpoints accept `?token=`. A local run without a configured key generates one on first start and logs the file path; `wallfacer status` and the e2e scripts read it from there. The browser receives the key through the page only over a loopback connection, so a client on another host opens `http://<host>:<port>/?token=<key>` once |
 | `WALLFACER_DRIFT_TESTER` | off | Experimental spec drift pipeline: on task completion, an assessment agent classifies the linked spec as complete or stale instead of completing it directly |
 | `WALLFACER_TOMBSTONE_RETENTION_DAYS` | `7` | Days soft-deleted tasks remain restorable from the Trash |
 | `WALLFACER_MAX_TURN_OUTPUT_BYTES` | `8388608` | Per-turn output budget; longer output is truncated (0 = unlimited) |
+| `WALLFACER_CONTAINER_CB_THRESHOLD` | `5` | Consecutive agent launch failures before the circuit breaker opens |
+| `WALLFACER_CONTAINER_CB_OPEN_SECONDS` | `30` | Seconds the circuit breaker stays open before probing |
 | `WALLFACER_WORKTREE_GC_INTERVAL` | `24h` | Interval between worktree garbage collection runs (duration syntax, e.g. `6h`) |
+| `WALLFACER_FLOWS_DIR` | `~/.wallfacer/flows` | Directory scanned for user flow descriptors; loaded at startup, merged with the built-ins, and reloaded when the directory changes |
+| `WALLFACER_AGENTS_DIR` | `~/.wallfacer/agents` | Directory scanned for user agent descriptors; loaded and reloaded the same way |
 | `WALLFACER_PROMPT_HISTORY_LIMIT` | | Cap on retained prompt revisions per task |
 | `WALLFACER_RETRY_HISTORY_LIMIT` | | Cap on retained retry records per task |
 | `WALLFACER_REFINE_SESSIONS_LIMIT` | | Cap on retained refine sessions per task |
+| `WALLFACER_COORDINATION` | on | Set `0` to disable the coordination connector when signed in |
+| `WALLFACER_COORDINATION_URL` | derived | Override the coordination endpoint for staging or self-hosted deployments |
+| `WALLFACER_DATABASE_URL` | | Postgres DSN for cloud-mode spec comment storage |
+
+### Sign-in and cloud (OIDC)
+
+A plain `wallfacer run` fills these with the public secret-less client against `https://auth.latere.ai`; explicit values take precedence. `AUTH_URL`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_REDIRECT_URL`, `AUTH_COOKIE_KEY` (auto-generated at `~/.wallfacer/cookie-key` for the public client), `AUTH_ISSUER`, and `AUTH_JWKS_URL`. `WALLFACERD_ADDR` sets the cloud server address. Cloud deployment details are in [Auth & Identity](../internals/auth-and-identity.md).
+
+`AUTH_REDIRECT_URL` defaults to `http://localhost:<port>/callback` for the requested listen port. When that port is taken, for instance by another Wallfacer instance on the same machine, `wallfacer run` starts on a free port and the default callback URL no longer leads to it. Sign-in by browser redirect is off on such an instance: the server logs a warning at startup, `/login` and organization switching answer the error `redirect_sign_in_unavailable`, and the account menu shows the reason. Device-code sign-in from the account menu and `wallfacer auth login` work on any port. An explicitly set `AUTH_REDIRECT_URL` is used as given, whatever port the server is on.
 
 ### Flags as environment variables
 
@@ -176,14 +257,58 @@ All variables live in `~/.wallfacer/.env` unless set in the shell environment, w
 | `~/.wallfacer/data/` | Task board state and events |
 | `~/.wallfacer/workspaces.json` | Workspace definitions |
 | `~/.wallfacer/worktrees/` | Per-task git worktrees |
+| `~/.wallfacer/prompts/` | System prompt template overrides |
 | `~/.wallfacer/agent-sessions/` | Chat and Plan session history |
+| `~/.wallfacer/github/` | GitHub connection cache |
+| `~/.wallfacer/cookie-key` | Session cookie encryption key |
 | `~/.wallfacer/tmp/` | Scratch space |
+| `<UserConfigDir>/latere/token.json` | latere.ai sign-in token, shared with the `latere` CLI |
+
+## Keyboard shortcuts
+
+Press `?` anywhere to open this reference in the app. Shortcuts without modifiers are suppressed while focus is in a text input or a modal is open.
+
+### Global
+
+| Key | Action |
+|---|---|
+| `Cmd+K` / `Ctrl+K` | Command palette (tasks, specs, docs) |
+| `Cmd+,` / `Ctrl+,` | Open Settings |
+| `` Ctrl+` `` | Toggle the terminal panel (also the terminal button at the right of the top bar) |
+| `/` | Focus search |
+| `?` | Show keyboard shortcuts (also the keyboard button at the right of the top bar) |
+| `n` | New task |
+| `e` | Toggle file explorer |
+| `p` | Switch to Plan mode |
+| `Escape` | Close modal / cancel |
+
+### Card navigation (Board)
+
+| Key | Action |
+|---|---|
+| `Enter` / `Space` | Open the focused task |
+| Arrow keys | Move focus between cards |
+| `s` | Start a backlog task |
+| `d` | Mark a waiting task done |
+| `r` | Resume a waiting task with a session, otherwise retry to backlog |
+| `t` | Run test verification |
+| `p` | Open the task in Plan mode |
+| `Escape` | Blur the card |
+
+### Forms
+
+| Key | Action |
+|---|---|
+| `Ctrl+Enter` / `Cmd+Enter` | Save |
+| `Escape` | Cancel |
 
 ## See also
 
 - [Getting Started](getting-started.md): installation and first run
 - [Concepts](concepts.md): the mental model and primitives
-- [Workspaces](workspaces.md): the workspace folder and per-workspace settings
+- [Automation](automation.md): toggles, retries, and guard rails
+- [Agent Graph](agent-graph.md): custom agents, flows, and harness pinning
+- [Workspaces](workspaces.md): folder sets and per-workspace settings
 - [Architecture](../internals/architecture.md): internals for contributors
 
 ### System keyring storage
@@ -193,8 +318,8 @@ save. Wallfacer moves saved provider tokens into the operating system keyring
 and leaves only `WALLFACER_SECRET_STORE=keyring` and a
 `WALLFACER_SECRET_BUNDLE` reference in `.env`. Ordinary settings remain in the
 file. This covers Claude, Anthropic gateway, OpenAI, Cursor, and OpenCode
-credentials saved by Wallfacer. Native CLI sign-ins and the server key have
-their own storage.
+credentials saved by Wallfacer. Native CLI sign-ins and server authentication
+have their own storage.
 
 Unlock the keyring before saving or starting agents. On Linux, a running Secret
 Service and session bus are required. If a credential cannot be read, Wallfacer

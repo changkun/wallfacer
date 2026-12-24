@@ -4,10 +4,11 @@
 // open files from the editorTabs store. Single-click focuses; double-click pins
 // a preview tab; the active file tab closes via its ×, middle-click, or
 // Cmd/Ctrl+W.
-import { ref, watch, nextTick } from 'vue';
+import { onMounted, onUnmounted, ref, watch, nextTick } from 'vue';
 import { useEditorTabsStore, BOARD_TAB_ID, type FileTab } from '../../stores/editorTabs';
 import { useTaskStore } from '../../stores/tasks';
 import { fileIcon } from '../../lib/fileIcon';
+import { handleTabHotkey } from './editorTabHotkeys';
 import { scrollActiveTabIntoView } from './editorTabScroll';
 
 const tabs = useEditorTabsStore();
@@ -29,6 +30,12 @@ function onAuxClick(e: MouseEvent, path: string) {
   }
 }
 
+// Cmd/Ctrl+S pins (and saves) the active file tab; Cmd/Ctrl+W closes it. Run on
+// the window so they work even when CodeMirror isn't focused.
+function onKeydown(e: KeyboardEvent) {
+  handleTabHotkey(e, tabs);
+}
+
 // Reveal the active tab whenever it changes; see editorTabScroll for the why.
 const stripEl = ref<HTMLElement | null>(null);
 watch(
@@ -39,6 +46,8 @@ watch(
   },
 );
 
+onMounted(() => window.addEventListener('keydown', onKeydown));
+onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 </script>
 
 <template>
@@ -118,7 +127,7 @@ watch(
         class="editor-tab__close"
         role="button"
         aria-label="Close tab"
-        title="Close"
+        title="Close (Cmd/Ctrl+W)"
         @click="closeTab($event, tab.path)"
       >
         <span class="editor-tab__dot" aria-hidden="true"></span>

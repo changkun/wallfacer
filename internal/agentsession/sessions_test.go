@@ -1,16 +1,10 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package agentsession
 
 import (
-	"encoding/json/v2"
-	"errors"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func TestIsDefaultThreadName(t *testing.T) {
@@ -50,7 +44,7 @@ func TestThreadManager_Delete(t *testing.T) {
 	}
 
 	// A visible thread cannot be deleted.
-	if err := tm.Delete(meta.ID); !errors.Is(err, ErrThreadNotArchived) {
+	if err := tm.Delete(meta.ID); err != ErrThreadNotArchived {
 		t.Fatalf("Delete(visible) = %v, want ErrThreadNotArchived", err)
 	}
 
@@ -70,7 +64,7 @@ func TestThreadManager_Delete(t *testing.T) {
 		t.Errorf("thread dir should be removed, stat err = %v", err)
 	}
 	// Deleting a missing thread reports not found.
-	if err := tm.Delete("nope"); !errors.Is(err, ErrThreadNotFound) {
+	if err := tm.Delete("nope"); err != ErrThreadNotFound {
 		t.Errorf("Delete(missing) = %v, want ErrThreadNotFound", err)
 	}
 }
@@ -176,7 +170,7 @@ func TestThreadManager_Migration_FromLegacyLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	legacySess := filepath.Join(root, sessionFile)
-	payload, _ := json.Marshal(ResumeInfo{SessionID: "old-sess"}, jsonopt.Write)
+	payload, _ := json.Marshal(ResumeInfo{SessionID: "old-sess"})
 	if err := os.WriteFile(legacySess, payload, 0o644); err != nil {
 		t.Fatal(err)
 	}

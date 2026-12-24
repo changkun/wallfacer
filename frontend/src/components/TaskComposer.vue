@@ -1,10 +1,26 @@
 <script setup lang="ts">
 import { nextTick, ref, computed, onMounted, watch } from 'vue';
 import { useTaskStore } from '../stores/tasks';
+import { api } from '../api/client';
+import { splitBatch } from '../lib/composer';
 import { useMentions } from '../composables/useMentions';
+import DependencyPicker from './DependencyPicker.vue';
 import HarnessSelect from './HarnessSelect.vue';
 import AppSelect from './AppSelect.vue';
 import { getStored, setStored, removeStored } from '../lib/storage';
+import { coordinationOf, type Coordination } from '../lib/flowDraft';
+import type { FlowTopology } from '../api/types';
+
+// FlowOption mirrors the agent-graph (flow) list from GET /api/flows. The
+// coordination fields let the composer show how the chosen graph runs, and warn
+// when it is a delegating (experimental) one.
+interface FlowOption {
+  slug: string;
+  name: string;
+  agentic?: boolean;
+  dynamic?: boolean;
+  topology?: FlowTopology;
+}
 
 const props = defineProps<{ autoExpand?: boolean }>();
 const store = useTaskStore();
@@ -22,8 +38,11 @@ const mentions = useMentions({ setValue: (v) => { prompt.value = v; }, priorityP
 const submitting = ref(false);
 const expanded = ref(false);
 const textareaRef = ref<HTMLTextAreaElement | null>(null);
+const modKey = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl';
 
 // Advanced fields.
+const flows = ref<FlowOption[]>([]);
+const flow = ref('implement');
 // Tag chips: committed tags + a pending draft. comma/Enter commit the draft;
 // Backspace on an empty draft removes the last chip. Mirrors legacy tasks.js.
 const tags = ref<string[]>([]);
@@ -62,23 +81,66 @@ const timeoutMin = computed<number | null>(() => {
   return Number(timeoutPreset.value);
 });
 
-const promptPlaceholder = 'Describe the task… (Markdown, @ to mention files)';
+// Flow-aware placeholder hint, mirroring the legacy data-task-flow behavior.
+const flowOptions = computed(() => flows.value.map((f) => ({ value: f.slug, label: f.name })));
+
+// Coordination of the selected agent graph: how it runs a task. Delegating modes
+// (lead / mesh) are experimental (no durable commits yet), so the composer warns.
+const selectedFlowOption = computed(() => flows.value.find((f) => f.slug === flow.value));
+const selectedCoordination = computed<Coordination>(() =>
+  coordinationOf(selectedFlowOption.value ?? {}),
+);
+const coordinationLabel = computed(
+  () =>
+    ({ sequence: 'Fixed sequence', lead: 'Lead delegates', mesh: 'Open mesh' })[
+      selectedCoordination.value
+    ],
+);
+const coordinationExperimental = computed(() => selectedCoordination.value !== 'sequence');
+const promptPlaceholder = computed(() => {
+  const f = flow.value || 'implement';
+  return `Describe the task… (graph: ${f} · Markdown, @ to mention files, ${modKey}↵ to save)`;
+});
 // Optional overrides (behind a "More" toggle).
 const showMore = ref(false);
 const model = ref('');
+const criteria = ref('');
 const maxCostUsd = ref<number | null>(null);
 const maxInputTokens = ref<number | null>(null);
-const sandbox = ref<'' | 'claude' | 'codex' | 'cursor' | 'pi' | 'opencode'>('');
+const dependsOn = ref<string[]>([]);
+const sandbox = ref<'' | 'claude' | 'codex' | 'cursor' | 'pi' | 'opencode' | 'topos'>('');
 // Harness options for the picker: prefer the server's registered list so a
 // newly added harness appears without editing this component; fall back to
 // the known set before config loads.
 const harnessOptions = computed<string[]>(() =>
   store.config?.sandboxes?.length
     ? store.config.sandboxes
-    : ['claude', 'codex', 'cursor', 'pi', 'opencode'],
+    : ['claude', 'codex', 'cursor', 'pi', 'opencode', 'topos'],
 );
 function onHarnessChange(v: string): void {
   sandbox.value = v as typeof sandbox.value;
+}
+const batchMode = ref(false);
+const scheduled = ref(false);
+const intervalMinutes = ref<number | null>(null);
+
+// Candidate dependencies: existing non-archived tasks (most recent first).
+const depCandidates = computed(() =>
+  store.tasks
+    .filter((t) => !t.archived && t.kind !== 'routine')
+    .map((t) => ({ id: t.id, label: (t.title || t.prompt || t.id).slice(0, 60) })),
+);
+
+const batchCount = computed(() => (batchMode.value ? splitBatch(prompt.value).length : 0));
+
+async function loadFlows() {
+  if (flows.value.length) return;
+  try {
+    const res = await api<FlowOption[] | { flows: FlowOption[] }>('GET', '/api/flows');
+    flows.value = Array.isArray(res) ? res : (res?.flows ?? []);
+  } catch (e) {
+    console.error('load flows:', e);
+  }
 }
 
 // Inserts an "@" at the cursor (with a leading space if needed) and opens the
@@ -109,6 +171,7 @@ onMounted(() => {
 
 async function expand() {
   expanded.value = true;
+  loadFlows();
   await nextTick();
   textareaRef.value?.focus();
 }
@@ -121,9 +184,26 @@ function collapse() {
   timeoutCustomMin.value = null;
   showMore.value = false;
   model.value = '';
+  criteria.value = '';
   maxCostUsd.value = null;
   maxInputTokens.value = null;
+  dependsOn.value = [];
   sandbox.value = '';
+  batchMode.value = false;
+  scheduled.value = false;
+  intervalMinutes.value = null;
+}
+
+async function submitRoutine(text: string): Promise<void> {
+  const minutes = intervalMinutes.value;
+  if (!minutes || minutes <= 0) return;
+  await api('POST', '/api/routines', {
+    prompt: text,
+    interval_minutes: minutes,
+    spawn_flow: flow.value || 'implement',
+    timeout: timeoutMin.value && timeoutMin.value > 0 ? timeoutMin.value : undefined,
+    tags: tags.value.slice(),
+  });
 }
 
 async function submit() {
@@ -137,7 +217,14 @@ async function submit() {
   // failure so a network error doesn't lose the user's text.
   removeStored(DRAFT_KEY);
   try {
-    const opts = {
+    if (scheduled.value) {
+      await submitRoutine(text);
+      collapse();
+      return;
+    }
+    const sharedOpts = {
+      flow: flow.value || undefined,
+      criteria: criteria.value.trim() || undefined,
       tags: tags.value.slice(),
       timeout: timeoutMin.value && timeoutMin.value > 0 ? timeoutMin.value : undefined,
       model: model.value.trim() || undefined,
@@ -145,11 +232,32 @@ async function submit() {
       maxInputTokens: maxInputTokens.value ?? undefined,
     } as const;
 
-    const created = await store.createTask(text, opts);
-    // POST /api/tasks rejects sandbox; the server-side path for per-task
-    // sandbox overrides is a follow-up PATCH (see docs/internals/api-and-transport.md).
-    if (created?.id && sandbox.value) {
-      await store.patchTask(created.id, { sandbox: sandbox.value });
+    if (batchMode.value) {
+      const prompts = splitBatch(text);
+      if (prompts.length === 0) return;
+      const res = await store.batchCreateTasks(prompts, sharedOpts);
+      const created = res?.tasks ?? [];
+      // Apply per-task sandbox / shared dependsOn via follow-up PATCH.
+      if (sandbox.value || dependsOn.value.length) {
+        const patch: Record<string, unknown> = {};
+        if (dependsOn.value.length) patch.depends_on = [...dependsOn.value];
+        if (sandbox.value) patch.sandbox = sandbox.value;
+        await Promise.all(
+          created.filter((t) => t.id).map((t) => store.patchTask(t.id, { ...patch })),
+        );
+      }
+    } else {
+      const created = await store.createTask(text, sharedOpts);
+      if (created?.id) {
+        const patch: Record<string, unknown> = {};
+        if (dependsOn.value.length) patch.depends_on = [...dependsOn.value];
+        // POST /api/tasks rejects sandbox; the server-side path for per-task
+        // sandbox overrides is a follow-up PATCH (see docs/internals/api-and-transport.md).
+        if (sandbox.value) patch.sandbox = sandbox.value;
+        if (Object.keys(patch).length) {
+          await store.patchTask(created.id, patch);
+        }
+      }
     }
 
     prompt.value = '';
@@ -159,7 +267,9 @@ async function submit() {
     model.value = '';
     maxCostUsd.value = null;
     maxInputTokens.value = null;
+    dependsOn.value = [];
     sandbox.value = '';
+    batchMode.value = false;
     expanded.value = false;
   } catch (e) {
     console.error('create task:', e);
@@ -224,6 +334,18 @@ function onInput(e: Event) {
       </ul>
     </div>
     <div class="composer__opts">
+      <label class="composer__opt">
+        <span class="composer__opt-label">Agent graph</span>
+        <AppSelect v-model="flow" :options="flowOptions" aria-label="Agent graph" block />
+        <span
+          v-if="flow"
+          class="composer__coord"
+          :class="{ 'composer__coord--experimental': coordinationExperimental }"
+          :title="coordinationExperimental
+            ? 'Delegating graphs are experimental: no durable commits yet. Use a Fixed sequence graph for real runs.'
+            : 'Runs the graph\'s agents in a fixed order.'"
+        >{{ coordinationLabel }}<template v-if="coordinationExperimental"> · experimental</template></span>
+      </label>
       <label class="composer__opt composer__opt--grow">
         <span class="composer__opt-label">Tags</span>
         <div class="composer__tags">
@@ -272,6 +394,10 @@ function onInput(e: Event) {
     </div>
     <div v-if="showMore" class="composer__opts">
       <label class="composer__opt composer__opt--grow">
+        <span class="composer__opt-label">Test criteria</span>
+        <input v-model="criteria" class="field composer__input" type="text" placeholder="what the test agent should verify (optional)" aria-label="Test criteria" />
+      </label>
+      <label class="composer__opt composer__opt--grow">
         <span class="composer__opt-label">Model</span>
         <input v-model="model" class="field composer__input" type="text" placeholder="override model" aria-label="Model override" />
       </label>
@@ -283,6 +409,10 @@ function onInput(e: Event) {
         <span class="composer__opt-label">Max tokens</span>
         <input v-model.number="maxInputTokens" class="field composer__input composer__input--num" type="number" min="0" step="1000" placeholder="input" aria-label="Max input tokens" />
       </label>
+      <div v-if="depCandidates.length" class="composer__opt composer__opt--grow">
+        <span class="composer__opt-label">Depends on</span>
+        <DependencyPicker v-model="dependsOn" />
+      </div>
       <div class="composer__opt">
         <span class="composer__opt-label">Harness</span>
         <HarnessSelect
@@ -293,6 +423,27 @@ function onInput(e: Event) {
       </div>
     </div>
     <div class="composer__actions">
+      <label class="composer__toggle">
+        <input v-model="batchMode" type="checkbox" :disabled="scheduled" />
+        Batch mode
+        <span v-if="batchMode" class="composer__toggle-hint">
+          blank-line separated · {{ batchCount }} task{{ batchCount === 1 ? '' : 's' }}
+        </span>
+      </label>
+      <label class="composer__toggle">
+        <input v-model="scheduled" type="checkbox" :disabled="batchMode" />
+        Schedule
+        <input
+          v-if="scheduled"
+          v-model.number="intervalMinutes"
+          class="field composer__input composer__input--num"
+          type="number"
+          min="1"
+          placeholder="min"
+          aria-label="Interval minutes"
+        />
+      </label>
+      <span class="composer__spacer" />
       <div class="composer__btn-group">
         <button
           type="button"
@@ -304,9 +455,22 @@ function onInput(e: Event) {
         <button
           type="submit"
           class="btn sm"
-          :disabled="!prompt.trim() || submitting"
+          :disabled="
+            !prompt.trim() ||
+            submitting ||
+            (batchMode && batchCount === 0) ||
+            (scheduled && (!intervalMinutes || intervalMinutes <= 0))
+          "
         >
-          {{ submitting ? 'Saving…' : 'Save' }}
+          {{
+            submitting
+              ? 'Saving…'
+              : scheduled
+                ? 'Schedule'
+                : batchMode
+                  ? `Save ${batchCount}`
+                  : 'Save'
+          }}
         </button>
       </div>
     </div>
@@ -387,7 +551,7 @@ function onInput(e: Event) {
   padding-top: 8px;
   border-top: 1px solid var(--rule);
   /* Align every option at the top so labels line up and each control sits at
-     the same y, whatever the height of the option beside it. */
+     the same y, whatever a sublabel below it does. */
   align-items: flex-start;
   flex-wrap: wrap;
 }
@@ -408,6 +572,16 @@ function onInput(e: Event) {
   text-transform: uppercase;
   color: var(--ink-3);
   padding-top: 2px;
+}
+.composer__coord {
+  margin-top: 3px;
+  font-size: var(--fs-9);
+  line-height: 14px;
+  color: var(--ink-3);
+  cursor: help;
+}
+.composer__coord--experimental {
+  color: var(--warn);
 }
 .composer__input {
   min-height: 30px;
@@ -474,6 +648,19 @@ function onInput(e: Event) {
   padding-top: 8px;
   border-top: 1px solid var(--rule);
 }
+.composer__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-10);
+  color: var(--ink-3);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.composer__toggle input { margin: 0; accent-color: var(--accent); }
+.composer__toggle-hint { color: var(--ink-4); font-family: var(--font-mono); font-size: var(--fs-9); }
+.composer__spacer { flex: 1 1 auto; }
 /* Cancel + Save move as a unit so a wrap never strands one on another line. */
 .composer__btn-group { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 </style>

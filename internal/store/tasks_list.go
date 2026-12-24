@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package store
 
 import (
@@ -48,10 +45,19 @@ func (s *Store) CountByStatus(status TaskStatus) int {
 	return len(s.tasksByStatus[status])
 }
 
-// CountRegularInProgress returns the count of in-progress tasks in O(1).
-// Must not be called while s.mu is held.
+// CountRegularInProgress returns the count of in-progress tasks that are not
+// test runs. This is O(k) where k is the number of in-progress tasks, not O(n)
+// over all tasks. Must not be called while s.mu is held.
 func (s *Store) CountRegularInProgress() int {
-	return s.CountByStatus(TaskStatusInProgress)
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	count := 0
+	for id := range s.tasksByStatus[TaskStatusInProgress] {
+		if t := s.tasks[id]; t != nil && !t.IsTestRun {
+			count++
+		}
+	}
+	return count
 }
 
 // ListSummaries returns all task summaries by finding tasks that have a
@@ -178,6 +184,51 @@ func (s *Store) ListArchivedTasksPage(_ context.Context, pageSize int, beforeID,
 	hasMoreAfter := start > 0
 	hasMoreBefore := end < total
 	return page, total, hasMoreBefore, hasMoreAfter, nil
+}
+
+// ListWaitingTasksWithSession returns all waiting tasks that have a non-nil
+// SessionID and have not yet been run through review (ReviewUnresolved == nil).
+// Used by tryAutoReview to find tasks eligible for adversarial verification.
+func (s *Store) ListWaitingTasksWithSession(_ context.Context) []Task {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	var result []Task
+	for id := range s.tasksByStatus[TaskStatusWaiting] {
+		t := s.tasks[id]
+		if t == nil || t.SessionID == nil || *t.SessionID == "" {
+			continue
+		}
+		if t.ReviewUnresolved != nil {
+			continue
+		}
+		result = append(result, cloneTask(t))
+	}
+	slices.SortFunc(result, cmpTaskPositionCreatedAt)
+	return result
+}
+
+// TasksDependingOn returns all non-terminal tasks whose DependsOn contains
+// taskID. Non-terminal statuses are backlog, in_progress, waiting, and failed.
+// The returned slice contains deep copies safe for use outside the lock.
+func (s *Store) TasksDependingOn(_ context.Context, taskID uuid.UUID) ([]*Task, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	taskIDStr := taskID.String()
+	var result []*Task
+	for _, t := range s.tasks {
+		switch t.Status {
+		case TaskStatusBacklog, TaskStatusInProgress, TaskStatusWaiting, TaskStatusFailed:
+		default:
+			continue
+		}
+		if slices.Contains(t.DependsOn, taskIDStr) {
+			cp := deepCloneTask(t)
+			result = append(result, &cp)
+		}
+	}
+	return result, nil
 }
 
 // cloneTask returns a deep copy of t so that callers cannot accidentally

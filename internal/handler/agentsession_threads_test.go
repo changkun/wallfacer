@@ -1,11 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -13,7 +10,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -22,26 +19,50 @@ func TestMaybeAutoTitleThread(t *testing.T) {
 	tm := h.agentSession.Sessions()
 	id := tm.List(false)[0].ID // default "Chat 1"
 
-	// A still-default thread is named from the first line of its opening
-	// message, with a leading heading marker removed.
-	h.maybeAutoTitleThread(tm, id, "\n# Refactor the auth layer\nso that sessions are read once")
-	if meta, _ := tm.Meta(id); meta.Name != "Refactor the auth layer" {
-		t.Fatalf("name = %q, want %q", meta.Name, "Refactor the auth layer")
+	var gotMsg string
+	h.runner = &runner.MockRunner{
+		GenerateAgentSessionTitleFn: func(_ context.Context, msg string) (string, error) {
+			gotMsg = msg
+			return "Auth Refactor", nil
+		},
 	}
 
-	// A titled thread is left alone.
+	// A still-default thread is titled from its opening message.
+	h.maybeAutoTitleThread(tm, id, "help me refactor the auth layer")
+	if gotMsg != "help me refactor the auth layer" {
+		t.Errorf("title input = %q", gotMsg)
+	}
+	if meta, _ := tm.Meta(id); meta.Name != "Auth Refactor" {
+		t.Fatalf("name = %q, want Auth Refactor", meta.Name)
+	}
+
+	// A titled thread is left alone (the model is not called again).
+	gotMsg = ""
 	h.maybeAutoTitleThread(tm, id, "another message")
-	if meta, _ := tm.Meta(id); meta.Name != "Refactor the auth layer" {
-		t.Errorf("a non-default thread was re-titled to %q", meta.Name)
+	if gotMsg != "" {
+		t.Error("a non-default thread should not be re-titled")
 	}
 }
 
-func TestMaybeAutoTitleThread_BlankMessageKeepsDefault(t *testing.T) {
+func TestMaybeAutoTitleThread_Skips(t *testing.T) {
 	h := newAgentSessionHandlerWithThreads(t)
 	tm := h.agentSession.Sessions()
 	id := tm.List(false)[0].ID
 
-	h.maybeAutoTitleThread(tm, id, "  \n\t\n")
+	called := false
+	h.runner = &runner.MockRunner{
+		GenerateAgentSessionTitleFn: func(_ context.Context, _ string) (string, error) {
+			called = true
+			return "", nil // blank model response
+		},
+	}
+	// Blank message: the model is never consulted.
+	h.maybeAutoTitleThread(tm, id, "   ")
+	if called {
+		t.Error("blank message should not call the title model")
+	}
+	// Blank title result: no rename; the default name stays.
+	h.maybeAutoTitleThread(tm, id, "hi")
 	if meta, _ := tm.Meta(id); !agentsession.IsDefaultThreadName(meta.Name) {
 		t.Errorf("name should remain default, got %q", meta.Name)
 	}
@@ -71,7 +92,7 @@ func TestListAgentSessions_DefaultChat1(t *testing.T) {
 		Threads  []map[string]any `json:"threads"`
 		ActiveID string           `json:"active_id"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(resp.Threads) != 1 {
@@ -96,7 +117,7 @@ func TestListAgentSessions_BusyThreadID(t *testing.T) {
 		var resp struct {
 			BusyThreadID string `json:"busy_thread_id"`
 		}
-		_ = json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read)
+		_ = json.Unmarshal(rec.Body.Bytes(), &resp)
 		return resp.BusyThreadID
 	}
 
@@ -122,7 +143,7 @@ func TestCreateRenameArchiveAgentSession(t *testing.T) {
 		t.Fatalf("create status = %d: %s", rec.Code, rec.Body.String())
 	}
 	var created map[string]any
-	_ = json.Unmarshal(rec.Body.Bytes(), &created, jsonopt.Read)
+	_ = json.Unmarshal(rec.Body.Bytes(), &created)
 	id := created["id"].(string)
 	if id == "" {
 		t.Fatal("created id is empty")
@@ -184,7 +205,7 @@ func TestDeleteAgentSession(t *testing.T) {
 		strings.NewReader(`{"name":"Doomed"}`))
 	h.CreateAgentSession(rec, req)
 	var created map[string]any
-	_ = json.Unmarshal(rec.Body.Bytes(), &created, jsonopt.Read)
+	_ = json.Unmarshal(rec.Body.Bytes(), &created)
 	id := created["id"].(string)
 
 	del := func() *httptest.ResponseRecorder {
@@ -235,7 +256,7 @@ func TestDeleteAgentSession_RejectsInFlight(t *testing.T) {
 		strings.NewReader(`{"name":"Busy"}`))
 	h.CreateAgentSession(rec, req)
 	var created map[string]any
-	_ = json.Unmarshal(rec.Body.Bytes(), &created, jsonopt.Read)
+	_ = json.Unmarshal(rec.Body.Bytes(), &created)
 	id := created["id"].(string)
 	if err := h.agentSession.Sessions().Archive(id); err != nil {
 		t.Fatalf("archive: %v", err)
@@ -281,7 +302,7 @@ func TestPatchAgentSession_Activate(t *testing.T) {
 		strings.NewReader(`{"name":"Second"}`))
 	h.CreateAgentSession(rec, req)
 	var created map[string]any
-	_ = json.Unmarshal(rec.Body.Bytes(), &created, jsonopt.Read)
+	_ = json.Unmarshal(rec.Body.Bytes(), &created)
 	id := created["id"].(string)
 
 	rec = httptest.NewRecorder()
@@ -391,7 +412,7 @@ func TestCreateThread_TaskMode(t *testing.T) {
 	}
 
 	var created map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &created, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if created["mode"] != "task" {
@@ -413,7 +434,7 @@ func TestCreateThread_TaskMode(t *testing.T) {
 	var listResp struct {
 		Threads []map[string]any `json:"threads"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &listResp, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &listResp); err != nil {
 		t.Fatalf("decode list: %v", err)
 	}
 	var found bool
@@ -462,7 +483,7 @@ func TestListAgentSessions_DefaultMode(t *testing.T) {
 	var resp struct {
 		Threads []map[string]any `json:"threads"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(resp.Threads) == 0 {

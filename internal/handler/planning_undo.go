@@ -1,11 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -18,7 +15,6 @@ import (
 	"latere.ai/x/pkg/gitutil"
 	"latere.ai/x/pkg/httpjson"
 
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -73,6 +69,9 @@ var addedDispatchLine = regexp.MustCompile(
 // revert produces a merge conflict. In the conflict case the revert is
 // aborted so the working tree is left clean.
 func (h *Handler) UndoPlanningRound(w http.ResponseWriter, r *http.Request) {
+	if !h.requireVisibleWorkspace(w, r) {
+		return
+	}
 	ctx := r.Context()
 	threadID := h.threadIDFromRequest(r)
 
@@ -396,7 +395,7 @@ func (h *Handler) undoTaskModeRound(ctx context.Context, w http.ResponseWriter, 
 			continue
 		}
 		var data store.PromptRoundRevertData
-		if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err != nil {
+		if err := json.Unmarshal(ev.Data, &data); err != nil {
 			continue
 		}
 		if data.ThreadID == threadID {
@@ -413,7 +412,7 @@ func (h *Handler) undoTaskModeRound(ctx context.Context, w http.ResponseWriter, 
 			continue
 		}
 		var data store.PromptRoundData
-		if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err != nil {
+		if err := json.Unmarshal(ev.Data, &data); err != nil {
 			continue
 		}
 		if data.ThreadID != threadID || revertedRounds[data.Round] {

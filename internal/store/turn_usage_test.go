@@ -1,19 +1,14 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package store
 
 import (
 	"bufio"
 	"bytes"
-	"encoding/json/v2"
+	"encoding/json"
 	"os"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func TestAppendAndGetTurnUsages(t *testing.T) {
@@ -135,7 +130,7 @@ func TestTurnUsageFileIsValidJSONL(t *testing.T) {
 		lineNum++
 		line := scanner.Bytes()
 		var rec TurnUsageRecord
-		if err := json.Unmarshal(line, &rec, jsonopt.Read); err != nil {
+		if err := json.Unmarshal(line, &rec); err != nil {
 			t.Errorf("line %d is not valid JSON: %v (line: %s)", lineNum, err, line)
 		}
 	}

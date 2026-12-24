@@ -1,17 +1,17 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
-	"encoding/json/v2"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/pkg/metrics"
+
+	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/store/storetest"
 )
 
 // --- currentWorkspaces fallback path ---
@@ -43,6 +43,42 @@ func TestCurrentWorkspaces_WorkspaceManagerNil_WithWorkspaces(t *testing.T) {
 	if ws[0] != "/tmp/ws1" || ws[1] != "/tmp/ws2" {
 		t.Errorf("unexpected workspace values: %v", ws)
 	}
+}
+
+// --- incAutoimplementPhase2Miss ---
+
+// TestIncAutoimplementPhase2Miss_NilRegistry verifies that incAutoimplementPhase2Miss
+// is a no-op (does not panic) when no metrics registry is configured.
+func TestIncAutoimplementPhase2Miss_NilRegistry(t *testing.T) {
+	h := newTestHandler(t) // h.reg is nil
+	// Should not panic.
+	h.incAutoimplementPhase2Miss("auto-promote")
+}
+
+// TestIncAutoimplementPhase2Miss_WithRegistry verifies that incAutoimplementPhase2Miss
+// increments the counter when a metrics registry is configured.
+func TestIncAutoimplementPhase2Miss_WithRegistry(t *testing.T) {
+	storeDir, err := os.MkdirTemp("", "wallfacer-handler-util-test-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := storetest.NewFileStore(t, storeDir)
+	if err != nil {
+		_ = os.RemoveAll(storeDir)
+		t.Fatal(err)
+	}
+
+	reg := metrics.NewRegistry()
+	r := runner.NewRunner(s, runner.RunnerConfig{})
+	// Cleanups run LIFO: remove store dir last, after compaction and background work finish.
+	t.Cleanup(func() { _ = os.RemoveAll(storeDir) })
+	t.Cleanup(s.WaitCompaction)
+	t.Cleanup(r.WaitBackground)
+	t.Cleanup(r.Shutdown)
+
+	h := NewHandler(s, r, t.TempDir(), nil, reg)
+	// Should not panic and should increment the counter.
+	h.incAutoimplementPhase2Miss("auto-promote")
 }
 
 // --- BrowseWorkspaces ---
@@ -85,7 +121,7 @@ func TestBrowseWorkspaces_ValidDir(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 	entries, ok := resp["entries"].([]any)
@@ -115,7 +151,7 @@ func TestBrowseWorkspaces_HiddenFilesFiltering(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp1 map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp1, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&resp1)
 
 	entries1 := resp1["entries"].([]any)
 	if len(entries1) != 1 {
@@ -130,7 +166,7 @@ func TestBrowseWorkspaces_HiddenFilesFiltering(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w2.Code)
 	}
 	var resp2 map[string]any
-	_ = json.UnmarshalRead(w2.Body, &resp2, jsonopt.Read)
+	_ = json.NewDecoder(w2.Body).Decode(&resp2)
 
 	entries2 := resp2["entries"].([]any)
 	if len(entries2) != 2 {
@@ -157,7 +193,7 @@ func TestBrowseWorkspaces_FilesNotIncluded(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&resp)
 
 	entries := resp["entries"].([]any)
 	if len(entries) != 1 {
@@ -177,7 +213,7 @@ func TestBrowseWorkspaces_EmptyDirReturnsEmptyEntries(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&resp)
 
 	if resp["path"] != dir {
 		t.Errorf("expected path=%q in response, got %q", dir, resp["path"])

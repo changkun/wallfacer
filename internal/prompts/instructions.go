@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package prompts
 
 import (
@@ -10,6 +7,13 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+)
+
+const (
+	// CodexInstructionsFilename is the per-repo instructions filename agents read under the Codex sandbox.
+	CodexInstructionsFilename = "AGENTS.md"
+	// ClaudeInstructionsFilename is the per-repo instructions filename agents read under the Claude sandbox.
+	ClaudeInstructionsFilename = "CLAUDE.md"
 )
 
 // WorkspaceDataKey returns a stable 16-char hex key derived from a set of

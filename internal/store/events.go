@@ -1,11 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package store
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
@@ -14,13 +11,16 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/pagination"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// InsertEvent appends a new event to the task's audit trail.
-func (s *Store) InsertEvent(_ context.Context, taskID uuid.UUID, eventType EventType, data any) error {
-	jsonData, err := json.Marshal(data, jsonopt.Write)
+// InsertEvent appends a new event to the task's audit trail. When ctx
+// carries a *Principal (via WithActorPrincipal), the resulting event
+// is stamped with the caller's ActorSub and ActorType so downstream
+// consumers (the task event trace, the audit-log spec) can attribute
+// mutations. An empty context produces an event with both fields
+// empty, which matches pre-Phase-2 records.
+func (s *Store) InsertEvent(ctx context.Context, taskID uuid.UUID, eventType EventType, data any) error {
+	jsonData, err := json.Marshal(data)
 	if err != nil {
 		return err
 	}
@@ -32,6 +32,8 @@ func (s *Store) InsertEvent(_ context.Context, taskID uuid.UUID, eventType Event
 		return fmt.Errorf("task not found: %s", taskID)
 	}
 
+	actorSub, actorType := actorFromContext(ctx)
+
 	s.ensureEventsLoadedLocked(taskID)
 	seq := s.nextSeq[taskID]
 	event := TaskEvent{
@@ -40,6 +42,8 @@ func (s *Store) InsertEvent(_ context.Context, taskID uuid.UUID, eventType Event
 		EventType: eventType,
 		Data:      jsonData,
 		CreatedAt: time.Now(),
+		ActorSub:  actorSub,
+		ActorType: actorType,
 	}
 
 	if err := s.backend.SaveEvent(taskID, seq, event); err != nil {
@@ -155,7 +159,7 @@ func ComputeSpans(events []TaskEvent) ([]SpanResult, error) {
 			continue
 		}
 		var data SpanData
-		if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err != nil {
+		if err := json.Unmarshal(ev.Data, &data); err != nil {
 			continue
 		}
 		key := spanKey{phase: data.Phase, label: data.Label}

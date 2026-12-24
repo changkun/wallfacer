@@ -2,19 +2,19 @@ import { describe, it, expect } from 'vitest';
 import { primaryCardAction, cardActionsFor, commandPaletteActionsFor } from './cardActions';
 
 type T = Parameters<typeof cardActionsFor>[0];
-const task = (over: Partial<T>): T => ({ status: 'backlog', archived: false, session_id: null, ...over });
+const task = (over: Partial<T>): T => ({ status: 'backlog', archived: false, kind: 'task', session_id: null, ...over });
 
 describe('cardActionsFor', () => {
   it('backlog → Plan, Start', () => {
     expect(cardActionsFor(task({ status: 'backlog' }))).toEqual(['plan', 'start']);
   });
 
-  it('waiting with a session → Resume, Done', () => {
-    expect(cardActionsFor(task({ status: 'waiting', session_id: 's1' }))).toEqual(['resume', 'done']);
+  it('waiting with a session → Resume, Test, Done', () => {
+    expect(cardActionsFor(task({ status: 'waiting', session_id: 's1' }))).toEqual(['resume', 'test', 'done']);
   });
 
-  it('waiting without a session → Done (no Resume)', () => {
-    expect(cardActionsFor(task({ status: 'waiting', session_id: null }))).toEqual(['done']);
+  it('waiting without a session → Test, Done (no Resume)', () => {
+    expect(cardActionsFor(task({ status: 'waiting', session_id: null }))).toEqual(['test', 'done']);
   });
 
   it('failed with a session → Resume, Retry', () => {
@@ -35,14 +35,15 @@ describe('cardActionsFor', () => {
     expect(cardActionsFor(task({ status: 'committing' }))).toEqual([]);
   });
 
-  it('archived cards have no quick actions', () => {
+  it('routine and archived cards have no quick actions', () => {
+    expect(cardActionsFor(task({ status: 'waiting', kind: 'routine', session_id: 's1' }))).toEqual([]);
     expect(cardActionsFor(task({ status: 'done', archived: true }))).toEqual([]);
   });
 });
 
 describe('commandPaletteActionsFor', () => {
   it('appends a Sync action for waiting/failed', () => {
-    expect(commandPaletteActionsFor(task({ status: 'waiting', session_id: 's1' }))).toEqual(['resume', 'done', 'sync']);
+    expect(commandPaletteActionsFor(task({ status: 'waiting', session_id: 's1' }))).toEqual(['resume', 'test', 'done', 'sync']);
     expect(commandPaletteActionsFor(task({ status: 'failed', session_id: null }))).toEqual(['retry', 'sync']);
   });
   it('does not add Sync for other statuses', () => {

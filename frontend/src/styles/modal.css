@@ -4,7 +4,7 @@
    centered dialog (.dialog) at 440 or 720 wide, and the task sheet, the wide
    dialog variant with a header row, an underline tab strip, a scrolling main
    column and a 340px aside of cards. See
-   specs/.archive/shared/console-redesign/panels-and-overlays.md and task-detail.md. */
+   specs/shared/console-redesign/panels-and-overlays.md and task-detail.md. */
 .modal-overlay {
   background: var(--glass-dim);
   animation: om-fade-in 0.16s var(--ease-fluid) both;
@@ -202,6 +202,7 @@
 .sheet[data-main-tab="spec"] [data-main-tab-section]:not([data-main-tab-section~="spec"]),
 .sheet[data-main-tab="activity"] [data-main-tab-section]:not([data-main-tab-section~="activity"]),
 .sheet[data-main-tab="changes"] [data-main-tab-section]:not([data-main-tab-section~="changes"]),
+.sheet[data-main-tab="verification"] [data-main-tab-section]:not([data-main-tab-section~="verification"]),
 .sheet[data-main-tab="timeline"] [data-main-tab-section]:not([data-main-tab-section~="timeline"]),
 .sheet[data-main-tab="events"] [data-main-tab-section]:not([data-main-tab-section~="events"]) {
   display: none !important;
@@ -251,6 +252,9 @@
   display: flex;
   flex-direction: column;
 }
+.sheet-aside .mdl-section--pr:empty {
+  display: none;
+}
 .sheet-aside .mdl-h {
   display: flex;
   align-items: center;
@@ -260,6 +264,9 @@
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
   color: var(--ink-3);
+}
+.sheet-aside .mdl-h .deps-summary {
+  margin-left: auto;
 }
 .sheet-aside .row {
   display: flex;
@@ -309,6 +316,30 @@
   background: var(--accent);
   border-radius: var(--r-pill);
   transition: width 0.2s var(--ease-fluid);
+}
+.sheet-aside .dep-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.sheet-aside .dep-row:hover .dep-row__label {
+  color: var(--accent);
+}
+.sheet-aside .dep-row__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* --- Actions: a stack of explicit rows, each a glyph, a label and a hint --- */

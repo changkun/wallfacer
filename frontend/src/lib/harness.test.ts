@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { chatHarnesses, harnessLabel, modelLabel } from './harness';
+import { harnessLabel, modelLabel } from './harness';
 
 describe('harnessLabel', () => {
   it('brand-cases known harness ids', () => {
@@ -33,17 +33,5 @@ describe('modelLabel', () => {
   });
   it('returns empty for empty input', () => {
     expect(modelLabel('')).toBe('');
-  });
-});
-
-describe('chatHarnesses', () => {
-  it('offers the usable harnesses', () => {
-    expect(chatHarnesses({
-      sandboxes: ['claude', 'codex'],
-      sandbox_usable: { codex: false },
-    })).toEqual(['claude']);
-  });
-  it('falls back to the full registry before config loads', () => {
-    expect(chatHarnesses(null)).toContain('claude');
   });
 });

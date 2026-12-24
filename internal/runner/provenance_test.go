@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package runner
 
 import (
@@ -20,6 +17,7 @@ func TestCaptureExecutionEnvironment_ModelFromEnvconfig(t *testing.T) {
 	}
 
 	r := NewRunner(nil, RunnerConfig{
+		Command: "echo",
 		EnvFile: envFile,
 	})
 	t.Cleanup(func() { r.Shutdown() })
@@ -38,7 +36,9 @@ func TestCaptureExecutionEnvironment_ModelFromEnvconfig(t *testing.T) {
 // TestCaptureExecutionEnvironment_Sandbox verifies that the Sandbox field is
 // resolved via sandboxForTaskActivity (defaulting to "claude").
 func TestCaptureExecutionEnvironment_Sandbox(t *testing.T) {
-	r := NewRunner(nil, RunnerConfig{})
+	r := NewRunner(nil, RunnerConfig{
+		Command: "echo",
+	})
 	t.Cleanup(func() { r.Shutdown() })
 
 	// No sandbox set → defaults to "claude".
@@ -77,6 +77,7 @@ func TestCaptureExecutionEnvironment_TaskModelOverride(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			r := NewRunner(nil, RunnerConfig{
+				Command: "echo",
 				EnvFile: envFile,
 			})
 			t.Cleanup(func() { r.Shutdown() })

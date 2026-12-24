@@ -1,22 +1,94 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/executor"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/store"
 )
+
+// TestSetAutoimplement verifies that autoimplement state can be toggled.
+func TestSetAutoimplement_Enable(t *testing.T) {
+	h := newTestHandler(t)
+	if h.AutoimplementEnabled() {
+		t.Fatal("expected autoimplement to be disabled by default")
+	}
+
+	h.SetAutoimplement(true)
+	if !h.AutoimplementEnabled() {
+		t.Error("expected autoimplement to be enabled after SetAutoimplement(true)")
+	}
+}
+
+func TestSetAutoimplement_Disable(t *testing.T) {
+	h := newTestHandler(t)
+	h.SetAutoimplement(true)
+	h.SetAutoimplement(false)
+	if h.AutoimplementEnabled() {
+		t.Error("expected autoimplement to be disabled after SetAutoimplement(false)")
+	}
+}
+
+func TestSetAutoimplement_Toggle(t *testing.T) {
+	h := newTestHandler(t)
+	for i := range 5 {
+		enabled := i%2 == 0
+		h.SetAutoimplement(enabled)
+		if h.AutoimplementEnabled() != enabled {
+			t.Errorf("iteration %d: expected autoimplement=%v, got %v", i, enabled, h.AutoimplementEnabled())
+		}
+	}
+}
+
+// TestPauseAllAutomation_OpensWatcherBreaker verifies that pauseAllAutomation
+// now opens the circuit breaker only for the watcher that failed and does NOT
+// disable user-controlled automation toggles.
+func TestPauseAllAutomation_OpensWatcherBreaker(t *testing.T) {
+	h := newTestHandler(t)
+	h.SetAutoimplement(true)
+	h.SetAutotest(true)
+	h.SetAutosubmit(true)
+
+	taskID := uuid.New()
+	paused := h.pauseAllAutomation(&taskID, "auto-submit", "boom")
+	if !paused {
+		t.Fatal("expected pauseAllAutomation to return true (new failure)")
+	}
+
+	// The circuit breaker for the failing watcher should be open.
+	if !h.breakers["auto-submit"].isOpen() {
+		t.Error("expected auto-submit circuit breaker to be open")
+	}
+	// Other watchers must remain healthy.
+	if h.breakers["auto-promote"].isOpen() {
+		t.Error("expected auto-promote circuit breaker to remain closed")
+	}
+	if h.breakers["auto-test"].isOpen() {
+		t.Error("expected auto-test circuit breaker to remain closed")
+	}
+
+	// User-controlled toggles must NOT be disabled by a circuit breaker event.
+	if !h.AutoimplementEnabled() {
+		t.Error("expected autoimplement toggle to remain enabled")
+	}
+	if !h.AutotestEnabled() {
+		t.Error("expected autotest toggle to remain enabled")
+	}
+	if !h.AutosubmitEnabled() {
+		t.Error("expected autosubmit toggle to remain enabled")
+	}
+}
 
 // TestWriteJSON_SetsContentType verifies that writeJSON sets the correct content type.
 func TestWriteJSON_SetsContentType(t *testing.T) {
@@ -54,7 +126,7 @@ func TestWriteJSON_EncodesValue(t *testing.T) {
 	httpjson.Write(w, http.StatusOK, data)
 
 	var decoded map[string]any
-	if err := json.UnmarshalRead(w.Body, &decoded, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&decoded); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if decoded["count"] != float64(42) {
@@ -70,7 +142,7 @@ func TestWriteJSON_EncodesSlice(t *testing.T) {
 	httpjson.Write(w, http.StatusOK, []string{"a", "b", "c"})
 
 	var decoded []string
-	if err := json.UnmarshalRead(w.Body, &decoded, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&decoded); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(decoded) != 3 {
@@ -91,7 +163,7 @@ func TestGetEnvConfig_Success(t *testing.T) {
 	}
 
 	var resp envConfigResponse
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	// Defaults should be sensible.
@@ -108,7 +180,7 @@ func TestGetEnvConfig_DefaultMaxParallel(t *testing.T) {
 	h.GetEnvConfig(w, req)
 
 	var resp envConfigResponse
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&resp)
 
 	// When not configured, should fall back to constants.DefaultMaxConcurrentTasks.
 	if resp.MaxParallelTasks != constants.DefaultMaxConcurrentTasks {
@@ -124,11 +196,55 @@ func TestGetEnvConfig_DefaultArchivedTasksPerPage(t *testing.T) {
 	h.GetEnvConfig(w, req)
 
 	var resp envConfigResponse
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if resp.ArchivedTasksPerPage != constants.DefaultArchivedTasksPerPage {
 		t.Errorf("expected default archived_tasks_per_page %d, got %d", constants.DefaultArchivedTasksPerPage, resp.ArchivedTasksPerPage)
+	}
+}
+
+// TestEnvConfig_ResourceGovernanceRoundTrip proves the new resource knobs
+// (max_agents, agent_nice, review forks/rounds/cost-cap) report their defaults on
+// GET and persist through PUT.
+func TestEnvConfig_ResourceGovernanceRoundTrip(t *testing.T) {
+	h, _ := newTestHandlerWithEnv(t)
+
+	get := func() envConfigResponse {
+		w := httptest.NewRecorder()
+		h.GetEnvConfig(w, httptest.NewRequest(http.MethodGet, "/api/env", nil))
+		var resp envConfigResponse
+		if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		return resp
+	}
+
+	// Defaults: minimum review floor, backend default nice, unlimited budget.
+	d := get()
+	if d.ReviewForks != 1 || d.ReviewRounds != 3 || d.ReviewCostCap != 50000 {
+		t.Errorf("review defaults = forks %d rounds %d cap %d; want 1/3/50000", d.ReviewForks, d.ReviewRounds, d.ReviewCostCap)
+	}
+	if d.AgentNice != executor.DefaultAgentNice {
+		t.Errorf("agent_nice default = %d, want %d", d.AgentNice, executor.DefaultAgentNice)
+	}
+	if d.MaxAgents != 0 {
+		t.Errorf("max_agents default = %d, want 0 (unlimited)", d.MaxAgents)
+	}
+
+	// Persist new values via PUT.
+	body := `{"max_agents":4,"agent_nice":15,"review_forks":2,"review_rounds":5,"review_cost_cap":80000}`
+	w := httptest.NewRecorder()
+	h.UpdateEnvConfig(w, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body)))
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("PUT = %d: %s", w.Code, w.Body.String())
+	}
+
+	// GET reflects the persisted values.
+	g := get()
+	if g.MaxAgents != 4 || g.AgentNice != 15 || g.ReviewForks != 2 || g.ReviewRounds != 5 || g.ReviewCostCap != 80000 {
+		t.Errorf("after PUT = max_agents %d nice %d forks %d rounds %d cap %d; want 4/15/2/5/80000",
+			g.MaxAgents, g.AgentNice, g.ReviewForks, g.ReviewRounds, g.ReviewCostCap)
 	}
 }
 
@@ -163,7 +279,7 @@ func TestUpdateEnvConfig_ClampsMinParallel(t *testing.T) {
 	w2 := httptest.NewRecorder()
 	h.GetEnvConfig(w2, req2)
 	var resp envConfigResponse
-	_ = json.UnmarshalRead(w2.Body, &resp, jsonopt.Read)
+	_ = json.NewDecoder(w2.Body).Decode(&resp)
 
 	if resp.MaxParallelTasks != 1 {
 		t.Errorf("expected clamped value of 1, got %d", resp.MaxParallelTasks)
@@ -182,6 +298,49 @@ func TestUpdateEnvConfig_EmptyTokenTreatedAsNoChange(t *testing.T) {
 
 	if w.Code != http.StatusNoContent {
 		t.Errorf("expected 204, got %d", w.Code)
+	}
+}
+
+// TestTryAutoPromote_NoTasksWhenAutoimplementOff verifies no promotion when autoimplement disabled.
+func TestTryAutoPromote_NoPromotionWhenAutoimplementOff(t *testing.T) {
+	h := newTestHandler(t)
+	h.SetAutoimplement(false)
+
+	ctx := h.store // use store indirectly
+	_ = ctx
+	h.tryAutoPromote(httptest.NewRequest(http.MethodGet, "/", nil).Context())
+
+	// No panic and no tasks should be promoted.
+}
+
+// TestTryAutoPromote_PromotesIdeaAgentTaggedTasks verifies that tasks tagged
+// "idea-agent" (created by the brainstorm agent) ARE auto-promoted like normal tasks.
+func TestTryAutoPromote_PromotesIdeaAgentTaggedTasks(t *testing.T) {
+	h := newTestHandler(t)
+	h.SetAutoimplement(true)
+	ctx := context.Background()
+
+	// Create a task tagged "idea-agent" (created by brainstorm, Kind=TaskKindTask).
+	ideaTask, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "brainstorm idea", Timeout: 30, Kind: store.TaskKindTask, Tags: []string{"idea-agent"}})
+	if err != nil {
+		t.Fatalf("CreateTask (idea-agent tagged): %v", err)
+	}
+
+	h.tryAutoPromote(ctx)
+
+	tasks, err := h.store.ListTasks(ctx, false)
+	if err != nil {
+		t.Fatalf("ListTasks: %v", err)
+	}
+
+	taskMap := make(map[string]store.TaskStatus)
+	for _, task := range tasks {
+		taskMap[task.ID.String()] = task.Status
+	}
+
+	// The idea-agent tagged task should have been promoted out of backlog.
+	if got := taskMap[ideaTask.ID.String()]; got == store.TaskStatusBacklog {
+		t.Errorf("idea-agent tagged task: expected promotion out of backlog, still in backlog")
 	}
 }
 
@@ -288,49 +447,106 @@ func TestRequireStoreMiddleware_WithoutStore(t *testing.T) {
 		t.Errorf("expected 503, got %d", w.Code)
 	}
 	var resp map[string]string
-	if err := json.UnmarshalRead(strings.NewReader(w.Body.String()), &resp, jsonopt.Read); err == nil {
+	if err := json.NewDecoder(strings.NewReader(w.Body.String())).Decode(&resp); err == nil {
 		if resp["error"] == "" {
 			t.Error("expected non-empty error in response body")
 		}
 	}
 }
 
-// TestEnvConfig_ResourceGovernanceRoundTrip proves the resource knobs
-// (max_agents, agent_nice) report their defaults on GET and persist through
-// PUT.
-func TestEnvConfig_ResourceGovernanceRoundTrip(t *testing.T) {
-	h, _ := newTestHandlerWithEnv(t)
+// TestRequirePrincipalMiddleware_AuthConfigured verifies that with auth
+// configured the middleware rejects an anonymous request (no principal) with 401
+// and admits a request carrying an authenticated principal. This is the
+// data-layer gate that keeps a logged-out browser from reading/writing comments
+// even though the instance still holds a coordination token.
+func TestRequirePrincipalMiddleware_AuthConfigured(t *testing.T) {
+	h := &Handler{}
+	h.SetAuth(fakeAuthProvider{}) // HasAuth() == true
 
-	get := func() envConfigResponse {
-		w := httptest.NewRecorder()
-		h.GetEnvConfig(w, httptest.NewRequest(http.MethodGet, "/api/env", nil))
-		var resp envConfigResponse
-		if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-			t.Fatalf("decode: %v", err)
-		}
-		return resp
-	}
+	called := false
+	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		called = true
+		w.WriteHeader(http.StatusOK)
+	})
+	mw := h.RequirePrincipalMiddleware(next)
 
-	// Defaults: backend default nice, unlimited agents.
-	d := get()
-	if d.AgentNice != executor.DefaultAgentNice {
-		t.Errorf("agent_nice default = %d, want %d", d.AgentNice, executor.DefaultAgentNice)
-	}
-	if d.MaxAgents != 0 {
-		t.Errorf("max_agents default = %d, want 0 (unlimited)", d.MaxAgents)
-	}
-
-	// Persist new values via PUT.
-	body := `{"max_agents":4,"agent_nice":15}`
+	// Anonymous: no principal in context -> 401, next not called.
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "/api/spec-comments", nil)
 	w := httptest.NewRecorder()
-	h.UpdateEnvConfig(w, httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body)))
-	if w.Code != http.StatusNoContent {
-		t.Fatalf("PUT = %d: %s", w.Code, w.Body.String())
+	mw.ServeHTTP(w, req)
+	if called {
+		t.Error("expected next NOT called for an anonymous request")
+	}
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("anonymous: status = %d, want 401", w.Code)
 	}
 
-	// GET reflects the persisted values.
-	g := get()
-	if g.MaxAgents != 4 || g.AgentNice != 15 {
-		t.Errorf("after PUT = max_agents %d nice %d; want 4/15", g.MaxAgents, g.AgentNice)
+	// Authenticated: principal injected -> next called, 200.
+	called = false
+	ctx := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "user-123"})
+	req2, _ := http.NewRequestWithContext(ctx, http.MethodGet, "/api/spec-comments", nil)
+	w2 := httptest.NewRecorder()
+	mw.ServeHTTP(w2, req2)
+	if !called {
+		t.Error("expected next called for an authenticated request")
+	}
+	if w2.Code != http.StatusOK {
+		t.Errorf("authenticated: status = %d, want 200", w2.Code)
+	}
+}
+
+// TestRequirePrincipalMiddleware_LocalMode verifies that without auth configured
+// (local single-user mode) the middleware is a no-op: an anonymous request still
+// passes through, preserving permissive local behavior.
+func TestRequirePrincipalMiddleware_LocalMode(t *testing.T) {
+	h := &Handler{} // no auth -> HasAuth() == false
+	called := false
+	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		called = true
+		w.WriteHeader(http.StatusOK)
+	})
+	mw := h.RequirePrincipalMiddleware(next)
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "/api/spec-comments", nil)
+	w := httptest.NewRecorder()
+	mw.ServeHTTP(w, req)
+	if !called {
+		t.Error("expected next called in local mode (no auth configured)")
+	}
+	if w.Code != http.StatusOK {
+		t.Errorf("local mode: status = %d, want 200", w.Code)
+	}
+}
+
+// TestLogout_ClearsCoordinationToken verifies that both Logout and LogoutNotify
+// invoke the coordination sign-out hook, so signing out stops the connector
+// (nothing pulled while signed out), not just the browser cookie.
+func TestLogout_ClearsCoordinationToken(t *testing.T) {
+	h := &Handler{} // auth nil: exercises the bare cookie-clear path
+	called := 0
+	h.SetCoordinationLogout(func() { called++ })
+
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "/api/auth/logout", nil)
+	h.Logout(httptest.NewRecorder(), req)
+	if called != 1 {
+		t.Fatalf("Logout: hook called %d times, want 1", called)
+	}
+
+	req2, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "/api/auth/logout-notify", nil)
+	h.LogoutNotify(httptest.NewRecorder(), req2)
+	if called != 2 {
+		t.Fatalf("LogoutNotify: hook called %d times, want 2", called)
+	}
+}
+
+// TestSetAutopush_Toggle verifies that SetAutopush toggles the autopush state.
+func TestSetAutopush_Toggle(t *testing.T) {
+	h := newTestHandler(t)
+	h.SetAutopush(true)
+	if !h.AutopushEnabled() {
+		t.Error("expected autopush=true after SetAutopush(true)")
+	}
+	h.SetAutopush(false)
+	if h.AutopushEnabled() {
+		t.Error("expected autopush=false after SetAutopush(false)")
 	}
 }

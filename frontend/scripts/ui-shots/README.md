@@ -24,8 +24,8 @@ node frontend/scripts/ui-shots/snap.mjs --base http://localhost:8099 --out /tmp/
 Writes a deterministic store under `<data>/<groupKey>/<uuid>/` matching the
 real on-disk schema (`internal/store/models.go`): `task.json`, `traces/`,
 `oversight.json`. Seven tasks span backlog / in_progress / waiting / done /
-failed, with varied badges: `priority:*` / `impact:*` tags and a failure
-category.
+failed, with varied badges: `priority:*` / `impact:*` tags, test pass/fail
+(`last_test_result`), and a backlog card with `depends_on` deps.
 
 Why an isolated HOME: the config dir is `$HOME/.wallfacer` (no flag overrides
 it). The board only renders cards when a non-empty workspace set is active, so
@@ -51,7 +51,7 @@ other states are stable.
 ## snap.mjs
 
 Self-contained Playwright capture (no dependency on `.parity/`, which is
-throwaway). Injects the boot config, screenshots each surface at 2x.
+throwaway). Injects local-mode boot config, screenshots each surface at 2x.
 
 ```bash
 node snap.mjs --base http://localhost:8099 --out /tmp/wf-shots          # all
@@ -59,12 +59,13 @@ node snap.mjs --base http://localhost:5173 --only board,palette,settings # subse
 node snap.mjs --list                                                     # surface names
 ```
 
-Surfaces: `board`, `switcher`, `palette`, `picker`, `explorer`,
-`task-detail`, `settings`, `overview-spec`, `oversight`, `plan`.
-Prints JSON `[{name, file, errors}]` so callers can detect page
+Surfaces: `board`, `switcher`, `palette`, `picker`, `terminal`, `explorer`,
+`task-detail`, `settings`, `analytics`, `overview-spec`, `oversight`, `plan`,
+`chat`, `routines`, `agents`, `flows`, `mission`, `whiteboard`, `docs`,
+`artifacts`. Prints JSON `[{name, file, errors}]` so callers can detect page
 errors.
 
-Works against any console origin: the embedded SPA on the booted server
+Works against any local-mode origin: the embedded SPA on the booted server
 (`:8099`), the golden UI (`:8092`), or the Vite dev server (`:5173`).
 
 Flags: `--base` (default `http://localhost:8099`), `--out`
@@ -108,9 +109,10 @@ Scenes, one per console surface, each asserting the geometry its design
 promises (rail and topbar sizes, card radii, column widths, dialog widths,
 reading-column width) and the material (no `backdrop-filter`, meta text
 contrast in both themes): `board`, `shell`, `switcher`, `picker`, `no-glass`,
-`contrast`, `task-detail`, `chat-popup`, `plan`, `settings`, `palette`. Every
-scene runs in its own browser context so nothing one scene persists (a route,
-a popup) reaches the next.
+`contrast`, `task-detail`, `chat`, `plan`, `settings`, `agents`, `palette`,
+`dock`, `analytics`, `routines`, `mission`, `whiteboard`, `artifacts`,
+`docs`, plus a `flows` smoke. Every scene runs in its own browser context so
+nothing one scene persists (a route, a popup, a dock layout) reaches the next.
 Add a scene by appending to the `SCENES` table in `checks.mjs`. Playwright runs
 from the same throwaway `/tmp` sandbox as `snap.mjs` (never under `frontend/`,
 which would break the vite-ssg build).
@@ -122,6 +124,8 @@ The gate runs in CI as the `ui-test` job of `.github/workflows/frontend.yml`
 
 Guide images live in `docs/guide/images/` as a `foo.png` (light) + `foo-dark.png`
 (dark) pair. Reference only the light name in markdown: `![alt](images/foo.png)`.
+The docs renderer (`frontend/src/lib/markdown.ts`) emits both variants toggled by
+`[data-theme]`, served via the `/api/docs-asset/<category>/<path>` route.
 
 One command regenerates every committed screenshot (the guide pairs, the
 landing-page pairs under `frontend/public/static/`, and the README images under
@@ -132,4 +136,4 @@ landing-page pairs under `frontend/public/static/`, and the README images under
 ```
 
 The seed gives each surface content: tasks in every state with traces and an
-oversight summary, and the repo's own spec tree.
+oversight summary, a routine, an artifact, and the repo's own spec tree.

@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
@@ -25,27 +22,6 @@ import (
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 )
-
-// The error a chat turn answers with when the thread's saved session state
-// (its resume id and mode pin) cannot be read or written: one code and the
-// one user sentence for it. The thread id, the operation and the underlying
-// error travel in the envelope's details.
-const (
-	codeChatSessionUnavailable    = "chat_session_unavailable"
-	messageChatSessionUnavailable = "The chat thread's saved state could not be read or written, so the message was not sent. Try again, or start a new chat."
-)
-
-// writeChatSessionError logs a failed read ("load") or write ("save") of a
-// thread's session state under the request's context and answers it with
-// 500 in the chat_session_unavailable envelope.
-func writeChatSessionError(w http.ResponseWriter, r *http.Request, threadID, op string, err error) {
-	slog.ErrorContext(r.Context(), "agentsession: thread session state", "thread", threadID, "op", op, "error", err)
-	httpjson.WriteError(w, http.StatusInternalServerError, httpjson.Error{
-		Code:    codeChatSessionUnavailable,
-		Message: messageChatSessionUnavailable,
-		Details: map[string]any{"thread": threadID, "op": op, "error": err.Error()},
-	})
-}
 
 // selectSpecSystemPrompt returns the spec-mode prompt prefix
 // appropriate for the current workspace state: the "empty" variant when
@@ -217,6 +193,9 @@ func (h *Handler) GetAgentSessionStatus(w http.ResponseWriter, _ *http.Request) 
 // StartAgentSession starts the agent session container.
 // If already running, returns 200 with running=true (idempotent).
 func (h *Handler) StartAgentSession(w http.ResponseWriter, r *http.Request) {
+	if !h.requireVisibleWorkspace(w, r) {
+		return
+	}
 	if h.agentSession == nil {
 		http.Error(w, "agent session not configured", http.StatusServiceUnavailable)
 		return
@@ -245,6 +224,11 @@ func (h *Handler) StopAgentSession(w http.ResponseWriter, _ *http.Request) {
 // query parameter selects which thread's history is returned; when
 // omitted, the currently active thread is used.
 func (h *Handler) GetAgentMessages(w http.ResponseWriter, r *http.Request) {
+	// Hidden workspace: present an empty history, matching /api/config.
+	if h.workspaceHiddenFromRequest(r) {
+		httpjson.Write(w, http.StatusOK, []any{})
+		return
+	}
 	cs := h.lookupThreadStore(h.threadIDFromRequest(r))
 	if cs == nil {
 		httpjson.Write(w, http.StatusOK, []any{})
@@ -289,6 +273,9 @@ const agentStderrLogRunes = 2000
 // parameter (or body field) selects which thread receives the message;
 // when omitted, the active thread is used.
 func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
+	if !h.requireVisibleWorkspace(w, r) {
+		return
+	}
 	if h.agentSession == nil {
 		http.Error(w, "agent session not configured", http.StatusServiceUnavailable)
 		return
@@ -314,7 +301,8 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "message is required", http.StatusBadRequest)
 		return
 	}
-	// Which harness runs this turn. Empty or unknown falls back to the default.
+	// Which harness runs this turn. Empty or unknown falls back to the default;
+	// the frontend only offers installed harnesses.
 	sb := harness.DefaultFrom(req.Harness)
 
 	// Exactly one of focused_spec / focused_task may be set.
@@ -351,11 +339,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Check thread mode pin — reject if the incoming message is for the wrong mode.
-	existingSess, err := cs.LoadSession()
-	if err != nil {
-		writeChatSessionError(w, r, threadID, "load", err)
-		return
-	}
+	existingSess, _ := cs.LoadSession()
 	if existingSess.FocusedTask != "" && req.FocusedSpec != "" {
 		httpjson.Write(w, http.StatusConflict, map[string]any{
 			"error": "thread is pinned to task-mode; focused_spec not allowed",
@@ -367,26 +351,6 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 			"error": "thread is pinned to spec-mode; focused_task not allowed",
 		})
 		return
-	}
-
-	// Pin thread mode before exec so the mode is durable even if exec crashes.
-	// The pin is written before the user message is appended, so a failed
-	// write refuses the turn with nothing stored. turnSess is the session
-	// state this request leaves on disk; the turn's goroutine falls back to it
-	// when it cannot re-read the file. At most one of focusedTaskID and
-	// req.FocusedSpec is set (checked above), so the pin names one mode.
-	turnSess := existingSess
-	unpinned := existingSess.FocusedTask == "" && existingSess.FocusedSpec == ""
-	if unpinned && (focusedTaskID != "" || req.FocusedSpec != "") {
-		turnSess = agentsession.ResumeInfo{
-			SessionID:   existingSess.SessionID,
-			FocusedTask: focusedTaskID,
-			FocusedSpec: req.FocusedSpec,
-		}
-		if err := cs.SaveSession(turnSess); err != nil {
-			writeChatSessionError(w, r, threadID, "save", err)
-			return
-		}
 	}
 
 	// Append user message to conversation store.
@@ -403,6 +367,21 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	if tm := h.threadsManager(); tm != nil {
 		tm.Touch(threadID)
+	}
+
+	// Pin thread mode before exec so the mode is durable even if exec crashes.
+	if existingSess.FocusedTask == "" && existingSess.FocusedSpec == "" {
+		if focusedTaskID != "" {
+			_ = cs.SaveSession(agentsession.ResumeInfo{
+				SessionID:   existingSess.SessionID,
+				FocusedTask: focusedTaskID,
+			})
+		} else if req.FocusedSpec != "" {
+			_ = cs.SaveSession(agentsession.ResumeInfo{
+				SessionID:   existingSess.SessionID,
+				FocusedSpec: req.FocusedSpec,
+			})
+		}
 	}
 
 	// Expand slash commands before building exec args.
@@ -467,10 +446,10 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		cmd = append(cmd, "--disallowedTools", "Write,Edit,MultiEdit,NotebookEdit")
 	}
 
-	// Resume existing session if available. turnSess holds the session id read
-	// above; the pin write kept it unchanged.
-	if turnSess.SessionID != "" {
-		cmd = append(cmd, "--resume", turnSess.SessionID)
+	// Resume existing session if available.
+	sess, _ := cs.LoadSession()
+	if sess.SessionID != "" {
+		cmd = append(cmd, "--resume", sess.SessionID)
 	}
 
 	// Auto-start the agent session if not already running.
@@ -484,40 +463,8 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 	h.agentSession.SetBusy(true, threadID)
 	ll := h.agentSession.StartLiveLog()
 
-	// loadTurnSession re-reads the thread's session state from the turn's
-	// goroutine. On a read failure it logs and returns turnSess, the state this
-	// request wrote, so the save that follows keeps the mode pin instead of
-	// clearing it.
-	loadTurnSession := func() agentsession.ResumeInfo {
-		info, err := cs.LoadSession()
-		if err != nil {
-			slog.Error("agentsession: read thread session after the turn; keeping the request's mode pin",
-				"thread", threadID, "error", err)
-			return turnSess
-		}
-		return info
-	}
-	// saveTurnSession writes the thread's session state from the turn's
-	// goroutine and logs a failure. The reply is still recorded; the next turn
-	// resumes whatever session id the file still holds.
-	saveTurnSession := func(info agentsession.ResumeInfo) {
-		if err := cs.SaveSession(info); err != nil {
-			slog.Error("agentsession: save thread session after the turn", "thread", threadID, "error", err)
-		}
-	}
-	// appendTurnMessage records a message from the turn's goroutine and logs
-	// a failure; the response has already been sent, so there is no caller to
-	// return it to.
-	appendTurnMessage := func(msg agentsession.Message) {
-		if err := cs.AppendMessage(msg); err != nil {
-			slog.Error("agentsession: record turn message", "thread", threadID, "role", msg.Role, "error", err)
-		}
-	}
-
 	// Run exec in background goroutine. Use a detached context because the
-	// HTTP request context is cancelled as soon as the 202 response is sent:
-	// turnCtx keeps the request's values and drops its cancellation.
-	turnCtx := context.WithoutCancel(r.Context())
+	// HTTP request context is cancelled as soon as the 202 response is sent.
 	go func() {
 		defer func() {
 			// SetBusy must be cleared before CloseLiveLog so that when the
@@ -531,7 +478,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 			}
 		}()
 
-		handle, err := h.agentSession.Exec(turnCtx, cmd, sb)
+		handle, err := h.agentSession.Exec(context.Background(), cmd, sb)
 		if err != nil {
 			slog.Error("agent exec failed", "error", err)
 			raw := writeAgentFailure(ll, "agent_launch_failed", "The agent could not start. Check the selected harness and credentials in Settings.", err.Error())
@@ -541,14 +488,8 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 
 		// Tee stdout into the live log so SSE consumers can stream it.
 		tee := io.TeeReader(handle.Stdout(), ll)
-		rawStdout, readErr := io.ReadAll(tee)
-		if readErr != nil {
-			slog.Error("agentsession: read agent stdout", "thread", threadID, "error", readErr)
-		}
-		stderr, readErr := io.ReadAll(handle.Stderr())
-		if readErr != nil {
-			slog.Error("agentsession: read agent stderr", "thread", threadID, "error", readErr)
-		}
+		rawStdout, _ := io.ReadAll(tee)
+		stderr, _ := io.ReadAll(handle.Stderr())
 		// Non-zero exits must not become blank or apparently successful replies.
 		if code, err := handle.Wait(); err != nil || code != 0 {
 			slog.Error("agent exited non-zero", "code", code, "error", err,
@@ -564,12 +505,12 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		// that spec-mode remains pinned across free-form (non-focused) messages.
 		sessionID := agentsession.ExtractSessionID(rawStdout)
 		if sessionID != "" {
-			pinned := loadTurnSession()
+			pinned, _ := cs.LoadSession()
 			savedSpec := req.FocusedSpec
 			if savedSpec == "" {
 				savedSpec = pinned.FocusedSpec
 			}
-			saveTurnSession(agentsession.ResumeInfo{
+			_ = cs.SaveSession(agentsession.ResumeInfo{
 				SessionID:   sessionID,
 				LastActive:  time.Now().UTC(),
 				FocusedSpec: savedSpec,
@@ -582,8 +523,8 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		if agentsession.IsErrorResult(rawStdout) && agentsession.IsStaleSessionError(rawStdout) {
 			slog.Warn("agentsession: stale session, retrying with history context")
 			// Preserve mode pin while clearing the stale session ID.
-			pinned := loadTurnSession()
-			saveTurnSession(agentsession.ResumeInfo{
+			pinned, _ := cs.LoadSession()
+			_ = cs.SaveSession(agentsession.ResumeInfo{
 				FocusedSpec: pinned.FocusedSpec,
 				FocusedTask: pinned.FocusedTask,
 			})
@@ -594,7 +535,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 			}
 			ll2 := h.agentSession.StartLiveLog()
 			retryCmd := []string{"-p", retryPrompt, "--verbose", "--output-format", "stream-json"}
-			retryHandle, retryErr := h.agentSession.Exec(turnCtx, retryCmd, sb)
+			retryHandle, retryErr := h.agentSession.Exec(context.Background(), retryCmd, sb)
 			if retryErr != nil {
 				slog.Error("agent retry exec failed", "error", retryErr)
 				raw := writeAgentFailure(ll2, "agent_launch_failed", "The agent could not start. Check the selected harness and credentials in Settings.", retryErr.Error())
@@ -602,14 +543,8 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			retryTee := io.TeeReader(retryHandle.Stdout(), ll2)
-			rawStdout, readErr = io.ReadAll(retryTee)
-			if readErr != nil {
-				slog.Error("agentsession: read agent retry stdout", "thread", threadID, "error", readErr)
-			}
-			retryStderr, readErr := io.ReadAll(retryHandle.Stderr())
-			if readErr != nil {
-				slog.Error("agentsession: read agent retry stderr", "thread", threadID, "error", readErr)
-			}
+			rawStdout, _ = io.ReadAll(retryTee)
+			retryStderr, _ := io.ReadAll(retryHandle.Stderr())
 			if code, err := retryHandle.Wait(); err != nil || code != 0 {
 				slog.Error("agent retry exited non-zero", "code", code, "error", err,
 					"stderr", sanitize.Truncate(string(retryStderr), agentStderrLogRunes))
@@ -621,12 +556,12 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 
 			sessionID = agentsession.ExtractSessionID(rawStdout)
 			if sessionID != "" {
-				pinned2 := loadTurnSession()
+				pinned2, _ := cs.LoadSession()
 				savedSpec2 := req.FocusedSpec
 				if savedSpec2 == "" {
 					savedSpec2 = pinned2.FocusedSpec
 				}
-				saveTurnSession(agentsession.ResumeInfo{
+				_ = cs.SaveSession(agentsession.ResumeInfo{
 					SessionID:   sessionID,
 					LastActive:  time.Now().UTC(),
 					FocusedSpec: savedSpec2,
@@ -658,7 +593,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 			// commit a round to git.
 			if pinnedTaskID != "" && resultText != "" {
 				planRound = h.applyTaskPromptRound(
-					turnCtx, pinnedTaskID, threadID, resultText,
+					context.Background(), pinnedTaskID, threadID, resultText,
 				)
 			} else {
 				// Scan the agent's assistant-text blocks for /spec-new
@@ -683,7 +618,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 					for _, sysMsg := range processDirectives(
 						scaffoldWs, directives, req.FocusedSpec, now,
 					) {
-						appendTurnMessage(sysMsg)
+						_ = cs.AppendMessage(sysMsg)
 					}
 				}
 				// Commit any spec writes from this round to git so the undo
@@ -691,6 +626,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 				// continue on failure, never block the conversation log. The
 				// max round across workspaces attributes the assistant message
 				// for UI undo affordances.
+				commitCtx := context.Background()
 				// h.runner may be nil in narrow test setups; a nil generator
 				// makes commitPlanningRound fall back to its deterministic path.
 				var genCommit commitMessageGenerator
@@ -698,16 +634,21 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 					genCommit = h.runner.GenerateCommitMessage
 				}
 				for _, ws := range h.currentWorkspaces() {
-					n, cerr := commitPlanningRound(turnCtx, ws, req.Message, resultText, genCommit, threadID)
+					n, cerr := commitPlanningRound(commitCtx, ws, req.Message, resultText, genCommit, threadID)
 					if cerr != nil {
 						slog.Warn("planning commit failed", "workspace", ws, "err", cerr)
 						continue
 					}
 					planRound = max(planRound, n)
+					// Auto-push after a successful planning commit, mirroring the
+					// behavior of the task "mark as done" flow.
+					if n > 0 && h.runner != nil {
+						h.runner.MaybeAutoPushWorkspace(commitCtx, ws)
+					}
 				}
 			}
 			if resultText != "" {
-				appendTurnMessage(agentsession.Message{
+				_ = cs.AppendMessage(agentsession.Message{
 					Role:        "assistant",
 					Content:     resultText,
 					Timestamp:   time.Now().UTC(),
@@ -731,20 +672,25 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 }
 
 // maybeAutoTitleThread names an untitled ("Chat N") agent session from its
-// opening user message by the rule a new task's title follows
-// (store.DeriveTitle). It is a no-op when the thread already has a
-// user-assigned or derived title, or the message has no non-blank line.
+// opening user message, using the lightweight title model. It is a no-op when
+// the thread already has a user/auto-assigned title, the runner is absent, or
+// the message is blank. Runs inline on the caller's (already detached) exec
+// goroutine; title generation carries its own timeout and never blocks the
+// HTTP response.
 func (h *Handler) maybeAutoTitleThread(tm *agentsession.Manager, threadID, firstMessage string) {
-	title := store.DeriveTitle(firstMessage)
-	if title == "" {
+	if h.runner == nil || strings.TrimSpace(firstMessage) == "" {
 		return
 	}
 	meta, err := tm.Meta(threadID)
-	if err != nil {
-		slog.Warn("agent session auto-title: read thread", "thread", threadID, "err", err)
+	if err != nil || !agentsession.IsDefaultThreadName(meta.Name) {
 		return
 	}
-	if !agentsession.IsDefaultThreadName(meta.Name) {
+	title, err := h.runner.GenerateAgentSessionTitle(context.Background(), firstMessage)
+	if err != nil {
+		slog.Warn("agent session auto-title failed", "thread", threadID, "err", err)
+		return
+	}
+	if title == "" {
 		return
 	}
 	if err := tm.Rename(threadID, title); err != nil {
@@ -758,7 +704,8 @@ func (h *Handler) maybeAutoTitleThread(tm *agentsession.Manager, threadID, first
 // Returns 204 No Content if no exec is in flight, or if the `?thread=<id>`
 // query parameter does not match the thread that owns the exec.
 func (h *Handler) StreamAgentMessages(w http.ResponseWriter, r *http.Request) {
-	if h.agentSession == nil {
+	// Hidden workspace: nothing to stream, matching /api/config.
+	if h.agentSession == nil || h.workspaceHiddenFromRequest(r) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -808,6 +755,9 @@ func (h *Handler) StreamAgentMessages(w http.ResponseWriter, r *http.Request) {
 // session. The `?thread=<id>` query parameter selects which thread;
 // when omitted the active thread is used.
 func (h *Handler) ClearAgentMessages(w http.ResponseWriter, r *http.Request) {
+	if !h.requireVisibleWorkspace(w, r) {
+		return
+	}
 	cs := h.lookupThreadStore(h.threadIDFromRequest(r))
 	if cs == nil {
 		httpjson.Write(w, http.StatusOK, map[string]any{"status": "cleared"})
@@ -825,6 +775,9 @@ func (h *Handler) ClearAgentMessages(w http.ResponseWriter, r *http.Request) {
 // otherwise the request is rejected (409). Returns 409 if no exec is
 // in flight.
 func (h *Handler) InterruptAgentMessage(w http.ResponseWriter, r *http.Request) {
+	if !h.requireVisibleWorkspace(w, r) {
+		return
+	}
 	if h.agentSession == nil {
 		http.Error(w, "agent session not configured", http.StatusServiceUnavailable)
 		return
@@ -853,8 +806,8 @@ func (h *Handler) InterruptAgentMessage(w http.ResponseWriter, r *http.Request) 
 // different field names, so their rounds are recorded with zero usage rather
 // than with figures read from the wrong fields. Failed rounds, a Claude round
 // with no result line, and missing workspace configuration short-circuit
-// silently. Read and append errors are logged so a persistence failure never
-// fails the user-facing round.
+// silently. Append errors are logged so a persistence failure never fails the
+// user-facing round.
 func (h *Handler) persistAgentRoundUsage(raw []byte, sb harness.ID) {
 	if agentsession.IsErrorResult(raw) {
 		return
@@ -877,15 +830,7 @@ func (h *Handler) persistAgentRoundUsage(raw []byte, sb harness.ID) {
 	if groupKey == "" {
 		return
 	}
-	// The turn index is the count of rounds already logged. A log that exists
-	// but cannot be read gives no count, and every reader of the log fails on
-	// it the same way, so the round is logged as unrecorded rather than
-	// appended under a turn index that would restart at 1.
-	existing, err := store.ReadAgentSessionUsage(h.configDir, groupKey, time.Time{})
-	if err != nil {
-		slog.Warn("agentsession: failed to read round usage; round not recorded", "error", err)
-		return
-	}
+	existing, _ := store.ReadAgentSessionUsage(h.configDir, groupKey, time.Time{})
 	rec := store.TurnUsageRecord{
 		Turn:                 len(existing) + 1,
 		Timestamp:            time.Now().UTC(),

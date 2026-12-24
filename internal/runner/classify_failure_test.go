@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package runner
 
 import (
@@ -57,7 +54,7 @@ func TestClassifyFailure(t *testing.T) {
 		},
 		{
 			name:     "container crash via empty output",
-			err:      fmt.Errorf("implementation: %w", errEmptyOutput),
+			err:      errors.New("empty output from container"),
 			isError:  false,
 			result:   "",
 			expected: store.FailureCategoryContainerCrash,

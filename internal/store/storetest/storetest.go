@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 // Package storetest provides constructors for [store.Store] in tests that
 // register cleanup to drain background trace compaction.
 //

@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package spec
 
 // TreeResponse is the JSON response for the spec tree API.
@@ -14,7 +11,7 @@ type TreeResponse struct {
 	// frontmatter, no lifecycle, and no dependency edges — it's a
 	// plain-markdown index surface that the explorer pins above
 	// the regular spec tree.
-	Index *Index `json:"index,omitzero"`
+	Index *Index `json:"index,omitempty"`
 }
 
 // NodeResponse represents a single spec node in the API response.

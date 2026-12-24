@@ -1,15 +1,10 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package spec
 
 import (
-	"encoding/json/v2"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func TestSerializeTree(t *testing.T) {
@@ -157,13 +152,13 @@ dispatched_task_id: null
 	}
 
 	// Marshal to JSON and check date format.
-	data, err := json.Marshal(resp.Nodes[0].Spec, jsonopt.Write)
+	data, err := json.Marshal(resp.Nodes[0].Spec)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	var raw map[string]any
-	if err := json.Unmarshal(data, &raw, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(data, &raw); err != nil {
 		t.Fatal(err)
 	}
 

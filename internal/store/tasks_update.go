@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package store
 
 import (
@@ -112,6 +109,7 @@ func (s *Store) buildAndSaveSummary(task Task) {
 		TotalTurns:               task.Turns,
 		TotalCostUSD:             task.Usage.CostUSD,
 		ByActivity:               task.UsageBreakdown,
+		TestResult:               task.LastTestResult,
 		PhaseCount:               phaseCount,
 		FailureCategory:          task.FailureCategory,
 	}
@@ -163,6 +161,40 @@ func (s *Store) ForceUpdateTaskStatus(_ context.Context, id uuid.UUID, status Ta
 	return nil
 }
 
+// UpdateTaskTitleGenerating publishes whether a title agent is running.
+func (s *Store) UpdateTaskTitleGenerating(_ context.Context, id uuid.UUID, generating bool) error {
+	return s.mutateTask(id, func(t *Task) error {
+		t.TitleGenerating = generating
+		return nil
+	})
+}
+
+// UpdateTaskTitle sets a task's display title.
+func (s *Store) UpdateTaskTitle(_ context.Context, id uuid.UUID, title string) error {
+	// Compute the lowercased title before acquiring the lock so that the
+	// strings.ToLower call (potentially non-trivial for long titles) does not
+	// extend the critical section.
+	loweredTitle := strings.ToLower(title)
+	return s.mutateTask(id, func(t *Task) error {
+		t.Title = title
+		if entry, ok := s.searchIndex[id]; ok {
+			entry.title = loweredTitle
+			s.searchIndex[id] = entry
+		}
+		return nil
+	})
+}
+
+// UpdateTaskTurns updates only the turn counter for a task, leaving all other
+// fields (Result, SessionID, StopReason) unchanged. Used during test runs so
+// that the implementation agent's output is not overwritten.
+func (s *Store) UpdateTaskTurns(_ context.Context, id uuid.UUID, turns int) error {
+	return s.mutateTask(id, func(t *Task) error {
+		t.Turns = turns
+		return nil
+	})
+}
+
 // UpdateTaskResult stores the final output, session ID, stop reason, and turn count.
 func (s *Store) UpdateTaskResult(_ context.Context, id uuid.UUID, result, sessionID, stopReason string, turns int) error {
 	return s.mutateTask(id, func(t *Task) error {
@@ -170,6 +202,51 @@ func (s *Store) UpdateTaskResult(_ context.Context, id uuid.UUID, result, sessio
 		t.SessionID = &sessionID
 		t.StopReason = &stopReason
 		t.Turns = turns
+		return nil
+	})
+}
+
+// UpdateTaskTrace stores the JSON-marshaled topos trace graph produced by
+// an agentic-flow run (see internal/agentgraph). The store keeps it as an opaque
+// string so it never imports the topos package; the graph endpoint unmarshals it.
+func (s *Store) UpdateTaskTrace(_ context.Context, id uuid.UUID, traceJSON string) error {
+	return s.mutateTask(id, func(t *Task) error {
+		t.Trace = &traceJSON
+		return nil
+	})
+}
+
+// UpdateTaskReview persists review adversarial-verification results onto a task.
+// unresolved is 0 for a clean run; headline holds the highest-contention claim.
+// sessionDir is the absolute path to the .review/sessions/<id>/ folder.
+func (s *Store) UpdateTaskReview(_ context.Context, id uuid.UUID, unresolved int, headline, sessionDir string) error {
+	return s.mutateTask(id, func(t *Task) error {
+		t.ReviewUnresolved = &unresolved
+		t.ReviewHeadline = headline
+		t.ReviewSessionDir = sessionDir
+		return nil
+	})
+}
+
+// UpdateTaskCriteria sets a task's free-form acceptance Criteria. Callers gate
+// this to backlog status (same constraint as editing the prompt); the store
+// records it unconditionally.
+func (s *Store) UpdateTaskCriteria(_ context.Context, id uuid.UUID, criteria string) error {
+	return s.mutateTask(id, func(t *Task) error {
+		t.Criteria = criteria
+		return nil
+	})
+}
+
+// ClearReviewResult clears a task's review verdict (ReviewUnresolved back to nil) so
+// the task is eligible for re-verification. Called when a task is resumed for
+// more work: the prior verdict was computed against an earlier diff and is stale
+// once new commits land. A no-op when nothing was set.
+func (s *Store) ClearReviewResult(_ context.Context, id uuid.UUID) error {
+	return s.mutateTask(id, func(t *Task) error {
+		t.ReviewUnresolved = nil
+		t.ReviewHeadline = ""
+		t.ReviewSessionDir = ""
 		return nil
 	})
 }
@@ -198,6 +275,34 @@ func (s *Store) UpdateTaskPosition(_ context.Context, id uuid.UUID, position int
 	})
 }
 
+// UpdateTaskScheduledAt sets or clears the scheduled start time for a task.
+// Pass nil to clear the schedule (task will be eligible for immediate promotion).
+func (s *Store) UpdateTaskScheduledAt(_ context.Context, id uuid.UUID, scheduledAt *time.Time) error {
+	return s.mutateTask(id, func(t *Task) error {
+		if scheduledAt == nil {
+			t.ScheduledAt = nil
+		} else {
+			ts := *scheduledAt
+			t.ScheduledAt = &ts
+		}
+		return nil
+	})
+}
+
+// UpdateTaskDependsOn sets the list of task UUID strings that must all reach
+// TaskStatusDone before this task is auto-promoted. An empty or nil slice clears
+// all dependencies.
+func (s *Store) UpdateTaskDependsOn(_ context.Context, id uuid.UUID, dependsOn []string) error {
+	return s.mutateTask(id, func(t *Task) error {
+		if len(dependsOn) == 0 {
+			t.DependsOn = nil // normalize so omitempty keeps JSON clean
+		} else {
+			t.DependsOn = dependsOn
+		}
+		return nil
+	})
+}
+
 // UpdateTaskTags sets the tag labels for a task. An empty or nil slice clears
 // all tags.
 func (s *Store) UpdateTaskTags(_ context.Context, id uuid.UUID, tags []string) error {
@@ -215,8 +320,39 @@ func (s *Store) UpdateTaskTags(_ context.Context, id uuid.UUID, tags []string) e
 	})
 }
 
-// UpdateTaskBacklog edits prompt, timeout, fresh_start, per-activity sandboxes, and budget limits for backlog tasks.
-func (s *Store) UpdateTaskBacklog(_ context.Context, id uuid.UUID, prompt *string, timeout *int, freshStart *bool, sandboxByActivity *map[SandboxActivity]harness.ID, maxCostUSD *float64, maxInputTokens *int) error {
+// AreDependenciesSatisfied reports whether every task listed in t.DependsOn has
+// status TaskStatusDone. A missing or malformed dependency UUID is treated as
+// unsatisfied to avoid silent unblocking.
+func (s *Store) AreDependenciesSatisfied(_ context.Context, id uuid.UUID) (bool, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	t, ok := s.tasks[id]
+	if !ok {
+		return false, fmt.Errorf("task not found: %s", id)
+	}
+	for _, depStr := range t.DependsOn {
+		depID, err := uuid.Parse(depStr)
+		if err != nil {
+			return false, nil // malformed UUID → unsatisfied
+		}
+		dep, ok := s.tasks[depID]
+		if !ok {
+			// Dependency was deleted or purged. Treat as unsatisfied to
+			// prevent silent unblocking. In normal operation, DeleteTask
+			// cleans up orphaned dependency references, so this path only
+			// fires for race conditions or data corruption.
+			return false, nil
+		}
+		if dep.Status != TaskStatusDone {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+// UpdateTaskBacklog edits prompt, timeout, fresh_start, mount_worktrees, and budget limits for backlog tasks.
+func (s *Store) UpdateTaskBacklog(_ context.Context, id uuid.UUID, prompt *string, timeout *int, freshStart *bool, mountWorktrees *bool, sandboxByActivity *map[SandboxActivity]harness.ID, maxCostUSD *float64, maxInputTokens *int) error {
 	var loweredPrompt string
 	if prompt != nil {
 		loweredPrompt = strings.ToLower(*prompt)
@@ -230,6 +366,9 @@ func (s *Store) UpdateTaskBacklog(_ context.Context, id uuid.UUID, prompt *strin
 		}
 		if freshStart != nil {
 			t.FreshStart = *freshStart
+		}
+		if mountWorktrees != nil {
+			t.MountWorktrees = *mountWorktrees
 		}
 		if sandboxByActivity != nil {
 			t.SandboxByActivity = normalizeSandboxByActivity(*sandboxByActivity)
@@ -292,6 +431,24 @@ func (s *Store) UpdateTaskModelOverride(_ context.Context, id uuid.UUID, model s
 			t.ModelOverride = nil
 		} else {
 			t.ModelOverride = &model
+		}
+		return nil
+	})
+}
+
+// UpdateTaskCustomPatterns replaces the custom pass/fail regex pattern slices on a task.
+// Passing a nil slice clears the corresponding field; passing a non-nil empty slice also clears it.
+func (s *Store) UpdateTaskCustomPatterns(_ context.Context, id uuid.UUID, passPatterns, failPatterns []string) error {
+	return s.mutateTask(id, func(t *Task) error {
+		if len(passPatterns) == 0 {
+			t.CustomPassPatterns = nil
+		} else {
+			t.CustomPassPatterns = append([]string(nil), passPatterns...)
+		}
+		if len(failPatterns) == 0 {
+			t.CustomFailPatterns = nil
+		} else {
+			t.CustomFailPatterns = append([]string(nil), failPatterns...)
 		}
 		return nil
 	})
@@ -366,6 +523,18 @@ func (s *Store) ResetTaskForRetry(_ context.Context, id uuid.UUID, newPrompt str
 	}
 	t.CommitHashes = nil
 	t.BaseCommitHashes = nil
+	t.IsTestRun = false
+	t.LastTestResult = ""
+	t.PendingTestFeedback = ""
+	t.TestFailCount = 0
+	// Reset auto-retry counters so that a manual retry after budget exhaustion
+	// grants a fresh allowance and the auto-retrier can act on the next failure.
+	t.AutoRetryCount = 0
+	t.AutoRetryBudget = map[FailureCategory]int{
+		FailureCategoryContainerCrash: defaultAutoRetryBudget[FailureCategoryContainerCrash],
+		FailureCategorySyncError:      defaultAutoRetryBudget[FailureCategorySyncError],
+		FailureCategoryWorktree:       defaultAutoRetryBudget[FailureCategoryWorktree],
+	}
 	t.CurrentRefinement = nil
 	if freshStart {
 		t.RefineSessions = nil
@@ -441,6 +610,72 @@ func (s *Store) ResumeTask(_ context.Context, id uuid.UUID, timeout *int) error 
 	// Search index not updated: status and timeout are not search-indexed fields.
 	s.notify(t, false)
 	return nil
+}
+
+// UpdateRoutineSchedule sets the routine's fixed-interval schedule. A
+// non-positive intervalSeconds pauses the routine without altering its
+// enabled flag. Returns an error if the task is not a routine card.
+func (s *Store) UpdateRoutineSchedule(_ context.Context, id uuid.UUID, intervalSeconds int) error {
+	return s.mutateTask(id, func(t *Task) error {
+		if !t.IsRoutine() {
+			return fmt.Errorf("task %s is not a routine", id)
+		}
+		if intervalSeconds < 0 {
+			intervalSeconds = 0
+		}
+		t.RoutineIntervalSeconds = intervalSeconds
+		return nil
+	})
+}
+
+// UpdateRoutineEnabled toggles whether the scheduler engine should arm a
+// timer for this routine. Disabling clears RoutineNextRun so the UI does
+// not show a stale countdown.
+func (s *Store) UpdateRoutineEnabled(_ context.Context, id uuid.UUID, enabled bool) error {
+	return s.mutateTask(id, func(t *Task) error {
+		if !t.IsRoutine() {
+			return fmt.Errorf("task %s is not a routine", id)
+		}
+		t.RoutineEnabled = enabled
+		if !enabled {
+			t.RoutineNextRun = nil
+		}
+		return nil
+	})
+}
+
+// UpdateRoutineNextRun records the engine's computed next-fire time. nil
+// clears the field (used when disabling or between stop and re-arm).
+func (s *Store) UpdateRoutineNextRun(_ context.Context, id uuid.UUID, next *time.Time) error {
+	return s.mutateTask(id, func(t *Task) error {
+		if !t.IsRoutine() {
+			return fmt.Errorf("task %s is not a routine", id)
+		}
+		if next == nil || next.IsZero() {
+			t.RoutineNextRun = nil
+			return nil
+		}
+		ts := *next
+		t.RoutineNextRun = &ts
+		return nil
+	})
+}
+
+// UpdateRoutineLastFiredAt records the timestamp of the most recent fire
+// (successful or failed) so the UI can display "fired Nm ago".
+func (s *Store) UpdateRoutineLastFiredAt(_ context.Context, id uuid.UUID, fired *time.Time) error {
+	return s.mutateTask(id, func(t *Task) error {
+		if !t.IsRoutine() {
+			return fmt.Errorf("task %s is not a routine", id)
+		}
+		if fired == nil || fired.IsZero() {
+			t.RoutineLastFiredAt = nil
+			return nil
+		}
+		ts := *fired
+		t.RoutineLastFiredAt = &ts
+		return nil
+	})
 }
 
 // UpdateTaskPromptDirect sets the prompt on a backlog or waiting task.

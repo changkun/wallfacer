@@ -1,13 +1,9 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package logger
 
 import (
 	"bytes"
 	"context"
-	"encoding/json/v2"
-	"errors"
+	"encoding/json"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -18,7 +14,6 @@ import (
 	"unicode/utf8"
 
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestInit verifies that Init populates all named loggers for both formats.
@@ -69,7 +64,7 @@ func TestFatal(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected Fatal to exit with non-zero code")
 	}
-	exitErr, ok := errors.AsType[*exec.ExitError](err)
+	exitErr, ok := err.(*exec.ExitError)
 	if !ok {
 		t.Fatalf("expected *exec.ExitError, got %T: %v", err, err)
 	}
@@ -482,7 +477,9 @@ func TestPrettyValue(t *testing.T) {
 
 // TestAdoptRoutesNamedLoggersThroughBase verifies that Adopt rebuilds every
 // named logger on the supplied base, so records written through them reach the
-// base handler with their component attribute.
+// base handler. This is the seam that puts the server tree's logs on the OTLP
+// bridge: without it, the named loggers keep their own local handler and the
+// bridge sees nothing.
 func TestAdoptRoutesNamedLoggersThroughBase(t *testing.T) {
 	t.Cleanup(func() { Init("text") })
 
@@ -496,6 +493,7 @@ func TestAdoptRoutesNamedLoggersThroughBase(t *testing.T) {
 		"git":      Git,
 		"handler":  Handler,
 		"recovery": Recovery,
+		"prompts":  Prompts,
 	}
 	for component, lg := range named {
 		buf.Reset()
@@ -504,7 +502,7 @@ func TestAdoptRoutesNamedLoggersThroughBase(t *testing.T) {
 			Msg       string `json:"msg"`
 			Component string `json:"component"`
 		}
-		if err := json.Unmarshal(buf.Bytes(), &rec, jsonopt.Read); err != nil {
+		if err := json.Unmarshal(buf.Bytes(), &rec); err != nil {
 			t.Fatalf("%s: decode record %q: %v", component, buf.String(), err)
 		}
 		if rec.Msg != "adopted" {
@@ -517,7 +515,7 @@ func TestAdoptRoutesNamedLoggersThroughBase(t *testing.T) {
 }
 
 // TestNewFormatHandlerFormats verifies the handler Init builds is available on
-// its own, in both formats.
+// its own, in both formats, for handing to otel.Bootstrap as Config.Stdout.
 func TestNewFormatHandlerFormats(t *testing.T) {
 	if _, ok := NewFormatHandler("json").(*slog.JSONHandler); !ok {
 		t.Error(`NewFormatHandler("json") must return a JSON handler`)

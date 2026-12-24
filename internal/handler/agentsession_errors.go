@@ -1,16 +1,12 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
-	"encoding/json/v2"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"time"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // writeAgentFailure emits the same terminal error shape the chat parser uses
@@ -27,7 +23,7 @@ func writeAgentFailure(log io.Writer, code, message, detail string) []byte {
 	}{
 		Type: "result", Subtype: "error", IsError: true,
 		Code: code, Message: message, Detail: detail, Result: message,
-	}, jsonopt.Write)
+	})
 	if err != nil {
 		slog.Error("encode agent failure", "error", err)
 		return nil

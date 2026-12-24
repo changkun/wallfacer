@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package spec
 
 // DriftVerdict is the structured output of the drift tester: which files were

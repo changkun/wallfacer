@@ -28,6 +28,7 @@ vi.mock('../../lib/mermaidRender', () => ({
   enhanceMermaid,
   watchThemeReinit: vi.fn(),
 }));
+vi.mock('./SpecCommentsLayer.vue', () => ({ default: { template: '<div />' } }));
 
 const PROMPT = 'Intro paragraph.\n\n```mermaid\ngraph TD; A-->B;\n```\n';
 
@@ -91,7 +92,7 @@ describe('SpecFocusedView mermaid rendering', () => {
     ['drafted', true, 'choose Validate'],
     ['validated', true, 'choose Dispatch'],
     ['drafted', false, 'Break Down'],
-    ['testing', true, 'linked task\'s changes'],
+    ['testing', true, 'verification'],
     ['stale', true, 'Reopen as Draft'],
     ['complete', true, 'Archive'],
     ['archived', true, 'read-only'],

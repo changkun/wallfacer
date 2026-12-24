@@ -1,11 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package harness
 
 import (
 	"bufio"
-	"encoding/json/jsontext"
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -345,7 +342,7 @@ func TestCursorToolName_DeterministicWithEnvelopeKeys(t *testing.T) {
 	// Real cursor tool_call payloads carry the typed call alongside envelope
 	// fields; the name must resolve to the "*ToolCall" key every time, not a
 	// random map key. Iterate to defeat Go's randomized map order.
-	raw := jsontext.Value(`{"shellToolCall":{"args":{}},"hookAdditionalContexts":[],"toolCallId":"tool_1"}`)
+	raw := json.RawMessage(`{"shellToolCall":{"args":{}},"hookAdditionalContexts":[],"toolCallId":"tool_1"}`)
 	for i := range 200 {
 		if got := cursorToolName(raw); got != "shellToolCall" {
 			t.Fatalf("cursorToolName = %q, want shellToolCall (iteration %d)", got, i)
@@ -355,7 +352,7 @@ func TestCursorToolName_DeterministicWithEnvelopeKeys(t *testing.T) {
 		t.Errorf("cursorToolName(nil) = %q, want empty", got)
 	}
 	// Fallback: no "*ToolCall" key present, pick the lone non-envelope key.
-	fb := jsontext.Value(`{"readFile":{},"toolCallId":"tool_2"}`)
+	fb := json.RawMessage(`{"readFile":{},"toolCallId":"tool_2"}`)
 	if got := cursorToolName(fb); got != "readFile" {
 		t.Errorf("cursorToolName fallback = %q, want readFile", got)
 	}

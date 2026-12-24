@@ -41,7 +41,7 @@ defineExpose({
         <button
           type="button"
           class="pcp-fold"
-          title="Hide chat"
+          title="Hide chat (C)"
           @click="emit('toggle')"
         >✕</button>
       </div>

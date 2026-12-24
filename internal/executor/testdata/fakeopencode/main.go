@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 //go:build ignore
 
 // Package main is a test double for the opencode CLI used by HostBackend

@@ -1,11 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package runner
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,7 +12,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -49,6 +45,7 @@ func runnerWithCmd(t *testing.T, cmd string) *Runner {
 	}
 	resolved := resolveTestCmd(cmd)
 	r := NewRunner(s, RunnerConfig{
+		Command:          cmd,
 		WorktreesDir:     worktreesDir,
 		HostClaudeBinary: resolved,
 		HostCodexBinary:  resolved,
@@ -175,7 +172,7 @@ func TestGenerateCommitMessageStripsPreambleAndFence(t *testing.T) {
 		"session_id":  "abc",
 		"stop_reason": "end_turn",
 		"is_error":    false,
-	}, jsonopt.Write)
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -272,6 +269,7 @@ func TestHostStageAndCommitUsesGeneratedMessage(t *testing.T) {
 	}
 	resolved := resolveTestCmd(cmd)
 	runner := NewRunner(s, RunnerConfig{
+		Command:          cmd,
 		Workspaces:       []string{repo},
 		WorktreesDir:     worktreesDir,
 		HostClaudeBinary: resolved,
@@ -327,6 +325,7 @@ func TestHostStageAndCommitSurfacesCommitMessageFailure(t *testing.T) {
 	}
 	resolved := resolveTestCmd(cmd)
 	runner := NewRunner(s, RunnerConfig{
+		Command:          cmd,
 		Workspaces:       []string{repo},
 		WorktreesDir:     worktreesDir,
 		HostClaudeBinary: resolved,
@@ -419,6 +418,7 @@ func TestHostStageAndCommitSucceedsWhenSomeWorktreesMissing(t *testing.T) {
 		t.Fatal(err)
 	}
 	runner := NewRunner(s, RunnerConfig{
+		Command:      "echo",
 		Workspaces:   []string{repo},
 		WorktreesDir: worktreesDir,
 	})
@@ -457,7 +457,7 @@ func collectSpanKeys(events []store.TaskEvent) (started, ended map[[2]string]boo
 			continue
 		}
 		var d store.SpanData
-		if err := json.Unmarshal(ev.Data, &d, jsonopt.Read); err != nil {
+		if err := json.Unmarshal(ev.Data, &d); err != nil {
 			continue
 		}
 		key := [2]string{d.Phase, d.Label}
@@ -490,6 +490,7 @@ func TestCommitPipelineEmitsStageRebaseMergeCleanupSpans(t *testing.T) {
 	}
 	resolved := resolveTestCmd(cmd)
 	runner := NewRunner(s, RunnerConfig{
+		Command:          cmd,
 		Workspaces:       []string{repo},
 		WorktreesDir:     worktreesDir,
 		HostClaudeBinary: resolved,
@@ -616,6 +617,7 @@ func TestHostStageAndCommitRespectsContextCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	runner := NewRunner(s, RunnerConfig{
+		Command:      "echo", // dummy — not used for git operations
 		Workspaces:   []string{repo},
 		WorktreesDir: worktreesDir,
 	})
@@ -668,9 +670,10 @@ func TestHostStageAndCommitRespectsContextCancellation(t *testing.T) {
 // Empty instructions file cleanup before git add -A
 // ---------------------------------------------------------------------------
 
-// TestHostStageAndCommitKeepsNewInstructionsFiles verifies that a CLAUDE.md or
-// AGENTS.md the agent creates in its worktree is staged like any other file.
-func TestHostStageAndCommitKeepsNewInstructionsFiles(t *testing.T) {
+// TestHostStageAndCommitCleansUpEmptyInstructionsFiles verifies that empty
+// CLAUDE.md or AGENTS.md files (left behind as bind-mount points by podman)
+// are removed before staging so they don't get committed.
+func TestHostStageAndCommitCleansUpEmptyInstructionsFiles(t *testing.T) {
 	repo := setupTestRepo(t)
 	worktreesDir := t.TempDir()
 	s, err := storetest.NewFileStore(t, t.TempDir())
@@ -679,6 +682,7 @@ func TestHostStageAndCommitKeepsNewInstructionsFiles(t *testing.T) {
 	}
 	t.Cleanup(func() { s.Close() })
 	runner := NewRunner(s, RunnerConfig{
+		Command:      "echo",
 		Workspaces:   []string{repo},
 		WorktreesDir: worktreesDir,
 	})
@@ -692,26 +696,70 @@ func TestHostStageAndCommitKeepsNewInstructionsFiles(t *testing.T) {
 	t.Cleanup(func() { runner.cleanupWorktrees(taskID, worktreePaths, branchName) })
 
 	wt := worktreePaths[repo]
+
+	// Simulate the empty mount-point files that podman leaves behind.
 	for _, f := range []string{"CLAUDE.md", "AGENTS.md"} {
-		if err := os.WriteFile(filepath.Join(wt, f), []byte("# Project notes\n"), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(wt, f), nil, 0755); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	// Commit message generation may fail with the echo command; staging runs
-	// before it, so the files are in the index either way.
-	_, _ = runner.hostStageAndCommit(context.Background(), taskID, worktreePaths, "add project notes")
+	// Run staging (will fail at commit message generation, but that's fine —
+	// we only care that the empty files are removed before staging).
+	_, _ = runner.hostStageAndCommit(context.Background(), taskID, worktreePaths, "test cleanup")
 
+	// After the call, the empty files should have been removed.
 	for _, f := range []string{"CLAUDE.md", "AGENTS.md"} {
-		if _, err := os.Stat(filepath.Join(wt, f)); err != nil {
-			t.Errorf("%s was removed from the worktree: %v", f, err)
+		p := filepath.Join(wt, f)
+		if _, err := os.Stat(p); err == nil {
+			t.Errorf("expected %s to be removed from worktree; file still exists", f)
 		}
-		out, err := exec.Command("git", "-C", wt, "ls-files", f).Output()
-		if err != nil {
-			t.Fatalf("git ls-files %s: %v", f, err)
+	}
+}
+
+// TestHostStageAndCommitCleansUpNonEmptyInstructionsFiles verifies that
+// non-empty CLAUDE.md files injected by the container mount are removed
+// before staging when the file is not tracked by the original repo.
+// This is a regression test for a bug where mounted instructions with
+// content survived the empty-only cleanup and got committed.
+func TestHostStageAndCommitCleansUpNonEmptyInstructionsFiles(t *testing.T) {
+	repo := setupTestRepo(t)
+	worktreesDir := t.TempDir()
+	s, err := storetest.NewFileStore(t, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	runner := NewRunner(s, RunnerConfig{
+		Command:      "echo",
+		Workspaces:   []string{repo},
+		WorktreesDir: worktreesDir,
+	})
+	t.Cleanup(func() { runner.Shutdown() })
+
+	taskID := uuid.New()
+	worktreePaths, branchName, err := runner.setupWorktrees(taskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { runner.cleanupWorktrees(taskID, worktreePaths, branchName) })
+
+	wt := worktreePaths[repo]
+
+	// Simulate non-empty instructions files left behind by the mount.
+	for _, f := range []string{"CLAUDE.md", "AGENTS.md"} {
+		if err := os.WriteFile(filepath.Join(wt, f), []byte("# Workspace instructions\nDo the thing.\n"), 0644); err != nil {
+			t.Fatal(err)
 		}
-		if strings.TrimSpace(string(out)) != f {
-			t.Errorf("%s was not staged; git ls-files printed %q", f, out)
+	}
+
+	_, _ = runner.hostStageAndCommit(context.Background(), taskID, worktreePaths, "test cleanup")
+
+	// Non-empty untracked instructions files must be removed.
+	for _, f := range []string{"CLAUDE.md", "AGENTS.md"} {
+		p := filepath.Join(wt, f)
+		if _, err := os.Stat(p); err == nil {
+			t.Errorf("expected untracked %s to be removed from worktree; file still exists", f)
 		}
 	}
 }
@@ -742,6 +790,7 @@ func TestHostStageAndCommitPreservesTrackedInstructionsFiles(t *testing.T) {
 	}
 	t.Cleanup(func() { s.Close() })
 	runner := NewRunner(s, RunnerConfig{
+		Command:      "echo",
 		Workspaces:   []string{repo},
 		WorktreesDir: worktreesDir,
 	})
@@ -762,5 +811,216 @@ func TestHostStageAndCommitPreservesTrackedInstructionsFiles(t *testing.T) {
 	p := filepath.Join(wt, "CLAUDE.md")
 	if _, err := os.Stat(p); err != nil {
 		t.Errorf("expected tracked CLAUDE.md to be preserved, but it was removed")
+	}
+}
+
+// ---------------------------------------------------------------------------
+// maybeAutoPush unit tests
+// ---------------------------------------------------------------------------
+
+// TestMaybeAutoPush_NoEnvFile verifies that maybeAutoPush is a no-op when
+// envFile is not configured.
+func TestMaybeAutoPush_NoEnvFile(t *testing.T) {
+	s, err := storetest.NewFileStore(t, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	worktreesDir := filepath.Join(t.TempDir(), "worktrees")
+	if err := os.MkdirAll(worktreesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	r := NewRunner(s, RunnerConfig{EnvFile: "", WorktreesDir: worktreesDir})
+	t.Cleanup(func() { r.Shutdown() })
+	// Should not panic; nothing to verify since it's a no-op when envFile is empty.
+	r.maybeAutoPush(context.Background(), uuid.New(), map[string]string{})
+}
+
+// TestMaybeAutoPush_AutoPushDisabled verifies maybeAutoPush is a no-op when
+// WALLFACER_AUTO_PUSH is set to false.
+func TestMaybeAutoPush_AutoPushDisabled(t *testing.T) {
+	envFile := filepath.Join(t.TempDir(), ".env")
+	if err := os.WriteFile(envFile, []byte("WALLFACER_AUTO_PUSH=false\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := storetest.NewFileStore(t, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	worktreesDir := filepath.Join(t.TempDir(), "worktrees")
+	if err := os.MkdirAll(worktreesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	r := NewRunner(s, RunnerConfig{EnvFile: envFile, WorktreesDir: worktreesDir})
+	t.Cleanup(func() { r.Shutdown() })
+	// Should complete without error; auto-push is disabled.
+	r.maybeAutoPush(context.Background(), uuid.New(), map[string]string{})
+}
+
+// TestMaybeAutoPush_NonGitDir verifies that maybeAutoPush skips directories
+// that are not git repositories when auto-push is enabled.
+func TestMaybeAutoPush_NonGitDir(t *testing.T) {
+	envFile := filepath.Join(t.TempDir(), ".env")
+	content := "WALLFACER_AUTO_PUSH=true\nWALLFACER_AUTO_PUSH_THRESHOLD=1\n"
+	if err := os.WriteFile(envFile, []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := storetest.NewFileStore(t, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	worktreesDir := filepath.Join(t.TempDir(), "worktrees")
+	if err := os.MkdirAll(worktreesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	r := NewRunner(s, RunnerConfig{EnvFile: envFile, WorktreesDir: worktreesDir})
+	t.Cleanup(func() { r.Shutdown() })
+
+	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "test", Timeout: 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	nonGitDir := t.TempDir() // plain directory, not a git repo
+	// Should skip the non-git dir without error.
+	r.maybeAutoPush(context.Background(), task.ID, map[string]string{nonGitDir: nonGitDir})
+}
+
+// TestMaybeAutoPush_MissingEnvFile verifies that maybeAutoPush is a no-op
+// when the env file path is set but the file does not exist.
+func TestMaybeAutoPush_MissingEnvFile(t *testing.T) {
+	envFile := filepath.Join(t.TempDir(), "nonexistent.env")
+	s, err := storetest.NewFileStore(t, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	worktreesDir := filepath.Join(t.TempDir(), "worktrees")
+	if err := os.MkdirAll(worktreesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	r := NewRunner(s, RunnerConfig{EnvFile: envFile, WorktreesDir: worktreesDir})
+	t.Cleanup(func() { r.Shutdown() })
+	// envconfig.Parse will fail → maybeAutoPush returns early without panic.
+	r.maybeAutoPush(context.Background(), uuid.New(), map[string]string{})
+}
+
+// ---------------------------------------------------------------------------
+// MaybeAutoPushWorkspace unit tests (task-free auto-push for planning commits)
+// ---------------------------------------------------------------------------
+
+func newRunnerWithEnvFile(t *testing.T, envContent string) *Runner {
+	t.Helper()
+	envFile := filepath.Join(t.TempDir(), ".env")
+	if err := os.WriteFile(envFile, []byte(envContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := storetest.NewFileStore(t, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	worktreesDir := filepath.Join(t.TempDir(), "worktrees")
+	if err := os.MkdirAll(worktreesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	r := NewRunner(s, RunnerConfig{EnvFile: envFile, WorktreesDir: worktreesDir})
+	t.Cleanup(func() { r.Shutdown() })
+	return r
+}
+
+// TestMaybeAutoPushWorkspace_NoEnvFile verifies no-op when envFile is empty.
+func TestMaybeAutoPushWorkspace_NoEnvFile(t *testing.T) {
+	s, err := storetest.NewFileStore(t, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	worktreesDir := filepath.Join(t.TempDir(), "worktrees")
+	if err := os.MkdirAll(worktreesDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	r := NewRunner(s, RunnerConfig{EnvFile: "", WorktreesDir: worktreesDir})
+	t.Cleanup(func() { r.Shutdown() })
+	// Must not panic when envFile is not configured.
+	r.MaybeAutoPushWorkspace(context.Background(), t.TempDir())
+}
+
+// TestMaybeAutoPushWorkspace_DisabledIsNoOp verifies no-op when WALLFACER_AUTO_PUSH=false.
+func TestMaybeAutoPushWorkspace_DisabledIsNoOp(t *testing.T) {
+	r := newRunnerWithEnvFile(t, "WALLFACER_AUTO_PUSH=false\n")
+	repo := setupTestRepo(t)
+	// Even if the repo is a valid git repo, auto-push disabled → no action.
+	r.MaybeAutoPushWorkspace(context.Background(), repo)
+}
+
+// TestMaybeAutoPushWorkspace_NonGitDirIsNoOp verifies no-op for non-git directories.
+func TestMaybeAutoPushWorkspace_NonGitDirIsNoOp(t *testing.T) {
+	r := newRunnerWithEnvFile(t, "WALLFACER_AUTO_PUSH=true\nWALLFACER_AUTO_PUSH_THRESHOLD=1\n")
+	r.MaybeAutoPushWorkspace(context.Background(), t.TempDir())
+}
+
+// TestMaybeAutoPushWorkspace_NoRemoteIsNoOp verifies no-op when the repo has no remote.
+func TestMaybeAutoPushWorkspace_NoRemoteIsNoOp(t *testing.T) {
+	r := newRunnerWithEnvFile(t, "WALLFACER_AUTO_PUSH=true\nWALLFACER_AUTO_PUSH_THRESHOLD=1\n")
+	repo := setupTestRepo(t) // no remote configured
+	r.MaybeAutoPushWorkspace(context.Background(), repo)
+}
+
+// TestMaybeAutoPushWorkspace_PushesWhenAhead verifies that MaybeAutoPushWorkspace
+// pushes when the workspace is ahead of its upstream by at least the threshold.
+func TestMaybeAutoPushWorkspace_PushesWhenAhead(t *testing.T) {
+	r := newRunnerWithEnvFile(t, "WALLFACER_AUTO_PUSH=true\nWALLFACER_AUTO_PUSH_THRESHOLD=1\n")
+
+	// Create a bare remote and a local repo that tracks it.
+	origin := t.TempDir()
+	gitRun(t, origin, "init", "--bare", "-b", "main")
+	repo := setupTestRepo(t)
+	gitRun(t, repo, "remote", "add", "origin", origin)
+	gitRun(t, repo, "push", "-u", "origin", "main")
+
+	// Make a local commit so the repo is 1 ahead of origin.
+	if err := os.WriteFile(filepath.Join(repo, "spec.md"), []byte("# spec\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, repo, "add", ".")
+	gitRun(t, repo, "commit", "-m", "add spec")
+
+	r.MaybeAutoPushWorkspace(context.Background(), repo)
+
+	// Verify the push reached the remote by checking origin's log.
+	log := gitRun(t, origin, "log", "--oneline")
+	if !strings.Contains(log, "add spec") {
+		t.Errorf("expected 'add spec' commit in origin after auto-push; origin log:\n%s", log)
+	}
+}
+
+// TestMaybeAutoPushWorkspace_BelowThresholdIsNoOp verifies that MaybeAutoPushWorkspace
+// does not push when ahead count is below the configured threshold.
+func TestMaybeAutoPushWorkspace_BelowThresholdIsNoOp(t *testing.T) {
+	// Threshold = 3; we're only 1 ahead → no push.
+	r := newRunnerWithEnvFile(t, "WALLFACER_AUTO_PUSH=true\nWALLFACER_AUTO_PUSH_THRESHOLD=3\n")
+
+	origin := t.TempDir()
+	gitRun(t, origin, "init", "--bare", "-b", "main")
+	repo := setupTestRepo(t)
+	gitRun(t, repo, "remote", "add", "origin", origin)
+	gitRun(t, repo, "push", "-u", "origin", "main")
+
+	// 1 commit ahead — below threshold of 3.
+	if err := os.WriteFile(filepath.Join(repo, "spec.md"), []byte("# spec\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, repo, "add", ".")
+	gitRun(t, repo, "commit", "-m", "local only")
+
+	r.MaybeAutoPushWorkspace(context.Background(), repo)
+
+	// The commit must NOT be in origin.
+	log, _ := gitRunMayFail(origin, "log", "--oneline")
+	if strings.Contains(log, "local only") {
+		t.Errorf("expected no push below threshold; origin log:\n%s", log)
 	}
 }

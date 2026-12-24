@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package runner
 
 import (
@@ -57,7 +54,7 @@ func TestStoreAccessorsRaceWithSnapshot(t *testing.T) {
 		for range iters {
 			_, _ = runner.ScanOrphanedWorktrees(ctx)
 			runner.PruneUnknownWorktrees()
-			_, _ = runner.generateBoardContext(uuid.New())
+			_, _, _ = runner.generateBoardContextAndMounts(uuid.New(), false)
 		}
 	})
 

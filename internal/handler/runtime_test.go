@@ -1,16 +1,12 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -35,7 +31,7 @@ func TestGetRuntimeStatus_ValidJSON(t *testing.T) {
 	h.GetRuntimeStatus(w, req)
 
 	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("response is not valid JSON: %v", err)
 	}
 
@@ -55,7 +51,7 @@ func TestGetRuntimeStatus_GoroutinesIsSlice(t *testing.T) {
 	h.GetRuntimeStatus(w, req)
 
 	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -72,7 +68,7 @@ func TestGetRuntimeStatus_TaskStatesIsObject(t *testing.T) {
 	h.GetRuntimeStatus(w, req)
 
 	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -99,7 +95,7 @@ func TestGetRuntimeStatus_TaskStatesBacklogCount(t *testing.T) {
 	h.GetRuntimeStatus(w, req)
 
 	var resp runtimeStatusResponse
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -116,7 +112,7 @@ func TestGetRuntimeStatus_GoGoroutineCountPositive(t *testing.T) {
 	h.GetRuntimeStatus(w, req)
 
 	var resp runtimeStatusResponse
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
@@ -133,11 +129,40 @@ func TestGetRuntimeStatus_TimestampPresent(t *testing.T) {
 	h.GetRuntimeStatus(w, req)
 
 	var resp runtimeStatusResponse
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 
 	if resp.Timestamp.IsZero() {
 		t.Error("expected non-zero timestamp")
+	}
+}
+
+// TestDebugRuntimeIncludesWorkerStats verifies the runtime endpoint includes
+// the worker_stats field.
+func TestDebugRuntimeIncludesWorkerStats(t *testing.T) {
+	h := newTestHandler(t)
+	req := httptest.NewRequest(http.MethodGet, "/api/debug/runtime", nil)
+	w := httptest.NewRecorder()
+	h.GetRuntimeStatus(w, req)
+
+	var raw map[string]json.RawMessage
+	if err := json.NewDecoder(w.Body).Decode(&raw); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	ws, ok := raw["worker_stats"]
+	if !ok {
+		t.Fatal("expected worker_stats in runtime response")
+	}
+	var stats struct {
+		Enabled       bool `json:"enabled"`
+		ActiveWorkers int  `json:"active_workers"`
+	}
+	if err := json.Unmarshal(ws, &stats); err != nil {
+		t.Fatalf("unmarshal worker_stats: %v", err)
+	}
+	// Default test handler has no worker manager, so stats should be zero.
+	if stats.ActiveWorkers != 0 {
+		t.Errorf("expected 0 active workers, got %d", stats.ActiveWorkers)
 	}
 }

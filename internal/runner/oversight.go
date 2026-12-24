@@ -1,12 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package runner
 
 import (
 	"context"
-	"encoding/json/jsontext"
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -17,9 +13,8 @@ import (
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -74,7 +69,7 @@ func (r *Runner) generateOversightLocked(taskID uuid.UUID) {
 		return
 	}
 
-	phases, err := r.runOversightAgent(taskID, log)
+	phases, err := r.runOversightAgent(taskID, store.SandboxActivityOversight, log)
 	if err != nil {
 		logger.Runner.Warn("oversight: agent failed", "task", taskID, "error", err)
 		_ = r.taskStore(taskID).SaveOversight(taskID, store.TaskOversight{
@@ -93,9 +88,72 @@ func (r *Runner) generateOversightLocked(taskID uuid.UUID) {
 	}
 }
 
+// GenerateTestOversight produces a high-level aggregated summary of the test
+// agent's execution turns and persists it as oversight-test.json in the task
+// directory. fromTurn is the implementation's last turn count; only turns
+// strictly after this boundary (fromTurn+1 onwards) are included.
+//
+// It is called synchronously after a test run transitions the task back to
+// "waiting", so the summary is always in a terminal state when the task
+// becomes visible as "waiting".
+//
+// Concurrent calls for the same task are serialized via a per-task mutex.
+func (r *Runner) GenerateTestOversight(taskID uuid.UUID, fromTurn int) {
+	mu := r.oversightLock(taskID)
+	mu.Lock()
+	defer mu.Unlock()
+	r.generateTestOversightLocked(taskID, fromTurn)
+}
+
+// generateTestOversightLocked is the implementation of GenerateTestOversight.
+// The caller must hold the per-task oversightLock before calling this function.
+func (r *Runner) generateTestOversightLocked(taskID uuid.UUID, fromTurn int) {
+	ctx := r.shutdownCtx
+
+	_ = r.taskStore(taskID).SaveTestOversight(taskID, store.TaskOversight{
+		Status: store.OversightStatusGenerating,
+	})
+
+	log, err := r.buildActivityLog(ctx, taskID, fromTurn+1)
+	if err != nil {
+		logger.Runner.Warn("test oversight: build activity log", "task", taskID, "error", err)
+		_ = r.taskStore(taskID).SaveTestOversight(taskID, store.TaskOversight{
+			Status: store.OversightStatusFailed,
+			Error:  fmt.Sprintf("build activity log: %v", err),
+		})
+		return
+	}
+
+	if len(log) == 0 {
+		_ = r.taskStore(taskID).SaveTestOversight(taskID, store.TaskOversight{
+			Status: store.OversightStatusFailed,
+			Error:  "no test agent activity found",
+		})
+		return
+	}
+
+	phases, err := r.runOversightAgent(taskID, store.SandboxActivityOversightTest, log)
+	if err != nil {
+		logger.Runner.Warn("test oversight: agent failed", "task", taskID, "error", err)
+		_ = r.taskStore(taskID).SaveTestOversight(taskID, store.TaskOversight{
+			Status: store.OversightStatusFailed,
+			Error:  fmt.Sprintf("oversight agent: %v", err),
+		})
+		return
+	}
+
+	if err := r.taskStore(taskID).SaveTestOversight(taskID, store.TaskOversight{
+		Status:      store.OversightStatusReady,
+		GeneratedAt: time.Now(),
+		Phases:      phases,
+	}); err != nil {
+		logger.Runner.Warn("test oversight: save failed", "task", taskID, "error", err)
+	}
+}
+
 // oversightIntervalFromEnv reads WALLFACER_OVERSIGHT_INTERVAL from the env file
 // and returns it as a time.Duration. Returns 0 if the file is missing, unset,
-// or set to 0 (disabled).
+// or set to 0 (disabled). Mirrors the pattern used by titleModelFromEnvForSandbox.
 func (r *Runner) oversightIntervalFromEnv() time.Duration {
 	if r.envFile == "" {
 		return 0
@@ -165,11 +223,9 @@ type turnActivity struct {
 // activity summary, cross-referencing event timestamps. fromTurn is the first
 // turn number to include (1-indexed); pass 1 to include all turns.
 func (r *Runner) buildActivityLog(ctx context.Context, taskID uuid.UUID, fromTurn int) ([]turnActivity, error) {
-	// A task with no outputs directory lists as empty, so an error here is a
-	// storage fault, and the caller records it as one.
 	keys, err := r.taskStore(taskID).ListBlobs(taskID, "outputs/turn-")
 	if err != nil {
-		return nil, fmt.Errorf("list turn outputs: %w", err)
+		return nil, nil
 	}
 
 	// Filter to .json turn files only (not stderr).
@@ -224,7 +280,7 @@ func buildTurnTimestamps(events []store.TaskEvent) map[int]time.Time {
 			continue
 		}
 		var data store.SpanData
-		if err := json.Unmarshal(e.Data, &data, jsonopt.Read); err != nil {
+		if err := json.Unmarshal(e.Data, &data); err != nil {
 			continue
 		}
 		if data.Phase != "agent_turn" {
@@ -238,34 +294,34 @@ func buildTurnTimestamps(events []store.TaskEvent) map[int]time.Time {
 
 // ndjsonLine is used to parse individual NDJSON messages from agent output.
 type ndjsonLine struct {
-	Type    string         `json:"type"`
-	Message jsontext.Value `json:"message"`
-	Item    *ndjsonItem    `json:"item"`
+	Type    string          `json:"type"`
+	Message json.RawMessage `json:"message"`
+	Item    *ndjsonItem     `json:"item"`
 }
 
 type ndjsonMessage struct {
-	Content jsontext.Value `json:"content"`
+	Content json.RawMessage `json:"content"`
 }
 
 type ndjsonContent struct {
-	Type  string         `json:"type"`
-	Text  string         `json:"text"`
-	Name  string         `json:"name"`
-	Tool  string         `json:"tool_name"`
-	Input jsontext.Value `json:"input"`
+	Type  string          `json:"type"`
+	Text  string          `json:"text"`
+	Name  string          `json:"name"`
+	Tool  string          `json:"tool_name"`
+	Input json.RawMessage `json:"input"`
 }
 
 type ndjsonItem struct {
-	ID               string         `json:"id"`
-	Type             string         `json:"type"`
-	Text             string         `json:"text"`
-	Command          string         `json:"command"`
-	Name             string         `json:"name"`
-	Tool             string         `json:"tool"`
-	ToolName         string         `json:"tool_name"`
-	Input            jsontext.Value `json:"input"`
-	AggregatedOutput string         `json:"aggregated_output"`
-	ExitCode         *int           `json:"exit_code"`
+	ID               string          `json:"id"`
+	Type             string          `json:"type"`
+	Text             string          `json:"text"`
+	Command          string          `json:"command"`
+	Name             string          `json:"name"`
+	Tool             string          `json:"tool"`
+	ToolName         string          `json:"tool_name"`
+	Input            json.RawMessage `json:"input"`
+	AggregatedOutput string          `json:"aggregated_output"`
+	ExitCode         *int            `json:"exit_code"`
 }
 
 // parseTurnActivity extracts tool calls and text snippets from a raw turn NDJSON file.
@@ -285,7 +341,7 @@ func parseTurnActivity(raw []byte, turnNum int) turnActivity {
 			continue
 		}
 		var msg ndjsonLine
-		if err := json.Unmarshal([]byte(line), &msg, jsonopt.Read); err != nil {
+		if err := json.Unmarshal([]byte(line), &msg); err != nil {
 			continue
 		}
 		if (msg.Type == "item.started" || msg.Type == "item.completed") && msg.Item != nil {
@@ -346,7 +402,7 @@ func parseTurnActivity(raw []byte, turnNum int) turnActivity {
 			continue
 		}
 		var m ndjsonMessage
-		if err := json.Unmarshal(msg.Message, &m, jsonopt.Read); err != nil {
+		if err := json.Unmarshal(msg.Message, &m); err != nil {
 			continue
 		}
 		for _, block := range parseContentBlocks(m.Content) {
@@ -379,16 +435,16 @@ func parseTurnActivity(raw []byte, turnNum int) turnActivity {
 
 // parseContentBlocks decodes a JSON content field that may be either an array
 // of content blocks or a single content block object.
-func parseContentBlocks(raw jsontext.Value) []ndjsonContent {
+func parseContentBlocks(raw json.RawMessage) []ndjsonContent {
 	if len(raw) == 0 {
 		return nil
 	}
 	var blocks []ndjsonContent
-	if err := json.Unmarshal(raw, &blocks, jsonopt.Read); err == nil {
+	if err := json.Unmarshal(raw, &blocks); err == nil {
 		return blocks
 	}
 	var single ndjsonContent
-	if err := json.Unmarshal(raw, &single, jsonopt.Read); err == nil {
+	if err := json.Unmarshal(raw, &single); err == nil {
 		return []ndjsonContent{single}
 	}
 	return nil
@@ -532,20 +588,20 @@ func extractToolInputGo(name string, input map[string]any) string {
 }
 
 // parseRawInput decodes a JSON raw input into a map for extractToolInputGo.
-func parseRawInput(raw jsontext.Value) map[string]any {
+func parseRawInput(raw json.RawMessage) map[string]any {
 	if len(raw) == 0 {
 		return nil
 	}
 	// Try string first (some formats encode input as a JSON string).
 	var s string
-	if json.Unmarshal(raw, &s, jsonopt.Read) == nil {
+	if json.Unmarshal(raw, &s) == nil {
 		var m map[string]any
-		_ = json.Unmarshal([]byte(s), &m, jsonopt.Read)
+		_ = json.Unmarshal([]byte(s), &m)
 
 		return m
 	}
 	var m map[string]any
-	_ = json.Unmarshal(raw, &m, jsonopt.Read)
+	_ = json.Unmarshal(raw, &m)
 
 	return m
 }
@@ -617,7 +673,10 @@ type oversightResult struct {
 // roleOversight is the headless-tier descriptor for the oversight-
 // summary sub-agent. Parses the post-run event timeline and returns a
 // structured []OversightPhase; the caller then fills in missing phase
-// timestamps from the real activity log.
+// timestamps from the real activity log. Both the regular and the
+// test-run oversight share this descriptor; callers pass the
+// activity-specific label via runAgentOpts.ActivityOverride so usage
+// is split correctly in the cost dashboard.
 // parseOversightAgentResult decodes the structured JSON the oversight
 // agent emits into a typed store.OversightPhase list. The runner-side
 // binding wires this in agent_bindings.go.
@@ -630,9 +689,9 @@ func parseOversightAgentResult(o *agentOutput) (any, error) {
 }
 
 // runOversightAgent runs a lightweight agent container with the activity log and
-// parses the structured JSON it produces. Its usage is attributed to
-// SandboxActivityOversight.
-func (r *Runner) runOversightAgent(taskID uuid.UUID, activities []turnActivity) ([]store.OversightPhase, error) {
+// parses the structured JSON it produces. agent is the sub-agent activity used for
+// usage attribution (SandboxActivityOversight or SandboxActivityOversightTest).
+func (r *Runner) runOversightAgent(taskID uuid.UUID, agent store.SandboxActivity, activities []turnActivity) ([]store.OversightPhase, error) {
 	log := formatActivityLog(activities)
 
 	// Cap total log size to avoid exceeding prompt limits.
@@ -640,7 +699,7 @@ func (r *Runner) runOversightAgent(taskID uuid.UUID, activities []turnActivity) 
 		log = strings.ToValidUTF8(log[:constants.MaxOversightLogBytes], "") + "\n[...truncated...]"
 	}
 
-	prompt := prompts.Oversight(log)
+	prompt := r.promptsMgr.Oversight(log)
 
 	task, err := r.taskStore(taskID).GetTask(r.shutdownCtx, taskID)
 	if err != nil {
@@ -648,13 +707,17 @@ func (r *Runner) runOversightAgent(taskID uuid.UUID, activities []turnActivity) 
 	}
 
 	res, err := r.runAgent(r.shutdownCtx, agents.Oversight, task, prompt, runAgentOpts{
-		EmitSpanEvents: true,
-		TrackUsage:     true,
-		Turn:           1,
+		EmitSpanEvents:   true,
+		TrackUsage:       true,
+		Turn:             1,
+		ActivityOverride: agent,
+		// Oversight historically uses the same "small model" env var
+		// as title so operators can route both to a cheaper model.
+		ModelResolver: func(sb harness.ID) string { return r.titleModelFromEnvForSandbox(sb) },
 	})
 	if err != nil {
 		logger.Runner.Warn("oversight: agent container failed",
-			"task", taskID, "error", err)
+			"task", taskID, "agent", agent, "error", err)
 		return nil, err
 	}
 	phases, _ := res.Parsed.([]store.OversightPhase)
@@ -738,13 +801,13 @@ func parseOversightResult(result string) ([]store.OversightPhase, error) {
 	switch {
 	case strings.HasPrefix(result, "["):
 		// Bare array of phase objects: [{...}, {...}]
-		if err := json.Unmarshal([]byte(result), &rawPhases, jsonopt.Read); err != nil {
+		if err := json.Unmarshal([]byte(result), &rawPhases); err != nil {
 			return nil, err
 		}
 	case strings.HasPrefix(result, "{"):
 		// Object with a "phases" key: {"phases": [{...}]}
 		var r oversightResult
-		if err := json.Unmarshal([]byte(result), &r, jsonopt.Read); err != nil {
+		if err := json.Unmarshal([]byte(result), &r); err != nil {
 			return nil, err
 		}
 		rawPhases = r.Phases
@@ -756,7 +819,7 @@ func parseOversightResult(result string) ([]store.OversightPhase, error) {
 		}
 		result = result[i:]
 		var r oversightResult
-		if err := json.Unmarshal([]byte(result), &r, jsonopt.Read); err != nil {
+		if err := json.Unmarshal([]byte(result), &r); err != nil {
 			return nil, err
 		}
 		rawPhases = r.Phases

@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 //go:build opencode_integration
 
 // This live integration test is gated behind the opencode_integration build
@@ -19,15 +16,13 @@ package executor
 import (
 	"bufio"
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"io"
 	"os/exec"
 	"strings"
 	"sync"
 	"testing"
 	"time"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestOpenCode_Integration_OneShot runs a real `opencode run` through the host
@@ -87,7 +82,7 @@ func TestOpenCode_Integration_OneShot(t *testing.T) {
 			continue
 		}
 		var m map[string]any
-		if json.Unmarshal([]byte(line), &m, jsonopt.Read) == nil {
+		if json.Unmarshal([]byte(line), &m) == nil {
 			final = m
 		}
 	}

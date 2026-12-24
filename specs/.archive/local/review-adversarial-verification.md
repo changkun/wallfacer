@@ -26,8 +26,6 @@ dispatched_task_id: null
 
 # Review Adversarial Verification
 
-> **Removed 2026-10-19.** The maintainer asked for review on a second model to go as part of the pure-local cleanup. The reviewer, `POST /api/tasks/{id}/review`, the transcript route and the `WALLFACER_REVIEW_*` settings are deleted. See [pure-local](../../shared/pure-local.md).
-
 ## Revision 2026-06-26: review outcome, hybrid execution model
 
 The first implementation shipped (commits `67d055fd`…`5958313e`) but a review
@@ -481,4 +479,4 @@ task header. "Review" button on waiting tasks with session ID. Acceptance: a tas
 ran through review shows the correct badge; clicking "Review" on a waiting task sends
 the POST and the badge updates when the result arrives.
 
-Later, 2026-10-02: the debate engine and its harness rotation are replaced by two models on the one Topos harness, a reviewer session on a model different from the task's. See the review row of [topos-native-harness](../shared/topos-native-harness.md).
+Later, 2026-10-02: the debate engine and its harness rotation are replaced by two models on the one Topos harness, a reviewer session on a model different from the task's. See the review row of [topos-native-harness](../../shared/topos-native-harness.md).

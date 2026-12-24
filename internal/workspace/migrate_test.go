@@ -1,15 +1,11 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package workspace
 
 import (
-	"encoding/json/v2"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/prompts"
 )
 
@@ -22,7 +18,7 @@ func writeTaskDir(t *testing.T, dataDir, key, uuid string, srcFolders []string) 
 	for _, f := range srcFolders {
 		wt[f] = filepath.Join("/worktrees", uuid, filepath.Base(f))
 	}
-	body, _ := json.Marshal(map[string]any{"worktree_paths": wt}, jsonopt.Write)
+	body, _ := json.Marshal(map[string]any{"worktree_paths": wt})
 	dir := filepath.Join(dataDir, key, uuid)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatalf("mkdir task dir: %v", err)
@@ -55,7 +51,7 @@ func TestMigrateToWorkspaces(t *testing.T) {
 	writeTaskDir(t, dataDir, liveKey, "task-live", []string{dirA})
 	// Marshal rather than concatenate: on Windows dirA holds backslashes
 	// (C:\Users\...) that would otherwise form invalid JSON string escapes.
-	legacy, _ := json.Marshal([]map[string]any{{"name": "Live", "workspaces": []string{dirA}}}, jsonopt.Write)
+	legacy, _ := json.Marshal([]map[string]any{{"name": "Live", "workspaces": []string{dirA}}})
 	if err := os.WriteFile(legacyGroupsFilePath(configDir), legacy, 0o644); err != nil {
 		t.Fatalf("write legacy file: %v", err)
 	}
@@ -165,7 +161,7 @@ func TestMigrateToWorkspaces(t *testing.T) {
 func TestLoadGroupsLegacyBackslashPath(t *testing.T) {
 	configDir := t.TempDir()
 	const winPath = `C:\Users\runner\proj`
-	legacy, err := json.Marshal([]map[string]any{{"name": "Live", "workspaces": []string{winPath}}}, jsonopt.Write)
+	legacy, err := json.Marshal([]map[string]any{{"name": "Live", "workspaces": []string{winPath}}})
 	if err != nil {
 		t.Fatalf("marshal legacy: %v", err)
 	}

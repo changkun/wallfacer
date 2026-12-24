@@ -1,5 +1,3 @@
-import type { ServerConfig } from '../api/types';
-
 // Display metadata for the Tier-A harnesses. The canonical id is the
 // lowercase harness key used by the backend (harness.ID); the label is the
 // brand-cased name shown in the UI.
@@ -9,6 +7,7 @@ export const HARNESS_LABELS: Record<string, string> = {
   cursor: 'Cursor',
   opencode: 'OpenCode',
   pi: 'Pi',
+  topos: 'Topos',
 };
 
 // harnessLabel returns the brand-cased display name for a harness id,
@@ -56,12 +55,4 @@ export const FALLBACK_HARNESSES = Object.keys(HARNESS_LABELS);
 // empty list). Single source of truth for every harness picker.
 export function supportedHarnesses(sandboxes?: string[] | null): string[] {
   return sandboxes && sandboxes.length ? sandboxes : [...FALLBACK_HARNESSES];
-}
-
-// chatHarnesses returns the harness ids a chat composer offers: the advertised
-// harnesses that are usable (a missing usable flag counts as usable).
-export function chatHarnesses(
-  config?: Pick<ServerConfig, 'sandboxes' | 'sandbox_usable'> | null,
-): string[] {
-  return supportedHarnesses(config?.sandboxes).filter((id) => config?.sandbox_usable?.[id] !== false);
 }

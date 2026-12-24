@@ -1,11 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -17,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
@@ -26,7 +22,7 @@ import (
 
 func doTransition(t *testing.T, fn http.HandlerFunc, path string) *httptest.ResponseRecorder {
 	t.Helper()
-	body, _ := json.Marshal(map[string]string{"path": path}, jsonopt.Write)
+	body, _ := json.Marshal(map[string]string{"path": path})
 	req := httptest.NewRequest(http.MethodPost, "/api/specs/archive", strings.NewReader(string(body)))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
@@ -528,7 +524,7 @@ func TestGetSpecTree_ReturnsIndexField(t *testing.T) {
 		t.Fatalf("status = %d, want 200; body: %s", w.Code, w.Body.String())
 	}
 	var resp groupedTreeResponse
-	if err := json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(resp.Groups) != 1 {
@@ -562,7 +558,7 @@ func TestGetSpecTree_IndexNullWhenMissing(t *testing.T) {
 		t.Fatalf("status = %d, want 200", w.Code)
 	}
 	var resp groupedTreeResponse
-	if err := json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	// A folder with no specs/ produces no group at all.
@@ -604,7 +600,7 @@ func newHandlerForFolders(t *testing.T, folders ...string) *Handler {
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: envPath, Workspaces: folders})
 	t.Cleanup(r.WaitBackground)
-	return NewHandler(s, r, configDir, folders)
+	return NewHandler(s, r, configDir, folders, nil)
 }
 
 // TestGetSpecTree_GroupsByFolder is the per-folder navigation guard: two
@@ -638,7 +634,7 @@ func TestGetSpecTree_GroupsByFolder(t *testing.T) {
 	var resp struct {
 		Groups []relaxedGroup `json:"groups"`
 	}
-	if err := json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if len(resp.Groups) != 2 {

@@ -16,7 +16,7 @@ affects:
   - frontend/src/components/TaskDetail.vue
 effort: medium
 created: 2026-06-14
-updated: 2026-10-19
+updated: 2026-10-02
 author: changkun
 dispatched_task_id: null
 ---
@@ -35,7 +35,7 @@ Let users drag-and-drop or click-select files and images onto the task composer 
 
 ## Current State
 
-- **Composer**: `frontend/src/components/TaskComposer.vue` holds the prompt textarea, tags/timeout options, mentions, and `submit()` which calls `store.createTask`. No file input.
+- **Composer**: `frontend/src/components/TaskComposer.vue` holds the prompt textarea, flow/tags/timeout options, mentions, batch and schedule toggles, and `submit()` which calls `store.createTask` / `store.batchCreateTasks`. No file input.
 - **Task detail**: `frontend/src/components/TaskDetail.vue` renders a task; no attachment surface.
 - **Task model**: `internal/store/models.go`, `Task` struct (line 262). Every optional field uses `omitempty`, so adding a slice field needs no migration.
 - **Per-task blob storage**: the store backend already persists named per-task byte payloads. `Store.ReadBlob(taskID, key)` and `Store.ListBlobs(taskID, prefix)` (`internal/store/store.go`) read them; `backend.SaveBlob(taskID, key, data)` writes them (used by `internal/store/io.go` `SaveTurnOutput` for `outputs/turn-NNNN.json`, and by `oversight.json`, `summary.json`, `tombstone.json`). Keys are slash-namespaced paths under the task data dir.
@@ -117,12 +117,18 @@ Subsequent auto-continue turns send an empty prompt and are unchanged. Feedback 
 
 The mechanism is a file in the working directory plus a prompt stanza, so it
 does not depend on which harness runs the task. Every harness wallfacer
-launches (the five CLI harnesses) runs with the
+launches (the five CLI harnesses and the in-process native one) runs with the
 primary worktree as its working directory and has a file-read tool. Image and
 PDF understanding is the model's, so the stanza names each file's type and
 leaves the choice of tool to the agent. The wording in the stanza above says
 "Read tool" because that is its name in most harnesses; a harness with a
 different name for it still finds the files by path.
+
+A task whose execution target is hosted
+([topos-remote-executor](../cloud/latere-integration/topos-remote-executor.md))
+is out of scope here. Its session clones a pushed branch, and `.attachments/`
+is excluded from git on purpose, so staged files never reach it. Sending
+attachments to a hosted session is that spec's concern.
 
 ## Phasing and Acceptance Criteria
 

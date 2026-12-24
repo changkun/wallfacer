@@ -3,7 +3,8 @@
 // the editorTabs store (the source of truth that survives BoardPage unmount),
 // so this component is a thin view: the store seeds the initial doc, edits flow
 // back via setContent, and async loads / external changes are pushed into the
-// view. CodeMirror is constructed in onMounted.
+// view. CodeMirror is constructed in onMounted only, so vite-ssg's prerender
+// (which has no DOM) never touches it.
 import { onMounted, onBeforeUnmount, ref, shallowRef, computed, watch } from 'vue';
 import { EditorView, keymap } from '@codemirror/view';
 import { EditorState, Compartment } from '@codemirror/state';
@@ -113,7 +114,7 @@ onBeforeUnmount(() => {
         type="button"
         class="btn sm file-editor__save"
         :disabled="tab.saving || !dirty"
-        :title="dirty ? 'Save' : 'No unsaved changes'"
+        :title="dirty ? 'Save (Cmd/Ctrl+S)' : 'No unsaved changes'"
         @click="onSave"
       >{{ tab.saving ? 'Saving…' : 'Save' }}</button>
     </div>

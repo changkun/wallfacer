@@ -1,11 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package cli
 
 import (
 	"cmp"
-	"encoding/json/v2"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -15,7 +12,6 @@ import (
 	"slices"
 	"strings"
 
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/spec"
 )
 
@@ -97,18 +93,13 @@ func runSpecValidate(args []string) {
 	errCount, warnCount := countSeverities(results)
 
 	if *jsonOut {
-		report, err := json.Marshal(map[string]any{
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{
 			"specs_dir":  *specsDir,
 			"spec_count": len(tree.All),
 			"errors":     errCount,
 			"warnings":   warnCount,
 			"results":    results,
-		}, jsonopt.Write)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "wallfacer spec validate: encode the report: %v\n", err)
-			os.Exit(2)
-		}
-		fmt.Println(string(report))
+		})
 	} else {
 		printValidateReport(tree, results, errCount, warnCount, len(fs.Args()) == 0)
 	}

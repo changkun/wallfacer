@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package runner
 
 import (
@@ -11,7 +8,10 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/flow"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/spec"
@@ -32,6 +32,7 @@ type MockRunner struct {
 
 	// Configuration fields — set these before calling NewHandler.
 	EnvFilePath string
+	Cmd         string
 	WtDir       string
 	CodexPath   string
 
@@ -41,14 +42,17 @@ type MockRunner struct {
 	WorkspaceMgr *workspace.Manager
 
 	// Recorded call arguments (mutex-protected for race-safety).
-	RunBackgroundCalls    []uuid.UUID
-	KillContainerCalls    []uuid.UUID
-	CleanupWorktreesCalls []uuid.UUID
-	CommitCalls           []uuid.UUID
+	RunBackgroundCalls          []uuid.UUID
+	KillContainerCalls          []uuid.UUID
+	CleanupWorktreesCalls       []uuid.UUID
+	GenerateTitleCalls          []uuid.UUID
+	MaybeAutoPushWorkspaceCalls []string
+	CommitCalls                 []uuid.UUID
 
 	// Optional override for ContainerName return value.
 	// When nil the method returns "" (no container active), matching the default
 	// behavior expected by most tests.
+	ContainerNameFn func(taskID uuid.UUID) string
 
 	// GenerateCommitMessageFn lets tests stub the task-free commit-message
 	// generator. When nil the method returns an empty string and a nil
@@ -57,6 +61,14 @@ type MockRunner struct {
 
 	// AssessDriftFn lets tests stub the drift-assessment agent call.
 	AssessDriftFn func(ctx context.Context, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error)
+
+	// RunCriticRoundFn lets tests stub review critic invocations and assert the
+	// working directory the critic is run in.
+	RunCriticRoundFn func(ctx context.Context, prompt string, sb harness.ID, cwd string, deadline time.Duration) (CriticRoundResult, error)
+
+	// GenerateAgentSessionTitleFn lets tests stub the task-free agent-session
+	// thread title generation. When nil, the method returns ("", nil).
+	GenerateAgentSessionTitleFn func(ctx context.Context, firstUserMessage string) (string, error)
 }
 
 // compile-time assertion.
@@ -120,6 +132,14 @@ func (m *MockRunner) PruneUnknownWorktrees() {}
 // ListContainers returns an empty list.
 func (m *MockRunner) ListContainers() ([]executor.ContainerInfo, error) { return nil, nil }
 
+// ContainerName returns the container name for a task, using ContainerNameFn if set.
+func (m *MockRunner) ContainerName(taskID uuid.UUID) string {
+	if m.ContainerNameFn != nil {
+		return m.ContainerNameFn(taskID)
+	}
+	return ""
+}
+
 // TaskLogReader returns nil in the mock (no live logs).
 func (m *MockRunner) TaskLogReader(_ uuid.UUID) *livelog.Reader { return nil }
 
@@ -130,17 +150,42 @@ func (m *MockRunner) KillContainer(taskID uuid.UUID) {
 	m.mu.Unlock()
 }
 
+// StopTaskWorker is a no-op in the mock.
+func (m *MockRunner) StopTaskWorker(_ uuid.UUID) {}
+
+// WorkerStats returns empty stats in the mock.
+func (m *MockRunner) WorkerStats() executor.WorkerStatsInfo { return executor.WorkerStatsInfo{} }
+
+// ContainerCircuitAllow always returns true in the mock.
+func (m *MockRunner) ContainerCircuitAllow() bool { return true }
+
+// ContainerCircuitState returns the circuit breaker state.
+func (m *MockRunner) ContainerCircuitState() string { return "closed" }
+
+// ContainerCircuitFailures returns the failure count.
+func (m *MockRunner) ContainerCircuitFailures() int { return 0 }
+
+// RecordContainerFailure is a no-op in the mock.
+func (m *MockRunner) RecordContainerFailure() {}
+
 // PendingGoroutines returns nil in the mock.
 func (m *MockRunner) PendingGoroutines() []string { return nil }
 
 // WaitBackground is a no-op in the mock.
 func (m *MockRunner) WaitBackground() {}
 
+// GenerateTitleBackground records a title-generation call.
+func (m *MockRunner) GenerateTitleBackground(taskID uuid.UUID, _ string) {
+	m.mu.Lock()
+	m.GenerateTitleCalls = append(m.GenerateTitleCalls, taskID)
+	m.mu.Unlock()
+}
+
 // GenerateOversight is a no-op in the mock.
 func (m *MockRunner) GenerateOversight(_ uuid.UUID) {}
 
 // GenerateBoardManifest returns an empty manifest in the mock.
-func (m *MockRunner) GenerateBoardManifest(_ context.Context, _ uuid.UUID) (*BoardManifest, error) {
+func (m *MockRunner) GenerateBoardManifest(_ context.Context, _ uuid.UUID, _ bool) (*BoardManifest, error) {
 	return &BoardManifest{}, nil
 }
 
@@ -153,6 +198,9 @@ func (m *MockRunner) CodexAuthPath() string { return m.CodexPath }
 // ShutdownCtx returns a background context in the mock.
 func (m *MockRunner) ShutdownCtx() context.Context { return context.Background() }
 
+// Command returns the configured command.
+func (m *MockRunner) Command() string { return m.Cmd }
+
 // SandboxBackend returns nil (mock does not provide a real backend).
 func (m *MockRunner) SandboxBackend() executor.Backend { return nil }
 
@@ -164,6 +212,12 @@ func (m *MockRunner) TmpDir() string { return "" }
 
 // EnvFile returns the configured env file path.
 func (m *MockRunner) EnvFile() string { return m.EnvFilePath }
+
+// Prompts returns a default prompts manager (empty overrides dir) so tests
+// that construct a Handler with a MockRunner don't panic calling
+// h.runner.Prompts().PromptsDir(). Override via m.PromptsFn if a test needs
+// a specific manager.
+func (m *MockRunner) Prompts() *prompts.Manager { return prompts.NewManager("") }
 
 // GenerateCommitMessage delegates to GenerateCommitMessageFn when set; the
 // default returns ("", nil) so callers hit their deterministic fallback
@@ -184,6 +238,59 @@ func (m *MockRunner) AssessDrift(ctx context.Context, specBody string, affects, 
 	return spec.DriftVerdict{}, nil
 }
 
+// RunCriticRound delegates to RunCriticRoundFn when set; otherwise it returns
+// a zero result so callers that do not exercise the critic path are unaffected.
+func (m *MockRunner) RunCriticRound(ctx context.Context, prompt string, sb harness.ID, cwd string, deadline time.Duration) (CriticRoundResult, error) {
+	if m.RunCriticRoundFn != nil {
+		return m.RunCriticRoundFn(ctx, prompt, sb, cwd, deadline)
+	}
+	return CriticRoundResult{}, nil
+}
+
+// GenerateAgentSessionTitle delegates to GenerateAgentSessionTitleFn when
+// set; the default returns ("", nil) so callers skip the rename.
+func (m *MockRunner) GenerateAgentSessionTitle(ctx context.Context, firstUserMessage string) (string, error) {
+	if m.GenerateAgentSessionTitleFn != nil {
+		return m.GenerateAgentSessionTitleFn(ctx, firstUserMessage)
+	}
+	return "", nil
+}
+
+// MaybeAutoPushWorkspace records the workspace path for later inspection by tests.
+func (m *MockRunner) MaybeAutoPushWorkspace(_ context.Context, ws string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.MaybeAutoPushWorkspaceCalls = append(m.MaybeAutoPushWorkspaceCalls, ws)
+}
+
+// AutoPushWorkspaceCalls returns a race-safe snapshot of the workspaces passed to MaybeAutoPushWorkspace.
+func (m *MockRunner) AutoPushWorkspaceCalls() []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.MaybeAutoPushWorkspaceCalls)
+}
+
 // WorkspaceManager returns the injected manager (or nil, the default, which
 // makes NewHandler fall back to a static manager).
 func (m *MockRunner) WorkspaceManager() *workspace.Manager { return m.WorkspaceMgr }
+
+// AgentsRegistry returns the built-in catalog. Sufficient for handler
+// tests that need slug lookups without hitting the disk.
+func (m *MockRunner) AgentsRegistry() *agents.Registry { return agents.NewBuiltinRegistry() }
+
+// AgentsDir returns an empty string. Handler tests that exercise the
+// write path set this via a concrete Runner instead of the mock.
+func (m *MockRunner) AgentsDir() string { return "" }
+
+// ReloadAgents is a no-op on the mock.
+func (m *MockRunner) ReloadAgents() error { return nil }
+
+// FlowsRegistry returns the built-in flow catalog. Mirrors
+// AgentsRegistry for symmetry with the concrete Runner.
+func (m *MockRunner) FlowsRegistry() *flow.Registry { return flow.NewBuiltinRegistry() }
+
+// FlowsDir returns an empty string on the mock.
+func (m *MockRunner) FlowsDir() string { return "" }
+
+// ReloadFlows is a no-op on the mock.
+func (m *MockRunner) ReloadFlows() error { return nil }

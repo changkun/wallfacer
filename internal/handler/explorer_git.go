@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
@@ -74,7 +71,6 @@ func commitExplorerEdit(ctx context.Context, ws, relPath string) error {
 	// not produce empty commits, and bail when the status probe itself fails.
 	out, err := cmdexec.Git(ws, "--literal-pathspecs", "status", "--porcelain", "--", relPath).WithContext(ctx).Output()
 	if err != nil || strings.TrimSpace(out) == "" {
-		//nolint:nilerr // a failed status probe is "no commit": the save already succeeded
 		return nil
 	}
 
@@ -119,11 +115,7 @@ func buildExplorerCommitMessage(relPath string) string {
 // Commits are serialized per workspace via explorerCommitMu so a burst of
 // rapid saves queues on the git index instead of colliding on index.lock and
 // silently dropping a commit.
-//
-// ctx is expected to outlive the request (context.WithoutCancel): a client
-// that disconnects between the git add and the git commit would otherwise
-// leave the file staged and uncommitted. explorerCommitTimeout bounds it.
-func (h *Handler) commitExplorerWrite(ctx context.Context, workspace, resolvedFile string) {
+func (h *Handler) commitExplorerWrite(workspace, resolvedFile string) {
 	if inside, err := relpath.Contains(workspace, resolvedFile); err != nil || !inside {
 		return
 	}
@@ -141,16 +133,11 @@ func (h *Handler) commitExplorerWrite(ctx context.Context, workspace, resolvedFi
 	}
 
 	muAny, _ := h.explorerCommitMu.LoadOrStore(resolvedWS, &sync.Mutex{})
-	mu, ok := muAny.(*sync.Mutex)
-	if !ok {
-		// Only this function stores into the map, and it stores a mutex.
-		logger.Handler.Error("explorer auto-commit: the workspace lock is not a mutex", "workspace", resolvedWS)
-		return
-	}
+	mu := muAny.(*sync.Mutex)
 	mu.Lock()
 	defer mu.Unlock()
 
-	ctx, cancel := context.WithTimeout(ctx, explorerCommitTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), explorerCommitTimeout)
 	defer cancel()
 	if cerr := commitExplorerEdit(ctx, resolvedWS, rel); cerr != nil {
 		logger.Handler.Warn("explorer auto-commit failed", "workspace", resolvedWS, "path", rel, "error", cerr)

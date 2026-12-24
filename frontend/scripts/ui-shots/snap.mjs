@@ -1,7 +1,7 @@
 // snap.mjs — screenshot named wallfacer UI surfaces at retina 2x.
 //
 // Self-contained Playwright capture (does not depend on .parity/, which is
-// throwaway). Injects the boot config so the SPA renders the board.
+// throwaway). Injects local-mode boot config so the SPA renders the board.
 //
 // Usage:
 //   node snap.mjs --base http://localhost:8099 --out /tmp/wf-shots
@@ -36,10 +36,11 @@ const SURFACES = {
   // Workspace switcher open — guards the sidebar-popover anchoring against
   // chrome changes (e.g. backdrop-filter establishing a new containing block).
   switcher: { route: '/', steps: [{ click: '.sb-ws-switch' }, { wait: 400 }] },
-  palette: { route: '/', steps: [{ click: '.rail-search' }, { wait: 700 }] },
+  palette: { route: '/', steps: [{ key: 'Meta+k' }, { wait: 700 }] },
   // The workspace picker list, opened from the rail's workspace popover.
   picker: { route: '/', steps: [{ click: '.sb-ws-switch' }, { wait: 300 }, { click: '.sb-ws-popover__add' }, { waitFor: '.ws-picker' }, { wait: 400 }] },
-  // The explorer panel beside the board.
+  // Docked panels: the terminal in the bottom region, the explorer beside the board.
+  terminal: { route: '/', steps: [{ click: '.topbar [data-action="terminal"]' }, { waitFor: '.dock-region--bottom' }, { wait: 900 }] },
   explorer: { route: '/', steps: [{ click: '.explorer-rail' }, { waitFor: '.explorer-panel' }, { wait: 900 }] },
   'task-detail': {
     route: '/',
@@ -47,11 +48,12 @@ const SURFACES = {
     steps: [{ click: '.task-card[aria-label*="OAuth"] .task-card__title' }, { waitFor: '.sheet' }, { wait: 800 }],
   },
   settings: { route: '/settings', steps: [{ wait: 600 }] },
-  // Landing-page surfaces (richer framing than the guide equivalents).
+  analytics: { route: '/analytics', steps: [{ wait: 900 }] },
+  // Landing-page surfaces (richer framing than the docs equivalents).
   // overview-spec focuses a real spec so the three-pane Plan view is populated;
   // oversight opens the rich OAuth task on its diff (Changes) tab.
   'overview-spec': {
-    route: '/plan?spec=specs/.archive/shared/console-redesign.md',
+    route: '/plan?spec=specs/shared/console-redesign.md',
     steps: [{ waitFor: '.sf-content--spec' }, { wait: 1200 }],
   },
   oversight: {
@@ -64,7 +66,15 @@ const SURFACES = {
     ],
   },
   // The plan with a spec focused, so the three panes carry content.
-  plan: { route: '/plan?spec=specs/.archive/shared/console-redesign.md', steps: [{ waitFor: '.sf-content--spec' }, { wait: 800 }] },
+  plan: { route: '/plan?spec=specs/shared/console-redesign.md', steps: [{ waitFor: '.sf-content--spec' }, { wait: 800 }] },
+  chat: { route: '/chat', steps: [{ wait: 900 }] },
+  routines: { route: '/routines', steps: [{ wait: 800 }] },
+  agents: { route: '/agents', steps: [{ wait: 800 }] },
+  flows: { route: '/flows', steps: [{ wait: 800 }] },
+  mission: { route: '/mission', steps: [{ wait: 1200 }] },
+  whiteboard: { route: '/whiteboard', steps: [{ wait: 2000 }] },
+  docs: { route: '/docs', steps: [{ wait: 800 }] },
+  artifacts: { route: '/artifacts', steps: [{ wait: 900 }] },
 };
 
 const base = arg('base', 'http://localhost:8099');
@@ -83,7 +93,7 @@ if (arg('list', false) === true) {
 const names = only && only !== true ? String(only).split(',').map((s) => s.trim()) : Object.keys(SURFACES);
 mkdirSync(outDir, { recursive: true });
 
-const BOOT = { serverApiKey: '', version: 'dev' };
+const BOOT = { mode: 'local', serverApiKey: '', version: 'dev' };
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 });
 // Inject boot config and pin the theme (prefs.ts reads wallfacer-theme on init).

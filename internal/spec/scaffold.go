@@ -1,10 +1,6 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package spec
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -168,22 +164,11 @@ func TitleFromFilename(path string) string {
 	return strings.Join(parts, " ")
 }
 
-// resolveAuthorTimeout bounds the git call in ResolveAuthor. Reading one
-// configuration value takes milliseconds; the bound is for a git that does
-// not return, such as one waiting on a stalled home directory.
-const resolveAuthorTimeout = 5 * time.Second
-
 // ResolveAuthor returns the local git user.name. Falls back to
-// "unknown" when git is not installed, does not answer within
-// resolveAuthorTimeout, or no name is configured, so Scaffold remains usable
-// in throwaway environments. It takes no context: the callers build a spec
-// file's frontmatter and carry none, and the call bounds itself.
-//
-//nolint:contextcheck // a local configuration read that bounds itself
+// "unknown" when git is not installed or no name is configured so
+// Scaffold remains usable in throwaway environments.
 func ResolveAuthor() string {
-	ctx, cancel := context.WithTimeout(context.Background(), resolveAuthorTimeout)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, "git", "config", "user.name").Output()
+	out, err := exec.Command("git", "config", "user.name").Output()
 	if err == nil {
 		if name := strings.TrimSpace(string(out)); name != "" {
 			return name

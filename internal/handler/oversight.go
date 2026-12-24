@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
@@ -19,8 +16,11 @@ type oversightResponse struct {
 	PhaseCount int `json:"phase_count"`
 }
 
-// GetOversight returns the oversight summary for a task, generated
-// asynchronously when the task transitions to waiting or done.
+// GetOversight returns the oversight summary for a task. The `?phase=` query
+// parameter selects between the implementation-phase summary (default `impl`,
+// generated asynchronously when the task transitions to waiting or done) and
+// the test-phase summary (`test`, generated when a test run transitions back
+// to waiting). Both phases share the same JSON envelope.
 func (h *Handler) GetOversight(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	s, ok := h.requireStore(w)
 	if !ok {
@@ -31,9 +31,16 @@ func (h *Handler) GetOversight(w http.ResponseWriter, r *http.Request, id uuid.U
 		return
 	}
 
-	oversight, err := s.GetOversight(id)
+	read := s.GetOversight
+	errMsg := "failed to read oversight"
+	if r.URL.Query().Get("phase") == "test" {
+		read = s.GetTestOversight
+		errMsg = "failed to read test oversight"
+	}
+
+	oversight, err := read(id)
 	if err != nil {
-		http.Error(w, "failed to read oversight", http.StatusInternalServerError)
+		http.Error(w, errMsg, http.StatusInternalServerError)
 		return
 	}
 

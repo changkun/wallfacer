@@ -1,11 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package store
 
 import (
 	"cmp"
-	"encoding/json/v2"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -19,7 +16,6 @@ import (
 	"latere.ai/x/pkg/ndjson"
 
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // FilesystemBackend implements StorageBackend using per-task directories
@@ -54,7 +50,6 @@ func (b *FilesystemBackend) LoadAll() ([]*Task, error) {
 	}
 
 	var tasks []*Task
-	routines := 0
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
@@ -92,10 +87,6 @@ func (b *FilesystemBackend) LoadAll() ([]*Task, error) {
 			logger.Store.Warn("skipping task", "name", entry.Name(), "error", err)
 			continue
 		}
-		if task.Kind == routineKind {
-			routines++
-			continue
-		}
 
 		// Persist migrated task back to disk so future loads skip migration.
 		if changed {
@@ -106,17 +97,8 @@ func (b *FilesystemBackend) LoadAll() ([]*Task, error) {
 
 		tasks = append(tasks, &task)
 	}
-	if routines > 0 {
-		logger.Store.Warn("routine cards are no longer read; their files stay on disk",
-			"count", routines, "dir", b.dir)
-	}
 	return tasks, nil
 }
-
-// routineKind is the kind a stored routine card carries. Wallfacer has no
-// routines: LoadAll leaves these records on disk unread and unrewritten, so a
-// schedule template never loads as an ordinary backlog task.
-const routineKind TaskKind = "routine"
 
 // SaveTask atomically writes a task's metadata to its task.json file.
 func (b *FilesystemBackend) SaveTask(t *Task) error {
@@ -189,7 +171,7 @@ func (b *FilesystemBackend) LoadEvents(taskID uuid.UUID) ([]TaskEvent, int64, er
 			continue
 		}
 		var evt TaskEvent
-		if err := json.Unmarshal(raw, &evt, jsonopt.Read); err != nil {
+		if err := json.Unmarshal(raw, &evt); err != nil {
 			logger.Store.Warn("skipping trace", "task", dirName, "trace", te.Name(), "error", err)
 			continue
 		}
@@ -228,7 +210,7 @@ func (b *FilesystemBackend) CompactEvents(taskID uuid.UUID, events []TaskEvent) 
 	// Build compact.ndjson from the provided events.
 	var compact []byte
 	for _, evt := range events {
-		line, err := json.Marshal(evt, jsonopt.Write)
+		line, err := json.Marshal(evt)
 		if err != nil {
 			logger.Store.Warn("compact: skipping unmarshalable event", "task", taskID, "event_id", evt.ID, "error", err)
 			continue

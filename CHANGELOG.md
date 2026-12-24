@@ -19,220 +19,64 @@ committed: the commit log already holds that.
 
 - OpenTelemetry Go v1.46.0, with the log modules at v0.22.0, the slog bridge at
   v0.20.1 and otelhttp at v0.71.0, past GO-2026-6615 and GO-2026-6505, and
-  `latere.ai/x/pkg` v0.90.2. Wallfacer exports no telemetry; these modules
-  come in only as dependencies of `latere.ai/x/pkg`.
+  `latere.ai/x/pkg` v0.90.2. pkg v0.90.2 names the service resource with
+  semantic conventions v1.43.0, the schema of this SDK; with an older schema
+  the two conflict when merged and the server disables telemetry export at start.
+  `latere.ai/x/topos` is at v0.7.0, the last release with the adversarial
+  review and graph packages Wallfacer uses; the earlier pin does not build
+  against pkg v0.90.2.
 
-### Removed
-
-- The GitHub integration: Settings has no GitHub tab, tasks and specs show no
-  pull request, the `/api/github/*` and `/api/tasks/{id}/pr` routes and the
-  `github` field of `GET /api/config` are gone, and the first start deletes
-  the GitHub token cache in `~/.wallfacer/github/`; a branch is still pushed
-  with plain `git` and the host's own credentials, and its pull request is
-  opened on the git host.
-
-- User-authored agents and fleets: the Agents page, the agent graph picker in
-  the task composer and on the Routines page, and the `/api/agents` and
-  `/api/flows` routes are gone, and every task and routine runs the built-in
-  pipeline; files under `~/.wallfacer/agents/` and `~/.wallfacer/flows/` stay
-  on disk unread, with one warning at startup when either directory holds a
-  file, and a stored task that names a fleet notes on its timeline that the
-  fleet no longer exists.
-
-- The Artifacts gallery: the console has no Artifacts page, and the
-  `/api/artifacts` and `/artifact/{path...}` routes are gone; files under a
-  workspace's `artifacts/` directory stay where they are.
-
-- Routines: the console has no Routines page, routine card controls or
-  Schedule toggle in the composer, and the `/api/routines` routes are gone. A
-  saved routine card stays on disk unread, with one warning at startup naming
-  how many there are; tasks a routine already spawned stay on the board as
-  ordinary tasks.
-
-- Sign-in to latere.ai and cloud mode: the console has no sign-in button,
-  account menu or organization switcher, `wallfacer auth` and the device
-  sign-in are gone, and the `/login`, `/callback`, `/logout`, `/api/me` and
-  `/api/auth/{device,orgs,me}` routes are gone, as are `WALLFACER_CLOUD` and the
-  `AUTH_*` settings. Wallfacer runs on your machine only, and its one
-  credential is the per-machine server key. Tasks, events and workspaces no
-  longer record who created them: `created_by`, `org_id`, `actor_sub` and
-  `actor_type` drop from a record the next time it is saved. Files earlier
-  releases wrote for sign-in and coordination (`~/.wallfacer/cookie-key`,
-  `coordination-opt-in`, `instance-id`, and the shared `latere/token.json`
-  under the user config directory) stay on disk unread.
-
-- Spec comments and the coordination connection to wf.latere.ai: specs show
-  no comment layer, the `/api/spec-comments` and `/api/coordination/*` routes
-  are gone, and `WALLFACER_COORDINATION`, `WALLFACER_COORDINATION_URL` and the
-  `WALLFACER_DATABASE_*` settings are ignored.
-
-- The hosted server: `wallfacer web` is gone, and a release publishes the
-  binaries only, with no container image or deployment.
-
-- The Topos harness: the harness pickers no longer offer it, the task trace
-  view and `GET /api/tasks/{id}/trace` are gone, and a task or setting that
-  still names `topos` runs on the default harness.
-
-- Browser telemetry, the language setting, and the shared footer and product
-  switcher, which only the sign-in and product pages used; the console is in
-  English.
-
-- Automation and review: the board header has no automation menu, and no task
-  moves on its own. The auto-promote, auto-test, auto-submit, catch-up and
-  auto-push watchers, automatic retry, the launch circuit breaker, the
-  scheduled start, critical-path ordering and review on a second model are
-  gone, as are `POST /api/tasks/{id}/review`,
-  `GET /api/tasks/{id}/review/transcript`, the `autoimplement`, `autotest`,
-  `autosubmit`, `autosync`, `autopush`, `review` and `watcher_health` fields of
-  `GET /api/config`, and `WALLFACER_REVIEW_MODEL`, `WALLFACER_REVIEW_ROUNDS`,
-  `WALLFACER_REVIEW_COST_CAP`, `WALLFACER_REVIEW_FORKS`, `WALLFACER_AUTO_PUSH`,
-  `WALLFACER_AUTO_PUSH_THRESHOLD`, `WALLFACER_MAX_TEST_PARALLEL`,
-  `WALLFACER_CONTAINER_CB_THRESHOLD` and `WALLFACER_CONTAINER_CB_OPEN_SECONDS`.
-  A task's `scheduled_at`, `review_*`, `auto_retry_*`, `test_fail_count`,
-  `pending_test_feedback` and `last_fetch_error` fields, and a workspace's
-  automation flags and `max_test_parallel`, drop from a record the next time
-  it is saved; a line for a removed setting left in `~/.wallfacer/.env` is
-  ignored.
-
-- Whiteboard, Mission Control, Analytics and the terminal: the console has no
-  `/whiteboard`, `/mission`, `/map` or `/analytics` page and no terminal dock,
-  and `GET` and `PUT /api/whiteboard`, `GET /api/graph`, `GET /api/stats`,
-  `GET /api/usage`, `GET /api/debug/spans` and `GET /api/terminal/ws` are
-  gone, as are `WALLFACER_TERMINAL_ENABLED`,
-  `WALLFACER_AGENT_SESSION_WINDOW_DAYS` and its alias
-  `WALLFACER_PLANNING_WINDOW_DAYS`, and the `terminal_enabled` and
-  `agent_session_window_days` fields of `GET /api/config`. A task's own usage,
-  cost and timeline stay in its detail view, and saved whiteboard scenes stay
-  on disk unread.
-
-- The `/chat` page: conversations live in the chat popup, on every page but
-  Plan, and in Plan's chat, which opens full width when a workspace has no
-  specs.
-
-- Keyboard shortcuts: no global key bindings, shortcuts dialog, letter keys on
-  cards or in Plan, or editor tab hotkeys. The command palette opens from the
-  rail; in chat, Enter sends and Shift+Enter starts a new line.
-
-- Signing the Claude and Codex CLIs in from Settings: the Harness tab has no
-  **Sign in with Claude**, **Sign in with OpenAI** or **Sign in again**
-  button, and the `/api/auth/{provider}/start`, `/api/auth/{provider}/status`
-  and `/api/auth/{provider}/cancel` routes and the `reauth_available` field of
-  `POST /api/env/test` are gone. Agents use the sign-in each CLI keeps on the
-  machine, or `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY` and
-  `OPENAI_API_KEY` in `~/.wallfacer/.env`, which are unchanged; a token an
-  earlier sign-in saved there keeps working.
-
-- Prompt template overrides: the `GET /api/system-prompts` and
-  `GET`, `PUT` and `DELETE /api/system-prompts/{name}` routes and the
-  `prompts_dir` field of `GET /api/config` are gone, `wallfacer doctor` no
-  longer prints a prompts directory, and every agent runs on the templates
-  built into the binary. Files under `~/.wallfacer/prompts/` stay on disk
-  unread.
-
-- The docs reader in the console: the sidebar has no **Docs** entry, the
-  command palette no longer searches the guides, the `/docs` page and the
-  `GET /api/docs`, `/api/docs/{slug...}`, `/api/docs-asset/{path...}` and
-  `/api/docs-search` routes are gone, and the binary no longer embeds the
-  `docs/` tree. The guides stay in the repository's `docs/` directory.
-
-- Metrics and telemetry export: `GET /metrics` and its `wallfacer_*`
-  Prometheus series are gone, as is the OpenTelemetry export of traces,
-  metrics and logs, so `OTEL_EXPORTER_OTLP_ENDPOINT` and the other `OTEL_*`
-  settings are ignored and responses no longer carry an `X-Trace-Id` header.
-  Logs still go to the terminal in the format `-log-format` (or `LOG_FORMAT`)
-  selects.
-
-- Workspaces with several folders: a workspace is one folder, and
-  `POST /api/workspaces` and `PUT /api/workspaces/{id}` refuse more than one
-  with 400. A workspace saved with several folders keeps its name and history
-  and shows in the picker as needing a folder; it opens once it is pointed at
-  one, and its tasks come back. A task stored with worktrees in several
-  folders still commits into each, and its timeline names the folder the agent
-  works in. Agents no longer see other tasks' worktrees:
-  `WALLFACER_SIBLING_WORKTREES_JSON`, the `mount_worktrees` task field (now
-  refused with 400) and the `worktree_path` of board entries are gone.
-  `WALLFACER_WORKSPACES`, which the server wrote and never read, is ignored,
-  and `wallfacer run` refuses folder arguments, which it used to ignore.
-
-- Batch create and task dependencies: the composer makes one task per
-  submit, `POST /api/tasks/batch` is gone, and a task has no **Depends on**
-  picker, blocked or ready badge, or Blocked by list. A spec's `depends_on`
-  stays in the spec tree, and dispatching a spec no longer copies it onto the
-  task. `depends_on` on `PATCH /api/tasks/{id}` is refused with 400, and a
-  stored task's `depends_on` drops the next time it is saved.
-
-- Title generation: a new task's title is the first line of its prompt,
-  without a leading `#`, cut at a word boundary to 60 characters, and a chat
-  thread is named the same way from its first message; `POST /api/tasks`
-  takes an optional `title` kept as given. `POST /api/tasks/generate-titles`,
-  `CLAUDE_TITLE_MODEL`, `CODEX_TITLE_MODEL` and `WALLFACER_SANDBOX_TITLE` are
-  gone; existing titles stay as they are. Oversight summaries run on the
-  default model, where they used the title model.
-
-- The test run: a waiting task has no **Test** button, verification tab or
-  acceptance criteria, and `POST /api/tasks/{id}/test`, the `?phase=test`
-  oversight and logs views and `WALLFACER_SANDBOX_TESTING` are gone. `criteria`,
-  `custom_pass_patterns` and `custom_fail_patterns` on task create and update
-  are refused with 400, and a stored task's test result fields drop the next
-  time it is saved. The credential check in Settings (`POST /api/env/test`)
-  answers `passed` in place of `last_test_result`.
+- The shared footer and product switcher follow latere-ui v1.30.1. The
+  product switcher sends Lux to the platform console's Models section and no
+  longer offers Drive. The footer puts the lockup, the social profiles and
+  icon menus for theme and language beside four link columns (Applications
+  with Research, Platform, Company, Legal) under semibold headings in the
+  full text tone, and links the platform console in place of the separate
+  Topos, Cella, Lux and Drive entries. Wallfacer's own footer rules, which
+  overrode the shared layout, are removed.
 
 ### Fixed
 
-- A task's activity log loads in its detail view, and **Download full log**
-  downloads it: the log stream answered 401 to the console's request, which
-  sent the server key in the `Authorization` header, because the stream took
-  the key only as a `?token=` query parameter, and the download link sent
-  neither. Stream paths now take the key either way.
+- A second Wallfacer instance on one machine, which starts on a free port when
+  its own is taken, no longer sends the browser to a sign-in that returns to
+  the first instance: sign-in by browser redirect and organization switching
+  are off there, the account menu says why, and device-code sign-in works as
+  before.
 
-- A task resumed after its workspace was pointed at another folder runs in
-  its own worktree, where it ran in the workspace's folder itself, and a
-  rebase conflict in a task's second repository is resolved in that
-  repository's worktree.
+- A signed-out browser on the machine Wallfacer runs on reaches sign-in by
+  browser redirect, where `/login` and `/callback` answered
+  `401 {"error":"unauthorized"}` because a page navigation cannot present the
+  server key; a browser on another host still needs a session or the key
+  there, and signs in with a device code.
+
+- The **Sign in via latere.ai** button on the GitHub tab in Settings signs in
+  the way the account menu does, by device code in a modal, instead of sending
+  the browser to `/login`, and shows the GitHub connection as soon as the
+  sign-in completes.
+
+- Switching organization on a local instance ends the session of the previous
+  organization before the browser leaves for sign-in, as it does on a hosted
+  one, so a switch abandoned at the sign-in page no longer leaves the account
+  menu in the old organization.
+
+- A review transcript that cannot be read to its end is marked incomplete in
+  the task's verification panel, and the server logs the reason, where the
+  rounds before the unreadable part were shown as the whole debate.
+
+- A task on the `topos` harness, or on a delegating fleet, is refused before it
+  starts when no model credential is configured: the task fails with the
+  `model_credential_missing` category and one sentence that names
+  `ANTHROPIC_API_KEY` and where to set it, no worktree is created, nothing runs
+  or is committed, and the harness is reported unusable until a key is set.
+
+- A task pinned to the `topos` harness gets a generated title and an oversight
+  summary, which run in-process like its commit message, and its test run uses
+  the configured default subprocess harness; each of these failed before with
+  "unsupported agent".
 
 - A chat round is recorded in the usage log under the harness that ran it, not
   always under Claude; rounds on a harness other than Claude are recorded with
   zero tokens and zero cost, because their usage is not read yet.
-
-- A request to a path under `/api` that no endpoint serves answers 404 with
-  the JSON error envelope, `not_found`, for every method, where a `GET` got
-  the web app's page with 200 and other methods 405; a path an endpoint serves
-  under other methods answers 405 `method_not_allowed`, and a page of the web
-  app still loads when its address is opened directly.
-
-- `POST /api/admin/rebuild-index` works on a local instance with the server
-  key, where it answered 401 unless the caller was signed in as a platform
-  administrator.
-
-- The Events tab of a task shows the sentence of a system event, such as a
-  commit phase, a recovery note or the notice that a stored fleet no longer
-  exists, where it showed only the event's kind or the word "system".
-
-- `wallfacer run -addr` with an address that has no port, such as
-  `-addr 127.0.0.1`, stops at startup with an error naming the address, where
-  the server listened on every network interface at a random port.
-
-- A task's oversight summary names the storage error when the task's turn
-  outputs cannot be listed, where it reported "no agent activity found" as if
-  the task had never run.
-- **Built with Go 1.27.3,** which fixes GO-2026-6809, a flaw in the
-  standard library's certificate verification that this code can reach.
-
-### Security
-
-- Built with Go 1.27.2 and golang.org/x/net v0.60.0, which fix GO-2026-6611, GO-2026-6612, GO-2026-6613 and GO-2026-6617.
-
-- Built with Go 1.27.4 and OpenTelemetry 1.47.0, which fix two flaws this
-  code can reach: GO-2026-6859, a crash of the HTTP server when a request
-  body's size limit races with its headers, and GO-2026-6974, a way past the
-  length limit on telemetry attribute values.
-
-- An agent no longer inherits Wallfacer's own `WALLFACER_*` settings from the
-  server's environment or from `~/.wallfacer/.env`, among them
-  `WALLFACER_SERVER_API_KEY`, the key to the board's API, so the commands an
-  agent runs and the output it prints do not carry it. The runner passes the
-  variables an agent needs, such as `WALLFACER_BOARD_JSON`, explicitly;
-  provider credentials in the env file still reach the agent.
 
 ## v0.6.1 - 2026-09-26
 

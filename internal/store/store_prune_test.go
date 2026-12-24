@@ -1,12 +1,9 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 // Tests for payload pruning: pruneTaskPayload, saveTask disk-only truncation,
 // and the loadAll load-time migration path.
 package store
 
 import (
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,7 +13,6 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestPruneTaskPayload verifies the full pruning contract:
@@ -80,7 +76,7 @@ func TestPruneTaskPayload(t *testing.T) {
 		t.Fatalf("ReadFile task.json: %v", err)
 	}
 	var diskTask Task
-	if err := json.Unmarshal(raw, &diskTask, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(raw, &diskTask); err != nil {
 		t.Fatalf("Unmarshal task.json: %v", err)
 	}
 
@@ -191,7 +187,7 @@ func TestPruneTaskPayload_LoadTimeMigration(t *testing.T) {
 		overLimit.PromptHistory = append(overLimit.PromptHistory, fmt.Sprintf("prompt-%d", i))
 	}
 
-	raw, err := json.Marshal(overLimit, jsonopt.Write, jsonopt.Indent)
+	raw, err := json.MarshalIndent(overLimit, "", "  ")
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
@@ -257,7 +253,7 @@ func TestPruneTaskPayload_ZeroLimitDisablesPruning(t *testing.T) {
 		t.Fatalf("ReadFile: %v", err)
 	}
 	var diskTask Task
-	if err := json.Unmarshal(raw, &diskTask, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(raw, &diskTask); err != nil {
 		t.Fatalf("Unmarshal: %v", err)
 	}
 	if n := len(diskTask.RetryHistory); n != 15 {

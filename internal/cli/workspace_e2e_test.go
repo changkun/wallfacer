@@ -1,11 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package cli
 
 import (
 	"bytes"
-	"encoding/json/v2"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,8 +10,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"latere.ai/x/pkg/metrics"
+
 	"latere.ai/x/wallfacer/internal/handler"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -34,18 +32,19 @@ func newWorkspaceTestServer(t *testing.T) (*httptest.Server, *workspace.Manager,
 		t.Fatalf("write env file: %v", err)
 	}
 
-	mgr, err := workspace.NewManager(configDir, dataDir, []string{})
+	mgr, err := workspace.NewManager(configDir, dataDir, envPath, []string{})
 	if err != nil {
 		t.Fatalf("NewManager: %v", err)
 	}
 	snap := mgr.Snapshot()
 	mock := &runner.MockRunner{
 		EnvFilePath:  envPath,
+		Cmd:          "true",
 		WtDir:        filepath.Join(configDir, "wt"),
 		WorkspaceMgr: mgr,
 	}
-	h := handler.NewHandler(snap.Store, mock, configDir, snap.Workspaces)
-	mux := BuildMux(h, IndexViewData{}, nil)
+	h := handler.NewHandler(snap.Store, mock, configDir, snap.Workspaces, metrics.NewRegistry())
+	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testFS(t), nil, false)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return srv, mgr, configDir
@@ -77,7 +76,7 @@ func wsReq(t *testing.T, method, url, body string) *http.Response {
 // invalid "\U..." escape that fails to parse. Marshaling escapes it correctly.
 func mustJSON(t *testing.T, v any) string {
 	t.Helper()
-	b, err := json.Marshal(v, jsonopt.Write)
+	b, err := json.Marshal(v)
 	if err != nil {
 		t.Fatalf("marshal json: %v", err)
 	}
@@ -88,7 +87,7 @@ func decodeWS(t *testing.T, resp *http.Response) map[string]any {
 	t.Helper()
 	defer func() { _ = resp.Body.Close() }()
 	var m map[string]any
-	if err := json.UnmarshalRead(resp.Body, &m, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 	return m
@@ -102,7 +101,7 @@ func countTasks(t *testing.T, srvURL string) int {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	var tasks []store.Task
-	if err := json.UnmarshalRead(resp.Body, &tasks, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(resp.Body).Decode(&tasks); err != nil {
 		t.Fatalf("decode tasks: %v", err)
 	}
 	return len(tasks)
@@ -144,32 +143,24 @@ func TestWorkspaceLifecycleE2E(t *testing.T) {
 		t.Fatalf("expected 1 task in A, got %d", n)
 	}
 
-	// A workspace is one folder: an edit naming two is refused.
-	twoResp := wsReq(t, http.MethodPut, srv.URL+"/api/workspaces/"+idA,
-		mustJSON(t, map[string]any{"folders": []string{dirA, dirB}}))
-	_ = twoResp.Body.Close()
-	if twoResp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("edit to two folders: status %d, want 400", twoResp.StatusCode)
-	}
-
-	// Re-point A to dirB. The task must survive.
+	// Edit A's folders (add dirB). The task must survive.
 	editResp := wsReq(t, http.MethodPut, srv.URL+"/api/workspaces/"+idA,
-		mustJSON(t, map[string]any{"folders": []string{dirB}}))
+		mustJSON(t, map[string]any{"folders": []string{dirA, dirB}}))
 	if editResp.StatusCode != http.StatusOK {
-		t.Fatalf("edit folder: status %d", editResp.StatusCode)
+		t.Fatalf("edit folders: status %d", editResp.StatusCode)
 	}
 	_ = editResp.Body.Close()
 	if n := countTasks(t, srv.URL); n != 1 {
 		t.Fatalf("task lost after folder edit: got %d tasks, want 1 (history orphaned)", n)
 	}
 
-	// Config reflects the new folder, same workspace id.
+	// Config reflects the new folder set, same workspace id.
 	cfg2 := decodeWS(t, wsReq(t, http.MethodGet, srv.URL+"/api/config", ""))
 	if cfg2["workspace_id"] != idA {
 		t.Fatalf("workspace id changed after edit: %v", cfg2["workspace_id"])
 	}
-	if ws, ok := cfg2["workspaces"].([]any); !ok || len(ws) != 1 || ws[0] != dirB {
-		t.Fatalf("config folder not updated: %v", cfg2["workspaces"])
+	if ws, ok := cfg2["workspaces"].([]any); !ok || len(ws) != 2 {
+		t.Fatalf("config folders not updated: %v", cfg2["workspaces"])
 	}
 
 	// Create workspace B over the SAME folder; activate it; its board is empty.
@@ -235,14 +226,14 @@ func TestWorkspaceMigrationE2E(t *testing.T) {
 		t.Fatalf("migration: migrated=%v err=%v", migrated, err)
 	}
 
-	mgr, err := workspace.NewManager(configDir, dataDir, []string{})
+	mgr, err := workspace.NewManager(configDir, dataDir, envPath, []string{})
 	if err != nil {
 		t.Fatalf("NewManager: %v", err)
 	}
 	snap := mgr.Snapshot()
-	mock := &runner.MockRunner{EnvFilePath: envPath, WtDir: filepath.Join(configDir, "wt"), WorkspaceMgr: mgr}
-	h := handler.NewHandler(snap.Store, mock, configDir, snap.Workspaces)
-	mux := BuildMux(h, IndexViewData{}, nil)
+	mock := &runner.MockRunner{EnvFilePath: envPath, Cmd: "true", WtDir: filepath.Join(configDir, "wt"), WorkspaceMgr: mgr}
+	h := handler.NewHandler(snap.Store, mock, configDir, snap.Workspaces, metrics.NewRegistry())
+	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testFS(t), nil, false)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 

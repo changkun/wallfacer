@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 //go:build ignore
 
 // gen-clone generates the deepCloneTask function for internal/store.

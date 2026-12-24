@@ -1,11 +1,7 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package agentsession
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -254,7 +250,7 @@ func TestRuntimeStartLiveLog_SealsPrevious(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	_, err := r.ReadChunk(ctx)
-	if !errors.Is(err, io.EOF) {
+	if err != io.EOF {
 		t.Fatalf("reader of first live log: err = %v, want io.EOF (it hung instead of being sealed)", err)
 	}
 	p.CloseLiveLog()
@@ -348,18 +344,20 @@ func TestRuntimeExec_BackendError(t *testing.T) {
 
 // --- buildSpec workspace selection, empty workspace, no env file ---
 
-// TestBuildContainerSpec_WorkDirIsWorkspaceFolder verifies that the host
-// runtime runs in the workspace folder.
-func TestBuildContainerSpec_WorkDirIsWorkspaceFolder(t *testing.T) {
-	folder := t.TempDir()
+// TestBuildContainerSpec_MultiWorkspaceUsesFirst documents that the host
+// runtime runs in the first configured workspace; subsequent workspaces are
+// reachable as siblings but do not change the process CWD.
+func TestBuildContainerSpec_MultiWorkspaceUsesFirst(t *testing.T) {
+	first := t.TempDir()
+	second := t.TempDir()
 	p := New(Config{
-		Workspaces:  []string{folder},
-		Fingerprint: "one",
+		Workspaces:  []string{first, second},
+		Fingerprint: "multi",
 	})
 
-	spec := p.buildSpec("wallfacer-agent-one", harness.Claude)
-	if spec.WorkDir != folder {
-		t.Errorf("WorkDir = %q, want the workspace folder %q", spec.WorkDir, folder)
+	spec := p.buildSpec("wallfacer-agent-multi", harness.Claude)
+	if spec.WorkDir != first {
+		t.Errorf("WorkDir = %q, want first workspace %q", spec.WorkDir, first)
 	}
 }
 

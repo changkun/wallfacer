@@ -1,18 +1,14 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -38,7 +34,7 @@ func TestTaskCommitsAreTaskScoped(t *testing.T) {
 	if w.Code != 200 {
 		t.Fatalf("status: %d", w.Code)
 	}
-	if err := json.Unmarshal(w.Body.Bytes(), &commits, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(w.Body.Bytes(), &commits); err != nil {
 		t.Fatal(err)
 	}
 	if len(commits) != 1 || commits[0].Patch != "+task a" {

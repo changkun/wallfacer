@@ -1,13 +1,10 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package cli
 
 import (
 	"bufio"
 	"bytes"
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -20,9 +17,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"latere.ai/x/pkg/metrics"
 
 	"latere.ai/x/wallfacer/internal/handler"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -55,11 +52,12 @@ func newTestServer(t *testing.T) (*httptest.Server, *runner.MockRunner, *store.S
 
 	mock := &runner.MockRunner{
 		EnvFilePath: envPath,
+		Cmd:         "true",
 		WtDir:       filepath.Join(workdir, "wt"),
 	}
 
-	h := handler.NewHandler(s, mock, workdir, []string{workdir})
-	mux := BuildMux(h, IndexViewData{}, nil)
+	h := handler.NewHandler(s, mock, workdir, []string{workdir}, metrics.NewRegistry())
+	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testFS(t), nil, false)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
@@ -120,7 +118,7 @@ func mustCreateTask(t *testing.T, srvURL string) uuid.UUID {
 		t.Fatalf("create task: status %d, body: %s", resp.StatusCode, body)
 	}
 	var task store.Task
-	if err := json.UnmarshalRead(resp.Body, &task, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(resp.Body).Decode(&task); err != nil {
 		t.Fatalf("decode task: %v", err)
 	}
 	return task.ID
@@ -141,7 +139,7 @@ func TestCreateAndListTask(t *testing.T) {
 		t.Fatalf("POST /api/tasks: status %d, body: %s", resp.StatusCode, b)
 	}
 	var created store.Task
-	if err := json.UnmarshalRead(resp.Body, &created, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(resp.Body).Decode(&created); err != nil {
 		t.Fatalf("decode created task: %v", err)
 	}
 	if created.ID == uuid.Nil {
@@ -163,7 +161,7 @@ func TestCreateAndListTask(t *testing.T) {
 		t.Fatalf("GET /api/tasks: status %d", listResp.StatusCode)
 	}
 	var tasks []store.Task
-	if err := json.UnmarshalRead(listResp.Body, &tasks, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(listResp.Body).Decode(&tasks); err != nil {
 		t.Fatalf("decode task list: %v", err)
 	}
 	found := false
@@ -238,7 +236,7 @@ func TestCancelTask(t *testing.T) {
 		_ = listResp.Body.Close()
 	}()
 	var tasks []store.Task
-	if err := json.UnmarshalRead(listResp.Body, &tasks, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(listResp.Body).Decode(&tasks); err != nil {
 		t.Fatalf("decode task list: %v", err)
 	}
 	for _, task := range tasks {
@@ -271,7 +269,7 @@ func TestGetTaskEvents(t *testing.T) {
 	}
 
 	var events []store.TaskEvent
-	if err := json.UnmarshalRead(evResp.Body, &events, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(evResp.Body).Decode(&events); err != nil {
 		t.Fatalf("decode events: %v", err)
 	}
 	if len(events) == 0 {
@@ -322,7 +320,7 @@ func TestEnvRoundtrip(t *testing.T) {
 		t.Fatalf("GET /api/env: status %d, body: %s", getResp.StatusCode, b)
 	}
 	var cfg map[string]any
-	if err := json.UnmarshalRead(getResp.Body, &cfg, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(getResp.Body).Decode(&cfg); err != nil {
 		t.Fatalf("decode env config: %v", err)
 	}
 	got, _ := cfg["default_model"].(string)
@@ -357,7 +355,7 @@ func TestSSETaskStream(t *testing.T) {
 
 	data := readFirstSSEData(t, resp.Body)
 	var tasks []any
-	if err := json.Unmarshal(data, &tasks, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(data, &tasks); err != nil {
 		t.Fatalf("unmarshal SSE task list: %v (data=%q)", err, data)
 	}
 	// An empty list is expected for a fresh server — just verify it's a valid array.

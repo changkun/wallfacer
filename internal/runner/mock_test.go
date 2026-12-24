@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package runner
 
 import (
@@ -53,6 +50,22 @@ func TestMockRunner_CleanupWorktrees_RecordsCalls(t *testing.T) {
 	}
 }
 
+// TestMockRunner_GenerateTitle_RecordsCalls verifies that GenerateTitleBackground
+// records the task ID in the call log.
+func TestMockRunner_GenerateTitle_RecordsCalls(t *testing.T) {
+	m := &MockRunner{}
+	id := uuid.New()
+	m.GenerateTitleBackground(id, "prompt")
+
+	m.mu.Lock()
+	recorded := m.GenerateTitleCalls
+	m.mu.Unlock()
+
+	if len(recorded) != 1 || recorded[0] != id {
+		t.Errorf("expected 1 title call, got %d: %v", len(recorded), recorded)
+	}
+}
+
 // TestMockRunner_MultipleCalls verifies that multiple calls are accumulated.
 func TestMockRunner_MultipleCalls(t *testing.T) {
 	m := &MockRunner{}
@@ -73,26 +86,28 @@ func TestMockRunner_MultipleCalls(t *testing.T) {
 	}
 }
 
-// TestMockRunner_EnsureTaskWorktrees_PropagatesExisting verifies that
-// EnsureTaskWorktrees returns the provided existing map and branch as-is.
-func TestMockRunner_EnsureTaskWorktrees_PropagatesExisting(t *testing.T) {
+// TestMockRunner_ContainerNameFn verifies that ContainerNameFn overrides are respected.
+func TestMockRunner_ContainerNameFn(t *testing.T) {
+	id := uuid.New()
+	m := &MockRunner{
+		ContainerNameFn: func(taskID uuid.UUID) string {
+			return "mock-container-" + taskID.String()
+		},
+	}
+
+	got := m.ContainerName(id)
+	want := "mock-container-" + id.String()
+	if got != want {
+		t.Errorf("ContainerName = %q, want %q", got, want)
+	}
+}
+
+// TestMockRunner_ContainerName_Default verifies nil fn returns empty string.
+func TestMockRunner_ContainerName_Default(t *testing.T) {
 	m := &MockRunner{}
 	id := uuid.New()
-	existing := map[string]string{"/ws/repo": "/wt/branch"}
-	paths, branch, err := m.EnsureTaskWorktrees(id, existing, "feat/my-branch")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if branch != "feat/my-branch" {
-		t.Errorf("branch = %q, want %q", branch, "feat/my-branch")
-	}
-	if len(paths) != len(existing) {
-		t.Errorf("paths len = %d, want %d", len(paths), len(existing))
-	}
-	for k, v := range existing {
-		if paths[k] != v {
-			t.Errorf("paths[%q] = %q, want %q", k, paths[k], v)
-		}
+	if got := m.ContainerName(id); got != "" {
+		t.Errorf("ContainerName with nil fn = %q, want %q", got, "")
 	}
 }
 
@@ -100,6 +115,7 @@ func TestMockRunner_EnsureTaskWorktrees_PropagatesExisting(t *testing.T) {
 // safe zero values.
 func TestMockRunner_NoOpMethods(t *testing.T) {
 	m := &MockRunner{
+		Cmd:         "echo",
 		WtDir:       "/tmp/wt",
 		EnvFilePath: "/tmp/env",
 		CodexPath:   "/tmp/codex",
@@ -132,6 +148,18 @@ func TestMockRunner_NoOpMethods(t *testing.T) {
 		t.Errorf("ListContainers returned non-nil: %v", containers)
 	}
 
+	if got := m.ContainerCircuitAllow(); !got {
+		t.Errorf("ContainerCircuitAllow = false, want true")
+	}
+	if got := m.ContainerCircuitState(); got != "closed" {
+		t.Errorf("ContainerCircuitState = %q, want %q", got, "closed")
+	}
+	if got := m.ContainerCircuitFailures(); got != 0 {
+		t.Errorf("ContainerCircuitFailures = %d, want 0", got)
+	}
+
+	m.RecordContainerFailure()
+
 	if got := m.PendingGoroutines(); got != nil {
 		t.Errorf("PendingGoroutines = %v, want nil", got)
 	}
@@ -139,7 +167,7 @@ func TestMockRunner_NoOpMethods(t *testing.T) {
 	m.WaitBackground()
 	m.GenerateOversight(id)
 
-	manifest, mErr := m.GenerateBoardManifest(ctx, id)
+	manifest, mErr := m.GenerateBoardManifest(ctx, id, false)
 	if mErr != nil {
 		t.Errorf("GenerateBoardManifest returned unexpected error: %v", mErr)
 	}
@@ -161,6 +189,9 @@ func TestMockRunner_NoOpMethods(t *testing.T) {
 		t.Error("ShutdownCtx returned nil context")
 	}
 
+	if got := m.Command(); got != m.Cmd {
+		t.Errorf("Command = %q, want %q", got, m.Cmd)
+	}
 	if got := m.WorktreesDir(); got != m.WtDir {
 		t.Errorf("WorktreesDir = %q, want %q", got, m.WtDir)
 	}
@@ -168,7 +199,35 @@ func TestMockRunner_NoOpMethods(t *testing.T) {
 		t.Errorf("EnvFile = %q, want %q", got, m.EnvFilePath)
 	}
 
+	// Prompts returns a non-nil default manager so callers that chain
+	// .PromptsDir() don't panic in tests.
+	if got := m.Prompts(); got == nil {
+		t.Errorf("Prompts = nil, want non-nil default manager")
+	}
 	if got := m.WorkspaceManager(); got != nil {
 		t.Errorf("WorkspaceManager = %v, want nil", got)
+	}
+}
+
+// TestMockRunner_EnsureTaskWorktrees_PropagatesExisting verifies that
+// EnsureTaskWorktrees returns the provided existing map and branch as-is.
+func TestMockRunner_EnsureTaskWorktrees_PropagatesExisting(t *testing.T) {
+	m := &MockRunner{}
+	id := uuid.New()
+	existing := map[string]string{"/ws/repo": "/wt/branch"}
+	paths, branch, err := m.EnsureTaskWorktrees(id, existing, "feat/my-branch")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if branch != "feat/my-branch" {
+		t.Errorf("branch = %q, want %q", branch, "feat/my-branch")
+	}
+	if len(paths) != len(existing) {
+		t.Errorf("paths len = %d, want %d", len(paths), len(existing))
+	}
+	for k, v := range existing {
+		if paths[k] != v {
+			t.Errorf("paths[%q] = %q, want %q", k, paths[k], v)
+		}
 	}
 }

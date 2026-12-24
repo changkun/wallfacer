@@ -1,11 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -16,7 +13,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
@@ -83,14 +79,14 @@ type dispatchResponse struct {
 func doDispatch(t *testing.T, h *Handler, paths []string, run bool) (*httptest.ResponseRecorder, dispatchResponse) {
 	t.Helper()
 	body := map[string]any{"paths": paths, "run": run}
-	data, _ := json.Marshal(body, jsonopt.Write)
+	data, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPost, "/api/specs/dispatch", strings.NewReader(string(data)))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	h.DispatchSpecs(w, req)
 	var resp dispatchResponse
 	if w.Code == http.StatusCreated {
-		_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
+		_ = json.Unmarshal(w.Body.Bytes(), &resp)
 	}
 	return w, resp
 }
@@ -99,7 +95,7 @@ func doDispatch(t *testing.T, h *Handler, paths []string, run bool) (*httptest.R
 // point and returns the recorder. action is folded into the JSON body.
 func doSpecTransition(t *testing.T, h *Handler, body map[string]any) *httptest.ResponseRecorder {
 	t.Helper()
-	data, _ := json.Marshal(body, jsonopt.Write)
+	data, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPost, "/api/specs/transition", strings.NewReader(string(data)))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
@@ -122,7 +118,7 @@ func TestSpecTransition_DispatchDelegates(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusCreated, w.Body.String())
 	}
 	var resp dispatchResponse
-	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
+	_ = json.Unmarshal(w.Body.Bytes(), &resp)
 	if len(resp.Dispatched) != 1 || resp.Dispatched[0].TaskID == "" {
 		t.Fatalf("expected one dispatched task, got %+v", resp.Dispatched)
 	}
@@ -140,7 +136,7 @@ func TestSpecTransition_ArchiveUnarchiveDelegates(t *testing.T) {
 		t.Fatalf("archive status = %d, want 200; body: %s", w.Code, w.Body.String())
 	}
 	var arch specTransitionResponse
-	_ = json.Unmarshal(w.Body.Bytes(), &arch, jsonopt.Read)
+	_ = json.Unmarshal(w.Body.Bytes(), &arch)
 	if arch.Status != string(spec.StatusArchived) {
 		t.Errorf("archive status = %q, want %q", arch.Status, spec.StatusArchived)
 	}
@@ -205,10 +201,7 @@ func TestDispatchSpecs_SingleSpec(t *testing.T) {
 	}
 }
 
-// TestDispatchSpecs_DependentSpecsDispatchTogether dispatches a spec with the
-// spec it depends on in one request: both become tasks, and the dependent
-// spec keeps its depends_on in the spec tree.
-func TestDispatchSpecs_DependentSpecsDispatchTogether(t *testing.T) {
+func TestDispatchSpecs_BatchWithDependencies(t *testing.T) {
 	h, ws := newDispatchTestHandler(t)
 
 	specA := `---
@@ -256,20 +249,23 @@ Depends on A.
 		t.Fatalf("dispatched count = %d, want 2", len(resp.Dispatched))
 	}
 
-	tasks, err := h.store.ListTasks(context.Background(), false)
-	if err != nil {
-		t.Fatalf("ListTasks: %v", err)
+	// Find task B and verify it depends on task A.
+	taskAID := resp.Dispatched[0].TaskID
+	tasks, _ := h.store.ListTasks(context.Background(), false)
+	var taskB *struct {
+		DependsOn []string
 	}
-	if len(tasks) != 2 {
-		t.Fatalf("task count = %d, want 2", len(tasks))
+	for _, task := range tasks {
+		if task.ID.String() == resp.Dispatched[1].TaskID {
+			taskB = &struct{ DependsOn []string }{DependsOn: task.DependsOn}
+			break
+		}
 	}
-
-	b, err := spec.ParseFile(filepath.Join(ws, "specs/local/b.md"))
-	if err != nil {
-		t.Fatalf("parse spec B: %v", err)
+	if taskB == nil {
+		t.Fatal("task B not found")
 	}
-	if len(b.DependsOn) != 1 || b.DependsOn[0] != "specs/local/a.md" {
-		t.Errorf("spec B depends_on = %v, want [specs/local/a.md]", b.DependsOn)
+	if len(taskB.DependsOn) != 1 || taskB.DependsOn[0] != taskAID {
+		t.Errorf("task B depends_on = %v, want [%s]", taskB.DependsOn, taskAID)
 	}
 }
 
@@ -283,7 +279,7 @@ func TestDispatchSpecs_RejectsNonValidated(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusBadRequest, w.Body.String())
 	}
-	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
+	_ = json.Unmarshal(w.Body.Bytes(), &resp)
 	if len(resp.Errors) != 1 {
 		t.Fatalf("errors count = %d, want 1", len(resp.Errors))
 	}
@@ -316,7 +312,7 @@ dispatched_task_id: 550e8400-e29b-41d4-a716-446655440000
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusBadRequest, w.Body.String())
 	}
-	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
+	_ = json.Unmarshal(w.Body.Bytes(), &resp)
 	if len(resp.Errors) != 1 {
 		t.Fatalf("errors count = %d, want 1", len(resp.Errors))
 	}
@@ -387,7 +383,7 @@ func TestDispatchSpecs_FolderDispatch_RejectsUnvalidatedParent(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusBadRequest, w.Body.String())
 	}
-	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
+	_ = json.Unmarshal(w.Body.Bytes(), &resp)
 	if len(resp.Errors) != 1 || !strings.Contains(resp.Errors[0].Error, "validate it before folder dispatch") {
 		t.Fatalf("errors = %+v, want one mentioning validate-before-folder-dispatch", resp.Errors)
 	}
@@ -436,7 +432,7 @@ func TestDispatchSpecs_SpecNotFound(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusBadRequest, w.Body.String())
 	}
-	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
+	_ = json.Unmarshal(w.Body.Bytes(), &resp)
 	if len(resp.Errors) != 1 {
 		t.Fatalf("errors count = %d, want 1", len(resp.Errors))
 	}
@@ -480,13 +476,13 @@ type undispatchResponse struct {
 func doUndispatch(t *testing.T, h *Handler, paths []string) (*httptest.ResponseRecorder, undispatchResponse) {
 	t.Helper()
 	body := map[string]any{"paths": paths}
-	data, _ := json.Marshal(body, jsonopt.Write)
+	data, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPost, "/api/specs/undispatch", strings.NewReader(string(data)))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	h.UndispatchSpecs(w, req)
 	var resp undispatchResponse
-	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
+	_ = json.Unmarshal(w.Body.Bytes(), &resp)
 	return w, resp
 }
 
@@ -661,7 +657,7 @@ func TestDispatch_ArchivedSpecRejectedWithMessage(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusBadRequest, w.Body.String())
 	}
-	_ = json.Unmarshal(w.Body.Bytes(), &resp, jsonopt.Read)
+	_ = json.Unmarshal(w.Body.Bytes(), &resp)
 	if len(resp.Errors) != 1 {
 		t.Fatalf("errors count = %d, want 1", len(resp.Errors))
 	}
@@ -670,7 +666,7 @@ func TestDispatch_ArchivedSpecRejectedWithMessage(t *testing.T) {
 	}
 }
 
-func TestDispatch_SpecWithArchivedDependencyDispatches(t *testing.T) {
+func TestDispatch_ArchivedDependencyTreatedAsSatisfied(t *testing.T) {
 	h, ws := newDispatchTestHandler(t)
 
 	archivedDep := strings.Replace(testSpecValidated, "status: validated", "status: archived", 1)
@@ -691,7 +687,7 @@ dispatched_task_id: null
 
 # Spec With Archived Dep
 
-Depends on an archived spec, should still dispatch.
+Depends on an archived spec, should still dispatch without blocker edge.
 `
 	writeTestSpec(t, ws, "specs/local/live.md", specWithArchivedDep)
 
@@ -704,9 +700,13 @@ Depends on an archived spec, should still dispatch.
 		t.Fatalf("dispatched count = %d, want 1", len(resp.Dispatched))
 	}
 
+	// Verify no blocker edge was added for the archived dep.
 	tasks, _ := h.store.ListTasks(context.Background(), false)
 	if len(tasks) != 1 {
 		t.Fatalf("task count = %d, want 1", len(tasks))
+	}
+	if len(tasks[0].DependsOn) != 0 {
+		t.Errorf("archived dep should not contribute blocker edge, got DependsOn = %v", tasks[0].DependsOn)
 	}
 }
 
@@ -792,7 +792,7 @@ func TestDispatchSpecs_RunStatusWriteFailureSkipsRunner(t *testing.T) {
 	}
 
 	mock := &runner.MockRunner{}
-	h := NewHandler(s, mock, configDir, []string{ws})
+	h := NewHandler(s, mock, configDir, []string{ws}, nil)
 
 	writeTestSpec(t, ws, "specs/local/test.md", testSpecValidated)
 
@@ -836,7 +836,7 @@ func TestUndispatchSpecs_KeepsLinkageWhenCancelFails(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewStore: %v", err)
 	}
-	h := NewHandler(s, &runner.MockRunner{}, t.TempDir(), []string{ws})
+	h := NewHandler(s, &runner.MockRunner{}, t.TempDir(), []string{ws}, nil)
 
 	writeTestSpec(t, ws, "specs/local/cancel.md", testSpecValidated)
 	dw, dresp := doDispatch(t, h, []string{"specs/local/cancel.md"}, false)

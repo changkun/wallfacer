@@ -1,20 +1,18 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/httpjson"
 
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/auth"
 )
 
 // oversizedBody creates a JSON reader with a single field whose value is a
@@ -33,7 +31,7 @@ func assertBodyTooLarge(t *testing.T, w *httptest.ResponseRecorder) {
 	}
 
 	var resp map[string]string
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
 	if resp["error"] != "request body too large" {
@@ -92,7 +90,7 @@ func TestCSRFMiddleware(t *testing.T) {
 				return
 			}
 			var resp map[string]string
-			if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+			if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 				t.Fatalf("decode response: %v", err)
 			}
 			if resp["error"] != tc.wantErr {
@@ -134,8 +132,7 @@ func TestCSRFMiddlewareRemoteAccess(t *testing.T) {
 }
 
 // TestBearerAuthMiddleware validates bearer-token auth across public routes,
-// stream paths (query token or header), and standard Authorization header
-// paths.
+// SSE query-token paths, and standard Authorization header paths.
 func TestBearerAuthMiddleware(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -154,11 +151,8 @@ func TestBearerAuthMiddleware(t *testing.T) {
 		{name: "basic scheme with key", method: http.MethodGet, target: "/api/config", headers: map[string]string{"Authorization": "Basic secret"}, want: http.StatusUnauthorized, wantErr: "unauthorized"},
 		{name: "sse wrong query token", method: http.MethodGet, target: "/api/tasks/stream?token=secre", want: http.StatusUnauthorized, wantErr: "unauthorized"},
 		{name: "sse query token", method: http.MethodGet, target: "/api/tasks/stream?token=secret", want: http.StatusNoContent},
-		{name: "sse header only", method: http.MethodGet, target: "/api/tasks/stream", headers: map[string]string{"Authorization": "Bearer secret"}, want: http.StatusNoContent},
+		{name: "sse wrong header only", method: http.MethodGet, target: "/api/tasks/stream", headers: map[string]string{"Authorization": "Bearer secret"}, want: http.StatusUnauthorized, wantErr: "unauthorized"},
 		{name: "logs sse query token", method: http.MethodGet, target: "/api/tasks/123/logs?token=secret", want: http.StatusNoContent},
-		{name: "logs bearer header", method: http.MethodGet, target: "/api/tasks/123/logs", headers: map[string]string{"Authorization": "Bearer secret"}, want: http.StatusNoContent},
-		{name: "logs no key", method: http.MethodGet, target: "/api/tasks/123/logs", want: http.StatusUnauthorized, wantErr: "unauthorized"},
-		{name: "query token off stream path", method: http.MethodGet, target: "/api/config?token=secret", want: http.StatusUnauthorized, wantErr: "unauthorized"},
 	}
 
 	mw := BearerAuthMiddleware("secret")
@@ -181,7 +175,7 @@ func TestBearerAuthMiddleware(t *testing.T) {
 				return
 			}
 			var resp map[string]string
-			if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
+			if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
 				t.Fatalf("decode response: %v", err)
 			}
 			if resp["error"] != tc.wantErr {
@@ -197,7 +191,8 @@ func TestBearerAuthMiddleware_PublicUIShell(t *testing.T) {
 	}))
 	public := []string{
 		"/", "/assets/app-123.js", "/assets/app-123.css", "/fonts/ui.woff2", "/static/overview.png", "/favicon.ico",
-		"/plan", "/settings",
+		"/install", "/dashboard", "/agent-graph", "/agents", "/workflows", "/flows", "/routines", "/analytics",
+		"/chat", "/plan", "/whiteboard", "/artifacts", "/mission", "/map", "/settings", "/docs", "/docs/guide/start",
 	}
 	for _, target := range public {
 		for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodPost} {
@@ -214,8 +209,7 @@ func TestBearerAuthMiddleware_PublicUIShell(t *testing.T) {
 			})
 		}
 	}
-	// API data and paths that are no client-side route need the key.
-	for _, target := range []string{"/api/config", "/api/tasks", "/docs", "/docs/guide/start", "/assets/../api/config", "/static/../api/config", "/nowhere"} {
+	for _, target := range []string{"/api/config", "/api/tasks", "/api/docs/guide", "/artifact/private.html", "/internal/sandbox-proxy/llm/anthropic/v1/messages", "/assets/../api/config", "/static/../artifact/private.html"} {
 		t.Run("protected"+target, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 			next.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
@@ -223,6 +217,83 @@ func TestBearerAuthMiddleware_PublicUIShell(t *testing.T) {
 				t.Fatalf("status = %d, want 401", rec.Code)
 			}
 		})
+	}
+}
+
+// TestBearerAuthMiddleware_SignInRoutes covers the redirect sign-in behind the
+// server key. A browser cannot put the key on a navigation, so GET /login and
+// GET /callback pass for a peer on this machine, the peer the index page hands
+// the key to anyway. A peer on another host stays behind the key: a sign-in it
+// completed would carry its own session past the key check. /logout and
+// /logout/notify clear the machine's stored token as well as the caller's
+// cookie, so they keep the key for every peer.
+func TestBearerAuthMiddleware_SignInRoutes(t *testing.T) {
+	const (
+		loopback = "127.0.0.1:52100"
+		remote   = "192.168.1.20:52100"
+	)
+	next := BearerAuthMiddleware("generated-local-key")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	tests := []struct {
+		name   string
+		method string
+		target string
+		peer   string
+		want   int
+	}{
+		{"login from this machine", http.MethodGet, "/login", loopback, http.StatusNoContent},
+		{"login with an org from this machine", http.MethodGet, "/login?org_id=org-b", loopback, http.StatusNoContent},
+		{"callback from this machine", http.MethodGet, "/callback?code=c&state=s", loopback, http.StatusNoContent},
+		{"login from this machine over IPv6", http.MethodGet, "/login", "[::1]:52100", http.StatusNoContent},
+		{"login from another host", http.MethodGet, "/login", remote, http.StatusUnauthorized},
+		{"callback from another host", http.MethodGet, "/callback?code=c&state=s", remote, http.StatusUnauthorized},
+		{"login by POST", http.MethodPost, "/login", loopback, http.StatusUnauthorized},
+		{"login by HEAD", http.MethodHead, "/login", loopback, http.StatusUnauthorized},
+		{"callback by POST", http.MethodPost, "/callback", loopback, http.StatusUnauthorized},
+		{"path under login", http.MethodGet, "/login/x", loopback, http.StatusUnauthorized},
+		{"unclean path to login", http.MethodGet, "/api/../login", loopback, http.StatusUnauthorized},
+		{"logout from this machine", http.MethodGet, "/logout", loopback, http.StatusUnauthorized},
+		{"logout notify from this machine", http.MethodGet, "/logout/notify", loopback, http.StatusUnauthorized},
+		{"api from this machine", http.MethodGet, "/api/config", loopback, http.StatusUnauthorized},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(tc.method, tc.target, nil)
+			req.RemoteAddr = tc.peer
+			rec := httptest.NewRecorder()
+			next.ServeHTTP(rec, req)
+			if rec.Code != tc.want {
+				t.Fatalf("%s %s from %s: status = %d, want %d", tc.method, tc.target, tc.peer, rec.Code, tc.want)
+			}
+		})
+	}
+}
+
+// TestBearerAuthMiddleware_ClaimsBypass confirms that a request whose
+// context already carries a validated principal (populated upstream by
+// auth.OptionalAuth in cloud mode) skips the static-key check. Keeps
+// cookie-only and JWT-bearer clients working in a deployment that also
+// sets WALLFACER_SERVER_API_KEY for scripts.
+func TestBearerAuthMiddleware_ClaimsBypass(t *testing.T) {
+	var served bool
+	mw := BearerAuthMiddleware("secret")
+	next := mw(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		served = true
+		w.WriteHeader(http.StatusNoContent)
+	}))
+
+	// No Authorization header, but claims are already in context — should pass.
+	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
+	req = req.WithContext(auth.WithIdentity(req.Context(), &authkit.Identity{Sub: "user-xyz"}))
+	w := httptest.NewRecorder()
+	next.ServeHTTP(w, req)
+
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want 204 (claims bypass)", w.Code)
+	}
+	if !served {
+		t.Fatal("next handler not invoked")
 	}
 }
 

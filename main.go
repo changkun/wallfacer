@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 // Package main is the entry point for the wallfacer CLI.
 package main
 
@@ -14,6 +11,9 @@ import (
 
 //go:embed all:frontend/dist
 var vueDist embed.FS // vueDist holds the Vue SPA dist served by the web server.
+
+//go:embed docs
+var docsFiles embed.FS // docsFiles holds the user-facing documentation served at /docs.
 
 func main() {
 	configDir := cli.ConfigDir()
@@ -36,11 +36,15 @@ func main() {
 	case "doctor", "env":
 		cli.RunDoctor(configDir, args)
 	case "run":
-		cli.RunServer(configDir, args, vueDist)
+		cli.RunServer(configDir, args, vueDist, docsFiles)
 	case "status":
 		cli.RunStatus(configDir, args)
 	case "spec":
 		cli.RunSpec(configDir, args)
+	case "auth":
+		cli.RunAuth(configDir, args)
+	case "web":
+		cli.RunWeb(args, vueDist)
 	case "-help", "--help", "-h":
 		cli.PrintUsage()
 	default:

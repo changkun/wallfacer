@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
@@ -49,7 +46,7 @@ const explorerFilePollInterval = 3 * time.Second
 type explorerEntry struct {
 	Name     string    `json:"name"`
 	Type     string    `json:"type"`
-	Size     int64     `json:"size,omitzero"`
+	Size     int64     `json:"size,omitempty"`
 	Modified time.Time `json:"modified"`
 }
 
@@ -193,10 +190,13 @@ func (h *Handler) ExplorerStream(w http.ResponseWriter, r *http.Request) {
 	expandedRaw := r.URL.Query().Get("paths")
 
 	// targets returns the dirs to fingerprint this tick: the visible workspace
-	// roots plus the client's validated expanded dirs, re-validated every tick.
+	// roots plus the client's validated expanded dirs. visibleWorkspaces (not
+	// currentWorkspaces) and per-tick re-validation ensure a session that cannot
+	// see the active org-scoped group never receives refresh events naming those
+	// paths, matching GitStatusStream and the other explorer handlers' gate.
 	targets := func() []string {
-		dirs := h.currentWorkspaces()
-		return append(dirs, h.validatedExpandedDirs(expandedRaw)...)
+		dirs := h.visibleWorkspaces(r.Context())
+		return append(dirs, h.validatedExpandedDirs(r.Context(), expandedRaw)...)
 	}
 
 	prevFingerprints := make(map[string]string)
@@ -253,11 +253,11 @@ const maxExpandedDirs = 256
 // currently-visible workspace, de-duplicated and capped at maxExpandedDirs.
 // Paths that escape every visible workspace (or no longer exist) are dropped;
 // their parent root or expanded ancestor still catches structural changes.
-func (h *Handler) validatedExpandedDirs(raw string) []string {
+func (h *Handler) validatedExpandedDirs(ctx context.Context, raw string) []string {
 	if raw == "" {
 		return nil
 	}
-	workspaces := h.currentWorkspaces()
+	workspaces := h.visibleWorkspaces(ctx)
 	seen := make(map[string]bool)
 	var out []string
 	for p := range strings.SplitSeq(raw, ",") {
@@ -374,7 +374,7 @@ func (h *Handler) ExplorerReadFile(w http.ResponseWriter, r *http.Request) {
 	// Read first 8192 bytes to detect binary content.
 	head := make([]byte, 8192)
 	n, err := f.Read(head)
-	if err != nil && !errors.Is(err, io.EOF) {
+	if err != nil && err != io.EOF {
 		http.Error(w, "failed to read file", http.StatusInternalServerError)
 		return
 	}
@@ -603,7 +603,7 @@ func (h *Handler) ExplorerWriteFile(w http.ResponseWriter, r *http.Request) {
 	// mirroring the planning-round path. Runs before the response so the commit
 	// reflects exactly this save; failures never fail the save (the file is
 	// already on disk).
-	h.commitExplorerWrite(context.WithoutCancel(r.Context()), req.Workspace, resolved)
+	h.commitExplorerWrite(req.Workspace, resolved)
 
 	httpjson.Write(w, http.StatusOK, map[string]any{
 		"status": "ok",

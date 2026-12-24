@@ -1,16 +1,11 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package runner
 
 import (
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"strings"
 
 	"latere.ai/x/pkg/ndjson"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // parseOutput tries to parse raw as a single JSON object first; if that fails
@@ -22,7 +17,7 @@ import (
 // stop_reason set and fall back to the last valid JSON if none does.
 func parseOutput(raw string) (*agentOutput, error) {
 	var output agentOutput
-	if err := json.Unmarshal([]byte(raw), &output, jsonopt.Read); err == nil {
+	if err := json.Unmarshal([]byte(raw), &output); err == nil {
 		normalizeConversationID(&output, raw)
 		return &output, nil
 	}
@@ -68,7 +63,7 @@ func extractSessionID(raw []byte) string {
 			SessionID string `json:"session_id"`
 			ThreadID  string `json:"thread_id"`
 		}
-		if json.Unmarshal([]byte(line), &obj, jsonopt.Read) == nil {
+		if json.Unmarshal([]byte(line), &obj) == nil {
 			if obj.SessionID != "" {
 				return obj.SessionID
 			}

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createApp, nextTick, ref } from 'vue';
 import { createRouter, createMemoryHistory } from 'vue-router';
 import { createPinia } from 'pinia';
+import { LATERE_PRODUCTS } from 'latere-ui';
 
 // These tests cover rail rendering. WorkspaceChip's live subscription is
 // exercised separately; happy-dom has no EventSource implementation.
@@ -13,10 +14,11 @@ vi.mock('../src/composables/useSse', () => ({
 import AppRail from '../src/components/AppRail.vue';
 import { NAV_GROUPS } from '../src/lib/nav';
 
-// The rail is wallfacer's own chrome (specs/.archive/shared/console-redesign/shell.md).
-// These guard its contract: every destination renders as a row, the fold
-// hides the words and keeps the icons, and the Board row carries the live
-// count the status bar used to show.
+// The rail is wallfacer's own chrome (specs/shared/console-redesign/shell.md).
+// These guard what moved when it replaced latere-ui's ConsoleSidebar: every
+// destination still renders as a row, the fold hides the words and keeps the
+// icons, the product switcher still sits in the head, and the Board row
+// carries the live count the status bar used to show.
 async function mountRail(collapsed: boolean, path = '/') {
   const router = createRouter({
     history: createMemoryHistory(),
@@ -56,14 +58,22 @@ describe('AppRail', () => {
     const board = host.querySelector('[data-nav="board"]')!;
     expect(board.classList.contains('active')).toBe(true);
     expect(board.getAttribute('aria-current')).toBe('page');
-    expect(host.querySelector('.nav-label')!.textContent).toBe('Plan');
+    expect(host.querySelector('.nav-label')!.textContent).toBe('Chat');
     app.unmount(); host.remove();
   });
 
-  it('folds to icons: the rail carries the fold class', async () => {
+  it('folds to icons: the rail carries the fold class and no product switcher', async () => {
     const { host, app } = await mountRail(true);
     expect(host.querySelector('.app-rail')!.classList.contains('app-rail--fold')).toBe(true);
+    expect(host.querySelector('.lu-ps')).toBeNull();
     expect(host.querySelectorAll('.nav-ico').length).toBeGreaterThan(0);
+    app.unmount(); host.remove();
+  });
+
+  it('renders the shared ProductSwitcher in the open head with a registered slug', async () => {
+    const { host, app } = await mountRail(false);
+    expect(host.querySelector('.lu-ps')).toBeTruthy();
+    expect(LATERE_PRODUCTS.map((p) => p.slug)).toContain('wallfacer');
     app.unmount(); host.remove();
   });
 

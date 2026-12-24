@@ -1,14 +1,10 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 //go:build !windows
 
 package executor
 
 import (
 	"context"
-	"encoding/json/v2"
-	"errors"
+	"encoding/json"
 	"io"
 	"os"
 	"os/exec"
@@ -18,8 +14,6 @@ import (
 	"syscall"
 	"testing"
 	"time"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // buildFakeAgent compiles testdata/fakeagent into a temp binary named `name`
@@ -113,7 +107,7 @@ func launchAndDrain(t *testing.T, b *HostBackend, spec ContainerSpec) map[string
 	// First NDJSON line is the init record.
 	line, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
 	var got map[string]any
-	if err := json.Unmarshal([]byte(line), &got, jsonopt.Read); err != nil {
+	if err := json.Unmarshal([]byte(line), &got); err != nil {
 		t.Fatalf("decode init line: %v\nline: %s\nfull: %s", err, line, out)
 	}
 	return got
@@ -242,31 +236,22 @@ func TestHostBackend_Launch_WorkDirIsUsed(t *testing.T) {
 	}
 }
 
-// TestHostBackend_Launch_NoWorkDirRunsInScratchDir verifies that a launch with
-// no working directory runs in a fresh empty directory, not the server's own,
-// and that the directory is gone once the process is reaped.
-func TestHostBackend_Launch_NoWorkDirRunsInScratchDir(t *testing.T) {
+func TestHostBackend_Launch_RejectsContainerPath(t *testing.T) {
 	bin := buildFakeAgent(t, "fakeagent")
 	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, CodexBinary: bin})
 
-	tmp := t.TempDir()
-	for _, k := range []string{"TMPDIR", "TMP", "TEMP"} {
-		t.Setenv(k, tmp)
-	}
 	spec := ContainerSpec{
-		Name: "wallfacer-test-scratch",
-		Env:  map[string]string{"WALLFACER_AGENT": "claude"},
-		Cmd:  []string{"-p", "hi"},
+		Name:    "wallfacer-test-reject",
+		Env:     map[string]string{"WALLFACER_AGENT": "claude"},
+		Cmd:     []string{"-p", "hi"},
+		WorkDir: "/workspace/myrepo",
 	}
-	got := launchAndDrain(t, b, spec)
-	cwd, _ := got["cwd"].(string)
-	resolvedCwd, _ := filepath.EvalSymlinks(filepath.Dir(cwd))
-	resolvedTmp, _ := filepath.EvalSymlinks(tmp)
-	if resolvedCwd != resolvedTmp || !strings.HasPrefix(filepath.Base(cwd), "wallfacer-agent-") {
-		t.Errorf("cwd = %q, want a wallfacer-agent-* directory under %q", cwd, tmp)
+	_, err := b.Launch(context.Background(), spec)
+	if err == nil {
+		t.Fatal("expected error for container path WorkDir")
 	}
-	if _, err := os.Stat(cwd); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("scratch directory %q still exists after the process was reaped: %v", cwd, err)
+	if !strings.Contains(err.Error(), "container path") {
+		t.Errorf("error should mention container path; got: %v", err)
 	}
 }
 
@@ -495,50 +480,6 @@ func TestBuildChildEnv_ParsesEnvFile(t *testing.T) {
 		if got[k] != v {
 			t.Errorf("%s = %q; want %q", k, got[k], v)
 		}
-	}
-}
-
-// TestBuildChildEnv_LeavesOutServerSettings verifies that an agent inherits
-// no WALLFACER_* setting from the server's environment or the env file, the
-// server API key among them, while provider credentials and the variables the
-// runner passes through spec.Env reach it.
-func TestBuildChildEnv_LeavesOutServerSettings(t *testing.T) {
-	t.Setenv("WALLFACER_SERVER_API_KEY", "from-process")
-	t.Setenv("WALLFACER_PLAIN_SETTING", "from-process")
-	path := filepath.Join(t.TempDir(), ".env")
-	content := "" +
-		"WALLFACER_SERVER_API_KEY=from-file\n" +
-		"WALLFACER_HOST_CLAUDE_BINARY=/opt/claude\n" +
-		"ANTHROPIC_API_KEY=sk-test\n"
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	b := &HostBackend{}
-	env, err := b.buildChildEnv(ContainerSpec{
-		EnvFile: path,
-		Env:     map[string]string{"WALLFACER_AGENT": "claude"},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := map[string]string{}
-	for _, kv := range env {
-		if k, v, ok := strings.Cut(kv, "="); ok {
-			got[k] = v
-		}
-	}
-
-	for _, k := range []string{"WALLFACER_SERVER_API_KEY", "WALLFACER_PLAIN_SETTING", "WALLFACER_HOST_CLAUDE_BINARY"} {
-		if v, ok := got[k]; ok {
-			t.Errorf("%s = %q reached the agent; want it left out", k, v)
-		}
-	}
-	if got["ANTHROPIC_API_KEY"] != "sk-test" {
-		t.Errorf("ANTHROPIC_API_KEY = %q; want the env file's value", got["ANTHROPIC_API_KEY"])
-	}
-	if got["WALLFACER_AGENT"] != "claude" {
-		t.Errorf("WALLFACER_AGENT = %q; want the spec's value", got["WALLFACER_AGENT"])
 	}
 }
 

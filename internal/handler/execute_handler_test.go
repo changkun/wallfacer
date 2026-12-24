@@ -1,11 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -19,7 +16,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -117,7 +113,7 @@ func TestSubmitFeedback_Success(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]string
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&resp)
 
 	if resp["status"] != "resumed" {
 		t.Errorf("expected status=resumed, got %q", resp["status"])
@@ -148,11 +144,11 @@ func TestSubmitFeedback_Success(t *testing.T) {
 
 // --- CompleteTask ---
 
-// TestCompleteTask_AcquiresTransitionMu verifies CompleteTask serializes its
-// waiting→ transition under transitionMu, so two Mark as Done requests cannot
-// race into a double commit. While transitionMu is held elsewhere, CompleteTask
-// must block before touching the task rather than completing the transition.
-func TestCompleteTask_AcquiresTransitionMu(t *testing.T) {
+// TestCompleteTask_AcquiresPromoteMu verifies CompleteTask serializes its
+// waiting→ transition under promoteMu, so it cannot race tryAutoSubmit into a
+// double commit. While promoteMu is held elsewhere, CompleteTask must block
+// before touching the task rather than completing the transition.
+func TestCompleteTask_AcquiresPromoteMu(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -160,7 +156,7 @@ func TestCompleteTask_AcquiresTransitionMu(t *testing.T) {
 	// No session → CompleteTask takes the direct waiting→done branch (no
 	// background goroutine), keeping the post-release assertion race-free.
 
-	transitionMu.Lock()
+	promoteMu.Lock()
 
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/done", nil)
 	w := httptest.NewRecorder()
@@ -172,18 +168,18 @@ func TestCompleteTask_AcquiresTransitionMu(t *testing.T) {
 
 	select {
 	case <-done:
-		transitionMu.Unlock()
-		t.Fatal("CompleteTask completed while transitionMu was held; it does not serialize the waiting transition")
+		promoteMu.Unlock()
+		t.Fatal("CompleteTask completed while promoteMu was held; it does not serialize the waiting transition")
 	case <-time.After(250 * time.Millisecond):
-		// Expected: blocked on transitionMu.Lock().
+		// Expected: blocked on promoteMu.Lock().
 	}
 
 	if cur, _ := h.store.GetTask(ctx, task.ID); cur.Status != store.TaskStatusWaiting {
-		transitionMu.Unlock()
-		t.Fatalf("task should still be waiting while transitionMu held, got %s", cur.Status)
+		promoteMu.Unlock()
+		t.Fatalf("task should still be waiting while promoteMu held, got %s", cur.Status)
 	}
 
-	transitionMu.Unlock()
+	promoteMu.Unlock()
 	<-done
 
 	if w.Code != http.StatusOK {
@@ -191,6 +187,47 @@ func TestCompleteTask_AcquiresTransitionMu(t *testing.T) {
 	}
 	if cur, _ := h.store.GetTask(ctx, task.ID); cur.Status != store.TaskStatusDone {
 		t.Fatalf("expected done after lock release, got %s", cur.Status)
+	}
+}
+
+// TestTestTask_AcquiresPromoteMu verifies TestTask serializes its waiting→
+// in_progress transition under promoteMu, so a concurrent tryAutoSubmit cannot
+// move the task to committing between TestTask's status check and its
+// UpdateTaskTestRun/UpdateTaskStatus writes.
+func TestTestTask_AcquiresPromoteMu(t *testing.T) {
+	h := newTestHandler(t)
+	ctx := context.Background()
+	id := createWaitingTask(t, h, "implement something")
+
+	promoteMu.Lock()
+
+	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+id.String()+"/test", strings.NewReader(`{}`))
+	w := httptest.NewRecorder()
+	done := make(chan struct{})
+	go func() {
+		h.TestTask(w, req, id)
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		promoteMu.Unlock()
+		t.Fatal("TestTask completed while promoteMu was held; it does not serialize the waiting transition")
+	case <-time.After(250 * time.Millisecond):
+		// Expected: blocked on promoteMu.Lock() before any write.
+	}
+
+	// Blocked before any write: the test-run flag must not be set yet.
+	if cur, _ := h.store.GetTask(ctx, id); cur.Status != store.TaskStatusWaiting || cur.IsTestRun {
+		promoteMu.Unlock()
+		t.Fatalf("task should be untouched while promoteMu held: status=%s isTestRun=%v", cur.Status, cur.IsTestRun)
+	}
+
+	promoteMu.Unlock()
+	<-done
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 after lock release, got %d: %s", w.Code, w.Body.String())
 	}
 }
 
@@ -415,6 +452,76 @@ func TestWaitingToDone_CompleteTaskCommits(t *testing.T) {
 	}
 }
 
+// TestCompleteTask_CommitMessageFailureReturnsToWaiting verifies that when
+// commit message generation fails, the task returns to waiting for review and no
+// placeholder commit is merged (rather than silently completing with a
+// fabricated message). A user-triggered completion leaves automation unchanged.
+func TestCompleteTask_CommitMessageFailureReturnsToWaiting(t *testing.T) {
+	h := newTestHandler(t)
+	if hb, ok := h.runner.(*runner.Runner).SandboxBackend().(*executor.HostBackend); ok {
+		hb.SetBinaryForTest(harness.Claude, "/usr/bin/false")
+		hb.SetBinaryForTest(harness.Codex, "/usr/bin/false")
+	}
+	h.SetAutoimplement(true)
+	h.SetAutotest(true)
+	h.SetAutosubmit(true)
+	t.Cleanup(func() { waitForBackground(2000) })
+	ctx := context.Background()
+
+	repo := setupRepo(t)
+	wt := filepath.Join(t.TempDir(), "wt-commit-fail")
+	gitRun(t, repo, "worktree", "add", "-b", "task-commit-fail", wt, "HEAD")
+	if err := os.WriteFile(filepath.Join(wt, "feature.txt"), []byte("new work\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
+	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
+
+	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-commit-fail")
+
+	setTaskSessionID(t, h, task.ID, "sess-fail")
+
+	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/done", nil)
+	w := httptest.NewRecorder()
+	h.CompleteTask(w, req, task.ID)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// Wait for the commit pipeline to run and the recovery to return the task
+	// to waiting, signaled by the "returned to waiting" system event.
+	returned := false
+	for range 100 {
+		events, _ := h.store.GetEvents(ctx, task.ID)
+		for _, e := range events {
+			var data map[string]string
+			if err := json.Unmarshal(e.Data, &data); err == nil && strings.Contains(data["result"], "returned to waiting") {
+				returned = true
+			}
+		}
+		if returned {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if !returned {
+		t.Fatal("expected a 'returned to waiting' event after commit message generation failed")
+	}
+
+	updated, _ := h.store.GetTask(ctx, task.ID)
+	if updated == nil || updated.Status != store.TaskStatusWaiting {
+		t.Fatalf("expected task to return to waiting, got %v", updated.Status)
+	}
+	if got := gitRun(t, repo, "rev-list", "--count", "HEAD"); got != "1" {
+		t.Fatalf("expected no placeholder commit to land, got %s commits", got)
+	}
+	// User-triggered completion (TriggerUser) does not pause automation.
+	if !h.AutoimplementEnabled() || !h.AutotestEnabled() || !h.AutosubmitEnabled() {
+		t.Fatal("expected automation toggles to remain unchanged on the user-triggered path")
+	}
+}
+
 // --- CancelTask ---
 
 func TestCancelTask_NotFound(t *testing.T) {
@@ -505,7 +612,7 @@ func TestCancelTask_InsertsCancelledEvent(t *testing.T) {
 	for _, ev := range events {
 		if ev.EventType == store.EventTypeStateChange {
 			var data map[string]string
-			if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err == nil {
+			if err := json.Unmarshal(ev.Data, &data); err == nil {
 				if data["to"] == string(store.TaskStatusCancelled) {
 					found = true
 					break
@@ -603,7 +710,7 @@ func TestResumeTask_Success(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]string
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&resp)
 
 	if resp["status"] != "resumed" {
 		t.Errorf("expected status=resumed, got %q", resp["status"])
@@ -677,7 +784,7 @@ func TestResumeTask_SucceedsAtFullCapacity(t *testing.T) {
 		t.Fatalf("expected 200 (resume should bypass capacity), got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]string
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&resp)
 
 	if resp["status"] != "resumed" {
 		t.Errorf("expected status=resumed, got %q", resp["status"])
@@ -713,7 +820,7 @@ func TestSubmitFeedback_SucceedsAtFullCapacity(t *testing.T) {
 		t.Fatalf("expected 200 (feedback should bypass capacity), got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]string
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&resp)
 
 	if resp["status"] != "resumed" {
 		t.Errorf("expected status=resumed, got %q", resp["status"])
@@ -732,7 +839,7 @@ func TestArchiveAllDone_NoTasks(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&resp)
 
 	if archived, ok := resp["archived"].(float64); !ok || archived != 0 {
 		t.Errorf("expected archived=0, got %v", resp["archived"])
@@ -759,7 +866,7 @@ func TestArchiveAllDone_ArchivesDoneTasks(t *testing.T) {
 		t.Fatalf("expected 200, got %d", w.Code)
 	}
 	var resp map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&resp)
 
 	if archived, ok := resp["archived"].(float64); !ok || archived != 2 {
 		t.Errorf("expected archived=2, got %v", resp["archived"])
@@ -783,7 +890,7 @@ func TestArchiveAllDone_ArchivesCancelledTasks(t *testing.T) {
 	h.ArchiveAllDone(w, req)
 
 	var resp map[string]any
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&resp)
 
 	if archived, ok := resp["archived"].(float64); !ok || archived != 1 {
 		t.Errorf("expected archived=1, got %v", resp["archived"])
@@ -897,7 +1004,7 @@ func TestUnarchiveTask_InsertsEvent(t *testing.T) {
 	for _, ev := range events {
 		if ev.EventType == store.EventTypeStateChange {
 			var data map[string]string
-			if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err == nil {
+			if err := json.Unmarshal(ev.Data, &data); err == nil {
 				if data["to"] == "unarchived" {
 					found = true
 					break
@@ -989,7 +1096,7 @@ func TestSyncTask_WaitingWithWorktrees(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]string
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&resp)
 
 	if resp["status"] != "syncing" {
 		t.Errorf("expected status=syncing, got %q", resp["status"])
@@ -1013,7 +1120,7 @@ func TestSyncTask_FailedWithWorktrees(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]string
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&resp)
 
 	if resp["status"] != "syncing" {
 		t.Errorf("expected status=syncing, got %q", resp["status"])
@@ -1050,7 +1157,7 @@ func TestSyncTask_SucceedsAtFullCapacity(t *testing.T) {
 		t.Fatalf("expected 200 (sync should bypass capacity), got %d: %s", w.Code, w.Body.String())
 	}
 	var resp map[string]string
-	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
+	_ = json.NewDecoder(w.Body).Decode(&resp)
 
 	if resp["status"] != "syncing" {
 		t.Errorf("expected status=syncing, got %q", resp["status"])
@@ -1094,65 +1201,279 @@ func TestRunCommitTransition_SuccessWithMock(t *testing.T) {
 	}
 }
 
-// TestCompleteTask_CommitMessageFailureReturnsToWaiting verifies that when
-// commit message generation fails, the task returns to waiting for review and no
-// placeholder commit is merged (rather than silently completing with a
-// fabricated message).
-func TestCompleteTask_CommitMessageFailureReturnsToWaiting(t *testing.T) {
-	h := newTestHandler(t)
-	if hb, ok := h.runner.(*runner.Runner).SandboxBackend().(*executor.HostBackend); ok {
-		hb.SetBinaryForTest(harness.Claude, "/usr/bin/false")
-		hb.SetBinaryForTest(harness.Codex, "/usr/bin/false")
+// --- Routine cascade cancel ---
+
+// makeRoutineWithChildren creates a routine card plus three spawned-by children
+// in backlog/waiting/failed states, and one sibling task with no spawn tag.
+// Returns the routine id and the map of child ids keyed by status.
+func makeRoutineWithChildren(t *testing.T, h *Handler) (uuid.UUID, map[store.TaskStatus]uuid.UUID, uuid.UUID) {
+	t.Helper()
+	ctx := context.Background()
+	routineTask, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+		Prompt:                 "hourly scan",
+		Timeout:                30,
+		Kind:                   store.TaskKindRoutine,
+		RoutineIntervalSeconds: 3600,
+		RoutineEnabled:         true,
+	})
+	if err != nil {
+		t.Fatalf("create routine: %v", err)
 	}
-	t.Cleanup(func() { waitForBackground(2000) })
+	tag := "spawned-by:" + routineTask.ID.String()
+
+	mk := func(status store.TaskStatus) uuid.UUID {
+		child, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+			Prompt:  "spawned",
+			Timeout: 30,
+			Tags:    []string{tag},
+		})
+		if err != nil {
+			t.Fatalf("create child: %v", err)
+		}
+		if err := h.store.ForceUpdateTaskStatus(ctx, child.ID, status); err != nil {
+			t.Fatalf("force status: %v", err)
+		}
+		return child.ID
+	}
+
+	children := map[store.TaskStatus]uuid.UUID{
+		store.TaskStatusBacklog: mk(store.TaskStatusBacklog),
+		store.TaskStatusWaiting: mk(store.TaskStatusWaiting),
+		store.TaskStatusFailed:  mk(store.TaskStatusFailed),
+	}
+
+	// Sibling with no spawn tag — cascade must not touch it.
+	sibling, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "unrelated", Timeout: 30})
+	if err != nil {
+		t.Fatalf("create sibling: %v", err)
+	}
+	if err := h.store.ForceUpdateTaskStatus(ctx, sibling.ID, store.TaskStatusBacklog); err != nil {
+		t.Fatalf("force sibling status: %v", err)
+	}
+	return routineTask.ID, children, sibling.ID
+}
+
+func TestCancelTask_CascadesToLiveRoutineChildren(t *testing.T) {
+	h := newTestHandler(t)
+	ctx := context.Background()
+	routineID, children, siblingID := makeRoutineWithChildren(t, h)
+
+	w := patchTaskAction(t, h, routineID, `{"status":"cancelled"}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("cancel routine: expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// Backlog + waiting children must be cancelled.
+	for _, status := range []store.TaskStatus{store.TaskStatusBacklog, store.TaskStatusWaiting} {
+		got, _ := h.store.GetTask(ctx, children[status])
+		if got == nil || got.Status != store.TaskStatusCancelled {
+			t.Errorf("child in %q: expected cancelled, got %q", status, got.Status)
+		}
+	}
+	// Failed child must remain failed (user's chosen policy — terminal
+	// states are left for review).
+	got, _ := h.store.GetTask(ctx, children[store.TaskStatusFailed])
+	if got == nil || got.Status != store.TaskStatusFailed {
+		t.Errorf("failed child: expected unchanged, got %q", got.Status)
+	}
+	// Untagged sibling must not be touched.
+	sib, _ := h.store.GetTask(ctx, siblingID)
+	if sib == nil || sib.Status != store.TaskStatusBacklog {
+		t.Errorf("sibling: expected untouched backlog, got %q", sib.Status)
+	}
+}
+
+// TestCancelTask_DisablesRoutineCard is the regression test for the reported
+// bug: a routine card that the user cancelled kept RoutineEnabled=true, so it
+// lingered in the routines list flagged enabled (looking like it was still
+// firing) and would silently resume spawning if its status were ever moved
+// back to an active lane. Cancelling must clear the enabled flag.
+func TestCancelTask_DisablesRoutineCard(t *testing.T) {
+	h := newTestHandler(t)
+	ctx := context.Background()
+	routineID, _, _ := makeRoutineWithChildren(t, h)
+
+	if before, _ := h.store.GetTask(ctx, routineID); before == nil || !before.RoutineEnabled {
+		t.Fatalf("precondition: routine should start enabled")
+	}
+
+	w := patchTaskAction(t, h, routineID, `{"status":"cancelled"}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("cancel routine: expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+
+	got, _ := h.store.GetTask(ctx, routineID)
+	if got == nil {
+		t.Fatalf("routine not found after cancel")
+	}
+	if got.Status != store.TaskStatusCancelled {
+		t.Errorf("routine status = %q, want cancelled", got.Status)
+	}
+	if got.RoutineEnabled {
+		t.Error("expected RoutineEnabled cleared after cancel; routine still flagged enabled")
+	}
+}
+
+// TestPatchRoutineStatus_RejectsNonCancel guards the cancel-interception
+// ordering in UpdateTask: status=cancelled must reach the cancel cascade
+// (above), while any other status change on a routine card stays blocked by
+// the routine guard with 422. A regression here would mean the cancel
+// interception swallowed all routine status changes.
+func TestPatchRoutineStatus_RejectsNonCancel(t *testing.T) {
+	h := newTestHandler(t)
+	routineID, _, _ := makeRoutineWithChildren(t, h)
+
+	w := patchTaskAction(t, h, routineID, `{"status":"in_progress"}`)
+	if w.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("routine in_progress: expected 422, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestArchiveTask_CascadesToLiveRoutineChildren(t *testing.T) {
+	h := newTestHandler(t)
+	ctx := context.Background()
+	routineID, children, _ := makeRoutineWithChildren(t, h)
+
+	// ArchiveTask requires the routine card to be in a terminal state.
+	if err := h.store.ForceUpdateTaskStatus(ctx, routineID, store.TaskStatusCancelled); err != nil {
+		t.Fatalf("force routine cancelled: %v", err)
+	}
+
+	w := patchTaskAction(t, h, routineID, `{"archived":true}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("archive routine: expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// Live children (backlog, waiting) must be cancelled.
+	for _, status := range []store.TaskStatus{store.TaskStatusBacklog, store.TaskStatusWaiting} {
+		got, _ := h.store.GetTask(ctx, children[status])
+		if got == nil || got.Status != store.TaskStatusCancelled {
+			t.Errorf("child in %q after archive: expected cancelled, got %q", status, got.Status)
+		}
+	}
+
+	// Archiving a routine must also clear its enabled flag so it can never
+	// resume firing once put away.
+	if got, _ := h.store.GetTask(ctx, routineID); got == nil || got.RoutineEnabled {
+		t.Error("expected RoutineEnabled cleared after archive")
+	}
+}
+
+func TestCancelTask_NonRoutineDoesNotCascade(t *testing.T) {
+	h := newTestHandler(t)
+	ctx := context.Background()
+	// A plain backlog task with a spawned-by tag pointing at some other id
+	// must not drag in siblings when cancelled — cascade is routine-only.
+	parent, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "parent", Timeout: 30})
+	child, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+		Prompt:  "tagged",
+		Timeout: 30,
+		Tags:    []string{"spawned-by:" + parent.ID.String()},
+	})
+	_ = h.store.ForceUpdateTaskStatus(ctx, child.ID, store.TaskStatusBacklog)
+
+	w := patchTaskAction(t, h, parent.ID, `{"status":"cancelled"}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", w.Code)
+	}
+
+	got, _ := h.store.GetTask(ctx, child.ID)
+	if got == nil || got.Status != store.TaskStatusBacklog {
+		t.Errorf("non-routine cancel must not cascade; child status %q", got.Status)
+	}
+}
+
+// TestCancelTask_CascadeDisablesRoutineOnLastLiveInstance verifies the
+// bug-fix requested by the user: cancelling the last live instance of a
+// routine also disables the routine so it stops spawning new instances.
+// Terminal siblings (failed/done/cancelled) do not count as live.
+func TestCancelTask_CascadeDisablesRoutineOnLastLiveInstance(t *testing.T) {
+	h := newTestHandler(t)
 	ctx := context.Background()
 
-	repo := setupRepo(t)
-	wt := filepath.Join(t.TempDir(), "wt-commit-fail")
-	gitRun(t, repo, "worktree", "add", "-b", "task-commit-fail", wt, "HEAD")
-	if err := os.WriteFile(filepath.Join(wt, "feature.txt"), []byte("new work\n"), 0644); err != nil {
-		t.Fatal(err)
+	routine, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+		Prompt: "hourly scan", Timeout: 30,
+		Kind:                   store.TaskKindRoutine,
+		RoutineIntervalSeconds: 3600, RoutineEnabled: true,
+	})
+	if err != nil {
+		t.Fatalf("create routine: %v", err)
+	}
+	tag := "spawned-by:" + routine.ID.String()
+
+	// One live instance + one already-failed sibling. Cancelling the live
+	// one should disable the routine because no live sibling remains.
+	live, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "live", Timeout: 30, Tags: []string{tag}})
+	if err != nil {
+		t.Fatalf("create live: %v", err)
+	}
+	if err := h.store.ForceUpdateTaskStatus(ctx, live.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatalf("force live in_progress: %v", err)
+	}
+	dead, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "dead", Timeout: 30, Tags: []string{tag}})
+	if err != nil {
+		t.Fatalf("create dead: %v", err)
+	}
+	if err := h.store.ForceUpdateTaskStatus(ctx, dead.ID, store.TaskStatusFailed); err != nil {
+		t.Fatalf("force dead failed: %v", err)
 	}
 
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: wt}, "task-commit-fail")
-
-	setTaskSessionID(t, h, task.ID, "sess-fail")
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/done", nil)
-	w := httptest.NewRecorder()
-	h.CompleteTask(w, req, task.ID)
+	w := patchTaskAction(t, h, live.ID, `{"status":"cancelled"}`)
 	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+		t.Fatalf("cancel instance: expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	// Wait for the commit pipeline to run and the recovery to return the task
-	// to waiting, signaled by the "returned to waiting" system event.
-	returned := false
-	for range 100 {
-		events, _ := h.store.GetEvents(ctx, task.ID)
-		for _, e := range events {
-			var data map[string]string
-			if err := json.Unmarshal(e.Data, &data, jsonopt.Read); err == nil && strings.Contains(data["result"], "returned to waiting") {
-				returned = true
-			}
-		}
-		if returned {
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
+	got, err := h.store.GetTask(ctx, routine.ID)
+	if err != nil || got == nil {
+		t.Fatalf("reload routine: %v", err)
 	}
-	if !returned {
-		t.Fatal("expected a 'returned to waiting' event after commit message generation failed")
+	if got.RoutineEnabled {
+		t.Error("routine should be disabled after last live instance cancelled")
+	}
+}
+
+// TestCancelTask_PreservesRoutineWhenSiblingStillLive verifies that we do
+// NOT disable the routine when another live instance remains — users may
+// have multiple instances running in parallel and only want to cancel one.
+func TestCancelTask_PreservesRoutineWhenSiblingStillLive(t *testing.T) {
+	h := newTestHandler(t)
+	ctx := context.Background()
+
+	routine, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+		Prompt: "hourly scan", Timeout: 30,
+		Kind:                   store.TaskKindRoutine,
+		RoutineIntervalSeconds: 3600, RoutineEnabled: true,
+	})
+	if err != nil {
+		t.Fatalf("create routine: %v", err)
+	}
+	tag := "spawned-by:" + routine.ID.String()
+
+	a, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "a", Timeout: 30, Tags: []string{tag}})
+	if err != nil {
+		t.Fatalf("create a: %v", err)
+	}
+	if err := h.store.ForceUpdateTaskStatus(ctx, a.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatalf("force a: %v", err)
+	}
+	b, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "b", Timeout: 30, Tags: []string{tag}})
+	if err != nil {
+		t.Fatalf("create b: %v", err)
+	}
+	if err := h.store.ForceUpdateTaskStatus(ctx, b.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatalf("force b: %v", err)
 	}
 
-	updated, _ := h.store.GetTask(ctx, task.ID)
-	if updated == nil || updated.Status != store.TaskStatusWaiting {
-		t.Fatalf("expected task to return to waiting, got %v", updated.Status)
+	w := patchTaskAction(t, h, a.ID, `{"status":"cancelled"}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("cancel a: expected 200, got %d: %s", w.Code, w.Body.String())
 	}
-	if got := gitRun(t, repo, "rev-list", "--count", "HEAD"); got != "1" {
-		t.Fatalf("expected no placeholder commit to land, got %s commits", got)
+
+	got, err := h.store.GetTask(ctx, routine.ID)
+	if err != nil || got == nil {
+		t.Fatalf("reload routine: %v", err)
+	}
+	if !got.RoutineEnabled {
+		t.Error("routine must stay enabled while sibling b is still live")
 	}
 }

@@ -1,11 +1,8 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package runner
 
 import (
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,15 +12,22 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/authkit/jwt"
+	"latere.ai/x/pkg/circuitbreaker"
+	"latere.ai/x/pkg/envutil"
+	"latere.ai/x/pkg/metrics"
 	"latere.ai/x/pkg/pubsub"
 	"latere.ai/x/pkg/syncmap"
 	"latere.ai/x/pkg/trackedwg"
 
+	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/agentsession"
+	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
+	"latere.ai/x/wallfacer/internal/pkg/yamlwatch"
+	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -32,6 +36,27 @@ import (
 // to the sandbox backend. Supports both Podman and Docker JSON output formats.
 func (r *Runner) ListContainers() ([]executor.ContainerInfo, error) {
 	return r.backend.List(context.Background())
+}
+
+// ContainerName returns the active container name for a task.
+// It first checks the in-memory map populated when a container is launched,
+// then falls back to scanning the container list and matching by task ID label.
+// Returns an empty string if no container is found.
+func (r *Runner) ContainerName(taskID uuid.UUID) string {
+	if name, ok := r.taskContainers.Get(taskID); ok {
+		return name
+	}
+	// Fallback: search all wallfacer containers by label.
+	containers, err := r.ListContainers()
+	if err != nil {
+		return ""
+	}
+	for _, c := range containers {
+		if c.TaskID == taskID.String() {
+			return c.Name
+		}
+	}
+	return ""
 }
 
 // TaskLogReader returns a new liveLogReader for the currently-running turn
@@ -50,26 +75,66 @@ func (r *Runner) TaskLogReader(taskID uuid.UUID) *livelog.Reader {
 //
 //nolint:revive // name stutters but renaming would be too invasive
 type RunnerConfig struct {
+	Command string
 	EnvFile string
 	// DefaultEnvFile is the canonical config env file (typically
 	// <configDir>/.env). It is used as a fallback when EnvFile is set to an
 	// override path that has gone missing at container-launch time — e.g. a
 	// mktemp path under /var/folders that macOS's tmp-reaper purges after a few
-	// idle days, which otherwise leaves a task started after that window
-	// without its credentials. Empty disables the fallback.
+	// idle days, which otherwise kills long-idle scheduled tasks with an opaque
+	// podman "--env-file ... no such file" exit 125. Empty disables the fallback.
 	DefaultEnvFile     string
 	Workspaces         []string // workspace directory paths
 	WorktreesDir       string
-	CodexAuthPath      string // host path to codex auth cache directory (default: ~/.codex)
-	HostClaudeBinary   string // optional override for the `claude` binary path
-	HostCodexBinary    string // optional override for the `codex` binary path
-	HostCursorBinary   string // optional override for the `cursor-agent` binary path
-	HostOpenCodeBinary string // optional override for the `opencode` binary path
-	HostPiBinary       string // optional override for the `pi` binary path
-	AgentNice          int    // niceness for agent processes (0 ⇒ default, negative disables)
-	MaxAgents          int    // global concurrent agent-process budget (0 ⇒ unlimited)
-	TmpDir             string // base dir for ephemeral files bind-mounted into containers (must be Docker-accessible)
+	CodexAuthPath      string           // host path to codex auth cache directory (default: ~/.codex)
+	HostClaudeBinary   string           // optional override for the `claude` binary path
+	HostCodexBinary    string           // optional override for the `codex` binary path
+	HostCursorBinary   string           // optional override for the `cursor-agent` binary path
+	HostOpenCodeBinary string           // optional override for the `opencode` binary path
+	HostPiBinary       string           // optional override for the `pi` binary path
+	AgentNice          int              // niceness for agent processes (0 ⇒ default, negative disables)
+	MaxAgents          int              // global concurrent agent-process budget (0 ⇒ unlimited)
+	TmpDir             string           // base dir for ephemeral files bind-mounted into containers (must be Docker-accessible)
+	Prompts            *prompts.Manager // prompt template manager; nil = use prompts.Default
 	WorkspaceManager   *workspace.Manager
+	Reg                *metrics.Registry // optional metrics registry; nil disables metric collection
+	// AgentsDir is the filesystem directory scanned for user-authored
+	// agent descriptors (*.yaml). Empty falls back to the default
+	// (~/.wallfacer/agents/). Missing dir is not an error — the
+	// runner uses the built-in catalog alone.
+	AgentsDir string
+	// FlowsDir is the filesystem directory scanned for user-authored
+	// flow descriptors (*.yaml). Defaults to ~/.wallfacer/flows/
+	// (overridable via WALLFACER_FLOWS_DIR). Same failure semantics
+	// as AgentsDir.
+	FlowsDir string
+}
+
+func defaultFlowsDir() string {
+	if v := strings.TrimSpace(os.Getenv("WALLFACER_FLOWS_DIR")); v != "" {
+		return v
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return ""
+	}
+	return filepath.Join(home, ".wallfacer", "flows")
+}
+
+// defaultAgentsDir returns the default location for user-authored
+// agent YAML files. Respects WALLFACER_AGENTS_DIR when set; otherwise
+// ~/.wallfacer/agents/. Returns an empty string if neither the env
+// var nor the home directory are available (tests can supply an
+// explicit RunnerConfig.AgentsDir to avoid this branch).
+func defaultAgentsDir() string {
+	if v := strings.TrimSpace(os.Getenv("WALLFACER_AGENTS_DIR")); v != "" {
+		return v
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return ""
+	}
+	return filepath.Join(home, ".wallfacer", "agents")
 }
 
 // Runner orchestrates agent container execution for tasks.
@@ -79,6 +144,7 @@ type Runner struct {
 	storeMu          sync.RWMutex
 	wsKey            string   // workspace key of the currently viewed group (guarded by storeMu)
 	taskWSKey        sync.Map // uuid.UUID → string: maps task IDs to their workspace group key
+	command          string
 	envFile          string
 	defaultEnvFile   string // fallback env file when envFile goes missing (see RunnerConfig.DefaultEnvFile)
 	workspaces       []string
@@ -86,25 +152,30 @@ type Runner struct {
 	tmpDir           string
 	workspaceManager *workspace.Manager
 	codexAuthPath    string
-	worktreeMu       sync.Mutex                              // serializes all worktree filesystem operations on worktreesDir
-	repoMu           syncmap.Map[string, *sync.Mutex]        // per-repo mutex for serializing rebase+merge
-	taskProcesses    syncmap.Map[uuid.UUID, executor.Handle] // taskID → running agent process
-	liveLogs         syncmap.Map[uuid.UUID, *livelog.Log]    // live log buffers for in-progress turns
-	oversightMu      syncmap.Map[string, *sync.Mutex]        // per-task mutex for serializing oversight generation
-	backend          executor.Backend                        // pluggable sandbox backend (local podman/docker, host, future: k8s)
-	backgroundWg     trackedwg.WaitGroup                     // tracks fire-and-forget background goroutines
-	agentSession     *agentsession.Runtime                   // agent session for chat; may be nil
+	promptsMgr       *prompts.Manager                     // prompt template manager
+	worktreeMu       sync.Mutex                           // serializes all worktree filesystem operations on worktreesDir
+	repoMu           syncmap.Map[string, *sync.Mutex]     // per-repo mutex for serializing rebase+merge
+	taskContainers   *containerRegistry                   // taskID → container name
+	liveLogs         syncmap.Map[uuid.UUID, *livelog.Log] // live log buffers for in-progress turns
+	oversightMu      syncmap.Map[string, *sync.Mutex]     // per-task mutex for serializing oversight generation
+	containerCB      *circuitbreaker.Breaker              // circuit breaker for container launch operations
+	backend          executor.Backend                     // pluggable sandbox backend (local podman/docker, host, future: k8s)
+	backgroundWg     trackedwg.WaitGroup                  // tracks fire-and-forget background goroutines
+	stopReasonMu     sync.RWMutex
+	onStopReason     func(taskID uuid.UUID, stopReason string)
+	agentSession     *agentsession.Runtime // agent session for chat; may be nil
 
 	// Board context cache: avoids redundant store.ListTasks calls on every turn
 	// when no task has changed since the last generation. Keyed by
 	// (boardChangeSeq, selfTaskID): a cache hit means no store mutation
 	// occurred and the requesting task hasn't changed, so the serialized
-	// board.json can be reused as-is.
+	// board.json and sibling mount map can be reused as-is.
 	boardCache struct {
 		mu         sync.Mutex
-		seq        uint64    // snapshot of boardChangeSeq at generation time
-		selfTaskID uuid.UUID // which task the cached result was built for
-		json       []byte    // serialized board.json
+		seq        uint64                       // snapshot of boardChangeSeq at generation time
+		selfTaskID uuid.UUID                    // which task the cached result was built for
+		json       []byte                       // serialized board.json
+		mounts     map[string]map[string]string // shortID → (repoPath → worktreePath)
 	}
 	boardChangeSeq      atomic.Uint64  // incremented on every store notification
 	shutdownCh          chan struct{}  // closed by Shutdown to stop the subscription goroutine
@@ -112,6 +183,25 @@ type Runner struct {
 	boardSubscriptionWg sync.WaitGroup // tracks the board-cache-invalidator goroutine only
 	shutdownCtx         context.Context
 	shutdownCancel      context.CancelFunc
+	reg                 *metrics.Registry // optional; nil disables metric collection
+
+	// agentsReg is the read-only catalog used by RunAgent to resolve
+	// slug → AgentRole. Built from agents.BuiltinAgents once at
+	// NewRunner. flows is the flow registry the dispatch path consults
+	// to pick the execution mode (implement/engine). Both are nil-safe:
+	// callers that bypass dispatch (direct runAgent) never read them.
+	agentsReg  *agents.Registry
+	agentsDir  string // ~/.wallfacer/agents by default; user-authored YAML lives here
+	flows      *flow.Registry
+	flowsDir   string // ~/.wallfacer/flows by default
+	flowEngine *flow.Engine
+
+	// allowTestModel lets an in-process run with no model credential use the
+	// runtime's deterministic test model instead of being refused. It keeps the
+	// in-process paths testable without a credential or a network. Nothing in
+	// RunnerConfig, the env file, or the process environment sets it: only
+	// tests in this package assign it, so every other Runner refuses the run.
+	allowTestModel bool
 }
 
 // ShutdownCtx returns the runner's shutdown context. It is cancelled when
@@ -119,6 +209,42 @@ type Runner struct {
 // to be cancelled on graceful shutdown.
 func (r *Runner) ShutdownCtx() context.Context {
 	return r.shutdownCtx
+}
+
+// ContainerCircuitAllow returns true when the container circuit breaker
+// permits a new launch. Use this in handlers before promoting a task to
+// in-progress to avoid firing launches that would immediately fail.
+func (r *Runner) ContainerCircuitAllow() bool {
+	return r.containerCB.Allow()
+}
+
+// ContainerCircuitOpen reports whether the container launch circuit breaker
+// is currently open (runtime considered unavailable). It reads the breaker
+// state WITHOUT side effects — unlike ContainerCircuitAllow, it never consumes
+// the half-open probe or restarts the open window. Read-only callers such as
+// the Prometheus gauge (scraped on a fixed interval) must use this; calling the
+// mutating ContainerCircuitAllow on every scrape would steal the recovery probe
+// from a real launch and make the gauge flap.
+func (r *Runner) ContainerCircuitOpen() bool {
+	return r.containerCB.State() != circuitbreaker.Closed
+}
+
+// RecordContainerFailure records a single container launch failure against
+// the circuit breaker. Exposed primarily for testing.
+func (r *Runner) RecordContainerFailure() {
+	r.containerCB.RecordFailure()
+}
+
+// ContainerCircuitState returns the human-readable state of the container
+// circuit breaker ("closed", "open", or "half-open").
+func (r *Runner) ContainerCircuitState() string {
+	return r.containerCB.State().String()
+}
+
+// ContainerCircuitFailures returns the current consecutive failure count of
+// the container circuit breaker.
+func (r *Runner) ContainerCircuitFailures() int {
+	return r.containerCB.Failures()
 }
 
 // WaitBackground blocks until all fire-and-forget background goroutines
@@ -135,6 +261,25 @@ func (r *Runner) PendingGoroutines() []string {
 	return r.backgroundWg.Pending()
 }
 
+// SetStopReasonHandler registers a callback that is notified when a non-terminal
+// stop_reason is encountered (for example max_tokens).
+func (r *Runner) SetStopReasonHandler(fn func(taskID uuid.UUID, stopReason string)) {
+	r.stopReasonMu.Lock()
+	r.onStopReason = fn
+	r.stopReasonMu.Unlock()
+}
+
+// notifyStopReason invokes the registered stop-reason callback (if any) under
+// a read lock. Used to inform handlers when max_tokens triggers auto-continue.
+func (r *Runner) notifyStopReason(taskID uuid.UUID, stopReason string) {
+	r.stopReasonMu.RLock()
+	fn := r.onStopReason
+	r.stopReasonMu.RUnlock()
+	if fn != nil {
+		fn(taskID, stopReason)
+	}
+}
+
 // SetAgentSession registers the agent session so that chat runs through
 // the long-lived agent-session worker container instead of ephemeral containers.
 func (r *Runner) SetAgentSession(p *agentsession.Runtime) {
@@ -143,8 +288,8 @@ func (r *Runner) SetAgentSession(p *agentsession.Runtime) {
 
 // Shutdown waits for all tracked background goroutines to complete before
 // returning. Call this after the HTTP server has stopped accepting new requests
-// to ensure that oversight generation and other fire-and-forget work
-// finishes before the process exits.
+// to ensure that oversight generation, title generation, and other
+// fire-and-forget work finishes before the process exits.
 // In-progress task containers are intentionally left running; they continue
 // to completion independently and will be recovered on the next server start.
 // must be called at most once.
@@ -177,7 +322,7 @@ func (r *Runner) Shutdown() {
 }
 
 // RunBackground launches Run in a background goroutine tracked by backgroundWg.
-// Callers should use this instead of a bare "go r.Run(...)"
+// Callers (handlers, autoimplement) should use this instead of a bare "go r.Run(...)"
 // so that WaitBackground can drain all outstanding work — particularly useful
 // in tests to prevent cleanup races with temp-dir removal.
 func (r *Runner) RunBackground(taskID uuid.UUID, prompt, sessionID string, resumedFromWaiting bool) {
@@ -204,6 +349,10 @@ func (r *Runner) RunBackground(taskID uuid.UUID, prompt, sessionID string, resum
 				r.workspaceManager.DecrementAndCleanup(wsKey)
 			}
 		}()
+		// Note: StopTaskWorker is NOT deferred here because title, oversight,
+		// and commit agents run in separate background goroutines after Run()
+		// returns and need the worker container alive. Worker cleanup happens
+		// in CleanupWorktrees (commit pipeline), the cancel path, and Shutdown.
 		r.Run(taskID, prompt, sessionID, resumedFromWaiting)
 	})
 }
@@ -233,24 +382,86 @@ func (r *Runner) GenerateOversightBackground(taskID uuid.UUID) {
 	r.taskBackground("oversight", taskID, func() { r.GenerateOversight(taskID) })
 }
 
+// GenerateTitleBackground launches GenerateTitle in a background goroutine
+// tracked by backgroundWg so that WaitBackground can drain it before cleanup.
+func (r *Runner) GenerateTitleBackground(taskID uuid.UUID, prompt string) {
+	r.taskBackground("title", taskID, func() { r.GenerateTitle(taskID, prompt) })
+}
+
 // NewRunner constructs a Runner from the given store and config. The returned
-// Runner is ready for use: it has a sandbox backend and a background
-// goroutine watching for store mutations to
+// Runner is ready for use: it has an initialized circuit breaker, sandbox
+// backend, and a background goroutine watching for store mutations to
 // invalidate the board context cache. Call Shutdown() to drain background work.
 func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
+	mgr := cfg.Prompts
+	if mgr == nil {
+		mgr = prompts.Default
+	}
 	r := &Runner{
 		store:            s,
+		command:          cfg.Command,
 		envFile:          cfg.EnvFile,
 		defaultEnvFile:   cfg.DefaultEnvFile,
 		workspaces:       cfg.Workspaces,
 		worktreesDir:     cfg.WorktreesDir,
 		tmpDir:           cfg.TmpDir,
 		codexAuthPath:    strings.TrimSpace(cfg.CodexAuthPath),
+		promptsMgr:       mgr,
 		workspaceManager: cfg.WorkspaceManager,
+		taskContainers:   &containerRegistry{},
 		shutdownCh:       make(chan struct{}),
 	}
+	agentsDir := cfg.AgentsDir
+	if agentsDir == "" {
+		agentsDir = defaultAgentsDir()
+	}
+	if reg, err := agents.NewMergedRegistry(agentsDir); err == nil {
+		r.agentsReg = reg
+	} else {
+		logger.Runner.Warn("agents: user dir load failed, using built-in registry", "dir", agentsDir, "error", err)
+		r.agentsReg = agents.NewBuiltinRegistry()
+	}
+	r.agentsDir = agentsDir
+	flowsDir := cfg.FlowsDir
+	if flowsDir == "" {
+		flowsDir = defaultFlowsDir()
+	}
+	if reg, err := flow.NewMergedRegistry(flowsDir); err == nil {
+		r.flows = reg
+	} else {
+		logger.Runner.Warn("flows: user dir load failed, using built-in registry", "dir", flowsDir, "error", err)
+		r.flows = flow.NewBuiltinRegistry()
+	}
+	r.flowsDir = flowsDir
+	r.flowEngine = flow.NewEngine(r)
 	r.shutdownCtx, r.shutdownCancel = context.WithCancel(context.Background())
 
+	// Watch user-authored directories so edits made directly on
+	// disk (outside the HTTP API) take effect without a restart.
+	// Reload failures are logged but don't fault startup; the
+	// registry simply keeps its previous state.
+	if _, err := yamlwatch.Watch(r.shutdownCtx, "agents", agentsDir, func() {
+		if err := r.ReloadAgents(); err != nil {
+			logger.Runner.Warn("agents watcher: reload failed", "error", err)
+		}
+	}); err != nil {
+		logger.Runner.Warn("agents watcher: setup failed", "dir", agentsDir, "error", err)
+	}
+	if _, err := yamlwatch.Watch(r.shutdownCtx, "flow", flowsDir, func() {
+		if err := r.ReloadFlows(); err != nil {
+			logger.Runner.Warn("flows watcher: reload failed", "error", err)
+		}
+	}); err != nil {
+		logger.Runner.Warn("flows watcher: setup failed", "dir", flowsDir, "error", err)
+	}
+
+	// Initialize container circuit breaker.
+	// Defaults: 5 consecutive failures trip the breaker; it stays open for
+	// 30 s before allowing a single probe (half-open).
+	// Both values can be overridden via environment variables.
+	cbThreshold := envutil.IntMin("WALLFACER_CONTAINER_CB_THRESHOLD", constants.DefaultCBThreshold, 1)
+	cbOpenSec := envutil.IntMin("WALLFACER_CONTAINER_CB_OPEN_SECONDS", 30, 1)
+	r.containerCB = circuitbreaker.New(cbThreshold, time.Duration(cbOpenSec)*time.Second)
 	// Best-effort construction: an unresolved agent binary yields a backend
 	// whose Launch returns a clear error, rather than crashing the process.
 	// The run command fails fast separately via executor.RequireClaude, so the
@@ -265,6 +476,7 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 		MaxAgents:      cfg.MaxAgents,
 	})
 	r.backend = hb
+	r.reg = cfg.Reg
 
 	if r.workspaceManager != nil {
 		snap := r.workspaceManager.Snapshot()
@@ -281,6 +493,59 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 	r.startBoardSubscriptionLoop(s)
 
 	return r
+}
+
+// AgentsRegistry returns the merged built-in + user-authored agent
+// registry the runner uses for flow dispatch. Exposed so the HTTP
+// handler's /api/agents endpoints read the same catalog the runner
+// executes against.
+func (r *Runner) AgentsRegistry() *agents.Registry {
+	return r.agentsReg
+}
+
+// AgentsDir returns the filesystem directory where user-authored
+// agent YAML files live. Exposed so /api/agents write handlers can
+// target the same directory the runner scans on startup.
+func (r *Runner) AgentsDir() string {
+	return r.agentsDir
+}
+
+// ReloadAgents re-reads the user-authored agents directory and
+// replaces the in-memory registry. Called by the /api/agents
+// POST/DELETE handlers after they write to disk so subsequent task
+// launches see the new role without a server restart.
+func (r *Runner) ReloadAgents() error {
+	reg, err := agents.NewMergedRegistry(r.agentsDir)
+	if err != nil {
+		return err
+	}
+	r.agentsReg = reg
+	return nil
+}
+
+// FlowsRegistry returns the merged built-in + user-authored flow
+// registry the dispatcher reads at Run time.
+func (r *Runner) FlowsRegistry() *flow.Registry {
+	return r.flows
+}
+
+// FlowsDir returns the filesystem directory where user-authored
+// flow YAML files live.
+func (r *Runner) FlowsDir() string {
+	return r.flowsDir
+}
+
+// ReloadFlows re-reads the user-authored flows directory and
+// replaces the in-memory registry. Also reinitialises the flow
+// engine so it holds no stale reference to the prior registry.
+func (r *Runner) ReloadFlows() error {
+	reg, err := flow.NewMergedRegistry(r.flowsDir)
+	if err != nil {
+		return err
+	}
+	r.flows = reg
+	r.flowEngine = flow.NewEngine(r)
+	return nil
 }
 
 // WorkspaceManager returns the runner's workspace manager.
@@ -329,8 +594,8 @@ func (r *Runner) currentWorkspaces() []string {
 // viewed store if the mapping is missing or the group is no longer active.
 func (r *Runner) taskStore(taskID uuid.UUID) *store.Store {
 	if key, ok := r.taskWSKey.Load(taskID); ok {
-		if name, isString := key.(string); isString && r.workspaceManager != nil {
-			if s, ok := r.workspaceManager.StoreForKey(name); ok {
+		if r.workspaceManager != nil {
+			if s, ok := r.workspaceManager.StoreForKey(key.(string)); ok {
 				return s
 			}
 		}
@@ -392,6 +657,11 @@ func (r *Runner) startBoardSubscriptionLoop(initial *store.Store) {
 	})
 }
 
+// Command returns the container runtime binary path (podman/docker).
+func (r *Runner) Command() string {
+	return r.command
+}
+
 // EnvFile returns the path to the env file used for containers.
 func (r *Runner) EnvFile() string {
 	return r.envFile
@@ -405,6 +675,11 @@ func (r *Runner) WorktreesDir() string {
 // TmpDir returns the base directory for ephemeral files bind-mounted into containers.
 func (r *Runner) TmpDir() string {
 	return r.tmpDir
+}
+
+// Prompts returns the prompt template Manager used by this runner.
+func (r *Runner) Prompts() *prompts.Manager {
+	return r.promptsMgr
 }
 
 // SandboxBackend returns the sandbox backend used for container operations.
@@ -436,7 +711,7 @@ func (r *Runner) HostCodexAuthStatus(now time.Time) (bool, string) {
 			RefreshToken string `json:"refresh_token"`
 		} `json:"tokens"`
 	}
-	if err := json.Unmarshal(raw, &parsed, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(raw, &parsed); err != nil {
 		return false, "host codex auth cache is malformed"
 	}
 	access := strings.TrimSpace(parsed.Tokens.AccessToken)
@@ -509,12 +784,21 @@ func (r *Runner) oversightLock(taskID uuid.UUID) *sync.Mutex {
 	return mu
 }
 
-// KillContainer kills the running agent process for a task. It is a no-op
-// when no process is registered (already exited or never launched).
+// KillContainer sends a kill signal to the running container for a task.
+// Kill goes through the SandboxHandle when registered; otherwise it is a no-op
+// (container already exited or was never launched).
+// Safe to call when no container is running — errors are silently ignored.
 func (r *Runner) KillContainer(taskID uuid.UUID) {
-	if h, ok := r.taskProcesses.Load(taskID); ok && h != nil {
-		if err := h.Kill(); err != nil {
-			logger.Runner.Warn("kill agent process", "task", taskID, "error", err)
-		}
+	if h := r.taskContainers.GetHandle(taskID); h != nil {
+		_ = h.Kill()
 	}
 }
+
+// WorkerStats returns zero values. Retained on the interface for downstream
+// callers; the host backend does not manage worker containers.
+func (r *Runner) WorkerStats() executor.WorkerStatsInfo {
+	return executor.WorkerStatsInfo{}
+}
+
+// StopTaskWorker is a no-op under the host backend.
+func (r *Runner) StopTaskWorker(_ uuid.UUID) {}

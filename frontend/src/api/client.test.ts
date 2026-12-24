@@ -83,7 +83,7 @@ describe('api error messages', () => {
         details: { redirect_url: 'http://localhost:8080/callback', bound_port: 53211 },
       },
     }), 'application/json'));
-    const err = await api('POST', '/api/tasks', { prompt: '' }).catch((e: unknown) => e);
+    const err = await api('POST', '/api/me/switch-org', { org_id: '' }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(err).toMatchObject({ status: 503, message, code: 'redirect_sign_in_unavailable' });
     // The developer detail stays on the parsed body.
@@ -117,14 +117,5 @@ describe('api error messages', () => {
     vi.stubGlobal('fetch', mockFetch(404, 'Not Found',
       JSON.stringify({ error: 'missing' }), 'application/json'));
     await expect(api('GET', '/api/x')).rejects.toBeInstanceOf(ApiError);
-  });
-
-  it('throws an Error that keeps the status, message and code', async () => {
-    vi.stubGlobal('fetch', mockFetch(401, 'Unauthorized', JSON.stringify({
-      error: { code: 'unauthorized', message: 'The server key is missing.' },
-    }), 'application/json'));
-    const err = await api('GET', '/api/config').catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(Error);
-    expect(err).toMatchObject({ name: 'ApiError', status: 401, message: 'The server key is missing.', code: 'unauthorized' });
   });
 });

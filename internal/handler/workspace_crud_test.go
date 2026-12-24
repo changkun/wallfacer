@@ -1,17 +1,16 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
 	"bytes"
-	"encoding/json/v2"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/pkg/authkit"
+
+	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // TestWorkspaceCRUDLifecycle exercises create -> list -> activate -> edit
@@ -21,14 +20,14 @@ func TestWorkspaceCRUDLifecycle(t *testing.T) {
 	ws2 := t.TempDir()
 
 	// Create.
-	body, _ := json.Marshal(map[string]any{"name": "proj", "folders": []string{ws}}, jsonopt.Write)
+	body, _ := json.Marshal(map[string]any{"name": "proj", "folders": []string{ws}})
 	rec := httptest.NewRecorder()
 	h.CreateWorkspace(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces", bytes.NewReader(body)))
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create: got %d: %s", rec.Code, rec.Body.String())
 	}
 	var created workspaceDTO
-	if err := json.Unmarshal(rec.Body.Bytes(), &created, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
 		t.Fatalf("decode created: %v", err)
 	}
 	if created.ID == "" || created.Name != "proj" || created.Active {
@@ -42,7 +41,7 @@ func TestWorkspaceCRUDLifecycle(t *testing.T) {
 		Workspaces []workspaceDTO `json:"workspaces"`
 		ActiveID   string         `json:"active_id"`
 	}
-	if err := json.Unmarshal(lrec.Body.Bytes(), &list, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(lrec.Body.Bytes(), &list); err != nil {
 		t.Fatalf("decode list: %v", err)
 	}
 	if len(list.Workspaces) == 0 {
@@ -58,13 +57,13 @@ func TestWorkspaceCRUDLifecycle(t *testing.T) {
 		t.Fatalf("activate: got %d: %s", arec.Code, arec.Body.String())
 	}
 	var cfg map[string]any
-	_ = json.Unmarshal(arec.Body.Bytes(), &cfg, jsonopt.Read)
+	_ = json.Unmarshal(arec.Body.Bytes(), &cfg)
 	if cfg["workspace_id"] != created.ID {
 		t.Fatalf("config workspace_id = %v, want %q", cfg["workspace_id"], created.ID)
 	}
 
-	// Re-point to ws2. Identity preserved, still active.
-	ubody, _ := json.Marshal(map[string]any{"folders": []string{ws2}}, jsonopt.Write)
+	// Edit folders (add ws2). Identity preserved, still active.
+	ubody, _ := json.Marshal(map[string]any{"folders": []string{ws, ws2}})
 	urec := httptest.NewRecorder()
 	ureq := httptest.NewRequest(http.MethodPut, "/api/workspaces/"+created.ID, bytes.NewReader(ubody))
 	ureq.SetPathValue("id", created.ID)
@@ -73,8 +72,8 @@ func TestWorkspaceCRUDLifecycle(t *testing.T) {
 		t.Fatalf("update: got %d: %s", urec.Code, urec.Body.String())
 	}
 	var updated workspaceDTO
-	_ = json.Unmarshal(urec.Body.Bytes(), &updated, jsonopt.Read)
-	if updated.ID != created.ID || len(updated.Folders) != 1 || updated.Folders[0] != ws2 || !updated.Active {
+	_ = json.Unmarshal(urec.Body.Bytes(), &updated)
+	if updated.ID != created.ID || len(updated.Folders) != 2 || !updated.Active {
 		t.Fatalf("update did not preserve identity/activeness: %+v", updated)
 	}
 
@@ -88,7 +87,7 @@ func TestWorkspaceCRUDLifecycle(t *testing.T) {
 		t.Fatalf("delete active: got %d, want 200: %s", drec.Code, drec.Body.String())
 	}
 	var delCfg map[string]any
-	_ = json.Unmarshal(drec.Body.Bytes(), &delCfg, jsonopt.Read)
+	_ = json.Unmarshal(drec.Body.Bytes(), &delCfg)
 	// The active workspace must have switched away from the deleted one (to
 	// another workspace or the empty state) — never still point at it.
 	if delCfg["workspace_id"] == created.ID {
@@ -100,59 +99,11 @@ func TestWorkspaceCRUDLifecycle(t *testing.T) {
 	var list2 struct {
 		Workspaces []workspaceDTO `json:"workspaces"`
 	}
-	_ = json.Unmarshal(lrec2.Body.Bytes(), &list2, jsonopt.Read)
+	_ = json.Unmarshal(lrec2.Body.Bytes(), &list2)
 	for _, ws := range list2.Workspaces {
 		if ws.ID == created.ID {
 			t.Fatal("deleted workspace still listed")
 		}
-	}
-}
-
-// TestWorkspaceCRUD_SeveralFoldersRefused verifies that create and update
-// answer 400 with a message saying a workspace is one folder when the request
-// names more than one, and that a refused update leaves the folder unchanged.
-func TestWorkspaceCRUD_SeveralFoldersRefused(t *testing.T) {
-	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
-	ws2 := t.TempDir()
-
-	body, _ := json.Marshal(map[string]any{"name": "two", "folders": []string{ws, ws2}}, jsonopt.Write)
-	rec := httptest.NewRecorder()
-	h.CreateWorkspace(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces", bytes.NewReader(body)))
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("create with two folders: got %d, want 400: %s", rec.Code, rec.Body.String())
-	}
-	if !strings.Contains(rec.Body.String(), "a workspace is one folder") {
-		t.Fatalf("create with two folders: body %q does not say a workspace is one folder", rec.Body.String())
-	}
-
-	body, _ = json.Marshal(map[string]any{"name": "one", "folders": []string{ws}}, jsonopt.Write)
-	rec = httptest.NewRecorder()
-	h.CreateWorkspace(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces", bytes.NewReader(body)))
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("create with one folder: got %d: %s", rec.Code, rec.Body.String())
-	}
-	var created workspaceDTO
-	if err := json.Unmarshal(rec.Body.Bytes(), &created, jsonopt.Read); err != nil {
-		t.Fatalf("decode created: %v", err)
-	}
-
-	ubody, _ := json.Marshal(map[string]any{"folders": []string{ws, ws2}}, jsonopt.Write)
-	urec := httptest.NewRecorder()
-	ureq := httptest.NewRequest(http.MethodPut, "/api/workspaces/"+created.ID, bytes.NewReader(ubody))
-	ureq.SetPathValue("id", created.ID)
-	h.UpdateWorkspace(urec, ureq)
-	if urec.Code != http.StatusBadRequest {
-		t.Fatalf("update with two folders: got %d, want 400: %s", urec.Code, urec.Body.String())
-	}
-	if !strings.Contains(urec.Body.String(), "a workspace is one folder") {
-		t.Fatalf("update with two folders: body %q does not say a workspace is one folder", urec.Body.String())
-	}
-	got, found, err := h.workspace.WorkspaceByID(created.ID)
-	if err != nil || !found {
-		t.Fatalf("WorkspaceByID: found=%v err=%v", found, err)
-	}
-	if len(got.Folders) != 1 || got.Folders[0] != ws {
-		t.Fatalf("a refused update changed the folder: %v", got.Folders)
 	}
 }
 
@@ -161,11 +112,11 @@ func TestWorkspaceCRUD_SeveralFoldersRefused(t *testing.T) {
 // null clears the override.
 func TestWorkspaceUpdate_Limits(t *testing.T) {
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
-	body, _ := json.Marshal(map[string]any{"name": "A", "folders": []string{ws}}, jsonopt.Write)
+	body, _ := json.Marshal(map[string]any{"name": "A", "folders": []string{ws}})
 	rec := httptest.NewRecorder()
 	h.CreateWorkspace(rec, httptest.NewRequest(http.MethodPost, "/api/workspaces", bytes.NewReader(body)))
 	var created workspaceDTO
-	_ = json.Unmarshal(rec.Body.Bytes(), &created, jsonopt.Read)
+	_ = json.Unmarshal(rec.Body.Bytes(), &created)
 
 	put := func(payload string) workspaceDTO {
 		r := httptest.NewRequest(http.MethodPut, "/api/workspaces/"+created.ID, bytes.NewReader([]byte(payload)))
@@ -176,23 +127,58 @@ func TestWorkspaceUpdate_Limits(t *testing.T) {
 			t.Fatalf("update %s: %d %s", payload, w.Code, w.Body.String())
 		}
 		var dto workspaceDTO
-		_ = json.Unmarshal(w.Body.Bytes(), &dto, jsonopt.Read)
+		_ = json.Unmarshal(w.Body.Bytes(), &dto)
 		return dto
 	}
 
 	// Set max_parallel=2.
 	d := put(`{"max_parallel":2}`)
-	if d.MaxParallel == nil || *d.MaxParallel != 2 {
+	if d.MaxParallel == nil || *d.MaxParallel != 2 || d.MaxTestParallel != nil {
 		t.Fatalf("after set max_parallel: %+v", d)
 	}
-	// A rename leaves max_parallel absent -> unchanged (still 2).
-	d = put(`{"name":"B"}`)
-	if d.MaxParallel == nil || *d.MaxParallel != 2 {
+	// Set max_test_parallel=1, max_parallel absent -> unchanged (still 2).
+	d = put(`{"max_test_parallel":1}`)
+	if d.MaxParallel == nil || *d.MaxParallel != 2 || d.MaxTestParallel == nil || *d.MaxTestParallel != 1 {
 		t.Fatalf("absent field should be preserved: %+v", d)
 	}
-	// Clear max_parallel via null.
+	// Clear max_parallel via null; max_test_parallel untouched.
 	d = put(`{"max_parallel":null}`)
-	if d.MaxParallel != nil {
-		t.Fatalf("null should clear max_parallel: %+v", d)
+	if d.MaxParallel != nil || d.MaxTestParallel == nil || *d.MaxTestParallel != 1 {
+		t.Fatalf("null should clear only max_parallel: %+v", d)
+	}
+}
+
+// TestWorkspaceUpdate_VisibilityIsolation verifies that in cloud mode a caller
+// who cannot see an org-stamped workspace gets 404 (not found, no leak) on a
+// mutation, while the owning org caller passes the guard.
+func TestWorkspaceUpdate_VisibilityIsolation(t *testing.T) {
+	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
+	h.SetCloudMode(true)
+	const id = "ws-fixed-1"
+	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
+		{ID: id, Folders: []string{ws}, DataKey: "deadbeefdeadbeef", CreatedBy: "owner", OrgID: "org-a"},
+	}); err != nil {
+		t.Fatalf("seed workspace: %v", err)
+	}
+	rename, _ := json.Marshal(map[string]any{"name": "x"})
+
+	// Personal caller (different principal) cannot see it: 404.
+	preq := httptest.NewRequest(http.MethodPut, "/api/workspaces/"+id, bytes.NewReader(rename))
+	preq = preq.WithContext(auth.WithIdentity(preq.Context(), &authkit.Identity{Sub: "u", OrgID: ""}))
+	preq.SetPathValue("id", id)
+	prec := httptest.NewRecorder()
+	h.UpdateWorkspace(prec, preq)
+	if prec.Code != http.StatusNotFound {
+		t.Fatalf("personal caller: got %d, want 404", prec.Code)
+	}
+
+	// Owning org caller passes the guard.
+	oreq := httptest.NewRequest(http.MethodPut, "/api/workspaces/"+id, bytes.NewReader(rename))
+	oreq = oreq.WithContext(auth.WithIdentity(oreq.Context(), &authkit.Identity{Sub: "owner", OrgID: "org-a"}))
+	oreq.SetPathValue("id", id)
+	orec := httptest.NewRecorder()
+	h.UpdateWorkspace(orec, oreq)
+	if orec.Code != http.StatusOK {
+		t.Fatalf("owner caller: got %d, want 200: %s", orec.Code, orec.Body.String())
 	}
 }

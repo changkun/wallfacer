@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package runner
 
 import (
@@ -19,6 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/prompts"
@@ -71,10 +69,7 @@ func (r *Runner) commit(
 	worktreePaths map[string]string,
 	branchName string,
 ) error {
-	// bgCtx carries what the pipeline records about itself: events, hashes,
-	// diffs. It keeps ctx's values and drops its deadline, so a phase that
-	// ran out of time still gets its failure recorded.
-	bgCtx := context.WithoutCancel(ctx)
+	bgCtx := r.shutdownCtx
 	logger.Runner.Info("auto-commit", "task", taskID, "session", sessionID)
 
 	// Phase 1: stage and commit all uncommitted changes on the host.
@@ -163,7 +158,95 @@ func (r *Runner) commit(
 		"result": "Commit pipeline completed.",
 	})
 	logger.Runner.Info("commit completed", "task", taskID)
+
+	// Auto-push: if enabled, push each workspace whose local branch is at
+	// least AutoPushThreshold commits ahead of its upstream.
+	r.maybeAutoPush(bgCtx, taskID, worktreePaths)
+
 	return nil
+}
+
+// maybeAutoPush checks the auto-push configuration and, for each repo that
+// qualifies (ahead_count >= threshold), runs `git push`.
+func (r *Runner) maybeAutoPush(ctx context.Context, taskID uuid.UUID, worktreePaths map[string]string) {
+	if r.envFile == "" {
+		return
+	}
+	cfg, err := envconfig.Parse(r.envFile)
+	if err != nil || !cfg.AutoPushEnabled {
+		return
+	}
+	threshold := cfg.AutoPushThreshold
+	if threshold <= 0 {
+		threshold = 1
+	}
+
+	for repoPath := range worktreePaths {
+		if !gitutil.IsGitRepo(repoPath) {
+			continue
+		}
+		s := gitutil.WorkspaceStatus(repoPath)
+		if !s.HasRemote || s.AheadCount < threshold {
+			continue
+		}
+		logger.Runner.Info("auto-push", "task", taskID, "repo", repoPath, "ahead", s.AheadCount)
+		_ = r.taskStore(taskID).InsertEvent(ctx, taskID, store.EventTypeSystem, map[string]string{
+
+			"result": fmt.Sprintf("Auto-pushing %s (%d commit(s) ahead)...", repoPath, s.AheadCount),
+		})
+		pushLabel := "push_" + filepath.Base(repoPath)
+		_ = r.taskStore(taskID).InsertEvent(ctx, taskID, store.EventTypeSpanStart, store.SpanData{Phase: "commit", Label: pushLabel})
+
+		out, pushErr := cmdexec.Git(repoPath, "push").WithContext(ctx).Combined()
+		_ = r.taskStore(taskID).InsertEvent(ctx, taskID, store.EventTypeSpanEnd, store.SpanData{Phase: "commit", Label: pushLabel})
+
+		if pushErr != nil {
+			logger.Runner.Error("auto-push failed", "task", taskID, "repo", repoPath, "error", pushErr)
+			_ = r.taskStore(taskID).InsertEvent(ctx, taskID, store.EventTypeError, map[string]string{
+
+				"error": fmt.Sprintf("auto-push failed for %s: %v\n%s", repoPath, pushErr, out),
+			})
+		} else {
+			logger.Runner.Info("auto-push succeeded", "task", taskID, "repo", repoPath)
+			_ = r.taskStore(taskID).InsertEvent(ctx, taskID, store.EventTypeSystem, map[string]string{
+
+				"result": fmt.Sprintf("Auto-push succeeded for %s.", repoPath),
+			})
+		}
+	}
+}
+
+// MaybeAutoPushWorkspace performs auto-push for a single workspace if
+// auto-push is enabled and the repo is at least AutoPushThreshold commits
+// ahead of its upstream. Unlike maybeAutoPush it does not require a task ID
+// — log events are written via slog. Used by callers that have no task in
+// scope, e.g. the planning commit pipeline.
+func (r *Runner) MaybeAutoPushWorkspace(ctx context.Context, ws string) {
+	if r.envFile == "" {
+		return
+	}
+	cfg, err := envconfig.Parse(r.envFile)
+	if err != nil || !cfg.AutoPushEnabled {
+		return
+	}
+	threshold := cfg.AutoPushThreshold
+	if threshold <= 0 {
+		threshold = 1
+	}
+	if !gitutil.IsGitRepo(ws) {
+		return
+	}
+	s := gitutil.WorkspaceStatus(ws)
+	if !s.HasRemote || s.AheadCount < threshold {
+		return
+	}
+	logger.Runner.Info("planning auto-push", "workspace", ws, "ahead", s.AheadCount)
+	out, pushErr := cmdexec.Git(ws, "push").WithContext(ctx).Combined()
+	if pushErr != nil {
+		logger.Runner.Error("planning auto-push failed", "workspace", ws, "error", pushErr, "output", out)
+	} else {
+		logger.Runner.Info("planning auto-push succeeded", "workspace", ws)
+	}
 }
 
 // hostStageAndCommit stages and commits all uncommitted changes in each
@@ -199,6 +282,24 @@ func (r *Runner) hostStageAndCommit(ctx context.Context, taskID uuid.UUID, workt
 			missing = append(missing, repoPath)
 			continue
 		}
+		// Clean up instructions files injected by the container mount.
+		// The workspace CLAUDE.md / AGENTS.md is bind-mounted into the
+		// worktree for the agent to read, but it must not be committed.
+		// Remove the file if it is not already tracked by git (i.e. the
+		// original repo didn't have one). If the repo does track it, leave
+		// it alone so legitimate edits are preserved.
+		for _, instrFile := range []string{prompts.ClaudeInstructionsFilename, prompts.CodexInstructionsFilename} {
+			p := filepath.Join(worktreePath, instrFile)
+			if _, err := os.Stat(p); err != nil {
+				continue // file doesn't exist
+			}
+			// git ls-files exits 0 with output if the file is tracked.
+			out, err := cmdexec.Git(worktreePath, "ls-files", instrFile).WithContext(ctx).Output()
+			if err != nil || strings.TrimSpace(out) == "" {
+				_ = os.Remove(p) // untracked — remove before staging
+			}
+		}
+
 		if out, err := cmdexec.Git(worktreePath, "add", "-A").WithContext(ctx).Combined(); err != nil {
 			if ctx.Err() != nil {
 				return false, fmt.Errorf("context canceled during git add: %w", ctx.Err())
@@ -248,13 +349,13 @@ func (r *Runner) hostStageAndCommit(ctx context.Context, taskID uuid.UUID, workt
 		// Do not fabricate a commit message. Surface the failure (already wrapped
 		// with ErrCommitMessageGeneration) so the caller returns the task to
 		// waiting for human review rather than merging a placeholder commit into
-		// the default branch.
+		// the default branch and possibly auto-pushing it.
 		logger.Runner.Warn("commit message generation failed, returning task to waiting", "task", taskID, "error", err)
 		return false, err
 	}
 
 	// Persist the commit message so it can be displayed in the UI.
-	if saveErr := r.taskStore(taskID).UpdateTaskCommitMessage(context.WithoutCancel(ctx), taskID, msg); saveErr != nil {
+	if saveErr := r.taskStore(taskID).UpdateTaskCommitMessage(r.shutdownCtx, taskID, msg); saveErr != nil {
 		logger.Runner.Warn("save commit message", "task", taskID, "error", saveErr)
 	}
 
@@ -296,10 +397,25 @@ func (r *Runner) runCommitContainer(
 	sb harness.ID,
 	labels map[string]string,
 ) (*agentOutput, error) {
+	return r.runOneShotContainer(ctx, containerName, commitPrompt, sb, "", labels)
+}
+
+// runOneShotContainer is runCommitContainer with an explicit working directory.
+// cwd sets the agent process's WorkDir (empty = the server's cwd, the
+// commit-message default); the review critic passes the task worktree so the
+// critic can read the codebase, not just the diff patch.
+func (r *Runner) runOneShotContainer(
+	ctx context.Context,
+	containerName, commitPrompt string,
+	sb harness.ID,
+	cwd string,
+	labels map[string]string,
+) (*agentOutput, error) {
 	model := r.modelFromEnvForSandbox(sb)
 
-	spec := r.buildBaseContainerSpec(containerName, sb)
+	spec := r.buildBaseContainerSpec(containerName, model, sb)
 	spec.Labels = labels
+	spec.WorkDir = cwd
 	spec.Cmd = buildAgentCmd(commitPrompt, model)
 
 	handle, launchErr := r.backend.Launch(ctx, spec)
@@ -339,7 +455,7 @@ func (r *Runner) GenerateCommitMessage(ctx context.Context, data prompts.CommitD
 	defer cancel()
 
 	containerName := "wallfacer-plancommit-" + uuid.NewString()[:8]
-	commitPrompt := prompts.CommitMessage(data)
+	commitPrompt := r.promptsMgr.CommitMessage(data)
 	labels := map[string]string{"wallfacer.task.activity": "commit_message_planning"}
 
 	initial := harness.Default()
@@ -479,17 +595,19 @@ func looksLikePreamble(line string) bool {
 // ctx is the caller-supplied task context; a 90-second sub-deadline is derived
 // from it so that task cancellation or timeout propagates into the container.
 func (r *Runner) generateCommitMessage(ctx context.Context, taskID uuid.UUID, prompt, diffStat, recentLog string) (string, error) {
-	task, err := r.taskStore(taskID).GetTask(ctx, taskID)
+	task, err := r.taskStore(taskID).GetTask(r.shutdownCtx, taskID)
 	if err != nil {
 		logger.Runner.Warn("generate commit message: get task", "task", taskID, "error", err)
 	}
 
-	commitPrompt := prompts.CommitMessage(prompts.CommitData{
+	commitPrompt := r.promptsMgr.CommitMessage(prompts.CommitData{
 		Prompt:    prompt,
 		DiffStat:  diffStat,
 		RecentLog: recentLog,
 	})
 
+	// runAgent runs the role in-process when the task's harness is in-process
+	// (topos), so such a task gets a real message as well.
 	res, err := r.runAgent(ctx, roleCommitMessage, task, commitPrompt, runAgentOpts{
 		EmitSpanEvents: true,
 		TrackUsage:     true,
@@ -518,8 +636,7 @@ func (r *Runner) rebaseAndMerge(
 	branchName string,
 	sessionID string,
 ) (commitHashes, baseHashes, snapshotDiffs map[string]string, err error) {
-	// The event record outlives ctx's deadline; see commit.
-	bgCtx := context.WithoutCancel(ctx)
+	bgCtx := r.shutdownCtx
 	commitHashes = make(map[string]string)
 	baseHashes = make(map[string]string)
 	snapshotDiffs = make(map[string]string)
@@ -704,16 +821,16 @@ func (r *Runner) resolveConflicts(
 	attempt int,
 	maxAttempts int,
 ) error {
+	basename := filepath.Base(worktreePath)
+	containerPath := "/workspace/" + basename
 	repoName := filepath.Base(repoPath)
-	// The event record outlives ctx's deadline; see commit.
-	bgCtx := context.WithoutCancel(ctx)
 
-	prompt := prompts.ConflictResolution(prompts.ConflictData{
-		WorktreePath:  worktreePath,
+	prompt := r.promptsMgr.ConflictResolution(prompts.ConflictData{
+		ContainerPath: containerPath,
 		DefaultBranch: defBranch,
 	})
 
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]any{
+	_ = r.taskStore(taskID).InsertEvent(r.shutdownCtx, taskID, store.EventTypeSystem, map[string]any{
 
 		"phase":        "conflict_resolver",
 		"status":       "started",
@@ -727,9 +844,9 @@ func (r *Runner) resolveConflicts(
 	// Mount only the conflicted worktree for this targeted fix.
 	override := map[string]string{repoPath: worktreePath}
 
-	output, rawStdout, rawStderr, err := r.runContainer(ctx, taskID, prompt, sessionID, override, "", "", activityCommitMessage)
+	output, rawStdout, rawStderr, err := r.runContainer(ctx, taskID, prompt, sessionID, override, "", nil, "", activityCommitMessage)
 
-	task, getErr := r.taskStore(taskID).GetTask(bgCtx, taskID)
+	task, getErr := r.taskStore(taskID).GetTask(r.shutdownCtx, taskID)
 	if getErr != nil {
 		logger.Runner.Warn("resolveConflictWithContainer: GetTask failed", "task", taskID, "error", getErr)
 	}
@@ -737,7 +854,7 @@ func (r *Runner) resolveConflicts(
 	if task != nil {
 		turns = task.Turns + 1
 	}
-	_ = r.taskStore(taskID).SaveTurnOutput(bgCtx, taskID, turns, rawStdout, rawStderr)
+	_ = r.taskStore(taskID).SaveTurnOutput(taskID, turns, rawStdout, rawStderr)
 
 	if len(rawStderr) > 0 {
 		stderrFile := fmt.Sprintf("turn-%04d.stderr.txt", turns)
@@ -750,7 +867,7 @@ func (r *Runner) resolveConflicts(
 	}
 
 	if err != nil {
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]any{
+		_ = r.taskStore(taskID).InsertEvent(r.shutdownCtx, taskID, store.EventTypeError, map[string]any{
 
 			"phase":        "conflict_resolver",
 			"status":       "failed",
@@ -763,7 +880,7 @@ func (r *Runner) resolveConflicts(
 		return fmt.Errorf("conflict resolver container: %w", err)
 	}
 	if output.IsError {
-		_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]any{
+		_ = r.taskStore(taskID).InsertEvent(r.shutdownCtx, taskID, store.EventTypeError, map[string]any{
 
 			"phase":        "conflict_resolver",
 			"status":       "failed",
@@ -776,7 +893,7 @@ func (r *Runner) resolveConflicts(
 		return fmt.Errorf("conflict resolver reported error: %s", truncate(output.Result, 300))
 	}
 
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeSystem, map[string]any{
+	_ = r.taskStore(taskID).InsertEvent(r.shutdownCtx, taskID, store.EventTypeSystem, map[string]any{
 
 		"phase":        "conflict_resolver",
 		"status":       "succeeded",

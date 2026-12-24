@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
@@ -10,8 +7,16 @@ import (
 
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/store"
 )
+
+// containerCircuitStatus is the JSON shape for the container circuit breaker
+// snapshot inside runtimeStatusResponse.
+type containerCircuitStatus struct {
+	State    string `json:"state"`
+	Failures int    `json:"failures"`
+}
 
 // runtimeStatusResponse is the JSON shape returned by GET /api/debug/runtime.
 type runtimeStatusResponse struct {
@@ -20,6 +25,8 @@ type runtimeStatusResponse struct {
 	GoHeapAllocBytes uint64                   `json:"go_heap_alloc_bytes"`
 	TaskStates       map[store.TaskStatus]int `json:"task_states"`
 	ActiveContainers int                      `json:"active_containers"`
+	ContainerCircuit containerCircuitStatus   `json:"container_circuit"`
+	WorkerStats      executor.WorkerStatsInfo `json:"worker_stats"`
 	Timestamp        time.Time                `json:"timestamp"`
 }
 
@@ -71,6 +78,11 @@ func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 		GoHeapAllocBytes: m.HeapAlloc,
 		TaskStates:       taskStates,
 		ActiveContainers: activeContainers,
-		Timestamp:        time.Now().UTC(),
+		ContainerCircuit: containerCircuitStatus{
+			State:    h.runner.ContainerCircuitState(),
+			Failures: h.runner.ContainerCircuitFailures(),
+		},
+		WorkerStats: h.runner.WorkerStats(),
+		Timestamp:   time.Now().UTC(),
 	})
 }

@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 //go:build !windows
 
 package executor
@@ -8,14 +5,12 @@ package executor
 import (
 	"bufio"
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"io"
 	"strings"
 	"sync"
 	"testing"
 	"time"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // launchCodexAndDrain runs Launch for codex, drains both streams, and
@@ -59,7 +54,7 @@ func launchCodexAndDrain(t *testing.T, b *HostBackend, spec ContainerSpec) ([]ma
 			continue
 		}
 		var m map[string]any
-		if err := json.Unmarshal([]byte(line), &m, jsonopt.Read); err != nil {
+		if err := json.Unmarshal([]byte(line), &m); err != nil {
 			t.Logf("skipping non-JSON line: %q (%v)", line, err)
 			continue
 		}

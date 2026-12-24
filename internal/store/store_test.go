@@ -1,23 +1,20 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 // Tests for store.go: NewStore, loadAll, loadEvents, Close,
 // and full persistence round-trip integration tests.
 package store
 
 import (
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/constants"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 func TestNewStore_EmptyDir(t *testing.T) {
@@ -125,8 +122,9 @@ func TestPersistence_FullRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := newTestFileStore(t, dir)
 
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "round trip prompt", Title: "Round Trip Title", Timeout: 15})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "round trip prompt", Timeout: 15})
 	_ = s.UpdateTaskStatus(bg(), task.ID, "in_progress")
+	_ = s.UpdateTaskTitle(bg(), task.ID, "Round Trip Title")
 	_ = s.AccumulateSubAgentUsage(bg(), task.ID, SandboxActivityImplementation, TaskUsage{InputTokens: 100, CostUSD: 0.5})
 	_ = s.UpdateTaskWorktrees(bg(), task.ID, map[string]string{"/repo": "/wt"}, "task/rt")
 	_ = s.InsertEvent(bg(), task.ID, EventTypeStateChange, "in_progress")
@@ -198,10 +196,12 @@ func transitionToDone(t *testing.T, s *Store, id uuid.UUID) {
 func TestSummary_WrittenOnDoneTransition(t *testing.T) {
 	s := newTestStore(t)
 
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "summary test", Title: "Summary Test", Timeout: 10})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "summary test", Timeout: 10})
+	_ = s.UpdateTaskTitle(bg(), task.ID, "Summary Test")
 	_ = s.AccumulateSubAgentUsage(bg(), task.ID, SandboxActivityImplementation,
 		TaskUsage{InputTokens: 100, OutputTokens: 50, CostUSD: 0.42})
-	_ = s.UpdateTaskResult(bg(), task.ID, "", "", "end_turn", 3)
+	_ = s.UpdateTaskTestRun(bg(), task.ID, false, "pass")
+	_ = s.UpdateTaskTurns(bg(), task.ID, 3)
 
 	transitionToDone(t, s, task.ID)
 
@@ -228,6 +228,9 @@ func TestSummary_WrittenOnDoneTransition(t *testing.T) {
 	if math.Abs(summary.TotalCostUSD-0.42) > 1e-9 {
 		t.Errorf("TotalCostUSD = %v, want 0.42", summary.TotalCostUSD)
 	}
+	if summary.TestResult != "pass" {
+		t.Errorf("TestResult = %q, want 'pass'", summary.TestResult)
+	}
 	implUsage, ok := summary.ByActivity[SandboxActivityImplementation]
 	if !ok {
 		t.Error("ByActivity missing 'implementation'")
@@ -241,14 +244,17 @@ func TestSummary_WrittenOnDoneTransition(t *testing.T) {
 
 // TestSummary_WrittenOnForceDoneTransition verifies that ForceUpdateTaskStatus
 // also writes summary.json when transitioning to done, matching the behavior
-// of UpdateTaskStatus. This covers the "Mark as Done" no-session path that bypass the normal state machine via ForceUpdateTaskStatus.
+// of UpdateTaskStatus. This covers the auto-submit and manual "Mark as Done"
+// no-session paths that bypass the normal state machine via ForceUpdateTaskStatus.
 func TestSummary_WrittenOnForceDoneTransition(t *testing.T) {
 	s := newTestStore(t)
 
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "force done task", Title: "Force Done Task", Timeout: 10})
+	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "force done task", Timeout: 10})
+	_ = s.UpdateTaskTitle(bg(), task.ID, "Force Done Task")
 	_ = s.AccumulateSubAgentUsage(bg(), task.ID, SandboxActivityImplementation,
 		TaskUsage{InputTokens: 50, OutputTokens: 25, CostUSD: 0.21})
-	_ = s.UpdateTaskResult(bg(), task.ID, "", "", "end_turn", 2)
+	_ = s.UpdateTaskTestRun(bg(), task.ID, false, "pass")
+	_ = s.UpdateTaskTurns(bg(), task.ID, 2)
 
 	// Skip straight to done via ForceUpdateTaskStatus (no state machine check).
 	if err := s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusDone); err != nil {
@@ -270,6 +276,9 @@ func TestSummary_WrittenOnForceDoneTransition(t *testing.T) {
 	}
 	if summary.TotalTurns != 2 {
 		t.Errorf("TotalTurns = %d, want 2", summary.TotalTurns)
+	}
+	if summary.TestResult != "pass" {
+		t.Errorf("TestResult = %q, want 'pass'", summary.TestResult)
 	}
 }
 
@@ -383,6 +392,75 @@ func TestMigrateTaskJSON_AlreadyCurrent(t *testing.T) {
 	}
 }
 
+// TestMigrateTaskJSON_CanonicalizeDependsOn verifies that DependsOn entries
+// are trimmed, UUID-validated, deduplicated, and sorted.
+func TestMigrateTaskJSON_CanonicalizeDependsOn(t *testing.T) {
+	id1 := uuid.New()
+	id2 := uuid.New()
+	// Ensure id1 < id2 in canonical string form for predictable sort assertion.
+	if id1.String() > id2.String() {
+		id1, id2 = id2, id1
+	}
+
+	// Include: whitespace padding, duplicate (id1 repeated), invalid UUID, and
+	// uppercase variant of id2 that should round-trip to lowercase.
+	raw := []byte(fmt.Sprintf(`{
+		"schema_version": %d,
+		"id": "11111111-1111-1111-1111-111111111111",
+		"prompt": "p",
+		"status": "backlog",
+		"timeout": 30,
+		"created_at": "2024-01-01T00:00:00Z",
+		"updated_at": "2024-01-01T00:00:00Z",
+		"depends_on": [" %s ", "%s", "not-a-uuid", "%s"]
+	}`,
+		constants.CurrentTaskSchemaVersion,
+		id1.String(), id2.String(),
+		id1.String(), // duplicate
+	))
+
+	task, changed, err := migrateTaskJSON(raw, time.Now())
+	if err != nil {
+		t.Fatalf("migrateTaskJSON: %v", err)
+	}
+	if !changed {
+		t.Error("expected changed=true for DependsOn requiring canonicalization")
+	}
+
+	want := []string{id1.String(), id2.String()}
+	slices.Sort(want)
+	if !slices.Equal(task.DependsOn, want) {
+		t.Errorf("DependsOn = %v, want %v", task.DependsOn, want)
+	}
+}
+
+// TestMigrateTaskJSON_InvalidDependsOnDropped verifies that a DependsOn list
+// containing only invalid UUIDs results in nil (keeping JSON clean).
+func TestMigrateTaskJSON_InvalidDependsOnDropped(t *testing.T) {
+	now := "2024-01-01T00:00:00Z"
+	raw := []byte(fmt.Sprintf(`{
+		"schema_version": %d,
+		"id": "22222222-2222-2222-2222-222222222222",
+		"prompt": "p",
+		"status": "backlog",
+		"timeout": 30,
+		"created_at": %q,
+		"updated_at": %q,
+		"depends_on": ["not-a-uuid", "also-not", ""]
+	}`, constants.CurrentTaskSchemaVersion, now, now))
+
+	task, changed, err := migrateTaskJSON(raw, time.Now())
+	if err != nil {
+		t.Fatalf("migrateTaskJSON: %v", err)
+	}
+	if !changed {
+		t.Error("expected changed=true when invalid DependsOn entries are dropped")
+	}
+	if task.DependsOn != nil {
+		t.Errorf("DependsOn = %v, want nil after dropping all invalid entries", task.DependsOn)
+	}
+}
+
 // TestLoadAll_MigratesLegacyJSON is an integration test that writes a legacy
 // task.json (no schema_version, no status, no timeout, no timestamps) directly
 // to disk, loads it via NewStore, and asserts that:
@@ -430,7 +508,7 @@ func TestLoadAll_MigratesLegacyJSON(t *testing.T) {
 		t.Fatalf("read migrated task.json: %v", err)
 	}
 	var persisted Task
-	if err := json.Unmarshal(raw, &persisted, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(raw, &persisted); err != nil {
 		t.Fatalf("unmarshal persisted task.json: %v", err)
 	}
 	if persisted.SchemaVersion != constants.CurrentTaskSchemaVersion {
@@ -438,53 +516,6 @@ func TestLoadAll_MigratesLegacyJSON(t *testing.T) {
 	}
 	if persisted.Status != TaskStatusBacklog {
 		t.Errorf("persisted Status = %q, want %q", persisted.Status, TaskStatusBacklog)
-	}
-}
-
-// TestLoadAll_TaskFromSeveralFolderWorkspace verifies that a task.json written
-// when a workspace could span several folders still loads: its worktree_paths
-// map keeps an entry per folder, and the retired mount_worktrees field is
-// ignored rather than failing the load.
-func TestLoadAll_TaskFromSeveralFolderWorkspace(t *testing.T) {
-	dir := t.TempDir()
-	id := uuid.New()
-	taskDir := filepath.Join(dir, id.String())
-	if err := os.MkdirAll(filepath.Join(taskDir, "traces"), 0755); err != nil {
-		t.Fatal(err)
-	}
-	stored, err := json.Marshal(map[string]any{
-		"schema_version":  constants.CurrentTaskSchemaVersion,
-		"id":              id.String(),
-		"prompt":          "work across two repos",
-		"status":          string(TaskStatusWaiting),
-		"timeout":         60,
-		"mount_worktrees": true,
-		"branch_name":     "task/" + id.String()[:8],
-		"worktree_paths": map[string]string{
-			"/repos/api": "/worktrees/" + id.String() + "/api",
-			"/repos/web": "/worktrees/" + id.String() + "/web",
-		},
-	}, jsonopt.Write)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(taskDir, "task.json"), stored, 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	s, err := newTestFileStore(t, dir)
-	if err != nil {
-		t.Fatalf("NewStore: %v", err)
-	}
-	task, err := s.GetTask(bg(), id)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
-	}
-	if task.Status != TaskStatusWaiting {
-		t.Errorf("Status = %q, want %q", task.Status, TaskStatusWaiting)
-	}
-	if len(task.WorktreePaths) != 2 || task.WorktreePaths["/repos/web"] == "" {
-		t.Errorf("WorktreePaths = %v, want both folders' worktrees", task.WorktreePaths)
 	}
 }
 
@@ -506,7 +537,7 @@ func TestCreateTask_StampsSchemaVersion(t *testing.T) {
 		t.Fatalf("read task.json: %v", err)
 	}
 	var persisted Task
-	if err := json.Unmarshal(raw, &persisted, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(raw, &persisted); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	if persisted.SchemaVersion != constants.CurrentTaskSchemaVersion {
@@ -540,8 +571,8 @@ func TestMutationMethods_StampSchemaVersion(t *testing.T) {
 
 	// After loading, schema version is already migrated to current.
 	// Perform a mutation to confirm the version stays current.
-	if err := s.UpdateTaskTags(bg(), id, []string{"updated"}); err != nil {
-		t.Fatalf("UpdateTaskTags: %v", err)
+	if err := s.UpdateTaskTitle(bg(), id, "Updated Title"); err != nil {
+		t.Fatalf("UpdateTaskTitle: %v", err)
 	}
 
 	raw, err := os.ReadFile(taskFile)
@@ -549,14 +580,14 @@ func TestMutationMethods_StampSchemaVersion(t *testing.T) {
 		t.Fatalf("read task.json: %v", err)
 	}
 	var persisted Task
-	if err := json.Unmarshal(raw, &persisted, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(raw, &persisted); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	if persisted.SchemaVersion != constants.CurrentTaskSchemaVersion {
 		t.Errorf("SchemaVersion after mutation = %d, want %d", persisted.SchemaVersion, constants.CurrentTaskSchemaVersion)
 	}
-	if len(persisted.Tags) != 1 || persisted.Tags[0] != "updated" {
-		t.Errorf("Tags = %v, want [updated]", persisted.Tags)
+	if persisted.Title != "Updated Title" {
+		t.Errorf("Title = %q, want 'Updated Title'", persisted.Title)
 	}
 }
 
@@ -827,10 +858,14 @@ func TestStatusIndex_SortedByPositionThenCreatedAt(t *testing.T) {
 func TestCountRegularInProgress(t *testing.T) {
 	s := newTestStore(t)
 
-	// One in-progress task and one backlog task.
-	t1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "running", Timeout: 10})
+	// One regular in-progress task.
+	t1, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "regular", Timeout: 10})
 	_ = s.UpdateTaskStatus(bg(), t1.ID, TaskStatusInProgress)
-	_, _ = s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "queued", Timeout: 10})
+
+	// One test-run in-progress task.
+	t2, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test run", Timeout: 10})
+	_ = s.UpdateTaskStatus(bg(), t2.ID, TaskStatusInProgress)
+	_ = s.UpdateTaskTestRun(bg(), t2.ID, true, "")
 
 	if got := s.CountRegularInProgress(); got != 1 {
 		t.Errorf("CountRegularInProgress() = %d, want 1", got)

@@ -6,7 +6,7 @@ The store implementation lives in `internal/store/`.
 
 ## Directory Layout
 
-Task data is scoped by workspace. Each workspace record in `~/.wallfacer/workspaces.json` carries a stable `DataKey` (a 16-hex-character storage handle, decoupled from the folder), and the data root is `~/.wallfacer/data/<data-key>/`. Workspaces migrated from the legacy `workspace-groups.json` keep the SHA-256 path-set hash that already named their directory as their initial `DataKey`; workspaces created explicitly get a random key. Re-pointing a workspace to another folder does not change its `DataKey`, so task history stays attached. See [Workspaces & Configuration](workspaces-and-config.md).
+Task data is scoped by workspace. Each workspace record in `~/.wallfacer/workspaces.json` carries a stable `DataKey` (a 16-hex-character storage handle, decoupled from the folder set), and the data root is `~/.wallfacer/data/<data-key>/`. Workspaces migrated from the legacy `workspace-groups.json` keep the SHA-256 path-set hash that already named their directory as their initial `DataKey`; workspaces created explicitly get a random key. Editing a workspace's folders does not change its `DataKey`, so task history stays attached. See [Workspaces & Configuration](workspaces-and-config.md).
 
 Within the scoped data directory, each task gets its own UUID-named directory:
 
@@ -26,6 +26,7 @@ data/<data-key>/
 │   │   └── ...
 │   ├── turn-usage.jsonl       # Per-turn token usage log (append-only)
 │   ├── oversight.json         # Oversight summary (generated async)
+│   ├── oversight-test.json    # Test-agent oversight summary
 │   ├── summary.json           # Immutable completion snapshot (cost dashboard)
 │   └── tombstone.json         # Soft-delete marker (only if deleted)
 ├── <uuid-2>/
@@ -43,9 +44,9 @@ The `Task` struct (`internal/store/models.go`) is the core domain model. All fie
 |---|---|---|---|
 | `SchemaVersion` | `int` | `schema_version` | On-disk schema version (currently `2`) |
 | `ID` | `uuid.UUID` | `id` | Unique task identifier |
-| `Title` | `string` | `title` | Display title: the create request's `title`, else the prompt's first non-blank line (`store.DeriveTitle`) |
-| `Kind` | `TaskKind` | `kind` | Execution mode. `""` for a standard task, `"planning"` for the planning task mode. A historical `"idea-agent"` value may persist on old rows; it plays no role in dispatch. Records with `"routine"` are skipped at load and stay on disk unread. |
-| `FlowID` | `string` | `flow_id` | Slug of the user-authored fleet a stored task names. Kept so stored tasks load unchanged; no writer sets it and dispatch does not read it. A run of a task whose `FlowID` is set and is not `implement` writes one `system` event of kind `fleet:removed` on its timeline (`internal/runner/removed_fleet.go`). |
+| `Title` | `string` | `title` | Display title (auto-generated or user-set) |
+| `Kind` | `TaskKind` | `kind` | Execution mode. `""` for a standard task, `"routine"` for routine cards, `"planning"` for the planning task mode. A historical `"idea-agent"` value may persist on old rows; with the idea-agent subsystem removed it plays no role in flow resolution. |
+| `FlowID` | `string` | `flow_id` | Flow slug the runner dispatches this task against. Resolution (`flow.Registry.ResolveForTask`) uses `FlowID` when it names a registered flow and falls back to `implement` otherwise (empty, or pinned to a since-removed slug like `brainstorm`). The only built-in slug is `implement`. See [Agent Graph](../guide/agent-graph.md). |
 | `Tags` | `[]string` | `tags` | Labels for categorization (e.g. `"priority:1"`) |
 
 ### State and Lifecycle
@@ -58,6 +59,8 @@ The `Task` struct (`internal/store/models.go`) is the core domain model. All fie
 | `CreatedAt` | `time.Time` | `created_at` | Task creation timestamp |
 | `StartedAt` | `*time.Time` | `started_at` | First transition to `in_progress` |
 | `UpdatedAt` | `time.Time` | `updated_at` | Last mutation timestamp |
+| `ScheduledAt` | `*time.Time` | `scheduled_at` | Optional future time before auto-promotion |
+| `DependsOn` | `[]string` | `depends_on` | UUIDs of tasks that must reach `done` first |
 
 `TaskStatus` values: `backlog`, `in_progress`, `waiting`, `committing`, `done`, `failed`, `cancelled`.
 
@@ -80,7 +83,7 @@ The `Task` struct (`internal/store/models.go`) is the core domain model. All fie
 | `StopReason` | `*string` | `stop_reason` | Why the agent stopped (`end_turn`, `max_tokens`, etc.) |
 | `Turns` | `int` | `turns` | Number of agent turns completed |
 | `Timeout` | `int` | `timeout` | Timeout in minutes (clamped to 1-1440, default 60) |
-| `Sandbox` | `harness.ID` | `sandbox` | Workspace-level harness hint (e.g. `"claude"`, `"codex"`, `"cursor"`, `"opencode"`, `"pi"`, or empty). Set via `PATCH /api/tasks/{id}` after creation; POST no longer accepts this field. The runner's resolver reads it below a role's per-call harness pin. |
+| `Sandbox` | `harness.ID` | `sandbox` | Workspace-level harness hint (e.g. `"claude"`, `"codex"`, `"cursor"`, `"opencode"`, `"pi"`, `"topos"`, or empty). Set via `PATCH /api/tasks/{id}` after creation; POST no longer accepts this field. The runner's resolver reads it below the agent's Harness pin. |
 | `SandboxByActivity` | `map[SandboxActivity]harness.ID` | `sandbox_by_activity` | **Deprecated.** Per-activity harness overrides. New tasks don't populate this; harness routing lives on the agent definition now. The runner still reads it if present for back-compat. |
 | `ModelOverride` | `*string` | `model_override` | Per-task model override; nil = global default |
 | `Environment` | `*ExecutionEnvironment` | `environment` | Runtime environment snapshot for reproducibility |
@@ -92,6 +95,8 @@ The `Task` struct (`internal/store/models.go`) is the core domain model. All fie
 | `MaxCostUSD` | `float64` | `max_cost_usd` | Cost ceiling (0 = unlimited) |
 | `MaxInputTokens` | `int` | `max_input_tokens` | Input token ceiling (0 = unlimited) |
 | `FailureCategory` | `FailureCategory` | `failure_category` | Root cause of last failure |
+| `AutoRetryBudget` | `map[FailureCategory]int` | `auto_retry_budget` | Per-category retry allowances |
+| `AutoRetryCount` | `int` | `auto_retry_count` | Total auto-retries consumed (capped at 3) |
 | `RetryHistory` | `[]RetryRecord` | `retry_history` | Past execution snapshots (pruned to last 10) |
 
 ### Usage
@@ -102,16 +107,40 @@ The `Task` struct (`internal/store/models.go`) is the core domain model. All fie
 | `UsageBreakdown` | `map[SandboxActivity]TaskUsage` | `usage_breakdown` | Per-sub-agent usage attribution |
 | `TruncatedTurns` | `[]int` | `truncated_turns` | Turns whose output was truncated by size budget |
 
+### Ownership and Tenancy
+
+Two principal fields scope a task to a user and an org in cloud deployments. Both are empty for anonymous tasks (local deployments, or requests without JWT claims in context). They are populated by the handler from the request principal; the store never resolves claims itself.
+
+| Field | Type | JSON Key | Description |
+|---|---|---|---|
+| `CreatedBy` | `string` | `created_by` | Principal ID (JWT `sub`) of the user who dispatched the task. Empty for anonymous tasks. |
+| `OrgID` | `string` | `org_id` | Organization (JWT `org_id`) that owns the task in multi-tenant deployments. Empty for anonymous tasks and users with no current org. Cloud queries filter on this field via `TasksForPrincipal`; local queries ignore it. |
+
+See [Tenant Filtering](#tenant-filtering) below for the visibility rules.
+
 ### Worktree Isolation
 
 | Field | Type | JSON Key | Description |
 |---|---|---|---|
-| `WorktreePaths` | `map[string]string` | `worktree_paths` | Host repo path to worktree path. One entry for a new task; a task stored when a workspace could span several folders has one per folder |
+| `WorktreePaths` | `map[string]string` | `worktree_paths` | Host repo path to worktree path |
 | `BranchName` | `string` | `branch_name` | Task branch (`task/<uuid8>`) |
 | `CommitHashes` | `map[string]string` | `commit_hashes` | Post-merge commit hash per repo |
 | `BaseCommitHashes` | `map[string]string` | `base_commit_hashes` | Default branch HEAD before merge |
 | `SnapshotDiffs` | `map[string]string` | `snapshot_diffs` | Pre-computed diffs for non-git workspaces (repoPath → diff text) |
 | `CommitMessage` | `string` | `commit_message` | Generated commit message from commit pipeline |
+| `MountWorktrees` | `bool` | `mount_worktrees` | Legacy flag retained for back-compat; execution is host-process with the worktree as CWD |
+
+### Test Verification
+
+| Field | Type | JSON Key | Description |
+|---|---|---|---|
+| `IsTestRun` | `bool` | `is_test_run` | True while task is running as a test verifier |
+| `LastTestResult` | `string` | `last_test_result` | `"pass"`, `"fail"`, or `""` |
+| `TestRunStartTurn` | `int` | `test_run_start_turn` | Turn boundary between implementation and test phases |
+| `PendingTestFeedback` | `string` | `pending_test_feedback` | Failing test outcome awaiting auto-resume |
+| `TestFailCount` | `int` | `test_fail_count` | Consecutive test failures (caps auto-resume) |
+| `CustomPassPatterns` | `[]string` | `custom_pass_patterns` | User regex patterns that force "pass" verdict |
+| `CustomFailPatterns` | `[]string` | `custom_fail_patterns` | User regex patterns that force "fail" verdict |
 
 ## Supporting Data Models
 
@@ -204,7 +233,7 @@ type OversightPhase struct {
 
 `OversightStatus` values: `pending`, `generating`, `ready`, `failed`.
 
-Stored in `oversight.json` alongside `task.json`. An `oversight-test.json` left by an earlier release stays on disk unread.
+Stored in `oversight.json` (implementation) and `oversight-test.json` (test agent) alongside `task.json`.
 
 ### TaskSummary
 
@@ -222,6 +251,7 @@ type TaskSummary struct {
     TotalTurns              int                          `json:"total_turns"`
     TotalCostUSD            float64                      `json:"total_cost_usd"`
     ByActivity              map[SandboxActivity]TaskUsage `json:"by_activity"`
+    TestResult              string                       `json:"test_result"`
     PhaseCount              int                          `json:"phase_count"`
     FailureCategory         FailureCategory              `json:"failure_category,omitempty"`
 }
@@ -302,14 +332,18 @@ type Tombstone struct {
 
 ### SandboxActivity
 
-Identifies which phase of a task a host-process run belongs to. It drives **usage attribution** (token and cost totals roll up per activity so the cost dashboard can break spend down by role) and per-activity harness routing: a task's `sandbox_by_activity` map and the env vars like `WALLFACER_SANDBOX_IMPLEMENTATION` key off these values.
+Identifies which phase of a task a host-process run belongs to. Primary use today is **usage attribution**: token and cost totals roll up per activity so the cost dashboard can break spend down by role. The legacy per-activity harness routing tier (env vars like `WALLFACER_SANDBOX_IMPLEMENTATION`) still keys off these values for back-compat, but new installs should pin harness on the agent definition instead. See [Agent Graph](../guide/agent-graph.md).
 
 | Constant | Value | Usage |
 |---|---|---|
 | `SandboxActivityImplementation` | `"implementation"` | Main implementation phase (routing + attribution) |
+| `SandboxActivityTesting` | `"testing"` | Test execution phase (routing + attribution) |
 | `SandboxActivityRefinement` | `"refinement"` | Prompt refinement (routing + attribution) |
+| `SandboxActivityTitle` | `"title"` | Title generation (routing + attribution) |
 | `SandboxActivityOversight` | `"oversight"` | Oversight generation (routing + attribution) |
 | `SandboxActivityCommitMessage` | `"commit_message"` | Commit message generation (routing + attribution) |
+| `SandboxActivityTest` | `"test"` | Attribution-only (not used for harness routing) |
+| `SandboxActivityOversightTest` | `"oversight-test"` | Attribution-only (not used for harness routing) |
 
 ### FailureCategory
 
@@ -323,6 +357,7 @@ Machine-readable root cause classification for failed tasks:
 | `FailureCategoryContainerCrash` | `"container_crash"` | Agent host process exited unexpectedly |
 | `FailureCategoryAgentError` | `"agent_error"` | Agent returned an error |
 | `FailureCategorySyncError` | `"sync_error"` | Rebase/sync operation failed |
+| `FailureCategoryModelCredential` | `"model_credential_missing"` | In-process run refused before start: no model credential configured |
 | `FailureCategoryUnknown` | `"unknown"` | Unclassified failure |
 
 The `FailureCategoryContainerCrash` symbol and its `"container_crash"` value are legacy vocabulary; the behavior they classify is a host-process exit.
@@ -428,6 +463,20 @@ After every write, `notify()` stamps a monotonically increasing sequence number 
 1. Appends to a bounded replay buffer (512 entries) so reconnecting SSE clients can catch up without a full snapshot.
 2. Non-blocking send to all active subscriber channels (capacity 256, `pubsub.DefaultChannelSize`). If a subscriber's buffer is full, the delta is dropped for that subscriber.
 3. Wake signal to lightweight wake-only subscribers (capacity 1, coalesces bursts).
+
+## Tenant Filtering
+
+In multi-tenant cloud deployments the store filters task reads by the calling principal. The `Principal` type (`internal/store/principal.go`) is the minimal identity surface the store needs; it carries only `Sub` (JWT `sub`, used for attribution) and `OrgID` (JWT `org_id`, used for tenant isolation). It is defined in the store package so the domain layer never imports the HTTP or JWT packages; handlers translate `auth.Claims` to `*store.Principal` at the request boundary.
+
+`TasksForPrincipal(ctx, p, includeArchived)` returns the tasks visible to a principal. Three task shapes get different visibility:
+
+| Task shape | Who sees it |
+|---|---|
+| `CreatedBy=""`, `OrgID=""` (legacy) | Any signed-in user plus local mode |
+| `CreatedBy=U`, `OrgID=""` (self) | Only user U |
+| `CreatedBy=*`, `OrgID=X` (org) | Anyone whose `claims.OrgID = X` |
+
+Legacy tasks (created before the cloud/org concept) have no recorded owner and are treated as deployment-shared, so single-user upgrades to cloud mode keep their history. A `nil` principal (local mode or anonymous call) bypasses filtering entirely and sees all tasks. Sort order matches `ListTasks` (position, then creation time).
 
 ## Event Sourcing
 
@@ -552,14 +601,15 @@ Turn output files are also subject to a per-turn size budget (`WALLFACER_MAX_TUR
 
 The store uses a forward-only migration system in `internal/store/migrate.go`. Every `task.json` is passed through `migrateTaskJSON()` on load, which applies migration steps in order:
 
-1. Move the deprecated `Model` field to `ModelOverride` when `ModelOverride` is unset, then clear `Model`.
-2. Default missing values: `Status` to `"backlog"`, `Timeout` to `60`, `CreatedAt`/`UpdatedAt` from file mod time.
+1. Default missing values: `Status` to `"backlog"`, `Timeout` to `60`, `CreatedAt`/`UpdatedAt` from file mod time.
+2. Canonicalize `DependsOn`: trim whitespace, validate UUIDs, deduplicate, sort.
 3. Normalize `Sandbox` and `SandboxByActivity` via validation helpers.
-4. Stamp `SchemaVersion = constants.CurrentTaskSchemaVersion`.
+4. Backfill `AutoRetryBudget` for tasks created before schema version 2.
+5. Stamp `SchemaVersion = constants.CurrentTaskSchemaVersion`.
 
-Keys a stored record carries that `Task` does not declare, such as an older record's `depends_on`, `title_generating`, `is_test_run`, `last_test_result`, `custom_pass_patterns` or `criteria`, are dropped on load and disappear on the record's next save. A `sandbox_by_activity` entry for an activity that no longer routes (`testing`, `title`) is dropped by the same normalization.
+If any migration step modifies the task, the migrated version is persisted back to disk so future loads skip migration. The `CurrentTaskSchemaVersion` constant lives in `internal/constants` (currently `2`) and is incremented whenever a new migration step is added.
 
-If any migration step modifies the task, the migrated version is persisted back to disk so future loads skip migration. The `CurrentTaskSchemaVersion` constant lives in `internal/constants` (currently `3`) and is incremented whenever a new migration step is added.
+Migration also handles the deprecated `Model` field by moving its value to `ModelOverride`.
 
 ## Spec Document Model
 

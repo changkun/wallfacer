@@ -1,12 +1,7 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package apicontract
 
 import (
-	"encoding/json/v2"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"encoding/json"
 )
 
 // routeJSON is the JSON representation emitted to docs/internals/api-contract.json.
@@ -36,7 +31,7 @@ func GenerateContractJSON() ([]byte, error) {
 		RouteCount:    len(Routes),
 		Routes:        rs,
 	}
-	b, err := json.Marshal(c, jsonopt.Write, jsonopt.Indent)
+	b, err := json.MarshalIndent(c, "", "  ")
 	if err != nil {
 		return nil, err
 	}

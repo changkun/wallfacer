@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package handler
 
 import (
@@ -12,8 +9,10 @@ import (
 
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -78,6 +77,55 @@ func defaultSandbox(cfg envconfig.Config) harness.ID {
 	return harness.Claude
 }
 
+// workspaceVisible reports whether the active workspace set (by its group key)
+// is present in the principal-visible group list. Used to drop a cross-org
+// active workspace from the config so an org switch doesn't carry the previous
+// org's board over.
+func workspaceVisible(groups []workspace.Workspace, workspaces []string) bool {
+	key := workspace.GroupKey(workspaces)
+	for _, g := range groups {
+		if workspace.GroupKey(g.Folders) == key {
+			return true
+		}
+	}
+	return false
+}
+
+// workspaceVisibleTo reports whether the active workspace set is visible to the
+// request's principal. Local mode (no principal) always passes. Mirrors the
+// org/personal isolation buildConfigResponse applies, so every browser-facing
+// surface agrees on whether a workspace is active for this caller.
+func (h *Handler) workspaceVisibleTo(ctx context.Context, workspaces []string) bool {
+	if len(workspaces) == 0 {
+		return false
+	}
+	// Isolation is by principal presence, not deployment mode: an anonymous
+	// caller (no session — the local default, and cloud logged-out) sees every
+	// workspace; a signed-in caller sees only their personal/org scope. This
+	// matches the task filter (store.TasksForPrincipal), so a signed-in local
+	// run isolates projects the same way tasks are isolated.
+	c, ok := auth.PrincipalFromContext(ctx)
+	if !ok || c == nil {
+		return true
+	}
+	groups, _ := workspace.LoadGroups(h.configDir)
+	groups = workspace.WorkspacesForPrincipal(groups, &workspace.Principal{Sub: c.Sub, OrgID: c.OrgID})
+	return workspaceVisible(groups, workspaces)
+}
+
+// visibleWorkspaces returns the active workspaces, or nil when the active
+// workspace group is hidden from the request's principal. Browser-facing
+// read handlers (files, specs, plan, terminal) use this instead of
+// currentWorkspaces() so an org-scoped workspace does not leak into a
+// session that config.go reports as having "no workspace".
+func (h *Handler) visibleWorkspaces(ctx context.Context) []string {
+	workspaces := h.currentWorkspaces()
+	if h.workspaceVisibleTo(ctx, workspaces) {
+		return workspaces
+	}
+	return nil
+}
+
 // activeGroupInfo describes a workspace group with open stores,
 // including per-status task counts for the frontend to display.
 type activeGroupInfo struct {
@@ -116,9 +164,25 @@ func (h *Handler) activeGroupInfos(ctx context.Context) []activeGroupInfo {
 // GET /api/config and reused by UpdateWorkspaces after a workspace switch.
 // When cfg is nil (env file not readable), sandbox-related fields use safe defaults.
 func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config) map[string]any {
+	promptsDir := h.runner.Prompts().PromptsDir()
 	workspaces := h.currentWorkspaces()
 
 	groups, _ := workspace.LoadGroups(h.configDir)
+	// Org / personal filtering by principal presence (local and cloud alike):
+	// a signed-in caller sees only groups their principal is allowed to see; an
+	// anonymous caller (no session) sees every group. We resolve the principal
+	// directly from ctx since buildConfigResponse doesn't take *Request.
+	if c, ok := auth.PrincipalFromContext(ctx); ok && c != nil {
+		groups = workspace.WorkspacesForPrincipal(groups, &workspace.Principal{Sub: c.Sub, OrgID: c.OrgID})
+		// The active workspace is global server state. After an org switch it
+		// may still point at the previous org's group; if this principal can't
+		// see that group, don't present it as active. They get their org's
+		// groups (or the picker), a clean per-org view rather than the prior
+		// org's board carried across the switch.
+		if len(workspaces) > 0 && !workspaceVisible(groups, workspaces) {
+			workspaces = nil
+		}
+	}
 
 	workspaceBrowserPath := ""
 	if len(workspaces) > 0 {
@@ -153,11 +217,12 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 	// them against activeGroupInfos entries. Per-group concurrency overrides
 	// ride along so the In-Progress column editor can show the current value.
 	type keyedGroup struct {
-		ID          string   `json:"id,omitempty"`
-		Name        string   `json:"name,omitempty"`
-		Workspaces  []string `json:"workspaces"`
-		Key         string   `json:"key"`
-		MaxParallel *int     `json:"max_parallel,omitzero"`
+		ID              string   `json:"id,omitempty"`
+		Name            string   `json:"name,omitempty"`
+		Workspaces      []string `json:"workspaces"`
+		Key             string   `json:"key"`
+		MaxParallel     *int     `json:"max_parallel,omitempty"`
+		MaxTestParallel *int     `json:"max_test_parallel,omitempty"`
 	}
 	keyedGroups := make([]keyedGroup, 0, len(groups))
 	for _, g := range groups {
@@ -180,28 +245,53 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 			folders = []string{} // never marshal null; the frontend joins this
 		}
 		keyedGroups = append(keyedGroups, keyedGroup{
-			ID:          g.ID,
-			Name:        g.Name,
-			Workspaces:  folders,
-			Key:         key,
-			MaxParallel: g.MaxParallel,
+			ID:              g.ID,
+			Name:            g.Name,
+			Workspaces:      folders,
+			Key:             key,
+			MaxParallel:     g.MaxParallel,
+			MaxTestParallel: g.MaxTestParallel,
 		})
 	}
 
+	watcherNames := []string{"auto-promote", "auto-retry", "auto-test", "auto-submit", "auto-sync", "auto-review"}
+	watcherHealth := make([]watcherHealthEntry, 0, len(watcherNames))
+	for _, name := range watcherNames {
+		if wb, ok := h.breakers[name]; ok {
+			watcherHealth = append(watcherHealth, wb.healthEntry(name))
+		}
+	}
+
 	resp := map[string]any{
-		"workspaces":             workspaces,
-		"workspace_id":           h.activeWorkspaceID(),
-		"workspace_browser_path": workspaceBrowserPath,
-		"workspace_groups":       keyedGroups,
-		"sandbox_activities":     store.SandboxActivities,
-		"sandboxes":              harness.All(),
-		"default_sandbox":        harness.Claude,
-		"sandbox_usable":         allSandboxesUsable(),
-		"sandbox_reasons":        map[string]string{},
-		"activity_sandboxes":     map[string]string{},
-		"default_model":          "",
-		"payload_limits":         payloadLimits,
-		"active_groups":          h.activeGroupInfos(ctx),
+		"workspaces":                workspaces,
+		"workspace_id":              h.activeWorkspaceID(),
+		"workspace_browser_path":    workspaceBrowserPath,
+		"workspace_groups":          keyedGroups,
+		"prompts_dir":               promptsDir,
+		"sandbox_activities":        store.SandboxActivities,
+		"sandboxes":                 harness.All(),
+		"default_sandbox":           harness.Claude,
+		"sandbox_usable":            allSandboxesUsable(),
+		"sandbox_reasons":           map[string]string{},
+		"activity_sandboxes":        map[string]string{},
+		"autoimplement":             h.AutoimplementEnabled(),
+		"autotest":                  h.AutotestEnabled(),
+		"autosubmit":                h.AutosubmitEnabled(),
+		"autosync":                  h.AutosyncEnabled(),
+		"autopush":                  h.AutopushEnabled(),
+		"review":                    h.ReviewEnabled(),
+		"default_model":             "",
+		"payload_limits":            payloadLimits,
+		"watcher_health":            watcherHealth,
+		"active_groups":             h.activeGroupInfos(ctx),
+		"terminal_enabled":          true,
+		"agent_session_window_days": 30,
+		"auth_enabled":              h.auth != nil,
+		"auth_redirect_enabled":     h.auth != nil && !h.redirectSignInOff,
+		"github":                    h.githubStatus(ctx),
+	}
+	if h.authURL != "" {
+		resp["auth_url"] = h.authURL
 	}
 	if cfg == nil {
 		return resp
@@ -229,6 +319,8 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 	resp["sandbox_reasons"] = sandboxReasons
 	resp["activity_sandboxes"] = cfg.SandboxByActivity()
 	resp["default_model"] = cfg.DefaultModel
+	resp["terminal_enabled"] = cfg.TerminalEnabled
+	resp["agent_session_window_days"] = cfg.AgentSessionWindowDays
 	return resp
 }
 
@@ -243,11 +335,18 @@ func (h *Handler) GetConfig(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, h.buildConfigResponse(r.Context(), cfg))
 }
 
-// UpdateConfig handles PUT /api/config: it saves the workspace groups (with
-// their per-group parallel limits) and answers with the updated config.
+// UpdateConfig handles PUT /api/config to update server-level settings.
 func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 	req, ok := httpjson.DecodeBody[struct {
-		WorkspaceGroups []workspace.Workspace `json:"workspace_groups"`
+		Autoimplement    *bool                 `json:"autoimplement"`
+		Autotest         *bool                 `json:"autotest"`
+		Autosubmit       *bool                 `json:"autosubmit"`
+		Autosync         *bool                 `json:"autosync"`
+		Autopush         *bool                 `json:"autopush"`
+		Review           *bool                 `json:"review"`
+		Ideation         *bool                 `json:"ideation"`          // retired; accepted for old clients but ignored
+		IdeationInterval *int                  `json:"ideation_interval"` // retired; accepted for old clients but ignored
+		WorkspaceGroups  []workspace.Workspace `json:"workspace_groups"`
 	}](w, r)
 	if !ok {
 		return
@@ -259,5 +358,58 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		h.reloadGroupLimits()
 	}
-	h.GetConfig(w, r)
+	// Background passes outlive the HTTP request, so they must run on a
+	// detached context: r.Context() is cancelled the moment UpdateConfig
+	// returns (mirrors the agent exec goroutine).
+	applyBoolToggle(context.Background(), req.Autoimplement, h.SetAutoimplement, h.AutoimplementEnabled, h.tryAutoPromote)
+	applyBoolToggle(context.Background(), req.Autotest, h.SetAutotest, h.AutotestEnabled, h.tryAutoTest)
+	applyBoolToggle(context.Background(), req.Autosubmit, h.SetAutosubmit, h.AutosubmitEnabled, h.tryAutoSubmit)
+	applyBoolToggle(context.Background(), req.Autosync, h.SetAutosync, h.AutosyncEnabled, h.checkAndSyncWaitingTasks)
+	applyBoolToggle(context.Background(), req.Review, h.SetReview, h.ReviewEnabled, h.tryAutoReview)
+	// Persist any toggle changes to the viewed group so switching away
+	// and back does not reset the user's automation choices, and a
+	// different group on this server stays manual unless the user turns
+	// automation on for it explicitly.
+	if req.Autoimplement != nil || req.Autotest != nil ||
+		req.Autosubmit != nil || req.Autosync != nil {
+		h.persistCurrentGroupToggles()
+	}
+	// Auto-push: update both the in-memory toggle and the .env file so the
+	// runner (which reads .env on every commit) picks it up immediately.
+	if req.Autopush != nil {
+		h.SetAutopush(*req.Autopush)
+		if h.envFile != "" {
+			v := "false"
+			if *req.Autopush {
+				v = "true"
+			}
+			if err := envconfig.Update(h.envFile, envconfig.Updates{AutoPush: &v}); err != nil {
+				logger.Handler.Warn("config: failed to persist autopush setting to .env", "error", err)
+			}
+		}
+	}
+	resp := map[string]any{
+		"autoimplement": h.AutoimplementEnabled(),
+		"autotest":      h.AutotestEnabled(),
+		"autosubmit":    h.AutosubmitEnabled(),
+		"autosync":      h.AutosyncEnabled(),
+		"autopush":      h.AutopushEnabled(),
+		"review":        h.ReviewEnabled(),
+	}
+	httpjson.Write(w, http.StatusOK, resp)
+}
+
+// applyBoolToggle applies a tri-state bool field from a config update: when
+// reqVal is non-nil it stores the value, and if the feature is then enabled it
+// kicks an immediate background pass via onEnable. ctx must be detached from
+// the HTTP request because the pass outlives the request; callers pass
+// context.Background().
+func applyBoolToggle(ctx context.Context, reqVal *bool, set func(bool), enabled func() bool, onEnable func(context.Context)) {
+	if reqVal == nil {
+		return
+	}
+	set(*reqVal)
+	if enabled() {
+		go onEnable(ctx)
+	}
 }

@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package executor
 
 import (
@@ -46,6 +43,7 @@ func TestBackendStateString(t *testing.T) {
 	}{
 		{StateCreating, "creating"},
 		{StateRunning, "running"},
+		{StateStreaming, "streaming"},
 		{StateStopping, "stopping"},
 		{StateStopped, "stopped"},
 		{StateFailed, "failed"},

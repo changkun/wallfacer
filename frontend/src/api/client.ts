@@ -8,7 +8,6 @@ export class ApiError extends Error {
   code: string;
   constructor(status: number, body: unknown, message: string, code = '') {
     super(message);
-    this.name = 'ApiError';
     this.status = status;
     this.body = body;
     this.code = code;
@@ -54,8 +53,7 @@ export function authHeaders(): Record<string, string> {
 }
 
 // withAuthToken appends the server API key as a ?token= query parameter, used
-// by EventSource endpoints and download links, which cannot set an
-// Authorization header.
+// by EventSource/WebSocket endpoints that cannot set an Authorization header.
 // It is a no-op when no key is configured.
 export function withAuthToken(url: string): string {
   const key = getServerApiKey();

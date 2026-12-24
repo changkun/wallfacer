@@ -90,7 +90,7 @@ function cancel() {
     v-model="draft"
     class="dc-editor-input"
     rows="2"
-    placeholder="Leave a comment on this line…"
+    placeholder="Leave a comment on this line… (⌘/Ctrl+Enter to save)"
     @keydown.meta.enter="save"
     @keydown.ctrl.enter="save"
     @keydown.esc="cancel"

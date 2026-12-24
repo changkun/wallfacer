@@ -2,37 +2,19 @@
 // be discoverable from an empty composer, not hidden until the user types.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createApp, nextTick, type App } from 'vue';
-import { createPinia, setActivePinia } from 'pinia';
+import { createPinia } from 'pinia';
 
 import ChatComposer from './ChatComposer.vue';
-import { useTaskStore } from '../../stores/tasks';
-import type { ServerConfig } from '../../api/types';
 
-async function mount(config?: Partial<ServerConfig>): Promise<{ app: App; host: HTMLElement }> {
+async function mount(): Promise<{ app: App; host: HTMLElement }> {
   const host = document.createElement('div');
   document.body.appendChild(host);
   const app = createApp(ChatComposer, { streaming: false });
   // ChatComposer reads the task store to learn which harnesses are installed.
-  const pinia = createPinia();
-  app.use(pinia);
-  if (config) {
-    setActivePinia(pinia);
-    useTaskStore().config = config as ServerConfig;
-  }
+  app.use(createPinia());
   app.mount(host);
   await nextTick();
   return { app, host };
-}
-
-// harnessMenu opens the composer's harness picker and returns the labels of the
-// harnesses it offers.
-async function harnessMenu(host: HTMLElement): Promise<string[]> {
-  const trigger = host.querySelector<HTMLButtonElement>('.harness-select__trigger');
-  if (!trigger) throw new Error('no harness picker rendered');
-  trigger.click();
-  await nextTick();
-  return Array.from(host.querySelectorAll('.harness-select__opt .harness-badge__label'))
-    .map((el) => el.textContent?.trim() ?? '');
 }
 
 describe('ChatComposer', () => {
@@ -46,19 +28,5 @@ describe('ChatComposer', () => {
     const actions = host.querySelectorAll('.pcp-composer-actions .pcp-composer-action');
     expect(actions.length).toBe(2);
     expect(Array.from(actions).map((b) => b.textContent?.trim())).toEqual(['/', '@']);
-  });
-
-  // The picker offers the usable harnesses only, and adopts the configured
-  // default when nothing is saved.
-  it('offers only the usable harnesses', async () => {
-    localStorage.removeItem('wallfacer-chat-harness');
-    const { host } = await mount({
-      sandboxes: ['claude', 'codex', 'pi'],
-      sandbox_usable: { claude: true, codex: true, pi: false },
-      default_sandbox: 'claude',
-    });
-    const trigger = host.querySelector('.harness-select__trigger .harness-badge__label');
-    expect(trigger?.textContent?.trim()).toBe('Claude');
-    expect(await harnessMenu(host)).toEqual(['Claude', 'Codex']);
   });
 });

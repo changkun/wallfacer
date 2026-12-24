@@ -1,13 +1,11 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package runner
 
 import (
 	"cmp"
 	"context"
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,13 +16,11 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// BoardManifest is the JSON structure written to board.json for each task
-// run, giving the agent visibility into the other tasks on the board. The
-// agent finds the file through WALLFACER_BOARD_JSON.
+// BoardManifest is the JSON structure written to board.json inside each
+// task container, giving Claude visibility into sibling tasks on the board.
 type BoardManifest struct {
 	GeneratedAt time.Time   `json:"generated_at"`
 	SelfTaskID  string      `json:"self_task_id"`
@@ -34,19 +30,20 @@ type BoardManifest struct {
 // BoardTask is a sanitized view of a single task exposed in board.json.
 // SessionID is deliberately absent to prevent session hijacking.
 type BoardTask struct {
-	ID         string           `json:"id"`
-	ShortID    string           `json:"short_id"`
-	Title      string           `json:"title,omitempty"`
-	Prompt     string           `json:"prompt"`
-	Status     store.TaskStatus `json:"status"`
-	IsSelf     bool             `json:"is_self"`
-	Turns      int              `json:"turns"`
-	Result     *string          `json:"result"`
-	StopReason *string          `json:"stop_reason"`
-	Usage      store.TaskUsage  `json:"usage"`
-	BranchName string           `json:"branch_name,omitempty"`
-	CreatedAt  time.Time        `json:"created_at"`
-	UpdatedAt  time.Time        `json:"updated_at"`
+	ID            string           `json:"id"`
+	ShortID       string           `json:"short_id"`
+	Title         string           `json:"title,omitempty"`
+	Prompt        string           `json:"prompt"`
+	Status        store.TaskStatus `json:"status"`
+	IsSelf        bool             `json:"is_self"`
+	Turns         int              `json:"turns"`
+	Result        *string          `json:"result"`
+	StopReason    *string          `json:"stop_reason"`
+	Usage         store.TaskUsage  `json:"usage"`
+	BranchName    string           `json:"branch_name,omitempty"`
+	WorktreeMount *string          `json:"worktree_mount"`
+	CreatedAt     time.Time        `json:"created_at"`
+	UpdatedAt     time.Time        `json:"updated_at"`
 }
 
 // sharesWorkspace reports whether a task's worktree paths overlap with any of
@@ -64,15 +61,37 @@ func sharesWorkspace(worktreePaths map[string]string, selfWorkspaces map[string]
 	return false
 }
 
-// generateBoardContext builds the board.json bytes for selfTaskID from one
+// canMountWorktree reports whether a sibling task's worktrees are eligible
+// for read-only mounting based on its status.
+func canMountWorktree(status store.TaskStatus, worktreePaths map[string]string) bool {
+	switch status {
+	case store.TaskStatusWaiting, store.TaskStatusFailed:
+		return true
+	case store.TaskStatusDone:
+		// Only if at least one worktree directory still exists on disk.
+		for _, wt := range worktreePaths {
+			if info, err := os.Stat(wt); err == nil && info.IsDir() {
+				return true
+			}
+		}
+		return false
+	default:
+		// backlog (no worktree), in_progress (actively modified),
+		// cancelled/archived (worktrees cleaned up).
+		return false
+	}
+}
+
+// generateBoardContextAndMounts is the fused board-context generator.
+// It produces both the board.json bytes and the sibling-mount map in a single
 // store.ListTasks call. Results are cached by (boardChangeSeq, selfTaskID) so
 // that per-turn calls cost nearly nothing when no task has changed.
 //
 // Size-limiting design:
 //   - The self-task entry receives its full Prompt and Result.
-//   - Other task entries have Prompt truncated to 500 chars and Result to 1000.
+//   - Sibling task entries have Prompt truncated to 500 chars and Result to 1000.
 //   - After marshaling, if the manifest exceeds 64 KB a warning is logged.
-func (r *Runner) generateBoardContext(selfTaskID uuid.UUID) ([]byte, error) {
+func (r *Runner) generateBoardContextAndMounts(selfTaskID uuid.UUID, mountWorktrees bool) ([]byte, map[string]map[string]string, error) {
 	// Cache check: if no store mutation has occurred since we last generated
 	// the board context for this task, return the cached result.
 	currentSeq := r.boardChangeSeq.Load()
@@ -81,22 +100,23 @@ func (r *Runner) generateBoardContext(selfTaskID uuid.UUID) ([]byte, error) {
 		r.boardCache.seq == currentSeq &&
 		r.boardCache.selfTaskID == selfTaskID {
 		jsonCopy := slices.Clone(r.boardCache.json)
+		mountsCopy := deepCopyMounts(r.boardCache.mounts)
 		r.boardCache.mu.Unlock()
-		return jsonCopy, nil
+		return jsonCopy, mountsCopy, nil
 	}
 	r.boardCache.mu.Unlock()
 
 	s := r.currentStore()
 	if s == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	tasks, err := s.ListTasks(r.shutdownCtx, false)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	// Build the set of workspace repo paths the self task is operating on.
-	// Other tasks are only visible if they share at least one workspace.
+	// Siblings are only visible if they share at least one workspace.
 	selfWorkspaces := map[string]struct{}{}
 	for _, t := range tasks {
 		if t.ID == selfTaskID {
@@ -119,13 +139,29 @@ func (r *Runner) generateBoardContext(selfTaskID uuid.UUID) ([]byte, error) {
 	}
 
 	boardTasks := make([]BoardTask, 0, len(tasks))
+	mounts := make(map[string]map[string]string)
 	for _, t := range tasks {
 		isSelf := t.ID == selfTaskID
 		shortID := t.ID.String()[:8]
 
-		// Skip tasks that do not share any workspace with the self task.
+		// Skip siblings that do not share any workspace with the self task.
 		if !isSelf && len(selfWorkspaces) > 0 && !sharesWorkspace(t.WorktreePaths, selfWorkspaces) {
 			continue
+		}
+
+		var worktreeMount *string
+		if mountWorktrees && !isSelf && canMountWorktree(t.Status, t.WorktreePaths) && len(t.WorktreePaths) > 0 {
+			// Compute the container mount path for the first workspace.
+			// All sibling worktrees are mounted under /workspace/.tasks/worktrees/<short-id>/.
+			for repoPath := range t.WorktreePaths {
+				basename := filepath.Base(repoPath)
+				p := "/workspace/.tasks/worktrees/" + shortID + "/" + basename
+				worktreeMount = &p
+				break // just indicate the mount root; multiple repos follow the same pattern
+			}
+			// Record host-side mount paths for sibling worktrees.
+			mounts[shortID] = make(map[string]string, len(t.WorktreePaths))
+			maps.Copy(mounts[shortID], t.WorktreePaths)
 		}
 
 		prompt := t.Prompt
@@ -133,32 +169,37 @@ func (r *Runner) generateBoardContext(selfTaskID uuid.UUID) ([]byte, error) {
 		turns := t.Turns
 
 		if !isSelf {
-			// Limit other tasks' text fields to keep board.json compact.
+			// Limit sibling task text fields to keep board.json compact.
 			prompt = truncate(t.Prompt, 500)
 			if result != nil {
 				s := truncate(*result, 1000)
 				result = &s
 			}
-			// Other tasks' turn counts are not useful for cross-task
-			// awareness; omit them to reduce noise.
+			// Sibling turn counts are not useful for cross-task awareness;
+			// omit them to reduce noise.
 			turns = 0
 		}
 
 		boardTasks = append(boardTasks, BoardTask{
-			ID:         t.ID.String(),
-			ShortID:    shortID,
-			Title:      t.Title,
-			Prompt:     prompt,
-			Status:     t.Status,
-			IsSelf:     isSelf,
-			Turns:      turns,
-			Result:     result,
-			StopReason: t.StopReason,
-			Usage:      t.Usage,
-			BranchName: t.BranchName,
-			CreatedAt:  t.CreatedAt,
-			UpdatedAt:  t.UpdatedAt,
+			ID:            t.ID.String(),
+			ShortID:       shortID,
+			Title:         t.Title,
+			Prompt:        prompt,
+			Status:        t.Status,
+			IsSelf:        isSelf,
+			Turns:         turns,
+			Result:        result,
+			StopReason:    t.StopReason,
+			Usage:         t.Usage,
+			BranchName:    t.BranchName,
+			WorktreeMount: worktreeMount,
+			CreatedAt:     t.CreatedAt,
+			UpdatedAt:     t.UpdatedAt,
 		})
+	}
+
+	if len(mounts) == 0 {
+		mounts = nil
 	}
 
 	manifest := BoardManifest{
@@ -167,9 +208,9 @@ func (r *Runner) generateBoardContext(selfTaskID uuid.UUID) ([]byte, error) {
 		Tasks:       boardTasks,
 	}
 
-	jsonBytes, err := json.Marshal(manifest, jsonopt.Write, jsonopt.Indent)
+	jsonBytes, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	// Manifest size guard: warn when the file would exceed 64 KB so that
@@ -180,7 +221,7 @@ func (r *Runner) generateBoardContext(selfTaskID uuid.UUID) ([]byte, error) {
 			bytes int
 		}, 0, len(boardTasks))
 		for _, bt := range boardTasks {
-			if b, merr := json.Marshal(bt, jsonopt.Write); merr == nil {
+			if b, merr := json.Marshal(bt); merr == nil {
 				sizes = append(sizes, struct {
 					id    string
 					bytes int
@@ -190,27 +231,43 @@ func (r *Runner) generateBoardContext(selfTaskID uuid.UUID) ([]byte, error) {
 		logBoardManifestSizeWarning(sizes, len(jsonBytes))
 	}
 
-	// Store in cache.
+	// Store in cache (caller gets a deep copy of mounts).
 	r.boardCache.mu.Lock()
 	r.boardCache.seq = currentSeq
 	r.boardCache.selfTaskID = selfTaskID
 	r.boardCache.json = jsonBytes
+	r.boardCache.mounts = mounts
 	r.boardCache.mu.Unlock()
 
-	return jsonBytes, nil
+	return jsonBytes, deepCopyMounts(mounts), nil
+}
+
+// deepCopyMounts returns a deep copy of a shortID → (repoPath → worktreePath) map.
+func deepCopyMounts(m map[string]map[string]string) map[string]map[string]string {
+	if m == nil {
+		return nil
+	}
+	out := make(map[string]map[string]string, len(m))
+	for k, v := range m {
+		inner := make(map[string]string, len(v))
+		maps.Copy(inner, v)
+		out[k] = inner
+	}
+	return out
 }
 
 // GenerateBoardManifest builds the board manifest for selfTaskID.
 // Pass uuid.Nil when there is no self-task (e.g. the debug endpoint).
-// Benefits from the same cache as generateBoardContext.
-func (r *Runner) GenerateBoardManifest(ctx context.Context, selfTaskID uuid.UUID) (*BoardManifest, error) {
-	_ = ctx // context not forwarded; generateBoardContext uses the runner's shutdown context
-	jsonBytes, err := r.generateBoardContext(selfTaskID)
+// Pass mountWorktrees=false when worktree paths are not needed.
+// Benefits from the same cache as generateBoardContextAndMounts.
+func (r *Runner) GenerateBoardManifest(ctx context.Context, selfTaskID uuid.UUID, mountWorktrees bool) (*BoardManifest, error) {
+	_ = ctx // context not forwarded; generateBoardContextAndMounts uses background context internally
+	jsonBytes, _, err := r.generateBoardContextAndMounts(selfTaskID, mountWorktrees)
 	if err != nil {
 		return nil, err
 	}
 	var m BoardManifest
-	if err := json.Unmarshal(jsonBytes, &m, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(jsonBytes, &m); err != nil {
 		return nil, err
 	}
 	return &m, nil

@@ -1,6 +1,3 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 // Package spec provides types and parsing for spec document frontmatter.
 package spec
 
@@ -77,12 +74,12 @@ type Spec struct {
 	// ImplementationCommit records the task's commit range (base..tip) while a
 	// spec is in testing, set by the drift pipeline on validated → testing and
 	// cleared when the verdict lands. Optional; absent by default.
-	ImplementationCommit *string `yaml:"implementation_commit,omitempty" json:"implementation_commit,omitzero"`
+	ImplementationCommit *string `yaml:"implementation_commit,omitempty" json:"implementation_commit,omitempty"`
 
 	// TestingPending is a non-status marker set when the drift tester fails
 	// (crash, timeout, malformed output). The spec stays at testing; the value
 	// holds the failure reason for the explorer. Cleared on retry/override.
-	TestingPending *string `yaml:"testing_pending,omitempty" json:"testing_pending,omitzero"`
+	TestingPending *string `yaml:"testing_pending,omitempty" json:"testing_pending,omitempty"`
 
 	// Derived fields (not from YAML).
 	Path  string `yaml:"-" json:"path"`

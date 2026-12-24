@@ -1,16 +1,10 @@
-// SPDX-FileCopyrightText: 2026 Changkun Ou
-// SPDX-License-Identifier: MIT
-
 package workspace
 
 import (
-	"encoding/json/v2"
+	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestUnmarshalLegacyWorkspacesKey verifies that a record persisted by the
@@ -21,7 +15,7 @@ import (
 func TestUnmarshalLegacyWorkspacesKey(t *testing.T) {
 	const legacy = `{"name":"Legacy","workspaces":["/a","/b"],"autoimplement":false}`
 	var w Workspace
-	if err := json.Unmarshal([]byte(legacy), &w, jsonopt.Read); err != nil {
+	if err := json.Unmarshal([]byte(legacy), &w); err != nil {
 		t.Fatalf("unmarshal legacy record: %v", err)
 	}
 	if w.Name != "Legacy" {
@@ -40,7 +34,7 @@ func TestUnmarshalLegacyWorkspacesKey(t *testing.T) {
 func TestUnmarshalFoldersKeyWinsOverLegacy(t *testing.T) {
 	const both = `{"id":"id-1","data_key":"abc123","folders":["/new"],"workspaces":["/old"],"dormant":true}`
 	var w Workspace
-	if err := json.Unmarshal([]byte(both), &w, jsonopt.Read); err != nil {
+	if err := json.Unmarshal([]byte(both), &w); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	if len(w.Folders) != 1 || w.Folders[0] != "/new" {
@@ -256,38 +250,55 @@ func TestSaveGroups_RoundTrip_WithName(t *testing.T) {
 	}
 }
 
-// TestLoadGroups_DropsRemovedKeys verifies that a workspaces file carrying the
-// test-run concurrency cap and the auto-test toggle of earlier releases loads,
-// and that the keys are gone after the next save.
-func TestLoadGroups_DropsRemovedKeys(t *testing.T) {
+// TestSaveGroups_RoundTrip_WithLimits verifies that per-group parallel
+// limit overrides survive a save/load cycle, that negative values are
+// sanitized to nil (inherit default), and that zero is preserved as a
+// deliberate "unlimited" override.
+func TestSaveGroups_RoundTrip_WithLimits(t *testing.T) {
 	configDir := t.TempDir()
-	ws := t.TempDir()
-	folders, err := json.Marshal([]string{ws}, jsonopt.Write)
-	if err != nil {
-		t.Fatal(err)
+	wsA := t.TempDir()
+	wsB := t.TempDir()
+	wsC := t.TempDir()
+
+	mp, mtp := 3, 2
+	zero := 0
+	neg := -1
+	input := []Workspace{
+		{Name: "Limited", Folders: []string{wsA}, MaxParallel: &mp, MaxTestParallel: &mtp},
+		{Name: "Unlimited", Folders: []string{wsB}, MaxParallel: &zero},
+		{Name: "NegativeSanitized", Folders: []string{wsC}, MaxParallel: &neg},
 	}
-	raw := `[{"name":"Stored","folders":` + string(folders) + `,"max_parallel":2,"max_test_parallel":3,"autotest":true}]`
-	if err := os.WriteFile(workspacesFilePath(configDir), []byte(raw), 0o644); err != nil {
-		t.Fatalf("write: %v", err)
+	if err := SaveGroups(configDir, input); err != nil {
+		t.Fatalf("SaveGroups: %v", err)
 	}
 	got, err := LoadGroups(configDir)
 	if err != nil {
 		t.Fatalf("LoadGroups: %v", err)
 	}
-	if len(got) != 1 || got[0].MaxParallel == nil || *got[0].MaxParallel != 2 {
-		t.Fatalf("loaded groups = %+v, want one group with max_parallel 2", got)
+	if len(got) != 3 {
+		t.Fatalf("round-trip: expected 3 groups, got %d", len(got))
 	}
-	if err := SaveGroups(configDir, got); err != nil {
-		t.Fatalf("SaveGroups: %v", err)
+
+	byName := map[string]Workspace{}
+	for _, g := range got {
+		byName[g.Name] = g
 	}
-	saved, err := os.ReadFile(workspacesFilePath(configDir))
-	if err != nil {
-		t.Fatalf("read: %v", err)
+	limited := byName["Limited"]
+	if limited.MaxParallel == nil || *limited.MaxParallel != 3 {
+		t.Errorf("Limited.MaxParallel: want 3, got %v", limited.MaxParallel)
 	}
-	for _, key := range []string{"max_test_parallel", "autotest"} {
-		if strings.Contains(string(saved), `"`+key+`"`) {
-			t.Errorf("saved workspaces file still carries %q: %s", key, saved)
-		}
+	if limited.MaxTestParallel == nil || *limited.MaxTestParallel != 2 {
+		t.Errorf("Limited.MaxTestParallel: want 2, got %v", limited.MaxTestParallel)
+	}
+
+	unlimited := byName["Unlimited"]
+	if unlimited.MaxParallel == nil || *unlimited.MaxParallel != 0 {
+		t.Errorf("Unlimited.MaxParallel: want 0, got %v", unlimited.MaxParallel)
+	}
+
+	sanitized := byName["NegativeSanitized"]
+	if sanitized.MaxParallel != nil {
+		t.Errorf("NegativeSanitized.MaxParallel: want nil after sanitize, got %v", *sanitized.MaxParallel)
 	}
 }
 
@@ -342,54 +353,5 @@ func TestNormalizeGroupPaths_DeduplicatesPaths(t *testing.T) {
 	}
 	if result[0] != ws {
 		t.Fatalf("expected %q, got %q", ws, result[0])
-	}
-}
-
-// TestSaveGroups_RoundTrip_WithLimits verifies that per-group parallel
-// limit overrides survive a save/load cycle, that negative values are
-// sanitized to nil (inherit default), and that zero is preserved as a
-// deliberate "unlimited" override.
-func TestSaveGroups_RoundTrip_WithLimits(t *testing.T) {
-	configDir := t.TempDir()
-	wsA := t.TempDir()
-	wsB := t.TempDir()
-	wsC := t.TempDir()
-
-	mp := 3
-	zero := 0
-	neg := -1
-	input := []Workspace{
-		{Name: "Limited", Folders: []string{wsA}, MaxParallel: &mp},
-		{Name: "Unlimited", Folders: []string{wsB}, MaxParallel: &zero},
-		{Name: "NegativeSanitized", Folders: []string{wsC}, MaxParallel: &neg},
-	}
-	if err := SaveGroups(configDir, input); err != nil {
-		t.Fatalf("SaveGroups: %v", err)
-	}
-	got, err := LoadGroups(configDir)
-	if err != nil {
-		t.Fatalf("LoadGroups: %v", err)
-	}
-	if len(got) != 3 {
-		t.Fatalf("round-trip: expected 3 groups, got %d", len(got))
-	}
-
-	byName := map[string]Workspace{}
-	for _, g := range got {
-		byName[g.Name] = g
-	}
-	limited := byName["Limited"]
-	if limited.MaxParallel == nil || *limited.MaxParallel != 3 {
-		t.Errorf("Limited.MaxParallel: want 3, got %v", limited.MaxParallel)
-	}
-
-	unlimited := byName["Unlimited"]
-	if unlimited.MaxParallel == nil || *unlimited.MaxParallel != 0 {
-		t.Errorf("Unlimited.MaxParallel: want 0, got %v", unlimited.MaxParallel)
-	}
-
-	sanitized := byName["NegativeSanitized"]
-	if sanitized.MaxParallel != nil {
-		t.Errorf("NegativeSanitized.MaxParallel: want nil after sanitize, got %v", *sanitized.MaxParallel)
 	}
 }
