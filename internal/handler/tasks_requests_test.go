@@ -47,13 +47,13 @@ func TestTaskRequest_BatchRefusals(t *testing.T) {
 		code       int
 		text       string
 	}{
-		{"malformed", `{`, http.StatusBadRequest, "invalid JSON"},
-		{"too many", many, http.StatusBadRequest, "must not exceed 50 items"},
-		{"blank prompt with ref", `{"tasks":[{"ref":"a","prompt":" "}]}`, http.StatusBadRequest, `ref "a": prompt is required`},
-		{"blank prompt without ref", `{"tasks":[{"prompt":""}]}`, http.StatusBadRequest, `ref "<unnamed>": prompt is required`},
+		{"malformed", `{`, http.StatusBadRequest, `"invalid_body"`},
+		{"too many", many, http.StatusBadRequest, `"task_batch_size"`},
+		{"blank prompt with ref", `{"tasks":[{"ref":"a","prompt":" "}]}`, http.StatusBadRequest, `"task_prompt_missing"`},
+		{"blank prompt without ref", `{"tasks":[{"prompt":""}]}`, http.StatusBadRequest, `"task_prompt_missing"`},
 		{
-			"harness by activity", `{"tasks":[{"prompt":"x"},{"prompt":"y","sandbox_by_activity":{"title":"claude"}}]}`,
-			http.StatusBadRequest, `ref "<index 1>": "sandbox_by_activity" is no longer accepted`,
+			"harness by activity", `{"tasks":[{"prompt":"x"},{"ref":"y","prompt":"y","sandbox_by_activity":{"title":"none"}}]}`,
+			http.StatusUnprocessableEntity, `"task_harness_unknown"`,
 		},
 		{
 			"cycle names only its members",
@@ -99,7 +99,7 @@ func TestTaskRequest_InvalidFieldsAreRefused(t *testing.T) {
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusBacklog, "")
 	wantReply(t, a.do(http.MethodPost, "/api/tasks", `{"prompt":"x","custom_pass_patterns":["("]}`),
-		http.StatusBadRequest, "invalid custom_pass_pattern")
+		http.StatusBadRequest, `"task_pattern_invalid"`)
 	wantReply(t, a.patch(id, `{"scheduled_at":"tomorrow"}`),
 		http.StatusBadRequest, "invalid scheduled_at")
 	wantReply(t, a.patch(id, `{"deleted":true}`),

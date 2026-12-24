@@ -1,0 +1,186 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler
+
+import (
+	"cmp"
+	"net/http"
+	"strconv"
+
+	"github.com/google/uuid"
+	"latere.ai/x/pkg/httpjson"
+
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+var (
+	failTaskBatchSize = newFailure(http.StatusBadRequest, "task_batch_size",
+		"A batch has to hold between 1 and 50 tasks.")
+	failTaskBatchReference = newFailure(http.StatusBadRequest, "task_batch_reference_taken",
+		"Two tasks of the batch have the same reference. Give each its own.")
+)
+
+const maxBatchTasks = 50
+
+// batchTaskInput describes a single task in a BatchCreateTasks request.
+type batchTaskInput struct {
+	taskText
+	taskSettings
+
+	// Ref is a name for the task within the batch, for others to depend on.
+	Ref string `json:"ref"`
+	// DependsOnRefs holds references of the batch and IDs of existing tasks.
+	DependsOnRefs  []string `json:"depends_on_refs"`
+	SpecSourcePath string   `json:"spec_source_path"`
+}
+
+// batchCreateRequest is the JSON body of POST /api/tasks/batch.
+type batchCreateRequest struct {
+	Tasks []batchTaskInput `json:"tasks"`
+}
+
+// batchCreateResponse has the created tasks in the order they were sent.
+type batchCreateResponse struct {
+	Tasks   []store.Task      `json:"tasks"`
+	RefToID map[string]string `json:"ref_to_id"`
+}
+
+// label names the task in a refusal: its reference, or its place in the batch.
+func (t batchTaskInput) label(i int) string {
+	if t.Ref != "" {
+		return t.Ref
+	}
+	return "<index " + strconv.Itoa(i) + ">"
+}
+
+// BatchCreateTasks creates several tasks that may depend on each other, all of
+// them or none. Every check runs before anything is stored; details.ref of a
+// refusal names the task it is about.
+func (h *Handler) BatchCreateTasks(w http.ResponseWriter, r *http.Request) {
+	req, ok := decodeBody[batchCreateRequest](w, r)
+	if !ok {
+		return
+	}
+	if len(req.Tasks) == 0 || len(req.Tasks) > maxBatchTasks {
+		fail(w, r, failTaskBatchSize, nil)
+		return
+	}
+	s, ok := h.requireStore(w, r)
+	if !ok {
+		return
+	}
+
+	order, refused := h.checkBatch(r, s, req.Tasks)
+	if refused != nil {
+		refused.answer(w, r)
+		return
+	}
+
+	ids := make([]uuid.UUID, len(req.Tasks))
+	byRef := map[string]string{}
+	for i, t := range req.Tasks {
+		ids[i] = uuid.New()
+		if t.Ref != "" {
+			byRef[t.Ref] = ids[i].String()
+		}
+	}
+	opts := make([]store.TaskCreateOptions, 0, len(order))
+	for _, i := range order {
+		t := req.Tasks[i]
+		o := t.options(r)
+		t.apply(&o)
+		o.ID, o.SpecSourcePath = ids[i], t.SpecSourcePath
+		o.DependsOn = nil
+		for _, dep := range t.dependencies() {
+			if id, ok := byRef[dep]; ok {
+				dep = id
+			}
+			o.DependsOn = append(o.DependsOn, dep)
+		}
+		opts = append(opts, o)
+	}
+	created, err := s.CreateTasks(r.Context(), opts)
+	if err != nil {
+		fail(w, r, failTaskNotSaved, err)
+		return
+	}
+
+	resp := batchCreateResponse{Tasks: make([]store.Task, len(order)), RefToID: byRef}
+	for n, i := range order {
+		resp.Tasks[i] = created[n]
+		h.afterCreate(r.Context(), &created[n])
+	}
+	httpjson.Write(w, http.StatusCreated, resp)
+}
+
+// dependencies returns what the task waits for: references and IDs.
+func (t batchTaskInput) dependencies() []string {
+	return append(append([]string(nil), t.DependsOnRefs...), t.DependsOn...)
+}
+
+// checkBatch returns the order in which to create the tasks, each after those
+// it depends on, or why they cannot be created.
+func (h *Handler) checkBatch(r *http.Request, s *store.Store, tasks []batchTaskInput) ([]int, *refusal) {
+	byRef := map[string]int{}
+	for i, t := range tasks {
+		if t.Ref == "" {
+			continue
+		}
+		if _, taken := byRef[t.Ref]; taken {
+			return nil, &refusal{failure: failTaskBatchReference, details: map[string]any{"ref": t.Ref}}
+		}
+		byRef[t.Ref] = i
+	}
+
+	waiting := make([]int, len(tasks))   // how many of the batch each waits for
+	waiters := make([][]int, len(tasks)) // which of the batch wait for each
+	for i, t := range tasks {
+		about := func(refused *refusal) *refusal {
+			if refused.details == nil {
+				refused.details = map[string]any{}
+			}
+			refused.details["ref"] = t.label(i)
+			return refused
+		}
+		if refused := cmp.Or(h.checkText(t.taskText), h.checkSettings(t.taskSettings)); refused != nil {
+			return nil, about(refused)
+		}
+		var existing []string
+		for _, dep := range t.dependencies() {
+			if j, ok := byRef[dep]; ok {
+				waiting[i]++
+				waiters[j] = append(waiters[j], i)
+			} else {
+				existing = append(existing, dep)
+			}
+		}
+		if refused := checkDependencies(r.Context(), s, uuid.Nil, existing); refused != nil {
+			return nil, about(refused)
+		}
+	}
+
+	order := make([]int, 0, len(tasks))
+	for i, n := range waiting {
+		if n == 0 {
+			order = append(order, i)
+		}
+	}
+	for next := 0; next < len(order); next++ {
+		for _, i := range waiters[order[next]] {
+			if waiting[i]--; waiting[i] == 0 {
+				order = append(order, i)
+			}
+		}
+	}
+	if len(order) < len(tasks) {
+		var cycle []string
+		for i, t := range tasks {
+			if waiting[i] > 0 {
+				cycle = append(cycle, t.label(i))
+			}
+		}
+		return nil, &refusal{failure: failTaskDependencyCycle, details: map[string]any{"cycle": cycle}}
+	}
+	return order, nil
+}

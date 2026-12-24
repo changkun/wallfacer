@@ -273,60 +273,19 @@ See [Data & Storage](data-and-storage.md).
 
 Tasks can declare dependencies on other tasks via `DependsOn []string` (a list of task UUID strings). A task with unsatisfied dependencies is not eligible for auto-promotion, even when capacity is available.
 
-### DAG Validation in Batch Create
+### Checks When Tasks Are Created or Changed
 
-`POST /api/tasks/batch` (`Handler.BatchCreateTasks` in `internal/handler/tasks.go`) performs comprehensive DAG validation before creating any tasks. The entire validation phase has zero side effects, if any check fails, no tasks are created.
+`POST /api/tasks`, `POST /api/tasks/batch` and `PATCH /api/tasks/{id}` take the same settings and check them in the same place (`checkSettings` and `checkDependencies` in `internal/handler/task_settings.go`). A value that cannot be used is refused, never dropped or corrected: a time limit outside 0 to 1440 minutes, a negative cost or token limit, an unknown agent, activity or flow, an agent that is not signed in, a pattern that does not compile, a dependency that does not exist, and a dependency that would make tasks wait for each other. Every check runs before anything is stored, so a refused request creates no task.
 
-#### Step-by-Step Validation
+A task is created with everything the request asks for in one write. The tasks of a batch are created all or not at all (`Store.CreateTasks`).
 
-1. **Ref uniqueness**: Each task in the batch can have a symbolic `ref` string. Duplicate refs are rejected.
+#### Dependencies Within a Batch
 
-2. **Prompt validation**: Every task must have a non-empty prompt.
+Each task of a batch may carry a `ref`, a name that is unique within the batch. `depends_on_refs` holds such names and IDs of existing tasks. The handler sorts the tasks so that each comes after those it depends on (Kahn's algorithm). When no such order exists, the answer is 422 `task_dependency_cycle` and `details.cycle` names the tasks involved. For every other refusal `details.ref` names the task it is about, or its place in the batch when it has no name.
 
-3. **Flow validation**: Each task's `flow` field is optional on input but normalizes to `implement` when omitted; unknown flow slugs are rejected at dispatch time by the runner. The deprecated `sandbox` and `sandbox_by_activity` fields are rejected outright with a 400; see the [Agent Graph](../guide/agent-graph.md) guide for the migration path.
+An existing task cannot depend on one that is not created yet, so a new task can close a cycle only within its batch. For `PATCH` the check follows the dependencies of every task, archived ones included.
 
-4. **Dependency reference resolution**: Each `depends_on_refs` entry must be either a known batch ref or a syntactically valid UUID.
-
-5. **Batch-internal cycle detection (Kahn's algorithm)**: The batch-internal dependency edges are extracted into an adjacency list. Kahn's topological sort algorithm processes nodes with in-degree 0 iteratively:
-
-   ```
-   inDegree[i] = number of batch tasks that task i depends on
-   batchAdj[i] = indices of tasks that depend on task i
-
-   queue = all tasks with inDegree == 0
-   while queue is not empty:
-       curr = dequeue
-       topoOrder.append(curr)
-       for each next in batchAdj[curr]:
-           inDegree[next]--
-           if inDegree[next] == 0: enqueue(next)
-
-   if len(topoOrder) != n: cycle detected
-   ```
-
-   When a cycle is detected, the response includes the refs of all tasks involved in the cycle.
-
-6. **UUID pre-assignment**: UUIDs are pre-assigned for all batch tasks so that cross-reference resolution and full-graph cycle detection can reason about the complete post-creation dependency graph.
-
-7. **External dependency existence**: Every UUID-format dependency that is not a batch ref is verified to exist in the store via `GetTask`.
-
-8. **Full combined-graph cycle detection**: A combined adjacency map is built from all existing tasks plus the proposed batch tasks (using pre-assigned UUIDs). For each new task, `taskReachableInAdj` performs a DFS to check whether the task can reach itself through its dependencies:
-
-   ```go
-   func taskReachableInAdj(adj map[uuid.UUID][]uuid.UUID, start, target uuid.UUID) bool {
-       // DFS from start; returns true if target is reachable
-   }
-   ```
-
-   This catches cycles that span both existing tasks and new batch tasks.
-
-#### Creation Order
-
-Tasks are created in topological order (from the Kahn's sort output), so each task's dependencies already exist in the store by the time it is created. The response returns tasks in the original input order with a `ref_to_id` mapping.
-
-### Single-Task Dependency Update
-
-`PATCH /api/tasks/{id}` with a `depends_on` field calls `UpdateTaskDependsOn`, which stores the list via `mutateTask`. No cycle detection is performed on single-task updates, the caller is responsible for ensuring validity.
+The response has the tasks in the order they were sent, and `ref_to_id` maps each name to the ID it was given.
 
 ### Dependency Satisfaction Check
 

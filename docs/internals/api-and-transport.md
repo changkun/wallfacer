@@ -76,8 +76,8 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | **Task collection (no {id})** | |
 | `GET /api/tasks` | List all tasks (optionally including archived) |
 | `GET /api/tasks/stream` | SSE: full snapshot then incremental task-updated/task-deleted events |
-| `POST /api/tasks` | Create a new task in the backlog. **Does not accept `sandbox` or `sandbox_by_activity`**; the harness (Claude, Codex, Cursor) is selected by the agent a flow step references, and the per-task override is applied via `PATCH /api/tasks/{id}` after creation. |
-| `POST /api/tasks/batch` | Create multiple tasks atomically with symbolic dependency wiring. Same harness-rejection policy as the singular endpoint. |
+| `POST /api/tasks` | Create a task in the backlog with all of its settings: prompt, criteria, flow, tags, schedule, `depends_on`, `sandbox`, `sandbox_by_activity`, model, limits and test patterns. A value that cannot be used is refused and nothing is created. |
+| `POST /api/tasks/batch` | Create up to 50 tasks, all or none. Each takes what `POST /api/tasks` takes, and may name others of the batch in `depends_on_refs`. |
 | `POST /api/tasks/generate-titles` | Bulk-generate titles for tasks that lack one |
 | `POST /api/tasks/generate-oversight` | Bulk-generate oversight summaries for eligible tasks |
 | `GET /api/tasks/search` | Search tasks by keyword |

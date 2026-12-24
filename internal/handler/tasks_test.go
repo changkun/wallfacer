@@ -326,38 +326,6 @@ func TestCreateTask_Success(t *testing.T) {
 	}
 }
 
-// TestCreateTask_RejectsSandboxField covers the retirement of the
-// per-task sandbox field on POST. Harness choice now lives on the
-// agent a flow step references; per-task overrides are applied
-// via PATCH /api/tasks/{id} after creation.
-func TestCreateTask_RejectsSandboxField(t *testing.T) {
-	h, _ := newTestHandlerWithEnv(t)
-	body := `{"prompt": "build a thing", "sandbox": "codex"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.CreateTask(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
-	}
-	if !strings.Contains(w.Body.String(), "PATCH") {
-		t.Errorf("expected error body to reference PATCH migration path; got %q", w.Body.String())
-	}
-}
-
-// TestCreateTask_RejectsSandboxByActivity is the sibling guard
-// for the old per-activity sandbox map. Same migration guidance
-// applies: use the Harness pin on the agent definition.
-func TestCreateTask_RejectsSandboxByActivity(t *testing.T) {
-	h, _ := newTestHandlerWithEnv(t)
-	body := `{"prompt": "build a thing", "sandbox_by_activity": {"implementation": "codex"}}`
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.CreateTask(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
 // TestPatchTask_RejectsCodexWhenUntested preserves the coverage
 // of the sandbox-readiness gate under the new workflow: callers
 // POST without a sandbox field, then PATCH to set it.
@@ -1279,12 +1247,12 @@ func TestUpdateTask_SetDependsOn_SelfDependency(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.UpdateTask(w, req, a.ID)
 
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for self-dependency, got %d", w.Code)
+	if w.Code != http.StatusUnprocessableEntity {
+		t.Errorf("expected 422 for self-dependency, got %d", w.Code)
 	}
 }
 
-// TestUpdateTask_SetDependsOn_UnknownUUID verifies that a non-existent dependency UUID returns 400.
+// TestUpdateTask_SetDependsOn_UnknownUUID verifies that a non-existent dependency UUID returns 422.
 func TestUpdateTask_SetDependsOn_UnknownUUID(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -1296,8 +1264,8 @@ func TestUpdateTask_SetDependsOn_UnknownUUID(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.UpdateTask(w, req, a.ID)
 
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for unknown UUID, got %d", w.Code)
+	if w.Code != http.StatusUnprocessableEntity {
+		t.Errorf("expected 422 for unknown UUID, got %d", w.Code)
 	}
 }
 
@@ -1332,8 +1300,8 @@ func TestUpdateTask_SetDependsOn_DirectCycle(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.UpdateTask(w, req, b.ID)
 
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for direct cycle, got %d", w.Code)
+	if w.Code != http.StatusUnprocessableEntity {
+		t.Errorf("expected 422 for direct cycle, got %d", w.Code)
 	}
 }
 
@@ -1355,8 +1323,8 @@ func TestUpdateTask_SetDependsOn_TransitiveCycle(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.UpdateTask(w, req, c.ID)
 
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for transitive cycle, got %d", w.Code)
+	if w.Code != http.StatusUnprocessableEntity {
+		t.Errorf("expected 422 for transitive cycle, got %d", w.Code)
 	}
 }
 
@@ -2859,8 +2827,8 @@ func TestBatchCreateTasks_CycleDetection(t *testing.T) {
 	var resp map[string]any
 	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
 
-	if resp["error"] != "cycle detected" {
-		t.Errorf("expected 'cycle detected' error, got %v", resp["error"])
+	if e, _ := resp["error"].(map[string]any); e["code"] != "task_dependency_cycle" {
+		t.Errorf("expected a refusal for the cycle, got %v", resp["error"])
 	}
 }
 
@@ -2885,8 +2853,8 @@ func TestBatchCreateTasks_SelfRefRejected(t *testing.T) {
 	}
 	var resp map[string]any
 	_ = json.UnmarshalRead(w.Body, &resp, jsonopt.Read)
-	if resp["error"] != "cycle detected" {
-		t.Errorf("expected 'cycle detected' error, got %v", resp["error"])
+	if e, _ := resp["error"].(map[string]any); e["code"] != "task_dependency_cycle" {
+		t.Errorf("expected a refusal for the cycle, got %v", resp["error"])
 	}
 }
 
@@ -3252,27 +3220,6 @@ func storeTaskCount(t *testing.T, h *Handler) int {
 	return len(tasks)
 }
 
-// TestBatchCreateTasks_RejectsSandboxLeavesStoreEmpty confirms the
-// deprecated sandbox field bails out of the batch atomically: the
-// handler 400s on the first offending ref and nothing lands in the
-// store.
-func TestBatchCreateTasks_RejectsSandboxLeavesStoreEmpty(t *testing.T) {
-	h := newTestHandler(t)
-
-	body := `{"tasks":[
-		{"ref":"A","prompt":"do A"},
-		{"ref":"B","prompt":"do B","sandbox":"codex"}
-	]}`
-	w := callBatchCreate(t, h, body)
-
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
-	}
-	if storeTaskCount(t, h) != 0 {
-		t.Errorf("expected store to be empty after validation failure, got %d tasks", storeTaskCount(t, h))
-	}
-}
-
 // TestBatchCreateTasks_NonexistentExternalDepLeavesStoreEmpty verifies that a
 // depends_on_refs entry pointing to a UUID that does not exist in the store
 // causes a 422 response with zero tasks persisted.
@@ -3544,25 +3491,6 @@ func TestBatchCreateTasks_ReturnsTasksAndDeps(t *testing.T) {
 	}
 	if taskB.DependsOn[0] != aID {
 		t.Errorf("task B DependsOn[0]: want %q (A's ID), got %q", aID, taskB.DependsOn[0])
-	}
-}
-
-// TestBatchCreateTasks_RejectsSandboxField guards the Phase-5
-// cleanup at the batch endpoint: per-task sandbox overrides must
-// not leak back through the batch path.
-func TestBatchCreateTasks_RejectsSandboxField(t *testing.T) {
-	h := newTestHandler(t)
-
-	body := `{"tasks":[{"ref":"A","prompt":"task A","sandbox":"claude"}]}`
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/batch", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.BatchCreateTasks(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
-	}
-	if !strings.Contains(w.Body.String(), "ref \"A\"") {
-		t.Errorf("expected error body to cite the offending ref; got %q", w.Body.String())
 	}
 }
 
@@ -4203,7 +4131,7 @@ func TestAutoPromote_PromotesAfterOrphanedDepCleared(t *testing.T) {
 // bodies round-trip to the stored task without mutation.
 func TestCreateTask_FlowFieldPersisted(t *testing.T) {
 	h := newTestHandler(t)
-	body := `{"prompt": "refine this", "flow": "refine-only", "timeout": 5}`
+	body := `{"prompt": "refine this", "flow": "implement", "timeout": 5}`
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(body))
 	w := httptest.NewRecorder()
 	h.CreateTask(w, req)
@@ -4215,8 +4143,8 @@ func TestCreateTask_FlowFieldPersisted(t *testing.T) {
 	if err := json.UnmarshalRead(w.Body, &task, jsonopt.Read); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if task.FlowID != "refine-only" {
-		t.Errorf("FlowID = %q, want refine-only", task.FlowID)
+	if task.FlowID != "implement" {
+		t.Errorf("FlowID = %q, want implement", task.FlowID)
 	}
 }
 
