@@ -421,7 +421,7 @@ func TestCommand_RunRefusesLargeRequests(t *testing.T) {
 	}
 
 	name, content := filepath.Join(folder, "notes.txt"), strings.Repeat("a\n", 1<<20-1)
-	request, err := json.Marshal(map[string]string{"path": name, "workspace": folder, "content": content})
+	request, err := json.Marshal(map[string]string{"path": name, "workspace": folder, "content": content}, jsonopt.Write)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -85,7 +85,7 @@ func proxyValidator(t *testing.T, jwksURL string) *jwt.Validator {
 }
 
 // proxyMux wires the three trust-plane routes exactly as
-// internal/cli/server.go does, so tests exercise the same routing.
+// internal/cli/endpoints.go does, so tests exercise the same routing.
 func proxyMux(p *SandboxProxy) *http.ServeMux {
 	mux := http.NewServeMux()
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
