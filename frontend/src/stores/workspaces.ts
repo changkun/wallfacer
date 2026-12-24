@@ -1,22 +1,12 @@
-// The workspaces store backs the first-class workspace model: a workspace has a
-// stable id, a name, and a mutable set of folder paths. Identity is decoupled
-// from membership, so renaming or re-pointing folders never loses history.
-//
-// Endpoints (see internal/handler/workspaces.go):
-//   GET    /api/workspaces            -> { workspaces, active_id }
-//   POST   /api/workspaces            -> WorkspaceDTO (201, created, not active)
-//   PUT    /api/workspaces/{id}       -> WorkspaceDTO (rename / replace folders)
-//   DELETE /api/workspaces/{id}       -> 204 (409 if active)
-//   POST   /api/workspaces/{id}/activate -> full /api/config payload, switches board
-//
-// The legacy PUT /api/workspaces { workspaces: string[] } path-based switch is
-// untouched and still served; WorkspacePicker's wizard now prefers create+activate.
+// The workspaces of this server and which of them is active. A workspace is a
+// name and a set of folders under an id that stays when either changes.
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 
 import { api } from '../api/client';
 import { useTaskStore } from './tasks';
 import { useUiStore } from './ui';
+import { workspaceLabel, workspaceNames } from '../lib/workspaceName';
 import type { ServerConfig, Workspace } from '../api/types';
 
 export const useWorkspacesStore = defineStore('workspaces', () => {
@@ -38,6 +28,17 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
   const active = computed(() =>
     workspaces.value.find(w => w.id === activeId.value) ?? null,
   );
+
+  /** The name of a workspace, told apart from others of the same name. */
+  function nameOf(id: string): string {
+    return names.value.get(id) ?? '';
+  }
+  const names = computed(() => workspaceNames(workspaces.value));
+  // The registry may not be there yet; the configuration names the folders.
+  const activeName = computed(() => {
+    const folders = useTaskStore().config?.workspaces ?? [];
+    return nameOf(activeId.value) || (folders.length ? workspaceLabel(undefined, folders) : '');
+  });
 
   function setError(e: unknown) {
     error.value = e instanceof Error ? e.message : String(e);
@@ -129,7 +130,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
   }
 
   return {
-    workspaces, activeId, isActive, loading, error, active,
+    workspaces, activeId, isActive, loading, error, active, activeName, nameOf,
     list, create, update, remove, activate,
   };
 });

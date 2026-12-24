@@ -2,12 +2,9 @@ import { computed, type ComputedRef } from 'vue';
 import { useRoute } from 'vue-router';
 import { useTaskStore } from '../stores/tasks';
 
-// useWorkspaceGate reports whether the current route renders workspace-scoped
-// content (meta.needsWorkspace) but no workspace is visible to this session.
-// App.vue swaps in the WorkspaceRequired prompt when this is true, keeping the
-// board, plan/chat, file tree, etc. consistent with /api/config's "no
-// workspace" state. Returns false until config has loaded so first paint does
-// not flash the prompt.
+// useWorkspaceGate reports whether the page shows a workspace while none is
+// open. App.vue then shows FirstRunPage in its place. It says no until the
+// configuration is known, so that page never appears for a moment first.
 export function useWorkspaceGate(): ComputedRef<boolean> {
   const route = useRoute();
   const store = useTaskStore();

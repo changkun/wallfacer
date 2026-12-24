@@ -1,0 +1,134 @@
+<script setup lang="ts">
+// The settings of one workspace. Each change is saved as it is made.
+import { computed, reactive, ref, watch } from 'vue';
+import AppDialog from '../ui/AppDialog.vue';
+import { useAction } from '../ui/action';
+import { useDialogStore } from '../ui/dialog';
+import { workspaceLabel } from '../lib/workspaceName';
+import { useUiStore } from '../stores/ui';
+import { useWorkspacesStore } from '../stores/workspaces';
+import WorkspaceFolders from './WorkspaceFolders.vue';
+
+const LIMITS = [
+  { id: 'max_parallel', label: 'Tasks at the same time', help: 'Empty: as in the settings. 0: no limit.' },
+  { id: 'max_test_parallel', label: 'Tests at the same time', help: 'Empty: as in the settings. 0: no limit.' },
+] as const;
+type Limit = typeof LIMITS[number]['id'];
+
+const ui = useUiStore();
+const workspaces = useWorkspacesStore();
+const dialog = useDialogStore();
+
+const workspace = computed(() => workspaces.workspaces.find((w) => w.id === ui.editWorkspaceId) ?? null);
+const close = () => { ui.editWorkspaceId = null; };
+
+// What the person types stays as it is until it is saved or the dialog closes.
+const name = ref('');
+const limits = reactive<Record<Limit, string>>({ max_parallel: '', max_test_parallel: '' });
+const wrong = reactive<Record<Limit, boolean>>({ max_parallel: false, max_test_parallel: false });
+watch(() => workspace.value?.id, () => {
+  name.value = workspace.value?.name ?? '';
+  for (const { id } of LIMITS) {
+    limits[id] = workspace.value?.[id]?.toString() ?? '';
+    wrong[id] = false;
+  }
+  saving.clearError();
+});
+
+type Patch = Parameters<typeof workspaces.update>[1];
+const saving = useAction((id: string, patch: Patch) => workspaces.update(id, patch), {
+  failed: 'The change was not saved.', inline: true, key: (_, patch) => Object.keys(patch)[0],
+});
+const save = (patch: Patch) => { if (workspace.value) void saving.run(workspace.value.id, patch); };
+
+function saveName() {
+  if (workspace.value && name.value.trim() !== workspace.value.name) save({ name: name.value.trim() });
+}
+function saveLimit(id: Limit) {
+  const text = String(limits[id]).trim();
+  wrong[id] = !/^\d*$/.test(text);
+  if (!wrong[id]) save({ [id]: text === '' ? null : Number(text) });
+}
+
+const deletion = useAction((id: string) => workspaces.remove(id), {
+  failed: 'The workspace was not deleted.', done: 'The workspace was deleted.',
+});
+async function remove() {
+  const w = workspace.value;
+  if (!w) return;
+  const sure = await dialog.confirm({
+    title: `Delete ${workspaces.nameOf(w.id)}?`,
+    message: 'This permanently deletes the tasks of this workspace with their history, transcripts and chats. The files in its folders stay as they are.',
+    confirmLabel: 'Delete the workspace',
+    danger: true,
+  });
+  if (sure && await deletion.run(w.id)) close();
+}
+</script>
+
+<template>
+  <AppDialog :open="workspace !== null" size="wide" title="Workspace settings" :description="workspace ? workspaces.nameOf(workspace.id) : ''" @close="close">
+    <template v-if="workspace">
+      <p v-if="saving.error.value" class="workspace-error" role="alert">{{ saving.error.value }}</p>
+      <div class="card compact">
+        <div class="rows">
+          <label class="row">
+            <span class="row-main"><span class="row-title">Name</span></span>
+            <span class="row-end workspace-name-field">
+              <input v-model="name" class="field" type="text" :placeholder="workspaceLabel('', workspace.folders)" autocomplete="off" @change="saveName" @keydown.enter.prevent="saveName">
+            </span>
+          </label>
+          <label v-for="l in LIMITS" :key="l.id" class="row">
+            <span class="row-main">
+              <span class="row-title">{{ l.label }}</span>
+              <span class="row-help" :class="{ 'workspace-error': wrong[l.id] }" :role="wrong[l.id] ? 'alert' : undefined">
+                {{ wrong[l.id] ? 'Not saved: enter a whole number, or nothing.' : l.help }}
+              </span>
+            </span>
+            <span class="row-end workspace-limit-field">
+              <input v-model="limits[l.id]" class="field" type="text" inputmode="numeric" :aria-invalid="wrong[l.id]" @change="saveLimit(l.id)">
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <h3 class="workspace-heading">Folders</h3>
+      <WorkspaceFolders
+        :folders="workspace.folders" :busy="saving.busy('folders')" keep-one
+        @add="save({ folders: [...workspace.folders, $event] })"
+        @remove="save({ folders: workspace.folders.filter((f) => f !== $event) })"
+      />
+    </template>
+    <template #foot>
+      <button type="button" class="btn ghost danger workspace-delete" :disabled="deletion.busy()" @click="remove">Delete the workspace…</button>
+      <button type="button" class="btn" @click="close">Done</button>
+    </template>
+  </AppDialog>
+</template>
+
+<style scoped>
+.workspace-name-field {
+  width: 320px;
+}
+.workspace-limit-field {
+  width: 72px;
+}
+.workspace-limit-field .field {
+  text-align: right;
+}
+.workspace-heading {
+  margin: 16px 0 8px;
+  font-size: var(--fs-base);
+  font-weight: 600;
+}
+.workspace-error {
+  margin: 0 0 10px;
+  color: var(--err);
+}
+.row-help.workspace-error {
+  margin: 0;
+}
+.workspace-delete {
+  margin-right: auto;
+}
+</style>
