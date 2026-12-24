@@ -4,9 +4,11 @@
 package handler
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"io"
 	"net/http"
 	"path/filepath"
 	"strconv"
@@ -267,8 +269,9 @@ type chunkReader interface {
 }
 
 // relayLiveChunks streams chunks from lr to w as text/plain until the reader
-// ends or the request context is cancelled, emitting keepalive newlines while
-// idle. The producer goroutine's send is guarded by the request context so a
+// ends or the request context is cancelled. While idle it sends newlines that
+// keep the connection open, but never inside a line, which would break the JSON
+// on it. The producer goroutine's send is guarded by the request context so a
 // disconnected client with a full channel buffer cannot strand it forever.
 func relayLiveChunks(w http.ResponseWriter, flusher http.Flusher, r *http.Request, lr chunkReader) {
 	ch := make(chan []byte, 4)
@@ -277,6 +280,12 @@ func relayLiveChunks(w http.ResponseWriter, flusher http.Flusher, r *http.Reques
 	keepalive := time.NewTicker(constants.SSEKeepaliveInterval)
 	defer keepalive.Stop()
 
+	inLine := false
+	idle := io.Writer(w)
+	nw, wholeLines := w.(*normalizingWriter)
+	if wholeLines {
+		idle = nw.w
+	}
 	for {
 		select {
 		case <-r.Context().Done():
@@ -288,9 +297,13 @@ func relayLiveChunks(w http.ResponseWriter, flusher http.Flusher, r *http.Reques
 			if _, err := w.Write(data); err != nil {
 				return
 			}
+			inLine = !wholeLines && !bytes.HasSuffix(data, []byte("\n"))
 			flusher.Flush()
 		case <-keepalive.C:
-			if _, err := w.Write([]byte("\n")); err != nil {
+			if inLine {
+				continue
+			}
+			if _, err := idle.Write([]byte("\n")); err != nil {
 				return
 			}
 			flusher.Flush()
