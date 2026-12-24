@@ -110,6 +110,25 @@ func TestStreamRoute_NormalizedEvents(t *testing.T) {
 	}
 }
 
+// TestStreamRoute_NormalizedWithoutOutput says in both forms of the log that a
+// task has no output.
+func TestStreamRoute_NormalizedWithoutOutput(t *testing.T) {
+	f := newDispatchFixture(t)
+	task, err := f.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 5, Sandbox: harness.Codex})
+	if err != nil {
+		t.Fatal(err)
+	}
+	logs := func(w http.ResponseWriter, r *http.Request) { f.h.StreamLogs(w, r, task.ID) }
+	for target, want := range map[string]string{
+		"/logs":                   "(no output saved for this task)\n",
+		"/logs?format=normalized": `{"kind":"result","text":"(no output saved for this task)"}` + "\n",
+	} {
+		if got := callRoute(t, logs, http.MethodGet, target, "").Body.String(); got != want {
+			t.Errorf("%s = %q, want %q", target, got, want)
+		}
+	}
+}
+
 // TestStreamRoute_IdleLiveLog sends newlines while the agent writes nothing, so
 // the connection stays open, and stops when the client closes the request.
 func TestStreamRoute_IdleLiveLog(t *testing.T) {
@@ -148,6 +167,22 @@ func TestStreamRoute_EmptyBoard(t *testing.T) {
 	startStream(t, f.h.StreamTasks, rec, "/api/tasks/stream")
 	if !waitForBody(rec, "event: snapshot\ndata: []\n", 10*time.Second) {
 		t.Errorf("sent %q, want an empty list", rec.body())
+	}
+}
+
+// TestStreamRoute_CountsAfterReplay reconnects with the last event seen. The
+// counts of the workspace groups may have changed while the client was away, so
+// they come without waiting for the next change.
+func TestStreamRoute_CountsAfterReplay(t *testing.T) {
+	f := newDispatchFixture(t)
+	seedTask(t, f.store, store.TaskStatusWaiting)
+	rec := newSyncSSERecorder()
+	startStream(t, f.h.StreamTasks, rec, "/api/tasks/stream?last_event_id=0")
+	if !waitForBody(rec, "event: active_groups\n", 10*time.Second) {
+		t.Errorf("sent %q, want the counts", rec.body())
+	}
+	if strings.Contains(rec.body(), "event: snapshot") {
+		t.Errorf("sent %q, want a replay", rec.body())
 	}
 }
 

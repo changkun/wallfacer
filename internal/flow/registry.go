@@ -6,17 +6,20 @@ package flow
 import (
 	"slices"
 
+	"latere.ai/x/wallfacer/internal/pkg/yamldir"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// Registry is the merged catalog of built-in and (future) user-
-// authored flows. Today it wraps the embedded built-ins and exposes a
-// lookup + listing surface; the user-authored loader lands on the
-// editable-flows task.
+// Registry is the merged catalog of built-in and user-authored flows.
 type Registry struct {
 	order []string
 	byKey map[string]Flow
+
+	problems []yamldir.Problem
 }
+
+// Problems returns the files in the user's directory that define no flow.
+func (r *Registry) Problems() []yamldir.Problem { return slices.Clone(r.problems) }
 
 // NewBuiltinRegistry returns a Registry populated with the embedded
 // built-in flows. Each entry is stamped with Builtin=true so callers

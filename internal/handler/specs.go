@@ -16,16 +16,15 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
 	"latere.ai/x/pkg/httpjson"
 	"latere.ai/x/pkg/statemachine"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
 	"latere.ai/x/wallfacer/internal/spec"
@@ -197,49 +196,6 @@ func (h *Handler) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// commitSpecTransition stages and commits a spec frontmatter change so the
-// resulting mutation is tracked in git rather than leaving the worktree dirty.
-// Returns nil (without committing) when the workspace is not a git repo, when
-// nothing is staged (e.g. the file was already at the target status on disk),
-// or when git is unavailable. All other errors are returned to the caller.
-func commitSpecTransition(
-	ctx context.Context,
-	workspaces []string,
-	absPath, relPath string,
-	toStatus spec.Status,
-) error {
-	ws := findWorkspaceRoot(workspaces, absPath)
-	if ws == "" {
-		return nil
-	}
-	// Skip when the workspace is not a git repository — the .env-only
-	// workspaces and test harnesses should not block archival.
-	if err := cmdexec.Git(ws, "rev-parse", "--git-dir").WithContext(ctx).Run(); err != nil {
-		return nil
-	}
-	lk := workspaceCommitLock(ws)
-	lk.Lock()
-	defer lk.Unlock()
-	if err := cmdexec.Git(ws, "add", relPath).WithContext(ctx).Run(); err != nil {
-		return fmt.Errorf("git add %s: %w", relPath, err)
-	}
-	// Nothing to commit — the frontmatter write may have produced no diff
-	// (idempotent re-write with identical bytes); skip silently.
-	staged, err := cmdexec.Git(ws, "diff", "--cached", "--name-only", "--", relPath).
-		WithContext(ctx).Output()
-	if err != nil || strings.TrimSpace(staged) == "" {
-		return err
-	}
-	subject := fmt.Sprintf("%s: mark %s", relPath, toStatus)
-	args := []string{"-C", ws}
-	args = append(args, gitutil.GlobalIdentityOverrides(ctx)...)
-	args = append(args, "commit", "-m", subject)
-	if err := cmdexec.New("git", args...).WithContext(ctx).Run(); err != nil {
-		return fmt.Errorf("git commit: %w", err)
-	}
-	return nil
-}
-
 // findWorkspaceRoot returns the workspace directory containing absPath, or
 // empty string if no configured workspace is an ancestor.
 func findWorkspaceRoot(workspaces []string, absPath string) string {
@@ -323,8 +279,11 @@ func (h *Handler) ArchiveSpec(w http.ResponseWriter, r *http.Request) {
 	// fall back to an in-place status flip.
 	ws := findWorkspaceRoot(workspaces, absPath)
 	moved := ws != ""
+	commitPaths := []string{req.Path}
 	if moved {
-		if err := relocateSpec(r.Context(), ws, req.Path, spec.ArchivePath(req.Path)); err != nil {
+		var err error
+		commitPaths, err = spec.Relocate(ws, req.Path, spec.ArchivePath(req.Path))
+		if err != nil {
 			http.Error(w, fmt.Sprintf("relocate %s: %v", req.Path, err), http.StatusInternalServerError)
 			return
 		}
@@ -333,13 +292,10 @@ func (h *Handler) ArchiveSpec(w http.ResponseWriter, r *http.Request) {
 	// Apply the status change to every target at its (possibly relocated) path.
 	// A mid-loop failure surfaces the error with no rollback, matching dispatch.
 	now := time.Now()
-	commitPaths := make([]string, 0, len(targets))
-	commitTarget := absPath
 	for _, t := range targets {
-		rel, abs := t.relPath, t.absPath
+		abs := t.absPath
 		if moved {
-			rel = spec.ArchivePath(t.relPath)
-			abs = filepath.Join(ws, filepath.FromSlash(rel))
+			abs = filepath.Join(ws, filepath.FromSlash(spec.ArchivePath(t.relPath)))
 		}
 		if err := spec.UpdateFrontmatter(abs, map[string]any{
 			"status":  string(spec.StatusArchived),
@@ -348,18 +304,10 @@ func (h *Handler) ArchiveSpec(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, fmt.Sprintf("update %s: %v", t.relPath, err), http.StatusInternalServerError)
 			return
 		}
-		commitPaths = append(commitPaths, rel)
-		if t.relPath == req.Path {
-			commitTarget = abs
-		}
 	}
 
 	// One commit captures the moves + status writes so unarchive reverts both.
-	subject := archiveCommitSubject(req.Path, len(targets)-1)
-	if err := commitSpecChanges(r.Context(), workspaces, commitTarget, commitPaths, subject); err != nil {
-		slog.Warn("spec archive commit failed",
-			"path", req.Path, "err", err)
-	}
+	commitSpecs(r.Context(), ws, archiveCommitSubject(req.Path, len(targets)-1), commitPaths...)
 
 	httpjson.Write(w, http.StatusOK, specTransitionResponse{
 		Path:   req.Path,
@@ -407,29 +355,33 @@ func (h *Handler) UnarchiveSpec(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ws := findWorkspaceRoot(workspaces, absPath)
-	if ws != "" && isGitRepo(r.Context(), ws) {
-		if sha := findArchiveCommit(r.Context(), ws, req.Path); sha != "" {
-			err := revertArchiveCommit(r.Context(), ws, sha)
-			if err == nil {
-				httpjson.Write(w, http.StatusOK, specTransitionResponse{
-					Path:   req.Path,
-					Status: string(spec.StatusDrafted),
-				})
-				return
-			}
-			slog.Warn("revert archive commit failed, falling back to single-spec unarchive",
-				"path", req.Path, "sha", sha, "err", err)
+	if sha := findArchiveCommit(r.Context(), ws, req.Path); sha != "" {
+		_, err := gitcommit.Revert(r.Context(), ws, sha, fmt.Sprintf("%s: unarchive\n\nThis reverts commit %s.", req.Path, sha))
+		switch {
+		case err == nil:
+			httpjson.Write(w, http.StatusOK, specTransitionResponse{
+				Path:   req.Path,
+				Status: string(spec.StatusDrafted),
+			})
+			return
+		case errors.Is(err, gitcommit.ErrEditsStashed):
+			http.Error(w, "the spec is unarchived; your uncommitted edits to it are in the git stash", http.StatusConflict)
+			return
 		}
+		slog.Warn("revert archive commit failed, falling back to single-spec unarchive",
+			"path", req.Path, "sha", sha, "err", err)
 	}
 
 	// Fallback: single-spec archived → drafted, moving the file back to its
 	// live location when it was relocated under .archive/ (e.g. a spec moved by
 	// the migration command, which has no per-spec archive commit to revert).
 	liveRel, liveAbs := req.Path, absPath
+	commitPaths := []string{liveRel}
 	if ws != "" {
 		archiveRel := spec.ArchivePath(req.Path)
 		if _, err := os.Stat(filepath.Join(ws, filepath.FromSlash(archiveRel))); err == nil {
-			if err := relocateSpec(r.Context(), ws, archiveRel, liveRel); err != nil {
+			commitPaths, err = spec.Relocate(ws, archiveRel, liveRel)
+			if err != nil {
 				http.Error(w, fmt.Sprintf("relocate %s: %v", req.Path, err), http.StatusInternalServerError)
 				return
 			}
@@ -443,11 +395,7 @@ func (h *Handler) UnarchiveSpec(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, fmt.Sprintf("update frontmatter: %v", err), http.StatusInternalServerError)
 		return
 	}
-	if err := commitSpecChanges(r.Context(), workspaces, liveAbs, []string{liveRel},
-		fmt.Sprintf("%s: unarchive", liveRel)); err != nil {
-		slog.Warn("unarchive fallback commit failed",
-			"path", req.Path, "err", err)
-	}
+	commitSpecs(r.Context(), ws, liveRel+": unarchive", commitPaths...)
 
 	httpjson.Write(w, http.StatusOK, specTransitionResponse{
 		Path:   req.Path,
@@ -503,9 +451,7 @@ func (h *Handler) ValidateSpecTransition(w http.ResponseWriter, r *http.Request)
 		http.Error(w, fmt.Sprintf("update frontmatter: %v", err), http.StatusInternalServerError)
 		return
 	}
-	if err := commitSpecTransition(r.Context(), workspaces, absPath, req.Path, spec.StatusValidated); err != nil {
-		slog.Warn("validate transition commit failed", "path", req.Path, "err", err)
-	}
+	commitSpecs(r.Context(), findWorkspaceRoot(workspaces, absPath), fmt.Sprintf("%s: mark %s", req.Path, spec.StatusValidated), req.Path)
 
 	httpjson.Write(w, http.StatusOK, specTransitionResponse{
 		Path:   req.Path,
@@ -565,10 +511,7 @@ func (h *Handler) ForceCompleteSpec(w http.ResponseWriter, r *http.Request) {
 	if err := spec.SetOutcome(absPath, "**Drift: skipped** (override)\n\nMarked complete without a drift check."); err != nil {
 		slog.Warn("force-complete: write outcome", "path", req.Path, "err", err)
 	}
-	if err := commitSpecChanges(r.Context(), workspaces, absPath, []string{req.Path},
-		fmt.Sprintf("%s: mark complete (drift check skipped)", req.Path)); err != nil {
-		slog.Warn("force-complete commit failed", "path", req.Path, "err", err)
-	}
+	commitSpecs(r.Context(), findWorkspaceRoot(workspaces, absPath), fmt.Sprintf("%s: mark complete (drift check skipped)", req.Path), req.Path)
 
 	httpjson.Write(w, http.StatusOK, specTransitionResponse{
 		Path:   req.Path,
@@ -622,9 +565,7 @@ func (h *Handler) MarkStaleTransition(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, fmt.Sprintf("update frontmatter: %v", err), http.StatusInternalServerError)
 		return
 	}
-	if err := commitSpecTransition(r.Context(), workspaces, absPath, req.Path, spec.StatusStale); err != nil {
-		slog.Warn("mark-stale transition commit failed", "path", req.Path, "err", err)
-	}
+	commitSpecs(r.Context(), findWorkspaceRoot(workspaces, absPath), fmt.Sprintf("%s: mark %s", req.Path, spec.StatusStale), req.Path)
 
 	httpjson.Write(w, http.StatusOK, specTransitionResponse{
 		Path:   req.Path,
@@ -678,9 +619,7 @@ func (h *Handler) UnstaleSpec(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, fmt.Sprintf("update frontmatter: %v", err), http.StatusInternalServerError)
 		return
 	}
-	if err := commitSpecTransition(r.Context(), workspaces, absPath, req.Path, spec.StatusDrafted); err != nil {
-		slog.Warn("unstale transition commit failed", "path", req.Path, "err", err)
-	}
+	commitSpecs(r.Context(), findWorkspaceRoot(workspaces, absPath), fmt.Sprintf("%s: mark %s", req.Path, spec.StatusDrafted), req.Path)
 
 	httpjson.Write(w, http.StatusOK, specTransitionResponse{
 		Path:   req.Path,
@@ -728,9 +667,7 @@ func (h *Handler) DismissStaleCandidate(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	subject := fmt.Sprintf("%s: dismiss stale candidate", req.Path)
-	if err := commitSpecChanges(r.Context(), workspaces, absPath, []string{req.Path}, subject); err != nil {
-		slog.Warn("dismiss-stale commit failed", "path", req.Path, "err", err)
-	}
+	commitSpecs(r.Context(), findWorkspaceRoot(workspaces, absPath), subject, req.Path)
 
 	httpjson.Write(w, http.StatusOK, specTransitionResponse{
 		Path:   req.Path,
@@ -778,9 +715,7 @@ func (h *Handler) MigrateSpec(w http.ResponseWriter, r *http.Request) {
 	}
 
 	subject := fmt.Sprintf("%s: adopt spec frontmatter", req.Path)
-	if err := commitSpecChanges(r.Context(), workspaces, absPath, []string{req.Path}, subject); err != nil {
-		slog.Warn("spec migrate commit failed", "path", req.Path, "err", err)
-	}
+	commitSpecs(r.Context(), findWorkspaceRoot(workspaces, absPath), subject, req.Path)
 
 	httpjson.Write(w, http.StatusOK, specTransitionResponse{
 		Path:   req.Path,
@@ -884,109 +819,21 @@ func archiveCommitSubjectPrefix(relPath string) string {
 	return relPath + ": archive"
 }
 
-// specCommitLocksMu guards specCommitLocks. workspaceCommitLock returns a
-// per-workspace mutex held across git add + commit so concurrent spec commits
-// in the same workspace (archive, validate, dismiss, drift verdicts landing
-// from near-simultaneous task completions) serialize instead of racing the git
-// index lock and partially applying.
-var (
-	specCommitLocksMu sync.Mutex
-	specCommitLocks   = map[string]*sync.Mutex{}
-)
-
-func workspaceCommitLock(ws string) *sync.Mutex {
-	specCommitLocksMu.Lock()
-	defer specCommitLocksMu.Unlock()
-	mu, ok := specCommitLocks[ws]
-	if !ok {
-		mu = &sync.Mutex{}
-		specCommitLocks[ws] = mu
+// commitSpecs commits the given files of the workspace ws, so that a change to
+// a spec is recorded in git. A failure is logged, because the specs already say
+// what was asked for.
+func commitSpecs(ctx context.Context, ws, subject string, relPaths ...string) {
+	if _, err := gitcommit.Files(ctx, ws, subject, relPaths); err != nil {
+		slog.Warn("commit spec change", "workspace", ws, "subject", subject, "err", err)
 	}
-	return mu
-}
-
-// commitSpecChanges stages the given set of paths and commits them with the
-// given subject. Non-fatal on missing git repo or empty staged set.
-func commitSpecChanges(
-	ctx context.Context,
-	workspaces []string,
-	absPath string,
-	relPaths []string,
-	subject string,
-) error {
-	ws := findWorkspaceRoot(workspaces, absPath)
-	if ws == "" {
-		return nil
-	}
-	if !isGitRepo(ctx, ws) {
-		return nil
-	}
-	lk := workspaceCommitLock(ws)
-	lk.Lock()
-	defer lk.Unlock()
-	addArgs := append([]string{"add", "--"}, relPaths...)
-	if err := cmdexec.Git(ws, addArgs...).WithContext(ctx).Run(); err != nil {
-		return fmt.Errorf("git add: %w", err)
-	}
-	diffArgs := append([]string{"diff", "--cached", "--name-only", "--"}, relPaths...)
-	staged, err := cmdexec.Git(ws, diffArgs...).WithContext(ctx).Output()
-	if err != nil {
-		return err
-	}
-	if strings.TrimSpace(staged) == "" {
-		return nil
-	}
-	args := []string{"-C", ws}
-	args = append(args, gitutil.GlobalIdentityOverrides(ctx)...)
-	args = append(args, "commit", "-m", subject)
-	if err := cmdexec.New("git", args...).WithContext(ctx).Run(); err != nil {
-		return fmt.Errorf("git commit: %w", err)
-	}
-	return nil
-}
-
-func isGitRepo(ctx context.Context, ws string) bool {
-	return cmdexec.Git(ws, "rev-parse", "--git-dir").WithContext(ctx).Run() == nil
-}
-
-// relocateSpec moves a spec file (and its companion directory, when present)
-// between the live tree and specs/.archive/. fromRel/toRel are the relative
-// paths of the .md file; the companion dir (same path minus .md) moves with it.
-// Uses git mv in a git repo so history follows; os.Rename otherwise.
-func relocateSpec(ctx context.Context, ws, fromRel, toRel string) error {
-	if err := moveSpecPath(ctx, ws, fromRel, toRel); err != nil {
-		return err
-	}
-	fromDir := strings.TrimSuffix(fromRel, ".md")
-	toDir := strings.TrimSuffix(toRel, ".md")
-	if info, err := os.Stat(filepath.Join(ws, filepath.FromSlash(fromDir))); err == nil && info.IsDir() {
-		if err := moveSpecPath(ctx, ws, fromDir, toDir); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// moveSpecPath moves a single path (file or directory) within a workspace,
-// creating the destination's parent directory first.
-func moveSpecPath(ctx context.Context, ws, fromRel, toRel string) error {
-	fromAbs := filepath.Join(ws, filepath.FromSlash(fromRel))
-	toAbs := filepath.Join(ws, filepath.FromSlash(toRel))
-	if err := os.MkdirAll(filepath.Dir(toAbs), 0o755); err != nil {
-		return fmt.Errorf("mkdir for move: %w", err)
-	}
-	if isGitRepo(ctx, ws) {
-		if err := cmdexec.Git(ws, "mv", fromRel, toRel).WithContext(ctx).Run(); err == nil {
-			return nil
-		}
-		// git mv fails on an untracked file; fall back to a plain rename.
-	}
-	return os.Rename(fromAbs, toAbs)
 }
 
 // findArchiveCommit looks up the most recent commit whose subject begins with
 // `<relPath>: archive`. Returns empty string if none is found.
 func findArchiveCommit(ctx context.Context, ws, relPath string) string {
+	if ws == "" {
+		return ""
+	}
 	// `--grep` uses a regex; anchor the start and escape the spec path so a
 	// path with regex metachars (unlikely but possible) doesn't confuse it.
 	prefix := archiveCommitSubjectPrefix(relPath)
@@ -998,22 +845,6 @@ func findArchiveCommit(ctx context.Context, ws, relPath string) string {
 		return ""
 	}
 	return strings.TrimSpace(out)
-}
-
-// revertArchiveCommit creates a revert commit that undoes the given archive
-// commit, restoring each descendant's prior status. If `git revert` can't
-// proceed (e.g. conflicts with later edits), it aborts cleanly and returns the
-// error so the caller can fall back to single-spec unarchive.
-func revertArchiveCommit(ctx context.Context, ws, sha string) error {
-	args := []string{"-C", ws}
-	args = append(args, gitutil.GlobalIdentityOverrides(ctx)...)
-	args = append(args, "revert", "--no-edit", sha)
-	if err := cmdexec.New("git", args...).WithContext(ctx).Run(); err != nil {
-		// Best-effort cleanup so the working tree isn't left in a half-reverted state.
-		_ = cmdexec.Git(ws, "revert", "--abort").WithContext(ctx).Run()
-		return fmt.Errorf("git revert %s: %w", sha, err)
-	}
-	return nil
 }
 
 type specTransitionRequest struct {

@@ -210,6 +210,12 @@ var Routes = []Route{
 		Tags:        []string{"flows"},
 	},
 
+	{
+		Method: http.MethodGet, Pattern: "/api/definitions/problems", Name: "ListDefinitionProblems",
+		Description: "List the user's agent and flow files that could not be used, each with the reason.",
+		Tags:        []string{"agents", "flows"},
+	},
+
 	// --- Spec tree ---
 
 	{

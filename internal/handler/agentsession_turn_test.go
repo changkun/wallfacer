@@ -27,6 +27,7 @@ import (
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // scriptedTurn is what the agent does on one launch.
@@ -108,6 +109,16 @@ type turnFixture struct {
 	agent   *scriptedAgent
 	runner  *runner.MockRunner
 	dir     string // storage directory of the agent sessions
+}
+
+// beginTurn makes the session busy with a turn of the given thread.
+func beginTurn(t *testing.T, p *agentsession.Runtime, threadID string) *agentsession.Turn {
+	t.Helper()
+	turn, ok := p.Begin(threadID)
+	if !ok {
+		t.Fatal("the session is busy")
+	}
+	return turn
 }
 
 func newTurnFixture(t *testing.T, workspaces []string, turns ...scriptedTurn) *turnFixture {
@@ -331,6 +342,22 @@ func TestAgentTurn_CreateCommandScaffoldsTheSpec(t *testing.T) {
 	}
 }
 
+// TestAgentTurn_CommandAfterASpace sends commands with a space before them. The
+// agent is told once which spec is in focus.
+func TestAgentTurn_CommandAfterASpace(t *testing.T) {
+	f := newTurnFixture(t, []string{t.TempDir()},
+		scriptedTurn{stdout: agentReply("s1", "ok")},
+		scriptedTurn{stdout: agentReply("s1", "ok")})
+	f.sendAccepted(t, map[string]any{"message": " /create Dark mode"})
+	f.sendAccepted(t, map[string]any{"message": " /validate", "focused_spec": "specs/local/dark-mode.md"})
+	for i, want := range []int{1, 0} {
+		prompt, _ := flagValue(f.agent.commands()[i], "-p")
+		if got := strings.Count(prompt, "[Focused spec: "); got != want {
+			t.Errorf("prompt %d names the focused spec %d times in front, want %d:\n%s", i+1, got, want, prompt)
+		}
+	}
+}
+
 // TestAgentTurn_DirectivesInTheReply has the agent ask for two specs. The valid
 // one is created; the other is reported in the thread as a system message.
 func TestAgentTurn_DirectivesInTheReply(t *testing.T) {
@@ -432,26 +459,66 @@ func promptRounds(t *testing.T, s *store.Store, id uuid.UUID) []store.PromptRoun
 	return rounds
 }
 
-// TestAgentTurn_ReplyThatCannotBecomeThePrompt pins the thread to a task that
-// is already running. The reply is stored in the thread without a round, and
-// the task keeps its prompt.
-func TestAgentTurn_ReplyThatCannotBecomeThePrompt(t *testing.T) {
-	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", "new")})
-	id := seedTask(t, f.store, store.TaskStatusInProgress)
-	f.sendAccepted(t, map[string]any{"message": "refine it", "focused_task": id})
+// TestAgentTurn_TaskThatCannotChange sends messages to a chat about a task whose
+// prompt is fixed. They are refused with the reason and leave no trace.
+func TestAgentTurn_TaskThatCannotChange(t *testing.T) {
+	f := newTurnFixture(t, []string{t.TempDir()})
+	started := seedTask(t, f.store, store.TaskStatusInProgress)
+	rec := f.send(t, map[string]any{"message": "refine it", "focused_task": started})
+	wantResponse(t, rec, http.StatusConflict, "already started")
 
-	if msgs := f.messages(t); len(msgs) != 2 || msgs[1].Content != "new" || msgs[1].PlanRound != 0 {
-		t.Errorf("messages = %+v, want the reply without a round", msgs)
-	}
-	task, err := f.store.GetTask(t.Context(), uuid.MustParse(id))
-	if err != nil {
+	_, cs := f.thread(t)
+	if err := cs.SaveSession(agentsession.ResumeInfo{FocusedTask: uuid.NewString()}); err != nil {
 		t.Fatal(err)
 	}
-	if task.Prompt != "seed" {
-		t.Errorf("task prompt = %q, want it unchanged", task.Prompt)
+	wantResponse(t, f.send(t, map[string]any{"message": "refine it"}), http.StatusConflict, "no longer exists")
+
+	if msgs := f.messages(t); len(msgs) != 0 {
+		t.Errorf("messages = %+v, want none", msgs)
 	}
-	if rounds := promptRounds(t, f.store, task.ID); len(rounds) != 0 {
-		t.Errorf("recorded rounds = %+v, want none", rounds)
+	if n := len(f.agent.commands()); n != 0 {
+		t.Errorf("agent launched %d times, want 0", n)
+	}
+}
+
+// TestAgentTurn_TaskThatStartsMeanwhile starts, or removes, the task while the
+// agent rewrites its prompt. The chat keeps the reply and says that the task
+// did not get it.
+func TestAgentTurn_TaskThatStartsMeanwhile(t *testing.T) {
+	for name, tc := range map[string]struct {
+		change func(s *store.Store, id uuid.UUID) error
+		reason string
+	}{
+		"started": {func(s *store.Store, id uuid.UUID) error {
+			return s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusInProgress)
+		}, "already started"},
+		"deleted": {func(s *store.Store, id uuid.UUID) error {
+			return s.DeleteTask(t.Context(), id, "")
+		}, "no longer exists"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var f *turnFixture
+			var id string
+			f = newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{
+				stdout: agentReply("s1", "new"),
+				onLaunch: func() {
+					if err := tc.change(f.store, uuid.MustParse(id)); err != nil {
+						t.Error(err)
+					}
+				},
+			})
+			id = seedTask(t, f.store, store.TaskStatusBacklog)
+			f.sendAccepted(t, map[string]any{"message": "refine it", "focused_task": id})
+
+			msgs := f.messages(t)
+			if len(msgs) != 3 || msgs[1].Content != "new" || msgs[1].PlanRound != 0 ||
+				msgs[2].Role != "system" || !strings.Contains(msgs[2].Content, tc.reason) {
+				t.Errorf("messages = %+v, want the reply without a round and why the task kept its prompt", msgs)
+			}
+			if task, err := f.store.GetTask(t.Context(), uuid.MustParse(id)); err == nil && task.Prompt != "seed" {
+				t.Errorf("task prompt = %q, want it unchanged", task.Prompt)
+			}
+		})
 	}
 }
 
@@ -535,6 +602,123 @@ func TestAgentTurn_StaleSessionIsRetried(t *testing.T) {
 			}
 			if got := f.resumeInfo(t); got.SessionID != tc.wantSession || got.FocusedSpec != focused {
 				t.Errorf("session = %+v, want id %q still pinned to %s", got, tc.wantSession, focused)
+			}
+		})
+	}
+}
+
+// TestAgentTurn_RetryKeepsTheRestrictions lets the harness refuse to resume in a
+// thread that refines a task. The second try may not edit files either, and its
+// reply becomes the task's prompt.
+func TestAgentTurn_RetryKeepsTheRestrictions(t *testing.T) {
+	f := newTurnFixture(t, []string{t.TempDir()},
+		scriptedTurn{stdout: staleSessionReply, exitCode: 1},
+		scriptedTurn{stdout: agentReply("s2", "Better prompt.")})
+	id := seedTask(t, f.store, store.TaskStatusBacklog)
+	_, cs := f.thread(t)
+	if err := cs.SaveSession(agentsession.ResumeInfo{SessionID: "gone", FocusedTask: id}); err != nil {
+		t.Fatal(err)
+	}
+	f.sendAccepted(t, map[string]any{"message": "refine it"})
+
+	cmds := f.agent.commands()
+	if len(cmds) != 2 {
+		t.Fatalf("agent launched %d times, want 2", len(cmds))
+	}
+	for i, cmd := range cmds {
+		if tools, _ := flagValue(cmd, "--disallowedTools"); tools != "Write,Edit,MultiEdit,NotebookEdit" {
+			t.Errorf("launch %d disallows %q, want every editing tool", i+1, tools)
+		}
+	}
+	if task, _ := f.store.GetTask(t.Context(), uuid.MustParse(id)); task.Prompt != "Better prompt." {
+		t.Errorf("task prompt = %q, want the reply of the second try", task.Prompt)
+	}
+	if got := f.resumeInfo(t); got.SessionID != "s2" || got.FocusedTask != id {
+		t.Errorf("session = %+v, want s2 still pinned to the task", got)
+	}
+}
+
+// TestAgentTurn_MessagesSentTogether posts messages at the same moment. One
+// starts a turn; the others are refused and leave no trace in the thread.
+func TestAgentTurn_MessagesSentTogether(t *testing.T) {
+	const n = 8
+	answered := make(chan struct{})
+	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{
+		stdout:   agentReply("s1", "ok"),
+		onLaunch: func() { <-answered },
+	})
+	start := make(chan struct{})
+	codes := make([]int, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() {
+			<-start
+			codes[i] = callRoute(t, f.h.SendAgentMessage, http.MethodPost, "/api/agent/messages", `{"message":"hi"}`).Code
+		})
+	}
+	close(start)
+	wg.Wait()
+	close(answered)
+	waittest.For(t, 10*time.Second, func() bool { return !f.session.IsBusy() })
+
+	slices.Sort(codes)
+	if codes[0] != http.StatusAccepted || codes[1] != http.StatusConflict || codes[n-1] != http.StatusConflict {
+		t.Errorf("answers = %v, want one 202 and the others 409", codes)
+	}
+	if got := len(f.agent.commands()); got != 1 {
+		t.Errorf("agent launched %d times, want 1", got)
+	}
+	if msgs := f.messages(t); len(msgs) != 2 {
+		t.Errorf("stored %+v, want one message and its reply", msgs)
+	}
+}
+
+// TestAgentTurn_StaysInItsWorkspace switches to another workspace group while
+// the agent answers. The specs, the prompt, the reply and the usage of the turn
+// belong to the group the message was sent in.
+func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
+	for _, taskMode := range []bool{false, true} {
+		t.Run(map[bool]string{false: "specs", true: "task"}[taskMode], func(t *testing.T) {
+			first, second := t.TempDir(), t.TempDir()
+			other, err := storetest.NewFileStore(t, t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			var f *turnFixture
+			f = newTurnFixture(t, []string{first}, scriptedTurn{
+				stdout: agentSays("/spec-new specs/local/flow.md title=\"Flow\"\nBody.") + agentReply("s1", "Done."),
+				onLaunch: func() {
+					f.h.applySnapshot(workspace.Snapshot{Store: other, Workspaces: []string{second}, Key: "second", ScopedDataDir: "second"})
+				},
+			})
+			f.h.workspace = nil // the switch below replaces what the handler reads
+			f.h.applySnapshot(workspace.Snapshot{Store: f.store, Workspaces: []string{first}, Key: "first", ScopedDataDir: "first"})
+			_, conversation := f.thread(t)
+			body := map[string]any{"message": "write it"}
+			id := seedTask(t, f.store, store.TaskStatusBacklog)
+			if taskMode {
+				body["focused_task"] = id
+			}
+			f.sendAccepted(t, body)
+			f.h.WaitBackground()
+
+			if taskMode {
+				if task, _ := f.store.GetTask(t.Context(), uuid.MustParse(id)); task.Prompt != "Done." {
+					t.Errorf("task prompt = %q, want the reply", task.Prompt)
+				}
+			} else if _, err := os.Stat(filepath.Join(first, "specs/local/flow.md")); err != nil {
+				t.Errorf("the spec is not in the workspace of the message: %v", err)
+			}
+			if entries, err := os.ReadDir(second); err != nil || len(entries) != 0 {
+				t.Errorf("the other workspace has %v (err %v), want nothing", entries, err)
+			}
+			if msgs, err := conversation.Messages(); err != nil || len(msgs) != 2 {
+				t.Errorf("messages = %+v (err %v), want the message and its reply", msgs, err)
+			}
+			for group, want := range map[string]int{"first": 1, "second": 0} {
+				if recs, err := store.ReadAgentSessionUsage(f.h.configDir, group, time.Time{}); err != nil || len(recs) != want {
+					t.Errorf("usage records of %q = %d (err %v), want %d", group, len(recs), err, want)
+				}
 			}
 		})
 	}
@@ -627,7 +811,7 @@ func TestAgentTurn_MessagesBeforeNeedsATimestamp(t *testing.T) {
 // turn and stops the named thread's own.
 func TestAgentTurn_InterruptIsScopedToTheThread(t *testing.T) {
 	f := newTurnFixture(t, nil)
-	f.session.SetBusy(true, "t1")
+	defer beginTurn(t, f.session, "t1").End()
 
 	rec := callRoute(t, f.h.InterruptAgentMessage, http.MethodPost, "/api/agent/messages/interrupt?thread=t2", "")
 	wantResponse(t, rec, http.StatusConflict, "a different thread is currently running")
@@ -654,8 +838,7 @@ func TestAgentTurn_StreamWithoutATurn(t *testing.T) {
 		t.Errorf("wrote %q with headers %v to a client that left", rec.Body.String(), rec.Header())
 	}
 
-	f.session.StartLiveLog()
-	t.Cleanup(f.session.CloseLiveLog)
+	defer beginTurn(t, f.session, "").End()
 	w := newNonFlushingWriter()
 	f.h.StreamAgentMessages(w, httptest.NewRequest(http.MethodGet, "/api/agent/messages/stream", nil))
 	if w.code != http.StatusInternalServerError || !strings.Contains(w.Body(), "streaming not supported") {

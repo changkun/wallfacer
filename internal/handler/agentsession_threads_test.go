@@ -129,8 +129,7 @@ func TestListAgentSessions_BusyThreadID(t *testing.T) {
 	if got := get(); got != "" {
 		t.Errorf("idle busy_thread_id = %q, want empty", got)
 	}
-	h.agentSession.SetBusy(true, id)
-	defer h.agentSession.SetBusy(false, "")
+	defer beginTurn(t, h.agentSession, id).End()
 	if got := get(); got != id {
 		t.Errorf("busy_thread_id = %q, want %q", got, id)
 	}
@@ -266,8 +265,7 @@ func TestDeleteAgentSession_RejectsInFlight(t *testing.T) {
 	if err := h.agentSession.Sessions().Archive(id); err != nil {
 		t.Fatalf("archive: %v", err)
 	}
-	h.agentSession.SetBusy(true, id)
-	defer h.agentSession.SetBusy(false, "")
+	defer beginTurn(t, h.agentSession, id).End()
 
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodDelete, "/api/agent/sessions/"+id, nil)
@@ -283,8 +281,7 @@ func TestArchiveAgentSession_RejectsInFlight(t *testing.T) {
 	threads := h.agentSession.Sessions().List(false)
 	id := threads[0].ID
 	// Simulate an exec in flight owned by this thread.
-	h.agentSession.SetBusy(true, id)
-	defer h.agentSession.SetBusy(false, "")
+	defer beginTurn(t, h.agentSession, id).End()
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPatch,

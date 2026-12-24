@@ -60,25 +60,16 @@ func (h *Handler) DismissAllStaleCandidates(w http.ResponseWriter, r *http.Reque
 			continue
 		}
 		var rels []string
-		var firstAbs string
 		for _, c := range candidates {
 			abs := filepath.Join(ws, filepath.FromSlash(c.Path))
 			if err := spec.UpdateFrontmatter(abs, map[string]any{"updated": time.Now()}); err != nil {
 				slog.Warn("dismiss-all: update frontmatter", "spec", c.Path, "err", err)
 				continue
 			}
-			if firstAbs == "" {
-				firstAbs = abs
-			}
 			rels = append(rels, c.Path)
 			dismissed++
 		}
-		if len(rels) > 0 {
-			subject := fmt.Sprintf("specs: dismiss %d stale candidate(s)", len(rels))
-			if err := commitSpecChanges(r.Context(), workspaces, firstAbs, rels, subject); err != nil {
-				slog.Warn("dismiss-all: commit", "ws", ws, "err", err)
-			}
-		}
+		commitSpecs(r.Context(), ws, fmt.Sprintf("specs: dismiss %d stale candidate(s)", len(rels)), rels...)
 	}
 	httpjson.Write(w, http.StatusOK, map[string]any{"dismissed": dismissed})
 }

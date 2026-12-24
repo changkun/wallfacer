@@ -201,3 +201,13 @@ func startStream(t *testing.T, fn http.HandlerFunc, w http.ResponseWriter, targe
 	})
 	return ended, stop
 }
+
+// readTestFile returns the content of a file of the workspace.
+func readTestFile(t *testing.T, ws, rel string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(ws, filepath.FromSlash(rel)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}

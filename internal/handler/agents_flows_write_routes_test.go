@@ -5,6 +5,8 @@ package handler
 
 import (
 	"net/http"
+	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -133,6 +135,75 @@ func TestRegistryRoute_ParallelSteps(t *testing.T) {
 	body := `{"slug":"both","name":"Both","steps":[{"agent_slug":"impl","run_in_parallel_with":["test"]},{"agent_slug":"test"}]}`
 	wantResponse(t, callRoute(t, h.CreateFlow, http.MethodPost, "/", body), http.StatusCreated, "")
 	wantResponse(t, callRoute(t, h.GetFlow, http.MethodGet, "/", "", "slug", "both"), http.StatusOK, `"run_in_parallel_with":["test"]`)
+}
+
+// TestRegistryRoute_StepsNameUserAgents gives the steps of a flow the title of
+// their agent, whoever wrote it, in every answer that has a flow.
+func TestRegistryRoute_StepsNameUserAgents(t *testing.T) {
+	h, _ := newDefinitionHandler(t)
+	wantResponse(t, callRoute(t, h.CreateAgent, http.MethodPost, "/", `{"slug":"poet","title":"The Poet"}`), http.StatusCreated, "")
+	body := `{"slug":"verse","name":"Verse","steps":[{"agent_slug":"poet"},{"agent_slug":"impl"}]}`
+	for name, rec := range map[string]*httptest.ResponseRecorder{
+		"create": callRoute(t, h.CreateFlow, http.MethodPost, "/", body),
+		"update": callRoute(t, h.UpdateFlow, http.MethodPut, "/", body, "slug", "verse"),
+		"get":    callRoute(t, h.GetFlow, http.MethodGet, "/", "", "slug", "verse"),
+		"list":   callRoute(t, h.ListFlows, http.MethodGet, "/", ""),
+	} {
+		if got := rec.Body.String(); !strings.Contains(got, `"agent_slug":"poet","agent_name":"The Poet"`) {
+			t.Errorf("%s: %s, want the title of the step's agent", name, got)
+		}
+	}
+}
+
+// TestRegistryRoute_AgentInUse keeps an agent as long as a flow has a step for
+// it, and names the flow.
+func TestRegistryRoute_AgentInUse(t *testing.T) {
+	h, _ := newDefinitionHandler(t)
+	wantResponse(t, callRoute(t, h.CreateAgent, http.MethodPost, "/", `{"slug":"poet","title":"The Poet"}`), http.StatusCreated, "")
+	wantResponse(t, callRoute(t, h.CreateFlow, http.MethodPost, "/", `{"slug":"verse","name":"Verse","steps":[{"agent_slug":"poet"}]}`), http.StatusCreated, "")
+
+	rec := callRoute(t, h.DeleteAgent, http.MethodDelete, "/", "", "slug", "poet")
+	wantResponse(t, rec, http.StatusConflict, "agent_in_use")
+	wantResponse(t, rec, http.StatusConflict, `"flows":["Verse"]`)
+	wantResponse(t, callRoute(t, h.GetAgent, http.MethodGet, "/", "", "slug", "poet"), http.StatusOK, "The Poet")
+
+	wantResponse(t, callRoute(t, h.DeleteFlow, http.MethodDelete, "/", "", "slug", "verse"), http.StatusNoContent, "")
+	wantResponse(t, callRoute(t, h.DeleteAgent, http.MethodDelete, "/", "", "slug", "poet"), http.StatusNoContent, "")
+}
+
+// TestRegistryRoute_BrokenFile has one file the server cannot read. Everything
+// else can be created, changed and deleted, the broken file is reported by name
+// and is not overwritten, and it can be deleted.
+func TestRegistryRoute_BrokenFile(t *testing.T) {
+	h, dir := newDefinitionHandler(t)
+	for _, k := range definitionKinds(h, dir) {
+		t.Run(k.kind, func(t *testing.T) {
+			broken := filepath.Join(k.dir, "broken.yaml")
+			if err := os.MkdirAll(k.dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(broken, []byte("slug: [unclosed"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			wantResponse(t, callRoute(t, k.create, http.MethodPost, "/", `{"slug":"own",`+k.valid+`}`), http.StatusCreated, "")
+			wantResponse(t, callRoute(t, k.update, http.MethodPut, "/", `{"slug":"own",`+k.changed+`}`, "slug", "own"), http.StatusOK, k.changedText)
+			wantResponse(t, callRoute(t, k.get, http.MethodGet, "/", "", "slug", "own"), http.StatusOK, k.changedText)
+			wantResponse(t, callRoute(t, k.del, http.MethodDelete, "/", "", "slug", "own"), http.StatusNoContent, "")
+
+			problems := callRoute(t, h.ListDefinitionProblems, http.MethodGet, "/", "")
+			wantResponse(t, problems, http.StatusOK, `{"kind":"`+k.kind+`","file":"broken.yaml","reason":"yaml: `)
+
+			wantResponse(t, callRoute(t, k.create, http.MethodPost, "/", `{"slug":"broken",`+k.valid+`}`), http.StatusConflict, k.kind+"_file_taken")
+			if got, err := os.ReadFile(broken); err != nil || string(got) != "slug: [unclosed" {
+				t.Errorf("the broken file is %q (err %v), want it unchanged", got, err)
+			}
+			wantResponse(t, callRoute(t, k.del, http.MethodDelete, "/", "", "slug", "broken"), http.StatusNoContent, "")
+			wantResponse(t, callRoute(t, k.create, http.MethodPost, "/", `{"slug":"broken",`+k.valid+`}`), http.StatusCreated, "")
+			if problems := callRoute(t, h.ListDefinitionProblems, http.MethodGet, "/", "").Body.String(); problems != "[]\n" {
+				t.Errorf("problems = %s, want none", problems)
+			}
+		})
+	}
 }
 
 // TestRegistryRoute_StorageFailures reports a definition that cannot be removed

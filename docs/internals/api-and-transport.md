@@ -43,13 +43,14 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `GET /api/agents/{slug}` | Get one agent's full descriptor including its prompt template body |
 | `POST /api/agents` | Create a user-authored agent (rejects slugs that shadow a built-in) |
 | `PUT /api/agents/{slug}` | Update a user-authored agent; 409 for built-in slugs |
-| `DELETE /api/agents/{slug}` | Delete a user-authored agent; 409 for built-in slugs |
+| `DELETE /api/agents/{slug}` | Delete a user-authored agent; 409 for built-in slugs and for an agent that a flow uses (`agent_in_use`, with the flows in `details.flows`) |
 | **Flows** (flow catalog) | |
 | `GET /api/flows` | List all registered flows (built-in catalog plus user-authored) |
 | `GET /api/flows/{slug}` | Get one flow's full descriptor including its step chain and agent names |
 | `POST /api/flows` | Create a user-authored flow (rejects slugs that shadow a built-in) |
 | `PUT /api/flows/{slug}` | Update a user-authored flow; 409 for built-in slugs |
 | `DELETE /api/flows/{slug}` | Delete a user-authored flow; 409 for built-in slugs |
+| `GET /api/definitions/problems` | List the agent and flow files that could not be used, each with `kind`, `file` and `reason` |
 | **Environment configuration** | |
 | `GET /api/env` | Get environment configuration (tokens masked) |
 | `PUT /api/env` | Update environment file; omitted/empty token fields are preserved |
@@ -147,7 +148,7 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `POST /api/agent` | Start the agent session (idempotent) |
 | `DELETE /api/agent` | Stop the agent session |
 | `GET /api/agent/messages` | Retrieve conversation history. `?thread=<id>` selects the session; defaults to the active session. |
-| `POST /api/agent/messages` | Send user message (triggers agent execution). Body `thread` field (or `?thread=`) selects the session. |
+| `POST /api/agent/messages` | Send user message (triggers agent execution). Body `thread` field (or `?thread=`) selects the session. 409 while another turn runs, and when the task the session refines has started or is gone. |
 | `DELETE /api/agent/messages` | Clear a session's conversation history and resume state (`?thread=<id>`). |
 | `GET /api/agent/messages/stream` | Stream agent response tokens for the in-flight session. Returns 204 when `?thread=<id>` does not match the session that owns the exec. |
 | `POST /api/agent/messages/interrupt` | Interrupt current agent turn. `?thread=<id>` must match the in-flight session or 409. |
@@ -279,15 +280,16 @@ The subscription is created **before** reading any state, ensuring no events are
 
 #### Event Types
 
-Three SSE event types are emitted:
+Four SSE event types are emitted:
 
 | SSE `event:` | When | `data:` payload |
 |---|---|---|
 | `snapshot` | Initial connection or gap-too-old reconnect | Full `[]Task` JSON array |
 | `task-updated` | Task created or mutated | Single `Task` JSON object |
 | `task-deleted` | Task soft-deleted | `{"id": "<uuid>"}` |
+| `active_groups` | After the snapshot or the replay, and after each change | Task counts of every open workspace group |
 
-Every SSE frame includes an `id:` field set to the delta sequence number, enabling the browser's built-in `Last-Event-ID` reconnection mechanism.
+Every `snapshot`, `task-updated` and `task-deleted` frame includes an `id:` field set to the delta sequence number, enabling the browser's built-in `Last-Event-ID` reconnection mechanism.
 
 #### Reconnection and Replay
 
@@ -341,7 +343,7 @@ Implemented in `Handler.SpecTreeStream()` (`internal/handler/specs.go`). Uses a 
 
 ### Live Task Logs (`GET /api/tasks/{id}/logs`)
 
-Not SSE in the strict sense; this endpoint streams raw `text/plain` output. Execution is host-process, so there is no container to shell out to. When a turn is running, the handler prefers the in-process live-log reader: `h.runner.TaskLogReader(id)` returns a `*runner.LiveLogReader` (`internal/handler/stream.go:214`), and `streamLiveLog` first writes the completed turns saved on disk (so the client has full history), then relays the current turn's live chunks. When no turn is running, it falls back to the stored turn outputs on disk. A keepalive ticker keeps the connection alive and detects client disconnects.
+Not SSE in the strict sense; this endpoint streams raw `text/plain` output. Execution is host-process, so there is no container to shell out to. When a turn is running, the handler prefers the in-process live-log reader: `h.runner.TaskLogReader(id)` returns a `*runner.LiveLogReader` (`internal/handler/stream.go`), and `streamLiveLog` first writes the completed turns saved on disk (so the client has full history), then relays the current turn's live chunks. When no turn is running, it falls back to the stored turn outputs on disk. While nothing arrives, a newline keeps the connection open and detects a client that left; it is sent only between lines, never inside one. With `?format=normalized` each line is one event, and a task without output gets one that says so.
 
 ## WebSocket Terminal
 

@@ -89,6 +89,9 @@ func isWithinWorkspace(requestedPath, workspace string) (string, error) {
 	return resolved, nil
 }
 
+var failFileNotFolder = newFailure(http.StatusBadRequest, "file_not_folder",
+	"This is a file. Open a folder to see what is in it.")
+
 // ExplorerTree lists one level of a workspace directory.
 func (h *Handler) ExplorerTree(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Query().Get("path")
@@ -110,6 +113,10 @@ func (h *Handler) ExplorerTree(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if info, err := os.Stat(resolved); err == nil && !info.IsDir() {
+		fail(w, r, failFileNotFolder, nil)
+		return
+	}
 	entries, err := os.ReadDir(resolved)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -472,11 +479,13 @@ func (h *Handler) ExplorerFileStream(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// The client reads the file when it hears "connected", so every change after
+	// that must differ from this fingerprint.
+	last := fileFingerprint(resolved)
 	if err := stream.Event("connected", []byte("{}")); err != nil {
 		return
 	}
 
-	last := fileFingerprint(resolved)
 	emitIfChanged := func() error {
 		fp := fileFingerprint(resolved)
 		if fp == last {

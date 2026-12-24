@@ -5,12 +5,16 @@ package handler
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"time"
+
+	"latere.ai/x/pkg/atomicfile"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -213,11 +217,21 @@ func extractAssistantLines(raw []byte) []string {
 	return lines
 }
 
-// scaffoldDirective creates one spec file and appends the agent-authored
-// body after its frontmatter. `workspace` is the absolute workspace
-// root; the directive's Path is relative to it (and must start with
-// `specs/<track>/`). Returns the absolute path on success, or an error
-// suitable for surfacing as a `system` chat message.
+var (
+	// errSpecNotWritten covers the reasons that are only for the log: they name
+	// paths and system calls.
+	errSpecNotWritten = errors.New("the file could not be written")
+	// errSpecNotListed means that the spec exists and only its row in
+	// specs/README.md is missing.
+	errSpecNotListed = errors.New("specs/README.md could not be updated")
+)
+
+// scaffoldDirective creates one spec file with the agent-authored body after
+// its frontmatter and lists it in specs/README.md. `workspace` is the absolute
+// workspace root; the directive's Path is relative to it (and must start with
+// `specs/<track>/`). It returns the absolute path of the spec, also together
+// with errSpecNotListed. [directiveProblem] puts an error into words for the
+// chat.
 func scaffoldDirective(workspace string, d Directive, now time.Time) (string, error) {
 	if workspace == "" {
 		return "", fmt.Errorf("no workspace configured")
@@ -232,7 +246,7 @@ func scaffoldDirective(workspace string, d Directive, now time.Time) (string, er
 	if _, err := os.Stat(abs); err == nil {
 		return "", fmt.Errorf("%s already exists", d.Path)
 	} else if !os.IsNotExist(err) {
-		return "", fmt.Errorf("stat %s: %w", d.Path, err)
+		return "", errors.Join(errSpecNotWritten, err)
 	}
 
 	status := d.Status
@@ -256,34 +270,36 @@ func scaffoldDirective(workspace string, d Directive, now time.Time) (string, er
 	if now.IsZero() {
 		now = time.Now().UTC()
 	}
-	skeleton := spec.RenderSkeleton(title, status, effort, spec.ResolveAuthor(), nil, now)
-
+	content := spec.RenderSkeleton(title, status, effort, spec.ResolveAuthor(), nil, now) + directiveBody(d.Body)
 	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
-		return "", fmt.Errorf("mkdir %s: %w", filepath.Dir(d.Path), err)
+		return "", errors.Join(errSpecNotWritten, err)
 	}
-	if err := os.WriteFile(abs, []byte(skeleton), 0o644); err != nil {
-		return "", fmt.Errorf("write %s: %w", d.Path, err)
+	if err := atomicfile.Write(abs, []byte(content), 0o644); err != nil {
+		return "", errors.Join(errSpecNotWritten, err)
 	}
-	if d.Body != "" {
-		if appendErr := appendDirectiveBody(abs, d.Body); appendErr != nil {
-			return abs, appendErr
-		}
-	}
-	// Ensure the workspace Roadmap references the new spec. Failures
-	// here surface up as a scaffold-level error so the caller can
-	// decide whether to emit a system message (processDirectives
-	// currently does — README failures are never silently swallowed,
-	// per the "best-effort but visible" design).
-	readmeMeta := spec.Meta{
+	if err := spec.EnsureReadme(workspace, spec.Meta{
 		Path:    d.Path,
 		Title:   title,
 		Status:  status,
 		Summary: firstSentence(d.Body),
-	}
-	if rerr := spec.EnsureReadme(workspace, readmeMeta); rerr != nil {
-		return abs, fmt.Errorf("update specs/README.md: %w", rerr)
+	}); err != nil {
+		return abs, errors.Join(errSpecNotListed, err)
 	}
 	return abs, nil
+}
+
+// directiveProblem tells the user what became of the spec at path when
+// scaffoldDirective returned err, and logs the parts that are not for them.
+func directiveProblem(path string, err error) string {
+	switch {
+	case errors.Is(err, errSpecNotListed):
+		slog.Warn("scaffold spec: update specs/README.md", "path", path, "err", err)
+		return "Created " + path + ", but " + errSpecNotListed.Error() + ". Add the spec to that file by hand."
+	case errors.Is(err, errSpecNotWritten):
+		slog.Warn("scaffold spec", "path", path, "err", err)
+		err = errSpecNotWritten
+	}
+	return "Couldn't create " + path + ": " + err.Error()
 }
 
 // firstSentence returns the leading sentence of a markdown body so it
@@ -326,34 +342,19 @@ func firstSentence(body string) string {
 	return strings.TrimSpace(sentence.String())
 }
 
-// appendDirectiveBody appends the agent's body to the end of a freshly
-// scaffolded file. The default skeleton already contains an H1 and
-// three placeholder sections; the agent's body is glued on with a
-// blank-line separator so it reads as a continuation.
-func appendDirectiveBody(path, body string) (err error) {
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
-		return err
+// directiveBody returns the agent's body as it follows the skeleton, which ends
+// in placeholder sections: after a blank line, and ending in a newline.
+func directiveBody(body string) string {
+	if body == "" {
+		return ""
 	}
-	defer func() {
-		if cerr := f.Close(); cerr != nil && err == nil {
-			err = cerr
-		}
-	}()
 	if !strings.HasPrefix(body, "\n") {
-		if _, err = f.WriteString("\n"); err != nil {
-			return err
-		}
-	}
-	if _, err = f.WriteString(body); err != nil {
-		return err
+		body = "\n" + body
 	}
 	if !strings.HasSuffix(body, "\n") {
-		if _, err = f.WriteString("\n"); err != nil {
-			return err
-		}
+		body += "\n"
 	}
-	return nil
+	return body
 }
 
 // resolveUniqueSpecPath returns a spec path whose absolute form under
@@ -388,10 +389,9 @@ func resolveUniqueSpecPath(workspace, specPath string) string {
 // returns the leftover prompt with the directive line stripped, plus
 // the scaffolded spec path to thread through as the focused spec.
 //
-// On a scaffold error the directive line is preserved in the prompt
-// and an error is returned so the caller can surface a 4xx — this
-// matches the spec's "InvalidTitle → 400" requirement for empty
-// `/create` args (which produce an invalid path).
+// On a scaffold error the path is empty and the directive line stays in the
+// prompt. An error next to a path means that the spec was created and only its
+// row in specs/README.md is missing.
 //
 // When the prompt does not start with a `/spec-new` line, returns the
 // prompt unchanged, an empty scaffolded path, and a nil error.
@@ -413,18 +413,18 @@ func applySlashSpecNew(prompt, workspace string, now time.Time) (string, string,
 		return prompt, "", fmt.Errorf("empty spec title (slug resolves to nothing)")
 	}
 	directive.Path = resolveUniqueSpecPath(workspace, directive.Path)
-	if _, err := scaffoldDirective(workspace, *directive, now); err != nil {
-		return prompt, "", err
+	_, err := scaffoldDirective(workspace, *directive, now)
+	if err != nil && !errors.Is(err, errSpecNotListed) {
+		return prompt, "", errors.New(directiveProblem(directive.Path, err))
 	}
 	// Strip the directive line from the prompt the agent sees so its
 	// response can't accidentally re-trigger the scanner on echo.
-	return strings.TrimLeft(rest, "\n"), directive.Path, nil
+	return strings.TrimLeft(rest, "\n"), directive.Path, err
 }
 
 // processDirectives runs each captured [Directive] against a workspace.
-// Returns one [agentsession.Message] per directive that failed so the
-// caller can surface the error as a `system`-role entry in the thread
-// history; successfully scaffolded directives produce no message.
+// Returns one [agentsession.Message] per directive with a problem, for the
+// thread history; one that went through produces no message.
 //
 // Errors are reported but never bubbled up — a failed directive must
 // not block subsequent directives, nor prevent the agent's raw
@@ -438,7 +438,7 @@ func processDirectives(workspace string, dirs []Directive, focused string, now t
 		if _, err := scaffoldDirective(workspace, d, now); err != nil {
 			out = append(out, agentsession.Message{
 				Role:        "system",
-				Content:     fmt.Sprintf("Couldn't create %s: %s", d.Path, err.Error()),
+				Content:     directiveProblem(d.Path, err),
 				Timestamp:   now,
 				FocusedSpec: focused,
 			})

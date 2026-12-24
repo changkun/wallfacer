@@ -196,13 +196,13 @@ func TestAgentTurn_InvalidDirectives(t *testing.T) {
 	want := []string{
 		`Couldn't create specs/local/a.md: invalid status "urgent"`,
 		`Couldn't create specs/local/b.md: invalid effort "huge"`,
-		"Couldn't create specs/blocked/c.md: ",
+		"Couldn't create specs/blocked/c.md: the file could not be written",
 	}
 	if len(reported) != len(want) {
 		t.Fatalf("reported %q, want %d failures", reported, len(want))
 	}
 	for i := range want {
-		if !strings.HasPrefix(reported[i], want[i]) {
+		if reported[i] != want[i] {
 			t.Errorf("report %d = %q, want %q", i, reported[i], want[i])
 		}
 	}
@@ -211,5 +211,34 @@ func TestAgentTurn_InvalidDirectives(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(ws, "specs", "local", "a.md")); err == nil {
 		t.Error("a spec with an invalid status was created")
+	}
+}
+
+// TestAgentTurn_SpecIndexThatCannotBeUpdated creates specs, by a command and by
+// a directive in the reply, while specs/README.md cannot be written. The specs
+// exist, and the chat says that only their rows are missing.
+func TestAgentTurn_SpecIndexThatCannotBeUpdated(t *testing.T) {
+	ws := t.TempDir()
+	replaceWithDir(t, filepath.Join(ws, "specs", "README.md"))
+	f := newTurnFixture(t, []string{ws}, scriptedTurn{
+		stdout: agentSays("/spec-new specs/local/cache.md") + agentReply("s1", "Done."),
+	})
+	f.sendAccepted(t, map[string]any{"message": "/create Login flow"})
+
+	var reported []string
+	for _, m := range f.messages(t) {
+		if m.Role == "system" {
+			reported = append(reported, m.Content)
+		}
+	}
+	const problem = ", but specs/README.md could not be updated. Add the spec to that file by hand."
+	want := []string{"Created specs/local/login-flow.md" + problem, "Created specs/local/cache.md" + problem}
+	if !slices.Equal(reported, want) {
+		t.Errorf("reported %q, want %q", reported, want)
+	}
+	for _, path := range []string{"specs/local/login-flow.md", "specs/local/cache.md"} {
+		if _, err := os.Stat(filepath.Join(ws, path)); err != nil {
+			t.Error(err)
+		}
 	}
 }

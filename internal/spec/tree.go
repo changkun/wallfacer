@@ -118,7 +118,7 @@ func scanArchiveDir(tree *Tree, archiveDir, specsDir string) []error {
 		}
 		s.Path = e.logical
 		s.PhysicalPath = e.physRel
-		s.Track = trackFromPath(e.logical)
+		s.Track = Track(e.logical)
 		if !s.Doc {
 			s.Status = StatusArchived // physical location is authoritative
 		}
@@ -207,7 +207,7 @@ func scanDir(tree *Tree, dir, specsDir string, parentKey *string) []error {
 			}
 		}
 		s.Path = relPath
-		s.Track = trackFromPath(relPath)
+		s.Track = Track(relPath)
 
 		tree.Add(relPath, s, parentKey)
 

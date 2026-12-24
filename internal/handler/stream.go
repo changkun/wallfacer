@@ -4,9 +4,11 @@
 package handler
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"io"
 	"net/http"
 	"path/filepath"
 	"strconv"
@@ -40,6 +42,8 @@ import (
 //	event: snapshot      — full task list (data: []Task JSON)
 //	event: task-updated  — a single task was created or mutated (data: Task JSON)
 //	event: task-deleted  — a task was deleted (data: {"id":"<uuid>"})
+//	event: active_groups — task counts of every open workspace group, sent on
+//	                       connecting and after each change
 func (h *Handler) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	// Capture the store once so that all operations in this handler (subscribe,
 	// delta replay, snapshot) use the same workspace store. Without this, a
@@ -114,10 +118,10 @@ func (h *Handler) StreamTasks(w http.ResponseWriter, r *http.Request) {
 		if err := stream.EventID(strconv.FormatInt(currentSeq, 10), "snapshot", snapshot); err != nil {
 			return
 		}
-		// Include cross-group task counts in the initial payload.
-		if err := stream.JSON("active_groups", h.activeGroupInfos(r.Context())); err != nil {
-			return
-		}
+	}
+	// The counts of the other groups are no part of the snapshot or the replay.
+	if err := stream.JSON("active_groups", h.activeGroupInfos(r.Context())); err != nil {
+		return
 	}
 
 	keepalive := time.NewTicker(constants.SSEKeepaliveInterval)
@@ -267,8 +271,9 @@ type chunkReader interface {
 }
 
 // relayLiveChunks streams chunks from lr to w as text/plain until the reader
-// ends or the request context is cancelled, emitting keepalive newlines while
-// idle. The producer goroutine's send is guarded by the request context so a
+// ends or the request context is cancelled. While idle it sends newlines that
+// keep the connection open, but never inside a line, which would break the JSON
+// on it. The producer goroutine's send is guarded by the request context so a
 // disconnected client with a full channel buffer cannot strand it forever.
 func relayLiveChunks(w http.ResponseWriter, flusher http.Flusher, r *http.Request, lr chunkReader) {
 	ch := make(chan []byte, 4)
@@ -277,6 +282,12 @@ func relayLiveChunks(w http.ResponseWriter, flusher http.Flusher, r *http.Reques
 	keepalive := time.NewTicker(constants.SSEKeepaliveInterval)
 	defer keepalive.Stop()
 
+	inLine := false
+	idle := io.Writer(w)
+	nw, wholeLines := w.(*normalizingWriter)
+	if wholeLines {
+		idle = nw.w
+	}
 	for {
 		select {
 		case <-r.Context().Done():
@@ -288,9 +299,13 @@ func relayLiveChunks(w http.ResponseWriter, flusher http.Flusher, r *http.Reques
 			if _, err := w.Write(data); err != nil {
 				return
 			}
+			inLine = !wholeLines && !bytes.HasSuffix(data, []byte("\n"))
 			flusher.Flush()
 		case <-keepalive.C:
-			if _, err := w.Write([]byte("\n")); err != nil {
+			if inLine {
+				continue
+			}
+			if _, err := idle.Write([]byte("\n")); err != nil {
 				return
 			}
 			flusher.Flush()
@@ -405,7 +420,14 @@ func (h *Handler) serveStoredLogsRange(w http.ResponseWriter, r *http.Request, i
 		wrote = true
 	}
 	if !wrote {
-		if _, err := fmt.Fprintln(w, "(no output saved for this task)"); err != nil {
+		const note = "(no output saved for this task)"
+		var err error
+		if nw, ok := w.(*normalizingWriter); ok {
+			err = nw.send(normalizedEvent{Kind: harness.KindResult.String(), Text: note})
+		} else {
+			_, err = fmt.Fprintln(w, note)
+		}
+		if err != nil {
 			logger.Handler.Debug("output response write failed", "error", err)
 		}
 	}

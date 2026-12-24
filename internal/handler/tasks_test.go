@@ -4597,8 +4597,7 @@ func TestPatchTask_RejectedWhenLocked(t *testing.T) {
 	threadID := threads[0].ID
 	cs, _ := tm.Store(threadID)
 	_ = cs.SaveSession(agentsession.ResumeInfo{FocusedTask: task.ID.String()})
-	h.agentSession.SetBusy(true, threadID)
-	defer h.agentSession.SetBusy(false, "")
+	defer beginTurn(t, h.agentSession, threadID).End()
 
 	// Attempt to move the task to in_progress — should be rejected with 409.
 	body := `{"status":"in_progress"}`

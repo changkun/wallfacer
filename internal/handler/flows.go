@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/flow"
+	"latere.ai/x/wallfacer/internal/pkg/yamldir"
 )
 
 // flowRegistry returns the merged built-in + user-authored flow
@@ -69,21 +70,15 @@ type FlowResponse struct {
 	MaxHandoffDepth int    `json:"max_handoff_depth,omitzero"`
 }
 
-func agentNameForSlug(slug string) string {
-	for i := range agents.BuiltinAgents {
-		if agents.BuiltinAgents[i].Slug == slug {
-			return agents.BuiltinAgents[i].Title
-		}
-	}
-	return ""
-}
-
-func describeFlow(f flow.Flow) FlowResponse {
+// describeFlow is the answer for f. known is where the names of the steps'
+// agents come from; an agent it does not have gets no name.
+func describeFlow(f flow.Flow, known *agents.Registry) FlowResponse {
 	steps := make([]StepResponse, 0, len(f.Steps))
 	for _, s := range f.Steps {
+		agent, _ := known.Get(s.AgentSlug)
 		steps = append(steps, StepResponse{
 			AgentSlug:         s.AgentSlug,
-			AgentName:         agentNameForSlug(s.AgentSlug),
+			AgentName:         agent.Title,
 			Optional:          s.Optional,
 			InputFrom:         s.InputFrom,
 			RunInParallelWith: s.RunInParallelWith,
@@ -105,9 +100,10 @@ func describeFlow(f flow.Flow) FlowResponse {
 // ListFlows returns the merged flow catalog in registration order.
 func (h *Handler) ListFlows(w http.ResponseWriter, _ *http.Request) {
 	flows := h.flowsRegistry().List()
+	known := h.agentsRegistry()
 	out := make([]FlowResponse, 0, len(flows))
 	for _, f := range flows {
-		out = append(out, describeFlow(f))
+		out = append(out, describeFlow(f, known))
 	}
 	httpjson.Write(w, http.StatusOK, out)
 }
@@ -120,7 +116,7 @@ func (h *Handler) GetFlow(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unknown flow: "+slug, http.StatusNotFound)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, describeFlow(f))
+	httpjson.Write(w, http.StatusOK, describeFlow(f, h.agentsRegistry()))
 }
 
 // flowWriteRequest is the body shape for POST/PUT /api/flows. Uses
@@ -223,6 +219,9 @@ func (h *Handler) validateFlowWrite(req flowWriteRequest) error {
 	return nil
 }
 
+var failFlowFileTaken = newFailure(http.StatusConflict, "flow_file_taken",
+	"There is already a file for this fleet, and it cannot be read. Repair or delete the file, or use another name.")
+
 // CreateFlow handles POST /api/flows.
 func (h *Handler) CreateFlow(w http.ResponseWriter, r *http.Request) {
 	req, ok := httpjson.DecodeBody[flowWriteRequest](w, r)
@@ -247,7 +246,10 @@ func (h *Handler) CreateFlow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := req.toFlow()
-	if err := flow.WriteUserFlow(dir, f); err != nil {
+	if err := flow.WriteUserFlow(dir, f); errors.Is(err, yamldir.ErrFileTaken) {
+		fail(w, r, failFlowFileTaken, err)
+		return
+	} else if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -255,7 +257,7 @@ func (h *Handler) CreateFlow(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "wrote flow but reload failed: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	httpjson.Write(w, http.StatusCreated, describeFlow(f))
+	httpjson.Write(w, http.StatusCreated, describeFlow(f, h.agentsRegistry()))
 }
 
 // UpdateFlow handles PUT /api/flows/{slug}. Built-in flows are
@@ -293,7 +295,7 @@ func (h *Handler) UpdateFlow(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "wrote flow but reload failed: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, describeFlow(f))
+	httpjson.Write(w, http.StatusOK, describeFlow(f, h.agentsRegistry()))
 }
 
 // DeleteFlow handles DELETE /api/flows/{slug}.

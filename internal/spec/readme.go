@@ -75,10 +75,9 @@ func titleCase(s string) string {
 	return strings.Join(parts, " ")
 }
 
-// trackFromSpecPath extracts the track directory from a path like
-// "specs/local/foo.md" → "local". Returns "" when the path is
-// malformed; the caller is responsible for rejecting that case.
-func trackFromSpecPath(specPath string) string {
+// Track returns the track of the spec at a path such as "specs/local/foo.md",
+// here "local". A path that is in no track has the empty one.
+func Track(specPath string) string {
 	clean := filepath.ToSlash(filepath.Clean(specPath))
 	parts := strings.Split(clean, "/")
 	if len(parts) < 3 || parts[0] != "specs" {
@@ -154,7 +153,7 @@ func EnsureReadme(workspace string, newSpec Meta) error {
 	if workspace == "" {
 		return fmt.Errorf("workspace is required")
 	}
-	track := trackFromSpecPath(newSpec.Path)
+	track := Track(newSpec.Path)
 	if track == "" {
 		return fmt.Errorf("invalid spec path %q (must start with specs/<track>/)", newSpec.Path)
 	}

@@ -1659,8 +1659,7 @@ func TestAutoPromoter_SkipsLockedTask(t *testing.T) {
 	threadID := threads[0].ID
 	cs, _ := tm.Store(threadID)
 	_ = cs.SaveSession(agentsession.ResumeInfo{FocusedTask: task.ID.String()})
-	h.agentSession.SetBusy(true, threadID)
-	defer h.agentSession.SetBusy(false, "")
+	defer beginTurn(t, h.agentSession, threadID).End()
 
 	// tryAutoPromote must skip the locked task even though there is capacity.
 	h.tryAutoPromote(ctx)

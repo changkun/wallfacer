@@ -37,7 +37,7 @@ An agent descriptor has:
 - **Harness**: an optional per-agent harness pin. `claude` or `codex`; leave empty to inherit the task's normal harness routing (see [Configuration](configuration.md)).
 - **Multiturn**: advisory metadata marking agents that hold a session across turns.
 
-User-authored agents are stored as YAML files under `~/.wallfacer/agents/` (override with `WALLFACER_AGENTS_DIR`). Files in that directory are loaded at startup, merged with the built-in catalog, and hot-reloaded when they change on disk, so editing the YAML directly works as well as using the UI. A malformed file fails the directory load and the runner falls back to the built-in catalog with a logged warning.
+User-authored agents are stored as YAML files under `~/.wallfacer/agents/` (override with `WALLFACER_AGENTS_DIR`). Files in that directory are loaded at startup, merged with the built-in catalog, and hot-reloaded when they change on disk, so editing the YAML directly works as well as using the UI. A file that cannot be used, for example because its YAML is broken, its slug is built in, or another file already has that slug, is left out with a logged warning and does not affect the others. `GET /api/definitions/problems` lists such files with the reason.
 
 ## Fleets
 
@@ -61,7 +61,7 @@ Press **+ New fleet** to start from a blank draft, or select a fleet and press *
 - Hover a member for its controls: make it the lead, or remove it. The lead agent receives the task.
 - Pick the **Coordination** mode (below), name the fleet, and save. Saving a clone creates a new user fleet; saving an edit updates it in place.
 
-User fleets can be deleted from the detail header. Like agents, user fleets are stored as YAML files under `~/.wallfacer/flows/` (override with `WALLFACER_FLOWS_DIR`) and hot-reload on change.
+User fleets can be deleted from the detail header. Like agents, user fleets are stored as YAML files under `~/.wallfacer/flows/` (override with `WALLFACER_FLOWS_DIR`) and hot-reload on change. An agent that a fleet uses cannot be deleted until it is removed from the fleet.
 
 ### Coordination modes
 
