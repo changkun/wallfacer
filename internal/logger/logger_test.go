@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/pkg/ansi"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -359,7 +360,7 @@ func TestPrettyHandlerHandle_Color(t *testing.T) {
 			if err := h.Handle(context.Background(), r); err != nil {
 				t.Fatalf("Handle returned error: %v", err)
 			}
-			if !strings.Contains(buf.String(), ansiReset) {
+			if !strings.Contains(buf.String(), ansi.Reset) {
 				t.Errorf("expected ANSI reset code in colored output, got: %q", buf.String())
 			}
 		})

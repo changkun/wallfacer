@@ -3,7 +3,32 @@
 
 package coordinator
 
-import "testing"
+import (
+	"testing"
+
+	"latere.ai/x/pkg/cmdexec"
+)
+
+func TestRepoKey(t *testing.T) {
+	folder := t.TempDir()
+	if got := RepoKey(folder); got != "" {
+		t.Errorf("a folder outside a repository has the key %q", got)
+	}
+	git := func(args ...string) {
+		t.Helper()
+		if err := cmdexec.Git(folder, args...).Run(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git("init", "-q")
+	if got := RepoKey(folder); got != "" {
+		t.Errorf("a repository without an origin has the key %q", got)
+	}
+	git("remote", "add", "origin", "git@github.com:acme/widgets.git")
+	if got, want := RepoKey(folder), "github.com/acme/widgets"; got != want {
+		t.Errorf("RepoKey = %q, want %q", got, want)
+	}
+}
 
 func TestNormalizeRemoteURL(t *testing.T) {
 	// The three transports for one repo must converge to one key (the spec's

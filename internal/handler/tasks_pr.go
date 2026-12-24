@@ -44,10 +44,9 @@ func taskRepoRef(task *store.Task) (owner, name, base, head string, ok bool) {
 		if !gitutil.IsGitRepo(repoPath) {
 			continue
 		}
-		origin := gitutil.WorkspaceStatus(repoPath).RemoteURL
-		// NormalizeRemoteURL yields "host/owner/repo"; the write API wants
-		// owner/name on github.com.
-		parts := strings.SplitN(coordinator.NormalizeRemoteURL(origin), "/", 3)
+		// The key is "host/owner/repo"; the write API wants owner/name on
+		// github.com.
+		parts := strings.SplitN(coordinator.RepoKey(repoPath), "/", 3)
 		if len(parts) != 3 || parts[0] != "github.com" {
 			continue
 		}

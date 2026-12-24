@@ -17,7 +17,6 @@ import (
 	"latere.ai/x/wallfacer/internal/workspace"
 
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/spec"
@@ -312,7 +311,7 @@ func (h *Handler) StreamSpecComments(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) repoRoots(r *http.Request) map[string]string {
 	out := make(map[string]string)
 	for _, ws := range h.visibleWorkspaces(r.Context()) {
-		repo := coordinator.NormalizeRemoteURL(gitutil.WorkspaceStatus(ws).RemoteURL)
+		repo := coordinator.RepoKey(ws)
 		if repo != "" {
 			out[repo] = ws
 		}
@@ -334,7 +333,7 @@ func (h *Handler) resolveSpecRepo(r *http.Request, specPath string) (repo, root 
 		if _, found := specFilePath(ws, specPath); !found {
 			continue
 		}
-		remote := coordinator.NormalizeRemoteURL(gitutil.WorkspaceStatus(ws).RemoteURL)
+		remote := coordinator.RepoKey(ws)
 		if remote != "" {
 			return remote, ws, true
 		}

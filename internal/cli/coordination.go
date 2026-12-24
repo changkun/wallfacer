@@ -21,8 +21,6 @@ import (
 	"latere.ai/x/pkg/authkit/cli"
 	"latere.ai/x/pkg/authkit/oidc"
 
-	"latere.ai/x/pkg/gitutil"
-
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/coordinator/client"
 	"latere.ai/x/wallfacer/internal/handler"
@@ -359,7 +357,7 @@ func coordinationManifestFunc(instanceID, hostLabel, version string, wsMgr *work
 				// ignores it anyway; it joins on the canonical remote.
 				localKey := hashLocalKey(snap.Key)
 				for _, path := range snap.Workspaces {
-					remote := coordinator.NormalizeRemoteURL(gitutil.WorkspaceStatus(path).RemoteURL)
+					remote := coordinator.RepoKey(path)
 					if remote == "" || seen[remote] {
 						continue
 					}

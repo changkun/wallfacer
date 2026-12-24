@@ -17,6 +17,7 @@ import (
 	"latere.ai/x/pkg/cmdexec"
 
 	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/executor"
 )
 
 // RunDoctor implements the `wallfacer doctor` subcommand.
@@ -139,7 +140,7 @@ func printOptionalVar(vals map[string]string, key, fallback string) {
 // missing, but claude-only hosts are still valid).
 func checkHostBackend(vals map[string]string) int {
 	issues := 0
-	claude, claudeErr := resolveHostBinary(vals["WALLFACER_HOST_CLAUDE_BINARY"], "claude")
+	claude, claudeErr := executor.ResolveBinary(vals["WALLFACER_HOST_CLAUDE_BINARY"], "claude")
 	if claudeErr != nil {
 		fmt.Printf("[!] %s\n", claudeErr)
 		fmt.Printf("    Install with: npm i -g @anthropic-ai/claude-code\n")
@@ -154,7 +155,7 @@ func checkHostBackend(vals map[string]string) int {
 		}
 	}
 
-	codex, codexErr := resolveHostBinary(vals["WALLFACER_HOST_CODEX_BINARY"], "codex")
+	codex, codexErr := executor.ResolveBinary(vals["WALLFACER_HOST_CODEX_BINARY"], "codex")
 	if codexErr != nil {
 		fmt.Printf("[ ] codex binary not found (optional; codex-typed tasks will fail)\n")
 		fmt.Printf("    Install with: npm i -g @openai/codex\n")
@@ -169,7 +170,7 @@ func checkHostBackend(vals map[string]string) int {
 		}
 	}
 
-	cursor, cursorErr := resolveHostBinary(vals["WALLFACER_HOST_CURSOR_BINARY"], "cursor-agent")
+	cursor, cursorErr := executor.ResolveBinary(vals["WALLFACER_HOST_CURSOR_BINARY"], "cursor-agent")
 	if cursorErr != nil {
 		fmt.Printf("[ ] cursor-agent binary not found (optional; cursor-typed tasks will fail)\n")
 		fmt.Printf("    Install from: https://cursor.com/docs/cli\n")
@@ -183,24 +184,6 @@ func checkHostBackend(vals map[string]string) int {
 	}
 
 	return issues
-}
-
-// resolveHostBinary mirrors executor.NewHostBackend's resolver, but returns a
-// descriptive error instead of crashing. Used by doctor for readiness
-// reporting so the user sees the same hint they'd get from `wallfacer run`
-// failing at startup.
-func resolveHostBinary(explicit, name string) (string, error) {
-	if explicit != "" {
-		if _, err := os.Stat(explicit); err != nil {
-			return "", fmt.Errorf("%s binary not found at %q: %w", name, explicit, err)
-		}
-		return explicit, nil
-	}
-	path, err := exec.LookPath(name)
-	if err != nil {
-		return "", fmt.Errorf("%s binary not found in $PATH", name)
-	}
-	return path, nil
 }
 
 // cliVersion runs `<bin> --version` with a short timeout so a hung binary
