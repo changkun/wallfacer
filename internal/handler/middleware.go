@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"path"
 	"strings"
 
 	"latere.ai/x/pkg/bearer"
@@ -96,10 +95,9 @@ func CSRFMiddleware(serverHostPort string) func(http.Handler) http.Handler {
 }
 
 // BearerAuthMiddleware requires the server key as a bearer token. Routes
-// marked KeyInURL in the route table also take it as ?token=. UI shell routes and embedded assets are public so
-// the browser can load before it reads the injected local API key. The
-// redirect sign-in passes without the key for a peer on this machine (see
-// signInRoute).
+// marked KeyInURL in the route table also take it as ?token=. The console and
+// /metrics need no key (see openMatcher). The redirect sign-in passes without
+// the key for a peer on this machine (see signInRoute).
 //
 // A request that already carries an identity from the session cookie or a
 // bearer JWT (populated upstream by auth.CookieAuth and auth.OptionalAuth)
@@ -122,14 +120,10 @@ func BearerAuthMiddleware(apiKey string, cloudMode bool) func(http.Handler) http
 		// No API key configured — authentication is disabled.
 		return func(next http.Handler) http.Handler { return next }
 	}
-	keyInURL := keyInURLMatcher()
+	keyInURL, isOpen := keyInURLMatcher(), openMatcher()
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// The SPA shell loads for everyone, and the Prometheus scrape
-			// carries no credential: /metrics is operational telemetry
-			// with no user data, and a scraper cannot present the key.
-			if ((r.Method == http.MethodGet || r.Method == http.MethodHead) && publicUIPath(r.URL.Path)) ||
-				(r.Method == http.MethodGet && r.URL.Path == "/metrics") {
+			if isOpen(r) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -207,15 +201,24 @@ func IsLoopbackPeer(remoteAddr string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// publicUIPath admits only embedded assets and known client-side routes.
-// Workspace artifacts, API data, and internal endpoints still require a key.
-func publicUIPath(rawPath string) bool {
-	p := path.Clean(rawPath)
-	switch p {
-	case "/", "/favicon.ico", "/install", "/dashboard", "/agent-graph", "/agents", "/workflows", "/flows",
-		"/routines", "/analytics", "/chat", "/plan", "/whiteboard", "/artifacts", "/mission", "/map", "/settings", "/docs":
-		return true
+// openMatcher returns a function that reports whether a request needs no key:
+// a GET that no route of the table and nothing under /api/ or /internal/ takes.
+// What is left is the console, which must load before it can show anything, an
+// address it does not know included, and /metrics, whose scraper cannot present
+// a key and which holds no user data.
+func openMatcher() func(*http.Request) bool {
+	closed := http.NewServeMux()
+	for _, pattern := range []string{"GET /api/", "GET /internal/"} {
+		closed.Handle(pattern, http.NotFoundHandler())
 	}
-	return strings.HasPrefix(p, "/assets/") || strings.HasPrefix(p, "/fonts/") ||
-		strings.HasPrefix(p, "/static/") || strings.HasPrefix(p, "/docs/")
+	for _, route := range apicontract.Routes {
+		closed.Handle(route.FullPattern(), http.NotFoundHandler())
+	}
+	return func(r *http.Request) bool {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			return false
+		}
+		_, pattern := closed.Handler(r)
+		return pattern == ""
+	}
 }

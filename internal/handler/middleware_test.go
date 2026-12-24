@@ -296,6 +296,7 @@ func TestBearerAuthMiddleware_PublicUIShell(t *testing.T) {
 		"/", "/assets/app-123.js", "/assets/app-123.css", "/fonts/ui.woff2", "/static/overview.png", "/favicon.ico",
 		"/install", "/dashboard", "/agent-graph", "/agents", "/workflows", "/flows", "/routines", "/analytics",
 		"/chat", "/plan", "/whiteboard", "/artifacts", "/mission", "/map", "/settings", "/docs", "/docs/guide/start",
+		"/nope", "/nope/deeper", "/apiary", "/metrics",
 	}
 	for _, target := range public {
 		for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodPost} {
@@ -312,7 +313,7 @@ func TestBearerAuthMiddleware_PublicUIShell(t *testing.T) {
 			})
 		}
 	}
-	for _, target := range []string{"/api/config", "/api/tasks", "/api/docs/guide", "/artifact/private.html", "/internal/sandbox-proxy/llm/anthropic/v1/messages", "/assets/../api/config", "/static/../artifact/private.html"} {
+	for _, target := range []string{"/api/config", "/api/tasks", "/api/docs/guide", "/artifact/private.html", "/internal/sandbox-proxy/llm/anthropic/v1/messages", "/assets/../api/config", "/static/../artifact/private.html", "//api/config", "/%61pi/config", "/api", "/api/", "/api/nope", "/logout", "/artifact/"} {
 		t.Run("protected"+target, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 			next.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
@@ -354,7 +355,7 @@ func TestBearerAuthMiddleware_SignInRoutes(t *testing.T) {
 		{"login by POST", http.MethodPost, "/login", loopback, http.StatusUnauthorized},
 		{"login by HEAD", http.MethodHead, "/login", loopback, http.StatusUnauthorized},
 		{"callback by POST", http.MethodPost, "/callback", loopback, http.StatusUnauthorized},
-		{"path under login", http.MethodGet, "/login/x", loopback, http.StatusUnauthorized},
+		{"an unknown page under login", http.MethodGet, "/login/x", loopback, http.StatusNoContent},
 		{"unclean path to login", http.MethodGet, "/api/../login", loopback, http.StatusUnauthorized},
 		{"logout from this machine", http.MethodGet, "/logout", loopback, http.StatusUnauthorized},
 		{"logout notify from this machine", http.MethodGet, "/logout/notify", loopback, http.StatusUnauthorized},

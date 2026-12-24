@@ -370,6 +370,19 @@ func TestCommand_RunDocsSearchInAnyText(t *testing.T) {
 	}
 }
 
+// TestCommand_RunUnknownPage holds that a browser without the key gets the
+// console for an address nobody knows, so the console can say so itself.
+func TestCommand_RunUnknownPage(t *testing.T) {
+	ownSignIn(t)
+	browser := &liveServer{URL: startRun(t, t.TempDir(), testDocsFS()).URL}
+	if resp, body := browser.do(t, http.MethodGet, "/nope", ""); resp.StatusCode != http.StatusOK || !strings.Contains(body, `id="app"`) {
+		t.Errorf("GET /nope = %d %q, want the console", resp.StatusCode, body)
+	}
+	if resp, body := browser.do(t, http.MethodGet, "/api/nope", ""); resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("GET /api/nope without the key = %d %q, want 401", resp.StatusCode, body)
+	}
+}
+
 // TestCommand_RunOpensFilesInTheBrowser opens what the console shows in a
 // frame, an image or a download, which carry the key in the address, and the
 // transcript of a task, which the console reads with the key in a header.
