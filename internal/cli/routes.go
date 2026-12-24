@@ -4,12 +4,10 @@
 package cli
 
 import (
-	"encoding/json/v2"
 	"fmt"
 	"io/fs"
 	"net/http"
 	"os"
-	"strings"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/authkit/jwt"
@@ -22,8 +20,6 @@ import (
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/webserver"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // IndexViewData carries server-injected runtime config for the Vue SPA's
@@ -49,220 +45,10 @@ func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData
 		}
 	}
 
-	// Docs API — list and serve embedded documentation.
-	//
-	// Guide reading order is derived from docs/guide/usage.md: the server
-	// parses markdown links of the form [Title](file.md) under numbered
-	// "### N." headings in the "Reading Order" section. This keeps the
-	// order in a single place (the index doc) rather than hardcoded here.
-	// parseReadingOrder extracts an ordered list of .md filenames from
-	// the "## Reading Order" section of an index document. Each link of
-	// the form [Title](file.md) under a numbered ### heading is collected
-	// in order. This is used for both guide and internals indexes.
-	type readingEntry struct {
-		name    string
-		section string // nearest preceding "### " heading; "" if none
-	}
-	parseReadingOrder := func(path string) []readingEntry {
-		var order []readingEntry
-		indexData, err := fs.ReadFile(docsFS, path)
-		if err != nil {
-			return order
-		}
-		inReadingOrder := false
-		section := ""
-		for line := range strings.SplitSeq(string(indexData), "\n") {
-			trimmed := strings.TrimSpace(line)
-			// Enter the reading order section.
-			if trimmed == "## Reading Order" {
-				inReadingOrder = true
-				continue
-			}
-			// Exit on next ## heading.
-			if inReadingOrder && strings.HasPrefix(trimmed, "## ") && trimmed != "## Reading Order" {
-				break
-			}
-			if !inReadingOrder {
-				continue
-			}
-			// A "### " heading opens a sidebar section.
-			if s, ok := strings.CutPrefix(trimmed, "### "); ok {
-				section = strings.TrimSpace(s)
-				continue
-			}
-			// Match markdown links like [Title](file.md), optionally a "- " bullet.
-			if _, after, ok := strings.Cut(trimmed, "]("); ok {
-				if target, _, ok := strings.Cut(after, ")"); ok {
-					// Only .md files in the same directory (no path separators).
-					if strings.HasSuffix(target, ".md") && !strings.Contains(target, "/") {
-						name := strings.TrimSuffix(target, ".md")
-						order = append(order, readingEntry{name: name, section: section})
-					}
-				}
-			}
-		}
-		return order
-	}
-	guideOrder := parseReadingOrder("docs/guide/usage.md")
-	internalsOrder := parseReadingOrder("docs/internals/internals.md")
-	mux.HandleFunc("GET /api/docs", func(w http.ResponseWriter, _ *http.Request) {
-		type docEntry struct {
-			Slug     string `json:"slug"`
-			Title    string `json:"title"`
-			Category string `json:"category"`
-			Section  string `json:"section,omitempty"` // sidebar sub-group within a category
-			Order    int    `json:"order"`             // 1-based reading order; 0 = unordered
-		}
-
-		// Helper: read title from first "# " line in a markdown file.
-		readTitle := func(path, fallback string) string {
-			data, _ := fs.ReadFile(docsFS, path)
-			for _, line := range strings.SplitN(string(data), "\n", 10) {
-				if title, ok := strings.CutPrefix(line, "# "); ok {
-					return title
-				}
-			}
-			return fallback
-		}
-
-		var entries []docEntry
-
-		// Guide: emit usage.md (the index page) first, then the
-		// defined reading order, then any remaining guide files.
-		firstSection := ""
-		if len(guideOrder) > 0 {
-			firstSection = guideOrder[0].section
-		}
-		if title := readTitle("docs/guide/usage.md", "User Manual"); true {
-			entries = append(entries, docEntry{Slug: "guide/usage", Title: title, Category: "guide", Section: firstSection})
-		}
-		ordered := make(map[string]bool, len(guideOrder)+1)
-		ordered["usage"] = true
-		seq := 0
-		for _, e := range guideOrder {
-			ordered[e.name] = true
-			path := "docs/guide/" + e.name + ".md"
-			if _, err := fs.ReadFile(docsFS, path); err != nil {
-				continue
-			}
-			seq++
-			slug := "guide/" + e.name
-			title := readTitle(path, e.name)
-			entries = append(entries, docEntry{Slug: slug, Title: title, Category: "guide", Section: e.section, Order: seq})
-		}
-		// Append any guide docs not in the explicit order.
-		if dir, err := fs.ReadDir(docsFS, "docs/guide"); err == nil {
-			for _, f := range dir {
-				if f.IsDir() || !strings.HasSuffix(f.Name(), ".md") {
-					continue
-				}
-				name := strings.TrimSuffix(f.Name(), ".md")
-				if ordered[name] {
-					continue
-				}
-				slug := "guide/" + name
-				title := readTitle("docs/guide/"+f.Name(), name)
-				entries = append(entries, docEntry{Slug: slug, Title: title, Category: "guide", Order: 0})
-			}
-		}
-
-		// Internals: emit internals.md (the index page) first, then
-		// the defined reading order, then any remaining internals files.
-		if title := readTitle("docs/internals/internals.md", "Technical Internals"); true {
-			entries = append(entries, docEntry{Slug: "internals/internals", Title: title, Category: "internals"})
-		}
-		intOrdered := make(map[string]bool, len(internalsOrder)+1)
-		intOrdered["internals"] = true
-		intSeq := 0
-		for _, e := range internalsOrder {
-			intOrdered[e.name] = true
-			path := "docs/internals/" + e.name + ".md"
-			if _, err := fs.ReadFile(docsFS, path); err != nil {
-				continue
-			}
-			intSeq++
-			slug := "internals/" + e.name
-			title := readTitle(path, e.name)
-			entries = append(entries, docEntry{Slug: slug, Title: title, Category: "internals", Order: intSeq})
-		}
-		// Append any internals docs not in the explicit order.
-		if dir, err := fs.ReadDir(docsFS, "docs/internals"); err == nil {
-			for _, f := range dir {
-				if f.IsDir() || !strings.HasSuffix(f.Name(), ".md") {
-					continue
-				}
-				name := strings.TrimSuffix(f.Name(), ".md")
-				if intOrdered[name] {
-					continue
-				}
-				slug := "internals/" + name
-				title := readTitle("docs/internals/"+f.Name(), name)
-				entries = append(entries, docEntry{Slug: slug, Title: title, Category: "internals", Order: 0})
-			}
-		}
-
-		w.Header().Set("Content-Type", "application/json")
-		if err := json.MarshalWrite(w, entries, jsonopt.Write); err != nil {
-			logger.Main.Debug("docs list response write failed", "error", err)
-		}
-	})
-	mux.HandleFunc("GET /api/docs/{slug...}", func(w http.ResponseWriter, r *http.Request) {
-		slug := r.PathValue("slug")
-		// Prevent path traversal.
-		if strings.Contains(slug, "..") {
-			http.Error(w, "invalid path", http.StatusBadRequest)
-			return
-		}
-		data, err := fs.ReadFile(docsFS, "docs/"+slug+".md")
-		if err != nil {
-			http.Error(w, "not found", http.StatusNotFound)
-			return
-		}
-		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
-		if _, err := w.Write(data); err != nil {
-			logger.Main.Debug("docs content response write failed", "error", err)
-		}
-	})
-
-	// Docs assets — serve embedded images referenced by guide markdown, e.g.
-	// ![](images/board.png). The client rewrites a doc-relative src to
-	// /api/docs-asset/<category>/<path>; only whitelisted image extensions are
-	// served, so this cannot leak markdown or other embedded files.
-	serveDocAsset := func(w http.ResponseWriter, r *http.Request) {
-		p := r.PathValue("path")
-		if strings.Contains(p, "..") {
-			http.Error(w, "invalid path", http.StatusBadRequest)
-			return
-		}
-		ctype := docAssetContentType(p)
-		if ctype == "" {
-			http.Error(w, "unsupported asset type", http.StatusBadRequest)
-			return
-		}
-		data, err := fs.ReadFile(docsFS, "docs/"+p)
-		if err != nil {
-			http.Error(w, "not found", http.StatusNotFound)
-			return
-		}
-		w.Header().Set("Content-Type", ctype)
-		w.Header().Set("Cache-Control", "public, max-age=3600")
-		if _, err := w.Write(data); err != nil {
-			logger.Main.Debug("docs asset response write failed", "error", err)
-		}
-	}
-
-	// Docs full-text search — scans the embedded markdown body (not just
-	// titles) so the command palette can find docs by content.
-	mux.HandleFunc("GET /api/docs-search", func(w http.ResponseWriter, r *http.Request) {
-		hits := searchDocs(docsFS, r.URL.Query().Get("q"), 20)
-		if hits == nil {
-			hits = []DocSearchHit{}
-		}
-		w.Header().Set("Content-Type", "application/json")
-		if err := json.MarshalWrite(w, hits, jsonopt.Write); err != nil {
-			logger.Main.Debug("docs search response write failed", "error", err)
-		}
-	})
+	docs := handler.NewDocs(docsFS)
+	mux.HandleFunc("GET /api/docs", docs.ListDocs)
+	mux.HandleFunc("GET /api/docs/{slug...}", docs.GetDoc)
+	mux.HandleFunc("GET /api/docs-search", docs.SearchDocs)
 
 	// withID wraps a handler that needs a parsed task UUID from the {id} path
 	// segment, converting the UUID-accepting signature to http.HandlerFunc.
@@ -357,7 +143,7 @@ func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData
 
 		"ListArtifacts":    h.ListArtifacts,
 		"ServeArtifact":    h.ServeArtifact,
-		"ServeDocAsset":    serveDocAsset,
+		"ServeDocAsset":    docs.ServeDocAsset,
 		"HandleTerminalWS": h.HandleTerminalWS,
 
 		// Agent session.
