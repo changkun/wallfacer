@@ -301,22 +301,6 @@ func (s *Store) MarkTurnTruncated(_ context.Context, taskID uuid.UUID, turn int)
 	})
 }
 
-// IncrementAutoRetryCount records one auto-retry attempt for the given
-// FailureCategory: it increments AutoRetryCount and decrements the per-category
-// budget in AutoRetryBudget (flooring at zero).
-func (s *Store) IncrementAutoRetryCount(_ context.Context, id uuid.UUID, category FailureCategory) error {
-	return s.mutateTask(id, func(t *Task) error {
-		t.AutoRetryCount++
-		if t.AutoRetryBudget == nil {
-			t.AutoRetryBudget = make(map[FailureCategory]int)
-		}
-		if t.AutoRetryBudget[category] > 0 {
-			t.AutoRetryBudget[category]--
-		}
-		return nil
-	})
-}
-
 // RecordFetchFailure sets LastFetchError and LastFetchErrorAt on a task to
 // record the most recent git fetch failure. While a recent fetch failure is
 // recorded the task is excluded from CommitsBehind checks and auto-submission

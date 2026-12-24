@@ -182,8 +182,8 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		{name: "MarkTurnTruncated", update: func(s *store.Store, id uuid.UUID) error {
 			return s.MarkTurnTruncated(ctx, id, number)
 		}},
-		{name: "IncrementAutoRetryCount", update: func(s *store.Store, id uuid.UUID) error {
-			return s.IncrementAutoRetryCount(ctx, id, store.FailureCategorySyncError)
+		{name: "AutoRetryTask", status: store.TaskStatusFailed, update: func(s *store.Store, id uuid.UUID) error {
+			return s.AutoRetryTask(ctx, id)
 		}},
 		{name: "RecordFetchFailure", update: func(s *store.Store, id uuid.UUID) error {
 			return s.RecordFetchFailure(ctx, id, text)
@@ -213,6 +213,9 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 				if err := s.ForceUpdateTaskStatus(ctx, task.ID, u.status); err != nil {
 					t.Fatal(err)
 				}
+			}
+			if err := s.SetTaskFailureCategory(ctx, task.ID, store.FailureCategorySyncError); err != nil {
+				t.Fatal(err)
 			}
 			before := look(t, s, task.ID)
 			sub, deltas := s.Subscribe()

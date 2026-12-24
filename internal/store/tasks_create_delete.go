@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -21,10 +22,9 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// defaultAutoRetryBudget defines the per-category retry allowances granted to
-// every newly created task. ResetTaskForRetry uses this same map so that a
-// manual retry after a budget-exhausted auto-retry cycle restores the full
-// budget, allowing the auto-retrier to act again on the next failure.
+// defaultAutoRetryBudget is how often a failure of each kind is retried without
+// a person asking for it. A new task starts with it, and so does a task that a
+// person retries.
 var defaultAutoRetryBudget = map[FailureCategory]int{
 	FailureCategoryContainerCrash: 2,
 	FailureCategorySyncError:      2,
@@ -96,15 +96,9 @@ func (s *Store) CreateTaskWithOptions(_ context.Context, opts TaskCreateOptions)
 		Kind:           opts.Kind,
 		FlowID:         opts.FlowID,
 		// Position is set under the lock after scanning existing backlog tasks.
-		CreatedAt: now,
-		UpdatedAt: now,
-		// AutoRetryBudget provides per-category retry allowances for transient
-		// failures. Budget is only granted for categories where retrying is safe.
-		AutoRetryBudget: map[FailureCategory]int{
-			FailureCategoryContainerCrash: defaultAutoRetryBudget[FailureCategoryContainerCrash],
-			FailureCategorySyncError:      defaultAutoRetryBudget[FailureCategorySyncError],
-			FailureCategoryWorktree:       defaultAutoRetryBudget[FailureCategoryWorktree],
-		},
+		CreatedAt:       now,
+		UpdatedAt:       now,
+		AutoRetryBudget: maps.Clone(defaultAutoRetryBudget),
 	}
 
 	// Tags: deep-copy to protect store state from caller mutation.

@@ -386,7 +386,7 @@ type Task struct {
 	TruncatedTurns []int `json:"truncated_turns,omitempty"`
 
 	// AutoRetryBudget maps each FailureCategory to the number of automatic
-	// retries remaining for that category. Decremented by IncrementAutoRetryCount.
+	// retries remaining for that category. Spent by AutoRetryTask.
 	// Nil or missing key means zero budget (no auto-retry for that category).
 	AutoRetryBudget map[FailureCategory]int `json:"auto_retry_budget,omitempty"`
 
@@ -451,8 +451,6 @@ type Task struct {
 // given the failure category that caused it to fail. It returns false when:
 //   - the per-category budget in AutoRetryBudget is zero or missing
 //   - the total AutoRetryCount has reached constants.MaxAutoRetries
-//
-// This is the single authoritative check used by both the runner and handler.
 func IsAutoRetryEligible(t Task, category FailureCategory) bool {
 	return t.AutoRetryBudget[category] > 0 && t.AutoRetryCount < constants.MaxAutoRetries
 }

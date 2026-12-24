@@ -183,7 +183,7 @@ Auto-push is not a watcher. After a successful commit pipeline, `Runner.maybeAut
 
 ## Auto-Retry
 
-The `StartAutoRetrier` watcher performs a startup recovery scan for tasks that failed with transient categories (`container_crash`, `worktree`, `sync_error`) while the server was down, then subscribes to store changes for ongoing monitoring.
+The `StartAutoRetrier` watcher performs a startup recovery scan for tasks that failed with transient categories (`container_crash`, `worktree_setup`, `sync_error`) while the server was down, then follows the store for new failures. It is the only place that retries a task by itself.
 
 See [Task Lifecycle](task-lifecycle.md#auto-retry) for the retry budget model,
 the failure categories, and retry history.

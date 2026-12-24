@@ -120,7 +120,7 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 		},
 		{
 			name: "no output", replies: []reply{{}},
-			status: store.TaskStatusBacklog, launches: "claude", event: "auto-retry 1/3",
+			status: store.TaskStatusFailed, category: store.FailureCategoryContainerCrash, launches: "claude",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -5,7 +5,9 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -418,70 +420,76 @@ func (s *Store) UpdateTaskEnvironment(_ context.Context, id uuid.UUID, env Execu
 	})
 }
 
-// ResetTaskForRetry moves a done/failed/cancelled task back to backlog with a fresh state.
-// freshStart controls whether the task will start a new Claude session (true) or resume the
-// previous one (false, the default) when moved to in_progress.
+// ResetTaskForRetry puts a task that ended back in the backlog because a person
+// asked for it, and grants it a new round of automatic retries. freshStart
+// makes the next run begin without the session and the worktree of the last.
 func (s *Store) ResetTaskForRetry(_ context.Context, id uuid.UUID, newPrompt string, freshStart bool) error {
 	return s.mutateTask(id, func(t *Task) error {
-		// Snapshot the current run's outcome into a RetryRecord before resetting
-		// fields. This preserves a condensed audit trail of each lifecycle.
-		// Result is truncated to 2000 runes to keep the RetryHistory entries bounded.
-		result := ""
-		if t.Result != nil {
-			result = sanitize.Truncate(*t.Result, 2000)
-		}
-		sessionID := ""
-		if t.SessionID != nil {
-			sessionID = *t.SessionID
-		}
-		// Snapshot FailureCategory before clearing it so the RetryRecord captures
-		// the cause of the lifecycle being retired.
-		retiredCategory := t.FailureCategory
-		t.ExecutionAttempt = t.CurrentAttempt() + 1
-		t.RetryHistory = append(t.RetryHistory, RetryRecord{
-			RetiredAt:       time.Now(),
-			Prompt:          t.Prompt,
-			Status:          t.Status,
-			Result:          result,
-			SessionID:       sessionID,
-			Turns:           t.Turns,
-			CostUSD:         t.Usage.CostUSD,
-			FailureCategory: retiredCategory,
-		})
-
-		t.FailureCategory = ""
-
-		t.PromptHistory = append(t.PromptHistory, t.Prompt)
-		t.Prompt = newPrompt
-		t.FreshStart = freshStart
-		t.Result = nil
-		t.StopReason = nil
-		t.Turns = 0
-		t.Status = TaskStatusBacklog
-		if freshStart {
-			t.WorktreePaths = nil
-			t.BranchName = ""
-		}
-		t.CommitHashes = nil
-		t.BaseCommitHashes = nil
-		t.IsTestRun = false
-		t.LastTestResult = ""
-		t.PendingTestFeedback = ""
-		t.TestFailCount = 0
-		// Reset auto-retry counters so that a manual retry after budget exhaustion
-		// grants a fresh allowance and the auto-retrier can act on the next failure.
+		t.startOver(newPrompt, freshStart)
 		t.AutoRetryCount = 0
-		t.AutoRetryBudget = map[FailureCategory]int{
-			FailureCategoryContainerCrash: defaultAutoRetryBudget[FailureCategoryContainerCrash],
-			FailureCategorySyncError:      defaultAutoRetryBudget[FailureCategorySyncError],
-			FailureCategoryWorktree:       defaultAutoRetryBudget[FailureCategoryWorktree],
-		}
-		t.CurrentRefinement = nil
-		if freshStart {
-			t.RefineSessions = nil
-		}
+		t.AutoRetryBudget = maps.Clone(defaultAutoRetryBudget)
 		return nil
 	})
+}
+
+// ErrNoAutoRetryLeft is returned by AutoRetryTask for a task that did not
+// fail, or not with something a retry can help, or was retried often enough.
+var ErrNoAutoRetryLeft = errors.New("no automatic retry left")
+
+// AutoRetryTask puts a failed task back in the backlog without a person asking
+// for it, and spends one of its automatic retries. Only ResetTaskForRetry
+// grants new ones.
+func (s *Store) AutoRetryTask(_ context.Context, id uuid.UUID) error {
+	return s.mutateTask(id, func(t *Task) error {
+		if t.Status != TaskStatusFailed || !IsAutoRetryEligible(*t, t.FailureCategory) {
+			return ErrNoAutoRetryLeft
+		}
+		t.AutoRetryCount++
+		t.AutoRetryBudget[t.FailureCategory]--
+		t.startOver(t.Prompt, false)
+		return nil
+	})
+}
+
+// startOver records the run that ended and clears what it left on the task.
+func (t *Task) startOver(newPrompt string, freshStart bool) {
+	record := RetryRecord{
+		RetiredAt:       time.Now(),
+		Prompt:          t.Prompt,
+		Status:          t.Status,
+		Turns:           t.Turns,
+		CostUSD:         t.Usage.CostUSD,
+		FailureCategory: t.FailureCategory,
+	}
+	if t.Result != nil {
+		record.Result = sanitize.Truncate(*t.Result, 2000)
+	}
+	if t.SessionID != nil {
+		record.SessionID = *t.SessionID
+	}
+	t.ExecutionAttempt = t.CurrentAttempt() + 1
+	t.RetryHistory = append(t.RetryHistory, record)
+	t.PromptHistory = append(t.PromptHistory, t.Prompt)
+
+	t.Status = TaskStatusBacklog
+	t.Prompt = newPrompt
+	t.FreshStart = freshStart
+	t.FailureCategory = ""
+	t.Result = nil
+	t.StopReason = nil
+	t.Turns = 0
+	t.CommitHashes = nil
+	t.BaseCommitHashes = nil
+	t.IsTestRun = false
+	t.LastTestResult = ""
+	t.PendingTestFeedback = ""
+	t.TestFailCount = 0
+	t.CurrentRefinement = nil
+	if freshStart {
+		t.WorktreePaths = nil
+		t.BranchName = ""
+		t.RefineSessions = nil
+	}
 }
 
 // ArchiveAllDone archives all done and cancelled tasks in a single operation.

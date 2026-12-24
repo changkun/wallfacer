@@ -137,14 +137,14 @@ The category is stored in `Task.FailureCategory` and included in `RetryRecord` w
 
 ## Auto-Retry
 
-Tasks can have an `AutoRetryBudget map[FailureCategory]int` that specifies how many automatic retries are allowed for each failure category. When a task fails:
+A run that fails ends as `failed` with its `FailureCategory`. The auto-retry watcher (`StartAutoRetrier`) then puts the task back in `backlog` when a retry can help:
 
-1. The failure is classified into a `FailureCategory`
-2. If the budget for that category has remaining retries, the count is decremented
-3. The task is automatically reset to `backlog` for a fresh run
-4. `AutoRetryCount` tracks the total number of auto-retries consumed
+1. The category is `container_crash`, `sync_error` or `worktree_setup`.
+2. The task has retries left for that category. `AutoRetryBudget` starts at two for the first two and at one for the third, and each retry spends one.
+3. `AutoRetryCount`, the number of automatic retries in all, is below `constants.MaxAutoRetries` (3).
+4. After a crash, agents can be started at all (the container circuit breaker is closed).
 
-A global cap (`constants.MaxAutoRetries`, currently 3) prevents infinite retry loops regardless of per-category budgets.
+`Store.AutoRetryTask` checks and spends in one change. Automatic retries never grant new ones; a retry by a person does.
 
 ## Retry History
 

@@ -88,19 +88,13 @@ func toposFailure(err error) (category store.FailureCategory, message, detail st
 func (r *Runner) failToposRun(bgCtx context.Context, taskID uuid.UUID, err error) {
 	logger.Runner.Error("topos run", "task", taskID, "error", err)
 	category, message, detail := toposFailure(err)
-	_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, category)
-	if r.tryAutoRetry(bgCtx, taskID, category) {
-		return
-	}
 	event := map[string]string{"error": message}
 	if detail != "" {
 		event["detail"] = detail
 	}
-	_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
 	_ = r.taskStore(taskID).UpdateTaskResult(bgCtx, taskID, message, "", "", 0)
 	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, event)
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-		store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusFailed, store.TriggerSystem, nil))
+	r.failTask(bgCtx, taskID, category)
 }
 
 // gatewayRoot reduces the .env's ANTHROPIC_BASE_URL, which is shaped for the

@@ -460,49 +460,32 @@ func (h *Handler) tryAutoPromote(ctx context.Context) {
 	})
 }
 
-// tryAutoRetry checks whether a newly-failed task should be automatically
-// reset to backlog for a retry. Only transient infrastructure failure
-// categories (container_crash, worktree_setup, sync_error) are retried.
-// Agent errors, budget overruns, timeouts, and unknown failures require
-// human review.
-//
-// It respects the container circuit breaker: if the circuit is open,
-// container_crash retries are suppressed to avoid cascading restarts.
+// tryAutoRetry puts a failed task back in the backlog when a retry can help:
+// its failure is of a passing kind, retries are left, and, after a crash,
+// agents can be started at all.
 func (h *Handler) tryAutoRetry(ctx context.Context, s *store.Store, task store.Task) {
-	if task.Status != store.TaskStatusFailed {
+	if !retryableCategories[task.FailureCategory] || h.breakers["auto-retry"].isOpen() {
 		return
 	}
-	if !retryableCategories[task.FailureCategory] {
+	suppressed := ""
+	switch {
+	case task.AutoRetryCount >= constants.MaxAutoRetries:
+		suppressed = "suppressed_max_count"
+	case !store.IsAutoRetryEligible(task, task.FailureCategory):
+		suppressed = "suppressed_budget"
+	case task.FailureCategory == store.FailureCategoryContainerCrash && !h.runner.ContainerCircuitAllow():
+		suppressed = "suppressed_circuit"
+	}
+	if suppressed != "" {
+		logger.Handler.Info("failed task is not retried", "task", task.ID, "reason", suppressed,
+			"category", task.FailureCategory, "auto_retry_count", task.AutoRetryCount)
+		h.incAutoimplementAction("auto_retrier", suppressed)
 		return
 	}
-	if h.breakers["auto-retry"].isOpen() {
-		return
-	}
-	if task.AutoRetryBudget[task.FailureCategory] <= 0 {
-		logger.Handler.Info("auto-retry suppressed: category budget exhausted",
-			"task", task.ID, "auto_retry_count", task.AutoRetryCount,
-			"category", task.FailureCategory)
-		h.incAutoimplementAction("auto_retrier", "suppressed_budget")
-		return
-	}
-	if task.AutoRetryCount >= constants.MaxAutoRetries {
-		logger.Handler.Info("auto-retry suppressed: global retry cap reached",
-			"task", task.ID, "auto_retry_count", task.AutoRetryCount,
-			"max", constants.MaxAutoRetries, "category", task.FailureCategory)
-		h.incAutoimplementAction("auto_retrier", "suppressed_max_count")
-		return
-	}
-	// For container-crash failures, honor the circuit breaker.
-	if task.FailureCategory == store.FailureCategoryContainerCrash && !h.runner.ContainerCircuitAllow() {
-		logger.Handler.Warn("auto-retry suppressed: container circuit breaker open",
-			"task", task.ID)
-		h.incAutoimplementAction("auto_retrier", "suppressed_circuit")
-		return
-	}
-	logger.Handler.Info("auto-retrying failed task",
-		"task", task.ID, "category", task.FailureCategory,
-		"retry_attempt", task.AutoRetryCount+1)
-	if err := s.ResetTaskForRetry(ctx, task.ID, task.Prompt, false); err != nil {
+	if err := s.AutoRetryTask(ctx, task.ID); err != nil {
+		if errors.Is(err, store.ErrNoAutoRetryLeft) {
+			return // the task changed since it was listed
+		}
 		logger.Handler.Error("auto-retry reset failed", "task", task.ID, "error", err)
 		h.breakers["auto-retry"].recordFailure(&task.ID, err.Error())
 		return
