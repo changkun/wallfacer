@@ -122,9 +122,6 @@ func TestStoreFailure_CollectionEndpointsAnswer500(t *testing.T) {
 		{"create routine", 0, http.MethodPost, "/api/routines", `{"prompt":"x","interval_minutes":5}`},
 		{"routine interval", 0, http.MethodPatch, "/api/routines/ID/schedule", `{"interval_minutes":5}`},
 		{"routine enabled", 0, http.MethodPatch, "/api/routines/ID/schedule", `{"enabled":false}`},
-		{"sandbox test: create", 0, http.MethodPost, "/api/env/test", `{}`},
-		{"sandbox test: start", 1, http.MethodPost, "/api/env/test", `{}`},
-		{"sandbox test: mark", 2, http.MethodPost, "/api/env/test", `{}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

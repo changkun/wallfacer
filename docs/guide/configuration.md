@@ -22,7 +22,7 @@ Open Settings from the bottom of the sidebar or press `Cmd+,` (or `Ctrl+,`). The
 
 ### Harness tab
 
-Credentials, models, and routing for the coding CLIs. A warning banner appears on first launch while no credential is configured. Each harness has its own block with a **Test** connectivity button:
+Credentials, models, and routing for the coding CLIs. A warning banner appears on first launch while no credential is configured. Each harness has its own block with a **Test** button, which asks its agent a short question with the values in the block and shows whether it answers. A test starts the same program as a task and leaves no card on the board:
 
 - **Claude**: OAuth token (`CLAUDE_CODE_OAUTH_TOKEN`), API key (`ANTHROPIC_API_KEY`), base URL, default and title models, plus a **Sign in with Claude** OAuth button.
 - **Codex**: OpenAI API key, base URL, default and title models, plus a **Sign in with OpenAI** button.

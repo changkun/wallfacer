@@ -4,11 +4,18 @@
 package handler_test
 
 import (
+	"context"
 	"encoding/json/jsontext"
+	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/runner"
 )
 
 type settings struct {
@@ -207,4 +214,44 @@ func TestConfig_HarnessChoicesAreShown(t *testing.T) {
 		}
 		seen[s] = true
 	}
+}
+
+// Testing a harness asks its agent with the settings that were sent, and leaves
+// no task behind.
+func TestHarnessTest_AsksTheAgent(t *testing.T) {
+	const key = "sk-ant-from-the-form-0123456789"
+	a := newAPI(t)
+	for _, tc := range []struct {
+		name  string
+		check runner.HarnessCheck
+		err   error
+		want  []string
+	}{
+		{"works", runner.HarnessCheck{Answer: "PASS", Verdict: "pass"}, nil, []string{`"status":"done"`, `"last_test_result":"pass"`}},
+		{"says no", runner.HarnessCheck{Answer: "FAIL: no network", Verdict: "fail"}, nil, []string{`"status":"failed"`, `"last_test_result":"fail"`, "no network"}},
+		{"says something else", runner.HarnessCheck{Answer: "Hello"}, nil, []string{`"status":"failed"`, "Hello"}},
+		{"not signed in", runner.HarnessCheck{}, errors.New("Invalid API key"), []string{`"status":"failed"`, "Invalid API key", `"reauth_available":true`}},
+		{"not installed", runner.HarnessCheck{}, fmt.Errorf("launch agent: %w", &executor.MissingBinaryError{Command: "claude", Setting: "WALLFACER_HOST_CLAUDE_BINARY"}),
+			[]string{`"status":"failed"`, "The command claude was not found. Install it, or set WALLFACER_HOST_CLAUDE_BINARY"}},
+		{"too slow", runner.HarnessCheck{}, context.DeadlineExceeded, []string{`"status":"failed"`, "no answer within 2 min"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a.r.CheckHarnessFn = func(_ context.Context, id harness.ID, envFile, prompt string) (runner.HarnessCheck, error) {
+				b, err := os.ReadFile(envFile)
+				must(t, err)
+				if id != harness.Claude || !strings.Contains(string(b), key) || !strings.Contains(prompt, "PASS") {
+					t.Errorf("asked %s %q with the settings %s", id, prompt, b)
+				}
+				return tc.check, tc.err
+			}
+			rec := a.do(http.MethodPost, "/api/env/test", `{"sandbox":"claude","timeout":2,"api_key":"`+key+`"}`)
+			for _, want := range tc.want {
+				wantReply(t, rec, http.StatusOK, want)
+			}
+		})
+	}
+	if tasks, err := a.s.ListTasks(t.Context(), true); err != nil || len(tasks) != 0 {
+		t.Errorf("the tests left %d tasks (%v)", len(tasks), err)
+	}
+	wantReply(t, a.do(http.MethodPost, "/api/env/test", `{"timeout":0}`), http.StatusUnprocessableEntity, `"field":"timeout"`)
 }

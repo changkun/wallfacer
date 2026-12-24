@@ -5,6 +5,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"net"
@@ -22,8 +23,6 @@ import (
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -133,12 +132,10 @@ type envConfigResponse struct {
 // sandboxTestResponse is the JSON body returned after running a sandbox
 // smoke-check via POST /api/env/test.
 type sandboxTestResponse struct {
-	TaskID          string     `json:"task_id"`
 	Sandbox         harness.ID `json:"sandbox"`
 	Status          string     `json:"status"`
 	LastTestResult  string     `json:"last_test_result,omitempty"`
 	Result          string     `json:"result,omitempty"`
-	StopReason      string     `json:"stop_reason,omitempty"`
 	ReauthAvailable bool       `json:"reauth_available,omitzero"`
 }
 
@@ -231,10 +228,9 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, _ *http.Request) {
 	})
 }
 
-// TestSandbox spins up a sandbox with the provided (or saved) credentials and
-// model settings and runs a smoke-check prompt.
-//
-// This is used by the settings modal "Test" button for each sandbox block.
+// TestSandbox asks the agent of one harness a short question, with the sent
+// credentials and models or the saved ones, and answers whether it works. No
+// task is made for it.
 func (h *Handler) TestSandbox(w http.ResponseWriter, r *http.Request) {
 	req, ok := httpjson.DecodeBody[sandboxTestRequest](w, r)
 	if !ok {
@@ -278,8 +274,16 @@ func (h *Handler) TestSandbox(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	s, ok := h.requireStore(w, r)
-	if !ok {
+	if !knownHarnesses(req.DefaultSandbox, req.SandboxByActivity) {
+		fail(w, r, failSettingsHarness, nil)
+		return
+	}
+	minutes := 3
+	if req.Timeout != nil {
+		minutes = *req.Timeout
+	}
+	if minutes < 1 {
+		failWith(w, r, failSettingsNumber, nil, map[string]any{"field": "timeout", "min": 1})
 		return
 	}
 
@@ -290,98 +294,30 @@ func (h *Handler) TestSandbox(w http.ResponseWriter, r *http.Request) {
 	}
 	defer envconfig.RemoveTestFile(tempEnvFile)
 
-	timeout := 3
-	if req.Timeout != nil {
-		timeout = *req.Timeout
-	}
-
 	prompt := "You are a smoke-check for sandbox connectivity and auth. Reply with PASS."
 	if req.Prompt != nil && strings.TrimSpace(*req.Prompt) != "" {
 		prompt = strings.TrimSpace(*req.Prompt)
 	}
+	ctx, cancel := context.WithTimeout(r.Context(), time.Duration(minutes)*time.Minute)
+	defer cancel()
+	check, err := h.runner.CheckHarness(ctx, sb, tempEnvFile, prompt)
 
-	task, err := s.CreateTaskWithOptions(r.Context(), store.TaskCreateOptions{
-		Prompt:  prompt,
-		Timeout: timeout,
-		Sandbox: sb,
-		Tags:    []string{"sandbox-test"},
-	})
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
+	resp := sandboxTestResponse{Sandbox: sb, Status: string(store.TaskStatusFailed), LastTestResult: check.Verdict, Result: check.Answer}
+	var missing *executor.MissingBinaryError
+	switch {
+	case errors.As(err, &missing):
+		resp.Result = fmt.Sprintf("The command %s was not found. Install it, or set %s to its path, then restart Wallfacer.", missing.Command, missing.Setting)
+	case err != nil && (errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil):
+		resp.Result = fmt.Sprintf("The agent gave no answer within %d min. Check its sign-in and the network, then try again.", minutes)
+	case err != nil:
+		resp.Result = err.Error()
+	case check.Verdict == "pass":
+		resp.Status = string(store.TaskStatusDone)
 	}
-	if err := s.UpdateTaskStatus(r.Context(), task.ID, store.TaskStatusInProgress); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	if err := s.UpdateTaskTestRun(r.Context(), task.ID, true, ""); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	probeRunner := runner.NewRunner(s, runner.RunnerConfig{
-		Command:       h.runner.Command(),
-		EnvFile:       tempEnvFile,
-		Workspaces:    h.currentWorkspaces(),
-		WorktreesDir:  h.runner.WorktreesDir(),
-		TmpDir:        h.runner.TmpDir(),
-		CodexAuthPath: h.runner.CodexAuthPath(),
-	})
-	//nolint:contextcheck // a run lives under its runner's own context; the task's timeout bounds the probe
-	probeRunner.Run(task.ID, prompt, "", false)
-
-	updated, err := s.GetTask(r.Context(), task.ID)
-	if err != nil {
-		http.Error(w, "failed to read sandbox test result: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	// Keep test tasks visible for auditability and quick re-test.
-	// In the happy path a sandbox connectivity test that returns a PASS
-	// is represented as a terminal done task; failures keep their natural
-	// terminal state from the runner.
-	if updated.Status == store.TaskStatusWaiting && updated.LastTestResult == "pass" {
-		if err := s.ForceUpdateTaskStatus(r.Context(), task.ID, store.TaskStatusDone); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		updated.Status = store.TaskStatusDone
-		updated, err = s.GetTask(r.Context(), task.ID)
-		if err != nil {
-			http.Error(w, "failed to read sandbox test result: "+err.Error(), http.StatusInternalServerError)
-			return
-		}
-	}
-
-	// Auto-archive smoke-test tasks so they don't clutter the board.
-	if archiveErr := s.SetTaskArchived(r.Context(), task.ID, true); archiveErr != nil {
-		logger.Handler.Warn("sandbox test: failed to archive smoke task", "task", task.ID, "error", archiveErr)
-		// non-fatal: the test result is still returned correctly
-	}
-
-	resp := sandboxTestResponse{
-		TaskID:         updated.ID.String(),
-		Sandbox:        sb,
-		Status:         string(updated.Status),
-		LastTestResult: updated.LastTestResult,
-	}
-	if updated.Result != nil {
-		resp.Result = *updated.Result
-	}
-	if updated.StopReason != nil {
-		resp.StopReason = *updated.StopReason
-	}
-
-	passed := strings.EqualFold(updated.LastTestResult, "pass") &&
-		(updated.Status == store.TaskStatusDone || updated.Status == store.TaskStatusWaiting)
+	passed := resp.Status == string(store.TaskStatusDone)
 	h.setSandboxTestPassed(sb, passed)
-
-	// Detect auth errors and offer re-auth when OAuth is available.
-	if !passed {
-		resp.ReauthAvailable = isAuthError(resp.Result, resp.LastTestResult) &&
-			isOAuthAvailable(sb, h.envFile)
-	}
-
+	// Offer to sign in again when that is what the agent asks for.
+	resp.ReauthAvailable = !passed && isAuthError(resp.Result, resp.LastTestResult) && isOAuthAvailable(sb, h.envFile)
 	httpjson.Write(w, http.StatusOK, resp)
 }
 

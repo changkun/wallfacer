@@ -53,7 +53,7 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | **Environment configuration** | |
 | `GET /api/env` | Get environment configuration (tokens masked) |
 | `PUT /api/env` | Update environment file; omitted/empty token fields are preserved |
-| `POST /api/env/test` | Test harness configuration by running a lightweight probe task |
+| `POST /api/env/test` | Ask the agent of a harness a short question with the sent or saved credentials; no task is made |
 | **System prompt templates** | |
 | `GET /api/system-prompts` | List all built-in system prompt templates with override status and content |
 | `GET /api/system-prompts/{name}` | Get a single built-in system prompt template by name |

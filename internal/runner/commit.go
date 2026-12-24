@@ -428,14 +428,14 @@ func (r *Runner) runOneShotContainer(
 
 	handle, launchErr := r.backend.Launch(ctx, spec)
 	if launchErr != nil {
-		return nil, fmt.Errorf("launch commit message container: %w", launchErr)
+		return nil, fmt.Errorf("launch agent: %w", launchErr)
 	}
 	rawStdout, _ := io.ReadAll(handle.Stdout())
 	rawStderr, _ := io.ReadAll(handle.Stderr())
 	exitCode, _ := handle.Wait()
 
 	if exitCode != 0 && ctx.Err() == nil {
-		return nil, fmt.Errorf("container exited with code %d: stderr=%s", exitCode, truncate(string(rawStderr), 200))
+		return nil, fmt.Errorf("agent exited with code %d: %s", exitCode, truncate(string(rawStderr), 200))
 	}
 
 	raw := strings.TrimSpace(string(rawStdout))

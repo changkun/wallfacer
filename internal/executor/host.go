@@ -203,6 +203,15 @@ func resolveBinary(explicit, name string) (string, error) {
 	return path, nil
 }
 
+// MissingBinaryError is why an agent was not launched: its command was not found
+// when the backend was made.
+type MissingBinaryError struct {
+	Command string // what was looked for in PATH
+	Setting string // the variable that names another place
+}
+
+func (e *MissingBinaryError) Error() string { return e.Command + " binary not resolved" }
+
 // binaryFor returns the resolved binary path for the given agent type.
 // Returns an error when the type is unknown or when the binary for a known
 // type was not resolvable at construction time.
@@ -212,27 +221,27 @@ func (b *HostBackend) binaryFor(t harness.ID) (string, error) {
 	switch t {
 	case harness.Claude:
 		if b.claudeBinary == "" {
-			return "", fmt.Errorf("claude binary not resolved")
+			return "", &MissingBinaryError{Command: "claude", Setting: "WALLFACER_HOST_CLAUDE_BINARY"}
 		}
 		return b.claudeBinary, nil
 	case harness.Codex:
 		if b.codexBinary == "" {
-			return "", fmt.Errorf("codex binary not resolved")
+			return "", &MissingBinaryError{Command: "codex", Setting: "WALLFACER_HOST_CODEX_BINARY"}
 		}
 		return b.codexBinary, nil
 	case harness.Cursor:
 		if b.cursorBinary == "" {
-			return "", fmt.Errorf("cursor-agent binary not resolved")
+			return "", &MissingBinaryError{Command: "cursor-agent", Setting: "WALLFACER_HOST_CURSOR_BINARY"}
 		}
 		return b.cursorBinary, nil
 	case harness.OpenCode:
 		if b.openCodeBinary == "" {
-			return "", fmt.Errorf("opencode binary not resolved")
+			return "", &MissingBinaryError{Command: "opencode", Setting: "WALLFACER_HOST_OPENCODE_BINARY"}
 		}
 		return b.openCodeBinary, nil
 	case harness.Pi:
 		if b.piBinary == "" {
-			return "", fmt.Errorf("pi binary not resolved")
+			return "", &MissingBinaryError{Command: "pi", Setting: "WALLFACER_HOST_PI_BINARY"}
 		}
 		return b.piBinary, nil
 	default:

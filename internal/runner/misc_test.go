@@ -787,7 +787,7 @@ func TestRunContainerParseErrorWithExitCode(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for invalid JSON with exit code 1")
 	}
-	if !strings.Contains(err.Error(), "container exited with code") {
+	if !strings.Contains(err.Error(), "agent exited with code") {
 		t.Fatalf("expected exit code error, got: %v", err)
 	}
 }
