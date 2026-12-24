@@ -201,16 +201,16 @@ func TestRun_NativeToposHarnessReachesDoneInProcess(t *testing.T) {
 func TestRun_AgenticFlowReachesDoneWithTrace(t *testing.T) {
 	r, backend, s := newAgentTestRunner(t)
 	r.allowTestModel = true
-	r.agentsReg = agents.NewRegistry(
+	r.agents = catalogOf(agents.NewRegistry(
 		agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan"},
 		agents.Role{Slug: "ag-builder", Title: "Builder", PromptTmpl: "you build"},
-	)
-	r.flows = flow.NewRegistry(flow.Flow{
+	))
+	r.flows = catalogOf(flow.NewRegistry(flow.Flow{
 		Slug:    "agentic-pair",
 		Name:    "Agentic Pair",
 		Agentic: true,
 		Steps:   []flow.Step{{AgentSlug: "ag-planner"}, {AgentSlug: "ag-builder"}},
-	})
+	}))
 
 	ctx := context.Background()
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
@@ -322,16 +322,16 @@ func TestRun_AgenticFlowCommitsWorktreeEdits(t *testing.T) {
 	s, r := setupTestRunner(t, []string{repo})
 	r.allowTestModel = true
 	enableCommitMessageGeneration(t, r)
-	r.agentsReg = agents.NewRegistry(
+	r.agents = catalogOf(agents.NewRegistry(
 		agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan"},
 		agents.Role{Slug: "ag-builder", Title: "Builder", PromptTmpl: "you build"},
-	)
-	r.flows = flow.NewRegistry(flow.Flow{
+	))
+	r.flows = catalogOf(flow.NewRegistry(flow.Flow{
 		Slug:    "agentic-pair",
 		Name:    "Agentic Pair",
 		Agentic: true,
 		Steps:   []flow.Step{{AgentSlug: "ag-planner"}, {AgentSlug: "ag-builder"}},
-	})
+	}))
 	initialHash := gitRun(t, repo, "rev-parse", "HEAD")
 
 	ctx := context.Background()
@@ -387,17 +387,17 @@ func TestRun_ToposWithoutModelCredentialIsRefused(t *testing.T) {
 			repo := setupTestRepo(t)
 			s, r := setupTestRunner(t, []string{repo})
 			enableCommitMessageGeneration(t, r)
-			r.agentsReg = agents.NewRegistry(
+			r.agents = catalogOf(agents.NewRegistry(
 				agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan"},
 				agents.Role{Slug: "ag-builder", Title: "Builder", PromptTmpl: "you build"},
-			)
-			r.flows = flow.NewRegistry(flow.Flow{
+			))
+			r.flows = catalogOf(flow.NewRegistry(flow.Flow{
 				Slug:    "agentic-pair",
 				Name:    "Agentic Pair",
 				Agentic: true,
 				Dynamic: true,
 				Steps:   []flow.Step{{AgentSlug: "ag-planner"}, {AgentSlug: "ag-builder"}},
-			})
+			}))
 			initialHash := gitRun(t, repo, "rev-parse", "HEAD")
 
 			ctx := context.Background()

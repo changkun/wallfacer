@@ -122,17 +122,6 @@ func gatewayRoot(harnessBase string) string {
 	return u.Scheme + "://" + u.Host + path
 }
 
-// flowBySlug looks up a flow by slug, guarding against a nil flow registry
-// (hand-constructed Runners in tests may leave it unset). Returning ok=false for
-// nil keeps the dispatch falling through to the legacy paths exactly as it did
-// before the agentic branch existed.
-func (r *Runner) flowBySlug(slug string) (flow.Flow, bool) {
-	if r.flows == nil {
-		return flow.Flow{}, false
-	}
-	return r.flows.Get(slug)
-}
-
 // agenticEvent maps a topos trace event to a task-timeline event, returning
 // ok=false for events that should not surface (lifecycle bookkeeping, empty
 // payloads). It renders the agent-graph run as a readable live trace: each agent
@@ -194,7 +183,7 @@ func (r *Runner) runAgenticFlow(bgCtx context.Context, taskID uuid.UUID, task st
 		if err != nil {
 			return agentgraph.Result{}, err
 		}
-		return agentgraph.RunFlowWithModel(ctx, task.ID.String(), cfg, f, r.agentsReg, prompt, worktree, onEvent)
+		return agentgraph.RunFlowWithModel(ctx, task.ID.String(), cfg, f, r.agents.get(), prompt, worktree, onEvent)
 	})
 }
 

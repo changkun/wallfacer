@@ -201,10 +201,8 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 	// otherwise "implement". The implement path stays on the turn loop
 	// below (multi-turn semantics the linear engine does not express
 	// yet); any other flow runs through the flow engine.
-	flowSlug := "implement"
-	if r.flows != nil {
-		flowSlug = r.flows.ResolveForTask(task)
-	}
+	flows := r.flows.get()
+	flowSlug := flows.ResolveForTask(task)
 
 	// A flow marked Agentic (a delegating fleet, or a pinned chain saved with
 	// the flag) runs through the in-process topos agent-graph runtime
@@ -215,7 +213,7 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 	// persists the trace, then commits and merges the worktree. It has no test
 	// step and no oversight, and the task passes through waiting to done
 	// without stopping there.
-	agenticFlow, foundAgenticFlow := r.flowBySlug(flowSlug)
+	agenticFlow, foundAgenticFlow := flows.Get(flowSlug)
 	agentic := foundAgenticFlow && agenticFlow.Agentic
 
 	// Non-implement flows: run through the flow engine.
@@ -228,9 +226,9 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 	// workspace folders themselves and nothing is committed: the task walks
 	// waiting -> committing -> done without calling the commit pipeline. That
 	// is a known gap of the fixed-sequence path, not a guarantee.
-	if !agentic && flowSlug != "implement" && r.flowEngine != nil {
+	if !agentic && flowSlug != "implement" {
 		statusSet = true
-		f, ok := r.flows.Get(flowSlug)
+		f, ok := flows.Get(flowSlug)
 		if !ok {
 			err := fmt.Errorf("unknown flow %q", flowSlug)
 			logger.Runner.Error("flow resolve", "task", taskID, "error", err)

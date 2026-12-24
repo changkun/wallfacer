@@ -189,15 +189,13 @@ type Runner struct {
 	shutdownCancel      context.CancelFunc
 	reg                 *metrics.Registry // optional; nil disables metric collection
 
-	// agentsReg is the read-only catalog used by RunAgent to resolve
-	// slug → AgentRole. Built from agents.BuiltinAgents once at
-	// NewRunner. flows is the flow registry the dispatch path consults
-	// to pick the execution mode (implement/engine). Both are nil-safe:
-	// callers that bypass dispatch (direct runAgent) never read them.
-	agentsReg  *agents.Registry
-	agentsDir  string // ~/.wallfacer/agents by default; user-authored YAML lives here
-	flows      *flow.Registry
-	flowsDir   string // ~/.wallfacer/flows by default
+	// agents and flows are the built-in roles and flows merged with the user's
+	// files in agentsDir and flowsDir. The folder watchers and the API reload
+	// them while tasks and handlers read.
+	agents     *catalog[agents.Registry]
+	agentsDir  string
+	flows      *catalog[flow.Registry]
+	flowsDir   string
 	flowEngine *flow.Engine
 
 	// allowTestModel lets an in-process run with no model credential use the
@@ -419,22 +417,19 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 	if agentsDir == "" {
 		agentsDir = defaultAgentsDir()
 	}
-	if reg, err := agents.NewMergedRegistry(agentsDir); err == nil {
-		r.agentsReg = reg
-	} else {
+	var err error
+	r.agents, err = newCatalog(func() (*agents.Registry, error) { return agents.NewMergedRegistry(agentsDir) }, agents.NewBuiltinRegistry())
+	if err != nil {
 		logger.Runner.Warn("agents: user dir load failed, using built-in registry", "dir", agentsDir, "error", err)
-		r.agentsReg = agents.NewBuiltinRegistry()
 	}
 	r.agentsDir = agentsDir
 	flowsDir := cfg.FlowsDir
 	if flowsDir == "" {
 		flowsDir = defaultFlowsDir()
 	}
-	if reg, err := flow.NewMergedRegistry(flowsDir); err == nil {
-		r.flows = reg
-	} else {
+	r.flows, err = newCatalog(func() (*flow.Registry, error) { return flow.NewMergedRegistry(flowsDir) }, flow.NewBuiltinRegistry())
+	if err != nil {
 		logger.Runner.Warn("flows: user dir load failed, using built-in registry", "dir", flowsDir, "error", err)
-		r.flows = flow.NewBuiltinRegistry()
 	}
 	r.flowsDir = flowsDir
 	r.flowEngine = flow.NewEngine(r)
@@ -504,7 +499,7 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 // handler's /api/agents endpoints read the same catalog the runner
 // executes against.
 func (r *Runner) AgentsRegistry() *agents.Registry {
-	return r.agentsReg
+	return r.agents.get()
 }
 
 // AgentsDir returns the filesystem directory where user-authored
@@ -514,23 +509,16 @@ func (r *Runner) AgentsDir() string {
 	return r.agentsDir
 }
 
-// ReloadAgents re-reads the user-authored agents directory and
-// replaces the in-memory registry. Called by the /api/agents
-// POST/DELETE handlers after they write to disk so subsequent task
-// launches see the new role without a server restart.
+// ReloadAgents reads the user's agents folder again. When a file in it cannot
+// be read, the catalog loaded before stays and the error names the file.
 func (r *Runner) ReloadAgents() error {
-	reg, err := agents.NewMergedRegistry(r.agentsDir)
-	if err != nil {
-		return err
-	}
-	r.agentsReg = reg
-	return nil
+	return r.agents.reload()
 }
 
 // FlowsRegistry returns the merged built-in + user-authored flow
 // registry the dispatcher reads at Run time.
 func (r *Runner) FlowsRegistry() *flow.Registry {
-	return r.flows
+	return r.flows.get()
 }
 
 // FlowsDir returns the filesystem directory where user-authored
@@ -539,17 +527,10 @@ func (r *Runner) FlowsDir() string {
 	return r.flowsDir
 }
 
-// ReloadFlows re-reads the user-authored flows directory and
-// replaces the in-memory registry. Also reinitialises the flow
-// engine so it holds no stale reference to the prior registry.
+// ReloadFlows reads the user's flows folder again, with the same promise as
+// ReloadAgents.
 func (r *Runner) ReloadFlows() error {
-	reg, err := flow.NewMergedRegistry(r.flowsDir)
-	if err != nil {
-		return err
-	}
-	r.flows = reg
-	r.flowEngine = flow.NewEngine(r)
-	return nil
+	return r.flows.reload()
 }
 
 // WorkspaceManager returns the runner's workspace manager.

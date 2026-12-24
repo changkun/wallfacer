@@ -19,7 +19,7 @@ import (
 // longer exists, and everything else defaults to "implement".
 func TestRunner_FlowRegistryResolvesTasks(t *testing.T) {
 	_, _, _ = newAgentTestRunner(t) // ensure package init works
-	r := &Runner{flows: flow.NewBuiltinRegistry()}
+	r := &Runner{flows: catalogOf(flow.NewBuiltinRegistry())}
 
 	cases := []struct {
 		name string
@@ -34,12 +34,19 @@ func TestRunner_FlowRegistryResolvesTasks(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got := r.flows.ResolveForTask(c.task)
+			got := r.flows.get().ResolveForTask(c.task)
 			if got != c.want {
 				t.Errorf("ResolveForTask = %q, want %q", got, c.want)
 			}
 		})
 	}
+}
+
+// catalogOf holds a registry a test assembled; it has no folder to reload.
+func catalogOf[T any](reg *T) *catalog[T] {
+	c := &catalog[T]{}
+	c.current.Store(reg)
+	return c
 }
 
 // TestRunner_RunAgentAdapterResolvesSlug verifies the flow.AgentLauncher
@@ -54,7 +61,7 @@ func TestRunner_RunAgentAdapterResolvesSlug(t *testing.T) {
 	// role under its own slug. The built-in registry is agents-only,
 	// so we install the test role alongside it by swapping out to a
 	// registry that knows "t-adapter".
-	r.agentsReg = agents.NewRegistry(role)
+	r.agents = catalogOf(agents.NewRegistry(role))
 
 	backend.responses = []ContainerResponse{{Stdout: []byte(happyHeadlessStdout)}}
 
@@ -82,17 +89,16 @@ func TestRunner_RunAgentAdapterResolvesSlug(t *testing.T) {
 func TestRun_CustomFlowExecutesViaEngine(t *testing.T) {
 	r, backend, s := newAgentTestRunner(t)
 	role := makeTestRole(t, "t-engine-step", mountNone)
-	r.agentsReg = agents.NewRegistry(role)
+	r.agents = catalogOf(agents.NewRegistry(role))
 
 	// Register a custom "test-engine-only" flow that the task will
 	// reference via FlowID. The registry cloneFlow guarantees the
 	// engine won't see any later mutation.
-	r.flows = flow.NewRegistry(flow.Flow{
+	r.flows = catalogOf(flow.NewRegistry(flow.Flow{
 		Slug:  "test-engine-only",
 		Name:  "Test Engine Only",
 		Steps: []flow.Step{{AgentSlug: "t-engine-step"}},
-	})
-	r.flowEngine = flow.NewEngine(r)
+	}))
 
 	backend.responses = []ContainerResponse{{Stdout: []byte(happyHeadlessStdout)}}
 

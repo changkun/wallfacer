@@ -20,10 +20,7 @@ import (
 // The returned value is the binding's ParseResult output; for
 // single-turn text roles this is the assistant's final text.
 func (r *Runner) RunAgent(ctx context.Context, slug string, task *store.Task, prompt string) (any, error) {
-	if r.agentsReg == nil {
-		return nil, fmt.Errorf("runner: agents registry not initialized")
-	}
-	role, ok := r.agentsReg.Get(slug)
+	role, ok := r.agents.get().Get(slug)
 	if !ok {
 		return nil, fmt.Errorf("runner: unknown agent slug %q", slug)
 	}

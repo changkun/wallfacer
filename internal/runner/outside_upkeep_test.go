@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -252,4 +253,43 @@ func TestEdge_ReloadOfUserFiles(t *testing.T) {
 	if !known() {
 		t.Error("the failed reload dropped what was loaded")
 	}
+}
+
+// TestEdge_ReloadWhileRead checks that roles and flows can be read, and a flow
+// can run, while the folder watcher and the API replace them.
+func TestEdge_ReloadWhileRead(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, nil, nil)
+	done := make(chan struct{})
+	var readers sync.WaitGroup
+	for range 4 {
+		readers.Go(func() {
+			for {
+				select {
+				case <-done:
+					return
+				default:
+				}
+				if _, ok := b.AgentsRegistry().Get("title"); !ok {
+					t.Error("a built-in role is missing")
+					return
+				}
+				if _, ok := b.FlowsRegistry().Get("implement"); !ok {
+					t.Error("a built-in flow is missing")
+					return
+				}
+				if _, err := b.RunAgent(context.Background(), "no-such-role", nil, ""); err == nil {
+					t.Error("an unknown role ran")
+					return
+				}
+			}
+		})
+	}
+	for range 50 {
+		if err := errors.Join(b.ReloadAgents(), b.ReloadFlows()); err != nil {
+			t.Error(err)
+		}
+	}
+	close(done)
+	readers.Wait()
 }
