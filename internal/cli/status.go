@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/pkg/otel"
 	"latere.ai/x/pkg/sanitize"
 
+	"latere.ai/x/wallfacer/internal/pkg/ansi"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -37,21 +38,15 @@ type taskSummary struct {
 	Tags   []string  `json:"tags"`
 }
 
-// ANSI escape sequences for terminal formatting.
-const (
-	ansiReset = "\033[0m"
-	ansiBold  = "\033[1m"
-)
-
-// statusColors maps status names to ANSI foreground color codes.
+// statusColors maps a status to its colour on the board.
 var statusColors = map[string]string{
-	"backlog":     "\033[37m", // white
-	"in_progress": "\033[34m", // blue
-	"waiting":     "\033[33m", // yellow
-	"committing":  "\033[36m", // cyan
-	"done":        "\033[32m", // green
-	"failed":      "\033[31m", // red
-	"cancelled":   "\033[90m", // dark gray
+	"backlog":     ansi.White,
+	"in_progress": ansi.Blue,
+	"waiting":     ansi.Yellow,
+	"committing":  ansi.Cyan,
+	"done":        ansi.Green,
+	"failed":      ansi.Red,
+	"cancelled":   ansi.Gray,
 }
 
 // statusOrder controls the top-to-bottom display order of sections.
@@ -143,7 +138,7 @@ func fetchTasks(ctx context.Context, addr, key string) ([]taskSummary, error) {
 // printBoard renders the formatted board to stdout.
 func printBoard(addr string, tasks []taskSummary) {
 	fmt.Printf("%sWallfacer%s  %s   %s\n\n",
-		ansiBold, ansiReset,
+		ansi.Bold, ansi.Reset,
 		addr,
 		time.Now().Format("2006-01-02 15:04:05"),
 	)
@@ -156,7 +151,7 @@ func printBoard(addr string, tasks []taskSummary) {
 			continue
 		}
 		color := statusColors[status]
-		fmt.Printf("%s%s%s%s (%d)\n", ansiBold, color, statusLabel(status), ansiReset, len(group))
+		fmt.Printf("%s%s%s%s (%d)\n", ansi.Bold, color, statusLabel(status), ansi.Reset, len(group))
 
 		for _, t := range group {
 			display := t.Title

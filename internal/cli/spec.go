@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 
+	"latere.ai/x/wallfacer/internal/pkg/ansi"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/spec"
 )
@@ -237,9 +238,9 @@ func countSeverities(results []spec.Result) (errors, warnings int) {
 func printValidateReport(tree *spec.Tree, results []spec.Result, errCount, warnCount int, fullScope bool) {
 	if len(results) == 0 {
 		if fullScope {
-			fmt.Printf("%s✓%s %d specs, no issues\n", ansiGreen(), ansiReset, len(tree.All))
+			fmt.Printf("%s✓%s %d specs, no issues\n", ansi.Green, ansi.Reset, len(tree.All))
 		} else {
-			fmt.Printf("%s✓%s no issues\n", ansiGreen(), ansiReset)
+			fmt.Printf("%s✓%s no issues\n", ansi.Green, ansi.Reset)
 		}
 		return
 	}
@@ -265,13 +266,13 @@ func printValidateReport(tree *spec.Tree, results []spec.Result, errCount, warnC
 		if label == "" {
 			label = "(tree)"
 		}
-		fmt.Printf("%s%s%s\n", ansiBold, label, ansiReset)
+		fmt.Printf("%s%s%s\n", ansi.Bold, label, ansi.Reset)
 		for _, r := range rs {
-			tag := ansiRed() + "error  "
+			tag := ansi.Red + "error  "
 			if r.Severity == spec.SeverityWarning {
-				tag = ansiYellow() + "warning"
+				tag = ansi.Yellow + "warning"
 			}
-			fmt.Printf("  %s%s  %-22s  %s\n", tag, ansiReset, r.Rule, r.Message)
+			fmt.Printf("  %s%s  %-22s  %s\n", tag, ansi.Reset, r.Rule, r.Message)
 		}
 	}
 
@@ -282,12 +283,6 @@ func printValidateReport(tree *spec.Tree, results []spec.Result, errCount, warnC
 	}
 	fmt.Println()
 }
-
-// ANSI helpers kept as functions (not constants) so tests can swap them
-// out or strip them without mutating package-level constants.
-func ansiGreen() string  { return "\033[32m" }
-func ansiRed() string    { return "\033[31m" }
-func ansiYellow() string { return "\033[33m" }
 
 // runSpecNew implements `wallfacer spec new <path> [flags]`. Thin argv
 // parser around [spec.Scaffold] — all validation and file I/O live in
@@ -333,7 +328,7 @@ func runSpecNew(args []string) {
 		}
 		os.Exit(2)
 	}
-	fmt.Printf("%s✓%s created %s\n", ansiGreen(), ansiReset, out)
+	fmt.Printf("%s✓%s created %s\n", ansi.Green, ansi.Reset, out)
 }
 
 // statusesForHelp / effortsForHelp project spec.ValidStatuses /
