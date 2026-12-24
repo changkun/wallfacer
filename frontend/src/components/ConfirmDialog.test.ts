@@ -68,4 +68,34 @@ describe('ConfirmDialog', () => {
     buttons()[1].click();
     await expect(p).resolves.toBe('fresh');
   });
+
+  // Enter belongs to the control that has the focus: on Cancel it cancels.
+  it('does not accept when Enter is pressed on Cancel', async () => {
+    const dialog = useDialogStore();
+    const p = dialog.confirm({ message: 'Delete it?', danger: true });
+    await nextTick();
+    const [cancel] = buttons();
+    cancel.focus();
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    cancel.dispatchEvent(enter);
+    await nextTick();
+    expect(dialog.active).not.toBeNull();
+    expect(enter.defaultPrevented).toBe(false);
+    cancel.click();
+    await expect(p).resolves.toBe(false);
+  });
+
+  it('starts on the forward button when nothing is destroyed', async () => {
+    void useDialogStore().confirm({ message: 'Proceed?' });
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(buttons()[1]);
+  });
+
+  it('accepts a prompt with Enter in its field', async () => {
+    const p = useDialogStore().prompt({ message: 'Name', initial: 'a' });
+    await nextTick();
+    document.querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await expect(p).resolves.toBe('a');
+  });
 });

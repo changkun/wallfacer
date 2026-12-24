@@ -4,17 +4,25 @@ import { useDialogStore } from '../stores/dialog';
 import { useFocusTrap } from '../composables/useFocusTrap';
 const dialog = useDialogStore();
 const promptInput = ref<HTMLInputElement | null>(null);
+const confirmButton = ref<HTMLButtonElement | null>(null);
 const promptText = ref('');
 const cardRef = ref<HTMLElement | null>(null);
 useFocusTrap(cardRef, computed(() => !!dialog.active));
 
+// The focus starts where Enter does no harm: in the field, on the forward
+// button, or on Cancel (the first control) when the action destroys something.
 watch(() => dialog.active, async (a) => {
-  if (a?.prompt) {
+  if (!a) return;
+  if (a.prompt) {
     promptText.value = a.prompt.initial ?? '';
     dialog.setPromptValue(promptText.value);
-    await nextTick();
+  }
+  await nextTick();
+  if (a.prompt) {
     promptInput.value?.focus();
     promptInput.value?.select();
+  } else if (!a.danger) {
+    confirmButton.value?.focus();
   }
 }, { immediate: true });
 
@@ -26,7 +34,6 @@ function onPromptInput(e: Event) {
 function onKeydown(e: KeyboardEvent) {
   if (!dialog.active) return;
   if (e.key === 'Escape') { e.preventDefault(); dialog.dismiss(); }
-  if (e.key === 'Enter') { e.preventDefault(); dialog.accept(); }
 }
 </script>
 
@@ -80,6 +87,7 @@ function onKeydown(e: KeyboardEvent) {
               :value="promptText"
               :placeholder="dialog.active.prompt.placeholder || ''"
               @input="onPromptInput"
+              @keydown.enter.prevent="dialog.accept()"
             />
           </div>
         </div>
@@ -91,6 +99,7 @@ function onKeydown(e: KeyboardEvent) {
             @click="dialog.dismiss()"
           >{{ dialog.active.cancelLabel }}</button>
           <button
+            ref="confirmButton"
             type="button"
             class="btn confirm-btn"
             :class="dialog.active.danger ? 'ghost danger confirm-btn--danger' : 'confirm-btn--primary'"

@@ -51,6 +51,10 @@ committed: the commit log already holds that.
 
 ### Fixed
 
+- Enter in a question such as "Delete this workspace?" presses the button that
+  has the focus. It confirmed the question even while "Cancel" had it, and so
+  deleted what the reader meant to keep.
+
 - A spec is marked complete when its task is done in every workspace. It
   happened only in the workspace Wallfacer started on, and only while that
   workspace was the one shown; started without a workspace, no spec was ever
