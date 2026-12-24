@@ -13,7 +13,6 @@ import (
 
 	"latere.ai/x/pkg/relpath"
 
-	"latere.ai/x/wallfacer/internal/pkg/sse"
 	"latere.ai/x/wallfacer/internal/workspace"
 
 	"latere.ai/x/pkg/cmdexec"
@@ -281,8 +280,8 @@ func (h *Handler) StreamSpecComments(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "stream unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	stream := sse.NewWriter(w)
-	if stream == nil {
+	stream, ok := openStream(w, r)
+	if !ok {
 		return
 	}
 

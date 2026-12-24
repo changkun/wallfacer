@@ -1,0 +1,61 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler
+
+import (
+	"fmt"
+	"net/http"
+
+	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/pkg/sse"
+)
+
+// Failures of the parts every request has: its address, its connection and
+// the workspace it works in.
+var (
+	failInvalidID = newFailure(http.StatusBadRequest, "invalid_id",
+		"The address does not name a task or routine. Reload the page and try again.")
+	failNoStreaming = newFailure(http.StatusInternalServerError, "streaming_unsupported",
+		"Live updates do not work over this connection. Reload the page to see changes.")
+	failWorkspaceHidden = newFailure(http.StatusForbidden, "workspace_hidden",
+		"The open workspace belongs to another account or organization. Open one of your own first.")
+)
+
+// PathID reads the id in the address of a request. It answers the request
+// when it returns false.
+func PathID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		fail(w, r, failInvalidID, fmt.Errorf("id %q: %w", r.PathValue("id"), err))
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+// openStream starts a stream of events. It answers the request when it
+// returns false.
+func openStream(w http.ResponseWriter, r *http.Request) (*sse.Writer, bool) {
+	stream, err := sse.New(w)
+	if err != nil {
+		fail(w, r, failNoStreaming, err)
+		return nil, false
+	}
+	return stream, true
+}
+
+// openTextStream starts an answer in plain text that is sent piece by piece.
+// It answers the request when it returns false.
+func openTextStream(w http.ResponseWriter, r *http.Request) (http.Flusher, bool) {
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		fail(w, r, failNoStreaming, sse.ErrNoFlush)
+		return nil, false
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	return flusher, true
+}

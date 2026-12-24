@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -412,33 +413,14 @@ func TestStreamLogs_InProgressNoContainerExitsOnContextCancel(t *testing.T) {
 	}
 }
 
-// TestStreamLogs_InProgress_NoFlusher verifies that StreamLogs returns 500 when
-// the ResponseWriter does not implement http.Flusher and the task is in-progress
-// with a live container name. Uses nonFlushingWriter which deliberately omits
-// the http.Flusher interface.
+// TestStreamLogs_InProgress_NoFlusher refuses the live output of a running task
+// over a connection that cannot send it piece by piece.
 func TestStreamLogs_InProgress_NoFlusher(t *testing.T) {
-	mock := &runner.MockRunner{
-		Cmd:             "echo",
-		ContainerNameFn: func(_ uuid.UUID) string { return "test-container" },
-	}
-	h, s := newTestHandlerWithMockRunner(t, mock)
-
-	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "no-flusher test", Timeout: 15})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/logs", nil)
-	// nonFlushingWriter deliberately does not implement http.Flusher.
+	task := newRunningTask(t, harness.Claude, "")
 	w := newNonFlushingWriter()
-	h.StreamLogs(w, req, task.ID)
-
-	if w.code != http.StatusInternalServerError {
-		t.Errorf("expected 500 (no flusher), got %d", w.code)
+	task.logs(w, httptest.NewRequest(http.MethodGet, "/api/tasks/x/logs", nil))
+	if w.code != http.StatusInternalServerError || !strings.Contains(w.Body(), `"code":"streaming_unsupported"`) {
+		t.Errorf("answer = %d %q, want 500 streaming_unsupported", w.code, w.Body())
 	}
 }
 

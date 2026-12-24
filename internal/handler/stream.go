@@ -21,7 +21,6 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
-	"latere.ai/x/wallfacer/internal/pkg/sse"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -47,8 +46,8 @@ func (h *Handler) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	lastEventID := cmp.Or(query.Get("last_event_id"), r.Header.Get("Last-Event-ID"))
 
-	stream := sse.NewWriter(w)
-	if stream == nil {
+	stream, ok := openStream(w, r)
+	if !ok {
 		return
 	}
 	stream.Flush() // without an open workspace the first event may be long in coming
@@ -144,17 +143,13 @@ func (h *Handler) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		return
 	}
 
-	flusher, ok := w.(http.Flusher)
-	if !ok {
-		http.Error(w, "streaming not supported", http.StatusInternalServerError)
-		return
-	}
-
 	// Prefer the in-process live log reader for the running turn; otherwise
 	// serve the saved turn outputs from disk. (Host processes stream through
 	// the live reader; there is no container log to shell out to.)
 	if lr := h.runner.TaskLogReader(id); lr != nil {
-		h.streamLiveLog(w, r, flusher, id, lr)
+		if flusher, ok := openTextStream(w, r); ok {
+			h.streamLiveLog(w, r, flusher, id, lr)
+		}
 		return
 	}
 	h.serveStoredLogs(w, r, id)
@@ -164,12 +159,6 @@ func (h *Handler) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUI
 // currently running turn. It first sends any stored turn outputs (completed
 // turns from earlier in the execution), then streams the live turn data.
 func (h *Handler) streamLiveLog(w http.ResponseWriter, r *http.Request, flusher http.Flusher, id uuid.UUID, lr *livelog.Reader) {
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(http.StatusOK)
-
 	// Send previously completed turns from disk so the client has the
 	// full history (not just the current turn).
 	h.writeStoredTurns(w, id)

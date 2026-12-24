@@ -841,8 +841,8 @@ func TestAgentTurn_StreamWithoutATurn(t *testing.T) {
 	defer beginTurn(t, f.session, "").End()
 	w := newNonFlushingWriter()
 	f.h.StreamAgentMessages(w, httptest.NewRequest(http.MethodGet, "/api/agent/messages/stream", nil))
-	if w.code != http.StatusInternalServerError || !strings.Contains(w.Body(), "streaming not supported") {
-		t.Errorf("response = %d %q, want 500 streaming not supported", w.code, w.Body())
+	if w.code != http.StatusInternalServerError || !strings.Contains(w.Body(), "streaming_unsupported") {
+		t.Errorf("response = %d %q, want 500 streaming_unsupported", w.code, w.Body())
 	}
 }
 

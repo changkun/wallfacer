@@ -26,7 +26,6 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/pkg/sse"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -144,8 +143,8 @@ func (h *Handler) GetSpecTree(w http.ResponseWriter, r *http.Request) {
 // this path since the poller serializes the full TreeResponse and
 // compares the JSON — any field-level change drives a new event.
 func (h *Handler) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
-	stream := sse.NewWriter(w)
-	if stream == nil {
+	stream, ok := openStream(w, r)
+	if !ok {
 		return
 	}
 

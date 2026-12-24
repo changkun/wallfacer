@@ -26,7 +26,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/pkg/sse"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -169,8 +168,8 @@ func (h *Handler) ExplorerTree(w http.ResponseWriter, r *http.Request) {
 // event (data: {"paths": [...]}) whenever a content fingerprint changes, so the
 // client can re-fetch the affected nodes.
 func (h *Handler) ExplorerStream(w http.ResponseWriter, r *http.Request) {
-	stream := sse.NewWriter(w)
-	if stream == nil {
+	stream, ok := openStream(w, r)
+	if !ok {
 		return
 	}
 
@@ -458,8 +457,8 @@ func (h *Handler) ExplorerFileStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	stream := sse.NewWriter(w)
-	if stream == nil {
+	stream, ok := openStream(w, r)
+	if !ok {
 		return
 	}
 
