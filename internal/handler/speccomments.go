@@ -189,6 +189,9 @@ type submitSpecCommentReq struct {
 	EndLine   int    `json:"end_line,omitzero"`
 }
 
+var failSpecNotFound = newFailure(http.StatusNotFound, "spec_not_found",
+	"This spec does not exist or was moved.")
+
 // SubmitSpecComment forwards a browser-initiated op (create/reply/resolve/
 // reopen/outdated) up the coordination connection. The coordinator is authoritative: it
 // mints ids, stamps the principal, and echoes the result back down, which the
@@ -209,7 +212,11 @@ func (h *Handler) SubmitSpecComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	repo, root, ok := h.resolveSpecRepo(r, req.Spec)
-	if !ok || repo == "" {
+	if !ok {
+		fail(w, r, failSpecNotFound, nil)
+		return
+	}
+	if repo == "" {
 		// Spec-comment threads are keyed by git remote (the cross-machine join
 		// key), so the spec's workspace folder must have one. Say so plainly:
 		// this is the honest boundary for a local-only checkout, not a transient
