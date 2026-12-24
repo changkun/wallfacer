@@ -2,11 +2,11 @@
 
 **Full autonomy when you trust it. Full control when you don't.**
 
-[![Test](https://github.com/changkun/wallfacer/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/changkun/wallfacer/actions/workflows/test.yml)
+[![CI](https://github.com/changkun/wallfacer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/changkun/wallfacer/actions/workflows/ci.yml)
+[![Frontend](https://github.com/changkun/wallfacer/actions/workflows/frontend.yml/badge.svg?branch=main)](https://github.com/changkun/wallfacer/actions/workflows/frontend.yml)
 [![Go](https://img.shields.io/badge/Go-1.27+-00ADD8?logo=go&logoColor=white)](https://go.dev/)
 [![Release](https://img.shields.io/github/v/release/changkun/wallfacer?display_name=tag&logo=github)](https://github.com/changkun/wallfacer/releases)
 [![License](https://img.shields.io/github/license/changkun/wallfacer)](./LICENSE)
-[![Coverage](https://codecov.io/gh/changkun/wallfacer/branch/main/graph/badge.svg)](https://app.codecov.io/gh/changkun/wallfacer)
 [![Stars](https://img.shields.io/github/stars/changkun/wallfacer?style=social)](https://github.com/changkun/wallfacer/stargazers)
 [![Last Commit](https://img.shields.io/github/last-commit/changkun/wallfacer)](https://github.com/changkun/wallfacer/commits/main)
 
