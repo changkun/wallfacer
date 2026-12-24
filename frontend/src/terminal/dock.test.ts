@@ -12,7 +12,6 @@ vi.stubGlobal('localStorage', {
 });
 
 import { useDockStore } from './dock';
-import { useUiStore } from '../stores/ui';
 import { getStored } from '../lib/storage';
 import { deserialize } from './layout';
 import { DOCK_LAYOUT_KEY } from './types';
@@ -67,14 +66,4 @@ describe('dock store', () => {
     expect(d.maximized).toBeNull();
   });
 
-  it('the ui store reflects terminal open state through delegation', () => {
-    const d = useDockStore();
-    const ui = useUiStore();
-    expect(ui.showTerminal).toBe(false);
-    ui.toggleTerminal();
-    expect(d.isOpen('terminal')).toBe(true);
-    expect(ui.showTerminal).toBe(true);
-    ui.closeTerminal();
-    expect(ui.showTerminal).toBe(false);
-  });
 });

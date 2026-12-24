@@ -41,8 +41,7 @@ function loadLayout(): DockLayout {
 // Owns the dockable panel layout (terminal, explorer, future panels). The layout
 // tree and all mutations live in lib/dock; this store adds Vue reactivity,
 // localStorage persistence, last-region memory, and viewport-aware resize
-// clamping. It is the source of truth for whether the terminal is open; the ui
-// store delegates to it.
+// clamping.
 export const useDockStore = defineStore('dock', () => {
   const layout = ref<DockLayout>(loadLayout());
 
@@ -112,7 +111,6 @@ export const useDockStore = defineStore('dock', () => {
     layout.value = restorePanel(layout.value);
   }
 
-  // Terminal conveniences (the ui store delegates these for back-compat).
   const terminalOpen = computed(() => isOpen('terminal'));
   function openTerminal() { openPanel('terminal'); }
   function closeTerminal() { closePanel('terminal'); }
