@@ -341,6 +341,22 @@ func TestAgentTurn_CreateCommandScaffoldsTheSpec(t *testing.T) {
 	}
 }
 
+// TestAgentTurn_CommandAfterASpace sends commands with a space before them. The
+// agent is told once which spec is in focus.
+func TestAgentTurn_CommandAfterASpace(t *testing.T) {
+	f := newTurnFixture(t, []string{t.TempDir()},
+		scriptedTurn{stdout: agentReply("s1", "ok")},
+		scriptedTurn{stdout: agentReply("s1", "ok")})
+	f.sendAccepted(t, map[string]any{"message": " /create Dark mode"})
+	f.sendAccepted(t, map[string]any{"message": " /validate", "focused_spec": "specs/local/dark-mode.md"})
+	for i, want := range []int{1, 0} {
+		prompt, _ := flagValue(f.agent.commands()[i], "-p")
+		if got := strings.Count(prompt, "[Focused spec: "); got != want {
+			t.Errorf("prompt %d names the focused spec %d times in front, want %d:\n%s", i+1, got, want, prompt)
+		}
+	}
+}
+
 // TestAgentTurn_DirectivesInTheReply has the agent ask for two specs. The valid
 // one is created; the other is reported in the thread as a system message.
 func TestAgentTurn_DirectivesInTheReply(t *testing.T) {

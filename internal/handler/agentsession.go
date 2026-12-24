@@ -420,7 +420,8 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if req.FocusedSpec != "" && !strings.HasPrefix(req.Message, "/") {
+	// A command names the focused spec in its own words.
+	if req.FocusedSpec != "" && !strings.HasPrefix(strings.TrimSpace(req.Message), "/") {
 		prompt = "[Focused spec: " + req.FocusedSpec + "]\n\n" + prompt
 	}
 
