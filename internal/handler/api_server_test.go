@@ -7,6 +7,8 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"io/fs"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -14,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -418,21 +421,92 @@ func gitCommand(dir string, args ...string) *exec.Cmd {
 	return exec.Command("git", append([]string{"-C", dir}, args...)...)
 }
 
+// firstRepo holds the files of the repository newRepo hands out. They are made
+// once, because the many calls of git would take most of the tests' time.
+var firstRepo struct {
+	once  sync.Once
+	files map[string][]byte
+}
+
 // newRepo creates a git repository with one commit of file.txt on main.
 func newRepo(t *testing.T) string {
 	t.Helper()
+	firstRepo.once.Do(func() {
+		dir := t.TempDir()
+		git(t, dir, "init", "-q", "-b", "main")
+		setIdentity(t, dir)
+		commitFile(t, dir, "file.txt", "initial\n")
+		files := map[string][]byte{}
+		must(t, filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			name, err := filepath.Rel(dir, path)
+			if err != nil {
+				return err
+			}
+			if entry.IsDir() {
+				files[name] = nil
+				return nil
+			}
+			files[name], err = os.ReadFile(path)
+			return err
+		}))
+		firstRepo.files = files
+	})
 	dir := t.TempDir()
-	git(t, dir, "init", "-q", "-b", "main")
-	setIdentity(t, dir)
-	commitFile(t, dir, "file.txt", "initial\n")
+	writeFirstRepo(t, dir)
 	return dir
 }
 
+func writeFirstRepo(t *testing.T, dir string) {
+	t.Helper()
+	if firstRepo.files == nil {
+		t.Fatal("the repository could not be made")
+	}
+	for _, name := range slices.Sorted(maps.Keys(firstRepo.files)) { // a folder comes before its files
+		path := filepath.Join(dir, name)
+		if content := firstRepo.files[name]; content != nil {
+			must(t, os.WriteFile(path, content, 0o600))
+		} else {
+			must(t, os.MkdirAll(path, 0o700))
+		}
+	}
+}
+
+// newClone creates a repository whose main branch follows the one of the
+// origin next to it.
+func newClone(t *testing.T) (repo, origin string) {
+	t.Helper()
+	repo = newRepo(t)
+	bare := t.TempDir()
+	writeFirstRepo(t, bare)
+	origin = filepath.Join(bare, ".git")
+	addConfig(t, origin, "[core]\n\tbare = true\n")
+
+	gitDir := filepath.Join(repo, ".git")
+	addConfig(t, gitDir, "[remote \"origin\"]\n\turl = \""+filepath.ToSlash(origin)+"\"\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"+
+		"[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/main\n")
+	head, err := os.ReadFile(filepath.Join(gitDir, "refs", "heads", "main"))
+	must(t, err)
+	remotes := filepath.Join(gitDir, "refs", "remotes", "origin")
+	must(t, os.MkdirAll(remotes, 0o700))
+	must(t, os.WriteFile(filepath.Join(remotes, "main"), head, 0o600))
+	return repo, origin
+}
+
+// setIdentity names the author of the commits made in dir.
 func setIdentity(t *testing.T, dir string) {
 	t.Helper()
-	git(t, dir, "config", "user.email", "test@example.com")
-	git(t, dir, "config", "user.name", "Test")
-	git(t, dir, "config", "core.autocrlf", "false")
+	addConfig(t, filepath.Join(dir, ".git"), "[user]\n\temail = test@example.com\n\tname = Test\n[core]\n\tautocrlf = false\n")
+}
+
+func addConfig(t *testing.T, gitDir, lines string) {
+	t.Helper()
+	f, err := os.OpenFile(filepath.Join(gitDir, "config"), os.O_APPEND|os.O_WRONLY, 0)
+	must(t, err)
+	_, err = f.WriteString(lines)
+	must(t, errors.Join(err, f.Close()))
 }
 
 // commitFile writes a file and commits it.

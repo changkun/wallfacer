@@ -41,7 +41,6 @@ func TestGitRequest_CatchUpKeepsLocalCommits(t *testing.T) {
 	for _, path := range []string{"sync", "rebase-on-main"} {
 		t.Run(path, func(t *testing.T) {
 			repo, origin := newClone(t)
-			git(t, repo, "branch", "-q", "--set-upstream-to=origin/main")
 			pushFrom(t, origin, "remote.txt", "remote\n")
 			commitFile(t, repo, "local.txt", "local\n")
 
@@ -57,7 +56,6 @@ func TestGitRequest_CatchUpKeepsLocalCommits(t *testing.T) {
 // A conflict is reported and the workspace is left as it was.
 func TestGitRequest_ConflictLeavesTheWorkspaceAsItWas(t *testing.T) {
 	repo, origin := newClone(t)
-	git(t, repo, "branch", "-q", "--set-upstream-to=origin/main")
 	pushFrom(t, origin, "file.txt", "remote\n")
 	commitFile(t, repo, "file.txt", "local\n")
 	head := git(t, repo, "rev-parse", "HEAD")
@@ -84,7 +82,6 @@ func pushFrom(t *testing.T, origin, name, content string) {
 
 func TestGitRequest_GitFailuresAreShown(t *testing.T) {
 	repo, origin := newClone(t)
-	git(t, repo, "branch", "-q", "--set-upstream-to=origin/main")
 	must(t, os.RemoveAll(origin))
 	a := newAPI(t, repo)
 	wantReply(t, a.do(http.MethodPost, "/api/git/sync", workspaceBody(t, repo)), http.StatusInternalServerError, "fetch failed: ")

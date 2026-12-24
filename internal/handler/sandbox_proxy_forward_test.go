@@ -113,14 +113,13 @@ func TestSandboxProxy_ReplacesTheCredential(t *testing.T) {
 			}
 		})
 	}
-}
 
-func TestSandboxProxy_ProviderOutOfReach(t *testing.T) {
-	token, p := sandboxCaller(t)
-	p.Client = &http.Client{Transport: &upstream{err: errors.New("no route")}}
-	req := httptest.NewRequest(http.MethodPost, "/internal/sandbox-proxy/llm/openai/v1/responses", strings.NewReader(`{}`))
-	req.Header.Set("Authorization", "Bearer "+token)
-	rec := httptest.NewRecorder()
-	p.LLMOpenAI(rec, req)
-	wantReply(t, rec, http.StatusBadGateway, "no route")
+	t.Run("provider out of reach", func(t *testing.T) {
+		p.Client = &http.Client{Transport: &upstream{err: errors.New("no route")}}
+		req := httptest.NewRequest(http.MethodPost, cases[1].path, strings.NewReader(`{}`))
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		p.LLMOpenAI(rec, req)
+		wantReply(t, rec, http.StatusBadGateway, "no route")
+	})
 }

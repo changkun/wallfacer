@@ -49,17 +49,6 @@ func (a *api) pausedFor(t *testing.T, watcher string) (string, bool) {
 	return "", false
 }
 
-// newClone creates a repository with an origin next to it.
-func newClone(t *testing.T) (repo, origin string) {
-	t.Helper()
-	repo = newRepo(t)
-	origin = filepath.Join(t.TempDir(), "origin.git")
-	git(t, repo, "clone", "-q", "--bare", repo, origin)
-	git(t, repo, "remote", "add", "origin", origin)
-	git(t, repo, "fetch", "-q", "origin")
-	return repo, origin
-}
-
 func (a *api) status(t *testing.T, id uuid.UUID) store.TaskStatus {
 	t.Helper()
 	return a.task(t, id).Status
