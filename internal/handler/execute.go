@@ -9,16 +9,13 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/cmdexec"
 	"latere.ai/x/pkg/gitutil"
 	"latere.ai/x/pkg/httpjson"
 
-	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/prompts"
 	runnerpkg "latere.ai/x/wallfacer/internal/runner"
@@ -725,9 +722,12 @@ func (h *Handler) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		implResult = *task.Result
 	}
 
-	// Generate a git diff from each worktree so the test agent can focus
-	// directly on the changed files instead of exploring from scratch.
-	diff := generateWorktreeDiff(task.WorktreePaths)
+	// The diff lets the test agent go straight to the changed files.
+	diff, err := taskDiffForAgent(r.Context(), task)
+	if err != nil {
+		fail(w, r, failTaskDiff, err)
+		return
+	}
 
 	// Resolve criteria: an explicit per-run override wins; otherwise fall back
 	// to the criteria persisted on the task (the unattended path's source).
@@ -825,40 +825,6 @@ func buildTestPrompt(originalPrompt, criteria, implResult, diff string) string {
 		ImplResult:     strings.TrimSpace(implResult),
 		Diff:           strings.TrimSpace(diff),
 	})
-}
-
-// generateWorktreeDiff produces a unified git diff for each worktree showing
-// all changes on the task branch relative to the default branch. Returns an
-// empty string if no worktrees are provided or no diffs are found.
-func generateWorktreeDiff(worktreePaths map[string]string) string {
-	if len(worktreePaths) == 0 {
-		return ""
-	}
-	var parts []string
-	for repoPath, worktreePath := range worktreePaths {
-		if !gitutil.IsGitRepo(repoPath) {
-			continue
-		}
-		defBranch, err := gitutil.DefaultBranch(repoPath)
-		if err != nil {
-			continue
-		}
-		out, err := cmdexec.Git(worktreePath, "diff", defBranch+"..HEAD",
-			"--", ".", ":!"+prompts.ClaudeInstructionsFilename, ":!"+prompts.CodexInstructionsFilename).Output()
-		if err != nil || len(out) == 0 {
-			continue
-		}
-		diff := out
-		if len(worktreePaths) > 1 {
-			diff = "# " + filepath.Base(repoPath) + "\n" + diff
-		}
-		parts = append(parts, diff)
-	}
-	combined := strings.Join(parts, "\n")
-	if len(combined) > constants.MaxDiffBytes {
-		combined = strings.ToValidUTF8(combined[:constants.MaxDiffBytes], "") + "\n... (diff truncated)"
-	}
-	return combined
 }
 
 var failTaskGitUnfinished = newFailure(http.StatusConflict, "task_git_operation_in_progress",

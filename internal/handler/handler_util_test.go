@@ -224,4 +224,3 @@ func TestBrowseWorkspaces_EmptyDirReturnsEmptyEntries(t *testing.T) {
 		t.Errorf("expected path=%q in response, got %q", dir, resp["path"])
 	}
 }
-

@@ -756,7 +756,11 @@ func (h *Handler) tryAutoTest(ctx context.Context) {
 					if t.Result != nil {
 						implResult = *t.Result
 					}
-					diff := generateWorktreeDiff(t.WorktreePaths)
+					diff, err := taskDiffForAgent(ctx, t)
+					if err != nil {
+						logger.Handler.Warn("auto-test: read the changes", "task", t.ID, "error", err)
+						continue
+					}
 					testPrompt := buildTestPrompt(t.Prompt, t.Criteria, implResult, diff)
 					candidates = append(candidates, autoTestCandidate{task: *t, store: s, testPrompt: testPrompt})
 				}
@@ -1281,7 +1285,7 @@ func reviewUsageNonZero(u store.TaskUsage) bool {
 // reviewStateDir returns the .review state directory for a run. It lives beside the
 // worktree in the shared per-task dir (<worktreesDir>/<taskID>/.review), not
 // inside it, so debate scratch is never staged by `git add -A`, never appears
-// in generateWorktreeDiff, and is cleaned up with the task's worktree dir.
+// in the diff of the task, and is cleaned up with the task's worktree dir.
 func reviewStateDir(worktreePath string) string {
 	if worktreePath == "" {
 		return ""
@@ -1303,7 +1307,7 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 	}
 
 	cwd := primaryWorktree(t.WorktreePaths)
-	diff := generateWorktreeDiff(t.WorktreePaths)
+	diff, diffErr := taskDiffForAgent(ctx, &t)
 
 	forks, rounds, costCap := h.reviewTuning()
 
@@ -1326,7 +1330,11 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 		"result": fmt.Sprintf("Review: adversarial verification started (%d critics, up to %d rounds).", forks, rounds),
 	})
 
-	result, err := h.verifier.Verify(ctx, input)
+	var result *wadversarial.VerifyResult
+	err := diffErr
+	if err == nil {
+		result, err = h.verifier.Verify(ctx, input)
+	}
 	if err != nil {
 		h.breakers["auto-review"].recordFailure(&t.ID, err.Error())
 		h.insertEventOrLog(ctx, t.ID, store.EventTypeSystem, map[string]string{

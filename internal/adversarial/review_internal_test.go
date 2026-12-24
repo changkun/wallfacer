@@ -114,7 +114,7 @@ func TestNewCriticWorktree_CreatesAndCleansUp(t *testing.T) {
 	runGit("init")
 	runGit("commit", "--allow-empty", "-m", "init")
 
-	path, cleanup, err := newCriticWorktree(repo)
+	path, cleanup, err := newCriticWorktree(t.Context(), repo)
 	if err != nil {
 		t.Fatalf("newCriticWorktree: %v", err)
 	}

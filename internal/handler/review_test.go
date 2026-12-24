@@ -141,7 +141,7 @@ func TestReviewStateDir_OutsideWorktree(t *testing.T) {
 		t.Errorf("reviewStateDir = %q, want %q", got, want)
 	}
 	// The state dir must not live inside the worktree, or git add -A would
-	// stage it and generateWorktreeDiff would surface it as task changes.
+	// stage it and the diff would show it as a change of the task.
 	if strings.HasPrefix(got, wt+string(filepath.Separator)) {
 		t.Errorf("reviewStateDir %q is inside the worktree %q", got, wt)
 	}
@@ -532,7 +532,7 @@ func TestTryAutoReview_DedupesConcurrentTicks(t *testing.T) {
 	if err := s.UpdateTaskResult(ctx, task.ID, "done", "sess-1", "end_turn", 1); err != nil {
 		t.Fatalf("UpdateTaskResult: %v", err)
 	}
-	// A non-git worktree path is enough: generateWorktreeDiff skips it and
+	// A non-git worktree path is enough: the diff skips it and
 	// returns "", and runReview still reaches the verifier.
 	if err := s.UpdateTaskWorktrees(ctx, task.ID, map[string]string{t.TempDir(): t.TempDir()}, "branch"); err != nil {
 		t.Fatalf("UpdateTaskWorktrees: %v", err)

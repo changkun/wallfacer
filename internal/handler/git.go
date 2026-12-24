@@ -26,7 +26,6 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
-	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -397,34 +396,6 @@ func rebaseLeftConflicts(workspace, out string) bool {
 	return hasConflicts
 }
 
-// diffWithUntracked computes a git diff against baseRef and appends diffs for
-// untracked files. The optional excludes are passed as pathspec negations to
-// both git-diff and ls-files (e.g. ":!AGENTS.md"). Output is newline-separated
-// so each file's "diff --git" header starts on its own line.
-func diffWithUntracked(ctx context.Context, worktreePath, baseRef string, excludes ...string) string {
-	args := append([]string{"diff", baseRef, "--", "."}, excludes...)
-	out, _ := cmdexec.Git(worktreePath, args...).WithContext(ctx).Output()
-
-	lsArgs := append([]string{"ls-files", "--others", "--exclude-standard", "--", "."}, excludes...)
-	untrackedRaw, err := cmdexec.Git(worktreePath, lsArgs...).WithContext(ctx).Output()
-	if err == nil {
-		for file := range strings.SplitSeq(untrackedRaw, "\n") {
-			if file == "" {
-				continue
-			}
-			fd, _ := cmdexec.Git(worktreePath,
-				"diff", "--no-index", "/dev/null", file).WithContext(ctx).Output()
-			if fd != "" {
-				if out != "" {
-					out += "\n"
-				}
-				out += fd
-			}
-		}
-	}
-	return out
-}
-
 // diffFromStoredRefs reconstructs a diff from stored commit hashes or branch
 // names when the worktree directory no longer exists (cleaned up after done/cancel).
 // Priority: base..commit hash > git show commit > merge-base..branch > default..branch.
@@ -465,18 +436,6 @@ func diffFromStoredRefs(ctx context.Context, repoPath string, task *store.Task) 
 		logger.Git.Debug("git diff default..branch failed", "repo", repoPath, "error", gitErr)
 	}
 	return out
-}
-
-// appendWorkspaceDiff appends a diff section to the combined builder, prepending
-// a workspace separator line when there are multiple workspaces.
-func appendWorkspaceDiff(combined *strings.Builder, multiWS bool, repoPath, diff string) {
-	if diff == "" {
-		return
-	}
-	if multiWS {
-		fmt.Fprintf(combined, "=== %s ===\n", filepath.Base(repoPath))
-	}
-	combined.WriteString(diff)
 }
 
 // taskDiff is what a task changed, as one patch over all its repositories.
@@ -529,50 +488,23 @@ func (h *Handler) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		return
 	}
 
-	multiWS := len(task.WorktreePaths) > 1
+	patches, err := taskPatches(r.Context(), task)
+	if err != nil {
+		fail(w, r, failTaskDiff, err)
+		return
+	}
 	var combined strings.Builder
+	for _, p := range patches {
+		if len(task.WorktreePaths) > 1 {
+			fmt.Fprintf(&combined, "=== %s ===\n", filepath.Base(p.workspace))
+		}
+		combined.WriteString(p.diff)
+	}
 	behindCounts := make(map[string]int)
-
 	for repoPath, worktreePath := range task.WorktreePaths {
-		if !gitutil.IsGitRepo(repoPath) {
-			// Non-git workspace: try live snapshot first, then stored diff.
-			if _, statErr := os.Stat(worktreePath); statErr == nil && gitutil.IsGitRepo(worktreePath) {
-				// Active task: compute diff from snapshot (initial commit → HEAD).
-				out := diffWithUntracked(r.Context(), worktreePath, "HEAD~1")
-				appendWorkspaceDiff(&combined, multiWS, repoPath, out)
-			} else if task.SnapshotDiffs[repoPath] != "" {
-				// Terminal task: use stored diff captured at commit time.
-				appendWorkspaceDiff(&combined, multiWS, repoPath, task.SnapshotDiffs[repoPath])
-			}
+		if _, err := os.Stat(worktreePath); err != nil || !gitutil.IsGitRepo(repoPath) {
 			continue
 		}
-		// If the worktree directory no longer exists (cleaned up after done/cancel),
-		// fall back to stored commit hashes or branch names to reconstruct the diff.
-		// Priority: base..commit hash > git show commit > merge-base..branch > default..branch.
-		if _, statErr := os.Stat(worktreePath); statErr != nil {
-			out := diffFromStoredRefs(r.Context(), repoPath, task)
-			appendWorkspaceDiff(&combined, multiWS, repoPath, out)
-			continue
-		}
-
-		defBranch, err := gitutil.DefaultBranch(repoPath)
-		if err != nil {
-			continue
-		}
-		// Use merge-base to diff only this task's changes since it diverged,
-		// ignoring any commits that advanced the default branch from other tasks.
-		// Fall back to diffing against the default branch tip if merge-base fails.
-		base, err := gitutil.MergeBase(worktreePath, "HEAD", defBranch)
-		if err != nil {
-			base = defBranch
-		}
-		// Exclude instructions files (CLAUDE.md / AGENTS.md) from the diff.
-		// Podman leaves empty mount-point files in the worktree when a file
-		// is bind-mounted into a directory that is itself a bind mount; these
-		// are not real changes and should not appear in task diffs.
-		out := diffWithUntracked(r.Context(), worktreePath, base,
-			":!"+prompts.ClaudeInstructionsFilename, ":!"+prompts.CodexInstructionsFilename)
-		appendWorkspaceDiff(&combined, multiWS, repoPath, out)
 		if n, err := gitutil.CommitsBehind(repoPath, worktreePath); err == nil && n > 0 {
 			behindCounts[filepath.Base(repoPath)] = n
 		}

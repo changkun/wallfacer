@@ -218,6 +218,16 @@ func oneRoundReview(t *testing.T, a *api, critic func(ctx context.Context, cwd s
 	}
 }
 
+// criticPrompt lets see read the prompt of each critic round before it runs.
+func criticPrompt(see func(prompt string), next criticRound) criticRound {
+	return func(ctx context.Context, prompt string, id harness.ID, cwd string, limit time.Duration) (runner.CriticRoundResult, error) {
+		see(prompt)
+		return next(ctx, prompt, id, cwd, limit)
+	}
+}
+
+type criticRound = func(context.Context, string, harness.ID, string, time.Duration) (runner.CriticRoundResult, error)
+
 const (
 	noAttacks = "# Critic 1 - round 1 attacks\n\naspect: safety\n"
 	oneAttack = noAttacks + "\n## c1-1 [parser.go:3]\n\nclaim: The parser reads past the end of its input.\n\n" +
