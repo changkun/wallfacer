@@ -418,7 +418,14 @@ func (h *Handler) serveStoredLogsRange(w http.ResponseWriter, r *http.Request, i
 		wrote = true
 	}
 	if !wrote {
-		if _, err := fmt.Fprintln(w, "(no output saved for this task)"); err != nil {
+		const note = "(no output saved for this task)"
+		var err error
+		if nw, ok := w.(*normalizingWriter); ok {
+			err = nw.send(normalizedEvent{Kind: harness.KindResult.String(), Text: note})
+		} else {
+			_, err = fmt.Fprintln(w, note)
+		}
+		if err != nil {
 			logger.Handler.Debug("output response write failed", "error", err)
 		}
 	}

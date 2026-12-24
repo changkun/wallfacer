@@ -127,12 +127,17 @@ func (nw *normalizingWriter) emit(line []byte) {
 	if err != nil || evt.Kind == harness.KindUnknown {
 		return
 	}
-	b, err := json.Marshal(toNormalized(evt), jsonopt.Write)
+	_ = nw.send(toNormalized(evt)) // a client that left ends the request, and with it the relay
+}
+
+// send writes one event line to the client.
+func (nw *normalizingWriter) send(evt normalizedEvent) error {
+	b, err := json.Marshal(evt, jsonopt.Write)
 	if err != nil {
-		return
+		return err
 	}
-	_, _ = nw.w.Write(b)
-	_, _ = nw.w.Write([]byte("\n"))
+	_, err = nw.w.Write(append(b, '\n'))
+	return err
 }
 
 // finish flushes any buffered trailing line (a final JSON object with no
