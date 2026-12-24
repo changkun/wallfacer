@@ -43,7 +43,9 @@ func ReadAll(label, dir string) ([]File, error) {
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		if os.IsNotExist(err) {
+		// Windows reports a file in the directory's place as a path that does
+		// not exist, so a missing path counts only when nothing is there.
+		if _, statErr := os.Lstat(dir); os.IsNotExist(err) && os.IsNotExist(statErr) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("read %s dir %s: %w", label, dir, err)
