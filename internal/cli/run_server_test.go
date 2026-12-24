@@ -117,10 +117,17 @@ func startRun(t *testing.T, dir string, docs fs.FS, lines ...string) *liveServer
 // do sends a request and returns the response with its body read.
 func (s *liveServer) do(t *testing.T, method, path, body string) (*http.Response, string) {
 	t.Helper()
+	return s.doWith(t, method, path, body, http.Header{})
+}
+
+// doWith is do with header added to the request.
+func (s *liveServer) doWith(t *testing.T, method, path, body string, header http.Header) (*http.Response, string) {
+	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), method, s.URL+path, strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header = header
 	if s.key != "" {
 		req.Header.Set("Authorization", "Bearer "+s.key)
 	}

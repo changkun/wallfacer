@@ -19,8 +19,8 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// identityService stands in for the sign-in service: device sign-in, refresh,
-// actor tokens, profile and signing keys. It records what it was asked.
+// identityService stands in for the sign-in service: device and browser
+// sign-in, refresh, actor tokens, profile and signing keys. It records what it was asked.
 type identityService struct {
 	URL string
 	key *rsa.PrivateKey
@@ -60,7 +60,11 @@ func newIdentityService(t *testing.T) *identityService {
 				"expires_in": 60, "interval": 1,
 			})
 		case "/token":
-			reply(w, map[string]any{"access_token": "login-new", "refresh_token": "refresh-new", "token_type": "Bearer", "expires_in": 3600})
+			access := "login-new"
+			if form, err := url.ParseQuery(string(body)); err == nil && form.Get("grant_type") == "authorization_code" {
+				access = s.token(t, "issuer") // a browser session is read from the token
+			}
+			reply(w, map[string]any{"access_token": access, "refresh_token": "refresh-new", "token_type": "Bearer", "expires_in": 3600})
 		case "/actor-tokens":
 			var ask struct {
 				Audience string `json:"audience"`

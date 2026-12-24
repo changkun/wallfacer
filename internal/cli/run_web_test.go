@@ -1,0 +1,266 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package cli
+
+import (
+	"bufio"
+	"context"
+	"encoding/json/v2"
+	"net/http"
+	"net/url"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"golang.org/x/oauth2"
+
+	"latere.ai/x/pkg/wait/waittest"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/speccomment"
+)
+
+// startWeb starts `wallfacer web` against ids. The tokens its API takes are
+// the ones issued for audience.
+func startWeb(t *testing.T, ids *identityService, audience string) *liveServer {
+	t.Helper()
+	for k, v := range map[string]string{
+		"AUTH_URL": ids.URL, "AUTH_CLIENT_ID": "web-client", "AUTH_CLIENT_SECRET": "web-secret", "AUTH_AUDIENCE": audience,
+		"AUTH_ISSUER": "", "AUTH_JWKS_URL": "", "AUTH_REDIRECT_URL": "https://web.example/callback", "AUTH_COOKIE_KEY": "cookie-key",
+		"WALLFACERD_ADDR": "", "WALLFACER_DATABASE_URL": "",
+	} {
+		t.Setenv(k, v)
+	}
+	frontend := fstest.MapFS{
+		"frontend/dist/index.html":       {Data: []byte("<title>Wallfacer</title>")},
+		"frontend/dist/assets/app-1a.js": {Data: []byte("app()")},
+	}
+	return startCommand(t, func(addr string) { RunWeb([]string{"-addr", addr}, frontend) })
+}
+
+func TestCommand_WebServesThePageAndProbes(t *testing.T) {
+	s := startWeb(t, newIdentityService(t), "wallfacer")
+	for _, tt := range []struct {
+		path   string
+		status int
+		body   string
+	}{
+		{"/", http.StatusOK, "<title>Wallfacer</title>"},
+		{"/board/some/route", http.StatusOK, "<title>Wallfacer</title>"},
+		{"/assets/app-1a.js", http.StatusOK, "app()"},
+		{"/assets/gone.js", http.StatusNotFound, ""},
+		{"/livez", http.StatusOK, ""},
+		{"/readyz", http.StatusOK, ""},
+		{"/api/me", http.StatusUnauthorized, "not authenticated"},
+		{"/api/coordination/ws", http.StatusUnauthorized, ""},
+	} {
+		if resp, body := s.do(t, http.MethodGet, tt.path, ""); resp.StatusCode != tt.status || !strings.Contains(body, tt.body) {
+			t.Errorf("GET %s = %d %q, want %d %q", tt.path, resp.StatusCode, body, tt.status, tt.body)
+		}
+	}
+}
+
+// TestCommand_WebSignIn follows a browser through the sign-in: to the sign-in
+// service, back with a code, and to the page it came from as a known user.
+func TestCommand_WebSignIn(t *testing.T) {
+	ids := newIdentityService(t)
+	s := startWeb(t, ids, "wallfacer")
+
+	resp, _ := s.do(t, http.MethodGet, "/login?return_to=/docs", "")
+	to, err := url.Parse(resp.Header.Get("Location"))
+	if err != nil || resp.StatusCode != http.StatusFound || !strings.HasPrefix(to.String(), ids.URL+"/") {
+		t.Fatalf("login = %d to %q (%v), want a redirect to the sign-in service", resp.StatusCode, to, err)
+	}
+	if q := to.Query(); q.Get("client_id") != "web-client" || q.Get("redirect_uri") != "https://web.example/callback" {
+		t.Errorf("sign-in request = %v, want this client and its return address", q)
+	}
+
+	resp, body := s.withCookies(t, "/callback?code=c-1&state="+url.QueryEscape(to.Query().Get("state")), resp.Cookies())
+	if resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != "/docs" {
+		t.Fatalf("callback = %d to %q: %s; want a redirect to /docs", resp.StatusCode, resp.Header.Get("Location"), body)
+	}
+
+	resp, body = s.withCookies(t, "/api/me", resp.Cookies())
+	var me struct {
+		Sub     string `json:"sub"`
+		Name    string `json:"name"`
+		AuthURL string `json:"auth_url"`
+	}
+	if err := json.Unmarshal([]byte(body), &me, jsonopt.Read); err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("/api/me = %d %s (%v)", resp.StatusCode, body, err)
+	}
+	if me.Sub != "u-1" || me.Name != "Ada" || me.AuthURL != ids.URL {
+		t.Errorf("/api/me = %+v, want u-1, Ada and the sign-in service", me)
+	}
+	if got := resp.Header.Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control of /api/me = %q, want no-store", got)
+	}
+}
+
+// withCookies gets path as a browser holding cookies. They are sent by hand
+// because a cookie jar keeps Secure cookies from a plain HTTP address.
+func (s *liveServer) withCookies(t *testing.T, path string, cookies []*http.Cookie) (*http.Response, string) {
+	t.Helper()
+	pairs := make([]string, 0, len(cookies))
+	for _, c := range cookies {
+		if c.MaxAge >= 0 && c.Value != "" {
+			pairs = append(pairs, c.Name+"="+c.Value)
+		}
+	}
+	return s.doWith(t, http.MethodGet, path, "", http.Header{"Cookie": {strings.Join(pairs, "; ")}})
+}
+
+// coordination is the answer of GET /api/coordination/status.
+type coordination struct {
+	State    string `json:"state"`
+	OptedIn  bool   `json:"opted_in"`
+	SignedIn bool   `json:"signed_in"`
+}
+
+func (s *liveServer) waitForCoordination(t *testing.T, want coordination) {
+	t.Helper()
+	waittest.For(t, 20*time.Second, func() bool {
+		var got coordination
+		s.getJSON(t, "/api/coordination/status", &got)
+		return got == want
+	})
+}
+
+// startSignedInRun starts a board on a repository with one spec, signed in at
+// ids and pointed at the coordinator of web.
+func startSignedInRun(t *testing.T, ids *identityService, web *liveServer) *liveServer {
+	t.Helper()
+	repo, dir := t.TempDir(), t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"remote", "add", "origin", "git@github.com:acme/app.git"}} {
+		if out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
+	writeSpecFile(t, filepath.Join(repo, "specs", "local", "a.md"), warnedSpec("A")+"\nA line to talk about.\n")
+	groups, err := json.Marshal([]map[string]any{{"workspaces": []string{repo}}}, jsonopt.Write)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeSpecFile(t, filepath.Join(dir, "workspace-groups.json"), string(groups))
+	if err := ownSignIn(t).Save(&oauth2.Token{AccessToken: "login-1", Expiry: time.Now().Add(time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("WALLFACER_COORDINATION_URL", "ws"+strings.TrimPrefix(web.URL, "http")+"/api/coordination/ws")
+	s := startRun(t, dir, testDocsFS(), "AUTH_URL="+ids.URL)
+	s.key = ids.token(t, "wallfacer") // comments are for a signed-in user, the key alone does not open them
+	return s
+}
+
+// TestCommand_SpecCommentRoundTrip posts a comment on one board and reads it
+// back after the coordinator of the web server has stored it: on the live
+// stream and in the list. Opting out ends the connection.
+func TestCommand_SpecCommentRoundTrip(t *testing.T) {
+	ids := newIdentityService(t)
+	s := startSignedInRun(t, ids, startWeb(t, ids, "wallfacer"))
+	s.waitForCoordination(t, coordination{State: "connected", OptedIn: true, SignedIn: true})
+	events := s.commentStream(t)
+
+	const comment = `{"op":"create","spec":"specs/local/a.md","body":"why?","start_line":1,"end_line":1}`
+	if resp, body := s.do(t, http.MethodPost, "/api/spec-comments", comment); resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("post a comment: %d %s", resp.StatusCode, body)
+	}
+	if ev := nextEvent(t, events, speccomment.OpCreate); ev.Repo != "github.com/acme/app" || ev.Thread == nil || ev.Thread.AuthorSub != "u-1" {
+		t.Errorf("event = %+v, want the new thread of u-1", ev)
+	}
+
+	var list struct {
+		Threads []struct {
+			ID       string                `json:"id"`
+			SpecPath string                `json:"spec_path"`
+			Line     int                   `json:"line"`
+			Comments []speccomment.Comment `json:"comments"`
+		} `json:"threads"`
+	}
+	s.getJSON(t, "/api/spec-comments", &list)
+	if len(list.Threads) != 1 {
+		t.Fatalf("threads = %+v, want one", list.Threads)
+	}
+	if list.Threads[0].ID == "" || list.Threads[0].SpecPath != "specs/local/a.md" || list.Threads[0].Line != 1 ||
+		len(list.Threads[0].Comments) != 1 || list.Threads[0].Comments[0].Body != "why?" || list.Threads[0].Comments[0].AuthorSub != "u-1" {
+		t.Errorf("threads = %+v, want the one comment of u-1 on line 1", list.Threads)
+	}
+
+	resolve := `{"op":"resolve","spec":"specs/local/a.md","thread_id":"` + list.Threads[0].ID + `"}`
+	if resp, body := s.do(t, http.MethodPost, "/api/spec-comments", resolve); resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("resolve the thread: %d %s", resp.StatusCode, body)
+	}
+	if ev := nextEvent(t, events, speccomment.OpResolve); ev.Thread == nil || !ev.Thread.Resolved || ev.Thread.ResolvedBy != "u-1" {
+		t.Errorf("event = %+v, want the thread resolved by u-1", ev)
+	}
+
+	if resp, body := s.do(t, http.MethodPost, "/api/coordination/opt-in", `{"enabled":false}`); resp.StatusCode != http.StatusOK {
+		t.Fatalf("opt out: %d %s", resp.StatusCode, body)
+	}
+	waittest.For(t, 20*time.Second, func() bool {
+		resp, _ := s.do(t, http.MethodPost, "/api/spec-comments", resolve)
+		return resp.StatusCode == http.StatusServiceUnavailable
+	})
+	s.waitForCoordination(t, coordination{State: "opted-out", SignedIn: true})
+}
+
+// TestCommand_CoordinatorRefusesTheToken holds that a board whose token the
+// coordinator refuses says so instead of connecting for ever.
+func TestCommand_CoordinatorRefusesTheToken(t *testing.T) {
+	ids := newIdentityService(t)
+	s := startSignedInRun(t, ids, startWeb(t, ids, "another-service"))
+	s.waitForCoordination(t, coordination{State: "unauthorized", OptedIn: true, SignedIn: true})
+}
+
+// commentStream reads the board's comment events until the test ends.
+func (s *liveServer) commentStream(t *testing.T) <-chan speccomment.Event {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.URL+"/api/spec-comments/stream", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+s.key)
+	client := &http.Client{Transport: &http.Transport{}}
+	resp, err := client.Do(req)
+	if err != nil || resp.StatusCode != http.StatusOK {
+		cancel()
+		t.Fatalf("open the comment stream: %v %v", resp, err)
+	}
+	events, done := make(chan speccomment.Event, 8), make(chan struct{})
+	go func() {
+		defer close(done)
+		defer func() { _ = resp.Body.Close() }()
+		for lines := bufio.NewScanner(resp.Body); lines.Scan(); {
+			data, ok := strings.CutPrefix(lines.Text(), "data: ")
+			var ev speccomment.Event
+			if ok && json.Unmarshal([]byte(data), &ev, jsonopt.Read) == nil {
+				select {
+				case events <- ev:
+				case <-ctx.Done():
+				}
+			}
+		}
+	}()
+	t.Cleanup(func() { cancel(); <-done; client.CloseIdleConnections() })
+	return events
+}
+
+// nextEvent waits for the next event of the kind op and skips others.
+func nextEvent(t *testing.T, events <-chan speccomment.Event, op string) speccomment.Event {
+	t.Helper()
+	deadline := time.After(20 * time.Second)
+	for {
+		select {
+		case ev := <-events:
+			if ev.Op == op {
+				return ev
+			}
+		case <-deadline:
+			t.Fatalf("no %s event on the stream", op)
+		}
+	}
+}
