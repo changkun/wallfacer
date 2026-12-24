@@ -176,17 +176,12 @@ func (s *Store) StartRefinementJobIfIdle(_ context.Context, id uuid.UUID, job *R
 // The current prompt is pushed into PromptHistory before being replaced.
 // The CurrentRefinement job is cleared after applying.
 func (s *Store) ApplyRefinement(_ context.Context, id uuid.UUID, newPrompt string, session RefinementSession) error {
-	loweredPrompt := strings.ToLower(newPrompt)
 	return s.mutateTask(id, func(t *Task) error {
 		session.ResultPrompt = newPrompt
 		t.PromptHistory = append(t.PromptHistory, t.Prompt)
 		t.RefineSessions = append(t.RefineSessions, session)
 		t.Prompt = newPrompt
 		t.CurrentRefinement = nil
-		if entry, ok := s.searchIndex[id]; ok {
-			entry.prompt = loweredPrompt
-			s.searchIndex[id] = entry
-		}
 		return nil
 	})
 }

@@ -203,7 +203,7 @@ func (s *Store) CreateTaskWithOptions(_ context.Context, opts TaskCreateOptions)
 		task.Position = minPos - 1
 	}
 
-	if err := s.saveTask(task.ID, task); err != nil {
+	if err := s.saveTask(task); err != nil {
 		return nil, err
 	}
 
@@ -438,9 +438,3 @@ func (s *Store) PurgeExpiredTombstones(retentionDays int) {
 		}
 	}
 }
-
-// UpdateTaskStatus sets a task's status field, enforcing the state machine.
-// Returns statemachine.ErrInvalidTransition if the requested transition is not allowed.
-// When transitioning to TaskStatusDone, a summary.json is written atomically
-// before subscribers are notified, so the file is always present by the time
-// any observer sees the done state.

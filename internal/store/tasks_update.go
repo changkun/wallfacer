@@ -16,40 +16,56 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
-// UpdateTaskStatus transitions the task identified by id to the given status.
+// UpdateTaskStatus moves a task to status, or returns
+// statemachine.ErrInvalidTransition when the task may not go there.
 func (s *Store) UpdateTaskStatus(_ context.Context, id uuid.UUID, status TaskStatus) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	return s.setStatus(id, func(t *Task) error {
+		if err := TaskMachine.Validate(t.Status, status); err != nil {
+			return err
+		}
+		t.enter(status)
+		return nil
+	})
+}
 
-	t, ok := s.tasks[id]
-	if !ok {
-		return fmt.Errorf("task not found: %s", id)
-	}
-	if err := TaskMachine.Validate(t.Status, status); err != nil {
-		return err
-	}
-	s.removeFromStatusIndex(t.Status, id)
+// ForceUpdateTaskStatus moves a task to status from any other. It is for
+// recovery, which must succeed whatever the state, and for test fixtures.
+func (s *Store) ForceUpdateTaskStatus(_ context.Context, id uuid.UUID, status TaskStatus) error {
+	return s.setStatus(id, func(t *Task) error {
+		t.enter(status)
+		return nil
+	})
+}
+
+// enter sets the status and, when the task runs for the first time, the time
+// it started.
+func (t *Task) enter(status TaskStatus) {
 	t.Status = status
-	s.addToStatusIndex(t.Status, id)
 	if status == TaskStatusInProgress && t.StartedAt == nil {
 		now := time.Now()
 		t.StartedAt = &now
 	}
-	t.UpdatedAt = time.Now()
-	if err := s.saveTask(id, t); err != nil {
+}
+
+// setStatus applies a change of status and what follows from it: the summary
+// of a finished task, which is on disk before a subscriber hears of the
+// change, and the compaction of an ended task's events.
+func (s *Store) setStatus(id uuid.UUID, fn func(t *Task) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	t, err := s.applyLocked(id, fn)
+	if err != nil {
 		return err
 	}
-	if status == TaskStatusDone {
+	if t.Status == TaskStatusDone {
 		s.buildAndSaveSummary(*t)
 		if s.OnDone != nil {
-			taskCopy := deepCloneTask(t)
-			go s.OnDone(taskCopy)
+			go s.OnDone(deepCloneTask(t))
 		}
 	}
-	// Search index not updated: status is not a search-indexed field
-	// (title, prompt, tags, oversight).
 	s.notify(t, false)
-	if isTerminalStatus(status) {
+	if isTerminalStatus(t.Status) {
 		s.scheduleTerminalCompaction(id)
 	}
 	return nil
@@ -122,48 +138,6 @@ func (s *Store) buildAndSaveSummary(task Task) {
 	}
 }
 
-// ForceUpdateTaskStatus sets a task's status field without validating the
-// transition. Use this only for server recovery paths that must succeed
-// regardless of current state, and for test fixtures that need arbitrary
-// initial states. Prefer UpdateTaskStatus for all normal code paths.
-//
-// Like UpdateTaskStatus, it writes summary.json atomically before notifying
-// subscribers when transitioning to TaskStatusDone.
-func (s *Store) ForceUpdateTaskStatus(_ context.Context, id uuid.UUID, status TaskStatus) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	t, ok := s.tasks[id]
-	if !ok {
-		return fmt.Errorf("task not found: %s", id)
-	}
-	s.removeFromStatusIndex(t.Status, id)
-	t.Status = status
-	s.addToStatusIndex(t.Status, id)
-	if status == TaskStatusInProgress && t.StartedAt == nil {
-		now := time.Now()
-		t.StartedAt = &now
-	}
-	t.UpdatedAt = time.Now()
-	if err := s.saveTask(id, t); err != nil {
-		return err
-	}
-	if status == TaskStatusDone {
-		s.buildAndSaveSummary(*t)
-		if s.OnDone != nil {
-			taskCopy := deepCloneTask(t)
-			go s.OnDone(taskCopy)
-		}
-	}
-	// Search index not updated: status is not a search-indexed field
-	// (title, prompt, tags, oversight).
-	s.notify(t, false)
-	if isTerminalStatus(status) {
-		s.scheduleTerminalCompaction(id)
-	}
-	return nil
-}
-
 // UpdateTaskTitleGenerating publishes whether a title agent is running.
 func (s *Store) UpdateTaskTitleGenerating(_ context.Context, id uuid.UUID, generating bool) error {
 	return s.mutateTask(id, func(t *Task) error {
@@ -174,16 +148,8 @@ func (s *Store) UpdateTaskTitleGenerating(_ context.Context, id uuid.UUID, gener
 
 // UpdateTaskTitle sets a task's display title.
 func (s *Store) UpdateTaskTitle(_ context.Context, id uuid.UUID, title string) error {
-	// Compute the lowercased title before acquiring the lock so that the
-	// strings.ToLower call (potentially non-trivial for long titles) does not
-	// extend the critical section.
-	loweredTitle := strings.ToLower(title)
 	return s.mutateTask(id, func(t *Task) error {
 		t.Title = title
-		if entry, ok := s.searchIndex[id]; ok {
-			entry.title = loweredTitle
-			s.searchIndex[id] = entry
-		}
 		return nil
 	})
 }
@@ -315,10 +281,6 @@ func (s *Store) UpdateTaskTags(_ context.Context, id uuid.UUID, tags []string) e
 		} else {
 			t.Tags = append([]string(nil), tags...)
 		}
-		if entry, ok := s.searchIndex[id]; ok {
-			entry.tags = strings.ToLower(strings.Join(t.Tags, " "))
-			s.searchIndex[id] = entry
-		}
 		return nil
 	})
 }
@@ -356,10 +318,6 @@ func (s *Store) AreDependenciesSatisfied(_ context.Context, id uuid.UUID) (bool,
 
 // UpdateTaskBacklog edits prompt, timeout, fresh_start, mount_worktrees, and budget limits for backlog tasks.
 func (s *Store) UpdateTaskBacklog(_ context.Context, id uuid.UUID, prompt *string, timeout *int, freshStart *bool, mountWorktrees *bool, sandboxByActivity *map[SandboxActivity]harness.ID, maxCostUSD *float64, maxInputTokens *int) error {
-	var loweredPrompt string
-	if prompt != nil {
-		loweredPrompt = strings.ToLower(*prompt)
-	}
 	return s.mutateTask(id, func(t *Task) error {
 		if prompt != nil {
 			t.Prompt = *prompt
@@ -386,12 +344,6 @@ func (s *Store) UpdateTaskBacklog(_ context.Context, id uuid.UUID, prompt *strin
 		if maxInputTokens != nil {
 			v := max(*maxInputTokens, 0)
 			t.MaxInputTokens = v
-		}
-		if prompt != nil {
-			if entry, ok := s.searchIndex[id]; ok {
-				entry.prompt = loweredPrompt
-				s.searchIndex[id] = entry
-			}
 		}
 		return nil
 	})
@@ -470,86 +422,66 @@ func (s *Store) UpdateTaskEnvironment(_ context.Context, id uuid.UUID, env Execu
 // freshStart controls whether the task will start a new Claude session (true) or resume the
 // previous one (false, the default) when moved to in_progress.
 func (s *Store) ResetTaskForRetry(_ context.Context, id uuid.UUID, newPrompt string, freshStart bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	return s.mutateTask(id, func(t *Task) error {
+		// Snapshot the current run's outcome into a RetryRecord before resetting
+		// fields. This preserves a condensed audit trail of each lifecycle.
+		// Result is truncated to 2000 runes to keep the RetryHistory entries bounded.
+		result := ""
+		if t.Result != nil {
+			result = sanitize.Truncate(*t.Result, 2000)
+		}
+		sessionID := ""
+		if t.SessionID != nil {
+			sessionID = *t.SessionID
+		}
+		// Snapshot FailureCategory before clearing it so the RetryRecord captures
+		// the cause of the lifecycle being retired.
+		retiredCategory := t.FailureCategory
+		t.ExecutionAttempt = t.CurrentAttempt() + 1
+		t.RetryHistory = append(t.RetryHistory, RetryRecord{
+			RetiredAt:       time.Now(),
+			Prompt:          t.Prompt,
+			Status:          t.Status,
+			Result:          result,
+			SessionID:       sessionID,
+			Turns:           t.Turns,
+			CostUSD:         t.Usage.CostUSD,
+			FailureCategory: retiredCategory,
+		})
 
-	t, ok := s.tasks[id]
-	if !ok {
-		return fmt.Errorf("task not found: %s", id)
-	}
+		t.FailureCategory = ""
 
-	// Snapshot the current run's outcome into a RetryRecord before resetting
-	// fields. This preserves a condensed audit trail of each lifecycle.
-	// Result is truncated to 2000 runes to keep the RetryHistory entries bounded.
-	result := ""
-	if t.Result != nil {
-		result = sanitize.Truncate(*t.Result, 2000)
-	}
-	sessionID := ""
-	if t.SessionID != nil {
-		sessionID = *t.SessionID
-	}
-	// Snapshot FailureCategory before clearing it so the RetryRecord captures
-	// the cause of the lifecycle being retired.
-	retiredCategory := t.FailureCategory
-	t.ExecutionAttempt = t.CurrentAttempt() + 1
-	t.RetryHistory = append(t.RetryHistory, RetryRecord{
-		RetiredAt:       time.Now(),
-		Prompt:          t.Prompt,
-		Status:          t.Status,
-		Result:          result,
-		SessionID:       sessionID,
-		Turns:           t.Turns,
-		CostUSD:         t.Usage.CostUSD,
-		FailureCategory: retiredCategory,
+		t.PromptHistory = append(t.PromptHistory, t.Prompt)
+		t.Prompt = newPrompt
+		t.FreshStart = freshStart
+		t.Result = nil
+		t.StopReason = nil
+		t.Turns = 0
+		t.Status = TaskStatusBacklog
+		if freshStart {
+			t.WorktreePaths = nil
+			t.BranchName = ""
+		}
+		t.CommitHashes = nil
+		t.BaseCommitHashes = nil
+		t.IsTestRun = false
+		t.LastTestResult = ""
+		t.PendingTestFeedback = ""
+		t.TestFailCount = 0
+		// Reset auto-retry counters so that a manual retry after budget exhaustion
+		// grants a fresh allowance and the auto-retrier can act on the next failure.
+		t.AutoRetryCount = 0
+		t.AutoRetryBudget = map[FailureCategory]int{
+			FailureCategoryContainerCrash: defaultAutoRetryBudget[FailureCategoryContainerCrash],
+			FailureCategorySyncError:      defaultAutoRetryBudget[FailureCategorySyncError],
+			FailureCategoryWorktree:       defaultAutoRetryBudget[FailureCategoryWorktree],
+		}
+		t.CurrentRefinement = nil
+		if freshStart {
+			t.RefineSessions = nil
+		}
+		return nil
 	})
-
-	t.FailureCategory = ""
-
-	oldStatus := t.Status
-	t.PromptHistory = append(t.PromptHistory, t.Prompt)
-	t.Prompt = newPrompt
-	// Keep the search index in sync with the new prompt, matching the peer
-	// prompt mutators (UpdateTaskBacklog, UpdateTaskPromptDirect, ApplyRefinement).
-	if entry, ok := s.searchIndex[id]; ok {
-		entry.prompt = strings.ToLower(newPrompt)
-		s.searchIndex[id] = entry
-	}
-	t.FreshStart = freshStart
-	t.Result = nil
-	t.StopReason = nil
-	t.Turns = 0
-	t.Status = TaskStatusBacklog
-	if freshStart {
-		t.WorktreePaths = nil
-		t.BranchName = ""
-	}
-	t.CommitHashes = nil
-	t.BaseCommitHashes = nil
-	t.IsTestRun = false
-	t.LastTestResult = ""
-	t.PendingTestFeedback = ""
-	t.TestFailCount = 0
-	// Reset auto-retry counters so that a manual retry after budget exhaustion
-	// grants a fresh allowance and the auto-retrier can act on the next failure.
-	t.AutoRetryCount = 0
-	t.AutoRetryBudget = map[FailureCategory]int{
-		FailureCategoryContainerCrash: defaultAutoRetryBudget[FailureCategoryContainerCrash],
-		FailureCategorySyncError:      defaultAutoRetryBudget[FailureCategorySyncError],
-		FailureCategoryWorktree:       defaultAutoRetryBudget[FailureCategoryWorktree],
-	}
-	t.CurrentRefinement = nil
-	if freshStart {
-		t.RefineSessions = nil
-	}
-	t.UpdatedAt = time.Now()
-	s.removeFromStatusIndex(oldStatus, id)
-	s.addToStatusIndex(t.Status, id)
-	if err := s.saveTask(id, t); err != nil {
-		return err
-	}
-	s.notify(t, false)
-	return nil
 }
 
 // ArchiveAllDone archives all done and cancelled tasks in a single operation.
@@ -566,14 +498,15 @@ func (s *Store) ArchiveAllDone(_ context.Context) ([]uuid.UUID, error) {
 		if t.Status != TaskStatusDone && t.Status != TaskStatusCancelled {
 			continue
 		}
-		t.Archived = true
-		t.UpdatedAt = time.Now()
-		if err := s.saveTask(id, t); err != nil {
+		next, err := s.applyLocked(id, func(t *Task) error {
+			t.Archived = true
+			return nil
+		})
+		if err != nil {
 			return archived, err
 		}
-		// Search index not updated: archived flag is not a search-indexed field.
 		archived = append(archived, id)
-		s.notify(t, false)
+		s.notify(next, false)
 	}
 	return archived, nil
 }
@@ -586,33 +519,16 @@ func (s *Store) SetTaskArchived(_ context.Context, id uuid.UUID, archived bool) 
 	})
 }
 
-// ResumeTask transitions a failed task back to in_progress, optionally updating timeout.
+// ResumeTask puts a task back to work from any status, with a new timeout when
+// one is given.
 func (s *Store) ResumeTask(_ context.Context, id uuid.UUID, timeout *int) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	t, ok := s.tasks[id]
-	if !ok {
-		return fmt.Errorf("task not found: %s", id)
-	}
-
-	s.removeFromStatusIndex(t.Status, id)
-	t.Status = TaskStatusInProgress
-	s.addToStatusIndex(t.Status, id)
-	if t.StartedAt == nil {
-		now := time.Now()
-		t.StartedAt = &now
-	}
-	if timeout != nil {
-		t.Timeout = clampTimeout(*timeout)
-	}
-	t.UpdatedAt = time.Now()
-	if err := s.saveTask(id, t); err != nil {
-		return err
-	}
-	// Search index not updated: status and timeout are not search-indexed fields.
-	s.notify(t, false)
-	return nil
+	return s.mutateTask(id, func(t *Task) error {
+		t.enter(TaskStatusInProgress)
+		if timeout != nil {
+			t.Timeout = clampTimeout(*timeout)
+		}
+		return nil
+	})
 }
 
 // UpdateRoutineSchedule sets the routine's fixed-interval schedule. A
@@ -692,11 +608,6 @@ func (s *Store) UpdateTaskPromptDirect(_ context.Context, id uuid.UUID, newPromp
 		prevPrompt = t.Prompt
 		resumeHint = t.Status == TaskStatusWaiting
 		t.Prompt = newPrompt
-		lowered := strings.ToLower(newPrompt)
-		if entry, ok := s.searchIndex[id]; ok {
-			entry.prompt = lowered
-			s.searchIndex[id] = entry
-		}
 		return nil
 	})
 	return

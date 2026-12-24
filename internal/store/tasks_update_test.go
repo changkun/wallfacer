@@ -253,7 +253,7 @@ func TestBuildAndSaveSummary_ExecutionDurationFallbackWithoutStartedAt(t *testin
 	t2, ok := s.tasks[task.ID]
 	if ok {
 		t2.StartedAt = nil
-		s.saveTask(task.ID, t2) //nolint:errcheck
+		s.saveTask(t2) //nolint:errcheck
 	}
 	s.mu.Unlock()
 
