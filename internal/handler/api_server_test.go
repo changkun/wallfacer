@@ -39,6 +39,9 @@ import (
 // look at the answers, the stored tasks and their events. Nothing here depends
 // on how a handler is built inside.
 
+// waitLimit bounds every wait. It is only reached when something is wrong.
+const waitLimit = 5 * time.Second
+
 // errDiskFull is what a brittleBackend returns once it fails.
 var errDiskFull = errors.New("disk full")
 
@@ -194,6 +197,8 @@ type api struct {
 	r    *stubRunner
 	env  string            // path of the settings file
 	user *authkit.Identity // signed-in caller, if any
+
+	settle func(t *testing.T) // waits for the goroutines the handler started
 }
 
 // newAPI starts a server that has the given workspace folders open.
@@ -227,19 +232,20 @@ func buildAPI(t *testing.T, s *store.Store, workspaces []string) *api {
 		t.Fatal(err)
 	}
 	a.r.EnvFilePath = a.env
-	waitForHandlers(t)
+	a.settle = handlerWaiter()
+	t.Cleanup(func() { a.settle(t) }) // before the test's files are removed
 	a.h = handler.NewHandler(s, a.r, t.TempDir(), workspaces, nil)
 	a.mux = cli.BuildMux(a.h, metrics.NewRegistry(), cli.IndexViewData{}, fstest.MapFS{}, nil, false)
 	return a
 }
 
-// waitForHandlers makes the test wait, before its files are removed, for every
-// goroutine that a handler started for it.
-func waitForHandlers(t *testing.T) {
-	t.Helper()
+// handlerWaiter returns a function that waits for every goroutine a handler
+// has started since this call.
+func handlerWaiter() func(t *testing.T) {
 	before := handlerGoroutines()
-	t.Cleanup(func() {
-		waittest.For(t, 5*time.Second, func() bool {
+	return func(t *testing.T) {
+		t.Helper()
+		waittest.For(t, waitLimit, func() bool {
 			for id := range handlerGoroutines() {
 				if _, old := before[id]; !old {
 					return false
@@ -247,10 +253,12 @@ func waitForHandlers(t *testing.T) {
 			}
 			return true
 		})
-	})
+	}
 }
 
-// handlerGoroutines returns the goroutines that run a method of the handler.
+// handlerGoroutines returns the goroutines that run code of the handler package
+// or were started by it. The one that follows workspace changes is left out: it
+// lives as long as its handler.
 func handlerGoroutines() map[string]struct{} {
 	buf := make([]byte, 1<<20)
 	for {
@@ -263,7 +271,8 @@ func handlerGoroutines() map[string]struct{} {
 	}
 	found := map[string]struct{}{}
 	for stack := range strings.SplitSeq(string(buf), "\n\n") {
-		if strings.Contains(stack, "internal/handler.(*Handler)") {
+		_, creator, _ := strings.Cut(stack, "\ncreated by ")
+		if strings.Contains(stack, "internal/handler.") && !strings.Contains(creator, "internal/handler.NewHandler") {
 			id, _, _ := strings.Cut(stack, " [")
 			found[id] = struct{}{}
 		}
@@ -348,12 +357,6 @@ func (a *api) hasEvent(t *testing.T, id uuid.UUID, typ store.EventType, text str
 	return false
 }
 
-// waitEvent waits for an event of the type that contains text.
-func (a *api) waitEvent(t *testing.T, id uuid.UUID, typ store.EventType, text string) {
-	t.Helper()
-	waittest.For(t, 5*time.Second, func() bool { return a.hasEvent(t, id, typ, text) })
-}
-
 func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
@@ -382,11 +385,15 @@ func decode[T any](t *testing.T, rec *httptest.ResponseRecorder) T {
 // git runs a git command in dir and returns its trimmed output.
 func git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput()
+	out, err := gitCommand(dir, args...).CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
 	return strings.TrimSpace(string(out))
+}
+
+func gitCommand(dir string, args ...string) *exec.Cmd {
+	return exec.Command("git", append([]string{"-C", dir}, args...)...)
 }
 
 // newRepo creates a git repository with one commit of file.txt on main.

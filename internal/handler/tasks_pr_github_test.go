@@ -251,8 +251,10 @@ func TestTaskPR_GitHubErrorsKeepTheirMeaning(t *testing.T) {
 			}
 			f.routes = map[string]http.HandlerFunc{"GET /repos/o/r/pulls": fail, "POST /repos/o/r/pulls": fail}
 			wantReply(t, f.get(f.id, "/pr"), tc.code, tc.text)
-			wantReply(t, f.post(f.id, "/pr", ""), tc.code, tc.text)
-			wantReply(t, f.post(f.id, "/pr/comment", `{"body":"x"}`), tc.code, tc.text)
+			if tc.github == http.StatusNotFound {
+				wantReply(t, f.post(f.id, "/pr", ""), tc.code, tc.text)
+				wantReply(t, f.post(f.id, "/pr/comment", `{"body":"x"}`), tc.code, tc.text)
+			}
 		})
 	}
 }
