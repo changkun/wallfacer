@@ -53,7 +53,7 @@ func TestFailuresReadAsSentences(t *testing.T) {
 			t.Errorf("%s: status %d is no failure", f.code, f.status)
 		}
 		first, last := f.message[:1], f.message[len(f.message)-1:]
-		if first != strings.ToUpper(first) || !strings.Contains(".?", last) {
+		if first != strings.ToUpper(first) || (last != "." && last != "?") {
 			t.Errorf("%s: %q is not a full sentence", f.code, f.message)
 		}
 		for _, inside := range []string{"%", "UUID", "nil", "handler", "store ", "_"} {
@@ -84,7 +84,7 @@ func TestDecodeBody(t *testing.T) {
 		want       string // the name read, or the code of the failure
 	}{
 		{name: "value", body: `{"name":"a"}`, want: "a"},
-		{name: "unknown field", body: `{"nmae":"a"}`, want: "invalid_body"},
+		{name: "unknown field", body: `{"title":"a"}`, want: "invalid_body"},
 		{name: "second value", body: `{"name":"a"} {"name":"b"}`, want: "invalid_body"},
 		{name: "no body", body: "", want: "invalid_body"},
 		{name: "no optional body", body: "", optional: true, want: ""},
@@ -102,7 +102,7 @@ func TestDecodeBody(t *testing.T) {
 				read = decodeOptionalBody[body]
 			}
 			v, ok := read(w, r)
-			got := ""
+			var got string
 			if ok {
 				got = v.Name
 			} else {

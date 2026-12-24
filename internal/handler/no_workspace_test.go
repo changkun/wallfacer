@@ -55,7 +55,7 @@ func TestNoWorkspace_TaskEndpointsAnswer503(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
-			wantReply(t, a.do(tc.method, tc.path, tc.body), http.StatusServiceUnavailable, "no workspaces configured")
+			wantReply(t, a.do(tc.method, tc.path, tc.body), http.StatusServiceUnavailable, `"code":"no_workspace"`)
 		})
 	}
 	if n := a.r.started(); n != 0 {
@@ -74,7 +74,7 @@ func TestNoWorkspace_GitMutationsAreRefused(t *testing.T) {
 			if path == "checkout" || path == "create-branch" {
 				body["branch"] = "topic"
 			}
-			wantReply(t, a.do(http.MethodPost, "/api/git/"+path, toJSON(t, body)), http.StatusServiceUnavailable, "no workspaces configured")
+			wantReply(t, a.do(http.MethodPost, "/api/git/"+path, toJSON(t, body)), http.StatusServiceUnavailable, `"code":"no_workspace"`)
 		})
 	}
 	if got := git(t, repo, "branch", "--show-current"); got != "main" {

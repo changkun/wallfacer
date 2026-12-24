@@ -55,7 +55,7 @@ func (h *Handler) maxTestConcurrentTasks() int {
 // in-progress concurrency limit, and calls store.UpdateTaskStatus. It writes
 // the appropriate HTTP error response and returns false on any failure;
 // on success it returns true with the mutex already released.
-func (h *Handler) checkConcurrencyAndUpdateStatus(ctx context.Context, w http.ResponseWriter, id uuid.UUID, newStatus store.TaskStatus) bool {
+func (h *Handler) checkConcurrencyAndUpdateStatus(w http.ResponseWriter, r *http.Request, id uuid.UUID, newStatus store.TaskStatus) bool {
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
 
@@ -64,11 +64,11 @@ func (h *Handler) checkConcurrencyAndUpdateStatus(ctx context.Context, w http.Re
 		http.Error(w, fmt.Sprintf("max concurrent tasks (%d) reached", h.maxConcurrentTasks()), http.StatusConflict)
 		return false
 	}
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return false
 	}
-	if err := s.UpdateTaskStatus(ctx, id, newStatus); err != nil {
+	if err := s.UpdateTaskStatus(r.Context(), id, newStatus); err != nil {
 		if errors.Is(err, statemachine.ErrInvalidTransition) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 		} else {

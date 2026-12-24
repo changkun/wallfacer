@@ -302,7 +302,7 @@ func (h *Handler) DispatchSpecs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -483,7 +483,7 @@ func (h *Handler) UndispatchSpecs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	st, ok := h.requireStore(w)
+	st, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}

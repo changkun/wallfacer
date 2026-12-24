@@ -132,7 +132,7 @@ func (h *Handler) BoardManifest(w http.ResponseWriter, r *http.Request) {
 // specified task: is_self=true for that task's entry, MountWorktrees matching
 // the task's setting.
 func (h *Handler) TaskBoardManifest(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -167,7 +167,7 @@ func (h *Handler) GetSpanStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -287,7 +287,7 @@ func (h *Handler) GetSpanStats(w http.ResponseWriter, r *http.Request) {
 //   - running container count and IDs
 //   - server uptime in seconds
 func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}

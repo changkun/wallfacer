@@ -275,7 +275,7 @@ func (h *Handler) TestSandbox(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}

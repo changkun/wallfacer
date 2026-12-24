@@ -51,6 +51,8 @@ var (
 		"The request is not in the expected form.")
 	failNoWorkspace = newFailure(http.StatusServiceUnavailable, "no_workspace",
 		"No workspace is open. Open one first.")
+	failSignInRequired = newFailure(http.StatusUnauthorized, "sign_in_required",
+		"Sign in to do this.")
 	failTaskNotFound = newFailure(http.StatusNotFound, "task_not_found",
 		"This task does not exist or was deleted.")
 )

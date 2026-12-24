@@ -651,7 +651,7 @@ func (h *Handler) ExplorerTaskPrompts(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	st, ok := h.requireStore(w)
+	st, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}

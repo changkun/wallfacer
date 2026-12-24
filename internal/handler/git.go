@@ -119,7 +119,7 @@ func workspaceMutationBlockingTasks(ctx context.Context, s *store.Store, workspa
 func (h *Handler) refuseWorkspaceMutationIfBlocked(w http.ResponseWriter, r *http.Request, workspace, action string) bool {
 	s, ok := h.currentStore()
 	if !ok || s == nil {
-		httpjson.Write(w, http.StatusServiceUnavailable, map[string]string{"error": "no workspaces configured"})
+		fail(w, r, failNoWorkspace, nil)
 		return true
 	}
 	blocking, err := workspaceMutationBlockingTasks(r.Context(), s, workspace)
@@ -439,7 +439,7 @@ func appendWorkspaceDiff(combined *strings.Builder, multiWS bool, repoPath, diff
 // indefinitely; active tasks are cached for constants.DiffCacheTTL (10 s). ETag and
 // Cache-Control headers are set so browsers can issue conditional requests.
 func (h *Handler) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}

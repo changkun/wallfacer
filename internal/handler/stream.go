@@ -45,7 +45,7 @@ func (h *Handler) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	// delta replay, snapshot) use the same workspace store. Without this, a
 	// workspace switch mid-handler could cause Subscribe to attach to workspace A
 	// while ListTasksAndSeq reads from workspace B, leaking cross-group tasks.
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -181,7 +181,7 @@ func marshalDeltaPayload(d store.TaskDelta) ([]byte, error) {
 // When phase=impl is specified, serves only the implementation-phase turn files
 // (up to task.TestRunStartTurn) so the UI can display impl and test outputs separately.
 func (h *Handler) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -364,8 +364,8 @@ func (h *Handler) serveStoredLogsFrom(w http.ResponseWriter, r *http.Request, id
 
 // serveStoredLogsRange serves saved turn files in the range (fromTurn, maxTurn].
 // fromTurn=0 means no lower bound; maxTurn=0 means no upper bound.
-func (h *Handler) serveStoredLogsRange(w http.ResponseWriter, _ *http.Request, id uuid.UUID, fromTurn, maxTurn int) {
-	s, ok := h.requireStore(w)
+func (h *Handler) serveStoredLogsRange(w http.ResponseWriter, r *http.Request, id uuid.UUID, fromTurn, maxTurn int) {
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}

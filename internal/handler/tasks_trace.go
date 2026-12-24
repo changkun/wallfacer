@@ -53,7 +53,7 @@ type taskTraceResp struct {
 // casing. json.Unmarshal matches keys case-insensitively, so the capitalized
 // stored keys bind to the lowercase-tagged fields directly.
 func (h *Handler) TaskTrace(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}

@@ -20,7 +20,7 @@ import (
 // Query param: archived=1 (or true) includes archived specs and tasks,
 // matching the Map's "Show archived" toggle. Default excludes them.
 func (h *Handler) GetGraph(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}

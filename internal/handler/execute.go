@@ -134,7 +134,7 @@ func (h *Handler) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid
 		return
 	}
 
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -308,7 +308,7 @@ func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionI
 
 // CompleteTask marks a waiting task as done and triggers the commit pipeline.
 func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -570,7 +570,7 @@ func (h *Handler) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		return
 	}
 
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -619,7 +619,7 @@ func (h *Handler) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 
 // ArchiveAllDone archives all done and cancelled tasks in one operation.
 func (h *Handler) ArchiveAllDone(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -695,7 +695,7 @@ func (h *Handler) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		return
 	}
 
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -768,7 +768,7 @@ func (h *Handler) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 // The run happens asynchronously; 202 Accepted is returned immediately with
 // the planned state directory path so callers can poll or watch .review/.
 func (h *Handler) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -863,7 +863,7 @@ func generateWorktreeDiff(worktreePaths map[string]string) string {
 
 // SyncTask rebases task worktrees onto the latest default branch without merging.
 func (h *Handler) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}

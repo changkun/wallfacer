@@ -16,7 +16,6 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/circuitbreaker"
-	"latere.ai/x/pkg/httpjson"
 	"latere.ai/x/pkg/metrics"
 	"latere.ai/x/pkg/routine"
 	"latere.ai/x/pkg/trackedwg"
@@ -358,12 +357,12 @@ func (h *Handler) currentStore() (*store.Store, bool) {
 	return s, s != nil
 }
 
-// requireStore returns the active store or writes a 503 Service Unavailable
-// response if no store is configured. Returns (nil, false) on failure.
-func (h *Handler) requireStore(w http.ResponseWriter) (*store.Store, bool) {
+// requireStore returns the active store. It answers the request with
+// failNoWorkspace when it returns false.
+func (h *Handler) requireStore(w http.ResponseWriter, r *http.Request) (*store.Store, bool) {
 	s, ok := h.currentStore()
 	if !ok || s == nil {
-		httpjson.Write(w, http.StatusServiceUnavailable, map[string]string{"error": "no workspaces configured"})
+		fail(w, r, failNoWorkspace, nil)
 		return nil, false
 	}
 	return s, true
@@ -629,7 +628,7 @@ func (h *Handler) hasStore() bool {
 func (h *Handler) RequireStoreMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !h.hasStore() {
-			httpjson.Write(w, http.StatusServiceUnavailable, map[string]string{"error": "no workspaces configured"})
+			fail(w, r, failNoWorkspace, nil)
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -648,7 +647,7 @@ func (h *Handler) RequireStoreMiddleware(next http.Handler) http.Handler {
 func (h *Handler) RequirePrincipalMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if h.HasAuth() && principalFromRequest(r) == nil {
-			httpjson.Write(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
+			fail(w, r, failSignInRequired, nil)
 			return
 		}
 		next.ServeHTTP(w, r)

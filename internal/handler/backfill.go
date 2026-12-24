@@ -31,7 +31,7 @@ func (h *Handler) runBackfillBatch(
 	eligible func(store.Task) bool,
 	queue func(store.Task),
 ) {
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -45,7 +45,7 @@ func (h *Handler) runBackfillBatch(
 
 	tasks, err := s.ListTasks(r.Context(), true)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failInternal, err)
 		return
 	}
 

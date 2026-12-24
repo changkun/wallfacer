@@ -383,7 +383,7 @@ func TestHasStore_WithoutStore(t *testing.T) {
 func TestRequireStore_WithStore(t *testing.T) {
 	h := newTestHandler(t)
 	w := httptest.NewRecorder()
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, httptest.NewRequest(http.MethodGet, "/", nil))
 	if !ok {
 		t.Error("expected requireStore to return ok=true")
 	}
@@ -400,7 +400,7 @@ func TestRequireStore_WithStore(t *testing.T) {
 func TestRequireStore_WithoutStore(t *testing.T) {
 	h := &Handler{} // no store
 	w := httptest.NewRecorder()
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, httptest.NewRequest(http.MethodGet, "/", nil))
 	if ok {
 		t.Error("expected requireStore to return ok=false with no store")
 	}

@@ -65,7 +65,7 @@ func taskRepoRef(task *store.Task) (owner, name, base, head string, ok bool) {
 // taskForPR loads the task and resolves its repo ref, writing the appropriate
 // error response when the task is missing or has no GitHub branch.
 func (h *Handler) taskForPR(w http.ResponseWriter, r *http.Request, id uuid.UUID) (*store.Task, string, string, string, string, bool) {
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return nil, "", "", "", "", false
 	}

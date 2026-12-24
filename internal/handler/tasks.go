@@ -35,7 +35,7 @@ func (h *Handler) SearchTasks(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "q must be at least 2 characters", http.StatusBadRequest)
 		return
 	}
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -54,8 +54,8 @@ func (h *Handler) SearchTasks(w http.ResponseWriter, r *http.Request) {
 // Unlike ListTasks, it reads summary.json files directly without loading the
 // full task.json, making it efficient for cost dashboards and analytics.
 // Tasks that completed before summary.json was introduced are omitted.
-func (h *Handler) ListSummaries(w http.ResponseWriter, _ *http.Request) {
-	s, ok := h.requireStore(w)
+func (h *Handler) ListSummaries(w http.ResponseWriter, r *http.Request) {
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -74,7 +74,7 @@ func (h *Handler) ListSummaries(w http.ResponseWriter, _ *http.Request) {
 func (h *Handler) ListTasks(w http.ResponseWriter, r *http.Request) {
 	// Capture the store once so all operations below are scoped to the same
 	// workspace group, regardless of concurrent workspace switches.
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
@@ -221,7 +221,7 @@ func (h *Handler) CreateTask(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	s, ok2 := h.requireStore(w)
+	s, ok2 := h.requireStore(w, r)
 	if !ok2 {
 		return
 	}
@@ -317,7 +317,7 @@ func (h *Handler) BatchCreateTasks(w http.ResponseWriter, r *http.Request) {
 
 	// Capture the store once so all validation and persistence use the same
 	// workspace group, regardless of concurrent workspace switches.
-	s, ok2 := h.requireStore(w)
+	s, ok2 := h.requireStore(w, r)
 	if !ok2 {
 		return
 	}
@@ -618,7 +618,7 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		return
 	}
 
-	s, ok2 := h.requireStore(w)
+	s, ok2 := h.requireStore(w, r)
 	if !ok2 {
 		return
 	}
@@ -888,7 +888,7 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		}
 		// Enforce concurrency limit for manual backlog → in_progress transitions.
 		if newStatus == store.TaskStatusInProgress && oldStatus == store.TaskStatusBacklog && !task.IsTestRun {
-			if !h.checkConcurrencyAndUpdateStatus(r.Context(), w, id, newStatus) {
+			if !h.checkConcurrencyAndUpdateStatus(w, r, id, newStatus) {
 				return
 			}
 			h.insertEventOrLog(r.Context(), id, store.EventTypeStateChange,
@@ -963,7 +963,7 @@ func (h *Handler) DeleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	if !ok {
 		return
 	}
-	s, ok2 := h.requireStore(w)
+	s, ok2 := h.requireStore(w, r)
 	if !ok2 {
 		return
 	}
@@ -982,7 +982,7 @@ func (h *Handler) DeleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 
 // ListDeletedTasks returns all soft-deleted (tombstoned) tasks.
 func (h *Handler) ListDeletedTasks(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}

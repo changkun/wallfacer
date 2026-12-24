@@ -94,7 +94,7 @@ type reviewTranscriptLine struct {
 // their markdown bodies, read from review's incrementally-written session dir.
 // The frontend polls this while a run is in flight.
 func (h *Handler) ReviewTranscript(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}

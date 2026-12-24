@@ -77,14 +77,14 @@ func (h *Handler) GetUsageStats(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	s, ok := h.requireStore(w)
+	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
 
 	tasks, err := s.ListTasks(r.Context(), true /* includeArchived */)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failInternal, err)
 		return
 	}
 
