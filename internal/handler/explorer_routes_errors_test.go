@@ -44,6 +44,8 @@ func TestExplorerRoute_RefusedPaths(t *testing.T) {
 	}
 	wantResponse(t, get(h.ExplorerTree, "tree", outside), http.StatusBadRequest, "outside workspace")
 	wantResponse(t, get(h.ExplorerTree, "tree", filepath.Join(ws, "none")), http.StatusNotFound, "directory not found")
+	writeTestSpec(t, ws, "a.txt", "text")
+	wantResponse(t, get(h.ExplorerTree, "tree", filepath.Join(ws, "a.txt")), http.StatusBadRequest, "file_not_folder")
 	wantResponse(t, get(h.ExplorerFileStream, "file/stream", filepath.Join(outside, "a.md")), http.StatusBadRequest, "outside workspace")
 
 	wantResponse(t, callRoute(t, h.ExplorerWriteFile, http.MethodPut, "/api/explorer/file", "{"), http.StatusBadRequest, "invalid JSON")
