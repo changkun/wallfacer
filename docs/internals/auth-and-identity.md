@@ -62,7 +62,7 @@ Attribution on records (`internal/store/models.go`):
 - `Task.CreatedBy` holds the JWT `sub` of the user who dispatched the task; `Task.OrgID` the owning organization. Both are populated by the handler layer, empty for anonymous creations; the store never resolves claims itself.
 - `TaskEvent.ActorSub` and `TaskEvent.ActorType` attribute every timeline event. `ActorType` is one of `user` (a signed-in human), `service` (a service-account JWT), `apikey` (a request gated only by `WALLFACER_SERVER_API_KEY`), `system` (the runner or a background goroutine with no request context), or empty (legacy/anonymous).
 
-A small set of routes additionally *requires* a principal when auth is configured (`requiresPrincipal` in `internal/cli/server.go`): the spec-comment surface (`ListSpecComments`, `SubmitSpecComment`, `StreamSpecComments`) and `SubmitFeedback`. Spec comments read and write the coordination relay, which serves the connector's cached threads regardless of the browser session, so a logged-out browser must be rejected at the data layer, not just hidden in the SPA. Local mode with no auth remains permissive.
+A small set of routes additionally *requires* a principal where sign-in is configured (`requiresPrincipal` in `internal/cli/server.go`): the spec-comment surface (`ListSpecComments`, `SubmitSpecComment`, `StreamSpecComments`), and in cloud mode `SubmitFeedback`. Spec comments read and write the coordination relay, which serves the connector's cached threads regardless of the browser session, so a logged-out browser must be rejected at the data layer, not just hidden in the SPA. A local run has sign-in configured by default but belongs to its one user, who can create, start and answer tasks without an account.
 
 ## What Sign-In Enables
 

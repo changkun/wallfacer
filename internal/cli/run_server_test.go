@@ -383,6 +383,36 @@ func TestCommand_RunUnknownPage(t *testing.T) {
 	}
 }
 
+// TestCommand_RunFeedbackWithoutAccount holds that a signed-out user of a local
+// run can answer a task, while the comments of other people stay closed.
+func TestCommand_RunFeedbackWithoutAccount(t *testing.T) {
+	ownSignIn(t)
+	s := startRun(t, t.TempDir(), testDocsFS())
+	s.openWorkspace(t, t.TempDir())
+	id := s.createTask(t)
+	// The task is not waiting, so the answer is refused, by the task and not by
+	// the check of the caller.
+	if resp, body := s.do(t, http.MethodPost, "/api/tasks/"+id+"/feedback", `{"message":"go on"}`); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "waiting") {
+		t.Errorf("feedback without an account = %d %q, want 400 because the task is not waiting", resp.StatusCode, body)
+	}
+	if resp, body := s.do(t, http.MethodGet, "/api/spec-comments", ""); resp.StatusCode != http.StatusUnauthorized || !strings.Contains(body, "sign_in_required") {
+		t.Errorf("spec comments without an account = %d %q, want 401 sign_in_required", resp.StatusCode, body)
+	}
+}
+
+// createTask creates a task and returns its id.
+func (s *liveServer) createTask(t *testing.T) string {
+	t.Helper()
+	resp, body := s.do(t, http.MethodPost, "/api/tasks", `{"prompt":"p","timeout":5}`)
+	var task struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal([]byte(body), &task, jsonopt.Read); err != nil || task.ID == "" {
+		t.Fatalf("create a task: %d %s", resp.StatusCode, body)
+	}
+	return task.ID
+}
+
 // TestCommand_RunOpensFilesInTheBrowser opens what the console shows in a
 // frame, an image or a download, which carry the key in the address, and the
 // transcript of a task, which the console reads with the key in a header.
@@ -392,14 +422,7 @@ func TestCommand_RunOpensFilesInTheBrowser(t *testing.T) {
 	writeSpecFile(t, filepath.Join(folder, "artifacts", "deck.html"), "<h1>Deck</h1>")
 	s := startRun(t, dir, fstest.MapFS{"docs/guide/images/board.png": {Data: []byte("a picture")}})
 	s.openWorkspace(t, folder)
-	resp, body := s.do(t, http.MethodPost, "/api/tasks", `{"prompt":"p","timeout":5}`)
-	var task struct {
-		ID string `json:"id"`
-	}
-	if err := json.Unmarshal([]byte(body), &task, jsonopt.Read); err != nil || task.ID == "" {
-		t.Fatalf("create a task: %d %s", resp.StatusCode, body)
-	}
-	logs := "/api/tasks/" + task.ID + "/logs"
+	logs := "/api/tasks/" + s.createTask(t) + "/logs"
 	if resp, body := s.do(t, http.MethodGet, logs, ""); resp.StatusCode/100 != 2 {
 		t.Errorf("transcript with the key in the header: %d %s", resp.StatusCode, body)
 	}

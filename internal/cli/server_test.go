@@ -696,26 +696,19 @@ func TestRequiresStore(t *testing.T) {
 	}
 }
 
-// TestRequiresPrincipal verifies which routes are gated behind an authenticated
-// browser principal. The spec-comment surface and SubmitFeedback (the inline
-// diff-review batch lands on the feedback route) require a principal; ordinary
-// task routes do not.
+// TestRequiresPrincipal holds which routes need a signed-in caller in a local
+// run and in cloud mode.
 func TestRequiresPrincipal(t *testing.T) {
-	gated := []string{
-		"ListSpecComments", "SubmitSpecComment", "StreamSpecComments", "SubmitFeedback",
-	}
-	for _, name := range gated {
-		if !requiresPrincipal(name) {
-			t.Errorf("requiresPrincipal(%q) = false, want true", name)
-		}
-	}
-
-	open := []string{
-		"ListTasks", "CreateTask", "GetEvents", "CompleteTask", "ResumeTask", "GetConfig",
-	}
-	for _, name := range open {
-		if requiresPrincipal(name) {
-			t.Errorf("requiresPrincipal(%q) = true, want false", name)
+	type need struct{ local, cloud bool }
+	for name, want := range map[string]need{
+		"ListSpecComments":   {true, true},
+		"SubmitSpecComment":  {true, true},
+		"StreamSpecComments": {true, true},
+		"SubmitFeedback":     {false, true},
+		"ListTasks":          {}, "CreateTask": {}, "GetEvents": {}, "CompleteTask": {}, "ResumeTask": {}, "GetConfig": {},
+	} {
+		if got := (need{requiresPrincipal(name, false), requiresPrincipal(name, true)}); got != want {
+			t.Errorf("requiresPrincipal(%q) = %+v, want %+v", name, got, want)
 		}
 	}
 }

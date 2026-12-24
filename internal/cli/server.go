@@ -1351,7 +1351,7 @@ func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData
 		if requiresStore(route.Name) {
 			registered = h.RequireStoreMiddleware(registered)
 		}
-		if requiresPrincipal(route.Name) {
+		if requiresPrincipal(route.Name, cloudMode) {
 			registered = h.RequirePrincipalMiddleware(registered)
 		}
 		mux.Handle(route.FullPattern(), registered)
@@ -1522,20 +1522,20 @@ func requiresStore(name string) bool {
 	}
 }
 
-// requiresPrincipal lists the routes that require an authenticated browser
-// principal when auth is configured. The spec-comment surface reads and writes
-// the coordination relay, which serves the connector's cached threads regardless
-// of the browser session, so a logged-out browser must be rejected at the data
-// layer (not just hidden in the SPA). SubmitFeedback joins it: the inline
-// diff-review surface (gutter comments batched into one feedback message) is
-// restricted to signed-in users, gated server-side the same way — and since
-// feedback is a single message string whether composed inline or in the Overview
-// textarea, gating the one route covers both paths. Local mode (HasAuth false) is
-// a no-op, preserving permissive single-user runs. See RequirePrincipalMiddleware.
-func requiresPrincipal(name string) bool {
+// requiresPrincipal reports whether a route needs a signed-in caller where
+// sign-in is configured, which it is by default in a local run as well.
+//
+// The spec comments need one everywhere: they serve what other people wrote,
+// from a relay that holds it whoever asks, so the console hiding them is not
+// enough. Feedback to a waiting agent needs one in cloud mode only. A local run
+// belongs to its one user, who can create and start tasks without an account
+// and must be able to answer them.
+func requiresPrincipal(name string, cloudMode bool) bool {
 	switch name {
-	case "ListSpecComments", "SubmitSpecComment", "StreamSpecComments", "SubmitFeedback":
+	case "ListSpecComments", "SubmitSpecComment", "StreamSpecComments":
 		return true
+	case "SubmitFeedback":
+		return cloudMode
 	default:
 		return false
 	}
