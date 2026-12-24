@@ -297,7 +297,9 @@ func handlerGoroutines() map[string]struct{} {
 	found := map[string]struct{}{}
 	for stack := range strings.SplitSeq(string(buf), "\n\n") {
 		_, creator, _ := strings.Cut(stack, "\ncreated by ")
-		if strings.Contains(stack, "internal/handler.") && !strings.Contains(creator, "internal/handler.NewHandler") {
+		handlers := strings.Contains(stack, "internal/handler.") ||
+			strings.Contains(creator, "trackedwg.(*WaitGroup).Go") // not yet at the handler's code
+		if handlers && !strings.Contains(creator, "internal/handler.NewHandler") {
 			id, _, _ := strings.Cut(stack, " [")
 			found[id] = struct{}{}
 		}
