@@ -44,11 +44,12 @@ export const SCENES = {
   'task-backlog': { at: task(BACKLOG) },
 
   chat: { at: '/chat' },
-  plan: { at: `/plan?spec=${SPEC}` },
+  plan: { at: `/plan?spec=${SPEC}`, settle: 2000 },
   'plan-list': { at: '/plan', open: async (page) => { await page.getByRole('treeitem', { name: /^shared/ }).click(); } },
   'plan-prompt': { at: `/plan?task=${BACKLOG}` },
   'plan-roadmap': { at: '/plan?spec=specs/README.md' },
   'plan-archived': { at: '/plan?spec=specs/identity/authentication.md' },
+  'plan-dispatched': { at: '/plan?spec=specs/local/analytics-export.md' },
   'plan-comments': { at: `/plan?spec=${SPEC}`, open: withComments },
   whiteboard: { at: '/whiteboard', settle: 1500, foreign: '.excalidraw' },
   artifacts: { at: '/artifacts' },
