@@ -164,6 +164,25 @@ const MaxDiffBytes = 16000
 // MaxOversightLogBytes caps the total log size to avoid exceeding prompt limits.
 const MaxOversightLogBytes = 40000
 
+// DefaultTurnsAlone is how many turns in a row a task takes on messages alone
+// before it waits for its person. A workspace can have a number of its own.
+const DefaultTurnsAlone = 5
+
+// MaxLetterBytes is the length of what the agent of one task can write to another
+// one at once.
+const MaxLetterBytes = 16 * 1024
+
+// MaxLettersPerTurn is how many of them it can send in one turn.
+const MaxLettersPerTurn = 20
+
+// LetterInterval is how often the folder of a task is looked at while its agent
+// works. A file is taken at the second look.
+const LetterInterval = time.Second
+
+// ChangedFilesInterval is how long the list of the files that a task has changed
+// is good for while its agent works.
+const ChangedFilesInterval = 10 * time.Second
+
 // MaxBoardManifestBytes is the maximum size for a board manifest JSON.
 const MaxBoardManifestBytes = 64 * 1024
 

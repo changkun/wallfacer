@@ -141,6 +141,16 @@ func TestWorkspaceUpdate_Limits(t *testing.T) {
 	if d.MaxParallel != nil || d.MaxTestParallel == nil || *d.MaxTestParallel != 1 {
 		t.Fatalf("null should clear only max_parallel: %+v", d)
 	}
+
+	// The limit that counts is told as well, because the default is the server's.
+	for _, tc := range []struct {
+		body string
+		want int
+	}{{`{}`, 5}, {`{"max_turns_alone":2}`, 2}, {`{"max_turns_alone":0}`, 0}, {`{"max_turns_alone":null}`, 5}} {
+		if d = put(tc.body); d.TurnsAlone != tc.want || (d.MaxTurnsAlone == nil) != (tc.want == 5) {
+			t.Errorf("after %s: own limit %v, limit %d, want %d", tc.body, d.MaxTurnsAlone, d.TurnsAlone, tc.want)
+		}
+	}
 }
 
 // TestWorkspaceUpdate_UnusableLimit verifies that a limit that is not a whole
@@ -156,7 +166,7 @@ func TestWorkspaceUpdate_UnusableLimit(t *testing.T) {
 	if _, err := h.workspace.Update(created.ID, func(ws *workspace.Workspace) { ws.MaxParallel, ws.MaxTestParallel = &two, &two }); err != nil {
 		t.Fatal(err)
 	}
-	for _, field := range []string{"max_parallel", "max_test_parallel"} {
+	for _, field := range []string{"max_parallel", "max_test_parallel", "max_turns_alone"} {
 		for _, value := range []string{"2.5", "-3", `"4"`, "true"} {
 			r := httptest.NewRequest(http.MethodPut, "/api/workspaces/"+created.ID, strings.NewReader(`{"name":"B","`+field+`":`+value+`}`))
 			r.SetPathValue("id", created.ID)

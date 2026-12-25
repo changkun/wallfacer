@@ -14,6 +14,7 @@ import (
 
 	"latere.ai/x/pkg/atomicfile"
 
+	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
@@ -39,6 +40,9 @@ type Workspace struct {
 	MaxParallel *int `json:"max_parallel,omitzero"`
 	// MaxTestParallel does the same for WALLFACER_MAX_TEST_PARALLEL.
 	MaxTestParallel *int `json:"max_test_parallel,omitzero"`
+	// MaxTurnsAlone is how many turns in a row a task takes on messages of other
+	// tasks before it waits for its person. 0 is no limit, and nil the default.
+	MaxTurnsAlone *int `json:"max_turns_alone,omitzero"`
 
 	// Automation toggles are per-workspace so that switching workspaces does
 	// not carry an "autoimplement on" state into a workspace the user expected
@@ -187,6 +191,7 @@ func NormalizeGroups(groups []Workspace) []Workspace {
 		normalized := group
 		normalized.Folders = ws
 		normalized.MaxParallel = sanitizeLimit(group.MaxParallel)
+		normalized.MaxTurnsAlone = sanitizeLimit(group.MaxTurnsAlone)
 		normalized.MaxTestParallel = sanitizeLimit(group.MaxTestParallel)
 		out = append(out, normalized)
 	}
@@ -257,6 +262,15 @@ func WorkspacesForPrincipal(groups []Workspace, p *Principal) []Workspace {
 		}
 	}
 	return out
+}
+
+// TurnsAlone returns how many turns in a row a task takes without its person, or 0
+// when there is no limit.
+func (w Workspace) TurnsAlone() int {
+	if w.MaxTurnsAlone == nil {
+		return constants.DefaultTurnsAlone
+	}
+	return *w.MaxTurnsAlone
 }
 
 // sanitizeLimit drops negative override values so downstream callers only

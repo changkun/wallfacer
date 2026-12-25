@@ -131,7 +131,11 @@ type workspaceDTO struct {
 	Dormant         bool     `json:"dormant"`
 	MaxParallel     *int     `json:"max_parallel,omitzero"`
 	MaxTestParallel *int     `json:"max_test_parallel,omitzero"`
-	OpenedAt        string   `json:"opened_at,omitzero"` // when somebody went to it last, in RFC3339
+	MaxTurnsAlone   *int     `json:"max_turns_alone,omitzero"`
+	// TurnsAlone is the limit that counts: the default when the workspace has none
+	// of its own, and 0 for no limit.
+	TurnsAlone int    `json:"turns_alone"`
+	OpenedAt   string `json:"opened_at,omitzero"` // when somebody went to it last, in RFC3339
 	// Shipping is how the work of all repositories gets to its users. ShippingOf
 	// has the choices of those that differ, by folder.
 	Shipping   workspace.Shipping            `json:"shipping"`
@@ -151,6 +155,8 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 		Dormant:         ws.Dormant,
 		MaxParallel:     ws.MaxParallel,
 		MaxTestParallel: ws.MaxTestParallel,
+		MaxTurnsAlone:   ws.MaxTurnsAlone,
+		TurnsAlone:      ws.TurnsAlone(),
 		OpenedAt:        ws.OpenedAt,
 		Shipping:        ws.ShippingFor(""), // no folder has this name, so it has no choice of its own
 		ShippingOf:      of,
@@ -237,6 +243,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		// distinguishable from an absent key (leave the override unchanged).
 		MaxParallel     jsontext.Value `json:"max_parallel"`
 		MaxTestParallel jsontext.Value `json:"max_test_parallel"`
+		MaxTurnsAlone   jsontext.Value `json:"max_turns_alone"`
 		// ShippingOf replaces the choices of all repositories that differ.
 		Shipping   *workspace.Shipping           `json:"shipping"`
 		ShippingOf map[string]workspace.Shipping `json:"shipping_of"`
@@ -246,7 +253,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	limits := map[string]*int{}
 	for field, raw := range map[string]jsontext.Value{
-		"max_parallel": req.MaxParallel, "max_test_parallel": req.MaxTestParallel,
+		"max_parallel": req.MaxParallel, "max_test_parallel": req.MaxTestParallel, "max_turns_alone": req.MaxTurnsAlone,
 	} {
 		if raw == nil {
 			continue
@@ -270,6 +277,9 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 		if limit, sent := limits["max_test_parallel"]; sent {
 			ws.MaxTestParallel = limit
+		}
+		if limit, sent := limits["max_turns_alone"]; sent {
+			ws.MaxTurnsAlone = limit
 		}
 		if req.Shipping != nil {
 			ws.Shipping = *req.Shipping

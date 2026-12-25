@@ -305,9 +305,9 @@ func TestSaveGroups_RoundTrip_WithLimits(t *testing.T) {
 	zero := 0
 	neg := -1
 	input := []Workspace{
-		{Name: "Limited", Folders: []string{wsA}, MaxParallel: &mp, MaxTestParallel: &mtp},
-		{Name: "Unlimited", Folders: []string{wsB}, MaxParallel: &zero},
-		{Name: "NegativeSanitized", Folders: []string{wsC}, MaxParallel: &neg},
+		{Name: "Limited", Folders: []string{wsA}, MaxParallel: &mp, MaxTestParallel: &mtp, MaxTurnsAlone: &mtp},
+		{Name: "Unlimited", Folders: []string{wsB}, MaxParallel: &zero, MaxTurnsAlone: &zero},
+		{Name: "NegativeSanitized", Folders: []string{wsC}, MaxParallel: &neg, MaxTurnsAlone: &neg},
 	}
 	if err := SaveGroups(configDir, input); err != nil {
 		t.Fatalf("SaveGroups: %v", err)
@@ -330,6 +330,11 @@ func TestSaveGroups_RoundTrip_WithLimits(t *testing.T) {
 	}
 	if limited.MaxTestParallel == nil || *limited.MaxTestParallel != 2 {
 		t.Errorf("Limited.MaxTestParallel: want 2, got %v", limited.MaxTestParallel)
+	}
+	for name, want := range map[string]int{"Limited": 2, "Unlimited": 0, "NegativeSanitized": 5} {
+		if got := byName[name].TurnsAlone(); got != want {
+			t.Errorf("%s: %d turns without a person, want %d", name, got, want)
+		}
 	}
 
 	unlimited := byName["Unlimited"]
