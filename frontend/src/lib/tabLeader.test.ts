@@ -183,6 +183,18 @@ describe('tabLeader cross-tab SSE relay', () => {
     for (const tab of tabs) expect(tab.unnamed).toEqual(['[{"branch":"next"}]']);
   });
 
+  it('tells the other tabs that the server is away, and that it is back', async () => {
+    const tabs = [await spawnTab(), await spawnTab()];
+    const states = () => tabs.map((t) => t.connState.value);
+    esInstances[0].onopen?.(new Event('open'));
+    expect(states()).toEqual(['ok', 'ok']);
+    esInstances[0].onerror?.(new Event('error'));
+    expect(states()).toEqual(['reconnecting', 'reconnecting']);
+    await vi.advanceTimersByTimeAsync(2000);
+    esInstances.at(-1)!.onopen?.(new Event('open'));
+    expect(states()).toEqual(['ok', 'ok']);
+  });
+
   it('promotes a follower to leader when the leader tab closes (failover)', async () => {
     const leaderTab = await spawnTab();
     const followerTab = await spawnTab();

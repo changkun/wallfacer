@@ -2,7 +2,7 @@ import { ref, onUnmounted } from 'vue';
 import { share } from './tabLeader';
 import { withAuthToken } from '../api/client';
 
-/** Tri-state SSE health, mirroring the legacy status-bar conn dot. */
+/** 'closed' before the first connection and after stop, 'reconnecting' while one is tried. */
 export type ConnState = 'ok' | 'reconnecting' | 'closed';
 
 export interface UseSseOptions {
@@ -25,10 +25,10 @@ export interface UseSseOptions {
   onStaleRestart?: () => void;
 }
 
+/** Under this name the holder of the stream tells the other tabs its state. */
+const STATE = '(state)';
+
 export function useSse(opts: UseSseOptions) {
-  const connected = ref(false);
-  // connState is the richer signal: 'reconnecting' while a retry is pending,
-  // 'closed' when stopped or before the first connect, 'ok' once open.
   const connState = ref<ConnState>('closed');
   let es: EventSource | null = null;
   let retryDelay = opts.initialDelay ?? 1000;
@@ -48,6 +48,11 @@ export function useSse(opts: UseSseOptions) {
 
   const addAuthParam = withAuthToken;
 
+  function say(state: ConnState) {
+    connState.value = state;
+    shared.relay(STATE, state, null);
+  }
+
   function markEvent() {
     lastEventAt = Date.now();
   }
@@ -63,7 +68,6 @@ export function useSse(opts: UseSseOptions) {
   function restartStale() {
     es?.close();
     es = null;
-    connected.value = false;
     opts.onStaleRestart?.();
     connectLeader();
   }
@@ -71,14 +75,13 @@ export function useSse(opts: UseSseOptions) {
   // Leader path: open the real EventSource, drive listeners, relay each event.
   function connectLeader() {
     if (stopped) return;
-    connState.value = 'reconnecting';
+    say('reconnecting');
     es = new EventSource(addAuthParam(opts.url), {
       withCredentials: opts.withCredentials ?? true,
     });
 
     es.onopen = () => {
-      connected.value = true;
-      connState.value = 'ok';
+      say('ok');
       retryDelay = opts.initialDelay ?? 1000;
       markEvent();
     };
@@ -113,8 +116,7 @@ export function useSse(opts: UseSseOptions) {
     }
 
     es.onerror = () => {
-      connected.value = false;
-      connState.value = 'reconnecting';
+      say('reconnecting');
       es?.close();
       es = null;
       if (!stopped) {
@@ -126,12 +128,12 @@ export function useSse(opts: UseSseOptions) {
   }
 
   // Follower path: no EventSource. Subscribe to relayed events and run the same
-  // listeners the leader runs. Followers report 'ok' — relayed events flowing
-  // through the leader is the live signal we have.
+  // listeners the leader runs. A follower takes the stream to be open until the
+  // leader says otherwise, which it does each time it tries again.
   function connectFollower() {
     teardownFollower();
-    connected.value = true;
     connState.value = 'ok';
+    followerUnsubs.push(shared.listen(STATE, (state) => { connState.value = state as ConnState; }));
     if (opts.listeners) {
       for (const name of Object.keys(opts.listeners)) {
         followerUnsubs.push(
@@ -184,7 +186,6 @@ export function useSse(opts: UseSseOptions) {
     teardownLeader();
     teardownFollower();
     if (watchdog) clearInterval(watchdog);
-    connected.value = false;
     connState.value = 'closed';
   }
 
@@ -202,5 +203,5 @@ export function useSse(opts: UseSseOptions) {
   }
   onUnmounted(stop);
 
-  return { connected, connState, stop };
+  return { connState, stop };
 }
