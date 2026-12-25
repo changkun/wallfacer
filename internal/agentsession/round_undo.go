@@ -52,8 +52,8 @@ type UndoneRound struct {
 	Tasks []uuid.UUID
 }
 
-// UndoRound reverts the newest round of the thread that still applies, in the
-// first of the workspaces that has one. The revert is a commit of its own with
+// UndoRound reverts the newest round of the thread that still applies, in
+// whichever of the workspaces it is. The revert is a commit of its own with
 // the trailers of the thread, so rounds of other threads stay in place and
 // numbers keep rising.
 //
@@ -62,30 +62,36 @@ type UndoneRound struct {
 // undone and the user's own edits are in the git stash. The workspace is set
 // with either.
 func UndoRound(ctx context.Context, workspaces []string, thread string) (UndoneRound, error) {
-	for _, ws := range workspaces {
-		commit, found := findRound(ctx, ws, thread)
-		if !found {
-			continue
+	var newest roundCommit
+	var ws string
+	for _, folder := range workspaces {
+		// Each folder counts its rounds from 1, so only the time tells which of
+		// two is newer.
+		if commit, found := findRound(ctx, folder, thread); found && commit.time > newest.time {
+			newest, ws = commit, folder
 		}
-		undone := UndoneRound{Round: commit.round, Summary: commit.summary(), Workspace: ws}
-		diff, err := cmdexec.Git(ws, "show", commit.hash, "--", "specs/").WithContext(ctx).Output()
-		if err != nil {
-			return undone, fmt.Errorf("read round %d: %w", commit.round, err)
-		}
-		undone.Tasks = extractDispatchedTaskIDs(diff)
-		message := buildRevertSubject(undone.Summary, undone.Round) +
-			"\n\n" + planRoundTrailerPrefix + strconv.Itoa(nextPlanRound(ctx, ws)) +
-			"\n" + planThreadTrailerPrefix + thread
-		undone.Files, err = gitcommit.Revert(ctx, ws, commit.hash, message)
-		return undone, err
 	}
-	return UndoneRound{}, ErrNothingToUndo
+	if ws == "" {
+		return UndoneRound{}, ErrNothingToUndo
+	}
+	undone := UndoneRound{Round: newest.round, Summary: newest.summary(), Workspace: ws}
+	diff, err := cmdexec.Git(ws, "show", newest.hash, "--", "specs/").WithContext(ctx).Output()
+	if err != nil {
+		return undone, fmt.Errorf("read round %d: %w", newest.round, err)
+	}
+	undone.Tasks = extractDispatchedTaskIDs(diff)
+	message := buildRevertSubject(undone.Summary, undone.Round) +
+		"\n\n" + planRoundTrailerPrefix + strconv.Itoa(nextPlanRound(ctx, ws)) +
+		"\n" + planThreadTrailerPrefix + thread
+	undone.Files, err = gitcommit.Revert(ctx, ws, newest.hash, message)
+	return undone, err
 }
 
 // roundCommit is a commit with the trailer of a round.
 type roundCommit struct {
 	hash, subject string
 	round         int
+	time          int64 // of the commit, in seconds
 }
 
 // summary returns the subject without its path, or the empty string when the
@@ -119,17 +125,17 @@ func roundCommits(ctx context.Context, ws, thread string) []roundCommit {
 	// %x00 separates fields; %x1E terminates records.
 	out, err := cmdexec.Git(ws, "log",
 		"--grep=^"+planRoundTrailerPrefix,
-		"--format=%H%x00%s%x00%B%x1E").WithContext(ctx).Output()
+		"--format=%H%x00%ct%x00%s%x00%B%x1E").WithContext(ctx).Output()
 	if err != nil {
 		return nil // no repository, or one without commits
 	}
 	var commits []roundCommit
 	for record := range strings.SplitSeq(out, "\x1E") {
-		fields := strings.SplitN(strings.TrimLeft(record, "\n"), "\x00", 3)
-		if len(fields) < 3 {
+		fields := strings.SplitN(strings.TrimLeft(record, "\n"), "\x00", 4)
+		if len(fields) < 4 {
 			continue
 		}
-		subject, body := fields[1], fields[2]
+		subject, body := fields[2], fields[3]
 		if by := planThreadTrailer.FindStringSubmatch(body); thread != "" && (by == nil || by[1] != thread) {
 			continue
 		}
@@ -141,7 +147,11 @@ func roundCommits(ctx context.Context, ws, thread string) []roundCommit {
 		if err != nil {
 			continue // more digits than a round can have
 		}
-		commits = append(commits, roundCommit{hash: fields[0], subject: subject, round: round})
+		when, err := strconv.ParseInt(fields[1], 10, 64)
+		if err != nil {
+			continue // git always writes a number
+		}
+		commits = append(commits, roundCommit{hash: fields[0], subject: subject, round: round, time: when})
 	}
 	return commits
 }

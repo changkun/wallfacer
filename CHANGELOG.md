@@ -264,6 +264,12 @@ committed: the commit log already holds that.
   committed like every other change of a spec. Without that, undoing a chat
   round could take the task out of the spec again.
 
+- In a workspace with several folders, undo takes back the newest round of the
+  chat. It took the newest one of the first folder that had any.
+
+- The output of a task that cannot be read is reported. The console showed an
+  empty log.
+
 - Taking a spec back from the board stops the agent that works on its task.
   Only the card changed, and the agent went on.
 

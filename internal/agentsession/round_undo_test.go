@@ -4,11 +4,14 @@
 package agentsession
 
 import (
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 )
 
 func TestExtractDispatchedTaskIDs(t *testing.T) {
@@ -72,5 +75,39 @@ func TestBuildRevertSubject_MultibyteTruncation(t *testing.T) {
 	}
 	if n := utf8.RuneCountInString(got); n > 80 {
 		t.Errorf("subject rune count = %d, want <= 80", n)
+	}
+}
+
+// TestUndoRound_NewestOfTwoFolders takes back the round that was committed last,
+// also when the first folder has an older one with a higher number.
+func TestUndoRound_NewestOfTwoFolders(t *testing.T) {
+	first, second := spectest.Repo(t), spectest.Repo(t)
+	at := func(when, ws, name string) {
+		t.Helper()
+		t.Setenv("GIT_COMMITTER_DATE", when)
+		snapshot := SnapshotSpecs(t.Context(), []string{ws})
+		spectest.WriteSpec(t, ws, name, "validated", "Text of "+name, nil, nil)
+		round := Round{Message: "write " + name, Reply: "Wrote it.", Thread: "chat"}
+		if _, err := snapshot[0].CommitRound(t.Context(), round, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	at("2026-01-01T10:00:00Z", first, "a.md")
+	at("2026-01-01T10:01:00Z", first, "b.md")
+	at("2026-01-01T10:02:00Z", second, "c.md")
+	t.Setenv("GIT_COMMITTER_DATE", "2026-01-01T10:03:00Z")
+
+	for _, want := range []UndoneRound{
+		{Workspace: second, Files: []string{"specs/c.md"}},
+		{Workspace: first, Files: []string{"specs/b.md"}},
+		{Workspace: first, Files: []string{"specs/a.md"}},
+	} {
+		got, err := UndoRound(t.Context(), []string{first, second}, "chat")
+		if err != nil || got.Workspace != want.Workspace || !slices.Equal(got.Files, want.Files) {
+			t.Errorf("undid %v in %s (%v), want %v in %s", got.Files, got.Workspace, err, want.Files, want.Workspace)
+		}
+	}
+	if _, err := UndoRound(t.Context(), []string{first, second}, "chat"); !errors.Is(err, ErrNothingToUndo) {
+		t.Errorf("error = %v, want ErrNothingToUndo", err)
 	}
 }

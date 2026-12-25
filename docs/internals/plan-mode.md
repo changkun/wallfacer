@@ -352,7 +352,7 @@ Each directive captures:
 - `Plan-Round: N` trailer.
 - `Plan-Thread: <id>` trailer.
 
-`findRound` reads the commits with these trailers from the newest on and takes the first round of the chat that no later commit reverted. The revert has the subject `planning(plan): revert round <N>`, by which a later undo recognizes it, and the trailers of the chat with a round number of its own.
+`findRound` reads the commits with these trailers from the newest on and takes the first round of the chat that no later commit reverted. In a workspace with several folders, the round that was committed last is taken back, whichever folder it is in. The revert has the subject `planning(plan): revert round <N>`, by which a later undo recognizes it, and the trailers of the chat with a round number of its own.
 
 `gitcommit.Revert` stashes the user's uncommitted edits to the files of that commit, reverts them, commits and puts the edits back. On a conflict nothing changes and the answer is 409. When the edits do not fit on the reverted files, the round is undone all the same, and the answer is 409 with the edits kept in the stash.
 
