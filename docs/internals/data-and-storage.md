@@ -45,10 +45,11 @@ The rounds of the chat are counted in a separate place, `~/.wallfacer/agent-sess
 | Run | `SessionID`, `FreshStart`, `Result`, `StopReason`, `Turns`, `ExecutionAttempt`, `Trace`, `Environment`, `TruncatedTurns` | `ExecutionAttempt` counts the attempts, also those whose record was dropped. `Trace` is the record of a run in the server's own process, see [Agents, Fleets and Harnesses](agent-graph-runtime.md). |
 | Agent | `Sandbox`, `SandboxByActivity`, `ModelOverride` | `Sandbox` is the name in the code for the harness of a task. |
 | Limits | `Timeout`, `MaxCostUSD`, `MaxInputTokens` | `Timeout` is in minutes and holds for one run. Zero means no limit for the other two. `MaxInputTokens` counts tokens that were read from the cache or written to it as well. |
-| Messages | `Inbox` | What was said to the agent and is not answered yet, see [Messages](task-lifecycle.md#messages). |
+| Messages | `Inbox`, `Told`, `Asked`, `Alone` | `Inbox` is what was said to the agent and is not answered yet, see [Messages](task-lifecycle.md#messages). `Told` names the news that it was given, so that none is said twice. `Asked` has the questions to other tasks that are open, and `Alone` counts the turns in a row that no person started, see [Messages Between Tasks](task-lifecycle.md#messages-between-tasks). |
 | Failure and retry | `FailureCategory`, `AutoRetryBudget`, `AutoRetryCount`, `RetryHistory` | See [Auto-Retry](task-lifecycle.md#auto-retry). |
 | Usage | `Usage`, `UsageBreakdown` | The totals of the task, and the same by activity. |
 | Working copies | `WorktreePaths`, `BranchName`, `BaseCommitHashes`, `CommitHashes`, `SnapshotDiffs`, `CommitMessage`, `MountWorktrees`, `LastFetchError`, `LastFetchErrorAt` | The maps are keyed by the path of the folder. `SnapshotDiffs` is only for folders without git. `MountWorktrees` lets the agent see the files of related tasks, see [Worktrees & Git](git-worktrees.md#sibling-worktree-access). |
+| Landings | `Merges` | Each time that work of the task has landed, with its commits. It is filled when the task is done, and for a task of an earlier version when it goes on. |
 | Test | `IsTestRun`, `LastTestResult`, `TestRunStartTurn`, `TestFailCount`, `CustomPassPatterns`, `CustomFailPatterns` | `LastTestResult` is `pass`, `fail`, `unknown` (the test gave no answer) or empty (not tested). |
 | Review | `ReviewOutcome`, `ReviewReason`, `ReviewUnresolved`, `ReviewHeadline`, `ReviewSessionDir` | The outcome is `clean`, `attacks`, `unfinished` or empty. Only a clean one lets work be submitted. |
 | Routine | `RoutineIntervalSeconds`, `RoutineEnabled`, `RoutineNextRun`, `RoutineLastFiredAt`, `RoutineSpawnKind`, `RoutineSpawnFlow` | Set only when `Kind` is `routine`. See [Automation](automation.md). |
@@ -143,7 +144,8 @@ What happened to a task is a list of events that only grows. An event has a numb
 | `state_change` | the status before and after, and the trigger |
 | `output` | the answer at the end of a turn, with its stop reason and session |
 | `message` | a message to the agent, when it is given to it: its ID, sender, topic and text |
-| `feedback` | the same in the tasks of earlier versions, with the text only |
+| `letter` | a message that the agent has written to another task (`to`) |
+| `feedback` | the same as `message` in the tasks of earlier versions, with the text only |
 | `error`, `system` | a message |
 | `span_start`, `span_end` | a phase and a label that mark the beginning and end of a piece of work |
 | `prompt_round`, `prompt_round_revert` | a change of the prompt that was made in the chat, and its undoing |

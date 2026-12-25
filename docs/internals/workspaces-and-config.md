@@ -37,6 +37,10 @@ An agent keeps the tasks of its workspace open by itself, also when the board ha
 
 `POST /api/workspaces/{id}/open` answers what the console needs to show a workspace and notes `opened_at`. It moves nobody else.
 
+### Limits
+
+The record of a workspace has three limits: `max_parallel` and `max_test_parallel`, see [Parallel Tasks](automation.md#parallel-tasks), and `max_turns_alone`, the turns in a row that a task takes because [other tasks write to it](task-lifecycle.md#messages-between-tasks). For each, a missing value means the default and 0 means no limit. `turns_alone` in the answers of the API is the number that counts, so that the console does not have to know the default.
+
 ### Opening a Folder
 
 `POST /api/workspaces/open` takes the path of a folder and opens the workspace that has this folder and no other. `Manager.ForFolder` looks for it among those the caller can see and makes one if there is none, under one lock, so that two requests at the same time make only one. When several have the folder, it takes the one opened last. `~` stands for the home folder of the server's user, here and wherever folders are set.

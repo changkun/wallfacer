@@ -10,6 +10,7 @@ A **watcher** is a loop that looks at the board and acts on what it finds. Every
 
 | Watcher | Looks at | Does | Switch |
 |---|---|---|---|
+| messages | Tasks that stand still and have unread messages | Has them go on, see [Messages](#messages) | None, always on |
 | auto-promote | Backlog, and waiting tasks with a failed test | Starts the task, or sends the test result to its agent | `autoimplement` |
 | auto-retry | Failed tasks | Puts the task back into the backlog, see [Auto-Retry](task-lifecycle.md#auto-retry) | None, always on |
 | routines | Routine cards | Starts a task when a routine is due | Per routine |
@@ -31,11 +32,23 @@ All switches are off at first, are stored with the workspace, and are changed wi
 
 ### Starting Tasks
 
-Auto-promote fills the free places in the backlog's order: first the task that the longest chain of others depends on, then the higher one, then the older one. It passes over routines, tasks whose date is in the future, tasks that depend on one that is not done, and tasks that a [chat](plan-mode.md#chats-about-a-task) is changing. A timer is set for the next date, so that a scheduled task starts on time.
+Auto-promote fills the free places in the backlog's order: first the task that the longest chain of others depends on, then the higher one, then the older one. It passes over routines, tasks whose date is in the future, tasks that depend on one whose work has not landed, and tasks that a [chat](plan-mode.md#chats-about-a-task) is changing. A timer is set for the next date, so that a scheduled task starts on time.
 
 Before it looks at the backlog, it sends failed tests back to the agents of their tasks, until a task has failed three tests in a row. This needs no free place.
 
 If an answer is cut off because the model reached its longest answer, the server switches `autoimplement` off for the workspace of that task, in memory. Continuing would mostly cost money.
+
+### Messages
+
+The watcher `messages` (`internal/handler/automation_messages.go`) runs whatever the switches say, because whoever wrote a message wants it read. It looks at every change of the store and does three things:
+
+1. It tells the tasks that have asked one that is over what became of it (`Store.SettleLetters`).
+2. It has the tasks go on that a person has written to and that could not go on at once, for example because their work was landing or the server had stopped. This needs no free place.
+3. It has the waiting tasks go on that another task has asked something, or answered. This needs a free place, like a task of the backlog, and comes before the backlog.
+
+A task that has used up its cost or tokens stays, and so does one that has had its [turns without a person](task-lifecycle.md#messages-between-tasks).
+
+A task whose agent waits for an answer is not finished. The watchers for tests, reviews and submitting pass over it.
 
 ### What the Host Says
 
@@ -52,7 +65,7 @@ The host watcher does by itself what a person does with "Fix it" and "Send to th
 
 Each workspace has a limit for tasks and one for tests, `max_parallel` and `max_test_parallel` in its record. A limit of 0 means none. Without a value of its own, the workspace uses `WALLFACER_MAX_PARALLEL` and `WALLFACER_MAX_TEST_PARALLEL`. Without those, one task and two tests run at a time.
 
-The limit holds for starting a task, by the watcher or by hand (409 `parallel_limit`). Messages, resume, sync, commit and routines are not limited by it.
+The limit holds for starting a task, by the watcher or by hand (409 `parallel_limit`), and for a turn that another task has caused. Messages of a person, resume, sync, commit and routines are not limited by it.
 
 Because several workspaces work at once, one more number counts for all of them together: `WALLFACER_MAX_AGENTS`, 8 when it is not set, and 0 for no limit. It works in two places:
 

@@ -24,11 +24,13 @@ A task is started when all of this holds:
 
 - Fewer tasks run than the number allows, which is set under Settings › Execution and can differ for each [workspace](workspaces.md).
 - Fewer than eight tasks and tests run in all workspaces together. `WALLFACER_MAX_AGENTS` changes this number, and 0 takes it away.
-- Everything it waits for is done.
+- The work of every task that it waits for has landed.
 - Its date, if it has one, has come.
 - No agent is just changing its text.
 
 Of several such tasks, the one that most others wait for goes first, then the one that stands higher in the backlog. Routines are never started this way; they have a [clock of their own](routines.md).
+
+Tasks that go on because [another task has written to them](board.md#messages-between-tasks) come before new ones. They do so without this switch as well.
 
 A task whose test failed goes back to its agent with the report of the test. After three failed tests in a row it waits for you.
 
@@ -55,6 +57,10 @@ Both need the [connection to GitHub](configuration.md#github-tab), and look ever
 - Everything is sent once. If the first repair did not help, the next step is yours.
 - Reviews of people who may not write to the repository are never sent by themselves, because their text could tell the agent to do anything. Read them, then press **Send to the agent**.
 - Once you have accepted the work, what the agent changes goes into the same pull request by itself. Before that it waits for you, as always.
+
+## What the switches leave alone
+
+A task whose agent has asked another task something is not finished. Until the answer is there, it is not tested, reviewed or accepted by itself.
 
 ## How a review works
 

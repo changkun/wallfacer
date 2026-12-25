@@ -19,6 +19,7 @@ stateDiagram-v2
     committing --> waiting : a person has to decide
     failed --> in_progress : message, resume, sync
     failed --> backlog : retry
+    done --> in_progress : message
 ```
 
 The drawing leaves out cancelling and retrying, which the table has.
@@ -29,7 +30,7 @@ The drawing leaves out cancelling and retrying, which the table has.
 | `in_progress` | an agent works on it, or its working copy is being updated | the end of the run, cancel |
 | `waiting` | the agent has stopped and a person has to decide | a message, resume, test, sync, done, retry, cancel |
 | `committing` | its work was accepted and lands, or waits for its turn to | the end of the landing, take out |
-| `done` | the work is in the branch of the user | retry |
+| `done` | the work is in the branch of the user | a message of a person, retry |
 | `failed` | the run failed; the changes are kept | a message, resume, sync, retry, cancel |
 | `cancelled` | stopped by a person; the changes are gone, the record stays | retry |
 
@@ -56,9 +57,9 @@ Of the statuses, a request can set three: `in_progress` starts a task from the b
 
 ### Dependencies
 
-`DependsOn` lists tasks that must be done first. It holds back only the automatic start. A person can start a task before its dependencies are done.
+`DependsOn` lists tasks whose work must have landed first. It holds back only the automatic start. A person can start a task earlier.
 
-- `AreDependenciesSatisfied` says yes only when every task in the list exists and is done. An ID that leads nowhere counts as not done.
+- `AreDependenciesSatisfied` says yes only when every task in the list exists and its work has landed, which stays so when that task [goes on](#after-the-landing). An ID that leads nowhere counts as not landed.
 - Cancelling or deleting a task removes it from the lists of the tasks that wait for it, so they are not blocked forever.
 - A dependency that would make tasks wait for each other is refused.
 - In a batch, `depends_on_refs` can name tasks of the same batch by their `ref`. The store creates them in an order in which each comes after those it depends on.
@@ -79,17 +80,17 @@ The rest of this section is about the first two. The time limit of the task, 60 
 
 ### Before the Agent Starts
 
-The runner makes sure that the task has a working copy, a git worktree, of every folder of its workspace. [Worktrees & Git](git-worktrees.md) explains how it is created and repaired. When that fails, the task fails with `worktree_setup`.
+The runner makes sure that the task has a working copy, a git worktree, of every folder of its workspace. [Worktrees & Git](git-worktrees.md) explains how it is created and repaired. When that fails, the task fails with `worktree_setup`. Then it opens the [folder of the task](#the-folder-of-a-task), and a goroutine keeps that folder up to date as long as the run lasts (`mail` in `mail.go`).
 
 ### One Turn
 
 A turn is one start of the harness and its answer. `turn` in `execute.go` does this:
 
-1. Write a fresh description of the board for the agent, see [Board Context](#board-context).
+1. Write a fresh description of the other tasks, see [The Folder of a Task](#the-folder-of-a-task).
 2. Take the [messages](#messages) that wait, and make the prompt of them.
 3. Start the harness in the working copy, with this prompt and the session of the turn before.
 4. Store what it printed in `outputs/` and add its tokens and cost to the task.
-5. Store the answer, the session and any new commits, and take the answered messages off the task.
+5. Store the answer, the session and any new commits, send what the agent wrote to other tasks, and take the answered messages off the task.
 6. Decide what comes next, by the first line of this table that fits.
 
 | The turn ended with | What happens |
@@ -98,7 +99,8 @@ A turn is one start of the harness and its answer. `turn` in `execute.go` does t
 | more cost or tokens than the task allows | `waiting`, with the category `budget_exceeded` |
 | an error, a crash or the time limit | `failed`, with a category |
 | `max_tokens` or `pause_turn` as the reason to stop | the next turn begins in the same session |
-| any other answer, and messages came in the meantime | the next turn begins with them |
+| any other answer, and messages came in the meantime | the next turn begins with them, unless the task has had its [turns without a person](#messages-between-tasks) |
+| any other answer, the work was accepted before, and no question of the task is open | `committing` |
 | any other answer | `waiting`, and a summary is written in the background |
 
 An answer that was cut off at `max_tokens` also turns off the automatic start of tasks for this workspace until it is turned on again or the server restarts.
@@ -109,36 +111,60 @@ In a fleet other than `implement`, the runner starts each agent in turn, and age
 
 ### Messages
 
-Everything that is said to the agent of a task is a `Message` on that task (`Inbox`): what a person writes, what a failed test found, a conflict, and the output of a failed check. There is one way to start a turn, and it takes what waits there. `internal/store/messages.go` has the rules and `internal/runner/messages.go` the words.
+Everything that is said to the agent of a task is a `Message` on that task (`Inbox`): what a person writes, what another task writes, what a failed test found, a conflict, and the output of a failed check. There is one way to start a turn, and it takes what waits there. `internal/store/messages.go` has the rules and `internal/runner/messages.go` the words.
 
 When a message is read depends on the state of the task:
 
-| State | A message of a person | A message of Wallfacer |
-|---|---|---|
-| `backlog` | with the prompt, in the first turn | does not occur |
-| `in_progress` | in the next turn, which begins when the present one ends | the same |
-| `waiting`, `failed` | starts a turn | waits for the next turn |
-| `committing` | when the work does not land, or not yet | the same |
-| `done`, `cancelled` | is refused with `task_reads_no_messages` | does not occur |
+| State | A message of a person | One of another task | One of Wallfacer |
+|---|---|---|---|
+| `backlog` | with the prompt, in the first turn | the same | does not occur |
+| `in_progress` | in the next turn, which begins when the present one ends | the same | the same |
+| `waiting` | starts a turn | a question or an answer starts a turn when there is room; anything else waits for the next turn | waits for the next turn |
+| `failed` | starts a turn | nobody reads it; the sender is told | waits for the next turn |
+| `committing` | when the work does not land, or starts a turn after it has | when the work does not land; after a landing the sender is told | when the work does not land |
+| `done` | starts a turn, see [After the Landing](#after-the-landing) | the sender is told, with the commit | does not occur |
+| `cancelled` | is refused with `task_reads_no_messages` | the sender is told | does not occur |
 
 These hold for every message:
 
 - **It is stored before it is confirmed.** `Post` writes the task, and only then the request is answered.
-- **It is given once.** `GiveMessages` marks it with the turn, and `MessagesRead` takes it off the task when the agent has answered. A turn that ended without an answer leaves it there, and the next turn gives it again. After a restart, `StartWaitingTasks` has the tasks go on whose person wrote to them.
+- **It is given once.** `GiveMessages` marks it with the turn, and `MessagesRead` takes it off the task when the agent has answered. A turn that ended without an answer leaves it there, and the next turn gives it again. After a restart, the watcher [messages](automation.md#messages) has the tasks go on that somebody wrote to.
 - **It is on the timeline** as an event `message`, from the turn on that it was given in. A message that was given twice is there twice with the same ID.
 - **It can be taken back** until it is given, with `DELETE …/tasks/{id}/messages/{message}`.
-- **Wallfacer has one message about each topic**: the test (`test`), the conflict (`conflict`) and the check (`check`). A new one takes the place of the one that waits. Only one from a landing starts a turn by itself.
+- **Wallfacer has one message about each topic**: the test (`test`), the conflict (`conflict`), the check (`check`) and files that another task changes too (`files`). A new one takes the place of the one that waits. Only one from a landing starts a turn by itself.
 
-A message that starts a turn clears the test result and the review, because they were about the work as it was. A task that has used up its cost or tokens keeps its messages until the limit is raised.
+A message that starts a turn clears the test result and the review, because they were about the work as it was. One that is about something else than the work (`Aside`), such as a question of another task, leaves them, and they go only when the turn has changed files. A task that has used up its cost or tokens keeps its messages until the limit is raised.
 
 `POST …/tasks/{id}/stop` ends the present turn. The agent then reads what waits, and without any message the task waits for its person.
+
+### Messages Between Tasks
+
+An agent writes to another task with a file in its [folder](#the-folder-of-a-task), and `office` in `internal/runner/letters.go` sends it. While the agent works, the outbox is looked at every second, and a file is sent once it has been the same for two looks. At the end of the turn everything is sent. An agent that cannot write to the folder puts the same lines at the end of its answer, each after a line `--- message`. No code asks which harness runs.
+
+`Store.Send` gives the message to the other task:
+
+- **It arrives once.** Its ID is made from the sender and the content, so what is sent again after a restart changes nothing. The timeline of the sender has it as an event `letter`, which may be there twice with the same ID.
+- **A question is open on the task that asked** (`Asked`) until the answer comes. The turn ends in the meantime, nothing waits inside one, so two tasks that ask each other do not block each other. A task with an open question is `waiting`. It is not tested, reviewed or submitted by itself (`WaitsForAnswer`), and accepted work does not land.
+- **Every question is answered.** The task that was asked is given it in a turn. If it writes back, that is the answer; if it does not, the text that it ends the turn with is. When the turn was cut off, the question is given again. Such a turn does not replace the `Result` of the task.
+- **A task that is over does not answer.** When it is done, has failed or was cancelled, Wallfacer tells the sender so, with the commit of the work that has landed. `SettleLetters` does the same for a task that ends with unread messages of others.
+- **Only tasks of the same workspace reach each other.** An unknown receiver, a file without text and one that is too long come back to the sender as a message that says what is wrong.
+
+Three limits keep this in bounds. A message has at most 16 KiB. An agent sends at most 20 in a turn. And a task takes at most `max_turns_alone` turns in a row that no person has started, 5 unless the workspace says otherwise. `Alone` counts them, and a message of a person sets it back. Over the limit, messages wait and the console says that the task has paused.
+
+The first prompt says in a few lines what the folder is for (`tellOfOthers` in `internal/runner/messages.go`), and so does every prompt for an agent that does not continue its session. This is left out while there is no other open task. An agent that began alone learns of the others when one of them writes to it: each message says who sent it and what becomes of the answer.
+
+### After the Landing
+
+A task that is `done` goes on when its person writes to it. `Merges` keeps each landing with its time, commits, bases and pull requests, and the task gets a new branch and a new working copy, see [Worktrees & Git](git-worktrees.md#going-on-after-a-landing). The session stays. The next landing is an ordinary one.
+
+`HasLanded` holds from the first landing on, whatever becomes of the task later. So tasks that depend on it do not wait again, and the spec that it was made from is not asked to change a second time.
 
 ## What a Person Can Do
 
 | Action | Allowed from | What it does |
 |---|---|---|
 | start | `backlog` | Refused when the workspace already runs as many tasks as it may. |
-| message | all but `done` and `cancelled` | See [Messages](#messages). |
+| message | all but `cancelled` | See [Messages](#messages). |
 | stop the turn | `in_progress` | The agent stops and reads the messages that wait. |
 | resume | `failed`, `waiting` | The agent continues in its session. Refused without a session, or when the task has used up its cost or tokens. |
 | test | `waiting` | See [Test Verification](#test-verification). |
@@ -150,7 +176,7 @@ A message that starts a turn clears the test result and the review, because they
 | cancel | `backlog`, `in_progress`, `waiting`, `failed` | See below. |
 | delete | all but `committing` | A running task is cancelled first. It can be restored for some days, see [Deleting and Restoring](data-and-storage.md#deleting-and-restoring). |
 
-A message, resume and sync do not wait for a free place. They work on something that has already begun.
+A message of a person, resume and sync do not wait for a free place. They work on something that has already begun.
 
 **Cancel** stores the new state first and stops the agents afterwards. In this order a run that is between two turns sees the state and does not start another. Then the working copies and the branch of the task are removed. The events and outputs stay. Cancelling a routine cancels the tasks it has created that are still open, and turns it off.
 
@@ -193,11 +219,42 @@ A failed test leaves its answer as a [message](#messages) for the agent and rais
 
 If the working copy changes after a test, for example because a conflict had to be resolved, the verdict is dropped. If it was only put on newer commits, the verdict stays and counts them, see [What a Test Has Seen](git-worktrees.md#what-a-test-has-seen).
 
-## Board Context
+## The Folder of a Task
 
-Each agent is told what else is on the board, so that it does not work against another task. Before each turn the runner writes a file `board.json` to a temporary directory and passes its path in the variable `WALLFACER_BOARD_JSON`. The code is in `internal/runner/board.go`.
+Each task has a folder `.task` beside its working copies, whose path the agent gets in the variable `WALLFACER_TASK_DIR`. It is outside of the working copies, so nothing in it becomes part of the work, and it is removed with them. The code is in `internal/runner/taskfolder.go`.
+
+| Name | What it holds |
+|---|---|
+| `board.json` | the tasks of the workspace |
+| `inbox/` | the messages to this task, one file each. One that is taken back before it is read goes |
+| `outbox/` | what the agent writes to other tasks. A file goes when it is sent |
+
+A file in the outbox begins with a head, and its text follows:
+
+```
+to: a1b2c3d4
+asks: yes
+
+Do you still rename Store.Get? I am about to call it in internal/runner.
+```
+
+An agent is a program of the same user and could read and write more than this folder. The folder is an arrangement and no protection. Codex and Cursor hold their agents back by a sandbox. Codex is started with this folder as one more that may be written (`Request.Writable`); Cursor has no option for that, so its agent writes at the end of the answer. The key of the server is not in the environment of an agent.
+
+### The Board
+
+`board.json` is written before each turn and again during a turn, at most once a second, when a task changes. Its path is also in `WALLFACER_BOARD_JSON`. The code is in `internal/runner/board.go`.
 
 The file has every task that is not archived and shares a folder with this one. The task's own entry (`is_self`) is complete. Of the others it has the first 500 characters of the prompt and the first 1,000 of the result. Session IDs are left out, so that no agent can enter the session of another. A file above 64 KiB is still written, and the server logs a warning.
+
+| Field | What it says |
+|---|---|
+| `waits_for` | the tasks that have to land first, and those that were asked something |
+| `files`, `more_files` | the files that the task has changed and that have not landed, up to a limit, and how many more there are |
+| `merged` | the last commit that landed in each folder |
+
+The files come from git and not from the agent (`internal/runner/changedfiles.go`). For a task at work git is asked every 10 seconds at most, for others when the task has changed.
+
+When two tasks at work change the same file, both get a message about it, once for each file.
 
 If the user allowed it for the task, the agent also learns where the working copies of these tasks are, see [Sibling Worktree Access](git-worktrees.md#sibling-worktree-access).
 

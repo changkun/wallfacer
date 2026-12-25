@@ -20,7 +20,7 @@ A workspace is one or more folders that belong together, with one board, its cha
 
 A task is one piece of work for an agent: a text that says what to do, and a result that you accept or not. It is a card on the [board](board.md) and moves from **Backlog** through **In progress** and **Waiting** to **Done**.
 
-Each task has its own copy of the project, a git worktree on a branch named `task/` and the first eight letters of its ID. Many tasks can therefore work on the same project at once, and none of them changes your files before its result is accepted. Then its changes are committed and merged, and the copy is removed. In a folder without git, Wallfacer keeps track of the changes with a snapshot instead.
+Each task has its own copy of the project, a git worktree on a branch named `task/` and the first eight letters of its ID. Many tasks can therefore work on the same project at once, and none of them changes your files before its result is accepted. Then its changes are committed and merged, and the copy is removed. The agents of a workspace see what the others are doing, and can write to each other; see [Messages between tasks](board.md#messages-between-tasks). In a folder without git, Wallfacer keeps track of the changes with a snapshot instead.
 
 ## Spec
 

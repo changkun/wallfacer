@@ -28,7 +28,7 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 | **Fleet** | The agents that work on it, one after another or together; see [Agents](agent-graph.md). |
 | **Tags** | Words to filter by. `priority:high` and `impact:8` are shown first on the card, and the backlog can be ordered by impact. |
 | **Starts** | By hand or by the automation, not before a date and time, or again and again as a [routine](routines.md). |
-| **Waits for** | Tasks that have to be done first. |
+| **Waits for** | Tasks whose work has to land first. |
 
 **More options** holds what a test should check, the harness, the model, the time limit of a run (one hour unless you set another one), a cost limit in US dollars and a limit of input tokens.
 
@@ -66,6 +66,8 @@ A card shows the next step as a button and the rest in its menu. The open task a
 
 **Resume** and **Review** need a session of the agent, **Sync** a working copy; without one they are not offered.
 
+You can also write to the agent of a task, whether it works, waits, has failed or is done; see [Writing to the agent](#writing-to-the-agent).
+
 ## Landing
 
 Work that you accept lands on its branch: the one that was checked out in your folder when the task started. Accepted tasks for the same repository land one after the other, in the order in which you accepted them. The card says "2nd for main" while the task waits for its turn, and then what is done with it, such as "Rebasing" or "Checking".
@@ -99,7 +101,7 @@ The server knows seven states, and refuses every step that is not in this table.
 | `waiting` | `in_progress`, `committing`, `cancelled` |
 | `committing` | `done`, `in_progress`, `waiting` |
 | `failed` | `in_progress`, `backlog`, `cancelled` |
-| `done` | `cancelled` |
+| `done` | `in_progress`, `cancelled` |
 | `cancelled` | `backlog` |
 
 ```mermaid
@@ -119,11 +121,12 @@ stateDiagram-v2
     failed --> in_progress : message / resume
     failed --> backlog : retry
     failed --> cancelled
+    done --> in_progress : message
     done --> cancelled
     cancelled --> backlog : retry
 ```
 
-A task never goes from `in_progress` to `done` directly. It always waits first, for you, for a test, or for the automation that accepts tested work. [Task Lifecycle](../internals/task-lifecycle.md) and [Git Worktrees](../internals/git-worktrees.md) describe what happens inside. The console calls `committing` **Landing**.
+A task that is done goes on when you write to its agent. It never goes from `in_progress` to `done` directly. It always waits first, for you, for a test, or for the automation that accepts tested work. [Task Lifecycle](../internals/task-lifecycle.md) and [Git Worktrees](../internals/git-worktrees.md) describe what happens inside. The console calls `committing` **Landing**.
 
 A failed task says why on its card: it ran out of time or budget, the working copy could not be set up or brought up to date, the agent stopped unexpectedly or reported an error, or there was no access to the model. Some of these are tried again by themselves; see [Automation](automation.md).
 
@@ -156,18 +159,40 @@ A task in the backlog has only **Overview** and **History**.
 
 ### Writing to the agent
 
-You can write to the agent at any time, beside every tab, until the task is done or cancelled. In **Changes** you can also write a comment on a line. All comments and the message are sent together.
+You can write to the agent at any time, beside every tab, unless the task is cancelled. In **Changes** you can also write a comment on a line. All comments and the message are sent together.
 
 | The task | When the agent reads the message |
 |---|---|
 | waits for you, or has failed | at once; the agent goes on in the same session |
 | is being worked on | after the present turn |
 | is in the backlog | with the text of the task, when it starts |
-| is being committed | after the commit, if it could not be merged |
+| is landing | after the landing; if it cannot land, the agent reads the message with the reason |
+| is done | at once; see [Going on after the landing](#going-on-after-the-landing) |
 
 Until then the message stands above the field, and the card says that there is one. You can change it with the pencil or **Cancel** it. **Stop and read now** ends the present turn, so that the agent reads it at once. A message is kept when you close the page or restart Wallfacer.
 
 When a test has failed, what it found is there as a message **From Wallfacer**. The agent reads it with your next message, or by itself when the automation is on.
+
+### Going on after the landing
+
+A task that is done keeps its conversation. Write what else you want, and its agent goes on in the same session, with a new working copy of the branch as it is now. When you accept the work, it lands a second time. This can be repeated.
+
+The details beside the tabs list each landing. **Changes** has all commits of the task, and below them the files that have changed since it last landed. Tasks that waited for this one do not wait again. If you cancel it now, only the new changes are thrown away.
+
+### Messages between tasks
+
+Agents that work at the same time know of each other. Each one can read which tasks there are, what they are for, and which files they have changed. It can also write to another task of the same workspace, for example to ask whether a function will be renamed. You set nothing up for this, and it works between different harnesses.
+
+- **A question** is read when the present turn of the other agent ends. If that task waits for you, it goes on for the answer, as soon as there is room for one more task. The answer comes back in the same way.
+- **The task that asked** waits meanwhile. Its card says "Waits for an answer from" and the name of the other task. The automation does not test, review or accept it until then. You can: write to it, or press **Done**.
+- **A task that is done, has failed or was cancelled** does not answer. Wallfacer says so in its place, and names the commit when the work has landed.
+- **The same file.** When two tasks at work change the same file, both agents are told. This is often enough to avoid a conflict later.
+
+Messages stand under **History** on both tasks, each with a link to the other one.
+
+So that two agents do not talk without end, a task goes on by itself at most five times in a row. Then its card says "Paused after 5 turns without you". Write to the agent, and it goes on and reads what has come in. The number is a setting of the [workspace](workspaces.md#changing-one).
+
+An answer alone changes nothing about a task that waits for you: the result of its test stays, unless files were changed.
 
 ### Commits
 

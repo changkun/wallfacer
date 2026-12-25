@@ -151,7 +151,7 @@ A sync is refused while a rebase, merge, cherry-pick or revert is unfinished in 
 
 ## Repair and Removal
 
-A working copy is removed when its task has landed, was cancelled or deleted, and when a retry asks for a fresh start. Processes that still run in it are stopped first. The records of the task stay (see [Data and Storage](data-and-storage.md)).
+A working copy is removed when its task has landed, was cancelled or deleted, and when a retry asks for a fresh start. Processes that still run in it are stopped first. The folders beside it go with it: [`.task`](task-lifecycle.md#the-folder-of-a-task) and the records of a [review](automation.md#review). The records of the task stay (see [Data and Storage](data-and-storage.md)).
 
 Two background jobs cover what a crash or a stray command leaves behind.
 
@@ -169,9 +169,15 @@ Two background jobs cover what a crash or a stray command leaves behind.
 
 Creating, repairing and removing all hold `worktreeMu`, and the collection reads the task under that lock. A task that starts again at that moment keeps its copies.
 
+## Going On After a Landing
+
+When a person writes to a task that is done, `EnsureTaskWorktrees` makes new working copies at the same paths. They begin at the target branch in the user's repository as it is now. That is the stored target, whatever is checked out in the folder. If the target is gone, it is the branch that is checked out. The branch is `task/<first 8 characters of the task id>-<n>`, with 2 for the second time, because the host may know the first one by a pull request that is merged.
+
+The commits of each landing are in `Merges`. `CommitHashes` has the last commit of each repository; one that got nothing new in the last landing keeps the commit of an earlier one.
+
 ## Sibling Worktree Access
 
-A task can be allowed to read the working copies of other tasks. This is the field `MountWorktrees`, set when the task is created or while it is in the backlog. The agent then gets a second file beside the [board](task-lifecycle.md#board-context), whose path is in `WALLFACER_SIBLING_WORKTREES_JSON`:
+A task can be allowed to read the working copies of other tasks. This is the field `MountWorktrees`, set when the task is created or while it is in the backlog. The agent then gets a second file beside the [board](task-lifecycle.md#the-board), whose path is in `WALLFACER_SIBLING_WORKTREES_JSON`:
 
 ```json
 {

@@ -39,7 +39,7 @@ A harness without sessions gets the whole request again in place of a short foll
 
 `runOn` in `internal/runner/agent.go` does one run on one harness, and every agent of the server is started there. `HostBackend` in `internal/executor/host.go` starts the program:
 
-- It runs as an ordinary process of the user, in the working copy of the first folder of the workspace. The programs are started with the options that let them act without asking, since nobody is there to answer. Wallfacer does not lock them in. Codex alone is told to write only in its working copy, and enforces that itself.
+- It runs as an ordinary process of the user, in the working copy of the first folder of the workspace. The programs are started with the options that let them act without asking, since nobody is there to answer. Wallfacer does not lock them in. Codex and Cursor are started with a sandbox of their own, which they enforce themselves: they write only in the working copy, and Codex also in the [folder of the task](task-lifecycle.md#the-folder-of-a-task).
 - Its environment is that of the server, then the `.env` file, then what the runner sets for this run. Later values win.
 - It has a lower priority than other programs (`WALLFACER_AGENT_NICE`), and no more than `WALLFACER_MAX_AGENTS` run at once in the whole server, see [Parallel Tasks](automation.md#parallel-tasks). A run over the limit waits.
 - It starts in a process group of its own. To stop it, the group gets a request to end, and is killed five seconds later.
