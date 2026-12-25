@@ -1575,7 +1575,7 @@ func TestUpdateWorkspaces_SubscriptionUpdatesHandlerStore(t *testing.T) {
 		defer h.snapshotMu.RUnlock()
 		return h.store
 	}
-	deadline := time.Now().Add(500 * time.Millisecond)
+	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
 		if mirroredStore() != storeBefore {
 			break
@@ -1626,7 +1626,7 @@ func TestForCurrentStore_ScopesToViewedGroup(t *testing.T) {
 	}
 
 	// Wait for the subscription goroutine to propagate the snapshot.
-	deadline := time.Now().Add(500 * time.Millisecond)
+	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
 		if s, _ := h.currentStore(); s != nil && s != sA {
 			break
@@ -1708,7 +1708,7 @@ func TestCountInProgress_ScopedToViewedGroup(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("switch group: %d: %s", w.Code, w.Body.String())
 	}
-	deadline := time.Now().Add(500 * time.Millisecond)
+	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
 		if s, _ := h.currentStore(); s != nil && s != sA {
 			break
@@ -1825,7 +1825,7 @@ func TestAutomationToggles_ScopedPerWorkspaceGroup(t *testing.T) {
 	// Poll until the subscription goroutine has applied the B snapshot
 	// and cleared the toggles. The HTTP PUT completes before
 	// applySnapshot runs on the manager's subscription goroutine.
-	deadline := time.Now().Add(500 * time.Millisecond)
+	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
 		if !h.AutoimplementEnabled() && !h.AutotestEnabled() {
 			break
@@ -1852,7 +1852,7 @@ func TestAutomationToggles_ScopedPerWorkspaceGroup(t *testing.T) {
 	// Poll until the subscription goroutine has reapplied the A snapshot
 	// and the toggles have been restored — the workspace update returns
 	// before applySnapshot runs on the subscription goroutine.
-	deadline = time.Now().Add(500 * time.Millisecond)
+	deadline = time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
 		if h.AutoimplementEnabled() && h.AutotestEnabled() {
 			break

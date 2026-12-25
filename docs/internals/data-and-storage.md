@@ -174,7 +174,7 @@ A task remembers who created it and in which organization. `Principal` in `inter
 
 A task without an owner was created while nobody was signed in. This rule depends on whether there is a signed-in user, on a person's own machine too. Workspaces are filtered by the same rule.
 
-A request about one task applies the same table through `FindTask`, for live, archived and deleted tasks. `Handler.WithTask` (`internal/handler/request.go`) wraps every route under `/api/tasks/{id}` with it and answers 404 `task_not_found`, so that a task somebody may not see looks like one that does not exist. Routines and tasks named in a request body are looked up the same way, and a chat about a hidden task is hidden with it.
+A request about one task follows the same rule. `Handler.WithTask` in `internal/handler/request.go` stands before every route under `/api/tasks/{id}` and answers 404 `task_not_found` for a task that the caller may not see, as if there were none. Routines, tasks named in a request body and chats about a task are checked in the same way.
 
 ## Task Search
 
