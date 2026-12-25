@@ -104,7 +104,7 @@ const staleSessionReply = `{"type":"result","subtype":"error","is_error":true,"s
 
 // turnFixture is a handler whose agent session is driven by a scripted agent.
 type turnFixture struct {
-	h       *Handler
+	h       *Board
 	store   *store.Store
 	session *agentsession.Runtime
 	agent   *scriptedAgent

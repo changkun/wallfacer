@@ -31,15 +31,15 @@ var skipDirs = map[string]bool{
 // Each path begins with the name of its workspace folder, which tells the
 // folders apart in a prompt.
 // Results are served from a per-workspace cache; see fileIndex for invalidation policy.
-func (h *Handler) GetFiles(w http.ResponseWriter, r *http.Request) {
-	workspaces := h.visibleWorkspaces(r.Context())
+func (b *Board) GetFiles(w http.ResponseWriter, r *http.Request) {
+	workspaces := b.visibleWorkspaces(r.Context())
 	files := make([]string, 0, 256)
 
 	for _, ws := range workspaces {
 		if len(files) >= constants.MaxFileListSize {
 			break
 		}
-		wsFiles := h.fileIndex.Files(ws)
+		wsFiles := b.fileIndex.Files(ws)
 		remaining := constants.MaxFileListSize - len(files)
 		if len(wsFiles) > remaining {
 			wsFiles = wsFiles[:remaining] // utf8-safe: element slice, not a string

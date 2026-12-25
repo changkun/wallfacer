@@ -61,8 +61,8 @@ var failTaskTrace = newFailure(http.StatusInternalServerError, "task_trace_unrea
 // empty nodes and edges with 200, so the client renders nothing without special
 // casing. json.Unmarshal matches keys case-insensitively, so the capitalized
 // stored keys bind to the lowercase-tagged fields directly.
-func (h *Handler) TaskTrace(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := h.currentStore()
+func (b *Board) TaskTrace(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	s := b.currentStore()
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)

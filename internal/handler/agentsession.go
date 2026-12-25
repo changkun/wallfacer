@@ -33,14 +33,14 @@ var (
 
 // requireChats returns the chats of the open workspace. It answers the request
 // when it returns false.
-func (h *Handler) requireChats(w http.ResponseWriter, r *http.Request) (*agentsession.Manager, bool) {
-	if !h.requireVisibleWorkspace(w, r) {
+func (b *Board) requireChats(w http.ResponseWriter, r *http.Request) (*agentsession.Manager, bool) {
+	if !b.requireVisibleWorkspace(w, r) {
 		return nil, false
 	}
-	if h.chatsNotOpened(w, r) {
+	if b.chatsNotOpened(w, r) {
 		return nil, false
 	}
-	chats := h.threadsManager()
+	chats := b.threadsManager()
 	if chats == nil {
 		fail(w, r, failNoWorkspace, nil)
 		return nil, false
@@ -51,11 +51,11 @@ func (h *Handler) requireChats(w http.ResponseWriter, r *http.Request) (*agentse
 // chatsNotOpened answers the request when the open workspace has chats that
 // could not be opened, and reports whether it did. A workspace without chats is
 // something else.
-func (h *Handler) chatsNotOpened(w http.ResponseWriter, r *http.Request) bool {
-	if h.agentSession == nil {
+func (b *Board) chatsNotOpened(w http.ResponseWriter, r *http.Request) bool {
+	if b.agentSession == nil {
 		return false
 	}
-	err := h.agentSession.SessionsError()
+	err := b.agentSession.SessionsError()
 	if err == nil {
 		return false
 	}
@@ -90,41 +90,41 @@ type chatOutcomeResponse struct {
 }
 
 // GetAgentSessionStatus reports whether the agent session is running.
-func (h *Handler) GetAgentSessionStatus(w http.ResponseWriter, _ *http.Request) {
-	running := h.agentSession != nil && h.agentSession.IsRunning()
+func (b *Board) GetAgentSessionStatus(w http.ResponseWriter, _ *http.Request) {
+	running := b.agentSession != nil && b.agentSession.IsRunning()
 	httpjson.Write(w, http.StatusOK, sessionStatusResponse{Running: running})
 }
 
 // StartAgentSession starts the agent session, which the first message does as
 // well. The answer is 202, or 200 when it was running already.
-func (h *Handler) StartAgentSession(w http.ResponseWriter, r *http.Request) {
-	if !h.requireVisibleWorkspace(w, r) {
+func (b *Board) StartAgentSession(w http.ResponseWriter, r *http.Request) {
+	if !b.requireVisibleWorkspace(w, r) {
 		return
 	}
-	if h.agentSession == nil {
+	if b.agentSession == nil {
 		fail(w, r, failNoWorkspace, nil)
 		return
 	}
 	status := http.StatusAccepted
-	if h.agentSession.IsRunning() {
+	if b.agentSession.IsRunning() {
 		status = http.StatusOK
 	}
-	h.agentSession.Start()
+	b.agentSession.Start()
 	httpjson.Write(w, status, sessionStatusResponse{Running: true})
 }
 
 // StopAgentSession stops the agent session and the reply it is writing, unless
 // the caller may not see the chat of that reply.
-func (h *Handler) StopAgentSession(w http.ResponseWriter, r *http.Request) {
-	if !h.requireVisibleWorkspace(w, r) {
+func (b *Board) StopAgentSession(w http.ResponseWriter, r *http.Request) {
+	if !b.requireVisibleWorkspace(w, r) {
 		return
 	}
-	if h.agentSession != nil {
-		if h.chatHidden(r, h.agentSession.BusyThreadID()) {
+	if b.agentSession != nil {
+		if b.chatHidden(r, b.agentSession.BusyThreadID()) {
 			fail(w, r, failAgentElsewhere, nil)
 			return
 		}
-		h.agentSession.Stop()
+		b.agentSession.Stop()
 	}
 	httpjson.Write(w, http.StatusOK, sessionStoppedResponse{Stopped: true})
 }
@@ -132,19 +132,19 @@ func (h *Handler) StopAgentSession(w http.ResponseWriter, r *http.Request) {
 // GetAgentMessages returns the messages of a chat, oldest first, or none for a
 // chat that does not exist yet. ?thread= names the chat, else it is the active
 // one. ?before= leaves out what is not older than a time in RFC 3339.
-func (h *Handler) GetAgentMessages(w http.ResponseWriter, r *http.Request) {
+func (b *Board) GetAgentMessages(w http.ResponseWriter, r *http.Request) {
 	msgs := []agentsession.Message{}
 	// A hidden workspace looks like one without chats, as in /api/config.
-	if h.workspaceHiddenFromRequest(r) {
+	if b.workspaceHiddenFromRequest(r) {
 		httpjson.Write(w, http.StatusOK, msgs)
 		return
 	}
-	if h.chatsNotOpened(w, r) {
+	if b.chatsNotOpened(w, r) {
 		return
 	}
-	id := h.threadIDFromRequest(r)
-	chat := h.lookupThreadStore(id)
-	if chat == nil || h.chatHidden(r, id) {
+	id := b.threadIDFromRequest(r)
+	chat := b.lookupThreadStore(id)
+	if chat == nil || b.chatHidden(r, id) {
 		httpjson.Write(w, http.StatusOK, msgs)
 		return
 	}
@@ -174,18 +174,18 @@ func (h *Handler) GetAgentMessages(w http.ResponseWriter, r *http.Request) {
 // StreamAgentMessages streams what the agent writes, as plain text like the log
 // of a task. The answer is 204 when no reply is being written in the chat that
 // ?thread= names, or in any chat without it.
-func (h *Handler) StreamAgentMessages(w http.ResponseWriter, r *http.Request) {
-	if h.agentSession == nil || h.workspaceHiddenFromRequest(r) {
+func (b *Board) StreamAgentMessages(w http.ResponseWriter, r *http.Request) {
+	if b.agentSession == nil || b.workspaceHiddenFromRequest(r) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	id, ok := h.runningChat(r)
+	id, ok := b.runningChat(r)
 	if !ok {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	// The output exists from the moment that the message is accepted.
-	output := h.agentSession.LogReader(id)
+	output := b.agentSession.LogReader(id)
 	if output == nil {
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -201,16 +201,16 @@ func (h *Handler) StreamAgentMessages(w http.ResponseWriter, r *http.Request) {
 
 // ClearAgentMessages removes the messages of a chat and what the agent remembers
 // of it. ?thread= names the chat, else it is the active one.
-func (h *Handler) ClearAgentMessages(w http.ResponseWriter, r *http.Request) {
-	if !h.requireVisibleWorkspace(w, r) || h.chatsNotOpened(w, r) {
+func (b *Board) ClearAgentMessages(w http.ResponseWriter, r *http.Request) {
+	if !b.requireVisibleWorkspace(w, r) || b.chatsNotOpened(w, r) {
 		return
 	}
-	id := h.threadIDFromRequest(r)
-	if h.chatHidden(r, id) {
+	id := b.threadIDFromRequest(r)
+	if b.chatHidden(r, id) {
 		fail(w, r, failChatNotFound, nil)
 		return
 	}
-	if chat := h.lookupThreadStore(id); chat != nil {
+	if chat := b.lookupThreadStore(id); chat != nil {
 		if err := chat.Clear(); err != nil {
 			fail(w, r, failChatNotSaved, err)
 			return
@@ -221,15 +221,15 @@ func (h *Handler) ClearAgentMessages(w http.ResponseWriter, r *http.Request) {
 
 // InterruptAgentMessage stops the reply that is being written, in the chat that
 // ?thread= names or in any chat without it.
-func (h *Handler) InterruptAgentMessage(w http.ResponseWriter, r *http.Request) {
-	if !h.requireVisibleWorkspace(w, r) {
+func (b *Board) InterruptAgentMessage(w http.ResponseWriter, r *http.Request) {
+	if !b.requireVisibleWorkspace(w, r) {
 		return
 	}
-	if h.agentSession == nil {
+	if b.agentSession == nil {
 		fail(w, r, failNoWorkspace, nil)
 		return
 	}
-	if id, ok := h.runningChat(r); !ok || !h.agentSession.Interrupt(id) {
+	if id, ok := b.runningChat(r); !ok || !b.agentSession.Interrupt(id) {
 		fail(w, r, failChatNotRunning, nil)
 		return
 	}

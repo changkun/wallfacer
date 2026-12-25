@@ -104,8 +104,8 @@ type reviewTranscriptLine struct {
 // verification run for a task: each critic fork's proposer/critic rounds with
 // their markdown bodies, read from review's incrementally-written session dir.
 // A task without a review has an empty session ID and no forks.
-func (h *Handler) ReviewTranscript(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := h.currentStore()
+func (b *Board) ReviewTranscript(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	s := b.currentStore()
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)
@@ -114,7 +114,7 @@ func (h *Handler) ReviewTranscript(w http.ResponseWriter, r *http.Request, id uu
 
 	resp := reviewTranscriptResp{
 		// Authoritative: the live in-flight set, not an on-disk signal.
-		Running: h.isReviewRunning(id),
+		Running: b.isReviewRunning(id),
 		Forks:   []reviewFork{},
 	}
 	sessionDir, sessionID, found := newestReviewSession(reviewStateDir(primaryWorktree(task.WorktreePaths)))
@@ -131,7 +131,7 @@ func (h *Handler) ReviewTranscript(w http.ResponseWriter, r *http.Request, id uu
 			"task", id, "session_dir", sessionDir, "error", err)
 	}
 
-	forks, rounds, costCap := h.reviewTuning()
+	forks, rounds, costCap := b.reviewTuning()
 	resp.SessionID = sessionID
 	resp.Config = &reviewRunConfig{
 		Forks:         forks,

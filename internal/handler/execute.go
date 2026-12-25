@@ -110,7 +110,7 @@ var (
 )
 
 // SubmitFeedback resumes a waiting task with user-provided feedback.
-func (h *Handler) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+func (b *Board) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	req, ok := decodeBody[struct {
 		Message string `json:"message"`
 	}](w, r)
@@ -122,7 +122,7 @@ func (h *Handler) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid
 		return
 	}
 
-	s := h.currentStore()
+	s := b.currentStore()
 
 	// The automatic submit changes a waiting task under the same lock. Without
 	// it, a commit could remove the worktrees that the agent is to go on in.
@@ -140,7 +140,7 @@ func (h *Handler) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid
 	}
 	// There is no limit for this: the task had its place before it asked, and
 	// automation could keep all places taken.
-	if err := h.resumeWaitingTaskWithFeedbackLocked(r.Context(), s, task, req.Message, store.TriggerFeedback, ""); err != nil {
+	if err := b.resumeWaitingTaskWithFeedbackLocked(r.Context(), s, task, req.Message, store.TriggerFeedback, ""); err != nil {
 		fail(w, r, failTaskNotSaved, err)
 		return
 	}
@@ -203,12 +203,12 @@ func (h *Handler) resumeWaitingTaskWithFeedbackLocked(ctx context.Context, s *st
 // the server does.
 //
 //nolint:contextcheck // the commit pipeline outlives the request that started it
-func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionID string, trigger store.Trigger) {
-	h.goBackground("commit-transition", func() {
-		bgCtx := h.runner.ShutdownCtx()
+func (b *Board) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionID string, trigger store.Trigger) {
+	b.goBackground("commit-transition", func() {
+		bgCtx := b.runner.ShutdownCtx()
 		task, err := s.GetTask(bgCtx, taskID)
 		if err == nil && task != nil {
-			task, err = h.restoreTaskWorktreesForCommit(bgCtx, s, task)
+			task, err = b.restoreTaskWorktreesForCommit(bgCtx, s, task)
 			if err != nil {
 				logger.Handler.Error("restore task worktrees for commit", "task", taskID, "error", err)
 			}
@@ -226,21 +226,21 @@ func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionI
 						"task", taskID, "validate_error", gone, "wait_error", waitErr)
 					return
 				}
-				h.insertEventOrLog(bgCtx, s, taskID, store.EventTypeStateChange,
+				b.insertEventOrLog(bgCtx, s, taskID, store.EventTypeStateChange,
 					store.NewStateChangeData(store.TaskStatusCommitting, store.TaskStatusWaiting, trigger, nil))
-				h.insertEventOrLog(bgCtx, s, taskID, store.EventTypeError, map[string]string{
+				b.insertEventOrLog(bgCtx, s, taskID, store.EventTypeError, map[string]string{
 					"error": gone,
 				})
 				return
 			}
 		}
-		if err := h.runner.Commit(taskID, sessionID); err != nil {
+		if err := b.runner.Commit(taskID, sessionID); err != nil {
 			if runnerpkg.IsCommitMessageGenerationError(err) {
 				if waitErr := s.ForceUpdateTaskStatus(bgCtx, taskID, store.TaskStatusWaiting); waitErr == nil {
-					h.insertEventOrLog(bgCtx, s, taskID, store.EventTypeStateChange,
+					b.insertEventOrLog(bgCtx, s, taskID, store.EventTypeStateChange,
 						store.NewStateChangeData(store.TaskStatusCommitting, store.TaskStatusWaiting, trigger, nil))
 					if trigger != store.TriggerUser {
-						h.pauseWatcher("auto-submit", s, taskID, err.Error())
+						b.pauseWatcher("auto-submit", s, taskID, err.Error())
 					}
 					return
 				}
@@ -252,25 +252,25 @@ func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionI
 			if statusErr := s.UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed); statusErr != nil {
 				logger.Handler.Error("update task status to failed after commit error", "task", taskID, "error", statusErr)
 			}
-			h.insertEventOrLog(bgCtx, s, taskID, store.EventTypeStateChange,
+			b.insertEventOrLog(bgCtx, s, taskID, store.EventTypeStateChange,
 				store.NewStateChangeData(store.TaskStatusCommitting, store.TaskStatusFailed, trigger, nil))
 			if trigger != store.TriggerUser {
-				h.pauseWatcher("auto-submit", s, taskID, err.Error())
+				b.pauseWatcher("auto-submit", s, taskID, err.Error())
 			}
 			return
 		}
 		if statusErr := s.UpdateTaskStatus(bgCtx, taskID, store.TaskStatusDone); statusErr != nil {
 			logger.Handler.Error("update task status to done after commit", "task", taskID, "error", statusErr)
 		}
-		h.insertEventOrLog(bgCtx, s, taskID, store.EventTypeStateChange,
+		b.insertEventOrLog(bgCtx, s, taskID, store.EventTypeStateChange,
 			store.NewStateChangeData(store.TaskStatusCommitting, store.TaskStatusDone, trigger, nil))
 	})
 }
 
 // CompleteTask accepts the work of a waiting task. What is in its worktrees is
 // committed in the background, and a task without any is done at once.
-func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := h.currentStore()
+func (b *Board) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	s := b.currentStore()
 
 	// The automatic submit changes a waiting task under the same lock. Without
 	// it, both could start a commit of the same worktrees.
@@ -287,9 +287,9 @@ func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.U
 		return
 	}
 	if len(task.WorktreePaths) == 0 {
-		err = h.finishWithoutCommit(r.Context(), s, id)
+		err = b.finishWithoutCommit(r.Context(), s, id)
 	} else {
-		task, err = h.restoreTaskWorktreesForCommit(r.Context(), s, task)
+		task, err = b.restoreTaskWorktreesForCommit(r.Context(), s, task)
 		if err != nil {
 			fail(w, r, failTaskWorktreeRestore, err)
 			return
@@ -298,7 +298,7 @@ func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.U
 			failWith(w, r, failTaskWorktreeMissing, nil, map[string]any{"repositories": missing})
 			return
 		}
-		err = h.startCommit(r.Context(), s, task, store.TriggerUser)
+		err = b.startCommit(r.Context(), s, task, store.TriggerUser)
 	}
 	if err != nil {
 		fail(w, r, failTaskNotSaved, err)
@@ -319,12 +319,12 @@ func (h *Handler) finishWithoutCommit(ctx context.Context, s *store.Store, id uu
 
 // startCommit commits the work of a waiting task in the background. The caller
 // holds promoteMu.
-func (h *Handler) startCommit(ctx context.Context, s *store.Store, t *store.Task, trigger store.Trigger) error {
+func (b *Board) startCommit(ctx context.Context, s *store.Store, t *store.Task, trigger store.Trigger) error {
 	if err := s.UpdateTaskStatus(ctx, t.ID, store.TaskStatusCommitting); err != nil {
 		return err
 	}
-	h.leftWaiting(ctx, s, t.ID, store.TaskStatusCommitting, trigger)
-	h.runCommitTransition(s, t.ID, value(t.SessionID), trigger)
+	b.leftWaiting(ctx, s, t.ID, store.TaskStatusCommitting, trigger)
+	b.runCommitTransition(s, t.ID, value(t.SessionID), trigger)
 	return nil
 }
 
@@ -348,14 +348,14 @@ var errNotCancellable = errors.New("the task is not in a status that can be canc
 
 // applyCancel cancels a task and what belongs to it: its threads, and the live
 // tasks of a routine or the routine whose last live task this was.
-func (h *Handler) applyCancel(ctx context.Context, s *store.Store, id uuid.UUID) error {
-	before, err := h.cancelTaskInternal(ctx, s, id)
+func (b *Board) applyCancel(ctx context.Context, s *store.Store, id uuid.UUID) error {
+	before, err := b.cancelTaskInternal(ctx, s, id)
 	if err != nil {
 		return err
 	}
 	task := *before
 	if task.Status == store.TaskStatusBacklog || task.Status == store.TaskStatusWaiting {
-		h.cascadeArchiveThreadsForTask(task.ID.String())
+		b.cascadeArchiveThreadsForTask(task.ID.String())
 	}
 
 	// If this is a routine card, cascade Cancel to any still-live spawned
@@ -363,7 +363,7 @@ func (h *Handler) applyCancel(ctx context.Context, s *store.Store, id uuid.UUID)
 	// keep running or clutter the board. Terminal children (done/failed/
 	// cancelled) are left alone so the user can still review results.
 	if task.IsRoutine() {
-		h.cascadeCancelRoutineChildren(ctx, task.ID)
+		b.cascadeCancelRoutineChildren(ctx, task.ID)
 		// Cancelling a routine card means "stop this routine for good". Clear
 		// RoutineEnabled and drop its engine timer so the enabled flag stays
 		// consistent with the cancelled status. Otherwise the card lingers in
@@ -374,14 +374,14 @@ func (h *Handler) applyCancel(ctx context.Context, s *store.Store, id uuid.UUID)
 		if err := s.UpdateRoutineEnabled(ctx, task.ID, false); err != nil {
 			logger.Handler.Warn("cancel routine: clear enabled", "routine", task.ID, "error", err)
 		}
-		h.unregisterRoutine(task.ID)
+		b.unregisterRoutine(task.ID)
 	}
 
 	// If this is the last live instance spawned by a routine, disable the
 	// routine so it stops spawning new instances. Users expect "I cancelled
 	// the thing, now make it go away" — leaving the parent routine armed
 	// keeps creating new instances on the next tick and is confusing.
-	h.cascadeDisableRoutineIfLastLiveInstance(ctx, task)
+	b.cascadeDisableRoutineIfLastLiveInstance(ctx, task)
 	return nil
 }
 
@@ -407,12 +407,12 @@ func spawnedByRoutineID(t store.Task) uuid.UUID {
 // no-op. The engine timer is explicitly unregistered in addition to
 // flipping RoutineEnabled so the next scheduled fire is cancelled
 // synchronously rather than waiting for the 250ms reconcile settle.
-func (h *Handler) cascadeDisableRoutineIfLastLiveInstance(ctx context.Context, canceled store.Task) {
+func (b *Board) cascadeDisableRoutineIfLastLiveInstance(ctx context.Context, canceled store.Task) {
 	routineID := spawnedByRoutineID(canceled)
 	if routineID == uuid.Nil {
 		return
 	}
-	s := h.currentStore()
+	s := b.currentStore()
 	routine, err := s.GetTask(ctx, routineID)
 	if err != nil || routine == nil || !routine.IsRoutine() {
 		return
@@ -438,8 +438,8 @@ func (h *Handler) cascadeDisableRoutineIfLastLiveInstance(ctx context.Context, c
 		logger.Handler.Warn("cascade disable routine: update", "routine", routineID, "error", err)
 		return
 	}
-	h.unregisterRoutine(routineID)
-	h.insertEventOrLog(ctx, s, routineID, store.EventTypeSystem, map[string]any{
+	b.unregisterRoutine(routineID)
+	b.insertEventOrLog(ctx, s, routineID, store.EventTypeSystem, map[string]any{
 		"kind":     "routine:auto_disabled",
 		"reason":   "last_live_instance_cancelled",
 		"instance": canceled.ID.String(),
@@ -488,8 +488,8 @@ func markCancelled(ctx context.Context, s *store.Store, id uuid.UUID) (*store.Ta
 // by the given routine card (tagged `spawned-by:<routineID>`). Terminal
 // children — done, failed, cancelled — are left alone so their results remain
 // inspectable. Errors are logged but not returned; cascade is best-effort.
-func (h *Handler) cascadeCancelRoutineChildren(ctx context.Context, routineID uuid.UUID) {
-	s := h.currentStore()
+func (b *Board) cascadeCancelRoutineChildren(ctx context.Context, routineID uuid.UUID) {
+	s := b.currentStore()
 	tasks := s.ListTasks(ctx, false)
 	wantTag := "spawned-by:" + routineID.String()
 	for _, t := range tasks {
@@ -501,7 +501,7 @@ func (h *Handler) cascadeCancelRoutineChildren(ctx context.Context, routineID uu
 		}
 		switch t.Status {
 		case store.TaskStatusBacklog, store.TaskStatusInProgress, store.TaskStatusWaiting:
-			if _, err := h.cancelTaskInternal(ctx, s, t.ID); err != nil {
+			if _, err := b.cancelTaskInternal(ctx, s, t.ID); err != nil {
 				logger.Handler.Warn("cascade cancel: cancel child", "routine", routineID, "child", t.ID, "error", err)
 			}
 		}
@@ -509,7 +509,7 @@ func (h *Handler) cascadeCancelRoutineChildren(ctx context.Context, routineID uu
 }
 
 // ResumeTask resumes a failed task using its existing session.
-func (h *Handler) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+func (b *Board) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	// Body is optional — empty body is accepted; present body is decoded strictly.
 	req, ok := decodeOptionalBody[struct {
 		Timeout *int `json:"timeout"`
@@ -518,7 +518,7 @@ func (h *Handler) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		return
 	}
 
-	s := h.currentStore()
+	s := b.currentStore()
 
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
@@ -560,10 +560,10 @@ func (h *Handler) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		logger.Handler.Warn("resume: clear review result", "task", id, "error", err)
 	}
 
-	h.insertEventOrLog(r.Context(), s, id, store.EventTypeStateChange,
+	b.insertEventOrLog(r.Context(), s, id, store.EventTypeStateChange,
 		store.NewStateChangeData(prevStatus, store.TaskStatusInProgress, store.TriggerUser, nil))
 
-	h.runner.RunBackground(id, "continue", *task.SessionID, false)
+	b.runner.RunBackground(id, "continue", *task.SessionID, false)
 
 	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "resumed"})
 }
@@ -573,7 +573,7 @@ func (h *Handler) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 // routine children, and disarms the routine card. The caller verifies the
 // task exists and (for archived=true) is in a done/cancelled status.
 // Invoked from the PATCH archived path (UpdateTask).
-func (h *Handler) applyArchive(ctx context.Context, s *store.Store, task store.Task, archived bool) error {
+func (b *Board) applyArchive(ctx context.Context, s *store.Store, task store.Task, archived bool) error {
 	if err := s.SetTaskArchived(ctx, task.ID, archived); err != nil {
 		return err
 	}
@@ -581,7 +581,7 @@ func (h *Handler) applyArchive(ctx context.Context, s *store.Store, task store.T
 	if archived {
 		to = "archived"
 	}
-	h.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange, map[string]string{
+	b.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange, map[string]string{
 		"to":      to,
 		"trigger": string(store.TriggerUser),
 	})
@@ -590,15 +590,15 @@ func (h *Handler) applyArchive(ctx context.Context, s *store.Store, task store.T
 		// instances that were enqueued before the unregister, and clear the
 		// enabled flag so the put-away routine can never resume firing.
 		if task.IsRoutine() {
-			h.cascadeCancelRoutineChildren(ctx, task.ID)
+			b.cascadeCancelRoutineChildren(ctx, task.ID)
 			if err := s.UpdateRoutineEnabled(ctx, task.ID, false); err != nil {
 				logger.Handler.Warn("archive routine: clear enabled", "routine", task.ID, "error", err)
 			}
-			h.unregisterRoutine(task.ID)
+			b.unregisterRoutine(task.ID)
 		}
-		h.cascadeArchiveThreadsForTask(task.ID.String())
+		b.cascadeArchiveThreadsForTask(task.ID.String())
 	} else {
-		h.cascadeUnarchiveThreadsForTask(task.ID.String())
+		b.cascadeUnarchiveThreadsForTask(task.ID.String())
 	}
 	return nil
 }
@@ -607,7 +607,7 @@ func (h *Handler) applyArchive(ctx context.Context, s *store.Store, task store.T
 // The task transitions from "waiting" back to "in_progress" with IsTestRun=true so the UI
 // can distinguish a test run from normal work. On end_turn the runner moves it back to
 // "waiting" (instead of "done") and records a pass/fail verdict.
-func (h *Handler) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+func (b *Board) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	// Body is optional — empty body is accepted; present body is decoded strictly.
 	req, ok := decodeOptionalBody[struct {
 		Criteria string `json:"criteria"`
@@ -616,7 +616,7 @@ func (h *Handler) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		return
 	}
 
-	s := h.currentStore()
+	s := b.currentStore()
 
 	// The automatic submit changes a waiting task under the same lock. Without
 	// it, the task could be committed while the test starts.
@@ -632,12 +632,12 @@ func (h *Handler) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		fail(w, r, failTaskNotWaiting, nil)
 		return
 	}
-	prompt, err := h.testPrompt(r.Context(), task, cmp.Or(strings.TrimSpace(req.Criteria), task.Criteria))
+	prompt, err := b.testPrompt(r.Context(), task, cmp.Or(strings.TrimSpace(req.Criteria), task.Criteria))
 	if err != nil {
 		fail(w, r, failTaskDiff, err)
 		return
 	}
-	if err := h.startTest(r.Context(), s, id, prompt, store.TriggerUser); err != nil {
+	if err := b.startTest(r.Context(), s, id, prompt, store.TriggerUser); err != nil {
 		fail(w, r, failTaskNotSaved, err)
 		return
 	}
@@ -679,12 +679,12 @@ type reviewStarted struct {
 // The task must be in waiting status and have a non-nil SessionID.
 // The run happens asynchronously; 202 Accepted is returned immediately with
 // the planned state directory path so callers can poll or watch .review/.
-func (h *Handler) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+func (b *Board) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	if !wadversarial.Supported.Load() {
 		fail(w, r, failReviewUnsupported, nil)
 		return
 	}
-	s := h.currentStore()
+	s := b.currentStore()
 
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
@@ -702,7 +702,7 @@ func (h *Handler) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 
 	// Reserve the in-flight slot so a manual trigger neither double-fires on a
 	// double-click nor stacks on top of an auto-review run for the same task.
-	if !h.beginReview(id) {
+	if !b.beginReview(id) {
 		fail(w, r, failReviewRunning, nil)
 		return
 	}
@@ -714,9 +714,9 @@ func (h *Handler) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	stateDir := reviewStateDir(primaryWorktree(task.WorktreePaths))
 
 	//nolint:contextcheck // the verification outlives the request, and its events carry no caller
-	h.goBackground("review", func() {
-		defer h.endReview(id)
-		if err := h.runReview(context.Background(), s, *task); err != nil {
+	b.goBackground("review", func() {
+		defer b.endReview(id)
+		if err := b.runReview(context.Background(), s, *task); err != nil {
 			logger.Handler.Warn("review: manual verification run failed",
 				"task", id, "error", err)
 		}
@@ -762,8 +762,8 @@ func unfinishedInWorktrees(ctx context.Context, task *store.Task) (bool, error) 
 
 // SyncTask rebases the worktrees of a task onto its base branches. No agent runs
 // for it, so it does not wait for room.
-func (h *Handler) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := h.currentStore()
+func (b *Board) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	s := b.currentStore()
 
 	// The watchers change a waiting task under the same lock. Without it, a
 	// commit could start between the look at the task and its sync.
@@ -796,7 +796,7 @@ func (h *Handler) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		fail(w, r, failTaskGitUnfinished, nil)
 		return
 	}
-	if err := h.startSync(r.Context(), s, task, store.TriggerUser); err != nil {
+	if err := b.startSync(r.Context(), s, task, store.TriggerUser); err != nil {
 		fail(w, r, failTaskNotSaved, err)
 		return
 	}

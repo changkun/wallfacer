@@ -32,7 +32,7 @@ import (
 // and invokes UpdateTask, returning the recorder. Tests use it after the
 // cancel/archive/unarchive/restore POSTs were folded into PATCH
 // (status=cancelled, archived=true/false, deleted=false respectively).
-func patchTaskAction(t *testing.T, h *Handler, id uuid.UUID, body string) *httptest.ResponseRecorder {
+func patchTaskAction(t *testing.T, h *Board, id uuid.UUID, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPatch, "/api/tasks/"+id.String(), strings.NewReader(body))
 	req.SetPathValue("id", id.String())
@@ -89,7 +89,7 @@ func setupRepo(t *testing.T) string {
 }
 
 // newTestHandler creates a Handler backed by a temp-dir store and minimal runner.
-func newTestHandler(t *testing.T) *Handler {
+func newTestHandler(t *testing.T) *Board {
 	t.Helper()
 	storeDir := t.TempDir()
 	s, err := storetest.NewFileStore(t, storeDir)
@@ -105,7 +105,7 @@ func newTestHandler(t *testing.T) *Handler {
 	return newHandler(t, s, r, t.TempDir(), nil, nil)
 }
 
-func newStaticWorkspaceHandler(t *testing.T, workspaces []string) *Handler {
+func newStaticWorkspaceHandler(t *testing.T, workspaces []string) *Board {
 	t.Helper()
 	storeDir := t.TempDir()
 	s, err := storetest.NewFileStore(t, storeDir)
@@ -142,7 +142,7 @@ type gitWorkspaceConflictResponse struct {
 	} `json:"error"`
 }
 
-func callTaskDiff(t *testing.T, h *Handler, taskID uuid.UUID) diffResponse {
+func callTaskDiff(t *testing.T, h *Board, taskID uuid.UUID) diffResponse {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+taskID.String()+"/diff", nil)
 	w := httptest.NewRecorder()

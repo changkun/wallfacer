@@ -44,12 +44,12 @@ type specTreeResponse struct {
 
 // specTree reads the spec trees of the visible workspace. A folder is left out
 // when it has neither specs nor a roadmap (specs/README.md).
-func (h *Handler) specTree(ctx context.Context) specTreeResponse {
+func (b *Board) specTree(ctx context.Context) specTreeResponse {
 	out := specTreeResponse{
 		Progress: map[string]spec.Progress{},
 		Groups:   []specGroup{},
 	}
-	for _, ws := range h.visibleWorkspaces(ctx) {
+	for _, ws := range b.visibleWorkspaces(ctx) {
 		tree, err := spec.BuildTree(filepath.Join(ws, "specs"))
 		if err != nil {
 			continue // the folder has no specs
@@ -80,8 +80,8 @@ func (h *Handler) specTree(ctx context.Context) specTreeResponse {
 // GetSpecTree returns the spec tree both merged (flat Nodes/Progress/Index) and
 // grouped per workspace folder (Groups), so the navigation can show specs from
 // different folders separately while older consumers keep working.
-func (h *Handler) GetSpecTree(w http.ResponseWriter, r *http.Request) {
-	httpjson.Write(w, http.StatusOK, h.specTree(r.Context()))
+func (b *Board) GetSpecTree(w http.ResponseWriter, r *http.Request) {
+	httpjson.Write(w, http.StatusOK, b.specTree(r.Context()))
 }
 
 // SpecTreeStream sends SSE notifications when the spec tree changes.
@@ -90,7 +90,7 @@ func (h *Handler) GetSpecTree(w http.ResponseWriter, r *http.Request) {
 // Changes to the roadmap (specs/README.md) also fire a snapshot via
 // this path since the poller serializes the full TreeResponse and
 // compares the JSON — any field-level change drives a new event.
-func (h *Handler) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
+func (b *Board) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 	stream, ok := openStream(w, r)
 	if !ok {
 		return
@@ -107,7 +107,7 @@ func (h *Handler) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 		return data, true
 	}
 
-	curData, ok := send(h.specTree(r.Context()))
+	curData, ok := send(b.specTree(r.Context()))
 	if !ok {
 		return
 	}
@@ -127,7 +127,7 @@ func (h *Handler) SpecTreeStream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-ticker.C:
-			nextData, err := json.Marshal(h.specTree(r.Context()), jsonopt.Write)
+			nextData, err := json.Marshal(b.specTree(r.Context()), jsonopt.Write)
 			if err != nil {
 				continue
 			}

@@ -46,24 +46,24 @@ type undoPromptResponse struct {
 // UndoPlanningRound takes back the last change of a chat that still applies: the
 // commit of its specs, or the prompt of its task (POST /api/agent/undo).
 // ?thread= names the chat, else it is the active one.
-func (h *Handler) UndoPlanningRound(w http.ResponseWriter, r *http.Request) {
-	if !h.requireVisibleWorkspace(w, r) || h.chatsNotOpened(w, r) {
+func (b *Board) UndoPlanningRound(w http.ResponseWriter, r *http.Request) {
+	if !b.requireVisibleWorkspace(w, r) || b.chatsNotOpened(w, r) {
 		return
 	}
-	s := h.currentStore()
-	threadID := h.threadIDFromRequest(r)
-	if h.chatHidden(r, threadID) {
+	s := b.currentStore()
+	threadID := b.threadIDFromRequest(r)
+	if b.chatHidden(r, threadID) {
 		fail(w, r, failChatNotFound, nil)
 		return
 	}
-	if task, pinned := h.taskOfChat(threadID); pinned {
-		h.undoPromptRound(w, r, s, threadID, task)
+	if task, pinned := b.taskOfChat(threadID); pinned {
+		b.undoPromptRound(w, r, s, threadID, task)
 		return
 	}
-	undone, err := agentsession.UndoRound(r.Context(), h.currentWorkspaces(), threadID)
+	undone, err := agentsession.UndoRound(r.Context(), b.currentWorkspaces(), threadID)
 	stashed := errors.Is(err, gitcommit.ErrEditsStashed)
 	if err == nil || stashed {
-		h.cancelTasksOfRound(r.Context(), s, undone.Tasks)
+		b.cancelTasksOfRound(r.Context(), s, undone.Tasks)
 	}
 	details := map[string]any{"workspace": undone.Workspace, "round": undone.Round}
 	switch {
@@ -86,8 +86,8 @@ func (h *Handler) UndoPlanningRound(w http.ResponseWriter, r *http.Request) {
 }
 
 // taskOfChat returns the task that a chat is about.
-func (h *Handler) taskOfChat(threadID string) (uuid.UUID, bool) {
-	mode, id := threadMode(h.threadsManager(), threadID)
+func (b *Board) taskOfChat(threadID string) (uuid.UUID, bool) {
+	mode, id := threadMode(b.threadsManager(), threadID)
 	task, err := uuid.Parse(id)
 	return task, mode == modeTask && err == nil
 }

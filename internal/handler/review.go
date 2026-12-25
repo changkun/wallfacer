@@ -35,41 +35,41 @@ const maxConcurrentReview = 2
 // only written when a run finishes, so without this guard a multi-minute run
 // would be re-launched on every watcher tick. Callers that get true MUST call
 // endReview when the run completes.
-func (h *Handler) beginReview(id uuid.UUID) bool {
-	h.reviewMu.Lock()
-	defer h.reviewMu.Unlock()
-	if _, running := h.reviewInFlight[id]; running {
+func (b *Board) beginReview(id uuid.UUID) bool {
+	b.reviewMu.Lock()
+	defer b.reviewMu.Unlock()
+	if _, running := b.reviewInFlight[id]; running {
 		return false
 	}
-	if len(h.reviewInFlight) >= maxConcurrentReview {
+	if len(b.reviewInFlight) >= maxConcurrentReview {
 		return false
 	}
-	h.reviewInFlight[id] = struct{}{}
+	b.reviewInFlight[id] = struct{}{}
 	return true
 }
 
 // endReview releases the in-flight slot reserved by beginReview.
-func (h *Handler) endReview(id uuid.UUID) {
-	h.reviewMu.Lock()
-	delete(h.reviewInFlight, id)
-	h.reviewMu.Unlock()
+func (b *Board) endReview(id uuid.UUID) {
+	b.reviewMu.Lock()
+	delete(b.reviewInFlight, id)
+	b.reviewMu.Unlock()
 }
 
 // reviewSupersedesTest reports whether review replaces the test agent for this task:
 // review is enabled and the task has a session review can fork from. Used to skip
 // auto-test for the task and to gate auto-submit on the review verdict instead of
 // the test verdict. Non-session tasks fall back to the test agent.
-func (h *Handler) reviewSupersedesTest(t *store.Task) bool {
-	return h.ReviewEnabled() && t.SessionID != nil && *t.SessionID != ""
+func (b *Board) reviewSupersedesTest(t *store.Task) bool {
+	return b.ReviewEnabled() && t.SessionID != nil && *t.SessionID != ""
 }
 
 // isReviewRunning reports whether an review verification run is currently executing
 // for the task. This is the authoritative "running" signal (the real-time
 // in-flight set), independent of on-disk artifacts.
-func (h *Handler) isReviewRunning(id uuid.UUID) bool {
-	h.reviewMu.Lock()
-	defer h.reviewMu.Unlock()
-	_, ok := h.reviewInFlight[id]
+func (b *Board) isReviewRunning(id uuid.UUID) bool {
+	b.reviewMu.Lock()
+	defer b.reviewMu.Unlock()
+	_, ok := b.reviewInFlight[id]
 	return ok
 }
 
@@ -198,7 +198,7 @@ func reviewStateDir(worktreePath string) string {
 // switch mid-run cannot redirect the write). The task must have a non-nil
 // SessionID and at least one worktree path. Returns nil on success; on error
 // the review is stored as not finished and waits for a person to ask again.
-func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) error {
+func (b *Board) runReview(ctx context.Context, s *store.Store, t store.Task) error {
 	if t.SessionID == nil || *t.SessionID == "" {
 		return nil
 	}
@@ -209,7 +209,7 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 	cwd := primaryWorktree(t.WorktreePaths)
 	diff, diffErr := taskDiffForAgent(ctx, &t)
 
-	forks, rounds, costCap := h.reviewTuning()
+	forks, rounds, costCap := b.reviewTuning()
 
 	input := wadversarial.VerifyInput{
 		TaskPrompt:    t.Prompt,
@@ -226,14 +226,14 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 	// Surface the run on the task timeline so a manual or auto trigger gives
 	// immediate, visible feedback (the run itself takes minutes in the
 	// background; without this the UI looks inert until it finishes).
-	h.insertEventOrLog(ctx, s, t.ID, store.EventTypeSystem, map[string]string{
+	b.insertEventOrLog(ctx, s, t.ID, store.EventTypeSystem, map[string]string{
 		"result": fmt.Sprintf("A review of the work was started with %s.", counted(forks, "reviewer")),
 	})
 
 	var result *wadversarial.VerifyResult
 	err := diffErr
 	if err == nil {
-		result, err = h.verifier.Verify(ctx, input)
+		result, err = b.verifier.Verify(ctx, input)
 	}
 	if ctx.Err() != nil {
 		// The server is stopping. The review has no outcome, so the next start
@@ -241,16 +241,16 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 		return ctx.Err()
 	}
 	if err != nil {
-		h.breakers["auto-review"].recordFailure(&t.ID, err.Error())
-		h.insertEventOrLog(ctx, s, t.ID, store.EventTypeSystem, map[string]string{
+		b.breakers["auto-review"].recordFailure(&t.ID, err.Error())
+		b.insertEventOrLog(ctx, s, t.ID, store.EventTypeSystem, map[string]string{
 			"result": "The review was not finished: " + err.Error(),
 		})
-		if sErr := h.storeUnfinishedReview(ctx, s, t.ID, reviewFailed, ""); sErr != nil {
+		if sErr := b.storeUnfinishedReview(ctx, s, t.ID, reviewFailed, ""); sErr != nil {
 			return errors.Join(err, sErr)
 		}
 		return err
 	}
-	h.breakers["auto-review"].recordSuccess()
+	b.breakers["auto-review"].recordSuccess()
 	if result == nil {
 		// Verifier skipped (e.g., no session). Do not mark as run.
 		return nil
@@ -284,10 +284,10 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 		if !ok {
 			reason = reviewFailed
 		}
-		h.insertEventOrLog(ctx, s, t.ID, store.EventTypeSystem, map[string]string{
+		b.insertEventOrLog(ctx, s, t.ID, store.EventTypeSystem, map[string]string{
 			"result": "The review was not finished. " + reason,
 		})
-		return h.storeUnfinishedReview(ctx, s, t.ID, reason, result.SessionDir)
+		return b.storeUnfinishedReview(ctx, s, t.ID, reason, result.SessionDir)
 	}
 	if !stillWaiting(ctx, s, t.ID) {
 		return nil
@@ -300,11 +300,11 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 	// attack the task stays in waiting until a person confirms the work or
 	// resumes it, which clears the outcome and leads to a new review.
 	if result.Unresolved == 0 {
-		h.insertEventOrLog(ctx, s, t.ID, store.EventTypeSystem, map[string]string{
+		b.insertEventOrLog(ctx, s, t.ID, store.EventTypeSystem, map[string]string{
 			"result": "The review found no problems.",
 		})
 	} else {
-		h.insertEventOrLog(ctx, s, t.ID, store.EventTypeSystem, map[string]string{
+		b.insertEventOrLog(ctx, s, t.ID, store.EventTypeSystem, map[string]string{
 			"result": fmt.Sprintf("The review found %s. Reply to the agent, or finish the task as it is.", counted(result.Unresolved, "problem")),
 		})
 	}

@@ -16,32 +16,32 @@ import (
 
 // StartWaitingSyncWatcher looks at regular intervals for waiting tasks whose
 // base branch moved on.
-func (h *Handler) StartWaitingSyncWatcher(ctx context.Context) {
-	h.startWatcher(ctx, "waiting-sync", watcher.Config{
+func (b *Board) StartWaitingSyncWatcher(ctx context.Context) {
+	b.startWatcher(ctx, "waiting-sync", watcher.Config{
 		Interval: constants.WaitingSyncInterval,
-		Action:   h.checkAndSyncWaitingTasks,
+		Action:   b.checkAndSyncWaitingTasks,
 	})
 }
 
 // checkAndSyncWaitingTasks rebases the waiting tasks that are behind their base
 // branch, as if a person had pressed "Sync". No agent runs for it, so it does
 // not wait for room.
-func (h *Handler) checkAndSyncWaitingTasks(ctx context.Context) {
-	if !h.AutosyncEnabled() || h.breakers["auto-sync"].isOpen() {
+func (b *Board) checkAndSyncWaitingTasks(ctx context.Context) {
+	if !b.AutosyncEnabled() || b.breakers["auto-sync"].isOpen() {
 		return
 	}
-	s := h.currentStore()
+	s := b.currentStore()
 	var behind []store.Task
 	for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
-		if h.canSync(ctx, s, &t) {
+		if b.canSync(ctx, s, &t) {
 			behind = append(behind, t)
 		}
 	}
 	for i := range behind {
-		h.syncWaitingTask(ctx, s, &behind[i])
+		b.syncWaitingTask(ctx, s, &behind[i])
 	}
-	if !h.breakers["auto-sync"].isOpen() {
-		h.breakers["auto-sync"].recordSuccess()
+	if !b.breakers["auto-sync"].isOpen() {
+		b.breakers["auto-sync"].recordSuccess()
 	}
 }
 
@@ -84,17 +84,17 @@ func (h *Handler) fetchBases(ctx context.Context, s *store.Store, t *store.Task)
 	return true
 }
 
-func (h *Handler) syncWaitingTask(ctx context.Context, s *store.Store, t *store.Task) {
+func (b *Board) syncWaitingTask(ctx context.Context, s *store.Store, t *store.Task) {
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
 	fresh, err := s.GetTask(ctx, t.ID)
 	if err != nil || fresh.Status != store.TaskStatusWaiting {
 		return
 	}
-	if err := h.startSync(ctx, s, fresh, store.TriggerSync); err != nil {
+	if err := b.startSync(ctx, s, fresh, store.TriggerSync); err != nil {
 		logger.Handler.Error("automation could not sync a task", "task", t.ID, "error", err)
-		h.breakers["auto-sync"].recordFailure(&t.ID, err.Error())
+		b.breakers["auto-sync"].recordFailure(&t.ID, err.Error())
 		return
 	}
-	h.incAutoimplementAction("sync_watcher", "synced")
+	b.incAutoimplementAction("sync_watcher", "synced")
 }

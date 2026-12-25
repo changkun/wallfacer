@@ -33,11 +33,11 @@ var (
 
 // requireWhiteboard returns the file with the drawing of the open workspace. It
 // answers the request when it returns false.
-func (h *Handler) requireWhiteboard(w http.ResponseWriter, r *http.Request) (path string, ok bool) {
-	if !h.requireVisibleWorkspace(w, r) {
+func (b *Board) requireWhiteboard(w http.ResponseWriter, r *http.Request) (path string, ok bool) {
+	if !b.requireVisibleWorkspace(w, r) {
 		return "", false
 	}
-	open := h.workspace.Snapshot()
+	open := b.workspace.Snapshot()
 	// There is a data folder also without a workspace.
 	if len(open.Workspaces) == 0 || open.ScopedDataDir == "" {
 		fail(w, r, failNoWorkspace, nil)
@@ -48,8 +48,8 @@ func (h *Handler) requireWhiteboard(w http.ResponseWriter, r *http.Request) (pat
 
 // GetWhiteboard returns the drawing of the open workspace as it was saved, or an
 // empty body before the first save. The ETag names its version.
-func (h *Handler) GetWhiteboard(w http.ResponseWriter, r *http.Request) {
-	path, ok := h.requireWhiteboard(w, r)
+func (b *Board) GetWhiteboard(w http.ResponseWriter, r *http.Request) {
+	path, ok := b.requireWhiteboard(w, r)
 	if !ok {
 		return
 	}
@@ -68,8 +68,8 @@ func (h *Handler) GetWhiteboard(w http.ResponseWriter, r *http.Request) {
 
 // PutWhiteboard saves the drawing in the body. If-Match names the version that
 // it started from; the answer is 409 when another one was saved since.
-func (h *Handler) PutWhiteboard(w http.ResponseWriter, r *http.Request) {
-	path, ok := h.requireWhiteboard(w, r)
+func (b *Board) PutWhiteboard(w http.ResponseWriter, r *http.Request) {
+	path, ok := b.requireWhiteboard(w, r)
 	if !ok {
 		return
 	}

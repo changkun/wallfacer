@@ -50,7 +50,7 @@ func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 	runtime.ReadMemStats(&m)
 
 	// Task counts grouped by status (include archived tasks).
-	s := h.currentStore()
+	s := h.board.currentStore()
 	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), true)
 	taskStates := map[store.TaskStatus]int{
 		store.TaskStatusBacklog:    0,

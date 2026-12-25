@@ -26,15 +26,15 @@ var retryableCategories = map[store.FailureCategory]bool{
 // retries tasks that failed with a transient infrastructure error category.
 // It also runs a recovery scan on startup to pick up any failed tasks that
 // may have been missed while the server was down.
-func (h *Handler) StartAutoRetrier(ctx context.Context) {
+func (b *Board) StartAutoRetrier(ctx context.Context) {
 	retryAll := func(ctx context.Context) {
-		s := h.currentStore()
+		s := b.currentStore()
 		for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusFailed) {
-			h.tryAutoRetry(ctx, s, t)
+			b.tryAutoRetry(ctx, s, t)
 		}
 	}
-	h.startWatcher(ctx, "auto-retry", watcher.Config{
-		Wake:   h.newResubscribingWakeSource(),
+	b.startWatcher(ctx, "auto-retry", watcher.Config{
+		Wake:   b.newResubscribingWakeSource(),
 		Init:   retryAll,
 		Action: retryAll,
 	})
@@ -43,8 +43,8 @@ func (h *Handler) StartAutoRetrier(ctx context.Context) {
 // tryAutoRetry puts a failed task back in the backlog when a retry can help:
 // its failure is of a passing kind, retries are left, and, after a crash,
 // agents can be started at all.
-func (h *Handler) tryAutoRetry(ctx context.Context, s *store.Store, task store.Task) {
-	if !retryableCategories[task.FailureCategory] || h.breakers["auto-retry"].isOpen() {
+func (b *Board) tryAutoRetry(ctx context.Context, s *store.Store, task store.Task) {
+	if !retryableCategories[task.FailureCategory] || b.breakers["auto-retry"].isOpen() {
 		return
 	}
 	suppressed := ""
@@ -53,13 +53,13 @@ func (h *Handler) tryAutoRetry(ctx context.Context, s *store.Store, task store.T
 		suppressed = "suppressed_max_count"
 	case !store.IsAutoRetryEligible(task, task.FailureCategory):
 		suppressed = "suppressed_budget"
-	case task.FailureCategory == store.FailureCategoryContainerCrash && !h.runner.LaunchBreakerAllow():
+	case task.FailureCategory == store.FailureCategoryContainerCrash && !b.runner.LaunchBreakerAllow():
 		suppressed = "suppressed_circuit"
 	}
 	if suppressed != "" {
 		logger.Handler.Info("failed task is not retried", "task", task.ID, "reason", suppressed,
 			"category", task.FailureCategory, "auto_retry_count", task.AutoRetryCount)
-		h.incAutoimplementAction("auto_retrier", suppressed)
+		b.incAutoimplementAction("auto_retrier", suppressed)
 		return
 	}
 	if err := s.AutoRetryTask(ctx, task.ID); err != nil {
@@ -67,12 +67,12 @@ func (h *Handler) tryAutoRetry(ctx context.Context, s *store.Store, task store.T
 			return // the task changed since it was listed
 		}
 		logger.Handler.Error("auto-retry reset failed", "task", task.ID, "error", err)
-		h.breakers["auto-retry"].recordFailure(&task.ID, err.Error())
+		b.breakers["auto-retry"].recordFailure(&task.ID, err.Error())
 		return
 	}
-	h.incAutoimplementAction("auto_retrier", "retried")
-	h.breakers["auto-retry"].recordSuccess()
-	h.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange,
+	b.incAutoimplementAction("auto_retrier", "retried")
+	b.breakers["auto-retry"].recordSuccess()
+	b.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange,
 		store.NewStateChangeData(store.TaskStatusFailed, store.TaskStatusBacklog, store.TriggerAutoRetry, map[string]string{
 			"failure_category": string(task.FailureCategory),
 		}))

@@ -66,8 +66,8 @@ const artifactPolicy = "sandbox allow-scripts allow-forms allow-modals allow-dow
 // is where chat and spec agents write (their CWD is workspaces[0]); this keeps
 // a path unambiguous even when a multi-folder workspace holds the same file
 // name twice. Returns "" when no workspace is active.
-func (h *Handler) artifactsRoot(ctx context.Context) string {
-	ws := h.visibleWorkspaces(ctx)
+func (b *Board) artifactsRoot(ctx context.Context) string {
+	ws := b.visibleWorkspaces(ctx)
 	if len(ws) == 0 {
 		return ""
 	}
@@ -92,11 +92,11 @@ type artifactList struct {
 
 // ListArtifacts lists the servable web files under <workspace[0]>/artifacts/,
 // newest first. Non-web files and generated/dependency directories are omitted.
-func (h *Handler) ListArtifacts(w http.ResponseWriter, r *http.Request) {
+func (b *Board) ListArtifacts(w http.ResponseWriter, r *http.Request) {
 	out := make([]ArtifactInfo, 0, 16)
-	root := h.artifactsRoot(r.Context())
+	root := b.artifactsRoot(r.Context())
 	if root != "" {
-		ticket := h.artifactTickets.issue(root, time.Now())
+		ticket := b.artifactTickets.issue(root, time.Now())
 		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
 				//nolint:nilerr // an unreadable entry is skipped and the rest is listed

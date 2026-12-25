@@ -159,7 +159,7 @@ func (w *nonFlushingWriter) Body() string                { return w.body.String(
 // newTestHandlerWithMockRunner creates a Handler backed by a temp-dir store and
 // a MockRunner (not a real Runner), so individual fields can be
 // configured per-test.
-func newTestHandlerWithMockRunner(t *testing.T, mock *runnertest.MockRunner) (*Handler, *store.Store) {
+func newTestHandlerWithMockRunner(t *testing.T, mock *runnertest.MockRunner) (*Board, *store.Store) {
 	t.Helper()
 	// t.TempDir registers its removal first, so it runs after the compaction
 	// wait below (cleanups run last-in first-out), and it fails the test if
@@ -172,7 +172,7 @@ func newTestHandlerWithMockRunner(t *testing.T, mock *runnertest.MockRunner) (*H
 	// Wait for any background compaction before the store dir is removed.
 	t.Cleanup(s.WaitCompaction)
 
-	h := &Handler{runner: mock, workspace: workspace.NewStatic(s, nil)}
+	h := &Board{Handler: &Handler{runner: mock, workspace: workspace.NewStatic(s, nil)}}
 	// What the handler does in the background writes events after the status that
 	// a test waits for.
 	t.Cleanup(h.background.Wait)

@@ -57,7 +57,7 @@ func (t batchTaskInput) label(i int) string {
 // BatchCreateTasks creates several tasks that may depend on each other, all of
 // them or none. Every check runs before anything is stored; details.ref of a
 // refusal names the task it is about.
-func (h *Handler) BatchCreateTasks(w http.ResponseWriter, r *http.Request) {
+func (b *Board) BatchCreateTasks(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[batchCreateRequest](w, r)
 	if !ok {
 		return
@@ -66,9 +66,9 @@ func (h *Handler) BatchCreateTasks(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failTaskBatchSize, nil)
 		return
 	}
-	s := h.currentStore()
+	s := b.currentStore()
 
-	order, refused := h.checkBatch(r, s, req.Tasks)
+	order, refused := b.checkBatch(r, s, req.Tasks)
 	if refused != nil {
 		refused.answer(w, r)
 		return
@@ -106,7 +106,7 @@ func (h *Handler) BatchCreateTasks(w http.ResponseWriter, r *http.Request) {
 	resp := batchCreateResponse{Tasks: make([]store.Task, len(order)), RefToID: byRef}
 	for n, i := range order {
 		resp.Tasks[i] = created[n]
-		h.afterCreate(r.Context(), s, &created[n])
+		b.afterCreate(r.Context(), s, &created[n])
 	}
 	httpjson.Write(w, http.StatusCreated, resp)
 }

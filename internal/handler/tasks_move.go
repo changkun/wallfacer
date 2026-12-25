@@ -18,14 +18,14 @@ var failTaskMoveAfter = newFailure(http.StatusConflict, "task_move_after_gone",
 
 // MoveTask answers POST /api/tasks/{id}/move: it puts a backlog task right after
 // another one, or first when after is null.
-func (h *Handler) MoveTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+func (b *Board) MoveTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	req, ok := decodeBody[struct {
 		After *uuid.UUID `json:"after"`
 	}](w, r)
 	if !ok {
 		return
 	}
-	s := h.currentStore()
+	s := b.currentStore()
 	if req.After != nil {
 		if _, ok := s.FindTask(r.Context(), principalFromRequest(r), *req.After); !ok {
 			fail(w, r, failTaskMoveAfter, nil)

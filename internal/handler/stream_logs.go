@@ -32,8 +32,8 @@ var failTaskLogUnreadable = newFailure(http.StatusInternalServerError, "task_log
 // ?phase=impl leaves out the turns that tested the work, and ?phase=test the
 // ones before them once the task has stopped. ?format=normalized sends one event
 // per line in a form that is the same for every harness.
-func (h *Handler) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := h.currentStore()
+func (b *Board) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	s := b.currentStore()
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)
@@ -51,7 +51,7 @@ func (h *Handler) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	// The reader comes first, so that a turn that ends now is not missing.
 	var live *livelog.Reader
 	if running && query.Get("phase") != "impl" {
-		live = h.runner.TaskLogReader(id)
+		live = b.runner.TaskLogReader(id)
 	}
 	stored, err := s.ListBlobs(id, "outputs/turn-")
 	if err != nil {

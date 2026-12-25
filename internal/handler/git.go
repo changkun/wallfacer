@@ -137,8 +137,8 @@ func taskBlocksWorkspaceMutation(task store.Task, workspace string) bool {
 
 // refuseIfTasksDepend answers the request when tasks still need the folder's
 // git state as it is, and reports whether it did.
-func (h *Handler) refuseIfTasksDepend(w http.ResponseWriter, r *http.Request, folder string) bool {
-	s := h.currentStore()
+func (b *Board) refuseIfTasksDepend(w http.ResponseWriter, r *http.Request, folder string) bool {
+	s := b.currentStore()
 	var blocking []store.Task
 	for _, status := range workspaceMutationGuardStatuses() {
 		for _, task := range s.ListTasksByStatus(r.Context(), status) {
@@ -165,8 +165,8 @@ func (h *Handler) refuseIfTasksDepend(w http.ResponseWriter, r *http.Request, fo
 }
 
 // GitStatus returns git status for every workspace visible to the caller.
-func (h *Handler) GitStatus(w http.ResponseWriter, r *http.Request) {
-	httpjson.Write(w, http.StatusOK, collectWorkspaceStatuses(h.visibleWorkspaces(r.Context())))
+func (b *Board) GitStatus(w http.ResponseWriter, r *http.Request) {
+	httpjson.Write(w, http.StatusOK, collectWorkspaceStatuses(b.visibleWorkspaces(r.Context())))
 }
 
 // gitPollInterval is how often GitStatusStream asks git.
@@ -174,14 +174,14 @@ const gitPollInterval = 5 * time.Second
 
 // GitStatusStream sends the answer of GitStatus as an event without a name, and
 // again whenever it has changed.
-func (h *Handler) GitStatusStream(w http.ResponseWriter, r *http.Request) {
+func (b *Board) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 	stream, ok := openStream(w, r)
 	if !ok {
 		return
 	}
 	var sent []byte
 	sendChanged := func(ctx context.Context) error {
-		now, err := json.Marshal(collectWorkspaceStatuses(h.visibleWorkspaces(ctx)), jsonopt.Write)
+		now, err := json.Marshal(collectWorkspaceStatuses(b.visibleWorkspaces(ctx)), jsonopt.Write)
 		if err != nil || bytes.Equal(now, sent) {
 			return err
 		}
@@ -214,8 +214,8 @@ func (h *Handler) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 
 // requireGitFolder checks that a request may run git in a folder, and answers
 // it when it may not.
-func (h *Handler) requireGitFolder(w http.ResponseWriter, r *http.Request, folder string) bool {
-	if !h.isAllowedWorkspace(r.Context(), folder) {
+func (b *Board) requireGitFolder(w http.ResponseWriter, r *http.Request, folder string) bool {
+	if !b.isAllowedWorkspace(r.Context(), folder) {
 		fail(w, r, failGitFolder, nil)
 		return false
 	}
@@ -271,11 +271,11 @@ func failGit(w http.ResponseWriter, r *http.Request, f failure, err error, outpu
 }
 
 // GitPush runs `git push` for the requested workspace.
-func (h *Handler) GitPush(w http.ResponseWriter, r *http.Request) {
+func (b *Board) GitPush(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
 		Workspace string `json:"workspace"`
 	}](w, r)
-	if !ok || !h.requireGitFolder(w, r, req.Workspace) {
+	if !ok || !b.requireGitFolder(w, r, req.Workspace) {
 		return
 	}
 
@@ -289,32 +289,32 @@ func (h *Handler) GitPush(w http.ResponseWriter, r *http.Request) {
 }
 
 // GitSyncWorkspace fetches from remote and rebases the current branch onto its upstream.
-func (h *Handler) GitSyncWorkspace(w http.ResponseWriter, r *http.Request) {
+func (b *Board) GitSyncWorkspace(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
 		Workspace string `json:"workspace"`
 	}](w, r)
-	if !ok || !h.requireGitFolder(w, r, req.Workspace) {
+	if !ok || !b.requireGitFolder(w, r, req.Workspace) {
 		return
 	}
-	h.rebaseFolder(w, r, req.Workspace, "@{u}")
+	b.rebaseFolder(w, r, req.Workspace, "@{u}")
 }
 
 // GitRebaseOnMain fetches the remote default branch and rebases the current branch onto it.
-func (h *Handler) GitRebaseOnMain(w http.ResponseWriter, r *http.Request) {
+func (b *Board) GitRebaseOnMain(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
 		Workspace string `json:"workspace"`
 	}](w, r)
-	if !ok || !h.requireGitFolder(w, r, req.Workspace) {
+	if !ok || !b.requireGitFolder(w, r, req.Workspace) {
 		return
 	}
 	mainBranch := gitutil.RemoteDefaultBranch(req.Workspace)
-	h.rebaseFolder(w, r, req.Workspace, "origin/"+mainBranch, "origin", mainBranch)
+	b.rebaseFolder(w, r, req.Workspace, "origin/"+mainBranch, "origin", mainBranch)
 }
 
 // rebaseFolder fetches what fetchArgs name, rebases the folder's branch onto
 // upstream, and answers the request. A rebase that fails is undone.
-func (h *Handler) rebaseFolder(w http.ResponseWriter, r *http.Request, folder, upstream string, fetchArgs ...string) {
-	if refuseIfUnfinished(w, r, folder) || h.refuseIfTasksDepend(w, r, folder) {
+func (b *Board) rebaseFolder(w http.ResponseWriter, r *http.Request, folder, upstream string, fetchArgs ...string) {
+	if refuseIfUnfinished(w, r, folder) || b.refuseIfTasksDepend(w, r, folder) {
 		return
 	}
 	logger.Git.Info("rebase workspace", "workspace", folder, "upstream", upstream)
@@ -424,8 +424,8 @@ type taskDiff struct {
 // indefinitely; active tasks are cached for constants.DiffCacheTTL (10 s), and
 // both only until the task changes. ETag and
 // Cache-Control headers are set so browsers can issue conditional requests.
-func (h *Handler) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := h.currentStore()
+func (b *Board) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	s := b.currentStore()
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, err)
@@ -437,7 +437,7 @@ func (h *Handler) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	}
 
 	// Serve from cache when available.
-	if entry, ok := h.diffCache.get(id, task.UpdatedAt); ok {
+	if entry, ok := b.diffCache.get(id, task.UpdatedAt); ok {
 		cacheControl := "no-cache"
 		if entry.immutable {
 			cacheControl = "immutable"
@@ -497,7 +497,7 @@ func (h *Handler) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 			immutable: immutable,
 			taskAt:    task.UpdatedAt,
 		}
-		h.diffCache.set(id, entry)
+		b.diffCache.set(id, entry)
 	}
 
 	// Terminal tasks are immutable — browsers can cache forever. Active
@@ -519,9 +519,9 @@ func (h *Handler) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 }
 
 // GitBranches returns the list of local branches for a workspace.
-func (h *Handler) GitBranches(w http.ResponseWriter, r *http.Request) {
+func (b *Board) GitBranches(w http.ResponseWriter, r *http.Request) {
 	folder := r.URL.Query().Get("workspace")
-	if !h.requireGitFolder(w, r, folder) {
+	if !b.requireGitFolder(w, r, folder) {
 		return
 	}
 	out, err := cmdexec.Git(folder, "branch", "--list", "--format=%(refname:short)").WithContext(r.Context()).Output()
@@ -548,30 +548,30 @@ func isValidBranchName(b string) bool {
 }
 
 // GitCheckout switches the active branch for a workspace.
-func (h *Handler) GitCheckout(w http.ResponseWriter, r *http.Request) {
-	h.switchBranch(w, r, failGitCheckout, "checkout")
+func (b *Board) GitCheckout(w http.ResponseWriter, r *http.Request) {
+	b.switchBranch(w, r, failGitCheckout, "checkout")
 }
 
 // GitCreateBranch creates a new branch in the workspace and checks it out.
-func (h *Handler) GitCreateBranch(w http.ResponseWriter, r *http.Request) {
-	h.switchBranch(w, r, failGitCreateBranch, "checkout", "-b")
+func (b *Board) GitCreateBranch(w http.ResponseWriter, r *http.Request) {
+	b.switchBranch(w, r, failGitCreateBranch, "checkout", "-b")
 }
 
 // switchBranch runs a git command that ends on the requested branch, and
 // answers with f when git refuses.
-func (h *Handler) switchBranch(w http.ResponseWriter, r *http.Request, f failure, args ...string) {
+func (b *Board) switchBranch(w http.ResponseWriter, r *http.Request, f failure, args ...string) {
 	req, ok := decodeBody[struct {
 		Workspace string `json:"workspace"`
 		Branch    string `json:"branch"`
 	}](w, r)
-	if !ok || !h.requireGitFolder(w, r, req.Workspace) {
+	if !ok || !b.requireGitFolder(w, r, req.Workspace) {
 		return
 	}
 	if !isValidBranchName(req.Branch) {
 		fail(w, r, failGitBranchName, nil)
 		return
 	}
-	if refuseIfUnfinished(w, r, req.Workspace) || h.refuseIfTasksDepend(w, r, req.Workspace) {
+	if refuseIfUnfinished(w, r, req.Workspace) || b.refuseIfTasksDepend(w, r, req.Workspace) {
 		return
 	}
 	args = append(args, req.Branch)
@@ -585,7 +585,7 @@ func (h *Handler) switchBranch(w http.ResponseWriter, r *http.Request, f failure
 }
 
 // OpenFolder opens a workspace directory in the OS file manager (Finder on macOS, xdg-open on Linux).
-func (h *Handler) OpenFolder(w http.ResponseWriter, r *http.Request) {
+func (b *Board) OpenFolder(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
 		Workspace string `json:"workspace"`
 		Path      string `json:"path"` // the older name of workspace
@@ -594,7 +594,7 @@ func (h *Handler) OpenFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := cmp.Or(req.Workspace, req.Path)
-	if !h.isAllowedWorkspace(r.Context(), folder) {
+	if !b.isAllowedWorkspace(r.Context(), folder) {
 		fail(w, r, failGitFolder, nil)
 		return
 	}
@@ -620,6 +620,6 @@ func (h *Handler) OpenFolder(w http.ResponseWriter, r *http.Request) {
 // started with AND is visible to the request's principal. The visibility
 // check keeps an org-scoped workspace from being read or mutated through a
 // session that config.go reports as having "no workspace".
-func (h *Handler) isAllowedWorkspace(ctx context.Context, ws string) bool {
-	return slices.Contains(h.visibleWorkspaces(ctx), ws)
+func (b *Board) isAllowedWorkspace(ctx context.Context, ws string) bool {
+	return slices.Contains(b.visibleWorkspaces(ctx), ws)
 }

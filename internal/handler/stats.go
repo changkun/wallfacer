@@ -179,13 +179,13 @@ func agentSessionGroupLabel(paths []string) string {
 //     Returns 400 if there is none.
 //   - ?days=N: only what was spent in the last N days, today included. Omitted
 //     or 0 means all time, with a daily chart of the last 30 days.
-func (h *Handler) GetStats(w http.ResponseWriter, r *http.Request) {
+func (b *Board) GetStats(w http.ResponseWriter, r *http.Request) {
 	days, ok := analyticsDays(w, r, 0)
 	if !ok {
 		return
 	}
 	period := analytics.Last(days, time.Now())
-	report, ok := h.spent(w, r, period, r.URL.Query().Get("workspace"))
+	report, ok := b.spent(w, r, period, r.URL.Query().Get("workspace"))
 	if !ok {
 		return
 	}
@@ -216,11 +216,11 @@ func (h *Handler) GetStats(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	vis := h.visibleWorkspaces(r.Context())
+	vis := b.visibleWorkspaces(r.Context())
 	activeKey := ""
 	if len(vis) > 0 {
-		activeKey = h.activeDataKey()
+		activeKey = b.activeDataKey()
 	}
-	resp.AgentSessions = aggregateAgentSessionStats(h.configDir, activeKey, vis, period.Since())
+	resp.AgentSessions = aggregateAgentSessionStats(b.configDir, activeKey, vis, period.Since())
 	httpjson.Write(w, http.StatusOK, resp)
 }

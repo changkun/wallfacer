@@ -14,7 +14,7 @@ import (
 
 // newWhiteboardHandler returns a handler with an open workspace, and the folder
 // that its drawing is kept in.
-func newWhiteboardHandler(t *testing.T) (*Handler, string) {
+func newWhiteboardHandler(t *testing.T) (*Board, string) {
 	t.Helper()
 	h := newStaticWorkspaceHandler(t, []string{t.TempDir()})
 	return h, h.currentStore().DataDir()

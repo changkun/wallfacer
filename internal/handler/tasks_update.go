@@ -71,13 +71,13 @@ type taskChange struct {
 }
 
 // UpdateTask answers PATCH /api/tasks/{id} with the task after the change.
-func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+func (b *Board) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	c, ok := decodeBody[taskChange](w, r)
 	if !ok {
 		return
 	}
-	s := h.currentStore()
-	if refused := h.changeTask(r.Context(), s, id, c); refused != nil {
+	s := b.currentStore()
+	if refused := b.changeTask(r.Context(), s, id, c); refused != nil {
 		refused.answer(w, r)
 		return
 	}
@@ -91,41 +91,41 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 
 // changeTask makes the change, or returns why it was not made. To restore a task
 // and to archive one are changes of their own: the rest of c is then not made.
-func (h *Handler) changeTask(ctx context.Context, s *store.Store, id uuid.UUID, c *taskChange) *refusal {
+func (b *Board) changeTask(ctx context.Context, s *store.Store, id uuid.UUID, c *taskChange) *refusal {
 	if c.Deleted != nil {
-		return h.restoreTask(ctx, s, id, *c.Deleted)
+		return b.restoreTask(ctx, s, id, *c.Deleted)
 	}
 	task, err := s.GetTask(ctx, id)
 	if err != nil {
 		return &refusal{failure: failTaskNotFound}
 	}
-	if refused := h.checkChange(ctx, s, id, c); refused != nil {
+	if refused := b.checkChange(ctx, s, id, c); refused != nil {
 		return refused
 	}
 	if c.Archived != nil {
-		return h.archiveTask(ctx, s, task, *c.Archived)
+		return b.archiveTask(ctx, s, task, *c.Archived)
 	}
 	if c.Status == nil {
 		return editTask(ctx, s, task, c)
 	}
-	if refused := h.checkMove(task, *c.Status); refused != nil {
+	if refused := b.checkMove(task, *c.Status); refused != nil {
 		return refused
 	}
 	if refused := editTask(ctx, s, task, c); refused != nil {
 		return refused
 	}
-	return h.moveTask(ctx, s, task, c)
+	return b.moveTask(ctx, s, task, c)
 }
 
 // restoreTask takes a task out of the trash, with the chats about it.
-func (h *Handler) restoreTask(ctx context.Context, s *store.Store, id uuid.UUID, deleted bool) *refusal {
+func (b *Board) restoreTask(ctx context.Context, s *store.Store, id uuid.UUID, deleted bool) *refusal {
 	if deleted {
 		return &refusal{failure: failTaskDeleteByChange}
 	}
 	if err := s.RestoreTask(ctx, id); err != nil {
 		return taskRefusal(err)
 	}
-	h.cascadeUnarchiveThreadsForTask(id.String())
+	b.cascadeUnarchiveThreadsForTask(id.String())
 	return nil
 }
 
@@ -141,11 +141,11 @@ func (h *Handler) checkChange(ctx context.Context, s *store.Store, id uuid.UUID,
 }
 
 // archiveTask puts a task that is over into the archive, or takes one out of it.
-func (h *Handler) archiveTask(ctx context.Context, s *store.Store, task *store.Task, archived bool) *refusal {
+func (b *Board) archiveTask(ctx context.Context, s *store.Store, task *store.Task, archived bool) *refusal {
 	if archived && task.Status != store.TaskStatusDone && task.Status != store.TaskStatusCancelled {
 		return &refusal{failure: failTaskNotOver}
 	}
-	return taskRefusal(h.applyArchive(ctx, s, *task, archived))
+	return taskRefusal(b.applyArchive(ctx, s, *task, archived))
 }
 
 // editTask stores what c changes besides the status.
@@ -197,17 +197,17 @@ var retryableStatuses = map[store.TaskStatus]bool{
 // can only start, retry or cancel a task. Every other status is where an agent
 // or a commit brings it: storing one would leave an agent at work on a task that
 // seems to wait, or a commit that never begins.
-func (h *Handler) checkMove(task *store.Task, to store.TaskStatus) *refusal {
+func (b *Board) checkMove(task *store.Task, to store.TaskStatus) *refusal {
 	if to == store.TaskStatusCancelled { // the store knows what can be cancelled
 		return nil
 	}
 	if task.IsRoutine() {
 		return &refusal{failure: failTaskIsRoutine}
 	}
-	if to == store.TaskStatusInProgress && len(h.currentWorkspaces()) == 0 {
+	if to == store.TaskStatusInProgress && len(b.currentWorkspaces()) == 0 {
 		return &refusal{failure: failNoWorkspace}
 	}
-	if locked, thread := h.isTaskLockedByAgent(task.ID.String()); locked && to != task.Status {
+	if locked, thread := b.isTaskLockedByAgent(task.ID.String()); locked && to != task.Status {
 		return &refusal{failure: failTaskChatBusy, details: map[string]any{"thread_id": thread}}
 	}
 	switch {
@@ -222,38 +222,38 @@ func (h *Handler) checkMove(task *store.Task, to store.TaskStatus) *refusal {
 }
 
 // moveTask cancels, retries or starts a task. checkMove has allowed it.
-func (h *Handler) moveTask(ctx context.Context, s *store.Store, task *store.Task, c *taskChange) *refusal {
+func (b *Board) moveTask(ctx context.Context, s *store.Store, task *store.Task, c *taskChange) *refusal {
 	switch *c.Status {
 	case store.TaskStatusCancelled:
-		return taskRefusal(h.applyCancel(ctx, s, task.ID))
+		return taskRefusal(b.applyCancel(ctx, s, task.ID))
 	case store.TaskStatusBacklog:
-		return h.retryTask(ctx, s, task, c)
+		return b.retryTask(ctx, s, task, c)
 	default:
-		return h.startTask(ctx, s, task.ID)
+		return b.startTask(ctx, s, task.ID)
 	}
 }
 
 // retryTask puts a task that has run back in the backlog, with a new prompt if c
 // has one. Its next run goes on where the last one stopped, unless c asks for a
 // fresh start: the branch with the work so far is removed only then.
-func (h *Handler) retryTask(ctx context.Context, s *store.Store, task *store.Task, c *taskChange) *refusal {
+func (b *Board) retryTask(ctx context.Context, s *store.Store, task *store.Task, c *taskChange) *refusal {
 	prompt, fresh := task.Prompt, value(c.FreshStart)
 	if c.Prompt != nil {
 		prompt = *c.Prompt
 	}
 	if fresh && len(task.WorktreePaths) > 0 {
-		h.runner.CleanupWorktrees(task.ID, task.WorktreePaths, task.BranchName)
+		b.runner.CleanupWorktrees(task.ID, task.WorktreePaths, task.BranchName)
 	}
 	if err := s.ResetTaskForRetry(ctx, task.ID, prompt, fresh); err != nil {
 		return taskRefusal(err)
 	}
-	h.recordMove(ctx, s, task, store.TaskStatusBacklog, store.TriggerUser)
+	b.recordMove(ctx, s, task, store.TaskStatusBacklog, store.TriggerUser)
 	return nil
 }
 
 // startTask starts the agent of a task in the backlog if one more may run. Tests
 // have a limit of their own.
-func (h *Handler) startTask(ctx context.Context, s *store.Store, id uuid.UUID) *refusal {
+func (b *Board) startTask(ctx context.Context, s *store.Store, id uuid.UUID) *refusal {
 	// The watchers count and start tasks under the same lock. Without it, both
 	// could take the last place.
 	promoteMu.Lock()
@@ -262,40 +262,40 @@ func (h *Handler) startTask(ctx context.Context, s *store.Store, id uuid.UUID) *
 	if err != nil {
 		return &refusal{failure: failTaskNotFound}
 	}
-	if !task.IsTestRun && !h.hasRoom(s) {
-		return &refusal{failure: failParallelLimit, details: map[string]any{"limit": h.maxConcurrentTasks()}}
+	if !task.IsTestRun && !b.hasRoom(s) {
+		return &refusal{failure: failParallelLimit, details: map[string]any{"limit": b.maxConcurrentTasks()}}
 	}
-	return taskRefusal(h.startFromBacklog(ctx, s, task, store.TriggerUser))
+	return taskRefusal(b.startFromBacklog(ctx, s, task, store.TriggerUser))
 }
 
 // startFromBacklog starts the agent of a task. It goes on in the session it had,
 // unless the task is to start afresh. The caller holds promoteMu and has seen
 // that there is room for one more.
-func (h *Handler) startFromBacklog(ctx context.Context, s *store.Store, task *store.Task, trigger store.Trigger) error {
+func (b *Board) startFromBacklog(ctx context.Context, s *store.Store, task *store.Task, trigger store.Trigger) error {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		return err
 	}
-	h.recordMove(ctx, s, task, store.TaskStatusInProgress, trigger)
+	b.recordMove(ctx, s, task, store.TaskStatusInProgress, trigger)
 	session := value(task.SessionID)
 	if task.FreshStart {
 		session = ""
 	}
-	h.runner.RunBackground(task.ID, task.Prompt, session, false)
+	b.runner.RunBackground(task.ID, task.Prompt, session, false)
 	return nil
 }
 
 // recordMove does what every change of status needs once it is stored. task is
 // as it was before. The chats about it are archived when its prompt can no longer
 // be changed, which it can in the backlog and while it waits.
-func (h *Handler) recordMove(ctx context.Context, s *store.Store, task *store.Task, to store.TaskStatus, trigger store.Trigger) {
+func (b *Board) recordMove(ctx context.Context, s *store.Store, task *store.Task, to store.TaskStatus, trigger store.Trigger) {
 	if task.Status == store.TaskStatusWaiting {
-		h.closeFeedbackWaitingSpan(ctx, s, task.ID)
+		b.closeFeedbackWaitingSpan(ctx, s, task.ID)
 	}
-	h.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange,
+	b.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange,
 		store.NewStateChangeData(task.Status, to, trigger, nil))
-	h.diffCache.invalidate(task.ID)
+	b.diffCache.invalidate(task.ID)
 	if to != store.TaskStatusBacklog && (task.Status == store.TaskStatusBacklog || task.Status == store.TaskStatusWaiting) {
-		h.cascadeArchiveThreadsForTask(task.ID.String())
+		b.cascadeArchiveThreadsForTask(task.ID.String())
 	}
 }
 

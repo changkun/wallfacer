@@ -7,13 +7,10 @@ import (
 	"math"
 	"net/http"
 	"sync"
-	"sync/atomic"
 	"time"
 
-	"github.com/google/uuid"
 	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/metrics"
-	"latere.ai/x/pkg/routine"
 	"latere.ai/x/pkg/trackedwg"
 
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
@@ -23,7 +20,6 @@ import (
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/oauth"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -33,6 +29,7 @@ import (
 // Handler holds dependencies for all HTTP API handlers.
 type Handler struct {
 	workspace *workspace.Manager
+	board     *Board // the open workspace
 	runner    runner.Interface
 	configDir string
 	envFile   string
@@ -54,27 +51,9 @@ type Handler struct {
 	// out). Nil until SetCoordinationLogout.
 	coordLogout func()
 
-	autoimplement atomic.Bool
-	autotest      atomic.Bool
-	autosubmit    atomic.Bool
-	autosync      atomic.Bool
-	reviewEnabled atomic.Bool
-
 	// verifier drives adversarial post-run verification (review). It is set
 	// once in NewHandler and never mutated; ReviewEnabled() is the runtime gate.
 	verifier wadversarial.Verifier
-
-	// reviewInFlight tracks tasks with an review run currently executing, so a
-	// task that takes minutes to verify is not re-launched on every watcher
-	// tick (ReviewUnresolved is only written when the run finishes). Guarded by
-	// reviewMu, which also enforces the maxConcurrentReview cap atomically.
-	reviewMu       sync.Mutex
-	reviewInFlight map[uuid.UUID]struct{}
-
-	// breakers holds per-watcher circuit breakers. Keyed by watcher name
-	// (e.g. "auto-promote"). These are transient and auto-heal; they do not
-	// affect the user-controlled toggle flags.
-	breakers map[string]*watcherBreaker
 
 	oauthManager *oauth.Manager
 
@@ -117,7 +96,6 @@ type Handler struct {
 	diffCache          *diffCache
 	commitsBehindCache *commitsBehindCache
 	fileIndex          *fileIndex
-	spanCache          spanStatsCache
 
 	// cachedMaxParallel and cachedMaxTestParallel cache the configured parallel
 	// task limits so that maxConcurrentTasks/maxTestConcurrentTasks do not
@@ -131,29 +109,12 @@ type Handler struct {
 	groupLimitsMu sync.RWMutex
 	groupLimits   map[string]groupLimitEntry
 
-	agentSession    *agentsession.Runtime
 	commandRegistry *agentsession.CommandRegistry
-
-	// stopFollowing ends followWorkspaces and waits for it.
-	stopFollowing func()
 
 	retentionDays int // how long a deleted task is kept
 
-	// routineEngine multiplexes per-routine scheduled fires. Nil until
-	// StartRoutineEngine runs at server start; guarded by routineMu so
-	// tests that reinitialize the engine don't race with reconcile calls.
-	routineMu     sync.Mutex
-	routineEngine *routine.Engine
-	// routineArmed holds the schedules given to the engine; only
-	// reconcileRoutines, which runs one at a time, uses it.
-	routineArmed map[uuid.UUID]sinceLastRun
-
 	sandboxTestMu     sync.RWMutex
 	sandboxTestPassed map[harness.ID]bool
-	// scheduledPromoteMu guards scheduledPromoteTimer, which fires
-	// tryAutoPromote precisely when the soonest scheduled task becomes due.
-	scheduledPromoteMu    sync.Mutex
-	scheduledPromoteTimer *time.Timer
 }
 
 // NewHandler constructs a Handler with the given dependencies.
@@ -181,15 +142,6 @@ func NewHandler(s *store.Store, r runner.Interface, configDir string, workspaces
 			harness.Claude: false,
 			harness.Codex:  false,
 		},
-		breakers: map[string]*watcherBreaker{
-			"auto-promote": newWatcherBreaker(),
-			"auto-retry":   newWatcherBreaker(),
-			"auto-test":    newWatcherBreaker(),
-			"auto-submit":  newWatcherBreaker(),
-			"auto-sync":    newWatcherBreaker(),
-			"auto-review":  newWatcherBreaker(),
-		},
-		reviewInFlight: make(map[uuid.UUID]struct{}),
 	}
 	oauthMgr := oauth.NewManager(oauth.Providers()...)
 	oauthMgr.TokenWriter = newOAuthTokenWriter(h.envFile)
@@ -214,84 +166,18 @@ func NewHandler(s *store.Store, r runner.Interface, configDir string, workspaces
 	// Populate the per-group concurrency override cache from disk.
 	h.reloadGroupLimits()
 	// Initialize handler state from the current workspace snapshot.
-	h.applySnapshot(wsMgr.Snapshot())
-	h.followWorkspaces()
+	h.board = newBoard(h)
+	h.board.applySnapshot(wsMgr.Snapshot())
+	h.board.followWorkspaces()
 	h.refreshCodexBootstrapAuthState()
 	return h
-}
-
-// followWorkspaces applies every later change of the open workspace, until
-// Close.
-func (h *Handler) followWorkspaces() {
-	id, changes := h.workspace.Subscribe()
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		for snap := range changes {
-			h.applySnapshot(snap)
-		}
-	}()
-	h.stopFollowing = func() {
-		h.workspace.Unsubscribe(id)
-		<-done
-	}
 }
 
 // Close stops following the open workspace. A change that was already made is
 // still applied, which creates the folder of its chats, so nothing is written
 // to the config folder on its behalf after Close returns. It can be called more
 // than once.
-func (h *Handler) Close() { h.stopFollowing() }
-
-// SetAgentSession sets the agent-session runtime for agent-session operations.
-// Called by the server after both the handler and runtime are constructed.
-func (h *Handler) SetAgentSession(p *agentsession.Runtime) {
-	h.agentSession = p
-}
-
-// currentStore returns the store of the open workspace. Without an open
-// workspace it is a store all the same, one with no folder to work in.
-func (h *Handler) currentStore() *store.Store {
-	return h.workspace.Snapshot().Store
-}
-
-// currentWorkspaces returns the folders of the open workspace, nil without one.
-// The caller may change the slice.
-func (h *Handler) currentWorkspaces() []string {
-	return h.workspace.Workspaces()
-}
-
-// activeDataKey returns the key of the open workspace, which names the folders
-// of its data and of its chats, or "" without one. It stays the same when the
-// folders of the workspace change, so the chats and the usage stay with it.
-func (h *Handler) activeDataKey() string {
-	return h.workspace.Snapshot().Key
-}
-
-// applySnapshot does what a change of the open workspace asks for: the chats and
-// the automation switches are those of the workspace.
-func (h *Handler) applySnapshot(snap workspace.Snapshot) {
-	if h.agentSession != nil {
-		h.agentSession.UpdateWorkspaces(snap.Workspaces, snap.Key)
-	}
-	h.applySwitches(snap)
-}
-
-// applySwitches puts the automation switches into force that are stored for the
-// workspace of snap. A switch that was never set is off, so a new workspace
-// starts with a person doing every step. Whether the server pushes is a setting
-// for all workspaces and stays as it is.
-func (h *Handler) applySwitches(snap workspace.Snapshot) {
-	stored, err := h.workspace.SwitchesOf(snap)
-	if err != nil {
-		logger.Handler.Warn("automation is off: its switches could not be read", "error", err)
-	}
-	h.autoimplement.Store(value(stored.Autoimplement))
-	h.autotest.Store(value(stored.Autotest))
-	h.autosubmit.Store(value(stored.Autosubmit))
-	h.autosync.Store(value(stored.Autosync))
-	h.reviewEnabled.Store(value(stored.Review))
-}
+func (h *Handler) Close() { h.board.stopFollowing() }
 
 // groupLimitEntry caches the optional concurrency overrides for a single
 // workspace group. nil means "inherit the env-file default"; 0 means
@@ -328,48 +214,16 @@ func (h *Handler) reloadGroupLimits() {
 // 0: more tasks than can ever run.
 const unlimitedTasks = math.MaxInt32
 
-// currentGroupParallelLimit returns the per-group concurrency override for
-// the currently viewed workspace group, if one is set. The second return
-// value reports whether an override applies; when false, callers should fall
-// back to the env-file default. testRun selects between the regular
-// (MaxParallel) and test-run (MaxTestParallel) overrides.
-func (h *Handler) currentGroupParallelLimit(testRun bool) (int, bool) {
-	ws := h.currentWorkspaces()
-	if len(ws) == 0 {
-		return 0, false
-	}
-	key := workspace.GroupKey(ws)
-	h.groupLimitsMu.RLock()
-	entry, ok := h.groupLimits[key]
-	h.groupLimitsMu.RUnlock()
-	if !ok {
-		return 0, false
-	}
-	var v *int
-	if testRun {
-		v = entry.maxTestParallel
-	} else {
-		v = entry.maxParallel
-	}
-	if v == nil {
-		return 0, false
-	}
-	if *v == 0 {
-		return unlimitedTasks, true
-	}
-	return *v, true
-}
-
 // RequireFolderMiddleware refuses a request while no workspace is open that the
 // caller may see. The server has a store then too, so a task could be created
 // that has no folder to work in, or that works in the folders of somebody else.
 func (h *Handler) RequireFolderMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if len(h.currentWorkspaces()) == 0 {
+		if len(h.board.currentWorkspaces()) == 0 {
 			fail(w, r, failNoWorkspace, nil)
 			return
 		}
-		if h.requireVisibleWorkspace(w, r) {
+		if h.board.requireVisibleWorkspace(w, r) {
 			next.ServeHTTP(w, r)
 		}
 	})
@@ -439,38 +293,6 @@ func (h *Handler) refreshCodexBootstrapAuthState() {
 		h.setSandboxTestPassed(harness.Codex, true)
 	}
 }
-
-// AutoimplementEnabled returns whether autoimplement mode is active.
-func (h *Handler) AutoimplementEnabled() bool { return h.autoimplement.Load() }
-
-// SetAutoimplement enables or disables autoimplement mode.
-func (h *Handler) SetAutoimplement(enabled bool) { h.autoimplement.Store(enabled) }
-
-// AutotestEnabled returns whether auto-test mode is active.
-func (h *Handler) AutotestEnabled() bool { return h.autotest.Load() }
-
-// SetAutotest enables or disables auto-test mode.
-func (h *Handler) SetAutotest(enabled bool) { h.autotest.Store(enabled) }
-
-// ReviewEnabled returns whether adversarial verification (review) is active.
-func (h *Handler) ReviewEnabled() bool {
-	return h.reviewEnabled.Load() && wadversarial.Supported.Load()
-}
-
-// SetReview enables or disables adversarial verification (review).
-func (h *Handler) SetReview(enabled bool) { h.reviewEnabled.Store(enabled) }
-
-// AutosubmitEnabled returns whether auto-submit mode is active.
-func (h *Handler) AutosubmitEnabled() bool { return h.autosubmit.Load() }
-
-// SetAutosubmit enables or disables auto-submit mode.
-func (h *Handler) SetAutosubmit(enabled bool) { h.autosubmit.Store(enabled) }
-
-// AutosyncEnabled returns whether auto-sync (catch up) mode is active.
-func (h *Handler) AutosyncEnabled() bool { return h.autosync.Load() }
-
-// SetAutosync enables or disables auto-sync (catch up) mode.
-func (h *Handler) SetAutosync(enabled bool) { h.autosync.Store(enabled) }
 
 // AutopushEnabled returns whether finished work is pushed. It is a setting and
 // not kept here: the runner reads it from the settings file at every commit.

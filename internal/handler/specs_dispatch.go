@@ -83,7 +83,7 @@ func newSpecError(path string, why *refusal) specError {
 // dispatchSpecs makes a task of each spec, with the text of the spec as its
 // prompt, and links the spec to it. Specs that cannot be dispatched are left out
 // and listed, unless one of the paths is a parent: then it is all or nothing.
-func (h *Handler) dispatchSpecs(w http.ResponseWriter, r *http.Request, folders []string, req *specTransitionRequest) {
+func (b *Board) dispatchSpecs(w http.ResponseWriter, r *http.Request, folders []string, req *specTransitionRequest) {
 	if len(req.Paths) == 0 {
 		fail(w, r, failSpecPathMissing, nil)
 		return
@@ -97,7 +97,7 @@ func (h *Handler) dispatchSpecs(w http.ResponseWriter, r *http.Request, folders 
 		failWith(w, r, failSpecsNotDispatched, nil, map[string]any{"errors": refused})
 		return
 	}
-	s := h.currentStore()
+	s := b.currentStore()
 	undo, err := plan.Link()
 	if err != nil {
 		fail(w, r, failSpecNotSaved, err)
@@ -112,14 +112,14 @@ func (h *Handler) dispatchSpecs(w http.ResponseWriter, r *http.Request, folders 
 
 	dispatched := make([]specTask, len(tasks))
 	for i, task := range tasks {
-		h.insertEventOrLog(r.Context(), s, task.ID, store.EventTypeStateChange,
+		b.insertEventOrLog(r.Context(), s, task.ID, store.EventTypeStateChange,
 			store.NewStateChangeData("", store.TaskStatusBacklog, store.TriggerUser, nil))
-		h.runner.GenerateTitleBackground(task.ID, task.Prompt)
+		b.runner.GenerateTitleBackground(task.ID, task.Prompt)
 		dispatched[i] = specTask{SpecPath: task.SpecSourcePath, TaskID: task.ID.String()}
 		if !req.Run {
 			continue
 		}
-		if err := h.startDispatched(r.Context(), s, task); err != nil {
+		if err := b.startDispatched(r.Context(), s, task); err != nil {
 			refused = append(refused, newSpecError(task.SpecSourcePath, &refusal{failure: failSpecTaskNotStarted, cause: err}))
 		}
 	}
@@ -162,16 +162,16 @@ func (h *Handler) startDispatched(ctx context.Context, s *store.Store, task stor
 
 // undispatchSpecs cancels the tasks of dispatched specs and makes the specs
 // validated and free of a task again.
-func (h *Handler) undispatchSpecs(w http.ResponseWriter, r *http.Request, folders []string, req *specTransitionRequest) {
+func (b *Board) undispatchSpecs(w http.ResponseWriter, r *http.Request, folders []string, req *specTransitionRequest) {
 	if len(req.Paths) == 0 {
 		fail(w, r, failSpecPathMissing, nil)
 		return
 	}
-	s := h.currentStore()
+	s := b.currentStore()
 	resp := undispatchResponse{Undispatched: []specTask{}, Errors: []specError{}}
 	var changed []spec.File
 	for _, path := range req.Paths {
-		f, taskID, refused := h.undispatchSpec(r.Context(), s, folders, path)
+		f, taskID, refused := b.undispatchSpec(r.Context(), s, folders, path)
 		if refused != nil {
 			resp.Errors = append(resp.Errors, newSpecError(path, refused))
 			continue

@@ -15,12 +15,12 @@ import (
 )
 
 // StartAutoTester tests the work of waiting tasks when a task changed.
-func (h *Handler) StartAutoTester(ctx context.Context) {
-	h.startWatcher(ctx, "auto-test", watcher.Config{
-		Wake:        h.newResubscribingWakeSource(),
+func (b *Board) StartAutoTester(ctx context.Context) {
+	b.startWatcher(ctx, "auto-test", watcher.Config{
+		Wake:        b.newResubscribingWakeSource(),
 		Interval:    constants.AutoTestInterval,
 		SettleDelay: constants.WatcherSettleDelay,
-		Action:      h.tryAutoTest,
+		Action:      b.tryAutoTest,
 	})
 }
 
@@ -29,18 +29,18 @@ func (h *Handler) StartAutoTester(ctx context.Context) {
 //
 // Git is asked before promoteMu is taken, and each task is looked at again
 // under the lock.
-func (h *Handler) tryAutoTest(ctx context.Context) {
-	if !h.AutotestEnabled() || h.breakers["auto-test"].isOpen() {
+func (b *Board) tryAutoTest(ctx context.Context) {
+	if !b.AutotestEnabled() || b.breakers["auto-test"].isOpen() {
 		return
 	}
-	s := h.currentStore()
+	s := b.currentStore()
 	prompts := map[uuid.UUID]string{}
 	var untested []uuid.UUID
 	for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
-		if !h.needsTest(&t) || !h.upToDate(&t) {
+		if !b.needsTest(&t) || !b.upToDate(&t) {
 			continue
 		}
-		prompt, err := h.testPrompt(ctx, &t, t.Criteria)
+		prompt, err := b.testPrompt(ctx, &t, t.Criteria)
 		if err != nil {
 			logger.Handler.Warn("a task is not tested, because its changes cannot be read", "task", t.ID, "error", err)
 			continue
@@ -56,32 +56,32 @@ func (h *Handler) tryAutoTest(ctx context.Context) {
 	defer promoteMu.Unlock()
 	started := 0
 	for _, id := range untested {
-		if s.CountTestsInProgress() >= h.maxTestConcurrentTasks() {
-			h.incAutoimplementAction("auto_tester", "skipped_capacity")
+		if s.CountTestsInProgress() >= b.maxTestConcurrentTasks() {
+			b.incAutoimplementAction("auto_tester", "skipped_capacity")
 			break
 		}
-		if t, err := s.GetTask(ctx, id); err != nil || !h.needsTest(t) {
+		if t, err := s.GetTask(ctx, id); err != nil || !b.needsTest(t) {
 			continue
 		}
-		if err := h.startTest(ctx, s, id, prompts[id], store.TriggerAutoTest); err != nil {
+		if err := b.startTest(ctx, s, id, prompts[id], store.TriggerAutoTest); err != nil {
 			logger.Handler.Error("automation could not start a test", "task", id, "error", err)
-			h.breakers["auto-test"].recordFailure(&id, err.Error())
+			b.breakers["auto-test"].recordFailure(&id, err.Error())
 			continue
 		}
-		h.incAutoimplementAction("auto_tester", "tested")
+		b.incAutoimplementAction("auto_tester", "tested")
 		started++
 	}
 	if started == 0 {
-		h.incAutoimplementPhase2Miss("auto_tester")
+		b.incAutoimplementPhase2Miss("auto_tester")
 	}
-	if !h.breakers["auto-test"].isOpen() {
-		h.breakers["auto-test"].recordSuccess()
+	if !b.breakers["auto-test"].isOpen() {
+		b.breakers["auto-test"].recordSuccess()
 	}
 }
 
 // needsTest reports whether a waiting task has work that nobody has judged. A
 // review takes the place of the test.
-func (h *Handler) needsTest(t *store.Task) bool {
+func (b *Board) needsTest(t *store.Task) bool {
 	return t.Status == store.TaskStatusWaiting && t.LastTestResult == "" && !t.IsTestRun &&
-		!h.reviewSupersedesTest(t) && len(t.WorktreePaths) > 0 && len(missingTaskWorktrees(t)) == 0
+		!b.reviewSupersedesTest(t) && len(t.WorktreePaths) > 0 && len(missingTaskWorktrees(t)) == 0
 }

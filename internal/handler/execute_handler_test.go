@@ -26,7 +26,7 @@ import (
 )
 
 // setTaskSessionID is a helper that sets a session ID on a task via UpdateTaskResult.
-func setTaskSessionID(t *testing.T, h *Handler, id uuid.UUID, sessionID string) {
+func setTaskSessionID(t *testing.T, h *Board, id uuid.UUID, sessionID string) {
 	t.Helper()
 	ctx := context.Background()
 	if err := h.currentStore().UpdateTaskResult(ctx, id, "done", sessionID, "end_turn", 1); err != nil {
@@ -591,7 +591,7 @@ func TestResumeTask_Success(t *testing.T) {
 // --- Resume/Feedback bypass capacity ---
 
 // createInProgressTask creates a task and moves it to in_progress status.
-func createInProgressTask(t *testing.T, h *Handler, prompt string) uuid.UUID {
+func createInProgressTask(t *testing.T, h *Board, prompt string) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
 	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: prompt, Timeout: 15})
@@ -606,7 +606,7 @@ func createInProgressTask(t *testing.T, h *Handler, prompt string) uuid.UUID {
 
 // createFailedTaskWithSession creates a failed task that has a session ID,
 // ready to be resumed.
-func createFailedTaskWithSession(t *testing.T, h *Handler, prompt, sessionID string) uuid.UUID {
+func createFailedTaskWithSession(t *testing.T, h *Board, prompt, sessionID string) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
 	task, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: prompt, Timeout: 15})
@@ -964,7 +964,7 @@ func TestRunCommitTransition_SuccessWithMock(t *testing.T) {
 // makeRoutineWithChildren creates a routine card plus three spawned-by children
 // in backlog/waiting/failed states, and one sibling task with no spawn tag.
 // Returns the routine id and the map of child ids keyed by status.
-func makeRoutineWithChildren(t *testing.T, h *Handler) (uuid.UUID, map[store.TaskStatus]uuid.UUID, uuid.UUID) {
+func makeRoutineWithChildren(t *testing.T, h *Board) (uuid.UUID, map[store.TaskStatus]uuid.UUID, uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	routineTask, err := h.currentStore().CreateTaskWithOptions(ctx, store.TaskCreateOptions{

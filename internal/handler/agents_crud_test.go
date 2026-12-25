@@ -13,7 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-func postAgentJSON(t *testing.T, h *Handler, body map[string]any) *httptest.ResponseRecorder {
+func postAgentJSON(t *testing.T, h *Board, body map[string]any) *httptest.ResponseRecorder {
 	t.Helper()
 	raw, _ := json.Marshal(body, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPost, "/api/agents", bytes.NewReader(raw))

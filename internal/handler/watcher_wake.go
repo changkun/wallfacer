@@ -22,27 +22,27 @@ type resubscribingWakeSource struct {
 // changes and re-subscribes to the new store's wake channel on each switch.
 // The returned source must be used as the Wake field in a watcher.Config.
 // The watcher's deferred UnsubscribeWake call will stop the background goroutine.
-func (h *Handler) newResubscribingWakeSource() *resubscribingWakeSource {
+func (b *Board) newResubscribingWakeSource() *resubscribingWakeSource {
 	s := &resubscribingWakeSource{
 		wakeCh: make(chan struct{}, 1),
 		done:   make(chan struct{}),
 	}
 
 	// Subscribe to workspace changes from the manager.
-	wsSubID, wsCh := h.workspace.Subscribe()
+	wsSubID, wsCh := b.workspace.Subscribe()
 
 	// Subscribe to the current store's wake channel.
-	currentStore := h.currentStore()
+	currentStore := b.currentStore()
 	storeWakeID, storeWakeCh := currentStore.SubscribeWake()
 
-	go s.run(h, currentStore, storeWakeID, storeWakeCh, wsSubID, wsCh)
+	go s.run(b, currentStore, storeWakeID, storeWakeCh, wsSubID, wsCh)
 	return s
 }
 
 // run is the forwarding loop. It forwards store wake signals to s.wakeCh
 // and re-subscribes to the new store on workspace changes.
 func (s *resubscribingWakeSource) run(
-	h *Handler,
+	b *Board,
 	currentStore *store.Store,
 	storeWakeID int,
 	storeWakeCh <-chan struct{},
@@ -53,7 +53,7 @@ func (s *resubscribingWakeSource) run(
 		// Unsubscribe from the current store wake.
 		currentStore.UnsubscribeWake(storeWakeID)
 		// Unsubscribe from workspace changes.
-		h.workspace.Unsubscribe(wsSubID)
+		b.workspace.Unsubscribe(wsSubID)
 	}()
 
 	for {

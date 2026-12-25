@@ -52,7 +52,7 @@ func (s *signInService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // as a local one does. It keeps the cookies as the server sets and clears them.
 type browser struct {
 	t       *testing.T
-	h       *Handler
+	h       *Board
 	jar     *cookiejar.Jar
 	client  *oidc.Client
 	service *oteltest.Server
@@ -62,7 +62,7 @@ var browserOrigin = &url.URL{Scheme: "http", Host: "localhost:8080", Path: "/"}
 
 // openBrowser has h sign in at the service and returns a browser in which nobody
 // is signed in yet.
-func openBrowser(t *testing.T, h *Handler, service *signInService) *browser {
+func openBrowser(t *testing.T, h *Board, service *signInService) *browser {
 	t.Helper()
 	service.token = fakeJWT(t, "u-1", "a@b.com", time.Now().Add(time.Hour))
 	server := oteltest.NewServer(t, service)
@@ -82,7 +82,7 @@ func openBrowser(t *testing.T, h *Handler, service *signInService) *browser {
 }
 
 // signedInBrowser is openBrowser with the person signed in.
-func signedInBrowser(t *testing.T, h *Handler, service *signInService) *browser {
+func signedInBrowser(t *testing.T, h *Board, service *signInService) *browser {
 	t.Helper()
 	b := openBrowser(t, h, service)
 	b.keep(&oidc.Session{AccessToken: service.token, RefreshToken: "refresh", Expiry: time.Now().Add(time.Hour)})

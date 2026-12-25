@@ -29,8 +29,8 @@ var (
 )
 
 // GetTurnUsage returns token usage for a specific task turn.
-func (h *Handler) GetTurnUsage(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := h.currentStore()
+func (b *Board) GetTurnUsage(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	s := b.currentStore()
 	records, err := s.GetTurnUsages(id)
 	if err != nil {
 		fail(w, r, failTaskUsage, err)
@@ -74,11 +74,11 @@ var validEventTypes = map[string]store.EventType{
 //   - after  – exclusive event ID cursor; only events with ID > after are returned (default 0)
 //   - limit  – max events per page, 1–1000 (default 200)
 //   - types  – comma-separated event types to include (default: all types)
-func (h *Handler) GetEvents(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+func (b *Board) GetEvents(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	q := r.URL.Query()
 	isPaged := q.Has("after") || q.Has("limit") || q.Has("types")
 
-	s := h.currentStore()
+	s := b.currentStore()
 
 	if !isPaged {
 		// Backward-compatible: return the full list as a plain JSON array.
@@ -157,14 +157,14 @@ func (h *Handler) GetEvents(w http.ResponseWriter, r *http.Request, id uuid.UUID
 }
 
 // ServeOutput serves a raw turn output file for a task.
-func (h *Handler) ServeOutput(w http.ResponseWriter, r *http.Request, id uuid.UUID, filename string) {
+func (b *Board) ServeOutput(w http.ResponseWriter, r *http.Request, id uuid.UUID, filename string) {
 	// Validate filename to prevent path traversal.
 	if strings.Contains(filename, "/") || strings.Contains(filename, "..") {
 		fail(w, r, failTaskOutputName, nil)
 		return
 	}
 
-	s := h.currentStore()
+	s := b.currentStore()
 
 	data, err := s.ReadBlob(id, "outputs/"+filename)
 	if err != nil {
@@ -200,10 +200,10 @@ type titlesStarted struct {
 }
 
 // GenerateMissingTitles triggers background title generation for untitled tasks.
-func (h *Handler) GenerateMissingTitles(w http.ResponseWriter, r *http.Request) {
-	h.runBackfillBatch(w, r,
+func (b *Board) GenerateMissingTitles(w http.ResponseWriter, r *http.Request) {
+	b.runBackfillBatch(w, r,
 		func(t store.Task) bool { return t.Title == "" },
-		func(t store.Task) { h.runner.GenerateTitleBackground(t.ID, t.Prompt) },
+		func(t store.Task) { b.runner.GenerateTitleBackground(t.ID, t.Prompt) },
 		func(started backfilled, total int) any { return titlesStarted{started, total} },
 	)
 }

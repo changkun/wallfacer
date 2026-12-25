@@ -32,7 +32,7 @@ func (r liveRunner) TaskLogReader(uuid.UUID) *livelog.Reader { return r.log.NewR
 // runningTask is a task in progress whose first turn is stored and whose
 // second writes to a live log.
 type runningTask struct {
-	h    *Handler
+	h    *Board
 	id   uuid.UUID
 	live *livelog.Log
 }

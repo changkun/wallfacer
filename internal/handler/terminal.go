@@ -246,24 +246,24 @@ var failTerminalDisabled = newFailure(http.StatusForbidden, "terminal_disabled",
 
 // HandleTerminalWS upgrades to a WebSocket connection and relays I/O
 // between the client and a host shell via a PTY.
-func (h *Handler) HandleTerminalWS(w http.ResponseWriter, r *http.Request) {
+func (b *Board) HandleTerminalWS(w http.ResponseWriter, r *http.Request) {
 	// Gate on WALLFACER_TERMINAL_ENABLED (defaults to true for local use).
-	if h.envFile != "" {
-		cfg, err := envconfig.Parse(h.envFile)
+	if b.envFile != "" {
+		cfg, err := envconfig.Parse(b.envFile)
 		if err == nil && !cfg.TerminalEnabled {
 			fail(w, r, failTerminalDisabled, nil)
 			return
 		}
 	}
 
-	if !h.requireVisibleWorkspace(w, r) {
+	if !b.requireVisibleWorkspace(w, r) {
 		return
 	}
 
 	cols := parseIntParam(r, "cols", 80)
 	rows := parseIntParam(r, "rows", 24)
 	cwd := r.URL.Query().Get("cwd")
-	cwd = h.resolveTerminalCwd(r.Context(), cwd)
+	cwd = b.resolveTerminalCwd(r.Context(), cwd)
 
 	// A WebSocket upgrade is not covered by CORS: any page the developer has
 	// open could dial ws://localhost:<port>/api/terminal/ws and get a shell.
@@ -513,8 +513,8 @@ func (s *terminalSession) cleanup() {
 
 // resolveTerminalCwd validates the requested cwd against active workspaces.
 // Falls back to the first workspace, or os.TempDir() if none configured.
-func (h *Handler) resolveTerminalCwd(ctx context.Context, cwd string) string {
-	workspaces := h.visibleWorkspaces(ctx)
+func (b *Board) resolveTerminalCwd(ctx context.Context, cwd string) string {
+	workspaces := b.visibleWorkspaces(ctx)
 
 	if cwd != "" {
 		abs, err := filepath.Abs(cwd)

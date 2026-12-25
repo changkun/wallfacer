@@ -2914,7 +2914,7 @@ func TestListTasks_ModelOverrideSerialized(t *testing.T) {
 
 // callBatchCreate is a test helper that posts a raw JSON body to BatchCreateTasks
 // and returns the response recorder.
-func callBatchCreate(t *testing.T, h *Handler, body string) *httptest.ResponseRecorder {
+func callBatchCreate(t *testing.T, h *Board, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks/batch", strings.NewReader(body))
 	w := httptest.NewRecorder()
@@ -2923,7 +2923,7 @@ func callBatchCreate(t *testing.T, h *Handler, body string) *httptest.ResponseRe
 }
 
 // storeTaskCount returns the number of tasks currently in the store.
-func storeTaskCount(t *testing.T, h *Handler) int {
+func storeTaskCount(t *testing.T, h *Board) int {
 	t.Helper()
 	tasks := h.currentStore().ListTasks(context.Background(), true)
 	return len(tasks)

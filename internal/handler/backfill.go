@@ -25,13 +25,13 @@ type backfilled struct {
 // many as the request says in ?limit= or in "limit": 10 when it says nothing,
 // and all of them with 0. The answer is what answer makes of the tasks started
 // and of the number of all eligible ones.
-func (h *Handler) runBackfillBatch(
+func (b *Board) runBackfillBatch(
 	w http.ResponseWriter, r *http.Request,
 	eligible func(store.Task) bool,
 	queue func(store.Task),
 	answer func(started backfilled, total int) any,
 ) {
-	s := h.currentStore()
+	s := b.currentStore()
 
 	req, ok := decodeOptionalBody[struct {
 		Limit *int `json:"limit"`

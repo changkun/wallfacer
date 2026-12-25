@@ -19,15 +19,15 @@ import (
 func TestSubmit_LooksAgain(t *testing.T) {
 	t.Parallel()
 	repo := setupRepo(t)
-	for name, change := range map[string]func(*Handler, *store.Store, uuid.UUID) error{
-		"the task runs again": func(_ *Handler, s *store.Store, id uuid.UUID) error {
+	for name, change := range map[string]func(*Board, *store.Store, uuid.UUID) error{
+		"the task runs again": func(_ *Board, s *store.Store, id uuid.UUID) error {
 			return s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusInProgress)
 		},
-		"a test failed": func(_ *Handler, s *store.Store, id uuid.UUID) error {
+		"a test failed": func(_ *Board, s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskTestRun(t.Context(), id, false, "fail")
 		},
-		"tests are switched on":   func(h *Handler, _ *store.Store, _ uuid.UUID) error { h.SetAutotest(true); return nil },
-		"reviews are switched on": func(h *Handler, _ *store.Store, _ uuid.UUID) error { h.SetReview(true); return nil },
+		"tests are switched on":   func(h *Board, _ *store.Store, _ uuid.UUID) error { h.SetAutotest(true); return nil },
+		"reviews are switched on": func(h *Board, _ *store.Store, _ uuid.UUID) error { h.SetReview(true); return nil },
 	} {
 		t.Run(name, func(t *testing.T) {
 			if name == "reviews are switched on" {

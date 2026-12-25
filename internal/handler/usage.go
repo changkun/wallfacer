@@ -51,8 +51,8 @@ func analyticsDays(w http.ResponseWriter, r *http.Request, absent int) (days int
 // spent reports what the viewed workspace spent in a period: its tasks that the
 // caller may see, archived ones included, and its chats. With a folder, only the tasks that
 // worked in it count, and no chats, which belong to no folder.
-func (h *Handler) spent(w http.ResponseWriter, r *http.Request, p analytics.Period, folder string) (report analytics.Report, ok bool) {
-	s := h.currentStore()
+func (b *Board) spent(w http.ResponseWriter, r *http.Request, p analytics.Period, folder string) (report analytics.Report, ok bool) {
+	s := b.currentStore()
 	var tasks []analytics.Task
 	for _, t := range s.TasksForPrincipal(r.Context(), principalFromRequest(r), true) {
 		if _, in := t.WorktreePaths[folder]; folder != "" && !in {
@@ -69,11 +69,11 @@ func (h *Handler) spent(w http.ResponseWriter, r *http.Request, p analytics.Peri
 		fail(w, r, failAnalyticsWorkspace, nil)
 		return report, false
 	}
-	folders := h.visibleWorkspaces(r.Context())
+	folders := b.visibleWorkspaces(r.Context())
 	var chats []store.TurnUsageRecord
 	var err error
-	if folder == "" && len(folders) > 0 && h.configDir != "" {
-		if chats, err = store.ReadAgentSessionUsage(h.configDir, h.activeDataKey(), time.Time{}); err != nil {
+	if folder == "" && len(folders) > 0 && b.configDir != "" {
+		if chats, err = store.ReadAgentSessionUsage(b.configDir, b.activeDataKey(), time.Time{}); err != nil {
 			fail(w, r, failInternal, err)
 			return report, false
 		}
@@ -83,12 +83,12 @@ func (h *Handler) spent(w http.ResponseWriter, r *http.Request, p analytics.Peri
 
 // GetUsageStats aggregates token/cost data and returns a summary.
 // Query param: days=N (0 = all time, default 7).
-func (h *Handler) GetUsageStats(w http.ResponseWriter, r *http.Request) {
+func (b *Board) GetUsageStats(w http.ResponseWriter, r *http.Request) {
 	days, ok := analyticsDays(w, r, 7)
 	if !ok {
 		return
 	}
-	report, ok := h.spent(w, r, analytics.Last(days, time.Now()), "")
+	report, ok := b.spent(w, r, analytics.Last(days, time.Now()), "")
 	if !ok {
 		return
 	}

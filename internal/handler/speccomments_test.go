@@ -166,7 +166,7 @@ func TestSubmitSpecComment_FreeFormSpec(t *testing.T) {
 	var captured speccomment.Event
 	relay := NewCommentRelay()
 	relay.SetSendUp(func(ev speccomment.Event) error { captured = ev; return nil })
-	h := &Handler{workspace: workspace.NewStatic(nil, []string{root})}
+	h := &Board{Handler: &Handler{workspace: workspace.NewStatic(nil, []string{root})}}
 	h.SetCommentRelay(relay)
 
 	// The exact POST the browser sent: select line 3, comment "ok".

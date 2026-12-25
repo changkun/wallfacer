@@ -97,7 +97,7 @@ func TestRunCommitTransition_MissingWorktreesAndFailedRecoveryDoesNotCommit(t *t
 	if err != nil {
 		t.Fatalf("NewStore: %v", err)
 	}
-	h := &Handler{runner: m, workspace: workspace.NewStatic(s, nil)}
+	h := &Board{Handler: &Handler{runner: m, workspace: workspace.NewStatic(s, nil)}}
 	ctx := context.Background()
 
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 30})

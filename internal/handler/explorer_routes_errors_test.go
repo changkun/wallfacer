@@ -30,7 +30,7 @@ func explorerURL(route, ws, path string) string {
 }
 
 // writeThroughExplorer saves a file with the explorer's write request.
-func writeThroughExplorer(t *testing.T, h *Handler, ws, path, content string) *httptest.ResponseRecorder {
+func writeThroughExplorer(t *testing.T, h *Board, ws, path, content string) *httptest.ResponseRecorder {
 	t.Helper()
 	body, err := json.Marshal(map[string]string{"workspace": ws, "path": path, "content": content}, jsonopt.Write)
 	if err != nil {

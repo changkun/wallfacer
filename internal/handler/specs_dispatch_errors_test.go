@@ -26,7 +26,7 @@ const unparseableSpec = "---\nstatus: [\n---\n"
 // dispatchFixture is a handler with one workspace whose runner only records
 // what it is asked to run.
 type dispatchFixture struct {
-	h      *Handler
+	h      *Board
 	store  *store.Store
 	runner *runnertest.MockRunner
 	ws     string

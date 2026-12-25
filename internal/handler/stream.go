@@ -28,7 +28,7 @@ import (
 // A client that connects again with the id of the last event it received, in
 // last_event_id or the Last-Event-ID header, gets the changes since then, or a
 // snapshot when they are not known.
-func (h *Handler) StreamTasks(w http.ResponseWriter, r *http.Request) {
+func (b *Board) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	lastEventID := cmp.Or(query.Get("last_event_id"), r.Header.Get("Last-Event-ID"))
 
@@ -39,14 +39,14 @@ func (h *Handler) StreamTasks(w http.ResponseWriter, r *http.Request) {
 	stream.Flush() // without an open workspace the first event may be long in coming
 
 	// Before the open workspace is read, so that no switch falls in between.
-	id, switches := h.workspace.Subscribe()
-	defer h.workspace.Unsubscribe(id)
+	id, switches := b.workspace.Subscribe()
+	defer b.workspace.Unsubscribe(id)
 	s := boardStream{
-		out: stream, h: h, viewer: principalFromRequest(r),
+		out: stream, b: b, viewer: principalFromRequest(r),
 		includeArchived: query.Get("include_archived") == "true",
 	}
 	defer s.leave()
-	if err := s.resume(r.Context(), h.currentBoard(), lastEventID); err != nil {
+	if err := s.resume(r.Context(), b.currentBoard(), lastEventID); err != nil {
 		return
 	}
 
@@ -59,7 +59,7 @@ func (h *Handler) StreamTasks(w http.ResponseWriter, r *http.Request) {
 			return
 		case <-switches:
 			// A changed folder of the same workspace is announced here as well.
-			if now := h.currentBoard(); now != s.board {
+			if now := b.currentBoard(); now != s.board {
 				err = s.switchTo(r.Context(), now)
 			}
 		case delta, ok := <-s.changes:

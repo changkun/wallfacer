@@ -22,9 +22,9 @@ import (
 // and waits for the handler's own goroutines, so none of them writes to a
 // directory the test's cleanup has removed. Such a write would create the
 // directory again and leave it under TMPDIR.
-func newHandler(t testing.TB, s *store.Store, r runner.Interface, configDir string, workspaces []string, reg *metrics.Registry) *Handler {
+func newHandler(t testing.TB, s *store.Store, r runner.Interface, configDir string, workspaces []string, reg *metrics.Registry) *Board {
 	t.Helper()
-	h := NewHandler(s, r, configDir, workspaces, reg)
+	h := NewHandler(s, r, configDir, workspaces, reg).Board()
 	t.Cleanup(func() {
 		if rr, ok := r.(*runner.Runner); ok {
 			rr.Shutdown()

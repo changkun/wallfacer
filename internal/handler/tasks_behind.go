@@ -30,8 +30,8 @@ type tasksBehind struct {
 
 // ListTasksBehind answers GET /api/tasks/behind for the live tasks that wait or
 // have failed and still have a worktree.
-func (h *Handler) ListTasksBehind(w http.ResponseWriter, r *http.Request) {
-	s := h.currentStore()
+func (b *Board) ListTasksBehind(w http.ResponseWriter, r *http.Request) {
+	s := b.currentStore()
 	var mu sync.Mutex
 	behind := map[uuid.UUID]int{}
 	var checks errgroup.Group
@@ -41,7 +41,7 @@ func (h *Handler) ListTasksBehind(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// The board asks right after a merge, which an earlier count misses.
-		n, err := h.commitsBehindCache.countCommitsBehind(repo, worktree)
+		n, err := b.commitsBehindCache.countCommitsBehind(repo, worktree)
 		if err != nil {
 			logger.Handler.Warn("count the commits a task is behind", "task", task, "repo", repo, "error", err)
 			return

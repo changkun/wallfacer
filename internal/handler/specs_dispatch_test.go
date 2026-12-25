@@ -40,13 +40,13 @@ dispatched_task_id: null
 Not ready yet.
 `
 
-func newDispatchTestHandler(t *testing.T) (*Handler, string) {
+func newDispatchTestHandler(t *testing.T) (*Board, string) {
 	t.Helper()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	return h, ws
 }
 
-func doDispatch(t *testing.T, h *Handler, paths []string, run bool) (*httptest.ResponseRecorder, dispatchResponse) {
+func doDispatch(t *testing.T, h *Board, paths []string, run bool) (*httptest.ResponseRecorder, dispatchResponse) {
 	t.Helper()
 	w := doSpecTransition(t, h, map[string]any{"action": "dispatch", "paths": paths, "run": run})
 	if w.Code != http.StatusCreated {
@@ -69,7 +69,7 @@ func refusedSpecs(t *testing.T, w *httptest.ResponseRecorder) []specError {
 
 // doSpecTransition posts a body to the unified SpecTransition entry
 // point and returns the recorder. action is folded into the JSON body.
-func doSpecTransition(t *testing.T, h *Handler, body map[string]any) *httptest.ResponseRecorder {
+func doSpecTransition(t *testing.T, h *Board, body map[string]any) *httptest.ResponseRecorder {
 	t.Helper()
 	data, _ := json.Marshal(body, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPost, "/api/specs/transition", strings.NewReader(string(data)))
@@ -454,7 +454,7 @@ func TestDispatchSpecs_Tags(t *testing.T) {
 
 // --- Undispatch tests ---
 
-func doUndispatch(t *testing.T, h *Handler, paths []string) (*httptest.ResponseRecorder, undispatchResponse) {
+func doUndispatch(t *testing.T, h *Board, paths []string) (*httptest.ResponseRecorder, undispatchResponse) {
 	t.Helper()
 	w := doSpecTransition(t, h, map[string]any{"action": "undispatch", "paths": paths})
 	if w.Code != http.StatusOK {

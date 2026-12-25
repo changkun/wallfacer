@@ -78,7 +78,7 @@ func TestMaybeAutoTitleThread_Skips(t *testing.T) {
 // newAgentSessionHandlerWithThreads returns a handler backed by an agent session
 // whose ThreadManager is rooted at a temp directory. Tests use this to
 // exercise the thread CRUD routes without spinning up a real sandbox.
-func newAgentSessionHandlerWithThreads(t *testing.T) *Handler {
+func newAgentSessionHandlerWithThreads(t *testing.T) *Board {
 	t.Helper()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	p := newAgentSessionWithStore(t)

@@ -588,7 +588,7 @@ func writeSpecFile(t *testing.T, ws, rel, title string) {
 
 // newHandlerForFolders builds a handler whose active workspace spans the given
 // folders, for multi-folder spec-tree assertions.
-func newHandlerForFolders(t *testing.T, folders ...string) *Handler {
+func newHandlerForFolders(t *testing.T, folders ...string) *Board {
 	t.Helper()
 	configDir := t.TempDir()
 	envPath := filepath.Join(t.TempDir(), ".env")

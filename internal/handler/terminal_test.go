@@ -34,7 +34,7 @@ import (
 // newTerminalTestServer creates a handler with terminal enabled and returns
 // an httptest.Server whose only route is the terminal WebSocket endpoint,
 // optionally wrapped with bearer auth middleware.
-func newTerminalTestServer(t *testing.T, apiKey string, terminalEnabled bool) (*httptest.Server, *Handler) {
+func newTerminalTestServer(t *testing.T, apiKey string, terminalEnabled bool) (*httptest.Server, *Board) {
 	t.Helper()
 
 	storeDir := t.TempDir()

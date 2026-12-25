@@ -60,25 +60,25 @@ type specTransitionResponse struct {
 
 // specActions are the actions on a single spec. Each changes and commits the
 // spec and returns the status it has afterwards.
-var specActions = map[string]func(h *Handler, ctx context.Context, f spec.File) (spec.Status, error){
+var specActions = map[string]func(b *Board, ctx context.Context, f spec.File) (spec.Status, error){
 	"validate": setSpecStatus(spec.StatusValidated),
 	"stale":    setSpecStatus(spec.StatusStale),
 	"unstale":  setSpecStatus(spec.StatusDrafted, spec.StatusStale),
-	"dismiss-stale": func(_ *Handler, ctx context.Context, f spec.File) (spec.Status, error) {
+	"dismiss-stale": func(_ *Board, ctx context.Context, f spec.File) (spec.Status, error) {
 		return f.ConfirmCurrent(ctx)
 	},
-	"force-complete": func(_ *Handler, ctx context.Context, f spec.File) (spec.Status, error) {
+	"force-complete": func(_ *Board, ctx context.Context, f spec.File) (spec.Status, error) {
 		return spec.StatusComplete, f.CompleteUnchecked(ctx)
 	},
-	"migrate": func(_ *Handler, ctx context.Context, f spec.File) (spec.Status, error) {
+	"migrate": func(_ *Board, ctx context.Context, f spec.File) (spec.Status, error) {
 		return spec.StatusDrafted, f.Adopt(ctx)
 	},
-	"archive": func(h *Handler, ctx context.Context, f spec.File) (spec.Status, error) {
+	"archive": func(b *Board, ctx context.Context, f spec.File) (spec.Status, error) {
 		return spec.StatusArchived, f.Archive(ctx, func(path string, s *spec.Spec) error {
-			return h.checkNoOpenTask(ctx, path, s)
+			return b.checkNoOpenTask(ctx, path, s)
 		})
 	},
-	"unarchive": func(_ *Handler, ctx context.Context, f spec.File) (spec.Status, error) {
+	"unarchive": func(_ *Board, ctx context.Context, f spec.File) (spec.Status, error) {
 		if err := f.Unarchive(ctx); err != nil {
 			return "", err
 		}
@@ -91,31 +91,31 @@ var specActions = map[string]func(h *Handler, ctx context.Context, f spec.File) 
 	},
 }
 
-func setSpecStatus(to spec.Status, from ...spec.Status) func(*Handler, context.Context, spec.File) (spec.Status, error) {
-	return func(_ *Handler, ctx context.Context, f spec.File) (spec.Status, error) {
+func setSpecStatus(to spec.Status, from ...spec.Status) func(*Board, context.Context, spec.File) (spec.Status, error) {
+	return func(_ *Board, ctx context.Context, f spec.File) (spec.Status, error) {
 		return to, f.SetStatus(ctx, to, from...)
 	}
 }
 
 // SpecTransition is the one entry point for every step in the life of a spec
 // (POST /api/specs/transition).
-func (h *Handler) SpecTransition(w http.ResponseWriter, r *http.Request) {
-	if !h.requireVisibleWorkspace(w, r) {
+func (b *Board) SpecTransition(w http.ResponseWriter, r *http.Request) {
+	if !b.requireVisibleWorkspace(w, r) {
 		return
 	}
 	req, ok := decodeBody[specTransitionRequest](w, r)
 	if !ok {
 		return
 	}
-	folders, ok := h.requireSpecFolders(w, r, req.Workspace)
+	folders, ok := b.requireSpecFolders(w, r, req.Workspace)
 	if !ok {
 		return
 	}
 	switch act := specActions[req.Action]; {
 	case req.Action == "dispatch":
-		h.dispatchSpecs(w, r, folders, req)
+		b.dispatchSpecs(w, r, folders, req)
 	case req.Action == "undispatch":
-		h.undispatchSpecs(w, r, folders, req)
+		b.undispatchSpecs(w, r, folders, req)
 	case act == nil:
 		failWith(w, r, failSpecAction, nil, map[string]any{"action": req.Action})
 	case req.Path == "":
@@ -126,7 +126,7 @@ func (h *Handler) SpecTransition(w http.ResponseWriter, r *http.Request) {
 			fail(w, r, failSpecNotFound, nil)
 			return
 		}
-		status, err := act(h, r.Context(), f)
+		status, err := act(b, r.Context(), f)
 		if err != nil {
 			specRefusal(err).answer(w, r)
 			return
@@ -137,8 +137,8 @@ func (h *Handler) SpecTransition(w http.ResponseWriter, r *http.Request) {
 
 // requireSpecFolders returns the folders of the workspace to look for specs in:
 // the named one, or all of them. It answers the request when it returns false.
-func (h *Handler) requireSpecFolders(w http.ResponseWriter, r *http.Request, named string) ([]string, bool) {
-	folders := h.currentWorkspaces()
+func (b *Board) requireSpecFolders(w http.ResponseWriter, r *http.Request, named string) ([]string, bool) {
+	folders := b.currentWorkspaces()
 	switch {
 	case len(folders) == 0:
 		fail(w, r, failNoWorkspace, nil)
@@ -164,7 +164,7 @@ func (e *openTaskError) Error() string {
 
 // checkNoOpenTask returns an error when the spec is linked to a task that is not
 // finished. A link to a task that no longer exists is only history.
-func (h *Handler) checkNoOpenTask(ctx context.Context, path string, s *spec.Spec) error {
+func (b *Board) checkNoOpenTask(ctx context.Context, path string, s *spec.Spec) error {
 	if s.DispatchedTaskID == nil {
 		return nil
 	}
@@ -172,7 +172,7 @@ func (h *Handler) checkNoOpenTask(ctx context.Context, path string, s *spec.Spec
 	if err != nil {
 		return nil //nolint:nilerr // not a link to any task
 	}
-	tasks := h.currentStore()
+	tasks := b.currentStore()
 	task, err := tasks.GetTask(ctx, id)
 	if err != nil {
 		return nil //nolint:nilerr // the task was deleted

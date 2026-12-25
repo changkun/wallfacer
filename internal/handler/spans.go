@@ -22,8 +22,8 @@ type taskSpans struct {
 // GetTaskSpans reads all events for a task, pairs span_start/span_end events
 // by phase+label, and returns a JSON object {"spans": [...]} sorted by started_at.
 // Unclosed spans are included with a zero ended_at and duration_ms=0.
-func (h *Handler) GetTaskSpans(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := h.currentStore()
+func (b *Board) GetTaskSpans(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	s := b.currentStore()
 	if _, err := s.GetTask(r.Context(), id); err != nil {
 		fail(w, r, failTaskNotFound, err)
 		return

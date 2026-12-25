@@ -22,13 +22,13 @@ var failSearchTooShort = newFailure(http.StatusBadRequest, "task_search_too_shor
 // SearchTasks answers GET /api/tasks/search with the tasks that q asks for:
 // #tag and #"two words" name tags, and every other word has to be in the title,
 // the prompt, the tags or the oversight, or begin the id.
-func (h *Handler) SearchTasks(w http.ResponseWriter, r *http.Request) {
+func (b *Board) SearchTasks(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	if len([]rune(q)) < 2 {
 		fail(w, r, failSearchTooShort, nil)
 		return
 	}
-	s := h.currentStore()
+	s := b.currentStore()
 	results, err := s.SearchTasks(r.Context(), principalFromRequest(r), q)
 	if err != nil {
 		fail(w, r, failInternal, err)
@@ -41,8 +41,8 @@ func (h *Handler) SearchTasks(w http.ResponseWriter, r *http.Request) {
 // Unlike ListTasks, it reads summary.json files directly without loading the
 // full task.json, making it efficient for cost dashboards and analytics.
 // Tasks that completed before summary.json was introduced are omitted.
-func (h *Handler) ListSummaries(w http.ResponseWriter, r *http.Request) {
-	s := h.currentStore()
+func (b *Board) ListSummaries(w http.ResponseWriter, r *http.Request) {
+	s := b.currentStore()
 	summaries, err := s.ListSummaries(r.Context(), principalFromRequest(r))
 	if err != nil {
 		fail(w, r, failInternal, err)
@@ -58,11 +58,11 @@ func (h *Handler) ListSummaries(w http.ResponseWriter, r *http.Request) {
 // With archived=true it answers a page of the archived tasks instead; before,
 // limit and q belong to that list. include_archived=true adds all archived tasks
 // to the live ones.
-func (h *Handler) ListTasks(w http.ResponseWriter, r *http.Request) {
-	s := h.currentStore()
+func (b *Board) ListTasks(w http.ResponseWriter, r *http.Request) {
+	s := b.currentStore()
 	query := r.URL.Query()
 	if query.Get("archived") == "true" {
-		h.listArchived(w, r, s, query)
+		b.listArchived(w, r, s, query)
 		return
 	}
 	for _, field := range []string{"before", "limit", "q"} {
@@ -104,7 +104,7 @@ func filterByFailureCategory(tasks []store.Task, cat store.FailureCategory) []st
 
 // CreateTask creates a new task in backlog status, with everything the request
 // asks for or, when some of it cannot be used, not at all.
-func (h *Handler) CreateTask(w http.ResponseWriter, r *http.Request) {
+func (b *Board) CreateTask(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
 		taskText
 		taskSettings
@@ -112,11 +112,11 @@ func (h *Handler) CreateTask(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if refused := cmp.Or(h.checkText(req.taskText), h.checkSettings(req.taskSettings)); refused != nil {
+	if refused := cmp.Or(b.checkText(req.taskText), b.checkSettings(req.taskSettings)); refused != nil {
 		refused.answer(w, r)
 		return
 	}
-	s := h.currentStore()
+	s := b.currentStore()
 	if refused := checkDependencies(r.Context(), s, uuid.Nil, req.DependsOn); refused != nil {
 		refused.answer(w, r)
 		return
@@ -128,7 +128,7 @@ func (h *Handler) CreateTask(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failTaskNotSaved, err)
 		return
 	}
-	h.afterCreate(r.Context(), s, task)
+	b.afterCreate(r.Context(), s, task)
 	httpjson.Write(w, http.StatusCreated, task)
 }
 
@@ -148,21 +148,21 @@ var (
 
 // DeleteTask puts a task in the trash, where it stays until it is purged. Its
 // agent is stopped, and its working copy does not go into the trash.
-func (h *Handler) DeleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+func (b *Board) DeleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	req, ok := decodeOptionalBody[struct {
 		Reason string `json:"reason"`
 	}](w, r)
 	if !ok {
 		return
 	}
-	s := h.currentStore()
+	s := b.currentStore()
 	if _, err := s.GetTask(r.Context(), id); err != nil {
 		fail(w, r, failTaskNotFound, nil)
 		return
 	}
-	task, err := h.moveToTrash(r.Context(), s, id, req.Reason)
+	task, err := b.moveToTrash(r.Context(), s, id, req.Reason)
 	if task != nil && task.Status == store.TaskStatusInProgress {
-		h.runner.StopAgents(id) // also when only the cancellation was stored
+		b.runner.StopAgents(id) // also when only the cancellation was stored
 	}
 	switch {
 	case errors.Is(err, errCommitting):
@@ -173,9 +173,9 @@ func (h *Handler) DeleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		return
 	}
 	if len(task.WorktreePaths) > 0 {
-		h.runner.CleanupWorktrees(id, task.WorktreePaths, task.BranchName)
+		b.runner.CleanupWorktrees(id, task.WorktreePaths, task.BranchName)
 	}
-	h.cascadeArchiveThreadsForTask(id.String())
+	b.cascadeArchiveThreadsForTask(id.String())
 	w.WriteHeader(http.StatusNoContent)
 }
 

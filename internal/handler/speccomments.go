@@ -163,13 +163,13 @@ type specCommentList struct {
 // browser filters by spec path for the inline view and uses the orphaned set for
 // the triage list. Repo identity is resolved here (instance-side), never sent by
 // the browser.
-func (h *Handler) ListSpecComments(w http.ResponseWriter, r *http.Request) {
-	relay := h.commentRelay
+func (b *Board) ListSpecComments(w http.ResponseWriter, r *http.Request) {
+	relay := b.commentRelay
 	if relay == nil {
 		writeCommentJSON(w, specCommentList{Threads: []specCommentThread{}})
 		return
 	}
-	repoToRoot := h.repoRoots(r)
+	repoToRoot := b.repoRoots(r)
 	out := []specCommentThread{}
 	for repo, root := range repoToRoot {
 		for _, t := range relay.ThreadsForRepo(repo) {
@@ -226,8 +226,8 @@ func (h *Handler) notConnected() failure {
 // SubmitSpecComment sends an op of the browser to the coordinator, which decides:
 // it gives out the ids, adds who wrote the comment and sends the result back to
 // every instance. The answer 202 says that the op is on its way.
-func (h *Handler) SubmitSpecComment(w http.ResponseWriter, r *http.Request) {
-	relay := h.commentRelay
+func (b *Board) SubmitSpecComment(w http.ResponseWriter, r *http.Request) {
+	relay := b.commentRelay
 	if relay == nil {
 		fail(w, r, failCommentsUnavailable, nil)
 		return
@@ -236,13 +236,13 @@ func (h *Handler) SubmitSpecComment(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	event, refused := h.commentEvent(r, relay, *req)
+	event, refused := b.commentEvent(r, relay, *req)
 	if refused != nil {
 		refused.answer(w, r)
 		return
 	}
 	if err := relay.Submit(event); errors.Is(err, ErrCoordinatorUnavailable) {
-		fail(w, r, h.notConnected(), err)
+		fail(w, r, b.notConnected(), err)
 		return
 	} else if err != nil {
 		fail(w, r, failSpecCommentNotSent, err)
@@ -252,11 +252,11 @@ func (h *Handler) SubmitSpecComment(w http.ResponseWriter, r *http.Request) {
 }
 
 // commentEvent builds what is sent for an op.
-func (h *Handler) commentEvent(r *http.Request, relay *CommentRelay, req submitSpecCommentReq) (speccomment.Event, *refusal) {
+func (b *Board) commentEvent(r *http.Request, relay *CommentRelay, req submitSpecCommentReq) (speccomment.Event, *refusal) {
 	event := speccomment.Event{Op: req.Op}
 	switch req.Op {
 	case speccomment.OpCreate:
-		return h.newThreadEvent(r, req)
+		return b.newThreadEvent(r, req)
 	case speccomment.OpReply:
 		event.Comment = &speccomment.Comment{ThreadID: req.ThreadID, ParentID: req.ParentID, Body: req.Body}
 	case speccomment.OpResolve, speccomment.OpReopen, speccomment.OpOutdated:
@@ -265,18 +265,18 @@ func (h *Handler) commentEvent(r *http.Request, relay *CommentRelay, req submitS
 		return event, &refusal{failure: failSpecCommentAction}
 	}
 	// The spec of an existing thread may be deleted or moved.
-	if event.Repo = h.repoOfThread(r, relay, req.ThreadID); event.Repo == "" {
+	if event.Repo = b.repoOfThread(r, relay, req.ThreadID); event.Repo == "" {
 		return event, &refusal{failure: failSpecCommentNotFound}
 	}
 	return event, nil
 }
 
 // newThreadEvent builds the op for a comment on lines of a spec.
-func (h *Handler) newThreadEvent(r *http.Request, req submitSpecCommentReq) (speccomment.Event, *refusal) {
+func (b *Board) newThreadEvent(r *http.Request, req submitSpecCommentReq) (speccomment.Event, *refusal) {
 	if req.Spec == "" {
 		return speccomment.Event{}, &refusal{failure: failSpecPathMissing}
 	}
-	repo, root, ok := h.resolveSpecRepo(r, req.Spec)
+	repo, root, ok := b.resolveSpecRepo(r, req.Spec)
 	if !ok {
 		return speccomment.Event{}, &refusal{failure: failSpecNotFound}
 	}
@@ -343,9 +343,9 @@ func (h *Handler) StreamSpecComments(w http.ResponseWriter, r *http.Request) {
 // repoRoots maps each visible workspace's normalized git remote to its root
 // folder. A workspace with no remote contributes nothing (local-only, never
 // joins collaboration).
-func (h *Handler) repoRoots(r *http.Request) map[string]string {
+func (b *Board) repoRoots(r *http.Request) map[string]string {
 	out := make(map[string]string)
-	for _, ws := range h.visibleWorkspaces(r.Context()) {
+	for _, ws := range b.visibleWorkspaces(r.Context()) {
 		repo := coordinator.RepoKey(ws)
 		if repo != "" {
 			out[repo] = ws
@@ -356,8 +356,8 @@ func (h *Handler) repoRoots(r *http.Request) map[string]string {
 
 // repoOfThread returns the remote of the visible workspace that the thread
 // belongs to, or "" when no visible one has it.
-func (h *Handler) repoOfThread(r *http.Request, relay *CommentRelay, id string) string {
-	for repo := range h.repoRoots(r) {
+func (b *Board) repoOfThread(r *http.Request, relay *CommentRelay, id string) string {
+	for repo := range b.repoRoots(r) {
 		if slices.ContainsFunc(relay.ThreadsForRepo(repo), func(t speccomment.Thread) bool { return t.ID == id }) {
 			return repo
 		}
@@ -374,8 +374,8 @@ func (h *Handler) repoOfThread(r *http.Request, relay *CommentRelay, id string) 
 // remote-bearing folder is the collaboration identity. Matching the first folder
 // blindly can pick a remote-less checkout and reject every op with "no git
 // remote". Falls back to the first match (empty repo) only when none has one.
-func (h *Handler) resolveSpecRepo(r *http.Request, specPath string) (repo, root string, ok bool) {
-	for _, ws := range h.visibleWorkspaces(r.Context()) {
+func (b *Board) resolveSpecRepo(r *http.Request, specPath string) (repo, root string, ok bool) {
+	for _, ws := range b.visibleWorkspaces(r.Context()) {
 		if _, found := specFilePath(ws, specPath); !found {
 			continue
 		}

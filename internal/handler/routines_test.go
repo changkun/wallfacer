@@ -22,7 +22,7 @@ import (
 // patchRoutine is a small test helper that fires PATCH
 // /api/routines/{id}/schedule with the given body. Mirrors the shape the
 // real HTTP client will send, including the {id} path value wiring.
-func patchRoutine(t *testing.T, h *Handler, id uuid.UUID, body any) *httptest.ResponseRecorder {
+func patchRoutine(t *testing.T, h *Board, id uuid.UUID, body any) *httptest.ResponseRecorder {
 	t.Helper()
 	raw, err := json.Marshal(body, jsonopt.Write)
 	if err != nil {
@@ -36,7 +36,7 @@ func patchRoutine(t *testing.T, h *Handler, id uuid.UUID, body any) *httptest.Re
 	return rec
 }
 
-func postRoutine(t *testing.T, h *Handler, body any) *httptest.ResponseRecorder {
+func postRoutine(t *testing.T, h *Board, body any) *httptest.ResponseRecorder {
 	t.Helper()
 	raw, err := json.Marshal(body, jsonopt.Write)
 	if err != nil {

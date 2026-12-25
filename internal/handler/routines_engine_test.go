@@ -23,7 +23,7 @@ import (
 // installRoutineEngine replaces h.routineEngine with a version that
 // uses the supplied clock and a fire callback of the caller's choosing.
 // Returns the engine so tests can Register directly for convenience.
-func installRoutineEngine(t *testing.T, h *Handler, clock routine.Clock, fire routine.FireFunc) *routine.Engine {
+func installRoutineEngine(t *testing.T, h *Board, clock routine.Clock, fire routine.FireFunc) *routine.Engine {
 	eng := routine.NewEngine(t.Context(), clock, func(ctx context.Context, id uuid.UUID) {
 		if ctx.Err() == nil { // else the test has ended before the timer
 			fire(ctx, id)

@@ -24,7 +24,7 @@ import (
 
 // newTestHandlerWithEnv creates a Handler backed by a temp-dir store and a
 // real env file so that UpdateEnvConfig can write to it.
-func newTestHandlerWithEnv(t *testing.T) (*Handler, string) {
+func newTestHandlerWithEnv(t *testing.T) (*Board, string) {
 	t.Helper()
 	storeDir := t.TempDir()
 	s, err := storetest.NewFileStore(t, storeDir)
@@ -44,7 +44,7 @@ func newTestHandlerWithEnv(t *testing.T) (*Handler, string) {
 	return h, envPath
 }
 
-func newTestHandlerWithEnvAndCodexAuth(t *testing.T) (*Handler, string, string) {
+func newTestHandlerWithEnvAndCodexAuth(t *testing.T) (*Board, string, string) {
 	t.Helper()
 	s, err := storetest.NewFileStore(t, t.TempDir())
 	if err != nil {

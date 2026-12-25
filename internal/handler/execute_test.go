@@ -21,7 +21,7 @@ import (
 )
 
 // createWaitingTask creates a task in the store and moves it to waiting status.
-func createWaitingTask(t *testing.T, h *Handler, prompt string) uuid.UUID {
+func createWaitingTask(t *testing.T, h *Board, prompt string) uuid.UUID {
 	t.Helper()
 	task, err := h.currentStore().CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: prompt, Timeout: 15})
 	if err != nil {

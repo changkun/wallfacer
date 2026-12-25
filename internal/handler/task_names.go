@@ -27,7 +27,7 @@ func (h *Handler) namedTasks(r *http.Request) taskNames {
 	if p == nil {
 		return taskNames{all: !h.cloudMode}
 	}
-	stores := []*store.Store{h.currentStore()}
+	stores := []*store.Store{h.board.currentStore()}
 	for _, snap := range h.workspace.AllActiveSnapshots() {
 		stores = append(stores, snap.Store)
 	}

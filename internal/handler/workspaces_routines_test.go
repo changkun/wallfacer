@@ -226,7 +226,7 @@ func TestRoutineRequest_ScheduleFollowsTheSwitch(t *testing.T) {
 	a := newAPI(t)
 	ctx, stop := context.WithCancel(t.Context())
 	t.Cleanup(stop) // before the test's goroutines are waited for
-	a.h.StartRoutineEngine(ctx)
+	a.h.Board().StartRoutineEngine(ctx)
 
 	for _, body := range []string{
 		`{"prompt":"check links","interval_minutes":30}`,
@@ -279,7 +279,7 @@ func TestRoutineRequest_ScheduleSurvivesARestart(t *testing.T) {
 	}
 	ctx, stop := context.WithCancel(t.Context())
 	t.Cleanup(stop)
-	a.h.StartRoutineEngine(ctx)
+	a.h.Board().StartRoutineEngine(ctx)
 
 	waittest.For(t, waitLimit, func() bool { return a.r.started() > 0 && next("not yet") != nil })
 	if got, want := *next("not yet"), waiting.Add(time.Hour); got.Sub(want).Abs() > time.Second {
@@ -305,7 +305,7 @@ func TestRoutineRequest_RunNow(t *testing.T) {
 	a := newAPI(t)
 	ctx, stop := context.WithCancel(t.Context())
 	t.Cleanup(stop)
-	a.h.StartRoutineEngine(ctx)
+	a.h.Board().StartRoutineEngine(ctx)
 	rec := a.do(http.MethodPost, "/api/routines", `{"prompt":"check links","interval_minutes":30,"tags":["docs"]}`)
 	wantReply(t, rec, http.StatusCreated, "")
 	id := decode[routineReply](t, rec).ID
@@ -428,7 +428,7 @@ func TestRoutineRequest_ScheduleFollowsTheOpenWorkspace(t *testing.T) {
 	a := newManagedAPI(t, t.TempDir())
 	ctx, stop := context.WithCancel(t.Context())
 	t.Cleanup(stop)
-	a.h.StartRoutineEngine(ctx)
+	a.h.Board().StartRoutineEngine(ctx)
 	// A task of the first workspace is no longer listed once the second is open.
 	a.seed(t, store.TaskStatusBacklog, "")
 	ws := a.createWorkspace(t, "second", t.TempDir())

@@ -504,11 +504,11 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 	// capacity is filled without waiting for the next store event.
 	if req.MaxParallelTasks != nil {
 		//nolint:contextcheck // the pass outlives the request and stops with the server
-		h.goBackground("auto-promote", func() { h.tryAutoPromote(h.runner.ShutdownCtx()) })
+		h.goBackground("auto-promote", func() { h.board.tryAutoPromote(h.runner.ShutdownCtx()) })
 	}
 	if req.MaxTestParallelTasks != nil {
 		//nolint:contextcheck // the pass outlives the request and stops with the server
-		h.goBackground("auto-test", func() { h.tryAutoTest(h.runner.ShutdownCtx()) })
+		h.goBackground("auto-test", func() { h.board.tryAutoTest(h.runner.ShutdownCtx()) })
 	}
 
 	w.WriteHeader(http.StatusNoContent)

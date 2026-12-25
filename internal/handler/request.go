@@ -45,7 +45,7 @@ func (h *Handler) WithTask(fn func(http.ResponseWriter, *http.Request, uuid.UUID
 		if !ok {
 			return
 		}
-		s := h.currentStore()
+		s := h.board.currentStore()
 		if _, ok := s.FindTask(r.Context(), principalFromRequest(r), id); !ok {
 			fail(w, r, failTaskNotFound, nil)
 			return

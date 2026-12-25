@@ -13,17 +13,17 @@ import (
 // workspace", not "hidden", so handlers keep their existing no-workspace
 // behavior instead of returning 403. Mirrors the org/personal isolation
 // buildConfigResponse applies via visibleWorkspaces.
-func (h *Handler) workspaceHiddenFromRequest(r *http.Request) bool {
-	ws := h.currentWorkspaces()
-	return len(ws) > 0 && !h.workspaceVisibleTo(r.Context(), ws)
+func (b *Board) workspaceHiddenFromRequest(r *http.Request) bool {
+	ws := b.currentWorkspaces()
+	return len(ws) > 0 && !b.workspaceVisibleTo(r.Context(), ws)
 }
 
 // requireVisibleWorkspace answers the request with 403 and returns false when the active
 // workspace is hidden from the caller. Workspace-scoped mutation handlers
 // (agent-session sends, spec archive/dispatch) call it as an early guard so a
 // session with no visible workspace cannot mutate a hidden one.
-func (h *Handler) requireVisibleWorkspace(w http.ResponseWriter, r *http.Request) bool {
-	if !h.workspaceHiddenFromRequest(r) {
+func (b *Board) requireVisibleWorkspace(w http.ResponseWriter, r *http.Request) bool {
+	if !b.workspaceHiddenFromRequest(r) {
 		return true
 	}
 	fail(w, r, failWorkspaceHidden, nil)

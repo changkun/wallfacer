@@ -88,24 +88,24 @@ func (h *Handler) SetTombstoneRetention(days int) { h.retentionDays = days }
 
 // GetTask answers GET /api/tasks/{id} with a task that is live, archived or
 // deleted.
-func (h *Handler) GetTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := h.currentStore()
+func (b *Board) GetTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	s := b.currentStore()
 	task, ok := s.FindTask(r.Context(), principalFromRequest(r), id)
 	if !ok {
 		fail(w, r, failTaskNotFound, nil)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, h.taskRecord(task))
+	httpjson.Write(w, http.StatusOK, b.taskRecord(task))
 }
 
 // ListDeletedTasks returns the tasks that were deleted and can still be
 // restored, the last deleted first.
-func (h *Handler) ListDeletedTasks(w http.ResponseWriter, r *http.Request) {
-	s := h.currentStore()
+func (b *Board) ListDeletedTasks(w http.ResponseWriter, r *http.Request) {
+	s := b.currentStore()
 	deleted := s.DeletedTasks(r.Context(), principalFromRequest(r))
 	out := make([]taskRecord, len(deleted))
 	for i, t := range deleted {
-		out[i] = h.taskRecord(t)
+		out[i] = b.taskRecord(t)
 	}
 	httpjson.Write(w, http.StatusOK, out)
 }
@@ -127,14 +127,14 @@ type tasksUnarchived struct {
 // ArchiveAllDone archives the finished tasks with the given ids or, without
 // ids, all of them. The answer names those it archived: one that is not
 // finished, was archived before or does not exist is not among them.
-func (h *Handler) ArchiveAllDone(w http.ResponseWriter, r *http.Request) {
+func (b *Board) ArchiveAllDone(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeOptionalBody[struct {
 		IDs *[]uuid.UUID `json:"ids"`
 	}](w, r)
 	if !ok {
 		return
 	}
-	s := h.currentStore()
+	s := b.currentStore()
 	var tasks []store.Task
 	if req.IDs != nil {
 		tasks = findTasks(r, s, *req.IDs)
@@ -147,7 +147,7 @@ func (h *Handler) ArchiveAllDone(w http.ResponseWriter, r *http.Request) {
 			done = append(done, t)
 		}
 	}
-	archived, err := h.archiveEach(r.Context(), s, done, true)
+	archived, err := b.archiveEach(r.Context(), s, done, true)
 	if err != nil {
 		failWith(w, r, failTaskNotSaved, err, map[string]any{"archived": archived})
 		return
@@ -157,7 +157,7 @@ func (h *Handler) ArchiveAllDone(w http.ResponseWriter, r *http.Request) {
 
 // UnarchiveTasks takes the tasks with the given ids out of the archive. The
 // answer names those that were in it.
-func (h *Handler) UnarchiveTasks(w http.ResponseWriter, r *http.Request) {
+func (b *Board) UnarchiveTasks(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
 		IDs []uuid.UUID `json:"ids"`
 	}](w, r)
@@ -168,14 +168,14 @@ func (h *Handler) UnarchiveTasks(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failTaskIDsMissing, nil)
 		return
 	}
-	s := h.currentStore()
+	s := b.currentStore()
 	var archived []store.Task
 	for _, t := range findTasks(r, s, req.IDs) {
 		if t.Archived {
 			archived = append(archived, t)
 		}
 	}
-	unarchived, err := h.archiveEach(r.Context(), s, archived, false)
+	unarchived, err := b.archiveEach(r.Context(), s, archived, false)
 	if err != nil {
 		failWith(w, r, failTaskNotSaved, err, map[string]any{"unarchived": unarchived})
 		return
@@ -200,10 +200,10 @@ func findTasks(r *http.Request, s *store.Store, ids []uuid.UUID) []store.Task {
 
 // archiveEach archives the tasks or takes them out of the archive, and returns
 // the ids of those it did before one failed.
-func (h *Handler) archiveEach(ctx context.Context, s *store.Store, tasks []store.Task, archived bool) ([]uuid.UUID, error) {
+func (b *Board) archiveEach(ctx context.Context, s *store.Store, tasks []store.Task, archived bool) ([]uuid.UUID, error) {
 	ids := make([]uuid.UUID, 0, len(tasks))
 	for _, t := range tasks {
-		if err := h.applyArchive(ctx, s, t, archived); err != nil {
+		if err := b.applyArchive(ctx, s, t, archived); err != nil {
 			return ids, err
 		}
 		ids = append(ids, t.ID)

@@ -17,12 +17,12 @@ import (
 )
 
 // StartAutoSubmitter finishes verified tasks when a task changed.
-func (h *Handler) StartAutoSubmitter(ctx context.Context) {
-	h.startWatcher(ctx, "auto-submit", watcher.Config{
-		Wake:        h.newResubscribingWakeSource(),
+func (b *Board) StartAutoSubmitter(ctx context.Context) {
+	b.startWatcher(ctx, "auto-submit", watcher.Config{
+		Wake:        b.newResubscribingWakeSource(),
 		Interval:    constants.AutoSubmitInterval,
 		SettleDelay: constants.WatcherSettleDelay,
-		Action:      h.tryAutoSubmit,
+		Action:      b.tryAutoSubmit,
 	})
 }
 
@@ -32,14 +32,14 @@ func (h *Handler) StartAutoSubmitter(ctx context.Context) {
 // Git is asked before promoteMu is taken, and each task is looked at again
 // under the lock. A person who replies to a task holds the same lock, so their
 // reply never meets a commit that removes the worktrees.
-func (h *Handler) tryAutoSubmit(ctx context.Context) {
-	if !h.AutosubmitEnabled() || h.breakers["auto-submit"].isOpen() {
+func (b *Board) tryAutoSubmit(ctx context.Context) {
+	if !b.AutosubmitEnabled() || b.breakers["auto-submit"].isOpen() {
 		return
 	}
-	s := h.currentStore()
+	s := b.currentStore()
 	var verified []uuid.UUID
 	for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
-		if ready, _ := h.readyToSubmit(&t); ready && h.upToDate(&t) && h.mergesCleanly(&t) {
+		if ready, _ := b.readyToSubmit(&t); ready && b.upToDate(&t) && b.mergesCleanly(&t) {
 			verified = append(verified, t.ID)
 		}
 	}
@@ -51,15 +51,15 @@ func (h *Handler) tryAutoSubmit(ctx context.Context) {
 	defer promoteMu.Unlock()
 	submitted := 0
 	for _, id := range verified {
-		if h.submit(ctx, s, id) {
+		if b.submit(ctx, s, id) {
 			submitted++
 		}
 	}
 	if submitted == 0 {
-		h.incAutoimplementPhase2Miss("auto_submitter")
+		b.incAutoimplementPhase2Miss("auto_submitter")
 	}
-	if !h.breakers["auto-submit"].isOpen() {
-		h.breakers["auto-submit"].recordSuccess()
+	if !b.breakers["auto-submit"].isOpen() {
+		b.breakers["auto-submit"].recordSuccess()
 	}
 }
 
@@ -67,14 +67,14 @@ func (h *Handler) tryAutoSubmit(ctx context.Context) {
 // does so without a test. With reviews switched on, only a clean review counts.
 // Otherwise the test has to pass, or, with tests switched off as well, the agent
 // has to have ended its turn by itself.
-func (h *Handler) readyToSubmit(t *store.Task) (ready, untested bool) {
+func (b *Board) readyToSubmit(t *store.Task) (ready, untested bool) {
 	if t.Status != store.TaskStatusWaiting || t.IsTestRun || len(t.WorktreePaths) == 0 || len(missingTaskWorktrees(t)) > 0 {
 		return false, false
 	}
-	if h.reviewSupersedesTest(t) {
+	if b.reviewSupersedesTest(t) {
 		return t.ReviewOutcome == store.ReviewClean, false
 	}
-	if t.LastTestResult == "" && value(t.StopReason) == "end_turn" && !h.AutotestEnabled() {
+	if t.LastTestResult == "" && value(t.StopReason) == "end_turn" && !b.AutotestEnabled() {
 		return true, true
 	}
 	return t.LastTestResult == "pass", false
@@ -104,25 +104,25 @@ func (h *Handler) mergesCleanly(t *store.Task) bool {
 
 // submit commits the work of a task if it is still ready, and reports whether it
 // did. The caller holds promoteMu.
-func (h *Handler) submit(ctx context.Context, s *store.Store, id uuid.UUID) bool {
+func (b *Board) submit(ctx context.Context, s *store.Store, id uuid.UUID) bool {
 	t, err := s.GetTask(ctx, id)
 	if err != nil {
 		return false // it was deleted
 	}
-	ready, untested := h.readyToSubmit(t)
+	ready, untested := b.readyToSubmit(t)
 	if !ready {
 		return false
 	}
 	if untested {
-		h.insertEventOrLog(ctx, s, id, store.EventTypeSystem, map[string]string{
+		b.insertEventOrLog(ctx, s, id, store.EventTypeSystem, map[string]string{
 			"result": "Automation finishes the task without a test, because tests are switched off.",
 		})
 	}
-	if err := h.startCommit(ctx, s, t, store.TriggerAutoSubmit); err != nil {
+	if err := b.startCommit(ctx, s, t, store.TriggerAutoSubmit); err != nil {
 		logger.Handler.Error("automation could not submit a task", "task", id, "error", err)
-		h.breakers["auto-submit"].recordFailure(&id, err.Error())
+		b.breakers["auto-submit"].recordFailure(&id, err.Error())
 		return false
 	}
-	h.incAutoimplementAction("auto_submitter", "submitted")
+	b.incAutoimplementAction("auto_submitter", "submitted")
 	return true
 }

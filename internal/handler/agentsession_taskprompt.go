@@ -168,8 +168,8 @@ type updateTaskPromptRequest struct {
 
 // UpdateTaskPromptTool changes the prompt of a task in the name of a chat about
 // it, for scripts (POST /api/agent/tool/update_task_prompt).
-func (h *Handler) UpdateTaskPromptTool(w http.ResponseWriter, r *http.Request) {
-	chats, ok := h.requireChats(w, r)
+func (b *Board) UpdateTaskPromptTool(w http.ResponseWriter, r *http.Request) {
+	chats, ok := b.requireChats(w, r)
 	if !ok {
 		return
 	}
@@ -177,13 +177,13 @@ func (h *Handler) UpdateTaskPromptTool(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s := h.currentStore()
-	if _, refused := h.findChatTask(r.Context(), req.TaskID); refused != nil {
+	s := b.currentStore()
+	if _, refused := b.findChatTask(r.Context(), req.TaskID); refused != nil {
 		refused.answer(w, r)
 		return
 	}
 	threadID, prompt := strings.TrimSpace(req.ThreadID), strings.TrimSpace(req.Prompt)
-	taskID, refused := h.findPinnedTask(chats, threadID, req.TaskID)
+	taskID, refused := b.findPinnedTask(chats, threadID, req.TaskID)
 	switch {
 	case refused == nil && prompt == "":
 		refused = &refusal{failure: failTaskPromptMissing}

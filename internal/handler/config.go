@@ -105,9 +105,9 @@ func (h *Handler) workspaceVisibleTo(ctx context.Context, workspaces []string) b
 // read handlers (files, specs, plan, terminal) use this instead of
 // currentWorkspaces() so an org-scoped workspace does not leak into a
 // session that config.go reports as having "no workspace".
-func (h *Handler) visibleWorkspaces(ctx context.Context) []string {
-	workspaces := h.currentWorkspaces()
-	if h.workspaceVisibleTo(ctx, workspaces) {
+func (b *Board) visibleWorkspaces(ctx context.Context) []string {
+	workspaces := b.currentWorkspaces()
+	if b.workspaceVisibleTo(ctx, workspaces) {
 		return workspaces
 	}
 	return nil
@@ -194,14 +194,14 @@ type automationSwitches struct {
 	Review        bool `json:"review"`
 }
 
-func (h *Handler) automationSwitches() automationSwitches {
+func (b *Board) automationSwitches() automationSwitches {
 	return automationSwitches{
-		Autoimplement: h.AutoimplementEnabled(),
-		Autotest:      h.AutotestEnabled(),
-		Autosubmit:    h.AutosubmitEnabled(),
-		Autosync:      h.AutosyncEnabled(),
-		Autopush:      h.AutopushEnabled(),
-		Review:        h.ReviewEnabled(),
+		Autoimplement: b.AutoimplementEnabled(),
+		Autotest:      b.AutotestEnabled(),
+		Autosubmit:    b.AutosubmitEnabled(),
+		Autosync:      b.AutosyncEnabled(),
+		Autopush:      b.AutopushEnabled(),
+		Review:        b.ReviewEnabled(),
 	}
 }
 
@@ -222,7 +222,7 @@ type keyedGroup struct {
 // When cfg is nil (env file not readable), sandbox-related fields use safe defaults.
 func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config) configResponse {
 	promptsDir := h.runner.Prompts().PromptsDir()
-	workspaces := h.currentWorkspaces()
+	workspaces := h.board.currentWorkspaces()
 
 	groups, _ := workspace.LoadGroups(h.configDir)
 	// Org / personal filtering by principal presence (local and cloud alike):
@@ -241,7 +241,7 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 		}
 	}
 
-	payloadLimits := h.currentStore().GetPayloadLimits()
+	payloadLimits := h.board.currentStore().GetPayloadLimits()
 	if len(workspaces) > 0 {
 		key := workspace.GroupKey(workspaces)
 		found := false
@@ -294,14 +294,14 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 	watcherNames := []string{"auto-promote", "auto-retry", "auto-test", "auto-submit", "auto-sync", "auto-review"}
 	watcherHealth := make([]watcherHealthEntry, 0, len(watcherNames))
 	for _, name := range watcherNames {
-		if wb, ok := h.breakers[name]; ok {
+		if wb, ok := h.board.breakers[name]; ok {
 			watcherHealth = append(watcherHealth, wb.healthEntry(name))
 		}
 	}
 
 	maxParallel := 0
 	if len(workspaces) > 0 {
-		if limit := h.maxConcurrentTasks(); limit != unlimitedTasks {
+		if limit := h.board.maxConcurrentTasks(); limit != unlimitedTasks {
 			maxParallel = limit
 		}
 	}
@@ -320,7 +320,7 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 		SandboxUsable:          allSandboxesUsable(),
 		SandboxReasons:         map[harness.ID]string{},
 		ActivitySandboxes:      map[store.SandboxActivity]harness.ID{},
-		automationSwitches:     h.automationSwitches(),
+		automationSwitches:     h.board.automationSwitches(),
 		ReviewSupported:        wadversarial.Supported.Load(),
 		WatcherHealth:          watcherHealth,
 		PayloadLimits:          payloadLimits,
@@ -392,7 +392,7 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 		Autosubmit: req.Autosubmit, Autosync: req.Autosync, Review: req.Review,
 	}
 	// They are the open workspace's, while automatic pushes are the server's.
-	if switches != (workspace.Switches{}) && !h.requireVisibleWorkspace(w, r) {
+	if switches != (workspace.Switches{}) && !h.board.requireVisibleWorkspace(w, r) {
 		return
 	}
 	// First, because it is the only switch that can fail to be saved.
@@ -410,11 +410,11 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 		set    func(bool)
 		pass   func(context.Context)
 	}{
-		{req.Autoimplement, h.SetAutoimplement, h.tryAutoPromote},
-		{req.Autotest, h.SetAutotest, h.tryAutoTest},
-		{req.Autosubmit, h.SetAutosubmit, h.tryAutoSubmit},
-		{req.Autosync, h.SetAutosync, h.checkAndSyncWaitingTasks},
-		{req.Review, h.SetReview, h.tryAutoReview},
+		{req.Autoimplement, h.board.SetAutoimplement, h.board.tryAutoPromote},
+		{req.Autotest, h.board.SetAutotest, h.board.tryAutoTest},
+		{req.Autosubmit, h.board.SetAutosubmit, h.board.tryAutoSubmit},
+		{req.Autosync, h.board.SetAutosync, h.board.checkAndSyncWaitingTasks},
+		{req.Review, h.board.SetReview, h.board.tryAutoReview},
 	} {
 		if sw.wanted == nil {
 			continue
@@ -425,14 +425,14 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	h.startPasses(passes)
-	if switches != (workspace.Switches{}) && len(h.currentWorkspaces()) > 0 {
+	if switches != (workspace.Switches{}) && len(h.board.currentWorkspaces()) > 0 {
 		// The switches are in force either way; only a restart or a change of the
 		// workspace loses them.
 		if err := h.workspace.SetSwitches(switches); err != nil {
 			logger.Handler.Warn("the automation switches could not be saved", "error", err)
 		}
 	}
-	httpjson.Write(w, http.StatusOK, h.automationSwitches())
+	httpjson.Write(w, http.StatusOK, h.board.automationSwitches())
 }
 
 // startPasses runs each pass of the automation once in the background. It has a

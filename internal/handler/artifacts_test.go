@@ -42,7 +42,7 @@ func writeArtifactFixture(t *testing.T) string {
 	return ws
 }
 
-func serveArtifact(t *testing.T, h *Handler, relPath string) *httptest.ResponseRecorder {
+func serveArtifact(t *testing.T, h *Board, relPath string) *httptest.ResponseRecorder {
 	t.Helper()
 	ticket := h.artifactTickets.issue(h.artifactsRoot(t.Context()), time.Now())
 	req := httptest.NewRequest(http.MethodGet, "/artifact/"+ticket+"/"+relPath, nil)
@@ -55,7 +55,7 @@ func serveArtifact(t *testing.T, h *Handler, relPath string) *httptest.ResponseR
 
 func TestServeArtifact_ServesHTMLWithType(t *testing.T) {
 	t.Parallel()
-	h := &Handler{workspace: workspace.NewStatic(nil, []string{writeArtifactFixture(t)})}
+	h := &Board{Handler: &Handler{workspace: workspace.NewStatic(nil, []string{writeArtifactFixture(t)})}}
 	rec := serveArtifact(t, h, "deck.html")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)
@@ -86,7 +86,7 @@ func TestServeArtifact_ServesHTMLWithType(t *testing.T) {
 
 func TestServeArtifact_NestedPath(t *testing.T) {
 	t.Parallel()
-	h := &Handler{workspace: workspace.NewStatic(nil, []string{writeArtifactFixture(t)})}
+	h := &Board{Handler: &Handler{workspace: workspace.NewStatic(nil, []string{writeArtifactFixture(t)})}}
 	rec := serveArtifact(t, h, "sub/r.html")
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "nested") {
 		t.Fatalf("nested artifact not served: status=%d body=%q", rec.Code, rec.Body.String())
@@ -97,7 +97,7 @@ func TestServeArtifact_RejectsTraversalOutOfRoot(t *testing.T) {
 	t.Parallel()
 	// escape.html has a whitelisted extension but lives outside artifacts/, so
 	// only os.OpenRoot containment (not the content-type policy) can stop it.
-	h := &Handler{workspace: workspace.NewStatic(nil, []string{writeArtifactFixture(t)})}
+	h := &Board{Handler: &Handler{workspace: workspace.NewStatic(nil, []string{writeArtifactFixture(t)})}}
 	rec := serveArtifact(t, h, "../escape.html")
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("traversal returned %d, want 404; body=%q", rec.Code, rec.Body.String())
@@ -109,7 +109,7 @@ func TestServeArtifact_RejectsTraversalOutOfRoot(t *testing.T) {
 
 func TestServeArtifact_RejectsNonWebExtension(t *testing.T) {
 	t.Parallel()
-	h := &Handler{workspace: workspace.NewStatic(nil, []string{writeArtifactFixture(t)})}
+	h := &Board{Handler: &Handler{workspace: workspace.NewStatic(nil, []string{writeArtifactFixture(t)})}}
 	rec := serveArtifact(t, h, "notes.go")
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("non-web file returned %d, want 404", rec.Code)
@@ -118,7 +118,7 @@ func TestServeArtifact_RejectsNonWebExtension(t *testing.T) {
 
 func TestServeArtifact_MissingFileIs404(t *testing.T) {
 	t.Parallel()
-	h := &Handler{workspace: workspace.NewStatic(nil, []string{writeArtifactFixture(t)})}
+	h := &Board{Handler: &Handler{workspace: workspace.NewStatic(nil, []string{writeArtifactFixture(t)})}}
 	if rec := serveArtifact(t, h, "nope.html"); rec.Code != http.StatusNotFound {
 		t.Fatalf("missing file returned %d, want 404", rec.Code)
 	}
@@ -126,7 +126,7 @@ func TestServeArtifact_MissingFileIs404(t *testing.T) {
 
 func TestServeArtifact_NoWorkspaceIs404(t *testing.T) {
 	t.Parallel()
-	h := &Handler{workspace: workspace.NewStatic(nil, nil)}
+	h := &Board{Handler: &Handler{workspace: workspace.NewStatic(nil, nil)}}
 	if rec := serveArtifact(t, h, "deck.html"); rec.Code != http.StatusNotFound {
 		t.Fatalf("no-workspace returned %d, want 404", rec.Code)
 	}
@@ -134,7 +134,7 @@ func TestServeArtifact_NoWorkspaceIs404(t *testing.T) {
 
 func TestListArtifacts_ListsWebFilesOnly(t *testing.T) {
 	t.Parallel()
-	h := &Handler{workspace: workspace.NewStatic(nil, []string{writeArtifactFixture(t)})}
+	h := &Board{Handler: &Handler{workspace: workspace.NewStatic(nil, []string{writeArtifactFixture(t)})}}
 	req := httptest.NewRequest(http.MethodGet, "/api/artifacts", nil)
 	rec := httptest.NewRecorder()
 	h.ListArtifacts(rec, req)
@@ -191,7 +191,7 @@ func TestListArtifacts_NewestFirst(t *testing.T) {
 		}
 	}
 
-	h := &Handler{workspace: workspace.NewStatic(nil, []string{ws})}
+	h := &Board{Handler: &Handler{workspace: workspace.NewStatic(nil, []string{ws})}}
 	req := httptest.NewRequest(http.MethodGet, "/api/artifacts", nil)
 	rec := httptest.NewRecorder()
 	h.ListArtifacts(rec, req)
@@ -216,7 +216,7 @@ func TestListArtifacts_NewestFirst(t *testing.T) {
 
 func TestListArtifacts_EmptyWhenNoDir(t *testing.T) {
 	t.Parallel()
-	h := &Handler{workspace: workspace.NewStatic(nil, []string{t.TempDir()})} // no artifacts/ subdir
+	h := &Board{Handler: &Handler{workspace: workspace.NewStatic(nil, []string{t.TempDir()})}} // no artifacts/ subdir
 	req := httptest.NewRequest(http.MethodGet, "/api/artifacts", nil)
 	rec := httptest.NewRecorder()
 	h.ListArtifacts(rec, req)
@@ -269,6 +269,6 @@ func TestArtifactTickets(t *testing.T) {
 // TestServeArtifact_WithoutATicket holds that nothing but a ticket opens a file.
 func TestServeArtifact_WithoutATicket(t *testing.T) {
 	t.Parallel()
-	h := &Handler{workspace: workspace.NewStatic(nil, []string{writeArtifactFixture(t)})}
+	h := &Board{Handler: &Handler{workspace: workspace.NewStatic(nil, []string{writeArtifactFixture(t)})}}
 	wantResponse(t, callRoute(t, h.ServeArtifact, http.MethodGet, "/", "", "ticket", "invented", "path", "deck.html"), http.StatusNotFound, "not valid any more")
 }

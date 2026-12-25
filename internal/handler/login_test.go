@@ -385,7 +385,7 @@ func TestGetConfig_CloudFlagTrue(t *testing.T) {
 // sign-in is switched off, and false with no provider at all.
 func TestGetConfig_AuthRedirectEnabled(t *testing.T) {
 	t.Parallel()
-	flag := func(t *testing.T, h *Handler) bool {
+	flag := func(t *testing.T, h *Board) bool {
 		t.Helper()
 		w := httptest.NewRecorder()
 		h.GetConfig(w, httptest.NewRequest(http.MethodGet, "/api/config", nil))

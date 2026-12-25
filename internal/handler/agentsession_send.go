@@ -47,8 +47,8 @@ type sendMessageRequest struct {
 
 // SendAgentMessage hands a message to the agent and answers 202. The reply is
 // written in the background, see StreamAgentMessages.
-func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
-	chats, ok := h.requireChats(w, r)
+func (b *Board) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
+	chats, ok := b.requireChats(w, r)
 	if !ok {
 		return
 	}
@@ -56,12 +56,12 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	id := cmp.Or(strings.TrimSpace(req.Thread), h.threadIDFromRequest(r))
-	if h.chatHidden(r, id) {
+	id := cmp.Or(strings.TrimSpace(req.Thread), b.threadIDFromRequest(r))
+	if b.chatHidden(r, id) {
 		fail(w, r, failChatNotFound, nil)
 		return
 	}
-	if refused := h.startTurn(r.Context(), chats, id, req); refused != nil {
+	if refused := b.startTurn(r.Context(), chats, id, req); refused != nil {
 		refused.answer(w, r)
 		return
 	}
@@ -70,7 +70,7 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 
 // startTurn stores the message and has the agent answer it in the background.
 // Nothing is stored when it returns a refusal.
-func (h *Handler) startTurn(ctx context.Context, chats *agentsession.Manager, id string, req *sendMessageRequest) *refusal {
+func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, id string, req *sendMessageRequest) *refusal {
 	switch {
 	case strings.TrimSpace(req.Message) == "":
 		return &refusal{failure: failChatMessageEmpty}
@@ -79,7 +79,7 @@ func (h *Handler) startTurn(ctx context.Context, chats *agentsession.Manager, id
 	case harness.InProcess(harness.ID(req.Harness)):
 		return &refusal{failure: failChatHarness}
 	}
-	task, refused := h.findChatTask(ctx, req.FocusedTask)
+	task, refused := b.findChatTask(ctx, req.FocusedTask)
 	if refused != nil {
 		return refused
 	}
@@ -89,10 +89,10 @@ func (h *Handler) startTurn(ctx context.Context, chats *agentsession.Manager, id
 	}
 
 	// What follows reads and changes the chat, so it needs the turn first.
-	turn, free := h.agentSession.Begin(id)
+	turn, free := b.agentSession.Begin(id)
 	if !free {
 		busy := &refusal{failure: failChatBusy}
-		if other := h.agentSession.BusyThreadID(); !h.chatHiddenFrom(ctx, other) {
+		if other := b.agentSession.BusyThreadID(); !b.chatHiddenFrom(ctx, other) {
 			busy.details = map[string]any{"thread_id": other}
 		}
 		return busy
@@ -103,7 +103,7 @@ func (h *Handler) startTurn(ctx context.Context, chats *agentsession.Manager, id
 			turn.End()
 		}
 	}()
-	tasks := h.currentStore()
+	tasks := b.currentStore()
 	t := agentTurn{
 		Turn:         turn,
 		conversation: conversation,
@@ -114,23 +114,23 @@ func (h *Handler) startTurn(ctx context.Context, chats *agentsession.Manager, id
 		focusedTask:  task,
 		store:        tasks,
 		threads:      chats,
-		workspaces:   h.currentWorkspaces(),
-		usageKey:     h.activeDataKey(),
+		workspaces:   b.currentWorkspaces(),
+		usageKey:     b.activeDataKey(),
 	}
-	if refused := h.prepareTurn(ctx, &t); refused != nil {
+	if refused := b.prepareTurn(ctx, &t); refused != nil {
 		return refused
 	}
 
 	accepted = true
 	// The turn outlives the request, whose context ends with the response.
 	turnCtx := context.WithoutCancel(ctx)
-	h.goBackground("agent-turn", func() { h.runAgentTurn(turnCtx, t) })
+	b.goBackground("agent-turn", func() { b.runAgentTurn(turnCtx, t) })
 	return nil
 }
 
 // findChatTask returns the id of the task that a chat is to be about, or the
 // empty string when none is named.
-func (h *Handler) findChatTask(ctx context.Context, named string) (string, *refusal) {
+func (b *Board) findChatTask(ctx context.Context, named string) (string, *refusal) {
 	named = strings.TrimSpace(named)
 	if named == "" {
 		return "", nil
@@ -139,7 +139,7 @@ func (h *Handler) findChatTask(ctx context.Context, named string) (string, *refu
 	if err != nil {
 		return "", &refusal{failure: failInvalidID, cause: err}
 	}
-	tasks := h.currentStore()
+	tasks := b.currentStore()
 	if _, ok := tasks.FindTask(ctx, principalFrom(ctx), id); !ok {
 		return "", &refusal{failure: failTaskNotFound}
 	}
@@ -148,7 +148,7 @@ func (h *Handler) findChatTask(ctx context.Context, named string) (string, *refu
 
 // prepareTurn checks that the chat takes the message, builds what the agent is
 // asked and stores the message.
-func (h *Handler) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
+func (b *Board) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 	session, err := t.conversation.LoadSession()
 	if err != nil {
 		slog.Warn("chat: read the stored session; the chat goes on without it", "thread", t.threadID, "err", err)
@@ -166,7 +166,7 @@ func (h *Handler) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 		}
 	}
 
-	h.agentSession.Start()
+	b.agentSession.Start()
 	message := agentsession.Message{
 		Role:        "user",
 		Content:     t.message,
@@ -175,7 +175,7 @@ func (h *Handler) prepareTurn(ctx context.Context, t *agentTurn) *refusal {
 		FocusedTask: t.focusedTask,
 	}
 	t.specsBefore = agentsession.SnapshotSpecs(ctx, t.workspaces)
-	notice, refused := h.buildPrompt(ctx, t)
+	notice, refused := b.buildPrompt(ctx, t)
 	if refused != nil {
 		return refused
 	}

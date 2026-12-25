@@ -22,7 +22,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-func getGraph(t *testing.T, h *Handler, req *http.Request) graph.Graph {
+func getGraph(t *testing.T, h *Board, req *http.Request) graph.Graph {
 	t.Helper()
 	w := httptest.NewRecorder()
 	h.GetGraph(w, req)

@@ -86,8 +86,8 @@ func githubRepo(repoPath string) (owner, name string, ok bool) {
 
 // taskForPR returns the task and where its pull request belongs. It answers the
 // request when it returns false.
-func (h *Handler) taskForPR(w http.ResponseWriter, r *http.Request, id uuid.UUID) (task *store.Task, owner, name, base, head string, ok bool) {
-	s := h.currentStore()
+func (b *Board) taskForPR(w http.ResponseWriter, r *http.Request, id uuid.UUID) (task *store.Task, owner, name, base, head string, ok bool) {
+	s := b.currentStore()
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)
@@ -103,30 +103,30 @@ func (h *Handler) taskForPR(w http.ResponseWriter, r *http.Request, id uuid.UUID
 
 // TaskPRStatus answers GET /api/tasks/{id}/pr with the open pull request of the
 // task's branch. That there is none, or can be none, is an answer like any other.
-func (h *Handler) TaskPRStatus(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := h.currentStore()
+func (b *Board) TaskPRStatus(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	s := b.currentStore()
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)
 		return
 	}
 	owner, name, _, head, ok := taskRepoRef(task)
-	if !ok || h.github == nil {
+	if !ok || b.github == nil {
 		httpjson.Write(w, http.StatusOK, taskPullRequest{})
 		return
 	}
-	token, ok := h.githubToken(w, r)
+	token, ok := b.githubToken(w, r)
 	if !ok {
 		return
 	}
-	pull, err := github.PullForBranch(r.Context(), h.github.APIClient(), token, owner, name, head)
+	pull, err := github.PullForBranch(r.Context(), b.github.APIClient(), token, owner, name, head)
 	if err != nil {
 		failGitHub(w, r, err)
 		return
 	}
 	pushed := pull != nil
 	if !pushed {
-		if pushed, err = github.HasBranch(r.Context(), h.github.APIClient(), token, owner, name, head); err != nil {
+		if pushed, err = github.HasBranch(r.Context(), b.github.APIClient(), token, owner, name, head); err != nil {
 			failGitHub(w, r, err)
 			return
 		}
@@ -138,8 +138,8 @@ func (h *Handler) TaskPRStatus(w http.ResponseWriter, r *http.Request, id uuid.U
 
 // CreateTaskPR creates (or returns the existing) PR for the task's branch.
 // Title/body default from the task; a request body may override them.
-func (h *Handler) CreateTaskPR(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	task, owner, name, base, head, ok := h.taskForPR(w, r, id)
+func (b *Board) CreateTaskPR(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	task, owner, name, base, head, ok := b.taskForPR(w, r, id)
 	if !ok {
 		return
 	}
@@ -159,16 +159,16 @@ func (h *Handler) CreateTaskPR(w http.ResponseWriter, r *http.Request, id uuid.U
 	if strings.TrimSpace(prBody) == "" {
 		prBody = task.CommitMessage
 	}
-	tok, ok := h.githubToken(w, r)
+	tok, ok := b.githubToken(w, r)
 	if !ok {
 		return
 	}
-	pr, err := github.CreatePull(r.Context(), h.github.APIClient(), tok, owner, name, github.CreatePullParams{
+	pr, err := github.CreatePull(r.Context(), b.github.APIClient(), tok, owner, name, github.CreatePullParams{
 		Title: title, Body: prBody, Head: head, Base: base, Draft: body.Draft,
 	})
 	if errors.Is(err, github.ErrRefused) {
 		// GitHub does not say which of the possible reasons it is.
-		if pushed, lookupErr := github.HasBranch(r.Context(), h.github.APIClient(), tok, owner, name, head); lookupErr == nil && !pushed {
+		if pushed, lookupErr := github.HasBranch(r.Context(), b.github.APIClient(), tok, owner, name, head); lookupErr == nil && !pushed {
 			failWith(w, r, failTaskBranchNotPushed, err, map[string]any{"branch": head})
 			return
 		}
@@ -181,8 +181,8 @@ func (h *Handler) CreateTaskPR(w http.ResponseWriter, r *http.Request, id uuid.U
 }
 
 // TaskPRComment posts a comment to the task's PR.
-func (h *Handler) TaskPRComment(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	_, owner, name, _, head, ok := h.taskForPR(w, r, id)
+func (b *Board) TaskPRComment(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	_, owner, name, _, head, ok := b.taskForPR(w, r, id)
 	if !ok {
 		return
 	}
@@ -196,11 +196,11 @@ func (h *Handler) TaskPRComment(w http.ResponseWriter, r *http.Request, id uuid.
 		fail(w, r, failPullCommentEmpty, nil)
 		return
 	}
-	tok, ok := h.githubToken(w, r)
+	tok, ok := b.githubToken(w, r)
 	if !ok {
 		return
 	}
-	pr, err := github.PullForBranch(r.Context(), h.github.APIClient(), tok, owner, name, head)
+	pr, err := github.PullForBranch(r.Context(), b.github.APIClient(), tok, owner, name, head)
 	if err != nil {
 		failGitHub(w, r, err)
 		return
@@ -209,7 +209,7 @@ func (h *Handler) TaskPRComment(w http.ResponseWriter, r *http.Request, id uuid.
 		fail(w, r, failTaskWithoutPull, nil)
 		return
 	}
-	cm, err := github.CreateComment(r.Context(), h.github.APIClient(), tok, owner, name, pr.Number, body.Body)
+	cm, err := github.CreateComment(r.Context(), b.github.APIClient(), tok, owner, name, pr.Number, body.Body)
 	if err != nil {
 		failGitHub(w, r, err)
 		return

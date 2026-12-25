@@ -13,7 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-func postFlowJSON(t *testing.T, h *Handler, body map[string]any) *httptest.ResponseRecorder {
+func postFlowJSON(t *testing.T, h *Board, body map[string]any) *httptest.ResponseRecorder {
 	t.Helper()
 	raw, _ := json.Marshal(body, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPost, "/api/flows", bytes.NewReader(raw))

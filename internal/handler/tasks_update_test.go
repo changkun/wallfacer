@@ -54,7 +54,7 @@ func TestTaskChange_ZeroTimeClearsTheSchedule(t *testing.T) {
 func chatAbout(t *testing.T, a *api, task uuid.UUID) (*agentsession.Runtime, string) {
 	t.Helper()
 	chats := agentsession.New(agentsession.Config{Fingerprint: "chats", ConfigDir: t.TempDir()})
-	a.h.SetAgentSession(chats)
+	a.h.Board().SetAgentSession(chats)
 	chat, err := chats.Sessions().Create("about the task", agentsession.ResumeInfo{FocusedTask: task.String()})
 	must(t, err)
 	return chats, chat.ID

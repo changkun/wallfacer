@@ -127,13 +127,13 @@ type routineTriggered struct {
 // ListRoutines handles GET /api/routines. Returns every routine card in
 // the active workspace store, sorted by creation time so the list order
 // is stable across reloads.
-func (h *Handler) ListRoutines(w http.ResponseWriter, r *http.Request) {
-	s := h.currentStore()
+func (b *Board) ListRoutines(w http.ResponseWriter, r *http.Request) {
+	s := b.currentStore()
 	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), false)
 	out := make([]RoutineResponse, 0, 4)
 	for i := range tasks {
 		if tasks[i].IsRoutine() {
-			out = append(out, h.routineResponse(&tasks[i]))
+			out = append(out, b.routineResponse(&tasks[i]))
 		}
 	}
 	slices.SortFunc(out, func(a, b RoutineResponse) int {
@@ -145,7 +145,7 @@ func (h *Handler) ListRoutines(w http.ResponseWriter, r *http.Request) {
 // CreateRoutine handles POST /api/routines. It wraps the generic store
 // creation with routine-specific validation (whitelisted spawn kind,
 // minimum interval), then persists a card with Kind=TaskKindRoutine.
-func (h *Handler) CreateRoutine(w http.ResponseWriter, r *http.Request) {
+func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
 		taskSettings
 		Title           string   `json:"title"`
@@ -169,7 +169,7 @@ func (h *Handler) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failRoutineInterval, nil)
 		return
 	}
-	if refused := h.checkSettings(req.taskSettings); refused != nil {
+	if refused := b.checkSettings(req.taskSettings); refused != nil {
 		refused.answer(w, r)
 		return
 	}
@@ -177,7 +177,7 @@ func (h *Handler) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 	// spawn_flow wins over spawn_kind, which only older clients send.
 	spawnKind := store.TaskKind(req.SpawnKind)
 	if req.SpawnFlow != "" {
-		if _, known := h.flowsRegistry().Get(req.SpawnFlow); !known {
+		if _, known := b.flowsRegistry().Get(req.SpawnFlow); !known {
 			failWith(w, r, failRoutineFlowUnknown, nil, map[string]any{"flow": req.SpawnFlow})
 			return
 		}
@@ -191,7 +191,7 @@ func (h *Handler) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		enabled = *req.Enabled
 	}
 
-	s := h.currentStore()
+	s := b.currentStore()
 
 	opts := store.TaskCreateOptions{
 		Title:                  strings.TrimSpace(req.Title),
@@ -211,24 +211,24 @@ func (h *Handler) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failRoutineNotSaved, err)
 		return
 	}
-	h.insertEventOrLog(r.Context(), s, task.ID, store.EventTypeSystem, map[string]any{
+	b.insertEventOrLog(r.Context(), s, task.ID, store.EventTypeSystem, map[string]any{
 		"kind":             "routine:created",
 		"interval_seconds": task.RoutineIntervalSeconds,
 		"enabled":          task.RoutineEnabled,
 		"spawn_kind":       string(task.RoutineSpawnKind),
 		"spawn_flow":       task.RoutineSpawnFlow,
 	})
-	httpjson.Write(w, http.StatusCreated, h.routineResponse(task))
+	httpjson.Write(w, http.StatusCreated, b.routineResponse(task))
 }
 
 // requireRoutine returns the routine that the request is about, and answers the
 // request when it returns false.
-func (h *Handler) requireRoutine(w http.ResponseWriter, r *http.Request) (*store.Store, *store.Task, bool) {
+func (b *Board) requireRoutine(w http.ResponseWriter, r *http.Request) (*store.Store, *store.Task, bool) {
 	id, ok := PathID(w, r)
 	if !ok {
 		return nil, nil, false
 	}
-	s := h.currentStore()
+	s := b.currentStore()
 	task, ok := s.FindTask(r.Context(), principalFromRequest(r), id)
 	if !ok || task.DeletedAt != nil {
 		fail(w, r, failRoutineNotFound, nil)
@@ -244,8 +244,8 @@ func (h *Handler) requireRoutine(w http.ResponseWriter, r *http.Request) (*store
 // UpdateRoutine handles PATCH /api/routines/{id}: what the routine is called and
 // what it gives the tasks it makes from now on. A field that is left out stays
 // as it is; the schedule has a request of its own.
-func (h *Handler) UpdateRoutine(w http.ResponseWriter, r *http.Request) {
-	s, task, ok := h.requireRoutine(w, r)
+func (b *Board) UpdateRoutine(w http.ResponseWriter, r *http.Request) {
+	s, task, ok := b.requireRoutine(w, r)
 	if !ok {
 		return
 	}
@@ -262,7 +262,7 @@ func (h *Handler) UpdateRoutine(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failRoutinePromptMissing, nil)
 		return
 	}
-	if refused := h.checkSettings(req.taskSettings); refused != nil {
+	if refused := b.checkSettings(req.taskSettings); refused != nil {
 		refused.answer(w, r)
 		return
 	}
@@ -280,14 +280,14 @@ func (h *Handler) UpdateRoutine(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failRoutineNotFound, nil)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, h.routineResponse(updated))
+	httpjson.Write(w, http.StatusOK, b.routineResponse(updated))
 }
 
 // UpdateRoutineSchedule handles PATCH /api/routines/{id}/schedule. Fields
 // omitted from the body are left unchanged so the UI can apply partial
 // updates (e.g. toggle enabled without re-sending the interval).
-func (h *Handler) UpdateRoutineSchedule(w http.ResponseWriter, r *http.Request) {
-	s, task, ok := h.requireRoutine(w, r)
+func (b *Board) UpdateRoutineSchedule(w http.ResponseWriter, r *http.Request) {
+	s, task, ok := b.requireRoutine(w, r)
 	if !ok {
 		return
 	}
@@ -323,35 +323,35 @@ func (h *Handler) UpdateRoutineSchedule(w http.ResponseWriter, r *http.Request) 
 		fail(w, r, failRoutineNotSaved, err)
 		return
 	}
-	h.insertEventOrLog(r.Context(), s, id, store.EventTypeSystem, map[string]any{
+	b.insertEventOrLog(r.Context(), s, id, store.EventTypeSystem, map[string]any{
 		"kind":             "routine:schedule_updated",
 		"interval_seconds": updated.RoutineIntervalSeconds,
 		"enabled":          updated.RoutineEnabled,
 	})
-	httpjson.Write(w, http.StatusOK, h.routineResponse(updated))
+	httpjson.Write(w, http.StatusOK, b.routineResponse(updated))
 }
 
 // TriggerRoutine handles POST /api/routines/{id}/trigger: the routine runs now,
 // and its next run is an interval from now.
-func (h *Handler) TriggerRoutine(w http.ResponseWriter, r *http.Request) {
-	s, task, ok := h.requireRoutine(w, r)
+func (b *Board) TriggerRoutine(w http.ResponseWriter, r *http.Request) {
+	s, task, ok := b.requireRoutine(w, r)
 	if !ok {
 		return
 	}
 	id := task.ID
-	h.insertEventOrLog(r.Context(), s, id, store.EventTypeSystem, map[string]any{
+	b.insertEventOrLog(r.Context(), s, id, store.EventTypeSystem, map[string]any{
 		"kind": "routine:triggered",
 	})
-	h.routineMu.Lock()
-	eng := h.routineEngine
-	h.routineMu.Unlock()
+	b.routineMu.Lock()
+	eng := b.routineEngine
+	b.routineMu.Unlock()
 	if eng == nil {
 		// Engine not yet initialized (pre-boot, or test that opted out).
 		// Spawn inline so the caller still sees an instance task created.
 		// Detached context: the instance task outlives this request (the
 		// engine's own dispatch uses its long-lived context).
 		//nolint:contextcheck // the instance outlives the request, and its events carry no caller
-		h.goBackground("routine", func() { h.fireRoutine(context.Background(), id) })
+		b.goBackground("routine", func() { b.fireRoutine(context.Background(), id) })
 	} else {
 		eng.Trigger(id)
 	}

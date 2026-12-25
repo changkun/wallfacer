@@ -21,7 +21,7 @@ import (
 
 // newTestHandlerWithPrompts creates a Handler wired with a real prompts.Manager
 // pointing at a temporary directory.
-func newTestHandlerWithPrompts(t *testing.T) (*Handler, *prompts.Manager) {
+func newTestHandlerWithPrompts(t *testing.T) (*Board, *prompts.Manager) {
 	t.Helper()
 	dir := t.TempDir()
 	promptsDir := filepath.Join(dir, "prompts")

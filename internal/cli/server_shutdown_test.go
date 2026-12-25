@@ -42,7 +42,7 @@ func followers() int {
 	for {
 		n := runtime.Stack(stacks, true)
 		if n < len(stacks) {
-			return strings.Count(string(stacks[:n]), "created by latere.ai/x/wallfacer/internal/handler.(*Handler).followWorkspaces")
+			return strings.Count(string(stacks[:n]), "created by latere.ai/x/wallfacer/internal/handler.(*Board).followWorkspaces")
 		}
 		stacks = make([]byte, 2*len(stacks))
 	}

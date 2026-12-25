@@ -46,7 +46,7 @@ func TestBuildMux_WorkspaceOfAnotherPerson(t *testing.T) {
 	t.Cleanup(r.Shutdown)
 	h := handler.NewHandler(s, r, dir, []string{folder}, nil)
 	t.Cleanup(h.Close)
-	h.SetAgentSession(agentsession.New(agentsession.Config{Fingerprint: ws.ID, ConfigDir: dir}))
+	h.Board().SetAgentSession(agentsession.New(agentsession.Config{Fingerprint: ws.ID, ConfigDir: dir}))
 	ask := asker(t, h)
 
 	inFolder := `"workspace":` + strconv.Quote(folder)

@@ -119,9 +119,9 @@ func (h *Handler) incAutoimplementPhase2Miss(watcher string) {
 // pauseWatcher stops a watcher for a while after a task of s failed under it,
 // and says so in the history of the task. The other watchers go on, and the
 // switch of the person stays as it is.
-func (h *Handler) pauseWatcher(name string, s *store.Store, taskID uuid.UUID, reason string) {
-	failures := h.breakers[name].recordFailure(&taskID, reason)
-	h.insertEventOrLog(h.runner.ShutdownCtx(), s, taskID, store.EventTypeSystem, map[string]string{
+func (b *Board) pauseWatcher(name string, s *store.Store, taskID uuid.UUID, reason string) {
+	failures := b.breakers[name].recordFailure(&taskID, reason)
+	b.insertEventOrLog(b.runner.ShutdownCtx(), s, taskID, store.EventTypeSystem, map[string]string{
 		"result": "Automation pauses because of this problem and tries again later.",
 	})
 	logger.Handler.Warn("a watcher pauses", "watcher", name, "task", taskID, "reason", reason, "failures", failures)

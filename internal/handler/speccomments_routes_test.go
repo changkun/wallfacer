@@ -24,7 +24,7 @@ const commentRepo = "github.com/acme/widgets"
 // commentFixture is a handler whose workspace has a git remote and whose relay
 // keeps what the browser submits.
 type commentFixture struct {
-	h     *Handler
+	h     *Board
 	ws    string
 	relay *CommentRelay
 	sent  []speccomment.Event

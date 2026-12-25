@@ -131,14 +131,14 @@ func (h *Handler) BoardManifest(w http.ResponseWriter, r *http.Request) {
 // TaskBoardManifest returns the board as the task sees it, with its own entry
 // marked and, when it is set to, with the worktrees of the others. What the
 // caller may not see is left out.
-func (h *Handler) TaskBoardManifest(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := h.currentStore()
+func (b *Board) TaskBoardManifest(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	s := b.currentStore()
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)
 		return
 	}
-	h.answerBoard(w, r, id, task.MountWorktrees)
+	b.answerBoard(w, r, id, task.MountWorktrees)
 }
 
 func (h *Handler) answerBoard(w http.ResponseWriter, r *http.Request, self uuid.UUID, worktrees bool) {
@@ -165,17 +165,17 @@ func (h *Handler) answerBoard(w http.ResponseWriter, r *http.Request, self uuid.
 // Query param: days=N, for the spans that began and the tasks that ended in the
 // last N days (0 or omitted = all time).
 // Results are cached for 60 seconds so repeated dashboard refreshes are free.
-func (h *Handler) GetSpanStats(w http.ResponseWriter, r *http.Request) {
+func (b *Board) GetSpanStats(w http.ResponseWriter, r *http.Request) {
 	days, ok := analyticsDays(w, r, 0)
 	if !ok {
 		return
 	}
-	s := h.currentStore()
+	s := b.currentStore()
 	caller := principalFromRequest(r)
 	about := spanStatsKey{store: s, days: days, signedIn: caller != nil, caller: value(caller)}
-	h.spanCache.mu.Lock()
-	defer h.spanCache.mu.Unlock()
-	if c := &h.spanCache; c.resp != nil && c.about == about && time.Now().Before(c.expiresAt) {
+	b.spanCache.mu.Lock()
+	defer b.spanCache.mu.Unlock()
+	if c := &b.spanCache; c.resp != nil && c.about == about && time.Now().Before(c.expiresAt) {
 		httpjson.Write(w, http.StatusOK, c.resp)
 		return
 	}
@@ -285,8 +285,8 @@ func (h *Handler) GetSpanStats(w http.ResponseWriter, r *http.Request) {
 			DailyCompletions: dailyCompletions,
 		},
 	}
-	h.spanCache.resp, h.spanCache.about = resp, about
-	h.spanCache.expiresAt = time.Now().Add(60 * time.Second)
+	b.spanCache.resp, b.spanCache.about = resp, about
+	b.spanCache.expiresAt = time.Now().Add(60 * time.Second)
 	httpjson.Write(w, http.StatusOK, resp)
 }
 
@@ -313,7 +313,7 @@ func failedAt(t store.Task, events []store.TaskEvent) time.Time {
 // It covers the tasks that the caller may see. In cloud mode it counts all of
 // them for a caller who is not signed in, such as a liveness check, and names none.
 func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
-	s := h.currentStore()
+	s := h.board.currentStore()
 
 	// Task counts by status.
 	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), false)

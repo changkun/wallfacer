@@ -91,7 +91,7 @@ func TestBuildMux_TaskOfAnotherPerson(t *testing.T) {
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
 	h := handler.NewHandler(s, r, dir, []string{dir}, nil)
-	h.SetAgentSession(session)
+	h.Board().SetAgentSession(session)
 	ask := asker(t, h)
 
 	// What a route is asked with, where its address does not say it all, and

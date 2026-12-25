@@ -51,7 +51,7 @@ type fileChangedEvent struct {
 //
 //	event: connected
 //	event: refresh   (data: {"paths": [...]})
-func (h *Handler) ExplorerStream(w http.ResponseWriter, r *http.Request) {
+func (b *Board) ExplorerStream(w http.ResponseWriter, r *http.Request) {
 	stream, ok := openStream(w, r)
 	if !ok {
 		return
@@ -60,7 +60,7 @@ func (h *Handler) ExplorerStream(w http.ResponseWriter, r *http.Request) {
 	// no longer see is not named.
 	open := r.URL.Query().Get("paths")
 	folders := func(ctx context.Context) []string {
-		return slices.Concat(h.visibleWorkspaces(ctx), h.validatedExpandedDirs(ctx, open))
+		return slices.Concat(b.visibleWorkspaces(ctx), b.validatedExpandedDirs(ctx, open))
 	}
 	watch := folderWatch{}
 	watch.changed(folders(r.Context()))
@@ -125,11 +125,11 @@ const maxExpandedDirs = 256
 // currently-visible workspace, de-duplicated and capped at maxExpandedDirs.
 // Paths that escape every visible workspace (or no longer exist) are dropped;
 // their parent root or expanded ancestor still catches structural changes.
-func (h *Handler) validatedExpandedDirs(ctx context.Context, raw string) []string {
+func (b *Board) validatedExpandedDirs(ctx context.Context, raw string) []string {
 	if raw == "" {
 		return nil
 	}
-	workspaces := h.visibleWorkspaces(ctx)
+	workspaces := b.visibleWorkspaces(ctx)
 	seen := make(map[string]bool)
 	var out []string
 	for p := range strings.SplitSeq(raw, ",") {
@@ -172,8 +172,8 @@ func fileFingerprint(path string) string {
 //
 //	event: connected
 //	event: changed   (data: {"path": "..."})
-func (h *Handler) ExplorerFileStream(w http.ResponseWriter, r *http.Request) {
-	path, _, refused := h.findFile(r)
+func (b *Board) ExplorerFileStream(w http.ResponseWriter, r *http.Request) {
+	path, _, refused := b.findFile(r)
 	if refused != nil {
 		refused.answer(w, r)
 		return

@@ -31,15 +31,15 @@ type githubRepoID struct{ owner, name string }
 // ListTaskPulls answers GET /api/tasks/pulls for the live tasks that have a
 // branch. A repository that the connected account cannot see has no pull
 // requests to show.
-func (h *Handler) ListTaskPulls(w http.ResponseWriter, r *http.Request) {
-	s := h.currentStore()
+func (b *Board) ListTaskPulls(w http.ResponseWriter, r *http.Request) {
+	s := b.currentStore()
 	answer := taskPulls{Pulls: map[uuid.UUID]github.PullRequest{}}
 	branches := tasksByBranch(s.TasksForPrincipal(r.Context(), principalFromRequest(r), false))
-	if h.github == nil || len(branches) == 0 {
+	if b.github == nil || len(branches) == 0 {
 		httpjson.Write(w, http.StatusOK, answer)
 		return
 	}
-	token, err := h.github.Get(r.Context(), h.githubPrincipal(r.Context()))
+	token, err := b.github.Get(r.Context(), b.githubPrincipal(r.Context()))
 	if errors.Is(err, github.ErrNotConnected) {
 		httpjson.Write(w, http.StatusOK, answer)
 		return
@@ -49,7 +49,7 @@ func (h *Handler) ListTaskPulls(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for repo, tasks := range branches {
-		found, err := github.PullsForBranches(r.Context(), h.github.APIClient(), token, repo.owner, repo.name, slices.Collect(maps.Keys(tasks)))
+		found, err := github.PullsForBranches(r.Context(), b.github.APIClient(), token, repo.owner, repo.name, slices.Collect(maps.Keys(tasks)))
 		if errors.Is(err, github.ErrForbidden) || errors.Is(err, github.ErrNotFound) {
 			logger.Handler.Info("no access to the pull requests of a repository", "repo", repo.owner+"/"+repo.name, "error", err)
 			continue

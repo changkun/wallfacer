@@ -28,7 +28,7 @@ type definitionRoutes struct {
 }
 
 // definitionKinds returns the agent and the flow routes of one handler.
-func definitionKinds(h *Handler, dir string) []definitionRoutes {
+func definitionKinds(h *Board, dir string) []definitionRoutes {
 	return []definitionRoutes{
 		{
 			kind: "agent", create: h.CreateAgent, update: h.UpdateAgent, del: h.DeleteAgent, get: h.GetAgent, list: h.ListAgents,
@@ -47,7 +47,7 @@ func definitionKinds(h *Handler, dir string) []definitionRoutes {
 
 // newDefinitionHandler returns a handler that stores agents and flows under the
 // returned folder.
-func newDefinitionHandler(t *testing.T) (*Handler, string) {
+func newDefinitionHandler(t *testing.T) (*Board, string) {
 	t.Helper()
 	dir := t.TempDir()
 	s, err := storetest.NewFileStore(t, filepath.Join(dir, "data"))

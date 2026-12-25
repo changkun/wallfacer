@@ -23,7 +23,7 @@ import (
 
 // newTestHandlerWithRegistry creates a Handler backed by a temp-dir store,
 // a minimal runner, and a real metrics registry for counter assertions.
-func newTestHandlerWithRegistry(t *testing.T) (*Handler, *metrics.Registry) {
+func newTestHandlerWithRegistry(t *testing.T) (*Board, *metrics.Registry) {
 	t.Helper()
 	storeDir := t.TempDir()
 	s, err := storetest.NewFileStore(t, storeDir)

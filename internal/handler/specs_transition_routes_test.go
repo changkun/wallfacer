@@ -27,7 +27,7 @@ func specInStatus(status spec.Status) string {
 }
 
 // transitionSpec posts one lifecycle action for one spec path.
-func transitionSpec(t *testing.T, h *Handler, action, path string) *httptest.ResponseRecorder {
+func transitionSpec(t *testing.T, h *Board, action, path string) *httptest.ResponseRecorder {
 	t.Helper()
 	return doSpecTransition(t, h, map[string]any{"action": action, "path": path})
 }
@@ -400,10 +400,10 @@ func TestSpecRoute_TreeSkipsAnUnreadableFolder(t *testing.T) {
 // rewritten.
 func TestSpecRoute_DismissAll(t *testing.T) {
 	t.Parallel()
-	dismiss := func(h *Handler) *httptest.ResponseRecorder {
+	dismiss := func(h *Board) *httptest.ResponseRecorder {
 		return callRoute(t, h.DismissAllStaleCandidates, http.MethodPost, "/api/specs/dismiss-stale-candidates", "")
 	}
-	seed := func(t *testing.T) (*Handler, string) {
+	seed := func(t *testing.T) (*Board, string) {
 		h, ws := newTestHandlerWithWorkspaces(t)
 		initGitRepo(t, ws)
 		writeTestSpec(t, ws, "specs/done.md", specInStatus(spec.StatusComplete))

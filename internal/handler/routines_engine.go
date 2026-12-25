@@ -25,26 +25,26 @@ const routineReconcileSettle = 250 * time.Millisecond
 // StartRoutineEngine initializes the scheduler engine and attaches it to
 // the store's change stream. The engine is idempotent under repeated
 // Register calls, so running on every store change is cheap.
-func (h *Handler) StartRoutineEngine(ctx context.Context) {
-	h.routineMu.Lock()
-	if h.routineEngine == nil {
-		h.routineEngine = routine.NewEngine(ctx, nil, func(ctx context.Context, id uuid.UUID) {
+func (b *Board) StartRoutineEngine(ctx context.Context) {
+	b.routineMu.Lock()
+	if b.routineEngine == nil {
+		b.routineEngine = routine.NewEngine(ctx, nil, func(ctx context.Context, id uuid.UUID) {
 			// The engine fires in a goroutine of its own.
-			if h.background.Add("routine") {
-				defer h.background.Done("routine")
-				h.fireRoutine(ctx, id)
+			if b.background.Add("routine") {
+				defer b.background.Done("routine")
+				b.fireRoutine(ctx, id)
 			}
 		})
 	}
-	h.routineMu.Unlock()
+	b.routineMu.Unlock()
 
-	h.startWatcher(ctx, "routine-reconcile", watcher.Config{
+	b.startWatcher(ctx, "routine-reconcile", watcher.Config{
 		// The source follows the open workspace. The store of the first one
 		// would not tell of a routine archived in a later one, and the engine
 		// would go on starting it.
-		Wake:        h.newResubscribingWakeSource(),
-		Init:        h.reconcileRoutines,
-		Action:      h.reconcileRoutines,
+		Wake:        b.newResubscribingWakeSource(),
+		Init:        b.reconcileRoutines,
+		Action:      b.reconcileRoutines,
 		SettleDelay: routineReconcileSettle,
 	})
 }
@@ -101,15 +101,15 @@ func isRoutineStoppedStatus(s store.TaskStatus) bool {
 // next-run time back to the store so the UI can render a countdown.
 // The write is a no-op when the timestamp hasn't drifted meaningfully,
 // so the watcher's feedback loop doesn't pulse.
-func (h *Handler) reconcileRoutines(ctx context.Context) {
-	h.routineMu.Lock()
-	eng := h.routineEngine
-	h.routineMu.Unlock()
+func (b *Board) reconcileRoutines(ctx context.Context) {
+	b.routineMu.Lock()
+	eng := b.routineEngine
+	b.routineMu.Unlock()
 	if eng == nil {
 		return
 	}
 
-	s := h.currentStore()
+	s := b.currentStore()
 
 	tasks := s.ListTasks(ctx, false)
 
@@ -139,11 +139,11 @@ func (h *Handler) reconcileRoutines(ctx context.Context) {
 		eng.Register(t.ID, schedule)
 		// A schedule that was armed before is left to its timer: its run may
 		// have begun without being recorded yet.
-		if h.routineArmed[t.ID] != schedule && !schedule.due().After(time.Now()) {
+		if b.routineArmed[t.ID] != schedule && !schedule.due().After(time.Now()) {
 			eng.Trigger(t.ID)
 		}
 	}
-	h.routineArmed = armed
+	b.routineArmed = armed
 
 	nextRuns := eng.NextRuns()
 	// Drop engine entries whose underlying routine card no longer exists.
@@ -193,10 +193,10 @@ func routineNextRunEqual(a, b *time.Time) bool {
 // entries) and safe to call before StartRoutineEngine has run (the
 // engine pointer is nil). Called from fireRoutine to self-clean when a
 // timer fires against a card the engine shouldn't track anymore.
-func (h *Handler) unregisterRoutine(id uuid.UUID) {
-	h.routineMu.Lock()
-	eng := h.routineEngine
-	h.routineMu.Unlock()
+func (b *Board) unregisterRoutine(id uuid.UUID) {
+	b.routineMu.Lock()
+	eng := b.routineEngine
+	b.routineMu.Unlock()
 	if eng == nil {
 		return
 	}
@@ -217,20 +217,20 @@ func (h *Handler) unregisterRoutine(id uuid.UUID) {
 // future handler that forgets, or the 250 ms reconcile settle window),
 // the next timer tick self-cleans here. Bugs of the shape "cancelled
 // routine keeps firing" are prevented systemically, not per call site.
-func (h *Handler) fireRoutine(ctx context.Context, routineID uuid.UUID) {
-	s := h.currentStore()
+func (b *Board) fireRoutine(ctx context.Context, routineID uuid.UUID) {
+	s := b.currentStore()
 	routineTask, err := s.GetTask(ctx, routineID)
 	if err != nil {
 		logger.Handler.Warn("routine: fire task not found", "routine", routineID, "error", err)
-		h.unregisterRoutine(routineID)
+		b.unregisterRoutine(routineID)
 		return
 	}
 	if !routineTask.IsRoutine() {
-		h.unregisterRoutine(routineID)
+		b.unregisterRoutine(routineID)
 		return
 	}
 	if isRoutineStoppedStatus(routineTask.Status) || routineTask.Archived {
-		h.unregisterRoutine(routineID)
+		b.unregisterRoutine(routineID)
 		return
 	}
 
@@ -247,7 +247,7 @@ func (h *Handler) fireRoutine(ctx context.Context, routineID uuid.UUID) {
 		Prompt:             prompt,
 		Criteria:           routineTask.Criteria,
 		Kind:               routineTask.RoutineSpawnKind,
-		FlowID:             h.flowsRegistry().ResolveRoutineFlow(routineTask),
+		FlowID:             b.flowsRegistry().ResolveRoutineFlow(routineTask),
 		Tags:               append(slices.Clone(routineTask.Tags), "spawned-by:"+routineID.String()),
 		Timeout:            routineTask.Timeout,
 		ModelOverride:      value(routineTask.ModelOverride),
@@ -272,13 +272,13 @@ func (h *Handler) fireRoutine(ctx context.Context, routineID uuid.UUID) {
 		return
 	}
 
-	h.insertEventOrLog(ctx, s, instance.ID, store.EventTypeStateChange,
+	b.insertEventOrLog(ctx, s, instance.ID, store.EventTypeStateChange,
 		store.NewStateChangeData("", store.TaskStatusInProgress, store.TriggerSystem, nil))
-	h.insertEventOrLog(ctx, s, routineID, store.EventTypeSystem, map[string]any{
+	b.insertEventOrLog(ctx, s, routineID, store.EventTypeSystem, map[string]any{
 		"kind":     "routine:fired",
 		"instance": instance.ID.String(),
 	})
 
-	h.runner.RunBackground(instance.ID, prompt, "", false)
+	b.runner.RunBackground(instance.ID, prompt, "", false)
 	logger.Handler.Info("routine: fired", "routine", routineID, "instance", instance.ID)
 }

@@ -109,7 +109,7 @@ func (w *syncResponseWriter) bodyString() string {
 
 // newTestHandlerWithWorkspaces creates a Handler with real workspace directories
 // and an env file, so config/git/files endpoints can function.
-func newTestHandlerWithWorkspaces(t *testing.T) (*Handler, string) {
+func newTestHandlerWithWorkspaces(t *testing.T) (*Board, string) {
 	t.Helper()
 	ws := t.TempDir()
 	configDir := t.TempDir()
@@ -378,7 +378,7 @@ func TestVisibleWorkspaces_HidesOrgWorkspaceFromMismatchedPrincipal(t *testing.T
 
 // configActiveWorkspaces GETs /api/config as ctx and returns the reported
 // active workspace folders.
-func configActiveWorkspaces(t *testing.T, ctx context.Context, h *Handler) []string { //nolint:revive // testing.T conventionally precedes context in test helpers
+func configActiveWorkspaces(t *testing.T, ctx context.Context, h *Board) []string { //nolint:revive // testing.T conventionally precedes context in test helpers
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil).WithContext(ctx)
 	w := httptest.NewRecorder()
@@ -1228,7 +1228,7 @@ func TestGitRebaseOnMain_RejectsUnknownWorkspace(t *testing.T) {
 
 // newTestHandlerWithWorkspacesFromRepo creates a Handler configured with the
 // given repo directory as its workspace.
-func newTestHandlerWithWorkspacesFromRepo(t *testing.T, repo string) (*Handler, string) {
+func newTestHandlerWithWorkspacesFromRepo(t *testing.T, repo string) (*Board, string) {
 	t.Helper()
 	configDir := t.TempDir()
 	s, err := storetest.NewFileStore(t, t.TempDir())
@@ -1245,7 +1245,7 @@ func newTestHandlerWithWorkspacesFromRepo(t *testing.T, repo string) (*Handler, 
 // newTestHandlerWithRealWorkspaceManager creates a Handler backed by a real
 // workspace.Manager (not a static one) so that UpdateWorkspaces exercises the
 // full transactional switch pipeline.
-func newTestHandlerWithRealWorkspaceManager(t *testing.T) (*Handler, *workspace.Manager, string) {
+func newTestHandlerWithRealWorkspaceManager(t *testing.T) (*Board, *workspace.Manager, string) {
 	t.Helper()
 	configDir := t.TempDir()
 	dataDir := t.TempDir()
@@ -1283,7 +1283,7 @@ func newTestHandlerWithRealWorkspaceManager(t *testing.T) (*Handler, *workspace.
 // PUT /api/workspaces handler used to do (decode {workspaces}, switch the
 // manager) and renders the config response via GetConfig, so the
 // buildConfigResponse behavior these tests assert is still exercised end to end.
-func switchWorkspacesViaConfig(h *Handler, w http.ResponseWriter, r *http.Request) {
+func switchWorkspacesViaConfig(h *Board, w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Workspaces []string `json:"workspaces"`
 	}

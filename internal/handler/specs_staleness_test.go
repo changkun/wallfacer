@@ -95,7 +95,7 @@ func TestDismissAllStaleCandidates(t *testing.T) {
 	}
 }
 
-func fetchStaleCandidates(t *testing.T, h *Handler) []spec.StaleCandidate {
+func fetchStaleCandidates(t *testing.T, h *Board) []spec.StaleCandidate {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, "/api/specs/stale-candidates", nil)
 	w := httptest.NewRecorder()

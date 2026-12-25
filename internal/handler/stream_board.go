@@ -23,8 +23,8 @@ type board struct {
 	store       *store.Store
 }
 
-func (h *Handler) currentBoard() board {
-	snap := h.workspace.Snapshot()
+func (b *Board) currentBoard() board {
+	snap := b.workspace.Snapshot()
 	return board{workspaceID: snap.WorkspaceID, key: snap.Key, store: snap.Store}
 }
 
@@ -50,7 +50,7 @@ func (b board) missed(eventID string) ([]pubsub.Sequenced[store.TaskDelta], bool
 // boardStream sends one client the tasks of the board that is open.
 type boardStream struct {
 	out             *sse.Writer
-	h               *Handler
+	b               *Board
 	viewer          *store.Principal // who sees the tasks; nil for all of them
 	includeArchived bool
 
@@ -154,5 +154,5 @@ func (s *boardStream) send(delta pubsub.Sequenced[store.TaskDelta]) error {
 // sendCounts sends the task counts of all workspaces with an open store, which
 // are no part of the snapshot or a change.
 func (s *boardStream) sendCounts(ctx context.Context) error {
-	return s.out.JSON("active_groups", s.h.activeGroupInfos(ctx))
+	return s.out.JSON("active_groups", s.b.activeGroupInfos(ctx))
 }

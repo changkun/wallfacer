@@ -122,7 +122,7 @@ func TestReviewTranscript_ReturnsForkRounds(t *testing.T) {
 
 // reviewTaskWithSession creates a task with a worktree that holds one review
 // session (two rounds in fork 1) and returns the task ID and the session dir.
-func reviewTaskWithSession(t *testing.T, h *Handler) (uuid.UUID, string) {
+func reviewTaskWithSession(t *testing.T, h *Board) (uuid.UUID, string) {
 	t.Helper()
 	s := h.currentStore()
 	ctx := context.Background()
@@ -140,7 +140,7 @@ func reviewTaskWithSession(t *testing.T, h *Handler) (uuid.UUID, string) {
 
 // getReviewTranscript serves the transcript for id and returns the decoded
 // body. The body is decoded as a map so the test reads the wire field names.
-func getReviewTranscript(t *testing.T, h *Handler, id uuid.UUID) map[string]any {
+func getReviewTranscript(t *testing.T, h *Board, id uuid.UUID) map[string]any {
 	t.Helper()
 	w := httptest.NewRecorder()
 	h.ReviewTranscript(w, httptest.NewRequest(http.MethodGet, "/api/tasks/"+id.String()+"/review/transcript", nil), id)

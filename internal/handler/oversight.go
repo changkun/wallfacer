@@ -27,8 +27,8 @@ var failTaskOversight = newFailure(http.StatusInternalServerError, "task_oversig
 // generated asynchronously when the task transitions to waiting or done) and
 // the test-phase summary (`test`, generated when a test run transitions back
 // to waiting). Both phases share the same JSON envelope.
-func (h *Handler) GetOversight(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := h.currentStore()
+func (b *Board) GetOversight(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	s := b.currentStore()
 	if _, err := s.GetTask(r.Context(), id); err != nil {
 		fail(w, r, failTaskNotFound, nil)
 		return
@@ -63,15 +63,15 @@ type summariesStarted struct {
 // tasks that do not yet have a ready oversight summary (status pending or failed).
 // Only tasks in a terminal state (done, waiting, failed, cancelled) with at least
 // one turn are eligible, since there must be agent activity to summarize.
-func (h *Handler) GenerateMissingOversight(w http.ResponseWriter, r *http.Request) {
-	s := h.currentStore()
+func (b *Board) GenerateMissingOversight(w http.ResponseWriter, r *http.Request) {
+	s := b.currentStore()
 	terminal := map[store.TaskStatus]bool{
 		store.TaskStatusDone:      true,
 		store.TaskStatusWaiting:   true,
 		store.TaskStatusFailed:    true,
 		store.TaskStatusCancelled: true,
 	}
-	h.runBackfillBatch(w, r,
+	b.runBackfillBatch(w, r,
 		func(t store.Task) bool {
 			if !terminal[t.Status] || t.Turns == 0 {
 				return false
@@ -82,7 +82,7 @@ func (h *Handler) GenerateMissingOversight(w http.ResponseWriter, r *http.Reques
 			}
 			return o.Status != store.OversightStatusReady && o.Status != store.OversightStatusGenerating
 		},
-		func(t store.Task) { h.runner.GenerateOversightBackground(t.ID) },
+		func(t store.Task) { b.runner.GenerateOversightBackground(t.ID) },
 		func(started backfilled, total int) any { return summariesStarted{started, total} },
 	)
 }

@@ -33,7 +33,7 @@ func ok204() http.Handler {
 
 // newAuthHandler returns a handler with a sign-in, without which ForceLogin
 // asks for nothing.
-func newAuthHandler(t *testing.T) *Handler {
+func newAuthHandler(t *testing.T) *Board {
 	t.Helper()
 	h := newTestHandler(t)
 	h.SetAuth(&fakeAuthProvider{})

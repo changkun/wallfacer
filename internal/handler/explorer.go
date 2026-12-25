@@ -123,11 +123,11 @@ type explorerPath struct {
 
 // findPath checks a path from a request and finds the file or folder it stands
 // for, which need not exist.
-func (h *Handler) findPath(ctx context.Context, path, folder string) (explorerPath, *refusal) {
+func (b *Board) findPath(ctx context.Context, path, folder string) (explorerPath, *refusal) {
 	if path == "" || folder == "" {
 		return explorerPath{}, &refusal{failure: failFilePathMissing}
 	}
-	if !h.isAllowedWorkspace(ctx, folder) {
+	if !b.isAllowedWorkspace(ctx, folder) {
 		return explorerPath{}, &refusal{failure: failFolderNotInWorkspace}
 	}
 	path = resolveSpecArchiveFallback(path, folder)
@@ -139,9 +139,9 @@ func (h *Handler) findPath(ctx context.Context, path, folder string) (explorerPa
 }
 
 // findFile returns the file that the query names with "path" and "workspace".
-func (h *Handler) findFile(r *http.Request) (explorerPath, fs.FileInfo, *refusal) {
+func (b *Board) findFile(r *http.Request) (explorerPath, fs.FileInfo, *refusal) {
 	query := r.URL.Query()
-	path, refused := h.findPath(r.Context(), query.Get("path"), query.Get("workspace"))
+	path, refused := b.findPath(r.Context(), query.Get("path"), query.Get("workspace"))
 	if refused != nil {
 		return path, nil, refused
 	}
@@ -171,9 +171,9 @@ type explorerEntry struct {
 }
 
 // ExplorerTree lists what is in a folder: folders first, each group by name.
-func (h *Handler) ExplorerTree(w http.ResponseWriter, r *http.Request) {
+func (b *Board) ExplorerTree(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
-	path, refused := h.findPath(r.Context(), query.Get("path"), query.Get("workspace"))
+	path, refused := b.findPath(r.Context(), query.Get("path"), query.Get("workspace"))
 	if refused != nil {
 		refused.answer(w, r)
 		return
@@ -219,8 +219,8 @@ type binaryFile struct {
 // ExplorerReadFile returns the text of a file as it is, with its version in the
 // ETag. For a file that is no text the answer has the header X-File-Binary and
 // a [binaryFile].
-func (h *Handler) ExplorerReadFile(w http.ResponseWriter, r *http.Request) {
-	path, info, refused := h.findFile(r)
+func (b *Board) ExplorerReadFile(w http.ResponseWriter, r *http.Request) {
+	path, info, refused := b.findFile(r)
 	if refused != nil {
 		refused.answer(w, r)
 		return
@@ -266,12 +266,12 @@ type fileSavedResponse struct {
 // ExplorerWriteFile saves the text of a file, also of a new one, and commits it.
 // If-Match names the version that the text started from; the answer is 409 when
 // the file has changed since.
-func (h *Handler) ExplorerWriteFile(w http.ResponseWriter, r *http.Request) {
+func (b *Board) ExplorerWriteFile(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[writeFileRequest](w, r)
 	if !ok {
 		return
 	}
-	path, refused := h.findPath(r.Context(), req.Path, req.Workspace)
+	path, refused := b.findPath(r.Context(), req.Path, req.Workspace)
 	if refused != nil {
 		refused.answer(w, r)
 		return
@@ -303,7 +303,7 @@ func (h *Handler) ExplorerWriteFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The file is saved, whether or not git takes the commit.
-	h.commitExplorerWrite(context.WithoutCancel(r.Context()), req.Workspace, path.real)
+	b.commitExplorerWrite(context.WithoutCancel(r.Context()), req.Workspace, path.real)
 
 	w.Header().Set("ETag", fileVersion(data))
 	httpjson.Write(w, http.StatusOK, fileSavedResponse{Status: "ok", Size: len(data)})
@@ -322,7 +322,7 @@ type taskPromptEntry struct {
 // ExplorerTaskPrompts lists the tasks whose prompt can still be changed, the one
 // that changed last first. ?status= has the statuses to list, separated by
 // commas: "backlog", which is the default, and "waiting".
-func (h *Handler) ExplorerTaskPrompts(w http.ResponseWriter, r *http.Request) {
+func (b *Board) ExplorerTaskPrompts(w http.ResponseWriter, r *http.Request) {
 	var statuses []store.TaskStatus
 	for name := range strings.SplitSeq(cmp.Or(r.URL.Query().Get("status"), string(store.TaskStatusBacklog)), ",") {
 		status := store.TaskStatus(strings.TrimSpace(name))
@@ -332,7 +332,7 @@ func (h *Handler) ExplorerTaskPrompts(w http.ResponseWriter, r *http.Request) {
 		}
 		statuses = append(statuses, status)
 	}
-	s := h.currentStore()
+	s := b.currentStore()
 	entries := []taskPromptEntry{}
 	for _, t := range s.TasksForPrincipal(r.Context(), principalFromRequest(r), false) {
 		if !slices.Contains(statuses, t.Status) {

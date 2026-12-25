@@ -90,8 +90,8 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *S
 	}
 
 	session := newAgentSession(configDir, cfg.EnvFile, wsMgr, r)
-	h.SetAgentSession(session)
-	startAutomation(ctx, h, r)
+	h.Board().SetAgentSession(session)
+	startAutomation(ctx, h.Board(), r)
 	registerMetrics(reg, wsMgr, r)
 
 	ln, port, err := listen(ctx, cfg.Addr)
@@ -251,19 +251,19 @@ func newAgentSession(configDir, envFile string, wsMgr *workspace.Manager, r *run
 
 // startAutomation starts the watchers that act on tasks without being asked,
 // until ctx ends.
-func startAutomation(ctx context.Context, h *handler.Handler, r *runner.Runner) {
+func startAutomation(ctx context.Context, b *handler.Board, r *runner.Runner) {
 	// A task that used up its context will not get further on its own, so
 	// starting the next ones would spend the budget without progress.
 	r.SetStopReasonHandler(func(_ uuid.UUID, stopReason string) {
 		if stopReason == "max_tokens" {
-			h.SetAutoimplement(false)
+			b.SetAutoimplement(false)
 		}
 	})
-	h.StartAutoPromoter(ctx)
-	h.StartAutoRetrier(ctx)
-	h.StartRoutineEngine(ctx)
-	h.StartWaitingSyncWatcher(ctx)
-	h.StartAutoTester(ctx)
-	h.StartAutoSubmitter(ctx)
-	h.StartAutoReview(ctx)
+	b.StartAutoPromoter(ctx)
+	b.StartAutoRetrier(ctx)
+	b.StartRoutineEngine(ctx)
+	b.StartWaitingSyncWatcher(ctx)
+	b.StartAutoTester(ctx)
+	b.StartAutoSubmitter(ctx)
+	b.StartAutoReview(ctx)
 }
