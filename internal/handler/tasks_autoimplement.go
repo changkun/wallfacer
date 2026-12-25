@@ -411,7 +411,7 @@ func (h *Handler) tryAutoPromote(ctx context.Context) {
 				// Without this guard, slot openings caused by failures would trigger
 				// back-to-back promotions that all immediately fail, cascading across
 				// every backlog task.
-				if !h.runner.ContainerCircuitAllow() {
+				if !h.runner.LaunchBreakerAllow() {
 					logger.Handler.Warn("auto-promote skipped: container circuit breaker open")
 					break
 				}
@@ -466,7 +466,7 @@ func (h *Handler) tryAutoRetry(ctx context.Context, s *store.Store, task store.T
 		suppressed = "suppressed_max_count"
 	case !store.IsAutoRetryEligible(task, task.FailureCategory):
 		suppressed = "suppressed_budget"
-	case task.FailureCategory == store.FailureCategoryContainerCrash && !h.runner.ContainerCircuitAllow():
+	case task.FailureCategory == store.FailureCategoryContainerCrash && !h.runner.LaunchBreakerAllow():
 		suppressed = "suppressed_circuit"
 	}
 	if suppressed != "" {

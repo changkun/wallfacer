@@ -12,9 +12,9 @@ import (
 type Backend interface {
 	// Launch starts a new sandbox container from the given spec and returns
 	// a handle for interacting with it.
-	Launch(ctx context.Context, spec ContainerSpec) (Handle, error)
+	Launch(ctx context.Context, spec Spec) (Handle, error)
 	// List returns info about all running wallfacer containers.
-	List(ctx context.Context) ([]ContainerInfo, error)
+	List(ctx context.Context) ([]Process, error)
 }
 
 // Handle is a stateful reference to a running sandbox container.
@@ -49,9 +49,9 @@ type ActivityCounter struct {
 	Execs   uint64 `json:"execs"`
 }
 
-// ContainerInfo holds runtime metadata about a container, used by List()
+// Process holds runtime metadata about a container, used by List()
 // and the container monitor UI.
-type ContainerInfo struct {
+type Process struct {
 	ID     string `json:"id"`      // short container ID
 	Name   string `json:"name"`    // full container name (e.g. wallfacer-<slug>-<uuid8>)
 	TaskID string `json:"task_id"` // task UUID from label, empty if not a task container

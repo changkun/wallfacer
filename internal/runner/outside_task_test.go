@@ -288,7 +288,7 @@ func TestEdge_StopARunningTask(t *testing.T) {
 	if b.TaskLogReader(task.ID) != nil {
 		t.Error("there is a live log before the task runs")
 	}
-	b.KillContainer(task.ID) // Nothing runs yet, so nothing happens.
+	b.StopAgents(task.ID) // Nothing runs yet, so nothing happens.
 	b.RunBackground(task.ID, "go", "", false)
 	waitUntil(t, "the agent runs", func() bool { return len(b.running()) == 1 && b.TaskLogReader(task.ID) != nil })
 	if got := b.running()[0].TaskID; got != task.ID.String() {
@@ -312,7 +312,7 @@ func TestEdge_StopARunningTask(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitUntil(t, "the agent is stopped", func() bool {
-		b.KillContainer(task.ID)
+		b.StopAgents(task.ID)
 		return len(b.running()) == 0
 	})
 	b.settle()
@@ -334,7 +334,7 @@ func TestEdge_StopAWaitingTask(t *testing.T) {
 	if err := b.store.CancelTask(context.Background(), second.ID); err != nil {
 		t.Fatal(err)
 	}
-	b.KillContainer(second.ID)
+	b.StopAgents(second.ID)
 	b.release()
 	b.settle()
 	if n := len(b.taskLaunches()); n != 1 {
@@ -353,19 +353,19 @@ func TestEdge_LaunchFailuresOpenTheBreaker(t *testing.T) {
 	fail := func() string {
 		return text(b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}), "go", "").Result)
 	}
-	if !b.ContainerCircuitAllow() || b.ContainerCircuitState() != "closed" {
+	if !b.LaunchBreakerAllow() || b.LaunchBreakerState() != "closed" {
 		t.Error("the breaker is open before the first launch")
 	}
 	for n := range 2 {
-		if got := b.ContainerCircuitFailures(); got != n {
+		if got := b.LaunchBreakerFailures(); got != n {
 			t.Errorf("failures = %d, want %d", got, n)
 		}
 		if got := fail(); !strings.Contains(got, "not resolved") {
 			t.Fatalf("result = %q, want the failed launch", got)
 		}
 	}
-	if b.ContainerCircuitAllow() || !b.ContainerCircuitOpen() || b.ContainerCircuitState() != "open" {
-		t.Errorf("breaker = %s, want it open after two failures", b.ContainerCircuitState())
+	if b.LaunchBreakerAllow() || !b.LaunchBreakerOpen() || b.LaunchBreakerState() != "open" {
+		t.Errorf("breaker = %s, want it open after two failures", b.LaunchBreakerState())
 	}
 	if got := fail(); !strings.Contains(got, "circuit breaker open") {
 		t.Errorf("result = %q, want the refused launch", got)

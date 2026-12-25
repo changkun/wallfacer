@@ -201,7 +201,7 @@ func TestEdge_StopAFleet(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			b.KillContainer(task.ID)
+			b.StopAgents(task.ID)
 			b.settle()
 			if got := b.task(task); got.Status != tc.want || b.crew() != "writer" {
 				t.Errorf("status %s after %q, want %s after the writer alone", got.Status, b.crew(), tc.want)
@@ -328,7 +328,7 @@ func TestEdge_StopAFleetSideBySide(t *testing.T) {
 	if err := b.store.CancelTask(context.Background(), task.ID); err != nil {
 		t.Fatal(err)
 	}
-	b.KillContainer(task.ID)
+	b.StopAgents(task.ID)
 	b.settle()
 	if got := b.task(task); got.Status != store.TaskStatusCancelled {
 		t.Errorf("status %s, want cancelled", got.Status)

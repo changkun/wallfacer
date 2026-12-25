@@ -15,14 +15,14 @@ import (
 )
 
 // TestWorktreeConcurrency verifies that concurrent calls to EnsureTaskWorktrees,
-// CleanupWorktrees, and PruneUnknownWorktrees do not cause data races, panics,
+// CleanupWorktrees, and CollectWorktrees do not cause data races, panics,
 // or spurious errors. Run with -race to catch unsynchronised accesses.
 func TestWorktreeConcurrency(t *testing.T) {
 	repo := setupTestRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	ctx := context.Background()
 
-	// Pre-create a known task so PruneUnknownWorktrees has something to
+	// Pre-create a known task so CollectWorktrees has something to
 	// preserve, making it do meaningful read+compare work during the race.
 	knownTask, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "known task for concurrency test", Timeout: 5})
 	if err != nil {
@@ -31,7 +31,7 @@ func TestWorktreeConcurrency(t *testing.T) {
 
 	const (
 		numSetup = 5 // goroutines that set up then clean up worktrees
-		numPrune = 5 // goroutines that call PruneUnknownWorktrees
+		numPrune = 5 // goroutines that call CollectWorktrees
 	)
 
 	var wg sync.WaitGroup
@@ -58,7 +58,7 @@ func TestWorktreeConcurrency(t *testing.T) {
 	for range numPrune {
 		go func() {
 			defer wg.Done()
-			runner.PruneUnknownWorktrees()
+			runner.CollectWorktrees()
 		}()
 	}
 
@@ -66,7 +66,7 @@ func TestWorktreeConcurrency(t *testing.T) {
 
 	// The known task's directory should not have been pruned (it has no
 	// on-disk worktree dir, so there is nothing to remove — but the ID must
-	// still be in the store so PruneUnknownWorktrees leaves it alone).
+	// still be in the store so CollectWorktrees leaves it alone).
 	_ = knownTask
 }
 
@@ -101,7 +101,7 @@ func TestWorktreeConcurrencySetupAndPrune(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		for range iterations {
-			runner.PruneUnknownWorktrees()
+			runner.CollectWorktrees()
 		}
 	}()
 

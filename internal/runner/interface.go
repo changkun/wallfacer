@@ -32,17 +32,17 @@ type Interface interface {
 	// Worktree management.
 	EnsureTaskWorktrees(taskID uuid.UUID, existing map[string]string, branchName string) (map[string]string, string, error)
 	CleanupWorktrees(taskID uuid.UUID, worktreePaths map[string]string, branchName string)
-	PruneUnknownWorktrees()
+	CollectWorktrees()
 
 	// Container management.
-	ListContainers() ([]executor.ContainerInfo, error)
+	ListProcesses() ([]executor.Process, error)
 	TaskLogReader(taskID uuid.UUID) *livelog.Reader
-	KillContainer(taskID uuid.UUID)
+	StopAgents(taskID uuid.UUID)
 
 	// Container circuit breaker.
-	ContainerCircuitAllow() bool
-	ContainerCircuitState() string
-	ContainerCircuitFailures() int
+	LaunchBreakerAllow() bool
+	LaunchBreakerState() string
+	LaunchBreakerFailures() int
 
 	// Background goroutine tracking.
 	PendingGoroutines() []string

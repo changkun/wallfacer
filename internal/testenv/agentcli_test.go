@@ -81,7 +81,7 @@ func TestAgentCLIsNameWhatTheExecutorLaunches(t *testing.T) {
 	}
 	for _, id := range slices.Sorted(maps.Keys(AgentCLIs)) {
 		name := AgentCLIs[id]
-		if err := launchAndReap(b, executor.ContainerSpec{
+		if err := launchAndReap(b, executor.Spec{
 			Name:    "wallfacer-testenv-" + string(id),
 			Env:     map[string]string{"WALLFACER_AGENT": string(id)},
 			Cmd:     []string{"-p", "testenv"},
@@ -99,7 +99,7 @@ func TestAgentCLIsNameWhatTheExecutorLaunches(t *testing.T) {
 // launchAndReap launches spec on b, drains both output streams to EOF and
 // waits for the process, in the order the runner uses: Wait closes the pipes,
 // so waiting first could cut the drain short.
-func launchAndReap(b *executor.HostBackend, spec executor.ContainerSpec) error {
+func launchAndReap(b *executor.HostBackend, spec executor.Spec) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	h, err := b.Launch(ctx, spec)

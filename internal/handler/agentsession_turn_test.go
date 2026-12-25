@@ -47,7 +47,7 @@ type scriptedAgent struct {
 	cmds  [][]string
 }
 
-func (a *scriptedAgent) Launch(_ context.Context, s executor.ContainerSpec) (executor.Handle, error) {
+func (a *scriptedAgent) Launch(_ context.Context, s executor.Spec) (executor.Handle, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.cmds = append(a.cmds, s.Cmd)

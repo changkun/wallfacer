@@ -46,7 +46,7 @@ type backend struct {
 	err       error
 }
 
-func (b *backend) Launch(context.Context, executor.ContainerSpec) (executor.Handle, error) {
+func (b *backend) Launch(context.Context, executor.Spec) (executor.Handle, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.onLaunch != nil {

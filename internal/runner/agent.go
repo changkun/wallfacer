@@ -312,9 +312,9 @@ func (r *Runner) runInProcess(ctx context.Context, sb harness.ID, run agentRun) 
 }
 
 // processSpec describes the process of a run on one harness.
-func (r *Runner) processSpec(sb harness.ID, run agentRun) executor.ContainerSpec {
+func (r *Runner) processSpec(sb harness.ID, run agentRun) executor.Spec {
 	model := run.model(sb)
-	spec := executor.ContainerSpec{
+	spec := executor.Spec{
 		Name:    run.name,
 		EnvFile: r.resolveEnvFile(),
 		Env:     map[string]string{"WALLFACER_AGENT": string(sb)},

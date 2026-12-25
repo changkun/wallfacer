@@ -349,9 +349,9 @@ func (b *bench) events(task *store.Task, typ store.EventType) string {
 }
 
 // running lists the agents the runner reports as running.
-func (b *bench) running() []executor.ContainerInfo {
+func (b *bench) running() []executor.Process {
 	b.t.Helper()
-	infos, err := b.ListContainers()
+	infos, err := b.ListProcesses()
 	if err != nil {
 		b.t.Fatal(err)
 	}

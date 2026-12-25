@@ -5,6 +5,6 @@
 //
 // [Backend] starts one and [Handle] watches it and stops it. [HostBackend], the
 // only backend, runs the agent CLIs that are installed on the machine.
-// [ContainerSpec] describes a process: its environment, its folder and its
+// [Spec] describes a process: its environment, its folder and its
 // arguments. The name is older than the host backend.
 package executor

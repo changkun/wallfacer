@@ -873,7 +873,7 @@ func TestGauge_CircuitBreakerOpen(t *testing.T) {
 	// Circuit should be closed initially.
 	collector := func() []metrics.LabeledValue {
 		v := 0.0
-		if r.ContainerCircuitOpen() {
+		if r.LaunchBreakerOpen() {
 			v = 1.0
 		}
 		return []metrics.LabeledValue{{Value: v}}

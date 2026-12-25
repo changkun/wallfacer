@@ -125,7 +125,7 @@ type stubRunner struct {
 
 	commitErr   error
 	ensureErr   error
-	containers  []executor.ContainerInfo
+	containers  []executor.Process
 	circuitOpen bool
 
 	mu     sync.Mutex
@@ -185,9 +185,9 @@ func (r *stubRunner) EnsureTaskWorktrees(id uuid.UUID, existing map[string]strin
 	return r.MockRunner.EnsureTaskWorktrees(id, existing, branch)
 }
 
-func (r *stubRunner) ListContainers() ([]executor.ContainerInfo, error) { return r.containers, nil }
+func (r *stubRunner) ListProcesses() ([]executor.Process, error) { return r.containers, nil }
 
-func (r *stubRunner) ContainerCircuitAllow() bool { return !r.circuitOpen }
+func (r *stubRunner) LaunchBreakerAllow() bool { return !r.circuitOpen }
 
 // started counts the agents and commits that were started.
 func (r *stubRunner) started() int { return len(r.RunCalls()) + len(r.CommitCallsSnapshot()) }

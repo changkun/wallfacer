@@ -539,28 +539,28 @@ func TestContainerCircuitBreaker(t *testing.T) {
 	_, r := setupTestRunner(t, nil)
 
 	// Initially circuit should be closed (Allow=true, Open=false).
-	if !r.ContainerCircuitAllow() {
-		t.Error("expected ContainerCircuitAllow=true initially")
+	if !r.LaunchBreakerAllow() {
+		t.Error("expected LaunchBreakerAllow=true initially")
 	}
-	if r.ContainerCircuitOpen() {
-		t.Error("expected ContainerCircuitOpen=false initially")
+	if r.LaunchBreakerOpen() {
+		t.Error("expected LaunchBreakerOpen=false initially")
 	}
-	if r.ContainerCircuitFailures() != 0 {
-		t.Errorf("expected 0 failures initially, got %d", r.ContainerCircuitFailures())
+	if r.LaunchBreakerFailures() != 0 {
+		t.Errorf("expected 0 failures initially, got %d", r.LaunchBreakerFailures())
 	}
-	if r.ContainerCircuitState() == "" {
+	if r.LaunchBreakerState() == "" {
 		t.Error("expected non-empty circuit state")
 	}
 
 	// Record a failure.
-	r.containerCB.RecordFailure()
-	if r.ContainerCircuitFailures() != 1 {
-		t.Errorf("expected 1 failure after RecordContainerFailure, got %d", r.ContainerCircuitFailures())
+	r.launchCB.RecordFailure()
+	if r.LaunchBreakerFailures() != 1 {
+		t.Errorf("expected 1 failure after RecordContainerFailure, got %d", r.LaunchBreakerFailures())
 	}
 }
 
 // TestContainerCircuitOpen_DoesNotConsumeProbe verifies that the read-only
-// ContainerCircuitOpen accessor (used by the Prometheus gauge on every scrape)
+// LaunchBreakerOpen accessor (used by the Prometheus gauge on every scrape)
 // does not steal the half-open recovery probe. Before the fix it delegated to
 // the mutating Allow(), so a scrape on an elapsed-open breaker performed the
 // open->half-open transition itself, consuming the probe meant for a real
@@ -569,8 +569,8 @@ func TestContainerCircuitOpen_DoesNotConsumeProbe(t *testing.T) {
 	_, r := setupTestRunner(t, nil)
 	// Trip the breaker after one failure with a short open window so a probe
 	// becomes available quickly.
-	r.containerCB = circuitbreaker.New(1, 10*time.Millisecond)
-	r.containerCB.RecordFailure()
+	r.launchCB = circuitbreaker.New(1, 10*time.Millisecond)
+	r.launchCB.RecordFailure()
 
 	// Wait past the open window so the half-open probe is available.
 	time.Sleep(25 * time.Millisecond)
@@ -578,13 +578,13 @@ func TestContainerCircuitOpen_DoesNotConsumeProbe(t *testing.T) {
 	// Repeated metrics scrapes must keep reading "open" and must NOT consume
 	// the probe.
 	for i := range 5 {
-		if !r.ContainerCircuitOpen() {
+		if !r.LaunchBreakerOpen() {
 			t.Fatalf("scrape %d: expected circuit to read open", i)
 		}
 	}
 
 	// The real launch decision must still get the half-open probe.
-	if !r.ContainerCircuitAllow() {
+	if !r.LaunchBreakerAllow() {
 		t.Fatal("recovery probe was stolen by read-only scrapes; real launch blocked")
 	}
 }

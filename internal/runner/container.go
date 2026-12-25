@@ -220,7 +220,7 @@ func (r *Runner) modelsFromEnv(sb harness.ID) (model, title string) {
 }
 
 // runTaskAgent runs an agent that works on the task itself. While it runs, its
-// output is in the task's live log, and KillContainer stops it.
+// output is in the task's live log, and StopAgents stops it.
 func (r *Runner) runTaskAgent(ctx context.Context, role AgentRole, task *store.Task, prompt string, opts runAgentOpts) (*agentResult, error) {
 	// Until there is a process to ask, stopping the agent ends the wait for a
 	// free place.
@@ -237,7 +237,7 @@ func (r *Runner) runTaskAgent(ctx context.Context, role AgentRole, task *store.T
 		opts.Name = "wallfacer-" + slugifyPrompt(prompt, 30) + "-" + task.ID.String()[:8]
 	}
 	opts.Live = live
-	opts.Breaker = r.containerCB
+	opts.Breaker = r.launchCB
 	opts.Launched = func(h executor.Handle) {
 		agent.setStop(func() { _ = h.Kill() }) // never an error
 	}

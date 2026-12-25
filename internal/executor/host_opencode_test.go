@@ -39,7 +39,7 @@ func buildFakeOpenCode(t *testing.T) string {
 
 // launchOpenCodeAndDrain runs Launch for opencode, drains both streams, and
 // returns (all NDJSON records, final synthesized result record).
-func launchOpenCodeAndDrain(t *testing.T, b *HostBackend, spec ContainerSpec) ([]map[string]any, map[string]any) {
+func launchOpenCodeAndDrain(t *testing.T, b *HostBackend, spec Spec) ([]map[string]any, map[string]any) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -96,7 +96,7 @@ func TestHostBackend_LaunchOpenCode_SynthesizesResult(t *testing.T) {
 		t.Fatalf("new: %v", err)
 	}
 
-	spec := ContainerSpec{
+	spec := Spec{
 		Name:    "wallfacer-opencode-ok",
 		Env:     map[string]string{"WALLFACER_AGENT": "opencode"},
 		Cmd:     []string{"-p", "hello opencode", "--model", "anthropic/claude-sonnet-4-6"},
@@ -157,7 +157,7 @@ func TestHostBackend_LaunchOpenCode_ToolsOnlySuccess(t *testing.T) {
 	bin := buildFakeOpenCode(t)
 	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, OpenCodeBinary: bin})
 
-	spec := ContainerSpec{
+	spec := Spec{
 		Name:    "wallfacer-opencode-toolsonly",
 		Env:     map[string]string{"WALLFACER_AGENT": "opencode", "FAKEOPENCODE_TOOLS_ONLY": "1"},
 		Cmd:     []string{"-p", "x"},
@@ -180,7 +180,7 @@ func TestHostBackend_LaunchOpenCode_MissingPromptFails(t *testing.T) {
 	bin := buildFakeOpenCode(t)
 	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, OpenCodeBinary: bin})
 
-	spec := ContainerSpec{
+	spec := Spec{
 		Name:    "wallfacer-opencode-noprompt",
 		Env:     map[string]string{"WALLFACER_AGENT": "opencode"},
 		Cmd:     []string{"--verbose"},
@@ -204,7 +204,7 @@ func TestHostBackend_LaunchOpenCode_UnrecognizedOutputIsError(t *testing.T) {
 	bin := buildFakeOpenCode(t)
 	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, OpenCodeBinary: bin})
 
-	spec := ContainerSpec{
+	spec := Spec{
 		Name:    "wallfacer-opencode-garbage",
 		Env:     map[string]string{"WALLFACER_AGENT": "opencode", "FAKEOPENCODE_GARBAGE": "1"},
 		Cmd:     []string{"-p", "x"},
@@ -229,7 +229,7 @@ func TestHostBackend_LaunchOpenCode_NonZeroExitWithResult(t *testing.T) {
 	bin := buildFakeOpenCode(t)
 	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, OpenCodeBinary: bin})
 
-	spec := ContainerSpec{
+	spec := Spec{
 		Name:    "wallfacer-opencode-exit1",
 		Env:     map[string]string{"WALLFACER_AGENT": "opencode", "FAKEOPENCODE_EXIT_1": "1"},
 		Cmd:     []string{"-p", "x"},

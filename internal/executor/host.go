@@ -20,12 +20,12 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 )
 
-// requestFromClaudeSpec translates a runner-built ContainerSpec (whose Cmd
+// requestFromClaudeSpec translates a runner-built Spec (whose Cmd
 // holds the legacy `-p ... --verbose --output-format stream-json [--model
 // m] [--resume sid]` shape) into the canonical harness.Request. This shim
 // exists so the harness owns the wire knowledge; once upstream callers pass
 // Request directly to Launch, the function disappears.
-func requestFromClaudeSpec(spec ContainerSpec) harness.Request {
+func requestFromClaudeSpec(spec Spec) harness.Request {
 	var req harness.Request
 	cmd := spec.Cmd
 	for i := 0; i < len(cmd); i++ {
@@ -75,7 +75,7 @@ type HostBackendConfig struct {
 const DefaultAgentNice = 10
 
 // HostBackend runs the agent CLI directly as a host process — no container.
-// It reinterprets ContainerSpec fields as host semantics:
+// It reinterprets Spec fields as host semantics:
 //
 //   - spec.Env["WALLFACER_AGENT"] selects the binary (claude or codex).
 //   - spec.EnvFile is parsed and merged into cmd.Env.
@@ -87,7 +87,7 @@ const DefaultAgentNice = 10
 //
 // spec.CPUs / spec.Memory / spec.Network / spec.Entrypoint / spec.Volumes /
 // spec.Labels are ignored by this backend (labels are surfaced via
-// ContainerInfo.TaskID on List()).
+// Process.TaskID on List()).
 type HostBackend struct {
 	binaries  map[harness.ID]string // empty path: not found when the server started
 	agentNice int                   // resolved niceness passed to applyAgentPriority (0 ⇒ disabled)
@@ -195,7 +195,7 @@ func (e *MissingBinaryError) Error() string { return e.Command + " binary not re
 
 // Launch starts the agent that spec.Env["WALLFACER_AGENT"] names and returns
 // once it runs. It waits for a free slot when the number of agents is limited.
-func (b *HostBackend) Launch(ctx context.Context, spec ContainerSpec) (Handle, error) {
+func (b *HostBackend) Launch(ctx context.Context, spec Spec) (Handle, error) {
 	agentStr := spec.Env["WALLFACER_AGENT"]
 	agent, ok := harness.ParseID(agentStr)
 	if !ok {
@@ -240,7 +240,7 @@ func (b *HostBackend) Launch(ctx context.Context, spec ContainerSpec) (Handle, e
 
 // agentCommand returns the arguments of the agent's CLI for spec, and what
 // gathers the result of an agent that prints none.
-func agentCommand(agent harness.ID, spec ContainerSpec, env []string) ([]string, resultReader, error) {
+func agentCommand(agent harness.ID, spec Spec, env []string) ([]string, resultReader, error) {
 	req := requestFromClaudeSpec(spec)
 	if req.Prompt == "" && agent != harness.Claude {
 		return nil, nil, fmt.Errorf("host backend: %s launch requires a -p <prompt> argument in spec.Cmd", agent)
@@ -282,7 +282,7 @@ func agentCommand(agent harness.ID, spec ContainerSpec, env []string) ([]string,
 const outputGrace = 2 * time.Second
 
 // start runs bin and follows it to its end. release is called when it is over.
-func (b *HostBackend) start(ctx context.Context, spec ContainerSpec, bin string, argv, env []string, reader resultReader, release func()) (*hostHandle, error) {
+func (b *HostBackend) start(ctx context.Context, spec Spec, bin string, argv, env []string, reader resultReader, release func()) (*hostHandle, error) {
 	h := &hostHandle{
 		name: spec.Name, taskID: spec.Labels["wallfacer.task.id"],
 		cmd: exec.CommandContext(ctx, bin, argv...), stdout: newStream(), stderr: newStream(), done: make(chan struct{}),
@@ -337,7 +337,7 @@ func exitOf(cmd *exec.Cmd, err error) (int, error) {
 
 // buildChildEnv returns os.Environ() with spec.EnvFile values merged in
 // and spec.Env overlaid on top. spec.Env wins on collision.
-func (b *HostBackend) buildChildEnv(spec ContainerSpec) ([]string, error) {
+func (b *HostBackend) buildChildEnv(spec Spec) ([]string, error) {
 	env := os.Environ()
 	if spec.EnvFile != "" {
 		fromFile, err := envconfig.ReadRaw(spec.EnvFile)
@@ -357,13 +357,13 @@ func (b *HostBackend) buildChildEnv(spec ContainerSpec) ([]string, error) {
 // List returns info about the host processes currently tracked by the
 // backend. Image is reported as "host" so the container monitor UI can
 // distinguish these from podman-managed containers.
-func (b *HostBackend) List(_ context.Context) ([]ContainerInfo, error) {
+func (b *HostBackend) List(_ context.Context) ([]Process, error) {
 	b.procMu.Lock()
 	defer b.procMu.Unlock()
 
-	out := make([]ContainerInfo, 0, len(b.procs))
+	out := make([]Process, 0, len(b.procs))
 	for name, h := range b.procs {
-		out = append(out, ContainerInfo{
+		out = append(out, Process{
 			ID:     shortName(name),
 			Name:   name,
 			TaskID: h.taskID,

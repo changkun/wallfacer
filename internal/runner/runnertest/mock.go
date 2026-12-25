@@ -27,7 +27,7 @@ import (
 
 // MockRunner is a lightweight test double that implements [runner.Interface]. It records
 // calls to the most useful methods so tests can assert that handlers triggered
-// the expected side-effects (e.g. RunBackground, KillContainer). All other
+// the expected side-effects (e.g. RunBackground, StopAgents). All other
 // methods are no-ops that return safe zero values.
 type MockRunner struct {
 	mu sync.Mutex
@@ -44,7 +44,7 @@ type MockRunner struct {
 
 	// Recorded call arguments (mutex-protected for race-safety).
 	RunBackgroundCalls          []uuid.UUID
-	KillContainerCalls          []uuid.UUID
+	StopAgentsCalls             []uuid.UUID
 	CleanupWorktreesCalls       []uuid.UUID
 	GenerateTitleCalls          []uuid.UUID
 	MaybeAutoPushWorkspaceCalls []string
@@ -80,11 +80,11 @@ func (m *MockRunner) RunCalls() []uuid.UUID {
 	return slices.Clone(m.RunBackgroundCalls)
 }
 
-// KillCalls returns a race-safe snapshot of the KillContainer call IDs.
+// KillCalls returns a race-safe snapshot of the StopAgents call IDs.
 func (m *MockRunner) KillCalls() []uuid.UUID {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return slices.Clone(m.KillContainerCalls)
+	return slices.Clone(m.StopAgentsCalls)
 }
 
 // RunBackground records the call and returns immediately.
@@ -125,30 +125,30 @@ func (m *MockRunner) CleanupWorktrees(taskID uuid.UUID, _ map[string]string, _ s
 	m.mu.Unlock()
 }
 
-// PruneUnknownWorktrees is a no-op mock.
-func (m *MockRunner) PruneUnknownWorktrees() {}
+// CollectWorktrees is a no-op mock.
+func (m *MockRunner) CollectWorktrees() {}
 
-// ListContainers returns an empty list.
-func (m *MockRunner) ListContainers() ([]executor.ContainerInfo, error) { return nil, nil }
+// ListProcesses returns an empty list.
+func (m *MockRunner) ListProcesses() ([]executor.Process, error) { return nil, nil }
 
 // TaskLogReader returns nil in the mock (no live logs).
 func (m *MockRunner) TaskLogReader(_ uuid.UUID) *livelog.Reader { return nil }
 
-// KillContainer records a kill-container call.
-func (m *MockRunner) KillContainer(taskID uuid.UUID) {
+// StopAgents records a kill-container call.
+func (m *MockRunner) StopAgents(taskID uuid.UUID) {
 	m.mu.Lock()
-	m.KillContainerCalls = append(m.KillContainerCalls, taskID)
+	m.StopAgentsCalls = append(m.StopAgentsCalls, taskID)
 	m.mu.Unlock()
 }
 
-// ContainerCircuitAllow always returns true in the mock.
-func (m *MockRunner) ContainerCircuitAllow() bool { return true }
+// LaunchBreakerAllow always returns true in the mock.
+func (m *MockRunner) LaunchBreakerAllow() bool { return true }
 
-// ContainerCircuitState returns the circuit breaker state.
-func (m *MockRunner) ContainerCircuitState() string { return "closed" }
+// LaunchBreakerState returns the circuit breaker state.
+func (m *MockRunner) LaunchBreakerState() string { return "closed" }
 
-// ContainerCircuitFailures returns the failure count.
-func (m *MockRunner) ContainerCircuitFailures() int { return 0 }
+// LaunchBreakerFailures returns the failure count.
+func (m *MockRunner) LaunchBreakerFailures() int { return 0 }
 
 // PendingGoroutines returns nil in the mock.
 func (m *MockRunner) PendingGoroutines() []string { return nil }

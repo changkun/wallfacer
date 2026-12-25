@@ -505,7 +505,7 @@ func (h *Handler) cancelTaskInternal(ctx context.Context, task store.Task) error
 
 	// Kill any active container for this task before persisting the new status.
 	if oldStatus == store.TaskStatusInProgress {
-		h.runner.KillContainer(task.ID)
+		h.runner.StopAgents(task.ID)
 	}
 
 	s, ok := h.currentStore()

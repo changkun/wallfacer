@@ -53,7 +53,7 @@ func TestOpenCode_Integration_OneShot(t *testing.T) {
 		t.Skipf("git init failed: %v", gitErr)
 	}
 
-	spec := ContainerSpec{
+	spec := Spec{
 		Name:    "wallfacer-opencode-integration",
 		Env:     map[string]string{"WALLFACER_AGENT": "opencode"},
 		Cmd:     []string{"-p", "Reply with the single word: hi"},

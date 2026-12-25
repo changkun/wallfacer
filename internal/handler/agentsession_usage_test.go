@@ -28,7 +28,7 @@ type usageSessionBackend struct {
 	agentCh chan string
 }
 
-func (b *usageSessionBackend) Launch(_ context.Context, spec executor.ContainerSpec) (executor.Handle, error) {
+func (b *usageSessionBackend) Launch(_ context.Context, spec executor.Spec) (executor.Handle, error) {
 	b.agentCh <- spec.Env["WALLFACER_AGENT"]
 	return &errorSessionHandle{output: b.output}, nil
 }

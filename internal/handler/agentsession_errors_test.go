@@ -26,7 +26,7 @@ type errorSessionBackend struct {
 	exitCode  int
 }
 
-func (b *errorSessionBackend) Launch(context.Context, executor.ContainerSpec) (executor.Handle, error) {
+func (b *errorSessionBackend) Launch(context.Context, executor.Spec) (executor.Handle, error) {
 	close(b.ready)
 	<-b.release
 	if b.launchErr != nil {

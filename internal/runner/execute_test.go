@@ -1490,8 +1490,8 @@ func setupRunnerWithMockBackend(t testing.TB, workspaces []string, mock *MockSan
 
 // filterTaskCalls returns only Launch calls for task execution containers,
 // excluding oversight, title, and other background agent containers.
-func filterTaskCalls(calls []ContainerCall) []ContainerCall {
-	var filtered []ContainerCall
+func filterTaskCalls(calls []LaunchCall) []LaunchCall {
+	var filtered []LaunchCall
 	for _, c := range calls {
 		if strings.HasPrefix(c.Name, "wallfacer-oversight-") ||
 			strings.HasPrefix(c.Name, "wallfacer-title-") {
@@ -1508,7 +1508,7 @@ func filterTaskCalls(calls []ContainerCall) []ContainerCall {
 func TestMockMaxTokensAutoContinue(t *testing.T) {
 	repo := setupTestRepo(t)
 	mock := &MockSandboxBackend{
-		responses: []ContainerResponse{
+		responses: []LaunchResponse{
 			{Stdout: []byte(`{"result":"partial","session_id":"sess1","stop_reason":"max_tokens","is_error":false,"total_cost_usd":0.001}`)},
 			{Stdout: []byte(`{"result":"done","session_id":"sess1","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001}`)},
 		},
@@ -1544,7 +1544,7 @@ func TestMockMaxTokensAutoContinue(t *testing.T) {
 func TestMockPauseTurnAutoContinue(t *testing.T) {
 	repo := setupTestRepo(t)
 	mock := &MockSandboxBackend{
-		responses: []ContainerResponse{
+		responses: []LaunchResponse{
 			{Stdout: []byte(`{"result":"paused","session_id":"sess2","stop_reason":"pause_turn","is_error":false,"total_cost_usd":0.001}`)},
 			{Stdout: []byte(`{"result":"done","session_id":"sess2","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001}`)},
 		},
@@ -1579,7 +1579,7 @@ func TestMockPauseTurnAutoContinue(t *testing.T) {
 func TestAPanicFailsTheTask(t *testing.T) {
 	for _, flowID := range []string{"", "steps"} {
 		t.Run("flow "+flowID, func(t *testing.T) {
-			mock := &MockSandboxBackend{responses: []ContainerResponse{{Panic: true}}}
+			mock := &MockSandboxBackend{responses: []LaunchResponse{{Panic: true}}}
 			s, r := setupRunnerWithMockBackend(t, []string{setupTestRepo(t)}, mock)
 			r.flows = withFlows(flow.Flow{Slug: "steps", Steps: []flow.Step{{AgentSlug: "impl"}}})
 			ctx := t.Context()
@@ -1608,7 +1608,7 @@ func TestMockSessionIDPassedToResume(t *testing.T) {
 	repo := setupTestRepo(t)
 	const wantSession = "session-abc-123"
 	mock := &MockSandboxBackend{
-		responses: []ContainerResponse{
+		responses: []LaunchResponse{
 			// Turn 1: max_tokens so the loop continues; session_id is captured.
 			{Stdout: []byte(`{"result":"partial","session_id":"` + wantSession + `","stop_reason":"max_tokens","is_error":false,"total_cost_usd":0.001}`)},
 			// Turn 2: end_turn to terminate the loop.

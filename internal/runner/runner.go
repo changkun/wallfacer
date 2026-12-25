@@ -34,9 +34,9 @@ import (
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
-// ListContainers returns structured info for each wallfacer container known
+// ListProcesses returns structured info for each wallfacer container known
 // to the sandbox backend. Supports both Podman and Docker JSON output formats.
-func (r *Runner) ListContainers() ([]executor.ContainerInfo, error) {
+func (r *Runner) ListProcesses() ([]executor.Process, error) {
 	return r.backend.List(context.Background())
 }
 
@@ -126,7 +126,7 @@ type Runner struct {
 	repoMu           syncmap.Map[string, *sync.Mutex] // per-repo mutex for serializing rebase+merge
 	working          workingAgents                    // the agents that work on a task right now
 	oversightMu      syncmap.Map[string, *sync.Mutex] // per-task mutex for serializing oversight generation
-	containerCB      *circuitbreaker.Breaker          // circuit breaker for container launch operations
+	launchCB         *circuitbreaker.Breaker          // circuit breaker for container launch operations
 	backend          executor.Backend                 // pluggable sandbox backend (local podman/docker, host, future: k8s)
 	backgroundWg     trackedwg.WaitGroup              // tracks fire-and-forget background goroutines
 	stopReasonMu     sync.RWMutex
@@ -154,34 +154,34 @@ func (r *Runner) ShutdownCtx() context.Context {
 	return r.shutdownCtx
 }
 
-// ContainerCircuitAllow returns true when the container circuit breaker
+// LaunchBreakerAllow returns true when the container circuit breaker
 // permits a new launch. Use this in handlers before promoting a task to
 // in-progress to avoid firing launches that would immediately fail.
-func (r *Runner) ContainerCircuitAllow() bool {
-	return r.containerCB.Allow()
+func (r *Runner) LaunchBreakerAllow() bool {
+	return r.launchCB.Allow()
 }
 
-// ContainerCircuitOpen reports whether the container launch circuit breaker
+// LaunchBreakerOpen reports whether the container launch circuit breaker
 // is currently open (runtime considered unavailable). It reads the breaker
-// state WITHOUT side effects — unlike ContainerCircuitAllow, it never consumes
+// state WITHOUT side effects — unlike LaunchBreakerAllow, it never consumes
 // the half-open probe or restarts the open window. Read-only callers such as
 // the Prometheus gauge (scraped on a fixed interval) must use this; calling the
-// mutating ContainerCircuitAllow on every scrape would steal the recovery probe
+// mutating LaunchBreakerAllow on every scrape would steal the recovery probe
 // from a real launch and make the gauge flap.
-func (r *Runner) ContainerCircuitOpen() bool {
-	return r.containerCB.State() != circuitbreaker.Closed
+func (r *Runner) LaunchBreakerOpen() bool {
+	return r.launchCB.State() != circuitbreaker.Closed
 }
 
-// ContainerCircuitState returns the human-readable state of the container
+// LaunchBreakerState returns the human-readable state of the container
 // circuit breaker ("closed", "open", or "half-open").
-func (r *Runner) ContainerCircuitState() string {
-	return r.containerCB.State().String()
+func (r *Runner) LaunchBreakerState() string {
+	return r.launchCB.State().String()
 }
 
-// ContainerCircuitFailures returns the current consecutive failure count of
+// LaunchBreakerFailures returns the current consecutive failure count of
 // the container circuit breaker.
-func (r *Runner) ContainerCircuitFailures() int {
-	return r.containerCB.Failures()
+func (r *Runner) LaunchBreakerFailures() int {
+	return r.launchCB.Failures()
 }
 
 // PendingGoroutines returns a sorted slice of labels for all background
@@ -353,7 +353,7 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 	// Both values can be overridden via environment variables.
 	cbThreshold := envutil.IntMin("WALLFACER_CONTAINER_CB_THRESHOLD", constants.DefaultCBThreshold, 1)
 	cbOpenSec := envutil.IntMin("WALLFACER_CONTAINER_CB_OPEN_SECONDS", 30, 1)
-	r.containerCB = circuitbreaker.New(cbThreshold, time.Duration(cbOpenSec)*time.Second)
+	r.launchCB = circuitbreaker.New(cbThreshold, time.Duration(cbOpenSec)*time.Second)
 	// Best-effort construction: an unresolved agent binary yields a backend
 	// whose Launch returns a clear error, rather than crashing the process.
 	// The run command fails fast separately via executor.RequireClaude, so the
@@ -523,6 +523,6 @@ func (r *Runner) oversightLock(taskID uuid.UUID) *sync.Mutex {
 	return mu
 }
 
-// KillContainer asks the agents that work on the task to end. It does nothing
+// StopAgents asks the agents that work on the task to end. It does nothing
 // when none runs.
-func (r *Runner) KillContainer(taskID uuid.UUID) { r.working.stop(taskID) }
+func (r *Runner) StopAgents(taskID uuid.UUID) { r.working.stop(taskID) }
