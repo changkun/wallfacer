@@ -74,7 +74,11 @@ if (channel) {
     // The browser closes the channel with the page. Until then a stream can
     // still bring an event, which would fail on a closed one.
     window.addEventListener('pagehide', () => {
-      for (const [stream, election] of elections) if (election.leader) post({ type: 'leader-leaving', stream });
+      for (const [stream, election] of elections) {
+        if (!election.leader) continue;
+        election.leader = false;
+        post({ type: 'leader-leaving', stream });
+      }
     });
   }
 }
