@@ -157,6 +157,47 @@ func TestEdge_CommitResolvesAConflict(t *testing.T) {
 	}
 }
 
+// TestEdge_CommitNamesChangesLeftInTheStash checks a merge into a folder with
+// uncommitted changes. They come back, and when they do not fit with what was
+// merged, the task says where they are: git keeps them in its stash.
+func TestEdge_CommitNamesChangesLeftInTheStash(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		file string // that the person changed
+		left bool   // in the stash
+	}{
+		"another file": {"mine.txt", false},
+		"the same one": {"README.md", true},
+		"a new one":    {"work.txt", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo := runner.NewRepo(t)
+			b := newBench(t, []string{repo}, nil)
+			task, wt := b.addWorktreeTask(store.TaskStatusCommitting)
+			commit(t, wt, "README.md", "task side\n")
+			commit(t, wt, "work.txt", "task side\n")
+			writeFile(t, filepath.Join(repo, c.file), "my side\n")
+			if err := b.Commit(task.ID, ""); err != nil {
+				t.Fatal(err)
+			}
+			if got := git(t, repo, "show", "main:README.md"); got != "task side" {
+				t.Errorf("README.md on main = %q, want the task's", got)
+			}
+			events := b.events(task, store.EventTypeError)
+			if told := strings.Contains(events, "git stash"); told != c.left {
+				t.Errorf("errors = %s, want the stash named: %v", events, c.left)
+			}
+			if kept := git(t, repo, "stash", "list") != ""; kept != c.left {
+				t.Errorf("a stash is left: %v, want %v", kept, c.left)
+			}
+			if got := readFile(filepath.Join(repo, c.file)); !c.left && got != "my side\n" {
+				t.Errorf("%s = %q, want the person's text", c.file, got)
+			}
+		})
+	}
+}
+
 // TestEdge_TheConflictPromptNamesTheSides checks what the agent is told about
 // the markers of a conflict against those that git writes during a rebase, where
 // HEAD is the branch that the task is put on.

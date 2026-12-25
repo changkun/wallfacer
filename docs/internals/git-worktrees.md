@@ -63,6 +63,7 @@ What always holds:
 - **One task at a time lands in a repository.** The locks of all its repositories are held from the first rebase to the last merge, and are taken in sorted order so that two tasks cannot block each other.
 - **The working copies go last.** They are removed only when every repository has the work.
 - **The commit has the user's identity.** The name and address come from the global git configuration, even if the agent set others in the working copy.
+- **The user's uncommitted changes are kept.** The merge puts them into git's stash and takes them out again. If they do not fit with what was merged, they stay in the stash, and an error on the timeline of the task says so.
 - **The task branch is what gets merged.** If the agent switched to a branch of its own, the task branch is moved to its commit. If the task branch has commits that the agent's branch lacks, the commit fails.
 
 The resulting commits, the commits before them and the diffs of folders without git are stored on the task, because the diff view needs them after the working copies are gone.

@@ -117,6 +117,10 @@ you update.
 
 - A task whose test could not be started can be tested again.
 
+- When your uncommitted changes in a folder do not fit with what a task merged,
+  the timeline of the task says so and how to get them back. Git kept them in its
+  stash, and nothing told you.
+
 - The agent that resolves a conflict is told correctly which side of it is the
   task's. It was told the opposite.
 

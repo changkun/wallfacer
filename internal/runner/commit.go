@@ -592,9 +592,16 @@ func (r *Runner) landBranch(ctx context.Context, taskID uuid.UUID, b readyBranch
 	if err := returnToBranch(ctx, b.repo, b.worktree, branchName); err != nil {
 		return err
 	}
+	stash := lastStash(ctx, b.repo)
 	if err := gitutil.FFMerge(b.repo, branchName); err != nil {
 		delete(l.bases, b.repo)
 		return fmt.Errorf("ff-merge %s: %w", b.repo, err)
+	}
+	if left := lastStash(ctx, b.repo); left != "" && left != stash {
+		logger.Runner.Warn("merge: the user's uncommitted changes stay in the stash", "task", taskID, "repo", b.repo, "stash", left)
+		t.event(store.EventTypeError, map[string]string{"error": fmt.Sprintf(
+			"Your uncommitted changes in %s do not fit with what was merged. They are kept in git's stash. "+
+				"Run `git stash show -p` in the folder to see them, and `git stash pop` to put them back.", name)})
 	}
 	hash, err := gitutil.GetCommitHashForRef(b.repo, b.main)
 	if err != nil {
@@ -603,6 +610,17 @@ func (r *Runner) landBranch(ctx context.Context, taskID uuid.UUID, b readyBranch
 	l.hashes[b.repo] = hash
 	t.note(fmt.Sprintf("Merged into %s of %s as commit %s.", b.main, name, hash[:8]))
 	return nil
+}
+
+// lastStash returns the newest entry of the repository's stash, or "". A merge
+// puts the user's uncommitted changes there, and git leaves them when they
+// cannot be put back, which gitutil.FFMerge does not report.
+func lastStash(ctx context.Context, repo string) string {
+	out, err := cmdexec.Git(repo, "rev-parse", "--quiet", "--verify", "refs/stash").WithContext(ctx).Output()
+	if err != nil {
+		return "" // there is none
+	}
+	return out
 }
 
 // saveLanding stores what landed beside what an earlier attempt at the same
