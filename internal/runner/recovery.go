@@ -35,7 +35,7 @@ func (r *Runner) RecoverOrphanedTasks(ctx context.Context, s *store.Store) {
 
 func recoverRun(ctx context.Context, t taskRecord, task store.Task) {
 	if missing := missingWorktrees(task); len(missing) > 0 {
-		t.check("the failure category", t.store.SetTaskFailureCategory(t.ctx, task.ID, store.FailureCategoryWorktree))
+		t.failsFor(store.FailureCategoryWorktree)
 		t.event(store.EventTypeError, map[string]string{"error": "The server was restarted, and the working copy of the task is gone for " + strings.Join(missing, ", ") + "."})
 		_ = t.force(store.TaskStatusFailed, store.TriggerRecovery) // logged; the next start tries again
 		return
@@ -47,7 +47,7 @@ func recoverRun(ctx context.Context, t taskRecord, task store.Task) {
 	}
 	if task.IsTestRun {
 		// It ended without a verdict, and can be started again.
-		t.check("the end of a test", t.store.UpdateTaskTestRun(t.ctx, task.ID, false, ""))
+		t.endTest()
 	}
 	if t.force(store.TaskStatusWaiting, store.TriggerRecovery) == nil {
 		t.note("The server was restarted while the agent worked. The agent has ended; read what it did, then reply to it or finish the task.")

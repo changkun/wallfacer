@@ -28,14 +28,6 @@ func gitRun(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// gitRunMayFail executes a git command in dir and returns stdout.
-// Does not fail the test on error.
-func gitRunMayFail(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
-	out, err := cmd.CombinedOutput()
-	return strings.TrimSpace(string(out)), err
-}
-
 // setupTestRunner creates a Store and Runner for testing.
 // The agent command is a dummy since we're testing host-side operations.
 func setupTestRunner(t *testing.T, workspaces []string) (*store.Store, *Runner) {

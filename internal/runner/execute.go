@@ -53,7 +53,9 @@ type taskRun struct {
 // answer. The steps of another flow run in their order. Either way the task then
 // waits for review. An agentic flow runs in this process and ends in done.
 func (r *Runner) Run(taskID uuid.UUID) {
-	for t := r.record(taskID); r.runOnce(t, ""); {
+	t := r.record(taskID)
+	for again := true; again; {
+		again = r.runOnce(t, "")
 	}
 }
 
@@ -169,7 +171,7 @@ func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
 		return nil, false
 	}
 	if x.testing {
-		x.check("what the test sees", x.store.SetTestedOn(x.ctx, x.id, x.r.builtOn(ctx, x.id)))
+		x.testedOn(x.r.builtOn(ctx, x.id))
 	}
 	return func() {
 		stop()
@@ -364,7 +366,7 @@ func dollars(v float64) string {
 
 // pauseForBudget hands the task to its user, who can raise the limit.
 func (x *taskRun) pauseForBudget(spent string) {
-	x.check("the failure category", x.store.SetTaskFailureCategory(x.ctx, x.id, store.FailureCategoryBudget))
+	x.failsFor(store.FailureCategoryBudget)
 	x.event(store.EventTypeSystem, map[string]any{"message": spent, "budget_exceeded": true})
 	if x.testing {
 		x.dropTest()
@@ -376,7 +378,7 @@ func (x *taskRun) pauseForBudget(spent string) {
 // wait hands the task to its user, with a summary of what was done. When
 // something was said to the task meanwhile, it goes on with that instead.
 func (x *taskRun) wait() {
-	x.end(x.store.EndTurn(x.ctx, x.id))
+	x.end(x.endTurn())
 	if !x.goesOn {
 		x.r.GenerateOversightBackground(x.id)
 	}

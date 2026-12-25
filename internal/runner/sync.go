@@ -179,7 +179,7 @@ func (x *syncRun) handOver(u *toAgent, left []string, waiting bool) {
 		x.skip(filepath.Base(repo), "the sync stopped before it. Sync again when the agent is done")
 	}
 	// The resolution is code that no test and no review has seen.
-	x.check("the verdict", x.store.UpdateTaskTestRun(x.ctx, x.id, false, ""))
+	x.endTest()
 	x.check("the review", x.store.ClearReviewResult(x.ctx, x.id))
 	if waiting {
 		x.event(store.EventTypeSpanEnd, store.WaitingSpan)

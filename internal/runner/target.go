@@ -109,6 +109,12 @@ func (t taskRecord) putOn(ctx context.Context, tested store.Tested, repo, base s
 		return
 	}
 	_, since, err := gitbranch.Apart(ctx, repo, tested.On, base)
+	t.cameIn(repo, since, err)
+}
+
+// cameIn stores how many commits a test has not seen, or logs why they could not
+// be counted.
+func (t taskRecord) cameIn(repo string, since int, err error) {
 	if err == nil {
 		err = t.store.SetSinceTest(t.ctx, t.id, repo, since)
 	}

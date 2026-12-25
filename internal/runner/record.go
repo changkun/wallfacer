@@ -70,6 +70,30 @@ func (t taskRecord) span(phase, label string) (end func()) {
 	return func() { t.event(store.EventTypeSpanEnd, data) }
 }
 
+// endTurn stores that the agent has ended, and returns what the task does next.
+func (t taskRecord) endTurn() (store.TaskStatus, error) { return t.store.EndTurn(t.ctx, t.id) }
+
+// accept has the work land without a person, for a run that decides itself.
+func (t taskRecord) accept() {
+	t.check("that the work is accepted", t.store.Accept(t.ctx, t.id, "", store.TriggerSystem))
+}
+
+// testedOn stores what the work is built on that a test is about to see, by
+// repository.
+func (t taskRecord) testedOn(on map[string]string) {
+	t.check("what the test sees", t.store.SetTestedOn(t.ctx, t.id, on))
+}
+
+// endTest forgets a test and its verdict.
+func (t taskRecord) endTest() {
+	t.check("the end of a test", t.store.UpdateTaskTestRun(t.ctx, t.id, false, ""))
+}
+
+// failsFor stores why the task cannot go on.
+func (t taskRecord) failsFor(category store.FailureCategory) {
+	t.check("the failure category", t.store.SetTaskFailureCategory(t.ctx, t.id, category))
+}
+
 // messagesRead takes the messages off the task that its agent was given and
 // has in its conversation.
 func (t taskRecord) messagesRead() {

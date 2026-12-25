@@ -170,9 +170,9 @@ func (x *taskRun) runInProcess(ctx context.Context) {
 
 	x.keepGraph(res)
 	x.messagesRead()
-	next, err := x.store.EndTurn(x.ctx, x.id)
+	next, err := x.endTurn()
 	if next == store.TaskStatusWaiting {
-		x.check("that the work is accepted", x.store.Accept(x.ctx, x.id, "", store.TriggerSystem))
+		x.accept()
 		next = store.TaskStatusCommitting
 	}
 	x.end(next, err)

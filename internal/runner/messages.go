@@ -82,6 +82,7 @@ func (r *Runner) StartWaitingTasks(ctx context.Context) {
 	r.atEveryOpening(ctx, func(h home) { r.startWaitingIn(ctx, h.store) })
 }
 
+//nolint:contextcheck // a turn belongs to the server and outlives who starts it
 func (r *Runner) startWaitingIn(ctx context.Context, s *store.Store) {
 	for _, status := range []store.TaskStatus{store.TaskStatusWaiting, store.TaskStatusFailed} {
 		for _, task := range s.ListTasksByStatus(ctx, status) {

@@ -130,11 +130,11 @@ func (r *Runner) failTask(t taskRecord, f failure) {
 		return
 	}
 	if task.IsTestRun {
-		t.check("the end of a test", t.store.UpdateTaskTestRun(t.ctx, t.id, false, ""))
+		t.endTest()
 	}
 	category := cmp.Or(f.category, classifyFailure(f.err))
 	text := cmp.Or(f.text, failureText(f.err))
-	t.check("the failure category", t.store.SetTaskFailureCategory(t.ctx, t.id, category))
+	t.failsFor(category)
 	if !f.keep {
 		session := f.session
 		if session == "" && task.SessionID != nil {
