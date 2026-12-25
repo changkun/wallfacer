@@ -135,6 +135,21 @@ async function changeBoth(page) {
   });
   await page.getByText('This file was changed on disk').waitFor();
 }
+const openNote = (name) => (page) => page.getByRole('link', { name }).first().click();
+/** Writes into the open note while its file is changed by somebody else. */
+async function changeNote(page) {
+  const text = page.getByRole('textbox', { name: 'Text', exact: true });
+  await text.waitFor();
+  await page.evaluate(async () => {
+    const headers = { Authorization: `Bearer ${window.__WALLFACER__.serverApiKey}` };
+    const { workspaces: [{ org, id }] } = await (await fetch('/api/workspaces', { headers })).json();
+    const address = `/api/o/${org}/w/${id}${location.pathname}`;
+    const note = await (await fetch(address, { headers })).json();
+    await fetch(address, { method: 'PUT', headers, body: JSON.stringify({ title: note.title, text: `${note.text}\n- A price (${Math.random()})`, version: note.version }) });
+  });
+  await text.pressSequentially('Mine. ');
+  await page.getByText('This note was changed elsewhere').waitFor();
+}
 const SPEC = 'specs/api/device-sign-in.md';
 
 // Comments come over a server that the demo is not connected to, so the answers
@@ -223,6 +238,13 @@ export const SCENES = {
   'chat-waiting': { at: '/chat', before: answering, open: steps(write('And who may read it?'), keys('Enter')) },
   'chat-commands': { at: '/chat', open: write('/') },
   'chat-list': { at: '/chat', open: press('Show the chats'), narrow: true },
+  notes: { at: '/notes' },
+  'notes-nothing': { at: '/notes', open: (page) => page.getByRole('searchbox', { name: 'Search the notes' }).fill('zebra'), settle: 900 },
+  'notes-paste': { at: '/notes', open: press('Paste a transcript') },
+  note: { at: '/notes', open: openNote(/^Plan the week/) },
+  'note-transcript': { at: '/notes', open: steps(openNote(/^Plan the week/), (page) => page.getByRole('tab', { name: 'Transcript' }).click()) },
+  'note-changed': { at: '/notes', open: steps(openNote(/^Ideas for/), changeNote), refused: 409 },
+  'note-failed': { at: '/notes', open: openNote(/^Call with/) },
   whiteboard: { at: '/whiteboard', settle: 1500, foreign: '.excalidraw' },
   artifacts: { at: '/artifacts' },
   'artifact-of-parts': { at: '/artifacts?file=month/index.html', open: pageOfParts },
@@ -316,7 +338,7 @@ export async function visit(browser, base, name, { width, height, theme = 'light
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.request().method()} ${new URL(r.url()).pathname} answered ${r.status()}`); });
+  page.on('response', (r) => { if (r.status() >= 400 && r.status() !== scene.refused) errors.push(`${r.request().method()} ${new URL(r.url()).pathname} answered ${r.status()}`); });
   page.on('console', (m) => { if (m.type() === 'error' && !NO_FAULT.test(m.text())) errors.push(m.text()); });
   await scene.before?.(page);
   await page.goto(base + scene.at, { waitUntil: 'load' });

@@ -10,6 +10,7 @@
 //   tasks.mjs       the tasks as stories, which write-task.mjs makes files of
 //   chats.mjs       the chats
 //   fleets.mjs      agents and fleets of one's own
+//   notes.mjs       the notes and their transcripts
 //   whiteboard.mjs  the drawing
 //   clock.mjs       when it all happened: up to now
 import { chmodSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { writeChats } from './seed/chats.mjs';
 import { writeFleets } from './seed/fleets.mjs';
 import { stories } from './seed/tasks.mjs';
+import { writeNotes } from './seed/notes.mjs';
 import { writeSchedule } from './seed/schedule.mjs';
 import { whiteboard } from './seed/whiteboard.mjs';
 import { writeTask } from './seed/write-task.mjs';
@@ -45,6 +47,7 @@ mkdirSync(worktrees, { recursive: true });
 const commits = writeWorkspace(workspace);
 const copies = writeWorkingCopies(workspace, commits, worktrees);
 const tasks = stories(commits).map((story) => writeTask(story, { store, workspace, copies: worktrees, commit: story.commit, copy: copies[story.id] }));
+writeNotes(store, workspace);
 writeFileSync(join(store, 'whiteboard.json'), JSON.stringify(whiteboard(), null, 2));
 
 const chats = join(config, 'agent-sessions', key);
