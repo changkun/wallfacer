@@ -117,7 +117,7 @@ func (f Folder) ForEvent(e calendar.Event) (Note, error) {
 	if err != nil {
 		return Note{}, err
 	}
-	if k := slices.IndexFunc(all, func(n Note) bool { return n.Event != nil && sameEvent(*n.Event, e) }); k >= 0 {
+	if k := slices.IndexFunc(all, func(n Note) bool { return n.Event != nil && n.Event.Is(e) }); k >= 0 {
 		return f.follow(all[k], e)
 	}
 	return f.create(New{Title: e.Title, At: e.Start, People: namesOf(e.People), Event: &e})
@@ -134,14 +134,6 @@ func (f Folder) follow(n Note, e calendar.Event) (Note, error) {
 	}
 	f.renewIndex()
 	return n, nil
-}
-
-// sameEvent reports whether both are the same event, or the same one of a series.
-func sameEvent(a, b calendar.Event) bool {
-	if a.Calendar != b.Calendar || a.UID != b.UID || (a.Occurrence == nil) != (b.Occurrence == nil) {
-		return false
-	}
-	return a.Occurrence == nil || a.Occurrence.Equal(*b.Occurrence)
 }
 
 // namesOf returns how to call the people of an event, without those who do not come.

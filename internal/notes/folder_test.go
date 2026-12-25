@@ -238,9 +238,24 @@ func TestForEvent(t *testing.T) {
 	if later, err := f.ForEvent(event); err != nil || !later.At.Equal(again.At) {
 		t.Errorf("the note of what was said has moved to %v, %v", later.At, err)
 	}
+	// A calendar can have the same series twice a day. One that was made here cannot, so
+	// its note is found by the day when the series is moved.
+	for of, same := range map[string]bool{"work": false, calendar.OwnCalendar: true} {
+		morning, noon := event, event
+		morning.Calendar, noon.Calendar = of, of
+		morning.UID, noon.UID = "2", "2"
+		noon.Occurrence = new(monday.Add(2 * time.Hour))
+		first, err := f.ForEvent(morning)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if second, err := f.ForEvent(noon); err != nil || (second.ID == first.ID) != same {
+			t.Errorf("in %q the notes of one day are %q and %q, %v", of, first.ID, second.ID, err)
+		}
+	}
 	next := monday.AddDate(0, 0, 7)
 	event.Occurrence, event.Start = &next, next
-	if other, err := f.ForEvent(event); err != nil || other.ID != "2026-12-28-renamed" {
+	if other, err := f.ForEvent(event); err != nil || !strings.HasPrefix(other.ID, "2026-12-28-renamed") || other.Event.UID != "1" {
 		t.Errorf("a week later it is %q, %v", other.ID, err)
 	}
 }

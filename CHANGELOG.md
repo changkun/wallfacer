@@ -290,6 +290,8 @@ Before you update:
   while it is nearer than the next one. New routines run every day at 9 instead of every
   hour. Those that you have keep their interval.
 
+- When a series of your own moves to another hour, a day that you took out stays out.
+
 - What is due at a time starts within half a minute after the computer wakes up. The
   time it was asleep did not count before, so it came hours late.
 

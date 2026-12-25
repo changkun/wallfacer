@@ -19,7 +19,7 @@ Only the server for one person has a schedule. A calendar belongs to a person an
 
 ## Events and Plans
 
-An `Event` takes place once. A series is read as one event for each occurrence, with the same `uid` and an `occurrence` that names it. The occurrence is the time at which the series has it, and stays the same when only this one is moved.
+An `Event` takes place once. A series is read as one event for each occurrence, with the same `uid` and an `occurrence` that names it. The occurrence is the time at which the series has it, and stays the same when only this one is moved. A series that was made here takes place at most once a day, so there the day is name enough (`sameOccurrence`): what was planned for one day, its note, and that it was taken out hold also when the series moves to another hour.
 
 A `Plan` says what should happen at an event. It names the event by calendar and `uid` and is kept apart from it, so that events of other sources can have one, and so that a moved event keeps it. A plan with an `occurrence` is for that one alone and counts in place of the plan for the series. A new plan for the series removes those for single occurrences, because it says "every time". An event without a plan has nothing happen.
 

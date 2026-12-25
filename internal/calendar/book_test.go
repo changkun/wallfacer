@@ -6,6 +6,7 @@ package calendar_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -91,15 +92,15 @@ func TestEventsOfOnesOwn(t *testing.T) {
 	planning = save(t, b, planning)
 	fair := calendar.Entry{Title: "Fair", AllDay: true, Start: at(t, "2026-12-29T00:00:00+01:00"), End: at(t, "2026-12-31T00:00:00+01:00")}
 	save(t, b, fair)
-	call := calendar.Entry{Title: "Call back", Start: at(t, "2026-12-30T15:00:00+01:00"), End: at(t, "2026-12-30T15:00:00+01:00")}
+	call := calendar.Entry{Title: "Call back", Start: at(t, "2026-12-30T08:00:00+01:00"), End: at(t, "2026-12-30T08:00:00+01:00")}
 	save(t, b, call)
 
 	want(t, starts(t, b, "2026-12-24T00:00:00+01:00", "2027-01-05T00:00:00+01:00"),
-		"Mon 28 Dec 09:30 Planning", "Mon 28 Dec 10:00 Dentist", "Tue 29 Dec to Thu 31 Dec Fair", "Wed 30 Dec 15:00 Call back", "Mon 4 Jan 09:30 Planning")
+		"Mon 28 Dec 09:30 Planning", "Mon 28 Dec 10:00 Dentist", "Tue 29 Dec to Thu 31 Dec Fair", "Wed 30 Dec 08:00 Call back", "Mon 4 Jan 09:30 Planning")
 	want(t, starts(t, b, "2026-12-20T00:00:00+01:00", "2026-12-28T09:30:00+01:00"))
 	want(t, starts(t, b, "2027-03-22T00:00:00+01:00", "2027-03-30T00:00:00+02:00"), "Mon 22 Mar 09:30 Planning", "Mon 29 Mar 09:30 Planning")
 	want(t, starts(t, b, "2026-12-28T10:15:00+01:00", "2026-12-28T10:16:00+01:00"), "Mon 28 Dec 09:30 Planning", "Mon 28 Dec 10:00 Dentist")
-	want(t, starts(t, b, "2026-12-30T15:00:00+01:00", "2026-12-30T15:01:00+01:00"), "Tue 29 Dec to Thu 31 Dec Fair", "Wed 30 Dec 15:00 Call back")
+	want(t, starts(t, b, "2026-12-30T08:00:00+01:00", "2026-12-30T08:01:00+01:00"), "Tue 29 Dec to Thu 31 Dec Fair", "Wed 30 Dec 08:00 Call back")
 
 	// One occurrence is taken out, and stays out when the title changes.
 	if err := b.Remove(planning.ID, new(at(t, "2027-01-04T08:30:00Z"))); err != nil {
@@ -291,6 +292,34 @@ func TestPlanForTheSeriesCountsForEachOfIt(t *testing.T) {
 			t.Errorf("on %s is planned %+v", e.Start, e.Plan)
 		}
 	}
+}
+
+// What was said of one day of a series holds also when the series moves to another time.
+func TestMovedSeriesKeepsWhatWasSaidOfADay(t *testing.T) {
+	b := bookIn(t.TempDir())
+	day := func(d, hour, minute int) time.Time { return time.Date(2027, 1, d, hour, minute, 0, 0, time.UTC) }
+	e := save(t, b, calendar.Entry{Title: "Standup", Start: day(4, 9, 0), End: day(4, 10, 0), Repeat: &schedule.Daily{At: "09:00", Zone: "UTC"}})
+	for _, p := range []calendar.Plan{{Remind: new(5)}, {Occurrence: new(day(6, 9, 0)), Remind: new(30)}} {
+		p.Calendar, p.UID = calendar.OwnCalendar, e.ID
+		if err := b.Plan(p, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := b.Remove(e.ID, new(day(5, 9, 0))); err != nil {
+		t.Fatal(err)
+	}
+	e.Start, e.End, e.Repeat.At = day(4, 9, 30), day(4, 10, 30), "09:30"
+	save(t, b, e)
+
+	_, events, _, err := b.Read(t.Context(), day(4, 9, 0), day(7, 12, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range events {
+		got = append(got, fmt.Sprintf("%s, %d minutes before", e.Start.UTC().Format("Mon 15:04"), *e.Plan.Remind))
+	}
+	want(t, got, "Mon 09:30, 5 minutes before", "Wed 09:30, 30 minutes before", "Thu 09:30, 5 minutes before")
 }
 
 func TestMovedEventIsRemindedOfAgain(t *testing.T) {

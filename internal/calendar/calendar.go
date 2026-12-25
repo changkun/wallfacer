@@ -91,6 +91,23 @@ type Event struct {
 	People []Person `json:"people,omitempty"`
 }
 
+// Is reports whether e is the event that other is, or the same one of a series. One of
+// them can be how it was before it was moved.
+func (e Event) Is(other Event) bool {
+	return e.Calendar == other.Calendar && e.UID == other.UID && sameOccurrence(e.Calendar, e.Occurrence, other.Occurrence)
+}
+
+// sameOccurrence reports whether two times name the same one of a series. Without a time
+// it is the series itself, or an event that takes place once. A series that was made here
+// takes place at most once a day, so the day is name enough: what is said of one
+// occurrence then holds also when the series is moved to another hour.
+func sameOccurrence(calendar string, a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Equal(*b) || calendar == OwnCalendar && sameDay(a.Local(), b.Local())
+}
+
 // Fixed says why an event cannot be changed here.
 //
 //ts:export EventFixed

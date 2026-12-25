@@ -101,7 +101,7 @@ func (e Entry) between(from, to time.Time) []Event {
 		if e.Until != nil && at.After(*e.Until) {
 			break
 		}
-		if slices.ContainsFunc(e.Except, at.Equal) {
+		if slices.ContainsFunc(e.Except, func(out time.Time) bool { return sameOccurrence(OwnCalendar, &out, &at) }) {
 			continue
 		}
 		if ev := e.at(at, &at); ev.overlaps(from, to) {
@@ -212,8 +212,6 @@ func (o *Own) save(e Entry) (Entry, error) {
 		if i < 0 {
 			return nil, ErrNoSuchEntry
 		}
-		// What was taken out stays out as long as the event takes place at the same
-		// times.
 		if e.Repeat != nil {
 			e.Except = entries[i].Except
 		}

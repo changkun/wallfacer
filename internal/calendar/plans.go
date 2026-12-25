@@ -62,10 +62,7 @@ func (p Plan) check(allDay bool) error {
 
 // isFor reports whether p names the same event as calendar, uid and occurrence do.
 func (p Plan) isFor(calendar, uid string, occurrence *time.Time) bool {
-	if p.Calendar != calendar || p.UID != uid || (p.Occurrence == nil) != (occurrence == nil) {
-		return false
-	}
-	return occurrence == nil || p.Occurrence.Equal(*occurrence)
+	return p.Calendar == calendar && p.UID == uid && sameOccurrence(calendar, p.Occurrence, occurrence)
 }
 
 // plannedFor is a plan with when its event was last there.
