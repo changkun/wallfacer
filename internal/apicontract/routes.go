@@ -383,7 +383,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPost, Pattern: "/api/agent/tool/update_task_prompt", Name: "UpdateTaskPromptTool",
-		Description: "Tool endpoint: update a task's prompt from a task-mode agent session.",
+		Description: "Change a task's prompt in the name of a task-mode agent session, for scripts.",
 		Tags:        []string{"agent"},
 	},
 

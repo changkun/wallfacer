@@ -105,7 +105,7 @@ const replyStopped = "The reply was stopped before it was complete."
 func (t agentTurn) ask(ctx context.Context, prompt, resume string) []byte {
 	cmd := []string{"-p", prompt, "--verbose", "--output-format", "stream-json"}
 	if t.pinnedTask != "" {
-		// The reply becomes the task's prompt, so the agent has no file to edit.
+		// The chat is about the prompt of the task, so the agent has no file to edit.
 		cmd = append(cmd, "--disallowedTools", "Write,Edit,MultiEdit,NotebookEdit")
 	}
 	if resume != "" {
@@ -158,8 +158,11 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, raw []byte) 
 	text := agentsession.ExtractResultText(raw)
 	var round int
 	var promptErr error
-	if t.pinnedTask != "" && text != "" {
-		round, promptErr = applyTaskPromptRound(ctx, t.store, t.pinnedTask, t.threadID, text)
+	if t.pinnedTask != "" {
+		var prompt string
+		if text, prompt = agentsession.SplitTaskPrompt(text); prompt != "" {
+			round, promptErr = applyTaskPromptRound(ctx, t.store, t.pinnedTask, t.threadID, prompt)
+		}
 	} else {
 		round = h.applySpecRound(ctx, t, raw, text)
 	}

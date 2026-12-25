@@ -279,6 +279,10 @@ committed: the commit log already holds that.
   of the first try. The answer is stored in the workspace the message was sent
   in, also after a switch to another one.
 
+- In a chat about a task, a reply changes the prompt of the task only when it
+  gives a new one. Every reply replaced the prompt, so a question the agent
+  asked back became the task.
+
 - A chat about a task whose prompt can no longer be changed says so. The reply
   looked as if it had been applied.
 

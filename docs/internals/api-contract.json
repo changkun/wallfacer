@@ -554,7 +554,7 @@
       "method": "POST",
       "pattern": "/api/agent/tool/update_task_prompt",
       "name": "UpdateTaskPromptTool",
-      "description": "Tool endpoint: update a task's prompt from a task-mode agent session.",
+      "description": "Change a task's prompt in the name of a task-mode agent session, for scripts.",
       "tags": [
         "agent"
       ]

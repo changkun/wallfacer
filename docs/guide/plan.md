@@ -104,7 +104,7 @@ A `specs/` directory of plain markdown files without frontmatter still renders: 
 
 ## Task prompts
 
-The explorer's **Task Prompts** section lists the board's backlog tasks (plus waiting tasks via the **W** toggle). Selecting one opens a task-mode focus: the task's prompt renders in the focused view, and the chat becomes a prompt-editing thread. Conversational rewrite requests ("make the error handling explicit") end with the agent writing the new prompt straight to the task through a bounded tool; each write is recorded on the task as a numbered prompt-round event.
+The explorer's **Task Prompts** section lists the board's backlog tasks (plus waiting tasks via the **W** toggle). Selecting one opens a task-mode focus: the task's prompt renders in the focused view, and the chat is about this prompt. A request for a change ("make the error handling explicit") ends with a new prompt on the task, and each change is recorded there as a numbered prompt-round event. A question gets an answer and leaves the prompt as it is, and so does a question the agent asks back.
 
 **Undo** in a task-mode thread rewinds the latest round by restoring the previous prompt and recording a revert event; no git operations are involved, since task prompts live in the task store rather than in files. Prompt editing locks as soon as the task leaves the backlog or waiting states and unlocks if it returns.
 

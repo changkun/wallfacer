@@ -5,7 +5,6 @@ package handler
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -105,7 +104,7 @@ func archivedSpecGuard(workspaces []string, focusedSpec string) string {
 		"(Unarchive button in the focused view).\n\n"
 }
 
-// applyTaskPromptRound makes the agent's reply the prompt of the task and
+// applyTaskPromptRound gives the task a new prompt and
 // records the round in the task's history. It returns the number of the round.
 func applyTaskPromptRound(ctx context.Context, s *store.Store, pinnedTaskID, threadID, newPrompt string) (int, error) {
 	taskUUID, err := uuid.Parse(pinnedTaskID)
@@ -122,10 +121,6 @@ func applyTaskPromptRound(ctx context.Context, s *store.Store, pinnedTaskID, thr
 			round++
 		}
 	}
-	newPrompt = strings.TrimSpace(newPrompt)
-	if newPrompt == "" {
-		return 0, errors.New("the reply is blank")
-	}
 	prevPrompt, resumeHint, err := s.UpdateTaskPromptDirect(ctx, taskUUID, newPrompt)
 	if err != nil {
 		return 0, err
@@ -137,9 +132,9 @@ func applyTaskPromptRound(ctx context.Context, s *store.Store, pinnedTaskID, thr
 	return round, nil
 }
 
-// buildTaskModeSystemPrompt renders the task-prompt refinement system prompt
-// for the pinned task UUID. Returns empty when the task cannot be resolved
-// (non-fatal: the turn still runs with the user message as context).
+// buildTaskModeSystemPrompt tells the agent about the task of the chat and how
+// to change its prompt. It is empty when the task cannot be read; the turn then
+// runs with the user's message alone.
 func (h *Handler) buildTaskModeSystemPrompt(ctx context.Context, taskID string) string {
 	s, ok := h.currentStore()
 	if !ok {
@@ -162,7 +157,7 @@ func (h *Handler) buildTaskModeSystemPrompt(ctx context.Context, taskID string) 
 		Status:    string(task.Status),
 		Prompt:    task.Prompt,
 	}
-	return prompts.TaskPromptRefine(d)
+	return prompts.TaskPromptRefine(d) + "\n\n" + agentsession.TaskPromptRules
 }
 
 // GetAgentSessionStatus reports whether the agent session is running.

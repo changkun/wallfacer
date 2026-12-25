@@ -393,8 +393,8 @@ func TestAgentTurn_DirectivesInTheReply(t *testing.T) {
 // replaces the task's prompt and is recorded as one round.
 func TestAgentTurn_TaskModeRewritesTheTaskPrompt(t *testing.T) {
 	f := newTurnFixture(t, []string{t.TempDir()},
-		scriptedTurn{stdout: agentReply("s1", "  Better prompt.  ")},
-		scriptedTurn{stdout: agentReply("s1", "Best prompt.")},
+		scriptedTurn{stdout: agentReply("s1", markedPrompt("  Better prompt.  "))},
+		scriptedTurn{stdout: agentReply("s1", "Done.\n"+markedPrompt("Best prompt."))},
 	)
 	task, err := f.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "rough idea", Timeout: 5})
 	if err != nil {
@@ -411,7 +411,7 @@ func TestAgentTurn_TaskModeRewritesTheTaskPrompt(t *testing.T) {
 			t.Errorf("turn %d disallows %q, want every editing tool", i+1, tools)
 		}
 		prompt, _ := flagValue(cmd, "-p")
-		if !strings.Contains(prompt, "task specification writer") || !strings.Contains(prompt, prev) {
+		if !strings.Contains(prompt, "the prompt of a task on their board") || !strings.Contains(prompt, prev) {
 			t.Errorf("turn %d prompt lacks the refinement instructions or the task prompt %q:\n%s", i+1, prev, prompt)
 		}
 	}
@@ -421,7 +421,7 @@ func TestAgentTurn_TaskModeRewritesTheTaskPrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.Prompt != "Best prompt." {
-		t.Errorf("task prompt = %q, want the last reply", got.Prompt)
+		t.Errorf("task prompt = %q, want the last one that a reply marked", got.Prompt)
 	}
 	want := []store.PromptRoundData{
 		{ThreadID: threadID, Round: 1, PrevPrompt: "rough idea", NewPrompt: "Better prompt."},
@@ -430,8 +430,12 @@ func TestAgentTurn_TaskModeRewritesTheTaskPrompt(t *testing.T) {
 	if rounds := promptRounds(t, f.store, task.ID); !slices.Equal(rounds, want) {
 		t.Errorf("recorded rounds = %+v, want %+v", rounds, want)
 	}
-	if msgs := f.messages(t); msgs[1].PlanRound != 1 || msgs[3].PlanRound != 2 {
+	msgs := f.messages(t)
+	if msgs[1].PlanRound != 1 || msgs[3].PlanRound != 2 {
 		t.Errorf("replies carry rounds %d and %d, want 1 and 2", msgs[1].PlanRound, msgs[3].PlanRound)
+	}
+	if msgs[3].Content != "Done.\n\nBest prompt." {
+		t.Errorf("the chat shows %q, want the reply without the marks", msgs[3].Content)
 	}
 	if got := f.resumeInfo(t).FocusedTask; got != task.ID.String() {
 		t.Errorf("session focuses task %q, want %s", got, task.ID)
@@ -457,6 +461,30 @@ func promptRounds(t *testing.T, s *store.Store, id uuid.UUID) []store.PromptRoun
 		rounds = append(rounds, data)
 	}
 	return rounds
+}
+
+// markedPrompt is a reply that changes the prompt of the task.
+func markedPrompt(prompt string) string {
+	return "<task-prompt>\n" + prompt + "\n</task-prompt>"
+}
+
+// TestAgentTurn_AnswerLeavesTheTaskPrompt has the agent ask back in a chat about
+// a task. The prompt of the task stays, there is no round to undo, and the agent
+// was told how to change the prompt also with a template of the user's own.
+func TestAgentTurn_AnswerLeavesTheTaskPrompt(t *testing.T) {
+	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", "Which database do you use?")})
+	id := seedTask(t, f.store, store.TaskStatusBacklog)
+	f.sendAccepted(t, map[string]any{"message": "refine it", "focused_task": id})
+
+	if task, _ := f.store.GetTask(t.Context(), uuid.MustParse(id)); task.Prompt != "seed" {
+		t.Errorf("task prompt = %q, want it unchanged", task.Prompt)
+	}
+	if msgs := f.messages(t); len(msgs) != 2 || msgs[1].Content != "Which database do you use?" || msgs[1].PlanRound != 0 {
+		t.Errorf("messages = %+v, want the question without a round", msgs)
+	}
+	if prompt, _ := flagValue(f.agent.commands()[0], "-p"); !strings.Contains(prompt, agentsession.TaskPromptRules) {
+		t.Errorf("the agent was not told how to change the prompt:\n%s", prompt)
+	}
 }
 
 // TestAgentTurn_TaskThatCannotChange sends messages to a chat about a task whose
@@ -500,7 +528,7 @@ func TestAgentTurn_TaskThatStartsMeanwhile(t *testing.T) {
 			var f *turnFixture
 			var id string
 			f = newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{
-				stdout: agentReply("s1", "new"),
+				stdout: agentReply("s1", markedPrompt("new")),
 				onLaunch: func() {
 					if err := tc.change(f.store, uuid.MustParse(id)); err != nil {
 						t.Error(err)
@@ -543,7 +571,7 @@ func TestAgentTurn_PromptKeptWithoutItsEvent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := newTurnFixtureWithStore(t, s, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", "new")})
+	f := newTurnFixtureWithStore(t, s, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", markedPrompt("new"))})
 	id := seedTask(t, s, store.TaskStatusBacklog)
 	f.sendAccepted(t, map[string]any{"message": "refine it", "focused_task": id})
 	if task, _ := s.GetTask(t.Context(), uuid.MustParse(id)); task.Prompt != "new" {
@@ -608,12 +636,12 @@ func TestAgentTurn_StaleSessionIsRetried(t *testing.T) {
 }
 
 // TestAgentTurn_RetryKeepsTheRestrictions lets the harness refuse to resume in a
-// thread that refines a task. The second try may not edit files either, and its
-// reply becomes the task's prompt.
+// thread that refines a task. The second try may not edit files either, and
+// can change the prompt of the task.
 func TestAgentTurn_RetryKeepsTheRestrictions(t *testing.T) {
 	f := newTurnFixture(t, []string{t.TempDir()},
 		scriptedTurn{stdout: staleSessionReply, exitCode: 1},
-		scriptedTurn{stdout: agentReply("s2", "Better prompt.")})
+		scriptedTurn{stdout: agentReply("s2", markedPrompt("Better prompt."))})
 	id := seedTask(t, f.store, store.TaskStatusBacklog)
 	_, cs := f.thread(t)
 	if err := cs.SaveSession(agentsession.ResumeInfo{SessionID: "gone", FocusedTask: id}); err != nil {
@@ -678,6 +706,10 @@ func TestAgentTurn_MessagesSentTogether(t *testing.T) {
 // belong to the group the message was sent in.
 func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
 	for _, taskMode := range []bool{false, true} {
+		reply := "Done."
+		if taskMode {
+			reply = markedPrompt("Done.")
+		}
 		t.Run(map[bool]string{false: "specs", true: "task"}[taskMode], func(t *testing.T) {
 			first, second := t.TempDir(), t.TempDir()
 			other, err := storetest.NewFileStore(t, t.TempDir())
@@ -686,7 +718,7 @@ func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
 			}
 			var f *turnFixture
 			f = newTurnFixture(t, []string{first}, scriptedTurn{
-				stdout: agentSays("/spec-new specs/local/flow.md title=\"Flow\"\nBody.") + agentReply("s1", "Done."),
+				stdout: agentSays("/spec-new specs/local/flow.md title=\"Flow\"\nBody.") + agentReply("s1", reply),
 				onLaunch: func() {
 					f.h.applySnapshot(workspace.Snapshot{Store: other, Workspaces: []string{second}, Key: "second", ScopedDataDir: "second"})
 				},

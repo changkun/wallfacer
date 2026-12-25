@@ -231,7 +231,7 @@ The runtime enforces a **global FIFO**: `IsBusy` is a single boolean guarding th
 
 ### Task-Mode Sessions
 
-A session is either **spec-mode** (pinned to a spec path via `FocusedSpec`) or **task-mode** (pinned to a board task via `FocusedTask`). Task-mode is the replacement for the old prompt-refinement flow: instead of dedicated `/api/tasks/{id}/refine*` routes, the user iterates a backlog task's prompt by chatting in a task-pinned session, and the agent calls back into the server to write the prompt (see `POST /api/agent/tool/update_task_prompt` under Handler Plumbing).
+A session is either **spec-mode** (pinned to a spec path via `FocusedSpec`) or **task-mode** (pinned to a board task via `FocusedTask`). In a task-mode session the user works on the prompt of the task by talking about it. The agent changes the prompt by marking a new one in its reply (see Task Prompts under Handler Plumbing).
 
 `Manager.CascadeArchiveForTask(taskID)` auto-archives every non-archived task-mode session pinned to a task once that task moves past backlog, stamping `AutoArchivedByTaskLifecycle` on the meta so the tool endpoint can return a precise error rather than a generic 404. The inverse, `CascadeUnarchiveForTask(taskID)`, unarchives those sessions if the task returns to backlog.
 
@@ -322,18 +322,13 @@ After a successful round, the handler:
 
 Commits write scope-prefixed subjects `<primary-path>(plan): <imperative>` plus the `Plan-Round: N` and `Plan-Thread: <id>` trailers. `gitutil.GlobalIdentityOverrides` forces the host's global `user.name`/`user.email` so a sandbox-polluted repo-local config never poisons the author.
 
-### Task Prompt Tool
+### Task Prompts
 
-`internal/handler/agentsession_tool.go` exposes `POST /api/agent/tool/update_task_prompt`, the HTTP bridge the agent session calls (in task-mode) to write a backlog task's prompt. It is the prompt-refinement path that replaced the removed `/api/tasks/{id}/refine*` routes.
+In a task-mode session the agent gets the template `task_prompt_refine.tmpl` with the task, followed by `agentsession.TaskPromptRules`. The rules are not part of the template, which the user can replace: they ask for a new prompt between a line `<task-prompt>` and a line `</task-prompt>`. `agentsession.SplitTaskPrompt` finds the last such block in the reply. Its content becomes `task.Prompt`, and the message stored in the chat is the reply without the two lines, with the round in `plan_round`. A reply without a block is an answer: the prompt stays and `plan_round` is 0. The agent cannot edit files in these turns and calls no endpoint of the server.
 
-The request body is `{task_id, prompt, thread_id}`. The handler validates the chain before touching the store:
+Each change is one round. `store.UpdateTaskPromptDirect` replaces the prompt, and a `prompt_round` event records the session, the number of the round, the old and the new prompt. A task can be changed while it is in the backlog or waiting; when it has started in the meantime, a `system` message in the chat says that it kept its prompt.
 
-- `task_id` must parse as a UUID (400 otherwise).
-- `thread_id` must resolve to a live `ConversationStore` (404 otherwise).
-- If the session was auto-archived by task lifecycle (`Archived && AutoArchivedByTaskLifecycle`), it returns **422** with "task has moved past backlog; start a new task to refine a new prompt."
-- The session's resume state must be task-mode (`FocusedTask` non-empty) and its pinned task must equal `task_id`; either mismatch is **422**.
-
-On success it counts existing `EventTypePromptRound` events to derive the next round number, calls `store.UpdateTaskPromptDirect` to overwrite `task.Prompt` (returning the previous prompt and a resume hint), and inserts a `prompt_round` event built by `store.NewPromptRoundEvent(threadID, round, prevPrompt, newPrompt, resumeHint)`. The response is `{prev_prompt, round}`.
+`POST /api/agent/tool/update_task_prompt` makes the same change for a script. The body is `{task_id, prompt, thread_id}`, and the session must be pinned to that task. The answer is `{prev_prompt, round}`.
 
 ### spec-new Directive Scanner
 
