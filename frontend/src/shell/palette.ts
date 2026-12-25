@@ -1,5 +1,43 @@
-// What the search finds and in which order. A name that contains the text comes
-// first, then one that has its letters in order, then text inside a thing.
+// What the search shows, what it finds and in which order. A name that contains
+// the text comes first, then one that has its letters in order, then text inside
+// a thing.
+import type { MenuItem } from '../ui/AppMenu.vue';
+import type { IconName } from '../ui/icons';
+
+export type PaletteAction = MenuItem & { run: () => unknown };
+
+export interface PaletteRow {
+  id: string;
+  title: string;
+  icon: IconName;
+  /** Drawn as a dot at the icon; the context says the same in words. */
+  state?: 'attention' | 'running' | 'failed';
+  /** Behind the name, for example the state of a task and its age. */
+  context?: string;
+  /** Text inside the thing around what was found. */
+  snippet?: string;
+  /** The keys that do the same everywhere in the console. */
+  keys?: string[];
+  run: () => unknown;
+  /** Other words that find it. */
+  also?: string[];
+  /** What else can be done with it. */
+  more?: PaletteAction[];
+}
+
+/** The things of one type, wherever they come from. */
+export interface PaletteSource {
+  id: string;
+  label: string;
+  /** Said when there are none at all. */
+  none: string;
+  /** What answers the text, best first; without a text the newest. */
+  rows: (query: string, limit: number) => PaletteRow[];
+  total: () => number;
+  loading: () => boolean;
+  /** Why they could not be loaded, or ''. */
+  error: () => string;
+}
 
 /** How well text answers the query: 0 for not at all, more for earlier and closer together. */
 export function nameScore(text: string, query: string): number {
@@ -34,4 +72,23 @@ export function find<T>(items: readonly T[], query: string, limit: number, words
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
     .slice(0, limit)
     .map((m) => m.item);
+}
+
+const BEFORE = 40;
+const AFTER = 200;
+
+/** The part of the first text that contains the query, on one line and with a few words before it. */
+export function excerpt(texts: readonly string[], query: string): string | undefined {
+  const wanted = query.trim().toLowerCase();
+  for (const text of texts) {
+    const line = text.replace(/\s+/g, ' ').trim();
+    const at = line.toLowerCase().indexOf(wanted);
+    if (at < 0) continue;
+    const from = Math.max(0, at - BEFORE);
+    // It begins with a whole word where there is one, and never with half a character.
+    const lead = from ? line.slice(from, at).replace(/^[\udc00-\udfff]/, '').replace(/^\S* /, '') : line.slice(0, at);
+    const part = lead + line.slice(at, at + AFTER).replace(/[\ud800-\udbff]$/, '');
+    return from ? `…${part}` : part;
+  }
+  return undefined;
 }

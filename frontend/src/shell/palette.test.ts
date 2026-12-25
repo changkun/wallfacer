@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { find, nameScore } from './palette';
+import { excerpt, find, nameScore } from './palette';
 
 const name = (n: string) => ({ name: n });
 
@@ -21,5 +21,16 @@ describe('the search', () => {
 
   it('keeps the order while nothing is typed', () => {
     expect(find(['b', 'a', 'c'], ' ', 2, name)).toEqual(['b', 'a']);
+  });
+
+  it('cuts a text at a whole word before the match, and leaves a short one whole', () => {
+    expect(excerpt(['nothing', 'Fix the\n  rail'], 'RAIL')).toBe('Fix the rail');
+    expect(excerpt([`${'word '.repeat(20)}rail`], 'rail')).toBe(`…${'word '.repeat(7)}rail`);
+    expect(excerpt(['nothing'], 'rail')).toBeUndefined();
+  });
+
+  it('never shows half of a character', () => {
+    expect(excerpt([`x${'😀'.repeat(60)}rail${'😀'.repeat(120)}`], 'rail')).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/);
+    expect(excerpt([`${'😀'.repeat(60)}xrail${'😀'.repeat(120)}`], 'rail')).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/);
   });
 });

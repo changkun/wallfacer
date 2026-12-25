@@ -1,158 +1,255 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import type { ServerConfig, Task } from '../api/types';
-import { useConfigStore } from '../stores/config';
-import { useSpecStore } from '../stores/specs';
-import { useTaskStore } from '../stores/tasks';
+import { describe, expect, it, vi } from 'vitest';
 import { useUiStore } from '../stores/ui';
 import { useDockStore } from '../terminal/dock';
-import { Refusal, alerts, fill, key, press, serve, settle, show, stores } from '../../tests/page';
-import CommandPalette from './CommandPalette.vue';
+import { control, fill, key, press, settle } from '../../tests/page';
+import { field, groups, isOpen, menu, openSearch, rowOf, selected, type } from '../../tests/search';
 
-const task = (id: string, title: string, status: string, day: number, rest: Partial<Task> = {}) => ({
-  id, title, status, prompt: `do ${id}`, turns: 1, created_at: `2026-09-0${day}T10:00:00Z`, updated_at: `2026-09-0${day}T10:00:00Z`, ...rest,
-}) as Task;
+const focused = () => document.activeElement as HTMLElement;
+const caret = (from: number, to = from) => field().setSelectionRange(from, to);
+const footer = () => [...document.querySelectorAll('.palette-foot > span')].map((s) => s.textContent!.trim());
+/** Presses with the mouse, which takes the focus unless the page prevents it. */
+async function pressWithMouse(el: HTMLElement) {
+  const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+  el.dispatchEvent(down);
+  if (!down.defaultPrevented) el.focus();
+  el.click();
+  await settle();
+}
 
-let pinia: ReturnType<typeof stores>;
-let server: ReturnType<typeof serve>;
-beforeEach(() => {
-  pinia = stores();
-  server = serve({
-    'GET /api/tasks/search': [],
-    'GET /api/docs-search': [],
-    'POST /api/tasks/bbbbbbbb/sync': {},
+describe('the search panel', () => {
+  it('has the focus in its field, and gives it back when it closes', async () => {
+    await openSearch();
+    expect(focused()).toBe(field());
+    expect(document.getElementById(field().getAttribute('aria-activedescendant')!)).toBe(rowOf('Fix the rail'));
+    await key(field(), 'Escape');
+    expect(isOpen()).toBe(false);
+    expect(focused().id).toBe('behind');
   });
-  useTaskStore().replace([
-    task('aaaaaaaa', 'Ship the sheet', 'backlog', 4),
-    task('bbbbbbbb', 'Fix the rail', 'waiting', 5, { worktree_paths: { '/srv/app': '/w/app' } }),
-  ]);
-  useSpecStore().tree = [{ path: 'specs/a.md', spec: { title: 'Alpha', status: 'drafted' } }] as never;
+
+  it('closes with its button', async () => {
+    await openSearch();
+    await press('Close');
+    expect(isOpen()).toBe(false);
+  });
+
+  it('starts with the text another screen hands it, once', async () => {
+    await openSearch({ seed: 'alpha' });
+    expect(field().value).toBe('alpha');
+    expect(groups()).toEqual({ Specs: ['Alpha'] });
+    await key(field(), 'Escape');
+    useUiStore().showPalette = true;
+    await settle();
+    expect(field().value).toBe('');
+  });
 });
 
-async function open() {
-  const page = await show(CommandPalette, { pinia });
-  useUiStore().showPalette = true;
-  await settle();
-  return page;
-}
-const field = () => document.querySelector<HTMLInputElement>('[role="combobox"]')!;
-const titles = () => [...document.querySelectorAll('.palette-title')].map((e) => e.textContent);
-const selected = () => document.querySelector('[aria-selected="true"] .palette-title')?.textContent;
-
-describe('the search', () => {
-  it('starts with the latest tasks and every command, and the field has the focus', async () => {
-    await open();
-    expect(titles().slice(0, 2)).toEqual(['Fix the rail', 'Ship the sheet']);
-    expect(titles()).toContain('Open a folder…');
-    expect(selected()).toBe('Fix the rail');
-    expect(document.activeElement).toBe(field());
-    expect(document.getElementById(field().getAttribute('aria-activedescendant')!)?.textContent).toContain('Fix the rail');
-  });
-
-  it('goes on to choosing a folder, also for the words "new workspace"', async () => {
-    await open();
-    await fill(field(), 'new workspace');
-    expect(selected()).toBe('Open a folder…');
-    await key(field(), 'Enter');
-    expect(useUiStore().showWorkspaces).toBe(true);
-    expect(useUiStore().folderWanted).toBe(true);
-  });
-
-  it('offers what needs a workspace only while one is open', async () => {
-    await open();
-    expect(titles()).not.toContain('Settings of this workspace');
-    useConfigStore().server = { workspace_id: 'one', workspaces: ['/srv/app'] } as ServerConfig;
-    await settle();
-    expect(titles()).toContain('Settings of this workspace');
-  });
-
-  it('goes through the rows with the arrows, round the ends', async () => {
-    await open();
+describe('the rows', () => {
+  it('are gone through with the arrows, round the ends', async () => {
+    await openSearch();
     await key(field(), 'ArrowDown');
     expect(selected()).toBe('Ship the sheet');
     await key(field(), 'ArrowUp');
     await key(field(), 'ArrowUp');
-    expect(selected()).toBe('Keyboard shortcuts');
+    expect(selected()).toBe('Open a folder…');
+    await key(field(), 'ArrowDown');
+    expect(selected()).toBe('Fix the rail');
   });
 
-  it('opens the task on Enter', async () => {
-    const { router } = await open();
-    await key(field(), 'Enter');
+  it.each([
+    ['Enter', () => key(field(), 'Enter')],
+    ['a press', () => pressWithMouse(rowOf('Fix the rail'))],
+    ['their button', () => press('Open “Fix the rail”')],
+  ])('open with %s, once', async (_, open) => {
+    const { router } = await openSearch();
+    const pushed = vi.spyOn(router, 'push');
+    await open();
     expect(router.currentRoute.value.fullPath).toBe('/board?task=bbbbbbbb');
-    expect(document.querySelector('.palette')).toBeNull();
+    expect(pushed).toHaveBeenCalledTimes(1);
+    expect(isOpen()).toBe(false);
   });
 
-  it('leaves Enter to the input method while a word is composed', async () => {
-    const { router } = await open();
-    await key(field(), 'Enter', { isComposing: true });
+  it('are selected by the pointer', async () => {
+    await openSearch();
+    rowOf('New task').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+    await settle();
+    expect(selected()).toBe('New task');
+  });
+
+  it('begin again with the best one when the text changes', async () => {
+    await openSearch();
+    await key(field(), 'ArrowDown');
+    await fill(field(), 'ship');
+    await fill(field(), '');
+    expect(selected()).toBe('Fix the rail');
+  });
+
+  it('do their work after the panel has given the focus back', async () => {
+    await openSearch();
+    await fill(field(), 'termin');
+    expect(selected()).toBe('Open the terminal');
+    const dock = useDockStore();
+    let at = '';
+    vi.spyOn(dock, 'toggleTerminal').mockImplementation(() => { at = focused().id; });
+    await key(field(), 'Enter');
+    expect(at).toBe('behind');
+  });
+});
+
+describe('the types', () => {
+  it('change with ← and → while nothing is typed, round the ends', async () => {
+    await openSearch();
+    await key(field(), 'ArrowRight');
+    expect(type()).toBe('Tasks');
+    expect(focused()).toBe(field());
+    await key(field(), 'ArrowLeft');
+    await key(field(), 'ArrowLeft');
+    expect(type()).toBe('Docs');
+    await key(field(), 'ArrowRight');
+    expect(type()).toBe('All');
+  });
+
+  it('leave the arrows to the caret until it is at the end of the text', async () => {
+    await openSearch();
+    await fill(field(), 'the');
+    caret(1);
+    await key(field(), 'ArrowRight');
+    await key(field(), 'ArrowLeft');
+    expect(type()).toBe('All');
+    caret(3);
+    await key(field(), 'ArrowLeft');
+    expect(type()).toBe('All');
+    await key(field(), 'ArrowRight');
+    expect(type()).toBe('Tasks');
+    caret(0);
+    await key(field(), 'ArrowRight');
+    expect(type()).toBe('Tasks');
+    await key(field(), 'ArrowLeft');
+    expect(type()).toBe('All');
+  });
+
+  it('leave the arrows to a selection and to other keys', async () => {
+    await openSearch();
+    await fill(field(), 'the');
+    caret(0, 3);
+    await key(field(), 'ArrowRight');
+    expect(type()).toBe('All');
+    await key(field(), 'ArrowLeft');
+    expect(type()).toBe('All');
+    caret(3);
+    for (const held of ['shiftKey', 'altKey', 'metaKey', 'ctrlKey']) {
+      await key(field(), 'ArrowRight', { [held]: true });
+      expect(type()).toBe('All');
+    }
+  });
+
+  it('leave the focus in the field when one is pressed', async () => {
+    await openSearch();
+    await pressWithMouse(control('Specs'));
+    expect(type()).toBe('Specs');
+    expect(groups()).toEqual({ Specs: ['Alpha'] });
+    expect(focused()).toBe(field());
+  });
+
+  it('are a group that the arrows go through when it has the focus itself', async () => {
+    await openSearch();
+    const radio = () => document.querySelector<HTMLElement>('[role="radio"][tabindex="0"]')!;
+    radio().focus();
+    await key(radio(), 'ArrowRight');
+    expect(type()).toBe('Tasks');
+    expect(focused()).toBe(radio());
+    expect(radio().textContent).toBe('Tasks');
+  });
+
+  it('are scrolled into sight when they are chosen', async () => {
+    await openSearch();
+    const shown: string[] = [];
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function show(this: HTMLElement) { shown.push(this.textContent!); });
+    await key(field(), 'ArrowLeft');
+    scroll.mockRestore();
+    expect(shown).toEqual(['Docs']);
+  });
+});
+
+describe('what else can be done', () => {
+  it('opens as a menu by a key, and Escape goes back to the field', async () => {
+    await openSearch();
+    await key(field(), 'Enter', { altKey: true });
+    expect(menu()).toEqual(['Done', 'Test', 'Sync', 'Changes', 'Timeline']);
+    expect(focused().textContent).toContain('Done');
+    await key(focused(), 'Escape');
+    expect(menu()).toEqual([]);
+    expect(isOpen()).toBe(true);
+    expect(focused()).toBe(field());
+    await key(field(), 'Escape');
+    expect(isOpen()).toBe(false);
+  });
+
+  it('opens by its button, and Escape goes back to the field as well', async () => {
+    await openSearch();
+    await pressWithMouse(control('More for “Fix the rail”'));
+    expect(menu()).toContain('Sync');
+    await key(focused(), 'Escape');
+    expect(focused()).toBe(field());
+    expect(isOpen()).toBe(true);
+  });
+
+  it('is chosen with the arrows and Enter', async () => {
+    const { server, router } = await openSearch({ answers: { 'POST /api/tasks/bbbbbbbb/sync': {} } });
+    await key(field(), 'Enter', { altKey: true });
+    await key(focused(), 'ArrowDown');
+    await key(focused(), 'ArrowDown');
+    expect(focused().textContent).toContain('Sync');
+    focused().click(); // what a browser makes of Enter on a button
+    await settle();
+    expect(server.calls.map((c) => c.call)).toContain('POST /api/tasks/bbbbbbbb/sync');
+    expect(router.currentRoute.value.fullPath).toBe('/board');
+    expect(isOpen()).toBe(false);
+  });
+
+  it('leads to the changes and the timeline of a task', async () => {
+    const { router } = await openSearch();
+    await key(field(), 'Enter', { altKey: true });
+    await press('Timeline');
+    expect(router.currentRoute.value.query).toEqual({ task: 'bbbbbbbb', tab: 'timeline' });
+  });
+
+  it('keeps its row while the pointer crosses others', async () => {
+    await openSearch();
+    await key(field(), 'Enter', { altKey: true });
+    rowOf('New task').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+    await settle();
+    expect(selected()).toBe('Fix the rail');
+  });
+
+  it('is not offered where there is nothing', async () => {
+    const { router } = await openSearch();
+    expect(footer().at(-1)).toMatch(/^Actions/);
+    await key(field(), 'ArrowUp');
+    expect(selected()).toBe('Open a folder…');
+    expect(footer().at(-1)).toMatch(/^Change type/);
+    expect(() => control('More for “Open a folder…”')).toThrow();
+    await key(field(), 'Enter', { altKey: true });
+    expect(menu()).toEqual([]);
+    expect(isOpen()).toBe(true);
+    expect(router.currentRoute.value.fullPath).toBe('/board');
+  });
+});
+
+describe('the keys', () => {
+  it('belong to the input method while a word is composed', async () => {
+    const { router } = await openSearch();
+    for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+      for (const name of ['Enter', 'ArrowDown', 'ArrowRight', 'Escape']) await key(field(), name, init);
+      await key(field(), 'Enter', { ...init, altKey: true });
+      expect([isOpen(), menu(), type(), selected()]).toEqual([true, [], 'All', 'Fix the rail']);
+    }
     expect(router.currentRoute.value.fullPath).toBe('/board');
   });
 
-  it('finds commands, and runs them', async () => {
-    await open();
-    await fill(field(), 'termin');
-    expect(selected()).toBe('Open the terminal');
-    await key(field(), 'Enter');
-    expect(useDockStore().terminalOpen).toBe(true);
-  });
-
-  it('opens a page of the guide by its title', async () => {
-    const { router } = await open();
-    await fill(field(), 'mission control');
-    await press('Mission Control', document.querySelector('[aria-label="Docs"]')!);
-    expect(router.currentRoute.value.path).toBe('/docs/guide/mission-control');
-  });
-
-  it('syncs the selected task, not the workspace', async () => {
-    await open();
-    await press('Sync');
-    expect(server.calls.map((c) => c.call)).toContain('POST /api/tasks/bbbbbbbb/sync');
-  });
-
-  it('names the folder of a spec when two folders have one at the same path', async () => {
-    const specs = useSpecStore();
-    specs.folders = [
-      { workspace: '/srv/app', nodes: [{ path: 'specs/a.md', workspace: '/srv/app', spec: { title: 'Alpha', status: 'drafted' } }] },
-      { workspace: '/srv/web', nodes: [{ path: 'specs/a.md', workspace: '/srv/web', spec: { title: 'Alpine', status: 'drafted' } }] },
-    ] as never;
-    specs.tree = specs.folders.flatMap((f) => f.nodes);
-    const { router } = await open();
-    await fill(field(), 'alpine');
-    await key(field(), 'Enter');
-    expect(router.currentRoute.value.query).toEqual({ spec: 'specs/a.md', folder: '/srv/web' });
-  });
-
-  it('shows the tags of a task found by them as the board does, and a routine as one', async () => {
-    serve({
-      'GET /api/docs-search': [],
-      'GET /api/tasks/search': [
-        task('cccccccc', 'Audit', 'waiting', 3, { tags: ['spawned-by:88888888', 'impact:4'], matched_field: 'tags', snippet: 'spawned-by:88888888' } as never),
-        task('dddddddd', 'Nightly', 'backlog', 2, { kind: 'routine' }),
-      ],
-    });
-    await open();
-    await fill(field(), 'by');
-    await new Promise((r) => { setTimeout(r, 250); });
-    await settle();
-    const rows = [...document.querySelectorAll('.palette-row')].map((e) => e.textContent);
-    expect(rows.find((r) => r?.startsWith('Audit'))).toContain('impact 4, from a routine');
-    expect(rows.find((r) => r?.startsWith('Nightly'))).toContain('Routine');
-  });
-
-  it('says what was not searched when the server does not answer', async () => {
-    serve({ 'GET /api/tasks/search': new Refusal(500, 'broken'), 'GET /api/docs-search': [] });
-    await open();
-    await fill(field(), 'rail');
-    await new Promise((r) => { setTimeout(r, 250); });
-    await settle();
-    expect(alerts()).toEqual([expect.stringContaining('were not searched')]);
-    expect(titles()).toContain('Fix the rail');
-  });
-
-  it('starts with the text another screen hands it', async () => {
-    await show(CommandPalette, { pinia });
-    useUiStore().openPaletteWith('alpha');
-    await settle();
-    expect(field().value).toBe('alpha');
-    expect(titles()).toEqual(['Alpha']);
+  it.each([['MacIntel', 'Actions ⌥↩'], ['Win32', 'Actions AltEnter']])('are named in the foot as on the keyboard of %s', async (platform, actions) => {
+    const system = vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
+    await openSearch();
+    system.mockRestore();
+    expect(footer()).toEqual(['Close Esc', 'Change type ←→', actions]);
   });
 });

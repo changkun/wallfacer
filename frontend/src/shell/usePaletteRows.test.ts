@@ -1,0 +1,221 @@
+import { describe, expect, it } from 'vitest';
+import type { Task } from '../api/types';
+import { useSpecStore } from '../stores/specs';
+import { useUiStore } from '../stores/ui';
+import { useWorkspacesStore } from '../stores/workspaces';
+import { Refusal, alerts, fill, key, press, settle } from '../../tests/page';
+import { TASKS, chat, field, file, groups, look, menu, openSearch, rowOf, says, selected, task } from '../../tests/search';
+
+const state = (title: string) => rowOf(title).querySelector('[data-state]')?.getAttribute('data-state');
+const nothing = () => document.querySelector('[role="dialog"] [role="status"]')?.textContent;
+const choose = (name: string) => press(name, document.querySelector('[role="radiogroup"]')!);
+
+describe('the search before anything is typed', () => {
+  it('shows what needs the person, what goes on, what was changed last, and where work begins', async () => {
+    await openSearch({
+      tasks: [...TASKS, task('cccccccc', 'Sum the hours', 'failed', 6), task('dddddddd', 'Sign out', 'in_progress', 1)],
+      chats: [chat('one', 'Names of the parts', 3), chat('two', 'Columns', 2), chat('old', 'Put away', 8, { archived: true })],
+      busy: 'two',
+    });
+    expect(groups()).toEqual({
+      'Needs attention': ['Sum the hours', 'Fix the rail'],
+      Active: ['Columns', 'Sign out'],
+      Recent: ['Ship the sheet', 'Names of the parts'],
+      Actions: ['New task', 'New chat', 'Open a folder…'],
+    });
+  });
+
+  it('says the state of a thing in words beside its mark', async () => {
+    await openSearch({ tasks: [...TASKS, task('cccccccc', 'Sum the hours', 'failed', 6), task('dddddddd', 'Sign out', 'in_progress', 1)], busy: 'one' });
+    expect([state('Fix the rail'), says('Fix the rail')]).toEqual(['attention', expect.stringMatching(/^Fix the rail · Waiting · \S/)]);
+    expect([state('Sum the hours'), says('Sum the hours')]).toEqual(['failed', expect.stringContaining('· Failed ·')]);
+    expect([state('Sign out'), says('Sign out')]).toEqual(['running', expect.stringContaining('· In progress ·')]);
+    expect([state('Names of the parts'), says('Names of the parts')]).toEqual(['running', 'Names of the parts · Answering']);
+    expect(state('Ship the sheet')).toBeUndefined();
+  });
+
+  it('shows no group without rows, and nothing that needs a workspace while none is open', async () => {
+    await openSearch({ tasks: [], chats: [], workspace: '' });
+    expect(groups()).toEqual({ Actions: ['Open a folder…'] });
+    await fill(field(), 'settings');
+    expect(groups().Actions).toEqual(['Settings']);
+  });
+
+  it('says how many there are when it shows only the first', async () => {
+    await openSearch({ tasks: Array.from({ length: 9 }, (_, i) => task(`waiting${i}`, `Task ${i}`, 'waiting', i + 1)) });
+    expect(groups()['Needs attention · 6 of 9']).toEqual(['Task 8', 'Task 7', 'Task 6', 'Task 5', 'Task 4', 'Task 3']);
+  });
+
+  it('asks for the chats each time it opens', async () => {
+    const { server } = await openSearch();
+    await key(field(), 'Escape');
+    server.state.chats = [chat('new', 'Made elsewhere', 9)];
+    useUiStore().showPalette = true;
+    await settle();
+    expect(groups().Recent).toContain('Made elsewhere');
+  });
+});
+
+describe('a type without a text', () => {
+  it('shows its things, the newest first', async () => {
+    await openSearch({
+      chats: [chat('one', 'Older', 3), chat('two', 'Newer', 4)],
+      answers: { 'GET /api/artifacts': { artifacts: [file('new.html', 5), file('style.css', 4), file('old.html', 1)] } },
+    });
+    const shown: Record<string, string[]> = {};
+    for (const name of ['Tasks', 'Chats', 'Specs', 'Artifacts', 'Routines']) {
+      await choose(name);
+      expect(Object.keys(groups())).toEqual([name]);
+      Object.assign(shown, groups());
+    }
+    expect(shown).toEqual({
+      Tasks: ['Fix the rail', 'Ship the sheet'], Chats: ['Newer', 'Older'], Specs: ['Alpha'], Artifacts: ['new.html', 'old.html'], Routines: ['Nightly audit'],
+    });
+    await choose('Docs');
+    expect(groups().Docs).toContain('Mission Control');
+  });
+
+  it('says in one sentence that there are none', async () => {
+    await openSearch({ tasks: [], chats: [], answers: { 'GET /api/artifacts': { artifacts: null }, 'GET /api/specs/tree': { groups: [] } } });
+    const said: unknown[] = [];
+    for (const name of ['Tasks', 'Chats', 'Specs', 'Artifacts', 'Routines']) { await choose(name); said.push(nothing()); }
+    expect(said).toEqual(['There are no tasks on the board.', 'No chats yet.', 'No specs yet.', 'No artifacts yet.', 'No routines yet.']);
+  });
+
+  it('says why its things could not be loaded, and not that there are none', async () => {
+    await openSearch({ answers: { 'GET /api/artifacts': new Refusal(500, 'The disk is gone.') } });
+    expect(alerts()).toEqual([]);
+    await choose('Artifacts');
+    expect(alerts()).toEqual(['The artifacts could not be loaded. The disk is gone.']);
+    expect(nothing()).toBeUndefined();
+  });
+
+  it('says that its things are on their way', async () => {
+    await openSearch({ answers: { 'GET /api/artifacts': new Promise(() => {}) } });
+    await choose('Artifacts');
+    expect(nothing()).toBe('Loading…');
+  });
+});
+
+describe('the search for a text', () => {
+  it('shows what it finds by its type, or only the type that is chosen', async () => {
+    await openSearch({
+      tasks: [task('aaaaaaaa', 'Alpha task', 'done', 4), task('eeeeeeee', 'Alpha routine', 'backlog', 9, { kind: 'routine', routine_interval_seconds: 86400 })],
+      chats: [chat('one', 'Alpha chat', 3)],
+      answers: { 'GET /api/artifacts': { artifacts: [file('alpha.css', 2)] }, 'GET /api/docs-search': [{ slug: 'guide/board', title: 'Board', snippet: 'the alpha of it' }] },
+    });
+    useWorkspacesStore().workspaces = [{ id: 'two', name: 'Alpha space', folders: ['/srv/alpha'] }] as never;
+    await look('alpha');
+    expect(Object.entries(groups())).toEqual([
+      ['Tasks', ['Alpha task']], ['Chats', ['Alpha chat']], ['Specs', ['Alpha']], ['Artifacts', ['alpha.css']],
+      ['Routines', ['Alpha routine']], ['Docs', ['Board']], ['Actions', ['Open the workspace Alpha space']],
+    ]);
+    await choose('Chats');
+    expect(groups()).toEqual({ Chats: ['Alpha chat'] });
+  });
+
+  it.each([
+    ['nightly', 'Nightly audit', '/board?task=eeeeeeee'], ['names of', 'Names of the parts', '/chat'], ['alpha', 'Alpha', '/plan?spec=specs/a.md'],
+    ['style.css', 'style.css', '/artifacts?file=style.css'], ['mission control', 'Mission Control', '/docs/guide/mission-control'],
+  ])('for “%s” opens %s where it lives', async (text, title, address) => {
+    const { router } = await openSearch();
+    await fill(field(), text);
+    rowOf(title).click();
+    await settle();
+    expect(router.currentRoute.value.fullPath).toBe(address);
+  });
+
+  it('finds pages and commands, and shows the keys that do the same', async () => {
+    const { router } = await openSearch();
+    await fill(field(), 'analytics');
+    expect(groups().Actions).toEqual(['Analytics']);
+    await fill(field(), 'keyboard shortcuts');
+    expect(rowOf('Keyboard shortcuts').querySelector('kbd')?.textContent).toBe('?');
+    await fill(field(), 'new chat');
+    await key(field(), 'Enter');
+    expect(router.currentRoute.value.path).toBe('/chat');
+  });
+
+  it('goes on to choosing a folder, also for the words "new workspace"', async () => {
+    await openSearch();
+    await fill(field(), 'new workspace');
+    expect(selected()).toBe('Open a folder…');
+    await key(field(), 'Enter');
+    expect(useUiStore().showWorkspaces).toBe(true);
+    expect(useUiStore().folderWanted).toBe(true);
+  });
+
+  it('names the folder of a spec when two folders have one at the same path', async () => {
+    const spec = (title: string) => ({ path: 'specs/a.md', spec: { title, status: 'drafted' }, children: [] });
+    const { router } = await openSearch({ answers: { 'GET /api/specs/tree': { groups: [
+      { workspace: '/srv/app', label: 'app', nodes: [spec('Alpha')] }, { workspace: '/srv/web', label: 'web', nodes: [spec('Alpine')] },
+    ] } } });
+    await fill(field(), 'alpine');
+    await key(field(), 'Enter');
+    expect(router.currentRoute.value.query).toEqual({ spec: 'specs/a.md', folder: '/srv/web' });
+  });
+
+  it('shows the place in the text where it was found, and marks it', async () => {
+    await openSearch({ tasks: [task('aaaaaaaa', 'Ship', 'backlog', 4, { prompt: `${'word '.repeat(30)}a\nneedle here` })] });
+    await fill(field(), 'needle');
+    expect(says('Ship')).toMatch(/…word (word )+a needle here$/);
+    expect(rowOf('Ship').querySelector('mark')?.textContent).toBe('needle');
+    await fill(field(), 'ship');
+    expect(says('Ship')).not.toContain('word');
+  });
+
+  it('adds archived tasks and the text of the docs from the server', async () => {
+    await openSearch({ answers: {
+      'GET /api/tasks/search': [
+        task('bbbbbbbb', 'Fix the rail', 'waiting', 5),
+        { ...task('cccccccc', 'Sweep', 'done', 3, { archived: true }), matched_field: 'oversight', snippet: 'the rail &lt;b&gt; &amp; more' },
+        { ...task('ffffffff', 'Rail check', 'backlog', 2, { kind: 'routine', routine_interval_seconds: 3600 }), matched_field: 'title', snippet: 'Rail check' },
+      ] as Task[],
+      'GET /api/docs-search': [{ slug: 'guide/usage', title: 'Usage Guide', snippet: 'about the rail' }],
+    } });
+    await look('rail');
+    expect(groups()).toMatchObject({ Tasks: ['Fix the rail', 'Sweep'], Routines: ['Rail check'], Docs: ['Usage Guide'] });
+    expect(says('Sweep')).toMatch(/^Sweep · Archived · .*the rail <b> & more$/);
+    expect(rowOf('Sweep').querySelector('mark')?.textContent).toBe('rail');
+    expect(rowOf('Usage Guide').querySelector('.palette-snippet')?.textContent).toBe('about the rail');
+    expect(says('Rail check')).toBe('Rail check · Every hour · Paused');
+  });
+
+  it('shows the tags of a task found by them as the board does', async () => {
+    await openSearch({ answers: { 'GET /api/tasks/search': [
+      { ...task('cccccccc', 'Audit', 'waiting', 3, { tags: ['spawned-by:88888888', 'impact:4'] }), matched_field: 'tags', snippet: 'spawned-by:88888888' },
+    ] } });
+    await look('by');
+    expect(says('Audit')).toContain('impact 4, from a routine');
+  });
+
+  it('says what was not searched when the server does not answer', async () => {
+    await openSearch({ answers: { 'GET /api/tasks/search': new Refusal(500, 'broken') } });
+    await look('rail');
+    expect(alerts()).toEqual(['The server did not answer: archived tasks were not searched.']);
+    expect(groups().Tasks).toEqual(['Fix the rail']);
+    await choose('Chats');
+    expect(alerts()).toEqual([]);
+  });
+
+  it('says that nothing was found only when the server has answered', async () => {
+    await openSearch();
+    await fill(field(), 'zebra');
+    expect(nothing()).toBe('Searching…');
+    await look('zebras');
+    expect(nothing()).toBe('Nothing was found for “zebras”.');
+  });
+
+  it('tells an archived spec from the others', async () => {
+    await openSearch();
+    useSpecStore().applyTree({ groups: [{ workspace: '/srv/app', label: 'app', nodes: [{ path: 'specs/old.md', spec: { title: 'Old plan', status: 'archived' } }] }] } as never);
+    await fill(field(), 'old plan');
+    expect(says('Old plan')).toBe('Old plan · Archived · specs/old.md');
+  });
+});
+
+it('the search offers for a task what its state allows', async () => {
+  await openSearch({ tasks: [task('aaaaaaaa', 'Ship the sheet', 'backlog', 4)] });
+  await press('More for “Ship the sheet”');
+  expect(menu()).toEqual(['Start', 'Plan']);
+});

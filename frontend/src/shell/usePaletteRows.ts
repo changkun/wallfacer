@@ -1,158 +1,143 @@
-// The rows of the search, from everything a person may look for: tasks,
-// commands and pages, workspaces, specs and docs.
-import { computed, ref, watch, type Ref } from 'vue';
+// The rows of the search in their groups: what needs the person while nothing
+// is typed, and what answers the text by its type afterwards.
+import { computed, type Ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { api } from '../api/client';
-import type { TaskSearchResult } from '../api/types.gen';
-import type { Task } from '../api/types';
 import { useAction } from '../ui/action';
 import type { IconName } from '../ui/icons';
-import { hint, type ShortcutId } from '../ui/shortcuts';
-import { ago, instant } from '../lib/format';
-import { TASK_STATUS } from '../lib/labels';
-import { orderTags } from '../board/tagBadge';
-import { BOARD, taskLink } from '../lib/links';
-import { useSpecStore } from '../stores/specs';
+import { keysOf, type ShortcutId } from '../ui/shortcuts';
+import { instant } from '../lib/format';
+import { BOARD } from '../lib/links';
 import { useChatWindowStore } from '../chat/chatWindow';
-import { specStatusPill } from '../plan/specStatus';
-import { useSpecLink } from '../plan/useSpecLink';
-import { docIndex } from '../docs/docIndex';
-import { STEPS, TASK_ACTIONS, actionsFor, useTaskActions } from '../task/actions';
-import { taskName } from '../task/dependencies';
+import { NEW } from '../chat/talks';
 import { useDockStore } from '../terminal/dock';
-import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { PAGES } from './nav';
-import { find } from './palette';
+import { find, type PaletteRow, type PaletteSource } from './palette';
+import { useArtifactSource, useChatSource, useDocSource, useSpecSource } from './paletteSources';
+import { stateOf, usePaletteTasks } from './paletteTasks';
+import { useServerSearch } from './useServerSearch';
 
-export interface PaletteRow {
-  id: string;
+export interface PaletteGroup {
   title: string;
-  icon?: IconName;
-  pill?: { label: string; class: string };
-  meta?: string;
-  /** Text around what was found; the server has escaped it and marked the match. */
-  snippetHtml?: string;
-  snippet?: string;
-  run: () => unknown;
-  /** Other words that find it. */
-  also?: string[];
-  /** What else can be done with it. */
-  more?: { id: string; label: string; title?: string; run: () => unknown }[];
+  rows: PaletteRow[];
+  /** How many there are, when the group does not show all of them. */
+  of?: number;
 }
-export interface PaletteGroup { title: string; rows: PaletteRow[] }
 
-type FoundTask = Task & Partial<Pick<TaskSearchResult, 'snippet' | 'matched_field'>>;
-interface FoundDoc { slug: string; title: string; snippet?: string }
+export const PALETTE_TYPES = [
+  { id: 'all', label: 'All' }, { id: 'tasks', label: 'Tasks' }, { id: 'chats', label: 'Chats' }, { id: 'specs', label: 'Specs' },
+  { id: 'artifacts', label: 'Artifacts' }, { id: 'routines', label: 'Routines' }, { id: 'docs', label: 'Docs' },
+] as const;
+export type PaletteType = typeof PALETTE_TYPES[number]['id'];
 
-const WAIT_MS = 200;
+const OF_ONE_TYPE = 50;
+const OF_EACH = 8;
+const WAITING = 6;
+const RECENT = 5;
 
-export function usePaletteRows(query: Ref<string>, open: () => boolean) {
+const group = (title: string, rows: PaletteRow[], total = rows.length): PaletteGroup => ({ title, rows, of: total > rows.length ? total : undefined });
+
+/** For as long as the search is open; a new one asks the server again. */
+export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   const router = useRouter();
-  const tasks = useTaskStore();
-  const specStore = useSpecStore();
-  const specLink = useSpecLink();
   const workspaces = useWorkspacesStore();
   const ui = useUiStore();
-  const chat = useChatWindowStore();
+  const chatWindow = useChatWindowStore();
   const dock = useDockStore();
-  const taskActions = useTaskActions();
   const opening = useAction((id: string) => workspaces.activate(id), { failed: 'The workspace was not opened.' });
 
-  // The server also finds archived tasks and text inside the docs.
-  const foundTasks = ref<FoundTask[]>([]);
-  const foundDocs = ref<FoundDoc[]>([]);
-  const failed = ref(false);
-  watch([query, open], ([text, isOpen], _, onCleanup) => {
-    foundTasks.value = [];
-    foundDocs.value = [];
-    failed.value = false;
-    if (!isOpen || [...text.trim()].length < 2) return;
-    const asking = new AbortController();
-    const timer = setTimeout(async () => {
-      const q = new URLSearchParams({ q: text.trim() });
-      const [inTasks, inDocs] = await Promise.allSettled([
-        api<FoundTask[] | null>('GET', `/api/tasks/search?${q}`, undefined, asking.signal),
-        api<FoundDoc[] | null>('GET', `/api/docs-search?${q}`, undefined, asking.signal),
-      ]);
-      if (asking.signal.aborted) return;
-      if (inTasks.status === 'fulfilled') foundTasks.value = inTasks.value ?? [];
-      if (inDocs.status === 'fulfilled') foundDocs.value = inDocs.value ?? [];
-      failed.value = inTasks.status === 'rejected' || inDocs.status === 'rejected';
-    }, WAIT_MS);
-    onCleanup(() => { clearTimeout(timer); asking.abort(); });
-  });
+  const now = Date.now();
+  const query = computed(() => text.value.trim());
+  const server = useServerSearch(query);
+  const { taskSource, routineSource, tasks, row: taskRow, changed } = usePaletteTasks(server.tasks.found, now);
+  const chats = useChatSource(now);
+  const docSource = useDocSource(server.docs.found);
+  const sources: PaletteSource[] = [taskSource, chats.source, useSpecSource(), useArtifactSource(now), routineSource, docSource];
 
-  function taskRow(task: FoundTask): PaletteRow {
-    const { label, tone } = task.kind === 'routine' ? { label: 'Routine', tone: 'neutral' } : TASK_STATUS[task.status];
-    // Tags are stored in a form that is not for reading.
-    const byTag = task.matched_field === 'tags';
-    const tabs = task.status === 'backlog' ? [] : [{ id: 'changes', label: 'Changes' }, { id: 'timeline', label: 'Timeline' }];
-    return {
-      id: `task-${task.id}`,
-      title: taskName(task),
-      pill: { label: task.archived ? 'Archived' : label, class: `pill-${tone}` },
-      meta: `${task.id.slice(0, 8)} · ${ago(task.updated_at || task.created_at, Date.now())}`,
-      snippetHtml: byTag ? undefined : task.snippet,
-      snippet: byTag ? orderTags(task.tags ?? []).map((t) => t.label).join(', ') : task.title ? task.prompt?.slice(0, 180) : undefined,
-      run: () => router.push(taskLink(task.id)),
-      more: [
-        ...actionsFor(task).filter((id) => STEPS.has(id) || id === 'sync').map((id) => ({
-          id, label: TASK_ACTIONS[id].label, title: TASK_ACTIONS[id].title, run: () => taskActions.run(task, id),
-        })),
-        ...tabs.map((t) => ({ id: t.id, label: t.label, title: `Open the task at ${t.label}`, run: () => router.push(taskLink(task.id, t.id)) })),
-      ],
-    };
+  // --- Commands, pages and workspaces ---------------------------------------------
+
+  const command = (id: string, title: string, icon: IconName, run: () => unknown, key?: ShortcutId): PaletteRow =>
+    ({ id: `command-${id}`, title, icon, run, keys: key && keysOf(key) });
+  /** Where most work begins; they are offered before anything is typed. */
+  const beginnings = computed<PaletteRow[]>(() => [
+    ...(workspaces.activeId ? [
+      command('new-task', 'New task', 'add', () => { ui.newTask = true; return router.push(BOARD); }, 'newTask'),
+      command('new-chat', 'New chat', 'chat', () => chats.open(NEW)),
+    ] : []),
+    { ...command('open-folder', 'Open a folder…', 'folder', () => ui.openFolder()), also: ['New workspace'] },
+  ]);
+  const commands = computed<PaletteRow[]>(() => [
+    ...beginnings.value,
+    ...PAGES.map((p) => command(`page-${p.id}`, p.label, p.icon, () => router.push(p.to))),
+    command('terminal', dock.terminalOpen ? 'Close the terminal' : 'Open the terminal', 'terminal', () => dock.toggleTerminal(), 'terminal'),
+    ...(chatWindow.pageHasChat ? [] : [command('chat', chatWindow.open ? 'Close the chat window' : 'Open the chat window', 'chat', () => chatWindow.toggle(), 'chat')]),
+    ...workspaces.workspaces.filter((w) => !workspaces.isActive(w.id) && w.folders.length)
+      .map((w) => command(`workspace-${w.id}`, `Open the workspace ${workspaces.nameOf(w.id)}`, 'folder', () => opening.run(w.id))),
+    ...(workspaces.activeId ? [command('workspace-settings', 'Settings of this workspace', 'settings', () => { ui.editWorkspaceId = workspaces.activeId; })] : []),
+    command('system-prompts', 'System prompts', 'edit', () => { ui.showSystemPrompts = true; }),
+    command('shortcuts', 'Keyboard shortcuts', 'keyboard', () => { ui.showShortcuts = true; }, 'help'),
+  ]);
+
+  // --- Groups -----------------------------------------------------------------------
+
+  /** What needs the person, what goes on, and what was changed last. */
+  function overview(): PaletteGroup[] {
+    const things = [
+      ...tasks.value.map((t) => ({ at: instant(changed(t)), state: stateOf(t), row: () => taskRow(t) })),
+      ...chats.chats.value.map((c) => ({ at: instant(c.updated), state: chats.row(c).state, row: () => chats.row(c) })),
+    ].sort((a, b) => (b.at || 0) - (a.at || 0));
+    const waiting = things.filter((t) => t.state === 'attention' || t.state === 'failed');
+    const first = (all: typeof things, limit: number) => all.slice(0, limit).map((t) => t.row());
+    return [
+      group('Needs attention', first(waiting, WAITING), waiting.length),
+      group('Active', things.filter((t) => t.state === 'running').map((t) => t.row())),
+      group('Recent', first(things.filter((t) => !t.state), RECENT)),
+      group('Actions', beginnings.value),
+    ];
   }
 
-  const recent = computed(() =>
-    [...tasks.tasks].sort((a, b) => instant(b.updated_at || b.created_at) - instant(a.updated_at || a.created_at)));
+  function groupOf(source: PaletteSource, limit: number): PaletteGroup {
+    const rows = source.rows(query.value, limit);
+    return group(source.label, rows, query.value ? undefined : source.total());
+  }
 
-  const commands = computed<PaletteRow[]>(() => {
-    const command = (id: string, title: string, icon: IconName, run: () => unknown, key?: ShortcutId): PaletteRow =>
-      ({ id: `command-${id}`, title, icon, run, meta: key && hint(key) });
+  const groups = computed<PaletteGroup[]>(() => {
+    const everything = type.value === 'all';
+    const all = !everything ? sources.filter((s) => s.id === type.value).map((s) => groupOf(s, OF_ONE_TYPE))
+      : !query.value ? overview()
+        : [...sources.map((s) => groupOf(s, OF_EACH)), group('Actions', find(commands.value, query.value, OF_EACH, (c) => ({ name: c.title, text: c.also })))];
+    return all.filter((g) => g.rows.length > 0);
+  });
+
+  // --- What is not there --------------------------------------------------------------
+
+  /** The sources that the groups are made of now. */
+  const asked = computed(() => {
+    if (type.value !== 'all') return sources.filter((s) => s.id === type.value);
+    return query.value ? sources : [taskSource, chats.source];
+  });
+  const answers = computed(() => [
+    { ...server.tasks, what: 'archived tasks', of: [taskSource, routineSource] },
+    { ...server.docs, what: 'the text of the docs', of: [docSource] },
+  ].filter((a) => a.of.some((s) => asked.value.includes(s))));
+
+  const problems = computed(() => {
+    const unsearched = answers.value.filter((a) => a.state.value === 'failed').map((a) => a.what);
     return [
-      ...(workspaces.activeId ? [command('new-task', 'New task', 'add', () => { ui.newTask = true; return router.push(BOARD); }, 'newTask')] : []),
-      ...PAGES.map((p) => command(`page-${p.id}`, p.label, p.icon, () => router.push(p.to))),
-      command('terminal', dock.terminalOpen ? 'Close the terminal' : 'Open the terminal', 'terminal', () => dock.toggleTerminal(), 'terminal'),
-      ...(chat.pageHasChat ? [] : [command('chat', chat.open ? 'Close the chat window' : 'Open the chat window', 'chat', () => chat.toggle(), 'chat')]),
-      ...workspaces.workspaces.filter((w) => !workspaces.isActive(w.id) && w.folders.length)
-        .map((w) => command(`workspace-${w.id}`, `Open the workspace ${workspaces.nameOf(w.id)}`, 'folder', () => opening.run(w.id))),
-      { ...command('open-folder', 'Open a folder…', 'folder', () => ui.openFolder()), also: ['New workspace'] },
-      ...(workspaces.activeId ? [command('workspace-settings', 'Settings of this workspace', 'settings', () => { ui.editWorkspaceId = workspaces.activeId; })] : []),
-      command('system-prompts', 'System prompts', 'edit', () => { ui.showSystemPrompts = true; }),
-      command('shortcuts', 'Keyboard shortcuts', 'keyboard', () => { ui.showShortcuts = true; }, 'help'),
+      ...asked.value.filter((s) => s.error()).map((s) => `The ${s.label.toLowerCase()} could not be loaded. ${s.error()}`),
+      ...(unsearched.length ? [`The server did not answer: ${unsearched.join(' and ')} were not searched.`] : []),
     ];
   });
 
-  const groups = computed<PaletteGroup[]>(() => {
-    const q = query.value;
-    const typed = q.trim() !== '';
-    const here = find(recent.value, q, typed ? 8 : 5, (t) => ({ name: taskName(t), text: [t.prompt ?? '', t.id.slice(0, 8)] }));
-    const shown = new Set(here.map((t) => t.id));
-    const specs = typed ? find(specStore.tree.filter((n) => n.spec), q, 6, (n) => ({ name: n.spec.title || n.path, text: [n.path] })) : [];
-    const docs = foundDocs.value.length ? foundDocs.value.slice(0, 6) : typed ? find(docIndex, q, 6, (d) => ({ name: d.title })) : [];
-    return [
-      { title: 'Tasks', rows: here.map(taskRow) },
-      { title: 'More tasks', rows: foundTasks.value.filter((t) => !shown.has(t.id)).slice(0, 8).map(taskRow) },
-      { title: 'Commands', rows: find(commands.value, q, typed ? 8 : 99, (c) => ({ name: c.title, text: c.also })) },
-      {
-        title: 'Specs',
-        rows: specs.map((n): PaletteRow => ({
-          id: `spec-${n.workspace}-${n.path}`, title: n.spec.title || n.path, meta: n.path, run: () => router.push(specLink(n.path, n.workspace)),
-          pill: n.spec.status ? { label: n.spec.status, class: specStatusPill(n.spec.status) } : undefined,
-        })),
-      },
-      {
-        title: 'Docs',
-        rows: docs.map((d): PaletteRow => ({
-          id: `doc-${d.slug}`, title: d.title, icon: 'docs', run: () => router.push(`/docs/${d.slug}`),
-          snippet: 'snippet' in d ? d.snippet as string : undefined,
-        })),
-      },
-    ].filter((g) => g.rows.length > 0);
+  /** What stands in the place of the rows when there are none. */
+  const nothing = computed(() => {
+    if (groups.value.length) return '';
+    if (asked.value.some((s) => s.loading())) return 'Loading…';
+    if (answers.value.some((a) => a.state.value === 'asking')) return 'Searching…';
+    if (problems.value.length) return '';
+    return query.value ? `Nothing was found for “${query.value}”.` : asked.value[0].none;
   });
 
-  return { groups, failed };
+  return { query, groups, problems, nothing };
 }

@@ -88,7 +88,7 @@ useShortcuts({
     </div>
 
     <ChatWindow v-if="chatStarted" v-show="chatShown" />
-    <CommandPalette />
+    <CommandPalette v-if="ui.showPalette" />
     <WorkspaceDialog />
     <SystemPromptsManager v-model="ui.showSystemPrompts" />
     <ShortcutsDialog />
