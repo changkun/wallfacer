@@ -659,6 +659,10 @@ you could do before you can still do.
   for the other now, because all working copies of a repository share one git
   stash.
 
+- Changes that a task makes to `AGENTS.md` or `CLAUDE.md` are in its diff, and
+  in what the test and the review are shown. They were left out, and were
+  committed unseen.
+
 ## v0.6.1 - 2026-09-26
 
 ### Fixed
