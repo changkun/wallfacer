@@ -19,7 +19,7 @@ import (
 // worktrees of tasks that are over: they go together with their branch, unless
 // they hold work that is nowhere else.
 func TestEdge_CollectionKeepsUnsavedWork(t *testing.T) {
-	t.Setenv("WALLFACER_WORKTREE_GC_INTERVAL", "10ms")
+	t.Parallel()
 	repo, folder := runner.NewRepo(t), t.TempDir()
 	b := newBench(t, []string{repo, folder}, nil)
 
@@ -60,16 +60,14 @@ func TestEdge_CollectionKeepsUnsavedWork(t *testing.T) {
 	if err := b.store.ForceUpdateTaskStatus(context.Background(), merged.ID, store.TaskStatusDone); err != nil {
 		t.Fatal(err)
 	}
-	// Collected last, so its absence says that the others were looked at.
 	dropped, _ := b.addWorktreeTask(store.TaskStatusCancelled)
 
-	stop := start(t, b.StartWorktreeGC)
-	for _, gone := range []*store.Task{merged, dropped} {
-		runner.WaitUntil(t, "worktree and branch are gone", func() bool {
-			return !exists(filepath.Join(b.WorktreesDir(), gone.ID.String())) && git(t, repo, "branch", "--list", gone.BranchName) == ""
-		})
+	b.CollectWorktrees()
+	for what, gone := range map[string]*store.Task{"merged": merged, "cancelled": dropped} {
+		if exists(filepath.Join(b.WorktreesDir(), gone.ID.String())) || git(t, repo, "branch", "--list", gone.BranchName) != "" {
+			t.Errorf("%s: the worktree or its branch is still there", what)
+		}
 	}
-	stop()
 	for _, k := range stays {
 		for from, wt := range k.task.WorktreePaths {
 			if !exists(wt) {

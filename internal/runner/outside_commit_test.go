@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/runner"
@@ -60,6 +61,56 @@ func TestEdge_CommitMergesTheWork(t *testing.T) {
 	}
 	if exists(wt) || git(t, repo, "branch", "--list", task.BranchName) != "" {
 		t.Error("the worktree or its branch is still there")
+	}
+}
+
+// TestEdge_TwoTasksOnOneRepository checks two tasks that are committed at the
+// same time. Neither sees the other's files before, and both end up on main in
+// one line, the second on top of the first.
+func TestEdge_TwoTasksOnOneRepository(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := newBench(t, []string{repo}, []rule{{Match: commitPrompt, Replies: []reply{says("add work"), says("add work")}}})
+	first, wt1 := b.addWorktreeTask(store.TaskStatusCommitting)
+	second, wt2 := b.addWorktreeTask(store.TaskStatusCommitting)
+	writeFile(t, filepath.Join(wt1, "README.md"), "changed\n")
+	writeFile(t, filepath.Join(wt2, "work.txt"), "new")
+	if first.BranchName == second.BranchName || exists(filepath.Join(wt1, "work.txt")) || exists(filepath.Join(repo, "work.txt")) || readFile(filepath.Join(wt2, "README.md")) != "start\n" {
+		t.Error("the worktrees are not apart")
+	}
+	var wg sync.WaitGroup
+	for _, task := range []*store.Task{first, second} {
+		wg.Go(func() {
+			if err := b.Commit(task.ID, ""); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if readme, work := readFile(filepath.Join(repo, "README.md")), readFile(filepath.Join(repo, "work.txt")); readme != "changed\n" || work != "new" {
+		t.Errorf("README.md = %q, work.txt = %q, want the work of both", readme, work)
+	}
+	if all, merges := git(t, repo, "rev-list", "--count", "main"), git(t, repo, "rev-list", "--merges", "--count", "main"); all != "3" || merges != "0" {
+		t.Errorf("main has %s commits and %s merges, want 3 and none", all, merges)
+	}
+}
+
+// TestEdge_CommitWithoutChanges checks a task that changed nothing: main stays,
+// and the commit the work was compared with is stored.
+func TestEdge_CommitWithoutChanges(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := newBench(t, []string{repo}, nil)
+	task, _ := b.addWorktreeTask(store.TaskStatusCommitting)
+	before := git(t, repo, "rev-parse", "main")
+	if err := b.Commit(task.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := git(t, repo, "rev-parse", "main"); got != before {
+		t.Errorf("main moved from %s to %s", before, got)
+	}
+	if got := b.task(task).BaseCommitHashes[repo]; got != before {
+		t.Errorf("stored base = %q, want %s", got, before)
 	}
 }
 
@@ -451,8 +502,8 @@ func TestEdge_CommitOfSeveralRepositoriesIsAllOrNothing(t *testing.T) {
 			good, bad := runner.NewRepo(t), runner.NewRepo(t)
 			b := newBench(t, []string{good, bad}, []rule{{Match: commitPrompt, Replies: []reply{says("add work"), says("add work")}}})
 			task, _ := b.addWorktreeTask(store.TaskStatusCommitting)
-			for _, wt := range task.WorktreePaths {
-				writeFile(t, filepath.Join(wt, "work.txt"), "edit")
+			for repo, wt := range task.WorktreePaths {
+				writeFile(t, filepath.Join(wt, "work.txt"), "edit of "+repo)
 			}
 			tc.breakIt(t, bad, task.WorktreePaths[bad])
 
@@ -484,8 +535,8 @@ func TestEdge_CommitOfSeveralRepositoriesIsAllOrNothing(t *testing.T) {
 			}
 			got := b.task(task)
 			for _, repo := range []string{good, bad} {
-				if readFile(filepath.Join(repo, "work.txt")) != "edit" {
-					t.Errorf("%s does not hold the work", repo)
+				if got := readFile(filepath.Join(repo, "work.txt")); got != "edit of "+repo {
+					t.Errorf("%s holds %q, want its own work", repo, got)
 				}
 				if head := git(t, repo, "rev-parse", "main"); got.CommitHashes[repo] != head || got.BaseCommitHashes[repo] == head {
 					t.Errorf("stored hashes of %s: %s on %s, main is at %s", repo, got.CommitHashes[repo], got.BaseCommitHashes[repo], head)

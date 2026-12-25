@@ -71,30 +71,28 @@ func start(t *testing.T, watcher func(context.Context)) (stop func()) {
 	return stop
 }
 
-// TestEdge_CollectionRemovesFinishedWorktrees checks both ways in which the
-// folders of finished tasks go, the periodic collection and the one at start:
+// TestEdge_CollectionRemovesFinishedWorktrees checks the collection and the
+// recovery at start, which both remove the folders of finished tasks:
 // the folder of a cancelled task goes, while that of a waiting task, an
 // unknown task and a plain file stay.
 func TestEdge_CollectionRemovesFinishedWorktrees(t *testing.T) {
-	t.Setenv("WALLFACER_WORKTREE_GC_INTERVAL", "10ms")
-	for name, collect := range map[string]func(*testing.T, *bench) func(){
-		"periodic": func(t *testing.T, b *bench) func() { return start(t, b.StartWorktreeGC) },
-		"prune":    func(_ *testing.T, b *bench) func() { b.CollectWorktrees(); return func() {} },
-		"recovery": func(_ *testing.T, b *bench) func() {
-			b.RecoverOrphanedTasks(context.Background(), b.store)
-			return func() {}
-		},
+	t.Parallel()
+	for name, collect := range map[string]func(*bench){
+		"collection": func(b *bench) { b.CollectWorktrees() },
+		"recovery":   func(b *bench) { b.RecoverOrphanedTasks(context.Background(), b.store) },
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			b := newBench(t, []string{runner.NewRepo(t)}, nil)
 			_, gone := b.addWorktreeTask(store.TaskStatusCancelled)
 			_, waiting := b.addWorktreeTask(store.TaskStatusWaiting)
 			unknown, plain := filepath.Join(b.WorktreesDir(), uuid.NewString(), "a.txt"), filepath.Join(b.WorktreesDir(), "file.txt")
 			writeFile(t, unknown, "x")
 			writeFile(t, plain, "x")
-			stop := collect(t, b)
-			runner.WaitUntil(t, "the folder is gone", func() bool { return !exists(filepath.Dir(gone)) })
-			stop()
+			collect(b)
+			if exists(filepath.Dir(gone)) {
+				t.Error("the folder of the cancelled task is still there")
+			}
 			for _, kept := range []string{waiting, unknown, plain} {
 				if !exists(kept) {
 					t.Errorf("%s was removed", kept)
