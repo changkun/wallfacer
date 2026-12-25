@@ -301,20 +301,16 @@ func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionI
 }
 
 // CompleteTask marks a waiting task as done and triggers the commit pipeline.
+// CompleteTask accepts the work of a waiting task. What is in its worktrees is
+// committed in the background, and a task without any is done at once.
 func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
 
-	// Hold promoteMu across the read-check-write so a concurrent tryAutoSubmit
-	// cannot transition the task between our status check and the status write.
-	// Without this, auto-submit can move waiting→committing and start the commit
-	// pipeline while CompleteTask's validation-bypassing ForceUpdateTaskStatus
-	// launches a SECOND pipeline, double-committing and tearing down the worktree
-	// under the other. Mirrors SubmitFeedback/ResumeTask/SyncTask. The background
-	// runCommitTransition goroutine does not take promoteMu, so holding it until
-	// this handler returns cannot deadlock.
+	// The automatic submit changes a waiting task under the same lock. Without
+	// it, both could start a commit of the same worktrees.
 	promoteMu.Lock()
 	defer promoteMu.Unlock()
 

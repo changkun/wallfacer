@@ -7,9 +7,10 @@
 // runtime, and nothing imports its engine subpackages, so the dependency stays
 // the curated embeddable surface. A boundary test enforces that.
 //
-// This is the M1 wiring slice (see specs/local/topos-runtime-integration.md). The
-// flow/agents -> region adapter, model and sandbox wiring, and trace mapping
-// land in later milestones; here the seam only constructs and runs a region.
+// [RunFlowWithModel] runs the agents of a flow and [RunAgent] a single one, both
+// in a folder of the host. graph.go turns a flow into the graph that topos runs,
+// model.go chooses the model, and adapter.go turns the result into what a task
+// keeps.
 package agentgraph
 
 import (
