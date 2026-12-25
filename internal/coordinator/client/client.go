@@ -91,6 +91,8 @@ type Config struct {
 	// decodes and dispatches it. Called from the read goroutine; it must not
 	// block.
 	OnInbound func([]byte)
+	// OnConnect, if set, is called when a connection takes frames. It must not block.
+	OnConnect func()
 
 	PingInterval time.Duration
 	BaseBackoff  time.Duration
@@ -113,6 +115,7 @@ type Connector struct {
 	mu      sync.Mutex
 	conn    *websocket.Conn
 	connCtx context.Context
+	login   string // that conn was made with
 	writeMu sync.Mutex
 	// manifestMu is held from building a manifest until it is sent, so an older
 	// one never follows a newer one.
@@ -246,7 +249,7 @@ func (c *Connector) connectOnce(ctx context.Context, access Access) bool {
 	connCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	if err := c.register(connCtx, conn); err != nil {
+	if err := c.register(connCtx, conn, access.Login); err != nil {
 		c.cfg.Logger.Debug("coordinator client: manifest send failed", "err", err)
 		return true
 	}
@@ -271,13 +274,16 @@ func (c *Connector) connectOnce(ctx context.Context, access Access) bool {
 
 // register sends the manifest, which must be the first frame on conn, and then
 // opens conn to Send and Announce.
-func (c *Connector) register(ctx context.Context, conn *websocket.Conn) error {
+func (c *Connector) register(ctx context.Context, conn *websocket.Conn, login string) error {
 	c.manifestMu.Lock()
 	defer c.manifestMu.Unlock()
 	if err := c.write(ctx, conn, c.cfg.Manifest()); err != nil {
 		return err
 	}
-	c.setConn(ctx, conn)
+	c.setConn(ctx, conn, login)
+	if c.cfg.OnConnect != nil {
+		c.cfg.OnConnect()
+	}
 	return nil
 }
 
@@ -296,15 +302,15 @@ func (c *Connector) Announce() {
 	}
 }
 
-func (c *Connector) setConn(ctx context.Context, conn *websocket.Conn) {
+func (c *Connector) setConn(ctx context.Context, conn *websocket.Conn, login string) {
 	c.mu.Lock()
-	c.conn, c.connCtx = conn, ctx
+	c.conn, c.connCtx, c.login = conn, ctx, login
 	c.mu.Unlock()
 }
 
 func (c *Connector) clearConn() {
 	c.mu.Lock()
-	c.conn, c.connCtx = nil, nil
+	c.conn, c.connCtx, c.login = nil, nil, ""
 	c.mu.Unlock()
 }
 
@@ -327,11 +333,18 @@ func (c *Connector) AuthRejected() bool {
 // Send writes a frame to the live coordinator connection. It is safe for
 // concurrent use (browser-facing handlers call it). Returns ErrNotConnected
 // when no connection is held; the caller treats that as transient.
-func (c *Connector) Send(v any) error {
+func (c *Connector) Send(v any) error { return c.send("", v) }
+
+// SendAs is Send for a frame that only the server of a login may see. Without a
+// connection of that login, there is none.
+func (c *Connector) SendAs(login string, v any) error { return c.send(login, v) }
+
+// send writes a frame to the connection of a login, or of any when it is empty.
+func (c *Connector) send(login string, v any) error {
 	c.mu.Lock()
-	conn, connCtx := c.conn, c.connCtx
+	conn, connCtx, of := c.conn, c.connCtx, c.login
 	c.mu.Unlock()
-	if conn == nil {
+	if conn == nil || login != "" && login != of {
 		return ErrNotConnected
 	}
 	return c.write(connCtx, conn, v)

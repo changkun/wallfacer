@@ -31,6 +31,9 @@ const (
 	livenessTimeout  = 60 * time.Second
 )
 
+// largestFrame is more than a workspace with MostSharedTasks needs.
+const largestFrame = 1 << 20
+
 // Coordinator is the accept side of the coordination plane: the part of
 // `wallfacer web` that terminates the outbound WebSocket each signed-in, opted-in local instance
 // dials. It validates the principal, registers the instance's manifest, and
@@ -74,6 +77,9 @@ type Peer struct {
 	// organization changes nothing any more, and hears of it for one ping
 	// interval at most. Without it the peer stays until the connection ends.
 	Still func(ctx context.Context) bool
+	// Show takes what the instance shows of its workspaces. Without it, that is
+	// ignored.
+	Show func(SharedWork)
 }
 
 func (p Peer) still(ctx context.Context) bool { return p.Still == nil || p.Still(ctx) }
@@ -90,6 +96,8 @@ func (c *Coordinator) Serve(w http.ResponseWriter, r *http.Request, p Peer) {
 	if err != nil {
 		return
 	}
+
+	conn.SetReadLimit(largestFrame)
 
 	connCtx, cancel := context.WithCancel(r.Context())
 	defer cancel()
@@ -130,7 +138,7 @@ func (c *Coordinator) serve(ctx context.Context, cancel context.CancelFunc, conn
 			_ = conn.Close(websocket.StatusPolicyViolation, "no longer allowed")
 			return
 		}
-		c.dispatch(ctx, p.Principal, m.InstanceID, data)
+		c.dispatch(ctx, p, m.InstanceID, data)
 	}
 }
 
@@ -168,7 +176,7 @@ func (c *Coordinator) readManifest(ctx context.Context, conn *websocket.Conn) (M
 // (reconnect or workspace-set change), but only for the same instance id this
 // socket opened with. Reserved capability frames and unknown types are ignored
 // without dropping the connection (forward-compatible with newer peers).
-func (c *Coordinator) dispatch(ctx context.Context, p Principal, instanceID string, data []byte) {
+func (c *Coordinator) dispatch(ctx context.Context, p Peer, instanceID string, data []byte) {
 	env, err := DecodeEnvelope(data)
 	if err != nil {
 		c.log.WarnContext(ctx, "coordinator: bad frame", "err", err)
@@ -194,10 +202,25 @@ func (c *Coordinator) dispatch(ctx context.Context, p Principal, instanceID stri
 			}
 		}
 	case FrameSpecComment:
-		c.dispatchComment(ctx, p, env.Raw)
+		c.dispatchComment(ctx, p.Principal, env.Raw)
+	case FrameWork:
+		c.dispatchWork(ctx, p, env.Raw)
 	default:
 		c.log.DebugContext(ctx, "coordinator: ignoring frame type", "type", env.Type)
 	}
+}
+
+// dispatchWork hands on what an instance shows of a workspace.
+func (c *Coordinator) dispatchWork(ctx context.Context, p Peer, raw []byte) {
+	if p.Show == nil {
+		return
+	}
+	var w SharedWork
+	if err := json.Unmarshal(raw, &w, jsonopt.Read); err != nil || w.Workspace == "" {
+		c.log.WarnContext(ctx, "coordinator: bad work frame", "err", err)
+		return
+	}
+	p.Show(w.Cleaned())
 }
 
 // dispatchComment decodes a spec-comment op and applies it through the comment

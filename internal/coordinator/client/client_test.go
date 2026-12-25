@@ -106,6 +106,32 @@ func TestConnectorAnnouncesTheWorkspacesOfNow(t *testing.T) {
 	})
 }
 
+// What is for the server of one login does not go to that of another.
+func TestConnectorSendsAsALogin(t *testing.T) {
+	url, _ := acceptHarness(t, "u_1", "org_1")
+	begun := make(chan bool, 1)
+	var c *Connector
+	c = NewConnector(Config{
+		Access:    signedInAt(url),
+		OptedIn:   func() bool { return true },
+		Manifest:  manifestFor("inst_client"),
+		OnConnect: func() { begun <- c.Connected() },
+	})
+	if err := c.SendAs("u_1", c.cfg.Manifest()); !errors.Is(err, ErrNotConnected) {
+		t.Errorf("without a connection: %v", err)
+	}
+	go c.Run(t.Context())
+	if !<-begun {
+		t.Error("a connection that has begun takes no frames")
+	}
+	if err := c.SendAs("u_1", c.cfg.Manifest()); err != nil {
+		t.Errorf("to its own server: %v", err)
+	}
+	if err := c.SendAs("u_2", c.cfg.Manifest()); !errors.Is(err, ErrNotConnected) {
+		t.Errorf("to that of another login: %v", err)
+	}
+}
+
 func TestConnectorWaitsForTheOptIn(t *testing.T) {
 	url, reg := acceptHarness(t, "u_1", "org_1")
 	var optedIn atomic.Bool

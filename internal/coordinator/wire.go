@@ -33,6 +33,7 @@ func Address(server string) string { return "ws" + strings.TrimPrefix(server, "h
 const (
 	FrameManifest    = "manifest"
 	FrameSpecComment = "spec-comment" // bidirectional comment event
+	FrameWork        = "work"         // what an instance shows of a workspace, see SharedWork
 )
 
 // Envelope is the minimal shape decoded first to dispatch on Type. The

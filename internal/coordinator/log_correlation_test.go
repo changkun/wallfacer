@@ -43,7 +43,7 @@ func TestDispatchLogsCarryRequestSpanContext(t *testing.T) {
 	ctx := trace.ContextWithSpanContext(context.Background(), sc)
 
 	// A malformed frame logs a warning on the request path.
-	c.dispatch(ctx, Principal{Sub: "u"}, "inst", []byte("not json"))
+	c.dispatch(ctx, Peer{Sub: "u"}, "inst", []byte("not json"))
 
 	if !capture.sawSpan {
 		t.Fatal("request-path log record lost the request span context; log with the *Context slog variants")
