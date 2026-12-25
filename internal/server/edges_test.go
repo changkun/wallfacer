@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/joining"
 )
 
 // An edge is a program and no browser: it has no cookies and names no page that
@@ -30,9 +32,9 @@ func (e *edge) ask(method, path string, body any) answer {
 func (w *world) join(t *testing.T, b *browser, org string) *edge {
 	t.Helper()
 	e := &edge{t: t, base: w.url}
-	j := read[EdgeJoin](e.ask("POST", "/api/edge/join", EdgeName{Name: "laptop"}))
+	j := read[joining.Offer](e.ask("POST", "/api/edge/join", joining.Request{Name: "laptop"}))
 	b.ask("POST", "/api/connect/"+j.Code, OrganizationChoice{Organization: org}).ok()
-	e.token = read[EdgeToken](e.ask("POST", "/api/edge/token", EdgeSecret{Secret: j.Secret})).Token
+	e.token = read[joining.Grant](e.ask("POST", "/api/edge/token", joining.Claim{Secret: j.Secret})).Token
 	return e
 }
 
@@ -40,13 +42,13 @@ func TestEdges_Join(t *testing.T) {
 	w := newWorld(t)
 	_, bob, org := w.found(t)
 	e := &edge{t: t, base: w.url}
-	j := read[EdgeJoin](e.ask("POST", "/api/edge/join", EdgeName{Name: "laptop"}))
+	j := read[joining.Offer](e.ask("POST", "/api/edge/join", joining.Request{Name: "laptop"}))
 	page, err := url.Parse(j.Address)
 	if err != nil || page.Path != "/connect" || page.Query().Get("code") != j.Code || j.Seconds != 600 {
 		t.Fatalf("got %+v", j)
 	}
-	fetch := func() answer { return e.ask("POST", "/api/edge/token", EdgeSecret{Secret: j.Secret}) }
-	if got := read[EdgeToken](fetch()); got.Token != "" {
+	fetch := func() answer { return e.ask("POST", "/api/edge/token", joining.Claim{Secret: j.Secret}) }
+	if got := read[joining.Grant](fetch()); got.Token != "" {
 		t.Fatal("the computer joined without a person")
 	}
 
@@ -55,10 +57,10 @@ func TestEdges_Join(t *testing.T) {
 	}
 	bob.ask("POST", "/api/connect/"+j.Code, OrganizationChoice{Organization: org}).ok()
 	bob.ask("GET", "/api/connect/"+j.Code, nil).refused(http.StatusNotFound, "join_code_over")
-	e.token = read[EdgeToken](fetch()).Token
+	e.token = read[joining.Grant](fetch()).Token
 	fetch().refused(http.StatusGone, "join_over")
 
-	if got := read[EdgeAccount](e.ask("GET", "/api/edge", nil)); got != (EdgeAccount{Computer: "laptop", Person: "bob", Organization: "The Team"}) {
+	if got := read[joining.Account](e.ask("GET", "/api/edge", nil)); got != (joining.Account{Computer: "laptop", Person: "bob", Organization: "The Team"}) {
 		t.Errorf("got %+v", got)
 	}
 	if list := read[[]Computer](bob.ask("GET", "/api/me/computers", nil)); len(list) != 1 || list[0].Name != "laptop" || list[0].Organization != "The Team" {

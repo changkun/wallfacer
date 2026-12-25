@@ -13,26 +13,14 @@ import (
 
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/server/directory"
 )
-
-// An EdgeName is what a computer calls itself when it asks to join.
-type EdgeName struct {
-	Name string `json:"name"`
-}
-
-// An EdgeJoin is what a computer shows and does until somebody confirms it.
-type EdgeJoin struct {
-	Code    string `json:"code"`    // for the person to compare
-	Address string `json:"address"` // of the page where they confirm it
-	Secret  string `json:"secret"`  // to fetch the token with
-	Seconds int    `json:"seconds"` // how long the code works
-}
 
 // askToJoin lets a computer ask to join. Nobody knows it yet, and it gets
 // nothing before a person confirms its code.
 func (s *Server) askToJoin(w http.ResponseWriter, r *http.Request) {
-	body, ok := failure.Decode[EdgeName](w, r)
+	body, ok := failure.Decode[joining.Request](w, r)
 	if !ok {
 		return
 	}
@@ -41,44 +29,27 @@ func (s *Server) askToJoin(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, err, failNotFound)
 		return
 	}
-	httpjson.Write(w, http.StatusCreated, EdgeJoin{
+	httpjson.Write(w, http.StatusCreated, joining.Offer{
 		Code: code, Address: s.base + "/connect?" + url.Values{"code": {code}}.Encode(), Secret: secret,
 		Seconds: int(directory.JoinLife / time.Second),
 	})
 }
 
-// An EdgeSecret is what a computer fetches its token with.
-type EdgeSecret struct {
-	Secret string `json:"secret"`
-}
-
-// An EdgeToken is what a computer goes by once it has joined.
-type EdgeToken struct {
-	Token string `json:"token"` // empty while nobody has confirmed the code
-}
-
 func (s *Server) fetchToken(w http.ResponseWriter, r *http.Request) {
-	body, ok := failure.Decode[EdgeSecret](w, r)
+	body, ok := failure.Decode[joining.Claim](w, r)
 	if !ok {
 		return
 	}
 	token, err := s.dir.FetchToken(r.Context(), body.Secret)
 	if errors.Is(err, directory.ErrNotConfirmed) {
-		httpjson.Write(w, http.StatusOK, EdgeToken{})
+		httpjson.Write(w, http.StatusOK, joining.Grant{})
 		return
 	}
 	if err != nil {
 		refuse(w, r, err, failJoinOver)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, EdgeToken{Token: token})
-}
-
-// An EdgeAccount is whom a computer acts for.
-type EdgeAccount struct {
-	Computer     string `json:"computer"`
-	Person       string `json:"person"`
-	Organization string `json:"organization"`
+	httpjson.Write(w, http.StatusOK, joining.Grant{Token: token})
 }
 
 // Edge returns the computer that sent a request, by the token in its header. The
@@ -97,7 +68,7 @@ func (s *Server) showEdge(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, err, failTokenInvalid)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, EdgeAccount{Computer: e.Name, Person: e.Person.Name, Organization: e.Org.Name})
+	httpjson.Write(w, http.StatusOK, joining.Account{Computer: e.Name, Person: e.Person.Name, Organization: e.Org.Name})
 }
 
 // leaveAsEdge takes the computer that asks away, for a sign-out there.
