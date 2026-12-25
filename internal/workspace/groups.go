@@ -4,6 +4,7 @@
 package workspace
 
 import (
+	"cmp"
 	"encoding/json/v2"
 	"errors"
 	"os"
@@ -86,6 +87,19 @@ type Workspace struct {
 	// OpenedAt is when the workspace was opened last, in RFC3339 and UTC. It is
 	// empty for one that was never opened, or not since this field exists.
 	OpenedAt string `json:"opened_at,omitempty"`
+}
+
+// Label is what the workspace is called: the name that a person gave it, or those of
+// its folders.
+func (w Workspace) Label() string {
+	if name := strings.TrimSpace(w.Name); name != "" {
+		return name
+	}
+	names := make([]string, 0, len(w.Folders))
+	for _, folder := range w.Folders {
+		names = append(names, filepath.Base(folder))
+	}
+	return cmp.Or(strings.Join(names, " + "), "Untitled workspace")
 }
 
 // UnmarshalJSON accepts both the current `folders` key and the legacy
