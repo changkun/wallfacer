@@ -13,7 +13,8 @@ export interface Text {
   copy: { label: string; done: string; failed: string };
   /** Stands behind a link to a page that is only in English. */
   english: string;
-  hero: { title: string; text: string; guide: string; runs: string };
+  /** The title is two sentences, each on lines of its own. */
+  hero: { title: [string, string]; text: string; guide: string; runs: string };
   film: { title: string; note: string; play: string; pause: string; label: string; parts: { title: string; text: string }[] };
   autonomy: {
     title: string;
@@ -52,14 +53,14 @@ export const en: Text = {
   lang: 'en',
   path: '',
   other: { path: 'zh/', name: '中文', label: 'Read this page in Chinese', start: 'Start page in Chinese' },
-  title: 'Wallfacer: run many coding agents from one board',
-  description: 'Wallfacer gives every task a coding agent and a copy of your project to work in. You see each step, each changed line and the cost, and decide what gets merged.',
+  title: 'Wallfacer: an autonomous engineering platform',
+  description: 'Full autonomy when you trust it, full control when you don’t. Agents take an idea to a spec, to tasks and to merged code, and you decide which steps run by themselves.',
   nav: { guide: 'Guide', changelog: 'Changelog', github: 'Wallfacer on GitHub', theme: 'Light or dark', skip: 'Go to the content' },
   english: '',
   copy: { label: 'Copy', done: 'Copied', failed: 'Selected, copy it now' },
   hero: {
-    title: 'Run many coding agents from one board',
-    text: 'Wallfacer gives every task a coding agent and its own copy of your project. You see each step, each changed line and the cost, and you decide what gets merged. It is open source and runs on your computer; you work in a console in your browser.',
+    title: ['Full autonomy when you trust it.', 'Full control when you don’t.'],
+    text: 'Wallfacer is an autonomous engineering platform. Talk an idea through, write it down as a spec and split it into tasks. Agents write, test, review and merge the code. You decide which steps run by themselves, and you can always see each step, each changed line and the cost. It is open source and runs on your computer.',
     guide: 'Read the guide',
     runs: 'It runs the agents you already use:',
   },
@@ -139,14 +140,14 @@ export const zh: Text = {
   lang: 'zh-Hans',
   path: 'zh/',
   other: { path: '', name: 'English', label: '阅读英文版', start: '英文首页' },
-  title: 'Wallfacer：在一块看板上运行多个编程 agent',
-  description: 'Wallfacer 为每个任务分配一个编程 agent 和一份独立的项目副本。每一步操作、每一行改动和花费都能看到，是否合并由你决定。',
+  title: 'Wallfacer：自主软件工程平台',
+  description: '放心时，它自主完成；不放心时，你全程掌控。从想法到设计文档，再到任务和合并的代码，都由 agent 推进，哪些步骤自动进行由你决定。',
   nav: { guide: '指南', changelog: '更新日志', github: 'GitHub 上的 Wallfacer', theme: '切换浅色与深色', skip: '跳到正文' },
   english: '（英文）',
   copy: { label: '复制', done: '已复制', failed: '已选中，请手动复制' },
   hero: {
-    title: '在一块看板上<wbr>运行多个编程 agent',
-    text: 'Wallfacer 为每个任务分配一个编程 agent 和一份独立的项目副本。每一步操作、每一行改动和花费你都能看到，是否合并由你决定。它是开源软件，在你自己的电脑上运行，通过浏览器里的控制台使用。',
+    title: ['放心时，它自主完成。', '不放心时，你全程掌控。'],
+    text: 'Wallfacer 是一个自主软件工程平台。先和 agent 聊清想法，写成设计文档，再拆分成任务，由 agent 编写、测试、评审并合并代码。哪些步骤自动进行由你决定，每一步操作、每一行改动和花费都随时可以查看。它是开源软件，在你自己的电脑上运行。',
     guide: '阅读指南',
     runs: '支持你已经在用的 agent：',
   },

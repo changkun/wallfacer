@@ -10,7 +10,7 @@
 [![Stars](https://img.shields.io/github/stars/changkun/wallfacer?style=social)](https://github.com/changkun/wallfacer/stargazers)
 [![Last Commit](https://img.shields.io/github/last-commit/changkun/wallfacer)](https://github.com/changkun/wallfacer/commits/main)
 
-Wallfacer runs coding agents on your projects and keeps their work in order. Talk an idea through in a chat, write it down as a spec, split it into tasks, and let agents carry them out side by side. You decide how much happens by itself: start, test, review and submit each have a switch.
+Wallfacer is an autonomous engineering platform. Talk an idea through in a chat, write it down as a spec, split it into tasks, and let agents carry them out side by side. You decide how much happens by itself: start, test, review and submit each have a switch.
 
 It is open source and runs on your computer. The agents are the ones you already use: Claude Code, Codex, Cursor, OpenCode or Pi, with your own account.
 

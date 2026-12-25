@@ -88,6 +88,7 @@ section.wide { margin-top: 88px; }
 section > h2, .heading h2 { margin-bottom: 22px; font-size: clamp(25px, 3vw, 32px); }
 section.hero { margin-top: clamp(36px, 6vw, 68px); }
 .hero h1 { font-size: clamp(36px, 5.1vw, 60px); line-height: 1.06; letter-spacing: -0.028em; }
+.hero h1 span { display: block; }
 :lang(zh) .hero h1 { word-break: keep-all; letter-spacing: 0; line-height: 1.2; font-size: clamp(32px, 5.2vw, 58px); }
 .hero-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 56px; margin-top: 26px; }
 .lead { color: var(--ink-2); font-size: 18px; }

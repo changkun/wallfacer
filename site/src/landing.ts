@@ -19,7 +19,7 @@ function command(line: string, text: Text): string {
 
 function hero(text: Text, root: string): string {
   return `<section class="hero wide">
-<h1>${text.hero.title}</h1>
+<h1>${text.hero.title.map((sentence) => `<span>${sentence}</span>`).join(' ')}</h1>
 <div class="hero-row">
 <p class="lead">${text.hero.text}</p>
 <div class="hero-start">
