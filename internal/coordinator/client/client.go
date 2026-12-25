@@ -135,10 +135,7 @@ func NewConnector(cfg Config) *Connector {
 // enabled is the opt-in gate: both signed in and opted in. A disabled connector
 // dials nothing and emits nothing (the data-boundary guarantee).
 func (c *Connector) enabled() bool {
-	if c.cfg.OptedIn == nil || !c.cfg.OptedIn() {
-		return false
-	}
-	if c.cfg.Token == nil {
+	if !c.cfg.OptedIn() {
 		return false
 	}
 	_, ok := c.cfg.Token()

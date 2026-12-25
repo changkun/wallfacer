@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/coder/websocket"
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/pkg/authkit"
@@ -104,12 +105,13 @@ func TestConnectorAnnouncesTheWorkspacesOfNow(t *testing.T) {
 	})
 }
 
-func TestConnectorGateBlocksWhenOptedOut(t *testing.T) {
+func TestConnectorWaitsForTheOptIn(t *testing.T) {
 	url, reg := acceptHarness(t, "u_1", "org_1")
+	var optedIn atomic.Bool
 	runConnector(t, Config{
 		URL:      url,
 		Token:    func() (string, bool) { return "tok", true },
-		OptedIn:  func() bool { return false }, // signed in but not opted in
+		OptedIn:  optedIn.Load,
 		Manifest: manifestFor("inst_client"),
 	})
 
@@ -118,6 +120,10 @@ func TestConnectorGateBlocksWhenOptedOut(t *testing.T) {
 	if connected(reg) != 0 {
 		t.Fatalf("opted-out connector dialed: %d connected, want 0", connected(reg))
 	}
+
+	// It is asked again while it waits, so no restart is needed.
+	optedIn.Store(true)
+	waittest.For(t, 2*disabledRecheck, func() bool { return connected(reg) == 1 })
 }
 
 func TestConnectorGateBlocksWhenSignedOut(t *testing.T) {
@@ -153,6 +159,33 @@ func TestConnectorTearsDownOnOptOut(t *testing.T) {
 	// instance leave the registry (clean close, not a 60 s liveness wait).
 	optedIn.Store(false)
 	waittest.For(t, 3*time.Second, func() bool { return connected(reg) == 0 })
+}
+
+// A connection can be dead without being closed, for example after the computer
+// slept. The pings notice it, and the connector dials again.
+func TestConnectorReplacesASilentConnection(t *testing.T) {
+	var accepted atomic.Int32
+	over := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer func() { _ = conn.CloseNow() }()
+		accepted.Add(1)
+		<-over // answers no ping, because it reads nothing
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(over) })
+	runConnector(t, Config{
+		URL:          "ws" + strings.TrimPrefix(srv.URL, "http"),
+		Token:        func() (string, bool) { return "tok", true },
+		OptedIn:      func() bool { return true },
+		Manifest:     manifestFor("inst_client"),
+		PingInterval: 20 * time.Millisecond,
+		BaseBackoff:  time.Millisecond,
+	})
+	waittest.For(t, 5*time.Second, func() bool { return accepted.Load() >= 2 })
 }
 
 // TestConnectorFlagsAuthRejection covers the silent-failure that hid the
