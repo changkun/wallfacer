@@ -58,6 +58,9 @@ export interface AgentSessionStopped {
   stopped: boolean;
 }
 
+/** An Answer is what somebody said to an invitation. */
+export type Answer = 'accepted' | 'declined' | 'tentative';
+
 /** ArtifactInfo describes one static artifact for the gallery listing. */
 export interface ArtifactInfo {
   /** base file name */
@@ -96,6 +99,53 @@ export interface BinaryFile {
   /** always true */
   binary: boolean;
   size: number;
+}
+
+/** A Calendar is one list of events with a name and a color. */
+export interface Calendar {
+  /** unique among all calendars of the person */
+  id: string;
+  /** the account it was read from, empty for that of wallfacer itself */
+  account: string;
+  name: string;
+  /** as in "#0b8043", where the source gives one */
+  color?: string;
+  /** the person does not want to see it */
+  hidden?: boolean;
+  writable?: boolean;
+}
+
+/**
+ * An Event is something that takes place at a time. One of a series is one
+ * occurrence of it.
+ */
+export interface CalendarEvent {
+  /** the ID of its calendar */
+  calendar: string;
+  /** the same for each occurrence of a series */
+  uid: string;
+  /**
+   * Occurrence is when a series has it, and stays the same when only this one is
+   * moved. It is absent for an event that takes place once.
+   */
+  occurrence?: string;
+  /**
+   * An event of whole days begins at midnight here, and ends at the midnight
+   * after its last day.
+   */
+  start: string;
+  end: string;
+  all_day?: boolean;
+  /** empty when it has none, or when it is private */
+  title: string;
+  place?: string;
+  /** plain, without markup */
+  text?: string;
+  /** the address at which one joins the call */
+  call?: string;
+  /** the page of the event in its calendar */
+  link?: string;
+  people?: EventPerson[];
 }
 
 export interface ChatAcknowledgement {
@@ -248,6 +298,16 @@ export interface CoordinationStatus {
   state?: CoordinationState;
 }
 
+/** A Daily is a time of day, on every day or on some days of the week. */
+export interface Daily {
+  /** "09:00", from 00:00 to 23:59 */
+  at: string;
+  /** 0 is Sunday; empty for every day */
+  days?: number[];
+  /** of the person who chose the time, as in "Europe/Berlin" */
+  zone: string;
+}
+
 /**
  * DefinitionProblem is a file of the user's that defines no agent or flow until
  * it is repaired. The others are not affected.
@@ -330,6 +390,15 @@ export interface EnvConfig {
   review_cost_cap: number;
   oversight_interval: number;
   archived_tasks_per_page: number;
+}
+
+/** A Person takes part in an event. */
+export interface EventPerson {
+  name?: string;
+  email?: string;
+  answer?: Answer;
+  /** the person whose calendar it is */
+  me?: boolean;
 }
 
 /** EventType identifies the kind of event stored in a task's audit trail. */
@@ -1063,7 +1132,13 @@ export interface Routine {
   custom_fail_patterns?: string[];
   tags?: string[];
   kind: TaskKind;
+  /** 0 for a routine with a time of day */
   routine_interval_seconds: number;
+  /**
+   * RoutineDaily is the time of day at which the routine runs, in place of an
+   * interval.
+   */
+  routine_daily?: Daily;
   routine_enabled: boolean;
   routine_next_run?: string;
   routine_last_fired_at?: string;
@@ -1956,8 +2031,16 @@ export interface Task {
   /**
    * RoutineIntervalSeconds is the fixed interval between scheduled fires.
    * Zero means the routine is paused. Must be >= 60 when set via the API.
+   * A routine has either an interval or a RoutineDaily.
    */
   routine_interval_seconds?: number;
+  /** RoutineDaily is the time of day at which the routine runs. */
+  routine_daily?: Daily;
+  /**
+   * RoutineSetAt is when RoutineDaily was chosen or the routine was switched
+   * on, whichever was last. A time before that was not missed.
+   */
+  routine_set_at?: string;
   /**
    * RoutineEnabled toggles the schedule without discarding the interval, so
    * users can pause and resume a routine without re-entering its config.

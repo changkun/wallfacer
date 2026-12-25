@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/schedule"
 )
 
 // defaultAutoRetryBudget is how often a failure of each kind is retried without
@@ -60,6 +61,7 @@ type TaskCreateOptions struct {
 	// Routine fields — only meaningful when Kind == TaskKindRoutine. Ignored
 	// for any other Kind.
 	RoutineIntervalSeconds int
+	RoutineDaily           *schedule.Daily // in place of the interval
 	RoutineEnabled         bool
 	RoutineSpawnKind       TaskKind // legacy; prefer RoutineSpawnFlow
 	RoutineSpawnFlow       string   // flow slug; wins over SpawnKind
@@ -238,6 +240,7 @@ func newTask(opts TaskCreateOptions) *Task {
 	// schedule metadata that the engine would then try to act on.
 	if opts.Kind == TaskKindRoutine {
 		task.RoutineIntervalSeconds = opts.RoutineIntervalSeconds
+		task.RoutineDaily = opts.RoutineDaily
 		task.RoutineEnabled = opts.RoutineEnabled
 		task.RoutineSpawnKind = opts.RoutineSpawnKind
 		task.RoutineSpawnFlow = opts.RoutineSpawnFlow

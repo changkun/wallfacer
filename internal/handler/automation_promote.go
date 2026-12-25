@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/schedule"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -233,7 +234,7 @@ func (b *Board) promoteWhenDue(ctx context.Context, backlog []store.Task) {
 	if b.scheduledPromoteTimer != nil {
 		b.scheduledPromoteTimer.Stop()
 	}
-	b.scheduledPromoteTimer = time.AfterFunc(time.Until(*next), func() {
+	b.scheduledPromoteTimer = schedule.Clock{}.At(*next, func() {
 		b.goBackground("scheduled-promote", func() { b.tryAutoPromote(ctx) })
 	})
 }

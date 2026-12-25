@@ -7,16 +7,19 @@ import (
 	"bytes"
 	"context"
 	"encoding/json/v2"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/store"
-
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/schedule"
+	"latere.ai/x/wallfacer/internal/store"
 )
 
 // patchRoutine is a small test helper that fires PATCH
@@ -326,5 +329,99 @@ func TestTriggerRoutine_UnknownID(t *testing.T) {
 	h.TriggerRoutine(rec, req)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404; body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+var weekdaysAtNine = schedule.Daily{At: "09:00", Days: []time.Weekday{1, 2, 3, 4, 5}, Zone: "Europe/Berlin"}
+
+func TestRoutineRunsAtATimeOfDay(t *testing.T) {
+	h := newTestHandler(t)
+	rec := postRoutine(t, h, map[string]any{"prompt": "report", "spawn_flow": "implement", "daily": weekdaysAtNine})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create answers %d: %s", rec.Code, rec.Body)
+	}
+	var made RoutineResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &made, jsonopt.Read); err != nil {
+		t.Fatal(err)
+	}
+	if made.RoutineDaily == nil || !reflect.DeepEqual(*made.RoutineDaily, weekdaysAtNine) || made.RoutineIntervalSeconds != 0 {
+		t.Fatalf("the routine is %+v", made)
+	}
+
+	change := func(body map[string]any) store.Task {
+		t.Helper()
+		if rec := patchRoutine(t, h, made.ID, body); rec.Code != http.StatusOK {
+			t.Fatalf("%v answers %d: %s", body, rec.Code, rec.Body)
+		}
+		got, err := h.store.GetTask(t.Context(), made.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return *got
+	}
+	if got := change(map[string]any{"interval_minutes": 30}); got.RoutineDaily != nil || got.RoutineIntervalSeconds != 1800 {
+		t.Errorf("after an interval was chosen: %+v, %d s", got.RoutineDaily, got.RoutineIntervalSeconds)
+	}
+	if got := change(map[string]any{"daily": weekdaysAtNine}); got.RoutineDaily == nil || got.RoutineIntervalSeconds != 0 {
+		t.Errorf("after a time was chosen: %+v, %d s", got.RoutineDaily, got.RoutineIntervalSeconds)
+	}
+}
+
+// A time that was over when it was chosen, or while the routine was paused, was not
+// missed.
+func TestRoutineIsNotDueForATimeBeforeItWasChosen(t *testing.T) {
+	h := newTestHandler(t)
+	ctx := t.Context()
+	hourAgo := schedule.Daily{At: time.Now().UTC().Add(-time.Hour).Format("15:04"), Zone: "UTC"}
+	yesterday := time.Now().Add(-24 * time.Hour)
+	for name, changes := range map[string][]map[string]any{
+		"the time is chosen":         {{"daily": hourAgo}},
+		"the routine is switched on": {{"enabled": false}, {"enabled": true}},
+	} {
+		routine, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+			Prompt: "report", Kind: store.TaskKindRoutine, RoutineDaily: &hourAgo, RoutineEnabled: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := h.store.UpdateRoutineLastFiredAt(ctx, routine.ID, &yesterday); err != nil {
+			t.Fatal(err)
+		}
+		due := func() bool {
+			got, err := h.store.GetTask(ctx, routine.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return timesOf(*got).due(time.Now())
+		}
+		if !due() {
+			t.Fatal("a run that was missed an hour ago is not due")
+		}
+		for _, change := range changes {
+			patchRoutine(t, h, routine.ID, change)
+		}
+		if due() {
+			t.Errorf("a run of an hour ago is due after %s", name)
+		}
+	}
+}
+
+func TestRoutineRefusesTimesThatMakeNoSense(t *testing.T) {
+	h := newTestHandler(t)
+	for name, c := range map[string]struct {
+		times map[string]any
+		code  string
+	}{
+		"none":         {map[string]any{}, "routine_times"},
+		"both":         {map[string]any{"interval_minutes": 5, "daily": weekdaysAtNine}, "routine_times"},
+		"no such time": {map[string]any{"daily": map[string]any{"at": "25:00", "zone": "UTC"}}, "routine_time_of_day"},
+		"no such zone": {map[string]any{"daily": map[string]any{"at": "09:00", "zone": "Mars/Base"}}, "routine_time_of_day"},
+		"too often":    {map[string]any{"interval_minutes": 0}, "routine_interval_too_short"},
+	} {
+		body := map[string]any{"prompt": "report", "spawn_flow": "implement"}
+		maps.Copy(body, c.times)
+		if rec := postRoutine(t, h, body); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), c.code) {
+			t.Errorf("%s: %d %s, want %s", name, rec.Code, rec.Body, c.code)
+		}
 	}
 }

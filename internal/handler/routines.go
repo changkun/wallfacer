@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/schedule"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -30,6 +31,10 @@ var (
 		"The routine has no prompt. Write what its tasks should do.")
 	failRoutineInterval = newFailure(http.StatusUnprocessableEntity, "routine_interval_too_short",
 		"A routine can run once a minute at most. Choose a longer interval.")
+	failRoutineTimes = newFailure(http.StatusUnprocessableEntity, "routine_times",
+		"A routine has either an interval or a time of day.")
+	failRoutineDaily = newFailure(http.StatusUnprocessableEntity, "routine_time_of_day",
+		"This is no time of day. It needs a time like 09:00, days of the week and a time zone.")
 	failRoutineFlowUnknown = newFailure(http.StatusUnprocessableEntity, "routine_flow_unknown",
 		"The routine names a flow that does not exist. Choose one of those listed.")
 	failRoutineKind = newFailure(http.StatusUnprocessableEntity, "routine_kind_unknown",
@@ -71,10 +76,13 @@ type RoutineResponse struct {
 
 	Tags                   []string       `json:"tags,omitempty"`
 	Kind                   store.TaskKind `json:"kind"`
-	RoutineIntervalSeconds int            `json:"routine_interval_seconds"`
-	RoutineEnabled         bool           `json:"routine_enabled"`
-	RoutineNextRun         *time.Time     `json:"routine_next_run,omitempty"`
-	RoutineLastFiredAt     *time.Time     `json:"routine_last_fired_at,omitempty"`
+	RoutineIntervalSeconds int            `json:"routine_interval_seconds"` // 0 for a routine with a time of day
+	// RoutineDaily is the time of day at which the routine runs, in place of an
+	// interval.
+	RoutineDaily       *schedule.Daily `json:"routine_daily,omitempty"`
+	RoutineEnabled     bool            `json:"routine_enabled"`
+	RoutineNextRun     *time.Time      `json:"routine_next_run,omitempty"`
+	RoutineLastFiredAt *time.Time      `json:"routine_last_fired_at,omitempty"`
 	// RoutineSpawnKind is the Kind of the tasks an older routine creates.
 	RoutineSpawnKind store.TaskKind `json:"routine_spawn_kind,omitempty"`
 	// RoutineSpawnFlow is the flow of the tasks the routine creates.
@@ -100,6 +108,7 @@ func (h *Handler) routineResponse(t *store.Task) RoutineResponse {
 		Tags:                   slices.Clone(t.Tags),
 		Kind:                   t.Kind,
 		RoutineIntervalSeconds: t.RoutineIntervalSeconds,
+		RoutineDaily:           t.RoutineDaily,
 		RoutineEnabled:         t.RoutineEnabled,
 		RoutineNextRun:         t.RoutineNextRun,
 		RoutineLastFiredAt:     t.RoutineLastFiredAt,
@@ -108,6 +117,29 @@ func (h *Handler) routineResponse(t *store.Task) RoutineResponse {
 		CreatedAt:              t.CreatedAt,
 		UpdatedAt:              t.UpdatedAt,
 	}
+}
+
+// routineTimesRequest is when a routine should run, in a request: every so many
+// minutes, or at a time of day.
+type routineTimesRequest struct {
+	IntervalMinutes *int            `json:"interval_minutes"`
+	Daily           *schedule.Daily `json:"daily"`
+}
+
+// check returns why the times cannot be taken, and nil when they can or when the
+// request has none.
+func (t routineTimesRequest) check() *refusal {
+	switch {
+	case t.IntervalMinutes != nil && t.Daily != nil:
+		return &refusal{failure: failRoutineTimes}
+	case t.IntervalMinutes != nil && *t.IntervalMinutes < minRoutineIntervalMinutes:
+		return &refusal{failure: failRoutineInterval}
+	case t.Daily != nil:
+		if err := t.Daily.Validate(); err != nil {
+			return &refusal{failure: failRoutineDaily, cause: err}
+		}
+	}
+	return nil
 }
 
 // routineList has the routines of the workspace, oldest first.
@@ -148,14 +180,14 @@ func (b *Board) ListRoutines(w http.ResponseWriter, r *http.Request) {
 func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[struct {
 		taskSettings
-		Title           string   `json:"title"`
-		Prompt          string   `json:"prompt"`
-		Criteria        string   `json:"criteria"`
-		IntervalMinutes int      `json:"interval_minutes"`
-		SpawnKind       string   `json:"spawn_kind"`
-		SpawnFlow       string   `json:"spawn_flow"`
-		Enabled         *bool    `json:"enabled"`
-		Tags            []string `json:"tags"`
+		routineTimesRequest
+		Title     string   `json:"title"`
+		Prompt    string   `json:"prompt"`
+		Criteria  string   `json:"criteria"`
+		SpawnKind string   `json:"spawn_kind"`
+		SpawnFlow string   `json:"spawn_flow"`
+		Enabled   *bool    `json:"enabled"`
+		Tags      []string `json:"tags"`
 	}](w, r)
 	if !ok {
 		return
@@ -165,8 +197,12 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failRoutinePromptMissing, nil)
 		return
 	}
-	if req.IntervalMinutes < minRoutineIntervalMinutes {
-		fail(w, r, failRoutineInterval, nil)
+	if req.IntervalMinutes == nil && req.Daily == nil {
+		fail(w, r, failRoutineTimes, nil)
+		return
+	}
+	if refused := req.check(); refused != nil {
+		refused.answer(w, r)
 		return
 	}
 	if refused := b.checkSettings(req.taskSettings); refused != nil {
@@ -199,7 +235,8 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		Criteria:               req.Criteria,
 		Kind:                   store.TaskKindRoutine,
 		Tags:                   req.Tags,
-		RoutineIntervalSeconds: req.IntervalMinutes * 60,
+		RoutineIntervalSeconds: value(req.IntervalMinutes) * 60,
+		RoutineDaily:           req.Daily,
 		RoutineEnabled:         enabled,
 		RoutineSpawnKind:       spawnKind,
 		RoutineSpawnFlow:       req.SpawnFlow,
@@ -214,6 +251,7 @@ func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 	b.insertEventOrLog(r.Context(), s, task.ID, store.EventTypeSystem, map[string]any{
 		"kind":             "routine:created",
 		"interval_seconds": task.RoutineIntervalSeconds,
+		"daily":            task.RoutineDaily,
 		"enabled":          task.RoutineEnabled,
 		"spawn_kind":       string(task.RoutineSpawnKind),
 		"spawn_flow":       task.RoutineSpawnFlow,
@@ -293,20 +331,25 @@ func (b *Board) UpdateRoutineSchedule(w http.ResponseWriter, r *http.Request) {
 	}
 	id := task.ID
 	req, ok := decodeBody[struct {
-		IntervalMinutes *int  `json:"interval_minutes"`
-		Enabled         *bool `json:"enabled"`
+		routineTimesRequest
+		Enabled *bool `json:"enabled"`
 	}](w, r)
 	if !ok {
 		return
 	}
+	if refused := req.check(); refused != nil {
+		refused.answer(w, r)
+		return
+	}
 
 	if req.IntervalMinutes != nil {
-		mins := *req.IntervalMinutes
-		if mins < minRoutineIntervalMinutes {
-			fail(w, r, failRoutineInterval, nil)
+		if err := s.UpdateRoutineSchedule(r.Context(), id, *req.IntervalMinutes*60); err != nil {
+			fail(w, r, failRoutineNotSaved, err)
 			return
 		}
-		if err := s.UpdateRoutineSchedule(r.Context(), id, mins*60); err != nil {
+	}
+	if req.Daily != nil {
+		if err := s.UpdateRoutineDaily(r.Context(), id, *req.Daily); err != nil {
 			fail(w, r, failRoutineNotSaved, err)
 			return
 		}
@@ -326,13 +369,14 @@ func (b *Board) UpdateRoutineSchedule(w http.ResponseWriter, r *http.Request) {
 	b.insertEventOrLog(r.Context(), s, id, store.EventTypeSystem, map[string]any{
 		"kind":             "routine:schedule_updated",
 		"interval_seconds": updated.RoutineIntervalSeconds,
+		"daily":            updated.RoutineDaily,
 		"enabled":          updated.RoutineEnabled,
 	})
 	httpjson.Write(w, http.StatusOK, b.routineResponse(updated))
 }
 
-// TriggerRoutine handles POST …/routines/{id}/trigger: the routine runs now,
-// and its next run is an interval from now.
+// TriggerRoutine handles POST …/routines/{id}/trigger: the routine runs now, also
+// while it is paused. Its next run is an interval from now, or at its time of day.
 func (b *Board) TriggerRoutine(w http.ResponseWriter, r *http.Request) {
 	s, task, ok := b.requireRoutine(w, r)
 	if !ok {
@@ -342,19 +386,8 @@ func (b *Board) TriggerRoutine(w http.ResponseWriter, r *http.Request) {
 	b.insertEventOrLog(r.Context(), s, id, store.EventTypeSystem, map[string]any{
 		"kind": "routine:triggered",
 	})
-	b.routineMu.Lock()
-	eng := b.routineEngine
-	b.routineMu.Unlock()
-	if eng == nil {
-		// Engine not yet initialized (pre-boot, or test that opted out).
-		// Spawn inline so the caller still sees an instance task created.
-		// Detached context: the instance task outlives this request (the
-		// engine's own dispatch uses its long-lived context).
-		//nolint:contextcheck // the instance outlives the request, and its events carry no caller
-		b.goBackground("routine", func() { b.fireRoutine(context.Background(), id) })
-	} else {
-		eng.Trigger(id)
-	}
+	//nolint:contextcheck // the instance outlives the request, and its events carry no caller
+	b.goBackground("routine", func() { b.fireRoutine(context.Background(), id) })
 	logger.Handler.Info("routine: trigger requested", "routine", id)
 	httpjson.Write(w, http.StatusAccepted, routineTriggered{Queued: true})
 }

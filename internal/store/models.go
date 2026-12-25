@@ -15,6 +15,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/schedule"
 )
 
 // TaskUsage tracks token consumption and cost for a task across all turns.
@@ -447,7 +448,13 @@ type Task struct {
 
 	// RoutineIntervalSeconds is the fixed interval between scheduled fires.
 	// Zero means the routine is paused. Must be >= 60 when set via the API.
+	// A routine has either an interval or a RoutineDaily.
 	RoutineIntervalSeconds int `json:"routine_interval_seconds,omitzero"`
+	// RoutineDaily is the time of day at which the routine runs.
+	RoutineDaily *schedule.Daily `json:"routine_daily,omitempty"`
+	// RoutineSetAt is when RoutineDaily was chosen or the routine was switched
+	// on, whichever was last. A time before that was not missed.
+	RoutineSetAt *time.Time `json:"routine_set_at,omitempty"`
 	// RoutineEnabled toggles the schedule without discarding the interval, so
 	// users can pause and resume a routine without re-entering its config.
 	RoutineEnabled bool `json:"routine_enabled,omitzero"`

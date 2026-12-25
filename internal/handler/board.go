@@ -8,7 +8,6 @@ import (
 	"slices"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/routine"
@@ -16,6 +15,7 @@ import (
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/schedule"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -77,12 +77,12 @@ type Board struct {
 	routineEngine *routine.Engine
 	// routineArmed holds the schedules given to the engine; only
 	// reconcileRoutines, which runs one at a time, uses it.
-	routineArmed map[uuid.UUID]sinceLastRun
+	routineArmed map[uuid.UUID]routineTimes
 
 	// scheduledPromoteMu guards scheduledPromoteTimer, which fires
 	// tryAutoPromote precisely when the soonest scheduled task becomes due.
 	scheduledPromoteMu    sync.Mutex
-	scheduledPromoteTimer *time.Timer
+	scheduledPromoteTimer *schedule.Timer
 }
 
 // newBoard opens the workspace with this id. The board follows the switches that
@@ -185,8 +185,7 @@ func (b *Board) busy() bool {
 	return slices.ContainsFunc(b.store.ListTasks(b.open, false), func(t store.Task) bool {
 		switch {
 		case t.IsRoutine():
-			_, armed := scheduleOf(t)
-			return armed && !isRoutineStoppedStatus(t.Status)
+			return timesOf(t) != nil && !isRoutineStoppedStatus(t.Status)
 		default:
 			return t.Status == store.TaskStatusInProgress || t.Status == store.TaskStatusCommitting || t.Status == store.TaskStatusWaiting
 		}

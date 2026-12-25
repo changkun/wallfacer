@@ -6,7 +6,7 @@ package handler
 import (
 	"context"
 	"encoding/json/v2"
-	"slices"
+	"maps"
 	"testing"
 	"time"
 
@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
+	"latere.ai/x/wallfacer/internal/schedule"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
@@ -533,28 +534,81 @@ func TestFireRoutine_DoneRoutineDoesNotSpawn(t *testing.T) {
 	}
 }
 
-func TestTriggerRoutine_WithEngine_SpawnsInstance(t *testing.T) {
+// The engine runs a routine that is due as soon as it knows it.
+func TestDueRoutineRunsWhenTheEngineLearnsOfIt(t *testing.T) {
 	t.Parallel()
 	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
-	installRoutineEngine(t, h, nil, h.fireRoutine)
+	installRoutineEngine(t, h, schedule.Clock{}, h.fireDueRoutine)
+	ctx := t.Context()
+	now := time.Now().UTC()
+	dailyAt := func(at time.Time) *schedule.Daily {
+		return &schedule.Daily{At: at.Format("15:04"), Zone: "UTC"}
+	}
+	create := func(prompt string, daily *schedule.Daily, seconds int) uuid.UUID {
+		t.Helper()
+		routine, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+			Prompt: prompt, Timeout: 30, Kind: store.TaskKindRoutine,
+			RoutineDaily: daily, RoutineIntervalSeconds: seconds, RoutineEnabled: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		yesterday := now.Add(-23 * time.Hour)
+		if err := s.UpdateRoutineLastFiredAt(ctx, routine.ID, &yesterday); err != nil {
+			t.Fatal(err)
+		}
+		return routine.ID
+	}
+	missed := create("missed an hour ago", dailyAt(now.Add(-time.Hour)), 0)
+	overdue := create("every hour", nil, 3600)
+	create("missed long ago", dailyAt(now.Add(5*time.Hour)), 0)
 
-	ctx := context.Background()
-	routineTask, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt: "run me now", Timeout: 30, Kind: store.TaskKindRoutine,
-		RoutineIntervalSeconds: 3600, RoutineEnabled: true,
-	})
-	// Register in the engine so Trigger has an entry to act on.
 	h.reconcileRoutines(ctx)
+	waittest.For(t, testwait.Limit, func() bool { return len(mock.RunCalls()) == 2 })
+	h.reconcileRoutines(ctx) // knows of the runs now, and begins none again
 
-	// The run is the last thing that a fire does.
-	h.routineEngine.Trigger(routineTask.ID)
-	waittest.For(t, testwait.Limit, func() bool { return len(mock.RunCalls()) == 1 })
+	runs := map[string]int{}
+	for _, task := range s.ListTasks(ctx, false) {
+		if !task.IsRoutine() {
+			runs[task.Tags[0]]++
+		}
+	}
+	want := map[string]int{"spawned-by:" + missed.String(): 1, "spawned-by:" + overdue.String(): 1}
+	if !maps.Equal(runs, want) {
+		t.Errorf("the runs are %v, want %v", runs, want)
+	}
+}
 
-	wantTag := "spawned-by:" + routineTask.ID.String()
-	instance, err := s.GetTask(ctx, mock.RunCalls()[0])
-	if err != nil || !slices.Contains(instance.Tags, wantTag) {
-		t.Fatalf("the task that runs is %+v, %v, want one tagged %s", instance, err, wantTag)
+// A timer that slept with the computer comes late. The routine does not run when
+// its next time is nearer by then.
+func TestLateTimerDoesNotRunTheRoutine(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		late time.Duration
+		runs int
+	}{"an hour late": {time.Hour, 1}, "thirteen hours late": {13 * time.Hour, 0}} {
+		t.Run(name, func(t *testing.T) {
+			mock := &runnertest.MockRunner{}
+			h, s := newTestHandlerWithMockRunner(t, mock)
+			ctx := t.Context()
+			at := time.Now().UTC().Add(-c.late)
+			routine, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
+				Prompt: "report", Timeout: 30, Kind: store.TaskKindRoutine, RoutineEnabled: true,
+				RoutineDaily: &schedule.Daily{At: at.Format("15:04"), Zone: "UTC"},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			before := at.Add(-time.Hour)
+			if err := s.UpdateRoutineLastFiredAt(ctx, routine.ID, &before); err != nil {
+				t.Fatal(err)
+			}
+			h.fireDueRoutine(ctx, routine.ID)
+			if got := len(mock.RunCalls()); got != c.runs {
+				t.Errorf("%d runs, want %d", got, c.runs)
+			}
+		})
 	}
 }
 

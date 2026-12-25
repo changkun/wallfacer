@@ -90,6 +90,14 @@ func deepCloneTask(t *Task) Task {
 		lastFetchErrorAt := *t.LastFetchErrorAt
 		cp.LastFetchErrorAt = &lastFetchErrorAt
 	}
+	if t.RoutineDaily != nil {
+		routineDaily := *t.RoutineDaily
+		cp.RoutineDaily = &routineDaily
+	}
+	if t.RoutineSetAt != nil {
+		routineSetAt := *t.RoutineSetAt
+		cp.RoutineSetAt = &routineSetAt
+	}
 	if t.RoutineNextRun != nil {
 		routineNextRun := *t.RoutineNextRun
 		cp.RoutineNextRun = &routineNextRun

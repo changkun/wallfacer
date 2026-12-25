@@ -5,6 +5,7 @@ package handler
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"latere.ai/x/pkg/watcher"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/schedule"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -28,12 +30,12 @@ const routineReconcileSettle = 250 * time.Millisecond
 func (b *Board) StartRoutineEngine(ctx context.Context) {
 	b.routineMu.Lock()
 	if b.routineEngine == nil {
-		b.routineEngine = routine.NewEngine(ctx, nil, func(ctx context.Context, id uuid.UUID) {
+		b.routineEngine = routine.NewEngine(ctx, schedule.Clock{}, func(ctx context.Context, id uuid.UUID) {
 			// The engine fires in a goroutine of its own.
 			defer b.stay()()
 			b.background.Add("routine")
 			defer b.background.Done("routine")
-			b.fireRoutine(ctx, id)
+			b.fireDueRoutine(ctx, id)
 		})
 	}
 	b.routineMu.Unlock()
@@ -46,6 +48,13 @@ func (b *Board) StartRoutineEngine(ctx context.Context) {
 	})
 }
 
+// routineTimes says when a routine runs.
+type routineTimes interface {
+	routine.Schedule
+	// due reports whether the time of a run has come that has not begun.
+	due(now time.Time) bool
+}
+
 // sinceLastRun runs a routine every interval, counted from its last run, or
 // from its creation when it has not run. One whose time has passed is started
 // by reconcileRoutines; Next then counts from now, because the engine asks for
@@ -55,26 +64,52 @@ type sinceLastRun struct {
 	every time.Duration
 }
 
-func (s sinceLastRun) due() time.Time { return s.last.Add(s.every) }
-
 // Next implements [routine.Schedule].
 func (s sinceLastRun) Next(now time.Time) time.Time {
-	if due := s.due(); due.After(now) {
-		return due
+	if next := s.last.Add(s.every); next.After(now) {
+		return next
 	}
 	return now.Add(s.every)
 }
 
-// scheduleOf returns when a routine runs, and false when it does not.
-func scheduleOf(t store.Task) (sinceLastRun, bool) {
-	if !t.RoutineEnabled || t.RoutineIntervalSeconds <= 0 {
-		return sinceLastRun{}, false
+func (s sinceLastRun) due(now time.Time) bool { return !s.last.Add(s.every).After(now) }
+
+// atTimeOfDay runs a routine at a time of day.
+type atTimeOfDay struct {
+	last  time.Time // the last run, or when the time was chosen
+	daily schedule.Daily
+}
+
+// Next implements [routine.Schedule].
+func (s atTimeOfDay) Next(now time.Time) time.Time { return s.daily.Next(now) }
+
+// due implements routineTimes. A run that was missed, because the computer slept or
+// the server was off, is made up for as long as it is nearer than the next one.
+// After that it would only do the same work twice in a short time.
+func (s atTimeOfDay) due(now time.Time) bool {
+	run := s.daily.Previous(now)
+	return run.After(s.last) && now.Sub(run) < s.daily.Next(now).Sub(now)
+}
+
+// timesOf returns when a routine runs, and nil when it does not.
+func timesOf(t store.Task) routineTimes {
+	if !t.RoutineEnabled {
+		return nil
 	}
 	last := t.CreatedAt
 	if t.RoutineLastFiredAt != nil {
 		last = *t.RoutineLastFiredAt
 	}
-	return sinceLastRun{last: last.Round(0).UTC(), every: time.Duration(t.RoutineIntervalSeconds) * time.Second}, true
+	if t.RoutineDaily != nil {
+		if t.RoutineSetAt != nil && t.RoutineSetAt.After(last) {
+			last = *t.RoutineSetAt
+		}
+		return atTimeOfDay{last: last.Round(0).UTC(), daily: *t.RoutineDaily}
+	}
+	if t.RoutineIntervalSeconds <= 0 {
+		return nil
+	}
+	return sinceLastRun{last: last.Round(0).UTC(), every: time.Duration(t.RoutineIntervalSeconds) * time.Second}
 }
 
 // isRoutineStoppedStatus reports whether a routine card's status should
@@ -111,7 +146,7 @@ func (b *Board) reconcileRoutines(ctx context.Context) {
 	tasks := s.ListTasks(ctx, false)
 
 	seen := make(map[uuid.UUID]struct{})
-	armed := make(map[uuid.UUID]sinceLastRun)
+	armed := make(map[uuid.UUID]routineTimes)
 	for _, t := range tasks {
 		if !t.IsRoutine() {
 			continue
@@ -127,16 +162,16 @@ func (b *Board) reconcileRoutines(ctx context.Context) {
 			continue
 		}
 		seen[t.ID] = struct{}{}
-		schedule, on := scheduleOf(t)
-		if !on {
+		times := timesOf(t)
+		if times == nil {
 			eng.Register(t.ID, routine.Disabled())
 			continue
 		}
-		armed[t.ID] = schedule
-		eng.Register(t.ID, schedule)
-		// A schedule that was armed before is left to its timer: its run may
+		armed[t.ID] = times
+		eng.Register(t.ID, times)
+		// Times that were armed before are left to their timer: the run may
 		// have begun without being recorded yet.
-		if b.routineArmed[t.ID] != schedule && !schedule.due().After(time.Now()) {
+		if !reflect.DeepEqual(b.routineArmed[t.ID], times) && times.due(schedule.Clock{}.Now()) {
 			eng.Trigger(t.ID)
 		}
 	}
@@ -200,7 +235,21 @@ func (b *Board) unregisterRoutine(id uuid.UUID) {
 	eng.Unregister(id)
 }
 
-// fireRoutine is the engine's FireFunc. It runs in a dedicated goroutine
+// fireDueRoutine is the engine's FireFunc. It runs a routine whose time has come. A
+// timer that slept with the computer can come long after the time, when the run is
+// not wanted any more.
+func (b *Board) fireDueRoutine(ctx context.Context, id uuid.UUID) {
+	if t, err := b.store.GetTask(ctx, id); err == nil && t.IsRoutine() {
+		times := timesOf(*t)
+		if daily, ok := times.(atTimeOfDay); times == nil || ok && !daily.due(schedule.Clock{}.Now()) {
+			logger.Handler.Info("routine: not run, it was paused, has just run or its time is long over", "routine", id)
+			return
+		}
+	}
+	b.fireRoutine(ctx, id)
+}
+
+// fireRoutine runs a routine now. It runs in a dedicated goroutine
 // with no locks held. It builds the instance task via
 // CreateTaskWithOptions, promotes it to in_progress, emits the
 // state-change event, then hands off to the runner.

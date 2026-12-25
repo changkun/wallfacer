@@ -15,6 +15,7 @@ import (
 	"latere.ai/x/pkg/sanitize"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/schedule"
 )
 
 // UpdateTaskStatus moves a task to status, or returns
@@ -506,7 +507,8 @@ func (s *Store) SetTaskTimeout(_ context.Context, id uuid.UUID, minutes int) err
 	})
 }
 
-// UpdateRoutineSchedule sets the routine's fixed-interval schedule. A
+// UpdateRoutineSchedule sets the routine's fixed-interval schedule in place of the
+// time of day that it may have. A
 // non-positive intervalSeconds pauses the routine without altering its
 // enabled flag. Returns an error if the task is not a routine card.
 func (s *Store) UpdateRoutineSchedule(_ context.Context, id uuid.UUID, intervalSeconds int) error {
@@ -518,6 +520,20 @@ func (s *Store) UpdateRoutineSchedule(_ context.Context, id uuid.UUID, intervalS
 			intervalSeconds = 0
 		}
 		t.RoutineIntervalSeconds = intervalSeconds
+		t.RoutineDaily, t.RoutineSetAt = nil, nil
+		return nil
+	})
+}
+
+// UpdateRoutineDaily has the routine run at a time of day in place of the interval
+// that it may have.
+func (s *Store) UpdateRoutineDaily(_ context.Context, id uuid.UUID, daily schedule.Daily) error {
+	return s.mutateTask(id, func(t *Task) error {
+		if !t.IsRoutine() {
+			return fmt.Errorf("task %s is not a routine", id)
+		}
+		t.RoutineDaily, t.RoutineSetAt = &daily, new(time.Now())
+		t.RoutineIntervalSeconds = 0
 		return nil
 	})
 }
@@ -529,6 +545,9 @@ func (s *Store) UpdateRoutineEnabled(_ context.Context, id uuid.UUID, enabled bo
 	return s.mutateTask(id, func(t *Task) error {
 		if !t.IsRoutine() {
 			return fmt.Errorf("task %s is not a routine", id)
+		}
+		if enabled && !t.RoutineEnabled && t.RoutineDaily != nil {
+			t.RoutineSetAt = new(time.Now())
 		}
 		t.RoutineEnabled = enabled
 		if !enabled {

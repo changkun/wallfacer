@@ -51,6 +51,7 @@ const module = "latere.ai/x/wallfacer/"
 var foreign = map[string]string{
 	"time.Time":      "string",
 	"time.Duration":  "number",
+	"time.Weekday":   "number", // 0 is Sunday, as in Date.getDay
 	"uuid.UUID":      "string",
 	"jsontext.Value": "unknown",
 }
