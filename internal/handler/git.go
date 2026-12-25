@@ -196,15 +196,15 @@ func (h *Handler) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var sent []byte
-	sendChanged := func() error {
-		now, err := json.Marshal(collectWorkspaceStatuses(h.visibleWorkspaces(r.Context())), jsonopt.Write)
+	sendChanged := func(ctx context.Context) error {
+		now, err := json.Marshal(collectWorkspaceStatuses(h.visibleWorkspaces(ctx)), jsonopt.Write)
 		if err != nil || bytes.Equal(now, sent) {
 			return err
 		}
 		sent = now
 		return stream.Message(now)
 	}
-	if err := sendChanged(); err != nil {
+	if err := sendChanged(r.Context()); err != nil {
 		return
 	}
 
@@ -218,7 +218,7 @@ func (h *Handler) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		case <-poll.C:
-			err = sendChanged()
+			err = sendChanged(r.Context())
 		case <-keepalive.C:
 			err = stream.Heartbeat()
 		}
