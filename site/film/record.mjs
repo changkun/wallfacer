@@ -29,7 +29,7 @@ cue(0);
 writeFileSync(join(cues, 'done'), '0');
 
 await prepare();
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.SHELL_BIN });
 const context = await browser.newContext({
   viewport: phone ? { width: 390, height: 760 } : { width: 1280, height: 800 },
   deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light', isMobile: phone, hasTouch: phone,
