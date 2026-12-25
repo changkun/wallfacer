@@ -125,19 +125,22 @@ size that a finger can hit.
 - **No logo on a working screen.** The person knows which program is open; the
   first line of the navigation is for what changes, the workspace. The mark is in
   the browser tab and under Settings › About.
-- **The mark is a person at a wall that is being built**: four bricks on a dark tile
+- **The mark is a person at a wall that is being built**: four bricks on a tile
   and a deep blue circle, two courses high, where the next bricks would go. Nothing in
   it is mirrored, because a mirrored one looks like a pattern and not like a wall. The
   bricks are as far from each other as from the circle, and none is cut. One gradient
   goes through the whole wall, from a dull blue to a dull red. The bricks are duller
   than the circle, which is the largest and the brightest thing in the tile and can be
   seen at 16px. White bricks stood out more than it did, and a flat color for each
-  course looked like a flag. The colors are its own, and no palette changes them.
+  course looked like a flag. The tile is white in the light theme and nearly black in
+  the dark one; bricks and circle are the same on both. The colors are its own, and no
+  palette changes them.
   Pressed under Settings › About, the wall goes, and as it is laid again its first
   course lifts the person back up.
-- **The mark is drawn once**, in `ui/brand.svg`. The console shows that file, and
-  `ui-shots/regen.sh` makes the icon of the app from it, which the browser tab and
-  the website use.
+- **The mark is drawn once**, in `ui/brand.svg`, whose tile follows the theme of the
+  page. The console and the website show that file, and `ui-shots/regen.sh` makes a
+  light and a dark icon from it. The tab takes the one that fits the theme of the
+  browser, and the home screen of a phone the dark one.
 - **The accent is not the color of the main button.** The button that starts work
   is ink in every palette, and so is a switch that is on. The accent marks links,
   the focus and what is new. With five colors for states beside it, a colored button

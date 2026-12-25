@@ -18,7 +18,7 @@ These scripts start the console on demo data, open every screen of it in a real 
 | `inspect.mjs` | The rules that hold for every screen. |
 | `checks.mjs` | Opens the scenes in four windows: desktop, desktop in dark, tablet and phone. |
 | `snap.mjs` | Takes pictures of chosen scenes. |
-| `icon.mjs` | Makes the icon of the app from `frontend/src/ui/brand.svg`. |
+| `icon.mjs` | Makes the light and the dark icon of the app from `frontend/src/ui/brand.svg`. |
 | `seed.mjs`, `seed/` | Write the demo data: a day of work on tally, a small time tracker. The head of `seed.mjs` says which file writes what. |
 | `ids.mjs` | The tasks, routines and chats that the demo data and the scenes both name. |
 | `agent.mjs` | The stand-in for Claude Code and Codex. It answers at once, except for the task about signing out, on which it works until the server stops. |

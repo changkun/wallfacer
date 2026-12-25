@@ -83,7 +83,8 @@ you update.
   is closed fades. Where the system asks for less motion, nothing moves.
 
 - Wallfacer has a new logo: a wall that is being built, and someone at it, a blue
-  circle. Press it under Settings › About, and the wall is built again.
+  circle. It is white in the light theme and dark in the dark one. Press it under
+  Settings › About, and the wall is built again.
 
 - A page scrolls beneath the bar at its top, which lets it show through as frosted
   glass. So do the columns of the board, the chat and the list of chats.

@@ -1,12 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <!-- The bricks from the ground up, 5 apart and 5 beside the circle. -->
+  <!-- The tile is light or dark as the page around it is, and dark where a browser does
+       not know light-dark(). The bricks go from the ground up, 5 apart and 5 beside the
+       circle. -->
   <defs>
-    <linearGradient id="brand-tile" x2="0" y2="1"><stop stop-color="#2b2c30"/><stop offset="1" stop-color="#151518"/></linearGradient>
+    <linearGradient id="brand-tile" x2="0" y2="1"><stop stop-color="#2b2c30" style="stop-color: light-dark(#fff, #2b2c30)"/><stop offset="1" stop-color="#151518" style="stop-color: light-dark(#f1f1f4, #151518)"/></linearGradient>
     <linearGradient id="brand-wall" gradientUnits="userSpaceOnUse" y1="17.5" x2="0" y2="81.5"><stop stop-color="#5f86c0"/><stop offset=".333" stop-color="#7f8bb0"/><stop offset=".667" stop-color="#a07f98"/><stop offset="1" stop-color="#bd6a6c"/></linearGradient>
     <linearGradient id="brand-person" x2="0" y2="1"><stop stop-color="#5aa6ff"/><stop offset="1" stop-color="#1f6ff0"/></linearGradient>
   </defs>
   <rect width="100" height="100" rx="23" fill="url(#brand-tile)"/>
-  <rect x=".6" y=".6" width="98.8" height="98.8" rx="22.4" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="1.2"/>
+  <rect x=".6" y=".6" width="98.8" height="98.8" rx="22.4" fill="none" stroke="#ffffff38" style="stroke: light-dark(#00000024, #ffffff38)" stroke-width="1.2"/>
   <g class="wall" fill="url(#brand-wall)">
     <rect x="16.5" y="63.5" width="40.5" height="18" rx="5.5"/>
     <rect x="62" y="63.5" width="21.5" height="18" rx="5.5"/>

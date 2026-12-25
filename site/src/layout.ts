@@ -1,4 +1,5 @@
 // The frame of every page: the head, the header and the footer.
+import brand from '../../frontend/src/ui/brand.svg' with { type: 'text' };
 import type { Assets } from './assets.ts';
 import { escapeHtml, rootOf } from './html.ts';
 import { icons } from './icons.ts';
@@ -34,7 +35,8 @@ export function page({ path, title, description, text, active, body, assets, dia
 <script>try{if(localStorage.getItem('theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}document.documentElement.classList.add('js')</script>
 <link rel="preload" href="${url('inter.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${url('style.css')}">
-<link rel="icon" type="image/png" href="${url('icon.png')}">
+<link rel="icon" type="image/png" href="${url('icon-light.png')}" media="(prefers-color-scheme: light)">
+<link rel="icon" type="image/png" href="${url('icon.png')}" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="${url('icon.png')}">
 <link rel="canonical" href="${ADDRESS}${path}">
 ${languages}
@@ -48,7 +50,7 @@ ${diagrams ? `<script type="module" src="${url('diagrams.js')}"></script>` : ''}
 </head>
 <body>
 <a class="skip" href="#content">${text.nav.skip}</a>
-${header(text, root, url, start, active)}
+${header(text, root, start, active)}
 <main id="content" tabindex="-1">
 ${body}
 </main>
@@ -58,11 +60,11 @@ ${footer(text, root)}
 `;
 }
 
-function header(text: Text, root: string, url: (name: string) => string, start: boolean, active?: string): string {
+function header(text: Text, root: string, start: boolean, active?: string): string {
   const here = (name: string) => (active === name ? ' aria-current="page"' : '');
   const english = text.english && `<span class="roomy">${text.english}</span>`;
   return `<header class="top"><div class="wide">
-<a class="brand" href="${root}${text.path}"><img src="${url('icon.png')}" alt="" width="26" height="26"><span>Wallfacer</span></a>
+<a class="brand" href="${root}${text.path}"><span class="brand-mark" aria-hidden="true">${brand}</span><span>Wallfacer</span></a>
 <nav>
 <a href="${root}docs/"${here('guide')}>${text.nav.guide}${english}</a>
 <a class="roomy" href="${root}changelog/"${here('changelog')}>${text.nav.changelog}${english}</a>

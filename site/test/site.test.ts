@@ -39,6 +39,12 @@ describe('the built site', () => {
   });
 
   // Fitted into the frame, the dark film leaves a line at its side that shows the light still.
+  test('shows the mark in the theme of the page, and on a tab in that of the browser', () => {
+    const start = pages.get('')!;
+    expect(start).toMatch(/class="brand-mark"[^>]*><svg[^]*light-dark\(/);
+    expect(start).toMatch(/rel="icon"[^>]*icon-light\.[^>]*media="\(prefers-color-scheme: light\)"/);
+    expect(start).toMatch(/rel="icon"[^>]*icon\.[^>]*media="\(prefers-color-scheme: dark\)"/);
+  });
   test('fills the frame of the film with the still and the film', async () => {
     const style = (await readdir(join(out, 'a'))).find((f) => f.startsWith('style.'))!;
     const css = await Bun.file(join(out, 'a', style)).text();

@@ -61,7 +61,7 @@ a > .icon { margin-left: 0.35em; }
 .top { position: fixed; z-index: 2; inset: 0 0 auto; height: var(--bar); background: var(--ground); border-bottom: 1px solid var(--line); }
 .top .wide { display: flex; align-items: center; justify-content: space-between; height: 100%; }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: 16px; font-weight: var(--strong); letter-spacing: -0.014em; text-decoration: none; }
-.brand img { border-radius: 6px; }
+.brand-mark, .brand-mark svg { display: block; width: 26px; height: 26px; }
 .top nav { display: flex; align-items: center; gap: 2px; margin-right: -9px; }
 .top nav > * { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--ink-2); font-size: 14px; font-weight: var(--medium); text-decoration: none; white-space: nowrap; }
 .top nav > :hover, .top nav > [aria-current] { color: var(--ink); background: var(--sunk); }
