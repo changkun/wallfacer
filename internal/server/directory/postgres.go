@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"latere.ai/x/pkg/retry"
 )
 
 // postgres keeps the tables in a database.
@@ -30,17 +31,20 @@ func (p *postgres) view(ctx context.Context, read func(tx) error) error {
 // change runs in a transaction that the database refuses when another one read
 // or wrote the same at that moment. The refused one is run again.
 func (p *postgres) change(ctx context.Context, work func(tx) error) error {
-	for try := 1; ; try++ {
+	return retry.Do(ctx, collisions, func(ctx context.Context) error {
 		err := pgx.BeginTxFunc(ctx, p.pool, pgx.TxOptions{IsoLevel: pgx.Serializable}, func(t pgx.Tx) error {
 			return work(tx{pgRows{t}})
 		})
-		if try == mostTries || !collided(err) {
-			return err
+		if !collided(err) {
+			return retry.Stop(err)
 		}
-	}
+		return err
+	})
 }
 
-const mostTries = 10
+// collisions has changes that met try again at different moments. At once they would
+// meet again, and refuse each other until none has a try left.
+var collisions = retry.Policy{MaxAttempts: 10, Base: 5 * time.Millisecond, Max: 200 * time.Millisecond, Jitter: 1}
 
 // collided reports whether a change met another one. Two that add the same row
 // can also find out by the unique index.
