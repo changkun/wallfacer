@@ -37,6 +37,12 @@ func (h *Handler) MoveTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		fail(w, r, failTaskNotFound, nil)
 		return
 	}
+	if req.After != nil {
+		if _, ok := s.FindTask(r.Context(), principalFromRequest(r), *req.After); !ok {
+			fail(w, r, failTaskMoveAfter, nil)
+			return
+		}
+	}
 	switch err := s.MoveTask(r.Context(), id, req.After); {
 	case errors.Is(err, store.ErrMoveTask):
 		fail(w, r, failTaskMove, nil)
