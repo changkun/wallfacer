@@ -53,7 +53,8 @@ committed: the commit log already holds that.
 
 - The history of a task has one line for each thing that happened, in plain
   words and with the names of folders instead of full paths. A commit, a merge
-  or a sync used to leave up to six lines each.
+  or a sync used to leave up to six lines each. When a test has failed so often
+  that automation no longer goes on by itself, the history says so.
 
 - gRPC-Go v1.83.2, past GO-2026-6443 (GHSA-2v4p-qf9q-27wj), in which a gRPC
   xDS server crashes on a request that carries neither an `:authority` nor a

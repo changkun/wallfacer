@@ -46,7 +46,7 @@ func TestRunCommitTransition_UsesCapturedStoreAcrossSnapshotSwap(t *testing.T) {
 
 	// Launch the transition against sA, then immediately reassign h.store to sB,
 	// racing the goroutine just like the workspace subscription would.
-	h.runCommitTransition(sA, task.ID, "session-1", store.TriggerUser, "commit error: ")
+	h.runCommitTransition(sA, task.ID, "session-1", store.TriggerUser)
 	h.applySnapshot(workspace.Snapshot{Store: sB, Key: "b"})
 
 	var updated *store.Task
@@ -117,7 +117,7 @@ func TestRunCommitTransition_MissingWorktreesAndFailedRecoveryDoesNotCommit(t *t
 		t.Fatalf("UpdateTaskWorktrees: %v", err)
 	}
 
-	h.runCommitTransition(s, task.ID, "session-1", store.TriggerUser, "commit error: ")
+	h.runCommitTransition(s, task.ID, "session-1", store.TriggerUser)
 
 	// Let the goroutine run to completion. The fix returns early on the
 	// double-failure path, so runner.Commit must never be called with the

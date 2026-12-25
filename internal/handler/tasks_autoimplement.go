@@ -265,6 +265,8 @@ func (h *Handler) tryAutoPromote(ctx context.Context) {
 					if t.TestFailCount >= constants.MaxTestFailRetries {
 						logger.Handler.Info("auto-promote: skipping task — test fail cap reached",
 							"task", t.ID, "test_fail_count", t.TestFailCount, "max", constants.MaxTestFailRetries)
+						h.recordOnce(ctx, s, t.ID, fmt.Sprintf(
+							"The test failed %d times in a row, so automation does not go on. Reply to the agent to continue.", t.TestFailCount))
 						continue
 					}
 					candidates = append(candidates, autoPromoteCandidate{
@@ -393,15 +395,12 @@ func (h *Handler) tryAutoPromote(ctx context.Context) {
 					if freshTask.TestFailCount >= constants.MaxTestFailRetries {
 						logger.Handler.Info("auto-promote: test fail cap reached, stopping auto-resume",
 							"task", freshTask.ID, "test_fail_count", freshTask.TestFailCount)
-						h.insertEventOrLog(ctx, freshTask.ID, store.EventTypeSystem, map[string]string{
-							"result": fmt.Sprintf("Auto-resume halted: %d consecutive test failures (cap: %d). Manual feedback required to continue.", freshTask.TestFailCount, constants.MaxTestFailRetries),
-						})
 						continue
 					}
 
 					logger.Handler.Info("auto-promote: resuming waiting task from failed test feedback",
 						"task", freshTask.ID)
-					if err := h.resumeWaitingTaskWithFeedbackLocked(ctx, freshTask, freshTask.PendingTestFeedback, store.TriggerFeedback, "Autoimplement: resuming task with failed test feedback."); err != nil {
+					if err := h.resumeWaitingTaskWithFeedbackLocked(ctx, freshTask, freshTask.PendingTestFeedback, store.TriggerFeedback, "The reply came from automation, because the test failed."); err != nil {
 						logger.Handler.Error("auto-promote resume failed test feedback", "task", freshTask.ID, "error", err)
 						h.breakers["auto-promote"].recordFailure(&freshTask.ID, err.Error())
 						continue
@@ -628,9 +627,6 @@ func (h *Handler) checkAndSyncWaitingTasks(ctx context.Context) {
 		h.incAutoimplementAction("sync_watcher", "synced")
 		h.insertEventOrLog(ctx, t.ID, store.EventTypeStateChange,
 			store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusInProgress, store.TriggerSync, nil))
-		h.insertEventOrLog(ctx, t.ID, store.EventTypeSystem, map[string]string{
-			"result": "Auto-syncing: worktree is behind the default branch.",
-		})
 
 		sessionID := ""
 		if t.SessionID != nil {
@@ -825,9 +821,6 @@ func (h *Handler) tryAutoTest(ctx context.Context) {
 				h.closeFeedbackWaitingSpan(ctx, c.task.ID)
 				h.insertEventOrLog(ctx, c.task.ID, store.EventTypeStateChange,
 					store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusInProgress, store.TriggerAutoTest, nil))
-				h.insertEventOrLog(ctx, c.task.ID, store.EventTypeSystem, map[string]string{
-					"result": "Auto-test: triggering test verification agent.",
-				})
 
 				h.runner.RunBackground(c.task.ID, c.testPrompt, "", false)
 				testInProgress++
@@ -1041,13 +1034,11 @@ func (h *Handler) submitAutoSubmitCandidate(ctx context.Context, c autoSubmitCan
 		return false
 	}
 	logger.Handler.Info("auto-submit: completing verified waiting task", "task", t.ID)
-	autoSubmitMsg := "Auto-submit: task verified with passing tests, up to date, and no conflicts."
 	if c.naturallyComplete {
-		autoSubmitMsg = "Auto-submit: task naturally completed, up to date, and no conflicts."
+		h.insertEventOrLog(ctx, t.ID, store.EventTypeSystem, map[string]string{
+			"result": "Automation finishes the task without a test, because tests are switched off.",
+		})
 	}
-	h.insertEventOrLog(ctx, t.ID, store.EventTypeSystem, map[string]string{
-		"result": autoSubmitMsg,
-	})
 	h.closeFeedbackWaitingSpan(ctx, t.ID)
 
 	if err := c.store.UpdateTaskStatus(ctx, t.ID, store.TaskStatusCommitting); err != nil {
@@ -1057,7 +1048,7 @@ func (h *Handler) submitAutoSubmitCandidate(ctx context.Context, c autoSubmitCan
 	}
 	h.insertEventOrLog(ctx, t.ID, store.EventTypeStateChange,
 		store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusCommitting, store.TriggerAutoSubmit, nil))
-	h.runCommitTransition(c.store, t.ID, value(t.SessionID), store.TriggerAutoSubmit, "auto-submit: commit failed: ")
+	h.runCommitTransition(c.store, t.ID, value(t.SessionID), store.TriggerAutoSubmit)
 	h.incAutoimplementAction("auto_submitter", "submitted")
 	return true
 }
@@ -1319,7 +1310,7 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 	// immediate, visible feedback (the run itself takes minutes in the
 	// background; without this the UI looks inert until it finishes).
 	h.insertEventOrLog(ctx, t.ID, store.EventTypeSystem, map[string]string{
-		"result": fmt.Sprintf("Review: adversarial verification started (%d critics, up to %d rounds).", forks, rounds),
+		"result": fmt.Sprintf("A review of the work was started with %s.", counted(forks, "reviewer")),
 	})
 
 	var result *wadversarial.VerifyResult
@@ -1335,7 +1326,7 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 	if err != nil {
 		h.breakers["auto-review"].recordFailure(&t.ID, err.Error())
 		h.insertEventOrLog(ctx, t.ID, store.EventTypeSystem, map[string]string{
-			"result": "Review: not finished: " + err.Error(),
+			"result": "The review was not finished: " + err.Error(),
 		})
 		if sErr := h.storeUnfinishedReview(ctx, s, t.ID, reviewFailed, ""); sErr != nil {
 			return errors.Join(err, sErr)
@@ -1377,7 +1368,7 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 			reason = reviewFailed
 		}
 		h.insertEventOrLog(ctx, t.ID, store.EventTypeSystem, map[string]string{
-			"result": "Review: not finished. " + reason,
+			"result": "The review was not finished. " + reason,
 		})
 		return h.storeUnfinishedReview(ctx, s, t.ID, reason, result.SessionDir)
 	}
@@ -1393,11 +1384,11 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 	// resumes it, which clears the outcome and leads to a new review.
 	if result.Unresolved == 0 {
 		h.insertEventOrLog(ctx, t.ID, store.EventTypeSystem, map[string]string{
-			"result": "Review: verification clean — no unresolved attacks.",
+			"result": "The review found no problems.",
 		})
 	} else {
 		h.insertEventOrLog(ctx, t.ID, store.EventTypeSystem, map[string]string{
-			"result": fmt.Sprintf("Review: %d unresolved attack(s); task halted for review — confirm or resume with steering to re-verify.", result.Unresolved),
+			"result": fmt.Sprintf("The review found %s. Reply to the agent, or finish the task as it is.", counted(result.Unresolved, "problem")),
 		})
 	}
 	return nil

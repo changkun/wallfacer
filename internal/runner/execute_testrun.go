@@ -34,7 +34,7 @@ func (x *taskRun) finishTest(answer string) {
 	}
 	// The summary of the test is there when the task shows its verdict.
 	x.r.GenerateTestOversight(x.id, x.task.TestRunStartTurn)
-	x.note("Test verification complete: " + strings.ToUpper(verdict))
+	x.note("The test " + map[string]string{"pass": "passed.", "fail": "failed."}[verdict])
 	if x.move(store.TaskStatusWaiting, store.TriggerSystem) == nil {
 		x.beginWaiting()
 	}

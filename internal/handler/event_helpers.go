@@ -5,12 +5,16 @@ package handler
 
 import (
 	"context"
+	"encoding/json/v2"
+	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/authkit"
 
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -79,4 +83,35 @@ func actorTypeFor(c *authkit.Identity) store.ActorType {
 		return store.ActorService
 	}
 	return store.ActorUser
+}
+
+// recordOnce adds a sentence to the history of a task unless it is there since
+// the task last changed its state. It is for what a watcher finds again on every
+// round.
+func (h *Handler) recordOnce(ctx context.Context, s *store.Store, taskID uuid.UUID, sentence string) {
+	events, err := s.GetEvents(ctx, taskID)
+	if err != nil {
+		logger.Handler.Error("read the history of a task", "task", taskID, "error", err)
+		return
+	}
+	for _, e := range slices.Backward(events) {
+		var said struct {
+			Result string `json:"result"`
+		}
+		if e.EventType == store.EventTypeStateChange {
+			break
+		}
+		if e.EventType == store.EventTypeSystem && json.Unmarshal(e.Data, &said, jsonopt.Read) == nil && said.Result == sentence {
+			return
+		}
+	}
+	h.insertEventOrLogTo(ctx, s, taskID, store.EventTypeSystem, map[string]string{"result": sentence})
+}
+
+// counted puts a number and what it counts into a sentence.
+func counted(n int, thing string) string {
+	if n == 1 {
+		return "1 " + thing
+	}
+	return fmt.Sprintf("%d %ss", n, thing)
 }

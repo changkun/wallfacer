@@ -5,7 +5,6 @@ package handler
 
 import (
 	"context"
-	"fmt"
 	"math"
 	"net/http"
 	"path/filepath"
@@ -754,7 +753,7 @@ func (h *Handler) openWatcherBreaker(watcherName string, taskID *uuid.UUID, reas
 	failures := wb.recordFailure(taskID, reason)
 	if taskID != nil {
 		h.insertEventOrLog(h.runner.ShutdownCtx(), *taskID, store.EventTypeSystem, map[string]string{
-			"result": fmt.Sprintf("[%s] circuit breaker opened: %s", watcherName, reason),
+			"result": "Automation pauses because of this problem and tries again later.",
 		})
 	}
 	logger.Handler.Warn("watcher circuit breaker opened",

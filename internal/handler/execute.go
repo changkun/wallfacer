@@ -6,9 +6,9 @@ package handler
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -221,7 +221,8 @@ func (h *Handler) resumeWaitingTaskWithFeedbackLocked(ctx context.Context, task 
 
 // runCommitTransition launches the commit pipeline in a background goroutine.
 // On success it transitions the task to done; on failure it transitions to
-// failed (or back to waiting for recoverable commit-message errors). The
+// failed (or back to waiting for recoverable commit-message errors). The runner
+// has the reason on record by then, so only the change is recorded here. The
 // trigger identifies whether this was user-initiated or auto-submit.
 //
 // The goroutine runs under the runner's shutdown context and not the
@@ -229,7 +230,7 @@ func (h *Handler) resumeWaitingTaskWithFeedbackLocked(ctx context.Context, task 
 // the server does.
 //
 //nolint:contextcheck // the commit pipeline outlives the request that started it
-func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionID string, trigger store.Trigger, failurePrefix string) {
+func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionID string, trigger store.Trigger) {
 	h.goBackground("commit-transition", func() {
 		if s == nil {
 			logger.Handler.Error("commit transition skipped: no store", "task", taskID)
@@ -243,20 +244,23 @@ func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionI
 				logger.Handler.Error("restore task worktrees for commit", "task", taskID, "error", err)
 			}
 			if missing := missingTaskWorktrees(task); len(missing) > 0 {
-				err := fmt.Errorf("the working copy is missing for: %s", strings.Join(missing, ", "))
+				for i, repo := range missing {
+					missing[i] = filepath.Base(repo)
+				}
+				gone := "Nothing was committed, because the working copy of the task is gone for " + strings.Join(missing, ", ") + "."
 				if waitErr := s.ForceUpdateTaskStatus(bgCtx, taskID, store.TaskStatusWaiting); waitErr != nil {
 					// Validation already established the worktrees are missing.
 					// If the recovery transition to waiting also failed, do not
 					// fall through to Commit with known-missing worktrees; log
 					// and leave the task in committing for the next reconcile.
 					logger.Handler.Error("commit: worktree validation failed and recovery to waiting failed",
-						"task", taskID, "validate_error", err, "wait_error", waitErr)
+						"task", taskID, "validate_error", gone, "wait_error", waitErr)
 					return
 				}
 				h.insertEventOrLogTo(bgCtx, s, taskID, store.EventTypeStateChange,
 					store.NewStateChangeData(store.TaskStatusCommitting, store.TaskStatusWaiting, trigger, nil))
 				h.insertEventOrLogTo(bgCtx, s, taskID, store.EventTypeError, map[string]string{
-					"error": err.Error(),
+					"error": gone,
 				})
 				return
 			}
@@ -266,9 +270,6 @@ func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionI
 				if waitErr := s.ForceUpdateTaskStatus(bgCtx, taskID, store.TaskStatusWaiting); waitErr == nil {
 					h.insertEventOrLogTo(bgCtx, s, taskID, store.EventTypeStateChange,
 						store.NewStateChangeData(store.TaskStatusCommitting, store.TaskStatusWaiting, trigger, nil))
-					h.insertEventOrLogTo(bgCtx, s, taskID, store.EventTypeSystem, map[string]string{
-						"result": "Commit aborted: commit message generation failed. Task returned to waiting for review.",
-					})
 					if trigger != store.TriggerUser {
 						h.pauseAllAutomation(&taskID, "auto-submit", err.Error())
 					}
@@ -278,9 +279,6 @@ func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionI
 			if statusErr := s.UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed); statusErr != nil {
 				logger.Handler.Error("update task status to failed after commit error", "task", taskID, "error", statusErr)
 			}
-			h.insertEventOrLogTo(bgCtx, s, taskID, store.EventTypeError, map[string]string{
-				"error": failurePrefix + err.Error(),
-			})
 			h.insertEventOrLogTo(bgCtx, s, taskID, store.EventTypeStateChange,
 				store.NewStateChangeData(store.TaskStatusCommitting, store.TaskStatusFailed, trigger, nil))
 			if trigger != store.TriggerUser {
@@ -345,7 +343,7 @@ func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.U
 		}
 		h.insertEventOrLogTo(r.Context(), s, id, store.EventTypeStateChange,
 			store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusCommitting, store.TriggerUser, nil))
-		h.runCommitTransition(s, id, value(task.SessionID), store.TriggerUser, "commit failed: ")
+		h.runCommitTransition(s, id, value(task.SessionID), store.TriggerUser)
 	} else {
 		// There is no work to commit. The state machine knows no way from
 		// waiting to done, so that no work is left behind.
@@ -719,7 +717,7 @@ func (h *Handler) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	h.insertEventOrLog(r.Context(), id, store.EventTypeStateChange,
 		store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusInProgress, store.TriggerUser, nil))
 	h.insertEventOrLog(r.Context(), id, store.EventTypeSystem, map[string]string{
-		"result":      "Test verification started",
+		"result":      "A test of the work was started.",
 		"test_prompt": testPrompt,
 	})
 
