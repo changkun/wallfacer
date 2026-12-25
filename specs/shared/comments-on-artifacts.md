@@ -25,8 +25,11 @@ dispatched_task_id: null
 
 A person points at a place in something an agent made, says what is wrong with
 it, and sends that to the agent, which makes the next version. This works in the
-same way for a spec, the changes of a task, a page, and a drawing. It replaces
-three separate systems.
+same way for a spec, the changes of a task, a page, a drawing, and the console
+itself: whoever develops wallfacer with wallfacer points at a button and says what
+it should do. It replaces three separate systems.
+
+**On hold since 2026-12-25.** The other three specs of that day are built first.
 
 ## Problem
 
@@ -51,12 +54,15 @@ comments. In particular:
   other machine and nobody is told (`internal/coordinator/accept.go`).
 - **Everything exists twice or more:** the input form four times, and the store,
   the anchor, the marker beside a line and the card twice.
+- **The console cannot be pointed at.** To change a screen of wallfacer, a person
+  takes a picture, describes where to look, and leaves it to the agent to find the
+  component.
 
 ## Terms
 
 | Term | Meaning |
 |---|---|
-| **Artifact** | Something with an address and versions that a person can point into: a spec, the changes of a task, a page, a drawing |
+| **Artifact** | Something with an address and versions that a person can point into: a spec, the changes of a task, a page, a drawing, a screen of the console |
 | **Version** | One state of an artifact, named by the hash of its content |
 | **Anchor** | The place a comment is about: a quote and what surrounds it, or the id of a shape |
 | **Thread** | An anchor and the comments on it. It is open or resolved |
@@ -70,7 +76,7 @@ comments. In particular:
 // A Thread is a conversation about one place of an artifact.
 type Thread struct {
 	ID       string
-	Artifact Ref    // kind and id: spec, changes, page, drawing
+	Artifact Ref    // kind and id: spec, changes, page, drawing, screen
 	Version  string // the version the comment was written on
 	Anchor   Anchor
 	Comments []Comment
@@ -80,8 +86,8 @@ type Thread struct {
 
 // An Anchor finds its place by what is written there, not by a number.
 type Anchor struct {
-	Part   string // the file of a change, and its side; empty for the others
-	Quote  string // the text itself; empty for a shape
+	Part   string // the file of a change and its side, or the component of a screen
+	Quote  string // the text itself, or the name of a control; empty for a shape
 	Before string
 	After  string
 	Line   int    // a hint that decides between equal quotes
@@ -121,6 +127,7 @@ sharing, sending, the routes and the screen.
 | `changes` | Task | Each file, old and new side | The task's agent, by feedback |
 | `page` | Workspace and path under `artifacts/` | What the page shows, see below | The task or chat that wrote it |
 | `drawing` | Workspace | The labels, by id of the shape | A chat about the workspace |
+| `screen` | Workspace with the source, and the address of the page without its ids | Known to the browser only, see below | A new task in that workspace, or the one that has the last round |
 
 A pull request on GitHub is not a kind. Its comments are GitHub's.
 
@@ -188,7 +195,47 @@ Pages are overwritten in place today. The server keeps a copy of each version
 that a thread or a round names, by hash, in the workspace's data folder, so that
 "before" and "after" can be shown side by side.
 
-### The console
+### The console itself
+
+The person switches to pointing with a command of the search and a key. From then
+on the control under the pointer has a frame with its name. A press opens the form
+beside it **instead of** pressing the control, and Escape ends it. It lies on top of
+everything, so a dialog or an open menu can be pointed at as well: pointing is the
+topmost layer, and a menu below it stays open.
+
+**How a control is named.** The console is a page of our own, so no script has to be
+put into it, unlike a page of an agent. A thread on a screen stores:
+
+| Field of the anchor | On a screen | Example |
+|---|---|---|
+| `Part` | The component's file | `frontend/src/board/TaskCard.vue` |
+| `Quote` | Role and name of the control, or the text pointed at | `button "Start"` |
+| `Before` | The named places around it, from outside | `main, Waiting, Rename the store` |
+
+The file comes from the build: it writes the path of a component into the first
+element of its template, as an attribute. Vue knows the component of an element in
+its development build only, and its field for that is not public. The attribute costs
+a few kilobytes and is what makes the comment useful, because the agent opens the
+right file at once. The round adds the size of the window, the theme and the HTML of
+the control without its children's data, at most 2 KB.
+
+**Where it is found again.** Only the browser can look, so the server returns these
+threads without a place, and the console searches each time a page is shown: the
+component, then role and name, then the places around. The rule for a tie or a miss
+is the same as for text.
+
+**Who can use it.** It is offered while one of the person's workspaces holds the
+source of wallfacer, which is known by the module name in its `go.mod`. For everybody
+else there is nothing to see. The comments belong to that workspace, whichever one
+is on the screen, and the version is the commit that the running console was built
+from.
+
+**The next version** is a build. The thread shows the changes of the round and says
+"Not in this console yet" until the running one is built from a commit that has them.
+Seeing it earlier needs a preview of the task's worktree, which is the subject of
+[live serve](../local/live-serve.md).
+
+### Screens for comments
 
 One folder `frontend/src/comments/` holds the store, the form, the card, the
 margin, the list of threads without a place, and the bar "3 open, send to the
@@ -230,6 +277,7 @@ line is. This goes away:
   changes and the output of agents never cross the connection. A quote from a
   change or a page is exactly that. So **only spec threads can be shared** until
   the owner decides otherwise (question 1).
+- Comments on a screen are never shared: names of controls can be titles of tasks.
 - A comment never changes a file of the repository.
 - Old instances send frames named `spec-comment`. The coordinator has to accept
   them until no old instance is left, or refuse them with a sentence that says to
@@ -247,7 +295,8 @@ Each step ships by itself and leaves nothing in two forms.
    feedback becomes a round. Comments that are still in a browser are sent to the
    server once.
 4. **Pages**, with the script and the kept versions.
-5. **Drawings.**
+5. **The console itself.** It needs steps 1 and 2 only, so it can come before 3 and 4.
+6. **Drawings.**
 
 ## Tests
 
@@ -258,6 +307,11 @@ Each step ships by itself and leaves nothing in two forms.
   still in the form.
 - A page that sends made-up messages adds no comment and runs nothing in the
   console.
+- On a screen, a press while pointing opens the form and does not press the control,
+  also in a dialog and in an open menu.
+- A thread on a button finds it after the button moved, and has no place after it was
+  renamed or a second one of that name appeared beside it.
+- Every component with a template carries its file in a production build.
 - With sharing on, no frame carries a quote of a change or a page. This is the
   regression test that the data boundary asks for.
 
@@ -280,3 +334,7 @@ Each step ships by itself and leaves nothing in two forms.
 4. **Does a page of a task show before its merge?** The loop needs it, because
    the agent works in its worktree. Suggested: yes, from the worktree, as part of
    step 4.
+5. **Other apps than the console?** An app that is developed in a workspace could load
+   the same layer as one script, and comments on it would go to that workspace.
+   Suggested: yes, after live serve, because that is where such an app is shown. The
+   build step that names the component would then be a small plugin of its own.
