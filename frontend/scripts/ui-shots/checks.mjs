@@ -33,7 +33,7 @@ await inParallel(jobs, AT_ONCE, async ({ name, view }) => {
   let open;
   try {
     open = await visit(browser, base, name, view);
-    wrong = [...await open.page.evaluate(inspect, { foreign: SCENES[name].foreign }), ...open.errors.map((e) => `error on the page: ${e}`)];
+    wrong = [...new Set([...await open.page.evaluate(inspect, { foreign: SCENES[name].foreign }), ...open.errors.map((e) => `error on the page: ${e}`)])];
     if (wrong.length && shots) await open.page.screenshot({ path: `${shots}/${name} ${view.name}.png` });
   } catch (e) {
     wrong = [`the screen did not come up: ${e.message.split('\n').slice(0, 4).join(' ')}`];

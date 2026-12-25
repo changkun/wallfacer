@@ -76,6 +76,10 @@ export function chosen() {
   return names;
 }
 
+// The browser repeats a failed request without its address, and Excalidraw asks
+// for an event that browsers no longer give.
+const NO_FAULT = /^Failed to load resource|^Permissions policy violation: unload/;
+
 /** Opens a scene in a page of its own, so that nothing of one reaches the next. */
 export async function visit(browser, base, name, { width, height, theme = 'light', scale = 1 }) {
   const scene = SCENES[name];
@@ -85,7 +89,8 @@ export async function visit(browser, base, name, { width, height, theme = 'light
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.request().method()} ${new URL(r.url()).pathname} answered ${r.status()}`); });
+  page.on('console', (m) => { if (m.type() === 'error' && !NO_FAULT.test(m.text())) errors.push(m.text()); });
   await page.goto(base + scene.at, { waitUntil: 'load' });
   // The streams of the console stay open, so the page is never idle. It is
   // ready once the frame stands and nothing says that it is loading.
