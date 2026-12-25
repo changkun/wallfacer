@@ -52,6 +52,7 @@ type TaskCreateOptions struct {
 	ScheduledAt        *time.Time
 	DependsOn          []string
 	SpecSourcePath     string
+	SpecSourceFolder   string // the workspace folder that SpecSourcePath is relative to
 	ModelOverride      string
 	CustomPassPatterns []string
 	CustomFailPatterns []string
@@ -170,6 +171,7 @@ func newTask(opts TaskCreateOptions) *Task {
 	}
 
 	task.SpecSourcePath = opts.SpecSourcePath
+	task.SpecSourceFolder = opts.SpecSourceFolder
 
 	// Sandbox.
 	if opts.Sandbox != "" {

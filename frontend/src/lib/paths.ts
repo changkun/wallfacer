@@ -12,6 +12,15 @@ export function parentOf(path: string): string {
   return /^([\\/]|[A-Za-z]:[\\/])$/.test(parent) ? parent : parent.replace(/[\\/]+$/, '');
 }
 
+/** What to call each of these folders: its name, after its parent when two have the same. */
+export function folderNames(folders: string[]): Map<string, string> {
+  return new Map(folders.map((folder) => {
+    const name = basename(folder);
+    const alone = folders.filter((other) => basename(other) === name).length === 1;
+    return [folder, alone ? name : `${basename(parentOf(folder))}/${name}`];
+  }));
+}
+
 /** The folders on the way to this one, from the root on. */
 export function trail(path: string): { label: string; path: string }[] {
   const steps: { label: string; path: string }[] = [];

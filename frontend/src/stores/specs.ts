@@ -3,11 +3,12 @@
 // same one. Two folders can have a spec at the same path, so a spec is known by
 // both.
 import { defineStore } from 'pinia';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { api } from '../api/client';
 import type { SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecStaleCandidate, SpecStaleCandidates, SpecTree } from '../api/types';
 import { reason } from '../ui/action';
 import { useToastStore } from '../ui/toast';
+import { useConfigStore } from './config';
 
 /** A spec of the tree, with the lists that the server leaves out when they are empty. */
 export type Spec = SpecNode & { workspace: string; spec: SpecHeader; children: string[] };
@@ -77,19 +78,26 @@ export const useSpecStore = defineStore('specs', () => {
     useToastStore().push(`Your first spec was created at ${spec.path}. You can rename or move the file.`, { kind: 'success' });
   }
 
+  // An answer that a later request, or another workspace, has overtaken is dropped.
+  let asked = 0;
   async function fetchTree() {
+    const mine = ++asked;
     loading.value = true;
     try {
-      applyTree(await api<SpecTree>('GET', '/api/specs/tree'));
+      const answer = await api<SpecTree>('GET', '/api/specs/tree');
+      if (mine === asked) applyTree(answer);
     } catch (e) {
-      error.value = reason(e);
-    } finally {
-      loading.value = false;
+      if (mine === asked) error.value = reason(e);
     }
+    if (mine === asked) loading.value = false;
   }
 
-  /** Forgets everything, for another workspace. */
+  // Another workspace has other specs, whichever page is shown.
+  watch(() => useConfigStore().foldersKey, (_now, before) => { if (before) clear(); }, { flush: 'sync' });
   function clear() {
+    asked++;
+    askedStale++;
+    loading.value = false;
     folders.value = [];
     tree.value = [];
     loaded.value = false;
@@ -102,6 +110,7 @@ export const useSpecStore = defineStore('specs', () => {
 
   // Asked for apart from the tree: the server reads the history of git for it.
   const stale = ref<SpecStaleCandidate[]>([]);
+  let askedStale = 0;
   /**
    * What has changed since a complete spec was last updated. The server names
    * only the path, so nothing is said where two folders have the same one.
@@ -110,9 +119,10 @@ export const useSpecStore = defineStore('specs', () => {
     const candidate = stale.value.find((c) => c.path === spec.path);
     return candidate && folders.value.filter((f) => f.nodes.some((n) => n.path === spec.path)).length === 1 ? candidate : undefined;
   }
-  async function findStale(): Promise<number> {
-    stale.value = (await api<SpecStaleCandidates>('GET', '/api/specs/stale-candidates')).candidates ?? [];
-    return stale.value.length;
+  async function findStale() {
+    const mine = ++askedStale;
+    const { candidates } = await api<SpecStaleCandidates>('GET', '/api/specs/stale-candidates');
+    if (mine === askedStale) stale.value = candidates ?? [];
   }
 
   /** Gives a spec, or the roadmap of a folder, the focus; '' takes it away. */
@@ -132,7 +142,7 @@ export const useSpecStore = defineStore('specs', () => {
   }
 
   return {
-    folders, tree, loaded, loading, error, find, applyTree, fetchTree, clear,
+    folders, tree, loaded, loading, error, find, applyTree, fetchTree,
     stale, staleOf, findStale,
     focusedSpecPath, focusedSpecFolder, focusedNode, focusedIndex, focusedTaskId, focusedTaskTitle, focusedTaskPrompt, focusSpec, focusTask,
   };

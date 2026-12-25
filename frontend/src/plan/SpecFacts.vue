@@ -7,6 +7,7 @@ import { api } from '../api/client';
 import { date } from '../lib/format';
 import { labelOf, TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
+import { folderNames } from '../lib/paths';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { taskName } from '../task/dependencies';
 import AppIcon from '../ui/AppIcon.vue';
@@ -26,6 +27,8 @@ const props = defineProps<{
 const specs = useSpecStore();
 const link = useSpecLink();
 
+/** The folder it is in, where there are several. */
+const folder = computed(() => (specs.folders.length > 1 ? folderNames(specs.folders.map((f) => f.workspace)).get(props.spec.workspace) : ''));
 const header = computed(() => props.spec.spec);
 const status = computed(() => statusOf(props.spec));
 const kind = computed(() => (props.spec.is_leaf ? 'Implementation' : 'Design'));
@@ -50,6 +53,7 @@ const pull = useResource(
     <p class="facts__line">
       <span class="pill" :class="`pill-${status.tone}`"><span class="pill-dot" />{{ status.label }}</span>
       <template v-if="!header.doc"><span>{{ kind }}</span><span v-if="header.effort">{{ labelOf(EFFORT, header.effort) }} effort</span></template>
+      <span v-if="folder" :title="spec.workspace">{{ folder }}</span>
       <span class="facts__path"><code :title="spec.path">{{ shortened(spec.path, 60) }}</code><CopyButton :text="spec.path" label="Copy the path" /></span>
     </p>
     <dl v-if="!header.doc">

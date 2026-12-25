@@ -183,6 +183,15 @@ export function useSending({ talks, chats, ask, create, isShown, tick, refused }
 
   // --- The messages that wait ---------------------------------------------------------
 
+  /** The message that a person is changing. It holds back its chat until they are done. */
+  let held = '';
+  let missed = false; // its turn came meanwhile
+  function hold(item: string) {
+    held = item;
+    if (!item && missed) void drain();
+    missed = false;
+  }
+
   let queued = 0;
   function queue(id: string, message: Message) {
     title(id, message.text);
@@ -203,7 +212,8 @@ export function useSending({ talks, chats, ask, create, isShown, tick, refused }
     if (busy.value) return;
     const [next] = chats().flatMap((c) => {
       const [first] = kept(c.id).waiting;
-      return first && !first.refused ? [{ id: c.id, first }] : [];
+      if (first && first.id === held) missed = true;
+      return first && !first.refused && first.id !== held ? [{ id: c.id, first }] : [];
     }).sort((a, b) => a.first.at - b.first.at);
     if (!next) return;
     // Another tab may have sent it. What is on its way is no longer kept, so
@@ -239,5 +249,5 @@ export function useSending({ talks, chats, ask, create, isShown, tick, refused }
   }
   onScopeDispose(reset);
 
-  return { running, busy, isAnswering, learn, send, stop, change, drop, sendWaiting, reset };
+  return { running, busy, isAnswering, learn, send, stop, change, drop, hold, sendWaiting, reset };
 }
