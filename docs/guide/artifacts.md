@@ -15,7 +15,7 @@ New files appear within a few seconds.
 
 The list at the top right has the pages first, the newest at the top, and then the other files, each with its size and age. The page that you choose is shown below. The address names it, so you can send a link to it.
 
-**Open in a new tab** shows it alone, for slides in full screen or a page with keys of its own.
+**Open in a new tab** shows it alone, for slides in full screen or a page with keys of its own. On a server with a key, the address of that tab contains the key, so do not pass it on; the address of the Artifacts page does not.
 
 When the file changes while you look at it, the page says so. **Show the new version** loads it. Until then it stays as it is, so that you do not lose your place.
 
