@@ -485,6 +485,10 @@ committed: the commit log already holds that.
   with `POST /api/tasks/generate-oversight`, records how each attempt ended. A
   task could keep a summary that said it was still being made.
 
+- The help texts of the metrics `wallfacer_running_containers` and
+  `wallfacer_circuit_breaker_open` speak of agent processes and their launches,
+  which is what the values count. The names stay.
+
 - The board that an agent reads names the real folder of another task's
   worktree in `worktree_mount`. It named a path below `/workspace`, which does
   not exist on the host.
