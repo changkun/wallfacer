@@ -12,19 +12,12 @@ import (
 	"testing"
 )
 
-// newWhiteboardHandler returns a handler with an active workspace and a fresh
-// scoped data directory, the state under which the whiteboard handlers resolve a
-// real path. It returns the handler and the scoped data dir. The dir is
-// overridden to an empty temp dir (rather than reusing the store dir) so
-// saved-scene assertions are isolated.
+// newWhiteboardHandler returns a handler with an open workspace, and the folder
+// that its drawing is kept in.
 func newWhiteboardHandler(t *testing.T) (*Handler, string) {
 	t.Helper()
 	h := newStaticWorkspaceHandler(t, []string{t.TempDir()})
-	dir := t.TempDir()
-	h.snapshotMu.Lock()
-	h.scopedDataDir = dir
-	h.snapshotMu.Unlock()
-	return h, dir
+	return h, h.currentStore().DataDir()
 }
 
 // TestGetWhiteboard_NoWorkspace returns 503 when no workspace is configured
@@ -128,49 +121,31 @@ func TestWhiteboard_RoundTrip(t *testing.T) {
 	}
 }
 
-// TestWhiteboard_WorkspaceIsolation verifies that switching the scoped data dir
-// (as a workspace switch does) isolates each workspace's scene.
-func TestWhiteboard_WorkspaceIsolation(t *testing.T) {
+// TestWhiteboard_IsTheOneOfTheOpenWorkspace saves a drawing in each of two
+// workspaces as soon as it is open, then goes back and forth and asks for the
+// drawing at once each time.
+func TestWhiteboard_IsTheOneOfTheOpenWorkspace(t *testing.T) {
 	t.Parallel()
-	h := newStaticWorkspaceHandler(t, []string{t.TempDir()})
-
-	dirA := t.TempDir()
-	dirB := t.TempDir()
-	setDir := func(d string) {
-		h.snapshotMu.Lock()
-		h.scopedDataDir = d
-		h.snapshotMu.Unlock()
+	h, m, first := newTestHandlerWithRealWorkspaceManager(t)
+	folders := []string{first, t.TempDir()}
+	open := func(folder string) {
+		t.Helper()
+		if _, err := m.Switch([]string{folder}); err != nil {
+			t.Fatal(err)
+		}
 	}
-
-	// Save scene A in workspace A.
-	setDir(dirA)
-	sceneA := `{"elements":[{"id":"A"}]}`
-	putA := httptest.NewRecorder()
-	h.PutWhiteboard(putA, httptest.NewRequest(http.MethodPut, "/api/whiteboard", strings.NewReader(sceneA)))
-	if putA.Code != http.StatusOK {
-		t.Fatalf("PUT A: expected 200, got %d", putA.Code)
+	drawing := func(folder string) string {
+		return `{"of":"` + filepath.Base(filepath.Dir(folder)) + filepath.Base(folder) + `"}`
 	}
-
-	// Workspace B has no scene yet.
-	setDir(dirB)
-	getB := httptest.NewRecorder()
-	h.GetWhiteboard(getB, httptest.NewRequest(http.MethodGet, "/api/whiteboard", nil))
-	if getB.Code != http.StatusOK || getB.Body.Len() != 0 {
-		t.Fatalf("GET B: expected empty 200, got %d %q", getB.Code, getB.Body.String())
+	for _, folder := range folders {
+		open(folder)
+		wantResponse(t, callRoute(t, h.PutWhiteboard, http.MethodPut, "/api/whiteboard", drawing(folder)), http.StatusOK, "")
 	}
-
-	// Save a distinct scene in B, then confirm A is unchanged.
-	sceneB := `{"elements":[{"id":"B"}]}`
-	putB := httptest.NewRecorder()
-	h.PutWhiteboard(putB, httptest.NewRequest(http.MethodPut, "/api/whiteboard", strings.NewReader(sceneB)))
-	if putB.Code != http.StatusOK {
-		t.Fatalf("PUT B: expected 200, got %d", putB.Code)
-	}
-
-	setDir(dirA)
-	getA := httptest.NewRecorder()
-	h.GetWhiteboard(getA, httptest.NewRequest(http.MethodGet, "/api/whiteboard", nil))
-	if getA.Body.String() != sceneA {
-		t.Errorf("workspace A scene leaked: got %q, want %q", getA.Body.String(), sceneA)
+	for i := range 40 {
+		folder := folders[i%2]
+		open(folder)
+		if got := callRoute(t, h.GetWhiteboard, http.MethodGet, "/api/whiteboard", "").Body.String(); got != drawing(folder) {
+			t.Fatalf("after switch %d the whiteboard is %s, want %s", i, got, drawing(folder))
+		}
 	}
 }

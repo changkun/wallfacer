@@ -37,15 +37,13 @@ func (h *Handler) requireWhiteboard(w http.ResponseWriter, r *http.Request) (pat
 	if !h.requireVisibleWorkspace(w, r) {
 		return "", false
 	}
-	h.snapshotMu.RLock()
-	dir := h.scopedDataDir
-	h.snapshotMu.RUnlock()
+	open := h.workspace.Snapshot()
 	// There is a data folder also without a workspace.
-	if len(h.currentWorkspaces()) == 0 || dir == "" {
+	if len(open.Workspaces) == 0 || open.ScopedDataDir == "" {
 		fail(w, r, failNoWorkspace, nil)
 		return "", false
 	}
-	return filepath.Join(dir, "whiteboard.json"), true
+	return filepath.Join(open.ScopedDataDir, "whiteboard.json"), true
 }
 
 // GetWhiteboard returns the drawing of the open workspace as it was saved, or an
