@@ -56,7 +56,7 @@ func (h *Handler) InWorkspace(serve func(*Board, http.ResponseWriter, *http.Requ
 		defer leave()
 		ctx, end := context.WithCancel(r.Context())
 		defer end()
-		defer context.AfterFunc(b.open, end)()
+		defer context.AfterFunc(b.open, end)() //nolint:contextcheck // the board ends the request, not the other way round
 		serve(b, w, r.WithContext(ctx))
 	}
 }

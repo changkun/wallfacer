@@ -163,7 +163,7 @@ func (b *Board) refuseIfTasksDepend(w http.ResponseWriter, r *http.Request, fold
 }
 
 // GitStatus returns git status for every workspace visible to the caller.
-func (b *Board) GitStatus(w http.ResponseWriter, r *http.Request) {
+func (b *Board) GitStatus(w http.ResponseWriter, _ *http.Request) {
 	httpjson.Write(w, http.StatusOK, collectWorkspaceStatuses(b.Folders()))
 }
 
@@ -178,7 +178,7 @@ func (b *Board) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var sent []byte
-	sendChanged := func(ctx context.Context) error {
+	sendChanged := func() error {
 		now, err := json.Marshal(collectWorkspaceStatuses(b.Folders()), jsonopt.Write)
 		if err != nil || bytes.Equal(now, sent) {
 			return err
@@ -186,7 +186,7 @@ func (b *Board) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 		sent = now
 		return stream.Message(now)
 	}
-	if err := sendChanged(r.Context()); err != nil {
+	if err := sendChanged(); err != nil {
 		return
 	}
 
@@ -200,7 +200,7 @@ func (b *Board) GitStatusStream(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		case <-poll.C:
-			err = sendChanged(r.Context())
+			err = sendChanged()
 		case <-keepalive.C:
 			err = stream.Heartbeat()
 		}

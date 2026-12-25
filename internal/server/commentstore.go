@@ -50,12 +50,12 @@ func newCommentStore(ctx context.Context, log *slog.Logger) coordinator.CommentS
 		// migrator keeps the direct one it is given here.
 		st, err := postgres.New(ctx, servingDatabaseURL(), dsn)
 		if err == nil {
-			log.Info("coordination: using Postgres comment store")
+			log.InfoContext(ctx, "coordination: using Postgres comment store")
 			return coordinator.NewPostgresCommentStore(st.Pool())
 		}
 		reason = "Postgres comment store unavailable, using in-memory: " + err.Error()
 	}
-	log.Error("coordination: spec comments NON-DURABLE (in-memory store)",
+	log.ErrorContext(ctx, "coordination: spec comments NON-DURABLE (in-memory store)",
 		"reason", reason)
 	return coordinator.NewMemCommentStore()
 }

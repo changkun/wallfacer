@@ -25,7 +25,7 @@ const exitArgsVar = "WALLFACER_TEST_COMMAND"
 
 // TestCommand_ExitHelper runs the command line in exitArgsVar and does nothing
 // in an ordinary run.
-func TestCommand_ExitHelper(t *testing.T) {
+func TestCommand_ExitHelper(_ *testing.T) {
 	line := os.Getenv(exitArgsVar)
 	if line == "" {
 		return

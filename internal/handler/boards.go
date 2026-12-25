@@ -49,6 +49,8 @@ func newBoards() *boards {
 
 // openBoard returns the board of a workspace and opens it when it is not open.
 // It stays open until leave is called, and longer while it has work.
+//
+//nolint:contextcheck // the board outlives the request that opens it
 func (h *Handler) openBoard(id string) (_ *Board, leave func(), err error) {
 	slot, leave, err := h.boards.enter(id)
 	if err != nil {

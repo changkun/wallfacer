@@ -125,6 +125,8 @@ func (b *Board) sendOrWait(ctx context.Context, chats *agentsession.Manager, mes
 // answerNext has the agent answer the message that has waited longest. It is
 // called whenever the agent has become free, and does nothing while it is busy
 // or stopped.
+//
+//nolint:contextcheck // it answers a message that somebody else may have written
 func (b *Board) answerNext() {
 	for b.agentSession.IsRunning() {
 		chats := b.agentSession.Sessions()

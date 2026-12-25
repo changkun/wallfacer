@@ -916,7 +916,7 @@ func TestConfig_DefaultHarnessIsTheOneThatRuns(t *testing.T) {
 			if err := os.WriteFile(h.envFile, []byte(tc.env), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if got := h.serverSettings(t.Context()).DefaultSandbox; got != tc.want {
+			if got := h.serverSettings().DefaultSandbox; got != tc.want {
 				t.Errorf("default harness = %s, want %s", got, tc.want)
 			}
 		})

@@ -231,8 +231,8 @@ type Switches struct {
 }
 
 // Switches returns the stored switches of the workspace.
-func (ws Workspace) Switches() Switches {
-	return Switches{ws.Autoimplement, ws.Autotest, ws.Autosubmit, ws.Autosync, ws.Review, ws.Repair, ws.Revise}
+func (w Workspace) Switches() Switches {
+	return Switches{w.Autoimplement, w.Autotest, w.Autosubmit, w.Autosync, w.Review, w.Repair, w.Revise}
 }
 
 // SetSwitches stores the switches that are set in s for a workspace.

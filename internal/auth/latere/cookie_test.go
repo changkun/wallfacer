@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"latere.ai/x/pkg/authkit/oidc"
+
 	"latere.ai/x/wallfacer/internal/auth"
 )
 

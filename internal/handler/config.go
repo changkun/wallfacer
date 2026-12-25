@@ -4,7 +4,6 @@
 package handler
 
 import (
-	"context"
 	"net/http"
 	"strings"
 
@@ -85,7 +84,7 @@ type configResponse struct {
 
 // serverSettings returns the settings of the server as they are now. Those of an
 // env file that cannot be read have their defaults.
-func (h *Handler) serverSettings(ctx context.Context) configResponse {
+func (h *Handler) serverSettings() configResponse {
 	signIn := h.host.SignIn()
 	resp := configResponse{
 		Version:                h.version,
@@ -131,6 +130,6 @@ func (h *Handler) serverSettings(ctx context.Context) configResponse {
 func (h *Handler) SetVersion(version string) { h.version = version }
 
 // GetConfig returns the settings of the server.
-func (h *Handler) GetConfig(w http.ResponseWriter, r *http.Request) {
-	httpjson.Write(w, http.StatusOK, h.serverSettings(r.Context()))
+func (h *Handler) GetConfig(w http.ResponseWriter, _ *http.Request) {
+	httpjson.Write(w, http.StatusOK, h.serverSettings())
 }

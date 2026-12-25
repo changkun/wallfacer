@@ -59,16 +59,16 @@ func (b *Board) ExplorerStream(w http.ResponseWriter, r *http.Request) {
 	// The folders are read again each time, so a workspace that this user can
 	// no longer see is not named.
 	open := r.URL.Query().Get("paths")
-	folders := func(ctx context.Context) []string {
+	folders := func() []string {
 		return slices.Concat(b.Folders(), b.validatedExpandedDirs(open))
 	}
 	watch := folderWatch{}
-	watch.changed(folders(r.Context()))
+	watch.changed(folders())
 	if err := stream.Event("connected", []byte("{}")); err != nil {
 		return
 	}
-	streamChanges(r.Context(), stream, nil, func(ctx context.Context) error {
-		if changed := watch.changed(folders(ctx)); len(changed) > 0 {
+	streamChanges(r.Context(), stream, nil, func(context.Context) error {
+		if changed := watch.changed(folders()); len(changed) > 0 {
 			return stream.JSON("refresh", foldersChangedEvent{Paths: changed})
 		}
 		return nil

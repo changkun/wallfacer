@@ -54,7 +54,7 @@ type specCommentList struct {
 // browser filters by spec path for the inline view and uses the orphaned set for
 // the triage list. Repo identity is resolved here (instance-side), never sent by
 // the browser.
-func (b *Board) ListSpecComments(w http.ResponseWriter, r *http.Request) {
+func (b *Board) ListSpecComments(w http.ResponseWriter, _ *http.Request) {
 	relay := b.commentRelay
 	if relay == nil {
 		writeCommentJSON(w, specCommentList{Threads: []specCommentThread{}})
@@ -127,7 +127,7 @@ func (b *Board) SubmitSpecComment(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	event, refused := b.commentEvent(r, relay, *req)
+	event, refused := b.commentEvent(relay, *req)
 	if refused != nil {
 		refused.answer(w, r)
 		return
@@ -143,7 +143,7 @@ func (b *Board) SubmitSpecComment(w http.ResponseWriter, r *http.Request) {
 }
 
 // commentEvent builds what is sent for an op.
-func (b *Board) commentEvent(r *http.Request, relay *CommentRelay, req submitSpecCommentReq) (speccomment.Event, *refusal) {
+func (b *Board) commentEvent(relay *CommentRelay, req submitSpecCommentReq) (speccomment.Event, *refusal) {
 	event := speccomment.Event{Op: req.Op}
 	switch req.Op {
 	case speccomment.OpCreate:

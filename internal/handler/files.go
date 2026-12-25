@@ -31,7 +31,7 @@ var skipDirs = map[string]bool{
 // Each path begins with the name of its workspace folder, which tells the
 // folders apart in a prompt.
 // Results are served from a per-workspace cache; see fileIndex for invalidation policy.
-func (b *Board) GetFiles(w http.ResponseWriter, r *http.Request) {
+func (b *Board) GetFiles(w http.ResponseWriter, _ *http.Request) {
 	workspaces := b.Folders()
 	files := make([]string, 0, 256)
 

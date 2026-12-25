@@ -16,8 +16,8 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/wait/waittest"
-	"latere.ai/x/wallfacer/internal/auth"
 
+	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
 )

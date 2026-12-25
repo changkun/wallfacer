@@ -91,7 +91,7 @@ type artifactList struct {
 
 // ListArtifacts lists the servable web files under <workspace[0]>/artifacts/,
 // newest first. Non-web files and generated/dependency directories are omitted.
-func (b *Board) ListArtifacts(w http.ResponseWriter, r *http.Request) {
+func (b *Board) ListArtifacts(w http.ResponseWriter, _ *http.Request) {
 	out := make([]ArtifactInfo, 0, 16)
 	root := b.artifactsRoot()
 	if root != "" {
