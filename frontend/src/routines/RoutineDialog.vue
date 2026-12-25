@@ -1,0 +1,116 @@
+<script setup lang="ts">
+// Makes a routine or changes one, with the form of a task. Mounted for one
+// routine at a time.
+import { computed, ref } from 'vue';
+import { api } from '../api/client';
+import type { Task } from '../api/types';
+import { problemOf } from '../task/taskForm';
+import TaskForm from '../task/TaskForm.vue';
+import { useAction } from '../ui/action';
+import AppDialog from '../ui/AppDialog.vue';
+import { useDialogStore } from '../ui/dialog';
+import { hint } from '../ui/shortcuts';
+import { emptyRoutine, newRoutine, routineChanges, routineFormOf } from './routineForm';
+
+const props = defineProps<{
+  /** The routine that is changed; without one, the dialog makes a new one. */
+  routine?: Task;
+  /** What its fleet is called. */
+  fleet?: string;
+}>();
+const emit = defineEmits<{ close: [] }>();
+
+const EXAMPLE = 'Review the repository for the three highest-impact improvements and create a task for each.';
+
+const dialog = useDialogStore();
+const start = () => (props.routine ? routineFormOf(props.routine) : emptyRoutine());
+const before = ref(start());
+const form = ref(start());
+const fields = ref<InstanceType<typeof TaskForm> | null>(null);
+
+const changed = computed(() => JSON.stringify(form.value) !== JSON.stringify(before.value));
+const problem = computed(() => problemOf(form.value.task));
+
+const making = useAction(() => {
+  const { path, body } = newRoutine(form.value);
+  return api('POST', path, body);
+}, { failed: 'The routine was not added.', inline: true });
+const rewriting = useAction((text: object) => api('PATCH', `/api/routines/${props.routine!.id}`, text), {
+  failed: 'The routine was not changed.', inline: true,
+});
+const timing = useAction((interval: number) => api('PATCH', `/api/routines/${props.routine!.id}/schedule`, { interval_minutes: interval }), {
+  failed: 'How often it runs was not changed.', inline: true,
+});
+const busy = computed(() => making.busy() || rewriting.busy() || timing.busy());
+const error = computed(() => making.error.value || rewriting.error.value || timing.error.value);
+
+async function change(): Promise<boolean> {
+  const { text, interval } = routineChanges(before.value, form.value);
+  if (text && !await rewriting.run(text)) return false;
+  return interval === null || timing.run(interval);
+}
+async function save() {
+  if (problem.value || busy.value) return;
+  if (props.routine ? await change() : await making.run()) emit('close');
+}
+const mayLeave = () => !changed.value || dialog.confirm({
+  title: 'Leave without saving?', message: props.routine ? 'The changes to this routine are lost.' : 'The new routine is lost.',
+  confirmLabel: 'Leave', cancelLabel: 'Go on writing', danger: true,
+});
+async function cancel() {
+  if (await mayLeave()) emit('close');
+}
+function useExample() {
+  form.value.task.prompt = EXAMPLE;
+  fields.value?.focus();
+}
+</script>
+
+<template>
+  <AppDialog
+    open :title="routine ? 'Edit the routine' : 'New routine'" size="wide" :before-close="mayLeave" :initial-focus="() => fields?.prompt()"
+    description="Each run makes a new task from this prompt." @close="emit('close')"
+  >
+    <label class="routine-dialog__name">
+      <span>Name</span>
+      <input v-model="form.title" type="text" class="field" placeholder="The first line of the prompt" autocomplete="off" @keydown.enter="save">
+    </label>
+    <TaskForm ref="fields" v-model="form.task" routine :task-id="routine?.id" @submit="save" />
+    <p v-if="routine" class="routine-dialog__fixed">
+      Its tasks go to the fleet “{{ fleet }}”<template v-if="routine.tags?.length"> and get the tags {{ routine.tags.join(', ') }}</template>.
+      To change that, make a new routine.
+    </p>
+    <template #foot>
+      <p class="routine-dialog__error" role="alert">{{ error }}</p>
+      <button v-if="!routine && !form.task.prompt" type="button" class="btn ghost" @click="useExample">Use an example</button>
+      <button type="button" class="btn ghost" @click="cancel">Cancel</button>
+      <button type="button" class="btn" :disabled="!!problem || busy || (!!routine && !changed)" :title="problem || hint('submit')" @click="save">
+        {{ busy ? 'Saving…' : routine ? 'Save' : 'Add the routine' }}
+      </button>
+    </template>
+  </AppDialog>
+</template>
+
+<style scoped>
+.routine-dialog__name {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+.routine-dialog__name > span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.routine-dialog__fixed {
+  margin: 14px 0 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.routine-dialog__error {
+  flex: 1;
+  margin: 0;
+  color: var(--err);
+}
+</style>

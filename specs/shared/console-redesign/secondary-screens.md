@@ -5,8 +5,7 @@ depends_on:
   - specs/shared/console-redesign/shell.md
 affects:
   - frontend/src/analytics/
-  - frontend/src/routines/RoutinesPage.vue
-  - frontend/src/styles/routines.css
+  - frontend/src/routines/
   - frontend/src/mission/MapPage.vue
   - frontend/src/mission/GraphCanvas.vue
   - frontend/src/mission/MapNodePopup.vue
@@ -35,8 +34,6 @@ land as one child so the console has no old screen left after it.
 
 ## Current State
 
-- `RoutinesPage.vue` (210 lines) + `routines.css` (175): routine rows,
-  schedule, enable toggle, run now.
 - `MapPage.vue` (529 lines, 187 scoped, 21 hex), `map/GraphCanvas.vue` (16
   hex), `map/MapNodePopup.vue` (11 hex): the task dependency map.
 - `WhiteboardPage.vue` (Excalidraw host, 32 scoped) + `whiteboard.css`.
@@ -80,9 +77,23 @@ all time.
 
 ### Routines
 
-Routines are `.rows` in one `.card`: name, schedule as `.pill-neutral` mono,
-next run `.muted`, enabled as the two-state `.seg`, Run now as
-`.btn.sm.ghost`. The editor is the dialog from the panels child.
+`RoutinesPage.vue` is a `PageFrame` of reading width with one card of rows. The
+routines are the tasks of that kind in the task store, so the list follows the
+server's stream and shows a change made on the board or in another window. The
+store's own error is shown when the list could not be loaded.
+
+A row (`RoutineRow.vue`) has the name, the next and the last run and the fleet,
+and at its end the interval, the switch, Run now, Edit and Delete. On a narrow
+screen the controls go under the name. `schedule.ts` holds how an interval and a
+run read and the two requests for them; the board's card uses it too. Deleting
+is an action of `task/actions.ts`, with the trash and Undo.
+
+`RoutineDialog.vue` makes and changes a routine with `task/TaskForm.vue`, plus a
+field for the name. The form has a mode for routines, which leaves out the
+choice of a start. `routineForm.ts` turns the form into requests: the text and
+the limits go to `PATCH /api/routines/{id}`, the interval to its `/schedule`.
+The API takes the fleet and the tags only when a routine is made, so the dialog
+names them for one that exists. Closing it asks before changes are lost.
 
 ### Mission Control
 
@@ -112,13 +123,16 @@ the ramp and the surfaces.
 
 ## Testing Strategy
 
+- `src/routines/RoutinesPage.test.ts` drives the page as a person does: the list
+  that follows the store, a failed load, the schedule, a new routine and a
+  changed one.
 - `src/analytics/analytics.test.ts` drives the page as a person does, and
   `days.test.ts` covers days, bars and marks. `docsIndex.test.ts` stays.
 - `tests/designSystem.test.ts`: every listed file has no hex literal; `.vue`
   guard turns on for all of them, which completes the app-wide `.vue`
   assertion.
 - `checks.mjs` scenes `analytics` (figures, a chart with an axis, tables aligned),
-  `routines` (rows, seg toggles), `mission` (canvas renders nodes, popup
+  `routines` (rows, switches), `mission` (canvas renders nodes, popup
   opens inside the viewport), `whiteboard` (Excalidraw mounts), `artifacts`
   (grid, empty state), `docs` (nav 260, prose ≤ 76ch). Screenshots for each,
   light and dark.
@@ -126,20 +140,14 @@ the ramp and the surfaces.
 ## Outcome
 
 **What shipped** (`0d1c2b81`, `fab2d54a`, `b84aaff0`, `384240a1`, `92fb38b2`).
-Routines is an 860px column with a create card (the prompt as a
-`.field`, Every and Agent graph selects, the ink button) and a `.card` of
-rows: the title, an `every N min` pill, the agent graph, the countdown and
-the last fire, then the interval select, the Off / On switch, Run now and a
-danger delete; `lib/routineTime.ts` holds the countdown wording the board
-card also uses. Mission Control's head carries the lede with `kbd.key` hints
+Mission Control's head carries the lede with `kbd.key` hints
 and a search field; the inspector is 300px of cards on `--bg-sunk` (selection
 with state and kind pills, ready and critical lists as rows, the legend as a
 two-column grid); the node popover is a `.pop`; `map/nodeColors.ts` maps
 every state to a token expression on the ramp, applied through `style` so
 `color-mix` works on SVG. The whiteboard variables, the artifact viewer, the
 local docs (a 260px nav of tree rows, the article at 76ch as the shared
-`.prose-content`) and the mermaid theme read tokens only. Tests:
-`routineTime.test.ts`, `RoutinesPage.test.ts`, the
+`.prose-content`) and the mermaid theme read tokens only. Tests: the
 rewritten `nodeColors.test.ts`; the guard covers all sixteen files. Scenes
 `analytics`, `routines`, `mission`, `whiteboard`, `artifacts` and `docs`
 replace the analytics smoke; `make ui-test` passes twenty scenes.
@@ -147,8 +155,6 @@ replace the analytics smoke; `make ui-test` passes twenty scenes.
 **Decisions made during implementation.**
 - Analytics tables are `<table>` elements and not `.rows`: columns of numbers
   need real column alignment, which the scene asserts cell by cell.
-- The routine schedule edits inline in the row. The schedule endpoint accepts
-  the interval and the enabled flag only, so a dialog would hold one field.
 - The map's color map keeps a distinct expression per state (mixes toward a
   neighbor where two states share a ramp hue) so the legend never shows two
   identical dots.

@@ -570,20 +570,15 @@ SCENES['analytics'] = async (page) => {
   }
 };
 
-// Routines: the create card, then rows with the schedule pill and the switch
-// (or the empty state when the seed has none).
+// Routines: a row for the seeded routine, with its switch at the page's right
+// edge, and the form of a task behind New routine.
 SCENES['routines'] = async (page) => {
   await page.goto(base + '/routines', { waitUntil: 'load', timeout: 20000 });
-  await page.waitForTimeout(900);
-  expect('routines', !!(await page.$('.routine-create.card')), 'create card missing');
-  const rows = await boxes(page, '.routine-row');
-  if (rows.length) {
-    const switches = await page.$$eval('.routine-row [role="switch"]', (els) => els.length);
-    expect('routines', switches === rows.length, 'a routine row has no enabled switch');
-    expect('routines', !!(await page.$('.routine-row .pill')), 'a routine row has no schedule pill');
-  } else {
-    expect('routines', !!(await page.$('.routines-empty')), 'no rows and no empty state');
-  }
+  const row = page.locator('main li').first();
+  await row.waitFor({ timeout: 8000 }).catch(() => {});
+  expect('routines', await row.getByRole('switch').count() === 1, 'the seeded routine has no switch');
+  await page.getByRole('button', { name: 'New routine' }).click();
+  expect('routines', await page.getByRole('dialog').getByRole('textbox', { name: 'What the agent should do' }).isVisible(), 'the form did not open');
 };
 
 // Mission Control: the canvas draws nodes on the ramp, the inspector is 300

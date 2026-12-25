@@ -1,88 +1,120 @@
-// The Routines page lists routines as rows and drives the schedule endpoint:
-// the enabled switch and the interval patch it, Run now triggers it, the form
-// creates. Pins the rows vocabulary
-// (specs/shared/console-redesign/secondary-screens.md).
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { createApp, nextTick, type App } from 'vue';
-import { createPinia, setActivePinia, type Pinia } from 'pinia';
-
-const calls: { method: string; path: string; body?: unknown }[] = [];
-let routines: unknown[] = [];
-vi.mock('../api/client', () => ({
-  api: vi.fn(async (method: string, path: string, body?: unknown) => {
-    calls.push({ method, path, body });
-    if (method === 'GET' && path === '/api/routines') return { routines };
-    if (method === 'GET' && path === '/api/flows') return [{ slug: 'implement', name: 'Implement' }];
-    return {};
-  }),
-}));
-
+import { beforeEach, expect, test } from 'vitest';
+import { alerts, control, fill, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { aTask } from '../../tests/task';
+import type { Task } from '../api/types';
+import { useTaskStore } from '../stores/tasks';
+import { useDialogStore } from '../ui/dialog';
 import RoutinesPage from './RoutinesPage.vue';
 
-let pinia: Pinia;
-let app: App | null = null;
-let host: HTMLElement;
-
-async function mount() {
-  host = document.createElement('div');
-  document.body.appendChild(host);
-  app = createApp(RoutinesPage);
-  app.use(pinia);
-  app.mount(host);
-  for (let i = 0; i < 4; i++) { await nextTick(); await Promise.resolve(); }
-}
-
-beforeEach(() => {
-  pinia = createPinia();
-  setActivePinia(pinia);
-  calls.length = 0;
-  routines = [
-    { id: 'r1', kind: 'routine', status: 'backlog', title: 'Weekly cleanup', prompt: 'p', routine_interval_seconds: 3600, routine_enabled: true, routine_spawn_flow: 'implement', routine_next_run: new Date(Date.now() + 90_000).toISOString() },
-    { id: 'r2', kind: 'routine', status: 'backlog', title: 'Paused one', prompt: 'p2', routine_interval_seconds: 300, routine_enabled: false },
-  ];
+const inMinutes = (n: number) => new Date(Date.now() + n * 60_000 + 500).toISOString();
+const aRoutine = (over: Partial<Task> = {}) => aTask({
+  id: 'r1', kind: 'routine', title: 'Weekly cleanup', prompt: 'Remove what nobody uses.', routine_interval_seconds: 3600,
+  routine_enabled: true, routine_spawn_flow: 'careful', routine_next_run: inMinutes(60), ...over,
 });
-afterEach(() => { app?.unmount(); app = null; host.remove(); });
+const FLEETS = [{ slug: 'implement', name: 'Implement', steps: [] }, { slug: 'careful', name: 'Careful work', steps: [] }];
 
-describe('RoutinesPage', () => {
-  it('renders one row per routine with the schedule pill and the switch state', async () => {
-    await mount();
-    const rows = host.querySelectorAll('.routine-row');
-    expect(rows.length).toBe(2);
-    expect(rows[0].querySelector('.routine-row__every')?.textContent).toBe('every 60 min');
-    expect(rows[0].querySelector('.routine-row__flow')?.textContent).toBe('Implement');
-    expect(rows[0].querySelector('.routine-row__next')?.textContent).toMatch(/^in 1m/);
-    expect(rows[1].querySelector('.routine-row__next')?.textContent).toBe('paused');
-    expect(rows[0].querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('true');
-    expect(rows[1].querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('false');
-  });
+let pinia: ReturnType<typeof stores>;
+beforeEach(() => { pinia = stores(); });
 
-  it('patches the schedule from the switch and triggers from Run now', async () => {
-    await mount();
-    const row = host.querySelector('.routine-row') as HTMLElement;
-    (row.querySelector('[role="switch"]') as HTMLButtonElement).click();
-    await nextTick();
-    const patch = calls.find((c) => c.method === 'PATCH');
-    expect(patch?.path).toBe('/api/routines/r1/schedule');
-    expect(patch?.body).toEqual({ enabled: false });
-    // The patch reloads the list before the row is free again.
-    for (let i = 0; i < 4; i++) { await nextTick(); await Promise.resolve(); }
-    (host.querySelector('.routine-row__run') as HTMLButtonElement).click();
-    await nextTick();
-    expect(calls.some((c) => c.method === 'POST' && c.path === '/api/routines/r1/trigger')).toBe(true);
+async function open(routines: Task[], answers: Parameters<typeof serve>[0] = {}) {
+  const server = serve({
+    'GET /api/flows': FLEETS, 'GET /api/config': {}, 'PATCH /api/routines/r1': {}, 'PATCH /api/routines/r1/schedule': {},
+    'POST /api/routines/r1/trigger': {}, 'POST /api/routines': {}, ...answers,
   });
+  const tasks = useTaskStore();
+  tasks.replace(routines);
+  const page = await show(RoutinesPage, { pinia, at: '/routines' });
+  return { ...page, server, tasks };
+}
+const row = (name: string) => [...document.querySelectorAll('li')].find((el) => el.textContent!.includes(name))!;
+const field = (label: string) => [...document.querySelectorAll<HTMLInputElement>('input, textarea')].find((el) =>
+  (el.getAttribute('aria-label') ?? el.closest('label')?.textContent ?? '').trim().startsWith(label))!;
 
-  it('creates a routine from the form and shows the empty state without rows', async () => {
-    routines = [];
-    await mount();
-    expect(host.querySelector('.routines-empty')).not.toBeNull();
-    const ta = host.querySelector('.routine-create__prompt') as HTMLTextAreaElement;
-    ta.value = 'Do the thing';
-    ta.dispatchEvent(new Event('input'));
-    await nextTick();
-    (host.querySelector('.routine-create__btn') as HTMLButtonElement).click();
-    await nextTick();
-    const post = calls.find((c) => c.method === 'POST' && c.path === '/api/routines');
-    expect(post).toBeDefined();
-    expect((post!.body as { prompt: string }).prompt).toBe('Do the thing');
-  });
+test('a routine shows its name, its fleet, and when it runs', async () => {
+  await open([aRoutine(), aRoutine({ id: 'r2', title: '', prompt: 'Sum up the week\nfor everybody', routine_enabled: false }), aTask({ title: 'An ordinary task' })]);
+  expect(row('Weekly cleanup').textContent).toContain('Next run in 1h');
+  expect(row('Weekly cleanup').textContent).toContain('Careful work');
+  expect(row('Sum up the week').textContent).toContain('Paused');
+  expect(row('Sum up the week').textContent).not.toContain('for everybody');
+  expect(row('An ordinary task')).toBeUndefined();
+});
+
+test('the list follows a routine that is changed or added elsewhere', async () => {
+  const { tasks } = await open([]);
+  expect(document.body.textContent).toContain('No routines yet');
+  tasks.put(aRoutine());
+  await settle();
+  expect(control('Runs “Weekly cleanup” on schedule').getAttribute('aria-checked')).toBe('true');
+  tasks.put(aRoutine({ routine_enabled: false }));
+  await settle();
+  expect(control('Runs “Weekly cleanup” on schedule').getAttribute('aria-checked')).toBe('false');
+});
+
+test('a list that could not be loaded is not called empty', async () => {
+  serve({ 'GET /api/flows': FLEETS, 'GET /api/tasks': new Refusal(500, 'The disk is full.') });
+  await useTaskStore().refresh();
+  await show(RoutinesPage, { pinia, at: '/routines' });
+  expect(alerts()[0]).toContain('The routines could not be loaded. The disk is full.');
+  expect(document.body.textContent).not.toContain('No routines yet');
+});
+
+test('the switch pauses a routine and Run now makes its task', async () => {
+  const { server } = await open([aRoutine()]);
+  await press('Runs “Weekly cleanup” on schedule');
+  expect(server.sent('PATCH /api/routines/r1/schedule')).toEqual([{ enabled: false }]);
+  await press('Run now');
+  expect(server.sent('POST /api/routines/r1/trigger')).toHaveLength(1);
+});
+
+test('a new routine is written in the form of a task and has a name of its own', async () => {
+  const { server } = await open([]);
+  await press('New routine');
+  expect((control('Add the routine') as HTMLButtonElement).disabled).toBe(true);
+  await press('Use an example');
+  await fill(field('Name'), 'Three ideas');
+  await press('Add the routine');
+  expect(server.sent('POST /api/routines')).toEqual([
+    expect.objectContaining({ title: 'Three ideas', prompt: expect.stringContaining('three highest-impact'), interval_minutes: 60, spawn_flow: 'implement' }),
+  ]);
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+test('the prompt of a routine can be changed, and only what changed is sent', async () => {
+  const { server } = await open([aRoutine({ tags: ['chore'] })]);
+  await press('Edit “Weekly cleanup”');
+  expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Its tasks go to the fleet “Careful work” and get the tags chore.');
+  await fill(field('What the agent should do'), 'Remove what nobody used for a year.');
+  await press('Save');
+  expect(server.sent('PATCH /api/routines/r1')).toEqual([{ prompt: 'Remove what nobody used for a year.' }]);
+  expect(server.sent('PATCH /api/routines/r1/schedule')).toEqual([]);
+});
+
+test('an interval changed in the form goes to the schedule', async () => {
+  const { server } = await open([aRoutine()]);
+  await press('Edit “Weekly cleanup”');
+  const dialog = document.querySelector('[role="dialog"]')!;
+  await press('How often', dialog);
+  await press('Every day');
+  await press('Save');
+  expect(server.sent('PATCH /api/routines/r1')).toEqual([]);
+  expect(server.sent('PATCH /api/routines/r1/schedule')).toEqual([{ interval_minutes: 1440 }]);
+});
+
+test('a refused change stays in the dialog with its reason', async () => {
+  await open([aRoutine()], { 'PATCH /api/routines/r1': new Refusal(404, 'This routine does not exist or was deleted.') });
+  await press('Edit “Weekly cleanup”');
+  await fill(field('Name'), 'Yearly cleanup');
+  await press('Save');
+  expect(alerts()).toContain('The routine was not changed. This routine does not exist or was deleted.');
+  expect(field('Name').value).toBe('Yearly cleanup');
+});
+
+test('closing the dialog asks before the changes are lost', async () => {
+  await open([aRoutine()]);
+  await press('Edit “Weekly cleanup”');
+  await fill(field('Name'), 'Other');
+  const question = useDialogStore();
+  await press('Cancel');
+  expect(JSON.stringify(question.$state)).toContain('Leave without saving?');
+  expect(field('Name').value).toBe('Other');
 });
