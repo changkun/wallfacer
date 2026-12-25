@@ -14,7 +14,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -185,9 +184,6 @@ func TestTryAutoPromote_Phase1StoreErrorsLogAndOpenBreaker(t *testing.T) {
 //     NOT skip it after the rollback).
 func TestTryAutoTest_UpdateStatusFailure_RollsBackIsTestRun(t *testing.T) {
 	t.Parallel()
-	if runtime.GOOS == "windows" {
-		t.Skip("os.Chmod cannot enforce read-only directories on Windows")
-	}
 	h := newTestHandler(t)
 	h.SetAutoimplement(true)
 	h.SetAutotest(true)
@@ -255,10 +251,7 @@ func TestTryAutoTest_UpdateStatusFailure_RollsBackIsTestRun(t *testing.T) {
 	// observable evidence that Phase1 found and attempted the task — i.e., it did
 	// NOT skip it (IsTestRun=false → eligible).
 	taskDir := filepath.Join(h.store.DataDir(), task.ID.String())
-	if err := os.Chmod(taskDir, 0555); err != nil {
-		t.Fatalf("chmod read-only: %v", err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(taskDir, 0755) })
+	makeReadOnlyDir(t, taskDir)
 
 	h.tryAutoTest(ctx)
 
@@ -275,9 +268,6 @@ func TestTryAutoTest_UpdateStatusFailure_RollsBackIsTestRun(t *testing.T) {
 // watcher breakers are affected.
 func TestTryAutoTest_Phase2StoreError_OpensOnlyAutoTestBreaker(t *testing.T) {
 	t.Parallel()
-	if runtime.GOOS == "windows" {
-		t.Skip("os.Chmod cannot enforce read-only directories on Windows")
-	}
 	h := newTestHandler(t)
 	h.SetAutoimplement(true)
 	h.SetAutotest(true)
@@ -305,12 +295,7 @@ func TestTryAutoTest_Phase2StoreError_OpensOnlyAutoTestBreaker(t *testing.T) {
 
 	// Make the task directory read-only so Phase2 store writes fail.
 	taskDir := filepath.Join(h.store.DataDir(), task.ID.String())
-	if err := os.Chmod(taskDir, 0555); err != nil {
-		t.Fatalf("chmod read-only: %v", err)
-	}
-	// Restore write permission before cleanup (os.RemoveAll) runs; t.Cleanup
-	// callbacks execute in LIFO order, so this runs before newTestHandler's cleanup.
-	t.Cleanup(func() { _ = os.Chmod(taskDir, 0755) })
+	makeReadOnlyDir(t, taskDir)
 
 	h.tryAutoTest(ctx)
 
