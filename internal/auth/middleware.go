@@ -133,11 +133,11 @@ func CookieAuth(client *oidc.Client, next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		r = withIdentity(r, &id)
+		ctx := WithIdentity(r.Context(), &id)
 		if session, err := client.GetSession(r); err == nil {
-			r = r.WithContext(context.WithValue(r.Context(), sessionTokenCtxKey{}, session.AccessToken))
+			ctx = context.WithValue(ctx, sessionTokenCtxKey{}, session.AccessToken)
 		}
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
