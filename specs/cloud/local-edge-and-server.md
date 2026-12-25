@@ -146,7 +146,8 @@ in, `personal` for a person without an organization, and else the id that the si
 gives. The role of a member is looked up in the same place once there are members.
 
 Two tabs can show two workspaces, and two organizations once an edge can belong to
-several. What the server remembers of the workspace opened last is for the start of the console, and nothing else.
+several. What the server remembers of the workspace opened last is for the start of the
+console, and nothing else.
 
 ### How long a board stays open
 
