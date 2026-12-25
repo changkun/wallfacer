@@ -1,8 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { createTurnParser, parseTurn } from './claudeOutput';
+import { createTurnParser } from './claudeOutput';
 
 function ndjson(...frames: unknown[]): string {
   return frames.map(f => JSON.stringify(f)).join('\n');
+}
+
+/** A turn that has arrived in one piece. */
+function parseTurn(raw: string) {
+  const reader = createTurnParser();
+  reader.push(raw);
+  reader.finalize();
+  return { rows: reader.rows(), answer: reader.answer() };
 }
 
 describe('the steps', () => {

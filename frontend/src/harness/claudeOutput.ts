@@ -280,11 +280,3 @@ export function createTurnParser(onFrame?: (frame: Frame) => void): OutputReader
     },
   };
 }
-
-/** Reads an output that is there in full. */
-export function parseTurn(raw: string): { rows: ActivityRow[]; answer: string } {
-  const reader = createTurnParser();
-  reader.push(raw);
-  reader.finalize();
-  return { rows: reader.rows(), answer: reader.answer() };
-}
