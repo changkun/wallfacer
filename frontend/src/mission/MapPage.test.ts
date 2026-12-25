@@ -122,7 +122,7 @@ describe('MapPage', () => {
     expect(open).toBeTruthy();
     open!.click();
     for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
-    expect(document.querySelector('.sheet')?.textContent).toContain('An archived task');
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('An archived task');
     app.unmount();
     host.remove();
   });

@@ -24,6 +24,16 @@ describe('what a task offers', () => {
     expect(offered({ status: 'cancelled' })).toBe('retry archive delete');
     expect(offered({ status: 'done', archived: true })).toBe('unarchive delete');
     expect(offered({ kind: 'routine' })).toBe('delete');
+    expect(actionsFor({ ...aTask({ status: 'done' }), deleted_at: '2026-12-25T10:00:00Z' })).toEqual(['restore']);
+  });
+
+  it('asks for a higher limit where the task has stopped at one, since it could not go on without', () => {
+    const [spent, late] = [{ status: 'waiting', session_id: 's', stop_reason: 'budget_exceeded' }, { status: 'failed', session_id: 's', failure_category: 'timeout' }] as const;
+    expect(offered(spent)).toBe('limits done test review cancel delete');
+    expect(mainActionFor(aTask(spent))).toBe('limits');
+    expect(offered(late)).toBe('limits retry cancel delete');
+    expect(mainActionFor(aTask(late))).toBe('limits');
+    expect(offered({ ...late, session_id: null })).toBe('retry cancel delete');
   });
 
   it('has one step that moves it forward, and none once it is over', () => {

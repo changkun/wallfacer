@@ -10,8 +10,9 @@ import { useRouter } from 'vue-router';
 import { useAgentStore } from '../chat/agentSession';
 import { useConfigStore } from '../stores/config';
 import { useToastStore } from '../ui/toast';
-import { useGithubPrStore } from '../task/githubPr';
+import { loadPull } from '../task/pull';
 import { useDialogStore } from '../ui/dialog';
+import { useResource } from '../ui/resource';
 import FloatingToc from './FloatingToc.vue';
 import SpecCommentsLayer from './SpecCommentsLayer.vue';
 import { taskLink } from '../lib/links';
@@ -188,12 +189,12 @@ function openDispatchedTask() {
 }
 
 // The spec's PR is the PR of its dispatched task; surface a link when present.
-const prStore = useGithubPrStore();
-const specPr = computed(() =>
-  dispatchedTaskId.value ? prStore.prFor(dispatchedTaskId.value) : undefined);
-watch(dispatchedTaskId, (id) => {
-  if (id && prStore.prFor(id) === undefined) void prStore.fetchTaskPR(id);
-}, { immediate: true });
+const pull = useResource(
+  async (signal) => (dispatchedTaskId.value ? (await loadPull(dispatchedTaskId.value, signal)).pull_request : null),
+  { forgetOn: [dispatchedTaskId] },
+);
+// Without one, or without GitHub, there is simply no link.
+const specPr = computed(() => pull.data.value);
 
 const metaParts = computed(() => {
   const out: string[] = [];

@@ -3,16 +3,18 @@
 // same way, from here.
 import { useRouter } from 'vue-router';
 import { api } from '../api/client';
-import type { Task, TaskStatus } from '../api/types';
+import type { Task, TaskRecord, TaskStatus } from '../api/types';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
 import type { IconName } from '../ui/icons';
 import { dependencies, taskName } from './dependencies';
+import { outOfBudget } from './notes';
 
 export type TaskAction =
-  | 'plan' | 'edit' | 'start' | 'resume' | 'test' | 'review' | 'done' | 'sync' | 'retry' | 'archive' | 'unarchive' | 'cancel' | 'delete';
+  | 'plan' | 'edit' | 'start' | 'resume' | 'test' | 'review' | 'done' | 'sync' | 'retry' | 'archive' | 'unarchive' | 'cancel' | 'delete'
+  | 'restore' | 'limits';
 
 export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; title: string; danger?: boolean }> = {
   plan: { label: 'Plan', icon: 'plan', title: 'Work on the prompt in a chat' },
@@ -23,46 +25,55 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   review: { label: 'Review', icon: 'review', title: 'Let agents argue about the result; takes minutes' },
   done: { label: 'Done', icon: 'check', title: 'Commit the result and close the task' },
   sync: { label: 'Sync', icon: 'refresh', title: 'Bring the working copy up to date with the base branch' },
-  retry: { label: 'Run again', icon: 'back', title: 'Put it back in the backlog' },
+  retry: { label: 'Run again', icon: 'restore', title: 'Put it back in the backlog' },
   archive: { label: 'Archive', icon: 'archive', title: 'Take it off the board' },
   unarchive: { label: 'Unarchive', icon: 'restore', title: 'Put it back on the board' },
+  restore: { label: 'Restore', icon: 'restore', title: 'Take it out of the trash' },
+  limits: { label: 'Raise the limit', icon: 'budget', title: 'Allow more, and go on in the same session' },
   cancel: { label: 'Cancel', icon: 'stop', title: 'Stop the work and throw its changes away', danger: true },
   delete: { label: 'Delete', icon: 'trash', title: 'Move it to the trash', danger: true },
 };
 
-type State = Pick<Task, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths'>;
+type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'stop_reason'>;
 
 /** Whether an agent has a working copy for the task, with changes that are nowhere else. */
 const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
 
-/** In the order they are offered. A routine is run and paused by controls of its own. */
+/** Whether the task has stopped at a limit of its own, so that going on needs a higher one. */
+const atLimit = (task: State) => outOfBudget(task) || (task.status === 'failed' && task.failure_category === 'timeout');
+
+/** In the order they are offered, the one that moves the task forward first. A routine is run and paused by controls of its own. */
 export function actionsFor(task: State): TaskAction[] {
+  if (task.deleted_at) return ['restore'];
   if (task.archived) return ['unarchive', 'delete'];
   if (task.kind === 'routine') return ['delete'];
-  const session = !!task.session_id;
+  const resume = !!task.session_id && (atLimit(task) ? 'limits' : 'resume');
   const copy = hasWork(task);
   const offered: Record<TaskStatus, (TaskAction | false)[]> = {
     backlog: ['start', 'plan', 'edit', 'delete'],
     in_progress: ['cancel', 'delete'],
     committing: [],
-    waiting: ['done', session && 'resume', 'test', session && 'review', copy && 'sync', 'cancel', 'delete'],
-    failed: [session && 'resume', 'retry', copy && 'sync', 'cancel', 'delete'],
+    waiting: ['done', resume, 'test', !!task.session_id && 'review', copy && 'sync', 'cancel', 'delete'],
+    failed: [resume, 'retry', copy && 'sync', 'cancel', 'delete'],
     done: ['archive', 'retry', 'delete'],
     cancelled: ['retry', 'archive', 'delete'],
   };
-  return offered[task.status].filter((a) => a !== false);
+  const main = mainActionFor(task);
+  const all = offered[task.status].filter((a) => a !== false);
+  return main ? [main, ...all.filter((a) => a !== main)] : all;
 }
 
 /** The steps of a task that is under way; a card shows them as buttons and keeps the rest in its menu. */
-export const STEPS: ReadonlySet<TaskAction> = new Set<TaskAction>(['plan', 'start', 'resume', 'test', 'done', 'retry']);
+export const STEPS: ReadonlySet<TaskAction> = new Set<TaskAction>(['plan', 'start', 'resume', 'limits', 'test', 'done', 'retry']);
 
 /** The one that moves the task forward, which a card offers as a button. A task that is over needs none. */
 export function mainActionFor(task: State): TaskAction | null {
+  if (task.deleted_at) return 'restore';
   if (task.archived || task.kind === 'routine') return null;
   switch (task.status) {
     case 'backlog': return 'start';
-    case 'waiting': return 'done';
-    case 'failed': return task.session_id ? 'resume' : 'retry';
+    case 'waiting': return outOfBudget(task) && task.session_id ? 'limits' : 'done';
+    case 'failed': return !task.session_id ? 'retry' : atLimit(task) ? 'limits' : 'resume';
     default: return null;
   }
 }
@@ -123,6 +134,10 @@ export function useTaskActions() {
       case 'edit':
         ui.editTaskId = task.id;
         return undefined;
+      case 'limits':
+        ui.limitsTaskId = task.id;
+        return undefined;
+      case 'restore': return shown(task, { deleted: false });
       case 'start': return shown(task, { status: 'in_progress' });
       case 'retry': return shown(task, { status: 'backlog' });
       case 'cancel': return shown(task, { status: 'cancelled' });

@@ -13,7 +13,7 @@ import MapNodePopup from './MapNodePopup.vue';
 import { stateColor } from './nodeColors';
 import { ACTION_LABELS, hasPrimaryAction, primaryActions } from './actions';
 import { useChatWindowStore } from '../chat/chatWindow';
-import TaskDetail from '../task/TaskDetail.vue';
+import TaskDialog from '../task/open/TaskDialog.vue';
 import type { Graph, GraphNode, GraphAction, Task } from '../api/types';
 import { taskLink } from '../lib/links';
 
@@ -90,7 +90,7 @@ const filteredGraph = computed<Graph>(() => {
 const selectedNode = computed<GraphNode | null>(
   () => graph.value.nodes.find((n) => n.id === selectedId.value) ?? null,
 );
-// A selected task node resolves to a live Task for the TaskDetail overlay.
+// A selected task node resolves to a live Task that can be opened.
 const selectedTask = computed<Task | null>(() => {
   const n = selectedNode.value;
   if (!n || n.kind !== 'task') return null;
@@ -101,6 +101,7 @@ watch(selectedNode, (n) => {
   if (n?.kind === 'task') store.load(n.ref).catch(() => { /* Then it is not offered to open it. */ });
 });
 const detailTaskId = ref<string | null>(null);
+const detailTab = ref('');
 const detailTask = computed<Task | null>(() =>
   detailTaskId.value ? store.find(detailTaskId.value) ?? null : null,
 );
@@ -125,6 +126,7 @@ function discussSpec(specPath: string) {
 }
 function openInBoard(taskId: string) {
   detailTaskId.value = taskId;
+  detailTab.value = '';
   store.load(taskId).catch((e) => dialog.alert(reason(e), 'The task cannot be opened'));
 }
 
@@ -332,7 +334,7 @@ watch(showArchived, () => void loadGraph());
       </div>
     </div>
 
-    <TaskDetail v-if="detailTask" :task="detailTask" @close="detailTaskId = null" />
+    <TaskDialog v-if="detailTask" :key="detailTask.id" v-model:tab="detailTab" :task="detailTask" @close="detailTaskId = null" />
     <MapNodePopup
       v-if="popup"
       :path="popup.path"

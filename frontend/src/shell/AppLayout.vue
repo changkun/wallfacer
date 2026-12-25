@@ -12,6 +12,7 @@ import { getStored, setStored } from '../lib/storage';
 import ChatWindow from '../chat/ChatWindow.vue';
 import { useChatWindowStore } from '../chat/chatWindow';
 import SystemPromptsManager from '../settings/SystemPromptsManager.vue';
+import TaskDialogs from '../task/TaskDialogs.vue';
 import DockWorkspace from '../terminal/DockWorkspace.vue';
 import { useDockStore } from '../terminal/dock';
 import { useConfigStore } from '../stores/config';
@@ -93,6 +94,7 @@ useShortcuts({
     <WorkspaceDialog />
     <SystemPromptsManager v-model="ui.showSystemPrompts" />
     <ShortcutsDialog />
+    <TaskDialogs />
     <ConfirmDialog />
     <Toaster />
   </div>

@@ -28,6 +28,8 @@ export const useUiStore = defineStore('ui', () => {
   const showTrash = ref(false);
   // The task whose settings are being changed.
   const editTaskId = ref<string | null>(null);
+  // The task that has stopped at a limit, which is being raised.
+  const limitsTaskId = ref<string | null>(null);
 
   // The page registers its controls when it mounts and clears them when it
   // goes. Shallow, so that Vue does not make the component itself reactive.
@@ -52,7 +54,7 @@ export const useUiStore = defineStore('ui', () => {
     showPalette, paletteSeed, openPaletteWith,
     showShortcuts, showNewWorkspace, editWorkspaceId, showSystemPrompts,
     switchingWorkspace, railOpen,
-    newTask, editTaskId, showExplorer, showTrash,
+    newTask, editTaskId, limitsTaskId, showExplorer, showTrash,
     topbarActions, setTopbarActions, clearTopbarActions,
     dispatchedIds, markDispatched, consumeDispatched,
   };

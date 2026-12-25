@@ -2,7 +2,7 @@
 // written out to come from types.gen.ts; the rest is still kept by hand here.
 export type {
   ExecutionEnvironment, FailureCategory, HarnessID, RetryRecord, ReviewOutcome, SandboxActivity,
-  Task, TaskCommit, TaskEvent, TaskPage, TaskRecord, TaskStatus, TasksArchived, TasksUnarchived, TaskUsage,
+  SpanResult, Task, TaskCommit, TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskRecord, TaskStatus, TasksArchived, TasksUnarchived, TaskUsage, TurnUsageRecord,
 } from './types.gen';
 
 // --- Agent registry (GET /api/agents) ---
