@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/calendar"
+	"latere.ai/x/wallfacer/internal/pkg/loopback"
 )
 
 const (
@@ -44,7 +45,7 @@ func ParseAddress(s string) (string, error) {
 	if u.Scheme == "webcal" || u.Scheme == "webcals" {
 		u.Scheme = "https"
 	}
-	if !allowed(u, isThisComputer(u.Hostname())) {
+	if !allowed(u, loopback.Host(u.Hostname())) {
 		return "", ErrAddress
 	}
 	return u.String(), nil
@@ -53,12 +54,7 @@ func ParseAddress(s string) (string, error) {
 // allowed reports whether a file may be read at u. here says that the person gave an
 // address of this computer.
 func allowed(u *url.URL, here bool) bool {
-	return u.Hostname() != "" && (u.Scheme == "https" || u.Scheme == "http" && here && isThisComputer(u.Hostname()))
-}
-
-func isThisComputer(host string) bool {
-	ip, err := netip.ParseAddr(host)
-	return host == "localhost" || err == nil && ip.Unmap().IsLoopback()
+	return u.Hostname() != "" && (u.Scheme == "https" || u.Scheme == "http" && here && loopback.Host(u.Hostname()))
 }
 
 // Host returns the part of an address that is no secret, to show which one it is.
@@ -171,7 +167,7 @@ func fetch(ctx context.Context, address, etag string) (data []byte, newTag strin
 	if err != nil {
 		return nil, "", ErrAddress
 	}
-	here := isThisComputer(u.Hostname())
+	here := loopback.Host(u.Hostname())
 	t := newTransport(here)
 	for range maxRedirects + 1 {
 		if !allowed(u, here) {
