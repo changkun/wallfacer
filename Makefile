@@ -4,7 +4,7 @@ SHELL            := /bin/bash
 -include .env
 export
 
-.PHONY: build build-binary server frontend-build api-contract fmt hooks check lint-js lint-truncate test-all lint-all test-frontend e2e-lifecycle e2e-dependency-dag ui-test web-run web-dev
+.PHONY: build build-binary server frontend-build api-contract fmt hooks check lint-js lint-truncate test-all lint-all test-frontend e2e-lifecycle e2e-dependency-dag ui-test web-run
 
 # Full build gate: fmt + frontend assets + the shared bar and the repo's own
 # checks + binary.
@@ -112,9 +112,6 @@ ui-test:
 
 web-run:                                                                 ## Run the comment server locally
 	go run . web -addr :8080
-
-web-dev:                                                                 ## Run wallfacerd dev stack (Go :8080 + Vite :5173)
-	go run . web -addr :8080 & cd frontend && bun run dev
 
 # A release is made with `go tool lateregate release v0.7.0`, which moves the
 # notes of CHANGELOG.md into a section for the version, commits, tags and pushes.

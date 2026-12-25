@@ -39,14 +39,10 @@ export default defineConfig({
   server: {
     port: 5173,
     fs: { allow: ['..'] },
-    proxy: {
-      // WF_PROXY overrides the backend target for dev (default: local wallfacer run on :8080).
-      '/api':      { target: wfProxy, changeOrigin: true },
-      '/artifact/': wfProxy,
-      '/login':    wfProxy,
-      '/callback': wfProxy,
-      '/logout':   wfProxy,
-    },
+    // The server to talk to. It gets the host of the dev server, because it
+    // refuses a change that comes from a page with another one.
+    proxy: Object.fromEntries(['/api', '/artifact/', '/login', '/callback', '/logout']
+      .map((path) => [path, { target: wfProxy, changeOrigin: false }])),
   },
   build: {
     outDir: 'dist',

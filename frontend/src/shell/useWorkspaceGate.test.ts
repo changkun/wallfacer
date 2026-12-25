@@ -1,7 +1,7 @@
 // Integration guard for the workspace gate that fixes the reported leak:
 // navigating to a workspace-scoped route (e.g. /plan) with no visible
 // workspace must block, while a workspace-independent route (/settings) and
-// the workspace-present case must not. Drives the real routes meta + the
+// the workspace-present case must not. Drives the real meta of the routes and the
 // real store through the composable App.vue consumes.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createApp, defineComponent, h, nextTick, type App } from 'vue';

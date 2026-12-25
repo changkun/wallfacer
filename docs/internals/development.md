@@ -37,7 +37,7 @@ frontend/scripts/ui-shots/demo.sh bash
 
 This starts the server on demo data, with a home folder of its own and an agent that ends at once, until you close the shell. The [README beside it](../../frontend/scripts/ui-shots/README.md) also explains the browser checks and how the pictures of the guide are made.
 
-The development server of Vite, `make web-dev`, reloads a page as you edit it, but it shows the public website only. Whether a page is the console, and with which key it talks to the server, is written into the page by the Go server, which does not take part there.
+The development server of Vite reloads a page as you edit it. Start `wallfacer run` on port 8080, sign in there, and open `http://localhost:5173` after `cd frontend && bun run dev`. The sign-in is needed because the key of the server is only in the page that the Go server hands out. `WF_PROXY` names another address than `http://localhost:8080`.
 
 ## Generated files
 
