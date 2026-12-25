@@ -285,7 +285,7 @@ func NewHandler(s *store.Store, r runner.Interface, configDir string, workspaces
 		},
 		reviewInFlight: make(map[uuid.UUID]struct{}),
 	}
-	oauthMgr := oauth.NewManager()
+	oauthMgr := oauth.NewManager(oauth.Providers()...)
 	oauthMgr.TokenWriter = newOAuthTokenWriter(h.envFile)
 	h.oauthManager = oauthMgr
 	h.cachedMaxParallel = newLazy(func() int {
