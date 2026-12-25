@@ -71,7 +71,7 @@ var (
 func (b *Board) GetShipping(w http.ResponseWriter, r *http.Request) {
 	sources := b.repositories(r.Context(), b.record())
 	tasks := b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true)
-	b.rememberPulls(r.Context(), sources, tasks)
+	b.followPulls(r.Context(), sources, tasks)
 	httpjson.Write(w, http.StatusOK, shipping.Build(sources, workOf(tasks)))
 }
 

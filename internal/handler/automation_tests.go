@@ -83,6 +83,6 @@ func (b *Board) tryAutoTest(ctx context.Context) {
 // needsTest reports whether a waiting task has work that nobody has judged. A
 // review takes the place of the test.
 func (b *Board) needsTest(t *store.Task) bool {
-	return t.Status == store.TaskStatusWaiting && t.LastTestResult == "" && !t.IsTestRun &&
+	return t.Status == store.TaskStatusWaiting && !t.IsOnHost() && t.LastTestResult == "" && !t.IsTestRun &&
 		!b.reviewSupersedesTest(t) && len(t.WorktreePaths) > 0 && len(missingTaskWorktrees(t)) == 0
 }

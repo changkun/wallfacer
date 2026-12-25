@@ -14,12 +14,16 @@ import (
 	"latere.ai/x/wallfacer/internal/release"
 )
 
-// What the agent of a task is told about its work on the host. Each piece of news
-// has a name, which the task keeps, so that it is told once.
+// What is said about the work of a task on its host. Each piece of news has a name,
+// which the task keeps, so that it is passed on once.
 
 func newsOfChecks(head string) string   { return "checks:" + head }
 func newsOfConflict(head string) string { return "conflict:" + head }
 func newsOfReview(id string) string     { return "review:" + id }
+
+// NewsOfMerge returns the name of the news that a pull request was merged. It is
+// not for the agent, but for the line.
+func NewsOfMerge(pull string) string { return "merged:" + pull }
 
 // WasToldOf reports whether told, the news of a task, has the review with this ID.
 func WasToldOf(told []string, review string) bool { return slices.Contains(told, newsOfReview(review)) }

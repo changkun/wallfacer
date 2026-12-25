@@ -47,7 +47,7 @@ func (b *Board) TaskShipping(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		chosen := record.ShippingFor(folder)
 		source := b.shippingOf(r.Context(), folder, chosen)
 		source.Name = shown[i]
-		b.rememberPulls(r.Context(), []shipping.Source{source}, []store.Task{*task})
+		b.followPulls(r.Context(), []shipping.Source{source}, []store.Task{*task})
 		work := workIn(*task, shipping.TaskName{ID: task.ID, Title: task.Label()}, folder)
 		if way, accepted := source.Way(r.Context(), work, chosen); accepted {
 			answer.Ways = append(answer.Ways, way)

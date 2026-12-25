@@ -59,7 +59,7 @@ func (b *Board) tryAutoPromote(ctx context.Context) {
 // failedTest reports whether a test sent the work of a task back and the agent
 // has not heard of it.
 func failedTest(t *store.Task) bool {
-	return t.Status == store.TaskStatusWaiting && t.LastTestResult == "fail" && value(t.SessionID) != "" &&
+	return t.Status == store.TaskStatusWaiting && !t.IsOnHost() && t.LastTestResult == "fail" && value(t.SessionID) != "" &&
 		slices.ContainsFunc(t.WaitingMessages(), func(m store.Message) bool { return m.About == store.AboutTest })
 }
 

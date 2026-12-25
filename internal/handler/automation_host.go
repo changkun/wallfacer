@@ -17,34 +17,39 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// startHostWatcher tells the agents at regular intervals what the hosts of the
-// repositories say about their work, as far as the switches allow it.
+// startHostWatcher looks at regular intervals at what the hosts of the repositories
+// say about the work of the tasks.
 func (b *Board) startHostWatcher(ctx context.Context) {
-	b.startWatcher(ctx, "host", watcher.Config{Interval: constants.HostInterval, Init: b.tellOfHost, Action: b.tellOfHost})
+	b.startWatcher(ctx, "host", watcher.Config{Interval: constants.HostInterval, Init: b.lookAtHost, Action: b.lookAtHost})
 }
 
-// tellOfHost does by itself what a person does with "Fix it" and "Send to the
-// agent". It leaves to the person what others have caused or written: a branch
-// that fails without a task as a possible reason, and the reviews of strangers,
-// whose text could tell the agent to do anything.
-func (b *Board) tellOfHost(ctx context.Context) {
-	repairs, revises := b.repairs.Load(), b.revises.Load()
-	if !repairs && !revises || b.github == nil || b.breakers["host"].isOpen() {
+// lookAtHost follows the work that is in pull requests, whatever the switches say:
+// it was accepted. As far as they allow it, it also does by itself what a person
+// does with "Fix it" and "Send to the agent". It leaves to the person what others
+// have caused or written: a branch that fails without a task as a possible reason,
+// and the reviews of strangers, whose text could tell the agent to do anything.
+func (b *Board) lookAtHost(ctx context.Context) {
+	if b.github == nil {
 		return
 	}
+	tells := !b.breakers["host"].isOpen()
+	repairs, revises := tells && b.repairs.Load(), tells && b.revises.Load()
 	for _, folder := range b.Folders() {
+		if !repairs && !revises && !hasOpenPull(b.store.ListTasks(ctx, false), folder) {
+			continue
+		}
 		if remote := b.remoteOf(folder); remote != nil {
-			b.tellOfRepository(ctx, shipping.Place{Repo: remote.Repo, Branch: shipping.BranchOf(folder)}, folder, repairs, revises)
+			b.lookAtRepository(ctx, shipping.Place{Repo: remote.Repo, Branch: shipping.BranchOf(folder)}, folder, repairs, revises)
 		}
 	}
 }
 
-func (b *Board) tellOfRepository(ctx context.Context, place shipping.Place, folder string, repairs, revises bool) {
+func (b *Board) lookAtRepository(ctx context.Context, place shipping.Place, folder string, repairs, revises bool) {
 	b.telling.Lock()
 	defer b.telling.Unlock()
 	tasks := b.store.ListTasks(ctx, true)
 	broken, fails := b.brokenBranch(ctx, place, folder, tasks)
-	b.rememberPulls(ctx, []shipping.Source{broken.source}, tasks)
+	b.followPulls(ctx, []shipping.Source{broken.source}, tasks)
 	if fails && repairs {
 		b.repairByItself(ctx, broken, tasks)
 	}

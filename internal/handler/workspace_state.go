@@ -107,8 +107,8 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 		{req.Autosubmit, b.SetAutosubmit, b.tryAutoSubmit},
 		{req.Autosync, b.SetAutosync, b.checkAndSyncWaitingTasks},
 		{req.Review, b.SetReview, b.tryAutoReview},
-		{req.Repair, b.repairs.Store, b.tellOfHost},
-		{req.Revise, b.revises.Store, b.tellOfHost},
+		{req.Repair, b.repairs.Store, b.lookAtHost},
+		{req.Revise, b.revises.Store, b.lookAtHost},
 	} {
 		if sw.wanted == nil {
 			continue

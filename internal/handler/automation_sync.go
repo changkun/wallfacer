@@ -46,9 +46,10 @@ func (b *Board) checkAndSyncWaitingTasks(ctx context.Context) {
 }
 
 // canSync fetches the base branches of a task, and reports whether they moved on
-// and no unfinished git operation of the agent is in the way.
+// and no unfinished git operation of the agent is in the way. Work in a pull
+// request stays as it is: a push for this reason alone can take approvals back.
 func (b *Board) canSync(ctx context.Context, s *store.Store, t *store.Task) bool {
-	if len(t.WorktreePaths) == 0 || !b.fetchBases(ctx, s, t) {
+	if t.IsOnHost() || len(t.WorktreePaths) == 0 || !b.fetchBases(ctx, s, t) {
 		return false
 	}
 	behind, err := b.commitsBehind(ctx, t)

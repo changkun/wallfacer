@@ -20,11 +20,13 @@ type toldTask struct {
 }
 
 // failedCheck has GitHub say that the job 42 failed, and why.
-func (f *shippingFixture) failedCheck() {
+func (f *shippingFixture) failedCheck() { f.failedCheckWith(reply(http.StatusOK, "--- FAIL: TestSum\n")) }
+
+func (f *shippingFixture) failedCheckWith(log http.HandlerFunc) {
 	f.answers = map[string]any{"repository": data("repository", map[string]any{"object": map[string]any{"statusCheckRollup": map[string]any{"contexts": map[string]any{"nodes": []map[string]any{
 		{"__typename": "CheckRun", "databaseId": 42, "name": "test", "status": "COMPLETED", "conclusion": "FAILURE", "checkSuite": map[string]any{"workflowRun": map[string]any{}}},
 	}}}}})}
-	f.gh.Handle("GET /api/v3/repos/o/r/actions/jobs/42/logs", reply(http.StatusOK, "--- FAIL: TestSum\n"))
+	f.gh.Handle("GET /api/v3/repos/o/r/actions/jobs/42/logs", log)
 }
 
 func (f *shippingFixture) repair(t *testing.T, status int) toldTask {

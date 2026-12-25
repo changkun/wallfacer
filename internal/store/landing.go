@@ -143,7 +143,7 @@ func (t *Task) followLanding() {
 			t.Landing = nil
 		}
 	case TaskStatusWaiting:
-		if !stopped && !t.isOnHost() {
+		if !stopped && !t.IsOnHost() {
 			t.Landing = nil
 		}
 	default:
@@ -157,12 +157,14 @@ func (t *Task) lands() bool {
 	return t.Landing != nil && t.Landing.Stop == nil && !t.CostSpent() && !t.TokensSpent()
 }
 
-func (t *Task) isOnHost() bool { return t.Landing != nil && t.Landing.OnHost }
+// IsOnHost reports whether the work of the task is in pull requests, where the
+// host has the last word about it. No automation changes it then.
+func (t *Task) IsOnHost() bool { return t.Landing != nil && t.Landing.OnHost }
 
 // hearPerson takes back that the work was accepted, because what the person has
 // said may change it. In a pull request that is looked at again there.
 func (t *Task) hearPerson() {
-	if !t.isOnHost() {
+	if !t.IsOnHost() {
 		t.Landing = nil
 	}
 }
@@ -277,7 +279,7 @@ func (s *Store) HostHasDecided(ctx context.Context, id uuid.UUID, news string) e
 		if from = t.Status; from != TaskStatusWaiting && from != TaskStatusFailed {
 			return ErrNotWaiting
 		}
-		if !t.isOnHost() || t.Landing.Stop != nil {
+		if !t.IsOnHost() || t.Landing.Stop != nil {
 			t.Landing = &Landing{AcceptedAt: time.Now(), OnHost: true, ByMerge: true}
 		}
 		t.Told = append(t.Told, news)

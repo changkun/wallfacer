@@ -14,7 +14,6 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/github"
-	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -218,37 +217,4 @@ func (b *Board) tellOf(ctx context.Context, place shipping.Place, pull github.Pu
 		return toldTask{}, &refusal{failure: failTaskNotSaved, cause: err}
 	}
 	return toldTask{Task: shipping.TaskName{ID: task.ID, Title: task.Label()}, Works: works}, nil
-}
-
-// pullsIn returns the IDs of the pull requests that bring the work of tasks from
-// folder to its branch.
-func pullsIn(tasks []store.Task, folder string) []string {
-	var ids []string
-	for _, t := range tasks {
-		if id := t.Pulls[folder].ID; id != "" && t.CommitHashes[folder] == "" && t.Status != store.TaskStatusCancelled {
-			ids = append(ids, id)
-		}
-	}
-	return ids
-}
-
-// rememberPulls stores on each task the pull request that somebody opened for its
-// branch, so that the next question to the host is about its reviews as well.
-func (b *Board) rememberPulls(ctx context.Context, sources []shipping.Source, tasks []store.Task) {
-	for _, s := range sources {
-		for _, t := range tasks {
-			if _, stored := t.Pulls[s.Folder]; stored || t.BranchName == "" {
-				continue
-			}
-			work := workIn(t, shipping.TaskName{}, s.Folder)
-			i := slices.IndexFunc(s.Known.State.Pulls, work.Has)
-			if i < 0 {
-				continue
-			}
-			p := s.Known.State.Pulls[i]
-			if err := b.store.SetPull(ctx, t.ID, s.Folder, store.PullRef{ID: p.ID, Number: p.Number, URL: p.URL}); err != nil {
-				logger.Handler.WarnContext(ctx, "the pull request of a task is not stored, and is looked up again", "task", t.ID, "error", err)
-			}
-		}
-	}
 }

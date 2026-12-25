@@ -24,7 +24,8 @@ func (b *Board) StartAutoReview(ctx context.Context) {
 	})
 }
 
-// tryAutoReview starts a review of each waiting task that has none yet. A review
+// tryAutoReview starts a review of each waiting task that has none yet, and whose
+// work nobody has accepted. A review
 // takes minutes and is judged by the task as it was, so it holds no lock.
 func (b *Board) tryAutoReview(ctx context.Context) {
 	if !b.ReviewEnabled() || b.breakers["auto-review"].isOpen() {
@@ -32,7 +33,7 @@ func (b *Board) tryAutoReview(ctx context.Context) {
 	}
 	s := b.store
 	for _, t := range s.ListWaitingTasksWithSession(ctx) {
-		if !b.beginReview(t.ID) {
+		if t.IsOnHost() || !b.beginReview(t.ID) {
 			continue
 		}
 		b.goBackground("review", func() {
