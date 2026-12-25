@@ -34,6 +34,20 @@ func TestRunUsesTheFolderAndReturnsTheOutput(t *testing.T) {
 	}
 }
 
+// Quotes group words, and are not part of them.
+func TestRunKeepsWhatIsQuotedTogether(t *testing.T) {
+	for line, want := range map[string]string{
+		`git -c user.name="A B" config user.name`:        "A B",
+		`"git" -c user.name="A B" config user.name`:      "A B",
+		`git -c user.name="A B" config "user.name"`:      "A B",
+		`"git" -c user.name="A && B" config "user.name"`: "A && B",
+	} {
+		if out, err := shell.Run(t.Context(), t.TempDir(), line); err != nil || out != want {
+			t.Errorf("%s: %q, %v, want %q", line, out, err, want)
+		}
+	}
+}
+
 func TestRunKeepsTheOutputOfAFailure(t *testing.T) {
 	out, err := shell.Run(t.Context(), t.TempDir(), "echo wrong 1>&2 && exit 3")
 	if err == nil {

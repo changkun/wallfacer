@@ -7,8 +7,6 @@ package shell
 
 import (
 	"context"
-	"os/exec"
-	"runtime"
 	"strings"
 	"time"
 
@@ -23,11 +21,7 @@ const OutputLimit = 64 << 10
 // fails. The command has no input. The end of ctx stops it together with
 // everything that it started.
 func Run(ctx context.Context, dir, line string) (output string, err error) {
-	name, flag := "sh", "-c"
-	if runtime.GOOS == "windows" {
-		name, flag = "cmd", "/C"
-	}
-	cmd := exec.CommandContext(ctx, name, flag, line)
+	cmd := command(ctx, line)
 	cmd.Dir = dir
 	procgroup.Configure(cmd)
 	// Something that left the group could hold the output open for ever.
