@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/workspace/workspacetest"
 )
 
 // redirectSignInUnavailable is the wire code /login and the org switch answer
@@ -28,6 +29,10 @@ import (
 // spelled out here because clients match on the string: renaming the code in
 // the handler has to fail a test.
 const redirectSignInUnavailable = "redirect_sign_in_unavailable"
+
+// latereSignIn is an env file that asks for a sign-in and leaves the rest to the
+// defaults.
+const latereSignIn = "AUTH_URL=https://auth.latere.ai\n"
 
 // occupyPort binds an OS-assigned port for the life of the test and returns
 // it, so a server asked for that port has to fall back to another one.
@@ -81,7 +86,7 @@ func runServerOnFreePort(t *testing.T) (sc *ServerComponents, configDir string, 
 	if err := ln.Close(); err != nil {
 		t.Fatalf("close: %v", err)
 	}
-	sc, configDir = runServerOn(t, port, "# empty\n")
+	sc, configDir = runServerOn(t, port, latereSignIn)
 	if sc.ActualPort != port {
 		t.Skipf("port %d was taken between release and bind; server fell back to %d", port, sc.ActualPort)
 	}
@@ -167,6 +172,46 @@ func configFlag(t *testing.T, sc *ServerComponents, key string) bool {
 	return enabled
 }
 
+// A board needs no sign-in, so none is offered until a setting asks for one. A
+// session of the time when there was one says nothing about who is asking.
+func TestStart_SignInOnlyWhenAsked(t *testing.T) {
+	isolateKeyGateEnv(t)
+	offered := func(t *testing.T, sc *ServerComponents, configDir string) bool {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
+		req.Header.Set("Authorization", "Bearer "+ReadServerAPIKey(configDir))
+		var cfg struct {
+			AuthEnabled bool `json:"auth_enabled"`
+		}
+		if err := json.Unmarshal(serve(sc, req).Body.Bytes(), &cfg, jsonopt.Read); err != nil {
+			t.Fatal(err)
+		}
+		return cfg.AuthEnabled
+	}
+
+	sc, configDir := runServerOn(t, 0, "# empty\n")
+	if offered(t, sc, configDir) {
+		t.Error("a sign-in is offered that nobody asked for")
+	}
+	for path, want := range map[string]int{"/api/config": http.StatusUnauthorized, "/login": http.StatusServiceUnavailable} {
+		w := serve(sc, keyGateRequest(t, path, keyGateLoopbackPeer, "", sessionCookies(t, 0, configDir)))
+		if w.Code != want {
+			t.Errorf("GET %s with an old session: status = %d %s, want %d", path, w.Code, w.Body, want)
+		}
+	}
+	comments := workspacetest.Address + "/spec-comments"
+	if w := serve(sc, keyGateRequest(t, comments, keyGateLoopbackPeer, ReadServerAPIKey(configDir), nil)); w.Code == http.StatusUnauthorized {
+		t.Errorf("GET %s: %s, and there is nowhere to sign in", comments, w.Body)
+	}
+
+	for _, setting := range []string{"AUTH_URL=http://127.0.0.1:1", "AUTH_CLIENT_ID=mine", "WALLFACER_COORDINATION_URL=wss://comments.example/api/coordination/ws"} {
+		sc, configDir := runServerOn(t, 0, setting+"\n")
+		if !offered(t, sc, configDir) {
+			t.Errorf("no sign-in is offered with %s", setting)
+		}
+	}
+}
+
 // TestStart_PortFallback_RedirectSignInOff covers a second instance on
 // one machine: the requested port is held by another listener, the server
 // binds a free one, and the default redirect URL still names the requested
@@ -176,7 +221,7 @@ func configFlag(t *testing.T, sc *ServerComponents, key string) bool {
 // and the device-code flow stays wired.
 func TestStart_PortFallback_RedirectSignInOff(t *testing.T) {
 	occupied := occupyPort(t)
-	sc, configDir := runServerOn(t, occupied, "# empty\n")
+	sc, configDir := runServerOn(t, occupied, latereSignIn)
 	if sc.ActualPort == occupied {
 		t.Fatalf("server bound the occupied port %d, want a fallback port", occupied)
 	}

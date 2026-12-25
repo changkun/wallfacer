@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -26,9 +27,9 @@ import (
 // account is the sign-in of the server: the client of the identity service, and
 // what it takes to accept and to obtain that service's tokens.
 //
-// It is always there. The defaults name the public "wallfacer" client, which has
-// no secret, so a plain `wallfacer run` offers a sign-in without any setup, and
-// each AUTH_* variable overrides one of them.
+// Its zero value offers no sign-in: a board on the person's own computer needs
+// none. Once one of signInSettings is set there is one, and the defaults name the
+// public "wallfacer" client of latere.ai, which has no secret, for the rest.
 type account struct {
 	config oidc.Config
 	client *oidc.Client
@@ -47,7 +48,18 @@ type account struct {
 	ownRedirect bool
 }
 
+// signInSettings are the variables that ask for a sign-in at latere.ai or at
+// another service of its kind. The comments that go over
+// WALLFACER_COORDINATION_URL are written in the name of the one who signs in.
+var signInSettings = []string{
+	"AUTH_URL", "AUTH_CLIENT_ID", "AUTH_CLIENT_SECRET", "AUTH_REDIRECT_URL", "AUTH_COOKIE_KEY",
+	"AUTH_AUDIENCE", "AUTH_JWKS_URL", "AUTH_ISSUER", "WALLFACER_COORDINATION_URL",
+}
+
 func newAccount(settings serverSettings, addr, configDir string) (account, error) {
+	if !slices.ContainsFunc(signInSettings, func(name string) bool { return settings.lookup(name) != "" }) {
+		return account{}, nil
+	}
 	configured := oidc.Config{
 		AuthURL:      settings.lookup("AUTH_URL"),
 		ClientID:     settings.lookup("AUTH_CLIENT_ID"),
@@ -79,6 +91,9 @@ func newAccount(settings serverSettings, addr, configDir string) (account, error
 // is encrypted by the same client, and the token goes to the store that the rest
 // of this machine reads.
 func (a account) routes() accountRoutes {
+	if a.client == nil {
+		return accountRoutes{}
+	}
 	routes := accountRoutes{provider: a.client, tokens: a.tokens}
 	if a.tokens != nil {
 		routes.device = &deviceAuth{OIDC: a.client, Store: a.tokens}
@@ -123,9 +138,9 @@ func strayRedirect(a account, requested string, port int) map[string]any {
 	}
 }
 
-// resolveAuthConfig fills the AUTH_* config with public-client defaults so a
-// plain `wallfacer run` signs in through the browser with no env setup. Any
-// field already set (shell env or .env) is preserved. The default is the
+// resolveAuthConfig fills the AUTH_* config with public-client defaults, so one
+// variable is enough to sign in through the browser. Any field already set
+// (shell env or .env) is preserved. The default is the
 // secret-less "wallfacer" public client; its session-cookie key is generated
 // once and persisted under configDir. A loopback HTTP callback serves cookies
 // insecurely (pkg/oidc then drops the __Host- prefix) since browsers reject

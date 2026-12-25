@@ -28,8 +28,8 @@ type endpoint struct {
 	// needsFolder refuses the request while the workspace has no folder: it makes
 	// work run in one.
 	needsFolder bool
-	// principal asks for a signed-in caller where sign-in is configured, which
-	// it is by default in a local run too.
+	// principal asks for a signed-in caller where a sign-in is configured, as
+	// requirePerson says.
 	principal bool
 	// superadmin asks for a platform administrator.
 	superadmin bool
