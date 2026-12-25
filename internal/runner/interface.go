@@ -86,9 +86,6 @@ type Interface interface {
 	// thread from its opening user message using the lightweight title model.
 	GenerateAgentSessionTitle(ctx context.Context, firstUserMessage string) (string, error)
 
-	// Auto-push for a single workspace (task-free flavor). Used by callers
-	// that do not have a task ID in scope, e.g. the plan commit pipeline.
-
 	// Host Codex auth.
 	HostCodexAuthStatus(now time.Time) (bool, string)
 
