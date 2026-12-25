@@ -7,6 +7,6 @@ prPayload full {"number":7,"title":"s\u003c\u0026\u003e\u2028�é","state":"s\u
 commentPayload zero {"body":"","html_url":"","created_at":"","user":{"login":""}}
 commentPayload full {"body":"s\u003c\u0026\u003e\u2028�é","html_url":"s\u003c\u0026\u003e\u2028�é","created_at":"s\u003c\u0026\u003e\u2028�é","user":{"login":"s\u003c\u0026\u003e\u2028�é"}}
 Token zero {"access_token":""}
-Token full {"access_token":"s\u003c\u0026\u003e\u2028�é","refresh_token":"s\u003c\u0026\u003e\u2028�é","expiry":"2026-03-04T05:06:07.123456789Z","login":"s\u003c\u0026\u003e\u2028�é","installation_id":7,"account":"s\u003c\u0026\u003e\u2028�é","permissions":["s\u003c\u0026\u003e\u2028�é"]}
+Token full {"access_token":"s\u003c\u0026\u003e\u2028�é","refresh_token":"s\u003c\u0026\u003e\u2028�é","expiry":"2026-03-04T05:06:07.123456789Z","login":"s\u003c\u0026\u003e\u2028�é","account":"s\u003c\u0026\u003e\u2028�é","permissions":["s\u003c\u0026\u003e\u2028�é"]}
 CreatePullParams zero {"title":"","body":"","head":"","base":"","draft":false}
 CreatePullParams full {"title":"s\u003c\u0026\u003e\u2028�é","body":"s\u003c\u0026\u003e\u2028�é","head":"s\u003c\u0026\u003e\u2028�é","base":"s\u003c\u0026\u003e\u2028�é","draft":true}

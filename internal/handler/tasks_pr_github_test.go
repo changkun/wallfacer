@@ -68,7 +68,7 @@ func newTaskPRFixture(t *testing.T, routes map[string]http.HandlerFunc) *taskPRF
 	f.api = newAPI(t)
 	f.connected = &github.Provider{
 		Store:  savedToken{&github.Token{AccessToken: "ghu_x", Expiry: time.Now().Add(time.Hour)}},
-		Client: &github.Client{BaseURL: gh.URL, HTTP: gh.Client()},
+		Client: &github.Client{BaseURL: gh.URL},
 	}
 	f.h.SetGitHub(f.connected)
 

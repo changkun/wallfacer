@@ -1,14 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package flow defines the Flow primitive: an ordered composition of
-// sub-agent roles from internal/agents. A Flow is a user-facing
-// declaration (pick a sequence of agents, declare which can run in
-// parallel, mark which are optional). The flow engine — which lives
-// in a sibling task — walks a Flow at execute time and drives the
-// underlying agents via the runner's binding table.
+// Package flow is the catalog of flows, built in or kept by the user as files in
+// a directory, and the engine that runs one.
 //
-// This package owns the data model and the built-in catalog. It
-// exposes no execution code, no HTTP surface, and no runner wiring;
-// those are sibling tasks on the agents-and-flows track.
+// A [Flow] is an ordered list of steps. Each step names a role of
+// [latere.ai/x/wallfacer/internal/agents]; some run side by side, and some may
+// be left out. The [Engine] walks the steps and has an [AgentLauncher] run each
+// one. The built-in flow implement and the flows marked as agentic do not go
+// through the engine; the runner has its own ways for them.
 package flow

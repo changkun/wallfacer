@@ -46,7 +46,7 @@ func TestDialPropagatesTraceContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan bool, 1)
 	go func() { done <- c.connectOnce(ctx) }()
-	waittest.For(t, 3*time.Second, func() bool { return len(reg.Snapshot("o1")) > 0 })
+	waittest.For(t, 3*time.Second, func() bool { return connected(reg) > 0 })
 	cancel()
 	if !<-done {
 		t.Fatal("connectOnce reported no connection")

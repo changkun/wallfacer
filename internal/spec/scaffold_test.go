@@ -242,7 +242,7 @@ func TestScaffold_DependsOnList(t *testing.T) {
 }
 
 // TestScaffold_ValidatesViaSpecValidate is the contract test: the
-// scaffold output, parsed back via ParseFile + ValidateSpec, must pass
+// scaffold output, parsed back via ParseFile + validateSpec, must pass
 // with zero errors. Guards against drift between the skeleton template
 // and the validator.
 func TestScaffold_ValidatesViaSpecValidate(t *testing.T) {
@@ -264,7 +264,7 @@ func TestScaffold_ValidatesViaSpecValidate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseFile: %v", err)
 	}
-	results := ValidateSpec(s, dir, true)
+	results := validateSpec(s, dir, true, nil)
 	for _, r := range results {
 		if r.Severity == SeverityError {
 			t.Errorf("validation error %q: %s", r.Rule, r.Message)

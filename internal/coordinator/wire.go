@@ -3,8 +3,7 @@
 
 // Package coordinator implements the cloud coordination plane: the wallfacerd
 // role that signed-in local wallfacer instances connect to over a single
-// outbound WebSocket for presence, remote control, metadata projection, and
-// spec-comment collaboration.
+// outbound WebSocket to share spec comments.
 //
 // This file defines the wire contract shared by the accept side (the
 // coordinator) and the dial side (the local instance client). See
@@ -21,16 +20,11 @@ import (
 )
 
 // Frame type discriminators. Every frame on the connection is a JSON object
-// whose "type" selects the payload. The manifest is defined here; capability
-// frame types (presence, projection, command, spec-comment) are reserved so a
-// newer peer does not break an older one when it sees an unknown type.
+// whose "type" selects the payload. A peer ignores a type it does not know, so
+// a newer one does not break an older one.
 const (
-	FrameManifest         = "manifest"
-	FramePresence         = "presence"          // instance -> coordinator focus/typing delta
-	FramePresenceSnapshot = "presence-snapshot" // coordinator -> instance org aggregate
-	FrameProjection       = "projection"        // instance -> coordinator metadata push
-	FrameCommand          = "command"           // coordinator -> instance remote-control action
-	FrameSpecComment      = "spec-comment"      // bidirectional comment event
+	FrameManifest    = "manifest"
+	FrameSpecComment = "spec-comment" // bidirectional comment event
 )
 
 // Envelope is the minimal shape decoded first to dispatch on Type. The
@@ -65,20 +59,15 @@ func DecodeEnvelope(b []byte) (Envelope, error) {
 type Manifest struct {
 	Type         string         `json:"type"` // always FrameManifest
 	InstanceID   string         `json:"instance_id"`
-	HostLabel    string         `json:"host_label"`
 	Version      string         `json:"version"`
 	Workspaces   []WorkspaceRef `json:"workspaces"`
 	Capabilities []string       `json:"capabilities"`
 }
 
-// WorkspaceRef identifies a workspace an instance currently serves. Remote is
-// the cross-machine join key (canonical git remote URL, see NormalizeRemoteURL);
-// LocalKey is the per-machine workspace.GroupKey, opaque to the coordinator and
-// used only for the instance's own routing. A workspace with no git remote has
-// an empty Remote and never joins org collaboration.
+// WorkspaceRef identifies a workspace an instance currently serves by its
+// repository, in the form of NormalizeRemoteURL.
 type WorkspaceRef struct {
-	Remote   string `json:"remote"`
-	LocalKey string `json:"local_key"`
+	Remote string `json:"remote"`
 }
 
 // Principal is the validated identity of a connection, taken from the JWT, never
@@ -89,11 +78,10 @@ type Principal struct {
 }
 
 // NewManifest builds a manifest frame with the type tag set.
-func NewManifest(instanceID, hostLabel, version string, ws []WorkspaceRef, caps []string) Manifest {
+func NewManifest(instanceID, version string, ws []WorkspaceRef, caps []string) Manifest {
 	return Manifest{
 		Type:         FrameManifest,
 		InstanceID:   instanceID,
-		HostLabel:    hostLabel,
 		Version:      version,
 		Workspaces:   ws,
 		Capabilities: caps,

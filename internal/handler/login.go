@@ -8,7 +8,6 @@ import (
 	"net/http"
 
 	"latere.ai/x/pkg/authkit/oidc"
-	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -73,15 +72,11 @@ func (h *Handler) SetRedirectSignInOff(details map[string]any) {
 // authorization-code sign-in while SetRedirectSignInOff has it switched off,
 // and reports whether it answered. A caller that gets true returns without
 // touching the session.
-func (h *Handler) redirectSignInUnavailable(w http.ResponseWriter) bool {
+func (h *Handler) redirectSignInUnavailable(w http.ResponseWriter, r *http.Request) bool {
 	if !h.redirectSignInOff {
 		return false
 	}
-	httpjson.WriteError(w, failRedirectSignInOff.status, httpjson.Error{
-		Code:    failRedirectSignInOff.code,
-		Message: failRedirectSignInOff.message,
-		Details: h.redirectSignInDetails,
-	})
+	failWith(w, r, failRedirectSignInOff, nil, h.redirectSignInDetails)
 	return true
 }
 
@@ -108,7 +103,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failSignInNotConfigured, nil)
 		return
 	}
-	if h.redirectSignInUnavailable(w) {
+	if h.redirectSignInUnavailable(w, r) {
 		return
 	}
 	h.auth.HandleLogin(w, r)

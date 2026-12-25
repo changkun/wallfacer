@@ -55,8 +55,8 @@ func TestDecodeEnvelope(t *testing.T) {
 }
 
 func TestManifestRoundTrip(t *testing.T) {
-	m := NewManifest("inst_1", "changkun-mbp", "wallfacer/1.2.3",
-		[]WorkspaceRef{{Remote: "github.com/latere-ai/wallfacer", LocalKey: "k1"}},
+	m := NewManifest("inst_1", "wallfacer/1.2.3",
+		[]WorkspaceRef{{Remote: "github.com/latere-ai/wallfacer"}},
 		[]string{"presence", "comments"})
 
 	b, err := json.Marshal(m, jsonopt.Write)
@@ -81,17 +81,17 @@ func TestManifestRoundTrip(t *testing.T) {
 	if got.Type != FrameManifest {
 		t.Errorf("type = %q, want %q", got.Type, FrameManifest)
 	}
-	if got.InstanceID != "inst_1" || got.HostLabel != "changkun-mbp" {
+	if got.InstanceID != "inst_1" || got.Version != "wallfacer/1.2.3" {
 		t.Errorf("fields lost: %+v", got)
 	}
 }
 
 func TestManifestHelpers(t *testing.T) {
-	m := NewManifest("i", "h", "v",
+	m := NewManifest("i", "v",
 		[]WorkspaceRef{
-			{Remote: "github.com/a/b", LocalKey: "k1"},
-			{Remote: "", LocalKey: "k2"}, // remote-less workspace, excluded
-			{Remote: "github.com/c/d", LocalKey: "k3"},
+			{Remote: "github.com/a/b"},
+			{Remote: ""}, // remote-less workspace, excluded
+			{Remote: "github.com/c/d"},
 		},
 		[]string{"presence", "projection"})
 

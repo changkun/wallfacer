@@ -45,7 +45,7 @@ func CreatePull(ctx context.Context, c *Client, token *Token, owner, repo string
 		return nil, fmt.Errorf("github: encode pull: %w", err)
 	}
 	path := fmt.Sprintf("/repos/%s/%s/pulls", url.PathEscape(owner), url.PathEscape(repo))
-	resp, err := c.Do(ctx, token, http.MethodPost, path, bytes.NewReader(body))
+	data, err := c.Do(ctx, token, http.MethodPost, path, bytes.NewReader(body))
 	if err != nil {
 		var apiErr *APIError
 		if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusUnprocessableEntity {
@@ -56,7 +56,7 @@ func CreatePull(ctx context.Context, c *Client, token *Token, owner, repo string
 		return nil, fmt.Errorf("github: create pull: %w", err)
 	}
 	var pr prPayload
-	if err := json.Unmarshal(resp.Body, &pr, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(data, &pr, jsonopt.Read); err != nil {
 		return nil, fmt.Errorf("github: decode created pull: %w", err)
 	}
 	out := pr.toPullRequest()
@@ -73,12 +73,12 @@ func PullForBranch(ctx context.Context, c *Client, token *Token, owner, repo, he
 	}
 	path := fmt.Sprintf("/repos/%s/%s/pulls?state=open&head=%s&per_page=10",
 		url.PathEscape(owner), url.PathEscape(repo), url.QueryEscape(headOwner+":"+branch))
-	resp, err := c.Do(ctx, token, http.MethodGet, path, nil)
+	data, err := c.Do(ctx, token, http.MethodGet, path, nil)
 	if err != nil {
 		return nil, err
 	}
 	var raw []prPayload
-	if err := json.Unmarshal(resp.Body, &raw, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(data, &raw, jsonopt.Read); err != nil {
 		return nil, err
 	}
 	// GitHub lists every open pull request when it does not understand the
@@ -102,12 +102,12 @@ func CreateComment(ctx context.Context, c *Client, token *Token, owner, repo str
 	}
 	path := fmt.Sprintf("/repos/%s/%s/issues/%d/comments",
 		url.PathEscape(owner), url.PathEscape(repo), number)
-	resp, err := c.Do(ctx, token, http.MethodPost, path, bytes.NewReader(body))
+	data, err := c.Do(ctx, token, http.MethodPost, path, bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("github: create comment: %w", err)
 	}
 	var cm commentPayload
-	if err := json.Unmarshal(resp.Body, &cm, jsonopt.Read); err != nil {
+	if err := json.Unmarshal(data, &cm, jsonopt.Read); err != nil {
 		return nil, fmt.Errorf("github: decode comment: %w", err)
 	}
 	return &Comment{

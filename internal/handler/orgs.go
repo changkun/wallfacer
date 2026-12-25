@@ -176,7 +176,7 @@ func (h *Handler) doOrgSwitch(w http.ResponseWriter, r *http.Request) (string, b
 	// The switch completes through /login. Where that sign-in cannot return to
 	// this instance, refuse before the session is cleared, so the browser keeps
 	// the session it has.
-	if h.redirectSignInUnavailable(w) {
+	if h.redirectSignInUnavailable(w, r) {
 		return "", false
 	}
 	req, ok := httpjson.DecodeBody[patchAuthMeRequest](w, r)

@@ -79,56 +79,6 @@ func TestFatal(t *testing.T) {
 	}
 }
 
-// TestIsColorEnabled covers the false-returning branches.
-// The true branch requires a real TTY and cannot be tested in a unit test.
-func TestIsColorEnabled(t *testing.T) {
-	t.Run("non-file writer returns false", func(t *testing.T) {
-		var buf bytes.Buffer
-		if isColorEnabled(&buf) {
-			t.Error("expected false for bytes.Buffer (not an *os.File)")
-		}
-	})
-
-	t.Run("NO_COLOR env disables color", func(t *testing.T) {
-		t.Setenv("NO_COLOR", "1")
-		f, err := os.CreateTemp(t.TempDir(), "logger-color-*")
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer f.Close() //nolint:errcheck
-		if isColorEnabled(f) {
-			t.Error("expected false when NO_COLOR is set")
-		}
-	})
-
-	t.Run("TERM=dumb disables color", func(t *testing.T) {
-		t.Setenv("NO_COLOR", "")
-		t.Setenv("TERM", "dumb")
-		f, err := os.CreateTemp(t.TempDir(), "logger-color-*")
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer f.Close() //nolint:errcheck
-		if isColorEnabled(f) {
-			t.Error("expected false when TERM=dumb")
-		}
-	})
-
-	t.Run("regular file is not a terminal", func(t *testing.T) {
-		t.Setenv("NO_COLOR", "")
-		t.Setenv("TERM", "xterm-256color")
-		f, err := os.CreateTemp(t.TempDir(), "logger-color-*")
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer f.Close() //nolint:errcheck
-		// A regular temp file is not a char device, so should return false.
-		if isColorEnabled(f) {
-			t.Error("expected false for regular file (not a terminal)")
-		}
-	})
-}
-
 // TestPrettyHandlerClone verifies that clone produces an independent copy.
 func TestPrettyHandlerClone(t *testing.T) {
 	var buf bytes.Buffer

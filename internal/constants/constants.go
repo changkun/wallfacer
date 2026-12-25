@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package constants consolidates tunable system parameters: timeouts,
-// intervals, retry counts, size limits, concurrency caps, and pagination
-// defaults used across the wallfacer backend.
 package constants
 
 import "time"
@@ -30,9 +27,6 @@ const CommitMessageAgentTimeout = 90 * time.Second
 // ---------------------------------------------------------------------------
 // Polling / watcher intervals
 // ---------------------------------------------------------------------------
-
-// ContainerPollInterval is the polling interval for container health monitoring.
-const ContainerPollInterval = 5 * time.Second
 
 // AutoPromoteInterval is the periodic ticker interval for the auto-promoter.
 const AutoPromoteInterval = 60 * time.Second

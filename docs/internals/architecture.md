@@ -6,9 +6,9 @@ Wallfacer is a host-native Go service that coordinates autonomous coding agents,
 
 Each agent turn runs as a host `os/exec` of the selected CLI (`claude`, `codex`, `cursor`, `opencode`, or `pi`) with the task's git worktree as the working directory. Isolation comes from the worktree, not a container: there is no daemon, no image pull, and no `/workspace` bind-mount in the shipping runtime. A sixth harness, `topos`, is not a subprocess at all; it runs in-process through `internal/agentgraph` (see the dispatch layer below).
 
-The runner unconditionally selects `executor.HostBackend` (the only `executor.Backend` implementation) and sets `hostMode = true` (`internal/runner/runner.go:491-498`). The backend execs the CLI directly (`internal/executor/host.go`). Cancellation is `SIGTERM` then `SIGKILL` on the host process (`internal/executor/host.go`), not a runtime kill command.
+The runner uses `executor.HostBackend`, the only `executor.Backend` implementation. The backend execs the CLI directly (`internal/executor/host.go`). Cancellation is `SIGTERM` then `SIGKILL` on the host process (`internal/executor/host.go`), not a runtime kill command.
 
-Several Go symbols keep the word "Container" as deliberate legacy vocabulary: `ContainerSpec`, `ContainerInfo`, `ContainerLister`, `buildContainerSpecForSandbox`, and the launch circuit breaker's `WALLFACER_CONTAINER_CB_*` env vars. These name code, not behavior. The behavior is a host process.
+Several Go symbols keep the word "Container" as deliberate legacy vocabulary: `ContainerSpec`, `ContainerInfo`, `ListContainers`, and the launch circuit breaker's `WALLFACER_CONTAINER_CB_*` env vars. These name code, not behavior. The behavior is a host process.
 
 ## System Overview
 
@@ -55,14 +55,6 @@ graph TB
 **Activity-routed harness + model.** Different activities (implementation, testing, oversight, title, commit-msg) can route to different harnesses (`claude`, `codex`, `cursor`, `opencode`, `pi`, or in-process `topos`) and models, so cheap operations use smaller models. Routing selects a CLI and model, not an image.
 
 **Automation with guardrails.** Background loops handle promotion, testing, submission, sync, and retry, each with explicit controls (toggles, budgets, thresholds). Scheduled work runs through the routine engine.
-
-### Recent migrations
-
-The codebase moved off three older designs. The docs and symbols below reflect the current state:
-
-- `sandbox.Type` -> `harness.ID`. The `internal/sandbox` package is deleted; harness identities now live in `internal/harness` (`claude`, `codex`, `cursor`, `opencode`, `pi`, plus the in-process `topos`).
-- Container -> host process. Execution is a host `os/exec`; the `Container*` Go names are kept as legacy vocabulary.
-- Refine retired. There is no `refine` agent or `refine-only` flow. Prompt refinement is the Plan task-mode chat (`POST /api/agent/tool/update_task_prompt`).
 
 ## Task State Machine
 
@@ -122,7 +114,7 @@ Both directories are fsnotify-watched; edits reload the merged registry without 
 
 Task execution picks one of three dispatch paths (`internal/runner/execute.go`):
 
-- a flow marked `Agentic` -> the in-process topos agent-graph runtime. `internal/agentgraph` is the single seam onto the embedded topos runtime: it compiles the flow plus agents registry into a `topos.Region` and `runAgenticFlow` executes it, persisting the resulting trace graph on the task. The built-in `implement` flow does not set `Agentic`; this path is experimental/opt-in. A task whose resolved harness is `topos` similarly runs through `runNativeTopos` instead of a subprocess.
+- a flow marked `Agentic` -> the in-process topos agent-graph runtime. `internal/agentgraph` is the single seam onto the embedded topos runtime: it compiles the flow plus agents registry into a `topos.Region`, and `runInProcess` (`internal/runner/agentic.go`) executes it, persisting the resulting trace graph on the task. The built-in `implement` flow does not set `Agentic`; this path is experimental/opt-in. A task whose resolved harness is `topos` takes the same path with a single agent.
 - `flow == "implement"` -> the turn-loop path in `execute.go` (impl -> test -> commit pipeline with full session-recovery semantics).
 - any other flow slug -> the flow engine in `internal/flow/engine.go`. It walks steps linearly, fans parallel-sibling groups through an `errgroup`, and launches each role via `Runner.RunAgent`.
 
@@ -183,15 +175,15 @@ sequenceDiagram
     B->>H: POST /api/tasks {prompt}
     H->>S: CreateTaskWithOptions()
     S->>S: saveTask() + notify()
-    S-->>SSE: SequencedDelta (new task)
+    S-->>SSE: TaskDelta (new task)
     H->>R: GenerateTitleBackground()
 
     B->>H: PATCH /api/tasks/{id} {status: in_progress}
     H->>S: UpdateTaskStatus()
-    S-->>SSE: SequencedDelta (status change)
+    S-->>SSE: TaskDelta (status change)
     H->>R: RunBackground()
 
-    R->>R: setupWorktrees() under worktreeMu
+    R->>R: ensureTaskWorktrees() under worktreeMu
     R->>G: CreateWorktree per workspace
     R->>S: UpdateTaskWorktrees()
 
@@ -225,20 +217,20 @@ sequenceDiagram
     R->>G: RemoveWorktree + delete branch
 
     R->>S: UpdateTaskStatus(done)
-    S-->>SSE: SequencedDelta (done)
+    S-->>SSE: TaskDelta (done)
 ```
 
 ### 1. Task creation
 
-The browser sends `POST /api/tasks` with a prompt and optional goal. `Handler.CreateTask` (`internal/handler/tasks.go`) decodes the request, validates harness availability, and calls `Store.CreateTaskWithOptions` (`internal/store/tasks_create_delete.go`). The store assigns a UUID, writes `task.json` atomically (temp file + rename), adds the task to the in-memory map, and calls `notify()` which fans the new `SequencedDelta` to all SSE subscribers. Back in the handler, `Runner.GenerateTitleBackground` (`internal/runner/runner.go`) fires a background goroutine tracked by `backgroundWg` that runs a lightweight host-process agent to generate a short title from the prompt.
+The browser sends `POST /api/tasks` with a prompt and optional goal. `Handler.CreateTask` (`internal/handler/tasks.go`) decodes the request, validates harness availability, and calls `Store.CreateTaskWithOptions` (`internal/store/tasks_create_delete.go`). The store assigns a UUID, writes `task.json` atomically (temp file + rename), adds the task to the in-memory map, and calls `notify()` which fans the change to all SSE subscribers. Back in the handler, `Runner.GenerateTitleBackground` (`internal/runner/runner.go`) fires a background goroutine tracked by `backgroundWg` that runs a lightweight host-process agent to generate a short title from the prompt.
 
 ### 2. Move to in_progress
 
-The browser sends `PATCH /api/tasks/{id}` with `{status: "in_progress"}`. `Handler.UpdateTask` (`internal/handler/tasks.go`) checks concurrency limits via `checkConcurrencyAndUpdateStatus`, transitions the store status, inserts a `state_change` event, and calls `Runner.RunBackground` (`internal/runner/runner.go`). `RunBackground` registers the goroutine label with `backgroundWg.Add` and launches `Runner.Run` in a new goroutine. Inside `Run` (`internal/runner/execute.go`), the first thing is worktree setup: `setupWorktrees` (`internal/runner/worktree.go`) acquires `worktreeMu`, creates one git worktree per workspace via `gitutil.CreateWorktree`, and returns the worktree-path map and branch name (e.g. `task/abcd1234`). The runner persists these paths via `Store.UpdateTaskWorktrees`.
+The browser sends `PATCH /api/tasks/{id}` with `{status: "in_progress"}`. `Handler.UpdateTask` (`internal/handler/tasks.go`) checks concurrency limits via `checkConcurrencyAndUpdateStatus`, transitions the store status, inserts a `state_change` event, and calls `Runner.RunBackground` (`internal/runner/runner.go`). `RunBackground` registers the goroutine label with `backgroundWg.Add` and launches `Runner.Run` in a new goroutine. `Run` (`internal/runner/execute.go`) picks how the task is executed, and `takeTurns` starts with the worktrees: `prepareWorktrees` keeps those of an earlier run that are in order, and otherwise `ensureTaskWorktrees` (`internal/runner/worktree.go`) acquires `worktreeMu`, creates one git worktree per workspace via `gitutil.CreateWorktree`, and returns the worktree-path map and branch name (e.g. `task/abcd1234`). The runner persists these paths via `Store.UpdateTaskWorktrees`.
 
 ### 3. Turn loop
 
-The turn loop in `Run` increments the turn counter, refreshes the board context via `generateBoardContextAndMounts` (`internal/runner/board.go`), and calls `runContainer` (`internal/runner/container.go`). That function builds the launch spec via `buildContainerSpecForSandbox`, resolves the harness and model per activity, checks the circuit breaker, and invokes `backend.Launch`, which execs the agent CLI directly via `os/exec` with the worktree as CWD. The stream-json stdout is parsed into an `agentOutput` struct. The runner saves raw output via `Store.SaveTurnOutput`, accumulates token usage via `Store.AccumulateSubAgentUsage` and `Store.AppendTurnUsage`, then inspects `output.StopReason` to decide the next step.
+Each pass of the loop in `takeTurns` is one call of `turn` (`internal/runner/execute.go`). It increments the turn counter, writes the current board for the agent (`describeBoard`), and runs the role through `runTaskAgent` and `runAgent` (`internal/runner/agent.go`). `runAgent` resolves the harness and the model, `processSpec` describes the process, and `runOn` checks the circuit breaker and calls `backend.Launch`, which execs the agent CLI directly via `os/exec` with the worktree as CWD. The stream-json stdout is parsed into an `agentOutput`. The runner saves the raw output, books the tokens and the cost on the task and on the turn (`recordUsage`), records the commits that the agent made, and then decides by the stop reason what comes next.
 
 ### 4. Waiting state
 
@@ -261,11 +253,8 @@ After the commit pipeline succeeds, `runCommitTransition` transitions the task t
 | `Store.mu` | `internal/store/store.go` | In-memory task map, status index, search index, event maps | Write lock for all mutations (`mutateTask`, `CreateTaskWithOptions`, status updates); read lock for queries (`ListTasks`, `GetTask`) | Microseconds (in-memory map ops + atomic file write) |
 | `Runner.worktreeMu` | `internal/runner/runner.go` | All worktree filesystem operations on `worktreesDir` | Exclusive lock in `ensureTaskWorktrees`, `CleanupWorktrees` and, for each task, `collectWorktrees` | Milliseconds to seconds (git worktree create/remove) |
 | `Runner.repoMu` (per-repo) | `internal/runner/runner.go` | Rebase + merge serialization per repository | Exclusive lock via `repoLock(repoPath)` in `rebaseAndMerge`; tasks on different repos run concurrently | Seconds (rebase + merge + optional conflict resolution) |
-| `Runner.oversightMu` (per-task) | `internal/runner/runner.go` | Serializes oversight generation per task | Exclusive lock via `oversightLock(taskID)` in `GenerateOversight` | Seconds (host-process agent run) |
-| `Store.subMu` | `internal/store/subscribe.go` | SSE subscriber map | Exclusive lock during `Subscribe`, `Unsubscribe`, and the fan-out in `notify()` | Microseconds |
-| `Store.wakeSubMu` | `internal/store/subscribe.go` | Wake-only subscriber map | Exclusive lock during `SubscribeWake`, `UnsubscribeWake`, and the fan-out in `notify()` | Microseconds |
-| `Store.replayMu` | `internal/store/subscribe.go` | Replay buffer (ring of recent deltas) | Write lock in `notify()`; read lock in `DeltasSince()` | Microseconds |
-| `Runner.boardCache.mu` | `internal/runner/runner.go` | Board context JSON cache and mount cache | Exclusive lock for cache read/write in `generateBoardContextAndMounts` | Microseconds |
+| `Runner.oversightMu` (per-task) | `internal/runner/runner.go` | Serializes oversight generation per task | Exclusive lock via `oversightLock(taskID)` in `GenerateOversight` and `GenerateTestOversight` | Seconds (host-process agent run) |
+| Locks of the store's hub | `latere.ai/x/pkg/pubsub/hub.go` | The subscribers and the replay buffer (ring of recent changes) | Held while a change is published and while a subscriber is added or removed; read lock in `DeltasSince()` | Microseconds |
 
 ### Goroutine model
 
@@ -277,9 +266,9 @@ The seven automation watchers (`StartAutoPromoter`, `StartAutoRetrier`, `StartRo
 
 The store provides two subscriber tiers:
 
-- **Full-delta channels** (`Subscribe`): returns `(int, <-chan SequencedDelta)`. Channels are buffered at 256 (`pubsub.DefaultChannelSize`). Each mutation calls `notify()` which stamps a monotonic `deltaSeq`, appends to a bounded replay buffer (512 entries), and fans out a deep-copied `SequencedDelta` to every subscriber. If a subscriber's buffer is full, the delta is silently dropped. SSE reconnection uses `DeltasSince(seq)` to replay missed deltas from the buffer before falling back to a full snapshot.
+- **Full-delta channels** (`Subscribe`): returns `(int, <-chan pubsub.Sequenced[TaskDelta])`. Channels are buffered at 256 (`pubsub.DefaultChannelSize`). Each mutation calls `notify()`, which publishes on the store's hub: the change gets the next sequence number, joins a bounded replay buffer (512 entries), and a deep copy goes to every subscriber. If a subscriber's buffer is full, the delta is silently dropped. SSE reconnection uses `DeltasSince(seq)` to replay missed deltas from the buffer before falling back to a full snapshot.
 
-- **Wake-only channels** (`SubscribeWake`): returns `(int, <-chan struct{})`. Channels are buffered at 1. The capacity-1 design coalesces rapid bursts: once a signal is pending, further sends are no-ops. Automation watchers use this tier to avoid allocating full `SequencedDelta` copies when they only need a "something changed" signal.
+- **Wake-only channels** (`SubscribeWake`): returns `(int, <-chan struct{})`. Channels are buffered at 1. The capacity-1 design coalesces rapid bursts: once a signal is pending, further sends are no-ops. Automation watchers use this tier to avoid allocating full copies of a task when they only need a "something changed" signal.
 
 Both fan-outs happen inside `notify()` (`internal/store/subscribe.go`), which is always called while `Store.mu` is held, ensuring the delta sequence is consistent with the in-memory state.
 
@@ -312,10 +301,10 @@ Quick-reference for common maintenance tasks. Each entry names the starting file
 |---|---|
 | Add a new API endpoint | `internal/apicontract/routes.go` -> `internal/handler/<concern>.go` -> run `make api-contract` |
 | Add a field to Task | `internal/store/models.go` -> `internal/store/migrate.go` |
-| Change the turn loop | `internal/runner/execute.go` (`Run()`) |
+| Change the turn loop | `internal/runner/execute.go` (`takeTurns()`, `turn()`) |
 | Change the commit pipeline | `internal/runner/commit.go` (`commit()`, `hostStageAndCommit()`, `rebaseAndMerge()`) + `latere.ai/x/pkg/gitutil/ops.go` |
 | Add a new automation watcher | `internal/handler/tasks_autoimplement.go` (follow `SubscribeWake` pattern) |
-| Change the agent launch spec | `internal/runner/container.go` (`buildContainerSpecForSandbox()`) + `internal/executor/host.go` |
+| Change the agent launch spec | `internal/runner/agent.go` (`processSpec()`) + `internal/executor/host.go` |
 | Add or change a harness | `internal/harness/` (`claude.go`, `codex.go`, `cursor.go`, `opencode.go`, `pi.go`, `topos.go`, `registry.go`) |
 | Add a new env config variable | `internal/envconfig/envconfig.go` |
 | Change workspace switching | `internal/workspace/manager.go` (`Switch()`) |
@@ -335,68 +324,59 @@ Every `internal/` package and its role in the system:
 |---|---|---|
 | `adversarial` | Review adversarial verification: forks a task's session into proposer/critic runs and reduces to a verdict | `ReviewVerifier` |
 | `agentgraph` | The single seam onto the embedded topos runtime: compiles a flow + agents registry into a `topos.Region`, executes it, returns final text plus a trace graph | `FromFlow()`, `RunFlow()`, `Runner`, `Trace` |
+| `analytics` | What was spent, when, and on what; every page that shows costs reads from it | `Period`, `Last()`, `Of()`, `Report` |
 | `agents` | Merged built-in + user-authored agent registry backed by YAML under `~/.wallfacer/agents/`; fsnotify reload. Five built-in roles: `title`, `oversight`, `commit-msg`, `impl`, `test` | `Registry`, `Role`, `BuiltinAgents`, `NewMergedRegistry()`, `LoadUserAgents()`, `WriteUserAgent()`, `DeleteUserAgent()` |
 | `apicontract` | Single source of truth for all HTTP API routes; generates `docs/internals/api-contract.json` | `Route`, `Routes` (slice), `Route.FullPattern()` |
-| `auth` | JWT + cookie principal resolution, optional auth, and superadmin gating for cloud mode | `OptionalAuth()`, `CookieAuth()`, `RequireSuperadmin()`, `Validator`, `Identity`, `PrincipalFromContext()` |
+| `auth` | JWT + cookie principal resolution, optional auth, and superadmin gating for cloud mode | `OptionalAuth()`, `CookieAuth()`, `RequireSuperadmin()`, `BuildValidator()`, `PrincipalFromContext()` |
 | `cli` | CLI subcommand implementations (run, status, doctor/env, spec, auth, web) and shared helpers | `RunServer()`, `RunStatus()`, `RunDoctor()`, `RunSpec()`, `RunAuth()`, `RunWeb()`, `BuildMux()`, `ConfigDir()` |
-| `coordinator` | Cloud coordination plane: the wallfacerd role signed-in local instances connect to over one outbound WebSocket (presence, spec comments, metadata projection) | `Registry`, `CommentStore` (memory + Postgres) |
+| `coordinator` | Cloud coordination plane: the part of wallfacerd that signed-in local instances connect to over one outbound WebSocket. It keeps spec comments and passes them on | `Registry`, `CommentStore` (memory + Postgres) |
 | `envconfig` | `.env` file parsing and atomic update | `Config`, `Parse()`, `Update()` |
-| `executor` | Agent-launch seam plus the single host-process implementation | `Backend`, `HostBackend`, `NewHostBackend()`, `ContainerSpec`, `Request` |
+| `executor` | Agent-launch seam plus the single host-process implementation | `Backend`, `HostBackend`, `NewHostBackend()`, `ContainerSpec`, `Handle` |
 | `flow` | Merged built-in + user-authored flow registry; composes agents into ordered step chains. One built-in flow: `implement`; unregistered slugs resolve to it | `Registry`, `Flow`, `Step`, `NewBuiltinRegistry()` |
 | `github` | GitHub integration: principal-scoped token store for the brokered "Latere AI" GitHub App credential, API client, PR/comment read-write surfaces | `Store`, `HTTPBroker`, `Client` |
-| `gitutil` | Git utility operations: worktrees, rebase, merge, status | `RebaseOntoDefault()`, `FFMerge()`, `CommitsBehind()`, `WorkspaceStatus()`, `WorkspaceGitStatus` |
 | `graph` | Server-side unified spec+task dependency graph (nodes, typed edges, critical path, blocked set) behind `GET /api/graph` | `Build()` |
 | `handler` | HTTP API handlers organized by concern; automation watchers | `Handler`, `NewHandler()`, `CSRFMiddleware()`, `BearerAuthMiddleware()`, `MaxBytesMiddleware()`, `ForceLogin()` |
-| `harness` | Harness identities, capabilities, and stream parsers for the five subprocess harnesses (`claude`, `codex`, `cursor`, `opencode`, `pi`) plus in-process `topos`; replaces the deleted `sandbox` package | `ID`, `Claude`, `Codex`, `Cursor`, `OpenCode`, `Pi`, `Topos`, `Harness`, `Register()`, `Lookup()`, `Default()` |
+| `harness` | Harness identities, capabilities, and stream parsers for the five subprocess harnesses (`claude`, `codex`, `cursor`, `opencode`, `pi`) plus in-process `topos` | `ID`, `Claude`, `Codex`, `Cursor`, `OpenCode`, `Pi`, `Topos`, `Harness`, `Register()`, `Lookup()`, `Default()` |
 | `logger` | Structured logging via `log/slog` with per-component named loggers | `Init()`, `Fatal()`, `Main`, `Runner`, `Store`, `Git`, `Handler`, `Recovery`, `Prompts` |
-| `metrics` | Lightweight Prometheus-compatible metrics registry (no external deps) | `Registry`, `Counter`, `Histogram`, `LabeledValue`, `NewRegistry()` |
-| `runner` | Orchestration, turn loop, commit pipeline, worktree management (execs agents as host processes) | `Runner`, `NewRunner()`, `RunnerConfig`, `ContainerInfo`, `CircuitBreaker`, `Interface` |
+| `runner` | Orchestration, turn loop, commit pipeline, worktree management (execs agents as host processes) | `Runner`, `NewRunner()`, `RunnerConfig`, `Interface` |
 | `store` | Per-task persistence (via `StorageBackend`), data models, event sourcing, pub/sub | `Store`, `Task`, `TaskEvent`, `TaskUsage`, `SandboxActivity`, `TaskDelta`, `StorageBackend` |
 | `webserver` | Serves the SPA embedded from `frontend/dist` | `Mount()` |
 | `workspace` | Workspace lifecycle manager; stable-identity workspace records (`workspaces.json`, migrated from `workspace-groups.json`); DataKey-scoped data directories; hot-swap and per-workspace parallelism/automation settings | `Manager`, `Workspace`, `Snapshot`, `NewManager()`, `LoadGroups()`, `SaveGroups()`, `MigrateToWorkspaces()` |
 | `constants` | Consolidated system parameters: timeouts, intervals, retry counts, size limits | Named constants grouped by concern |
 | `oauth` | OAuth 2.0 PKCE flow engine for agent-CLI sign-in, ephemeral callback server, provider configs (Claude, Codex). The latere.ai device-code sign-in is separate: `internal/handler/device_auth.go` drives RFC 8628 against the auth service | `Flow`, `Manager`, `NewManager()`, `Manager.Start()`, `Provider`, `ClaudeProvider`, `CodexProvider` |
 | `agentsession` | Long-lived workspace-scoped agent-session lifecycle; per-session `messages.jsonl` + `session.json` under `~/.wallfacer/agent-sessions/<fp>/`; slash-command template expansion; single-turn-at-a-time coordination | `Runtime`, `Manager`, `ConversationStore`, `CommandRegistry`, `SessionMeta`, `Slugify`, `Expand` |
-| `routine` | Routine scheduler engine that fires routine-kind tasks (user-defined) on their configured cadence | `Engine`, `NewEngine()`, `Register()`, `Unregister()`, `Trigger()` |
-| `spec` | Spec document model: YAML frontmatter parse/write round-trip; seven-state lifecycle state machine; recursive tree builder; per-spec + cross-spec validation; atomic scaffold (`O_CREATE\|O_EXCL`); progress aggregation; impact analysis; roadmap README index resolution | `Spec`, `Status`, `Effort`, `StatusMachine`, `Tree`, `BuildTree()`, `ParseFile()`, `Scaffold()`, `ValidateSpec()`, `UpdateFrontmatter()`, `ResolveIndex()` |
+| `spec` | Spec document model: YAML frontmatter parse/write round-trip; seven-state lifecycle state machine; recursive tree builder; per-spec + cross-spec validation; atomic scaffold (`O_CREATE\|O_EXCL`); progress aggregation; impact analysis; roadmap README index resolution | `Spec`, `Status`, `Effort`, `StatusMachine`, `Tree`, `BuildTree()`, `ParseFile()`, `Scaffold()`, `ValidateTree()`, `UpdateFrontmatter()`, `ResolveIndex()` |
 | `speccomment` | Domain types for inline spec comments (the coordinator-authoritative collaboration artifact of the coordination plane) | `Comment`, `Thread`, `Anchor`, `NewID()` |
 | `prompts` | System prompt templates (title, commit, oversight, test, conflict, drift) and the data-key helpers used to scope per-workspace data directories | `Manager`, `NewManager()`, `WorkspaceDataKey()`, `NewDataKey()` |
+
+Three packages serve only tests: `testenv` keeps a package's tests away from the user's home and from installed agent CLIs, `oteltest` records traces, and `store/storetest` opens stores that are closed with the test.
 
 Shared utility packages under `internal/pkg/`:
 
 | Package | Purpose | Key exported types / functions |
 |---|---|---|
-| `pkg/atomicfile` | Atomic file writes (temp + rename) | `Write()` |
-| `pkg/cache` | TTL cache with expiration | `TTLCache[K,V]` |
-| `pkg/circuitbreaker` | Circuit breakers (lock-free and backoff variants) | `Breaker`, `BackoffBreaker` |
-| `pkg/cmdexec` | `os/exec` wrapper for git and agent commands, with a rollback-capable step transaction | `Cmd`, `New()`, `Git()`, `Tx`, `NewTx()` |
-| `pkg/dagscorer` | DAG-based task dependency scoring | `Score()` |
-| `pkg/dircp` | Directory tree copy with filters | `Copy()` |
-| `pkg/envutil` | Environment variable parsing with defaults and validation | `Int()`, `IntMin()`, `Duration()` |
-| `pkg/httpjson` | JSON request/response helpers for HTTP handlers | `DecodeBody()`, `DecodeOptionalBody()`, `PathUUID()`, `Write()` |
-| `pkg/keyedmu` | Per-key mutex map for fine-grained locking | `Map[K]` |
-| `pkg/lazyval` | Lazily-computed cached value with invalidation | `Value[T]`, `New()` |
-| `pkg/ndjson` | Newline-delimited JSON file reader/appender | `ReadFile()`, `AppendFile()`, `PreferResultLine()` |
-| `pkg/pagination` | Cursor-based pagination helpers | `Paginate()` |
-| `pkg/pty` | PTY relay for the WebSocket terminal integration | `Open()`, `StartWithSize()`, `Setsize()` |
-| `pkg/pubsub` | Generic fan-out notification hub with replay | `Hub[T]` |
-| `pkg/sanitize` | Slug and rune-safe truncation helpers | `Slug()`, `Truncate()`, `TruncateTrimRight()` |
-| `pkg/set` | Generic set type | `Set[T]`, `New()` |
-| `pkg/sortedkeys` | Sorted map key iteration | `Of()` |
-| `pkg/slugutil` | Kebab-case identifier validation for user-authored YAML registries | `IsValid()` |
+| `pkg/ansi` | The escape codes that colour text in a terminal, and whether an output takes them | `ColourFor()`, `Terminal()` |
+| `pkg/dagscorer` | Length of the longest chain of tasks that waits for a task | `Score()` |
+| `pkg/gitcommit` | Commits and reverts chosen files in a repository the user is working in, and leaves the rest of the user's work alone | `Take()`, `Files()`, `Revert()`, `ErrConflict` |
+| `pkg/jsonopt` | The options that every file and message is encoded and decoded with | `Write`, `Read`, `Indent` |
+| `pkg/livelog` | The output of a running agent, for any number of readers at once | `Log`, `New()`, `Log.NewReader()`, `Reader` |
+| `pkg/pty` | Pseudo-terminals for the terminal in the browser | `Open()`, `StartWithSize()`, `Setsize()` |
 | `pkg/sse` | Server-Sent Events writer for `http.ResponseWriter` | `Writer`, `NewWriter()` |
-| `pkg/syncmap` | Type-safe generic wrapper around `sync.Map` | `Map[K,V]` |
-| `pkg/tail` | Retains the last N elements of a slice | `Of()` |
-| `pkg/trackedwg` | `sync.WaitGroup` with pending-task labels | `WaitGroup` |
-| `pkg/uuidutil` | UUID validation helper | `IsValid()` |
-| `pkg/watcher` | Event-loop background watcher | `Start()`, `Config`, `WakeSource` |
-| `pkg/registry` | Merges a built-in catalog with user-authored items keyed by slug; shared by the agent and flow stores | `MergeUnique()`, `ContainsSlug()` |
 | `pkg/yamldir` | Stores user-written definitions, one YAML file each, in a directory; a broken file affects no other | `Kind`, `Problem`, `ErrFileTaken` |
 | `pkg/yamlwatch` | Debounces filesystem events on a YAML directory | `Watch()` |
-| `pkg/dag` | Generic DAG operations (ReverseEdges, DetectCycles, Reachable) | `ReverseEdges()`, `DetectCycles()`, `Reachable()` |
-| `pkg/livelog` | Concurrency-safe append-only byte buffer with multiple readers for live streaming | `Log`, `New()`, `Log.NewReader()`, `Reader` |
-| `pkg/statemachine` | Generic state machine with transition validation | `Machine[S]`, `New()`, `Validate()`, `CanTransition()`, `Allowed()` |
-| `pkg/tree` | Generic tree data structure with `iter.Seq` walk | `Node[T]`, `Walk()` |
+
+Code that other Latere projects use as well is in the module `latere.ai/x/pkg`, whose packages carry their own documentation. Those that matter most here:
+
+| Package | Purpose |
+|---|---|
+| `gitutil`, `cmdexec` | Worktrees, rebase, merge and git status; running git and other commands |
+| `atomicfile`, `ndjson` | Writing a file whole or not at all; files with one JSON value per line |
+| `httpjson`, `pagination` | JSON requests and responses; pages of a list |
+| `pubsub`, `watcher`, `routine` | The store's hub with replay; the loop of a background watcher; the scheduler of routines |
+| `statemachine`, `dag`, `tree` | The transitions of tasks and specs; dependency graphs; the spec tree |
+| `authkit`, `bearer` | Sign-in, sessions and tokens |
+| `metrics`, `otel` | Prometheus-compatible metrics; traces |
+| `circuitbreaker`, `trackedwg` | Circuit breakers; background work that shutdown waits for |
 
 ## Handler Organization
 
@@ -441,8 +421,6 @@ Each handler file in `internal/handler/` owns a specific concern area. The table
 | `whiteboard.go` | Per-workspace whiteboard document persistence | `GET /api/whiteboard`, `PUT /api/whiteboard` |
 | `graph.go` | Unified spec+task dependency graph for Mission Control | `GET /api/graph` |
 | `speccomments.go` / `commentrelay.go` | Inline spec comments and the coordination relay | `GET/POST /api/spec-comments`, `GET /api/spec-comments/stream`, `GET /api/coordination/status`, `POST /api/coordination/opt-in` |
-
-There is no `refine.go` (prompt refinement is the agent session tool above) and no `containers.go` / `GET /api/containers` endpoint.
 
 ## Structured Logging
 

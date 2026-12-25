@@ -30,14 +30,10 @@ const DefaultBaseURL = "https://api.github.com"
 const apiVersion = "2022-11-28"
 
 // Client is the shared authenticated transport over the GitHub API: it attaches
-// the bearer token and standard headers, parses rate-limit headers, and maps
-// status codes to typed errors. The repo-selection and read/write surfaces
-// build their resource calls on top of it rather than re-deriving the transport.
+// the bearer token and standard headers and maps status codes to typed errors.
 type Client struct {
 	// BaseURL is the API root; empty means [DefaultBaseURL].
 	BaseURL string
-	// HTTP is the underlying client; nil means a client with a sane timeout.
-	HTTP *http.Client
 }
 
 func (c *Client) baseURL() string {
@@ -47,40 +43,15 @@ func (c *Client) baseURL() string {
 	return strings.TrimRight(c.BaseURL, "/")
 }
 
-func (c *Client) httpClient() *http.Client {
-	if c.HTTP != nil {
-		return c.HTTP
-	}
-	return &http.Client{Timeout: 30 * time.Second, Transport: otel.Transport(nil)}
-}
-
-// RateLimit is the GitHub rate-limit budget parsed from response headers. It is
-// surfaced to the UI so a near-exhausted budget can disable polling/refresh
-// before a hard 403. Reset is zero when the headers are absent.
-type RateLimit struct {
-	Limit     int
-	Remaining int
-	Reset     time.Time
-}
-
-// Response carries the decoded body bytes plus the cross-cutting metadata
-// (status, rate limit, next-page cursor) every resource call needs.
-type Response struct {
-	StatusCode int
-	Body       []byte
-	RateLimit  RateLimit
-	// NextPage is the URL of the next page from the Link header, or "" when
-	// there is no further page.
-	NextPage string
-}
-
 // APIError is a non-2xx GitHub response mapped to a Go error. Callers branch on
 // the sentinels ([ErrUnauthorized], [ErrRateLimited], [ErrForbidden],
 // [ErrNotFound]) via errors.Is.
 type APIError struct {
 	StatusCode int
 	Message    string
-	RateLimit  RateLimit
+	// Remaining is how many requests GitHub still accepts in this period, 0 also
+	// when the response does not say.
+	Remaining int
 }
 
 func (e *APIError) Error() string {
@@ -109,27 +80,22 @@ func (e *APIError) Is(target error) bool {
 		return e.StatusCode == http.StatusUnauthorized
 	case ErrRateLimited:
 		return e.StatusCode == http.StatusTooManyRequests ||
-			(e.StatusCode == http.StatusForbidden && e.RateLimit.Remaining == 0)
+			(e.StatusCode == http.StatusForbidden && e.Remaining == 0)
 	case ErrForbidden:
-		return e.StatusCode == http.StatusForbidden && e.RateLimit.Remaining != 0
+		return e.StatusCode == http.StatusForbidden && e.Remaining != 0
 	case ErrNotFound:
 		return e.StatusCode == http.StatusNotFound
 	}
 	return false
 }
 
-// Do issues an authenticated request to path (absolute URL or a path relative
-// to BaseURL) with the given token, returning the decoded [Response]. A non-2xx
-// status yields an [*APIError] (still carrying the parsed rate limit).
-func (c *Client) Do(ctx context.Context, token *Token, method, path string, body io.Reader) (*Response, error) {
+// Do issues an authenticated request to path below BaseURL with the given token
+// and returns the body of the response. A non-2xx status yields an [*APIError].
+func (c *Client) Do(ctx context.Context, token *Token, method, path string, body io.Reader) ([]byte, error) {
 	if !token.Valid() {
 		return nil, ErrNotConnected
 	}
-	url := path
-	if !strings.HasPrefix(path, "http://") && !strings.HasPrefix(path, "https://") {
-		url = c.baseURL() + path
-	}
-	req, err := http.NewRequestWithContext(ctx, method, url, body)
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL()+path, body)
 	if err != nil {
 		return nil, fmt.Errorf("github: build request: %w", err)
 	}
@@ -140,7 +106,8 @@ func (c *Client) Do(ctx context.Context, token *Token, method, path string, body
 		req.Header.Set("Content-Type", "application/json")
 	}
 
-	resp, err := c.httpClient().Do(req)
+	client := http.Client{Timeout: 30 * time.Second, Transport: otel.Transport(nil)}
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("github: request: %w", err)
 	}
@@ -150,21 +117,15 @@ func (c *Client) Do(ctx context.Context, token *Token, method, path string, body
 	if err != nil {
 		return nil, fmt.Errorf("github: read body: %w", err)
 	}
-	rl := parseRateLimit(resp.Header)
-
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		remaining, _ := strconv.Atoi(resp.Header.Get("X-RateLimit-Remaining")) // 0 when it is not said
 		return nil, &APIError{
 			StatusCode: resp.StatusCode,
 			Message:    apiMessage(data),
-			RateLimit:  rl,
+			Remaining:  remaining,
 		}
 	}
-	return &Response{
-		StatusCode: resp.StatusCode,
-		Body:       data,
-		RateLimit:  rl,
-		NextPage:   nextPageFromLink(resp.Header.Get("Link")),
-	}, nil
+	return data, nil
 }
 
 // apiMessage extracts GitHub's {"message": "..."} error text from a response
@@ -181,51 +142,4 @@ func apiMessage(data []byte) string {
 		return "(no body)"
 	}
 	return s
-}
-
-// parseRateLimit reads the X-RateLimit-* headers into a RateLimit. Missing or
-// malformed headers leave the corresponding field at its zero value.
-func parseRateLimit(h http.Header) RateLimit {
-	var rl RateLimit
-	if v, err := strconv.Atoi(h.Get("X-RateLimit-Limit")); err == nil {
-		rl.Limit = v
-	}
-	if v, err := strconv.Atoi(h.Get("X-RateLimit-Remaining")); err == nil {
-		rl.Remaining = v
-	}
-	if v, err := strconv.ParseInt(h.Get("X-RateLimit-Reset"), 10, 64); err == nil {
-		rl.Reset = time.Unix(v, 0).UTC()
-	}
-	return rl
-}
-
-// nextPageFromLink extracts the rel="next" URL from a GitHub Link header, or ""
-// when there is no next page. The header looks like:
-//
-//	<https://api.github.com/...&page=2>; rel="next", <...&page=5>; rel="last"
-func nextPageFromLink(link string) string {
-	if link == "" {
-		return ""
-	}
-	for part := range strings.SplitSeq(link, ",") {
-		segs := strings.Split(strings.TrimSpace(part), ";")
-		if len(segs) < 2 {
-			continue
-		}
-		isNext := false
-		for _, attr := range segs[1:] {
-			if strings.Contains(attr, `rel="next"`) {
-				isNext = true
-				break
-			}
-		}
-		if !isNext {
-			continue
-		}
-		url := strings.TrimSpace(segs[0])
-		url = strings.TrimPrefix(url, "<")
-		url = strings.TrimSuffix(url, ">")
-		return url
-	}
-	return ""
 }

@@ -4,38 +4,32 @@
 package cli
 
 import (
-	"errors"
+	"bytes"
+	"log/slog"
 	"strings"
 	"testing"
 )
 
-// TestCommentStoreFallbackReason locks in the loud-on-non-durable contract: a
-// missing DSN must yield a non-empty operator reason (the silent path that let a
-// non-durable comment store reach prod unnoticed), a Postgres open error must
-// surface, and a healthy DSN must report durable ("").
-func TestCommentStoreFallbackReason(t *testing.T) {
-	t.Run("unset DSN is a loud non-durable reason", func(t *testing.T) {
-		got := commentStoreFallbackReason("", nil)
-		if got == "" {
-			t.Fatal("unset DSN returned no reason; the non-durable fallback would be silent")
-		}
-		if !strings.Contains(got, "WALLFACER_DATABASE_URL") || !strings.Contains(got, "in-memory") {
-			t.Errorf("reason = %q, want it to name the missing env and the in-memory consequence", got)
-		}
-	})
-
-	t.Run("Postgres open error surfaces", func(t *testing.T) {
-		got := commentStoreFallbackReason("postgres://x", errors.New("dial timeout"))
-		if !strings.Contains(got, "dial timeout") {
-			t.Errorf("reason = %q, want it to carry the open error", got)
-		}
-	})
-
-	t.Run("healthy DSN reports durable", func(t *testing.T) {
-		if got := commentStoreFallbackReason("postgres://x", nil); got != "" {
-			t.Errorf("reason = %q, want empty (durable) when the store opened cleanly", got)
-		}
-	})
+// A web server that cannot keep comments says so as an error, with the cause.
+func TestCommentStore_SaysWhyCommentsAreNotKept(t *testing.T) {
+	for _, tc := range []struct{ name, dsn, cause string }{
+		{"no database", "", "WALLFACER_DATABASE_URL unset"},
+		{"an address that is none", "postgres://u:p@127.0.0.1:port/wallfacer", "invalid port"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("WALLFACER_DATABASE_URL", tc.dsn)
+			t.Setenv("WALLFACER_DATABASE_POOL_URL", "")
+			var log bytes.Buffer
+			if newCommentStore(t.Context(), slog.New(slog.NewTextHandler(&log, nil))) == nil {
+				t.Fatal("no store")
+			}
+			for _, want := range []string{"level=ERROR", "in-memory", tc.cause} {
+				if !strings.Contains(log.String(), want) {
+					t.Errorf("log lacks %q: %s", want, &log)
+				}
+			}
+		})
+	}
 }
 
 // TestServingDatabaseURLPrefersThePool pins which endpoint the coordinator's

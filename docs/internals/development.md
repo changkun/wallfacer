@@ -144,7 +144,7 @@ The pipeline runs as ordered jobs:
 
 | Job | What it does |
 |---|---|
-| `verify` | Frontend typecheck + SSG build, `go build`, `go vet` (the gate; tag pushes are not covered by `test.yml`) |
+| `verify` | Frontend typecheck + SSG build, `go build`, `go vet` (the gate; tag pushes are not covered by `ci.yml`) |
 | `binary` | Builds `wallfacer-{linux,darwin,windows}-{amd64,arm64}` and uploads them as artifacts |
 | `image` | Builds and pushes the `ghcr.io/changkun/wallfacerd` web-server image (semver + sha tags) |
 | `deploy` | Rolls the new image into the `latere` k8s namespace, smokes `wf.latere.ai`, and uploads a release-evidence artifact |
