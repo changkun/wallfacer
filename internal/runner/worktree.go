@@ -184,7 +184,8 @@ func beginBranch(ws, branch, target string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("find the branch that %s has checked out: %w", ws, err)
 	}
-	if target == "" || target == head || cmdexec.Git(ws, "rev-parse", "--verify", "-q", "refs/heads/"+target).Run() != nil {
+	there := func() bool { return cmdexec.Git(ws, "rev-parse", "--verify", "-q", "refs/heads/"+target).Run() == nil }
+	if target == "" || target == head || !there() {
 		return head, nil
 	}
 	if out, err := cmdexec.Git(ws, "branch", "--no-track", branch, "refs/heads/"+target).Combined(); err != nil {

@@ -6,6 +6,7 @@ package store
 import (
 	"fmt"
 	"maps"
+	"slices"
 	"time"
 )
 
@@ -45,8 +46,8 @@ func (t *Task) keepMerge(at time.Time) {
 			At: at, Commits: maps.Clone(t.CommitHashes), Bases: maps.Clone(t.BaseCommitHashes), Pulls: maps.Clone(t.Pulls),
 		})
 	}
-	for i := len(t.Merges) - 1; i >= 0; i-- {
-		for folder, commit := range t.Merges[i].Commits {
+	for _, m := range slices.Backward(t.Merges) {
+		for folder, commit := range m.Commits {
 			if t.CommitHashes[folder] != "" {
 				continue
 			}
@@ -56,7 +57,7 @@ func (t *Task) keepMerge(at time.Time) {
 			if t.BaseCommitHashes == nil {
 				t.BaseCommitHashes = map[string]string{}
 			}
-			t.CommitHashes[folder], t.BaseCommitHashes[folder] = commit, t.Merges[i].Bases[folder]
+			t.CommitHashes[folder], t.BaseCommitHashes[folder] = commit, m.Bases[folder]
 		}
 	}
 }

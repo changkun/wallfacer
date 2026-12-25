@@ -202,8 +202,10 @@ func TestIsAsked_NotForever(t *testing.T) {
 			t.Fatalf("turn %d did not start", i+1)
 		}
 	}
-	if turn() || turn() {
-		t.Fatal("a fourth turn started without the person")
+	for range 2 {
+		if turn() {
+			t.Fatal("a fourth turn started without the person")
+		}
 	}
 	if got := n.task(); got.Status != store.TaskStatusWaiting || len(got.Inbox) != 2 || got.Alone != 3 {
 		t.Errorf("status %q, %d messages, %d turns alone", got.Status, len(got.Inbox), got.Alone)

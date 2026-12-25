@@ -136,8 +136,7 @@ func (r *Runner) tellOfSharedFiles(ctx context.Context, h home, id uuid.UUID, fr
 		if len(both) == 0 {
 			continue
 		}
-		t := r.recordIn(h.store, id)
-		t.check("that two tasks change the same files", h.store.TellOfFiles(t.ctx, id, other, both))
-		t.check("that two tasks change the same files", h.store.TellOfFiles(t.ctx, other.ID, &all[self], both))
+		r.recordIn(h.store, id).sharesFiles(other, both)
+		r.recordIn(h.store, other.ID).sharesFiles(&all[self], both)
 	}
 }

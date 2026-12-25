@@ -342,7 +342,7 @@ func (x *taskRun) keepAnswer(ctx context.Context, out *agentOutput) {
 	// The harness may have chosen the model itself.
 	if out.ObservedModel != "" && out.ObservedModel != x.env.ModelName {
 		x.env.ModelName = out.ObservedModel
-		x.check("the environment", x.store.UpdateTaskEnvironment(x.ctx, x.id, x.env))
+		x.setEnvironment(x.env)
 	}
 }
 
@@ -351,10 +351,10 @@ func (x *taskRun) keepAnswer(ctx context.Context, out *agentOutput) {
 // is now.
 func (x *taskRun) keepResult(ctx context.Context, out *agentOutput) {
 	if x.aside && readTrees(ctx, x.worktrees).same(x.before) {
-		x.check("the session", x.store.UpdateTaskSession(x.ctx, x.id, x.session, x.turns))
+		x.setSession(x.session, x.turns)
 	} else {
 		if x.aside {
-			x.check("that the work has changed", x.store.WorkChanged(x.ctx, x.id))
+			x.workChanged()
 		}
 		x.aside = false
 		x.setResult(out.Result, x.session, out.StopReason, x.turns)
@@ -489,7 +489,7 @@ func (x *taskRun) stop(res *agentResult) {
 	if res != nil && res.Output != nil && res.Output.SessionID != "" {
 		x.session = res.Output.SessionID
 	}
-	x.check("the session", x.store.UpdateTaskSession(x.ctx, x.id, x.session, x.turns))
+	x.setSession(x.session, x.turns)
 	if h, ok := harness.Lookup(x.r.sandboxForTask(x.task)); ok && h.Resumes() && x.session != "" && !x.mail.owes() {
 		x.messagesRead() // they are in the conversation that it goes on with
 	}

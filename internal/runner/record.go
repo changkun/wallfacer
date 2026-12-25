@@ -54,6 +54,30 @@ func (t taskRecord) setResult(result, session, stop string, turns int) {
 	t.check("the result", t.store.UpdateTaskResult(t.ctx, t.id, result, session, stop, turns))
 }
 
+// setSession stores the conversation, for a turn whose answer is not the result.
+func (t taskRecord) setSession(session string, turns int) {
+	t.check("the session", t.store.UpdateTaskSession(t.ctx, t.id, session, turns))
+}
+
+func (t taskRecord) setEnvironment(env store.ExecutionEnvironment) {
+	t.check("the environment", t.store.UpdateTaskEnvironment(t.ctx, t.id, env))
+}
+
+// workChanged stores that nobody has judged the work as it is now.
+func (t taskRecord) workChanged() {
+	t.check("that the work has changed", t.store.WorkChanged(t.ctx, t.id))
+}
+
+// cutOff stores that the agent has ended without a word.
+func (t taskRecord) cutOff() {
+	t.check("that an agent was cut off", t.store.CutOff(t.ctx, t.id))
+}
+
+// sharesFiles tells the task which of its files another one changes too.
+func (t taskRecord) sharesFiles(other *store.Task, files []string) {
+	t.check("that two tasks change the same files", t.store.TellOfFiles(t.ctx, t.id, other, files))
+}
+
 func (t taskRecord) event(kind store.EventType, data any) {
 	t.check("an event", t.store.InsertEvent(t.ctx, t.id, kind, data))
 }
