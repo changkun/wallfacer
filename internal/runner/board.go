@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"latere.ai/x/pkg/atomicfile"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -281,4 +282,43 @@ func writeBoardDir(data []byte, baseDir string) (string, error) {
 		return "", err
 	}
 	return dir, nil
+}
+
+// boardEnv tells an agent where the board and the worktrees of the other tasks
+// are described. dir is the folder of the board; without one there is neither.
+func boardEnv(dir string, siblings map[string]map[string]string) map[string]string {
+	env := map[string]string{}
+	if dir == "" {
+		return env
+	}
+	board := filepath.Join(dir, "board.json")
+	if _, err := os.Stat(board); err == nil {
+		env["WALLFACER_BOARD_JSON"] = board
+	}
+	manifest, err := writeSiblingManifest(dir, siblings)
+	if err != nil {
+		logger.Runner.Warn("write the list of sibling worktrees", "error", err)
+	}
+	if manifest != "" {
+		env["WALLFACER_SIBLING_WORKTREES_JSON"] = manifest
+	}
+	return env
+}
+
+// writeSiblingManifest serializes the siblingMounts map to
+// boardDir/sibling_worktrees.json. Returns the absolute path and nil on
+// success, or "" and nil when the map is empty (nothing to write).
+func writeSiblingManifest(boardDir string, siblingMounts map[string]map[string]string) (string, error) {
+	if len(siblingMounts) == 0 {
+		return "", nil
+	}
+	path := filepath.Join(boardDir, "sibling_worktrees.json")
+	data, err := json.Marshal(siblingMounts, jsonopt.Write, jsonopt.Indent)
+	if err != nil {
+		return "", err
+	}
+	if err := atomicfile.Write(path, data, 0o600); err != nil {
+		return "", err
+	}
+	return path, nil
 }
