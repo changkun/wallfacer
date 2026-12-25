@@ -1,0 +1,127 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package cli_test
+
+import (
+	"os/exec"
+	"slices"
+	"strings"
+	"testing"
+)
+
+const module = "latere.ai/x/wallfacer/"
+
+// The two parts of wallfacer, see specs/cloud/local-edge-and-server.md.
+const (
+	edge   = module + "internal/edge"
+	server = module + "internal/server"
+)
+
+// inPart reports whether a package is the part or one below it.
+func inPart(pkg, part string) bool { return pkg == part || strings.HasPrefix(pkg, part+"/") }
+
+func TestParts(t *testing.T) {
+	t.Parallel()
+	all := importsOf(t)
+	t.Run("only the command line knows them", func(t *testing.T) { onlyTheCommandLineKnowsThem(t, all) })
+	t.Run("the server has nothing of the computer", func(t *testing.T) { theServerHasNothingOfTheComputer(t, all) })
+	t.Run("the core signs nobody in", func(t *testing.T) { theCoreSignsNobodyIn(t, all) })
+}
+
+// importsOf returns what each package of the module and of its dependencies
+// imports, without its tests.
+func importsOf(t *testing.T) map[string][]string {
+	t.Helper()
+	out, err := exec.Command("go", "list", "-deps", "-f", `{{if not .Standard}}{{.ImportPath}} {{join .Imports " "}}{{end}}`, module+"...").Output()
+	if err != nil {
+		t.Fatalf("go list: %v", err)
+	}
+	imports := map[string][]string{}
+	for line := range strings.Lines(string(out)) {
+		if fields := strings.Fields(line); len(fields) > 0 {
+			imports[fields[0]] = fields[1:]
+		}
+	}
+	if imports[edge] == nil || imports[server] == nil {
+		t.Fatal("a part of wallfacer is not among the packages; the test no longer sees it")
+	}
+	return imports
+}
+
+// reached returns every package that from needs, with the way to it.
+func reached(imports map[string][]string, from string) map[string]string {
+	way := map[string]string{from: from}
+	for open := []string{from}; len(open) > 0; open = open[1:] {
+		for _, next := range imports[open[0]] {
+			if _, ok := way[next]; !ok {
+				way[next] = way[open[0]] + " -> " + next
+				open = append(open, next)
+			}
+		}
+	}
+	return way
+}
+
+// The core knows neither part, and neither part knows the other. Only the
+// command line puts them together.
+func onlyTheCommandLineKnowsThem(t *testing.T, all map[string][]string) {
+	for pkg, imports := range all {
+		for _, part := range []string{edge, server} {
+			if pkg == module+"internal/cli" || inPart(pkg, part) {
+				continue
+			}
+			for _, imp := range imports {
+				if inPart(imp, part) {
+					t.Errorf("%s imports %s", pkg, imp)
+				}
+			}
+		}
+	}
+}
+
+// The server runs no agent, opens no shell, holds no code and no credential for
+// it. So nothing that does any of this may be in it, however far away.
+func theServerHasNothingOfTheComputer(t *testing.T, all map[string][]string) {
+	way := reached(all, server)
+	for _, name := range []string{
+		"agentsession", "envconfig", "executor", "github", "handler", "harness", "pkg/gitbranch", "pkg/pty", "runner", "shipping", "workspace",
+	} {
+		pkg := module + "internal/" + name
+		if _, exists := all[pkg]; !exists {
+			t.Errorf("there is no package %s any more; name the one that took its place", pkg)
+		}
+		if way[pkg] != "" {
+			t.Errorf("the server has %s: %s", pkg, way[pkg])
+		}
+	}
+}
+
+// Who somebody is the core is told, as an auth.Identity. It has no library with
+// which it could sign them in or check a token.
+func theCoreSignsNobodyIn(t *testing.T, all map[string][]string) {
+	signsIn := func(pkg string) bool {
+		return pkg == "golang.org/x/oauth2" || inPart(pkg, "latere.ai/x/pkg/authkit") ||
+			pkg == module+"internal/signin" || inPart(pkg, module+"internal/auth/latere")
+	}
+	outside := []string{
+		edge, server,
+		module + "internal/cli",         // `wallfacer auth login`
+		module + "internal/signin",      // the sign-in itself
+		module + "internal/auth/latere", // tokens of latere.ai
+		module + "internal/testenv",     // keeps tests away from the login of the machine
+	}
+	// The runner reads the payload of the token that Codex keeps for itself, to
+	// tell when it ends. That is no sign-in to wallfacer.
+	allowed := map[string]string{module + "internal/runner": "latere.ai/x/pkg/authkit/jwt"}
+	for pkg, imports := range all {
+		if !strings.HasPrefix(pkg, module) || slices.ContainsFunc(outside, func(part string) bool { return inPart(pkg, part) }) {
+			continue
+		}
+		for _, imp := range imports {
+			if signsIn(imp) && allowed[pkg] != imp {
+				t.Errorf("%s imports %s", pkg, imp)
+			}
+		}
+	}
+}
