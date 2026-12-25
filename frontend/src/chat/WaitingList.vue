@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The messages of a chat that wait, because the agent answers one at a time.
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
 import { useAction } from '../ui/action';
 import { useSpecNames } from './about';
@@ -22,6 +22,9 @@ const sending = useAction(() => chats.sendWaiting(props.chat), { failed: 'The me
 const editing = ref('');
 const text = ref('');
 const list = ref<HTMLElement | null>(null);
+watch(editing, chats.holdWaiting, { flush: 'sync' });
+watch(() => props.chat, () => { editing.value = ''; });
+onBeforeUnmount(() => { editing.value = ''; });
 function edit(id: string, from: string) {
   editing.value = id;
   text.value = from;
@@ -49,7 +52,7 @@ function cancel(id: string, from: string) {
   <section v-if="waiting.length" ref="list" class="waiting" aria-label="Messages that wait">
     <header class="waiting__head">
       <AppIcon name="pause" :size="12" /> <span role="status">{{ why }}</span>
-      <button v-if="!chats.busy" type="button" class="btn sm ghost" :disabled="sending.busy()" @click="sending.run()">Send now</button>
+      <button v-if="!chats.busy" type="button" class="btn sm ghost" :disabled="sending.busy() || !!editing" @click="sending.run()">Send now</button>
     </header>
     <ul>
       <li v-for="item in waiting" :key="item.id">
