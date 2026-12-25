@@ -346,7 +346,7 @@ func TestCommand_RunDocs(t *testing.T) {
 	for query, want := range map[string][]hit{
 		"NEEDLE": {
 			{"guide/two", "Two needles", "First paragraph."},
-			{"guide/one", "One", "… " + strings.Repeat("word ", 13) + "the needle here " + strings.Repeat("word ", 12) + "wor …"},
+			{"guide/one", "One", "… " + strings.Repeat("word ", 13) + "the needle here " + strings.Repeat("word ", 12) + "…"},
 		},
 		"no heading": {{"guide/zebra", "zebra", "No heading here."}},
 		"n":          {},
@@ -371,7 +371,7 @@ func TestCommand_RunDocsSearchInAnyText(t *testing.T) {
 	})
 	for query, want := range map[string][]string{
 		"needle": {"first Needle", "second Needle and after"},
-		"äpfel":  {"# Upper ÄPFEL and more"},
+		"äpfel":  {"Upper ÄPFEL and more"},
 	} {
 		var hits []struct {
 			Snippet string `json:"snippet"`

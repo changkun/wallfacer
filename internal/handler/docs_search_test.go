@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -77,6 +78,17 @@ func TestSearchDocsBodyOnlyMatch(t *testing.T) {
 	}
 	if hits[0].Snippet == "" {
 		t.Error("body match should carry a context snippet")
+	}
+}
+
+func TestSearchDocsExcerptIsReadable(t *testing.T) {
+	t.Parallel()
+	page := "# Page\n\n" + strings.Repeat("Unbelievable words stand before it. ", 4) +
+		"\n\n### The tab\n\n- **Theme**: a `needle` in\n  a list | of things.\n\n" + strings.Repeat("Unbelievable words come after it. ", 4)
+	hits := searchDocs(t, fstest.MapFS{"docs/guide/page.md": {Data: []byte(page)}}, "needle")
+	const want = "… Unbelievable words stand before it. The tab Theme: a needle in a list of things. Unbelievable words come after it. …"
+	if len(hits) != 1 || hits[0].Snippet != want {
+		t.Errorf("hits = %+v, want one with %q", hits, want)
 	}
 }
 

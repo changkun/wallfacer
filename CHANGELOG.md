@@ -49,6 +49,9 @@ you update.
 - A task has a menu with its next steps, its changes and its timeline, which
   `Alt+Enter` opens for the selected row.
 
+- What is found in the docs is shown in whole words and without the marks of
+  Markdown.
+
 ### Changed
 
 - The navigation has the search, Artifacts and Routines at the top, and the other

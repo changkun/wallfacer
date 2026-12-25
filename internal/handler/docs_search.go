@@ -6,6 +6,7 @@ package handler
 import (
 	"io/fs"
 	"net/http"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -90,21 +91,34 @@ func prefixFold(text, prefix string) (n int, ok bool) {
 	return n, true
 }
 
-// snippetAround returns a whitespace-collapsed context window around the match
-// at the bytes from matchStart to matchEnd, with ellipses when truncated.
+// markdownMarks takes the marks of bold text and code out of an excerpt.
+var markdownMarks = strings.NewReplacer("**", "", "`", "")
+
+// snippetAround returns the text around the match at the bytes from matchStart
+// to matchEnd, on one line and in whole words, with an ellipsis where the page
+// goes on. The marks of Markdown are left out.
 func snippetAround(body string, matchStart, matchEnd int) string {
 	const radius = 70
-	start := max(matchStart-radius, 0)
-	end := min(matchEnd+radius, len(body))
-	frag := strings.Join(strings.Fields(body[start:end]), " ")
-	frag = strings.ToValidUTF8(frag, "")
+	const blank = " \n\t"
+	start, before := max(matchStart-radius, 0), ""
 	if start > 0 {
-		frag = "… " + frag
+		before = "… "
+		if i := strings.IndexAny(body[start:matchStart], blank); i >= 0 {
+			start += i
+		}
 	}
+	end, after := min(matchEnd+radius, len(body)), ""
 	if end < len(body) {
-		frag += " …"
+		after = " …"
+		if i := strings.LastIndexAny(body[matchEnd:end], blank); i >= 0 {
+			end = matchEnd + i
+		}
 	}
-	return frag
+	words := slices.DeleteFunc(strings.Fields(body[start:end]), func(word string) bool {
+		return strings.Trim(word, "#|-") == "" // of a heading, a table or a list
+	})
+	text := markdownMarks.Replace(strings.Join(words, " "))
+	return before + strings.ToValidUTF8(text, "") + after
 }
 
 // leadSnippet returns the first paragraph of meaningful text (skipping the
