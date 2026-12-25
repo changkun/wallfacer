@@ -1,6 +1,6 @@
 # Wallfacer
 
-**Full autonomy when you trust it. Full control when you don't.**
+**Full autonomy when you trust it. Full control when you don't.** The [website](https://changkun.de/tools/wallfacer/) shows it in a short film.
 
 [![CI](https://github.com/changkun/wallfacer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/changkun/wallfacer/actions/workflows/ci.yml)
 [![Frontend](https://github.com/changkun/wallfacer/actions/workflows/frontend.yml/badge.svg?branch=main)](https://github.com/changkun/wallfacer/actions/workflows/frontend.yml)
@@ -49,7 +49,7 @@ Larger work starts as a [spec](docs/guide/plan.md), which an agent can improve, 
 
 ## Documentation
 
-- [User guide](docs/guide/usage.md): the reading order, and common ways to work. The console has it too, under Docs.
+- [User guide](docs/guide/usage.md): the reading order, and common ways to work. The [website](https://changkun.de/tools/wallfacer/docs/) and the console, under Docs, have it too.
 - [Configuration](docs/guide/configuration.md): settings, commands, variables and shortcuts.
 - [Internals](docs/internals/internals.md): the architecture, the [HTTP API](docs/internals/api-and-transport.md), and how the parts work.
 - [Contributing](CONTRIBUTING.md): build, test and send a change. [Known problems](BUGS.md) and the [design documents](specs/README.md) say what is open and what is planned.
