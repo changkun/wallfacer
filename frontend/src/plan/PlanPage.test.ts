@@ -5,6 +5,7 @@ import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { alerts, connection, control, FakeStream, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { aSpec, aTree } from '../../tests/specs';
+import { aPage, aPull, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
 import Toaster from '../ui/Toaster.vue';
@@ -39,7 +40,7 @@ async function open(folders: Record<string, SpecNode[]>, at = '/plan', more: Rec
     'GET /explorer/task-prompts': [],
     'GET /explorer/file': (_b: never, url: URL) => files[url.searchParams.get('path')!] ?? `${HEADER}# x\n\nThe text of ${url.searchParams.get('path')}.\n`,
     'GET /api/auth/me': null,
-    'GET /tasks/pulls': { pulls: {} },
+    'GET /shipping': aPage({ repositories: [] }),
     ...more,
   };
   server = serve(answers);
@@ -274,7 +275,8 @@ describe('what comes next', () => {
   it('a dispatched spec shows the open pull request of its task', async () => {
     const task = aTask({ id: 't1', title: 'Build it', status: 'waiting', branch_name: 'task/1' });
     await open(one({ status: 'validated', dispatched_task_id: 't1' }), at, {
-      'GET /tasks/t1': task, 'GET /tasks/pulls': { pulls: { t1: { number: 7, title: 'Export', state: 'open', html_url: 'https://github.com/a/b/pull/7', draft: true } } },
+      'GET /tasks/t1': task,
+      'GET /shipping': aPage({ coming: [work('t1', { pull: aPull({ number: 7, title: 'Export', url: 'https://github.com/a/b/pull/7', draft: true }) })] }),
     });
     expect(control(/^#7/).getAttribute('href')).toBe('https://github.com/a/b/pull/7');
     expect(server.calls.some((c) => c.call.endsWith('/pr'))).toBe(false);

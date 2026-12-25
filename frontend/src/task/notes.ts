@@ -4,6 +4,7 @@
 import type { Task, TaskUsage } from '../api/types';
 import { dateTime, instant, plural, until } from '../lib/format';
 import { FAILURE, LANDING_PROBLEM, labelOf, type Tone } from '../lib/labels';
+import type { TaskPull } from '../shipping/state';
 import type { Dependency } from './dependencies';
 
 /** All that an agent was given to read, from its cache or not. The limit of a task counts all of it. */
@@ -17,21 +18,12 @@ export interface Note {
   title?: string;
 }
 
-/** The pull request of the task's branch, as far as a card shows it. */
-export interface Pull {
-  number: number;
-  state: string;
-  url?: string;
-  draft?: boolean;
-}
-
 export interface Around {
   now: number;
   dependencies: Dependency[];
-  pull?: Pull;
+  /** Its pull request, and what holds that up, as far as GitHub has said so. */
+  pull?: TaskPull;
 }
-
-const PULL_TONE: Record<string, Tone> = { open: 'ok', merged: 'pub', closed: 'neutral' };
 
 function waitsFor(dependencies: Dependency[]): Note | null {
   if (!dependencies.length || dependencies.some((d) => d.state === 'unknown')) return null;
@@ -112,10 +104,8 @@ export function notesOf(task: Task, { now, dependencies, pull }: Around): Note[]
   if (task.status !== 'backlog' && task.status !== 'in_progress') notes.push(tested(task), reviewed(task));
   notes.push(unread(task));
   if (pull) {
-    notes.push({
-      text: `Pull request #${pull.number} ${pull.draft && pull.state === 'open' ? 'is a draft' : pull.state}`,
-      tone: PULL_TONE[pull.state] ?? 'neutral',
-    });
+    const { dot, text } = pull.fact;
+    notes.push({ text: `#${pull.pull.number} · ${text}`, tone: dot === 'none' ? 'neutral' : dot, title: `Pull request #${pull.pull.number}` });
   }
   return notes.filter((n) => n !== null);
 }

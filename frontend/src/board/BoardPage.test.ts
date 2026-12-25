@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { h, ref } from 'vue';
 import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { aPage, aPull, aRepository, work } from '../../tests/shipping';
 import { aTask } from '../../tests/task';
 import type { Task } from '../api/types';
 import { useTaskStore } from '../stores/tasks';
@@ -38,13 +39,20 @@ describe('the board', () => {
   });
 
   it('asks for the behind counts and the pull requests of all cards at once', async () => {
+    const pull = (number: number, over = {}) => aPull({ number, ...over });
     const server = serve({
-      'GET /tasks/behind': { behind: { w: 2 } }, 'GET /tasks/pulls': { pulls: { w: { number: 7, state: 'open' } } },
+      'GET /tasks/behind': { behind: { w: 2 } },
+      'GET /shipping': aPage({
+        repositories: [aRepository(), aRepository({ name: 'web', branch: 'trunk', folder: '/code/web' })],
+        coming: [work('w', { pull: pull(7, { ready: true }) }), work('w', { repository: 'web', pull: pull(9, { conflict: true }) })],
+      }),
     });
     await board([{ id: 'w', status: 'waiting', branch_name: 'task/w' }, { id: 'v', status: 'waiting', branch_name: 'task/v' }]);
-    expect(server.calls.map((c) => c.call).filter((c) => /behind|pull/.test(c)).sort()).toEqual(['GET /tasks/behind', 'GET /tasks/pulls']);
+    expect(server.calls.map((c) => c.call).filter((c) => /behind|shipping/.test(c)).sort()).toEqual(['GET /shipping', 'GET /tasks/behind']);
     expect(column('Waiting').textContent).toContain('2 commits behind');
-    expect(column('Waiting').textContent).toContain('#7');
+    // The one that is farther from its branch is what the task waits for.
+    expect(column('Waiting').textContent).toContain('#9 · Conflicts with trunk');
+    expect(column('Waiting').textContent).not.toContain('#7');
   });
 
   it('asks again how far the others are behind when a task is done', async () => {

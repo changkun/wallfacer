@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../api/types';
 import type { Dependency } from './dependencies';
+import { aPull } from '../../tests/shipping';
 import { aTask, toTask } from '../../tests/task';
 import { notesOf, type Around } from './notes';
 
@@ -65,7 +66,12 @@ describe('the notes on a card', () => {
     expect(notes({ status: 'waiting', stop_reason: 'budget_exceeded' })).toEqual(['warn: Budget used up']);
     expect(notes({ status: 'waiting', last_test_result: 'fail', review_outcome: 'attacks', review_unresolved: 2 }))
       .toEqual(['err: Test failed', 'err: Review found 2 problems']);
-    expect(notes({ status: 'done', last_test_result: 'pass' }, { pull: { number: 7, state: 'merged' } }))
-      .toEqual(['ok: Test passed', 'pub: Pull request #7 merged']);
+  });
+
+  it('say what holds up its pull request', () => {
+    const pull = aPull({ number: 7 });
+    expect(notes({ status: 'waiting', last_test_result: 'pass' }, { pull: { pull, fact: { dot: 'err', text: 'Conflicts with main' } } }))
+      .toEqual(['ok: Test passed', 'err: #7 · Conflicts with main']);
+    expect(notes({ status: 'waiting' }, { pull: { pull, fact: { dot: 'none', text: 'Draft' } } })).toEqual(['neutral: #7 · Draft']);
   });
 });

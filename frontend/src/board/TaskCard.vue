@@ -21,7 +21,8 @@ import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { STEPS, TASK_ACTIONS, mainActionFor, useTaskActions, type TaskAction } from '../task/actions';
 import { dependencies, taskName } from '../task/dependencies';
-import { notesOf, type Pull } from '../task/notes';
+import type { TaskPull } from '../shipping/state';
+import { notesOf } from '../task/notes';
 import TaskNotes from '../task/TaskNotes.vue';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
@@ -38,7 +39,8 @@ const props = defineProps<{
   rank?: number;
   /** How many commits the base branch is ahead. */
   behind?: number;
-  pull?: Pull;
+  /** Its pull request, with what holds it up. */
+  pull?: TaskPull;
 }>();
 
 const tasks = useTaskStore();
