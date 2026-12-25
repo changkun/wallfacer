@@ -64,19 +64,91 @@ committed: the commit log already holds that.
 - The connection that shares spec comments no longer sends the name of the
   computer or an identifier of the workspace. The service never used them.
 
-- Settings send only what was changed, so a change made elsewhere at the same
-  time stays, and a harness can be saved without touching another. A number
-  outside its range is refused beside its field with the range. A key can be
-  tested before it is saved, and leaving the page with something unsaved asks
-  first. The limits of a review and of tests at the same time have fields. The
-  system prompts have an entry in Settings, are named by what they do, and are
-  not lost without a question. The number of archived tasks per page is gone
-  from the page, since nothing uses it.
+### The console
 
-- Analytics has two tabs, Cost and Time, and one period for both, which the
-  address keeps. The rows of every cost table add up to its total. Tokens read
-  from the cache and written to it are counted apart. The chart of the cost per
-  day has an axis and shows the value of a day on hover and with the arrow keys.
+Every screen of the console was gone through and most were written anew. What
+you could do before you can still do.
+
+- **Everywhere.** Each page has one address that names what is open, so Back,
+  a reload and a link you send lead to the same place; the board is at `/board`.
+  Search finds commands, pages, tasks, specs and docs in one list and offers for
+  a task what its card offers. Every shortcut is in one list behind `?`, and none
+  fires while you type. All pages fit a phone, can be used with the keyboard, and
+  keep text readable in every palette, light and dark. A page that could not load
+  something says so and offers to try again, where an empty list used to stand.
+
+- **Board.** A card shows the state of its task once, with the reason when
+  something went wrong, and its buttons are what the server allows right now. A
+  new task is written in a dialog; its text is kept when you close it. The
+  archive is a section under Done, and the trash has a button in the top bar.
+  Dragging a task to another place saves that place, also with a filter on. The
+  files of all folders of the workspace stand beside the board.
+
+- **An open task** has six tabs: what the agent said and your reply, its steps
+  as they happen, the changed files with comments on lines, test and review, the
+  history in plain sentences, and the steps in time. Beside them are its facts:
+  model, cost against its limit, branch, folders and dependencies. A task that
+  reached its limit offers to raise it. One whose branch is not on GitHub says
+  how to push it.
+
+- **Automation** has a switch for Review beside Implement, Test, Submit, Catch up
+  and Push, on the board and in Settings.
+
+- **Plan** has a page for each spec that says what comes next and offers that
+  step first, with its task, its pull request and the specs it depends on. The
+  contents and the comments stand beside the text and no longer cover it. The
+  list can be used with the arrow keys, and Space selects specs to dispatch.
+  Before a dispatch, the question names the specs that should come first. Whether
+  a spec can be dispatched is what the server says. In a workspace with several
+  folders each folder has its own roadmap.
+
+- **Chat** looks the same on its page, in the window and on the start page of
+  Plan. Over the message field it says what the chat is about, the workspace, a
+  spec or the prompt of a task, and a spec can be chosen there. One line says what
+  the agent is doing and for how long. Text that was not sent and messages that
+  wait are kept when the page is left. An agent that cannot start names the cause
+  and leads to its settings. Archiving a chat has an Undo; deleting all messages
+  asks first. Enter does not send while a Chinese or Japanese word is composed.
+
+- **Files.** The editor shows and saves the exact text of a file. It used to lay
+  out JSON anew and to lose the line ends of Windows. It saves with ⌘S (Ctrl+S)
+  and says whether a file is saved. When an agent or another program has changed
+  the file since, it shows the differences and lets you take either text, where a
+  save used to overwrite the other one.
+
+- **Whiteboard.** Two windows no longer erase each other's drawing, a drawing
+  cannot end up in another workspace, and what was drawn just before the page was
+  closed is kept. The page says whether the drawing is saved.
+
+- **Artifacts** says which folder it shows. New files appear by themselves, and a
+  page that changes while you look at it offers its new version.
+
+- **Agents** says what a fleet does when a task runs with it, and marks the fleets
+  whose work is merged without a test and without your review. A fleet is edited
+  as a list, so it works on a phone and with the keyboard. What each agent starts
+  from and whether the run goes on after a failure can be set, and is kept; a save
+  used to lose it. A fleet that was switched back to a fixed order before this
+  release has to be edited and saved once more; its page says when. Leaving with
+  unsaved work asks first.
+
+- **Routines** have a name, and everything but the fleet and the tags can be
+  changed with the form of a task. Deleting one moves it to the trash.
+
+- **Mission Control** fits its graph at any width. It is moved and zoomed with
+  mouse, touch or keys, and remembers which states are hidden. It says what a
+  spec or a task waits for and offers what can be done with it.
+
+- **Analytics** has two tabs, Cost and Time, and one period for both, which the
+  address keeps. The rows of every table add up to its total. Tokens read from the
+  cache and written to it are counted apart.
+
+- **Settings** send only what was changed, so a change made elsewhere at the same
+  time stays. A number outside its range is refused beside its field. A key can be
+  tested before it is saved. The limits of a review and of tests at the same time
+  have fields, and the system prompts have an entry.
+
+- **Docs** in the console show their pictures, lead to the named section of a
+  page, and have a list of pages on a phone. An address without a page says so.
 
 ### API
 
@@ -547,6 +619,10 @@ committed: the commit log already holds that.
 - The board that an agent reads names the real folder of another task's
   worktree in `worktree_mount`. It named a path below `/workspace`, which does
   not exist on the host.
+
+- Signing in to Claude or Codex from Settings says when another program holds the
+  port the sign-in needs, and works again when the port is free. It answered with
+  an internal error.
 
 ## v0.6.1 - 2026-09-26
 
