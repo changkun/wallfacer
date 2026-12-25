@@ -111,7 +111,9 @@ committed: the commit log already holds that.
   empty transcript instead of 404.
 
 - `GET /api/tasks/{id}/pr` answers a task that can have no pull request with an
-  empty `repository` and no longer with an error. All refusals of the GitHub
+  empty `repository` and no longer with an error, and says whether GitHub has the
+  branch. Opening a pull request for a branch that was not pushed is refused with
+  that reason, 409 `task_branch_not_pushed`. All refusals of the GitHub
   routes have a code and a sentence that says what to do.
 
 - `GET /api/tasks/pulls` answers the open pull requests of all tasks, with one

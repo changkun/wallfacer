@@ -1075,6 +1075,13 @@ export interface TaskPullRequest {
    * the task has no branch, or none of its folders comes from GitHub.
    */
   repository: string;
+  /** Branch is the branch of the task in that repository. */
+  branch: string;
+  /**
+   * BranchOnGitHub is whether GitHub has the branch. Without it no pull
+   * request can be opened.
+   */
+  branch_on_github: boolean;
   /** PullRequest is the open pull request, if there is one. */
   pull_request: TaskPull | null;
 }

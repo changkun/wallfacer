@@ -110,8 +110,8 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `POST /api/tasks/{id}/review` | Trigger an adversarial review verification run for a waiting task; 501 `review_unsupported` on Windows |
 | `GET /api/tasks/{id}/review/transcript` | Transcript of the newest review of a task. A task without a review answers an empty `session_id` and no `forks`. `truncated: true` when the transcript file could not be read to its end (an I/O error, or a record over the line cap `maxReviewTranscriptLineBytes` in `internal/handler/review_transcript.go`); `forks` then holds the rounds before that point, and the server logs the error with the session directory |
 | `GET /api/tasks/{id}/trace` | Agent trace graph recorded by an agentic (topos) run |
-| `GET /api/tasks/{id}/pr` | `{"repository": "owner/name", "pull_request": {…} \| null}`: the open pull request of the task's branch. `repository` is empty when there can be none, because the task has no branch or no folder from github.com |
-| `POST /api/tasks/{id}/pr` | Create a pull request from the task branch (brokered GitHub credential) |
+| `GET /api/tasks/{id}/pr` | `{"repository": "owner/name", "branch": "…", "branch_on_github": true, "pull_request": {…} \| null}`: the open pull request of the task's branch, and whether GitHub has the branch. `repository` is empty when there can be none, because the task has no branch or no folder from github.com |
+| `POST /api/tasks/{id}/pr` | Create a pull request from the task branch (brokered GitHub credential). The branch has to be on GitHub: 409 `task_branch_not_pushed` otherwise |
 | `POST /api/tasks/{id}/pr/comment` | Comment on the task's pull request |
 | **File Explorer** | |
 | `GET /api/explorer/tree` | List one level of a workspace directory |

@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"errors"
 	"maps"
 	"net/http"
 	"slices"
@@ -22,6 +23,8 @@ import (
 var (
 	failTaskNotOnGitHub = newFailure(http.StatusConflict, "task_not_on_github",
 		"The task has no branch in a repository on GitHub, so it can have no pull request.")
+	failTaskBranchNotPushed = newFailure(http.StatusConflict, "task_branch_not_pushed",
+		"The branch of the task is not on GitHub. Push it first, then open the pull request.")
 	failTaskWithoutPull = newFailure(http.StatusConflict, "task_no_pull_request",
 		"The branch of the task has no open pull request. Open one first.")
 	failPullCommentEmpty = newFailure(http.StatusBadRequest, "github_comment_empty",
@@ -35,6 +38,11 @@ type taskPullRequest struct {
 	// Repository is "owner/name", or empty when there can be no pull request:
 	// the task has no branch, or none of its folders comes from GitHub.
 	Repository string `json:"repository"`
+	// Branch is the branch of the task in that repository.
+	Branch string `json:"branch"`
+	// BranchOnGitHub is whether GitHub has the branch. Without it no pull
+	// request can be opened.
+	BranchOnGitHub bool `json:"branch_on_github"`
 	// PullRequest is the open pull request, if there is one.
 	PullRequest *github.PullRequest `json:"pull_request"`
 }
@@ -122,7 +130,16 @@ func (h *Handler) TaskPRStatus(w http.ResponseWriter, r *http.Request, id uuid.U
 		failGitHub(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, taskPullRequest{Repository: owner + "/" + name, PullRequest: pull})
+	pushed := pull != nil
+	if !pushed {
+		if pushed, err = github.HasBranch(r.Context(), h.github.APIClient(), token, owner, name, head); err != nil {
+			failGitHub(w, r, err)
+			return
+		}
+	}
+	httpjson.Write(w, http.StatusOK, taskPullRequest{
+		Repository: owner + "/" + name, Branch: head, BranchOnGitHub: pushed, PullRequest: pull,
+	})
 }
 
 // CreateTaskPR creates (or returns the existing) PR for the task's branch.
@@ -155,6 +172,13 @@ func (h *Handler) CreateTaskPR(w http.ResponseWriter, r *http.Request, id uuid.U
 	pr, err := github.CreatePull(r.Context(), h.github.APIClient(), tok, owner, name, github.CreatePullParams{
 		Title: title, Body: prBody, Head: head, Base: base, Draft: body.Draft,
 	})
+	if errors.Is(err, github.ErrRefused) {
+		// GitHub does not say which of the possible reasons it is.
+		if pushed, lookupErr := github.HasBranch(r.Context(), h.github.APIClient(), tok, owner, name, head); lookupErr == nil && !pushed {
+			failWith(w, r, failTaskBranchNotPushed, err, map[string]any{"branch": head})
+			return
+		}
+	}
 	if err != nil {
 		failGitHub(w, r, err)
 		return

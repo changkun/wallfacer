@@ -47,7 +47,6 @@ func (h *Handler) githubToken(w http.ResponseWriter, r *http.Request) (*github.T
 // failGitHub answers a request that GitHub, or the connection to it, refused.
 func failGitHub(w http.ResponseWriter, r *http.Request, err error) {
 	f := failGitHubUnavailable
-	apiErr, _ := errors.AsType[*github.APIError](err)
 	switch {
 	case errors.Is(err, github.ErrNotConnected):
 		f = failGitHubNotConnected
@@ -59,7 +58,7 @@ func failGitHub(w http.ResponseWriter, r *http.Request, err error) {
 		f = failGitHubForbidden
 	case errors.Is(err, github.ErrNotFound):
 		f = failGitHubNotFound
-	case apiErr != nil && apiErr.StatusCode == http.StatusUnprocessableEntity:
+	case errors.Is(err, github.ErrRefused):
 		f = failGitHubRefused
 	}
 	fail(w, r, f, err)
