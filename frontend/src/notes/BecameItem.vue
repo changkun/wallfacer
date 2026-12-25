@@ -12,7 +12,7 @@ import { inWorkspace } from '../stores/openWorkspace';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
-import { useWhileSeen } from '../shipping/whileSeen';
+import { useWhileSeen } from '../ui/whileSeen';
 import { useResource } from '../ui/resource';
 import { farOf } from './facts';
 import type { Proposal } from './server';

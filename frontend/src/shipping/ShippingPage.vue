@@ -14,7 +14,7 @@ import ShippingOffers from './ShippingOffers.vue';
 import ShippingSection from './ShippingSection.vue';
 import { PROBLEM, type Coming, type Page, type Repository } from './facts';
 import { useShippingStore } from './state';
-import { useWhileSeen } from './whileSeen';
+import { useWhileSeen } from '../ui/whileSeen';
 
 const EVERY_MS = 30_000;
 const { page } = useShippingStore();

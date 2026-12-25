@@ -6,7 +6,7 @@ import { api } from '../../api/client';
 import type { Full, TaskRecord } from '../../api/types';
 import type { TaskShipping } from '../../api/types.gen';
 import WorkWay from '../../shipping/WorkWay.vue';
-import { useWhileSeen } from '../../shipping/whileSeen';
+import { useWhileSeen } from '../../ui/whileSeen';
 import { inWorkspace } from '../../stores/openWorkspace';
 import LoadState from '../../ui/LoadState.vue';
 import { useResource } from '../../ui/resource';

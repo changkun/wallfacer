@@ -14,7 +14,7 @@ import BranchMenu from './BranchMenu.vue';
 import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { branchFact } from '../shipping/facts';
 import { useShippingStore } from '../shipping/state';
-import { useWhileSeen } from '../shipping/whileSeen';
+import { useWhileSeen } from '../ui/whileSeen';
 
 /** One folder, as …/git/status reports it. */
 interface Folder {

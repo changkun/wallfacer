@@ -4,7 +4,7 @@
 import { computed } from 'vue';
 import { api } from '../api/client';
 import { plural } from '../lib/format';
-import { useWhileSeen } from '../shipping/whileSeen';
+import { useWhileSeen } from '../ui/whileSeen';
 import { inWorkspace } from '../stores/openWorkspace';
 import { useAction } from '../ui/action';
 import { naming } from './naming';

@@ -1,5 +1,5 @@
-// What happens on GitHub reaches the console only when it asks. It asks while
-// somebody looks at it, and at once when they come back.
+// What the server does not tell of, such as what happens on GitHub, is asked again and
+// again while somebody looks at the page, and at once when they come back.
 import { onMounted, onScopeDispose } from 'vue';
 
 export function useWhileSeen(reload: () => unknown, every: number) {
