@@ -12,8 +12,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
-
-	"latere.ai/x/pkg/authkit/oidc"
 )
 
 // TestHostRoute_PickFolder runs a stand-in for the platform's folder dialog. A
@@ -74,45 +72,38 @@ func TestHostRoute_PickFolder(t *testing.T) {
 // TestHostRoute_SwitchOrgFailures keeps the person signed in when the switch
 // cannot be made.
 func TestHostRoute_SwitchOrgFailures(t *testing.T) {
+	t.Parallel()
 	const target, body = "/api/me/switch-org", `{"org_id":"org-a"}`
-	signedIn := &fakeAuthClientWithSession{sess: &oidc.Session{AccessToken: "tok"}}
-	switchOrg := func(h *Handler, body string) *httptest.ResponseRecorder {
-		return callRoute(t, h.SwitchOrg, http.MethodPost, target, body)
-	}
-
 	h := newTestHandler(t)
-	wantResponse(t, switchOrg(h, body), http.StatusServiceUnavailable, "sign_in_not_configured")
-	h.SetAuth(signedIn)
-	wantResponse(t, switchOrg(h, "{"), http.StatusBadRequest, "invalid_body")
+	wantResponse(t, callRoute(t, h.SwitchOrg, http.MethodPost, target, body), http.StatusServiceUnavailable, "sign_in_not_configured")
 
-	for name, upstream := range map[string]struct {
+	service := &signInService{}
+	b := signedInBrowser(t, h, service)
+	switchOrg := func(body string) *httptest.ResponseRecorder {
+		return b.send(h.SwitchOrg, b.request(http.MethodPost, target, body))
+	}
+	wantResponse(t, switchOrg("{"), http.StatusBadRequest, "invalid_body")
+
+	for _, tc := range []struct {
+		name   string
+		answer func()
 		status int
-		body   string
-		text   string
+		code   string
 	}{
-		"the auth service fails":       {http.StatusInternalServerError, "down", "organizations_unavailable"},
-		"the auth service sends junk":  {http.StatusOK, "<html>", "organizations_unavailable"},
-		"the organization is not ours": {http.StatusOK, `[{"id":"org-b"}]`, "organization_not_member"},
+		{"the auth service fails", func() { service.status, service.orgs = http.StatusInternalServerError, "down" }, http.StatusBadGateway, "organizations_unavailable"},
+		{"the auth service sends junk", func() { service.status, service.orgs = http.StatusOK, "<html>" }, http.StatusBadGateway, "organizations_unavailable"},
+		{"the organization is not ours", func() { service.orgs = `[{"id":"org-b"}]` }, http.StatusForbidden, "organization_not_member"},
+		{"the auth service is unreachable", b.service.Close, http.StatusBadGateway, "organizations_unavailable"},
 	} {
-		t.Run(name, func(t *testing.T) {
-			stubOrgsHTTPCapture(t, upstream.status, upstream.body)
-			rec := switchOrg(h, body)
-			want := http.StatusBadGateway
-			if name == "the organization is not ours" {
-				want = http.StatusForbidden
-			}
-			wantResponse(t, rec, want, upstream.text)
+		t.Run(tc.name, func(t *testing.T) {
+			tc.answer()
+			rec := switchOrg(body)
+			wantResponse(t, rec, tc.status, tc.code)
 			if cookies := rec.Result().Cookies(); len(cookies) != 0 {
 				t.Errorf("the failed switch set cookies %v", cookies)
 			}
 		})
 	}
-	t.Run("the auth service is unreachable", func(t *testing.T) {
-		original := httpGet
-		httpGet = func(*http.Request) (*http.Response, error) { return nil, errors.New("connection refused") }
-		t.Cleanup(func() { httpGet = original })
-		wantResponse(t, switchOrg(h, body), http.StatusBadGateway, "organizations_unavailable")
-	})
 }
 
 // TestHostRoute_WhiteboardFailures reports a whiteboard that cannot be read or
