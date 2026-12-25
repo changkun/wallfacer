@@ -58,6 +58,11 @@ you update.
   pages in a group below. Settings, Docs, the theme and the account are in the menu
   at its foot.
 
+- The console looks calmer. Names stand out by a darker grey and no longer by bold
+  type, what is open lies on a grey fill in every list and tab row, and thin lines
+  have taken the place of most shadows. The dark theme is nearly black, and
+  checkboxes are dark in it, too.
+
 - Buttons have the same corners as the fields beside them, and cards and menus have
   smaller ones. Headings, states, tags, paths and counts are set in the font of the
   rest of the console; the monospace font is left to code, commands and output.
