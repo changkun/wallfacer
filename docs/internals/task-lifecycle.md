@@ -348,7 +348,7 @@ Each `BoardTask` entry includes:
 | `stop_reason` | Last stop reason |
 | `usage` | Token/cost usage |
 | `branch_name` | Git branch name |
-| `worktree_mount` | Sibling worktree path exposed to the agent (if eligible) |
+| `worktree_mount` | Folder of the first repository of an eligible sibling |
 | `created_at` / `updated_at` | Timestamps |
 
 `SessionID` is deliberately excluded from `BoardTask` to prevent session hijacking between tasks.

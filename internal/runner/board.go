@@ -35,20 +35,22 @@ type BoardManifest struct {
 // BoardTask is a sanitized view of a single task exposed in board.json.
 // SessionID is deliberately absent to prevent session hijacking.
 type BoardTask struct {
-	ID            string           `json:"id"`
-	ShortID       string           `json:"short_id"`
-	Title         string           `json:"title,omitempty"`
-	Prompt        string           `json:"prompt"`
-	Status        store.TaskStatus `json:"status"`
-	IsSelf        bool             `json:"is_self"`
-	Turns         int              `json:"turns"`
-	Result        *string          `json:"result"`
-	StopReason    *string          `json:"stop_reason"`
-	Usage         store.TaskUsage  `json:"usage"`
-	BranchName    string           `json:"branch_name,omitempty"`
-	WorktreeMount *string          `json:"worktree_mount"`
-	CreatedAt     time.Time        `json:"created_at"`
-	UpdatedAt     time.Time        `json:"updated_at"`
+	ID         string           `json:"id"`
+	ShortID    string           `json:"short_id"`
+	Title      string           `json:"title,omitempty"`
+	Prompt     string           `json:"prompt"`
+	Status     store.TaskStatus `json:"status"`
+	IsSelf     bool             `json:"is_self"`
+	Turns      int              `json:"turns"`
+	Result     *string          `json:"result"`
+	StopReason *string          `json:"stop_reason"`
+	Usage      store.TaskUsage  `json:"usage"`
+	BranchName string           `json:"branch_name,omitempty"`
+	// WorktreeMount is the folder of the sibling's first repository. All of them
+	// are in the list of sibling worktrees that the agent gets as well.
+	WorktreeMount *string   `json:"worktree_mount"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 }
 
 // sharesWorkspace reports whether a task's worktree paths overlap with any of
@@ -141,15 +143,8 @@ func (r *Runner) generateBoardContextAndMounts(selfTaskID uuid.UUID, mountWorktr
 
 		var worktreeMount *string
 		if mountWorktrees && !isSelf && canMountWorktree(t.Status, t.WorktreePaths) && len(t.WorktreePaths) > 0 {
-			// Compute the container mount path for the first workspace.
-			// All sibling worktrees are mounted under /workspace/.tasks/worktrees/<short-id>/.
-			for repoPath := range t.WorktreePaths {
-				basename := filepath.Base(repoPath)
-				p := "/workspace/.tasks/worktrees/" + shortID + "/" + basename
-				worktreeMount = &p
-				break // just indicate the mount root; multiple repos follow the same pattern
-			}
-			// Record host-side mount paths for sibling worktrees.
+			first := t.WorktreePaths[slices.Min(slices.Collect(maps.Keys(t.WorktreePaths)))]
+			worktreeMount = &first
 			mounts[shortID] = make(map[string]string, len(t.WorktreePaths))
 			maps.Copy(mounts[shortID], t.WorktreePaths)
 		}

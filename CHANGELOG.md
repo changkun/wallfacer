@@ -380,6 +380,10 @@ committed: the commit log already holds that.
   harness but Codex; these three now choose their model themselves unless the
   task names one.
 
+- The board that an agent reads names the real folder of another task's
+  worktree in `worktree_mount`. It named a path below `/workspace`, which does
+  not exist on the host.
+
 ## v0.6.1 - 2026-09-26
 
 ### Fixed
