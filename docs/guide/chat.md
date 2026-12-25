@@ -75,7 +75,7 @@ If a message cannot be answered when its turn comes, for example because the tas
 
 If the agent cannot start or ends with an error, the chat shows the reason. **Try again** sends your last message once more, with the harness that is chosen now.
 
-Opening another workspace stops the running answer. Messages that wait are answered when their workspace is open again.
+Each workspace has an agent of its own. An answer goes on while you look at another workspace, and so do the messages that wait there.
 
 ## Taking a change back
 

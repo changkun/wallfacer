@@ -59,14 +59,23 @@ Each step of the work has a bar on an axis of working time, with how long it too
 
 ## From another program
 
+What belongs to a workspace has an address that begins with `/api/o/{org}/w/{workspace}`. `GET /api/workspaces` lists the workspaces: put in the `org` and the `id` of the one you want. Without a sign-in, `org` is `local`. In the table, `…` stands for this beginning.
+
 | Address | What it gives |
 |---|---|
-| `GET /api/tasks/{id}/events` | The history of a task; `after`, `limit` and `types` choose a part |
-| `GET /api/tasks/{id}/turn-usage` | Tokens, cost, harness and stop reason of every turn |
-| `GET /api/tasks/summaries` | Cost, duration and turns of each finished task |
-| `POST /api/tasks/generate-oversight?limit=10` | Writes missing summaries; the answer names the tasks and how many are left |
-| `GET /api/stats?days=30` | The figures behind **Analytics**, *Cost* |
-| `GET /metrics` | The state of the server for Prometheus |
+| `GET …/tasks/{id}/events` | The history of a task; `after`, `limit` and `types` choose a part |
+| `GET …/tasks/{id}/turn-usage` | Tokens, cost, harness and stop reason of every turn |
+| `GET …/tasks/summaries` | Cost, duration and turns of each finished task |
+| `POST …/tasks/generate-oversight?limit=10` | Writes missing summaries; the answer names the tasks and how many are left |
+| `GET …/stats?days=30` | The figures behind **Analytics**, *Cost* |
+| `GET /metrics` | The state of the server for Prometheus, for all workspaces together |
+
+```bash
+server=http://localhost:8080
+key="Authorization: Bearer $(cat ~/.wallfacer/server-api-key)"
+workspace=$(curl -s -H "$key" $server/api/workspaces | jq -r '.workspaces[0].id')
+curl -s -H "$key" "$server/api/o/local/w/$workspace/tasks/summaries"
+```
 
 `/metrics` has these series:
 

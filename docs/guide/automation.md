@@ -4,7 +4,7 @@ Wallfacer can take over the steps between the backlog and the pushed commit, one
 
 ## The switches
 
-The button with the bolt in the top bar of the [board](board.md) opens its switches; a dot on it says that at least one is on. The same switches are under Settings › Execution, together with their limits. They belong to the open workspace, and all are off at first.
+The button with the bolt in the top bar of the [board](board.md) opens its switches; a dot on it says that at least one is on. The same switches are under Settings › Execution, together with their limits. They belong to the workspace, and all are off at first.
 
 | Switch | What Wallfacer does by itself |
 |---|---|
@@ -14,13 +14,14 @@ The button with the bolt in the top bar of the [board](board.md) opens its switc
 | **Submit** | Accepts finished tasks, so that their work lands. With **Test** or **Review** on, only those that passed. |
 | **Catch up** | Rebases waiting tasks on the base branch. |
 
-The automation works on the workspace that is open. Tasks of another one that run already go on, but no further step is taken for them until you open it again.
+Each workspace follows its own switches, also while you look at another one or at none, and again after a restart of the server. Look at the numbers in the menu of the [workspaces](workspaces.md) to see where something runs or waits for you.
 
 ### Implement
 
 A task is started when all of this holds:
 
 - Fewer tasks run than the number allows, which is set under Settings › Execution and can differ for each [workspace](workspaces.md).
+- Fewer than eight tasks and tests run in all workspaces together. `WALLFACER_MAX_AGENTS` changes this number, and 0 takes it away.
 - Everything it waits for is done.
 - Its date, if it has one, has come.
 - No agent is just changing its text.
@@ -31,7 +32,7 @@ A task whose test failed goes back to its agent with the report of the test. Aft
 
 ### Test
 
-Every waiting task that has not been tested gets a test, once its working copy is up to date with the base branch. Tests are counted apart from the other tasks and have a limit of their own.
+Every waiting task that has not been tested gets a test, once its working copy is up to date with the base branch. Tests are counted apart from the other tasks and have a limit of their own. The number for all workspaces together counts both.
 
 ### Review
 
@@ -84,11 +85,11 @@ Some failures pass by themselves. Such a task goes back to the backlog and is tr
 
 ## What stops the automation
 
-**A step that keeps failing rests.** Each of the switches above and the retries count their own errors. After an error the step pauses for 30 seconds, then for twice as long each time, up to five minutes. One success ends the pause. The other steps go on, and everything you do by hand works.
+**A step that keeps failing rests.** In each workspace, the switches above and the retries count their own errors. After an error the step pauses for 30 seconds, then for twice as long each time, up to five minutes. One success ends the pause. The other steps go on, and everything you do by hand works.
 
 **Agents that cannot be started stop everything new.** When five starts in a row have failed, no task is started and no crash is retried for 30 seconds. `WALLFACER_CONTAINER_CB_THRESHOLD` and `WALLFACER_CONTAINER_CB_OPEN_SECONDS` change the two numbers.
 
-**An answer that was cut off switches Implement off.** If an agent stops because it reached the longest answer its model can give, going on would mostly spend money. The task itself goes on. Split it if it is too large, then switch **Implement** on again.
+**An answer that was cut off switches Implement off.** If an agent stops because it reached the longest answer its model can give, going on would mostly spend money. This is for the workspace of that task only, and the task itself goes on. Split it if it is too large, then switch **Implement** on again.
 
 **Long output is cut.** Of each turn, 8 MB are kept; `WALLFACER_MAX_TURN_OUTPUT_BYTES` changes that. The task says where something is missing.
 

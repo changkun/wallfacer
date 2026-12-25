@@ -4,11 +4,13 @@ A workspace holds the folders that belong to one project, and everything Wallfac
 
 ## Switching
 
-The button at the top of the navigation names the open workspace. Its menu lists all of them, the one you opened last first, with what is going on in each, and opens the one you choose. Type in the field above the list to find one by its name or its folder. The arrow keys go through the list, and Enter opens the marked one.
+The button at the top of the navigation names the workspace that you see. Its menu lists all of them, the one you opened last first, with what is going on in each, and opens the one you choose. Type in the field above the list to find one by its name or its folder. The arrow keys go through the list, and Enter opens the marked one.
 
-Tasks that run in the other one go on; the [automation](automation.md) takes no new step there until you open it again. The dot on the button shows the connection to the server.
+Everything goes on in the other one: its tasks, its [routines](routines.md), the answer of its chat, and its [automation](automation.md) as far as its switches are on. The dot on the button shows the connection to the server.
 
-The address of the page contains the workspace, so a link or a bookmark opens the right one.
+Two tabs of the browser can show two workspaces. The address of the page contains the workspace, so a link or a bookmark opens the right one. Without it, the console begins with the workspace that you opened last.
+
+If a workspace is deleted while another tab shows it, that tab says so and goes to the next one.
 
 ## Setting one up
 

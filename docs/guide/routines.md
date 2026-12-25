@@ -36,7 +36,7 @@ The card of a routine on the board has the same controls. Changes show in both p
 
 ## When it runs
 
-The next run is one interval after the last one, also when the server was stopped in between. A routine whose time has passed while the server was off, while another workspace was open or while it was paused runs once as soon as it can.
+A routine runs whether you look at its workspace or not. The next run is one interval after the last one, also when the server was stopped in between. A routine whose time has passed while the server was off or while it was paused runs once as soon as it can.
 
 Runs go past the backlog: their task starts at once, whatever is set under [Automation](automation.md). A run does not wait for the one before it, so an interval shorter than the work leads to several tasks at a time.
 

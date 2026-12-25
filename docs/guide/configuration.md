@@ -146,7 +146,7 @@ Startup requires the `claude` binary on `PATH` (or `WALLFACER_HOST_CLAUDE_BINARY
 
 ### wallfacer status
 
-Print the current board state to the terminal.
+Print the board of a workspace in the terminal.
 
 ```
 wallfacer status [flags]
@@ -155,8 +155,9 @@ wallfacer status [flags]
 | Flag | Default | Description |
 |---|---|---|
 | `-addr` | `http://localhost:8080` | Server address |
+| `-workspace` | the one opened last | Name or id of the workspace |
 | `-watch` | `false` | Re-render every 2 seconds until Ctrl-C |
-| `-json` | `false` | Emit raw JSON from `/api/tasks` for scripting |
+| `-json` | `false` | Print the tasks of the workspace as JSON, for scripts |
 
 This command and `wallfacer spec` use colors in a terminal only. Set `NO_COLOR` to turn them off there as well.
 
@@ -248,7 +249,7 @@ All variables live in `~/.wallfacer/.env` unless set in the shell environment, w
 |---|---|---|
 | `WALLFACER_MAX_PARALLEL` | `1` | Concurrent running tasks. Defaults to 1 because the harness CLIs share state under `~/.claude` and `~/.codex`; set explicitly to opt into more |
 | `WALLFACER_MAX_TEST_PARALLEL` | `2` | Concurrent test verification runs |
-| `WALLFACER_MAX_AGENTS` | unlimited | Global budget on concurrent agent processes |
+| `WALLFACER_MAX_AGENTS` | `8` | How many agents run at the same time in all workspaces together. Further ones wait, and [Automation](automation.md) starts no task while so many tasks and tests run. `0` is no limit |
 | `WALLFACER_AGENT_NICE` | | Niceness applied to agent processes; negative disables |
 | `WALLFACER_OVERSIGHT_INTERVAL` | `0` | Minutes between periodic oversight generation (0 = only at completion) |
 | `WALLFACER_ARCHIVED_TASKS_PER_PAGE` | `20` | Has no effect; the board loads archived tasks as it is scrolled |
@@ -267,13 +268,12 @@ All variables live in `~/.wallfacer/.env` unless set in the shell environment, w
 | `WALLFACER_GITHUB_CLIENT_ID` | | Client ID of the GitHub App to connect through; [Settings › GitHub](#github-tab) sets this and the next two |
 | `WALLFACER_GITHUB_APP` | | The name of that app in the address of its page on GitHub |
 | `WALLFACER_GITHUB_URL` | `https://github.com` | Address of a GitHub Enterprise Server |
-| `WALLFACER_CLOUD` | `false` | Makes `wallfacer run` a server for several people: opening a page leads to the sign-in, and an API request needs an account or the server key. Sign-in is available either way |
 
 ### Operational
 
 | Variable | Default | Description |
 |---|---|---|
-| `WALLFACER_SERVER_API_KEY` | generated at `~/.wallfacer/server-api-key` | Require `Authorization: Bearer <key>` on API requests. A signed-in identity replaces the key for a client on the same machine, and for every client in cloud mode; outside cloud mode a client on another host presents the key whether or not it is signed in. SSE endpoints accept `?token=`. A local run without a configured key generates one on first start and logs the file path; `wallfacer status` and the e2e scripts read it from there. The browser receives the key through the page only over a loopback connection, so a client on another host opens `http://<host>:<port>/?token=<key>` once |
+| `WALLFACER_SERVER_API_KEY` | generated at `~/.wallfacer/server-api-key` | Require `Authorization: Bearer <key>` on API requests. A signed-in identity replaces the key for a client on the same machine only; a client on another host presents the key whether or not it is signed in. SSE endpoints accept `?token=`. Without a configured key, one is generated on the first start and the file path is logged; `wallfacer status` and the e2e scripts read it from there. The browser receives the key through the page only over a loopback connection, so a client on another host opens `http://<host>:<port>/?token=<key>` once |
 | `WALLFACER_DRIFT_TESTER` | off | Experimental spec drift pipeline: on task completion, an assessment agent classifies the linked spec as complete or stale instead of completing it directly |
 | `WALLFACER_TOMBSTONE_RETENTION_DAYS` | `7` | Days soft-deleted tasks remain restorable from the Trash |
 | `WALLFACER_MAX_TURN_OUTPUT_BYTES` | `8388608` | Per-turn output budget; longer output is truncated (0 = unlimited) |
@@ -288,9 +288,9 @@ All variables live in `~/.wallfacer/.env` unless set in the shell environment, w
 | `WALLFACER_COORDINATION_URL` | | Address of the comment server that shares [comments on specs](plan.md#comments), `wss://<host>/api/coordination/ws`. Without it there are no comments, and Wallfacer connects to no such server |
 | `WALLFACER_COORDINATION` | on | Set `0` to keep a signed-in Wallfacer from connecting to the comment server until somebody turns comments on in Plan |
 
-### Sign-in and cloud (OIDC)
+### Sign-in (OIDC)
 
-A plain `wallfacer run` fills these with the public secret-less client against `https://auth.latere.ai`; explicit values take precedence. `AUTH_URL`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_REDIRECT_URL`, `AUTH_COOKIE_KEY` (auto-generated at `~/.wallfacer/cookie-key` for the public client), `AUTH_ISSUER`, and `AUTH_JWKS_URL`. How a server for several people behaves is in [Auth & Identity](../internals/auth-and-identity.md#cloud-mode).
+`wallfacer run` fills these with the public secret-less client against `https://auth.latere.ai`; explicit values take precedence. `AUTH_URL`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_REDIRECT_URL`, `AUTH_COOKIE_KEY` (auto-generated at `~/.wallfacer/cookie-key` for the public client), `AUTH_ISSUER`, and `AUTH_JWKS_URL`.
 
 `AUTH_REDIRECT_URL` defaults to `http://localhost:<port>/callback` for the requested listen port. When that port is taken, for instance by another Wallfacer instance on the same machine, `wallfacer run` starts on a free port and the default callback URL no longer leads to it. Sign-in by browser redirect is off on such an instance: the server logs a warning at startup, `/login` and organization switching answer the error `redirect_sign_in_unavailable`, and the account menu shows the reason. Device-code sign-in from the account menu and `wallfacer auth login` work on any port. An explicitly set `AUTH_REDIRECT_URL` is used as given, whatever port the server is on.
 

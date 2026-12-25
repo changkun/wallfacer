@@ -12,6 +12,6 @@ As the projects grew in complexity, raw task prompts became insufficient. Design
 
 The integrated development environment now includes a file explorer with editor, an interactive host terminal, system prompt customization, and prompt templates, all accessible from the browser.
 
-The latest evolution is cloud mode: sign-in identity with organization scoping, so tasks carry an owner and an org, and the board shows each principal only the work that belongs to their tenant.
+The latest step is work with others. Tasks carry an owner and an organization, the board shows a signed-in person only what belongs to the organization they work in, and a server passes comments on specs between the computers of a team.
 
 Most of Wallfacer's recent capabilities were developed by Wallfacer itself, creating a compounding loop where the system continuously improves its own engineering process.

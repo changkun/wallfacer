@@ -14,7 +14,7 @@ Work can start in any of the three places. A small fix is a task on the board fr
 
 ## Workspace
 
-A workspace is one or more folders that belong together, with one board, its chats, its whiteboard and its costs. Usually it is one git repository, or a few that change together. Its tasks stay with it when you rename it or change its folders. One workspace is open at a time; agents in the others go on working. See [Workspaces](workspaces.md).
+A workspace is one or more folders that belong together, with one board, its chats, its whiteboard and its costs. Usually it is one git repository, or a few that change together. Its tasks stay with it when you rename it or change its folders. The console shows one workspace in each tab of the browser; agents in the others go on working. See [Workspaces](workspaces.md).
 
 ## Task
 
