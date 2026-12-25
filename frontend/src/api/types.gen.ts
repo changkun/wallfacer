@@ -479,17 +479,16 @@ export interface TaskEvent {
   /**
    * ActorSub is the principal ID (JWT `sub`) of the caller who caused
    * this event. Empty for events written on anonymous calls, by the
-   * runner's background goroutines (see ActorType "system"), or on
+   * runner's background goroutines, or on
    * pre-Phase-2 records deserialized from disk. Populated by
    * InsertEvent when the context carries a resolved principal.
    */
   actor_sub?: string;
   /**
    * ActorType categorizes who caused the event. Values: "user" (a
-   * signed-in human), "service" (a service account JWT), "apikey" (a
-   * request gated only by WALLFACER_SERVER_API_KEY), "system" (the
-   * runner / a background goroutine with no request context), or
-   * empty (legacy / anonymous local deployment).
+   * signed-in human), "service" (a service account JWT), or empty
+   * (anonymous, which includes a request that carries only the server's
+   * API key, and the runner).
    */
   actor_type?: string;
 }
@@ -498,7 +497,7 @@ export interface TaskEvent {
  * TaskKind identifies the execution mode for a task.
  * The zero value ("") and "task" both mean a standard implementation task.
  */
-export type TaskKind = '' | 'planning' | 'routine';
+export type TaskKind = '' | 'routine';
 
 /**
  * TaskOversight holds the aggregated high-level summary of a task's agent execution trace.

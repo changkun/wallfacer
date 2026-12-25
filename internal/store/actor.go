@@ -19,10 +19,8 @@ type ActorType string
 // ActorType values stamped on TaskEvent.ActorType. See the declaration
 // of ActorType for the semantic contract shared across all members.
 const (
-	ActorUser      ActorType = "user"    // human user, JWT principal_type="user"
-	ActorService   ActorType = "service" // service account JWT
-	ActorAPIKey    ActorType = "apikey"  // WALLFACER_SERVER_API_KEY gated request
-	ActorAnonymous ActorType = ""        // local anonymous call (legacy / default)
+	ActorUser    ActorType = "user"    // human user, JWT principal_type="user"
+	ActorService ActorType = "service" // service account JWT
 )
 
 type actorCtxKey struct{}
@@ -36,9 +34,8 @@ type actorInfo struct {
 
 // WithActorPrincipal attaches a caller principal to ctx. Handlers
 // call this after resolving the caller's identity, passing the sub and the
-// matching ActorType (usually ActorUser for OIDC principals,
-// ActorService for service accounts, ActorAPIKey when the request
-// was gated only by the static server key).
+// matching ActorType (ActorUser for OIDC principals,
+// ActorService for service accounts).
 func WithActorPrincipal(ctx context.Context, sub string, t ActorType) context.Context {
 	return context.WithValue(ctx, actorCtxKey{}, actorInfo{Sub: sub, Type: t})
 }
