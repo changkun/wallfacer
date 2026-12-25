@@ -404,6 +404,10 @@ type Task struct {
 	// to. Empty when the task does not say it.
 	SpecSourceFolder string `json:"spec_source_folder,omitempty"`
 
+	// NoteID is the note of the workspace that the task comes from, see internal/notes.
+	// The note may have been deleted since.
+	NoteID string `json:"note_id,omitempty"`
+
 	// DependsOn lists UUIDs of tasks whose work must all have landed
 	// before this task is eligible for auto-promotion.
 	// Nil/empty means no dependencies (backward-compatible default).

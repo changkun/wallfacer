@@ -54,6 +54,7 @@ type TaskCreateOptions struct {
 	DependsOn          []string
 	SpecSourcePath     string
 	SpecSourceFolder   string // the workspace folder that SpecSourcePath is relative to
+	NoteID             string // the note that proposed the task
 	ModelOverride      string
 	CustomPassPatterns []string
 	CustomFailPatterns []string
@@ -190,6 +191,7 @@ func newTask(opts TaskCreateOptions) *Task {
 
 	task.SpecSourcePath = opts.SpecSourcePath
 	task.SpecSourceFolder = opts.SpecSourceFolder
+	task.NoteID = opts.NoteID
 
 	// Sandbox.
 	if opts.Sandbox != "" {

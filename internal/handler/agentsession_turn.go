@@ -308,9 +308,6 @@ func (h *Handler) persistAgentRoundUsage(groupKey string, raw []byte, sb harness
 	if agentsession.IsErrorResult(raw) {
 		return
 	}
-	if groupKey == "" || h.configDir == "" {
-		return
-	}
 	var usage agentsession.RoundUsage
 	if sb == harness.Claude {
 		parsed, ok := agentsession.ExtractUsage(raw)
@@ -319,9 +316,7 @@ func (h *Handler) persistAgentRoundUsage(groupKey string, raw []byte, sb harness
 		}
 		usage = parsed
 	}
-	existing, _ := store.ReadAgentSessionUsage(h.configDir, groupKey, time.Time{})
-	rec := store.TurnUsageRecord{
-		Turn:                 len(existing) + 1,
+	h.bookRound(groupKey, store.TurnUsageRecord{
 		Timestamp:            time.Now().UTC(),
 		InputTokens:          usage.InputTokens,
 		OutputTokens:         usage.OutputTokens,
@@ -331,8 +326,18 @@ func (h *Handler) persistAgentRoundUsage(groupKey string, raw []byte, sb harness
 		StopReason:           usage.StopReason,
 		Sandbox:              sb,
 		SubAgent:             store.SandboxActivityAgentSession,
+	})
+}
+
+// bookRound puts what an agent has used without a task on the account of a workspace. A
+// server without a folder for its settings keeps none.
+func (h *Handler) bookRound(groupKey string, round store.TurnUsageRecord) {
+	if groupKey == "" || h.configDir == "" {
+		return
 	}
-	if err := store.AppendAgentSessionUsage(h.configDir, groupKey, rec); err != nil {
+	existing, _ := store.ReadAgentSessionUsage(h.configDir, groupKey, time.Time{})
+	round.Turn = len(existing) + 1
+	if err := store.AppendAgentSessionUsage(h.configDir, groupKey, round); err != nil {
 		slog.Warn("agentsession: failed to append round usage", "error", err)
 	}
 }
