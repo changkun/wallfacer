@@ -57,6 +57,10 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := cmp.Or(strings.TrimSpace(req.Thread), h.threadIDFromRequest(r))
+	if h.chatHidden(r, id) {
+		fail(w, r, failChatNotFound, nil)
+		return
+	}
 	if refused := h.startTurn(r.Context(), chats, id, req); refused != nil {
 		refused.answer(w, r)
 		return
@@ -135,8 +139,8 @@ func (h *Handler) findChatTask(ctx context.Context, named string) (string, *refu
 	if !ok {
 		return "", &refusal{failure: failNoWorkspace}
 	}
-	if _, err := tasks.GetTask(ctx, id); err != nil {
-		return "", &refusal{failure: failTaskNotFound, cause: err}
+	if _, ok := tasks.FindTask(ctx, principalFrom(ctx), id); !ok {
+		return "", &refusal{failure: failTaskNotFound}
 	}
 	return id.String(), nil
 }

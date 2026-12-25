@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -750,6 +751,18 @@ func TestRunWaitingFeedbackDonePreservesChanges(t *testing.T) {
 	}
 }
 
+// hasNote reports whether the history of a task has the sentence.
+func hasNote(t *testing.T, s *store.Store, id uuid.UUID, sentence string) bool {
+	t.Helper()
+	events, err := s.GetEvents(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return slices.ContainsFunc(events, func(e store.TaskEvent) bool {
+		return e.EventType == store.EventTypeSystem && strings.Contains(string(e.Data), sentence)
+	})
+}
+
 // TestRunTestRunPreservesImplementationResult verifies that a test run (IsTestRun=true)
 // does not overwrite the implementation agent's Result or SessionID. The test
 // verdict is recorded in LastTestResult but the implementation output is left intact
@@ -816,6 +829,9 @@ func TestRunTestRunPreservesImplementationResult(t *testing.T) {
 	if afterTest.LastTestResult != "pass" {
 		t.Fatalf("expected last_test_result=pass, got %q", afterTest.LastTestResult)
 	}
+	if !hasNote(t, s, task.ID, "The test passed.") {
+		t.Error("the history does not say how the test ended")
+	}
 	if afterTest.PendingTestFeedback != "" {
 		t.Fatalf("expected no pending test feedback on pass, got %q", afterTest.PendingTestFeedback)
 	}
@@ -861,6 +877,9 @@ func TestRunTestRunFailStoresPendingFeedback(t *testing.T) {
 	}
 	if afterTest.LastTestResult != "fail" {
 		t.Fatalf("expected last_test_result=fail, got %q", afterTest.LastTestResult)
+	}
+	if !hasNote(t, s, task.ID, "The test failed.") {
+		t.Error("the history does not say how the test ended")
 	}
 	if !strings.Contains(afterTest.PendingTestFeedback, "Automated test verification failed.") {
 		t.Fatalf("expected pending feedback header, got %q", afterTest.PendingTestFeedback)

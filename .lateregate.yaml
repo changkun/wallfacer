@@ -46,13 +46,13 @@ golangci:
         - misspell
         - revive
 
-waive:
-  spec-lint:
-    reason: >-
-      the spec tree is nested (specs/{cloud,identity,intent,local,shared} and
-      a nested .archive) and spec-lint reads only specs/*.md today; the gate
-      turns on when it reads subdirectories, which is ci-gate work
-    until: 2026-10-31
+spec:
+  # The specs stand in a folder per track, and finished ones keep that place
+  # below .archive.
+  nested: true
+  archive:
+    dir: .archive
+    statuses: [archived]
 
 # The identity shape of the family: specs/infrastructure/identity.md in latere-ai/specs
 identity:

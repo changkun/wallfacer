@@ -46,16 +46,6 @@ func (e endpoint) guarded(h *handler.Handler) http.Handler {
 	return next
 }
 
-// withID gives fn the task id of the address, and refuses one that is not an
-// id.
-func withID(fn func(http.ResponseWriter, *http.Request, uuid.UUID)) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if id, ok := handler.PathID(w, r); ok {
-			fn(w, r, id)
-		}
-	}
-}
-
 // endpoints returns the endpoint of every route in apicontract.Routes by the
 // route's name.
 func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[string]endpoint {
@@ -68,7 +58,7 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 		"GetSpanStats":      {serve: h.GetSpanStats},
 		"GetRuntimeStatus":  {serve: h.GetRuntimeStatus},
 		"BoardManifest":     {serve: h.BoardManifest},
-		"TaskBoardManifest": {serve: withID(h.TaskBoardManifest)},
+		"TaskBoardManifest": {serve: h.WithTask(h.TaskBoardManifest)},
 
 		// File listing.
 		"GetFiles": {serve: h.GetFiles},
@@ -217,38 +207,38 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 		"ListTaskPulls":            {serve: h.ListTaskPulls},
 
 		// One task.
-		"GetTask":    {serve: withID(h.GetTask)},
-		"MoveTask":   {serve: withID(h.MoveTask)},
-		"UpdateTask": {serve: withID(h.UpdateTask)},
-		"DeleteTask": {serve: withID(h.DeleteTask)},
-		"GetEvents":  {serve: withID(h.GetEvents)},
+		"GetTask":    {serve: h.WithTask(h.GetTask)},
+		"MoveTask":   {serve: h.WithTask(h.MoveTask)},
+		"UpdateTask": {serve: h.WithTask(h.UpdateTask)},
+		"DeleteTask": {serve: h.WithTask(h.DeleteTask)},
+		"GetEvents":  {serve: h.WithTask(h.GetEvents)},
 		// Feedback needs a sign-in in cloud mode only. A local run belongs to its
 		// one user, who can create and start tasks without an account and must be
 		// able to answer them.
-		"SubmitFeedback":   {serve: withID(h.SubmitFeedback), bodyLimit: handler.BodyLimitFeedback, principal: cloudMode},
-		"CompleteTask":     {serve: withID(h.CompleteTask)},
-		"ResumeTask":       {serve: withID(h.ResumeTask)},
-		"SyncTask":         {serve: withID(h.SyncTask)},
-		"TestTask":         {serve: withID(h.TestTask)},
-		"ReviewTask":       {serve: withID(h.ReviewTask)},
-		"ReviewTranscript": {serve: withID(h.ReviewTranscript)},
-		"TaskTrace":        {serve: withID(h.TaskTrace)},
+		"SubmitFeedback":   {serve: h.WithTask(h.SubmitFeedback), bodyLimit: handler.BodyLimitFeedback, principal: cloudMode},
+		"CompleteTask":     {serve: h.WithTask(h.CompleteTask)},
+		"ResumeTask":       {serve: h.WithTask(h.ResumeTask)},
+		"SyncTask":         {serve: h.WithTask(h.SyncTask)},
+		"TestTask":         {serve: h.WithTask(h.TestTask)},
+		"ReviewTask":       {serve: h.WithTask(h.ReviewTask)},
+		"ReviewTranscript": {serve: h.WithTask(h.ReviewTranscript)},
+		"TaskTrace":        {serve: h.WithTask(h.TaskTrace)},
 
-		"TaskCommits":   {serve: withID(h.TaskCommits)},
-		"TaskDiff":      {serve: withID(h.TaskDiff)},
-		"TaskPRStatus":  {serve: withID(h.TaskPRStatus)},
-		"CreateTaskPR":  {serve: withID(h.CreateTaskPR)},
-		"TaskPRComment": {serve: withID(h.TaskPRComment)},
-		"StreamLogs":    {serve: withID(h.StreamLogs)},
-		"GetTurnUsage":  {serve: withID(h.GetTurnUsage)},
+		"TaskCommits":   {serve: h.WithTask(h.TaskCommits)},
+		"TaskDiff":      {serve: h.WithTask(h.TaskDiff)},
+		"TaskPRStatus":  {serve: h.WithTask(h.TaskPRStatus)},
+		"CreateTaskPR":  {serve: h.WithTask(h.CreateTaskPR)},
+		"TaskPRComment": {serve: h.WithTask(h.TaskPRComment)},
+		"StreamLogs":    {serve: h.WithTask(h.StreamLogs)},
+		"GetTurnUsage":  {serve: h.WithTask(h.GetTurnUsage)},
 
-		"ServeOutput": {serve: withID(func(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+		"ServeOutput": {serve: h.WithTask(func(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 			h.ServeOutput(w, r, id, r.PathValue("filename"))
 		})},
 
 		// Task span / oversight analytics.
-		"GetTaskSpans": {serve: withID(h.GetTaskSpans)},
-		"GetOversight": {serve: withID(h.GetOversight)},
+		"GetTaskSpans": {serve: h.WithTask(h.GetTaskSpans)},
+		"GetOversight": {serve: h.WithTask(h.GetOversight)},
 
 		// Sign-in to the agents' own accounts.
 		"StartOAuth":  {serve: h.StartOAuth},

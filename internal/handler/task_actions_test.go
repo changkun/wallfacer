@@ -32,7 +32,7 @@ func TestTaskAction_CompleteCommitsTheWork(t *testing.T) {
 		text      string
 	}{
 		{"committed", nil, store.TaskStatusDone, store.EventTypeStateChange, `"to":"done"`},
-		{"commit fails", errors.New("hook refused"), store.TaskStatusFailed, store.EventTypeError, "commit failed: hook refused"},
+		{"commit fails", errors.New("hook refused"), store.TaskStatusFailed, store.EventTypeStateChange, `"to":"failed"`},
 	}
 	repo := newRepo(t)
 	for _, tc := range cases {
@@ -154,7 +154,7 @@ func TestTaskAction_TestPromptDescribesTheWork(t *testing.T) {
 	if !strings.Contains(got, "(diff truncated)") {
 		t.Error("the long diff is not marked as cut")
 	}
-	if !a.hasEvent(t, id, store.EventTypeSystem, "Test verification started") {
+	if !a.hasEvent(t, id, store.EventTypeSystem, "A test of the work was started.") {
 		t.Error("the start of the test run is not recorded")
 	}
 }
@@ -245,8 +245,8 @@ func TestTaskAction_ReviewStoresTheVerdict(t *testing.T) {
 		unresolved   int
 		event        string
 	}{
-		{"nothing found", noAttacks, 0, "no unresolved attacks"},
-		{"attack stands", oneAttack, 1, "1 unresolved attack(s)"},
+		{"nothing found", noAttacks, 0, "The review found no problems."},
+		{"attack stands", oneAttack, 1, "The review found 1 problem."},
 	}
 	repo := newRepo(t)
 	for _, tc := range cases {
@@ -300,7 +300,7 @@ func TestTaskAction_ReviewFailureAndSecondRequest(t *testing.T) {
 	if got := a.task(t, id); got.ReviewUnresolved != nil || got.Status != store.TaskStatusWaiting {
 		t.Errorf("unresolved = %v in %s, want no verdict and a waiting task", got.ReviewUnresolved, got.Status)
 	}
-	if !a.hasEvent(t, id, store.EventTypeSystem, "Review: not finished") || !a.hasEvent(t, id, store.EventTypeSystem, "no credits") {
+	if !a.hasEvent(t, id, store.EventTypeSystem, "The review was not finished") || !a.hasEvent(t, id, store.EventTypeSystem, "no credits") {
 		t.Error("the failure is not recorded with its cause")
 	}
 }

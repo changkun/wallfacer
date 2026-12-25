@@ -10,6 +10,7 @@
 package handler
 
 import (
+	"context"
 	"net/http"
 
 	"latere.ai/x/wallfacer/internal/auth"
@@ -21,7 +22,11 @@ import (
 // anonymous callers. Nil matches today's local-mode behavior on the
 // TasksForPrincipal filter: "unfiltered".
 func principalFromRequest(r *http.Request) *store.Principal {
-	c, ok := auth.PrincipalFromContext(r.Context())
+	return principalFrom(r.Context())
+}
+
+func principalFrom(ctx context.Context) *store.Principal {
+	c, ok := auth.PrincipalFromContext(ctx)
 	if !ok || c == nil {
 		return nil
 	}

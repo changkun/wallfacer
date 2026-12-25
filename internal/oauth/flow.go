@@ -11,8 +11,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -297,17 +299,12 @@ func exchangeToken(ctx context.Context, client *http.Client, provider Provider, 
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		logger.Handler.Error("oauth: token exchange failed",
-			"status", resp.StatusCode,
-			"body", string(body),
-			"redirect_uri", redirectURI,
-		)
-		return "", fmt.Errorf("token endpoint returned %d: %s", resp.StatusCode, body)
+		return "", fmt.Errorf("token endpoint returned %d: %s", resp.StatusCode, describeAnswer(body))
 	}
 
 	var result map[string]any
 	if err := json.Unmarshal(body, &result, jsonopt.Read); err != nil {
-		return "", fmt.Errorf("parse token response: %w", err)
+		return "", fmt.Errorf("the token response is not a JSON object: %d bytes", len(body))
 	}
 
 	// Try access_token first, then api_key (provider-dependent).
@@ -317,5 +314,25 @@ func exchangeToken(ctx context.Context, client *http.Client, provider Provider, 
 		}
 	}
 
-	return "", fmt.Errorf("no access_token or api_key in response: %s", body)
+	return "", fmt.Errorf("no access_token or api_key in the response: %s", describeAnswer(body))
+}
+
+// describeAnswer names the fields of an answer from the token endpoint. Their
+// values may hold a token or the code of the sign-in, so none of them may get
+// into an error or the log, except for the error code that RFC 6749 defines.
+func describeAnswer(body []byte) string {
+	var fields map[string]any
+	if json.Unmarshal(body, &fields, jsonopt.Read) != nil {
+		return fmt.Sprintf("%d bytes that are not a JSON object", len(body))
+	}
+	names := "its fields are " + strings.Join(slices.Sorted(maps.Keys(fields)), ", ")
+	if code, _ := fields["error"].(string); slices.Contains(tokenErrors, code) {
+		return code + ", " + names
+	}
+	return names
+}
+
+// tokenErrors are the error codes of a token endpoint (RFC 6749, section 5.2).
+var tokenErrors = []string{
+	"invalid_request", "invalid_client", "invalid_grant", "unauthorized_client", "unsupported_grant_type", "invalid_scope",
 }
