@@ -340,9 +340,9 @@ Each directive captures:
 - `Title`, `Status`, `Effort`, optional `key=value` attributes; quoted values (`title="two words"`) survive tokenization.
 - `Body`, every non-directive line emitted between this directive and the next (or the end of the turn) is appended as the spec's body.
 
-`CreateRequestedSpecs` runs each captured directive through `scaffoldDirective`, which writes the spec with its body in one step and gives it a row in the workspace roadmap with `spec.EnsureReadme`. A path that is already taken is refused, and a `system`-role chat message says so. When only the roadmap could not be updated, the message says that the spec was created and that its row is missing. A successful scaffold emits no chat message, the agent's original text flows through untouched.
+`CreateRequestedSpecs` creates each of them with `spec.Scaffold`, the one function that writes a new spec, also for `wallfacer spec new`, and gives it a row in the workspace roadmap with `spec.EnsureReadme`. A path that is already taken is refused, and a `system`-role chat message says so. When only the roadmap could not be updated, the message says that the spec was created and that its row is missing. A spec that was created and listed adds no message.
 
-`ApplySlashSpecNew` is the symmetric case on the user side: when a slash-expanded prompt begins with `/spec-new ...`, the handler scaffolds the file server-side immediately, strips the directive line from the prompt the agent sees, and threads the scaffolded path through as `FocusedSpec`. This prevents the agent from echoing the directive and re-triggering the scanner.
+`CreateNamedSpec` does the same for a message of the user that begins with `/spec-new ...`, as `/create` expands to. The spec exists before the agent sees the message, the line is taken out of the prompt, so that the agent does not repeat it, and the path becomes the `FocusedSpec` of the turn. A path that is taken gets a number.
 
 ### Planning Undo
 

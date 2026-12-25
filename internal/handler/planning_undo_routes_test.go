@@ -203,8 +203,8 @@ func TestAgentTurn_InvalidDirectives(t *testing.T) {
 		}
 	}
 	want := []string{
-		`Couldn't create specs/local/a.md: invalid status "urgent"`,
-		`Couldn't create specs/local/b.md: invalid effort "huge"`,
+		`Couldn't create specs/local/a.md: invalid status "urgent" (want one of: vague, drafted, validated, testing, complete, stale, archived)`,
+		`Couldn't create specs/local/b.md: invalid effort "huge" (want one of: small, medium, large, xlarge)`,
 		"Couldn't create specs/blocked/c.md: the file could not be written",
 	}
 	if len(reported) != len(want) {

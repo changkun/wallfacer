@@ -292,30 +292,19 @@ func (h *Handler) SendAgentMessage(w http.ResponseWriter, r *http.Request) {
 	focusedSpec := req.FocusedSpec
 	createdSpec, notListed := "", ""
 
-	// Slash commands can expand to a leading `/spec-new <path>` line
-	// (see create-command-expansion). When they do, scaffold the file
-	// server-side immediately so the agent sees an already-created spec
-	// instead of having to echo the directive. Errors here are user-
-	// fixable (empty title, collision-loop exhausted, invalid path),
-	// so surface a 400 rather than spinning the agent.
-	if strings.HasPrefix(strings.TrimSpace(prompt), "/spec-new") {
-		next, createdPath, serr := agentsession.ApplySlashSpecNew(prompt, firstWorkspace(h.currentWorkspaces()), time.Now().UTC())
-		if serr != nil && createdPath == "" {
-			http.Error(w, "slash command: "+serr.Error(), http.StatusBadRequest)
-			return
-		}
-		if serr != nil {
-			createdSpec, notListed = createdPath, agentsession.DirectiveProblem(createdPath, serr)
-		}
-		prompt = next
-		if createdPath != "" {
-			// Thread the just-scaffolded spec through to the agent: the
-			// directive line has been stripped, so without this hint the
-			// agent would not know what path to populate.
-			prompt = "[Focused spec: " + createdPath + "]\n\n" + prompt
-			if req.FocusedSpec == "" {
-				req.FocusedSpec = createdPath
-			}
+	prompt, createdPath, serr := agentsession.CreateNamedSpec(prompt, firstWorkspace(h.currentWorkspaces()), time.Now().UTC())
+	if serr != nil && createdPath == "" {
+		http.Error(w, "slash command: "+serr.Error(), http.StatusBadRequest)
+		return
+	}
+	if serr != nil {
+		createdSpec, notListed = createdPath, agentsession.DirectiveProblem(createdPath, serr)
+	}
+	if createdPath != "" {
+		// The line that named the spec is gone from the prompt.
+		prompt = "[Focused spec: " + createdPath + "]\n\n" + prompt
+		if req.FocusedSpec == "" {
+			req.FocusedSpec = createdPath
 		}
 	}
 	// A command names the focused spec in its own words.
