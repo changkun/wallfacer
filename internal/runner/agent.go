@@ -143,7 +143,7 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 	res, err := codexAfterLimit(primary, attempt, func() {
 		logger.Runner.Warn("claude is at its limit; codex takes over", "role", role.Slug, "agent", run.name)
 		if task != nil {
-			r.record(task.ID).note(fmt.Sprintf("Sandbox fallback: claude → codex (token/rate limit during %s)", activity))
+			r.record(task.ID).note("Claude is at its usage limit, so Codex takes over.")
 		}
 	})
 	if err != nil {

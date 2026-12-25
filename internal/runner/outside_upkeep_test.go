@@ -39,7 +39,7 @@ func TestEdge_HealthWatcherRestoresAWorktree(t *testing.T) {
 
 			stop := start(t, b.StartWorktreeHealthWatcher)
 			runner.WaitUntil(t, "the restore is on record", func() bool {
-				return strings.Contains(b.events(task, store.EventTypeSystem), "worktree restored")
+				return strings.Contains(b.events(task, store.EventTypeSystem), "is restored")
 			})
 			stop()
 			if got := readFile(filepath.Join(wt, "work.txt")); got != "committed work" || git(t, wt, "branch", "--show-current") != task.BranchName {
@@ -158,9 +158,9 @@ func TestEdge_RecoveryAfterARestart(t *testing.T) {
 		typ    store.EventType
 		event  string
 	}{
-		{stopped, store.TaskStatusWaiting, store.EventTypeSystem, "Server restarted while task was running"},
-		{committing, store.TaskStatusFailed, store.EventTypeError, "server restarted during commit"},
-		{lost, store.TaskStatusFailed, store.EventTypeError, "worktree missing"},
+		{stopped, store.TaskStatusWaiting, store.EventTypeSystem, "The server was restarted while the agent worked"},
+		{committing, store.TaskStatusFailed, store.EventTypeError, "restarted during the commit"},
+		{lost, store.TaskStatusFailed, store.EventTypeError, "the working copy of the task is gone"},
 	} {
 		if got := b.task(tc.task).Status; got != tc.status {
 			t.Errorf("%q: status = %s, want %s", tc.event, got, tc.status)
