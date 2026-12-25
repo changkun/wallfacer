@@ -53,11 +53,13 @@ function onKeydown(e: KeyboardEvent) {
       <span :title="dateTime(task.routine_last_fired_at, now)">{{ lastRun(task, now) }}</span>
     </div>
     <div class="routine-card__controls">
-      <MinutesField
-        :model-value="intervalOf(task)" :presets="INTERVALS" :describe="interval" label="How often it runs" small :disabled="routine.busy(task)"
-        @change="routine.schedule(task, { interval_minutes: $event })"
-      />
-      <AppSwitch :on="!!task.routine_enabled" :label="`Runs “${name}” on schedule`" hide-label :busy="routine.busy(task)" @change="routine.schedule(task, { enabled: $event })" />
+      <span class="routine-card__schedule">
+        <MinutesField
+          :model-value="intervalOf(task)" :presets="INTERVALS" :describe="interval" label="How often it runs" small :disabled="routine.busy(task)"
+          @change="routine.schedule(task, { interval_minutes: $event })"
+        />
+        <AppSwitch :on="!!task.routine_enabled" :label="`Runs “${name}” on schedule`" hide-label :busy="routine.busy(task)" @change="routine.schedule(task, { enabled: $event })" />
+      </span>
       <button type="button" class="btn sm ghost" title="Make a task of it now" :disabled="routine.busy(task)" @click="routine.runNow(task)">Run now</button>
     </div>
   </article>
@@ -76,9 +78,12 @@ function onKeydown(e: KeyboardEvent) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 6px 10px;
 }
-.routine-card__controls > .btn {
-  margin-left: auto;
+.routine-card__schedule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 </style>

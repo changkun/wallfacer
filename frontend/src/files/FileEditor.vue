@@ -173,11 +173,11 @@ watch(() => tabs.focusWanted === props.path && !!editor.value, async (wanted) =>
   margin: 0;
 }
 @media (max-width: 720px) {
-  .file-editor > header {
+  .file-editor > header:has(.file-editor__said:not(:empty)) {
     flex-wrap: wrap;
     row-gap: 0;
   }
-  .file-editor__path {
+  header:has(.file-editor__said:not(:empty)) > .file-editor__path {
     flex-basis: 100%;
   }
   .file-editor__said {
