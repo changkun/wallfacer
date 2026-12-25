@@ -28,9 +28,6 @@ const CommitMessageAgentTimeout = 90 * time.Second
 // Polling / watcher intervals
 // ---------------------------------------------------------------------------
 
-// ContainerPollInterval is the polling interval for container health monitoring.
-const ContainerPollInterval = 5 * time.Second
-
 // AutoPromoteInterval is the periodic ticker interval for the auto-promoter.
 const AutoPromoteInterval = 60 * time.Second
 
