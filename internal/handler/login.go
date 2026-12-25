@@ -63,9 +63,8 @@ type AuthProvider interface {
 	AuthURL() string
 }
 
-// SetAuth installs an OIDC sign-in provider. Pass nil to leave auth
-// unconfigured (the default). Called from the CLI boot path when
-// WALLFACER_CLOUD=true and oidc.New returns a valid client.
+// SetAuth installs the provider of the sign-in. Without the call, or with nil,
+// the server has no sign-in. Call it before the server answers requests.
 func (h *Handler) SetAuth(p AuthProvider) {
 	h.auth = p
 	if p != nil {
@@ -113,9 +112,8 @@ func (h *Handler) SetCloudMode(enabled bool) {
 	h.cloudMode = enabled
 }
 
-// HasAuth reports whether a cloud-mode OIDC client is wired. Used by
-// server-side wiring to decide whether to apply authorization wrappers
-// (e.g. RequireSuperadmin) to individual routes.
+// HasAuth reports whether the server has a sign-in, which a local one has too.
+// Routes that need an account or an administrator ask for one only then.
 func (h *Handler) HasAuth() bool { return h.auth != nil }
 
 // Login redirects the browser to the auth service's authorize endpoint.
