@@ -33,13 +33,18 @@ func (k *kept) Delete() error         { *k = ""; return nil }
 // signIn has the person sign in to g, whose page is opened as a browser does.
 func signIn(t *testing.T, g *googletest.Server, app google.App) (string, error) {
 	t.Helper()
-	return google.SignIn(t.Context(), g.Service, app, func(address string) { g.Browse(t, address) })
+	return google.SignIn(t.Context(), g.Service, app, calendar.Want{}, func(address string) { g.Browse(t, address) })
 }
 
 // connected returns the calendars of a person who has signed in.
 func connected(t *testing.T, g *googletest.Server) (*google.Calendars, *kept) {
 	t.Helper()
-	grant, err := signIn(t, g, g.App)
+	return connectedFor(t, g, calendar.Want{})
+}
+
+func connectedFor(t *testing.T, g *googletest.Server, want calendar.Want) (*google.Calendars, *kept) {
+	t.Helper()
+	grant, err := google.SignIn(t.Context(), g.Service, g.App, want, func(address string) { g.Browse(t, address) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +63,7 @@ func TestSignIn_AsksForNoMoreThanToRead(t *testing.T) {
 	t.Parallel()
 	g := googletest.New(t)
 	var asked url.Values
-	_, err := google.SignIn(t.Context(), g.Service, g.App, func(address string) {
+	_, err := google.SignIn(t.Context(), g.Service, g.App, calendar.Want{}, func(address string) {
 		u, err := url.Parse(address)
 		if err != nil {
 			t.Error(err)
@@ -114,7 +119,7 @@ func TestSignIn_ThatFails(t *testing.T) {
 func TestSignIn_WithTheAnswerOfAnother(t *testing.T) {
 	t.Parallel()
 	g := googletest.New(t)
-	_, err := google.SignIn(t.Context(), g.Service, g.App, func(address string) {
+	_, err := google.SignIn(t.Context(), g.Service, g.App, calendar.Want{}, func(address string) {
 		u, err := url.Parse(address)
 		if err != nil {
 			t.Error(err)
@@ -132,7 +137,7 @@ func TestSignIn_GivenUp(t *testing.T) {
 	t.Parallel()
 	g := googletest.New(t)
 	ctx, cancel := context.WithCancel(t.Context())
-	_, err := google.SignIn(ctx, g.Service, g.App, func(string) { cancel() })
+	_, err := google.SignIn(ctx, g.Service, g.App, calendar.Want{}, func(string) { cancel() })
 	wantProblem(t, err, calendar.NoAnswer)
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("got %v, want one that says that it was given up", err)
@@ -152,8 +157,8 @@ func TestCalendars(t *testing.T) {
 		t.Fatal(err)
 	}
 	if want := []calendar.Calendar{
-		{ID: "ana@example.com", Account: "ana@example.com", Name: "ana@example.com", Color: "#0b8043", Writable: true},
-		{ID: "team@group.calendar.google.com", Account: "ana@example.com", Name: "My team", Color: "#d50000", Writable: true},
+		{ID: "ana@example.com", Account: "ana@example.com", Name: "ana@example.com", Color: "#0b8043", OnlyRead: true},
+		{ID: "team@group.calendar.google.com", Account: "ana@example.com", Name: "My team", Color: "#d50000"},
 		{ID: "de.holidays#x", Account: "ana@example.com", Name: "Holidays", Color: "#33b679", Hidden: true},
 	}; !slices.Equal(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
@@ -373,7 +378,7 @@ func TestSignIn_WithoutAConnection(t *testing.T) {
 	t.Parallel()
 	g := googletest.New(t)
 	service := answering(t, g, http.StatusOK, `{"access_token":"private","scope":"https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events.readonly"}`, nil)
-	_, err := google.SignIn(t.Context(), service, g.App, func(address string) { g.Browse(t, address) })
+	_, err := google.SignIn(t.Context(), service, g.App, calendar.Want{}, func(address string) { g.Browse(t, address) })
 	wantProblem(t, err, calendar.Failed)
 	if err != nil && strings.Contains(err.Error(), "private") {
 		t.Errorf("the error has the token: %v", err)

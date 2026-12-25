@@ -4,6 +4,7 @@
 package google
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json/v2"
@@ -32,12 +33,13 @@ type Calendars struct {
 	service Service
 	kept    calendar.Keeper
 
-	mu    sync.Mutex
-	token string // for the requests, and only in memory
-	until time.Time
+	mu      sync.Mutex
+	token   string // for the requests, and only in memory
+	until   time.Time
+	changes bool // the person has allowed them, as is known with the token
 }
 
-var _ calendar.Source = (*Calendars)(nil)
+var _ calendar.Writer = (*Calendars)(nil)
 
 // New returns the calendars of the account whose connection, as [SignIn] returned it,
 // is in kept.
@@ -68,18 +70,26 @@ func (c *Calendars) Calendars(ctx context.Context) ([]calendar.Calendar, error) 
 	if i := slices.IndexFunc(entries, func(e listEntry) bool { return e.Primary }); i >= 0 {
 		account = entries[i].ID // the address of the person
 	}
+	c.mu.Lock()
+	changes := c.changes
+	c.mu.Unlock()
 	all := make([]calendar.Calendar, 0, len(entries))
 	for _, e := range entries {
+		mine := e.AccessRole == "owner" // those of others are not in the right to change events
 		all = append(all, calendar.Calendar{
 			ID: e.ID, Account: account, Name: cmp.Or(e.SummaryOverride, e.Summary, e.ID), Color: e.BackgroundColor,
-			Hidden: !e.Selected && !e.Primary, Writable: e.AccessRole == "owner" || e.AccessRole == "writer",
+			Hidden: !e.Selected && !e.Primary, Writable: mine && changes, OnlyRead: mine && !changes,
 		})
 	}
 	return all, nil
 }
 
-// event is one of Google. A series comes as its occurrences.
+// event is one of Google. A list has a series as its occurrences.
 type event struct {
+	ID                string     `json:"id"`
+	RecurringEventID  string     `json:"recurringEventId"` // that of the series, of an occurrence
+	ETag              string     `json:"etag"`
+	Recurrence        []string   `json:"recurrence"` // of a series
 	ICalUID           string     `json:"iCalUID"`
 	Status            string     `json:"status"`
 	EventType         string     `json:"eventType"`
@@ -92,6 +102,8 @@ type event struct {
 	OriginalStartTime *when      `json:"originalStartTime"` // of an occurrence
 	Organizer         attendee   `json:"organizer"`
 	Attendees         []attendee `json:"attendees"`
+	AttendeesOmitted  bool       `json:"attendeesOmitted"`
+	Locked            bool       `json:"locked"`
 	HangoutLink       string     `json:"hangoutLink"`
 	ConferenceData    struct {
 		EntryPoints []struct {
@@ -101,13 +113,14 @@ type event struct {
 	} `json:"conferenceData"`
 }
 
-// eventFields are those of them that are asked for.
-const eventFields = "nextPageToken,items(iCalUID,status,eventType,htmlLink,summary,description,location,start,end,originalStartTime," +
-	"organizer,attendees(email,displayName,self,resource,responseStatus),hangoutLink,conferenceData/entryPoints(entryPointType,uri))"
+// eventFields are those of them that are asked for in a list.
+const eventFields = "nextPageToken,items(id,iCalUID,status,eventType,htmlLink,summary,description,location,start,end,originalStartTime," +
+	"organizer,attendees(email,displayName,self,resource,responseStatus),attendeesOmitted,locked,hangoutLink,conferenceData/entryPoints(entryPointType,uri))"
 
 type when struct {
 	Date     string    `json:"date"` // of a whole day
 	DateTime time.Time `json:"dateTime,omitzero"`
+	TimeZone string    `json:"timeZone"`
 }
 
 type attendee struct {
@@ -154,6 +167,10 @@ func (e event) read(here *time.Location) (calendar.Event, error) {
 	out := calendar.Event{
 		UID: e.ICalUID, Start: start, End: end, AllDay: e.Start.Date != "",
 		Title: e.Summary, Place: e.Location, Text: e.Description, Call: e.call(), Link: e.HTMLLink,
+		Fixed: e.fixed(),
+	}
+	if out.Fixed == "" {
+		out.ID = e.ID
 	}
 	if e.OriginalStartTime != nil {
 		at, err := e.OriginalStartTime.in(here)
@@ -181,6 +198,17 @@ func (w when) in(here *time.Location) (time.Time, error) {
 		return time.Time{}, errors.New("there is none")
 	}
 	return w.DateTime.In(here), nil
+}
+
+// fixed says why the event is not one that can be changed. A room is a guest too.
+func (e event) fixed() calendar.Fixed {
+	switch {
+	case e.EventType != "" && e.EventType != "default", e.Locked:
+		return calendar.SpecialKind
+	case !e.Organizer.Self, e.AttendeesOmitted, slices.ContainsFunc(e.Attendees, func(a attendee) bool { return !a.Self }):
+		return calendar.WithOthers
+	}
+	return ""
 }
 
 func (e event) call() string {
@@ -221,20 +249,9 @@ func pages[T any](ctx context.Context, c *Calendars, path string, query url.Valu
 	return all, nil
 }
 
-// get asks the API. A token can end before its time, so it is asked once more with a
-// new one.
+// get reads what is at a path of the API.
 func (c *Calendars) get(ctx context.Context, path string, out any) error {
-	token, err := c.accessToken(ctx, "")
-	if err != nil {
-		return err
-	}
-	status, body, err := c.ask(ctx, path, token)
-	if err == nil && status == http.StatusUnauthorized {
-		if token, err = c.accessToken(ctx, token); err != nil {
-			return err
-		}
-		status, body, err = c.ask(ctx, path, token)
-	}
+	status, body, err := c.ask(ctx, request{method: http.MethodGet, path: path})
 	if err != nil {
 		return err
 	}
@@ -247,14 +264,56 @@ func (c *Calendars) get(ctx context.Context, path string, out any) error {
 	return nil
 }
 
-func (c *Calendars) ask(ctx context.Context, path, token string) (status int, body []byte, err error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.service.API+path, nil)
+// request is what the API is asked.
+type request struct {
+	method, path string
+	body         map[string]any // nil for none
+	ifMatch      string         // the state in which the thing at path has to be
+}
+
+// ask sends a request with a token. One can end before its time, and then nothing was
+// done, so the API is asked once more with a new one.
+func (c *Calendars) ask(ctx context.Context, r request) (status int, body []byte, err error) {
+	token, err := c.accessToken(ctx, "")
+	if err != nil {
+		return 0, nil, err
+	}
+	status, body, err = c.askWith(ctx, token, r)
+	if err == nil && status == http.StatusUnauthorized {
+		if token, err = c.accessToken(ctx, token); err != nil {
+			return 0, nil, err
+		}
+		status, body, err = c.askWith(ctx, token, r)
+	}
+	return status, body, err
+}
+
+func (c *Calendars) askWith(ctx context.Context, token string, r request) (status int, body []byte, err error) {
+	var raw []byte
+	if r.body != nil {
+		if raw, err = json.Marshal(r.body, jsonopt.Write); err != nil {
+			return 0, nil, fmt.Errorf("google: encode the request: %w", err)
+		}
+	}
+	req, err := http.NewRequestWithContext(ctx, r.method, c.service.API+r.path, bytes.NewReader(raw))
 	if err != nil {
 		return 0, nil, fmt.Errorf("google: %w", err)
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
-	return send(req)
+	if r.body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if r.ifMatch != "" {
+		req.Header.Set("If-Match", r.ifMatch)
+	}
+	if status, body, err = send(req); err != nil {
+		err = fmt.Errorf("%w: %w", errSent, err)
+	}
+	return status, body, err
 }
+
+// errSent is in the error of a request that was sent, or about to be, and has no answer.
+var errSent = errors.New("google: there is no answer")
 
 // refusal returns the error in an answer of the API.
 func refusal(status int, body []byte) error {
@@ -316,6 +375,7 @@ func (c *Calendars) accessToken(ctx context.Context, refused string) (string, er
 			return "", &calendar.Error{Code: calendar.NotKept, Err: fmt.Errorf("google: keep the connection: %w", err)}
 		}
 	}
+	c.changes = g.Changes
 	// A minute less, for the time that a request takes.
 	c.token, c.until = got.AccessToken, now.Add(time.Duration(got.ExpiresIn)*time.Second-time.Minute)
 	return c.token, nil

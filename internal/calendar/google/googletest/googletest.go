@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"latere.ai/x/pkg/httpjson"
 
@@ -40,11 +41,14 @@ type Server struct {
 	mu       sync.Mutex
 	made     int
 	codes    map[string]url.Values // the question for which each code was given
-	refresh  map[string]bool       // the connections that are valid
-	access   map[string]bool
-	events   map[string][]string // of each calendar, as JSON
-	requests []string            // the paths that were asked for, and the queries of the API
+	refresh  map[string][]string   // the connections that are valid, with what they are for
+	access   map[string][]string   // the tokens for requests, too
+	events   map[string][]event    // of each calendar
+	requests []string              // the paths that were asked for, and the queries of the API
 	refuse   http.HandlerFunc
+	serve    http.HandlerFunc // what refuse was called in place of
+	loses    bool             // see LoseAnswers
+	mails    int
 }
 
 // New starts a Google that ends with the test.
@@ -52,26 +56,21 @@ func New(t testing.TB) *Server {
 	t.Helper()
 	s := &Server{
 		App:   google.App{ClientID: "1.apps.example.com", ClientSecret: "not-so-secret"},
-		codes: map[string]url.Values{}, refresh: map[string]bool{}, access: map[string]bool{}, events: map[string][]string{},
+		codes: map[string]url.Values{}, refresh: map[string][]string{}, access: map[string][]string{}, events: map[string][]event{},
 		Calendars: []string{`{"id":"ana@example.com","summary":"ana@example.com","backgroundColor":"#0b8043","accessRole":"owner","primary":true,"selected":true}`},
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /auth", s.authorize)
 	mux.HandleFunc("POST /token", s.token)
 	mux.HandleFunc("POST /revoke", s.revoke)
-	mux.HandleFunc("GET /v3/users/me/calendarList", s.api(func(*http.Request) []string { return s.Calendars }))
-	mux.HandleFunc("GET /v3/calendars/{id}/events", s.api(func(r *http.Request) []string { return s.events[r.PathValue("id")] }))
+	mux.HandleFunc("GET /v3/users/me/calendarList", s.api(s.list(func(*http.Request) []string { return s.Calendars })))
+	mux.HandleFunc("GET /v3/calendars/{calendar}/events", s.api(s.list(s.eventsOf)))
+	mux.HandleFunc("POST /v3/calendars/{calendar}/events", s.api(s.insert))
+	mux.HandleFunc("/v3/calendars/{calendar}/events/{id}", s.api(s.one))
 	s.Server = httptest.NewServer(mux)
 	t.Cleanup(s.Close)
 	s.Service = google.Service{Authorize: s.URL + "/auth", Token: s.URL + "/token", Revoke: s.URL + "/revoke", API: s.URL + "/v3"}
 	return s
-}
-
-// SetEvents gives a calendar its events, as JSON.
-func (s *Server) SetEvents(calendar string, events ...string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.events[calendar] = events
 }
 
 // Refuse has the API answer with refuse, until it is called with nil.
@@ -80,6 +79,9 @@ func (s *Server) Refuse(refuse http.HandlerFunc) {
 	defer s.mu.Unlock()
 	s.refuse = refuse
 }
+
+// Pass is for a function given to Refuse, and answers as if there were none.
+func (s *Server) Pass(w http.ResponseWriter, r *http.Request) { s.serve(w, r) }
 
 // Expire ends the tokens for requests, before their time.
 func (s *Server) Expire() {
@@ -103,7 +105,8 @@ func (s *Server) Connected() int {
 	return len(s.refresh)
 }
 
-// Requests returns what was asked for, in the order of it.
+// Requests returns what was asked for, in the order of it. Those that change something
+// begin with their method.
 func (s *Server) Requests() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -173,6 +176,7 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer := map[string]any{"expires_in": 3599, "token_type": "Bearer"}
+	var allowed []string
 	switch r.PostFormValue("grant_type") {
 	case "authorization_code":
 		q, ok := s.codes[r.PostFormValue("code")]
@@ -181,12 +185,13 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 			refuse("invalid_grant")
 			return
 		}
-		allowed := slices.DeleteFunc(strings.Fields(q.Get("scope")), func(scope string) bool { return s.Leaves != "" && strings.HasSuffix(scope, s.Leaves) })
+		allowed = slices.DeleteFunc(strings.Fields(q.Get("scope")), func(scope string) bool { return s.Leaves != "" && strings.HasSuffix(scope, s.Leaves) })
 		refresh := s.next("refresh")
-		s.refresh[refresh] = true
+		s.refresh[refresh] = allowed
 		answer["refresh_token"], answer["scope"] = refresh, strings.Join(allowed, " ")
 	case "refresh_token":
-		if !s.refresh[r.PostFormValue("refresh_token")] {
+		var ok bool
+		if allowed, ok = s.refresh[r.PostFormValue("refresh_token")]; !ok {
 			refuse("invalid_grant")
 			return
 		}
@@ -195,7 +200,7 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	access := s.next("access")
-	s.access[access] = true
+	s.access[access] = allowed
 	answer["access_token"] = access
 	httpjson.Write(w, http.StatusOK, answer)
 }
@@ -204,7 +209,7 @@ func (s *Server) revoke(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.requests = append(s.requests, r.URL.Path)
-	if !s.refresh[r.PostFormValue("token")] {
+	if _, ok := s.refresh[r.PostFormValue("token")]; !ok {
 		httpjson.Write(w, http.StatusBadRequest, map[string]string{"error": "invalid_token"})
 		return
 	}
@@ -212,20 +217,53 @@ func (s *Server) revoke(w http.ResponseWriter, r *http.Request) {
 	clear(s.access)
 }
 
-// api answers with a page of a list to whoever has a valid token.
-func (s *Server) api(items func(r *http.Request) []string) http.HandlerFunc {
+// api has serve answer whoever has a valid token.
+func (s *Server) api(serve http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		s.requests = append(s.requests, strings.TrimPrefix(r.URL.Path, "/v3")+"?"+r.URL.RawQuery)
-		if !s.access[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")] {
+		asked := strings.TrimPrefix(r.URL.Path, "/v3") + "?" + r.URL.RawQuery
+		if r.Method != http.MethodGet {
+			asked = r.Method + " " + asked
+		}
+		s.requests = append(s.requests, asked)
+		if s.scopesOf(r) == nil {
 			Fail(w, http.StatusUnauthorized, "authError")
 			return
 		}
 		if s.refuse != nil {
+			s.serve = serve
 			s.refuse(w, r)
 			return
 		}
+		serve(w, r)
+	}
+}
+
+// scopesOf returns what the token of a request is for, or nil when it is not valid.
+func (s *Server) scopesOf(r *http.Request) []string {
+	return s.access[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")]
+}
+
+func (s *Server) eventsOf(r *http.Request) []string {
+	at := func(name string) time.Time {
+		t, _ := time.Parse(time.RFC3339, r.URL.Query().Get(name)) // The zero time is for all.
+		return t
+	}
+	var all []string
+	for _, e := range s.listed(r.PathValue("calendar"), at("timeMin"), at("timeMax")) {
+		raw, err := json.Marshal(e, jsonopt.Write)
+		if err != nil {
+			panic(err)
+		}
+		all = append(all, string(raw))
+	}
+	return all
+}
+
+// list answers with a page of a list.
+func (s *Server) list(items func(r *http.Request) []string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		all := items(r)
 		first, _ := strconv.Atoi(r.URL.Query().Get("pageToken")) // 0 for the first page
 		size := s.Page
