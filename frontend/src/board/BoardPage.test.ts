@@ -16,7 +16,7 @@ let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
   sessionStorage.clear();
-  openWorkspace('one', ['/repo'], { automation: { autoimplement: true, autotest: false, autosubmit: false, autosync: false, review: false } });
+  openWorkspace('one', ['/repo'], { automation: { autoimplement: true, autotest: false, autosubmit: false, autosync: false, review: false, repair: false, revise: false } });
 });
 const board = (tasks: Partial<Task>[], at?: string) => {
   useTaskStore().replace(tasks.map((t) => aTask({ title: `Task ${t.id}`, ...t })));

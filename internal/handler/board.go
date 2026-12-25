@@ -46,6 +46,10 @@ type Board struct {
 	autosubmit    atomic.Bool
 	autosync      atomic.Bool
 	reviewEnabled atomic.Bool
+	// repairs and revises are the switches for what the host says: checks that
+	// fail, and reviews.
+	repairs atomic.Bool
+	revises atomic.Bool
 
 	// reviewInFlight tracks tasks with an review run currently executing, so a
 	// task that takes minutes to verify is not re-launched on every watcher
@@ -97,6 +101,7 @@ func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
 			"auto-submit":  newWatcherBreaker(),
 			"auto-sync":    newWatcherBreaker(),
 			"auto-review":  newWatcherBreaker(),
+			"host":         newWatcherBreaker(),
 		},
 		reviewInFlight: make(map[uuid.UUID]struct{}),
 	}
@@ -164,6 +169,7 @@ func (b *Board) automate() {
 		b.StartAutoTester(ctx)
 		b.StartAutoSubmitter(ctx)
 		b.StartAutoReview(ctx)
+		b.startHostWatcher(ctx)
 	})
 }
 
@@ -172,7 +178,7 @@ func (b *Board) automate() {
 // waits for a person, whose number stands next to the name of the workspace. Work
 // in the background is a use of the board and no matter of this.
 func (b *Board) busy() bool {
-	if b.AutoimplementEnabled() || b.AutotestEnabled() || b.AutosubmitEnabled() || b.AutosyncEnabled() || b.ReviewEnabled() {
+	if b.AutoimplementEnabled() || b.AutotestEnabled() || b.AutosubmitEnabled() || b.AutosyncEnabled() || b.ReviewEnabled() || b.repairs.Load() || b.revises.Load() {
 		return true
 	}
 	return slices.ContainsFunc(b.store.ListTasks(b.open, false), func(t store.Task) bool {
@@ -201,6 +207,8 @@ func (b *Board) restoreSwitches() {
 	b.autosubmit.Store(value(stored.Autosubmit))
 	b.autosync.Store(value(stored.Autosync))
 	b.reviewEnabled.Store(value(stored.Review))
+	b.repairs.Store(value(stored.Repair))
+	b.revises.Store(value(stored.Revise))
 }
 
 // record returns what is stored about the workspace, and an empty record when it

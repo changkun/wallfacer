@@ -151,7 +151,7 @@
       "method": "PUT",
       "pattern": "/api/o/{org}/w/{workspace}/automation",
       "name": "UpdateAutomation",
-      "description": "Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, autosync, review).",
+      "description": "Set the automation switches of a workspace that the body has (autoimplement, autotest, autosubmit, autosync, review, repair, revise).",
       "tags": [
         "workspaces"
       ]

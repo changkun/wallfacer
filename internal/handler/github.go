@@ -138,26 +138,29 @@ func isServerAddress(address string) bool {
 
 // failGitHub answers a request that GitHub, or the connection to it, refused.
 func failGitHub(w http.ResponseWriter, r *http.Request, err error) {
-	f := failGitHubUnavailable
+	fail(w, r, githubFailure(err), err)
+}
+
+func githubFailure(err error) failure {
 	switch {
 	case errors.Is(err, github.ErrNotRead):
-		f = failGitHubNotRead
+		return failGitHubNotRead
 	case errors.Is(err, github.ErrNoApp):
-		f = failGitHubNoApp
+		return failGitHubNoApp
 	case errors.Is(err, github.ErrAppRefused):
-		f = failGitHubAppRefused
+		return failGitHubAppRefused
 	case errors.Is(err, github.ErrNotConnected):
-		f = failGitHubNotConnected
+		return failGitHubNotConnected
 	case errors.Is(err, github.ErrUnauthorized):
-		f = failGitHubConnection
+		return failGitHubConnection
 	case errors.Is(err, github.ErrRateLimited):
-		f = failGitHubRateLimit
+		return failGitHubRateLimit
 	case errors.Is(err, github.ErrForbidden):
-		f = failGitHubForbidden
+		return failGitHubForbidden
 	case errors.Is(err, github.ErrNotFound):
-		f = failGitHubNotFound
+		return failGitHubNotFound
 	case errors.Is(err, github.ErrRefused):
-		f = failGitHubRefused
+		return failGitHubRefused
 	}
-	fail(w, r, f, err)
+	return failGitHubUnavailable
 }

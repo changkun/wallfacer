@@ -83,6 +83,12 @@ export interface AutomationSwitches {
   autosubmit: boolean;
   autosync: boolean;
   review: boolean;
+  /**
+   * Repair and Revise send the agent what the host says about its work: checks
+   * that fail, and reviews.
+   */
+  repair: boolean;
+  revise: boolean;
 }
 
 /** binaryFile takes the place of the content of a file that is no text. */
@@ -2026,6 +2032,8 @@ export interface WorkspaceState {
   /** how many of its tasks run at once, 0 for any number */
   parallel_limit: number;
   automation: AutomationSwitches;
+  /** one of its repositories is there */
+  on_github: boolean;
   watcher_health: WatcherHealth[] | null;
   payload_limits: PayloadLimits;
 }

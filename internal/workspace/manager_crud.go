@@ -226,11 +226,13 @@ type Switches struct {
 	Autosubmit    *bool
 	Autosync      *bool
 	Review        *bool
+	Repair        *bool
+	Revise        *bool
 }
 
 // Switches returns the stored switches of the workspace.
 func (ws Workspace) Switches() Switches {
-	return Switches{ws.Autoimplement, ws.Autotest, ws.Autosubmit, ws.Autosync, ws.Review}
+	return Switches{ws.Autoimplement, ws.Autotest, ws.Autosubmit, ws.Autosync, ws.Review, ws.Repair, ws.Revise}
 }
 
 // SetSwitches stores the switches that are set in s for a workspace.
@@ -241,6 +243,8 @@ func (m *Manager) SetSwitches(id string, s Switches) error {
 		ws.Autosubmit = cmp.Or(s.Autosubmit, ws.Autosubmit)
 		ws.Autosync = cmp.Or(s.Autosync, ws.Autosync)
 		ws.Review = cmp.Or(s.Review, ws.Review)
+		ws.Repair = cmp.Or(s.Repair, ws.Repair)
+		ws.Revise = cmp.Or(s.Revise, ws.Revise)
 		return nil
 	})
 	return err

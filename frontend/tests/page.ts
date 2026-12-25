@@ -29,8 +29,8 @@ export function openWorkspace(id = 'one', folders = ['/srv/app'], over: Partial<
 /** What the server says about a workspace. */
 export const aWorkspace = (id: string, folders: string[], over: Partial<WorkspaceState> = {}): WorkspaceState => ({
   workspace: { id, org: 'local', name: '', folders, dormant: !folders.length, shipping: { land: 'here', check: '', release: 'none', command: '' }, shipping_of: {} },
-  automation: { autoimplement: false, autotest: false, autosubmit: false, autosync: false, review: false },
-  parallel_limit: 5, watcher_health: [], payload_limits: { task_prompt_bytes: 0 } as never, ...over,
+  automation: { autoimplement: false, autotest: false, autosubmit: false, autosync: false, review: false, repair: false, revise: false },
+  on_github: false, parallel_limit: 5, watcher_health: [], payload_limits: { task_prompt_bytes: 0 } as never, ...over,
 });
 
 /** Whether serve() has an answer. */

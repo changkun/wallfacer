@@ -17,10 +17,12 @@ import (
 // What the agent of a task is told about its work on the host. Each piece of news
 // has a name, which the task keeps, so that it is told once.
 
-func newsOfFailure(commit string) string { return "fails:" + commit }
-func newsOfChecks(head string) string    { return "checks:" + head }
-func newsOfConflict(head string) string  { return "conflict:" + head }
-func newsOfReview(id string) string      { return "review:" + id }
+func newsOfChecks(head string) string   { return "checks:" + head }
+func newsOfConflict(head string) string { return "conflict:" + head }
+func newsOfReview(id string) string     { return "review:" + id }
+
+// NewsOfFailure returns the name of the news that a branch fails.
+func NewsOfFailure(f Failure) string { return "fails:" + f.First }
 
 // NewsOf returns the names of what there is to tell the agent about a pull
 // request, without what it was told. Checks are told when all of them have ended:
@@ -117,7 +119,7 @@ func AboutFailure(ctx context.Context, host Details, repo github.Repo, source So
 		parts = append(parts, list)
 	}
 	parts = append(parts, "Find the reason and repair it, so that the checks pass again. Do not switch a check off, and do not make it accept more.")
-	return Letter{Text: strings.Join(parts, "\n\n"), News: []string{newsOfFailure(f.First)}}, nil
+	return Letter{Text: strings.Join(parts, "\n\n"), News: []string{NewsOfFailure(f)}}, nil
 }
 
 // commits returns those of the branch that are known, newest first.

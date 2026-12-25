@@ -17,16 +17,17 @@ A **watcher** is a loop that looks at the board and acts on what it finds. `star
 | auto-test | Waiting tasks without a verdict | Starts a [test](task-lifecycle.md#test-verification) | `autotest` |
 | auto-review | Waiting tasks with a session and without an outcome | Starts a [review](#review) | `review` |
 | auto-submit | Waiting tasks that were found good | Commits them | `autosubmit` |
+| host | What GitHub says about the branches and pull requests of the tasks | Sends it to their agents, see [What the Host Says](#what-the-host-says) | `repair`, `revise` |
 
 Automatic push is not a watcher. It is the last step of the [commit pipeline](git-worktrees.md#commit-pipeline).
 
-All switches are off at first and are changed with `PUT /api/config`. `autoimplement`, `autotest`, `autosubmit`, `autosync` and `review` are stored with the workspace. `autopush` is in the `.env` file and holds for all workspaces. Switching something on runs its watcher at once.
+All switches are off at first and are changed with `PUT /api/config`. `autoimplement`, `autotest`, `autosubmit`, `autosync`, `review`, `repair` and `revise` are stored with the workspace. `autopush` is in the `.env` file and holds for all workspaces. Switching something on runs its watcher at once.
 
 ### What Always Holds
 
 - **Only the open workspace is automated.** A watcher takes the store of the workspace that is on screen, once per pass. Tasks that run elsewhere finish, and nothing more happens to them until their workspace is opened again.
 - **A watcher checks twice.** The first check may be slow, because it runs git, and holds no lock. The second reads the task again under `promoteMu` and then changes its state. Every path that starts or commits a task takes this lock, by hand or not, so two of them cannot act on the same state. By hand or not, the change itself is one function: `startTest`, `startCommit` and `startSync` in `internal/handler/execute.go`.
-- **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote and 30 for auto-test, auto-submit, auto-review and waiting-sync.
+- **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote 30 for auto-test, auto-submit, auto-review and waiting-sync, and 2 minutes for host, which has nothing in the store to wake it.
 
 ### Starting Tasks
 
@@ -35,6 +36,16 @@ Auto-promote fills the free places in the backlog's order: first the task that t
 Before it looks at the backlog, it sends failed tests back to the agents of their tasks, until a task has failed three tests in a row. This needs no free place.
 
 If an answer is cut off because the model reached its longest answer, the server switches `autoimplement` off in memory. Continuing would mostly cost money.
+
+### What the Host Says
+
+The host watcher does by itself what a person does with "Fix it" and "Send to the agent" on the shipping page, through the same functions (`repair` and `tellOf` in `internal/handler/shipping_tell.go`). `repair` is the switch for checks that failed and for conflicts, `revise` the one for reviews.
+
+- **Each piece of news is sent once.** Its name, such as `checks:<commit>` or `review:<id>`, is stored in the `told` list of the task together with the message, so neither a restart nor a press sends it again.
+- **A review by somebody who may not write to the repository is never sent.** Its text could tell the agent to do anything. The person can send it with a press.
+- **A branch is repaired only when a task can be the reason**, and once for each failure. If the repair does not help, or the commits are all by people, "Fix it" is left to the person.
+- **A task that failed, or has spent its limit, does not go on.** The message waits in its mailbox.
+- **A message to a waiting task needs no free place**, as when a person sends it. A new task for a repair needs one, and waits in the backlog without it.
 
 ### Parallel Tasks
 

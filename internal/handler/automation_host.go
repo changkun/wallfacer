@@ -1,0 +1,97 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler
+
+import (
+	"context"
+	"slices"
+
+	"github.com/google/uuid"
+	"latere.ai/x/pkg/watcher"
+
+	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/shipping"
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+// startHostWatcher tells the agents at regular intervals what the hosts of the
+// repositories say about their work, as far as the switches allow it.
+func (b *Board) startHostWatcher(ctx context.Context) {
+	b.startWatcher(ctx, "host", watcher.Config{Interval: constants.HostInterval, Init: b.tellOfHost, Action: b.tellOfHost})
+}
+
+// tellOfHost does by itself what a person does with "Fix it" and "Send to the
+// agent". It leaves to the person what others have caused or written: a branch
+// that fails without a task as a possible reason, and the reviews of strangers,
+// whose text could tell the agent to do anything.
+func (b *Board) tellOfHost(ctx context.Context) {
+	repairs, revises := b.repairs.Load(), b.revises.Load()
+	if !repairs && !revises || b.github == nil || b.breakers["host"].isOpen() {
+		return
+	}
+	for _, folder := range b.folders() {
+		if remote := b.remoteOf(folder); remote != nil {
+			b.tellOfRepository(ctx, shipping.Place{Repo: remote.Repo, Branch: shipping.BranchOf(folder)}, folder, repairs, revises)
+		}
+	}
+}
+
+func (b *Board) tellOfRepository(ctx context.Context, place shipping.Place, folder string, repairs, revises bool) {
+	b.telling.Lock()
+	defer b.telling.Unlock()
+	tasks := b.store.ListTasks(ctx, true)
+	broken, fails := b.brokenBranch(ctx, place, folder, tasks)
+	b.rememberPulls(ctx, []shipping.Source{broken.source}, tasks)
+	if fails && repairs {
+		b.repairByItself(ctx, broken, tasks)
+	}
+	for _, pull := range broken.source.Known.State.Pulls {
+		if task, ok := taskOf(tasks, folder, pull); ok {
+			_, refused := b.tellOf(ctx, place, newsAllowed(pull, repairs, revises), task, store.FromWallfacer)
+			b.afterTelling(ctx, task.ID, refused)
+		}
+	}
+}
+
+// newsAllowed returns the pull request without what the agent is not told by
+// itself.
+func newsAllowed(p github.Pull, repairs, revises bool) github.Pull {
+	if !repairs {
+		p.Checks, p.Conflict = github.Checks{}, false
+	}
+	p.Reviews = slices.DeleteFunc(slices.Clone(p.Reviews), func(r github.ReviewMark) bool { return !revises || !r.Known })
+	return p
+}
+
+// repairByItself does so once for each failure. When a repair did not help, a
+// person decides what is next.
+func (b *Board) repairByItself(ctx context.Context, broken brokenBranch, tasks []store.Task) {
+	news := shipping.NewsOfFailure(broken.failure)
+	if len(broken.note.Tasks) == 0 || slices.ContainsFunc(tasks, func(t store.Task) bool { return slices.Contains(t.Told, news) }) {
+		return
+	}
+	// The new task belongs to whom the work belongs to.
+	reason := broken.note.Tasks[0].ID
+	var owner store.TaskCreateOptions
+	if i := slices.IndexFunc(tasks, func(t store.Task) bool { return t.ID == reason }); i >= 0 {
+		owner.CreatedBy, owner.OrgID = tasks[i].CreatedBy, tasks[i].OrgID
+	}
+	_, _, refused := b.repair(ctx, broken, store.FromWallfacer, owner)
+	b.afterTelling(ctx, reason, refused)
+}
+
+// afterTelling pauses the watcher when an agent could not be told. That there was
+// nothing to say, or nobody who listens, is as it should be.
+func (b *Board) afterTelling(ctx context.Context, id uuid.UUID, refused *refusal) {
+	switch {
+	case refused == nil:
+		b.breakers["host"].recordSuccess()
+		b.incAutoimplementAction("host", "told")
+	case refused.failure != failNothingToTell && refused.failure != failTaskReadsNothing:
+		logger.Handler.WarnContext(ctx, "an agent was not told what the host says", "task", id, "error", refused.cause)
+		b.breakers["host"].recordFailure(&id, refused.failure.message)
+	}
+}

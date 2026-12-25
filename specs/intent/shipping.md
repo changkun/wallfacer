@@ -232,7 +232,8 @@ the way back has to be as short.
    a task with the same text.
 3. **Whether by itself.** A switch of the workspace, *Failed checks go to the agent*,
    covers pull requests and `main`. It is off until somebody turns it on. While it is off
-   a person presses "Fix it".
+   a person presses "Fix it". A failure that no task can have caused is left to the
+   person also while it is on, and so is a second try after a repair that did not help.
 4. **Or take it back.** "Take back" uses [task revert](task-revert.md), which is quicker
    when users are affected.
 5. **The line goes on.** The repair has to land as well. A repository that wants more

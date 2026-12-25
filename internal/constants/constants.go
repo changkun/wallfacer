@@ -34,6 +34,10 @@ const AutoPromoteInterval = 60 * time.Second
 // WaitingSyncInterval is the polling interval for syncing waiting tasks.
 const WaitingSyncInterval = 30 * time.Second
 
+// HostInterval is how often the automation asks the host of a repository about the
+// work of its tasks. Whoever looks at the shipping page asks more often.
+const HostInterval = 2 * time.Minute
+
 // AutoTestInterval is the polling interval for the auto-test watcher.
 const AutoTestInterval = 30 * time.Second
 

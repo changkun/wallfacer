@@ -6,6 +6,7 @@ package handler
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"latere.ai/x/pkg/httpjson"
 
@@ -23,6 +24,7 @@ type workspaceState struct {
 	Workspace     workspaceDTO         `json:"workspace"`
 	ParallelLimit int                  `json:"parallel_limit"` // how many of its tasks run at once, 0 for any number
 	Automation    automationSwitches   `json:"automation"`
+	OnGitHub      bool                 `json:"on_github"` // one of its repositories is there
 	WatcherHealth []watcherHealthEntry `json:"watcher_health"`
 	PayloadLimits store.PayloadLimits  `json:"payload_limits"`
 }
@@ -33,13 +35,14 @@ func (b *Board) GetWorkspace(w http.ResponseWriter, r *http.Request) {
 	state := workspaceState{
 		Workspace:     b.workspaceDTO(r, b.record()),
 		Automation:    b.automationSwitches(),
+		OnGitHub:      slices.ContainsFunc(b.folders(), func(folder string) bool { return b.remoteOf(folder) != nil }),
 		WatcherHealth: make([]watcherHealthEntry, 0, len(b.breakers)),
 		PayloadLimits: b.store.GetPayloadLimits(),
 	}
 	if limit := b.maxConcurrentTasks(); limit != unlimitedTasks {
 		state.ParallelLimit = limit
 	}
-	for _, name := range []string{"auto-promote", "auto-retry", "auto-test", "auto-submit", "auto-sync", "auto-review"} {
+	for _, name := range []string{"auto-promote", "auto-retry", "auto-test", "auto-submit", "auto-sync", "auto-review", "host"} {
 		state.WatcherHealth = append(state.WatcherHealth, b.breakers[name].healthEntry(name))
 	}
 	httpjson.Write(w, http.StatusOK, state)
@@ -54,6 +57,10 @@ type automationSwitches struct {
 	Autosubmit    bool `json:"autosubmit"`
 	Autosync      bool `json:"autosync"`
 	Review        bool `json:"review"`
+	// Repair and Revise send the agent what the host says about its work: checks
+	// that fail, and reviews.
+	Repair bool `json:"repair"`
+	Revise bool `json:"revise"`
 }
 
 func (b *Board) automationSwitches() automationSwitches {
@@ -63,6 +70,8 @@ func (b *Board) automationSwitches() automationSwitches {
 		Autosubmit:    b.AutosubmitEnabled(),
 		Autosync:      b.AutosyncEnabled(),
 		Review:        b.ReviewEnabled(),
+		Repair:        b.repairs.Load(),
+		Revise:        b.revises.Load(),
 	}
 }
 
@@ -75,6 +84,8 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 		Autosubmit    *bool `json:"autosubmit"`
 		Autosync      *bool `json:"autosync"`
 		Review        *bool `json:"review"`
+		Repair        *bool `json:"repair"`
+		Revise        *bool `json:"revise"`
 	}](w, r)
 	if !ok {
 		return
@@ -96,6 +107,8 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 		{req.Autosubmit, b.SetAutosubmit, b.tryAutoSubmit},
 		{req.Autosync, b.SetAutosync, b.checkAndSyncWaitingTasks},
 		{req.Review, b.SetReview, b.tryAutoReview},
+		{req.Repair, b.repairs.Store, b.tellOfHost},
+		{req.Revise, b.revises.Store, b.tellOfHost},
 	} {
 		if sw.wanted == nil {
 			continue
@@ -109,6 +122,7 @@ func (b *Board) UpdateAutomation(w http.ResponseWriter, r *http.Request) {
 	if err := b.workspace.SetSwitches(b.id, workspace.Switches{
 		Autoimplement: req.Autoimplement, Autotest: req.Autotest,
 		Autosubmit: req.Autosubmit, Autosync: req.Autosync, Review: req.Review,
+		Repair: req.Repair, Revise: req.Revise,
 	}); err != nil {
 		// The switches are in force either way; only a restart loses them.
 		logger.Handler.WarnContext(r.Context(), "the automation switches could not be saved", "workspace", b.id, "error", err)

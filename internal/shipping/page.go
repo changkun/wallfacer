@@ -405,7 +405,7 @@ func (s Source) repairOf(f Failure, work []Work) *TaskName {
 	}
 	for _, w := range work {
 		landed := at(w.Tip)
-		if !w.Dropped && slices.Contains(w.Told, newsOfFailure(f.First)) && (landed < 0 || landed < at(f.Newest)) {
+		if !w.Dropped && slices.Contains(w.Told, NewsOfFailure(f)) && (landed < 0 || landed < at(f.Newest)) {
 			return &w.Task
 		}
 	}

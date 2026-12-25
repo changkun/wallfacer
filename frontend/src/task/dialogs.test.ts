@@ -123,7 +123,7 @@ describe('a new task', () => {
     await settle();
     expect(says()).toContain('It starts by itself only while “Implement” is on');
     expect((control('Add the task') as HTMLButtonElement).title).toBe('Write what the agent should do.');
-    openWorkspace('one', ['/srv/app'], { automation: { autoimplement: true, autotest: false, autosubmit: false, autosync: false, review: false } });
+    openWorkspace('one', ['/srv/app'], { automation: { autoimplement: true, autotest: false, autosubmit: false, autosync: false, review: false, repair: false, revise: false } });
     await settle();
     expect(says()).not.toContain('It starts by itself only');
   });
