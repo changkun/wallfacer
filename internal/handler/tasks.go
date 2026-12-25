@@ -45,7 +45,7 @@ func (h *Handler) SearchTasks(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, results)
 }
 
-// ListSummaries returns all immutable task summaries (one per completed task).
+// ListSummaries returns the immutable summaries of the completed tasks.
 // Unlike ListTasks, it reads summary.json files directly without loading the
 // full task.json, making it efficient for cost dashboards and analytics.
 // Tasks that completed before summary.json was introduced are omitted.
@@ -54,7 +54,7 @@ func (h *Handler) ListSummaries(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	summaries, err := s.ListSummaries()
+	summaries, err := s.ListSummaries(r.Context(), principalFromRequest(r))
 	if err != nil {
 		fail(w, r, failInternal, err)
 		return

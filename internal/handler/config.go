@@ -140,7 +140,8 @@ type activeGroupInfo struct {
 }
 
 // activeGroupInfos returns per-group task counts for all active workspace
-// groups (the viewed group plus any groups with running tasks).
+// groups (the viewed group plus any groups with running tasks). It counts the
+// tasks that the caller may see.
 func (h *Handler) activeGroupInfos(ctx context.Context) []activeGroupInfo {
 	var infos []activeGroupInfo
 	if h.workspace == nil {
@@ -149,14 +150,12 @@ func (h *Handler) activeGroupInfos(ctx context.Context) []activeGroupInfo {
 	for _, snap := range h.workspace.AllActiveSnapshots() {
 		info := activeGroupInfo{Key: snap.Key}
 		if snap.Store != nil {
-			if tasks, err := snap.Store.ListTasks(ctx, false); err == nil {
-				for _, t := range tasks {
-					switch t.Status {
-					case store.TaskStatusInProgress, store.TaskStatusCommitting:
-						info.InProgress++
-					case store.TaskStatusWaiting:
-						info.Waiting++
-					}
+			for _, t := range snap.Store.TasksForPrincipal(ctx, principalFrom(ctx), false) {
+				switch t.Status {
+				case store.TaskStatusInProgress, store.TaskStatusCommitting:
+					info.InProgress++
+				case store.TaskStatusWaiting:
+					info.Waiting++
 				}
 			}
 		}

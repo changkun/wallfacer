@@ -91,7 +91,7 @@ func canMountWorktree(status store.TaskStatus, worktreePaths map[string]string) 
 
 // generateBoardContextAndMounts is the fused board-context generator.
 // It produces both the board.json bytes and the sibling-mount map in a single
-// store.ListTasks call.
+// read of the store.
 //
 // Size-limiting design:
 //   - The self-task entry receives its full Prompt and Result.
@@ -102,10 +102,13 @@ func (r *Runner) generateBoardContextAndMounts(selfTaskID uuid.UUID, mountWorktr
 	if h.store == nil {
 		return nil, nil, nil
 	}
-	tasks, err := h.store.ListTasks(r.shutdownCtx, false)
-	if err != nil {
-		return nil, nil, err
+	// The board belongs to its task, so it shows what the owner of that may see.
+	// A task without an owner was made while nobody was signed in.
+	var owner *store.Principal
+	if self, ok := h.store.FindTask(r.shutdownCtx, nil, selfTaskID); ok && (self.CreatedBy != "" || self.OrgID != "") {
+		owner = &store.Principal{Sub: self.CreatedBy, OrgID: self.OrgID}
 	}
+	tasks := h.store.TasksForPrincipal(r.shutdownCtx, owner, false)
 
 	// Build the set of workspace repo paths the self task is operating on.
 	// Siblings are only visible if they share at least one workspace.
