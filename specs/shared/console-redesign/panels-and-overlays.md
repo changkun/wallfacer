@@ -145,9 +145,8 @@ is named with its size and the limit.
 change is told as well. In a git repository each save makes a commit, and the
 editor says that before the save.
 
-`folderChanges.ts` keeps one stream of changes for the tree and all open files,
-because a browser has only six connections to a server. It rests while the page
-is out of sight; when it begins again, everything is read again. A file is read
+`folderChanges.ts` keeps one stream of changes for the tree and all open files.
+It rests while the page is out of sight; when it begins again, everything is read again. A file is read
 when a folder that holds it has changed, and its version tells whether it is new.
 
 ## Tests

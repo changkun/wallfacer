@@ -28,10 +28,7 @@ const config = useConfigStore();
 // A failure is not shown: the stream below brings the same list every few seconds.
 const folders = useResource((signal) => api<Folder[] | null>('GET', '/api/git/status', undefined, signal), { forgetOn: [() => config.workspaceId] });
 const repositories = computed(() => (folders.data.value ?? []).filter((f) => f.is_git_repo && f.branch));
-useSse({
-  url: '/api/git/stream',
-  onMessage: (e) => { folders.data.value = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; },
-});
+useSse({ url: '/api/git/stream', listeners: { message: (data) => { folders.data.value = data as Folder[] | null; } } });
 
 interface Operation { label: string; path: string; done: string; failed: string }
 const OPERATIONS = {

@@ -5,7 +5,7 @@ import { onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue';
 import type { Task } from '../../api/types';
 import { createTurnParser, type ActivityRow, type OutputReader } from '../../harness/claudeOutput';
 import { createNormalizedParser } from '../../harness/normalizedOutput';
-import { startStreamingFetch, type StreamingFetchHandle } from '../../lib/useStreamingFetch';
+import { followText } from '../../lib/followText';
 import { reason } from '../../ui/action';
 
 export type View = 'steps' | 'raw';
@@ -46,13 +46,12 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
   const loading = ref(true);
   const error = ref('');
 
-  let stream: StreamingFetchHandle | null = null;
+  let unfollow = () => {};
   let follow: ReturnType<typeof setTimeout> | undefined;
   let again: ReturnType<typeof setTimeout> | undefined;
 
   function stop() {
-    stream?.abort();
-    stream = null;
+    unfollow();
     clearTimeout(follow);
     clearTimeout(again);
     follow = undefined;
@@ -91,9 +90,8 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
 
     loading.value = !(steps ? rows.value.length || answer.value : raw.value);
     let tail = '';
-    stream = startStreamingFetch({
-      url: `/api/tasks/${task().id}/logs${steps && !claude ? '?format=normalized' : ''}`,
-      onChunk: (chunk) => {
+    unfollow = followText(`/api/tasks/${task().id}/logs${steps && !claude ? '?format=normalized' : ''}`, {
+      onText: (chunk) => {
         broken ||= (tail + chunk).includes(CUT);
         tail = chunk.slice(-CUT.length);
         reader?.push(chunk);
@@ -103,7 +101,7 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
         }
         follow ??= setTimeout(show, FOLLOW_MS);
       },
-      onDone: () => {
+      onEnd: () => {
         over = true;
         clearTimeout(follow);
         reader?.finalize();
@@ -111,11 +109,12 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
         error.value = '';
         if (works(task())) again = setTimeout(start, AGAIN_MS);
       },
-      onError: (e) => {
+      onRefused: (why) => {
         clearTimeout(follow);
         loading.value = false;
-        error.value = reason(e);
+        error.value = reason(why);
       },
+      onLost: start,
     });
   }
 

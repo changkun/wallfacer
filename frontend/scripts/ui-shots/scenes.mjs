@@ -26,7 +26,11 @@ const answering = async (page) => {
     const answer = await route.fetch();
     await route.fulfill({ response: answer, json: { ...await answer.json(), busy_thread_id: CHAT.asked } });
   });
-  await page.route('**/api/agent/messages/stream?*', () => {});
+  // Nothing comes over the connection of the page for it.
+  await page.routeWebSocket('**/api/live*', (socket) => {
+    const server = socket.connectToServer();
+    socket.onMessage((message) => { if (!message.includes('/api/agent/messages/stream')) server.send(message); });
+  });
 };
 
 // The server says this in place of what the demo has.
@@ -68,7 +72,15 @@ const withComments = async (page) => {
   await page.route('**/api/config', async (route) => route.fulfill({ json: { ...await (await route.fetch()).json(), auth_enabled: false } }));
   await page.route('**/api/coordination/status', (route) => route.fulfill({ json: { available: true, opted_in: true, signed_in: true, connected: true, state: 'connected' } }));
   await page.route('**/api/spec-comments', (route) => route.fulfill({ json: { threads: [thread] } }));
-  await page.route('**/api/spec-comments/stream*', (route) => route.fulfill({ contentType: 'text/event-stream', body: '' }));
+  // The console asks for the comments once the server has begun to listen for them.
+  await page.routeWebSocket('**/api/live*', (socket) => {
+    const server = socket.connectToServer();
+    socket.onMessage((message) => {
+      const { open, path } = JSON.parse(message);
+      if (path === '/api/spec-comments/stream') socket.send(JSON.stringify({ stream: open, status: 200 }));
+      else server.send(message);
+    });
+  });
   await page.reload();
   await page.locator('mark').first().click();
 };

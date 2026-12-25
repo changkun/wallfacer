@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SpecCommentThread } from '../api/types';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
-import { FakeEventSource, Refusal, alerts, control, press, serve, settle, show, stores } from '../../tests/page';
+import { FakeStream, Refusal, alerts, control, press, serve, settle, show, stores } from '../../tests/page';
 import { aSpec, aThread, aTree } from '../../tests/specs';
 import PlanPage from './PlanPage.vue';
 
@@ -51,7 +51,7 @@ describe('who can comment', () => {
   it('no comment is asked for while nobody is signed in', async () => {
     await open({ auth: true });
     expect(asked()).toEqual(['GET /api/coordination/status']);
-    expect(FakeEventSource.all.some((s) => s.url.includes('spec-comments'))).toBe(false);
+    expect(FakeStream.all.some((s) => s.url.includes('spec-comments'))).toBe(false);
     expect(document.body.textContent).toContain('Sign in to comment on specs.');
     expect(() => control(/^Comments/)).toThrow();
   });
@@ -70,13 +70,13 @@ describe('who can comment', () => {
     expect(() => control('Turn on')).toThrow();
     // No stream is opened either, which would be tried again and again.
     expect(asked()).toEqual(['GET /api/coordination/status']);
-    expect(FakeEventSource.all.some((s) => s.url.includes('spec-comments'))).toBe(false);
+    expect(FakeStream.all.some((s) => s.url.includes('spec-comments'))).toBe(false);
   });
   it('a server that never shares comments shows none and opens no stream', async () => {
     status = { available: false, opted_in: false, signed_in: false, connected: false };
     await open({ auth: true, me: { principal_id: 'me', name: 'Ada' } });
     expect(document.body.textContent).not.toMatch(/comment/i);
-    expect(FakeEventSource.all.some((s) => s.url.includes('spec-comments'))).toBe(false);
+    expect(FakeStream.all.some((s) => s.url.includes('spec-comments'))).toBe(false);
   });
   it('comments that are off can be turned on, and say what that means', async () => {
     status.opted_in = false;
@@ -124,7 +124,7 @@ describe('a thread', () => {
     await press('Resolve');
     expect(server.sent(POST)).toEqual([{ op: 'resolve', spec: 'specs/a.md', thread_id: 't' }]);
     threads = [aThread({ line: 3, resolved: true, status: 'resolved' })];
-    FakeEventSource.of('/api/spec-comments/stream').send('spec-comment', {});
+    FakeStream.of('/api/spec-comments/stream').send('spec-comment', {});
     await settle();
     expect(card()).toBeNull();
     await press('Comments');

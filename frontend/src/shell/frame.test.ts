@@ -10,7 +10,7 @@ import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
-import { FakeEventSource, serve, settle, show, stores } from '../../tests/page';
+import { FakeSocket, FakeStream, serve, settle, show, stores } from '../../tests/page';
 import { useLiveTasks } from './useLiveTasks';
 import { usePageTitle } from './usePageTitle';
 import { useWorkspaceAddress } from './useWorkspaceAddress';
@@ -18,6 +18,7 @@ import { useWorkspaceAddress } from './useWorkspaceAddress';
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
+  serve({});
   useWorkspacesStore().workspaces = [
     { id: 'one', name: 'app', folders: ['/srv/app'] }, { id: 'two', name: 'site', folders: ['/srv/site'] },
   ] as Workspace[];
@@ -33,7 +34,7 @@ const task = { id: 'a', status: 'in_progress', title: 'A' } as Task;
 describe('the live tasks', () => {
   it('follow the stream', async () => {
     await use(useLiveTasks);
-    const stream = FakeEventSource.of('/api/tasks/stream');
+    const stream = FakeStream.of('/api/tasks/stream');
     stream.send('snapshot', [task]);
     stream.send('task-updated', { ...task, title: 'B' });
     expect(useTaskStore().tasks.map((t) => t.title)).toEqual(['B']);
@@ -45,7 +46,7 @@ describe('the live tasks', () => {
     const server = serve({ 'GET /api/config': { workspace_id: 'two', workspaces: ['/srv/site'] } });
     useConfigStore().server = { workspace_id: 'one', workspaces: ['/srv/app'] } as ServerConfig;
     await use(useLiveTasks);
-    const stream = FakeEventSource.of('/api/tasks/stream');
+    const stream = FakeStream.of('/api/tasks/stream');
     stream.send('snapshot', [task]);
     stream.send('workspace', { id: 'one' });
     expect(useTaskStore().tasks).toHaveLength(1);
@@ -60,44 +61,25 @@ describe('the live tasks', () => {
     useConfigStore().server = { workspace_id: 'one', workspaces: ['/srv/app'] } as ServerConfig;
     await use(useLiveTasks);
     const groups = [{ key: 'k2', in_progress: 1, waiting: 0 }];
-    FakeEventSource.of('/api/tasks/stream').send('active_groups', groups);
+    FakeStream.of('/api/tasks/stream').send('active_groups', groups);
     expect(useConfigStore().server?.active_groups).toEqual(groups);
   });
 
-  it('are out of date only once the stream has been away for a moment', async () => {
+  it('are out of date only once the server has been away for a moment', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     try {
       void show({ setup() { useLiveTasks(); return () => null; } }, { pinia });
       await vi.advanceTimersByTimeAsync(20);
       const connection = useConnection();
-      const stream = FakeEventSource.of('/api/tasks/stream');
-      stream.onopen?.();
-      stream.onerror?.();
+      FakeSocket.there = false;
+      FakeSocket.held()[0].close();
       await vi.advanceTimersByTimeAsync(400);
       expect(connection.offline).toBe(false);
       await vi.advanceTimersByTimeAsync(700);
       expect(connection.offline).toBe(true);
-      FakeEventSource.of('/api/tasks/stream').onopen?.();
-      await vi.advanceTimersByTimeAsync(1);
+      FakeSocket.there = true;
+      await vi.advanceTimersByTimeAsync(8000);
       expect(connection.offline).toBe(false);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('come back within seconds of the server, however long it was away', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-    try {
-      void show({ setup() { useLiveTasks(); return () => null; } }, { pinia });
-      await vi.advanceTimersByTimeAsync(20);
-      let waited = 0;
-      for (let tries = 1; tries <= 10; tries++) {
-        const from = Date.now();
-        FakeEventSource.of('/api/tasks/stream').onerror?.();
-        while (FakeEventSource.all.length === tries) await vi.advanceTimersByTimeAsync(100);
-        waited = Math.max(waited, Date.now() - from);
-      }
-      expect(waited).toBeLessThan(8000);
     } finally {
       vi.useRealTimers();
     }
@@ -106,8 +88,6 @@ describe('the live tasks', () => {
   it('come with the settings of the server that was started again', async () => {
     const server = serve({ 'GET /api/config': { workspace_id: 'one', workspaces: ['/srv/app'] } });
     await use(useLiveTasks);
-    FakeEventSource.of('/api/tasks/stream').onopen?.();
-    await settle();
     expect(server.calls).toEqual([]);
     useConnection().now('reconnecting');
     useConnection().now('ok');

@@ -8,6 +8,9 @@ import { useConnection } from '../src/lib/connection';
 
 type Answer = unknown | ((body: never, url: URL) => unknown);
 
+/** Whether serve() has an answer. */
+let served = (_call: string) => false;
+
 /** What the server answers when it refuses. */
 export class Refusal {
   constructor(public status: number, public message: string, public code = 'failed', public details: Record<string, unknown> = {}) {}
@@ -18,10 +21,13 @@ export class Refusal {
  * is recorded. An answer goes out as JSON, and a Response as it is.
  */
 export function serve(answers: Record<string, Answer>) {
+  served = (call) => call in answers;
   const calls: { call: string; body: unknown; query: Record<string, string>; headers: Record<string, string> }[] = [];
   vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
     const url = new URL(path, 'http://console');
     const call = `${init.method ?? 'GET'} ${url.pathname}`;
+    // The connection of the page asks this before it tries again.
+    if (call === 'GET /api/debug/health') return FakeSocket.there ? Response.json({}) : gone();
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
     calls.push({ call, body, query: Object.fromEntries(url.searchParams), headers: { ...init.headers as Record<string, string> } });
     if (!(call in answers)) return Response.json({ error: { code: 'unknown', message: `no answer for ${call}` } }, { status: 404 });
@@ -50,24 +56,77 @@ export async function connection(is: 'away' | 'back') {
   await settle();
 }
 
-/** The live streams the page has opened, to send events on them. */
-export class FakeEventSource {
-  static all: FakeEventSource[] = [];
-  static of = (path: string) => FakeEventSource.all.filter((s) => s.url.startsWith(path)).at(-1)!;
-  static readonly CLOSED = 2;
-  readyState = 1;
-  onopen?: () => void;
-  onerror?: () => void;
-  onmessage?: (e: MessageEvent) => void;
-  private listeners = new Map<string, (e: MessageEvent) => void>();
-  constructor(public url: string) { FakeEventSource.all.push(this); }
-  addEventListener(name: string, fn: (e: MessageEvent) => void) { this.listeners.set(name, fn); }
-  removeEventListener(name: string) { this.listeners.delete(name); }
-  close() { this.readyState = FakeEventSource.CLOSED; }
+/**
+ * What the page follows over its one connection, to send on it. A stream that
+ * serve() has an answer for gets that answer; any other stays open.
+ */
+export class FakeStream {
+  static all: FakeStream[] = [];
+  static of = (path: string) => FakeStream.all.filter((s) => s.url.startsWith(path)).at(-1)!;
+  /** Those that are followed now. */
+  static held = () => FakeStream.all.filter((s) => s.open);
+  open = true;
+  constructor(public url: string, private socket: FakeSocket, public number: number) { FakeStream.all.push(this); }
   send(name: string, data: unknown) {
-    const event = new MessageEvent(name, { data: JSON.stringify(data) });
-    if (name === 'message') this.onmessage?.(event);
-    else this.listeners.get(name)?.(event);
+    this.print(`${name === 'message' ? '' : `event: ${name}\n`}data: ${JSON.stringify(data)}\n\n`);
+  }
+  print(text: string | Uint8Array) {
+    const bytes = typeof text === 'string' ? new TextEncoder().encode(text) : text;
+    const piece = new Uint8Array(4 + bytes.length);
+    new DataView(piece.buffer).setUint32(0, this.number);
+    piece.set(bytes, 4);
+    this.socket.says(piece.buffer);
+  }
+  begin(status = 200) { this.socket.says(JSON.stringify({ stream: this.number, status })); }
+  end() {
+    this.open = false;
+    this.socket.says(JSON.stringify({ stream: this.number, ended: true }));
+  }
+}
+
+/** The server at the other end of the connection. */
+export class FakeSocket {
+  static all: FakeSocket[] = [];
+  /** Whether a server is there. */
+  static there = true;
+  static held = () => FakeSocket.all.filter((s) => s.up);
+  up = true;
+  onopen?: () => void;
+  onmessage?: (e: { data: unknown }) => void;
+  onclose?: () => void;
+  constructor(public url: string) {
+    FakeSocket.all.push(this);
+    queueMicrotask(() => { if (FakeSocket.there) this.onopen?.(); else this.close(); });
+  }
+  send(message: string) {
+    const { open, path, close } = JSON.parse(message) as { open?: number; path: string; close?: number };
+    if (close) for (const s of FakeStream.all) if (s.number === close) s.open = false;
+    if (open) void this.answer(new FakeStream(path, this, open));
+  }
+  says(data: unknown) { if (this.up) this.onmessage?.({ data }); }
+  close() {
+    if (!this.up) return;
+    this.up = false;
+    for (const s of FakeStream.all) if (s.open) s.open = false;
+    queueMicrotask(() => this.onclose?.());
+  }
+  private async answer(stream: FakeStream) {
+    if (!served(`GET ${new URL(stream.url, 'http://console').pathname}`)) {
+      stream.begin();
+      return;
+    }
+    const answer = await fetch(stream.url);
+    stream.begin(answer.status);
+    try {
+      for (const reader = answer.body?.getReader(); reader;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        stream.print(value);
+      }
+      stream.end();
+    } catch {
+      this.close();
+    }
   }
 }
 
@@ -77,8 +136,10 @@ let apps: App[] = [];
 export function stores() {
   const pinia = createPinia();
   setActivePinia(pinia);
-  FakeEventSource.all = [];
-  vi.stubGlobal('EventSource', FakeEventSource);
+  FakeStream.all = [];
+  FakeSocket.all = [];
+  FakeSocket.there = true;
+  vi.stubGlobal('WebSocket', FakeSocket);
   return pinia;
 }
 

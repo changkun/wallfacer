@@ -4,12 +4,10 @@
 import { onBeforeUnmount, onMounted, watch } from 'vue';
 import type { ServerConfig, Task } from '../api/types';
 import { onReturn, useConnection } from '../lib/connection';
+import { connState } from '../lib/live';
 import { useSse } from '../lib/useSse';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
-
-/** The server is most often on this computer, and somebody has just started it again. */
-const LONGEST_WAIT_MS = 5000;
 
 export function useLiveTasks() {
   const config = useConfigStore();
@@ -19,9 +17,9 @@ export function useLiveTasks() {
     if (config.folders.length) void tasks.refresh();
   }
 
-  const { connState } = useSse({
+  useSse({
     url: '/api/tasks/stream',
-    maxDelay: LONGEST_WAIT_MS,
+    always: true,
     listeners: {
       // Another tab or program has opened another workspace; its tasks follow.
       workspace: (data) => {
@@ -34,7 +32,6 @@ export function useLiveTasks() {
       'task-deleted': (data) => tasks.remove((data as { id: string }).id),
       active_groups: (data) => config.setGroups(data as ServerConfig['active_groups']),
     },
-    onStaleRestart: refetch,
   });
 
   watch(connState, useConnection().now, { immediate: true });

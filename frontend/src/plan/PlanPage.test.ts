@@ -4,7 +4,7 @@ import { useChatWindowStore } from '../chat/chatWindow';
 import { useConfigStore } from '../stores/config';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
-import { FakeEventSource, Refusal, alerts, connection, control, fill, gone, key, press, serve, settle, show, stores } from '../../tests/page';
+import { FakeStream, Refusal, alerts, connection, control, fill, gone, key, press, serve, settle, show, stores } from '../../tests/page';
 import { aSpec, aTree } from '../../tests/specs';
 import { aTask } from '../../tests/task';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
@@ -167,7 +167,7 @@ describe('the text', () => {
     await open({ [WS]: [aSpec('specs/a.md')] }, '/plan?spec=specs/a.md');
     expect(mermaid.enhanceMermaid).toHaveBeenCalledTimes(1);
     files[`${WS}/specs/a.md`] = `${HEADER}Now new.\n`;
-    FakeEventSource.of('/api/explorer/file/stream').send('changed', {});
+    FakeStream.of('/api/explorer/file/stream').send('changed', {});
     await settle();
     expect(text()).toContain('Now new.');
     expect(mermaid.enhanceMermaid).toHaveBeenCalledTimes(2);
@@ -463,7 +463,7 @@ describe('the list', () => {
 
   it('follows the tree that the server streams', async () => {
     await open(several);
-    FakeEventSource.of('/api/specs/stream').send('snapshot', aTree({ [WS]: [aSpec('specs/z.md', { title: 'Zeta' })] }));
+    FakeStream.of('/api/specs/stream').send('snapshot', aTree({ [WS]: [aSpec('specs/z.md', { title: 'Zeta' })] }));
     await settle();
     expect(names()).toEqual(['Zeta']);
   });

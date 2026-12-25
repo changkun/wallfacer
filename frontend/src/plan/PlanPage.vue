@@ -30,11 +30,7 @@ const specs = useSpecStore();
 usePlanAddress();
 const { width, folded, fold, resize, drag } = usePaneWidth();
 
-useSse({
-  url: '/api/specs/stream',
-  listeners: { snapshot: (data) => specs.applyTree(data as SpecTree) },
-  onStaleRestart: () => { void specs.fetchTree(); },
-});
+useSse({ url: '/api/specs/stream', listeners: { snapshot: (data) => specs.applyTree(data as SpecTree) } });
 onMounted(() => {
   watchThemeReinit();
   if (!config.server) void config.load();

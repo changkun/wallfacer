@@ -68,10 +68,6 @@ export function useSending({ talks, chats, ask, create, isShown, tick, refused }
         answer.turn = turn;
       },
       onEnd: () => void end(id),
-      stillRunning: async () => {
-        const now = await ask();
-        return now === undefined ? undefined : now === id;
-      },
     });
   }
 

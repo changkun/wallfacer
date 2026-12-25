@@ -1,7 +1,7 @@
 import { EditorView } from '@codemirror/view';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { defineComponent, h } from 'vue';
-import { FakeEventSource, Refusal, alerts, control, key, press, serve, settle, show, stores } from '../../tests/page';
+import { FakeStream, Refusal, alerts, control, key, press, serve, settle, show, stores } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
@@ -67,7 +67,7 @@ const shownText = () => editor().state.sliceDoc();
 const write = async (text: string) => { const v = editor(); v.dispatch({ changes: { from: v.state.doc.length, insert: text } }); await settle(); };
 const said = () => document.querySelector('header [role="status"]')!.textContent;
 const tabNames = () => [...document.querySelectorAll('[role="tab"]')].map((t) => t.textContent!.replace(/\s+/g, ' ').trim());
-const changedOnDisk = async (folder = '/w/app') => { FakeEventSource.of('/api/explorer/stream').send('refresh', { paths: [folder] }); await settle(); };
+const changedOnDisk = async (folder = '/w/app') => { FakeStream.of('/api/explorer/stream').send('refresh', { paths: [folder] }); await settle(); };
 
 describe('the files', () => {
   it('shows every folder of the workspace, without the data of git', async () => {
@@ -389,7 +389,7 @@ describe('the connection for changes', () => {
     await show(Page, { pinia });
     await open('src');
     await open('b.txt');
-    const live = () => FakeEventSource.all.filter((s) => s.readyState !== FakeEventSource.CLOSED);
+    const live = FakeStream.held;
     expect(live()).toHaveLength(1);
     expect(new URL(live()[0].url, 'http://x').searchParams.get('paths')!.split(',').sort()).toEqual(['/w/app', '/w/app/src']);
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
@@ -398,6 +398,7 @@ describe('the connection for changes', () => {
     disk['/w/app/src/b.txt'] = 'later';
     Reflect.deleteProperty(document, 'visibilityState');
     document.dispatchEvent(new Event('visibilitychange'));
+    await settle();
     live()[0].send('connected', {});
     await settle();
     expect(shownText()).toBe('later');

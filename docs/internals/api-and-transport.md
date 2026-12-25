@@ -109,7 +109,7 @@ A cookie on the path `/artifact/` would not do. A browser takes what a page with
 
 ## Following Changes
 
-A client that shows something live opens a stream. Most are server-sent events: one long answer in which each event has a name and JSON data.
+A client that shows something live opens a stream. Most are server-sent events: one long answer in which each event has a name and JSON data. The console reads them all [over one connection](#many-streams-over-one-connection).
 
 | Stream | Events | How the server notices a change |
 |---|---|---|
@@ -123,6 +123,25 @@ A client that shows something live opens a stream. Most are server-sent events: 
 Each stream sends an event `heartbeat` every 15 seconds. The streams that look at fixed intervals send something only when it differs from what they sent last.
 
 Two more routes stream plain text, because they pass on what an agent prints. `/api/tasks/{id}/logs` sends the stored turns of a task and then, while one is running, what its agent writes. `phase=impl` and `phase=test` choose the turns before and after the start of the test, and `format=normalized` turns the lines of every harness into the same events. `/api/agent/messages/stream` sends the answer that is being written in a chat, or 204 when there is none. Both send an empty line while nothing arrives, never inside a line. Both start from the beginning when they are opened again.
+
+### Many Streams over One Connection
+
+Over HTTP/1.1 a browser opens at most six connections to a server, for all of its tabs together, and a stream holds one for as long as it is open. With a few tabs none is left, and every further request waits without an end. A WebSocket is not counted among the six.
+
+So the console reads all streams over one WebSocket for each page, `GET /api/live` (`internal/handler/live.go`). Nothing else changes: the routes above stay, and other clients open them one by one.
+
+| Message | Direction | Form |
+|---|---|---|
+| begin a stream | to the server | `{"open": 3, "path": "/api/tasks/stream"}`; the page chooses the number |
+| end a stream | to the server | `{"close": 3}` |
+| the status of the answer | from the server | `{"stream": 3, "status": 200}` |
+| a piece of the answer | from the server | binary: the number in four bytes, the highest first, then the bytes of the answer |
+| the answer is complete | from the server | `{"stream": 3, "ended": true}` |
+| nothing has happened | from the server | `{}`, every 15 seconds |
+
+The server hands each path to its own routes, as a `GET` from whoever opened the connection, so each route goes on to check who may read it. The connection is refused for a page of another site, like that of the [terminal](#the-terminal), and closed when a page asks for an address outside `/api/`, a number that is taken, or more than 64 streams.
+
+A page that takes nothing for 20 seconds loses its connection. One slow stream holds up the others of the same page, but never those of another one.
 
 ### The Stream of Tasks
 
@@ -142,14 +161,14 @@ The stream subscribes before it reads the tasks, so no change falls in between. 
 
 ### In the Console
 
-`useSse` in `frontend/src/lib/useSse.ts` opens a stream for a component:
+A page of the console has [one connection](#many-streams-over-one-connection) for all that it follows, `frontend/src/lib/live.ts`:
 
-- One browser tab holds each stream and passes the events to the others, because a browser opens only about six connections to a server (`tabLeader.ts`).
-- When the connection breaks, it tries again after one second, then after longer and longer pauses of up to 30 seconds.
-- When nothing arrives for 35 seconds, not even a heartbeat, it takes the connection for dead and opens it again.
-- It always connects without the id of the last event, so the stream of tasks begins with a snapshot, which replaces what is on screen.
-
-The files on screen use a stream of their own, `files/folderChanges.ts`, because the folders in its address change with what is open. Plain text is read by `useStreamingFetch.ts`.
+- `openEvents` and `useSse` in `lib/useSse.ts` listen to a stream of events. `useSse` does it for a component, and only while the page is in sight, because for most streams the server looks at files every few seconds. The stream of tasks stays open out of sight.
+- `lib/followText.ts` reads plain text.
+- When the connection breaks, the page asks after about one second, then after longer pauses of up to 5 seconds, whether the server answers `GET /api/debug/health`, and connects once it does. A browser holds a WebSocket back for up to a minute after several others have failed, but not a plain request. Every stream begins again with it, without the id of the last event: the stream of tasks begins with a snapshot, which replaces what is on screen, and the texts begin from the start.
+- When nothing arrives for 35 seconds, the page takes the connection for dead and opens another one.
+- When the server ends a single stream, the page asks for it again after one second, then after longer pauses of up to 30 seconds.
+- `lib/connection.ts` holds whether the server is there, for the bar over the page and for what has to be loaded again when it is back.
 
 ## The Terminal
 

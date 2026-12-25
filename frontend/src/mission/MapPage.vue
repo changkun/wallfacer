@@ -35,11 +35,7 @@ const router = useRouter();
 const specLink = useSpecLink();
 
 const archived = ref(false);
-useSse({
-  url: '/api/specs/stream',
-  listeners: { snapshot: (data) => specs.applyTree(data as SpecTree) },
-  onStaleRestart: () => { void specs.fetchTree(); },
-});
+useSse({ url: '/api/specs/stream', listeners: { snapshot: (data) => specs.applyTree(data as SpecTree) } });
 void specs.fetchTree();
 // The server works the graph out from the specs and the tasks. What the streams
 // tell of them is a reason to ask again.

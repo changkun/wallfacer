@@ -106,6 +106,10 @@ you update.
   When its chats could not be read, those of the workspace before it stayed on
   screen and could be written in. The console now says that they could not be opened.
 
+- The console works in any number of browser tabs. With a few of them open the
+  browser had no connection to the server left: every page stopped to answer, and
+  one more tab did not open.
+
 - A tab that stayed open while the server was stopped no longer slows down or
   crashes the browser. It opened more and more connections and never closed them.
 

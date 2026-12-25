@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
-import { alerts, control, FakeEventSource, fill, key, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, control, FakeStream, fill, key, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { Graph, GraphNode, Task } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
@@ -149,7 +149,7 @@ test('undispatching says that a task which still runs is cancelled', async () =>
 test('a spec that changes elsewhere changes in the graph', async () => {
   const { server } = await open();
   const before = server.sent('GET /api/graph').length;
-  FakeEventSource.of('/api/specs/stream').send('snapshot', treeOf(treeNode('Login'), treeNode('Logout', { spec: { title: 'Logout', status: 'complete' } })));
+  FakeStream.of('/api/specs/stream').send('snapshot', treeOf(treeNode('Login'), treeNode('Logout', { spec: { title: 'Logout', status: 'complete' } })));
   await settle();
   expect(server.sent('GET /api/graph')).toHaveLength(before + 1);
 });

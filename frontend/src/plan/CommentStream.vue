@@ -6,9 +6,9 @@ import { useCommentStore } from './comments';
 
 const comments = useCommentStore();
 const load = () => { comments.load().catch(() => {}); };
-load();
-// The answer says where in the text each comment belongs now, the event does not.
-useSse({ url: '/api/spec-comments/stream', listeners: { 'spec-comment': load }, onStaleRestart: load });
+// The answer says where in the text each comment belongs now, the event does
+// not. What changed before the server began to listen is not reported.
+useSse({ url: '/api/spec-comments/stream', listeners: { 'spec-comment': load }, onOpen: load });
 </script>
 
 <template><slot /></template>

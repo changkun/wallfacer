@@ -6,7 +6,7 @@ import { useConfigStore } from '../stores/config';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
-import { FakeEventSource, Refusal, alerts, connection, control, fill, gone, press, serve, settle, show, stores } from '../../tests/page';
+import { FakeStream, Refusal, alerts, connection, control, fill, gone, press, serve, settle, show, stores } from '../../tests/page';
 import BranchMenu from './BranchMenu.vue';
 import WorkspaceBranches from './WorkspaceBranches.vue';
 import WorkspaceDialog from './WorkspaceDialog.vue';
@@ -142,7 +142,7 @@ describe('the branches', () => {
   it('follows the stream', async () => {
     serve({ 'GET /api/git/status': [folder] });
     const { host } = await show(WorkspaceBranches, { pinia });
-    FakeEventSource.of('/api/git/stream').send('message', [{ ...folder, branch: 'next' }]);
+    FakeStream.of('/api/git/stream').send('message', [{ ...folder, branch: 'next' }]);
     await settle();
     expect(host.textContent).toContain('next');
   });

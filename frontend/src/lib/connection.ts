@@ -1,8 +1,8 @@
-// Whether the server answers. The stream of the tasks, which every page of the
-// console holds open, tells it (shell/useLiveTasks.ts); all others ask here.
+// Whether the server answers. The connection that every page of the console holds
+// open tells it (shell/useLiveTasks.ts); all others ask here.
 import { defineStore } from 'pinia';
 import { onScopeDispose, ref, watch } from 'vue';
-import type { ConnState } from './useSse';
+import type { ConnState } from './live';
 
 /** A short gap, as after a change of tabs, is no reason for an alarm. */
 const GRACE_MS = 1000;

@@ -58,7 +58,7 @@ export function authHeaders(): Record<string, string> {
 }
 
 // withAuthToken appends the server API key as a ?token= query parameter, used
-// by EventSource/WebSocket endpoints that cannot set an Authorization header.
+// where the browser cannot set an Authorization header: a WebSocket, a picture.
 // It is a no-op when no key is configured.
 export function withAuthToken(url: string): string {
   const key = getServerApiKey();
@@ -81,10 +81,14 @@ export async function request(method: string, path: string, init: Omit<RequestIn
     throw noAnswer();
   }
   if (res.ok) return res;
-  const data = parsed(await textOf(res, init.signal));
-  // Prefer a server-provided message over the status text.
+  throw refusal(res.status, await textOf(res, init.signal));
+}
+
+/** What the server says when it refuses: its own sentence, if it has one. */
+export function refusal(status: number, answer: string): ApiError {
+  const data = parsed(answer);
   const { message, code } = errorFields(data);
-  throw new ApiError(res.status, data, message || `The server answered with an error (${res.status}).`, code);
+  return new ApiError(status, data, message || `The server answered with an error (${status}).`, code);
 }
 
 export async function api<T = unknown>(

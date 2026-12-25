@@ -1,29 +1,27 @@
 // Follows an answer while the agent writes it. The server sends the output of
 // the turn from its beginning each time, so that a page that comes later, or
 // has lost the connection, sees all of it.
-import { startStreamingFetch, type StreamingFetchHandle } from '../lib/useStreamingFetch';
+import { followText } from '../lib/followText';
 import { createTurnReader, type Turn } from './turn';
 
 interface Followed {
   /** What there is of the answer; at most every SHOW_MS. */
   onTurn: (turn: Turn) => void;
+  /** The agent is no longer at work. */
   onEnd: () => void;
-  /** Asks the server after the connection was lost: undefined when it does not answer. */
-  stillRunning: () => Promise<boolean | undefined>;
 }
 
 const SHOW_MS = 120;
 const AGAIN_MS = 1500;
 
 /** Returns a function that stops following; the agent goes on. */
-export function followTurn(chat: string, { onTurn, onEnd, stillRunning }: Followed): () => void {
-  let stream: StreamingFetchHandle | null = null;
+export function followTurn(chat: string, { onTurn, onEnd }: Followed): () => void {
+  let unfollow = () => {};
   let showing: ReturnType<typeof setTimeout> | undefined;
   let again: ReturnType<typeof setTimeout> | undefined;
-  let stopped = false;
   let seen = 0; // how much of the output is on the page
 
-  function connect() {
+  function begin() {
     const reader = createTurnReader();
     let length = 0;
     const show = () => {
@@ -33,39 +31,34 @@ export function followTurn(chat: string, { onTurn, onEnd, stillRunning }: Follow
       seen = length;
       onTurn(reader.read());
     };
-    stream = startStreamingFetch({
-      url: `/api/agent/messages/stream?thread=${encodeURIComponent(chat)}`,
-      onChunk: (chunk) => {
-        reader.push(chunk);
-        length += chunk.length;
+    const hold = () => {
+      clearTimeout(showing);
+      showing = undefined;
+    };
+    unfollow = followText(`/api/agent/messages/stream?thread=${encodeURIComponent(chat)}`, {
+      onText: (text) => {
+        reader.push(text);
+        length += text.length;
         showing ??= setTimeout(show, SHOW_MS);
       },
-      onDone: (any) => {
-        clearTimeout(showing);
+      // There is nothing when the agent had ended before it was asked.
+      onEnd: (any) => {
+        hold();
         reader.end();
         if (any) show();
-        if (!stopped) onEnd();
+        onEnd();
       },
-      onError: () => {
-        clearTimeout(showing);
-        showing = undefined;
-        again = setTimeout(() => void ask(), AGAIN_MS);
+      onLost: () => {
+        hold();
+        begin();
       },
+      onRefused: () => { again = setTimeout(begin, AGAIN_MS); },
     });
   }
 
-  async function ask() {
-    const running = await stillRunning();
-    if (stopped) return;
-    if (running) connect();
-    else if (running === false) onEnd();
-    else again = setTimeout(() => void ask(), AGAIN_MS);
-  }
-
-  connect();
+  begin();
   return () => {
-    stopped = true;
-    stream?.abort();
+    unfollow();
     clearTimeout(showing);
     clearTimeout(again);
   };

@@ -17,6 +17,6 @@ export function useSpecFile(folder: string, path: string) {
   // The stream says "connected" each time it has begun to watch, and what
   // changed before that was missed.
   const reload = () => { void file.reload(); };
-  useSse({ url: `/api/explorer/file/stream?${query}`, listeners: { connected: reload, changed: reload }, onStaleRestart: reload });
+  useSse({ url: `/api/explorer/file/stream?${query}`, listeners: { connected: reload, changed: reload } });
   return file;
 }

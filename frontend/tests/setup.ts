@@ -48,9 +48,8 @@ for (const target of [globalThis, globalThis.window].filter(Boolean)) {
   });
 }
 
-// Node's BroadcastChannel reaches the other test files of a run, and tabs that
-// share a stream elect one of them to hold it. Without it each page is alone;
-// tabLeader.test.ts brings a channel of its own.
+// Node's BroadcastChannel reaches the other test files of a run, and the tabs
+// with the whiteboard speak over one. Without it each page is alone.
 Reflect.deleteProperty(globalThis, 'BroadcastChannel');
 
 // happy-dom loads no page into a frame, reports each as an error on the console

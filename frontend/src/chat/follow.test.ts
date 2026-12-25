@@ -1,13 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { said } from '../../tests/chat';
-import { serve } from '../../tests/page';
+import { serve, stores } from '../../tests/page';
 import { followTurn } from './follow';
+import type { Turn } from './turn';
 
 const line = (text: string) => `${JSON.stringify(said(text))}\n`;
-const wait = (ms: number) => new Promise((r) => { setTimeout(r, ms); });
 
-/** A connection that gives some output and then breaks, or ends. */
-function connection(text: string, how: 'break' | 'end') {
+/** An answer that gives some output and then breaks off with the connection, or ends. */
+function output(text: string, how: 'break' | 'end') {
   return new Response(new ReadableStream<Uint8Array>({
     start(c) {
       c.enqueue(new TextEncoder().encode(text));
@@ -15,40 +15,44 @@ function connection(text: string, how: 'break' | 'end') {
     },
   }));
 }
+const none = () => new Response(null, { status: 204 });
+const shown = (turn: Turn) => [...turn.steps.map((s) => s.summary), turn.answer].join('|');
 
+beforeEach(() => { vi.useFakeTimers(); stores(); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe('following an answer', () => {
-  it('connects again after the connection was lost, and never shows less than before', async () => {
-    const answers = [connection(line('One two'), 'break'), connection(line('One two') + line('Three'), 'end')];
+  it('goes on after the connection was lost, and never shows less than before', async () => {
+    const answers = [output(line('One two'), 'break'), output(line('One two') + line('Three'), 'end')];
     serve({ 'GET /api/agent/messages/stream': () => answers.shift() });
-    const shown: string[] = [];
+    const turns: string[] = [];
     const ended = vi.fn();
-    followTurn('a', { onTurn: (t) => shown.push([...t.steps.map((s) => s.summary), t.answer].join('|')), onEnd: ended, stillRunning: async () => true });
-    await wait(2200);
-    expect(shown[0]).toBe('One two');
-    expect(shown.at(-1)).toContain('Three');
-    expect(shown.every((s) => s.length >= shown[0].length)).toBe(true);
+    followTurn('a', { onTurn: (turn) => turns.push(shown(turn)), onEnd: ended });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(turns[0]).toBe('One two');
+    expect(turns.at(-1)).toContain('Three');
+    expect(turns.every((t) => t.length >= turns[0].length)).toBe(true);
     expect(ended).toHaveBeenCalledOnce();
   });
 
   it('ends when the agent is no longer at work after the connection was lost', async () => {
-    const { calls } = serve({ 'GET /api/agent/messages/stream': () => connection('', 'break') });
+    const answers = [output('', 'break'), none()];
+    const { calls } = serve({ 'GET /api/agent/messages/stream': () => answers.shift() });
     const ended = vi.fn();
-    followTurn('a', { onTurn: () => {}, onEnd: ended, stillRunning: async () => false });
-    await wait(1900);
+    followTurn('a', { onTurn: () => {}, onEnd: ended });
+    await vi.advanceTimersByTimeAsync(5000);
     expect(ended).toHaveBeenCalledOnce();
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(2);
   });
 
   it('asks no more once nobody follows', async () => {
-    const { calls } = serve({ 'GET /api/agent/messages/stream': () => connection('', 'break') });
-    const asked = vi.fn(async () => true);
-    const stop = followTurn('a', { onTurn: () => {}, onEnd: () => {}, stillRunning: asked });
-    await wait(250);
+    const { calls } = serve({ 'GET /api/agent/messages/stream': () => output('', 'break') });
+    const ended = vi.fn();
+    const stop = followTurn('a', { onTurn: () => {}, onEnd: ended });
+    await vi.advanceTimersByTimeAsync(150);
     stop();
-    await wait(1600);
-    expect(asked).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(ended).not.toHaveBeenCalled();
     expect(calls).toHaveLength(1);
   });
 });
