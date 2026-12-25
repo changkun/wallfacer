@@ -4,6 +4,7 @@
 package signin_test
 
 import (
+	"net/http"
 	"net/url"
 	"strings"
 	"testing"
@@ -106,5 +107,24 @@ func TestServices_Known(t *testing.T) {
 		if want := "WALLFACER_SIGNIN_" + id + "_CLIENT_SECRET"; err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("err = %v, want one that names %s", err, want)
 		}
+	}
+}
+
+func TestGitHub_WhenItDoesNotSayWho(t *testing.T) {
+	for name, answer := range map[string]http.HandlerFunc{
+		"it is out of order":   says(http.StatusServiceUnavailable, `{"id": 7, "login": "bob"}`),
+		"the token is refused": says(http.StatusUnauthorized, `{"message": "Bad credentials"}`),
+		"it answers a page":    says(http.StatusOK, `<html>`),
+		"it breaks off":        func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := signintest.NewGitHub(t)
+			g.Next(signintest.GitHubUser{ID: 7, Login: "bob"})
+			instead(g.Server, "/api/v3/user", answer)
+			p, a := gitHub(g), signin.NewAttempt()
+			if id, err := p.Finish(t.Context(), a, visit(t, p, a)); err == nil {
+				t.Errorf("signed in as %+v", id)
+			}
+		})
 	}
 }

@@ -5,7 +5,9 @@ package signin_test
 
 import (
 	"errors"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -229,5 +231,81 @@ func TestServices_NameTheMistake(t *testing.T) {
 func TestCallbackAddress(t *testing.T) {
 	if got := signin.CallbackAddress(base+"/", "company"); got != callback {
 		t.Errorf("got %s", got)
+	}
+}
+
+// instead has a service answer one path in another way than it does.
+func instead(service *httptest.Server, path string, answer http.HandlerFunc) {
+	asIs := service.Config.Handler
+	service.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == path {
+			answer(w, r)
+			return
+		}
+		asIs.ServeHTTP(w, r)
+	})
+}
+
+func says(status int, body string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, body)
+	}
+}
+
+// The name of a person can stand outside the ID token. What is said there is no
+// proof of anything, so a wrong answer changes nothing and stops nobody.
+func TestOpenID_WhatElseIsKnownDoesNotMatter(t *testing.T) {
+	for name, answer := range map[string]http.HandlerFunc{
+		"nothing":               says(http.StatusInternalServerError, "{}"),
+		"about somebody else":   says(http.StatusOK, `{"sub": "18", "name": "Eve", "email": "eve@example.com"}`),
+		"in a form of its own":  says(http.StatusOK, `{"sub": "17", "name": ["Ada"]}`),
+		"in no form whatsoever": says(http.StatusOK, `Ada`),
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := signintest.New(t)
+			s.Next(ada)
+			s.Forge(func(claims map[string]any) { claims["preferred_username"] = "ada" })
+			instead(s.Server, "/userinfo", answer)
+			p, a := provider(s), signin.NewAttempt()
+			got, err := p.Finish(t.Context(), a, visit(t, p, a))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := (signin.Identity{Issuer: s.URL, Subject: "17", Name: "ada"}); got != want {
+				t.Errorf("got  %+v\nwant %+v", got, want)
+			}
+		})
+	}
+}
+
+// An OAuth service without an ID token says what a token may do, and not who
+// signed in.
+func TestOpenID_WithoutAnIDToken(t *testing.T) {
+	s := signintest.New(t)
+	instead(s.Server, "/token", says(http.StatusOK, `{"access_token": "opaque", "token_type": "Bearer"}`))
+	p, a := provider(s), signin.NewAttempt()
+	if id, err := p.Finish(t.Context(), a, visit(t, p, a)); err == nil {
+		t.Errorf("signed in as %+v", id)
+	}
+}
+
+// A client without a secret says who it is in the body: a header for a secret
+// that does not exist is refused by some services.
+func TestOpenID_AClientWithoutASecret(t *testing.T) {
+	s := signintest.New(t)
+	var asked *http.Request
+	instead(s.Server, "/token", func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		asked = r
+		w.WriteHeader(http.StatusBadRequest)
+	})
+	p, a := signin.NewOpenID(s.URL, signin.Client{ID: s.ClientID, Callback: callback}), signin.NewAttempt()
+	if _, err := p.Finish(t.Context(), a, visit(t, p, a)); err == nil {
+		t.Fatal("a refused code signed somebody in")
+	}
+	if asked.PostForm.Get("client_id") != s.ClientID || asked.PostForm.Has("client_secret") || asked.Header.Get("Authorization") != "" {
+		t.Errorf("the client went by %v and %q", asked.PostForm, asked.Header.Get("Authorization"))
 	}
 }
