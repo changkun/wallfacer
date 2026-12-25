@@ -34,6 +34,7 @@ func (f *fakeMeAuth) BuildMe(http.ResponseWriter, *http.Request) (*oidc.Me, erro
 // AccountMenu can render the org switcher. Empty orgs was the "no orgs showing"
 // bug after the stale-token fetch was replaced with BuildMe.
 func TestAuthMe_BuildMe_IncludesOrgs(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	h.SetAuth(&fakeMeAuth{me: &oidc.Me{
 		Sub:     "u-1",
@@ -117,6 +118,7 @@ func (f *fakeAuth) AuthURL() string {
 // TestAuthMe_NilClient_Returns204 confirms local mode silently reports no
 // session rather than surfacing a 5xx that the UI would have to special-case.
 func TestAuthMe_NilClient_Returns204(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/me", nil)
 	w := httptest.NewRecorder()
@@ -129,6 +131,7 @@ func TestAuthMe_NilClient_Returns204(t *testing.T) {
 // TestAuthMe_NoSession_Returns204 covers cloud mode with no cookie: the
 // auth provider exists but the user hasn't signed in.
 func TestAuthMe_NoSession_Returns204(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	h.SetAuth(&fakeAuth{user: nil})
 
@@ -143,6 +146,7 @@ func TestAuthMe_NoSession_Returns204(t *testing.T) {
 // TestAuthMe_WithSession_Returns200 verifies the JSON shape the frontend
 // consumes. Required keys: sub, email, name, picture.
 func TestAuthMe_WithSession_Returns200(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	h.SetAuth(&fakeAuth{user: &oidc.User{
 		Sub:     "u-123",
@@ -174,6 +178,7 @@ func TestAuthMe_WithSession_Returns200(t *testing.T) {
 // TestLogin_NilClient_Returns503 ensures a misconfigured deployment surfaces
 // a clear 503 rather than an opaque panic or empty response.
 func TestLogin_NilClient_Returns503(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodGet, "/login", nil)
 	w := httptest.NewRecorder()
@@ -190,6 +195,7 @@ func TestLogin_NilClient_Returns503(t *testing.T) {
 // HandleLogin is invoked (indirectly confirms the nil-guard short-circuits
 // only when intended).
 func TestLogin_WithClient_Delegates(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	f := &fakeAuth{}
 	h.SetAuth(f)
@@ -207,6 +213,7 @@ func TestLogin_WithClient_Delegates(t *testing.T) {
 // the provider, and answers one code, the fixed user sentence, and the
 // developer detail in its own field.
 func TestLogin_RedirectSignInOff_AnswersErrorEnvelope(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	f := &fakeAuth{}
 	h.SetAuth(f)
@@ -248,6 +255,7 @@ func TestLogin_RedirectSignInOff_AnswersErrorEnvelope(t *testing.T) {
 // details, and the sentence the SPA shows for the same state, so the code
 // reads the same on both surfaces.
 func TestRedirectSignInUnavailable_UserSentence(t *testing.T) {
+	t.Parallel()
 	if failRedirectSignInOff.message == "" {
 		t.Fatal("redirect_sign_in_unavailable has no user sentence")
 	}
@@ -271,6 +279,7 @@ func TestRedirectSignInUnavailable_UserSentence(t *testing.T) {
 // redirect_uri registered for that client. If either drifts, the auth service
 // rejects the flow, which is exactly the "login doesn't work" failure.
 func TestLogin_PublicClient_RedirectsToAuthorize(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	client := oidc.New(oidc.Config{
 		AuthURL:         "https://auth.latere.ai",
@@ -310,6 +319,7 @@ func TestLogin_PublicClient_RedirectsToAuthorize(t *testing.T) {
 // we must clear the cookie even when the AuthProvider is nil (the cookie
 // name and key derivation don't depend on provider state).
 func TestLogoutNotify_ClearsCookie(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodGet, "/logout/notify", nil)
 	w := httptest.NewRecorder()
@@ -327,6 +337,7 @@ func TestLogoutNotify_ClearsCookie(t *testing.T) {
 // TestLogout_NilClient_RedirectsHome keeps the endpoint safe to link to
 // from the UI even before auth is configured.
 func TestLogout_NilClient_RedirectsHome(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodGet, "/logout", nil)
 	w := httptest.NewRecorder()
@@ -343,6 +354,7 @@ func TestLogout_NilClient_RedirectsHome(t *testing.T) {
 // cloud=false and omits auth_url entirely (omitempty keeps the wire small
 // for the common local-mode case).
 func TestGetConfig_CloudFlagFalse(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
 	w := httptest.NewRecorder()
@@ -363,6 +375,7 @@ func TestGetConfig_CloudFlagFalse(t *testing.T) {
 // TestGetConfig_CloudFlagTrue — auth provider installed: cloud=true and
 // auth_url echoes the provider's AuthURL().
 func TestGetConfig_CloudFlagTrue(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	h.SetAuth(&fakeAuth{url: "https://auth.latere.ai"})
 
@@ -386,6 +399,7 @@ func TestGetConfig_CloudFlagTrue(t *testing.T) {
 // sends the browser to /login: true with a provider, false once the redirect
 // sign-in is switched off, and false with no provider at all.
 func TestGetConfig_AuthRedirectEnabled(t *testing.T) {
+	t.Parallel()
 	flag := func(t *testing.T, h *Handler) bool {
 		t.Helper()
 		w := httptest.NewRecorder()

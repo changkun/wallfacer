@@ -49,6 +49,7 @@ func nodeID(g graph.Graph, id string) bool {
 // into a unified graph: a dispatched spec and its task both appear, joined by a
 // dispatch edge.
 func TestGetGraph_Shape(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	taskID := seedTask(t, h.store, store.TaskStatusBacklog)
 	writeDispatchedSpec(t, ws, "specs/local/dispatched.md", taskID)
@@ -91,6 +92,7 @@ func TestGetGraph_Shape(t *testing.T) {
 // mismatch here would silently drop every spec_dep edge in production while
 // the unit fixtures (which pick the path format themselves) stay green.
 func TestGetGraph_SpecDepEdgeFromRealTree(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	writeTestSpec(t, ws, "specs/local/base.md", testSpecValidated)
 	dependent := strings.Replace(testSpecValidated, "depends_on: []",
@@ -119,6 +121,7 @@ func TestGetGraph_SpecDepEdgeFromRealTree(t *testing.T) {
 // (config_test.go:332): a caller who cannot see the org-stamped workspace gets
 // no spec nodes, even though specs exist on disk.
 func TestGetGraph_HiddenForMismatchedPrincipal(t *testing.T) {
+	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
 	h.SetCloudMode(true)
 	writeTestSpec(t, ws, "specs/local/secret.md", testSpecValidated)
@@ -148,6 +151,7 @@ func TestGetGraph_HiddenForMismatchedPrincipal(t *testing.T) {
 // TestGetGraph_ArchivedToggle confirms the archived query param flows through
 // to the builder for tasks.
 func TestGetGraph_ArchivedToggle(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	taskID := seedTask(t, h.store, store.TaskStatusDone)
 	if err := h.store.SetTaskArchived(context.Background(), uuid.MustParse(taskID), true); err != nil {

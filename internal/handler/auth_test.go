@@ -24,15 +24,11 @@ import (
 func newAuthTestServer(t *testing.T) *httptest.Server {
 	t.Helper()
 
-	storeDir, err := os.MkdirTemp("", "wallfacer-auth-test-*")
-	if err != nil {
-		t.Fatal(err)
-	}
+	storeDir := t.TempDir()
 	s, err := storetest.NewFileStore(t, storeDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.RemoveAll(storeDir) })
 	t.Cleanup(s.WaitCompaction)
 
 	ws := t.TempDir()
@@ -72,6 +68,7 @@ func newAuthTestServer(t *testing.T) *httptest.Server {
 }
 
 func TestStartOAuth_UnknownProvider(t *testing.T) {
+	t.Parallel()
 	srv := newAuthTestServer(t)
 
 	resp, err := http.Post(srv.URL+"/api/auth/llama/start", "", nil)
@@ -86,6 +83,7 @@ func TestStartOAuth_UnknownProvider(t *testing.T) {
 }
 
 func TestStartOAuth_ReturnsAuthorizeURL(t *testing.T) {
+	t.Parallel()
 	srv := newAuthTestServer(t)
 
 	resp, err := http.Post(srv.URL+"/api/auth/claude/start", "", nil)
@@ -114,6 +112,7 @@ func TestStartOAuth_ReturnsAuthorizeURL(t *testing.T) {
 }
 
 func TestOAuthStatus_NoActiveFlow(t *testing.T) {
+	t.Parallel()
 	srv := newAuthTestServer(t)
 
 	resp, err := http.Get(srv.URL + "/api/auth/claude/status")
@@ -134,6 +133,7 @@ func TestOAuthStatus_NoActiveFlow(t *testing.T) {
 }
 
 func TestCancelOAuth_NoActiveFlow(t *testing.T) {
+	t.Parallel()
 	srv := newAuthTestServer(t)
 
 	resp, err := http.Post(srv.URL+"/api/auth/claude/cancel", "", nil)
@@ -148,6 +148,7 @@ func TestCancelOAuth_NoActiveFlow(t *testing.T) {
 }
 
 func TestStartOAuth_Integration(t *testing.T) {
+	t.Parallel()
 	srv := newAuthTestServer(t)
 
 	// Start flow.
@@ -197,6 +198,7 @@ func TestStartOAuth_Integration(t *testing.T) {
 }
 
 func TestStartOAuth_PortInUse(t *testing.T) {
+	t.Parallel()
 	taken, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

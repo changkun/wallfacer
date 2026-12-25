@@ -18,6 +18,7 @@ import (
 // with a non-empty slug and title, and that heavy-weight agents declare
 // the workspace.write capability so UI consumers can warn users.
 func TestListAgents_ReturnsBuiltins(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/agents", nil)
 	w := httptest.NewRecorder()
@@ -71,6 +72,7 @@ func TestListAgents_ReturnsBuiltins(t *testing.T) {
 // TestGetAgent_ReturnsPromptBody checks that the single-agent endpoint
 // populates the prompt template body for a role that owns one.
 func TestGetAgent_ReturnsPromptBody(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/agents/title", nil)
 	req.SetPathValue("slug", "title")
@@ -94,6 +96,7 @@ func TestGetAgent_ReturnsPromptBody(t *testing.T) {
 
 // TestGetAgent_UnknownReturns404 guards the 404 path.
 func TestGetAgent_UnknownReturns404(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/agents/does-not-exist", nil)
 	req.SetPathValue("slug", "does-not-exist")
@@ -108,6 +111,7 @@ func TestGetAgent_UnknownReturns404(t *testing.T) {
 // TestGetAgent_ImplementationHasNoPromptBody confirms roles without a
 // standalone template (implementation) return an empty prompt_tmpl.
 func TestGetAgent_ImplementationHasNoPromptBody(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/agents/impl", nil)
 	req.SetPathValue("slug", "impl")

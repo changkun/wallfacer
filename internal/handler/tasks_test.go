@@ -34,6 +34,7 @@ import (
 
 // TestListTasks_Empty verifies that an empty store returns an empty JSON array.
 func TestListTasks_Empty(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
 	w := httptest.NewRecorder()
@@ -53,6 +54,7 @@ func TestListTasks_Empty(t *testing.T) {
 
 // TestListTasks_IncludesCreated verifies that created tasks appear in the list.
 func TestListTasks_IncludesCreated(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	_, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task one", Timeout: 15})
@@ -81,6 +83,7 @@ func TestListTasks_IncludesCreated(t *testing.T) {
 }
 
 func TestListTasks_InvalidFailureCategory(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks?failure_category=not-a-category", nil)
 	w := httptest.NewRecorder()
@@ -95,6 +98,7 @@ func TestListTasks_InvalidFailureCategory(t *testing.T) {
 // TestListTasks_ExcludesArchivedByDefault checks that archived tasks are not
 // returned when include_archived is not set.
 func TestListTasks_ExcludesArchivedByDefault(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "archived task", Timeout: 15})
@@ -119,6 +123,7 @@ func TestListTasks_ExcludesArchivedByDefault(t *testing.T) {
 
 // TestListTasks_IncludeArchived checks that archived tasks appear when requested.
 func TestListTasks_IncludeArchived(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "archived task", Timeout: 15})
@@ -143,6 +148,7 @@ func TestListTasks_IncludeArchived(t *testing.T) {
 
 // TestCreateTask_RejectsEmptyPrompt verifies that an empty prompt returns 400.
 func TestCreateTask_RejectsEmptyPrompt(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	body := `{"prompt": "   "}`
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(body))
@@ -157,6 +163,7 @@ func TestCreateTask_RejectsEmptyPrompt(t *testing.T) {
 // TestCreateTask_PersistsCriteria verifies the create request's criteria field
 // is persisted on the task.
 func TestCreateTask_PersistsCriteria(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	body := `{"prompt": "build a thing", "criteria": "run make test; /health returns 200", "timeout": 30}`
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(body))
@@ -177,6 +184,7 @@ func TestCreateTask_PersistsCriteria(t *testing.T) {
 // TestUpdateTask_PersistsCriteriaForBacklog verifies a PATCH sets criteria on a
 // backlog task.
 func TestUpdateTask_PersistsCriteriaForBacklog(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	s, ok := h.currentStore()
 	if !ok {
@@ -205,6 +213,7 @@ func TestUpdateTask_PersistsCriteriaForBacklog(t *testing.T) {
 
 // TestCreateTask_RejectsInvalidJSON verifies that bad JSON returns 400.
 func TestCreateTask_RejectsInvalidJSON(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader("{bad json"))
 	w := httptest.NewRecorder()
@@ -217,6 +226,7 @@ func TestCreateTask_RejectsInvalidJSON(t *testing.T) {
 
 // TestCreateTask_Success verifies that a valid request creates a task.
 func TestCreateTask_Success(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	body := `{"prompt": "build a thing", "timeout": 30}`
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(body))
@@ -242,6 +252,7 @@ func TestCreateTask_Success(t *testing.T) {
 // of the sandbox-readiness gate under the new workflow: callers
 // POST without a sandbox field, then PATCH to set it.
 func TestPatchTask_RejectsCodexWhenUntested(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	reqEnv := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"openai_api_key":"sk-test"}`))
 	wEnv := httptest.NewRecorder()
@@ -271,6 +282,7 @@ func TestPatchTask_RejectsCodexWhenUntested(t *testing.T) {
 // already cached on disk, setting sandbox=codex via PATCH goes
 // through without 400 and the store reflects the new sandbox.
 func TestPatchTask_AllowsCodexWithHostAuthCache(t *testing.T) {
+	t.Parallel()
 	h, _, _ := newTestHandlerWithEnvAndCodexAuth(t)
 
 	task, err := h.store.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
@@ -294,6 +306,7 @@ func TestPatchTask_AllowsCodexWithHostAuthCache(t *testing.T) {
 
 // TestUpdateTask_NotFound verifies that updating a non-existent task returns 404.
 func TestUpdateTask_NotFound(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	id := uuid.New()
 	body := `{"position": 0}`
@@ -308,6 +321,7 @@ func TestUpdateTask_NotFound(t *testing.T) {
 
 // TestUpdateTask_InvalidJSON verifies that bad JSON returns 400.
 func TestUpdateTask_InvalidJSON(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -323,6 +337,7 @@ func TestUpdateTask_InvalidJSON(t *testing.T) {
 
 // TestUpdateTask_UpdatesPosition verifies that position can be updated.
 func TestUpdateTask_UpdatesPosition(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -345,6 +360,7 @@ func TestUpdateTask_UpdatesPosition(t *testing.T) {
 
 // TestUpdateTask_UpdatesBacklogFields verifies that prompt/timeout can be updated for backlog tasks.
 func TestUpdateTask_UpdatesBacklogFields(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original prompt", Timeout: 15})
@@ -370,6 +386,7 @@ func TestUpdateTask_UpdatesBacklogFields(t *testing.T) {
 
 // TestUpdateTask_RetryFromDone verifies that a done task can be retried to backlog.
 func TestUpdateTask_RetryFromDone(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -393,6 +410,7 @@ func TestUpdateTask_RetryFromDone(t *testing.T) {
 
 // TestUpdateTask_RetryFromFailed verifies that a failed task can be retried.
 func TestUpdateTask_RetryFromFailed(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -416,6 +434,7 @@ func TestUpdateTask_RetryFromFailed(t *testing.T) {
 
 // TestUpdateTask_RetryWithNewPrompt verifies that retry can supply a new prompt.
 func TestUpdateTask_RetryWithNewPrompt(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "old prompt", Timeout: 15})
@@ -439,6 +458,7 @@ func TestUpdateTask_RetryWithNewPrompt(t *testing.T) {
 
 // TestDeleteTask_NotFound verifies that deleting a non-existent task returns 404.
 func TestDeleteTask_NotFound(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	id := uuid.New()
 	req := httptest.NewRequest(http.MethodDelete, "/api/tasks/"+id.String(), nil)
@@ -452,6 +472,7 @@ func TestDeleteTask_NotFound(t *testing.T) {
 
 // TestDeleteTask_Success verifies that an existing task is deleted.
 func TestDeleteTask_Success(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "to delete", Timeout: 15})
@@ -474,6 +495,7 @@ func TestDeleteTask_Success(t *testing.T) {
 
 // TestGetEvents_Empty verifies that no events returns an empty array.
 func TestGetEvents_Empty(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -497,6 +519,7 @@ func TestGetEvents_Empty(t *testing.T) {
 
 // TestGetEvents_ContainsInserted verifies that inserted events are returned.
 func TestGetEvents_ContainsInserted(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -534,6 +557,7 @@ func TestGetEvents_ContainsInserted(t *testing.T) {
 // TestGetEvents_BackwardCompatNoParams verifies that calling without params returns
 // a plain JSON array (not a paged envelope), preserving backward compatibility.
 func TestGetEvents_BackwardCompatNoParams(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -559,6 +583,7 @@ func TestGetEvents_BackwardCompatNoParams(t *testing.T) {
 // TestGetEvents_PagedEnvelopeWithLimitParam verifies that providing limit= returns
 // the paginated envelope shape.
 func TestGetEvents_PagedEnvelopeWithLimitParam(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -588,6 +613,7 @@ func TestGetEvents_PagedEnvelopeWithLimitParam(t *testing.T) {
 
 // TestGetEvents_PagedAfterCursor verifies that the after= cursor excludes earlier events.
 func TestGetEvents_PagedAfterCursor(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -629,6 +655,7 @@ func TestGetEvents_PagedAfterCursor(t *testing.T) {
 
 // TestGetEvents_TypeFilter verifies that the types= param filters by event type.
 func TestGetEvents_TypeFilter(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -663,6 +690,7 @@ func TestGetEvents_TypeFilter(t *testing.T) {
 
 // TestGetEvents_MultiTypeFilter verifies comma-separated types= filter.
 func TestGetEvents_MultiTypeFilter(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -695,6 +723,7 @@ func TestGetEvents_MultiTypeFilter(t *testing.T) {
 
 // TestGetEvents_BadAfterParam verifies 400 for a non-integer after= value.
 func TestGetEvents_BadAfterParam(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -711,6 +740,7 @@ func TestGetEvents_BadAfterParam(t *testing.T) {
 
 // TestGetEvents_NegativeAfterParam verifies 400 for a negative after= value.
 func TestGetEvents_NegativeAfterParam(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -727,6 +757,7 @@ func TestGetEvents_NegativeAfterParam(t *testing.T) {
 
 // TestGetEvents_BadLimitParam verifies 400 for a non-integer limit= value.
 func TestGetEvents_BadLimitParam(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -743,6 +774,7 @@ func TestGetEvents_BadLimitParam(t *testing.T) {
 
 // TestGetEvents_ZeroLimitParam verifies 400 for limit=0.
 func TestGetEvents_ZeroLimitParam(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -759,6 +791,7 @@ func TestGetEvents_ZeroLimitParam(t *testing.T) {
 
 // TestGetEvents_LimitCappedAt1000 verifies that limit > 1000 is accepted but capped.
 func TestGetEvents_LimitCappedAt1000(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -786,6 +819,7 @@ func TestGetEvents_LimitCappedAt1000(t *testing.T) {
 
 // TestGetEvents_UnknownTypeParam verifies 400 for an unknown event type.
 func TestGetEvents_UnknownTypeParam(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -802,6 +836,7 @@ func TestGetEvents_UnknownTypeParam(t *testing.T) {
 
 // TestGetEvents_AllValidTypes verifies that all known event types are accepted.
 func TestGetEvents_AllValidTypes(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -820,6 +855,7 @@ func TestGetEvents_AllValidTypes(t *testing.T) {
 // TestGetEvents_EmptyTypesParamNoFilter verifies that ?types= (empty) is treated
 // as no type filter (returns all event types).
 func TestGetEvents_EmptyTypesParamNoFilter(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -845,6 +881,7 @@ func TestGetEvents_EmptyTypesParamNoFilter(t *testing.T) {
 
 // TestGetEvents_HasMoreFalseWhenAllFit verifies HasMore=false when results fit in one page.
 func TestGetEvents_HasMoreFalseWhenAllFit(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -869,6 +906,7 @@ func TestGetEvents_HasMoreFalseWhenAllFit(t *testing.T) {
 // TestGetEvents_TotalFilteredAccountsForTypeFilter verifies TotalFiltered counts
 // only type-matching events, not all events.
 func TestGetEvents_TotalFilteredAccountsForTypeFilter(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -899,6 +937,7 @@ func TestGetEvents_TotalFilteredAccountsForTypeFilter(t *testing.T) {
 
 // TestServeOutput_NotFound returns 404 for a missing file.
 func TestServeOutput_NotFound(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -914,6 +953,7 @@ func TestServeOutput_NotFound(t *testing.T) {
 
 // TestServeOutput_PathTraversal verifies that path traversal filenames are rejected.
 func TestServeOutput_PathTraversal(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -929,6 +969,7 @@ func TestServeOutput_PathTraversal(t *testing.T) {
 
 // TestServeOutput_WithSlash verifies that filenames with slashes are rejected.
 func TestServeOutput_WithSlash(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -944,6 +985,7 @@ func TestServeOutput_WithSlash(t *testing.T) {
 
 // TestServeOutput_JSONFile verifies that a JSON file is served with the correct content type.
 func TestServeOutput_JSONFile(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -973,6 +1015,7 @@ func TestServeOutput_JSONFile(t *testing.T) {
 
 // TestGenerateMissingTitles_NoUntitled verifies response when all tasks have titles.
 func TestGenerateMissingTitles_NoUntitled(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -995,6 +1038,7 @@ func TestGenerateMissingTitles_NoUntitled(t *testing.T) {
 
 // TestGenerateMissingTitles_WithUntitled verifies that untitled tasks are queued.
 func TestGenerateMissingTitles_WithUntitled(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	_, _ = h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task without title", Timeout: 15})
@@ -1018,6 +1062,7 @@ func TestGenerateMissingTitles_WithUntitled(t *testing.T) {
 
 // TestGenerateMissingTitles_LimitParam verifies the limit query parameter is respected.
 func TestGenerateMissingTitles_LimitParam(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	for range 5 {
@@ -1044,6 +1089,7 @@ func TestGenerateMissingTitles_LimitParam(t *testing.T) {
 
 // TestUpdateTask_SetDependsOn_Valid verifies setting a single valid dependency.
 func TestUpdateTask_SetDependsOn_Valid(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	a, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "dep", Timeout: 15})
@@ -1067,6 +1113,7 @@ func TestUpdateTask_SetDependsOn_Valid(t *testing.T) {
 
 // TestUpdateTask_SetDependsOn_Multiple verifies setting multiple dependencies.
 func TestUpdateTask_SetDependsOn_Multiple(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	a, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "dep-a", Timeout: 15})
@@ -1092,6 +1139,7 @@ func TestUpdateTask_SetDependsOn_Multiple(t *testing.T) {
 // TestUpdateTask_SetDependsOn_ClearsWithEmpty verifies that sending depends_on: []
 // removes all dependencies.
 func TestUpdateTask_SetDependsOn_ClearsWithEmpty(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	a, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "dep", Timeout: 15})
@@ -1116,6 +1164,7 @@ func TestUpdateTask_SetDependsOn_ClearsWithEmpty(t *testing.T) {
 
 // TestUpdateTask_SetDependsOn_SelfDependency verifies that a task cannot depend on itself.
 func TestUpdateTask_SetDependsOn_SelfDependency(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	a, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task", Timeout: 15})
@@ -1132,6 +1181,7 @@ func TestUpdateTask_SetDependsOn_SelfDependency(t *testing.T) {
 
 // TestUpdateTask_SetDependsOn_UnknownUUID verifies that a non-existent dependency UUID returns 422.
 func TestUpdateTask_SetDependsOn_UnknownUUID(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	a, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task", Timeout: 15})
@@ -1149,6 +1199,7 @@ func TestUpdateTask_SetDependsOn_UnknownUUID(t *testing.T) {
 
 // TestUpdateTask_SetDependsOn_InvalidUUID verifies that a malformed UUID returns 400.
 func TestUpdateTask_SetDependsOn_InvalidUUID(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	a, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task", Timeout: 15})
@@ -1165,6 +1216,7 @@ func TestUpdateTask_SetDependsOn_InvalidUUID(t *testing.T) {
 
 // TestUpdateTask_SetDependsOn_DirectCycle verifies that A→B and then B→A is rejected.
 func TestUpdateTask_SetDependsOn_DirectCycle(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	a, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "a", Timeout: 15})
@@ -1185,6 +1237,7 @@ func TestUpdateTask_SetDependsOn_DirectCycle(t *testing.T) {
 
 // TestUpdateTask_SetDependsOn_TransitiveCycle verifies that transitive cycles are detected.
 func TestUpdateTask_SetDependsOn_TransitiveCycle(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	a, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "a", Timeout: 15})
@@ -1209,6 +1262,7 @@ func TestUpdateTask_SetDependsOn_TransitiveCycle(t *testing.T) {
 // TestUpdateTask_SetDependsOn_AbsentFieldNoOp verifies that omitting depends_on in
 // the PATCH body does not clear existing dependencies.
 func TestUpdateTask_SetDependsOn_AbsentFieldNoOp(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	a, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "dep", Timeout: 15})
@@ -1238,6 +1292,7 @@ func TestUpdateTask_SetDependsOn_AbsentFieldNoOp(t *testing.T) {
 // lowest-position backlog task when its dependencies are not satisfied, and
 // promotes the next eligible task instead.
 func TestTryAutoPromote_SkipsBlockedTask(t *testing.T) {
+	t.Parallel()
 	h, envPath := newTestHandlerWithEnv(t)
 	// The runner caps default parallel to 1; opt into more slots so the
 	// promoter has room beyond the already-in-progress dep task.
@@ -1291,6 +1346,7 @@ func TestTryAutoPromote_SkipsBlockedTask(t *testing.T) {
 // TestTryAutoPromote_PromotesWhenDepsSatisfied verifies that a task with all deps
 // done is promoted normally.
 func TestTryAutoPromote_PromotesWhenDepsSatisfied(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	h.autoimplement.Store(true)
 
@@ -1316,6 +1372,7 @@ func TestTryAutoPromote_PromotesWhenDepsSatisfied(t *testing.T) {
 // tasks (IsTestRun=true) do not count against the regular task concurrency limit,
 // so testing tasks cannot starve regular backlog promotions.
 func TestTryAutoPromote_DoesNotCountTestRuns(t *testing.T) {
+	t.Parallel()
 	h, envPath := newTestHandlerWithEnv(t)
 	h.autoimplement.Store(true)
 	ctx := context.Background()
@@ -1347,6 +1404,7 @@ func TestTryAutoPromote_DoesNotCountTestRuns(t *testing.T) {
 // TestCheckAndSyncWaitingTasks_SkipsNonWaiting verifies that tasks not in the
 // waiting state are left untouched.
 func TestCheckAndSyncWaitingTasks_SkipsNonWaiting(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutosync(true)
 	ctx := context.Background()
@@ -1376,6 +1434,7 @@ func TestCheckAndSyncWaitingTasks_SkipsNonWaiting(t *testing.T) {
 // TestCheckAndSyncWaitingTasks_SkipsWaitingWithNoWorktrees verifies that waiting
 // tasks without worktrees are not touched.
 func TestCheckAndSyncWaitingTasks_SkipsWaitingWithNoWorktrees(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutosync(true)
 	ctx := context.Background()
@@ -1396,6 +1455,7 @@ func TestCheckAndSyncWaitingTasks_SkipsWaitingWithNoWorktrees(t *testing.T) {
 // TestCheckAndSyncWaitingTasks_SkipsWaitingUpToDate verifies that a waiting task
 // whose worktree is already up to date is not synced.
 func TestCheckAndSyncWaitingTasks_SkipsWaitingUpToDate(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutosync(true)
 	ctx := context.Background()
@@ -1423,6 +1483,7 @@ func TestCheckAndSyncWaitingTasks_SkipsWaitingUpToDate(t *testing.T) {
 // whose worktree has fallen behind the default branch is automatically moved to
 // in_progress and synced back to waiting.
 func TestCheckAndSyncWaitingTasks_SyncsWhenBehind(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutosync(true)
 	ctx := context.Background()
@@ -1463,6 +1524,7 @@ func TestCheckAndSyncWaitingTasks_SyncsWhenBehind(t *testing.T) {
 // even when regular task capacity is fully saturated. Sync operations are
 // lightweight host-side git rebases and do not compete for container slots.
 func TestCheckAndSyncWaitingTasks_SyncsAtFullCapacity(t *testing.T) {
+	t.Parallel()
 	h, envPath := newTestHandlerWithEnv(t)
 	h.SetAutosync(true)
 	ctx := context.Background()
@@ -1522,6 +1584,7 @@ func TestCheckAndSyncWaitingTasks_SyncsAtFullCapacity(t *testing.T) {
 // TestCheckAndSyncWaitingTasks_DisabledNoOp verifies that auto-sync does nothing
 // when the autosync toggle is off.
 func TestCheckAndSyncWaitingTasks_DisabledNoOp(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	// autosync is off by default
 	ctx := context.Background()
@@ -1553,6 +1616,7 @@ func TestCheckAndSyncWaitingTasks_DisabledNoOp(t *testing.T) {
 
 // TestTryAutoTest_DisabledNoOp verifies that auto-test does nothing when disabled.
 func TestTryAutoTest_DisabledNoOp(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -1576,6 +1640,7 @@ func TestTryAutoTest_DisabledNoOp(t *testing.T) {
 
 // TestTryAutoTest_SkipsNonWaiting verifies that non-waiting tasks are not tested.
 func TestTryAutoTest_SkipsNonWaiting(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutotest(true)
 	ctx := context.Background()
@@ -1598,6 +1663,7 @@ func TestTryAutoTest_SkipsNonWaiting(t *testing.T) {
 
 // TestTryAutoTest_SkipsAlreadyTested verifies that tasks with a test result are skipped.
 func TestTryAutoTest_SkipsAlreadyTested(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutotest(true)
 	ctx := context.Background()
@@ -1624,6 +1690,7 @@ func TestTryAutoTest_SkipsAlreadyTested(t *testing.T) {
 
 // TestTryAutoTest_SkipsCurrentlyTesting verifies that tasks being tested (IsTestRun) are skipped.
 func TestTryAutoTest_SkipsCurrentlyTesting(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutotest(true)
 	ctx := context.Background()
@@ -1650,6 +1717,7 @@ func TestTryAutoTest_SkipsCurrentlyTesting(t *testing.T) {
 
 // TestTryAutoTest_SkipsNoWorktrees verifies that waiting tasks with no worktrees are skipped.
 func TestTryAutoTest_SkipsNoWorktrees(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutotest(true)
 	ctx := context.Background()
@@ -1668,6 +1736,7 @@ func TestTryAutoTest_SkipsNoWorktrees(t *testing.T) {
 }
 
 func TestTryAutoTest_SkipsMissingWorktreeDir(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutotest(true)
 	ctx := context.Background()
@@ -1692,6 +1761,7 @@ func TestTryAutoTest_SkipsMissingWorktreeDir(t *testing.T) {
 // TestTryAutoTest_SkipsBehindTip verifies that tasks whose worktrees are behind the
 // default branch are not auto-tested.
 func TestTryAutoTest_SkipsBehindTip(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutotest(true)
 	ctx := context.Background()
@@ -1728,6 +1798,7 @@ func TestTryAutoTest_SkipsBehindTip(t *testing.T) {
 // TestTryAutoTest_TriggersForEligibleTask verifies that a qualifying waiting task
 // (untested, up-to-date worktree) is transitioned to in_progress to run the test agent.
 func TestTryAutoTest_TriggersForEligibleTask(t *testing.T) {
+	t.Parallel()
 	// The worktree parent is claimed before the handler exists, because
 	// cleanups run last-registered-first: registering it here puts its
 	// removal after the handler's Shutdown, so the test
@@ -1740,27 +1811,7 @@ func TestTryAutoTest_TriggersForEligibleTask(t *testing.T) {
 	h.SetAutotest(true)
 	ctx := context.Background()
 
-	// Use os.MkdirTemp instead of t.TempDir so that the directories survive
-	// until r.Shutdown drains the background goroutine started by RunBackground.
-	// t.TempDir cleanups run in LIFO order before the handler's Shutdown
-	// cleanups, causing races where the background goroutine accesses removed dirs.
-	repo, err := os.MkdirTemp("", "wallfacer-test-repo-*")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(repo) })
-	gitRun(t, repo, "init", "-b", "main")
-	gitRun(t, repo, "config", "user.email", "test@example.com")
-	gitRun(t, repo, "config", "user.name", "Test")
-	if err := os.WriteFile(filepath.Join(repo, "file.txt"), []byte("initial\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	gitRun(t, repo, "add", ".")
-	gitRun(t, repo, "commit", "-m", "initial commit")
-
-	// t.TempDir rather than os.MkdirTemp: the framework removes it and fails
-	// the test if it cannot, where a cleanup that swallows the error leaves
-	// the directory under TMPDIR for the life of the machine.
+	repo := setupRepo(t)
 	wt := filepath.Join(wtParent, "wt")
 	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
 
@@ -1785,6 +1836,7 @@ func TestTryAutoTest_TriggersForEligibleTask(t *testing.T) {
 // TestTryAutoTest_RespectsMaxTestConcurrencyLimit verifies that tryAutoTest does
 // not trigger more test runs than the configured WALLFACER_MAX_TEST_PARALLEL limit.
 func TestTryAutoTest_RespectsMaxTestConcurrencyLimit(t *testing.T) {
+	t.Parallel()
 	h, envPath := newTestHandlerWithEnv(t)
 	h.SetAutotest(true)
 	ctx := context.Background()
@@ -1831,6 +1883,7 @@ func TestTryAutoTest_RespectsMaxTestConcurrencyLimit(t *testing.T) {
 // in_progress tasks (IsTestRun=false) do not count against the test concurrency
 // limit, so a full backlog of regular work cannot starve auto-test.
 func TestTryAutoTest_RegularTasksDoNotConsumeTestSlots(t *testing.T) {
+	t.Parallel()
 	h, envPath := newTestHandlerWithEnv(t)
 	h.SetAutotest(true)
 	ctx := context.Background()
@@ -1870,6 +1923,7 @@ func TestTryAutoTest_RegularTasksDoNotConsumeTestSlots(t *testing.T) {
 }
 
 func TestTryAutoPromote_ResumesFailedTestFeedbackWhenAutoimplementEnabled(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("requires Unix shell")
 	}
@@ -1958,6 +2012,7 @@ func TestTryAutoPromote_ResumesFailedTestFeedbackWhenAutoimplementEnabled(t *tes
 
 // TestAutotest_SetAndGet verifies the SetAutotest / AutotestEnabled accessors.
 func TestAutotest_SetAndGet(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	if h.AutotestEnabled() {
 		t.Fatal("expected autotest to be disabled by default")
@@ -1976,6 +2031,7 @@ func TestAutotest_SetAndGet(t *testing.T) {
 
 // TestAutosubmit_SetAndGet verifies the SetAutosubmit / AutosubmitEnabled accessors.
 func TestAutosubmit_SetAndGet(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	if h.AutosubmitEnabled() {
 		t.Fatal("expected autosubmit to be disabled by default")
@@ -1992,6 +2048,7 @@ func TestAutosubmit_SetAndGet(t *testing.T) {
 
 // TestTryAutoSubmit_DisabledNoOp verifies that auto-submit does nothing when disabled.
 func TestTryAutoSubmit_DisabledNoOp(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -2017,6 +2074,7 @@ func TestTryAutoSubmit_DisabledNoOp(t *testing.T) {
 
 // TestTryAutoSubmit_SkipsNonWaiting verifies that non-waiting tasks are not submitted.
 func TestTryAutoSubmit_SkipsNonWaiting(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutosubmit(true)
 	ctx := context.Background()
@@ -2040,6 +2098,7 @@ func TestTryAutoSubmit_SkipsNonWaiting(t *testing.T) {
 }
 
 func TestTryAutoSubmit_ProcessesOnlyWaitingTasks(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutosubmit(true)
 	ctx := context.Background()
@@ -2098,6 +2157,7 @@ func TestTryAutoSubmit_ProcessesOnlyWaitingTasks(t *testing.T) {
 
 // TestTryAutoSubmit_SkipsNotVerified verifies that unverified tasks are not submitted.
 func TestTryAutoSubmit_SkipsNotVerified(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutosubmit(true)
 	ctx := context.Background()
@@ -2123,6 +2183,7 @@ func TestTryAutoSubmit_SkipsNotVerified(t *testing.T) {
 
 // TestTryAutoSubmit_SkipsFailedVerification verifies tasks with LastTestResult=="fail" are not submitted.
 func TestTryAutoSubmit_SkipsFailedVerification(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutosubmit(true)
 	ctx := context.Background()
@@ -2148,6 +2209,7 @@ func TestTryAutoSubmit_SkipsFailedVerification(t *testing.T) {
 
 // TestTryAutoSubmit_SkipsCurrentlyTesting verifies that tasks with IsTestRun=true are not submitted.
 func TestTryAutoSubmit_SkipsCurrentlyTesting(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutosubmit(true)
 	ctx := context.Background()
@@ -2173,6 +2235,7 @@ func TestTryAutoSubmit_SkipsCurrentlyTesting(t *testing.T) {
 }
 
 func TestTryAutoSubmit_SkipsMissingWorktreeDir(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutosubmit(true)
 	ctx := context.Background()
@@ -2196,6 +2259,7 @@ func TestTryAutoSubmit_SkipsMissingWorktreeDir(t *testing.T) {
 // TestTryAutoSubmit_SkipsBehindTip verifies that tasks whose worktrees are behind the
 // default branch are not auto-submitted.
 func TestTryAutoSubmit_SkipsBehindTip(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutosubmit(true)
 	ctx := context.Background()
@@ -2235,6 +2299,7 @@ func TestTryAutoSubmit_SkipsBehindTip(t *testing.T) {
 // conflict-free waiting task with no session is committed and done, and that a
 // summary.json is written so the task appears in cost dashboards.
 func TestTryAutoSubmit_SubmitsEligibleTaskNoSession(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutosubmit(true)
 	ctx := context.Background()
@@ -2273,6 +2338,7 @@ func TestTryAutoSubmit_SubmitsEligibleTaskNoSession(t *testing.T) {
 // for review with no placeholder commit merged. The board toggles stay enabled
 // (the recovery opens only the transient auto-submit circuit breaker).
 func TestTryAutoSubmit_CommitMessageFailureReturnsToWaiting(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	// No agent is installed here, so the commit message cannot be written.
 	h.SetAutoimplement(true)
@@ -2335,6 +2401,7 @@ func TestTryAutoSubmit_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 // TestTryAutoPromote_EventHasAutoPromoteTrigger verifies that the state_change
 // event emitted by tryAutoPromote contains "trigger": "auto_promote".
 func TestTryAutoPromote_EventHasAutoPromoteTrigger(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	h.autoimplement.Store(true)
 
@@ -2381,6 +2448,7 @@ func TestTryAutoPromote_EventHasAutoPromoteTrigger(t *testing.T) {
 // TestSubmitFeedback_EventHasFeedbackTrigger verifies that the state_change
 // event emitted by SubmitFeedback contains "trigger": "feedback".
 func TestSubmitFeedback_EventHasFeedbackTrigger(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -2425,6 +2493,7 @@ func TestSubmitFeedback_EventHasFeedbackTrigger(t *testing.T) {
 
 // TestCreateTask_RejectsUnknownFields verifies that unknown JSON keys return 400.
 func TestCreateTask_RejectsUnknownFields(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	body := `{"prompt": "build a thing", "unknown_field": true}`
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(body))
@@ -2439,6 +2508,7 @@ func TestCreateTask_RejectsUnknownFields(t *testing.T) {
 // TestCreateTask_RejectsTrailingContent verifies that trailing data after the
 // JSON object returns 400.
 func TestCreateTask_RejectsTrailingContent(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	body := `{"prompt": "build a thing"} extra garbage`
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(body))
@@ -2452,6 +2522,7 @@ func TestCreateTask_RejectsTrailingContent(t *testing.T) {
 
 // TestUpdateTask_RejectsUnknownFields verifies that unknown JSON keys return 400.
 func TestUpdateTask_RejectsUnknownFields(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test prompt", Timeout: 15})
@@ -2577,6 +2648,7 @@ func batchBody(t *testing.T, v any) *strings.Reader {
 // TestBatchCreateTasks_HappyPath creates 3 tasks A→B→C (chain) and verifies
 // correct dependency wiring and ref_to_id mapping.
 func TestBatchCreateTasks_HappyPath(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	body := batchBody(t, map[string]any{
@@ -2652,6 +2724,7 @@ func TestBatchCreateTasks_HappyPath(t *testing.T) {
 
 // TestBatchCreateTasks_CycleDetection verifies 422 when A depends on B and B depends on A.
 func TestBatchCreateTasks_CycleDetection(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	body := batchBody(t, map[string]any{
@@ -2681,6 +2754,7 @@ func TestBatchCreateTasks_CycleDetection(t *testing.T) {
 // ref is rejected with 422 by the topo sort (the self-loop leaves inDegree > 0),
 // not by a separate self-dependency guard.
 func TestBatchCreateTasks_SelfRefRejected(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	body := batchBody(t, map[string]any{
@@ -2705,6 +2779,7 @@ func TestBatchCreateTasks_SelfRefRejected(t *testing.T) {
 
 // TestBatchCreateTasks_DuplicateRef verifies 400 when two tasks share the same ref.
 func TestBatchCreateTasks_DuplicateRef(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	body := batchBody(t, map[string]any{
@@ -2726,6 +2801,7 @@ func TestBatchCreateTasks_DuplicateRef(t *testing.T) {
 // TestBatchCreateTasks_UnknownRef verifies 400 when depends_on_refs contains
 // a ref that is neither a known batch ref nor a valid UUID.
 func TestBatchCreateTasks_UnknownRef(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	body := batchBody(t, map[string]any{
@@ -2746,6 +2822,7 @@ func TestBatchCreateTasks_UnknownRef(t *testing.T) {
 // TestBatchCreateTasks_CrossBatchDep verifies that a valid existing task UUID
 // in depends_on_refs is wired correctly into the created task's DependsOn.
 func TestBatchCreateTasks_CrossBatchDep(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -2792,6 +2869,7 @@ func TestBatchCreateTasks_CrossBatchDep(t *testing.T) {
 
 // TestBatchCreateTasks_EmptyBatch verifies 400 for an empty tasks array.
 func TestBatchCreateTasks_EmptyBatch(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	body := batchBody(t, map[string]any{"tasks": []any{}})
@@ -2813,6 +2891,7 @@ func TestBatchCreateTasks_EmptyBatch(t *testing.T) {
 // with a ScheduledAt in the future is not promoted, but is promoted once the
 // scheduled time has passed.
 func TestTryAutoPromote_SkipsFutureScheduledTask(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	h.autoimplement.Store(true)
 
@@ -2839,6 +2918,7 @@ func TestTryAutoPromote_SkipsFutureScheduledTask(t *testing.T) {
 // TestTryAutoPromote_PromotesPastScheduledTask verifies that a backlog task
 // with a ScheduledAt in the past IS promoted normally.
 func TestTryAutoPromote_PromotesPastScheduledTask(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	h.autoimplement.Store(true)
 
@@ -2865,6 +2945,7 @@ func TestTryAutoPromote_PromotesPastScheduledTask(t *testing.T) {
 // future-scheduled task and an unscheduled task both exist in the backlog, only
 // the unscheduled one is promoted.
 func TestTryAutoPromote_SkipsFutureButPromotesUnscheduled(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	h.autoimplement.Store(true)
 
@@ -2899,6 +2980,7 @@ func TestTryAutoPromote_SkipsFutureButPromotesUnscheduled(t *testing.T) {
 // TestUpdateTask_SetScheduledAt verifies that PATCH /api/tasks/{id} with a
 // future scheduled_at stores it correctly.
 func TestUpdateTask_SetScheduledAt(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	ctx := context.Background()
 
@@ -2931,6 +3013,7 @@ func TestUpdateTask_SetScheduledAt(t *testing.T) {
 // TestUpdateTask_ClearScheduledAt verifies that PATCH with scheduled_at: null
 // clears the schedule.
 func TestUpdateTask_ClearScheduledAt(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	ctx := context.Background()
 
@@ -2959,6 +3042,7 @@ func TestUpdateTask_ClearScheduledAt(t *testing.T) {
 // TestUpdateTask_PatchModelOverride verifies that PATCH with {"model":"claude-haiku-4-5"}
 // persists ModelOverride on the task.
 func TestUpdateTask_PatchModelOverride(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test model override", Timeout: 15})
@@ -2987,6 +3071,7 @@ func TestUpdateTask_PatchModelOverride(t *testing.T) {
 // TestUpdateTask_PatchModelOverrideClear verifies that PATCH with {"model":""}
 // clears ModelOverride (sets to nil).
 func TestUpdateTask_PatchModelOverrideClear(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test model clear", Timeout: 15})
@@ -3016,6 +3101,7 @@ func TestUpdateTask_PatchModelOverrideClear(t *testing.T) {
 // TestListTasks_ModelOverrideSerialized verifies that a task with ModelOverride set
 // serializes model_override in the GET /api/tasks response.
 func TestListTasks_ModelOverrideSerialized(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test serialize model", Timeout: 15})
@@ -3069,6 +3155,7 @@ func storeTaskCount(t *testing.T, h *Handler) int {
 // depends_on_refs entry pointing to a UUID that does not exist in the store
 // causes a 422 response with zero tasks persisted.
 func TestBatchCreateTasks_NonexistentExternalDepLeavesStoreEmpty(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	missingID := uuid.New().String()
@@ -3089,6 +3176,7 @@ func TestBatchCreateTasks_NonexistentExternalDepLeavesStoreEmpty(t *testing.T) {
 // proposed edges combined with existing task edges would create a cycle is
 // rejected with 422 and leaves the store unchanged.
 func TestBatchCreateTasks_CycleWithExistingTaskRejected(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -3126,6 +3214,7 @@ func TestBatchCreateTasks_CycleWithExistingTaskRejected(t *testing.T) {
 // tasks with A→B→C dependency chain is accepted, all tasks are created, the
 // response is 201 with tasks in INPUT order, and dependency IDs are resolved.
 func TestBatchCreateTasks_SuccessABCTopologicalOrder(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	body := `{"tasks":[
@@ -3206,6 +3295,7 @@ func TestBatchCreateTasks_SuccessABCTopologicalOrder(t *testing.T) {
 // 201 response body already contains sandbox, budget, and schedule fields
 // without requiring a subsequent fetch.
 func TestCreateTask_ReturnsSandboxBudgetAndScheduleInBody(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	futureTime := time.Now().Add(2 * time.Hour).Truncate(time.Second).UTC()
 
@@ -3250,6 +3340,7 @@ func (creationOnlyRunner) GenerateTitleBackground(uuid.UUID, string) {}
 // task (sandbox + budget + schedule) emits exactly one SSE delta, not one per
 // post-create update call.
 func TestCreateTask_EmitsOnlyOneDelta(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.runner = creationOnlyRunner{h.runner}
 
@@ -3295,6 +3386,7 @@ drain:
 // the batch payload — harness choice lives on the agent a flow step
 // references.
 func TestBatchCreateTasks_ReturnsTasksAndDeps(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	body := `{"tasks":[
@@ -3342,6 +3434,7 @@ func TestBatchCreateTasks_ReturnsTasksAndDeps(t *testing.T) {
 // TestBatchCreateTasks_EmitsOneDeltaPerTask verifies that each batch task
 // emits exactly one SSE delta.
 func TestBatchCreateTasks_EmitsOneDeltaPerTask(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.runner = creationOnlyRunner{h.runner}
 
@@ -3382,6 +3475,7 @@ drain2:
 // a task's ScheduledAt is persisted atomically at creation time, so
 // tryAutoPromote cannot promote it before the schedule fires.
 func TestCreateTask_ScheduledTaskNotAutoPromotedBeforeScheduledAt(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutoimplement(true)
 
@@ -3421,6 +3515,7 @@ func TestCreateTask_ScheduledTaskNotAutoPromotedBeforeScheduledAt(t *testing.T) 
 // TestWatcherBreaker_AutoSyncDoesNotAffectAutoPromote verifies that opening
 // the "auto-sync" circuit breaker leaves the "auto-promote" breaker closed.
 func TestWatcherBreaker_AutoSyncDoesNotAffectAutoPromote(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	// Open the auto-sync breaker via a simulated failure.
@@ -3437,6 +3532,7 @@ func TestWatcherBreaker_AutoSyncDoesNotAffectAutoPromote(t *testing.T) {
 // TestWatcherBreaker_AutoRecoversAfterTimeout verifies that a breaker returns
 // to closed (healthy) once its backoff time has elapsed.
 func TestWatcherBreaker_AutoRecoversAfterTimeout(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	wb := &watcherBreaker{
 		breaker: circuitbreaker.NewBackoff(circuitbreaker.BackoffConfig{
@@ -3461,6 +3557,7 @@ func TestWatcherBreaker_AutoRecoversAfterTimeout(t *testing.T) {
 // TestWatcherBreaker_RecordSuccessResets verifies that recordSuccess resets
 // the failure counter and closes the breaker.
 func TestWatcherBreaker_RecordSuccessResets(t *testing.T) {
+	t.Parallel()
 	wb := newWatcherBreaker()
 
 	wb.recordFailure(nil, "error 1")
@@ -3486,6 +3583,7 @@ func TestWatcherBreaker_RecordSuccessResets(t *testing.T) {
 // TestGetConfig_IncludesWatcherHealth verifies that GET /api/config includes
 // a watcher_health array with all watcher entries.
 func TestGetConfig_IncludesWatcherHealth(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
@@ -3562,6 +3660,7 @@ func TestGetConfig_IncludesWatcherHealth(t *testing.T) {
 
 // TestSearchTasks_ShortQuery verifies that q < 2 runes returns 400.
 func TestSearchTasks_ShortQuery(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/search?q=a", nil)
 	w := httptest.NewRecorder()
@@ -3573,6 +3672,7 @@ func TestSearchTasks_ShortQuery(t *testing.T) {
 
 // TestSearchTasks_EmptyQuery verifies that an empty q returns 400.
 func TestSearchTasks_EmptyQuery(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/search", nil)
 	w := httptest.NewRecorder()
@@ -3584,6 +3684,7 @@ func TestSearchTasks_EmptyQuery(t *testing.T) {
 
 // TestSearchTasks_NoResults verifies that a valid query with no matches returns an empty array.
 func TestSearchTasks_NoResults(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/search?q=nonexistent", nil)
 	w := httptest.NewRecorder()
@@ -3602,6 +3703,7 @@ func TestSearchTasks_NoResults(t *testing.T) {
 
 // TestSearchTasks_MatchesPrompt verifies that a query matching a task's prompt is returned.
 func TestSearchTasks_MatchesPrompt(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	_, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "fix authentication bug in login", Timeout: 5})
@@ -3630,6 +3732,7 @@ func TestSearchTasks_MatchesPrompt(t *testing.T) {
 
 // TestGetStats_EmptyStore verifies that GetStats returns a 200 with stats for an empty store.
 func TestGetStats_EmptyStore(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/stats", nil)
 	w := httptest.NewRecorder()
@@ -3645,6 +3748,7 @@ func TestGetStats_EmptyStore(t *testing.T) {
 
 // TestGetStats_UnknownWorkspace verifies that filtering by unknown workspace returns 400.
 func TestGetStats_UnknownWorkspace(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	_, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "some task", Timeout: 5})
@@ -3661,6 +3765,7 @@ func TestGetStats_UnknownWorkspace(t *testing.T) {
 
 // TestUpdateTask_SetTags verifies that tags can be updated via PATCH.
 func TestUpdateTask_SetTags(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "tagged task", Timeout: 15})
@@ -3686,6 +3791,7 @@ func TestUpdateTask_SetTags(t *testing.T) {
 
 // TestUpdateTask_SetTagsEmpty verifies that an empty tags slice clears existing tags.
 func TestUpdateTask_SetTagsEmpty(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "tagged task", Timeout: 15})
@@ -3712,6 +3818,7 @@ func TestUpdateTask_SetTagsEmpty(t *testing.T) {
 // TestUpdateTask_WaitingBudgetUpdate verifies that budget limits can be raised
 // for a task in the waiting state.
 func TestUpdateTask_WaitingBudgetUpdate(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task", Timeout: 15})
@@ -3736,6 +3843,7 @@ func TestUpdateTask_WaitingBudgetUpdate(t *testing.T) {
 
 // TestUpdateTask_RetryFromWaiting verifies that a waiting task can be retried to backlog.
 func TestUpdateTask_RetryFromWaiting(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task", Timeout: 15})
@@ -3760,6 +3868,7 @@ func TestUpdateTask_RetryFromWaiting(t *testing.T) {
 // TestUpdateTask_CustomPassPattern verifies that valid custom pass patterns
 // can be set on a backlog task.
 func TestUpdateTask_CustomPassPattern(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "pattern task", Timeout: 15})
@@ -3783,6 +3892,7 @@ func TestUpdateTask_CustomPassPattern(t *testing.T) {
 // TestUpdateTask_InvalidCustomPassPattern verifies that an invalid regex in
 // custom_pass_patterns returns 400.
 func TestUpdateTask_InvalidCustomPassPattern(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "pattern task", Timeout: 15})
@@ -3801,6 +3911,7 @@ func TestUpdateTask_InvalidCustomPassPattern(t *testing.T) {
 // TestUpdateTask_InvalidCustomFailPattern verifies that an invalid regex in
 // custom_fail_patterns returns 400.
 func TestUpdateTask_InvalidCustomFailPattern(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "pattern task", Timeout: 15})
@@ -3819,6 +3930,7 @@ func TestUpdateTask_InvalidCustomFailPattern(t *testing.T) {
 // TestUpdateTask_FreshStartRetry verifies that a retry with fresh_start=true
 // clears the session and resets to backlog.
 func TestUpdateTask_FreshStartRetry(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "original", Timeout: 15})
@@ -3848,6 +3960,7 @@ func TestUpdateTask_FreshStartRetry(t *testing.T) {
 // TestCancelTask_ClearsOrphanedDependency verifies that cancelling task A via the
 // handler removes A from B.DependsOn so B is no longer permanently blocked.
 func TestCancelTask_ClearsOrphanedDependency(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -3872,6 +3985,7 @@ func TestCancelTask_ClearsOrphanedDependency(t *testing.T) {
 // TestDeleteTask_ClearsOrphanedDependency verifies that deleting task A via the
 // handler removes A from B.DependsOn so B is no longer permanently blocked.
 func TestDeleteTask_ClearsOrphanedDependency(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -3898,6 +4012,7 @@ func TestDeleteTask_ClearsOrphanedDependency(t *testing.T) {
 // TestCancelTask_RemovesOnlyOrphanedEntry verifies that when C depends on both A
 // and B, cancelling A removes only A from C.DependsOn while leaving B intact.
 func TestCancelTask_RemovesOnlyOrphanedEntry(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -3923,6 +4038,7 @@ func TestCancelTask_RemovesOnlyOrphanedEntry(t *testing.T) {
 // TestAutoPromote_PromotesAfterOrphanedDepCleared verifies that after A and B are
 // both cancelled (removing them from C.DependsOn), the auto-promoter promotes C.
 func TestAutoPromote_PromotesAfterOrphanedDepCleared(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutoimplement(true)
 	ctx := context.Background()
@@ -3958,6 +4074,7 @@ func TestAutoPromote_PromotesAfterOrphanedDepCleared(t *testing.T) {
 // TestCreateTask_FlowFieldPersisted asserts explicit flow request
 // bodies round-trip to the stored task without mutation.
 func TestCreateTask_FlowFieldPersisted(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	body := `{"prompt": "refine this", "flow": "implement", "timeout": 5}`
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(body))
@@ -3977,6 +4094,7 @@ func TestCreateTask_FlowFieldPersisted(t *testing.T) {
 }
 
 func TestPatchTask_RejectedWhenLocked(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 	ctx := context.Background()
 

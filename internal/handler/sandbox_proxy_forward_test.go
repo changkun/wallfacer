@@ -74,6 +74,7 @@ func sandboxCaller(t *testing.T) (token string, p *handler.SandboxProxy) {
 // The provider gets the server's key and never the sandbox's token, and its
 // answer is passed on as it is.
 func TestSandboxProxy_ReplacesTheCredential(t *testing.T) {
+	t.Parallel()
 	token, p := sandboxCaller(t)
 	cases := []struct {
 		path, url          string

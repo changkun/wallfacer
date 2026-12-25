@@ -43,6 +43,7 @@ func (f *dispatchFixture) wantCommit(t *testing.T, subject string, files ...stri
 // TestSpecCommits_Lifecycle sends specs to the board, takes one back and lets
 // the task of the other finish. Each step commits the specs it changed.
 func TestSpecCommits_Lifecycle(t *testing.T) {
+	t.Parallel()
 	const a, b = "specs/local/a.md", "specs/local/b.md"
 	f := newSpecRepo(t, a, b)
 
@@ -67,6 +68,7 @@ func TestSpecCommits_Lifecycle(t *testing.T) {
 // board, and undoes that. The spec stays linked to its task, and the task
 // stays as it was.
 func TestSpecCommits_UndoKeepsTheTask(t *testing.T) {
+	t.Parallel()
 	const path = "specs/local/a.md"
 	f := newSpecRepo(t, path)
 	taskID := f.dispatch(t, false, path).Dispatched[0].TaskID
@@ -94,6 +96,7 @@ func TestSpecCommits_UndoKeepsTheTask(t *testing.T) {
 // TestSpecCommits_UnarchiveAnswersTheStatus brings back an archived spec with
 // the status it had, and says which that is.
 func TestSpecCommits_UnarchiveAnswersTheStatus(t *testing.T) {
+	t.Parallel()
 	const path = "specs/local/a.md"
 	f := newSpecRepo(t)
 	writeTestSpec(t, f.ws, path, specInStatus(spec.StatusComplete))

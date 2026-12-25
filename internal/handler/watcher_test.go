@@ -38,6 +38,7 @@ func makeTask(status store.TaskStatus) store.Task {
 }
 
 func TestRunTwoPhase(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	tests := []struct {
@@ -226,6 +227,7 @@ func TestRunTwoPhase(t *testing.T) {
 }
 
 func TestRunTwoPhase_Phase2MissCallbackFired(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	candidate := makeTask(store.TaskStatusBacklog)
 	missCallbackFired := false
@@ -249,6 +251,7 @@ func TestRunTwoPhase_Phase2MissCallbackFired(t *testing.T) {
 }
 
 func TestRunTwoPhase_Phase2MissCallbackNotFiredOnSuccess(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	candidate := makeTask(store.TaskStatusBacklog)
 	missCallbackFired := false
@@ -272,6 +275,7 @@ func TestRunTwoPhase_Phase2MissCallbackNotFiredOnSuccess(t *testing.T) {
 }
 
 func TestRunTwoPhase_Phase2MissCallbackNotFiredOnError(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	candidate := makeTask(store.TaskStatusBacklog)
 	missCallbackFired := false
@@ -298,6 +302,7 @@ func TestRunTwoPhase_Phase2MissCallbackNotFiredOnError(t *testing.T) {
 // returns a non-nil error the OnPhase1Error callback is invoked and Phase2 is
 // never entered.
 func TestRunTwoPhase_Phase1Error_CallsOnPhase1Error(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	sentinelErr := errors.New("injected store error")
 
@@ -330,6 +335,7 @@ func TestRunTwoPhase_Phase1Error_CallsOnPhase1Error(t *testing.T) {
 // OnPhase1Error callback that calls recordFailure on a watcherBreaker opens
 // the breaker, and that Phase2 is never entered.
 func TestRunTwoPhase_Phase1Error_CircuitBreakerRecordsFailure(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	wb := newWatcherBreaker()
 	sentinelErr := errors.New("store unavailable")
@@ -361,6 +367,7 @@ func TestRunTwoPhase_Phase1Error_CircuitBreakerRecordsFailure(t *testing.T) {
 // TestRunTwoPhase_Phase1Error_OnPhase1ErrorNotCalledOnSuccess verifies that
 // OnPhase1Error is NOT invoked when Phase1 succeeds.
 func TestRunTwoPhase_Phase1Error_OnPhase1ErrorNotCalledOnSuccess(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	candidate := makeTask(store.TaskStatusBacklog)
 	onPhase1ErrorCalled := false
@@ -387,6 +394,7 @@ func TestRunTwoPhase_Phase1Error_OnPhase1ErrorNotCalledOnSuccess(t *testing.T) {
 // that OnPhase1Error is NOT invoked when Phase1 returns (nil, nil) — the normal
 // "nothing to do" signal.
 func TestRunTwoPhase_Phase1Error_OnPhase1ErrorNotCalledOnNilCandidate(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	onPhase1ErrorCalled := false
 

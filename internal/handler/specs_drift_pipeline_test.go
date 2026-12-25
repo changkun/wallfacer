@@ -123,6 +123,7 @@ func TestDriftRoute_VerdictWithoutCommit(t *testing.T) {
 // TestDriftRoute_SpecThatCannotBeWritten leaves the spec in the last state that
 // was written when its folder turns read-only before or during the test.
 func TestDriftRoute_SpecThatCannotBeWritten(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name    string
 		during  bool // the folder turns read-only while the tester runs
@@ -164,6 +165,7 @@ func TestDriftRoute_SpecThatCannotBeWritten(t *testing.T) {
 // TestDriftRoute_DependentThatCannotBeWritten marks the source stale although
 // one of the specs that depend on it cannot be rewritten.
 func TestDriftRoute_DependentThatCannotBeWritten(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	writeDriftSource(t, ws)
 	writeFanoutSpec(t, ws, "other/dep.md", "validated", "Dep.", []string{driftSource}, nil)
@@ -179,6 +181,7 @@ func TestDriftRoute_DependentThatCannotBeWritten(t *testing.T) {
 
 // TestDriftRoute_UnparseableSpec does not test a spec that cannot be read.
 func TestDriftRoute_UnparseableSpec(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	writeDriftSource(t, ws)
 	writeTestSpec(t, ws, driftSource, unparseableSpec)
@@ -194,6 +197,7 @@ func TestDriftRoute_UnparseableSpec(t *testing.T) {
 // TestDriftRoute_WithoutTester completes the spec, and leaves one alone that
 // cannot be written.
 func TestDriftRoute_WithoutTester(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	writeDriftSource(t, ws)
 	completeTask(ws, nil, "", "")

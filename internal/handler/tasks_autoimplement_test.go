@@ -25,6 +25,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/constants"
@@ -183,6 +184,7 @@ func TestTryAutoPromote_Phase1StoreErrorsLogAndOpenBreaker(t *testing.T) {
 //     Phase1 found the task and Phase2 attempted to process it (i.e., Phase1 did
 //     NOT skip it after the rollback).
 func TestTryAutoTest_UpdateStatusFailure_RollsBackIsTestRun(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("os.Chmod cannot enforce read-only directories on Windows")
 	}
@@ -272,6 +274,7 @@ func TestTryAutoTest_UpdateStatusFailure_RollsBackIsTestRun(t *testing.T) {
 // than pauseAllAutomation, so global autoimplement remains enabled and no other
 // watcher breakers are affected.
 func TestTryAutoTest_Phase2StoreError_OpensOnlyAutoTestBreaker(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("os.Chmod cannot enforce read-only directories on Windows")
 	}
@@ -337,6 +340,7 @@ func taskWithDeps(id uuid.UUID, deps ...uuid.UUID) store.Task {
 }
 
 func TestTaskReachable(t *testing.T) {
+	t.Parallel()
 	a := uuid.New()
 	b := uuid.New()
 	c := uuid.New()
@@ -472,6 +476,7 @@ func TestTaskReachable(t *testing.T) {
 // allowing tests to verify the function does not panic or block indefinitely.
 
 func TestStartAutoPromoter_ExitsOnCancel(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel() // pre-cancel so the goroutine exits via ctx.Done()
@@ -480,6 +485,7 @@ func TestStartAutoPromoter_ExitsOnCancel(t *testing.T) {
 }
 
 func TestStartAutoRetrier_ExitsOnCancel(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel() // pre-cancel so recovery scan completes and goroutine exits
@@ -488,6 +494,7 @@ func TestStartAutoRetrier_ExitsOnCancel(t *testing.T) {
 }
 
 func TestStartWaitingSyncWatcher_ExitsOnCancel(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -511,25 +518,8 @@ func TestAutoTester_SettleDelayDefersTrigger(t *testing.T) {
 
 	// Create a waiting task with a worktree so it would be eligible for
 	// auto-test once the watcher runs.
-	repo, err := os.MkdirTemp("", "wallfacer-test-repo-*")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(repo) })
-	gitRun(t, repo, "init", "-b", "main")
-	gitRun(t, repo, "config", "user.email", "test@example.com")
-	gitRun(t, repo, "config", "user.name", "Test")
-	if err := os.WriteFile(filepath.Join(repo, "file.txt"), []byte("initial\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	gitRun(t, repo, "add", ".")
-	gitRun(t, repo, "commit", "-m", "initial commit")
-
-	// t.TempDir rather than os.MkdirTemp: the framework removes it and fails
-	// the test if it cannot, where a cleanup that swallows the error leaves
-	// the directory under TMPDIR for the life of the machine.
-	wtParent := t.TempDir()
-	wt := filepath.Join(wtParent, "wt")
+	repo := setupRepo(t)
+	wt := filepath.Join(t.TempDir(), "wt")
 	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
 
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task", Timeout: 15})
@@ -563,7 +553,7 @@ func TestAutoTester_SettleDelayDefersTrigger(t *testing.T) {
 	// Poll until the watcher transitions the task out of waiting.
 	// In the test environment the container runner is not available, so the
 	// task may end up in "failed" — the important thing is it left "waiting".
-	waittest.For(t, 10*time.Second, func() bool {
+	waittest.For(t, testwait.Limit, func() bool {
 		got, _ := h.store.GetTask(ctx, task.ID)
 		return got.Status != store.TaskStatusWaiting
 	})
@@ -583,25 +573,8 @@ func TestAutoSubmitter_SettleDelayDefersTrigger(t *testing.T) {
 
 	// Create a waiting task that qualifies for auto-submit: has worktrees,
 	// passing test result, up to date, no conflicts.
-	repo, err := os.MkdirTemp("", "wallfacer-test-repo-*")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(repo) })
-	gitRun(t, repo, "init", "-b", "main")
-	gitRun(t, repo, "config", "user.email", "test@example.com")
-	gitRun(t, repo, "config", "user.name", "Test")
-	if err := os.WriteFile(filepath.Join(repo, "file.txt"), []byte("initial\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	gitRun(t, repo, "add", ".")
-	gitRun(t, repo, "commit", "-m", "initial commit")
-
-	// t.TempDir rather than os.MkdirTemp: the framework removes it and fails
-	// the test if it cannot, where a cleanup that swallows the error leaves
-	// the directory under TMPDIR for the life of the machine.
-	wtParent := t.TempDir()
-	wt := filepath.Join(wtParent, "wt")
+	repo := setupRepo(t)
+	wt := filepath.Join(t.TempDir(), "wt")
 	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
 
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task", Timeout: 15})
@@ -630,7 +603,7 @@ func TestAutoSubmitter_SettleDelayDefersTrigger(t *testing.T) {
 	}
 
 	// Poll until auto-submit transitions the task out of waiting.
-	waittest.For(t, 10*time.Second, func() bool {
+	waittest.For(t, testwait.Limit, func() bool {
 		got, _ := h.store.GetTask(ctx, task.ID)
 		return got.Status != store.TaskStatusWaiting
 	})
@@ -641,6 +614,7 @@ func TestAutoSubmitter_SettleDelayDefersTrigger(t *testing.T) {
 // TestCheckConcurrencyAndUpdateStatus_Success verifies that a valid backlog →
 // in_progress transition returns true and leaves the task in_progress.
 func TestCheckConcurrencyAndUpdateStatus_Success(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -663,6 +637,7 @@ func TestCheckConcurrencyAndUpdateStatus_Success(t *testing.T) {
 // calls. It also verifies that resetting the cache (Store(0)) causes the next
 // call to re-read the updated file value.
 func TestMaxConcurrentTasks_Caching(t *testing.T) {
+	t.Parallel()
 	h, envPath := newTestHandlerWithEnv(t)
 
 	// Write an initial MaxParallelTasks value to the env file.
@@ -702,6 +677,7 @@ func TestMaxConcurrentTasks_Caching(t *testing.T) {
 // TestMaxTestConcurrentTasks_Caching mirrors TestMaxConcurrentTasks_Caching
 // for the test-parallel limit.
 func TestMaxTestConcurrentTasks_Caching(t *testing.T) {
+	t.Parallel()
 	h, envPath := newTestHandlerWithEnv(t)
 
 	initialLimit := "3"
@@ -737,6 +713,7 @@ func TestMaxTestConcurrentTasks_Caching(t *testing.T) {
 // UpdateEnvConfig with a new MaxParallelTasks value invalidates the in-process
 // cache so that the next call to maxConcurrentTasks reflects the new limit.
 func TestUpdateEnvConfig_InvalidatesParallelLimitCache(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	// Prime the cache. Host mode caps parallelism to 1 when no explicit
@@ -768,6 +745,7 @@ func TestUpdateEnvConfig_InvalidatesParallelLimitCache(t *testing.T) {
 // TestUpdateEnvConfig_InvalidatesTestParallelLimitCache mirrors the above for
 // the test-parallel limit.
 func TestUpdateEnvConfig_InvalidatesTestParallelLimitCache(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	initial := h.maxTestConcurrentTasks()
@@ -795,6 +773,7 @@ func TestUpdateEnvConfig_InvalidatesTestParallelLimitCache(t *testing.T) {
 // whose LastFetchErrorAt is within the 5-minute window is NOT selected for
 // auto-submission, even when it has passed testing and its worktrees are up to date.
 func TestTryAutoSubmit_SkipsTaskWithRecentFetchError(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutoimplement(true)
 	h.SetAutosubmit(true)
@@ -847,6 +826,7 @@ func TestTryAutoSubmit_SkipsTaskWithRecentFetchError(t *testing.T) {
 // auto-submit regardless of whether the task had repos that actually needed
 // remote checks.
 func TestTryAutoSubmit_LocalRepoIgnoresStaleFetchError(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutoimplement(true)
 	h.SetAutosubmit(true)
@@ -896,6 +876,7 @@ func TestTryAutoSubmit_LocalRepoIgnoresStaleFetchError(t *testing.T) {
 // only a single best candidate, causing the promoter to advance one task per
 // 60-second tick even when multiple slots were available.
 func TestTryAutoPromote_PromotesMultipleTasks(t *testing.T) {
+	t.Parallel()
 	h, envPath := newTestHandlerWithEnv(t)
 	// The runner caps default parallel to 1 to avoid claude/codex state
 	// races; opt into a higher limit so this test exercises the
@@ -941,6 +922,7 @@ func TestTryAutoPromote_PromotesMultipleTasks(t *testing.T) {
 // not exceed the concurrency limit when more backlog tasks exist than available
 // slots.
 func TestTryAutoPromote_RespectsCapacityLimit(t *testing.T) {
+	t.Parallel()
 	h, envPath := newTestHandlerWithEnv(t)
 	h.SetAutoimplement(true)
 
@@ -999,6 +981,7 @@ func TestTryAutoPromote_RespectsCapacityLimit(t *testing.T) {
 // has already promoted a waiting task to in_progress between the snapshot read
 // and the status transition.
 func TestCheckAndSyncWaitingTasks_SkipsAlreadyPromotedTask(t *testing.T) {
+	t.Parallel()
 	h := newStaticWorkspaceHandler(t, nil)
 	h.SetAutoimplement(true)
 	ctx := context.Background()
@@ -1040,6 +1023,7 @@ func TestCheckAndSyncWaitingTasks_SkipsAlreadyPromotedTask(t *testing.T) {
 // ClearFetchFailure is called (simulating a successful subsequent fetch), the
 // previously blocked task becomes eligible and is auto-submitted.
 func TestTryAutoSubmit_AllowsTaskAfterFetchErrorCleared(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutoimplement(true)
 	h.SetAutosubmit(true)
@@ -1093,6 +1077,7 @@ func TestTryAutoSubmit_AllowsTaskAfterFetchErrorCleared(t *testing.T) {
 }
 
 func TestAutoPromoter_SkipsLockedTask(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 	h.SetAutoimplement(true)
 

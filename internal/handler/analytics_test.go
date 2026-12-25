@@ -76,6 +76,7 @@ func same(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
 // Both cost pages show the same total for the same days, and their rows add up
 // to it.
 func TestAnalytics_PagesAgree(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	a := newManagedAPI(t, ws)
 	now := time.Now()
@@ -131,6 +132,7 @@ func TestAnalytics_PagesAgree(t *testing.T) {
 // The chats of the viewed workspace are part of what it spent, those of others
 // are not.
 func TestAnalytics_Chats(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	a := newAPI(t, ws)
 	for group, usd := range map[string]float64{prompts.WorkspaceDataKey([]string{ws}): 0.25, "another": 4} {
@@ -146,6 +148,7 @@ func TestAnalytics_Chats(t *testing.T) {
 }
 
 func TestAnalytics_UnusableDays(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	for _, path := range []string{"/api/usage", "/api/stats", "/api/debug/spans"} {
 		for _, days := range []string{"x", "-1", "2.5", "100000"} {
@@ -156,6 +159,7 @@ func TestAnalytics_UnusableDays(t *testing.T) {
 
 // Timing follows the days that are asked for and the workspace that is open.
 func TestAnalytics_Timing(t *testing.T) {
+	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
 	a.seed(t, store.TaskStatusDone, "")
 	a.seed(t, store.TaskStatusFailed, "")

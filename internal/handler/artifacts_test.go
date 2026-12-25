@@ -51,6 +51,7 @@ func serveArtifact(t *testing.T, h *Handler, relPath string) *httptest.ResponseR
 }
 
 func TestServeArtifact_ServesHTMLWithType(t *testing.T) {
+	t.Parallel()
 	h := &Handler{workspaces: []string{writeArtifactFixture(t)}}
 	rec := serveArtifact(t, h, "deck.html")
 	if rec.Code != http.StatusOK {
@@ -68,6 +69,7 @@ func TestServeArtifact_ServesHTMLWithType(t *testing.T) {
 }
 
 func TestServeArtifact_NestedPath(t *testing.T) {
+	t.Parallel()
 	h := &Handler{workspaces: []string{writeArtifactFixture(t)}}
 	rec := serveArtifact(t, h, "sub/r.html")
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "nested") {
@@ -76,6 +78,7 @@ func TestServeArtifact_NestedPath(t *testing.T) {
 }
 
 func TestServeArtifact_RejectsTraversalOutOfRoot(t *testing.T) {
+	t.Parallel()
 	// escape.html has a whitelisted extension but lives outside artifacts/, so
 	// only os.OpenRoot containment (not the content-type policy) can stop it.
 	h := &Handler{workspaces: []string{writeArtifactFixture(t)}}
@@ -89,6 +92,7 @@ func TestServeArtifact_RejectsTraversalOutOfRoot(t *testing.T) {
 }
 
 func TestServeArtifact_RejectsNonWebExtension(t *testing.T) {
+	t.Parallel()
 	h := &Handler{workspaces: []string{writeArtifactFixture(t)}}
 	rec := serveArtifact(t, h, "notes.go")
 	if rec.Code != http.StatusNotFound {
@@ -97,6 +101,7 @@ func TestServeArtifact_RejectsNonWebExtension(t *testing.T) {
 }
 
 func TestServeArtifact_MissingFileIs404(t *testing.T) {
+	t.Parallel()
 	h := &Handler{workspaces: []string{writeArtifactFixture(t)}}
 	if rec := serveArtifact(t, h, "nope.html"); rec.Code != http.StatusNotFound {
 		t.Fatalf("missing file returned %d, want 404", rec.Code)
@@ -104,6 +109,7 @@ func TestServeArtifact_MissingFileIs404(t *testing.T) {
 }
 
 func TestServeArtifact_NoWorkspaceIs404(t *testing.T) {
+	t.Parallel()
 	h := &Handler{}
 	if rec := serveArtifact(t, h, "deck.html"); rec.Code != http.StatusNotFound {
 		t.Fatalf("no-workspace returned %d, want 404", rec.Code)
@@ -111,6 +117,7 @@ func TestServeArtifact_NoWorkspaceIs404(t *testing.T) {
 }
 
 func TestListArtifacts_ListsWebFilesOnly(t *testing.T) {
+	t.Parallel()
 	h := &Handler{workspaces: []string{writeArtifactFixture(t)}}
 	req := httptest.NewRequest(http.MethodGet, "/api/artifacts", nil)
 	rec := httptest.NewRecorder()
@@ -147,6 +154,7 @@ func TestListArtifacts_ListsWebFilesOnly(t *testing.T) {
 // the lexically last file the newest mtime, so a walk-order or ascending sort
 // would fail here.
 func TestListArtifacts_NewestFirst(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	art := filepath.Join(ws, "artifacts")
 	if err := os.MkdirAll(art, 0o755); err != nil {
@@ -190,6 +198,7 @@ func TestListArtifacts_NewestFirst(t *testing.T) {
 }
 
 func TestListArtifacts_EmptyWhenNoDir(t *testing.T) {
+	t.Parallel()
 	h := &Handler{workspaces: []string{t.TempDir()}} // no artifacts/ subdir
 	req := httptest.NewRequest(http.MethodGet, "/api/artifacts", nil)
 	rec := httptest.NewRecorder()

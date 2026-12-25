@@ -89,6 +89,7 @@ func TestHostRoute_SwitchOrgFailures(t *testing.T) {
 // TestHostRoute_WhiteboardFailures reports a whiteboard that cannot be read or
 // saved and a request body that cannot be read.
 func TestHostRoute_WhiteboardFailures(t *testing.T) {
+	t.Parallel()
 	h, dir := newWhiteboardHandler(t)
 	put := func(body string) *httptest.ResponseRecorder {
 		return callRoute(t, h.PutWhiteboard, http.MethodPut, "/api/whiteboard", body)
@@ -115,6 +116,7 @@ func TestHostRoute_WhiteboardFailures(t *testing.T) {
 // TestHostRoute_SystemPromptFailures refuses a broken body and reports an
 // override that cannot be removed.
 func TestHostRoute_SystemPromptFailures(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	names := decodeResponse[[]systemPromptResponse](t, callRoute(t, h.ListSystemPrompts, http.MethodGet, "/api/system-prompts", ""))
 	name := names[0].Name
@@ -129,6 +131,7 @@ func TestHostRoute_SystemPromptFailures(t *testing.T) {
 // TestHostRoute_ArtifactFolders lists no artifact below hidden and dependency
 // folders, and serves neither a folder nor a request without a path.
 func TestHostRoute_ArtifactFolders(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	for _, path := range []string{"artifacts/a.html", "artifacts/.cache/b.html", "artifacts/node_modules/c.html", "artifacts/dir.html/d.html"} {
 		writeTestSpec(t, ws, path, "<p>page</p>")

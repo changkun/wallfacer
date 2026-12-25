@@ -46,6 +46,7 @@ func runDriftHook(t *testing.T, tester spec.DriftTester, sourceRel string, seed 
 }
 
 func TestDriftPipeline_MinimalToComplete(t *testing.T) {
+	t.Parallel()
 	tester := stubTester{verdict: spec.DriftVerdict{
 		Criteria: spec.DriftCriteria{Satisfied: 6, Total: 6},
 		Summary:  "matches intent",
@@ -70,6 +71,7 @@ func TestDriftPipeline_MinimalToComplete(t *testing.T) {
 }
 
 func TestDriftPipeline_SignificantToStaleWithFanout(t *testing.T) {
+	t.Parallel()
 	// Criteria-absent verdict with missing files → significant → stale + fan-out.
 	tester := stubTester{verdict: spec.DriftVerdict{Missing: []string{"core.go"}}}
 	ws := runDriftHook(t, tester, "specs/source.md", func(ws string) {
@@ -99,6 +101,7 @@ func TestDriftPipeline_SignificantToStaleWithFanout(t *testing.T) {
 }
 
 func TestDriftPipeline_ModerateCompletesWithFanout(t *testing.T) {
+	t.Parallel()
 	// Moderate drift: 7/10 criteria, two unexpected files → complete + fan-out.
 	tester := stubTester{verdict: spec.DriftVerdict{
 		Unexpected: []string{"a.go", "b.go"},
@@ -120,6 +123,7 @@ func TestDriftPipeline_ModerateCompletesWithFanout(t *testing.T) {
 }
 
 func TestDriftPipeline_TesterFailureHoldsAtTesting(t *testing.T) {
+	t.Parallel()
 	tester := stubTester{err: context.DeadlineExceeded}
 	ws := runDriftHook(t, tester, "specs/source.md", func(ws string) {
 		writeFanoutSpec(t, ws, "source.md", "validated", "Source", nil, []string{"internal/x/"})
@@ -135,6 +139,7 @@ func TestDriftPipeline_TesterFailureHoldsAtTesting(t *testing.T) {
 }
 
 func TestDriftPipeline_SkipsNonValidated(t *testing.T) {
+	t.Parallel()
 	// A spec already stale (e.g. upstream changed mid-implementation) is skipped.
 	tester := stubTester{verdict: spec.DriftVerdict{Criteria: spec.DriftCriteria{Satisfied: 1, Total: 1}}}
 	ws := runDriftHook(t, tester, "specs/source.md", func(ws string) {
@@ -185,6 +190,7 @@ func revertHead(t *testing.T, ws string) {
 // workspace key is absent, base and tip are resolved from the SAME repo rather
 // than paired across repos by nondeterministic map iteration.
 func TestTaskCommitRange_MultiRepoSameRepoPairing(t *testing.T) {
+	t.Parallel()
 	task := store.Task{
 		BaseCommitHashes: map[string]string{"/repo/a": "baseA", "/repo/b": "baseB"},
 		CommitHashes:     map[string]string{"/repo/a": "tipA", "/repo/b": "tipB"},

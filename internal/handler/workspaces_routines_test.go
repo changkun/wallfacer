@@ -38,6 +38,7 @@ func (a *api) createWorkspace(t *testing.T, name string, folders ...string) work
 }
 
 func TestWorkspaceRequest_Refusals(t *testing.T) {
+	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
 	folder := t.TempDir()
 	ws := a.createWorkspace(t, "tools", folder)
@@ -72,6 +73,7 @@ func TestWorkspaceRequest_Refusals(t *testing.T) {
 // A workspace whose folder has disappeared cannot be opened, and the one that
 // is open stays open.
 func TestWorkspaceRequest_OpeningOneWhoseFolderIsGone(t *testing.T) {
+	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
 	folder := filepath.Join(t.TempDir(), "gone")
 	must(t, os.Mkdir(folder, 0o700))
@@ -92,6 +94,7 @@ func TestWorkspaceRequest_OpeningOneWhoseFolderIsGone(t *testing.T) {
 
 // Another person's workspace answers like one that does not exist.
 func TestWorkspaceRequest_OthersWorkspacesAreHidden(t *testing.T) {
+	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
 	a.user = &authkit.Identity{Sub: "alice", OrgID: "acme"}
 	ws := a.createWorkspace(t, "private", t.TempDir())
@@ -183,6 +186,7 @@ func (a *api) routines(t *testing.T) []routineReply {
 // The scheduler shows when a routine runs next, and stops showing it once the
 // routine is switched off.
 func TestRoutineRequest_ScheduleFollowsTheSwitch(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	ctx, stop := context.WithCancel(t.Context())
 	t.Cleanup(stop) // before the test's goroutines are waited for
@@ -214,6 +218,7 @@ func TestRoutineRequest_ScheduleFollowsTheSwitch(t *testing.T) {
 // A routine runs an interval after its last run, however often the server was
 // started since. One whose time has passed runs at once, and only once.
 func TestRoutineRequest_ScheduleSurvivesARestart(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	routine := func(prompt string, last time.Time, enabled bool) uuid.UUID {
 		task, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{
@@ -260,6 +265,7 @@ func TestRoutineRequest_ScheduleSurvivesARestart(t *testing.T) {
 
 // Running a routine now starts a task with its prompt.
 func TestRoutineRequest_RunNow(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	ctx, stop := context.WithCancel(t.Context())
 	t.Cleanup(stop)
@@ -287,6 +293,7 @@ func TestRoutineRequest_RunNow(t *testing.T) {
 
 // A routine keeps what it was created with and gives it to its tasks.
 func TestRoutineRequest_SettingsReachTheTasks(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	const settings = `"title":"Links","criteria":"none is broken","model":"opus","sandbox":"claude",` +
 		`"max_cost_usd":3,"max_input_tokens":2000,"timeout":15`
@@ -321,6 +328,7 @@ func TestRoutineRequest_SettingsReachTheTasks(t *testing.T) {
 
 // What a routine gives its tasks can be changed, and the rest stays as it was.
 func TestRoutineRequest_Change(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	rec := a.do(http.MethodPost, "/api/routines", `{"prompt":"check links","criteria":"all answer","interval_minutes":30}`)
 	wantReply(t, rec, http.StatusCreated, "")
@@ -349,6 +357,7 @@ func TestRoutineRequest_Change(t *testing.T) {
 }
 
 func TestRoutineRequest_Refusals(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	ordinary := a.seed(t, store.TaskStatusBacklog, "").String()
 	wantReply(t, a.do(http.MethodPost, "/api/routines/"+ordinary+"/trigger", ""), http.StatusUnprocessableEntity, `"routine_expected"`)
@@ -361,6 +370,7 @@ func TestRoutineRequest_Refusals(t *testing.T) {
 }
 
 func TestRoutineRequest_StoreFailures(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	rec := a.do(http.MethodPost, "/api/routines", `{"prompt":"check links","interval_minutes":30}`)
 	wantReply(t, rec, http.StatusCreated, "")
@@ -379,6 +389,7 @@ func TestRoutineRequest_StoreFailures(t *testing.T) {
 // The scheduler follows the workspace that is opened: a routine added there
 // gets its next run.
 func TestRoutineRequest_ScheduleFollowsTheOpenWorkspace(t *testing.T) {
+	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
 	ctx, stop := context.WithCancel(t.Context())
 	t.Cleanup(stop)
@@ -397,6 +408,7 @@ func TestRoutineRequest_ScheduleFollowsTheOpenWorkspace(t *testing.T) {
 // A workspace's own parallel limit holds from the moment it is set, and stays
 // with the workspace when its folders change.
 func TestWorkspaceRequest_ParallelLimitHoldsAtOnce(t *testing.T) {
+	t.Parallel()
 	folder := t.TempDir()
 	a := newManagedAPI(t, folder)
 	one := "/api/workspaces/" + a.activeWorkspace(t)

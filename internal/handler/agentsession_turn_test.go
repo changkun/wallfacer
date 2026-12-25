@@ -27,6 +27,7 @@ import (
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -164,7 +165,7 @@ func (f *turnFixture) send(t *testing.T, body map[string]any) *httptest.Response
 		t.Fatal(err)
 	}
 	rec := callRoute(t, f.h.SendAgentMessage, http.MethodPost, "/api/agent/messages", string(raw))
-	waittest.For(t, 10*time.Second, func() bool {
+	waittest.For(t, testwait.Limit, func() bool {
 		return !f.session.IsBusy() && f.session.LogReader("") == nil
 	})
 	return rec
@@ -255,6 +256,7 @@ func TestAgentTurn_ReplyCommitsSpecsAndResumes(t *testing.T) {
 // during the turn. The planning commit fails, and the reply is still stored,
 // without a plan round.
 func TestAgentTurn_CommitFailureKeepsTheReply(t *testing.T) {
+	t.Parallel()
 	ws := initGitTestRepo(t)
 	f := newTurnFixture(t, []string{ws}, scriptedTurn{
 		stdout: agentReply("s1", "Done."),
@@ -278,6 +280,7 @@ func TestAgentTurn_CommitFailureKeepsTheReply(t *testing.T) {
 // prompt names the spec, the thread stays pinned to it, and a later message
 // about a task is refused.
 func TestAgentTurn_FocusedSpecPinsTheThread(t *testing.T) {
+	t.Parallel()
 	const focused = "specs/local/login.md"
 	ws := t.TempDir()
 	writeTestSpec(t, ws, focused, testSpecDrafted)
@@ -312,6 +315,7 @@ func TestAgentTurn_FocusedSpecPinsTheThread(t *testing.T) {
 // the spec file exists before the agent runs, and the agent is told which file
 // to fill rather than given the scaffolding directive.
 func TestAgentTurn_CreateCommandScaffoldsTheSpec(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	const created = "specs/local/login-flow.md"
 	f := newTurnFixture(t, []string{ws}, scriptedTurn{
@@ -345,6 +349,7 @@ func TestAgentTurn_CreateCommandScaffoldsTheSpec(t *testing.T) {
 // TestAgentTurn_NoNewSpecInATaskChat refuses to create a spec from a chat about a
 // task. The chat stays about the task and takes the next message.
 func TestAgentTurn_NoNewSpecInATaskChat(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	f := newTurnFixture(t, []string{ws}, scriptedTurn{stdout: agentReply("s1", "Fine.")}, scriptedTurn{stdout: agentReply("s1", "Fine.")})
 	id := seedTask(t, f.store, store.TaskStatusBacklog)
@@ -359,6 +364,7 @@ func TestAgentTurn_NoNewSpecInATaskChat(t *testing.T) {
 // TestAgentTurn_CommandAfterASpace sends commands with a space before them. The
 // agent is told once which spec is in focus.
 func TestAgentTurn_CommandAfterASpace(t *testing.T) {
+	t.Parallel()
 	f := newTurnFixture(t, []string{t.TempDir()},
 		scriptedTurn{stdout: agentReply("s1", "ok")},
 		scriptedTurn{stdout: agentReply("s1", "ok")})
@@ -375,6 +381,7 @@ func TestAgentTurn_CommandAfterASpace(t *testing.T) {
 // TestAgentTurn_DirectivesInTheReply has the agent ask for two specs. The valid
 // one is created; the other is reported in the thread as a system message.
 func TestAgentTurn_DirectivesInTheReply(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	f := newTurnFixture(t, []string{ws}, scriptedTurn{
 		stdout: agentSays("Creating both.\n/spec-new specs/local/cache.md title=\"Cache\"\nCache reads.") +
@@ -406,6 +413,7 @@ func TestAgentTurn_DirectivesInTheReply(t *testing.T) {
 // agent sees the refinement instructions and may not edit files, and each reply
 // replaces the task's prompt and is recorded as one round.
 func TestAgentTurn_TaskModeRewritesTheTaskPrompt(t *testing.T) {
+	t.Parallel()
 	f := newTurnFixture(t, []string{t.TempDir()},
 		scriptedTurn{stdout: agentReply("s1", markedPrompt("  Better prompt.  "))},
 		scriptedTurn{stdout: agentReply("s1", "Done.\n"+markedPrompt("Best prompt."))},
@@ -486,6 +494,7 @@ func markedPrompt(prompt string) string {
 // a task. The prompt of the task stays, there is no round to undo, and the agent
 // was told how to change the prompt also with a template of the user's own.
 func TestAgentTurn_AnswerLeavesTheTaskPrompt(t *testing.T) {
+	t.Parallel()
 	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", "Which database do you use?")})
 	id := seedTask(t, f.store, store.TaskStatusBacklog)
 	f.sendAccepted(t, map[string]any{"message": "refine it", "focused_task": id})
@@ -504,6 +513,7 @@ func TestAgentTurn_AnswerLeavesTheTaskPrompt(t *testing.T) {
 // TestAgentTurn_TaskThatCannotChange sends messages to a chat about a task whose
 // prompt is fixed. They are refused with the reason and leave no trace.
 func TestAgentTurn_TaskThatCannotChange(t *testing.T) {
+	t.Parallel()
 	f := newTurnFixture(t, []string{t.TempDir()})
 	started := seedTask(t, f.store, store.TaskStatusInProgress)
 	rec := f.send(t, map[string]any{"message": "refine it", "focused_task": started})
@@ -527,6 +537,7 @@ func TestAgentTurn_TaskThatCannotChange(t *testing.T) {
 // agent rewrites its prompt. The chat keeps the reply and says that the task
 // did not get it.
 func TestAgentTurn_TaskThatStartsMeanwhile(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		change func(s *store.Store, id uuid.UUID) error
 		reason failure
@@ -577,6 +588,7 @@ func (b failOnPromptRoundBackend) SaveEvent(id uuid.UUID, seq int, ev store.Task
 // TestAgentTurn_PromptKeptWithoutItsEvent keeps the new prompt when the event
 // that records the round cannot be written.
 func TestAgentTurn_PromptKeptWithoutItsEvent(t *testing.T) {
+	t.Parallel()
 	fs, err := store.NewFilesystemBackend(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -600,6 +612,7 @@ func TestAgentTurn_PromptKeptWithoutItsEvent(t *testing.T) {
 // server drops the session and tries once more with the conversation so far in
 // the prompt; what the retry does is what the user sees.
 func TestAgentTurn_StaleSessionIsRetried(t *testing.T) {
+	t.Parallel()
 	const focused = "specs/local/login.md"
 	cases := []struct {
 		name        string
@@ -653,6 +666,7 @@ func TestAgentTurn_StaleSessionIsRetried(t *testing.T) {
 // thread that refines a task. The second try may not edit files either, and
 // can change the prompt of the task.
 func TestAgentTurn_RetryKeepsTheRestrictions(t *testing.T) {
+	t.Parallel()
 	f := newTurnFixture(t, []string{t.TempDir()},
 		scriptedTurn{stdout: staleSessionReply, exitCode: 1},
 		scriptedTurn{stdout: agentReply("s2", markedPrompt("Better prompt."))})
@@ -683,6 +697,7 @@ func TestAgentTurn_RetryKeepsTheRestrictions(t *testing.T) {
 // TestAgentTurn_MessagesSentTogether posts messages at the same moment. One
 // starts a turn; the others are refused and leave no trace in the thread.
 func TestAgentTurn_MessagesSentTogether(t *testing.T) {
+	t.Parallel()
 	const n = 8
 	answered := make(chan struct{})
 	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{
@@ -701,7 +716,7 @@ func TestAgentTurn_MessagesSentTogether(t *testing.T) {
 	close(start)
 	wg.Wait()
 	close(answered)
-	waittest.For(t, 10*time.Second, func() bool { return !f.session.IsBusy() })
+	waittest.For(t, testwait.Limit, func() bool { return !f.session.IsBusy() })
 
 	slices.Sort(codes)
 	if codes[0] != http.StatusAccepted || codes[1] != http.StatusConflict || codes[n-1] != http.StatusConflict {
@@ -719,6 +734,7 @@ func TestAgentTurn_MessagesSentTogether(t *testing.T) {
 // the agent answers. The specs, the prompt, the reply and the usage of the turn
 // belong to the group the message was sent in.
 func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
+	t.Parallel()
 	for _, taskMode := range []bool{false, true} {
 		reply := "Done."
 		if taskMode {
@@ -773,6 +789,7 @@ func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
 // TestAgentTurn_PanicFreesTheSession recovers from a panic in the backend, so
 // the next message is accepted instead of finding the agent busy forever.
 func TestAgentTurn_PanicFreesTheSession(t *testing.T) {
+	t.Parallel()
 	f := newTurnFixture(t, []string{t.TempDir()},
 		scriptedTurn{onLaunch: func() { panic("backend bug") }},
 		scriptedTurn{stdout: agentReply("s1", "Back.")},
@@ -787,6 +804,7 @@ func TestAgentTurn_PanicFreesTheSession(t *testing.T) {
 
 // TestAgentTurn_RefusedMessages lists the messages that start no turn.
 func TestAgentTurn_RefusedMessages(t *testing.T) {
+	t.Parallel()
 	f := newTurnFixture(t, []string{t.TempDir()})
 	cases := []struct {
 		name, body string
@@ -819,6 +837,7 @@ func TestAgentTurn_RefusedMessages(t *testing.T) {
 // belongs. Reading, sending and clearing each report a server error, and no
 // turn starts for a message that was not stored.
 func TestAgentTurn_UnusableMessageLog(t *testing.T) {
+	t.Parallel()
 	f := newTurnFixture(t, []string{t.TempDir()})
 	replaceWithDir(t, f.messagesPath())
 
@@ -834,6 +853,7 @@ func TestAgentTurn_UnusableMessageLog(t *testing.T) {
 // TestAgentTurn_FailureThatCannotBeStored ends the turn normally when the
 // message log breaks while the agent runs.
 func TestAgentTurn_FailureThatCannotBeStored(t *testing.T) {
+	t.Parallel()
 	f := newTurnFixture(t, []string{t.TempDir()})
 	log := f.messagesPath()
 	f.agent.turns = []scriptedTurn{{
@@ -849,6 +869,7 @@ func TestAgentTurn_FailureThatCannotBeStored(t *testing.T) {
 // TestAgentTurn_MessagesBeforeNeedsATimestamp refuses a page cursor that is not
 // a timestamp.
 func TestAgentTurn_MessagesBeforeNeedsATimestamp(t *testing.T) {
+	t.Parallel()
 	f := newTurnFixture(t, nil)
 	rec := callRoute(t, f.h.GetAgentMessages, http.MethodGet, "/api/agent/messages?before=yesterday", "")
 	wantResponse(t, rec, http.StatusBadRequest, "chat_time_invalid")
@@ -858,6 +879,7 @@ func TestAgentTurn_MessagesBeforeNeedsATimestamp(t *testing.T) {
 // had arrived is kept, and the conversation says that the reply was stopped
 // instead of blaming the agent.
 func TestAgentTurn_StoppedReply(t *testing.T) {
+	t.Parallel()
 	f := newTurnFixture(t, nil)
 	for name, stop := range map[string]func(){
 		"by an interrupt":        func() { f.session.Interrupt("") },
@@ -875,7 +897,7 @@ func TestAgentTurn_StoppedReply(t *testing.T) {
 			}
 			f.agent.turns = []scriptedTurn{{stdout: out, exitCode: -1, onLaunch: stop}}
 			f.sendAccepted(t, map[string]any{"message": "explain the store"})
-			waittest.For(t, 10*time.Second, func() bool { return len(f.messages(t)) == len(want) })
+			waittest.For(t, testwait.Limit, func() bool { return len(f.messages(t)) == len(want) })
 
 			msgs := f.messages(t)
 			var roles []string
@@ -892,6 +914,7 @@ func TestAgentTurn_StoppedReply(t *testing.T) {
 // TestAgentTurn_InterruptIsScopedToTheThread refuses to stop another thread's
 // turn and stops the named thread's own.
 func TestAgentTurn_InterruptIsScopedToTheThread(t *testing.T) {
+	t.Parallel()
 	f := newTurnFixture(t, nil)
 	defer beginTurn(t, f.session, "t1").End()
 
@@ -911,6 +934,7 @@ func TestAgentTurn_InterruptIsScopedToTheThread(t *testing.T) {
 // without output: the client leaves while the server waits for a turn, and the
 // connection cannot stream.
 func TestAgentTurn_StreamWithoutATurn(t *testing.T) {
+	t.Parallel()
 	f := newTurnFixture(t, nil)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -931,6 +955,7 @@ func TestAgentTurn_StreamWithoutATurn(t *testing.T) {
 // TestAgentTurn_TitleThatCannotBeUsed keeps the default thread name when the
 // title model fails or answers with blanks.
 func TestAgentTurn_TitleThatCannotBeUsed(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		title string
 		err   error

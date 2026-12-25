@@ -20,6 +20,7 @@ import (
 )
 
 func TestMaybeAutoTitleThread(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 	tm := h.agentSession.Sessions()
 	id := tm.List(false)[0].ID // default "Chat 1"
@@ -50,6 +51,7 @@ func TestMaybeAutoTitleThread(t *testing.T) {
 }
 
 func TestMaybeAutoTitleThread_Skips(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 	tm := h.agentSession.Sessions()
 	id := tm.List(false)[0].ID
@@ -86,6 +88,7 @@ func newAgentSessionHandlerWithThreads(t *testing.T) *Handler {
 }
 
 func TestListAgentSessions_DefaultChat1(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/agent/sessions", nil)
@@ -112,6 +115,7 @@ func TestListAgentSessions_DefaultChat1(t *testing.T) {
 }
 
 func TestListAgentSessions_BusyThreadID(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 	id := h.agentSession.Sessions().List(false)[0].ID
 
@@ -136,6 +140,7 @@ func TestListAgentSessions_BusyThreadID(t *testing.T) {
 }
 
 func TestCreateRenameArchiveAgentSession(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 
 	// Create.
@@ -201,6 +206,7 @@ func TestCreateRenameArchiveAgentSession(t *testing.T) {
 }
 
 func TestDeleteAgentSession(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 
 	// Create a thread to delete.
@@ -253,6 +259,7 @@ func TestDeleteAgentSession(t *testing.T) {
 }
 
 func TestDeleteAgentSession_RejectsInFlight(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 	// Archive a thread so it is deletable, then mark it busy.
 	rec := httptest.NewRecorder()
@@ -277,6 +284,7 @@ func TestDeleteAgentSession_RejectsInFlight(t *testing.T) {
 }
 
 func TestArchiveAgentSession_RejectsInFlight(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 	threads := h.agentSession.Sessions().List(false)
 	id := threads[0].ID
@@ -296,6 +304,7 @@ func TestArchiveAgentSession_RejectsInFlight(t *testing.T) {
 // TestPatchAgentSession_Activate confirms the activate path sets the
 // active thread via the unified PATCH endpoint.
 func TestPatchAgentSession_Activate(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 
 	// Create a second thread so there is a non-active target to activate.
@@ -323,6 +332,7 @@ func TestPatchAgentSession_Activate(t *testing.T) {
 // TestPatchAgentSession_RejectsEmptyBody confirms a body with neither
 // name nor a recognized state returns 400.
 func TestPatchAgentSession_RejectsEmptyBody(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 	id := h.agentSession.Sessions().List(false)[0].ID
 
@@ -337,6 +347,7 @@ func TestPatchAgentSession_RejectsEmptyBody(t *testing.T) {
 }
 
 func TestUndoPlanningRound_ThreadScoped(t *testing.T) {
+	t.Parallel()
 	ws := initGitTestRepo(t)
 	h := newStaticWorkspaceHandler(t, []string{ws})
 
@@ -372,6 +383,7 @@ func TestUndoPlanningRound_ThreadScoped(t *testing.T) {
 }
 
 func TestUndoPlanningRound_NoCommitsForThread(t *testing.T) {
+	t.Parallel()
 	ws := initGitTestRepo(t)
 	h := newStaticWorkspaceHandler(t, []string{ws})
 
@@ -392,6 +404,7 @@ func TestUndoPlanningRound_NoCommitsForThread(t *testing.T) {
 // focused_task pins it to task-mode and that the list endpoint returns the
 // correct mode and task_id fields.
 func TestCreateThread_TaskMode(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 
 	// Create a real task in the store so focused_task validation passes.
@@ -459,6 +472,7 @@ func TestCreateThread_TaskMode(t *testing.T) {
 // TestCreateThread_TaskMode_UnknownTask verifies that creating a thread with
 // a non-existent focused_task returns 404.
 func TestCreateThread_TaskMode_UnknownTask(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 
 	body := strings.NewReader(`{"name":"Orphan","focused_task":"00000000-0000-0000-0000-000000000001"}`)
@@ -473,6 +487,7 @@ func TestCreateThread_TaskMode_UnknownTask(t *testing.T) {
 // TestListAgentSessions_DefaultMode verifies that the initial "Chat 1"
 // thread has mode "spec" and no task_id.
 func TestListAgentSessions_DefaultMode(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 
 	rec := httptest.NewRecorder()
@@ -514,6 +529,7 @@ func pinThreadToTask(t *testing.T, tm *agentsession.Manager, threadID, taskID st
 }
 
 func TestCascade_ArchiveOnTaskLeavesBacklog(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 	ctx := context.Background()
 
@@ -556,6 +572,7 @@ func TestCascade_ArchiveOnTaskLeavesBacklog(t *testing.T) {
 }
 
 func TestCascade_UnarchivesOnTaskUnarchive(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 	ctx := context.Background()
 
@@ -610,6 +627,7 @@ func TestCascade_UnarchivesOnTaskUnarchive(t *testing.T) {
 }
 
 func TestCascade_ManuallyUnarchivedThreadStaysAfterTaskReArchive(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 	ctx := context.Background()
 
@@ -659,6 +677,7 @@ func TestCascade_ManuallyUnarchivedThreadStaysAfterTaskReArchive(t *testing.T) {
 }
 
 func TestUpdateTaskPromptTool_FailsOnCascadeArchivedThread(t *testing.T) {
+	t.Parallel()
 	h := newAgentSessionHandlerWithThreads(t)
 	ctx := context.Background()
 

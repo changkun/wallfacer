@@ -19,6 +19,7 @@ import (
 // --- GetTurnUsage tests ---
 
 func TestGetTurnUsage_NoRecords(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -45,6 +46,7 @@ func TestGetTurnUsage_NoRecords(t *testing.T) {
 }
 
 func TestGetTurnUsage_WithRecords(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -88,6 +90,7 @@ func TestGetTurnUsage_WithRecords(t *testing.T) {
 // --- GetEvents with pagination ---
 
 func TestGetEvents_Paged_DefaultLimit(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -124,6 +127,7 @@ func TestGetEvents_Paged_DefaultLimit(t *testing.T) {
 }
 
 func TestGetEvents_Paged_Limit2(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 

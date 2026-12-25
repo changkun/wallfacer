@@ -18,6 +18,7 @@ import (
 // What cannot be done to a task in its present state is refused with a code,
 // changes nothing and starts no agent.
 func TestTaskAction_Refusals(t *testing.T) {
+	t.Parallel()
 	const (
 		backlog    = store.TaskStatusBacklog
 		waiting    = store.TaskStatusWaiting
@@ -93,6 +94,7 @@ func TestTaskAction_Refusals(t *testing.T) {
 // A task that stopped at its limit can be resumed when the limit was raised.
 // Before that it would only stop again.
 func TestTaskAction_ResumeNeedsRoomInTheBudget(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ name, limits, raised, details string }{
 		{"cost", `{"max_cost_usd":2}`, `{"max_cost_usd":4}`,
 			`"details":{"cost_usd":2,"input_tokens":1000,"max_cost_usd":2,"max_input_tokens":0}`},

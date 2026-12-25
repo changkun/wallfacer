@@ -51,6 +51,7 @@ func newDeviceServer(t *testing.T, deviceBody, tokenBody string, tokenStatus int
 
 // TestDeviceAuth_Lifecycle exercises start -> poll-pending -> poll-done.
 func TestDeviceAuth_Lifecycle(t *testing.T) {
+	t.Parallel()
 	c, srv := newDeviceServer(t,
 		`{"device_code":"dc","user_code":"UC-1234","verification_uri":"https://verify.example/","verification_uri_complete":"https://verify.example/?u=UC-1234","expires_in":300,"interval":1}`,
 		`{"access_token":"at-x","token_type":"Bearer","expires_in":3600,"refresh_token":"rt-x"}`, 0)
@@ -144,6 +145,7 @@ func (failingTokenStore) Clear() error                 { return nil }
 // (a server-side error) rather than "denied" (which the SPA shows as the user
 // rejecting the request).
 func TestDeviceAuth_SaveFailureReportsFailedNotDenied(t *testing.T) {
+	t.Parallel()
 	c, srv := newDeviceServer(t,
 		`{"device_code":"dc","user_code":"UC-1234","verification_uri":"https://verify.example/","expires_in":300,"interval":1}`,
 		`{"access_token":"at-x","token_type":"Bearer","expires_in":3600}`, 0)
@@ -178,6 +180,7 @@ func TestDeviceAuth_SaveFailureReportsFailedNotDenied(t *testing.T) {
 // TestDeviceAuth_NilRespondsUnavailable verifies the unconfigured-deployment
 // fallback so the SPA can rely on a 503 instead of a 404.
 func TestDeviceAuth_NilRespondsUnavailable(t *testing.T) {
+	t.Parallel()
 	h := &Handler{}
 	for name, fn := range map[string]http.HandlerFunc{
 		"start":  h.AuthDeviceStart,
@@ -220,6 +223,7 @@ func fakeJWT(t *testing.T, sub, email string, exp time.Time) string {
 // the auth provider (which /api/me reads) and the device driver (which mints
 // the cookie), so the cookie the done poll sets is the cookie AuthMe decodes.
 func TestDeviceAuth_SignsInViaAuthMe(t *testing.T) {
+	t.Parallel()
 	jwt := fakeJWT(t, "u-dev", "dev@latere.ai", time.Now().Add(time.Hour))
 	mux := http.NewServeMux()
 	mux.HandleFunc("/device/code", func(w http.ResponseWriter, _ *http.Request) {
@@ -313,6 +317,7 @@ func TestDeviceAuth_SignsInViaAuthMe(t *testing.T) {
 // driver installed the device endpoints answer 503 (so the SPA can detect
 // "device sign-in unavailable"), and after SetDeviceAuth they go live.
 func TestHandler_SetDeviceAuth_Wires(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 
 	// Nil driver (default): 503.
@@ -342,6 +347,7 @@ func TestHandler_SetDeviceAuth_Wires(t *testing.T) {
 // TestDeviceAuth_Cancel clears an in-flight flow so the next start does not
 // race the previous goroutine.
 func TestDeviceAuth_Cancel(t *testing.T) {
+	t.Parallel()
 	c, srv := newDeviceServer(t,
 		`{"device_code":"dc","user_code":"UC","verification_uri":"https://verify.example/","expires_in":300,"interval":1}`,
 		`{"error":"authorization_pending"}`, http.StatusBadRequest)

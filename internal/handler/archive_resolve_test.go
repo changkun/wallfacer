@@ -14,6 +14,7 @@ import (
 )
 
 func TestResolveSpecArchiveFallback(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	archAbs := filepath.Join(ws, "specs/.archive/local/foo.md")
 	if err := os.MkdirAll(filepath.Dir(archAbs), 0o755); err != nil {
@@ -37,6 +38,7 @@ func TestResolveSpecArchiveFallback(t *testing.T) {
 }
 
 func TestArchiveSpec_RelocatesToArchiveAndBack(t *testing.T) {
+	t.Parallel()
 	repo := initGitTestRepo(t)
 	h, ws := newTestHandlerWithWorkspacesFromRepo(t, repo)
 	drafted := strings.Replace(testSpecValidated, "status: validated", "status: drafted", 1)

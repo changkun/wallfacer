@@ -15,6 +15,7 @@ import (
 )
 
 func TestCommitsBehindCache_Miss(t *testing.T) {
+	t.Parallel()
 	c := newCommitsBehindCache(constants.CommitsBehindCacheTTL)
 	_, ok, _ := c.get("repo", "worktree")
 	if ok {
@@ -23,6 +24,7 @@ func TestCommitsBehindCache_Miss(t *testing.T) {
 }
 
 func TestCommitsBehindCache_Hit(t *testing.T) {
+	t.Parallel()
 	c := newCommitsBehindCache(constants.CommitsBehindCacheTTL)
 	c.set("repo", "worktree", 3, nil)
 
@@ -39,6 +41,7 @@ func TestCommitsBehindCache_Hit(t *testing.T) {
 }
 
 func TestCommitsBehindCache_Expiry(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	c := &commitsBehindCache{
 		c: cache.New[string, commitsBehindResult](
@@ -62,6 +65,7 @@ func TestCommitsBehindCache_Expiry(t *testing.T) {
 }
 
 func TestCommitsBehindCache_NotYetExpired(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	c := &commitsBehindCache{
 		c: cache.New[string, commitsBehindResult](
@@ -80,6 +84,7 @@ func TestCommitsBehindCache_NotYetExpired(t *testing.T) {
 }
 
 func TestCommitsBehindCache_Invalidate(t *testing.T) {
+	t.Parallel()
 	c := newCommitsBehindCache(constants.CommitsBehindCacheTTL)
 	c.set("repo", "worktree", 1, nil)
 
@@ -96,6 +101,7 @@ func TestCommitsBehindCache_InvalidateUnknown(_ *testing.T) {
 }
 
 func TestCommitsBehindCache_InvalidateIsolation(t *testing.T) {
+	t.Parallel()
 	c := newCommitsBehindCache(constants.CommitsBehindCacheTTL)
 	c.set("repo", "wt1", 1, nil)
 	c.set("repo", "wt2", 2, nil)
@@ -111,6 +117,7 @@ func TestCommitsBehindCache_InvalidateIsolation(t *testing.T) {
 }
 
 func TestCommitsBehindCache_CachesError(t *testing.T) {
+	t.Parallel()
 	sentinel := errors.New("git error")
 	c := newCommitsBehindCache(constants.CommitsBehindCacheTTL)
 	c.set("repo", "worktree", 0, sentinel)
@@ -148,6 +155,7 @@ func TestCommitsBehindCache_ConcurrentSafe(_ *testing.T) {
 }
 
 func TestCommitsBehindCache_KeySeparation(t *testing.T) {
+	t.Parallel()
 	c := newCommitsBehindCache(constants.CommitsBehindCacheTTL)
 	c.set("/repo", "/wt1", 1, nil)
 	c.set("/repo", "/wt2", 2, nil)

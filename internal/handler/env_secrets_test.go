@@ -17,6 +17,7 @@ import (
 )
 
 func TestEnvKeyringSettingsAndTestIsolation(t *testing.T) {
+	t.Parallel()
 	keyring.MockInit()
 	h, path := newTestHandlerWithEnv(t)
 	h.envFile = path
@@ -68,6 +69,7 @@ func TestEnvKeyringSettingsAndTestIsolation(t *testing.T) {
 }
 
 func TestEnvRejectsUnknownSecretStore(t *testing.T) {
+	t.Parallel()
 	h, path := newTestHandlerWithEnv(t)
 	h.envFile = path
 	w := httptest.NewRecorder()

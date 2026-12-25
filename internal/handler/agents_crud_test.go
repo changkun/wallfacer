@@ -24,6 +24,7 @@ func postAgentJSON(t *testing.T, h *Handler, body map[string]any) *httptest.Resp
 }
 
 func TestCreateAgent_WritesUserAuthoredAgent(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	rec := postAgentJSON(t, h, map[string]any{
 		"slug":    "impl-codex",
@@ -40,6 +41,7 @@ func TestCreateAgent_WritesUserAuthoredAgent(t *testing.T) {
 }
 
 func TestCreateAgent_RejectsBuiltinShadow(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	rec := postAgentJSON(t, h, map[string]any{
 		"slug":  "impl",
@@ -51,6 +53,7 @@ func TestCreateAgent_RejectsBuiltinShadow(t *testing.T) {
 }
 
 func TestCreateAgent_RejectsInvalidHarness(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	rec := postAgentJSON(t, h, map[string]any{
 		"slug":    "bad-harness",
@@ -63,6 +66,7 @@ func TestCreateAgent_RejectsInvalidHarness(t *testing.T) {
 }
 
 func TestUpdateAgent_BuiltinReturns409(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	body, _ := json.Marshal(map[string]any{"title": "tampered"}, jsonopt.Write)
 	req := httptest.NewRequest(http.MethodPut, "/api/agents/impl", bytes.NewReader(body))
@@ -75,6 +79,7 @@ func TestUpdateAgent_BuiltinReturns409(t *testing.T) {
 }
 
 func TestDeleteAgent_BuiltinReturns409(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	req := httptest.NewRequest(http.MethodDelete, "/api/agents/impl", nil)
 	req.SetPathValue("slug", "impl")
@@ -86,6 +91,7 @@ func TestDeleteAgent_BuiltinReturns409(t *testing.T) {
 }
 
 func TestDeleteAgent_UserAuthoredRoundTrip(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithPrompts(t)
 	// Seed
 	rec := postAgentJSON(t, h, map[string]any{"slug": "tmp-agent", "title": "Tmp"})

@@ -9,12 +9,14 @@ import (
 
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // TestResubscribingWakeSourceForwardsSignals verifies that wake signals from
 // the store are forwarded to the output channel.
 func TestResubscribingWakeSourceForwardsSignals(t *testing.T) {
+	t.Parallel()
 	s, err := storetest.NewFileStore(t, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -37,7 +39,7 @@ func TestResubscribingWakeSourceForwardsSignals(t *testing.T) {
 	select {
 	case <-ch:
 		// Got the forwarded signal.
-	case <-time.After(2 * time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("timed out waiting for forwarded wake signal")
 	}
 }
@@ -45,6 +47,7 @@ func TestResubscribingWakeSourceForwardsSignals(t *testing.T) {
 // TestResubscribingWakeSourceCancelCleanup verifies that calling
 // UnsubscribeWake stops the goroutine without panic or deadlock.
 func TestResubscribingWakeSourceCancelCleanup(t *testing.T) {
+	t.Parallel()
 	s, err := storetest.NewFileStore(t, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -67,6 +70,7 @@ func TestResubscribingWakeSourceCancelCleanup(t *testing.T) {
 // works when the workspace manager is nil (no re-subscription, just forwards
 // from the initial store).
 func TestResubscribingWakeSourceNilWorkspaceManager(t *testing.T) {
+	t.Parallel()
 	s, err := storetest.NewFileStore(t, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -87,7 +91,7 @@ func TestResubscribingWakeSourceNilWorkspaceManager(t *testing.T) {
 
 	select {
 	case <-ch:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("timed out waiting for wake signal with nil manager")
 	}
 }

@@ -85,6 +85,7 @@ func kinds(evts []normalizedEvent) []string {
 }
 
 func TestNormalizingWriter_OpenCodeToolCalls(t *testing.T) {
+	t.Parallel()
 	evts := runNormalized(t, harness.OpenCode, loadFixture(t, "opencode/tool-calls.jsonl"), false)
 
 	// step_start→system_init, two tool_use(completed/error)→tool_end,
@@ -122,6 +123,7 @@ func TestNormalizingWriter_OpenCodeToolCalls(t *testing.T) {
 }
 
 func TestNormalizingWriter_ChunkBoundaries(t *testing.T) {
+	t.Parallel()
 	raw := loadFixture(t, "opencode/tool-calls.jsonl")
 	whole := runNormalized(t, harness.OpenCode, raw, false)
 	split := runNormalized(t, harness.OpenCode, raw, true)
@@ -134,6 +136,7 @@ func TestNormalizingWriter_ChunkBoundaries(t *testing.T) {
 }
 
 func TestNormalizingWriter_DropsNoiseAndUnknown(t *testing.T) {
+	t.Parallel()
 	// stderr text, a blank line, and a JSON line the harness does not recognize
 	// must all be dropped from the normalized stream.
 	raw := []byte("a plain stderr line\n\n{\"type\":\"totally_unknown_event\"}\n")
@@ -144,6 +147,7 @@ func TestNormalizingWriter_DropsNoiseAndUnknown(t *testing.T) {
 }
 
 func TestNormalizingWriter_CursorAndPi(t *testing.T) {
+	t.Parallel()
 	cursor := runNormalized(t, harness.Cursor, loadFixture(t, "cursor/headless-run.ndjson"), false)
 	if len(cursor) == 0 {
 		t.Fatal("cursor produced no normalized events")

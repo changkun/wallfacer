@@ -15,6 +15,7 @@ import (
 )
 
 func TestRebuildIndex_EmptyStore_Returns200(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/admin/rebuild-index", nil)
@@ -35,6 +36,7 @@ func TestRebuildIndex_EmptyStore_Returns200(t *testing.T) {
 }
 
 func TestRebuildIndex_WithTasks_ReturnsJSON(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -64,6 +66,7 @@ func TestRebuildIndex_WithTasks_ReturnsJSON(t *testing.T) {
 }
 
 func TestRebuildIndex_ResponseIsJSON(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/admin/rebuild-index", nil)

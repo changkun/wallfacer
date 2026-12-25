@@ -25,13 +25,7 @@ import (
 // real env file so that UpdateEnvConfig can write to it.
 func newTestHandlerWithEnv(t *testing.T) (*Handler, string) {
 	t.Helper()
-	// Use os.MkdirTemp instead of t.TempDir for the store directory so that
-	// late trace-file writes from background goroutines (which race with
-	// shutdown) don't cause TempDir cleanup failures.
-	storeDir, err := os.MkdirTemp("", "wallfacer-handler-test-*")
-	if err != nil {
-		t.Fatal(err)
-	}
+	storeDir := t.TempDir()
 	s, err := storetest.NewFileStore(t, storeDir)
 	if err != nil {
 		t.Fatal(err)
@@ -42,8 +36,6 @@ func newTestHandlerWithEnv(t *testing.T) (*Handler, string) {
 		t.Fatal(err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{AgentNice: -1, EnvFile: envPath})
-	// Cleanups run LIFO: remove store dir last, after compaction and background work finish.
-	t.Cleanup(func() { _ = os.RemoveAll(storeDir) })
 	t.Cleanup(s.WaitCompaction)
 	t.Cleanup(r.Shutdown)
 
@@ -75,6 +67,7 @@ func newTestHandlerWithEnvAndCodexAuth(t *testing.T) (*Handler, string, string) 
 // max_parallel_tasks immediately triggers auto-promotion when autoimplement is
 // enabled and there are backlog tasks waiting.
 func TestUpdateEnvConfig_TriggersAutoPromote(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	// Enable autoimplement so tryAutoPromote will act.
@@ -128,6 +121,7 @@ func TestUpdateEnvConfig_TriggersAutoPromote(t *testing.T) {
 // TestUpdateEnvConfig_NoAutoPromoteWhenAutoimplementOff verifies that no
 // auto-promotion happens when autoimplement is disabled.
 func TestUpdateEnvConfig_NoAutoPromoteWhenAutoimplementOff(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	// autoimplement is false by default.
 
@@ -161,6 +155,7 @@ func TestUpdateEnvConfig_NoAutoPromoteWhenAutoimplementOff(t *testing.T) {
 // TestValidateBaseURL_SchemeAndIPChecks verifies the scheme, bare-IP, and
 // single-label hostname checks that run without DNS resolution.
 func TestValidateBaseURL_SchemeAndIPChecks(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		url     string
@@ -195,6 +190,7 @@ func TestValidateBaseURL_SchemeAndIPChecks(t *testing.T) {
 // dangerous base_url values is rejected with HTTP 422.
 // All listed URLs fail at the scheme-validation step (before any DNS lookup).
 func TestUpdateEnvConfig_SSRFBaseURLReturns422(t *testing.T) {
+	t.Parallel()
 	dangerousURLs := []string{
 		"http://169.254.169.254/",
 		"http://10.0.0.1/",
@@ -219,6 +215,7 @@ func TestUpdateEnvConfig_SSRFBaseURLReturns422(t *testing.T) {
 // TestUpdateEnvConfig_OversightIntervalRoundTrip verifies that oversight_interval
 // is stored via PUT and returned by GET.
 func TestUpdateEnvConfig_OversightIntervalRoundTrip(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	body := `{"oversight_interval": 15}`
@@ -244,6 +241,7 @@ func TestUpdateEnvConfig_OversightIntervalRoundTrip(t *testing.T) {
 }
 
 func TestUpdateEnvConfig_CodexModelRoundTrip(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	if err := validateBaseURL(t.Context(), "https://api.openai.com/v1"); err != nil {
@@ -301,6 +299,7 @@ func TestUpdateEnvConfig_CodexModelRoundTrip(t *testing.T) {
 // TestUpdateEnvConfig_CursorAPIKeyRoundTrip verifies CURSOR_API_KEY is
 // persisted by UpdateEnvConfig and returned masked by GetEnvConfig.
 func TestUpdateEnvConfig_CursorAPIKeyRoundTrip(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	body := `{"cursor_api_key":"curs-secret-wxyz"}`
@@ -330,6 +329,7 @@ func TestUpdateEnvConfig_CursorAPIKeyRoundTrip(t *testing.T) {
 // TestUpdateEnvConfig_EmptyCursorAPIKeyTreatedAsNoChange verifies an empty
 // cursor_api_key does not clear a previously stored key.
 func TestUpdateEnvConfig_EmptyCursorAPIKeyTreatedAsNoChange(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	first := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(`{"cursor_api_key":"curs-keep-1234"}`))
@@ -359,6 +359,7 @@ func TestUpdateEnvConfig_EmptyCursorAPIKeyTreatedAsNoChange(t *testing.T) {
 }
 
 func TestUpdateEnvConfig_ArchivedTasksPerPageRoundTrip(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	body := `{"archived_tasks_per_page": 33}`
@@ -386,6 +387,7 @@ func TestUpdateEnvConfig_ArchivedTasksPerPageRoundTrip(t *testing.T) {
 // valid HTTPS URL with a public hostname is accepted (HTTP 204) and persisted.
 // This test requires external DNS resolution and is skipped in offline environments.
 func TestUpdateEnvConfig_ValidHTTPSBaseURL_AcceptedAndStored(t *testing.T) {
+	t.Parallel()
 	const validURL = "https://api.anthropic.com"
 
 	// Pre-check: confirm DNS resolution works in this environment.
@@ -421,6 +423,7 @@ func TestUpdateEnvConfig_ValidHTTPSBaseURL_AcceptedAndStored(t *testing.T) {
 }
 
 func TestTestSandbox_InvalidSandboxRejected(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	body := map[string]string{"sandbox": "llama"}
@@ -435,6 +438,7 @@ func TestTestSandbox_InvalidSandboxRejected(t *testing.T) {
 }
 
 func TestTestSandbox_InvalidBaseURLRejected(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	body := map[string]string{
@@ -455,6 +459,7 @@ func TestTestSandbox_InvalidBaseURLRejected(t *testing.T) {
 
 // TestUpdateEnvConfig_RejectsUnknownFields verifies that unknown JSON keys return 400.
 func TestUpdateEnvConfig_RejectsUnknownFields(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	body := `{"api_key": "test-key", "unknown_field": true}`
 	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
@@ -469,6 +474,7 @@ func TestUpdateEnvConfig_RejectsUnknownFields(t *testing.T) {
 // TestUpdateEnvConfig_RejectsTrailingContent verifies that trailing data after
 // the JSON object returns 400.
 func TestUpdateEnvConfig_RejectsTrailingContent(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	body := `{"api_key": "test-key"} garbage`
 	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
@@ -485,6 +491,7 @@ func TestUpdateEnvConfig_RejectsTrailingContent(t *testing.T) {
 // TestUpdateEnvConfig_EmptyOpenAIAPIKeyTreatedAsNoChange verifies that an empty
 // openai_api_key is silently treated as "no change" (not a clear).
 func TestUpdateEnvConfig_EmptyOpenAIAPIKeyTreatedAsNoChange(t *testing.T) {
+	t.Parallel()
 	h, envPath := newTestHandlerWithEnv(t)
 	// Pre-seed an OpenAI key so we can verify it is preserved.
 	existingKey := "sk-openai-existing"
@@ -513,6 +520,7 @@ func TestUpdateEnvConfig_EmptyOpenAIAPIKeyTreatedAsNoChange(t *testing.T) {
 // TestUpdateEnvConfig_OpenAIBaseURLSSRFRejected verifies that a private-IP
 // openai_base_url is rejected with 422.
 func TestUpdateEnvConfig_OpenAIBaseURLSSRFRejected(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	body := `{"openai_base_url":"http://127.0.0.1/v1"}`
 	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
@@ -525,6 +533,7 @@ func TestUpdateEnvConfig_OpenAIBaseURLSSRFRejected(t *testing.T) {
 
 // TestUpdateEnvConfig_SetTitleModel verifies that title_model can be set.
 func TestUpdateEnvConfig_SetTitleModel(t *testing.T) {
+	t.Parallel()
 	h, envPath := newTestHandlerWithEnv(t)
 	model := "claude-haiku-4-5"
 	body := `{"title_model":"claude-haiku-4-5"}`
@@ -546,6 +555,7 @@ func TestUpdateEnvConfig_SetTitleModel(t *testing.T) {
 // TestUpdateEnvConfig_MaxTestParallelTasks verifies that max_test_parallel_tasks
 // is accepted and clamped to a minimum of 1.
 func TestUpdateEnvConfig_MaxTestParallelTasks(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	body := `{"max_test_parallel_tasks":2}`
 	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader(body))
@@ -557,6 +567,7 @@ func TestUpdateEnvConfig_MaxTestParallelTasks(t *testing.T) {
 }
 
 func TestIsAuthError(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		result, lastTestResult string
 		want                   bool

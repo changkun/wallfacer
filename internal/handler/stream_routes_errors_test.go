@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // liveRunner is a runner whose tasks write to one live log.
@@ -60,14 +61,15 @@ func (r runningTask) logs(w http.ResponseWriter, req *http.Request) { r.h.Stream
 // TestStreamRoute_LiveLogFollowsStoredTurns streams a running task: the stored
 // turns come first, then what the agent writes, and the stream ends with it.
 func TestStreamRoute_LiveLogFollowsStoredTurns(t *testing.T) {
+	t.Parallel()
 	task := newRunningTask(t, harness.Claude, "turn one")
 	rec := newSyncSSERecorder()
 	done, _ := startStream(t, task.logs, rec, "/api/tasks/x/logs")
-	if !waitForBody(rec, "turn one\nwarning from turn 1\n", 10*time.Second) {
+	if !waitForBody(rec, "turn one\nwarning from turn 1\n", testwait.Limit) {
 		t.Fatalf("stored turns are missing: %q", rec.body())
 	}
 	_, _ = fmt.Fprint(task.live, "turn two")
-	if !waitForBody(rec, "turn two", 10*time.Second) {
+	if !waitForBody(rec, "turn two", testwait.Limit) {
 		t.Fatalf("live output is missing: %q", rec.body())
 	}
 	task.live.Close()
@@ -81,6 +83,7 @@ func TestStreamRoute_LiveLogFollowsStoredTurns(t *testing.T) {
 // line of the agent becomes one event, stored or live, and other output is left
 // out.
 func TestStreamRoute_NormalizedEvents(t *testing.T) {
+	t.Parallel()
 	says := func(text string) string {
 		return `{"type":"item.completed","item":{"type":"agent_message","text":"` + text + `"}}` + "\n"
 	}
@@ -88,7 +91,7 @@ func TestStreamRoute_NormalizedEvents(t *testing.T) {
 	rec := newSyncSSERecorder()
 	done, _ := startStream(t, task.logs, rec, "/api/tasks/x/logs?format=normalized")
 	_, _ = fmt.Fprint(task.live, "not JSON\n"+says("Working on it."))
-	if !waitForBody(rec, "Working on it.", 10*time.Second) {
+	if !waitForBody(rec, "Working on it.", testwait.Limit) {
 		t.Fatalf("live event is missing: %q", rec.body())
 	}
 	task.live.Close()
@@ -113,6 +116,7 @@ func TestStreamRoute_NormalizedEvents(t *testing.T) {
 // TestStreamRoute_NormalizedWithoutOutput says in both forms of the log that a
 // task has no output.
 func TestStreamRoute_NormalizedWithoutOutput(t *testing.T) {
+	t.Parallel()
 	f := newDispatchFixture(t)
 	task, err := f.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 5, Sandbox: harness.Codex})
 	if err != nil {
@@ -136,7 +140,7 @@ func TestStreamRoute_IdleLiveLog(t *testing.T) {
 	task := newRunningTask(t, harness.Claude, "turn one")
 	rec := newSyncSSERecorder()
 	done, cancel := startStream(t, task.logs, rec, "/api/tasks/x/logs")
-	if !waitForBody(rec, "warning from turn 1\n\n\n", 10*time.Second) {
+	if !waitForBody(rec, "warning from turn 1\n\n\n", testwait.Limit) {
 		t.Fatalf("an idle stream sends no newlines: %q", rec.body())
 	}
 	cancel()
@@ -149,10 +153,11 @@ func TestStreamRoute_IdleLiveLog(t *testing.T) {
 // TestStreamRoute_LiveLogClientLeaves ends the stream at the first output that
 // can no longer be sent.
 func TestStreamRoute_LiveLogClientLeaves(t *testing.T) {
+	t.Parallel()
 	task := newRunningTask(t, harness.Claude, "turn one")
 	client := newDroppedClient("warning from turn 1\n")
 	done, _ := startStream(t, task.logs, client, "/api/tasks/x/logs")
-	waittest.For(t, 10*time.Second, func() bool { return strings.Contains(client.text(), "warning from turn 1\n") })
+	waittest.For(t, testwait.Limit, func() bool { return strings.Contains(client.text(), "warning from turn 1\n") })
 	_, _ = fmt.Fprint(task.live, "turn two")
 	waitClosed(t, done)
 	if strings.Contains(client.text(), "turn two") {
@@ -162,19 +167,21 @@ func TestStreamRoute_LiveLogClientLeaves(t *testing.T) {
 
 // TestStreamRoute_EmptyBoard sends an empty list for a board without tasks.
 func TestStreamRoute_EmptyBoard(t *testing.T) {
+	t.Parallel()
 	f := newDispatchFixture(t)
 	rec := newSyncSSERecorder()
 	startStream(t, f.h.StreamTasks, rec, "/api/tasks/stream")
-	if !waitForBody(rec, "event: snapshot\ndata: []\n", 10*time.Second) {
+	if !waitForBody(rec, "event: snapshot\ndata: []\n", testwait.Limit) {
 		t.Errorf("sent %q, want an empty list", rec.body())
 	}
 }
 
 // TestStreamRoute_WithoutABoard stays open for a board to come.
 func TestStreamRoute_WithoutABoard(t *testing.T) {
+	t.Parallel()
 	rec := newSyncSSERecorder()
 	startStream(t, newDispatchFixtureWithStore(t, nil).h.StreamTasks, rec, "/api/tasks/stream")
-	if !waitForBody(rec, "event: active_groups\n", 10*time.Second) || strings.Contains(rec.body(), "event: snapshot") {
+	if !waitForBody(rec, "event: active_groups\n", testwait.Limit) || strings.Contains(rec.body(), "event: snapshot") {
 		t.Errorf("sent %q, want only the counts", rec.body())
 	}
 }
@@ -183,11 +190,12 @@ func TestStreamRoute_WithoutABoard(t *testing.T) {
 // counts of the workspace groups may have changed while the client was away, so
 // they come without waiting for the next change.
 func TestStreamRoute_CountsAfterReplay(t *testing.T) {
+	t.Parallel()
 	f := newDispatchFixture(t)
 	seedTask(t, f.store, store.TaskStatusWaiting)
 	rec := newSyncSSERecorder()
 	startStream(t, f.h.StreamTasks, rec, "/api/tasks/stream?last_event_id="+f.h.currentBoard().eventID(0))
-	if !waitForBody(rec, "event: active_groups\n", 10*time.Second) {
+	if !waitForBody(rec, "event: active_groups\n", testwait.Limit) {
 		t.Errorf("sent %q, want the counts", rec.body())
 	}
 	if strings.Contains(rec.body(), "event: snapshot") {
@@ -217,7 +225,7 @@ func TestStreamRoute_TaskStreamClientLeaves(t *testing.T) {
 
 	client := newDroppedClient("(stays until told to leave)")
 	done, _ := startStream(t, f.h.StreamTasks, client, target)
-	waittest.For(t, 10*time.Second, func() bool { return strings.Contains(client.text(), "event: active_groups") })
+	waittest.For(t, testwait.Limit, func() bool { return strings.Contains(client.text(), "event: active_groups") })
 	client.leave()
 	if err := f.store.UpdateTaskTitle(t.Context(), id, "new title"); err != nil {
 		t.Fatal(err)
@@ -233,6 +241,7 @@ func TestStreamRoute_TaskStreamClientLeaves(t *testing.T) {
 // TestStreamRoute_Unavailable answers a log without a board and a task stream
 // over a connection that cannot stream.
 func TestStreamRoute_Unavailable(t *testing.T) {
+	t.Parallel()
 	noStore := newDispatchFixtureWithStore(t, nil).h
 	logs := func(w http.ResponseWriter, r *http.Request) { noStore.StreamLogs(w, r, uuid.New()) }
 	wantResponse(t, callRoute(t, logs, http.MethodGet, "/api/tasks/x/logs", ""), http.StatusServiceUnavailable, "")

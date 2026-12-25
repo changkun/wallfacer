@@ -23,6 +23,7 @@ import (
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // boardEvent is one event of the task stream.
@@ -101,7 +102,7 @@ func (a *api) connect(t *testing.T, query, lastEventID string) *boardClient {
 	c.hangUp = func() {
 		cancel()
 		_ = received.Close()
-		<-ended
+		testwait.Closed(t, ended)
 	}
 	t.Cleanup(c.hangUp)
 	return c
@@ -139,6 +140,7 @@ func (a *api) activeWorkspace(t *testing.T) string {
 // The snapshot holds the live tasks. Whatever happens to a task afterwards is
 // one event with the whole task, or with its id when it was deleted.
 func TestTaskStream_WhatHappensToATask(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	a.seedArchived(t, "old")
 	id := a.seed(t, store.TaskStatusDone, "")
@@ -185,6 +187,7 @@ func TestTaskStream_WhatHappensToATask(t *testing.T) {
 // A client that comes back gets what it missed, in the same events, whichever
 // way it names the last one it saw.
 func TestTaskStream_ComingBack(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusDone, "")
 	c := a.connect(t, "", "")
@@ -208,6 +211,7 @@ func TestTaskStream_ComingBack(t *testing.T) {
 
 // A client whose last event cannot be placed gets the whole board.
 func TestTaskStream_SnapshotWhenTheGapIsUnknown(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusBacklog, "")
 	first := a.connect(t, "", "").next(t, "snapshot").id
@@ -235,6 +239,7 @@ func TestTaskStream_SnapshotWhenTheGapIsUnknown(t *testing.T) {
 
 // A person hears of the tasks of their organization only, as in the list.
 func TestTaskStream_OfAnotherOrganizationIsHidden(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	create := func(org string) uuid.UUID {
 		t.Helper()
@@ -261,6 +266,7 @@ func TestTaskStream_OfAnotherOrganizationIsHidden(t *testing.T) {
 // The stream goes on with the workspace that is opened. A task of the one that
 // was left keeps changing and is not heard of again.
 func TestTaskStream_FollowsTheWorkspace(t *testing.T) {
+	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
 	waiting := a.seed(t, store.TaskStatusWaiting, "") // keeps the first workspace's tasks open
 	other := a.createWorkspace(t, "other", t.TempDir())
@@ -313,6 +319,7 @@ func TestTaskStream_FollowsTheWorkspace(t *testing.T) {
 
 // The stream stays open while no workspace is, and starts with the first one.
 func TestTaskStream_WaitsForAWorkspace(t *testing.T) {
+	t.Parallel()
 	a := newManagedAPI(t)
 	c := a.connect(t, "", "")
 	if got := c.next(t, "snapshot").tasks(t); len(got) != 0 {
@@ -333,6 +340,7 @@ func TestTaskStream_WaitsForAWorkspace(t *testing.T) {
 
 // Adding a folder to the open workspace is no change of workspace.
 func TestTaskStream_AnotherFolder(t *testing.T) {
+	t.Parallel()
 	folder := t.TempDir()
 	a := newManagedAPI(t, folder)
 	id := a.seed(t, store.TaskStatusBacklog, "")

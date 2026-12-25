@@ -16,6 +16,7 @@ import (
 // request that names it changes that spec only, and the finished task reaches
 // the spec it was made from.
 func TestSpecFolders_SamePathInTwoFolders(t *testing.T) {
+	t.Parallel()
 	const path = "specs/local/a.md"
 	f := newDispatchFixture(t)
 	second := t.TempDir()
@@ -60,6 +61,7 @@ func TestSpecFolders_SamePathInTwoFolders(t *testing.T) {
 // TestSpecFolders_UndispatchWaitsForTheCommit takes back a spec while the changes
 // of its task are being committed. The spec keeps the task until that is over.
 func TestSpecFolders_UndispatchWaitsForTheCommit(t *testing.T) {
+	t.Parallel()
 	const path = "specs/local/a.md"
 	f := newDispatchFixture(t)
 	writeTestSpec(t, f.ws, path, testSpecValidated)
@@ -77,6 +79,7 @@ func TestSpecFolders_UndispatchWaitsForTheCommit(t *testing.T) {
 // TestSpecFolders_UndispatchStopsTheAgent takes back a spec while an agent works
 // on its task. The agent is stopped, not only the card.
 func TestSpecFolders_UndispatchStopsTheAgent(t *testing.T) {
+	t.Parallel()
 	const path = "specs/local/a.md"
 	f := newDispatchFixture(t)
 	writeTestSpec(t, f.ws, path, testSpecValidated)

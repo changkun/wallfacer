@@ -13,6 +13,7 @@ import (
 // A request says how many tasks to work on, in its body or in its address, and
 // the answer says how many that are and how many need it.
 func TestBackfill_LimitIsKept(t *testing.T) {
+	t.Parallel()
 	for path, total := range map[string]string{
 		"/api/tasks/generate-titles":    `"total_without_title":3`,
 		"/api/tasks/generate-oversight": `"total_without_oversight":3`,

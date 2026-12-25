@@ -19,6 +19,7 @@ import (
 )
 
 func TestTaskRequest_BatchRefusals(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	many := `{"tasks":[` + strings.TrimSuffix(strings.Repeat(`{"prompt":"x"},`, 51), ",") + `]}`
 	cases := []struct {
@@ -53,6 +54,7 @@ func TestTaskRequest_BatchRefusals(t *testing.T) {
 // Tasks of a batch belong to the signed-in caller, and may depend on tasks that
 // have dependencies of their own.
 func TestTaskRequest_BatchRecordsOwnerAndOuterDependencies(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	first := a.seed(t, store.TaskStatusBacklog, "")
 	second, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{
@@ -75,6 +77,7 @@ func TestTaskRequest_BatchRecordsOwnerAndOuterDependencies(t *testing.T) {
 }
 
 func TestTaskRequest_InvalidFieldsAreRefused(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusBacklog, "")
 	wantReply(t, a.do(http.MethodPost, "/api/tasks", `{"prompt":"x","custom_pass_patterns":["("]}`),
@@ -90,6 +93,7 @@ func TestTaskRequest_InvalidFieldsAreRefused(t *testing.T) {
 
 // Fields that are not part of a change keep their value.
 func TestTaskRequest_PartialEditKeepsTheRest(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusBacklog, "")
 	patch := func(body string) *store.Task {
@@ -114,6 +118,7 @@ func TestTaskRequest_PartialEditKeepsTheRest(t *testing.T) {
 // Starting a task again continues its session unless a fresh start was asked
 // for, and a fresh start removes the old worktrees.
 func TestTaskRequest_RetryAndStart(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, retry string
 		session     string
@@ -140,6 +145,7 @@ func TestTaskRequest_RetryAndStart(t *testing.T) {
 
 // Moving a running task by hand records who moved it.
 func TestTaskRequest_StatusChangeIsRecorded(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusInProgress, "")
 	wantReply(t, a.patch(id, `{"status":"waiting"}`), http.StatusOK, `"status":"waiting"`)
@@ -151,6 +157,7 @@ func TestTaskRequest_StatusChangeIsRecorded(t *testing.T) {
 // A test run does not count against the limit for ordinary tasks, so it starts
 // even when no slot is free.
 func TestTaskRequest_TestRunStartsWithoutAFreeSlot(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	a.seed(t, store.TaskStatusInProgress, "")
 	id := a.seed(t, store.TaskStatusBacklog, "sess-1")
@@ -169,6 +176,7 @@ func TestTaskRequest_TestRunStartsWithoutAFreeSlot(t *testing.T) {
 
 // Deleting or cancelling a task removes its worktrees.
 func TestTaskRequest_RemovalCleansWorktrees(t *testing.T) {
+	t.Parallel()
 	for name, remove := range map[string]func(*api, uuid.UUID) *httptest.ResponseRecorder{
 		"delete": func(a *api, id uuid.UUID) *httptest.ResponseRecorder {
 			return a.do(http.MethodDelete, taskPath(id), "")
@@ -195,6 +203,7 @@ func TestTaskRequest_RemovalCleansWorktrees(t *testing.T) {
 // a run which is between two turns sees it. The working copy goes last. One that
 // was deleted comes back from the trash as cancelled, since nothing works on it.
 func TestTaskRequest_RemovalStopsTheAgentInOrder(t *testing.T) {
+	t.Parallel()
 	for stored, remove := range map[string]func(*api, uuid.UUID) *httptest.ResponseRecorder{
 		"deleted": func(a *api, id uuid.UUID) *httptest.ResponseRecorder {
 			return a.do(http.MethodDelete, taskPath(id), "")
@@ -231,6 +240,7 @@ func TestTaskRequest_RemovalStopsTheAgentInOrder(t *testing.T) {
 
 // While the work of a task is being committed, its working copy is in use.
 func TestTaskRequest_DeleteWaitsForTheCommit(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusCommitting, "sess-1")
 	must(t, a.s.UpdateTaskWorktrees(t.Context(), id, map[string]string{"/repo": "/wt"}, "task/x"))
@@ -242,6 +252,7 @@ func TestTaskRequest_DeleteWaitsForTheCommit(t *testing.T) {
 
 // A task that cannot be put in the trash keeps its work.
 func TestTaskRequest_FailedDeleteKeepsTheWork(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusWaiting, "")
 	must(t, a.s.UpdateTaskWorktrees(t.Context(), id, map[string]string{"/repo": "/wt"}, "task/x"))
@@ -253,6 +264,7 @@ func TestTaskRequest_FailedDeleteKeepsTheWork(t *testing.T) {
 }
 
 func TestTaskRequest_EventFilters(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusBacklog, "")
 	for _, typ := range []store.EventType{store.EventTypeSystem, store.EventTypeError} {

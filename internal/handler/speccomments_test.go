@@ -23,6 +23,7 @@ import (
 // frontend's focusedSpecPath carries the leading "specs/" while the spec-tree
 // node path omits it. A mismatch here is what made every comment POST 400.
 func TestSpecFilePath(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "specs", "cloud"), 0o755); err != nil {
 		t.Fatal(err)
@@ -56,6 +57,7 @@ func TestSpecFilePath(t *testing.T) {
 // "../" would let a comment op read or anchor against files outside the tree.
 // findSpecFile already rejects such escapes; specFilePath must match.
 func TestSpecFilePathRejectsWorkspaceEscape(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	ws := filepath.Join(root, "repo")
 	if err := os.MkdirAll(filepath.Join(ws, "specs"), 0o755); err != nil {
@@ -85,6 +87,7 @@ func TestSpecFilePathRejectsWorkspaceEscape(t *testing.T) {
 // (specFilePath -> ParseBytes -> ComputeAnchor on create, then repositionThread
 // on GET) with the "specs/"-prefixed path the frontend actually sends.
 func TestRepositionThreadMultiLineNotOrphaned(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "specs"), 0o755); err != nil {
 		t.Fatal(err)
@@ -133,6 +136,7 @@ func TestRepositionThreadMultiLineNotOrphaned(t *testing.T) {
 // repositionThread without orphaning, the property the shared body helper
 // guarantees by computing the same body on both paths.
 func TestSubmitSpecComment_FreeFormSpec(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not available")
 	}
@@ -198,6 +202,7 @@ func TestSubmitSpecComment_FreeFormSpec(t *testing.T) {
 // yields a non-empty commit and blob, and the blob changes after an edit (the
 // signal the outdated/out-of-sync banner is built on).
 func TestGitHeadAndBlobSHA(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not available")
 	}
@@ -255,6 +260,7 @@ func (s *stubToggle) AuthRejected() bool { return s.authRejected }
 // signed in and opted in, but the coordinator refuses the token, must report
 // state "unauthorized" (not an endless "connecting") so the failure is visible.
 func TestCoordinationStatusUnauthorized(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name      string
 		toggle    *stubToggle

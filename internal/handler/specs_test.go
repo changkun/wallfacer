@@ -20,6 +20,8 @@ import (
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 func readStatus(t *testing.T, ws, relPath string) spec.Status {
@@ -38,6 +40,7 @@ func readStatus(t *testing.T, ws, relPath string) spec.Status {
 }
 
 func TestMigrateSpec_Success(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	// A frontmatter-less file: renders as a doc node, eligible for migration.
 	writeTestSpec(t, ws, "specs/local/overview.md", "# Overview\n\nProse, no frontmatter.\n")
@@ -63,6 +66,7 @@ func TestMigrateSpec_Success(t *testing.T) {
 }
 
 func TestMigrateSpec_AlreadyHasFrontmatter(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	writeTestSpec(t, ws, "specs/local/managed.md", testSpecValidated)
 
@@ -73,6 +77,7 @@ func TestMigrateSpec_AlreadyHasFrontmatter(t *testing.T) {
 }
 
 func TestMigrateSpec_NotFound(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	w := transitionSpec(t, h, "migrate", "specs/local/missing.md")
 	if w.Code != http.StatusNotFound {
@@ -81,6 +86,7 @@ func TestMigrateSpec_NotFound(t *testing.T) {
 }
 
 func TestArchiveSpec_Success(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	drafted := strings.Replace(testSpecValidated, "status: validated", "status: drafted", 1)
 	writeTestSpec(t, ws, "specs/local/target.md", drafted)
@@ -95,6 +101,7 @@ func TestArchiveSpec_Success(t *testing.T) {
 }
 
 func TestArchiveSpec_InvalidTransition(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	// `validated → archived` is invalid (must route through complete or stale).
 	writeTestSpec(t, ws, "specs/local/validated.md", testSpecValidated)
@@ -109,6 +116,7 @@ func TestArchiveSpec_InvalidTransition(t *testing.T) {
 }
 
 func TestValidateSpec_Success(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	drafted := strings.Replace(testSpecValidated, "status: validated", "status: drafted", 1)
 	writeTestSpec(t, ws, "specs/local/draft.md", drafted)
@@ -123,6 +131,7 @@ func TestValidateSpec_Success(t *testing.T) {
 }
 
 func TestValidateSpec_InvalidFromComplete(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	complete := strings.Replace(testSpecValidated, "status: validated", "status: complete", 1)
 	writeTestSpec(t, ws, "specs/local/done.md", complete)
@@ -137,6 +146,7 @@ func TestValidateSpec_InvalidFromComplete(t *testing.T) {
 }
 
 func TestValidateSpec_InvalidFromVague(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	vague := strings.Replace(testSpecValidated, "status: validated", "status: vague", 1)
 	writeTestSpec(t, ws, "specs/local/idea.md", vague)
@@ -148,6 +158,7 @@ func TestValidateSpec_InvalidFromVague(t *testing.T) {
 }
 
 func TestValidateSpec_NotFound(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	w := transitionSpec(t, h, "validate", "specs/local/missing.md")
 	if w.Code != http.StatusNotFound {
@@ -156,6 +167,7 @@ func TestValidateSpec_NotFound(t *testing.T) {
 }
 
 func TestMarkStale_FromComplete(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	complete := strings.Replace(testSpecValidated, "status: validated", "status: complete", 1)
 	writeTestSpec(t, ws, "specs/local/done.md", complete)
@@ -170,6 +182,7 @@ func TestMarkStale_FromComplete(t *testing.T) {
 }
 
 func TestMarkStale_RejectsVague(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	vague := strings.Replace(testSpecValidated, "status: validated", "status: vague", 1)
 	writeTestSpec(t, ws, "specs/local/idea.md", vague)
@@ -181,6 +194,7 @@ func TestMarkStale_RejectsVague(t *testing.T) {
 }
 
 func TestUnstaleSpec_Success(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	stale := strings.Replace(testSpecValidated, "status: validated", "status: stale", 1)
 	writeTestSpec(t, ws, "specs/local/stale.md", stale)
@@ -195,6 +209,7 @@ func TestUnstaleSpec_Success(t *testing.T) {
 }
 
 func TestUnstaleSpec_RejectsDrafted(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	drafted := strings.Replace(testSpecValidated, "status: validated", "status: drafted", 1)
 	writeTestSpec(t, ws, "specs/local/draft.md", drafted)
@@ -209,6 +224,7 @@ func TestUnstaleSpec_RejectsDrafted(t *testing.T) {
 }
 
 func TestDismissStaleCandidate_BumpsUpdatedKeepsStatus(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	complete := strings.Replace(testSpecValidated, "status: validated", "status: complete", 1)
 	writeTestSpec(t, ws, "specs/local/done.md", complete)
@@ -242,6 +258,7 @@ Body.
 `
 
 func TestForceComplete_FromTesting(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	writeTestSpec(t, ws, "specs/local/stuck.md", testSpecTesting)
 
@@ -265,6 +282,7 @@ func TestForceComplete_FromTesting(t *testing.T) {
 }
 
 func TestForceComplete_RejectsNonTesting(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	writeTestSpec(t, ws, "specs/local/v.md", testSpecValidated)
 
@@ -298,6 +316,7 @@ func seedTask(t *testing.T, s *store.Store, status store.TaskStatus) string {
 }
 
 func TestArchiveSpec_BlockedByActiveTask(t *testing.T) {
+	t.Parallel()
 	for _, status := range []store.TaskStatus{
 		store.TaskStatusBacklog,
 		store.TaskStatusInProgress,
@@ -326,6 +345,7 @@ func TestArchiveSpec_BlockedByActiveTask(t *testing.T) {
 }
 
 func TestArchiveSpec_AllowedWhenTaskTerminal(t *testing.T) {
+	t.Parallel()
 	for _, status := range []store.TaskStatus{
 		store.TaskStatusDone,
 		store.TaskStatusFailed,
@@ -348,6 +368,7 @@ func TestArchiveSpec_AllowedWhenTaskTerminal(t *testing.T) {
 }
 
 func TestArchiveSpec_AllowedWhenLinkStale(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	// dispatched_task_id points at a task that does not exist in the store.
 	writeDispatchedSpec(t, ws, "specs/local/stale.md", "550e8400-e29b-41d4-a716-446655440000")
@@ -362,6 +383,7 @@ func TestArchiveSpec_AllowedWhenLinkStale(t *testing.T) {
 }
 
 func TestArchiveSpec_AlreadyArchived(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	archived := strings.Replace(testSpecValidated, "status: validated", "status: archived", 1)
 	writeTestSpec(t, ws, "specs/local/already.md", archived)
@@ -373,6 +395,7 @@ func TestArchiveSpec_AlreadyArchived(t *testing.T) {
 }
 
 func TestUnarchiveSpec_Success(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	archived := strings.Replace(testSpecValidated, "status: validated", "status: archived", 1)
 	writeTestSpec(t, ws, "specs/local/arch.md", archived)
@@ -387,6 +410,7 @@ func TestUnarchiveSpec_Success(t *testing.T) {
 }
 
 func TestUnarchiveSpec_NotArchived(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	complete := strings.Replace(testSpecValidated, "status: validated", "status: complete", 1)
 	writeTestSpec(t, ws, "specs/local/complete.md", complete)
@@ -401,30 +425,12 @@ func TestUnarchiveSpec_NotArchived(t *testing.T) {
 // so archive/unarchive cascade tests can exercise the commit/revert flow.
 func initGitRepo(t *testing.T, ws string) {
 	t.Helper()
-	commands := [][]string{
-		{"init", "-q", "-b", "main"},
-		{"config", "user.name", "Test"},
-		{"config", "user.email", "test@example.com"},
-		{"config", "commit.gpgsign", "false"},
-	}
-	for _, args := range commands {
-		cmd := exec.Command("git", append([]string{"-C", ws}, args...)...)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
+	testrepo.Init(t, ws)
 	if err := os.WriteFile(filepath.Join(ws, "README.md"), []byte("init\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{
-		{"add", "README.md"},
-		{"commit", "-q", "-m", "init"},
-	} {
-		cmd := exec.Command("git", append([]string{"-C", ws}, args...)...)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
+	gitRun(t, ws, "add", "README.md")
+	gitRun(t, ws, "commit", "-q", "-m", "init")
 }
 
 func lastCommitSubject(t *testing.T, ws string) string {
@@ -437,6 +443,7 @@ func lastCommitSubject(t *testing.T, ws string) string {
 }
 
 func TestArchiveSpec_CascadeAndRevert(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	initGitRepo(t, ws)
 
@@ -506,6 +513,7 @@ func writeReadmeIn(t *testing.T, ws, body string) {
 }
 
 func TestGetSpecTree_ReturnsIndexField(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	writeReadmeIn(t, ws, "# My Roadmap\n\nBody.\n")
 
@@ -541,6 +549,7 @@ func TestGetSpecTree_ReturnsIndexField(t *testing.T) {
 }
 
 func TestGetSpecTree_IndexNullWhenMissing(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	// No README in the workspace.
 	req := httptest.NewRequest(http.MethodGet, "/api/specs/tree", nil)
@@ -599,6 +608,7 @@ func newHandlerForFolders(t *testing.T, folders ...string) *Handler {
 // workspace folders with the SAME relative spec paths (which the old flat merge
 // would collide) must appear as two separate, self-contained groups.
 func TestGetSpecTree_GroupsByFolder(t *testing.T) {
+	t.Parallel()
 	wsA, wsB := t.TempDir(), t.TempDir()
 	for _, ws := range []string{wsA, wsB} {
 		writeReadmeIn(t, ws, "# Roadmap "+filepath.Base(ws)+"\n")
@@ -662,6 +672,7 @@ func TestGetSpecTree_GroupsByFolder(t *testing.T) {
 }
 
 func TestSpecTreeStream_SendsInitialSnapshot(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -675,12 +686,12 @@ func TestSpecTreeStream_SendsInitialSnapshot(t *testing.T) {
 	}()
 
 	// Wait for the initial snapshot event.
-	deadline := time.After(5 * time.Second)
+	deadline := time.After(testwait.Limit)
 	for {
 		select {
 		case <-deadline:
 			cancel()
-			<-done
+			testwait.Closed(t, done)
 			t.Fatal("timed out waiting for snapshot event")
 		default:
 		}
@@ -691,7 +702,7 @@ func TestSpecTreeStream_SendsInitialSnapshot(t *testing.T) {
 	}
 
 	cancel()
-	<-done
+	testwait.Closed(t, done)
 }
 
 // TestSpecTreeStream_IncludesIndex verifies that the SSE snapshot
@@ -699,6 +710,7 @@ func TestSpecTreeStream_SendsInitialSnapshot(t *testing.T) {
 // modifying specs/README.md fires a fresh snapshot whose JSON body
 // surfaces the index field. Required by spec-tree-index-endpoint.md.
 func TestSpecTreeStream_IncludesIndex(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -713,12 +725,12 @@ func TestSpecTreeStream_IncludesIndex(t *testing.T) {
 
 	defer func() {
 		cancel()
-		<-done
+		testwait.Closed(t, done)
 	}()
 
 	// Wait for the initial snapshot — without any README it should
 	// still emit, with the index field omitted (omitempty).
-	deadline := time.After(5 * time.Second)
+	deadline := time.After(testwait.Limit)
 	for {
 		select {
 		case <-deadline:
@@ -736,7 +748,7 @@ func TestSpecTreeStream_IncludesIndex(t *testing.T) {
 	// detect the new index and emit a snapshot with it inlined.
 	writeReadmeIn(t, ws, "# My Roadmap\n\nBody.\n")
 
-	deadline = time.After(10 * time.Second)
+	deadline = time.After(testwait.Limit)
 	for {
 		select {
 		case <-deadline:

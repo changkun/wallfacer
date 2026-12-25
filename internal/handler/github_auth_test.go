@@ -27,6 +27,7 @@ func decodeStatus(t *testing.T, body []byte) githubAuthStatus {
 }
 
 func TestGitHubAuthStatus_NotConfigured(t *testing.T) {
+	t.Parallel()
 	h := &Handler{} // no SetGitHub
 	rec := httptest.NewRecorder()
 	h.GitHubAuthStatus(rec, httptest.NewRequest(http.MethodGet, "/api/github/auth/status", nil))
@@ -41,6 +42,7 @@ func TestGitHubAuthStatus_NotConfigured(t *testing.T) {
 }
 
 func TestGitHubAuthStatus_ConfiguredDisconnected(t *testing.T) {
+	t.Parallel()
 	store, _ := github.NewFileStore(t.TempDir())
 	h := &Handler{}
 	h.SetGitHub(&github.Provider{Store: store})
@@ -60,6 +62,7 @@ func TestGitHubAuthStatus_ConfiguredDisconnected(t *testing.T) {
 }
 
 func TestGitHubAuthStatus_Connected(t *testing.T) {
+	t.Parallel()
 	store, _ := github.NewFileStore(t.TempDir())
 	h := &Handler{}
 	h.SetGitHub(&github.Provider{Store: store})
@@ -89,6 +92,7 @@ func TestGitHubAuthStatus_Connected(t *testing.T) {
 // An expired stored token must report disconnected (status must not present a
 // dead credential as a live connection).
 func TestGitHubAuthStatus_ExpiredTokenIsDisconnected(t *testing.T) {
+	t.Parallel()
 	store, _ := github.NewFileStore(t.TempDir())
 	h := &Handler{}
 	h.SetGitHub(&github.Provider{Store: store})
@@ -106,6 +110,7 @@ func TestGitHubAuthStatus_ExpiredTokenIsDisconnected(t *testing.T) {
 }
 
 func TestGitHubAuthConnect_UnavailableWithoutBroker(t *testing.T) {
+	t.Parallel()
 	store, _ := github.NewFileStore(t.TempDir())
 	h := &Handler{}
 	h.SetGitHub(&github.Provider{Store: store}) // no broker
@@ -118,6 +123,7 @@ func TestGitHubAuthConnect_UnavailableWithoutBroker(t *testing.T) {
 }
 
 func TestGitHubAuthConnect_ReturnsInstallURL(t *testing.T) {
+	t.Parallel()
 	store, _ := github.NewFileStore(t.TempDir())
 	h := &Handler{}
 	h.SetGitHub(&github.Provider{Store: store, Broker: &github.HTTPBroker{}})
@@ -143,6 +149,7 @@ func TestGitHubAuthConnect_ReturnsInstallURL(t *testing.T) {
 
 // Broker set but auth URL unknown -> still unavailable (cannot build install URL).
 func TestGitHubAuthConnect_NoAuthURLUnavailable(t *testing.T) {
+	t.Parallel()
 	store, _ := github.NewFileStore(t.TempDir())
 	h := &Handler{}
 	h.SetGitHub(&github.Provider{Store: store, Broker: &github.HTTPBroker{}})
@@ -154,6 +161,7 @@ func TestGitHubAuthConnect_NoAuthURLUnavailable(t *testing.T) {
 }
 
 func TestGitHubAuthDisconnect_ClearsToken(t *testing.T) {
+	t.Parallel()
 	store, _ := github.NewFileStore(t.TempDir())
 	h := &Handler{}
 	h.SetGitHub(&github.Provider{Store: store})

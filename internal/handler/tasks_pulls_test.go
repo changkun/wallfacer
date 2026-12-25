@@ -44,6 +44,7 @@ func githubClone(t *testing.T, name string) string {
 // GitHub is asked once for each repository, and further pages only while a
 // branch has no pull request.
 func TestTaskPulls_OneListForEachRepository(t *testing.T) {
+	t.Parallel()
 	f := newTaskPRFixture(t, nil)
 	f.routes = map[string]http.HandlerFunc{
 		"GET /repos/o/r/pulls": func(w http.ResponseWriter, r *http.Request) {
@@ -79,6 +80,7 @@ func TestTaskPulls_OneListForEachRepository(t *testing.T) {
 }
 
 func TestTaskPulls_WithoutGitHub(t *testing.T) {
+	t.Parallel()
 	f := newTaskPRFixture(t, nil)
 	for name, provider := range map[string]*github.Provider{"not set up": nil, "not connected": {Store: savedToken{}}} {
 		f.h.SetGitHub(provider)
@@ -92,6 +94,7 @@ func TestTaskPulls_WithoutGitHub(t *testing.T) {
 }
 
 func TestTaskPulls_GitHubRefuses(t *testing.T) {
+	t.Parallel()
 	for answer, want := range map[int]struct {
 		status int
 		code   string

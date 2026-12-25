@@ -122,6 +122,7 @@ func TestUndoRoute_KeepsFinishedTasks(t *testing.T) {
 // TestUndoRoute_TaskThatStarted refuses to rewind the prompt of a task that has
 // started since the round.
 func TestUndoRoute_TaskThatStarted(t *testing.T) {
+	t.Parallel()
 	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", markedPrompt("Better prompt."))})
 	id := seedTask(t, f.store, store.TaskStatusBacklog)
 	f.sendAccepted(t, map[string]any{"message": "refine it", "focused_task": id})
@@ -184,6 +185,7 @@ func TestAgentTurn_PlanningCommitMessage(t *testing.T) {
 // TestAgentTurn_InvalidDirectives has the agent ask for specs that cannot be
 // created. Each is reported on its own, and a word it does not know is ignored.
 func TestAgentTurn_InvalidDirectives(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	writeTestSpec(t, ws, "specs/blocked", "a file where the folder belongs")
 	f := newTurnFixture(t, []string{ws}, scriptedTurn{
@@ -227,6 +229,7 @@ func TestAgentTurn_InvalidDirectives(t *testing.T) {
 // a directive in the reply, while specs/README.md cannot be written. The specs
 // exist, and the chat says that only their rows are missing.
 func TestAgentTurn_SpecIndexThatCannotBeUpdated(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	replaceWithDir(t, filepath.Join(ws, "specs", "README.md"))
 	f := newTurnFixture(t, []string{ws}, scriptedTurn{

@@ -16,6 +16,7 @@ import (
 
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -23,6 +24,7 @@ import (
 // ─────────────────────────────────────────────────────────────────────────────
 
 func TestReviewEnabled_DefaultsFalse(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	if h.ReviewEnabled() {
 		t.Error("ReviewEnabled() should default to false")
@@ -30,6 +32,7 @@ func TestReviewEnabled_DefaultsFalse(t *testing.T) {
 }
 
 func TestSetReview_EnablesAndDisables(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	h.SetReview(true)
 	if !h.ReviewEnabled() {
@@ -60,6 +63,7 @@ func (v *mockVerifier) Verify(_ context.Context, in wadversarial.VerifyInput) (*
 }
 
 func TestTryAutoReview_SkipsWhenDisabled(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	v := &mockVerifier{result: &wadversarial.VerifyResult{Unresolved: 0}}
 	h.verifier = v
@@ -71,6 +75,7 @@ func TestTryAutoReview_SkipsWhenDisabled(t *testing.T) {
 }
 
 func TestTryAutoReview_SkipsTaskWithoutSession(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	v := &mockVerifier{result: &wadversarial.VerifyResult{Unresolved: 0}}
 	h.verifier = v
@@ -97,6 +102,7 @@ func TestTryAutoReview_SkipsTaskWithoutSession(t *testing.T) {
 }
 
 func TestTryAutoReview_SkipsTaskWithReviewAlreadyRun(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	v := &mockVerifier{result: &wadversarial.VerifyResult{Unresolved: 0}}
 	h.verifier = v
@@ -132,6 +138,7 @@ func TestTryAutoReview_SkipsTaskWithReviewAlreadyRun(t *testing.T) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 func TestReviewStateDir_OutsideWorktree(t *testing.T) {
+	t.Parallel()
 	// Build paths with filepath.Join so the expectations use the OS separator
 	// (reviewStateDir goes through filepath, so a hardcoded "/" fails on Windows).
 	wt := filepath.Join("/data", "worktrees", "abc123", "myrepo")
@@ -151,6 +158,7 @@ func TestReviewStateDir_OutsideWorktree(t *testing.T) {
 }
 
 func TestPrimaryWorktree_Deterministic(t *testing.T) {
+	t.Parallel()
 	m := map[string]string{
 		"repoB": "/wt/zeta",
 		"repoA": "/wt/alpha",
@@ -172,6 +180,7 @@ func TestPrimaryWorktree_Deterministic(t *testing.T) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 func TestBeginReview_DedupAndCap(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	id1, id2, id3 := uuid.New(), uuid.New(), uuid.New()
 
@@ -219,6 +228,7 @@ func waitingTaskWithSession(t *testing.T, s *store.Store, criteria ...string) st
 }
 
 func TestRunReview_PersistsWhenWaiting(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	unresolved := 3
 	v := &mockVerifier{result: &wadversarial.VerifyResult{Unresolved: unresolved, Headline: "boom"}}
@@ -249,6 +259,7 @@ func TestRunReview_PersistsWhenWaiting(t *testing.T) {
 // TestRunReview_AttributesCost proves the review run's USD is added to the task's
 // usage total and recorded under the "review" sub-agent breakdown.
 func TestRunReview_AttributesCost(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	v := &mockVerifier{result: &wadversarial.VerifyResult{Unresolved: 0, USD: 0.42}}
 	h.verifier = v
@@ -279,6 +290,7 @@ func TestRunReview_AttributesCost(t *testing.T) {
 // is read from review's session end.json and attributed to the task, alongside
 // the USD cost.
 func TestRunReview_AttributesTokensFromEndJson(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	sessionDir := t.TempDir()
@@ -316,6 +328,7 @@ func TestRunReview_AttributesTokensFromEndJson(t *testing.T) {
 // events on the task timeline, so a manual or auto trigger is visible rather
 // than silently running in the background.
 func TestRunReview_EmitsTimelineEvents(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	v := &mockVerifier{result: &wadversarial.VerifyResult{Unresolved: 2, Headline: "nil deref in foo"}}
 	h.verifier = v
@@ -356,6 +369,7 @@ func TestRunReview_EmitsTimelineEvents(t *testing.T) {
 }
 
 func TestReviewSupersedesTest_Gate(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	sid := "sess-1"
 	withSession := &store.Task{SessionID: &sid}
@@ -381,6 +395,7 @@ func TestReviewSupersedesTest_Gate(t *testing.T) {
 // auto-resume it, and a clean verdict clears the barrier. This is the
 // block-on-first-failure behavior that replaced the old auto-feedback loop.
 func TestRunReview_BlocksOnUnresolved(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	h.SetAutoimplement(true)
 	v := &mockVerifier{result: &wadversarial.VerifyResult{Unresolved: 2, Headline: "nil deref"}}
@@ -428,6 +443,7 @@ func TestRunReview_BlocksOnUnresolved(t *testing.T) {
 // verifier input, so review critics are anchored to the same acceptance bar as
 // the test agent (the previously-blocked goal #7).
 func TestRunReview_ThreadsCriteria(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	v := &mockVerifier{result: &wadversarial.VerifyResult{Unresolved: 0}}
 	h.verifier = v
@@ -455,6 +471,7 @@ func TestRunReview_ThreadsCriteria(t *testing.T) {
 // task already left waiting (resumed, submitted, failed) does not stamp a stale
 // result onto it.
 func TestRunReview_SkipsPersistWhenNotWaiting(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	v := &mockVerifier{result: &wadversarial.VerifyResult{Unresolved: 5, Headline: "stale"}}
 	h.verifier = v
@@ -509,6 +526,7 @@ func (v *blockingVerifier) Verify(_ context.Context, _ wadversarial.VerifyInput)
 // beginReview guard, ReviewUnresolved stays nil for the whole multi-minute run, so
 // every tick fires another duplicate run for the same task.
 func TestTryAutoReview_DedupesConcurrentTicks(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 	v := &blockingVerifier{entered: make(chan struct{}, 4), release: make(chan struct{})}
 	h.verifier = v
@@ -540,7 +558,7 @@ func TestTryAutoReview_DedupesConcurrentTicks(t *testing.T) {
 	h.tryAutoReview(ctx)
 	select {
 	case <-v.entered:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("first review run never reached the verifier")
 	}
 
@@ -566,6 +584,7 @@ func TestTryAutoReview_DedupesConcurrentTicks(t *testing.T) {
 // minimum floor (1 fork, 3 rounds — one full attack/rebuttal/re-assess cycle) and
 // that env overrides expand it. Guards the cost-minimizing default and the dial.
 func TestReviewTuning_MinimalDefaultsAndOverride(t *testing.T) {
+	t.Parallel()
 	h, envPath := newTestHandlerWithEnv(t)
 
 	// No env override: the conservative floor.

@@ -25,6 +25,7 @@ import (
 
 // TestSetAutoimplement verifies that autoimplement state can be toggled.
 func TestSetAutoimplement_Enable(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	if h.AutoimplementEnabled() {
 		t.Fatal("expected autoimplement to be disabled by default")
@@ -37,6 +38,7 @@ func TestSetAutoimplement_Enable(t *testing.T) {
 }
 
 func TestSetAutoimplement_Disable(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutoimplement(true)
 	h.SetAutoimplement(false)
@@ -46,6 +48,7 @@ func TestSetAutoimplement_Disable(t *testing.T) {
 }
 
 func TestSetAutoimplement_Toggle(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	for i := range 5 {
 		enabled := i%2 == 0
@@ -60,6 +63,7 @@ func TestSetAutoimplement_Toggle(t *testing.T) {
 // now opens the circuit breaker only for the watcher that failed and does NOT
 // disable user-controlled automation toggles.
 func TestPauseAllAutomation_OpensWatcherBreaker(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutoimplement(true)
 	h.SetAutotest(true)
@@ -97,6 +101,7 @@ func TestPauseAllAutomation_OpensWatcherBreaker(t *testing.T) {
 
 // TestWriteJSON_SetsContentType verifies that writeJSON sets the correct content type.
 func TestWriteJSON_SetsContentType(t *testing.T) {
+	t.Parallel()
 	w := httptest.NewRecorder()
 	httpjson.Write(w, http.StatusOK, map[string]string{"key": "value"})
 
@@ -107,6 +112,7 @@ func TestWriteJSON_SetsContentType(t *testing.T) {
 }
 
 func TestWriteJSON_SetsStatusCode(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		code int
 	}{
@@ -126,6 +132,7 @@ func TestWriteJSON_SetsStatusCode(t *testing.T) {
 }
 
 func TestWriteJSON_EncodesValue(t *testing.T) {
+	t.Parallel()
 	w := httptest.NewRecorder()
 	data := map[string]any{"count": 42, "name": "test"}
 	httpjson.Write(w, http.StatusOK, data)
@@ -143,6 +150,7 @@ func TestWriteJSON_EncodesValue(t *testing.T) {
 }
 
 func TestWriteJSON_EncodesSlice(t *testing.T) {
+	t.Parallel()
 	w := httptest.NewRecorder()
 	httpjson.Write(w, http.StatusOK, []string{"a", "b", "c"})
 
@@ -157,6 +165,7 @@ func TestWriteJSON_EncodesSlice(t *testing.T) {
 
 // TestGetEnvConfig_Success verifies that GetEnvConfig returns a valid response.
 func TestGetEnvConfig_Success(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/env", nil)
@@ -178,6 +187,7 @@ func TestGetEnvConfig_Success(t *testing.T) {
 }
 
 func TestGetEnvConfig_DefaultMaxParallel(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/env", nil)
@@ -194,6 +204,7 @@ func TestGetEnvConfig_DefaultMaxParallel(t *testing.T) {
 }
 
 func TestGetEnvConfig_DefaultArchivedTasksPerPage(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/env", nil)
@@ -213,6 +224,7 @@ func TestGetEnvConfig_DefaultArchivedTasksPerPage(t *testing.T) {
 // (max_agents, agent_nice, review forks/rounds/cost-cap) report their defaults on
 // GET and persist through PUT.
 func TestEnvConfig_ResourceGovernanceRoundTrip(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	get := func() envConfigResponse {
@@ -255,6 +267,7 @@ func TestEnvConfig_ResourceGovernanceRoundTrip(t *testing.T) {
 
 // TestUpdateEnvConfig_InvalidJSON returns 400 for bad JSON.
 func TestUpdateEnvConfig_InvalidJSON(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	req := httptest.NewRequest(http.MethodPut, "/api/env", strings.NewReader("{bad json"))
@@ -268,6 +281,7 @@ func TestUpdateEnvConfig_InvalidJSON(t *testing.T) {
 
 // TestUpdateEnvConfig_EmptyTokenTreatedAsNoChange verifies that empty oauth_token is ignored.
 func TestUpdateEnvConfig_EmptyTokenTreatedAsNoChange(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithEnv(t)
 
 	// Setting empty string should not fail — it's silently ignored.
@@ -283,6 +297,7 @@ func TestUpdateEnvConfig_EmptyTokenTreatedAsNoChange(t *testing.T) {
 
 // TestTryAutoPromote_NoTasksWhenAutoimplementOff verifies no promotion when autoimplement disabled.
 func TestTryAutoPromote_NoPromotionWhenAutoimplementOff(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutoimplement(false)
 
@@ -296,6 +311,7 @@ func TestTryAutoPromote_NoPromotionWhenAutoimplementOff(t *testing.T) {
 // TestTryAutoPromote_PromotesIdeaAgentTaggedTasks verifies that tasks tagged
 // "idea-agent" (created by the brainstorm agent) ARE auto-promoted like normal tasks.
 func TestTryAutoPromote_PromotesIdeaAgentTaggedTasks(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutoimplement(true)
 	ctx := context.Background()
@@ -327,6 +343,7 @@ func TestTryAutoPromote_PromotesIdeaAgentTaggedTasks(t *testing.T) {
 // TestHasStore_WithStore verifies that hasStore returns true when the handler
 // has a configured store.
 func TestHasStore_WithStore(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	if !h.hasStore() {
 		t.Error("expected hasStore=true when handler has a store")
@@ -336,6 +353,7 @@ func TestHasStore_WithStore(t *testing.T) {
 // TestHasStore_WithoutStore verifies that hasStore returns false when no
 // workspaces are configured.
 func TestHasStore_WithoutStore(t *testing.T) {
+	t.Parallel()
 	h := &Handler{} // no store
 	if h.hasStore() {
 		t.Error("expected hasStore=false for handler with no store")
@@ -345,6 +363,7 @@ func TestHasStore_WithoutStore(t *testing.T) {
 // TestRequireStore_WithStore verifies that requireStore returns the store
 // and true when the handler has a store configured.
 func TestRequireStore_WithStore(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	w := httptest.NewRecorder()
 	s, ok := h.requireStore(w, httptest.NewRequest(http.MethodGet, "/", nil))
@@ -362,6 +381,7 @@ func TestRequireStore_WithStore(t *testing.T) {
 // TestRequireStore_WithoutStore verifies that requireStore writes a 503 and
 // returns nil, false when no store is configured.
 func TestRequireStore_WithoutStore(t *testing.T) {
+	t.Parallel()
 	h := &Handler{} // no store
 	w := httptest.NewRecorder()
 	s, ok := h.requireStore(w, httptest.NewRequest(http.MethodGet, "/", nil))
@@ -379,6 +399,7 @@ func TestRequireStore_WithoutStore(t *testing.T) {
 // TestRequireStoreMiddleware_WithStore verifies that RequireStoreMiddleware
 // passes through to the next handler when a store is configured.
 func TestRequireStoreMiddleware_WithStore(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	called := false
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -400,6 +421,7 @@ func TestRequireStoreMiddleware_WithStore(t *testing.T) {
 // TestRequireStoreMiddleware_WithoutStore verifies that RequireStoreMiddleware
 // returns a 503 and does not call next when no store is configured.
 func TestRequireStoreMiddleware_WithoutStore(t *testing.T) {
+	t.Parallel()
 	h := &Handler{} // no store
 	called := false
 	next := http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
@@ -429,6 +451,7 @@ func TestRequireStoreMiddleware_WithoutStore(t *testing.T) {
 // data-layer gate that keeps a logged-out browser from reading/writing comments
 // even though the instance still holds a coordination token.
 func TestRequirePrincipalMiddleware_AuthConfigured(t *testing.T) {
+	t.Parallel()
 	h := &Handler{}
 	h.SetAuth(fakeAuthProvider{}) // HasAuth() == true
 
@@ -468,6 +491,7 @@ func TestRequirePrincipalMiddleware_AuthConfigured(t *testing.T) {
 // (local single-user mode) the middleware is a no-op: an anonymous request still
 // passes through, preserving permissive local behavior.
 func TestRequirePrincipalMiddleware_LocalMode(t *testing.T) {
+	t.Parallel()
 	h := &Handler{} // no auth -> HasAuth() == false
 	called := false
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -490,6 +514,7 @@ func TestRequirePrincipalMiddleware_LocalMode(t *testing.T) {
 // invoke the coordination sign-out hook, so signing out stops the connector
 // (nothing pulled while signed out), not just the browser cookie.
 func TestLogout_ClearsCoordinationToken(t *testing.T) {
+	t.Parallel()
 	h := &Handler{} // auth nil: exercises the bare cookie-clear path
 	called := 0
 	h.SetCoordinationLogout(func() { called++ })

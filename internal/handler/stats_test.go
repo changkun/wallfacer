@@ -14,6 +14,7 @@ import (
 // --- Agent-session section ---
 
 func TestAggregateAgentSessionStats_EmptyDir(t *testing.T) {
+	t.Parallel()
 	configDir := t.TempDir()
 	got := aggregateAgentSessionStats(configDir, "", nil, time.Time{})
 	if got == nil {
@@ -25,6 +26,7 @@ func TestAggregateAgentSessionStats_EmptyDir(t *testing.T) {
 }
 
 func TestAggregateAgentSessionStats_Aggregation(t *testing.T) {
+	t.Parallel()
 	configDir := t.TempDir()
 	base := time.Now().UTC().Truncate(time.Second)
 
@@ -84,6 +86,7 @@ func TestAggregateAgentSessionStats_Aggregation(t *testing.T) {
 }
 
 func TestAggregateAgentSessionStats_RespectsSince(t *testing.T) {
+	t.Parallel()
 	configDir := t.TempDir()
 	base := time.Now().UTC().Truncate(time.Second)
 	ws := []string{"/repo/a"}
@@ -119,6 +122,7 @@ func TestAggregateAgentSessionStats_RespectsSince(t *testing.T) {
 }
 
 func TestAggregateAgentSessionStats_TimelineOrdered(t *testing.T) {
+	t.Parallel()
 	configDir := t.TempDir()
 	base := time.Now().UTC().Truncate(time.Second)
 	ws := []string{"/repo/a"}

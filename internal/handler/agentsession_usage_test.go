@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // usageSessionBackend serves one chat round: it records the harness the
@@ -39,6 +40,7 @@ func (b *usageSessionBackend) Launch(_ context.Context, spec executor.Spec) (exe
 // OpenCode streams are not read for usage, so their rounds record zero tokens
 // and zero cost rather than numbers taken from fields that mean something else.
 func TestSendAgentMessage_AttributesUsageToTheTurnHarness(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		harness    harness.ID
 		output     string
@@ -78,7 +80,7 @@ func TestSendAgentMessage_AttributesUsageToTheTurnHarness(t *testing.T) {
 				t.Fatalf("send: %d %s", w.Code, w.Body.String())
 			}
 
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), testwait.Limit)
 			defer cancel()
 			select {
 			case agent := <-b.agentCh:

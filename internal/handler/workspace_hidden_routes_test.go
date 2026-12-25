@@ -21,6 +21,7 @@ import (
 // that change something are refused with 403 before they are checked further; the
 // two lists answer empty, as if there were no workspace.
 func TestHiddenWorkspaceRoute(t *testing.T) {
+	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
 	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
 		{Folders: []string{ws}, CreatedBy: "owner", OrgID: "org-a"},

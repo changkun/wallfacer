@@ -19,6 +19,7 @@ import (
 )
 
 func TestReadRequest_UnknownTask(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	for _, suffix := range []string{"/diff", "/trace", "/spans", "/commits", "/oversight", "/review/transcript"} {
 		wantReply(t, a.get(uuid.New(), suffix), http.StatusNotFound, "task not found")
@@ -27,6 +28,7 @@ func TestReadRequest_UnknownTask(t *testing.T) {
 
 // A task that was never reviewed has an empty transcript.
 func TestReadRequest_TranscriptWithoutReview(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	rec := a.get(a.seed(t, store.TaskStatusWaiting, "s"), "/review/transcript")
 	wantReply(t, rec, http.StatusOK, `{"session_id":"","running":false,"forks":[]}`)
@@ -35,6 +37,7 @@ func TestReadRequest_TranscriptWithoutReview(t *testing.T) {
 // A page of events answers only the kinds asked for, and an empty page is an
 // empty list.
 func TestReadRequest_EventPages(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusDone, "")
 	must(t, a.s.InsertEvent(t.Context(), id, store.EventTypeError, map[string]string{"error": "x"}))
@@ -56,6 +59,7 @@ func TestReadRequest_EventPages(t *testing.T) {
 }
 
 func TestReadRequest_TraceOfATask(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, trace string
 		code        int
@@ -76,6 +80,7 @@ func TestReadRequest_TraceOfATask(t *testing.T) {
 // The transcript keeps what can be read, and never leaves the folder of the
 // review.
 func TestReadRequest_TranscriptWithDamagedLines(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	wt := filepath.Join(dir, "work")
 	session := filepath.Join(dir, ".review", "sessions", "s-1")
@@ -119,6 +124,7 @@ func TestReadRequest_TranscriptWithDamagedLines(t *testing.T) {
 
 // Session usage outside the asked days is left out.
 func TestReadRequest_StatsForTheLastDays(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	now := time.Now().UTC()
 	for _, age := range []int{1, 40} {
@@ -154,6 +160,7 @@ func (l *lastToken) Save(_ context.Context, _ github.Principal, token *github.To
 }
 
 func TestReadRequest_GitHubConnection(t *testing.T) {
+	t.Parallel()
 	const path = "/api/github/auth/status"
 	a := newAPI(t)
 	wantReply(t, a.do(http.MethodGet, path, ""), http.StatusOK, `"available":false`)

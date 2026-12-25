@@ -27,10 +27,12 @@ import (
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 func TestExplorerTree_Basic(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	// Create dirs and files in the workspace.
@@ -88,6 +90,7 @@ func TestExplorerTree_Basic(t *testing.T) {
 }
 
 func TestExplorerTree_HiddenEntries(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	if err := os.Mkdir(filepath.Join(ws, ".hidden"), 0755); err != nil {
@@ -122,6 +125,7 @@ func TestExplorerTree_HiddenEntries(t *testing.T) {
 }
 
 func TestExplorerTree_MissingParams(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	tests := []struct {
@@ -145,6 +149,7 @@ func TestExplorerTree_MissingParams(t *testing.T) {
 }
 
 func TestExplorerTree_WorkspaceNotConfigured(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 
 	bogus := t.TempDir()
@@ -158,6 +163,7 @@ func TestExplorerTree_WorkspaceNotConfigured(t *testing.T) {
 }
 
 func TestIsWithinWorkspace_Valid(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	sub := filepath.Join(ws, "sub")
 	if err := os.Mkdir(sub, 0755); err != nil {
@@ -175,6 +181,7 @@ func TestIsWithinWorkspace_Valid(t *testing.T) {
 }
 
 func TestIsWithinWorkspace_TraversalAttack(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	// Create a sibling directory to traverse into.
 	sibling := t.TempDir()
@@ -188,6 +195,7 @@ func TestIsWithinWorkspace_TraversalAttack(t *testing.T) {
 }
 
 func TestIsWithinWorkspace_SymlinkEscape(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	outside := t.TempDir()
 
@@ -204,6 +212,7 @@ func TestIsWithinWorkspace_SymlinkEscape(t *testing.T) {
 }
 
 func TestIsWithinWorkspace_ExactWorkspaceRoot(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 
 	got, err := isWithinWorkspace(ws, ws)
@@ -218,6 +227,7 @@ func TestIsWithinWorkspace_ExactWorkspaceRoot(t *testing.T) {
 // --- ExplorerReadFile tests ---
 
 func TestExplorerReadFile_TextFile(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	content := "hello world\nline two\n"
@@ -248,6 +258,7 @@ func TestExplorerReadFile_TextFile(t *testing.T) {
 }
 
 func TestExplorerReadFile_BinaryFile(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	// Create a file with null bytes (binary).
@@ -281,6 +292,7 @@ func TestExplorerReadFile_BinaryFile(t *testing.T) {
 }
 
 func TestExplorerReadFile_LargeFile(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	// Create a file larger than the limit.
@@ -305,6 +317,7 @@ func TestExplorerReadFile_LargeFile(t *testing.T) {
 }
 
 func TestExplorerReadFile_NotFound(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	fp := filepath.Join(ws, "nonexistent.txt")
@@ -318,6 +331,7 @@ func TestExplorerReadFile_NotFound(t *testing.T) {
 }
 
 func TestExplorerReadFile_Directory(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	dir := filepath.Join(ws, "subdir")
@@ -338,6 +352,7 @@ func TestExplorerReadFile_Directory(t *testing.T) {
 }
 
 func TestExplorerReadFile_OutsideWorkspace(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 
 	// Use a path outside the configured workspace.
@@ -360,6 +375,7 @@ func TestExplorerReadFile_OutsideWorkspace(t *testing.T) {
 }
 
 func TestExplorerReadFile_MissingParams(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	tests := []struct {
@@ -396,6 +412,7 @@ func jsonString(s string) string {
 }
 
 func TestExplorerWriteFile_Success(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	fp := filepath.Join(ws, "hello.txt")
@@ -435,6 +452,7 @@ func TestExplorerWriteFile_Success(t *testing.T) {
 }
 
 func TestExplorerWriteFile_AtomicWrite(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	fp := filepath.Join(ws, "atomic.txt")
@@ -475,6 +493,7 @@ func TestExplorerWriteFile_AtomicWrite(t *testing.T) {
 }
 
 func TestExplorerWriteFile_GitPathRejection(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	gitDir := filepath.Join(ws, ".git")
@@ -505,6 +524,7 @@ func TestExplorerWriteFile_GitPathRejection(t *testing.T) {
 }
 
 func TestExplorerWriteFile_GitPathSymlinkRejection(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	gitDir := filepath.Join(ws, ".git")
@@ -537,6 +557,7 @@ func TestExplorerWriteFile_GitPathSymlinkRejection(t *testing.T) {
 }
 
 func TestExplorerWriteFile_OutsideWorkspace(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	outside := t.TempDir()
@@ -559,6 +580,7 @@ func TestExplorerWriteFile_OutsideWorkspace(t *testing.T) {
 // the workspace is rejected. Before the fix the new-file fallback did a textual
 // prefix check only and followed the symlink, landing the write outside.
 func TestExplorerWriteFile_NewFileViaSymlinkRejected(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	outside := t.TempDir()
@@ -584,6 +606,7 @@ func TestExplorerWriteFile_NewFileViaSymlinkRejected(t *testing.T) {
 // TestExplorerWriteFile_NewFileInWorkspace verifies the new-file fallback still
 // allows writing a not-yet-existing file whose parent is within the workspace.
 func TestExplorerWriteFile_NewFileInWorkspace(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	fp := filepath.Join(ws, "brand-new.txt")
@@ -601,6 +624,7 @@ func TestExplorerWriteFile_NewFileInWorkspace(t *testing.T) {
 }
 
 func TestExplorerWriteFile_TooLarge(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	fp := filepath.Join(ws, "big.txt")
@@ -620,6 +644,7 @@ func TestExplorerWriteFile_TooLarge(t *testing.T) {
 }
 
 func TestExplorerWriteFile_WorkspaceNotConfigured(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 
 	bogus := t.TempDir()
@@ -641,6 +666,7 @@ func TestExplorerWriteFile_WorkspaceNotConfigured(t *testing.T) {
 }
 
 func TestExplorerWriteFile_CreateParentDirs(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	// Parent directory "nonexistent" does not exist.
@@ -659,6 +685,7 @@ func TestExplorerWriteFile_CreateParentDirs(t *testing.T) {
 }
 
 func TestExplorerStream_SendsRefreshOnChange(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	// Use a short-lived context so the SSE handler exits quickly.
@@ -673,12 +700,12 @@ func TestExplorerStream_SendsRefreshOnChange(t *testing.T) {
 	}()
 
 	// Wait for the connected event.
-	deadline := time.After(5 * time.Second)
+	deadline := time.After(testwait.Limit)
 	for {
 		select {
 		case <-deadline:
 			cancel()
-			<-done
+			testwait.Closed(t, done)
 			t.Fatal("timed out waiting for connected event")
 		default:
 		}
@@ -691,17 +718,17 @@ func TestExplorerStream_SendsRefreshOnChange(t *testing.T) {
 	// Create a file to trigger a change.
 	if err := os.WriteFile(filepath.Join(ws, "newfile.txt"), []byte("hello"), 0644); err != nil {
 		cancel()
-		<-done
+		testwait.Closed(t, done)
 		t.Fatal(err)
 	}
 
 	// Wait for a refresh event (poll interval is 3s).
-	deadline = time.After(10 * time.Second)
+	deadline = time.After(testwait.Limit)
 	for {
 		select {
 		case <-deadline:
 			cancel()
-			<-done
+			testwait.Closed(t, done)
 			t.Fatal("timed out waiting for refresh event")
 		default:
 		}
@@ -712,7 +739,7 @@ func TestExplorerStream_SendsRefreshOnChange(t *testing.T) {
 	}
 
 	cancel()
-	<-done
+	testwait.Closed(t, done)
 
 	// Verify the refresh event contains workspace info.
 	body := w.bodyString()
@@ -741,6 +768,7 @@ func TestExplorerStream_SendsRefreshOnChange(t *testing.T) {
 // roots misses it (the root listing is unaffected), so this fails without the
 // expanded-paths fingerprinting.
 func TestExplorerStream_DetectsDeepChangeInExpandedDir(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	deepDir := filepath.Join(ws, "a", "b")
@@ -755,12 +783,12 @@ func TestExplorerStream_DetectsDeepChangeInExpandedDir(t *testing.T) {
 	done := make(chan struct{})
 	go func() { defer close(done); h.ExplorerStream(w, req) }()
 
-	deadline := time.After(5 * time.Second)
+	deadline := time.After(testwait.Limit)
 	for !strings.Contains(w.bodyString(), "event: connected") {
 		select {
 		case <-deadline:
 			cancel()
-			<-done
+			testwait.Closed(t, done)
 			t.Fatal("timed out waiting for connected event")
 		default:
 		}
@@ -772,23 +800,23 @@ func TestExplorerStream_DetectsDeepChangeInExpandedDir(t *testing.T) {
 	// the expanded dir can detect this.
 	if err := os.WriteFile(filepath.Join(deepDir, "deep.txt"), []byte("x"), 0o644); err != nil {
 		cancel()
-		<-done
+		testwait.Closed(t, done)
 		t.Fatal(err)
 	}
 
-	deadline = time.After(10 * time.Second)
+	deadline = time.After(testwait.Limit)
 	for !strings.Contains(w.bodyString(), "event: refresh") {
 		select {
 		case <-deadline:
 			cancel()
-			<-done
+			testwait.Closed(t, done)
 			t.Fatal("timed out waiting for refresh event for deep change")
 		default:
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
 	cancel()
-	<-done
+	testwait.Closed(t, done)
 }
 
 // TestExplorerStream_HiddenWorkspaceNoLeak verifies that in cloud mode a session
@@ -797,6 +825,7 @@ func TestExplorerStream_DetectsDeepChangeInExpandedDir(t *testing.T) {
 // not currentWorkspaces; before the fix the hidden workspace was fingerprinted and
 // its changes leaked via "refresh" events.
 func TestExplorerStream_HiddenWorkspaceNoLeak(t *testing.T) {
+	t.Parallel()
 	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
 	h.SetCloudMode(true)
 	if err := workspace.SaveGroups(h.configDir, []workspace.Workspace{
@@ -814,12 +843,12 @@ func TestExplorerStream_HiddenWorkspaceNoLeak(t *testing.T) {
 	go func() { defer close(done); h.ExplorerStream(w, req) }()
 
 	// Wait for the connected event.
-	deadline := time.After(5 * time.Second)
+	deadline := time.After(testwait.Limit)
 	for !strings.Contains(w.bodyString(), "event: connected") {
 		select {
 		case <-deadline:
 			cancel()
-			<-done
+			testwait.Closed(t, done)
 			t.Fatal("timed out waiting for connected event")
 		default:
 		}
@@ -829,12 +858,12 @@ func TestExplorerStream_HiddenWorkspaceNoLeak(t *testing.T) {
 	// Mutate the hidden workspace, then wait past the 3s poll interval.
 	if err := os.WriteFile(filepath.Join(ws, "leak.txt"), []byte("secret"), 0644); err != nil {
 		cancel()
-		<-done
+		testwait.Closed(t, done)
 		t.Fatal(err)
 	}
 	time.Sleep(4 * time.Second)
 	cancel()
-	<-done
+	testwait.Closed(t, done)
 
 	if strings.Contains(w.bodyString(), "event: refresh") {
 		t.Errorf("hidden workspace leaked a refresh event:\n%s", w.bodyString())
@@ -842,6 +871,7 @@ func TestExplorerStream_HiddenWorkspaceNoLeak(t *testing.T) {
 }
 
 func TestExplorerStream_NoRefreshWhenUnchanged(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -857,7 +887,7 @@ func TestExplorerStream_NoRefreshWhenUnchanged(t *testing.T) {
 	// Wait for connected event + one poll cycle (3s).
 	time.Sleep(4 * time.Second)
 	cancel()
-	<-done
+	testwait.Closed(t, done)
 
 	body := w.Body.String()
 	if strings.Contains(body, "event: refresh") {
@@ -871,6 +901,7 @@ func TestExplorerStream_NoRefreshWhenUnchanged(t *testing.T) {
 // --- ExplorerTaskPrompts tests ---
 
 func TestTaskPromptsEndpoint_DefaultBacklog(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	ctx := t.Context()
 
@@ -916,6 +947,7 @@ func TestTaskPromptsEndpoint_DefaultBacklog(t *testing.T) {
 }
 
 func TestTaskPromptsEndpoint_WithWaiting(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	ctx := t.Context()
 
@@ -960,6 +992,7 @@ func TestTaskPromptsEndpoint_WithWaiting(t *testing.T) {
 }
 
 func TestTaskPromptsEndpoint_RejectsFailed(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 
 	for _, badStatus := range []string{"failed", "done", "cancelled", "in_progress", "committing"} {
@@ -974,6 +1007,7 @@ func TestTaskPromptsEndpoint_RejectsFailed(t *testing.T) {
 }
 
 func TestTaskPromptsEndpoint_ExcludesArchivedAndTombstoned(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	ctx := t.Context()
 
@@ -1083,6 +1117,7 @@ func atomicWrite(t *testing.T, path, content string) {
 }
 
 func TestFileFingerprint_ChangesOnWrite(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	fp := filepath.Join(dir, "spec.md")
 
@@ -1116,6 +1151,7 @@ func TestFileFingerprint_ChangesOnWrite(t *testing.T) {
 }
 
 func TestExplorerFileStream_BadParams(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	cases := []struct {
@@ -1141,6 +1177,7 @@ func TestExplorerFileStream_BadParams(t *testing.T) {
 }
 
 func TestExplorerFileStream_ConnectedEvent(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	fp := filepath.Join(ws, "spec.md")
 	if err := os.WriteFile(fp, []byte("v1"), 0644); err != nil {
@@ -1158,13 +1195,13 @@ func TestExplorerFileStream_ConnectedEvent(t *testing.T) {
 		h.ExplorerFileStream(rec, req)
 	}()
 
-	if !waitForBody(rec, "event: connected", 2*time.Second) {
+	if !waitForBody(rec, "event: connected", testwait.Limit) {
 		cancel()
-		<-done
+		testwait.Closed(t, done)
 		t.Fatalf("expected 'event: connected', got:\n%s", rec.body())
 	}
 	cancel()
-	<-done
+	testwait.Closed(t, done)
 
 	if ct := rec.Header().Get("Content-Type"); ct != "text/event-stream" {
 		t.Errorf("expected text/event-stream content type, got %q", ct)
@@ -1176,6 +1213,7 @@ func TestExplorerFileStream_ConnectedEvent(t *testing.T) {
 // sub-second; the fallback poll ticker guarantees it within
 // explorerPollInterval, so the test is deterministic on every platform.
 func TestExplorerFileStream_EmitsChangedOnWrite(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	fp := filepath.Join(ws, "spec.md")
 	if err := os.WriteFile(fp, []byte("v1"), 0644); err != nil {
@@ -1194,9 +1232,9 @@ func TestExplorerFileStream_EmitsChangedOnWrite(t *testing.T) {
 	}()
 
 	// Wait for connect so the watcher is attached and the baseline captured.
-	if !waitForBody(rec, "event: connected", 2*time.Second) {
+	if !waitForBody(rec, "event: connected", testwait.Limit) {
 		cancel()
-		<-done
+		testwait.Closed(t, done)
 		t.Fatalf("stream never connected, got:\n%s", rec.body())
 	}
 
@@ -1204,13 +1242,13 @@ func TestExplorerFileStream_EmitsChangedOnWrite(t *testing.T) {
 
 	// Generous timeout: > explorerPollInterval to cover the ticker fallback
 	// on platforms/filesystems where fsnotify misses the event.
-	if !waitForBody(rec, "event: changed", explorerPollInterval+3*time.Second) {
+	if !waitForBody(rec, "event: changed", explorerPollInterval+testwait.Limit) {
 		cancel()
-		<-done
+		testwait.Closed(t, done)
 		t.Fatalf("expected 'event: changed' after write, got:\n%s", rec.body())
 	}
 	cancel()
-	<-done
+	testwait.Closed(t, done)
 }
 
 // TestTaskPromptsEndpoint_TitleTruncationPreservesUTF8 verifies the prompt
@@ -1218,6 +1256,7 @@ func TestExplorerFileStream_EmitsChangedOnWrite(t *testing.T) {
 // prompt lands mid-sequence, and json.Marshal replaces the broken tail with
 // U+FFFD before it reaches the client.
 func TestTaskPromptsEndpoint_TitleTruncationPreservesUTF8(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	ctx := t.Context()
 
@@ -1254,6 +1293,7 @@ func TestTaskPromptsEndpoint_TitleTruncationPreservesUTF8(t *testing.T) {
 // TestTaskPromptsEndpoint_TitleTruncatesAtRuneBudget verifies the fallback
 // title is capped at 80 runes plus the ellipsis, not 80 bytes.
 func TestTaskPromptsEndpoint_TitleTruncatesAtRuneBudget(t *testing.T) {
+	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
 	ctx := t.Context()
 
@@ -1298,6 +1338,7 @@ func symlinkedWorkspace(t *testing.T) (link, target string) {
 }
 
 func TestIsWithinWorkspace_MissingFileInsideAccepted(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	fp := filepath.Join(ws, "new", "file.txt")
 	got, err := isWithinWorkspace(fp, ws)
@@ -1310,6 +1351,7 @@ func TestIsWithinWorkspace_MissingFileInsideAccepted(t *testing.T) {
 }
 
 func TestIsWithinWorkspace_MissingFileViaSymlinkRejected(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	outside := t.TempDir()
 	link := filepath.Join(ws, "escape")
@@ -1322,6 +1364,7 @@ func TestIsWithinWorkspace_MissingFileViaSymlinkRejected(t *testing.T) {
 }
 
 func TestIsWithinWorkspace_SymlinkedRoot(t *testing.T) {
+	t.Parallel()
 	link, target := symlinkedWorkspace(t)
 	sub := filepath.Join(target, "sub")
 	if err := os.Mkdir(sub, 0o755); err != nil {
@@ -1345,6 +1388,7 @@ func TestIsWithinWorkspace_SymlinkedRoot(t *testing.T) {
 // configured through a symlink, is "not found" (404), not "outside the
 // workspace" (400).
 func TestExplorerReadFile_MissingFileInSymlinkedWorkspace(t *testing.T) {
+	t.Parallel()
 	link, target := symlinkedWorkspace(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, link)
 
@@ -1361,6 +1405,7 @@ func TestExplorerReadFile_MissingFileInSymlinkedWorkspace(t *testing.T) {
 // TestExplorerWriteFile_NewFileInSymlinkedWorkspace: a new file named by its
 // real path lands in a workspace configured through a symlink.
 func TestExplorerWriteFile_NewFileInSymlinkedWorkspace(t *testing.T) {
+	t.Parallel()
 	link, target := symlinkedWorkspace(t)
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, link)
 
@@ -1378,6 +1423,7 @@ func TestExplorerWriteFile_NewFileInSymlinkedWorkspace(t *testing.T) {
 }
 
 func TestExplorerWriteFile_NewGitFileViaSymlinkRejected(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	gitDir := filepath.Join(ws, ".git")
 	if err := os.MkdirAll(filepath.Join(gitDir, "hooks"), 0o755); err != nil {
@@ -1399,6 +1445,7 @@ func TestExplorerWriteFile_NewGitFileViaSymlinkRejected(t *testing.T) {
 }
 
 func TestExplorerReadFile_SymlinkParentTraversalRejected(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	outside := t.TempDir()
 	if err := os.Mkdir(filepath.Join(outside, "sub"), 0o755); err != nil {
@@ -1425,6 +1472,7 @@ func TestExplorerReadFile_SymlinkParentTraversalRejected(t *testing.T) {
 }
 
 func TestExplorerWriteFile_NewFileResolvesParentBeforeTraversal(t *testing.T) {
+	t.Parallel()
 	h, ws := newTestHandlerWithWorkspaces(t)
 	if err := os.MkdirAll(filepath.Join(ws, "real", "sub"), 0o755); err != nil {
 		t.Fatal(err)
@@ -1447,6 +1495,7 @@ func TestExplorerWriteFile_NewFileResolvesParentBeforeTraversal(t *testing.T) {
 }
 
 func TestIsWithinWorkspace_UnresolvableSymlinkRejected(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	target := filepath.Join(ws, "loop")
 	if err := os.Symlink("loop", target); err != nil {

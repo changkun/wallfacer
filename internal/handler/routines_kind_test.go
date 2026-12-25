@@ -20,6 +20,7 @@ import (
 // backlog is never promoted to in_progress. Routine cards are schedule
 // templates; the scheduler engine — not the autoimplement — fires them.
 func TestTryAutoPromote_SkipsRoutineCards(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutoimplement(true)
 	ctx := context.Background()
@@ -51,6 +52,7 @@ func TestTryAutoPromote_SkipsRoutineCards(t *testing.T) {
 // state. Users must go through /api/routines instead (Schedule editing
 // lives there, and cards are never meant to run themselves).
 func TestPatchRoutineTask_RejectsStatusChange(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 

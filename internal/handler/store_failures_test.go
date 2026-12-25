@@ -18,6 +18,7 @@ import (
 // agent. The number of saves that still succeed selects which of the writes of
 // a request fails.
 func TestStoreFailure_TaskChangesAnswer500(t *testing.T) {
+	t.Parallel()
 	const update, feedback, test = "", "/feedback", "/test"
 	cases := []struct {
 		name   string
@@ -65,6 +66,7 @@ func TestStoreFailure_TaskChangesAnswer500(t *testing.T) {
 }
 
 func TestStoreFailure_SessionTasksAnswer500(t *testing.T) {
+	t.Parallel()
 	repo := newRepo(t)
 	for path, status := range map[string]store.TaskStatus{
 		"/resume": store.TaskStatusFailed,
@@ -89,6 +91,7 @@ func TestStoreFailure_SessionTasksAnswer500(t *testing.T) {
 // The review verdict is cleared after the task has been resumed. Failing to
 // clear it is logged and does not stop the resumed task.
 func TestStoreFailure_ResumeSurvivesStaleReviewVerdict(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusFailed, "sess-1")
 	a.b.failSavesAfter(1)
@@ -99,6 +102,7 @@ func TestStoreFailure_ResumeSurvivesStaleReviewVerdict(t *testing.T) {
 }
 
 func TestStoreFailure_CollectionEndpointsAnswer500(t *testing.T) {
+	t.Parallel()
 	routine := func(t *testing.T, a *api) uuid.UUID {
 		t.Helper()
 		task, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{
@@ -136,6 +140,7 @@ func TestStoreFailure_CollectionEndpointsAnswer500(t *testing.T) {
 // Files of a task that exist but cannot be read are an error, unlike files that
 // were never written.
 func TestStoreFailure_UnreadableTaskFiles(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusDone, "")
 	must(t, a.s.UpdateTaskTurns(t.Context(), id, 2))
@@ -155,6 +160,7 @@ func TestStoreFailure_UnreadableTaskFiles(t *testing.T) {
 
 // Event writes are best effort: the change itself succeeds.
 func TestStoreFailure_EventsAreBestEffort(t *testing.T) {
+	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusDone, "")
 	a.b.failEvents()

@@ -20,6 +20,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // --------------------------------------------------------------------------
@@ -29,6 +30,7 @@ import (
 // TestFileIndex_CacheHit verifies that a second call within TTL and with no
 // filesystem change does not re-walk the workspace.
 func TestFileIndex_CacheHit(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	if err := os.WriteFile(filepath.Join(ws, "file1.go"), []byte("package main"), 0644); err != nil {
 		t.Fatal(err)
@@ -64,6 +66,7 @@ func TestFileIndex_CacheHit(t *testing.T) {
 // the workspace (changing the directory mtime), stale data is served immediately
 // and a background refresh eventually delivers the updated list.
 func TestFileIndex_InvalidationOnMtimeChange(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	if err := os.WriteFile(filepath.Join(ws, "file1.go"), []byte("a"), 0644); err != nil {
 		t.Fatal(err)
@@ -98,7 +101,7 @@ func TestFileIndex_InvalidationOnMtimeChange(t *testing.T) {
 	}
 
 	// Poll until the background refresh completes and the updated list is served.
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testwait.Limit)
 	var fresh []string
 	for time.Now().Before(deadline) {
 		idx.mu.RLock()
@@ -121,6 +124,7 @@ func TestFileIndex_InvalidationOnMtimeChange(t *testing.T) {
 // is treated as stale: stale data is returned immediately and a background
 // refresh is triggered.
 func TestFileIndex_TTLExpiry(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	if err := os.WriteFile(filepath.Join(ws, "file1.go"), []byte("a"), 0644); err != nil {
 		t.Fatal(err)
@@ -151,7 +155,7 @@ func TestFileIndex_TTLExpiry(t *testing.T) {
 	idx.Files(ws)
 
 	// Wait for background goroutine to complete.
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
 		if walkCount.Load() >= 2 {
 			break
@@ -166,6 +170,7 @@ func TestFileIndex_TTLExpiry(t *testing.T) {
 // TestFileIndex_OnlyOneRefreshInFlight verifies that concurrent stale reads
 // trigger only a single background refresh goroutine, not one per caller.
 func TestFileIndex_OnlyOneRefreshInFlight(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	if err := os.WriteFile(filepath.Join(ws, "file1.go"), []byte("a"), 0644); err != nil {
 		t.Fatal(err)
@@ -208,7 +213,7 @@ func TestFileIndex_OnlyOneRefreshInFlight(t *testing.T) {
 	// does not guarantee a spawned goroutine runs before the spawning
 	// goroutine returns. Poll until it starts; once it increments refreshCount
 	// it blocks on <-gate, so the count will stay at exactly 1.
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
 		if refreshCount.Load() >= 1 {
 			break
@@ -225,7 +230,7 @@ func TestFileIndex_OnlyOneRefreshInFlight(t *testing.T) {
 	close(gate)
 
 	// Wait for the background goroutine to finish.
-	deadline = time.Now().Add(5 * time.Second)
+	deadline = time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
 		idx.mu.RLock()
 		r := idx.refreshing[ws]
@@ -274,6 +279,7 @@ func newTestHandlerWithTwoWorkspaces(t *testing.T) (*Handler, string, string) {
 // TestGetFiles_MaxCapEnforcedAcrossWorkspaces verifies that when the combined
 // file count across workspaces exceeds constants.MaxFileListSize the response is capped.
 func TestGetFiles_MaxCapEnforcedAcrossWorkspaces(t *testing.T) {
+	t.Parallel()
 	h, ws1, ws2 := newTestHandlerWithTwoWorkspaces(t)
 
 	// Fill each workspace with more than half of constants.MaxFileListSize files.
@@ -314,6 +320,7 @@ func TestGetFiles_MaxCapEnforcedAcrossWorkspaces(t *testing.T) {
 // TestGetFiles_PathsPrefixedByBasename verifies that files from multiple
 // workspaces are each prefixed with their own workspace basename.
 func TestGetFiles_PathsPrefixedByBasename(t *testing.T) {
+	t.Parallel()
 	h, ws1, ws2 := newTestHandlerWithTwoWorkspaces(t)
 
 	_ = os.WriteFile(filepath.Join(ws1, "a.go"), []byte("a"), 0644)
@@ -353,6 +360,7 @@ func TestGetFiles_PathsPrefixedByBasename(t *testing.T) {
 // TestGetFiles_ConcurrentSafe verifies that many concurrent GetFiles calls do
 // not race or panic (run with -race to exercise the RWMutex paths).
 func TestGetFiles_ConcurrentSafe(t *testing.T) {
+	t.Parallel()
 	h, ws, _ := newTestHandlerWithTwoWorkspaces(t)
 
 	// Populate workspace so the index has something to cache.

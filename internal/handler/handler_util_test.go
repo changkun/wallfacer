@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -27,6 +28,7 @@ import (
 // NewHandler normally, so we reach them by setting h.workspace to nil after
 // construction – valid because the test lives in the same package.
 func TestCurrentWorkspaces_WorkspaceManagerNil(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.workspace = nil
 	h.workspaces = nil
@@ -38,6 +40,7 @@ func TestCurrentWorkspaces_WorkspaceManagerNil(t *testing.T) {
 }
 
 func TestCurrentWorkspaces_WorkspaceManagerNil_WithWorkspaces(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	h.workspace = nil
 	h.workspaces = []string{"/tmp/ws1", "/tmp/ws2"}
@@ -56,6 +59,7 @@ func TestCurrentWorkspaces_WorkspaceManagerNil_WithWorkspaces(t *testing.T) {
 // TestIncAutoimplementPhase2Miss_NilRegistry verifies that incAutoimplementPhase2Miss
 // is a no-op (does not panic) when no metrics registry is configured.
 func TestIncAutoimplementPhase2Miss_NilRegistry(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t) // h.reg is nil
 	// Should not panic.
 	h.incAutoimplementPhase2Miss("auto-promote")
@@ -64,20 +68,15 @@ func TestIncAutoimplementPhase2Miss_NilRegistry(t *testing.T) {
 // TestIncAutoimplementPhase2Miss_WithRegistry verifies that incAutoimplementPhase2Miss
 // increments the counter when a metrics registry is configured.
 func TestIncAutoimplementPhase2Miss_WithRegistry(t *testing.T) {
-	storeDir, err := os.MkdirTemp("", "wallfacer-handler-util-test-*")
-	if err != nil {
-		t.Fatal(err)
-	}
+	t.Parallel()
+	storeDir := t.TempDir()
 	s, err := storetest.NewFileStore(t, storeDir)
 	if err != nil {
-		_ = os.RemoveAll(storeDir)
 		t.Fatal(err)
 	}
 
 	reg := metrics.NewRegistry()
 	r := runner.NewRunner(s, runner.RunnerConfig{})
-	// Cleanups run LIFO: remove store dir last, after compaction and background work finish.
-	t.Cleanup(func() { _ = os.RemoveAll(storeDir) })
 	t.Cleanup(s.WaitCompaction)
 	t.Cleanup(r.Shutdown)
 
@@ -89,6 +88,7 @@ func TestIncAutoimplementPhase2Miss_WithRegistry(t *testing.T) {
 // --- BrowseWorkspaces ---
 
 func TestBrowseWorkspaces_NonAbsolutePath(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/workspaces/browse?path=relative/path", nil)
 	w := httptest.NewRecorder()
@@ -100,6 +100,7 @@ func TestBrowseWorkspaces_NonAbsolutePath(t *testing.T) {
 }
 
 func TestBrowseWorkspaces_NonExistentPath(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/workspaces/browse?path=/this/does/not/exist/at/all/99999", nil)
 	w := httptest.NewRecorder()
@@ -111,6 +112,7 @@ func TestBrowseWorkspaces_NonExistentPath(t *testing.T) {
 }
 
 func TestBrowseWorkspaces_ValidDir(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	dir := t.TempDir()
 	// Create a visible subdirectory.
@@ -139,6 +141,7 @@ func TestBrowseWorkspaces_ValidDir(t *testing.T) {
 }
 
 func TestBrowseWorkspaces_HiddenFilesFiltering(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, ".hidden"), 0755); err != nil {
@@ -180,6 +183,7 @@ func TestBrowseWorkspaces_HiddenFilesFiltering(t *testing.T) {
 }
 
 func TestBrowseWorkspaces_FilesNotIncluded(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	dir := t.TempDir()
 	// Create a file and a directory – only directories should appear.
@@ -207,6 +211,7 @@ func TestBrowseWorkspaces_FilesNotIncluded(t *testing.T) {
 }
 
 func TestBrowseWorkspaces_EmptyDirReturnsEmptyEntries(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	dir := t.TempDir()
 
@@ -228,7 +233,7 @@ func TestBrowseWorkspaces_EmptyDirReturnsEmptyEntries(t *testing.T) {
 // settle waits until the runner has no work in the background.
 func settle(t *testing.T, r runner.Interface) {
 	t.Helper()
-	for deadline := time.Now().Add(20 * time.Second); len(r.PendingGoroutines()) > 0; time.Sleep(5 * time.Millisecond) {
+	for deadline := time.Now().Add(testwait.Limit); len(r.PendingGoroutines()) > 0; time.Sleep(5 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatalf("still running: %v", r.PendingGoroutines())
 		}

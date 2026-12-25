@@ -19,6 +19,7 @@ import (
 
 // TestHealth_StatusOK verifies that GET /api/debug/health returns 200.
 func TestHealth_StatusOK(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/debug/health", nil)
 	w := httptest.NewRecorder()
@@ -34,6 +35,7 @@ func TestHealth_StatusOK(t *testing.T) {
 
 // TestHealth_TasksByStatusCounts verifies counts are accurate after creating tasks.
 func TestHealth_TasksByStatusCounts(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -62,6 +64,7 @@ func TestHealth_TasksByStatusCounts(t *testing.T) {
 
 // TestGetSpanStats_EmptyStore verifies the response shape when no tasks exist.
 func TestGetSpanStats_EmptyStore(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/debug/spans", nil)
 	w := httptest.NewRecorder()
@@ -91,6 +94,7 @@ func TestGetSpanStats_EmptyStore(t *testing.T) {
 // TestGetSpanStats_KnownSpanPairs seeds a task with deterministic span events
 // and verifies the computed statistics.
 func TestGetSpanStats_KnownSpanPairs(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -154,6 +158,7 @@ func TestGetSpanStats_KnownSpanPairs(t *testing.T) {
 
 // TestGetSpanStats_IncludesArchived verifies that archived tasks are counted.
 func TestGetSpanStats_IncludesArchived(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -205,6 +210,7 @@ func TestGetSpanStats_IncludesArchived(t *testing.T) {
 // TestGetSpanStats_PercentileIndexSingleElement verifies that with N=1
 // all percentiles resolve to the single value.
 func TestGetSpanStats_PercentileIndexSingleElement(t *testing.T) {
+	t.Parallel()
 	cases := []int{50, 95, 99}
 	for _, pct := range cases {
 		idx := percentileIndex(1, pct)
@@ -220,6 +226,7 @@ func TestGetSpanStats_PercentileIndexSingleElement(t *testing.T) {
 // clamp ran first and the trailing `idx = n - 1` reset it back to -1, so any
 // future caller that skipped the len>0 guard would panic on a negative index.
 func TestPercentileIndex_EmptyInputClampsToZero(t *testing.T) {
+	t.Parallel()
 	for _, pct := range []int{0, 50, 95, 99, 100} {
 		if idx := percentileIndex(0, pct); idx != 0 {
 			t.Errorf("percentileIndex(0, %d) = %d; want 0 (never negative)", pct, idx)
@@ -230,6 +237,7 @@ func TestPercentileIndex_EmptyInputClampsToZero(t *testing.T) {
 // TestHealth_RunningContainersEmpty verifies running_containers has count=0 and
 // an empty items list when the runner has no container runtime configured (test env).
 func TestHealth_RunningContainersEmpty(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/debug/health", nil)
 	w := httptest.NewRecorder()
@@ -253,6 +261,7 @@ func TestHealth_RunningContainersEmpty(t *testing.T) {
 // TestBoardManifest_Empty verifies that GET /api/debug/board returns 200 with
 // an empty task list when the store has no tasks.
 func TestBoardManifest_Empty(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/debug/board", nil)
 	w := httptest.NewRecorder()
@@ -273,6 +282,7 @@ func TestBoardManifest_Empty(t *testing.T) {
 // TestBoardManifest_ContainsBothTasks verifies that both created tasks appear in
 // the manifest, and that none of them has IsSelf=true (debug endpoint has no self-task).
 func TestBoardManifest_ContainsBothTasks(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -303,6 +313,7 @@ func TestBoardManifest_ContainsBothTasks(t *testing.T) {
 
 // TestTaskBoardManifest_NotFound verifies that a 404 is returned for an unknown UUID.
 func TestTaskBoardManifest_NotFound(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	id := uuid.New()
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+id.String()+"/board", nil)
@@ -317,6 +328,7 @@ func TestTaskBoardManifest_NotFound(t *testing.T) {
 // TestTaskBoardManifest_IsSelfTrue verifies that the queried task has IsSelf=true
 // in the manifest while the sibling task has IsSelf=false.
 func TestTaskBoardManifest_IsSelfTrue(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -355,6 +367,7 @@ func TestTaskBoardManifest_IsSelfTrue(t *testing.T) {
 // TestGetSpanStats_ThroughputEmptyStore verifies that the throughput fields are
 // zero-valued and DailyCompletions has exactly 30 entries when no tasks exist.
 func TestGetSpanStats_ThroughputEmptyStore(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/debug/spans", nil)
 	w := httptest.NewRecorder()
@@ -383,6 +396,7 @@ func TestGetSpanStats_ThroughputEmptyStore(t *testing.T) {
 // TestGetSpanStats_ThroughputWithDoneAndFailed seeds done and failed tasks and
 // verifies the throughput fields are populated correctly.
 func TestGetSpanStats_ThroughputWithDoneAndFailed(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -454,6 +468,7 @@ func TestGetSpanStats_ThroughputWithDoneAndFailed(t *testing.T) {
 // TestGetSpanStats_ThroughputDailyCompletionsAlways30 verifies that
 // DailyCompletions always has exactly 30 entries even when there are done tasks.
 func TestGetSpanStats_ThroughputDailyCompletionsAlways30(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -485,6 +500,7 @@ func TestGetSpanStats_ThroughputDailyCompletionsAlways30(t *testing.T) {
 // TestBoardManifest_SizeMetadata verifies that SizeBytes > 0 and SizeWarn=false
 // for a small (empty) store.
 func TestBoardManifest_SizeMetadata(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/debug/board", nil)
 	w := httptest.NewRecorder()

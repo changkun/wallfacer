@@ -19,6 +19,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -42,6 +43,7 @@ func setTaskSessionID(t *testing.T, h *Handler, id uuid.UUID, sessionID string) 
 // --- SubmitFeedback ---
 
 func TestSubmitFeedback_RejectsInvalidJSON(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -57,6 +59,7 @@ func TestSubmitFeedback_RejectsInvalidJSON(t *testing.T) {
 }
 
 func TestSubmitFeedback_RejectsEmptyMessage(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -73,6 +76,7 @@ func TestSubmitFeedback_RejectsEmptyMessage(t *testing.T) {
 }
 
 func TestSubmitFeedback_NotFound(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	id := uuid.New()
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+id.String()+"/feedback",
@@ -86,6 +90,7 @@ func TestSubmitFeedback_NotFound(t *testing.T) {
 }
 
 func TestSubmitFeedback_Success(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -167,7 +172,7 @@ func TestCompleteTask_AcquiresPromoteMu(t *testing.T) {
 	}
 
 	promoteMu.Unlock()
-	<-done
+	testwait.Closed(t, done)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200 after lock release, got %d: %s", w.Code, w.Body.String())
@@ -211,7 +216,7 @@ func TestTestTask_AcquiresPromoteMu(t *testing.T) {
 	}
 
 	promoteMu.Unlock()
-	<-done
+	testwait.Closed(t, done)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200 after lock release, got %d: %s", w.Code, w.Body.String())
@@ -219,6 +224,7 @@ func TestTestTask_AcquiresPromoteMu(t *testing.T) {
 }
 
 func TestCompleteTask_NotFound(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	id := uuid.New()
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+id.String()+"/done", nil)
@@ -231,6 +237,7 @@ func TestCompleteTask_NotFound(t *testing.T) {
 }
 
 func TestCompleteTask_WithSession_GoesToCommitting(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	// The background commit goroutine writes events to disk; wait for it to finish
 	// before TempDir cleanup removes the store directory (LIFO: sleep runs first).
@@ -261,6 +268,7 @@ func TestCompleteTask_WithSession_GoesToCommitting(t *testing.T) {
 }
 
 func TestCompleteTask_WithSessionRestoresMissingWorktreeDir(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	t.Cleanup(func() { waitForBackground(2000) })
 	ctx := context.Background()
@@ -303,6 +311,7 @@ func TestCompleteTask_WithSessionRestoresMissingWorktreeDir(t *testing.T) {
 // TestWaitingToDone_StateMachineBlocked verifies the underlying state machine
 // rejects waiting→done via UpdateTaskStatus (not ForceUpdateTaskStatus).
 func TestWaitingToDone_StateMachineBlocked(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -323,6 +332,7 @@ func TestWaitingToDone_StateMachineBlocked(t *testing.T) {
 // triggers the commit pipeline (waiting→committing) when a session exists,
 // rather than skipping directly to done.
 func TestWaitingToDone_CompleteTaskCommits(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	t.Cleanup(func() { waitForBackground(2000) })
 	ctx := context.Background()
@@ -359,6 +369,7 @@ func TestWaitingToDone_CompleteTaskCommits(t *testing.T) {
 // placeholder commit is merged (rather than silently completing with a
 // fabricated message). A user-triggered completion leaves automation unchanged.
 func TestCompleteTask_CommitMessageFailureReturnsToWaiting(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	// No agent is installed here, so the commit message cannot be written.
 	h.SetAutoimplement(true)
@@ -424,6 +435,7 @@ func TestCompleteTask_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 // --- CancelTask ---
 
 func TestCancelTask_NotFound(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	id := uuid.New()
 	w := patchTaskAction(t, h, id, `{"status":"cancelled"}`)
@@ -434,6 +446,7 @@ func TestCancelTask_NotFound(t *testing.T) {
 }
 
 func TestCancelTask_RejectsDone(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -447,6 +460,7 @@ func TestCancelTask_RejectsDone(t *testing.T) {
 }
 
 func TestCancelTask_BacklogTask(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -464,6 +478,7 @@ func TestCancelTask_BacklogTask(t *testing.T) {
 }
 
 func TestCancelTask_WaitingTask(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -481,6 +496,7 @@ func TestCancelTask_WaitingTask(t *testing.T) {
 }
 
 func TestCancelTask_FailedTask(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -498,6 +514,7 @@ func TestCancelTask_FailedTask(t *testing.T) {
 }
 
 func TestCancelTask_InsertsCancelledEvent(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -527,6 +544,7 @@ func TestCancelTask_InsertsCancelledEvent(t *testing.T) {
 // --- ResumeTask ---
 
 func TestResumeTask_NotFound(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	id := uuid.New()
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+id.String()+"/resume", nil)
@@ -539,6 +557,7 @@ func TestResumeTask_NotFound(t *testing.T) {
 }
 
 func TestResumeTask_AcceptsWaiting(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -560,6 +579,7 @@ func TestResumeTask_AcceptsWaiting(t *testing.T) {
 }
 
 func TestResumeTask_Success(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -630,6 +650,7 @@ func createFailedTaskWithSession(t *testing.T, h *Handler, prompt, sessionID str
 }
 
 func TestResumeTask_SucceedsAtFullCapacity(t *testing.T) {
+	t.Parallel()
 	h, envPath := newTestHandlerWithEnv(t)
 
 	// Set max parallel tasks to 1 so a single in-progress task fills capacity.
@@ -659,6 +680,7 @@ func TestResumeTask_SucceedsAtFullCapacity(t *testing.T) {
 }
 
 func TestSubmitFeedback_SucceedsAtFullCapacity(t *testing.T) {
+	t.Parallel()
 	h, envPath := newTestHandlerWithEnv(t)
 
 	// Set max parallel tasks to 1.
@@ -699,6 +721,7 @@ func TestSubmitFeedback_SucceedsAtFullCapacity(t *testing.T) {
 // --- ArchiveTask ---
 
 func TestArchiveTask_NotFound(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	id := uuid.New()
 	w := patchTaskAction(t, h, id, `{"archived":true}`)
@@ -709,6 +732,7 @@ func TestArchiveTask_NotFound(t *testing.T) {
 }
 
 func TestArchiveTask_ArchivesDoneTask(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "done task", Timeout: 15})
@@ -728,6 +752,7 @@ func TestArchiveTask_ArchivesDoneTask(t *testing.T) {
 }
 
 func TestArchiveTask_ArchivesCancelledTask(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "cancelled", Timeout: 15})
@@ -743,6 +768,7 @@ func TestArchiveTask_ArchivesCancelledTask(t *testing.T) {
 // --- UnarchiveTask ---
 
 func TestUnarchiveTask_NotFound(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	id := uuid.New()
 	w := patchTaskAction(t, h, id, `{"archived":false}`)
@@ -753,6 +779,7 @@ func TestUnarchiveTask_NotFound(t *testing.T) {
 }
 
 func TestUnarchiveTask_Success(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "done task", Timeout: 15})
@@ -774,6 +801,7 @@ func TestUnarchiveTask_Success(t *testing.T) {
 }
 
 func TestUnarchiveTask_InsertsEvent(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "done task", Timeout: 15})
@@ -806,6 +834,7 @@ func TestUnarchiveTask_InsertsEvent(t *testing.T) {
 // --- SyncTask ---
 
 func TestSyncTask_NotFound(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	id := uuid.New()
 	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+id.String()+"/sync", nil)
@@ -818,6 +847,7 @@ func TestSyncTask_NotFound(t *testing.T) {
 }
 
 func TestSyncTask_InProgressReturnsAlreadySyncing(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
@@ -836,6 +866,7 @@ func TestSyncTask_InProgressReturnsAlreadySyncing(t *testing.T) {
 }
 
 func TestSyncTask_WaitingWithWorktrees(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -861,6 +892,7 @@ func TestSyncTask_WaitingWithWorktrees(t *testing.T) {
 }
 
 func TestSyncTask_FailedWithWorktrees(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -885,6 +917,7 @@ func TestSyncTask_FailedWithWorktrees(t *testing.T) {
 }
 
 func TestSyncTask_SucceedsAtFullCapacity(t *testing.T) {
+	t.Parallel()
 	repo := setupRepo(t)
 	h, envPath := newTestHandlerWithEnv(t)
 	ctx := context.Background()
@@ -926,6 +959,7 @@ func TestSyncTask_SucceedsAtFullCapacity(t *testing.T) {
 // TestRunCommitTransition_SuccessWithMock verifies that runCommitTransition
 // transitions a committing task to done when the mock runner's Commit succeeds.
 func TestRunCommitTransition_SuccessWithMock(t *testing.T) {
+	t.Parallel()
 	m := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, m)
 	ctx := context.Background()
@@ -1011,6 +1045,7 @@ func makeRoutineWithChildren(t *testing.T, h *Handler) (uuid.UUID, map[store.Tas
 }
 
 func TestCancelTask_CascadesToLiveRoutineChildren(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	routineID, children, siblingID := makeRoutineWithChildren(t, h)
@@ -1046,6 +1081,7 @@ func TestCancelTask_CascadesToLiveRoutineChildren(t *testing.T) {
 // firing) and would silently resume spawning if its status were ever moved
 // back to an active lane. Cancelling must clear the enabled flag.
 func TestCancelTask_DisablesRoutineCard(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	routineID, _, _ := makeRoutineWithChildren(t, h)
@@ -1077,6 +1113,7 @@ func TestCancelTask_DisablesRoutineCard(t *testing.T) {
 // the routine guard with 422. A regression here would mean the cancel
 // interception swallowed all routine status changes.
 func TestPatchRoutineStatus_RejectsNonCancel(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	routineID, _, _ := makeRoutineWithChildren(t, h)
 
@@ -1087,6 +1124,7 @@ func TestPatchRoutineStatus_RejectsNonCancel(t *testing.T) {
 }
 
 func TestArchiveTask_CascadesToLiveRoutineChildren(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	routineID, children, _ := makeRoutineWithChildren(t, h)
@@ -1117,6 +1155,7 @@ func TestArchiveTask_CascadesToLiveRoutineChildren(t *testing.T) {
 }
 
 func TestCancelTask_NonRoutineDoesNotCascade(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 	// A plain backlog task with a spawned-by tag pointing at some other id
@@ -1145,6 +1184,7 @@ func TestCancelTask_NonRoutineDoesNotCascade(t *testing.T) {
 // routine also disables the routine so it stops spawning new instances.
 // Terminal siblings (failed/done/cancelled) do not count as live.
 func TestCancelTask_CascadeDisablesRoutineOnLastLiveInstance(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 
@@ -1193,6 +1233,7 @@ func TestCancelTask_CascadeDisablesRoutineOnLastLiveInstance(t *testing.T) {
 // NOT disable the routine when another live instance remains — users may
 // have multiple instances running in parallel and only want to cancel one.
 func TestCancelTask_PreservesRoutineWhenSiblingStillLive(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	ctx := context.Background()
 

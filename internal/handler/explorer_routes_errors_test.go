@@ -21,6 +21,7 @@ import (
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // explorerURL is an explorer address for a path of a workspace.
@@ -40,6 +41,7 @@ func writeThroughExplorer(t *testing.T, h *Handler, ws, path, content string) *h
 
 // TestExplorerRoute_RefusedPaths lists the reads and writes the server refuses.
 func TestExplorerRoute_RefusedPaths(t *testing.T) {
+	t.Parallel()
 	ws, outside := t.TempDir(), t.TempDir()
 	h := newStaticWorkspaceHandler(t, []string{ws})
 	get := func(fn http.HandlerFunc, route, path string) *httptest.ResponseRecorder {
@@ -58,6 +60,7 @@ func TestExplorerRoute_RefusedPaths(t *testing.T) {
 // TestExplorerRoute_FileWithoutPermission answers 500 for a file that cannot be
 // opened and for a folder that cannot be written, and changes nothing.
 func TestExplorerRoute_FileWithoutPermission(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	h := newStaticWorkspaceHandler(t, []string{ws})
 	path := filepath.Join(ws, "a.txt")
@@ -107,6 +110,7 @@ func TestExplorerRoute_WriteIsCommitted(t *testing.T) {
 // TestExplorerRoute_TaskPromptsWhenEmpty returns an empty list for a board
 // without tasks and 503 when there is no board.
 func TestExplorerRoute_TaskPromptsWhenEmpty(t *testing.T) {
+	t.Parallel()
 	const target = "/api/explorer/task-prompts"
 	rec := callRoute(t, newTestHandler(t).ExplorerTaskPrompts, http.MethodGet, target, "")
 	wantResponse(t, rec, http.StatusOK, "[]")
@@ -164,12 +168,13 @@ func (c fileChangingClient) Write(p []byte) (int, error) {
 // TestExplorerRoute_FileStreamMissesNoChange reports a change that comes as
 // soon as the stream says that it is connected.
 func TestExplorerRoute_FileStreamMissesNoChange(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	h := newStaticWorkspaceHandler(t, []string{ws})
 	writeTestSpec(t, ws, "a.md", "before")
 	client := fileChangingClient{newSyncSSERecorder(), func() { writeTestSpec(t, ws, "a.md", "changed since") }}
 	startStream(t, h.ExplorerFileStream, client, explorerURL("file/stream", ws, filepath.Join(ws, "a.md")))
-	if !waitForBody(client.syncSSERecorder, "event: changed\n", 10*time.Second) {
+	if !waitForBody(client.syncSSERecorder, "event: changed\n", testwait.Limit) {
 		t.Errorf("sent %q, want the change", client.body())
 	}
 }
@@ -177,6 +182,7 @@ func TestExplorerRoute_FileStreamMissesNoChange(t *testing.T) {
 // TestExplorerRoute_FileStreamEndsOnChange ends the stream when the change of
 // the file can no longer be sent.
 func TestExplorerRoute_FileStreamEndsOnChange(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("a watched file cannot be replaced reliably on Windows")
 	}
@@ -186,7 +192,7 @@ func TestExplorerRoute_FileStreamEndsOnChange(t *testing.T) {
 	h := newStaticWorkspaceHandler(t, []string{ws})
 	client := newDroppedClient("event: connected\ndata: {}\n\n")
 	done, _ := startStream(t, h.ExplorerFileStream, client, explorerURL("file/stream", ws, path))
-	waittest.For(t, 10*time.Second, func() bool { return strings.Contains(client.text(), "event: connected") })
+	waittest.For(t, testwait.Limit, func() bool { return strings.Contains(client.text(), "event: connected") })
 	atomicWrite(t, path, "# A longer title\n")
 	waitClosed(t, done)
 	if strings.Contains(client.text(), "event: changed") {
@@ -197,6 +203,7 @@ func TestExplorerRoute_FileStreamEndsOnChange(t *testing.T) {
 // TestExplorerRoute_TaskPromptsOfOthers leaves out the tasks of another
 // organization, as the board does.
 func TestExplorerRoute_TaskPromptsOfOthers(t *testing.T) {
+	t.Parallel()
 	h := newTestHandler(t)
 	if _, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "secret", Timeout: 5, OrgID: "org-a"}); err != nil {
 		t.Fatal(err)
