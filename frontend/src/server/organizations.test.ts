@@ -104,11 +104,12 @@ it('shows the sentence of the server when the last owner wants to leave', async 
 });
 
 it('lets a member leave, and nothing else', async () => {
-  let me = ADA;
+  let me: Profile = { ...ADA, open: 'chess' };
+  let answered = Promise.resolve();
   const { at } = await open('/o/chess', {
-    'GET /api/me': () => me,
+    'GET /api/me': () => answered.then(() => me),
     'GET /api/o/chess/members': [{ ...MEMBERS[0], role: 'member' }, { ...MEMBERS[1], role: 'owner' }],
-    'DELETE /api/o/chess/members/ada': () => { me = { ...ADA, organizations: [ADA.organizations![0]] }; return null; },
+    'DELETE /api/o/chess/members/ada': () => { me = { ...ADA, organizations: [ADA.organizations![0]], open: 'acme' }; return null; },
   });
   expect(words()).not.toContain('Invitations');
   expect(words()).not.toContain('Rename');
@@ -116,7 +117,12 @@ it('lets a member leave, and nothing else', async () => {
   await press('Actions for Ada');
   expect([...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent!.trim())).toEqual(['Leave…']);
   await press('Leave…');
+  // The server takes longer than the browser to go from one page to another.
+  let answer = () => {};
+  answered = new Promise((done) => { answer = done; });
   await press('Leave');
+  answer();
+  await settle();
   expect(at()).toBe('/o/acme');
 });
 

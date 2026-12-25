@@ -31,8 +31,9 @@ const changing = useAction(async (m: OrganizationMember, role: Role) => {
 const removing = useAction(async (m: OrganizationMember) => {
   await profile.ask('DELETE', address(m));
   if (!isMe(m)) return members.reload();
-  await router.push('/');
+  // The first page leads to the organization that is open, which this was.
   await profile.loaded.reload();
+  await router.push('/');
 }, { failed: 'The member was not removed.', key: (m) => m.id });
 
 type Command = 'owner' | 'member' | 'remove';
