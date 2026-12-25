@@ -22,7 +22,7 @@ func newSpecRepo(t *testing.T, specs ...string) *dispatchFixture {
 		writeTestSpec(t, f.ws, path, testSpecValidated)
 	}
 	runGit(t, f.ws, "add", "-A")
-	runGit(t, f.ws, "commit", "-qm", "specs")
+	runGit(t, f.ws, "commit", "--allow-empty", "-qm", "specs")
 	writeTestSpec(t, f.ws, "notes.txt", "the user's")
 	runGit(t, f.ws, "add", "notes.txt")
 	return f
@@ -88,5 +88,20 @@ func TestSpecCommits_UndoKeepsTheTask(t *testing.T) {
 	}
 	if msgs := agent.messages(t); msgs[1].PlanRound != 1 {
 		t.Errorf("messages = %+v, want one planning round", msgs)
+	}
+}
+
+// TestSpecCommits_UnarchiveAnswersTheStatus brings back an archived spec with
+// the status it had, and says which that is.
+func TestSpecCommits_UnarchiveAnswersTheStatus(t *testing.T) {
+	const path = "specs/local/a.md"
+	f := newSpecRepo(t)
+	writeTestSpec(t, f.ws, path, specInStatus(spec.StatusComplete))
+	runGit(t, f.ws, "add", path)
+	runGit(t, f.ws, "commit", "-qm", "finished spec", "--", path)
+	wantResponse(t, transitionSpec(t, f.h, "archive", path), http.StatusOK, `"status":"archived"`)
+	wantResponse(t, transitionSpec(t, f.h, "unarchive", path), http.StatusOK, `"status":"complete"`)
+	if got := readSpec(t, f.ws, path).Status; got != spec.StatusComplete {
+		t.Errorf("status = %q, want complete", got)
 	}
 }

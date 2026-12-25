@@ -358,10 +358,7 @@ func (h *Handler) UnarchiveSpec(w http.ResponseWriter, r *http.Request) {
 		_, err := gitcommit.Revert(r.Context(), ws, sha, fmt.Sprintf("%s: unarchive\n\nThis reverts commit %s.", req.Path, sha))
 		switch {
 		case err == nil:
-			httpjson.Write(w, http.StatusOK, specTransitionResponse{
-				Path:   req.Path,
-				Status: string(spec.StatusDrafted),
-			})
+			answerUnarchived(w, workspaces, req.Path)
 			return
 		case errors.Is(err, gitcommit.ErrEditsStashed):
 			http.Error(w, "the spec is unarchived; your uncommitted edits to it are in the git stash", http.StatusConflict)
@@ -395,11 +392,18 @@ func (h *Handler) UnarchiveSpec(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	commitSpecs(r.Context(), ws, liveRel+": unarchive", commitPaths...)
+	answerUnarchived(w, workspaces, req.Path)
+}
 
-	httpjson.Write(w, http.StatusOK, specTransitionResponse{
-		Path:   req.Path,
-		Status: string(spec.StatusDrafted),
-	})
+// answerUnarchived answers with the status the spec has now. A reverted archive
+// brings back the one it had before.
+func answerUnarchived(w http.ResponseWriter, workspaces []string, path string) {
+	s, err := spec.ParseFile(findSpecFile(workspaces, path))
+	if err != nil {
+		http.Error(w, "read the spec: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	httpjson.Write(w, http.StatusOK, specTransitionResponse{Path: path, Status: string(s.Status)})
 }
 
 // ValidateSpecTransition transitions a spec to validated — the explicit
