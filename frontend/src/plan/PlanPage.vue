@@ -133,6 +133,7 @@ const folder = computed(() => specs.focusedSpecFolder || config.folders[0] || ''
   min-width: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 .plan__state {
   padding: 16px 28px 0;

@@ -90,6 +90,7 @@ defineExpose({ focus: () => field.value?.focus(), element: () => field.value });
   padding: 4px;
   max-height: 240px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   list-style: none;
   background: var(--bg-card);
   border: 1px solid var(--rule);

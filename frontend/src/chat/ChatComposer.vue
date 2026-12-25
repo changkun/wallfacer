@@ -196,6 +196,7 @@ defineExpose({
   border-color: var(--ink-4);
 }
 .composer__text {
+  overscroll-behavior-y: contain;
   max-height: 200px;
   padding: 4px 6px;
   overflow-y: auto;
@@ -230,6 +231,7 @@ defineExpose({
   margin: 0;
   padding: 4px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   list-style: none;
   background: var(--bg-card);
   border: 1px solid var(--rule);

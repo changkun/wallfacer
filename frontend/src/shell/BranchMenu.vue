@@ -133,6 +133,7 @@ function onEnter(e: Event) {
   flex: 1;
   min-height: 40px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 .branch-list p {
   margin: 0;

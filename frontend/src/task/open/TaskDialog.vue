@@ -169,7 +169,7 @@ const age = computed(() => {
 .open-task__side {
   min-width: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: contain;
 }
 .open-task__main {
   display: flex;
@@ -206,6 +206,7 @@ const age = computed(() => {
     flex-direction: column;
     height: 100%;
     overflow-y: auto;
+    overscroll-behavior-y: contain;
   }
   .open-task__main {
     flex: none;

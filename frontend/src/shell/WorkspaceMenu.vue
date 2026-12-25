@@ -176,6 +176,7 @@ function add() {
   width: 300px;
   padding: 4px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 .workspace-panel ul {
   margin: 0;

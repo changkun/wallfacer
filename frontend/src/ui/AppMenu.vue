@@ -124,6 +124,7 @@ function typeahead(key: string, all: HTMLElement[], at: number): HTMLElement | u
   margin: 0;
   padding: 4px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   outline: none;
   list-style: none;
   background: var(--bg-card);

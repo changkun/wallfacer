@@ -127,6 +127,7 @@ defineExpose({ focus: () => composer.value?.focus() });
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   scrollbar-gutter: stable both-edges;
 }
 .talk__scroll:focus-visible {

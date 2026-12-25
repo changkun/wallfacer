@@ -180,6 +180,7 @@ onMounted(watchThemeReinit);
   box-sizing: border-box;
   width: 220px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: 12px 8px 24px;
   background: var(--bg-sunk);
   border-right: 1px solid var(--rule);
@@ -221,6 +222,7 @@ onMounted(watchThemeReinit);
   flex: 1;
   min-width: 0;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   outline: none;
   container-type: inline-size;
 }

@@ -117,6 +117,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -219,6 +220,7 @@
   gap: 2px;
   max-height: min(224px, 24vh);
   overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 .rail-presence-item {
   display: flex;

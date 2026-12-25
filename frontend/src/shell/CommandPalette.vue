@@ -136,6 +136,7 @@ const domId = (r: PaletteRow | undefined) => (r ? `palette-${r.id}` : undefined)
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: 6px;
 }
 .palette-group {

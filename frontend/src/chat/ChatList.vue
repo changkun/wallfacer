@@ -116,6 +116,7 @@ async function remove(chat: ChatSession) {
   min-height: 0;
   padding: 0 8px 8px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 .chats__age {
   margin: 10px 8px 4px;
@@ -203,6 +204,7 @@ async function remove(chat: ChatSession) {
   max-height: 40%;
   padding: 6px 8px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   border-top: 1px solid var(--rule);
 }
 </style>

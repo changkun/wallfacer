@@ -31,6 +31,7 @@ On each screen and in each window:
 - Nothing throws, no request fails, and the browser refuses nothing because of the policy of the page (`internal/webserver/policy.go`).
 - The page does not scroll sideways.
 - Every control has a name, lies inside the window, and is not covered by something else.
+- The window does not scroll, and a pane that is pulled beyond its end moves alone.
 - Text has enough contrast with what is behind it.
 - Text that is cut off can be read in full somewhere, for example in a tooltip.
 - No id is used twice, and nothing is blurred.

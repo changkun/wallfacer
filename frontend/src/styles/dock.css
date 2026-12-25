@@ -213,5 +213,6 @@
 }
 .terminal-panel .xterm-viewport {
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   background: var(--terminal-bg) !important;
 }

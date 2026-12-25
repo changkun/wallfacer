@@ -184,6 +184,7 @@ watch([open, at], async () => {
   margin: 0;
   padding: 4px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   list-style: none;
   background: var(--bg-card);
   border: 1px solid var(--rule);

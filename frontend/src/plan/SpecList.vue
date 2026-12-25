@@ -205,6 +205,7 @@ async function dispatchSelected() {
   min-height: 0;
   padding: 8px 8px 24px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 .list__folder {
   padding-top: 6px;

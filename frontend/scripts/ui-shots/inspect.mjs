@@ -104,7 +104,14 @@ export function inspect({ foreign }) {
     }
   }
 
-  // 4. The material is matte, and an id stands for one element.
+  // 4. A pull beyond the end moves only the pane under the pointer.
+  if (style(document.documentElement).overflowY !== 'hidden') found.push('the window itself can be scrolled');
+  const scrolls = (el) => /auto|scroll/.test(style(el).overflowY);
+  for (const el of [...document.body.querySelectorAll('*')].filter((e) => visible(e) && outside(e) && scrolls(e))) {
+    if (![...parents(el)].some(scrolls) && style(el).overscrollBehaviorY !== 'contain') say('a pane passes its elastic scrolling on', el);
+  }
+
+  // 5. The material is matte, and an id stands for one element.
   for (const el of all) {
     const glass = style(el).backdropFilter;
     if (glass && glass !== 'none') say('an element blurs what is behind it', el);

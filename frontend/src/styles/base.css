@@ -11,6 +11,16 @@ svg {
   display: block;
 }
 
+/* --- Elastic scrolling ---
+ * The console fills the window, and only its panes scroll. Without this a pull
+ * beyond the end of a pane would drag the whole window along. Every pane says
+ * `overscroll-behavior-y: contain`, so that it alone gives way; a box inside a
+ * pane says nothing, and the pane goes on scrolling at its end. (On the window
+ * `overscroll-behavior: none` would make the panes stiff too.) */
+html {
+  overflow: hidden;
+}
+
 /* --- Focus rings ---
  * Suppress the browser's default focus outline when focus did NOT arrive from
  * the keyboard — i.e. mouse clicks and programmatic focus. Keyboard navigation

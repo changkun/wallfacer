@@ -52,6 +52,7 @@ useLayer(panel, () => open.value, { modal: false, anchor: button, close });
   z-index: var(--z-layer);
   width: 320px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 .automation-panel > a {
   padding: 10px 14px;

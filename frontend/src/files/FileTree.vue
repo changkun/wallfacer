@@ -86,6 +86,7 @@ function onKey(e: KeyboardEvent, row: FileRow) {
 <style scoped>
 .file-tree {
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: 6px 6px 12px;
 }
 .file-row {

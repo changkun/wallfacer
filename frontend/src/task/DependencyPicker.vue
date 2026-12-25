@@ -135,6 +135,7 @@ function onKeydown(e: KeyboardEvent) {
   margin: 0;
   padding: 0;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   list-style: none;
 }
 .dependency-list__task {

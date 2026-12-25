@@ -128,6 +128,7 @@ useShortcuts({
 }
 .app-main > :deep(.dock-ws) {
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   overflow-x: hidden;
 }
 .rail-scrim {

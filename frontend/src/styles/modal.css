@@ -68,6 +68,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: 0 20px 18px;
   font-size: var(--fs-base);
   color: var(--ink);

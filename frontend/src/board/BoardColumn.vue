@@ -88,6 +88,7 @@ defineProps<{
   flex-direction: column;
   gap: 8px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: 8px;
   background: var(--bg-sunk);
   border-radius: var(--r-xl);
