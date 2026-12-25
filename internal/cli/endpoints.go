@@ -200,6 +200,8 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs, cloudMo
 		"ShippingCheckLog":     {board: (*handler.Board).ShippingCheckLog},
 		"RunCheckAgain":        {board: (*handler.Board).RunCheckAgain},
 		"MergePull":            {board: (*handler.Board).MergePull},
+		"TellOfPull":           {board: (*handler.Board).TellOfPull},
+		"RepairBranch":         {board: (*handler.Board).RepairBranch},
 		"GitStatus":            {board: (*handler.Board).GitStatus},
 		"GitStatusStream":      {board: (*handler.Board).GitStatusStream},
 		"GitPush":              {board: (*handler.Board).GitPush},

@@ -54,7 +54,7 @@ func newShippingFixture(t *testing.T, choice workspace.Shipping) *shippingFixtur
 	f.gh.Graph(func(field, _ string, vars map[string]any) any {
 		if field == "viewer" {
 			f.asked++
-			return f.state(t)
+			return f.state(t, vars["asked"].([]any))
 		}
 		f.sent = append(f.sent, vars)
 		return f.answers[field]
@@ -82,7 +82,8 @@ func (f *shippingFixture) choose(t *testing.T, choice workspace.Shipping) {
 }
 
 // state is what GitHub says about the branch: its commits are those of the remote.
-func (f *shippingFixture) state(t *testing.T) any {
+// asked are the IDs of the pull requests that are wanted with their reviews.
+func (f *shippingFixture) state(t *testing.T, asked []any) any {
 	var commits []map[string]any
 	for hash := range strings.FieldsSeq(git(t, f.origin, "log", "--format=%H", "--max-count=20", "main")) {
 		commit := map[string]any{"oid": hash}
@@ -94,6 +95,7 @@ func (f *shippingFixture) state(t *testing.T) any {
 		commits = append(commits, commit)
 	}
 	return map[string]any{"data": map[string]any{
+		"asked":  slices.DeleteFunc(slices.Clone(f.pulls), func(p map[string]any) bool { return !slices.Contains(asked, p["id"]) }),
 		"viewer": map[string]any{"login": "me"},
 		"repository": map[string]any{
 			"mergeQueue":   f.queue,

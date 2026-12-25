@@ -552,6 +552,11 @@ export interface Message {
   sent: string;
   /** Turn is the turn that it was given to the agent in, 0 while it waits. */
   turn?: number;
+  /**
+   * News names what it tells of the work on its host, such as a failed check.
+   * The task keeps the names, so that nothing is told twice.
+   */
+  news?: string[];
 }
 
 /** MessageTopic is what a message of Wallfacer is about. */
@@ -606,6 +611,14 @@ export interface PayloadLimits {
 export interface PickedFolder {
   path?: string;
   cancelled?: boolean;
+}
+
+/** A PullRef names the pull request that the work of a task is in. */
+export interface PullRef {
+  /** what the host calls it in its API */
+  id: string;
+  number: number;
+  url: string;
 }
 
 /** PullState is whether a pull request is open. */
@@ -935,6 +948,8 @@ export interface ShippingFailure {
    */
   tasks: ShippingTask[] | null;
   others: boolean;
+  /** Repair is the task whose agent was told to repair it, or null. */
+  repair: ShippingTask | null;
 }
 
 /** Land is the way in which accepted work gets onto its branch. */
@@ -999,6 +1014,8 @@ export interface ShippingPull {
    * press.
    */
   merge?: MergeWay;
+  /** Tell is true when there is something to send to the agent of its task. */
+  tell: boolean;
 }
 
 /** A Reason is what was found in a repository that speaks for a choice. */
@@ -1464,6 +1481,10 @@ export interface Task {
   base_commit_hashes?: Record<string, string>;
   /** repoPath → diff text (non-git workspaces only) */
   snapshot_diffs?: Record<string, string>;
+  /** Pulls are, by folder, the pull requests that the work is in. */
+  pulls?: Record<string, PullRef>;
+  /** Told names what the agent was told about the work on its host. */
+  told?: string[];
   /** generated commit message from the commit pipeline */
   commit_message?: string;
   mount_worktrees?: boolean;
@@ -1882,6 +1903,16 @@ export interface TitlesStarted {
   task_ids: string[] | null;
   /** before the limit */
   total_without_title: number;
+}
+
+/** toldTask is the task whose agent was told. */
+export interface ToldTask {
+  task: ShippingTask;
+  /**
+   * Works is true when its agent is at work on it now. Otherwise the task waits
+   * for room, or its agent reads the message with its next turn.
+   */
+  works: boolean;
 }
 
 /**

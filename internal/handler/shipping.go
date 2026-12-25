@@ -71,6 +71,7 @@ var (
 func (b *Board) GetShipping(w http.ResponseWriter, r *http.Request) {
 	sources := b.repositories(r.Context(), b.record())
 	tasks := b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true)
+	b.rememberPulls(r.Context(), sources, tasks)
 	httpjson.Write(w, http.StatusOK, shipping.Build(sources, workOf(tasks)))
 }
 
@@ -114,7 +115,7 @@ func (b *Board) repositories(ctx context.Context, ws workspace.Workspace) []ship
 
 // shippingOf reads one repository of the workspace.
 func (b *Board) shippingOf(ctx context.Context, folder string, choice workspace.Shipping) shipping.Source {
-	source, err := b.shipped.Read(ctx, folder, b.remoteOf(folder), nil, shippingAge)
+	source, err := b.shipped.Read(ctx, folder, b.remoteOf(folder), pullsIn(b.store.ListTasks(ctx, false), folder), shippingAge)
 	if err != nil {
 		if !errors.Is(err, context.Canceled) {
 			logger.Handler.WarnContext(ctx, "the state of a repository cannot be read", "folder", folder, "error", err)
@@ -149,14 +150,25 @@ func workOf(tasks []store.Task) []shipping.Work {
 		name := shipping.TaskName{ID: t.ID, Title: t.Label()}
 		for folder := range t.WorktreePaths {
 			if t.CommitHashes[folder] == "" {
-				work = append(work, shipping.Work{Task: name, Folder: folder, Branch: t.BranchName})
+				work = append(work, workIn(t, name, folder))
 			}
 		}
-		for folder, tip := range t.CommitHashes {
-			work = append(work, shipping.Work{Task: name, Folder: folder, Branch: t.BranchName, Base: t.BaseCommitHashes[folder], Tip: tip})
+		for folder := range t.CommitHashes {
+			work = append(work, workIn(t, name, folder))
+		}
+		if len(t.WorktreePaths)+len(t.CommitHashes) == 0 {
+			work = append(work, workIn(t, name, ""))
 		}
 	}
 	return work
+}
+
+func workIn(t store.Task, name shipping.TaskName, folder string) shipping.Work {
+	return shipping.Work{
+		Task: name, Folder: folder, Branch: t.BranchName, PullID: t.Pulls[folder].ID,
+		Base: t.BaseCommitHashes[folder], Tip: t.CommitHashes[folder],
+		Told: t.Told, Dropped: t.Status == store.TaskStatusCancelled,
+	}
 }
 
 // repositoryNames gives each folder a name of its own: its last element, with as

@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -49,7 +50,7 @@ func (b *Board) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid.U
 // The caller holds promoteMu. There is no limit for how many tasks go on: the
 // task had its place before it stopped, and automation could keep all of them.
 func (b *Board) say(w http.ResponseWriter, r *http.Request, s *store.Store, id uuid.UUID, text string) {
-	posted, err := s.Post(r.Context(), id, store.Message{From: store.Sender{Kind: store.FromPerson}, Text: text})
+	posted, err := b.post(r.Context(), s, id, store.Message{From: store.Sender{Kind: store.FromPerson}, Text: text})
 	switch {
 	case errors.Is(err, store.ErrTaskNotFound):
 		fail(w, r, failTaskNotFound, nil)
@@ -65,9 +66,18 @@ func (b *Board) say(w http.ResponseWriter, r *http.Request, s *store.Store, id u
 		httpjson.Write(w, http.StatusOK, statusAnswer{Status: "waits"})
 		return
 	}
-	b.diffCache.invalidate(id)
-	b.runner.RunBackground(id)
 	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "resumed"})
+}
+
+// post gives a task a message, and has its agent go on when the message says so.
+// The caller holds promoteMu.
+func (b *Board) post(ctx context.Context, s *store.Store, id uuid.UUID, m store.Message) (store.Posted, error) {
+	posted, err := s.Post(ctx, id, m)
+	if err == nil && posted.Starts {
+		b.diffCache.invalidate(id)
+		b.runner.RunBackground(id)
+	}
+	return posted, err
 }
 
 // TakeMessageBack removes a message that the agent has not been given yet.

@@ -87,6 +87,8 @@ type Pull struct {
 	// Merge is what a press on "Merge" does, or empty when there is nothing to
 	// press.
 	Merge github.MergeWay `json:"merge,omitempty"`
+	// Tell is true when there is something to send to the agent of its task.
+	Tell bool `json:"tell"`
 }
 
 // Repository is one repository of the workspace, with its branch.
@@ -170,6 +172,8 @@ type FailureNote struct {
 	// too, Others is true.
 	Tasks  []TaskName `json:"tasks"`
 	Others bool       `json:"others"`
+	// Repair is the task whose agent was told to repair it, or null.
+	Repair *TaskName `json:"repair"`
 }
 
 // Change is the work of one task on the branch, or one commit that no task made.
@@ -229,7 +233,8 @@ type Source struct {
 
 // Work is what a task did, or does, in one repository.
 type Work struct {
-	Task   TaskName
+	Task TaskName
+	// Folder is empty for a task that has not begun, which can be about any of them.
 	Folder string
 	// Base and Tip are the commits before and at the end of its work on the
 	// branch, once it is there.
@@ -240,13 +245,17 @@ type Work struct {
 	// Place and Step are where it is in the line of this wallfacer.
 	Place int
 	Step  LandingStep
+	// Told names what its agent was told, and Dropped is true when the task was
+	// cancelled.
+	Told    []string
+	Dropped bool
 }
 
 // Build makes the page from what is known.
 func Build(sources []Source, work []Work) Page {
 	page := Page{Repositories: []Repository{}, Coming: []Coming{}, Others: []Coming{}}
 	for _, s := range sources {
-		mine := slices.DeleteFunc(slices.Clone(work), func(w Work) bool { return w.Folder != s.Folder })
+		mine := slices.DeleteFunc(slices.Clone(work), func(w Work) bool { return w.Folder != "" && w.Folder != s.Folder })
 		page.Repositories = append(page.Repositories, repository(s, mine))
 		page.coming(s, mine)
 	}
@@ -367,11 +376,8 @@ func failureNote(s Source, work []Work) *FailureNote {
 	if !fails {
 		return nil
 	}
-	all := s.History.Waiting
-	for _, r := range s.History.Releases {
-		all = append(slices.Clip(all), r.Commits...)
-	}
-	note := &FailureNote{Commit: failure.First, Tasks: []TaskName{}}
+	all := s.commits()
+	note := &FailureNote{Commit: failure.First, Tasks: []TaskName{}, Repair: s.repairOf(failure, work)}
 	// A commit belongs to the change that it is in or below.
 	for i, c := range all {
 		if c.Hash == failure.First {
@@ -389,6 +395,21 @@ func failureNote(s Source, work []Work) *FailureNote {
 		}
 	}
 	return note
+}
+
+// repairOf returns the task that repairs the branch. It does no longer when its
+// work is on the branch and the checks failed again.
+func (s Source) repairOf(f Failure, work []Work) *TaskName {
+	at := func(hash string) int {
+		return slices.IndexFunc(s.Known.State.Commits, func(c github.Commit) bool { return c.Hash == hash })
+	}
+	for _, w := range work {
+		landed := at(w.Tip)
+		if !w.Dropped && slices.Contains(w.Told, newsOfFailure(f.First)) && (landed < 0 || landed < at(f.Newest)) {
+			return &w.Task
+		}
+	}
+	return nil
 }
 
 // ownerOf returns the work that the commit at i, of all with the newest first, is
@@ -409,8 +430,8 @@ func ownerOf(all []release.Commit, i int, work []Work) *Work {
 	return nil
 }
 
-// has reports whether an open pull request brings the work to the branch.
-func (w Work) has(p github.Pull) bool {
+// Has reports whether an open pull request brings the work to the branch.
+func (w Work) Has(p github.Pull) bool {
 	return p.State == github.PullOpen && (w.PullID != "" && p.ID == w.PullID || w.Branch != "" && p.Branch == w.Branch && !p.Fork)
 }
 
@@ -418,9 +439,10 @@ func (p *Page) coming(s Source, work []Work) {
 	inTask := map[string]bool{}
 	for _, w := range work {
 		c := Coming{Repository: s.Name, Task: &w.Task, Place: w.Place, Step: w.Step}
-		if i := slices.IndexFunc(s.Known.State.Pulls, w.has); i >= 0 {
+		if i := slices.IndexFunc(s.Known.State.Pulls, w.Has); i >= 0 {
 			inTask[s.Known.State.Pulls[i].ID] = true
 			c.Pull = s.pull(s.Known.State.Pulls[i])
+			c.Pull.Tell = !w.Dropped && len(NewsOf(s.Known.State.Pulls[i], w.Told)) > 0
 		}
 		if c.Place > 0 || c.Pull != nil {
 			p.Coming = append(p.Coming, c)

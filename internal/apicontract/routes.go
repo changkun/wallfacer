@@ -523,7 +523,16 @@ var Routes = []Route{
 		Description: "Merge an open pull request now, when it is ready, or through the merge queue. It is refused when the pull request has a newer commit than the request names.",
 		Tags:        []string{"shipping", "github"},
 	},
-
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/shipping/tell", Name: "TellOfPull",
+		Description: "Tell the agent of a task what its pull request needs: failed checks, a conflict, reviews",
+		Tags:        []string{"shipping", "github"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/shipping/repair", Name: "RepairBranch",
+		Description: "Have an agent repair a branch whose checks fail, in the task it comes from or in a new one",
+		Tags:        []string{"shipping", "github"},
+	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/git/status", Name: "GitStatus",
 		Description: "Git status for all mounted workspaces.",

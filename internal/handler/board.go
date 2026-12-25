@@ -61,6 +61,9 @@ type Board struct {
 
 	agentSession *agentsession.Runtime // its chats
 
+	// telling is held while an agent is told what became of its work on the host.
+	telling sync.Mutex
+
 	spanCache spanStatsCache
 
 	// routineEngine multiplexes per-routine scheduled fires. Nil until

@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -66,9 +67,10 @@ func newTaskPull(p github.Pull) taskPull {
 
 // githubBranch is the branch of a task in its repository on GitHub.
 type githubBranch struct {
-	repo github.Repo
-	name string
-	onto string // the branch that it is merged into
+	folder string
+	repo   github.Repo
+	name   string
+	onto   string // the branch that it is merged into
 }
 
 // branchOnGitHub returns the branch of a task in the first of its repositories, by
@@ -86,7 +88,7 @@ func (h *Handler) branchOnGitHub(task *store.Task) (githubBranch, bool) {
 		if onto == "" {
 			onto = "main"
 		}
-		return githubBranch{repo: repo, name: task.BranchName, onto: onto}, true
+		return githubBranch{folder: folder, repo: repo, name: task.BranchName, onto: onto}, true
 	}
 	return githubBranch{}, false
 }
@@ -187,6 +189,10 @@ func (b *Board) CreateTaskPR(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	if err != nil {
 		failGitHub(w, r, err)
 		return
+	}
+	if err := b.store.SetPull(r.Context(), id, branch.folder, store.PullRef{ID: pull.ID, Number: pull.Number, URL: pull.URL}); err != nil {
+		// The pull request is open. The shipping page finds it by its branch.
+		logger.Handler.WarnContext(r.Context(), "the pull request of a task is not stored", "task", id, "error", err)
 	}
 	httpjson.Write(w, http.StatusOK, newTaskPull(pull))
 }
