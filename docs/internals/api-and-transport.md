@@ -77,15 +77,18 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | | The three requests above and `GET /api/debug/spans` share `internal/analytics`: `days` counts whole local days up to and including today and `0` is all time; rows add up to the totals, with the rest under the key `unattributed`. |
 | **Task collection (no {id})** | |
 | `GET /api/tasks` | List all tasks (optionally including archived) |
-| `GET /api/tasks/stream` | SSE: full snapshot then incremental task-updated/task-deleted events |
+| `GET /api/tasks/stream` | SSE: the live tasks of the open workspace, then each change; follows a switch of the workspace |
 | `POST /api/tasks` | Create a task in the backlog with all of its settings: prompt, criteria, flow, tags, schedule, `depends_on`, `sandbox`, `sandbox_by_activity`, model, limits and test patterns. A value that cannot be used is refused and nothing is created. |
 | `POST /api/tasks/batch` | Create up to 50 tasks, all or none. Each takes what `POST /api/tasks` takes, and may name others of the batch in `depends_on_refs`. |
 | `POST /api/tasks/generate-titles` | Bulk-generate titles for tasks that lack one |
 | `POST /api/tasks/generate-oversight` | Bulk-generate oversight summaries for eligible tasks |
 | `GET /api/tasks/search` | Search tasks by keyword |
-| `POST /api/tasks/archive-done` | Archive all tasks in the done state |
+| `POST /api/tasks/archive-done` | Archive finished tasks: all of them, or with `{"ids": […]}` those among the named ones. Answers `{"archived": [ids]}` |
+| `POST /api/tasks/unarchive` | Take the tasks named in `{"ids": […]}` out of the archive. Answers `{"unarchived": [ids]}` |
 | `GET /api/tasks/summaries` | List immutable task summaries for completed tasks (cost dashboard) |
-| `GET /api/tasks/deleted` | List soft-deleted (tombstoned) tasks within retention window |
+| `GET /api/tasks/deleted` | List deleted tasks, the last deleted first, with `deleted_at` and `purge_at` |
+| `GET /api/tasks/{id}` | One task, whether it is live, archived (`archived`) or deleted (`deleted_at`, `purge_at`) |
+| `POST /api/tasks/{id}/move` | Put a backlog task right after the one in `{"after": "<id>"}`, or first with `null`. The whole backlog is numbered anew as one change |
 | **Task instance operations ({id})** | |
 | `PATCH /api/tasks/{id}` | Update task fields: status, prompt, timeout, harness, dependencies, fresh_start. Also absorbs the pure transitions: `status=cancelled` (kills the worker, discards worktrees, cascades to routine children), `archived=true`/`false` (archive/unarchive a done or cancelled task), and `deleted=false` (restore a soft-deleted task). |
 | `DELETE /api/tasks/{id}` | Soft-delete a task (tombstone); data retained within retention window |
@@ -238,7 +241,7 @@ The chain is assembled in `withMiddleware` (`internal/cli/middleware.go`), and t
 | **BearerAuth** | `handler/middleware.go` `BearerAuthMiddleware()` | When `WALLFACER_SERVER_API_KEY` is configured, requires `Authorization: Bearer <key>` on all requests except: the console, which is every `GET`/`HEAD` that no route takes and that is not under `/api/` or `/internal/` (see `openMatcher`), `GET /metrics`, the two requests of the redirect sign-in (`GET /login`, `GET /callback`) when the TCP peer is loopback, and routes marked `KeyInURL` in `internal/apicontract/routes.go` (streams, the terminal, artifacts, pictures of the docs, raw outputs), which also accept the key as `?token=<key>`, because a browser opens them without a way to set a header. An identity already populated by CookieAuth or OptionalAuth stands in for the key in two cases only: in cloud mode, from any peer, so cookie-only browser requests succeed alongside script clients; and outside cloud mode, from a loopback TCP peer, which the index page hands the key to anyway. Outside cloud mode a peer on another host needs the key whatever identity it presents. `/logout` and `/logout/notify` are not exempt: a signed-in browser on this machine, or on any host in cloud mode, reaches `/logout` through its session. No-op when no API key is configured. |
 | **ForceLogin** | `handler/force_login.go` `ForceLogin()` | Cloud-mode only: redirects unauthenticated browser requests for the app shell to `/login`. API routes return 401 instead. Not inserted in local mode. |
 | **Body limits** | `handler/middleware.go` `MaxBytesMiddleware()` | On every route: 1 MiB, or the `bodyLimit` of its entry in `endpoints` (`cli/endpoints.go`). Feedback: 512 KiB. Saving a file: 13 MiB. Whiteboard: 32 MiB. Wraps `r.Body` with `http.MaxBytesReader` to reject oversized payloads. |
-| **Store guard** | `handler/handler.go` `RequireStoreMiddleware()` | Every route whose entry in `endpoints` does not say `withoutStore`. Returns 503 with the code `no_workspace` when no store is open. The exceptions are the configuration, the folder picker, workspace management, the git status, artifacts, the docs and the terminal. |
+| **Store guard** | `handler/handler.go` `RequireStoreMiddleware()` | Every route whose entry in `endpoints` does not say `withoutStore`. Returns 503 with the code `no_workspace` when no store is open. The exceptions are the configuration, the folder picker, workspace management, the task stream, the git status, artifacts, the docs and the terminal. |
 | **Principal guard** | `handler/handler.go` `RequirePrincipalMiddleware()` | The routes whose entry in `endpoints` says `principal`. Where sign-in is configured, which it is by default in a local run too, `ListSpecComments`, `SubmitSpecComment` and `StreamSpecComments` require a signed-in principal. `SubmitFeedback` requires one in cloud mode only. It is asked before the store guard. |
 
 ## SSE Live Updates
@@ -274,31 +277,28 @@ Live task logs use a different mechanism: `GET /api/tasks/{id}/logs` streams the
 
 Implemented in `Handler.StreamTasks()` (`internal/handler/stream.go`).
 
-#### Subscriber Registration
-
-On each SSE connection, the handler calls `store.Subscribe()`, which allocates a buffered channel sized at `pubsub.DefaultChannelSize` (256) and registers it in the store's `subscribers` map under a monotonically increasing integer ID.
-
-The subscription is created **before** reading any state, ensuring no events are missed between the initial snapshot and the live loop.
+The stream follows the workspace that is open. It subscribes to the store of that workspace **before** it reads the tasks, so that no change falls in between, and to the workspace manager. When another workspace is opened, the handler leaves the old store and goes on with the new one over the same connection. Without an open workspace it stays connected and waits.
 
 #### Event Types
 
-Four SSE event types are emitted:
-
 | SSE `event:` | When | `data:` payload |
 |---|---|---|
-| `snapshot` | Initial connection or gap-too-old reconnect | Full `[]Task` JSON array |
-| `task-updated` | Task created or mutated | Single `Task` JSON object |
-| `task-deleted` | Task soft-deleted | `{"id": "<uuid>"}` |
-| `active_groups` | After the snapshot or the replay, and after each change | Task counts of every open workspace group |
-
-Every `snapshot`, `task-updated` and `task-deleted` frame includes an `id:` field set to the delta sequence number, enabling the browser's built-in `Last-Event-ID` reconnection mechanism.
+| `snapshot` | On connecting, after `workspace`, or when the changes since the last event are not known | JSON array of the live tasks; with `include_archived=true` the archived ones too |
+| `task-updated` | Task created, changed, archived, taken out of the archive or restored | The whole `Task` |
+| `task-deleted` | Task deleted | `{"id": "<uuid>"}` |
+| `workspace` | Another workspace was opened, or none is open any more | `{"id": "<workspace id>"}`, empty for none |
+| `active_groups` | After the snapshot or the replay, and after each change | Task counts of every workspace with an open store |
+| `heartbeat` | Every 15 seconds | `{}` |
 
 #### Reconnection and Replay
 
-On reconnect, the client provides its last seen sequence via the `?last_event_id` query parameter or the `Last-Event-ID` HTTP header. The store's `DeltasSince(seq)` method binary-searches the replay buffer (up to 512 entries, `pubsub.DefaultReplayCapacity`) for deltas newer than the given sequence:
+Every `snapshot`, `task-updated` and `task-deleted` frame has an `id:` of the form `<workspace key>:<opening of the store>:<sequence number>`. The numbers of a store start again whenever it is opened, so a number is only replayed against the opening it came from. Clients pass the id back unread, in `?last_event_id` or the `Last-Event-ID` header:
 
-- **Buffer covers the gap**: Missed deltas are replayed individually as `task-updated` / `task-deleted` events. No full snapshot is needed.
-- **Gap too old** (oldest buffered delta's Seq > requested seq + 1): Falls back to a full `snapshot` event via `ListTasksAndSeq()`, which reads both the task list and current sequence under the same read lock to guarantee consistency.
+- **The changes since are known** (the replay buffer holds the last 512, `pubsub.DefaultReplayCapacity`): they are sent as `task-updated` and `task-deleted`, without a snapshot.
+- **They are not**, because the gap is too long, the store was opened again or the id cannot be read: the client gets a `snapshot`.
+- **The id belongs to another workspace**: the client gets `workspace` and then a `snapshot`.
+
+`ListTasksAndSeq()` reads the tasks and the current number under one lock, so that the snapshot and the changes after it fit together.
 
 #### Backpressure and Dropped Events
 
@@ -321,7 +321,7 @@ preventing data races.
 
 #### Connection Cleanup
 
-When the client disconnects, `r.Context().Done()` fires in the SSE loop. The deferred `store.Unsubscribe(subID)` removes the channel from the subscribers map and drains any buffered deltas to free memory. The channel is **not** closed; `StreamTasks` is always the caller of `Unsubscribe`, so there is no blocked receiver to wake.
+When the client disconnects, `r.Context().Done()` fires in the SSE loop. The deferred `store.Unsubscribe` removes the channel from the subscribers map and drains any buffered deltas to free memory. The channel is **not** closed; `StreamTasks` is always the caller of `Unsubscribe`, so there is no blocked receiver to wake.
 
 ### Wake-Only Subscribers
 
