@@ -16,4 +16,6 @@ interface WallfacerBootConfig {
 
 interface Window {
   __WALLFACER__?: WallfacerBootConfig;
+  /** Where Excalidraw finds its fonts. */
+  EXCALIDRAW_ASSET_PATH?: string;
 }

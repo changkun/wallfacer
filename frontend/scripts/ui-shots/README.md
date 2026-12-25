@@ -28,7 +28,7 @@ These scripts start the console on demo data, open every screen of it in a real 
 
 On each screen and in each window:
 
-- Nothing throws, and no request fails.
+- Nothing throws, no request fails, and the browser refuses nothing because of the policy of the page (`internal/webserver/policy.go`).
 - The page does not scroll sideways.
 - Every control has a name, lies inside the window, and is not covered by something else.
 - Text has enough contrast with what is behind it.

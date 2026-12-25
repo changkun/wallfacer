@@ -4,6 +4,8 @@ The Whiteboard is a large sheet to draw on: boxes and arrows for a design, notes
 
 ![Whiteboard with its tools at the top](images/whiteboard.png)
 
+A link to a video or to a page of a website that allows it can be embedded in the drawing. Posts from X and gists stay empty: they need scripts of their website, which the console does not run.
+
 ## Saving
 
 The drawing is saved by itself, a second after you stop, and every ten seconds while you go on. The top bar says **Saved**, **Saving…** or **Not saved**.

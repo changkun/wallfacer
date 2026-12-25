@@ -4,7 +4,7 @@
 import { computed, onScopeDispose, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import type { ArtifactInfo, ArtifactList } from '../api/types';
-import { api, withAuthToken } from '../api/client';
+import { api } from '../api/client';
 import { ago, bytes, dateTime } from '../lib/format';
 import { basename } from '../lib/paths';
 import { useNow } from '../lib/useNow';
@@ -62,7 +62,7 @@ const choices = computed(() => files.value.map((a) => ({ value: a.path, label: a
   <PageFrame class="artifacts" title="Artifacts" :description="about" width="full">
     <template v-if="files.length" #actions>
       <AppSelect class="artifacts__choice" aria-label="Artifact" placeholder="Choose a file" :model-value="path" :options="choices" @update:model-value="open" />
-      <a v-if="current" class="btn ghost" :href="withAuthToken(current.url)" target="_blank" rel="noopener">Open in a new tab <AppIcon name="external" :size="12" /></a>
+      <a v-if="current" class="btn ghost" :href="current.url" target="_blank" rel="noopener">Open in a new tab <AppIcon name="external" :size="12" /></a>
     </template>
     <LoadState :of="list" failed="The list of artifacts could not be loaded." :is-empty="(all) => !all.length">
       <template #empty>
@@ -82,8 +82,8 @@ const choices = computed(() => files.value.map((a) => ({ value: a.path, label: a
           <button type="button" class="btn ghost sm" @click="shown = current!">Show the new version</button>
         </p>
         <iframe
-          v-if="frame" :key="`${frame.path} ${frame.modified}`" :src="withAuthToken(frame.url)" :title="frame.path" allow="fullscreen"
-          sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-modals"
+          v-if="frame" :key="`${frame.path} ${frame.modified}`" :src="frame.url" :title="frame.path" allow="fullscreen"
+          sandbox="allow-scripts allow-forms allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox"
         />
       </template>
     </LoadState>

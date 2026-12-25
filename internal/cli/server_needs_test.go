@@ -79,7 +79,7 @@ func TestBuildMux_WithoutWorkspaceOrAccount(t *testing.T) {
 		}
 		for _, target := range []string{
 			"/api/tasks", "/api/routines", "/api/usage", "/api/config", "/api/env", "/api/workspaces", "/api/workspaces/browse", "/api/git/status", "/api/artifacts",
-			"/artifact/none.html", "/api/docs-asset/guide/images/board.png", "/api/terminal/ws",
+			"/artifact/none/none.html", "/api/docs-asset/guide/images/board.png", "/api/terminal/ws",
 			"/api/docs", "/api/docs/guide/automation", "/api/docs-search?q=automation", "/metrics",
 		} {
 			got := errorCode(mux, http.MethodGet, target)

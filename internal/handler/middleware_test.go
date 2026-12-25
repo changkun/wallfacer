@@ -65,6 +65,7 @@ func TestCSRFMiddleware(t *testing.T) {
 		{name: "matching referer", method: http.MethodDelete, headers: map[string]string{"Referer": "http://localhost:8080/tasks/1"}, want: http.StatusNoContent},
 		{name: "missing origin and referer", method: http.MethodPatch, want: http.StatusNoContent},
 		{name: "mismatched origin", method: http.MethodPost, headers: map[string]string{"Origin": "http://evil.example"}, want: http.StatusForbidden, wantErr: "foreign_origin"},
+		{name: "page without an origin, as an artifact is", method: http.MethodPost, headers: map[string]string{"Origin": "null"}, want: http.StatusForbidden, wantErr: "foreign_origin"},
 		{name: "malformed referer", method: http.MethodPut, headers: map[string]string{"Referer": ":"}, want: http.StatusForbidden, wantErr: "foreign_origin"},
 	}
 
@@ -287,7 +288,7 @@ func TestBearerAuthMiddleware_PublicUIShell(t *testing.T) {
 		"/", "/assets/app-123.js", "/assets/app-123.css", "/fonts/ui.woff2", "/static/overview.png", "/favicon.ico",
 		"/install", "/dashboard", "/agent-graph", "/agents", "/workflows", "/flows", "/routines", "/analytics",
 		"/chat", "/plan", "/whiteboard", "/artifacts", "/mission", "/map", "/settings", "/docs", "/docs/guide/start",
-		"/nope", "/nope/deeper", "/apiary", "/metrics",
+		"/nope", "/nope/deeper", "/apiary", "/metrics", "/artifact/ticket/deck.html",
 	}
 	for _, target := range public {
 		for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodPost} {
@@ -304,7 +305,7 @@ func TestBearerAuthMiddleware_PublicUIShell(t *testing.T) {
 			})
 		}
 	}
-	for _, target := range []string{"/api/config", "/api/tasks", "/api/docs/guide", "/artifact/private.html", "/internal/other", "/internal/sandbox-proxy/../other", "/assets/../api/config", "/static/../artifact/private.html", "//api/config", "/%61pi/config", "/api", "/api/", "/api/nope", "/logout", "/artifact/"} {
+	for _, target := range []string{"/api/config", "/api/tasks", "/api/docs/guide", "/internal/other", "/internal/sandbox-proxy/../other", "/assets/../api/config", "//api/config", "/%61pi/config", "/api", "/api/", "/api/nope", "/logout"} {
 		t.Run("protected"+target, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 			next.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))

@@ -33,6 +33,7 @@ func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData
 	handler.MountUnknownAPI(mux)
 	mountConsole(mux, vueDist, indexData.ServerAPIKey, cloudMode)
 	mountContract(mux, h, endpoints(h, handler.NewDocs(docsFS), cloudMode))
+	mountArtifacts(mux, h)
 	mountSandboxProxy(mux)
 	mountMetrics(mux, reg)
 	return mux
@@ -63,6 +64,14 @@ func mountContract(mux *http.ServeMux, h *handler.Handler, table map[string]endp
 	for name := range table {
 		panic(fmt.Sprintf("cli: the endpoint %s has no route", name))
 	}
+}
+
+// mountArtifacts mounts the files that the page Artifacts shows. They are not in
+// the contract, whose routes need the server key: the ticket in the address
+// opens them, which the console gets with the list. The path is singular, so it
+// never collides with the console page at /artifacts.
+func mountArtifacts(mux *http.ServeMux, h *handler.Handler) {
+	mux.HandleFunc("GET /artifact/{ticket}/{path...}", h.ServeArtifact)
 }
 
 // mountSandboxProxy mounts the proxy through which a sandbox reaches the model

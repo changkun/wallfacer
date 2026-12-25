@@ -43,7 +43,12 @@ func (e endpoint) guarded(h *handler.Handler) http.Handler {
 	if e.principal {
 		next = h.RequirePrincipalMiddleware(next)
 	}
-	return next
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The policy of the console allows the scripts of this server. A file
+		// of the workspace is an answer of it too, and is text.
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // endpoints returns the endpoint of every route in apicontract.Routes by the
@@ -120,9 +125,8 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 		"UpdateRoutineSchedule": {serve: h.UpdateRoutineSchedule},
 		"TriggerRoutine":        {serve: h.TriggerRoutine, needsFolder: true},
 
-		// Artifacts.
+		// Artifacts. Their files are not in the contract, see mountArtifacts.
 		"ListArtifacts": {serve: h.ListArtifacts},
-		"ServeArtifact": {serve: h.ServeArtifact},
 
 		// The docs, which are embedded.
 		"ListDocs":      {serve: docs.ListDocs},

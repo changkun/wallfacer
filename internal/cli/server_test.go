@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -360,7 +361,13 @@ func TestBuildMux_ArtifactRoute(t *testing.T) {
 		return rr
 	}
 
-	rr := get("/artifact/deck.html")
+	list := get("/api/artifacts")
+	ticket := regexp.MustCompile(`"/artifact/[A-Z0-9]+/deck.html"`).FindString(list.Body.String())
+	if list.Code != http.StatusOK || ticket == "" {
+		t.Fatalf("list artifacts: status %d body %q", list.Code, list.Body.String())
+	}
+	folder := strings.TrimSuffix(strings.Trim(ticket, `"`), "deck.html")
+	rr := get(folder + "deck.html")
 	if rr.Code != http.StatusOK {
 		t.Fatalf("serve artifact: status %d, want 200", rr.Code)
 	}
@@ -371,13 +378,12 @@ func TestBuildMux_ArtifactRoute(t *testing.T) {
 		t.Fatalf("artifact bytes mismatch: %q", rr.Body.String())
 	}
 
-	if list := get("/api/artifacts"); list.Code != http.StatusOK || !strings.Contains(list.Body.String(), `"deck.html"`) {
-		t.Fatalf("list artifacts: status %d body %q", list.Code, list.Body.String())
-	}
-
 	// Traversal to the whitelisted file outside artifacts/ must be blocked.
-	if rr := get("/artifact/..%2Fescape.html"); rr.Code != http.StatusNotFound {
+	if rr := get(folder + "..%2Fescape.html"); rr.Code != http.StatusNotFound {
 		t.Fatalf("traversal: status %d, want 404", rr.Code)
+	}
+	if rr := get("/artifact/invented/deck.html"); rr.Code != http.StatusNotFound {
+		t.Fatalf("invented ticket: status %d, want 404", rr.Code)
 	}
 }
 

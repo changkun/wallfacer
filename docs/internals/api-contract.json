@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 148,
+  "route_count": 147,
   "routes": [
     {
       "method": "GET",
@@ -411,16 +411,6 @@
       "tags": [
         "artifacts"
       ]
-    },
-    {
-      "method": "GET",
-      "pattern": "/artifact/{path...}",
-      "name": "ServeArtifact",
-      "description": "Serve one artifact.",
-      "tags": [
-        "artifacts"
-      ],
-      "key_in_url": true
     },
     {
       "method": "GET",

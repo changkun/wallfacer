@@ -58,6 +58,24 @@ const withComments = async (page) => {
   await page.locator('mark').first().click();
 };
 
+// A page of several files gets each of them, whatever way the browser asks for
+// it in, and leads to its second page.
+const pageOfParts = async (page) => {
+  const frame = page.frameLocator('iframe');
+  await frame.getByText('Work on 19 of 22 days.').waitFor();
+  await frame.getByText('112 hours in all.').waitFor();
+  const missing = await frame.locator('body').evaluate(async (body) => {
+    await document.fonts.ready;
+    return [
+      ...[...document.fonts].filter((f) => f.status !== 'loaded').map((f) => `the font ${f.family}`),
+      ...[...body.querySelectorAll('img')].filter((i) => !i.naturalWidth).map((i) => i.src),
+    ];
+  });
+  if (missing.length) throw new Error(`the artifact did not get ${missing.join(', ')}`);
+  await frame.getByRole('link', { name: 'Hours by project' }).click();
+  await frame.getByRole('heading', { name: 'Hours by project' }).waitFor();
+};
+
 export const SCENES = {
   board: { at: '/board' },
   'board-files': { at: '/board', open: press('Files') },
@@ -99,6 +117,7 @@ export const SCENES = {
   'chat-list': { at: '/chat', open: press('Show the chats'), narrow: true },
   whiteboard: { at: '/whiteboard', settle: 1500, foreign: '.excalidraw' },
   artifacts: { at: '/artifacts' },
+  'artifact-of-parts': { at: '/artifacts?file=month/index.html', open: pageOfParts },
   'artifacts-list': { at: '/artifacts', open: choose('Artifact') },
   agents: { at: '/agent-graph' },
   'agent-built-in': { at: '/agent-graph', open: press(/^Commit message/) },
@@ -168,7 +187,8 @@ const NO_FAULT = /^Failed to load resource|^Permissions policy violation: unload
 export async function visit(browser, base, name, { width, height, theme = 'light', scale = 1 }) {
   const scene = SCENES[name];
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: theme, reducedMotion: 'reduce' });
-  await context.addInitScript((t) => localStorage.setItem('wallfacer-theme', t), theme);
+  // It runs in the frame of an artifact too, which has no storage.
+  await context.addInitScript((t) => { if (window === top) localStorage.setItem('wallfacer-theme', t); }, theme);
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   const errors = [];

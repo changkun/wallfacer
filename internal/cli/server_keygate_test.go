@@ -5,9 +5,12 @@ package cli
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -242,5 +245,52 @@ func TestInitServer_CloudKeepsPeopleApart(t *testing.T) {
 	serve(sc, keyGateRequest(t, "/logout", keyGateRemotePeer, "", ada))
 	if kept, err := logins.Load(); err != nil || kept == nil || kept.AccessToken != "login-operator" {
 		t.Errorf("the login file holds %+v (%v), want it untouched", kept, err)
+	}
+}
+
+// TestInitServer_CloudArtifactsAreForThoseWhoSeeTheWorkspace holds that the
+// address of an artifact is given only to a person who may see its workspace.
+// The file itself is opened by the address alone, on a second page of the
+// artifact too, for which the browser sends no session.
+func TestInitServer_CloudArtifactsAreForThoseWhoSeeTheWorkspace(t *testing.T) {
+	_, jwks := mintRSAKeyAndJWKS(t)
+	isolateKeyGateEnv(t)
+	sc, configDir := runServerOn(t, 0, "WALLFACER_CLOUD=true\nAUTH_JWKS_URL="+jwks.URL+"\n")
+	ada := sessionCookiesOf(t, 0, configDir, "u-ada", "login-ada")
+	bob := sessionCookiesOf(t, 0, configDir, "u-bob", "login-bob")
+	folder := t.TempDir()
+	writeSpecFile(t, filepath.Join(folder, "artifacts", "deck.html"), "<h1>Deck</h1>")
+
+	ask := func(method, target, body string, cookies []*http.Cookie) *httptest.ResponseRecorder {
+		req := keyGateRequest(t, target, keyGateRemotePeer, "", cookies)
+		req.Method, req.Body = method, io.NopCloser(strings.NewReader(body))
+		req.Header.Set("Accept", "text/html")
+		return serve(sc, req)
+	}
+	made := ask(http.MethodPost, "/api/workspaces", fmt.Sprintf(`{"name":"w","folders":[%q]}`, folder), ada)
+	id := regexp.MustCompile(`"id":\s*"([^"]+)"`).FindStringSubmatch(made.Body.String())
+	if id == nil {
+		t.Fatalf("create a workspace: %d %s", made.Code, made.Body.String())
+	}
+	if w := ask(http.MethodPost, "/api/workspaces/"+id[1]+"/activate", "", ada); w.Code/100 != 2 {
+		t.Fatalf("open the workspace: %d %s", w.Code, w.Body.String())
+	}
+
+	if w := ask(http.MethodGet, "/api/artifacts", "", nil); w.Code != http.StatusUnauthorized {
+		t.Errorf("the list without an account = %d %s, want 401", w.Code, w.Body.String())
+	}
+	if w := ask(http.MethodGet, "/api/artifacts", "", bob); w.Code != http.StatusOK || strings.Contains(w.Body.String(), "/artifact/") {
+		t.Errorf("the list for a person of another workspace = %d %s, want no address", w.Code, w.Body.String())
+	}
+	list := ask(http.MethodGet, "/api/artifacts", "", ada).Body.String()
+	address := regexp.MustCompile(`/artifact/[A-Z0-9]+/deck\.html`).FindString(list)
+	if address == "" {
+		t.Fatalf("the list for its owner = %s, want the address of the deck", list)
+	}
+	if w := ask(http.MethodGet, address, "", nil); w.Code != http.StatusOK || w.Body.String() != "<h1>Deck</h1>" {
+		t.Errorf("GET %s = %d %s, want the deck", address, w.Code, w.Body.String())
+	}
+	if w := ask(http.MethodGet, "/artifact/invented/deck.html", "", ada); w.Code != http.StatusNotFound {
+		t.Errorf("an invented ticket = %d %s, want 404", w.Code, w.Body.String())
 	}
 }

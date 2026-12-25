@@ -26,6 +26,7 @@ import (
 
 	"latere.ai/x/pkg/wait/waittest"
 
+	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
@@ -485,9 +486,10 @@ func (s *liveServer) createTask(t *testing.T) string {
 	return task.ID
 }
 
-// TestCommand_RunOpensFilesInTheBrowser opens what the console shows in a
-// frame, an image or a download, which carry the key in the address, and the
-// transcript of a task, which the console reads with the key in a header.
+// TestCommand_RunOpensFilesInTheBrowser opens what the console shows in an
+// image or a download, which carry the key in the address; an artifact, whose
+// address carries a ticket; and the transcript of a task, which the console
+// reads with the key in a header.
 func TestCommand_RunOpensFilesInTheBrowser(t *testing.T) {
 	ownSignIn(t)
 	dir, folder := t.TempDir(), t.TempDir()
@@ -501,7 +503,6 @@ func TestCommand_RunOpensFilesInTheBrowser(t *testing.T) {
 
 	key, browser := url.QueryEscape(s.key), &liveServer{URL: s.URL}
 	for path, want := range map[string]string{
-		"/artifact/deck.html":                    "<h1>Deck</h1>",
 		"/api/docs-asset/guide/images/board.png": "a picture",
 		logs:                                     "",
 	} {
@@ -511,6 +512,17 @@ func TestCommand_RunOpensFilesInTheBrowser(t *testing.T) {
 		if resp, body := browser.do(t, http.MethodGet, path+"?token="+key, ""); resp.StatusCode/100 != 2 || !strings.Contains(body, want) {
 			t.Errorf("GET %s with the key in the address: %d %q, want %q", path, resp.StatusCode, body, want)
 		}
+	}
+
+	var list struct {
+		Artifacts []handler.ArtifactInfo `json:"artifacts"`
+	}
+	s.getJSON(t, "/api/artifacts", &list)
+	if len(list.Artifacts) != 1 || strings.Contains(list.Artifacts[0].URL, s.key) {
+		t.Fatalf("artifacts = %+v, want the deck at an address without the key", list.Artifacts)
+	}
+	if resp, body := browser.do(t, http.MethodGet, list.Artifacts[0].URL, ""); resp.StatusCode != http.StatusOK || body != "<h1>Deck</h1>" {
+		t.Errorf("GET %s = %d %q, want the deck", list.Artifacts[0].URL, resp.StatusCode, body)
 	}
 }
 

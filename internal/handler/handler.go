@@ -175,6 +175,9 @@ type Handler struct {
 
 	oauthManager *oauth.Manager
 
+	// artifactTickets are the addresses under which artifacts can be read.
+	artifactTickets artifactTickets
+
 	// auth provides latere.ai OIDC sign-in when cloud mode is active. Nil
 	// (untyped) means auth is not configured; handlers short-circuit to 503
 	// or 204 accordingly. Wired via SetAuth from the CLI boot path.

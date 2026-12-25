@@ -43,7 +43,7 @@ An address under `/api/` that no route has is refused in the same form: `unknown
 
 In cloud mode every call to the API needs one of them, also on a server without a key. Only `GET /api/debug/health` stays open there, for a probe. Which of them is enough elsewhere is in [Sign-in and Identity](auth-and-identity.md#two-credentials).
 
-`KeyInURL` marks event streams, the terminal, artifacts, pictures of the docs and the raw output of a task. It is a field of the route in `internal/apicontract/routes.go`, and it is `key_in_url` in the contract. A test fails when a handler opens an event stream or a WebSocket and its route is not marked.
+`KeyInURL` marks event streams, the terminal, pictures of the docs and the raw output of a task. It is a field of the route in `internal/apicontract/routes.go`, and it is `key_in_url` in the contract. A test fails when a handler opens an event stream or a WebSocket and its route is not marked.
 
 ### What a Caller May See
 
@@ -67,8 +67,8 @@ flowchart LR
 | Origin | refuses a changing request from the page of another site |
 | Session token bridge | copies the sign-in of the browser to the token file of the computer; does nothing in cloud mode, where a session is used only for the request it came with |
 | Session, token | read who the caller is; the token wins over the cookie |
-| Key | asks for the server key or for an identity that stands in for it; the console, `/metrics`, the sign-in and the sandbox proxy pass without |
-| Sign-in for pages | sends an anonymous browser that opens a page to the sign-in, in cloud mode |
+| Key | asks for the server key or for an identity that stands in for it; the console, `/metrics`, the sign-in, the sandbox proxy and the files of artifacts pass without |
+| Sign-in for pages | sends an anonymous browser that opens a page to the sign-in, in cloud mode; the files of artifacts are left out, because their address holds a ticket |
 
 Then come the checks of the single route. `endpoint.guarded` in `internal/cli/endpoints.go` applies them in this order, and the table in the same file says which ones a route has:
 
@@ -82,8 +82,30 @@ Then come the checks of the single route. `endpoint.guarded` in `internal/cli/en
 `BuildMux` in `internal/cli/routes.go` also mounts what is no part of the API of the console:
 
 - `GET /` is the console. A file of the build is sent as it is, and an address without a file extension gets the page, so that a link into the console works.
+- `GET /artifact/{ticket}/{path...}` is a file of an [artifact](#artifacts). The ticket in the address opens it.
 - `GET /metrics` is for Prometheus, see [Metrics](#metrics).
 - `/internal/sandbox-proxy/…` is the [proxy for sandboxes](service-identity.md). It checks its callers by a token of its own, so the server key is not asked for.
+
+## What a Page May Do
+
+### The Console and the Website
+
+`webserver.WritePage` sends every page with a `Content-Security-Policy` (`internal/webserver/policy.go`). Scripts come from the server only, and a script in the page itself is allowed by the hash of its text: the one that sets the theme, and the one with the configuration of the console. Text of an agent that ever got into the page as HTML could therefore not run. The policy also keeps the page out of any frame. The comment in the file says what is allowed beyond the server and for what.
+
+`Referrer-Policy: same-origin` keeps the address of the console, which can hold the key, from other websites. Answers of the API carry `X-Content-Type-Options: nosniff`, so that a file of the workspace is never taken for a script of the server.
+
+Three things in the libraries do not fit the policy, and `frontend/vite.config.ts` changes them in the build: text that is run as a script to find the global object, the address of esm.sh for the fonts of Excalidraw, which the build carries in `/fonts/`, and the worker in which Excalidraw cuts the fonts of an exported drawing. `make ui-test` fails when the browser refuses something.
+
+### Artifacts
+
+A page in `artifacts/` was written by an agent, so it gets no rights in the console:
+
+- Its address has a ticket in the path, `/artifact/<ticket>/report/index.html`, and no key. `GET /api/artifacts` gives the addresses, and only to a caller who has the key or, in cloud mode, is signed in and may see the workspace. The files themselves cannot ask for a session, because the browser sends none for this page: whoever has an address can read the folder until the ticket ends, also after a sign-out. A ticket reads one folder of artifacts and nothing else (`internal/handler/artifact_tickets.go`). It is valid for 12 hours and is replaced in the list after 6, so an address works for at least 6 hours. Tickets are in memory and end with the server.
+- Every answer carries the policy `sandbox` without `allow-same-origin`, and the frame of the console has the same sandbox. The page therefore has no origin, in the frame and in a tab of its own. It cannot read an answer of the API or the console around it, `CSRFMiddleware` refuses what it sends, and the terminal refuses its connection.
+- Because the ticket is in the path, relative addresses in the page lead to its own files with the same ticket. A page without an origin asks for modules, fonts and data as a stranger, so the answers allow every origin to read them.
+- `Referrer-Policy: no-referrer` keeps the ticket from other websites. The address is neither logged nor traced.
+
+A cookie on the path `/artifact/` would not do. A browser takes what a page without an origin loads for a request of another site and sends no cookie with it. With an origin the page could read the key in the page of the console.
 
 ## Following Changes
 

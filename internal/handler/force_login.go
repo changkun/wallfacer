@@ -25,12 +25,14 @@ var unprotectedPaths = map[string]struct{}{
 }
 
 // unprotectedPrefixes begin the addresses of what a page loads, which answer
-// with a file or not at all.
+// with a file or not at all. What the page of an artifact loads comes without
+// the session, and is opened by the ticket in its address.
 var unprotectedPrefixes = []string{
 	"/css/",
 	"/js/",
 	"/assets/",
 	"/static/",
+	"/artifact/",
 }
 
 // ForceLogin sends a browser that opens a page without being signed in to
