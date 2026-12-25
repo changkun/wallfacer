@@ -20,11 +20,20 @@ import (
 // Both require a connected token and the selected repo as "owner/name". PR
 // title/body are taken from the request; sandbox auto-generation is a follow-up.
 
-// splitRepo parses an "owner/name" body field, writing 400 on malformed input.
-func splitRepo(w http.ResponseWriter, repo string) (owner, name string, ok bool) {
+var (
+	failGitHubRepository = newFailure(http.StatusBadRequest, "github_repository_invalid",
+		"Name the repository as owner/name.")
+	failGitHubPullIncomplete = newFailure(http.StatusBadRequest, "github_pull_incomplete",
+		"A pull request needs a title, its branch and the branch to merge it into.")
+	failGitHubCommentNumber = newFailure(http.StatusBadRequest, "github_comment_number_missing",
+		"Give the number of the pull request or issue to comment on.")
+)
+
+// splitRepo parses "owner/name". It answers the request when it returns false.
+func splitRepo(w http.ResponseWriter, r *http.Request, repo string) (owner, name string, ok bool) {
 	o, n, found := strings.Cut(strings.TrimSpace(repo), "/")
 	if !found || o == "" || n == "" {
-		http.Error(w, "repo (owner/name) is required", http.StatusBadRequest)
+		fail(w, r, failGitHubRepository, nil)
 		return "", "", false
 	}
 	return o, n, true
@@ -43,16 +52,16 @@ type createPullRequest struct {
 // already be pushed (use the existing git push controls); if a PR already
 // exists for the branch, the open one is returned instead of an error.
 func (h *Handler) GitHubCreatePull(w http.ResponseWriter, r *http.Request) {
-	body, ok := httpjson.DecodeBody[createPullRequest](w, r)
+	body, ok := decodeBody[createPullRequest](w, r)
 	if !ok {
 		return
 	}
-	owner, name, ok := splitRepo(w, body.Repo)
+	owner, name, ok := splitRepo(w, r, body.Repo)
 	if !ok {
 		return
 	}
 	if body.Head == "" || body.Base == "" || body.Title == "" {
-		http.Error(w, "head, base, and title are required", http.StatusBadRequest)
+		fail(w, r, failGitHubPullIncomplete, nil)
 		return
 	}
 	tok, ok := h.githubToken(w, r)
@@ -77,16 +86,20 @@ type createCommentRequest struct {
 
 // GitHubCreateComment posts a conversation comment to a PR or issue.
 func (h *Handler) GitHubCreateComment(w http.ResponseWriter, r *http.Request) {
-	body, ok := httpjson.DecodeBody[createCommentRequest](w, r)
+	body, ok := decodeBody[createCommentRequest](w, r)
 	if !ok {
 		return
 	}
-	owner, name, ok := splitRepo(w, body.Repo)
+	owner, name, ok := splitRepo(w, r, body.Repo)
 	if !ok {
 		return
 	}
-	if body.Number <= 0 || strings.TrimSpace(body.Body) == "" {
-		http.Error(w, "number and body are required", http.StatusBadRequest)
+	if body.Number <= 0 {
+		fail(w, r, failGitHubCommentNumber, nil)
+		return
+	}
+	if strings.TrimSpace(body.Body) == "" {
+		fail(w, r, failPullCommentEmpty, nil)
 		return
 	}
 	tok, ok := h.githubToken(w, r)

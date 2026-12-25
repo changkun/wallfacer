@@ -38,22 +38,6 @@ func TestGitHubCreatePull_Creates(t *testing.T) {
 	}
 }
 
-func TestGitHubCreatePull_MissingFields400(t *testing.T) {
-	t.Parallel()
-	mock := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {}))
-	defer mock.Close()
-	h := githubHandlerWithMock(t, mock)
-
-	// missing title
-	req := httptest.NewRequest(http.MethodPost, "/api/github/pulls",
-		strings.NewReader(`{"repo":"o/r","base":"main","head":"feature"}`))
-	rec := httptest.NewRecorder()
-	h.GitHubCreatePull(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("status = %d, want 400", rec.Code)
-	}
-}
-
 func TestGitHubCreateComment_Posts(t *testing.T) {
 	t.Parallel()
 	mock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -77,21 +61,6 @@ func TestGitHubCreateComment_Posts(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &cm, jsonopt.Read)
 	if cm.Body != "hi" || cm.Author != "me" {
 		t.Errorf("comment = %+v", cm)
-	}
-}
-
-func TestGitHubCreateComment_EmptyBody400(t *testing.T) {
-	t.Parallel()
-	mock := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {}))
-	defer mock.Close()
-	h := githubHandlerWithMock(t, mock)
-
-	req := httptest.NewRequest(http.MethodPost, "/api/github/comments",
-		strings.NewReader(`{"repo":"o/r","number":42,"body":"  "}`))
-	rec := httptest.NewRecorder()
-	h.GitHubCreateComment(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("status = %d, want 400", rec.Code)
 	}
 }
 

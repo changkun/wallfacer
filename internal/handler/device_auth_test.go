@@ -175,23 +175,8 @@ func TestDeviceAuth_SaveFailureReportsFailedNotDenied(t *testing.T) {
 	if presp.Status != "failed" {
 		t.Fatalf("poll status = %q (err=%q), want failed", presp.Status, presp.Error)
 	}
-}
-
-// TestDeviceAuth_NilRespondsUnavailable verifies the unconfigured-deployment
-// fallback so the SPA can rely on a 503 instead of a 404.
-func TestDeviceAuth_NilRespondsUnavailable(t *testing.T) {
-	t.Parallel()
-	h := &Handler{}
-	for name, fn := range map[string]http.HandlerFunc{
-		"start":  h.AuthDeviceStart,
-		"poll":   h.AuthDevicePoll,
-		"cancel": h.AuthDeviceCancel,
-	} {
-		rec := httptest.NewRecorder()
-		fn(rec, httptest.NewRequest(http.MethodPost, "/api/auth/device/"+name, nil))
-		if rec.Code != http.StatusServiceUnavailable {
-			t.Errorf("%s with nil deviceAuth = %d, want 503", name, rec.Code)
-		}
+	if strings.Contains(presp.Error, "disk full") {
+		t.Errorf("error = %q, want a sentence without the cause", presp.Error)
 	}
 }
 

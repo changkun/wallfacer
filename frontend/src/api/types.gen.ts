@@ -178,6 +178,24 @@ export interface DefinitionProblem {
   reason: string;
 }
 
+/** startResponse has the code and the page to enter it on. */
+export interface DeviceSignIn {
+  verification_uri: string;
+  verification_uri_complete?: string;
+  user_code: string;
+  /** seconds */
+  expires_in: number;
+}
+
+/**
+ * pollResponse says how far a sign-in with a code is. Error is a sentence for
+ * the person who signs in.
+ */
+export interface DeviceSignInProgress {
+  status: deviceStatus;
+  error?: string;
+}
+
 /** docEntry is a page in the listing of the docs. */
 export interface DocEntry {
   slug: string;
@@ -289,6 +307,11 @@ export interface GitBranches {
   branches: string[] | null;
   /** empty when no branch is checked out */
   current: string;
+}
+
+/** githubInstall names the page to connect GitHub on. */
+export interface GitHubConnectPage {
+  install_url: string;
 }
 
 /**
@@ -550,6 +573,11 @@ export interface ServerSettings extends AutomationSwitches {
   auth_redirect_enabled: boolean;
   auth_url?: string;
   github: GitHubStatus;
+}
+
+/** oauthStarted names the page of the provider to sign in on. */
+export interface SignInPage {
+  authorize_url: string;
 }
 
 /**
@@ -1322,3 +1350,5 @@ export interface WatcherHealth {
   retry_at?: string;
   last_reason?: string;
 }
+
+export type deviceStatus = 'denied' | 'done' | 'expired' | 'failed' | 'idle' | 'pending';

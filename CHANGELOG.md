@@ -395,6 +395,9 @@ committed: the commit log already holds that.
   refused request answers `{"error": {"code", "message", "details"}}`; a script
   that read `error` as a string reads `error.message` now.
 
+- A sign-in that did not work says why in a sentence. A token from a provider
+  that Wallfacer has no setting for is refused; it replaced the Claude token.
+
 - A chat about a task whose prompt can no longer be changed says so. The reply
   looked as if it had been applied.
 
