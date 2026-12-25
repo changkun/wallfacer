@@ -139,46 +139,62 @@ func folderName(path string) string {
 	return filepath.Base(path)
 }
 
-// UpdateFolders replaces the folders of a workspace. Its id and its DataKey stay,
-// and with them its tasks, chats and whiteboard. An open workspace gets the new
-// folders at once and stays open.
-func (m *Manager) UpdateFolders(id string, folders []string) (Workspace, error) {
-	validated, err := validate(folders)
-	if err != nil {
-		return Workspace{}, err
-	}
-	if len(validated) == 0 {
-		return Workspace{}, ErrNoFolder
-	}
-	ws, err := m.change(id, func(ws *Workspace) {
+// Update changes the settings of a workspace: edit sets its name, its folders
+// or its limits on the record. The record is stored when it is valid,
+// and stays as it was otherwise. Its identity and its history are never touched.
+func (m *Manager) Update(id string, edit func(*Workspace)) (Workspace, error) {
+	moved := false
+	ws, err := m.change(id, func(ws *Workspace) error {
 		// Before the folders change, because a record of an early version has its
 		// key from them.
 		ws.DataKey = dataKeyOf(*ws)
-		ws.Folders = validated
-		ws.Dormant = false
+		before := slices.Clone(ws.Folders)
+		edit(ws)
+		moved = !slices.Equal(before, ws.Folders)
+		if moved {
+			return ws.goTo(ws.Folders)
+		}
+		return nil
 	})
 	if err != nil {
 		return Workspace{}, err
 	}
-	m.mu.Lock()
-	if o, ok := m.open[ws.DataKey]; ok {
-		o.snapshot.Workspaces = validated
+	if moved {
+		m.mu.Lock()
+		if o, ok := m.open[ws.DataKey]; ok {
+			o.snapshot.Workspaces = ws.Folders
+		}
+		m.mu.Unlock()
+		m.changed()
 	}
-	m.mu.Unlock()
-	m.changed()
 	return ws, nil
 }
 
+// goTo gives the workspace other folders.
+func (w *Workspace) goTo(folders []string) error {
+	validated, err := validate(folders)
+	if err != nil {
+		return err
+	}
+	if len(validated) == 0 {
+		return ErrNoFolder
+	}
+	w.Folders, w.Dormant = validated, false
+	return nil
+}
+
 // change applies fn to the record of a workspace and returns the record as it is
-// now.
-func (m *Manager) change(id string, fn func(*Workspace)) (Workspace, error) {
+// now. The record stays as it is when fn returns an error.
+func (m *Manager) change(id string, fn func(*Workspace) error) (Workspace, error) {
 	var out Workspace
 	err := m.mutateGroups(func(groups []Workspace) ([]Workspace, error) {
 		i := findByID(groups, id)
 		if i < 0 {
 			return nil, fmt.Errorf("%w: %s", ErrNotFound, id)
 		}
-		fn(&groups[i])
+		if err := fn(&groups[i]); err != nil {
+			return nil, err
+		}
 		groups[i].UpdatedAt = nowStamp()
 		out = groups[i]
 		return groups, nil
@@ -200,18 +216,6 @@ func (m *Manager) NoteOpened(id string) error {
 	})
 }
 
-// Rename sets a workspace's display name.
-func (m *Manager) Rename(id, name string) (Workspace, error) {
-	return m.change(id, func(ws *Workspace) { ws.Name = name })
-}
-
-// SetLimits sets (or clears) a workspace's per-workspace concurrency overrides.
-// A nil value clears the override so the workspace inherits the global default;
-// a non-negative value caps it (0 meaning unlimited, per Group semantics).
-func (m *Manager) SetLimits(id string, maxParallel, maxTestParallel *int) (Workspace, error) {
-	return m.change(id, func(ws *Workspace) { ws.MaxParallel, ws.MaxTestParallel = maxParallel, maxTestParallel })
-}
-
 // Switches are the switches of the automation of a workspace. One that is nil
 // has never been set, or is to stay as it is.
 type Switches struct {
@@ -229,12 +233,13 @@ func (ws Workspace) Switches() Switches {
 
 // SetSwitches stores the switches that are set in s for a workspace.
 func (m *Manager) SetSwitches(id string, s Switches) error {
-	_, err := m.change(id, func(ws *Workspace) {
+	_, err := m.change(id, func(ws *Workspace) error {
 		ws.Autoimplement = cmp.Or(s.Autoimplement, ws.Autoimplement)
 		ws.Autotest = cmp.Or(s.Autotest, ws.Autotest)
 		ws.Autosubmit = cmp.Or(s.Autosubmit, ws.Autosubmit)
 		ws.Autosync = cmp.Or(s.Autosync, ws.Autosync)
 		ws.Review = cmp.Or(s.Review, ws.Review)
+		return nil
 	})
 	return err
 }

@@ -216,7 +216,7 @@ func TestOpen_RecordWithoutDataKey(t *testing.T) {
 	}
 	before, release := open(t, m, "old")
 	release()
-	if _, err := m.UpdateFolders("old", []string{t.TempDir()}); err != nil {
+	if _, err := m.Update("old", move(t.TempDir())); err != nil {
 		t.Fatal(err)
 	}
 	after, release := open(t, m, "old")
@@ -243,7 +243,7 @@ func TestSubscribe_ToldOfOpenCloseAndFolders(t *testing.T) {
 	}
 	_, release := open(t, m, ws.ID)
 	told("the opening")
-	if _, err := m.UpdateFolders(ws.ID, []string{t.TempDir()}); err != nil {
+	if _, err := m.Update(ws.ID, move(t.TempDir())); err != nil {
 		t.Fatal(err)
 	}
 	told("the folders")
@@ -296,8 +296,8 @@ func TestCreate_CleansFolders(t *testing.T) {
 		if _, err := m.Create("", []string{path}, nil); !errors.Is(err, want) {
 			t.Errorf("Create(%q) = %v, want %v", path, err, want)
 		}
-		if _, err := m.UpdateFolders(ws.ID, []string{path}); !errors.Is(err, want) {
-			t.Errorf("UpdateFolders(%q) = %v, want %v", path, err, want)
+		if _, err := m.Update(ws.ID, move(path)); !errors.Is(err, want) {
+			t.Errorf("other folder %q: got %v, want %v", path, err, want)
 		}
 	}
 }

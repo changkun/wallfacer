@@ -14,11 +14,16 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// TestUpdateFolders_PreservesIdentityAndHistory is the keystone test of the
+// move gives a workspace other folders.
+func move(folders ...string) func(*Workspace) {
+	return func(ws *Workspace) { ws.Folders = folders }
+}
+
+// TestUpdate_OtherFoldersKeepIdentityAndHistory is the keystone test of the
 // redesign: editing a workspace's folder set must NOT re-key its storage. The
 // store pointer, DataKey, and agent-session history must all survive, while the
 // snapshot's folder paths update.
-func TestUpdateFolders_PreservesIdentityAndHistory(t *testing.T) {
+func TestUpdate_OtherFoldersKeepIdentityAndHistory(t *testing.T) {
 	m, configDir, opens := newCountingManager(t)
 	dirA, dirB := t.TempDir(), t.TempDir()
 
@@ -36,13 +41,13 @@ func TestUpdateFolders_PreservesIdentityAndHistory(t *testing.T) {
 	}
 
 	// The membership edit: add a folder.
-	if _, err := m.UpdateFolders(ws.ID, []string{dirA, dirB}); err != nil {
-		t.Fatalf("UpdateFolders: %v", err)
+	if _, err := m.Update(ws.ID, move(dirA, dirB)); err != nil {
+		t.Fatalf("Update: %v", err)
 	}
 	snap2 := m.Opened()[0]
 
 	if got := opens.Load(); got != 1 {
-		t.Errorf("UpdateFolders must not re-open a store: %d were opened", got)
+		t.Errorf("Update must not re-open a store: %d were opened", got)
 	}
 	if snap2.WorkspaceID != ws.ID {
 		t.Errorf("workspace id changed: got %q want %q", snap2.WorkspaceID, ws.ID)
@@ -188,7 +193,7 @@ func TestRename(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	renamed, err := m.Rename(ws.ID, "new")
+	renamed, err := m.Update(ws.ID, func(ws *Workspace) { ws.Name = "new" })
 	if err != nil {
 		t.Fatalf("Rename: %v", err)
 	}

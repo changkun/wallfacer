@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -154,7 +155,7 @@ func TestWorkspaceUpdate_UnusableLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	two := 2
-	if _, err := h.workspace.SetLimits(created.ID, &two, &two); err != nil {
+	if _, err := h.workspace.Update(created.ID, func(ws *workspace.Workspace) { ws.MaxParallel, ws.MaxTestParallel = &two, &two }); err != nil {
 		t.Fatal(err)
 	}
 	for _, field := range []string{"max_parallel", "max_test_parallel"} {
@@ -210,5 +211,38 @@ func TestWorkspaceUpdate_VisibilityIsolation(t *testing.T) {
 	h.UpdateWorkspace(orec, oreq)
 	if orec.Code != http.StatusOK {
 		t.Fatalf("owner caller: got %d, want 200: %s", orec.Code, orec.Body.String())
+	}
+}
+
+// changeWorkspace sends a change of a workspace and returns the answer.
+func changeWorkspace(b *Board, id, body string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(http.MethodPut, "/api/workspaces/"+id, strings.NewReader(body))
+	r.SetPathValue("id", id)
+	w := httptest.NewRecorder()
+	b.UpdateWorkspace(w, r)
+	return w
+}
+
+func TestWorkspaceUpdate_IsSavedAsAWholeOrNotAtAll(t *testing.T) {
+	t.Parallel()
+	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
+	created, err := h.workspace.Create("A", []string{ws}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, body := range []string{
+		`{"name":"B","folders":["/not/there"]}`,
+		`{"name":"B","max_parallel":3,"folders":[]}`,
+	} {
+		if w := changeWorkspace(h, created.ID, body); w.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d %s, want 400", body, w.Code, w.Body)
+		}
+	}
+	got, _, err := h.workspace.WorkspaceByID(created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Name != "A" || got.MaxParallel != nil || !slices.Equal(got.Folders, []string{ws}) {
+		t.Errorf("the workspace changed: %+v", got)
 	}
 }

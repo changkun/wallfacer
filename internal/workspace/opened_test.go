@@ -50,7 +50,7 @@ func TestListWorkspaces_LastOpenedFirst(t *testing.T) {
 	}
 
 	// Changing one is not opening it.
-	if _, err := m.Rename("tuesday", "Tuesday"); err != nil {
+	if _, err := m.Update("tuesday", func(ws *Workspace) { ws.Name = "Tuesday" }); err != nil {
 		t.Fatal(err)
 	}
 	if got := listed(t, m); got[0] != "old-a" {

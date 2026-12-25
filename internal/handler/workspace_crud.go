@@ -187,9 +187,8 @@ func (h *Handler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusCreated, h.workspaceDTO(r, ws))
 }
 
-// UpdateWorkspace renames a workspace and/or replaces its folder set. Replacing
-// folders is the membership edit: the workspace's identity and history are
-// preserved.
+// UpdateWorkspace changes those settings of a workspace that the request has. A
+// change of its folders leaves its identity and its history as they are.
 func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	before, visible := h.visibleWorkspace(r, id)
@@ -222,52 +221,23 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 		limits[field] = limit
 	}
-	var (
-		ws  workspace.Workspace
-		err error
-	)
-	updated := false
-	if req.Folders != nil {
-		if ws, err = h.workspace.UpdateFolders(id, req.Folders); err != nil {
-			failWorkspace(w, r, err, before.Folders, failWorkspaceNotSaved)
-			return
+	ws, err := h.workspace.Update(id, func(ws *workspace.Workspace) {
+		if req.Name != nil {
+			ws.Name = *req.Name
 		}
-		updated = true
-	}
-	if req.Name != nil {
-		if ws, err = h.workspace.Rename(id, *req.Name); err != nil {
-			failWorkspace(w, r, err, nil, failWorkspaceNotSaved)
-			return
+		if req.Folders != nil {
+			ws.Folders = req.Folders
 		}
-		updated = true
-	}
-	if len(limits) > 0 {
-		// Merge against the current record so an absent field is left unchanged
-		// while a present (incl. null) field is applied.
-		cur, found, cerr := h.workspace.WorkspaceByID(id)
-		if cerr != nil || !found {
-			fail(w, r, failWorkspaceNotFound, nil)
-			return
-		}
-		mp, mtp := cur.MaxParallel, cur.MaxTestParallel
 		if limit, sent := limits["max_parallel"]; sent {
-			mp = limit
+			ws.MaxParallel = limit
 		}
 		if limit, sent := limits["max_test_parallel"]; sent {
-			mtp = limit
+			ws.MaxTestParallel = limit
 		}
-		if ws, err = h.workspace.SetLimits(id, mp, mtp); err != nil {
-			failWorkspace(w, r, err, nil, failWorkspaceNotSaved)
-			return
-		}
-		updated = true
-	}
-	if !updated {
-		var found bool
-		if ws, found, err = h.workspace.WorkspaceByID(id); err != nil || !found {
-			fail(w, r, failWorkspaceNotFound, nil)
-			return
-		}
+	})
+	if err != nil {
+		failWorkspace(w, r, err, before.Folders, failWorkspaceNotSaved)
+		return
 	}
 	httpjson.Write(w, http.StatusOK, h.workspaceDTO(r, ws))
 }
