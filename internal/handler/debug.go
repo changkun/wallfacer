@@ -89,7 +89,7 @@ type taskThroughput struct {
 	DailyCompletions []DayCount `json:"daily_completions"`
 }
 
-// spanStatsResponse is the JSON shape returned by GET /api/debug/spans.
+// spanStatsResponse is the JSON shape returned by GET …/debug/spans.
 type spanStatsResponse struct {
 	Phases       map[string]phaseStats `json:"phases"`
 	TasksScanned int                   `json:"tasks_scanned"`

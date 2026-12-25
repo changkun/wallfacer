@@ -258,7 +258,7 @@ func TestHealth_RunningAgentsEmpty(t *testing.T) {
 
 // --- BoardManifest tests ---
 
-// TestBoardManifest_Empty verifies that GET /api/debug/board returns 200 with
+// TestBoardManifest_Empty verifies that GET …/debug/board returns 200 with
 // an empty task list when the store has no tasks.
 func TestBoardManifest_Empty(t *testing.T) {
 	t.Parallel()

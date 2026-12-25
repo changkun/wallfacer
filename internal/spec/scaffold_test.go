@@ -273,8 +273,6 @@ func TestScaffold_ValidatesViaSpecValidate(t *testing.T) {
 	}
 }
 
-// --- moved from internal/cli/spec_test.go ---
-
 func TestTitleFromFilename(t *testing.T) {
 	cases := []struct {
 		in, want string

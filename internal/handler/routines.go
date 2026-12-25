@@ -124,7 +124,7 @@ type routineTriggered struct {
 	Queued bool `json:"queued"`
 }
 
-// ListRoutines handles GET /api/routines. Returns every routine card in
+// ListRoutines handles GET …/routines. Returns every routine card in
 // the store of the workspace, sorted by creation time so the list order
 // is stable across reloads.
 func (b *Board) ListRoutines(w http.ResponseWriter, r *http.Request) {
@@ -142,7 +142,7 @@ func (b *Board) ListRoutines(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, routineList{Routines: out})
 }
 
-// CreateRoutine handles POST /api/routines. It wraps the generic store
+// CreateRoutine handles POST …/routines. It wraps the generic store
 // creation with routine-specific validation (whitelisted spawn kind,
 // minimum interval), then persists a card with Kind=TaskKindRoutine.
 func (b *Board) CreateRoutine(w http.ResponseWriter, r *http.Request) {
@@ -241,7 +241,7 @@ func (b *Board) requireRoutine(w http.ResponseWriter, r *http.Request) (*store.S
 	return s, &task.Task, true
 }
 
-// UpdateRoutine handles PATCH /api/routines/{id}: what the routine is called and
+// UpdateRoutine handles PATCH …/routines/{id}: what the routine is called and
 // what it gives the tasks it makes from now on. A field that is left out stays
 // as it is; the schedule has a request of its own.
 func (b *Board) UpdateRoutine(w http.ResponseWriter, r *http.Request) {
@@ -283,7 +283,7 @@ func (b *Board) UpdateRoutine(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, b.routineResponse(updated))
 }
 
-// UpdateRoutineSchedule handles PATCH /api/routines/{id}/schedule. Fields
+// UpdateRoutineSchedule handles PATCH …/routines/{id}/schedule. Fields
 // omitted from the body are left unchanged so the UI can apply partial
 // updates (e.g. toggle enabled without re-sending the interval).
 func (b *Board) UpdateRoutineSchedule(w http.ResponseWriter, r *http.Request) {
@@ -331,7 +331,7 @@ func (b *Board) UpdateRoutineSchedule(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, b.routineResponse(updated))
 }
 
-// TriggerRoutine handles POST /api/routines/{id}/trigger: the routine runs now,
+// TriggerRoutine handles POST …/routines/{id}/trigger: the routine runs now,
 // and its next run is an interval from now.
 func (b *Board) TriggerRoutine(w http.ResponseWriter, r *http.Request) {
 	s, task, ok := b.requireRoutine(w, r)

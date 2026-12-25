@@ -19,7 +19,6 @@ describe('the addresses of the console', () => {
     expect(open.map((i) => i.id).sort()).toEqual(['docs', 'settings']);
   });
 
-  // The board of a server in cloud mode was at /dashboard.
   it('leads from the former address of the board to the board', async () => {
     // Stopped on the way, since the page itself takes seconds to load.
     const ways: string[] = [];

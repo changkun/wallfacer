@@ -30,7 +30,7 @@ type tasksBehind struct {
 	Behind map[uuid.UUID]int `json:"behind"`
 }
 
-// ListTasksBehind answers GET /api/tasks/behind for the live tasks that wait or
+// ListTasksBehind answers GET …/tasks/behind for the live tasks that wait or
 // have failed and still have a worktree.
 func (b *Board) ListTasksBehind(w http.ResponseWriter, r *http.Request) {
 	s := b.store

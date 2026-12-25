@@ -329,7 +329,7 @@ func TestRoutes_DocsAsset(t *testing.T) {
 
 // TestRoutes_ArtifactRoute verifies that self-contained artifacts under
 // <workspace>/artifacts/ are served through the real mux with the right content
-// type, listed by /api/artifacts, and confined to the artifacts dir (a
+// type, listed by …/artifacts, and confined to the artifacts dir (a
 // whitelisted file outside it is unreachable via traversal).
 func TestRoutes_ArtifactRoute(t *testing.T) {
 	workdir := t.TempDir()

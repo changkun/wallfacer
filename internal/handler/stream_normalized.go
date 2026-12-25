@@ -13,7 +13,7 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// normalizedEvent is the wire shape served by GET /api/tasks/{id}/logs?format=normalized.
+// normalizedEvent is the wire shape served by GET …/tasks/{id}/logs?format=normalized.
 // It is a stable projection of harness.Event so the frontend can render a
 // trajectory uniformly across every harness without knowing each native
 // dialect. Kind is a string token (harness.EventKind.String()) so the wire

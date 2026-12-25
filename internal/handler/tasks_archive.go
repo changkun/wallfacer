@@ -39,7 +39,7 @@ type taskPage struct {
 	Total int          `json:"total"` // number of archived tasks that match, on all pages
 }
 
-// listArchived answers GET /api/tasks?archived=true. q is read as in
+// listArchived answers GET …/tasks?archived=true. q is read as in
 // SearchTasks.
 func (h *Handler) listArchived(w http.ResponseWriter, r *http.Request, s *store.Store, query url.Values) {
 	limit := defaultArchivePage
@@ -86,7 +86,7 @@ func (h *Handler) taskRecord(t store.TaskRecord) taskRecord {
 // kept.
 func (h *Handler) SetTombstoneRetention(days int) { h.retentionDays = days }
 
-// GetTask answers GET /api/tasks/{id} with a task that is live, archived or
+// GetTask answers GET …/tasks/{id} with a task that is live, archived or
 // deleted.
 func (b *Board) GetTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	s := b.store

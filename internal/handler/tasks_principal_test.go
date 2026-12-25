@@ -76,7 +76,7 @@ func TestCreateTask_AnonymousLeavesPrincipalFieldsEmpty(t *testing.T) {
 	}
 }
 
-// TestListTasks_OrgScopedFiltering confirms that GET /api/tasks with
+// TestListTasks_OrgScopedFiltering confirms that GET …/tasks with
 // claims in context shows legacy tasks + caller's org tasks, but
 // hides other orgs and other users' personal space.
 func TestListTasks_OrgScopedFiltering(t *testing.T) {

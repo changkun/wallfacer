@@ -25,7 +25,7 @@ type Index struct {
 	Path string `json:"path"`
 
 	// Workspace is the absolute workspace root that owns this index.
-	// Exposed so the frontend can route /api/explorer/file reads to the
+	// Exposed so the frontend can route …/explorer/file reads to the
 	// right mount when multiple workspaces are active.
 	Workspace string `json:"workspace"`
 

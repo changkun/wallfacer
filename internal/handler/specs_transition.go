@@ -98,7 +98,7 @@ func setSpecStatus(to spec.Status, from ...spec.Status) func(*Board, context.Con
 }
 
 // SpecTransition is the one entry point for every step in the life of a spec
-// (POST /api/specs/transition).
+// (POST …/specs/transition).
 func (b *Board) SpecTransition(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeBody[specTransitionRequest](w, r)
 	if !ok {

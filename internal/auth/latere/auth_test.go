@@ -11,7 +11,7 @@ import (
 
 // TestNew_EmptyConfigReturnsNil confirms the graceful-degrade contract we
 // depend on: oidc.New with an empty oidc.Config must return nil, so callers can
-// distinguish "cloud mode off / missing env" from "valid client" with a
+// distinguish "no sign-in is configured" from "valid client" with a
 // simple nil check at every request boundary.
 func TestNew_EmptyConfigReturnsNil(t *testing.T) {
 	if c := oidc.New(oidc.Config{}); c != nil {

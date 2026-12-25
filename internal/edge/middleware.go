@@ -84,7 +84,7 @@ func isArtifact(r *http.Request) bool {
 // loggingMiddleware logs each HTTP request and records Prometheus metrics. An
 // artifact is only counted, for its address is a credential.
 // It uses r.Pattern (set by ServeMux in Go 1.22+) as the route label so that
-// parameterised routes like "GET /api/tasks/{id}" are collapsed to a single
+// parameterised routes like "GET …/tasks/{id}" are collapsed to a single
 // time series. When r.Pattern is empty it falls back to r.URL.Path.
 func loggingMiddleware(next http.Handler, reg *metrics.Registry) http.Handler {
 	httpReqs := reg.Counter(
@@ -103,7 +103,7 @@ func loggingMiddleware(next http.Handler, reg *metrics.Registry) http.Handler {
 		dur := time.Since(start)
 
 		// Use the matched pattern when available so parameterised routes are
-		// collapsed (e.g. "GET /api/tasks/{id}" rather than a unique path per task).
+		// collapsed (e.g. "GET …/tasks/{id}" rather than a unique path per task).
 		// Unmatched requests (404, e.g. write methods to unknown paths) have an
 		// empty r.Pattern; collapse them into a single sentinel series instead of
 		// the raw URL path, which would give unbounded metric label cardinality.

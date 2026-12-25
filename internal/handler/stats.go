@@ -19,7 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
-// StatsResponse is the JSON body returned by GET /api/stats. The rows of
+// StatsResponse is the JSON body returned by GET …/stats. The rows of
 // ByStatus, ByActivity and ByWorkspace each add up to the totals; "unattributed"
 // is the row for what no status, activity or folder accounts for.
 type StatsResponse struct {

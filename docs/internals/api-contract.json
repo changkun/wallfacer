@@ -933,7 +933,7 @@
       "method": "GET",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/stream",
       "name": "StreamTasks",
-      "description": "SSE stream of the open workspace's tasks: a snapshot of the live ones, then each change, and the switch to another workspace.",
+      "description": "SSE stream of the tasks of a workspace: a snapshot of the live ones, then each change, and how many tasks run and wait in every workspace of the caller.",
       "tags": [
         "tasks"
       ],

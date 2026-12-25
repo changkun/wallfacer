@@ -13,7 +13,7 @@ import (
 )
 
 // TestConformance runs the family's rule R2 against the validator wallfacer
-// installs in cloud mode: wallfacer is admitted and nothing else, and the
+// installs: wallfacer is admitted and nothing else, and the
 // issuer is called for its key set alone.
 func TestConformance(t *testing.T) {
 	conformance.Run(t, conformance.Service{

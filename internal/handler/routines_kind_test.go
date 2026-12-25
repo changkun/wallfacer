@@ -48,8 +48,8 @@ func TestTryAutoPromote_SkipsRoutineCards(t *testing.T) {
 }
 
 // TestPatchRoutineTask_RejectsStatusChange ensures the generic
-// PATCH /api/tasks/{id} refuses to mutate a routine card's lifecycle
-// state. Users must go through /api/routines instead (Schedule editing
+// PATCH …/tasks/{id} refuses to mutate a routine card's lifecycle
+// state. Users must go through …/routines instead (Schedule editing
 // lives there, and cards are never meant to run themselves).
 func TestPatchRoutineTask_RejectsStatusChange(t *testing.T) {
 	t.Parallel()

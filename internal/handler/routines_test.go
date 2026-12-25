@@ -20,7 +20,7 @@ import (
 )
 
 // patchRoutine is a small test helper that fires PATCH
-// /api/routines/{id}/schedule with the given body. Mirrors the shape the
+// …/routines/{id}/schedule with the given body. Mirrors the shape the
 // real HTTP client will send, including the {id} path value wiring.
 func patchRoutine(t *testing.T, h *Board, id uuid.UUID, body any) *httptest.ResponseRecorder {
 	t.Helper()

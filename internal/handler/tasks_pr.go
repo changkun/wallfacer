@@ -114,7 +114,7 @@ func (b *Board) taskForPR(w http.ResponseWriter, r *http.Request, id uuid.UUID) 
 	return task, branch, true
 }
 
-// TaskPRStatus answers GET /api/tasks/{id}/pr with the open pull request of the
+// TaskPRStatus answers GET …/tasks/{id}/pr with the open pull request of the
 // task's branch. That there is none, or can be none, is an answer like any other.
 func (b *Board) TaskPRStatus(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	s := b.store

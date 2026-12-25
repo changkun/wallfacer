@@ -39,7 +39,7 @@ type traceEdge struct {
 	Kind string `json:"kind"`
 }
 
-// taskTraceResp is the GET /api/tasks/{id}/trace body: the agent-graph of a
+// taskTraceResp is the GET …/tasks/{id}/trace body: the agent-graph of a
 // single agentic run. Nodes and edges are always non-nil so the frontend can
 // render an empty graph without nil checks; a task with no trace yields both
 // empty.

@@ -35,7 +35,7 @@ type batchTaskInput struct {
 	SpecSourcePath string   `json:"spec_source_path"`
 }
 
-// batchCreateRequest is the JSON body of POST /api/tasks/batch.
+// batchCreateRequest is the JSON body of POST …/tasks/batch.
 type batchCreateRequest struct {
 	Tasks []batchTaskInput `json:"tasks"`
 }

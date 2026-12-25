@@ -126,8 +126,8 @@ func mustCreateTask(t *testing.T, srvURL string) uuid.UUID {
 	return task.ID
 }
 
-// TestCreateAndListTask verifies that POST /api/tasks creates a task and
-// GET /api/tasks returns it with status "backlog".
+// TestCreateAndListTask verifies that POST …/tasks creates a task and
+// GET …/tasks returns it with status "backlog".
 func TestCreateAndListTask(t *testing.T) {
 	srv, _, _ := newTestServer(t)
 
@@ -181,7 +181,7 @@ func TestCreateAndListTask(t *testing.T) {
 	}
 }
 
-// TestPatchTaskToInProgress verifies that PATCH /api/tasks/{id} with
+// TestPatchTaskToInProgress verifies that PATCH …/tasks/{id} with
 // {"status":"in_progress"} triggers RunBackground on the mock runner.
 func TestPatchTaskToInProgress(t *testing.T) {
 	srv, mock, _ := newTestServer(t)
@@ -213,7 +213,7 @@ func TestPatchTaskToInProgress(t *testing.T) {
 	t.Fatalf("RunBackground not called with task ID %s; calls: %v", taskID, runs)
 }
 
-// TestCancelTask verifies that PATCH /api/tasks/{id} {status:cancelled} → 200
+// TestCancelTask verifies that PATCH …/tasks/{id} {status:cancelled} → 200
 // and the task status becomes "cancelled".
 func TestCancelTask(t *testing.T) {
 	srv, _, _ := newTestServer(t)
@@ -252,7 +252,7 @@ func TestCancelTask(t *testing.T) {
 	t.Fatalf("task %s not found after cancel", taskID)
 }
 
-// TestGetTaskEvents verifies that GET /api/tasks/{id}/events returns a JSON
+// TestGetTaskEvents verifies that GET …/tasks/{id}/events returns a JSON
 // array containing at least one state_change event.
 func TestGetTaskEvents(t *testing.T) {
 	srv, _, _ := newTestServer(t)
@@ -331,7 +331,7 @@ func TestEnvRoundtrip(t *testing.T) {
 	}
 }
 
-// TestSSETaskStream verifies that GET /api/tasks/stream immediately sends an
+// TestSSETaskStream verifies that GET …/tasks/stream immediately sends an
 // SSE snapshot event containing a valid JSON task list.
 func TestSSETaskStream(t *testing.T) {
 	srv, _, _ := newTestServer(t)
@@ -378,7 +378,7 @@ func TestUnknownTaskID(t *testing.T) {
 	}
 }
 
-// TestInvalidJSON verifies that POST /api/tasks with malformed JSON returns 400.
+// TestInvalidJSON verifies that POST …/tasks with malformed JSON returns 400.
 func TestInvalidJSON(t *testing.T) {
 	srv, _, _ := newTestServer(t)
 

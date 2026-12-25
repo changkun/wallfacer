@@ -59,9 +59,8 @@ type Workspace struct {
 	Shipping   Shipping            `json:"shipping,omitzero"`
 	ShippingOf map[string]Shipping `json:"shipping_of,omitempty"`
 
-	// CreatedBy records the principal sub of the user who first owned
-	// this workspace in cloud mode. Empty on workspaces created pre-cloud or in
-	// local mode. Mirrors store.Task.CreatedBy semantics.
+	// CreatedBy is the subject of the person who made the workspace, empty when
+	// nobody was signed in. It means the same as store.Task.CreatedBy.
 	CreatedBy string `json:"created_by,omitempty"`
 	// OrgID records the org context the workspace is scoped to. Empty when
 	// the workspace is personal (CreatedBy!="") or legacy (CreatedBy==""

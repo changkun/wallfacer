@@ -33,10 +33,8 @@ func (u TaskUsage) AllInputTokens() int {
 	return u.InputTokens + u.CacheReadInputTokens + u.CacheCreationTokens
 }
 
-// Add accumulates every field of other into u. Centralized so callers
-// can't accidentally drop one of the cache-token fields when summing
-// usage across tasks (a bug the per-bucket aggregations in
-// /api/stats used to have).
+// Add accumulates every field of other into u. Every sum of usage goes
+// through it, so that none leaves out the tokens of the cache.
 func (u *TaskUsage) Add(other TaskUsage) {
 	u.InputTokens += other.InputTokens
 	u.OutputTokens += other.OutputTokens
@@ -326,10 +324,9 @@ type Task struct {
 	// claims.
 	CreatedBy string `json:"created_by,omitempty"`
 
-	// OrgID is the organization (JWT `org_id`) that owns this task in
-	// multi-tenant cloud deployments. Empty for anonymous tasks and for
-	// users with no current org context. Cloud queries filter on this
-	// field via TasksForPrincipal; local queries ignore it.
+	// OrgID is the organization that owns this task, empty for a task of
+	// nobody and for one of a person who works for no organization.
+	// TasksForPrincipal says who sees it.
 	OrgID string `json:"org_id,omitempty"`
 
 	// Worktree isolation fields (populated when task moves to in_progress).

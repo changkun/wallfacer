@@ -473,7 +473,7 @@ export interface GitOutput {
   output: string;
 }
 
-/** Graph is the full serialized response for GET /api/graph. */
+/** Graph is the full serialized response for GET …/graph. */
 export interface Graph {
   nodes: GraphNode[] | null;
   edges: GraphEdge[] | null;
@@ -963,7 +963,7 @@ export interface ReviewTally {
 }
 
 /**
- * reviewTranscriptResp is the GET /api/tasks/{id}/review/transcript body.
+ * reviewTranscriptResp is the GET …/tasks/{id}/review/transcript body.
  * SessionID is empty when the task had no review. Truncated is set when the
  * transcript could not be read to its end: Forks then holds the rounds read
  * before the failure and later rounds are missing.
@@ -1551,7 +1551,7 @@ export interface SpecIndex {
   path: string;
   /**
    * Workspace is the absolute workspace root that owns this index.
-   * Exposed so the frontend can route /api/explorer/file reads to the
+   * Exposed so the frontend can route …/explorer/file reads to the
    * right mount when multiple workspaces are active.
    */
   workspace: string;
@@ -1750,10 +1750,9 @@ export interface Task {
    */
   created_by?: string;
   /**
-   * OrgID is the organization (JWT `org_id`) that owns this task in
-   * multi-tenant cloud deployments. Empty for anonymous tasks and for
-   * users with no current org context. Cloud queries filter on this
-   * field via TasksForPrincipal; local queries ignore it.
+   * OrgID is the organization that owns this task, empty for a task of
+   * nobody and for one of a person who works for no organization.
+   * TasksForPrincipal says who sees it.
    */
   org_id?: string;
   /** Worktree isolation fields (populated when task moves to in_progress). */
@@ -2128,7 +2127,7 @@ export interface TaskSummary {
 }
 
 /**
- * taskTraceResp is the GET /api/tasks/{id}/trace body: the agent-graph of a
+ * taskTraceResp is the GET …/tasks/{id}/trace body: the agent-graph of a
  * single agentic run. Nodes and edges are always non-nil so the frontend can
  * render an empty graph without nil checks; a task with no trace yields both
  * empty.

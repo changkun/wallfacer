@@ -25,7 +25,7 @@ type taskPulls struct {
 	Pulls map[uuid.UUID]taskPull `json:"pulls"`
 }
 
-// ListTaskPulls answers GET /api/tasks/pulls for the live tasks that have a
+// ListTaskPulls answers GET …/tasks/pulls for the live tasks that have a
 // branch. A repository that the connected account cannot see has no pull
 // requests to show.
 func (b *Board) ListTaskPulls(w http.ResponseWriter, r *http.Request) {

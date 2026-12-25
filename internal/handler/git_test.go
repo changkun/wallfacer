@@ -27,7 +27,7 @@ import (
 	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
-// patchTaskAction issues PATCH /api/tasks/{id} with the given JSON body
+// patchTaskAction issues PATCH …/tasks/{id} with the given JSON body
 // and invokes UpdateTask, returning the recorder. Tests use it after the
 // cancel/archive/unarchive/restore POSTs were folded into PATCH
 // (status=cancelled, archived=true/false, deleted=false respectively).

@@ -2739,7 +2739,7 @@ func TestTryAutoPromote_SkipsFutureButPromotesUnscheduled(t *testing.T) {
 	}
 }
 
-// TestUpdateTask_SetScheduledAt verifies that PATCH /api/tasks/{id} with a
+// TestUpdateTask_SetScheduledAt verifies that PATCH …/tasks/{id} with a
 // future scheduled_at stores it correctly.
 func TestUpdateTask_SetScheduledAt(t *testing.T) {
 	t.Parallel()
@@ -2861,7 +2861,7 @@ func TestUpdateTask_PatchModelOverrideClear(t *testing.T) {
 }
 
 // TestListTasks_ModelOverrideSerialized verifies that a task with ModelOverride set
-// serializes model_override in the GET /api/tasks response.
+// serializes model_override in the GET …/tasks response.
 func TestListTasks_ModelOverrideSerialized(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)

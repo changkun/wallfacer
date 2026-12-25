@@ -48,7 +48,7 @@ const (
 // *reports* what the existing transition / task APIs already allow — the graph
 // never introduces a new lifecycle transition.
 // Action names mirror the verbs the spec-transition API (POST
-// /api/specs/transition) and the task routes already accept, so the client can
+// …/specs/transition) and the task routes already accept, so the client can
 // fire a node action without translating. The graph only *reports* which are
 // legal for a node's current state; the server still enforces them.
 const (
@@ -86,7 +86,7 @@ type Edge struct {
 	Kind EdgeKind `json:"kind"`
 }
 
-// Graph is the full serialized response for GET /api/graph.
+// Graph is the full serialized response for GET …/graph.
 //
 //ts:export
 type Graph struct {

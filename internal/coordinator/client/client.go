@@ -143,8 +143,7 @@ func (c *Connector) enabled() bool {
 }
 
 // Run drives the connect/reconnect loop until ctx is cancelled. It is the only
-// public entry point; call it in a goroutine from the instance's cloud-mode
-// startup. While the gate is closed it idles; while open it holds a connection
+// public entry point; call it in a goroutine. While the gate is closed it idles; while open it holds a connection
 // and reconnects with full-jitter exponential backoff on every drop.
 func (c *Connector) Run(ctx context.Context) {
 	schedule := retry.Policy{Base: c.cfg.BaseBackoff, Max: c.cfg.MaxBackoff, Jitter: -1}

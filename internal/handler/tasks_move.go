@@ -16,7 +16,7 @@ import (
 var failTaskMoveAfter = newFailure(http.StatusConflict, "task_move_after_gone",
 	"The task it should follow is not in the backlog any more. Choose another place.")
 
-// MoveTask answers POST /api/tasks/{id}/move: it puts a backlog task right after
+// MoveTask answers POST …/tasks/{id}/move: it puts a backlog task right after
 // another one, or first when after is null.
 func (b *Board) MoveTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	req, ok := decodeBody[struct {

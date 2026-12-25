@@ -15,7 +15,7 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// usageResponse is the JSON body returned by GET /api/usage. The rows of
+// usageResponse is the JSON body returned by GET …/usage. The rows of
 // ByStatus and of BySubAgent add up to Total; "unattributed" is the row for what
 // no status or no sub-agent accounts for.
 type usageResponse struct {

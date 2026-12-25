@@ -24,25 +24,17 @@ type Principal struct {
 
 // TasksForPrincipal returns the tasks visible to the given principal.
 //
-// Three task shapes exist on disk and get different visibility:
+//	┌─────────────────────────────┬───────────────────────────────────────────┐
+//	│ Task                        │ Who sees it, apart from anonymous callers │
+//	├─────────────────────────────┼───────────────────────────────────────────┤
+//	│ CreatedBy=""  OrgID=""      │ whoever works for no organization         │
+//	│ CreatedBy=U   OrgID=""      │ U, while they work for no organization    │
+//	│ CreatedBy=*   OrgID=X       │ whoever works for X                       │
+//	└─────────────────────────────┴───────────────────────────────────────────┘
 //
-//	┌──────────────────────────────────┬────────────────────────────┐
-//	│ Task shape                       │ Who sees it                │
-//	├──────────────────────────────────┼────────────────────────────┤
-//	│ CreatedBy=""  OrgID=""  (legacy) │ Any signed-in user + local │
-//	│ CreatedBy=U   OrgID=""  (self)   │ Only user U                │
-//	│ CreatedBy=*   OrgID=X   (org)    │ Anyone with claims.OrgID=X │
-//	└──────────────────────────────────┴────────────────────────────┘
-//
-// "Legacy" = created before the cloud/org concept existed; no owner
-// was ever recorded. Treated as deployment-shared so single-user
-// upgrades to cloud mode don't lose their history. "Self" = personal
-// space for the signed-in user, explicitly scoped to them alone.
-// "Org" = the usual multi-tenant path.
-//
-//   - p == nil (local mode / anonymous call) → all tasks (today's
-//     behavior).
-//   - p signed in → the matrix above.
+// A task of the first kind was made while nobody was signed in. The person sees
+// it after signing in, so that they do not lose their history. An anonymous
+// caller, p == nil, is the owner of the computer and sees all tasks.
 //
 // Sort order matches ListTasks: position then creation time. The
 // includeArchived flag behaves identically to ListTasks.

@@ -262,7 +262,7 @@ func HandleTerminalWS(b *handler.Board, w http.ResponseWriter, r *http.Request) 
 	cwd = resolveTerminalCwd(b.Folders(), cwd)
 
 	// A WebSocket upgrade is not covered by CORS: any page the developer has
-	// open could dial ws://localhost:<port>/api/terminal/ws and get a shell.
+	// open could dial the terminal of a server on localhost and get a shell.
 	// Only origins on this server's own host (or a loopback alias of it on
 	// the same port) are accepted. The check runs here rather than through
 	// AcceptOptions.OriginPatterns because that matcher is filepath.Match,

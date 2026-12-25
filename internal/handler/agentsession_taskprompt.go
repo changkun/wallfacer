@@ -167,7 +167,7 @@ type updateTaskPromptRequest struct {
 }
 
 // UpdateTaskPromptTool changes the prompt of a task in the name of a chat about
-// it, for scripts (POST /api/agent/tool/update_task_prompt).
+// it, for scripts (POST …/agent/tool/update_task_prompt).
 func (b *Board) UpdateTaskPromptTool(w http.ResponseWriter, r *http.Request) {
 	chats, ok := b.requireChats(w, r)
 	if !ok {

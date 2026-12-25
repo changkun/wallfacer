@@ -32,7 +32,7 @@ func (r Route) FullPattern() string {
 
 // InWorkspace is how the address of every route about a workspace starts, and only
 // of those: such a route is answered by the board of the workspace, to those who
-// may see it.
+// may see it. Comments elsewhere write … in its place, as in …/tasks.
 const InWorkspace = "/api/o/{org}/w/{workspace}"
 
 // Routes is the single source of truth for all HTTP API endpoints.
@@ -617,7 +617,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/stream", Name: "StreamTasks",
-		Description: "SSE stream of the open workspace's tasks: a snapshot of the live ones, then each change, and the switch to another workspace.",
+		Description: "SSE stream of the tasks of a workspace: a snapshot of the live ones, then each change, and how many tasks run and wait in every workspace of the caller.",
 		Tags:        []string{"tasks"},
 		KeyInURL:    true,
 	},

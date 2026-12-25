@@ -70,7 +70,7 @@ type taskChange struct {
 	Deleted        *bool             `json:"deleted"` // only false, which restores the task
 }
 
-// UpdateTask answers PATCH /api/tasks/{id} with the task after the change.
+// UpdateTask answers PATCH …/tasks/{id} with the task after the change.
 func (b *Board) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	c, ok := decodeBody[taskChange](w, r)
 	if !ok {

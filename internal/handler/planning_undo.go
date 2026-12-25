@@ -44,7 +44,7 @@ type undoPromptResponse struct {
 }
 
 // UndoPlanningRound takes back the last change of a chat that still applies: the
-// commit of its specs, or the prompt of its task (POST /api/agent/undo).
+// commit of its specs, or the prompt of its task (POST …/agent/undo).
 // ?thread= names the chat, else it is the active one.
 func (b *Board) UndoPlanningRound(w http.ResponseWriter, r *http.Request) {
 	if b.chatsNotOpened(w, r) {

@@ -19,7 +19,7 @@ import (
 var failSearchTooShort = newFailure(http.StatusBadRequest, "task_search_too_short",
 	"Type at least two characters to search the tasks.")
 
-// SearchTasks answers GET /api/tasks/search with the tasks that q asks for:
+// SearchTasks answers GET …/tasks/search with the tasks that q asks for:
 // #tag and #"two words" name tags, and every other word has to be in the title,
 // the prompt, the tags or the oversight, or begin the id.
 func (b *Board) SearchTasks(w http.ResponseWriter, r *http.Request) {
@@ -54,7 +54,7 @@ func (b *Board) ListSummaries(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, summaries)
 }
 
-// ListTasks answers GET /api/tasks: the live tasks, in the order of the board.
+// ListTasks answers GET …/tasks: the live tasks, in the order of the board.
 // With archived=true it answers a page of the archived tasks instead; before,
 // limit and q belong to that list. include_archived=true adds all archived tasks
 // to the live ones.
@@ -72,9 +72,6 @@ func (b *Board) ListTasks(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	includeArchived := query.Get("include_archived") == "true"
-	// GET /api/tasks applies org-scoped filtering in cloud mode when the
-	// request carried JWT claims; local-mode callers (principal == nil)
-	// get the unfiltered list identical to today's behavior.
 	tasks := s.TasksForPrincipal(r.Context(), principalFromRequest(r), includeArchived)
 	if tasks == nil {
 		tasks = []store.Task{}

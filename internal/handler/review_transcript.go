@@ -75,7 +75,7 @@ type reviewOutcome struct {
 	Tokens       int            `json:"tokens"`
 }
 
-// reviewTranscriptResp is the GET /api/tasks/{id}/review/transcript body.
+// reviewTranscriptResp is the GET …/tasks/{id}/review/transcript body.
 // SessionID is empty when the task had no review. Truncated is set when the
 // transcript could not be read to its end: Forks then holds the rounds read
 // before the failure and later rounds are missing.
