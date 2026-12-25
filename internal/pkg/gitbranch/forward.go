@@ -1,0 +1,229 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package gitbranch
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"latere.ai/x/pkg/cmdexec"
+)
+
+// ErrMoved reports that a branch got commits which the new ones do not build on.
+var ErrMoved = errors.New("the branch has moved")
+
+// An InTheWay is what the person has in a folder that keeps its branch from being
+// moved. Nothing was changed.
+type InTheWay struct {
+	Folder string   // where the branch is checked out
+	Files  []string // changed there and not committed, as far as git named them
+	Busy   bool     // the person is in the middle of a rebase, a merge or a search with bisect
+	Said   string   // what git said
+}
+
+func (e *InTheWay) Error() string {
+	switch {
+	case e.Busy:
+		return "the branch is in use by git in " + e.Folder
+	case len(e.Files) > 0:
+		return "uncommitted changes in " + e.Folder + ": " + strings.Join(e.Files, ", ")
+	default:
+		return "git does not move the branch in " + e.Folder + ": " + e.Said
+	}
+}
+
+// Forward moves a branch of repo to a commit that builds on it. Where the branch
+// is checked out, the files follow, beside what the person has changed in other
+// ones. A branch that is ahead already stays.
+//
+// The move is short and is not broken off when ctx ends, because that would leave
+// git's locks in the folder of the person.
+func Forward(ctx context.Context, repo, branch, commit string) error {
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
+	}
+	ctx = context.WithoutCancel(ctx)
+	old, err := Tip(ctx, repo, Local(branch))
+	if err != nil {
+		return err
+	}
+	if old == "" {
+		return fmt.Errorf("%s has no branch %s any more", repo, branch)
+	}
+	if there, err := Has(ctx, repo, old, commit); err != nil || there {
+		return err
+	}
+	if builds, err := Has(ctx, repo, commit, old); err != nil {
+		return err
+	} else if !builds {
+		return ErrMoved
+	}
+	if err := move(ctx, repo, branch, old, commit, func(folder string) error {
+		// The branch is not named here, but git refuses when another one that
+		// the commit does not build on was checked out in the meantime.
+		_, err := git(ctx, folder, "-c", "merge.autoStash=false", "merge", "-q", "--no-stat", "--ff-only", "--no-overwrite-ignore", commit)
+		return err
+	}); err != nil {
+		return err
+	}
+	if now, err := Tip(ctx, repo, Local(branch)); err != nil {
+		return err
+	} else if now != commit {
+		return ErrMoved // the person was faster
+	}
+	return nil
+}
+
+// Reapply puts the commits that only the branch itself has on top of the commit
+// onto. It is what a person does with a rebase, and their choice.
+func Reapply(ctx context.Context, repo, branch, onto string) error {
+	old, err := Tip(ctx, repo, Local(branch))
+	if err != nil {
+		return err
+	}
+	dir, err := os.MkdirTemp("", "wallfacer-rebase-")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(dir) }() // in the temporary folder
+	copied := filepath.Join(dir, "copy")
+	if _, err := git(ctx, repo, "worktree", "add", "-q", "--detach", copied, old); err != nil {
+		return err
+	}
+	defer func() {
+		// Git forgets a working copy whose folder is gone by itself.
+		_ = cmdexec.Git(repo, "worktree", "remove", "--force", copied).WithContext(context.WithoutCancel(ctx)).Run()
+	}()
+	if err := Rebase(ctx, copied, onto); err != nil {
+		return err
+	}
+	commit, err := Tip(ctx, copied, "HEAD")
+	if err != nil {
+		return err
+	}
+	ctx = context.WithoutCancel(ctx)
+	return move(ctx, repo, branch, old, commit, func(folder string) error {
+		_, err := git(ctx, folder, "checkout", "-q", "--no-overwrite-ignore", "-B", branch, commit)
+		return err
+	})
+}
+
+// move moves a branch from one commit to another: with checkedOut in the folder
+// that has it checked out, and without touching any folder when none has.
+func move(ctx context.Context, repo, branch, from, to string, checkedOut func(folder string) error) error {
+	folder, busy, err := holder(ctx, repo, branch)
+	switch {
+	case err != nil:
+		return err
+	case busy:
+		return &InTheWay{Folder: folder, Busy: true}
+	case folder == "":
+		if _, err := git(ctx, repo, "update-ref", "-m", "wallfacer: work landed", Local(branch), to, from); err != nil {
+			if now, tipErr := Tip(ctx, repo, Local(branch)); tipErr == nil && now != from {
+				return ErrMoved
+			}
+			return err
+		}
+		return nil
+	}
+	if err := checkedOut(folder); err != nil {
+		files, blockErr := Blocking(ctx, folder, from, to)
+		if blockErr != nil {
+			return errors.Join(err, blockErr)
+		}
+		return &InTheWay{Folder: folder, Files: files, Said: err.Error()}
+	}
+	return nil
+}
+
+// Blocking returns the files that differ between two commits and that the person
+// has changed in folder, or added there, without a commit.
+func Blocking(ctx context.Context, folder, from, to string) ([]string, error) {
+	list := func(args ...string) ([]string, error) {
+		// Without the option git writes what it learned into the index.
+		out, err := cmdexec.Git(folder, append([]string{"--no-optional-locks"}, args...)...).WithContext(ctx).OutputBytes()
+		if err != nil {
+			return nil, fmt.Errorf("git %s in %s: %w", args[0], folder, err)
+		}
+		return names(out), nil
+	}
+	coming, err := list("diff", "--name-only", "-z", "--no-renames", from, to, "--")
+	if err != nil {
+		return nil, err
+	}
+	changed, err := list("diff", "--name-only", "-z", "--no-renames", "HEAD", "--")
+	if err != nil {
+		return nil, err
+	}
+	// Also those that git ignores: it would write over them.
+	added, err := list("ls-files", "-z", "--others")
+	if err != nil {
+		return nil, err
+	}
+	mine := slices.Concat(changed, added)
+	return slices.DeleteFunc(coming, func(name string) bool { return !slices.Contains(mine, name) }), nil
+}
+
+// holder returns the folder that has the branch checked out, or "". It is busy
+// when git moves the branch itself at the end of what goes on there.
+func holder(ctx context.Context, repo, branch string) (folder string, busy bool, err error) {
+	out, err := cmdexec.Git(repo, "worktree", "list", "--porcelain").WithContext(ctx).Output()
+	if err != nil {
+		return "", false, fmt.Errorf("list the working copies of %s: %w", repo, err)
+	}
+	for entry := range strings.SplitSeq(out, "\n\n") {
+		var at, checkedOut string
+		detached := false
+		for _, line := range lines(entry) {
+			key, value, _ := strings.Cut(line, " ")
+			switch key {
+			case "worktree":
+				at = value
+			case "branch":
+				checkedOut = value
+			case "detached":
+				detached = true
+			}
+		}
+		if _, err := os.Stat(at); err != nil {
+			continue // git has not noticed yet that the folder is gone
+		}
+		if checkedOut == Local(branch) {
+			command, err := Unfinished(ctx, at)
+			return at, command != "", err
+		}
+		if !detached {
+			continue
+		}
+		if uses, err := returnsTo(ctx, at, branch); err != nil || uses {
+			return at, uses, err
+		}
+	}
+	return "", false, nil
+}
+
+// returnsTo reports whether a rebase or a bisect goes on in a folder that began
+// on the branch and ends there.
+func returnsTo(ctx context.Context, folder, branch string) (bool, error) {
+	dir, err := gitDir(ctx, folder)
+	if err != nil {
+		return false, err
+	}
+	for file, name := range map[string]string{
+		filepath.Join("rebase-merge", "head-name"): Local(branch),
+		filepath.Join("rebase-apply", "head-name"): Local(branch),
+		"BISECT_START": branch,
+	} {
+		began, err := os.ReadFile(filepath.Join(dir, file))
+		if err == nil && strings.TrimSpace(string(began)) == name {
+			return true, nil
+		}
+	}
+	return false, nil
+}
