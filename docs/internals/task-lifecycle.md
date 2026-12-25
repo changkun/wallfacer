@@ -277,7 +277,7 @@ Tasks can declare dependencies on other tasks via `DependsOn []string` (a list o
 
 ### Checks When Tasks Are Created or Changed
 
-`POST /api/tasks`, `POST /api/tasks/batch` and `PATCH /api/tasks/{id}` take the same settings and check them in the same place (`checkSettings` and `checkDependencies` in `internal/handler/task_settings.go`). A value that cannot be used is refused, never dropped or corrected: a time limit outside 0 to 1440 minutes, a negative cost or token limit, an unknown agent, activity or flow, an agent that is not signed in, a pattern that does not compile, a dependency that does not exist, and a dependency that would make tasks wait for each other. Every check runs before anything is stored, so a refused request creates no task.
+`POST /api/tasks`, `POST /api/tasks/batch` and `PATCH /api/tasks/{id}` take the same settings and check them in the same place (`checkSettings` and `checkDependencies` in `internal/handler/task_settings.go`). A value that cannot be used is refused, never dropped or corrected: a time limit outside 0 to 1440 minutes, a negative cost or token limit, an unknown agent, activity or flow, an agent that is not signed in, a pattern that does not compile, a dependency that does not exist, and a dependency that would make tasks wait for each other. Every check runs before anything is stored, so a refused request creates no task. A change is one save (`Store.EditTask`): it is made as a whole or not at all.
 
 A task is created with everything the request asks for in one write. The tasks of a batch are created all or not at all (`Store.CreateTasks`).
 

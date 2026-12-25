@@ -13,7 +13,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -89,17 +88,11 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		{name: "ClearReviewResult", update: func(s *store.Store, id uuid.UUID) error {
 			return s.ClearReviewResult(ctx, id)
 		}},
-		{name: "UpdateTaskCriteria", update: func(s *store.Store, id uuid.UUID) error {
-			return s.UpdateTaskCriteria(ctx, id, text)
-		}},
 		{name: "AccumulateSubAgentUsage", update: func(s *store.Store, id uuid.UUID) error {
 			return s.AccumulateSubAgentUsage(ctx, id, store.SandboxActivityTest, store.TaskUsage{CostUSD: cost})
 		}},
 		{name: "UpdateTaskPosition", update: func(s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskPosition(ctx, id, number)
-		}},
-		{name: "UpdateTaskScheduledAt", update: func(s *store.Store, id uuid.UUID) error {
-			return s.UpdateTaskScheduledAt(ctx, id, &soon)
 		}},
 		{name: "UpdateTaskDependsOn", update: func(s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskDependsOn(ctx, id, []string{uuid.NewString()})
@@ -107,21 +100,11 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		{name: "UpdateTaskTags", update: func(s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskTags(ctx, id, []string{text})
 		}},
-		{name: "UpdateTaskBacklog", update: func(s *store.Store, id uuid.UUID) error {
-			routes := map[store.SandboxActivity]harness.ID{store.SandboxActivityTesting: harness.Codex}
-			return s.UpdateTaskBacklog(ctx, id, &text, &number, &yes, &yes, &routes, &cost, &number)
-		}},
-		{name: "UpdateTaskBudget", update: func(s *store.Store, id uuid.UUID) error {
-			return s.UpdateTaskBudget(ctx, id, &cost, &number)
-		}},
-		{name: "UpdateTaskSandbox", update: func(s *store.Store, id uuid.UUID) error {
-			return s.UpdateTaskSandbox(ctx, id, harness.Codex)
-		}},
-		{name: "UpdateTaskModelOverride", update: func(s *store.Store, id uuid.UUID) error {
-			return s.UpdateTaskModelOverride(ctx, id, text)
-		}},
-		{name: "UpdateTaskCustomPatterns", update: func(s *store.Store, id uuid.UUID) error {
-			return s.UpdateTaskCustomPatterns(ctx, id, []string{text}, []string{text})
+		{name: "EditTask", update: func(s *store.Store, id uuid.UUID) error {
+			return s.EditTask(ctx, id, store.TaskEdit{
+				Prompt: &text, Criteria: &text, Model: &text, FreshStart: &yes, CustomPassPatterns: []string{text},
+				Schedule: &store.Schedule{At: &soon}, Limits: store.TaskLimits{MaxCostUSD: &cost, MaxInputTokens: &number},
+			})
 		}},
 		{name: "UpdateTaskEnvironment", update: func(s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskEnvironment(ctx, id, store.ExecutionEnvironment{ModelName: text})
@@ -131,7 +114,7 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 			return err
 		}},
 		{name: "EditRoutine", routine: true, update: func(s *store.Store, id uuid.UUID) error {
-			return s.EditRoutine(ctx, id, store.RoutineEdit{Title: &text, Prompt: &text, MaxCostUSD: &cost})
+			return s.EditRoutine(ctx, id, store.TaskEdit{Title: &text, Prompt: &text, Limits: store.TaskLimits{MaxCostUSD: &cost}})
 		}},
 		{name: "UpdateRoutineSchedule", routine: true, update: func(s *store.Store, id uuid.UUID) error {
 			return s.UpdateRoutineSchedule(ctx, id, number)

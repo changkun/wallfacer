@@ -1334,7 +1334,7 @@ func TestRunBudgetCostExceededTransitionsToWaiting(t *testing.T) {
 
 	// Set a tiny cost budget that will be exceeded by the first turn.
 	maxCost := 0.0005
-	if err := s.UpdateTaskBudget(ctx, task.ID, &maxCost, nil); err != nil {
+	if err := s.EditTask(ctx, task.ID, store.TaskEdit{Limits: store.TaskLimits{MaxCostUSD: &maxCost}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1391,7 +1391,7 @@ func TestRunBudgetTokensExceededTransitionsToWaiting(t *testing.T) {
 
 	// Set a tiny token budget (1 token) that will be exceeded by any real turn.
 	maxTokens := 1
-	if err := s.UpdateTaskBudget(ctx, task.ID, nil, &maxTokens); err != nil {
+	if err := s.EditTask(ctx, task.ID, store.TaskEdit{Limits: store.TaskLimits{MaxInputTokens: &maxTokens}}); err != nil {
 		t.Fatal(err)
 	}
 

@@ -90,8 +90,9 @@ func TestTaskAction_TestPromptDescribesTheWork(t *testing.T) {
 	commitFile(t, wt, "parser.go", "package parser\n")
 
 	a := newAPI(t)
-	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, wt)
-	must(t, a.s.UpdateTaskCriteria(t.Context(), id, "numbers are read"))
+	id := a.seedWith(t, store.TaskStatusBacklog, "sess-1", repo, wt)
+	wantReply(t, a.patch(id, `{"criteria":"numbers are read"}`), http.StatusOK, "")
+	must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting))
 	prompt := func(body string) string {
 		t.Helper()
 		must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting))

@@ -2856,8 +2856,8 @@ func TestTryAutoPromote_SkipsFutureScheduledTask(t *testing.T) {
 	// Create the only backlog task and schedule it 1 hour in the future.
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "scheduled task", Timeout: 15})
 	future := time.Now().Add(1 * time.Hour)
-	if err := h.store.UpdateTaskScheduledAt(ctx, task.ID, &future); err != nil {
-		t.Fatalf("UpdateTaskScheduledAt: %v", err)
+	if err := h.store.EditTask(ctx, task.ID, store.TaskEdit{Schedule: &store.Schedule{At: &future}}); err != nil {
+		t.Fatalf("EditTask: %v", err)
 	}
 
 	h.tryAutoPromote(ctx)
@@ -2881,8 +2881,8 @@ func TestTryAutoPromote_PromotesPastScheduledTask(t *testing.T) {
 
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "past scheduled task", Timeout: 15})
 	past := time.Now().Add(-1 * time.Hour)
-	if err := h.store.UpdateTaskScheduledAt(ctx, task.ID, &past); err != nil {
-		t.Fatalf("UpdateTaskScheduledAt: %v", err)
+	if err := h.store.EditTask(ctx, task.ID, store.TaskEdit{Schedule: &store.Schedule{At: &past}}); err != nil {
+		t.Fatalf("EditTask: %v", err)
 	}
 
 	h.tryAutoPromote(ctx)
@@ -2910,8 +2910,8 @@ func TestTryAutoPromote_SkipsFutureButPromotesUnscheduled(t *testing.T) {
 	_ = h.store.UpdateTaskPosition(ctx, scheduled.ID, 0)
 
 	future := time.Now().Add(1 * time.Hour)
-	if err := h.store.UpdateTaskScheduledAt(ctx, scheduled.ID, &future); err != nil {
-		t.Fatalf("UpdateTaskScheduledAt: %v", err)
+	if err := h.store.EditTask(ctx, scheduled.ID, store.TaskEdit{Schedule: &store.Schedule{At: &future}}); err != nil {
+		t.Fatalf("EditTask: %v", err)
 	}
 
 	// Unscheduled task at higher position (lower priority).
@@ -2971,7 +2971,7 @@ func TestUpdateTask_ClearScheduledAt(t *testing.T) {
 
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "sched clear", Timeout: 15})
 	future := time.Now().Add(2 * time.Hour)
-	_ = h.store.UpdateTaskScheduledAt(ctx, task.ID, &future)
+	_ = h.store.EditTask(ctx, task.ID, store.TaskEdit{Schedule: &store.Schedule{At: &future}})
 
 	body := `{"scheduled_at":null}`
 	req := httptest.NewRequest(http.MethodPatch, "/api/tasks/"+task.ID.String(), strings.NewReader(body))
@@ -3026,7 +3026,7 @@ func TestUpdateTask_PatchModelOverrideClear(t *testing.T) {
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test model clear", Timeout: 15})
 	// Pre-set a model override.
-	if err := h.store.UpdateTaskModelOverride(ctx, task.ID, "claude-opus-4-6"); err != nil {
+	if err := h.store.EditTask(ctx, task.ID, store.TaskEdit{Model: new("claude-opus-4-6")}); err != nil {
 		t.Fatalf("pre-set model override: %v", err)
 	}
 
@@ -3054,7 +3054,7 @@ func TestListTasks_ModelOverrideSerialized(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test serialize model", Timeout: 15})
-	if err := h.store.UpdateTaskModelOverride(ctx, task.ID, "claude-haiku-4-5"); err != nil {
+	if err := h.store.EditTask(ctx, task.ID, store.TaskEdit{Model: new("claude-haiku-4-5")}); err != nil {
 		t.Fatalf("set model override: %v", err)
 	}
 

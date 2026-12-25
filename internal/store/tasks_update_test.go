@@ -79,7 +79,7 @@ func TestMutateTask_AbortOnFnError(t *testing.T) {
 
 	time.Sleep(2 * time.Millisecond)
 
-	// UpdateTaskBudget with a nil pointer → fn does nothing → succeeds.
+	// an edit with a nil pointer → fn does nothing → succeeds.
 	// We need a fn that actually returns an error.  Use mutateTask directly.
 	callErr := fmt.Errorf("intentional fn error")
 	err = s.mutateTask(task.ID, func(_ *Task) error { return callErr })

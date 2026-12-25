@@ -150,10 +150,8 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 			b := newBench(t, []string{t.TempDir()}, taskRules(tc.replies...), withEnv(t, "CODEX_DEFAULT_MODEL=codex-own"))
 			var stopped []string
 			b.SetStopReasonHandler(func(_ uuid.UUID, reason string) { stopped = append(stopped, reason) })
+			tc.opts.ModelOverride = tc.model
 			task := b.addTask(store.TaskStatusInProgress, tc.opts)
-			if err := b.store.UpdateTaskModelOverride(context.Background(), task.ID, tc.model); err != nil {
-				t.Fatal(err)
-			}
 			task = b.run(task, "go", tc.session)
 
 			if task.Status != tc.status {

@@ -196,8 +196,9 @@ func TestAutomation_TestsWorkThatIsUpToDate(t *testing.T) {
 	git(t, repo, "push", "-q", "origin", "main")
 
 	a := newAPI(t)
-	want := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, ready)
-	must(t, a.s.UpdateTaskCriteria(t.Context(), want, "numbers are read"))
+	want := a.seedWith(t, store.TaskStatusBacklog, "sess-1", repo, ready)
+	wantReply(t, a.patch(want, `{"criteria":"numbers are read"}`), http.StatusOK, "")
+	must(t, a.s.ForceUpdateTaskStatus(t.Context(), want, store.TaskStatusWaiting))
 	skipped := map[string]uuid.UUID{
 		"behind":               a.seedWith(t, store.TaskStatusWaiting, "sess-2", repo, behind),
 		"in an unrelated tree": a.seedWith(t, store.TaskStatusWaiting, "sess-3", repo, newUnrelated(t)),

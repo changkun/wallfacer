@@ -31,6 +31,10 @@ var (
 		"The task names a flow that does not exist. Choose one of those listed.")
 	failTaskNotSaved = newFailure(http.StatusInternalServerError, "task_not_saved",
 		"The task could not be saved. Check that there is room on the disk, then try again.")
+	failTaskNotInBacklog = newFailure(http.StatusConflict, "task_not_in_backlog",
+		"The task has left the backlog, so it can no longer be changed or moved. Its limits can be changed when it waits or has failed.")
+	failTaskSchedule = newFailure(http.StatusBadRequest, "task_schedule_invalid",
+		"The time at which the task should start cannot be read. Choose a date and a time.")
 	failTaskPattern = newFailure(http.StatusBadRequest, "task_pattern_invalid",
 		"A pattern for the test result cannot be read. Correct it and try again.")
 	failTaskDependencyInvalid = newFailure(http.StatusBadRequest, "task_dependency_invalid",
@@ -156,6 +160,18 @@ func (s taskSettings) apply(o *store.TaskCreateOptions) {
 	o.MaxInputTokens = value(s.MaxInputTokens)
 	o.CustomPassPatterns = s.CustomPassPatterns
 	o.CustomFailPatterns = s.CustomFailPatterns
+}
+
+// edit is the change that the settings make to a task that exists.
+func (s taskSettings) edit() store.TaskEdit {
+	return store.TaskEdit{
+		Model:              s.Model,
+		Sandbox:            s.Sandbox,
+		SandboxByActivity:  s.SandboxByActivity,
+		CustomPassPatterns: s.CustomPassPatterns,
+		CustomFailPatterns: s.CustomFailPatterns,
+		Limits:             store.TaskLimits{Timeout: s.Timeout, MaxCostUSD: s.MaxCostUSD, MaxInputTokens: s.MaxInputTokens},
+	}
 }
 
 func value[T any](p *T) T {

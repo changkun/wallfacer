@@ -241,6 +241,10 @@ committed: the commit log already holds that.
 - The parallel limit of a workspace holds as soon as it is set. It was only used
   after a restart of the server.
 
+- A change to the prompt, the settings or the limits of a task that has left the
+  backlog is refused with a sentence. It was answered as done and dropped. The
+  limits of a task that waits or has failed can be raised, now also its time.
+
 - A routine runs an interval after its last run, also when the server was
   restarted in between; one that is overdue runs at once. Every restart began
   the interval again.

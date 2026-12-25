@@ -195,10 +195,10 @@ func TestBeginReview_DedupAndCap(t *testing.T) {
 
 // waitingTaskWithSession creates a waiting task that has a session ID and a
 // (non-git) worktree path, the minimum for runReview to reach the verifier.
-func waitingTaskWithSession(t *testing.T, s *store.Store) store.Task {
+func waitingTaskWithSession(t *testing.T, s *store.Store, criteria ...string) store.Task {
 	t.Helper()
 	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "verify", Timeout: 15})
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "verify", Criteria: strings.Join(criteria, "\n"), Timeout: 15})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -437,10 +437,7 @@ func TestRunReview_ThreadsCriteria(t *testing.T) {
 	if !ok {
 		t.Fatal("no current store")
 	}
-	task := waitingTaskWithSession(t, s)
-	if err := s.UpdateTaskCriteria(ctx, task.ID, "the /health endpoint returns 200"); err != nil {
-		t.Fatalf("UpdateTaskCriteria: %v", err)
-	}
+	task := waitingTaskWithSession(t, s, "the /health endpoint returns 200")
 	fresh, err := s.GetTask(ctx, task.ID)
 	if err != nil {
 		t.Fatalf("GetTask: %v", err)

@@ -80,7 +80,7 @@ func TestTaskRequest_InvalidFieldsAreRefused(t *testing.T) {
 	wantReply(t, a.do(http.MethodPost, "/api/tasks", `{"prompt":"x","custom_pass_patterns":["("]}`),
 		http.StatusBadRequest, `"task_pattern_invalid"`)
 	wantReply(t, a.patch(id, `{"scheduled_at":"tomorrow"}`),
-		http.StatusBadRequest, "invalid scheduled_at")
+		http.StatusBadRequest, "task_schedule_invalid")
 	wantReply(t, a.patch(id, `{"deleted":true}`),
 		http.StatusBadRequest, "soft-delete uses DELETE")
 	wantReply(t, a.do(http.MethodDelete, taskPath(id), `{"reason":`),

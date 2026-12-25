@@ -247,72 +247,22 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		return
 	}
 
-	// Allow editing prompt, criteria, timeout, fresh_start, mount_worktrees, sandbox, model, budget, and custom patterns for backlog tasks.
-	if task.Status == store.TaskStatusBacklog && (req.Prompt != nil || req.Criteria != nil || req.Timeout != nil || req.FreshStart != nil || req.MountWorktrees != nil || req.Sandbox != nil || req.SandboxByActivity != nil || req.MaxCostUSD != nil || req.MaxInputTokens != nil || req.Model != nil || req.CustomPassPatterns != nil || req.CustomFailPatterns != nil) {
-		if err := s.UpdateTaskBacklog(r.Context(), id, req.Prompt, req.Timeout, req.FreshStart, req.MountWorktrees, req.SandboxByActivity, req.MaxCostUSD, req.MaxInputTokens); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		if req.Criteria != nil {
-			if err := s.UpdateTaskCriteria(r.Context(), id, *req.Criteria); err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
-				return
-			}
-		}
-		if req.Sandbox != nil {
-			if err := s.UpdateTaskSandbox(r.Context(), id, *req.Sandbox); err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
-				return
-			}
-		}
-		if req.Model != nil {
-			if err := s.UpdateTaskModelOverride(r.Context(), id, *req.Model); err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
-				return
-			}
-		}
-		if req.CustomPassPatterns != nil || req.CustomFailPatterns != nil {
-			passP := req.CustomPassPatterns
-			failP := req.CustomFailPatterns
-			if passP == nil {
-				passP = task.CustomPassPatterns
-			}
-			if failP == nil {
-				failP = task.CustomFailPatterns
-			}
-			if err := s.UpdateTaskCustomPatterns(r.Context(), id, passP, failP); err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
-				return
-			}
-		}
+	edit := req.edit()
+	edit.Prompt, edit.Criteria = req.Prompt, req.Criteria
+	edit.FreshStart, edit.MountWorktrees = req.FreshStart, req.MountWorktrees
+	if edit.Schedule, err = parseSchedule(req.ScheduledAt); err != nil {
+		fail(w, r, failTaskSchedule, err)
+		return
 	}
-
-	// Allow setting/clearing scheduled_at for backlog tasks.
-	// req.ScheduledAt is nil when the field was absent from the JSON body (no-op).
-	// When present it is either "null" (clear) or an ISO 8601 timestamp (set).
-	if task.Status == store.TaskStatusBacklog && len(req.ScheduledAt) > 0 {
-		var scheduledAt *time.Time
-		// "null" clears the schedule; any other value is parsed as a time.
-		if string(req.ScheduledAt) != "null" {
-			var t time.Time
-			if err := json.Unmarshal(req.ScheduledAt, &t, jsonopt.Read); err != nil {
-				http.Error(w, "invalid scheduled_at: "+err.Error(), http.StatusBadRequest)
-				return
-			}
-			if !t.IsZero() {
-				scheduledAt = &t
-			}
-		}
-		if err := s.UpdateTaskScheduledAt(r.Context(), id, scheduledAt); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
+	if value(req.Status) == store.TaskStatusBacklog && retryableStatuses[task.Status] {
+		edit.Prompt, edit.FreshStart = nil, nil // part of the retry below
 	}
-
-	// Allow raising budget limits for waiting tasks (so users can continue a paused task).
-	if task.Status == store.TaskStatusWaiting && (req.MaxCostUSD != nil || req.MaxInputTokens != nil) {
-		if err := s.UpdateTaskBudget(r.Context(), id, req.MaxCostUSD, req.MaxInputTokens); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+	if !edit.Empty() {
+		if err := s.EditTask(r.Context(), id, edit); errors.Is(err, store.ErrEditTask) {
+			fail(w, r, failTaskNotInBacklog, nil)
+			return
+		} else if err != nil {
+			fail(w, r, failTaskNotSaved, err)
 			return
 		}
 	}
@@ -386,7 +336,7 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		}
 
 		// Handle retry: done/failed/waiting/cancelled → backlog
-		if newStatus == store.TaskStatusBacklog && (oldStatus == store.TaskStatusDone || oldStatus == store.TaskStatusFailed || oldStatus == store.TaskStatusCancelled || oldStatus == store.TaskStatusWaiting) {
+		if newStatus == store.TaskStatusBacklog && retryableStatuses[oldStatus] {
 			newPrompt := task.Prompt
 			if req.Prompt != nil {
 				newPrompt = *req.Prompt
@@ -483,6 +433,28 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		return
 	}
 	httpjson.Write(w, http.StatusOK, updated)
+}
+
+// retryableStatuses are those from which a task can go back to the backlog.
+var retryableStatuses = map[store.TaskStatus]bool{
+	store.TaskStatusDone: true, store.TaskStatusFailed: true,
+	store.TaskStatusCancelled: true, store.TaskStatusWaiting: true,
+}
+
+// parseSchedule reads the scheduled_at of a request: absent for no change, null
+// or a zero time to start at any time.
+func parseSchedule(raw jsontext.Value) (*store.Schedule, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	var at *time.Time
+	if err := json.Unmarshal(raw, &at, jsonopt.Read); err != nil {
+		return nil, err
+	}
+	if at != nil && at.IsZero() {
+		at = nil
+	}
+	return &store.Schedule{At: at}, nil
 }
 
 // DeleteTask soft-deletes a task by writing a tombstone. The task data is
