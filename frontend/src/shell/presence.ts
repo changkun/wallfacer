@@ -1,25 +1,40 @@
-// Who is at work: an agent for each task in progress, by the name of its task,
-// and the person who is signed in.
+// Who is at work: the agent of each task that runs, the one that answers in a
+// chat, and the person who is signed in.
+import type { RouteLocationRaw } from 'vue-router';
 import type { Task } from '../api/types';
+import { HARNESS, labelOf } from '../lib/labels';
+import { taskLink } from '../lib/links';
 import { taskName } from '../task/dependencies';
 
 export interface PresenceEntry {
   id: string;
-  label: string;
-  kind: 'agent' | 'self';
+  name: string;
+  /** What is being done, and by which agent. */
+  doing?: string;
+  /** Where the work can be seen. */
+  to?: RouteLocationRaw;
+  kind: 'task' | 'chat' | 'self';
 }
 
-export function derivePresence(
-  inProgress: Pick<Task, 'id' | 'title' | 'prompt'>[],
-  me: { name?: string; email?: string } | null,
-): PresenceEntry[] {
-  const out: PresenceEntry[] = inProgress.map((t) => ({
-    id: t.id,
-    label: taskName(t),
-    kind: 'agent' as const,
-  }));
-  if (me) {
-    out.push({ id: 'self', label: me.name || me.email || 'you', kind: 'self' });
-  }
+type Working = Pick<Task, 'id' | 'title' | 'prompt' | 'status' | 'is_test_run' | 'sandbox'>;
+
+function doing(task: Working, harness: string): string {
+  if (task.status === 'committing') return 'Committing';
+  return `${task.is_test_run ? 'Testing' : 'Implementing'} · ${labelOf(HARNESS, task.sandbox || harness)}`;
+}
+
+export function derivePresence({ tasks, chat, me, harness }: {
+  tasks: Working[];
+  /** The chat in which an agent answers. */
+  chat?: { id: string; name: string } | null;
+  me: { name?: string; email?: string } | null;
+  /** The one that works where a task names none. */
+  harness: string;
+}): PresenceEntry[] {
+  const out: PresenceEntry[] = tasks
+    .filter((t) => t.status === 'in_progress' || t.status === 'committing')
+    .map((t) => ({ id: t.id, name: taskName(t), doing: doing(t, harness), to: taskLink(t.id), kind: 'task' }));
+  if (chat) out.push({ id: chat.id, name: 'Chat', doing: `Answering in “${chat.name}”`, to: '/chat', kind: 'chat' });
+  if (me) out.push({ id: 'self', name: me.name || me.email || 'you', kind: 'self' });
   return out;
 }

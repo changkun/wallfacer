@@ -218,27 +218,53 @@
 .rail-presence {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 .rail-presence-item {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
-  padding: 0 10px;
-  font-size: var(--fs-10);
-  color: var(--ink-2);
   min-width: 0;
+  padding: 4px 10px;
+  border-radius: var(--r-row);
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.35;
+  text-decoration: none;
+}
+a.rail-presence-item:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  color: var(--ink);
 }
 .rail-presence-item .pill-dot {
+  flex: none;
   width: 7px;
   height: 7px;
+  background: var(--run);
+}
+.rail-presence-item--self .pill-dot {
   background: var(--ink-4);
 }
-.rail-presence-name {
+.rail-presence-text {
+  min-width: 0;
+}
+.rail-presence-name,
+.rail-presence-doing {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--font-mono);
+}
+.rail-presence-doing {
+  color: var(--ink-3);
+  font-size: var(--fs-10);
+}
+.app-rail--fold .rail-presence-item {
+  justify-content: center;
+  padding: 8px 0;
+}
+.app-rail--fold .rail-presence-text {
+  display: none;
 }
 
 /* foot */
