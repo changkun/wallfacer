@@ -160,7 +160,8 @@ when a folder that holds it has changed, and its version tells whether it is new
   editor.
 - `tests/designSystem.test.ts`: no blur, and colors only from the tokens.
 - The browser checks (`frontend/scripts/ui-shots/`) open `search`, `shortcuts`,
-  `trash`, `workspaces`, `workspace-settings`, `new-workspace`, `terminal`,
+  `trash`, `workspaces`, `workspaces-path`, `workspace-settings`, `first-start`,
+  `terminal`,
   `board-files`, `task-prompts`, `file-open` and `file-changed`.
 
 ## Decisions
