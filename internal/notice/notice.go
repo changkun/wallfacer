@@ -1,0 +1,115 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+// Package notice tells the person something that they should know now, also when
+// they do not look at wallfacer.
+package notice
+
+import (
+	"context"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/logger"
+)
+
+// A Notice is a short message for the person.
+//
+//ts:export
+type Notice struct {
+	ID    string    `json:"id"`
+	Title string    `json:"title"`
+	Text  string    `json:"text,omitempty"`
+	Path  string    `json:"path,omitempty"` // the page of the console that it is about
+	Call  string    `json:"call,omitempty"` // the address of a call that begins
+	At    time.Time `json:"at"`
+}
+
+const (
+	// keepFor is how long a notice that nobody could be shown is worth showing.
+	keepFor = time.Hour
+	// pageHolds is how many notices a page may be behind. One that is further behind
+	// shows nothing any more.
+	pageHolds = 16
+)
+
+// A Crier brings notices to the person: over a page of the console when one is open
+// that can show them outside of its window, and else over the system.
+type Crier struct {
+	system func(context.Context, Notice) error
+
+	mu    sync.Mutex
+	pages map[*page]struct{}
+	// unseen are the notices that nothing could show. The next page gets them.
+	unseen []Notice
+}
+
+type page struct {
+	notices chan Notice
+	shows   bool // also while the person looks at something else
+}
+
+// NewCrier returns a crier that has system show a notice while no page can. [System]
+// is that of this computer.
+func NewCrier(system func(context.Context, Notice) error) *Crier {
+	return &Crier{system: system, pages: map[*page]struct{}{}}
+}
+
+// Listen gives a page the notices until stop is called. shows says whether the page
+// can show them while the person looks at something else.
+func (c *Crier) Listen(shows bool) (notices <-chan Notice, stop func()) {
+	p := &page{notices: make(chan Notice, pageHolds), shows: shows}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.pages[p] = struct{}{}
+	for _, n := range c.unseen {
+		if time.Since(n.At) < keepFor {
+			p.notices <- n
+		}
+	}
+	c.unseen = nil
+	return p.notices, func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		delete(c.pages, p)
+	}
+}
+
+// Say shows a notice to the person. It sets its ID and time.
+func (c *Crier) Say(ctx context.Context, n Notice) {
+	n.ID, n.At = uuid.NewString(), time.Now()
+	listened, shown := c.tellPages(n)
+	if shown {
+		return
+	}
+	err := c.system(ctx, n)
+	if err == nil {
+		return
+	}
+	logger.Main.Warn("notice: this computer shows no message", "error", err)
+	if !listened {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		// The oldest go first. A page takes no more than it holds.
+		c.unseen = append(c.unseen, n)
+		c.unseen = slices.Clone(c.unseen[max(0, len(c.unseen)-pageHolds):])
+	}
+}
+
+// tellPages gives the notice to each page, and reports whether there was one, and one
+// that shows it while the person looks at something else.
+func (c *Crier) tellPages(n Notice) (listened, shown bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for p := range c.pages {
+		select {
+		case p.notices <- n:
+			listened, shown = true, shown || p.shows
+		default:
+		}
+	}
+	return listened, shown
+}
