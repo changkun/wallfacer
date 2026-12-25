@@ -335,9 +335,15 @@ Implemented in `Handler.GitStatusStream()` (`internal/handler/git.go`). Unlike t
 
 ### Explorer Stream (`GET /api/explorer/stream`)
 
-Implemented in `Handler.ExplorerStream()` (`internal/handler/explorer.go`). Uses a **polling ticker** (every 3 seconds) to fingerprint workspace root directories (hashing entry names, types, sizes, and modification times). Only sends a `refresh` event when a directory's fingerprint changes, so the frontend can re-fetch affected nodes. This replaces the previous approach where the frontend polled `GET /api/explorer/tree` every 3 seconds for each expanded directory.
+Implemented in `Handler.ExplorerStream()` (`internal/handler/explorer_stream.go`). Every 3 seconds it compares the names, types, sizes and modification times in each watched folder with those of the last time: the folders of the workspace, and the ones that `?paths=` names because they are open in the list.
 
-**Events:** `connected` (on first connect), `refresh` (with `{workspaces: [...]}` payload listing changed workspace paths), `heartbeat` (every 15 seconds).
+**Events:** `connected` (on first connect), `refresh` (with `{"paths": [...]}`, the folders that changed), `heartbeat` (every 15 seconds).
+
+### File Stream (`GET /api/explorer/file/stream`)
+
+Implemented in `Handler.ExplorerFileStream()` (`internal/handler/explorer_stream.go`). Tells the browser when one file has changed, from the file events of the system; a comparison every 3 seconds finds the changes that the system does not report.
+
+**Events:** `connected` (on first connect), `changed` (with `{"path": "..."}`), `heartbeat` (every 15 seconds).
 
 ### Spec Tree Stream (`GET /api/specs/stream`)
 
@@ -347,7 +353,7 @@ Implemented in `Handler.SpecTreeStream()` (`internal/handler/specs.go`). Uses a 
 
 ### Live Task Logs (`GET /api/tasks/{id}/logs`)
 
-Not SSE in the strict sense; this endpoint streams raw `text/plain` output. Execution is host-process, so there is no container to shell out to. When a turn is running, the handler prefers the in-process live-log reader: `h.runner.TaskLogReader(id)` returns a `*livelog.Reader`, and `streamLiveLog` first writes the completed turns saved on disk (so the client has full history), then relays the current turn's live chunks. When no turn is running, it falls back to the stored turn outputs on disk. While nothing arrives, a newline keeps the connection open and detects a client that left; it is sent only between lines, never inside one. With `?format=normalized` each line is one event, and a task without output gets one that says so.
+Implemented in `Handler.StreamLogs()` (`internal/handler/stream_logs.go`). The answer is `text/plain`, not SSE: the stored turns of the task first, then, while a turn is running, what its agent writes (`h.runner.TaskLogReader(id)`). `?phase=impl` and `?phase=test` select the turns before and after the start of the test. While nothing arrives, a newline keeps the connection open and detects a client that left; it is sent only between lines, never inside one. With `?format=normalized` each line is one event, and a task without output gets one that says so.
 
 ## WebSocket Terminal
 

@@ -157,7 +157,7 @@ func (h *Handler) StreamAgentMessages(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusOK)
 	flusher.Flush()
-	relayLiveChunks(w, flusher, r, output)
+	relayLiveChunks(r.Context(), w, flusher, output)
 }
 
 // ClearAgentMessages removes the messages of a chat and what the agent remembers
