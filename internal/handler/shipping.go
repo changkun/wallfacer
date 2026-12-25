@@ -69,21 +69,47 @@ var (
 
 // GetShipping answers with where the accepted work of the workspace is.
 func (b *Board) GetShipping(w http.ResponseWriter, r *http.Request) {
+	sources := b.repositories(r.Context(), b.record())
+	tasks := b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true)
+	httpjson.Write(w, http.StatusOK, shipping.Build(sources, workOf(tasks)))
+}
+
+// shippingProposals has the repositories that say something else about how they
+// ship than what is chosen for them.
+//
+//ts:export ShippingProposals
+type shippingProposals struct {
+	Proposals []shipping.Proposal `json:"proposals"`
+}
+
+// GetShippingProposals answers with how the repositories of the workspace say that
+// they ship.
+func (b *Board) GetShippingProposals(w http.ResponseWriter, r *http.Request) {
 	ws := b.record()
+	answer := shippingProposals{Proposals: []shipping.Proposal{}}
+	for _, source := range b.repositories(r.Context(), ws) {
+		if p, differs := source.Propose(r.Context(), ws.ShippingFor(source.Folder)); differs {
+			answer.Proposals = append(answer.Proposals, p)
+		}
+	}
+	httpjson.Write(w, http.StatusOK, answer)
+}
+
+// repositories reads those folders of the workspace that have a commit.
+func (b *Board) repositories(ctx context.Context, ws workspace.Workspace) []shipping.Source {
 	folders := slices.DeleteFunc(b.folders(), func(folder string) bool { return !gitutil.HasCommits(folder) })
 	sources := make([]shipping.Source, len(folders))
 	var reads errgroup.Group
 	reads.SetLimit(readAtOnce)
 	for i, name := range repositoryNames(folders) {
 		reads.Go(func() error {
-			sources[i] = b.shippingOf(r.Context(), folders[i], ws.ShippingFor(folders[i]))
+			sources[i] = b.shippingOf(ctx, folders[i], ws.ShippingFor(folders[i]))
 			sources[i].Name = name
 			return nil
 		})
 	}
 	_ = reads.Wait() // a repository that cannot be read says so on the page
-	tasks := b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), true)
-	httpjson.Write(w, http.StatusOK, shipping.Build(sources, workOf(tasks)))
+	return sources
 }
 
 // shippingOf reads one repository of the workspace.

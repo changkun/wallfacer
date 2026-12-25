@@ -1,0 +1,91 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package shipping_test
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/release"
+	"latere.ai/x/wallfacer/internal/shipping"
+	"latere.ai/x/wallfacer/internal/testenv"
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
+	"latere.ai/x/wallfacer/internal/workspace"
+)
+
+// The tests commit in repositories of their own.
+func TestMain(m *testing.M) { os.Exit(testenv.RunIsolated(m)) }
+
+func TestARepositoryProposesHowItShips(t *testing.T) {
+	const byTag = "on:\n  push:\n    tags: ['v*']\n"
+	here := workspace.Shipping{Land: workspace.LandHere, Check: "make check", Release: workspace.ReleaseNone}
+	released := release.History{Releases: []release.Release{{Tag: "v1.0.0"}}}
+	branchOf := func(rules github.Rules, deployed int) shipping.Known {
+		s := github.State{Rules: rules}
+		for i := range 5 {
+			hash := string(rune('a' + i))
+			s.Commits = append(s.Commits, github.Commit{Hash: hash})
+			if i < deployed {
+				s.Deployments = append(s.Deployments, github.Deployment{Commit: hash}, github.Deployment{Commit: hash, Environment: "again"})
+			}
+		}
+		return shipping.Known{State: s}
+	}
+	for name, c := range map[string]struct {
+		workflow string
+		history  release.History
+		known    shipping.Known
+		chosen   workspace.Shipping
+		want     workspace.Shipping
+		reasons  []shipping.Reason
+	}{
+		"nothing is found": {workflow: "on: [push, pull_request]\n", history: released, chosen: here, want: here},
+		"a tag, and pull requests only": {
+			workflow: byTag, history: released, known: branchOf(github.Rules{Pull: true}, 0), chosen: here,
+			want:    workspace.Shipping{Land: workspace.LandPull, Check: "make check", Release: workspace.ReleaseTag},
+			reasons: []shipping.Reason{shipping.BecausePullOnly, shipping.BecauseTags},
+		},
+		"a queue, and each commit is deployed": {
+			known: branchOf(github.Rules{Pull: true, Queue: true}, 3), chosen: here,
+			want:    workspace.Shipping{Land: workspace.LandQueue, Check: "make check", Release: workspace.ReleaseLanding},
+			reasons: []shipping.Reason{shipping.BecauseQueue, shipping.BecauseDeploys},
+		},
+		"few are deployed":        {known: branchOf(github.Rules{}, 2), chosen: here, want: here},
+		"a workflow, never a tag": {workflow: byTag, chosen: here, want: here},
+		"a workflow that is broken": {
+			workflow: "on: {push: [", history: released, chosen: here, want: here,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			folder := testrepo.New(t, "a.txt", "a")
+			if c.workflow != "" {
+				dir := filepath.Join(folder, ".github", "workflows")
+				if err := os.MkdirAll(dir, 0o750); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(dir, "release.yml"), []byte(c.workflow), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				for _, args := range [][]string{{"add", "."}, {"commit", "-qm", "workflow"}} {
+					if out, err := exec.Command("git", append([]string{"-C", folder}, args...)...).CombinedOutput(); err != nil {
+						t.Fatalf("git %v: %v\n%s", args, err, out)
+					}
+				}
+			}
+			s := shipping.Source{Folder: folder, Name: "tally", Sent: "main", History: c.history, Known: c.known}
+			got, differs := s.Propose(t.Context(), c.chosen)
+			if differs != (c.want != c.chosen) || got.Shipping != c.want || !slices.Equal(got.Reasons, c.reasons) {
+				t.Errorf("proposed %+v (%v), want %+v because of %v", got, differs, c.want, c.reasons)
+			}
+			// Once it is taken there is nothing more to propose.
+			if again, differs := s.Propose(t.Context(), got.Shipping); differs {
+				t.Errorf("proposed again: %+v", again)
+			}
+		})
+	}
+}

@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 159,
+  "route_count": 160,
   "routes": [
     {
       "method": "GET",
@@ -699,6 +699,15 @@
       "pattern": "/api/o/{org}/w/{workspace}/shipping",
       "name": "GetShipping",
       "description": "Where the accepted work is, for all repositories of the workspace: on its way to the branch, on it with its checks, and released.",
+      "tags": [
+        "shipping"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/proposals",
+      "name": "GetShippingProposals",
+      "description": "How the repositories of the workspace say that they ship, where that differs from what is chosen.",
       "tags": [
         "shipping"
       ]

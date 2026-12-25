@@ -32,7 +32,8 @@ type shippingFixture struct {
 	// pulls are the open pull requests.
 	checks map[string]string
 	pulls  []map[string]any
-	asked  int // how often GitHub was asked for the state of the branch
+	queue  map[string]any // of the branch, nil without one
+	asked  int            // how often GitHub was asked for the state of the branch
 	// answers are those to other questions, by their first field.
 	answers map[string]any
 	sent    []map[string]any // with the variables of those questions
@@ -95,6 +96,7 @@ func (f *shippingFixture) state(t *testing.T) any {
 	return map[string]any{"data": map[string]any{
 		"viewer": map[string]any{"login": "me"},
 		"repository": map[string]any{
+			"mergeQueue":   f.queue,
 			"ref":          map[string]any{"target": map[string]any{"history": map[string]any{"nodes": commits}}},
 			"pullRequests": map[string]any{"totalCount": len(f.pulls), "nodes": f.pulls},
 		},
@@ -181,6 +183,21 @@ func TestShippingPage_ATaskWithAPullRequestIsOnItsWay(t *testing.T) {
 	}
 }
 
+func TestShippingPage_TasksOfAnotherPersonAreHidden(t *testing.T) {
+	t.Parallel()
+	f := newShippingFixture(t, byTag)
+	ctx := context.Background()
+	task, err := f.s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "a secret plan", CreatedBy: "alice", OrgID: "acme"})
+	must(t, err)
+	must(t, f.s.UpdateTaskCommitHashes(ctx, task.ID, map[string]string{f.repo: git(t, f.repo, "rev-parse", "HEAD")}))
+	for person, want := range map[string]string{"alice": "a secret plan", "bob": "init"} {
+		f.signIn(t, person, map[string]string{"alice": "acme", "bob": "globex"}[person])
+		if r := f.only(t); len(r.Waiting) != 1 || r.Waiting[0].Title != want || (r.Waiting[0].Task != nil) != (person == "alice") {
+			t.Errorf("%s sees %+v", person, r.Waiting)
+		}
+	}
+}
+
 func TestShippingPage_FetchesWhatSomebodyElsePushed(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, byTag)
@@ -216,6 +233,18 @@ func TestShippingPage_SaysWhyGitHubSaysNothing(t *testing.T) {
 	if r := f.only(t); r.Problem != "" || r.URL != "" || len(r.Waiting) != 1 {
 		t.Errorf("without GitHub: %+v", r)
 	}
+}
+
+func TestShippingProposals_FollowTheRulesOfTheBranch(t *testing.T) {
+	t.Parallel()
+	f := newShippingFixture(t, workspace.Shipping{})
+	wantReply(t, f.do(http.MethodGet, "/shipping/proposals", ""), http.StatusOK, `{"proposals":[]}`)
+	f.queue = map[string]any{"id": "Q"}
+	f.connect("me") // forgets what GitHub said before
+	wantReply(t, f.do(http.MethodGet, "/shipping/proposals", ""), http.StatusOK,
+		`"shipping":{"land":"queue","check":"","release":"none","command":""},"reasons":["queue"]`)
+	f.choose(t, workspace.Shipping{Land: workspace.LandQueue, Release: workspace.ReleaseNone})
+	wantReply(t, f.do(http.MethodGet, "/shipping/proposals", ""), http.StatusOK, `{"proposals":[]}`)
 }
 
 func TestShippingPage_SeveralFolders(t *testing.T) {

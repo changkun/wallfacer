@@ -959,6 +959,25 @@ export interface ShippingPage {
 /** HostProblem is why the state of a host is missing or old. */
 export type ShippingProblem = 'connection_ended' | 'limited' | 'no_access' | 'no_answer' | 'not_connected' | 'not_read';
 
+/**
+ * A Proposal is how a repository says that it ships, where that differs from what
+ * is chosen for it. It changes nothing until a person takes it.
+ */
+export interface ShippingProposal {
+  folder: string;
+  name: string;
+  shipping: Shipping;
+  reasons: ShippingReason[] | null;
+}
+
+/**
+ * shippingProposals has the repositories that say something else about how they
+ * ship than what is chosen for them.
+ */
+export interface ShippingProposals {
+  proposals: ShippingProposal[] | null;
+}
+
 /** Pull is a pull request as the console shows it. */
 export interface ShippingPull {
   number: number;
@@ -981,6 +1000,9 @@ export interface ShippingPull {
    */
   merge?: MergeWay;
 }
+
+/** A Reason is what was found in a repository that speaks for a choice. */
+export type ShippingReason = 'deploys' | 'pull_only' | 'queue' | 'tags';
 
 /** Released is one release. */
 export interface ShippingRelease {
