@@ -8,8 +8,8 @@ import { TASK_ACTIONS, useTaskActions } from '../task/actions';
 import { taskName } from '../task/dependencies';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSwitch from '../ui/AppSwitch.vue';
-import MinutesField from '../ui/MinutesField.vue';
-import { INTERVALS, interval, intervalOf, lastRun, nextRun, useRoutineActions } from './schedule';
+import RoutineInterval from './RoutineInterval.vue';
+import { lastRun, nextRun, timesText, useRoutineActions } from './schedule';
 
 const props = defineProps<{ routine: Task; fleet: string }>();
 const emit = defineEmits<{ edit: [] }>();
@@ -26,16 +26,14 @@ const busy = computed(() => schedule.busy(props.routine) || task.busy(props.rout
     <div class="routine__what">
       <button type="button" class="routine__name" :title="routine.prompt" @click="emit('edit')">{{ name }}</button>
       <p class="routine__facts">
+        <span v-if="routine.routine_daily">{{ timesText(routine) }}</span>
         <span :title="dateTime(routine.routine_next_run, now)">{{ nextRun(routine, now) }}</span>
         <span :title="dateTime(routine.routine_last_fired_at, now)">{{ lastRun(routine, now) }}</span>
         <span>{{ fleet }}</span>
       </p>
     </div>
     <div class="routine__controls">
-      <MinutesField
-        :model-value="intervalOf(routine)" :presets="INTERVALS" :describe="interval" :label="`How often “${name}” runs`" small :disabled="busy"
-        @change="schedule.schedule(routine, { interval_minutes: $event })"
-      />
+      <RoutineInterval v-if="!routine.routine_daily" :routine="routine" :label="`How often “${name}” runs`" :disabled="busy" @change="schedule.schedule(routine, $event)" />
       <AppSwitch :on="!!routine.routine_enabled" :label="`Runs “${name}” on schedule`" hide-label :busy="busy" @change="schedule.schedule(routine, { enabled: $event })" />
       <button type="button" class="btn quiet" title="Make a task of it now" :disabled="busy" @click="schedule.runNow(routine)">Run now</button>
       <button type="button" class="icon-btn sm" title="Edit" :aria-label="`Edit “${name}”`" @click="emit('edit')"><AppIcon name="edit" :size="14" /></button>

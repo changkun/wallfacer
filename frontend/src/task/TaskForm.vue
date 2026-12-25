@@ -10,7 +10,7 @@ import { fileSource } from '../chat/mentions';
 import { harnessChoicesWithDefault } from '../harness/choices';
 import { CLAUDE_MODELS, CODEX_MODELS } from '../harness/knownModels';
 import { minutes, plural } from '../lib/format';
-import { INTERVALS, interval } from '../routines/schedule';
+import RunTimes from '../routines/RunTimes.vue';
 import { useConfigStore } from '../stores/config';
 import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
@@ -98,7 +98,7 @@ function onKeydown(e: KeyboardEvent) {
         <span class="task-form__label">{{ routine ? 'Runs' : 'Starts' }}</span>
         <AppSelect v-if="!routine" v-model="form.begin" :options="beginnings" aria-label="When it starts" block />
         <input v-if="form.begin === 'at'" v-model="form.at" type="datetime-local" class="field" aria-label="Not before">
-        <MinutesField v-else-if="repeats" v-model="form.every" :presets="INTERVALS" :describe="interval" label="How often" block />
+        <RunTimes v-else-if="repeats" v-model:daily="form.daily" v-model:every="form.every" />
         <p v-if="form.begin === 'at' && !workspace.state?.automation.autoimplement" class="task-form__quiet">
           It starts by itself only while “Implement” is on under Automation. It is off now.
         </p>

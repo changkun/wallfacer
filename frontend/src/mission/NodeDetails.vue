@@ -4,7 +4,7 @@
 import { computed } from 'vue';
 import type { GraphNode, TaskRecord } from '../api/types';
 import { useNow } from '../lib/useNow';
-import { interval, intervalOf, nextRun, useRoutineActions } from '../routines/schedule';
+import { nextRun, timesText, useRoutineActions } from '../routines/schedule';
 import type { Spec } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { mainActionFor, TASK_ACTIONS, useTaskActions, type TaskAction } from '../task/actions';
@@ -54,7 +54,7 @@ const pull = useResource(async (signal) => (task.value?.branch_name ? (await loa
   <section class="card node">
     <p class="node__state"><span class="node__dot" :class="{ 'node__dot--task': node.kind === 'task' }" :style="{ background: state.color }" /> {{ node.kind === 'spec' ? 'Spec' : 'Task' }}<template v-if="node.status !== 'routine'"> · {{ state.label }}</template><template v-else> that repeats</template><template v-if="node.archived && node.status !== 'archived'">, archived</template></p>
     <h2 class="node__name">{{ node.label }}</h2>
-    <p v-if="task && node.status === 'routine'" class="node__quiet">{{ interval(intervalOf(task)) }}. {{ nextRun(task, now) }}.</p>
+    <p v-if="task && node.status === 'routine'" class="node__quiet">{{ timesText(task) }}. {{ nextRun(task, now) }}.</p>
     <p v-else-if="graph.blocked.has(node.id)" class="node__quiet">It waits for work that is not done.</p>
     <p v-if="pull.data.value" class="node__quiet">
       <a v-if="pull.data.value.html_url" class="link" :href="pull.data.value.html_url" target="_blank" rel="noopener">Pull request #{{ pull.data.value.number }} <AppIcon name="external" :size="11" /></a>

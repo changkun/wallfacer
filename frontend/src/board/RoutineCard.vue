@@ -7,14 +7,14 @@ import type { Task } from '../api/types';
 import { dateTime } from '../lib/format';
 import { taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
-import { INTERVALS, interval, intervalOf, lastRun, nextRun, useRoutineActions } from '../routines/schedule';
+import RoutineInterval from '../routines/RoutineInterval.vue';
+import { lastRun, nextRun, timesText, useRoutineActions } from '../routines/schedule';
 import { TASK_ACTIONS, useTaskActions } from '../task/actions';
 import { taskName } from '../task/dependencies';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
 import AppSwitch from '../ui/AppSwitch.vue';
 import MarkedText from '../ui/MarkedText.vue';
-import MinutesField from '../ui/MinutesField.vue';
 import { useBoardStore } from './board';
 import { moveFocus } from './cardFocus';
 
@@ -49,15 +49,13 @@ function onKeydown(e: KeyboardEvent) {
       </div>
     </div>
     <div class="task-card__foot">
+      <span v-if="task.routine_daily">{{ timesText(task) }}</span>
       <span :title="dateTime(task.routine_next_run, now)">{{ nextRun(task, now) }}</span>
       <span :title="dateTime(task.routine_last_fired_at, now)">{{ lastRun(task, now) }}</span>
     </div>
     <div class="routine-card__controls">
       <span class="routine-card__schedule">
-        <MinutesField
-          :model-value="intervalOf(task)" :presets="INTERVALS" :describe="interval" label="How often it runs" small :disabled="routine.busy(task)"
-          @change="routine.schedule(task, { interval_minutes: $event })"
-        />
+        <RoutineInterval v-if="!task.routine_daily" :routine="task" label="How often it runs" :disabled="routine.busy(task)" @change="routine.schedule(task, $event)" />
         <AppSwitch :on="!!task.routine_enabled" :label="`Runs “${name}” on schedule`" hide-label :busy="routine.busy(task)" @change="routine.schedule(task, { enabled: $event })" />
       </span>
       <button type="button" class="btn quiet" title="Make a task of it now" :disabled="routine.busy(task)" @click="routine.runNow(task)">Run now</button>

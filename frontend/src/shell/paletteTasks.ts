@@ -7,7 +7,7 @@ import { orderTags } from '../board/tagBadge';
 import { ago, instant } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
-import { interval, intervalOf, nextRun } from '../routines/schedule';
+import { nextRun, timesText } from '../routines/schedule';
 import { useTaskStore } from '../stores/tasks';
 import { STEPS, TASK_ACTIONS, actionsFor, useTaskActions } from '../task/actions';
 import { taskName } from '../task/dependencies';
@@ -43,7 +43,7 @@ export function usePaletteTasks(foundByServer: Ref<FoundTask[]>, now: number) {
 
   function context(task: Task): string {
     if (task.archived) return `Archived · ${ago(changed(task), now)}`;
-    if (isRoutine(task)) return `${interval(intervalOf(task))} · ${nextRun(task, now)}`;
+    if (isRoutine(task)) return `${timesText(task)} · ${nextRun(task, now)}`;
     return `${TASK_STATUS[task.status].label} · ${ago(changed(task), now)}`;
   }
 

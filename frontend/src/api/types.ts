@@ -1,11 +1,11 @@
 // The types of what the server sends. Those that the server's Go types are
 // written out to come from types.gen.ts, here under the names the console uses.
 export type {
-  Account, AgentDefinition as Agent, ArtifactInfo, ArtifactList, ChatAcknowledgement, ChatCommand, ChatMessage, ChatMode, ChatOutcome, ChatPromptUndoResult,
-  ChatSession, ChatSessionList, ChatUndoResult, Computer, CoordinationOptIn, CoordinationState, CoordinationStatus, DefinitionProblem,
-  DeviceSignInProgress as DevicePollResponse, DeviceSignIn as DeviceStartResponse, DocEntry, EnvConfig, ExecutionEnvironment, FailureCategory,
+  Account, AgentDefinition as Agent, ArtifactInfo, ArtifactList, Calendar, CalendarEvent, ChatAcknowledgement, ChatCommand, ChatMessage, ChatMode, ChatOutcome, ChatPromptUndoResult,
+  ChatSession, ChatSessionList, ChatUndoResult, Computer, CoordinationOptIn, CoordinationState, CoordinationStatus, Daily, DefinitionProblem,
+  DeviceSignInProgress as DevicePollResponse, DeviceSignIn as DeviceStartResponse, DocEntry, EnvConfig, EventPerson, EventPlan, ExecutionEnvironment, FailureCategory,
   FileEntry, FileSaved, FlowDefinition as Flow, FlowStep, FoldersChanged, GitHubApp, GitHubConnection, Graph, GraphEdge, GraphNode, HarnessID,
-  Invitation, Message, MessageTopic, OrganizationChoice, OrganizationMember, OrganizationPlace, OrganizationSwitch, Profile, Question, RetryRecord, ReviewOutcome, Role, Sender,
+  Invitation, Message, MessageTopic, Notice, OrganizationChoice, OrganizationMember, OrganizationPlace, OrganizationSwitch, OwnEvent, PlannedEvent, Profile, Question, RetryRecord, ReviewOutcome, Role, Sender,
   SandboxActivity, SandboxTestResponse, ServerSettings as ServerConfig, SignInAddress, SignInFailure, SignInIdentity, SignInPage, SignInService,
   SpanResult, SpecComment, SpecCommentList, SpecCommentThread,
   SpecDispatchResult, SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecRefusal, SpecStaleCandidate, SpecStaleCandidates,
@@ -13,7 +13,7 @@ export type {
   TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskPromptEntry, TaskRecord, TasksArchived, TaskStatus, TasksUnarchived, TaskUsage,
   TurnUsageRecord, WaitingChatMessage, WaitingComputer,
 } from './types.gen';
-import type { EnvConfig, HarnessID, ReviewTranscript as Transcript, TaskTrace as Trace, WorkspaceRecord, WorkspaceState as OpenWorkspace } from './types.gen';
+import type { EnvConfig, HarnessID, ReviewTranscript as Transcript, Schedule as ScheduleAnswer, TaskTrace as Trace, WorkspaceRecord, WorkspaceState as OpenWorkspace } from './types.gen';
 
 // Full is a type whose lists, at any depth, are never null: the server writes an
 // empty one.
@@ -24,6 +24,7 @@ export type Workspace = Full<WorkspaceRecord>;
 export type WorkspaceState = Omit<OpenWorkspace, 'workspace'> & { workspace: Workspace };
 export type TaskTrace = Full<Trace>;
 export type ReviewTranscript = Full<Transcript>;
+export type Schedule = Full<ScheduleAnswer>;
 
 // A field that is left out stays as it is; an empty harness is no choice.
 export type EnvUpdatePayload = Partial<Omit<EnvConfig, 'default_sandbox'>> & { default_sandbox?: HarnessID | '' };

@@ -1,8 +1,8 @@
 // The schedule of a routine: how it reads, and what can be done with it. The
 // card on the board and the Routines page share it.
 import { api } from '../api/client';
-import type { Task } from '../api/types';
-import { ago, every, instant, until } from '../lib/format';
+import type { Daily, Task } from '../api/types';
+import { ago, daily, every, instant, until } from '../lib/format';
 import { useAction } from '../ui/action';
 import { inWorkspace } from '../stores/openWorkspace';
 
@@ -16,6 +16,13 @@ export const INTERVALS = [1, 5, 15, 30, 60, 180, 360, 720, 1440].map((value) => 
 export function intervalOf(routine: Pick<Task, 'routine_interval_seconds'>): number {
   return Math.max(1, Math.round((routine.routine_interval_seconds ?? 0) / 60));
 }
+
+/** What the server is told about when a routine runs. */
+export type RoutineTimes = { daily: Daily } | { interval_minutes: number | null };
+
+/** "Every hour" or "Weekdays at 09:00". */
+export const timesText = (routine: Pick<Task, 'routine_interval_seconds' | 'routine_daily'>) =>
+  (routine.routine_daily ? daily(routine.routine_daily) : interval(intervalOf(routine)));
 
 export function nextRun(routine: Pick<Task, 'routine_enabled' | 'routine_next_run'>, now: number): string {
   if (!routine.routine_enabled) return 'Paused';
@@ -31,7 +38,7 @@ export function lastRun(routine: Pick<Task, 'routine_last_fired_at'>, now: numbe
 
 export function useRoutineActions(changed?: () => unknown) {
   const key = (routine: Pick<Task, 'id'>) => routine.id;
-  const setting = useAction(async (routine: Pick<Task, 'id'>, change: { interval_minutes?: number; enabled?: boolean }) => {
+  const setting = useAction(async (routine: Pick<Task, 'id'>, change: RoutineTimes | { enabled: boolean }) => {
     await api('PATCH', inWorkspace(`/routines/${routine.id}/schedule`), change);
     await changed?.();
   }, { failed: 'The routine was not changed.', key });

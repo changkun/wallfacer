@@ -11,6 +11,7 @@ import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import { useDialogStore } from '../ui/dialog';
 import { hint } from '../ui/shortcuts';
+import type { RoutineTimes } from './schedule';
 import { emptyRoutine, newRoutine, routineChanges, routineFormOf } from './routineForm';
 import { inWorkspace } from '../stores/openWorkspace';
 
@@ -40,16 +41,16 @@ const making = useAction(() => {
 const rewriting = useAction((text: object) => api('PATCH', inWorkspace(`/routines/${props.routine!.id}`), text), {
   failed: 'The routine was not changed.', inline: true,
 });
-const timing = useAction((interval: number) => api('PATCH', inWorkspace(`/routines/${props.routine!.id}/schedule`), { interval_minutes: interval }), {
-  failed: 'How often it runs was not changed.', inline: true,
+const timing = useAction((times: RoutineTimes) => api('PATCH', inWorkspace(`/routines/${props.routine!.id}/schedule`), times), {
+  failed: 'When it runs was not changed.', inline: true,
 });
 const busy = computed(() => making.busy() || rewriting.busy() || timing.busy());
 const error = computed(() => making.error.value || rewriting.error.value || timing.error.value);
 
 async function change(): Promise<boolean> {
-  const { text, interval } = routineChanges(before.value, form.value);
+  const { text, times } = routineChanges(before.value, form.value);
   if (text && !await rewriting.run(text)) return false;
-  return interval === null || timing.run(interval);
+  return times === null || timing.run(times);
 }
 async function save() {
   if (problem.value || busy.value) return;

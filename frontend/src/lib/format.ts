@@ -2,6 +2,8 @@
 // from here, so that one value reads the same everywhere. The console is in
 // English, so the words are English on every system; only the clock (12 or 24
 // hours) follows the system.
+import type { Daily } from '../api/types.gen';
+import { addDays, startOfDay, zoneHere } from './days';
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -93,6 +95,28 @@ export function time(at: Instant, seconds = false): string {
 export function dateTime(at: Instant, now: number = Date.now()): string {
   const day = date(at, now);
   return day && `${day}, ${time(at)}`;
+}
+
+/** "Mon" for 1, "Sun" for 0; or "Monday". */
+export function weekday(day: number, length: 'short' | 'long' = 'short'): string {
+  return new Intl.DateTimeFormat('en-US', { weekday: length }).format(new Date(2026, 1, 1 + day)); // A Sunday.
+}
+
+/** "Today", "Tomorrow", "Yesterday" or "Monday", for the heading over a day. */
+export function dayName(at: Instant, now: number): string {
+  const day = startOfDay(instant(at));
+  const near = [-1, 0, 1].findIndex((n) => day === startOfDay(addDays(now, n)));
+  return near >= 0 ? ['Yesterday', 'Today', 'Tomorrow'][near] : weekday(new Date(day).getDay(), 'long');
+}
+
+/** "Every day at 09:00", "Weekdays at 09:00", "Mon, Wed at 09:00". Names the time zone when it is not that of here. */
+export function daily({ at, days, zone }: Daily): string {
+  const chosen = [...new Set(days ?? [])].sort((a, b) => (a || 7) - (b || 7));
+  const known: Record<string, string> = { '': 'Every day', '1,2,3,4,5,6,0': 'Every day', '1,2,3,4,5': 'Weekdays', '6,0': 'Weekends' };
+  const which = known[chosen.join()] ?? chosen.map((d) => weekday(d)).join(', ');
+  const [hours, minutes] = at.split(':').map(Number);
+  const where = zone === zoneHere() ? '' : `, ${zone.split('/').at(-1)!.replaceAll('_', ' ')} time`;
+  return `${which} at ${time(new Date(2026, 0, 1, hours, minutes).getTime())}${where}`;
 }
 
 /** "every 5 minutes", "every hour", "every day", "every 1h 30m". */

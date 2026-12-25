@@ -31,9 +31,11 @@ describe('making', () => {
   });
 
   it('a routine keeps every setting that a routine can have', () => {
-    expect(creationOf(form({ ...full, begin: 'repeat', every: 30, split: true }))).toEqual({
+    expect(creationOf(form({ ...full, begin: 'repeat', daily: null, every: 30, split: true }))).toEqual({
       path: '/routines', body: { ...settings, interval_minutes: 30, spawn_flow: 'implement' },
     });
+    const daily = { at: '08:30', days: [1, 5], zone: 'Europe/Berlin' };
+    expect(creationOf(form({ begin: 'repeat', daily })).body).toEqual({ prompt: 'Greet', daily, spawn_flow: 'implement' });
   });
 });
 
@@ -66,7 +68,8 @@ describe('a form that cannot be sent', () => {
     expect(problemOf(form())).toBe('');
     expect(problemOf(form({ prompt: ' \n' }))).toMatch(/Write what/);
     expect(problemOf(form({ begin: 'at' }))).toMatch(/day and the time/);
-    expect(problemOf(form({ begin: 'repeat', every: null }))).toMatch(/how often/);
+    expect(problemOf(form({ begin: 'repeat', daily: null, every: null }))).toMatch(/how often/);
+    expect(problemOf(form({ begin: 'repeat', daily: { at: '', zone: 'UTC' } }))).toMatch(/the time/);
     expect(problemOf(form({ prompt: 'a\n\n'.repeat(51), split: true }))).toMatch(/At most 50/);
     expect(problemOf(form({ maxCost: -1 }))).toMatch(/below zero/);
     expect(problemOf(form({ maxTokens: 1.5 }))).toMatch(/whole number/);

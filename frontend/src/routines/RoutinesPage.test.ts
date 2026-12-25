@@ -2,10 +2,12 @@ import { beforeEach, expect, test } from 'vitest';
 import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { Task } from '../api/types';
+import { time } from '../lib/format';
 import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
 import RoutinesPage from './RoutinesPage.vue';
 
+const clock = (hour: number, minute = 0) => time(new Date(2026, 0, 1, hour, minute).getTime());
 const inMinutes = (n: number) => new Date(Date.now() + n * 60_000 + 500).toISOString();
 const aRoutine = (over: Partial<Task> = {}) => aTask({
   id: 'r1', kind: 'routine', title: 'Weekly cleanup', prompt: 'Remove what nobody uses.', routine_interval_seconds: 3600,
@@ -72,7 +74,7 @@ test('a new routine is written in the form of a task and has a name of its own',
   await fill(field('Name'), 'Three ideas');
   await press('Add the routine');
   expect(server.sent('POST /routines')).toEqual([
-    expect.objectContaining({ title: 'Three ideas', prompt: expect.stringContaining('three highest-impact'), interval_minutes: 60, spawn_flow: 'implement' }),
+    expect.objectContaining({ title: 'Three ideas', prompt: expect.stringContaining('three highest-impact'), daily: { at: '09:00', days: [], zone: 'UTC' }, spawn_flow: 'implement' }),
   ]);
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
@@ -96,6 +98,39 @@ test('an interval changed in the form goes to the schedule', async () => {
   await press('Save');
   expect(server.sent('PATCH /routines/r1')).toEqual([]);
   expect(server.sent('PATCH /routines/r1/schedule')).toEqual([{ interval_minutes: 1440 }]);
+});
+
+test('a routine that runs at a time of day says so, and is changed to other days and another time', async () => {
+  const { server } = await open([aRoutine({ routine_daily: { at: '09:00', days: [1, 2, 3, 4, 5], zone: 'UTC' } })]);
+  expect(row('Weekly cleanup').textContent).toContain(`Weekdays at ${clock(9)}`);
+  await press('Edit “Weekly cleanup”');
+  const dialog = document.querySelector('[role="dialog"]')!;
+  await fill(field('The time at which it runs'), '07:15');
+  await press('Friday', dialog);
+  expect(dialog.textContent).toContain(`Mon, Tue, Wed, Thu at ${clock(7, 15)}`);
+  await press('Save');
+  expect(server.sent('PATCH /routines/r1/schedule')).toEqual([{ daily: { at: '07:15', days: [1, 2, 3, 4], zone: 'UTC' } }]);
+});
+
+test('an interval takes the place of a time of day, which is there again when the choice is taken back', async () => {
+  const { server } = await open([aRoutine({ routine_daily: { at: '07:30', days: [], zone: 'UTC' } })]);
+  await press('Edit “Weekly cleanup”');
+  await press('At an interval');
+  await press('At a time');
+  expect(textIn(field('The time at which it runs'))).toBe('07:30');
+  await press('At an interval');
+  await press('Save');
+  expect(server.sent('PATCH /routines/r1/schedule')).toEqual([{ interval_minutes: 60 }]);
+});
+
+test('the last day cannot be taken away', async () => {
+  await open([aRoutine({ routine_daily: { at: '07:30', days: [1], zone: 'UTC' } })]);
+  await press('Edit “Weekly cleanup”');
+  await press('Monday');
+  expect(control('Monday').getAttribute('aria-pressed')).toBe('true');
+  await press('Tuesday');
+  await press('Monday');
+  expect(document.querySelector('[role="dialog"]')!.textContent).toContain(`Tue at ${clock(7, 30)}`);
 });
 
 test('a refused change stays in the dialog with its reason', async () => {

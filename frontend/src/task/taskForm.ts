@@ -1,7 +1,8 @@
 // What a person can set for a task, as the form holds it, and the requests that
 // come of it. The same form makes a task, several at once or a routine, and
 // changes a task that is still in the backlog.
-import type { Task } from '../api/types';
+import type { Daily, Task } from '../api/types';
+import { momentField, zoneHere } from '../lib/days';
 import { instant } from '../lib/format';
 
 /** By a press on Start, not before a moment, or again and again as a routine. */
@@ -18,8 +19,9 @@ export interface TaskForm {
   begin: Beginning;
   /** As the field for a date and a time has it: "2026-12-25T14:03", in local time. */
   at: string;
-  /** Minutes. */
+  /** Minutes between two runs of a routine. A time of day counts in its place. */
   every: number | null;
+  daily: Daily | null;
   harness: string;
   model: string;
   /** Minutes; null for the default. */
@@ -31,21 +33,19 @@ export interface TaskForm {
 
 export const MOST_AT_ONCE = 50;
 
+/** What a routine does until somebody chooses another time: a run each hour costs a lot. */
+const everyMorning = (): Daily => ({ at: '09:00', days: [], zone: zoneHere() });
+
 export function emptyForm(): TaskForm {
   return {
-    prompt: '', split: false, criteria: '', fleet: 'implement', tags: [], dependsOn: [], begin: 'manual', at: '', every: 60,
+    prompt: '', split: false, criteria: '', fleet: 'implement', tags: [], dependsOn: [], begin: 'manual', at: '', every: 60, daily: everyMorning(),
     harness: '', model: '', timeout: null, maxCost: '', maxTokens: '',
   };
 }
 
-function localTime(at: string | undefined): string {
-  const ms = instant(at);
-  if (Number.isNaN(ms)) return '';
-  return new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-}
-
 export function formOf(task: Task): TaskForm {
-  const at = localTime(task.scheduled_at);
+  const start = instant(task.scheduled_at);
+  const at = Number.isNaN(start) ? '' : momentField(start);
   return {
     ...emptyForm(),
     prompt: task.prompt, criteria: task.criteria ?? '', tags: [...task.tags ?? []], dependsOn: [...task.depends_on ?? []],
@@ -63,7 +63,8 @@ export function paragraphs(text: string): string[] {
 export function problemOf(form: TaskForm): string {
   if (!form.prompt.trim()) return 'Write what the agent should do.';
   if (form.begin === 'at' && Number.isNaN(Date.parse(form.at))) return 'Choose the day and the time it may start.';
-  if (form.begin === 'repeat' && !form.every) return 'Choose how often it should run.';
+  if (form.begin === 'repeat' && !form.daily && !form.every) return 'Choose how often it should run.';
+  if (form.begin === 'repeat' && form.daily && !form.daily.at) return 'Choose the time at which it should run.';
   if (form.split && form.begin !== 'repeat' && paragraphs(form.prompt).length > MOST_AT_ONCE) {
     return `At most ${MOST_AT_ONCE} tasks can be added at once.`;
   }
@@ -90,12 +91,15 @@ function values(form: TaskForm) {
 
 const says = (value: unknown) => !(value === null || value === '' || value === 0 || (Array.isArray(value) && !value.length));
 
+/** When a routine runs, in the words of the API. */
+export const timesOf = ({ daily, every }: Pick<TaskForm, 'daily' | 'every'>) => (daily ? { daily } : { interval_minutes: every });
+
 /** The request that makes what the form describes. What was left empty is not in it. */
 export function creationOf(form: TaskForm): { path: string; body: Record<string, unknown> } {
   const { depends_on, scheduled_at, ...common } = values(form);
   const given = (all: object) => Object.fromEntries(Object.entries(all).filter(([, value]) => says(value)));
   if (form.begin === 'repeat') {
-    return { path: '/routines', body: { ...given(common), interval_minutes: form.every, spawn_flow: form.fleet } };
+    return { path: '/routines', body: { ...given(common), ...timesOf(form), spawn_flow: form.fleet } };
   }
   const task = { ...given({ ...common, depends_on, scheduled_at }), flow: form.fleet };
   if (!form.split) return { path: '/tasks', body: task };

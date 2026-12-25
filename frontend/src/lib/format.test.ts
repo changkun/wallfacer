@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ago, bytes, cost, count, date, dateTime, duration, elapsed, every, minutes, percent, plural, time, tokens, until } from './format';
+import { ago, bytes, cost, count, daily, date, dateTime, dayName, duration, elapsed, every, minutes, percent, plural, time, tokens, until } from './format';
+import { zoneHere } from './days';
 
 const S = 1000, M = 60 * S, H = 60 * M, D = 24 * H;
 const now = new Date(2026, 11, 25, 14, 3, 27).getTime();
+const clock = (hour: number, minute = 0) => new Date(2026, 0, 1, hour, minute).getTime();
 const before = (ms: number) => new Date(now - ms).toISOString();
 
 describe('format', () => {
@@ -59,5 +61,17 @@ describe('format', () => {
     expect([0, 950, 1234, 999_960, 3_400_000].map(tokens)).toEqual(['0', '950', '1.2k', '1M', '3.4M']);
     expect([950, 1536, 5 * 1024 * 1024].map(bytes)).toEqual(['950 B', '1.5 KB', '5 MB']);
     expect([count(1234), plural(1, 'task'), plural(2, 'task'), plural(0, 'reply', 'replies')]).toEqual(['1,234', '1 task', '2 tasks', '0 replies']);
+  });
+
+  it.each([
+    [undefined, 'Every day'], [[0, 1, 2, 3, 4, 5, 6], 'Every day'], [[5, 4, 3, 2, 1], 'Weekdays'], [[0, 6], 'Weekends'], [[0, 3, 1], 'Mon, Wed, Sun'],
+  ])('the days %j are "%s"', (days, want) => expect(daily({ at: '09:00', days, zone: zoneHere() })).toBe(`${want} at ${time(clock(9))}`));
+
+  it('names the time zone of a daily time that is not that of here', () => {
+    expect(daily({ at: '18:05', zone: 'America/New_York' })).toBe(`Every day at ${time(clock(18, 5))}, New York time`);
+  });
+
+  it('names the days around this one, and the others by their weekday', () => {
+    expect([-2, -1, 0, 1, 2].map((n) => dayName(now + n * D, now))).toEqual(['Wednesday', 'Yesterday', 'Today', 'Tomorrow', 'Sunday']);
   });
 });
