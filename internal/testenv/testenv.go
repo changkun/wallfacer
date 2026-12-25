@@ -78,6 +78,17 @@ func AgentCLIsOnPath() []string {
 // instead of starting from empty ones under the isolated home.
 var goEnvVars = []string{"GOCACHE", "GOMODCACHE", "GOPATH", "GOENV"}
 
+// repositoryVars tell git which repository to work on, whatever folder it is
+// started in. Git sets them for its hooks and for the commands of a rebase, so
+// tests started from one would commit into the developer's own repository. The
+// names are those of `git rev-parse --local-env-vars`; the count of the
+// settings is among them and is set by isolate.
+var repositoryVars = []string{
+	"GIT_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_PREFIX",
+	"GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE",
+	"GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE", "GIT_CONFIG", "GIT_CONFIG_PARAMETERS",
+}
+
 // goEnvTimeout bounds the `go env` call so a stalled go command delays the
 // test binary's start by at most this long instead of hanging it.
 const goEnvTimeout = 30 * time.Second
@@ -96,7 +107,8 @@ const isolatedHomeVar = "WALLFACER_TESTENV_HOME"
 // XDG_DATA_HOME, XDG_CACHE_HOME, AppData and LocalAppData pointed into a fresh
 // temporary directory and with every PATH directory that holds one of
 // AgentCLIs removed, removes the temporary directory, and returns the exit
-// code to pass to os.Exit. It runs no test when the isolation cannot be
+// code to pass to os.Exit. Git works in the folder a test starts it in, also
+// when a hook of git started the tests. It runs no test when the isolation cannot be
 // established. Call it from TestMain:
 //
 //	func TestMain(m *testing.M) { os.Exit(testenv.RunIsolated(m)) }
@@ -233,6 +245,11 @@ func inheritsIsolation() bool {
 // isolatedHomeVar for the processes this one starts, then confirms that the
 // standard library resolves the home, config and cache directories inside it.
 func isolate(root string) error {
+	for _, name := range repositoryVars {
+		if err := os.Unsetenv(name); err != nil {
+			return fmt.Errorf("unset %s: %w", name, err)
+		}
+	}
 	vars := [][2]string{
 		{isolatedHomeVar, root},
 		{"HOME", root},

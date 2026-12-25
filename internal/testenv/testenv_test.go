@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"errors"
 	"flag"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -228,5 +229,48 @@ func TestForgetOpenedFiles(t *testing.T) {
 	forgetOpenedFiles()
 	if now := record.Value.String(); now != "" {
 		t.Errorf("the files are still recorded, in %s", now)
+	}
+}
+
+// TestRunIsolatedForgetsTheRepositoryOfAHook starts the tests as a hook of git
+// does, which names its repository in the environment, and makes a commit in
+// another folder. The repository of the hook stays as it is.
+func TestRunIsolatedForgetsTheRepositoryOfAHook(t *testing.T) {
+	restoreEnvAfter(t)
+	presetGoEnv(t)
+	run := func(dir string, args ...string) string {
+		t.Helper()
+		out, err := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	theirs, ours := t.TempDir(), t.TempDir()
+	run(theirs, "init", "-q")
+	run(theirs, "commit", "-q", "--allow-empty", "-m", "theirs")
+	head, gitDir := run(theirs, "rev-parse", "HEAD"), filepath.Join(theirs, ".git")
+
+	names, err := exec.Command("git", "rev-parse", "--local-env-vars").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_DIR", gitDir)
+	t.Setenv("GIT_INDEX_FILE", filepath.Join(gitDir, "index"))
+	code := runIsolated(func() int {
+		for _, name := range strings.Fields(string(names)) {
+			if _, set := os.LookupEnv(name); set && name != "GIT_CONFIG_COUNT" {
+				t.Errorf("%s is set in the tests", name)
+			}
+		}
+		run(ours, "init", "-q")
+		run(ours, "commit", "-q", "--allow-empty", "-m", "ours")
+		return 0
+	}, io.Discard)
+	if code != 0 {
+		t.Fatalf("the isolated run ended with %d", code)
+	}
+	if now, err := os.ReadFile(filepath.Join(gitDir, "logs", "HEAD")); err != nil || !strings.HasSuffix(strings.TrimSpace(string(now)), "theirs") || !strings.Contains(string(now), head) {
+		t.Errorf("the repository of the hook has the history %q, %v, want its one commit", now, err)
 	}
 }
