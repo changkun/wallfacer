@@ -87,7 +87,8 @@ type (
 	// toAgent is a problem that the agent of the task can solve in a turn.
 	toAgent struct {
 		store.Message
-		note string // for the person
+		note   string // for the person
+		detail string // what git or the command said, for the person
 		// looked is set when a person has to see the result before it lands.
 		looked bool
 	}
@@ -167,7 +168,7 @@ func (l *landing) settle(task *store.Task, err error) (after func()) {
 			problem = store.ProblemCheck
 		}
 		person = &toPerson{store.LandingStop{
-			Problem: problem, Text: fmt.Sprintf("%s The agent has tried %d times.", agent.note, task.Landing.Returned), Detail: agent.Text,
+			Problem: problem, Text: fmt.Sprintf("%s The agent has tried %d times.", agent.note, task.Landing.Returned), Detail: agent.detail,
 		}}
 		l.stop(person.LandingStop)
 	case isPerson:
@@ -564,7 +565,8 @@ func (r *Runner) conflictMessage(ctx context.Context, p *part, with incoming, fi
 		Text: r.promptsMgr.ConflictResolution(prompts.ConflictData{
 			ContainerPath: p.worktree, DefaultBranch: with.branch, Commit: with.commit, Merge: with.merges, Files: files, CameIn: came,
 		}),
-		note: fmt.Sprintf("The work conflicts with %s of %s in %s.", with.branch, p.name(), few(files)),
+		note:   fmt.Sprintf("The work conflicts with %s of %s in %s.", with.branch, p.name(), few(files)),
+		detail: strings.Join(files, "\n"),
 	}
 }
 
@@ -629,11 +631,13 @@ func (l *landing) runCheck(ctx context.Context, p *part, line string) error {
 	if !p.plain {
 		onto = p.target + " of " + p.name()
 	}
+	said := lastPart(output, constants.LandingOutputLimit)
 	return &toAgent{
 		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutCheck,
 		Text: fmt.Sprintf("Your work was accepted and put onto %s, and `%s` fails on the result (%v). Find out why, and change your work so that it passes. "+
-			"You can run the command yourself. It ended with:\n\n```\n%s\n```", onto, line, err, lastPart(output, constants.LandingOutputLimit)),
-		note: fmt.Sprintf("`%s` fails with the work on %s.", line, onto),
+			"You can run the command yourself. It ended with:\n\n```\n%s\n```", onto, line, err, said),
+		note:   fmt.Sprintf("`%s` fails with the work on %s.", line, onto),
+		detail: said,
 	}
 }
 
@@ -746,7 +750,7 @@ func (l *landing) moveHere(ctx context.Context, p *part) error {
 		if p.recorded != p.tip {
 			l.note(fmt.Sprintf("The pull request #%d of %s was merged as commit %s.", p.pull.Number, p.name(), short(p.tip)))
 		}
-		return errors.Join(l.followMerge(ctx, p), l.store.LandedIn(l.taskRecord.ctx, l.id, p.folder, got))
+		return errors.Join(l.followMerge(ctx, p), l.landedIn(p.folder, got))
 	case l.way(p) == workspace.LandHere:
 		if err := l.inTheWay(p, gitbranch.Forward(ctx, p.folder, p.target, p.tip)); err != nil {
 			return err
@@ -755,7 +759,7 @@ func (l *landing) moveHere(ctx context.Context, p *part) error {
 	default:
 		l.follow(ctx, p)
 	}
-	return l.store.LandedIn(l.taskRecord.ctx, l.id, p.folder, got)
+	return l.landedIn(p.folder, got)
 }
 
 // followMerge is follow for a pull request, which somebody can have merged into

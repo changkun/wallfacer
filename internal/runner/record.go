@@ -70,6 +70,11 @@ func (t taskRecord) span(phase, label string) (end func()) {
 	return func() { t.event(store.EventTypeSpanEnd, data) }
 }
 
+// landedIn stores what a folder has got of the work.
+func (t taskRecord) landedIn(folder string, got store.LandedCommits) error {
+	return t.store.LandedIn(t.ctx, t.id, folder, got)
+}
+
 // endTurn stores that the agent has ended, and returns what the task does next.
 func (t taskRecord) endTurn() (store.TaskStatus, error) { return t.store.EndTurn(t.ctx, t.id) }
 

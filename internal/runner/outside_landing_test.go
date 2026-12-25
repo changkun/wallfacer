@@ -238,7 +238,12 @@ func TestLine_AConflictThatStaysGoesToThePerson(t *testing.T) {
 	task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 	commit(t, wt, "README.md", "task side\n")
 	commit(t, repo, "README.md", "main side\n")
-	wantStop(t, b.land(task), store.ProblemConflict, "README.md")
+	got := b.land(task)
+	wantStop(t, got, store.ProblemConflict, "conflicts with main of")
+	// The person sees which files, and not what the agent was told to do.
+	if got.Landing.Stop.Detail != "README.md" {
+		t.Errorf("the person is told %q, want the file", got.Landing.Stop.Detail)
+	}
 	if n := len(b.taskLaunches()); n != 3 {
 		t.Errorf("the agent had %d turns, want 3", n)
 	}
@@ -494,6 +499,20 @@ func TestLine_TheCheck(t *testing.T) {
 	}
 	if told := strings.Join(b.taskLaunches()[0].Args, " "); !strings.Contains(told, "fixed.txt is missing") {
 		t.Errorf("the agent was told %q, want what the command said", told)
+	}
+}
+
+// TestLine_ACheckThatNeverPasses has an agent that does not find out why. The
+// person sees what the command said, and not what the agent was told to do.
+func TestLine_ACheckThatNeverPasses(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := ships(t, workspace.Shipping{Land: workspace.LandHere, Check: "echo 'fixed.txt is missing'; exit 1"},
+		taskRules(says("no idea"), says("no idea"), says("no idea")), repo)
+	got := b.land(b.addWork("work.txt", "edit"))
+	wantStop(t, got, store.ProblemCheck, "The agent has tried 3 times.")
+	if said := strings.TrimSpace(got.Landing.Stop.Detail); said != "fixed.txt is missing" {
+		t.Errorf("the person is told %q, want what the command said", said)
 	}
 }
 
