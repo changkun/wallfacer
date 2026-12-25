@@ -26,6 +26,10 @@ committed: the commit log already holds that.
   change or delete the task. The same holds for routines and for chats about a
   task.
 
+- When a sign-in to an agent's account ends without a token, the log names only
+  the fields of the provider's answer. It had the whole answer, which can hold
+  other tokens.
+
 - Built with Go 1.27.5, golang.org/x/net v0.64.0 and OpenTelemetry 1.47.0,
   past every known vulnerability in the standard library and the Go modules
   that this code can reach. Among them are a flaw in certificate verification
