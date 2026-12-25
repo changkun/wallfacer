@@ -128,6 +128,8 @@ func TestFilesInANewRepository(t *testing.T) {
 		t.Errorf("outside a repository: changed = %q, err = %v", changed, err)
 	}
 	git(t, dir, "init", "-q")
+	git(t, dir, "config", "user.name", "Test")
+	git(t, dir, "config", "user.email", "test@example.com")
 	write(t, dir, "a.md", "x\n")
 	write(t, dir, "b.md", "x\n")
 	if _, err := Files(t.Context(), dir, "first", []string{"a.md"}); err != nil {
