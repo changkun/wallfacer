@@ -15,7 +15,8 @@ others, and only the area under the pointer scrolls. Wallfacer has a new website
 <https://changkun.de/tools/wallfacer/>.
 
 If you run `wallfacer web` or a server in cloud mode, read "Servers" below before
-you update.
+you update. If you open pull requests from Wallfacer, connect GitHub once more; see
+"GitHub".
 
 ### Workspaces
 
@@ -73,6 +74,30 @@ you update.
 
 - What is found in the docs is shown in whole words and without the marks of
   Markdown.
+
+### GitHub
+
+- Wallfacer connects to GitHub by itself. **Settings › GitHub** shows a code, and you
+  enter it on GitHub. You need no account at latere.ai for it. The connection that was
+  borrowed from there is no longer used, and its tokens are deleted from your computer.
+
+- The connection goes through a GitHub App, so it reaches only the repositories that
+  you choose. Wallfacer has no public app yet: until it does, register one of your
+  own. The page has a link that fills in the form on GitHub.
+
+- GitHub Enterprise Server works too. Its address is set on the same page.
+
+- **Disconnect** ends the connection on your computer and leads to the page on which
+  GitHub forgets the app.
+
+- A server in cloud mode has no connection to GitHub, because the connection belongs to
+  one person.
+
+- API: `GET /api/github` has the state of the connection, `POST /api/github/connect`
+  gives a code, `DELETE /api/github` ends the connection and `PUT /api/github/app` sets
+  the app. They replace the routes under `/api/github/auth`, and `github` in
+  `GET /api/config` is gone. A pull request of a task has no `body` any more, and a
+  comment is answered with its address alone.
 
 ### Changed
 

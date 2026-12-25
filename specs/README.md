@@ -390,12 +390,12 @@ Why no wallfacer-owned sandbox or control plane? The platform composes sandbox l
 
 ## Git Workflow
 
-Git workflow on tasks. It is local git: every surface (tasks, planning rounds, spec transitions, explorer edits) commits with trailers and undoes via `git revert`, and pushing a branch uses the user's own git credentials. GitHub is in the code with a token borrowed from the latere.ai account and a pull request per task that needs a push by hand. [github.md](intent/github.md) is the design for what follows; the specs of what exists are archived.
+Git workflow on tasks. It is local git: every surface (tasks, planning rounds, spec transitions, explorer edits) commits with trailers and undoes via `git revert`, and pushing a branch uses the user's own git credentials. GitHub is in the code with a connection of its own and a pull request per task that needs a push by hand. [github.md](intent/github.md) is the design for what follows; the specs of what exists are archived.
 
 | Spec | Status | Delivers |
 |------|--------|----------|
-| [github-integration.md](.archive/intent/github-integration.md) | **Archived** | Umbrella for GitHub on a task: a token from the signed-in account and a pull request for each task. It describes what the code does today; [github.md](intent/github.md) follows it. |
-| ↳ [oauth-token-store.md](.archive/intent/github-integration/oauth-token-store.md) | **Archived** | The GitHub token, fetched through the sign-in service and shown under Settings. Built and in the code, until [github.md](intent/github.md) gives wallfacer a connection of its own. |
+| [github-integration.md](.archive/intent/github-integration.md) | **Archived** | Umbrella for GitHub on a task: a token from the signed-in account and a pull request for each task. The pull request of a task is in the code; the connection was replaced by the one of [github.md](intent/github.md). |
+| ↳ [oauth-token-store.md](.archive/intent/github-integration/oauth-token-store.md) | **Archived** | The GitHub token, fetched through the sign-in service and shown under Settings. Was built, and replaced by the connection of [github.md](intent/github.md). |
 | ↳ [repo-selection.md](.archive/intent/github-integration/repo-selection.md) | **Archived** | A list of repositories to choose from. Removed: the repository of a pull request follows from the task's git remote. |
 | ↳ [read-surface.md](.archive/intent/github-integration/read-surface.md) | **Archived** | Lists of pull requests and issues. They were built and removed; the pull requests of the tasks on the board are looked up. |
 | ↳ [pull-request.md](.archive/intent/github-integration/pull-request.md) | **Archived** | Creating a task's pull request, its state, and comments on it. Built and in the code. Pushing the branch was never built; [github.md](intent/github.md) has it. |
@@ -403,7 +403,7 @@ Git workflow on tasks. It is local git: every surface (tasks, planning rounds, s
 | [task-revert.md](intent/task-revert.md) | Drafted | Takes back everything a finished task has merged, in one action, with an agent for conflicts. Unbuilt. |
 | [landing-queue.md](intent/landing-queue.md) | Drafted | Accepted tasks wait in one visible line and are merged in order, on this computer or on the remote. A conflict goes back to the task and holds up nobody. Unbuilt; three questions are open. |
 | [shipping.md](intent/shipping.md) | Drafted | A workspace makes two choices for all its repositories: how work lands (this computer, push, pull request, merge queue) and how it is released (not at all, each landing, a tag). A repository can differ. One page shows whether `main` is healthy, what is on its way there and what is not released yet. Works with any git remote. Unbuilt; three questions are open. |
-| ↳ [github.md](intent/github.md) | Drafted | The connection to a person's GitHub account, kept on their computer, and what it adds to shipping: pull requests, the merge queue, checks with their logs, reviews and deployments. Failed checks and reviews go back to the agent. Unbuilt; four questions are open. |
+| ↳ [github.md](intent/github.md) | Validated | The connection to a person's GitHub account, kept on their computer, and what it adds to shipping: pull requests, the merge queue, checks with their logs, reviews and deployments. Failed checks and reviews go back to the agent. The connection is built; the rest is not. |
 | [intent-commits.md](.archive/intent/intent-commits.md) | Complete | Tasks, chats about specs, and saved files each make a git commit that says where it came from and can be reverted. |
 
 Shipping needs the landing queue and is the frame for GitHub. Task revert is unbuilt and uses the landing queue for its commits once that exists.

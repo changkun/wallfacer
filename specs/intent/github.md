@@ -1,6 +1,6 @@
 ---
 title: "GitHub: Connection, Pull Requests, Checks and Reviews"
-status: drafted
+status: validated
 depends_on:
   - specs/intent/shipping.md
   - specs/intent/landing-queue.md
@@ -51,10 +51,10 @@ wait for a connector of the platform.
   up. The task then waits for something that has happened.
 - **A protected `main` is a dead end.** The [landing queue](landing-queue.md) pushes to
   the target, and such a repository refuses that.
-- **The connection is borrowed.** It exists only for somebody who is signed in to
-  latere.ai and connected GitHub there. It cannot be ended in the console, does not
-  work with GitHub Enterprise Server, and has the permissions of an app that others use
-  too.
+- **The connection was borrowed**, until step 1 below was built. It existed only for
+  somebody who was signed in to latere.ai and had connected GitHub there. It could not be
+  ended in the console, did not work with GitHub Enterprise Server, and had the
+  permissions of an app that others use too.
 
 ## Connecting is not signing in
 
@@ -297,7 +297,8 @@ little:
 Each is useful without the next.
 
 1. **The connection**: the code, the keyring, renewing, disconnecting, an own app. What
-   exists today (opening a pull request, its state, a comment) uses it.
+   exists today (opening a pull request, its state, a comment) uses it. *Built; the
+   public app is not registered yet.*
 2. **The query**: checks of `main` with their logs, for everybody, also without pull
    requests.
 3. **A pull request as a way to land**: push, open, wait, merged, closed.

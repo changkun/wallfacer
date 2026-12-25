@@ -60,11 +60,7 @@ The task works on a copy of the folder, with a git repository only for keeping t
 
 ## GitHub
 
-With a connection to GitHub, a task can open a pull request, show its state and comment on it. The connection belongs to your latere.ai account and is set up there once:
-
-1. Sign in to latere.ai, from the menu at the bottom of the navigation or under Settings › GitHub.
-2. Follow **Connect at latere.ai** on the same page, and choose the repositories.
-3. Come back and press **Check again**.
+With a connection to GitHub, a task can open a pull request, show its state and comment on it. Connect your account once, under Settings › GitHub, and choose the repositories there. [Configuration](configuration.md#github-tab) has the steps.
 
 The open task then shows its **pull request** and can open one, with the title of the task and its commit message as text. Wallfacer does not push the branch of a task. Do that first, from the folder of the project:
 

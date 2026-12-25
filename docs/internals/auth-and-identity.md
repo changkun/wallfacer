@@ -61,7 +61,14 @@ A few routes refuse an anonymous caller although the server is local. Reading an
 
 ## GitHub
 
-Wallfacer has no GitHub sign-in of its own. A person connects GitHub to their latere.ai account, and the server asks there for a token with the sign-in of this computer (`github.HTTPBroker`), or in cloud mode with the session of the request. A token it got is kept per person in `~/.wallfacer/github`. Without a sign-in, or without that connection, the features that need GitHub say what is missing.
+The connection to GitHub is apart from every sign-in. It belongs to the person at the computer, and `github.Connection` holds it.
+
+- **Connecting** uses GitHub's device flow. `Connect` gets a code, the person enters it on GitHub, and `Status` finds out that they did, as often as GitHub allows it to be asked. The flow needs the client ID of a GitHub App and no secret. The app comes from the settings each time it is needed (`connectGitHub` in `internal/cli/signin.go`), so a change needs no restart. A connection counts only for the app and the server that it was made with.
+- **The tokens** are valid for some hours. A request that finds them ended renews them. Each renewal ends the pair before it, so it happens once at a time, and the new pair is kept before it is used. When a second server on the same computer has renewed them, the pair that it kept is read instead.
+- **Where they are kept** is up to `envconfig.Secret`: in the keyring or in `~/.wallfacer/github.secret`, wherever the person keeps the keys of the model providers. They are not in the settings file, because its values reach the environment of every agent.
+- **Which repository** a folder belongs to follows from its remote. `Connection.Repo` accepts only remotes on the GitHub of the connection.
+
+A failed request has one meaning (`internal/github/errors.go`), and `failGitHub` in `internal/handler/github.go` gives each its sentence. `internal/github/githubtest` is a GitHub for tests.
 
 ## Coordination
 
@@ -89,7 +96,7 @@ The coordinator is what `wallfacer web` runs (`internal/cli/web.go`). Beside `/a
 - The sign-in with a code and the folder chooser of the operating system are off.
 - Writing to the agent of a task needs a signed-in person.
 
-The token file described above belongs to one person, so a server in cloud mode neither reads nor writes it. It asks for a GitHub token with the session that came with the request, and gets none for a caller who has only the server key or a token. It has no connection to the coordinator, because that connection carries the comments of one person; the console shows no comments on specs.
+The token file described above belongs to one person, so a server in cloud mode neither reads nor writes it. It has no connection to GitHub and none to the coordinator, because each of them belongs to one person; the console shows no comments on specs.
 
 The sign-in is built for latere.ai through `latere.ai/x/pkg/authkit`. Another OpenID Connect provider does not work, because the cookie format, the list of organizations and the sign-out are specific to it.
 

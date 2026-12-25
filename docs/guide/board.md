@@ -155,7 +155,7 @@ A **review** is a debate: one agent defends the change, others attack it over se
 
 ### Pull request
 
-When GitHub is connected and the task has a branch, you can open a pull request from here, see its state, and comment on it. The connection belongs to your latere.ai account; see [Configuration](configuration.md).
+When GitHub is connected and the task has a branch, you can open a pull request from here, see its state, and comment on it. [Configuration](configuration.md#github-tab) says how to connect it.
 
 ## Finding a task
 

@@ -84,13 +84,23 @@ recreating its credential bundle; the reference alone is insufficient.
 
 ### GitHub tab
 
-Shows whether GitHub is connected. Wallfacer does not run its own GitHub OAuth flow; the connection is borrowed from the signed-in latere.ai account:
+Connects your GitHub account. No other sign-in is needed for it.
 
-- Signed out: a **Sign in via latere.ai** button.
-- Signed in, not connected: a **Connect at latere.ai** link that opens the account page. **Check again** looks for the connection made there.
-- Connected: the name of the GitHub account and a **Manage at latere.ai** link.
+1. Press **Connect**. The page shows a code.
+2. Press **Open GitHub**, enter the code there and allow the app. It can be another device.
+3. The page shows the name of your account. **Choose repositories** opens the page on GitHub where you give the app the repositories that it may reach.
 
-Once connected, tasks can open pull requests and post PR comments from the task detail panel. See [Board](board.md).
+**Disconnect** deletes the connection from this computer. The app stays allowed on GitHub until you remove it on the page that is offered then.
+
+What Wallfacer does on GitHub carries your name, and it reaches only what both you and the app may reach. The connection is kept where the [API keys](#where-keys-are-kept) are, in the keyring or in the file `github.secret`. Agents do not get it.
+
+**App on GitHub** is for a GitHub Enterprise Server, and for an app of your own. **Register an app** opens the form on GitHub with the permissions filled in. After you have saved it there:
+
+1. Switch on **Enable Device Flow** in the settings of the app. Keep **Expire user authorization tokens** on.
+2. Enter its **Client ID** here, and what follows `/apps/` in the address of the app as its name.
+3. For a GitHub Enterprise Server, enter its address.
+
+Another app needs a new connection. Pull requests of a task are described in [Board](board.md#pull-request).
 
 ### About tab
 
@@ -257,6 +267,9 @@ All variables live in `~/.wallfacer/.env` unless set in the shell environment, w
 | `WALLFACER_HOST_CLAUDE_BINARY` | `$PATH` lookup | Explicit path to the `claude` binary; likewise `_CODEX_`, `_CURSOR_`, `_OPENCODE_`, `_PI_` variants |
 | `WALLFACER_TERMINAL_ENABLED` | `true` | Integrated host terminal panel; set `false` to disable |
 | `WALLFACER_WORKSPACES` | | Active workspace folders (colon-separated on Unix, semicolon on Windows) |
+| `WALLFACER_GITHUB_CLIENT_ID` | | Client ID of the GitHub App to connect through; [Settings › GitHub](#github-tab) sets this and the next two |
+| `WALLFACER_GITHUB_APP` | | The name of that app in the address of its page on GitHub |
+| `WALLFACER_GITHUB_URL` | `https://github.com` | Address of a GitHub Enterprise Server |
 | `WALLFACER_CLOUD` | `false` | Makes `wallfacer run` a server for several people: opening a page leads to the sign-in, and an API request needs an account or the server key. Sign-in is available either way |
 
 ### Operational
@@ -298,7 +311,7 @@ A plain `wallfacer run` fills these with the public secret-less client against `
 | `~/.wallfacer/worktrees/` | Per-task git worktrees |
 | `~/.wallfacer/prompts/` | System prompt template overrides |
 | `~/.wallfacer/agent-sessions/` | Chat and Plan session history |
-| `~/.wallfacer/github/` | GitHub connection cache |
+| `~/.wallfacer/github.secret` | The connection to GitHub, unless it is in the keyring |
 | `~/.wallfacer/cookie-key` | Session cookie encryption key |
 | `~/.wallfacer/tmp/` | Scratch space |
 | `<UserConfigDir>/latere/token.json` | latere.ai sign-in token, shared with the `latere` CLI |
