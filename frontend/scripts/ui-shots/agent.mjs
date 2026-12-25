@@ -35,6 +35,7 @@ const WORK = [
 const ANSWERS = [
   [/^Respond with ONLY a 2-5 word title/, 'A small change'],
   [/^Write a git commit message/, 'tally: a small change'],
+  [/^Write a brief for a person/, 'The event is about the export.\n\n## Still open\n\n- Does the accountant need whole months?'],
   [/^You are analyzing the execution trace/, JSON.stringify({ phases: [{ timestamp: new Date().toISOString(), title: 'Make the change', summary: 'The agent read the code and made the change.', tools_used: ['Read', 'Edit'], commands: [], actions: ['Ran all tests'] }] })],
   [/^You are a test verification agent/, 'All tests pass.\n\n**PASS**'],
 ];

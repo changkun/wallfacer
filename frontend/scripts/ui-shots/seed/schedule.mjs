@@ -19,13 +19,18 @@ const EVENTS = [
   event('meetup', 'Go meetup', day(-2, '18:30'), 150, { place: 'Library' }),
   wholeDays('fair', 'Trade fair', 4, 2, { place: 'Hall 3' }),
 ];
-/** Minutes before each of them. */
-const REMINDERS = { standup: 5, release: 10, user: 30, fair: -540 };
+/** What happens at them. A reminder is some minutes before. */
+const PLANS = {
+  standup: { remind: 5 }, fair: { remind: -540 },
+  week: { remind: 10, prepare: true, notes: true, write_up: true },
+  user: { remind: 30, notes: true, write_up: true },
+  release: { remind: 10, prepare: true, task: 'Collect what has landed since the last release and write the notes for 0.9 from it.' },
+};
 
 export function writeSchedule(config, workspace) {
   const folder = join(config, 'calendars');
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, 'own.json'), JSON.stringify(EVENTS, null, 2));
-  const plans = Object.entries(REMINDERS).map(([uid, remind]) => ({ calendar: 'own', uid, workspace, remind, seen: new Date() }));
+  const plans = Object.entries(PLANS).map(([uid, plan]) => ({ calendar: 'own', uid, workspace, ...plan, seen: new Date() }));
   writeFileSync(join(folder, 'plans.json'), JSON.stringify({ plans }, null, 2));
 }

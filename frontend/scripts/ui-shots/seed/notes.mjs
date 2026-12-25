@@ -54,12 +54,39 @@ Ask Ines for the file with the entries that are there twice.`,
     ],
     state: 'done',
   },
+  {
+    title: 'Look at the release together', at: day(0, '16:30'), people: ['Mara', 'Jonas'], text: '',
+    event: { calendar: 'own', uid: 'release', title: 'Look at the release together', minutes: 30, place: 'Room 2' },
+    brief: {
+      state: 'done', since: day(0, '16:10'), from: [{ id: `${dateOf(day(1, '09:00'))}-plan-the-week`, title: 'Plan the week', at: day(1, '09:00') }],
+      text: `Mara and Jonas go through the notes of 0.9 and decide whether the export waits for 1.0.
+
+## Decided last time
+
+- The file of the entries stays one that can be edited by hand.
+
+## Promised
+
+- **Export the week as CSV**: done and on \`main\`.
+- **Report of the month**: in the backlog, nobody has begun.
+- Jonas wanted the running project in the prompt of the shell. There is no task for it yet.
+
+## Landed since
+
+- Rounding of the weekly report
+- Export as CSV
+
+## Still open
+
+- Which computer wins when both have changed the same entry?`,
+    },
+  },
   { title: 'Ideas for 1.0', at: day(1, '16:20'), people: [], text: 'What a first version for everybody still lacks:\n\n- An installer that needs no Go\n- A page about **moving from other time trackers**\n- Fewer words in `tally help`' },
   { title: 'Call with the accountant', at: day(6, '14:00'), people: ['Mr. Okafor', 'Mara'], text: 'He needs one line for each day, with the project and the hours with two decimals.\n\nHe opens the file in a German Excel, so the comma is a problem.', state: 'failed', problem: 'limit' },
 ];
 
 export function writeNotes(store, workspace) {
-  for (const { title, text, at, people, said, event, proposals = [], state = '', problem } of NOTES) {
+  for (const { title, text, at, people, said, event, brief, proposals = [], state = '', problem } of NOTES) {
     const folder = join(store, 'notes', `${dateOf(at)}-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, 'note.md'), `# ${title}\n\n${text}\n`);
@@ -68,6 +95,7 @@ export function writeNotes(store, workspace) {
     writeFileSync(join(folder, 'note.json'), JSON.stringify({
       at, people,
       ...(event && { event: { ...from, start: at, end: new Date(at.getTime() + minutes * 60_000) } }),
+      ...(brief && { brief }),
       write_up: { state, ...(problem && { problem }) },
       proposals: proposals.map((p) => (p.same ? { ...p, same: { ...p.same, folder: workspace } } : p)),
     }, null, 2));

@@ -259,6 +259,7 @@ export const SCENES = {
   'notes-paste': { at: '/notes', open: press('Paste a transcript') },
   note: { at: '/notes', open: openNote(/^Plan the week/) },
   'note-transcript': { at: '/notes', open: steps(openNote(/^Plan the week/), (page) => page.getByRole('tab', { name: 'Transcript' }).click()) },
+  'note-brief': { at: '/notes', open: steps(openNote(/^Look at the release/), (page) => page.getByRole('tab', { name: 'Brief' }).click()) },
   'note-changed': { at: '/notes', open: steps(openNote(/^Ideas for/), changeNote), refused: 409 },
   'note-failed': { at: '/notes', open: openNote(/^Call with/) },
   whiteboard: { at: '/whiteboard', settle: 1500, foreign: '.excalidraw' },
@@ -275,6 +276,7 @@ export const SCENES = {
   'agent-own': { at: '/agent-graph', open: press(/^Planner/) },
   'fleet-gone': { at: '/agent-graph?fleet=gone' },
   schedule: { at: '/schedule', open: press(/Talk to an accountant/) },
+  'schedule-task': { at: '/schedule', open: press(/Look at the release/) },
   'schedule-week': { at: '/schedule?tab=week' },
   'schedule-failing': {
     at: '/schedule',
