@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { SpecCommentThread } from '../api/types';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
@@ -10,6 +10,7 @@ vi.mock('../lib/mermaidRender', () => ({ enhanceMermaid: vi.fn(), watchThemeRein
 
 const WS = '/home/ada/shop';
 const POST = 'POST /spec-comments';
+const joined = { server: 'https://wallfacer.example.com', person_id: 'p-1', person: 'Ada', organization: 'Acme' };
 let threads: SpecCommentThread[];
 let status: Record<string, unknown>;
 let answers: Record<string, unknown>;
@@ -57,14 +58,32 @@ describe('who can comment', () => {
     await open({ auth: true, me: { principal_id: 'me', name: 'Ada' } });
     expect(card().textContent).toContain('Why is that?');
   });
-  it.each([['signed out', { auth: true }], ['signed in', { auth: true, me: { principal_id: 'me', name: 'Ada' } }]])('without a comment server, says what is missing to somebody who is %s', async (_, who) => {
+  it('a computer that is connected to a server needs nobody to sign in', async () => {
+    status.joined = joined;
+    threads = [aThread({ id: 'a', line: 1, author_sub: 'p-1', comments: null }), aThread({ id: 'b', line: 3, author_sub: 'p-2', comments: null })];
+    await open({ auth: true, me: null });
+    expect(document.body.textContent).not.toContain('Sign in to comment');
+    expect([...document.querySelectorAll('article')].map((a) => a.querySelector('.thread__who')!.textContent)).toEqual(['Ada', 'Person 1']);
+  });
+  it('a computer that is connected while the page is open shows the comments', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    onTestFinished(() => { vi.useRealTimers(); });
+    const connected = status;
+    status = { available: false, opted_in: false, signed_in: false, connected: false, state: 'no-server' };
+    await open({ auth: true });
+    expect(card()).toBeNull();
+    status = { ...connected, joined };
+    vi.advanceTimersByTime(5000);
+    await vi.waitFor(() => expect(card()?.textContent).toContain('Why is that?'));
+  });
+  it.each([['signed out', { auth: true }], ['signed in', { auth: true, me: { principal_id: 'me', name: 'Ada' } }]])('without a server, says what is missing to somebody who is %s', async (_, who) => {
     status = { available: false, opted_in: false, signed_in: false, connected: false, state: 'no-server' };
     await open(who);
     const page = document.body.textContent!;
-    expect(page).toContain('Comments on specs need a comment server');
-    expect(page).toContain('WALLFACER_COORDINATION_URL');
+    expect(page).toContain('this computer is connected to none');
+    expect(page).toContain('wallfacer auth login --server <address>');
     expect(page).not.toMatch(/Connecting|Sign in to comment/);
-    expect(control('How to run a comment server').getAttribute('href')).toBe('/docs/guide/plan#running-a-comment-server');
+    expect(control('How to connect to a server').getAttribute('href')).toBe('/docs/guide/plan#connecting-to-a-server');
     expect(() => control('Turn on')).toThrow();
     // No stream is opened either, which would be tried again and again.
     expect(asked()).toEqual(['GET /api/coordination/status']);
@@ -80,12 +99,20 @@ describe('who can comment', () => {
     status.opted_in = false;
     await open();
     answers['POST /api/coordination/opt-in'] = () => { status.opted_in = true; return {}; };
-    expect(document.body.textContent).toContain('the comment server shares them with everybody in your organization');
+    expect(document.body.textContent).toContain('the server shares them with everybody in your organization');
     await press('Turn on');
     expect(card().textContent).toContain('Why is that?');
   });
-  it.each([['unauthorized', 'the comment server refuses your sign-in'], ['connecting', 'Connecting to the comment server…']])('a connection that is %s is told', async (state, text) => {
-    status = { ...status, connected: false, state };
+  it('says whom a server of their own shares comments with', async () => {
+    status = { ...status, opted_in: false, joined };
+    await open();
+    expect(document.body.textContent).toContain('the server shares them with everybody in “Acme”');
+  });
+  it.each([
+    ['unauthorized', undefined, 'the comment server refuses your sign-in'], ['connecting', undefined, 'Connecting to the comment server…'],
+    ['unauthorized', joined, 'the server no longer knows this computer'], ['signed-out', joined, 'Connect it to the server again'],
+  ])('a connection that is %s is told', async (state, joined, text) => {
+    status = { ...status, connected: false, state, joined };
     await open();
     expect(document.body.textContent).toContain(text);
   });

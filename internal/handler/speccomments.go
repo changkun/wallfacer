@@ -92,9 +92,9 @@ type submitSpecCommentReq struct {
 
 var (
 	failCommentsUnavailable = newFailure(http.StatusServiceUnavailable, "spec_comments_unavailable",
-		"Comments on specs are not connected. Turn them on in Plan, below a spec, and sign in.")
+		"Comments on specs are not connected. In Plan, the line below a spec says why.")
 	failCommentServerMissing = newFailure(http.StatusServiceUnavailable, "spec_comments_no_server",
-		"Comments on specs need a comment server, and none is set up. The guide says how to add one, on the page about Plan.")
+		"Comments on specs go over a Wallfacer server, and this computer is connected to none. The guide says how to connect it, on the page about Plan.")
 	failSpecCommentAction = newFailure(http.StatusBadRequest, "spec_comment_action_unknown",
 		"The request does not say what to do with the comment. Reload the page and try again.")
 	failSpecWithoutRemote = newFailure(http.StatusBadRequest, "spec_without_remote",

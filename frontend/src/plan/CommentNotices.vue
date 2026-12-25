@@ -19,12 +19,12 @@ const turnOn = useAction(comments.turnOn, { failed: 'Comments were not turned on
 <template>
   <div v-if="comments.status?.available || comments.noServer" class="comment-notices">
     <p v-if="comments.noServer">
-      <span>Comments on specs need a comment server, and none is set up. Start Wallfacer with <code>WALLFACER_COORDINATION_URL</code> set to the address of one.</span>
-      <RouterLink class="link" to="/docs/guide/plan#running-a-comment-server">How to run a comment server</RouterLink>
+      <span>Comments on specs go over a Wallfacer server, and this computer is connected to none. Connect it with <code>wallfacer auth login --server &lt;address&gt;</code>.</span>
+      <RouterLink class="link" to="/docs/guide/plan#connecting-to-a-server">How to connect to a server</RouterLink>
     </p>
     <p v-else-if="comments.signedOut">Sign in to comment on specs.</p>
     <p v-else-if="!comments.on">
-      <span>Comments on specs are off. Once they are on, the comment server shares them with everybody in your organization who works on this repository.</span>
+      <span>Comments on specs are off. Once they are on, the server shares them with everybody in {{ comments.joined ? `“${comments.joined.organization}”` : 'your organization' }} who works on this repository.</span>
       <button type="button" class="btn quiet" :disabled="turnOn.busy()" @click="turnOn.run()">{{ turnOn.busy() ? 'Turning on…' : 'Turn on' }}</button>
     </p>
     <template v-else>
