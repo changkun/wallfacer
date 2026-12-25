@@ -34,7 +34,7 @@ const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
 
 <template>
   <SettingsCard title="Wallfacer">
-    <template #icon><BrandMark :size="18" /></template>
+    <template #icon><BrandMark :size="36" /></template>
     <div class="row"><span class="row-title">Version</span><span class="row-end">{{ version || 'Development build' }}</span></div>
     <div class="row"><span class="row-title">Address</span><span class="row-end">{{ address }}</span></div>
     <div class="row">

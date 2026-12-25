@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import type { ServerConfig } from '../api/types';
 import { useChatPrefs } from '../chat/prefs';
 import { useConfigStore } from '../stores/config';
@@ -169,6 +170,18 @@ it('says what runs and where, and that no agent is started while starting them f
   expect(text).toContain(window.location.origin);
   expect(text).toContain('3 waiting, 2 done');
   expect(text).toContain('Starting one failed 5 times in a row.');
+});
+
+it('plays the logo each time it is pressed', async () => {
+  await open('/settings?tab=about', { 'GET /api/debug/runtime': new Refusal(500, 'No answer.') });
+  const logo = control('Play the animation of the logo');
+  for (let time = 0; time < 2; time++) {
+    await press('Play the animation of the logo');
+    expect(logo.className).toContain('mark--runs');
+    logo.querySelector('circle')!.dispatchEvent(new Event('animationend', { bubbles: true }));
+    await nextTick();
+    expect(logo.className).not.toContain('mark--runs');
+  }
 });
 
 it('leaves out nothing silently when the state of the server cannot be read', async () => {

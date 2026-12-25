@@ -89,3 +89,20 @@ details[open] > :not(summary) {
   30% { box-shadow: 0 0 0 6px var(--accent-soft); }
   100% { box-shadow: 0 0 0 0 transparent; }
 }
+
+/* ---- the mark ----
+   In units of its drawing, in which the dot is 2.5 away from the wall. */
+@keyframes run-at-wall {
+  0% { transform: none; animation-timing-function: ease-out; }
+  22% { transform: translateX(-2.4px) scale(0.94, 1.04); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  36% { transform: translateX(2.5px) scale(1.04, 0.98); animation-timing-function: ease-out; }
+  41% { transform: translateX(2.5px) scale(0.74, 1.14); animation-timing-function: ease-out; }
+  62% { transform: translateX(-1.5px); animation-timing-function: ease-in-out; }
+  82% { transform: translateX(0.5px); animation-timing-function: ease-in-out; }
+}
+@keyframes take-hit {
+  36% { transform: none; animation-timing-function: ease-out; }
+  44% { transform: rotate(5deg); animation-timing-function: ease-in-out; }
+  60% { transform: rotate(-2deg); animation-timing-function: ease-in-out; }
+  76% { transform: rotate(0.8deg); animation-timing-function: ease-in-out; }
+}

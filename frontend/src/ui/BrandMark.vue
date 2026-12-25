@@ -1,27 +1,57 @@
 <script setup lang="ts">
-// The mark of Wallfacer in the colors of the palette. No working screen shows it.
+// The mark of Wallfacer in the colors of the palette: someone who faces a wall.
+// Pressed, the dot runs at the wall, bounces off it and comes to rest. No
+// working screen shows it.
+import { ref } from 'vue';
+
 withDefaults(defineProps<{ size?: number }>(), { size: 16 });
+
+const runs = ref(false);
 </script>
 
 <template>
-  <svg
-    :width="size"
-    :height="size"
-    viewBox="0 0 16 16"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    style="display:block;image-rendering:pixelated"
-    aria-hidden="true"
-  >
-    <rect x="0" y="0" width="6" height="3" fill="var(--accent)" />
-    <rect x="7" y="0" width="9" height="3" fill="var(--accent-2)" />
-    <rect x="0" y="4" width="4" height="3" fill="var(--accent-2)" />
-    <rect x="5" y="4" width="6" height="3" fill="var(--accent)" />
-    <rect x="12" y="4" width="4" height="3" fill="var(--accent-2)" />
-    <rect x="0" y="8" width="7" height="3" fill="var(--accent-2)" />
-    <rect x="8" y="8" width="8" height="3" fill="var(--accent-2)" />
-    <rect x="0" y="12" width="3" height="4" fill="var(--accent)" />
-    <rect x="4" y="12" width="6" height="4" fill="var(--accent-2)" />
-    <rect x="11" y="12" width="5" height="4" fill="var(--accent)" />
-  </svg>
+  <button type="button" class="mark" :class="{ 'mark--runs': runs }" aria-label="Play the animation of the logo" @click="runs = true">
+    <svg :width="size" :height="size" viewBox="0 0 16 16" aria-hidden="true">
+      <circle class="mark__dot" cx="4.3" cy="8" r="3.8" @animationend="runs = false" />
+      <rect class="mark__wall" x="10.6" y="0.5" width="4.6" height="15" rx="1.3" />
+    </svg>
+  </button>
 </template>
+
+<style scoped>
+.mark {
+  display: flex;
+  flex: none;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-sm);
+  background: none;
+  cursor: pointer;
+}
+.mark > svg {
+  overflow: visible;
+}
+.mark__dot,
+.mark__wall {
+  transform-box: fill-box;
+}
+.mark__dot {
+  fill: var(--accent);
+  /* It is pressed flat where it touches the wall. */
+  transform-origin: right center;
+  transition: translate var(--dur-hover);
+}
+.mark__wall {
+  fill: var(--ink);
+  transform-origin: right bottom;
+}
+.mark:not(.mark--runs):hover .mark__dot {
+  translate: 0.8px;
+}
+.mark--runs .mark__dot {
+  animation: run-at-wall 1.1s;
+}
+.mark--runs .mark__wall {
+  animation: take-hit 1.1s;
+}
+</style>

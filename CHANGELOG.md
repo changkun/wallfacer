@@ -77,6 +77,9 @@ you update.
   tab or a page slides to the next one, menus unfold from their button, and what
   is closed fades. Where the system asks for less motion, nothing moves.
 
+- The logo under Settings › About is new: a dot that faces a wall. It moves when you
+  press it.
+
 - A page scrolls beneath the bar at its top, which lets it show through as frosted
   glass. So do the columns of the board, the chat and the list of chats.
 

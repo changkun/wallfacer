@@ -124,6 +124,10 @@ size that a finger can hit.
 - **No logo on a working screen.** The person knows which program is open; the
   first line of the navigation is for what changes, the workspace. The mark is in
   the browser tab and under Settings › About.
+- **The mark is someone who faces a wall**: a dot in the accent and a tall bar in
+  ink, two shapes that can still be told apart at 16px. Pressed under Settings ›
+  About, the dot runs at the wall, bounces off it and comes to rest. The browser
+  tab, the icon of the app and the website still have the earlier wall of bricks.
 - **The accent is not the color of the main button.** The button that starts work
   is ink, the darkest thing on the bar. The accent marks links, switches and the
   focus. With five colors for states beside it, a
