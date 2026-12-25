@@ -13,9 +13,9 @@ import (
 )
 
 // The state is read, and nothing that would have macOS ask somebody.
-func TestRun_TheScriptAnswersWithTheState(t *testing.T) {
+func TestHere_TheScriptAnswersWithTheState(t *testing.T) {
 	t.Parallel()
-	out, err := mac.Run(t.Context(), "state")
+	out, err := mac.Here()(t.Context(), "state")
 	if err != nil {
 		t.Fatal(err)
 	}

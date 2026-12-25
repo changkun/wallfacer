@@ -6,17 +6,20 @@ package mac
 import (
 	"bytes"
 	"context"
+	_ "embed" // for the script
 	"errors"
 	"fmt"
 	"os/exec"
 	"time"
 )
 
-// Here reports whether this computer is a Mac.
-const Here = true
+//go:embed script.js
+var script string
 
-// Run runs a command of the script with osascript.
-func Run(ctx context.Context, command string, args ...string) ([]byte, error) {
+// Here returns what runs the script on this computer, or nil when it is no Mac.
+func Here() Runner { return osascript }
+
+func osascript(ctx context.Context, command string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, "/usr/bin/osascript", append([]string{"-l", "JavaScript", "-e", script, command}, args...)...)
 	cmd.WaitDelay = time.Second
 	out, err := cmd.Output()

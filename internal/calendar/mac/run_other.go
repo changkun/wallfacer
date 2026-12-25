@@ -5,15 +5,5 @@
 
 package mac
 
-import (
-	"context"
-	"errors"
-)
-
-// Here reports whether this computer is a Mac.
-const Here = false
-
-// Run says that there is nothing to run.
-func Run(context.Context, string, ...string) ([]byte, error) {
-	return nil, errors.New("this computer is no Mac")
-}
+// Here returns what runs the script on this computer, or nil when it is no Mac.
+func Here() Runner { return nil }

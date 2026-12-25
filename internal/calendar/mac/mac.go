@@ -12,7 +12,6 @@ package mac
 
 import (
 	"context"
-	_ "embed"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -37,11 +36,7 @@ const (
 	lookAgain     = time.Second
 )
 
-//go:embed script.js
-var script string
-
-// A Runner runs a command of the script and returns what it prints. [Run] is the one of
-// a Mac.
+// A Runner runs a command of the script and returns what it prints. See [Here].
 type Runner func(ctx context.Context, command string, args ...string) ([]byte, error)
 
 // Calendars are the calendars of a Mac. The method Calendars reads their list anew, and
