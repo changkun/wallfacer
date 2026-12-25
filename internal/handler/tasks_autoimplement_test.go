@@ -264,7 +264,7 @@ func TestTryAutoTest_UpdateStatusFailure_RollsBackIsTestRun(t *testing.T) {
 // TestTryAutoTest_Phase2StoreError_OpensOnlyAutoTestBreaker verifies that a
 // store write failure inside tryAutoTest's Phase2 loop (e.g. UpdateTaskTestRun
 // or UpdateTaskStatus) uses recordFailure on the "auto-test" breaker rather
-// than pauseAllAutomation, so global autoimplement remains enabled and no other
+// than the switches, so global autoimplement remains enabled and no other
 // watcher breakers are affected.
 func TestTryAutoTest_Phase2StoreError_OpensOnlyAutoTestBreaker(t *testing.T) {
 	t.Parallel()

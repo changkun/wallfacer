@@ -106,7 +106,7 @@ func (h *Handler) BatchCreateTasks(w http.ResponseWriter, r *http.Request) {
 	resp := batchCreateResponse{Tasks: make([]store.Task, len(order)), RefToID: byRef}
 	for n, i := range order {
 		resp.Tasks[i] = created[n]
-		h.afterCreate(r.Context(), &created[n])
+		h.afterCreate(r.Context(), s, &created[n])
 	}
 	httpjson.Write(w, http.StatusCreated, resp)
 }

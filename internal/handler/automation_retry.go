@@ -74,7 +74,7 @@ func (h *Handler) tryAutoRetry(ctx context.Context, s *store.Store, task store.T
 	}
 	h.incAutoimplementAction("auto_retrier", "retried")
 	h.breakers["auto-retry"].recordSuccess()
-	h.insertEventOrLog(ctx, task.ID, store.EventTypeStateChange,
+	h.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange,
 		store.NewStateChangeData(store.TaskStatusFailed, store.TaskStatusBacklog, store.TriggerAutoRetry, map[string]string{
 			"failure_category": string(task.FailureCategory),
 		}))

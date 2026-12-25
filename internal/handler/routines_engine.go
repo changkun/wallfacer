@@ -274,9 +274,9 @@ func (h *Handler) fireRoutine(ctx context.Context, routineID uuid.UUID) {
 		return
 	}
 
-	h.insertEventOrLog(ctx, instance.ID, store.EventTypeStateChange,
+	h.insertEventOrLog(ctx, s, instance.ID, store.EventTypeStateChange,
 		store.NewStateChangeData("", store.TaskStatusInProgress, store.TriggerSystem, nil))
-	h.insertEventOrLog(ctx, routineID, store.EventTypeSystem, map[string]any{
+	h.insertEventOrLog(ctx, s, routineID, store.EventTypeSystem, map[string]any{
 		"kind":     "routine:fired",
 		"instance": instance.ID.String(),
 	})

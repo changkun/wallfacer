@@ -211,7 +211,7 @@ func (h *Handler) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failRoutineNotSaved, err)
 		return
 	}
-	h.insertEventOrLog(r.Context(), task.ID, store.EventTypeSystem, map[string]any{
+	h.insertEventOrLog(r.Context(), s, task.ID, store.EventTypeSystem, map[string]any{
 		"kind":             "routine:created",
 		"interval_seconds": task.RoutineIntervalSeconds,
 		"enabled":          task.RoutineEnabled,
@@ -323,7 +323,7 @@ func (h *Handler) UpdateRoutineSchedule(w http.ResponseWriter, r *http.Request) 
 		fail(w, r, failRoutineNotSaved, err)
 		return
 	}
-	h.insertEventOrLog(r.Context(), id, store.EventTypeSystem, map[string]any{
+	h.insertEventOrLog(r.Context(), s, id, store.EventTypeSystem, map[string]any{
 		"kind":             "routine:schedule_updated",
 		"interval_seconds": updated.RoutineIntervalSeconds,
 		"enabled":          updated.RoutineEnabled,
@@ -334,12 +334,12 @@ func (h *Handler) UpdateRoutineSchedule(w http.ResponseWriter, r *http.Request) 
 // TriggerRoutine handles POST /api/routines/{id}/trigger: the routine runs now,
 // and its next run is an interval from now.
 func (h *Handler) TriggerRoutine(w http.ResponseWriter, r *http.Request) {
-	_, task, ok := h.requireRoutine(w, r)
+	s, task, ok := h.requireRoutine(w, r)
 	if !ok {
 		return
 	}
 	id := task.ID
-	h.insertEventOrLog(r.Context(), id, store.EventTypeSystem, map[string]any{
+	h.insertEventOrLog(r.Context(), s, id, store.EventTypeSystem, map[string]any{
 		"kind": "routine:triggered",
 	})
 	h.routineMu.Lock()

@@ -529,36 +529,3 @@ func (h *Handler) AutopushEnabled() bool {
 	cfg, err := envconfig.Parse(h.envFile)
 	return err == nil && cfg.AutoPushEnabled
 }
-
-// openWatcherBreaker opens the circuit breaker for a specific watcher.
-// It does NOT disable other watchers. Returns true if the breaker was
-// previously closed (i.e., this is a new failure).
-func (h *Handler) openWatcherBreaker(watcherName string, taskID *uuid.UUID, reason string) bool {
-	wb, ok := h.breakers[watcherName]
-	if !ok {
-		logger.Handler.Error("unknown watcher breaker", "watcher", watcherName)
-		return false
-	}
-	wasHealthy := !wb.isOpen()
-	failures := wb.recordFailure(taskID, reason)
-	if taskID != nil {
-		h.insertEventOrLog(h.runner.ShutdownCtx(), *taskID, store.EventTypeSystem, map[string]string{
-			"result": "Automation pauses because of this problem and tries again later.",
-		})
-	}
-	logger.Handler.Warn("watcher circuit breaker opened",
-		"watcher", watcherName,
-		"task", taskID,
-		"reason", reason,
-		"failures", failures,
-	)
-	return wasHealthy
-}
-
-// pauseAllAutomation opens the circuit breaker for the watcher that failed.
-// Despite the name (kept for backward compatibility), it no longer disables
-// all board-level toggles; the circuit breaker is a transient, auto-healing
-// layer that suppresses only the affected watcher.
-func (h *Handler) pauseAllAutomation(taskID *uuid.UUID, watcher, reason string) bool {
-	return h.openWatcherBreaker(watcher, taskID, reason)
-}

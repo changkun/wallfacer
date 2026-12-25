@@ -28,8 +28,8 @@ import (
 // called on every path that transitions a task out of waiting (complete, cancel,
 // test run, auto-submit, etc.) so the timeline doesn't show an ever-growing
 // "Waiting for Feedback" bar.
-func (h *Handler) closeFeedbackWaitingSpan(ctx context.Context, taskID uuid.UUID) {
-	_ = h.currentStore().InsertEvent(ctx, taskID, store.EventTypeSpanEnd,
+func (h *Handler) closeFeedbackWaitingSpan(ctx context.Context, s *store.Store, taskID uuid.UUID) {
+	h.insertEventOrLog(ctx, s, taskID, store.EventTypeSpanEnd,
 		store.SpanData{Phase: "feedback_waiting", Label: "feedback_waiting"})
 }
 
@@ -153,7 +153,7 @@ func (h *Handler) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid
 	// concurrent tasks is reached. The task was previously in_progress and
 	// paused for user input — blocking it would leave it stuck when autoimplement
 	// fills all slots.
-	if err := h.resumeWaitingTaskWithFeedbackLocked(r.Context(), task, req.Message, store.TriggerFeedback, ""); err != nil {
+	if err := h.resumeWaitingTaskWithFeedbackLocked(r.Context(), s, task, req.Message, store.TriggerFeedback, ""); err != nil {
 		promoteMu.Unlock()
 		fail(w, r, failTaskNotSaved, err)
 		return
@@ -167,8 +167,7 @@ func (h *Handler) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid
 // in_progress with the given feedback message and launches the runner in
 // the background. Must be called with promoteMu held to prevent races
 // with tryAutoSubmit.
-func (h *Handler) resumeWaitingTaskWithFeedbackLocked(ctx context.Context, task *store.Task, message string, trigger store.Trigger, systemMessage string) error {
-	s := h.currentStore()
+func (h *Handler) resumeWaitingTaskWithFeedbackLocked(ctx context.Context, s *store.Store, task *store.Task, message string, trigger store.Trigger, systemMessage string) error {
 	if err := s.UpdateTaskTestRun(ctx, task.ID, false, ""); err != nil {
 		return err
 	}
@@ -190,13 +189,13 @@ func (h *Handler) resumeWaitingTaskWithFeedbackLocked(ctx context.Context, task 
 		return err
 	}
 
-	h.insertEventOrLog(ctx, task.ID, store.EventTypeFeedback, map[string]string{
+	h.insertEventOrLog(ctx, s, task.ID, store.EventTypeFeedback, map[string]string{
 		"message": message,
 	})
-	h.insertEventOrLog(ctx, task.ID, store.EventTypeStateChange,
+	h.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange,
 		store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusInProgress, trigger, nil))
 	if systemMessage != "" {
-		h.insertEventOrLog(ctx, task.ID, store.EventTypeSystem, map[string]string{
+		h.insertEventOrLog(ctx, s, task.ID, store.EventTypeSystem, map[string]string{
 			"result": systemMessage,
 		})
 	}
@@ -243,9 +242,9 @@ func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionI
 						"task", taskID, "validate_error", gone, "wait_error", waitErr)
 					return
 				}
-				h.insertEventOrLogTo(bgCtx, s, taskID, store.EventTypeStateChange,
+				h.insertEventOrLog(bgCtx, s, taskID, store.EventTypeStateChange,
 					store.NewStateChangeData(store.TaskStatusCommitting, store.TaskStatusWaiting, trigger, nil))
-				h.insertEventOrLogTo(bgCtx, s, taskID, store.EventTypeError, map[string]string{
+				h.insertEventOrLog(bgCtx, s, taskID, store.EventTypeError, map[string]string{
 					"error": gone,
 				})
 				return
@@ -254,10 +253,10 @@ func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionI
 		if err := h.runner.Commit(taskID, sessionID); err != nil {
 			if runnerpkg.IsCommitMessageGenerationError(err) {
 				if waitErr := s.ForceUpdateTaskStatus(bgCtx, taskID, store.TaskStatusWaiting); waitErr == nil {
-					h.insertEventOrLogTo(bgCtx, s, taskID, store.EventTypeStateChange,
+					h.insertEventOrLog(bgCtx, s, taskID, store.EventTypeStateChange,
 						store.NewStateChangeData(store.TaskStatusCommitting, store.TaskStatusWaiting, trigger, nil))
 					if trigger != store.TriggerUser {
-						h.pauseAllAutomation(&taskID, "auto-submit", err.Error())
+						h.pauseWatcher("auto-submit", s, taskID, err.Error())
 					}
 					return
 				}
@@ -269,17 +268,17 @@ func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionI
 			if statusErr := s.UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed); statusErr != nil {
 				logger.Handler.Error("update task status to failed after commit error", "task", taskID, "error", statusErr)
 			}
-			h.insertEventOrLogTo(bgCtx, s, taskID, store.EventTypeStateChange,
+			h.insertEventOrLog(bgCtx, s, taskID, store.EventTypeStateChange,
 				store.NewStateChangeData(store.TaskStatusCommitting, store.TaskStatusFailed, trigger, nil))
 			if trigger != store.TriggerUser {
-				h.pauseAllAutomation(&taskID, "auto-submit", err.Error())
+				h.pauseWatcher("auto-submit", s, taskID, err.Error())
 			}
 			return
 		}
 		if statusErr := s.UpdateTaskStatus(bgCtx, taskID, store.TaskStatusDone); statusErr != nil {
 			logger.Handler.Error("update task status to done after commit", "task", taskID, "error", statusErr)
 		}
-		h.insertEventOrLogTo(bgCtx, s, taskID, store.EventTypeStateChange,
+		h.insertEventOrLog(bgCtx, s, taskID, store.EventTypeStateChange,
 			store.NewStateChangeData(store.TaskStatusCommitting, store.TaskStatusDone, trigger, nil))
 	})
 }
@@ -305,7 +304,7 @@ func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.U
 		return
 	}
 
-	h.closeFeedbackWaitingSpan(r.Context(), id)
+	h.closeFeedbackWaitingSpan(r.Context(), s, id)
 
 	if len(task.WorktreePaths) > 0 {
 		task, err = h.restoreTaskWorktreesForCommit(r.Context(), s, task)
@@ -324,7 +323,7 @@ func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.U
 			fail(w, r, failTaskNotSaved, err)
 			return
 		}
-		h.insertEventOrLogTo(r.Context(), s, id, store.EventTypeStateChange,
+		h.insertEventOrLog(r.Context(), s, id, store.EventTypeStateChange,
 			store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusCommitting, store.TriggerUser, nil))
 		h.runCommitTransition(s, id, value(task.SessionID), store.TriggerUser)
 	} else {
@@ -334,7 +333,7 @@ func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.U
 			fail(w, r, failTaskNotSaved, err)
 			return
 		}
-		h.insertEventOrLogTo(r.Context(), s, id, store.EventTypeStateChange,
+		h.insertEventOrLog(r.Context(), s, id, store.EventTypeStateChange,
 			store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusDone, store.TriggerUser, nil))
 	}
 
@@ -445,7 +444,7 @@ func (h *Handler) cascadeDisableRoutineIfLastLiveInstance(ctx context.Context, c
 		return
 	}
 	h.unregisterRoutine(routineID)
-	h.insertEventOrLog(ctx, routineID, store.EventTypeSystem, map[string]any{
+	h.insertEventOrLog(ctx, s, routineID, store.EventTypeSystem, map[string]any{
 		"kind":     "routine:auto_disabled",
 		"reason":   "last_live_instance_cancelled",
 		"instance": canceled.ID.String(),
@@ -465,9 +464,9 @@ func (h *Handler) cancelTaskInternal(ctx context.Context, s *store.Store, id uui
 	}
 	h.runner.StopAgents(id)
 	if task.Status == store.TaskStatusWaiting {
-		h.closeFeedbackWaitingSpan(ctx, id)
+		h.closeFeedbackWaitingSpan(ctx, s, id)
 	}
-	h.insertEventOrLogTo(ctx, s, id, store.EventTypeStateChange,
+	h.insertEventOrLog(ctx, s, id, store.EventTypeStateChange,
 		store.NewStateChangeData(task.Status, store.TaskStatusCancelled, store.TriggerUser, nil))
 	if len(task.WorktreePaths) > 0 {
 		h.runner.CleanupWorktrees(id, task.WorktreePaths, task.BranchName)
@@ -566,7 +565,7 @@ func (h *Handler) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		logger.Handler.Warn("resume: clear review result", "task", id, "error", err)
 	}
 
-	h.insertEventOrLog(r.Context(), id, store.EventTypeStateChange,
+	h.insertEventOrLog(r.Context(), s, id, store.EventTypeStateChange,
 		store.NewStateChangeData(prevStatus, store.TaskStatusInProgress, store.TriggerUser, nil))
 
 	h.runner.RunBackground(id, "continue", *task.SessionID, false)
@@ -587,7 +586,7 @@ func (h *Handler) applyArchive(ctx context.Context, s *store.Store, task store.T
 	if archived {
 		to = "archived"
 	}
-	h.insertEventOrLog(ctx, task.ID, store.EventTypeStateChange, map[string]string{
+	h.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange, map[string]string{
 		"to":      to,
 		"trigger": string(store.TriggerUser),
 	})
@@ -664,7 +663,7 @@ func (h *Handler) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	}
 	testPrompt := buildTestPrompt(h.runner.Prompts(), task.Prompt, criteria, implResult, diff)
 
-	h.closeFeedbackWaitingSpan(r.Context(), id)
+	h.closeFeedbackWaitingSpan(r.Context(), s, id)
 
 	// Mark task as a test run and clear any previous verdict.
 	if err := s.UpdateTaskTestRun(r.Context(), id, true, ""); err != nil {
@@ -677,9 +676,9 @@ func (h *Handler) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		fail(w, r, failTaskNotSaved, err)
 		return
 	}
-	h.insertEventOrLog(r.Context(), id, store.EventTypeStateChange,
+	h.insertEventOrLog(r.Context(), s, id, store.EventTypeStateChange,
 		store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusInProgress, store.TriggerUser, nil))
-	h.insertEventOrLog(r.Context(), id, store.EventTypeSystem, map[string]string{
+	h.insertEventOrLog(r.Context(), s, id, store.EventTypeSystem, map[string]string{
 		"result":      "A test of the work was started.",
 		"test_prompt": testPrompt,
 	})
@@ -825,7 +824,7 @@ func (h *Handler) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		return
 	}
 	promoteMu.Unlock()
-	h.insertEventOrLog(r.Context(), id, store.EventTypeStateChange,
+	h.insertEventOrLog(r.Context(), s, id, store.EventTypeStateChange,
 		store.NewStateChangeData(oldStatus, store.TaskStatusInProgress, store.TriggerUser, nil))
 
 	sessionID := ""

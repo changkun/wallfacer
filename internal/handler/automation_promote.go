@@ -255,7 +255,7 @@ func (h *Handler) tryAutoPromote(ctx context.Context) {
 
 					logger.Handler.Info("auto-promote: resuming waiting task from failed test feedback",
 						"task", freshTask.ID)
-					if err := h.resumeWaitingTaskWithFeedbackLocked(ctx, freshTask, freshTask.PendingTestFeedback, store.TriggerFeedback, "The reply came from automation, because the test failed."); err != nil {
+					if err := h.resumeWaitingTaskWithFeedbackLocked(ctx, c.store, freshTask, freshTask.PendingTestFeedback, store.TriggerFeedback, "The reply came from automation, because the test failed."); err != nil {
 						logger.Handler.Error("auto-promote resume failed test feedback", "task", freshTask.ID, "error", err)
 						h.breakers["auto-promote"].recordFailure(&freshTask.ID, err.Error())
 						continue
@@ -303,7 +303,7 @@ func (h *Handler) tryAutoPromote(ctx context.Context) {
 					continue
 				}
 				h.incAutoimplementAction("auto_promoter", "promoted")
-				h.insertEventOrLog(ctx, c.task.ID, store.EventTypeStateChange,
+				h.insertEventOrLog(ctx, c.store, c.task.ID, store.EventTypeStateChange,
 					store.NewStateChangeData(store.TaskStatusBacklog, store.TaskStatusInProgress, store.TriggerAutoPromote, nil))
 				h.cascadeArchiveThreadsForTask(c.task.ID.String())
 

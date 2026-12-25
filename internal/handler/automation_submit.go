@@ -211,18 +211,18 @@ func (h *Handler) submitAutoSubmitCandidate(ctx context.Context, c autoSubmitCan
 	}
 	logger.Handler.Info("auto-submit: completing verified waiting task", "task", t.ID)
 	if untested {
-		h.insertEventOrLog(ctx, t.ID, store.EventTypeSystem, map[string]string{
+		h.insertEventOrLog(ctx, c.store, t.ID, store.EventTypeSystem, map[string]string{
 			"result": "Automation finishes the task without a test, because tests are switched off.",
 		})
 	}
-	h.closeFeedbackWaitingSpan(ctx, t.ID)
+	h.closeFeedbackWaitingSpan(ctx, c.store, t.ID)
 
 	if err := c.store.UpdateTaskStatus(ctx, t.ID, store.TaskStatusCommitting); err != nil {
 		logger.Handler.Error("auto-submit: update task status", "task", t.ID, "error", err)
 		h.breakers["auto-submit"].recordFailure(&t.ID, err.Error())
 		return false
 	}
-	h.insertEventOrLog(ctx, t.ID, store.EventTypeStateChange,
+	h.insertEventOrLog(ctx, c.store, t.ID, store.EventTypeStateChange,
 		store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusCommitting, store.TriggerAutoSubmit, nil))
 	h.runCommitTransition(c.store, t.ID, value(t.SessionID), store.TriggerAutoSubmit)
 	h.incAutoimplementAction("auto_submitter", "submitted")

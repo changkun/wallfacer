@@ -109,6 +109,9 @@ you update.
 - When a change of the organization fails, the menu says why and you stay signed in.
   It sent you to the sign-in page without a word.
 
+- The timeline of a task tells how its review ended, also when you opened another
+  workspace while the review ran.
+
 ### Servers
 
 - No address of a comment server is built in any more. Comments on specs still

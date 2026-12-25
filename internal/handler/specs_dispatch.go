@@ -112,7 +112,7 @@ func (h *Handler) dispatchSpecs(w http.ResponseWriter, r *http.Request, folders 
 
 	dispatched := make([]specTask, len(tasks))
 	for i, task := range tasks {
-		h.insertEventOrLog(r.Context(), task.ID, store.EventTypeStateChange,
+		h.insertEventOrLog(r.Context(), s, task.ID, store.EventTypeStateChange,
 			store.NewStateChangeData("", store.TaskStatusBacklog, store.TriggerUser, nil))
 		h.runner.GenerateTitleBackground(task.ID, task.Prompt)
 		dispatched[i] = specTask{SpecPath: task.SpecSourcePath, TaskID: task.ID.String()}
@@ -154,7 +154,7 @@ func (h *Handler) startDispatched(ctx context.Context, s *store.Store, task stor
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		return err
 	}
-	h.insertEventOrLog(ctx, task.ID, store.EventTypeStateChange,
+	h.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange,
 		store.NewStateChangeData(store.TaskStatusBacklog, store.TaskStatusInProgress, store.TriggerUser, nil))
 	h.runner.RunBackground(task.ID, task.Prompt, "", false)
 	return nil

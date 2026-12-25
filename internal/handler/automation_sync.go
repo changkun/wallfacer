@@ -133,7 +133,7 @@ func (h *Handler) checkAndSyncWaitingTasks(ctx context.Context) {
 			continue
 		}
 		h.incAutoimplementAction("sync_watcher", "synced")
-		h.insertEventOrLog(ctx, t.ID, store.EventTypeStateChange,
+		h.insertEventOrLog(ctx, sc.store, t.ID, store.EventTypeStateChange,
 			store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusInProgress, store.TriggerSync, nil))
 
 		sessionID := ""

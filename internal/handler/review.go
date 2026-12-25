@@ -226,7 +226,7 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 	// Surface the run on the task timeline so a manual or auto trigger gives
 	// immediate, visible feedback (the run itself takes minutes in the
 	// background; without this the UI looks inert until it finishes).
-	h.insertEventOrLog(ctx, t.ID, store.EventTypeSystem, map[string]string{
+	h.insertEventOrLog(ctx, s, t.ID, store.EventTypeSystem, map[string]string{
 		"result": fmt.Sprintf("A review of the work was started with %s.", counted(forks, "reviewer")),
 	})
 
@@ -242,7 +242,7 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 	}
 	if err != nil {
 		h.breakers["auto-review"].recordFailure(&t.ID, err.Error())
-		h.insertEventOrLog(ctx, t.ID, store.EventTypeSystem, map[string]string{
+		h.insertEventOrLog(ctx, s, t.ID, store.EventTypeSystem, map[string]string{
 			"result": "The review was not finished: " + err.Error(),
 		})
 		if sErr := h.storeUnfinishedReview(ctx, s, t.ID, reviewFailed, ""); sErr != nil {
@@ -284,7 +284,7 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 		if !ok {
 			reason = reviewFailed
 		}
-		h.insertEventOrLog(ctx, t.ID, store.EventTypeSystem, map[string]string{
+		h.insertEventOrLog(ctx, s, t.ID, store.EventTypeSystem, map[string]string{
 			"result": "The review was not finished. " + reason,
 		})
 		return h.storeUnfinishedReview(ctx, s, t.ID, reason, result.SessionDir)
@@ -300,11 +300,11 @@ func (h *Handler) runReview(ctx context.Context, s *store.Store, t store.Task) e
 	// attack the task stays in waiting until a person confirms the work or
 	// resumes it, which clears the outcome and leads to a new review.
 	if result.Unresolved == 0 {
-		h.insertEventOrLog(ctx, t.ID, store.EventTypeSystem, map[string]string{
+		h.insertEventOrLog(ctx, s, t.ID, store.EventTypeSystem, map[string]string{
 			"result": "The review found no problems.",
 		})
 	} else {
-		h.insertEventOrLog(ctx, t.ID, store.EventTypeSystem, map[string]string{
+		h.insertEventOrLog(ctx, s, t.ID, store.EventTypeSystem, map[string]string{
 			"result": fmt.Sprintf("The review found %s. Reply to the agent, or finish the task as it is.", counted(result.Unresolved, "problem")),
 		})
 	}

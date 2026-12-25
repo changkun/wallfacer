@@ -133,13 +133,13 @@ func (h *Handler) CreateTask(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failTaskNotSaved, err)
 		return
 	}
-	h.afterCreate(r.Context(), task)
+	h.afterCreate(r.Context(), s, task)
 	httpjson.Write(w, http.StatusCreated, task)
 }
 
 // afterCreate records that a person created the task and has it named.
-func (h *Handler) afterCreate(ctx context.Context, task *store.Task) {
-	h.insertEventOrLog(ctx, task.ID, store.EventTypeStateChange,
+func (h *Handler) afterCreate(ctx context.Context, s *store.Store, task *store.Task) {
+	h.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange,
 		store.NewStateChangeData("", store.TaskStatusBacklog, store.TriggerUser, nil))
 	h.runner.GenerateTitleBackground(task.ID, task.Prompt)
 }
@@ -345,7 +345,7 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 				fail(w, r, failTaskNotSaved, err)
 				return
 			}
-			h.insertEventOrLog(r.Context(), id, store.EventTypeStateChange,
+			h.insertEventOrLog(r.Context(), s, id, store.EventTypeStateChange,
 				store.NewStateChangeData(oldStatus, store.TaskStatusBacklog, store.TriggerUser, nil))
 			h.diffCache.invalidate(id)
 
@@ -362,7 +362,7 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 			if !h.checkConcurrencyAndUpdateStatus(w, r, id, newStatus) {
 				return
 			}
-			h.insertEventOrLog(r.Context(), id, store.EventTypeStateChange,
+			h.insertEventOrLog(r.Context(), s, id, store.EventTypeStateChange,
 				store.NewStateChangeData(oldStatus, newStatus, store.TriggerUser, nil))
 			h.diffCache.invalidate(id)
 			h.cascadeArchiveThreadsForTask(id.String())
@@ -395,7 +395,7 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 			failStatusChange(w, r, err)
 			return
 		}
-		h.insertEventOrLog(r.Context(), id, store.EventTypeStateChange,
+		h.insertEventOrLog(r.Context(), s, id, store.EventTypeStateChange,
 			store.NewStateChangeData(oldStatus, newStatus, store.TriggerUser, nil))
 		h.diffCache.invalidate(id)
 		if oldStatus == store.TaskStatusBacklog || oldStatus == store.TaskStatusWaiting {
@@ -514,7 +514,7 @@ func (h *Handler) moveToTrash(ctx context.Context, s *store.Store, id uuid.UUID,
 		if err := s.CancelTask(ctx, id); err != nil {
 			return nil, err
 		}
-		h.insertEventOrLogTo(ctx, s, id, store.EventTypeStateChange,
+		h.insertEventOrLog(ctx, s, id, store.EventTypeStateChange,
 			store.NewStateChangeData(task.Status, store.TaskStatusCancelled, store.TriggerUser, nil))
 	}
 	return task, s.DeleteTask(ctx, id, reason)

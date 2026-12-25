@@ -5,6 +5,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -575,4 +576,56 @@ func TestReviewTuning_MinimalDefaultsAndOverride(t *testing.T) {
 	if forks != 2 || rounds != 6 || costCap != 120000 {
 		t.Errorf("override tuning = forks %d, rounds %d, cap %d; want 2, 6, 120000", forks, rounds, costCap)
 	}
+}
+
+// TestReview_TellsItsStoryWhereItsTaskIs opens another workspace while a review
+// runs. What the review writes stays with its task.
+func TestReview_TellsItsStoryWhereItsTaskIs(t *testing.T) {
+	t.Parallel()
+	h, wsMgr, _ := newTestHandlerWithRealWorkspaceManager(t)
+	v := &blockingVerifier{entered: make(chan struct{}, 1), release: make(chan struct{})}
+	h.verifier = v
+	h.SetReview(true)
+	first := h.currentStore()
+	task, err := first.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 15})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(
+		first.UpdateTaskResult(t.Context(), task.ID, "done", "sess-1", "end_turn", 1),
+		first.UpdateTaskWorktrees(t.Context(), task.ID, map[string]string{t.TempDir(): t.TempDir()}, "branch"),
+		first.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusWaiting),
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	h.tryAutoReview(t.Context())
+	testwait.Closed(t, received(v.entered))
+	before, err := first.GetEvents(t.Context(), task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wsMgr.Switch([]string{t.TempDir()}); err != nil {
+		t.Fatal(err)
+	}
+	if h.currentStore() == first {
+		t.Fatal("the first workspace is still open")
+	}
+	close(v.release)
+	h.background.Wait()
+
+	after, err := first.GetEvents(t.Context(), task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after) == len(before) {
+		t.Error("the history of the task does not tell how its review ended")
+	}
+}
+
+// received returns a channel that is closed once c gave a value.
+func received(c <-chan struct{}) <-chan struct{} {
+	done := make(chan struct{})
+	go func() { defer close(done); <-c }()
+	return done
 }

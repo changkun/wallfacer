@@ -178,8 +178,8 @@ func (h *Handler) tryAutoTest(ctx context.Context) {
 					}
 					continue
 				}
-				h.closeFeedbackWaitingSpan(ctx, c.task.ID)
-				h.insertEventOrLog(ctx, c.task.ID, store.EventTypeStateChange,
+				h.closeFeedbackWaitingSpan(ctx, c.store, c.task.ID)
+				h.insertEventOrLog(ctx, c.store, c.task.ID, store.EventTypeStateChange,
 					store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusInProgress, store.TriggerAutoTest, nil))
 
 				h.runner.RunBackground(c.task.ID, c.testPrompt, "", false)

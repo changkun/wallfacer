@@ -72,7 +72,7 @@ func TestInsertEventOrLog_ErrorNoPanic(t *testing.T) {
 	t.Cleanup(func() { logger.Handler = orig })
 
 	// Must not panic.
-	h.insertEventOrLog(ctx, task.ID, store.EventTypeSystem, map[string]string{"msg": "probe"})
+	h.insertEventOrLog(ctx, h.store, task.ID, store.EventTypeSystem, map[string]string{"msg": "probe"})
 
 	// (b) The error counter must have been incremented.
 	got := autoimplementCounterValue(t, reg, "event_write", "error")
@@ -98,7 +98,7 @@ func TestInsertEventOrLog_SuccessNoCounter(t *testing.T) {
 		t.Fatalf("CreateTask: %v", err)
 	}
 
-	h.insertEventOrLog(ctx, task.ID, store.EventTypeSystem, map[string]string{"msg": "ok"})
+	h.insertEventOrLog(ctx, h.store, task.ID, store.EventTypeSystem, map[string]string{"msg": "ok"})
 
 	got := autoimplementCounterValue(t, reg, "event_write", "error")
 	if got != 0 {
@@ -117,5 +117,5 @@ func TestInsertEventOrLog_NilRegistryNoPanic(t *testing.T) {
 
 	missingID := uuid.New()
 	// Must not panic even with nil registry and a missing task ID.
-	h.insertEventOrLog(ctx, missingID, store.EventTypeSystem, map[string]string{"msg": "probe"})
+	h.insertEventOrLog(ctx, h.store, missingID, store.EventTypeSystem, map[string]string{"msg": "probe"})
 }

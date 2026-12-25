@@ -18,26 +18,14 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// insertEventOrLog calls InsertEvent and logs any error via the structured
-// logger and the autoimplement error counter. It is a convenience wrapper for
-// call sites that cannot meaningfully recover from an event-write failure (e.g.
-// the task was deleted between a status update and the subsequent event write,
-// or the underlying trace file hit a disk error). Using this helper prevents
-// silent state/event-log divergence while keeping autoimplement code paths clean.
+// insertEventOrLog writes to the history of a task of s. An event that cannot be
+// written, because the disk fails or the task was deleted meanwhile, is logged
+// and counted: what it tells of has happened all the same. The event names the
+// person or service that ctx was made for.
 //
-// Also stamps the ctx with actor attribution (store.WithActorPrincipal)
-// derived from auth.PrincipalFromContext so every handler-layer event
-// write carries the caller's sub + actor type without requiring each
-// handler to thread it manually.
-func (h *Handler) insertEventOrLog(ctx context.Context, taskID uuid.UUID, eventType store.EventType, data any) {
-	h.insertEventOrLogTo(ctx, h.currentStore(), taskID, eventType, data)
-}
-
-// insertEventOrLogTo is insertEventOrLog against an explicitly captured store.
-// Background goroutines that outlive their originating request must capture the
-// store once (via currentStore) and use this so every write targets the same
-// store, also after another workspace was opened.
-func (h *Handler) insertEventOrLogTo(ctx context.Context, s *store.Store, taskID uuid.UUID, eventType store.EventType, data any) {
+// The caller passes the store that the task came from. The store of the open
+// workspace is another one after a switch, and work on a task goes on then.
+func (h *Handler) insertEventOrLog(ctx context.Context, s *store.Store, taskID uuid.UUID, eventType store.EventType, data any) {
 	ctx = stampEventActor(ctx)
 	if err := s.InsertEvent(ctx, taskID, eventType, data); err != nil {
 		logger.Handler.Error("InsertEvent failed",
@@ -97,7 +85,7 @@ func (h *Handler) recordOnce(ctx context.Context, s *store.Store, taskID uuid.UU
 			return
 		}
 	}
-	h.insertEventOrLogTo(ctx, s, taskID, store.EventTypeSystem, map[string]string{"result": sentence})
+	h.insertEventOrLog(ctx, s, taskID, store.EventTypeSystem, map[string]string{"result": sentence})
 }
 
 // counted puts a number and what it counts into a sentence.

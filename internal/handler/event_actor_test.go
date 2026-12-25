@@ -26,7 +26,7 @@ func TestInsertEventOrLog_StampsActorFromClaims(t *testing.T) {
 	}
 
 	ctx := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "user-xyz", PrincipalType: "user"})
-	h.insertEventOrLog(ctx, task.ID, store.EventTypeSystem, map[string]string{"msg": "claim-derived"})
+	h.insertEventOrLog(ctx, h.store, task.ID, store.EventTypeSystem, map[string]string{"msg": "claim-derived"})
 
 	events, err := h.store.GetEvents(context.Background(), task.ID)
 	if err != nil {
@@ -54,7 +54,7 @@ func TestInsertEventOrLog_ServicePrincipalMapsToService(t *testing.T) {
 	}
 
 	ctx := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "svc-1", PrincipalType: "service"})
-	h.insertEventOrLog(ctx, task.ID, store.EventTypeSystem, map[string]string{"msg": "svc"})
+	h.insertEventOrLog(ctx, h.store, task.ID, store.EventTypeSystem, map[string]string{"msg": "svc"})
 
 	events, _ := h.store.GetEvents(context.Background(), task.ID)
 	last := events[len(events)-1]
@@ -73,7 +73,7 @@ func TestInsertEventOrLog_NoClaimsIsAnonymous(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.insertEventOrLog(context.Background(), task.ID, store.EventTypeSystem, map[string]string{"msg": "anon"})
+	h.insertEventOrLog(context.Background(), h.store, task.ID, store.EventTypeSystem, map[string]string{"msg": "anon"})
 
 	events, _ := h.store.GetEvents(context.Background(), task.ID)
 	last := events[len(events)-1]

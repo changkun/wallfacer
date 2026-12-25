@@ -11,7 +11,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/google/uuid"
 	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/httpjson"
 
@@ -59,21 +58,19 @@ func TestSetAutoimplement_Toggle(t *testing.T) {
 	}
 }
 
-// TestPauseAllAutomation_OpensWatcherBreaker verifies that pauseAllAutomation
-// now opens the circuit breaker only for the watcher that failed and does NOT
-// disable user-controlled automation toggles.
-func TestPauseAllAutomation_OpensWatcherBreaker(t *testing.T) {
+// TestPauseWatcher_LeavesTheOthersAndTheSwitches pauses one watcher only.
+func TestPauseWatcher_LeavesTheOthersAndTheSwitches(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	h.SetAutoimplement(true)
 	h.SetAutotest(true)
 	h.SetAutosubmit(true)
 
-	taskID := uuid.New()
-	paused := h.pauseAllAutomation(&taskID, "auto-submit", "boom")
-	if !paused {
-		t.Fatal("expected pauseAllAutomation to return true (new failure)")
+	task, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 15})
+	if err != nil {
+		t.Fatal(err)
 	}
+	h.pauseWatcher("auto-submit", h.store, task.ID, "boom")
 
 	// The circuit breaker for the failing watcher should be open.
 	if !h.breakers["auto-submit"].isOpen() {

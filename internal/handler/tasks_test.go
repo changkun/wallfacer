@@ -3384,7 +3384,7 @@ func TestWatcherBreaker_AutoSyncDoesNotAffectAutoPromote(t *testing.T) {
 	h := newTestHandler(t)
 
 	// Open the auto-sync breaker via a simulated failure.
-	h.openWatcherBreaker("auto-sync", nil, "git rebase failed")
+	h.breakers["auto-sync"].recordFailure(nil, "git rebase failed")
 
 	if !h.breakers["auto-sync"].isOpen() {
 		t.Error("expected auto-sync breaker to be open after failure")
@@ -3495,7 +3495,7 @@ func TestGetConfig_IncludesWatcherHealth(t *testing.T) {
 	}
 
 	// Open one breaker and verify it is reflected in the health report.
-	h.openWatcherBreaker("auto-sync", nil, "test failure")
+	h.breakers["auto-sync"].recordFailure(nil, "test failure")
 
 	req2 := httptest.NewRequest(http.MethodGet, "/api/config", nil)
 	w2 := httptest.NewRecorder()
