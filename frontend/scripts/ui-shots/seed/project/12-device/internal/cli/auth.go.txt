@@ -1,0 +1,42 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"time"
+
+	"example.com/tally/internal/oauth"
+)
+
+// tokenFile is where the token of a person who signed in is kept.
+func tokenFile() string { return filepath.Join(home(), "token.json") }
+
+func login(_ []string, out io.Writer) error {
+	client := &oauth.Client{
+		Server: os.Getenv("TALLY_IDENTITY"),
+		ID:     "tally",
+		HTTP:   &http.Client{Timeout: 10 * time.Second},
+	}
+	if client.Server == "" {
+		return fmt.Errorf("set TALLY_IDENTITY to the address of your identity server")
+	}
+	ctx := context.Background()
+	code, err := client.RequestDeviceCode(ctx)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "Open %s on any device and type %s\n", code.VerificationURI, code.UserCode)
+	token, err := client.PollToken(ctx, code)
+	if err != nil {
+		return err
+	}
+	if err := oauth.Save(tokenFile(), token); err != nil {
+		return err
+	}
+	fmt.Fprintln(out, "You are signed in.")
+	return nil
+}

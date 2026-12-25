@@ -20,6 +20,16 @@ committed: the commit log already holds that.
   included; files keep the harmless part of theirs; diagrams run no scripts. A
   picture in an agent's text is a link and is not loaded.
 
+- On a server with several accounts, a request about one task answers only for
+  someone who may see the task. The board hid the tasks of others, but whoever
+  knew an id could still read the logs, the diff and the outputs, and start,
+  change or delete the task. The same holds for routines and for chats about a
+  task.
+
+- When a sign-in to an agent's account ends without a token, the log names only
+  the fields of the provider's answer. It had the whole answer, which can hold
+  other tokens.
+
 - Built with Go 1.27.5, golang.org/x/net v0.64.0 and OpenTelemetry 1.47.0,
   past every known vulnerability in the standard library and the Go modules
   that this code can reach. Among them are a flaw in certificate verification
@@ -34,12 +44,17 @@ committed: the commit log already holds that.
 
 ### Changed
 
+- A routine, the tasks it makes and the tasks made from specs belong to the
+  person who made them. They had no owner, so that members of an organization
+  did not find them on their board.
+
 - `GET /api/debug/runtime` lists the work that the server itself has in the
   background next to that of the agents.
 
 - The history of a task has one line for each thing that happened, in plain
   words and with the names of folders instead of full paths. A commit, a merge
-  or a sync used to leave up to six lines each.
+  or a sync used to leave up to six lines each. When a test has failed so often
+  that automation no longer goes on by itself, the history says so.
 
 - gRPC-Go v1.83.2, past GO-2026-6443 (GHSA-2v4p-qf9q-27wj), in which a gRPC
   xDS server crashes on a request that carries neither an `:authority` nor a
@@ -258,6 +273,14 @@ you could do before you can still do.
   crash or a spent budget left the task marked as under test, and neither
   testing nor submitting went on. A verdict counts when the test spent the rest
   of the budget.
+
+- Work is not finished without the review that is asked for. When Review was
+  switched on together with Submit, or while Submit was looking at a task, the
+  task could be finished before its review had started.
+
+- A spec is not marked as possibly out of date for a change of the same day. The
+  day ended by the clock in Greenwich, so west of it the work of an afternoon
+  that finished a spec marked it at once.
 
 - The verdict of a test is the last line of the answer that says PASS or FAIL.
   A quoted `**PASS**` counted although the answer ended in `**FAIL**`, "BYPASS"

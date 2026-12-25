@@ -31,7 +31,7 @@ const several = computed(() => new Set(commits.data.value?.map((c) => c.reposito
             <summary>
               <AppIcon name="chevron-right" :size="12" />
               <code>{{ c.hash.slice(0, 7) }}</code>
-              <span class="commit__subject">{{ c.subject }}</span>
+              <span class="commit__subject" :title="c.subject">{{ c.subject }}</span>
               <span v-if="several" class="commit__quiet" :title="c.repository">{{ basename(c.repository) }}</span>
               <time class="commit__quiet" :title="`${c.author}, ${dateTime(c.authored_at, now)}`">{{ ago(c.authored_at, now) }}</time>
             </summary>

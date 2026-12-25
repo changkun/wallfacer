@@ -112,7 +112,7 @@ The editor takes text files up to 2 MiB.
 
 ## The open task
 
-A click on a card opens the task. On the left stand its state, the next step, the reply to the agent, the settings, what it waits for and its pull request. On the right are the tabs. The address of the page names the task and the tab, so you can send it to somebody or come back to it.
+A click on a card opens the task. The tabs take most of the room. Beside them stand the next step, the reply to the agent, the details, what the task waits for and its pull request. The address of the page names the task and the tab, so you can send it to somebody or come back to it.
 
 ![A task, open at its overview](images/task-detail.png)
 

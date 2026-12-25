@@ -8,7 +8,7 @@ These scripts start the console on demo data, open every screen of it in a real 
 | `frontend/scripts/ui-shots/regen.sh` | Takes all pictures of the guide, the website and the README again, in light and dark. |
 | `frontend/scripts/ui-shots/demo.sh bash` | Starts the console on the demo data and leaves it running until the shell is closed. |
 
-`SKIP_BUILD=1` uses the `./wallfacer` that is there, and `PORT` chooses the port (8097 at first). Nothing here calls a model or touches your own data: the demo has a home folder of its own, and its agents are a stand-in that ends at once.
+`SKIP_BUILD=1` uses the `./wallfacer` that is there, and `PORT` chooses the port (8097 at first). Nothing here calls a model or touches your own data: the demo has a home folder of its own, its agents are a stand-in, and its clock says that it is afternoon.
 
 ## The files
 
@@ -18,7 +18,10 @@ These scripts start the console on demo data, open every screen of it in a real 
 | `inspect.mjs` | The rules that hold for every screen. |
 | `checks.mjs` | Opens the scenes in four windows: desktop, desktop in dark, tablet and phone. |
 | `snap.mjs` | Takes pictures of chosen scenes. |
-| `seed.mjs` | Writes the demo data: a workspace, its tasks in every state, its chats, and the settings. |
+| `seed.mjs`, `seed/` | Write the demo data: a day of work on tally, a small time tracker. The head of `seed.mjs` says which file writes what. |
+| `ids.mjs` | The tasks, routines and chats that the demo data and the scenes both name. |
+| `agent.mjs` | The stand-in for Claude Code and Codex. It answers at once, except for the task about signing out, on which it works until the server stops. |
+| `start.mjs` | Replies to that task once the server runs. The server gives up a task that was running before it started, so a running one cannot be written with the data. |
 | `demo.sh` | Builds, writes the demo data, installs Playwright outside the repository and starts the server. |
 
 ## What is checked
@@ -43,3 +46,9 @@ SKIP_BUILD=1 frontend/scripts/ui-shots/ui-test.sh --only board,task-done --shots
 ## Pictures of the guide
 
 `docs/guide/images/` holds each picture twice, `name.png` and `name-dark.png`. A page names only the light one, and the console shows the one that fits the theme.
+
+## The demo data
+
+The demo is a git repository with the history of three weeks, and the tasks that made its commits. Everything is dated from now backwards, so the numbers and the order are the same on every run while the dates move along.
+
+A task is a story in `seed/tasks.mjs`: its prompt, and for each turn the steps, the answer, the minutes and the cost. `seed/write-task.mjs` makes the record, the events, the output, the usage and the summary from it, so that no two screens disagree. The changes of a task are in `seed/workspace.mjs`, as a commit when it is done and as a working copy when it is not.

@@ -1,0 +1,25 @@
+package report
+
+import (
+	"strings"
+	"time"
+
+	"example.com/tally/internal/entries"
+)
+
+// Tags adds up the week by the words of the notes that begin with a #.
+func Tags(all []entries.Entry, now time.Time) map[string]time.Duration {
+	from := WeekStart(now)
+	totals := map[string]time.Duration{}
+	for _, e := range all {
+		if e.Start.Before(from) {
+			continue
+		}
+		for word := range strings.FieldsSeq(e.Note) {
+			if tag, ok := strings.CutPrefix(word, "#"); ok {
+				totals[tag] += e.Length(now)
+			}
+		}
+	}
+	return totals
+}

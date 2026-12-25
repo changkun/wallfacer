@@ -11,6 +11,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/speccomment"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -88,7 +89,7 @@ func TestCommentRelayBroadcast(t *testing.T) {
 		if ev.Op != speccomment.OpCreate || ev.Thread == nil || ev.Thread.ID != "z" {
 			t.Fatalf("broadcast event = %+v, want the create", ev)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(testwait.Limit):
 		t.Fatal("subscriber did not receive the broadcast")
 	}
 }

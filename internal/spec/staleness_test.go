@@ -55,3 +55,18 @@ func TestScanStaleCandidates(t *testing.T) {
 		t.Errorf("after updated bump, candidates = %+v, want none", got)
 	}
 }
+
+func TestDayAfter_FollowsTheClockOfTheServer(t *testing.T) {
+	t.Parallel()
+	west := time.FixedZone("west", -8*3600)
+	updated := time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC) // "2026-12-24" in a spec
+	sameEvening := time.Date(2026, 12, 24, 17, 0, 0, 0, west)
+	nextMorning := time.Date(2026, 12, 25, 0, 1, 0, 0, west)
+	from := dayAfter(updated, west)
+	if !sameEvening.Before(from) {
+		t.Errorf("a change at %s counts as later than its day, which ends at %s", sameEvening, from)
+	}
+	if nextMorning.Before(from) {
+		t.Errorf("a change at %s does not count, although the day ended at %s", nextMorning, from)
+	}
+}
