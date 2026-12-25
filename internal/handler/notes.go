@@ -38,7 +38,15 @@ var (
 
 // Notes returns the notes of the workspace.
 func (b *Board) Notes() notes.Folder {
-	return notes.In(filepath.Join(b.workspace.DataDir, b.key, "notes"))
+	return notes.Of(filepath.Join(b.workspace.DataDir, b.key))
+}
+
+// tellOfNotes is what an agent of the workspace is told of its notes.
+func (b *Board) tellOfNotes() string {
+	if b.record().NotesHidden {
+		return ""
+	}
+	return b.Notes().Tell("")
 }
 
 // failNote answers a request about a note that failed with err. otherwise is what a

@@ -53,6 +53,9 @@ type Folder struct {
 // In returns the notes that are in dir, which need not exist.
 func In(dir string) Folder { return Folder{dir: dir} }
 
+// Of returns the notes of the workspace whose data are in the folder data.
+func Of(data string) Folder { return In(filepath.Join(data, "notes")) }
+
 // changing makes reading a note and writing it again one step. The files are small,
 // so all notes share it.
 var changing sync.Mutex

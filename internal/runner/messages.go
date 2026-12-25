@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -18,12 +19,12 @@ const goOnPrompt = "Continue where you stopped."
 
 // promptsFor returns what the agent of a task is told in its next turn. The
 // first one is for an agent that knows the conversation. The second one is for
-// one that does not: it holds the task, what tasks there are beside it, how its
-// last turn ended, and what is new.
-func promptsFor(task *store.Task, others string, messages []store.Message) (prompt, fresh string) {
+// one that does not: it holds the task, what there is beside it in the workspace,
+// how its last turn ended, and what is new.
+func promptsFor(task *store.Task, beside string, messages []store.Message) (prompt, fresh string) {
 	news := sayMessages(messages)
 	if task.Turns == 0 && task.Result == nil {
-		first := paragraphs(task.Prompt, others, news)
+		first := paragraphs(task.Prompt, beside, news)
 		return first, first
 	}
 	if news == "" {
@@ -33,7 +34,7 @@ func promptsFor(task *store.Task, others string, messages []store.Message) (prom
 	if task.Result != nil && strings.TrimSpace(*task.Result) != "" {
 		last = "You have worked on this before. Your last turn ended with:\n\n" + strings.TrimSpace(*task.Result)
 	}
-	return news, paragraphs(task.Prompt, others, last, news)
+	return news, paragraphs(task.Prompt, beside, last, news)
 }
 
 // tellOfOthers tells an agent where it finds the other tasks and how it writes to
@@ -58,6 +59,15 @@ asks: yes
 
 Write "asks: yes" only when you cannot go on without the answer, and then end your turn: the answer starts the next one. If you cannot write to the folder, put the same lines at the end of your last answer, after a line that says only %q. Write only what another task needs to know, and never to thank or to confirm.`,
 		r.folderOf(t.id), letterMark)
+}
+
+// tellOfNotes tells the agent of a task where the notes of the workspace are, and which of
+// them the task comes from.
+func (r *Runner) tellOfNotes(t taskRecord, from string) string {
+	if r.choicesOf(r.homeOf(t.id)).NotesHidden {
+		return ""
+	}
+	return notes.Of(t.store.DataDir()).Tell(from)
 }
 
 // sayMessages puts messages into words. One of a person or of Wallfacer speaks for

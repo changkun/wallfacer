@@ -140,6 +140,8 @@ type workspaceDTO struct {
 	// has the choices of those that differ, by folder.
 	Shipping   workspace.Shipping            `json:"shipping"`
 	ShippingOf map[string]workspace.Shipping `json:"shipping_of"`
+	// NotesHidden is whether the agents are not told of the notes.
+	NotesHidden bool `json:"notes_hidden"`
 }
 
 func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspaceDTO {
@@ -160,6 +162,7 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 		OpenedAt:        ws.OpenedAt,
 		Shipping:        ws.ShippingFor(""), // no folder has this name, so it has no choice of its own
 		ShippingOf:      of,
+		NotesHidden:     ws.NotesHidden,
 	}
 }
 
@@ -245,8 +248,9 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		MaxTestParallel jsontext.Value `json:"max_test_parallel"`
 		MaxTurnsAlone   jsontext.Value `json:"max_turns_alone"`
 		// ShippingOf replaces the choices of all repositories that differ.
-		Shipping   *workspace.Shipping           `json:"shipping"`
-		ShippingOf map[string]workspace.Shipping `json:"shipping_of"`
+		Shipping    *workspace.Shipping           `json:"shipping"`
+		ShippingOf  map[string]workspace.Shipping `json:"shipping_of"`
+		NotesHidden *bool                         `json:"notes_hidden"`
 	}](w, r)
 	if !ok {
 		return
@@ -286,6 +290,9 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		}
 		if req.ShippingOf != nil {
 			ws.ShippingOf = req.ShippingOf
+		}
+		if req.NotesHidden != nil {
+			ws.NotesHidden = *req.NotesHidden
 		}
 	})
 	if err != nil {

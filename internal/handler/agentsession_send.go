@@ -237,6 +237,7 @@ func (b *Board) startTurn(ctx context.Context, chats *agentsession.Manager, turn
 		workspaces:   b.Folders(),
 		usageKey:     b.key,
 		shipping:     func(folder string) workspace.Shipping { return b.record().ShippingFor(folder) },
+		notes:        b.tellOfNotes(),
 	}
 	if refused := b.prepareTurn(ctx, &t); refused != nil {
 		return refused
@@ -346,6 +347,9 @@ func (h *Handler) buildPrompt(ctx context.Context, t *agentTurn) (notice *agents
 		t.prompt = specLine(t.focusedSpec) + t.prompt
 	}
 
+	if t.notes != "" {
+		t.prompt = t.notes + "\n\n" + t.prompt
+	}
 	if t.pinnedTask == "" {
 		t.prompt = agentsession.AssemblePrompt(h.runner.Prompts(), t.workspaces, t.focusedSpec, t.prompt)
 	} else if about := taskInstructions(ctx, h.runner.Prompts(), t.store, t.pinnedTask); about != "" {

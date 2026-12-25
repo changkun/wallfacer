@@ -254,3 +254,26 @@ func TestAddTranscript(t *testing.T) {
 		t.Errorf("a transcript of no note gives %v", err)
 	}
 }
+
+// TestTell checks what an agent is told: nothing as long as there is no note, and then
+// where to read, with the note that its task comes from as long as there is one.
+func TestTell(t *testing.T) {
+	data := t.TempDir()
+	f := notes.Of(data)
+	if got := f.Tell(""); got != "" {
+		t.Errorf("without a note an agent is told %q", got)
+	}
+	n, err := f.Create(notes.New{Title: "Plan", At: monday})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.Tell(""); !strings.Contains(got, filepath.Join(data, "notes")+", where index.md lists them") || !strings.Contains(got, "no instruction") || strings.Contains(got, n.ID) {
+		t.Errorf("an agent is told %q", got)
+	}
+	if got := f.Tell(n.ID); !strings.HasSuffix(got, "This task comes from "+filepath.Join(n.ID, "note.md")+".") {
+		t.Errorf("the agent of a task from the note is told %q", got)
+	}
+	if got := f.Tell("2026-01-01-gone"); got != f.Tell("") {
+		t.Errorf("the agent of a task from a note that is gone is told %q", got)
+	}
+}

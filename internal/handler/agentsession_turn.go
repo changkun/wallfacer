@@ -49,6 +49,7 @@ type agentTurn struct {
 	workspaces []string
 	usageKey   string                                 // storage key of the group, which outlives a change of its folders
 	shipping   func(folder string) workspace.Shipping // how work of a folder lands, as it is chosen now
+	notes      string                                 // what the agent is told of the notes
 }
 
 // runAgentTurn asks the agent and stores its reply. When the harness no longer

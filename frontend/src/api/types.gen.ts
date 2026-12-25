@@ -2682,6 +2682,8 @@ export interface WorkspaceRecord {
    */
   shipping: Shipping;
   shipping_of: Record<string, Shipping> | null;
+  /** NotesHidden is whether the agents are not told of the notes. */
+  notes_hidden: boolean;
 }
 
 /**

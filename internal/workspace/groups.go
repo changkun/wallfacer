@@ -63,6 +63,9 @@ type Workspace struct {
 	Shipping   Shipping            `json:"shipping,omitzero"`
 	ShippingOf map[string]Shipping `json:"shipping_of,omitempty"`
 
+	// NotesHidden keeps from the agents of the workspace that it has notes.
+	NotesHidden bool `json:"notes_hidden,omitzero"`
+
 	// CreatedBy is the subject of the person who made the workspace, empty when
 	// nobody was signed in. It means the same as store.Task.CreatedBy.
 	CreatedBy string `json:"created_by,omitempty"`
