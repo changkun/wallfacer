@@ -1,0 +1,222 @@
+// Opening a folder: in the menu of workspaces, from the search and on the first
+// page. The folder window is always a stand-in for the answer of the server.
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { ServerConfig, Workspace } from '../api/types';
+import { useConfigStore } from '../stores/config';
+import { useUiStore } from '../stores/ui';
+import { useWorkspacesStore } from '../stores/workspaces';
+import { useToastStore } from '../ui/toast';
+import { Refusal, alerts, control, fill, key, press, serve, settle, show, stores } from '../../tests/page';
+import FirstRunPage from './FirstRunPage.vue';
+import WorkspaceMenu from './WorkspaceMenu.vue';
+
+const all = [
+  { id: 'one', name: 'app', folders: ['/Users/me/app'] },
+  { id: 'two', name: 'site', folders: ['/Users/me/work/shop'] },
+  { id: 'three', name: 'docs', folders: ['/srv/manual'] },
+] as Workspace[];
+const list = (folder_window: boolean) => ({ 'GET /api/workspaces': { workspaces: all, active_id: 'one', folder_window } });
+const opened = { workspace_id: 'new', workspaces: ['/Users/me/new'] };
+const noWindow = new Refusal(501, 'no desktop', 'folder_picker_unavailable');
+
+let pinia: ReturnType<typeof stores>;
+beforeEach(() => {
+  pinia = stores();
+  useConfigStore().server = { workspace_id: 'one', workspaces: all[0].folders } as ServerConfig;
+  useWorkspacesStore().workspaces = [...all];
+});
+const showMenu = () => show(WorkspaceMenu, { pinia, props: { collapsed: false, connState: 'ok' } });
+const openMenu = async () => { await showMenu(); await press(/^Workspace: app/); };
+const field = () => document.querySelector<HTMLInputElement>('[role="combobox"]')!;
+const rows = () => [...document.querySelectorAll('[role="option"]')].map((el) => el.textContent!.replace(/\s+/g, ' ').trim());
+const selected = () => document.querySelector('[aria-selected="true"]')?.textContent!.trim();
+const isOpen = () => document.querySelector('.workspace-panel') !== null;
+
+describe('the menu of workspaces', () => {
+  it('has the focus in its field, and all workspaces with the last one first', async () => {
+    serve(list(true));
+    await openMenu();
+    expect(document.activeElement).toBe(field());
+    expect(rows()).toEqual(['app', 'site', 'docs', 'Open a folder…']);
+  });
+
+  it('finds a workspace by its name and by its path', async () => {
+    serve(list(true));
+    await openMenu();
+    await fill(field(), 'SIT');
+    expect(rows()).toEqual(['site', 'Open a folder…']);
+    await fill(field(), 'manual');
+    expect(rows()).toEqual(['docs', 'Open a folder…']);
+    await fill(field(), '~/work');
+    expect(rows()).toEqual(['Open ~/work', 'site', 'Open a folder…']);
+  });
+
+  it('says when nothing is found, and Enter does nothing then', async () => {
+    const server = serve(list(true));
+    await openMenu();
+    await fill(field(), 'zebra');
+    expect(document.body.textContent).toContain('No workspace has this in its name or path.');
+    await key(field(), 'Enter');
+    expect(server.calls.map((c) => c.call)).toEqual(['GET /api/workspaces']);
+    expect(isOpen()).toBe(true);
+  });
+
+  it('goes through the rows with the arrows, round the ends, and opens one on Enter', async () => {
+    const server = serve({ ...list(true), 'POST /api/workspaces/two/activate': { workspace_id: 'two', workspaces: all[1].folders }, 'GET /api/tasks': [] });
+    await openMenu();
+    expect(selected()).toBe('app');
+    await key(field(), 'ArrowUp');
+    expect(selected()).toBe('Open a folder…');
+    await key(field(), 'ArrowDown');
+    await key(field(), 'ArrowDown');
+    expect(document.getElementById(field().getAttribute('aria-activedescendant')!)!.textContent).toContain('site');
+    await key(field(), 'Enter');
+    expect(server.sent('POST /api/workspaces/two/activate')).toHaveLength(1);
+    expect(isOpen()).toBe(false);
+  });
+
+  it('closes on Escape and gives the focus back', async () => {
+    serve(list(true));
+    await showMenu();
+    control(/^Workspace: app/).focus();
+    await press(/^Workspace: app/);
+    await key(field(), 'Escape');
+    expect(isOpen()).toBe(false);
+    expect(document.activeElement).toBe(control(/^Workspace: app/));
+  });
+
+  it('leaves Enter to the input method while a word is composed', async () => {
+    const server = serve(list(true));
+    await openMenu();
+    await fill(field(), '/srv/new');
+    await key(field(), 'Enter', { isComposing: true });
+    expect(server.calls).toHaveLength(1);
+  });
+
+  it('opens the folder of a path that is typed', async () => {
+    const server = serve({ ...list(true), 'POST /api/workspaces/open': opened, 'GET /api/tasks': [] });
+    await openMenu();
+    await fill(field(), ' ~/new ');
+    expect(selected()).toBe('Open ~/new');
+    await key(field(), 'Enter');
+    expect(server.sent('POST /api/workspaces/open')).toEqual([{ path: '~/new' }]);
+    expect(useWorkspacesStore().activeId).toBe('new');
+    expect(isOpen()).toBe(false);
+  });
+
+  it('says below the field what is wrong with a path, until it is changed', async () => {
+    serve({ ...list(true), 'POST /api/workspaces/open': new Refusal(400, 'There is no folder at this path.', 'folder_not_found') });
+    await openMenu();
+    await fill(field(), '/srv/none');
+    await key(field(), 'Enter');
+    expect(alerts()).toEqual(['The folder was not opened. There is no folder at this path.']);
+    expect(field().value).toBe('/srv/none');
+    expect(field().getAttribute('aria-invalid')).toBe('true');
+    expect(useToastStore().toasts).toEqual([]);
+    await fill(field(), '/srv/non');
+    expect(alerts()).toEqual([]);
+  });
+
+  it('opens the folder that is chosen in the folder window', async () => {
+    const server = serve({ ...list(true), 'POST /api/workspaces/pick-folder': { path: '/Users/me/new/' }, 'POST /api/workspaces/open': opened, 'GET /api/tasks': [] });
+    await openMenu();
+    await press('Open a folder…');
+    expect(server.sent('POST /api/workspaces/open')).toEqual([{ path: '/Users/me/new/' }]);
+    expect(isOpen()).toBe(false);
+  });
+
+  it('stays as it is when the folder window is closed without a choice', async () => {
+    const server = serve({ ...list(true), 'POST /api/workspaces/pick-folder': { cancelled: true } });
+    await openMenu();
+    await press('Open a folder…');
+    expect(server.sent('POST /api/workspaces/open')).toEqual([]);
+    expect(isOpen()).toBe(true);
+    expect(alerts()).toEqual([]);
+  });
+
+  it('says beforehand that the path has to be entered, and leads to the field', async () => {
+    const server = serve(list(false));
+    await openMenu();
+    expect(rows().at(-1)).toBe('Open a folder…Enter the path of the folder in the field above.');
+    field().blur();
+    await press(/^Open a folder…/);
+    expect(document.activeElement).toBe(field());
+    expect(server.calls.map((c) => c.call)).toEqual(['GET /api/workspaces']);
+  });
+
+  it('says so afterwards when the window turns out to be missing', async () => {
+    serve({ ...list(true), 'POST /api/workspaces/pick-folder': noWindow });
+    await openMenu();
+    field().blur();
+    await press('Open a folder…');
+    expect(rows().at(-1)).toContain('Enter the path of the folder in the field above.');
+    expect(document.activeElement).toBe(field());
+    expect(alerts()).toEqual([]);
+  });
+
+  it('opens from the search and goes on to the folder window', async () => {
+    const server = serve({ ...list(true), 'POST /api/workspaces/pick-folder': { cancelled: true } });
+    await showMenu();
+    useUiStore().openFolder();
+    await settle();
+    expect(isOpen()).toBe(true);
+    expect(server.sent('POST /api/workspaces/pick-folder')).toHaveLength(1);
+    // Also when the menu is open already.
+    useUiStore().openFolder();
+    await settle();
+    expect(server.sent('POST /api/workspaces/pick-folder')).toHaveLength(2);
+    // Only once: the next time the menu is only a menu.
+    await key(field(), 'Escape');
+    await press(/^Workspace: app/);
+    expect(server.sent('POST /api/workspaces/pick-folder')).toHaveLength(2);
+  });
+});
+
+describe('the first page', () => {
+  const path = () => document.querySelector<HTMLInputElement>('input')!;
+  beforeEach(() => { useConfigStore().server = { workspace_id: '', workspaces: [] as string[] } as ServerConfig; });
+
+  it('asks for a folder, and opens the one that is chosen', async () => {
+    useWorkspacesStore().workspaces = [];
+    const server = serve({ 'POST /api/workspaces/pick-folder': { path: '/Users/me/new' }, 'POST /api/workspaces/open': opened, 'GET /api/tasks': [] });
+    const { host } = await show(FirstRunPage, { pinia });
+    expect(host.querySelector('h1')!.textContent).toBe('Which folder should the agents work in?');
+    expect(host.textContent).not.toContain('Recent');
+    await press('Open a folder…');
+    expect(server.sent('POST /api/workspaces/open')).toEqual([{ path: '/Users/me/new' }]);
+    expect(useWorkspacesStore().activeId).toBe('new');
+  });
+
+  it('opens a path that is typed, or says what is wrong with it', async () => {
+    let answer: unknown = new Refusal(400, 'This path leads to a file.', 'folder_is_file');
+    const server = serve({ 'POST /api/workspaces/open': () => answer, 'GET /api/tasks': [] });
+    await show(FirstRunPage, { pinia });
+    expect((control('Open') as HTMLButtonElement).disabled).toBe(true);
+    await fill(path(), '~/notes.txt');
+    await press('Open');
+    expect(alerts()).toEqual(['The folder was not opened. This path leads to a file.']);
+    answer = opened;
+    await fill(path(), '~/new');
+    await press('Open');
+    expect(alerts()).toEqual([]);
+    expect(server.sent('POST /api/workspaces/open')).toEqual([{ path: '~/notes.txt' }, { path: '~/new' }]);
+  });
+
+  it('asks for the path where there is no folder window', async () => {
+    serve({ 'POST /api/workspaces/pick-folder': noWindow });
+    const { host } = await show(FirstRunPage, { pinia });
+    await press('Open a folder…');
+    expect(() => control('Open a folder…')).toThrow();
+    expect(host.textContent).toContain('Enter the path of the folder.');
+    expect(document.activeElement).toBe(path());
+  });
+
+  it('lists the workspaces there are', async () => {
+    const server = serve({ 'POST /api/workspaces/two/activate': { workspace_id: 'two' }, 'GET /api/tasks': [] });
+    const { host } = await show(FirstRunPage, { pinia });
+    expect(host.textContent).toContain('Recent');
+    expect(host.textContent).toContain('~/work/shop');
+    await press(/^site/);
+    expect(server.calls[0].call).toBe('POST /api/workspaces/two/activate');
+  });
+});

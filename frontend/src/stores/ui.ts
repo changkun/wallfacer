@@ -13,7 +13,13 @@ export const useUiStore = defineStore('ui', () => {
   }
 
   const showShortcuts = ref(false);
-  const showNewWorkspace = ref(false);
+  // The menu of workspaces. With folderWanted it goes on to choosing a folder.
+  const showWorkspaces = ref(false);
+  const folderWanted = ref(false);
+  function openFolder() {
+    folderWanted.value = true;
+    showWorkspaces.value = true;
+  }
   // The workspace whose settings are open.
   const editWorkspaceId = ref<string | null>(null);
   const showSystemPrompts = ref(false);
@@ -52,7 +58,7 @@ export const useUiStore = defineStore('ui', () => {
 
   return {
     showPalette, paletteSeed, openPaletteWith,
-    showShortcuts, showNewWorkspace, editWorkspaceId, showSystemPrompts,
+    showShortcuts, showWorkspaces, folderWanted, openFolder, editWorkspaceId, showSystemPrompts,
     switchingWorkspace, railOpen,
     newTask, editTaskId, limitsTaskId, showExplorer, showTrash,
     topbarActions, setTopbarActions, clearTopbarActions,

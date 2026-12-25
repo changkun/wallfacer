@@ -307,6 +307,15 @@ button {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A path in one line. Its end says more than its beginning, so that is kept. */
+.path-line {
+  overflow: hidden;
+  direction: rtl;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  unicode-bidi: plaintext;
+}
 .row-meta {
   font-size: var(--fs-10);
   color: var(--ink-3);

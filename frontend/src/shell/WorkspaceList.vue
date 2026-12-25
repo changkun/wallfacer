@@ -1,0 +1,239 @@
+<script setup lang="ts">
+// What is in the menu of workspaces: a field to search or to enter a path, the
+// workspaces, and the way to open another folder. The field keeps the focus
+// while the arrows move through the rows, as in the search of the console.
+import { computed, nextTick, onMounted, ref, useId, watch } from 'vue';
+import AppIcon from '../ui/AppIcon.vue';
+import { useAction } from '../ui/action';
+import { isComposing } from '../ui/composing';
+import { isPath } from '../lib/paths';
+import { shortPath } from '../lib/workspaceName';
+import type { Workspace } from '../api/types';
+import { useConfigStore } from '../stores/config';
+import { useTaskStore } from '../stores/tasks';
+import { useUiStore } from '../stores/ui';
+import { useWorkspacesStore } from '../stores/workspaces';
+import WorkspacesProblem from './WorkspacesProblem.vue';
+import { useFolderChoice } from './useFolderChoice';
+
+const emit = defineEmits<{ close: [] }>();
+
+const config = useConfigStore();
+const tasks = useTaskStore();
+const ui = useUiStore();
+const workspaces = useWorkspacesStore();
+
+const list = ref<HTMLElement | null>(null);
+const id = useId();
+const { typed, field, choose, enter, busy, error } = useFolderChoice(async (path) => {
+  await workspaces.openFolder(path);
+  emit('close');
+}, 'The folder was not opened.');
+// The field has to be there first, for a system without a folder window.
+onMounted(() => watch(() => ui.folderWanted, (wanted) => {
+  if (!wanted) return;
+  ui.folderWanted = false;
+  void choose();
+}, { immediate: true }));
+
+const text = computed(() => typed.value.trim());
+const found = computed(() => {
+  const wanted = text.value.toLowerCase();
+  return workspaces.workspaces.filter((w) =>
+    [workspaces.partsOf(w.id).label, ...w.folders, ...w.folders.map(shortPath)].some((t) => t.toLowerCase().includes(wanted)));
+});
+
+const PATH = 'path';
+const CHOOSE = 'choose';
+const rows = computed(() => [...(isPath(text.value) ? [PATH] : []), ...found.value.map((w) => w.id), CHOOSE]);
+const selected = ref('');
+watch(text, () => { selected.value = ''; });
+// Enter must not open a window when the search has found nothing.
+const row = computed(() => rows.value.find((r) => r === selected.value) ?? rows.value.find((r) => r !== CHOOSE));
+
+function run(what: string | undefined) {
+  if (what === PATH) void enter();
+  else if (what === CHOOSE) void choose();
+  else if (what) pick(workspaces.workspaces.find((w) => w.id === what)!);
+}
+
+const activation = useAction((to: string) => workspaces.activate(to), { failed: 'The workspace was not opened.' });
+function pick(w: Workspace) {
+  if (w.folders.length === 0) return edit(w.id);
+  emit('close');
+  if (!workspaces.isActive(w.id)) void activation.run(w.id);
+}
+function edit(of: string) {
+  emit('close');
+  ui.editWorkspaceId = of;
+}
+
+async function move(step: 1 | -1) {
+  const all = rows.value;
+  const at = row.value ? all.indexOf(row.value) : step > 0 ? -1 : 0;
+  selected.value = all[(at + step + all.length) % all.length];
+  await nextTick();
+  list.value?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' });
+}
+function onEnter(e: KeyboardEvent) {
+  if (!isComposing(e)) run(row.value);
+}
+
+/** The tasks at work and waiting in a workspace, also in one that is not on screen. */
+function activity(of: string): string {
+  const { counts } = tasks;
+  const key = config.server?.workspace_groups?.find((g) => g.id === of)?.key;
+  const elsewhere = config.server?.active_groups?.find((g) => g.key === key);
+  const running = workspaces.isActive(of) ? counts.running : elsewhere?.in_progress ?? 0;
+  const waiting = workspaces.isActive(of) ? counts.waiting + counts.failed : elsewhere?.waiting ?? 0;
+  return [running && `${running} running`, waiting && `${waiting} waiting`].filter(Boolean).join(', ');
+}
+</script>
+
+<template>
+  <div class="field-wrap">
+    <AppIcon name="search" :size="14" />
+    <input
+      ref="field" v-model="typed" class="field" type="text" role="combobox" aria-expanded="true" :aria-controls="id"
+      :aria-activedescendant="row && `${id}-${row}`" :aria-invalid="error !== ''" aria-label="Search or enter a path" placeholder="Search or enter a path"
+      autocomplete="off" autocapitalize="off" spellcheck="false"
+      @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" @keydown.enter.prevent="onEnter"
+    >
+  </div>
+  <p v-if="error" class="workspace-problem" role="alert">{{ error }}</p>
+  <WorkspacesProblem class="workspace-problem" />
+
+  <!-- A press on a row leaves the focus in the field. -->
+  <div :id="id" ref="list" class="workspace-rows" role="listbox" aria-label="Workspaces" @mousedown.prevent>
+    <div class="workspace-scroll">
+      <div
+        v-if="rows[0] === PATH" :id="`${id}-${PATH}`" class="workspace-pick" role="option" :aria-selected="row === PATH"
+        :aria-disabled="busy('path') || undefined" :title="text" @click="run(PATH)" @mousemove="selected = PATH"
+      >
+        <AppIcon name="folder" :size="14" /><span class="workspace-text workspace-path">Open {{ text }}</span>
+      </div>
+      <div v-if="found.length" role="group" aria-label="Recent">
+        <div class="eyebrow workspace-group">Recent</div>
+        <div v-for="w in found" :key="w.id" class="workspace-row">
+          <div
+            :id="`${id}-${w.id}`" class="workspace-pick" role="option" :aria-selected="row === w.id" :aria-current="workspaces.isActive(w.id) || undefined"
+            :title="[workspaces.partsOf(w.id).label, ...w.folders].join('\n')" @click="run(w.id)" @mousemove="selected = w.id"
+          >
+            <AppIcon name="folder" :size="14" />
+            <span class="workspace-text">
+              <span class="workspace-label">{{ workspaces.partsOf(w.id).label }}</span>
+              <span v-if="workspaces.partsOf(w.id).place" class="workspace-quiet path-line">{{ workspaces.partsOf(w.id).place }}</span>
+            </span>
+            <span class="workspace-note">{{ w.folders.length ? activity(w.id) : 'needs a folder' }}</span>
+            <AppIcon v-if="workspaces.isActive(w.id)" class="workspace-check" name="check" :size="14" />
+          </div>
+          <button
+            type="button" class="icon-btn sm" title="Settings of this workspace"
+            :aria-label="`Settings of ${workspaces.nameOf(w.id)}`" @click="edit(w.id)"
+          ><AppIcon name="settings" :size="14" /></button>
+        </div>
+      </div>
+      <p v-else-if="text && rows[0] !== PATH" class="workspace-none">No workspace has this in its name or path.</p>
+    </div>
+    <div class="workspace-line" />
+    <div
+      :id="`${id}-${CHOOSE}`" class="workspace-pick workspace-choose" role="option" :aria-selected="row === CHOOSE"
+      :aria-disabled="busy('window') || undefined" @click="run(CHOOSE)" @mousemove="selected = CHOOSE"
+    >
+      <AppIcon name="add" :size="14" />
+      <span class="workspace-text">
+        <span>Open a folder…</span>
+        <span v-if="!workspaces.folderWindow" class="workspace-quiet" role="status">Enter the path of the folder in the field above.</span>
+      </span>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.workspace-rows {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  margin-top: 6px;
+}
+.workspace-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.workspace-group {
+  padding: 6px 8px 4px;
+}
+.workspace-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.workspace-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.workspace-pick[aria-selected='true'] {
+  background: var(--bg-sunk);
+}
+.workspace-pick > svg {
+  color: var(--ink-3);
+}
+.workspace-pick > .workspace-check {
+  color: var(--accent-ink);
+}
+.workspace-text {
+  flex: 1;
+  min-width: 0;
+}
+.workspace-text > span {
+  display: block;
+}
+.workspace-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-path {
+  overflow-wrap: anywhere;
+}
+.workspace-quiet {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.workspace-note {
+  flex: none;
+  font-size: var(--fs-10);
+  color: var(--ink-3);
+}
+.workspace-line {
+  flex: none;
+  height: 1px;
+  margin: 6px -6px;
+  background: var(--rule);
+}
+.workspace-choose {
+  flex: none;
+}
+.workspace-problem,
+.workspace-none {
+  margin: 0;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+.workspace-problem {
+  color: var(--err-ink);
+}
+.workspace-none {
+  color: var(--ink-3);
+}
+</style>

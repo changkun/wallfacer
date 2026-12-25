@@ -7,8 +7,6 @@ import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
 import { FakeEventSource, Refusal, alerts, control, fill, press, serve, settle, show, stores } from '../../tests/page';
 import BranchMenu from './BranchMenu.vue';
-import FirstRunPage from './FirstRunPage.vue';
-import NewWorkspaceForm from './NewWorkspaceForm.vue';
 import WorkspaceBranches from './WorkspaceBranches.vue';
 import WorkspaceDialog from './WorkspaceDialog.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
@@ -59,10 +57,10 @@ describe('the list of workspaces', () => {
   });
 
   it('is asked for anew when it is opened, since another window may have changed it', async () => {
-    serve({ 'GET /api/workspaces': { workspaces: [one, { ...two, name: 'shop' }], active_id: 'one' } });
+    serve({ 'GET /api/workspaces': { workspaces: [one, { ...two, name: 'shop' }], active_id: 'one', folder_window: true } });
     await menu();
     expect(control(/^shop/)).toBeTruthy();
-    expect(document.querySelector('.workspace-panel')!.textContent).not.toContain('old');
+    expect(() => control(/^old/)).toThrow();
   });
 
   it('says when it could not be loaded', async () => {
@@ -87,6 +85,23 @@ describe('the list of workspaces', () => {
     expect(toasts()).toEqual([expect.stringContaining('The folder is gone.')]);
     expect(useWorkspacesStore().activeId).toBe('one');
     expect(useUiStore().switchingWorkspace).toBe(false);
+  });
+
+  it('says where those are that have the same name', async () => {
+    serve({ 'GET /api/workspaces': { workspaces: [one, { ...two, name: 'app', folders: ['/Users/me/old/app'] }], active_id: 'one' } });
+    await menu();
+    expect(document.querySelector('[aria-current]')!.textContent).toContain('app~');
+    expect(control(/^app~\/old/)).toBeTruthy();
+    expect(control('Settings of app (~/old)')).toBeTruthy();
+  });
+
+  it('is asked for again when another one was opened, which then comes first', async () => {
+    const server = serve({ 'GET /api/workspaces': { workspaces: [two, one, empty] } });
+    await show(WorkspaceMenu, { pinia, props: { collapsed: false, connState: 'ok' } });
+    useConfigStore().server = { workspace_id: 'two', workspaces: two.folders } as ServerConfig;
+    await settle();
+    expect(server.calls.map((c) => c.call)).toEqual(['GET /api/workspaces']);
+    expect(useWorkspacesStore().workspaces[0].id).toBe('two');
   });
 
   it('leads to the settings where a workspace has no folder', async () => {
@@ -181,58 +196,6 @@ describe('the branches', () => {
   });
 });
 
-describe('a new workspace', () => {
-  const chosen = { 'POST /api/workspaces/pick-folder': { path: '/Users/me/new' } };
-  const made = { id: 'new', name: 'new', folders: ['/Users/me/new'] };
-
-  it('is made from a folder, named after it, and opened', async () => {
-    const server = serve({
-      ...chosen, 'POST /api/workspaces': made, 'POST /api/workspaces/new/activate': { workspace_id: 'new' }, 'GET /api/tasks': [],
-    });
-    let created = 0;
-    await show(NewWorkspaceForm, { pinia, props: { onCreated: () => { created++; } } });
-    expect((control('Create the workspace') as HTMLButtonElement).disabled).toBe(true);
-    await press('Choose a folder…');
-    document.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
-    await settle();
-    expect(server.sent('POST /api/workspaces')).toEqual([{ name: 'new', folders: ['/Users/me/new'] }]);
-    expect(created).toBe(1);
-  });
-
-  it('is not made twice when only opening it failed', async () => {
-    let tries = 0;
-    const server = serve({
-      ...chosen, 'POST /api/workspaces': made, 'GET /api/tasks': [],
-      'POST /api/workspaces/new/activate': () => (++tries === 1 ? new Refusal(500, 'The folder cannot be read.') : { workspace_id: 'new' }),
-    });
-    await show(NewWorkspaceForm, { pinia });
-    await press('Choose a folder…');
-    const form = document.querySelector('form')!;
-    form.dispatchEvent(new Event('submit', { cancelable: true }));
-    await settle();
-    expect(alerts().join()).toContain('The folder cannot be read.');
-    form.dispatchEvent(new Event('submit', { cancelable: true }));
-    await settle();
-    expect(server.sent('POST /api/workspaces')).toHaveLength(1);
-    expect(tries).toBe(2);
-    expect(alerts()).toEqual([]);
-  });
-
-  it('lists the folders of the server where there is no folder dialog', async () => {
-    serve({
-      'POST /api/workspaces/pick-folder': new Refusal(501, 'no desktop', 'folder_picker_unavailable'),
-      'GET /api/workspaces/browse': { path: '/srv', entries: [{ name: 'app', path: '/srv/app', is_git_repo: true }, { name: '.cache', path: '/srv/.cache', is_git_repo: false }] },
-    });
-    const { host } = await show(NewWorkspaceForm, { pinia });
-    await press('Choose a folder…');
-    expect(host.textContent).not.toContain('.cache');
-    expect(() => control('Choose a folder…')).toThrow();
-    await press('Add app');
-    expect(host.querySelector('[aria-label="Folders of the workspace"]')!.textContent).toContain('/srv/app');
-    expect(toasts()).toEqual([]);
-  });
-});
-
 describe('the settings of a workspace', () => {
   const dialog = async (answers: Parameters<typeof serve>[0]) => {
     const server = serve(answers);
@@ -265,24 +228,28 @@ describe('the settings of a workspace', () => {
     expect(name.value).toBe('app');
   });
 
+  it('adds a folder, and says so beside the field when that is not possible', async () => {
+    const { server } = await dialog({
+      'PUT /api/workspaces/two': ({ folders }: { folders: string[] }) => ({
+        '~/lib': { ...two, folders: ['/Users/me/lib', '/Users/me/site'] }, '~/site': two,
+      })[folders.at(-1)!] ?? new Refusal(400, 'There is no folder at this path.', 'folder_not_found'),
+    });
+    const path = document.querySelector<HTMLInputElement>('.folder-chooser input')!;
+    const add = async (text: string) => { await fill(path, text); await press('Add'); };
+    await add('~/none');
+    expect(alerts()).toEqual(['The folder was not added. There is no folder at this path.']);
+    expect(path.value).toBe('~/none');
+    await add('~/site');
+    expect(alerts()).toEqual(['The folder was not added. It is already in this workspace.']);
+    await add('~/lib');
+    expect(alerts()).toEqual([]);
+    expect(path.value).toBe('');
+    expect(control('Remove /Users/me/lib')).toBeTruthy();
+    expect(server.sent('PUT /api/workspaces/two').at(-1)).toEqual({ folders: ['/Users/me/site', '~/lib'] });
+  });
+
   it('never takes the last folder away', async () => {
     await dialog({});
     expect((control('Remove /Users/me/site') as HTMLButtonElement).disabled).toBe(true);
-  });
-});
-
-describe('the first page', () => {
-  it('asks for a folder when there is no workspace', async () => {
-    useWorkspacesStore().workspaces = [];
-    const { host } = await show(FirstRunPage, { pinia });
-    expect(host.querySelector('h1')!.textContent).toBe('Which folder should the agents work in?');
-  });
-
-  it('lists the workspaces there are', async () => {
-    const server = serve({ 'POST /api/workspaces/two/activate': { workspace_id: 'two' }, 'GET /api/tasks': [] });
-    const { host } = await show(FirstRunPage, { pinia });
-    expect(host.textContent).toContain('~/site');
-    await press(/^site/);
-    expect(server.calls[0].call).toBe('POST /api/workspaces/two/activate');
   });
 });

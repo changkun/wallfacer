@@ -1,39 +1,15 @@
 <script setup lang="ts">
-// The folders of a workspace, with the ways to add one: the system's own
-// dialog, or the list of the server's folders where there is none.
-import { ref } from 'vue';
-import { api, ApiError } from '../api/client';
+// The folders of a workspace, to remove some and to add others.
 import AppIcon from '../ui/AppIcon.vue';
-import { useAction } from '../ui/action';
 import { shortPath } from '../lib/workspaceName';
-import FolderBrowser from './FolderBrowser.vue';
+import FolderChooser from './FolderChooser.vue';
 
-const props = defineProps<{
+defineProps<{
   folders: string[];
   busy?: boolean;
-  /** Keeps the last folder: a workspace that exists cannot be without one. */
-  keepOne?: boolean;
+  add: (path: string) => Promise<unknown>;
 }>();
-const emit = defineEmits<{ add: [path: string]; remove: [path: string] }>();
-
-const browsing = ref(false);
-const noSystemDialog = ref(false);
-
-function add(path: string) {
-  if (!props.folders.includes(path)) emit('add', path);
-}
-
-const choosing = useAction(async () => {
-  try {
-    const { path } = await api<{ path?: string }>('POST', '/api/workspaces/pick-folder');
-    if (path) add(path);
-  } catch (e) {
-    // The server runs without a desktop, as in the cloud.
-    if (!(e instanceof ApiError && e.code === 'folder_picker_unavailable')) throw e;
-    noSystemDialog.value = true;
-    browsing.value = true;
-  }
-}, { failed: 'The folder dialog was not opened.' });
+const emit = defineEmits<{ remove: [path: string] }>();
 </script>
 
 <template>
@@ -41,23 +17,15 @@ const choosing = useAction(async () => {
     <ul v-if="folders.length" aria-label="Folders of the workspace">
       <li v-for="path in folders" :key="path">
         <AppIcon name="folder" :size="14" />
-        <span :title="path">{{ shortPath(path) }}</span>
+        <span class="path-line" :title="path">{{ shortPath(path) }}</span>
         <button
-          type="button" class="icon-btn sm" :aria-label="`Remove ${path}`" :disabled="busy || (keepOne && folders.length === 1)"
-          :title="keepOne && folders.length === 1 ? 'A workspace needs at least one folder' : 'Remove from the workspace'"
+          type="button" class="icon-btn sm" :aria-label="`Remove ${path}`" :disabled="busy || folders.length === 1"
+          :title="folders.length === 1 ? 'A workspace needs at least one folder' : 'Remove from the workspace'"
           @click="emit('remove', path)"
         ><AppIcon name="close" :size="13" /></button>
       </li>
     </ul>
-    <div class="workspace-folders-add">
-      <button v-if="!noSystemDialog" type="button" class="btn sm" :disabled="busy || choosing.busy()" @click="choosing.run()">
-        <AppIcon name="folder" :size="13" /> {{ folders.length ? 'Add a folder…' : 'Choose a folder…' }}
-      </button>
-      <button type="button" class="btn sm ghost" :aria-expanded="browsing" @click="browsing = !browsing">
-        {{ browsing ? 'Close the list' : 'Pick from a list' }}
-      </button>
-    </div>
-    <FolderBrowser v-if="browsing" :added="folders" :busy="busy" @add="add" />
+    <FolderChooser label="Add a folder…" verb="Add" failed="The folder was not added." :use="add" />
   </div>
 </template>
 
@@ -90,13 +58,6 @@ const choosing = useAction(async () => {
 .workspace-folders li > span {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font: 500 12px/1.4 var(--font-mono);
-}
-.workspace-folders-add {
-  display: flex;
-  gap: 8px;
 }
 </style>

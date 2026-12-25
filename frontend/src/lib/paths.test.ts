@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { basename, parentOf, trail, within } from './paths';
+import { basename, isPath, parentOf, within } from './paths';
 
 describe('paths', () => {
   it('goes up to the root and stops there', () => {
@@ -14,11 +14,9 @@ describe('paths', () => {
     expect(parentOf('C:\\')).toBe('');
   });
 
-  it('lists the folders on the way', () => {
-    expect(trail('/Users/me')).toEqual([
-      { label: '/', path: '/' }, { label: 'Users', path: '/Users' }, { label: 'me', path: '/Users/me' },
-    ]);
-    expect(trail('C:\\Users').map((s) => s.label)).toEqual(['C:', 'Users']);
+  it('are told from a name', () => {
+    for (const path of ['/srv', '~', '~/app', 'C:\\app', 'd:/app', '\\\\server\\share']) expect(isPath(path), path).toBe(true);
+    for (const name of ['', 'app', 'app/web', '~app', 'C:', 'a:b']) expect(isPath(name), name).toBe(false);
   });
 });
 

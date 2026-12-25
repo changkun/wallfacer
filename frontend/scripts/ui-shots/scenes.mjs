@@ -28,6 +28,12 @@ const answering = async (page) => {
   await page.route('**/api/agent/messages/stream?*', () => {});
 };
 
+// The server says this in place of what the demo has.
+const answers = (address, what) => (page) => page.route(address, async (route) => {
+  const answer = await route.fetch();
+  await route.fulfill({ response: answer, json: { ...await answer.json(), ...what } });
+});
+
 const task = (id, tab) => `/board?task=${id}${tab ? `&tab=${tab}` : ''}`;
 /** Writes to the agent about a line that it has changed. */
 async function comment(page) {
@@ -164,7 +170,13 @@ export const SCENES = {
   terminal: { at: '/board', open: press('Terminal'), settle: 800, foreign: '.xterm' },
   workspaces: { at: '/board', open: press(/^Workspace:/), wide: true },
   'workspace-settings': { at: '/board', open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
-  'new-workspace': { at: '/board', open: steps(press(/^Workspace:/), press('New workspace')), wide: true },
+  'workspaces-path': {
+    at: '/board', before: answers('**/api/workspaces', { folder_window: false }), wide: true,
+    open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a path' }).fill('~/projects/tally')),
+  },
+  'first-start': {
+    at: '/board', before: steps(answers('**/api/config', { workspaces: [], workspace_id: '' }), answers('**/api/workspaces', { workspaces: [] })),
+  },
   account: { at: '/board', open: press(/Sign in via/), wide: true },
   folded: { at: '/board', open: press('Narrow the navigation'), wide: true },
   navigation: { at: '/board', open: press('Open the navigation'), narrow: true },

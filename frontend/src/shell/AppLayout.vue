@@ -20,7 +20,6 @@ import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import AppRail from './AppRail.vue';
 import CommandPalette from './CommandPalette.vue';
-import NewWorkspaceDialog from './NewWorkspaceDialog.vue';
 import ShortcutsDialog from './ShortcutsDialog.vue';
 import Topbar from './Topbar.vue';
 import WorkspaceDialog from './WorkspaceDialog.vue';
@@ -90,7 +89,6 @@ useShortcuts({
 
     <ChatWindow v-if="chatStarted" v-show="chatShown" />
     <CommandPalette />
-    <NewWorkspaceDialog />
     <WorkspaceDialog />
     <SystemPromptsManager v-model="ui.showSystemPrompts" />
     <ShortcutsDialog />

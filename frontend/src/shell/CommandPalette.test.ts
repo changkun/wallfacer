@@ -42,10 +42,19 @@ describe('the search', () => {
   it('starts with the latest tasks and every command, and the field has the focus', async () => {
     await open();
     expect(titles().slice(0, 2)).toEqual(['Fix the rail', 'Ship the sheet']);
-    expect(titles()).toContain('New workspace');
+    expect(titles()).toContain('Open a folder…');
     expect(selected()).toBe('Fix the rail');
     expect(document.activeElement).toBe(field());
     expect(document.getElementById(field().getAttribute('aria-activedescendant')!)?.textContent).toContain('Fix the rail');
+  });
+
+  it('goes on to choosing a folder, also for the words "new workspace"', async () => {
+    await open();
+    await fill(field(), 'new workspace');
+    expect(selected()).toBe('Open a folder…');
+    await key(field(), 'Enter');
+    expect(useUiStore().showWorkspaces).toBe(true);
+    expect(useUiStore().folderWanted).toBe(true);
   });
 
   it('offers what needs a workspace only while one is open', async () => {

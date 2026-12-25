@@ -5,7 +5,8 @@ import { useAction } from '../ui/action';
 import { shortPath } from '../lib/workspaceName';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
-import NewWorkspaceForm from './NewWorkspaceForm.vue';
+import FolderChooser from './FolderChooser.vue';
+import WorkspacesProblem from './WorkspacesProblem.vue';
 
 const ui = useUiStore();
 const workspaces = useWorkspacesStore();
@@ -19,26 +20,27 @@ function open(id: string, folders: string[]) {
 
 <template>
   <main class="first-run">
+    <h1>Which folder should the agents work in?</h1>
+    <p>Choose your project. It becomes a workspace with its own board. You can add more folders and more workspaces later.</p>
+    <FolderChooser primary label="Open a folder…" verb="Open" failed="The folder was not opened." :use="workspaces.openFolder" />
+
+    <WorkspacesProblem />
     <template v-if="workspaces.workspaces.length">
-      <h1>Open a workspace</h1>
+      <h2>Recent</h2>
       <div class="card compact">
         <div class="rows">
           <button
             v-for="w in workspaces.workspaces" :key="w.id" type="button" class="row clickable first-run-row"
-            :disabled="opening.busy()" @click="open(w.id, w.folders)"
+            :disabled="opening.busy()" :title="w.folders.join('\n')" @click="open(w.id, w.folders)"
           >
             <span class="row-main">
-              <span class="row-title">{{ workspaces.nameOf(w.id) }}</span>
+              <span class="row-title">{{ workspaces.partsOf(w.id).label }}</span>
               <span class="row-help">{{ w.folders.length ? w.folders.map(shortPath).join(', ') : 'Needs a folder' }}</span>
             </span>
           </button>
         </div>
       </div>
-      <h2>Or set up a new one</h2>
     </template>
-    <h1 v-else>Which folder should the agents work in?</h1>
-    <p>Choose your project. It becomes a workspace with its own board. You can add more folders and more workspaces later.</p>
-    <NewWorkspaceForm />
   </main>
 </template>
 
@@ -74,5 +76,8 @@ function open(id: string, folders: string[]) {
   color: var(--ink);
   font: inherit;
   text-align: left;
+}
+.first-run-row .row-help {
+  overflow-wrap: anywhere;
 }
 </style>

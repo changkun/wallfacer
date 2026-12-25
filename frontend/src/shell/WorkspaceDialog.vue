@@ -50,6 +50,12 @@ function saveLimit(id: Limit) {
   if (!wrong[id]) save({ [id]: text === '' ? null : Number(text) });
 }
 
+async function addFolder(path: string) {
+  const { id, folders } = workspace.value!;
+  const after = await workspaces.update(id, { folders: [...folders, path] });
+  if (after.folders.length === folders.length) throw new Error('It is already in this workspace.');
+}
+
 const deletion = useAction((id: string) => workspaces.remove(id), {
   failed: 'The workspace was not deleted.', done: 'The workspace was deleted.',
 });
@@ -94,8 +100,7 @@ async function remove() {
 
       <h3 class="workspace-heading">Folders</h3>
       <WorkspaceFolders
-        :folders="workspace.folders" :busy="saving.busy('folders')" keep-one
-        @add="save({ folders: [...workspace.folders, $event] })"
+        :folders="workspace.folders" :busy="saving.busy('folders')" :add="addFolder"
         @remove="save({ folders: workspace.folders.filter((f) => f !== $event) })"
       />
     </template>

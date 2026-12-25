@@ -9,13 +9,23 @@ describe('shortPath', () => {
 });
 
 describe('workspaceNames', () => {
-  it('adds the folders where two workspaces have the same name', () => {
+  it('says where a workspace is when two have the same name', () => {
     const names = workspaceNames([
       { id: '1', name: 'app', folders: ['/Users/me/a/app'] },
       { id: '2', name: '', folders: ['/Users/me/b/app'] },
       { id: '3', name: 'docs', folders: ['/srv/docs'] },
+      { id: '4', name: 'app', folders: ['/Users/me/a/server'] },
+      { id: '5', name: 'app', folders: ['/srv/one', '/srv/two'] },
+      { id: '6', name: 'app', folders: [] },
     ]);
-    expect([...names.values()]).toEqual(['app (~/a/app)', 'app (~/b/app)', 'docs']);
+    expect([...names.values()]).toEqual([
+      { label: 'app', place: '~/a' },
+      { label: 'app', place: '~/b' },
+      { label: 'docs', place: '' },
+      { label: 'app', place: '~/a/server' },
+      { label: 'app', place: '/srv/one, /srv/two' },
+      { label: 'app', place: '' },
+    ]);
   });
 });
 

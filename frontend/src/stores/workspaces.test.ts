@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 
 const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
-vi.mock('../api/client', () => ({ api: apiMock }));
+vi.mock('../api/client', async (original) => ({ ...await original<object>(), api: apiMock }));
 
 import { useWorkspacesStore } from './workspaces';
 import { useConfigStore } from './config';
@@ -137,7 +137,7 @@ describe('workspaces store activate', () => {
       .mockResolvedValueOnce([]); // fetchTasks
     await store.activate('w2');
 
-    expect(apiMock).toHaveBeenCalledWith('POST', '/api/workspaces/w2/activate');
+    expect(apiMock).toHaveBeenCalledWith('POST', '/api/workspaces/w2/activate', undefined);
     expect(store.activeId).toBe('w2');
     expect(store.active?.id).toBe('w2');
     expect(store.isActive('w2')).toBe(true);

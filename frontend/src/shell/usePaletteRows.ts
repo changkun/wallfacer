@@ -36,6 +36,8 @@ export interface PaletteRow {
   snippetHtml?: string;
   snippet?: string;
   run: () => unknown;
+  /** Other words that find it. */
+  also?: string[];
   /** What else can be done with it. */
   more?: { id: string; label: string; title?: string; run: () => unknown }[];
 }
@@ -117,7 +119,7 @@ export function usePaletteRows(query: Ref<string>, open: () => boolean) {
       ...(chat.pageHasChat ? [] : [command('chat', chat.open ? 'Close the chat window' : 'Open the chat window', 'chat', () => chat.toggle(), 'chat')]),
       ...workspaces.workspaces.filter((w) => !workspaces.isActive(w.id) && w.folders.length)
         .map((w) => command(`workspace-${w.id}`, `Open the workspace ${workspaces.nameOf(w.id)}`, 'folder', () => opening.run(w.id))),
-      command('new-workspace', 'New workspace', 'folder', () => { ui.showNewWorkspace = true; }),
+      { ...command('open-folder', 'Open a folder…', 'folder', () => ui.openFolder()), also: ['New workspace'] },
       ...(workspaces.activeId ? [command('workspace-settings', 'Settings of this workspace', 'settings', () => { ui.editWorkspaceId = workspaces.activeId; })] : []),
       command('system-prompts', 'System prompts', 'edit', () => { ui.showSystemPrompts = true; }),
       command('shortcuts', 'Keyboard shortcuts', 'keyboard', () => { ui.showShortcuts = true; }, 'help'),
@@ -134,7 +136,7 @@ export function usePaletteRows(query: Ref<string>, open: () => boolean) {
     return [
       { title: 'Tasks', rows: here.map(taskRow) },
       { title: 'More tasks', rows: foundTasks.value.filter((t) => !shown.has(t.id)).slice(0, 8).map(taskRow) },
-      { title: 'Commands', rows: find(commands.value, q, typed ? 8 : 99, (c) => ({ name: c.title })) },
+      { title: 'Commands', rows: find(commands.value, q, typed ? 8 : 99, (c) => ({ name: c.title, text: c.also })) },
       {
         title: 'Specs',
         rows: specs.map((n): PaletteRow => ({

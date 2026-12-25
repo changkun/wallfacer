@@ -12,6 +12,11 @@ export function parentOf(path: string): string {
   return /^([\\/]|[A-Za-z]:[\\/])$/.test(parent) ? parent : parent.replace(/[\\/]+$/, '');
 }
 
+/** Whether a text is meant as a full path: from the root, the home folder or a drive on. */
+export function isPath(text: string): boolean {
+  return /^([\\/]|~([\\/]|$)|[A-Za-z]:[\\/])/.test(text);
+}
+
 /** What to call each of these folders: its name, after its parent when two have the same. */
 export function folderNames(folders: string[]): Map<string, string> {
   return new Map(folders.map((folder) => {
@@ -19,15 +24,6 @@ export function folderNames(folders: string[]): Map<string, string> {
     const alone = folders.filter((other) => basename(other) === name).length === 1;
     return [folder, alone ? name : `${basename(parentOf(folder))}/${name}`];
   }));
-}
-
-/** The folders on the way to this one, from the root on. */
-export function trail(path: string): { label: string; path: string }[] {
-  const steps: { label: string; path: string }[] = [];
-  for (let at = path; at; at = parentOf(at)) {
-    steps.unshift({ label: basename(at), path: at });
-  }
-  return steps;
 }
 
 /** A file of the open workspace. */
