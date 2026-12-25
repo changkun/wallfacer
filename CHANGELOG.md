@@ -203,6 +203,9 @@ committed: the commit log already holds that.
   A search could also stop the request when a long text held letters that take
   more room in lower case.
 
+- The parallel limit of a workspace holds as soon as it is set. It was only used
+  after a restart of the server.
+
 - A routine runs an interval after its last run, also when the server was
   restarted in between; one that is overdue runs at once. Every restart began
   the interval again.
