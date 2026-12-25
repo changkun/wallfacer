@@ -108,6 +108,14 @@ func (x *syncRun) syncRepo(ctx context.Context, repo, worktree string) error {
 			x.note(fmt.Sprintf("%s could not be fetched from its remote, so it is synced with the commits on this computer: %v", name, err))
 		}
 	}
+	// The stash belongs to all worktrees of the repository, and a commit moves
+	// its main branch. Another task must do neither until this one is done.
+	mu := x.r.repoLock(repo)
+	mu.Lock()
+	defer mu.Unlock()
+	if x.r.isCancelled(x.id) {
+		return errStopped // while it waited
+	}
 	main, err := gitutil.DefaultBranch(repo)
 	if err != nil {
 		return fmt.Errorf("defaultBranch for %s: %w", name, err)

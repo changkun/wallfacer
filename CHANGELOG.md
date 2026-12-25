@@ -654,6 +654,11 @@ you could do before you can still do.
   resolves a conflict while the task is synced. Changed work could be submitted
   automatically on the strength of the review of an earlier version.
 
+- Syncing two tasks of one repository at the same time, or syncing one while
+  another is committed, no longer mixes up their uncommitted changes. One waits
+  for the other now, because all working copies of a repository share one git
+  stash.
+
 ## v0.6.1 - 2026-09-26
 
 ### Fixed

@@ -493,8 +493,9 @@ func (p doing) Launch(ctx context.Context, spec executor.Spec) (executor.Handle,
 	return p.Backend.Launch(ctx, spec)
 }
 
-// TestSync_ResolvedConflict checks a sync whose conflict an agent resolves:
-// neither the test nor the review of the work before counts any more.
+// TestSync_ResolvedConflict checks a sync whose conflict an agent resolves. The
+// repository is locked meanwhile, because its stash belongs to all worktrees,
+// and neither the test nor the review of the work before counts any more.
 func TestSync_ResolvedConflict(t *testing.T) {
 	t.Parallel()
 	repo := NewRepo(t)
@@ -528,6 +529,10 @@ func TestSync_ResolvedConflict(t *testing.T) {
 	ran := false
 	r.backend = doing{Backend: &MockSandboxBackend{responses: []LaunchResponse{{Stdout: []byte(happyHeadlessStdout)}}}, do: func() {
 		ran = true
+		if mu := r.repoLock(repo); mu.TryLock() {
+			mu.Unlock()
+			t.Error("the repository is not locked during the sync")
+		}
 		gitRun(t, wt, "rebase", "-X", "theirs", "main")
 	}}
 	r.SyncWorktrees(task.ID, "s0", store.TaskStatusWaiting)
