@@ -104,7 +104,7 @@ func (e Entry) at(start time.Time, occurrence *time.Time) Event {
 	ev := Event{
 		Calendar: OwnCalendar, UID: e.ID, Occurrence: occurrence,
 		Start: start, End: start.Add(e.End.Sub(e.Start)), AllDay: e.AllDay,
-		Title: e.Title, Place: e.Place, Text: e.Text,
+		Title: e.Title, Place: e.Place, Text: e.Text, Call: FindCall(e.Place, e.Text),
 	}
 	if e.AllDay {
 		days := int(e.End.Sub(e.Start).Round(24*time.Hour) / (24 * time.Hour))
