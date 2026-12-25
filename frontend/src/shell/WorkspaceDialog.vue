@@ -113,7 +113,7 @@ async function remove() {
 
 <style scoped>
 .workspace-name-field {
-  width: 320px;
+  width: min(320px, 70%);
 }
 .workspace-limit-field {
   width: 72px;
