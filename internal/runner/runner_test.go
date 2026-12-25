@@ -112,20 +112,6 @@ func enableCommitMessageGeneration(t *testing.T, runner *Runner) {
 	runner.backend = backend
 }
 
-// newTestRunner creates a Runner backed by a fresh temporary file store.
-func newTestRunner(t *testing.T) *Runner {
-	t.Helper()
-	dataDir := t.TempDir()
-	s, err := storetest.NewFileStore(t, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { s.Close() })
-	r := NewRunner(s, RunnerConfig{})
-	t.Cleanup(func() { r.Shutdown() })
-	return r
-}
-
 func TestHostCodexAuthStatus_Valid(t *testing.T) {
 	codexAuthDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(codexAuthDir, "auth.json"), []byte(`{"auth_mode":"chatgpt","tokens":{"access_token":"header.payload.sig","refresh_token":"rt"}}`), 0600); err != nil {
