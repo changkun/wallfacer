@@ -8,6 +8,7 @@ import { renderMarkdown } from '../lib/markdown';
 import { useConfigStore } from '../stores/config';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
+import AppSegments from '../ui/AppSegments.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import { useDialogStore } from '../ui/dialog';
 import LoadState from '../ui/LoadState.vue';
@@ -47,6 +48,7 @@ const text = computed({
   get: () => draft.value ?? current.value?.content ?? '',
   set: (typed) => { draft.value = typed === current.value?.content ? null : typed; },
 });
+const VIEWS = [{ value: 'text', label: 'Text' }, { value: 'preview', label: 'Preview' }] as const;
 const preview = ref(false);
 /** The prompts mark their parts with tags, which are to be read and not to act as HTML. */
 const asText = (markdown: string) => markdown.replace(/<(?=[a-z/!?])/gi, '<\u2060');
@@ -101,10 +103,7 @@ const frame = ref<InstanceType<typeof AppDialog> | null>(null);
         <div class="prompts-bar">
           <AppSelect :model-value="current.name" :options="options" aria-label="System prompt" @update:model-value="choose" />
           <span v-if="current.has_override" class="pill pill-neutral">Changed</span>
-          <span class="seg compact prompts-view" role="group" aria-label="View">
-            <button type="button" class="seg-btn" :class="{ on: !preview }" :aria-pressed="!preview" @click="show('text')">Text</button>
-            <button type="button" class="seg-btn" :class="{ on: preview }" :aria-pressed="preview" @click="show('preview')">Preview</button>
-          </span>
+          <AppSegments class="prompts-view" label="View" :options="VIEWS" compact :model-value="preview ? 'preview' : 'text'" @update:model-value="show" />
         </div>
         <p class="prompts-when">{{ PROMPTS[current.name]?.when }} Wallfacer fills in what is between <code v-pre>{{ and }}</code>.</p>
         <!-- eslint-disable-next-line vue/no-v-html -- see asText: no tag gets through -->

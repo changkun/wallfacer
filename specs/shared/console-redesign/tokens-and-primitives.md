@@ -151,7 +151,7 @@ can be read over anything, `--ink-2` over dense text and `--ink-3` over text.
 | `.card`, `.card-head`, `.card-pad`, `.card-foot` | a surface with a head and a foot |
 | `.rows`, `.row`, `.row-main`, `.row-title`, `.row-meta`, `.row-help`, `.row-end` | a list in a card |
 | `.field`, `.field-wrap` | a field to type in |
-| `.seg`, `.seg-btn` | a choice of few, side by side |
+| `.seg`, `.seg-btn` | a choice of few, side by side, drawn by `ui/AppSegments.vue` |
 | `.tabs`, `.tab` | tabs, drawn by `ui/PageTabs.vue` |
 | `.eyebrow`, `.link`, `.muted`, `.count` | text with a role |
 

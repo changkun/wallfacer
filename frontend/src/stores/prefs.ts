@@ -3,6 +3,12 @@ import { ref, watch } from 'vue';
 
 export type Theme = 'light' | 'dark' | 'auto';
 
+export const THEMES: readonly { value: Theme; label: string }[] = [
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'auto', label: 'System' },
+];
+
 // Color palettes are a separate axis from light/dark: a palette defines the
 // hues, the theme picks the mode. `clay` (clay accent on a neutral canvas) is
 // the default and needs no data-palette attribute (its tokens are tokens.css's

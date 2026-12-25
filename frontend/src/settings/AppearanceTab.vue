@@ -2,21 +2,17 @@
 // How the console looks and works in this browser. A choice counts at once.
 import { storeToRefs } from 'pinia';
 import { ENTER, MOD_ENTER, useChatPrefs } from '../chat/prefs';
-import { usePrefsStore, PALETTES } from '../stores/prefs';
+import { usePrefsStore, PALETTES, THEMES } from '../stores/prefs';
+import AppSegments from '../ui/AppSegments.vue';
 import SettingsCard from './SettingsCard.vue';
 
 const prefs = usePrefsStore();
 const { theme, palette } = storeToRefs(prefs);
 const chat = useChatPrefs();
 
-const THEMES = [
-  { id: 'light', label: 'Light' },
-  { id: 'dark', label: 'Dark' },
-  { id: 'auto', label: 'System' },
-] as const;
 const SEND_WITH = [
-  { id: 'enter', label: ENTER },
-  { id: 'cmd-enter', label: MOD_ENTER },
+  { value: 'enter', label: ENTER },
+  { value: 'cmd-enter', label: MOD_ENTER },
 ] as const;
 </script>
 
@@ -27,12 +23,7 @@ const SEND_WITH = [
         <span class="row-title">Theme</span>
         <span class="row-help">System: light or dark, as this computer is.</span>
       </span>
-      <div class="row-end seg" role="group" aria-label="Theme">
-        <button
-          v-for="t in THEMES" :key="t.id" type="button" class="seg-btn" :class="{ on: theme === t.id }"
-          :aria-pressed="theme === t.id" @click="prefs.setTheme(t.id)"
-        >{{ t.label }}</button>
-      </div>
+      <AppSegments class="row-end" label="Theme" :options="THEMES" :model-value="theme" @update:model-value="prefs.setTheme" />
     </div>
     <fieldset class="row palettes">
       <legend class="palettes__legend">
@@ -55,12 +46,7 @@ const SEND_WITH = [
         <span class="row-title">Send a message with</span>
         <span class="row-help">{{ chat.sendWith === 'enter' ? `Shift+${ENTER}` : ENTER }} begins a new line.</span>
       </span>
-      <div class="row-end seg" role="group" aria-label="Send a message with">
-        <button
-          v-for="way in SEND_WITH" :key="way.id" type="button" class="seg-btn" :class="{ on: chat.sendWith === way.id }"
-          :aria-pressed="chat.sendWith === way.id" @click="chat.sendWith = way.id"
-        >{{ way.label }}</button>
-      </div>
+      <AppSegments v-model="chat.sendWith" class="row-end" label="Send a message with" :options="SEND_WITH" />
     </div>
   </SettingsCard>
 </template>

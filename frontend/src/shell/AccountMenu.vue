@@ -6,13 +6,14 @@ import { computed, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import AppIcon from '../ui/AppIcon.vue';
+import AppSegments from '../ui/AppSegments.vue';
 import { useAction } from '../ui/action';
 import { useLayer } from '../ui/layers';
 import { usePlace } from '../ui/place';
 import { hint } from '../ui/shortcuts';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
-import { usePrefsStore } from '../stores/prefs';
+import { THEMES, usePrefsStore } from '../stores/prefs';
 import DeviceSignInModal from './DeviceSignInModal.vue';
 import { nameOf, standing } from './account';
 import { MENU_PAGES, pageOf } from './nav';
@@ -43,7 +44,6 @@ const line = computed(() => (me.value ? standing(me.value) : signInOffered.value
 const page = computed(() => pageOf(route.path)?.id);
 const here = computed(() => MENU_PAGES.some((p) => p.id === page.value));
 
-const THEMES = [['light', 'Light'], ['dark', 'Dark'], ['auto', 'System']] as const;
 
 const PERSONAL = { id: '', name: 'Personal' };
 const organizations = computed(() => (me.value?.orgs?.length ? [PERSONAL, ...me.value.orgs] : []));
@@ -118,12 +118,7 @@ function leave() {
         <div class="account-row account-theme">
           <AppIcon name="contrast" :size="14" />
           <span class="account-title">Theme</span>
-          <span class="seg compact" role="group" aria-label="Theme">
-            <button
-              v-for="[value, label] in THEMES" :key="value" type="button" class="seg-btn" :class="{ on: theme === value }"
-              :aria-pressed="theme === value" @click="prefs.setTheme(value)"
-            >{{ label }}</button>
-          </span>
+          <AppSegments label="Theme" :options="THEMES" compact :model-value="theme" @update:model-value="prefs.setTheme" />
         </div>
       </div>
       <div v-if="signInOffered" class="account-part">

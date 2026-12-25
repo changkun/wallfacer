@@ -6,6 +6,7 @@ import type { Task } from '../../api/types';
 import StepList from '../../harness/StepList.vue';
 import { count, plural } from '../../lib/format';
 import AppIcon from '../../ui/AppIcon.vue';
+import AppSegments from '../../ui/AppSegments.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
@@ -13,6 +14,7 @@ import { useTranscript, type View } from './transcript';
 
 const props = defineProps<{ task: Task }>();
 
+const VIEWS = [{ value: 'steps', label: 'Steps' }, { value: 'raw', label: 'Raw output' }] as const;
 const view = ref<View>('steps');
 const words = ref('');
 const output = useTranscript(() => props.task, view);
@@ -56,10 +58,7 @@ onMounted(() => { first = isWorking(props.task); });
     <OpenSection title="Steps">
       <template #tools>
         <input v-if="view === 'steps' && output.rows.value.length > 5" v-model="words" type="search" class="field transcript__filter" placeholder="Filter the steps" aria-label="Filter the steps">
-        <div class="seg" role="group" aria-label="How the output is shown">
-          <button type="button" class="seg-btn" :class="{ on: view === 'steps' }" :aria-pressed="view === 'steps'" @click="view = 'steps'">Steps</button>
-          <button type="button" class="seg-btn" :class="{ on: view === 'raw' }" :aria-pressed="view === 'raw'" @click="view = 'raw'">Raw output</button>
-        </div>
+        <AppSegments v-model="view" label="How the output is shown" :options="VIEWS" />
         <a class="btn quiet" :href="withAuthToken(`/api/tasks/${task.id}/logs`)" :download="`task-${task.id.slice(0, 8)}.log`" title="Save the whole output as a file"><AppIcon name="download" :size="12" /> Log</a>
       </template>
 
