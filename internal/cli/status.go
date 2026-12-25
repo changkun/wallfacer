@@ -137,8 +137,9 @@ func fetchTasks(ctx context.Context, addr, key string) ([]taskSummary, error) {
 
 // printBoard renders the formatted board to stdout.
 func printBoard(addr string, tasks []taskSummary) {
-	fmt.Printf("%sWallfacer%s  %s   %s\n\n",
-		ansi.Bold, ansi.Reset,
+	colour := ansi.ColourFor(os.Stdout)
+	fmt.Printf("%s  %s   %s\n\n",
+		colour.Paint(ansi.Bold, "Wallfacer"),
 		addr,
 		time.Now().Format("2006-01-02 15:04:05"),
 	)
@@ -150,8 +151,7 @@ func printBoard(addr string, tasks []taskSummary) {
 		if !ok || len(group) == 0 {
 			continue
 		}
-		color := statusColors[status]
-		fmt.Printf("%s%s%s%s (%d)\n", ansi.Bold, color, statusLabel(status), ansi.Reset, len(group))
+		fmt.Printf("%s (%d)\n", colour.Paint(ansi.Bold+statusColors[status], statusLabel(status)), len(group))
 
 		for _, t := range group {
 			display := t.Title
@@ -223,10 +223,10 @@ func RunStatus(configDir string, args []string) {
 		return
 	}
 
-	// Watch mode: clear screen and redraw every 2 seconds until Ctrl-C.
-	// Uses ANSI escape codes rather than ncurses for zero-dependency output.
 	for {
-		fmt.Print("\033[H\033[2J") // ANSI: move cursor to home + clear entire screen
+		if ansi.Terminal(os.Stdout) {
+			fmt.Print(ansi.ClearScreen)
+		}
 		render()
 		time.Sleep(2 * time.Second)
 	}

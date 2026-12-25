@@ -7,7 +7,6 @@ import (
 	"encoding/json/v2"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -24,13 +23,6 @@ func stageSpecs(t *testing.T, files map[string]string) {
 		writeSpecFile(t, filepath.Join(dir, filepath.FromSlash(name)), content)
 	}
 	t.Chdir(dir)
-}
-
-var colorCode = regexp.MustCompile("\x1b\\[[0-9;]*m")
-
-// plain drops the color codes from terminal output.
-func plain(s string) string {
-	return colorCode.ReplaceAllString(s, "")
 }
 
 // warnedSpec is a valid spec with one warning: it affects a path that does
@@ -71,7 +63,7 @@ func TestCommand_SpecValidateReport(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			out := plain(captureStdout(func() { RunSpec("", append([]string{"validate"}, tt.args...)) }))
+			out := captureStdout(func() { RunSpec("", append([]string{"validate"}, tt.args...)) })
 			if out != tt.want {
 				t.Errorf("output = %q\nwant     %q", out, tt.want)
 			}
@@ -129,9 +121,9 @@ func TestCommand_SpecValidateProblems(t *testing.T) {
 		"specs/local/unparsed.md\n  error    parse ",
 		"3 error(s), 2 warning(s) across 2 specs\n",
 	} {
-		at := strings.Index(plain(out)[last+1:], want)
+		at := strings.Index(out[last+1:], want)
 		if at < 0 {
-			t.Fatalf("report lacks %q at its place:\n%s", want, plain(out))
+			t.Fatalf("report lacks %q at its place:\n%s", want, out)
 		}
 		last += 1 + at
 	}
@@ -162,18 +154,18 @@ func TestCommand_SpecValidateFindsTheTree(t *testing.T) {
 	} {
 		code, out := runCommand(t, ".", nil, append([]string{"spec", "validate"}, args...)...)
 		if code != 1 || strings.Count(out, "does not exist") != 2 || !strings.Contains(out, `dependency "specs/local/gone.md" does not exist`) {
-			t.Errorf("validate %q: exit code %d; want 1 with one missing dependency and one missing path:\n%s", args, code, plain(out))
+			t.Errorf("validate %q: exit code %d; want 1 with one missing dependency and one missing path:\n%s", args, code, out)
 		}
 	}
 	// A file of the tree without findings, by its place in the archive.
 	if code, out := runCommand(t, ".", nil, "spec", "validate", "-specs-dir", "other/specs", "specs/.archive/local/old.md"); code != 0 {
-		t.Errorf("validate the archived file: exit code %d, want 0:\n%s", code, plain(out))
+		t.Errorf("validate the archived file: exit code %d, want 0:\n%s", code, out)
 	}
 }
 
 func TestCommand_SpecNewThroughTheHub(t *testing.T) {
 	stageSpecs(t, nil)
-	out := plain(captureStdout(func() { RunSpec("", []string{"new", "-author", "Tester", "specs/local/fresh.md"}) }))
+	out := captureStdout(func() { RunSpec("", []string{"new", "-author", "Tester", "specs/local/fresh.md"}) })
 	if !strings.HasPrefix(out, "✓ created ") || !strings.Contains(filepath.ToSlash(out), "specs/local/fresh.md") {
 		t.Errorf("output = %q, want the created path", out)
 	}

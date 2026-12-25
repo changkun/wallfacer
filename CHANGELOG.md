@@ -349,6 +349,10 @@ committed: the commit log already holds that.
 - A client on another host needs the server key to reach the API of a local
   instance whatever account it is signed in with; a sign-in stands in for the
   key only on the machine Wallfacer runs on, and on a cloud-mode deployment.
+- `wallfacer status` and `wallfacer spec` write colors only to a terminal, and
+  none when `NO_COLOR` is set. Escape codes no longer end up in a file or in the
+  next command of a pipe, and `wallfacer status -watch` clears the screen only
+  in a terminal.
 
 ## v0.6.1 - 2026-09-26
 

@@ -192,6 +192,9 @@ func TestRunStatus(t *testing.T) {
 	if !bytes.Contains([]byte(output), []byte("Done")) || !bytes.Contains([]byte(output), []byte("11111111")) {
 		t.Fatalf("expected board output, got: %s", output)
 	}
+	if strings.Contains(output, "\x1b") {
+		t.Errorf("output to a pipe has escape codes: %q", output)
+	}
 
 	jsonOutput := captureStdout(func() {
 		RunStatus("", []string{"--addr", ts.URL, "--json"})
