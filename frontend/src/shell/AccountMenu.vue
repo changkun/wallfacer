@@ -7,6 +7,7 @@ import { RouterLink, useRoute } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSegments from '../ui/AppSegments.vue';
+import PersonMark from '../ui/PersonMark.vue';
 import { useAction } from '../ui/action';
 import { useLayer } from '../ui/layers';
 import { usePlace } from '../ui/place';
@@ -75,11 +76,8 @@ function leave() {
     :title="collapsed ? title : undefined" :aria-label="[title, line].filter(Boolean).join('. ')"
     aria-haspopup="dialog" :aria-expanded="open" @click="open = !open"
   >
-    <span class="account-mark" :class="{ 'account-mark--person': me }" aria-hidden="true">
-      <img v-if="me?.avatar_url" :src="me.avatar_url" alt="" referrerpolicy="no-referrer">
-      <template v-else-if="me">{{ me.initials || nameOf(me).slice(0, 1).toUpperCase() }}</template>
-      <AppIcon v-else name="settings" />
-    </span>
+    <PersonMark v-if="me" class="account-person" :name="nameOf(me)" :picture="me.avatar_url" :initials="me.initials" />
+    <AppIcon v-else class="account-mark" name="settings" />
     <template v-if="!collapsed">
       <span class="account-title">{{ title }}</span>
       <span v-if="me" class="account-line">{{ line }}</span>
@@ -166,31 +164,15 @@ function leave() {
   justify-content: center;
   padding: 0;
 }
-.account-mark {
-  display: grid;
-  place-items: center;
-  flex: none;
-  color: var(--ink-3);
+.account-button > .account-mark {
+  margin-left: 0;
 }
 .account-button:is(:hover, .is-here, [aria-expanded='true']) > .account-mark {
   color: var(--ink);
 }
-.account-mark.account-mark--person {
-  width: 20px;
-  height: 20px;
+.account-person {
   /* The name beside it stands under the names of the pages. */
   margin: 0 -2px;
-  overflow: hidden;
-  border-radius: 50%;
-  font-size: var(--fs-9);
-  font-weight: var(--fw-medium);
-  background: var(--ink);
-  color: var(--bg);
-}
-.account-mark > img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 .account-title,
 .account-line {
