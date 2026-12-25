@@ -21,6 +21,13 @@ describe('shortcuts', () => {
     }
   });
 
+  it('tells Alt from the key without it', () => {
+    expect(matches('searchActions', key('Enter', { altKey: true }), true)).toBe(true);
+    expect(matches('searchActions', key('Enter'), true)).toBe(false);
+    expect([keysOf('searchActions', true), keysOf('searchActions', false)]).toEqual([['⌥', '↩'], ['Alt', 'Enter']]);
+    expect(keysOf('searchType')).toEqual(['←', '→']);
+  });
+
   it('finds the terminal key where it is a dead key', () => {
     expect(matches('terminal', key('Dead', { code: 'Backquote', ctrlKey: true }), true)).toBe(true);
   });

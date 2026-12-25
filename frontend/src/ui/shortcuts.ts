@@ -7,11 +7,11 @@ import { onBeforeUnmount, onMounted } from 'vue';
 import { layerOpen } from './layers';
 
 export interface Shortcut {
-  /** "mod" is ⌘ on a Mac and Ctrl elsewhere; "ctrl" is Ctrl everywhere. */
+  /** "mod" is ⌘ on a Mac and Ctrl elsewhere; "ctrl" is Ctrl everywhere, "alt" is ⌥ or Alt. */
   keys: string;
   label: string;
   /** Where it works. */
-  where: 'Everywhere' | 'Board' | 'A card with the focus' | 'Plan' | 'Writing';
+  where: 'Everywhere' | 'Search' | 'Board' | 'A card with the focus' | 'Plan' | 'Writing';
 }
 
 export const SHORTCUTS = {
@@ -24,6 +24,8 @@ export const SHORTCUTS = {
   settings: { keys: 'mod+,', label: 'Settings', where: 'Everywhere' },
   help: { keys: '?', label: 'This list', where: 'Everywhere' },
   close: { keys: 'escape', label: 'Close what is on top', where: 'Everywhere' },
+  searchType: { keys: 'sideways', label: 'Change the type', where: 'Search' },
+  searchActions: { keys: 'alt+enter', label: 'What else can be done with the row', where: 'Search' },
   save: { keys: 'mod+s', label: 'Save the open file', where: 'Board' },
   filter: { keys: '/', label: 'Filter the tasks', where: 'Board' },
   cardOpen: { keys: 'enter', label: 'Open the task', where: 'A card with the focus' },
@@ -46,10 +48,11 @@ export function isMac(): boolean {
 
 /** The keys as they are printed on the keyboard: ["⌘", "K"]. */
 export function keysOf(id: ShortcutId, mac = isMac()): string[] {
-  const names: Record<string, string> = {
-    mod: mac ? '⌘' : 'Ctrl', ctrl: mac ? '⌃' : 'Ctrl', enter: mac ? '↩' : 'Enter', escape: 'Esc', arrows: 'Arrow keys',
+  const names: Record<string, string | string[]> = {
+    mod: mac ? '⌘' : 'Ctrl', ctrl: mac ? '⌃' : 'Ctrl', alt: mac ? '⌥' : 'Alt', enter: mac ? '↩' : 'Enter', escape: 'Esc',
+    arrows: 'Arrow keys', sideways: ['←', '→'],
   };
-  return SHORTCUTS[id].keys.split('+').map((k) => names[k] ?? k.toUpperCase());
+  return SHORTCUTS[id].keys.split('+').flatMap((k) => names[k] ?? k.toUpperCase());
 }
 
 /** The keys in one word, for a tooltip: "⌘K", "Ctrl+K". */
@@ -62,7 +65,7 @@ export function matches(id: ShortcutId, e: KeyboardEvent, mac = isMac()): boolea
   const key = parts.at(-1)!;
   const wantMeta = parts.includes('mod') && mac;
   const wantCtrl = parts.includes('ctrl') || (parts.includes('mod') && !mac);
-  if (e.metaKey !== wantMeta || e.ctrlKey !== wantCtrl || e.altKey) return false;
+  if (e.metaKey !== wantMeta || e.ctrlKey !== wantCtrl || e.altKey !== parts.includes('alt')) return false;
   // On many keyboards "`" is a dead key, which only its position tells.
   return e.key.toLowerCase() === key || (key === '`' && e.code === 'Backquote');
 }
