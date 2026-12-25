@@ -16,7 +16,8 @@ commit what was left as it was.
   fails without the fix and passes with it.
 - Commit often, one small scope at a time, as `scope: what is now true` with a
   description below. Moving code and changing what it does are two commits.
-- Push to main once a full batch of work is complete and verified.
+- Push to `main` directly once a full batch of work is complete and verified.
+  This repository uses no pull requests.
 - Clean up leftovers in follow-up commits: code without a caller, replaced
   files, documents that describe what is gone.
 - For a big feature, write the spec first, then implement.
