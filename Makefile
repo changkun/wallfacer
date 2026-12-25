@@ -4,7 +4,7 @@ SHELL            := /bin/bash
 -include .env
 export
 
-.PHONY: build build-binary server frontend-build api-contract fmt hooks check lint-js lint-truncate test-all lint-all test-frontend e2e-lifecycle e2e-dependency-dag ui-test web-run
+.PHONY: build build-binary server frontend-build api-contract fmt hooks check lint-js lint-truncate test-all lint-all test-frontend e2e-lifecycle e2e-dependency-dag ui-test site site-dev site-test site-deploy web-run
 
 # Full build gate: fmt + frontend assets + the shared bar and the repo's own
 # checks + binary.
@@ -73,12 +73,35 @@ lint-truncate:
 test-frontend:
 	cd frontend && bun run test
 
+# ---- The website ----------------------------------------------------------
+# https://changkun.de/tools/wallfacer/ is the folder site/dist, see
+# site/README.md. The server hands out files and needs no restart.
+SITE_HOST ?= changkunde
+SITE_DIR  := /www/changkun.de/tools/wallfacer
+
+site:                                                                    ## Build the website into site/dist/
+	cd site && bun install --frozen-lockfile && bun run build
+
+site-dev:                                                                ## Show the website on http://localhost:8480 while editing it
+	cd site && bun install --frozen-lockfile && bun run dev
+
+site-test:
+	cd site && bun install --frozen-lockfile && bun run check && bun run test
+
+# The files beside the pages go first and stay when they are replaced: the cache
+# in front of the server can hand out the page of the version before once more,
+# and it names them.
+site-deploy: site-test site                                              ## Publish the website
+	ssh $(SITE_HOST) mkdir -p $(SITE_DIR)/
+	rsync -rltz site/dist/a/ $(SITE_HOST):$(SITE_DIR)/a/
+	rsync -rltz --delete --exclude /a/ site/dist/ $(SITE_HOST):$(SITE_DIR)/
+
 # The shared bar plus the frontend typecheck and the guardrails.
 lint-all: check lint-js lint-truncate
 
 # Everything CI runs: the whole shared bar, the frontend suite and typecheck,
 # and the repo-specific guardrails.
-test-all: check test-frontend lint-js lint-truncate
+test-all: check test-frontend lint-js lint-truncate site-test
 
 # End-to-end: task lifecycle (create, run, archive) for both Claude and Codex.
 # Requires a running wallfacer server with valid credentials.
