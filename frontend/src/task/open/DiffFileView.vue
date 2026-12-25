@@ -212,6 +212,10 @@ watch(() => props.target, async (at) => {
   user-select: none;
   font-variant-numeric: tabular-nums;
 }
+.is-add > .diff-line__no,
+.is-del > .diff-line__no {
+  color: var(--ink-2);
+}
 .diff-line__code {
   min-width: 0;
   padding: 0 14px 0 18px;
