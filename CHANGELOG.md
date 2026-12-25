@@ -66,6 +66,9 @@ committed: the commit log already holds that.
 - `GET /api/tasks/pulls` answers the open pull requests of all tasks, with one
   request to GitHub for each repository.
 
+- `GET /api/config` has `max_parallel`, the number of tasks that may run at the
+  same time in the open workspace.
+
 - `POST /api/tasks/{id}/move` puts a backlog task after another one or first.
 
 - `POST /api/tasks/archive-done` can be limited to some tasks with `ids` and

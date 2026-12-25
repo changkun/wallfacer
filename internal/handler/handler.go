@@ -535,6 +535,10 @@ func (h *Handler) reloadGroupLimits() {
 	h.groupLimitsMu.Unlock()
 }
 
+// unlimitedTasks is the limit of a workspace that has none, which is stored as
+// 0: more tasks than can ever run.
+const unlimitedTasks = math.MaxInt32
+
 // currentGroupParallelLimit returns the per-group concurrency override for
 // the currently viewed workspace group, if one is set. The second return
 // value reports whether an override applies; when false, callers should fall
@@ -561,11 +565,8 @@ func (h *Handler) currentGroupParallelLimit(testRun bool) (int, bool) {
 	if v == nil {
 		return 0, false
 	}
-	// A stored value of 0 is a deliberate "unlimited" override. Return a
-	// large sentinel so the caller's "in-progress >= limit" guard never
-	// trips on this group.
 	if *v == 0 {
-		return math.MaxInt32, true
+		return unlimitedTasks, true
 	}
 	return *v, true
 }
