@@ -25,6 +25,24 @@ export interface AgentSessionStopped {
   stopped: boolean;
 }
 
+/** ArtifactInfo describes one static artifact for the gallery listing. */
+export interface ArtifactInfo {
+  /** base file name */
+  name: string;
+  /** slash path relative to the artifacts dir */
+  path: string;
+  /** ready-to-open URL: /artifact/<path> */
+  url: string;
+  /** bytes */
+  size: number;
+  /** last modification time */
+  modified: string;
+}
+
+export interface ArtifactList {
+  artifacts: ArtifactInfo[] | null;
+}
+
 export interface ChatAcknowledgement {
   status: ChatOutcome;
 }
@@ -98,6 +116,23 @@ export interface ChatUndoResult {
   summary: string;
   files_reverted: string[] | null;
   workspace: string;
+}
+
+export interface CoordinationOptIn {
+  opted_in: boolean;
+}
+
+/** coordinationState is what a person has to know about the connection. */
+export type CoordinationState = 'connected' | 'connecting' | 'opted-out' | 'signed-out' | 'unauthorized';
+
+/** coordinationStatus has only Available when this server cannot share comments. */
+export interface CoordinationStatus {
+  available: boolean;
+  opted_in: boolean;
+  signed_in: boolean;
+  connected: boolean;
+  auth_rejected: boolean;
+  state?: CoordinationState;
 }
 
 /**
@@ -257,6 +292,27 @@ export type GraphNodeKind = 'spec' | 'task';
  */
 export type HarnessID = 'claude' | 'codex' | 'cursor' | 'opencode' | 'pi' | 'topos';
 
+/** orgEntry is an organization of the signed-in user. */
+export interface Organization {
+  id: string;
+  name: string;
+  slug?: string;
+}
+
+/** orgsResponse lists the organizations and names the one in use. */
+export interface OrganizationList {
+  orgs: Organization[] | null;
+  current_id: string;
+}
+
+export interface OrganizationSwitch {
+  redirect: string;
+}
+
+export interface OrganizationSwitchPatch {
+  redirect_url: string;
+}
+
 /** OversightPhase is a logical grouping of related agent activities within a task run. */
 export interface OversightPhase {
   timestamp: string;
@@ -269,6 +325,12 @@ export interface OversightPhase {
 
 /** OversightStatus represents the generation state of a task's aggregated oversight summary. */
 export type OversightStatus = 'failed' | 'generating' | 'pending' | 'ready';
+
+/** pickedFolder is the folder the user chose, or Cancelled without one. */
+export interface PickedFolder {
+  path?: string;
+  cancelled?: boolean;
+}
 
 /**
  * RefinementJob tracks the state of an active or recently completed
@@ -347,6 +409,15 @@ export type ReviewOutcome = 'attacks' | 'clean' | 'unfinished';
 export type SandboxActivity = 'agent-session' | 'commit_message' | 'implementation' | 'oversight' | 'oversight-test' | 'refinement' | 'review' | 'test' | 'testing' | 'title';
 
 /**
+ * savedResponse answers a request that stored something and has nothing else to
+ * tell.
+ */
+export interface Saved {
+  /** always "ok" */
+  status: string;
+}
+
+/**
  * SpanResult holds the paired timing data for a single execution span.
  * EndedAt is zero and DurationMS is 0 for unclosed spans (no matching span_end).
  */
@@ -356,6 +427,93 @@ export interface SpanResult {
   started_at: string;
   ended_at: string;
   duration_ms: number;
+}
+
+/**
+ * Anchor pins a thread to a line or section of a spec. It is computed against
+ * the canonical source markdown (never the rendered DOM) so the coordinator and
+ * a future git-export path resolve a thread to the same line without a
+ * server-side authority on position. LineHash is the primary exact key;
+ * SectionPath plus Prefix/Suffix are the fuzzy reposition windows; LineHint and
+ * the git SHAs are advisory and never trusted.
+ */
+export interface SpecAnchor {
+  section_path: string[] | null;
+  line_hash: string;
+  prefix: string;
+  suffix: string;
+  /** snapshot of the anchored text (triage display) */
+  exact_text: string;
+  line_hint: number;
+  commit_sha?: string;
+  blob_sha?: string;
+}
+
+/**
+ * Comment is one message in a thread. The first comment (ParentID == "") is the
+ * thread root; replies attach by ParentID. AuthorSub is the ActorSub, stamped
+ * by the coordinator from the connection principal, never trusted from the wire.
+ */
+export interface SpecComment {
+  id: string;
+  thread_id: string;
+  parent_id?: string;
+  author_sub: string;
+  body: string;
+  created_at: string;
+  /** zero until edited */
+  edited_at: string;
+}
+
+/**
+ * Event is the FrameSpecComment payload, bidirectional. On an instance ->
+ * coordinator request the server-authoritative fields (ids, AuthorSub, OrgID,
+ * timestamps) are absent and the coordinator stamps them; on the coordinator ->
+ * instance broadcast Thread is the full, authoritative thread (the client
+ * replaces its copy by id). Repo is the normalized remote the op scopes to.
+ */
+export interface SpecCommentEvent {
+  /** always coordinator.FrameSpecComment */
+  type: string;
+  op: string;
+  repo: string;
+  thread?: Thread;
+  comment?: SpecComment;
+  /** op == sync */
+  threads?: Thread[];
+}
+
+export interface SpecCommentList {
+  threads: SpecCommentThread[] | null;
+}
+
+/**
+ * specCommentThread is a thread plus its display-time reposition result: the
+ * current line its anchor resolves to in the live spec body, and whether the
+ * anchor was lost (orphaned). Reposition runs instance-side on each load, the
+ * portable content-hash path; the coordinator holds no source and never does it.
+ */
+export interface SpecCommentThread {
+  id: string;
+  org_id: string;
+  /** normalized git remote (repo) */
+  workspace_id: string;
+  spec_path: string;
+  anchor: SpecAnchor;
+  author_sub: string;
+  created_at: string;
+  resolved: boolean;
+  resolved_by?: string;
+  /** zero until resolved */
+  resolved_at: string;
+  status: string;
+  comments: SpecComment[] | null;
+  /** 1-based current line, 0 when orphaned */
+  line: number;
+  /** anchor could not be resolved against the body */
+  orphaned: boolean;
+  /** the spec file changed since the comment was made (advisory) */
+  outdated: boolean;
 }
 
 /** Date wraps time.Time for YAML frontmatter dates in YYYY-MM-DD format. */
@@ -552,6 +710,15 @@ export interface SpecTree {
 export interface SpecUndispatchResult {
   undispatched: SpecTask[] | null;
   errors: SpecRefusal[] | null;
+}
+
+/** systemPromptResponse is a prompt that Wallfacer gives to its agents. */
+export interface SystemPrompt {
+  name: string;
+  /** the user has their own version */
+  has_override: boolean;
+  /** that version, or the original */
+  content: string;
 }
 
 /** Task is the core domain model: a unit of work executed by an agent. */
@@ -944,6 +1111,28 @@ export interface TasksBehind {
 /** tasksUnarchived names the tasks that a request has taken out of the archive. */
 export interface TasksUnarchived {
   unarchived: string[] | null;
+}
+
+/**
+ * Thread is the anchored unit. WorkspaceID is the normalized git remote (the
+ * cross-machine join key); OrgID is the tenant boundary. Both are stamped by the
+ * coordinator from the connection, never trusted from the wire.
+ */
+export interface Thread {
+  id: string;
+  org_id: string;
+  /** normalized git remote (repo) */
+  workspace_id: string;
+  spec_path: string;
+  anchor: SpecAnchor;
+  author_sub: string;
+  created_at: string;
+  resolved: boolean;
+  resolved_by?: string;
+  /** zero until resolved */
+  resolved_at: string;
+  status: string;
+  comments: SpecComment[] | null;
 }
 
 /** TurnUsageRecord captures token consumption and stop reason for a single agent turn. */

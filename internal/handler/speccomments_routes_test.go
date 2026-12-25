@@ -168,12 +168,12 @@ func TestCommentRoute_RefusedSubmissions(t *testing.T) {
 		code       int
 		text       string
 	}{
-		{"broken JSON", "{", http.StatusBadRequest, "bad request"},
-		{"no spec", `{"op":"create"}`, http.StatusBadRequest, "spec required"},
+		{"broken JSON", "{", http.StatusBadRequest, "invalid_body"},
+		{"no spec", `{"op":"create"}`, http.StatusBadRequest, "spec_path_missing"},
 		{"unknown spec", `{"op":"create","spec":"specs/none.md"}`, http.StatusNotFound, "spec_not_found"},
-		{"spec that does not parse", `{"op":"create","spec":"specs/broken.md"}`, http.StatusUnprocessableEntity, "spec parse failed"},
+		{"spec that does not parse", `{"op":"create","spec":"specs/broken.md"}`, http.StatusUnprocessableEntity, "spec_unreadable"},
 		{"unknown thread", `{"op":"resolve","spec":"specs/a.md","thread_id":"t7"}`, http.StatusNotFound, "spec_comment_not_found"},
-		{"unknown operation", `{"op":"delete","spec":"specs/a.md"}`, http.StatusBadRequest, "unsupported op"},
+		{"unknown operation", `{"op":"delete","spec":"specs/a.md"}`, http.StatusBadRequest, "spec_comment_action_unknown"},
 	} {
 		t.Run(tc.name, func(t *testing.T) { wantResponse(t, f.submit(t, tc.body), tc.code, tc.text) })
 	}
@@ -184,9 +184,9 @@ func TestCommentRoute_RefusedSubmissions(t *testing.T) {
 	f.receive("t1")
 	resolve := `{"op":"resolve","spec":"specs/a.md","thread_id":"t1"}`
 	f.relay.SetSendUp(func(speccomment.Event) error { return errors.New("socket closed") })
-	wantResponse(t, f.submit(t, resolve), http.StatusBadGateway, "submit failed")
+	wantResponse(t, f.submit(t, resolve), http.StatusBadGateway, "spec_comment_not_sent")
 	f.relay.SetSendUp(nil)
-	wantResponse(t, f.submit(t, resolve), http.StatusServiceUnavailable, "coordination unavailable")
+	wantResponse(t, f.submit(t, resolve), http.StatusServiceUnavailable, "spec_comments_unavailable")
 }
 
 // TestCommentRoute_StreamSendsEvents delivers an inbound event to a browser
@@ -259,10 +259,10 @@ func TestCommentRoute_RelayInput(t *testing.T) {
 func TestCommentRoute_WithoutCoordination(t *testing.T) {
 	h := newTestHandler(t)
 	wantResponse(t, callRoute(t, h.GetCoordinationStatus, http.MethodGet, "/api/coordination/status", ""), http.StatusOK, `"available":false`)
-	wantResponse(t, callRoute(t, h.SetCoordinationOptIn, http.MethodPost, "/api/coordination/opt-in", `{"enabled":true}`), http.StatusServiceUnavailable, "coordination unavailable")
+	wantResponse(t, callRoute(t, h.SetCoordinationOptIn, http.MethodPost, "/api/coordination/opt-in", `{"enabled":true}`), http.StatusServiceUnavailable, "spec_comments_unavailable")
 	wantResponse(t, callRoute(t, h.ListSpecComments, http.MethodGet, "/api/spec-comments", ""), http.StatusOK, `"threads":[]`)
-	wantResponse(t, callRoute(t, h.SubmitSpecComment, http.MethodPost, "/api/spec-comments", "{}"), http.StatusServiceUnavailable, "coordination unavailable")
-	wantResponse(t, callRoute(t, h.StreamSpecComments, http.MethodGet, "/api/spec-comments/stream", ""), http.StatusServiceUnavailable, "stream unavailable")
+	wantResponse(t, callRoute(t, h.SubmitSpecComment, http.MethodPost, "/api/spec-comments", "{}"), http.StatusServiceUnavailable, "spec_comments_unavailable")
+	wantResponse(t, callRoute(t, h.StreamSpecComments, http.MethodGet, "/api/spec-comments/stream", ""), http.StatusServiceUnavailable, "spec_comments_unavailable")
 }
 
 // TestCommentRoute_OptIn switches coordination on and off and reports the state
@@ -292,5 +292,5 @@ func TestCommentRoute_OptIn(t *testing.T) {
 			t.Errorf("after %s: state = %q, want %q", tc.body, got, tc.state)
 		}
 	}
-	wantResponse(t, optIn("{"), http.StatusBadRequest, "bad request")
+	wantResponse(t, optIn("{"), http.StatusBadRequest, "invalid_body")
 }

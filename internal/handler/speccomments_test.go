@@ -197,7 +197,7 @@ func TestSubmitSpecComment_FreeFormSpec(t *testing.T) {
 // TestGitObjectSHAs verifies the advisory anchor metadata: a committed spec
 // yields a non-empty commit and blob, and the blob changes after an edit (the
 // signal the outdated/out-of-sync banner is built on).
-func TestGitObjectSHAs(t *testing.T) {
+func TestGitHeadAndBlobSHA(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not available")
 	}
@@ -222,7 +222,7 @@ func TestGitObjectSHAs(t *testing.T) {
 		}
 	}
 
-	commit, blob := gitObjectSHAs(root, specRel)
+	commit, blob := gitHead(root), gitBlobSHA(root, specPath)
 	if commit == "" || blob == "" {
 		t.Fatalf("expected non-empty commit and blob, got commit=%q blob=%q", commit, blob)
 	}
@@ -231,7 +231,7 @@ func TestGitObjectSHAs(t *testing.T) {
 	if err := os.WriteFile(specPath, []byte("# X\n\nfirst line edited\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	commit2, blob2 := gitObjectSHAs(root, specRel)
+	commit2, blob2 := gitHead(root), gitBlobSHA(root, specPath)
 	if blob2 == blob {
 		t.Fatal("blob hash should change after an edit (outdated signal)")
 	}

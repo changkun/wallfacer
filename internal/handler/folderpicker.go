@@ -32,42 +32,46 @@ func folderPickerArgs(goos, prompt string) (name string, args []string, ok bool)
 	}
 }
 
-// PickFolder opens the host's native folder chooser and returns the picked
-// absolute path: {"path": "/abs"} on success, {"cancelled": true} when the user
-// dismisses the dialog, or 501 when no native picker is available (unknown
-// platform, the picker binary is missing, or this is a cloud deployment) so the
-// frontend can fall back to the in-app directory browser.
+var (
+	failNoFolderPicker = newFailure(http.StatusNotImplemented, "folder_picker_unavailable",
+		"The folder window of your system cannot be opened here. Choose the folder in the list or enter its path.")
+)
+
+// pickedFolder is the folder the user chose, or Cancelled without one.
+//
+//ts:export PickedFolder
+type pickedFolder struct {
+	Path      string `json:"path,omitzero"`
+	Cancelled bool   `json:"cancelled,omitzero"`
+}
+
+// PickFolder opens the folder chooser of the operating system on the machine
+// that Wallfacer runs on. In the cloud and on a system without a chooser the
+// answer is 501.
 func (h *Handler) PickFolder(w http.ResponseWriter, r *http.Request) {
-	// Never shell out to a GUI on a shared/cloud host: it would open a dialog on
-	// the server (or hang). The native picker is a local-machine convenience.
+	// The window would open on the server, where nobody sees it.
 	if h.cloudMode {
-		http.Error(w, "native folder picker is unavailable in cloud mode", http.StatusNotImplemented)
+		fail(w, r, failNoFolderPicker, nil)
 		return
 	}
 	name, args, ok := folderPickerArgs(runtime.GOOS, "Select a folder for this workspace")
 	if !ok {
-		http.Error(w, "native folder picker not available on this platform", http.StatusNotImplemented)
+		fail(w, r, failNoFolderPicker, nil)
 		return
 	}
 	if _, err := exec.LookPath(name); err != nil {
-		http.Error(w, "native folder picker not installed", http.StatusNotImplemented)
+		fail(w, r, failNoFolderPicker, err)
 		return
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, name, args...).Output()
-	if err != nil {
-		// A non-zero exit is overwhelmingly the user cancelling the dialog
-		// (osascript -128, zenity 1). Either way there is no path to return;
-		// report it as a cancel so the frontend simply does nothing.
-		httpjson.Write(w, http.StatusOK, map[string]any{"cancelled": true})
-		return
-	}
 	path := strings.TrimSpace(string(out))
-	if path == "" {
-		httpjson.Write(w, http.StatusOK, map[string]any{"cancelled": true})
+	if err != nil || path == "" {
+		// Both choosers exit with an error when the user closes them.
+		httpjson.Write(w, http.StatusOK, pickedFolder{Cancelled: true})
 		return
 	}
-	httpjson.Write(w, http.StatusOK, map[string]any{"path": path})
+	httpjson.Write(w, http.StatusOK, pickedFolder{Path: path})
 }

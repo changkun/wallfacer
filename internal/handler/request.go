@@ -61,3 +61,11 @@ func openTextStream(w http.ResponseWriter, r *http.Request) (http.Flusher, bool)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	return flusher, true
 }
+
+// savedResponse answers a request that stored something and has nothing else to
+// tell.
+//
+//ts:export Saved
+type savedResponse struct {
+	Status string `json:"status"` // always "ok"
+}
