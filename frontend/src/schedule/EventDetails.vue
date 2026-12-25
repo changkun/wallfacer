@@ -2,9 +2,12 @@
 // An event beside the list: when and where it is, who comes, the way into its call,
 // and what should happen.
 import { computed, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { api } from '../api/client';
 import type { Calendar, PlannedEvent } from '../api/types';
 import { ANSWER } from '../lib/labels';
+import { noteLink } from '../lib/links';
+import { noteOf } from '../notes/server';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
@@ -23,6 +26,12 @@ const dialog = useDialogStore();
 const title = computed(() => eventTitle(props.event));
 const mine = computed(() => props.event.calendar === OWN);
 const isAddress = (text = '') => /^https?:\/\/\S+$/.test(text);
+
+// Nothing can happen any more at one that is over, unless it takes place again.
+const comes = computed(() => !!props.event.occurrence || Date.parse(props.event.end) > props.now);
+
+const router = useRouter();
+const noting = useAction(async () => router.push(noteLink((await noteOf(props.event)).id)), { failed: 'The note was not opened.' });
 
 const repeats = computed(() => (props.event.occurrence ? 'One of a series' : ''));
 
@@ -60,8 +69,11 @@ async function remove(which: 'one' | 'all') {
       </li>
       <li title="Calendar"><span class="event__dot" :style="{ '--of': calendar && colorOf(calendar) }" /> {{ calendar?.name ?? 'Unknown calendar' }}</li>
     </ul>
-    <a v-if="event.call" class="btn event__join" :href="event.call" target="_blank" rel="noopener noreferrer"><AppIcon name="call" :size="14" /> Join the call</a>
-    <PlanField :key="`${event.uid}/${event.occurrence}`" :event="event" @saved="emit('changed')" />
+    <div class="event__ways">
+      <a v-if="event.call" class="btn" :href="event.call" target="_blank" rel="noopener noreferrer"><AppIcon name="call" :size="14" /> Join the call</a>
+      <button type="button" class="btn ghost" :disabled="noting.busy()" @click="noting.run()"><AppIcon name="notes" :size="14" /> Open its note</button>
+    </div>
+    <PlanField v-if="comes" :key="`${event.uid}/${event.occurrence}`" :event="event" @saved="emit('changed')" />
     <section v-if="event.people?.length" aria-label="People">
       <h3 class="event__label">People</h3>
       <ul class="event__people">
@@ -126,8 +138,10 @@ async function remove(which: 'one' | 'all') {
   border-radius: 50%;
   background: var(--of, var(--ink-4));
 }
-.event__join {
-  align-self: flex-start;
+.event__ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .event__label {
   margin: 0 0 4px;

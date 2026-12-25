@@ -10,6 +10,7 @@ import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
 import AppSegments from '../ui/AppSegments.vue';
 import AppSelect from '../ui/AppSelect.vue';
+import PlanSteps, { type Steps } from './PlanSteps.vue';
 import { NO_REMINDER, reminders } from './reminders';
 
 const props = defineProps<{ event: PlannedEvent }>();
@@ -43,6 +44,10 @@ function setReminder(minutes: number) {
   if (minutes !== NO_REMINDER) void askToNotify();
   void saving.run({ remind: minutes === NO_REMINDER ? undefined : minutes });
 }
+function setSteps(change: Steps) {
+  if (Object.values(change).some(Boolean)) void askToNotify(); // The person is told when each is there.
+  void saving.run(change);
+}
 </script>
 
 <template>
@@ -53,8 +58,9 @@ function setReminder(minutes: number) {
       <span>Remind me</span>
       <AppSelect :model-value="remind" :options="choices" aria-label="When to be reminded" small :disabled="saving.busy()" @update:model-value="setReminder" />
     </div>
-    <p v-if="plan?.remind !== undefined && notificationsRefused" class="plan-field__note">
-      This browser does not show notifications of Wallfacer. The reminder is shown on this page and, while no page is open, by the computer.
+    <PlanSteps class="plan-field__steps" :steps="plan ?? {}" :busy="saving.busy()" @change="setSteps" />
+    <p v-if="plan && notificationsRefused" class="plan-field__note">
+      This browser does not show notifications of Wallfacer. What it has to tell you is shown on this page and, while no page is open, by the computer.
     </p>
     <p v-if="elsewhere" class="plan-field__note">Planned in the workspace {{ elsewhere }}. A change here moves it to this one.</p>
   </section>
@@ -78,6 +84,9 @@ function setReminder(minutes: number) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  align-self: stretch;
+}
+.plan-field__steps {
   align-self: stretch;
 }
 .plan-field__note {

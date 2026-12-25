@@ -1,7 +1,7 @@
 // The notes of the open workspace, as the server has them.
 import { api } from '../api/client';
 import type { Full } from '../api/types';
-import type { Note as NoteAnswer, NoteEntry, NoteList, NoteProposal, NoteTranscript } from '../api/types.gen';
+import type { Note as NoteAnswer, NoteEntry, NoteList, NoteProposal, NoteTranscript, PlannedEvent } from '../api/types.gen';
 import { inWorkspace } from '../stores/openWorkspace';
 
 export type Note = Full<NoteAnswer>;
@@ -24,6 +24,9 @@ export async function readTranscript(id: string, signal: AbortSignal): Promise<L
   return (await api<Full<NoteTranscript>>('GET', `${addressOf(id)}/transcript`, undefined, signal)).lines;
 }
 export const addTranscript = (id: string, text: string) => api<Note>('POST', `${addressOf(id)}/transcript`, { text });
+export const writeBrief = (id: string) => api<Note>('POST', `${addressOf(id)}/brief`);
+/** The note of an event of the schedule, which is made when there is none. */
+export const noteOf = ({ calendar, uid, start }: Pick<PlannedEvent, 'calendar' | 'uid' | 'start'>) => api<Note>('POST', inWorkspace('/notes/event'), { calendar, uid, start });
 export const writeUp = (id: string) => api<Note>('POST', `${addressOf(id)}/write-up`);
 
 const proposalAt = (id: string, proposal: string) => `${addressOf(id)}/proposals/${encodeURIComponent(proposal)}`;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// An open note: its title and its text, which a person writes, the transcript in a
-// second tab, and beside them what comes of it.
+// An open note: its title and its text, which a person writes, the brief for its event
+// and the transcript in tabs, and beside them what comes of it.
 import { computed, toRef } from 'vue';
 import { useRouter } from 'vue-router';
 import { dateTime } from '../lib/format';
@@ -12,6 +12,7 @@ import { useDialogStore } from '../ui/dialog';
 import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import PageTabs from '../ui/PageTabs.vue';
 import { titleOf } from './facts';
+import NoteBrief from './NoteBrief.vue';
 import NoteConflict from './NoteConflict.vue';
 import NoteSide from './NoteSide.vue';
 import { useNoteText } from './noteText';
@@ -28,7 +29,9 @@ const typed = useNoteText(toRef(props, 'note'), (note) => emit('change', note));
 const { title, text, other, error } = typed;
 const something = computed(() => !!text.value.trim() || props.note.transcript);
 
-const TABS = [{ id: 'text', label: 'Note' }, { id: 'transcript', label: 'Transcript' }] as const;
+const tabs = computed(() => [
+  { id: 'text', label: 'Note' }, ...(props.note.event ? [{ id: 'brief', label: 'Brief' } as const] : []), { id: 'transcript', label: 'Transcript' },
+] as const);
 
 const dialog = useDialogStore();
 const deleting = useAction(async () => {
@@ -61,8 +64,9 @@ async function remove() {
 
   <div class="note__columns">
     <div class="note__main">
-      <PageTabs v-slot="{ tab }" label="The note and its transcript" :tabs="TABS">
+      <PageTabs v-slot="{ tab }" label="The note and what belongs to it" :tabs="tabs">
         <MarkdownField v-if="tab === 'text'" v-model="text" label="Text" placeholder="Type here…" :rows="10" />
+        <NoteBrief v-else-if="tab === 'brief'" :note="note" @change="emit('change', $event)" />
         <NoteTranscript v-else :note="note" @change="emit('change', $event)" />
       </PageTabs>
     </div>

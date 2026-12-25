@@ -18,7 +18,7 @@ const starting = useAction(async () => {
   <div v-if="note.write_up.state !== 'done'" class="write-up">
     <p v-if="note.write_up.state === 'writing'" role="status"><AppIcon name="spinner" :size="13" /> An agent writes this note up. You can go on typing.</p>
     <template v-else>
-      <p v-if="note.write_up.problem" class="write-up__failed" role="alert">{{ PROBLEM[note.write_up.problem] }}</p>
+      <p v-if="note.write_up.problem" class="write-up__failed" role="alert">The note was not written up. {{ PROBLEM[note.write_up.problem] }}</p>
       <p v-else>An agent can sum this up and propose what to do. What you typed stays below it.</p>
       <button type="button" class="btn sm" :disabled="!something || starting.busy()" @click="starting.run()">{{ note.write_up.problem ? 'Try again' : 'Write up' }}</button>
     </template>

@@ -11,7 +11,7 @@ import { readNote, type Note } from './server';
 
 const props = defineProps<{ id: string }>();
 const note = useResource((signal) => readNote(props.id, signal));
-useKeptUp(note.reload, () => note.data.value?.write_up.state === 'writing');
+useKeptUp(note.reload, () => [note.data.value?.write_up, note.data.value?.brief].some((written) => written?.state === 'writing'));
 /** Shows the note as an action left it. What was asked for before that is dropped. */
 function put(now: Note) {
   note.data.value = now;

@@ -169,7 +169,7 @@ describe('writing up', () => {
 
   it('says why it failed and starts again', async () => {
     const { server } = await open({ write_up: { state: 'failed', problem: 'limit' } }, { [`POST ${HERE}/write-up`]: new Refusal(409, 'The note is being written up already.', 'note_being_written_up') });
-    expect(alerts()).toEqual(['The agent is at its usage limit, so the note was not written up. Try again later.']);
+    expect(alerts()).toEqual(['The note was not written up. The agent is at its usage limit. Try again later.']);
     await during(press('Try again'));
     expect(server.sent(`POST ${HERE}/write-up`)).toHaveLength(1);
     expect(alerts().at(-1)).toBe('The note is not written up. The note is being written up already.');
@@ -180,6 +180,47 @@ describe('writing up', () => {
     expect((control('Write up') as HTMLButtonElement).disabled).toBe(true);
     await write('A thought');
     expect((control('Write up') as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe('the brief', () => {
+  const EVENT = { calendar: 'own', uid: 'e1', title: 'Planning', start: '2026-12-21T10:00:00Z', end: '2026-12-21T11:00:00Z' };
+  const START = `POST ${HERE}/brief`;
+
+  it('belongs to a note of an event only', async () => {
+    await open();
+    expect(() => control('Brief')).toThrow();
+  });
+
+  it('is asked for, and is there soon after the agent is done', async () => {
+    const { server, store, note } = await open({ event: EVENT }, { [START]: () => { store({ brief: { state: 'writing' } }); return note(); } });
+    await during(press('Brief'));
+    await during(press('Write a brief'));
+    expect(server.sent(START)).toHaveLength(1);
+    expect(says()).toContain('An agent writes the brief.');
+    expect(() => control('Write a brief')).toThrow();
+    store({ brief: { state: 'done', text: 'Two of **three** landed.', since: '2026-12-21T09:40:00Z', from: [{ id: '2026-12-14-planning', title: 'Planning', at: '2026-12-14T10:00:00Z' }] } });
+    await pass(4000);
+    expect(says()).toMatch(/Two of three landed\. Written .*, from Planning of /);
+    expect(control('Planning', document.querySelector('.brief__from')!).getAttribute('href')).toBe('/notes/2026-12-14-planning');
+    expect(control('Write it again')).toBeTruthy();
+  });
+
+  it('is tried again when there is none', async () => {
+    const { server, store, note } = await open({ event: EVENT, brief: { state: 'failed', problem: 'no_answer' } }, { [START]: () => { store({ brief: { state: 'writing' } }); return note(); } });
+    await during(press('Brief'));
+    await during(press('Try again'));
+    expect(server.sent(START)).toHaveLength(1);
+    expect(alerts()).toEqual([]);
+  });
+
+  it('says why it is missing and keeps the one that was there', async () => {
+    await open({ event: EVENT, brief: { state: 'failed', problem: 'limit', text: 'The brief of yesterday.' } }, { [START]: new Refusal(409, 'The brief is being written already.', 'note_being_written_up') });
+    await during(press('Brief'));
+    expect(alerts()).toEqual(['The brief was not written. The agent is at its usage limit. Try again later.']);
+    expect(says()).toContain('The brief of yesterday.');
+    await during(press('Write it again'));
+    expect(alerts().at(-1)).toBe('The brief is not written. The brief is being written already.');
   });
 });
 

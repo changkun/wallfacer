@@ -3,14 +3,15 @@ import type { NoteProblem } from '../api/types.gen';
 import type { Way } from '../shipping/way';
 import type { Note, Proposal } from './server';
 
+/** Why an agent wrote nothing, to follow a sentence that says what is missing. */
 export const PROBLEM: Record<NoteProblem, string> = {
-  interrupted: 'Wallfacer was stopped while the note was written up.',
-  limit: 'The agent is at its usage limit, so the note was not written up. Try again later.',
-  no_agent: 'The program of the agent is not on this computer, so the note was not written up. Choose another one under Settings, Harness.',
-  no_answer: 'The agent gave no answer, so the note was not written up.',
-  no_form: 'The answer of the agent did not have the right form, twice. The note is as it was.',
-  too_long: 'The agent took too long, so the note was not written up.',
-  not_saved: 'The write-up could not be saved. Check that there is room on the disk.',
+  interrupted: 'Wallfacer was stopped meanwhile.',
+  limit: 'The agent is at its usage limit. Try again later.',
+  no_agent: 'The program of the agent is not on this computer. Choose another one under Settings, Harness.',
+  no_answer: 'The agent gave no answer.',
+  no_form: 'What the agent answered could not be used.',
+  too_long: 'The agent took too long.',
+  not_saved: 'It could not be saved. Check that there is room on the disk.',
 };
 
 export const titleOf = (note: Pick<Note, 'title'>) => note.title || 'Without a title';

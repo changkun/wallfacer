@@ -100,6 +100,64 @@ test('an event of a series is opened, and the reminder is for each of them or fo
   expect(server.sent('PUT /api/schedule/plan')).toEqual([{ ...plan, remind: 30 }, { ...plan, occurrence, remind: 5 }]);
 });
 
+test('what happens at an event is switched on one by one, and its task is saved with a text', async () => {
+  let plan: Record<string, unknown> | undefined;
+  const { server } = await open([], {
+    'GET /api/schedule': () => ({ calendars: CALENDARS, events: [anEvent({ plan: plan as PlannedEvent['plan'] })], problems: [] }),
+    'PUT /api/schedule/plan': (sent: Record<string, unknown>) => { plan = sent; return null; },
+  });
+  await press(/Review/);
+  await press('Write a brief before it');
+  await press('Open a note when it begins');
+  await press('Write the note up afterwards');
+  await press('Open a note when it begins');
+  expect(control('Open a note when it begins').getAttribute('aria-checked')).toBe('false');
+  expect(plan).toEqual({ calendar: 'own', uid: 'e1', workspace: 'one', prepare: true, write_up: true });
+
+  const before = server.sent('PUT /api/schedule/plan').length;
+  await press('Start a task when it begins');
+  expect((control('Save the task') as HTMLButtonElement).disabled).toBe(true);
+  await fill(field('What the agent should do'), 'Collect the open questions.');
+  expect(server.sent('PUT /api/schedule/plan')).toHaveLength(before);
+  await press('Save the task');
+  expect(plan).toMatchObject({ prepare: true, task: 'Collect the open questions.' });
+  expect(() => control('Save the task')).toThrow();
+
+  await press('Start a task when it begins');
+  expect(plan).not.toHaveProperty('task');
+  expect(() => field('What the agent should do')).toThrow();
+});
+
+test('the text of a task is kept when it cannot be saved', async () => {
+  await open([anEvent()], { 'PUT /api/schedule/plan': new Refusal(500, 'The disk is full.') });
+  await press(/Review/);
+  await press('Start a task when it begins');
+  await fill(field('What the agent should do'), 'Collect the open questions.');
+  await press('Save the task');
+  expect(textIn(field('What the agent should do'))).toBe('Collect the open questions.');
+  expect((control('Save the task') as HTMLButtonElement).disabled).toBe(false);
+});
+
+test('nothing is offered to happen at an event that is over, except when it takes place again', async () => {
+  const over = { start: withOffset(Date.now() - 7_200_000), end: withOffset(Date.now() - 3_600_000) };
+  const { router } = await open([anEvent({ uid: 'e1', title: 'Once', ...over }), anEvent({ uid: 'e2', title: 'Weekly', occurrence: over.start, ...over })]);
+  await router.push(`/schedule?event=e1&at=${encodeURIComponent(over.start)}`);
+  await settle();
+  expect(details().getAttribute('aria-label')).toBe('Once');
+  expect(() => control('Write a brief before it')).toThrow();
+  await router.push(`/schedule?event=e2&at=${encodeURIComponent(over.start)}`);
+  await settle();
+  expect(control('Write a brief before it')).toBeTruthy();
+});
+
+test('the note of an event is opened', async () => {
+  const { server, router } = await open([anEvent()], { 'POST /notes/event': { id: '2026-12-26-review' } });
+  await press(/Review/);
+  await press('Open its note');
+  expect(server.sent('POST /notes/event')).toEqual([{ calendar: 'own', uid: 'e1', start: anEvent().start }]);
+  expect(router.currentRoute.value.path).toBe('/notes/2026-12-26-review');
+});
+
 test('a reminder leads to its event also when that was moved meanwhile', async () => {
   await open([anEvent()], { at: `/schedule?event=e1&at=${encodeURIComponent(withOffset(at(1, 7)))}` });
   expect(details().getAttribute('aria-label')).toBe('Review');
