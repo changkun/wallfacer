@@ -43,9 +43,8 @@ mark.search-highlight {
 .task-search-input:focus,
 .task-search-input:focus-visible {
   outline: none;
-  border-color: var(--accent-line);
+  border-color: var(--ink-4);
   background: var(--bg-card);
-  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 .task-search-input::placeholder {
   color: var(--ink-4);

@@ -149,7 +149,7 @@ watch([open, at], async () => {
   font-size: var(--fs-base);
   cursor: pointer;
   text-align: left;
-  transition: border-color var(--dur-hover), background var(--dur-hover), box-shadow var(--dur-hover);
+  transition: border-color var(--dur-hover), background var(--dur-hover);
 }
 .app-select--small > .app-select__trigger {
   gap: 4px;
@@ -159,12 +159,6 @@ watch([open, at], async () => {
 }
 .app-select__trigger:hover {
   border-color: var(--rule-2);
-}
-.app-select__trigger:focus-visible {
-  outline: none;
-  border-color: var(--accent-line);
-  background: var(--bg-card);
-  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 .app-select__trigger:disabled {
   opacity: 0.6;

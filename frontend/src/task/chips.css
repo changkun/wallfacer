@@ -7,9 +7,8 @@
   padding: 3px 6px;
 }
 .chips-field:focus-within {
-  border-color: var(--accent-line);
+  border-color: var(--ink-4);
   background: var(--bg-card);
-  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 .chips-field__input {
   flex: 1;

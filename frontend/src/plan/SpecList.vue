@@ -171,7 +171,7 @@ async function dispatchSelected() {
   color: var(--ink-3);
 }
 .list__search:focus-within {
-  border-color: var(--accent);
+  border-color: var(--ink-4);
 }
 .list__search input {
   flex: 1;

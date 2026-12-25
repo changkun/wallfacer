@@ -193,8 +193,7 @@ defineExpose({
   background: var(--bg-card);
 }
 .composer__box:focus-within {
-  border-color: var(--accent-line);
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  border-color: var(--ink-4);
 }
 .composer__text {
   max-height: 200px;

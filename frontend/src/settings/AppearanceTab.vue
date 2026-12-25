@@ -88,7 +88,8 @@ const THEMES = [
   background: var(--accent-soft);
 }
 .palette:focus-within:has(:focus-visible) {
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  outline: 2px solid var(--accent-ring);
+  outline-offset: 2px;
 }
 .palette > input {
   position: absolute;

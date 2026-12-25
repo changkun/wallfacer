@@ -102,6 +102,13 @@ describe('material is matte', () => {
     expect(style).not.toMatch(/backdrop-filter\s*:(?!\s*none\b)/);
   });
 
+  // A control that is reached with the keyboard has the ring of base.css, and a
+  // text field a darker line.
+  it('no focus paints a glow around a control', () => {
+    const glows = [...walk('src', '.vue'), ...walk('src', '.css')].filter((f) =>
+      [...read(rel(resolve(root, f))).matchAll(/([^{}]+)\{([^{}]*)\}/g)].some(([, on, does]) => on.includes(':focus') && /box-shadow: 0 0 0 [2-9]/.test(does)));
+    expect(glows).toEqual([]);
+  });
   it('the glass runtime is not imported', () => {
     expect(read('src/main.ts')).not.toContain('latere-ui/glass');
     expect(read('src/App.vue')).not.toContain('useLiquidGlass');

@@ -383,8 +383,7 @@ button {
   resize: none;
   transition:
     border-color var(--dur-hover),
-    background var(--dur-hover),
-    box-shadow var(--dur-hover);
+    background var(--dur-hover);
 }
 textarea.field {
   min-height: 84px;
@@ -403,9 +402,8 @@ textarea.field {
 }
 .field:focus,
 .field:focus-visible {
-  border-color: var(--accent-line);
+  border-color: var(--ink-4);
   background: var(--bg-card);
-  box-shadow: 0 0 0 3px var(--accent-ring);
   outline: none;
 }
 .field:disabled {

@@ -55,7 +55,7 @@ async function submit() {
   resize: vertical;
 }
 .comment-form textarea:focus {
-  border-color: var(--accent);
+  border-color: var(--ink-4);
   outline: none;
 }
 .comment-form p {
