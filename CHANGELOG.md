@@ -118,6 +118,8 @@ you update.
 
 ### Fixed
 
+- A letter typed into a file while the editor scrolled could end up behind the cursor.
+
 - On a Mac, a scroll beyond the end of a list or a page moved the whole console.
   Only the area under the pointer gives way now.
 

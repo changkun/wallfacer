@@ -191,6 +191,21 @@ describe('the keys', () => {
     expect(marked()).toBe('|one');
   });
 
+  it('a letter that comes while the field scrolls is before the cursor', async () => {
+    // The editor listens for scrolling once it knows that it can be seen.
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(readonly tell: (entries: { intersectionRatio: number }[]) => void) {}
+      observe() { queueMicrotask(() => this.tell([{ intersectionRatio: 1 }])); }
+      disconnect() {}
+    });
+    await write('fi|');
+    const words = text().querySelector('.cm-line')!.firstChild as Text;
+    words.appendData('r');
+    window.getSelection()!.collapse(words, 3);
+    window.dispatchEvent(new Event('scroll'));
+    expect(marked()).toBe('fir|');
+  });
+
   it('the arrow to the left goes from the first word of an item to the line above', async () => {
     await write('above\n- |one');
     await select(6);
