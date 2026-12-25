@@ -31,9 +31,37 @@ update. For everybody else little changes.
   board at `/dashboard`. That address now leads to the board.
 
 - The program is about 8 MB smaller, without the website, its pictures and its
-  Chinese font.
+  Chinese font. The website is now at <https://changkun.de/tools/wallfacer/>, with
+  this changelog and the documentation.
+
+- Archived specs and tasks can be told from the others. In Plan they stand below the
+  other specs of their track, with a box in place of the dot; in Mission Control
+  they are drawn as outlines.
+
+- The field that you write in has a darker border and no thick frame around it.
+
+- The menu of other products at the top of the navigation is gone.
+
+- The install script takes the newest full release. It also took a pre-release if
+  that was newer. `WALLFACER_VERSION` still names any other one.
 
 ### Fixed
+
+- In the changes of a task, a press on the number of a line opens a comment, and the
+  mark of a comment has its own place. On a phone the marks covered the numbers.
+
+- On a Mac, a scroll beyond the end of a list or a page moved the whole console.
+  Only the part under the pointer gives way now.
+
+- The changes of a task are up to date when an agent finishes a short turn, the
+  cards say how far they are behind after a merge, and the list of commits no longer
+  fails for a moment while a task is merged.
+
+- On a phone, each tab of a task begins at its top.
+
+- `wallfacer doctor` counts no problems on a fresh setup. The folder and the file
+  that the first start makes, and a sign-in that Claude Code already has, were
+  reported as faults.
 
 - `WALLFACER_COORDINATION` and `WALLFACER_COORDINATION_URL` work in
   `~/.wallfacer/.env` as well. They were read from the environment only.
