@@ -667,6 +667,11 @@ you could do before you can still do.
   tasks, and stops the agents that work on them. They stayed on the disk and in
   the repositories, where nothing would remove them any more.
 
+- The harness that the console names for a task without one of its own is the
+  one that runs it. With only a default model for Codex in the settings it named
+  Codex while Claude ran, and it did not regard the harness set for
+  implementation.
+
 ## v0.6.1 - 2026-09-26
 
 ### Fixed

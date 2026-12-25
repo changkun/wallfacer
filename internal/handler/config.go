@@ -64,22 +64,6 @@ func allSandboxesUsable() map[harness.ID]bool {
 	return usable
 }
 
-// defaultSandbox determines which sandbox type should be pre-selected for new
-// tasks. Priority: explicit DefaultSandbox > Claude (if DefaultModel set) >
-// Codex (if CodexDefaultModel set) > Claude as fallback.
-func defaultSandbox(cfg envconfig.Config) harness.ID {
-	if cfg.DefaultSandbox != "" {
-		return cfg.DefaultSandbox
-	}
-	if cfg.DefaultModel != "" {
-		return harness.Claude
-	}
-	if cfg.CodexDefaultModel != "" {
-		return harness.Codex
-	}
-	return harness.Claude
-}
-
 // workspaceVisible reports whether the active workspace set (by its group key)
 // is present in the principal-visible group list. Used to drop a cross-org
 // active workspace from the config so an org switch doesn't carry the previous
@@ -182,7 +166,7 @@ type configResponse struct {
 
 	SandboxActivities []store.SandboxActivity              `json:"sandbox_activities"`
 	Sandboxes         []harness.ID                         `json:"sandboxes"`
-	DefaultSandbox    harness.ID                           `json:"default_sandbox"`
+	DefaultSandbox    harness.ID                           `json:"default_sandbox"` // works on a task that names none
 	SandboxUsable     map[harness.ID]bool                  `json:"sandbox_usable"`
 	SandboxReasons    map[harness.ID]string                `json:"sandbox_reasons"` // why one cannot be used
 	ActivitySandboxes map[store.SandboxActivity]harness.ID `json:"activity_sandboxes"`
@@ -377,7 +361,7 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 			resp.SandboxReasons[id] = reason
 		}
 	}
-	resp.DefaultSandbox = defaultSandbox(*cfg)
+	resp.DefaultSandbox = cfg.HarnessFor(store.SandboxActivityImplementation)
 	resp.ActivitySandboxes = cfg.SandboxByActivity()
 	resp.DefaultModel = cfg.DefaultModel
 	resp.TerminalEnabled = cfg.TerminalEnabled
