@@ -202,7 +202,7 @@ func (h *Handler) changeStatus(ctx context.Context, s *store.Store, task *store.
 		return h.retryTask(ctx, s, task, c)
 	case to == store.TaskStatusInProgress && task.Status == store.TaskStatusBacklog:
 		return h.startTask(ctx, s, task.ID)
-	case to == store.TaskStatusInProgress && !task.IsTestRun:
+	case to == store.TaskStatusInProgress:
 		// Feedback, resume and test start an agent. This would not, and the task
 		// would stay in progress with nobody at work.
 		return &refusal{failure: failTaskStartByAction}

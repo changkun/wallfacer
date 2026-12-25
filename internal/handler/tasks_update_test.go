@@ -162,3 +162,18 @@ func TestTaskChange_StartsAsChanged(t *testing.T) {
 		t.Errorf("the agent was asked %q in session %q, want the new prompt in a new session", run.prompt, run.session)
 	}
 }
+
+// Only from the backlog does a move start an agent. A test that was put to
+// waiting by hand is no exception: nobody would work on it.
+func TestTaskChange_StoppedTestNeedsAnAction(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusWaiting, "sess-1")
+	wantReply(t, a.post(id, "/test", ""), http.StatusOK, "testing")
+	wantReply(t, a.patch(id, `{"status":"waiting"}`), http.StatusOK, `"status":"waiting"`)
+	started := a.r.started()
+	wantReply(t, a.patch(id, `{"status":"in_progress"}`), http.StatusConflict, `"code":"task_start_needs_action"`)
+	if a.r.started() != started || a.status(t, id) != store.TaskStatusWaiting {
+		t.Errorf("status = %s with %d more agents, want it to wait", a.status(t, id), a.r.started()-started)
+	}
+}
