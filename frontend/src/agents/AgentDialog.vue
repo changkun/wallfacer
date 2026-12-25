@@ -14,6 +14,7 @@ import AppSelect from '../ui/AppSelect.vue';
 import AppSwitch from '../ui/AppSwitch.vue';
 import { useDialogStore } from '../ui/dialog';
 import LoadState from '../ui/LoadState.vue';
+import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import { useResource } from '../ui/resource';
 import { bodyOf, copyOf, formOf, newAgent, problemOf, usesFolders, type AgentForm } from './agentForm';
 import { shortNameFor } from './shortName';
@@ -125,11 +126,11 @@ async function cancel() {
           <AppSwitch :on="form.folders" label="Works in the folders of the task" @change="form.folders = $event" />
           <small>It can read and change the files there. Without them it gets an empty folder and can only answer.</small>
         </div>
-        <label>
+        <div class="agent-form__field">
           <span>Prompt</span>
-          <textarea v-model="form.prompt" class="field" rows="12" spellcheck="false" />
+          <MarkdownField v-model="form.prompt" :rows="9" small label="Prompt" />
           <small>Comes before the text of the task, or before the answer of another agent. It can stay empty.</small>
-        </label>
+        </div>
       </div>
     </LoadState>
     <template #foot>
@@ -179,10 +180,6 @@ async function cancel() {
   font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--ink-3);
-}
-.agent-form textarea {
-  resize: vertical;
-  line-height: 1.5;
 }
 .agent-uses {
   flex: 1 1 200px;

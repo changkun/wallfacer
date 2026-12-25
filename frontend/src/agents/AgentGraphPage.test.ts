@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
-import { alerts, control, fill, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
@@ -33,8 +33,6 @@ async function open(at = '/agent-graph', answers: Parameters<typeof serve>[0] = 
   return { ...await show(AgentGraphPage, { pinia, at }), server };
 }
 const text = () => document.body.textContent!.replace(/\s+/g, ' ');
-const field = (label: string) => [...document.querySelectorAll<HTMLInputElement>('input, textarea')].find((el) =>
-  (el.getAttribute('aria-label') ?? el.closest('label')?.textContent ?? '').trim().startsWith(label))!;
 async function answer(yes: boolean) {
   const dialog = useDialogStore();
   expect(dialog.active).not.toBeNull();
@@ -147,11 +145,11 @@ test('a new fleet is put together from agents and saved under a short name', asy
 test('a fleet that the server refuses stays in the editor with the reason', async () => {
   await open('/agent-graph', { 'POST /api/flows': new Refusal(409, 'There is already a file for this fleet, and it cannot be read.', 'flow_file_taken') });
   await press('Make a copy');
-  expect(field('Name').value).toBe('Implement (copy)');
-  expect(field('Short name').value).toBe('implement-copy');
+  expect(textIn(field('Name'))).toBe('Implement (copy)');
+  expect(textIn(field('Short name'))).toBe('implement-copy');
   await press('Add the fleet');
   expect(alerts()[0]).toContain('The fleet was not saved. There is already a file for this fleet');
-  expect(field('Name').value).toBe('Implement (copy)');
+  expect(textIn(field('Name'))).toBe('Implement (copy)');
 });
 
 test('a fleet that is being edited is not lost without a question', async () => {
@@ -164,7 +162,7 @@ test('a fleet that is being edited is not lost without a question', async () => 
   expect(router.currentRoute.value.path).toBe('/agent-graph');
   await press(/^Team/);
   await answer(false);
-  expect(field('Name').value).toBe('Review three times');
+  expect(textIn(field('Name'))).toBe('Review three times');
   await press('Cancel');
   await answer(true);
   expect(control('Edit')).toBeTruthy();
@@ -182,7 +180,7 @@ test('a fleet is deleted after a question, and a built-in one cannot be', async 
 test('an agent opens with one press, and all harnesses can be chosen', async () => {
   const { server } = await open();
   await press(/^Pathfinder/);
-  expect(field('Prompt').value).toBe('Look first.');
+  expect(textIn(field('Prompt'))).toBe('Look first.');
   await press('Runs with');
   for (const name of ['Claude Code', 'Codex', 'Cursor', 'OpenCode', 'Pi']) expect(control(name)).toBeTruthy();
   await press('Cursor');
@@ -196,7 +194,7 @@ test('a built-in agent is only shown, and a copy of it can be changed', async ()
   await press(/^Implementation\s*Built in/);
   expect(document.querySelector('[role="dialog"] input')).toBeNull();
   await press('Make a copy', document.querySelector('[role="dialog"]')!);
-  expect(field('Name').value).toBe('Implementation (copy)');
+  expect(textIn(field('Name'))).toBe('Implementation (copy)');
   await press('Add the agent');
   expect(server.sent('POST /api/agents')[0]).toMatchObject({ slug: 'implementation-copy', capabilities: ['workspace.write', 'board.context'] });
 });
@@ -219,7 +217,7 @@ test('a changed agent is not closed without a question', async () => {
   await fill(field('Prompt'), 'Look twice.');
   await press('Cancel');
   await answer(false);
-  expect(field('Prompt').value).toBe('Look twice.');
+  expect(textIn(field('Prompt'))).toBe('Look twice.');
 });
 
 test('a run is shown on the drawing, with the name of its task', async () => {
@@ -243,5 +241,5 @@ test('it asks before the page is left with an agent that is not saved', async ()
   await answer(false);
   await leaving;
   expect(router.currentRoute.value.path).toBe('/agent-graph');
-  expect(field('Name').value).toBe('Half an agent');
+  expect(textIn(field('Name'))).toBe('Half an agent');
 });
