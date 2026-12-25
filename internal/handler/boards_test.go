@@ -269,4 +269,3 @@ func TestBoards_ClosedServer(t *testing.T) {
 	a.h.Close()
 	wantReply(t, a.do(http.MethodGet, "/tasks", ""), http.StatusInternalServerError, `"workspace_not_opened"`)
 }
-
