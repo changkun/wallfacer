@@ -32,7 +32,7 @@ golangci:
     # stamps TraceId/SpanId onto exported records. CLI-mode packages keep
     # plain calls: they have no request trace to correlate.
     context: scope
-    request_paths: internal/(auth|coordinator|webserver)/
+    request_paths: internal/(auth|coordinator|failure|server|signin|webserver)/
     exempt:
       # The coordinator client is the CLI-side dialer, not the request path.
       - internal/coordinator/client/
