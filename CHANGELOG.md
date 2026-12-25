@@ -477,6 +477,10 @@ committed: the commit log already holds that.
   harness but Codex; these three now choose their model themselves unless the
   task names one.
 
+- The model recorded for a task is that of the harness that runs it, also when
+  the env file and not the task chooses the harness. It was the default model of
+  Claude then.
+
 - The board that an agent reads names the real folder of another task's
   worktree in `worktree_mount`. It named a path below `/workspace`, which does
   not exist on the host.
