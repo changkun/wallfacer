@@ -46,7 +46,7 @@ func TestServices_AreListedInTheirOrder(t *testing.T) {
 		"none": {nil, `[]`},
 	} {
 		t.Run(name, func(t *testing.T) {
-			s, err := New(directory.NewMemory(), test.services, "http://localhost:8080")
+			s, err := New(t.Context(), directory.NewMemory(), test.services, "http://localhost:8080")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -213,7 +213,7 @@ func TestCookies(t *testing.T) {
 		"https://wallfacer.example.com": {"__Host-wallfacer_signin", true},
 		"http://localhost:8080":         {"wallfacer_signin", false},
 	} {
-		s, err := New(directory.NewMemory(), []signin.Service{{
+		s, err := New(t.Context(), directory.NewMemory(), []signin.Service{{
 			ID: "company", Provider: signin.NewOpenID(service.URL, signin.Client{ID: service.ClientID}),
 		}}, address)
 		if err != nil {
@@ -236,7 +236,7 @@ func TestCookies(t *testing.T) {
 
 func TestNew_WithoutAnAddress(t *testing.T) {
 	for _, address := range []string{"", "wallfacer.example.com", "ftp://example.com", "https://example.com/wallfacer"} {
-		if _, err := New(directory.NewMemory(), nil, address); err == nil {
+		if _, err := New(t.Context(), directory.NewMemory(), nil, address); err == nil {
 			t.Errorf("%q is taken for the address of a server", address)
 		}
 	}

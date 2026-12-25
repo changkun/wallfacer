@@ -71,7 +71,7 @@ func newMux(ctx context.Context, log *slog.Logger, how signIn, kept storage, ver
 	connect := withLatere(coord)
 	if how.offered() {
 		how.warn(ctx, log)
-		s, err := New(kept.people, how.services, how.address)
+		s, err := New(ctx, kept.people, how.services, how.address)
 		if err != nil {
 			return nil, err
 		}

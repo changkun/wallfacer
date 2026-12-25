@@ -53,10 +53,13 @@ func (s *Server) withOwnToken(coord *coordinator.Coordinator, others http.Handle
 			failure.Internal.AnswerStranger(w, r, err)
 			return
 		}
+		show, leave := s.board.join(joined)
+		defer leave()
 		coord.Serve(w, r, coordinator.Peer{
 			Sub:   joined.Person.ID,
 			OrgID: joined.Org.ID,
 			Still: func(ctx context.Context) bool { return s.stillJoined(r.WithContext(ctx)) },
+			Show:  show,
 		})
 	})
 }

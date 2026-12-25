@@ -46,7 +46,7 @@ func (w *world) join(t *testing.T, b *browser, org string) *edge {
 
 func TestEdges_Join(t *testing.T) {
 	w := newWorld(t)
-	_, bob, org := w.found(t)
+	ada, bob, org := w.found(t)
 	e := &edge{t: t, base: w.url}
 	j := read[joining.Offer](e.ask("POST", "/api/edge/join", joining.Request{Name: "laptop"}))
 	page, err := url.Parse(j.Address)
@@ -71,9 +71,16 @@ func TestEdges_Join(t *testing.T) {
 	if len(list) != 1 || list[0].Name != "laptop" || list[0].Organization != "The Team" {
 		t.Fatalf("got %+v", list)
 	}
-	want := joining.Account{ID: list[0].ID, Computer: "laptop", PersonID: bob.me().ID, Person: "bob", Organization: "The Team"}
+	want := joining.Account{ID: list[0].ID, Computer: "laptop", PersonID: bob.me().ID, Person: "bob", Organization: "The Team", OrganizationID: grant.OrganizationID}
 	if got := read[joining.Account](e.ask("GET", "/api/edge", nil)); got != want || grant.Account != want {
 		t.Errorf("got %+v, and %+v with the token; want %+v", got, grant.Account, want)
+	}
+
+	// The computer knows its organization again under another name.
+	ada.ask("PATCH", "/api/o/"+org, NamePatch{Name: "Another Name"}).ok()
+	want.Organization = "Another Name"
+	if got := read[joining.Account](e.ask("GET", "/api/edge", nil)); got != want || got.OrganizationID == "" {
+		t.Errorf("after a new name: %+v, want %+v", got, want)
 	}
 }
 
@@ -114,7 +121,7 @@ func TestEdges_AreNoPerson(t *testing.T) {
 func TestEdges_CodesCannotBeGuessed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		dir := directory.NewMemory()
-		s, err := New(dir, nil, "http://localhost:8080")
+		s, err := New(t.Context(), dir, nil, "http://localhost:8080")
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -1,0 +1,287 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package server
+
+import (
+	"bufio"
+	"encoding/json/v2"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"latere.ai/x/wallfacer/internal/coordinator"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/server/directory"
+	"latere.ai/x/wallfacer/internal/signin"
+)
+
+// A viewer has the board of an organization open.
+type viewer struct {
+	t      *testing.T
+	events chan [2]string // name and data; closed when the server ends the stream
+}
+
+func (b *browser) watch(org string) *viewer {
+	b.t.Helper()
+	resp, err := b.Do(request(b.t, "GET", b.base+"/api/o/"+org+"/board", nil))
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	b.t.Cleanup(func() { _ = resp.Body.Close() })
+	if resp.StatusCode != http.StatusOK || !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
+		b.t.Fatalf("the board: %s, %s", resp.Status, resp.Header.Get("Content-Type"))
+	}
+	v := &viewer{b.t, make(chan [2]string)}
+	ctx := b.t.Context()
+	go func() {
+		defer close(v.events)
+		var event [2]string
+		for lines := bufio.NewScanner(resp.Body); lines.Scan(); {
+			if name, ok := strings.CutPrefix(lines.Text(), "event: "); ok {
+				event[0] = name
+			} else if data, ok := strings.CutPrefix(lines.Text(), "data: "); ok {
+				event[1] = data
+				select {
+				case v.events <- event:
+				case <-ctx.Done():
+					return
+				}
+			}
+		}
+	}()
+	return v
+}
+
+// next returns the next event that says something.
+func (v *viewer) next() (name, data string, open bool) {
+	v.t.Helper()
+	timeout := time.After(10 * time.Second)
+	for {
+		select {
+		case event, open := <-v.events:
+			if event[0] != "heartbeat" {
+				return event[0], event[1], open
+			}
+		case <-timeout:
+			v.t.Fatal("nothing comes")
+		}
+	}
+}
+
+func expect[T any](v *viewer, name string) (got T) {
+	v.t.Helper()
+	event, data, _ := v.next()
+	if err := json.Unmarshal([]byte(data), &got, jsonopt.Read); event != name || err != nil {
+		v.t.Fatalf("the event is %s %s, want %s (%v)", event, data, name, err)
+	}
+	return got
+}
+
+// people expects the members with those who have a computer connected marked.
+func (v *viewer) people(want string) {
+	v.t.Helper()
+	var got []string
+	for _, p := range expect[[]TeamPerson](v, "people") {
+		if p.Connected {
+			p.Name += "*"
+		}
+		got = append(got, p.Name)
+	}
+	if strings.Join(got, " ") != want {
+		v.t.Errorf("the people are %v, want %s", got, want)
+	}
+}
+
+func (s *sharing) show(name string, tasks ...coordinator.SharedTask) {
+	s.t.Helper()
+	s.send(coordinator.SharedWork{Type: coordinator.FrameWork, Workspace: "one", Name: name, Shown: true, Tasks: tasks})
+}
+
+func TestBoard_ShowsWhatMembersWorkOn(t *testing.T) {
+	w := newWorld(t)
+	ada, bob, org := w.found(t)
+	view := ada.watch(org)
+	view.people("ada bob")
+
+	laptop := w.join(t, bob, org)
+	open := laptop.connect()
+	view.people("ada bob*")
+	since := time.Date(2026, 5, 4, 9, 0, 0, 0, time.UTC)
+	open.show("App", coordinator.SharedTask{ID: "a", Title: "Add a parser", Status: "waiting", NeedsPerson: true, Since: since, Pulls: []string{"https://github.com/acme/app/pull/7"}})
+	got := expect[TeamWorkspace](view, "workspace")
+	if got.Name != "App" || got.Person != bob.me().ID || len(got.Tasks) != 1 {
+		t.Fatalf("got %+v", got)
+	}
+	if task := got.Tasks[0]; task.Title != "Add a parser" || task.Status != "waiting" || !task.NeedsPerson || !task.Since.Equal(since) || len(task.Pulls) != 1 {
+		t.Errorf("the task is %+v", task)
+	}
+
+	// Whoever comes later gets everything that is there, and then the people.
+	late := bob.watch(org)
+	if first := expect[TeamWorkspace](late, "workspace"); first.ID != got.ID {
+		t.Errorf("got %+v", first)
+	}
+	late.people("ada bob*")
+
+	open.show("App")
+	if next := expect[TeamWorkspace](view, "workspace"); next.ID != got.ID || len(next.Tasks) != 0 {
+		t.Errorf("got %+v", next)
+	}
+	open.send(coordinator.SharedWork{Type: coordinator.FrameWork, Workspace: "one"})
+	if gone := expect[TeamWorkspaceGone](view, "gone"); gone.ID != got.ID {
+		t.Errorf("gone is %+v", gone)
+	}
+
+	open.show("App")
+	expect[TeamWorkspace](view, "workspace")
+	_ = open.conn.CloseNow()
+	expect[TeamWorkspaceGone](view, "gone")
+	view.people("ada bob")
+}
+
+// A computer can come back before the server has noticed that it was away. What the
+// old connection does from then on is no matter.
+func TestBoard_AComputerThatComesBackCounts(t *testing.T) {
+	w := newWorld(t)
+	ada, bob, org := w.found(t)
+	laptop := w.join(t, bob, org)
+	old := laptop.connect()
+	view := ada.watch(org)
+	view.people("ada bob*")
+	old.show("Before")
+	expect[TeamWorkspace](view, "workspace")
+
+	fresh := laptop.connect()
+	expect[TeamWorkspaceGone](view, "gone")
+	fresh.show("After")
+	if got := expect[TeamWorkspace](view, "workspace"); got.Name != "After" {
+		t.Errorf("got %+v", got)
+	}
+}
+
+// The end of the old connection takes nothing from the new one. When the server sees
+// that end is not to be seen from outside.
+func TestTeamBoard_ALateGoodbyeIsNoMatter(t *testing.T) {
+	b := newTeamBoard()
+	laptop := directory.Edge{ID: "laptop", Person: directory.Person{ID: "bob"}, Org: directory.Organization{ID: "acme"}}
+	_, leaveOld := b.join(laptop)
+	show, leave := b.join(laptop)
+	show(coordinator.SharedWork{Workspace: "one", Name: "App", Shown: true})
+	leaveOld()
+	if work, connected := b.in("acme"); len(work) != 1 || !connected["bob"] {
+		t.Errorf("there is %v by %v", work, connected)
+	}
+	leave()
+	if work, connected := b.in("acme"); len(work)+len(connected) != 0 {
+		t.Errorf("there is still %v by %v", work, connected)
+	}
+}
+
+// Everything on the board comes from programs of others.
+func TestBoard_ShowsNothingThatCannotBeShown(t *testing.T) {
+	w := newWorld(t)
+	ada, bob, org := w.found(t)
+	open := w.join(t, bob, org).connect()
+	view := ada.watch(org)
+	view.people("ada bob*")
+	long := strings.Repeat("ä", 500)
+	tasks := []coordinator.SharedTask{
+		{ID: "a", Title: long, Status: "waiting", Pulls: []string{"javascript:alert(1)", "https://example.com/1", "http://example.com/2"}},
+		{ID: "b", Title: "of another kind", Status: "exploded"},
+		{Title: "without a name", Status: "done"},
+	}
+	for range 2 * coordinator.MostSharedTasks {
+		tasks = append(tasks, coordinator.SharedTask{ID: "c", Title: "one of many", Status: "backlog"})
+	}
+	open.show(long, tasks...)
+	got := expect[TeamWorkspace](view, "workspace")
+	if n := len([]rune(got.Name)); n != 200 {
+		t.Errorf("the name of the workspace has %d letters", n)
+	}
+	if len(got.Tasks) != coordinator.MostSharedTasks || got.Tasks[1].ID != "c" {
+		t.Fatalf("there are %d tasks, the second is %+v", len(got.Tasks), got.Tasks[1])
+	}
+	if first := got.Tasks[0]; len([]rune(first.Title)) != 200 || !strings.HasSuffix(first.Title, "…") || len(first.Pulls) != 1 || first.Pulls[0] != "https://example.com/1" {
+		t.Errorf("the first task is %+v", first)
+	}
+}
+
+func TestBoard_StaysInTheOrganization(t *testing.T) {
+	w := newWorld(t)
+	ada, bob, org := w.found(t)
+	carol := w.arrive(t, "carol")
+	hers := w.join(t, carol, carol.me().Open).connect()
+	view, own := ada.watch(org), carol.watch(carol.me().Open)
+	view.people("ada bob")
+	own.people("carol*")
+	hers.show("Secret")
+	expect[TeamWorkspace](own, "workspace")
+	w.join(t, bob, org).connect()
+	view.people("ada bob*") // and nothing of hers before it
+	carol.ask("GET", "/api/o/"+org+"/board", nil).refused(http.StatusNotFound, "not_found")
+}
+
+// What somebody sees ends when they are signed out or are no member any more, also
+// when nothing on it changes.
+func TestBoard_EndsWithTheMembership(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		dir := directory.NewMemory()
+		s, err := New(t.Context(), dir, nil, "http://localhost:8080")
+		if err != nil {
+			t.Fatal(err)
+		}
+		mux := http.NewServeMux()
+		s.Mount(mux)
+		ask := func(session, method, path, body string) answer {
+			req := httptest.NewRequestWithContext(t.Context(), method, "http://localhost:8080"+path, strings.NewReader(body))
+			req.AddCookie(&http.Cookie{Name: "wallfacer_session", Value: session})
+			w := httptest.NewRecorder()
+			mux.ServeHTTP(w, req)
+			return answer{t: t, what: method + " " + path, status: w.Code, body: w.Body.Bytes()}
+		}
+		arrive := func(name string) string {
+			session, err := dir.SignIn(t.Context(), "company", signin.Identity{Issuer: "https://login.example.com", Subject: name, Name: name})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return session
+		}
+		ada, bob := arrive("ada"), arrive("bob")
+		org := "/api/o/" + read[OrganizationPlace](ask(ada, "POST", "/api/o", `{"name": "The Team"}`)).Slug
+		_, secret, _ := strings.Cut(read[Invitation](ask(ada, "POST", org+"/invitations", "")).Link, "/invite/")
+		ask(bob, "POST", "/api/invitations/"+secret, "").ok()
+
+		watch := func(session string) *atomic.Pointer[answer] {
+			var seen atomic.Pointer[answer]
+			go func() { seen.Store(new(ask(session, "GET", org+"/board", ""))) }()
+			return &seen
+		}
+		his, hers := watch(bob), watch(ada)
+		time.Sleep(time.Hour)
+		if his.Load() != nil || hers.Load() != nil {
+			t.Fatal("the board ends while they may see it")
+		}
+		ask(ada, "DELETE", org+"/members/"+read[Profile](ask(bob, "GET", "/api/me", "")).ID, "").ok()
+		time.Sleep(askAgain)
+		synctest.Wait()
+		if his.Load() == nil || hers.Load() != nil {
+			t.Fatal("the board ends for the member who stays, or not for the one who is removed")
+		}
+		ask(ada, "POST", "/api/signout", "").ok()
+		time.Sleep(askAgain)
+		synctest.Wait()
+		end := hers.Load()
+		if end == nil {
+			t.Fatal("the board goes on for somebody who is signed out")
+		}
+		// The members changed once, and nothing else was worth a word.
+		if n := strings.Count(string(end.body), "event: people"); n != 2 {
+			t.Errorf("the people were sent %d times", n)
+		}
+	})
+}

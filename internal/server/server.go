@@ -10,6 +10,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"slices"
@@ -29,18 +30,20 @@ type Server struct {
 	secure   bool   // the browser reaches it over TLS
 	sites    *http.CrossOriginProtection
 	codes    codeTries
+	board    *teamBoard
+	open     context.Context // until the server stops
 }
 
 // New returns a server that people reach at address and that signs them in
-// through services.
-func New(dir *directory.Directory, services []signin.Service, address string) (*Server, error) {
+// through services. Its streams end with ctx.
+func New(ctx context.Context, dir *directory.Directory, services []signin.Service, address string) (*Server, error) {
 	base, err := joining.ServerAddress(address)
 	if err != nil {
 		return nil, err
 	}
 	s := &Server{
 		dir: dir, services: services, base: base, secure: strings.HasPrefix(base, "https://"),
-		sites: http.NewCrossOriginProtection(),
+		sites: http.NewCrossOriginProtection(), board: newTeamBoard(), open: ctx,
 	}
 	// A proxy in front can pass requests on under a name of its own.
 	if err := s.sites.AddTrustedOrigin(s.base); err != nil {
@@ -89,6 +92,7 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 		"POST /api/invitations/{secret}": s.person(s.acceptInvitation),
 
 		"POST /api/o":                          s.person(s.createOrganization),
+		"GET /api/o/{org}/board":               s.person(s.streamBoard),
 		"PATCH /api/o/{org}":                   s.person(s.renameOrganization),
 		"GET /api/o/{org}/members":             s.person(s.listMembers),
 		"PATCH /api/o/{org}/members/{person}":  s.person(s.changeRole),

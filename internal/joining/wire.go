@@ -42,4 +42,6 @@ type Account struct {
 	PersonID     string `json:"person_id"`
 	Person       string `json:"person"`
 	Organization string `json:"organization"`
+	// OrganizationID stays when an owner gives the organization another name.
+	OrganizationID string `json:"organization_id"`
 }

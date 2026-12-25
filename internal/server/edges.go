@@ -53,7 +53,7 @@ func (s *Server) fetchToken(w http.ResponseWriter, r *http.Request) {
 }
 
 func accountOf(e directory.Edge) joining.Account {
-	return joining.Account{ID: e.ID, Computer: e.Name, PersonID: e.Person.ID, Person: e.Person.Name, Organization: e.Org.Name}
+	return joining.Account{ID: e.ID, Computer: e.Name, PersonID: e.Person.ID, Person: e.Person.Name, Organization: e.Org.Name, OrganizationID: e.Org.ID}
 }
 
 // edge returns the computer that sent a request, by the token in its header. The
