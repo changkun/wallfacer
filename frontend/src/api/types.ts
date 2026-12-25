@@ -1,6 +1,7 @@
 // The types of what the server sends. Those that the server's Go types are
 // written out to come from types.gen.ts; the rest is still kept by hand here.
 export type {
+  ChatAcknowledgement, ChatCommand, ChatMessage, ChatMode, ChatOutcome, ChatPromptUndoResult, ChatSession, ChatSessionList, ChatUndoResult,
   ExecutionEnvironment, FailureCategory, HarnessID, RetryRecord, ReviewOutcome, SandboxActivity,
   SpanResult, Task, TaskCommit, TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskRecord, TaskStatus, TasksArchived, TasksUnarchived, TaskUsage, TurnUsageRecord,
 } from './types.gen';
