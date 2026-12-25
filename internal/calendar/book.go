@@ -151,6 +151,16 @@ func (b *Book) Plan(p Plan, allDay bool) error {
 	return b.plans.set(p, schedule.Clock{}.Now())
 }
 
+// TellDay notes that the person is told of their day at a time that they chose, before
+// they are. It reports false when they were told already.
+func (b *Book) TellDay(at time.Time) (first bool, err error) {
+	err = b.plans.file.change(func(f planFile) (planFile, error) {
+		first, f.Day = at.After(f.Day), at
+		return f, nil
+	})
+	return first, err
+}
+
 // ForgetWorkspace takes away what was planned for a workspace.
 func (b *Book) ForgetWorkspace(id string) error {
 	defer b.tell()

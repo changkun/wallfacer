@@ -112,6 +112,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	})
 	h.StartAutomation(ctx)
 	go e.agenda.follow(ctx)
+	go e.agenda.mornings(ctx)
 	go connected.accounts.Run(ctx)
 	registerMetrics(reg, wsMgr, r)
 

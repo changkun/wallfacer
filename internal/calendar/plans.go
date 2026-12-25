@@ -77,6 +77,7 @@ type plannedFor struct {
 type planFile struct {
 	Plans []plannedFor `json:"plans"`
 	Did   []did        `json:"did,omitempty"`
+	Day   time.Time    `json:"day,omitzero"` // for when the person was told of their day last
 }
 
 // plans are the plans of the person for all events.
