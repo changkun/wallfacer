@@ -6,14 +6,16 @@ affects:
   - internal/agentsession/commands.go
   - internal/agentsession/commands_templates/
   - internal/handler/agentsession.go
+  - internal/handler/agentsession_send.go
   - internal/apicontract/routes.go
   - frontend/src/chat/ChatComposer.vue
-  - frontend/src/board/TaskComposer.vue
-  - frontend/src/chat/useAgentAutocomplete.ts
+  - frontend/src/chat/useSuggestions.ts
   - frontend/src/chat/useMentions.ts
+  - frontend/src/task/PromptField.vue
+  - frontend/src/task/open/ReplyForm.vue
 effort: medium
 created: 2026-04-12
-updated: 2026-10-02
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -22,9 +24,9 @@ dispatched_task_id: null
 
 ## Overview
 
-Slash commands (`/summarize`, `/break-down`, `/validate`, ...) today live in `internal/agentsession/commands.go` and are served only at `GET /api/agent/commands`. The planning chat is the only UI that can trigger them. This is a historical accident, not a design decision. The registry was built where the first consumer happened to live.
+Slash commands (`/summarize`, `/break-down`, `/validate`, ...) today live in `internal/agentsession/commands.go` and are served only at `GET /api/agent/commands`. The chat is the only UI that can trigger them.
 
-This spec promotes the command registry to a cross-surface mechanism: commands declare which UI surfaces they apply to ("planning", "task create", "task waiting", ...), and each surface queries the registry scoped to itself. The immediate motivator is letting the task board's prompt input (the composer in `frontend/src/board/TaskComposer.vue`, plus the edit and retry prompt inputs in the task detail flow) trigger commands that make sense when drafting a task, without dragging planning-only commands along with them.
+This spec promotes the command registry to a cross-surface mechanism: commands declare which UI surfaces they apply to ("planning", "task create", "task waiting", ...), and each surface queries the registry scoped to itself. The immediate motivator is letting the task board's prompt input (`frontend/src/task/PromptField.vue`, the field in which a new task is written, a task is edited, and an open task is answered) trigger commands that make sense when drafting a task, without dragging planning-only commands along with them.
 
 ## Current State
 
@@ -40,11 +42,11 @@ The concrete shape today is flat and has no scope concept anywhere:
 - `Expand(input, focusedSpec string) (string, bool)` takes the focused-spec string directly, not a context struct. Internally it builds an `expandData{ FocusedSpec, Args, WordLimit, Title, State }` and renders the matching template, returning the original input and `false` when the input is not a known slash command.
 - The registry is a `*agentsession.CommandRegistry`, constructed in `internal/handler/handler.go` and stored on the handler as `commandRegistry`.
 
-`GET /api/agent/commands` (declared in `internal/apicontract/routes.go`, `Name: "GetAgentCommands"`) returns the full list via `commandRegistry.Commands()`. The planning chat UI calls it on demand and caches it.
+`GET /api/agent/commands` (declared in `internal/apicontract/routes.go`, `Name: "GetAgentCommands"`) returns the full list via `commandRegistry.Commands()`. The chat composer asks for it each time a word that begins with `/` is started.
 
-On the frontend, slash autocomplete lives in `frontend/src/chat/useAgentAutocomplete.ts`. That composable fuses slash and `@`-mention handling into one keystroke handler and **hardcodes** the slash fetch at `/api/agent/commands` (caching the result). `ChatComposer.vue`, the composer shared by the chat page, the Plan view and the floating chat, consumes it and renders the slash dropdown.
+On the frontend, `frontend/src/chat/useSuggestions.ts` is the shared menu under a text field: it takes a list of sources, and a source says which word at the cursor it answers to, how its suggestions are loaded, and how they are matched. `ChatComposer.vue`, the composer of every chat, gives it two sources: one for `/`, which **hardcodes** `/api/agent/commands`, and `fileSource` for `@`.
 
-The task board composer (`TaskComposer.vue`) uses a different composable, `frontend/src/chat/useMentions.ts`, which is `@`-file-mention only and wires no slash path at all. Both composables share the pure matching helpers in `frontend/src/chat/mentions.ts`, but there is no single shared autocomplete widget that surfaces could repoint by passing a different `fetchItems`. There is no command registry for the board and no surface-scoping concept anywhere.
+The prompt field of a task (`PromptField.vue`) uses `frontend/src/chat/useMentions.ts`, which gives the same menu the file source only, so `/` does nothing there. There is no command registry for the board and no surface-scoping concept anywhere.
 
 ## Problems
 
@@ -63,7 +65,7 @@ Extract the registry into a surface-agnostic package and attach each command to 
 | Scope | Surface | Context vars available |
 |-------|---------|------------------------|
 | `planning` | Agent chat composer (`ChatComposer.vue`) | `FocusedSpec`, `Args` (matches today's `expandData`) |
-| `task_create` | Task board composer and the edit / retry prompt inputs | `WorkspaceGroup`, `Args` (proposed) |
+| `task_create` | Prompt field of a new task and of a task that is edited or retried | `WorkspaceGroup`, `Args` (proposed) |
 | `task_waiting` | Feedback composer on waiting tasks | `TaskID`, `WorkspaceGroup`, `Args` (proposed) |
 
 The `planning` row lists only the variables the current `expandData` actually exposes to templates (`FocusedSpec` plus the args-derived `Args`/`WordLimit`/`Title`/`State`). The `task_create` and `task_waiting` rows are forward proposals; their context vars do not exist yet and are introduced by this work.
@@ -86,7 +88,7 @@ Commands that live in multiple scopes must only reference context variables avai
 
 Replace (or alias) `GET /api/agent/commands` with `GET /api/commands?scope=<scope>`. The response is unchanged in shape (a list of `{name, description, usage}`); what changes is that the caller selects which slice of the catalog to receive.
 
-Expansion remains server-side: each handler that accepts input from its surface calls `registry.Expand(scope, input, ctx)` which chooses the right template and renders it. The planning flow continues to expand at message-send time (`internal/handler/agentsession.go`); the task-board flow expands at task-create time before the prompt is persisted and sent to the executor.
+Expansion remains server-side: each handler that accepts input from its surface calls `registry.Expand(scope, input, ctx)` which chooses the right template and renders it. The planning flow continues to expand at message-send time (`internal/handler/agentsession_send.go`); the task-board flow expands at task-create time before the prompt is persisted and sent to the executor.
 
 ### Where the registry lives
 
@@ -94,22 +96,21 @@ Move `internal/agentsession/commands.go` to `internal/commands/` as a package wi
 
 ### UI integration
 
-There is no single shared autocomplete widget to repoint, so this work is not a zero-cost `fetchItems` swap. Today slash and mention live in two separate composables, and only the planning surface has a slash path. The frontend work is:
+The menu itself needs no change, since it takes any source. The frontend work is:
 
-- Parameterize the slash fetch in `useAgentAutocomplete.ts` so the scoped endpoint is an option instead of the hardcoded `/api/agent/commands`. The planning surface passes `scope=planning`.
-- Give `TaskComposer.vue` a slash-capable path. It currently uses `useMentions.ts` (mention-only), so it needs either a slash-aware composable or the slash branch factored out of `useAgentAutocomplete.ts` into a shared piece that both surfaces consume, pointed at `scope=task_create`.
+- Take the `/` source out of `ChatComposer.vue` into a function of its own that takes a scope. The chat passes `planning`.
+- Give `PromptField.vue` the same source beside its file source, with `task_create` for a new or edited task and `task_waiting` for an answer to a waiting one.
 
-A sketch of the planning call site after parameterization:
+A sketch of the call site in the chat:
 
 ```ts
-const autocomplete = useAgentAutocomplete({
-  inputEl,
-  inputText,
-  commandsScope: 'planning', // -> GET /api/commands?scope=planning
-});
+const menu = useSuggestions(
+  [commandSource('planning'), fileSource], // -> GET /api/commands?scope=planning
+  (to) => { text.value = to; },
+);
 ```
 
-The task composer adopts the same slash composable with `commandsScope: 'task_create'`. The pure matching helpers in `frontend/src/chat/mentions.ts` are reused unchanged.
+The matching helpers in `frontend/src/chat/mentions.ts` are reused unchanged.
 
 ## Components
 
@@ -129,7 +130,7 @@ A small file (`internal/commands/scopes.go`) enumerates the valid scopes and the
 
 The 12 existing planning commands move to `internal/commands/` with `scopes: ["planning"]`. The planning handler continues to call `registry.Commands("planning")` and `registry.Expand("planning", ...)`; behavior for existing callers is preserved.
 
-`GET /api/agent/commands` remains as an alias (or redirects to `/api/commands?scope=planning`) for a deprecation window, then is removed. `useAgentAutocomplete.ts` is updated alongside.
+`GET /api/agent/commands` remains as an alias (or redirects to `/api/commands?scope=planning`) for a deprecation window, then is removed. `ChatComposer.vue` is updated alongside.
 
 ### New task-board commands (out of spec, but motivating example)
 
@@ -162,4 +163,4 @@ These commands are not part of this spec; they are justifications for why the re
 2. **Command name collisions across scopes.** Two scopes both registering `/validate` with different templates: allow (each scope sees its own) or forbid (global uniqueness)? Leaning toward **allow** since scopes are surfaces and the name appears only in one surface at a time from the user's perspective.
 3. **User-defined commands.** Out of scope here, but the registry should leave room for it. The runtime-discoverable-prompt direction this once overlapped with (the archived [extensible-prompts.md](../.archive/shared/extensible-prompts.md)) now lives in the Topos agent-document model; a future user-defined-command path would integrate there rather than in a wallfacer-local prompt registry.
 4. **Cross-scope inheritance.** Should a `task_waiting` scope inherit the `task_create` context? Probably not. Keep scopes flat and explicit, and let shared variables (like `WorkspaceGroup`) appear in each scope's schema.
-5. **Frontend factoring.** Whether to split the slash branch out of `useAgentAutocomplete.ts` into a shared composable both surfaces import, or to add a separate slash composable for the board. Either keeps `frontend/src/chat/mentions.ts` as the shared pure-matching layer.
+5. **Frontend factoring.** Whether both surfaces share one function that makes the `/` source, or the board gets a source of its own. Either keeps `frontend/src/chat/mentions.ts` as the shared pure-matching layer.

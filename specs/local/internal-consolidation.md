@@ -12,7 +12,7 @@ affects:
   - internal/executor/
 effort: large
 created: 2026-07-21
-updated: 2026-10-02
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -22,63 +22,63 @@ dispatched_task_id: null
 A codebase audit surfaced repeated logic and a few wrong-layer boundaries that
 warrant coordinated refactoring rather than site-by-site edits. Each item below
 is behavior-preserving by intent: the goal is a single source of truth for
-logic that is currently copy-pasted, so a change to one site cannot silently
-diverge from its siblings. Mechanical cleanups and bug fixes from the same audit
-already landed on `main`; this spec covers only the changes that alter shared
-structure and therefore need review before implementation.
+logic that is copy-pasted, so a change to one site cannot silently
+diverge from its siblings. This spec covers the changes that alter shared
+structure and therefore need review before implementation. Under each item,
+"In the code" says how things stand there.
 
-Sequencing note: the runner terminal-state work touches the same files as the
-already-fixed commit-message and PR-repo bugs; land it after those are settled
-on `main` (they are). Confirm each extraction preserves behavior with the
+Confirm each extraction preserves behavior with the
 existing package tests plus a focused test on the new helper.
 
 ## Theme 1 — Handler mutate-commit helper family
 
-The single-spec lifecycle handlers and the prompt-round pipeline repeat a
-`decode -> mutate -> commit-under-workspace-lock -> emit-event` shape.
+The aim is one path for the shape
+`decode -> mutate -> commit-under-workspace-lock -> emit-event`, which the
+lifecycle of a spec and the change of a task's prompt from a chat share.
 
-- `runSpecTransition` helper for the lifecycle handlers.
-  Sites: `internal/handler/specs.go:458` (`ValidateSpecTransition`), `:515`
-  (`ForceCompleteSpec`), `:577` (`MarkStaleTransition`), `:633` (`UnstaleSpec`).
-  The per-handler delta is the target state and validation predicate, which
-  parameterize cleanly. Risk: medium.
-- Consolidate `commitSpecTransition` into `commitSpecChanges`.
-  Sites: `internal/handler/specs.go:200`, `:904`. Near-identical
-  workspace-lock -> stage -> commit -> event. Risk: medium.
-- `recordPromptRound` helper.
-  Sites: `internal/handler/agentsession_tool.go:78`,
-  `internal/handler/agentsession.go:139`. Identical prompt-round pipeline
-  (count prompt_round events -> UpdateTaskPromptDirect -> NewPromptRoundEvent
-  -> InsertEvent); the only difference is the context source, which is a
-  parameter. `planning_undo.go:434` shares only the first call and is NOT
-  folded in. Risk: medium.
+- One helper for the lifecycle handlers. The per-handler delta is the target
+  state and validation predicate, which parameterize cleanly. Risk: medium.
+  In the code: `POST /api/specs/transition` has one handler, `SpecTransition` in
+  `internal/handler/specs_transition.go`, with a function per action in
+  `specActions`.
+- One function that commits a change of specs. Risk: medium.
+  In the code: `File.Commit`, `Commit` and `CommitAll` in `internal/spec/file.go`.
+- One helper for the prompt-round pipeline (count the rounds, change the prompt,
+  record the round as an event); the only difference between its callers is the
+  context source, which is a parameter. Risk: medium.
+  In the code: `changeTaskPrompt` in `internal/handler/agentsession_taskprompt.go`,
+  called for the tool request and for a prompt found in an answer
+  (`agentsession_turn.go`).
 
 ## Theme 2 — Runner terminal-state transitions
 
-Best-effort terminal sequences are hand-repeated across the runner.
-
-- `(*Runner).failTask(ctx, taskID, category, errEvent)` helper.
-  Sites: `internal/runner/execute.go:163, 234, 257, 357, 506, 633`,
-  `internal/runner/agentic.go:220`. The sequence
-  (SetTaskFailureCategory -> UpdateTaskStatus(Failed) -> InsertEvent(Error) ->
-  StateChange in_progress->failed) repeats ~7 times; only the FailureCategory
-  and error text vary. Consolidating guarantees a new fail site cannot forget
-  the StateChange event. Risk: medium.
-- Shared auto-push gate helper.
-  Sites: `maybeAutoPush` and `MaybeAutoPushWorkspace` in
-  `internal/runner/commit.go` duplicate the entire gate. Risk: medium.
+- One `failTask` helper for the sequence that ends a task as failed: its failure
+  category, its status, the error event and the state-change event. With one
+  function a new fail site cannot forget the state-change event. Risk: medium.
+  In the code: `failTask` in `internal/runner/failures.go`.
+- Shared auto-push gate helper. Risk: medium.
+  In the code: `pushDue` in `internal/runner/commit.go`, asked by `pushTask` and
+  `MaybeAutoPushWorkspace`.
 
 ## Theme 3 — One-shot LLM-call + NDJSON-parse pipeline
 
-`runOneShotContainer` (runner) and `ndjson.PreferResultLine` already encapsulate
-launch/drain/parse, but several call sites bypass them.
+NDJSON is one JSON object per line, the form in which an agent prints its output.
 
-- Route `GenerateAgentSessionTitle` (`internal/runner/title.go:83`) through
-  `runOneShotContainer`.
+- Run the agent that names a chat (`GenerateAgentSessionTitle`,
+  `internal/runner/title.go`) through the same launch and parse path as the other
+  one-answer agents.
+  In the code: `ask` in `internal/runner/agent.go`, which `runAgent` reaches as
+  well.
 - Replace the three hand-rolled backward result-line scans in
-  `internal/agentsession/conversation.go:329` with `ndjson.PreferResultLine`.
+  `internal/agentsession/conversation.go` (`ExtractResultText`,
+  `IsStaleSessionError`, `IsErrorResult`) with `ndjson.PreferResultLine` from
+  `latere.ai/x/pkg`.
+  In the code: the three scans are there; `internal/agentsession/usage.go` uses
+  `PreferResultLine`.
 - Fold the four `internal/executor/host_*_test.go` launch/drain helpers into one
   shared test helper.
+  In the code: `launchCodexAndDrain`, `launchCursorAndDrain`,
+  `launchOpenCodeAndDrain` and `launchPiAndDrain`.
   Net effect: removes duplication and adopts already-tested paths. Risk: medium.
 
 ## Theme 4 — Single source of truth and layer boundaries
@@ -90,21 +90,20 @@ launch/drain/parse, but several call sites bypass them.
   and mock-context switch from it; add a round-trip completeness test. Risk:
   medium.
 - Wrong-layer boundary: `WorkspaceDataKey`/`NewDataKey`
-  (`internal/prompts/instructions.go:28`) compute workspace storage identity but
+  (`internal/prompts/instructions.go`) compute workspace storage identity but
   live in the prompts (agent-template) package; the workspace package imports
   prompts solely for these (an inverted dependency). Move them into
   `internal/workspace` (or a small storage-identity package). Risk: medium.
-- `updateTaskStatus` core shared by `UpdateTaskStatus` / `ForceUpdateTaskStatus`
-  (`internal/store/tasks_update.go:15`, `:127`). Extract a private core taking a
-  `force bool` (or a validate predicate) so persistence stays single-sourced.
-  Risk: medium (the state-machine guard is exactly what differs).
-- Byte-identical alias functions to collapse (mechanical, low risk):
-  `visibilityPrincipal` vs `ownerPrincipal` (`internal/handler/workspace_crud.go:71`).
-  (`Registry.Leave` vs `LeaveRegistration`, `getenvOr`, and
-  `cloneTask`/`deepCloneTask` were already handled or intentionally retained.)
-- `internal/agentsession` `selectActiveThread` helper: the "clear active, then
-  set active to the first non-archived thread" selection is copied three times
-  in `sessions.go`. Risk: low.
+- One core shared by `UpdateTaskStatus` / `ForceUpdateTaskStatus`, so persistence
+  stays single-sourced. Risk: medium (the state-machine guard is exactly what
+  differs).
+  In the code: `setStatus` in `internal/store/tasks_update.go`.
+- Byte-identical functions to collapse (mechanical, low risk):
+  `visibilityPrincipal` and `ownerPrincipal`
+  (`internal/handler/workspace_crud.go`).
+- One helper in `internal/agentsession` for "clear the active thread, then make the
+  first one that is not archived active". Risk: low.
+  In the code: `activateFirstVisible` in `sessions.go`.
 
 ## Out of scope (tracked separately)
 

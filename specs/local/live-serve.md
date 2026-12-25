@@ -8,10 +8,10 @@ affects:
   - internal/handler/serve.go
   - internal/prompts/serve-discover.tmpl
   - internal/apicontract/routes.go
-  - frontend/src/components/ServePanel.vue
+  - frontend/src/serve/ServePanel.vue
 effort: large
 created: 2026-03-25
-updated: 2026-10-02
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -28,23 +28,19 @@ There is also no way to keep a development server running while iterating across
 
 ---
 
-## Current State (as of 2026-10-02)
+## Current State
 
-- **Task execution**: Runs the selected harness CLI (Claude Code, Codex, Cursor, OpenCode or Pi) directly as a host process via `internal/executor` (`HostBackend`); the native harness runs in-process instead. There are no containers. The agent reads/writes code but never builds or runs the resulting software.
+- **Task execution**: Runs the selected harness CLI (Claude Code, Codex, Cursor, OpenCode or Pi) directly as a host process via `internal/executor` (`HostBackend`); the native harness runs in-process instead. There are no containers. The agent works on the code, and what it starts ends with its turn.
 - **Process lifecycle**: Each task turn launches one host process (an `os/exec.Cmd` wrapped by `executor.Handle`), torn down after the agent finishes the turn.
-- **Worktrees**: Per-task git worktrees provide isolated copies of the codebase on the host (under `<configDir>/worktrees/`). The host process runs with `cmd.Dir` set to the worktree (or workspace) path. See `internal/runner/worktree.go` and `internal/runner/container.go` (`buildHostSpec`, `buildBaseContainerSpec`).
-- **Log streaming**: `GET /api/tasks/{id}/logs` streams the agent process output via SSE, backed by `internal/pkg/livelog`. Works for agent output, not for arbitrary processes.
-- **Env file**: The agent process inherits a merged environment built from `executor.ContainerSpec.EnvFile` (the wallfacer `.env` with LLM tokens, default `<configDir>/.env`) plus `ContainerSpec.Env` overlays. There is no separate app-level env file.
+- **Worktrees**: Per-task git worktrees provide isolated copies of the codebase on the host (under `<configDir>/worktrees/`). The host process runs with `cmd.Dir` set to the worktree (or workspace) path. See `internal/runner/worktree.go`, `workDir` in `internal/runner/home.go`, which picks the folder, and `processSpec` in `internal/runner/agent.go`, which describes the process.
+- **Log streaming**: `GET /api/tasks/{id}/logs` streams the output of a task as plain text while its agent works, backed by `internal/pkg/livelog`. Works for agent output, not for arbitrary processes.
+- **Env file**: The agent process inherits a merged environment built from the environment of the server, `executor.Spec.EnvFile` (the wallfacer `.env` with LLM tokens, default `<configDir>/.env`) and `Spec.Env` on top. There is no separate app-level env file.
 - **Static artifacts**: self-contained HTML files under `<workspace>/artifacts/` are served and listed in a gallery ([static-artifacts](../.archive/local/static-artifacts.md)). That is the lightweight end of this feature: files only, no build step and no process.
 - **No**: Dev server, build pipeline, long-lived process manager, or any way to run user code as part of a serve session.
 
-> Architecture note: an earlier draft of this spec assumed a container runtime
-> (Podman/Docker, `--rm`, `-p` port forwarding, `--env-file` mounts, named
-> volumes). That model is gone. Tasks now run as **host processes inside git
-> worktrees**. This refine reframes the entire design around host execution:
-> no containers, no port mapping (host processes bind host ports directly),
-> no bind mounts or named volumes (the worktree/workspace path is already on
-> the host filesystem), and no image to extend for tooling.
+The design follows from host execution: a process binds host ports directly, the
+worktree or workspace path is already on the host filesystem, and there is no
+image to extend for tooling.
 
 ---
 
@@ -56,7 +52,7 @@ A "serve session" targets either:
 1. **Workspace directories** (default) - runs against the main workspace copy. Useful for verifying the combined result of multiple tasks after merging.
 2. **A specific task's worktree** - runs against the task's isolated branch worktree. Useful for testing a single task's changes before committing.
 
-The user selects the target when starting a serve session. The UI defaults to workspace scope. The resolved working directory is the host path of the workspace (or the task's worktree), the same path resolution `buildHostSpec` already performs.
+The user selects the target when starting a serve session. The UI defaults to workspace scope. The resolved working directory is the host path of the workspace (or the task's worktree), the same path that `workDir` gives an agent.
 
 ### Discovery: Agent-Driven Command Detection
 
@@ -67,32 +63,31 @@ Rather than requiring users to configure build/run commands manually, an agent r
 3. The proposed config is shown in the serve panel for the user to review and edit.
 4. User confirms, then the serve session starts.
 
-The discovery agent uses a dedicated system prompt template (`internal/prompts/serve-discover.tmpl`) that instructs it to look for `Makefile`, `package.json`, `go.mod`, `Cargo.toml`, `docker-compose.yml`, etc., and emit structured JSON. It is launched the same way as the existing ephemeral ideation run (`internal/runner/ideate.go`, `runIdeationEphemeral`): a one-shot host process whose stdout is parsed for a JSON block.
+The discovery agent uses a dedicated system prompt template (`internal/prompts/serve-discover.tmpl`) that instructs it to look for `Makefile`, `package.json`, `go.mod`, `Cargo.toml`, `docker-compose.yml`, etc., and emit structured JSON. It is launched the same way as the agent that writes a commit message (`runAgent` in `internal/runner/agent.go`): one process, one answer, and a function that reads the JSON block out of the answer.
 
-Previously-confirmed configs are cached per workspace fingerprint in `<configDir>/serve-configs/` so the agent step is skipped on repeat runs. The fingerprint reuses `prompts.InstructionsKey(workspaces)` (sorted-paths SHA256, 16 hex chars), the same keying AGENTS.md uses.
+Previously-confirmed configs are cached per workspace fingerprint in `<configDir>/serve-configs/` so the agent step is skipped on repeat runs. The fingerprint reuses `prompts.WorkspaceDataKey(workspaces)` (the SHA-256 of the sorted folder paths, 16 hex characters).
 
 ### Secrets and Environment
 
 Application secrets (database URLs, API keys for third-party services, etc.) are separate from LLM tokens. The spec introduces a dedicated `<configDir>/serve.env` file for app-level environment variables. This file:
 
-- Is supplied to serve processes as the `ContainerSpec.EnvFile` (never to task/agent processes, which use the wallfacer `.env`).
-- Is editable from the serve panel UI ("Environment" tab), the same pattern as the AGENTS.md/instructions editor.
+- Is supplied to serve processes as the `Spec.EnvFile` (never to task/agent processes, which use the wallfacer `.env`).
+- Is editable from the serve panel UI ("Environment" tab).
 - Is NOT the same as `<configDir>/.env` (which holds LLM tokens and wallfacer config).
-- Supports per-session overrides via `config.Env` (key-value pairs in the serve config, applied as `ContainerSpec.Env`, which wins on collision).
+- Supports per-session overrides via `config.Env` (key-value pairs in the serve config, applied as `Spec.Env`, which wins on collision).
 
 This separation ensures LLM credentials never leak into user application processes, while giving applications access to the secrets they need (database passwords, AWS keys, etc.).
 
-> Mechanism note: under the host backend the env file is not "mounted". The
-> serve runner sets `ContainerSpec.EnvFile = <configDir>/serve.env` and
-> `ContainerSpec.Env = config.Env`; `HostBackend.buildChildEnv` merges the
-> file then overlays `Env` (overlay wins). This is exactly how the agent
-> process already receives `<configDir>/.env`.
+The serve runner sets `Spec.EnvFile = <configDir>/serve.env` and
+`Spec.Env = config.Env`; `HostBackend.buildChildEnv` merges the
+file then overlays `Env` (overlay wins). This is exactly how the agent
+process already receives `<configDir>/.env`.
 
 ### Working Directory and Persistent State
 
-Because serve processes run directly on the host inside the worktree/workspace, there are no container bind mounts or named volumes to configure. State written by the app (SQLite files, upload directories, build caches) lands on the host filesystem under the working directory and persists naturally across serve restarts.
+Because serve processes run directly on the host inside the worktree/workspace, there is no storage to configure. State written by the app (SQLite files, upload directories, build caches) lands on the host filesystem under the working directory and persists naturally across serve restarts.
 
-`ServeConfig` keeps an optional `work_dir` (a path relative to the resolved workspace/worktree root) so apps that live in a subdirectory (e.g. a `frontend/` or `cmd/server/`) can set their own CWD. There is no `volumes` field in the host model.
+`ServeConfig` keeps an optional `work_dir` (a path relative to the resolved workspace/worktree root) so apps that live in a subdirectory (e.g. a `frontend/` or `cmd/server/`) can set their own CWD.
 
 ### Connected Resources
 
@@ -104,7 +99,7 @@ Full service orchestration (Wallfacer starting/stopping dependent services as pa
 
 By default, the serve session runs the build+run command once. When `WALLFACER_SERVE_AUTO_REBUILD=true` (or toggled via the UI), file changes under the working directory trigger an automatic rebuild+restart cycle.
 
-Because the serve process is a host process, the file watcher runs on the host (Go-side `fsnotify` in the serve runner) rather than via an in-container `inotifywait`. On a change, the runner kills the running app process and re-runs `build_cmd` + `run_cmd`. This removes the earlier dependency on adding `inotify-tools` to a sandbox image (there is no image).
+Because the serve process is a host process, the file watcher runs in the serve runner (Go, `fsnotify`). On a change, the runner kills the running app process and re-runs `build_cmd` + `run_cmd`.
 
 ---
 
@@ -173,10 +168,8 @@ type ServeService struct {
 }
 ```
 
-Note vs. the earlier draft: the `volumes` field and the container-only
-`ContainerName` field are removed (no bind mounts, no container). `ProcessName`
-replaces `ContainerName` and holds the `executor.Handle` name used to stream
-logs and to stop the process.
+`ProcessName` holds the `executor.Handle` name used to stream logs and to stop
+the process.
 
 ### Storage
 
@@ -238,7 +231,7 @@ Response: `200 OK` with `ServeSession`. App-level secrets from `<configDir>/serv
 Stops the running process and moves the session to `"stopped"`. Response: `200 OK`.
 
 **`GET /api/serve/logs`**
-SSE stream. Same pattern as `GET /api/tasks/{id}/logs`: tails the serve process output via `internal/pkg/livelog`, with keepalive heartbeats. Streams stdout and stderr interleaved.
+SSE stream. Tails the serve process output via `internal/pkg/livelog`, as `GET /api/tasks/{id}/logs` does for a task, with keepalive heartbeats. Streams stdout and stderr interleaved.
 
 **`PATCH /api/serve`**
 ```json
@@ -272,10 +265,10 @@ In `internal/apicontract/routes.go`:
 
 The serve process is a plain host process launched through the existing `executor.Backend` (`HostBackend`), the same backend that runs agent turns. Instead of an agent argv, the command is a shell that runs the user's build+run commands.
 
-**Launch spec** (assembled via the existing `buildBaseContainerSpec` and the host-mode path in `internal/runner/container.go`):
+**Launch spec** (the same type that `processSpec` in `internal/runner/agent.go` fills for an agent):
 
 ```go
-spec := executor.ContainerSpec{
+spec := executor.Spec{
     Name:    "wallfacer-serve-" + shortID,            // executor.Handle name
     Labels:  map[string]string{"wallfacer.serve.id": session.ID.String()},
     EnvFile: filepath.Join(configDir, "serve.env"),   // app-level secrets (if present)
@@ -296,15 +289,15 @@ exec <run_cmd>
 ```
 
 Key differences from agent turns:
-- **Direct host port**: The app binds the host port directly (host process). There is no `-p` mapping and no Podman machine indirection. The "open in browser" link uses `http://localhost:<port>`.
+- **Direct host port**: The app binds the host port directly (host process). The "open in browser" link uses `http://localhost:<port>`.
 - **Shell command, not agent argv**: The `Cmd` is `/bin/bash -c <script>` rather than a harness-built agent argv. No `--verbose`, `--output-format`, `--resume`.
-- **App secrets, not LLM tokens**: `EnvFile` points at `serve.env`, not the wallfacer `.env`. Per-session `config.Env` overrides are applied via `ContainerSpec.Env`.
+- **App secrets, not LLM tokens**: `EnvFile` points at `serve.env`, not the wallfacer `.env`. Per-session `config.Env` overrides are applied via `Spec.Env`.
 - **Pre-command**: Optional `pre_cmd` runs before build (e.g. starting dependent services via compose).
 - **Longer lifetime**: Runs until explicitly stopped, not until an agent ends a turn.
 
-> Open design point: the current `HostBackend.Launch` is specialized for the
-> Claude/Codex harnesses (it builds the agent argv internally; see
-> `launchClaude`). Serve needs a "raw command" launch path. The realistic
+> Open design point: `HostBackend.Launch` starts agents only: it turns
+> `spec.Cmd` into the arguments of the harness's own CLI (`agentCommand`). Serve
+> needs a "raw command" launch path. The realistic
 > options are (a) add a thin `LaunchCommand(ctx, spec)` seam to the backend
 > that runs `spec.Cmd` verbatim under `cmd.Dir = spec.WorkDir`, reusing
 > `buildChildEnv`/`hostHandle`, or (b) have the serve runner own a small
@@ -312,15 +305,14 @@ Key differences from agent turns:
 > going through the harness path. Option (a) keeps a single process model and
 > is preferred. Decide during Phase 2.
 
-The serve runner tracks the running process in a dedicated registry slot (the
-serve session is a singleton in v1), reusing the singleton entry of
-`internal/runner/registry.go` (`SetSingletonHandle`/`GetSingletonHandle`) or a
-parallel serve-scoped registry. It holds the `executor.Handle` for stop/kill and
+The serve runner tracks the running process in one slot of its own (the
+serve session is a singleton in v1), beside `workingAgents` in
+`internal/runner/working.go`, which knows the agents of each task. It holds the `executor.Handle` for stop/kill and
 the log reader for SSE.
 
 ### Discovery Process
 
-A short-lived agent process that reads the codebase and outputs a JSON config. It is launched like `runIdeationEphemeral` (a one-shot agent host process), not as a long-lived serve process:
+A short-lived agent process that reads the codebase and outputs a JSON config. It is launched like the agent that writes a commit message, not as a long-lived serve process:
 
 - `EnvFile`: the wallfacer `.env` (LLM tokens) - discovery is an agent run.
 - `WorkDir`: the resolved workspace/worktree root (read-only intent; the agent is prompted not to modify files).
@@ -335,7 +327,7 @@ The discovery prompt is rendered from `internal/prompts/serve-discover.tmpl` and
 6. Identify the working subdirectory if the app does not live at the repo root, and propose `work_dir`.
 7. Output exactly one JSON block matching the `ServeConfig` schema: `{"build_cmd": "...", "run_cmd": "...", "pre_cmd": "...", "port": N, "env": {...}, "work_dir": "..."}`.
 
-The runner parses the agent's output, extracts the JSON block (reusing the agent-output parsing in `internal/runner/parse.go`, which prefers the result line of an NDJSON stream), and stores it as the proposed config. The `env` field from discovery contains only variable *names* with empty/placeholder values; the user fills in actual secrets in the serve panel.
+The runner parses the agent's output, extracts the JSON block (from the answer that `parseHarnessOutput` in `internal/runner/harness_parse.go` finds in the agent's output), and stores it as the proposed config. The `env` field from discovery contains only variable *names* with empty/placeholder values; the user fills in actual secrets in the serve panel.
 
 ### Auto-Rebuild Mode
 
@@ -347,17 +339,17 @@ When `auto_rebuild` is enabled, the serve runner watches the working directory o
 3. On change: kill the app process, re-run build_cmd, re-run run_cmd.
 ```
 
-This is implemented entirely host-side in `internal/runner/serve.go`. There is no in-container watcher and no `inotify-tools` image dependency (there is no image). If the build step fails on a rebuild, the runner keeps the watcher alive and surfaces the build error to the log stream; the previous app process stays down until the next successful build (configurable later).
+This is implemented entirely host-side in `internal/runner/serve.go`. If the build step fails on a rebuild, the runner keeps the watcher alive and surfaces the build error to the log stream; the previous app process stays down until the next successful build (configurable later).
 
 ---
 
 ## UI
 
-The vanilla `ui/` tree is gone; the frontend is Vue under `frontend/src/`. Live Serve is a new Vue component plus a small entry point in the rail.
+The console is Vue under `frontend/src/`, with one folder per feature. Live Serve is a new folder, `frontend/src/serve/`, plus a small entry point in the rail.
 
 ### Entry Point
 
-Add a "Serve" control to the rail (`frontend/src/shell/AppRail.vue`) and/or a task action in `TaskDetail.vue`. The control shows:
+Add a "Serve" control to the rail (`frontend/src/shell/AppRail.vue`) and/or an action of the open task (`frontend/src/task/open/TaskDialog.vue`). The control shows:
 - **Idle state**: Play icon + "Serve"
 - **Discovering state**: Spinner + "Detecting..."
 - **Running state**: Green dot + "Serving on :PORT" (clickable to open `http://localhost:PORT`)
@@ -365,33 +357,33 @@ Add a "Serve" control to the rail (`frontend/src/shell/AppRail.vue`) and/or a ta
 
 Clicking when idle opens the serve panel. Clicking when running opens the serve panel focused on logs.
 
-### Serve Panel - `frontend/src/components/ServePanel.vue` (new)
+### Serve Panel - `frontend/src/serve/ServePanel.vue` (new)
 
-A panel/modal (styled with `frontend/src/styles/tokens.css`, consistent with the `components/settings/` tabs and the panel shapes in `frontend/src/styles/primitives.css`) with three sections:
+A panel/modal (styled with `frontend/src/styles/tokens.css`, consistent with the tabs in `frontend/src/settings/` and the panel shapes in `frontend/src/styles/primitives.css`) with three sections:
 
 1. **Scope selector**: Radio for "Workspace" (default) or "Task". When "Task" is selected, a dropdown lists tasks that have a worktree.
 
 2. **Config editor** (shown after discovery or from cache), organized as sub-tabs:
    - **Commands**: Pre-command, build command, run command (monospace inputs), working directory, auto-rebuild toggle.
    - **Network**: Port (number input) used for the "open in browser" link.
-   - **Environment**: Key-value editor for per-session `config.Env` overrides. An "Edit serve.env" action opens a text editor for the shared `<configDir>/serve.env` file (same pattern as the instructions/AGENTS.md editor, `InstructionsEditor.vue`). Discovery-detected variable names are shown as hints with empty values.
+   - **Environment**: Key-value editor for per-session `config.Env` overrides. An "Edit serve.env" action opens a text editor for the shared `<configDir>/serve.env` file (same pattern as the editor of the system prompts, `frontend/src/settings/SystemPromptsEditor.vue`). Discovery-detected variable names are shown as hints with empty values.
    - **Services** (reserved, grayed out): Placeholder showing detected `docker-compose.yml` services. Informational only in v1.
 
 3. **Action buttons**: "Detect Commands" (runs discovery), "Start", "Stop", "Open in Browser" (when a port is set and the session is running).
 
 ### Log Panel
 
-When a serve session is running, the panel exposes a log view that uses the same SSE pattern as task log viewing (reuse `TerminalPanel.vue` ANSI rendering where practical):
+When a serve session is running, the panel exposes a log view (reuse the terminal of `frontend/src/terminal/TerminalPanel.vue`, which renders ANSI colors, where practical):
 
 - Connects to `GET /api/serve/logs`
 - Auto-scrolls to bottom
-- ANSI color rendering (reuse the existing terminal/ANSI utility)
+- ANSI color rendering
 - "Clear" (client-side only)
 - "Stop" (kills the session)
 
 ### State Store + SSE Integration
 
-Add a small Pinia store (`frontend/src/stores/serve.ts`, new) for serve session state, mirroring `stores/tasks.ts`. The serve session state is broadcast over the existing task SSE stream (`GET /api/tasks/stream`) as a new event type so the sidebar control updates without polling:
+Add a small Pinia store (`frontend/src/serve/serve.ts`, new) for serve session state, mirroring `frontend/src/stores/tasks.ts`. The serve session state is broadcast over the existing task SSE stream (`GET /api/tasks/stream`) as a new event type so the sidebar control updates without polling:
 
 ```json
 { "type": "serve", "data": { /* ServeSession */ } }
@@ -408,11 +400,9 @@ Add a small Pinia store (`frontend/src/stores/serve.ts`, new) for serve session 
 | `WALLFACER_SERVE_AUTO_REBUILD` | `false` | Enable auto-rebuild by default for new serve sessions |
 | `WALLFACER_SERVE_TIMEOUT` | `0` | Auto-stop timeout in minutes (0 = no timeout) |
 
-> Removed vs. the earlier draft: `WALLFACER_SERVE_HOST_PORT` (no port mapping;
-> the app binds the host port directly), and `WALLFACER_SERVE_CPUS` /
-> `WALLFACER_SERVE_MEMORY` (no container, so no cgroup limits applied by
-> Wallfacer; the process inherits host limits). If per-process limits become
-> desirable later, they would be applied via the host backend, out of scope here.
+The app binds its host port directly, so there is no setting for a port. Wallfacer
+sets no CPU or memory limit; the process has those of the host. Per-process limits
+would be applied by the host backend and are out of scope here.
 
 ### App-Level Secrets (`<configDir>/serve.env`)
 
@@ -427,7 +417,7 @@ SESSION_SECRET=random-string-here
 ```
 
 This file is:
-- Supplied as `ContainerSpec.EnvFile` to serve processes only (never to task/agent processes, which use `.env`).
+- Supplied as `Spec.EnvFile` to serve processes only (never to task/agent processes, which use `.env`).
 - Editable from the serve panel UI.
 - Excluded from the discovery cache (secrets are never written to `serve-configs/*.json`).
 - Created empty (mode `0600`) on first serve session if it does not exist.
@@ -451,7 +441,7 @@ Stored at `<configDir>/serve-configs/<fingerprint>.json`:
 }
 ```
 
-The fingerprint is `prompts.InstructionsKey(workspaces)` (sorted workspace paths, SHA256, 16 hex chars), the same algorithm AGENTS.md uses. Cached configs are reused until the user explicitly re-runs discovery. The cache serializer strips non-empty `env` values before writing so secrets never land in the cache.
+The fingerprint is `prompts.WorkspaceDataKey(workspaces)`. Cached configs are reused until the user explicitly re-runs discovery. The cache serializer strips non-empty `env` values before writing so secrets never land in the cache.
 
 ---
 
@@ -472,12 +462,12 @@ The fingerprint is `prompts.InstructionsKey(workspaces)` (sorted workspace paths
 | File | Change |
 |------|--------|
 | `internal/runner/serve.go` (new) | `StartServe`, `StopServe`, serve process name helper on `Runner` |
-| `internal/runner/serve.go` | Launch spec assembly: resolve workspace/worktree CWD, build the `/bin/bash -c` script, `EnvFile`/`Env` wiring (reuse `buildBaseContainerSpec`) |
+| `internal/runner/serve.go` | Launch spec assembly: resolve workspace/worktree CWD, build the `/bin/bash -c` script, `EnvFile`/`Env` wiring |
 | `internal/executor` | Add a raw-command launch seam if needed (see "Open design point" under Serve Process) so a non-agent `Cmd` can run under the host backend |
 | `internal/runner/serve.go` | Registry tracking for the serve process (singleton handle + log reader) |
 | `internal/runner/serve_test.go` (new) | Unit tests for spec/script assembly, CWD resolution, env wiring |
 
-**Effort:** Medium. Reuses `buildBaseContainerSpec` / host-mode CWD resolution but introduces a raw-command process and a long-lived (non-turn) lifetime.
+**Effort:** Medium. Reuses the working directory of `workDir` but introduces a raw-command process and a long-lived (non-turn) lifetime.
 
 ### Phase 3 - Discovery agent
 
@@ -485,11 +475,11 @@ The fingerprint is `prompts.InstructionsKey(workspaces)` (sorted workspace paths
 |------|--------|
 | `internal/prompts/serve-discover.tmpl` (new) | System prompt template for the command-discovery agent (embedded + override, per `internal/prompts/doc.go`) |
 | `internal/prompts` | Add a `RenderServeDiscover` method on the prompt Manager |
-| `internal/runner/serve_discover.go` (new) | `RunDiscovery`: launch a one-shot agent process through `runOneShotContainer` (`internal/runner/commit.go`, the launch, drain and parse path the commit-message generator uses), parse the JSON block from output |
+| `internal/runner/serve_discover.go` (new) | `RunDiscovery`: launch one agent process through `runAgent` (`internal/runner/agent.go`), with a role of its own in `internal/agents/headless.go` and a parse function in `internal/runner/agent_bindings.go`, as the commit-message generator does |
 | `internal/runner/serve_discover.go` | Config caching (fingerprint to JSON file under `<configDir>/serve-configs/`) |
 | `internal/runner/serve_discover_test.go` (new) | Test JSON extraction from mock agent output, cache round-trip, secret stripping |
 
-**Effort:** Medium. Agent launch reuses `runOneShotContainer`; JSON extraction reuses `internal/runner/parse.go`.
+**Effort:** Medium. The launch and the reading of the answer exist; the JSON extraction is new.
 
 ### Phase 4 - API endpoints + handler
 
@@ -497,7 +487,7 @@ The fingerprint is `prompts.InstructionsKey(workspaces)` (sorted workspace paths
 |------|--------|
 | `internal/apicontract/routes.go` | Register the 9 new routes above |
 | `internal/handler/serve.go` (new) | `GetServe`, `StartServe`, `StopServe`, `UpdateServe`, `ServeDiscover`, `CancelDiscover`, `ServeLogs`, `GetServeEnv`, `UpdateServeEnv` handlers |
-| `internal/cli/server.go` | Wire handlers into the mux (handler map + body-limit map, per existing convention) |
+| `internal/cli/endpoints.go` | Name the handler and the body limit of each route |
 | `internal/handler/serve_test.go` (new) | Handler tests per endpoint |
 
 **Effort:** Medium. Follows existing handler patterns (`oversight.go`, `stream.go`, `env.go`).
@@ -509,19 +499,19 @@ The fingerprint is `prompts.InstructionsKey(workspaces)` (sorted workspace paths
 | `internal/runner/serve.go` | `fsnotify` watcher over `work_dir`, ignore-list, kill+rebuild+restart cycle |
 | `internal/runner/serve_test.go` | Tests for watch-trigger debounce, ignore-list, restart sequence |
 
-**Effort:** Low-Medium. Pure host-side Go; no image/tooling dependency (the earlier `inotify-tools` image PR is no longer needed).
+**Effort:** Low-Medium. Pure host-side Go; no tooling dependency.
 
 ### Phase 6 - UI
 
 | File | Change |
 |------|--------|
-| `frontend/src/components/ServePanel.vue` (new) | Serve panel: scope selector, config editor sub-tabs, log view, action buttons |
-| `frontend/src/stores/serve.ts` (new) | Pinia store for serve session state + SSE handling |
+| `frontend/src/serve/ServePanel.vue` (new) | Serve panel: scope selector, config editor sub-tabs, log view, action buttons |
+| `frontend/src/serve/serve.ts` (new) | Pinia store for serve session state + SSE handling |
 | `frontend/src/shell/AppRail.vue` | "Serve" entry point with state-driven label/icon |
-| `frontend/src/task/TaskDetail.vue` | Optional per-task "Serve this worktree" action |
-| `frontend/src/api` (generated client) | Regenerated via `make api-contract` so the new routes are typed |
+| `frontend/src/task/open/TaskDialog.vue` | Optional per-task "Serve this worktree" action |
+| `frontend/src/api/types.gen.ts` (generated) | Regenerated via `make api-contract` so the new routes are typed |
 
-**Effort:** Medium. New panel + log view, following the `components/settings/` tabs and `TerminalPanel.vue` patterns.
+**Effort:** Medium. New panel + log view, following the tabs in `frontend/src/settings/` and `TerminalPanel.vue`.
 
 ### Phase 7 - SSE integration + polish
 
@@ -529,7 +519,7 @@ The fingerprint is `prompts.InstructionsKey(workspaces)` (sorted workspace paths
 |------|--------|
 | `internal/handler/stream.go` | Emit `serve` events on session state changes over the task SSE stream |
 | `internal/store/serve.go` | Notify mechanism for serve session changes |
-| `frontend/src/stores/serve.ts` | Handle `serve` SSE events, update sidebar reactively |
+| `frontend/src/serve/serve.ts` | Handle `serve` SSE events, update sidebar reactively |
 
 **Effort:** Low. The SSE delta pattern is well established.
 
@@ -540,7 +530,7 @@ The fingerprint is `prompts.InstructionsKey(workspaces)` (sorted workspace paths
 | `internal/apicontract/` | Regenerate via `make api-contract` |
 | `docs/guide/configuration.md` | Document `WALLFACER_SERVE_*` env vars |
 | `docs/guide/board.md` | Document the serve feature in the task workflow |
-| `CLAUDE.md` | Add serve routes to the API Routes section |
+| `docs/internals/api-and-transport.md` | Describe the serve routes |
 
 **Effort:** Low.
 
@@ -550,22 +540,22 @@ The fingerprint is `prompts.InstructionsKey(workspaces)` (sorted workspace paths
 
 | Pattern | Source | Reused For |
 |---------|--------|------------|
-| `buildBaseContainerSpec` / host-mode CWD resolution | `internal/runner/container.go` | Serve launch spec, workspace/worktree CWD |
-| `HostBackend` + `ContainerSpec` (`EnvFile`/`Env`/`WorkDir`/`Cmd`) | `internal/executor/host.go`, `internal/executor/spec.go` | Serve process launch, env merge |
-| `containerRegistry` singleton handle | `internal/runner/registry.go` | Tracking the serve process for log streaming and stop |
-| `livelog` SSE tailing + keepalive | `internal/pkg/livelog`, `internal/handler/stream.go` | `GET /api/serve/logs` |
+| `processSpec`, `workDir` | `internal/runner/agent.go`, `internal/runner/home.go` | Serve launch spec, workspace/worktree CWD |
+| `HostBackend` + `Spec` (`EnvFile`/`Env`/`WorkDir`/`Cmd`) | `internal/executor/host.go`, `internal/executor/spec.go` | Serve process launch, env merge |
+| `workingAgents` | `internal/runner/working.go` | Tracking the serve process for log streaming and stop |
+| `livelog` tailing, SSE keepalive | `internal/pkg/livelog`, `internal/handler/stream_logs.go`, `internal/handler/stream.go` | `GET /api/serve/logs` |
 | SSE delta broadcast | `internal/handler/stream.go` | Serve session updates over the task SSE stream |
-| One-shot agent run | `internal/runner/commit.go` (`runOneShotContainer`) | Discovery agent launch |
-| Agent-output / NDJSON parsing | `internal/runner/parse.go` | Extracting the discovery JSON block |
-| Workspace fingerprint | `internal/prompts/instructions.go` (`InstructionsKey`) | Discovery config cache keying |
+| One agent, one answer | `internal/runner/agent.go` (`runAgent`) | Discovery agent launch |
+| Agent-output / NDJSON parsing | `internal/runner/harness_parse.go` | Extracting the discovery JSON block |
+| Workspace fingerprint | `internal/prompts/instructions.go` (`WorkspaceDataKey`) | Discovery config cache keying |
 | File-backed session store | `internal/store/oversight.go` | `SaveServeSession` / `GetServeSession` |
-| Settings tabs | `frontend/src/components/settings/` | Serve config editor + serve.env editor |
+| Settings tabs | `frontend/src/settings/` | Serve config editor + serve.env editor |
 
 ---
 
 ## Potential Challenges
 
-1. **Port conflicts**: If the app's port is already in use on the host, the process fails to bind and exits. Report the failure clearly in the session error and log stream. (There is no auto-assign indirection under host execution; the app owns the port it binds.)
+1. **Port conflicts**: If the app's port is already in use on the host, the process fails to bind and exits. Report the failure clearly in the session error and log stream. (The app owns the port it binds; Wallfacer assigns none.)
 
 2. **Long-running process cleanup**: Unlike agent turns that exit after a turn, the serve process runs indefinitely. If the wallfacer server crashes or restarts, the orphaned host process may remain. Mitigate with:
    - On server startup, look up the persisted serve session (`<configDir>/serve/<uuid>.json`) and reconcile: if `status: running`, check the recorded `ProcessName`/PID and reap or re-adopt it. Use the `wallfacer.serve.id` label / process-name convention the host backend already uses for task processes.
@@ -592,7 +582,6 @@ The fingerprint is `prompts.InstructionsKey(workspaces)` (sorted workspace paths
 - **Additive only**: No changes to existing data models or API contracts.
 - **New routes**: All under `/api/serve/`, no collision with existing routes.
 - **New storage**: `<configDir>/serve/`, `<configDir>/serve-configs/`, and `<configDir>/serve.env` are created on first use.
-- **No image change**: Host execution means there is no sandbox image to modify; the earlier `inotify-tools` image PR is dropped.
 - **UI**: The sidebar Serve entry and new `ServePanel.vue` are additive; no existing UI is modified beyond adding the entry point.
 
 ---
@@ -620,5 +609,5 @@ The fingerprint is `prompts.InstructionsKey(workspaces)` (sorted workspace paths
 - No changes to the task execution pipeline or turn loop.
 - No changes to the AI agent prompts or executor configuration beyond the new discovery template and the raw-command launch seam.
 - No changes to worktree management; serve sessions use existing worktrees or workspace paths as-is.
-- No container runtime, image, bind mounts, or port mapping (host execution).
-- No new external dependencies; auto-rebuild uses host-side Go (`fsnotify`), not an in-container watcher.
+- No container runtime (host execution).
+- No new external dependencies; auto-rebuild uses `fsnotify`, which `go.mod` already has.
