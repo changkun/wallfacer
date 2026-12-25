@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { defineComponent } from 'vue';
-import { control, FakeStream, press, serve, settle, show, stores } from '../../tests/page';
+import { aWorkspace, control, FakeStream, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { askToNotify } from '../lib/notifications';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import Toaster from '../ui/Toaster.vue';
 import { useNotices } from './useNotices';
 
@@ -61,5 +62,42 @@ test('the browser shows it while the person looks at something else, and the ser
   await say({ ...NOTICE, id: 'n2' });
   expect(shown).toHaveLength(1);
   expect(control('Open')).toBeTruthy();
+  focus.mockRestore();
+});
+
+const FAILED = { ...NOTICE, title: 'add a parser', text: 'The task failed · parser', path: '/board?task=t1', workspace: 'w2' };
+
+test('work of another workspace is opened there', async () => {
+  const answers: Record<string, unknown> = { 'POST /api/workspaces/w2/open': new Refusal(500, 'The folder is gone.') };
+  const server = serve(answers);
+  useOpenWorkspaceStore().state = aWorkspace('w1', ['/src/site']);
+  const { router } = await show(Page, { pinia, at: '/board' });
+  await say(FAILED);
+  await press('Open');
+  expect(document.body.textContent).toContain('The page was not opened. The folder is gone.');
+  expect(router.currentRoute.value.fullPath).toBe('/board');
+
+  answers['POST /api/workspaces/w2/open'] = aWorkspace('w2', ['/src/parser']);
+  await say({ ...FAILED, id: 'n2' });
+  await press('Open');
+  expect(useOpenWorkspaceStore().id).toBe('w2');
+  expect(router.currentRoute.value.fullPath).toBe('/board?task=t1');
+  expect(server.sent('POST /api/workspaces/w2/open')).toHaveLength(2);
+});
+
+test('nobody is told what happens on the page that they look at', async () => {
+  const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+  useOpenWorkspaceStore().state = aWorkspace('w2', ['/src/parser']);
+  const { router } = await show(Page, { pinia, at: '/board' });
+  await say(FAILED);
+  expect(document.body.textContent).not.toContain('add a parser');
+  focus.mockReturnValue(false);
+  await say(FAILED);
+  expect(document.body.textContent).toContain('add a parser');
+  await press('Dismiss');
+  focus.mockReturnValue(true);
+  await router.push('/plan');
+  await say(FAILED);
+  expect(document.body.textContent).toContain('add a parser');
   focus.mockRestore();
 });

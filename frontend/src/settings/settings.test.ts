@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import type { ServerConfig } from '../api/types';
 import { useChatPrefs } from '../chat/prefs';
@@ -14,6 +14,7 @@ const ENV = {
   default_model: '', title_model: '', codex_default_model: '', codex_title_model: '', default_sandbox: '',
   sandbox_by_activity: { testing: 'codex' }, max_parallel_tasks: 7, max_test_parallel_tasks: 2, max_agents: 0, agent_nice: 10,
   review_forks: 1, review_rounds: 3, review_cost_cap: 50000, oversight_interval: 0, archived_tasks_per_page: 20,
+  notify_waiting: false, notify_failing: false,
 };
 const CONFIG = { autoimplement: false, autotest: false, autosubmit: false, autosync: false, workspaces: [], sandboxes: [] };
 
@@ -196,4 +197,40 @@ it('counts the tasks of the open workspaces as of now', async () => {
   await press('GitHub');
   await press('About');
   expect(document.body.textContent).toContain('9 waiting');
+});
+
+describe('notifications', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  /** A browser that answers the question whether notifications may be shown. */
+  function browser(answer: NotificationPermission) {
+    const asks = vi.fn(async () => { stub.permission = answer; return answer; });
+    const stub = { permission: 'default' as NotificationPermission, requestPermission: asks };
+    vi.stubGlobal('Notification', stub);
+    return asks;
+  }
+
+  it('asks the browser when the person first wants to be told of something', async () => {
+    const asks = browser('granted');
+    const { saved } = await open('/settings?tab=notifications');
+    expect(document.body.textContent).toContain('Has not been allowed to show notifications yet.');
+    await press('Work needs you');
+    expect(saved()).toEqual([{ notify_waiting: true }]);
+    expect(control('Work needs you').getAttribute('aria-checked')).toBe('true');
+    expect(control('A branch fails').getAttribute('aria-checked')).toBe('false');
+    expect(asks).toHaveBeenCalledOnce();
+    expect(document.body.textContent).toContain('Shows notifications while you look at something else.');
+    await press('Work needs you');
+    expect(saved().at(-1)).toEqual({ notify_waiting: false });
+  });
+
+  it('says where a browser that refuses can be changed, and saves the choice all the same', async () => {
+    const asks = browser('denied');
+    const { saved } = await open('/settings?tab=notifications');
+    await press('Allow…');
+    expect(document.body.textContent).toContain('You can allow them in its settings for this page.');
+    await press('A branch fails');
+    expect(saved()).toEqual([{ notify_failing: true }]);
+    expect(asks).toHaveBeenCalledOnce();
+  });
 });

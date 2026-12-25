@@ -53,7 +53,7 @@ function setReminder(minutes: number) {
       <span>Remind me</span>
       <AppSelect :model-value="remind" :options="choices" aria-label="When to be reminded" small :disabled="saving.busy()" @update:model-value="setReminder" />
     </div>
-    <p v-if="plan?.remind !== undefined && notificationsRefused()" class="plan-field__note">
+    <p v-if="plan?.remind !== undefined && notificationsRefused" class="plan-field__note">
       This browser does not show notifications of Wallfacer. The reminder is shown on this page and, while no page is open, by the computer.
     </p>
     <p v-if="elsewhere" class="plan-field__note">Planned in the workspace {{ elsewhere }}. A change here moves it to this one.</p>

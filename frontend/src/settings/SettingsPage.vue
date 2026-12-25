@@ -6,15 +6,17 @@ import AppearanceTab from './AppearanceTab.vue';
 import ExecutionTab from './ExecutionTab.vue';
 import GithubTab from './GithubTab.vue';
 import HarnessTab from './HarnessTab.vue';
+import NotificationsTab from './NotificationsTab.vue';
 
 const TABS = [
   { id: 'execution', label: 'Execution' },
   { id: 'harness', label: 'Harness', also: ['sandbox'] },
   { id: 'appearance', label: 'Appearance' },
+  { id: 'notifications', label: 'Notifications' },
   { id: 'github', label: 'GitHub' },
   { id: 'about', label: 'About' },
 ] as const;
-const PANELS = { execution: ExecutionTab, harness: HarnessTab, appearance: AppearanceTab, github: GithubTab, about: AboutTab };
+const PANELS = { execution: ExecutionTab, harness: HarnessTab, appearance: AppearanceTab, notifications: NotificationsTab, github: GithubTab, about: AboutTab };
 </script>
 
 <template>

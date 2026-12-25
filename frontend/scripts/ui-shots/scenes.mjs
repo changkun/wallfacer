@@ -279,6 +279,7 @@ export const SCENES = {
   settings: { at: '/settings' },
   'settings-harness': { at: '/settings?tab=harness' },
   'settings-appearance': { at: '/settings?tab=appearance' },
+  'settings-notifications': { at: '/settings?tab=notifications' },
   'settings-github': { at: '/settings?tab=github' },
   'settings-about': { at: '/settings?tab=about' },
   unknown: { at: '/no-such-page' },
