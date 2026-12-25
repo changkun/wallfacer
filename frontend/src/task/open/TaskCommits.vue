@@ -69,7 +69,7 @@ const several = computed(() => new Set(commits.data.value?.map((c) => c.reposito
   rotate: 90deg;
 }
 .commit__hash {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
 }
@@ -83,7 +83,7 @@ const several = computed(() => new Set(commits.data.value?.map((c) => c.reposito
 .commit__quiet {
   flex: none;
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .commit__files {

@@ -26,7 +26,7 @@ const emit = defineEmits<{ choose: [slug: string] }>();
   margin: 0;
   padding: 12px 14px 6px;
   font-size: var(--fs-base);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
 }
 .fleets > ul {
   max-height: 240px;
@@ -56,7 +56,6 @@ const emit = defineEmits<{ choose: [slug: string] }>();
 }
 .fleets button[aria-current] {
   background: var(--bg-active);
-  font-weight: 550;
 }
 .fleets__name {
   flex: 1;
@@ -66,7 +65,7 @@ const emit = defineEmits<{ choose: [slug: string] }>();
   white-space: nowrap;
 }
 .fleets__about {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 400;
   color: var(--ink-3);
 }

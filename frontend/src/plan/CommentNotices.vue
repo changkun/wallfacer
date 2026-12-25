@@ -43,7 +43,7 @@ const turnOn = useAction(comments.turnOn, { failed: 'Comments were not turned on
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .comment-notices p {

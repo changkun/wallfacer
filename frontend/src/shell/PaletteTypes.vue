@@ -56,12 +56,12 @@ async function onKey(e: KeyboardEvent) {
 }
 .palette-type {
   flex: none;
-  height: 30px;
+  height: var(--h-control);
   padding: 0 11px;
   border-radius: var(--r-sm);
   color: var(--ink-2);
   font-size: var(--fs-base);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   transition:
     background var(--dur-hover),
     color var(--dur-hover);

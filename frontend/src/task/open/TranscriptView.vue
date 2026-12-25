@@ -94,13 +94,13 @@ onMounted(() => { first = isWorking(props.task); });
 .transcript__filter {
   width: 170px;
   height: 26px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 .transcript__quiet {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .transcript__error {
@@ -129,6 +129,7 @@ onMounted(() => { first = isWorking(props.task); });
   border-radius: var(--r-sm);
   background: var(--bg-sunk);
   font: 11.5px / 1.55 var(--font-mono);
+  letter-spacing: 0;
   color: var(--ink-2);
   white-space: pre-wrap;
   overflow-wrap: anywhere;

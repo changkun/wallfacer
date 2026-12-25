@@ -50,8 +50,8 @@
 .dialog-title {
   margin: 0;
   font-size: var(--fs-lg);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: var(--fw-strong);
+  letter-spacing: var(--ls-title);
   line-height: 1.3;
   color: var(--ink);
 }

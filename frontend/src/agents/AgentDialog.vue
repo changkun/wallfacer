@@ -170,13 +170,13 @@ async function cancel() {
 }
 .agent-form label > span,
 .agent-form__field > span {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
   color: var(--ink-2);
 }
 .agent-form small,
 .agent-uses {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--ink-3);
 }

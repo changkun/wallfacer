@@ -202,7 +202,7 @@ function keepFocus(e: MouseEvent) {
   height: 44px;
   padding: 0 var(--palette-inset);
   border-top: 1px solid var(--rule);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .palette-foot span {

@@ -24,12 +24,12 @@ defineProps<{ tiles: { name: string; value: string; exact?: string }[] }>();
   box-shadow: 1px 1px 0 0 var(--rule);
 }
 .tile dt {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .tile dd {
   margin: 4px 0 0;
   font-size: var(--fs-xl);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
 }
 </style>

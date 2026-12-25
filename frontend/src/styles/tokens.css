@@ -9,18 +9,29 @@
 
 :root,
 [data-theme="light"] {
+  color-scheme: light;
+
   /* Typography — Inter for all of the interface. The monospace of the system is
-     for what is run, edited or compared: commands, output, files and diffs.
-     Instrument Serif is for the names of the products only. */
+     for what is run, edited or compared: commands, output, files and diffs. */
   --font-sans:
     "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-serif: "Instrument Serif", Georgia, serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* Type scale. Body is 13px: the board is a dense four-column tool, one step
-     below replichai's 14px reading surfaces. */
+  /* Three weights. Text is regular, a name or a control medium, and only the
+     title of a page or a dialog strong. What ranks the rest is the grey of its
+     ink, so no list and no card turns into a column of bold lines. A state never
+     changes the weight, because that moves the words. */
+  --fw-medium: 500;
+  --fw-strong: 590;
+  /* Small text is set a little closer than the face comes, a title more so.
+     Code keeps the widths of its own face. */
+  --ls-text: -0.008em;
+  --ls-title: -0.014em;
+
+  /* Type scale. Body is 13px: the board is a dense four-column tool. */
   --fs-9: 10px;
   --fs-10: 11px;
+  --fs-sm: 12px;
   --fs-base: 13px;
   --fs-md: 14px;
   --fs-lg: 15px;
@@ -29,11 +40,11 @@
 
   /* Radii. A control has the same corners as the field beside it, and what lies
      inside a surface takes the radius of the surface less the padding between
-     them: 12px card, 4px padding, 8px row; 8px track, 3px padding, 5px thumb. */
-  --r-xs: 5px; /* inside a control, and the small marks of a state */
-  --r-sm: 8px; /* controls, rows, notes */
-  --r-lg: 12px; /* cards and menus */
-  --r-xl: 14px; /* dialogs and the page */
+     them: 10px card, 4px padding, 6px row; 6px track, 2px padding, 4px thumb. */
+  --r-xs: 4px; /* inside a control, and the small marks of a state */
+  --r-sm: 6px; /* controls, rows, notes */
+  --r-lg: 10px; /* cards and menus */
+  --r-xl: 12px; /* dialogs and the page */
   --r-pill: 999px; /* switches and bars that measure something */
 
   /* Space */
@@ -55,31 +66,37 @@
   --z-layer: 100;
   --z-toast: 110;
 
+  /* One height for buttons, fields, lists and tabs, so that whatever stands in one
+     line has one upper and one lower edge. A finger needs more than a pointer. */
+  --h-control: 28px;
+  --h-control-sm: 24px;
+
   /* Chrome geometry */
-  --rail-w: 236px;
-  --rail-w-fold: 64px;
-  --h-topbar: 52px;
+  --rail-w: 228px;
+  --rail-w-fold: 52px;
+  --h-topbar: 46px;
 
   /* Surfaces (neutral canvas) */
-  --bg-deep: #f0efec; /* window ground behind the rail */
-  --bg: #fafaf9; /* main card canvas */
-  --bg-sunk: #f3f2ef; /* inputs, ghost buttons, wells */
-  --bg-elevated: #fdfdfc; /* hover rows, raised fills */
-  --bg-card: #ffffff; /* cards, popovers, the active nav row */
-  --bg-hover: rgba(20, 19, 17, 0.05);
-  --bg-active: rgba(20, 19, 17, 0.08);
+  --bg-deep: #f4f4f3; /* window ground behind the rail */
+  --bg: #fcfcfb; /* main card canvas */
+  --bg-sunk: #f6f6f5; /* side lists, wells, code */
+  --bg-elevated: #f9f9f8; /* the head of a table */
+  --bg-card: #ffffff; /* cards, fields, menus, dialogs */
+  --bg-hover: rgba(24, 23, 21, 0.04);
+  --bg-active: rgba(24, 23, 21, 0.065);
 
   /* Ink. --ink, --ink-2 and --ink-3 are for text and clear WCAG AA on every
-     surface of every palette (the design-system test holds them to it).
+     surface of every palette, also on the fill of an open row (the design-system
+     test holds them to it).
      --ink-4 is for marks and placeholders, never for words to be read. */
-  --ink: #141311;
-  --ink-2: #55524c;
-  --ink-3: #686560;
-  --ink-4: #9a978f;
+  --ink: #171614;
+  --ink-2: #504e4a;
+  --ink-3: #686662;
+  --ink-4: #9c9a95;
 
   /* Rules */
-  --rule: rgba(20, 19, 17, 0.08);
-  --rule-2: rgba(20, 19, 17, 0.14);
+  --rule: rgba(24, 23, 21, 0.075);
+  --rule-2: rgba(24, 23, 21, 0.13);
 
   /* Accent — clay. The one hue for what the operator acts on. */
   --accent: #bd5530;
@@ -89,7 +106,8 @@
   --accent-tint: rgba(196, 90, 51, 0.08);
   --accent-line: rgba(196, 90, 51, 0.28);
   --accent-ring: rgba(196, 90, 51, 0.3);
-  --accent-gradient: linear-gradient(135deg, #d97757 0%, #c4623f 60%, #a84e2e 100%);
+
+  --thumb: #ffffff; /* what slides in a switch, in both themes */
 
   /* Semantic ramp. Muted rather than saturated: five states appear together
      on one board and must rank themselves rather than compete. These also
@@ -106,16 +124,14 @@
   --col-waiting: var(--warn);
   --col-done: var(--ok);
 
-  /* Elevation — matte. A card carries one hairline shadow; only floating
-     chrome (popovers, the main card) gets a penumbra. No inset highlights. */
-  --sh-card: 0 1px 2px rgba(20, 19, 17, 0.04);
-  --sh-main:
-    0 1px 2px rgba(20, 19, 17, 0.04), 0 18px 40px -30px rgba(20, 19, 17, 0.3);
-  --sh-pop: 0 10px 30px rgba(20, 19, 17, 0.13), 0 1px 2px rgba(20, 19, 17, 0.06);
-  --sh-2: 0 1px 2px rgba(20, 19, 17, 0.05), 0 3px 8px -1px rgba(20, 19, 17, 0.09);
+  /* Elevation — matte. A hairline separates what lies on the page; only what
+     floats over it, a menu or a dialog, has a shadow. */
+  --sh-card: 0 1px 2px rgba(24, 23, 21, 0.03);
+  --sh-pop: 0 0 1px rgba(24, 23, 21, 0.16), 0 8px 28px -4px rgba(24, 23, 21, 0.14);
+  --sh-2: 0 1px 3px rgba(24, 23, 21, 0.07);
 
   /* Overlay scrim behind dialogs and the command palette. Tint only, no blur. */
-  --glass-dim: rgba(20, 19, 17, 0.28);
+  --glass-dim: rgba(24, 23, 21, 0.2);
 
   /* Derived from the ramp, never set by a palette: a wash of each color to lie
      on, and the color as text. A color that reads well as an area is too light
@@ -138,34 +154,42 @@
   --terminal-fg: var(--ink);
 }
 
+@media (max-width: 720px) {
+  :root {
+    --h-control: 34px;
+    --h-control-sm: 34px;
+  }
+}
+
 [data-theme="dark"] {
-  /* Lifted off pure black: the surfaces rise into a soft charcoal and the
-     ink drops just below white, so the page carries the same hierarchy at a
-     contrast the eye can sit with. */
-  --bg-deep: #101012;
-  --bg: #17171a;
-  --bg-sunk: #141416;
-  --bg-elevated: #1c1c20;
-  --bg-card: #1f1f24;
-  --bg-hover: rgba(255, 255, 255, 0.05);
-  --bg-active: rgba(255, 255, 255, 0.09);
+  /* The controls that the browser draws, such as a checkbox, follow the theme. */
+  color-scheme: dark;
 
-  --ink: #e9e8e4;
-  --ink-2: #a9a8a2;
-  --ink-3: #8a8983;
-  --ink-4: #63625d;
+  /* The ground is nearly black and each surface on it a step lighter, so that
+     depth needs no shadow. The ink stays just below white. */
+  --bg-deep: #0b0b0c;
+  --bg: #131314;
+  --bg-sunk: #101011;
+  --bg-elevated: #18181a;
+  --bg-card: #1b1b1d;
+  --bg-hover: rgba(255, 255, 255, 0.045);
+  --bg-active: rgba(255, 255, 255, 0.075);
 
-  --rule: rgba(255, 255, 255, 0.09);
-  --rule-2: rgba(255, 255, 255, 0.15);
+  --ink: #eeedeb;
+  --ink-2: #b5b3af;
+  --ink-3: #979591;
+  --ink-4: #605e5b;
+
+  --rule: rgba(255, 255, 255, 0.07);
+  --rule-2: rgba(255, 255, 255, 0.12);
 
   --accent: #e07a51;
   --accent-2: #ec8f69;
-  --accent-fg: #101012;
+  --accent-fg: #131314;
   --accent-soft: rgba(224, 122, 81, 0.16);
   --accent-tint: rgba(224, 122, 81, 0.12);
   --accent-line: rgba(224, 122, 81, 0.4);
   --accent-ring: rgba(224, 122, 81, 0.42);
-  --accent-gradient: linear-gradient(135deg, #e07a51 0%, #ec8a5f 55%, #f5a07a 100%);
 
   --ok: #8fb894;
   --warn: #e0bb8c;
@@ -175,10 +199,9 @@
 
   --col-backlog: #7c7b75;
 
-  --sh-card: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --sh-main: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -30px rgba(0, 0, 0, 0.8);
-  --sh-pop: 0 14px 38px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.38);
-  --sh-2: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 10px -2px rgba(0, 0, 0, 0.5);
+  --sh-card: none;
+  --sh-pop: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 12px 36px rgba(0, 0, 0, 0.5);
+  --sh-2: 0 1px 3px rgba(0, 0, 0, 0.4);
 
   --glass-dim: rgba(0, 0, 0, 0.55);
 

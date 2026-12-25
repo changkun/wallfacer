@@ -96,7 +96,7 @@ const facts = computed(() => {
 }
 .debate__quiet,
 .debate__who > span {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 400;
   color: var(--ink-3);
 }
@@ -108,7 +108,7 @@ const facts = computed(() => {
   align-items: center;
   gap: 8px;
   padding: 9px 14px;
-  font-weight: 600;
+  font-weight: var(--fw-medium);
   list-style: none;
   cursor: pointer;
 }

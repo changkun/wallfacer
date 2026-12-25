@@ -81,14 +81,14 @@ async function go() {
   gap: 5px;
 }
 .limits__cell > span {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
   color: var(--ink-2);
 }
 .limits small,
 .limits__error {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .limits__error {

@@ -86,13 +86,13 @@ const comments = computed(() => replies.of(props.task.id).comments.length);
 }
 .changes__quiet {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 h4 {
   margin: 6px 0 0;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
   color: var(--ink-2);
 }
 </style>

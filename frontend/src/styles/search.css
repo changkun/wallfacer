@@ -22,11 +22,11 @@ mark.search-highlight {
   box-sizing: border-box;
   flex: 1;
   width: 100%;
-  min-height: 32px;
-  padding: 5px 28px 5px 30px;
-  border: 1px solid var(--rule);
+  min-height: 28px;
+  padding: 4px 28px 4px 30px;
+  border: 1px solid var(--rule-2);
   border-radius: var(--r-sm);
-  background: var(--bg-sunk);
+  background: var(--bg-card);
   color: var(--ink);
   font: inherit;
   font-size: var(--fs-base);
@@ -38,13 +38,12 @@ mark.search-highlight {
     background var(--dur-hover);
 }
 .task-search-input:hover {
-  border-color: var(--rule-2);
+  border-color: color-mix(in srgb, var(--ink) 22%, transparent);
 }
 .task-search-input:focus,
 .task-search-input:focus-visible {
   outline: none;
   border-color: var(--ink-4);
-  background: var(--bg-card);
 }
 .task-search-input::placeholder {
   color: var(--ink-4);

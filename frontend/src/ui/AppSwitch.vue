@@ -40,8 +40,8 @@ const emit = defineEmits<{ change: [boolean] }>();
 .app-switch__track {
   position: relative;
   flex: none;
-  width: 32px;
-  height: 18px;
+  width: 28px;
+  height: 16px;
   border-radius: var(--r-pill);
   background: var(--ink-4);
   transition: background var(--dur-hover);
@@ -53,15 +53,14 @@ const emit = defineEmits<{ change: [boolean] }>();
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  background: var(--accent-fg);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  background: var(--thumb);
   transition: transform var(--dur-hover) var(--ease-fluid);
 }
 .app-switch[aria-checked='true'] .app-switch__thumb {
-  transform: translateX(14px);
+  transform: translateX(12px);
 }
 .app-switch:focus-visible {
   outline: none;

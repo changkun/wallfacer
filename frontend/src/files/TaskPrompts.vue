@@ -71,7 +71,7 @@ function show(id: string) {
   color: var(--ink);
   font: inherit;
   font-size: var(--fs-base);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
   cursor: pointer;
 }
 .task-prompts__head > svg {
@@ -124,7 +124,7 @@ function show(id: string) {
 .task-prompts__none {
   margin: 0;
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 </style>

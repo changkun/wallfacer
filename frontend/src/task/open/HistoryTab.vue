@@ -103,12 +103,12 @@ const usage = computed(() => Object.entries(props.task.usage_breakdown ?? {}).ma
 }
 .history > .history__day {
   display: block;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
   color: var(--ink-3);
 }
 .history time {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.6;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
@@ -132,7 +132,7 @@ const usage = computed(() => Object.entries(props.task.usage_breakdown ?? {}).ma
 }
 .history__quiet {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .history__part + .history__part {
@@ -173,8 +173,8 @@ table {
   font-variant-numeric: tabular-nums;
 }
 th {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
   color: var(--ink-3);
 }
 th,

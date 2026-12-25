@@ -213,10 +213,8 @@ onMounted(watchThemeReinit);
   color: var(--ink);
 }
 .docs__page.on {
-  background: var(--bg-card);
+  background: var(--bg-active);
   color: var(--ink);
-  font-weight: 600;
-  box-shadow: var(--sh-card);
 }
 .docs__reader {
   flex: 1;
@@ -284,7 +282,7 @@ onMounted(watchThemeReinit);
 .docs__contents > a {
   display: block;
   padding: 3px 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.4;
   color: var(--ink-3);
   text-decoration: none;
@@ -297,7 +295,6 @@ onMounted(watchThemeReinit);
 }
 .docs__contents > a.on {
   color: var(--accent-ink);
-  font-weight: 600;
 }
 .docs__none {
   margin: 0;

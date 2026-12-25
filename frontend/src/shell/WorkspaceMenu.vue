@@ -62,21 +62,21 @@ const connection = computed(() =>
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 34px;
+  min-height: 28px;
   padding: 0 8px;
-  border: 1px solid var(--rule);
+  border: none;
   border-radius: var(--r-sm);
-  background: var(--bg-card);
-  box-shadow: var(--sh-card);
+  background: none;
   color: var(--ink);
   font: inherit;
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--dur-hover);
+  transition: background var(--dur-hover);
 }
-.workspace-button:hover {
-  border-color: var(--rule-2);
+.workspace-button:hover,
+.workspace-button[aria-expanded='true'] {
+  background: var(--bg-hover);
 }
 .workspace-button > svg {
   color: var(--ink-3);
@@ -94,7 +94,7 @@ const connection = computed(() =>
   border-radius: var(--r-xs);
   background: var(--accent);
   color: var(--accent-fg);
-  font: 700 11px/1 var(--font-sans);
+  font: var(--fw-medium) var(--fs-10) / 1 var(--font-sans);
 }
 .workspace-name {
   flex: 1;

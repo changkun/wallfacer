@@ -52,7 +52,7 @@ const file = (row: ActivityRow) => (row.path ? within(row.path, props.folders) :
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
 }
 .steps > li {
   display: flex;
@@ -69,8 +69,8 @@ const file = (row: ActivityRow) => (row.path ? within(row.path, props.folders) :
   align-items: center;
   gap: 10px;
   padding: 12px 0 6px;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
   color: var(--ink-3);
 }
 .steps > .is-turn::after {
@@ -104,7 +104,7 @@ summary.steps__line:hover .steps__what {
 }
 .steps__label {
   flex: none;
-  font-weight: 600;
+  font-weight: var(--fw-medium);
   color: var(--ink-2);
 }
 .steps__what,

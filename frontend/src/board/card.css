@@ -52,7 +52,7 @@
   overflow: hidden;
   overflow-wrap: anywhere;
   font-size: var(--fs-base);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
   line-height: 1.4;
   color: var(--ink);
   text-decoration: none;
@@ -74,7 +74,7 @@
   color: var(--ink-2);
 }
 .task-card__naming {
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   color: var(--ink-3);
 }
 .task-card__menu {
@@ -91,7 +91,7 @@
   border: none;
   background: none;
   font: inherit;
-  font-weight: 600;
+  font-weight: var(--fw-medium);
   color: var(--accent-ink);
   cursor: pointer;
 }
@@ -110,7 +110,7 @@
   overflow: hidden;
   overflow-wrap: anywhere;
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.45;
   color: var(--ink-3);
 }
@@ -139,7 +139,7 @@
   padding: 0;
   border: none;
   background: none;
-  font: 500 var(--fs-10) / 1.5 var(--font-sans);
+  font: var(--fs-10) / 1.5 var(--font-sans);
   color: var(--ink-3);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -200,8 +200,26 @@
   z-index: 1;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 2px;
   width: fit-content;
+}
+/* A board shows a dozen cards at once, so their steps are quiet: the next one
+   lies on a fill, the others are words until the pointer is on them. */
+.task-card__steps > .btn {
+  background: var(--bg-active);
+  color: var(--ink);
+}
+.task-card__steps > .btn:hover {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.task-card__steps > .btn.ghost {
+  border-color: transparent;
+  background: none;
+  color: var(--ink-2);
+}
+.task-card__steps > .btn.ghost:hover {
+  background: var(--bg-hover);
+  color: var(--ink);
 }
 @media (prefers-reduced-motion: reduce) {
   .task-card--fresh {

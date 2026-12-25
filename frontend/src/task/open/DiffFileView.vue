@@ -140,7 +140,7 @@ watch(() => props.target, async (at) => {
   border: none;
   border-radius: var(--r-sm);
   background: none;
-  font: 600 12px / 1.4 var(--font-sans);
+  font: var(--fw-medium) var(--fs-sm) / 1.4 var(--font-sans);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
@@ -153,7 +153,7 @@ watch(() => props.target, async (at) => {
   flex: none;
   max-width: 50%;
   overflow: hidden;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -165,7 +165,7 @@ watch(() => props.target, async (at) => {
 }
 .diff-file__sums {
   flex: none;
-  font: 500 var(--fs-10) / 1.4 var(--font-sans);
+  font: var(--fw-medium) var(--fs-10) / 1.4 var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
 .is-add { --side: var(--ok); }
@@ -177,6 +177,7 @@ watch(() => props.target, async (at) => {
   --margin: 0px;
   padding: 4px 0;
   font: 11.5px / 1.6 var(--font-mono);
+  letter-spacing: 0;
 }
 /* Where comments can be written, their marks have a strip of their own. */
 .diff-lines--open {

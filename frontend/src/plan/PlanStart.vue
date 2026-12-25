@@ -32,8 +32,8 @@ header {
 h1 {
   margin: 0 0 8px;
   font-size: var(--fs-2xl);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: var(--fw-strong);
+  letter-spacing: var(--ls-title);
 }
 p {
   margin: 6px 0 0;
@@ -41,7 +41,7 @@ p {
   color: var(--ink-2);
 }
 code {
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 .start__chat.start__chat {
   flex: 1;

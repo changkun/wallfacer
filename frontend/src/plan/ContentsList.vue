@@ -27,7 +27,7 @@ const emit = defineEmits<{ go: [id: string] }>();
   background: none;
   color: var(--ink-3);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.4;
   text-align: left;
   cursor: pointer;
@@ -38,6 +38,5 @@ const emit = defineEmits<{ go: [id: string] }>();
 }
 .contents .is-current {
   color: var(--ink);
-  font-weight: 600;
 }
 </style>

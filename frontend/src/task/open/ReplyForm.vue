@@ -67,7 +67,7 @@ function onKeydown(e: KeyboardEvent) {
 .reply__error,
 .reply__quiet {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .reply__error {
@@ -88,7 +88,7 @@ function onKeydown(e: KeyboardEvent) {
   align-items: center;
   gap: 10px;
   min-height: 30px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 .reply__comments > li + li {
   border-top: 1px solid var(--rule);
@@ -100,7 +100,7 @@ function onKeydown(e: KeyboardEvent) {
   padding: 0;
   border: none;
   background: none;
-  font: 500 var(--fs-10) / 1.5 var(--font-sans);
+  font: var(--fw-medium) var(--fs-10) / 1.5 var(--font-sans);
   color: var(--accent-ink);
   text-overflow: ellipsis;
   white-space: nowrap;

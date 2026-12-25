@@ -40,8 +40,8 @@ const ways = computed(() => WAYS.filter((w) => !w.onSpec || specs.tree.length));
 .start__title {
   margin: 0;
   font-size: var(--fs-2xl);
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-weight: var(--fw-strong);
+  letter-spacing: var(--ls-title);
 }
 .start__ways {
   display: flex;

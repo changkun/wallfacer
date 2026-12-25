@@ -61,7 +61,7 @@ const took = (s: Step) => (s.broken ? 'Broken off' : duration(s.ms));
 .timeline__cost,
 .timeline__quiet {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }

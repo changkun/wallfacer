@@ -30,12 +30,12 @@ const emit = defineEmits<{ toggle: [status: string] }>();
 <style scoped>
 .key {
   padding: 10px 14px 12px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 .key > h2 {
   margin: 0 0 6px;
   font-size: var(--fs-base);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
 }
 .key__states,
 .key__signs {

@@ -58,8 +58,8 @@ function open(id: string, folders: string[]) {
 .first-run h2 {
   margin: 0;
   font-size: var(--fs-xl);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: var(--fw-strong);
+  letter-spacing: var(--ls-title);
 }
 .first-run h2 {
   margin-top: 14px;

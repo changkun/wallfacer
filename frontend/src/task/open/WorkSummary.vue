@@ -61,7 +61,7 @@ const says = computed(() => {
   align-items: center;
   gap: 8px;
   padding: 9px 14px;
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   list-style: none;
   cursor: pointer;
 }
@@ -100,11 +100,11 @@ summary::-webkit-details-marker {
 }
 .summary__quiet {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .summary__commands > summary {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-2);
   cursor: pointer;
 }

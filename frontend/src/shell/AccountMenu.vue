@@ -74,13 +74,11 @@ function leave() {
     <span class="account-mark" :class="{ 'account-mark--person': me }" aria-hidden="true">
       <img v-if="me?.avatar_url" :src="me.avatar_url" alt="" referrerpolicy="no-referrer">
       <template v-else-if="me">{{ me.initials || nameOf(me).slice(0, 1).toUpperCase() }}</template>
-      <AppIcon v-else name="settings" :size="14" />
+      <AppIcon v-else name="settings" />
     </span>
     <template v-if="!collapsed">
-      <span class="account-text">
-        <span class="account-title">{{ title }}</span>
-        <span v-if="line" class="account-line">{{ line }}</span>
-      </span>
+      <span class="account-title">{{ title }}</span>
+      <span v-if="me" class="account-line">{{ line }}</span>
       <AppIcon name="chevron-up" :size="12" />
     </template>
   </button>
@@ -138,14 +136,14 @@ function leave() {
 .account-button {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  min-height: 44px;
-  padding: 0 10px;
+  min-height: 28px;
+  padding: 0 8px;
   border: none;
   border-radius: var(--r-sm);
   background: none;
-  color: var(--ink);
+  color: var(--ink-2);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -153,14 +151,16 @@ function leave() {
 }
 .account-button:hover,
 .account-button[aria-expanded='true'] {
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  background: var(--bg-hover);
+  color: var(--ink);
 }
 .account-button.is-here {
-  background: var(--bg-card);
-  box-shadow: var(--sh-card);
+  background: var(--bg-active);
+  color: var(--ink);
 }
 .account-button > svg {
   flex: none;
+  margin-left: auto;
   color: var(--ink-3);
 }
 .account-button--fold {
@@ -171,16 +171,20 @@ function leave() {
   display: grid;
   place-items: center;
   flex: none;
-  width: 24px;
-  height: 24px;
+  color: var(--ink-3);
+}
+.account-button:is(:hover, .is-here, [aria-expanded='true']) > .account-mark {
+  color: var(--ink);
+}
+.account-mark.account-mark--person {
+  width: 20px;
+  height: 20px;
+  /* The name beside it stands under the names of the pages. */
+  margin: 0 -2px;
   overflow: hidden;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
-  color: var(--ink-2);
-  font-size: var(--fs-10);
-  font-weight: 600;
-}
-.account-mark--person {
+  font-size: var(--fs-9);
+  font-weight: var(--fw-medium);
   background: var(--ink);
   color: var(--bg);
 }
@@ -189,26 +193,21 @@ function leave() {
   height: 100%;
   object-fit: cover;
 }
-.account-text {
-  flex: 1;
-  min-width: 0;
-}
 .account-title,
 .account-line {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.account-text > span,
 .account-head > span {
   display: block;
   line-height: 1.35;
 }
 .account-title {
-  font-weight: 500;
+  font-weight: var(--fw-medium);
 }
 .account-line {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 
@@ -242,20 +241,20 @@ function leave() {
   border-radius: var(--r-sm);
   background: none;
   color: var(--ink);
-  font: 500 var(--fs-base) / 1.35 var(--font-sans);
+  font: var(--fw-medium) var(--fs-base) / 1.35 var(--font-sans);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
 }
 .account-row:not(.account-theme, :disabled):hover {
-  background: var(--bg-sunk);
+  background: var(--bg-hover);
 }
 .account-row:disabled {
   color: var(--ink-3);
   cursor: default;
 }
 .account-row[aria-current] {
-  background: var(--bg-sunk);
+  background: var(--bg-active);
 }
 .account-row > svg {
   flex: none;
@@ -276,6 +275,9 @@ function leave() {
   flex: none;
 }
 @media (max-width: 860px) {
+  .account-button {
+    min-height: 40px;
+  }
   kbd {
     display: none;
   }

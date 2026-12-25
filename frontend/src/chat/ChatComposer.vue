@@ -180,7 +180,7 @@ defineExpose({
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   color: var(--err-ink);
 }
 .composer__box {
@@ -243,7 +243,7 @@ defineExpose({
   gap: 10px;
   padding: 6px 10px;
   border-radius: var(--r-sm);
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   cursor: pointer;
 }
 .suggestions > li.at {
@@ -253,7 +253,7 @@ defineExpose({
   flex: none;
   max-width: 50%;
   overflow: hidden;
-  font-weight: 600;
+  font-weight: var(--fw-medium);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

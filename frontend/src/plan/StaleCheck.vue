@@ -72,7 +72,7 @@ async function askToDismiss() {
 .stale-check__result {
   flex: 1 0 100%;
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.4;
   color: var(--ink-2);
 }

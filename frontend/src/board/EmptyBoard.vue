@@ -47,7 +47,7 @@ onMounted(() => field.value?.focus());
 .empty-board__title {
   margin: 0;
   font-size: var(--fs-2xl);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
 }
 .empty-board__hint,
 .empty-board__error {

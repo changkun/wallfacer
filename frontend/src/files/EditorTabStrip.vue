@@ -79,6 +79,7 @@ async function onKey(e: KeyboardEvent, id: string) {
 .editor-tabs {
   flex: none;
   display: flex;
+  align-items: center;
   gap: 2px;
   box-sizing: border-box;
   height: 36px;
@@ -97,17 +98,21 @@ async function onKey(e: KeyboardEvent, id: string) {
   display: flex;
   align-items: center;
   max-width: 220px;
+  height: 26px;
   padding-right: 4px;
-  border-bottom: 2px solid transparent;
+  border-radius: var(--r-sm);
   color: var(--ink-3);
-  transition: color var(--dur-hover), border-color var(--dur-hover);
+  transition: color var(--dur-hover), background var(--dur-hover);
 }
 .editor-tab:hover,
 .editor-tab.on {
   color: var(--ink);
 }
+.editor-tab:hover {
+  background: var(--bg-hover);
+}
 .editor-tab.on {
-  border-bottom-color: var(--accent);
+  background: var(--bg-active);
 }
 .editor-tab__name {
   display: flex;
@@ -117,12 +122,12 @@ async function onKey(e: KeyboardEvent, id: string) {
   height: 100%;
   padding: 0 6px 0 8px;
   border: none;
-  border-radius: var(--r-xs);
+  border-radius: var(--r-sm);
   background: none;
   color: inherit;
   font: inherit;
   font-size: var(--fs-base);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   white-space: nowrap;
   cursor: pointer;
 }

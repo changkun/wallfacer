@@ -62,10 +62,10 @@ defineProps<{
 .figures-title {
   margin: 0;
   font-size: var(--fs-base);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
 }
 .figures-note {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .figures-scroll {
@@ -89,7 +89,7 @@ defineProps<{
 }
 .figures thead th {
   border-top: none;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .figures th:first-child {
@@ -112,7 +112,7 @@ defineProps<{
 .figures tfoot th,
 .figures tfoot td {
   border-top-color: var(--rule-2);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
 }
 .figures-link {
   color: inherit;

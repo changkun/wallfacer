@@ -110,7 +110,7 @@ function onDrop(e: DragEvent) {
 .step__number {
   flex: none;
   width: 20px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
 }
@@ -120,7 +120,7 @@ function onDrop(e: DragEvent) {
 }
 .step__main > p {
   margin: 1px 0 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.4;
   color: var(--ink-3);
 }
@@ -132,7 +132,7 @@ function onDrop(e: DragEvent) {
   color: var(--ink);
   font: inherit;
   font-size: var(--fs-base);
-  font-weight: 550;
+  font-weight: var(--fw-medium);
   text-align: left;
   overflow-wrap: anywhere;
 }
@@ -152,12 +152,12 @@ button.step__name:hover {
   align-items: center;
   gap: 6px;
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .steps__none,
 .steps__all {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .steps__none {

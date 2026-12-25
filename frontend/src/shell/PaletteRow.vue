@@ -98,7 +98,7 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
   font-variant-numeric: tabular-nums;
 }
 .palette-snippet {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 18px;
   color: var(--ink-3);
 }
@@ -156,7 +156,7 @@ const choose = (id: string) => emit('run', props.row.more!.find((m) => m.id === 
   }
   .palette-context {
     max-width: none;
-    font-size: 12px;
+    font-size: var(--fs-sm);
     line-height: 18px;
   }
   .palette-dot {

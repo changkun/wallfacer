@@ -163,7 +163,7 @@ async function dispatchSelected() {
   align-items: center;
   gap: 6px;
   min-width: 0;
-  height: 28px;
+  height: var(--h-control);
   padding: 0 8px;
   border: 1px solid var(--rule-2);
   border-radius: var(--r-sm);
@@ -197,7 +197,7 @@ async function dispatchSelected() {
   min-width: 0;
 }
 .list__archived {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-2);
 }
 .list__body {
@@ -216,8 +216,8 @@ async function dispatchSelected() {
   gap: 6px;
   margin: 8px 0 4px;
   padding: 0 8px 0 9px;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
   color: var(--ink-2);
 }
 .list__roadmap {
@@ -227,12 +227,12 @@ async function dispatchSelected() {
   width: 100%;
   min-height: 28px;
   padding: 0 8px;
-  border: 1px solid transparent;
+  border: none;
   border-radius: var(--r-sm);
   background: none;
   color: var(--ink);
   font: inherit;
-  font-weight: 600;
+  font-weight: var(--fw-medium);
   text-align: left;
   cursor: pointer;
 }
@@ -240,8 +240,7 @@ async function dispatchSelected() {
   background: var(--bg-hover);
 }
 .list__roadmap.is-current {
-  background: var(--bg-card);
-  border-color: var(--rule);
+  background: var(--bg-active);
 }
 .list__roadmap svg {
   color: var(--ink-3);

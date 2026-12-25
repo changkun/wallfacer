@@ -25,7 +25,7 @@ onMounted(() => { if (!specs.tree.length) void specs.fetchTree(); });
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .about__name {

@@ -56,7 +56,7 @@ function onKey(e: KeyboardEvent) {
   padding: 2px 8px;
 }
 .rename__error {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--err-ink);
 }
 </style>

@@ -186,7 +186,7 @@ defineExpose({ focus: () => composer.value?.focus() });
 }
 .talk__about,
 .talk__note {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .talk__note {

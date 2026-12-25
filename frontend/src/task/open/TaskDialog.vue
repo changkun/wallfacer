@@ -144,7 +144,7 @@ const age = computed(() => {
   margin-bottom: 6px;
 }
 .open-task__age {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -155,9 +155,10 @@ const age = computed(() => {
 }
 .open-task__tabs {
   flex: none;
-  padding: 0 12px;
+  padding: 0 10px 8px;
   overflow-x: auto;
   overflow-y: hidden;
+  border-bottom: 1px solid var(--rule);
   scrollbar-width: none;
 }
 .open-task__tabs > .tab {

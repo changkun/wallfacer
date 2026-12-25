@@ -26,7 +26,7 @@ export const consoleHighlight = HighlightStyle.define([
 function chrome(dark: boolean): Extension {
   return EditorView.theme({
     '&': { backgroundColor: 'var(--bg)', color: 'var(--ink)', height: '100%' },
-    '.cm-scroller': { fontFamily: 'var(--font-mono)', fontSize: '13px', lineHeight: '1.55' },
+    '.cm-scroller': { fontFamily: 'var(--font-mono)', fontSize: '13px', lineHeight: '1.55', letterSpacing: '0' },
     '.cm-content': { caretColor: 'var(--accent)', padding: '8px 0' },
     '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--accent)' },
     '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection':

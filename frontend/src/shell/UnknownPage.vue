@@ -26,7 +26,7 @@ const route = useRoute();
 h1 {
   margin: 0;
   font-size: var(--fs-xl);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   color: var(--ink);
 }
 p {

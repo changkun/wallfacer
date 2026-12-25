@@ -144,7 +144,7 @@ const signIn = useHarnessSignIn(props.of.signIn?.provider ?? '', async () => {
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }

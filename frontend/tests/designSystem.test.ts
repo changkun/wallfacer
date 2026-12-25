@@ -117,7 +117,7 @@ describe('material is matte', () => {
 
 // ---- 2. palettes derive -----------------------------------------------------
 describe('palettes set only what the system derives from', () => {
-  const allowed = /^--(bg(-deep|-sunk|-elevated|-card|-hover|-active)?|ink(-[234])?|rule(-2)?|accent(-2|-fg|-soft|-tint|-line|-ring|-gradient)?|ok|warn|run|err|purple|col-backlog)$/;
+  const allowed = /^--(bg(-deep|-sunk|-elevated|-card|-hover|-active)?|ink(-[234])?|rule(-2)?|accent(-2|-fg|-soft|-tint|-line|-ring)?|ok|warn|run|err|purple|col-backlog)$/;
   it.each(paletteBlocks.map((b) => [b.selector, b] as const))('%s', (_sel, b) => {
     for (const k of Object.keys(b.tokens)) expect(k, `${b.selector} sets ${k}`).toMatch(allowed);
   });
@@ -164,7 +164,13 @@ describe('text can be read on every surface of every palette', () => {
     };
     check('--accent-fg on --accent', t['--accent-fg'], t['--accent']);
     for (const s of SURFACES) {
-      for (const ink of ['--ink', '--ink-2', '--ink-3']) check(`${ink} on ${s}`, t[ink], t[s]);
+      for (const ink of ['--ink', '--ink-2', '--ink-3']) {
+        check(`${ink} on ${s}`, t[ink], t[s]);
+        // The row that is open or chosen lies on a fill.
+        const [, r, g, b, part] = /rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/.exec(t['--bg-active'])!;
+        const fill = '#' + [r, g, b].map((v) => Number(v).toString(16).padStart(2, '0')).join('');
+        check(`${ink} on --bg-active on ${s}`, t[ink], mix(fill, t[s], Number(part)));
+      }
       for (const state of ['accent', ...Object.keys(WASHES)]) {
         const text = mix(t[`--${state}`], t['--ink'], share(t, `--${state}-ink`));
         check(`--${state}-ink on ${s}`, text, t[s]);
@@ -212,6 +218,50 @@ describe('primitives.css defines the shared classes', () => {
       'primitives.css .field.mono',
       'prose.css .prose-content code',
     ]);
+  });
+
+  // Three weights, by role: text, a name or a control, the title of a page.
+  // A state changes the fill or the ink of a row; another weight would move its
+  // words. The styles of components, without comments, as "file selector".
+  const rules = [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')].map(rel).filter((f) => !/\/(fonts|tokens)\.css$/.test(f)).flatMap((file) => {
+    const whole = read(file);
+    const styles = (file.endsWith('.vue') ? whole.split(/<style[^>]*>/).slice(1).join('\n') : whole).replace(/\/\*[\s\S]*?\*\//g, '');
+    return [...styles.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, on, does]) => ({ at: `${file.split('/').at(-1)} ${on.trim().replace(/\s+/g, ' ')}`, on, does }));
+  });
+
+  it('a weight is one of the three, by its token', () => {
+    expect(rules.filter(({ does }) => /font-weight:\s*([5-9]\d\d|bold)|font:\s*([5-9]\d\d|bold)\b/.test(does)).map(({ at }) => at)).toEqual([]);
+  });
+
+  it('only the title of a page or a dialog is strong, and what is set as prose', () => {
+    const strong = where('--fw-strong').filter((at) => !at.startsWith('prose.css'));
+    expect(strong).toEqual([
+      'ChatStart.vue .start__title',
+      'DeviceSignInModal.vue .device-code',
+      'EmptyBoard.vue .empty-board__title',
+      'FirstRunPage.vue .first-run h1, .first-run h2',
+      'FleetEditor.vue .fleet-editor > h2, .fleet-editor > h3',
+      'FleetView.vue .fleet__name > h2',
+      'PageFrame.vue .page__title',
+      'PlanPage.vue .plan__none h1',
+      'PlanStart.vue h1',
+      'UnknownPage.vue h1',
+      'brand.css .wallfacer-brand',
+      'modal.css .dialog-title',
+      'syntax.css .hljs-section',
+    ]);
+  });
+
+  it('no state changes the weight of the words', () => {
+    const states = /:hover|:focus|\.on\b|\.is-(current|active|selected|open)|\[aria-(current|selected|pressed|expanded)/;
+    expect(rules.filter(({ on, does }) => states.test(on) && does.includes('font-weight')).map(({ at }) => at)).toEqual([]);
+  });
+
+  it('small text and code are set as the tokens say', () => {
+    const spaced = rules.filter(({ does }) => /letter-spacing:(?!\s*(0;|inherit|var\())/.test(does)).map(({ at }) => at);
+    expect(spaced, 'only the code to type in at a sign-in is set wide').toEqual(['DeviceSignInModal.vue .device-code']);
+    const sizes = rules.filter(({ does }) => /font-size:\s*(1[1-57]|12\.5)px/.test(does)).map(({ at }) => at);
+    expect(sizes, 'sizes that have a token').toEqual([]);
   });
 
   it('no control is a capsule: only switches and bars that measure something are round', () => {

@@ -183,7 +183,7 @@ function activity(of: string): string {
   cursor: pointer;
 }
 .workspace-pick[aria-selected='true'] {
-  background: var(--bg-sunk);
+  background: var(--bg-active);
 }
 .workspace-pick > svg {
   color: var(--ink-3);
@@ -204,7 +204,7 @@ function activity(of: string): string {
   white-space: nowrap;
 }
 .workspace-quiet {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .workspace-note {
@@ -225,7 +225,7 @@ function activity(of: string): string {
 .workspace-none {
   margin: 0;
   padding: 6px 8px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 .workspace-problem {
   color: var(--err-ink);

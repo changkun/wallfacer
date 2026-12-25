@@ -103,18 +103,18 @@ function onKeydown(e: KeyboardEvent) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 24px;
-  padding: 0 6px;
+  height: 22px;
+  padding: 0 5px;
   border: none;
   border-radius: var(--r-sm);
   background: none;
   color: var(--ink-3);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 .dependency-add:hover {
-  color: var(--accent-ink);
+  color: var(--ink);
 }
 .dependency-list {
   z-index: var(--z-layer);
@@ -148,7 +148,7 @@ function onKeydown(e: KeyboardEvent) {
   cursor: pointer;
 }
 .dependency-list__task.at {
-  background: var(--bg-sunk);
+  background: var(--bg-active);
 }
 .off {
   visibility: hidden;
@@ -162,7 +162,7 @@ function onKeydown(e: KeyboardEvent) {
 }
 .dependency-list__state,
 .dependency-list__none {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .dependency-list__none {

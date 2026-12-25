@@ -21,7 +21,7 @@ defineProps<{ title: string }>();
   flex: 1;
   margin: 0;
   font-size: var(--fs-base);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
 }
 .settings-card__rows :deep(.row-title) {
   white-space: normal;

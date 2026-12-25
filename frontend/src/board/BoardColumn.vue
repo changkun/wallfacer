@@ -45,7 +45,7 @@ defineProps<{
   align-items: center;
   gap: 7px;
   flex: none;
-  height: 28px;
+  height: var(--h-control);
   padding: 0 4px;
   margin-bottom: 4px;
   white-space: nowrap;
@@ -63,11 +63,11 @@ defineProps<{
 .board-column__name {
   margin: 0;
   font-size: var(--fs-base);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
   color: var(--ink);
 }
 .board-column__count {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
@@ -77,7 +77,7 @@ defineProps<{
   gap: 4px;
   min-width: 0;
   margin-left: auto;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 /* The tray: its radius less its padding is the radius of the cards. */
@@ -86,17 +86,17 @@ defineProps<{
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  padding: 8px;
+  padding: 6px;
   background: var(--bg-sunk);
-  border-radius: var(--r-xl);
+  border-radius: var(--r-lg);
 }
 .board-column__empty {
   margin: 0;
   padding: 8px 4px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 </style>

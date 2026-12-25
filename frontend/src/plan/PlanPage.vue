@@ -145,7 +145,7 @@ const folder = computed(() => specs.focusedSpecFolder || config.folders[0] || ''
 .plan__none h1 {
   margin: 0 0 4px;
   font-size: var(--fs-2xl);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   color: var(--ink);
 }
 .plan__none p {

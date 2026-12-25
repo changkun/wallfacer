@@ -106,7 +106,7 @@ function onKey(e: KeyboardEvent, row: FileRow) {
   padding-left: calc(6px + var(--level) * 14px);
 }
 .file-row--root {
-  font-weight: 600;
+  font-weight: var(--fw-medium);
   color: var(--ink);
 }
 .file-row:hover {
@@ -114,9 +114,8 @@ function onKey(e: KeyboardEvent, row: FileRow) {
   color: var(--ink);
 }
 .file-row.on {
-  background: var(--bg-card);
+  background: var(--bg-active);
   color: var(--ink);
-  box-shadow: var(--sh-card);
 }
 .file-row:focus-visible {
   outline: 2px solid var(--accent-ring);
@@ -140,7 +139,7 @@ function onKey(e: KeyboardEvent, row: FileRow) {
 }
 .file-note {
   padding: 4px 8px 4px calc(24px + var(--level) * 14px);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .file-note[role='alert'] {

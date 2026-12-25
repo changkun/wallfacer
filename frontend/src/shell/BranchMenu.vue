@@ -104,15 +104,15 @@ function onEnter(e: Event) {
   border-radius: var(--r-sm);
   background: none;
   color: var(--ink-2);
-  font: 500 12px / 1 var(--font-sans);
+  font: var(--fw-medium) var(--fs-sm) / 1 var(--font-sans);
   cursor: pointer;
 }
 .branch-button:hover {
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  background: var(--bg-hover);
   color: var(--ink);
 }
 .branch-button > svg {
-  color: var(--accent-ink);
+  color: var(--ink-3);
 }
 .branch-button > span,
 .branch-item > span {
@@ -158,7 +158,7 @@ function onEnter(e: Event) {
 }
 .branch-item:hover,
 .branch-item:focus-visible {
-  background: var(--bg-sunk);
+  background: var(--bg-hover);
 }
 .branch-item > svg {
   color: var(--ink-3);

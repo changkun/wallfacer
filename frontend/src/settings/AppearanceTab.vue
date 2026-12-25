@@ -77,7 +77,7 @@ const THEMES = [
   border: 1px solid var(--rule);
   border-radius: var(--r-lg);
   font-size: var(--fs-base);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   cursor: pointer;
 }
 .palette:hover {

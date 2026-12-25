@@ -92,7 +92,7 @@ const settle = useAction(() => comments.file(props.thread, resolved.value ? 'reo
   background: var(--tint-neutral);
   color: var(--ink-2);
   font-size: var(--fs-9);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
 }
 .thread__face.is-me {
   background: var(--accent-soft);
@@ -106,7 +106,7 @@ const settle = useAction(() => comments.file(props.thread, resolved.value ? 'reo
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--ink);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
 }
 .thread__note {
   font-size: var(--fs-10);

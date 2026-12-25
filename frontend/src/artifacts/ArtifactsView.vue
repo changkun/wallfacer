@@ -125,7 +125,7 @@ const choices = computed(() => files.value.map((a) => ({ value: a.path, label: a
 .artifacts__none h2 {
   margin: 0 0 8px;
   font-size: var(--fs-md);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
   color: var(--ink);
 }
 .artifacts__none p {

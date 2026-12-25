@@ -140,11 +140,11 @@ dd {
   color: var(--ink-3);
 }
 .facts__note {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .facts__changed {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--warn-ink);
 }
 @media (max-width: 720px) {

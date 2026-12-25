@@ -156,7 +156,7 @@ function typeahead(key: string, all: HTMLElement[], at: number): HTMLElement | u
 .app-menu__item:hover,
 .app-menu__item:focus {
   outline: none;
-  background: var(--bg-sunk);
+  background: var(--bg-active);
 }
 .app-menu__item--danger,
 .app-menu__item--danger > svg {
@@ -173,7 +173,7 @@ function typeahead(key: string, all: HTMLElement[], at: number): HTMLElement | u
 .app-menu__hint {
   display: block;
   max-width: 260px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .app-menu__line {

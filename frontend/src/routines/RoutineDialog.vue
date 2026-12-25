@@ -102,13 +102,13 @@ function useExample() {
   margin-bottom: 12px;
 }
 .routine-dialog__name > span {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
   color: var(--ink-2);
 }
 .routine-dialog__fixed {
   margin: 14px 0 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .routine-dialog__error {

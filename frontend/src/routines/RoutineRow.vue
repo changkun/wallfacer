@@ -71,7 +71,7 @@ const busy = computed(() => schedule.busy(props.routine) || task.busy(props.rout
   color: var(--ink);
   font: inherit;
   font-size: var(--fs-md);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -86,7 +86,7 @@ const busy = computed(() => schedule.busy(props.routine) || task.busy(props.rout
   flex-wrap: wrap;
   gap: 0 12px;
   margin: 2px 0 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .routine__controls {

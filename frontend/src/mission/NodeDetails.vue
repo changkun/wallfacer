@@ -105,7 +105,7 @@ const pull = useResource(async (signal) => (task.value?.branch_name ? (await loa
   align-items: center;
   gap: 6px;
   margin: 0 0 4px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .node__dot {
@@ -120,13 +120,13 @@ const pull = useResource(async (signal) => (task.value?.branch_name ? (await loa
 .node__name {
   margin: 0;
   font-size: var(--fs-md);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
 .node__quiet {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 p.node__quiet {
@@ -141,11 +141,11 @@ p.node__quiet {
 }
 .node__links {
   margin: 12px 0 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 .node__links dt {
   margin-top: 8px;
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   color: var(--ink-3);
 }
 .node__links dd {

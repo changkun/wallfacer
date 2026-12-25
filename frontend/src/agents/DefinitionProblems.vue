@@ -56,6 +56,6 @@ const KIND: Record<string, string> = { agent: 'Agent', flow: 'Fleet' };
 }
 .file-problems strong {
   margin-right: 6px;
-  font-weight: 550;
+  font-weight: var(--fw-medium);
 }
 </style>

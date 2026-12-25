@@ -137,7 +137,7 @@ const frame = ref<InstanceType<typeof AppDialog> | null>(null);
 }
 .prompts-when {
   margin: 10px 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.45;
   color: var(--ink-3);
   overflow-wrap: anywhere;

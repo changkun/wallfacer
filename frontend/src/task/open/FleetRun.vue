@@ -72,11 +72,11 @@ const shown = computed(() => (all.value ? messages.value : messages.value.slice(
   margin-left: auto;
 }
 .fleet-run__name {
-  font-weight: 600;
+  font-weight: var(--fw-medium);
 }
 .fleet-run__quiet {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .fleet-run__earlier {
@@ -89,7 +89,7 @@ const shown = computed(() => (all.value ? messages.value : messages.value.slice(
 }
 .fleet-run__who {
   margin-bottom: 2px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 .fleet-run__who > time {
   margin-left: 6px;

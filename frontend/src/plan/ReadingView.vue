@@ -252,7 +252,7 @@ const send = (text: string) => comments.create(props.path!, text, writing.value!
   height: 30px;
   white-space: nowrap;
   background: var(--bg);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 .reading__tabs > button:not(.icon-btn, .app-switch) {
   padding: 0;
@@ -264,11 +264,10 @@ const send = (text: string) => comments.create(props.path!, text, writing.value!
 }
 .reading__tabs > button[aria-pressed='true'] {
   color: var(--ink);
-  font-weight: 600;
 }
 .reading__tabs .app-switch {
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-2);
 }
 .reading__tabs .icon-btn {
@@ -283,7 +282,7 @@ const send = (text: string) => comments.create(props.path!, text, writing.value!
 }
 .reading__none {
   margin: 4px 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .reading__list {
@@ -301,7 +300,7 @@ const send = (text: string) => comments.create(props.path!, text, writing.value!
   max-height: 80px;
   margin: 0 0 8px;
   overflow: auto;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
   overflow-wrap: anywhere;
 }

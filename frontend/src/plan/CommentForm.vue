@@ -60,7 +60,7 @@ async function submit() {
 }
 .comment-form p {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--err-ink);
 }
 .comment-form div {

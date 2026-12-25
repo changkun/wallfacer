@@ -40,7 +40,7 @@ for (const id of Object.keys(SHORTCUTS) as ShortcutId[]) {
 .shortcuts h3 {
   margin: 0 0 4px;
   font-size: var(--fs-base);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
 }
 .shortcuts dl {
   margin: 0;

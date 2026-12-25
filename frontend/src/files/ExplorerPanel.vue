@@ -98,7 +98,7 @@ onScopeDispose(endDrag);
 .explorer-panel h2 {
   margin: 0;
   font-size: var(--fs-base);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
 }
 .explorer-panel__files {
   flex: 1;

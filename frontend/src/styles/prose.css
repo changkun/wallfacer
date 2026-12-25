@@ -19,30 +19,30 @@
 }
 .prose-content h1 {
   font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.005em;
+  font-weight: var(--fw-strong);
+  letter-spacing: var(--ls-title);
   margin: 0 0 10px;
 }
 .prose-content h2 {
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.003em;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-strong);
+  letter-spacing: var(--ls-title);
   margin: 22px 0 8px;
 }
 .prose-content h3 {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-strong);
   margin: 18px 0 6px;
 }
 .prose-content h4 {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-strong);
   margin: 14px 0 4px;
 }
 .prose-content h5,
 .prose-content h6 {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-strong);
   color: var(--ink-2);
   margin: 12px 0 4px;
 }
@@ -58,7 +58,7 @@
 }
 
 .prose-content strong {
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   color: var(--ink);
 }
 .prose-content em {
@@ -99,7 +99,7 @@
   border: 1px solid var(--rule);
   border-radius: var(--r-sm);
   padding: 12px 14px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.6;
   overflow: auto;
   margin: 0 0 14px;
@@ -129,7 +129,7 @@
   border-collapse: collapse;
   width: 100%;
   margin: 0 0 14px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 .prose-content th,
 .prose-content td {
@@ -139,7 +139,7 @@
 }
 .prose-content th {
   background: var(--bg-sunk);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   color: var(--ink);
 }
 

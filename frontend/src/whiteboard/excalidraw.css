@@ -82,6 +82,6 @@
 
 /* In the top bar. */
 .whiteboard-status {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }

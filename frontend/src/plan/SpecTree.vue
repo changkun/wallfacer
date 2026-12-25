@@ -125,7 +125,7 @@ const describe = (spec: Spec) => {
   gap: 6px;
   min-height: 28px;
   padding: 0 8px 0 calc(4px + var(--level) * 14px);
-  border: 1px solid transparent;
+  border: none;
   border-radius: var(--r-sm);
   color: var(--ink-2);
   font-size: var(--fs-base);
@@ -136,10 +136,8 @@ const describe = (spec: Spec) => {
   background: var(--bg-hover);
 }
 .tree__row.is-current {
-  background: var(--bg-card);
-  border-color: var(--rule);
+  background: var(--bg-active);
   color: var(--ink);
-  font-weight: 500;
 }
 .tree__row.is-archived {
   color: var(--ink-3);
@@ -147,7 +145,7 @@ const describe = (spec: Spec) => {
 .tree__row--track {
   margin-top: 4px;
   color: var(--ink);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
 }
 .tree__fold {
   flex: none;
@@ -169,9 +167,6 @@ const describe = (spec: Spec) => {
   margin: 0;
   accent-color: var(--accent);
 }
-:root[data-theme='dark'] .tree__check {
-  color-scheme: dark;
-}
 /* A dot has the color of the status, and an archived spec has the archive box. */
 .tree__mark {
   flex: none;
@@ -184,7 +179,7 @@ const describe = (spec: Spec) => {
   margin: 6px 0 2px 27px;
   padding-top: 6px;
   border-top: 1px solid var(--rule);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .tree__dot {

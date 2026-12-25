@@ -55,12 +55,20 @@ body {
   background: var(--bg);
   color: var(--ink);
   font: var(--fs-base) / 1.5 var(--font-sans);
+  letter-spacing: var(--ls-text);
   -webkit-font-smoothing: antialiased;
+}
+/* The browser's own bold is heavier than anything the console has. */
+b,
+strong,
+th {
+  font-weight: var(--fw-medium);
 }
 code,
 pre,
 samp {
   font-family: var(--font-mono);
+  letter-spacing: 0;
 }
 kbd {
   font-family: inherit;
@@ -80,6 +88,7 @@ button,
 select,
 textarea {
   font-family: inherit;
+  letter-spacing: inherit;
 }
 @media (prefers-reduced-motion: reduce) {
   *,

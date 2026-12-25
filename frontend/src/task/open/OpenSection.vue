@@ -31,11 +31,11 @@ defineProps<{ title: string; note?: string }>();
 h3 {
   margin: 0;
   font-size: var(--fs-md);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
   color: var(--ink);
 }
 .open-section__note {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .open-section__tools {

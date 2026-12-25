@@ -32,11 +32,11 @@ const emit = defineEmits<{ select: [id: string] }>();
 .nodes__head > h2 {
   margin: 0;
   font-size: var(--fs-base);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
 }
 .nodes__quiet {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 400;
   color: var(--ink-3);
 }
@@ -65,7 +65,7 @@ const emit = defineEmits<{ select: [id: string] }>();
   background: var(--bg-hover);
 }
 .nodes__row[aria-pressed='true'] {
-  background: var(--accent-soft);
+  background: var(--bg-active);
 }
 .nodes__row[aria-pressed='true'] > .nodes__quiet {
   color: var(--ink-2);

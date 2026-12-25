@@ -99,6 +99,7 @@ const answer = computed(() => {
 .overview__problem > pre {
   margin: 0;
   font: 12px / 1.55 var(--font-mono);
+  letter-spacing: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -122,7 +123,7 @@ const answer = computed(() => {
 }
 .overview__quiet {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 </style>

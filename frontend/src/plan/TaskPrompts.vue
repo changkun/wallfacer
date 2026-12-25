@@ -81,7 +81,7 @@ const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatu
   width: 100%;
   min-height: 28px;
   padding: 0 8px;
-  border: 1px solid transparent;
+  border: none;
   border-radius: var(--r-sm);
   background: none;
   color: var(--ink-2);
@@ -92,7 +92,7 @@ const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatu
 }
 .prompts__head {
   color: var(--ink);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
 }
 .prompts__head svg {
   color: var(--ink-3);
@@ -106,10 +106,8 @@ const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatu
   background: var(--bg-hover);
 }
 .prompts__item.is-current {
-  background: var(--bg-card);
-  border-color: var(--rule);
+  background: var(--bg-active);
   color: var(--ink);
-  font-weight: 500;
 }
 .prompts__count {
   margin-left: auto;
@@ -120,7 +118,7 @@ const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatu
 .prompts__waiting {
   width: 100%;
   padding: 4px 8px 6px 26px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-2);
 }
 .prompts__item {
@@ -145,7 +143,7 @@ const status = (entry: TaskPromptEntry) => TASK_STATUS[entry.status as TaskStatu
 .prompts__none {
   margin: 0;
   padding: 4px 8px 4px 26px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 </style>

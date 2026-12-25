@@ -95,7 +95,7 @@ watch([open, () => config.workspaceId, () => board.filter.trim(), () => tasks.ar
 .archived__say {
   margin: 0;
   padding: 0 4px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 </style>

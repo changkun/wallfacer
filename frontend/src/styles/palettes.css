@@ -27,7 +27,7 @@
 
   --ink: #1b1916;
   --ink-2: #4c4842;
-  --ink-3: #66625b;
+  --ink-3: #5d5953;
   --ink-4: #97928a;
 
   --rule: #d9d3c5;
@@ -39,7 +39,6 @@
   --accent-tint: rgba(196, 90, 51, 0.08);
   --accent-line: rgba(196, 90, 51, 0.28);
   --accent-ring: rgba(196, 90, 51, 0.3);
-  --accent-gradient: linear-gradient(135deg, #d97757 0%, #c4623f 60%, #a84e2e 100%);
 
   --ok: #3f7a4a;
   --warn: #96600f;
@@ -60,7 +59,7 @@
 
   --ink: #ece6d6;
   --ink-2: #b9b2a0;
-  --ink-3: #8b8575;
+  --ink-3: #9a9484;
   --ink-4: #5a5449;
 
   --rule: #2a2720;
@@ -72,7 +71,6 @@
   --accent-tint: rgba(224, 122, 81, 0.12);
   --accent-line: rgba(224, 122, 81, 0.4);
   --accent-ring: rgba(224, 122, 81, 0.42);
-  --accent-gradient: linear-gradient(135deg, #e07a51 0%, #ec8a5f 55%, #f5a07a 100%);
 
   --ok: #6fb37f;
   --warn: #d4a050;
@@ -95,7 +93,7 @@
 
   --ink: #18181b;
   --ink-2: #47474f;
-  --ink-3: #62626c;
+  --ink-3: #61616b;
   --ink-4: #93939e;
 
   --rule: rgba(24, 24, 27, 0.08);
@@ -107,7 +105,6 @@
   --accent-tint: rgba(91, 91, 214, 0.08);
   --accent-line: rgba(91, 91, 214, 0.28);
   --accent-ring: rgba(91, 91, 214, 0.3);
-  --accent-gradient: linear-gradient(135deg, #5b5bd6 0%, #6c63e8 55%, #7c6cf0 100%);
 
   --ok: #1f8a55;
   --warn: #a16a08;
@@ -128,7 +125,7 @@
 
   --ink: #e4e4ea;
   --ink-2: #b3b3bf;
-  --ink-3: #8b8b96;
+  --ink-3: #9797a1;
   --ink-4: #55555f;
 
   --rule: rgba(255, 255, 255, 0.09);
@@ -140,7 +137,6 @@
   --accent-tint: rgba(124, 108, 240, 0.14);
   --accent-line: rgba(124, 108, 240, 0.4);
   --accent-ring: rgba(124, 108, 240, 0.42);
-  --accent-gradient: linear-gradient(135deg, #7c6cf0 0%, #8f7ff5 55%, #a49af8 100%);
 
   --ok: #52c58a;
   --warn: #d9a23d;
@@ -163,6 +159,8 @@
   --rule: rgba(30, 26, 18, 0.09);
   --rule-2: rgba(30, 26, 18, 0.15);
 
+  --ink-3: #64625e;
+
   --accent: #d97706;
   --accent-fg: #101012;
   --accent-2: #b45309;
@@ -170,7 +168,6 @@
   --accent-tint: rgba(217, 119, 6, 0.09);
   --accent-line: rgba(217, 119, 6, 0.3);
   --accent-ring: rgba(217, 119, 6, 0.32);
-  --accent-gradient: linear-gradient(135deg, #d97706 0%, #dd8a1f 55%, #f59e0b 100%);
 }
 
 [data-palette="amber"][data-theme="dark"] {
@@ -188,7 +185,6 @@
   --accent-tint: rgba(245, 158, 11, 0.13);
   --accent-line: rgba(245, 158, 11, 0.4);
   --accent-ring: rgba(245, 158, 11, 0.42);
-  --accent-gradient: linear-gradient(135deg, #f59e0b 0%, #f8b13a 55%, #fbbf24 100%);
 }
 
 /* ---------------- rose — raspberry rose on warm stone ------------------ */
@@ -202,13 +198,14 @@
   --rule: rgba(40, 20, 26, 0.09);
   --rule-2: rgba(40, 20, 26, 0.15);
 
+  --ink-3: #64625e;
+
   --accent: #c22a56;
   --accent-2: #a81f47;
   --accent-soft: rgba(194, 42, 86, 0.1);
   --accent-tint: rgba(194, 42, 86, 0.08);
   --accent-line: rgba(194, 42, 86, 0.28);
   --accent-ring: rgba(194, 42, 86, 0.3);
-  --accent-gradient: linear-gradient(135deg, #c22a56 0%, #d43a6b 55%, #e5487f 100%);
 }
 
 [data-palette="rose"][data-theme="dark"] {
@@ -226,7 +223,6 @@
   --accent-tint: rgba(229, 72, 127, 0.13);
   --accent-line: rgba(229, 72, 127, 0.4);
   --accent-ring: rgba(229, 72, 127, 0.42);
-  --accent-gradient: linear-gradient(135deg, #e5487f 0%, #ec5f93 55%, #f472a6 100%);
 }
 
 /* ---------------- copper — burnished copper on warm paper -------------- */
@@ -240,13 +236,14 @@
   --rule: rgba(40, 28, 14, 0.09);
   --rule-2: rgba(40, 28, 14, 0.15);
 
+  --ink-3: #615f5b;
+
   --accent: #9a5b2e;
   --accent-2: #7e4a24;
   --accent-soft: rgba(154, 91, 46, 0.12);
   --accent-tint: rgba(154, 91, 46, 0.09);
   --accent-line: rgba(154, 91, 46, 0.3);
   --accent-ring: rgba(154, 91, 46, 0.32);
-  --accent-gradient: linear-gradient(135deg, #9a5b2e 0%, #b1723c 55%, #c88a4e 100%);
 }
 
 [data-palette="copper"][data-theme="dark"] {
@@ -264,5 +261,4 @@
   --accent-tint: rgba(200, 138, 78, 0.13);
   --accent-line: rgba(200, 138, 78, 0.4);
   --accent-ring: rgba(200, 138, 78, 0.42);
-  --accent-gradient: linear-gradient(135deg, #c88a4e 0%, #d49a5c 55%, #dfa96b 100%);
 }

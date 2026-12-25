@@ -163,18 +163,18 @@ function onKeydown(e: KeyboardEvent) {
   min-width: 0;
 }
 .task-form__label {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
   color: var(--ink-2);
 }
 .task-form__quiet {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .task-form__error {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--err-ink);
 }
 .task-form__check {
@@ -182,7 +182,7 @@ function onKeydown(e: KeyboardEvent) {
   align-items: center;
   gap: 6px;
   margin-left: auto;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-2);
   cursor: pointer;
 }

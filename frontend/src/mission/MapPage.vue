@@ -204,7 +204,7 @@ watch(() => config.foldersKey, (_now, before) => {
   padding: 1px 6px;
   border-radius: var(--r-xs);
   background: color-mix(in srgb, var(--bg-card) 85%, transparent);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .mission__note--none {

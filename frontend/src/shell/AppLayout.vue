@@ -120,7 +120,6 @@ useShortcuts({
   background: var(--bg);
   border: 1px solid var(--rule);
   border-radius: var(--r-xl);
-  box-shadow: var(--sh-main);
   /* The card clips its corners; the page scrolls inside its own column. */
   overflow: hidden;
 }
@@ -151,7 +150,7 @@ useShortcuts({
   justify-content: center;
   gap: 12px;
   background: color-mix(in srgb, var(--bg) 80%, transparent);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
 }
 @media (max-width: 860px) {
   .app-main {
@@ -159,7 +158,6 @@ useShortcuts({
     margin: 0;
     border: 0;
     border-radius: 0;
-    box-shadow: none;
   }
   .rail-scrim {
     display: block;

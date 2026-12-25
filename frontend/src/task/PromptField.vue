@@ -101,7 +101,7 @@ defineExpose({ focus: () => field.value?.focus(), element: () => field.value });
   overflow: hidden;
   padding: 5px 8px;
   border-radius: var(--r-sm);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;

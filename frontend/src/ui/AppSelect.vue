@@ -115,12 +115,15 @@ watch([open, at], async () => {
       >
         <li
           v-for="(option, i) in options" :id="`${id}-${i}`" :key="String(option.value)" class="app-select__opt"
-          :class="{ 'is-active': i === at, 'is-selected': i === selected, 'is-disabled': option.disabled }"
+          :class="{ 'is-active': i === at, 'is-disabled': option.disabled }"
           role="option" :aria-selected="i === selected" :aria-disabled="option.disabled || undefined"
           @pointermove="at = i" @click="choose(option)"
         >
-          {{ option.label }}
-          <span v-if="option.hint" class="app-select__hint">{{ option.hint }}</span>
+          <span class="app-select__text">
+            {{ option.label }}
+            <span v-if="option.hint" class="app-select__hint">{{ option.hint }}</span>
+          </span>
+          <AppIcon v-if="i === selected" class="app-select__check" name="check" :size="14" />
         </li>
       </ul>
     </Teleport>
@@ -139,12 +142,12 @@ watch([open, at], async () => {
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 32px;
-  background: var(--bg-sunk);
-  border: 1px solid var(--rule);
+  min-height: var(--h-control);
+  background: var(--bg-card);
+  border: 1px solid var(--rule-2);
   color: var(--ink);
   border-radius: var(--r-sm);
-  padding: 4px 10px;
+  padding: 3px 9px;
   font: inherit;
   font-size: var(--fs-base);
   cursor: pointer;
@@ -153,12 +156,12 @@ watch([open, at], async () => {
 }
 .app-select--small > .app-select__trigger {
   gap: 4px;
-  min-height: 26px;
-  padding: 2px 8px;
-  font-size: 12px;
+  min-height: var(--h-control-sm);
+  padding: 1px 6px 1px 8px;
+  font-size: var(--fs-sm);
 }
 .app-select__trigger:hover {
-  border-color: var(--rule-2);
+  border-color: color-mix(in srgb, var(--ink) 22%, transparent);
 }
 .app-select__trigger:disabled {
   opacity: 0.6;
@@ -193,7 +196,10 @@ watch([open, at], async () => {
   outline: none;
 }
 .app-select__opt {
-  padding: 6px 10px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 5px 8px;
   border-radius: var(--r-sm);
   cursor: pointer;
   font-size: var(--fs-base);
@@ -201,14 +207,19 @@ watch([open, at], async () => {
 }
 .app-select__hint {
   display: block;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .app-select__opt.is-active {
-  background: var(--bg-sunk);
+  background: var(--bg-active);
 }
-.app-select__opt.is-selected {
-  font-weight: 600;
+.app-select__text {
+  flex: 1;
+  min-width: 0;
+}
+.app-select__check {
+  margin-top: 3px;
+  color: var(--ink-3);
 }
 .app-select__opt.is-disabled {
   color: var(--ink-3);

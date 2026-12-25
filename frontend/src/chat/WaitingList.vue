@@ -90,7 +90,7 @@ function cancel(id: string, from: string) {
   gap: 8px;
   min-height: 26px;
   padding: 6px 12px 2px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .waiting__head > .btn {
@@ -118,7 +118,7 @@ function cancel(id: string, from: string) {
 .waiting__about,
 .waiting__refused {
   display: block;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .waiting__refused {

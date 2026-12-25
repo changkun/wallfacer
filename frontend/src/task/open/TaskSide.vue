@@ -155,8 +155,8 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
 }
 h3 {
   margin: 0 0 6px;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
   color: var(--ink-3);
 }
 ul {
@@ -177,7 +177,7 @@ li > :first-child {
 }
 .side__state {
   flex: none;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .side__state[data-tone="ok"] { color: var(--ok-ink); }
@@ -194,7 +194,7 @@ dd {
   min-width: 0;
   margin: 0;
   padding: 4px 0;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   line-height: 1.45;
 }
 dt {
@@ -203,7 +203,6 @@ dt {
 }
 dd {
   overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
 }
 .side__line {
   display: block;

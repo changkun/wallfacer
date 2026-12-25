@@ -45,12 +45,9 @@ async function onKey(e: KeyboardEvent) {
 
 <style scoped>
 .page-tabs {
-  margin-bottom: 16px;
+  margin: 0 0 16px -10px;
   overflow-x: auto;
   scrollbar-width: none;
-}
-.page-tabs > .tab {
-  margin-bottom: 0;
 }
 /* Closer together, so that the five tabs of Settings fit a phone. */
 @media (max-width: 480px) {

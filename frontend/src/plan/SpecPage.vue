@@ -110,7 +110,7 @@ useShortcuts({
   margin-bottom: 22px;
 }
 .spec-page__path {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
   overflow-wrap: anywhere;
 }

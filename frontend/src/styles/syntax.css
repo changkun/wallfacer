@@ -49,7 +49,7 @@
 }
 .hljs-section {
   color: var(--run-ink);
-  font-weight: 700;
+  font-weight: var(--fw-strong);
 }
 .hljs-bullet {
   color: var(--warn-ink);

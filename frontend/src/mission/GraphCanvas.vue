@@ -332,15 +332,14 @@ const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 
   stroke-width: 3px;
   stroke-linejoin: round;
   paint-order: stroke;
-  font-size: 11px;
-  font-weight: 500;
+  font-size: var(--fs-10);
+  font-weight: var(--fw-medium);
   text-anchor: middle;
   pointer-events: none;
 }
 .graph__node--on .graph__name,
 .graph__node:hover .graph__name {
   fill: var(--ink);
-  font-weight: 600;
 }
 .graph__pulse {
   fill: none;

@@ -129,7 +129,7 @@ function openFile(file: Inside) {
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--fs-base);
   color: var(--ink-3);
   list-style: none;
 }
@@ -195,7 +195,7 @@ function openFile(file: Inside) {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }

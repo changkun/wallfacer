@@ -103,13 +103,13 @@ defineExpose({ mayLeave });
 .fleet-editor > h3 {
   margin: 0;
   font-size: var(--fs-xl);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   overflow-wrap: anywhere;
 }
 .fleet-editor > h3 {
   margin: 4px 0 -4px;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
   color: var(--ink-2);
 }
 .fleet-editor__names {
@@ -126,14 +126,14 @@ defineExpose({ mayLeave });
 }
 .fleet-editor label > span,
 .fleet-editor__way > span {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
   color: var(--ink-2);
 }
 .fleet-editor small,
 .fleet-editor__note {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--ink-3);
 }
@@ -154,7 +154,7 @@ defineExpose({ mayLeave });
 .fleet-editor > footer > p {
   flex: 1 1 200px;
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .fleet-editor > footer > .fleet-editor__error {

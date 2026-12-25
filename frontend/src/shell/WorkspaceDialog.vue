@@ -124,7 +124,7 @@ async function remove() {
 .workspace-heading {
   margin: 16px 0 8px;
   font-size: var(--fs-base);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
 }
 .workspace-error {
   margin: 0 0 10px;

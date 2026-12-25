@@ -1,8 +1,8 @@
 /* --- Rail ---
-   The console rail sits on the deep ground with no border; the main card
-   beside it carries the depth. Rows are the nav-row primitive (34px, radius
-   12): the current destination is the one sheet of paper in the rail, the
-   same material the content is. See specs/shared/console-redesign/shell.md. */
+   The console rail lies on the deep ground with no border; the main card beside
+   it has the hairline. Its rows are 28px high, a plain icon and a name in medium
+   weight and the second grey; the page that is open has a fill and the full ink.
+   See specs/shared/console-redesign/shell.md. */
 .app-rail {
   position: relative;
   display: flex;
@@ -10,7 +10,7 @@
   gap: 10px;
   width: var(--rail-w);
   height: 100%;
-  padding: 14px 10px 12px;
+  padding: 10px 8px 8px;
   box-sizing: border-box;
   background: var(--bg-deep);
   color: var(--ink);
@@ -28,8 +28,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 34px;
-  padding: 0 4px;
+  min-height: 32px;
+  padding: 0 2px 0 6px;
 }
 .rail-brand {
   display: flex;
@@ -41,15 +41,14 @@
   text-decoration: none;
 }
 .rail-mark {
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
   flex: none;
   display: grid;
   place-items: center;
 }
 .rail-name {
-  font-size: 18px;
-  line-height: 1;
+  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -78,8 +77,8 @@
   overscroll-behavior-y: contain;
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 4px 0;
+  gap: 16px;
+  padding: 2px 0;
 }
 .rail-group {
   display: flex;
@@ -87,23 +86,23 @@
   gap: 1px;
 }
 .rail-eyebrow {
-  padding: 0 10px 6px;
+  padding: 0 8px 5px;
 }
 .nav-btn {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  min-height: 34px;
-  padding: 0 10px;
+  min-height: 28px;
+  padding: 0 8px;
   border: none;
   border-radius: var(--r-sm);
   background: transparent;
   color: var(--ink-2);
   font: inherit;
   font-size: var(--fs-base);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -113,29 +112,21 @@
     color var(--dur-hover);
 }
 .nav-btn:hover {
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  background: var(--bg-hover);
   color: var(--ink);
 }
 .nav-btn.active {
-  background: var(--bg-card);
+  background: var(--bg-active);
   color: var(--ink);
-  font-weight: 600;
-  box-shadow: var(--sh-card), 0 6px 14px -10px rgba(20, 19, 17, 0.24);
 }
 .nav-ico {
-  display: flex;
-  width: 22px;
-  height: 22px;
   flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--r-xs);
-  background: color-mix(in srgb, currentColor 10%, transparent);
-  transition: background var(--dur-hover);
+  color: var(--ink-3);
+  transition: color var(--dur-hover);
 }
+.nav-btn:hover .nav-ico,
 .nav-btn.active .nav-ico {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  color: var(--ink);
 }
 .nav-label {
   flex: 1;
@@ -153,8 +144,8 @@
 }
 .nav-dot {
   margin-left: auto;
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--accent);
   flex: none;
@@ -187,21 +178,21 @@
   align-items: baseline;
   gap: 8px;
   min-width: 0;
-  padding: 4px 10px;
+  padding: 4px 8px;
   border-radius: var(--r-sm);
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 1.35;
   text-decoration: none;
 }
 a.rail-presence-item:hover {
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  background: var(--bg-hover);
   color: var(--ink);
 }
 .rail-presence-item .pill-dot {
   flex: none;
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   background: var(--run);
 }
 .rail-presence-item--self .pill-dot {
@@ -232,8 +223,6 @@ a.rail-presence-item:hover {
 /* foot */
 .rail-foot {
   flex: none;
-  padding-top: 8px;
-  border-top: 1px solid var(--rule);
 }
 
 /* --- Drawer below the phone breakpoint: the rail is never folded there, and it
@@ -255,5 +244,9 @@ a.rail-presence-item:hover {
   .app-rail .rail-fold-btn,
   .nav-key {
     display: none;
+  }
+  /* A finger needs more room than a pointer. */
+  .nav-btn {
+    min-height: 40px;
   }
 }

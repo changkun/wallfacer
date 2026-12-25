@@ -154,7 +154,7 @@ function underName(agent: string): string {
   background: var(--bg-card);
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   cursor: pointer;
   user-select: none;
 }
@@ -181,7 +181,7 @@ function underName(agent: string): string {
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  font-weight: 550;
+  font-weight: var(--fw-medium);
   line-height: 1.2;
   text-align: center;
   hyphens: auto;
@@ -193,7 +193,7 @@ function underName(agent: string): string {
 .fleet-node__note {
   max-width: 100%;
   overflow: hidden;
-  font-size: 11px;
+  font-size: var(--fs-10);
   color: var(--ink-3);
   text-overflow: ellipsis;
   white-space: nowrap;

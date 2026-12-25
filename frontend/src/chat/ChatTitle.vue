@@ -105,7 +105,7 @@ async function renamed() {
   margin: 0;
   overflow: hidden;
   font-size: var(--fs-lg);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -122,7 +122,7 @@ async function renamed() {
   flex: none;
   gap: 12px;
   margin-left: auto;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

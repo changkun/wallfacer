@@ -82,11 +82,11 @@ function onKey(e: KeyboardEvent) {
 .chart-title {
   margin: 0;
   font-size: var(--fs-base);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
 }
 .chart-note,
 .chart-none {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .chart-none {
@@ -99,7 +99,7 @@ function onKey(e: KeyboardEvent) {
   grid-template: 140px auto / auto 1fr;
   gap: 6px 10px;
   padding: 18px 24px 12px 14px;
-  font-size: 11px;
+  font-size: var(--fs-10);
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
 }
@@ -157,7 +157,7 @@ function onKey(e: KeyboardEvent) {
 }
 .chart-tip strong {
   margin-left: 6px;
-  font-weight: 600;
+  font-weight: var(--fw-medium);
   color: var(--ink);
 }
 .chart-days {

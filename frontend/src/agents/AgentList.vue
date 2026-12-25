@@ -55,7 +55,7 @@ function onDrag(e: DragEvent, slug: string) {
 .agents h2 {
   margin: 0;
   font-size: var(--fs-base);
-  font-weight: 600;
+  font-weight: var(--fw-medium);
 }
 .agents__search {
   margin: 0 10px 6px;
@@ -94,7 +94,7 @@ function onDrag(e: DragEvent, slug: string) {
 }
 .agents__kind,
 .agents__about {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 .agents__about {
@@ -105,7 +105,7 @@ function onDrag(e: DragEvent, slug: string) {
 .agents__none {
   margin: 0;
   padding: 4px 14px 14px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-3);
 }
 </style>

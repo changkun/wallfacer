@@ -129,7 +129,7 @@
   overflow: hidden;
   background: var(--terminal-bg);
   color: var(--terminal-fg);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 /* --- The terminal: one tab per shell, the place of the panel at the right --- */
@@ -158,15 +158,17 @@
   display: flex;
   align-items: center;
   flex: none;
-  height: 100%;
-  border-bottom: 2px solid transparent;
+  height: 26px;
+  padding-right: 3px;
+  border-radius: var(--r-sm);
   color: var(--ink-3);
 }
 .terminal-tab:hover {
+  background: var(--bg-hover);
   color: var(--ink);
 }
 .terminal-tab--active {
-  border-bottom-color: var(--accent);
+  background: var(--bg-active);
   color: var(--ink);
 }
 .terminal-tab button {
@@ -174,7 +176,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   cursor: pointer;
 }
 .terminal-tab__name {
@@ -207,6 +209,7 @@
   padding: 8px 12px 0;
 }
 .terminal-panel .xterm {
+  letter-spacing: 0;
   height: 100%;
   padding: 0;
 }

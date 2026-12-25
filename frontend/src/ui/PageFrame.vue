@@ -43,8 +43,8 @@ withDefaults(defineProps<{ title: string; description?: string; width?: 'reading
 .page__title {
   margin: 0;
   font-size: var(--fs-2xl);
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: var(--fw-strong);
+  letter-spacing: var(--ls-title);
   line-height: 1.25;
 }
 .page__about {
