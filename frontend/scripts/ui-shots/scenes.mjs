@@ -48,6 +48,44 @@ const answers = (address, what) => (page) => page.route(address, async (route) =
   await route.fulfill({ response: answer, json: { ...await answer.json(), ...what } });
 });
 
+/** Has the server say that a task has changed, once the page has them all. change gets the task and its folder. */
+const changed = (changes) => (page) => page.routeWebSocket('**/api/live*', (socket) => {
+  const server = socket.connectToServer();
+  let stream;
+  socket.onMessage((message) => {
+    const { open, path } = JSON.parse(message);
+    if (path?.endsWith('/tasks/stream')) stream = { number: open, path: path.replace(/stream$/, '') };
+    server.send(message);
+  });
+  server.onMessage(async (message) => {
+    socket.send(message);
+    // The first piece is the list. The number of its stream is in front of each.
+    if (typeof message === 'string' || message.readUInt32BE(0) !== stream?.number) return;
+    const { number, path } = stream;
+    stream = undefined;
+    for (const [id, change] of Object.entries(changes)) {
+      const it = await page.evaluate(async (address) => (await fetch(address, { headers: { Authorization: `Bearer ${window.__WALLFACER__.serverApiKey}` } })).json(), path + id);
+      const text = JSON.stringify({ ...it, ...change(Object.keys(it.worktree_paths)[0]) });
+      const head = Buffer.alloc(4);
+      head.writeUInt32BE(number);
+      socket.send(Buffer.concat([head, Buffer.from(`event: task-updated\ndata: ${text}\n\n`)]));
+    }
+  });
+});
+
+const now = () => new Date().toISOString();
+const inLine = (at) => (folder) => ({ status: 'committing', targets: { [folder]: 'main' }, landing: { accepted_at: now(), in: { [folder]: at } } });
+// Two tasks wait for a branch that has gone on here and on the remote.
+const standsStill = async (page) => {
+  let folder = '';
+  await changed({ [TASK.csv]: (f) => { folder = f; return inLine({ place: 1, held: true })(f); }, [TASK.running]: inLine({ place: 2 }) })(page);
+  await page.route('**/git/line-questions', (route) => route.fulfill({ json: { questions: [{ folder, branch: 'main', here: 2, remote: 5 }] } }));
+};
+const didNotLand = changed({
+  [TASK.csv]: () => ({ landing: { accepted_at: now(), stop: { problem: 'in_the_way', text: 'main of tally cannot move, because of your uncommitted changes in `internal/cli/cli.go`. Clear that, then accept the work again.' } } }),
+});
+const lands = (page) => page.getByText('Nothing lands on').first().waitFor({ state: 'attached' });
+
 const task = (id, tab) => `/board?task=${id}${tab ? `&tab=${tab}` : ''}`;
 /** Writes to the agent about a line that it has changed. */
 async function comment(page) {
@@ -116,6 +154,7 @@ const pageOfParts = async (page) => {
 export const SCENES = {
   board: { at: '/board' },
   'board-files': { at: '/board', open: press('Files') },
+  'board-line': { at: '/board', before: standsStill, open: steps(lands, press('main')), wide: true },
   'file-open': { at: '/board', open: openFile },
   'file-changed': { at: '/board', open: steps(openFile, changeBoth) },
   'task-prompts': { at: '/board', open: steps(press('Files'), press(/^Task prompts/)) },
@@ -131,6 +170,8 @@ export const SCENES = {
   'task-history': { at: task(TASK.signIn, 'events') },
   'task-timeline': { at: task(TASK.signIn, 'timeline') },
   'task-waiting': { at: task(TASK.csv) },
+  'task-in-line': { at: task(TASK.csv), before: standsStill, open: lands },
+  'task-not-landed': { at: task(TASK.csv), before: didNotLand, open: (page) => page.getByText('Your changes are in the way').first().waitFor() },
   'task-running': { at: task(TASK.signOut, 'activity') },
   'task-message': { at: task(TASK.signOut, 'overview'), open: (page) => page.getByRole('textbox', { name: 'Message to the agent' }).scrollIntoViewIfNeeded() },
   'task-review': { at: task(TASK.csv, 'verification'), open: (page) => page.locator('.debate').last().scrollIntoViewIfNeeded() },

@@ -410,7 +410,7 @@ Git workflow on tasks. It is local git: every surface (tasks, planning rounds, s
 | ↳ [github.md](intent/github.md) | Validated | The connection to a person's GitHub account, kept on their computer, and what it adds to shipping: pull requests, the merge queue, checks with their logs, reviews and deployments. Failed checks and reviews go back to the agent. The connection is built; the rest is not. |
 | [intent-commits.md](.archive/intent/intent-commits.md) | Complete | Tasks, chats about specs, and saved files each make a git commit that says where it came from and can be reverted. |
 
-Shipping needs the landing queue and is the frame for GitHub. Task revert is unbuilt and uses the landing queue for its commits once that exists.
+Shipping needs the landing queue and is the frame for GitHub. Task revert is unbuilt and uses the line of the landing queue for its commits.
 
 ---
 
