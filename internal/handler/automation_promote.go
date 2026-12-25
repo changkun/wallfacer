@@ -170,33 +170,18 @@ func (h *Handler) startReadyTasks(ctx context.Context, s *store.Store, tasks []u
 			logger.Handler.Warn("no task is started, because agents cannot be started")
 			return started
 		}
-		if err := h.startFromBacklog(ctx, s, t); err != nil {
+		if err := h.startFromBacklog(ctx, s, t, store.TriggerAutoPromote); err != nil {
 			h.promoteFailed(id, err)
 			continue
 		}
+		h.incAutoimplementAction("auto_promoter", "promoted")
+		h.breakers["auto-promote"].recordSuccess()
 		started++
 		if trial {
 			return started
 		}
 	}
 	return started
-}
-
-func (h *Handler) startFromBacklog(ctx context.Context, s *store.Store, t *store.Task) error {
-	if err := s.UpdateTaskStatus(ctx, t.ID, store.TaskStatusInProgress); err != nil {
-		return err
-	}
-	h.insertEventOrLog(ctx, s, t.ID, store.EventTypeStateChange,
-		store.NewStateChangeData(store.TaskStatusBacklog, store.TaskStatusInProgress, store.TriggerAutoPromote, nil))
-	h.cascadeArchiveThreadsForTask(t.ID.String())
-	session := value(t.SessionID)
-	if t.FreshStart {
-		session = ""
-	}
-	h.runner.RunBackground(t.ID, t.Prompt, session, false)
-	h.incAutoimplementAction("auto_promoter", "promoted")
-	h.breakers["auto-promote"].recordSuccess()
-	return nil
 }
 
 func (h *Handler) promoteFailed(task uuid.UUID, err error) {

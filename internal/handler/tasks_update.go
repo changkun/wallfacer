@@ -241,13 +241,12 @@ func (h *Handler) retryTask(ctx context.Context, s *store.Store, task *store.Tas
 	if err := s.ResetTaskForRetry(ctx, task.ID, prompt, fresh); err != nil {
 		return taskRefusal(err)
 	}
-	h.recordMove(ctx, s, task, store.TaskStatusBacklog)
+	h.recordMove(ctx, s, task, store.TaskStatusBacklog, store.TriggerUser)
 	return nil
 }
 
 // startTask starts the agent of a task in the backlog if one more may run. Tests
-// have a limit of their own. The agent goes on in the session it had, unless the
-// task is to start afresh.
+// have a limit of their own.
 func (h *Handler) startTask(ctx context.Context, s *store.Store, id uuid.UUID) *refusal {
 	// The watchers count and start tasks under the same lock. Without it, both
 	// could take the last place.
@@ -260,27 +259,34 @@ func (h *Handler) startTask(ctx context.Context, s *store.Store, id uuid.UUID) *
 	if !task.IsTestRun && !h.hasRoom(s) {
 		return &refusal{failure: failParallelLimit, details: map[string]any{"limit": h.maxConcurrentTasks()}}
 	}
-	if err := s.UpdateTaskStatus(ctx, id, store.TaskStatusInProgress); err != nil {
-		return taskRefusal(err)
+	return taskRefusal(h.startFromBacklog(ctx, s, task, store.TriggerUser))
+}
+
+// startFromBacklog starts the agent of a task. It goes on in the session it had,
+// unless the task is to start afresh. The caller holds promoteMu and has seen
+// that there is room for one more.
+func (h *Handler) startFromBacklog(ctx context.Context, s *store.Store, task *store.Task, trigger store.Trigger) error {
+	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+		return err
 	}
-	h.recordMove(ctx, s, task, store.TaskStatusInProgress)
+	h.recordMove(ctx, s, task, store.TaskStatusInProgress, trigger)
 	session := value(task.SessionID)
 	if task.FreshStart {
 		session = ""
 	}
-	h.runner.RunBackground(id, task.Prompt, session, false)
+	h.runner.RunBackground(task.ID, task.Prompt, session, false)
 	return nil
 }
 
 // recordMove does what every change of status needs once it is stored. task is
 // as it was before. The chats about it are archived when its prompt can no longer
 // be changed, which it can in the backlog and while it waits.
-func (h *Handler) recordMove(ctx context.Context, s *store.Store, task *store.Task, to store.TaskStatus) {
+func (h *Handler) recordMove(ctx context.Context, s *store.Store, task *store.Task, to store.TaskStatus, trigger store.Trigger) {
 	if task.Status == store.TaskStatusWaiting {
 		h.closeFeedbackWaitingSpan(ctx, s, task.ID)
 	}
 	h.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange,
-		store.NewStateChangeData(task.Status, to, store.TriggerUser, nil))
+		store.NewStateChangeData(task.Status, to, trigger, nil))
 	h.diffCache.invalidate(task.ID)
 	if to != store.TaskStatusBacklog && (task.Status == store.TaskStatusBacklog || task.Status == store.TaskStatusWaiting) {
 		h.cascadeArchiveThreadsForTask(task.ID.String())
