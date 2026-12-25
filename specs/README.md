@@ -104,8 +104,8 @@ Platform-native - four decisions, none built
 
 Four decisions, recorded in [platform-native](shared/platform-native.md), say
 where the project goes. None of them is built. The code still has the fleets,
-the five command line harnesses and the GitHub integration, and all three are
-being worked on:
+the five command line harnesses and the GitHub integration, and work on all
+three goes on. The decisions are:
 
 1. **Retire fleets.** No user-authored agents or fleets; the page, the two
    engines only fleets reach, and the two CRUD APIs are to be removed
