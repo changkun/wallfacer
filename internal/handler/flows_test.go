@@ -39,7 +39,7 @@ func TestDescribeFlow_AgenticFields(t *testing.T) {
 
 // TestFlowWrite_AgenticFieldsRoundTrip asserts the write request carries the
 // agentic execution knobs onto the flow (so the editor can persist them), and
-// that validateFlowWrite enforces the topology enum and a non-negative depth.
+// that a topology has to exist and a depth cannot be negative.
 func TestFlowWrite_AgenticFieldsRoundTrip(t *testing.T) {
 	h, _ := newTestHandlerWithPrompts(t)
 
@@ -52,29 +52,23 @@ func TestFlowWrite_AgenticFieldsRoundTrip(t *testing.T) {
 	if !f.Agentic || !f.Dynamic || f.Topology != flow.TopologyMesh || f.MaxHandoffDepth != 4 {
 		t.Errorf("agentic fields not carried onto flow: %+v", f)
 	}
-	if err := h.validateFlowWrite(req); err != nil {
-		t.Errorf("valid mesh flow rejected: %v", err)
+	known := h.agentsRegistry()
+	if refused := req.refusal(known); refused != nil {
+		t.Errorf("a mesh was refused with %s", refused.failure.code)
 	}
 
-	bad := req
-	bad.Topology = "ring"
-	if err := h.validateFlowWrite(bad); err == nil {
-		t.Error("expected unknown topology to be rejected")
+	unknown, negative, standard := req, req, req
+	unknown.Topology = "ring"
+	negative.MaxHandoffDepth = -1
+	standard.Topology = ""
+	if refused := unknown.refusal(known); refused == nil || refused.failure != failFlowTopology {
+		t.Errorf("an unknown topology: %+v", refused)
 	}
-
-	neg := req
-	neg.Topology = ""
-	neg.MaxHandoffDepth = -1
-	if err := h.validateFlowWrite(neg); err == nil {
-		t.Error("expected negative max_handoff_depth to be rejected")
+	if refused := negative.refusal(known); refused == nil || refused.failure != failFlowHandoffDepth {
+		t.Errorf("a negative depth: %+v", refused)
 	}
-
-	// An empty topology is the orchestrator-worker default, not an error.
-	ok := req
-	ok.Topology = ""
-	ok.MaxHandoffDepth = 0
-	if err := h.validateFlowWrite(ok); err != nil {
-		t.Errorf("empty topology (default) rejected: %v", err)
+	if refused := standard.refusal(known); refused != nil {
+		t.Errorf("no topology was refused with %s", refused.failure.code)
 	}
 }
 

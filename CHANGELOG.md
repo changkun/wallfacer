@@ -286,6 +286,9 @@ committed: the commit log already holds that.
 - `/create` in a chat about a task is refused. It created the spec and made the
   chat one about a spec as well, after which it took no further message.
 
+- An agent can be set to every program that the console offers for it. All but
+  Claude Code and Codex were refused.
+
 - A chat, a spec or a file that cannot be read or saved says in a sentence what
   happened and what to do, in place of the text of an internal error. Every
   refused request answers `{"error": {"code", "message", "details"}}`; a script

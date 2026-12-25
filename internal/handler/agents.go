@@ -5,7 +5,6 @@ package handler
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 
@@ -14,22 +13,37 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/flow"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/yamldir"
 )
 
-// AgentResponse is the wire shape for an agent descriptor surfaced on
-// the Agents tab. The fields mirror the neutral descriptor in
-// internal/agents; runner-side dispatch plumbing (mount profile, parse
-// function, sandbox-routing activity) is intentionally NOT exposed
-// because it is orchestration detail that a Flow composer should not
-// need to know.
+var (
+	failAgentNotFound = newFailure(http.StatusNotFound, "agent_not_found",
+		"This agent does not exist or was deleted.")
+	failAgentBuiltIn = newFailure(http.StatusConflict, "agent_built_in",
+		"This agent is built in and stays as it is. Make a copy and change the copy.")
+	failAgentExists = newFailure(http.StatusConflict, "agent_exists",
+		"There is already an agent with this short name. Choose another one.")
+	failAgentFileTaken = newFailure(http.StatusConflict, "agent_file_taken",
+		"There is already a file for this agent, and it cannot be read. Repair or delete the file, or use another name.")
+	failAgentInUse = newFailure(http.StatusConflict, "agent_in_use",
+		"A fleet uses this agent. Remove the agent from the fleet first.")
+	failAgentSlug = newFailure(http.StatusUnprocessableEntity, "agent_slug_invalid",
+		"The short name of an agent has 2 to 40 lower-case letters, digits and hyphens, like code-review.")
+	failAgentTitleMissing = newFailure(http.StatusUnprocessableEntity, "agent_title_missing",
+		"The agent has no title. Write one and save again.")
+	failAgentHarness = newFailure(http.StatusUnprocessableEntity, "agent_harness_unknown",
+		"The agent is set to run with a program that Wallfacer does not know. Choose one of those listed.")
+	failAgentNotSaved = newFailure(http.StatusInternalServerError, "agent_not_saved",
+		"The change to the agent could not be saved. Check its folder and the free space on the disk, then try again.")
+	failAgentsNotReloaded = newFailure(http.StatusInternalServerError, "agents_not_reloaded",
+		"The change is saved, but the agents could not be read again. Restart Wallfacer to use it.")
+)
+
+// AgentResponse is an agent as the console shows it. How the runner starts it,
+// such as its mounts and the parser of its output, is not part of it.
 //
-// Design note: an earlier version of this endpoint returned
-// `mount_mode` / `single_turn` / `activity`. Those were runner plumbing
-// leaking through the wire and were replaced by `capabilities` (a
-// stable vocabulary of what the agent needs) and `multiturn` (advisory
-// metadata). Clients that rendered mount_mode should read capabilities
-// instead.
+//ts:export AgentDefinition
 type AgentResponse struct {
 	Slug               string   `json:"slug"`
 	Title              string   `json:"title"`
@@ -86,13 +100,11 @@ func (h *Handler) ListAgents(w http.ResponseWriter, _ *http.Request) {
 	httpjson.Write(w, http.StatusOK, out)
 }
 
-// GetAgent returns the full descriptor including the prompt template
-// body for a single agent. 404 when the slug is unknown.
+// GetAgent returns one agent with the text of its prompt template.
 func (h *Handler) GetAgent(w http.ResponseWriter, r *http.Request) {
-	slug := r.PathValue("slug")
-	role, ok := h.agentsRegistry().Get(slug)
+	role, ok := h.agentsRegistry().Get(r.PathValue("slug"))
 	if !ok {
-		http.Error(w, "unknown agent: "+slug, http.StatusNotFound)
+		fail(w, r, failAgentNotFound, nil)
 		return
 	}
 
@@ -138,103 +150,73 @@ func (req agentWriteRequest) toRole() agents.Role {
 	}
 }
 
-func validateAgentWrite(req agentWriteRequest) error {
-	if !sanitize.IsSlug(req.Slug) {
-		return fmt.Errorf("slug %q is not kebab-case (2-40 chars, lowercase, digits, hyphens)", req.Slug)
-	}
-	if req.Title == "" {
-		return errors.New("title is required")
-	}
-	switch req.Harness {
-	case "", "claude", "codex":
-	default:
-		return fmt.Errorf("harness %q must be empty, claude, or codex", req.Harness)
+// refusal returns why the agent cannot be stored as it is, or nil.
+func (req agentWriteRequest) refusal() *refusal {
+	switch {
+	case !sanitize.IsSlug(req.Slug):
+		return &refusal{failure: failAgentSlug}
+	case req.Title == "":
+		return &refusal{failure: failAgentTitleMissing}
+	case req.Harness != "" && !harness.ID(req.Harness).IsValid():
+		return &refusal{failure: failAgentHarness, details: map[string]any{"harness": req.Harness}}
 	}
 	return nil
 }
 
-var failAgentFileTaken = newFailure(http.StatusConflict, "agent_file_taken",
-	"There is already a file for this agent, and it cannot be read. Repair or delete the file, or use another name.")
-
-// CreateAgent handles POST /api/agents. Writes the role to the
-// user-authored agents directory and reloads the runner's merged
-// registry so subsequent task launches see it immediately.
+// CreateAgent stores a new agent of the user. Tasks that start from then on can
+// use it.
 func (h *Handler) CreateAgent(w http.ResponseWriter, r *http.Request) {
-	req, ok := httpjson.DecodeBody[agentWriteRequest](w, r)
+	req, ok := decodeBody[agentWriteRequest](w, r)
 	if !ok {
 		return
 	}
-	if err := validateAgentWrite(*req); err != nil {
-		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+	if _, taken := h.agentsRegistry().Get(req.Slug); taken {
+		fail(w, r, failAgentExists, nil)
 		return
 	}
-	if agents.IsBuiltin(req.Slug) {
-		http.Error(w, fmt.Sprintf("slug %q is a built-in; pick a different slug", req.Slug), http.StatusConflict)
-		return
-	}
-	if _, dup := h.agentsRegistry().Get(req.Slug); dup {
-		http.Error(w, fmt.Sprintf("slug %q already exists", req.Slug), http.StatusConflict)
-		return
-	}
-	dir := h.runner.AgentsDir()
-	if dir == "" {
-		http.Error(w, "agents directory not configured", http.StatusServiceUnavailable)
-		return
-	}
-	if err := agents.WriteUserAgent(dir, req.toRole()); errors.Is(err, yamldir.ErrFileTaken) {
-		fail(w, r, failAgentFileTaken, err)
-		return
-	} else if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	if err := h.runner.ReloadAgents(); err != nil {
-		http.Error(w, "wrote agent but reload failed: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-	httpjson.Write(w, http.StatusCreated, describeAgent(req.toRole()))
+	h.saveAgent(w, r, *req, http.StatusCreated)
 }
 
-// UpdateAgent handles PUT /api/agents/{slug}. Built-in agents are
-// read-only — clients must clone to edit.
+// UpdateAgent replaces an agent of the user. The slug in the address counts, so
+// an agent cannot be renamed.
 func (h *Handler) UpdateAgent(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
 	if agents.IsBuiltin(slug) {
-		http.Error(w, fmt.Sprintf("agent %q is built-in and read-only; clone it first", slug), http.StatusConflict)
+		fail(w, r, failAgentBuiltIn, nil)
 		return
 	}
 	if _, exists := h.agentsRegistry().Get(slug); !exists {
-		http.Error(w, "unknown agent: "+slug, http.StatusNotFound)
+		fail(w, r, failAgentNotFound, nil)
 		return
 	}
-	req, ok := httpjson.DecodeBody[agentWriteRequest](w, r)
+	req, ok := decodeBody[agentWriteRequest](w, r)
 	if !ok {
 		return
 	}
-	// Path slug wins over the body slug to prevent rename-by-PUT.
 	req.Slug = slug
-	if err := validateAgentWrite(*req); err != nil {
-		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+	h.saveAgent(w, r, *req, http.StatusOK)
+}
+
+// saveAgent stores the agent and answers with it and the given status.
+func (h *Handler) saveAgent(w http.ResponseWriter, r *http.Request, req agentWriteRequest, status int) {
+	if refused := req.refusal(); refused != nil {
+		refused.answer(w, r)
 		return
 	}
-	dir := h.runner.AgentsDir()
-	if dir == "" {
-		http.Error(w, "agents directory not configured", http.StatusServiceUnavailable)
+	role := req.toRole()
+	if err := agents.WriteUserAgent(h.runner.AgentsDir(), role); errors.Is(err, yamldir.ErrFileTaken) {
+		fail(w, r, failAgentFileTaken, err)
 		return
-	}
-	if err := agents.WriteUserAgent(dir, req.toRole()); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+	} else if err != nil {
+		fail(w, r, failAgentNotSaved, err)
 		return
 	}
 	if err := h.runner.ReloadAgents(); err != nil {
-		http.Error(w, "wrote agent but reload failed: "+err.Error(), http.StatusInternalServerError)
+		fail(w, r, failAgentsNotReloaded, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, describeAgent(req.toRole()))
+	httpjson.Write(w, status, describeAgent(role))
 }
-
-var failAgentInUse = newFailure(http.StatusConflict, "agent_in_use",
-	"A fleet uses this agent. Remove the agent from the fleet first.")
 
 // flowsWithAgent returns the names of the flows that have a step for the agent.
 func (h *Handler) flowsWithAgent(slug string) []string {
@@ -247,31 +229,25 @@ func (h *Handler) flowsWithAgent(slug string) []string {
 	return names
 }
 
-// DeleteAgent handles DELETE /api/agents/{slug}. An agent that is built in or
-// that a flow uses cannot be deleted; the refusal names the flows in
-// details.flows. The response is idempotent (204 even if the file was already
-// gone).
+// DeleteAgent deletes an agent of the user, or its broken file. It is no error
+// when there is none. An agent that a flow uses stays; the refusal names the
+// flows in details.flows.
 func (h *Handler) DeleteAgent(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
 	if agents.IsBuiltin(slug) {
-		http.Error(w, fmt.Sprintf("agent %q is built-in and cannot be deleted", slug), http.StatusConflict)
+		fail(w, r, failAgentBuiltIn, nil)
 		return
 	}
 	if flows := h.flowsWithAgent(slug); len(flows) > 0 {
 		failWith(w, r, failAgentInUse, nil, map[string]any{"flows": flows})
 		return
 	}
-	dir := h.runner.AgentsDir()
-	if dir == "" {
-		http.Error(w, "agents directory not configured", http.StatusServiceUnavailable)
-		return
-	}
-	if err := agents.DeleteUserAgent(dir, slug); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+	if err := agents.DeleteUserAgent(h.runner.AgentsDir(), slug); err != nil {
+		fail(w, r, failAgentNotSaved, err)
 		return
 	}
 	if err := h.runner.ReloadAgents(); err != nil {
-		http.Error(w, "deleted agent but reload failed: "+err.Error(), http.StatusInternalServerError)
+		fail(w, r, failAgentsNotReloaded, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

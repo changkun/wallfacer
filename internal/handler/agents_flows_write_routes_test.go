@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -71,9 +72,9 @@ func TestRegistryRoute_Lifecycle(t *testing.T) {
 		t.Run(k.kind, func(t *testing.T) {
 			const slug = "my-own"
 			create := `{"slug":"` + slug + `",` + k.valid + `}`
-			wantResponse(t, callRoute(t, k.update, http.MethodPut, "/", create, "slug", slug), http.StatusNotFound, "unknown "+k.kind)
+			wantResponse(t, callRoute(t, k.update, http.MethodPut, "/", create, "slug", slug), http.StatusNotFound, k.kind+"_not_found")
 			wantResponse(t, callRoute(t, k.create, http.MethodPost, "/", create), http.StatusCreated, slug)
-			wantResponse(t, callRoute(t, k.create, http.MethodPost, "/", create), http.StatusConflict, "already exists")
+			wantResponse(t, callRoute(t, k.create, http.MethodPost, "/", create), http.StatusConflict, k.kind+"_exists")
 
 			rec := callRoute(t, k.update, http.MethodPut, "/", `{"slug":"another",`+k.changed+`}`, "slug", slug)
 			wantResponse(t, rec, http.StatusOK, k.changedText)
@@ -98,34 +99,44 @@ func TestRegistryRoute_InvalidDefinitions(t *testing.T) {
 	kinds := definitionKinds(h, dir)
 	invalid := map[string][]struct{ body, text string }{
 		"agent": {
-			{`{"slug":"x-1"}`, "title is required"},
-			{`{"slug":"x-1","title":"T","harness":"other"}`, "must be empty, claude, or codex"},
+			{`{"slug":"x-1"}`, "agent_title_missing"},
+			{`{"slug":"x-1","title":"T","harness":"other"}`, "agent_harness_unknown"},
 		},
 		"flow": {
-			{`{"slug":"x-1","steps":[{"agent_slug":"impl"}]}`, "name is required"},
-			{`{"slug":"x-1","name":"N"}`, "at least one step"},
-			{`{"slug":"x-1","name":"N","steps":[{}]}`, "agent_slug is required"},
-			{`{"slug":"x-1","name":"N","steps":[{"agent_slug":"nobody"}]}`, "is not registered"},
-			{`{"slug":"x-1","name":"N","steps":[{"agent_slug":"impl","run_in_parallel_with":["test"]}]}`, "is not a sibling step"},
+			{`{"slug":"x-1","steps":[{"agent_slug":"impl"}]}`, "flow_name_missing"},
+			{`{"slug":"x-1","name":"N"}`, "flow_steps_missing"},
+			{`{"slug":"x-1","name":"N","steps":[{}]}`, "flow_step_agent_unknown"},
+			{`{"slug":"x-1","name":"N","steps":[{"agent_slug":"nobody"}]}`, "flow_step_agent_unknown"},
+			{`{"slug":"x-1","name":"N","steps":[{"agent_slug":"impl","run_in_parallel_with":["test"]}]}`, "flow_parallel_invalid"},
 		},
 	}
 	for _, k := range kinds {
 		t.Run(k.kind, func(t *testing.T) {
-			wantResponse(t, callRoute(t, k.create, http.MethodPost, "/", `{"slug":"Not A Slug",`+k.valid+`}`), http.StatusUnprocessableEntity, "kebab-case")
+			wantResponse(t, callRoute(t, k.create, http.MethodPost, "/", `{"slug":"Not A Slug",`+k.valid+`}`), http.StatusUnprocessableEntity, k.kind+"_slug_invalid")
 			wantResponse(t, callRoute(t, k.create, http.MethodPost, "/", `{"slug":"kept",`+k.valid+`}`), http.StatusCreated, "")
 			kept := callRoute(t, k.get, http.MethodGet, "/", "", "slug", "kept").Body.String()
 			for _, tc := range invalid[k.kind] {
 				wantResponse(t, callRoute(t, k.create, http.MethodPost, "/", tc.body), http.StatusUnprocessableEntity, tc.text)
 				wantResponse(t, callRoute(t, k.update, http.MethodPut, "/", tc.body, "slug", "kept"), http.StatusUnprocessableEntity, tc.text)
 			}
-			wantResponse(t, callRoute(t, k.create, http.MethodPost, "/", "{"), http.StatusBadRequest, "invalid JSON")
-			wantResponse(t, callRoute(t, k.update, http.MethodPut, "/", "{", "slug", "kept"), http.StatusBadRequest, "invalid JSON")
+			wantResponse(t, callRoute(t, k.create, http.MethodPost, "/", "{"), http.StatusBadRequest, "invalid_body")
+			wantResponse(t, callRoute(t, k.update, http.MethodPut, "/", "{", "slug", "kept"), http.StatusBadRequest, "invalid_body")
 			if got := callRoute(t, k.get, http.MethodGet, "/", "", "slug", "kept").Body.String(); got != kept {
 				t.Errorf("the refused updates changed it from %s to %s", kept, got)
 			}
 		})
 	}
-	wantResponse(t, callRoute(t, h.DeleteFlow, http.MethodDelete, "/", "", "slug", "implement"), http.StatusConflict, "cannot be deleted")
+	wantResponse(t, callRoute(t, h.DeleteFlow, http.MethodDelete, "/", "", "slug", "implement"), http.StatusConflict, "flow_built_in")
+}
+
+// TestRegistryRoute_AgentHarness stores an agent for every harness that can run
+// one.
+func TestRegistryRoute_AgentHarness(t *testing.T) {
+	h, _ := newDefinitionHandler(t)
+	for _, id := range harness.All() {
+		body := `{"slug":"on-` + string(id) + `","title":"T","harness":"` + string(id) + `"}`
+		wantResponse(t, callRoute(t, h.CreateAgent, http.MethodPost, "/", body), http.StatusCreated, `"harness":"`+string(id)+`"`)
+	}
 }
 
 // TestRegistryRoute_ParallelSteps accepts a step that runs next to a sibling
