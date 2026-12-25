@@ -246,6 +246,9 @@ you could do before you can still do.
 
 ### Fixed
 
+- A task that goes on after its limit was raised is no longer marked as having
+  used up its budget.
+
 - A task on several repositories is merged into all of them or into none.
   When one repository refused the commit, could not be staged or had lost its
   worktree, the task was marked done, and that repository's worktree was
