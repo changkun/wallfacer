@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick, ref } from 'vue';
 import { aChat, serveChats } from '../../tests/chat';
-import { alerts, control, key, press, Refusal, settle, show, stores } from '../../tests/page';
+import { alerts, control, field, fill, key, press, Refusal, settle, show, stores, textIn } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { ChatSession, ServerConfig } from '../api/types';
 import { useConfigStore } from '../stores/config';
@@ -19,7 +19,7 @@ beforeEach(() => {
     workspace_id: 'w', workspaces: ['/w/app'], default_sandbox: 'claude', sandboxes: ['claude'], sandbox_usable: { claude: true },
   } as unknown as ServerConfig;
 });
-const box = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
+const box = () => field('Message');
 
 describe('the chat window', () => {
   it('names the open chat, says which one has a new answer, and changes to it', async () => {
@@ -94,7 +94,7 @@ describe('the chat window', () => {
     useChatWindowStore().say('/validate');
     await settle();
     expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The message was not sent. The spec has no title.']);
-    expect(box().value).toBe('/validate');
+    expect(textIn(box())).toBe('/validate');
     expect(alerts()).toEqual([]);
   });
 
@@ -141,9 +141,7 @@ describe('the chat window', () => {
     serveChats([aChat('a')]);
     useChatWindowStore().show();
     await show(ChatWindow, { pinia });
-    box().value = '/';
-    box().dispatchEvent(new Event('input'));
-    await settle();
+    await fill(box(), '/');
     expect(document.querySelector('[aria-label="Suggestions"]')).not.toBeNull();
     await key(box(), 'Escape');
     expect(document.querySelector('[aria-label="Suggestions"]')).toBeNull();

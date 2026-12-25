@@ -5,7 +5,9 @@ import AppIcon from '../ui/AppIcon.vue';
 import { useAction } from '../ui/action';
 import { useSpecNames } from './about';
 import { useChatStore } from './chats';
-import { isComposing } from '../ui/composing';
+import MarkdownField from '../ui/markdown/MarkdownField.vue';
+import MarkdownText from '../ui/MarkdownText.vue';
+import { fileSource } from './mentions';
 
 const props = defineProps<{ chat: string }>();
 const chats = useChatStore();
@@ -21,21 +23,20 @@ const sending = useAction(() => chats.sendWaiting(props.chat), { failed: 'The me
 
 const editing = ref('');
 const text = ref('');
-const list = ref<HTMLElement | null>(null);
+const field = ref<InstanceType<typeof MarkdownField>[]>([]);
 watch(editing, chats.holdWaiting, { flush: 'sync' });
 watch(() => props.chat, () => { editing.value = ''; });
 onBeforeUnmount(() => { editing.value = ''; });
 function edit(id: string, from: string) {
   editing.value = id;
   text.value = from;
-  void nextTick(() => list.value?.querySelector('textarea')?.focus());
+  void nextTick(() => field.value[0]?.focus());
 }
 function save() {
   if (text.value.trim()) chats.changeWaiting(props.chat, editing.value, { text: text.value.trim(), refused: undefined });
   editing.value = '';
 }
 function onKey(e: KeyboardEvent) {
-  if (isComposing(e)) return;
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(); }
   if (e.key === 'Escape') { e.preventDefault(); editing.value = ''; }
 }
@@ -49,21 +50,20 @@ function cancel(id: string, from: string) {
 </script>
 
 <template>
-  <section v-if="waiting.length" ref="list" class="waiting" aria-label="Messages that wait">
+  <section v-if="waiting.length" class="waiting" aria-label="Messages that wait">
     <header class="waiting__head">
       <AppIcon name="pause" :size="12" /> <span role="status">{{ why }}</span>
       <button v-if="!chats.busy" type="button" class="btn quiet" :disabled="sending.busy() || !!editing" @click="sending.run()">Send now</button>
     </header>
     <ul>
       <li v-for="item in waiting" :key="item.id">
-        <template v-if="editing === item.id">
-          <textarea v-model="text" class="field waiting__edit" rows="2" aria-label="The message that waits" @keydown="onKey" />
-          <button type="button" class="btn quiet" @click="save">Save</button>
-          <button type="button" class="btn quiet" @click="editing = ''">Discard</button>
-        </template>
+        <MarkdownField v-if="editing === item.id" ref="field" v-model="text" class="waiting__edit" label="The message that waits" :rows="1" small :sources="[fileSource]" @keydown="onKey">
+          <button type="button" class="btn quiet waiting__discard" @click="editing = ''">Discard</button>
+          <button type="button" class="btn sm" @click="save">Save</button>
+        </MarkdownField>
         <template v-else>
           <div class="waiting__text">
-            {{ item.text }}
+            <MarkdownText typed :text="item.text" />
             <span v-if="item.spec" class="waiting__about">About “{{ nameOf(item.spec) }}”</span>
             <span v-if="item.refused" class="waiting__refused" role="alert">{{ item.refused }}</span>
           </div>
@@ -112,8 +112,10 @@ function cancel(id: string, from: string) {
   min-width: 0;
   max-height: 4.5em;
   overflow: hidden;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
+}
+.waiting__text > .markdown-text {
+  font-size: inherit;
+  line-height: 1.5;
 }
 .waiting__about,
 .waiting__refused {
@@ -124,8 +126,13 @@ function cancel(id: string, from: string) {
 .waiting__refused {
   color: var(--err-ink);
 }
+/* As high as the list, which scrolls. */
 .waiting__edit {
+  --md-max: 90px;
   flex: 1;
   min-width: 0;
+}
+.waiting__discard {
+  margin-left: auto;
 }
 </style>

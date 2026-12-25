@@ -1,21 +1,19 @@
 <script setup lang="ts">
 // Where a message is written. The text belongs to the chat: it is still there
 // when the person comes back to it.
-import { computed, nextTick, onMounted, ref, useId, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { api } from '../api/client';
 import type { ChatCommand } from '../api/types';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
-import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
 import AppSelect from '../ui/AppSelect.vue';
-import { isComposing } from '../ui/composing';
-import { usePlace } from '../ui/place';
+import MarkdownField from '../ui/markdown/MarkdownField.vue';
+import type { Source } from '../ui/markdown/useSuggestions';
 import AboutLine from './AboutLine.vue';
 import { useAbout } from './about';
 import { useChatStore } from './chats';
+import { fileSource } from './mentions';
 import { ENTER, MOD_ENTER, useChatPrefs } from './prefs';
-import { fileSource } from './useMentions';
-import { useSuggestions, type Source } from './useSuggestions';
 
 const props = defineProps<{ chat: string }>();
 const emit = defineEmits<{ sent: [] }>();
@@ -24,26 +22,21 @@ const chats = useChatStore();
 const prefs = useChatPrefs();
 const about = useAbout(() => props.chat);
 
-const field = ref<HTMLTextAreaElement | null>(null);
+const field = ref<InstanceType<typeof MarkdownField> | null>(null);
 const text = computed({
   get: () => chats.kept(props.chat).text,
   set: (to) => chats.keep(props.chat, { text: to }),
 });
 const answering = computed(() => chats.isAnswering(props.chat));
 
-function grow() {
-  const el = field.value;
-  if (!el) return;
-  el.style.height = 'auto';
-  el.style.height = `${el.scrollHeight}px`;
-}
-watch([text, () => props.chat], () => void nextTick(grow));
-onMounted(grow);
-
-// --- The menus for "/" and "@" -----------------------------------------------
+// --- What "/" and "@" offer ----------------------------------------------------
 
 const COMMAND = /^\s*\/([\w-]*)$/;
 const commandSource: Source = {
+  sign: '/',
+  icon: 'slash',
+  name: 'Use a command',
+  first: true,
   at(all, caret) {
     const word = COMMAND.exec(all.slice(0, caret));
     return word && { query: word[1], from: caret - word[1].length - 1 };
@@ -53,27 +46,7 @@ const commandSource: Source = {
   match: (all, query) => all.filter((c) => c.label.slice(1).startsWith(query.toLowerCase())),
   failed: 'The commands could not be loaded.',
 };
-const menu = useSuggestions([commandSource, fileSource], (to) => { text.value = to; });
-const list = ref<HTMLElement | null>(null);
-const listId = useId();
-const place = usePlace(field, list, () => menu.open.value, { matchWidth: true });
-watch(menu.activeIndex, async (i) => {
-  await nextTick();
-  list.value?.children[i]?.scrollIntoView({ block: 'nearest' });
-});
-
-/** Puts a sign at the cursor, as if it were typed. */
-async function type(sign: '/' | '@') {
-  const el = field.value!;
-  const at = sign === '/' ? 0 : el.selectionStart;
-  const before = text.value.slice(0, at);
-  const put = at > 0 && !/\s$/.test(before) ? ` ${sign}` : sign;
-  text.value = before + put + text.value.slice(at);
-  await nextTick();
-  el.focus();
-  el.setSelectionRange(at + put.length, at + put.length);
-  void menu.onInput(el);
-}
+const SOURCES = [fileSource, commandSource];
 
 // --- Sending -------------------------------------------------------------------
 
@@ -105,7 +78,7 @@ function send() {
 const stopping = useAction((id: string) => chats.stop(id), { failed: 'The answer was not stopped.' });
 
 function onKeydown(e: KeyboardEvent) {
-  if (isComposing(e) || menu.onKeydown(e, field.value!) || e.key !== 'Enter') return;
+  if (e.key !== 'Enter') return;
   const mod = e.metaKey || e.ctrlKey;
   if (!mod && (prefs.sendWith === 'cmd-enter' || e.shiftKey)) return;
   e.preventDefault();
@@ -114,17 +87,12 @@ function onKeydown(e: KeyboardEvent) {
 
 const sendKeys = computed(() => (prefs.sendWith === 'enter' ? ENTER : MOD_ENTER));
 
-const ADD: MenuItem<'@' | '/'>[] = [
-  { id: '@', label: 'Name a file', icon: 'file', hint: 'Or type @' },
-  { id: '/', label: 'Use a command', icon: 'terminal', hint: 'Or begin with /' },
-];
-
 defineExpose({
   focus: () => field.value?.focus(),
   /** Begins a message for the person to go on with. */
   start(to: string) {
     text.value = to;
-    void nextTick(() => { field.value?.focus(); field.value?.setSelectionRange(to.length, to.length); });
+    void nextTick(() => field.value?.focus());
   },
 });
 </script>
@@ -132,32 +100,14 @@ defineExpose({
 <template>
   <div class="composer">
     <p v-if="missing || sending.error.value" class="composer__error" role="alert"><AppIcon name="alert" :size="14" /> {{ missing || sending.error.value }}</p>
-    <div class="prompt-box">
-      <textarea
-        ref="field" v-model="text" class="composer__text" rows="1" aria-label="Message" placeholder="Message the agent…"
-        :aria-controls="menu.open.value ? listId : undefined" @input="menu.onInput(field!)" @keydown="onKeydown" @blur="menu.close()"
-      />
-      <div class="prompt-box__bar">
-        <AppMenu :items="ADD" label="Add to the message" icon="add" align="start" @select="type" />
-        <AboutLine :chat="chat" />
-        <AppSelect v-model="prefs.harness" small class="composer__harness" :options="prefs.harnesses" aria-label="Harness for the next message" />
-        <button
-          v-if="answering" type="button" class="icon-btn" aria-label="Stop" title="Stop the answer" :disabled="stopping.busy() || chats.talk(chat).stopping" @click="stopping.run(chat)"
-        ><AppIcon name="stop" :size="14" /></button>
-        <button type="button" class="icon-btn solid" aria-label="Send" :disabled="!text.trim() || sending.busy(chat)" :title="`Send (${sendKeys})`" @click="send"><AppIcon name="send" :size="15" /></button>
-      </div>
-    </div>
-    <Teleport to="body">
-      <ul v-if="menu.open.value" :id="listId" ref="list" class="suggestions" role="listbox" aria-label="Suggestions" :style="place">
-        <li v-if="menu.error.value" class="suggestions__error" role="alert">{{ menu.error.value }}</li>
-        <template v-else>
-          <li
-            v-for="(item, i) in menu.items.value" :key="item.insert" role="option" :class="{ at: i === menu.activeIndex.value }"
-            :aria-selected="i === menu.activeIndex.value" @mousedown.prevent="menu.choose(field!, item)" @pointermove="menu.activeIndex.value = i"
-          ><b>{{ item.label }}</b> <span>{{ item.hint }}</span></li>
-        </template>
-      </ul>
-    </Teleport>
+    <MarkdownField ref="field" v-model="text" label="Message" placeholder="Message the agent…" :rows="1" :sources="SOURCES" @keydown="onKeydown">
+      <AboutLine :chat="chat" />
+      <AppSelect v-model="prefs.harness" small class="composer__harness" :options="prefs.harnesses" aria-label="Harness for the next message" />
+      <button
+        v-if="answering" type="button" class="icon-btn" aria-label="Stop" title="Stop the answer" :disabled="stopping.busy() || chats.talk(chat).stopping" @click="stopping.run(chat)"
+      ><AppIcon name="stop" :size="14" /></button>
+      <button type="button" class="icon-btn solid" aria-label="Send" :disabled="!text.trim() || sending.busy(chat)" :title="`Send (${sendKeys})`" @click="send"><AppIcon name="send" :size="15" /></button>
+    </MarkdownField>
   </div>
 </template>
 
@@ -177,53 +127,8 @@ defineExpose({
   font-size: var(--fs-base);
   color: var(--err-ink);
 }
-.composer__text {
-  max-height: 240px;
-}
 .composer__harness {
   flex: none;
   margin-left: auto;
-}
-.suggestions {
-  z-index: var(--z-layer);
-  margin: 0;
-  padding: 4px;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  list-style: none;
-  background: var(--bg-card);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-lg);
-  box-shadow: var(--sh-pop);
-}
-.suggestions > li {
-  display: flex;
-  gap: 10px;
-  padding: 6px 10px;
-  border-radius: var(--r-sm);
-  font-size: var(--fs-base);
-  cursor: pointer;
-}
-.suggestions > li.at {
-  background: var(--bg-sunk);
-}
-.suggestions b {
-  flex: none;
-  max-width: 50%;
-  overflow: hidden;
-  font-weight: var(--fw-medium);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.suggestions span {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--ink-3);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.suggestions > .suggestions__error {
-  color: var(--err-ink);
-  cursor: default;
 }
 </style>

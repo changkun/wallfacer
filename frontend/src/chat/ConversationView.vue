@@ -11,6 +11,7 @@ import { useNow } from '../lib/useNow';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
+import MarkdownText from '../ui/MarkdownText.vue';
 import { useGlide } from '../ui/motion';
 import { useSpecNames } from './about';
 import AnswerView from './AnswerView.vue';
@@ -99,7 +100,7 @@ defineExpose({ focus: () => composer.value?.focus() });
             <p v-if="entry.who === 'note'" class="talk__note">{{ entry.text }}</p>
             <div v-else-if="entry.who === 'person'" class="talk__said">
               <span v-if="entry.spec" class="talk__about">About “{{ nameOf(entry.spec) }}”</span>
-              <div class="talk__message" :title="dateTime(entry.at, now)">{{ entry.text }}</div>
+              <MarkdownText typed class="talk__message" :title="dateTime(entry.at, now)" :text="entry.text" />
             </div>
             <AnswerView
               v-else :turn="entry.turn!" :model="model" :cut="entries[i + 1]?.who === 'note'" :undone="entry.round > 0 && entry.undone"
@@ -109,7 +110,7 @@ defineExpose({ focus: () => composer.value?.focus() });
             />
           </template>
         </LoadState>
-        <div v-if="talk.sent" class="talk__said talk__said--new"><div class="talk__message">{{ talk.sent.text }}</div></div>
+        <div v-if="talk.sent" class="talk__said talk__said--new"><MarkdownText typed class="talk__message" :text="talk.sent.text" /></div>
         <AnswerView v-if="talk.answer" :turn="talk.answer.turn" :live="chats.isAnswering(chat) ? talk.answer : undefined" :stopping="talk.stopping" :model="model" />
         <p v-else-if="talk.sent" class="talk__note"><AppIcon name="spinner" :size="13" /> Sending…</p>
       </div>
@@ -207,8 +208,6 @@ defineExpose({ focus: () => composer.value?.focus() });
   background: var(--bg-active);
   font-size: var(--fs-md);
   line-height: 1.5;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
 .talk__about,
 .talk__note {

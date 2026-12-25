@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick } from 'vue';
 import { aChat, aSpec, message, said, serveChats, specTree, used } from '../../tests/chat';
-import { alerts, control, fill, key, press, Refusal, settle, show, stores } from '../../tests/page';
+import { alerts, control, field, fill, key, press, Refusal, settle, show, stores, textIn } from '../../tests/page';
 import type { ServerConfig } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useSpecStore } from '../stores/specs';
@@ -11,7 +11,7 @@ import { useChatStore } from './chats';
 import ChatPage from './ChatPage.vue';
 import { useChatPrefs } from './prefs';
 
-const box = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
+const box = () => field('Message');
 const log = () => document.querySelector('[role="log"]')!.textContent!.replace(/\s+/g, ' ');
 const wait = (ms: number) => new Promise((r) => { setTimeout(r, ms); });
 
@@ -24,7 +24,14 @@ beforeEach(() => {
 });
 const page = (at = '/chat') => show(ChatPage, { pinia, at });
 async function write(text: string) {
-  await fill(box() as unknown as HTMLInputElement, text);
+  await fill(box(), text);
+}
+/** A key while an input method composes a word. */
+async function compose(name: string, how: KeyboardEventInit) {
+  box().dispatchEvent(new Event('compositionstart', { bubbles: true }));
+  await key(box(), name, how);
+  box().dispatchEvent(new Event('compositionend', { bubbles: true }));
+  await wait(60); // the editor waits this long for what the input method has written
 }
 
 describe('writing a message', () => {
@@ -32,13 +39,13 @@ describe('writing a message', () => {
     const server = serveChats([aChat('a')]);
     await page();
     await write('nihao');
-    await key(box(), 'Enter', { isComposing: true });
-    await key(box(), 'Enter', { keyCode: 229 } as KeyboardEventInit);
+    await compose('Enter', { isComposing: true });
+    await compose('Enter', { keyCode: 229 });
     await key(box(), 'Enter', { shiftKey: true });
     expect(server.posted()).toEqual([]);
     await key(box(), 'Enter');
     expect(server.posted()).toMatchObject([{ thread: 'a', message: 'nihao', harness: 'claude' }]);
-    expect(box().value).toBe('');
+    expect(textIn(box())).toBe('');
   });
 
   it('can leave Enter to new lines', async () => {
@@ -67,9 +74,9 @@ describe('writing a message', () => {
     await page();
     await write('for Rail');
     await press('Docs');
-    expect(box().value).toBe('');
+    expect(textIn(box())).toBe('');
     await press('Rail');
-    expect(box().value).toBe('for Rail');
+    expect(textIn(box())).toBe('for Rail');
   });
 
   it('gives the text back with the reason when it was refused', async () => {
@@ -77,7 +84,7 @@ describe('writing a message', () => {
     await page();
     await write('Hello');
     await press('Send');
-    expect(box().value).toBe('Hello');
+    expect(textIn(box())).toBe('Hello');
     expect(alerts()).toEqual(['The message was not sent. The task has started.']);
   });
 
@@ -88,35 +95,35 @@ describe('writing a message', () => {
     expect(document.querySelector('[role="listbox"][aria-label="Suggestions"]')).toBeNull();
     await write('/');
     await key(box(), 'ArrowDown');
-    await key(box(), 'Enter', { isComposing: true });
-    expect(box().value).toBe('/');
+    await compose('Enter', { isComposing: true });
+    expect(textIn(box())).not.toContain('break-down');
+    await write('/');
+    await key(box(), 'ArrowDown');
     await key(box(), 'Enter');
-    expect(box().value).toBe('/break-down ');
+    expect(textIn(box())).toBe('/break-down ');
     await write('see @tok');
     await key(box(), 'Tab');
-    expect(box().value).toBe('see @app/token.go ');
+    expect(textIn(box())).toBe('see @app/token.go ');
   });
 
-  it('offers the same from a menu, for who does not know the signs', async () => {
+  it('offers the same from buttons, for who does not know the signs', async () => {
     serveChats([aChat('a')]);
     await page();
     await write('look at');
-    await press('Add to the message');
-    await press(/^Name a file/);
+    await press('Name a file');
     await key(box(), 'Tab');
-    expect(box().value).toBe('look at @app/rail.go ');
+    expect(textIn(box())).toBe('look at @app/rail.go ');
     await write('the rail');
-    await press('Add to the message');
-    await press(/^Use a command/);
+    await press('Use a command');
     await key(box(), 'Enter');
-    expect(box().value).toMatch(/^\/[\w-]+ the rail$/);
+    expect(textIn(box())).toMatch(/^\/[\w-]+ the rail$/);
   });
 
   it('is begun by a suggestion in an empty chat', async () => {
     serveChats([], { 'GET /api/specs/tree': specTree(aSpec('specs/x.md', 'X')) });
     await page();
     await press(/^Break a spec down/);
-    expect(box().value).toBe('/break-down ');
+    expect(textIn(box())).toBe('/break-down ');
     expect(document.activeElement).toBe(box());
   });
 
@@ -293,11 +300,11 @@ describe('messages that wait', () => {
     expect(document.querySelector('[aria-label="Messages that wait"]')!.textContent).toContain('Waiting for “Rail” to finish.');
     expect(() => control('Stop')).toThrow();
     await press('Edit the message');
-    await fill(document.querySelector<HTMLInputElement>('textarea[aria-label="The message that waits"]')!, 'better');
+    await fill(field('The message that waits'), 'better');
     await press('Save');
     expect(useChatStore().kept('made2').waiting[0].text).toBe('better');
     await press('Cancel');
-    expect(box().value).toBe('better');
+    expect(textIn(box())).toBe('better');
     await server.finish();
     expect(server.posted()).toHaveLength(1);
   });
@@ -310,11 +317,10 @@ describe('messages that wait', () => {
     await write('second');
     await press('Send');
     await press('Edit the message');
-    const field = () => document.querySelector<HTMLInputElement>('textarea[aria-label="The message that waits"]')!;
-    await fill(field(), 'better');
+    await fill(field('The message that waits'), 'better');
     await server.finish();
     expect(server.posted()).toHaveLength(1);
-    expect(field().value).toBe('better');
+    expect(textIn(field('The message that waits'))).toBe('better');
     await press('Save');
     expect(server.posted().slice(1)).toMatchObject([{ thread: 'a', message: 'better' }]);
   });
@@ -327,11 +333,9 @@ describe('the page', () => {
     expect(document.querySelector('h1')!.textContent).toBe('Rail');
     await press('More for “Rail”');
     await press('Rename');
-    const field = document.querySelector<HTMLInputElement>('input[aria-label="Name of the chat"]')!;
-    field.value = 'Trains';
-    field.dispatchEvent(new Event('input'));
-    await key(field, 'Enter');
-    expect(document.querySelector<HTMLInputElement>('input[aria-label="Name of the chat"]')!.value).toBe('Trains');
+    await fill(field('Name of the chat'), 'Trains');
+    await key(field('Name of the chat'), 'Enter');
+    expect(textIn(field('Name of the chat'))).toBe('Trains');
     expect(alerts()).toEqual(['The chat was not renamed. The disk is full.']);
   });
 
