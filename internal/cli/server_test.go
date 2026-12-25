@@ -381,7 +381,7 @@ func TestBuildMux_ArtifactRoute(t *testing.T) {
 	}
 }
 
-// TestBuildMux_WithIDInvalidUUID verifies that routes using withID return 400
+// TestBuildMux_WithIDInvalidUUID verifies that routes about a task return 400
 // when the UUID is malformed.
 func TestBuildMux_WithIDInvalidUUID(t *testing.T) {
 	workdir := t.TempDir()

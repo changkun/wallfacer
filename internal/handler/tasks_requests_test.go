@@ -58,7 +58,7 @@ func TestTaskRequest_BatchRecordsOwnerAndOuterDependencies(t *testing.T) {
 	a := newAPI(t)
 	first := a.seed(t, store.TaskStatusBacklog, "")
 	second, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{
-		Prompt: "after first", DependsOn: []string{first.String()},
+		Prompt: "after first", DependsOn: []string{first.String()}, OrgID: "org-1",
 	})
 	must(t, err)
 	body := `{"tasks":[{"prompt":"last","depends_on_refs":["` + second.ID.String() + `"]}]}`

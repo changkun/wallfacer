@@ -61,7 +61,8 @@ func TestTaskAction_Refusals(t *testing.T) {
 		{waiting, "", "/sync", "", http.StatusConflict, "task_without_worktrees"},
 
 		{"", "", "", `{"tags":["x"]}`, http.StatusNotFound, "task_not_found"},
-		{"", "", "", `{"deleted":false}`, http.StatusNotFound, "task_not_in_trash"},
+		{"", "", "", `{"deleted":false}`, http.StatusNotFound, "task_not_found"},
+		{backlog, "", "", `{"deleted":false}`, http.StatusNotFound, "task_not_in_trash"},
 		{backlog, "", "", `{"deleted":true}`, http.StatusBadRequest, "task_delete_by_change"},
 		{backlog, "", "", `{"archived":true}`, http.StatusConflict, "task_not_over"},
 		{backlog, "", "", `{"status":"done"}`, http.StatusConflict, "task_status_not_allowed"},

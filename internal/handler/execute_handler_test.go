@@ -11,11 +11,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+
+	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
@@ -294,7 +297,7 @@ func TestCompleteTask_WithSessionRestoresMissingWorktreeDir(t *testing.T) {
 	}
 
 	var updated *store.Task
-	for range 100 {
+	for deadline := time.Now().Add(testwait.Limit); time.Now().Before(deadline); {
 		updated, _ = h.store.GetTask(ctx, task.ID)
 		if updated != nil && updated.Status == store.TaskStatusDone {
 			break
@@ -364,6 +367,18 @@ func TestWaitingToDone_CompleteTaskCommits(t *testing.T) {
 	}
 }
 
+// waitReturned waits until a commit that failed has given the task back.
+func waitReturned(t *testing.T, s *store.Store, id uuid.UUID) {
+	t.Helper()
+	waittest.For(t, testwait.Limit, func() bool {
+		events, _ := s.GetEvents(t.Context(), id)
+		return slices.ContainsFunc(events, func(e store.TaskEvent) bool {
+			return e.EventType == store.EventTypeStateChange &&
+				strings.Contains(string(e.Data), `"from":"committing"`) && strings.Contains(string(e.Data), `"to":"waiting"`)
+		})
+	})
+}
+
 // TestCompleteTask_CommitMessageFailureReturnsToWaiting verifies that when
 // commit message generation fails, the task returns to waiting for review and no
 // placeholder commit is merged (rather than silently completing with a
@@ -399,25 +414,7 @@ func TestCompleteTask_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	// Wait for the commit pipeline to run and the recovery to return the task
-	// to waiting, signaled by the "returned to waiting" system event.
-	returned := false
-	for range 100 {
-		events, _ := h.store.GetEvents(ctx, task.ID)
-		for _, e := range events {
-			var data map[string]string
-			if err := json.Unmarshal(e.Data, &data, jsonopt.Read); err == nil && strings.Contains(data["result"], "returned to waiting") {
-				returned = true
-			}
-		}
-		if returned {
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	if !returned {
-		t.Fatal("expected a 'returned to waiting' event after commit message generation failed")
-	}
+	waitReturned(t, h.store, task.ID)
 
 	updated, _ := h.store.GetTask(ctx, task.ID)
 	if updated == nil || updated.Status != store.TaskStatusWaiting {
@@ -975,11 +972,11 @@ func TestRunCommitTransition_SuccessWithMock(t *testing.T) {
 	_ = exec.Command("git", "-C", worktreeDir, "commit", "--allow-empty", "-m", "init").Run()
 	_ = s.UpdateTaskWorktrees(ctx, task.ID, map[string]string{worktreeDir: worktreeDir}, "task/branch")
 
-	h.runCommitTransition(s, task.ID, "session-1", store.TriggerUser, "commit error: ")
+	h.runCommitTransition(s, task.ID, "session-1", store.TriggerUser)
 
 	// Poll until the background goroutine completes the commit transition.
 	var updated *store.Task
-	for range 100 {
+	for deadline := time.Now().Add(testwait.Limit); time.Now().Before(deadline); {
 		updated, _ = s.GetTask(ctx, task.ID)
 		if updated != nil && updated.Status == store.TaskStatusDone {
 			break

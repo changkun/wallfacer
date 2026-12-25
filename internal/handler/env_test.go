@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
 
 // newTestHandlerWithEnv creates a Handler backed by a temp-dir store and a
@@ -95,7 +96,7 @@ func TestUpdateEnvConfig_TriggersAutoPromote(t *testing.T) {
 	// in_progress (and may then move to failed if the runner has no command),
 	// but either outcome proves tryAutoPromote was triggered.
 	promoted := false
-	deadline := time.Now().Add(500 * time.Millisecond)
+	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
 		tasks, err := h.store.ListTasks(ctx, false)
 		if err != nil {

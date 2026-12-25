@@ -181,6 +181,10 @@ func (h *Handler) UpdateTaskPromptTool(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if _, refused := h.findChatTask(r.Context(), req.TaskID); refused != nil {
+		refused.answer(w, r)
+		return
+	}
 	threadID, prompt := strings.TrimSpace(req.ThreadID), strings.TrimSpace(req.Prompt)
 	taskID, refused := h.findPinnedTask(chats, threadID, req.TaskID)
 	switch {

@@ -1,0 +1,38 @@
+// Package api serves the entries over HTTP.
+package api
+
+import (
+	"encoding/json"
+	"net/http"
+	"time"
+
+	"example.com/tally/internal/entries"
+	"example.com/tally/internal/report"
+)
+
+// Handler answers the requests of the web page.
+func Handler(store *entries.Store) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/week", func(w http.ResponseWriter, _ *http.Request) {
+		answer(w, http.StatusOK, report.Week(store.All(), time.Now()))
+	})
+	mux.HandleFunc("POST /api/entries", func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ Project, Note string }
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Project == "" {
+			answer(w, http.StatusBadRequest, map[string]string{"error": "an entry needs a project"})
+			return
+		}
+		if err := store.Start(body.Project, body.Note, time.Now()); err != nil {
+			answer(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+	})
+	return mux
+}
+
+func answer(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
+}

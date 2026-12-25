@@ -1,0 +1,25 @@
+package cli
+
+import (
+	"errors"
+	"io"
+	"os"
+	"testing"
+
+	"example.com/tally/internal/oauth"
+)
+
+func TestLogoutRemovesTheToken(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	if err := oauth.Save(tokenFile(), oauth.Token{Access: "secret"}); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // the second one has nothing to remove
+		if err := logout(nil, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := os.Stat(tokenFile()); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the token is still there: %v", err)
+	}
+}

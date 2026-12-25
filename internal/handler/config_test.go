@@ -1575,7 +1575,7 @@ func TestUpdateWorkspaces_SubscriptionUpdatesHandlerStore(t *testing.T) {
 		defer h.snapshotMu.RUnlock()
 		return h.store
 	}
-	deadline := time.Now().Add(500 * time.Millisecond)
+	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
 		if mirroredStore() != storeBefore {
 			break
@@ -1626,7 +1626,7 @@ func TestForCurrentStore_ScopesToViewedGroup(t *testing.T) {
 	}
 
 	// Wait for the subscription goroutine to propagate the snapshot.
-	deadline := time.Now().Add(500 * time.Millisecond)
+	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
 		if s, _ := h.currentStore(); s != nil && s != sA {
 			break
@@ -1708,7 +1708,7 @@ func TestCountInProgress_ScopedToViewedGroup(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("switch group: %d: %s", w.Code, w.Body.String())
 	}
-	deadline := time.Now().Add(500 * time.Millisecond)
+	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
 		if s, _ := h.currentStore(); s != nil && s != sA {
 			break
@@ -1825,7 +1825,7 @@ func TestAutomationToggles_ScopedPerWorkspaceGroup(t *testing.T) {
 	// Poll until the subscription goroutine has applied the B snapshot
 	// and cleared the toggles. The HTTP PUT completes before
 	// applySnapshot runs on the manager's subscription goroutine.
-	deadline := time.Now().Add(500 * time.Millisecond)
+	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
 		if !h.AutoimplementEnabled() && !h.AutotestEnabled() {
 			break
@@ -1852,7 +1852,7 @@ func TestAutomationToggles_ScopedPerWorkspaceGroup(t *testing.T) {
 	// Poll until the subscription goroutine has reapplied the A snapshot
 	// and the toggles have been restored — the workspace update returns
 	// before applySnapshot runs on the subscription goroutine.
-	deadline = time.Now().Add(500 * time.Millisecond)
+	deadline = time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
 		if h.AutoimplementEnabled() && h.AutotestEnabled() {
 			break
@@ -2155,50 +2155,4 @@ func TestConfigResponse_AgentSessionWindowDaysDefault(t *testing.T) {
 	if n, _ := got.(float64); int(n) != 30 {
 		t.Errorf("agent_session_window_days = %v, want 30 (default)", got)
 	}
-}
-
-// TestApplyBoolToggle verifies the toggle helper: it invokes onEnable with a
-// live context when the feature becomes enabled, skips onEnable when disabled,
-// and is a no-op for a nil request value.
-func TestApplyBoolToggle(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	t.Run("enabled runs the pass with a live context", func(t *testing.T) {
-		enable := true
-		got := make(chan context.Context, 1)
-		h.applyBoolToggle(&enable,
-			func(bool) {}, func() bool { return true },
-			func(c context.Context) { got <- c })
-		select {
-		case c := <-got:
-			if c.Err() != nil {
-				t.Fatalf("onEnable received a cancelled context: %v", c.Err())
-			}
-		case <-time.After(testwait.Limit):
-			t.Fatal("onEnable was not invoked when enabled")
-		}
-	})
-
-	t.Run("disabled does not invoke onEnable", func(t *testing.T) {
-		enable := false
-		called := make(chan struct{}, 1)
-		h.applyBoolToggle(&enable,
-			func(bool) {}, func() bool { return false },
-			func(context.Context) { called <- struct{}{} })
-		select {
-		case <-called:
-			t.Fatal("onEnable was invoked while disabled")
-		case <-time.After(200 * time.Millisecond):
-		}
-	})
-
-	t.Run("nil request value is a no-op", func(t *testing.T) {
-		setCalled := false
-		h.applyBoolToggle(nil,
-			func(bool) { setCalled = true }, func() bool { return true },
-			func(context.Context) { t.Fatal("onEnable invoked for nil reqVal") })
-		if setCalled {
-			t.Fatal("set invoked for nil reqVal")
-		}
-	})
 }
