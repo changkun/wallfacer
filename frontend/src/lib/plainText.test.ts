@@ -8,6 +8,11 @@ it('leaves the words of a Markdown text', () => {
   expect(plainText('| a | b |\n|---|:-:|\n| 1 | 2 |')).toBe('a b 1 2');
 });
 
+it('leaves out the source of a diagram', () => {
+  expect(plainText('The flow:\n```mermaid\ngraph LR\n A --> B\n```\nIs that right?')).toBe('The flow: Is that right?');
+  expect(plainText('Cut off:\n```mermaid\ngraph LR')).toBe('Cut off:');
+});
+
 it('leaves characters that are no marks', () => {
   expect(plainText('2 * 3 * 4, snake_case_name and a_b - c')).toBe('2 * 3 * 4, snake_case_name and a_b - c');
   expect(plainText(null)).toBe('');
