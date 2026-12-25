@@ -48,15 +48,15 @@ func TestBuildConfigResponse_HidesCrossOrgWorkspace(t *testing.T) {
 	// Same org: the active workspace is presented.
 	ctxA := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: "org-a"})
 	respA := h.buildConfigResponse(ctxA, nil)
-	if got, _ := respA["workspaces"].([]string); len(got) != 1 || got[0] != ws {
-		t.Errorf("org-a workspaces = %v, want [%s]", respA["workspaces"], ws)
+	if got := respA.Workspaces; len(got) != 1 || got[0] != ws {
+		t.Errorf("org-a workspaces = %v, want [%s]", respA.Workspaces, ws)
 	}
 
 	// Different org: the cross-org active workspace is hidden.
 	ctxB := auth.WithIdentity(context.Background(), &authkit.Identity{Sub: "u", OrgID: "org-b"})
 	respB := h.buildConfigResponse(ctxB, nil)
-	if got, _ := respB["workspaces"].([]string); len(got) != 0 {
-		t.Errorf("org-b workspaces = %v, want empty (cross-org hidden)", respB["workspaces"])
+	if got := respB.Workspaces; len(got) != 0 {
+		t.Errorf("org-b workspaces = %v, want empty (cross-org hidden)", respB.Workspaces)
 	}
 }
 
@@ -2125,14 +2125,7 @@ func TestConfigResponseIncludesActiveGroups(t *testing.T) {
 	_ = s.UpdateTaskStatus(ctx, task2.ID, store.TaskStatusInProgress)
 
 	resp := h.buildConfigResponse(ctx, nil)
-	raw, ok := resp["active_groups"]
-	if !ok {
-		t.Fatal("expected active_groups in config response")
-	}
-	infos, ok := raw.([]activeGroupInfo)
-	if !ok {
-		t.Fatalf("expected []activeGroupInfo, got %T", raw)
-	}
+	infos := resp.ActiveGroups
 	if len(infos) == 0 {
 		t.Fatal("expected at least one active group")
 	}

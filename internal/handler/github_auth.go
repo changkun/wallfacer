@@ -53,6 +53,8 @@ func (h *Handler) githubPrincipal(ctx context.Context) github.Principal {
 
 // githubAuthStatus is the connection state surfaced to the UI and mirrored into
 // /api/config. available is false when the GitHub surface is not wired at all.
+//
+//ts:export GitHubStatus
 type githubAuthStatus struct {
 	Available   bool       `json:"available"`
 	Connected   bool       `json:"connected"`
