@@ -137,18 +137,20 @@ func runFakeCodex() {
 		case a == "--config" && i+1 < len(args):
 			config = args[i+1]
 			i++
-		case a == "--full-auto" || a == "--skip-git-repo-check" || a == "--json":
+		case a == "--skip-git-repo-check" || a == "--json":
 			// no arg
-		case a == "--sandbox" && i+1 < len(args):
+		case (a == "--sandbox" || a == "--add-dir") && i+1 < len(args):
 			i++
 		case a == "--color" && i+1 < len(args):
 			i++
+		case strings.HasPrefix(a, "-") && i < len(args)-1:
+			// As codex does with an option that it does not know.
+			fmt.Fprintf(os.Stderr, "error: unexpected argument '%s' found\n", a)
+			os.Exit(2)
 		default:
-			if !strings.HasPrefix(a, "--") && !strings.HasPrefix(a, "-") {
-				// Positional: the prompt (takes the last positional so a
-				// preamble + "---\n\n" + task is captured as a single arg).
-				prompt = a
-			}
+			// Positional: the prompt (takes the last positional so a
+			// preamble + "---\n\n" + task is captured as a single arg).
+			prompt = a
 		}
 	}
 

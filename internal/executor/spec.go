@@ -14,4 +14,7 @@ type Spec struct {
 	Env     map[string]string // env vars overlaid on top (wins on collision)
 	WorkDir string            // child process working directory (host path)
 	Cmd     []string          // agent argv (after harness BuildArgv)
+
+	// Writable are folders beside WorkDir that the agent has to write into.
+	Writable []string
 }

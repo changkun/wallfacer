@@ -25,21 +25,26 @@ func (codexHarness) ID() ID { return Codex }
 // BuildArgv assembles the codex argv for a Request. The shape mirrors
 // codex-agent.sh and host_codex.go:
 //
-//	codex exec --full-auto --sandbox workspace-write --skip-git-repo-check
+//	codex exec --sandbox workspace-write --skip-git-repo-check
 //	           --json --color never
-//	           [--model <model>]
+//	           [--add-dir <folder>]... [--model <model>]
 //	           <prompt>
+//
+// The sandbox lets the agent write into its working folder, the temporary
+// folder and the ones that are added.
 //
 // SessionID is ignored because
 // codex exec does not support session resume via a stable flag.
 func (codexHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
 	argv := []string{
 		"exec",
-		"--full-auto",
 		"--sandbox", "workspace-write",
 		"--skip-git-repo-check",
 		"--json",
 		"--color", "never",
+	}
+	for _, dir := range req.Writable {
+		argv = append(argv, "--add-dir", dir)
 	}
 	if req.Model != "" {
 		argv = append(argv, "--model", req.Model)

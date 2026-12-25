@@ -4,6 +4,7 @@
 package harness
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -24,7 +25,6 @@ func TestCodex_BuildArgv_Basic(t *testing.T) {
 
 	joined := strings.Join(argv, " ")
 	mustContain := []string{
-		"--full-auto",
 		"--sandbox workspace-write",
 		"--skip-git-repo-check",
 		"--json",
@@ -37,6 +37,24 @@ func TestCodex_BuildArgv_Basic(t *testing.T) {
 	}
 	if argv[len(argv)-1] != "do it" {
 		t.Errorf("prompt should be last arg, got %q", argv[len(argv)-1])
+	}
+}
+
+// The version 0.180 of codex ends with an error when it gets an option that it
+// does not know, such as --full-auto, which earlier versions had.
+func TestCodex_BuildArgv_OnlyKnownOptions(t *testing.T) {
+	argv, _, err := codexHarness{}.BuildArgv(Request{Prompt: "do it", Model: "gpt-5", Writable: []string{"/tasks/a"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	known := []string{"--sandbox", "--skip-git-repo-check", "--json", "--color", "--add-dir", "--model"}
+	for _, arg := range argv {
+		if strings.HasPrefix(arg, "-") && !slices.Contains(known, arg) {
+			t.Errorf("codex exec does not know %s", arg)
+		}
+	}
+	if joined := strings.Join(argv, " "); !strings.Contains(joined, "--add-dir /tasks/a") {
+		t.Errorf("argv = %s, want the folder that the agent may write into", joined)
 	}
 }
 

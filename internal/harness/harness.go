@@ -56,6 +56,7 @@ type Harness interface {
 type Request struct {
 	Prompt     string
 	Cwd        string
+	Writable   []string   // folders beside Cwd that a sandbox must let the agent write into
 	Model      string     // harness-specific format (e.g. "sonnet" vs "openai/gpt-5")
 	SessionID  string     // empty ⇒ new session; non-empty ⇒ resume
 	Permission Permission // ReadOnly | Edit | Full

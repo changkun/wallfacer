@@ -27,7 +27,7 @@ import (
 // exists so the harness owns the wire knowledge; once upstream callers pass
 // Request directly to Launch, the function disappears.
 func requestFromClaudeSpec(spec Spec) harness.Request {
-	var req harness.Request
+	req := harness.Request{Writable: spec.Writable}
 	cmd := spec.Cmd
 	for i := 0; i < len(cmd); i++ {
 		switch cmd[i] {
