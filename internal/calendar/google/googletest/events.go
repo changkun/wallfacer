@@ -167,9 +167,10 @@ func (s *Server) listed(calendar string, from, to time.Time) []event {
 // year when these are zero.
 func occurrences(series event, from, to time.Time) []event {
 	start, end := momentOf(series["start"]), momentOf(series["end"])
-	lines := []string{}
-	for _, line := range series["recurrence"].([]any) {
-		lines = append(lines, line.(string))
+	rules, _ := series["recurrence"].([]any)
+	lines := make([]string, 0, len(rules))
+	for _, line := range rules {
+		lines = append(lines, fmt.Sprint(line))
 	}
 	set, err := rrule.StrSliceToRRuleSetInLoc(lines, start.Location())
 	if err != nil {
@@ -181,7 +182,7 @@ func occurrences(series event, from, to time.Time) []event {
 	}
 	var all []event
 	for _, at := range set.Between(from.AddDate(0, 0, -1), to, true) {
-		one := event(maps.Clone(series))
+		one := maps.Clone(series)
 		delete(one, "recurrence")
 		one["start"], one["end"] = like(series["start"], at), like(series["end"], at.Add(end.Sub(start)))
 		one["originalStartTime"], one["recurringEventId"] = one["start"], series["id"]

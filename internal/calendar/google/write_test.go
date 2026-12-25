@@ -391,10 +391,9 @@ func TestChange_WhatWasChangedElsewhere(t *testing.T) {
 		"while it is written": func(g *googletest.Server) {
 			g.Refuse(func(w http.ResponseWriter, r *http.Request) {
 				if r.Header.Get("If-Match") != "" {
-					googletest.Fail(w, http.StatusPreconditionFailed, "conditionNotMet")
-				} else {
-					g.Pass(w, r)
+					r.Header.Set("If-Match", `"the one of a moment ago"`)
 				}
+				g.Pass(w, r)
 			})
 		},
 	} {
@@ -511,6 +510,54 @@ func TestChange_WithoutTheRight(t *testing.T) {
 	c, _ := connected(t, g)
 	_, err := c.Add(t.Context(), ana, calendar.Entry{Title: "Dentist", Start: at(t, "2026-12-29T14:00:00Z"), End: at(t, "2026-12-29T15:00:00Z")})
 	wantError(t, err, calendar.ErrOnlyRead)
+
+	g.SetEvents(ana, series(`"RRULE:FREQ=DAILY"`))
+	e, err := c.Load(t.Context(), ana, "theirs", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantError(t, c.Remove(t.Context(), ana, e.ID, e.Version), calendar.ErrOnlyRead)
+	e.Title = "Pilates"
+	_, _, err = c.Change(t.Context(), ana, e)
+	wantError(t, err, calendar.ErrOnlyRead)
+	wantIs(t, "title", g.Event(t, ana, "theirs")["summary"], "Yoga")
+}
+
+func TestLoad_WhatIsNotThere(t *testing.T) {
+	t.Parallel()
+	_, c := writing(t)
+	_, err := c.Load(t.Context(), ana, "nothing", false)
+	wantError(t, err, calendar.ErrNoSuchEntry)
+	wantError(t, c.Remove(t.Context(), ana, "nothing", ""), calendar.ErrNoSuchEntry)
+}
+
+// One of a series of whole days is known by the day on which it was to be.
+func TestSeries_OfWholeDays(t *testing.T) {
+	t.Parallel()
+	g, c := writing(t)
+	made, err := c.Add(t.Context(), ana, calendar.Entry{
+		Title: "Fast", AllDay: true, Start: at(t, "2026-12-28T00:00:00+01:00"), End: at(t, "2026-12-29T00:00:00+01:00"),
+		Repeat: &schedule.Daily{At: "00:00", Days: []time.Weekday{time.Monday, time.Thursday}, Zone: "Europe/Berlin"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantIs(t, "days", starts(t, c, "Fast"), []string{"Mon 00:00", "Thu 00:00"})
+	from := at(t, "2026-12-31T00:00:00Z")
+	events, err := c.Events(t.Context(), ana, from, from.AddDate(0, 0, 1))
+	if err != nil || len(events) != 1 {
+		t.Fatalf("got %+v, %v", events, err)
+	}
+	one, err := c.Load(t.Context(), ana, events[0].ID, false)
+	if err != nil || !one.AllDay || one.UID != made.UID || one.Occurrence == nil || !one.Occurrence.Equal(from) {
+		t.Fatalf("got %+v, %v", one, err)
+	}
+	one.Start, one.End = one.Start.AddDate(0, 0, 1), one.End.AddDate(0, 0, 1)
+	if _, _, err := c.Change(t.Context(), ana, one); err != nil {
+		t.Fatal(err)
+	}
+	wantIs(t, "days", starts(t, c, "Fast"), []string{"Mon 00:00", "Fri 00:00"})
+	wantIs(t, "mails", g.Mails(), 0)
 }
 
 func TestChange_WithATokenThatHasEnded(t *testing.T) {
