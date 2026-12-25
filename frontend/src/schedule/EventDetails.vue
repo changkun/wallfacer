@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // An event beside the list: when and where it is, who comes, the way into its call,
 // and what should happen.
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { api } from '../api/client';
 import type { Calendar, PlannedEvent } from '../api/types';
 import { addDays, dayNamedBy } from '../lib/days';
@@ -16,6 +16,10 @@ import PlanField from './PlanField.vue';
 
 const props = defineProps<{ event: PlannedEvent; calendar?: Calendar; now: number }>();
 const emit = defineEmits<{ close: []; edit: []; changed: [] }>();
+
+// On a narrow page the event is above the list, which can be far away from the entry.
+const box = ref<HTMLElement>();
+onMounted(() => box.value?.scrollIntoView({ block: 'nearest' }));
 
 const dialog = useDialogStore();
 const title = computed(() => eventTitle(props.event));
@@ -55,7 +59,7 @@ async function remove(which: 'one' | 'all') {
 </script>
 
 <template>
-  <aside class="event" :aria-label="title">
+  <aside ref="box" class="event" :aria-label="title">
     <header class="event__head">
       <h2 class="event__title">{{ title }}</h2>
       <button v-if="mine" type="button" class="icon-btn sm" title="Edit" aria-label="Edit the event" @click="emit('edit')"><AppIcon name="edit" :size="14" /></button>
@@ -90,6 +94,7 @@ async function remove(which: 'one' | 'all') {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  scroll-margin: 16px;
   padding: 14px 16px 16px;
   border: 1px solid var(--rule);
   border-radius: var(--r-lg);
