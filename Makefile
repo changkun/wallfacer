@@ -4,7 +4,7 @@ SHELL            := /bin/bash
 -include .env
 export
 
-.PHONY: build build-binary server frontend-build api-contract fmt hooks check lint-js lint-truncate test-all lint-all test-frontend e2e-lifecycle e2e-dependency-dag ui-test commit-seq push-once web-frontend web-run web-dev web-docker
+.PHONY: build build-binary server frontend-build api-contract fmt hooks check lint-js lint-truncate test-all lint-all test-frontend e2e-lifecycle e2e-dependency-dag ui-test web-run web-dev web-docker
 
 # Full build gate: fmt + frontend assets + the shared bar and the repo's own
 # checks + binary.
@@ -110,9 +110,7 @@ ui-test:
 
 # ---- wallfacerd (wf.latere.ai) ----
 
-web-frontend: frontend-build                                             ## Build wallfacerd frontend for embedding
-
-web-run: web-frontend                                                    ## Run wallfacerd locally (embedded SPA)
+web-run: frontend-build                                                  ## Run wallfacerd locally (embedded SPA)
 	go run . web -addr :8080
 
 web-dev:                                                                 ## Run wallfacerd dev stack (Go :8080 + Vite :5173)
@@ -120,28 +118,6 @@ web-dev:                                                                 ## Run 
 
 web-docker:                                                              ## Build wallfacerd Docker image
 	docker build -f Dockerfile.wallfacerd -t wallfacerd:dev .
-
-# Create one sequential commit with style-checked message + required body.
-# Usage:
-#   git add <files>
-#   make commit-seq MSG="internal/handler: fix sandbox gating" DESC="Validate codex readiness before allowing task creation."
-commit-seq:
-ifndef MSG
-	$(error MSG is required. Example: MSG="internal/runner: fix fallback logic")
-endif
-ifndef DESC
-	$(error DESC is required. Example: DESC="Explain what changed and why.")
-endif
-	./scripts/commit-seq.sh "$(MSG)" "$(DESC)"
-
-# Push once after all sequential commits are created.
-# Usage:
-#   make push-once
-#   make push-once REMOTE=origin BRANCH=main
-REMOTE ?= origin
-BRANCH ?= $(shell git branch --show-current)
-push-once:
-	./scripts/push-once.sh "$(REMOTE)" "$(BRANCH)"
 
 # Releases are automated. Push a version tag and the Release workflow
 # (.github/workflows/release.yml) builds the binaries, pushes the image,

@@ -1,8 +1,8 @@
 // gen-docs-index.mjs — derive the cloud docs index from docs/guide/usage.md.
 //
 // The Go server builds the local-mode docs sidebar by parsing the
-// "## Reading Order" section of usage.md (parseReadingOrder in
-// internal/cli/server.go). The cloud SPA cannot read the embedded FS at
+// "## Reading Order" section of usage.md (readingOrder in
+// internal/handler/docs.go). The cloud SPA cannot read the embedded FS at
 // build time, so this script derives the same structure into
 // frontend/src/site/docs.ts. usage.md stays the single source of truth;
 // re-run this after editing its Reading Order:
