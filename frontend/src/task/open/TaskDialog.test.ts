@@ -51,6 +51,15 @@ describe('the open task', () => {
     expect(document.querySelector('.landing pre')!.textContent).toBe(stop.detail);
   });
 
+  it('says which note it comes from, also when that was deleted', async () => {
+    await open({ note_id: 'n1' }, { 'GET /notes/n1': { id: 'n1', title: 'Weekly planning' } });
+    expect(fact('Comes from')).toBe('Weekly planning');
+    expect(control('Weekly planning').getAttribute('href')).toBe('/notes/n1');
+    document.body.replaceChildren();
+    await open({ note_id: 'n1' }, { 'GET /notes/n1': new Refusal(404, 'There is no such note.') });
+    expect(fact('Comes from')).toBe('A note that was deleted');
+  });
+
   it('settles there what keeps the work from landing', async () => {
     let questions: object[] = [{ folder: '/code/tally', branch: 'main', here: 1, remote: 2 }];
     const { server } = await open({ status: 'committing', targets: { '/code/tally': 'main' }, landing: { accepted_at: new Date().toISOString(), in: { '/code/tally': { place: 1, held: true } } } }, {
