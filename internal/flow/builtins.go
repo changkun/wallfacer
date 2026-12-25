@@ -14,7 +14,7 @@ var builtins = []Flow{
 	{
 		Slug:        "implement",
 		Name:        "Implement",
-		Description: "Implement, test, then commit with a generated message and oversight.",
+		Description: "One agent works on the task and another one can test the result.",
 		Steps: []Step{
 			{AgentSlug: "impl"},
 			{AgentSlug: "test"},
