@@ -10,6 +10,7 @@ const chooseIn = (list, name) => async (page) => {
   await page.getByLabel(list, { exact: true }).last().click();
   await page.getByRole('option', { name }).click();
 };
+const item = (name) => (page) => page.getByRole('menuitem', { name }).click();
 const node = (name) => (page) => page.locator(`svg [aria-label^="${name}"]`).first().click();
 const choose = (name) => (page) => page.getByRole('combobox', { name }).click();
 const keys = (...all) => async (page) => { for (const k of all) await page.keyboard.press(k); };
@@ -52,8 +53,8 @@ const answers = (address, what) => (page) => page.route(address, async (route) =
   await route.fulfill({ response: answer, json: { ...await answer.json(), ...what } });
 });
 
-// The calendars of somebody on a Mac: one that is read, one with a choice, and one that
-// macOS has to be asked about again.
+// The calendars of somebody on a Mac: one that is read, one that macOS has to be asked
+// about again, and an account at Google in which nobody has allowed changes yet.
 const CALENDARS = {
   mac: true,
   google: { client_id: '1234-tally.apps.googleusercontent.com', has_secret: true },
@@ -65,7 +66,32 @@ const CALENDARS = {
       problem: { account: 'a2', name: 'Calendar of this Mac', code: 'not_permitted', since: new Date(Date.now() - 25 * 3_600_000).toISOString() },
       calendars: [{ id: 'a2/1', name: 'Family', account: 'iCloud' }, { id: 'a2/2', name: 'Work', account: 'Exchange' }, { id: 'a2/3', name: 'Birthdays', account: 'Other', hidden: true }],
     },
+    {
+      id: 'a3', kind: 'google', name: 'mara@example.com', of: 'mara@example.com', read_at: new Date(Date.now() - 3 * 60_000).toISOString(),
+      calendars: [{ id: 'a3/1', name: 'mara@example.com', account: 'mara@example.com', only_read: true }],
+    },
   ],
+};
+
+// A calendar at Google into which events can be put: one of a series there, and one with
+// another person in it.
+const withGoogle = async (page) => {
+  const day = (days, hour) => new Date(new Date(Date.now() + days * 86_400_000).setHours(hour, 0, 0, 0)).toISOString();
+  const calendar = { id: 'a3/1', name: 'mara@example.com', account: 'mara@example.com', color: '#0b8043', writable: true };
+  const one = { calendar: calendar.id, uid: 'yoga', title: 'Yoga', place: 'Studio on Mill Road', start: day(1, 18), end: day(1, 19) };
+  const events = [
+    { ...one, id: 'yoga_1', occurrence: day(1, 18), link: 'https://www.google.com/calendar/event?eid=1' },
+    {
+      ...one, uid: 'hours', title: 'What counts as an hour', place: 'Room 4', start: day(1, 11), end: day(1, 12), fixed: 'others', link: 'https://www.google.com/calendar/event?eid=2',
+      people: [{ name: 'Jonas', answer: 'accepted' }, { name: 'Mara', me: true, answer: 'accepted' }],
+    },
+  ];
+  await page.route('**/api/schedule?*', async (route) => {
+    const answer = await route.fetch();
+    const read = await answer.json();
+    await route.fulfill({ response: answer, json: { ...read, calendars: [...read.calendars, calendar], events: [...read.events, ...events] } });
+  });
+  await page.route('**/api/schedule/events/yoga_1?*', (route) => route.fulfill({ json: { ...one, id: 'yoga_1', occurrence: day(1, 18), version: '1' } }));
 };
 
 /** Has the server say that a task has changed, once the page has them all. change gets the task and its folder. */
@@ -284,6 +310,10 @@ export const SCENES = {
     before: answers('**/api/schedule?*', { problems: [{ account: 'a1', name: 'Team', code: 'refused', since: new Date().toISOString() }] }),
   },
   'schedule-new': { at: '/schedule', open: press('New entry') },
+  'schedule-new-in': { at: '/schedule', before: withGoogle, open: steps(press('New entry'), chooseIn('Calendar', /^mara/)) },
+  'schedule-of-series': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit the event')) },
+  'schedule-one-alone': { at: '/schedule', before: withGoogle, open: steps(press(/Yoga/), press('Edit the event'), item('Only this one')) },
+  'schedule-of-others': { at: '/schedule', before: withGoogle, open: press(/What counts as an hour/) },
   'schedule-work': { at: '/schedule', open: steps(press('New entry'), press('Start a task'), chooseIn('How often', 'Again and again')) },
   routines: { at: '/schedule?tab=routines' },
   'routine-new': { at: '/schedule?tab=routines', open: steps(press('New routine'), press(/^More options/)) },
