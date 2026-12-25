@@ -25,7 +25,7 @@ describe('the search', () => {
 
   it('cuts a text at a whole word before the match, and leaves a short one whole', () => {
     expect(excerpt(['nothing', 'Fix the\n  rail'], 'RAIL')).toBe('Fix the rail');
-    expect(excerpt([`${'word '.repeat(20)}rail`], 'rail')).toBe(`…${'word '.repeat(7)}rail`);
+    expect(excerpt([`${'word '.repeat(20)}rail`], 'rail')).toBe(`…${'word '.repeat(4)}rail`);
     expect(excerpt(['nothing'], 'rail')).toBeUndefined();
   });
 

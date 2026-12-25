@@ -74,7 +74,7 @@ export function find<T>(items: readonly T[], query: string, limit: number, words
     .map((m) => m.item);
 }
 
-const BEFORE = 40;
+const BEFORE = 24;
 const AFTER = 200;
 
 /** The part of the first text that contains the query, on one line and with a few words before it. */
