@@ -50,7 +50,7 @@ func RunAuth(configDir string, args []string) {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		if err := run(ctx, configDir, args[1:]); err != nil {
-			fmt.Fprintf(os.Stderr, "wallfacer auth %s: %v\n", args[0], err)
+			fmt.Fprintf(plainText{os.Stderr}, "wallfacer auth %s: %v\n", args[0], err)
 			stop()
 			os.Exit(1)
 		}
@@ -102,7 +102,7 @@ func runAuthLogin(ctx context.Context, configDir string, args []string) error {
 	noBrowser := fs.Bool("no-browser", false, "do not open the browser automatically")
 	_ = fs.Parse(args) // it exits on an error
 	if fsSet(fs, "server") {
-		j := joiner{kept: client.In(*envFile), out: os.Stderr, open: openBrowser}
+		j := joiner{kept: client.In(*envFile), out: plainText{os.Stderr}, open: openBrowser}
 		if *noBrowser {
 			j.open = nil
 		}
@@ -148,7 +148,7 @@ func runAuthLogout(ctx context.Context, configDir string, args []string) error {
 	envFile := envFileFlag(fs, configDir)
 	_ = fs.Parse(args) // it exits on an error
 
-	joined, err := joiner{kept: client.In(*envFile), out: os.Stderr}.forget(ctx)
+	joined, err := joiner{kept: client.In(*envFile), out: plainText{os.Stderr}}.forget(ctx)
 	if err != nil {
 		return err
 	}
@@ -174,7 +174,7 @@ func runAuthWhoami(ctx context.Context, configDir string, args []string) error {
 	envFile := envFileFlag(fs, configDir)
 	_ = fs.Parse(args) // it exits on an error
 
-	joined, err := joiner{kept: client.In(*envFile), out: os.Stderr}.show(ctx)
+	joined, err := joiner{kept: client.In(*envFile), out: plainText{os.Stderr}}.show(ctx)
 	if err != nil {
 		return err
 	}

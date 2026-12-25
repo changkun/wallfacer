@@ -4,6 +4,7 @@
 package cli
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"unicode"
 
 	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/joining/client"
@@ -138,6 +140,23 @@ func (j joiner) show(ctx context.Context) (bool, error) {
 	}
 	_, _ = fmt.Fprintln(j.out, describe(client.Membership{Server: m.Server, Account: now}))
 	return true, nil
+}
+
+// plainText writes text without what would steer the terminal. Names, codes and
+// refusals come from a server, and nobody says that it is a good one.
+type plainText struct{ io.Writer }
+
+func (t plainText) Write(text []byte) (int, error) {
+	plain := bytes.Map(func(r rune) rune {
+		if unicode.IsControl(r) && r != '\n' {
+			return -1
+		}
+		return r
+	}, text)
+	if _, err := t.Writer.Write(plain); err != nil {
+		return 0, err
+	}
+	return len(text), nil
 }
 
 func describe(m client.Membership) string {

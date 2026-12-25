@@ -7,12 +7,14 @@ import (
 	"bufio"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/joining/client"
 )
 
@@ -137,6 +139,29 @@ func TestCommand_AuthWhenTheServerForgot(t *testing.T) {
 		t.Errorf("the computer still holds on to the server: %v", err)
 	}
 	contains(t, "whoami", auth(dir, "whoami"), "not signed in", store.Path)
+}
+
+// What a server says is shown as text. It cannot steer the terminal.
+func TestCommand_AuthPrintsNoTerminalCodes(t *testing.T) {
+	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(w, `{"error":{"code":"no","message":"\u001b[2JNo entry."}}`)
+	}))
+	defer bad.Close()
+	code, out := runCommand(t, t.TempDir(), []string{"ENV_FILE="}, "auth", "login", "--no-browser", "--server", bad.URL)
+	if code != 1 || !strings.Contains(out, "No entry.") || strings.Contains(out, "\x1b") {
+		t.Errorf("exit code %d, output %q", code, out)
+	}
+
+	ownSignIn(t)
+	dir := t.TempDir()
+	m := client.Membership{Server: client.Server(bad.URL), Account: joining.Account{Person: "Ada\x1b]0;x\x07", Organization: "Acme"}}
+	if err := client.In(filepath.Join(dir, ".env")).Save(m, "t-1"); err != nil {
+		t.Fatal(err)
+	}
+	if said := auth(dir, "whoami"); !strings.Contains(said, "Ada") || strings.ContainsAny(said, "\x1b\x07") {
+		t.Errorf("whoami says %q", said)
+	}
 }
 
 // TestCommand_AuthLoginAtAServerWithoutASignIn holds what a person reads who
