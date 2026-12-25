@@ -4,6 +4,9 @@
 package adversarial
 
 import (
+	"context"
+	"sync"
+
 	toposadv "latere.ai/x/topos/adversarial"
 	reviewClaude "latere.ai/x/topos/adversarial/claude"
 )
@@ -22,4 +25,36 @@ func NewSessionProposer(sessionID, cwd string) toposadv.Proposer {
 		return nil
 	}
 	return reviewClaude.NewProposer(sessionID, cwd, reviewClaude.WithProposerReadOnly())
+}
+
+// newTokensOnly keeps the cache tokens of a proposer out of what the engine
+// counts. The engine adds them to the token budget for the proposer and not for
+// a critic, and a proposer reads its whole session from the cache in each round.
+type newTokensOnly struct {
+	toposadv.Proposer
+
+	mu    sync.Mutex
+	cache CacheTokens
+}
+
+// FirstRound implements [toposadv.Proposer].
+func (p *newTokensOnly) FirstRound(ctx context.Context, pointer string) (*toposadv.ProposerResult, error) {
+	return p.withoutCache(p.Proposer.FirstRound(ctx, pointer))
+}
+
+// NextRound implements [toposadv.Proposer].
+func (p *newTokensOnly) NextRound(ctx context.Context, forkID, pointer string) (*toposadv.ProposerResult, error) {
+	return p.withoutCache(p.Proposer.NextRound(ctx, forkID, pointer))
+}
+
+func (p *newTokensOnly) withoutCache(res *toposadv.ProposerResult, err error) (*toposadv.ProposerResult, error) {
+	if err != nil {
+		return nil, err
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.cache.Read += res.Usage.CacheRead
+	p.cache.Creation += res.Usage.CacheCreate
+	res.Usage.CacheRead, res.Usage.CacheCreate = 0, 0
+	return res, nil
 }

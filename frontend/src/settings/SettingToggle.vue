@@ -33,6 +33,6 @@ const emit = defineEmits<{ 'update:modelValue': [boolean] }>();
   pointer-events: none;
 }
 .setting-toggle .seg-btn.on:last-child {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 </style>

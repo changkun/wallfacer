@@ -6,7 +6,9 @@ vi.mock('../api/client', () => ({ api: apiMock }));
 
 import { useWorkspacesStore } from './workspaces';
 import { useConfigStore } from './config';
+import { useTaskStore } from './tasks';
 import { useUiStore } from './ui';
+import { aTask } from '../../tests/task';
 
 function ws(over: Partial<{ id: string; name: string; folders: string[]; dormant: boolean; active: boolean }> = {}) {
   return { id: 'w1', name: 'One', folders: ['/a'], dormant: false, active: false, ...over };
@@ -124,6 +126,21 @@ describe('workspaces store activate', () => {
     expect(store.isActive('w1')).toBe(false);
     // The tasks store (config-bearing) reflects the switch.
     expect(useConfigStore().server?.workspace_id).toBe('w2');
+  });
+
+  it('shows none of the tasks of the workspace before while the new ones load', async () => {
+    const store = useWorkspacesStore();
+    useTaskStore().replace([aTask({ id: 'old' })]);
+    let answer!: (tasks: unknown) => void;
+    apiMock
+      .mockResolvedValueOnce({ workspaces: ['/c'], workspace_id: 'w2' })
+      .mockReturnValueOnce(new Promise((r) => { answer = r; }));
+    const switching = store.activate('w2');
+    await vi.waitFor(() => expect(store.activeId).toBe('w2'));
+    expect(useTaskStore().tasks).toEqual([]);
+    answer([aTask({ id: 'new' })]);
+    await switching;
+    expect(useTaskStore().tasks.map((t) => t.id)).toEqual(['new']);
   });
 
   // The blocking overlay (ui.switchingWorkspace) must be raised for the whole

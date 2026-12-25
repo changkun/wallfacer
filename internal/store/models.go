@@ -198,7 +198,7 @@ type TaskStatus string
 // TaskStatus constants. See allowedTransitions for the full state machine.
 const (
 	TaskStatusBacklog    TaskStatus = "backlog"     // initial state; not yet started
-	TaskStatusInProgress TaskStatus = "in_progress" // agent is running in a container
+	TaskStatusInProgress TaskStatus = "in_progress" // an agent works on it
 	TaskStatusWaiting    TaskStatus = "waiting"     // agent stopped, waiting for user feedback
 	TaskStatusCommitting TaskStatus = "committing"  // commit pipeline running (merge, push)
 	TaskStatusDone       TaskStatus = "done"        // completed successfully

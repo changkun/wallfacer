@@ -106,5 +106,6 @@ const THEMES = [
 }
 .palette__note {
   margin-left: auto;
+  color: var(--ink-2);
 }
 </style>

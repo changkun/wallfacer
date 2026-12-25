@@ -123,7 +123,7 @@ async function remove() {
 }
 .workspace-error {
   margin: 0 0 10px;
-  color: var(--err);
+  color: var(--err-ink);
 }
 .row-help.workspace-error {
   margin: 0;

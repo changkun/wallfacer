@@ -94,11 +94,12 @@
   --bg-raised: var(--bg-sunk);
   --bg-input: var(--bg-sunk);
 
-  /* Ink. --ink-3 clears WCAG AA (5.0:1) on --bg; the design-system test
-     holds every palette to that line. */
+  /* Ink. --ink, --ink-2 and --ink-3 are for text and clear WCAG AA on every
+     surface of every palette (the design-system test holds them to it).
+     --ink-4 is for marks and placeholders, never for words to be read. */
   --ink: #141311;
   --ink-2: #55524c;
-  --ink-3: #6f6c66;
+  --ink-3: #686560;
   --ink-4: #9a978f;
 
   /* Rules */
@@ -106,9 +107,9 @@
   --rule-2: rgba(20, 19, 17, 0.14);
 
   /* Accent — clay. The one hue for what the operator acts on. */
-  --accent: #c45a33;
+  --accent: #bd5530;
   --accent-2: #a84e2e;
-  --accent-fg: #ffffff; /* text on an accent fill, both themes */
+  --accent-fg: #ffffff; /* text on an accent fill */
   --accent-soft: rgba(196, 90, 51, 0.1);
   --accent-tint: rgba(196, 90, 51, 0.08);
   --accent-line: rgba(196, 90, 51, 0.28);
@@ -145,22 +146,21 @@
   /* Overlay scrim behind dialogs and the command palette. Tint only, no blur. */
   --glass-dim: rgba(20, 19, 17, 0.28);
 
-  /* Tint pairs derive from the ramp: a badge is its own state color on a
-     wash of itself. Palettes never set these. */
+  /* Derived from the ramp, never set by a palette: a wash of each color to lie
+     on, and the color as text. A color that reads well as an area is too light
+     for small letters, so its text form is drawn towards the ink. */
   --tint-blue: color-mix(in srgb, var(--run) 14%, transparent);
-  --tint-blue-ink: var(--run);
   --tint-amber: color-mix(in srgb, var(--warn) 16%, transparent);
-  --tint-amber-ink: var(--warn);
   --tint-green: color-mix(in srgb, var(--ok) 14%, transparent);
-  --tint-green-ink: var(--ok);
   --tint-plum: color-mix(in srgb, var(--purple) 14%, transparent);
-  --tint-plum-ink: var(--purple);
-  --tint-purple: var(--tint-plum);
-  --tint-purple-ink: var(--tint-plum-ink);
   --tint-red: color-mix(in srgb, var(--err) 14%, transparent);
-  --tint-red-ink: var(--err);
   --tint-neutral: color-mix(in srgb, var(--ink) 6%, transparent);
-  --tint-neutral-ink: var(--ink-2);
+  --accent-ink: color-mix(in srgb, var(--accent) 70%, var(--ink));
+  --ok-ink: color-mix(in srgb, var(--ok) 70%, var(--ink));
+  --warn-ink: color-mix(in srgb, var(--warn) 70%, var(--ink));
+  --run-ink: color-mix(in srgb, var(--run) 70%, var(--ink));
+  --err-ink: color-mix(in srgb, var(--err) 70%, var(--ink));
+  --purple-ink: color-mix(in srgb, var(--purple) 70%, var(--ink));
 
   /* Legacy aliases consumed by existing CSS */
   --text: var(--ink);
@@ -253,6 +253,7 @@
 
   --accent: #e07a51;
   --accent-2: #ec8f69;
+  --accent-fg: #101012;
   --accent-soft: rgba(224, 122, 81, 0.16);
   --accent-tint: rgba(224, 122, 81, 0.12);
   --accent-line: rgba(224, 122, 81, 0.4);

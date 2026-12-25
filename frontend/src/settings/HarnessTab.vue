@@ -72,6 +72,6 @@ const choosing = useAction((patch: EnvUpdatePayload) => save(patch), {
 .harness-error {
   margin: 0;
   font-size: 12px;
-  color: var(--err);
+  color: var(--err-ink);
 }
 </style>

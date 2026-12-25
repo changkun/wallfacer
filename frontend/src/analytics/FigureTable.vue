@@ -118,7 +118,7 @@ defineProps<{
   color: inherit;
 }
 .figures-link:hover {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 @media (max-width: 720px) {
   /* The name stays while the numbers are scrolled past it. */

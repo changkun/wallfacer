@@ -3,13 +3,14 @@
 // and into In progress to start it. A phone shows one column at a time.
 import { computed, ref } from 'vue';
 import draggable from 'vuedraggable';
-import type { Task, TasksArchived, TasksUnarchived } from '../api/types';
+import type { Task, TasksArchived, TasksUnarchived, TaskUsage } from '../api/types';
 import { api } from '../api/client';
 import { cost, count, plural } from '../lib/format';
 import { useConfigStore } from '../stores/config';
 import { useUiStore } from '../stores/ui';
 import { useRoutineActions } from '../routines/schedule';
 import { useTaskActions } from '../task/actions';
+import { inputTokens } from '../task/notes';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
@@ -58,10 +59,10 @@ function start({ added }: Moved) {
 
 const done = computed(() => columns.value.done.shown);
 const spent = computed(() => {
-  const sum = (of: 'cost_usd' | 'input_tokens' | 'output_tokens') => done.value.reduce((n, t) => n + (t.usage?.[of] ?? 0), 0);
-  const total = sum('cost_usd');
+  const sum = (of: (usage: TaskUsage) => number) => done.value.reduce((n, t) => n + of(t.usage), 0);
+  const total = sum((u) => u.cost_usd);
   if (!total) return null;
-  return { text: cost(total), title: `${plural(done.value.length, 'task')}: ${count(sum('input_tokens'))} tokens in, ${count(sum('output_tokens'))} out` };
+  return { text: cost(total), title: `${plural(done.value.length, 'task')}: ${count(sum(inputTokens))} tokens in, ${count(sum((u) => u.output_tokens))} out` };
 });
 const archiving = useAction(
   async () => (await api<TasksArchived>('POST', '/api/tasks/archive-done', { ids: done.value.map((t) => t.id) })).archived ?? [],

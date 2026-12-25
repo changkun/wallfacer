@@ -29,7 +29,7 @@ const choosing = useAction(async () => {
     if (path) add(path);
   } catch (e) {
     // The server runs without a desktop, as in the cloud.
-    if (!(e instanceof ApiError && e.status === 501)) throw e;
+    if (!(e instanceof ApiError && e.code === 'folder_picker_unavailable')) throw e;
     noSystemDialog.value = true;
     browsing.value = true;
   }

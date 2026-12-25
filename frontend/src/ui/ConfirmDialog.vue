@@ -92,7 +92,7 @@ watch(text, (value) => dialog.setPromptValue(value), { flush: 'sync' });
 .confirm-icon {
   flex: none;
   margin-top: 1px;
-  color: var(--err);
+  color: var(--err-ink);
 }
 .confirm-main {
   flex: 1;

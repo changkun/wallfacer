@@ -4,24 +4,15 @@ status: complete
 depends_on:
   - specs/shared/console-redesign/tokens-and-primitives.md
 affects:
-  - frontend/src/shell/AppLayout.vue
-  - frontend/src/components/Sidebar.vue
-  - frontend/src/shell/AppRail.vue
-  - frontend/src/shell/Topbar.vue
-  - frontend/src/shell/WorkspaceChip.vue
-  - frontend/src/components/StatusBar.vue
-  - frontend/src/shell/BranchDropdown.vue
-  - frontend/src/shell/AccountControl.vue
-  - frontend/src/styles/status-bar.css
-  - frontend/src/styles/header/
+  - frontend/src/shell/
+  - frontend/src/ui/
+  - frontend/src/stores/
+  - frontend/src/terminal/
   - frontend/src/styles/rail.css
   - frontend/src/styles/topbar.css
-  - frontend/src/stores/ui.ts
-  - frontend/tests/sidebarProductSwitcher.test.ts
-  - frontend/tests/sidebarWorkspacePopover.test.ts
 effort: large
 created: 2026-09-05
-updated: 2026-09-05
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -30,169 +21,102 @@ dispatched_task_id: null
 
 ## Overview
 
-The rail, the inset main card, and the topbar. This is the change that makes
-the console one system: every page sits inside it. It replaces latere-ui's
-`ConsoleSidebar` with a rail wallfacer owns, drops the border seam and the
-status bar, and gives every page one 52px topbar with a crumb and its actions.
-
-## Current State
-
-- `Sidebar.vue` (435 lines) builds a `ConsoleNavModel` and renders
-  `ConsoleSidebar` with slots for logo, top (workspace switcher + popover),
-  icons, presence, and foot (`AccountControl`). Its scoped CSS fights the
-  package's capsule geometry with `!important`. Nav items: Chat, Plan,
-  Whiteboard, Artifacts, Board (unread dot), Agents, Routines, Mission
-  Control; Inspect: Terminal (action), Analytics; bottom: Docs, Settings.
-- `AppLayout.vue`: `.app-shell` flex, `.app-main` column with the disconnect
-  banner, `DockWorkspace`, `StatusBar`, then the overlays. Keyboard bindings
-  via `useKeyboard`.
-- `StatusBar.vue` (291 lines) + `status-bar.css` (345 lines): connection dot
-  and label, workspace label, per-workspace branch chip with ahead/behind
-  badges and Sync/Push/Rebase actions (`BranchDropdown.vue`), in-progress and
-  waiting counts, Map, Shortcuts, Terminal buttons.
-- Page headers are per page: `BoardPage` renders `.app-header`
-  (`styles/header/content-header.css`) with the editor tab strip, `SearchBar`,
-  explorer, automation, trash icon buttons; `PlanPage` has its own filter
-  row; other pages have none.
-- `tests/sidebarProductSwitcher.test.ts` and `sidebarWorkspacePopover.test.ts`
-  mount `Sidebar.vue`.
-
-## Architecture
+The frame around every page: the rail on the left, the bar on top, the page, the
+panels docked beside it, and the dialogs that every page can open.
 
 ```mermaid
 flowchart LR
-  AppLayout --> AppRail
-  AppLayout --> Main[".app-main (inset card)"]
-  Main --> Topbar
-  Main --> DockWorkspace
-  AppRail --> Brand
-  AppRail --> WorkspaceChip["WorkspaceChip<br/>switcher · connection dot · branch row"]
-  AppRail --> Nav["nav groups<br/>Board carries running+waiting count"]
-  AppRail --> AccountControl
-  Topbar --> Crumb["crumb: workspace › page › leaf"]
-  Topbar --> Actions["page actions slot · terminal · palette"]
+  L[AppLayout] --> R["AppRail<br/>workspace, branches, search,<br/>pages, account"]
+  L --> M["page card"]
+  M --> T["Topbar<br/>where you are, controls of the page,<br/>chat, terminal, shortcuts"]
+  M --> D["DockWorkspace<br/>page and terminal"]
+  L --> O["dialogs, search, chat window, notices"]
 ```
 
-Pages contribute to the topbar through a small store slice: `ui.topbar =
-{ crumb: string[], actions?: Component }`, set in `onMounted` and cleared in
-`onUnmounted`. Board sets its search and icon buttons there; Plan sets its
-filter; a page with nothing sets the crumb only.
+## Rail
 
-## Components
+Its width is `--rail-w`, folded `--rail-w-fold`; whether it is folded is
+remembered. From top to bottom:
 
-### AppRail.vue (new, replaces Sidebar.vue)
+- The name of the product, with the menu to the other products of latere.ai and
+  the button that folds the rail.
+- **The workspace** (`WorkspaceMenu.vue`) with the state of the connection. The
+  menu shows the other workspaces and what goes on in them, opens one, and leads
+  to its settings.
+- **Branches** (`WorkspaceBranches.vue`): one row for each folder that is a git
+  repository. The branch opens a menu to switch or create one. Beside it stands
+  how far it is ahead of the remote or behind it, with the step that evens it
+  out.
+- **Search**, which opens the palette.
+- **Pages** from `nav.ts`, the one list for the rail, the crumb, the title of
+  the browser tab and the search. Board has the number of tasks that run or
+  wait, over all of the workspace and without regard to the filter.
+- Who is working, and the account.
 
-Own markup and `styles/rail.css`, no latere-ui chrome. Width `--rail-w` /
-`--rail-w-fold`, on `--bg-deep`, no border, padding 14px 10px. Sections in
-order: brand row (brick mark, "Wallfacer", fold button), `WorkspaceChip`,
-palette trigger (`.field`-styled button "Search or command ⌘K"), nav groups
-with `.eyebrow` labels, presence list, `AccountControl` pinned bottom.
-Nav row is the parent's `.nav-btn` geometry: 34px, radius 12, icon in a tinted
-22px square, active row on `--bg-card` with `--sh-card`. Folded: labels and
-eyebrows `display: none`, icons centered, tooltips via `title`. Collapse
-persists at the existing `wallfacer-sidebar-collapsed` key. Below 860px the
-rail becomes a drawer with a scrim, the pattern replichai's `.rail-scrim`
-uses; the existing product switcher behavior moves into the brand row.
+Below 860 px the rail is a drawer that the top bar opens.
 
-### WorkspaceChip.vue (new)
+## Top bar
 
-The workspace switcher button (name, caret) with the connection state as a
-5px dot before the name (`--ok` connected, `--warn` reconnecting, `--ink-4`
-closed, `title` carries the label). Under it, one `branch row` per renderable
-workspace: `⎇ branch`, ahead/behind `.pill-neutral` counts, and the existing
-Sync/Push/Rebase actions as `.btn.sm.ghost` inside the existing
-`BranchDropdown` popover instead of inline. The popover logic and `busy`
-state move from `StatusBar.vue` unchanged.
+It is `--h-topbar` high. On the left stands the workspace and the page. In the
+middle a page may put its own controls: it registers a component with
+`ui.setTopbarActions`, which is taken away when the page is left. On the right
+are the chat window, the terminal and the list of shortcuts.
 
-### Topbar.vue (new)
+## Search
 
-52px, hairline bottom, transparent. Left: crumb from `ui.topbar.crumb`,
-ellipsised per replichai's `.crumb` rules. Right: the page's actions
-component, then two `.icon-btn`s: terminal toggle (`ui.toggleTerminal`, kbd
-hint in `title`) and shortcuts (`ui.openShortcuts`). The disconnect banner
-renders under the topbar inside the main card.
+`CommandPalette.vue` finds tasks, commands, pages, workspaces, specs and docs
+(`usePaletteRows.ts`). What the browser has is found at once; the server adds
+archived tasks and text inside docs. The focus stays in the field while the
+arrows move through the rows, so typing always goes on. The row that is chosen
+shows what else can be done with it.
 
-### AppLayout.vue
+## Workspace
 
-`.app-shell` on `--bg-deep`; `.app-main` becomes the inset card (`margin: 8px
-8px 8px 0`, `--r-main`, 1px `--rule`, `--sh-main`, `overflow: hidden`) with
-`Topbar`, banner, `DockWorkspace`. `StatusBar` is removed along with
-`status-bar.css`. Below 860px the inset margin and radius drop to 0.
+`useWorkspaceAddress.ts` keeps the workspace in the address, so a copied link
+opens the same one. `useLiveTasks.ts` follows the stream of the server: tasks,
+and a workspace that another tab has opened. When the connection is away for
+more than a second, a bar says that the page may be out of date.
 
-### Board nav count
+Without a workspace, pages that need one show the first steps
+(`FirstRunPage.vue`); Settings and Docs stay open.
 
-`AppRail` shows `inProgress + waiting` on the Board item as replichai shows
-its Projects count (`.count`, mono 11px, `--ink-3`), replacing both the
-status-bar counters and the unread dot when the count is non-zero; the dot
-remains for the zero-count unread case.
+## Layers
 
-### Page headers
+`ui/layers.ts` keeps the stack of everything that lies over the page: dialogs,
+menus, lists. Escape closes the one on top. Focus goes into a layer when it
+opens and back to where it was when it closes. While a dialog is open, the page
+behind it takes no key and no press. `AppDialog`, `AppMenu` and `AppSelect` are
+built on it, and no other part handles these things itself.
 
-`styles/header/content-header.css` is deleted. `BoardPage` moves its editor
-tab strip into the page body's top edge (a `.tabs` row under the topbar, the
-tab strip child spec restyles it) and registers search plus the three icon
-buttons as its topbar actions.
+`ui/shortcuts.ts` is the one table of keys. The listener, the list that `?`
+opens and the hints on buttons read it. A key counts only without modifiers it
+does not name, and never while the person types.
 
-## Testing Strategy
+## Requests
 
-- `src/shell/appRail.test.ts` (rename and extend the two sidebar tests): nav
-  model renders the same items and routes, fold persists, workspace popover
-  opens and switches, product switcher still reachable from the brand row.
-- `src/shell/workspaceChip.test.ts`: connection dot class per `connState`, branch
-  actions call the same endpoints `StatusBar` did (moved tests from
-  `StatusBar`'s coverage).
-- `src/shell/topbar.test.ts`: crumb renders from the store, actions slot renders,
-  terminal button toggles `ui.showTerminal`, page unmount clears the slice.
-- `tests/designSystem.test.ts`: `rail.css` and `topbar.css` have no
-  `backdrop-filter`; `Sidebar.vue`, `StatusBar.vue`, `status-bar.css`,
-  `header/content-header.css` no longer exist.
-- `checks.mjs` scene `shell`: rail box width 236 open and 64 folded, main
-  card left edge equals rail right edge, main card inset 8px from top, right
-  and bottom, topbar height 52, no `.status-bar` in the DOM, no element with
-  a computed `backdrop-filter`. Screenshots `board` light and dark and a
-  folded variant.
+`ui/action.ts` runs whatever a person does that reaches the server: the button is
+busy meanwhile, and a failure is always said with the reason of the server.
+`ui/resource.ts` with `LoadState.vue` does the same for what a page loads. An
+answer that comes late never replaces a newer one, and a failed load never looks
+like an empty list.
 
-## Outcome
+## Panels
 
-**Status:** complete, 2026-09-05. Commits `423962f4` (nav model, ui store
-slice) and `b90fff5f` (rail, workspace chip, topbar, layout, deletions).
+The terminal can be docked at any edge (`terminal/layout.ts` holds the
+arrangement, `connection.ts` the shells). Its shells and their text survive that
+the panel is closed or moved.
 
-**What shipped.** `AppRail.vue` (with `NavIcon.vue` and `lib/nav.ts` as the one
-nav model for rail and crumb) replaces `Sidebar.vue`; `WorkspaceChip.vue`
-carries the switcher, the connection dot and the branch rows with Sync / Push
-/ Rebase; `Topbar.vue` carries the crumb, the page's actions and the terminal
-and shortcuts buttons; `AppLayout.vue` paints `--bg-deep` and insets
-`.app-main` as the 20px card. `StatusBar.vue`, `status-bar.css`, `header.css`
-and the five `header/` partials are deleted; the board grid rules moved to
-`board.css`. `checks.mjs` gained the `shell` scene (rail 236/64, inset 8,
-topbar 52, no status bar, search in the topbar slot, cards rendered) and
-`make ui-test` passes eleven scenes. Tests: `appRail`, `workspaceChip`,
-`topbar`, `nav`.
+## Tests
 
-**Decisions made during implementation.**
-- Page actions are a component the page registers on the ui store
-  (`setTopbarActions` / `clearTopbarActions`), rendered by `Topbar` with
-  `<component :is>`. A first pass used `<Teleport to="#topbar-actions">`; it
-  tripped a Vue patch error during hydration in the built app and needed the
-  test DOM to fake the target. `BoardActions.vue` holds the board's controls
-  and the automation menu state.
-- The crumb is derived: workspace from the stores, page from `lib/nav.ts`, a
-  leaf a page sets with `setCrumbLeaf`. Pages do not write the whole crumb.
-- The product switcher stays in the brand row (latere-ui `ProductSwitcher`
-  used directly, styled by its own scoped CSS); the rail no longer imports
-  `latere-ui/console`.
-- Below 860px the rail is a fixed drawer opened by the topbar's menu button
-  with a scrim in `AppLayout`; the fold button hides there.
-- The editor tab strip renders at the top edge of the board body and hides
-  itself when only the pinned Board tab is open.
+The tests in `src/shell/`, `src/ui/`, `src/stores/` and `src/terminal/` cover
+each part above by what a person does. `tests/structure.test.ts` holds the order
+of the folders: `api`, `lib` and `ui` know no feature. The scene `shell` in
+`scripts/ui-shots/checks.mjs` measures the frame in a browser.
 
-**Deviations from the spec.** The Map button had no replacement to add:
-Mission Control is already a nav row. The unread dot only shows when the
-Board count is zero, as specified.
+## Decisions
 
-**Surprises.** `board.css` styles the task card as `.card`, the same name as
-the primitive; the workspace popover borrowed `position: relative` from it
-and pushed the rail down. The popover now carries its own class and the board
-spec renames the task card.
-
-**Follow-ups.** None beyond the sibling specs.
+- The rail belongs to Wallfacer. From `latere-ui` come only what all products
+  share: the account menu, the product switcher, the footer and the session.
+- There is no status bar. What it showed stands where it belongs: the connection
+  and the branches at the workspace, the counts at the Board.
+- The crumb is derived from the workspace and `nav.ts`. Pages do not write it.
