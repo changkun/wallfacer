@@ -48,6 +48,9 @@ type runAgentOpts struct {
 	Turn int
 	// Worktrees are the worktrees to work in, by repository.
 	Worktrees map[string]string
+	// Scratch is the folder for a role that works in none of the task's. Empty:
+	// that of this program.
+	Scratch string
 	// Env is passed to the agent.
 	Env map[string]string
 	// Live gets the output while the agent prints it.
@@ -116,6 +119,8 @@ func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task,
 	}
 	if binding.Workspace {
 		run.dir = r.homeOf(owner).workDir(opts.Worktrees)
+	} else {
+		run.dir, run.anywhere = opts.Scratch, true
 	}
 	if binding.Timeout > 0 {
 		var cancel context.CancelFunc
@@ -204,6 +209,7 @@ type agentRun struct {
 	session  string
 	fresh    string // see runAgentOpts; empty: prompt serves every harness
 	dir      string // the folder to work in; empty for an agent that only reads its prompt
+	anywhere bool   // dir is only a place to be
 	env      map[string]string
 	labels   map[string]string
 	model    func(harness.ID) string
@@ -288,7 +294,7 @@ func (r *Runner) runOn(ctx context.Context, sb harness.ID, run agentRun) (*agent
 // harness does not come through a role (see agentic.go). Such a run reports no
 // tokens.
 func (r *Runner) runInProcess(ctx context.Context, sb harness.ID, run agentRun) (*agentResult, error) {
-	if run.dir != "" {
+	if run.dir != "" && !run.anywhere {
 		return nil, fmt.Errorf("%s: harness %q runs in-process and cannot run a role that works in the workspace", run.role, sb)
 	}
 	cfg, err := r.agenticModelConfig()

@@ -46,7 +46,7 @@ Only the static `x-api-key` credential is wired. Bearer-style credentials (`ANTH
 
 Three flow fields shape the region's autonomy (`internal/flow/flow.go`):
 
-- `Agentic` routes the flow through this runtime at all. Default false keeps every existing flow on the legacy engine.
+- `Agentic` routes the flow through this runtime at all. Default false runs the steps in a fixed sequence.
 - `Dynamic` opts an agentic flow into model-driven delegation (`topos.Dynamic`): the entry agent gets a delegate tool over the peer directory and the model decides handoffs. Default is the deterministic pinned chain (`topos.Pinned`), where `Optional` / `RunInParallelWith` hints are ignored.
 - `Topology` gates who may delegate on a dynamic flow: `orchestrator-worker` (default, only the entry agent delegates) or `mesh` (any agent delegates recursively, bounded by `MaxHandoffDepth`; zero passes through and topos applies its default of 3).
 
@@ -56,8 +56,8 @@ The autonomy switch in `FromFlow` (`adapter.go`) is the only place that names th
 
 `Runner.Run` (`internal/runner/execute.go`) dispatches a task in priority order:
 
-1. **Agentic flow.** After resolving the task's flow slug, if `r.flowBySlug(flowSlug)` returns a flow with `Agentic == true`, the runner excludes it from the legacy flow engine, sets up the task worktree, and calls `runAgenticFlow` (`internal/runner/agentic.go`). `agentgraph.RunFlowWithModel` receives that worktree as `topos.Options.Workdir`, so every tool call operates on the task branch.
-2. **Legacy flow engine.** Non-`implement`, non-agentic flows walk the linear flow engine (subprocess agents). Unrelated to topos. This branch returns before worktree setup, so the steps run in the raw workspace folders, and it walks `waiting -> committing -> done` without calling `Runner.Commit`: a fixed-sequence user fleet does not commit. That is a known gap of this path.
+1. **Agentic flow.** After resolving the task's flow slug, if `r.flowBySlug(flowSlug)` returns a flow with `Agentic == true`, the runner sets up the task worktree, and calls `runAgenticFlow` (`internal/runner/agentic.go`). `agentgraph.RunFlowWithModel` receives that worktree as `topos.Options.Workdir`, so every tool call operates on the task branch.
+2. **Fixed sequence.** Non-`implement`, non-agentic flows run their steps through `flow.Execute` (subprocess agents; `taskRun.runSteps`, `internal/runner/steps.go`). Unrelated to topos. The run sets up the task's worktrees like the turn loop, every launch is a turn, and the task ends in `waiting`, from where `Runner.Commit` works as for any other task. A test run of such a task goes through the turn loop.
 3. **Native topos harness.** An `implement`-path task whose resolved harness is in-process (`harness.InProcess(r.sandboxForTask(task))`, true only for `topos`) runs through `runNativeTopos`: a single agent as a one-node pinned region via `agentgraph.RunAgent`. Test runs (`task.IsTestRun`) are excluded: they stay on the turn loop, where the testing activity resolves to the default subprocess harness. The dispatch happens **after** worktree setup so `topos.Options.Workdir` can point at the task's real worktree (`firstWorktreePath`); an empty worktree falls back to the topos temp-dir sandbox. The periodic oversight worker is skipped for native runs, which produce their own live trace and never enter the turn loop.
 4. **Turn loop.** Everything else, including the built-in `implement` flow, stays on the subprocess turn loop.
 

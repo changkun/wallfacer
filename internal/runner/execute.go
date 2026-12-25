@@ -14,6 +14,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/pkg/atomicfile"
+
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/flow"
@@ -47,8 +49,8 @@ type taskRun struct {
 // feedback, or a test to run. With a session the agent goes on in it.
 //
 // A task without a flow of its own takes turns with one agent until it has an
-// answer, and then waits for review. The steps of another flow run one after
-// the other, and an agentic flow runs in this process; both end in done.
+// answer. The steps of another flow run in their order. Either way the task then
+// waits for review. An agentic flow runs in this process and ends in done.
 func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWaiting bool) {
 	t := r.record(taskID)
 	if resumedFromWaiting {
@@ -72,7 +74,7 @@ func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWait
 	switch {
 	case run.inProcess():
 		run.runInProcess(ctx)
-	case run.flow.Slug != "implement":
+	case run.flow.Slug != "implement" && !run.testing: // a test has one agent, whatever did the work
 		run.runSteps(ctx)
 	default:
 		run.takeTurns(ctx)
@@ -120,38 +122,38 @@ func (x *taskRun) inProcess() bool {
 	return x.flow.Agentic || !x.testing && x.flow.Slug == "implement" && harness.InProcess(x.r.sandboxForTask(x.task))
 }
 
-// runSteps runs a flow with a fixed sequence of agents.
-//
-// The steps work in the folders of the workspace themselves, and nothing is
-// committed. That is a gap in this kind of flow.
-func (x *taskRun) runSteps(ctx context.Context) {
-	if err := flow.Execute(ctx, x.flow, x.task.Prompt, x); err != nil {
-		x.r.failTask(x.taskRecord, failure{err: err})
-		return
-	}
-	_ = x.moveAlong(store.TaskStatusWaiting, store.TaskStatusCommitting, store.TaskStatusDone) // logged
-}
-
-// takeTurns runs the task's agent until it has an answer or fails.
-func (x *taskRun) takeTurns(ctx context.Context) {
+// setUp prepares the task's worktrees and has its work summarized while it goes
+// on. It reports false when the task has failed because of that. finish cleans
+// up after the run.
+func (x *taskRun) setUp(ctx context.Context) (finish func(), ok bool) {
+	stop := func() {}
 	if !x.testing {
-		// A summary of the work so far, while it goes on.
-		overseen, stop := context.WithCancel(ctx)
-		defer stop()
-		x.r.taskBackground("oversight watch", x.id, func() { x.r.periodicOversightWorker(overseen, x.id) })
+		ctx, stop = context.WithCancel(ctx)
+		x.r.taskBackground("oversight watch", x.id, func() { x.r.periodicOversightWorker(ctx, x.id) })
 	}
 	if err := x.prepareWorktrees(); err != nil {
+		stop()
 		x.r.failTask(x.taskRecord, failure{
 			err: err, category: store.FailureCategoryWorktree, session: x.session,
 			keep: x.testing && x.task.Result != nil,
 		})
-		return
+		return nil, false
 	}
-	defer func() {
+	return func() {
+		stop()
 		if x.boardDir != "" {
 			_ = os.RemoveAll(x.boardDir) // a copy in the temporary folder
 		}
-	}()
+	}, true
+}
+
+// takeTurns runs the task's agent until it has an answer or fails.
+func (x *taskRun) takeTurns(ctx context.Context) {
+	finish, ok := x.setUp(ctx)
+	if !ok {
+		return
+	}
+	defer finish()
 	for x.turn(ctx) {
 	}
 }
@@ -241,7 +243,8 @@ func (x *taskRun) describeBoard() map[string]string {
 	case x.boardDir == "":
 		x.boardDir, err = writeBoardDir(data, x.r.tmpDir)
 	default:
-		err = os.WriteFile(filepath.Join(x.boardDir, "board.json"), data, 0o644)
+		// An agent that runs beside this one may be reading it.
+		err = atomicfile.Write(filepath.Join(x.boardDir, "board.json"), data, 0o644)
 	}
 	if err != nil {
 		logger.Runner.Warn("describe the board", "task", x.id, "error", err)

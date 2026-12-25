@@ -120,6 +120,16 @@ committed: the commit log already holds that.
   gets the task and the feedback it was started with. The feedback was dropped,
   and an agent that answered nothing at all was not started again.
 
+- A fleet with a fixed sequence works on the task's own branch and worktrees, and
+  the task then waits for review. Its agents worked in the workspace folders
+  themselves, and the task ended as done without a commit, a result or a turn.
+  Each step is now a turn with its output and cost, the last answer is the
+  result, and the budget and a cancellation hold between steps. Feedback and a
+  retry begin at the first agent again.
+
+- A copy of the built-in fleet runs. It failed at the title, summary and commit
+  message steps, which got the task's prompt in place of what they work on.
+
 - Agents that a user wrote run in fixed-sequence fleets. Every such task failed
   with "no binding registered". An agent gets a workspace folder when it asks for
   `workspace.read` or `workspace.write`.

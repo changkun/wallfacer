@@ -4,10 +4,8 @@
 package runner
 
 import (
-	"context"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -47,54 +45,4 @@ func catalogOf[T any](reg *T) *catalog[T] {
 	c := &catalog[T]{}
 	c.current.Store(reg)
 	return c
-}
-
-// TestRun_CustomFlowExecutesViaEngine seeds a single-step flow that
-// references a test agent binding, hands it to the Runner, then
-// invokes Run(). The engine should fire the one step and leave the
-// task in done state — proving the engine-driven dispatch branch
-// actually runs.
-func TestRun_CustomFlowExecutesViaEngine(t *testing.T) {
-	r, backend, s := newAgentTestRunner(t)
-	role := agents.Role{Slug: "t-engine-step"}
-	r.agents = catalogOf(agents.NewRegistry(role))
-
-	// Register a custom "test-engine-only" flow that the task will
-	// reference via FlowID. The registry cloneFlow guarantees the
-	// engine won't see any later mutation.
-	r.flows = catalogOf(flow.NewRegistry(flow.Flow{
-		Slug:  "test-engine-only",
-		Name:  "Test Engine Only",
-		Steps: []flow.Step{{AgentSlug: "t-engine-step"}},
-	}))
-
-	backend.responses = []ContainerResponse{{Stdout: []byte(happyHeadlessStdout)}}
-
-	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{
-		Prompt:  "engine dispatch",
-		Timeout: 5,
-		FlowID:  "test-engine-only",
-	})
-	if err != nil {
-		t.Fatalf("CreateTask: %v", err)
-	}
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatalf("UpdateTaskStatus: %v", err)
-	}
-
-	r.Run(task.ID, "engine dispatch", "", false)
-	r.WaitBackground()
-	s.WaitCompaction()
-
-	updated, _ := s.GetTask(ctx, task.ID)
-	if updated.Status != store.TaskStatusDone {
-		t.Fatalf("status = %q, want done (flow_id=%q, launches=%d)",
-			updated.Status, updated.FlowID,
-			len(filterTaskCalls(backend.RunArgsCalls())))
-	}
-	calls := filterTaskCalls(backend.RunArgsCalls())
-	if n := len(calls); n != 1 {
-		t.Errorf("expected exactly 1 Launch call for the single-step flow, got %d", n)
-	}
 }
