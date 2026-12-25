@@ -87,30 +87,6 @@ func TestIncAutoimplementPhase2Miss_WithRegistry(t *testing.T) {
 
 // --- BrowseWorkspaces ---
 
-func TestBrowseWorkspaces_NonAbsolutePath(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	req := httptest.NewRequest(http.MethodGet, "/api/workspaces/browse?path=relative/path", nil)
-	w := httptest.NewRecorder()
-	h.BrowseWorkspaces(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for relative path, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-func TestBrowseWorkspaces_NonExistentPath(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	req := httptest.NewRequest(http.MethodGet, "/api/workspaces/browse?path=/this/does/not/exist/at/all/99999", nil)
-	w := httptest.NewRecorder()
-	h.BrowseWorkspaces(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for nonexistent path, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
 func TestBrowseWorkspaces_ValidDir(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)

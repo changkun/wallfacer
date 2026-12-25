@@ -398,6 +398,10 @@ committed: the commit log already holds that.
 - A sign-in that did not work says why in a sentence. A token from a provider
   that Wallfacer has no setting for is refused; it replaced the Claude token.
 
+- A workspace or a folder that cannot be opened, created or changed says why
+  in a sentence. A change that could not be stored answers 500 and no longer 400,
+  and a folder that may not be read 403 and no longer 500.
+
 - A chat about a task whose prompt can no longer be changed says so. The reply
   looked as if it had been applied.
 

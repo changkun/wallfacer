@@ -7,6 +7,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -49,14 +50,14 @@ func TestWorkspaceRequest_Refusals(t *testing.T) {
 		code                     int
 		text                     string
 	}{
-		{"new one without folders", http.MethodPost, "/api/workspaces", `{"name":"x"}`, http.StatusBadRequest, "at least one folder"},
-		{"new one on a missing folder", http.MethodPost, "/api/workspaces", toJSON(t, map[string]any{"folders": []string{missing}}), http.StatusBadRequest, ""},
-		{"new one with a broken body", http.MethodPost, "/api/workspaces", `{`, http.StatusBadRequest, ""},
-		{"move to a missing folder", http.MethodPut, one, toJSON(t, map[string]any{"folders": []string{missing}}), http.StatusBadRequest, ""},
-		{"change with a broken body", http.MethodPut, one, `{`, http.StatusBadRequest, ""},
-		{"change of an unknown one", http.MethodPut, "/api/workspaces/none", `{"name":"x"}`, http.StatusNotFound, "workspace not found"},
-		{"opening an unknown one", http.MethodPost, "/api/workspaces/none/activate", "", http.StatusNotFound, "workspace not found"},
-		{"deleting an unknown one", http.MethodDelete, "/api/workspaces/none", "", http.StatusNotFound, "workspace not found"},
+		{"new one without folders", http.MethodPost, "/api/workspaces", `{"name":"x"}`, http.StatusBadRequest, `"workspace_without_folder"`},
+		{"new one on a missing folder", http.MethodPost, "/api/workspaces", toJSON(t, map[string]any{"folders": []string{missing}}), http.StatusBadRequest, `"workspace_folder_invalid"`},
+		{"new one with a broken body", http.MethodPost, "/api/workspaces", `{`, http.StatusBadRequest, `"invalid_body"`},
+		{"move to a missing folder", http.MethodPut, one, toJSON(t, map[string]any{"folders": []string{missing}}), http.StatusBadRequest, `"workspace_folder_invalid"`},
+		{"change with a broken body", http.MethodPut, one, `{`, http.StatusBadRequest, `"invalid_body"`},
+		{"change of an unknown one", http.MethodPut, "/api/workspaces/none", `{"name":"x"}`, http.StatusNotFound, `"workspace_not_found"`},
+		{"opening an unknown one", http.MethodPost, "/api/workspaces/none/activate", "", http.StatusNotFound, `"workspace_not_found"`},
+		{"deleting an unknown one", http.MethodDelete, "/api/workspaces/none", "", http.StatusNotFound, `"workspace_not_found"`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -99,8 +100,8 @@ func TestWorkspaceRequest_OthersWorkspacesAreHidden(t *testing.T) {
 	a.user = &authkit.Identity{Sub: "alice", OrgID: "acme"}
 	ws := a.createWorkspace(t, "private", t.TempDir())
 	a.user = &authkit.Identity{Sub: "bob", OrgID: "globex"}
-	wantReply(t, a.do(http.MethodPost, "/api/workspaces/"+ws.ID+"/activate", ""), http.StatusNotFound, "workspace not found")
-	wantReply(t, a.do(http.MethodDelete, "/api/workspaces/"+ws.ID, ""), http.StatusNotFound, "workspace not found")
+	wantReply(t, a.do(http.MethodPost, "/api/workspaces/"+ws.ID+"/activate", ""), http.StatusNotFound, `"workspace_not_found"`)
+	wantReply(t, a.do(http.MethodDelete, "/api/workspaces/"+ws.ID, ""), http.StatusNotFound, `"workspace_not_found"`)
 	a.user = &authkit.Identity{Sub: "alice", OrgID: "acme"}
 	wantReply(t, a.do(http.MethodGet, "/api/workspaces", ""), http.StatusOK, ws.ID)
 }
@@ -154,16 +155,55 @@ func TestWorkspaceRequest_FoldersOutOfReach(t *testing.T) {
 	wantReply(t, request("rename", filepath.Join(member, "sub"), "renamed"), http.StatusOK, "")
 }
 
-func TestWorkspaceRequest_RenamingAFolder(t *testing.T) {
+func TestWorkspaceRequest_FoldersThatCannotBeUsed(t *testing.T) {
 	folder := home(t)
+	must(t, os.Mkdir(filepath.Join(folder, "code"), 0o700))
+	must(t, os.Mkdir(filepath.Join(folder, "taken"), 0o700))
 	a := newAPI(t)
-	for _, tc := range []struct{ path, name, text string }{
-		{"relative", "x", "path must be absolute"},
-		{filepath.Join(folder, "missing"), "x", "path does not exist"},
+	code := filepath.Join(folder, "code")
+	missing := filepath.Join(folder, "missing")
+	for _, tc := range []struct {
+		kind, path, name string
+		status           int
+		code             string
+	}{
+		{"browse", "relative", "", http.StatusBadRequest, "folder_path_invalid"},
+		{"browse", missing, "", http.StatusBadRequest, "folder_not_found"},
+		{"mkdir", "relative", "x", http.StatusBadRequest, "folder_path_invalid"},
+		{"mkdir", missing, "x", http.StatusBadRequest, "folder_not_found"},
+		{"mkdir", folder, "taken", http.StatusConflict, "folder_exists"},
+		{"rename", "relative", "x", http.StatusBadRequest, "folder_path_invalid"},
+		{"rename", missing, "x", http.StatusBadRequest, "folder_not_found"},
+		{"rename", code, "taken", http.StatusConflict, "folder_exists"},
+		{"mkdir", folder, "", http.StatusBadRequest, "folder_name_invalid"},
+		{"mkdir", folder, "..", http.StatusBadRequest, "folder_name_invalid"},
+		{"mkdir", folder, "a/b", http.StatusBadRequest, "folder_name_invalid"},
+		{"mkdir", folder, `a\b`, http.StatusBadRequest, "folder_name_invalid"},
+		{"rename", code, "../escape", http.StatusBadRequest, "folder_name_invalid"},
+		{"rename", code, `..\escape`, http.StatusBadRequest, "folder_name_invalid"},
 	} {
-		body := toJSON(t, map[string]string{"path": tc.path, "name": tc.name})
-		wantReply(t, a.do(http.MethodPost, "/api/workspaces/rename", body), http.StatusBadRequest, tc.text)
+		var rec *httptest.ResponseRecorder
+		if tc.kind == "browse" {
+			rec = a.do(http.MethodGet, "/api/workspaces/browse?path="+url.QueryEscape(tc.path), "")
+		} else {
+			rec = a.do(http.MethodPost, "/api/workspaces/"+tc.kind, toJSON(t, map[string]string{"path": tc.path, "name": tc.name}))
+		}
+		wantReply(t, rec, tc.status, `"code":"`+tc.code+`"`)
 	}
+}
+
+func TestWorkspaceRequest_ChangesThatCannotBeStored(t *testing.T) {
+	t.Parallel()
+	a := newManagedAPI(t, t.TempDir())
+	file := filepath.Join(a.config, "workspaces.json")
+	must(t, os.Rename(file, file+".aside"))
+	must(t, os.Mkdir(file, 0o700)) // a folder in its place can be neither read nor replaced
+	wantReply(t, a.do(http.MethodGet, "/api/workspaces", ""), http.StatusInternalServerError, `"code":"workspace_not_read"`)
+	body := toJSON(t, map[string]any{"name": "x", "folders": []string{t.TempDir()}})
+	wantReply(t, a.do(http.MethodPost, "/api/workspaces", body), http.StatusInternalServerError, `"code":"workspace_not_saved"`)
+	must(t, os.Remove(file))
+	must(t, os.Rename(file+".aside", file))
+	wantReply(t, a.do(http.MethodPost, "/api/workspaces", body), http.StatusCreated, "")
 }
 
 type routineReply struct {

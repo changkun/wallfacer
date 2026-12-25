@@ -401,7 +401,7 @@ func (h *Handler) GetConfig(w http.ResponseWriter, r *http.Request) {
 
 // UpdateConfig handles PUT /api/config to update server-level settings.
 func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
-	req, ok := httpjson.DecodeBody[struct {
+	req, ok := decodeBody[struct {
 		Autoimplement    *bool                 `json:"autoimplement"`
 		Autotest         *bool                 `json:"autotest"`
 		Autosubmit       *bool                 `json:"autosubmit"`
@@ -428,7 +428,7 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.WorkspaceGroups != nil {
 		if err := workspace.SaveGroups(h.configDir, req.WorkspaceGroups); err != nil {
-			http.Error(w, "save workspace groups: "+err.Error(), http.StatusInternalServerError)
+			fail(w, r, failWorkspaceNotSaved, err)
 			return
 		}
 		h.reloadGroupLimits()

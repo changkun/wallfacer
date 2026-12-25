@@ -1982,53 +1982,6 @@ func TestMkdirWorkspace_CreatesDirectory(t *testing.T) {
 	}
 }
 
-func TestMkdirWorkspace_RejectsRelativePath(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithWorkspaces(t)
-	body := `{"path":"relative/path","name":"folder"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/workspaces/mkdir", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.MkdirWorkspace(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", w.Code)
-	}
-}
-
-func TestMkdirWorkspace_RejectsPathTraversal(t *testing.T) {
-	t.Parallel()
-	h, ws := newTestHandlerWithWorkspaces(t)
-	cases := []string{"..", "../escape", "..\\escape", "a/b", "a\\b"}
-	for _, name := range cases {
-		body := `{"path":` + jsonStr(ws) + `,"name":` + jsonStr(name) + `}`
-		req := httptest.NewRequest(http.MethodPost, "/api/workspaces/mkdir", strings.NewReader(body))
-		w := httptest.NewRecorder()
-		h.MkdirWorkspace(w, req)
-
-		if w.Code != http.StatusBadRequest {
-			t.Errorf("name %q: expected 400, got %d", name, w.Code)
-		}
-	}
-}
-
-func TestMkdirWorkspace_ConflictOnExisting(t *testing.T) {
-	t.Parallel()
-	h, ws := newTestHandlerWithWorkspaces(t)
-	existing := filepath.Join(ws, "existing")
-	if err := os.Mkdir(existing, 0755); err != nil {
-		t.Fatal(err)
-	}
-
-	body := `{"path":` + jsonStr(ws) + `,"name":"existing"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/workspaces/mkdir", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.MkdirWorkspace(w, req)
-
-	if w.Code != http.StatusConflict {
-		t.Errorf("expected 409, got %d", w.Code)
-	}
-}
-
 // --- RenameWorkspace ---
 
 func TestRenameWorkspace_RenamesDirectory(t *testing.T) {
@@ -2060,49 +2013,6 @@ func TestRenameWorkspace_RenamesDirectory(t *testing.T) {
 	}
 	if resp["path"] != newPath {
 		t.Errorf("expected path %q, got %q", newPath, resp["path"])
-	}
-}
-
-func TestRenameWorkspace_ConflictOnExisting(t *testing.T) {
-	t.Parallel()
-	h, ws := newTestHandlerWithWorkspaces(t)
-	src := filepath.Join(ws, "source")
-	dst := filepath.Join(ws, "target")
-	if err := os.Mkdir(src, 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(dst, 0755); err != nil {
-		t.Fatal(err)
-	}
-
-	body := `{"path":` + jsonStr(src) + `,"name":"target"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/workspaces/rename", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	h.RenameWorkspace(w, req)
-
-	if w.Code != http.StatusConflict {
-		t.Errorf("expected 409, got %d", w.Code)
-	}
-}
-
-func TestRenameWorkspace_RejectsPathTraversal(t *testing.T) {
-	t.Parallel()
-	h, ws := newTestHandlerWithWorkspaces(t)
-	src := filepath.Join(ws, "source")
-	if err := os.Mkdir(src, 0755); err != nil {
-		t.Fatal(err)
-	}
-
-	cases := []string{"..", "../escape", "..\\escape", "a/b", "a\\b"}
-	for _, name := range cases {
-		body := `{"path":` + jsonStr(src) + `,"name":` + jsonStr(name) + `}`
-		req := httptest.NewRequest(http.MethodPost, "/api/workspaces/rename", strings.NewReader(body))
-		w := httptest.NewRecorder()
-		h.RenameWorkspace(w, req)
-
-		if w.Code != http.StatusBadRequest {
-			t.Errorf("name %q: expected 400, got %d", name, w.Code)
-		}
 	}
 }
 

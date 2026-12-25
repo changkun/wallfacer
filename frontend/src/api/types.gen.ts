@@ -282,6 +282,27 @@ export interface FlowStep {
   run_in_parallel_with?: string[];
 }
 
+/**
+ * workspaceBrowseEntry describes a single directory entry returned by
+ * BrowseWorkspaces, including whether it is a git repository.
+ */
+export interface FolderEntry {
+  name: string;
+  path: string;
+  is_git_repo: boolean;
+}
+
+/** folderListing has the folders inside the one at Path. */
+export interface FolderListing {
+  path: string;
+  entries: FolderEntry[] | null;
+}
+
+/** folderPath is where a folder is. */
+export interface FolderPath {
+  path: string;
+}
+
 /** Events of the two streams. */
 export interface FoldersChanged {
   paths: string[] | null;
@@ -1349,6 +1370,24 @@ export interface WatcherHealth {
   failures?: number;
   retry_at?: string;
   last_reason?: string;
+}
+
+/** workspaceList has the workspaces that the caller may see. */
+export interface WorkspaceList {
+  workspaces: WorkspaceRecord[] | null;
+  /** empty without an open one */
+  active_id: string;
+}
+
+/** workspaceDTO is the JSON shape of a workspace returned by the CRUD endpoints. */
+export interface WorkspaceRecord {
+  id: string;
+  name: string;
+  folders: string[] | null;
+  dormant: boolean;
+  active: boolean;
+  max_parallel?: number;
+  max_test_parallel?: number;
 }
 
 export type deviceStatus = 'denied' | 'done' | 'expired' | 'failed' | 'idle' | 'pending';
