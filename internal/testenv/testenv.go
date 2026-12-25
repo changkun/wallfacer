@@ -28,6 +28,7 @@ package testenv
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -245,11 +246,6 @@ func inheritsIsolation() bool {
 // isolatedHomeVar for the processes this one starts, then confirms that the
 // standard library resolves the home, config and cache directories inside it.
 func isolate(root string) error {
-	for _, name := range repositoryVars {
-		if err := os.Unsetenv(name); err != nil {
-			return fmt.Errorf("unset %s: %w", name, err)
-		}
-	}
 	vars := [][2]string{
 		{isolatedHomeVar, root},
 		{"HOME", root},
@@ -290,7 +286,16 @@ func isolate(root string) error {
 			return fmt.Errorf("the %s directory resolves to %s, outside the isolated home %s", r.name, dir, root)
 		}
 	}
-	return nil
+	return forgetRepository()
+}
+
+// forgetRepository unsets repositoryVars.
+func forgetRepository() error {
+	var err error
+	for _, name := range repositoryVars {
+		err = errors.Join(err, os.Unsetenv(name))
+	}
+	return err
 }
 
 // pinGoEnv sets each unset variable in goEnvVars to the value `go env` reports
