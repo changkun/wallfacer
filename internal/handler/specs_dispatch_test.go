@@ -23,24 +23,6 @@ import (
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
 
-const testSpecValidated = `---
-title: Test Spec
-status: validated
-depends_on: []
-affects:
-  - internal/test/
-effort: small
-created: 2026-01-01
-updated: 2026-01-01
-author: test
-dispatched_task_id: null
----
-
-# Test Spec
-
-Implement something useful.
-`
-
 const testSpecDrafted = `---
 title: Drafted Spec
 status: drafted
@@ -57,17 +39,6 @@ dispatched_task_id: null
 
 Not ready yet.
 `
-
-func writeTestSpec(t *testing.T, ws, relPath, content string) {
-	t.Helper()
-	abs := filepath.Join(ws, relPath)
-	if err := os.MkdirAll(filepath.Dir(abs), 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(abs, []byte(content), 0644); err != nil {
-		t.Fatal(err)
-	}
-}
 
 func newDispatchTestHandler(t *testing.T) (*Handler, string) {
 	t.Helper()

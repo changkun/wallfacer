@@ -122,7 +122,7 @@ func TestUndoRoute_KeepsFinishedTasks(t *testing.T) {
 // TestUndoRoute_TaskThatStarted refuses to rewind the prompt of a task that has
 // started since the round.
 func TestUndoRoute_TaskThatStarted(t *testing.T) {
-	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", "Better prompt.")})
+	f := newTurnFixture(t, []string{t.TempDir()}, scriptedTurn{stdout: agentReply("s1", markedPrompt("Better prompt."))})
 	id := seedTask(t, f.store, store.TaskStatusBacklog)
 	f.sendAccepted(t, map[string]any{"message": "refine it", "focused_task": id})
 	taskID := uuid.MustParse(id)
@@ -169,6 +169,15 @@ func TestAgentTurn_PlanningCommitMessage(t *testing.T) {
 		if got := msgs[len(msgs)-1].PlanRound; got != i+1 {
 			t.Errorf("%s: round = %d, want %d", tc.name, got, i+1)
 		}
+		if pushed := f.runner.AutoPushWorkspaceCalls(); len(pushed) != i+1 || pushed[i] != ws {
+			t.Errorf("%s: pushed %q, want the folder once more", tc.name, pushed)
+		}
+	}
+
+	f.agent.turns = []scriptedTurn{{stdout: agentReply("s1", "Nothing to change.")}}
+	f.sendAccepted(t, map[string]any{"message": "go on"})
+	if pushed := f.runner.AutoPushWorkspaceCalls(); len(pushed) != 3 {
+		t.Errorf("a turn without a commit pushed %q", pushed)
 	}
 }
 

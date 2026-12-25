@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package agentsession
 
 import (
 	"encoding/json/v2"
@@ -16,17 +16,16 @@ import (
 
 	"latere.ai/x/pkg/atomicfile"
 
-	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/spec"
 )
 
-// Directive is a single /spec-new request extracted from the planning
+// A directive is a single /spec-new request extracted from the planning
 // agent's output stream. Path is required; Title/Status/Effort default
 // in [spec.Scaffold]. Body holds every non-directive line the agent
 // emitted after the directive line, up to the next directive or the
 // end of the turn — appended to the scaffolded file as its content.
-type Directive struct {
+type directive struct {
 	Path   string
 	Title  string
 	Status spec.Status
@@ -34,26 +33,26 @@ type Directive struct {
 	Body   string
 }
 
-// DirectiveScanner turns an assistant-text stream (already split into
-// lines) into a slice of [Directive] values. It tracks fenced-block
+// directiveScanner turns an assistant-text stream (already split into
+// lines) into a slice of [directive] values. It tracks fenced-block
 // state so code samples that quote the grammar do not trigger spurious
-// scaffolds. Call [DirectiveScanner.ScanLine] for every line in the
-// order the agent emitted them, then [DirectiveScanner.Directives] to
+// scaffolds. Call [directiveScanner.scanLine] for every line in the
+// order the agent emitted them, then [directiveScanner.found] to
 // obtain the captured list.
 //
 // The scanner is intentionally line-oriented so the caller can feed it
 // incrementally from a stream without buffering the whole response.
-type DirectiveScanner struct {
+type directiveScanner struct {
 	inFence    bool
-	directives []*Directive
+	directives []*directive
 	// bodyLines collects the body for the currently active directive.
 	bodyLines []string
 }
 
-// ScanLine processes one assistant-text line. Call exactly once per
+// scanLine processes one assistant-text line. Call exactly once per
 // line, preserving the agent's original order and content (no
 // trimming).
-func (s *DirectiveScanner) ScanLine(line string) {
+func (s *directiveScanner) scanLine(line string) {
 	// Fence toggle: a line whose trimmed prefix is ``` flips inFence.
 	// The fence line itself is treated as body content of the current
 	// directive (if any) so the agent's raw markdown is preserved when
@@ -88,20 +87,20 @@ func (s *DirectiveScanner) ScanLine(line string) {
 	}
 }
 
-// Directives returns the captured directives, with each directive's
+// found returns the captured directives, with each directive's
 // Body finalized from the accumulated lines. Safe to call multiple
-// times; subsequent calls return the same result until [ScanLine] is
+// times; subsequent calls return the same result until [scanLine] is
 // invoked again.
-func (s *DirectiveScanner) Directives() []Directive {
+func (s *directiveScanner) found() []directive {
 	s.finalizeCurrent()
-	out := make([]Directive, len(s.directives))
+	out := make([]directive, len(s.directives))
 	for i, d := range s.directives {
 		out[i] = *d
 	}
 	return out
 }
 
-func (s *DirectiveScanner) finalizeCurrent() {
+func (s *directiveScanner) finalizeCurrent() {
 	if len(s.directives) == 0 {
 		return
 	}
@@ -117,10 +116,10 @@ func (s *DirectiveScanner) finalizeCurrent() {
 }
 
 // parseDirective splits a `/spec-new <path> [k=v ...]` line into a
-// [Directive]. Returns nil when the line has no path. Unknown keys
+// [directive]. Returns nil when the line has no path. Unknown keys
 // are silently ignored so the grammar can grow without breaking older
 // servers.
-func parseDirective(line string) *Directive {
+func parseDirective(line string) *directive {
 	// Strip the leading /spec-new token and surrounding whitespace.
 	rest := strings.TrimSpace(strings.TrimPrefix(line, "/spec-new"))
 	if rest == "" {
@@ -130,7 +129,7 @@ func parseDirective(line string) *Directive {
 	if len(tokens) == 0 {
 		return nil
 	}
-	d := &Directive{Path: tokens[0]}
+	d := &directive{Path: tokens[0]}
 	for _, tok := range tokens[1:] {
 		eq := strings.IndexByte(tok, '=')
 		if eq <= 0 {
@@ -180,12 +179,12 @@ func tokenize(s string) []string {
 	return out
 }
 
-// extractAssistantLines walks a stream-json NDJSON payload and returns
+// assistantLines walks a stream-json NDJSON payload and returns
 // the assistant-authored text as an ordered list of lines. Only
 // `type: "assistant"` entries contribute; user messages, tool calls,
 // and system metadata are ignored. Each text content block is split on
 // newlines and concatenated in the order it appeared in the stream.
-func extractAssistantLines(raw []byte) []string {
+func assistantLines(raw []byte) []string {
 	var lines []string
 	for rawLine := range strings.SplitSeq(string(raw), "\n") {
 		trimmed := strings.TrimSpace(rawLine)
@@ -230,9 +229,9 @@ var (
 // its frontmatter and lists it in specs/README.md. `workspace` is the absolute
 // workspace root; the directive's Path is relative to it (and must start with
 // `specs/<track>/`). It returns the absolute path of the spec, also together
-// with errSpecNotListed. [directiveProblem] puts an error into words for the
+// with errSpecNotListed. [DirectiveProblem] puts an error into words for the
 // chat.
-func scaffoldDirective(workspace string, d Directive, now time.Time) (string, error) {
+func scaffoldDirective(workspace string, d directive, now time.Time) (string, error) {
 	if workspace == "" {
 		return "", fmt.Errorf("no workspace configured")
 	}
@@ -288,9 +287,9 @@ func scaffoldDirective(workspace string, d Directive, now time.Time) (string, er
 	return abs, nil
 }
 
-// directiveProblem tells the user what became of the spec at path when
+// DirectiveProblem tells the user what became of the spec at path when
 // scaffoldDirective returned err, and logs the parts that are not for them.
-func directiveProblem(path string, err error) string {
+func DirectiveProblem(path string, err error) string {
 	switch {
 	case errors.Is(err, errSpecNotListed):
 		slog.Warn("scaffold spec: update specs/README.md", "path", path, "err", err)
@@ -383,7 +382,7 @@ func resolveUniqueSpecPath(workspace, specPath string) string {
 	return try
 }
 
-// applySlashSpecNew checks whether a slash-expanded user prompt begins
+// ApplySlashSpecNew checks whether a slash-expanded user prompt begins
 // with a `/spec-new ...` line. If so, it scaffolds the spec on the
 // server (without waiting for the agent to echo the directive) and
 // returns the leftover prompt with the directive line stripped, plus
@@ -395,7 +394,7 @@ func resolveUniqueSpecPath(workspace, specPath string) string {
 //
 // When the prompt does not start with a `/spec-new` line, returns the
 // prompt unchanged, an empty scaffolded path, and a nil error.
-func applySlashSpecNew(prompt, workspace string, now time.Time) (string, string, error) {
+func ApplySlashSpecNew(prompt, workspace string, now time.Time) (string, string, error) {
 	head, rest, _ := strings.Cut(prompt, "\n")
 	first := strings.TrimSpace(head)
 	if !strings.HasPrefix(first, "/spec-new") {
@@ -415,34 +414,31 @@ func applySlashSpecNew(prompt, workspace string, now time.Time) (string, string,
 	directive.Path = resolveUniqueSpecPath(workspace, directive.Path)
 	_, err := scaffoldDirective(workspace, *directive, now)
 	if err != nil && !errors.Is(err, errSpecNotListed) {
-		return prompt, "", errors.New(directiveProblem(directive.Path, err))
+		return prompt, "", errors.New(DirectiveProblem(directive.Path, err))
 	}
 	// Strip the directive line from the prompt the agent sees so its
 	// response can't accidentally re-trigger the scanner on echo.
 	return strings.TrimLeft(rest, "\n"), directive.Path, err
 }
 
-// processDirectives runs each captured [Directive] against a workspace.
-// Returns one [agentsession.Message] per directive with a problem, for the
-// thread history; one that went through produces no message.
-//
-// Errors are reported but never bubbled up — a failed directive must
-// not block subsequent directives, nor prevent the agent's raw
-// response from being appended to the conversation log.
-func processDirectives(workspace string, dirs []Directive, focused string, now time.Time) []agentsession.Message {
-	if len(dirs) == 0 {
-		return nil
+// CreateRequestedSpecs creates the specs that an agent asked for in its output,
+// in the workspace. It returns a message for the chat about each that was not
+// created, or not listed. One that fails does not stop the others.
+func CreateRequestedSpecs(workspace string, raw []byte, focused string, now time.Time) []Message {
+	scanner := &directiveScanner{}
+	for _, line := range assistantLines(raw) {
+		scanner.scanLine(line)
 	}
-	var out []agentsession.Message
-	for _, d := range dirs {
+	var problems []Message
+	for _, d := range scanner.found() {
 		if _, err := scaffoldDirective(workspace, d, now); err != nil {
-			out = append(out, agentsession.Message{
+			problems = append(problems, Message{
 				Role:        "system",
-				Content:     directiveProblem(d.Path, err),
+				Content:     DirectiveProblem(d.Path, err),
 				Timestamp:   now,
 				FocusedSpec: focused,
 			})
 		}
 	}
-	return out
+	return problems
 }

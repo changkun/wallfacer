@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/spec"
 )
 
 // save sends a write that starts from a version of the file.
@@ -97,7 +98,7 @@ func TestSaveFile_ExactText(t *testing.T) {
 func TestSaveFile_ArchivedSpec(t *testing.T) {
 	ws := t.TempDir()
 	h := newStaticWorkspaceHandler(t, []string{ws})
-	writeTestSpec(t, ws, "specs/.archive/local/a.md", testSpecArchived)
+	writeTestSpec(t, ws, "specs/.archive/local/a.md", specInStatus(spec.StatusArchived))
 	wantResponse(t, writeThroughExplorer(t, h, ws, filepath.Join(ws, "specs", "local", "a.md"), testSpecDrafted), http.StatusOK, "")
 	if got := readTestFile(t, ws, "specs/.archive/local/a.md"); got != testSpecDrafted {
 		t.Errorf("archived spec = %q, want the saved text", got)

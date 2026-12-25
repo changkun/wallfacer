@@ -23,7 +23,7 @@ import (
 
 // seedPlanningCommit stages all changes under specs/ and creates a
 // scope-prefixed planning commit carrying the Plan-Round trailer. Used by the
-// undo tests to hand-craft a history that matches what commitPlanningRound
+// undo tests to hand-craft a history that matches what CommitRound
 // produces without going through the whole planning pipeline.
 func seedPlanningCommit(t *testing.T, ws string, n int, summary string) {
 	t.Helper()
@@ -288,45 +288,6 @@ func TestUndoPlanningRound_DispatchAware(t *testing.T) {
 	}
 }
 
-func TestExtractDispatchedTaskIDs(t *testing.T) {
-	a := uuid.New().String()
-	b := uuid.New().String()
-	diff := "" +
-		"diff --git a/specs/x.md b/specs/x.md\n" +
-		"+++ b/specs/x.md\n" +
-		"@@\n" +
-		"-dispatched_task_id: 00000000-0000-0000-0000-000000000000\n" +
-		"+dispatched_task_id: " + a + "\n" +
-		"+title: foo\n" +
-		"+dispatched_task_id: " + b + "\n" +
-		"+dispatched_task_id: not-a-uuid\n" +
-		"+dispatched_task_id: " + a + "\n" // duplicate
-
-	got := extractDispatchedTaskIDs(diff)
-	if len(got) != 2 {
-		t.Fatalf("extracted %d ids, want 2: %v", len(got), got)
-	}
-	if got[0].String() != a {
-		t.Errorf("ids[0] = %s, want %s", got[0], a)
-	}
-	if got[1].String() != b {
-		t.Errorf("ids[1] = %s, want %s", got[1], b)
-	}
-
-	// Empty diff → no ids.
-	if len(extractDispatchedTaskIDs("")) != 0 {
-		t.Errorf("empty diff should yield 0 ids")
-	}
-
-	// Diff-header lines like "+++ b/specs/..." must not match.
-	headerOnly := "+++ b/specs/foo.md\n--- a/specs/foo.md\n"
-	if len(extractDispatchedTaskIDs(headerOnly)) != 0 {
-		t.Errorf("diff-header-only should yield 0 ids")
-	}
-}
-
-// --- Task-mode undo tests ---
-
 // seedPromptRound simulates what UpdateTaskPromptTool does: updates the task
 // prompt and writes a prompt_round event. Returns the previous prompt.
 func seedPromptRound(t *testing.T, h *Handler, taskID uuid.UUID, threadID string, round int, newPrompt string) string {
@@ -581,60 +542,5 @@ func TestUndo_TaskMode_DoesNotTouchGit(t *testing.T) {
 	if len(commitsAfter) != len(commitsBefore) {
 		t.Errorf("git commit count changed from %d to %d; task-mode undo must not write commits",
 			len(commitsBefore), len(commitsAfter))
-	}
-}
-
-func TestParsePlanMessage(t *testing.T) {
-	cases := []struct {
-		name    string
-		subject string
-		body    string
-		round   int
-		summary string
-	}{
-		{
-			name:    "canonical",
-			subject: "specs/local/auth(plan): add OAuth breakdown",
-			body:    "body text\n\nPlan-Round: 3\n",
-			round:   3,
-			summary: "add OAuth breakdown",
-		},
-		{
-			name:    "deep path",
-			subject: "specs/local/spec-coordination/foo(plan): draft proposal",
-			body:    "Plan-Round: 42",
-			round:   42,
-			summary: "draft proposal",
-		},
-		{
-			name:    "empty summary",
-			subject: "specs(plan):",
-			body:    "Plan-Round: 7",
-			round:   7,
-			summary: "",
-		},
-		{
-			name:    "missing trailer",
-			subject: "specs(plan): did a thing",
-			body:    "no trailer here",
-			round:   0,
-			summary: "did a thing",
-		},
-		{
-			name:    "non-planning subject",
-			subject: "internal/runner: unrelated",
-			body:    "Plan-Round: 1",
-			round:   1,
-			summary: "",
-		},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			n, s := parsePlanMessage(c.subject, c.body)
-			if n != c.round || s != c.summary {
-				t.Errorf("parsePlanMessage(%q, %q) = (%d, %q), want (%d, %q)",
-					c.subject, c.body, n, s, c.round, c.summary)
-			}
-		})
 	}
 }

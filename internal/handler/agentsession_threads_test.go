@@ -706,7 +706,7 @@ func TestUpdateTaskPromptTool_FailsOnCascadeArchivedThread(t *testing.T) {
 
 // seedPlanningCommitWithThread creates a planning commit carrying both
 // Plan-Round and Plan-Thread trailers. Mirrors the output of the
-// production commitPlanningRound path once the revert change landed.
+// production CommitRound path once the revert change landed.
 func seedPlanningCommitWithThread(t *testing.T, ws string, round int, summary, threadID string) {
 	t.Helper()
 	runGit(t, ws, "add", "specs/")

@@ -1,0 +1,229 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package agentsession
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/google/uuid"
+	"latere.ai/x/pkg/cmdexec"
+	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
+)
+
+// planCommitSubject parses a scope-prefixed planning commit subject like
+// "specs/local/auth(plan): add OAuth breakdown" as written by
+// CommitRound. Group 1 is the primary-path scope, group 2 is the
+// imperative summary. A missing summary yields an empty group rather than
+// a match failure, so `<path>(plan):` alone still parses (git's default
+// --cleanup=strip drops the trailing space).
+var planCommitSubject = regexp.MustCompile(`^(\S+)\(plan\):\s*(.*)$`)
+
+// planRoundTrailer parses the `Plan-Round: N` git trailer that
+// CommitRound writes at the bottom of the commit body. This is
+// what `git log --grep="^Plan-Round: "` anchors on.
+var planRoundTrailer = regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(planRoundTrailerPrefix) + `(\d+)\s*$`)
+
+// planThreadTrailer parses the `Plan-Thread: <id>` git trailer that
+// identifies the chat thread that wrote the commit.
+var planThreadTrailer = regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(planThreadTrailerPrefix) + `(\S+)\s*$`)
+
+// addedDispatchLine matches unified-diff added lines that set a UUID
+// dispatched_task_id. Excludes diff headers like "+++ b/specs/..." since
+// those don't begin with "+dispatched_task_id:".
+var addedDispatchLine = regexp.MustCompile(
+	`(?m)^\+dispatched_task_id:\s*([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})`)
+
+// ErrNothingToUndo is returned for a chat without a round that still applies.
+var ErrNothingToUndo = errors.New("the chat has no round to undo")
+
+// An UndoneRound is what UndoRound took back.
+type UndoneRound struct {
+	Round     int
+	Summary   string
+	Files     []string
+	Workspace string
+	// Tasks are the tasks that the round had sent to the board.
+	Tasks []uuid.UUID
+}
+
+// UndoRound reverts the newest round of the thread that still applies, in the
+// first of the workspaces that has one. The revert is a commit of its own with
+// the trailers of the thread, so rounds of other threads stay in place and
+// numbers keep rising.
+//
+// The error is ErrNothingToUndo, or wraps gitcommit.ErrConflict, after which
+// nothing has changed, or gitcommit.ErrEditsStashed, after which the round is
+// undone and the user's own edits are in the git stash. The workspace is set
+// with either.
+func UndoRound(ctx context.Context, workspaces []string, thread string) (UndoneRound, error) {
+	for _, ws := range workspaces {
+		commit, found := findRound(ctx, ws, thread)
+		if !found {
+			continue
+		}
+		undone := UndoneRound{Round: commit.round, Summary: commit.summary(), Workspace: ws}
+		diff, err := cmdexec.Git(ws, "show", commit.hash, "--", "specs/").WithContext(ctx).Output()
+		if err != nil {
+			return undone, fmt.Errorf("read round %d: %w", commit.round, err)
+		}
+		undone.Tasks = extractDispatchedTaskIDs(diff)
+		message := buildRevertSubject(undone.Summary, undone.Round) +
+			"\n\n" + planRoundTrailerPrefix + strconv.Itoa(nextPlanRound(ctx, ws)) +
+			"\n" + planThreadTrailerPrefix + thread
+		undone.Files, err = gitcommit.Revert(ctx, ws, commit.hash, message)
+		return undone, err
+	}
+	return UndoneRound{}, ErrNothingToUndo
+}
+
+// roundCommit is a commit with the trailer of a round.
+type roundCommit struct {
+	hash, subject string
+	round         int
+}
+
+// summary returns the subject without its path, or the empty string when the
+// subject has another form.
+func (c roundCommit) summary() string {
+	if m := planCommitSubject.FindStringSubmatch(strings.TrimSpace(c.subject)); m != nil {
+		return strings.TrimSpace(m[2])
+	}
+	return ""
+}
+
+// findRound returns the newest round of the thread in ws that no later commit
+// reverted. A revert has the number of a round of its own, so the subject tells
+// the two apart.
+func findRound(ctx context.Context, ws, thread string) (roundCommit, bool) {
+	var newest roundCommit
+	reverted := map[int]bool{}
+	for _, c := range roundCommits(ctx, ws, thread) { // newest first
+		if round, isRevert := revertedRoundFromSubject(c.subject); isRevert {
+			reverted[round] = true
+		} else if !reverted[c.round] && c.round > newest.round {
+			newest = c
+		}
+	}
+	return newest, newest.hash != ""
+}
+
+// roundCommits returns the rounds and reverts of the thread in ws, newest first.
+// An empty thread stands for all of them.
+func roundCommits(ctx context.Context, ws, thread string) []roundCommit {
+	// %x00 separates fields; %x1E terminates records.
+	out, err := cmdexec.Git(ws, "log",
+		"--grep=^"+planRoundTrailerPrefix,
+		"--format=%H%x00%s%x00%B%x1E").WithContext(ctx).Output()
+	if err != nil {
+		return nil // no repository, or one without commits
+	}
+	var commits []roundCommit
+	for record := range strings.SplitSeq(out, "\x1E") {
+		fields := strings.SplitN(strings.TrimLeft(record, "\n"), "\x00", 3)
+		if len(fields) < 3 {
+			continue
+		}
+		subject, body := fields[1], fields[2]
+		if by := planThreadTrailer.FindStringSubmatch(body); thread != "" && (by == nil || by[1] != thread) {
+			continue
+		}
+		number := planRoundTrailer.FindStringSubmatch(body)
+		if number == nil {
+			continue
+		}
+		round, err := strconv.Atoi(number[1])
+		if err != nil {
+			continue // more digits than a round can have
+		}
+		commits = append(commits, roundCommit{hash: fields[0], subject: subject, round: round})
+	}
+	return commits
+}
+
+// nextPlanRound returns the next round number to use for a planning
+// commit in ws. Counts the number of `Plan-Round:` trailers reachable
+// from HEAD and adds one.
+func nextPlanRound(ctx context.Context, ws string) int {
+	out, err := cmdexec.Git(ws, "log", "--format=%H",
+		"--grep=^"+planRoundTrailerPrefix).WithContext(ctx).Output()
+	if err != nil || out == "" {
+		return 1
+	}
+	return len(strings.Split(strings.TrimSpace(out), "\n")) + 1
+}
+
+// revertSubjectPrefix prefixes the subject line of a revert commit so
+// findRound can tell reverts from forward rounds. The
+// "(plan)" scope is retained so the commit still threads through
+// planCommitSubject-aware tooling.
+const revertSubjectPrefix = "planning(plan): revert round "
+
+// buildRevertSubject builds a commit subject for a `git revert` of a
+// planning round. The subject carries the original round number so
+// findRound can mark the round as un-applied when
+// scanning the log.
+func buildRevertSubject(originalSummary string, originalRound int) string {
+	s := revertSubjectPrefix + strconv.Itoa(originalRound)
+	if originalSummary != "" {
+		s += " (" + originalSummary + ")"
+	}
+	// Keep subject lines from growing absurdly long. Truncate by rune, not
+	// byte, so a multi-byte (e.g. CJK) summary is not cut mid-rune into an
+	// invalid-UTF-8 subject.
+	if r := []rune(s); len(r) > 80 {
+		s = string(r[:80])
+	}
+	return s
+}
+
+// revertedRoundFromSubject parses a revert commit's subject and returns
+// the original round number it reverts, or (0, false) when the subject
+// isn't a planning-revert.
+func revertedRoundFromSubject(subject string) (int, bool) {
+	subject = strings.TrimSpace(subject)
+	rest, ok := strings.CutPrefix(subject, revertSubjectPrefix)
+	if !ok {
+		return 0, false
+	}
+	// Round number runs until end, space, or '('.
+	end := len(rest)
+	for i, r := range rest {
+		if r == ' ' || r == '(' {
+			end = i
+			break
+		}
+	}
+	n, err := strconv.Atoi(rest[:end])
+	if err != nil {
+		return 0, false
+	}
+	return n, true
+}
+
+// extractDispatchedTaskIDs scans a unified diff for lines that add a
+// dispatched_task_id and returns the UUIDs, de-duplicated, in order of
+// first appearance.
+func extractDispatchedTaskIDs(diff string) []uuid.UUID {
+	matches := addedDispatchLine.FindAllStringSubmatch(diff, -1)
+	ids := make([]uuid.UUID, 0, len(matches))
+	seen := make(map[string]bool, len(matches))
+	for _, m := range matches {
+		raw := m[1]
+		if seen[raw] {
+			continue
+		}
+		seen[raw] = true
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			continue
+		}
+		ids = append(ids, id)
+	}
+	return ids
+}

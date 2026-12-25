@@ -33,7 +33,7 @@ type agentTurn struct {
 	focusedSpec  string
 	focusedTask  string // task named by the message
 	pinnedTask   string // task the thread refines, empty when it plans specs
-	specsBefore  []specsSnapshot
+	specsBefore  []agentsession.SpecsSnapshot
 
 	// The workspace group the message was sent in. The user may switch to
 	// another one while the agent answers.
@@ -235,34 +235,26 @@ func (t agentTurn) append(m agentsession.Message) {
 // the round wrote, one commit per workspace. It returns the number of the round,
 // or 0 when no spec changed.
 func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, raw []byte, text string) int {
-	scanner := &DirectiveScanner{}
-	for _, line := range extractAssistantLines(raw) {
-		scanner.ScanLine(line)
-	}
-	if directives := scanner.Directives(); len(directives) > 0 {
-		for _, m := range processDirectives(firstWorkspace(t.workspaces), directives, t.focusedSpec, time.Now().UTC()) {
+	if len(t.workspaces) > 0 {
+		for _, m := range agentsession.CreateRequestedSpecs(t.workspaces[0], raw, t.focusedSpec, time.Now().UTC()) {
 			t.append(m)
 		}
 	}
 
-	var generate commitMessageGenerator
+	var generate agentsession.CommitMessageGenerator
 	if h.runner != nil {
 		generate = h.runner.GenerateCommitMessage
 	}
 	round := 0
 	for _, before := range t.specsBefore {
-		files, err := before.files.Written(ctx, before.workspace)
-		n := 0
-		if err == nil {
-			n, err = commitPlanningRound(ctx, before.workspace, files, t.message, text, generate, t.threadID)
-		}
+		n, err := before.CommitRound(ctx, agentsession.Round{Message: t.message, Reply: text, Thread: t.threadID}, generate)
 		if err != nil {
-			slog.Warn("planning commit failed", "workspace", before.workspace, "err", err)
+			slog.Warn("planning commit failed", "workspace", before.Workspace, "err", err)
 			continue
 		}
 		round = max(round, n)
 		if n > 0 && h.runner != nil {
-			h.runner.MaybeAutoPushWorkspace(ctx, before.workspace)
+			h.runner.MaybeAutoPushWorkspace(ctx, before.Workspace)
 		}
 	}
 	return round

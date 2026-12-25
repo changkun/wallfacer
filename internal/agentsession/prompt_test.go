@@ -1,16 +1,18 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package agentsession
 
 import (
+	"os"
 	"strings"
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/spec/spectest"
 )
 
-// testSpecArchived mirrors testSpecValidated but with status=archived so
+// testSpecArchived mirrors spectest.Validated but with status=archived so
 // the spec-system-prompt selector can distinguish active from
 // archived specs without pulling in the spec-transition flow.
 const testSpecArchived = `---
@@ -29,10 +31,7 @@ dispatched_task_id: null
 `
 
 func TestSelectSpecSystemPrompt_EmptyTree(t *testing.T) {
-	// newTestHandlerWithWorkspaces returns an empty tempdir workspace —
-	// no specs/ directory exists. BuildTree fails and the selector
-	// falls through to the empty variant.
-	_, ws := newTestHandlerWithWorkspaces(t)
+	ws := t.TempDir()
 
 	got := selectSpecSystemPrompt([]string{ws})
 	if !strings.Contains(got, "/spec-new") {
@@ -44,8 +43,8 @@ func TestSelectSpecSystemPrompt_EmptyTree(t *testing.T) {
 }
 
 func TestSelectSpecSystemPrompt_NonEmptyTree(t *testing.T) {
-	_, ws := newTestHandlerWithWorkspaces(t)
-	writeTestSpec(t, ws, "specs/local/one.md", testSpecValidated)
+	ws := t.TempDir()
+	spectest.Write(t, ws, "specs/local/one.md", spectest.Validated)
 
 	got := selectSpecSystemPrompt([]string{ws})
 	if !strings.Contains(got, "existing") {
@@ -62,9 +61,9 @@ func TestSelectSpecSystemPrompt_NonEmptyTree(t *testing.T) {
 // only archived specs should still activate the empty-tree prompt,
 // matching the chat-first-mode spec's definition of "effectively empty".
 func TestSelectSpecSystemPrompt_IgnoresArchived(t *testing.T) {
-	_, ws := newTestHandlerWithWorkspaces(t)
-	writeTestSpec(t, ws, "specs/local/a.md", testSpecArchived)
-	writeTestSpec(t, ws, "specs/local/b.md", testSpecArchived)
+	ws := t.TempDir()
+	spectest.Write(t, ws, "specs/local/a.md", testSpecArchived)
+	spectest.Write(t, ws, "specs/local/b.md", testSpecArchived)
 
 	got := selectSpecSystemPrompt([]string{ws})
 	if !strings.Contains(strings.ToLower(got), "clean slate") {
@@ -76,9 +75,9 @@ func TestSelectSpecSystemPrompt_IgnoresArchived(t *testing.T) {
 // non-archived spec in any mounted workspace flips the selector from
 // empty to non-empty. The check is per-call, not cached.
 func TestSelectSpecSystemPrompt_MixedWorkspaces(t *testing.T) {
-	_, wsEmpty := newTestHandlerWithWorkspaces(t)
-	_, wsActive := newTestHandlerWithWorkspaces(t)
-	writeTestSpec(t, wsActive, "specs/local/live.md", testSpecValidated)
+	wsEmpty := t.TempDir()
+	wsActive := t.TempDir()
+	spectest.Write(t, wsActive, "specs/local/live.md", spectest.Validated)
 
 	got := selectSpecSystemPrompt([]string{wsEmpty, wsActive})
 	if strings.Contains(strings.ToLower(got), "clean slate") {
@@ -93,14 +92,14 @@ func TestSelectSpecSystemPrompt_MixedWorkspaces(t *testing.T) {
 	}
 }
 
-// TestAssembleAgentPrompt_PrependsEmptyVariant verifies that a turn
+// TestAssemblePrompt_PrependsEmptyVariant verifies that a turn
 // against an empty spec tree gets the empty-variant spec prompt
 // stitched on top of the user message.
-func TestAssembleAgentPrompt_PrependsEmptyVariant(t *testing.T) {
-	_, ws := newTestHandlerWithWorkspaces(t)
+func TestAssemblePrompt_PrependsEmptyVariant(t *testing.T) {
+	ws := t.TempDir()
 	base := "USER MESSAGE"
 
-	got := assembleAgentPrompt([]string{ws}, "", base)
+	got := AssemblePrompt([]string{ws}, "", base)
 
 	if !strings.HasSuffix(got, base) {
 		t.Errorf("user message must remain as the suffix; got: %q", got)
@@ -115,15 +114,15 @@ func TestAssembleAgentPrompt_PrependsEmptyVariant(t *testing.T) {
 	}
 }
 
-// TestAssembleAgentPrompt_PrependsNonemptyVariant verifies that the
+// TestAssemblePrompt_PrependsNonemptyVariant verifies that the
 // presence of a non-archived spec flips the prompt to the non-empty
 // variant — still wrapping the user base.
-func TestAssembleAgentPrompt_PrependsNonemptyVariant(t *testing.T) {
-	_, ws := newTestHandlerWithWorkspaces(t)
-	writeTestSpec(t, ws, "specs/local/live.md", testSpecValidated)
+func TestAssemblePrompt_PrependsNonemptyVariant(t *testing.T) {
+	ws := t.TempDir()
+	spectest.Write(t, ws, "specs/local/live.md", spectest.Validated)
 	base := "USER MESSAGE"
 
-	got := assembleAgentPrompt([]string{ws}, "", base)
+	got := AssemblePrompt([]string{ws}, "", base)
 
 	if !strings.HasSuffix(got, base) {
 		t.Errorf("user message must remain as the suffix; got: %q", got)
@@ -136,20 +135,20 @@ func TestAssembleAgentPrompt_PrependsNonemptyVariant(t *testing.T) {
 	}
 }
 
-// TestAssembleAgentPrompt_GuardSitsBetween verifies the layered
+// TestAssemblePrompt_GuardSitsBetween verifies the layered
 // ordering when both layers contribute:
 //
 //	[spec_system_*][archivedSpecGuard][user prompt]
 //
 // The guard rail must be closer to the base than the system prompt is.
-func TestAssembleAgentPrompt_GuardSitsBetween(t *testing.T) {
-	_, ws := newTestHandlerWithWorkspaces(t)
+func TestAssemblePrompt_GuardSitsBetween(t *testing.T) {
+	ws := t.TempDir()
 	// Drop one archived spec so the focused-spec guard fires AND the
 	// tree counts as "effectively empty" (archived specs don't count).
-	writeTestSpec(t, ws, "specs/local/dead.md", testSpecArchived)
+	spectest.Write(t, ws, "specs/local/dead.md", testSpecArchived)
 	base := "USER MESSAGE"
 
-	got := assembleAgentPrompt([]string{ws}, "specs/local/dead.md", base)
+	got := AssemblePrompt([]string{ws}, "specs/local/dead.md", base)
 
 	systemIdx := strings.Index(got, prompts.SpecSystemEmpty())
 	guardIdx := strings.Index(got, "This spec is archived")
@@ -166,5 +165,63 @@ func TestAssembleAgentPrompt_GuardSitsBetween(t *testing.T) {
 	if systemIdx >= guardIdx || guardIdx >= baseIdx {
 		t.Errorf("layer order must be system < guard < base; got system=%d guard=%d base=%d",
 			systemIdx, guardIdx, baseIdx)
+	}
+}
+
+func TestArchivedSpecGuard(t *testing.T) {
+	ws := t.TempDir()
+
+	// Helper: write a spec file with a given status.
+	write := func(rel, status string) {
+		t.Helper()
+		body := "---\n" +
+			"title: T\n" +
+			"status: " + status + "\n" +
+			"depends_on: []\n" +
+			"affects: []\n" +
+			"effort: small\n" +
+			"created: 2026-01-01\n" +
+			"updated: 2026-01-01\n" +
+			"author: t\n" +
+			"dispatched_task_id: null\n" +
+			"---\n\n# T\n\nBody.\n"
+		abs := ws + "/" + rel
+		if err := os.MkdirAll(ws+"/specs/local", 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(abs, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("specs/local/arch.md", "archived")
+	write("specs/local/live.md", "validated")
+
+	tests := []struct {
+		name    string
+		focused string
+		want    bool // whether guard should be non-empty
+	}{
+		{"archived spec yields guard", "specs/local/arch.md", true},
+		{"validated spec yields no guard", "specs/local/live.md", false},
+		{"empty path yields no guard", "", false},
+		{"missing path yields no guard", "specs/local/missing.md", false},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := archivedSpecGuard([]string{ws}, tc.focused)
+			if tc.want && got == "" {
+				t.Errorf("expected non-empty guard for %q, got empty", tc.focused)
+			}
+			if !tc.want && got != "" {
+				t.Errorf("expected empty guard for %q, got %q", tc.focused, got)
+			}
+			if tc.want && !strings.Contains(got, "archived") {
+				t.Errorf("guard should mention 'archived', got %q", got)
+			}
+			if tc.want && !strings.Contains(got, "unarchive") {
+				t.Errorf("guard should instruct to unarchive, got %q", got)
+			}
+		})
 	}
 }

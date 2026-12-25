@@ -256,7 +256,7 @@ A session is either **spec-mode** (pinned to a spec path via `FocusedSpec`) or *
 
 `CommandRegistry.Expand(input, focusedSpec)` splits `/name args`, looks the command up, and executes the template with `expandData{FocusedSpec, Args, WordLimit, Title, State}`. Templates can call the exported `slugify` function (also exposed at package level as `Slugify`) which produces a URL-safe filename stem capped at 48 chars at a word boundary.
 
-`/spec-new` is NOT in this registry. It is a directive the agent emits, parsed server-side by `handler.DirectiveScanner` (see below). `/create` expands into a prompt that ends with a `/spec-new ...` line, which the handler intercepts and turns into a real `spec.Scaffold` call.
+`/spec-new` is NOT in this registry. It is a directive the agent emits, parsed server-side by the directive scanner of `internal/agentsession` (see below). `/create` expands into a prompt that ends with a `/spec-new ...` line, which the handler intercepts and turns into a real `spec.Scaffold` call.
 
 ## Handler Plumbing
 
@@ -301,7 +301,7 @@ Every commit of specs the server makes goes through `internal/pkg/gitcommit` and
 
 ### Agent Session Chat
 
-`internal/handler/agentsession.go` exposes the chat endpoints. Every turn goes through `assembleAgentPrompt(workspaces, focusedSpec, base)` which layers three system prompts:
+`internal/handler/agentsession.go` exposes the chat endpoints. Every turn goes through `agentsession.AssemblePrompt(workspaces, focusedSpec, base)` which layers three system prompts:
 
 ```
 [spec_system][archivedSpecGuard][base]
@@ -316,7 +316,7 @@ After a successful round, the handler:
 
 1. Persists per-round usage via `persistAgentRoundUsage` (best-effort; errors logged).
 2. Scans the assistant-authored text for `/spec-new` directives (see below).
-3. Calls `commitPlanningRound` for each workspace, with the specs whose content changed since the turn began.
+3. Calls `SpecsSnapshot.CommitRound` for each workspace, which commits the specs whose content changed since the turn began.
 4. Appends the assistant message with `PlanRound = max(round)` so the UI can attach an "Undo" affordance.
 5. Touches the session so recent-activity sort works.
 
@@ -332,7 +332,7 @@ Each change is one round. `store.UpdateTaskPromptDirect` replaces the prompt, an
 
 ### spec-new Directive Scanner
 
-`internal/handler/planning_directive.go` implements a line-oriented, fence-aware scanner. `DirectiveScanner.ScanLine(line)` tracks a `inFence` toggle on lines whose trimmed prefix is ```` ``` ````, and only fires a directive when the first non-whitespace token on a non-fenced line is `/spec-new`. This means code samples that quote the grammar never trigger spurious scaffolds.
+`internal/agentsession/directive.go` implements a line-oriented, fence-aware scanner. `directiveScanner.scanLine(line)` tracks a `inFence` toggle on lines whose trimmed prefix is ```` ``` ````, and only fires a directive when the first non-whitespace token on a non-fenced line is `/spec-new`. This means code samples that quote the grammar never trigger spurious scaffolds.
 
 Each directive captures:
 
@@ -340,25 +340,25 @@ Each directive captures:
 - `Title`, `Status`, `Effort`, optional `key=value` attributes; quoted values (`title="two words"`) survive tokenization.
 - `Body`, every non-directive line emitted between this directive and the next (or the end of the turn) is appended as the spec's body.
 
-`processDirectives` runs each captured directive through `scaffoldDirective`, which writes the spec with its body in one step and gives it a row in the workspace roadmap with `spec.EnsureReadme`. A path that is already taken is refused, and a `system`-role chat message says so. When only the roadmap could not be updated, the message says that the spec was created and that its row is missing. A successful scaffold emits no chat message, the agent's original text flows through untouched.
+`CreateRequestedSpecs` runs each captured directive through `scaffoldDirective`, which writes the spec with its body in one step and gives it a row in the workspace roadmap with `spec.EnsureReadme`. A path that is already taken is refused, and a `system`-role chat message says so. When only the roadmap could not be updated, the message says that the spec was created and that its row is missing. A successful scaffold emits no chat message, the agent's original text flows through untouched.
 
-`applySlashSpecNew` is the symmetric case on the user side: when a slash-expanded prompt begins with `/spec-new ...`, the handler scaffolds the file server-side immediately, strips the directive line from the prompt the agent sees, and threads the scaffolded path through as `FocusedSpec`. This prevents the agent from echoing the directive and re-triggering the scanner.
+`ApplySlashSpecNew` is the symmetric case on the user side: when a slash-expanded prompt begins with `/spec-new ...`, the handler scaffolds the file server-side immediately, strips the directive line from the prompt the agent sees, and threads the scaffolded path through as `FocusedSpec`. This prevents the agent from echoing the directive and re-triggering the scanner.
 
 ### Planning Undo
 
-`internal/handler/planning_undo.go` reverses a prior planning round via `git revert` rather than `git reset --hard` so concurrent session activity is preserved.
+`agentsession.UndoRound` takes back the newest round of a chat with a `git revert`, so that commits of other chats stay in place. It finds the round by what its commit carries:
 
-Every planning round carries three commit attributes:
+- Subject: `<primary-path>(plan): <imperative>`.
+- `Plan-Round: N` trailer.
+- `Plan-Thread: <id>` trailer.
 
-- Subject: `<primary-path>(plan): <imperative>` (parsed by `planCommitSubject`).
-- `Plan-Round: N` trailer (parsed by `planRoundTrailer`).
-- `Plan-Thread: <id>` trailer (parsed by `planThreadTrailer`).
+`findRound` reads the commits with these trailers from the newest on and takes the first round of the chat that no later commit reverted. The revert has the subject `planning(plan): revert round <N>`, by which a later undo recognizes it, and the trailers of the chat with a round number of its own.
 
-`findLatestThreadPlanCommit(ctx, ws, threadID)` greps commit bodies for `^Plan-Round:`, filters to matching `Plan-Thread:` entries, and uses a revert-aware walk (rounds toggled on/off by forward and revert commits) to pick the most recent commit of the caller's session that is still "applied". Critically, the caller's session is targeted even when another session committed after it, each session's rounds are independently revertible.
+`gitcommit.Revert` stashes the user's uncommitted edits to the files of that commit, reverts them, commits and puts the edits back. On a conflict nothing changes and the answer is 409. When the edits do not fit on the reverted files, the round is undone all the same, and the answer is 409 with the edits kept in the stash.
 
-`gitcommit.Revert` undoes the commit. It stashes the user's uncommitted edits to the files of that commit, reverts them, commits with a subject of the form `planning(plan): revert round <N>` (so that `revertedRoundFromSubject` can identify reverts on future walks) and the trailers `Plan-Round: <next>` and `Plan-Thread: <id>`, and puts the edits back. On a conflict nothing changes and the handler returns **409**.
+The handler (`planning_undo.go`) then cancels the tasks that the round had sent to the board, which `UndoRound` finds as added `dispatched_task_id` lines, and stops their agents. Missing and finished tasks are skipped.
 
-After the revert commits, `extractDispatchedTaskIDs(diff)` greps the reverted diff for added lines of the form `+dispatched_task_id: <uuid>`, and `cancelLinkedTask` cancels each one and stops its agent; missing and finished tasks are skipped. When the user's edits do not fit on the reverted files, the round is undone all the same, and the answer is 409 with the edits kept in the stash.
+In a task-mode chat there is no commit. The undo gives the task the prompt it had before the newest round of the chat and records a `prompt_round_revert` event.
 
 ## Frontend
 
