@@ -1,625 +1,209 @@
 # Data & Storage
 
-Wallfacer uses filesystem-first persistence with no external database. Every task is a directory containing JSON files, and the server maintains an in-memory mirror of all task state for fast reads. The `Store` delegates all persistence to a `StorageBackend` seam; the default `FilesystemBackend` writes via temp file + `os.Rename` for atomicity, and all in-memory state is guarded by a `sync.RWMutex`.
+This page tells you where Wallfacer keeps its tasks, what a task consists of, and what always holds when one is read or written. Read it before you add a field to a task, a file next to `task.json`, or a write method to the store.
 
-The store implementation lives in `internal/store/`.
+Everything is a file. There is no database on a person's own machine. The package `internal/store` holds one workspace: all of its tasks in memory, and each one in a directory of its own on disk. Reads are answered from memory, and every change goes to disk first. The package comment in `internal/store/doc.go` is a good place to start reading, `internal/store/models.go` defines the data, and `internal/store/store.go` has the store itself.
 
-## Directory Layout
+Two kinds of data live elsewhere. The coordination server, which a team can share, keeps comments on specs in PostgreSQL through `internal/store/postgres` (see [Authentication & Identity](auth-and-identity.md)). Specs are markdown files in the user's repository and are described in [Plan Mode & Specs](plan-mode.md).
 
-Task data is scoped by workspace. Each workspace record in `~/.wallfacer/workspaces.json` carries a stable `DataKey` (a 16-hex-character storage handle, decoupled from the folder set), and the data root is `~/.wallfacer/data/<data-key>/`. Workspaces migrated from the legacy `workspace-groups.json` keep the SHA-256 path-set hash that already named their directory as their initial `DataKey`; workspaces created explicitly get a random key. Editing a workspace's folders does not change its `DataKey`, so task history stays attached. See [Workspaces & Configuration](workspaces-and-config.md).
+## Where the Files Are
 
-Within the scoped data directory, each task gets its own UUID-named directory:
+Each workspace has a storage key, called `DataKey` in the code: 16 hexadecimal characters that stay the same when the folders of the workspace change. Its tasks are in `~/.wallfacer/data/<data-key>/`. [Workspaces & Configuration](workspaces-and-config.md) explains where the key comes from and what else is in `~/.wallfacer`.
 
 ```
 data/<data-key>/
-├── <uuid-1>/
-│   ├── task.json              # Core task state (Task struct)
-│   ├── traces/                # Event sourcing audit trail
-│   │   ├── 0001.json          # Individual trace events
-│   │   ├── 0002.json
-│   │   ├── ...
-│   │   └── compact.ndjson     # Compacted events from completed sessions
-│   ├── outputs/               # Per-turn agent output
-│   │   ├── turn-0001.json     # Stdout (NDJSON from Claude Code -p mode)
-│   │   ├── turn-0001.stderr.txt
-│   │   ├── turn-0002.json
-│   │   └── ...
-│   ├── turn-usage.jsonl       # Per-turn token usage log (append-only)
-│   ├── oversight.json         # Oversight summary (generated async)
-│   ├── oversight-test.json    # Test-agent oversight summary
-│   ├── summary.json           # Immutable completion snapshot (cost dashboard)
-│   └── tombstone.json         # Soft-delete marker (only if deleted)
-├── <uuid-2>/
-│   └── ...
-└── ...
+└── <task id, a UUID>/
+    ├── task.json              # the task itself
+    ├── traces/                # the events of the task
+    │   ├── 0001.json          # one event for each file
+    │   ├── 0002.json
+    │   └── compact.ndjson     # events that were packed into one file
+    ├── outputs/               # what the agent printed, for each turn
+    │   ├── turn-0001.json     # stdout, one JSON object on each line
+    │   └── turn-0001.stderr.txt
+    ├── turn-usage.jsonl       # tokens and cost, one line for each turn
+    ├── commit-history.json    # every commit of the task, with its patch
+    ├── oversight.json         # summary of what the agent did
+    ├── oversight-test.json    # the same for the test agent
+    ├── summary.json           # written when the task is done
+    └── tombstone.json         # present only when the task is deleted
 ```
 
-## Task Data Model
+A file exists only when there is something to put in it. A directory with a UUID as its name and no `task.json` is skipped. A `task.json` that cannot be read is logged, and the other tasks still load.
 
-The `Task` struct (`internal/store/models.go`) is the core domain model. All fields are serialized to `task.json`.
+The rounds of the chat are counted in a separate place, `~/.wallfacer/agent-sessions/<data-key>/usage.jsonl`, because they belong to no task.
 
-### Identity and Display
+## The Task
 
-| Field | Type | JSON Key | Description |
-|---|---|---|---|
-| `SchemaVersion` | `int` | `schema_version` | On-disk schema version (currently `2`) |
-| `ID` | `uuid.UUID` | `id` | Unique task identifier |
-| `Title` | `string` | `title` | Display title (auto-generated or user-set) |
-| `Kind` | `TaskKind` | `kind` | Execution mode. `""` for a standard task, `"routine"` for routine cards. Old rows may hold `"planning"` or `"idea-agent"`, which are no longer written and play no role in flow resolution. |
-| `FlowID` | `string` | `flow_id` | Flow slug the runner dispatches this task against. Resolution (`flow.Registry.ResolveForTask`) uses `FlowID` when it names a registered flow and falls back to `implement` otherwise (empty, or pinned to a since-removed slug like `brainstorm`). The only built-in slug is `implement`. See [Agent Graph](../guide/agent-graph.md). |
-| `Tags` | `[]string` | `tags` | Labels for categorization (e.g. `"priority:1"`) |
+`Task` in `internal/store/models.go` has every field with a comment. The console gets its TypeScript type from the same struct. The table shows how the fields group and what is easy to get wrong.
 
-### State and Lifecycle
-
-| Field | Type | JSON Key | Description |
-|---|---|---|---|
-| `Status` | `TaskStatus` | `status` | Current lifecycle state (see below) |
-| `Archived` | `bool` | `archived` | Whether task is archived (done/cancelled only) |
-| `Position` | `int` | `position` | Board column sort position |
-| `CreatedAt` | `time.Time` | `created_at` | Task creation timestamp |
-| `StartedAt` | `*time.Time` | `started_at` | First transition to `in_progress` |
-| `UpdatedAt` | `time.Time` | `updated_at` | Last mutation timestamp |
-| `ScheduledAt` | `*time.Time` | `scheduled_at` | Optional future time before auto-promotion |
-| `DependsOn` | `[]string` | `depends_on` | UUIDs of tasks that must reach `done` first |
-
-`TaskStatus` values: `backlog`, `in_progress`, `waiting`, `committing`, `done`, `failed`, `cancelled`.
-
-### Prompt and Refinement
-
-| Field | Type | JSON Key | Description |
-|---|---|---|---|
-| `Prompt` | `string` | `prompt` | Current task prompt |
-| `PromptHistory` | `[]string` | `prompt_history` | Previous prompts (pruned to last 20) |
-| `RefineSessions` | `[]RefinementSession` | `refine_sessions` | Past refinement sessions (pruned to last 5) |
-| `CurrentRefinement` | `*RefinementJob` | `current_refinement` | Active refinement job state |
-
-### Execution
-
-| Field | Type | JSON Key | Description |
-|---|---|---|---|
-| `SessionID` | `*string` | `session_id` | Claude Code session identifier |
-| `FreshStart` | `bool` | `fresh_start` | Start new session instead of resuming |
-| `Result` | `*string` | `result` | Final agent output text |
-| `StopReason` | `*string` | `stop_reason` | Why the agent stopped (`end_turn`, `max_tokens`, etc.) |
-| `Turns` | `int` | `turns` | Number of agent turns completed |
-| `Timeout` | `int` | `timeout` | Timeout in minutes (clamped to 1-1440, default 60) |
-| `Sandbox` | `harness.ID` | `sandbox` | Workspace-level harness hint (e.g. `"claude"`, `"codex"`, `"cursor"`, `"opencode"`, `"pi"`, `"topos"`, or empty). Set on creation or via `PATCH /api/tasks/{id}`. The runner's resolver reads it below the agent's Harness pin. |
-| `SandboxByActivity` | `map[SandboxActivity]harness.ID` | `sandbox_by_activity` | Harness for single activities of this task, used before the one of the task. An agent definition that names a harness wins over both. |
-| `ModelOverride` | `*string` | `model_override` | Per-task model override; nil = global default |
-| `Environment` | `*ExecutionEnvironment` | `environment` | Runtime environment snapshot for reproducibility |
-
-### Budget and Retry
-
-| Field | Type | JSON Key | Description |
-|---|---|---|---|
-| `MaxCostUSD` | `float64` | `max_cost_usd` | Cost ceiling (0 = unlimited) |
-| `MaxInputTokens` | `int` | `max_input_tokens` | Input token ceiling (0 = unlimited) |
-| `FailureCategory` | `FailureCategory` | `failure_category` | Root cause of last failure |
-| `AutoRetryBudget` | `map[FailureCategory]int` | `auto_retry_budget` | Per-category retry allowances |
-| `AutoRetryCount` | `int` | `auto_retry_count` | Total auto-retries consumed (capped at 3) |
-| `RetryHistory` | `[]RetryRecord` | `retry_history` | Past execution snapshots (pruned to last 10) |
-
-### Usage
-
-| Field | Type | JSON Key | Description |
-|---|---|---|---|
-| `Usage` | `TaskUsage` | `usage` | Accumulated token/cost totals |
-| `UsageBreakdown` | `map[SandboxActivity]TaskUsage` | `usage_breakdown` | Per-sub-agent usage attribution |
-| `TruncatedTurns` | `[]int` | `truncated_turns` | Turns whose output was truncated by size budget |
-
-### Ownership and Tenancy
-
-Two principal fields scope a task to a user and an org in cloud deployments. Both are empty for anonymous tasks (local deployments, or requests without JWT claims in context). They are populated by the handler from the request principal; the store never resolves claims itself.
-
-| Field | Type | JSON Key | Description |
-|---|---|---|---|
-| `CreatedBy` | `string` | `created_by` | Principal ID (JWT `sub`) of the user who dispatched the task. Empty for anonymous tasks. |
-| `OrgID` | `string` | `org_id` | Organization (JWT `org_id`) that owns the task in multi-tenant deployments. Empty for anonymous tasks and users with no current org. Cloud queries filter on this field via `TasksForPrincipal`; local queries ignore it. |
-
-See [Tenant Filtering](#tenant-filtering) below for the visibility rules.
-
-### Worktree Isolation
-
-| Field | Type | JSON Key | Description |
-|---|---|---|---|
-| `WorktreePaths` | `map[string]string` | `worktree_paths` | Host repo path to worktree path |
-| `BranchName` | `string` | `branch_name` | Task branch (`task/<uuid8>`) |
-| `CommitHashes` | `map[string]string` | `commit_hashes` | Post-merge commit hash per repo |
-| `BaseCommitHashes` | `map[string]string` | `base_commit_hashes` | Default branch HEAD before merge |
-| `SnapshotDiffs` | `map[string]string` | `snapshot_diffs` | Pre-computed diffs for non-git workspaces (repoPath → diff text) |
-| `CommitMessage` | `string` | `commit_message` | Generated commit message from commit pipeline |
-| `MountWorktrees` | `bool` | `mount_worktrees` | Legacy flag retained for back-compat; execution is host-process with the worktree as CWD |
-
-### Test Verification
-
-| Field | Type | JSON Key | Description |
-|---|---|---|---|
-| `IsTestRun` | `bool` | `is_test_run` | True while task is running as a test verifier |
-| `LastTestResult` | `string` | `last_test_result` | `"pass"`, `"fail"`, `"unknown"` (the test gave no answer), or `""` (not tested) |
-| `TestRunStartTurn` | `int` | `test_run_start_turn` | Turn boundary between implementation and test phases |
-| `PendingTestFeedback` | `string` | `pending_test_feedback` | Failing test outcome awaiting auto-resume |
-| `TestFailCount` | `int` | `test_fail_count` | Consecutive test failures (caps auto-resume) |
-| `CustomPassPatterns` | `[]string` | `custom_pass_patterns` | User regex patterns that force "pass" verdict |
-| `CustomFailPatterns` | `[]string` | `custom_fail_patterns` | User regex patterns that force "fail" verdict |
-
-## Supporting Data Models
-
-### TaskUsage
-
-Tracks token consumption and cost across all turns:
-
-```go
-type TaskUsage struct {
-    InputTokens          int     `json:"input_tokens"`
-    OutputTokens         int     `json:"output_tokens"`
-    CacheReadInputTokens int     `json:"cache_read_input_tokens"`
-    CacheCreationTokens  int     `json:"cache_creation_input_tokens"`
-    CostUSD              float64 `json:"cost_usd"`
-}
-```
-
-Values are accumulated directly from per-invocation reports (not session-cumulative), so each host-process run's output is added to the running total.
-
-### TurnUsageRecord
-
-Per-turn token breakdown persisted to `turn-usage.jsonl` (one JSON object per line):
-
-```go
-type TurnUsageRecord struct {
-    Turn                 int             `json:"turn"`
-    Timestamp            time.Time       `json:"timestamp"`
-    InputTokens          int             `json:"input_tokens"`
-    OutputTokens         int             `json:"output_tokens"`
-    CacheReadInputTokens int             `json:"cache_read_input_tokens"`
-    CacheCreationTokens  int             `json:"cache_creation_tokens"`
-    CostUSD              float64         `json:"cost_usd"`
-    StopReason           string          `json:"stop_reason,omitempty"`
-    Sandbox              harness.ID      `json:"sandbox,omitempty"`
-    SubAgent             SandboxActivity `json:"sub_agent,omitempty"`
-}
-```
-
-### TaskEvent
-
-A single entry in a task's audit trail (event sourcing). The `Data` field is polymorphic JSON whose schema depends on `EventType`:
-
-```go
-type TaskEvent struct {
-    ID        int64           `json:"id"`
-    TaskID    uuid.UUID       `json:"task_id"`
-    EventType EventType       `json:"event_type"`
-    Data      json.RawMessage `json:"data"`
-    CreatedAt time.Time       `json:"created_at"`
-}
-```
-
-Event types:
-
-| EventType | Data payload | Description |
+| Group | Fields | What to know |
 |---|---|---|
-| `state_change` | `{from, to, trigger, ...}` | Task status transition with trigger source |
-| `output` | Output text | Agent turn output reference |
-| `feedback` | Feedback text | User feedback submitted to waiting task |
-| `error` | Error message | Error during execution |
-| `system` | System message | Internal system events |
-| `span_start` | `SpanData{Phase, Label}` | Start of a timed execution phase |
-| `span_end` | `SpanData{Phase, Label}` | End of a timed execution phase |
-| `prompt_round` | `PromptRoundData` | Agent-session prompt round applied to the task |
-| `prompt_round_revert` | `PromptRoundRevertData` | Revert of a previously applied prompt round |
+| Identity | `ID`, `Title`, `TitleGenerating`, `Tags`, `Kind`, `FlowID`, `SpecSourcePath` | `Kind` is empty for a task and `routine` for a routine. `FlowID` names the fleet; an empty or unknown one means `implement`. |
+| State | `Status`, `Archived`, `Position`, `CreatedAt`, `StartedAt`, `UpdatedAt`, `ScheduledAt`, `DependsOn` | Which status may follow which is in [Task Lifecycle](task-lifecycle.md). |
+| Request | `Prompt`, `Criteria`, `PromptHistory` | `Criteria` are the acceptance criteria. The test agent and the reviewers read them. |
+| Run | `SessionID`, `FreshStart`, `Result`, `StopReason`, `Turns`, `ExecutionAttempt`, `Trace`, `Environment`, `TruncatedTurns` | `ExecutionAttempt` counts the attempts, also those whose record was dropped. `Trace` is the record of a run in the server's own process, see [Agents, Fleets and Harnesses](agent-graph-runtime.md). |
+| Agent | `Sandbox`, `SandboxByActivity`, `ModelOverride` | `Sandbox` is the name in the code for the harness of a task. |
+| Limits | `Timeout`, `MaxCostUSD`, `MaxInputTokens` | `Timeout` is in minutes and holds for one run. Zero means no limit for the other two. `MaxInputTokens` counts tokens that were read from the cache or written to it as well. |
+| Failure and retry | `FailureCategory`, `AutoRetryBudget`, `AutoRetryCount`, `RetryHistory` | See [Auto-Retry](task-lifecycle.md#auto-retry). |
+| Usage | `Usage`, `UsageBreakdown` | The totals of the task, and the same by activity. |
+| Working copies | `WorktreePaths`, `BranchName`, `BaseCommitHashes`, `CommitHashes`, `SnapshotDiffs`, `CommitMessage`, `MountWorktrees`, `LastFetchError`, `LastFetchErrorAt` | The maps are keyed by the path of the folder. `SnapshotDiffs` is only for folders without git. `MountWorktrees` lets the agent see the files of related tasks, see [Worktrees & Git](git-worktrees.md#sibling-worktree-access). |
+| Test | `IsTestRun`, `LastTestResult`, `TestRunStartTurn`, `PendingTestFeedback`, `TestFailCount`, `CustomPassPatterns`, `CustomFailPatterns` | `LastTestResult` is `pass`, `fail`, `unknown` (the test gave no answer) or empty (not tested). |
+| Review | `ReviewOutcome`, `ReviewReason`, `ReviewUnresolved`, `ReviewHeadline`, `ReviewSessionDir` | The outcome is `clean`, `attacks`, `unfinished` or empty. Only a clean one lets work be submitted. |
+| Routine | `RoutineIntervalSeconds`, `RoutineEnabled`, `RoutineNextRun`, `RoutineLastFiredAt`, `RoutineSpawnKind`, `RoutineSpawnFlow` | Set only when `Kind` is `routine`. See [Automation](automation.md). |
+| Owner | `CreatedBy`, `OrgID` | Empty when nobody was signed in. See [Tenant Filtering](#tenant-filtering). |
 
-State change triggers: `user`, `auto_promote`, `auto_retry`, `auto_test`, `auto_submit`, `feedback`, `sync`, `recovery`, `system`.
+Four fields are only read from older files or never filled: `Model`, `Lineage`, `RefineSessions` and `CurrentRefinement`. Leave them in place, because stored tasks still have them.
 
-### TaskOversight / OversightPhase
+### Activities
 
-Generated asynchronously when tasks reach `waiting`, `done`, or `failed`:
+An activity names the kind of work an agent did for a task. Costs are recorded by activity, and a task can choose a harness for each. The type is `SandboxActivity`.
 
-```go
-type TaskOversight struct {
-    Status      OversightStatus  `json:"status"`
-    GeneratedAt time.Time        `json:"generated_at,omitempty"`
-    Error       string           `json:"error,omitempty"`
-    Phases      []OversightPhase `json:"phases,omitempty"`
-}
-
-type OversightPhase struct {
-    Timestamp time.Time `json:"timestamp"`
-    Title     string    `json:"title"`
-    Summary   string    `json:"summary"`
-    ToolsUsed []string  `json:"tools_used,omitempty"`
-    Commands  []string  `json:"commands,omitempty"`
-    Actions   []string  `json:"actions,omitempty"`
-}
-```
-
-`OversightStatus` values: `pending`, `generating`, `ready`, `failed`.
-
-Stored in `oversight.json` (implementation) and `oversight-test.json` (test agent) alongside `task.json`.
-
-### TaskSummary
-
-Immutable snapshot written exactly once when a task transitions to `done`:
-
-```go
-type TaskSummary struct {
-    TaskID                  uuid.UUID                    `json:"task_id"`
-    Title                   string                       `json:"title"`
-    Status                  TaskStatus                   `json:"status"`
-    CompletedAt             time.Time                    `json:"completed_at"`
-    CreatedAt               time.Time                    `json:"created_at"`
-    DurationSeconds         float64                      `json:"duration_seconds"`
-    ExecutionDurationSeconds float64                     `json:"execution_duration_seconds"`
-    TotalTurns              int                          `json:"total_turns"`
-    TotalCostUSD            float64                      `json:"total_cost_usd"`
-    ByActivity              map[SandboxActivity]TaskUsage `json:"by_activity"`
-    TestResult              string                       `json:"test_result"`
-    PhaseCount              int                          `json:"phase_count"`
-    FailureCategory         FailureCategory              `json:"failure_category,omitempty"`
-}
-```
-
-### RetryRecord
-
-Snapshot of an execution lifecycle before reset. Appended to `Task.RetryHistory` by `ResetTaskForRetry`:
-
-```go
-type RetryRecord struct {
-    RetiredAt       time.Time       `json:"retired_at"`
-    Prompt          string          `json:"prompt"`
-    Status          TaskStatus      `json:"status"`
-    Result          string          `json:"result,omitempty"`     // truncated to 2000 chars
-    SessionID       string          `json:"session_id,omitempty"`
-    Turns           int             `json:"turns"`
-    CostUSD         float64         `json:"cost_usd"`
-    FailureCategory FailureCategory `json:"failure_category,omitempty"`
-}
-```
-
-### RefinementSession / RefinementJob
-
-`RefinementSession` records a completed refinement run:
-
-```go
-type RefinementSession struct {
-    ID           string              `json:"id"`
-    CreatedAt    time.Time           `json:"created_at"`
-    StartPrompt  string              `json:"start_prompt"`
-    Messages     []RefinementMessage `json:"messages,omitempty"`   // backward compat
-    Result       string              `json:"result,omitempty"`
-    ResultPrompt string              `json:"result_prompt,omitempty"`
-}
-```
-
-`RefinementJob` tracks a currently active or recently completed refinement:
-
-```go
-type RefinementJob struct {
-    ID        string              `json:"id"`
-    CreatedAt time.Time           `json:"created_at"`
-    Status    RefinementJobStatus `json:"status"`    // "running", "done", "failed"
-    Result    string              `json:"result,omitempty"`
-    Error     string              `json:"error,omitempty"`
-    Source    string              `json:"source,omitempty"` // "runner" for UI-triggered
-}
-```
-
-### ExecutionEnvironment
-
-Captured once at the start of `Run()` for reproducibility auditing:
-
-```go
-type ExecutionEnvironment struct {
-    ContainerImage   string     `json:"container_image"`
-    ContainerDigest  string     `json:"container_digest"`
-    ModelName        string     `json:"model_name"`
-    APIBaseURL       string     `json:"api_base_url"`
-    Sandbox          harness.ID `json:"sandbox"`
-    RecordedAt       time.Time  `json:"recorded_at"`
-}
-```
-
-The `ContainerImage`/`ContainerDigest` field names are legacy vocabulary; execution is host-process, so they are typically empty in the shipping runtime.
-
-### Tombstone
-
-Marks a task as soft-deleted:
-
-```go
-type Tombstone struct {
-    DeletedAt time.Time `json:"deleted_at"`
-    Reason    string    `json:"reason,omitempty"`
-}
-```
-
-### SandboxActivity
-
-Identifies which phase of a task a host-process run belongs to. Primary use today is **usage attribution**: token and cost totals roll up per activity so the cost dashboard can break spend down by role. The legacy per-activity harness routing tier (env vars like `WALLFACER_SANDBOX_IMPLEMENTATION`) still keys off these values for back-compat, but new installs should pin harness on the agent definition instead. See [Agent Graph](../guide/agent-graph.md).
-
-| Constant | Value | Usage |
+| Activity | Harness can be chosen for it | What it is |
 |---|---|---|
-| `SandboxActivityImplementation` | `"implementation"` | Main implementation phase (routing + attribution) |
-| `SandboxActivityTesting` | `"testing"` | Test execution phase (routing + attribution) |
-| `SandboxActivityRefinement` | `"refinement"` | Prompt refinement (routing + attribution) |
-| `SandboxActivityTitle` | `"title"` | Title generation (routing + attribution) |
-| `SandboxActivityOversight` | `"oversight"` | Oversight generation (routing + attribution) |
-| `SandboxActivityCommitMessage` | `"commit_message"` | Commit message generation (routing + attribution) |
-| `SandboxActivityTest` | `"test"` | Attribution-only (not used for harness routing) |
-| `SandboxActivityOversightTest` | `"oversight-test"` | Attribution-only (not used for harness routing) |
+| `implementation` | yes | the work itself |
+| `testing` | yes | a test run |
+| `title`, `oversight`, `commit_message` | yes | short texts about the task |
+| `agent-session` | accepted, but the chat chooses its own | a round of the chat |
+| `refinement` | accepted, but no agent runs under it | older records only |
+| `test`, `oversight-test`, `review` | no | names for the cost of a test, its summary and a review |
 
-### FailureCategory
+### Records Next to the Task
 
-Machine-readable root cause classification for failed tasks:
+These types are in `internal/store/models.go` too, except where noted.
 
-| Constant | Value | Description |
+| Record | File | Written |
 |---|---|---|
-| `FailureCategoryTimeout` | `"timeout"` | Task exceeded its timeout |
-| `FailureCategoryBudget` | `"budget_exceeded"` | Cost or token budget exhausted |
-| `FailureCategoryWorktree` | `"worktree_setup"` | Git worktree setup failed |
-| `FailureCategoryContainerCrash` | `"container_crash"` | Agent host process exited unexpectedly |
-| `FailureCategoryAgentError` | `"agent_error"` | Agent returned an error |
-| `FailureCategorySyncError` | `"sync_error"` | Rebase/sync operation failed |
-| `FailureCategoryModelCredential` | `"model_credential_missing"` | In-process run refused before start: no model credential configured |
-| `FailureCategoryUnknown` | `"unknown"` | Unclassified failure |
+| `TurnUsageRecord` | `turn-usage.jsonl` | after each turn |
+| `TaskOversight` | `oversight.json`, `oversight-test.json` | when a summary is requested, ready or failed (its `Status` says which) |
+| `TaskCommit` (`commit_history.go`) | `commit-history.json` | when a commit is first seen, so that its patch survives a rebase or the removal of the working copy |
+| `TaskSummary` | `summary.json` | when the task becomes done, before anybody hears of it |
+| `Tombstone` | `tombstone.json` | when the task is deleted |
 
-The `FailureCategoryContainerCrash` symbol and its `"container_crash"` value are legacy vocabulary; the behavior they classify is a host-process exit.
+Two records are part of `task.json`. A `RetryRecord` keeps the prompt, the status, the cost and up to 2,000 characters of the result of an attempt that was started over. `ExecutionEnvironment` notes the harness, the model and the address of the model service when a run starts. Its `ContainerImage` and `ContainerDigest` stay empty, because an agent runs as a plain process.
 
-### BoardManifest / BoardTask
+## Reading and Writing
 
-Defined in `internal/runner/board.go` (not in the store package). A sanitized view of the task board written to `board.json` in a temp directory and made available to the agent's host process. See [task-lifecycle.md](task-lifecycle.md) for full field details.
+### What Always Holds
 
-## Persistence Mechanics
-
-### Storage Backend Seam
-
-The `Store` does not touch the filesystem directly. It maps domain concepts onto a narrow `StorageBackend` interface (`internal/store/backend.go`) with three concerns:
-
-- **Tasks**: `Init`, `LoadAll`, `SaveTask`, `RemoveTask` (structured, indexed task metadata).
-- **Events**: `SaveEvent`, `LoadEvents`, `CompactEvents` (ordered, append-heavy audit trail per task).
-- **Blobs**: `SaveBlob`, `ReadBlob`, `DeleteBlob`, `ListBlobs`, `ListBlobOwners` (named byte payloads per task, e.g. `oversight.json`, `summary.json`, `outputs/`).
-
-The store maps higher-level operations onto these primitives (for example `SaveOversight` → `SaveBlob(id, "oversight.json", data)`, `SaveSummary` → `SaveBlob(id, "summary.json", data)`). The default and only shipping implementation is `FilesystemBackend`; the seam exists so the atomicity and layout guarantees below are a backend property, not a store-wide assumption.
-
-### Saving a Task
-
-Writes funnel through `Store.saveTask` (`internal/store/io.go`), which is called with `s.mu` held for writing:
-
-```go
-func (s *Store) saveTask(id uuid.UUID, task *Task) error {
-    task.SchemaVersion = constants.CurrentTaskSchemaVersion
-    // Shallow copy so pruning bounds the disk copy while the in-memory
-    // task keeps its full-length slices.
-    pruned := *task
-    s.pruneTaskPayload(&pruned)
-    return s.backend.SaveTask(&pruned)
-}
-```
-
-It stamps the schema version (`constants.CurrentTaskSchemaVersion`, see [Migration System](#migration-system)), prunes the unbounded slice fields on a shallow copy (see [Payload Pruning](#payload-pruning)), then delegates to the backend.
-
-### Atomic Writes (FilesystemBackend)
-
-`FilesystemBackend.SaveTask` and all blob/event writes go through `atomicfile.WriteJSON` (`latere.ai/x/pkg/atomicfile`), which marshals with `json.MarshalIndent`, writes to a random `.tmp-*` file created in the destination directory, then `os.Rename`s it into place:
-
-```go
-func (b *FilesystemBackend) SaveTask(t *Task) error {
-    path := filepath.Join(b.dir, t.ID.String(), "task.json")
-    return atomicfile.WriteJSON(path, t, 0644)
-}
-```
-
-`os.Rename` within a single filesystem is atomic on POSIX, so readers never see a partially written file. If the process crashes mid-write, only the `.tmp-*` file is left and the original remains intact.
-
-### Concurrency Model
-
-The `Store` struct holds a single `sync.RWMutex` (`s.mu`) that protects all in-memory state:
+- **A change is on disk before anyone sees it.** `mutateTask` copies the task, lets the caller change the copy, and saves the copy. Only then does the copy replace the task in memory. When the change or the save fails, nothing has changed.
+- **Readers get copies.** `GetTask`, `ListTasks` and the others return deep copies, so a caller cannot change the store by accident. `scripts/gen-clone.go` writes the copying function. Run `go generate ./internal/store` after you change a field.
+- **A file is replaced as a whole.** The new content goes to a temporary file in the same directory, which is then renamed. A crash leaves the earlier version intact.
+- **One lock guards everything.** `Store.mu` is a read-write lock. A function given to `mutateTask` runs under it and must not call the store.
+- **Indexes follow the task.** The list of tasks by status and the search text are updated in the same step as the task (`applyLocked`).
 
 ```mermaid
 flowchart LR
-    subgraph Readers["Read path (RLock)"]
-        R1["GetTask"]
-        R2["ListTasks"]
-        R3["SearchTasks"]
-        R4["GetEvents"]
-    end
-    subgraph Writers["Write path (Lock)"]
-        W1["mutateTask"]
-        W2["CreateTaskWithOptions"]
-        W3["UpdateTaskStatus"]
-        W4["DeleteTask"]
-    end
-    Readers -->|"concurrent"| DB["In-memory maps<br/>tasks, events, searchIndex"]
-    Writers -->|"exclusive"| DB
+    C["mutateTask(id, fn)"] --> K["copy the task"]
+    K --> F["fn changes the copy"]
+    F --> S["save task.json"]
+    S --> M["replace the task in memory,<br/>update the indexes"]
+    M --> N["notify subscribers"]
+    F -. error .-> X["nothing changed"]
+    S -. error .-> X
 ```
 
-- **Read path**: Acquires `s.mu.RLock()`, reads from in-memory maps, returns deep-cloned `Task` values so callers cannot mutate store state.
-- **Write path**: Acquires `s.mu.Lock()`, mutates the in-memory task, calls `saveTask()` (which delegates the atomic write to the backend), then calls `notify()` to push changes to SSE subscribers.
-- **Deep cloning**: All outward-facing reads go through `cloneTask()` / `deepCloneTask()` (generated by `scripts/gen-clone.go`) which duplicates all slices, maps, and pointer fields.
+To add a write method, call `mutateTask` with a function that changes the fields. Use `applyLocked` when several tasks must change together, and notify afterwards. `CreateTasks` works this way: it creates all of the tasks it is given or none.
 
-The `mutateTask` helper encapsulates the common write pattern:
+### The Storage Backend
 
-```go
-func (s *Store) mutateTask(id uuid.UUID, fn func(t *Task) error) error {
-    s.mu.Lock()
-    defer s.mu.Unlock()
-    t, ok := s.tasks[id]       // find task
-    if !ok {
-        return fmt.Errorf("task not found: %s", id)
-    }
-    if err := fn(t); err != nil { // mutate in-place
-        return err
-    }
-    t.UpdatedAt = time.Now()
-    if err := s.saveTask(id, t); err != nil { // persist via backend
-        return err
-    }
-    s.notify(t, false)         // push to SSE subscribers
-    return nil
-}
-```
+The store reaches the disk through the interface `StorageBackend` in `internal/store/backend.go`. It knows three things: tasks, events, and named files of a task, which it calls blobs. `FilesystemBackend` in `backend_fs.go` is the only implementation. `turn-usage.jsonl` is the exception. The store appends to it directly.
 
-### Subscriber Notification
+### Telling Others About a Change
 
-After every write, `notify()` stamps a monotonically increasing sequence number on the change (`pubsub.Sequenced[TaskDelta]`) and fans it out:
+After each change the store publishes a `TaskDelta`: the whole task, or its ID when it was deleted. Every delta has a number that is one higher than the last. The hub comes from the shared package `latere.ai/x/pkg/pubsub`.
 
-1. Appends to a bounded replay buffer (512 entries) so reconnecting SSE clients can catch up without a full snapshot.
-2. Non-blocking send to all active subscriber channels (capacity 256, `pubsub.DefaultChannelSize`). If a subscriber's buffer is full, the delta is dropped for that subscriber.
-3. Wake signal to lightweight wake-only subscribers (capacity 1, coalesces bursts).
+- A reader that was away for a short time asks for all changes since a number. The hub keeps the last 512. When the number is older than that, the reader must fetch all tasks again.
+- A subscriber has room for 256 waiting changes. When it falls further behind, its channel is closed, so it knows that it missed something and can start again.
+- A watcher that only needs to know that something changed uses `SubscribeWake`. Many changes in a row arrive as one signal.
+
+The numbers start again each time the store is opened. `OpenID` identifies one opening, and a number means something only together with it. [API & Transport](api-and-transport.md) describes how the browser uses both.
+
+## Limits on What Is Kept
+
+| What | Default | Setting |
+|---|---|---|
+| Records of earlier attempts in a task | 10 | `WALLFACER_RETRY_HISTORY_LIMIT` |
+| Earlier prompts in a task | 20 | `WALLFACER_PROMPT_HISTORY_LIMIT` |
+| Earlier refinement sessions in a task | 5 | `WALLFACER_REFINE_SESSIONS_LIMIT` |
+| Output of one turn, stdout and stderr each | 8 MB | `WALLFACER_MAX_TURN_OUTPUT_BYTES` |
+| Days until a deleted task is removed | 7 | `WALLFACER_TOMBSTONE_RETENTION_DAYS` |
+
+The first three are applied when a task is saved and when it is loaded, and the oldest entries go first. Zero turns such a limit off. The full list stays in memory until the store is opened again.
+
+An output that is too long is cut at the end of a line. A last line of the type `truncation_notice` says so, and the number of the turn is added to `TruncatedTurns`.
+
+## Events
+
+What happened to a task is a list of events that only grows. An event has a number, a type, a time, data that depends on the type, and the person who caused it when someone was signed in (`ActorSub`, `ActorType`).
+
+| Type | Data |
+|---|---|
+| `state_change` | the status before and after, and the trigger |
+| `output` | the answer at the end of a turn, with its stop reason and session |
+| `feedback` | what the user answered |
+| `error`, `system` | a message |
+| `span_start`, `span_end` | a phase and a label that mark the beginning and end of a piece of work |
+| `prompt_round`, `prompt_round_revert` | a change of the prompt that was made in the chat, and its undoing |
+
+The trigger of a `state_change` says who or what caused it: `user`, `feedback`, `auto_promote`, `auto_retry`, `auto_test`, `auto_submit`, `sync`, `recovery` or `system`.
+
+`ComputeSpans` pairs the beginning and end of each span, and the timeline of a task is drawn from the result. A span without an end is returned with an empty end time. When the same phase and label begin twice, the later beginning counts.
+
+Each event is a file in `traces/`. When a task becomes done, failed or cancelled, its events are packed into `compact.ndjson` in the background and the single files are removed. If the task starts again, new events are single files with higher numbers, and both are read together. `Store.Close` waits until this packing has finished.
+
+The events of tasks that have ended or are archived are read from disk only when somebody asks for them.
+
+## Deleting and Restoring
+
+`DeleteTask` writes `tombstone.json` and leaves everything else in place. The task disappears from the board and the search, and tasks that depended on it lose this dependency. `RestoreTask` removes the file and brings the task back.
+
+The presence of the file is what counts. A tombstone that cannot be read still means that the task is deleted, because a deleted task that came back could be started by the automation. Such a task is never removed for good, because nobody can tell when it was deleted.
+
+`PurgeExpiredTombstones` removes the directories of tasks that were deleted longer ago than the limit above. It runs when a workspace is opened, so a server that keeps one workspace open does not remove anything in between.
 
 ## Tenant Filtering
 
-In multi-tenant cloud deployments the store filters task reads by the calling principal. The `Principal` type (`internal/store/principal.go`) is the minimal identity surface the store needs; it carries only `Sub` (JWT `sub`, used for attribution) and `OrgID` (JWT `org_id`, used for tenant isolation). It is defined in the store package so the domain layer never imports the HTTP or JWT packages; handlers translate `auth.Claims` to `*store.Principal` at the request boundary.
+A task remembers who created it and in which organization. `Principal` in `internal/store/principal.go` is the caller as the store sees it: a user ID and an organization ID. The handlers fill it from the signed-in user, so the store never deals with HTTP or tokens.
 
-`TasksForPrincipal(ctx, p, includeArchived)` returns the tasks visible to a principal. Three task shapes get different visibility:
-
-| Task shape | Who sees it |
+| Caller | Sees |
 |---|---|
-| `CreatedBy=""`, `OrgID=""` (legacy) | Any signed-in user plus local mode |
-| `CreatedBy=U`, `OrgID=""` (self) | Only user U |
-| `CreatedBy=*`, `OrgID=X` (org) | Anyone whose `claims.OrgID = X` |
+| nobody signed in | all tasks |
+| signed in, with an organization selected | the tasks of this organization only |
+| signed in, without an organization | their own personal tasks, and tasks without an owner |
 
-Legacy tasks (created before the cloud/org concept) have no recorded owner and are treated as deployment-shared, so single-user upgrades to cloud mode keep their history. A `nil` principal (local mode or anonymous call) bypasses filtering entirely and sees all tasks. Sort order matches `ListTasks` (position, then creation time).
+A task without an owner was created while nobody was signed in. This rule depends on whether there is a signed-in user, on a person's own machine too. Workspaces are filtered by the same rule.
 
-## Event Sourcing
+## Task Search
 
-### Trace Files
+The store keeps the title, the prompt, the tags and the summary text of every task in lower case in memory, so that a search does not read the disk.
 
-Events are the append-only audit trail for each task, stored in `traces/`:
+A search has at least two characters. Each word that starts with `#` must equal a whole tag. `#"two words"` stands for a tag with a space. Every other word must occur in the title, the prompt, the tags or the summary, or be the beginning of the ID. All words must match. The answer has at most 50 tasks, the last changed first, and includes archived ones.
 
-```
-traces/
-├── 0001.json      # First event (typically state_change: backlog → in_progress)
-├── 0002.json      # Second event
-├── ...
-└── compact.ndjson # Compacted events from completed sessions
-```
+`RebuildSearchIndex` reads the summaries from disk again. It is needed only when the files were changed by something other than the server.
 
-Each file is a single `TaskEvent` serialized as JSON. The filename sequence number (`%04d.json`) matches the event's `ID` field.
+## Costs
 
-### Event Lifecycle
+The Analytics page reads two sources: the turns in `turn-usage.jsonl` and the chat rounds in `usage.jsonl`. `internal/analytics` adds them up. A cost belongs to the local day of its turn. A task that works on several folders counts under the first one.
 
-```mermaid
-flowchart TD
-    A["InsertEvent()"] --> B["Assign sequence number"]
-    B --> C["backend.SaveEvent to traces/NNNN.json"]
-    C --> D["Append to in-memory events slice"]
-    D --> E["Increment nextSeq"]
-    F["Task reaches done/failed/cancelled"] --> G["Capture maxSeq under lock"]
-    G --> H["Background goroutine: compactTaskEvents()"]
-    H --> I["Merge numbered files ≤ maxSeq into compact.ndjson"]
-    I --> J["Delete individual numbered files"]
-```
-
-### Compaction
-
-When a task reaches a terminal state (`done`, `failed`, `cancelled`), the store compacts all numbered trace files up to the current sequence number into a single `compact.ndjson` file (one JSON object per line). Files beyond the compaction boundary are preserved for the next session if the task is retried.
-
-On startup, `loadEvents()` reads `compact.ndjson` first, then merges any numbered trace files with sequence numbers beyond the compacted range.
-
-### SpanData
-
-Span events (`span_start`/`span_end`) carry structured phase data:
-
-```go
-type SpanData struct {
-    Phase string `json:"phase"`  // e.g. "worktree_setup", "agent_turn", "commit"
-    Label string `json:"label"`  // e.g. "agent_turn_1", "agent_turn_2"
-}
-```
-
-`ComputeSpans()` pairs start/end events by `(Phase, Label)` key and returns `[]SpanResult` with duration in milliseconds. Unclosed spans are included with zero `EndedAt`.
-
-## Soft Delete
-
-Tasks are not immediately removed from disk. Instead, `DeleteTask` writes a `tombstone.json` marker:
-
-```mermaid
-flowchart LR
-    A["DELETE /api/tasks/{id}"] --> B["Write tombstone.json"]
-    B --> C["Move task from s.tasks to s.deleted"]
-    C --> D["Remove from search index"]
-    D --> E["Notify SSE subscribers (deleted=true)"]
-    F["PATCH /api/tasks/{id} {deleted:false}"] --> G["Remove tombstone.json"]
-    G --> H["Move task back to s.tasks"]
-    H --> I["Rebuild search index entry"]
-```
-
-- **Retention**: `PurgeExpiredTombstones` runs when a workspace's store is opened and removes task directories whose tombstone `DeletedAt` exceeds the retention window. Configured via `WALLFACER_TOMBSTONE_RETENTION_DAYS` (default 7).
-- **Listing deleted tasks**: `GET /api/tasks/deleted` returns the deleted tasks, the last deleted first. Each has `deleted_at` and `purge_at`, the end of its retention window.
-- **Restoring**: `PATCH /api/tasks/{id}` with `{"deleted": false}` removes the tombstone file and moves the task back into the active set.
-- **Purging**: After the retention window, `purgeTaskLocked` calls `RemoveTask` on the backend (deleting the whole task directory) and removes all in-memory state.
-
-## Task Summaries
-
-`summary.json` is an immutable snapshot written atomically when a task transitions to `done` (inside `buildAndSaveSummary`, called while the store lock is held). It captures:
-
-- Task identity (ID, title, status)
-- Timing (created_at, completed_at, wall-clock duration, execution duration)
-- Cost and usage (total cost, per-activity breakdown via `ByActivity`)
-- Quality signals (total turns, test result, oversight phase count, failure category)
-
-The cost dashboard endpoint (`GET /api/tasks/summaries`) reads `summary.json` files directly from disk via `ListSummaries()`, scanning all task directories without loading full `task.json` files. Tasks that completed before this feature was introduced simply have no summary entry.
-
-## Search Index
-
-The store maintains an in-memory full-text search index for fast substring matching without per-query disk I/O.
-
-### Indexed Fields
-
-Each task entry holds pre-lowercased copies of searchable text:
-
-| Field | Source |
-|---|---|
-| `title` | `Task.Title` |
-| `prompt` | `Task.Prompt` |
-| `tags` | `strings.Join(Task.Tags, " ")` |
-| `oversight` | Concatenated phase titles and summaries from `oversight.json` |
-
-### Index Maintenance
-
-- **On startup**: `loadAll()` builds index entries for every task, including oversight text loaded from disk.
-- **On mutation**: Each write method that touches a search-indexed field (e.g. `UpdateTaskTitle`, `EditTask`, `UpdateTaskTags`, `ApplyRefinement`) updates the corresponding index entry inline.
-- **On oversight save**: `SaveOversight()` updates the oversight text in the index after writing to disk.
-- **On delete**: `DeleteTask()` removes the entry; `RestoreTask()` rebuilds it.
-- **Manual rebuild**: `POST /api/admin/rebuild-index` calls `RebuildSearchIndex()`, which re-reads oversight from disk for every task and reports how many entries changed.
-
-### Search Execution
-
-`SearchTasks()` performs case-insensitive substring matching under a single `RLock`, checking fields in cheapest-first order (title, prompt, tags, oversight). Each task produces at most one result (first matching field). Results are capped at 50 entries with HTML-escaped snippet context.
-
-## Payload Pruning
-
-Three unboundedly-growing slice fields on `Task` are pruned to configurable limits on every disk write (via `pruneTaskPayload`). The in-memory copy retains full history for the current server lifetime; only the persisted file is bounded:
-
-| Field | Default Limit | Env Override |
-|---|---|---|
-| `RetryHistory` | 10 | `WALLFACER_RETRY_HISTORY_LIMIT` |
-| `RefineSessions` | 5 | `WALLFACER_REFINE_SESSIONS_LIMIT` |
-| `PromptHistory` | 20 | `WALLFACER_PROMPT_HISTORY_LIMIT` |
-
-Turn output files are also subject to a per-turn size budget (`WALLFACER_MAX_TURN_OUTPUT_BYTES`, default 8 MB). When truncation occurs, a `truncation_notice` NDJSON sentinel is appended and the turn number is recorded in `Task.TruncatedTurns`.
+`summary.json` holds the final cost, the durations and the test result of a task that is done. It lets a list of finished tasks be shown without reading the tasks themselves.
 
 ## Migration System
 
-The store uses a forward-only migration system in `internal/store/migrate.go`. Every `task.json` is passed through `migrateTaskJSON()` on load, which applies migration steps in order:
+A task that is read from disk passes through `migrateTaskJSON` in `internal/store/migrate.go`. The version of the format is `CurrentTaskSchemaVersion` in `internal/constants`, 3 at present. The steps run in this order:
 
-1. Default missing values: `Status` to `"backlog"`, `Timeout` to `60`, `CreatedAt`/`UpdatedAt` from file mod time.
-2. Canonicalize `DependsOn`: trim whitespace, validate UUIDs, deduplicate, sort.
-3. Normalize `Sandbox` and `SandboxByActivity` via validation helpers.
-4. Backfill `AutoRetryBudget` for tasks created before schema version 2.
-5. Stamp `SchemaVersion = constants.CurrentTaskSchemaVersion`.
+1. Move the value of `Model` to `ModelOverride`.
+2. Fill in missing values: the status `backlog`, a timeout of 60 minutes, and times from the date of the file.
+3. Clean up `DependsOn`: valid IDs only, sorted, each once.
+4. Clean up the names of harnesses.
+5. Give tasks from before version 2 their budget for automatic retries.
+6. Move `Lineage` to `Trace` (version 3), and give a finished review an outcome.
+7. Set the version.
 
-If any migration step modifies the task, the migrated version is persisted back to disk so future loads skip migration. The `CurrentTaskSchemaVersion` constant lives in `internal/constants` (currently `2`) and is incremented whenever a new migration step is added.
-
-Migration also handles the deprecated `Model` field by moving its value to `ModelOverride`.
-
-## Spec Document Model
-
-The `internal/spec/` package provides parsing, tree building, and validation for design spec documents stored in `specs/`. Each spec file has YAML frontmatter with fields like `title`, `status`, `depends_on`, `affects`, `effort`, `created`, `updated`, `author`, and `dispatched_task_id`. The package builds a dependency tree from these specs, computes progress metrics, and supports impact analysis (which specs are affected by changes to a given package).
-
-The spec types are separate from the task data model. Specs describe planned work and its dependencies, while tasks represent execution units on the board. `internal/spec/model.go` is the authority on the document model; the original design note is archived at `specs/.archive/local/spec-coordination/spec-coordination/spec-document-model.md`.
+A task that a step changed is saved again. To add a step, raise the version, write the step so that running it twice does no harm, and add a test with a stored file of the earlier version. There is no way back to an earlier version.
 
 ## See Also
 
-- [architecture.md](architecture.md) -- System architecture overview
-- [task-lifecycle.md](task-lifecycle.md) -- Task state machine, turn loop, and board manifest
-- [api-and-transport.md](api-and-transport.md) -- HTTP API and SSE transport
-- [git-worktrees.md](git-worktrees.md) -- Worktree isolation and commit pipeline
+- [Task Lifecycle](task-lifecycle.md): what a task goes through, and when each record is written
+- [API & Transport](api-and-transport.md): how tasks and events reach the browser
+- [Worktrees & Git](git-worktrees.md): the fields about working copies and commits
