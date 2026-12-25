@@ -361,6 +361,11 @@ person's repositories is a connection of its own, kept on the edge:
    `internal/joining/client`, `internal/cli/auth_server.go` and
    `internal/edge/commentserver.go`.
 6. **The board of a team**, in the form that question 1 decides.
+   The [schedule](../intent/before-the-prompt/schedule.md) with its events and reminders
+   stays on the computer of a person, so a server has neither its addresses nor its page
+   (`TestWeb_HasNoSchedule`, `frontend/src/server/pages.test.ts`). Routines belong to a
+   workspace. Once a server has workspaces, its navigation has *Routines* where that of an
+   edge has *Schedule*.
 
 ## Tests
 

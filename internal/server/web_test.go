@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"latere.ai/x/wallfacer/internal/apicontract"
 )
 
 // webWith returns the server of `wallfacer web` with settings.
@@ -75,6 +77,27 @@ func TestHome_IsTheConsoleOnceThereIsASignIn(t *testing.T) {
 		if got := rec.Header().Get("Referrer-Policy"); got != "same-origin" {
 			t.Errorf("GET %s: Referrer-Policy = %q", page, got)
 		}
+	}
+}
+
+// The events of a person and what they are told stay on their computer. A server
+// for several people has no address for them, whoever asks.
+func TestWeb_HasNoSchedule(t *testing.T) {
+	mux, _ := webWith(t, company("https://wallfacer.example.com"))
+	asked := 0
+	for _, route := range apicontract.Routes {
+		if !strings.HasPrefix(route.Pattern, "/api/schedule") && !strings.HasPrefix(route.Pattern, "/api/notices") {
+			continue
+		}
+		asked++
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(route.Method, strings.ReplaceAll(route.Pattern, "{id}", "e-1"), nil))
+		if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "unknown_endpoint") {
+			t.Errorf("%s %s = %d %s", route.Method, route.Pattern, rec.Code, rec.Body)
+		}
+	}
+	if asked < 2 {
+		t.Errorf("only %d routes of the schedule were asked for", asked)
 	}
 }
 
