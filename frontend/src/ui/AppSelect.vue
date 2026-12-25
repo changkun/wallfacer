@@ -183,7 +183,7 @@ watch([open, at], async () => {
   white-space: nowrap;
 }
 .app-select__value--placeholder {
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 .app-select__caret {
   flex-shrink: 0;
