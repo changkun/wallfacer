@@ -430,6 +430,7 @@ onMounted(async () => {
 .install-cliref table :deep(code) {
   font-family: var(--font-mono);
   font-size: 12px;
+  white-space: nowrap;
   background: var(--bg-sunk);
   padding: 1px 5px;
   border-radius: 4px;
