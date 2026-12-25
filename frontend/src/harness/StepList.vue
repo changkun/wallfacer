@@ -129,7 +129,7 @@ summary.steps__line:hover .steps__what {
 .steps__line > code {
   flex: 1 1 0;
   font: 11px / 1.8 var(--font-mono);
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 .steps__line > .steps__more {
   margin-left: auto;
@@ -140,7 +140,7 @@ summary.steps__line:hover .steps__what {
 }
 .is-problem .steps__label,
 .is-problem svg {
-  color: var(--err);
+  color: var(--err-ink);
 }
 .steps__step > pre {
   max-height: 320px;
