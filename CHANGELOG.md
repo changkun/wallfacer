@@ -261,6 +261,10 @@ Before you update:
 - A reminder is shown in the page, as a notification of the browser when you allow it,
   and by macOS or Linux while no page is open.
 
+- **Settings → Notifications** is new. You can be told, in the same way, when work needs
+  you, because a task waits or failed or accepted work cannot land, and when a branch
+  begins to fail on GitHub. Both are off at first and cover all workspaces.
+
 - A routine can run at a time of day, on every day or on the days that you choose. The
   time stays the same when the clocks change. A run that was missed is made up for once,
   while it is nearer than the next one. New routines run every day at 9 instead of every

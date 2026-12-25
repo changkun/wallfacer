@@ -77,7 +77,7 @@ Then press **Open a pull request** in the task.
 
 ## When the branch fails
 
-If the checks of the branch fail, a notice stands at the top of the Shipping page with the first commit that fails and the tasks it can come from.
+If the checks of the branch fail, a notice stands at the top of the Shipping page with the first commit that fails and the tasks it can come from. You can also be [told](configuration.md#notifications-tab) when it begins.
 
 - **Fix it** has an agent repair it: the one whose task caused it, if there is only one such task, and otherwise a new one. Work goes on landing meanwhile.
 - **Take back** undoes the task that caused it. It is offered when only one can have.

@@ -43,4 +43,6 @@ What is planned for a workspace goes when that workspace is deleted. The plan of
 
 The texts of an event were written by others. They are therefore arguments of the command and no part of a script, and Linux gets them with the markup escaped.
 
-Each tab gets the notice. They give the browser the same `tag`, so it shows one notification.
+Besides the reminders, the boards give it what [needs the person](automation.md#telling-the-person). Such a notice names its workspace, and a page opens that one before it follows the path.
+
+Each tab gets the notice, and one that shows the path of the notice already says nothing. They give the browser the same `tag`, so it shows one notification.

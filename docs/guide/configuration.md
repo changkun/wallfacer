@@ -82,6 +82,17 @@ recreating its credential bundle; the reference alone is insufficient.
 - **Colors**: named palettes for the whole console, in both themes. `Graphite` (greys, black and white) is the default. `Paper` is a cream canvas with blue links, and `Amber`, `Rose` and `Copper` are named after the color of theirs. Stored at `wallfacer-palette`; the choice is per browser.
 - **Send a message with**: the key that sends in a chat, Enter or `Cmd+Enter` (`Ctrl+Enter` outside macOS). `Shift+Enter` begins a new line, and so does Enter alone when it does not send. Stored at `wallfacer-chat-send-mode`.
 
+### Notifications tab
+
+What you are told while you look at something else. Both switches are off at first and hold for all workspaces; [reminders](schedule.md#reminders) are set at their events.
+
+- **Work needs you**: a task waits for you or has failed, or accepted work cannot land. You are not told of what [Automation](automation.md) does next by itself, such as a test or another try. Work that is ready to be accepted by itself, and a remote that does not answer, get ten minutes first.
+- **A branch fails**: the checks on GitHub begin to fail on a branch that work lands on. This needs the [connection to GitHub](#github-tab). A branch is watched while something is going on in its workspace, and for two hours after work has landed.
+
+You are told of each thing once. Several that come together are one notification, and what was there before you switched it on is none.
+
+**Where** says whether this browser may show notifications. While no page of Wallfacer may, macOS and Linux show them by themselves.
+
 ### GitHub tab
 
 Connects your GitHub account. No other sign-in is needed for it.
@@ -347,6 +358,8 @@ Where a variable is read from depends on what it is for:
 | `WALLFACER_SANDBOX_COMMIT_MESSAGE` | | Harness override for commit messages |
 | `WALLFACER_HOST_CLAUDE_BINARY` | `$PATH` lookup | Explicit path to the `claude` binary; likewise `_CODEX_`, `_CURSOR_`, `_OPENCODE_`, `_PI_` variants |
 | `WALLFACER_TERMINAL_ENABLED` | `true` | Integrated host terminal panel; set `false` to disable |
+| `WALLFACER_NOTIFY_WAITING` | `false` | Tells you when work needs you; [Settings › Notifications](#notifications-tab) sets this and the next one |
+| `WALLFACER_NOTIFY_FAILING` | `false` | Tells you when a branch begins to fail |
 | `WALLFACER_GITHUB_CLIENT_ID` | | Client ID of the GitHub App to connect through; [Settings › GitHub](#github-tab) sets this and the next two |
 | `WALLFACER_GITHUB_APP` | | The name of that app in the address of its page on GitHub |
 | `WALLFACER_GITHUB_URL` | `https://github.com` | Address of a GitHub Enterprise Server |

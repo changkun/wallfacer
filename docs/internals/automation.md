@@ -19,6 +19,7 @@ A **watcher** is a loop that looks at the board and acts on what it finds. Every
 | auto-review | Waiting tasks with a session and without an outcome | Starts a [review](#review) | `review` |
 | auto-submit | Waiting tasks that were found good | Commits them | `autosubmit` |
 | host | What GitHub says about the branches and pull requests of the tasks | Sends it to their agents, see [What the Host Says](#what-the-host-says) | `repair`, `revise` |
+| needs | Tasks and landings that go no further without the person | Tells the person, see [Telling the Person](#telling-the-person) | `WALLFACER_NOTIFY_WAITING` |
 
 Whether accepted work is pushed is not a switch but the way in which the work of a workspace lands, see [Commit Pipeline](git-worktrees.md#commit-pipeline).
 
@@ -28,7 +29,7 @@ All switches are off at first, are stored with the workspace, and are changed wi
 
 - **Every workspace is automated, whether somebody looks at it or not.** A watcher belongs to one board and acts on its tasks only, by the switches of that board. A switch that is on keeps the workspace open, and `Handler.StartAutomation` opens all workspaces once at the start, so this also holds after a restart. A workspace whose folder is not there, such as one on a disk that is not connected, goes on when somebody opens it.
 - **A watcher checks twice.** The first check may be slow, because it runs git, and holds no lock. The second reads the task again under `promoteMu` and then changes its state. Every path that starts or commits a task takes this lock, by hand or not, so two of them cannot act on the same state. By hand or not, the change itself is one function: `startTest`, `startCommit` and `startSync` in `internal/handler/execute.go`.
-- **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote, 30 for auto-test, auto-submit, auto-review and waiting-sync, and 2 minutes for host, which has nothing in the store to wake it.
+- **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote, 60 for needs, 30 for auto-test, auto-submit, auto-review and waiting-sync, and 2 minutes for host, which has nothing in the store to wake it.
 
 ### Starting Tasks
 
@@ -60,6 +61,16 @@ The host watcher does by itself what a person does with "Fix it" and "Send to th
 - **A task that failed, or has spent its limit, does not go on.** The message waits in its mailbox.
 - **Work in pull requests is followed also with both switches off**, because it was accepted; see [What the Watcher Does](shipping.md#what-the-watcher-does).
 - **A message to a waiting task needs no free place**, as when a person sends it. A new task for a repair needs one, and waits in the backlog without it.
+
+### Telling the Person
+
+The watcher `needs` (`internal/handler/needs.go`) says when work begins to need its person, and the host watcher says when a branch begins to fail. Both are settings of the person and not of a workspace, and both are off at first. The message goes to the [crier](schedule.md#bringing-a-message-to-the-person), which a server for several people does not have.
+
+- **A task needs somebody when nothing else will move it.** `whyItNeedsPerson` passes over what another watcher will act on: a failure that auto-retry takes, a verdict that auto-test or auto-review will give, an answer that is due, a landing. A watcher whose breaker is open acts on nothing, so its tasks do need the person.
+- **What usually ends by itself gets ten minutes** (`endsByItself`): work that auto-submit should accept, and a remote that does not answer.
+- **A line that stands still is told once for its repository**, not for each task in it.
+- **The first look is no news.** It only notes what there is, when the board opens and when the person switches it on. What is noted is in memory, so what begins while the server is off is not told.
+- **A workspace stays open for two hours after a landing** (`checksTake`) while the person follows failures, because the checks end when nobody looks any more.
 
 ### Parallel Tasks
 

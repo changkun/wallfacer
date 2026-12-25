@@ -60,6 +60,8 @@ Both need the [connection to GitHub](configuration.md#github-tab), and look ever
 
 ## What the switches leave alone
 
+When a task goes no further without you, you can be [told](configuration.md#notifications-tab) while you look at something else.
+
 A task whose agent has asked another task something is not finished. Until the answer is there, it is not tested, reviewed or accepted by itself.
 
 ## How a review works

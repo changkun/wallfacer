@@ -195,6 +195,11 @@ With it, other things can be told to a person who is not looking, which was miss
 [Shipping](../shipping.md): a task waits for them, work cannot land, `main` fails. Each is
 a switch, and all but the reminders are off at first.
 
+Built as two switches of the person, for all workspaces: work needs them (a task waits or
+failed, or work cannot land), and a branch fails. A task counts only when nothing else will
+move it, so somebody whose workspaces test and submit by themselves hears of the
+exceptions alone. Several at once are one message.
+
 ## Tests
 
 - The rule: each weekday, both changes of the clock, a computer that moved to another zone,
