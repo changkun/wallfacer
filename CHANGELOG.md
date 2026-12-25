@@ -10,6 +10,41 @@ committed: the commit log already holds that.
 
 ## Unreleased
 
+If you run `wallfacer web` or a server in cloud mode, read this section before you
+update. For everybody else little changes.
+
+### Changed
+
+- No address of a comment server is built in any more. Comments on specs still
+  went to the public server that was switched off in October 2026, so Plan only
+  said that the connection was down. Without `WALLFACER_COORDINATION_URL`
+  Wallfacer now connects to nothing, and the line under a spec says that comments
+  need a server and leads to the part of the guide that explains how to run one.
+
+- `wallfacer web` is the server for these comments and nothing else. The website,
+  the sign-in and the pages it served are gone, and `AUTH_CLIENT_SECRET`,
+  `AUTH_REDIRECT_URL` and `AUTH_COOKIE_KEY` mean nothing to it. Opened in a
+  browser, it shows the line that people add to their settings to connect to it.
+
+- `wallfacer run` in cloud mode shows the whole console to somebody who signed in,
+  with its navigation and all pages. It showed the public website, and only a bare
+  board at `/dashboard`. That address now leads to the board.
+
+- The program is about 8 MB smaller, without the website, its pictures and its
+  Chinese font.
+
+### Fixed
+
+- `WALLFACER_COORDINATION` and `WALLFACER_COORDINATION_URL` work in
+  `~/.wallfacer/.env` as well. They were read from the environment only.
+
+- `wallfacer web` accepts only sign-ins that were made for Wallfacer. With neither
+  `AUTH_AUDIENCE` nor `AUTH_CLIENT_ID` set, it took a sign-in that was made for any
+  other service of latere.ai.
+
+- The console of a server in cloud mode no longer sends measurements of the browser
+  to an address that does not exist.
+
 ## v0.7.0 - 2026-12-25
 
 If you use v0.6.1 or earlier, update: a file or a web page that an agent read
