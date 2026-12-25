@@ -4,7 +4,7 @@
 import type { Task } from '../api/types';
 import { dateTime, instant, plural, until } from '../lib/format';
 import { FAILURE, labelOf, type Tone } from '../lib/labels';
-import type { Dependency } from '../task/dependencies';
+import type { Dependency } from './dependencies';
 
 export interface Note {
   text: string;

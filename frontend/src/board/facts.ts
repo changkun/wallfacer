@@ -4,8 +4,8 @@ import { computed } from 'vue';
 import { api } from '../api/client';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
+import type { Pull } from '../task/notes';
 import { useResource } from '../ui/resource';
-import type { Pull } from './notes';
 
 export function useBranchFacts() {
   const tasks = useTaskStore();

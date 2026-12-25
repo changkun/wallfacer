@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../api/types';
-import type { Dependency } from '../task/dependencies';
+import type { Dependency } from './dependencies';
 import { aTask } from '../../tests/task';
 import { notesOf, type Around } from './notes';
 

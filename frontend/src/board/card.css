@@ -78,40 +78,6 @@
   margin: -3px -6px 0 0;
 }
 
-.task-card__notes,
-.task-card__tags {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.task-card__notes {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--ink-2);
-}
-.task-card__note {
-  --tone: var(--ink-4);
-  position: relative;
-  padding-left: 12px;
-}
-.task-card__note::before {
-  content: "";
-  position: absolute;
-  top: 0.55em;
-  left: 1px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--tone);
-}
-.task-card__note--run { --tone: var(--run); }
-.task-card__note--warn { --tone: var(--warn); }
-.task-card__note--ok { --tone: var(--ok); }
-.task-card__note--err { --tone: var(--err); }
-.task-card__note--pub { --tone: var(--purple); }
 .task-card__inline {
   position: relative;
   z-index: 1;
@@ -148,6 +114,9 @@
 }
 
 .task-card__tags {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   display: flex;
   flex-wrap: wrap;
   gap: 2px 8px;

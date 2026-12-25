@@ -47,7 +47,7 @@ describe('a card', () => {
   it('says how far the base branch has gone on, and catches up with it', async () => {
     const server = serve({ 'POST /api/tasks/t1/sync': {} });
     await card({ status: 'waiting', worktree_paths: { '/r': '/w' } }, { behind: 3 });
-    expect(text(document, '.task-card__note').at(-1)).toMatch(/^3 commits behind/);
+    expect(text(document, '.task-notes > li').at(-1)).toMatch(/^3 commits behind/);
     await press('Sync');
     expect(server.calls.map((c) => c.call)).toContain('POST /api/tasks/t1/sync');
   });
@@ -63,7 +63,7 @@ describe('a card', () => {
     const server = serve({ 'GET /api/tasks/b': aTask({ id: 'b', status: 'done', archived: true }) });
     await card({ depends_on: ['b'] });
     expect(server.calls).toHaveLength(1);
-    expect(text(document, '.task-card__note')).toEqual(['What it waited for is done']);
+    expect(text(document, '.task-notes > li')).toEqual(['What it waited for is done']);
   });
 });
 
