@@ -29,7 +29,7 @@ class MockBroadcastChannel {
   }
 
   postMessage(data: unknown): void {
-    if (this.closed) return;
+    if (this.closed) throw new DOMException('Channel is closed', 'InvalidStateError');
     // Real BroadcastChannel does NOT deliver to the sender — only to other
     // instances on the same channel name. Deliver synchronously so the election
     // resolves deterministically under fake timers.
@@ -95,15 +95,15 @@ async function spawnTab(url = '/api/tasks/stream'): Promise<Tab> {
   vi.resetModules();
   // Real tabs each own a separate window, so one tab's unload fires only its
   // own listeners. happy-dom shares a single global window across the reset
-  // module graphs, so capture THIS tab's beforeunload handler at import time
+  // module graphs, so capture THIS tab's pagehide handler at import time
   // and let closeTab invoke just that one.
-  let beforeUnload: (() => void) | null = null;
+  let pageHide: (() => void) | null = null;
   const origAdd = window.addEventListener.bind(window);
   const addSpy = vi
     .spyOn(window, 'addEventListener')
     .mockImplementation((type: string, cb: EventListenerOrEventListenerObject, opts?: unknown) => {
-      if (type === 'beforeunload') {
-        beforeUnload = () => (cb as EventListener)(new Event('beforeunload'));
+      if (type === 'pagehide') {
+        pageHide = () => (cb as EventListener)(new Event('pagehide'));
         return;
       }
       return origAdd(type, cb as EventListener, opts as never);
@@ -131,7 +131,7 @@ async function spawnTab(url = '/api/tasks/stream'): Promise<Tab> {
     received,
     unnamed,
     get seedCount() { return seed.count; },
-    closeTab: () => beforeUnload?.(),
+    closeTab: () => pageHide?.(),
     leavePage: stop,
   };
 }
@@ -258,6 +258,12 @@ describe('tabLeader cross-tab SSE relay', () => {
     expect(esInstances.map((e) => e.url)).toEqual(['/api/tasks/stream', '/api/specs/stream']);
     esInstances[1].emit('snapshot', '"specs"');
     expect(plan.received.map((r) => r.data)).toEqual(['specs']);
+  });
+
+  it('may still get an event while the page is being left', async () => {
+    const holder = await spawnTab();
+    holder.closeTab();
+    expect(() => esInstances[0].emit('snapshot', '[]')).not.toThrow();
   });
 
   it('hands a stream on when the page that held it is left', async () => {

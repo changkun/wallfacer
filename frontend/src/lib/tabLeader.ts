@@ -71,9 +71,10 @@ const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastCh
 if (channel) {
   channel.onmessage = onMessage;
   if (typeof window !== 'undefined') {
-    window.addEventListener('beforeunload', () => {
+    // The browser closes the channel with the page. Until then a stream can
+    // still bring an event, which would fail on a closed one.
+    window.addEventListener('pagehide', () => {
       for (const [stream, election] of elections) if (election.leader) post({ type: 'leader-leaving', stream });
-      channel.close();
     });
   }
 }
