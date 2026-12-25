@@ -298,15 +298,9 @@ func TestExplorerReadFile_LargeFile(t *testing.T) {
 		t.Fatalf("expected 413, got %d: %s", w.Code, w.Body.String())
 	}
 
-	var resp map[string]any
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatal(err)
-	}
-	if resp["error"] != "file too large" {
-		t.Errorf("expected 'file too large' error, got %v", resp["error"])
-	}
-	if resp["max"] == nil || resp["size"] == nil {
-		t.Error("expected max and size fields in response")
+	got := decodeFailure(t, w)
+	if got.Code != "file_too_large" || got.Details["size"] != float64(size) || got.Details["max"] != float64(constants.ExplorerMaxFileSize) {
+		t.Errorf("answer = %+v, want file_too_large with both sizes", got)
 	}
 }
 
@@ -338,8 +332,8 @@ func TestExplorerReadFile_Directory(t *testing.T) {
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("expected 400, got %d: %s", w.Code, w.Body.String())
 	}
-	if !strings.Contains(w.Body.String(), "directory") {
-		t.Errorf("expected error about directory, got %q", w.Body.String())
+	if got := decodeFailure(t, w).Code; got != "file_is_folder" {
+		t.Errorf("code = %q, want file_is_folder", got)
 	}
 }
 
@@ -390,7 +384,7 @@ func TestExplorerReadFile_MissingParams(t *testing.T) {
 
 // --- ExplorerWriteFile tests ---
 
-func writeFileRequest(t *testing.T, path, workspace, content string) *http.Request {
+func newWriteFileRequest(t *testing.T, path, workspace, content string) *http.Request {
 	t.Helper()
 	body := `{"path":` + jsonString(path) + `,"workspace":` + jsonString(workspace) + `,"content":` + jsonString(content) + `}`
 	return httptest.NewRequest(http.MethodPut, "/api/explorer/file", strings.NewReader(body))
@@ -411,7 +405,7 @@ func TestExplorerWriteFile_Success(t *testing.T) {
 	}
 
 	content := "new content\nline two\n"
-	req := writeFileRequest(t, fp, ws, content)
+	req := newWriteFileRequest(t, fp, ws, content)
 	w := httptest.NewRecorder()
 	h.ExplorerWriteFile(w, req)
 
@@ -452,7 +446,7 @@ func TestExplorerWriteFile_AtomicWrite(t *testing.T) {
 	// Write new content; after the call the file should contain the new
 	// content completely (no partial writes visible).
 	newContent := "replaced atomically"
-	req := writeFileRequest(t, fp, ws, newContent)
+	req := newWriteFileRequest(t, fp, ws, newContent)
 	w := httptest.NewRecorder()
 	h.ExplorerWriteFile(w, req)
 
@@ -499,7 +493,7 @@ func TestExplorerWriteFile_GitPathRejection(t *testing.T) {
 
 	for _, p := range paths {
 		t.Run(p, func(t *testing.T) {
-			req := writeFileRequest(t, p, ws, "hacked")
+			req := newWriteFileRequest(t, p, ws, "hacked")
 			w := httptest.NewRecorder()
 			h.ExplorerWriteFile(w, req)
 
@@ -526,7 +520,7 @@ func TestExplorerWriteFile_GitPathSymlinkRejection(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	req := writeFileRequest(t, filepath.Join(link, "config"), ws, "hacked")
+	req := newWriteFileRequest(t, filepath.Join(link, "config"), ws, "hacked")
 	w := httptest.NewRecorder()
 	h.ExplorerWriteFile(w, req)
 
@@ -551,7 +545,7 @@ func TestExplorerWriteFile_OutsideWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	req := writeFileRequest(t, fp, ws, "overwrite attempt")
+	req := newWriteFileRequest(t, fp, ws, "overwrite attempt")
 	w := httptest.NewRecorder()
 	h.ExplorerWriteFile(w, req)
 
@@ -575,7 +569,7 @@ func TestExplorerWriteFile_NewFileViaSymlinkRejected(t *testing.T) {
 	}
 
 	target := filepath.Join(link, "pwned.txt") // resolves to outside/pwned.txt
-	req := writeFileRequest(t, target, ws, "owned")
+	req := newWriteFileRequest(t, target, ws, "owned")
 	w := httptest.NewRecorder()
 	h.ExplorerWriteFile(w, req)
 
@@ -593,7 +587,7 @@ func TestExplorerWriteFile_NewFileInWorkspace(t *testing.T) {
 	h, ws := newTestHandlerWithWorkspaces(t)
 
 	fp := filepath.Join(ws, "brand-new.txt")
-	req := writeFileRequest(t, fp, ws, "hello")
+	req := newWriteFileRequest(t, fp, ws, "hello")
 	w := httptest.NewRecorder()
 	h.ExplorerWriteFile(w, req)
 
@@ -616,7 +610,7 @@ func TestExplorerWriteFile_TooLarge(t *testing.T) {
 
 	// Content exceeding 2 MB.
 	bigContent := strings.Repeat("x", maxFileWriteSize+1)
-	req := writeFileRequest(t, fp, ws, bigContent)
+	req := newWriteFileRequest(t, fp, ws, bigContent)
 	w := httptest.NewRecorder()
 	h.ExplorerWriteFile(w, req)
 
@@ -634,15 +628,15 @@ func TestExplorerWriteFile_WorkspaceNotConfigured(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	req := writeFileRequest(t, fp, bogus, "content")
+	req := newWriteFileRequest(t, fp, bogus, "content")
 	w := httptest.NewRecorder()
 	h.ExplorerWriteFile(w, req)
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("expected 400, got %d: %s", w.Code, w.Body.String())
 	}
-	if !strings.Contains(w.Body.String(), "workspace not configured") {
-		t.Errorf("expected 'workspace not configured' error, got %q", w.Body.String())
+	if got := decodeFailure(t, w).Code; got != "folder_not_in_workspace" {
+		t.Errorf("code = %q, want folder_not_in_workspace", got)
 	}
 }
 
@@ -652,15 +646,15 @@ func TestExplorerWriteFile_CreateParentDirs(t *testing.T) {
 	// Parent directory "nonexistent" does not exist.
 	fp := filepath.Join(ws, "nonexistent", "file.txt")
 
-	req := writeFileRequest(t, fp, ws, "content")
+	req := newWriteFileRequest(t, fp, ws, "content")
 	w := httptest.NewRecorder()
 	h.ExplorerWriteFile(w, req)
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("expected 400 for missing parent dir, got %d: %s", w.Code, w.Body.String())
 	}
-	if !strings.Contains(w.Body.String(), "parent directory") {
-		t.Errorf("expected error about parent directory, got %q", w.Body.String())
+	if got := decodeFailure(t, w).Code; got != "file_folder_missing" {
+		t.Errorf("code = %q, want file_folder_missing", got)
 	}
 }
 
@@ -1180,7 +1174,7 @@ func TestExplorerFileStream_ConnectedEvent(t *testing.T) {
 // TestExplorerFileStream_EmitsChangedOnWrite is the end-to-end check: an atomic
 // rewrite of the watched file yields a "changed" event. fsnotify catches it
 // sub-second; the fallback poll ticker guarantees it within
-// explorerFilePollInterval, so the test is deterministic on every platform.
+// explorerPollInterval, so the test is deterministic on every platform.
 func TestExplorerFileStream_EmitsChangedOnWrite(t *testing.T) {
 	h, ws := newTestHandlerWithWorkspaces(t)
 	fp := filepath.Join(ws, "spec.md")
@@ -1208,9 +1202,9 @@ func TestExplorerFileStream_EmitsChangedOnWrite(t *testing.T) {
 
 	atomicWrite(t, fp, "v2-changed-contents")
 
-	// Generous timeout: > explorerFilePollInterval to cover the ticker fallback
+	// Generous timeout: > explorerPollInterval to cover the ticker fallback
 	// on platforms/filesystems where fsnotify misses the event.
-	if !waitForBody(rec, "event: changed", explorerFilePollInterval+3*time.Second) {
+	if !waitForBody(rec, "event: changed", explorerPollInterval+3*time.Second) {
 		cancel()
 		<-done
 		t.Fatalf("expected 'event: changed' after write, got:\n%s", rec.body())
@@ -1371,7 +1365,7 @@ func TestExplorerWriteFile_NewFileInSymlinkedWorkspace(t *testing.T) {
 	h, _ := newTestHandlerWithWorkspacesFromRepo(t, link)
 
 	fp := filepath.Join(target, "brand-new.txt")
-	req := writeFileRequest(t, fp, link, "hello")
+	req := newWriteFileRequest(t, fp, link, "hello")
 	w := httptest.NewRecorder()
 	h.ExplorerWriteFile(w, req)
 
@@ -1395,7 +1389,7 @@ func TestExplorerWriteFile_NewGitFileViaSymlinkRejected(t *testing.T) {
 	}
 	target := filepath.Join(alias, "hooks", "new-hook")
 	w := httptest.NewRecorder()
-	h.ExplorerWriteFile(w, writeFileRequest(t, target, ws, "must not enter git metadata"))
+	h.ExplorerWriteFile(w, newWriteFileRequest(t, target, ws, "must not enter git metadata"))
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("status = %d, want 400: %s", w.Code, w.Body.String())
 	}
@@ -1440,7 +1434,7 @@ func TestExplorerWriteFile_NewFileResolvesParentBeforeTraversal(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := httptest.NewRecorder()
-	h.ExplorerWriteFile(w, writeFileRequest(t, link+"/../new.txt", ws, "saved"))
+	h.ExplorerWriteFile(w, newWriteFileRequest(t, link+"/../new.txt", ws, "saved"))
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", w.Code, w.Body.String())
 	}

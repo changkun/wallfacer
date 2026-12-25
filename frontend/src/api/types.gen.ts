@@ -43,6 +43,13 @@ export interface ArtifactList {
   artifacts: ArtifactInfo[] | null;
 }
 
+/** binaryFile takes the place of the content of a file that is no text. */
+export interface BinaryFile {
+  /** always true */
+  binary: boolean;
+  size: number;
+}
+
 export interface ChatAcknowledgement {
   status: ChatOutcome;
 }
@@ -193,6 +200,24 @@ export interface ExecutionEnvironment {
 /** FailureCategory identifies the root cause of a task failure. */
 export type FailureCategory = 'agent_error' | 'budget_exceeded' | 'container_crash' | 'model_credential_missing' | 'sync_error' | 'timeout' | 'unknown' | 'worktree_setup';
 
+export interface FileChanged {
+  path: string;
+}
+
+export interface FileEntry {
+  name: string;
+  /** "dir" or "file" */
+  type: string;
+  size?: number;
+  modified: string;
+}
+
+export interface FileSaved {
+  /** always "ok" */
+  status: string;
+  size: number;
+}
+
 /** FlowResponse is a flow as the console shows it. */
 export interface FlowDefinition {
   slug: string;
@@ -214,6 +239,11 @@ export interface FlowStep {
   optional?: boolean;
   input_from?: string;
   run_in_parallel_with?: string[];
+}
+
+/** Events of the two streams. */
+export interface FoldersChanged {
+  paths: string[] | null;
 }
 
 /**
@@ -1015,6 +1045,14 @@ export interface TaskPromptChange {
   prev_prompt: string;
   /** counted over all chats about the task */
   round: number;
+}
+
+/** taskPromptEntry is the prompt of a task, listed like a file. */
+export interface TaskPromptEntry {
+  task_id: string;
+  title: string;
+  status: string;
+  updated_at: string;
 }
 
 /** taskPull is the open pull request of a task's branch. */

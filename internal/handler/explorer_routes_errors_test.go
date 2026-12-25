@@ -42,14 +42,14 @@ func TestExplorerRoute_RefusedPaths(t *testing.T) {
 	get := func(fn http.HandlerFunc, route, path string) *httptest.ResponseRecorder {
 		return callRoute(t, fn, http.MethodGet, explorerURL(route, ws, path), "")
 	}
-	wantResponse(t, get(h.ExplorerTree, "tree", outside), http.StatusBadRequest, "outside workspace")
-	wantResponse(t, get(h.ExplorerTree, "tree", filepath.Join(ws, "none")), http.StatusNotFound, "directory not found")
+	wantResponse(t, get(h.ExplorerTree, "tree", outside), http.StatusBadRequest, "file_outside_workspace")
+	wantResponse(t, get(h.ExplorerTree, "tree", filepath.Join(ws, "none")), http.StatusNotFound, "file_not_found")
 	writeTestSpec(t, ws, "a.txt", "text")
 	wantResponse(t, get(h.ExplorerTree, "tree", filepath.Join(ws, "a.txt")), http.StatusBadRequest, "file_not_folder")
-	wantResponse(t, get(h.ExplorerFileStream, "file/stream", filepath.Join(outside, "a.md")), http.StatusBadRequest, "outside workspace")
+	wantResponse(t, get(h.ExplorerFileStream, "file/stream", filepath.Join(outside, "a.md")), http.StatusBadRequest, "file_outside_workspace")
 
-	wantResponse(t, callRoute(t, h.ExplorerWriteFile, http.MethodPut, "/api/explorer/file", "{"), http.StatusBadRequest, "invalid JSON")
-	wantResponse(t, writeThroughExplorer(t, h, ws, "", "x"), http.StatusBadRequest, "path and workspace are required")
+	wantResponse(t, callRoute(t, h.ExplorerWriteFile, http.MethodPut, "/api/explorer/file", "{"), http.StatusBadRequest, "invalid_body")
+	wantResponse(t, writeThroughExplorer(t, h, ws, "", "x"), http.StatusBadRequest, "file_path_missing")
 }
 
 // TestExplorerRoute_FileWithoutPermission answers 500 for a file that cannot be
@@ -71,7 +71,7 @@ func TestExplorerRoute_FileWithoutPermission(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantResponse(t, callRoute(t, h.ExplorerReadFile, http.MethodGet, explorerURL("file", ws, path), ""),
-		http.StatusInternalServerError, "failed to open file")
+		http.StatusInternalServerError, "file_unreadable")
 }
 
 // TestExplorerRoute_WriteIsCommitted saves a file of a git workspace. The save
