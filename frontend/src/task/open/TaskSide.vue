@@ -94,7 +94,8 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
           <template v-if="usage.input || usage.output">
             <dt>Tokens</dt>
             <dd :title="`${count(usage.input)} in, of which ${count(usage.cached)} from the cache; ${count(usage.output)} out`">
-              {{ tokens(usage.input) }} in<template v-if="usage.cached"> ({{ tokens(usage.cached) }} cached)</template>, {{ tokens(usage.output) }} out
+              <span class="side__line">{{ tokens(usage.input) }} in<template v-if="usage.cached">, {{ tokens(usage.cached) }} cached</template></span>
+              <span class="side__line">{{ tokens(usage.output) }} out</span>
             </dd>
           </template>
           <template v-if="usage.cost || costLimit">
@@ -111,7 +112,7 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
           <template v-if="task.branch_name"><dt>Branch</dt><dd class="side__copy"><code :title="task.branch_name">{{ task.branch_name }}</code><CopyButton :text="task.branch_name" label="Copy the name of the branch" /></dd></template>
           <template v-if="repositories.length"><dt>{{ repositories.length === 1 ? 'Folder' : 'Folders' }}</dt><dd><span v-for="r in repositories" :key="r.path" class="side__line" :title="r.path">{{ r.name }}</span></dd></template>
           <template v-if="task.spec_source_path"><dt>Spec</dt><dd><RouterLink class="link" :to="specLink(task.spec_source_path)" :title="task.spec_source_path">{{ task.spec_source_path.split('/').at(-1)?.replace(/\.md$/, '') }}</RouterLink></dd></template>
-          <template v-if="tags.length"><dt>Tags</dt><dd><span v-for="t in tags" :key="t.rawTag" class="side__line" >{{ t.rawTag }}</span></dd></template>
+          <template v-if="tags.length"><dt>Tags</dt><dd><span v-for="t in tags" :key="t.rawTag" class="side__line">{{ t.rawTag }}</span></dd></template>
           <dt>Created</dt><dd>{{ dateTime(task.created_at, now) }}</dd>
           <template v-if="task.started_at"><dt>First started</dt><dd>{{ dateTime(task.started_at, now) }}</dd></template>
           <dt>Last changed</dt><dd>{{ dateTime(task.updated_at, now) }}</dd>

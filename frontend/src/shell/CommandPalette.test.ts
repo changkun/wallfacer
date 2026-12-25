@@ -83,6 +83,36 @@ describe('the search', () => {
     expect(server.calls.map((c) => c.call)).toContain('POST /api/tasks/bbbbbbbb/sync');
   });
 
+  it('names the folder of a spec when two folders have one at the same path', async () => {
+    const specs = useSpecStore();
+    specs.folders = [
+      { workspace: '/srv/app', nodes: [{ path: 'specs/a.md', workspace: '/srv/app', spec: { title: 'Alpha', status: 'drafted' } }] },
+      { workspace: '/srv/web', nodes: [{ path: 'specs/a.md', workspace: '/srv/web', spec: { title: 'Alpine', status: 'drafted' } }] },
+    ] as never;
+    specs.tree = specs.folders.flatMap((f) => f.nodes);
+    const { router } = await open();
+    await fill(field(), 'alpine');
+    await key(field(), 'Enter');
+    expect(router.currentRoute.value.query).toEqual({ spec: 'specs/a.md', folder: '/srv/web' });
+  });
+
+  it('shows the tags of a task found by them as the board does, and a routine as one', async () => {
+    serve({
+      'GET /api/docs-search': [],
+      'GET /api/tasks/search': [
+        task('cccccccc', 'Audit', 'waiting', 3, { tags: ['spawned-by:88888888', 'impact:4'], matched_field: 'tags', snippet: 'spawned-by:88888888' } as never),
+        task('dddddddd', 'Nightly', 'backlog', 2, { kind: 'routine' }),
+      ],
+    });
+    await open();
+    await fill(field(), 'by');
+    await new Promise((r) => { setTimeout(r, 250); });
+    await settle();
+    const rows = [...document.querySelectorAll('.palette-row')].map((e) => e.textContent);
+    expect(rows.find((r) => r?.startsWith('Audit'))).toContain('impact 4, from a routine');
+    expect(rows.find((r) => r?.startsWith('Nightly'))).toContain('Routine');
+  });
+
   it('says what was not searched when the server does not answer', async () => {
     serve({ 'GET /api/tasks/search': new Refusal(500, 'broken'), 'GET /api/docs-search': [] });
     await open();
