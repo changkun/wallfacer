@@ -37,7 +37,7 @@ const file = (row: ActivityRow) => (row.path ? within(row.path, props.folders) :
           <button v-if="opens && file(row)" type="button" class="steps__what steps__file" :title="`Open ${row.path}`" @click.stop.prevent="emit('open', file(row)!)">{{ file(row)!.label }}</button>
           <template v-else>
             <span class="steps__what" :title="row.path">{{ file(row)?.label ?? row.summary }}</span>
-            <code v-if="row.preview && !row.path">{{ row.preview }}</code>
+            <code v-if="row.preview && !row.path" :title="row.preview">{{ row.preview }}</code>
           </template>
           <AppIcon v-if="row.detail" class="steps__more" name="chevron-right" :size="12" />
         </component>

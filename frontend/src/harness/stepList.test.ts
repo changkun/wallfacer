@@ -37,6 +37,8 @@ describe('the steps of an agent', () => {
       { kind: 'tool_result', label: 'error', summary: 'exit 1', detail: 'exit 1: no such package', defaultOpen: true },
     ]);
     expect(host.querySelector('code')!.textContent).toBe('go test ./...');
+    // A narrow window cuts it off.
+    expect(host.querySelector('code')!.title).toBe('go test ./...');
     expect(host.textContent).toContain('Problem');
     expect(host.querySelector('details')!.open).toBe(true);
   });
