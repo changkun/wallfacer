@@ -4,9 +4,11 @@
 package spec
 
 // Progress tracks completion of leaves in a spec subtree.
+//
+//ts:export SpecProgress
 type Progress struct {
-	Complete int // number of complete leaves in subtree
-	Total    int // total number of leaves in subtree
+	Complete int `json:"Complete"` // number of complete leaves in subtree
+	Total    int `json:"Total"`    // total number of leaves in subtree
 }
 
 // NodeProgress recursively computes progress for a node.

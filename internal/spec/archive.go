@@ -4,13 +4,21 @@
 package spec
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
+	"time"
+
+	"latere.ai/x/pkg/cmdexec"
+
+	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
 )
 
 // ErrPathTaken is returned by [Relocate] when a file is already at a new path.
@@ -102,6 +110,117 @@ func Relocate(root, from, to string) ([]string, error) {
 		_ = os.Remove(dir) // an empty directory left behind is not a spec
 	}
 	return moved, nil
+}
+
+// Archive archives the spec and everything below it that is not archived yet, in
+// one commit. mayArchive is asked about each spec first; an error from it, or
+// from the lifecycle, leaves everything as it was.
+func (f File) Archive(ctx context.Context, mayArchive func(path string, s *Spec) error) error {
+	targets, err := f.liveSubtree()
+	if err != nil {
+		return err
+	}
+	edits := make([]Edit, 0, len(targets))
+	for _, t := range targets {
+		s, err := t.Read()
+		if err != nil {
+			return err
+		}
+		if s.Status == StatusArchived && t != f {
+			continue
+		}
+		if !StatusMachine.CanTransition(s.Status, StatusArchived) {
+			return &StatusError{t.Path, s.Status, StatusArchived}
+		}
+		if err := mayArchive(t.Path, s); err != nil {
+			return err
+		}
+		edits = append(edits, Edit{Path: t.Abs, Updates: map[string]any{
+			"status": string(StatusArchived), "updated": time.Now(),
+		}})
+	}
+	undo, err := UpdateAll(edits)
+	if err != nil {
+		return err
+	}
+	moved, err := Relocate(f.Folder, f.Path, ArchivePath(f.Path))
+	if err != nil {
+		return errors.Join(err, undo())
+	}
+	subject := archiveSubject(f.Path)
+	if below := len(edits) - 1; below > 0 {
+		subject = fmt.Sprintf("%s (1 + %d descendants)", subject, below)
+	}
+	Commit(ctx, f.Folder, subject, moved...)
+	return nil
+}
+
+// liveSubtree returns the file and the specs in the directory that belongs to it.
+func (f File) liveSubtree() ([]File, error) {
+	files := []File{f}
+	err := filepath.WalkDir(strings.TrimSuffix(f.Abs, ".md"), func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".md") {
+			return err
+		}
+		below := File{Folder: f.Folder, Abs: path}
+		below.Path = LogicalPath(below.rel())
+		files = append(files, below)
+		return nil
+	})
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	return files, nil
+}
+
+// archiveSubject begins the subject of the commit that archives a spec.
+// Unarchive looks for it.
+func archiveSubject(path string) string { return path + ": archive" }
+
+// Unarchive brings an archived spec back. It reverts the commit that archived it,
+// which restores everything below it too and the status each had. Without such a
+// commit, or when the files have changed since, only this spec comes back, as a
+// draft. The error is [gitcommit.ErrEditsStashed] when the spec is back and
+// uncommitted edits to it are not.
+func (f File) Unarchive(ctx context.Context) error {
+	s, err := f.Read()
+	if err != nil {
+		return err
+	}
+	if s.Status != StatusArchived {
+		return &StatusError{f.Path, s.Status, StatusDrafted}
+	}
+	if sha := f.archiveCommit(ctx); sha != "" {
+		_, err := gitcommit.Revert(ctx, f.Folder, sha, fmt.Sprintf("%s: unarchive\n\nThis reverts commit %s.", f.Path, sha))
+		if err == nil || errors.Is(err, gitcommit.ErrEditsStashed) {
+			return err
+		}
+		slog.Warn("spec: revert the archive commit; restoring this spec alone", "path", f.Path, "sha", sha, "err", err)
+	}
+	undo, err := UpdateAll([]Edit{{Path: f.Abs, Updates: map[string]any{
+		"status": string(StatusDrafted), "updated": time.Now(),
+	}}})
+	if err != nil {
+		return err
+	}
+	changed := []string{f.Path}
+	if f.rel() != f.Path {
+		if changed, err = Relocate(f.Folder, f.rel(), f.Path); err != nil {
+			return errors.Join(err, undo())
+		}
+	}
+	Commit(ctx, f.Folder, f.Path+": unarchive", changed...)
+	return nil
+}
+
+// archiveCommit returns the last commit that archived the spec, or "".
+func (f File) archiveCommit(ctx context.Context) string {
+	out, err := cmdexec.Git(f.Folder, "log", "--format=%H", "-1",
+		"--grep", "^"+regexp.QuoteMeta(archiveSubject(f.Path)), "--", f.Path).WithContext(ctx).Output()
+	if err != nil {
+		return "" // the folder is not in a repository
+	}
+	return strings.TrimSpace(out)
 }
 
 func moveFile(root, from, to string) error {
