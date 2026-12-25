@@ -219,7 +219,7 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 			if err := s.SetTaskFailureCategory(ctx, task.ID, store.FailureCategorySyncError); err != nil {
 				t.Fatal(err)
 			}
-			before := look(t, s, task.ID)
+			before := look(ctx, t, s, task.ID)
 			sub, deltas := s.Subscribe()
 			defer s.Unsubscribe(sub)
 
@@ -228,7 +228,7 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 				t.Fatalf("update answered %v, want %v", err, errDiskFull)
 			}
 
-			if after := look(t, s, task.ID); !reflect.DeepEqual(after, before) {
+			if after := look(ctx, t, s, task.ID); !reflect.DeepEqual(after, before) {
 				t.Errorf("after the failed save:\n got %+v\nwant %+v", after, before)
 			}
 			select {
@@ -247,9 +247,8 @@ type view struct {
 	findable bool // under the text the updates write
 }
 
-func look(t *testing.T, s *store.Store, id uuid.UUID) view {
+func look(ctx context.Context, t *testing.T, s *store.Store, id uuid.UUID) view {
 	t.Helper()
-	ctx := context.Background()
 	task, err := s.GetTask(ctx, id)
 	if err != nil {
 		t.Fatal(err)

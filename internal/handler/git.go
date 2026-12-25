@@ -360,7 +360,7 @@ func (h *Handler) rebaseFolder(w http.ResponseWriter, r *http.Request, folder, u
 		if rebaseLeftConflicts(folder, out) {
 			f = failGitConflict
 		}
-		undoRebase(folder)
+		undoRebase(r.Context(), folder)
 		failGit(w, r, f, err, out)
 		return
 	}
@@ -370,8 +370,8 @@ func (h *Handler) rebaseFolder(w http.ResponseWriter, r *http.Request, folder, u
 // undoRebase aborts a rebase that this server has started in the folder. It
 // outlives the request that started it: a client that goes away must not leave
 // the folder in the middle of a rebase.
-func undoRebase(folder string) {
-	unfinished, err := unfinishedGitOperation(context.Background(), folder)
+func undoRebase(ctx context.Context, folder string) {
+	unfinished, err := unfinishedGitOperation(context.WithoutCancel(ctx), folder)
 	if err == nil && !unfinished {
 		return // git refused before it began
 	}

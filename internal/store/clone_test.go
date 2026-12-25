@@ -17,8 +17,7 @@ func TestDeepCloneTask_SharesNothing(t *testing.T) {
 	shared := func(f reflect.Value) bool {
 		return f.Kind() == reflect.Pointer || f.Kind() == reflect.Map || f.Kind() == reflect.Slice
 	}
-	for i := range v.NumField() {
-		f := v.Field(i)
+	for _, f := range v.Fields() {
 		switch f.Kind() {
 		case reflect.Pointer:
 			f.Set(reflect.New(f.Type().Elem()))
