@@ -117,6 +117,9 @@ you update.
 
 - A task whose test could not be started can be tested again.
 
+- The agent that resolves a conflict is told correctly which side of it is the
+  task's. It was told the opposite.
+
 - You can switch the organization at the first try after a longer break. It said
   that the sign-in service did not answer.
 

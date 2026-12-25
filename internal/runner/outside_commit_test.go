@@ -6,6 +6,7 @@ package runner_test
 import (
 	"context"
 	"fmt"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -153,6 +154,35 @@ func TestEdge_CommitResolvesAConflict(t *testing.T) {
 	}
 	if got := b.events(task, store.EventTypeSystem); !strings.Contains(got, "conflict_resolver") || !strings.Contains(got, "stderr.txt") {
 		t.Errorf("events = %s, want the resolver and its stderr", got)
+	}
+}
+
+// TestEdge_TheConflictPromptNamesTheSides checks what the agent is told about
+// the markers of a conflict against those that git writes during a rebase, where
+// HEAD is the branch that the task is put on.
+func TestEdge_TheConflictPromptNamesTheSides(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := newBench(t, []string{repo}, []rule{{Match: conflictPrompt, Replies: []reply{{
+		Git: [][]string{{"rebase", "-X", "theirs", "main"}}, Stdout: says("resolved").Stdout,
+	}}}})
+	task, wt := b.addWorktreeTask(store.TaskStatusCommitting)
+	commit(t, wt, "README.md", "task side\n")
+	commit(t, repo, "README.md", "main side\n")
+	_ = exec.Command("git", "-C", wt, "rebase", "main").Run() // stops at the conflict
+	markers := readFile(filepath.Join(wt, "README.md"))
+	git(t, wt, "rebase", "--abort")
+	if !strings.HasPrefix(markers, "<<<<<<< HEAD\nmain side\n=======\ntask side\n>>>>>>> ") {
+		t.Fatalf("git writes %q, so the test is wrong", markers)
+	}
+	if err := b.Commit(task.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	prompt := strings.Join(b.taskLaunches()[0].Args, " ")
+	upstream := strings.Index(prompt, "<<<<<<< HEAD to ======= is what 'main' has")
+	own := strings.Index(prompt, "======= to >>>>>>> is what the task changed")
+	if upstream < 0 || own < upstream {
+		t.Errorf("the agent was told %q, want HEAD as the side of main", prompt)
 	}
 }
 
