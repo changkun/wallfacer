@@ -105,7 +105,7 @@ it('the title counts the running tasks and names the page and the workspace', as
   app.mount(document.createElement('div'));
   await settle();
   expect(document.title).toBe('Routines · app · Wallfacer');
-  useTaskStore().setTasks([task, { ...task, id: 'b' }]);
+  useTaskStore().replace([task, { ...task, id: 'b' }]);
   await settle();
   expect(document.title).toBe('(2) Routines · app · Wallfacer');
   app.unmount();

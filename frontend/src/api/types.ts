@@ -2,7 +2,7 @@
 // written out to come from types.gen.ts; the rest is still kept by hand here.
 export type {
   ExecutionEnvironment, FailureCategory, HarnessID, RetryRecord, ReviewOutcome, SandboxActivity,
-  Task, TaskCommit, TaskEvent, TaskStatus, TaskUsage,
+  Task, TaskCommit, TaskEvent, TaskPage, TaskRecord, TaskStatus, TasksArchived, TasksUnarchived, TaskUsage,
 } from './types.gen';
 
 // --- Agent registry (GET /api/agents) ---
@@ -217,6 +217,8 @@ export interface ServerConfig {
   sandboxes: string[];
   // Per-harness usability: id -> installed & activated. Absent = treat as usable.
   sandbox_usable?: Record<string, boolean>;
+  /** Why a harness cannot be used. */
+  sandbox_reasons?: Record<string, string>;
   default_sandbox: string;
   terminal_enabled: boolean;
   auth_enabled: boolean;

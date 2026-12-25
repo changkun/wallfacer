@@ -10,8 +10,8 @@ export function useNewTasks() {
   const seen = ref(new Set<string>());
   const ids = computed(() => tasks.tasks.map((t) => t.id));
   // The first list to arrive is what was there, not news.
-  watch([ids, () => route.path], ([now, path], [before]) => {
-    if (path === BOARD || !before?.length) seen.value = new Set(now);
+  watch([ids, () => route.path, () => tasks.loaded], ([now, path], [, , known]) => {
+    if (path === BOARD || !known) seen.value = new Set(now);
   }, { immediate: true });
   return computed(() => ids.value.some((id) => !seen.value.has(id)));
 }

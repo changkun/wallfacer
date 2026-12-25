@@ -14,6 +14,11 @@ export const useConfigStore = defineStore('config', () => {
   // Compared by content, so that a new answer with the same folders reloads nothing.
   const foldersKey = computed(() => folders.value.join('\n'));
 
+  /** How many tasks run and wait in each workspace whose tasks are loaded, as the stream says it. */
+  function setGroups(groups: ServerConfig['active_groups']) {
+    if (server.value) server.value = { ...server.value, active_groups: groups ?? [] };
+  }
+
   async function load(): Promise<void> {
     try {
       server.value = await api<ServerConfig>('GET', '/api/config');
@@ -22,5 +27,5 @@ export const useConfigStore = defineStore('config', () => {
     }
   }
 
-  return { server, workspaceId, folders, foldersKey, load };
+  return { server, workspaceId, folders, foldersKey, setGroups, load };
 });

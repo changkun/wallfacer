@@ -36,7 +36,7 @@ const boardCount = computed(() => {
   const { running, waiting, failed } = tasks.counts;
   return { total: running + waiting + failed, text: `${running} running, ${waiting} waiting, ${failed} failed` };
 });
-const presence = computed(() => derivePresence(tasks.tasks.filter((t) => t.status === 'in_progress' && !t.archived), auth.me));
+const presence = computed(() => derivePresence(tasks.tasks.filter((t) => t.status === 'in_progress'), auth.me));
 
 const signInOffered = computed(() => config.server?.auth_enabled === true);
 watch(signInOffered, (on) => { if (on && !auth.loaded) void auth.fetchMe(); }, { immediate: true });

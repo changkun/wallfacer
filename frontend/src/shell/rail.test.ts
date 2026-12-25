@@ -36,7 +36,7 @@ describe('the rail', () => {
   it('counts the tasks that run or need the person, and says which', async () => {
     const tasks = useTaskStore();
     const { host } = await rail({ collapsed: false }, '/plan');
-    tasks.setTasks([task('a', 'in_progress'), task('b', 'waiting'), task('c', 'failed'), task('d', 'backlog')]);
+    tasks.replace([task('a', 'in_progress'), task('b', 'waiting'), task('c', 'failed'), task('d', 'backlog')]);
     await nextTick();
     const count = host.querySelector('[data-nav="board"] .nav-count')!;
     expect(count.textContent).toBe('3');
@@ -47,10 +47,10 @@ describe('the rail', () => {
     const tasks = useTaskStore();
     const { host, router } = await rail({ collapsed: false }, '/plan');
     const dot = () => host.querySelector('.nav-dot');
-    tasks.setTasks([task('a', 'backlog')]);
+    tasks.replace([task('a', 'backlog')]);
     await nextTick();
     expect(dot(), 'the first list is not news').toBeNull();
-    tasks.setTasks([task('a', 'backlog'), task('b', 'backlog')]);
+    tasks.replace([task('a', 'backlog'), task('b', 'backlog')]);
     await nextTick();
     expect(dot()).not.toBeNull();
     await router.push('/board');

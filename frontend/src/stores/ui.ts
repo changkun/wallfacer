@@ -2,9 +2,6 @@
 // for, and the controls the page on screen puts in the top bar.
 import { defineStore } from 'pinia';
 import { ref, shallowRef, type Component } from 'vue';
-import { getStored, setStored } from '../lib/storage';
-
-const SHOW_ARCHIVED_KEY = 'wallfacer-show-archived';
 
 export const useUiStore = defineStore('ui', () => {
   const showPalette = ref(false);
@@ -25,15 +22,12 @@ export const useUiStore = defineStore('ui', () => {
   // Below the phone breakpoint the navigation is a drawer.
   const railOpen = ref(false);
 
-  // The board's composer opens when this is set, and clears it.
+  // The dialog that writes a new task is open.
   const newTask = ref(false);
   const showExplorer = ref(false);
   const showTrash = ref(false);
-  const showArchived = ref(getStored(SHOW_ARCHIVED_KEY) === 'true');
-  function setShowArchived(on: boolean) {
-    showArchived.value = on;
-    setStored(SHOW_ARCHIVED_KEY, String(on));
-  }
+  // The task whose settings are being changed.
+  const editTaskId = ref<string | null>(null);
 
   // The page registers its controls when it mounts and clears them when it
   // goes. Shallow, so that Vue does not make the component itself reactive.
@@ -58,7 +52,7 @@ export const useUiStore = defineStore('ui', () => {
     showPalette, paletteSeed, openPaletteWith,
     showShortcuts, showNewWorkspace, editWorkspaceId, showSystemPrompts,
     switchingWorkspace, railOpen,
-    newTask, showExplorer, showTrash, showArchived, setShowArchived,
+    newTask, editTaskId, showExplorer, showTrash,
     topbarActions, setTopbarActions, clearTopbarActions,
     dispatchedIds, markDispatched, consumeDispatched,
   };

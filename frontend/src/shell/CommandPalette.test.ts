@@ -20,7 +20,7 @@ beforeEach(() => {
     'GET /api/docs-search': [],
     'POST /api/tasks/bbbbbbbb/sync': {},
   });
-  useTaskStore().setTasks([
+  useTaskStore().replace([
     task('aaaaaaaa', 'Ship the sheet', 'backlog', 4),
     task('bbbbbbbb', 'Fix the rail', 'waiting', 5, { worktree_paths: { '/srv/app': '/w/app' } }),
   ]);

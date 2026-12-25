@@ -1,69 +1,148 @@
+// The tasks of the open workspace. The server's stream keeps the ones that are
+// not archived in step; one that a page asks for by its ID is loaded whatever
+// has become of it, and kept in step from then on.
 import { defineStore } from 'pinia';
-import { ref, computed } from 'vue';
-import { api } from '../api/client';
-import { useUiStore } from './ui';
-import { matchesTaskFilter } from '../board/taskFilter';
-import { isSystemRoutineCard } from '../board/boardVisibility';
-import type { Task } from '../api/types';
+import { computed, ref } from 'vue';
+import { api, ApiError } from '../api/client';
+import type { Task, TaskRecord } from '../api/types';
+import { reason } from '../ui/action';
 
 export const useTaskStore = defineStore('tasks', () => {
+  /** Every task that is not archived. */
   const tasks = ref<Task[]>([]);
-  const loading = ref(true);
-  const filterQuery = ref('');
-  const ui = useUiStore();
+  /** Whether the list has arrived; until then an empty one says nothing. */
+  const loaded = ref(false);
+  /** Why the list could not be loaded, or ''. */
+  const error = ref('');
 
-  function matchesFilter(t: Task): boolean {
-    // System routine schedule cards live behind Automation settings, never on
-    // the board (mirrors ui/js/render.js grouping).
-    if (isSystemRoutineCard(t)) return false;
-    // Multi-token AND search with #tag filters — see lib/taskFilter (ported
-    // from ui/js/search.js's matchesFilter). The `@`-prefixed server search
-    // is handled separately by SearchBar handing off to the command palette.
-    return matchesTaskFilter(t, filterQuery.value);
+  // Archived tasks that something has asked for or that were on the board
+  // before. Null is a task that does not exist.
+  const others = ref(new Map<string, TaskRecord | null>());
+
+  const byId = computed(() => new Map(tasks.value.map((t) => [t.id, t])));
+
+  /** The task; null when there is none, undefined while that is not known. See load. */
+  function find(id: string): TaskRecord | null | undefined {
+    return byId.value.get(id) ?? others.value.get(id);
   }
 
-  // Shared id->task index, built once per tasks change. Reused by card badges
-  // so each card does not rebuild an N-entry map on every tasks update.
-  const tasksById = computed(() => {
-    const m = new Map<string, Task>();
-    for (const t of tasks.value) m.set(t.id, t);
-    return m;
-  });
+  // An answer is as old as its request. What the stream has brought since then
+  // is newer, and what was asked in another workspace is of no use.
+  let change = 0;
+  let workspace = 0;
+  const changedAt = new Map<string, number>();
+  const note = (id: string) => { changedAt.set(id, ++change); };
 
-  const backlog = computed(() =>
-    tasks.value
-      .filter(t => t.status === 'backlog' && !t.archived && matchesFilter(t))
-      .sort((a, b) => a.position - b.position),
-  );
-  const inProgress = computed(() =>
-    tasks.value.filter(t =>
-      (t.status === 'in_progress' || t.status === 'committing') && !t.archived && matchesFilter(t),
-    ),
-  );
-  const waiting = computed(() =>
-    tasks.value.filter(t =>
-      (t.status === 'waiting' || t.status === 'failed') && !t.archived && matchesFilter(t),
-    ),
-  );
-  const done = computed(() =>
-    tasks.value
-      .filter(t =>
-        (t.status === 'done' || t.status === 'cancelled')
-        && (ui.showArchived || !t.archived)
-        && matchesFilter(t),
-      )
-      .sort((a, b) => {
-        const at = new Date(a.updated_at || a.created_at || 0).getTime();
-        const bt = new Date(b.updated_at || b.created_at || 0).getTime();
-        return bt - at;
-      }),
-  );
+  function keep(task: TaskRecord) {
+    const at = tasks.value.findIndex((t) => t.id === task.id);
+    // One from the trash can be looked at, but is not on the board.
+    if (task.archived || task.deleted_at) {
+      if (at >= 0) tasks.value.splice(at, 1);
+      others.value.set(task.id, task);
+      return;
+    }
+    others.value.delete(task.id);
+    if (at >= 0) tasks.value[at] = task;
+    else tasks.value.push(task);
+  }
 
-  // How many tasks of the workspace are where, whatever the board filters.
+  /** Grows whenever a task enters or leaves the archive, whose whole content only the server knows. */
+  const archiveChanges = ref(0);
+
+  /** The task as the server has it now. */
+  function put(task: Task) {
+    if (!!task.archived !== !!find(task.id)?.archived) archiveChanges.value++;
+    note(task.id);
+    keep(task);
+  }
+
+  function remove(id: string) {
+    if (find(id)?.archived) archiveChanges.value++;
+    note(id);
+    tasks.value = tasks.value.filter((t) => t.id !== id);
+    others.value.set(id, null);
+  }
+
+  /** The whole list as the server has it now. */
+  function replace(list: Task[]) {
+    tasks.value = list.filter((t) => !t.archived);
+    loaded.value = true;
+    error.value = '';
+  }
+
+  /** Shows a change at once; what the server says next takes its place. */
+  function patch(id: string, change: Partial<Task>) {
+    const at = tasks.value.findIndex((t) => t.id === id);
+    if (at >= 0) tasks.value[at] = { ...tasks.value[at], ...change };
+  }
+
+  /** Forgets everything; the workspace is another one. */
+  function clear() {
+    workspace++;
+    tasks.value = [];
+    others.value = new Map();
+    loaded.value = false;
+    error.value = '';
+    loading.clear();
+  }
+
+  let lastRefresh = 0;
+  async function refresh(): Promise<void> {
+    const [mine, asked, here] = [++lastRefresh, change, workspace];
+    const current = () => mine === lastRefresh && here === workspace;
+    let list: Task[];
+    try {
+      list = await api<Task[] | null>('GET', '/api/tasks') ?? [];
+    } catch (e) {
+      if (current()) error.value = reason(e);
+      return;
+    }
+    if (!current()) return;
+    const newer = (id: string) => (changedAt.get(id) ?? 0) > asked;
+    replace([...list.filter((t) => !newer(t.id)), ...tasks.value.filter((t) => newer(t.id))]);
+  }
+
+  /** Waits for a request that answers with the task and shows the answer, unless something newer has come. */
+  async function send(id: string, request: Promise<Task>): Promise<Task> {
+    const [asked, here] = [change, workspace];
+    const task = await request;
+    if (here === workspace && (changedAt.get(id) ?? 0) <= asked) put(task);
+    return task;
+  }
+
+  const loading = new Map<string, Promise<TaskRecord | null>>();
+
+  /** Asks the server for a task that is not known yet, and answers null when there is none. */
+  function load(id: string): Promise<TaskRecord | null> {
+    const known = find(id);
+    if (known !== undefined) return Promise.resolve(known);
+    const asked = loading.get(id);
+    if (asked) return asked;
+    const request = ask(id).finally(() => { if (loading.get(id) === request) loading.delete(id); });
+    loading.set(id, request);
+    return request;
+  }
+
+  async function ask(id: string): Promise<TaskRecord | null> {
+    const [asked, here] = [change, workspace];
+    let task: TaskRecord | null = null;
+    try {
+      task = await api<TaskRecord>('GET', `/api/tasks/${encodeURIComponent(id)}`);
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 404)) throw e;
+    }
+    if (here !== workspace) return task;
+    if ((changedAt.get(id) ?? 0) > asked) return find(id) ?? null;
+    if (task) keep(task);
+    else others.value.set(id, null);
+    return task;
+  }
+
+  /** How many tasks are where. A routine is a schedule and no task. */
   const counts = computed(() => {
     const n = { running: 0, waiting: 0, failed: 0 };
     for (const t of tasks.value) {
-      if (t.archived || isSystemRoutineCard(t)) continue;
+      if (t.kind === 'routine') continue;
       if (t.status === 'in_progress' || t.status === 'committing') n.running++;
       else if (t.status === 'waiting') n.waiting++;
       else if (t.status === 'failed') n.failed++;
@@ -71,124 +150,5 @@ export const useTaskStore = defineStore('tasks', () => {
     return n;
   });
 
-  function setTasks(list: Task[]) {
-    tasks.value = list;
-    loading.value = false;
-  }
-
-  function updateTask(updated: Task) {
-    const idx = tasks.value.findIndex(t => t.id === updated.id);
-    if (idx >= 0) {
-      tasks.value[idx] = updated;
-    } else {
-      tasks.value.push(updated);
-    }
-  }
-
-  function removeTask(id: string) {
-    tasks.value = tasks.value.filter(t => t.id !== id);
-  }
-
-  /** Apply a partial update to a single task in-place. Used by the board
-   *  drag-and-drop handlers so the move shows up before the server SSE
-   *  delta arrives — when the delta lands, the full Task replaces the
-   *  optimistic shape via updateTask(). Safe no-op if the id is unknown. */
-  function patchTaskLocal(id: string, patch: Partial<Task>) {
-    const idx = tasks.value.findIndex(t => t.id === id);
-    if (idx >= 0) tasks.value[idx] = { ...tasks.value[idx], ...patch };
-  }
-
-  /** Fetch tasks for the active workspace. When `includeArchived` is true the
-   *  endpoint also returns the most recent page of archived tasks; the page
-   *  size is sourced from the server's `archived_tasks_per_page` env value
-   *  (see SettingsTabExecution) and clamped server-side to [1, 200]. */
-  async function fetchTasks(opts?: { includeArchived?: boolean; archivedPageSize?: number }) {
-    try {
-      let url = '/api/tasks';
-      if (opts?.includeArchived) {
-        const size = opts.archivedPageSize ?? 50;
-        url += `?include_archived=true&archived_page_size=${size}`;
-      }
-      const resp = await api<Task[] | { tasks: Task[] }>('GET', url);
-      const list = Array.isArray(resp) ? resp : (resp?.tasks ?? []);
-      setTasks(list);
-    } catch (e) {
-      console.error('fetchTasks:', e);
-      loading.value = false;
-    }
-  }
-
-  async function createTask(
-    prompt: string,
-    opts?: {
-      flow?: string;
-      criteria?: string;
-      timeout?: number;
-      tags?: string[];
-      model?: string;
-      maxCostUsd?: number;
-      maxInputTokens?: number;
-    },
-  ) {
-    const body: Record<string, unknown> = { prompt };
-    if (opts?.criteria?.trim()) body.criteria = opts.criteria.trim();
-    if (opts?.timeout !== undefined) body.timeout = opts.timeout;
-    if (opts?.flow) body.flow = opts.flow;
-    if (opts?.tags?.length) body.tags = opts.tags;
-    if (opts?.model) body.model = opts.model;
-    if (opts?.maxCostUsd && opts.maxCostUsd > 0) body.max_cost_usd = opts.maxCostUsd;
-    if (opts?.maxInputTokens && opts.maxInputTokens > 0) body.max_input_tokens = opts.maxInputTokens;
-    return api<Task>('POST', '/api/tasks', body);
-  }
-
-  /** Create up to 50 tasks in a single round-trip via POST /api/tasks/batch.
-   *  All entries share the same flow / tags / timeout / model / budget; the
-   *  server rejects per-task sandbox overrides, follow up with PATCH if needed.
-   */
-  async function batchCreateTasks(
-    prompts: string[],
-    opts?: {
-      flow?: string;
-      criteria?: string;
-      timeout?: number;
-      tags?: string[];
-      model?: string;
-      maxCostUsd?: number;
-      maxInputTokens?: number;
-    },
-  ) {
-    const tasks = prompts.map((prompt) => {
-      const t: Record<string, unknown> = { prompt };
-      if (opts?.criteria?.trim()) t.criteria = opts.criteria.trim();
-      if (opts?.timeout !== undefined) t.timeout = opts.timeout;
-      if (opts?.flow) t.flow = opts.flow;
-      if (opts?.tags?.length) t.tags = opts.tags;
-      if (opts?.model) t.model = opts.model;
-      if (opts?.maxCostUsd && opts.maxCostUsd > 0) t.max_cost_usd = opts.maxCostUsd;
-      if (opts?.maxInputTokens && opts.maxInputTokens > 0) t.max_input_tokens = opts.maxInputTokens;
-      return t;
-    });
-    return api<{ tasks: Task[] }>('POST', '/api/tasks/batch', { tasks });
-  }
-
-  async function patchTask(id: string, patch: Record<string, unknown>) {
-    return api<Task>('PATCH', `/api/tasks/${id}`, patch);
-  }
-
-  async function cancelTask(id: string) {
-    return api<Task>('PATCH', `/api/tasks/${id}`, { status: 'cancelled' });
-  }
-
-  async function deleteTask(id: string) {
-    return api<void>('DELETE', `/api/tasks/${id}`);
-  }
-
-  return {
-    tasks, loading, filterQuery,
-    tasksById,
-    backlog, inProgress, waiting, done, counts,
-    setTasks, updateTask, removeTask, patchTaskLocal,
-    fetchTasks,
-    createTask, batchCreateTasks, patchTask, cancelTask, deleteTask,
-  };
+  return { tasks, loaded, error, counts, archiveChanges, find, load, send, put, remove, replace, patch, clear, refresh };
 });

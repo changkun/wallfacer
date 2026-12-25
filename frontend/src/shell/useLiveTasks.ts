@@ -2,11 +2,10 @@
 // fresh list whenever something may have been missed, and whether the server
 // answers at all.
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import type { Task } from '../api/types';
+import type { ServerConfig, Task } from '../api/types';
 import { useSse } from '../lib/useSse';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
-import { useUiStore } from '../stores/ui';
 
 /** A short gap, as after a change of tabs, is no reason for an alarm. */
 const GRACE_MS = 1000;
@@ -14,18 +13,24 @@ const GRACE_MS = 1000;
 export function useLiveTasks() {
   const config = useConfigStore();
   const tasks = useTaskStore();
-  const ui = useUiStore();
 
   function refetch() {
-    if (config.folders.length) void tasks.fetchTasks({ includeArchived: ui.showArchived });
+    if (config.folders.length) void tasks.refresh();
   }
 
   const { connected, connState } = useSse({
     url: '/api/tasks/stream',
     listeners: {
-      snapshot: (data) => tasks.setTasks(data as Task[]),
-      'task-updated': (data) => tasks.updateTask(data as Task),
-      'task-deleted': (data) => tasks.removeTask((data as { id: string }).id),
+      // Another tab or program has opened another workspace; its tasks follow.
+      workspace: (data) => {
+        if ((data as { id: string }).id === config.workspaceId) return;
+        tasks.clear();
+        void config.load();
+      },
+      snapshot: (data) => tasks.replace(data as Task[]),
+      'task-updated': (data) => tasks.put(data as Task),
+      'task-deleted': (data) => tasks.remove((data as { id: string }).id),
+      active_groups: (data) => config.setGroups(data as ServerConfig['active_groups']),
     },
     onStaleRestart: refetch,
   });

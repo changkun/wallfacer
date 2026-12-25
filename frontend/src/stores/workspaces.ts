@@ -102,14 +102,22 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     error.value = null;
     const config = await api<ServerConfig>('DELETE', `/api/workspaces/${id}`);
     workspaces.value = workspaces.value.filter(w => w.id !== id);
-    useConfigStore().server = config;
-    await useTaskStore().fetchTasks();
+    await show(config);
   }
 
-  // activate switches the board to a workspace. The endpoint returns the full
-  // config payload; we hand it to the tasks store (the config-bearing store) so
-  // the board reflects the switch without a second round-trip, then reload the
-  // task list for the new active workspace.
+  // Shows what the server has open now. The stream does the same for a switch
+  // made in another tab.
+  async function show(server: ServerConfig): Promise<void> {
+    const config = useConfigStore();
+    const before = config.workspaceId;
+    config.server = server;
+    if (config.workspaceId === before) return;
+    const tasks = useTaskStore();
+    tasks.clear();
+    if (config.folders.length) await tasks.refresh();
+    else tasks.replace([]);
+  }
+
   async function activate(id: string): Promise<void> {
     error.value = null;
     // Raise the blocking overlay for the whole switch so the UI never paints
@@ -119,8 +127,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     ui.switchingWorkspace = true;
     try {
       const config = await api<ServerConfig>('POST', `/api/workspaces/${id}/activate`);
-      useConfigStore().server = config;
-      await useTaskStore().fetchTasks();
+      await show(config);
     } finally {
       ui.switchingWorkspace = false;
     }

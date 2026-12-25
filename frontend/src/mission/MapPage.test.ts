@@ -16,6 +16,7 @@ vi.mock('../chat/SpecChatPopup.vue', () => ({
 
 import MapPage from './MapPage.vue';
 import type { Graph } from '../api/types';
+import { aTask } from '../../tests/task';
 
 const graphFixture: Graph = {
   nodes: [
@@ -90,6 +91,9 @@ beforeEach(() => {
     if (url.includes('/api/config')) {
       return new Response(JSON.stringify({ workspaces: ['/ws'] }), { status: 200 });
     }
+    if (url.endsWith('/api/tasks/b')) {
+      return new Response(JSON.stringify(aTask({ id: 'b', title: 'An archived task', status: 'done', archived: true })), { status: 200 });
+    }
     if (url.includes('/api/tasks')) return new Response('[]', { status: 200 });
     return new Response('{}', { status: 200 });
   }) as unknown as typeof globalThis.fetch;
@@ -109,12 +113,16 @@ describe('MapPage', () => {
     host.remove();
   });
 
-  it('fetches the task store on a cold mount so Board deep-jump works', async () => {
-    // Landing on /map first leaves store.tasks empty; openInBoard/selectedTask
-    // read it, so the page must populate it on mount (regression: a cold load
-    // previously offered no Board jump for task nodes).
+  it('opens a task that is not on the board', async () => {
     const { app, host } = await mountMapPage();
-    expect(calls.some((c) => c.url.includes('/api/tasks') && c.method === 'GET')).toBe(true);
+    const node = [...host.querySelectorAll('.gc-node')].find((n) => n.textContent!.includes('Task B'))!;
+    node.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+    const open = [...host.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Open in Board');
+    expect(open).toBeTruthy();
+    open!.click();
+    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+    expect(document.querySelector('.sheet')?.textContent).toContain('An archived task');
     app.unmount();
     host.remove();
   });
