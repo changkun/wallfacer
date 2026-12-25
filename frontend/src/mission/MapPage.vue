@@ -6,7 +6,7 @@ import { useTaskStore } from '../stores/tasks';
 import { reason } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
-import { useAgentStore } from '../chat/agentSession';
+import { useSpecStore } from '../stores/specs';
 import { api } from '../api/client';
 import GraphCanvas from './GraphCanvas.vue';
 import MapNodePopup from './MapNodePopup.vue';
@@ -26,7 +26,7 @@ const config = useConfigStore();
 const store = useTaskStore();
 const toast = useToastStore();
 const dialog = useDialogStore();
-const agentStore = useAgentStore();
+const specs = useSpecStore();
 const router = useRouter();
 const chatWindow = useChatWindowStore();
 
@@ -121,7 +121,7 @@ function openInPlan(path: string) {
 }
 // The chat talks about the spec that has the focus.
 function discussSpec(specPath: string) {
-  agentStore.focusSpec(specPath);
+  specs.focusSpec(specPath);
   chatWindow.show();
 }
 function openInBoard(taskId: string) {

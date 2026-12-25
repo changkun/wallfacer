@@ -12,7 +12,7 @@ import { createApp, nextTick, type App } from 'vue';
 import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 import { createPinia, setActivePinia, type Pinia } from 'pinia';
 import SpecFocusedView from './SpecFocusedView.vue';
-import { useAgentStore } from '../chat/agentSession';
+import { useSpecStore } from '../stores/specs';
 
 vi.mock('../lib/mermaidRender', () => ({
   enhanceMermaid: vi.fn(),
@@ -50,12 +50,12 @@ describe('SpecFocusedView spec-link interception', () => {
   });
 
   it('intercepts a relative .md link rendered into the body after mount', async () => {
-    const agentStore = useAgentStore();
-    agentStore.focusedTaskId = 't1';
-    agentStore.focusedTaskTitle = 'Task';
+    const specs = useSpecStore();
+    specs.focusedTaskId = 't1';
+    specs.focusedTaskTitle = 'Task';
     // Empty at mount: the body (with ref="bodyRef") is absent, exactly when the
     // old onMounted listener would have had a null bodyRef and never attached.
-    agentStore.focusedTaskPrompt = '';
+    specs.focusedTaskPrompt = '';
 
     router.push('/');
     await router.isReady();
@@ -68,7 +68,7 @@ describe('SpecFocusedView spec-link interception', () => {
     await nextTick();
 
     // Now the content arrives, after mount — the body element appears here.
-    agentStore.focusedTaskPrompt = 'See [other spec](other.md) for details.';
+    specs.focusedTaskPrompt = 'See [other spec](other.md) for details.';
 
     await flushUntil(() => !!el.querySelector('a[href="other.md"]'));
     const link = el.querySelector('a[href="other.md"]') as HTMLAnchorElement;

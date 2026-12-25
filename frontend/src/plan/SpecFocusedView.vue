@@ -7,7 +7,7 @@ import { renderDocument, renderMarkdown } from '../lib/markdown';
 import { enhanceMermaid } from '../lib/mermaidRender';
 import { parseSpecFrontmatter } from './specFrontmatter';
 import { useRouter } from 'vue-router';
-import { useAgentStore } from '../chat/agentSession';
+import { useSpecStore } from '../stores/specs';
 import { useConfigStore } from '../stores/config';
 import { useToastStore } from '../ui/toast';
 import { loadPull } from '../task/pull';
@@ -19,7 +19,7 @@ import { taskLink } from '../lib/links';
 
 const emit = defineEmits<{ focusSibling: [path: string]; sendChat: [text: string] }>();
 
-const agentStore = useAgentStore();
+const specs = useSpecStore();
 const config = useConfigStore();
 const toast = useToastStore();
 const dialog = useDialogStore();
@@ -27,7 +27,7 @@ const router = useRouter();
 const {
   focusedSpecPath, focusedIsIndex, focusedNode, tree, staleCandidates,
   focusedTaskId, focusedTaskTitle, focusedTaskPrompt,
-} = storeToRefs(agentStore);
+} = storeToRefs(specs);
 
 const staleCandidate = computed(() =>
   focusedSpecPath.value ? staleCandidates.value[focusedSpecPath.value] : undefined,
@@ -43,7 +43,7 @@ const affects = computed(() => focusedNode.value?.spec?.affects ?? []);
 const changedAffects = computed(() => new Set(staleCandidate.value?.files ?? []));
 
 function focusRelated(path: string) {
-  agentStore.focusSpec(path);
+  specs.focusSpec(path);
 }
 function shortSpecPath(p: string): string {
   return p.replace(/^specs\//, '').replace(/\.md$/, '');
@@ -340,7 +340,7 @@ async function onStaleCandidateAction(action: 'stale' | 'dismiss-stale') {
   actionBusy.value = true;
   try {
     await api('POST', '/api/specs/transition', { action, path: focusedSpecPath.value });
-    await agentStore.fetchStaleCandidates();
+    await specs.fetchStaleCandidates();
     await loadCurrent();
     toast.push(action === 'stale' ? 'Spec marked stale' : 'Stale candidate dismissed', { kind: 'success' });
   } catch (e) {

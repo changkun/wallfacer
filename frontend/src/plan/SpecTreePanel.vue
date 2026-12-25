@@ -4,7 +4,8 @@ import { specStatusTone } from './specStatus';
 import { storeToRefs } from 'pinia';
 import { api } from '../api/client';
 import { useAgentStore } from '../chat/agentSession';
-import type { SpecNode, SpecIndexMeta, SpecProgress } from '../chat/agentSession';
+import { useSpecStore } from '../stores/specs';
+import type { SpecNode, SpecIndexMeta, SpecProgress } from '../stores/specs';
 import { isNodeCheckable, nodeUnmetDeps, selectableRange } from './specTreeSelect';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
@@ -16,19 +17,20 @@ import AppSelect from '../ui/AppSelect.vue';
 const emit = defineEmits<{ collapse: [] }>();
 
 const agentStore = useAgentStore();
+const specs = useSpecStore();
 const taskStore = useTaskStore();
 const ui = useUiStore();
 const dialog = useDialogStore();
 const {
   tree, treeProgress, treeIndex, treeGroups, treeLoading,
   focusedSpecPath, focusedIsIndex, focusedTaskId, staleCandidates,
-} = storeToRefs(agentStore);
+} = storeToRefs(specs);
 
 const rescanning = ref(false);
 async function onRescanStaleness() {
   rescanning.value = true;
   try {
-    await agentStore.fetchStaleCandidates();
+    await specs.fetchStaleCandidates();
   } finally {
     rescanning.value = false;
   }
@@ -48,7 +50,7 @@ async function onDismissAllStaleness() {
   if (!ok) return;
   rescanning.value = true;
   try {
-    await agentStore.dismissAllStaleCandidates();
+    await specs.dismissAllStaleCandidates();
   } finally {
     rescanning.value = false;
   }
@@ -290,11 +292,11 @@ function toggleNode(path: string) {
 }
 
 function selectNode(node: SpecNode) {
-  agentStore.focusSpec(node.path);
+  specs.focusSpec(node.path);
 }
 
 function selectIndex() {
-  if (treeIndex.value) agentStore.focusIndex();
+  if (treeIndex.value) specs.focusIndex();
 }
 
 function setStatusFilter(v: string) {
@@ -438,7 +440,7 @@ async function adoptDocNodes() {
         errors.push(`${path}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-    await agentStore.fetchTree();
+    await specs.fetchTree();
     if (errors.length > 0) {
       await dialog.alert(`Adopted ${paths.length - errors.length}. ${errors.length} failed:\n${errors.join('\n')}`);
     }
@@ -455,7 +457,7 @@ async function adoptDocNodes() {
 
 onMounted(() => {
   void loadTaskPrompts();
-  void agentStore.fetchStaleCandidates();
+  void specs.fetchStaleCandidates();
 });
 
 // Keep the Task Prompts list fresh against the SSE-synced task store: reload

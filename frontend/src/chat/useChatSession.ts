@@ -19,6 +19,7 @@ import { createNdjsonStreamParser } from './ndjsonStream';
 import { parseTurnUsage } from './agentUsage';
 import { enhanceMermaid } from '../lib/mermaidRender';
 import { useAgentStore, isDefaultThreadName, truncateTitle } from './agentSession';
+import { useSpecStore } from '../stores/specs';
 import { useConfigStore } from '../stores/config';
 import { useDialogStore } from '../ui/dialog';
 import type { AgentMessage, AgentSession } from './agentSession';
@@ -81,11 +82,12 @@ export interface ChatSession {
 
 export function useChatSession(): ChatSession {
   const agentStore = useAgentStore();
+  const specs = useSpecStore();
   const config = useConfigStore();
   const dialog = useDialogStore();
   const {
     threads, threadOrder, activeThreadId,
-    streaming, streamingThreadId, busyThreadId, focusedSpecPath,
+    streaming, streamingThreadId, busyThreadId,
   } = storeToRefs(agentStore);
 
   const messagesEl = ref<HTMLElement | null>(null);
@@ -414,7 +416,7 @@ export function useChatSession(): ChatSession {
     if (thread?.mode === 'task') {
       if (thread.task_id) body.focused_task = thread.task_id;
     } else {
-      body.focused_spec = focusedSpecPath.value || '';
+      body.focused_spec = specs.focusedSpecPath || '';
     }
 
     try {
@@ -811,7 +813,7 @@ export function useChatSession(): ChatSession {
         `↺ Undid round ${body.round ?? '?'}${body.summary ? ' — ' + body.summary : ''}`,
       );
       // Best-effort tree refresh.
-      void agentStore.fetchTree();
+      void specs.fetchTree();
     } catch (e) {
       appendSystem('Undo failed: ' + (e instanceof Error ? e.message : 'network error'));
     }

@@ -10,7 +10,7 @@ import { hint, type ShortcutId } from '../ui/shortcuts';
 import { ago, instant } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
 import { BOARD, specLink, taskLink } from '../lib/links';
-import { useAgentStore } from '../chat/agentSession';
+import { useSpecStore } from '../stores/specs';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { specStatusPill } from '../plan/specStatus';
 import { docIndex } from '../site/docs';
@@ -46,7 +46,7 @@ const WAIT_MS = 200;
 export function usePaletteRows(query: Ref<string>, open: () => boolean) {
   const router = useRouter();
   const tasks = useTaskStore();
-  const plans = useAgentStore();
+  const specStore = useSpecStore();
   const workspaces = useWorkspacesStore();
   const ui = useUiStore();
   const chat = useChatWindowStore();
@@ -123,7 +123,7 @@ export function usePaletteRows(query: Ref<string>, open: () => boolean) {
     const typed = q.trim() !== '';
     const here = find(recent.value, q, typed ? 8 : 5, (t) => ({ name: taskName(t), text: [t.prompt ?? '', t.id.slice(0, 8)] }));
     const shown = new Set(here.map((t) => t.id));
-    const specs = typed ? find(plans.tree.filter((n) => n.spec), q, 6, (n) => ({ name: n.spec.title || n.path, text: [n.path] })) : [];
+    const specs = typed ? find(specStore.tree.filter((n) => n.spec), q, 6, (n) => ({ name: n.spec.title || n.path, text: [n.path] })) : [];
     const docs = foundDocs.value.length ? foundDocs.value.slice(0, 6) : typed ? find(docIndex, q, 6, (d) => ({ name: d.title })) : [];
     return [
       { title: 'Tasks', rows: here.map(taskRow) },
