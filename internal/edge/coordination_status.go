@@ -37,7 +37,7 @@ type coordinationStatus struct {
 	State        coordinationState `json:"state,omitzero"`
 	// Joined is set when this computer has joined a server of its own. Otherwise
 	// the comments go by the sign-in at latere.ai.
-	Joined *joinedAs `json:"joined,omitempty"`
+	Joined *joinedAs `json:"joined,omitzero"`
 }
 
 // joinedAs is a server that this computer has joined, and whom it acts for there.
