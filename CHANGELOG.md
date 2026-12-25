@@ -63,6 +63,19 @@ you update.
   have taken the place of most shadows. The dark theme is nearly black, and
   checkboxes are dark in it, too.
 
+- There are far fewer boxes. Small buttons are words that get a ground under the
+  pointer, and each screen has one dark button for what it is for. The navigation
+  begins with the workspace; the name and the mark of Wallfacer are under Settings ›
+  About.
+
+- A message to an agent is written in one larger box, in the chat, in a new task and
+  in a reply. Below the text are a **+** that names a file or a command, what the
+  message is about, the harness and Send. The key that sends is now chosen in
+  Settings › Appearance.
+
+- A page scrolls beneath the bar at its top, which lets it show through as frosted
+  glass. So do the columns of the board, the chat and the list of chats.
+
 - Buttons have the same corners as the fields beside them, and cards and menus have
   smaller ones. Headings, states, tags, paths and counts are set in the font of the
   rest of the console; the monospace font is left to code, commands and output.

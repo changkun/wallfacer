@@ -1,5 +1,6 @@
 /* --- Topbar ---
-   One 46px row at the top of the main card: crumb left, actions right. The
+   One 46px row at the top of the main card, over the page that scrolls beneath
+   it: crumb left, actions right. The
    trail yields to the controls: every crumb segment stays on one line and
    ellipsises, the actions never shrink. */
 .topbar {
@@ -9,8 +10,9 @@
   align-items: center;
   gap: 12px;
   padding: 0 12px 0 16px;
+  position: relative;
+  border-radius: calc(var(--r-xl) - 1px) calc(var(--r-xl) - 1px) 0 0;
   border-bottom: 1px solid var(--rule);
-  background: transparent;
 }
 .topbar .topbar-menu {
   display: none;
@@ -67,6 +69,7 @@
   .topbar {
     padding: 0 8px;
     gap: 4px;
+    border-radius: 0;
   }
   .topbar .topbar-menu {
     display: inline-flex;

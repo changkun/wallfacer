@@ -138,19 +138,19 @@ const send = (text: string) => comments.create(props.path!, text, writing.value!
 <template>
   <div ref="host" class="reading" :class="{ 'has-side': wide && side }">
     <div v-if="!(wide && side) && (hasContents || commentable)" class="reading__bar">
-      <button v-if="hasContents && wide" type="button" class="btn sm ghost" @click="beside('contents')">Contents</button>
+      <button v-if="hasContents && wide" type="button" class="btn quiet at-edge" @click="beside('contents')">Contents</button>
       <AppMenu
-        v-else-if="hasContents" label="Contents" align="start" button-class="btn sm ghost"
+        v-else-if="hasContents" label="Contents" align="start" button-class="btn quiet at-edge"
         :items="headings.map((h) => ({ id: h.id, label: h.text, checked: h.id === current }))" @select="go"
       >Contents</AppMenu>
-      <button v-if="commentable" type="button" class="btn sm ghost" @click="showComments">Comments{{ open ? ` ${open}` : '' }}</button>
+      <button v-if="commentable" type="button" class="btn quiet" @click="showComments">Comments{{ open ? ` ${open}` : '' }}</button>
     </div>
 
     <!-- eslint-disable-next-line vue/no-v-html -->
     <div ref="body" class="reading__text prose-content" :class="{ 'is-file': path }" v-html="html" @click="onClick" />
 
     <aside v-if="wide && side" class="reading__side">
-      <div class="reading__tabs">
+      <div class="reading__tabs frost">
         <button v-if="hasContents" type="button" :aria-pressed="side === 'contents'" @click="beside('contents')">Contents</button>
         <button v-if="commentable" type="button" :aria-pressed="side === 'comments'" @click="beside('comments')">Comments{{ open ? ` ${open}` : '' }}</button>
         <AppSwitch v-if="side === 'comments'" :on="resolvedToo" label="Resolved" title="Show resolved comments too" @change="resolvedToo = $event" />
@@ -244,14 +244,12 @@ const send = (text: string) => comments.create(props.path!, text, writing.value!
 }
 .reading__tabs {
   position: sticky;
-  z-index: 1;
   top: 0;
   display: flex;
   align-items: center;
   gap: 10px;
   height: 30px;
   white-space: nowrap;
-  background: var(--bg);
   font-size: var(--fs-sm);
 }
 .reading__tabs > button:not(.icon-btn, .app-switch) {

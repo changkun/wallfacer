@@ -10,11 +10,10 @@ import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import { isComposing } from '../ui/composing';
 import { usePlace } from '../ui/place';
-import { isMac } from '../ui/shortcuts';
 import AboutLine from './AboutLine.vue';
 import { useAbout } from './about';
 import { useChatStore } from './chats';
-import { useChatPrefs, type SendWith } from './prefs';
+import { ENTER, MOD_ENTER, useChatPrefs } from './prefs';
 import { fileSource } from './useMentions';
 import { useSuggestions, type Source } from './useSuggestions';
 
@@ -113,13 +112,12 @@ function onKeydown(e: KeyboardEvent) {
   send();
 }
 
-const mod = isMac() ? '⌘↩' : 'Ctrl+Enter';
-const enter = isMac() ? '↩' : 'Enter';
-const sendKeys = computed(() => (prefs.sendWith === 'enter' ? enter : mod));
-const ways = computed<MenuItem<SendWith>[]>(() => [
-  { id: 'enter', label: `Send with ${enter}`, hint: `Shift+${enter} begins a new line`, checked: prefs.sendWith === 'enter' },
-  { id: 'cmd-enter', label: `Send with ${mod}`, hint: `${enter} begins a new line`, checked: prefs.sendWith === 'cmd-enter' },
-]);
+const sendKeys = computed(() => (prefs.sendWith === 'enter' ? ENTER : MOD_ENTER));
+
+const ADD: MenuItem<'@' | '/'>[] = [
+  { id: '@', label: 'Name a file', icon: 'file', hint: 'Or type @' },
+  { id: '/', label: 'Use a command', icon: 'terminal', hint: 'Or begin with /' },
+];
 
 defineExpose({
   focus: () => field.value?.focus(),
@@ -133,25 +131,20 @@ defineExpose({
 
 <template>
   <div class="composer">
-    <AboutLine :chat="chat" />
     <p v-if="missing || sending.error.value" class="composer__error" role="alert"><AppIcon name="alert" :size="14" /> {{ missing || sending.error.value }}</p>
-    <div class="composer__box">
+    <div class="prompt-box">
       <textarea
         ref="field" v-model="text" class="composer__text" rows="1" aria-label="Message" placeholder="Message the agent…"
         :aria-controls="menu.open.value ? listId : undefined" @input="menu.onInput(field!)" @keydown="onKeydown" @blur="menu.close()"
       />
-      <div class="composer__bar">
-        <button type="button" class="icon-btn sm composer__sign" aria-label="Commands (/)" title="Commands (/)" @mousedown.prevent @click="type('/')">/</button>
-        <button type="button" class="icon-btn sm composer__sign" aria-label="Name a file (@)" title="Name a file (@)" @mousedown.prevent @click="type('@')">@</button>
-        <span class="composer__space" />
+      <div class="prompt-box__bar">
+        <AppMenu :items="ADD" label="Add to the message" icon="add" align="start" @select="type" />
+        <AboutLine :chat="chat" />
         <AppSelect v-model="prefs.harness" small class="composer__harness" :options="prefs.harnesses" aria-label="Harness for the next message" />
         <button
-          v-if="answering" type="button" class="btn sm ghost" :disabled="stopping.busy() || chats.talk(chat).stopping" @click="stopping.run(chat)"
-        ><AppIcon name="stop" :size="12" /> Stop</button>
-        <AppMenu :items="ways" label="How to send" icon="keyboard" button-class="icon-btn sm" @select="(way) => { prefs.sendWith = way; }" />
-        <button type="button" class="btn sm" :disabled="!text.trim() || sending.busy(chat)" :title="`Send (${sendKeys})`" @click="send">
-          <AppIcon name="send" :size="12" /> Send
-        </button>
+          v-if="answering" type="button" class="icon-btn" aria-label="Stop" title="Stop the answer" :disabled="stopping.busy() || chats.talk(chat).stopping" @click="stopping.run(chat)"
+        ><AppIcon name="stop" :size="14" /></button>
+        <button type="button" class="icon-btn solid" aria-label="Send" :disabled="!text.trim() || sending.busy(chat)" :title="`Send (${sendKeys})`" @click="send"><AppIcon name="send" :size="15" /></button>
       </div>
     </div>
     <Teleport to="body">
@@ -174,6 +167,7 @@ defineExpose({
   flex-direction: column;
   gap: 6px;
   min-width: 0;
+  container-type: inline-size;
 }
 .composer__error {
   display: flex;
@@ -183,48 +177,12 @@ defineExpose({
   font-size: var(--fs-base);
   color: var(--err-ink);
 }
-.composer__box {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px;
-  border: 1px solid var(--rule-2);
-  border-radius: var(--r-lg);
-  background: var(--bg-card);
-}
-.composer__box:focus-within {
-  border-color: var(--ink-4);
-}
 .composer__text {
-  overscroll-behavior-y: contain;
-  max-height: 200px;
-  padding: 4px 6px;
-  overflow-y: auto;
-  border: none;
-  outline: none;
-  resize: none;
-  background: none;
-  font: inherit;
-  font-size: var(--fs-md);
-  line-height: 1.5;
-  color: var(--ink);
-}
-.composer__text::placeholder {
-  color: var(--ink-4);
-}
-.composer__bar {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.composer__sign {
-  font-size: var(--fs-md);
-}
-.composer__space {
-  flex: 1;
+  max-height: 240px;
 }
 .composer__harness {
-  min-width: 0;
+  flex: none;
+  margin-left: auto;
 }
 .suggestions {
   z-index: var(--z-layer);

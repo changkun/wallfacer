@@ -10,6 +10,7 @@ import './styles/palettes.css';
 import './styles/base.css';
 import './styles/rail.css';
 import './styles/topbar.css';
+import './styles/frost.css';
 import './styles/dock.css';
 import './styles/primitives.css';
 import './styles/modal.css';

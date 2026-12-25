@@ -130,6 +130,9 @@
   --sh-pop: 0 0 1px rgba(24, 23, 21, 0.16), 0 8px 28px -4px rgba(24, 23, 21, 0.14);
   --sh-2: 0 1px 3px rgba(24, 23, 21, 0.07);
 
+  /* How much of its own ground a bar keeps over what scrolls beneath it. */
+  --frost: 72%;
+
   /* Overlay scrim behind dialogs and the command palette. Tint only, no blur. */
   --glass-dim: rgba(24, 23, 21, 0.2);
 

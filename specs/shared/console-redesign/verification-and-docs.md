@@ -39,7 +39,7 @@ flowchart LR
 ```
 
 - **Tests of the source** (`frontend/tests/`) refuse colors written by hand,
-  blur, a palette without enough contrast, and an import from a feature into a
+  blur on anything but a bar, a palette without enough contrast, and an import from a feature into a
   shared folder.
 - **Tests of components** stand beside what they test. They mount it, find a
   control by its name, press it, and read the screen and what the server was
@@ -47,7 +47,8 @@ flowchart LR
 - **Browser checks** (`make ui-test`) open every screen on demo data in four
   windows: desktop, desktop in dark, tablet and phone. The rules are the same for
   every screen, and `inspect.mjs` has them: nothing fails, nothing leaves the
-  window or is covered, every control has a name, every text can be read. A new
+  window or is covered for good, every control has a name and can be scrolled to,
+  every text can be read. A new
   screen is one line in `scenes.mjs`.
 
 All of them run in CI (`frontend.yml`). The browser job is part of this

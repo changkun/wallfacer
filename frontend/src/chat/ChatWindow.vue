@@ -9,7 +9,6 @@ import { reason } from '../ui/action';
 import { hint } from '../ui/shortcuts';
 import { useWindowChat } from './about';
 import { useChatStore } from './chats';
-import ChatStart from './ChatStart.vue';
 import ChatTitle from './ChatTitle.vue';
 import { useChatWindowStore } from './chatWindow';
 import ConversationView from './ConversationView.vue';
@@ -62,15 +61,13 @@ watch([() => chatWindow.outbox.length, () => !!chats.list.data.value || !!chats.
 
 <template>
   <section class="chat-window" :style="style" aria-label="Chat" @keydown.esc="onEscape">
-    <header class="chat-window-header" :class="{ movable }" @pointerdown.self="drag($event, '')">
+    <header class="chat-window-header frost" :class="{ movable }" @pointerdown.self="drag($event, '')">
       <ChatTitle :chat="key" switcher @choose="choose" @pointerdown.self="drag($event, '')" />
       <button type="button" class="icon-btn sm" aria-label="Close the chat" :title="`Close the chat (${hint('chat')})`" @click="chatWindow.show(false)">
         <AppIcon name="close" />
       </button>
     </header>
-    <ConversationView ref="talk" class="chat-window-talk" :chat="key" :visible="visible">
-      <template #start="{ begin }"><ChatStart title="What should we work on?" @begin="begin" /></template>
-    </ConversationView>
+    <ConversationView ref="talk" class="chat-window-talk" :chat="key" :visible="visible" start="What should we work on?" />
     <template v-if="movable">
       <span
         v-for="edges in HANDLES" :key="edges"
@@ -101,11 +98,13 @@ watch([() => chatWindow.outbox.length, () => !!chats.list.data.value || !!chats.
 }
 
 .chat-window-header {
+  position: absolute;
+  inset: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--rule);
+  height: 40px;
+  padding: 0 8px;
   user-select: none;
 }
 .movable { cursor: grab; touch-action: none; }
@@ -113,6 +112,7 @@ watch([() => chatWindow.outbox.length, () => !!chats.list.data.value || !!chats.
 
 .chat-window-talk {
   --talk-side: 12px;
+  --talk-top: 40px;
 }
 
 /* Resize handles line the edges and corners. Kept inside the frame so the

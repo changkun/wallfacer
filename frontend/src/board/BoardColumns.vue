@@ -90,7 +90,7 @@ function goTo(i: number) {
   <div class="board">
     <p v-if="nothingShown" class="board__none" role="status">
       No task on the board matches “{{ board.filter.trim() }}”.
-      <button type="button" class="btn sm ghost" @click="board.filter = ''">Clear the filter</button>
+      <button type="button" class="btn quiet" @click="board.filter = ''">Clear the filter</button>
     </p>
     <div ref="grid" class="board__columns" @scroll.passive="onScroll">
       <BoardColumn id="backlog" :name="names[0]" :column="columns.backlog" :filtered="board.filtered" empty="Nothing is planned.">
@@ -98,7 +98,7 @@ function goTo(i: number) {
           <AppSelect :model-value="board.sort" :options="SORTS" aria-label="Order of the backlog" small @update:model-value="board.setSort($event as BacklogSortMode)" />
         </template>
         <template #top>
-          <button type="button" class="btn ghost board__new" :title="`New task (${hint('newTask')})`" @click="ui.newTask = true"><AppIcon name="add" :size="13" /> New task</button>
+          <button type="button" class="btn quiet block" :title="`New task (${hint('newTask')})`" @click="ui.newTask = true"><AppIcon name="add" :size="14" /> New task</button>
         </template>
         <draggable
           :model-value="columns.backlog.shown" :group="{ name: 'board', put: false }" item-key="id" class="board__list" :animation="150"
@@ -132,7 +132,7 @@ function goTo(i: number) {
         <template #controls>
           <span v-if="spent" :title="spent.title">{{ spent.text }}</span>
           <button
-            v-if="done.length" type="button" class="btn sm ghost" :disabled="archiving.busy()"
+            v-if="done.length" type="button" class="btn quiet" :disabled="archiving.busy()"
             :title="board.filtered ? 'Take the tasks shown here off the board' : 'Take all finished tasks off the board'" @click="archiving.run()"
           >{{ board.filtered ? 'Archive these' : 'Archive all' }}</button>
         </template>
@@ -173,10 +173,6 @@ function goTo(i: number) {
   padding: var(--sp-4) var(--sp-5) var(--sp-5);
   overflow-x: auto;
 }
-.board__new {
-  flex: none;
-  justify-content: center;
-}
 .board__list {
   display: flex;
   flex-direction: column;
@@ -201,13 +197,13 @@ function goTo(i: number) {
     grid-template-columns: none;
     grid-auto-flow: column;
     grid-auto-columns: 100%;
-    gap: 0;
-    padding: var(--sp-3) 0;
+    gap: calc(2 * var(--sp-4));
+    padding: var(--sp-3) var(--sp-4);
+    scroll-padding-inline: var(--sp-4);
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
   }
   .board__columns > * {
-    padding: 0 var(--sp-4);
     scroll-snap-align: start;
   }
   .board__jump {

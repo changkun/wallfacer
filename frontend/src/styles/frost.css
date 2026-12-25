@@ -1,0 +1,46 @@
+/* --- Frost ---
+   A bar that content scrolls beneath. What lies under it shows through, blurred,
+   so a person sees that the page goes on. Its ground is dense enough that the
+   words on it can be read (the design-system test computes it). The bar itself is
+   positioned by whoever uses it, and what scrolls beneath it has a solid ground.
+
+   The ground is a layer of its own: a blur on the bar would make it the frame of
+   every fixed element inside. The layer is larger than the bar and cut back to it,
+   because a browser lets the blur run out towards the edge of its layer, and sharp
+   letters would show there. See
+   specs/shared/console-redesign/tokens-and-primitives.md. */
+.frost {
+  --reach: 40px;
+  z-index: 1;
+}
+.frost::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 calc(-1 * var(--reach));
+  z-index: -1;
+  background: var(--frost-on, var(--bg));
+  clip-path: inset(0 0 var(--reach));
+  border-radius: inherit;
+  pointer-events: none;
+}
+/* At the foot of a page, which fades into the bar and is not cut by it. */
+.frost--foot::before {
+  inset: calc(-1 * var(--reach)) 0 0;
+  clip-path: none;
+  -webkit-mask-image: linear-gradient(transparent 20px, black 52px);
+  mask-image: linear-gradient(transparent 20px, black 52px);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .frost::before {
+    background: color-mix(in srgb, var(--frost-on, var(--bg)) var(--frost), transparent);
+    -webkit-backdrop-filter: blur(12px) saturate(1.8);
+    backdrop-filter: blur(12px) saturate(1.8);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .frost::before {
+    background: var(--frost-on, var(--bg));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

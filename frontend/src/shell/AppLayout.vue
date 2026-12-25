@@ -80,7 +80,7 @@ useShortcuts({
     <div v-if="ui.railOpen" class="rail-scrim" aria-hidden="true" @click="ui.railOpen = false" />
     <div class="app-main">
       <Topbar />
-      <p v-if="connection.offline" class="app-offline" role="status">
+      <p v-if="connection.offline" class="app-offline frost" role="status">
         <AppIcon name="warning" /> No connection to Wallfacer. What you see may be out of date. Trying again…
       </p>
       <DockWorkspace><slot v-if="!opening" /></DockWorkspace>
@@ -133,8 +133,9 @@ useShortcuts({
   align-items: center;
   gap: 8px;
   margin: 0;
+  position: relative;
   padding: 6px 16px 6px 20px;
-  background: var(--tint-amber);
+  --frost-on: color-mix(in srgb, var(--warn) 16%, var(--bg));
   border-bottom: 1px solid var(--rule);
 }
 /* Over the page, which still shows the workspace that is being left. */

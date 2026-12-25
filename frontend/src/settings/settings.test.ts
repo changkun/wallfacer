@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import type { ServerConfig } from '../api/types';
+import { useChatPrefs } from '../chat/prefs';
 import { useConfigStore } from '../stores/config';
 import { usePrefsStore } from '../stores/prefs';
 import { useToastStore } from '../ui/toast';
@@ -144,6 +145,15 @@ it('changes the theme and the colors at once, in the one place that keeps them',
   paper.dispatchEvent(new Event('change'));
   expect(prefs.palette).toBe('paper');
   prefs.setPalette('clay');
+});
+
+it('sets the key that sends a chat message', async () => {
+  await open('/settings?tab=appearance');
+  expect(control('Enter').getAttribute('aria-pressed')).toBe('true');
+  await press('Ctrl+Enter');
+  expect(control('Ctrl+Enter').getAttribute('aria-pressed')).toBe('true');
+  expect(useChatPrefs().sendWith).toBe('cmd-enter');
+  expect(document.body.textContent).toContain('Enter begins a new line.');
 });
 
 it('says what runs and where, and that no agent is started while starting them fails', async () => {

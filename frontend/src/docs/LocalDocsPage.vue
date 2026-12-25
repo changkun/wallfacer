@@ -70,11 +70,13 @@ function keepPlace() {
 function mark() {
   const el = reader.value;
   if (!el || !contents.value.length) return;
-  const zero = el.getBoundingClientRect().top - el.scrollTop;
+  // The bar lies over the first lines of what the reader shows.
+  const bar = parseFloat(getComputedStyle(el).paddingTop) || 0;
+  const zero = el.getBoundingClientRect().top + bar - el.scrollTop;
   const tops = contents.value.map((h) => (place(h.id)?.getBoundingClientRect().top ?? 0) - zero);
   read.value = asked && contents.value.some((h) => h.id === asked)
     ? asked
-    : contents.value[headingRead(tops, el.scrollTop, el.clientHeight, el.scrollHeight)].id;
+    : contents.value[headingRead(tops, el.scrollTop, el.clientHeight - bar, el.scrollHeight - bar)].id;
 }
 function release() { asked = ''; }
 
@@ -116,7 +118,7 @@ onMounted(watchThemeReinit);
 </script>
 
 <template>
-  <div class="docs">
+  <div class="docs under-bar">
     <nav class="docs__list" aria-label="Docs">
       <LoadState :of="list" failed="The list of pages could not be loaded.">
         <section v-for="{ name, entries } in sections" :key="name" :aria-label="name">
@@ -134,7 +136,7 @@ onMounted(watchThemeReinit);
       <PageFrame :title="title">
         <template v-if="contents.length" #actions>
           <div class="docs__fold">
-            <AppMenu label="Contents" button-class="btn sm ghost" :items="contents.map((h) => ({ id: h.id, label: h.text }))" @select="goTo">
+            <AppMenu label="Contents" button-class="btn quiet" :items="contents.map((h) => ({ id: h.id, label: h.text }))" @select="goTo">
               Contents <AppIcon name="chevron-down" :size="12" />
             </AppMenu>
           </div>
@@ -181,7 +183,7 @@ onMounted(watchThemeReinit);
   width: 220px;
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  padding: 12px 8px 24px;
+  padding: calc(12px + var(--under-bar)) 8px 24px;
   background: var(--bg-sunk);
   border-right: 1px solid var(--rule);
 }
@@ -223,6 +225,8 @@ onMounted(watchThemeReinit);
   overscroll-behavior-y: contain;
   outline: none;
   container-type: inline-size;
+  padding-top: var(--under-bar);
+  scroll-padding-top: var(--under-bar);
 }
 .docs__choice {
   display: none;
@@ -273,7 +277,7 @@ onMounted(watchThemeReinit);
   position: sticky;
   top: 24px;
   align-self: start;
-  max-height: calc(100cqh - 48px);
+  max-height: calc(100dvh - 64px - var(--under-bar));
   overflow-y: auto;
 }
 .docs__contents > .eyebrow {

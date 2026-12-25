@@ -31,8 +31,11 @@ The look follows from the use. Many tasks in several states are on one screen,
 so color is kept for what has a meaning: one hue for what can be acted on, five
 for what the system reports. Everything else is ink on a neutral ground.
 Surfaces are matte. A hairline separates what lies side by side, a fill marks what
-is open, and only what floats over the page has a shadow. Rank is drawn with the
-grey of the text, so that a screen full of names stays calm.
+is open, and only what floats over the page has a shadow. The bars that a page
+scrolls beneath are frosted, which shows that it goes on. Rank is drawn with the
+grey of the text, so that a screen full of names stays calm. For the same reason
+a control inside the content is words and not a box: a screen has one ink button
+and few frames.
 
 ## Parts
 
@@ -112,8 +115,14 @@ size that a finger can hit.
 
 ## Decisions
 
-- **Matte, without blur.** Text over blurred content has no fixed contrast, and
-  blur costs the most on the screens that change all the time.
+- **Only bars are glass.** Text over blurred content has no fixed contrast, and
+  blur costs the most where it is large and what lies beneath it changes all the
+  time. A bar is small, and its ground is so dense that the contrast can be
+  computed for the worst that may lie beneath it. No dialog, menu or panel is
+  glass, and no bar lies over the terminal or a canvas.
+- **No logo on a working screen.** The person knows which program is open; the
+  first line of the navigation is for what changes, the workspace. The mark is in
+  the browser tab and under Settings › About.
 - **The accent is not the color of the main button.** The button that starts work
   is ink, the darkest thing on the bar. The accent marks links, switches and the
   focus. With five colors for states beside it, a

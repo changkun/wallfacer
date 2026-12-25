@@ -60,7 +60,7 @@ storage before it is sent, so that two tabs do not send it twice.
 
 ## What a message is about
 
-`AboutLine.vue` names it over the field. A chat about the prompt of a task is
+`AboutLine.vue` names it in the box of the field. A chat about the prompt of a task is
 about nothing else. Otherwise it is a spec or the whole workspace: the choice of
 the person, else the spec that Plan or Mission Control shows, else the one the
 chat was about last. A command that needs a spec is not sent without one. The
@@ -75,15 +75,20 @@ goes to the last chat about the spec that has the focus, or to a new one.
 ## Parts
 
 - `ConversationView.vue`: the messages, what waits, and the field. It opens at
-  the end and stays there until the person scrolls back. An empty chat has the
-  slot of its place (`ChatStart.vue`) above the field.
+  the end and stays there until the person scrolls back. They are one pane, and
+  the field stays at its foot while the messages scroll beneath it. An empty chat
+  asks a question over the field and has what chats are often used for below it
+  (`ChatStart.vue`), a little above the middle of the page.
 - `AnswerView.vue`: the steps, the text, the usage, and the failure with its way
   out. While the agent works, one line says what it does and for how long.
-- `ChatComposer.vue`: the field, the harness, how to send, Send and Stop. The
+- `ChatComposer.vue`: one box with the text and, below it, a menu that names a file
+  or a command, what the message is about, the harness, Stop and Send. The key that
+  sends is chosen in Settings › Appearance, since it is chosen once. The
   menus for `/` and `@` come from `useSuggestions.ts`, which `useMentions.ts`
   gives to other forms.
 - `WaitingList.vue`: the messages that wait.
-- `ChatTitle.vue`: the name, the usage and the actions. In the window and on Plan
+- `ChatTitle.vue`: the name, the usage and the actions. A new chat has none of
+  them, so it has no head. In the window and on Plan
   the name also opens the other chats.
 - `ChatList.vue`: the chats by age, and the archive.
 

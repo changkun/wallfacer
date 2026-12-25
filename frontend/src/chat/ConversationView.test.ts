@@ -9,6 +9,7 @@ import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
 import { useChatStore } from './chats';
 import ChatPage from './ChatPage.vue';
+import { useChatPrefs } from './prefs';
 
 const box = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
 const log = () => document.querySelector('[role="log"]')!.textContent!.replace(/\s+/g, ' ');
@@ -44,8 +45,7 @@ describe('writing a message', () => {
     const server = serveChats([aChat('a')]);
     await page();
     await write('Hello');
-    await press('How to send');
-    await press(/^Send with (⌘|Ctrl)/);
+    useChatPrefs().sendWith = 'cmd-enter';
     await key(box(), 'Enter');
     expect(server.posted()).toEqual([]);
     await key(box(), 'Enter', { metaKey: true });
@@ -95,6 +95,29 @@ describe('writing a message', () => {
     await write('see @tok');
     await key(box(), 'Tab');
     expect(box().value).toBe('see @app/token.go ');
+  });
+
+  it('offers the same from a menu, for who does not know the signs', async () => {
+    serveChats([aChat('a')]);
+    await page();
+    await write('look at');
+    await press('Add to the message');
+    await press(/^Name a file/);
+    await key(box(), 'Tab');
+    expect(box().value).toBe('look at @app/rail.go ');
+    await write('the rail');
+    await press('Add to the message');
+    await press(/^Use a command/);
+    await key(box(), 'Enter');
+    expect(box().value).toMatch(/^\/[\w-]+ the rail$/);
+  });
+
+  it('is begun by a suggestion in an empty chat', async () => {
+    serveChats([], { 'GET /api/specs/tree': specTree(aSpec('specs/x.md', 'X')) });
+    await page();
+    await press(/^Break a spec down/);
+    expect(box().value).toBe('/break-down ');
+    expect(document.activeElement).toBe(box());
   });
 
   it('sends a command that is written in full with one Enter', async () => {

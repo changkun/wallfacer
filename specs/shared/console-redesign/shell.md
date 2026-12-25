@@ -40,9 +40,8 @@ remembered. It lies on the ground of the window, and its rows have an icon, a na
 and no frame. The row of the open page has a fill, also when the rail is folded.
 From top to bottom:
 
-- The name of the product and the button that folds the rail.
-- **The workspace** (`WorkspaceMenu.vue`) with the state of the connection. The
-  menu (`WorkspaceList.vue`) shows the workspaces, the one opened last first, and
+- **The workspace** (`WorkspaceMenu.vue`) with the state of the connection, and
+  beside it the button that folds the rail. The menu (`WorkspaceList.vue`) shows the workspaces, the one opened last first, and
   what goes on in them, opens one, and leads to its settings. Its field finds one
   by name or path and takes the path of another folder; "Open a folder…" opens
   the folder window of the system. A folder that has no workspace gets one.
@@ -67,7 +66,8 @@ Below 860 px the rail is a drawer that the top bar opens.
 
 ## Top bar
 
-It is `--h-topbar` high. On the left stands the workspace and the page. In the
+It is `--h-topbar` high and frosted: the page begins at the upper edge of the card
+and scrolls beneath it. On the left stands the workspace and the page. In the
 middle a page may put its own controls: it registers a component with
 `ui.setTopbarActions`, which is taken away when the page is left. On the right
 are the chat window, the terminal and the list of shortcuts.

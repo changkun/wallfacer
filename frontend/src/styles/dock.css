@@ -6,13 +6,24 @@
    tab strip. See DockWorkspace.vue and
    specs/shared/console-redesign/panels-and-overlays.md. */
 
+/* It begins at the upper edge of the card, below the bar in depth and not in
+   place: --under-bar is the room that whatever stands at the top leaves for the
+   bar. A panel docked there takes none of it. */
 .dock-ws {
+  --under-bar: var(--h-topbar);
   flex: 1;
   min-height: 0;
   min-width: 0;
   display: flex;
   flex-direction: column;
   position: relative;
+  z-index: 0;
+  margin-top: calc(-1 * var(--h-topbar));
+  background: var(--bg);
+}
+.dock-ws:has(> .dock-region--top) {
+  --under-bar: 0px;
+  margin-top: 0;
 }
 
 /* The middle row: left region | editor | right region. */
@@ -34,6 +45,13 @@
   flex-direction: column;
   overflow: hidden auto;
   overscroll-behavior-y: contain;
+  padding-top: var(--under-bar);
+  scroll-padding-top: var(--under-bar);
+}
+/* A page of panes that scroll by themselves reaches up to the edge of the card,
+   and each pane leaves the room. */
+.under-bar {
+  margin-top: calc(-1 * var(--under-bar));
 }
 
 .dock-region {
@@ -47,6 +65,7 @@
 .dock-region--left,
 .dock-region--right {
   height: 100%;
+  padding-top: var(--under-bar);
 }
 .dock-region--top { border-bottom: 1px solid var(--rule); }
 .dock-region--bottom { border-top: 1px solid var(--rule); }
@@ -72,6 +91,7 @@
 }
 .dock-gutter--v {
   width: 4px;
+  margin-top: var(--under-bar);
   cursor: ew-resize;
 }
 .dock-gutter:hover {
@@ -115,7 +135,7 @@
 /* Maximized-panel overlay: fills the main card below the topbar. */
 .dock-max {
   position: absolute;
-  inset: 0;
+  inset: var(--under-bar) 0 0;
   z-index: 6;
   display: flex;
   background: var(--bg-sunk);

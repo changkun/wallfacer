@@ -21,7 +21,7 @@ const crumb = computed(() => [workspaces.activeName, pageOf(route.path)?.label].
 </script>
 
 <template>
-  <header class="topbar">
+  <header class="topbar frost">
     <button
       type="button" class="icon-btn topbar-menu" title="Open the navigation" aria-label="Open the navigation"
       :aria-expanded="ui.railOpen" @click="ui.railOpen = true"

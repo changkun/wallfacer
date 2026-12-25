@@ -113,14 +113,40 @@ What is open or chosen lies on a fill: the page in the rail, a tab, the entry of
 a list, a button whose panel is shown. The row under the pointer has the lighter
 fill. The accent is for links, switches, the focus and the marks on text.
 
+## Frost
+
+`styles/frost.css` has the one class that blurs. `.frost` is for a bar that a page
+scrolls beneath: the top bar, the head of a column of the board, the head of a
+chat, the tabs over a spec, and, as `.frost--foot`, the field at the foot of a
+chat. Its ground is that of the page at `--frost` (72 %), and what lies beneath is
+blurred by 12px.
+
+- The blur is a layer of its own (`::before`). On the bar itself it would make the
+  bar the frame of every fixed element inside.
+- The layer reaches 40px beyond the bar and is cut back to it. A browser takes the
+  blur back towards the edge of the layer, and sharp letters would show there.
+- What scrolls beneath a bar begins at the upper edge of the card and leaves room
+  for the bar. `--under-bar` (`dock.css`) is that room, and `.under-bar` is for a
+  page of several panes, each of which leaves it.
+- Where the system asks for less transparency, or the browser cannot blur, the
+  ground is solid.
+
+What may lie beneath is text, which a blur turns into a ground a quarter to a half
+as dark as its letters, or a picture, which stays as dark as it is. On a bar `--ink`
+can be read over anything, `--ink-2` over dense text and `--ink-3` over text.
+
 ## Classes
 
 `styles/primitives.css` has the shared classes.
 
 | Class | What it is |
 |---|---|
-| `.btn` with `.ghost`, `.danger`, `.dashed`, `.sm`, `.lg`, `.block`, `.pending` | a button |
-| `.icon-btn` | a button with an icon only, without a border |
+| `.btn` | the ink button, which starts the work of a screen: one for each screen or dialog |
+| `.btn.ghost` | with a hairline: the other ways to go on, at the foot of a dialog or the head of a page |
+| `.btn.quiet` | words without a frame, for every control inside the content; `.lead` lies on a fill and is the next step among several, `.block` is a line of a list that begins something new, `.at-edge` puts the words on the left edge of the text around them |
+| `.danger`, `.dashed`, `.sm`, `.lg`, `.block`, `.pending` | what a button destroys, its size, its state |
+| `.icon-btn` | a button with an icon only, without a border; `.solid` is the ink one |
+| `.prompt-box`, `.prompt-box__bar` | the box in which a person writes to an agent: the text, and below it in the same frame what concerns it |
 | `.pill` with `-neutral`, `-brand`, `-ok`, `-warn`, `-run`, `-err`, `-pub` | a state in a word or two, on a wash of its color |
 | `.card`, `.card-head`, `.card-pad`, `.card-foot` | a surface with a head and a foot |
 | `.rows`, `.row`, `.row-main`, `.row-title`, `.row-meta`, `.row-help`, `.row-end` | a list in a card |
@@ -135,8 +161,9 @@ lists to choose from, switches.
 ## Tests
 
 `tests/designSystem.test.ts` reads the files. It computes the contrasts of every
-palette, and refuses a color, a weight, a radius or a size of type that is
-written in a component and has a token, a state that changes the weight, a blur,
+palette, those on a frosted bar included, and refuses a color, a weight, a radius or a size of type that is
+written in a component and has a token, a state that changes the weight, a blur
+outside `.frost`, a small button with a frame,
 a palette that sets a derived value, and the monospace font, the strong weight or
 a round shape where this page does not name it. `stores/prefs.palette.test.ts` holds the list
 of palettes in step with the script in `index.html` that sets the palette before
@@ -146,6 +173,10 @@ the first paint.
 
 - Radii and shadows belong to the system and not to a palette. A palette is a
   matter of taste, and the shape of a button is not.
+- A small button has no frame. Twenty of them stood on a screen, on every card, in
+  every row and over every block, and a page of frames reads as a form to fill in.
+  Words with a fill under the pointer say as much, and the one ink button is found
+  at once.
 - Buttons are not capsules. Beside a field with small corners a capsule looks
   like a part of another product, and rows of them are restless.
 - Rank is a matter of grey and not of weight. A board shows some twenty names at

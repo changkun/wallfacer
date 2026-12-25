@@ -2,7 +2,6 @@
 // The chat on the start page of Plan, where there are no specs yet. It begins
 // with a new chat; the others are under its name.
 import { useChatStore } from './chats';
-import ChatStart from './ChatStart.vue';
 import ChatTitle from './ChatTitle.vue';
 import ConversationView from './ConversationView.vue';
 
@@ -12,11 +11,7 @@ const chats = useChatStore();
 <template>
   <section class="plan-chat" aria-label="Chat">
     <header class="plan-chat__head"><ChatTitle :chat="chats.planning" switcher @choose="(id) => { chats.planning = id; }" /></header>
-    <ConversationView :chat="chats.planning">
-      <template #start="{ begin }">
-        <ChatStart title="What should we plan?" @begin="begin" />
-      </template>
-    </ConversationView>
+    <ConversationView :chat="chats.planning" start="What should we plan?" />
   </section>
 </template>
 

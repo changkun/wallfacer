@@ -59,7 +59,7 @@ const folder = computed(() => specs.focusedSpecFolder || config.folders[0] || ''
 <template>
   <LiveComments />
   <PlanStart v-if="empty" />
-  <div v-else class="plan" :class="{ 'has-page': open }">
+  <div v-else class="plan under-bar" :class="{ 'has-page': open }">
     <SpecList v-show="!folded" class="plan__list" :style="{ '--list-width': `${width}px` }" @fold="fold(true)" />
     <div
       v-show="!folded" class="plan__edge" role="separator" aria-orientation="vertical" aria-label="Width of the list" tabindex="0"
@@ -114,7 +114,7 @@ const folder = computed(() => specs.focusedSpecFolder || config.folders[0] || ''
   align-items: flex-start;
   justify-content: center;
   width: 30px;
-  padding: 12px 0;
+  padding: calc(12px + var(--under-bar)) 0 12px;
   border: none;
   border-right: 1px solid var(--rule);
   background: var(--bg-sunk);
@@ -130,6 +130,8 @@ const folder = computed(() => specs.focusedSpecFolder || config.folders[0] || ''
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior-y: contain;
+  padding-top: var(--under-bar);
+  scroll-padding-top: var(--under-bar);
 }
 .plan__state {
   padding: 16px 28px 0;

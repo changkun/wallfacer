@@ -49,11 +49,11 @@ async function remove(chat: ChatSession) {
 
 <template>
   <nav class="chats" aria-label="Chats">
-    <header class="chats__head">
-      <button type="button" class="btn sm ghost chats__new" :aria-current="chats.open === NEW || undefined" @click="choose(NEW)"><AppIcon name="add" :size="14" /> New chat</button>
-      <button type="button" class="icon-btn sm" aria-label="Hide the chats" title="Hide the chats" @click="emit('close')"><AppIcon name="sidebar" /></button>
-    </header>
     <div v-scrollfade class="chats__scroll">
+      <header class="chats__head frost">
+        <button type="button" class="btn quiet block chats__new" :aria-current="chats.open === NEW || undefined" @click="choose(NEW)"><AppIcon name="add" :size="14" /> New chat</button>
+        <button type="button" class="icon-btn" aria-label="Hide the chats" title="Hide the chats" @click="emit('close')"><AppIcon name="sidebar" /></button>
+      </header>
       <LoadState :of="chats.list" failed="The chats could not be loaded." :is-empty="(l) => !l.chats.length">
         <section v-for="group in groups" :key="group.label" :aria-label="group.label">
           <h2 class="eyebrow chats__age">{{ group.label }}</h2>
@@ -81,7 +81,7 @@ async function remove(chat: ChatSession) {
       </LoadState>
     </div>
     <footer v-if="archived.length" class="chats__archive">
-      <button type="button" class="btn sm ghost" :aria-expanded="showArchive" @click="showArchive = !showArchive">
+      <button type="button" class="btn quiet" :aria-expanded="showArchive" @click="showArchive = !showArchive">
         <AppIcon name="archive" :size="13" /> Archived <span class="count">{{ archived.length }}</span>
       </button>
       <ul v-if="showArchive">
@@ -99,27 +99,39 @@ async function remove(chat: ChatSession) {
 .chats {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   min-height: 0;
   height: 100%;
   background: var(--bg-sunk);
 }
 .chats__head {
+  --frost-on: var(--bg-sunk);
+  position: sticky;
+  top: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 8px 0;
+  gap: 4px;
+  margin: 0 -8px;
+  padding: 8px;
+}
+.chats__new.chats__new {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  padding: 0 8px;
 }
 .chats__scroll {
   flex: 1;
   min-height: 0;
-  padding: 0 8px 8px;
+  padding: var(--under-bar) 8px 8px;
+  scroll-padding-top: calc(var(--under-bar) + 44px);
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
 .chats__age {
-  margin: 10px 8px 4px;
+  margin: 6px 8px 4px;
+}
+.chats section + section {
+  margin-top: 14px;
 }
 .chats ul {
   margin: 0;

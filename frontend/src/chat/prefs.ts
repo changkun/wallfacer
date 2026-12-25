@@ -4,9 +4,14 @@ import { computed, ref } from 'vue';
 import { harnessChoices } from '../harness/choices';
 import { getStored, setStored } from '../lib/storage';
 import { useConfigStore } from '../stores/config';
+import { isMac } from '../ui/shortcuts';
 
 const HARNESS = 'wallfacer-chat-harness';
 const SEND_WITH = 'wallfacer-chat-send-mode';
+
+/** The two keys as they are written on this computer. */
+export const ENTER = isMac() ? '↩' : 'Enter';
+export const MOD_ENTER = isMac() ? '⌘↩' : 'Ctrl+Enter';
 
 export type SendWith = 'enter' | 'cmd-enter';
 

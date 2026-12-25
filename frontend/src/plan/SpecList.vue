@@ -133,7 +133,7 @@ async function dispatchSelected() {
 
     <div v-if="selected.length" class="list__foot">
       <button type="button" class="btn sm" :disabled="busy()" @click="dispatchSelected">{{ busy() ? 'Dispatching…' : `Dispatch ${plural(selected.length, 'spec')}` }}</button>
-      <button type="button" class="btn sm ghost" @click="keys = new Set()">Clear</button>
+      <button type="button" class="btn quiet" @click="keys = new Set()">Clear</button>
     </div>
   </aside>
 </template>
@@ -143,6 +143,7 @@ async function dispatchSelected() {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  padding-top: var(--under-bar);
   background: var(--bg-sunk);
 }
 .list__head {
@@ -195,6 +196,7 @@ async function dispatchSelected() {
 .list__status {
   flex: 1;
   min-width: 0;
+  margin-left: -8px;
 }
 .list__archived {
   font-size: var(--fs-sm);

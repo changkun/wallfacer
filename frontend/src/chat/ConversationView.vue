@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // One chat: what was said in it, what waits, and the field for the next
-// message. The Chat page, the window and the start page of Plan show it. A chat
-// in which nothing was said begins with the slot "start" and the field below it.
+// message. The Chat page, the window and the start page of Plan show it. The
+// messages scroll beneath the field; a chat in which nothing was said begins with
+// a question and the field below it.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { dateTime } from '../lib/format';
@@ -14,6 +15,7 @@ import { useSpecNames } from './about';
 import AnswerView from './AnswerView.vue';
 import ChatComposer from './ChatComposer.vue';
 import { useChatStore } from './chats';
+import ChatStart from './ChatStart.vue';
 import { entriesOf, lastChange } from './entries';
 import { useChatPrefs } from './prefs';
 import WaitingList from './WaitingList.vue';
@@ -22,8 +24,9 @@ const props = withDefaults(defineProps<{
   chat: string;
   /** False while the part of the console that holds it is out of sight. */
   visible?: boolean;
+  /** What an empty chat asks. */
+  start?: string;
 }>(), { visible: true });
-defineSlots<{ start?: (props: { begin: (text: string) => void }) => unknown }>();
 
 const chats = useChatStore();
 const prefs = useChatPrefs();
@@ -46,6 +49,7 @@ const empty = computed(() => !entries.value.length && !talk.value.sent && !talk.
 // A chat opens at its end and stays there, until the person scrolls back.
 const scroller = ref<HTMLElement | null>(null);
 const content = ref<HTMLElement | null>(null);
+const foot = ref<HTMLElement | null>(null);
 let atEnd = true;
 function onScroll() {
   const el = scroller.value;
@@ -56,13 +60,13 @@ function toEnd() {
 }
 function follow() { atEnd = true; void nextTick(toEnd); }
 watch([() => props.chat, () => props.visible], follow);
-// Whatever makes the content or its frame larger: a step, a diagram that is drawn, the window.
+// Whatever makes the content or its frame larger: a step, a diagram that is drawn, the window, a long message in the field.
 let sizes: ResizeObserver | null = null;
-watch([scroller, content], () => {
+watch([scroller, content, foot], () => {
   sizes?.disconnect();
   if (typeof ResizeObserver === 'undefined') return;
   sizes = new ResizeObserver(toEnd);
-  for (const el of [scroller.value, content.value]) if (el) sizes.observe(el);
+  for (const el of [scroller.value, content.value, foot.value]) if (el) sizes.observe(el);
 }, { flush: 'post', immediate: true });
 onBeforeUnmount(() => sizes?.disconnect());
 
@@ -78,14 +82,14 @@ const retrying = useAction((id: string, text: string) => chats.send(id, { text, 
   { failed: 'The message was not sent.' });
 
 const composer = ref<InstanceType<typeof ChatComposer> | null>(null);
-const begin = (text: string) => composer.value?.start(text);
 defineExpose({ focus: () => composer.value?.focus() });
 </script>
 
 <template>
-  <div class="talk" :class="{ 'talk--empty': empty }">
-    <div v-show="!empty" ref="scroller" v-scrollfade class="talk__scroll" tabindex="0" role="log" aria-label="Messages" @scroll.passive="onScroll">
-      <div ref="content" class="talk__content">
+  <div ref="scroller" v-scrollfade class="talk" :class="{ 'talk--empty': empty }" @scroll.passive="onScroll">
+    <h2 v-if="empty && start" class="talk__line talk__title">{{ start }}</h2>
+    <div v-show="!empty" class="talk__log" tabindex="0" role="log" aria-label="Messages">
+      <div ref="content" class="talk__line talk__content">
         <LoadState :of="talk.history" failed="The messages could not be loaded.">
           <template v-for="(entry, i) in entries" :key="entry.key">
             <p v-if="entry.who === 'note'" class="talk__note">{{ entry.text }}</p>
@@ -106,67 +110,78 @@ defineExpose({ focus: () => composer.value?.focus() });
         <p v-else-if="talk.sent" class="talk__note"><AppIcon name="spinner" :size="13" /> Sending…</p>
       </div>
     </div>
-    <div v-if="empty" class="talk__start"><slot name="start" :begin="begin" /></div>
-    <div class="talk__foot">
-      <WaitingList :chat="chat" />
-      <ChatComposer ref="composer" :chat="chat" @sent="follow" />
+    <div ref="foot" class="talk__foot" :class="{ 'frost frost--foot': !empty }">
+      <div class="talk__line talk__write">
+        <WaitingList :chat="chat" />
+        <ChatComposer ref="composer" :chat="chat" @sent="follow" />
+      </div>
     </div>
-    <div v-if="empty" class="talk__rest" />
+    <ChatStart v-if="empty" class="talk__line talk__start" @begin="(text) => composer?.start(text)" />
   </div>
 </template>
 
 <style scoped>
+/* --talk-top is the room for what lies over the upper edge. */
 .talk {
+  --side: var(--talk-side, 16px);
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-}
-.talk__scroll {
-  flex: 1;
-  min-height: 0;
+  padding-top: var(--talk-top, 0px);
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scrollbar-gutter: stable both-edges;
+  background: var(--bg);
 }
-.talk__scroll:focus-visible {
-  outline: 2px solid var(--accent-line);
-  outline-offset: -2px;
-}
-.talk__content,
-.talk__start,
-.talk__foot {
+/* One width for the messages, the field and what stands around it. */
+.talk__line {
   box-sizing: border-box;
+  flex: none;
   width: 100%;
   max-width: 760px;
   margin: 0 auto;
-  padding: 0 var(--talk-side, 16px);
+  padding: 0 var(--side);
+}
+.talk__log {
+  flex: 1 0 auto;
+}
+.talk__log:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: -2px;
 }
 .talk__content {
   display: flex;
   flex-direction: column;
   gap: 18px;
-  padding-block: 16px;
+  padding-block: 16px 24px;
 }
 .talk__foot {
+  position: sticky;
+  bottom: 0;
+  flex: none;
+}
+.talk__write {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-bottom: var(--talk-side, 16px);
-}
-.talk__start {
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow-y: auto;
+  padding-bottom: var(--side);
 }
 /* In an empty chat the field stands a little above the middle. */
 .talk--empty::before {
   content: "";
   flex: 1 1 0;
 }
-.talk__rest {
-  flex: 1.2 1 0;
+.talk--empty::after {
+  content: "";
+  flex: 1.4 1 0;
+}
+.talk__title {
+  padding: 24px calc(var(--side) + 2px) 18px;
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-strong);
+  letter-spacing: var(--ls-title);
 }
 .talk__said {
   display: flex;

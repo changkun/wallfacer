@@ -4,12 +4,13 @@ import { join, resolve } from 'node:path';
 
 // Regression guard for the console design system
 // (specs/shared/console-redesign.md). Five contracts:
-//   1. The material is matte: no backdrop-filter anywhere in src/styles, and
-//      (as surface specs land) in any component style block.
+//   1. The material is matte but for the bars that a page scrolls beneath: one
+//      class blurs, and only they have it.
 //   2. Palettes set surfaces, ink, rules, accent and the semantic ramp only.
 //      Tint pairs, shadows, terminal and glass tokens derive in tokens.css.
 //   3. Every palette keeps meta text readable (ink-3 on bg >= 4.5:1) and body
-//      text off glare (bg vs ink >= 12:1) in both themes.
+//      text off glare (bg vs ink >= 12:1) in both themes, and the words on a
+//      frosted bar readable over what may lie beneath it.
 //   4. The primitive classes every surface composes from exist.
 //   5. No token and no class is left that nothing uses.
 //
@@ -85,20 +86,21 @@ function resolved(b: Block): Record<string, string> {
   return { ...defaultLight.tokens, ...(dark ? defaultDark.tokens : {}), ...b.tokens };
 }
 
-// ---- 1. matte ---------------------------------------------------------------
-describe('material is matte', () => {
-  it.each(walk(resolve(root, 'src/styles'), '.css').map(rel))('%s carries no backdrop-filter', (file) => {
-    expect(read(file)).not.toContain('backdrop-filter');
+// ---- 1. material ------------------------------------------------------------
+describe('only bars are glass', () => {
+  const stylesOf = (file: string) => (file.endsWith('.vue') ? read(file).split(/<style[^>]*>/).slice(1).join('\n') : read(file));
+
+  it('one class blurs what lies beneath it', () => {
+    const blurring = [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.css')].map(rel).filter((f) => stylesOf(f).includes('backdrop-filter'));
+    expect(blurring).toEqual(['src/styles/frost.css']);
   });
 
-  // Component style blocks: surface specs turn their files on as they land.
-  // Files not yet rebuilt are listed under `pending` so the guard documents
-  // what is left rather than passing vacuously.
-  const pending: string[] = [];
-  const vueFiles = walk(resolve(root, 'src'), '.vue').map(rel);
-  it.each(vueFiles.filter((f) => !pending.includes(f)))('%s style block carries no backdrop-filter', (file) => {
-    const style = read(file).split(/<style[^>]*>/).slice(1).join('\n');
-    expect(style).not.toContain('backdrop-filter');
+  it('and is on the bars that a page scrolls beneath, nowhere else', () => {
+    const users = walk(resolve(root, 'src'), '.vue').filter((f) => /\bfrost\b/.test(read(rel(f)).split(/<style[^>]*>/)[0])).map((f) => f.split('/').at(-1)).sort();
+    expect(users).toEqual([
+      'AppLayout.vue', // the line that says the server cannot be reached
+      'BoardColumn.vue', 'ChatList.vue', 'ChatPage.vue', 'ChatWindow.vue', 'ConversationView.vue', 'ReadingView.vue', 'Topbar.vue',
+    ]);
   });
 
   // A control that is reached with the keyboard has the ring of base.css, and a
@@ -175,14 +177,31 @@ describe('text can be read on every surface of every palette', () => {
     expect(poor).toEqual([]);
     expect(contrast(t['--ink'], t['--bg'])).toBeGreaterThanOrEqual(12);
   });
+
+  // What lies beneath a frosted bar is blurred: lines of text become a ground
+  // that is a quarter to a half as dark as their letters. Only something solid,
+  // such as a picture, is as dark as it is, and the names on a bar are read there
+  // as well.
+  it.each(palettes)('%s, on a frosted bar', (name, t) => {
+    const content = name.includes('dark') ? '#ffffff' : t['--ink'];
+    const ground = Number(/^(\d+)%$/.exec(defaultLight.tokens['--frost'])![1]) / 100;
+    const poor: string[] = [];
+    for (const s of ['--bg', '--bg-sunk']) {
+      for (const [ink, dense] of [['--ink', 1], ['--ink-2', 0.5], ['--ink-3', 0.25]] as const) {
+        const ratio = contrast(t[ink], mix(content, t[s], (1 - ground) * dense));
+        if (ratio < 4.5) poor.push(`${ink} on ${s} over ${dense}: ${ratio.toFixed(2)}`);
+      }
+    }
+    expect(poor).toEqual([]);
+  });
 });
 
 // ---- 4. primitives ----------------------------------------------------------
 describe('primitives.css defines the shared classes', () => {
   const css = read('src/styles/primitives.css');
   it.each([
-    '.btn', '.btn.ghost', '.btn.danger:hover', '.btn.sm', '.btn.pending',
-    '.icon-btn', '.icon-btn.danger:hover',
+    '.btn', '.btn.ghost', '.btn.quiet', '.btn.quiet.lead', '.btn.quiet.block', '.btn.danger:hover', '.btn.sm', '.btn.pending',
+    '.icon-btn', '.icon-btn.solid', '.icon-btn.danger:hover', '.prompt-box',
     '.pill', '.pill-neutral', '.pill-ok', '.pill-warn', '.pill-run', '.pill-err', '.pill-pub', '.pill-dot',
     '.card', '.card-pad', '.card-head', '.rows', '.row',
     '.seg', '.seg-btn', '.seg-btn.on',
@@ -190,6 +209,12 @@ describe('primitives.css defines the shared classes', () => {
   ])('defines %s', (sel) => {
     const esc = sel.replace(/[.:]/g, (c) => '\\' + c);
     expect(css).toMatch(new RegExp(`(^|[,\\s])${esc}(\\s|,|\\{)`, 'm'));
+  });
+
+  // A frame around every small control makes a form of each page.
+  it('a small button is words or ink, never a frame', () => {
+    const framed = walk(resolve(root, 'src'), '.vue').map(rel).filter((f) => /\bbtn (sm ghost|ghost sm)\b/.test(read(f)));
+    expect(framed).toEqual([]);
   });
 
   // The rules that name a token, as "file selector".
@@ -231,7 +256,7 @@ describe('primitives.css defines the shared classes', () => {
   it('only the title of a page or a dialog is strong, and what is set as prose', () => {
     const strong = where('--fw-strong').filter((at) => !at.startsWith('prose.css'));
     expect(strong).toEqual([
-      'ChatStart.vue .start__title',
+      'ConversationView.vue .talk__title',
       'DeviceSignInModal.vue .device-code',
       'EmptyBoard.vue .empty-board__title',
       'FirstRunPage.vue .first-run h1, .first-run h2',

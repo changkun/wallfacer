@@ -18,16 +18,17 @@ Chats belong to their workspace. They are stored under `~/.wallfacer/agent-sessi
 
 ## Writing a message
 
-**Enter** sends the message, **Shift+Enter** begins a new line. The keyboard button beside **Send** changes this to **Cmd+Enter** (**Ctrl+Enter** outside macOS). An Enter that belongs to an input method, such as one for Chinese or Japanese, does not send.
+**Enter** sends the message, **Shift+Enter** begins a new line. **Settings › Appearance** changes this to **Cmd+Enter** (**Ctrl+Enter** outside macOS). An Enter that belongs to an input method, such as one for Chinese or Japanese, does not send.
 
-Beside it you choose the harness for the next message. One that cannot be used on this computer is marked. Text that you have not sent is kept for each chat, also when you leave the page or reload it.
+In the line below the text you choose the harness for the next message. One that cannot be used on this computer is marked. Text that you have not sent is kept for each chat, also when you leave the page or reload it.
 
 - `@` offers the files of the workspace and puts the path of the one you choose into the message.
 - `/` at the beginning of a message offers the commands below.
+- The **+** below the text does both.
 
 ## What a message is about
 
-The line **About** over the field says what goes with the message. It is there as soon as the workspace has a spec.
+**About**, in the line below the text, says what goes with the message. It is there as soon as the workspace has a spec.
 
 - **The whole workspace**: nothing in particular.
 - **A spec**: the commands work on it. On Plan and in Mission Control it is the spec that is open there; elsewhere it is the one the chat was about last. Choose another one from the list at any time.
@@ -52,7 +53,7 @@ A chat about the prompt of a task cannot be about a spec as well.
 | `/diff [commits]` | compares what was built with the spec |
 | `/wrapup` | completes the spec with its outcome |
 
-Every command except `/create` works on a spec. Without one the message is not sent, and you are asked to choose it. The buttons in an empty chat begin a message with `/create`, `/break-down` or `/dispatch`.
+Every command except `/create` works on a spec. Without one the message is not sent, and you are asked to choose it. The suggestions in an empty chat begin a message with `/create`, `/break-down` or `/dispatch`.
 
 ## While the agent answers
 

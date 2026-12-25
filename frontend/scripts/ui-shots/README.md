@@ -30,12 +30,12 @@ On each screen and in each window:
 
 - Nothing throws, no request fails, and the browser refuses nothing because of the policy of the page (`internal/webserver/policy.go`).
 - The page does not scroll sideways.
-- Every control has a name, lies inside the window, and is not covered by something else.
+- Every control has a name, lies inside the window, can be scrolled to, and is not covered by something else. A bar that a pane scrolls beneath may cover it as long as the pane can be scrolled further.
 - The window does not scroll, and a pane that is pulled beyond its end moves alone.
 - Text has enough contrast with what is behind it.
 - Text is set in one of the three weights of the design.
 - Text that is cut off can be read in full somewhere, for example in a tooltip.
-- No id is used twice, and nothing is blurred.
+- No id is used twice, and only the bars that a page scrolls beneath blur what lies under them.
 
 A finding names the scene, the window and the element. To work on one screen:
 

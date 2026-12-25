@@ -1,16 +1,22 @@
 <script setup lang="ts">
-// How the console looks in this browser. A choice shows at once.
+// How the console looks and works in this browser. A choice counts at once.
 import { storeToRefs } from 'pinia';
+import { ENTER, MOD_ENTER, useChatPrefs } from '../chat/prefs';
 import { usePrefsStore, PALETTES } from '../stores/prefs';
 import SettingsCard from './SettingsCard.vue';
 
 const prefs = usePrefsStore();
 const { theme, palette } = storeToRefs(prefs);
+const chat = useChatPrefs();
 
 const THEMES = [
   { id: 'light', label: 'Light' },
   { id: 'dark', label: 'Dark' },
   { id: 'auto', label: 'System' },
+] as const;
+const SEND_WITH = [
+  { id: 'enter', label: ENTER },
+  { id: 'cmd-enter', label: MOD_ENTER },
 ] as const;
 </script>
 
@@ -42,6 +48,20 @@ const THEMES = [
         </label>
       </div>
     </fieldset>
+  </SettingsCard>
+  <SettingsCard title="Chat">
+    <div class="row">
+      <span class="row-main">
+        <span class="row-title">Send a message with</span>
+        <span class="row-help">{{ chat.sendWith === 'enter' ? `Shift+${ENTER}` : ENTER }} begins a new line.</span>
+      </span>
+      <div class="row-end seg" role="group" aria-label="Send a message with">
+        <button
+          v-for="way in SEND_WITH" :key="way.id" type="button" class="seg-btn" :class="{ on: chat.sendWith === way.id }"
+          :aria-pressed="chat.sendWith === way.id" @click="chat.sendWith = way.id"
+        >{{ way.label }}</button>
+      </div>
+    </div>
   </SettingsCard>
 </template>
 

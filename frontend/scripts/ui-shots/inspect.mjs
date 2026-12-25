@@ -27,6 +27,12 @@ export function inspect({ foreign }) {
     }
     return false;
   }
+  /** Whether a pane around an element can be scrolled so far that the bar over it no longer covers it. */
+  function comesOut(el, bar) {
+    const it = el.getBoundingClientRect(), over = bar.getBoundingClientRect();
+    return [...parents(el)].some((p) => /auto|scroll/.test(style(p).overflowY)
+      && (p.scrollTop + 1 >= over.bottom - it.top || p.scrollHeight - p.clientHeight - p.scrollTop + 1 >= it.bottom - over.top));
+  }
   const visible = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0;
   const outside = (el) => !foreign || !el.closest(foreign);
 
@@ -47,9 +53,9 @@ export function inspect({ foreign }) {
   }
 
   // 2. A control has a name, can be reached, lies inside the window, and nothing covers it but
-  //    what floats over the page: a menu, a window, the open navigation. The
-  //    head of a list that stays in view lies over the lines that were scrolled
-  //    below it, until they are scrolled back.
+  //    what floats over the page: a menu, a window, the open navigation. A bar
+  //    that stays in view lies over the lines that were scrolled beneath it,
+  //    until they are scrolled back.
   const CONTROL = 'a[href], button, input:not([type=hidden]), select, textarea, [role=button], [role=tab], [role=option], [role=menuitem], [role=switch], [role=combobox]';
   for (const el of all.filter((e) => e.matches(CONTROL))) {
     const label = el.labels?.[0]?.textContent ?? '';
@@ -65,9 +71,8 @@ export function inspect({ foreign }) {
     const x = (box.left + box.right) / 2, y = (box.top + box.bottom) / 2;
     const hit = document.elementFromPoint(x, y);
     const floats = hit && [hit, ...parents(hit)].some((p) => (style(p).position === 'fixed' || (style(p).position === 'absolute' && style(p).zIndex >= 50)) && !p.contains(el));
-    const head = hit && [hit, ...parents(hit)].find((p) => style(p).position === 'sticky' && !p.contains(el));
-    const below = head && [...parents(head)].some((p) => p.contains(el) && /auto|scroll/.test(style(p).overflowY) && p.scrollTop > 0);
-    if (hit && !floats && !below && !el.contains(hit) && !hit.contains(el) && !el.labels?.[0]?.contains(hit) && !hit.closest('label')?.contains(el)) {
+    const bar = hit && [hit, ...parents(hit)].find((p) => (p.matches('.frost') || style(p).position === 'sticky') && !p.contains(el));
+    if (hit && !floats && !(bar && comesOut(el, bar)) && !el.contains(hit) && !hit.contains(el) && !el.labels?.[0]?.contains(hit) && !hit.closest('label')?.contains(el)) {
       say('a control is covered', el, `by ${describe(hit)}`);
     }
   }
@@ -125,10 +130,9 @@ export function inspect({ foreign }) {
     if (![...parents(el)].some(scrolls) && style(el).overscrollBehaviorY !== 'contain') say('a pane passes its elastic scrolling on', el);
   }
 
-  // 5. The material is matte, and an id stands for one element.
-  for (const el of all) {
-    const glass = style(el).backdropFilter;
-    if (glass && glass !== 'none') say('an element blurs what is behind it', el);
+  // 5. Only the bars that a page scrolls beneath are glass, and an id stands for one element.
+  for (const el of all.filter((e) => !e.matches('.frost'))) {
+    if ([null, '::before', '::after'].some((part) => !['none', '', undefined].includes(getComputedStyle(el, part).backdropFilter))) say('an element blurs what is behind it', el);
   }
   const ids = new Map();
   for (const el of document.querySelectorAll('[id]')) if (outside(el)) ids.set(el.id, (ids.get(el.id) ?? 0) + 1);

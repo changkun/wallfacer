@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// What the next message is about, over the field in which it is written.
+// What the next message is about, in the box in which it is written.
 import { onMounted } from 'vue';
 import { useSpecStore } from '../stores/specs';
 import AppSelect from '../ui/AppSelect.vue';
@@ -13,9 +13,9 @@ onMounted(() => { if (!specs.tree.length) void specs.fetchTree(); });
 </script>
 
 <template>
-  <div v-if="task" class="about">About <span class="about__name" :title="task">the prompt of “{{ task }}”</span></div>
+  <div v-if="task" class="about"><span class="about__word">About</span> <span class="about__name" :title="task">the prompt of “{{ task }}”</span></div>
   <div v-else-if="choices.length > 1" class="about">
-    About <AppSelect small class="about__spec" :model-value="spec" :options="choices" aria-label="What the message is about" @update:model-value="choose" />
+    <span class="about__word">About</span> <AppSelect small class="about__spec" :model-value="spec" :options="choices" aria-label="What the message is about" @update:model-value="choose" />
   </div>
 </template>
 
@@ -23,12 +23,16 @@ onMounted(() => { if (!specs.tree.length) void specs.fetchTree(); });
 .about {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 2px;
   min-width: 0;
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
+.about__word {
+  margin-left: 4px;
+}
 .about__name {
+  margin-left: 2px;
   overflow: hidden;
   color: var(--ink-2);
   text-overflow: ellipsis;
@@ -36,6 +40,12 @@ onMounted(() => { if (!specs.tree.length) void specs.fetchTree(); });
 }
 .about__spec {
   min-width: 0;
-  max-width: 320px;
+  max-width: 260px;
+}
+/* In the window the room is for the name. */
+@container (max-width: 480px) {
+  .about__word {
+    display: none;
+  }
 }
 </style>
