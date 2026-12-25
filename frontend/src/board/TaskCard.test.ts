@@ -52,6 +52,14 @@ describe('a card', () => {
     expect(server.calls.map((c) => c.call)).toContain('POST /api/tasks/t1/sync');
   });
 
+  it('lets a task that ran out of time go on by R, and does not begin it again', async () => {
+    const server = serve({});
+    await card({ status: 'failed', failure_category: 'timeout', session_id: 's' });
+    await key(document.querySelector('[data-card-link]')!, 'r');
+    expect(useUiStore().limitsTaskId).toBe('t1');
+    expect(server.calls.filter((c) => c.call.startsWith('PATCH'))).toEqual([]);
+  });
+
   it('filters the board by a tag that is pressed', async () => {
     await card({ tags: ['ui', 'priority:high'] });
     expect(text(document, '.task-card__tag')).toEqual(['high', 'ui']);

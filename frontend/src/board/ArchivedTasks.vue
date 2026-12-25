@@ -50,7 +50,11 @@ async function load(more = false) {
   }
 }
 
-watch(() => config.workspaceId, () => { page.value = null; });
+watch(() => config.workspaceId, () => {
+  asked++; // what is on its way belongs to the other workspace
+  page.value = null;
+  loading.value = false;
+});
 watch([open, () => config.workspaceId, () => board.filter.trim(), () => tasks.archiveChanges], ([on], before, onCleanup) => {
   if (!on) return;
   // Several tasks may be archived at once, and the filter follows every key.
