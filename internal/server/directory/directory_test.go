@@ -275,6 +275,49 @@ func TestOrganizations_ARemovedMemberIsOutAtOnce(t *testing.T) {
 	})
 }
 
+func TestOrganizations_ARemovedMemberKeepsTheirOwnComputers(t *testing.T) {
+	each(t, func(t *testing.T, d *directory.Directory) {
+		ada, bob, slug := team(t, d)
+		ctx := t.Context()
+		own := join(t, d, bob.ID, "bob")
+		code, waiting, err := d.AskToJoin(ctx, "desktop")
+		ok(t, err)
+		ok(t, d.Confirm(ctx, bob.ID, "bob", code))
+		ok(t, d.RemoveMember(ctx, ada.ID, slug, bob.ID))
+		must[directory.Edge](t)(d.Edge(ctx, own))
+		must[string](t)(d.FetchToken(ctx, waiting))
+	})
+}
+
+func TestOrganizations_Members(t *testing.T) {
+	each(t, func(t *testing.T, d *directory.Directory) {
+		ada, bob, slug := team(t, d)
+		for _, asks := range []string{ada.ID, bob.ID} {
+			got := must[[]directory.Member](t)(d.Members(t.Context(), asks, slug))
+			if len(got) != 2 || got[0].ID != ada.ID || got[0].Role != directory.Owner || got[1].ID != bob.ID || got[1].Role != directory.Plain {
+				t.Errorf("got %+v, want ada, who owns it, and bob", got)
+			}
+			if got[0].Since.IsZero() || got[1].Since.Before(got[0].Since) {
+				t.Errorf("ada came %v and bob %v", got[0].Since, got[1].Since)
+			}
+		}
+	})
+}
+
+func TestNames_AreTidyOrRefused(t *testing.T) {
+	d := directory.NewMemory()
+	ada, _, slug := team(t, d)
+	ctx := t.Context()
+	for _, name := range []string{"", "  ", strings.Repeat("a", 101)} {
+		is(t, d.Rename(ctx, ada.ID, name), directory.ErrName)
+		is(t, d.RenameOrganization(ctx, ada.ID, slug, name), directory.ErrName)
+		is(t, second(d.CreateOrganization(ctx, ada.ID, name)), directory.ErrName)
+		_, _, err := d.AskToJoin(ctx, name)
+		is(t, err, directory.ErrName)
+	}
+	is(t, second(d.Waiting(ctx, "no code")), directory.ErrNotFound)
+}
+
 // A removed owner could come back by a link that they made before.
 func TestOrganizations_TheLinksOfARemovedOwnerEnd(t *testing.T) {
 	each(t, func(t *testing.T, d *directory.Directory) {
