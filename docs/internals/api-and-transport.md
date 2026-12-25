@@ -116,8 +116,8 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | **File Explorer** | |
 | `GET /api/explorer/tree` | List one level of a workspace directory |
 | `GET /api/explorer/stream` | SSE stream of file tree change notifications |
-| `GET /api/explorer/file` | Read file contents from a workspace |
-| `PUT /api/explorer/file` | Write file contents to a workspace |
+| `GET /api/explorer/file` | Text of a file of the workspace as it is, with its version in `ETag`; for a file that is no text the header `X-File-Binary` and `{binary, size}` |
+| `PUT /api/explorer/file` | Save the text of a file. `If-Match` names the version the text started from; 409 `file_changed` when the file has changed since. Without the header the file is replaced |
 | `GET /api/explorer/file/stream` | SSE stream of change notifications for a single file |
 | `GET /api/explorer/task-prompts` | List backlog (and optionally waiting) tasks as virtual entries for the explorer Task Prompts section |
 | **OAuth authentication** (agent CLI sign-in) | |
@@ -148,8 +148,8 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `GET /api/docs-search` | Search titles and text for `?q=`, at most 20 hits; backs the command palette |
 | `GET /api/docs-asset/{path...}` | Serve a picture that a page refers to; other files are 404 |
 | **Whiteboard** | |
-| `GET /api/whiteboard` | Read the per-workspace whiteboard document |
-| `PUT /api/whiteboard` | Write the per-workspace whiteboard document (dedicated body limit) |
+| `GET /api/whiteboard` | Read the whiteboard of the workspace, with its version in `ETag` |
+| `PUT /api/whiteboard` | Save the whiteboard (it has a body limit of its own); `If-Match` as for a file, 409 `whiteboard_changed` |
 | **Agent session** | |
 | `GET /api/agent` | Agent session status (running or not) |
 | `POST /api/agent` | Start the agent session (idempotent) |

@@ -62,6 +62,14 @@ committed: the commit log already holds that.
 
 ### API
 
+- `GET /api/explorer/file` and `GET /api/whiteboard` answer the version of what
+  they return in `ETag`. A save that sends it back in `If-Match` is refused with
+  409 when somebody has changed the file or the whiteboard since. A save without
+  the header replaces it as before.
+
+- Each spec of `GET /api/specs/tree` says in `dispatchable` whether it can be
+  sent to the board, and in `blocked_by` which specs it waits for.
+
 - `GET /api/tasks?archived=true` answers a page of the archived tasks as
   `{"tasks", "next", "total"}`, the last changed first, with `limit`, `before`
   and a search in `q`. It replaces `archived_page_size`, `archived_before` and
@@ -287,6 +295,17 @@ committed: the commit log already holds that.
   start, and an answer that had to be asked for again ran without the limits
   of the first try. The answer is stored in the workspace the message was sent
   in, also after a switch to another one.
+
+- A chat reply that the user stops is kept as stopped. It said that the agent
+  had stopped by itself and to check the credentials.
+
+- A chat command that is refused leaves no message in the chat.
+
+- Taking a spec out of the archive answers the status that the spec has.
+
+- A comment on a spec that was deleted can be resolved.
+
+- Sending specs to the board that fails halfway leaves no tasks in the trash.
 
 - In a chat about a task, a reply changes the prompt of the task only when it
   gives a new one. Every reply replaced the prompt, so a question the agent
