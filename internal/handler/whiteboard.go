@@ -34,6 +34,9 @@ var (
 // requireWhiteboard returns the file with the drawing of the open workspace. It
 // answers the request when it returns false.
 func (h *Handler) requireWhiteboard(w http.ResponseWriter, r *http.Request) (path string, ok bool) {
+	if !h.requireVisibleWorkspace(w, r) {
+		return "", false
+	}
 	h.snapshotMu.RLock()
 	dir := h.scopedDataDir
 	h.snapshotMu.RUnlock()

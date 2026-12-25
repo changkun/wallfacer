@@ -19,8 +19,8 @@ type endpoint struct {
 	// bodyLimit is how many bytes the request may carry, where
 	// handler.BodyLimitDefault does not fit.
 	bodyLimit int64
-	// needsFolder refuses the request while no workspace is open: it makes work
-	// run in the folders of one.
+	// needsFolder refuses the request while no workspace is open that the caller
+	// may see: it makes work run in the folders of one.
 	needsFolder bool
 	// principal asks for a signed-in caller where sign-in is configured, which
 	// it is by default in a local run too.

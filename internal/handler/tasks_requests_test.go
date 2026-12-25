@@ -16,6 +16,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 func TestTaskRequest_BatchRefusals(t *testing.T) {
@@ -55,7 +56,9 @@ func TestTaskRequest_BatchRefusals(t *testing.T) {
 // have dependencies of their own.
 func TestTaskRequest_BatchRecordsOwnerAndOuterDependencies(t *testing.T) {
 	t.Parallel()
-	a := newAPI(t)
+	folder := t.TempDir()
+	a := newAPI(t, folder)
+	must(t, workspace.SaveGroups(a.config, []workspace.Workspace{{Folders: []string{folder}, OrgID: "org-1"}}))
 	first := a.seed(t, store.TaskStatusBacklog, "")
 	second, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{
 		Prompt: "after first", DependsOn: []string{first.String()}, OrgID: "org-1",

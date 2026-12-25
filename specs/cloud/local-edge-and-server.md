@@ -45,16 +45,12 @@ wallfacer organizations of its own.
 - **An organization is a word in a token.** Wallfacer has no members and no
   invitations. Going to another organization ends the session and signs the person
   in again.
-- **Requests reach past what they may see.** Found while reading the code, not
-  tried on a running server:
-
-  | Where | What happens |
-  |---|---|
-  | `CreateTask`, `CreateRoutine` | Write into the open workspace, also when it is hidden from the caller |
-  | `PUT /api/config` with `workspace_groups` | Replaces the workspaces of all organizations |
-  | `PUT /api/config` with a switch | Changes the automation of a hidden workspace |
-  | Whiteboard | Is read and written without a look at who asks |
-  | Terminal | Gives a shell with the server's environment to a caller who sees no workspace |
+- **Each handler has to remember the check.** The open workspace is the process's and
+  not the caller's, so whether a caller may see it is asked in each handler. Seven
+  routes did not ask: somebody else could create tasks and routines in a hidden
+  workspace, change its automation, read and draw on its whiteboard, and get a shell.
+  They do now, and a test asks every route
+  (`internal/cli/server_workspace_access_test.go`). The next one can still forget.
 
 ## The two parts
 
@@ -110,8 +106,7 @@ type Board struct {
 The scope is made in one place, before the handler, from the address:
 `/api/o/{org}/w/{workspace}/tasks/…`. That place looks up the membership and the
 workspace and answers 404 when the person may not see it. A handler cannot forget
-the check, because it has no other way to a store. This closes the table above as
-a whole and not case by case.
+the check, because it has no other way to a store.
 
 Two tabs can then show two workspaces, or two organizations. On an edge without a
 sign-in there is one organization, `local`, and one person, its owner, so the
@@ -239,14 +234,13 @@ true.
 
 ## Steps
 
-1. **Close the gaps** in the table above, each with a test. This waits for nothing.
-2. **Scope and board.** The workspace is in the address, and what belongs to one
+1. **Scope and board.** The workspace is in the address, and what belongs to one
    workspace leaves `Handler`. Useful on an edge alone: two workspaces in two tabs.
-3. **Two parts.** `internal/edge` and `internal/server`; the flag goes away.
-4. **Sign-in** with `oidc` and `github`, and wallfacer's sessions.
-5. **Organizations**, invitations and the switch.
-6. **Edges join a server** with its token; comments work for all providers.
-7. **The board of a team**, in the form that question 1 decides.
+2. **Two parts.** `internal/edge` and `internal/server`; the flag goes away.
+3. **Sign-in** with `oidc` and `github`, and wallfacer's sessions.
+4. **Organizations**, invitations and the switch.
+5. **Edges join a server** with its token; comments work for all providers.
+6. **The board of a team**, in the form that question 1 decides.
 
 ## Tests
 

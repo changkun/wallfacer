@@ -408,16 +408,18 @@ func (h *Handler) currentGroupParallelLimit(testRun bool) (int, bool) {
 	return *v, true
 }
 
-// RequireFolderMiddleware refuses a request while no workspace is open. The
-// server has a store then too, so a task could be created that has no folder to
-// work in.
+// RequireFolderMiddleware refuses a request while no workspace is open that the
+// caller may see. The server has a store then too, so a task could be created
+// that has no folder to work in, or that works in the folders of somebody else.
 func (h *Handler) RequireFolderMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if len(h.currentWorkspaces()) == 0 {
 			fail(w, r, failNoWorkspace, nil)
 			return
 		}
-		next.ServeHTTP(w, r)
+		if h.requireVisibleWorkspace(w, r) {
+			next.ServeHTTP(w, r)
+		}
 	})
 }
 

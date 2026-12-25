@@ -394,6 +394,10 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 		Autoimplement: req.Autoimplement, Autotest: req.Autotest,
 		Autosubmit: req.Autosubmit, Autosync: req.Autosync, Review: req.Review,
 	}
+	// They are the open workspace's, while automatic pushes are the server's.
+	if switches != (workspace.Switches{}) && !h.requireVisibleWorkspace(w, r) {
+		return
+	}
 	// First, because it is the only switch that can fail to be saved.
 	if req.Autopush != nil {
 		if err := envconfig.Update(h.envFile, envconfig.Updates{AutoPush: envBool(req.Autopush)}); err != nil {

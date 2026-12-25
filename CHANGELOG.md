@@ -129,6 +129,10 @@ you update.
 
 ### Servers
 
+- Somebody who may not see the open workspace is refused there. They could create
+  tasks and routines in it, change its automation, draw on its whiteboard, and got
+  a terminal on the server.
+
 - API: `PUT /api/config` takes no `workspace_groups` any more. It replaced the
   workspaces of everybody. Use the routes under `/api/workspaces`.
 

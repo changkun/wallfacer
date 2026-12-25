@@ -309,6 +309,10 @@ func (h *Handler) HandleTerminalWS(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if !h.requireVisibleWorkspace(w, r) {
+		return
+	}
+
 	cols := parseIntParam(r, "cols", 80)
 	rows := parseIntParam(r, "rows", 24)
 	cwd := r.URL.Query().Get("cwd")
