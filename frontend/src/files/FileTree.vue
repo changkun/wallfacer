@@ -143,7 +143,7 @@ function onKey(e: KeyboardEvent, row: FileRow) {
   color: var(--ink-3);
 }
 .file-note[role='alert'] {
-  color: var(--err);
+  color: var(--err-ink);
 }
 @media (pointer: coarse) {
   .file-row {
