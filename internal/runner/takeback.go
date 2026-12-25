@@ -29,9 +29,9 @@ type TakenBack struct {
 // worktrees changes. A folder counts when it is in the workspace and its branch still
 // has the work.
 func (r *Runner) TakeBack(ctx context.Context, id uuid.UUID, task *store.Task) (TakenBack, error) {
-	done := TakenBack{Conflicts: map[string][]string{}, Work: store.Work{
-		Branch: branchOf(id), Worktrees: map[string]string{}, Targets: map[string]string{},
-	}}
+	done := TakenBack{
+		Branch: branchOf(id), Worktrees: map[string]string{}, Targets: map[string]string{}, Conflicts: map[string][]string{},
+	}
 	h, undone := r.homeOf(task.ID), false
 	for folder, worktree := range r.planWorktrees(id, h.folders) {
 		did, err := r.takeBackIn(ctx, h, task, folder, worktree, done)

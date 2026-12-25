@@ -326,3 +326,36 @@ func TestCommandNeedsAFolderThatIsReady(t *testing.T) {
 		t.Errorf("on another branch: %v", err)
 	}
 }
+
+// A folder that git cannot read is no folder without releases.
+func TestAFolderThatIsNoRepository(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := release.Read(t.Context(), dir, "HEAD", 3); err == nil || !strings.Contains(err.Error(), dir) {
+		t.Errorf("Read = %v", err)
+	}
+	if tag, err := release.First(t.Context(), dir, "HEAD"); err == nil || !strings.Contains(err.Error(), dir) {
+		t.Errorf("First = %q, %v", tag, err)
+	}
+	order := release.Order{Dir: dir, Branch: "main", Commit: "HEAD", Tag: "v0.1.0"}
+	if err := release.Tag(t.Context(), order, "x"); err == nil {
+		t.Error("a tag was made")
+	}
+	if out, err := release.Command(t.Context(), order, "echo ran"); err == nil || out != "" {
+		t.Errorf("Command = %q, %v", out, err)
+	}
+}
+
+// Git signs tags when its settings say so, and makes none when it cannot.
+func TestTagThatGitDoesNotMake(t *testing.T) {
+	r := newRepo(t)
+	remote := r.withRemote()
+	r.git("config", "tag.gpgSign", "true")
+	r.git("config", "gpg.program", filepath.Join(r.dir, "no-such-program"))
+	err := release.Tag(t.Context(), r.order("v0.1.0"), "x")
+	if err == nil || !strings.Contains(err.Error(), "make the tag v0.1.0") {
+		t.Errorf("err = %v", err)
+	}
+	if r.hasTag("v0.1.0") || (repo{t, remote}).hasTag("v0.1.0") {
+		t.Error("there is a tag")
+	}
+}

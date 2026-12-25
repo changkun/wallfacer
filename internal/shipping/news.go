@@ -119,11 +119,12 @@ func AboutFailure(ctx context.Context, host Details, repo github.Repo, source So
 	parts := []string{fmt.Sprintf("The branch `%s` of the repository `%s` fails its checks since %s.", source.Branch, source.Name, name(f.First))}
 	parts = append(parts, failed...)
 	if len(f.Suspects) > 1 {
-		list := fmt.Sprintf("The checks passed at %s. One of the commits after it is the reason:\n", name(f.Passed))
+		var list strings.Builder
+		fmt.Fprintf(&list, "The checks passed at %s. One of the commits after it is the reason:\n", name(f.Passed))
 		for _, hash := range f.Suspects {
-			list += "\n- " + name(hash)
+			list.WriteString("\n- " + name(hash))
 		}
-		parts = append(parts, list)
+		parts = append(parts, list.String())
 	}
 	parts = append(parts, "Find the reason and repair it, so that the checks pass again. Do not switch a check off, and do not make it accept more.")
 	return Letter{Text: strings.Join(parts, "\n\n"), News: []string{NewsOfFailure(f)}}, nil

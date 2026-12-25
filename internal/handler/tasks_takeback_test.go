@@ -26,7 +26,7 @@ func (f *shippingFixture) withCommit(t *testing.T, name string) uuid.UUID {
 
 // undone is what git answers when it has made a worktree for the way back.
 func (f *shippingFixture) undone(conflicts ...string) runner.TakenBack {
-	back := runner.TakenBack{Work: store.Work{Branch: "task/back", Worktrees: map[string]string{f.repo: "/worktrees/app"}, Targets: map[string]string{f.repo: "main"}}}
+	back := runner.TakenBack{Branch: "task/back", Worktrees: map[string]string{f.repo: "/worktrees/app"}, Targets: map[string]string{f.repo: "main"}}
 	if len(conflicts) > 0 {
 		back.Conflicts = map[string][]string{f.repo: conflicts}
 	}

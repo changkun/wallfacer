@@ -44,9 +44,9 @@ func (h *host) Propose(_ context.Context, repo github.Repo, p github.Proposal) (
 		return github.Pull{}, h.fail
 	}
 	n := len(h.pulls) + 1
-	pull := &hosted{origin: h.origins[repo.Name], Pull: github.Pull{
-		ID: fmt.Sprintf("P%d", n), Number: n, URL: fmt.Sprintf("https://host/pull/%d", n), Branch: p.Branch, State: github.PullOpen,
-	}}
+	pull := &hosted{
+		origin: h.origins[repo.Name], ID: fmt.Sprintf("P%d", n), Number: n, URL: fmt.Sprintf("https://host/pull/%d", n), Branch: p.Branch, State: github.PullOpen,
+	}
 	h.pulls, h.opened = append(h.pulls, pull), append(h.opened, p)
 	return h.now(pull), nil
 }

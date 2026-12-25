@@ -25,7 +25,7 @@ func (h *host) byAnother(repo, branch string) github.Pull {
 	git(h.t, h.origins[repo], "update-ref", "refs/pull/1/head", head)
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.pulls = append(h.pulls, &hosted{origin: h.origins[repo], Pull: github.Pull{ID: "P1", Number: 1, Branch: branch, State: github.PullOpen, Head: head}})
+	h.pulls = append(h.pulls, &hosted{origin: h.origins[repo], ID: "P1", Number: 1, Branch: branch, State: github.PullOpen, Head: head})
 	return h.pulls[0].Pull
 }
 

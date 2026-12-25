@@ -273,6 +273,24 @@ func TestRebase_WorkWithAMerge(t *testing.T) {
 	}
 }
 
+// Work that only merged in what is on the branch by now adds no commit to it.
+func TestRebase_NothingButAMerge(t *testing.T) {
+	t.Parallel()
+	repo, work := withWork(t)
+	commit(t, repo, "b.txt", "other\n")
+	git(t, work, "merge", "-q", "--no-ff", "-m", "merge main", "main")
+	git(t, work, "commit", "-q", "--amend", "--allow-empty", "--no-edit")
+	if git(t, work, "rev-list", "--count", "main..HEAD") == "0" {
+		t.Fatal("the work has no merge")
+	}
+	if err := gitbranch.Rebase(t.Context(), work, git(t, repo, "rev-parse", "main")); err != nil {
+		t.Fatal(err)
+	}
+	if got := git(t, work, "rev-list", "--count", "main..HEAD"); got != "0" {
+		t.Errorf("%s commits without a change are left", got)
+	}
+}
+
 func TestForward(t *testing.T) {
 	t.Parallel()
 	for name, prepare := range map[string]func(t *testing.T, repo string) (folder string){
@@ -474,6 +492,30 @@ func TestApartAndSubjects(t *testing.T) {
 	}
 }
 
+// A branch of a task follows none of the remote, so that nobody who pushes from it
+// changes the branch it began at.
+func TestCreate(t *testing.T) {
+	t.Parallel()
+	repo, _ := withWork(t)
+	origin := t.TempDir()
+	git(t, origin, "init", "-q", "--bare")
+	git(t, repo, "remote", "add", "origin", origin)
+	git(t, repo, "push", "-q", "origin", "main")
+	git(t, repo, "config", "branch.autoSetupMerge", "always")
+	if err := gitbranch.Create(t.Context(), repo, "task/new", gitbranch.Remote("main")); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := git(t, repo, "rev-parse", "task/new"), git(t, repo, "rev-parse", "main"); got != want {
+		t.Errorf("the branch is at %s, want %s", got, want)
+	}
+	if got := git(t, repo, "for-each-ref", "--format=%(upstream)", "refs/heads/task/new"); got != "" {
+		t.Errorf("the branch follows %s", got)
+	}
+	if err := gitbranch.Create(t.Context(), repo, "task/new", "main"); err == nil {
+		t.Error("a branch that is there was made again")
+	}
+}
+
 func TestTipOfNoBranch(t *testing.T) {
 	t.Parallel()
 	repo := testrepo.New(t, "a.txt", "a")
@@ -519,6 +561,12 @@ func TestNoRepository(t *testing.T) {
 		"Abandon":    func() error { return gitbranch.Abandon(ctx, dir) },
 		"Park":       func() error { return gitbranch.Park(ctx, dir) },
 		"Unpark":     func() error { return gitbranch.Unpark(ctx, dir) },
+		"Create":     func() error { return gitbranch.Create(ctx, dir, "new", "HEAD") },
+		"Blocking":   func() error { _, err := gitbranch.Blocking(ctx, dir, "main", "HEAD"); return err },
+		"Merge":      func() error { return gitbranch.Merge(ctx, dir, "main", "Merge main") },
+		"Continue":   func() error { return gitbranch.Continue(ctx, dir, "main", "HEAD") },
+		"Before":     func() error { _, err := gitbranch.Before(ctx, dir, "main", "HEAD"); return err },
+		"Undo":       func() error { _, err := gitbranch.Undo(ctx, dir, "main", "HEAD", "undo"); return err },
 	} {
 		if err := ask(); err == nil || !strings.Contains(err.Error(), dir) {
 			t.Errorf("%s = %v, want an error about %s", what, err, dir)

@@ -284,8 +284,9 @@ func (c *Connection) PullOf(ctx context.Context, repo Repo, branch string) (*Pul
 	}
 	// GitHub lists every open pull request when it does not understand the
 	// filter, so what it returns is compared.
+	_, name, _ := strings.Cut(head, ":")
 	for _, f := range found {
-		if strings.EqualFold(f.Head.Label, head) && strings.HasSuffix(f.Head.Label, head[strings.Index(head, ":"):]) {
+		if strings.EqualFold(f.Head.Label, head) && strings.HasSuffix(f.Head.Label, ":"+name) {
 			return new(f.pull()), nil
 		}
 	}

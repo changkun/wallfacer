@@ -39,7 +39,7 @@ func TestARefusalHasOneMeaning(t *testing.T) {
 			_, _ = w.Write([]byte(`{"message":"No."}`))
 		})
 		_, err := c.HasBranch(t.Context(), tally, "main")
-		if answer.want == github.ErrNotFound {
+		if errors.Is(answer.want, github.ErrNotFound) {
 			// Of a branch this is an answer; of a list of pull requests it is not.
 			if err != nil {
 				t.Errorf("%s: %v", answer.name, err)
@@ -50,7 +50,7 @@ func TestARefusalHasOneMeaning(t *testing.T) {
 			t.Errorf("%s: %v, said %q", answer.name, err, github.Said(err))
 		}
 		for _, meaning := range meanings {
-			if got := errors.Is(err, meaning); got != (meaning == answer.want) {
+			if got := errors.Is(err, meaning); got != errors.Is(answer.want, meaning) {
 				t.Errorf("%s: is %q: %v", answer.name, meaning, got)
 			}
 		}

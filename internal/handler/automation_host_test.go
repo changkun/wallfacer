@@ -5,6 +5,7 @@ package handler_test
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"strings"
 	"testing"
@@ -21,9 +22,7 @@ func (f *shippingFixture) pullOfTask(t *testing.T, reviewer map[string]any) uuid
 	id := f.seedWith(t, store.TaskStatusWaiting, "", f.repo, addWorktree(t, f.repo, "task/x"))
 	must(t, f.s.SetPull(context.Background(), id, f.repo, store.PullRef{ID: "PR_8", Number: 8}))
 	review := map[string]any{"id": "R1", "state": "CHANGES_REQUESTED", "body": "Use a map", "author": map[string]any{"login": "anna"}}
-	for name, value := range reviewer {
-		review[name] = value
-	}
+	maps.Copy(review, reviewer)
 	f.pulls = []map[string]any{{
 		"id": "PR_8", "number": 8, "state": "OPEN", "headRefName": "task/x", "headRefOid": "h8",
 		"statusCheckRollup": map[string]any{"contexts": map[string]any{"checkRunCountsByState": []map[string]any{{"state": "FAILURE", "count": 1}}}},
