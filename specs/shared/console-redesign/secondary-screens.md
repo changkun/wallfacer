@@ -10,10 +10,9 @@ affects:
   - frontend/src/mission/MapPage.vue
   - frontend/src/mission/GraphCanvas.vue
   - frontend/src/mission/MapNodePopup.vue
-  - frontend/src/whiteboard/WhiteboardPage.vue
-  - frontend/src/styles/whiteboard.css
-  - frontend/src/artifacts/ArtifactsView.vue
-  - frontend/src/docs/LocalDocsPage.vue
+  - frontend/src/whiteboard/
+  - frontend/src/artifacts/
+  - frontend/src/docs/
   - frontend/src/styles/docs.css
   - frontend/src/lib/mermaidRender.ts
 effort: large
@@ -39,10 +38,6 @@ land as one child so the console has no old screen left after it.
   schedule, enable toggle, run now.
 - `MapPage.vue` (529 lines, 187 scoped, 21 hex), `map/GraphCanvas.vue` (16
   hex), `map/MapNodePopup.vue` (11 hex): the task dependency map.
-- `WhiteboardPage.vue` (Excalidraw host, 32 scoped) + `whiteboard.css`.
-- `ArtifactsView.vue` (259 lines, 157 scoped, 2 hex): artifact cards.
-- `LocalDocsPage.vue` (553 lines, 275 scoped) + `docs.css`: doc nav and
-  prose; `lib/mermaidRender.ts` theme map.
 
 ## Components
 
@@ -93,34 +88,93 @@ of dot plus label. The 48 hex literals go to zero.
 
 ### Whiteboard
 
-The Excalidraw host takes `theme` from the prefs store (it already does) and
-the toolbar frame is a `.card` on `--bg`. `whiteboard.css` reduces to the
-frame.
+Each workspace has one drawing, and each drawing a canvas of its own
+(`WhiteboardCanvas.vue`), so nothing of one can reach the other. `canvas.ts` puts
+Excalidraw, a React component, into one element of the page and loads it when the
+whiteboard is opened. `excalidraw.css` gives it the colors and letters of the
+console. Its library belongs to the browser and is shared by its windows.
+
+`drawing.ts` keeps the drawing and the server the same. It saves a second after
+the last change, and every ten seconds during long work. Excalidraw also reports
+changes of the view; only a changed shape or a changed setting of the canvas is
+saved.
+
+A save names the version that the drawing was made from. When the server has
+another one, both drawings are put together and saved again (`merge.ts`):
+
+- Excalidraw's `reconcileElements` decides about a shape that both sides have, by
+  its version.
+- A shape that only one side has is new there, or was deleted on the other side.
+  The versions of the last common drawing tell which. A shape that was changed on
+  one side and deleted on the other stays.
+
+The windows of one browser tell each other of each save, and a window that comes
+into sight again reads the drawing. The server gives the drawing of the workspace
+that is open, whichever that is; before two drawings are put together, the page
+therefore asks which one is open.
+
+What has not reached the server is kept in the browser as a draft
+(`drafts.ts`), one for each window: when a save fails, when the page is left, and
+when another workspace is opened. The next canvas of that workspace adds the
+drafts to the drawing. Only when the browser has no room for a draft does it ask
+before the window is closed.
+
+The top bar says **Saved**, **Saving…** or **Not saved**. A failed save has its
+reason above the canvas and is tried again after 2 seconds, then after longer
+times up to 30. A drawing that the server refuses is sent again only after a
+change or by **Try again**. A failed load shows the reason and no canvas, since
+an empty one would invite to draw over what is there.
 
 ### Artifacts
 
-Artifact cards are `.card`s in a grid of `minmax(240px, 1fr)`: preview,
-name 13px 600, kind `.pill-neutral`, age `.muted`, open as `.link`. Empty
-state is a centered `.eyebrow` plus one sentence.
+`ArtifactsView.vue` is a full-width `PageFrame`: a line that says what the page
+shows and from which folder, the list of files, a link that opens the file alone,
+and the file in a frame that takes the rest of the height. Pages stand before the
+files that they are made of, the newest first, each with its size and age.
 
-### Local docs
+The address names the open file. It stays open when a newer one comes, when the
+list cannot be loaded, and when the file is deleted, which the page says. The list
+is read again every 5 seconds while the page is in sight, and when it comes back
+into sight. A changed file offers its new version and does not load it by itself,
+since the reader would lose the place in it.
 
-The doc nav is the plan child's tree row on `--bg-sunk` at 260px; the reading
-column is the same 76ch prose as the focused spec, so `docs.css` is shared
-without a second set of rules. `mermaidRender.ts` maps its theme variables to
-the ramp and the surfaces.
+The frame is black on white for a page without colors of its own, as in a
+browser.
+
+### Docs
+
+`page.ts` makes a page from its Markdown: links to other files become addresses
+of the console, sections included, and the headings become the contents.
+`LocalDocsPage.vue` shows the list of pages by section, the page at reading width,
+and the contents beside it.
+
+A link or an address with a section opens the page there. The section keeps its
+place while pictures and diagrams above it load, until the reader scrolls. The
+contents mark the last heading that has passed a line near the top, or the first.
+In the last windowful of the page the line moves down to its end, so that each of
+the last headings is marked once.
+
+The contents go into a menu when the text beside them would have fewer than some
+60 letters in a line. On a phone the list of pages is a field to choose from. An
+address without a page says so and leads to the first page.
+
+`mermaidRender.ts` takes its colors from the tokens.
 
 ## Testing Strategy
 
 - `src/analytics/analytics.test.ts` drives the page as a person does, and
   `days.test.ts` covers days, bars and marks. `docsIndex.test.ts` stays.
+- `docs/docs.test.ts`, `artifacts/artifacts.test.ts` and
+  `whiteboard/whiteboard.test.ts` do the same for their pages; the last one has a
+  stand-in for Excalidraw, which needs a real browser, and a server that checks
+  versions.
 - `tests/designSystem.test.ts`: every listed file has no hex literal; `.vue`
   guard turns on for all of them, which completes the app-wide `.vue`
   assertion.
 - `checks.mjs` scenes `analytics` (figures, a chart with an axis, tables aligned),
   `routines` (rows, seg toggles), `mission` (canvas renders nodes, popup
-  opens inside the viewport), `whiteboard` (Excalidraw mounts), `artifacts`
-  (grid, empty state), `docs` (nav 260, prose ≤ 76ch). Screenshots for each,
+  opens inside the viewport), `whiteboard` (Excalidraw mounts), `artifacts`,
+  `artifacts-list`, `docs`, `docs-page`, `docs-section`, `docs-list`. Screenshots for each,
   light and dark.
 
 ## Outcome
@@ -136,9 +190,7 @@ and a search field; the inspector is 300px of cards on `--bg-sunk` (selection
 with state and kind pills, ready and critical lists as rows, the legend as a
 two-column grid); the node popover is a `.pop`; `map/nodeColors.ts` maps
 every state to a token expression on the ramp, applied through `style` so
-`color-mix` works on SVG. The whiteboard variables, the artifact viewer, the
-local docs (a 260px nav of tree rows, the article at 76ch as the shared
-`.prose-content`) and the mermaid theme read tokens only. Tests:
+`color-mix` works on SVG. The mermaid theme reads tokens only. Tests:
 `routineTime.test.ts`, `RoutinesPage.test.ts`, the
 rewritten `nodeColors.test.ts`; the guard covers all sixteen files. Scenes
 `analytics`, `routines`, `mission`, `whiteboard`, `artifacts` and `docs`
@@ -155,9 +207,7 @@ replace the analytics smoke; `make ui-test` passes twenty scenes.
 - The mission chrome moved from `docs.css` into `mission.css`; `docs.css`
   keeps the screenshot pair rules only.
 
-**Deviations from the spec.** Artifacts keeps its preview-first layout (a
-picker, a tool bar and the iframe) instead of a grid of cards: artifacts have
-no thumbnails, so a grid would show sixteen identical placeholders. The
-inspector is 300px rather than the 272px it had; the spec set no width.
+**Deviations from the spec.** The inspector is 300px rather than the 272px it
+had; the spec set no width.
 
 **Follow-ups.** None beyond the verification child.

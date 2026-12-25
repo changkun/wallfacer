@@ -24,6 +24,7 @@ export const SHORTCUTS = {
   settings: { keys: 'mod+,', label: 'Settings', where: 'Everywhere' },
   help: { keys: '?', label: 'This list', where: 'Everywhere' },
   close: { keys: 'escape', label: 'Close what is on top', where: 'Everywhere' },
+  save: { keys: 'mod+s', label: 'Save the open file', where: 'Board' },
   filter: { keys: '/', label: 'Filter the tasks', where: 'Board' },
   cardOpen: { keys: 'enter', label: 'Open the task', where: 'A card with the focus' },
   cardMove: { keys: 'arrows', label: 'Go to the next card', where: 'A card with the focus' },

@@ -273,41 +273,53 @@ A plain `wallfacer run` fills these with the public secret-less client against `
 
 ## Keyboard shortcuts
 
-Press `?` anywhere to open this reference in the app. Shortcuts without modifiers are suppressed while focus is in a text input or a modal is open.
+Press `?` for this list. Keys without `Cmd` or `Ctrl` do nothing while you write in a field or while a dialog is open.
 
-### Global
+### Everywhere
 
 | Key | Action |
 |---|---|
-| `Cmd+K` / `Ctrl+K` | Command palette (tasks, specs, docs) |
-| `Cmd+,` / `Ctrl+,` | Open Settings |
-| `` Ctrl+` `` | Toggle the terminal panel (also the terminal button at the right of the top bar) |
-| `/` | Focus search |
-| `?` | Show keyboard shortcuts (also the keyboard button at the right of the top bar) |
+| `Cmd+K` / `Ctrl+K` | Search and run commands |
+| `Cmd+,` / `Ctrl+,` | Settings |
+| `` Ctrl+` `` | Open or close the terminal |
+| `?` | The list of keys |
 | `n` | New task |
-| `e` | Toggle file explorer |
-| `p` | Switch to Plan mode |
-| `Escape` | Close modal / cancel |
+| `e` | Open or close the files |
+| `p` | Switch between Board and Plan |
+| `c` | Open or close the chat |
+| `Escape` | Close what is on top |
 
-### Card navigation (Board)
-
-| Key | Action |
-|---|---|
-| `Enter` / `Space` | Open the focused task |
-| Arrow keys | Move focus between cards |
-| `s` | Start a backlog task |
-| `d` | Mark a waiting task done |
-| `r` | Resume a waiting task with a session, otherwise retry to backlog |
-| `t` | Run test verification |
-| `p` | Open the task in Plan mode |
-| `Escape` | Blur the card |
-
-### Forms
+### On the board
 
 | Key | Action |
 |---|---|
-| `Ctrl+Enter` / `Cmd+Enter` | Save |
-| `Escape` | Cancel |
+| `/` | Filter the tasks |
+| `Cmd+S` / `Ctrl+S` | Save the open file |
+
+### On a card with the focus
+
+| Key | Action |
+|---|---|
+| `Enter` | Open the task |
+| Arrow keys | Go to the next card |
+| `s` | Start |
+| `d` | Mark as done |
+| `r` | Resume or retry |
+| `t` | Test |
+| `p` | Plan |
+
+### In Plan
+
+| Key | Action |
+|---|---|
+| `d` | Dispatch the open spec |
+| `b` | Break the open spec down |
+
+### While writing
+
+| Key | Action |
+|---|---|
+| `Ctrl+Enter` / `Cmd+Enter` | Save or send |
 
 ## See also
 

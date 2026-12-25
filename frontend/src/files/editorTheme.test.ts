@@ -11,7 +11,7 @@ describe('editorTheme', () => {
       expect(String(s.color)).toMatch(/^(var\(--|color-mix\()/);
     }
     const keyword = specs.find((s) => Array.isArray(s.tag) ? s.tag.includes(tags.keyword) : s.tag === tags.keyword);
-    expect(keyword?.color).toBe('var(--err)');
+    expect(keyword?.color).toBe('var(--err-ink)');
     const comment = specs.find((s) => Array.isArray(s.tag) && s.tag.includes(tags.comment));
     expect(comment?.color).toBe('var(--ink-3)');
   });

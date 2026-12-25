@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { api, ApiError, authHeaders, withAuthToken, getServerApiKey } from './client';
+import { api, ApiError, authHeaders, request, withAuthToken, getServerApiKey } from './client';
 
 function setKey(key: string | undefined) {
   if (key === undefined) {
@@ -126,5 +126,17 @@ describe('api error messages', () => {
     vi.stubGlobal('fetch', mockFetch(404, 'Not Found',
       JSON.stringify({ error: 'missing' }), 'application/json'));
     await expect(api('GET', '/api/x')).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('gives an answer as it came, with its headers', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"a": 1.0}', { headers: { ETag: '"v1"' } })));
+    const res = await request('GET', '/api/x', { headers: { 'If-Match': '"v0"' } });
+    expect(await res.text()).toBe('{"a": 1.0}');
+    expect(res.headers.get('ETag')).toBe('"v1"');
+    expect(vi.mocked(fetch).mock.calls[0][1]!.headers).toEqual({ 'If-Match': '"v0"' });
+  });
+  it('throws for a refusal of a plain request too', async () => {
+    vi.stubGlobal('fetch', mockFetch(409, 'Conflict', JSON.stringify({ error: { code: 'file_changed', message: 'Changed.' } }), 'application/json'));
+    await expect(request('PUT', '/api/x')).rejects.toMatchObject({ status: 409, code: 'file_changed', message: 'Changed.' });
   });
 });
