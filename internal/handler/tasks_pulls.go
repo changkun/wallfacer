@@ -17,8 +17,12 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-var failGitHubPulls = newFailure(http.StatusBadGateway, "github_unavailable",
-	"GitHub did not list the pull requests. Try again in a few minutes.")
+var (
+	failGitHubPulls = newFailure(http.StatusBadGateway, "github_unavailable",
+		"GitHub did not list the pull requests. Try again in a few minutes.")
+	failGitHubConnection = newFailure(http.StatusUnauthorized, "github_connection_ended",
+		"GitHub no longer accepts the connection to your account. Connect GitHub again in the settings.")
+)
 
 // taskPull is the open pull request of a task's branch.
 //
@@ -69,6 +73,10 @@ func (h *Handler) ListTaskPulls(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, github.ErrForbidden) || errors.Is(err, github.ErrNotFound) {
 			logger.Handler.Info("no access to the pull requests of a repository", "repo", repo.owner+"/"+repo.name, "error", err)
 			continue
+		}
+		if errors.Is(err, github.ErrUnauthorized) {
+			fail(w, r, failGitHubConnection, err)
+			return
 		}
 		if err != nil {
 			fail(w, r, failGitHubPulls, err)

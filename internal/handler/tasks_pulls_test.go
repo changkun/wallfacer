@@ -98,7 +98,15 @@ func TestTaskPulls_WithoutGitHub(t *testing.T) {
 	}
 }
 
-func TestTaskPulls_GitHubDoesNotAnswer(t *testing.T) {
-	f := newTaskPRFixture(t, map[string]http.HandlerFunc{"GET /repos/o/r/pulls": reply(http.StatusServiceUnavailable, `{}`)})
-	wantReply(t, f.do(http.MethodGet, "/api/tasks/pulls", ""), http.StatusBadGateway, "github_unavailable")
+func TestTaskPulls_GitHubRefuses(t *testing.T) {
+	for answer, want := range map[int]struct {
+		status int
+		code   string
+	}{
+		http.StatusServiceUnavailable: {http.StatusBadGateway, "github_unavailable"},
+		http.StatusUnauthorized:       {http.StatusUnauthorized, "github_connection_ended"},
+	} {
+		f := newTaskPRFixture(t, map[string]http.HandlerFunc{"GET /repos/o/r/pulls": reply(answer, `{}`)})
+		wantReply(t, f.do(http.MethodGet, "/api/tasks/pulls", ""), want.status, want.code)
+	}
 }
