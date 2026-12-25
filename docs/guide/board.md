@@ -23,7 +23,7 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 
 | Field | What it does |
 |---|---|
-| The text | What the agent is asked to do, in Markdown. `@` offers the files of the workspace. |
+| The text | What the agent is asked to do. `@` offers the files of the workspace, and the tools above the text format it; see [Formatting a text](chat.md#formatting-a-text). |
 | **One task for each paragraph** | Adds a task for every paragraph of the text, all of them or none. |
 | **Fleet** | The agents that work on it, one after another or together; see [Agents](agent-graph.md). |
 | **Tags** | Words to filter by. `priority:high` and `impact:8` are shown first on the card, and the backlog can be ordered by impact. |

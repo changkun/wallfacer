@@ -68,10 +68,16 @@ you update.
   begins with the workspace; the name and the mark of Wallfacer are under Settings ›
   About.
 
-- A message to an agent is written in one larger box, in the chat, in a new task and
-  in a reply. Below the text are a **+** that names a file or a command, what the
-  message is about, the harness and Send. The key that sends is now chosen in
-  Settings › Appearance.
+- What you write is formatted while you type. `**bold**` is bold, `- ` begins a
+  bullet, `- [ ]` a box to tick, and tables and Mermaid diagrams are drawn. A row of
+  tools above the text does the same for those who do not know Markdown, with keys
+  such as `Cmd+B`; **Aa** hides it. The agent still gets the Markdown as you typed it.
+  This holds for tasks, replies, chats, comments, the prompts of agents and the system
+  prompts. The **Preview** button is gone, since the text itself shows what it showed.
+
+- These fields are one larger box. Below the text are buttons for a file and a
+  command, what a message is about, the harness and Send. The key that sends is now
+  chosen in Settings › Appearance.
 
 - New colors. The console is grey, light or dark, and its buttons and switches are
   too. Color is left for states and names: each workspace and each tag has a color of

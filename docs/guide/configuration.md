@@ -112,7 +112,7 @@ Built-in Go templates tell each agent what to do. There are nine. Settings → E
 | Plan, without specs | `spec_system_empty.tmpl` | Added to the plan while the workspace has no specs |
 | Plan, with specs | `spec_system_nonempty.tmpl` | Added to the plan once the workspace has specs |
 
-A changed prompt is a file with that name in `~/.wallfacer/prompts/`, whether it was changed in Settings or written by hand. The editor (`/api/system-prompts`) shows which prompts are changed and previews them, and refuses one that is not a valid template. **Restore the original** deletes the file.
+A changed prompt is a file with that name in `~/.wallfacer/prompts/`, whether it was changed in Settings or written by hand. The editor (`/api/system-prompts`) shows which prompts are changed, and refuses one that is not a valid template. **Restore the original** deletes the file.
 
 ## CLI reference
 
@@ -360,7 +360,16 @@ Press `?` for this list. Keys without `Cmd` or `Ctrl` do nothing while you write
 
 | Key | Action |
 |---|---|
-| `Ctrl+Enter` / `Cmd+Enter` | Save or send |
+| `Cmd+Enter` / `Ctrl+Enter` | Save or send |
+| `Cmd+B` / `Ctrl+B` | Bold |
+| `Cmd+I` / `Ctrl+I` | Italic |
+| `Cmd+Shift+X` / `Ctrl+Shift+X` | Strikethrough |
+| `Cmd+E` / `Ctrl+E` | Code |
+| `Cmd+Shift+U` / `Ctrl+Shift+U` | Link |
+| `Cmd+Shift+7` / `Ctrl+Shift+7` | Numbered list |
+| `Cmd+Shift+8` / `Ctrl+Shift+8` | Bullets |
+| `Cmd+Shift+9` / `Ctrl+Shift+9` | Quote |
+| `Tab`, `Shift+Tab` | At the start of a list item: put it below the one before it, or back |
 
 ## See also
 

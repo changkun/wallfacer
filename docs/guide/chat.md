@@ -24,7 +24,17 @@ In the line below the text you choose the harness for the next message. One that
 
 - `@` offers the files of the workspace and puts the path of the one you choose into the message.
 - `/` at the beginning of a message offers the commands below.
-- The **+** below the text does both.
+- The buttons `@` and `/` below the text do the same.
+
+### Formatting a text
+
+The field shows Markdown the way it will be read while you type: `**bold**` is bold, `- ` begins a bullet, `#` a heading, `- [ ]` a box that you can tick. Move the cursor into a formatted word to see and change its marks. The tools above the text do the same without the marks, and each has a [key](configuration.md#while-writing).
+
+- **Enter** goes on with a list, and ends it on an empty item. In a chat, where Enter sends, that is **Shift+Enter**.
+- Paste an address over a selected word to make it a link.
+- **Aa** below the text hides the tools or brings them back.
+
+The agent gets the text in Markdown, exactly as it was typed. Tasks, replies, comments and prompts are written in the same kind of field.
 
 ## What a message is about
 

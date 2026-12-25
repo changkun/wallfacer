@@ -81,11 +81,10 @@ goes to the last chat about the spec that has the focus, or to a new one.
   (`ChatStart.vue`), a little above the middle of the page.
 - `AnswerView.vue`: the steps, the text, the usage, and the failure with its way
   out. While the agent works, one line says what it does and for how long.
-- `ChatComposer.vue`: one box with the text and, below it, a menu that names a file
-  or a command, what the message is about, the harness, Stop and Send. The key that
-  sends is chosen in Settings › Appearance, since it is chosen once. The
-  menus for `/` and `@` come from `useSuggestions.ts`, which `useMentions.ts`
-  gives to other forms.
+- `ChatComposer.vue`: a [Markdown field](text-fields.md) and, below its text, what
+  the message is about, the harness, Stop and Send. The key that sends is chosen in
+  Settings › Appearance, since it is chosen once. The field has the menus for `@`
+  and `/`; `mentions.ts` gives the files to other forms too.
 - `WaitingList.vue`: the messages that wait.
 - `ChatTitle.vue`: the name, the usage and the actions. A new chat has none of
   them, so it has no head. In the window and on Plan

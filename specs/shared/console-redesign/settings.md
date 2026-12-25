@@ -66,9 +66,9 @@ write missing titles and summaries.
 
 `SystemPromptsEditor.vue` is a dialog that Settings and the command palette
 open. A list names each prompt by what it does and marks the changed ones; a
-sentence says when it is used. The text can be edited and previewed. The
-preview shows the tags in a prompt as text. A prompt that is no valid template
-is refused beside the text. Restoring the original, choosing another prompt
+sentence says when it is used. The text is written in a
+[Markdown field](text-fields.md), which shows the tags in a prompt as they are. A
+prompt that is no valid template is refused beside the text. Restoring the original, choosing another prompt
 with unsaved text, and closing with unsaved text each ask first.
 
 ## Harness

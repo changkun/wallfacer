@@ -9,9 +9,7 @@ affects:
   - internal/handler/agentsession_send.go
   - internal/apicontract/routes.go
   - frontend/src/chat/ChatComposer.vue
-  - frontend/src/chat/useSuggestions.ts
-  - frontend/src/chat/useMentions.ts
-  - frontend/src/task/PromptField.vue
+  - frontend/src/task/TaskForm.vue
   - frontend/src/task/open/ReplyForm.vue
 effort: medium
 created: 2026-04-12
@@ -44,9 +42,9 @@ The concrete shape today is flat and has no scope concept anywhere:
 
 `GET /api/agent/commands` (declared in `internal/apicontract/routes.go`, `Name: "GetAgentCommands"`) returns the full list via `commandRegistry.Commands()`. The chat composer asks for it each time a word that begins with `/` is started.
 
-On the frontend, `frontend/src/chat/useSuggestions.ts` is the shared menu under a text field: it takes a list of sources, and a source says which word at the cursor it answers to, how its suggestions are loaded, and how they are matched. `ChatComposer.vue`, the composer of every chat, gives it two sources: one for `/`, which **hardcodes** `/api/agent/commands`, and `fileSource` for `@`.
+On the frontend, `frontend/src/ui/markdown/MarkdownField.vue` is the field in which every text is written, and `useSuggestions.ts` beside it is its menu: it takes a list of sources, and a source says which word at the cursor it answers to, how its suggestions are loaded, and how they are matched. `ChatComposer.vue`, the composer of every chat, gives it two sources: one for `/`, which **hardcodes** `/api/agent/commands`, and `fileSource` for `@`.
 
-The prompt field of a task (`PromptField.vue`) uses `frontend/src/chat/useMentions.ts`, which gives the same menu the file source only, so `/` does nothing there. There is no command registry for the board and no surface-scoping concept anywhere.
+The fields of a task (`TaskForm.vue`, `ReplyForm.vue`) give the same menu the file source only, so `/` does nothing there. There is no command registry for the board and no surface-scoping concept anywhere.
 
 ## Problems
 
@@ -99,15 +97,13 @@ Move `internal/agentsession/commands.go` to `internal/commands/` as a package wi
 The menu itself needs no change, since it takes any source. The frontend work is:
 
 - Take the `/` source out of `ChatComposer.vue` into a function of its own that takes a scope. The chat passes `planning`.
-- Give `PromptField.vue` the same source beside its file source, with `task_create` for a new or edited task and `task_waiting` for an answer to a waiting one.
+- Give the fields of a task the same source beside their file source: `TaskForm.vue` with `task_create`, `ReplyForm.vue` with `task_waiting`.
 
 A sketch of the call site in the chat:
 
-```ts
-const menu = useSuggestions(
-  [commandSource('planning'), fileSource], // -> GET /api/commands?scope=planning
-  (to) => { text.value = to; },
-);
+```vue
+<!-- GET /api/commands?scope=planning -->
+<MarkdownField v-model="text" label="Message" :sources="[fileSource, commandSource('planning')]" />
 ```
 
 The matching helpers in `frontend/src/chat/mentions.ts` are reused unchanged.

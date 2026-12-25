@@ -195,7 +195,7 @@ own.
 | `.btn.quiet` | words without a frame, for every control inside the content; `.lead` lies on a fill and is the next step among several, `.block` is a line of a list that begins something new, `.at-edge` puts the words on the left edge of the text around them |
 | `.danger`, `.dashed`, `.sm`, `.lg`, `.block`, `.pending` | what a button destroys, its size, its state |
 | `.icon-btn` | a button with an icon only, without a border; `.solid` is the ink one |
-| `.prompt-box`, `.prompt-box__bar` | the box in which a person writes to an agent: the text, and below it in the same frame what concerns it |
+| `.prompt-box`, `.prompt-box__bar` | the box in which a person writes Markdown, drawn by `ui/markdown/MarkdownField.vue`: the tools, the text, and below it in the same frame what concerns it |
 | `.pill` with `-neutral`, `-brand`, `-ok`, `-warn`, `-run`, `-err`, `-pub` | a state in a word or two, on a wash of its color |
 | `.card`, `.card-head`, `.card-pad`, `.card-foot` | a surface with a head and a foot |
 | `.rows`, `.row`, `.row-main`, `.row-title`, `.row-meta`, `.row-help`, `.row-end` | a list in a card |

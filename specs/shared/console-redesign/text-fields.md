@@ -1,13 +1,12 @@
 ---
 title: Text Fields for Markdown
-status: drafted
+status: complete
 depends_on:
   - specs/shared/console-redesign/tokens-and-primitives.md
 affects:
   - frontend/src/ui/markdown/
   - frontend/src/ui/shortcuts.ts
   - frontend/src/ui/icons.ts
-  - frontend/src/task/PromptField.vue
   - frontend/src/task/TaskForm.vue
   - frontend/src/task/open/
   - frontend/src/chat/
@@ -69,6 +68,9 @@ line gets an indent. The text is never written from what is shown.
 
 - **Enter** goes on with a list or a quote and ends it on an empty item. **Backspace**
   at the start of an item removes its bullet.
+- **Tab** at the start of an item puts it below the item before it, and **Shift+Tab**
+  takes it back. Anywhere else Tab leaves the field, so that nobody is caught in it.
+- **A number is shown as it will be read**: `1.`, `1.`, `1.` are 1, 2 and 3.
 - **An address pasted over a selected text** makes it a link.
 - **The tools** are bold, italic, strikethrough, the style of the line (text and three
   headings), link, numbered list, bullets, quote, code, code block and divider. A tool
@@ -101,7 +103,9 @@ waits, and a comment on a line.
 | `FormatBar.vue` | The row of tools |
 | `formats.ts` | What a tool does to the text, and which ones the cursor is in |
 | `live.ts` | What lies over the text |
-| `useSuggestions.ts` | The menu under the hands, now for a text and a cursor and not for a `textarea` |
+| `keys.ts` | What Enter, Backspace and Tab do in a list, a quote and a code block |
+| `editor.ts` | Puts these together with the language |
+| `useSuggestions.ts` | The menu for `@` and `/` |
 
 `ui/` knows no feature, so a field gets the sources of its menu from outside.
 
@@ -110,4 +114,4 @@ waits, and a comment on a line.
 - The text that is sent equals the text that was typed, for every construct above.
 - A tool pressed twice leaves the text as it was.
 - Each field can be used with the keyboard alone, and has its name.
-- Typing into a text of 100 KB stays fluent.
+- Typing into a text of 100 KB stays fluent: a key takes less than 50 ms.
