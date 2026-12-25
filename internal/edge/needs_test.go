@@ -35,18 +35,25 @@ func withoutAgents(t *testing.T) {
 	t.Setenv("PATH", bin)
 }
 
+// open starts the server and lets every request in.
+func (s *workspaceServer) open() *httptest.Server {
+	s.t.Helper()
+	s.start()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Set("Authorization", "Bearer key-1")
+		s.sc.Srv.Handler.ServeHTTP(w, r)
+	}))
+	s.t.Cleanup(srv.Close)
+	return srv
+}
+
 // A task that fails while its person looks elsewhere reaches the page that they have
 // open.
 func TestNeedReachesAnOpenPage(t *testing.T) {
 	withoutAgents(t)
 	s := newWorkspaceServer(t)
 	_, task := s.add("parser", store.TaskStatusBacklog)
-	s.start()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.Header.Set("Authorization", "Bearer key-1")
-		s.sc.Srv.Handler.ServeHTTP(w, r)
-	}))
-	t.Cleanup(srv.Close)
+	srv := s.open()
 	ask(t, http.MethodPut, srv.URL+"/api/env", map[string]any{"notify_waiting": true}, nil)
 	said := listenTo(t, srv.URL+"/api/notices/stream", "notice")
 	ask(t, http.MethodPatch, srv.URL+task, map[string]any{"status": "in_progress"}, nil)

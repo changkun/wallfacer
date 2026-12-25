@@ -904,8 +904,26 @@ export interface Note {
   people: string[] | null;
   /** the one it comes from, as it was then */
   event?: CalendarEvent;
+  brief?: NoteBrief;
   write_up: NoteWriteUp;
   proposals: NoteProposal[] | null;
+}
+
+/**
+ * A Brief is a page about what matters for an event, and how far the agent is that
+ * writes it. It is no part of the text of the note: an agent wrote it before anybody
+ * had said anything.
+ */
+export interface NoteBrief {
+  state: NoteWriteUpState;
+  /** why it failed */
+  problem?: NoteProblem;
+  /** when it began, or ended */
+  since?: string;
+  /** Markdown; an older one stays until there is a new one */
+  text?: string;
+  /** the notes that it was made from */
+  from?: NoteReference[];
 }
 
 /** An Entry is a note in a list. */
@@ -977,6 +995,13 @@ export interface NoteProposal {
 
 /** A Kind is what something to do should become. */
 export type NoteProposalKind = 'spec' | 'task';
+
+/** A Reference names a note as it was called then. It may have been deleted since. */
+export interface NoteReference {
+  id: string;
+  title: string;
+  at: string;
+}
 
 /** noteTranscript is what was said. */
 export interface NoteTranscript {
@@ -2274,9 +2299,9 @@ export interface Task {
    */
   depends_on?: string[];
   /**
-   * ScheduledAt is an optional future time before which the task will not
-   * be auto-promoted from backlog. Nil means "run as soon as there is
-   * capacity" (the existing default behavior).
+   * ScheduledAt is when the task starts by itself, once there is room and what it
+   * depends on has landed. Without one it starts as soon as that is so, and only
+   * while the workspace starts tasks. It is nil once the task has started.
    */
   scheduled_at?: string;
   /**

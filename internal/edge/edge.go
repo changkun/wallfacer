@@ -28,7 +28,7 @@ type Edge struct {
 // New puts the edge around the core. It has no sign-in and no server to share
 // comments over, and nothing follows what the person planned; Start adds these.
 func New(core *handler.Handler, book *calendar.Book) *Edge {
-	e := &Edge{core: core, sharing: &coordinationGate{}, agenda: agenda{book: book, crier: notice.NewCrier(notice.System)}}
+	e := &Edge{core: core, sharing: &coordinationGate{}, agenda: agenda{core: core, book: book, crier: notice.NewCrier(notice.System)}}
 	core.SetHost(e)
 	return e
 }

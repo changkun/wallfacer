@@ -29,14 +29,15 @@ var (
 // WriteUpNote has an agent write up a note. The answer comes at once, and the note says
 // how far it is.
 func (b *Board) WriteUpNote(w http.ResponseWriter, r *http.Request) {
-	n, err := b.WriteUp(r.Context(), r.PathValue("note"))
+	n, err := b.writeUp(r.Context(), r.PathValue("note"), nil)
 	answerNote(w, r, http.StatusAccepted, n, err)
 }
 
-// WriteUp has an agent write up a note in the background. ctx says who wants it, because
+// writeUp has an agent write up a note in the background. ctx says who wants it, because
 // the agent is told of the tasks that they may see; with nobody signed in that is all of
-// them. The error is one of [notes.Folder.Begin]; how it ends is in the note.
-func (b *Board) WriteUp(ctx context.Context, id string) (notes.Note, error) {
+// them. The error is one of [notes.Folder.Begin]. How it ends is in the note, with which
+// done is called unless it is nil.
+func (b *Board) writeUp(ctx context.Context, id string, done func(context.Context, notes.Note)) (notes.Note, error) {
 	folder, known := b.Notes(), b.knownWork(ctx)
 	n, err := folder.Begin(id)
 	if err != nil {
@@ -45,6 +46,12 @@ func (b *Board) WriteUp(ctx context.Context, id string) (notes.Note, error) {
 	b.goBackground("note", func() {
 		if err := folder.WriteUp(b.open, id, b.AnswerWithoutTools, known); err != nil && !errors.Is(err, notes.ErrNotFound) {
 			logger.Handler.Warn("a note was not written up", "workspace", b.id, "note", id, "error", err)
+		}
+		if done == nil {
+			return
+		}
+		if n, err := folder.Read(id); err == nil {
+			done(b.open, n)
 		}
 	})
 	return n, nil

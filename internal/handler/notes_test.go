@@ -18,9 +18,7 @@ import (
 
 	"latere.ai/x/pkg/httpjson"
 
-	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/executor"
-	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/notes"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -341,40 +339,4 @@ func TestNotes_Spec(t *testing.T) {
 // specNamed is the text of a spec with this title.
 func specNamed(title string) string {
 	return "---\ntitle: " + title + "\nstatus: drafted\neffort: small\ncreated: 2026-12-25\nupdated: 2026-12-25\nauthor: a\n---\n\n# " + title + "\n"
-}
-
-// TestNotes_OfAnEvent makes the note of an event and has it written up without a request,
-// while nobody looks at the workspace.
-func TestNotes_OfAnEvent(t *testing.T) {
-	t.Parallel()
-	a := newManagedAPI(t, t.TempDir())
-	a.writes(t, map[string]string{"title": "Ship"})
-	start := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
-	event := calendar.Event{Calendar: "own", UID: "u1", Title: "Planning", Start: start, End: start.Add(time.Hour), People: []calendar.Person{{Name: "Anna"}}}
-	var made notes.Note
-	must(t, a.h.AtWorkspace(a.ws, func(b *handler.Board) (err error) {
-		if made, err = b.Notes().ForEvent(event); err != nil {
-			return err
-		}
-		if made, err = b.Notes().AddTranscript(made.ID, []notes.Line{{At: time.Minute, Speaker: "Bob", Text: "Ship it."}}); err != nil {
-			return err
-		}
-		made, err = b.WriteUp(t.Context(), made.ID)
-		return err
-	}))
-	a.settle(t)
-	n := a.readNote(t, made.ID)
-	if n.Title != "Planning" || !n.At.Equal(start) || !slices.Equal(n.People, []string{"Anna", "Bob"}) || n.WriteUp.State != notes.Written || !n.Proposals[0].Found {
-		t.Errorf("the note is %+v", n)
-	}
-	must(t, a.h.AtWorkspace(a.ws, func(b *handler.Board) error {
-		again, err := b.Notes().ForEvent(event)
-		if again.ID != made.ID {
-			t.Errorf("the event has the second note %+v", again)
-		}
-		return err
-	}))
-	if err := a.h.AtWorkspace("nothing", func(*handler.Board) error { return nil }); err == nil {
-		t.Error("a workspace that is not there was opened")
-	}
 }

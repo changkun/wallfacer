@@ -514,6 +514,11 @@ var Routes = []Route{
 		Tags:        []string{"notes"},
 	},
 	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/notes/{note}/brief", Name: "WriteNoteBrief",
+		Description: "Have an agent without tools write a brief about the event of a note. The answer comes at once.",
+		Tags:        []string{"notes"},
+	},
+	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/notes/{note}/write-up", Name: "WriteUpNote",
 		Description: "Have an agent without tools write a note up. The answer comes at once.",
 		Tags:        []string{"notes"},
@@ -1024,6 +1029,11 @@ var Routes = []Route{
 		Method: http.MethodPut, Pattern: "/api/schedule/plan", Name: "PlanEvent",
 		Description: "Set what should happen at an event or at each of a series. An empty plan takes the old one away.",
 		Tags:        []string{"schedule"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/notes/event", Name: "OpenEventNote",
+		Description: "The note of an event of the schedule, which is named by its calendar, its uid and its start. It is made when there is none.",
+		Tags:        []string{"schedule", "notes"},
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/notices/stream", Name: "StreamNotices",

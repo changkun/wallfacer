@@ -17,6 +17,8 @@ import (
 	"latere.ai/x/wallfacer/internal/calendar"
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/pkg/sse"
 )
@@ -51,6 +53,7 @@ const longestSchedule = 100 * 24 * time.Hour
 // agenda is what is coming for the person whose computer this is, and how they are
 // told of it.
 type agenda struct {
+	core  *handler.Handler
 	book  *calendar.Book
 	crier *notice.Crier
 }
@@ -60,8 +63,23 @@ func (a agenda) follow(ctx context.Context) {
 	a.book.Follow(ctx, func(ctx context.Context, s calendar.Step) {
 		if s.Action == calendar.Remind {
 			a.crier.Say(ctx, reminder(s.Event, time.Now()))
+			return
+		}
+		if err := a.core.AtWorkspace(s.Plan.Workspace, func(b *handler.Board) error { return b.AtEvent(ctx, s) }); err != nil {
+			logger.Main.Error("schedule: what was planned for an event did not happen", "event", s.Event.UID, "action", s.Action, "error", err)
+			n := reminder(s.Event, time.Now())
+			n.Text = undone[s.Action] + ". The server log has the reason."
+			a.crier.Say(ctx, n)
 		}
 	})
+}
+
+// undone says what did not happen at an event.
+var undone = map[calendar.Action]string{
+	calendar.Prepare:   "Its brief could not be written",
+	calendar.TakeNotes: "Its note could not be made",
+	calendar.WriteUp:   "Its note could not be written up",
+	calendar.StartTask: "Its task could not be started",
 }
 
 // reminder is what the person is told about an event that begins soon.
@@ -71,7 +89,7 @@ func reminder(e calendar.Event, now time.Time) notice.Notice {
 		text += " · " + e.Place
 	}
 	query := url.Values{"event": {e.UID}, "at": {e.Start.UTC().Format(time.RFC3339)}}
-	return notice.Notice{Title: e.Title, Text: text, Call: e.Call, Path: "/schedule?" + query.Encode()}
+	return notice.Notice{Title: e.Label(), Text: text, Call: e.Call, Path: "/schedule?" + query.Encode()}
 }
 
 // scheduleAnswer is what is coming between two times.
@@ -233,6 +251,28 @@ func (a agenda) PlanEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// OpenEventNote handles POST …/notes/event: the note that the workspace has for an event,
+// which is made when there is none.
+func (a agenda) OpenEventNote(b *handler.Board, w http.ResponseWriter, r *http.Request) {
+	req, ok := failure.Decode[struct {
+		Calendar string    `json:"calendar"`
+		UID      string    `json:"uid"`
+		Start    time.Time `json:"start"`
+	}](w, r)
+	if !ok {
+		return
+	}
+	e, err := a.book.Event(r.Context(), req.Calendar, req.UID, req.Start)
+	switch {
+	case errors.Is(err, calendar.ErrNoSuchEntry):
+		failEventNotFound.Answer(w, r, err)
+	case err != nil:
+		failScheduleNotRead.Answer(w, r, err)
+	default:
+		b.OpenNoteOf(w, r, e)
+	}
 }
 
 // failEvent answers a request about an event that did not work.

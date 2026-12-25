@@ -60,6 +60,7 @@ func failNote(w http.ResponseWriter, r *http.Request, err error, otherwise failu
 		notes.ErrNotFound: failNoteNotFound, notes.ErrRecord: failNoteRecord, notes.ErrNoProposal: failProposalNotFound,
 		notes.ErrTooLong: failTranscriptTooLong, notes.ErrNotText: failTranscriptNotText, notes.ErrNoWords: failTranscriptEmpty,
 		notes.ErrWriting: failNoteWriting, notes.ErrWritten: failNoteWritten, notes.ErrEmpty: failNoteEmpty,
+		notes.ErrNoEvent: failNoteNoEvent,
 	} {
 		if errors.Is(err, known) {
 			fail(w, r, f, err)

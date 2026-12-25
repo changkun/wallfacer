@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 194,
+  "route_count": 196,
   "routes": [
     {
       "method": "GET",
@@ -744,6 +744,15 @@
       "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/transcript",
       "name": "AddNoteTranscript",
       "description": "Add a transcript to a note: plain text, .vtt or .srt.",
+      "tags": [
+        "notes"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/notes/{note}/brief",
+      "name": "WriteNoteBrief",
+      "description": "Have an agent without tools write a brief about the event of a note. The answer comes at once.",
       "tags": [
         "notes"
       ]
@@ -1631,6 +1640,16 @@
       "description": "Set what should happen at an event or at each of a series. An empty plan takes the old one away.",
       "tags": [
         "schedule"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/notes/event",
+      "name": "OpenEventNote",
+      "description": "The note of an event of the schedule, which is named by its calendar, its uid and its start. It is made when there is none.",
+      "tags": [
+        "schedule",
+        "notes"
       ]
     },
     {

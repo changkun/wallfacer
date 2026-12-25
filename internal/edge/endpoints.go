@@ -94,6 +94,7 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"UpdateEvent":    {serve: e.agenda.UpdateEvent},
 		"DeleteEvent":    {serve: e.agenda.DeleteEvent},
 		"PlanEvent":      {serve: e.agenda.PlanEvent},
+		"OpenEventNote":  {board: e.agenda.OpenEventNote},
 		"StreamNotices":  {serve: e.agenda.StreamNotices},
 
 		// The calendars that the person has connected. Their secrets are on this
@@ -132,6 +133,7 @@ func (e *Edge) ownEndpoints() map[string]endpoint {
 		"DeleteNote":        {board: (*handler.Board).DeleteNote},
 		"GetNoteTranscript": {board: (*handler.Board).GetNoteTranscript},
 		"AddNoteTranscript": {board: (*handler.Board).AddNoteTranscript, bodyLimit: constants.BodyLimitFile},
+		"WriteNoteBrief":    {board: (*handler.Board).WriteNoteBrief},
 		"WriteUpNote":       {board: (*handler.Board).WriteUpNote},
 		"AcceptProposal":    {board: (*handler.Board).AcceptProposal, needsFolder: true},
 		"DismissProposal":   {board: (*handler.Board).DismissProposal},
