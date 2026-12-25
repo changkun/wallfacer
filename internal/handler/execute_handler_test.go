@@ -542,8 +542,8 @@ func TestCancelTask_RejectsDone(t *testing.T) {
 
 	w := patchTaskAction(t, h, task.ID, `{"status":"cancelled"}`)
 
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for done task, got %d", w.Code)
+	if w.Code != http.StatusConflict {
+		t.Errorf("expected 409 for done task, got %d", w.Code)
 	}
 }
 

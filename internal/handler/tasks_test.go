@@ -470,7 +470,7 @@ func TestUpdateTask_RetryWithNewPrompt(t *testing.T) {
 	}
 }
 
-// TestDeleteTask_NotFound verifies that deleting a non-existent task returns 500.
+// TestDeleteTask_NotFound verifies that deleting a non-existent task returns 404.
 func TestDeleteTask_NotFound(t *testing.T) {
 	h := newTestHandler(t)
 	id := uuid.New()
@@ -478,8 +478,8 @@ func TestDeleteTask_NotFound(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.DeleteTask(w, req, id)
 
-	if w.Code != http.StatusInternalServerError {
-		t.Errorf("expected 500 for non-existent task, got %d", w.Code)
+	if w.Code != http.StatusNotFound {
+		t.Errorf("expected 404 for non-existent task, got %d", w.Code)
 	}
 }
 

@@ -245,6 +245,14 @@ committed: the commit log already holds that.
   backlog is refused with a sentence. It was answered as done and dropped. The
   limits of a task that waits or has failed can be raised, now also its time.
 
+- Deleting a running task stops its agent. The agent went on in a working copy
+  that was gone, and the task came back from the trash as running. A task whose
+  changes are being committed can be deleted when that is done, and one that
+  cannot be moved to the trash keeps its work.
+
+- A task that is cancelled between two turns of its agent does not start the
+  next one.
+
 - A routine runs an interval after its last run, also when the server was
   restarted in between; one that is overdue runs at once. Every restart began
   the interval again.

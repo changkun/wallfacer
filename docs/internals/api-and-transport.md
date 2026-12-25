@@ -93,7 +93,7 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `POST /api/tasks/{id}/move` | Put a backlog task right after the one in `{"after": "<id>"}`, or first with `null`. The whole backlog is numbered anew as one change |
 | **Task instance operations ({id})** | |
 | `PATCH /api/tasks/{id}` | Update task fields: status, prompt, timeout, harness, dependencies, fresh_start. Also absorbs the pure transitions: `status=cancelled` (kills the worker, discards worktrees, cascades to routine children), `archived=true`/`false` (archive/unarchive a done or cancelled task), and `deleted=false` (restore a soft-deleted task). Prompt, criteria, harness, model, patterns and schedule can be changed only in the backlog, the limits (`timeout`, `max_cost_usd`, `max_input_tokens`) also while the task waits or has failed; anything else answers 409 `task_not_in_backlog` and changes nothing. |
-| `DELETE /api/tasks/{id}` | Soft-delete a task (tombstone); data retained within retention window |
+| `DELETE /api/tasks/{id}` | Soft-delete a task (tombstone); data retained within retention window. A running task is cancelled first; one in `committing` answers 409 `task_committing` |
 | `GET /api/tasks/{id}/events` | Task event timeline; supports cursor pagination (`after`, `limit`) and type filtering (`types`) |
 | `POST /api/tasks/{id}/feedback` | Submit a feedback message to a waiting task |
 | `POST /api/tasks/{id}/done` | Mark a waiting task as done and trigger commit-and-push |

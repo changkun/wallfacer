@@ -298,12 +298,12 @@ func (h *Handler) UpdateTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		// check below so cancelling a routine card still runs its cascade,
 		// matching the old POST /api/tasks/{id}/cancel behavior.
 		if newStatus == store.TaskStatusCancelled {
-			if !cancellableStatuses[oldStatus] {
-				http.Error(w, "task cannot be cancelled in its current status", http.StatusBadRequest)
+			switch err := h.applyCancel(r.Context(), s, id); {
+			case errors.Is(err, errNotCancellable):
+				fail(w, r, failTaskNotCancellable, nil)
 				return
-			}
-			if err := h.applyCancel(r.Context(), *task); err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
+			case err != nil:
+				fail(w, r, failTaskNotSaved, err)
 				return
 			}
 			updated, err := s.GetTask(r.Context(), id)
@@ -457,31 +457,73 @@ func parseSchedule(raw jsontext.Value) (*store.Schedule, error) {
 	return &store.Schedule{At: at}, nil
 }
 
-// DeleteTask soft-deletes a task by writing a tombstone. The task data is
-// retained on disk for the configured retention period so it can be restored.
+var (
+	failTaskNotCancellable = newFailure(http.StatusConflict, "task_not_cancellable",
+		"The task is over or its changes are being committed, so it cannot be cancelled. Look at its present state.")
+	failTaskCommitting = newFailure(http.StatusConflict, "task_committing",
+		"The changes of the task are being committed. Delete it when that is done.")
+)
+
+// DeleteTask puts a task in the trash, where it stays until it is purged. Its
+// agent is stopped, and its working copy does not go into the trash.
 func (h *Handler) DeleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	// reason is optional; an empty or absent body is fine.
-	req, ok := httpjson.DecodeOptionalBody[struct {
+	req, ok := decodeOptionalBody[struct {
 		Reason string `json:"reason"`
 	}](w, r)
 	if !ok {
 		return
 	}
-	s, ok2 := h.requireStore(w, r)
-	if !ok2 {
+	s, ok := h.requireStore(w, r)
+	if !ok {
 		return
 	}
-	if task, err := s.GetTask(r.Context(), id); err == nil {
-		if len(task.WorktreePaths) > 0 {
-			h.runner.CleanupWorktrees(id, task.WorktreePaths, task.BranchName)
-		}
-	}
-	if err := s.DeleteTask(r.Context(), id, req.Reason); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+	if _, err := s.GetTask(r.Context(), id); err != nil {
+		fail(w, r, failTaskNotFound, nil)
 		return
+	}
+	task, err := h.moveToTrash(r.Context(), s, id, req.Reason)
+	if task != nil && task.Status == store.TaskStatusInProgress {
+		h.runner.KillContainer(id) // also when only the cancellation was stored
+	}
+	switch {
+	case errors.Is(err, errCommitting):
+		fail(w, r, failTaskCommitting, nil)
+		return
+	case err != nil:
+		fail(w, r, failTaskNotSaved, err)
+		return
+	}
+	if len(task.WorktreePaths) > 0 {
+		h.runner.CleanupWorktrees(id, task.WorktreePaths, task.BranchName)
 	}
 	h.cascadeArchiveThreadsForTask(id.String())
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// errCommitting refuses to delete a task whose working copy is in use.
+var errCommitting = errors.New("the task is being committed")
+
+// moveToTrash stores that the task is deleted and answers how it was. A running
+// one is cancelled as well, because nothing works on it when it is restored. It
+// holds promoteMu, so that no automation starts or submits the task meanwhile.
+func (h *Handler) moveToTrash(ctx context.Context, s *store.Store, id uuid.UUID, reason string) (*store.Task, error) {
+	promoteMu.Lock()
+	defer promoteMu.Unlock()
+	task, err := s.GetTask(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	switch task.Status {
+	case store.TaskStatusCommitting:
+		return nil, errCommitting
+	case store.TaskStatusInProgress:
+		if err := s.CancelTask(ctx, id); err != nil {
+			return nil, err
+		}
+		h.insertEventOrLogTo(ctx, s, id, store.EventTypeStateChange,
+			store.NewStateChangeData(task.Status, store.TaskStatusCancelled, store.TriggerUser, nil))
+	}
+	return task, s.DeleteTask(ctx, id, reason)
 }
 
 // applyRestore removes the tombstone from a soft-deleted task, making it
