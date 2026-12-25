@@ -9,17 +9,17 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags } from '@lezer/highlight';
 
 export const consoleHighlight = HighlightStyle.define([
-  { tag: [tags.keyword, tags.modifier, tags.typeName, tags.self], color: 'var(--err)' },
-  { tag: [tags.function(tags.variableName), tags.className, tags.definition(tags.variableName)], color: 'var(--purple)' },
-  { tag: [tags.attributeName, tags.number, tags.bool, tags.null, tags.operator, tags.meta, tags.propertyName], color: 'var(--run)' },
+  { tag: [tags.keyword, tags.modifier, tags.typeName, tags.self], color: 'var(--err-ink)' },
+  { tag: [tags.function(tags.variableName), tags.className, tags.definition(tags.variableName)], color: 'var(--purple-ink)' },
+  { tag: [tags.attributeName, tags.number, tags.bool, tags.null, tags.operator, tags.meta, tags.propertyName], color: 'var(--run-ink)' },
   { tag: [tags.string, tags.regexp, tags.special(tags.string)], color: 'color-mix(in srgb, var(--run) 60%, var(--ink))' },
-  { tag: [tags.standard(tags.variableName), tags.atom], color: 'var(--warn)' },
+  { tag: [tags.standard(tags.variableName), tags.atom], color: 'var(--warn-ink)' },
   { tag: [tags.comment, tags.lineComment, tags.blockComment], color: 'var(--ink-3)', fontStyle: 'italic' },
-  { tag: [tags.tagName, tags.quote], color: 'var(--ok)' },
-  { tag: tags.heading, color: 'var(--run)', fontWeight: '700' },
-  { tag: tags.list, color: 'var(--warn)' },
-  { tag: tags.link, color: 'var(--accent)', textDecoration: 'underline' },
-  { tag: tags.invalid, color: 'var(--err)', textDecoration: 'underline' },
+  { tag: [tags.tagName, tags.quote], color: 'var(--ok-ink)' },
+  { tag: tags.heading, color: 'var(--run-ink)', fontWeight: '700' },
+  { tag: tags.list, color: 'var(--warn-ink)' },
+  { tag: tags.link, color: 'var(--accent-ink)', textDecoration: 'underline' },
+  { tag: tags.invalid, color: 'var(--err-ink)', textDecoration: 'underline' },
 ]);
 
 // The chrome: page surface, sunk gutters, the accent caret and ring.
@@ -34,7 +34,7 @@ function chrome(dark: boolean): Extension {
     '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--ink) 4%, transparent)' },
     '.cm-gutters': {
       backgroundColor: 'var(--bg-sunk)',
-      color: 'var(--ink-4)',
+      color: 'var(--ink-3)',
       borderRight: '1px solid var(--rule)',
     },
     '.cm-activeLineGutter': { backgroundColor: 'color-mix(in srgb, var(--ink) 6%, transparent)', color: 'var(--ink-2)' },
