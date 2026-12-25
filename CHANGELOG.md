@@ -117,6 +117,14 @@ you update.
 
 - A task whose test could not be started can be tested again.
 
+- When you retry a task that waited for you, the time it waited ends on its
+  timeline.
+
+- API: `PATCH /api/tasks/{id}` with a new prompt and `"status": "in_progress"`
+  starts the agent with the new prompt. It got the old one. Of the statuses only
+  `in_progress`, `backlog` and `cancelled` can be set; others left a task without
+  an agent, or an agent at work on a task that seemed to wait.
+
 - When your uncommitted changes in a folder do not fit with what a task merged,
   the timeline of the task says so and how to get them back. Git kept them in its
   stash, and nothing told you.

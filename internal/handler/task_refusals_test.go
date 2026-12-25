@@ -21,6 +21,7 @@ func TestTaskAction_Refusals(t *testing.T) {
 	t.Parallel()
 	const (
 		backlog    = store.TaskStatusBacklog
+		inProgress = store.TaskStatusInProgress
 		waiting    = store.TaskStatusWaiting
 		failed     = store.TaskStatusFailed
 		committing = store.TaskStatusCommitting
@@ -69,6 +70,11 @@ func TestTaskAction_Refusals(t *testing.T) {
 		{backlog, "", "", `{"status":"backlog"}`, http.StatusConflict, "task_status_not_allowed"},
 		{backlog, "", "", `{"status":"done"}`, http.StatusConflict, "task_status_not_allowed"},
 		{waiting, "s", "", `{"status":"done"}`, http.StatusConflict, "task_status_not_allowed"},
+		{waiting, "s", "", `{"status":"committing"}`, http.StatusConflict, "task_status_not_allowed"},
+		{inProgress, "s", "", `{"status":"waiting"}`, http.StatusConflict, "task_status_not_allowed"},
+		{inProgress, "s", "", `{"status":"backlog"}`, http.StatusConflict, "task_status_not_allowed"},
+		{inProgress, "s", "", `{"status":"failed"}`, http.StatusConflict, "task_status_not_allowed"},
+		{committing, "s", "", `{"status":"done"}`, http.StatusConflict, "task_status_not_allowed"},
 		{waiting, "s", "", `{"status":"in_progress"}`, http.StatusConflict, "task_start_needs_action"},
 		{committing, "s", "", `{"status":"cancelled"}`, http.StatusConflict, "task_not_cancellable"},
 	}

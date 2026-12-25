@@ -2,7 +2,7 @@
 
 This page follows one task from the moment it is created until it is done, failed or cancelled. You learn which states it can be in, what one run of its agent consists of, what a person or the automation can do with it, and what happens when something goes wrong.
 
-The states are defined in `internal/store/models.go`, a run is carried out by `internal/runner`, and the actions of a person arrive in `internal/handler/tasks.go` and `internal/handler/execute.go`. To follow a run in the code, start at `Run` in `internal/runner/execute.go`.
+The states are defined in `internal/store/models.go`, a run is carried out by `internal/runner`, and the actions of a person arrive in `internal/handler/tasks.go`, `tasks_update.go` and `execute.go`. To follow a run in the code, start at `Run` in `internal/runner/execute.go`.
 
 ## State Machine
 
@@ -51,6 +51,8 @@ A task is created by `POST /api/tasks`, or several at once by `POST /api/tasks/b
 After a task is stored, an agent writes a short title for it in the background, unless it has one.
 
 `PATCH /api/tasks/{id}` changes a task. Its tags and dependencies can change at any time, and everything else while it is in the backlog. While it is waiting or has failed, its limits can change too: the time, the cost and the number of input tokens. The prompt can also be changed in a chat about the task while it is in the backlog or waiting, see [Task Prompts](plan-mode.md#chats-about-a-task).
+
+Of the statuses, a request can set three: `in_progress` starts a task from the backlog, `backlog` retries one that has run, and `cancelled` cancels it. Every other status is refused, because only an agent or a commit brings a task there. If a request changes a task and starts it, the agent gets the task as changed.
 
 ### Dependencies
 

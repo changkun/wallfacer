@@ -71,7 +71,6 @@ func TestTaskChange_ChatsFollowTheStatus(t *testing.T) {
 		{store.TaskStatusBacklog, store.TaskStatusInProgress, true},
 		{store.TaskStatusWaiting, store.TaskStatusBacklog, false},
 		{store.TaskStatusFailed, store.TaskStatusBacklog, false},
-		{store.TaskStatusInProgress, store.TaskStatusWaiting, false},
 	} {
 		t.Run(string(tc.from+" to "+tc.to), func(t *testing.T) {
 			t.Parallel()
@@ -163,14 +162,13 @@ func TestTaskChange_StartsAsChanged(t *testing.T) {
 	}
 }
 
-// Only from the backlog does a move start an agent. A test that was put to
-// waiting by hand is no exception: nobody would work on it.
+// Only from the backlog does a move start an agent. A task that waits and is
+// still marked as being tested is no exception: nobody would work on it.
 func TestTaskChange_StoppedTestNeedsAnAction(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
 	id := a.seed(t, store.TaskStatusWaiting, "sess-1")
-	wantReply(t, a.post(id, "/test", ""), http.StatusOK, "testing")
-	wantReply(t, a.patch(id, `{"status":"waiting"}`), http.StatusOK, `"status":"waiting"`)
+	must(t, a.s.UpdateTaskTestRun(t.Context(), id, true, ""))
 	started := a.r.started()
 	wantReply(t, a.patch(id, `{"status":"in_progress"}`), http.StatusConflict, `"code":"task_start_needs_action"`)
 	if a.r.started() != started || a.status(t, id) != store.TaskStatusWaiting {

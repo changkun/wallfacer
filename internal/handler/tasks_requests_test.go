@@ -146,14 +146,16 @@ func TestTaskRequest_RetryAndStart(t *testing.T) {
 	}
 }
 
-// Moving a running task by hand records who moved it.
+// The timeline names the person as the one who started or retried a task.
 func TestTaskRequest_StatusChangeIsRecorded(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
-	id := a.seed(t, store.TaskStatusInProgress, "")
-	wantReply(t, a.patch(id, `{"status":"waiting"}`), http.StatusOK, `"status":"waiting"`)
-	if !a.hasEvent(t, id, store.EventTypeStateChange, `"to":"waiting"`) {
-		t.Error("no state change event for the move to waiting")
+	for from, to := range map[store.TaskStatus]string{store.TaskStatusBacklog: "in_progress", store.TaskStatusFailed: "backlog"} {
+		id := a.seed(t, from, "")
+		wantReply(t, a.patch(id, `{"status":"`+to+`"}`), http.StatusOK, `"status":"`+to+`"`)
+		if !a.hasEvent(t, id, store.EventTypeStateChange, `"to":"`+to+`","trigger":"user"`) {
+			t.Errorf("the move of a person from %s to %s is not on the timeline", from, to)
+		}
 	}
 }
 

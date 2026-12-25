@@ -36,7 +36,6 @@ func TestStoreFailure_TaskChangesAnswer500(t *testing.T) {
 		{"cancel", store.TaskStatusBacklog, 0, update, `{"status":"cancelled"}`},
 		{"budget", store.TaskStatusWaiting, 0, update, `{"max_cost_usd":1}`},
 		{"retry", store.TaskStatusWaiting, 0, update, `{"status":"backlog"}`},
-		{"other status", store.TaskStatusInProgress, 0, update, `{"status":"waiting"}`},
 		{"archive", store.TaskStatusDone, 0, update, `{"archived":true}`},
 		{"feedback: test verdict", store.TaskStatusWaiting, 0, feedback, `{"message":"go on"}`},
 		{"feedback: pending feedback", store.TaskStatusWaiting, 1, feedback, `{"message":"go on"}`},

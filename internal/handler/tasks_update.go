@@ -187,8 +187,9 @@ var retryableStatuses = map[store.TaskStatus]bool{
 	store.TaskStatusCancelled: true, store.TaskStatusWaiting: true,
 }
 
-// changeStatus moves a task to the status that c asks for, and starts or stops
-// its agent where that belongs to the move.
+// changeStatus starts, retries or cancels a task. Every other status is where an
+// agent or a commit brings it: a request that only stored one would leave an
+// agent at work on a task that seems to wait, or a commit that never begins.
 func (h *Handler) changeStatus(ctx context.Context, s *store.Store, task *store.Task, c *taskChange) *refusal {
 	to := *c.Status
 	if to == store.TaskStatusCancelled { // a routine can be cancelled, but not moved
@@ -206,12 +207,9 @@ func (h *Handler) changeStatus(ctx context.Context, s *store.Store, task *store.
 		// Feedback, resume and test start an agent. This would not, and the task
 		// would stay in progress with nobody at work.
 		return &refusal{failure: failTaskStartByAction}
+	default:
+		return &refusal{failure: failTaskStatus}
 	}
-	if err := s.UpdateTaskStatus(ctx, task.ID, to); err != nil {
-		return taskRefusal(err)
-	}
-	h.recordMove(ctx, s, task, to)
-	return nil
 }
 
 // checkMove returns what stands in the way of moving the task, or nil. Whether
