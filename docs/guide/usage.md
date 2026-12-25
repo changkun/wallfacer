@@ -29,8 +29,8 @@ Start here for the full reading order.
 
 ### Operate
 
-- [Automation](automation.md). Autoimplement, auto-test, auto-submit, auto-retry, circuit breakers.
-- [Oversight](oversight.md). Oversight summaries, timelines, logs, diff review, cost and usage analytics.
+- [Automation](automation.md). What Wallfacer does by itself, how results are checked, retries, and what stops it.
+- [Oversight](oversight.md). What the agents did and changed, what it cost, how long it took.
 - [Mission Control](mission-control.md). The unified spec and task graph, acting on the pipeline.
 - [Workspaces](workspaces.md). Workspace management, git integration, branches, GitHub.
 - [Configuration](configuration.md). Settings, environment variables, harness selection, CLI reference, keyboard shortcuts.
