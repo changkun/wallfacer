@@ -1,0 +1,386 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package shipping
+
+import (
+	"cmp"
+	"errors"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/release"
+)
+
+// A Page shows where accepted work is, for all repositories of a workspace.
+//
+//ts:export ShippingPage
+type Page struct {
+	Repositories []Repository `json:"repositories"`
+	// Coming is the work of tasks that is not on its branch yet, the closest to
+	// it first.
+	Coming []Coming `json:"coming"`
+	// Others are the open pull requests that no task made, and OthersTotal says
+	// how many there are.
+	Others      []Coming `json:"others"`
+	OthersTotal int      `json:"others_total"`
+}
+
+// A TaskName is enough of a task to show it and to open it.
+//
+//ts:export ShippingTask
+type TaskName struct {
+	ID    uuid.UUID `json:"id"`
+	Title string    `json:"title"`
+}
+
+// Coming is one piece of work on its way to a branch.
+//
+//ts:export ShippingComing
+type Coming struct {
+	Repository string    `json:"repository"` // the name of the repository
+	Task       *TaskName `json:"task"`       // null for the pull request of somebody else
+	// Place is the place in the line of this wallfacer, from 1, or 0 when the work
+	// is not in it. Step is what is done with the first one.
+	Place int    `json:"place"`
+	Step  string `json:"step"`
+	// Pull is the pull request, or null.
+	Pull *Pull `json:"pull"`
+}
+
+// Pull is a pull request as the console shows it.
+//
+//ts:export ShippingPull
+type Pull struct {
+	Number     int                `json:"number"`
+	Title      string             `json:"title"`
+	URL        string             `json:"url"`
+	Author     string             `json:"author"`
+	Draft      bool               `json:"draft"`
+	Head       string             `json:"head"`
+	Checks     github.Checks      `json:"checks"`
+	Review     github.ReviewState `json:"review"`
+	AskedBy    []string           `json:"asked_by"`
+	WaitsForMe bool               `json:"waits_for_me"`
+	Conflict   bool               `json:"conflict"`
+	Ready      bool               `json:"ready"`
+	Auto       bool               `json:"auto"`
+	Queue      *github.Place      `json:"queue"`
+}
+
+// Repository is one repository of the workspace, with its branch.
+//
+//ts:export ShippingRepository
+type Repository struct {
+	Folder string `json:"folder"`
+	Name   string `json:"name"`
+	Branch string `json:"branch"`
+	URL    string `json:"url"` // its page on the host, or empty
+	// KnownAt is from when the state of the host is, and null when it is not
+	// known. Problem says why it is not known, or not newer.
+	KnownAt *time.Time  `json:"known_at"`
+	Problem HostProblem `json:"problem"`
+	// Checks is the state of the newest commit that is on the host.
+	Checks  github.CheckState `json:"checks"`
+	Failure *FailureNote      `json:"failure"`
+	// Waiting is what came onto the branch after the newest release, newest first.
+	Waiting      []Change `json:"waiting"`
+	WaitingTasks int      `json:"waiting_tasks"`
+	WaitingTotal int      `json:"waiting_total"` // in commits
+	// Next are the versions that can follow. Releasable is the commit to release,
+	// or empty when none has passed its checks.
+	Next       []string   `json:"next"`
+	Releasable string     `json:"releasable"`
+	Releases   []Released `json:"releases"`
+}
+
+// HostProblem is why the state of a host is missing or old.
+//
+//ts:export ShippingProblem
+type HostProblem string
+
+// The problems with a host. It is empty when there is none, and when a
+// repository is on no host that is known.
+const (
+	ProblemNotConnected HostProblem = "not_connected"
+	ProblemEnded        HostProblem = "connection_ended"
+	ProblemNoAccess     HostProblem = "no_access"
+	ProblemLimited      HostProblem = "limited"
+	ProblemNoAnswer     HostProblem = "no_answer"
+)
+
+func problemOf(err error) HostProblem {
+	switch {
+	case err == nil:
+		return ""
+	case errors.Is(err, github.ErrNotConnected), errors.Is(err, github.ErrNoApp):
+		return ProblemNotConnected
+	case errors.Is(err, github.ErrUnauthorized):
+		return ProblemEnded
+	case errors.Is(err, github.ErrNotFound), errors.Is(err, github.ErrForbidden):
+		return ProblemNoAccess
+	case errors.Is(err, github.ErrRateLimited):
+		return ProblemLimited
+	}
+	return ProblemNoAnswer
+}
+
+// FailureNote says since when the branch fails, and whose work can be the
+// reason.
+//
+//ts:export ShippingFailure
+type FailureNote struct {
+	Commit  string    `json:"commit"` // the first that failed
+	Subject string    `json:"subject"`
+	Since   time.Time `json:"since"`
+	// Tasks are those with a commit that can be the reason. When others have one
+	// too, Others is true.
+	Tasks  []TaskName `json:"tasks"`
+	Others bool       `json:"others"`
+}
+
+// Change is the work of one task on the branch, or one commit that no task made.
+//
+//ts:export ShippingChange
+type Change struct {
+	Task   *TaskName         `json:"task"`
+	Title  string            `json:"title"`
+	Commit string            `json:"commit"` // the last one
+	At     time.Time         `json:"at"`
+	Checks github.CheckState `json:"checks"`
+}
+
+// Released is one release.
+//
+//ts:export ShippingRelease
+type Released struct {
+	Tag   string    `json:"tag"`
+	At    time.Time `json:"at"`
+	Tasks int       `json:"tasks"`
+	URL   string    `json:"url"` // its page on the host, or empty
+}
+
+// A Source is what git and the host know about one repository.
+type Source struct {
+	Folder  string
+	Name    string
+	Branch  string
+	URL     string // of the page on the host
+	OnHost  bool   // the remote is on a host that can be asked
+	History release.History
+	Known   Known
+}
+
+// Work is what a task did, or does, in one repository.
+type Work struct {
+	Task   TaskName
+	Folder string
+	// Base and Tip are the commits before and at the end of its work on the
+	// branch, once it is there.
+	Base, Tip string
+	// PullID is its open pull request, or empty.
+	PullID string
+	// Place and Step are where it is in the line of this wallfacer.
+	Place int
+	Step  string
+}
+
+// Build makes the page from what is known.
+func Build(sources []Source, work []Work) Page {
+	page := Page{Repositories: []Repository{}, Coming: []Coming{}, Others: []Coming{}}
+	for _, s := range sources {
+		mine := slices.DeleteFunc(slices.Clone(work), func(w Work) bool { return w.Folder != s.Folder })
+		page.Repositories = append(page.Repositories, repository(s, mine))
+		page.coming(s, mine)
+	}
+	slices.SortStableFunc(page.Coming, func(a, b Coming) int { return cmp.Compare(a.distance(), b.distance()) })
+	return page
+}
+
+func repository(s Source, work []Work) Repository {
+	r := Repository{
+		Folder: s.Folder, Name: s.Name, Branch: s.Branch, URL: s.URL,
+		Next: append([]string{}, s.History.Next...), WaitingTotal: s.History.WaitingTotal, Releases: []Released{},
+	}
+	if s.OnHost {
+		r.Problem = problemOf(s.Known.Err)
+	}
+	commits := s.Known.State.Commits
+	if !s.Known.At.IsZero() {
+		r.KnownAt = &s.Known.At
+	}
+	if len(commits) > 0 {
+		r.Checks = commits[0].Checks.State
+	}
+	r.Waiting = changes(s.History.Waiting, work, commits)
+	r.WaitingTasks = tasksIn(r.Waiting)
+	r.Failure = failureNote(s, work)
+	r.Releasable = releasable(s)
+	for _, rel := range s.History.Releases {
+		r.Releases = append(r.Releases, Released{Tag: rel.Tag, At: rel.At, Tasks: tasksIn(changes(rel.Commits, work, nil))})
+	}
+	if page := s.Known.State.Release; page != nil && len(r.Releases) > 0 {
+		r.Releases[0].URL = page.URL
+	}
+	return r
+}
+
+// releasable is the newest commit that waits and whose checks passed. Where
+// nothing is checked, there is nothing to wait for.
+func releasable(s Source) string {
+	if len(s.History.Waiting) == 0 {
+		return ""
+	}
+	checked := slices.ContainsFunc(s.Known.State.Commits, func(c github.Commit) bool { return c.Checks.State != "" })
+	if !checked {
+		return s.History.Waiting[0].Hash
+	}
+	passed := Releasable(s.Known.State.Commits)
+	if !slices.ContainsFunc(s.History.Waiting, func(c release.Commit) bool { return c.Hash == passed }) {
+		return ""
+	}
+	return passed
+}
+
+// changes groups commits, newest first, by the task that made them.
+func changes(commits []release.Commit, work []Work, checked []github.Commit) []Change {
+	list := []Change{}
+	var open *Work // the task whose commits are passed at the moment
+	for _, c := range commits {
+		if open != nil && c.Hash != open.Base {
+			continue
+		}
+		open = nil
+		change := Change{Title: c.Subject, Commit: c.Hash, At: c.At, Checks: checksOf(checked, c.Hash)}
+		if i := slices.IndexFunc(work, func(w Work) bool { return w.Tip == c.Hash }); i >= 0 {
+			change.Task, change.Title = &work[i].Task, work[i].Task.Title
+			if work[i].Base != "" {
+				open = &work[i]
+			}
+		}
+		list = append(list, change)
+	}
+	return list
+}
+
+func tasksIn(changes []Change) int {
+	n := 0
+	for _, c := range changes {
+		if c.Task != nil {
+			n++
+		}
+	}
+	return n
+}
+
+func checksOf(commits []github.Commit, hash string) github.CheckState {
+	for _, c := range commits {
+		if c.Hash == hash {
+			return c.Checks.State
+		}
+	}
+	return ""
+}
+
+func failureNote(s Source, work []Work) *FailureNote {
+	failure, fails := Failing(s.Known.State.Commits)
+	if !fails {
+		return nil
+	}
+	all := s.History.Waiting
+	for _, r := range s.History.Releases {
+		all = append(slices.Clip(all), r.Commits...)
+	}
+	note := &FailureNote{Commit: failure.First, Tasks: []TaskName{}}
+	// A commit belongs to the change that it is in or below.
+	for i, c := range all {
+		if c.Hash == failure.First {
+			note.Subject, note.Since = c.Subject, c.At
+		}
+		if !slices.Contains(failure.Suspects, c.Hash) {
+			continue
+		}
+		owner := ownerOf(all, i, work)
+		switch {
+		case owner == nil:
+			note.Others = true
+		case !slices.Contains(note.Tasks, owner.Task):
+			note.Tasks = append(note.Tasks, owner.Task)
+		}
+	}
+	return note
+}
+
+// ownerOf returns the work that the commit at i, of all with the newest first, is
+// part of: from its tip down to its base, which is not part of it.
+func ownerOf(all []release.Commit, i int, work []Work) *Work {
+	for at := i; at >= 0; at-- {
+		for w := range work {
+			if work[w].Tip != all[at].Hash {
+				continue
+			}
+			base := slices.IndexFunc(all, func(c release.Commit) bool { return c.Hash == work[w].Base })
+			if at == i || base > i {
+				return &work[w]
+			}
+			return nil
+		}
+	}
+	return nil
+}
+
+func (p *Page) coming(s Source, work []Work) {
+	inTask := map[string]bool{}
+	for _, w := range work {
+		c := Coming{Repository: s.Name, Task: &w.Task, Place: w.Place, Step: w.Step}
+		if w.PullID != "" {
+			inTask[w.PullID] = true
+			if i := slices.IndexFunc(s.Known.State.Pulls, func(p github.Pull) bool { return p.ID == w.PullID }); i >= 0 && s.Known.State.Pulls[i].State == github.PullOpen {
+				c.Pull = pullOf(s.Known.State.Pulls[i])
+			}
+		}
+		if c.Place > 0 || c.Pull != nil {
+			p.Coming = append(p.Coming, c)
+		}
+	}
+	mine := 0
+	for _, pull := range s.Known.State.Pulls {
+		switch {
+		case pull.State != github.PullOpen:
+		case inTask[pull.ID]:
+			mine++
+		default:
+			p.Others = append(p.Others, Coming{Repository: s.Name, Pull: pullOf(pull)})
+		}
+	}
+	p.OthersTotal += max(s.Known.State.PullsTotal-mine, 0)
+}
+
+func pullOf(p github.Pull) *Pull {
+	return &Pull{
+		Number: p.Number, Title: p.Title, URL: p.URL, Author: p.Author, Draft: p.Draft, Head: p.Head, Checks: p.Checks,
+		Review: p.Review, AskedBy: append([]string{}, p.AskedBy...), WaitsForMe: p.WaitsForMe, Conflict: p.Conflict, Ready: p.Ready, Auto: p.Auto, Queue: p.Queue,
+	}
+}
+
+// distance orders the work by how close it is to the branch: in the merge queue
+// by its place, then what can be merged, then what is in review, then the line of
+// this wallfacer.
+func (c Coming) distance() int {
+	const step = 1000
+	switch {
+	case c.Pull == nil:
+		return 4*step + c.Place
+	case c.Pull.Queue != nil:
+		return c.Pull.Queue.Position
+	case c.Pull.Ready:
+		return step
+	case c.Place > 0: // its last changes are on the way to the pull request
+		return 3*step + c.Place
+	default:
+		return 2 * step
+	}
+}

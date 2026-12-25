@@ -1,0 +1,182 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package shipping_test
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/release"
+	"latere.ai/x/wallfacer/internal/shipping"
+)
+
+func task(title string) shipping.TaskName { return shipping.TaskName{ID: uuid.New(), Title: title} }
+
+// commits makes commits from their hashes, the newest first.
+func commits(line string) []release.Commit {
+	var list []release.Commit
+	for hash := range strings.FieldsSeq(line) {
+		list = append(list, release.Commit{Hash: hash, Subject: "subject of " + hash})
+	}
+	return list
+}
+
+func one(t *testing.T, s shipping.Source, work ...shipping.Work) shipping.Repository {
+	t.Helper()
+	page := shipping.Build([]shipping.Source{s}, work)
+	if len(page.Repositories) != 1 {
+		t.Fatalf("page = %+v", page)
+	}
+	return page.Repositories[0]
+}
+
+func titles(changes []shipping.Change) string {
+	var all []string
+	for _, c := range changes {
+		all = append(all, c.Title+"@"+c.Commit)
+	}
+	return strings.Join(all, ", ")
+}
+
+func TestCommitsAreShownAsTheirTask(t *testing.T) {
+	logo, menus := task("New logo"), task("Smaller menus")
+	r := one(t, shipping.Source{History: release.History{
+		Waiting: commits("f e d c b"), WaitingTotal: 5, Next: []string{"v0.7.1"},
+		Releases: []release.Release{{Tag: "v0.7.0", Commits: commits("a9 a8 a7")}},
+	}},
+		// The logo has three commits, and one of a person came after it.
+		shipping.Work{Task: logo, Base: "b", Tip: "e"},
+		shipping.Work{Task: menus, Base: "a7", Tip: "a9"},
+	)
+	if got := titles(r.Waiting); got != "subject of f@f, New logo@e, subject of b@b" {
+		t.Errorf("waiting: %s", got)
+	}
+	if r.WaitingTasks != 1 || r.WaitingTotal != 5 || r.Releases[0].Tasks != 1 {
+		t.Errorf("%d tasks of %d commits wait, %d were released", r.WaitingTasks, r.WaitingTotal, r.Releases[0].Tasks)
+	}
+	if r.Releasable != "f" {
+		t.Errorf("without checks, %q can be released", r.Releasable)
+	}
+}
+
+func TestAFailureNamesTheTasksThatCanBeTheReason(t *testing.T) {
+	logo, menus, old := task("New logo"), task("Smaller menus"), task("Old")
+	work := []shipping.Work{{Task: logo, Base: "c", Tip: "e"}, {Task: menus, Base: "b", Tip: "c"}, {Task: old, Base: "0", Tip: "a"}}
+	source := func(checks string) shipping.Source {
+		return shipping.Source{
+			OnHost:  true,
+			History: release.History{Waiting: commits("f e d c b a"), WaitingTotal: 6},
+			Known:   shipping.Known{At: time.Now(), State: github.State{Commits: branch(checks)}},
+		}
+	}
+	for _, c := range []struct {
+		checks string
+		tasks  []shipping.TaskName
+		others bool
+		first  string
+	}{
+		{"f:running e:failed d c:passed", []shipping.TaskName{logo}, false, "e"},
+		{"f:running e d:failed c:passed", []shipping.TaskName{logo}, false, "d"},
+		{"f:passed e:failed d c:passed", nil, false, ""},
+		{"e:failed d:no_result c:no_result b:passed", []shipping.TaskName{logo, menus}, false, "e"},
+		{"f:failed e:no_result d c:passed", []shipping.TaskName{logo}, true, "f"},
+	} {
+		r := one(t, source(c.checks), work...)
+		if c.first == "" {
+			if r.Failure != nil {
+				t.Errorf("%s: %+v", c.checks, r.Failure)
+			}
+			continue
+		}
+		if r.Failure == nil || r.Failure.Commit != c.first || r.Failure.Subject != "subject of "+c.first ||
+			fmt.Sprint(r.Failure.Tasks) != fmt.Sprint(c.tasks) || r.Failure.Others != c.others {
+			t.Errorf("%s: %+v, want %v, others %v", c.checks, r.Failure, c.tasks, c.others)
+		}
+	}
+}
+
+func TestOnlyACommitThatPassedCanBeReleased(t *testing.T) {
+	for checks, want := range map[string]string{
+		"c:passed b:passed a:passed":  "c",
+		"c:failed b:passed a:passed":  "b",
+		"c:failed b:failed a:passed":  "", // a was released
+		"c:running b:running a":       "",
+		"c b a":                       "c", // nothing is checked here
+		"x:passed c:running b:failed": "",  // x is on the host and was not fetched yet
+	} {
+		r := one(t, shipping.Source{
+			History: release.History{Waiting: commits("c b"), WaitingTotal: 2},
+			Known:   shipping.Known{At: time.Now(), State: github.State{Commits: branch(checks)}},
+		})
+		if r.Releasable != want {
+			t.Errorf("%s: %q can be released, want %q", checks, r.Releasable, want)
+		}
+	}
+}
+
+func TestTheClosestToTheBranchComesFirst(t *testing.T) {
+	pull := func(id string, number int, change func(*github.Pull)) github.Pull {
+		p := github.Pull{ID: id, Number: number, State: github.PullOpen}
+		change(&p)
+		return p
+	}
+	api := shipping.Source{Folder: "/api", Name: "api", OnHost: true, Known: shipping.Known{At: time.Now(), State: github.State{PullsTotal: 71, Pulls: []github.Pull{
+		pull("review", 12, func(*github.Pull) {}),
+		pull("ready", 9, func(p *github.Pull) { p.Ready = true }),
+		pull("second", 7, func(p *github.Pull) { p.Queue = &github.Place{Position: 2} }),
+		pull("bob", 14, func(p *github.Pull) { p.Author = "bob"; p.WaitsForMe = true }),
+		pull("again", 13, func(*github.Pull) {}),
+		{ID: "gone", Number: 3, State: github.PullMerged},
+	}}}}
+	web := shipping.Source{Folder: "/web", Name: "web", OnHost: true, Known: shipping.Known{At: time.Now(), State: github.State{PullsTotal: 1, Pulls: []github.Pull{
+		pull("first", 5, func(p *github.Pull) { p.Queue = &github.Place{Position: 1} }),
+	}}}}
+	page := shipping.Build([]shipping.Source{api, web}, []shipping.Work{
+		{Task: task("in line, 2nd"), Folder: "/api", Place: 2},
+		{Task: task("in review"), Folder: "/api", PullID: "review"},
+		{Task: task("in line, 1st"), Folder: "/web", Place: 1, Step: "check"},
+		{Task: task("ready"), Folder: "/api", PullID: "ready"},
+		{Task: task("changes for its pull request"), Folder: "/api", PullID: "again", Place: 3},
+		{Task: task("queue, 2nd"), Folder: "/api", PullID: "second"},
+		{Task: task("queue, 1st"), Folder: "/web", PullID: "first"},
+		{Task: task("merged"), Folder: "/api", PullID: "gone", Tip: "x"},
+		{Task: task("on the branch"), Folder: "/api", Tip: "y"},
+	})
+	var got []string
+	for _, c := range page.Coming {
+		got = append(got, c.Repository+": "+c.Task.Title)
+	}
+	want := []string{"web: queue, 1st", "api: queue, 2nd", "api: ready", "api: in review", "api: changes for its pull request", "web: in line, 1st", "api: in line, 2nd"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("order:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if len(page.Others) != 1 || page.Others[0].Pull.Author != "bob" || page.Others[0].Task != nil || page.OthersTotal != 67 {
+		t.Errorf("others = %+v, %d in total", page.Others, page.OthersTotal)
+	}
+}
+
+func TestTheReasonWhyAHostSaysNothing(t *testing.T) {
+	for _, c := range []struct {
+		err    error
+		onHost bool
+		want   shipping.HostProblem
+	}{
+		{nil, true, ""},
+		{github.ErrNotConnected, false, ""}, // a plain git server is not a problem
+		{github.ErrNotConnected, true, shipping.ProblemNotConnected},
+		{github.ErrUnauthorized, true, shipping.ProblemEnded},
+		{fmt.Errorf("read: %w", github.ErrNotFound), true, shipping.ProblemNoAccess},
+		{&github.APIError{StatusCode: 429}, true, shipping.ProblemLimited},
+		{fmt.Errorf("no route to host"), true, shipping.ProblemNoAnswer},
+	} {
+		if r := one(t, shipping.Source{OnHost: c.onHost, Known: shipping.Known{Err: c.err}}); r.Problem != c.want || r.KnownAt != nil {
+			t.Errorf("%v: %+v", c.err, r)
+		}
+	}
+}
