@@ -174,6 +174,8 @@ A task remembers who created it and in which organization. `Principal` in `inter
 
 A task without an owner was created while nobody was signed in. This rule depends on whether there is a signed-in user, on a person's own machine too. Workspaces are filtered by the same rule.
 
+A request about one task follows the same rule. `Handler.WithTask` in `internal/handler/request.go` stands before every route under `/api/tasks/{id}` and answers 404 `task_not_found` for a task that the caller may not see, as if there were none. Routines, tasks named in a request body and chats about a task are checked in the same way.
+
 ## Task Search
 
 The store keeps the title, the prompt, the tags and the summary text of every task in lower case in memory, so that a search does not read the disk.

@@ -5,7 +5,6 @@ package handler
 
 import (
 	"net/http"
-	"strings"
 	"time"
 
 	"latere.ai/x/pkg/httpjson"
@@ -108,9 +107,10 @@ func (h *Handler) StopAgentSession(w http.ResponseWriter, r *http.Request) {
 // one. ?before= leaves out what is not older than a time in RFC 3339.
 func (h *Handler) GetAgentMessages(w http.ResponseWriter, r *http.Request) {
 	msgs := []agentsession.Message{}
-	chat := h.lookupThreadStore(h.threadIDFromRequest(r))
+	id := h.threadIDFromRequest(r)
+	chat := h.lookupThreadStore(id)
 	// A hidden workspace looks like one without chats, as in /api/config.
-	if chat == nil || h.workspaceHiddenFromRequest(r) {
+	if chat == nil || h.workspaceHiddenFromRequest(r) || h.chatHidden(r, id) {
 		httpjson.Write(w, http.StatusOK, msgs)
 		return
 	}
@@ -145,8 +145,13 @@ func (h *Handler) StreamAgentMessages(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	id, ok := h.runningChat(r)
+	if !ok {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	// The output exists from the moment that the message is accepted.
-	output := h.agentSession.LogReader(strings.TrimSpace(r.URL.Query().Get("thread")))
+	output := h.agentSession.LogReader(id)
 	if output == nil {
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -166,7 +171,12 @@ func (h *Handler) ClearAgentMessages(w http.ResponseWriter, r *http.Request) {
 	if !h.requireVisibleWorkspace(w, r) {
 		return
 	}
-	if chat := h.lookupThreadStore(h.threadIDFromRequest(r)); chat != nil {
+	id := h.threadIDFromRequest(r)
+	if h.chatHidden(r, id) {
+		fail(w, r, failChatNotFound, nil)
+		return
+	}
+	if chat := h.lookupThreadStore(id); chat != nil {
 		if err := chat.Clear(); err != nil {
 			fail(w, r, failChatNotSaved, err)
 			return
@@ -185,7 +195,7 @@ func (h *Handler) InterruptAgentMessage(w http.ResponseWriter, r *http.Request) 
 		fail(w, r, failNoWorkspace, nil)
 		return
 	}
-	if !h.agentSession.Interrupt(strings.TrimSpace(r.URL.Query().Get("thread"))) {
+	if id, ok := h.runningChat(r); !ok || !h.agentSession.Interrupt(id) {
 		fail(w, r, failChatNotRunning, nil)
 		return
 	}

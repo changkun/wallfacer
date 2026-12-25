@@ -53,7 +53,7 @@ func TestReviewOutcome_UnfinishedReviewSubmitsNothing(t *testing.T) {
 			if task.ReviewUnresolved != nil {
 				t.Errorf("unresolved = %d, want no number", *task.ReviewUnresolved)
 			}
-			if !a.hasEvent(t, id, store.EventTypeSystem, "Review: not finished") {
+			if !a.hasEvent(t, id, store.EventTypeSystem, "The review was not finished") {
 				t.Error("the timeline does not say that the review is not finished")
 			}
 			before := calls

@@ -353,18 +353,18 @@ func TestRunReview_EmitsTimelineEvents(t *testing.T) {
 			continue
 		}
 		d := string(e.Data)
-		if strings.Contains(d, "verification started") {
+		if strings.Contains(d, "A review of the work was started with ") {
 			started = true
 		}
-		if strings.Contains(d, "2 unresolved") {
+		if strings.Contains(d, "The review found 2 problems.") {
 			finished = true
 		}
 	}
 	if !started {
-		t.Error("expected an 'Review: ... started' timeline event")
+		t.Error("expected an entry for the start of the review")
 	}
 	if !finished {
-		t.Error("expected an 'Review: 2 unresolved' completion event")
+		t.Error("expected an entry for what the review found")
 	}
 }
 

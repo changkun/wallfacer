@@ -55,6 +55,10 @@ func (h *Handler) UndoPlanningRound(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	threadID := h.threadIDFromRequest(r)
+	if h.chatHidden(r, threadID) {
+		fail(w, r, failChatNotFound, nil)
+		return
+	}
 	if task, pinned := h.taskOfChat(threadID); pinned {
 		h.undoPromptRound(w, r, s, threadID, task)
 		return
