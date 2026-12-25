@@ -4,35 +4,35 @@ Wallfacer is configured through the Settings page, environment variables in `~/.
 
 ## Settings page
 
-Open Settings from the bottom of the sidebar or press `Cmd+,` (or `Ctrl+,`). The page has five tabs.
+Open Settings from the bottom of the sidebar or press `Cmd+,` (or `Ctrl+,`). The page has five tabs. A switch, a list or a number is saved as soon as it is changed; a number outside its range is refused beside its field. Only what was changed is sent, so an edit of `.env` made at the same time in another setting stays.
 
 ### Execution tab
 
-- **Automation toggles**: the same five toggles as the board header menu (autoimplement, autotest, autosubmit, autosync, autopush). See [Automation](automation.md).
-- **Parallel tasks**: maximum concurrent running tasks (1 to 20). Maps to `WALLFACER_MAX_PARALLEL`.
-- **Archived tasks**: page size for the archived-task list (1 to 200). Maps to `WALLFACER_ARCHIVED_TASKS_PER_PAGE`.
-- **Oversight interval**: minutes between periodic oversight summaries while a task runs (0 to 120; 0 generates summaries only at completion). Maps to `WALLFACER_OVERSIGHT_INTERVAL`.
-- **Auto push**: enable automatic `git push` after commits, with a threshold field (push only when the workspace is at least N commits ahead of upstream). Maps to `WALLFACER_AUTO_PUSH` and `WALLFACER_AUTO_PUSH_THRESHOLD`.
-- **Task titles** and **Trace oversight**: batch backfill buttons that generate missing titles or oversight summaries for existing tasks, with a selectable batch limit.
-
-### Appearance tab
-
-- **Mode**: Light, Dark, or Auto (follow the operating system). Also cycled from the account menu; stored at `wallfacer-theme` in browser storage.
-- **Color theme**: named palettes applied to the whole workspace in both light and dark mode. `Clay` (the clay accent on a neutral canvas) is the default; `Paper` is the original cream canvas, and `Indigo`, `Amber`, `Rose`, and `Copper` are alternatives. Stored at `wallfacer-palette`; the choice is per browser.
+- **Automation**: the same five switches as in the board's Automation menu, and **Commits before a push** (`WALLFACER_AUTO_PUSH_THRESHOLD`): a push waits until the branch is this many commits ahead of the remote one. See [Automation](automation.md).
+- **Tasks at the same time** (1 or more): `WALLFACER_MAX_PARALLEL`. **Tests at the same time** (1 or more): `WALLFACER_MAX_TEST_PARALLEL`. A workspace can have numbers of its own.
+- **Minutes between summaries** (0 to 120): how often a running task is summarized; 0 summarizes it only when it stops. `WALLFACER_OVERSIGHT_INTERVAL`.
+- **Review**: how many critics look at a change, how many rounds they go, and how many tokens a review may use. See [Automation](automation.md).
+- **System prompts**: opens the editor described under [System prompt templates](#system-prompt-templates).
+- **Older tasks**: writes the titles or summaries that existing tasks lack, for as many tasks as chosen.
 
 ### Harness tab
 
-Credentials, models, and routing for the coding CLIs. A warning banner appears on first launch while no credential is configured. Each harness has its own block with a **Test** button, which asks its agent a short question with the values in the block and shows whether it answers. A test starts the same program as a task and leaves no card on the board:
+**Default harness** is used by tasks and agents that name none (`WALLFACER_DEFAULT_SANDBOX`); not set, it is Claude Code. The harness of a task wins over that of its agent, and both win over the default. **Where keys are kept** is described under [System keyring storage](#system-keyring-storage).
 
-- **Claude**: OAuth token (`CLAUDE_CODE_OAUTH_TOKEN`), API key (`ANTHROPIC_API_KEY`), base URL, default and title models, plus a **Sign in with Claude** OAuth button.
-- **Codex**: OpenAI API key, base URL, default and title models, plus a **Sign in with OpenAI** button.
+Below, each harness has a card. It says when the harness cannot be used and why. **Test** asks its agent a short question with the values in the card, before they are saved, and shows whether it answers. A test starts the same program as a task and leaves no card on the board. **Save** and **Discard** appear once something in the card is changed.
+
+- **Claude Code**: sign-in token (`CLAUDE_CODE_OAUTH_TOKEN`), Anthropic API key (`ANTHROPIC_API_KEY`), address of the API, model, and model for titles, with a **Sign in with Claude** button. Without a token or a key it uses its own sign-in on this computer.
+- **Codex**: OpenAI API key, address of the API, model, and model for titles, with a **Sign in with OpenAI** button.
 - **Cursor**: `CURSOR_API_KEY`, or run `cursor-agent login` once outside Wallfacer.
 - **OpenCode**: no key field; the `opencode` CLI manages provider credentials itself (`opencode auth login`).
 - **Pi**: no key field; the `pi` CLI reads provider keys (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) from the same environment.
+- **Topos**: no key field; it uses the Anthropic API key.
 
-The **Global Harness Routing** section selects the default harness (`WALLFACER_DEFAULT_SANDBOX`). Per-activity overrides route implementation, testing, title, oversight, and commit message generation to different harnesses via the `WALLFACER_SANDBOX_*` variables below. Task-level harness selection (set when creating or editing a card) wins over all of these. Save and Revert buttons apply or discard pending edits; saved values are written to `~/.wallfacer/.env`.
+A saved key is shown only in part. An empty key field keeps it; an empty model or address goes back to that of the harness. To remove a key, delete its line from `.env`.
 
-Tasks run as host processes with the account's full permissions; the tab shows this warning while active. Run Wallfacer only on trusted machines.
+The `WALLFACER_SANDBOX_*` variables below send implementation, testing, titles, summaries and commit messages to different harnesses.
+
+Tasks run as host processes with the account's full permissions. Run Wallfacer only on trusted machines.
 
 #### Organization connectors in Claude
 
@@ -55,37 +55,42 @@ OpenRouter, and select a provider model using
 Use the configured default or enter its provider/model identifier on the task.
 Wallfacer passes the model through to OpenCode.
 
+### Appearance tab
+
+- **Theme**: Light, Dark, or System (as the computer is). The account menu has the same choice; it is stored at `wallfacer-theme` in browser storage.
+- **Colors**: named palettes for the whole console, in both themes. `Clay` (the clay accent on a neutral canvas) is the default; `Paper` is a cream canvas, and `Indigo`, `Amber`, `Rose`, and `Copper` are alternatives. Stored at `wallfacer-palette`; the choice is per browser.
+
 ### GitHub tab
 
-Shows the GitHub connection state. Wallfacer does not run its own GitHub OAuth flow; the connection is borrowed from the signed-in latere.ai account:
+Shows whether GitHub is connected. Wallfacer does not run its own GitHub OAuth flow; the connection is borrowed from the signed-in latere.ai account:
 
-- Signed out: an explanation and a **Sign in via latere.ai** button.
-- Signed in, not connected: a **Connect GitHub at latere.ai** link that opens the install flow on the account page.
-- Connected: the connected login and a **Manage connections at latere.ai** link.
+- Signed out: a **Sign in via latere.ai** button.
+- Signed in, not connected: a **Connect at latere.ai** link that opens the account page. **Check again** looks for the connection made there.
+- Connected: the name of the GitHub account and a **Manage at latere.ai** link.
 
 Once connected, tasks can open pull requests and post PR comments from the task detail panel. See [Board](board.md).
 
 ### About tab
 
-Version information, the project link, license, and a read-only system status block (goroutines, memory, active agents, circuit breaker state, task counts).
+The version, the address of this server, the source and the license; and, as of now, how many agents run, the tasks of the workspace by status and the memory of the server. When starting agents keeps failing, it says so.
 
 ## System prompt templates
 
-Built-in Go templates instruct each agent activity. Nine templates exist:
+Built-in Go templates tell each agent what to do. There are nine. Settings → Execution → System prompts lists them by what they do:
 
-| Template | Purpose |
-|---|---|
-| `title.tmpl` | Task title generation |
-| `commit.tmpl` | Commit message generation |
-| `test.tmpl` | Test verification agent |
-| `oversight.tmpl` | Oversight summary generation |
-| `conflict.tmpl` | Merge conflict resolution |
-| `task_prompt_refine.tmpl` | Task prompt refinement in Plan mode |
-| `spec.tmpl` | Spec authoring |
-| `spec_system_empty.tmpl` | Plan session system prompt (empty spec tree) |
-| `spec_system_nonempty.tmpl` | Plan session system prompt (existing spec tree) |
+| In Settings | File | Purpose |
+|---|---|---|
+| Refine a prompt | `task_prompt_refine.tmpl` | Turns a short prompt into a full description of the task |
+| Write a title | `title.tmpl` | Names a task that was created without a title |
+| Test a change | `test_verification.tmpl` | Checks the result of a task |
+| Resolve conflicts | `conflict_resolution.tmpl` | Runs when a task cannot be rebased without conflicts |
+| Write a commit message | `commit_message.tmpl` | Runs when the changes of a task are committed |
+| Summarize a task | `oversight.tmpl` | Writes the summary of what the agent did |
+| Plan | `spec.tmpl` | Tells the agent of the plan how to work with specs |
+| Plan, without specs | `spec_system_empty.tmpl` | Added to the plan while the workspace has no specs |
+| Plan, with specs | `spec_system_nonempty.tmpl` | Added to the plan once the workspace has specs |
 
-Overrides live as files under `~/.wallfacer/prompts/`: creating `~/.wallfacer/prompts/title.tmpl` overrides the title template. The templates manager (`/api/system-prompts`) lists each template, shows whether an override exists, and validates edits as Go templates before saving; invalid templates are rejected with a parse error. Delete an override file (or use the delete endpoint) to restore the embedded default.
+A changed prompt is a file with that name in `~/.wallfacer/prompts/`, whether it was changed in Settings or written by hand. The editor (`/api/system-prompts`) shows which prompts are changed and previews them, and refuses one that is not a valid template. **Restore the original** deletes the file.
 
 ## CLI reference
 
@@ -203,7 +208,7 @@ All variables live in `~/.wallfacer/.env` unless set in the shell environment, w
 | `WALLFACER_MAX_AGENTS` | unlimited | Global budget on concurrent agent processes |
 | `WALLFACER_AGENT_NICE` | | Niceness applied to agent processes; negative disables |
 | `WALLFACER_OVERSIGHT_INTERVAL` | `0` | Minutes between periodic oversight generation (0 = only at completion) |
-| `WALLFACER_ARCHIVED_TASKS_PER_PAGE` | `20` | Pagination size for archived tasks |
+| `WALLFACER_ARCHIVED_TASKS_PER_PAGE` | `20` | Has no effect; the board loads archived tasks as it is scrolled |
 | `WALLFACER_AUTO_PUSH` | `false` | Automatic `git push` after commits |
 | `WALLFACER_AUTO_PUSH_THRESHOLD` | `1` | Minimum commits ahead of upstream before auto-push fires |
 | `WALLFACER_REVIEW_FORKS` | `1` | Independent critic forks per Review verification run |
@@ -315,8 +320,8 @@ Press `?` anywhere to open this reference in the app. Shortcuts without modifier
 
 ### System keyring storage
 
-In **Settings → Harnesses → Credential storage**, choose **System keyring** and
-save. Wallfacer moves saved provider tokens into the operating system keyring
+In **Settings → Harness → Where keys are kept**, choose **Keyring of this
+computer**. Wallfacer moves saved provider tokens into the operating system keyring
 and leaves only `WALLFACER_SECRET_STORE=keyring` and a
 `WALLFACER_SECRET_BUNDLE` reference in `.env`. Ordinary settings remain in the
 file. This covers Claude, Anthropic gateway, OpenAI, Cursor, and OpenCode
@@ -330,6 +335,6 @@ Settings connection tests use temporary credentials without changing saved ones.
 
 For headless deployments, configuration-file storage remains the default. To
 move credentials back into the private `.env` file, explicitly select
-**Configuration file** and save while the keyring is available. Moving a
+**Settings file** while the keyring is available. Moving a
 keyring-backed `.env` file to another machine also requires transferring or
 recreating its credential bundle; the reference alone is insufficient.
