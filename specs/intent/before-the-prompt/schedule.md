@@ -13,6 +13,7 @@ affects:
   - frontend/src/settings/
   - docs/guide/schedule.md
   - docs/guide/calendars.md
+  - docs/internals/schedule.md
 effort: xlarge
 created: 2026-12-25
 updated: 2026-12-25
@@ -109,9 +110,9 @@ type Source interface {
 
 | Source | Needs | Reads | For |
 |---|---|---|---|
-| **An address** (iCalendar) | Nothing but the address | Yes | Every service that has one: Google's "secret address", iCloud, Outlook, Nextcloud |
-| **The calendar of the Mac** | A permission that macOS asks for | Yes, and writes in step 7 | Everything that is in Apple's Calendar, which can be iCloud, Google and Exchange at once |
-| **Google** | An app of Google, and a sign-in | Yes, and writes in step 7 | Computers that are no Mac |
+| **An address** (iCalendar) | Nothing but the address | Yes, and never writes | Every service that has one: Google's "secret address", iCloud, Outlook, Nextcloud |
+| **The calendar of the Mac** | A permission that macOS asks for | Yes, and writes | Everything that is in Apple's Calendar, which can be iCloud, Google and Exchange at once |
+| **Google** | An app of Google, and a sign-in | Yes, and writes when the person has allowed that | Computers that are no Mac |
 
 On a Mac the second one is offered first: it needs no app and has all accounts already.
 
@@ -149,20 +150,88 @@ refused, the page says where to change it (System Settings, Privacy & Security, 
 and does not ask again by itself.
 
 Since macOS 14 there is a permission to write only and one for everything, and none to
-read only. The page says before the question that wallfacer reads, and that macOS has no
-smaller permission.
+read only. The page says before the question that macOS has no smaller permission, and that
+wallfacer changes only what the person changes.
 
 ### Google
 
 An app for a computer, with the answer on a port of this computer
 (`http://127.0.0.1:<port>`) and PKCE. Wallfacer asks for `calendar.calendarlist.readonly`
-and `calendar.events.readonly`, and for the right to write only when a person first wants
-to.
+and `calendar.events.readonly`, and for `calendar.events.owned` besides only when a person
+first wants to [write](#writing).
 
 The app is the open point, as with GitHub: a public one for all users has to be registered
 and checked by Google. Until then a person registers their own and enters its ID and
 secret. While Google calls such an app "Testing", **it ends each connection after 7 days**.
 The page says so and how to avoid it. Whoever does not want any of this uses the address.
+
+## Writing
+
+A calendar program keeps the events of a person and invites others. Wallfacer writes only
+what belongs to the person alone, so that putting something on the schedule reaches the
+calendar in which they look anyway.
+
+- **New entry has a choice "Calendar"**, with wallfacer's own as the first and usual one.
+  It lists only calendars that can be written to, remembers the last choice in the
+  browser, and is not there while the own one is the only one.
+- **An event can be changed and deleted, one of a series alone or all of it**: title, time,
+  whole days, place, text, and how often as far as the form has it. A series with another
+  rule, such as every second Tuesday, keeps its rule and its day; the rest of it can be
+  changed.
+- **Only events that the person organizes and that invite nobody.** Changing one with other
+  people would send them mails, which is the business of a calendar program. Such an event
+  says so in one sentence and has a link to its page where the source gives one. The kinds
+  of event that only Google has, such as a birthday or a time out of office, are treated
+  the same way. No request to Google sends mails (`sendUpdates=none`).
+- **An event is loaded before it is changed or deleted**, so the person decides about what
+  is there now and not about what was read some minutes ago. What was changed after that is
+  not written over: Google compares the `etag` (`If-Match`), and the script for the Mac the
+  date of the last change. The person is told, and the calendar is read again.
+- **Only what was changed is written.** The text of an event is shown without its markup,
+  which would be lost with each change of the time otherwise.
+- **The event is on the schedule at once.** Its calendar is read again before the request is
+  answered, and the reminder belongs to the UID that the service gave. One that is further
+  ahead than the 60 days that are read is in the calendar only, and the form says so.
+
+```go
+// A Writer is a Source whose events can be changed.
+type Writer interface {
+	Source
+	Load(ctx context.Context, calendar, id string, series bool) (Entry, error)
+	Add(ctx context.Context, calendar string, e Entry) (Entry, error)
+	Change(ctx context.Context, calendar string, e Entry) (Entry, error)
+	Remove(ctx context.Context, calendar, id, version string) error
+}
+```
+
+An address has none. An `Entry` is what a person writes down, for events made here and for
+those of a calendar.
+
+### When it is not known whether it worked
+
+A request that was sent and not answered can have changed the calendar. It is not sent again
+by itself, and the person is told that it is not known. Trying again is safe at Google: the
+console chooses the ID of a new event, so a second try finds the first one, and a change is
+compared with the `etag`. EventKit lets nobody choose an ID. There a second try can make a
+second event, which is why the sentence says to look first.
+
+### The right to write
+
+It is asked for when somebody first wants it, and not when they connect a calendar.
+
+| Source | What it takes |
+|---|---|
+| The calendar of the Mac | Nothing. Full access includes it |
+| Google | A new connection, since an app for a computer cannot add a right to an old one |
+
+A Google account without it says "Only read" and offers "Allow changes…". The connection
+that it has goes on when the person says no.
+
+`calendar.events.owned` is for the calendars that the person owns, and is all that it takes
+to write into them, the primary one included. It comes **beside** the two for reading and
+does not take their place, because the calendars of others that the person sees would be
+gone. A calendar that somebody shares with the right to change it is only read:
+`calendar.events` would cover it, and with it all calendars of everybody who shares one.
 
 ## What should happen
 
@@ -242,7 +311,9 @@ late after the computer was off, and stays away when there is nothing.
 - The script for the Mac runs on macOS in the checks, as far as that is possible without a
   permission.
 - Google against a stand-in: a connection, a renewal, one that has ended, a page of
-  results, a limit that was reached.
+  results, a limit that was reached. For writing: the right that is missing, a new event
+  that is sent twice, a change of something that was changed elsewhere, an answer that
+  never comes.
 - An address that leads to the local network is refused, also after a redirect.
 - A plan survives a moved event and ends with a cancelled one.
 - The day: several workspaces, one that cannot be read, tasks of somebody else, a restart
