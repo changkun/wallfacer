@@ -1,0 +1,20 @@
+package cli
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+
+	"example.com/tally/internal/api"
+)
+
+const address = "localhost:7171"
+
+func serve(_ []string, out io.Writer) error {
+	store, err := open()
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "tally is at http://%s\n", address)
+	return http.ListenAndServe(address, api.Handler(store))
+}

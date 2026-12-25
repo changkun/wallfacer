@@ -1,0 +1,40 @@
+package entries
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"time"
+)
+
+// copies is how many copies of the file are kept.
+const copies = 10
+
+// backUp copies the file before it is written. The oldest copies go.
+func backUp(path string, now time.Time) error {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	name := fmt.Sprintf("%s.%s.bak", path, now.UTC().Format("20060102-150405.000"))
+	if err := os.WriteFile(name, data, 0o600); err != nil {
+		return err
+	}
+	all, err := filepath.Glob(path + ".*.bak")
+	if err != nil {
+		return err
+	}
+	sort.Strings(all)
+	for len(all) > copies {
+		if err := os.Remove(all[0]); err != nil {
+			return err
+		}
+		all = all[1:]
+	}
+	return nil
+}

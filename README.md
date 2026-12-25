@@ -16,9 +16,9 @@ It is open source and runs on your computer. The agents are the ones you already
 
 | ![The board, with a column for each state of a task](./assets/overview-board.png) |
 |:--:|
-| *The board: many agents at work at once, each on its own task* |
+| *The board: every task in the column of its state, each with an agent of its own* |
 
-| ![A spec beside the tree of all specs and the chat](./assets/overview-spec.png) |
+| ![An open spec beside the list of all specs](./assets/overview-spec.png) |
 |:--:|
 | *The plan: specs you write together with an agent, before there is code* |
 

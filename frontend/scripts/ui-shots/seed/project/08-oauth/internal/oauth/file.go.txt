@@ -1,0 +1,29 @@
+package oauth
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+)
+
+// Save writes the token to a file that only its owner can read.
+func Save(path string, token Token) error {
+	data, err := json.Marshal(token)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(path, data, 0o600)
+}
+
+// Load reads the token that Save wrote.
+func Load(path string) (Token, error) {
+	var token Token
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return token, err
+	}
+	return token, json.Unmarshal(data, &token)
+}

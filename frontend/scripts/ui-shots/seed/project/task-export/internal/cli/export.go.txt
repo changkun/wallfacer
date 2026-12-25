@@ -1,0 +1,16 @@
+package cli
+
+import (
+	"io"
+	"time"
+
+	"example.com/tally/internal/report"
+)
+
+func export(_ []string, out io.Writer) error {
+	store, err := open()
+	if err != nil {
+		return err
+	}
+	return report.CSV(out, store.All(), time.Now())
+}

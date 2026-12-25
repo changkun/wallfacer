@@ -63,6 +63,12 @@ describe('the open task', () => {
     expect(tabs()[0]).toBe('*Overview');
   });
 
+  it('names a commit in full where its line is cut off', async () => {
+    const commit = { repository: '/work/app', hash: 'a1b2c3d4', subject: 'oauth: sign in with a device code', author: 'Ada', authored_at: '2026-12-25T10:00:00Z', attempt: 1, turn: 1, patch: PATCH };
+    await open({ status: 'done' }, { 'GET /api/tasks/t1/commits': [commit] }, 'changes');
+    expect(document.querySelector(`[title="${commit.subject}"]`)?.textContent).toBe(commit.subject);
+  });
+
   it('stays on the tab that was asked for', async () => {
     await open({ status: 'in_progress' }, {}, 'events');
     expect(tabs()).toContain('*History');

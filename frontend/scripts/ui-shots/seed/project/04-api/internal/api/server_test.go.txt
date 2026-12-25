@@ -1,0 +1,34 @@
+package api
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"example.com/tally/internal/entries"
+)
+
+func post(t *testing.T, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	store, err := entries.Open(filepath.Join(t.TempDir(), "entries.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	Handler(store).ServeHTTP(w, httptest.NewRequest("POST", "/api/entries", strings.NewReader(body)))
+	return w
+}
+
+func TestPostStartsAnEntry(t *testing.T) {
+	if w := post(t, `{"project": "website"}`); w.Code != http.StatusCreated {
+		t.Errorf("status = %d: %s", w.Code, w.Body)
+	}
+}
+
+func TestPostWithoutAProject(t *testing.T) {
+	if w := post(t, `{"note": "nothing"}`); w.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400", w.Code)
+	}
+}
