@@ -126,9 +126,8 @@ web-docker:                                                              ## Buil
 
 # ── Local production release ────────────────────────────────────────────────
 # Build natively (avoids the qemu bun/go crash when building Dockerfile.wallfacerd
-# on an arm64 host), push the image, and roll it out to the live cluster via
-# kubectl. The automated release.yml pipeline is the canonical path; this is the
-# local fallback while that is unavailable.
+# on an arm64 host), push the image, and roll it out to a cluster via kubectl.
+# No deployment exists at present: apply deploy/prod/ first.
 #
 #   make release-prod                 # tag = short git sha
 #   make release-prod VERSION=0.0.7-alpha.24

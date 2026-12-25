@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 #
-# Post-deploy release smoke checks for wf.latere.ai.
-# Called by the deploy job in .github/workflows/release.yml after
-# `kubectl rollout status` succeeds. When OUTPUT_MD is set it also emits a
-# release-evidence markdown block (tag, commit, build/deploy links, served
-# asset, smoke result) that the release job appends to the GitHub release.
+# Checks of the public site after a deployment. When OUTPUT_MD is set it also
+# writes a markdown block with the tag, the commit, the links to the build and
+# the deployment, the served asset and the result.
 #
 # Required tools: curl, grep.
 #

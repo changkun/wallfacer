@@ -88,7 +88,7 @@ WALLFACER_TEST_DATABASE_URL='postgres://user:pass@localhost:5432/wallfacer_test?
 
 ## The public site
 
-`wallfacer web` is the server behind wf.latere.ai. What it does is in [Coordination](auth-and-identity.md#coordination). `make web-run` starts it on port 8080, and `make web-docker` builds its image.
+`wallfacer web` was the server behind wf.latere.ai, which was switched off in October 2026. What it does is in [Coordination](auth-and-identity.md#coordination). `make web-run` starts it on port 8080, and `make web-docker` builds its image. The files for a cluster are in `deploy/`; nothing applies them at present.
 
 ## Making a release
 
@@ -103,17 +103,13 @@ It refuses while the checks on GitHub are not green. It moves the notes into a s
 ```mermaid
 flowchart LR
     verify["verify: type check, build"] --> binary["binary: Linux and macOS on amd64 and arm64, Windows on amd64"]
-    verify --> image["image: ghcr.io/changkun/wallfacerd"]
-    image --> deploy["deploy: wf.latere.ai, then a check of the live site"]
     binary --> release["release: GitHub release"]
-    deploy --> release
 ```
 
-- The release is published last, so there is none when the site could not be updated.
-- Its text is the section of `CHANGELOG.md` for the tag, followed by the result of the check of the live site (`tools/smoke/release.sh`). Without such a section the workflow fails.
+- The text of the release is the section of `CHANGELOG.md` for the tag. Without such a section the workflow fails.
 - The programs come with checksums and a list of all dependencies, both signed.
 - A tag with a suffix, such as `v0.7.0-rc.1`, becomes a pre-release.
 
 The version is put into the program when it is linked, as `internal/cli.Version`. A build without one calls itself `dev`.
 
-`make release-prod` updates the site from your own computer when the workflow cannot. It builds the image, pushes it and changes the running deployment, so it needs access to both.
+`make release-prod` puts the public site on a cluster from your own computer: it builds the image, pushes it, changes the running deployment and checks that it answers. It needs a deployment made from `deploy/`. `tools/smoke/release.sh` checks the site in more depth.
