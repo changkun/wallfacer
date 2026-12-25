@@ -7,12 +7,15 @@ affects:
   - internal/github/
   - internal/handler/
   - internal/apicontract/
-  - internal/cli/server.go
-  - frontend/src/
+  - internal/cli/signin.go
+  - frontend/src/settings/
+  - frontend/src/task/
+  - frontend/src/board/
+  - frontend/src/plan/
   - docs/
 effort: medium
 created: 2026-10-02
-updated: 2026-10-02
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -36,19 +39,18 @@ are deleted. Pushing a branch to a remote stays what it always was: plain
   reaches GitHub through that connector like any other external system.
   Holding a second, application-level path now means maintaining and
   securing something scheduled for replacement.
-- **What is built is thin and uneven.** A read of the code on 2026-10-02
-  found that creating a pull request cannot succeed without manual git work
-  (nothing pushes the task branch), that a merged or closed pull request
-  disappears from its task, that connect and disconnect have no caller in the
-  interface, and several error-handling defects. The repository picker and
-  the PR and issue browser were built and removed within days in July.
+- **What is built is thin and uneven.** Nothing pushes the branch of a task,
+  so a pull request needs a `git push` by hand first (the task's window shows
+  the command). Only open pull requests are looked up, so a merged or closed
+  one disappears from its task. Connecting and disconnecting have no control
+  in the interface, which sends the user to their Latere account instead.
 - **Removing it retires those defects** instead of fixing code that is going
   away.
 
 ## Decisions
 
 1. **Everything GitHub-specific goes**, API and interface together. No route
-   is kept "for automation": none has a caller.
+   is kept "for automation": outside the interface, none has a caller.
 2. **Plain git is untouched.** `internal/handler/git.go` (status, push, sync,
    branch operations) and the commit pipeline's optional auto-push use the
    user's git configuration and never used the brokered token.
@@ -67,6 +69,7 @@ are deleted. Pushing a branch to a remote stays what it always was: plain
 - `GET /api/github/auth/status`, `POST /api/github/auth/connect`,
   `POST /api/github/auth/disconnect`
 - `POST /api/github/pulls`, `POST /api/github/comments`
+- `GET /api/tasks/pulls`
 - `GET /api/tasks/{id}/pr`, `POST /api/tasks/{id}/pr`,
   `POST /api/tasks/{id}/pr/comment`
 - The `github` object in `GET /api/config`.
@@ -76,18 +79,20 @@ are deleted. Pushing a branch to a remote stays what it always was: plain
 - `internal/github`, whole package: the broker, the provider, the token
   type, the file store, the API client, the read and write helpers.
 - `internal/handler/github.go`, `github_auth.go`, `github_write.go`,
-  `tasks_pr.go`, their tests, their route registrations and contract entries,
+  `tasks_pr.go`, `tasks_pulls.go`, their tests, their route registrations and contract entries,
   and the `SetGitHub` / `SetGitHubBroker` wiring on the handler.
-- The token store and broker construction in `internal/cli/server.go`.
+- The token store and broker construction (`connectGitHub`) in
+  `internal/cli/signin.go`.
 
 **Frontend**
 
-- `SettingsTabGithub.vue` and its tab in `SettingsPage.vue`.
-- `TaskPrPanel.vue` and where the task sheet mounts it; the pull-request
-  state on `TaskCard.vue`.
-- `stores/github.ts`, `stores/githubPr.ts`, their tests, the related types in
-  `api/types.ts`, and the strings in both language files.
-- Any Settings scene in the screenshot checks that asserts the GitHub tab.
+- `settings/GithubTab.vue` and its tab in `settings/SettingsPage.vue`.
+- `task/open/PullRequest.vue`, `task/pull.ts` and where the task's window
+  shows them; the pull request on a card (`board/facts.ts`,
+  `board/TaskCard.vue`) and beside a spec (`plan/SpecFacts.vue`).
+- Their tests, and the types of the GitHub routes in `api/types.gen.ts`,
+  which `make api-contract` writes from the Go code.
+- The `settings-github` scene in `frontend/scripts/ui-shots/scenes.mjs`.
 
 **Docs**
 
@@ -112,13 +117,13 @@ are deleted. Pushing a branch to a remote stays what it always was: plain
 
 Each step is one commit that builds and passes the Go and frontend suites.
 
-1. **Frontend.** Remove the Settings tab, the panel, the card state, the two
-   stores, the types and strings.
-2. **HTTP.** Remove the eight routes, their handlers and tests, the contract
+1. **Frontend.** Remove the Settings tab, the pull request in the task's
+   window, on the card and beside a spec.
+2. **HTTP.** Remove the nine routes, their handlers and tests, the contract
    entries, and the `github` object from the config response; regenerate the
    contract file.
 3. **Package and wiring.** Delete `internal/github`; remove the construction
-   and setters in `internal/cli/server.go` and the handler; add the one-time
+   in `internal/cli/signin.go` and the setters on the handler; add the one-time
    deletion of the cache directory.
 4. **Docs and index.** Guide, internals, README, changelog (`### Removed`),
    and the spec bookkeeping below.

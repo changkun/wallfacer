@@ -16,11 +16,14 @@ affects:
   - internal/oauth/
   - internal/envconfig/
   - internal/handler/
-  - frontend/src/
+  - frontend/src/harness/
+  - frontend/src/settings/
+  - frontend/src/task/
+  - frontend/src/chat/
   - docs/
 effort: xlarge
 created: 2026-06-30
-updated: 2026-10-02
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -30,11 +33,6 @@ dispatched_task_id: null
 Decision 2 of [platform-native](platform-native.md), in the maintainer's
 words: "clean use of the Latere platform and the Topos harness. No Claude
 Code, no Codex, but just allow model switches."
-
-This spec replaces its 2026-06-30 version, which made Topos the default
-harness while every CLI harness stayed selectable, on the runtime module
-wallfacer pins today. That version's shipped work is recorded under
-"Shipped"; its full text is in the git history of this file.
 
 ## Goal
 
@@ -46,22 +44,23 @@ user switches models. Wallfacer launches no coding CLI as a subprocess, and
 the five CLI adapters, the subprocess executor and the per-CLI credential
 plumbing are removed.
 
-## Shipped
+## What exists today
 
-On the current pin, `latere.ai/x/topos v0.7.0`, the native harness exists as
-an opt-in:
+On the current pin, `latere.ai/x/topos v0.7.0`, the native harness exists
+beside the five CLI harnesses, for tasks that are set to it:
 
 | Part | Evidence |
 |---|---|
-| `harness.Topos`, `InProcess`, `ErrInProcess`; listed and selectable in the composer, the task detail and Settings | `d996c97f`, `92916a79`; `internal/harness/topos.go` |
+| `harness.Topos`, `InProcess`, `ErrInProcess`; listed with the other harnesses, for a task, for an agent and as the default in Settings | `d996c97f`, `92916a79`; `internal/harness/topos.go` |
 | `agentgraph.RunAgent`: one agent in-process, with the task worktree as its working directory and file tools confined to it | `bd5740cc`, `73ed429c`, `fb15e241`, `b53c98b9` |
-| `runNativeTopos` and `driveToposRun`: live events onto the task timeline, final text and trace stored, the commit pipeline run | `df9df847`, `7e351855`, `291cc45d` |
-| The commit message generated in-process for such a task | `7604ab29` |
-| The trace in the task detail, with the Topos wordmark | `c7ce346f`; `AgentTrace.vue` |
+| `runInProcess` of a task run: live events onto the task timeline, final text and trace stored, the commit pipeline run | `df9df847`, `7e351855`, `291cc45d`; `internal/runner/agentic.go` |
+| Title, commit message and oversight in-process, when the settings or the task put them on it | `7604ab29`; `runInProcess` in `internal/runner/agent.go` |
+| The agents of the run and what they said, under Activity in the task's window | `frontend/src/task/open/FleetRun.vue` |
 
-What it lacks, and what this spec closes: test verification, oversight, usage
-and cost, limits, a stop in `waiting`, sub-agent roles on the same harness,
-and a credential other than a static key.
+What it lacks, and what this spec closes: chat (the chat lists it, and the
+launch of the turn is refused), test verification (a test of such a task runs
+on a CLI harness), an oversight summary of the run, usage and cost,
+limits, a stop in `waiting`, and a credential other than a static key.
 
 ## The rebuilt module, as wallfacer would use it
 
@@ -154,8 +153,8 @@ model a task runs on, and the small model the one-shot roles use.
 |---|---|---|
 | Implementation | A CLI subprocess turn loop, or the native single agent | The task's session |
 | Test verification | A CLI subprocess in the worktree | A second session on the same worktree with the verification instructions, so its tools and its findings stay apart from the implementation's log |
-| Title, commit message | One-shot CLI calls | A single tool-less turn on the small model |
-| Oversight | A one-shot CLI call over the activity | A single tool-less turn on the small model, reading the session's events |
+| Title, commit message | One call each to a CLI, or to the in-process harness when they are set to it | A single tool-less turn on the small model |
+| Oversight | The same, over the activity | A single tool-less turn on the small model, reading the session's events |
 | Chat and planning | A CLI subprocess per turn through `internal/agentsession` | A session per thread, on the workspace, resumed across turns |
 | Adversarial review | `internal/adversarial`, a debate engine from the pinned module, with a Claude-only proposer and critics rotated across CLI harnesses for model diversity | Two models on the one harness. A reviewer session on a model different from the task's reads the task's diff and reports findings; the task's own session answers them; rounds and cost are bounded by the existing review settings. The diversity the engine bought by switching harnesses comes from switching models, which the neutral harness makes a configuration value. No separate review engine: `internal/adversarial` and its dependency on the pinned module's `adversarial` package are removed |
 
@@ -189,8 +188,7 @@ them; see [sessions-that-spawn-and-fork](platform-native/sessions-that-spawn-and
 
 ## Phases
 
-Each phase leaves the tree building and the suites green. Phase 0 is in
-progress elsewhere.
+Each phase leaves the tree building and the suites green. None has started.
 
 | Phase | Content | Why first |
 |---|---|---|
