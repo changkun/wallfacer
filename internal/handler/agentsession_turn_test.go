@@ -767,7 +767,7 @@ func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
 				body["focused_task"] = id
 			}
 			f.sendAccepted(t, body)
-			f.h.WaitBackground()
+			f.h.background.Wait()
 
 			if taskMode {
 				if task, _ := f.store.GetTask(t.Context(), uuid.MustParse(id)); task.Prompt != "Done." {

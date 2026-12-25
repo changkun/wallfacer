@@ -2018,7 +2018,7 @@ func TestTryAutoSubmit_ProcessesOnlyWaitingTasks(t *testing.T) {
 	_ = h.store.UpdateTaskTestRun(ctx, doneTask.ID, false, "pass")
 
 	h.tryAutoSubmit(ctx)
-	h.WaitBackground()
+	h.background.Wait()
 
 	gotWaiting, _ := h.store.GetTask(ctx, waitingTask.ID)
 	if gotWaiting.Status != store.TaskStatusDone {
@@ -2209,7 +2209,7 @@ func TestTryAutoSubmit_SubmitsEligibleTaskNoSession(t *testing.T) {
 	_ = h.store.UpdateTaskTestRun(ctx, task.ID, false, "pass")
 
 	h.tryAutoSubmit(ctx)
-	h.WaitBackground()
+	h.background.Wait()
 
 	got, _ := h.store.GetTask(ctx, task.ID)
 	if got.Status != store.TaskStatusDone {

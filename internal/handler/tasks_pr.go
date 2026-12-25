@@ -57,7 +57,7 @@ func taskRepoRef(task *store.Task) (owner, name, base, head string, ok bool) {
 	}
 	// Iterate worktree paths in a stable order so a multi-repo task resolves to
 	// the same GitHub repo on every call; ranging a map directly would pick a
-	// nondeterministic origin. Mirrors primaryWorktree in tasks_autoimplement.go.
+	// nondeterministic origin. The same rule as in primaryWorktree.
 	for _, repoPath := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
 		if owner, name, ok = githubRepo(repoPath); !ok {
 			continue

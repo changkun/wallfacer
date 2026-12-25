@@ -135,29 +135,17 @@ func taskBlocksWorkspaceMutation(task store.Task, workspace string) bool {
 	return true
 }
 
-// workspaceMutationBlockingTasks returns all tasks that would block a git
-// mutation on the given workspace, checking tasks in all guard statuses.
-func workspaceMutationBlockingTasks(ctx context.Context, s *store.Store, workspace string) ([]store.Task, error) {
-	var blocking []store.Task
-	for _, status := range workspaceMutationGuardStatuses() {
-		tasks := s.ListTasksByStatus(ctx, status)
-		for _, task := range tasks {
-			if taskBlocksWorkspaceMutation(task, workspace) {
-				blocking = append(blocking, task)
-			}
-		}
-	}
-	return blocking, nil
-}
-
 // refuseIfTasksDepend answers the request when tasks still need the folder's
 // git state as it is, and reports whether it did.
 func (h *Handler) refuseIfTasksDepend(w http.ResponseWriter, r *http.Request, folder string) bool {
 	s := h.currentStore()
-	blocking, err := workspaceMutationBlockingTasks(r.Context(), s, folder)
-	if err != nil {
-		fail(w, r, failInternal, err)
-		return true
+	var blocking []store.Task
+	for _, status := range workspaceMutationGuardStatuses() {
+		for _, task := range s.ListTasksByStatus(r.Context(), status) {
+			if taskBlocksWorkspaceMutation(task, folder) {
+				blocking = append(blocking, task)
+			}
+		}
 	}
 	if len(blocking) == 0 {
 		return false

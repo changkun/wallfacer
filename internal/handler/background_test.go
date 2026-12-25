@@ -29,12 +29,12 @@ func newHandler(t testing.TB, s *store.Store, r runner.Interface, configDir stri
 		if rr, ok := r.(*runner.Runner); ok {
 			rr.Shutdown()
 		}
-		h.WaitBackground()
+		h.background.Wait()
 	})
 	return h
 }
 
-func TestWaitBackgroundWaitsForWatchersAndGoroutines(t *testing.T) {
+func TestBackground_WaitsForWatchersAndGoroutines(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	ctx, cancel := context.WithCancel(t.Context())
@@ -53,21 +53,21 @@ func TestWaitBackgroundWaitsForWatchersAndGoroutines(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		h.WaitBackground()
+		h.background.Wait()
 		close(done)
 	}()
 	select {
 	case <-done:
-		t.Fatal("WaitBackground returned while a watcher and a goroutine were running")
+		t.Fatal("the wait ended while a watcher and a goroutine were running")
 	case <-time.After(20 * time.Millisecond):
 	}
 	cancel()
 	close(release)
 	testwait.Closed(t, done)
 	if !stopped.Load() || !ran.Load() {
-		t.Errorf("after WaitBackground: watcher stopped = %v, goroutine ran = %v; want both", stopped.Load(), ran.Load())
+		t.Errorf("after the wait: watcher stopped = %v, goroutine ran = %v; want both", stopped.Load(), ran.Load())
 	}
 
-	h.startWatcher(t.Context(), "late", watcher.Config{Init: func(context.Context) { t.Error("a watcher started after WaitBackground") }, Action: func(context.Context) {}})
-	h.goBackground("late", func() { t.Error("a goroutine started after WaitBackground") })
+	h.startWatcher(t.Context(), "late", watcher.Config{Init: func(context.Context) { t.Error("a watcher started after the wait") }, Action: func(context.Context) {}})
+	h.goBackground("late", func() { t.Error("a goroutine started after the wait") })
 }

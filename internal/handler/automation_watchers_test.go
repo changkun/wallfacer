@@ -611,7 +611,7 @@ func TestTryAutoSubmit_LocalRepoIgnoresStaleFetchError(t *testing.T) {
 	}
 
 	h.tryAutoSubmit(ctx)
-	h.WaitBackground()
+	h.background.Wait()
 
 	got, err := h.store.GetTask(ctx, task.ID)
 	if err != nil {
@@ -762,7 +762,7 @@ func TestTryAutoSubmit_AllowsTaskAfterFetchErrorCleared(t *testing.T) {
 	}
 
 	h.tryAutoSubmit(ctx)
-	h.WaitBackground()
+	h.background.Wait()
 
 	got, err := h.store.GetTask(ctx, task.ID)
 	if err != nil {
