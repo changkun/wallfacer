@@ -6,6 +6,7 @@ package calendar
 import (
 	"errors"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -25,6 +26,16 @@ type Plan struct {
 	// event of whole days that is counted from the midnight at which it begins, so
 	// -540 is nine in the morning of the day itself.
 	Remind *int `json:"remind,omitzero"`
+	// Prepare has a brief about the event written, which is ready before it begins.
+	Prepare bool `json:"prepare,omitzero"`
+	// Notes has a note ready when the event begins, and WriteUp has it written up when
+	// the event is over.
+	Notes   bool `json:"notes,omitzero"`
+	WriteUp bool `json:"write_up,omitzero"`
+	// Task is the prompt of a task that starts when the event begins.
+	Task string `json:"task,omitempty"`
+	// Since is when it was planned. No task starts for an event that had begun by then.
+	Since time.Time `json:"since,omitzero"`
 }
 
 // The most that Remind can be.
@@ -38,7 +49,9 @@ const (
 var ErrBadReminder = errors.New("calendar: the event has no such reminder")
 
 // empty reports whether nothing is planned.
-func (p Plan) empty() bool { return p.Remind == nil }
+func (p Plan) empty() bool {
+	return p.Remind == nil && !p.Prepare && !p.Notes && !p.WriteUp && strings.TrimSpace(p.Task) == ""
+}
 
 func (p Plan) check(allDay bool) error {
 	if p.Remind != nil && (*p.Remind > earliestReminder || *p.Remind < 0 && !allDay || *p.Remind < latestReminder) {
@@ -106,6 +119,7 @@ func (ps *plans) set(p Plan, now time.Time) error {
 		f.Plans = slices.DeleteFunc(slices.Clone(f.Plans), func(old plannedFor) bool {
 			return old.isFor(p.Calendar, p.UID, p.Occurrence) || p.Occurrence == nil && old.isFor(p.Calendar, p.UID, old.Occurrence)
 		})
+		p.Since = now
 		if !p.empty() || p.Occurrence != nil {
 			f.Plans = append(f.Plans, plannedFor{p, now})
 		}

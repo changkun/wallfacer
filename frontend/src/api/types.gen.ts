@@ -477,6 +477,18 @@ export interface EventPlan {
    * -540 is nine in the morning of the day itself.
    */
   remind?: number;
+  /** Prepare has a brief about the event written, which is ready before it begins. */
+  prepare?: boolean;
+  /**
+   * Notes has a note ready when the event begins, and WriteUp has it written up when
+   * the event is over.
+   */
+  notes?: boolean;
+  write_up?: boolean;
+  /** Task is the prompt of a task that starts when the event begins. */
+  task?: string;
+  /** Since is when it was planned. No task starts for an event that had begun by then. */
+  since?: string;
 }
 
 /** EventType identifies the kind of event stored in a task's audit trail. */
