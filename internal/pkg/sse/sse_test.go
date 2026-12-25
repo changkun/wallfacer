@@ -4,6 +4,7 @@
 package sse
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -21,12 +22,18 @@ func (n *nonFlushingRecorder) Header() http.Header         { return n.rec.Header
 func (n *nonFlushingRecorder) Write(b []byte) (int, error) { return n.rec.Write(b) }
 func (n *nonFlushingRecorder) WriteHeader(code int)        { n.rec.WriteHeader(code) }
 
-func TestNewWriter_SetsHeaders(t *testing.T) {
-	rec := httptest.NewRecorder()
-	s := NewWriter(rec)
-	if s == nil {
-		t.Fatal("NewWriter returned nil; expected a Writer")
+func open(t *testing.T, w http.ResponseWriter) *Writer {
+	t.Helper()
+	s, err := New(w)
+	if err != nil {
+		t.Fatal(err)
 	}
+	return s
+}
+
+func TestNew_SetsHeaders(t *testing.T) {
+	rec := httptest.NewRecorder()
+	open(t, rec)
 	if got := rec.Header().Get("Content-Type"); got != "text/event-stream" {
 		t.Errorf("Content-Type = %q, want text/event-stream", got)
 	}
@@ -38,20 +45,19 @@ func TestNewWriter_SetsHeaders(t *testing.T) {
 	}
 }
 
-func TestNewWriter_NoFlusher(t *testing.T) {
+func TestNew_NoFlusher(t *testing.T) {
 	rec := httptest.NewRecorder()
-	n := &nonFlushingRecorder{rec: rec}
-	if s := NewWriter(n); s != nil {
-		t.Fatal("expected NewWriter to return nil when streaming unsupported")
+	if _, err := New(&nonFlushingRecorder{rec: rec}); !errors.Is(err, ErrNoFlush) {
+		t.Errorf("err = %v, want ErrNoFlush", err)
 	}
-	if rec.Code != http.StatusInternalServerError {
-		t.Errorf("status = %d, want 500", rec.Code)
+	if len(rec.Header()) != 0 {
+		t.Errorf("headers %v were set; the caller still has to answer", rec.Header())
 	}
 }
 
 func TestEvent_Format(t *testing.T) {
 	rec := httptest.NewRecorder()
-	s := NewWriter(rec)
+	s := open(t, rec)
 	if err := s.Event("update", []byte(`{"x":1}`)); err != nil {
 		t.Fatalf("Event: %v", err)
 	}
@@ -64,7 +70,7 @@ func TestEvent_Format(t *testing.T) {
 
 func TestEvent_MultilineData(t *testing.T) {
 	rec := httptest.NewRecorder()
-	s := NewWriter(rec)
+	s := open(t, rec)
 	if err := s.Event("update", []byte("line one\nline two")); err != nil {
 		t.Fatalf("Event: %v", err)
 	}
@@ -77,7 +83,7 @@ func TestEvent_MultilineData(t *testing.T) {
 
 func TestEventID_Format(t *testing.T) {
 	rec := httptest.NewRecorder()
-	s := NewWriter(rec)
+	s := open(t, rec)
 	if err := s.EventID("42", "delta", []byte(`{}`)); err != nil {
 		t.Fatalf("EventID: %v", err)
 	}
@@ -90,7 +96,7 @@ func TestEventID_Format(t *testing.T) {
 
 func TestEventID_MultilineData(t *testing.T) {
 	rec := httptest.NewRecorder()
-	s := NewWriter(rec)
+	s := open(t, rec)
 	if err := s.EventID("42", "delta", []byte("first\nsecond")); err != nil {
 		t.Fatalf("EventID: %v", err)
 	}
@@ -103,7 +109,7 @@ func TestEventID_MultilineData(t *testing.T) {
 
 func TestJSON_EncodesAndWrites(t *testing.T) {
 	rec := httptest.NewRecorder()
-	s := NewWriter(rec)
+	s := open(t, rec)
 	if err := s.JSON("snapshot", map[string]int{"n": 7}); err != nil {
 		t.Fatalf("JSON: %v", err)
 	}
@@ -121,7 +127,7 @@ func TestJSON_EncodesAndWrites(t *testing.T) {
 
 func TestMessage_Format(t *testing.T) {
 	rec := httptest.NewRecorder()
-	s := NewWriter(rec)
+	s := open(t, rec)
 	if err := s.Message([]byte(`{"hello":"world"}`)); err != nil {
 		t.Fatalf("Message: %v", err)
 	}
@@ -134,7 +140,7 @@ func TestMessage_Format(t *testing.T) {
 
 func TestMessage_MultilineData(t *testing.T) {
 	rec := httptest.NewRecorder()
-	s := NewWriter(rec)
+	s := open(t, rec)
 	if err := s.Message([]byte("one\ntwo")); err != nil {
 		t.Fatalf("Message: %v", err)
 	}
@@ -147,7 +153,7 @@ func TestMessage_MultilineData(t *testing.T) {
 
 func TestHeartbeat_Format(t *testing.T) {
 	rec := httptest.NewRecorder()
-	s := NewWriter(rec)
+	s := open(t, rec)
 	if err := s.Heartbeat(); err != nil {
 		t.Fatalf("Heartbeat: %v", err)
 	}
@@ -160,7 +166,7 @@ func TestHeartbeat_Format(t *testing.T) {
 
 func TestEvent_FlushedEachCall(t *testing.T) {
 	rec := httptest.NewRecorder()
-	s := NewWriter(rec)
+	s := open(t, rec)
 	_ = s.Event("a", []byte("1"))
 	if !rec.Flushed {
 		t.Error("expected ResponseRecorder.Flushed = true after Event")

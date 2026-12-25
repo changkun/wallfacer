@@ -46,17 +46,6 @@ func New(w http.ResponseWriter) (*Writer, error) {
 	return &Writer{w: w, flusher: flusher}, nil
 }
 
-// NewWriter is New for a caller that leaves the answer to it: it answers 500
-// and returns nil when the connection cannot be flushed.
-func NewWriter(w http.ResponseWriter) *Writer {
-	s, err := New(w)
-	if err != nil {
-		http.Error(w, "streaming not supported", http.StatusInternalServerError)
-		return nil
-	}
-	return s
-}
-
 // Event writes a named SSE event with the given pre-encoded data
 // payload and flushes. Pre-marshal JSON yourself, or use JSON for the
 // common case.
@@ -130,7 +119,7 @@ func (s *Writer) writeData(data []byte) error {
 }
 
 // Flush pushes the headers and any buffered frames to the client without
-// writing a frame. Call it once after NewWriter so an EventSource sees the
+// writing a frame. Call it once after New so an EventSource sees the
 // stream open before the first event arrives.
 func (s *Writer) Flush() { s.flusher.Flush() }
 

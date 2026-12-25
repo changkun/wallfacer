@@ -47,7 +47,7 @@ func TestWriteErrorEndsTheFrame(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			for ok := range c.writes {
 				rec := httptest.NewRecorder()
-				w := NewWriter(&brokenStream{ResponseRecorder: rec, ok: ok})
+				w := open(t, &brokenStream{ResponseRecorder: rec, ok: ok})
 				if err := c.send(w); !errors.Is(err, errGone) {
 					t.Errorf("after %d writes: err = %v, want the client's error", ok, err)
 				}
@@ -56,7 +56,7 @@ func TestWriteErrorEndsTheFrame(t *testing.T) {
 				}
 			}
 			rec := httptest.NewRecorder()
-			if err := c.send(NewWriter(&brokenStream{ResponseRecorder: rec, ok: c.writes})); err != nil || !rec.Flushed {
+			if err := c.send(open(t, &brokenStream{ResponseRecorder: rec, ok: c.writes})); err != nil || !rec.Flushed {
 				t.Errorf("whole frame: err = %v, flushed = %v; want no error and a flush", err, rec.Flushed)
 			}
 		})
@@ -65,7 +65,7 @@ func TestWriteErrorEndsTheFrame(t *testing.T) {
 
 func TestJSONWritesNothingForAValueThatDoesNotEncode(t *testing.T) {
 	rec := httptest.NewRecorder()
-	if err := NewWriter(rec).JSON("update", func() {}); err == nil {
+	if err := open(t, rec).JSON("update", func() {}); err == nil {
 		t.Error("JSON returned no error for a function value")
 	}
 	if rec.Body.Len() != 0 {
@@ -75,7 +75,7 @@ func TestJSONWritesNothingForAValueThatDoesNotEncode(t *testing.T) {
 
 func TestFlushOpensTheStream(t *testing.T) {
 	rec := httptest.NewRecorder()
-	NewWriter(rec).Flush()
+	open(t, rec).Flush()
 	if !rec.Flushed || rec.Code != http.StatusOK || rec.Body.Len() != 0 {
 		t.Errorf("flushed = %v, status = %d, body = %q; want the headers alone", rec.Flushed, rec.Code, rec.Body.String())
 	}
