@@ -19,6 +19,7 @@ import (
 // TestGenerateBoardContext_Basic verifies that generateBoardContext produces
 // valid JSON with correct is_self marking and no session_id leakage.
 func TestGenerateBoardContext_Basic(t *testing.T) {
+	t.Parallel()
 	s, r := setupRunnerWithCmd(t, nil, program("echo"))
 	ctx := bg()
 
@@ -96,6 +97,7 @@ func TestGenerateBoardContext_Basic(t *testing.T) {
 // TestGenerateBoardContext_Empty verifies that an empty task list produces
 // an empty array (not null) in the JSON.
 func TestGenerateBoardContext_Empty(t *testing.T) {
+	t.Parallel()
 	_, r := setupRunnerWithCmd(t, nil, program("echo"))
 
 	data, _, err := r.generateBoardContextAndMounts([16]byte{}, false)
@@ -117,6 +119,7 @@ func TestGenerateBoardContext_Empty(t *testing.T) {
 
 // TestCanMountWorktree is a table-driven test for all task statuses.
 func TestCanMountWorktree(t *testing.T) {
+	t.Parallel()
 	tmpDir := t.TempDir()
 	existingWT := map[string]string{"/repo": tmpDir}
 	noWT := map[string]string(nil)
@@ -148,6 +151,7 @@ func TestCanMountWorktree(t *testing.T) {
 // TestBuildSiblingMounts verifies that buildSiblingMounts returns eligible
 // sibling worktrees and excludes the self task and ineligible statuses.
 func TestBuildSiblingMounts(t *testing.T) {
+	t.Parallel()
 	s, r := setupRunnerWithCmd(t, nil, program("echo"))
 	ctx := bg()
 
@@ -191,6 +195,7 @@ func TestBuildSiblingMounts(t *testing.T) {
 // TestGenerateBoardContext_AllStatuses verifies that tasks in every
 // non-archived status appear in the manifest with the correct status field.
 func TestGenerateBoardContext_AllStatuses(t *testing.T) {
+	t.Parallel()
 	s, r := setupRunnerWithCmd(t, nil, program("echo"))
 	ctx := bg()
 
@@ -260,6 +265,7 @@ func TestGenerateBoardContext_AllStatuses(t *testing.T) {
 // names the folder of the first repository of an eligible sibling,
 // and that the self task has no worktree_mount.
 func TestGenerateBoardContext_WorktreeMountPath(t *testing.T) {
+	t.Parallel()
 	s, r := setupRunnerWithCmd(t, nil, program("echo"))
 	ctx := bg()
 
@@ -310,6 +316,7 @@ func TestGenerateBoardContext_WorktreeMountPath(t *testing.T) {
 // TestGenerateBoardContext_ArchivedTaskExcluded verifies that tasks with the
 // archived flag set do not appear in the board manifest.
 func TestGenerateBoardContext_ArchivedTaskExcluded(t *testing.T) {
+	t.Parallel()
 	s, r := setupRunnerWithCmd(t, nil, program("echo"))
 	ctx := bg()
 
@@ -356,6 +363,7 @@ func bg() context.Context {
 // ---------------------------------------------------------------------------
 
 func TestTruncate(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name  string
 		input string
@@ -397,6 +405,7 @@ func repeat(s string, n int) string {
 // (c) non-self task Turns are 0,
 // (d) the self task retains its full prompt and result without truncation.
 func TestGenerateBoardContext_TruncationAndSizeLimit(t *testing.T) {
+	t.Parallel()
 	s, r := setupRunnerWithCmd(t, nil, program("echo"))
 	ctx := bg()
 
@@ -500,6 +509,7 @@ func TestLogBoardManifestSizeWarning_MoreThan5(_ *testing.T) {
 // TestLogBoardManifestSizeWarning_Sorted verifies that sizes are sorted in
 // descending order (largest first) before being logged.
 func TestLogBoardManifestSizeWarning_Sorted(t *testing.T) {
+	t.Parallel()
 	sizes := []struct {
 		id    string
 		bytes int
@@ -525,6 +535,7 @@ func TestLogBoardManifestSizeWarning_Sorted(t *testing.T) {
 // TestWriteBoardDir_CreatesFileWithContent verifies that writeBoardDir creates
 // a temp directory containing board.json with the exact bytes provided.
 func TestWriteBoardDir_CreatesFileWithContent(t *testing.T) {
+	t.Parallel()
 	data := []byte(`{"tasks":[], "generated_at":"2024-01-01T00:00:00Z"}`)
 	dir, err := writeBoardDir(data, "")
 	if err != nil {
@@ -545,6 +556,7 @@ func TestWriteBoardDir_CreatesFileWithContent(t *testing.T) {
 
 // TestWriteBoardDir_EmptyData verifies that writeBoardDir works with minimal data.
 func TestWriteBoardDir_EmptyData(t *testing.T) {
+	t.Parallel()
 	dir, err := writeBoardDir([]byte("{}"), "")
 	if err != nil {
 		t.Fatalf("writeBoardDir empty: %v", err)
@@ -560,6 +572,7 @@ func TestWriteBoardDir_EmptyData(t *testing.T) {
 // TestWriteBoardDir_ReturnsDirPath verifies that the returned path is a valid
 // directory that contains board.json.
 func TestWriteBoardDir_ReturnsDirPath(t *testing.T) {
+	t.Parallel()
 	dir, err := writeBoardDir([]byte(`{"ok":true}`), "")
 	if err != nil {
 		t.Fatalf("writeBoardDir: %v", err)

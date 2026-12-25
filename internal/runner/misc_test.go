@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/google/uuid"
@@ -29,6 +30,7 @@ import (
 // TestWorkspacesEmpty verifies that Workspaces() returns nil when no
 // workspaces are configured.
 func TestWorkspacesEmpty(t *testing.T) {
+	t.Parallel()
 	dataDir := t.TempDir()
 	s, err := storetest.NewFileStore(t, dataDir)
 	if err != nil {
@@ -45,6 +47,7 @@ func TestWorkspacesEmpty(t *testing.T) {
 // TestWorkspacesMultiple verifies that Workspaces() correctly splits a
 // space-separated workspace list.
 func TestWorkspacesMultiple(t *testing.T) {
+	t.Parallel()
 	dataDir := t.TempDir()
 	s, err := storetest.NewFileStore(t, dataDir)
 	if err != nil {
@@ -68,6 +71,7 @@ func TestWorkspacesMultiple(t *testing.T) {
 // spaces are preserved intact through the Runner (regression test for the
 // strings.Fields roundtrip bug).
 func TestWorkspacesMethod_PathsWithSpaces(t *testing.T) {
+	t.Parallel()
 	s, err := storetest.NewFileStore(t, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -96,6 +100,7 @@ func TestWorkspacesMethod_PathsWithSpaces(t *testing.T) {
 
 // TestCmdexecGitSuccess verifies that cmdexec.Git executes git commands successfully.
 func TestCmdexecGitSuccess(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	if err := cmdexec.Git(repo, "status").Run(); err != nil {
 		t.Fatalf("cmdexec.Git status should succeed: %v", err)
@@ -105,6 +110,7 @@ func TestCmdexecGitSuccess(t *testing.T) {
 // TestCmdexecGitInvalidDir verifies that cmdexec.Git returns an error for a non-existent
 // directory.
 func TestCmdexecGitInvalidDir(t *testing.T) {
+	t.Parallel()
 	err := cmdexec.Git("/nonexistent/xyz/path/abc", "status").Run()
 	if err == nil {
 		t.Fatal("expected error for non-existent directory")
@@ -118,6 +124,7 @@ func TestCmdexecGitInvalidDir(t *testing.T) {
 // TestEnsureTaskWorktreesIdempotent verifies that calling EnsureTaskWorktrees twice for
 // the same taskID returns the same paths without error (idempotent behavior).
 func TestEnsureTaskWorktreesIdempotent(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	_, runner := setupTestRunner(t, []string{repo})
 	taskID := uuid.New()
@@ -141,6 +148,7 @@ func TestEnsureTaskWorktreesIdempotent(t *testing.T) {
 // TestResolveConflictsSuccess verifies that resolveConflicts returns nil when
 // the agent exits successfully with a valid result.
 func TestResolveConflictsSuccess(t *testing.T) {
+	t.Parallel()
 	cmd := fakeCmdScript(t, endTurnOutput, 0)
 	s, r := setupRunnerWithCmd(t, nil, cmd)
 	ctx := context.Background()
@@ -188,6 +196,7 @@ func TestResolveConflictsSuccess(t *testing.T) {
 // TestCleanupWorktreesExported verifies the exported CleanupWorktrees removes
 // worktree directories and git branches.
 func TestCleanupWorktreesExported(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	_, runner := setupTestRunner(t, []string{repo})
 	taskID := uuid.New()
@@ -215,6 +224,7 @@ func TestCleanupWorktreesExported(t *testing.T) {
 // TestCommitNonExistentTask verifies that the exported Commit does not panic
 // when the task does not exist in the store.
 func TestCommitNonExistentTask(t *testing.T) {
+	t.Parallel()
 	_, r := setupRunnerWithCmd(t, nil, program("echo"))
 	// Should return early without panicking.
 	_ = r.Commit(uuid.New(), "")
@@ -232,6 +242,7 @@ func TestCommitNonExistentTask(t *testing.T) {
 const titleOutput = `{"result":"Fix Login Bug","session_id":"sess1","stop_reason":"end_turn","is_error":false}`
 
 func TestGenerateTitlePublishesLoadingState(t *testing.T) {
+	t.Parallel()
 	for _, output := range []string{titleOutput, ""} {
 		t.Run(output, func(t *testing.T) {
 			s, r := setupRunnerWithCmd(t, nil, fakeCmdScript(t, output, 0))
@@ -267,6 +278,7 @@ func TestGenerateTitlePublishesLoadingState(t *testing.T) {
 // TestGenerateTitleSuccess verifies that a valid agent output sets the
 // task title.
 func TestGenerateTitleSuccess(t *testing.T) {
+	t.Parallel()
 	cmd := fakeCmdScript(t, titleOutput, 0)
 	s, r := setupRunnerWithCmd(t, nil, cmd)
 	ctx := context.Background()
@@ -288,6 +300,7 @@ func TestGenerateTitleSuccess(t *testing.T) {
 // generation still succeeds when the agent exits non-zero after emitting a
 // valid final result payload.
 func TestGenerateTitleAcceptsValidOutputOnNonZeroExit(t *testing.T) {
+	t.Parallel()
 	cmd := fakeCmdScript(t, titleOutput, 1)
 	s, r := setupRunnerWithCmd(t, nil, cmd)
 	ctx := context.Background()
@@ -308,6 +321,7 @@ func TestGenerateTitleAcceptsValidOutputOnNonZeroExit(t *testing.T) {
 // TestGenerateTitleSkipsExistingTitle verifies that GenerateTitle is a no-op
 // when the task already has a title.
 func TestGenerateTitleSkipsExistingTitle(t *testing.T) {
+	t.Parallel()
 	// Command exits 1 — if it were called, GenerateTitle would fail to set a title.
 	cmd := fakeCmdScript(t, "", 1)
 	s, r := setupRunnerWithCmd(t, nil, cmd)
@@ -333,6 +347,7 @@ func TestGenerateTitleSkipsExistingTitle(t *testing.T) {
 // TestGenerateTitleFallbackOnAgentError verifies that GenerateTitle does
 // not set a title (silently drops the error) when the agent fails.
 func TestGenerateTitleFallbackOnAgentError(t *testing.T) {
+	t.Parallel()
 	cmd := fakeCmdScript(t, "", 1) // always fails
 	s, r := setupRunnerWithCmd(t, nil, cmd)
 	ctx := context.Background()
@@ -353,6 +368,7 @@ func TestGenerateTitleFallbackOnAgentError(t *testing.T) {
 // TestGenerateTitleBlankResult verifies that a blank result from the agent
 // does not set the title.
 func TestGenerateTitleBlankResult(t *testing.T) {
+	t.Parallel()
 	blankOutput := `{"result":"","session_id":"s1","stop_reason":"end_turn","is_error":false}`
 	cmd := fakeCmdScript(t, blankOutput, 0)
 	s, r := setupRunnerWithCmd(t, nil, cmd)
@@ -374,6 +390,7 @@ func TestGenerateTitleBlankResult(t *testing.T) {
 // TestGenerateTitleNDJSONOutput verifies that NDJSON output from the agent
 // is parsed correctly and the result is used as the title.
 func TestGenerateTitleNDJSONOutput(t *testing.T) {
+	t.Parallel()
 	ndjson := `{"type":"system","subtype":"init"}
 {"type":"assistant","content":"thinking..."}
 {"result":"Add Auth Feature","session_id":"s1","stop_reason":"end_turn","is_error":false}`
@@ -397,6 +414,7 @@ func TestGenerateTitleNDJSONOutput(t *testing.T) {
 // TestGenerateTitleUnknownTask verifies that GenerateTitle does not panic when
 // the task does not exist in the store.
 func TestGenerateTitleUnknownTask(t *testing.T) {
+	t.Parallel()
 	cmd := fakeCmdScript(t, titleOutput, 0)
 	_, r := setupRunnerWithCmd(t, nil, cmd)
 	// Should not panic.
@@ -412,6 +430,7 @@ func TestGenerateTitleUnknownTask(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestSlugifyPrompt(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name   string
 		input  string
@@ -445,6 +464,7 @@ func TestSlugifyPrompt(t *testing.T) {
 // TestParseTestVerdict checks what counts as a verdict: the last line that ends
 // with one, as the test prompt asks for it, and nothing else.
 func TestParseTestVerdict(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ name, in, want string }{
 		{"as asked for", "All five checks hold.\n\n**PASS**", "pass"},
 		{"as asked for, failed", "The lint step is missing.\n\n**FAIL**\n", "fail"},
@@ -470,6 +490,7 @@ func TestParseTestVerdict(t *testing.T) {
 // TestParseTestVerdictCustomPatterns checks that the patterns of the user
 // decide before the verdict line, those for a failure first.
 func TestParseTestVerdictCustomPatterns(t *testing.T) {
+	t.Parallel()
 	pass, fail := []string{"[broken", "BUILD OK"}, []string{"[broken", "BOOM"}
 	for in, want := range map[string]string{
 		"BUILD OK\n**FAIL**":        "pass",
@@ -490,6 +511,7 @@ func TestParseTestVerdictCustomPatterns(t *testing.T) {
 
 // TestRunnerEnvFile verifies that EnvFile() returns the configured env file path.
 func TestRunnerEnvFile(t *testing.T) {
+	t.Parallel()
 	envFile := filepath.Join(t.TempDir(), ".env")
 	if err := os.WriteFile(envFile, []byte("KEY=val\n"), 0644); err != nil {
 		t.Fatal(err)
@@ -509,6 +531,7 @@ func TestRunnerEnvFile(t *testing.T) {
 
 // TestRunnerWorktreesDir verifies that WorktreesDir() returns the configured worktrees directory.
 func TestRunnerWorktreesDir(t *testing.T) {
+	t.Parallel()
 	dataDir := t.TempDir()
 	s, err := storetest.NewFileStore(t, dataDir)
 	if err != nil {
@@ -526,6 +549,7 @@ func TestRunnerWorktreesDir(t *testing.T) {
 // TestRunnerPendingGoroutines verifies PendingGoroutines() returns an empty
 // slice when no background goroutines are running.
 func TestRunnerPendingGoroutines(t *testing.T) {
+	t.Parallel()
 	_, r := setupTestRunner(t, nil)
 	pending := r.PendingGoroutines()
 	if len(pending) != 0 {
@@ -535,6 +559,7 @@ func TestRunnerPendingGoroutines(t *testing.T) {
 
 // TestLaunchBreaker verifies the accessors of the circuit breaker.
 func TestLaunchBreaker(t *testing.T) {
+	t.Parallel()
 	_, r := setupTestRunner(t, nil)
 
 	// Initially circuit should be closed (Allow=true, Open=false).
@@ -565,27 +590,28 @@ func TestLaunchBreaker(t *testing.T) {
 // open->half-open transition itself, consuming the probe meant for a real
 // launch and making the gauge flap.
 func TestLaunchBreakerOpen_DoesNotConsumeProbe(t *testing.T) {
-	_, r := setupTestRunner(t, nil)
-	// Trip the breaker after one failure with a short open window so a probe
-	// becomes available quickly.
-	r.launchCB = circuitbreaker.New(1, 10*time.Millisecond)
-	r.launchCB.RecordFailure()
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		// Trip the breaker after one failure.
+		r := &Runner{launchCB: circuitbreaker.New(1, time.Minute)}
+		r.launchCB.RecordFailure()
 
-	// Wait past the open window so the half-open probe is available.
-	time.Sleep(25 * time.Millisecond)
+		// Wait past the open window so the half-open probe is available.
+		time.Sleep(2 * time.Minute)
 
-	// Repeated metrics scrapes must keep reading "open" and must NOT consume
-	// the probe.
-	for i := range 5 {
-		if !r.LaunchBreakerOpen() {
-			t.Fatalf("scrape %d: expected circuit to read open", i)
+		// Repeated metrics scrapes must keep reading "open" and must NOT consume
+		// the probe.
+		for i := range 5 {
+			if !r.LaunchBreakerOpen() {
+				t.Fatalf("scrape %d: expected circuit to read open", i)
+			}
 		}
-	}
 
-	// The real launch decision must still get the half-open probe.
-	if !r.LaunchBreakerAllow() {
-		t.Fatal("recovery probe was stolen by read-only scrapes; real launch blocked")
-	}
+		// The real launch decision must still get the half-open probe.
+		if !r.LaunchBreakerAllow() {
+			t.Fatal("recovery probe was stolen by read-only scrapes; real launch blocked")
+		}
+	})
 }
 
 // ---------------------------------------------------------------------------
@@ -597,6 +623,7 @@ func TestLaunchBreakerOpen_DoesNotConsumeProbe(t *testing.T) {
 // Pinning the assertion to harness.Default() (not a literal "claude") keeps the
 // decoupling contract: when the native default changes, the resolver follows.
 func TestSandboxForTask_NilTask_DefaultsToDefaultHarness(t *testing.T) {
+	t.Parallel()
 	_, r := setupRunnerWithCmd(t, nil, program("echo"))
 	result := r.sandboxForTask(nil)
 	if result != harness.Default() {
@@ -607,6 +634,7 @@ func TestSandboxForTask_NilTask_DefaultsToDefaultHarness(t *testing.T) {
 // TestSandboxForTask_TaskWithSandbox verifies that sandboxForTask returns the
 // sandbox set on the task.
 func TestSandboxForTask_TaskWithSandbox(t *testing.T) {
+	t.Parallel()
 	_, r := setupRunnerWithCmd(t, nil, program("echo"))
 	task := &store.Task{Sandbox: "codex"}
 	result := r.sandboxForTask(task)
@@ -620,6 +648,7 @@ func TestSandboxForTask_TaskWithSandbox(t *testing.T) {
 // Asserts against harness.Default() so the decoupling holds when the default
 // changes.
 func TestSandboxForTask_EmptyTask_DefaultsToDefaultHarness(t *testing.T) {
+	t.Parallel()
 	_, r := setupRunnerWithCmd(t, nil, program("echo"))
 	task := &store.Task{}
 	result := r.sandboxForTask(task)
@@ -631,6 +660,7 @@ func TestSandboxForTask_EmptyTask_DefaultsToDefaultHarness(t *testing.T) {
 // TestModelFromEnv_NoEnvFile verifies that modelFromEnvForSandbox returns an empty
 // string when no env file is configured.
 func TestModelFromEnv_NoEnvFile(t *testing.T) {
+	t.Parallel()
 	_, r := setupRunnerWithCmd(t, nil, program("echo"))
 	// setupRunnerWithCmd leaves envFile empty.
 	result := r.modelFromEnvForSandbox(harness.Claude)
@@ -642,6 +672,7 @@ func TestModelFromEnv_NoEnvFile(t *testing.T) {
 // TestModelFromEnv_WithEnvFile verifies that modelFromEnvForSandbox reads the model
 // from a populated env file.
 func TestModelFromEnv_WithEnvFile(t *testing.T) {
+	t.Parallel()
 	envFile := filepath.Join(t.TempDir(), ".env")
 	if err := os.WriteFile(envFile, []byte("CLAUDE_DEFAULT_MODEL=claude-opus-4-5\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -665,6 +696,7 @@ func TestModelFromEnv_WithEnvFile(t *testing.T) {
 // TestModelFromEnv_BadEnvFile verifies that modelFromEnvForSandbox returns empty string
 // when the env file cannot be parsed.
 func TestModelFromEnv_BadEnvFile(t *testing.T) {
+	t.Parallel()
 	// Point to a non-existent file.
 	dataDir := t.TempDir()
 	s, err := storetest.NewFileStore(t, dataDir)
@@ -685,6 +717,7 @@ func TestModelFromEnv_BadEnvFile(t *testing.T) {
 // TestTitleModelFromEnv_NoEnvFile verifies that titleModelFromEnvForSandbox returns an
 // empty string when no env file is configured.
 func TestTitleModelFromEnv_NoEnvFile(t *testing.T) {
+	t.Parallel()
 	_, r := setupRunnerWithCmd(t, nil, program("echo"))
 	result := r.titleModelFromEnvForSandbox(harness.Claude)
 	if result != "" {
@@ -695,6 +728,7 @@ func TestTitleModelFromEnv_NoEnvFile(t *testing.T) {
 // TestTitleModelFromEnv_WithTitleModel verifies that titleModelFromEnvForSandbox returns
 // the title-specific model when set.
 func TestTitleModelFromEnv_WithTitleModel(t *testing.T) {
+	t.Parallel()
 	envFile := filepath.Join(t.TempDir(), ".env")
 	content := "CLAUDE_DEFAULT_MODEL=claude-opus-4-5\nCLAUDE_TITLE_MODEL=claude-haiku-4-5\n"
 	if err := os.WriteFile(envFile, []byte(content), 0600); err != nil {
@@ -719,6 +753,7 @@ func TestTitleModelFromEnv_WithTitleModel(t *testing.T) {
 // TestTitleModelFromEnv_FallsBackToDefaultModel verifies that titleModelFromEnvForSandbox
 // returns the default model when no title-specific model is set.
 func TestTitleModelFromEnv_FallsBackToDefaultModel(t *testing.T) {
+	t.Parallel()
 	envFile := filepath.Join(t.TempDir(), ".env")
 	if err := os.WriteFile(envFile, []byte("CLAUDE_DEFAULT_MODEL=claude-opus-4-5\n"), 0600); err != nil {
 		t.Fatal(err)

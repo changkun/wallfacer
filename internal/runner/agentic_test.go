@@ -39,6 +39,7 @@ func writeEnvFile(t *testing.T, lines string) string {
 // ErrNoModelCredential. No model is
 // called.
 func TestAgenticModelConfig(t *testing.T) {
+	t.Parallel()
 	noCredential := map[string]func(t *testing.T) *Runner{
 		"no env file": func(*testing.T) *Runner { return &Runner{} },
 		"env without anthropic key": func(t *testing.T) *Runner {
@@ -133,6 +134,7 @@ func TestAgenticModelConfig(t *testing.T) {
 // is proven directly at the agentgraph layer by TestRunAgent_WithWorktreeExecutesInRepo,
 // since this runner harness does not provision a workspace.
 func TestRun_NativeToposHarnessReachesDoneInProcess(t *testing.T) {
+	t.Parallel()
 	r, backend, s := newAgentTestRunner(t)
 	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+graphtest.ServeModel(t)+"\n")
 
@@ -184,6 +186,7 @@ func TestRun_NativeToposHarnessReachesDoneInProcess(t *testing.T) {
 }
 
 func TestRun_AgenticFlowReachesDoneWithTrace(t *testing.T) {
+	t.Parallel()
 	r, backend, s := newAgentTestRunner(t)
 	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+graphtest.ServeModel(t)+"\n")
 	r.agents = catalogOf(agents.NewRegistry(
@@ -253,6 +256,7 @@ func TestRun_AgenticFlowReachesDoneWithTrace(t *testing.T) {
 // default branch (the full commit pipeline stage -> commit -> rebase -> merge ->
 // cleanup, same as the subprocess implement path's auto-submit).
 func TestRun_NativeToposHarnessCommitsWorktreeEdits(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	s, r := setupTestRunner(t, []string{repo})
 	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+graphtest.ServeModel(t)+"\n")
@@ -303,6 +307,7 @@ func TestRun_NativeToposHarnessCommitsWorktreeEdits(t *testing.T) {
 }
 
 func TestRun_AgenticFlowCommitsWorktreeEdits(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	s, r := setupTestRunner(t, []string{repo})
 	r.envFile = writeEnvFile(t, "ANTHROPIC_API_KEY=test-key\nANTHROPIC_BASE_URL="+graphtest.ServeModel(t)+"\n")
@@ -358,6 +363,7 @@ func TestRun_AgenticFlowCommitsWorktreeEdits(t *testing.T) {
 // sentence, the error event keeps the developer detail in its own field, no
 // worktree is created, and the workspace repository is untouched.
 func TestRun_ToposWithoutModelCredentialIsRefused(t *testing.T) {
+	t.Parallel()
 	const wantSentence = harness.ToposCredentialRequired
 
 	cases := []struct {
@@ -458,6 +464,7 @@ func mustAgenticModelConfig(t *testing.T, r *Runner) agentgraph.ModelConfig {
 }
 
 func TestAgenticModelConfigRejectsUnavailableSecret(t *testing.T) {
+	t.Parallel()
 	path := writeEnvFile(t, "WALLFACER_SECRET_STORE=keyring\nWALLFACER_SECRET_BUNDLE=invalid\n")
 	r := &Runner{envFile: path}
 	if _, err := r.agenticModelConfig(); !errors.Is(err, envconfig.ErrSecretStore) {

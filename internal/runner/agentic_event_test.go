@@ -15,6 +15,7 @@ import (
 // text and tool use become readable system lines labeled by agent; lifecycle
 // bookkeeping and empty payloads are filtered out.
 func TestAgenticEvent(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name      string
 		ev        agentgraph.Event

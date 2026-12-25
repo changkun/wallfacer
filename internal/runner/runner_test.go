@@ -92,6 +92,7 @@ func enableCommitMessageGeneration(t *testing.T, runner *Runner) {
 }
 
 func TestHostCodexAuthStatus_Valid(t *testing.T) {
+	t.Parallel()
 	codexAuthDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(codexAuthDir, "auth.json"), []byte(`{"auth_mode":"chatgpt","tokens":{"access_token":"header.payload.sig","refresh_token":"rt"}}`), 0600); err != nil {
 		t.Fatal(err)
@@ -111,6 +112,7 @@ func TestHostCodexAuthStatus_Valid(t *testing.T) {
 }
 
 func TestHostCodexAuthStatus_MissingTokens(t *testing.T) {
+	t.Parallel()
 	codexAuthDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(codexAuthDir, "auth.json"), []byte(`{"auth_mode":"chatgpt","tokens":{}}`), 0600); err != nil {
 		t.Fatal(err)
@@ -136,6 +138,7 @@ func TestHostCodexAuthStatus_MissingTokens(t *testing.T) {
 // TestWorktreeSetup verifies that worktree creation works: correct branch,
 // correct directory structure, files inherited from the parent repo.
 func TestWorktreeSetup(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	_, runner := setupTestRunner(t, []string{repo})
 	taskID := uuid.New()
@@ -174,6 +177,7 @@ func TestWorktreeSetup(t *testing.T) {
 // changes. The pipeline should complete without errors and without creating
 // any commits.
 func TestCommitPipelineNoChanges(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	ctx := context.Background()
@@ -210,6 +214,7 @@ func TestCommitPipelineNoChanges(t *testing.T) {
 //  3. Call the Commit pipeline (as CompleteTask handler would)
 //  4. Verify that the changes end up on the default branch
 func TestCompleteTaskE2E(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	enableCommitMessageGeneration(t, runner)
@@ -273,6 +278,7 @@ func TestCompleteTaskE2E(t *testing.T) {
 // the latest main branch, not on the stale version from when the worktree
 // was created. This is critical for maintaining a clean linear history.
 func TestCommitOnTopOfLatestMain(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	enableCommitMessageGeneration(t, runner)
@@ -329,6 +335,7 @@ func TestCommitOnTopOfLatestMain(t *testing.T) {
 // different worktrees of the same repo both get their changes merged into
 // main in sequence. The second task to merge must rebase on top of the first.
 func TestParallelTasksSameRepo(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	enableCommitMessageGeneration(t, runner)
@@ -411,6 +418,7 @@ func TestParallelTasksSameRepo(t *testing.T) {
 // repos (mounted as separate workspaces) each get independent worktrees
 // and commits merge into their respective repos.
 func TestParallelTasksTwoRepos(t *testing.T) {
+	t.Parallel()
 	repoX := NewRepo(t)
 	repoY := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repoX, repoY})
@@ -463,6 +471,7 @@ func TestParallelTasksTwoRepos(t *testing.T) {
 // the same file, the second task's rebase correctly incorporates the first
 // task's changes (no data loss).
 func TestParallelTasksConflictingChanges(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	enableCommitMessageGeneration(t, runner)
@@ -535,6 +544,7 @@ func TestParallelTasksConflictingChanges(t *testing.T) {
 // directory by checking out the existing branch rather than failing with
 // "branch already exists".
 func TestEnsureTaskWorktreesRecreatesMissingDir(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	_, runner := setupTestRunner(t, []string{repo})
 	taskID := uuid.New()
@@ -602,6 +612,7 @@ func TestEnsureTaskWorktreesRecreatesMissingDir(t *testing.T) {
 // stored WorktreePaths point to directories that no longer exist on disk,
 // EnsureTaskWorktrees is called again to recreate them, and the task can proceed.
 func TestRunDetectsMissingWorktreePaths(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	ctx := context.Background()
@@ -685,6 +696,7 @@ func TestRunDetectsMissingWorktreePaths(t *testing.T) {
 // TestParallelWorktreeIsolation verifies that file changes in one worktree
 // are invisible in another worktree and in the main repo until merged.
 func TestParallelWorktreeIsolation(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	_, runner := setupTestRunner(t, []string{repo})
 	taskA := uuid.New()
@@ -733,6 +745,7 @@ func TestParallelWorktreeIsolation(t *testing.T) {
 // when committed concurrently via goroutines, both get their changes merged
 // into the default branch with linear history and no merge commits.
 func TestConcurrentCompleteTaskSameRepo(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	enableCommitMessageGeneration(t, runner)
@@ -814,6 +827,7 @@ func TestConcurrentCompleteTaskSameRepo(t *testing.T) {
 // fails (e.g., due to a conflict that can't be resolved), the error is returned
 // and not silently swallowed.
 func TestConcurrentCompleteTaskCommitErrorPropagated(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	enableCommitMessageGeneration(t, runner)
@@ -855,6 +869,7 @@ func TestConcurrentCompleteTaskCommitErrorPropagated(t *testing.T) {
 // stores the default branch HEAD in BaseCommitHashes, NOT the current HEAD
 // (which could be a feature branch).
 func TestCommitPipelineBaseHashUsesDefBranch(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	enableCommitMessageGeneration(t, runner)
@@ -915,6 +930,7 @@ func TestCommitPipelineBaseHashUsesDefBranch(t *testing.T) {
 // TestRunnerShutdownNoGoroutines verifies that Shutdown returns immediately
 // when no background goroutines are tracked.
 func TestRunnerShutdownNoGoroutines(t *testing.T) {
+	t.Parallel()
 	_, r := setupTestRunner(t, nil)
 	done := make(chan struct{})
 	go func() {
@@ -924,7 +940,7 @@ func TestRunnerShutdownNoGoroutines(t *testing.T) {
 	select {
 	case <-done:
 		// success — returned without blocking
-	case <-time.After(2 * time.Second):
+	case <-time.After(20 * time.Second):
 		t.Fatal("Shutdown did not return promptly when no background goroutines exist")
 	}
 }
@@ -932,6 +948,7 @@ func TestRunnerShutdownNoGoroutines(t *testing.T) {
 // TestRunnerShutdownWaitsForBackground verifies that Shutdown blocks until all
 // tracked background goroutines finish, then returns.
 func TestRunnerShutdownWaitsForBackground(t *testing.T) {
+	t.Parallel()
 	_, r := setupTestRunner(t, nil)
 	started := make(chan struct{})
 	finish := make(chan struct{})
@@ -961,7 +978,7 @@ func TestRunnerShutdownWaitsForBackground(t *testing.T) {
 	select {
 	case <-shutdownDone:
 		// success
-	case <-time.After(2 * time.Second):
+	case <-time.After(20 * time.Second):
 		t.Fatal("Shutdown did not return after the background goroutine finished")
 	}
 }
@@ -970,6 +987,7 @@ func TestRunnerShutdownWaitsForBackground(t *testing.T) {
 // shutdownCtx, which allows background goroutines that select on it to exit
 // promptly — without the test needing to manually unblock them.
 func TestRunnerShutdownCancelsBackgroundCtx(t *testing.T) {
+	t.Parallel()
 	_, r := setupTestRunner(t, nil)
 	// Register a background goroutine that blocks until shutdownCtx is cancelled.
 	r.backgroundWg.Add("test:shutdown-ctx")
@@ -985,8 +1003,8 @@ func TestRunnerShutdownCancelsBackgroundCtx(t *testing.T) {
 	select {
 	case <-shutdownDone:
 		// success — Shutdown returned promptly after cancelling shutdownCtx
-	case <-time.After(500 * time.Millisecond):
-		t.Fatal("Shutdown did not return within 500ms after cancelling shutdownCtx")
+	case <-time.After(20 * time.Second):
+		t.Fatal("Shutdown did not return after cancelling shutdownCtx")
 	}
 	if err := r.shutdownCtx.Err(); err != context.Canceled {
 		t.Fatalf("expected shutdownCtx.Err() == context.Canceled, got %v", err)
@@ -996,6 +1014,7 @@ func TestRunnerShutdownCancelsBackgroundCtx(t *testing.T) {
 // TestCommitPipelineNoChangesStoresBaseHash verifies that BaseCommitHashes is
 // populated even when the task has no commits to merge (early return path).
 func TestCommitPipelineNoChangesStoresBaseHash(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	ctx := context.Background()

@@ -16,6 +16,7 @@ import (
 // produces non-empty stderr output, a system event with a "stderr_file" key
 // pointing to the persisted stderr file is inserted into the task's event trail.
 func TestRunEmitsSystemEventForNonEmptyStderr(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	stderrMsg := "rate limit warning: 90% of quota used\nAuthentication notice"
 	cmd := fakeCmdScriptWithStderr(t, endTurnOutput, stderrMsg, 0)
@@ -62,6 +63,7 @@ func TestRunEmitsSystemEventForNonEmptyStderr(t *testing.T) {
 // TestRunNoSystemEventWhenStderrEmpty verifies that no stderr system event is
 // emitted when the agent produces no stderr output.
 func TestRunNoSystemEventWhenStderrEmpty(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	// Use fakeCmdScript (no stderr) to ensure clean baseline.
 	cmd := fakeCmdScript(t, endTurnOutput, 0)

@@ -71,6 +71,7 @@ const (
 // TestRunEndTurnTransitionsToDone verifies that Run moves the task to "done"
 // when the agent exits with stop_reason=end_turn.
 func TestRunEndTurnTransitionsToDone(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	cmd := fakeCmdScript(t, endTurnOutput, 0)
 	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
@@ -98,6 +99,7 @@ func TestRunEndTurnTransitionsToDone(t *testing.T) {
 // TestRunWaitingTransitionsToWaiting verifies that an empty stop_reason
 // moves the task to "waiting" (awaiting user feedback).
 func TestRunWaitingTransitionsToWaiting(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	cmd := fakeCmdScript(t, waitingOutput, 0)
 	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
@@ -122,6 +124,7 @@ func TestRunWaitingTransitionsToWaiting(t *testing.T) {
 // TestRunIsErrorTransitionsToFailed verifies that IsError=true moves the
 // task to "failed".
 func TestRunIsErrorTransitionsToFailed(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	cmd := fakeCmdScript(t, isErrorOutput, 0)
 	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
@@ -146,6 +149,7 @@ func TestRunIsErrorTransitionsToFailed(t *testing.T) {
 // TestRunMaxTokensAutoContinues verifies that max_tokens triggers an
 // auto-continue turn and the task eventually reaches the terminal state.
 func TestRunMaxTokensAutoContinues(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	// First real call returns max_tokens; second returns end_turn.
 	cmd := fakeStatefulCmd(t, []string{maxTokensOutput, endTurnOutput})
@@ -172,6 +176,7 @@ func TestRunMaxTokensAutoContinues(t *testing.T) {
 }
 
 func TestRunMaxTokensTriggersStopReasonHandler(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	cmd := fakeStatefulCmd(t, []string{maxTokensOutput, endTurnOutput})
 	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
@@ -202,6 +207,7 @@ func TestRunMaxTokensTriggersStopReasonHandler(t *testing.T) {
 // TestRunUnknownTaskDoesNotPanic verifies that Run handles a missing task
 // gracefully (returns without panicking; deferred status update is a no-op).
 func TestRunUnknownTaskDoesNotPanic(t *testing.T) {
+	t.Parallel()
 	_, r := setupRunnerWithCmd(t, nil, program("echo"))
 	// UUID does not exist in the store — should not panic.
 	r.Run(uuid.New(), "prompt", "", false)
@@ -211,6 +217,7 @@ func TestRunUnknownTaskDoesNotPanic(t *testing.T) {
 // setup failure (e.g. a non-existent workspace path) moves the task to
 // "failed" rather than leaving it stuck.
 func TestRunWorktreeSetupFailureTransitionsToFailed(t *testing.T) {
+	t.Parallel()
 	// Use a workspace path that doesn't exist so CreateWorktree will fail.
 	nonExistent := filepath.Join(t.TempDir(), "does_not_exist_repo")
 	cmd := fakeCmdScript(t, endTurnOutput, 0)
@@ -236,6 +243,7 @@ func TestRunWorktreeSetupFailureTransitionsToFailed(t *testing.T) {
 // TestRunEndTurnRecordsResult verifies that the task result and session ID
 // are stored after a successful run.
 func TestRunEndTurnRecordsResult(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	cmd := fakeCmdScript(t, endTurnOutput, 0)
 	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
@@ -265,6 +273,7 @@ func TestRunEndTurnRecordsResult(t *testing.T) {
 // default and no per-task override, the start-time capture leaves ModelName
 // empty; the observed model from the stream must fill it.
 func TestRunRecordsObservedModel(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	// Claude stream-json: an init line carrying the session-primary model,
 	// then a terminal result line.
@@ -300,6 +309,7 @@ func TestRunRecordsObservedModel(t *testing.T) {
 // TestSyncWorktreesAlreadyUpToDate verifies that a worktree already at HEAD
 // causes a skip (n=0 commits behind) and the task status is restored.
 func TestSyncWorktreesAlreadyUpToDate(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	ctx := context.Background()
@@ -334,6 +344,7 @@ func TestSyncWorktreesAlreadyUpToDate(t *testing.T) {
 // TestSyncWorktreesBehindMain verifies that a worktree behind the default
 // branch is rebased and the task status is restored to prevStatus.
 func TestSyncWorktreesBehindMain(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	ctx := context.Background()
@@ -379,6 +390,7 @@ func TestSyncWorktreesBehindMain(t *testing.T) {
 // TestSyncWorktreesNonGitWorkspaceSkipped verifies that non-git workspaces
 // are skipped during sync (logged as informational, not an error).
 func TestSyncWorktreesNonGitWorkspaceSkipped(t *testing.T) {
+	t.Parallel()
 	nonGitDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(nonGitDir, "file.txt"), []byte("hello"), 0644); err != nil {
 		t.Fatal(err)
@@ -418,6 +430,7 @@ func TestSyncWorktreesNonGitWorkspaceSkipped(t *testing.T) {
 // no WorktreePaths (e.g. a task that never started) — should complete without
 // error and restore the status.
 func TestSyncWorktreesNoWorktreePaths(t *testing.T) {
+	t.Parallel()
 	s, runner := setupTestRunner(t, nil)
 	ctx := context.Background()
 
@@ -441,6 +454,7 @@ func TestSyncWorktreesNoWorktreePaths(t *testing.T) {
 // TestRunWithPreexistingWorktrees verifies that Run reuses existing worktrees
 // if they are already on disk (idempotent path).
 func TestRunWithPreexistingWorktrees(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	cmd := fakeCmdScript(t, waitingOutput, 0)
 	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
@@ -480,6 +494,7 @@ func TestRunWithPreexistingWorktrees(t *testing.T) {
 // TestSyncWorktreesUnknownTask verifies that SyncWorktrees on a non-existent
 // task does not panic (deferred status restore is a no-op).
 func TestSyncWorktreesUnknownTask(t *testing.T) {
+	t.Parallel()
 	_, runner := setupRunnerWithCmd(t, nil, program("echo"))
 	// Should not panic.
 	runner.SyncWorktrees(uuid.New(), "", "waiting")
@@ -488,6 +503,7 @@ func TestSyncWorktreesUnknownTask(t *testing.T) {
 // TestRunUsageAccumulation verifies that token usage returned by the agent
 // is accumulated in the task store.
 func TestRunUsageAccumulation(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	usageOutput := `{"result":"done","session_id":"s1","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.05,"usage":{"input_tokens":100,"output_tokens":50}}`
 	cmd := fakeCmdScript(t, usageOutput, 0)
@@ -518,6 +534,7 @@ func TestRunUsageAccumulation(t *testing.T) {
 // reports per-invocation totals (not session-cumulative), so each turn's values
 // represent only that turn's consumption and should be summed directly.
 func TestRunCostMultiTurn(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	// Turn 1: max_tokens, per-invocation cost 0.03, tokens 100/50
 	// Turn 2: end_turn, per-invocation cost 0.02, tokens 80/40
@@ -557,6 +574,7 @@ func TestRunCostMultiTurn(t *testing.T) {
 // agent invocation reports per-invocation values that are accumulated,
 // including oversight sub-agent calls that are now also tracked.
 func TestRunCostResumedFromWaiting(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	// call1: waiting (stop_reason=""), per-invocation cost 0.03, tokens 100/50.
 	// call2: end_turn,               per-invocation cost 0.04, tokens 150/70.
@@ -637,6 +655,7 @@ func TestRunCostResumedFromWaiting(t *testing.T) {
 // a failed task to waiting (not back to failed, which would cause a retry
 // loop), while non-failed tasks are restored to their original prevStatus.
 func TestSyncWorktreesPrevStatusRestored(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	ctx := context.Background()
@@ -673,6 +692,7 @@ func TestSyncWorktreesPrevStatusRestored(t *testing.T) {
 // for the exact bug scenario: in_progress → waiting → (feedback) → in_progress → done.
 // It verifies that all changes from both runs are preserved on the default branch.
 func TestRunWaitingFeedbackDonePreservesChanges(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 
 	// First call returns waiting (empty stop_reason), second returns end_turn.
@@ -733,6 +753,7 @@ func TestRunWaitingFeedbackDonePreservesChanges(t *testing.T) {
 // verdict is recorded in LastTestResult but the implementation output is left intact
 // so the user can still see what was implemented and resume the same session.
 func TestRunTestRunPreservesImplementationResult(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 
 	// Implementation agent: pauses at "waiting" (empty stop_reason).
@@ -803,6 +824,7 @@ func TestRunTestRunPreservesImplementationResult(t *testing.T) {
 }
 
 func TestRunTestRunFailStoresPendingFeedback(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 
 	implOutput := `{"result":"implementation done","session_id":"impl-sess","stop_reason":"","is_error":false,"total_cost_usd":0.001}`
@@ -850,6 +872,7 @@ func TestRunTestRunFailStoresPendingFeedback(t *testing.T) {
 // output does not contain a recognizable PASS/FAIL marker, the verdict is stored
 // as "fail" (not "") so the task is not auto-submitted without explicit confirmation.
 func TestRunTestRunFailVerdictWhenNoMarker(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 
 	// Implementation agent: pauses at "waiting".
@@ -901,6 +924,7 @@ func TestRunTestRunFailVerdictWhenNoMarker(t *testing.T) {
 // the agent's --verbose flag appends extra JSON after the result message and
 // parseOutput ends up returning the wrong line.
 func TestRunTestRunDefaultStopReasonSetsFail(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 
 	// Implementation agent: pauses at "waiting" (empty stop_reason).
@@ -951,6 +975,7 @@ func TestRunTestRunDefaultStopReasonSetsFail(t *testing.T) {
 // agent's own session (not the implementation session) and correctly records
 // the verdict when the second turn produces end_turn.
 func TestRunTestRunMultiTurnContinuesWithTestSession(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 
 	// Implementation agent: pauses at "waiting" (empty stop_reason).
@@ -1008,6 +1033,7 @@ func TestRunTestRunMultiTurnContinuesWithTestSession(t *testing.T) {
 // and the test-agent oversight is also in terminal state before the task
 // becomes visible as "waiting".
 func TestRunTestRunOversightTerminalBeforeWaiting(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 
 	implOutput := `{"result":"impl done","session_id":"impl-sess","stop_reason":"","is_error":false,"total_cost_usd":0.001}`
@@ -1065,6 +1091,7 @@ func TestRunTestRunOversightTerminalBeforeWaiting(t *testing.T) {
 // test-agent oversight is also in terminal state before the task becomes
 // visible as "waiting".
 func TestRunTestRunDefaultStopReasonTestOversightTerminal(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 
 	implOutput := `{"result":"impl done","session_id":"impl-sess","stop_reason":"","is_error":false,"total_cost_usd":0.001}`
@@ -1111,6 +1138,7 @@ func TestRunTestRunDefaultStopReasonTestOversightTerminal(t *testing.T) {
 // TestSyncWorktreesBehindMainDirtyWorktree verifies that uncommitted changes in
 // a worktree are stashed before the rebase and restored afterward (stash pop).
 func TestSyncWorktreesBehindMainDirtyWorktree(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	ctx := context.Background()
@@ -1172,6 +1200,7 @@ func TestSyncWorktreesBehindMainDirtyWorktree(t *testing.T) {
 // swallowed in the failed-rebase path, causing uncommitted changes to be lost
 // without notifying the agent.
 func TestSyncWorktreesConflictDirtyWorktreePreservesStash(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 
 	// Resolver call (empty → fails) + Run() call → waiting output.
@@ -1253,6 +1282,7 @@ func TestSyncWorktreesConflictDirtyWorktreePreservesStash(t *testing.T) {
 // invoked so the agent can resolve the conflict interactively. On completion
 // of Run() the task transitions to "waiting" (not "failed").
 func TestSyncWorktreesConflictHandedOffToAgent(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 
 	// First agent invocation: resolver call — empty output causes an
@@ -1313,6 +1343,7 @@ func TestSyncWorktreesConflictHandedOffToAgent(t *testing.T) {
 // accumulated cost exceeds MaxCostUSD after a turn, the runner transitions it
 // to "waiting" and inserts a system event with budget_exceeded:true.
 func TestRunBudgetCostExceededTransitionsToWaiting(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	// endTurnOutput reports total_cost_usd=0.001; set MaxCostUSD=0.0005 so
 	// a single turn already exceeds the budget.
@@ -1370,6 +1401,7 @@ func TestRunBudgetCostExceededTransitionsToWaiting(t *testing.T) {
 // accumulated input tokens exceed MaxInputTokens after a turn, the runner
 // transitions it to "waiting" with the correct system event.
 func TestRunBudgetTokensExceededTransitionsToWaiting(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	// Use a usage output that reports non-zero input tokens.
 	usageOutput := `{"result":"done","session_id":"s1","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001,"usage":{"input_tokens":100,"output_tokens":50}}`
@@ -1424,6 +1456,7 @@ func TestRunBudgetTokensExceededTransitionsToWaiting(t *testing.T) {
 }
 
 func TestSyncWorktrees_PreservesTestVerdictAfterCleanSync(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	cmd := fakeCmdScript(t, "", 0)
 	s, runner := setupRunnerWithCmd(t, []string{repo}, cmd)
@@ -1500,6 +1533,7 @@ func filterTaskCalls(calls []LaunchCall) []LaunchCall {
 // triggers an auto-continue and the task completes after stop_reason="end_turn"
 // on turn 2. Two RunArgs calls must be recorded.
 func TestMockMaxTokensAutoContinue(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	mock := &MockSandboxBackend{
 		responses: []LaunchResponse{
@@ -1536,6 +1570,7 @@ func TestMockMaxTokensAutoContinue(t *testing.T) {
 // triggers an auto-continue, and the task completes after stop_reason="end_turn"
 // on turn 2.
 func TestMockPauseTurnAutoContinue(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	mock := &MockSandboxBackend{
 		responses: []LaunchResponse{
@@ -1571,6 +1606,7 @@ func TestMockPauseTurnAutoContinue(t *testing.T) {
 // TestAPanicFailsTheTask checks that a run that breaks down, in a turn or in a
 // step of a flow, leaves a failed task and says so.
 func TestAPanicFailsTheTask(t *testing.T) {
+	t.Parallel()
 	for _, flowID := range []string{"", "steps"} {
 		t.Run("flow "+flowID, func(t *testing.T) {
 			mock := &MockSandboxBackend{responses: []LaunchResponse{{Panic: true}}}
@@ -1599,6 +1635,7 @@ func TestAPanicFailsTheTask(t *testing.T) {
 // TestMockSessionIDPassedToResume verifies that when turn 1 returns a
 // session_id the value is forwarded as --resume in the args of turn 2.
 func TestMockSessionIDPassedToResume(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	const wantSession = "session-abc-123"
 	mock := &MockSandboxBackend{
@@ -1642,6 +1679,7 @@ func TestMockSessionIDPassedToResume(t *testing.T) {
 
 // A run that crashes fails its task and leaves the retry to the automation.
 func TestRun_CrashFailsTheTask(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	s, r := setupRunnerWithCmd(t, []string{repo}, fakeCmdScript(t, "", 0))
 	ctx := t.Context()

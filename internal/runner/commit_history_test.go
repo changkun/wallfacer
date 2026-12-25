@@ -17,6 +17,7 @@ import (
 )
 
 func TestCommitPipelinePersistsCommitHistoryBeforeCleanup(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	s, r := setupTestRunner(t, []string{repo})
 	ctx := context.Background()
@@ -77,6 +78,7 @@ func TestCommitPipelinePersistsCommitHistoryBeforeCleanup(t *testing.T) {
 }
 
 func TestTaskCommitsAmendRetryAndMultipleRepositories(t *testing.T) {
+	t.Parallel()
 	a, b := NewRepo(t), NewRepo(t)
 	s, r := setupTestRunner(t, []string{a, b})
 	ctx := context.Background()
@@ -148,6 +150,7 @@ func TestTaskCommitsAmendRetryAndMultipleRepositories(t *testing.T) {
 }
 
 func TestCommitHistorySnapshotAndEmptyRepositoryE2E(t *testing.T) {
+	t.Parallel()
 	for _, emptyGit := range []bool{false, true} {
 		name := "plain-directory"
 		if emptyGit {
@@ -203,6 +206,7 @@ func TestCommitHistorySnapshotAndEmptyRepositoryE2E(t *testing.T) {
 }
 
 func TestCommitHistoryFailureKeepsWorktree(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	s, r := setupTestRunner(t, []string{repo})
 	ctx := context.Background()
@@ -238,6 +242,7 @@ func TestCommitHistoryFailureKeepsWorktree(t *testing.T) {
 }
 
 func TestCommitPatchLimitIsExplicit(t *testing.T) {
+	t.Parallel()
 	w := &boundedPatch{}
 	data := []byte(strings.Repeat("x", maxCommitPatchBytes+20))
 	if n, err := w.Write(data); err != nil || n != len(data) {

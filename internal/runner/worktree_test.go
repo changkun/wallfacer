@@ -18,6 +18,7 @@ import (
 // CleanupWorktrees, and CollectWorktrees do not cause data races, panics,
 // or spurious errors. Run with -race to catch unsynchronised accesses.
 func TestWorktreeConcurrency(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	ctx := context.Background()
@@ -75,6 +76,7 @@ func TestWorktreeConcurrency(t *testing.T) {
 // prunes. Both share the same worktreesDir. Detects races in ReadDir vs
 // MkdirAll / RemoveAll paths.
 func TestWorktreeConcurrencySetupAndPrune(t *testing.T) {
+	t.Parallel()
 	repo := NewRepo(t)
 	_, runner := setupTestRunner(t, []string{repo})
 
@@ -112,6 +114,7 @@ func TestWorktreeConcurrencySetupAndPrune(t *testing.T) {
 // the worktree dir or strictly inside it matches, while a sibling that merely
 // shares the dir as a leading string (the prefix bug) must NOT match.
 func TestCwdInDir(t *testing.T) {
+	t.Parallel()
 	sep := string(os.PathSeparator)
 	dir := sep + "tmp" + sep + "worktrees" + sep + "abc"
 
