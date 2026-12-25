@@ -39,7 +39,7 @@ const shown = computed(() => (all.value ? messages.value : messages.value.slice(
         <span class="pill" :class="`pill-${m.tone}`">{{ m.state }}</span>
       </li>
     </ul>
-    <button v-if="shown.length < messages.length" type="button" class="btn sm ghost fleet-run__earlier" @click="all = true">
+    <button v-if="shown.length < messages.length" type="button" class="btn quiet fleet-run__earlier" @click="all = true">
       Show {{ plural(messages.length - shown.length, 'earlier message') }}
     </button>
     <ol v-if="shown.length" class="fleet-run__messages">

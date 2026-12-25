@@ -47,7 +47,7 @@ async function ask() {
 <template>
   <div v-if="files.length && !hidden" class="missing">
     <p>{{ files.length === 1 ? '1 file has no spec header and is shown as a document.' : `${files.length} files have no spec header and are shown as documents.` }}</p>
-    <button type="button" class="btn sm ghost" :disabled="add.busy()" @click="ask">{{ add.busy() ? 'Adding…' : 'Add headers' }}</button>
+    <button type="button" class="btn quiet" :disabled="add.busy()" @click="ask">{{ add.busy() ? 'Adding…' : 'Add headers' }}</button>
     <button type="button" class="icon-btn sm" title="Do not offer this again" aria-label="Do not offer this again" @click="hide"><AppIcon name="close" :size="13" /></button>
   </div>
 </template>

@@ -24,7 +24,7 @@ const props = withDefaults(defineProps<{
   disabled?: boolean;
   /** Fills the width of its container. */
   block?: boolean;
-  /** As high as a small button. */
+  /** Without a frame, for the content of a page: words and an arrow. */
   small?: boolean;
 }>(), { ariaLabel: 'Select', placeholder: 'Select…', block: false });
 const emit = defineEmits<{ 'update:modelValue': [T] }>();
@@ -158,10 +158,18 @@ watch([open, at], async () => {
   gap: 4px;
   min-height: var(--h-control-sm);
   padding: 1px 6px 1px 8px;
+  border-color: transparent;
+  background: none;
+  color: var(--ink-2);
   font-size: var(--fs-sm);
 }
 .app-select__trigger:hover {
   border-color: color-mix(in srgb, var(--ink) 22%, transparent);
+}
+.app-select--small > .app-select__trigger:is(:hover, [aria-expanded='true']) {
+  border-color: transparent;
+  background: var(--bg-hover);
+  color: var(--ink);
 }
 .app-select__trigger:disabled {
   opacity: 0.6;

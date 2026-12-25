@@ -31,7 +31,7 @@ const verdict = computed(() => {
   <OpenSection title="Test" note="An agent checks the result">
     <template #tools>
       <span v-if="verdict" class="pill" :class="`pill-${verdict.tone}`">{{ verdict.pill }}</span>
-      <button v-if="actionsFor(task).includes('test')" type="button" class="btn sm ghost" :title="TASK_ACTIONS.test.title" :disabled="actions.busy(task)" @click="actions.run(task, 'test')">
+      <button v-if="actionsFor(task).includes('test')" type="button" class="btn quiet" :title="TASK_ACTIONS.test.title" :disabled="actions.busy(task)" @click="actions.run(task, 'test')">
         <AppIcon name="test" :size="12" /> {{ verdict ? 'Test again' : 'Test' }}
       </button>
     </template>

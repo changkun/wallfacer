@@ -59,8 +59,8 @@ async function remove() {
         <p v-if="fleet.description">{{ fleet.description }}</p>
       </div>
       <div class="fleet__actions">
-        <button v-if="!fleet.builtin" type="button" class="btn ghost sm" @click="emit('edit')"><AppIcon name="edit" :size="12" /> Edit</button>
-        <button type="button" class="btn ghost sm" @click="emit('copy')"><AppIcon name="copy" :size="12" /> Make a copy</button>
+        <button v-if="!fleet.builtin" type="button" class="btn quiet" @click="emit('edit')"><AppIcon name="edit" :size="12" /> Edit</button>
+        <button type="button" class="btn quiet" @click="emit('copy')"><AppIcon name="copy" :size="12" /> Make a copy</button>
         <button v-if="!fleet.builtin" type="button" class="icon-btn danger" aria-label="Delete the fleet" title="Delete the fleet" :disabled="deleting.busy()" @click="remove"><AppIcon name="trash" /></button>
       </div>
     </header>

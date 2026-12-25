@@ -49,7 +49,7 @@ const usage = computed(() => Object.entries(props.task.usage_breakdown ?? {}).ma
         </div>
       </li>
     </ol>
-    <button v-if="shown.length < entries.length" type="button" class="btn sm ghost history__more" @click="all = true">Show {{ plural(entries.length - shown.length, 'earlier entry', 'earlier entries') }}</button>
+    <button v-if="shown.length < entries.length" type="button" class="btn quiet history__more" @click="all = true">Show {{ plural(entries.length - shown.length, 'earlier entry', 'earlier entries') }}</button>
   </OpenSection>
 
   <OpenSection v-if="attempts.length" title="Earlier attempts">

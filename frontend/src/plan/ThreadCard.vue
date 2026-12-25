@@ -45,7 +45,7 @@ const settle = useAction(() => comments.file(props.thread, resolved.value ? 'reo
         <time :datetime="comment.created_at" :title="dateTime(comment.created_at, now)">{{ ago(comment.created_at, now) }}</time>
       </div>
       <CommentForm label="Answer" :send="(text) => comments.reply(thread, text)">
-        <button type="button" class="btn sm ghost" :disabled="settle.busy()" @click="settle.run()">{{ resolved ? 'Open again' : 'Resolve' }}</button>
+        <button type="button" class="btn quiet" :disabled="settle.busy()" @click="settle.run()">{{ resolved ? 'Open again' : 'Resolve' }}</button>
       </CommentForm>
     </template>
   </article>

@@ -166,7 +166,7 @@ onBeforeUnmount(() => clearTimeout(calm));
 
     <div v-if="steps.length" class="task-card__steps">
       <button
-        v-for="id in steps" :key="id" type="button" class="btn sm" :class="{ ghost: id !== main }"
+        v-for="id in steps" :key="id" type="button" class="btn quiet" :class="{ lead: id === main }"
         :title="TASK_ACTIONS[id].title" :disabled="actions.busy(task)" @click="actions.run(task, id)"
       >{{ TASK_ACTIONS[id].label }}</button>
     </div>

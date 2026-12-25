@@ -40,10 +40,12 @@ button {
 }
 
 /* ---- buttons ----
-   Ink, not accent: the one control of a screen that starts work is the darkest
-   thing on it. It inverts in dark because both halves are tokens that swap. All
-   others are a hairline on the ground they lie on, and darken a little under the
-   pointer. */
+   Three ranks. Ink is for the one control of a screen that starts its work: the
+   darkest thing on it, which inverts in dark because both halves are tokens that
+   swap. A hairline (.ghost) is for the other ways to go on, at the foot of a dialog
+   or the head of a page. Inside the content a control is words (.quiet), and its
+   ground comes under the pointer: a frame around each would make a form of every
+   page. */
 .btn {
   height: var(--h-control);
   flex: none;
@@ -91,6 +93,51 @@ button {
   color: var(--ink-4);
   border-color: var(--rule);
 }
+.btn.quiet {
+  height: var(--h-control-sm);
+  padding: 0 8px;
+  gap: 5px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+.btn.quiet:hover,
+.btn.quiet[aria-pressed='true'],
+.btn.quiet[aria-expanded='true'] {
+  background: var(--bg-hover);
+  color: var(--ink);
+}
+.btn.quiet[aria-current] {
+  background: var(--bg-active);
+  color: var(--ink);
+}
+.btn.quiet:disabled {
+  opacity: 1;
+  background: transparent;
+  color: var(--ink-4);
+}
+/* The next step among several: it lies on a fill, the others are words. */
+.btn.quiet.lead {
+  background: var(--bg-active);
+  color: var(--ink);
+}
+.btn.quiet.lead:hover {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.btn.quiet.lead:disabled {
+  color: var(--ink-4);
+}
+/* Where it begins a line, its words stand on the edge of the text around it. */
+.btn.quiet.at-edge {
+  margin-left: -8px;
+}
+/* A line of a list that begins something new. */
+.btn.quiet.block {
+  justify-content: flex-start;
+  height: var(--h-control);
+  gap: 8px;
+  font-size: var(--fs-base);
+}
 /* A button that destroys something says so at rest: it must not look like the
    one beside it that cancels. */
 .btn.danger {
@@ -101,6 +148,13 @@ button {
 .btn.danger:hover {
   background: var(--err);
   color: var(--bg-card);
+}
+.btn.quiet.danger {
+  background: transparent;
+  color: var(--err-ink);
+}
+.btn.quiet.danger:hover {
+  background: var(--tint-red);
 }
 /* A control that is waiting on work keeps its place and breathes. */
 .btn.pending,
@@ -185,6 +239,20 @@ button {
 .icon-btn.sm {
   width: 24px;
   height: 24px;
+}
+/* The ink button where its icon says enough. */
+.icon-btn.solid,
+.icon-btn.solid:hover {
+  background: var(--ink);
+  color: var(--bg);
+}
+.icon-btn.solid:hover {
+  background: color-mix(in srgb, var(--ink) 84%, var(--bg));
+}
+.icon-btn.solid:disabled {
+  background: var(--bg-active);
+  color: var(--ink-4);
+  cursor: default;
 }
 
 /* ---- pills: state on a wash of its own color ---- */
@@ -514,4 +582,43 @@ kbd.key {
     opacity: 1;
     transform: none;
   }
+}
+
+/* ---- the box in which a person writes to an agent ----
+   The text and what concerns it have one frame: the field has none of its own, and
+   the line below it holds the controls. */
+.prompt-box {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-xl);
+  background: var(--bg-card);
+  box-shadow: var(--sh-2);
+  transition: border-color var(--dur-hover);
+}
+.prompt-box:focus-within {
+  border-color: var(--ink-4);
+}
+.prompt-box > textarea {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: 14px 16px 8px;
+  border: none;
+  outline: none;
+  resize: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-lg);
+  line-height: 1.5;
+}
+.prompt-box > textarea::placeholder {
+  color: var(--ink-4);
+}
+.prompt-box__bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 8px;
 }

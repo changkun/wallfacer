@@ -63,14 +63,14 @@ const problem = computed(() => creating.error.value || commenting.error.value);
           <a v-if="current.html_url" class="link pull__link" :href="current.html_url" target="_blank" rel="noopener">#{{ current.number }} {{ current.title }} <AppIcon name="external" :size="11" /></a>
           <span v-else>#{{ current.number }} {{ current.title }}</span>
           <textarea v-model="comment" class="field" rows="2" placeholder="Comment on the pull request" aria-label="Comment on the pull request" />
-          <button type="button" class="btn sm ghost" :disabled="!comment.trim() || commenting.busy()" @click="post">{{ commenting.busy() ? 'Posting…' : 'Post' }}</button>
+          <button type="button" class="btn quiet" :disabled="!comment.trim() || commenting.busy()" @click="post">{{ commenting.busy() ? 'Posting…' : 'Post' }}</button>
         </template>
         <template v-else-if="!state?.branch_on_github">
           <p class="pull__quiet">To open one, push the branch of the task first, from the folder of the project:</p>
           <div class="pull__command"><code>{{ push }}</code><CopyButton :text="push" label="Copy the command" /></div>
-          <button type="button" class="btn sm ghost" :disabled="pull.loading.value" @click="pull.reload()">{{ pull.loading.value ? 'Looking…' : 'Look again' }}</button>
+          <button type="button" class="btn quiet" :disabled="pull.loading.value" @click="pull.reload()">{{ pull.loading.value ? 'Looking…' : 'Look again' }}</button>
         </template>
-        <button v-else type="button" class="btn sm ghost" :disabled="creating.busy()" @click="creating.run()"><AppIcon name="pull" :size="12" /> {{ creating.busy() ? 'Opening…' : 'Open a pull request' }}</button>
+        <button v-else type="button" class="btn quiet" :disabled="creating.busy()" @click="creating.run()"><AppIcon name="pull" :size="12" /> {{ creating.busy() ? 'Opening…' : 'Open a pull request' }}</button>
       </template>
     </LoadState>
     <p v-if="problem" class="pull__error" role="alert">{{ problem }}</p>

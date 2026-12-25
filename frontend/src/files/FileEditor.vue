@@ -59,13 +59,13 @@ watch(() => tabs.focusWanted === props.path && !!editor.value, async (wanted) =>
       <p v-if="tab.disk.gone">This file was deleted on disk. {{ edited ? 'What you wrote is only here.' : 'Its text is only here.' }}</p>
       <p v-else>This file was changed on disk while you were editing it. What you wrote is not saved.</p>
       <template v-if="tab.disk.gone">
-        <button type="button" class="btn sm ghost" @click="tabs.close(path)">Close it</button>
+        <button type="button" class="btn quiet" @click="tabs.close(path)">Close it</button>
         <button type="button" class="btn sm" :disabled="tab.saving" @click="tabs.overwrite(path)">Save it again</button>
       </template>
       <template v-else>
-        <button type="button" class="btn sm ghost" @click="comparing = true">See the differences</button>
-        <button type="button" class="btn sm ghost" @click="tabs.reload(path)">Reload</button>
-        <button type="button" class="btn sm ghost danger" :disabled="tab.saving" @click="tabs.overwrite(path)">Overwrite</button>
+        <button type="button" class="btn quiet" @click="comparing = true">See the differences</button>
+        <button type="button" class="btn quiet" @click="tabs.reload(path)">Reload</button>
+        <button type="button" class="btn quiet danger" :disabled="tab.saving" @click="tabs.overwrite(path)">Overwrite</button>
       </template>
     </div>
     <div v-if="tab.failure" class="file-editor__bar file-editor__bar--failed" role="alert">
@@ -80,7 +80,7 @@ watch(() => tabs.focusWanted === props.path && !!editor.value, async (wanted) =>
     <div v-else-if="tab.state === 'failed'" class="file-editor__none" role="alert">
       <AppIcon name="alert" :size="24" />
       <p>The file cannot be shown. {{ tab.problem }}</p>
-      <button type="button" class="btn sm ghost" @click="tabs.retry(path)">Try again</button>
+      <button type="button" class="btn quiet" @click="tabs.retry(path)">Try again</button>
     </div>
     <p v-else class="file-editor__none" role="status">Loading…</p>
 

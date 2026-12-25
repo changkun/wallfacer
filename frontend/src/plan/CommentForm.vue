@@ -29,7 +29,7 @@ async function submit() {
     <p v-if="action.error.value" role="alert">{{ action.error.value }}</p>
     <div>
       <button type="submit" class="btn sm" :disabled="!text.trim() || action.busy()">{{ action.busy() ? 'Sending…' : 'Send' }}</button>
-      <button v-if="cancellable" type="button" class="btn sm ghost" @click="emit('close')">Cancel</button>
+      <button v-if="cancellable" type="button" class="btn quiet" @click="emit('close')">Cancel</button>
       <slot />
     </div>
   </form>

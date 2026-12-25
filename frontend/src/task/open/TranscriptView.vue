@@ -60,12 +60,12 @@ onMounted(() => { first = isWorking(props.task); });
           <button type="button" class="seg-btn" :class="{ on: view === 'steps' }" :aria-pressed="view === 'steps'" @click="view = 'steps'">Steps</button>
           <button type="button" class="seg-btn" :class="{ on: view === 'raw' }" :aria-pressed="view === 'raw'" @click="view = 'raw'">Raw output</button>
         </div>
-        <a class="btn sm ghost" :href="withAuthToken(`/api/tasks/${task.id}/logs`)" :download="`task-${task.id.slice(0, 8)}.log`" title="Save the whole output as a file"><AppIcon name="download" :size="12" /> Log</a>
+        <a class="btn quiet" :href="withAuthToken(`/api/tasks/${task.id}/logs`)" :download="`task-${task.id.slice(0, 8)}.log`" title="Save the whole output as a file"><AppIcon name="download" :size="12" /> Log</a>
       </template>
 
       <div v-if="output.error.value" class="transcript__error" role="alert">
         <AppIcon name="alert" /> <span>The output could not be read. {{ output.error.value }}</span>
-        <button type="button" class="btn sm ghost" @click="output.reload()">Try again</button>
+        <button type="button" class="btn quiet" @click="output.reload()">Try again</button>
       </div>
       <p v-if="output.cut.value" class="transcript__quiet">Some output was too long to keep, so steps are missing.</p>
       <p v-if="output.loading.value" class="transcript__quiet" role="status"><AppIcon name="spinner" :size="12" /> Loading…</p>
@@ -78,7 +78,7 @@ onMounted(() => { first = isWorking(props.task); });
 
       <template v-else-if="view === 'steps' && (output.rows.value.length || output.answer.value)">
         <p v-if="words.trim()" class="transcript__quiet" role="status">{{ matching.length ? `${plural(matching.length, 'step')} of ${count(output.rows.value.length)}` : 'No step contains this.' }}</p>
-        <button v-if="earlier" type="button" class="btn sm ghost transcript__earlier" @click="all = true">Show {{ plural(earlier, 'earlier step') }}</button>
+        <button v-if="earlier" type="button" class="btn quiet transcript__earlier" @click="all = true">Show {{ plural(earlier, 'earlier step') }}</button>
         <StepList v-if="shown.length" class="transcript" :rows="shown" :before="earlier" :folders="folders" />
         <div v-if="output.answer.value && !words.trim()" class="card transcript__answer"><MarkdownText :text="output.answer.value" /></div>
       </template>

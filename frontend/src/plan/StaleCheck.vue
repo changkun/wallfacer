@@ -60,8 +60,8 @@ async function askToDismiss() {
 
 <template>
   <div class="stale-check">
-    <button type="button" class="btn sm ghost" :disabled="checking" title="Find complete specs whose files have changed since" @click="asked = true; check()">{{ checking ? 'Checking…' : 'Check for stale specs' }}</button>
-    <button v-if="found && !checking" type="button" class="btn sm ghost" :disabled="dismissAll.busy()" @click="askToDismiss">Dismiss all</button>
+    <button type="button" class="btn quiet at-edge" :disabled="checking" title="Find complete specs whose files have changed since" @click="asked = true; check()">{{ checking ? 'Checking…' : 'Check for stale specs' }}</button>
+    <button v-if="found && !checking" type="button" class="btn quiet" :disabled="dismissAll.busy()" @click="askToDismiss">Dismiss all</button>
     <p v-if="result" class="stale-check__result" :role="failed ? 'alert' : 'status'">{{ result }}</p>
   </div>
 </template>

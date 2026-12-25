@@ -46,9 +46,9 @@ const now = computed(() => connection.data.value);
         </span>
       </span>
       <span class="row-end">
-        <button v-if="!now.connected" type="button" class="btn sm ghost" :disabled="connection.loading.value" @click="connection.reload()">Check again</button>
+        <button v-if="!now.connected" type="button" class="btn quiet" :disabled="connection.loading.value" @click="connection.reload()">Check again</button>
         <a
-          v-if="now.connected || now.can_connect" class="btn sm" :class="{ ghost: now.connected }"
+          v-if="now.connected || now.can_connect" class="btn" :class="now.connected ? 'quiet' : 'sm'"
           :href="now.manage_url || 'https://auth.latere.ai/me'" target="_blank" rel="noopener"
         >{{ now.connected ? 'Manage' : 'Connect' }} at latere.ai <AppIcon name="external" /></a>
       </span>

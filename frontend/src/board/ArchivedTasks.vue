@@ -70,7 +70,7 @@ watch([open, () => config.workspaceId, () => board.filter.trim(), () => tasks.ar
 
 <template>
   <section class="archived" aria-label="Archived tasks">
-    <button type="button" class="btn sm ghost archived__toggle" :aria-expanded="open" @click="open = !open">
+    <button type="button" class="btn quiet archived__toggle" :aria-expanded="open" @click="open = !open">
       <AppIcon :name="open ? 'chevron-down' : 'chevron-right'" :size="12" />
       Archived tasks<template v-if="open && page"> · {{ count(page.total) }}</template>
     </button>
@@ -79,7 +79,7 @@ watch([open, () => config.workspaceId, () => board.filter.trim(), () => tasks.ar
         <TaskCard v-for="task in shown" :key="task.id" :task="task" />
         <template #empty><p class="archived__say">{{ board.filtered ? 'No archived task matches the filter.' : 'No task is archived.' }}</p></template>
       </LoadState>
-      <button v-if="page?.next" type="button" class="btn sm ghost" :disabled="loading" @click="load(true)">
+      <button v-if="page?.next" type="button" class="btn quiet" :disabled="loading" @click="load(true)">
         {{ loading ? 'Loading…' : `Show more (${plural(page.total - shown.length, 'task')} left)` }}
       </button>
     </template>

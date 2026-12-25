@@ -76,7 +76,7 @@ describe('a card', () => {
 });
 
 describe('the buttons of a card', () => {
-  const buttons = (host: ParentNode) => [...host.querySelectorAll('.task-card__steps button')].map((b) => (b.classList.contains('ghost') ? '' : '*') + b.textContent);
+  const buttons = (host: ParentNode) => [...host.querySelectorAll('.task-card__steps button')].map((b) => (b.classList.contains('lead') ? '*' : '') + b.textContent);
 
   it('are the steps of a task that is under way, the next one filled', async () => {
     expect(buttons((await card({})).host)).toEqual(['*Start', 'Plan']);

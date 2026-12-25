@@ -43,7 +43,7 @@ const restoring = useAction(async (task: TaskRecord) => {
               </span>
             </div>
             <div class="row-end">
-              <button type="button" class="btn sm ghost" :aria-label="`Restore “${taskName(task)}”`" :disabled="restoring.busy(task.id)" @click="restoring.run(task)">Restore</button>
+              <button type="button" class="btn quiet" :aria-label="`Restore “${taskName(task)}”`" :disabled="restoring.busy(task.id)" @click="restoring.run(task)">Restore</button>
             </div>
           </li>
         </ul>

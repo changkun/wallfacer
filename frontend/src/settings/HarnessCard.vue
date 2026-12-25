@@ -90,8 +90,8 @@ const signIn = useHarnessSignIn(props.of.signIn?.provider ?? '', async () => {
         <span v-if="signIn.error.value" class="row-help harness-wrong" role="alert">{{ signIn.error.value }}</span>
       </span>
       <span v-if="of.signIn && !address" class="row-end">
-        <button v-if="signIn.state.value === 'waiting'" type="button" class="btn sm ghost" @click="signIn.cancel()">Cancel the sign-in</button>
-        <button v-else type="button" class="btn sm ghost" :disabled="signIn.state.value === 'starting'" @click="signIn.start()">{{ of.signIn.label }}</button>
+        <button v-if="signIn.state.value === 'waiting'" type="button" class="btn quiet" @click="signIn.cancel()">Cancel the sign-in</button>
+        <button v-else type="button" class="btn quiet" :disabled="signIn.state.value === 'starting'" @click="signIn.start()">{{ of.signIn.label }}</button>
       </span>
     </div>
 
@@ -110,7 +110,7 @@ const signIn = useHarnessSignIn(props.of.signIn?.provider ?? '', async () => {
     <datalist v-if="models.length" :id="modelList"><option v-for="m in models" :key="m" :value="m" /></datalist>
 
     <template #foot>
-      <button type="button" class="btn sm ghost" :aria-label="`Test ${name}`" :disabled="testing.busy() || wrong" @click="testing.run()">Test</button>
+      <button type="button" class="btn quiet" :aria-label="`Test ${name}`" :disabled="testing.busy() || wrong" @click="testing.run()">Test</button>
       <div class="harness-result">
         <span v-if="testing.busy()" role="status"><AppIcon name="spinner" /> Asking the agent…</span>
         <span v-else-if="passed" role="status"><AppIcon name="check" class="harness-ok" /> It works.</span>
@@ -118,9 +118,9 @@ const signIn = useHarnessSignIn(props.of.signIn?.provider ?? '', async () => {
         <span v-if="testing.error.value" class="harness-wrong" role="alert">{{ testing.error.value }}</span>
         <span v-if="saving.error.value" class="harness-wrong" role="alert">{{ saving.error.value }}</span>
       </div>
-      <button v-if="result?.reauth_available && of.signIn && signIn.state.value === 'none'" type="button" class="btn sm ghost" @click="signIn.start()">Sign in again</button>
+      <button v-if="result?.reauth_available && of.signIn && signIn.state.value === 'none'" type="button" class="btn quiet" @click="signIn.start()">Sign in again</button>
       <template v-if="changed">
-        <button type="button" class="btn sm ghost" :aria-label="`Discard the changes to ${name}`" :disabled="saving.busy()" @click="discard">Discard</button>
+        <button type="button" class="btn quiet" :aria-label="`Discard the changes to ${name}`" :disabled="saving.busy()" @click="discard">Discard</button>
         <button type="button" class="btn sm" :aria-label="`Save ${name}`" :disabled="saving.busy() || wrong" @click="saving.run()">{{ saving.busy() ? 'Saving…' : 'Save' }}</button>
       </template>
     </template>

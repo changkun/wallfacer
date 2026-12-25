@@ -28,7 +28,7 @@ onBeforeUnmount(() => ui.clearTopbarActions(status));
     <div v-if="phase === 'ready' && problem" class="whiteboard__problem" role="alert">
       <AppIcon name="alert" />
       <p>The drawing was not saved. {{ problem }} What you drew is kept in this browser.</p>
-      <button type="button" class="btn ghost sm" :disabled="state === 'saving'" @click="save()">Try again</button>
+      <button type="button" class="btn quiet" :disabled="state === 'saving'" @click="save()">Try again</button>
     </div>
     <div class="whiteboard__place">
       <div ref="host" class="whiteboard__canvas" />
@@ -36,7 +36,7 @@ onBeforeUnmount(() => ui.clearTopbarActions(status));
       <p v-else-if="phase === 'failed' && connection.offline" class="whiteboard__state">The whiteboard could not be loaded.</p>
       <div v-else-if="phase === 'failed'" class="whiteboard__state" role="alert">
         <p>The whiteboard could not be loaded. {{ problem }}</p>
-        <button type="button" class="btn ghost sm" @click="open()">Try again</button>
+        <button type="button" class="btn quiet" @click="open()">Try again</button>
       </div>
     </div>
   </div>

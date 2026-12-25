@@ -11,7 +11,7 @@ const connection = useConnection();
 <template>
   <p v-if="workspaces.error && !connection.offline" class="workspaces-problem" role="alert">
     The workspaces could not be loaded. {{ workspaces.error }}
-    <button type="button" class="btn sm ghost" :disabled="workspaces.loading" @click="workspaces.list()">Try again</button>
+    <button type="button" class="btn quiet" :disabled="workspaces.loading" @click="workspaces.list()">Try again</button>
   </p>
 </template>
 

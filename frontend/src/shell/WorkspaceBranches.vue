@@ -86,7 +86,7 @@ function withTasks(e: unknown): unknown {
         <AppIcon name="up" :size="10" />{{ f.ahead_count }}
       </span>
       <button
-        v-for="o in offered(f)" :key="o.id" type="button" class="btn sm ghost" :title="o.title"
+        v-for="o in offered(f)" :key="o.id" type="button" class="btn quiet" :title="o.title"
         :disabled="operation.busy(f.path)" @click="operation.run(f, o.id)"
       >{{ OPERATIONS[o.id].label }}</button>
     </li>

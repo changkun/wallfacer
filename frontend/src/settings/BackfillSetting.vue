@@ -42,7 +42,7 @@ const writing = useAction(() => api<{ queued: number } & Record<string, number>>
     </span>
     <span class="row-end">
       <AppSelect v-model="limit" :options="LIMITS" :aria-label="`${label}: for how many tasks`" small />
-      <button type="button" class="btn sm ghost" :aria-label="label" :disabled="writing.busy()" @click="writing.run()">Write</button>
+      <button type="button" class="btn quiet" :aria-label="label" :disabled="writing.busy()" @click="writing.run()">Write</button>
     </span>
   </div>
 </template>

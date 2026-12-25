@@ -121,7 +121,7 @@ const age = computed(() => {
       <div id="open-task-panel" :key="current" class="open-task__main" role="tabpanel" :aria-labelledby="`open-task-${current}`">
         <p v-if="events.error.value" class="open-task__problem" role="alert">
           <AppIcon name="alert" /> <span>The history of the task could not be loaded, so parts of it may be missing here. {{ events.error.value }}</span>
-          <button type="button" class="btn sm ghost" :disabled="events.loading.value" @click="events.reload()">Try again</button>
+          <button type="button" class="btn quiet" :disabled="events.loading.value" @click="events.reload()">Try again</button>
         </p>
         <OverviewTab v-if="current === 'overview'" :task="task" :events="present" @goto="goto" />
         <ActivityTab v-else-if="current === 'activity'" :task="task" :events="present" />
@@ -225,7 +225,8 @@ const age = computed(() => {
   }
   .open-task__side :deep(.side__actions) {
     order: -1;
-    padding: 14px 20px 0;
+    margin: 0;
+    padding: 14px 12px 0;
   }
   .open-task__side :deep(.side__rest) {
     margin: 0;

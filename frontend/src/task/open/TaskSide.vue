@@ -35,6 +35,7 @@ const now = useNow();
 
 const main = computed(() => mainActionFor(props.task));
 const offered = computed(() => actions.offered(props.task));
+const inOrder = computed(() => [...offered.value].sort((a, b) => Number(b === main.value) - Number(a === main.value)));
 
 watch(() => props.task.depends_on ?? [], (ids) => {
   for (const id of ids) tasks.load(id).catch(() => { /* It stays unknown. */ });
@@ -72,7 +73,7 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
   <aside class="side">
     <section v-if="offered.length" class="side__actions" aria-label="What can be done">
       <button
-        v-for="id in offered" :key="id" type="button" class="btn" :class="id === main ? 'side__main' : TASK_ACTIONS[id].danger ? 'ghost is-danger' : 'ghost'"
+        v-for="id in inOrder" :key="id" type="button" class="btn" :class="id === main ? 'side__main' : ['quiet', { danger: TASK_ACTIONS[id].danger }]"
         :title="TASK_ACTIONS[id].title" :disabled="actions.busy(task)" @click="actions.run(task, id)"
       ><AppIcon :name="TASK_ACTIONS[id].icon" :size="13" /> {{ TASK_ACTIONS[id].label }}</button>
     </section>
@@ -132,21 +133,16 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
 </template>
 
 <style scoped>
+/* The words of the first one stand on the edge of the text below. */
 .side__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 6px 2px;
+  margin: 0 -8px;
 }
 .side__actions > .side__main {
-  flex: 1 0 100%;
-}
-.side__actions > .is-danger:not(:disabled) {
-  color: var(--err-ink);
-}
-.side__actions > .is-danger:hover {
-  background: var(--tint-red);
-  border-color: color-mix(in srgb, var(--err) 35%, transparent);
-  color: var(--err-ink);
+  flex: 1 0 calc(100% - 16px);
+  margin: 0 8px;
 }
 .side__rest {
   display: flex;

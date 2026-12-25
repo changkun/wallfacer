@@ -25,13 +25,13 @@ const turnOn = useAction(comments.turnOn, { failed: 'Comments were not turned on
     <p v-else-if="comments.signedOut">Sign in to comment on specs.</p>
     <p v-else-if="!comments.on">
       <span>Comments on specs are off. Once they are on, the comment server shares them with everybody in your organization who works on this repository.</span>
-      <button type="button" class="btn sm ghost" :disabled="turnOn.busy()" @click="turnOn.run()">{{ turnOn.busy() ? 'Turning on…' : 'Turn on' }}</button>
+      <button type="button" class="btn quiet" :disabled="turnOn.busy()" @click="turnOn.run()">{{ turnOn.busy() ? 'Turning on…' : 'Turn on' }}</button>
     </p>
     <template v-else>
       <p v-if="comments.trouble" role="status">{{ comments.trouble }}</p>
       <p v-if="behind">
         <span>{{ plural(behind, 'comment') }} {{ behind === 1 ? 'was' : 'were' }} written about another version of the specs than yours.</span>
-        <button v-if="lost.length" type="button" class="btn sm ghost" @click="reviewing = true">Review {{ lost.length }} without a place</button>
+        <button v-if="lost.length" type="button" class="btn quiet" @click="reviewing = true">Review {{ lost.length }} without a place</button>
       </p>
       <LostComments :open="reviewing" :threads="lost" @close="reviewing = false" />
     </template>

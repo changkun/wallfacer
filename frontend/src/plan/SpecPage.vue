@@ -80,7 +80,7 @@ useShortcuts({
       <template v-if="spec">
         <SpecFacts :spec="spec" :task="linked ? task : null" :stale="stale">
           <template #task>
-            <button v-if="task === null && is('validated')" type="button" class="btn sm ghost" :disabled="actions.busy()" @click="actions.clearLink(spec)">Clear the link</button>
+            <button v-if="task === null && is('validated')" type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.clearLink(spec)">Clear the link</button>
           </template>
         </SpecFacts>
         <SpecNotices :spec="spec" :stale="stale" :next="next?.text ?? ''" :actions="actions" />

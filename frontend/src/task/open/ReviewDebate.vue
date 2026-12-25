@@ -58,7 +58,7 @@ const facts = computed(() => {
   <OpenSection title="Review" note="Agents argue about the result">
     <template #tools>
       <span v-if="verdict" class="pill" :class="`pill-${verdict.pill[1]}`">{{ verdict.pill[0] }}</span>
-      <button v-if="actions.offered(task).includes('review')" type="button" class="btn sm ghost" :title="TASK_ACTIONS.review.title" :disabled="actions.busy(task) || running" @click="actions.run(task, 'review')">
+      <button v-if="actions.offered(task).includes('review')" type="button" class="btn quiet" :title="TASK_ACTIONS.review.title" :disabled="actions.busy(task) || running" @click="actions.run(task, 'review')">
         <AppIcon name="review" :size="12" /> {{ verdict ? 'Review again' : 'Review' }}
       </button>
     </template>

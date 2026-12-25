@@ -52,14 +52,14 @@ function cancel(id: string, from: string) {
   <section v-if="waiting.length" ref="list" class="waiting" aria-label="Messages that wait">
     <header class="waiting__head">
       <AppIcon name="pause" :size="12" /> <span role="status">{{ why }}</span>
-      <button v-if="!chats.busy" type="button" class="btn sm ghost" :disabled="sending.busy() || !!editing" @click="sending.run()">Send now</button>
+      <button v-if="!chats.busy" type="button" class="btn quiet" :disabled="sending.busy() || !!editing" @click="sending.run()">Send now</button>
     </header>
     <ul>
       <li v-for="item in waiting" :key="item.id">
         <template v-if="editing === item.id">
           <textarea v-model="text" class="field waiting__edit" rows="2" aria-label="The message that waits" @keydown="onKey" />
-          <button type="button" class="btn sm ghost" @click="save">Save</button>
-          <button type="button" class="btn sm ghost" @click="editing = ''">Discard</button>
+          <button type="button" class="btn quiet" @click="save">Save</button>
+          <button type="button" class="btn quiet" @click="editing = ''">Discard</button>
         </template>
         <template v-else>
           <div class="waiting__text">
@@ -68,7 +68,7 @@ function cancel(id: string, from: string) {
             <span v-if="item.refused" class="waiting__refused" role="alert">{{ item.refused }}</span>
           </div>
           <button type="button" class="icon-btn sm" aria-label="Edit the message" title="Edit the message" @click="edit(item.id, item.text)"><AppIcon name="edit" :size="13" /></button>
-          <button type="button" class="btn sm ghost" @click="cancel(item.id, item.text)">Cancel</button>
+          <button type="button" class="btn quiet" @click="cancel(item.id, item.text)">Cancel</button>
         </template>
       </li>
     </ul>

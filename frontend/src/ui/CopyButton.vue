@@ -30,7 +30,7 @@ async function copy() {
 </script>
 
 <template>
-  <button type="button" :class="word ? 'btn sm ghost' : 'icon-btn sm'" :aria-label="copied ? 'Copied' : label" :title="label" @click="copy">
+  <button type="button" :class="word ? 'btn quiet' : 'icon-btn sm'" :aria-label="copied ? 'Copied' : label" :title="label" @click="copy">
     <AppIcon :name="copied ? 'check' : 'copy'" :size="12" /><template v-if="word">{{ copied ? 'Copied' : 'Copy' }}</template>
   </button>
 </template>

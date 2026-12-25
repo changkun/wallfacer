@@ -73,7 +73,7 @@ const choices = computed(() => files.value.map((a) => ({ value: a.path, label: a
         </p>
         <p v-else-if="isNewer" class="artifacts__note" role="status">
           <AppIcon name="refresh" /><span>This file was changed {{ dateTime(current!.modified, now) }}.</span>
-          <button type="button" class="btn ghost sm" @click="shown = current!">Show the new version</button>
+          <button type="button" class="btn quiet" @click="shown = current!">Show the new version</button>
         </p>
         <iframe
           v-if="frame" :key="`${frame.path} ${frame.modified}`" :src="frame.url" :title="frame.path" allow="fullscreen"

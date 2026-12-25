@@ -112,7 +112,7 @@ function underName(agent: string): string {
         </button>
       </template>
     </div>
-    <button v-if="free && Object.keys(kept).length" type="button" class="btn ghost sm fleet-drawing__reset" @click="reset">Reset layout</button>
+    <button v-if="free && Object.keys(kept).length" type="button" class="btn quiet fleet-drawing__reset" @click="reset">Reset layout</button>
   </div>
 </template>
 

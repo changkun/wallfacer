@@ -15,7 +15,7 @@ const KIND: Record<string, string> = { agent: 'Agent', flow: 'Fleet' };
     <header>
       <AppIcon name="alert" />
       <p>{{ plural(problems.length, 'file') }} could not be used, so what {{ problems.length > 1 ? 'they define' : 'it defines' }} is missing here.</p>
-      <button type="button" class="btn ghost sm" :disabled="busy" @click="emit('again')">Look again</button>
+      <button type="button" class="btn quiet" :disabled="busy" @click="emit('again')">Look again</button>
     </header>
     <ul>
       <li v-for="p in problems" :key="`${p.kind} ${p.file}`"><strong>{{ KIND[p.kind] ?? 'File' }} {{ p.file }}</strong> {{ p.reason }}</li>

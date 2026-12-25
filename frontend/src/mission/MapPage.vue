@@ -125,7 +125,7 @@ watch(() => config.foldersKey, (_now, before) => {
         <div class="card mission__graph">
           <GraphCanvas :graph="shown" :selected="selected" :ready="ready" @select="selected = $event" @open="openById">
             <p v-if="!shown.nodes.length" class="mission__note mission__note--none">
-              <template v-if="words.trim()">Nothing that is shown has “{{ words.trim() }}” in its name. <button type="button" class="btn sm ghost" @click="words = ''">Clear</button></template>
+              <template v-if="words.trim()">Nothing that is shown has “{{ words.trim() }}” in its name. <button type="button" class="btn quiet" @click="words = ''">Clear</button></template>
               <template v-else>Every state is hidden.</template>
             </p>
             <p v-if="hiddenNodes.length" class="mission__note">

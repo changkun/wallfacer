@@ -98,7 +98,7 @@ watch(() => props.target, async (at) => {
               />
               <div class="diff-comment__tools">
                 <span class="diff-file__quiet">Goes with your next reply.</span>
-                <button type="button" class="btn sm ghost" @click="replies.remove(taskId, place(line))">Remove</button>
+                <button type="button" class="btn quiet" @click="replies.remove(taskId, place(line))">Remove</button>
                 <button type="button" class="btn sm" @click="finish(place(line))">OK</button>
               </div>
             </template>

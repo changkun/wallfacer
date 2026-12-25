@@ -64,12 +64,12 @@ const pull = useResource(async (signal) => (task.value?.branch_name ? (await loa
     <div class="node__actions">
       <template v-if="node.kind === 'spec'">
         <button
-          v-for="(a, i) in specActions" :key="a" type="button" class="btn sm" :class="{ ghost: i > 0 || (a !== 'dispatch' && a !== 'validate') }"
+          v-for="(a, i) in specActions" :key="a" type="button" class="btn" :class="i === 0 && (a === 'dispatch' || a === 'validate') ? 'sm' : 'quiet'"
           :title="SPEC_ACTIONS[a].title" :disabled="!spec || steps.busy()" @click="steps.run(spec!, a)"
         >{{ SPEC_ACTIONS[a].label }}</button>
-        <button type="button" class="btn sm ghost" title="Read it here" @click="emit('open')">Open</button>
-        <button type="button" class="btn sm ghost" @click="emit('plan')">Open in Plan</button>
-        <button type="button" class="btn sm ghost" title="Talk about it in the chat" @click="emit('discuss')">Discuss</button>
+        <button type="button" class="btn quiet" title="Read it here" @click="emit('open')">Open</button>
+        <button type="button" class="btn quiet" @click="emit('plan')">Open in Plan</button>
+        <button type="button" class="btn quiet" title="Talk about it in the chat" @click="emit('discuss')">Discuss</button>
       </template>
       <template v-else-if="task">
         <button v-if="main" type="button" class="btn sm" :title="TASK_ACTIONS[main].title" :disabled="taskActions.busy(task)" @click="act(main)">{{ TASK_ACTIONS[main].label }}</button>
@@ -77,7 +77,7 @@ const pull = useResource(async (signal) => (task.value?.branch_name ? (await loa
           <button type="button" class="btn sm" title="Make a task of it now" :disabled="routine.busy(task)" @click="routine.runNow(task)">Run now</button>
           <AppSwitch :on="!!task.routine_enabled" label="On schedule" :busy="routine.busy(task)" @change="routine.schedule(task, { enabled: $event })" />
         </template>
-        <button type="button" class="btn sm ghost" @click="emit('open')">Open</button>
+        <button type="button" class="btn quiet" @click="emit('open')">Open</button>
         <AppMenu v-if="rest.length" :items="rest" label="More for this task" button-class="icon-btn sm" :disabled="taskActions.busy(task)" @select="act" />
       </template>
     </div>

@@ -15,7 +15,7 @@ defineProps<{ spec: Spec; stale?: SpecStaleCandidate; next: string; actions: Spe
     <div v-if="spec.spec.status === 'archived'" class="notice" role="status">
       <AppIcon name="archive" :size="14" />
       <span class="notice__text">Archived: it can only be read, and is left out of the list and of the checks.</span>
-      <button type="button" class="btn sm ghost" :disabled="actions.busy()" @click="actions.unarchive(spec)">Unarchive</button>
+      <button type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.unarchive(spec)">Unarchive</button>
     </div>
     <template v-else>
       <div v-if="stale" class="notice notice--warn" role="status">
@@ -24,13 +24,13 @@ defineProps<{ spec: Spec; stale?: SpecStaleCandidate; next: string; actions: Spe
           This spec may be stale. Changed since it was last updated:
           <template v-for="(file, i) in stale.files" :key="file"><template v-if="i">, </template><span :title="file">{{ shortened(file) }}</span></template>.
         </span>
-        <button type="button" class="btn sm ghost" :disabled="actions.busy()" @click="actions.markStale(spec)">Mark as stale</button>
-        <button type="button" class="btn sm ghost" :disabled="actions.busy()" title="The spec still describes the code" @click="actions.keepAsIs(spec)">Dismiss</button>
+        <button type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.markStale(spec)">Mark as stale</button>
+        <button type="button" class="btn quiet" :disabled="actions.busy()" title="The spec still describes the code" @click="actions.keepAsIs(spec)">Dismiss</button>
       </div>
       <div v-if="spec.spec.testing_pending" class="notice notice--warn" role="status">
         <AppIcon name="warning" :size="14" />
         <span class="notice__text">The work could not be compared with the spec: {{ spec.spec.testing_pending }}</span>
-        <button type="button" class="btn sm ghost" :disabled="actions.busy()" @click="actions.markComplete(spec)">Mark as complete</button>
+        <button type="button" class="btn quiet" :disabled="actions.busy()" @click="actions.markComplete(spec)">Mark as complete</button>
       </div>
     </template>
   </div>

@@ -41,15 +41,15 @@ defineExpose({ focus: () => field.value?.focus(), element: () => field.value });
 </script>
 
 <template>
-  <div class="prompt-field">
-    <div v-if="reading" class="field prompt-field__read" tabindex="0" :aria-label="`${label}, as it reads`"><MarkdownText :text="modelValue" /></div>
+  <div class="prompt-box">
+    <div v-if="reading" class="prompt-field__read" tabindex="0" :aria-label="`${label}, as it reads`"><MarkdownText :text="modelValue" /></div>
     <textarea
-      v-else ref="field" class="field prompt-field__write" :rows="rows" :value="modelValue" :placeholder="placeholder" :aria-label="label"
+      v-else ref="field" :rows="rows" :value="modelValue" :placeholder="placeholder" :aria-label="label"
       :aria-controls="mentions.open.value ? listId : undefined" @input="onInput" @keydown="mentions.onKeydown($event, field!)" @blur="mentions.close()"
     />
-    <div class="prompt-field__tools">
-      <button type="button" class="btn sm ghost" :disabled="reading" title="Name a file of the workspace (@)" @click="mention">@ File</button>
-      <button type="button" class="btn sm ghost" :disabled="!modelValue.trim()" :aria-pressed="reading" @click="reading = !reading">{{ reading ? 'Edit' : 'Preview' }}</button>
+    <div class="prompt-box__bar">
+      <button type="button" class="btn quiet" :disabled="reading" title="Name a file of the workspace (@)" @click="mention">@ File</button>
+      <button type="button" class="btn quiet" :disabled="!modelValue.trim()" :aria-pressed="reading" @click="reading = !reading">{{ reading ? 'Edit' : 'Preview' }}</button>
       <slot />
     </div>
     <Teleport to="body">
@@ -64,25 +64,12 @@ defineExpose({ focus: () => field.value?.focus(), element: () => field.value });
 </template>
 
 <style scoped>
-.prompt-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.prompt-field__write {
-  font-size: var(--fs-md);
-  line-height: 1.5;
-}
 .prompt-field__read {
   min-height: 120px;
   max-height: 50vh;
+  padding: 14px 16px 8px;
   overflow-y: auto;
-}
-.prompt-field__tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
+  overscroll-behavior-y: contain;
 }
 .mention-list {
   z-index: var(--z-layer);

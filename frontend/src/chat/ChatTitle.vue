@@ -77,7 +77,7 @@ async function renamed() {
 <template>
   <div ref="bar" class="title">
     <RenameField v-if="renaming" :chat="chat" @done="renamed" />
-    <AppMenu v-else-if="switcher" :items="others" label="Chats" align="start" button-class="btn sm ghost title__switch" @select="(id) => emit('choose', id)">
+    <AppMenu v-else-if="switcher" :items="others" label="Chats" align="start" button-class="btn quiet title__switch" @select="(id) => emit('choose', id)">
       <span>{{ name }}</span><AppIcon name="chevron-down" :size="12" />
     </AppMenu>
     <h1 v-else class="title__name" :title="name">{{ name }}</h1>

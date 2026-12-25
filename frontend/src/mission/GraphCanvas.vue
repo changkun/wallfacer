@@ -229,7 +229,7 @@ const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 
       </g>
     </svg>
     <div class="graph__tools" @pointerdown.stop>
-      <button v-if="moved.size" type="button" class="btn sm ghost" @click="reset">Reset layout</button>
+      <button v-if="moved.size" type="button" class="btn quiet" @click="reset">Reset layout</button>
       <button type="button" class="icon-btn" title="Smaller (-)" aria-label="Smaller" @click="zoomBy(1 / 1.3)"><AppIcon name="minus" :size="14" /></button>
       <button type="button" class="icon-btn" title="Larger (+)" aria-label="Larger" @click="zoomBy(1.3)"><AppIcon name="add" :size="14" /></button>
       <button type="button" class="icon-btn" title="Show everything (0)" aria-label="Show everything" @click="showAll"><AppIcon name="fit" :size="14" /></button>

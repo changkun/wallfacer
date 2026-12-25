@@ -68,13 +68,13 @@ function onDrop(e: DragEvent) {
           <button type="button" class="icon-btn sm" :aria-label="`Move ${nameOf(row.step)} down`" title="Move down" :disabled="row.stage === last && !row.beside" @click="stages = moved(stages, row.step.agent, 1)"><AppIcon name="down" :size="14" /></button>
           <AppMenu :items="changes(row)" :label="`More for ${nameOf(row.step)}`" button-class="icon-btn sm" @select="change(row.step, $event)" />
         </template>
-        <button v-else-if="!row.first" type="button" class="btn ghost sm" :aria-label="`Give the task to ${nameOf(row.step)}`" @click="stages = leading(stages, row.step.agent)">Give it the task</button>
+        <button v-else-if="!row.first" type="button" class="btn quiet" :aria-label="`Give the task to ${nameOf(row.step)}`" @click="stages = leading(stages, row.step.agent)">Give it the task</button>
         <button type="button" class="icon-btn sm danger" :aria-label="`Remove ${nameOf(row.step)}`" title="Remove" @click="stages = removed(stages, row.step.agent)"><AppIcon name="close" :size="14" /></button>
       </li>
     </ol>
     <p v-else class="steps__none">No agents yet. Add one here, or drag it from the list of agents.</p>
     <AppMenu
-      :items="addable.map((a) => ({ id: a.slug, label: a.title || a.slug, hint: a.description }))" label="Add an agent" align="start" button-class="btn ghost sm"
+      :items="addable.map((a) => ({ id: a.slug, label: a.title || a.slug, hint: a.description }))" label="Add an agent" align="start" button-class="btn quiet"
       :disabled="!addable.length" @select="add"
     ><AppIcon name="add" :size="12" /> Add an agent</AppMenu>
     <span v-if="!addable.length" class="steps__all">Every agent is in this fleet.</span>

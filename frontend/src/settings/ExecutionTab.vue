@@ -55,7 +55,7 @@ const saveNumber = (row: NumberRow) => (n: number) => save({ [row.id]: n });
         <span class="row-help">What Wallfacer tells its agents, for example how to test a change or write a commit message.</span>
       </span>
       <span class="row-end">
-        <button type="button" class="btn sm ghost" aria-label="Edit the system prompts" @click="ui.showSystemPrompts = true">Edit…</button>
+        <button type="button" class="btn quiet" aria-label="Edit the system prompts" @click="ui.showSystemPrompts = true">Edit…</button>
       </span>
     </div>
   </SettingsCard>

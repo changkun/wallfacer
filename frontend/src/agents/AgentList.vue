@@ -26,7 +26,7 @@ function onDrag(e: DragEvent, slug: string) {
   <section class="card agents" aria-labelledby="agents-title">
     <header>
       <h2 id="agents-title">Agents</h2>
-      <button type="button" class="btn ghost sm" @click="emit('add')"><AppIcon name="add" :size="12" /> New agent</button>
+      <button type="button" class="btn quiet" @click="emit('add')"><AppIcon name="add" :size="12" /> New agent</button>
     </header>
     <div class="field-wrap agents__search">
       <AppIcon name="search" :size="14" />

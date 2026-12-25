@@ -203,24 +203,6 @@
   gap: 2px;
   width: fit-content;
 }
-/* A board shows a dozen cards at once, so their steps are quiet: the next one
-   lies on a fill, the others are words until the pointer is on them. */
-.task-card__steps > .btn {
-  background: var(--bg-active);
-  color: var(--ink);
-}
-.task-card__steps > .btn:hover {
-  background: color-mix(in srgb, var(--ink) 12%, transparent);
-}
-.task-card__steps > .btn.ghost {
-  border-color: transparent;
-  background: none;
-  color: var(--ink-2);
-}
-.task-card__steps > .btn.ghost:hover {
-  background: var(--bg-hover);
-  color: var(--ink);
-}
 @media (prefers-reduced-motion: reduce) {
   .task-card--fresh {
     animation: none;

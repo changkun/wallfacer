@@ -45,12 +45,12 @@ const comments = computed(() => replies.of(props.task.id).comments.length);
 <template>
   <div v-if="behind.length && actionsFor(task).includes('sync')" class="changes__behind">
     <AppIcon name="warning" /> <span>{{ behindText }}</span>
-    <button type="button" class="btn sm ghost" :title="TASK_ACTIONS.sync.title" :disabled="actions.busy(task)" @click="actions.run(task, 'sync')"><AppIcon name="refresh" :size="12" /> Sync</button>
+    <button type="button" class="btn quiet" :title="TASK_ACTIONS.sync.title" :disabled="actions.busy(task)" @click="actions.run(task, 'sync')"><AppIcon name="refresh" :size="12" /> Sync</button>
   </div>
   <TaskCommits :task="task" />
   <OpenSection title="Changed files" :note="note">
     <template #tools>
-      <button v-if="comments" type="button" class="btn sm ghost" @click="form?.scrollIntoView({ block: 'center' })">{{ plural(comments, 'comment') }} to send</button>
+      <button v-if="comments" type="button" class="btn quiet" @click="form?.scrollIntoView({ block: 'center' })">{{ plural(comments, 'comment') }} to send</button>
     </template>
     <LoadState :of="diff" failed="The changes could not be loaded." :is-empty="() => !files.length">
       <template #empty><p class="changes__quiet">{{ isWorking(task) ? 'The agent has not changed anything yet.' : 'The task has not changed any file.' }}</p></template>

@@ -84,7 +84,7 @@ function onKeydown(e: KeyboardEvent) {
         <AppSelect v-model="form.fleet" :options="fleets" aria-label="The fleet of agents that works on it" block />
         <p v-if="flows.error.value" class="task-form__error" role="alert">
           The fleets could not be loaded. {{ flows.error.value }}
-          <button type="button" class="btn sm ghost" :disabled="flows.loading.value" @click="flows.reload()">Try again</button>
+          <button type="button" class="btn quiet" :disabled="flows.loading.value" @click="flows.reload()">Try again</button>
         </p>
       </div>
       <div v-if="!routine || !taskId" class="task-form__cell">
@@ -106,7 +106,7 @@ function onKeydown(e: KeyboardEvent) {
       </div>
     </div>
 
-    <button type="button" class="btn sm ghost task-form__more" :aria-expanded="more" @click="more = !more">
+    <button type="button" class="btn quiet at-edge task-form__more" :aria-expanded="more" @click="more = !more">
       <AppIcon :name="more ? 'chevron-down' : 'chevron-right'" :size="12" /> More options
     </button>
     <template v-if="more">

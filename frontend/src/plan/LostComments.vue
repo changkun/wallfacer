@@ -36,8 +36,8 @@ const title = (path: string) => {
         <p v-if="thread.anchor.section_path?.length" class="lost__where">Under “{{ thread.anchor.section_path.join(' › ') }}”</p>
         <p>{{ conversation(thread)[0]?.body }}</p>
         <div>
-          <button type="button" class="btn sm ghost" :disabled="file.busy(thread.id)" @click="file.run(thread, 'resolve')">Resolve</button>
-          <button type="button" class="btn sm ghost" :disabled="file.busy(thread.id)" title="File it away without an answer" @click="file.run(thread, 'outdated')">No longer relevant</button>
+          <button type="button" class="btn quiet" :disabled="file.busy(thread.id)" @click="file.run(thread, 'resolve')">Resolve</button>
+          <button type="button" class="btn quiet" :disabled="file.busy(thread.id)" title="File it away without an answer" @click="file.run(thread, 'outdated')">No longer relevant</button>
         </div>
       </li>
     </ul>

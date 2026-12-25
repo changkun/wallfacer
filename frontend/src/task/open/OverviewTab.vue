@@ -69,7 +69,7 @@ const answer = computed(() => {
 
     <OpenSection class="overview__prompt" title="Prompt">
       <template #tools>
-        <button type="button" class="btn sm ghost" :aria-pressed="raw" @click="raw = !raw">{{ raw ? 'Formatted' : 'As written' }}</button>
+        <button type="button" class="btn quiet" :aria-pressed="raw" @click="raw = !raw">{{ raw ? 'Formatted' : 'As written' }}</button>
         <CopyButton :text="task.prompt" label="Copy the prompt" word />
       </template>
       <pre v-if="raw" class="card overview__text overview__raw">{{ task.prompt }}</pre>

@@ -37,7 +37,7 @@ const busy = computed(() => schedule.busy(props.routine) || task.busy(props.rout
         @change="schedule.schedule(routine, { interval_minutes: $event })"
       />
       <AppSwitch :on="!!routine.routine_enabled" :label="`Runs “${name}” on schedule`" hide-label :busy="busy" @change="schedule.schedule(routine, { enabled: $event })" />
-      <button type="button" class="btn sm ghost" title="Make a task of it now" :disabled="busy" @click="schedule.runNow(routine)">Run now</button>
+      <button type="button" class="btn quiet" title="Make a task of it now" :disabled="busy" @click="schedule.runNow(routine)">Run now</button>
       <button type="button" class="icon-btn sm" title="Edit" :aria-label="`Edit “${name}”`" @click="emit('edit')"><AppIcon name="edit" :size="14" /></button>
       <button type="button" class="icon-btn sm danger" :title="TASK_ACTIONS.delete.title" :aria-label="`Delete “${name}”`" :disabled="busy" @click="task.run(routine, 'delete')">
         <AppIcon name="trash" :size="14" />

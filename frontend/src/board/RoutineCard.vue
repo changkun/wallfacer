@@ -60,7 +60,7 @@ function onKeydown(e: KeyboardEvent) {
         />
         <AppSwitch :on="!!task.routine_enabled" :label="`Runs “${name}” on schedule`" hide-label :busy="routine.busy(task)" @change="routine.schedule(task, { enabled: $event })" />
       </span>
-      <button type="button" class="btn sm ghost" title="Make a task of it now" :disabled="routine.busy(task)" @click="routine.runNow(task)">Run now</button>
+      <button type="button" class="btn quiet" title="Make a task of it now" :disabled="routine.busy(task)" @click="routine.runNow(task)">Run now</button>
     </div>
   </article>
 </template>

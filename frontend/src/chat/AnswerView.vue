@@ -99,8 +99,8 @@ function openFile(file: Inside) {
         {{ problem.text }}
         <code v-if="problem.detail">{{ problem.detail }}</code>
       </div>
-      <RouterLink v-if="problem.settings" class="btn sm ghost" :to="{ path: '/settings', query: { tab: 'harness' } }">Harness settings</RouterLink>
-      <button v-if="canRetry" type="button" class="btn sm ghost" @click="emit('retry')">Try again</button>
+      <RouterLink v-if="problem.settings" class="btn quiet" :to="{ path: '/settings', query: { tab: 'harness' } }">Harness settings</RouterLink>
+      <button v-if="canRetry" type="button" class="btn quiet" @click="emit('retry')">Try again</button>
     </div>
 
     <footer v-if="used || otherModel || undone || canUndo" class="answer__foot">
@@ -108,7 +108,7 @@ function openFile(file: Inside) {
       <span v-if="used" :title="used.long">{{ used.short }}</span>
       <span v-if="used" :title="used.long">{{ used.cost }}</span>
       <span v-if="undone">Changes undone</span>
-      <button v-else-if="canUndo" type="button" class="btn sm ghost" title="Take back what this answer changed" :disabled="busy" @click="emit('undo')">Undo the changes</button>
+      <button v-else-if="canUndo" type="button" class="btn quiet" title="Take back what this answer changed" :disabled="busy" @click="emit('undo')">Undo the changes</button>
     </footer>
   </article>
 </template>
