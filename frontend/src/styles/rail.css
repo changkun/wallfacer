@@ -23,7 +23,7 @@
   padding-right: 8px;
 }
 
-/* head: mark, wordmark, product switcher, fold */
+/* head: mark, wordmark, fold */
 .rail-head {
   display: flex;
   align-items: center;
@@ -54,9 +54,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.rail-products {
-  flex: none;
-}
 .rail-fold-btn {
   flex: none;
 }
@@ -66,7 +63,6 @@
   padding: 0;
 }
 .app-rail--fold .rail-name,
-.app-rail--fold .rail-products,
 .app-rail--fold .rail-search-label,
 .app-rail--fold .rail-search-hint,
 .app-rail--fold .rail-eyebrow,
@@ -282,9 +278,8 @@ a.rail-presence-item:hover {
 .app-rail .lu-am-id {
   display: flex;
 }
-/* The menus of latere-ui are as matte as the others here. */
-.app-rail .lu-am-dd,
-.app-rail .lu-ps-panel {
+/* The menu of latere-ui is as matte as the others here. */
+.app-rail .lu-am-dd {
   background: var(--bg-card);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;

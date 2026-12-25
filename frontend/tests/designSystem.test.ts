@@ -238,8 +238,8 @@ describe('the styles hold what is used', () => {
   });
 
   // Classes that other code puts on the page: highlight.js, xterm, CodeMirror,
-  // Excalidraw, and the shared account menu and product switcher.
-  const FOREIGN = /^(hljs|xterm|cm|excalidraw|lu|tc|js)(-|$)|^(class|function|language|inherited)_+$|^topos-brand$/;
+  // Excalidraw, and the shared account menu.
+  const FOREIGN = /^(hljs|xterm|cm|excalidraw|lu|tc|js)(-|$)|^(class|function|language|inherited)_+$/;
   it.each(sheets.filter((s) => s.file.startsWith('src/styles/')).map((s) => [s.file, s.css]))('%s has no class that nothing wears', (_, css) => {
     const classes = new Set([...css.replace(/url\([^)]*\)/g, '').matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]));
     const worn = (name: string) => {

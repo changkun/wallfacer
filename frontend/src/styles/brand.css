@@ -1,8 +1,7 @@
-/* The wordmark of a Latere product: Instrument Serif italic in the product's
-   gradient, in the rail and in the product switcher of latere-ui. The styles of
-   latere-ui that set it are not loaded, so it stands here whole. */
-.wallfacer-brand,
-.topos-brand {
+/* The name of the product in the rail: Instrument Serif italic in the gradient
+   of the accent. The styles of latere-ui that set it are not loaded, so it
+   stands here whole. */
+.wallfacer-brand {
   font-family: var(--font-serif);
   font-style: italic;
   font-weight: 400;
@@ -11,10 +10,5 @@
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-}
-.wallfacer-brand {
   background-image: var(--accent-gradient);
-}
-.topos-brand {
-  background-image: var(--topos-gradient);
 }

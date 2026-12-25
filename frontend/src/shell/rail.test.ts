@@ -31,7 +31,6 @@ describe('the rail', () => {
   it('names the pages in a tooltip once it is folded', async () => {
     const { host } = await rail({ collapsed: true });
     expect(host.querySelector('[data-nav="plan"]')!.getAttribute('title')).toBe('Plan');
-    expect(host.querySelector('.lu-ps')).toBeNull();
   });
 
   it('counts the tasks that run or need the person, and says which', async () => {

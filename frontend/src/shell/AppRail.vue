@@ -3,7 +3,6 @@
 // work, and the account. Below the phone breakpoint it is a drawer.
 import { computed, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { ProductSwitcher } from 'latere-ui';
 import AppIcon from '../ui/AppIcon.vue';
 import BrandMark from '../ui/BrandMark.vue';
 import { useLayer } from '../ui/layers';
@@ -65,7 +64,6 @@ watch(() => route.fullPath, closeDrawer);
         <BrandMark class="rail-mark" />
         <span class="rail-name wallfacer-brand">Wallfacer</span>
       </RouterLink>
-      <ProductSwitcher v-if="!collapsed || ui.railOpen" current="wallfacer" size="sm" class="rail-products" />
       <button
         type="button" class="icon-btn sm rail-fold-btn" :aria-expanded="!collapsed"
         :title="collapsed ? 'Widen the navigation' : 'Narrow the navigation'"

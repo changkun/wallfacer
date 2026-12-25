@@ -156,7 +156,6 @@ export const SCENES = {
   workspaces: { at: '/board', open: press(/^Workspace:/), wide: true },
   'workspace-settings': { at: '/board', open: steps(press(/^Workspace:/), press(/^Settings of/)), wide: true },
   'new-workspace': { at: '/board', open: steps(press(/^Workspace:/), press('New workspace')), wide: true },
-  products: { at: '/board', open: (page) => page.locator('.rail-products button').click(), wide: true },
   account: { at: '/board', open: press(/Sign in via/), wide: true },
   folded: { at: '/board', open: press('Narrow the navigation'), wide: true },
   navigation: { at: '/board', open: press('Open the navigation'), narrow: true },
