@@ -125,14 +125,16 @@ size that a finger can hit.
 - **No logo on a working screen.** The person knows which program is open; the
   first line of the navigation is for what changes, the workspace. The mark is in
   the browser tab and under Settings › About.
-- **The mark is a wall with a person in it**: three courses of bricks on a dark
-  tile that make room for a deep blue circle, so that the gap is the same on every
-  side and as wide as a joint. No corner is sharp, also where a brick gives way. One
-  gradient goes through the whole wall, from a dull blue to a dull red. The bricks
-  are duller than the circle, which is the brightest thing in the tile; white ones
-  stood out more than it did, and a flat color for each course looked like a flag.
-  The colors are its own, and no palette changes them. Pressed under Settings ›
-  About, the bricks leave and are laid again from the ground up.
+- **The mark is a person at a wall that is being built**: four bricks on a dark tile
+  and a deep blue circle, two courses high, where the next bricks would go. Nothing in
+  it is mirrored, because a mirrored one looks like a pattern and not like a wall. The
+  bricks are as far from each other as from the circle, and none is cut. One gradient
+  goes through the whole wall, from a dull blue to a dull red. The bricks are duller
+  than the circle, which is the largest and the brightest thing in the tile and can be
+  seen at 16px. White bricks stood out more than it did, and a flat color for each
+  course looked like a flag. The colors are its own, and no palette changes them.
+  Pressed under Settings › About, the wall goes, and as it is laid again its first
+  course lifts the person back up.
 - **The mark is drawn once**, in `ui/brand.svg`. The console shows that file, and
   `ui-shots/regen.sh` makes the icon of the app from it, which the browser tab and
   the website use.
