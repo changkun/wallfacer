@@ -56,16 +56,11 @@ func ScanStaleCandidates(tree *Tree, changedSince ChangedSinceFunc) []StaleCandi
 	return out
 }
 
-// changedInGit returns a ChangedSinceFunc backed by git log over the given
-// workspace. For each path it asks whether any commit landed after since,
-// matching on commit date (`--since`). Paths that error (no git repo, bad
-// pathspec) are treated as unchanged.
+// changedInGit answers from the history of the workspace. A path that git cannot
+// answer for counts as unchanged.
 func changedInGit(ctx context.Context, ws string) ChangedSinceFunc {
-	return func(since time.Time, paths []string) ([]string, error) {
-		// updated is date-granular (midnight). Flag only commits on a day
-		// strictly after it, so a same-day commit does not perpetually flag a
-		// spec and Dismiss (which bumps updated to today) actually clears it.
-		threshold := since.AddDate(0, 0, 1)
+	return func(updated time.Time, paths []string) ([]string, error) {
+		threshold := dayAfter(updated, time.Local)
 		var changed []string
 		for _, p := range paths {
 			out, err := cmdexec.Git(ws, "log",
@@ -80,6 +75,15 @@ func changedInGit(ctx context.Context, ws string) ChangedSinceFunc {
 		}
 		return changed, nil
 	}
+}
+
+// dayAfter returns when the day after date begins in loc. A spec holds the day of
+// its last update and not the hour, as it was where the server runs. A change of
+// the same day can belong to that update, and to dismiss a candidate sets the day
+// to today, so only later days count.
+func dayAfter(date time.Time, loc *time.Location) time.Time {
+	y, m, d := date.Date()
+	return time.Date(y, m, d+1, 0, 0, 0, 0, loc)
 }
 
 // StaleCandidates returns the candidates of a workspace folder, by the history

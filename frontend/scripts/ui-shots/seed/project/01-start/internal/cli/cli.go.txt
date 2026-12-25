@@ -1,0 +1,101 @@
+// Package cli is the command line of tally.
+package cli
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"example.com/tally/internal/entries"
+)
+
+// A command does its work and says what it did on out.
+type command func(args []string, out io.Writer) error
+
+func find(name string) command {
+	switch name {
+	case "start":
+		return start
+	case "stop":
+		return stop
+	case "list":
+		return list
+	}
+	return nil
+}
+
+// Run runs the command that args name and returns the exit code.
+func Run(args []string, out, errs io.Writer) int {
+	if len(args) == 0 {
+		fmt.Fprintln(errs, "usage: tally <command>, see docs/usage.md")
+		return 2
+	}
+	run := find(args[0])
+	if run == nil {
+		fmt.Fprintf(errs, "tally: there is no command %q\n", args[0])
+		return 2
+	}
+	if err := run(args[1:], out); err != nil {
+		fmt.Fprintln(errs, "tally:", err)
+		return 1
+	}
+	return 0
+}
+
+// home is the folder that tally keeps its files in.
+func home() string {
+	dir, err := os.UserHomeDir()
+	if err != nil {
+		dir = "."
+	}
+	return filepath.Join(dir, ".tally")
+}
+
+func open() (*entries.Store, error) {
+	if path := os.Getenv("TALLY_FILE"); path != "" {
+		return entries.Open(path)
+	}
+	return entries.Open(filepath.Join(home(), "entries.json"))
+}
+
+func start(args []string, out io.Writer) error {
+	if len(args) == 0 {
+		return fmt.Errorf("start needs the name of a project")
+	}
+	store, err := open()
+	if err != nil {
+		return err
+	}
+	if err := store.Start(args[0], strings.Join(args[1:], " "), time.Now()); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "started %s\n", args[0])
+	return nil
+}
+
+func stop(_ []string, out io.Writer) error {
+	store, err := open()
+	if err != nil {
+		return err
+	}
+	entry, err := store.Stop(time.Now())
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "stopped %s after %s\n", entry.Project, entry.Length(time.Now()).Round(time.Minute))
+	return nil
+}
+
+func list(_ []string, out io.Writer) error {
+	store, err := open()
+	if err != nil {
+		return err
+	}
+	for _, e := range store.All() {
+		fmt.Fprintf(out, "%s  %-12s %8s  %s\n", e.Start.Format("2006-01-02 15:04"), e.Project, e.Length(time.Now()).Round(time.Minute), e.Note)
+	}
+	return nil
+}

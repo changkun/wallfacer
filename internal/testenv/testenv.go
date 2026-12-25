@@ -229,6 +229,11 @@ func isolate(root string) error {
 		// A test binary built with the race detector sleeps a second before it
 		// exits, once for every child a test starts from it.
 		{"GORACE", strings.TrimSpace(os.Getenv("GORACE") + " atexit_sleep_ms=0")},
+		// After a commit git tidies the repository in a process of its own,
+		// while the test already copies or removes the folder.
+		{"GIT_CONFIG_COUNT", "2"},
+		{"GIT_CONFIG_KEY_0", "maintenance.auto"}, {"GIT_CONFIG_VALUE_0", "false"},
+		{"GIT_CONFIG_KEY_1", "gc.auto"}, {"GIT_CONFIG_VALUE_1", "0"},
 	}
 	for _, kv := range vars {
 		if err := os.Setenv(kv[0], kv[1]); err != nil {

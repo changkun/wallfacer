@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"latere.ai/x/pkg/authkit/cli"
@@ -21,7 +22,7 @@ import (
 // run, which is the one that makes a home of its own.
 func restoreEnvAfter(t *testing.T) {
 	t.Helper()
-	for _, k := range append([]string{"HOME", "USERPROFILE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "AppData", "LocalAppData", "GORACE", "PATH"}, goEnvVars...) {
+	for _, k := range append([]string{"HOME", "USERPROFILE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "AppData", "LocalAppData", "GORACE", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "GIT_CONFIG_KEY_1", "GIT_CONFIG_VALUE_1", "PATH"}, goEnvVars...) {
 		t.Setenv(k, os.Getenv(k))
 	}
 	t.Setenv(isolatedHomeVar, "")
@@ -55,6 +56,10 @@ func TestRunIsolatedPointsPerUserLocationsIntoATempDir(t *testing.T) {
 			if err != nil || !Within(dir, home) {
 				t.Errorf("per-user directory %q (err %v) is not inside the isolated home %s", dir, err, home)
 			}
+		}
+		// Work that git starts by itself would run into the end of the test.
+		if out, err := exec.Command("git", "config", "--get", "maintenance.auto").Output(); err != nil || strings.TrimSpace(string(out)) != "false" {
+			t.Errorf("maintenance.auto = %q (err %v), want false", out, err)
 		}
 		return 3
 	}, &stderr)
