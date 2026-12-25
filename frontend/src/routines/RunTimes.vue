@@ -44,6 +44,9 @@ const change = (part: Partial<Daily>) => { daily.value = { ...daily.value!, ...p
   align-items: stretch;
   gap: 8px;
 }
+.run-times > .seg {
+  align-self: flex-start;
+}
 .run-times__words {
   margin: 0;
   font-size: var(--fs-sm);

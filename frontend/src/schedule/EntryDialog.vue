@@ -184,6 +184,10 @@ function onKeydown(e: KeyboardEvent) {
   padding: 12px 0;
   border-block: 1px solid var(--rule);
 }
+.entry-form__then:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
 .entry-form__label {
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);

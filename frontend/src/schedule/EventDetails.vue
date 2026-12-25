@@ -11,7 +11,7 @@ import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
 import { useDialogStore } from '../ui/dialog';
-import { eventTitle, OWN } from './entries';
+import { colorOf, eventTitle, OWN } from './entries';
 import PlanField from './PlanField.vue';
 
 const props = defineProps<{ event: PlannedEvent; calendar?: Calendar; now: number }>();
@@ -68,7 +68,7 @@ async function remove(which: 'one' | 'all') {
       <li v-if="event.place" title="Where">
         <AppIcon name="pin" :size="13" /> <a v-if="isAddress(event.place)" :href="event.place" target="_blank" rel="noopener noreferrer">{{ event.place }}</a><template v-else>{{ event.place }}</template>
       </li>
-      <li title="Calendar"><span class="event__dot" :style="{ '--of': calendar?.color }" /> {{ calendar?.name ?? 'Unknown calendar' }}</li>
+      <li title="Calendar"><span class="event__dot" :style="{ '--of': calendar && colorOf(calendar) }" /> {{ calendar?.name ?? 'Unknown calendar' }}</li>
     </ul>
     <a v-if="event.call" class="btn event__join" :href="event.call" target="_blank" rel="noopener noreferrer"><AppIcon name="call" :size="14" /> Join the call</a>
     <PlanField :key="`${event.uid}/${event.occurrence}`" :event="event" @saved="emit('changed')" />
@@ -133,7 +133,7 @@ async function remove(which: 'one' | 'all') {
   height: 9px;
   margin: 0 2px;
   border-radius: 50%;
-  background: var(--of, var(--accent));
+  background: var(--of, var(--ink-4));
 }
 .event__join {
   align-self: flex-start;

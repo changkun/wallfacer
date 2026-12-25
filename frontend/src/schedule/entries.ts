@@ -1,8 +1,9 @@
 // What is on the schedule: the events of the calendars, the next run of each
 // routine and the tasks that start later, on the days on which they take place.
-import type { PlannedEvent, Schedule, Task } from '../api/types';
+import type { Calendar, PlannedEvent, Schedule, Task } from '../api/types';
 import { addDays, dayNamedBy, startOfDay } from '../lib/days';
 import { instant } from '../lib/format';
+import { hueOf } from '../lib/hue';
 import { taskName } from '../task/dependencies';
 
 export interface Entry {
@@ -25,6 +26,9 @@ export const OWN = 'own';
 
 const HOUR = 3_600_000;
 
+/** The color of a calendar: its own, or one by its name where the source gives none. */
+export const colorOf = (calendar: Calendar) => calendar.color || (calendar.id === OWN ? 'var(--hue-1)' : hueOf(calendar.name));
+
 /** What an event is called when its calendar does not say. */
 export const eventTitle = (event: Pick<PlannedEvent, 'title'>) => event.title || 'Busy';
 
@@ -32,7 +36,7 @@ export const eventTitle = (event: Pick<PlannedEvent, 'title'>) => event.title ||
 export const eventKey = (event: Pick<PlannedEvent, 'calendar' | 'uid' | 'start'>) => [event.calendar, event.uid, instant(event.start)].join('/');
 
 export function eventEntries({ calendars, events }: Schedule): Entry[] {
-  const colors = new Map(calendars.map((c) => [c.id, c.color]));
+  const colors = new Map(calendars.map((c) => [c.id, colorOf(c)]));
   return events.map((event) => ({
     key: eventKey(event), title: eventTitle(event), color: colors.get(event.calendar), event, allDay: !!event.all_day,
     // The server may be in another time zone, and a day is the same day here.

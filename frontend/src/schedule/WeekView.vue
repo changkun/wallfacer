@@ -74,7 +74,7 @@ function begin(e: MouseEvent, day: number) {
 
 <style scoped>
 .week {
-  height: max(360px, calc(100vh - 230px));
+  height: max(360px, calc(100vh - 272px));
   overflow: auto;
   border: 1px solid var(--rule);
   border-radius: var(--r-lg);
@@ -83,7 +83,7 @@ function begin(e: MouseEvent, day: number) {
 .week__head,
 .week__hours {
   display: grid;
-  grid-template-columns: 56px repeat(7, minmax(92px, 1fr));
+  grid-template-columns: 66px repeat(7, minmax(92px, 1fr));
   min-width: max-content;
 }
 .week__head {
@@ -119,7 +119,7 @@ function begin(e: MouseEvent, day: number) {
   padding: 1px 5px;
   border: none;
   border-radius: var(--r-sm);
-  background: color-mix(in srgb, var(--of, var(--accent)) 16%, var(--bg-card));
+  background: color-mix(in srgb, var(--of) 16%, var(--bg-card));
   color: var(--ink);
   font: inherit;
   font-size: var(--fs-sm);
@@ -158,21 +158,25 @@ function begin(e: MouseEvent, day: number) {
   position: absolute;
   display: flex;
   flex-direction: column;
-  border-left: 3px solid var(--of, var(--accent));
+  border-left: 3px solid var(--of);
 }
 .week__entry.task {
   border-left-color: var(--ink-4);
   background: var(--bg-sunk);
 }
 .week__entry.over {
-  opacity: 0.6;
+  opacity: 0.7;
 }
 .week__entry:is(:hover, .chosen),
 .week__whole:is(:hover, .chosen) {
-  background: color-mix(in srgb, var(--of, var(--accent)) 28%, var(--bg-card));
+  background: color-mix(in srgb, var(--of) 28%, var(--bg-card));
 }
 .week__entry.task:is(:hover, .chosen) {
   background: var(--bg-deep);
+}
+.week__title :deep(svg) {
+  display: inline;
+  vertical-align: -1px;
 }
 .week__title {
   overflow: hidden;
