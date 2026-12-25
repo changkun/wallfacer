@@ -9,8 +9,8 @@ Start here for the full reading order.
      beneath it becomes an entry in that section, in order. To add a guide,
      drop a link under the right section heading. Keep example link syntax
      out of this comment: the parser scrapes any link it sees here.
-     frontend/scripts/gen-docs-index.mjs derives the cloud docs index from
-     this same section; run it after editing (see the docs-rewrite spec). -->
+     frontend/scripts/gen-docs-index.mjs derives the pages that the command
+     palette finds from this same section; run it after editing (see the docs-rewrite spec). -->
 
 ### Get Started
 

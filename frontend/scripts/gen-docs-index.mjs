@@ -1,16 +1,17 @@
-// gen-docs-index.mjs — derive the cloud docs index from docs/guide/usage.md.
+// gen-docs-index.mjs: writes the list of the guide's pages that the command
+// palette searches, from docs/guide/usage.md.
 //
-// The Go server builds the local-mode docs sidebar by parsing the
+// The Go server builds the list beside the docs by parsing the
 // "## Reading Order" section of usage.md (readingOrder in
-// internal/handler/docs.go). The cloud SPA cannot read the embedded FS at
-// build time, so this script derives the same structure into
-// frontend/src/site/docs.ts. usage.md stays the single source of truth;
+// internal/handler/docs.go). The palette needs the same list before a page of
+// the docs was ever opened, so this script derives it into
+// frontend/src/docs/docIndex.ts. usage.md stays the single source of truth;
 // re-run this after editing its Reading Order:
 //
 //   node frontend/scripts/gen-docs-index.mjs
 //
-// A vitest (tests/docsIndex.test.ts) fails when the checked-in docs.ts
-// drifts from usage.md.
+// tests/docsIndex.test.ts fails when the checked-in file drifts from
+// usage.md.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,8 +21,7 @@ const repoRoot = resolve(here, '../..');
 
 // Mirror of the Go parser's rules: only the "## Reading Order" section is
 // scanned; each "### " heading opens a section; every same-directory .md
-// link becomes an entry. The sentence after the link (". Desc") becomes the
-// card description for the cloud docs landing page.
+// link becomes an entry, and the sentence after the link its description.
 export function parseReadingOrder(md) {
   const entries = [];
   let inSection = false;
@@ -86,6 +86,6 @@ ${rows}
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const md = readFileSync(resolve(repoRoot, 'docs/guide/usage.md'), 'utf8');
   const out = renderDocsTs(parseReadingOrder(md));
-  writeFileSync(resolve(here, '../src/site/docs.ts'), out);
-  console.log('wrote src/site/docs.ts');
+  writeFileSync(resolve(here, '../src/docs/docIndex.ts'), out);
+  console.log('wrote src/docs/docIndex.ts');
 }

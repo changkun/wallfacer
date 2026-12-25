@@ -16,7 +16,7 @@ import { useSpecStore } from '../stores/specs';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { specStatusPill } from '../plan/specStatus';
 import { useSpecLink } from '../plan/useSpecLink';
-import { docIndex } from '../site/docs';
+import { docIndex } from '../docs/docIndex';
 import { STEPS, TASK_ACTIONS, actionsFor, useTaskActions } from '../task/actions';
 import { taskName } from '../task/dependencies';
 import { useDockStore } from '../terminal/dock';
