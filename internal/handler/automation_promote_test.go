@@ -30,7 +30,7 @@ func newTestHandlerWithRegistry(t *testing.T) (*Board, *metrics.Registry) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := runner.NewRunner(s, runner.RunnerConfig{})
+	r := runner.NewRunner(s, runner.RunnerConfig{WorktreesDir: t.TempDir()})
 	t.Cleanup(s.WaitCompaction)
 	t.Cleanup(r.Shutdown)
 

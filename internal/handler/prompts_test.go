@@ -32,9 +32,10 @@ func newTestHandlerWithPrompts(t *testing.T) (*Board, *prompts.Manager) {
 	}
 	mgr := prompts.NewManager(promptsDir)
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		Prompts:   mgr,
-		AgentsDir: filepath.Join(dir, "agents"),
-		FlowsDir:  filepath.Join(dir, "flows"),
+		WorktreesDir: t.TempDir(),
+		Prompts:      mgr,
+		AgentsDir:    filepath.Join(dir, "agents"),
+		FlowsDir:     filepath.Join(dir, "flows"),
 	})
 	t.Cleanup(r.Shutdown)
 	h := newHandler(t, s, r, dir, []string{}, nil)

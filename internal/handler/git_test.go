@@ -95,7 +95,7 @@ func newTestHandler(t *testing.T) *Board {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := runner.NewRunner(s, runner.RunnerConfig{AgentNice: -1})
+	r := runner.NewRunner(s, runner.RunnerConfig{WorktreesDir: t.TempDir(), AgentNice: -1})
 	// Cleanups run in LIFO order (last registered runs first).
 	// Order: remove store dir → wait compaction → wait background → shutdown.
 	t.Cleanup(s.WaitCompaction)
@@ -116,9 +116,10 @@ func newStaticWorkspaceHandler(t *testing.T, workspaces []string) *Board {
 		t.Fatal(err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		AgentNice:  -1,
-		EnvFile:    envPath,
-		Workspaces: workspaces,
+		WorktreesDir: t.TempDir(),
+		AgentNice:    -1,
+		EnvFile:      envPath,
+		Workspaces:   workspaces,
 	})
 	t.Cleanup(s.WaitCompaction)
 	t.Cleanup(r.Shutdown)

@@ -964,8 +964,9 @@ func TestConfigResponse_IncludesAgentSessionWindowDays(t *testing.T) {
 	}
 
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		EnvFile:    envPath,
-		Workspaces: []string{ws},
+		WorktreesDir: t.TempDir(),
+		EnvFile:      envPath,
+		Workspaces:   []string{ws},
 	})
 	t.Cleanup(r.Shutdown)
 	h := newHandler(t, s, r, configDir, []string{ws}, nil)

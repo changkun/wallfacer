@@ -38,8 +38,9 @@ func newAuthTestServer(t *testing.T) *httptest.Server {
 	}
 
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		EnvFile:    envPath,
-		Workspaces: []string{ws},
+		WorktreesDir: t.TempDir(),
+		EnvFile:      envPath,
+		Workspaces:   []string{ws},
 	})
 	t.Cleanup(r.Shutdown)
 

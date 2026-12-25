@@ -36,7 +36,7 @@ func newTestHandlerWithEnv(t *testing.T) (*Board, string) {
 	if err := os.WriteFile(envPath, []byte{}, 0644); err != nil {
 		t.Fatal(err)
 	}
-	r := runner.NewRunner(s, runner.RunnerConfig{AgentNice: -1, EnvFile: envPath})
+	r := runner.NewRunner(s, runner.RunnerConfig{WorktreesDir: t.TempDir(), AgentNice: -1, EnvFile: envPath})
 	t.Cleanup(s.WaitCompaction)
 	t.Cleanup(r.Shutdown)
 
@@ -58,7 +58,7 @@ func newTestHandlerWithEnvAndCodexAuth(t *testing.T) (*Board, string, string) {
 	if err := os.WriteFile(filepath.Join(codexAuthDir, "auth.json"), []byte(`{"auth_mode":"chatgpt","tokens":{"access_token":"header.payload.sig","refresh_token":"rt"}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	r := runner.NewRunner(s, runner.RunnerConfig{AgentNice: -1, EnvFile: envPath, CodexAuthPath: codexAuthDir})
+	r := runner.NewRunner(s, runner.RunnerConfig{WorktreesDir: t.TempDir(), AgentNice: -1, EnvFile: envPath, CodexAuthPath: codexAuthDir})
 	t.Cleanup(r.Shutdown)
 	h := newHandler(t, s, r, t.TempDir(), nil, nil)
 	return h, envPath, codexAuthDir

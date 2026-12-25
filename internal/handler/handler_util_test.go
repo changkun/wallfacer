@@ -36,7 +36,7 @@ func TestIncAutoimplementPhase2Miss_WithRegistry(t *testing.T) {
 	}
 
 	reg := metrics.NewRegistry()
-	r := runner.NewRunner(s, runner.RunnerConfig{})
+	r := runner.NewRunner(s, runner.RunnerConfig{WorktreesDir: t.TempDir()})
 	t.Cleanup(s.WaitCompaction)
 	t.Cleanup(r.Shutdown)
 

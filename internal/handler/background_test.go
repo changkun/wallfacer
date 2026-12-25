@@ -33,6 +33,9 @@ func newHandler(t testing.TB, s *store.Store, r runner.Interface, configDir stri
 // ends.
 func openTestBoard(t testing.TB, h *Handler, workspace string) *Board {
 	t.Helper()
+	if r, ok := h.runner.(*runner.Runner); ok && r.WorktreesDir() == "" {
+		t.Fatal("the runner has no folder for worktrees and would write into that of the package")
+	}
 	b, leave, err := h.openBoard(workspace)
 	if err != nil {
 		t.Fatal(err)

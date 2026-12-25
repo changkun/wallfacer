@@ -1836,6 +1836,7 @@ func TestTryAutoPromote_ResumesFailedTestFeedbackWhenAutoimplementEnabled(t *tes
 	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
 
 	r := runner.NewRunner(s, runner.RunnerConfig{
+		WorktreesDir:     t.TempDir(),
 		Workspaces:       []string{repo},
 		HostClaudeBinary: cmdPath,
 		HostCodexBinary:  cmdPath,
