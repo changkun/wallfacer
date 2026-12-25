@@ -100,7 +100,7 @@ What Wallfacer does on GitHub carries your name, and it reaches only what both y
 2. Enter its **Client ID** here, and what follows `/apps/` in the address of the app as its name.
 3. For a GitHub Enterprise Server, enter its address.
 
-Another app needs a new connection. Pull requests of a task are described in [Board](board.md#pull-request).
+Another app needs a new connection. [Shipping](shipping.md) describes what the connection is used for.
 
 ### About tab
 
@@ -115,7 +115,7 @@ Built-in Go templates tell each agent what to do. There are nine. Settings → E
 | Refine a prompt | `task_prompt_refine.tmpl` | Turns a short prompt into a full description of the task |
 | Write a title | `title.tmpl` | Names a task that was created without a title |
 | Test a change | `test_verification.tmpl` | Checks the result of a task |
-| Resolve conflicts | `conflict_resolution.tmpl` | What the agent of a task is told when its work conflicts with that of others |
+| Resolve conflicts | `conflict_resolution.tmpl` | What the agent of a task is told when its work conflicts with that of others, on a rebase or a merge |
 | Write a commit message | `commit_message.tmpl` | Runs when the changes of a task are committed |
 | Summarize a task | `oversight.tmpl` | Writes the summary of what the agent did |
 | Plan | `spec.tmpl` | Tells the agent of the plan how to work with specs |
@@ -223,7 +223,13 @@ It reads its settings from the environment only, not from `~/.wallfacer/.env`:
 
 ## Environment variables
 
-All variables live in `~/.wallfacer/.env` unless set in the shell environment, which takes precedence.
+Where a variable is read from depends on what it is for:
+
+| Variables | Read from |
+|---|---|
+| Credentials, models and runtime knobs, and `WALLFACER_SERVER_API_KEY` | `~/.wallfacer/.env` only |
+| `AUTH_…` and `WALLFACER_COORDINATION…` | The environment that Wallfacer is started in, and then the file |
+| The other operational ones, and those of the [flags](#flags-as-environment-variables) | The environment only |
 
 ### Credentials and models
 

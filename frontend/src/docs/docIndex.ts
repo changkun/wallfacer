@@ -23,6 +23,7 @@ export const docIndex: DocEntry[] = [
   { slug: 'guide/automation', title: "Automation", section: "Operate", desc: "What Wallfacer does by itself, how results are checked, retries, and what stops it." },
   { slug: 'guide/oversight', title: "Oversight", section: "Operate", desc: "What the agents did and changed, what it cost, how long it took." },
   { slug: 'guide/mission-control', title: "Mission Control", section: "Operate", desc: "All specs and tasks in one graph, with what holds up what." },
-  { slug: 'guide/workspaces', title: "Workspaces", section: "Operate", desc: "Folders, branches, working copies and GitHub." },
+  { slug: 'guide/shipping', title: "Shipping", section: "Operate", desc: "How accepted work gets onto its branch, through pull requests, and into a release." },
+  { slug: 'guide/workspaces', title: "Workspaces", section: "Operate", desc: "Folders, branches and working copies." },
   { slug: 'guide/configuration', title: "Configuration", section: "Operate", desc: "Settings, harnesses, commands, variables and shortcuts." },
 ];

@@ -1,0 +1,116 @@
+# Shipping
+
+This page explains how work gets from a task you accepted to the people who use it: onto its branch, through a pull request if your project uses them, and into a release.
+
+## Two choices
+
+**Shipping**, in the settings of a [workspace](workspaces.md#changing-one), says how its work ships. It is two sentences that you change by pressing their words.
+
+**Work lands …**
+
+| Choice | What happens with accepted work |
+|---|---|
+| **on this computer** | It goes onto your branch, and nothing is sent anywhere. This is the default. |
+| **by a push** | Wallfacer gets the newest commits of the remote, puts the work on top and pushes it. Your branch follows. Commits of yours that are not on the remote yet are pushed along. |
+| **by a pull request** | Wallfacer pushes the branch of the task and opens a pull request. You, or somebody else, merge it. The task is done when it was merged. |
+| **by a pull request that merges itself** | The same, and Wallfacer has it merged as soon as the repository allows it. |
+
+The field after it takes a command that has to pass before anything lands, for example `make check`.
+
+**A release is …**
+
+| Choice | What counts as released |
+|---|---|
+| **Nothing is released** | The work is finished once it is on its branch. |
+| **Each landing is released** | The project is deployed or published from its branch, and Wallfacer has nothing to do. |
+| **A tag is a release** | You press **Release**, and Wallfacer makes the tag. If your project has a command for it, such as `make release VERSION={version}`, enter it, and Wallfacer runs that. |
+
+The choices hold for all repositories of the workspace. **Different for a repository** gives one of them its own. A repository without a remote always lands on this computer.
+
+When a repository takes pull requests only, has a merge queue, starts a workflow from version tags, or deploys most of its commits, Wallfacer proposes the choices that fit. **Ship like this** takes them, and **Not now** puts the proposal aside.
+
+A push is never forced, and a tag is never moved or deleted.
+
+## The Shipping page
+
+**Shipping** in the navigation shows what is on its way. A dot beside it says that a branch fails.
+
+| Part | What it shows |
+|---|---|
+| **On the way to main** | Tasks whose work is accepted or in a pull request, with the one thing that holds each of them up. |
+| **By others** | Open pull requests that belong to no task. |
+| **Not released yet** | What came onto the branch after the last release. |
+| **Deployed** | The last deployment to each environment, if your project reports them to GitHub. |
+| **Released** | The last versions, and how far the workflows are that they started. |
+
+A row opens to its checks, with the end of the log of each that failed, and to its reviews. Checks, reviews, pull requests and deployments need a [connection to GitHub](configuration.md#github-tab); commits, tags and releases do not.
+
+The open task shows the same for its own work under **Shipping**, from its pull request to its release.
+
+## Pull requests
+
+The work of a task goes into one pull request for each repository, with the title of the task and its commit message as text. When you accept the task again after a change, the new commits are added to it.
+
+- **Send to the agent** gives the agent of the task the checks that failed, a conflict, or what the reviews ask for. What it changes goes into the same pull request. The switches **Repair** and **Revise** of the [automation](automation.md#the-switches) send it by themselves.
+- **Merge** merges it. If the repository has a merge queue, the button is **Add to queue**. If checks or reviews are missing and the repository allows it, it is **Merge when ready**.
+- **Update** brings in what is new on the branch, when the repository asks for that before a merge.
+- **Answer** replies to a review or to a comment on a line, and **Run again** starts failed checks once more.
+- **Continue in a task** stands on a pull request of somebody else that needs something. A new task goes on with its branch, and **Done** puts its work into the same pull request. This is not possible when the branch is in a fork.
+
+If the pull request is closed without a merge, the task waits for you. **Done** opens another one, and **Cancel** gives the work up. A task that you cancel leaves its pull request open; close it on GitHub.
+
+### A pull request that merges itself
+
+Wallfacer adds it to the merge queue if there is one, or tells GitHub to merge it when everything the repository requires is there. If GitHub offers neither, Wallfacer merges it when no check failed or is still running, no review asks for a change and the repository allows it. A repository without any checks is given five minutes to report some.
+
+When others are merged first and the repository wants the newest commits in each pull request, they are brought up to date one after the other.
+
+### Opening one by hand
+
+In a workspace that does not use pull requests, you can still open one for a single task. Push its branch, from the folder of the project; its name stands at the top of the open task:
+
+```bash
+git push origin task/1a2b3c4d
+```
+
+Then press **Open a pull request** in the task.
+
+## When the branch fails
+
+If the checks of the branch fail, a notice stands at the top of the Shipping page with the first commit that fails and the tasks it can come from.
+
+- **Fix it** has an agent repair it: the one whose task caused it, if there is only one such task, and otherwise a new one. Work goes on landing meanwhile.
+- **Take back** undoes the task that caused it. It is offered when only one can have.
+
+## Taking work back
+
+**Take back**, in the menu of a finished task, undoes what the task has changed on its branch. It makes a new task that lands like other work, through a pull request if your workspace uses them.
+
+- If nothing that came later touches the same lines, the work is undone without an agent and lands at once.
+- Otherwise an agent brings both together, and you look at the result before it lands.
+
+Later work stays. Only files are taken back: what the change did while it was in use, such as in a database, is not. To have the work again, take back the task that took it back.
+
+## Releasing
+
+**Release**, on the Shipping page, asks for the version and the commit. The next versions are offered. Only commits whose checks passed can be chosen; the newest is selected. Without checks, it is the newest commit that is on the remote.
+
+Without a command, Wallfacer writes the notes from the titles of the tasks, which you can change, makes the tag with them and pushes it. With a command, it runs that in your folder and shows what it said if it fails.
+
+A release made by a command waits until nothing lands in the repository, and landings wait until the release is over. Only a person releases; the automation never does.
+
+## When something changes on the way
+
+| What happens | What Wallfacer does |
+|---|---|
+| You choose another way for work to land | It is followed from the next landing on. A pull request that is open is followed to its end. |
+| A push is refused, for example by a protected branch | The task waits and says so. Choose pull requests in the settings, then press **Done** again. |
+| Somebody merges the pull request of a task that you have not accepted | What was merged is done. Changes that were not in it wait for you. |
+| The connection to GitHub ends | Work in pull requests waits, and the page says why. It goes on after you connect again. |
+| Two workspaces have the same repository | It has one line and one release at a time. Each workspace follows its own choices. |
+
+## See also
+
+- [Board](board.md#landing): what a task says while it lands
+- [Automation](automation.md): sending checks and reviews to the agents by themselves
+- [Git operations](../internals/git-worktrees.md): each step in detail

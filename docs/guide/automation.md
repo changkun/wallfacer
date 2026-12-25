@@ -13,6 +13,8 @@ The button with the bolt in the top bar of the [board](board.md) opens its switc
 | **Review** | Lets agents argue about each result. |
 | **Submit** | Accepts finished tasks, so that their work lands. With **Test** or **Review** on, only those that passed. |
 | **Catch up** | Rebases waiting tasks on the base branch. |
+| **Repair** | Sends an agent the checks that failed on GitHub, and conflicts of a pull request. |
+| **Revise** | Sends an agent what the reviews on GitHub ask for. |
 
 Each workspace follows its own switches, also while you look at another one or at none, and again after a restart of the server. Look at the numbers in the menu of the [workspaces](workspaces.md) to see where something runs or waits for you.
 
@@ -45,6 +47,14 @@ A waiting task is accepted, so that it [lands](board.md#landing), when it passed
 ### Catch up
 
 Every 30 seconds, waiting tasks that are behind the base branch are rebased on it, just as **Sync** does it. No agent runs for this, and it needs no free place. If the remote repository cannot be reached, the task says so and the rebase is tried again later. A repository without a remote named `origin` is left as it is; use **Sync** on the task there.
+
+### Repair and Revise
+
+Both need the [connection to GitHub](configuration.md#github-tab), and look every two minutes. **Repair** sends the agent of a task the checks that failed in its pull request and a conflict with the branch. When the branch itself fails because of tasks, it does what **Fix it** on the page [Shipping](shipping.md#when-the-branch-fails) does. **Revise** sends the agent the reviews that ask for something.
+
+- Everything is sent once. If the first repair did not help, the next step is yours.
+- Reviews of people who may not write to the repository are never sent by themselves, because their text could tell the agent to do anything. Read them, then press **Send to the agent**.
+- Once you have accepted the work, what the agent changes goes into the same pull request by itself. Before that it waits for you, as always.
 
 ## How a review works
 

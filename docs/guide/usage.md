@@ -32,7 +32,8 @@ Start here for the full reading order.
 - [Automation](automation.md). What Wallfacer does by itself, how results are checked, retries, and what stops it.
 - [Oversight](oversight.md). What the agents did and changed, what it cost, how long it took.
 - [Mission Control](mission-control.md). All specs and tasks in one graph, with what holds up what.
-- [Workspaces](workspaces.md). Folders, branches, working copies and GitHub.
+- [Shipping](shipping.md). How accepted work gets onto its branch, through pull requests, and into a release.
+- [Workspaces](workspaces.md). Folders, branches and working copies.
 - [Configuration](configuration.md). Settings, harnesses, commands, variables and shortcuts.
 
 ## Common ways to work

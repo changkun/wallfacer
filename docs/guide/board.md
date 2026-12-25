@@ -70,7 +70,7 @@ A card shows the next step as a button and the rest in its menu. The open task a
 
 Work that you accept lands on its branch: the one that was checked out in your folder when the task started. Accepted tasks for the same repository land one after the other, in the order in which you accepted them. The card says "2nd for main" while the task waits for its turn, and then what is done with it, such as "Rebasing" or "Checking".
 
-How work lands is a choice of the [workspace](workspaces.md#how-work-lands): on this computer only, or by a push to the remote. A workspace can also have a command that must pass first, such as `make check`. It runs on the work together with everything that landed before it.
+How work lands is a choice of the workspace: on this computer only, by a push to the remote, or by a pull request. [Shipping](shipping.md) explains them. A workspace can also have a command that must pass first, such as `make check`. It runs on the work together with everything that landed before it.
 
 Work that was accepted is not lost and does not fail. If it cannot land, the others go on, and:
 
@@ -81,7 +81,8 @@ Work that was accepted is not lost and does not fail. If it cannot land, the oth
 |---|---|
 | **Needs a commit message** | No agent could write one. **Done** asks you for it. |
 | **Your changes are in the way** | You have uncommitted changes in a file that the work changes too. Commit them or put them aside. Wallfacer never touches them. |
-| **The remote refused it** | The remote does not take the push, for example because the branch is protected. |
+| **The remote refused it** | The remote does not take the push, for example because the branch is protected. If it takes pull requests only, choose them under [Shipping](shipping.md#two-choices). |
+| **The pull request was closed** | Somebody closed it without merging. **Done** opens another one. |
 | **The check fails** | The agent could not make the check pass. Look at its output in the task. |
 | **Nothing lands on main now** | Something about the branch has to be settled first. The reason and a button are below the branch in the navigation. See [Branches](workspaces.md#branches). |
 
@@ -178,9 +179,9 @@ A **test** runs an agent in the working copy of the task. It ends with **passed*
 
 A **review** is a debate: one agent defends the change, others attack it over several rounds. What nobody could answer stays open. It takes minutes and costs more than a test, and has a cost limit of its own; [Automation](automation.md) names the settings.
 
-### Pull request
+### Shipping
 
-When GitHub is connected and the task has a branch, you can open a pull request from here, see its state, and comment on it. [Configuration](configuration.md#github-tab) says how to connect it.
+Once the work is on its way, the task shows how far it is: its pull request with the checks and reviews, the branch, and the release that has it. [Shipping](shipping.md) explains what you can do there.
 
 ## Finding a task
 

@@ -30,7 +30,7 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | **Tasks at the same time** | How many tasks may run here. Without a number, the one under Settings › Execution holds. |
 | **Tests at the same time** | The same for tests. |
 | **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. |
-| **Shipping** | How accepted work gets onto its branch and to the people who use it. See [How work lands](#how-work-lands). |
+| **Shipping** | How accepted work gets onto its branch and to the people who use it. See [Shipping](shipping.md). |
 | **Delete the workspace…** | Deletes its tasks, with their working copies and branches, their history and its chats for good. The files in its folders stay as they are. |
 
 A workspace that says **needs a folder** was found in the stored data of an older version, without knowing where its project is now. Open its settings and add the folder to use it again.
@@ -56,19 +56,6 @@ When accepted work cannot go onto a branch, the reason stands below it, and the 
 
 The list that opens with a press on the branch also names the tasks that land there, in their order.
 
-## How work lands
-
-**Shipping**, in the settings of the workspace, says how work gets from a task to its branch. It is a sentence that you change by pressing its words:
-
-| Work lands | What happens with accepted work |
-|---|---|
-| **on this computer** | It goes onto your branch, and nothing is sent anywhere. This is the default. |
-| **by a push** | Wallfacer gets the newest commits of the remote, puts the work on top and pushes it. Your branch follows. Commits of yours that are not on the remote yet are pushed along. |
-
-A push is never forced. If somebody else pushed in the same moment, the work is put on top of theirs and pushed again.
-
-The field after it takes a command that has to pass before anything lands, for example `make check`. The choice holds for all repositories of the workspace, and a single one can have its own. A repository without a remote always lands on this computer.
-
 ## The working copy of a task
 
 When a task starts, Wallfacer makes a branch `task/…` for it in each repository, and checks it out in a folder of its own under `~/.wallfacer/worktrees/`. The agent works there. Files that git ignores, such as installed packages, are not in the copy; an agent installs what it needs.
@@ -81,20 +68,9 @@ Copies that are no longer needed are cleaned up once a day (`WALLFACER_WORKTREE_
 
 The task works on a copy of the folder, with a git repository only for keeping track of the changes. **Changes** looks the same, and **Done** writes the changed files back. If you have changed one of them in the meantime, the agent brings both versions together, and you look at the result and press **Done** again. There are no branches, and nothing to push.
 
-## GitHub
-
-With a connection to GitHub, a task can open a pull request, show its state and comment on it. Connect your account once, under Settings › GitHub, and choose the repositories there. [Configuration](configuration.md#github-tab) has the steps.
-
-The open task then shows its **pull request** and can open one, with the title of the task and its commit message as text. Wallfacer does not push the branch of a task. Do that first, from the folder of the project:
-
-```bash
-git push origin task/1a2b3c4d
-```
-
-The name of the branch stands at the top of the open task.
-
 ## See also
 
 - [Board](board.md): what you can do with a task
+- [Shipping](shipping.md): pushes, pull requests and releases
 - [Configuration](configuration.md): limits and variables
 - [Git operations](../internals/git-worktrees.md): branches, commits and conflicts in detail
