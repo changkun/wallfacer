@@ -1,163 +1,142 @@
-// Regression test for the Open Explorer toggle.
-//
-// The file explorer used to be a standalone /explorer route, so opening it
-// navigated away and hid the board entirely (see
-// specs/foundations/file-explorer.md — it was always meant to be a left side
-// panel with the board still visible). This test pins the corrected behavior:
-// the folder button toggles an in-board ExplorerPanel without a route change,
-// and the board grid stays mounted alongside it.
-
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { createApp, nextTick, type App } from 'vue';
-import { createRouter, createMemoryHistory, type Router } from 'vue-router';
-import { createPinia, setActivePinia, type Pinia } from 'pinia';
-import BoardPage from './BoardPage.vue';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { Refusal, alerts, control, press, serve, settle, show, stores } from '../../tests/page';
+import { aTask } from '../../tests/task';
+import type { ServerConfig, Task } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
-import type { Task } from '../api/types';
-import { aTask } from '../../tests/task';
+import ConfirmDialog from '../ui/ConfirmDialog.vue';
+import Toaster from '../ui/Toaster.vue';
+import { useBoardStore } from './board';
+import BoardPage from './BoardPage.vue';
 
-const makeTask = (id: string, over: Partial<Task> = {}) => aTask({ id, title: `Task ${id}`, ...over });
+const Page = { components: { BoardPage, ConfirmDialog, Toaster }, template: '<BoardPage /><ConfirmDialog /><Toaster />' };
 
-interface Mounted {
-  app: App;
-  router: Router;
-  host: HTMLElement;
-}
-
-async function mountBoard(): Promise<Mounted> {
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [
-      { path: '/', component: BoardPage },
-      { path: '/settings', component: { template: '<div />' } },
-    ],
-  });
-  await router.push('/');
-  await router.isReady();
-
-  const host = document.createElement('div');
-  document.body.appendChild(host);
-
-  const app = createApp(BoardPage);
-  app.use(activePinia);
-  app.use(router);
-  app.mount(host);
-
-  for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
-  return { app, router, host };
-}
-
-let originalFetch: typeof globalThis.fetch;
-let activePinia: Pinia;
-let storage: Map<string, string>;
-
+let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
-  activePinia = createPinia();
-  setActivePinia(activePinia);
-  storage = new Map();
-  vi.stubGlobal('localStorage', {
-    getItem: (key: string) => storage.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      storage.set(key, value);
-    },
-    removeItem: (key: string) => storage.delete(key),
-    clear: () => storage.clear(),
-    key: (index: number) => Array.from(storage.keys())[index] ?? null,
-    get length() {
-      return storage.size;
-    },
+  pinia = stores();
+  sessionStorage.clear();
+  useConfigStore().server = { workspaces: ['/repo'], max_parallel: 5, autoimplement: true } as ServerConfig;
+});
+const board = (tasks: Partial<Task>[], at?: string) => {
+  useTaskStore().replace(tasks.map((t) => aTask({ title: `Task ${t.id}`, ...t })));
+  return show(Page, { pinia, at });
+};
+const column = (name: string) => document.querySelector<HTMLElement>(`section[aria-label="${name}"]`)!;
+const cards = (name: string) => [...column(name).querySelectorAll('[data-task]')].map((el) => el.getAttribute('data-task'));
+const says = () => document.body.textContent!.replace(/\s+/g, ' ');
+
+describe('the board', () => {
+  it('waits for the list, and says when it cannot be loaded', async () => {
+    serve({});
+    await show(Page, { pinia });
+    expect(says()).toContain('Loading…');
+    expect(says()).not.toContain('What do you want to work on?');
+    useTaskStore().error = 'No connection.';
+    await settle();
+    expect(alerts().join()).toContain('The tasks could not be loaded. No connection.');
   });
-  // happy-dom lacks IntersectionObserver, which BoardPage's column observer
-  // constructs on mount.
-  (globalThis as unknown as Record<string, unknown>).IntersectionObserver = class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  };
-  originalFetch = globalThis.fetch;
-  globalThis.fetch = vi.fn(async (): Promise<Response> => new Response('[]', { status: 200 })) as unknown as typeof globalThis.fetch;
 
-  // Seed the store so the board grid renders (not the empty/needs-workspace
-  // states): a workspace config plus one task.
-  const store = useTaskStore();
-  useConfigStore().server = { workspaces: ['/repo'], max_parallel: 5 } as never;
-  store.setTasks([makeTask('t-1')]);
-});
+  it('asks for the behind counts and the pull requests of all cards at once', async () => {
+    const server = serve({
+      'GET /api/tasks/behind': { behind: { w: 2 } }, 'GET /api/tasks/pulls': { pulls: { w: { number: 7, state: 'open' } } },
+    });
+    await board([{ id: 'w', status: 'waiting', branch_name: 'task/w' }, { id: 'v', status: 'waiting', branch_name: 'task/v' }]);
+    expect(server.calls.map((c) => c.call).filter((c) => /behind|pull/.test(c)).sort()).toEqual(['GET /api/tasks/behind', 'GET /api/tasks/pulls']);
+    expect(column('Waiting').textContent).toContain('2 commits behind');
+    expect(column('Waiting').textContent).toContain('#7');
+  });
 
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-  vi.unstubAllGlobals();
-});
+  it('counts what the filter shows and offers to clear it when that is nothing', async () => {
+    serve({});
+    await board([{ id: 'a', tags: ['ui'] }, { id: 'b' }]);
+    useBoardStore().filter = '#ui';
+    await settle();
+    expect(cards('Backlog')).toEqual(['a']);
+    expect(column('Backlog').querySelector('header')!.textContent).toContain('1 of 2');
+    useBoardStore().filter = 'nowhere';
+    await settle();
+    expect(says()).toContain('No task on the board matches “nowhere”.');
+    await press('Clear the filter');
+    expect(cards('Backlog')).toEqual(['a', 'b']);
+  });
 
-describe('BoardPage Open Explorer toggle', () => {
-  it('toggles the explorer panel in-place without leaving the board', async () => {
-    const ui = useUiStore();
-    const { app, router, host } = await mountBoard();
+  it('archives what is shown of the finished tasks, and can take that back', async () => {
+    const server = serve({ 'POST /api/tasks/archive-done': { archived: ['a'] }, 'POST /api/tasks/unarchive': { unarchived: ['a'] } });
+    await board([{ id: 'a', status: 'done', tags: ['ui'] }, { id: 'b', status: 'done' }]);
+    useBoardStore().filter = '#ui';
+    await settle();
+    await press('Archive these');
+    expect(server.sent('POST /api/tasks/archive-done')).toEqual([{ ids: ['a'] }]);
+    await press('Undo');
+    expect(server.sent('POST /api/tasks/unarchive')).toEqual([{ ids: ['a'] }]);
+  });
 
-    // Board grid is present; explorer is hidden by default.
-    expect(host.querySelector('#board')).not.toBeNull();
-    expect(host.querySelector('.explorer-panel')).toBeNull();
-    expect(ui.showExplorer).toBe(false);
-
-    // The page registers its controls on the ui store for the topbar; the
-    // explorer toggle flips the store flag without navigating.
-    expect(ui.topbarActions).not.toBeNull();
-    ui.showExplorer = !ui.showExplorer;
-    await nextTick();
-    await nextTick();
-
-    // Panel appears, board stays mounted, and the route never changed.
-    expect(ui.showExplorer).toBe(true);
-    expect(host.querySelector('.explorer-panel')).not.toBeNull();
-    expect(host.querySelector('#board')).not.toBeNull();
-    expect(router.currentRoute.value.path).toBe('/');
-
-    // Toggling again hides the panel; board still there.
-    ui.showExplorer = !ui.showExplorer;
-    await nextTick();
-    expect(ui.showExplorer).toBe(false);
-    expect(host.querySelector('.explorer-panel')).toBeNull();
-    expect(host.querySelector('#board')).not.toBeNull();
-
-    app.unmount();
-    host.remove();
+  it('shows the files beside the tasks', async () => {
+    serve({ 'GET /api/explorer/tree': [], 'GET /api/config': {} });
+    await board([{ id: 'a' }]);
+    expect(document.querySelector('.explorer-panel')).toBeNull();
+    useUiStore().showExplorer = true;
+    await settle();
+    expect(document.querySelector('.explorer-panel')).not.toBeNull();
+    expect(cards('Backlog')).toEqual(['a']);
   });
 });
 
-describe('BoardPage detail panel reflects live SSE updates', () => {
-  // Regression: clicking "Start" (or any action) PATCHes the task and the new
-  // status arrives via the /api/tasks/stream `task-updated` SSE event, which
-  // calls store.updateTask(). The open TaskDetail panel must reflect the new
-  // status — badge swaps, the Start button disappears — otherwise the user
-  // gets zero visual feedback and can re-click stale actions forever.
-  it('updates the open task detail when the store task is replaced', async () => {
-    const store = useTaskStore();
-    const { app, router, host } = await mountBoard();
+describe('a workspace without a task', () => {
+  it('asks what to work on, and adds it', async () => {
+    const server = serve({ 'POST /api/tasks': aTask({ id: 'n' }) });
+    await board([]);
+    expect((control(/^Add the task/) as HTMLButtonElement).disabled).toBe(true);
+    const field = document.querySelector('textarea')!;
+    field.value = 'Say hello';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    await press('Add the task');
+    expect(server.sent('POST /api/tasks')).toEqual([{ prompt: 'Say hello', flow: 'implement' }]);
+  });
 
-    // Open the backlog task's detail panel via deep link (?task=).
-    await router.push('/?task=t-1');
-    await router.isReady();
-    for (let i = 0; i < 5; i++) await nextTick();
+  it('shows the empty board when that is wanted', async () => {
+    serve({});
+    await board([]);
+    await press('Show the empty board');
+    expect(says()).toContain('Nothing is planned.');
+  });
+});
 
-    const labels = () =>
-      Array.from(host.querySelectorAll('.sheet-actions .aside-action__label')).map((n) => n.textContent?.trim());
-    const badgeText = () => host.querySelector('#modal [data-role="state"]')?.textContent?.trim();
+describe('the open task', () => {
+  const open = () => document.querySelector('.sheet')?.textContent ?? '';
 
-    // Backlog state: "Start task" action is offered, badge reads "backlog".
-    expect(labels()).toContain('Start task');
-    expect(badgeText()).toBe('backlog');
+  it('is the one in the address, and follows the server', async () => {
+    serve({});
+    const { router } = await board([{ id: 'a', prompt: 'Greet' }], '/board?task=a');
+    expect(open()).toContain('Task a');
+    useTaskStore().put(aTask({ id: 'a', title: 'Renamed' }));
+    await settle();
+    expect(open()).toContain('Renamed');
+    useTaskStore().remove('a');
+    await settle();
+    expect(open()).toBe('');
+    expect(router.currentRoute.value.query.task).toBeUndefined();
+    expect(document.querySelector('[role="alertdialog"], [role="dialog"]')).toBeNull();
+  });
 
-    // Simulate the SSE `task-updated` delta moving the task to in_progress.
-    store.updateTask(makeTask('t-1', { status: 'in_progress' }));
-    for (let i = 0; i < 5; i++) await nextTick();
+  it('may be an archived one', async () => {
+    serve({ 'GET /api/tasks/z': aTask({ id: 'z', title: 'Long ago', status: 'done', archived: true }) });
+    await board([{ id: 'a' }], '/board?task=z');
+    expect(open()).toContain('Long ago');
+  });
 
-    // Panel must now reflect in_progress: no Start action, badge updated.
-    expect(labels()).not.toContain('Start task');
-    expect(badgeText()).toBe('in_progress');
+  it('says that there is none with that address', async () => {
+    serve({ 'GET /api/tasks/x': new Refusal(404, 'Not found.', 'task_not_found') });
+    const { router } = await board([{ id: 'a' }], '/board?task=x');
+    expect(says()).toContain('There is no such task in this workspace.');
+    expect(router.currentRoute.value.query.task).toBeUndefined();
+  });
 
-    app.unmount();
-    host.remove();
+  it('says why it cannot be loaded', async () => {
+    serve({ 'GET /api/tasks/x': new Refusal(500, 'The disk is full.') });
+    await board([{ id: 'a' }], '/board?task=x');
+    expect(says()).toContain('The disk is full.');
   });
 });

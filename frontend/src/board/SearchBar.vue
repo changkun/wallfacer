@@ -1,34 +1,30 @@
 <script setup lang="ts">
 // Filters the cards on the board. A text that starts with "@" goes to the
 // search over everything instead.
-import { ref, watch } from 'vue';
+import { ref } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
 import { hint, useShortcuts } from '../ui/shortcuts';
-import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
+import { useBoardStore } from './board';
 
-const tasks = useTaskStore();
+const board = useBoardStore();
 const ui = useUiStore();
 const field = ref<HTMLInputElement | null>(null);
-const text = ref(tasks.filterQuery);
 
-watch(text, (now) => {
-  const wanted = now.trim();
+function onInput(e: Event) {
+  const text = (e.target as HTMLInputElement).value;
+  const wanted = text.trim();
   if (wanted.length > 1 && wanted.startsWith('@')) {
-    text.value = '';
+    board.filter = '';
     ui.openPaletteWith(wanted.slice(1));
   } else {
-    tasks.filterQuery = wanted.toLowerCase();
+    board.filter = text;
   }
-});
-// A press on a tag filters by it; the field then shows the filter.
-watch(() => tasks.filterQuery, (filter) => {
-  if (filter !== text.value.trim().toLowerCase()) text.value = filter;
-});
+}
 
 useShortcuts({ filter: () => field.value?.focus() });
 function leave() {
-  text.value = '';
+  board.filter = '';
   field.value?.blur();
 }
 </script>
@@ -37,11 +33,11 @@ function leave() {
   <div class="task-search-wrapper">
     <AppIcon class="task-search-icon" name="filter" :size="14" />
     <input
-      ref="field" v-model="text" type="text" class="task-search-input" aria-label="Filter the tasks"
+      ref="field" :value="board.filter" type="text" class="task-search-input" aria-label="Filter the tasks"
       placeholder="Filter the tasks" :title="`Words, #tag, or @ to search everything (${hint('filter')})`" autocomplete="off"
-      @keydown.escape.prevent="leave"
+      @input="onInput" @keydown.escape.prevent="leave"
     >
-    <button v-if="text" type="button" class="task-search-clear" title="Clear the filter" aria-label="Clear the filter" @click="text = ''">
+    <button v-if="board.filter" type="button" class="task-search-clear" title="Clear the filter" aria-label="Clear the filter" @click="board.filter = ''; field?.focus()">
       <AppIcon name="close" :size="12" />
     </button>
   </div>

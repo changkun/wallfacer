@@ -10,8 +10,8 @@ describe('classifyTag', () => {
   it('prefixes impact', () => {
     expect(classifyTag('impact:3')).toMatchObject({ kind: 'impact', label: 'impact 3', tone: '' });
   });
-  it('keeps the spawned-by provenance whole', () => {
-    expect(classifyTag('spawned-by:abc')).toMatchObject({ kind: 'spawned', label: 'spawned-by:abc' });
+  it('says that a routine made the task, without the ID of it', () => {
+    expect(classifyTag('spawned-by:abc')).toMatchObject({ kind: 'spawned', rawTag: 'spawned-by:abc', label: 'from a routine' });
   });
   it('treats everything else as a label with no color', () => {
     expect(classifyTag('frontend')).toEqual({ rawTag: 'frontend', kind: 'label', label: 'frontend', tone: '' });
