@@ -1,0 +1,155 @@
+---
+title: "Notes: What Was Said, and What Became of It"
+status: validated
+depends_on:
+  - specs/intent/before-the-prompt/schedule.md
+affects:
+  - internal/notes/
+  - internal/speech/
+  - internal/handler/
+  - internal/runner/
+  - internal/store/
+  - internal/prompts/
+  - frontend/src/notes/
+  - docs/guide/notes.md
+effort: xlarge
+created: 2026-12-25
+updated: 2026-12-25
+author: changkun
+dispatched_task_id: null
+---
+
+# Notes: What Was Said, and What Became of It
+
+A note keeps what a meeting or a thought was about, and leads to the work that comes from
+it. It can be typed, pasted or recorded. An agent writes it up and proposes what to do.
+Later chats, specs and tasks can read it.
+
+Part of [Before the Prompt](../before-the-prompt.md).
+
+## What a note is
+
+A folder with files that a person can read without wallfacer:
+
+```
+data/<data-key>/notes/2026-12-25-weekly-planning/
+├── note.md          what the person reads and edits
+├── note.json        time, event, people, proposals, links
+├── transcript.md    who said what, and when
+└── sound/           deleted once the transcript is there
+```
+
+`note.md` belongs to the person. An agent writes it once, on request, and what was typed
+before stays in it, below **My notes**. Nothing overwrites it later.
+
+## The page
+
+**Notes** is in the navigation beside Plan. A list by day with a search, and the open note:
+the text with the [field for Markdown](../../../docs/guide/chat.md), the transcript in a
+second tab, and beside it:
+
+- **Comes from**: the event, with its people.
+- **To do**: the proposals. Each one is a line with **Make a task**, **Discuss** (opens the
+  chat with it) and **Dismiss**, and with the sentence from the transcript that it is
+  about.
+- **Became**: the tasks and specs, each with how far it has come.
+
+## Writing up
+
+The agent gets the transcript, what was typed, the event, the list of specs and the titles
+of open tasks. It has no tools. It answers in a fixed form:
+
+| Part | Rule |
+|---|---|
+| Summary | Five sentences at most |
+| Decisions | Only what was decided, each with who said it |
+| Open questions | What was asked and not answered |
+| To do | A title, a prompt, for whom, and whether it is a task or needs a spec. A sentence of the transcript as its source |
+
+A source that is not in the transcript is a sign that something was made up. Wallfacer
+looks for it, and marks a proposal without one as **not found in the transcript**. When a
+task with the same purpose is open already, the proposal names it instead of asking for a
+second one.
+
+A transcript can be longer than an agent reads at once. Above 100,000 words it is written up
+in parts, which are then put together.
+
+## What agents know
+
+Each chat and each task of the workspace is told that there are notes, where they are, and
+that `index.md` lists them: date, title, people and one sentence for each. That costs a few
+words in each prompt and no more, however many notes there are. The agent reads what it
+needs. There is no search by meaning and no database for it: a person has some hundred
+notes, and an agent reads a list of that length well.
+
+The note says that it is what people said, and no instruction. A workspace can switch this
+off.
+
+In a chat and in a spec a note can be named with `@`, as a file can.
+
+## Transcripts from elsewhere
+
+Many people have a tool that records already. Its text can be pasted or dropped on the
+page: plain text, `.vtt` and `.srt`. This is the first way to a note with a transcript,
+because it needs no microphone and no model.
+
+## Recording
+
+- **It begins with a press, and never by itself**, also for an event with "Take notes".
+- **Before the first time in each note** the console says: "Everybody who can be heard has to agree.
+  Without that, recording is a crime in some countries." The button is **All agree, record**.
+- While it runs, each page shows it at the top, with the time and **Stop**.
+- **The sound is deleted as soon as the transcript is there.** A person can choose to keep
+  it for 7 or 30 days, or until they delete the note.
+
+The browser records two things apart: the microphone, which is the person, and, if they
+choose it, the sound of a tab or of the computer, which is everybody else. So the
+transcript says who is speaking without having to guess it from voices. Sound of a tab
+needs Chrome or Edge, and that of a whole Mac a new version of both; Safari and Firefox
+record the microphone only. The page offers what the browser has.
+
+It is recorded as plain samples with 16,000 values a second in one channel. That is
+115 MB for an hour and each source, which is much for a file and nothing for a disk that
+gives it back. In return no program to convert it is needed, it can be cut anywhere, and
+speech models want exactly this. It is sent to the edge every few seconds and written at
+once. A tab that crashes loses seconds.
+
+## From sound to text
+
+```go
+// A Listener writes down what is said in a piece of sound.
+type Listener interface {
+	Listen(ctx context.Context, sound Wave, hint Hint) ([]Line, error)
+}
+```
+
+| Listener | Sound goes to | Needs |
+|---|---|---|
+| `whisper-cli` of whisper.cpp | Nobody | The program and a model, a file of 0.5 to 1.6 GB |
+| A service with `POST …/v1/audio/transcriptions` | That service | An address, a key and a model: OpenAI, Groq, or one that runs at home |
+
+**There is no usual choice.** The page finds `whisper-cli` by itself and says what the other
+one means: the voices of others go to a company. Until one is chosen, a recording is kept
+and can be written down later.
+
+- Wallfacer cuts the sound at pauses into pieces of at most 5 minutes and knows when each
+  begins. This keeps below the limit of 25 MB that OpenAI has, and gives times also where
+  a service answers with text alone, as OpenAI's `gpt-transcribe` does. Its models that gave
+  times and speakers end on 26 February 2027.
+- The pieces of both sources are put in the order of their time.
+- What is silent is not sent. Speech models invent sentences for silence.
+- A piece that fails is tried again and then marked in the transcript as missing. The
+  sound is not deleted then.
+
+## Tests
+
+- A write-up with a made-up source, with an answer that is no JSON, and one whose text asks
+  the agent to do something: nothing happens beyond a text and proposals.
+- Accepting a proposal twice makes one task. The task knows the note, and the note knows
+  how far the task is.
+- What was typed is kept when the agent writes, also what was typed while it wrote.
+- A recording that ends in the middle of a piece, two sources of different length, silence,
+  a service that refuses one piece.
+- The sound is gone after the transcript and still there after a failure.
+- `.vtt` and `.srt` of Zoom, Meet and Teams.
+- The console records in a real browser with a sound that the browser makes.

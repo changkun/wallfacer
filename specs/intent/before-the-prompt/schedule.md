@@ -1,0 +1,211 @@
+---
+title: "Schedule: What Is Coming, and What Happens Then"
+status: validated
+depends_on: []
+affects:
+  - internal/schedule/
+  - internal/calendar/
+  - internal/handler/
+  - internal/edge/
+  - internal/store/
+  - frontend/src/schedule/
+  - frontend/src/routines/
+  - docs/guide/schedule.md
+effort: xlarge
+created: 2026-12-25
+updated: 2026-12-25
+author: changkun
+dispatched_task_id: null
+---
+
+# Schedule: What Is Coming, and What Happens Then
+
+One page for everything that has a time: the events of the person's calendars, what they
+note down themselves, routines, and tasks that start later. For each of them a person can
+say what wallfacer should do.
+
+Part of [Before the Prompt](../before-the-prompt.md), which has the levels of autonomy and
+the rules for what agents see.
+
+## Problem
+
+- **Routines know no time.** "Every day" means 24 hours after the last run, so a check for
+  the morning drifts through the day, and there are no weekdays.
+- **A timer stands still while the computer sleeps.** Go's timers do not count that time on
+  macOS and Linux. A run that is due at 9:00 comes hours late on a laptop that was closed
+  at night. For a reminder of a meeting that is useless.
+- **Three lists.** Routines have a page, tasks with a start time are on the board, and
+  meetings are in another program.
+
+## The page
+
+**Schedule** takes the place of Routines in the navigation. It has two views:
+
+- **Agenda**, the usual one: a list of days, today first, with a line at the present time.
+- **Week**: the days as columns with hours.
+
+| Entry | Comes from | Looks like |
+|---|---|---|
+| Event | A calendar, or made here | The color of its calendar |
+| Run of a routine | The next one of each routine. One that runs more often than once a day has one line for the day | Its icon |
+| Task that starts later | A task in the backlog with a start time | Its icon |
+
+A press opens an entry beside the list: time, place, people, the button to join the call,
+and below that **what should happen**. The routines have a tab of their own with the list
+of today, because one that runs each hour is managed and not looked up in a day.
+
+The calendars are those of the person and the same in each workspace. Routines, tasks and
+what should happen belong to the open workspace. An event that another workspace does
+something with says so.
+
+### New entry
+
+One dialog: a title, a time, how often, and what should happen. What is made depends on
+the last answer, so that nothing exists twice:
+
+| What should happen | Is |
+|---|---|
+| Remind me | An event of its own |
+| Do a task, once | A task with a start time, as today |
+| Do a task, again and again | A routine |
+
+## When something repeats
+
+A routine has an interval, as today, **or** a time:
+
+```go
+// A Rule says when something repeats.
+type Rule struct {
+	Every time.Duration  // from one run to the next, or 0 when it has a time
+	Days  []time.Weekday // empty for every day
+	At    string         // "09:00", in Zone
+	Zone  string         // of the person who set it, as in "Europe/Berlin"
+}
+```
+
+- The zone is stored, so a run at 9:00 stays at 9:00 when the clock changes and when the
+  computer travels. A time that does not exist on the day when the clock is put forward
+  is taken as the first one after it. One that exists twice counts once.
+- **What was missed is made up for once**, as today, and only on the same day: a report for
+  Monday morning is still wanted at noon and not on Tuesday, when the next one comes. A
+  routine with an interval keeps its rule.
+- Rules like "the second Tuesday" exist in calendars, where they are read. They cannot be
+  set here until somebody needs one.
+
+**Timers follow the clock on the wall.** A timer is set for at most 30 seconds at a time
+and looks at the clock again. That is one more wake-up of an idle server each 30 seconds
+and only while something is due within the day.
+
+## Calendars
+
+```go
+// A Source is a calendar account or a file that events are read from.
+type Source interface {
+	Calendars(ctx context.Context) ([]Calendar, error)
+	Events(ctx context.Context, calendar string, from, to time.Time) ([]Event, error)
+}
+```
+
+| Source | Needs | Reads | For |
+|---|---|---|---|
+| **An address** (iCalendar) | Nothing but the address | Yes | Every service that has one: Google's "secret address", iCloud, Outlook, Nextcloud |
+| **The calendar of the Mac** | A permission that macOS asks for | Yes, and writes in step 7 | Everything that is in Apple's Calendar, which can be iCloud, Google and Exchange at once |
+| **Google** | An app of Google, and a sign-in | Yes, and writes in step 7 | Computers that are no Mac |
+
+On a Mac the second one is offered first: it needs no app and has all accounts already.
+
+- **Asked every 5 minutes** while a page shows the schedule or something is planned with an
+  event, at once when a person presses Reload, and once an hour otherwise. An address is
+  asked with `If-None-Match`.
+- **What was read last stays**, with the time of it, when a source cannot be reached. A
+  calendar that fails is named with the reason and the others are shown.
+- **Kept**: 1 day back and 60 days ahead. Wallfacer is no archive of calendars.
+- **The same event in two sources is shown once.** Its UID and its start are the same.
+- An event that the person declined is not shown. One that was cancelled is not either,
+  and what was planned for it does not happen.
+
+### The address
+
+The files are read by a parser of our own, and `rrule-go` computes the repetitions. The
+rules that matter: `RRULE`, `RDATE`, `EXDATE`, a single changed occurrence
+(`RECURRENCE-ID`), whole days, and time zones by name or as the file describes them.
+Outlook names zones in a way of its own, so the description in the file is what counts when
+the name is unknown.
+
+An address is a secret. It is stored like a token, shown shortened, and is in no log. It
+has to be `https`, except on this computer, and it must not lead to an address of the
+local network by a redirect.
+
+### The calendar of the Mac
+
+EventKit is Apple's interface to it. Wallfacer has no cgo, so it calls EventKit from a
+script with `osascript`, which macOS brings. The permission is asked for the program in
+which wallfacer runs, for example Terminal, and that is what macOS shows. When it was
+refused, the page says where to change it (System Settings, Privacy & Security, Calendars)
+and does not ask again by itself.
+
+Since macOS 14 there is a permission to write only and one for everything, and none to
+read only. The page says before the question that wallfacer reads, and that macOS has no
+smaller permission.
+
+### Google
+
+An app for a computer, with the answer on a port of this computer
+(`http://127.0.0.1:<port>`) and PKCE. Wallfacer asks for `calendar.calendarlist.readonly`
+and `calendar.events.readonly`, and for the right to write only when a person first wants
+to.
+
+The app is the open point, as with GitHub: a public one for all users has to be registered
+and checked by Google. Until then a person registers their own and enters its ID and
+secret. While Google calls such an app "Testing", **it ends each connection after 7 days**.
+The page says so and how to avoid it. Whoever does not want any of this uses the address.
+
+## What should happen
+
+Set for one event or for the whole series, in the open workspace:
+
+| When | Choice | Level |
+|---|---|---|
+| Before | **Remind me** 5, 10, 30 or 60 minutes before | Remind |
+| Before | **Prepare**: a brief, ready 15 minutes before | Prepare |
+| Then | **Take notes**: a note is there, with the title and the people. It can be recorded | |
+| After | **Write up**: from what was typed and said | Propose |
+| Then | **Do**: a task with this prompt | Do |
+
+All of it belongs to a `Plan` in the data of the workspace, which names the calendar, the
+UID and, for a single one, the start of the occurrence. An event that moves keeps its plan,
+because the UID stays. A plan whose event is gone is removed after 30 days.
+
+**The brief** is a page of text at most: what it is about, what was decided last time, what
+was promised and what became of it, what has landed since, and what is open. Wallfacer
+collects that from the notes of the series and its people, from the tasks that came from
+them, and from what has landed. The agent only writes it.
+
+## Being reminded
+
+A browser shows a notification while a page of the console is open. When none is open, the
+edge asks the system: `osascript` on a Mac, `notify-send` on Linux. Windows has no such
+command and shows it in the console only.
+
+With it, other things can be told to a person who is not looking, which was missing in
+[Shipping](../shipping.md): a task waits for them, work cannot land, `main` fails. Each is
+a switch, and all but the reminders are off at first.
+
+## Tests
+
+- The rule: each weekday, both changes of the clock, a computer that moved to another zone,
+  a missed run on the same day and on the next one.
+- A clock that jumps by eight hours, as after sleep: what is due runs within half a minute.
+- Files of Google, iCloud, Outlook and Nextcloud: whole days, a series with a moved, a
+  removed and a cancelled occurrence, a zone that only the file describes.
+- The script for the Mac runs on macOS in the checks, as far as that is possible without a
+  permission.
+- Google against a stand-in: a connection, a renewal, one that has ended, a page of
+  results, a limit that was reached.
+- An address that leads to the local network is refused, also after a redirect.
+- A plan survives a moved event and ends with a cancelled one.
+
+## Open questions
+
+1. **A public app at Google.** Only the maintainer can register it. Until then a person
+   enters their own or uses the address.
