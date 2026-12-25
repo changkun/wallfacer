@@ -2,7 +2,7 @@
 // One connection to calendars: whether it is read, and which of its calendars are shown.
 import { computed } from 'vue';
 import { api } from '../api/client';
-import type { CalendarAccount } from '../api/types';
+import type { CalendarAccount, CalendarConnecting } from '../api/types';
 import { ago } from '../lib/format';
 import { CALENDAR_KIND, CALENDAR_PROBLEM } from '../lib/labels';
 import { useNow } from '../lib/useNow';
@@ -10,8 +10,14 @@ import { useAction } from '../ui/action';
 import AppMenu from '../ui/AppMenu.vue';
 import AppSwitch from '../ui/AppSwitch.vue';
 import { useDialogStore } from '../ui/dialog';
+import CalendarPermission from './CalendarPermission.vue';
 
-const props = defineProps<{ account: CalendarAccount; reload: () => Promise<void> }>();
+const props = defineProps<{
+  account: CalendarAccount;
+  /** Set while the person is asked for more in this account, and after that did not work. */
+  connecting?: CalendarConnecting;
+  reload: () => Promise<void>;
+}>();
 const dialog = useDialogStore();
 const now = useNow();
 
@@ -19,6 +25,8 @@ const path = `/api/calendars/accounts/${props.account.id}`;
 const calendars = computed(() => props.account.calendars ?? []);
 /** With only one there is nothing to choose, unless it was hidden. */
 const choosable = computed(() => calendars.value.length > 1 || calendars.value.some((c) => c.hidden));
+/** Its own calendars could be written to, but nobody has allowed that. */
+const onlyRead = computed(() => calendars.value.some((c) => c.only_read));
 const about = computed(() => {
   const { kind, name, of, reading, read_at } = props.account;
   const read = reading ? 'Reading…' : read_at ? `Read ${ago(read_at, now.value)}` : 'Not read yet';
@@ -72,6 +80,12 @@ async function choose(what: 'rename' | 'remove') {
       />
     </span>
   </div>
+  <CalendarPermission
+    v-if="onlyRead" kind="google" title="Only read" available :address="`${path}/changes`" failed="Nothing has changed."
+    button="Allow changes…" :label="`Allow changes: ${account.name}`" :connecting="connecting" :reload="reload"
+  >
+    With your permission, events can also be put into your own calendars of “{{ account.name }}” and changed there. Google asks you once more.
+  </CalendarPermission>
 </template>
 
 <style scoped>

@@ -55,11 +55,11 @@ it('says why an address is not connected, and keeps it to be corrected', async (
   expect(textIn(field('Address'))).toBe('https://calendar.example.com/x');
 });
 
-it('says before macOS asks that wallfacer only reads, and waits for the answer', async () => {
+it('says before macOS asks what wallfacer does with full access, and waits for the answer', async () => {
   const { server, now } = await open({ ...NOTHING, mac: true }, {
     'POST /api/calendars/mac': () => { now.is = { ...NOTHING, mac: true, connecting: { kind: 'mac' } }; },
   });
-  expect(document.querySelector('form')!.previousElementSibling!.textContent).toMatch(/Calendar of this Mac.*Wallfacer only reads.*no smaller permission/s);
+  expect(document.querySelector('form')!.previousElementSibling!.textContent).toMatch(/Calendar of this Mac.*changes only the events that you change here.*no smaller permission/s);
   await connect('Calendar of this Mac');
   expect(text()).toContain('macOS asks you now');
   await later();
@@ -116,6 +116,28 @@ it('connects Google through an app of the person', async () => {
   now.is = { ...NOTHING, google: { client_id: 'mine', has_secret: true }, connecting: { kind: 'google', problem: 'denied' } };
   await later();
   expect(alerts()).toEqual(['It is not connected. The access was not allowed.']);
+});
+
+it('has the person allow changes in an account at Google that is only read', async () => {
+  const page = 'https://accounts.google.com/o/oauth2/v2/auth?client_id=mine';
+  const mine = { ...calendar('a3/x', 'ana@example.com', 'ana@example.com'), only_read: true };
+  const ana: CalendarAccount = { ...WORK, id: 'a3', kind: 'google', name: 'ana@example.com', of: 'ana@example.com', calendars: [mine] };
+  const google = { client_id: 'mine', has_secret: true };
+  const { now } = await open({ ...NOTHING, google, accounts: [WORK, ana] }, {
+    'POST /api/calendars/reload': undefined, 'POST /api/calendars/accounts/a3/changes': () => { now.is = { ...now.is as CalendarSettings, connecting: { kind: 'google', account: 'a3', page } }; },
+  });
+  expect(text().match(/Only read/g)).toHaveLength(1);
+  await press('Allow changes: ana@example.com');
+  expect(control(/Open Google/).getAttribute('href')).toBe(page);
+  expect(text()).toContain('Check every right that it lists.');
+  expect(offered('Google account')).toBe(true); // Another account is not what the person is asked for.
+
+  now.is = { ...now.is as CalendarSettings, connecting: { kind: 'google', account: 'a3', problem: 'denied' } };
+  await later();
+  expect(alerts()).toEqual(['Nothing has changed. The access was not allowed.']);
+  now.is = { ...NOTHING, google, accounts: [WORK, { ...ana, calendars: [{ ...mine, only_read: false, writable: true }] }] };
+  await press('Read now');
+  expect(text()).not.toContain('Allow changes…');
 });
 
 it('keeps the app that was typed when it is refused, or takes it back', async () => {
