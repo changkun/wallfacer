@@ -34,8 +34,8 @@ func (b *Board) WriteUpNote(w http.ResponseWriter, r *http.Request) {
 }
 
 // WriteUp has an agent write up a note in the background. ctx says who wants it, because
-// the agent is told of the tasks that they may see. The error is one of [notes.Folder.Begin];
-// how it ends is in the note.
+// the agent is told of the tasks that they may see; with nobody signed in that is all of
+// them. The error is one of [notes.Folder.Begin]; how it ends is in the note.
 func (b *Board) WriteUp(ctx context.Context, id string) (notes.Note, error) {
 	folder, known := b.Notes(), b.knownWork(ctx)
 	n, err := folder.Begin(id)
@@ -43,15 +43,17 @@ func (b *Board) WriteUp(ctx context.Context, id string) (notes.Note, error) {
 		return n, err
 	}
 	b.goBackground("note", func() {
-		if err := folder.WriteUp(b.open, id, b.answerForNote, known); err != nil && !errors.Is(err, notes.ErrNotFound) {
+		if err := folder.WriteUp(b.open, id, b.AnswerWithoutTools, known); err != nil && !errors.Is(err, notes.ErrNotFound) {
 			logger.Handler.Warn("a note was not written up", "workspace", b.id, "note", id, "error", err)
 		}
 	})
 	return n, nil
 }
 
-// answerForNote is the [notes.Agent] of the workspace.
-func (b *Board) answerForNote(ctx context.Context, prompt string) (string, error) {
+// AnswerWithoutTools has an agent answer a prompt, and books what it used as work on the
+// notes of the workspace. It is their [notes.Agent]. The prompt has all that the agent
+// knows, so text of others can be in it.
+func (b *Board) AnswerWithoutTools(ctx context.Context, prompt string) (string, error) {
 	answer, err := b.runner.Answer(ctx, store.SandboxActivityNote, prompt)
 	if errors.Is(err, runner.ErrLimit) {
 		return "", &notes.AgentError{Problem: notes.AtLimit, Err: err}

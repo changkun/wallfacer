@@ -5,6 +5,7 @@ package handler
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -59,6 +60,18 @@ func (h *Handler) InWorkspace(serve func(*Board, http.ResponseWriter, *http.Requ
 		defer context.AfterFunc(b.open, end)() //nolint:contextcheck // the board ends the request, not the other way round
 		serve(b, w, r.WithContext(ctx))
 	}
+}
+
+// AtWorkspace calls do with the board of a workspace, for work that no request asked for,
+// such as what was planned for an event. The board is open until do returns, and longer
+// for what do began in the background.
+func (h *Handler) AtWorkspace(id string, do func(*Board) error) error {
+	b, leave, err := h.openBoard(id)
+	if err != nil {
+		return fmt.Errorf("open the workspace %s: %w", id, err)
+	}
+	defer leave()
+	return do(b)
 }
 
 // WithTask hands a request to the board together with the id of the task that
