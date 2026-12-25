@@ -17,6 +17,7 @@ import AppIcon from '../../ui/AppIcon.vue';
 import CopyButton from '../../ui/CopyButton.vue';
 import { TASK_ACTIONS, actionsFor, mainActionFor, useTaskActions } from '../actions';
 import { dependencies, type Dependency } from '../dependencies';
+import { inputTokens } from '../notes';
 import PullRequest from './PullRequest.vue';
 
 const props = defineProps<{
@@ -44,8 +45,8 @@ const STATE: Record<Dependency['state'], [string, Tone]> = {
 const harness = computed(() => props.task.sandbox || props.task.environment?.sandbox || config.server?.default_sandbox || 'claude');
 const model = computed(() => props.task.model_override || props.task.environment?.model_name || '');
 const usage = computed(() => {
-  const { input_tokens, output_tokens, cache_read_input_tokens, cache_creation_input_tokens, cost_usd } = props.task.usage;
-  return { input: input_tokens + cache_read_input_tokens + cache_creation_input_tokens, cached: cache_read_input_tokens, output: output_tokens, cost: cost_usd };
+  const u = props.task.usage;
+  return { input: inputTokens(u), cached: u.cache_read_input_tokens, output: u.output_tokens, cost: u.cost_usd };
 });
 const limit = (spent: number, most: number | undefined) => {
   if (!most || most <= 0) return null;
@@ -53,7 +54,7 @@ const limit = (spent: number, most: number | undefined) => {
   return { most, share, level: share >= 0.9 ? 'high' : share >= 0.7 ? 'mid' : 'low' };
 };
 const costLimit = computed(() => limit(usage.value.cost, props.task.max_cost_usd));
-const tokenLimit = computed(() => limit(props.task.usage.input_tokens, props.task.max_input_tokens));
+const tokenLimit = computed(() => limit(usage.value.input, props.task.max_input_tokens));
 
 const repositories = computed(() => Object.keys(props.task.worktree_paths ?? {}).map((path) => ({ path, name: basename(path) })));
 const tags = computed(() => orderTags(props.task.tags ?? []));

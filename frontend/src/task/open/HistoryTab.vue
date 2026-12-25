@@ -3,6 +3,7 @@
 // attempts and prompts were.
 import { computed, ref } from 'vue';
 import type { Task, TaskEvent } from '../../api/types';
+import { inputTokens } from '../notes';
 import { cost, count, date, dateTime, plural, time, tokens } from '../../lib/format';
 import { ACTIVITY, FAILURE, TASK_STATUS, labelOf } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
@@ -30,7 +31,7 @@ const attempts = computed(() => [...props.task.retry_history ?? []].map((a, i) =
 const prompts = computed(() => [...props.task.prompt_history ?? []].reverse());
 const usage = computed(() => Object.entries(props.task.usage_breakdown ?? {}).map(([activity, u]) => ({
   name: labelOf(ACTIVITY, activity, 'Another agent'), cost: u.cost_usd, output: u.output_tokens, cached: u.cache_read_input_tokens,
-  input: u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens,
+  input: inputTokens(u),
 })).sort((a, b) => b.cost - a.cost));
 </script>
 
