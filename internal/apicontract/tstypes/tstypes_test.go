@@ -110,6 +110,47 @@ export interface turn {
 	}
 }
 
+// A struct that embeds exported ones extends them, wherever they are declared,
+// and holds its own fields and those of the embedded structs without an
+// interface.
+func TestGenerateExtendsEmbeddedExportedStructs(t *testing.T) {
+	got, err := Generate(tree(t, map[string]string{
+		"a/a.go": "package a\n\n//ts:export Work\ntype Task struct {\n\tID string `json:\"id\"`\n}\n",
+		"b/b.go": `package b
+
+import "latere.ai/x/wallfacer/internal/a"
+
+//ts:export
+type Note struct {
+	Text string ` + "`json:\"text\"`" + `
+}
+
+type plain struct {
+	Size int ` + "`json:\"size\"`" + `
+}
+
+//ts:export
+type Found struct {
+	*a.Task
+	Note
+	plain
+	Field string ` + "`json:\"field\"`" + `
+}
+`,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `export interface Found extends Work, Note {
+  size: number;
+  field: string;
+}
+`
+	if !strings.Contains(string(got), want) {
+		t.Errorf("got:\n%s\nwant it to hold:\n%s", got, want)
+	}
+}
+
 func TestGenerateReportsWhatItCannotTranslate(t *testing.T) {
 	_, err := Generate(tree(t, map[string]string{
 		"a/a.go": "package a\n\n//ts:export\ntype Thing struct {\n\tC chan int `json:\"c\"`\n\tNoTag int\n}\n",
