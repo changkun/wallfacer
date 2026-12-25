@@ -60,10 +60,10 @@ var answers = map[string]string{
 			"host":{"name":"Bo","address":"mailto:bo%2Bx@example.com","answer":"","me":false},
 			"people":[{"name":"ana@example.com","address":"mailto:ana@example.com","answer":"declined","me":true},
 				{"name":"Cleo","address":"/aMTIz/principal/","answer":"what","me":false}]},
-		{"calendar":"c1","uid":"u2","occurrence":{"day":"2026-12-25"},"all_day":true,"start":{"day":"2026-12-25"},"end":{"day":"2026-12-26"},
+		{"calendar":"c1","uid":"u2","alone":true,"occurrence":{"day":"2026-12-25"},"all_day":true,"start":{"day":"2026-12-25"},"end":{"day":"2026-12-26"},
 			"title":"Holiday","place":"","text":"","link":"","host":{"name":"","address":"","answer":"","me":false},"people":[]},
 		{"calendar":"c1","uid":"u3","all_day":true,"start":{"day":"soon"},"end":{"day":"2026-12-26"},"title":"without a time"},
-		{"calendar":"c2","uid":"u4","occurrence":null,"all_day":true,"start":{"day":"2026-12-26"},"end":{"day":"2026-12-26"},"title":"Eli"}]}`,
+		{"calendar":"c2","uid":"u4","alone":true,"occurrence":null,"all_day":true,"start":{"day":"2026-12-26"},"end":{"day":"2026-12-26"},"title":"Eli"}]}`,
 }
 
 func TestCalendars(t *testing.T) {
@@ -90,6 +90,9 @@ func TestCalendars(t *testing.T) {
 		t.Fatalf("got %d events, want the two with a time: %+v", len(events), events)
 	}
 	holiday, standup := events[0], events[1]
+	if holiday.ID != `{"uid":"u2","occurrence":{"day":"2026-12-25"},"start":{"day":"2026-12-25"}}` || holiday.Fixed != "" || standup.ID != "" || standup.Fixed != calendar.WithOthers {
+		t.Errorf("the IDs are %q and %q, and what cannot be changed %q and %q", holiday.ID, standup.ID, holiday.Fixed, standup.Fixed)
+	}
 	if !holiday.AllDay || !holiday.Start.Equal(from) || !holiday.End.Equal(from.AddDate(0, 0, 2)) || !holiday.Occurrence.Equal(from) || holiday.People != nil {
 		t.Errorf("got %+v", holiday)
 	}

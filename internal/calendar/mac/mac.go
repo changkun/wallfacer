@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 // Package mac reads the calendars of a Mac, which are those of all accounts that the
-// person has there. Apple's interface to them, EventKit, is reached with a script that
+// person has there, and changes their events. Apple's interface to them, EventKit, is reached with a script that
 // osascript runs, since wallfacer is built without cgo.
 //
 // macOS asks for the permission once, for the program that is responsible for the
 // process, such as the Terminal in which wallfacer was started. There is no permission
-// that is only for reading.
+// that is only for reading, so that for changes is there with it.
 package mac
 
 import (
@@ -49,7 +49,7 @@ type Calendars struct {
 	events   []event // nil when they have to be read
 }
 
-var _ calendar.Source = (*Calendars)(nil)
+var _ calendar.Writer = (*Calendars)(nil)
 
 // New returns the calendars that run reads.
 func New(run Runner) *Calendars { return &Calendars{run: run} }
@@ -59,6 +59,8 @@ type answer struct {
 	State     string           `json:"state"`
 	Calendars []calendarOfAMac `json:"calendars"`
 	Events    []event          `json:"events"`
+	Event     *written         `json:"event"` // of a command for one
+	Error     string           `json:"error"` // of EventKit
 }
 
 type calendarOfAMac struct {
@@ -72,6 +74,7 @@ type calendarOfAMac struct {
 type event struct {
 	Calendar   string   `json:"calendar"`
 	UID        string   `json:"uid"`
+	Alone      bool     `json:"alone"` // nobody else has a part in it
 	Occurrence *when    `json:"occurrence"`
 	AllDay     bool     `json:"all_day"`
 	Start      when     `json:"start"`
@@ -86,8 +89,8 @@ type event struct {
 
 // when is a day or a time.
 type when struct {
-	Day     string  `json:"day"`
-	Seconds float64 `json:"seconds"`
+	Day     string  `json:"day,omitzero"`
+	Seconds float64 `json:"seconds,omitzero"`
 }
 
 type person struct {
@@ -97,8 +100,12 @@ type person struct {
 	Me      bool            `json:"me"`
 }
 
-// problems has an error for each state in which nothing can be read.
+// problems has an error for each state in which nothing can be read, and for each in which
+// an event cannot be changed.
 var problems = map[string]error{
+	"gone":       calendar.ErrNoSuchEntry,
+	"fixed":      calendar.ErrFixed,
+	"changed":    calendar.ErrChanged,
 	"not_asked":  &calendar.Error{Code: calendar.NotAsked, Err: errors.New("mac: macOS was not asked for the calendars")},
 	"refused":    &calendar.Error{Code: calendar.NotPermitted, Err: errors.New("mac: macOS does not allow to read the calendars")},
 	"write_only": &calendar.Error{Code: calendar.WriteOnly, Err: errors.New("mac: macOS allows only to add events")},
@@ -121,6 +128,9 @@ func (c *Calendars) ask(ctx context.Context, command string, args ...string) (an
 	}
 	if err, ok := problems[a.State]; ok {
 		return a, err
+	}
+	if a.State == "failed" {
+		return a, fmt.Errorf("mac: %s: %.200q", command, a.Error)
 	}
 	if a.State != "full" {
 		return a, fmt.Errorf("mac: %s: the state %q is not known", command, a.State)
@@ -221,6 +231,11 @@ func (m event) read(here *time.Location) (calendar.Event, error) {
 	e := calendar.Event{
 		UID: uid(m.UID), Start: start, End: end, AllDay: m.AllDay,
 		Title: m.Title, Place: m.Place, Text: m.Text, Link: m.Link,
+	}
+	if m.Alone {
+		e.ID = m.name().String()
+	} else {
+		e.Fixed = calendar.WithOthers
 	}
 	if m.Occurrence != nil {
 		at, err := m.Occurrence.in(here)

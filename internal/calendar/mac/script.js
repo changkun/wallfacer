@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Reads the calendars of a Mac from EventKit, for mac.go. osascript runs it with the
+// Reads the calendars of a Mac from EventKit and changes their events, for mac.go. osascript runs it with the
 // name of a command and its arguments, and prints what run returns.
 //
 // Objective-C answers with objects of its own, where a missing value is an object too,
@@ -14,9 +14,13 @@ ObjC.import('AppKit')
 
 const EVENTS = 0 // EKEntityTypeEvent
 const MOST = 10000 // events of one answer
+const DAY = 86400
 
 function run(argv) {
-  const commands = { state: () => ({ state: state() }), ask: ask, calendars: calendars, events: events }
+  const commands = {
+    state: () => ({ state: state() }), ask: ask, calendars: calendars, events: events,
+    load: load, add: add, change: change, remove: remove,
+  }
   return JSON.stringify(commands[argv[0]](...argv.slice(1)))
 }
 
@@ -64,11 +68,148 @@ function calendars() {
 // events takes the two times in seconds since 1970.
 function events(from, to) {
   if (state() !== 'full') return { state: state() }
-  const store = $.EKEventStore.alloc.init
-  const [start, end] = [from, to].map((at) => $.NSDate.dateWithTimeIntervalSince1970(Number(at)))
-  const period = store.predicateForEventsWithStartDateEndDateCalendars(start, end, $())
-  const found = list(() => store.eventsMatchingPredicate(period))
+  const found = between($.EKEventStore.alloc.init, Number(from), Number(to))
   return { state: 'full', events: found.filter((e) => number(() => e.status) !== 3).map(event) } // 3 is cancelled
+}
+
+function between(store, from, to) {
+  const period = store.predicateForEventsWithStartDateEndDateCalendars(date(from), date(to), $())
+  return list(() => store.eventsMatchingPredicate(period))
+}
+
+// The commands for one event answer with the event as it is then, or with a state that
+// says why there is none: gone, fixed, changed or failed. id is JSON with the uid and, for
+// one of a series alone, with its occurrence and its start.
+
+function load(calendar, id) {
+  return withEvent(calendar, id, (_, e) => ({ state: 'full', event: entry(e) }))
+}
+
+function add(calendar, fields) {
+  if (state() !== 'full') return { state: state() }
+  const store = $.EKEventStore.alloc.init
+  const e = $.EKEvent.eventWithEventStore(store)
+  e.calendar = store.calendarWithIdentifier($(calendar))
+  fill(e, JSON.parse(fields))
+  return save(store, e, true)
+}
+
+function change(calendar, id, version, fields) {
+  return withEvent(calendar, id, (store, e, all) => {
+    if (versionOf(e) !== version) return { state: 'changed' }
+    fill(e, JSON.parse(fields))
+    return save(store, e, all)
+  })
+}
+
+function remove(calendar, id, version) {
+  return withEvent(calendar, id, (store, e, all) => {
+    if (versionOf(e) !== version) return { state: 'changed' }
+    const error = $()
+    return store.removeEventSpanCommitError(e, all ? 1 : 0, true, error) ? { state: 'full' } : failed(error)
+  })
+}
+
+// withEvent calls use with an event that can be changed, and with whether it stands for
+// all of its series.
+function withEvent(calendar, id, use) {
+  if (state() !== 'full') return { state: state() }
+  const store = $.EKEventStore.alloc.init
+  const name = JSON.parse(id)
+  const e = find(store, calendar, name)
+  if (!e) return { state: 'gone' }
+  if (!alone(e)) return { state: 'fixed' }
+  return use(store, e, !name.occurrence)
+}
+
+// find looks for the first event of a series by its uid, and for any other one around its
+// start, because EventKit finds nothing but the first by a name.
+function find(store, calendar, name) {
+  const isIt = (e) => {
+    const uid = text(() => e.calendarItemExternalIdentifier)
+    return text(() => e.calendar.calendarIdentifier) === calendar && (uid === name.uid || uid.startsWith(name.uid + '/RID='))
+  }
+  if (!name.occurrence) {
+    return list(() => store.calendarItemsWithExternalIdentifier($(name.uid))).find((e) => isIt(e) && !yes(() => e.isDetached))
+  }
+  const start = seconds(name.start)
+  const at = (when) => (when ? when.day || String(when.seconds) : '')
+  return between(store, start - DAY, start + DAY).find((e) => isIt(e) && at(event(e).occurrence) === at(name.occurrence))
+}
+
+// alone says whether nobody but the person has a part in an event. A room is a guest too.
+function alone(e) {
+  const host = person(() => e.organizer)
+  return list(() => e.attendees).every((p) => yes(() => p.isCurrentUser)) && (host.me || !(host.name || host.address))
+}
+
+function versionOf(e) {
+  return String(Math.round(number(() => e.lastModifiedDate.timeIntervalSince1970) * 1000))
+}
+
+// save writes an event, for all of its series from its first one on.
+function save(store, e, all) {
+  const error = $()
+  if (!store.saveEventSpanCommitError(e, all ? 1 : 0, true, error)) return failed(error)
+  yes(() => e.refresh)
+  return { state: 'full', event: entry(e) }
+}
+
+function failed(error) {
+  return { state: 'failed', error: text(() => error.localizedDescription) }
+}
+
+// fill gives an event the values that are in fields, and leaves the others.
+function fill(e, fields) {
+  const orNone = (value) => (value ? $(value) : $())
+  if (fields.title !== undefined) e.title = $(fields.title)
+  if (fields.place !== undefined) e.location = orNone(fields.place)
+  if (fields.text !== undefined) e.notes = orNone(fields.text)
+  if (fields.start) {
+    // First whether it is of whole days, which moves the times that it has.
+    e.allDay = !!fields.all_day
+    if (!fields.all_day) e.timeZone = $.NSTimeZone.timeZoneWithName($(fields.zone || zoneOf(e)))
+    e.startDate = date(seconds(fields.start))
+    e.endDate = date(seconds(fields.end, true))
+  }
+  if (fields.once) e.recurrenceRules = $()
+  if (fields.rule) e.recurrenceRules = $.NSArray.arrayWithObject(ruleOf(fields.rule))
+}
+
+// zoneOf returns the name of the zone of an event. One of whole days has none.
+function zoneOf(e) {
+  return text(() => e.timeZone.name) || text(() => $.NSTimeZone.localTimeZone.name)
+}
+
+// ruleOf makes a rule for some days of the week, 0 being Sunday, or for every day. In
+// EventKit Sunday is 1.
+function ruleOf(rule) {
+  const days = $.NSMutableArray.alloc.init
+  for (const day of rule.days || []) days.addObject($.EKRecurrenceDayOfWeek.dayOfWeek(day + 1))
+  const end = rule.until ? $.EKRecurrenceEnd.recurrenceEndWithEndDate(date(rule.until)) : $()
+  const make = 'initRecurrenceWithFrequencyIntervalDaysOfTheWeekDaysOfTheMonthMonthsOfTheYearWeeksOfTheYearDaysOfTheYearSetPositionsEnd'
+  return $.EKRecurrenceRule.alloc[make](rule.weekly ? 1 : 0, 1, rule.weekly ? days : $(), $(), $(), $(), $(), $(), end)
+}
+
+// readRule returns how a series repeats, with other for a rule that says more than days
+// of the week and an end.
+function readRule(e) {
+  const rules = list(() => e.recurrenceRules)
+  if (!rules.length) return null
+  const r = rules[0]
+  const days = list(() => r.daysOfTheWeek)
+  const more = ['daysOfTheMonth', 'monthsOfTheYear', 'weeksOfTheYear', 'daysOfTheYear', 'setPositions']
+  const often = number(() => r.frequency)
+  const plain = rules.length === 1 && often <= 1 && number(() => r.interval) === 1 && !number(() => r.recurrenceEnd.occurrenceCount) &&
+    days.every((d) => number(() => d.weekNumber) === 0) && more.every((name) => !list(() => r[name]).length)
+  return {
+    other: !plain, weekly: often === 1, days: days.map((d) => number(() => d.dayOfTheWeek) - 1),
+    until: number(() => r.recurrenceEnd.endDate.timeIntervalSince1970),
+  }
+}
+
+function entry(e) {
+  return Object.assign(event(e), { version: versionOf(e), zone: zoneOf(e), rule: readRule(e) })
 }
 
 function event(e) {
@@ -81,6 +222,7 @@ function event(e) {
   return {
     calendar: text(() => e.calendar.calendarIdentifier),
     uid: text(() => e.calendarItemExternalIdentifier),
+    alone: alone(e),
     occurrence: repeats ? at(() => e.occurrenceDate) : null,
     all_day: allDay,
     start: at(() => e.startDate),
@@ -135,6 +277,16 @@ function list(get) {
     // It is nil, which has no count.
   }
   return all
+}
+
+const date = (seconds) => $.NSDate.dateWithTimeIntervalSince1970(seconds)
+
+// seconds reads a day or a time, as event writes them. A day is its first second, or its
+// last one.
+function seconds(when, last) {
+  if (!when.day) return when.seconds
+  const [year, month, day] = when.day.split('-').map(Number)
+  return new Date(year, month - 1, day, ...(last ? [23, 59, 59] : [0, 0, 0])).getTime() / 1000
 }
 
 // day returns the date here, as in 2026-12-25.
