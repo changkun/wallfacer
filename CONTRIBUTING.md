@@ -5,49 +5,35 @@ you only want to *use* Wallfacer, start with the [User Manual](docs/guide/usage.
 
 ## Orientation
 
-- **[Technical Internals](docs/internals/internals.md)** is the canonical map of
-  the codebase: architecture, package layout, API routes, task lifecycle, and
-  storage model. Read it first. The references below are written for maintainers,
-  not end users.
-- **[AGENTS.md](AGENTS.md)** holds the project's
-  commit and workflow conventions for both humans and coding agents.
-- **[Specs & Roadmap](specs/README.md)** tracks design work in progress and the
-  dependency graph between tracks.
+- **[Technical Internals](docs/internals/internals.md)** maps the codebase:
+  architecture, packages, the life of a task, storage and the HTTP API. Read it
+  first.
+- **[AGENTS.md](AGENTS.md)** holds the rules for code, tests, commits and
+  writing. They apply to people and to coding agents.
+- **[Development Setup](docs/internals/development.md)** has every command, the
+  checks and how a release is made.
+- **[Specs](specs/README.md)** lists what is being designed.
 
-## Build & test
-
-The Go gates (gofmt, the modernizers, golangci-lint, vet, the suite, the race
-detector, coverage, govulncheck and more) live in `latere-ai/ci-gate`, pinned in
-`go.mod`; `make check` runs all of them. The `vue-tsc` typecheck and the repo's
-otel/truncation guardrails are this repository's own targets. Raw `go build`
-skips all of it and can land code that fails CI, so prefer the targets.
+## Build and test
 
 ```bash
-make build          # Full gate: fmt + the bar + typecheck and guardrails + frontend build + binary
-make check          # The shared Go bar, every gate reported together, waivers honoured
-make test-all       # check + frontend tests + typecheck + guardrails (matches CI)
-make lint-all       # check + the frontend typecheck + the truncation guardrail
-make fmt            # Format Go in place
-make server         # Build and run the Go server natively
+make server         # build and run the server with the console built last
+make build          # format, check and build everything, console included
+make test-all       # every check but the browser ones; run it before you push
+make ui-test        # every screen of the console on demo data in a browser
 ```
 
-See [Development Setup](docs/internals/development.md) for the full target list,
-E2E scripts, and the release workflow.
+A plain `go build` skips the checks, and CI runs them.
 
-## Conventions
+## Sending a change
 
-- **Every bug fix ships with a regression test** that fails without the fix and
-  passes with it. This holds across backend, frontend, and CLI.
-- **Run `make test-all` before pushing.** It is what CI runs, apart from the
-  browser checks (`make ui-test`).
-- **Keep commits small** and scoped to one logical change. Use imperative,
-  scoped messages: `internal/runner: ...`, `frontend: ...`, `docs: ...`.
-- **Update docs** when a change touches an API route, CLI flag, env variable,
-  data model field, or user-visible behavior. User docs live in
-  [`docs/guide/`](docs/guide/); internals in [`docs/internals/`](docs/internals/).
-
-Commit and workflow conventions are in [AGENTS.md](AGENTS.md); the same file is
-what coding agents working in this repository read.
+- Every bug fix has a test that fails without the fix.
+- A commit holds one logical change. Its first line is
+  `scope: what is now true`, for example `runner: a stopped task keeps its
+  worktree`, and a description follows after an empty line.
+- A change of a route, a flag, a variable, a stored field or a screen changes
+  its document too: [`docs/guide/`](docs/guide/) for users,
+  [`docs/internals/`](docs/internals/) for contributors.
 
 ## Writing
 

@@ -2,7 +2,8 @@
 
 Wallfacer is a Go server and command line (`internal/`, `main.go`) with a Vue 3
 console (`frontend/`). [Technical Internals](docs/internals/internals.md) maps
-the packages, and `make check` runs every Go gate.
+the packages, `make check` runs every check of the Go code, and `make test-all`
+adds those of the console.
 
 The code already here is not a standard. Much of it was written quickly and
 repeats its own weak spots, so matching the surrounding style spreads them. The
@@ -13,8 +14,8 @@ commit what was left as it was.
 
 - If there is no test, the bug is not fixed. Every bug fix includes a test that
   fails without the fix and passes with it.
-- Commit often, one small scope at a time. Moving code and changing what it does
-  are two commits.
+- Commit often, one small scope at a time, as `scope: what is now true` with a
+  description below. Moving code and changing what it does are two commits.
 - Push to main once a full batch of work is complete and verified.
 - Clean up leftovers in follow-up commits: code without a caller, replaced
   files, documents that describe what is gone.
@@ -53,9 +54,9 @@ parts), which import from no feature. A screen is built from `ui/`; what a
 screen needs and it lacks is added there, not beside the screen.
 
 - **Everything over the page is a layer.** `AppDialog`, `AppMenu` and
-  `AppSelect` share one stack (`layers.ts`) that owns Escape, Tab, the press
-  outside and the focus. No component listens for keys on the document or sets
-  a `z-index` above 10.
+  `AppSelect` share one stack (`ui/layers.ts`) that owns Escape, Tab, the press
+  outside and the focus. No component of the console listens for
+  keys on the document or sets a `z-index` above 10.
 - **Everything a person does that reaches the server is an action**
   (`useAction`): it runs once at a time and shows the server's sentence when it
   fails. No `catch` that only logs, and no control that looks saved before it is.
@@ -88,11 +89,8 @@ screen needs and it lacks is added there, not beside the screen.
 
 ## Writing
 
-- User documentation uses the reader's words and a neutral tone, without first
-  or second person. Code comments and internal documents are precise and go
-  into depth.
-- Every sentence is written for one reader (user, contributor, developer), and
-  the register follows the reader. An error has one code, one fixed user
-  sentence in `message`, and one developer detail in a separate field. The rule
-  and the review checklist:
-  https://github.com/latere-ai/pkg/blob/main/docs/writing/registers.md
+- User documentation uses the reader's words and a neutral tone. Code comments
+  and internal documents are precise and go into depth.
+- Every sentence is written for one reader: a user, a contributor or a developer
+  who looks for a fault. [CONTRIBUTING.md](CONTRIBUTING.md#writing) says what
+  each of them needs.
