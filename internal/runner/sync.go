@@ -5,6 +5,7 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -94,7 +95,7 @@ func (r *Runner) SyncWorktrees(taskID uuid.UUID, sessionID string, prevStatus st
 		defBranch, err := gitutil.DefaultBranch(repoPath)
 		if err != nil {
 			statusSet = true
-			r.failSync(bgCtx, taskID, sessionID, task.Turns,
+			r.failSync(taskID, sessionID,
 				fmt.Sprintf("defaultBranch for %s: %v", filepath.Base(repoPath), err))
 			return
 		}
@@ -173,7 +174,7 @@ func (r *Runner) SyncWorktrees(taskID uuid.UUID, sessionID string, prevStatus st
 				if stashPopErr != nil {
 					msg += "; uncommitted changes are saved in git stash"
 				}
-				r.failSync(bgCtx, taskID, sessionID, task.Turns, msg)
+				r.failSync(taskID, sessionID, msg)
 				return
 			}
 			// Conflict (or failed conflict resolution): keep the task
@@ -295,18 +296,10 @@ func (r *Runner) SyncWorktrees(taskID uuid.UUID, sessionID string, prevStatus st
 	logger.Runner.Info("sync completed", "task", taskID)
 }
 
-// failSync transitions a task to "failed" after a sync error.
-func (r *Runner) failSync(ctx context.Context, taskID uuid.UUID, sessionID string, turns int, msg string) {
-	logger.Runner.Error("sync failed", "task", taskID, "error", msg)
-	_ = r.taskStore(taskID).InsertEvent(ctx, taskID, store.EventTypeError, map[string]string{"error": msg})
-
-	_ = r.taskStore(taskID).UpdateTaskStatus(ctx, taskID, store.TaskStatusFailed)
-
-	_ = r.taskStore(taskID).SetTaskFailureCategory(ctx, taskID, store.FailureCategorySyncError)
-
-	_ = r.taskStore(taskID).InsertEvent(ctx, taskID, store.EventTypeStateChange,
-
-		store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusFailed, store.TriggerSystem, nil))
-	_ = r.taskStore(taskID).UpdateTaskResult(ctx, taskID, "Sync failed: "+msg, sessionID, "sync_failed", turns)
-
+// failSync ends a sync that git refused.
+func (r *Runner) failSync(taskID uuid.UUID, sessionID, msg string) {
+	r.failTask(r.record(taskID), failure{
+		err: errors.New(msg), category: store.FailureCategorySyncError, text: "Sync failed: " + msg,
+		session: sessionID, stop: "sync_failed",
+	})
 }

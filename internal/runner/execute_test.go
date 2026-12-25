@@ -445,64 +445,6 @@ func TestSyncWorktreesNoWorktreePaths(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// failSync
-// ---------------------------------------------------------------------------
-
-// TestFailSync verifies that failSync sets the task status to "failed" and
-// records the error message in the task result.
-func TestFailSync(t *testing.T) {
-	s, runner := setupTestRunner(t, nil)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "fail sync test", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.UpdateTaskStatus(ctx, task.ID, "in_progress"); err != nil {
-		t.Fatal(err)
-	}
-
-	runner.failSync(ctx, task.ID, "", 0, "simulated sync failure")
-
-	updated, _ := s.GetTask(ctx, task.ID)
-	if updated.Status != "failed" {
-		t.Fatalf("expected status=failed after failSync, got %q", updated.Status)
-	}
-	if updated.Result == nil || !strings.Contains(*updated.Result, "Sync failed") {
-		t.Fatalf("expected result to contain 'Sync failed', got %v", updated.Result)
-	}
-	if updated.StopReason == nil || *updated.StopReason != "sync_failed" {
-		t.Fatalf("expected stop_reason=sync_failed, got %v", updated.StopReason)
-	}
-}
-
-// TestFailSyncRecordsErrorEvent verifies that failSync inserts an error event
-// into the task's event trace.
-func TestFailSyncRecordsErrorEvent(t *testing.T) {
-	s, runner := setupTestRunner(t, nil)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "failSync event test", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	runner.failSync(ctx, task.ID, "", 0, "disk full")
-
-	events, _ := s.GetEvents(ctx, task.ID)
-	foundError := false
-	for _, ev := range events {
-		if ev.EventType == "error" {
-			foundError = true
-			break
-		}
-	}
-	if !foundError {
-		t.Fatal("expected an error event to be recorded by failSync")
-	}
-}
-
 // TestRunWithPreexistingWorktrees verifies that Run reuses existing worktrees
 // if they are already on disk (idempotent path).
 func TestRunWithPreexistingWorktrees(t *testing.T) {

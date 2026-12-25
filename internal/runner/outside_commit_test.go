@@ -282,6 +282,40 @@ func TestEdge_SyncHandsAConflictToTheAgent(t *testing.T) {
 	}
 }
 
+// TestEdge_ASyncThatFailsSaysWhyFirst checks a sync that git refuses. What
+// failed is on the task when its status changes, since the automation decides
+// about a retry at that moment.
+func TestEdge_ASyncThatFailsSaysWhyFirst(t *testing.T) {
+	t.Parallel()
+	repo := newRepo(t)
+	b := newBench(t, []string{repo}, nil)
+	task, wt := b.addWorktreeTask(store.TaskStatusInProgress)
+	commit(t, wt, "work.txt", "edit")
+	commit(t, repo, "other.txt", "meanwhile")
+	lockIndex(t, wt)
+	id, changes := b.store.Subscribe()
+	defer b.store.Unsubscribe(id)
+	b.SyncWorktrees(task.ID, "s0", store.TaskStatusWaiting)
+	for {
+		select {
+		case d := <-changes:
+			got := d.Value.Task
+			if got.Status != store.TaskStatusFailed {
+				continue
+			}
+			if got.FailureCategory != store.FailureCategorySyncError || !strings.Contains(text(got.Result), "index.lock") {
+				t.Errorf("failed with category %q and result %q, want a sync error that names the lock", got.FailureCategory, text(got.Result))
+			}
+			if events := b.events(task, store.EventTypeError); text(got.StopReason) != "sync_failed" || !strings.Contains(events, "index.lock") {
+				t.Errorf("stop reason %q, errors on the timeline %q", text(got.StopReason), events)
+			}
+			return
+		default:
+			t.Fatalf("the task did not fail; it is %s", b.task(task).Status)
+		}
+	}
+}
+
 // TestEdge_CommitOfSeveralRepositoriesIsAllOrNothing checks a task on two
 // repositories of which one cannot go through. Neither is merged, both keep
 // their worktree, their branch and the work on it, and the error and an event
