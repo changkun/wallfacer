@@ -167,8 +167,7 @@ the release body. Because the evidence only exists when deploy is green, its
 presence on a release proves prod shipped before the release published.
 `release_evidence_test.go` runs the evidence script end to end.
 
-**Release notes.** The `release` job prefers a hand-written note at
-`docs/releases/<TAG>.md` and falls back to GitHub's generated changelog since
-the previous tag (`gh api .../releases/generate-notes`) when that file is
-absent. Either way it appends the evidence block and publishes via
-`--notes-file`.
+**Release notes.** The body of a release is the section of `CHANGELOG.md` for its
+tag, with the evidence block after it. A tag without a section is refused by the
+pre-push hook and fails the workflow. `docs/releases/` holds the notes of releases
+before this rule.
