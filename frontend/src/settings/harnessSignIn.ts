@@ -14,6 +14,7 @@ export function useHarnessSignIn(provider: string, done: () => unknown) {
   const address = ref('');
   const error = ref('');
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let left = false;
 
   function end(why = '') {
     clearTimeout(timer);
@@ -31,6 +32,7 @@ export function useHarnessSignIn(provider: string, done: () => unknown) {
     } catch (e) {
       return end(reason(e));
     }
+    if (left) return;
     state.value = 'waiting';
     window.open(address.value, '_blank', 'noopener');
     ask(Date.now() + GIVE_UP_MS);
@@ -61,6 +63,9 @@ export function useHarnessSignIn(provider: string, done: () => unknown) {
     await api('POST', `/api/auth/${provider}/cancel`).catch(() => null);
   }
 
-  onUnmounted(() => clearTimeout(timer));
+  onUnmounted(() => {
+    left = true;
+    clearTimeout(timer);
+  });
   return { state, address, error, start, cancel };
 }

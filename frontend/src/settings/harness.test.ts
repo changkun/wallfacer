@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { h, ref } from 'vue';
 import type { ServerConfig } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useDialogStore } from '../ui/dialog';
@@ -107,6 +108,30 @@ it('tests with what is typed, before it is saved', async () => {
   expect(saved()).toEqual([]);
 });
 
+it('takes the result of a test away once something else is typed or discarded', async () => {
+  await open({ 'POST /api/env/test': { sandbox: 'claude', status: 'done', result: 'PASS' } });
+  await press('Test Claude Code');
+  expect(text(card('Claude Code'))).toContain('It works.');
+  await fill(field('Claude Code', 'Anthropic API key'), 'sk-other');
+  expect(text(card('Claude Code'))).not.toContain('It works.');
+  await press('Test Claude Code');
+  expect(text(card('Claude Code'))).toContain('It works.');
+  await press('Discard the changes to Claude Code');
+  expect(text(card('Claude Code'))).not.toContain('It works.');
+});
+
+it('keeps what is typed while the card is saved', async () => {
+  let answer = () => {};
+  await open({ 'PUT /api/env': () => new Promise<void>((done) => { answer = done; }) });
+  await fill(field('Claude Code', 'Anthropic API key'), 'sk-new');
+  await press('Save Claude Code');
+  await fill(field('Claude Code', 'Model'), 'claude-sonnet-5');
+  answer();
+  await settle();
+  expect(field('Claude Code', 'Anthropic API key').value).toBe('');
+  expect(field('Claude Code', 'Model').value).toBe('claude-sonnet-5');
+});
+
 it('saves the default harness and the place of the keys at once, and keeps the stored one when that fails', async () => {
   const { saved } = await open({ 'PUT /api/env': (body: { secret_store?: string }) => (body.secret_store ? new Refusal(500, 'Unlock the keyring.') : null) });
   await press('Default harness');
@@ -158,6 +183,21 @@ it('waits for a sign-in that is made on another page, and shows the token it bro
   await later(50);
   expect(control('Sign in with Claude')).toBeTruthy();
   expect(field('Claude Code', 'Sign-in token').placeholder).toBe('Saved: sk-o...9876');
+});
+
+it('opens no page for a sign-in once Settings was left', async () => {
+  const opened = vi.fn();
+  vi.stubGlobal('open', opened);
+  let answer = (_: unknown) => {};
+  serve({ 'GET /api/env': ENV, 'GET /api/config': { sandboxes: SANDBOXES }, 'POST /api/auth/claude/start': () => new Promise((done) => { answer = done; }) });
+  const shown = ref(true);
+  await show({ render: () => (shown.value ? h(HarnessTab) : null) }, { pinia: stores() });
+  await press('Sign in with Claude');
+  shown.value = false;
+  await settle();
+  answer({ authorize_url: 'https://claude.example/authorize' });
+  await settle();
+  expect(opened).not.toHaveBeenCalled();
 });
 
 it('says why a sign-in did not work', async () => {
