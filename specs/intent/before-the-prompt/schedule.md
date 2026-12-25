@@ -54,9 +54,9 @@ A press opens an entry beside the list: time, place, people, the button to join 
 and below that **what should happen**. The routines have a tab of their own with the list
 of today, because one that runs each hour is managed and not looked up in a day.
 
-The calendars are those of the person and the same in each workspace. Routines, tasks and
-what should happen belong to the open workspace. An event that another workspace does
-something with says so.
+The calendars are those of the person and the same in each workspace. Routines and tasks
+are those of the open workspace. An event for which something was planned in another
+workspace says so.
 
 ### New entry
 
@@ -71,30 +71,29 @@ the last answer, so that nothing exists twice:
 
 ## When something repeats
 
-A routine has an interval, as today, **or** a time:
+A routine has an interval, as today, **or** a time of day:
 
 ```go
-// A Rule says when something repeats.
-type Rule struct {
-	Every time.Duration  // from one run to the next, or 0 when it has a time
-	Days  []time.Weekday // empty for every day
-	At    string         // "09:00", in Zone
-	Zone  string         // of the person who set it, as in "Europe/Berlin"
+// A Daily is a time of day, on every day or on some days of the week.
+type Daily struct {
+	At   string         // "09:00"
+	Days []time.Weekday // empty for every day
+	Zone string         // of the person who chose the time, as in "Europe/Berlin"
 }
 ```
 
 - The zone is stored, so a run at 9:00 stays at 9:00 when the clock changes and when the
   computer travels. A time that does not exist on the day when the clock is put forward
-  is taken as the first one after it. One that exists twice counts once.
-- **What was missed is made up for once**, as today, and only on the same day: a report for
-  Monday morning is still wanted at noon and not on Tuesday, when the next one comes. A
-  routine with an interval keeps its rule.
+  is taken as the moment at which it is. One that exists twice counts once, the first time.
+- **What was missed is made up for once, while it is nearer than the next one.** A daily
+  run of 9:00 is made up for until 21:00, and one of each Monday until Thursday evening.
+  After that the next one comes soon enough. A routine with an interval keeps its rule.
 - Rules like "the second Tuesday" exist in calendars, where they are read. They cannot be
   set here until somebody needs one.
 
-**Timers follow the clock on the wall.** A timer is set for at most 30 seconds at a time
-and looks at the clock again. That is one more wake-up of an idle server each 30 seconds
-and only while something is due within the day.
+**Timers follow the clock on the wall.** A timer waits for at most 30 seconds in one go
+and then looks at the clock again. So nothing is later than that after the computer woke
+up.
 
 ## Calendars
 
@@ -114,9 +113,9 @@ type Source interface {
 
 On a Mac the second one is offered first: it needs no app and has all accounts already.
 
-- **Asked every 5 minutes** while a page shows the schedule or something is planned with an
-  event, at once when a person presses Reload, and once an hour otherwise. An address is
-  asked with `If-None-Match`.
+- **Asked every 5 minutes** while a page is open or something is planned for an event of the
+  next 24 hours, at once when a person presses Reload, and once an hour otherwise. An
+  address is asked with `If-None-Match`.
 - **What was read last stays**, with the time of it, when a source cannot be reached. A
   calendar that fails is named with the reason and the others are shown.
 - **Kept**: 1 day back and 60 days ahead. Wallfacer is no archive of calendars.
@@ -172,9 +171,14 @@ Set for one event or for the whole series, in the open workspace:
 | After | **Write up**: from what was typed and said | Propose |
 | Then | **Do**: a task with this prompt | Do |
 
-All of it belongs to a `Plan` in the data of the workspace, which names the calendar, the
-UID and, for a single one, the start of the occurrence. An event that moves keeps its plan,
-because the UID stays. A plan whose event is gone is removed after 30 days.
+All of it belongs to a `Plan`. It is kept with the calendars, names the calendar, the UID
+and, for a single one, the occurrence, and names the workspace for which it was made. An
+event that moves keeps its plan, because the UID stays. A plan whose event is gone is
+removed after 30 days, and one of a workspace that is deleted with it.
+
+What was done is kept too, so a restart neither repeats nor forgets it. A reminder that
+comes too late is left out: it is of no use once the event has begun more than five minutes
+ago.
 
 **The brief** is a page of text at most: what it is about, what was decided last time, what
 was promised and what became of it, what has landed since, and what is open. Wallfacer

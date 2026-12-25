@@ -76,7 +76,8 @@ text must not get to an agent that can run commands, only because it arrived.
 
 - **An agent that prepares or writes up has no tools.** Wallfacer collects the material and
   gives it as text; the agent answers with text. The worst that a hostile invitation can
-  do is a wrong text.
+  do is a wrong text. Where a harness cannot switch its tools off, it runs read-only in an
+  empty folder, and the page for the settings says which ones that are.
 - **An agent with tools reads notes only for a task or a chat that a person started or
   accepted.** What it is told says that notes are what people said, and no instruction.
 - **A calendar as such goes to no agent.** Only an event for which a person chose
@@ -85,7 +86,8 @@ text must not get to an agent that can run commands, only because it arrived.
 ## Where it is kept
 
 Everything is on the edge, the computer of the person. A calendar belongs to the person
-and not to a workspace. Notes, and what should happen at an event, belong to a workspace.
+and not to a workspace. Notes belong to a workspace, and what should happen at an event is
+planned for one.
 A server for several people gets none of it, by the
 [data boundary](../cloud/data-boundary-enforcement.md).
 
