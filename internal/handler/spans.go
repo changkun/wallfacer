@@ -23,10 +23,7 @@ type taskSpans struct {
 // by phase+label, and returns a JSON object {"spans": [...]} sorted by started_at.
 // Unclosed spans are included with a zero ended_at and duration_ms=0.
 func (h *Handler) GetTaskSpans(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	if _, err := s.GetTask(r.Context(), id); err != nil {
 		fail(w, r, failTaskNotFound, err)
 		return

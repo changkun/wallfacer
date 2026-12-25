@@ -119,10 +119,10 @@ web-dev:                                                                 ## Run 
 web-docker:                                                              ## Build wallfacerd Docker image
 	docker build -f Dockerfile.wallfacerd -t wallfacerd:dev .
 
-# Releases are automated. Push a version tag and the Release workflow
-# (.github/workflows/release.yml) builds the binaries, pushes the image,
-# deploys to k8s, and publishes the GitHub release with generated notes:
-#   git tag v0.0.7 && git push origin v0.0.7
+# A release is made with `go tool lateregate release v0.7.0`, which moves the
+# notes of CHANGELOG.md into a section for the version, commits, tags and pushes.
+# The tag starts .github/workflows/release.yml. See
+# docs/internals/development.md.
 
 # ── Local production release ────────────────────────────────────────────────
 # Build natively (avoids the qemu bun/go crash when building Dockerfile.wallfacerd

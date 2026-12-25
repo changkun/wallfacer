@@ -22,7 +22,7 @@ license:
 
 hermetic:
   # git for the tests that read the tree, and bash/curl/grep for the smoke
-  # script test in release_evidence_test.go, which skips without them but
+  # release check in internal/cli/run_web_test.go, which skips without them but
   # then proves nothing.
   allow: [/usr/bin, /bin]
 

@@ -4,16 +4,19 @@
 package cli
 
 import (
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/authkit/oidc"
+	"latere.ai/x/pkg/httpjson"
 	"latere.ai/x/pkg/metrics"
 
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -73,18 +76,29 @@ func TestAdminRebuildIndex_CloudSuperadmin200(t *testing.T) {
 	}
 }
 
-// TestAdminRebuildIndex_CloudRegular403 covers the denied-principal
-// case: valid claims, but no platform_admin role. The RequireSuperadmin
-// wrapper short-circuits before the handler runs.
-func TestAdminRebuildIndex_CloudRegular403(t *testing.T) {
+// TestAdminRebuildIndex_Refused asks for the rebuild without an account and with
+// one that administers nothing.
+func TestAdminRebuildIndex_Refused(t *testing.T) {
 	mux := newSuperadminMuxHandler(t, true)
-	req := httptest.NewRequest(http.MethodPost, "/api/admin/rebuild-index", nil)
-	req = req.WithContext(auth.WithIdentity(req.Context(), &authkit.Identity{Sub: "alice"}))
-	w := httptest.NewRecorder()
-	mux.ServeHTTP(w, req)
-
-	if w.Code != http.StatusForbidden {
-		t.Fatalf("status = %d, want 403", w.Code)
+	for _, tt := range []struct {
+		name   string
+		id     *authkit.Identity
+		status int
+		code   string
+	}{
+		{"nobody", nil, http.StatusUnauthorized, "sign_in_required"},
+		{"alice", &authkit.Identity{Sub: "alice"}, http.StatusForbidden, "administrator_required"},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/api/admin/rebuild-index", nil)
+		if tt.id != nil {
+			req = req.WithContext(auth.WithIdentity(req.Context(), tt.id))
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, req)
+		var got httpjson.ErrorEnvelope
+		if err := json.Unmarshal(w.Body.Bytes(), &got, jsonopt.Read); err != nil || w.Code != tt.status || got.Error.Code != tt.code || got.Error.Message == "" {
+			t.Errorf("%s: %d %s, want %d with the code %s", tt.name, w.Code, w.Body, tt.status, tt.code)
+		}
 	}
 }
 

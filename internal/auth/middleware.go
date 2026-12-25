@@ -24,6 +24,9 @@ import (
 // from authkit.IdentityFromContext, which cannot tell "absent" from "zero".
 type identityCtxKey struct{}
 
+// sessionTokenCtxKey carries the access token of the session a request came with.
+type sessionTokenCtxKey struct{}
+
 // BuildValidator constructs a jwt.Validator from the OIDC configuration.
 // JWKS endpoint is auto-derived from cfg.AuthURL when not passed
 // explicitly. Issuer validation is optional and only applied when an
@@ -84,22 +87,18 @@ func OptionalAuth(v *jwt.Validator, next http.Handler) http.Handler {
 	})
 }
 
-// Auth validates a Bearer JWT and rejects the request on failure with
-// 401. Use this on routes that strictly require an authenticated
-// principal. A nil validator returns next unchanged.
-func Auth(v *jwt.Validator, next http.Handler) http.Handler {
+// Auth validates a Bearer JWT and has refuse answer a request without a valid
+// one; cause says what is wrong with it. Use this on routes that strictly
+// require an authenticated principal. A nil validator returns next unchanged.
+func Auth(v *jwt.Validator, refuse func(w http.ResponseWriter, r *http.Request, cause error), next http.Handler) http.Handler {
 	if v == nil {
 		return next
 	}
 	bearerAuth := jwt.NewAuthenticator(v)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, ok := bearerToken(r); !ok {
-			writeUnauthorized(w, "missing bearer token")
-			return
-		}
 		id, err := bearerAuth.Authenticate(r)
 		if err != nil {
-			writeUnauthorized(w, err.Error())
+			refuse(w, r, err)
 			return
 		}
 		next.ServeHTTP(w, withIdentity(r, &id))
@@ -117,6 +116,8 @@ func Auth(v *jwt.Validator, next http.Handler) http.Handler {
 //	identity already in ctx     -> pass through unchanged
 //	no cookie / decode failure  -> pass through anonymous
 //	cookie decodes              -> inject *authkit.Identity, proceed
+//
+// The access token of the session goes along, for [SessionToken].
 func CookieAuth(client *oidc.Client, next http.Handler) http.Handler {
 	if client == nil {
 		return next
@@ -127,12 +128,30 @@ func CookieAuth(client *oidc.Client, next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if id, err := sess.Authenticate(r); err == nil {
-			next.ServeHTTP(w, withIdentity(r, &id))
+		id, err := sess.Authenticate(r)
+		if err != nil {
+			next.ServeHTTP(w, r)
 			return
 		}
-		next.ServeHTTP(w, r)
+		ctx := WithIdentity(r.Context(), &id)
+		if session, err := client.GetSession(r); err == nil {
+			ctx = context.WithValue(ctx, sessionTokenCtxKey{}, session.AccessToken)
+		}
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// SessionToken returns the access token with which the server can ask the
+// identity service in the name of the person who sent the request, or "" when
+// that person was not identified by a session. A bearer token wins over a
+// session, and the session may then be the one of somebody else.
+func SessionToken(ctx context.Context) string {
+	id, ok := PrincipalFromContext(ctx)
+	if !ok || id.AuthMethod != authkit.MethodCookie {
+		return ""
+	}
+	token, _ := ctx.Value(sessionTokenCtxKey{}).(string)
+	return token
 }
 
 // PrincipalFromContext returns the resolved Identity if the request was
@@ -176,43 +195,4 @@ func BearerToken(header string) (string, bool) {
 		return "", false
 	}
 	return tok, true
-}
-
-// bearerToken is the request-scoped wrapper used by the middleware
-// helpers in this file.
-func bearerToken(r *http.Request) (string, bool) {
-	return BearerToken(r.Header.Get("Authorization"))
-}
-
-func writeUnauthorized(w http.ResponseWriter, msg string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusUnauthorized)
-	_, _ = w.Write([]byte(`{"error":"unauthorized","message":` + quote(msg) + `}`))
-}
-
-// quote is a minimal JSON string-escape helper kept local to avoid
-// pulling encoding/json just for one error body.
-func quote(s string) string {
-	var b strings.Builder
-	b.WriteByte('"')
-	for _, r := range s {
-		switch r {
-		case '"', '\\':
-			b.WriteByte('\\')
-			b.WriteRune(r)
-		case '\n':
-			b.WriteString(`\n`)
-		case '\r':
-			b.WriteString(`\r`)
-		case '\t':
-			b.WriteString(`\t`)
-		default:
-			if r < 0x20 {
-				continue
-			}
-			b.WriteRune(r)
-		}
-	}
-	b.WriteByte('"')
-	return b.String()
 }

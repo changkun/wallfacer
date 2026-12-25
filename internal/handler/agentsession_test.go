@@ -522,7 +522,7 @@ func TestInterruptAgentMessage_NilAgentSession(t *testing.T) {
 // --- Agent-session round usage persistence ---
 
 // agentRoundStdout builds a stream-json result line with the supplied
-// tokens and cost. It matches the shape emitted by the agent container.
+// tokens and cost. It matches the shape that the agent prints.
 func agentRoundStdout(input, output, cacheRead, cacheCreation int, cost float64) []byte {
 	payload := map[string]any{
 		"type":           "result",

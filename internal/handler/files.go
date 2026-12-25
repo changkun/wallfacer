@@ -28,8 +28,8 @@ var skipDirs = map[string]bool{
 
 // GetFiles returns a flat list of files across all workspace directories.
 // Hidden directories and common generated/dependency directories are skipped.
-// Paths are prefixed with the workspace base name (matching the /workspace/<name>/
-// mount path inside containers), making them directly usable in task prompts.
+// Each path begins with the name of its workspace folder, which tells the
+// folders apart in a prompt.
 // Results are served from a per-workspace cache; see fileIndex for invalidation policy.
 func (h *Handler) GetFiles(w http.ResponseWriter, r *http.Request) {
 	workspaces := h.visibleWorkspaces(r.Context())

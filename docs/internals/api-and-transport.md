@@ -32,8 +32,6 @@ A handler declares each of its refusals once, with `newFailure`, and answers wit
 
 An address under `/api/` that no route has is refused in the same form: `unknown_endpoint`, or `method_not_allowed` for a known address with another method. Without this it would get the page of the console, which a client could take for a success.
 
-One check answers in a form of its own, `{"error": "forbidden", "message": "…"}`: the one for an administrator, in `internal/auth`.
-
 ## Who May Ask
 
 | A request presents | How | What it says |
@@ -43,9 +41,15 @@ One check answers in a form of its own, `{"error": "forbidden", "message": "…"
 | a session | the cookie of a browser that is signed in | who the caller is |
 | a token of latere.ai | `Authorization: Bearer <JWT>` | who the caller is |
 
-Which of them is enough, and where, is in [Sign-in and Identity](auth-and-identity.md#two-credentials).
+In cloud mode every call to the API needs one of them, also on a server without a key. Only `GET /api/debug/health` stays open there, for a probe. Which of them is enough elsewhere is in [Sign-in and Identity](auth-and-identity.md#two-credentials).
 
 `KeyInURL` marks event streams, the terminal, artifacts, pictures of the docs and the raw output of a task. It is a field of the route in `internal/apicontract/routes.go`, and it is `key_in_url` in the contract. A test fails when a handler opens an event stream or a WebSocket and its route is not marked.
+
+### What a Caller May See
+
+A task belongs to a person or to an organization, and [Tenant Filtering](data-and-storage.md#tenant-filtering) says who sees it. Lists and streams leave out the others. `Handler.WithTask` in `internal/handler/request.go` stands before every route under `/api/tasks/{id}`: a task that the caller may not see gets 404 `task_not_found`, as if there were none.
+
+The chat keeps the same rule. While the agent answers in a chat about such a task, a new message is refused with `chat_busy`, but without `thread_id` in `details`. Stopping the agent with `DELETE /api/agent` is refused with 409 `chat_agent_elsewhere`.
 
 ## The Way of a Request
 
@@ -61,15 +65,15 @@ flowchart LR
 | Trace | starts a span, except for `/metrics` |
 | Log and metrics | logs the request and counts it by the pattern of its route, so that a thousand tasks make one series |
 | Origin | refuses a changing request from the page of another site |
-| Session token bridge | copies the sign-in of the browser to the token file of the computer |
+| Session token bridge | copies the sign-in of the browser to the token file of the computer; does nothing in cloud mode, where a session is used only for the request it came with |
 | Session, token | read who the caller is; the token wins over the cookie |
-| Key | asks for the server key or for an identity that stands in for it |
+| Key | asks for the server key or for an identity that stands in for it; the console, `/metrics`, the sign-in and the sandbox proxy pass without |
 | Sign-in for pages | sends an anonymous browser that opens a page to the sign-in, in cloud mode |
 
 Then come the checks of the single route. `endpoint.guarded` in `internal/cli/endpoints.go` applies them in this order, and the table in the same file says which ones a route has:
 
 1. `principal`: somebody is signed in, where sign-in is possible. This is for comments on specs, and in cloud mode for feedback to a task.
-2. A workspace is open, otherwise 503 `no_workspace`. Every route asks for this unless it says `withoutStore`, as the settings, the workspaces, the docs and the stream of tasks do.
+2. `needsFolder`: a workspace is open, otherwise 503 `no_workspace`. This is for what makes work run in its folders: creating tasks and routines, running a routine, and feedback, resume, sync, test and review of a task. Starting a task with `PATCH /api/tasks/{id}` asks the same in its handler. Every other route also answers without a workspace, with an empty board.
 3. The body is not longer than 1 MiB, or `bodyLimit`: 512 KiB for feedback, 13 MiB for saving a file, 32 MiB for the whiteboard. A longer one gets 413 `body_too_large`.
 4. `superadmin`: the caller administers the platform. This is for rebuilding the search index.
 
@@ -79,7 +83,7 @@ Then come the checks of the single route. `endpoint.guarded` in `internal/cli/en
 
 - `GET /` is the console. A file of the build is sent as it is, and an address without a file extension gets the page, so that a link into the console works.
 - `GET /metrics` is for Prometheus, see [Metrics](#metrics).
-- `/internal/sandbox-proxy/…` is the [proxy for sandboxes](service-identity.md).
+- `/internal/sandbox-proxy/…` is the [proxy for sandboxes](service-identity.md). It checks its callers by a token of its own, so the server key is not asked for.
 
 ## Following Changes
 
@@ -153,7 +157,7 @@ The connection ends with its last shell. The server side is `internal/handler/te
 
 - `after` is the number of the last event that the client has. The next page is asked for with `next_after`.
 - `limit` is 200 unless given, and at most 1,000.
-- `types` names [kinds of events](data-and-storage.md#events), separated by commas. The two for prompts, `prompt_round` and `prompt_round_revert`, cannot be asked for.
+- `types` names [kinds of events](data-and-storage.md#events), separated by commas. An unknown one is refused.
 - `total_filtered` counts all events of these types after `after`.
 
 ## Contract and Types

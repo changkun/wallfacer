@@ -26,7 +26,7 @@ import (
 // switchable workspace manager (not the static fallback), so workspace CRUD and
 // activate-by-id can be driven end to end over the mux→handler→manager→store
 // path. The MockRunner's Cmd is "true", so created tasks stay in backlog and
-// never run; no container or trace compaction is involved.
+// never run; no agent or trace compaction is involved.
 func newWorkspaceTestServer(t *testing.T) (*httptest.Server, *workspace.Manager, string) {
 	t.Helper()
 	configDir := t.TempDir()

@@ -20,7 +20,7 @@ A **watcher** is a loop that looks at the board and acts on what it finds. `star
 
 Automatic push is not a watcher. It is the last step of the [commit pipeline](git-worktrees.md#commit-pipeline).
 
-All switches are off at first and are changed with `PUT /api/config`. `autoimplement`, `autotest`, `autosubmit` and `autosync` are stored with the workspace. `review` is only in memory and is off again after a restart. `autopush` is in the `.env` file and holds for all workspaces. Switching something on runs its watcher at once.
+All switches are off at first and are changed with `PUT /api/config`. `autoimplement`, `autotest`, `autosubmit`, `autosync` and `review` are stored with the workspace. `autopush` is in the `.env` file and holds for all workspaces. Switching something on runs its watcher at once.
 
 ### What Always Holds
 

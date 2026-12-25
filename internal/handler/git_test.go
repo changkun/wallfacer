@@ -1027,7 +1027,7 @@ func TestDiffCacheSkipsInProgress(t *testing.T) {
 func TestDiffCacheInvalidation(t *testing.T) {
 	t.Parallel()
 	repo := setupRepo(t)
-	h := newTestHandler(t)
+	h, _ := newTestHandlerWithWorkspacesFromRepo(t, repo)
 	ctx := context.Background()
 
 	wtDir := filepath.Join(t.TempDir(), "wt")

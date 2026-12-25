@@ -81,7 +81,7 @@ func validateBaseURL(ctx context.Context, u string) error {
 		return fmt.Errorf("bare IP addresses are not allowed as the base URL hostname")
 	}
 	// Require at least one dot to rule out single-label names like "localhost"
-	// or internal container names that may resolve to private addresses.
+	// or the names of a local network, which may resolve to private addresses.
 	if !strings.Contains(hostname, ".") {
 		return fmt.Errorf("hostname %q must be a fully qualified domain name (must contain at least one dot)", hostname)
 	}

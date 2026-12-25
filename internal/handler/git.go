@@ -156,10 +156,7 @@ func workspaceMutationBlockingTasks(ctx context.Context, s *store.Store, workspa
 // refuseIfTasksDepend answers the request when tasks still need the folder's
 // git state as it is, and reports whether it did.
 func (h *Handler) refuseIfTasksDepend(w http.ResponseWriter, r *http.Request, folder string) bool {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return true
-	}
+	s := h.currentStore()
 	blocking, err := workspaceMutationBlockingTasks(r.Context(), s, folder)
 	if err != nil {
 		fail(w, r, failInternal, err)
@@ -442,10 +439,7 @@ type taskDiff struct {
 // indefinitely; active tasks are cached for constants.DiffCacheTTL (10 s). ETag and
 // Cache-Control headers are set so browsers can issue conditional requests.
 func (h *Handler) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, err)

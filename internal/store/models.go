@@ -18,7 +18,7 @@ import (
 )
 
 // TaskUsage tracks token consumption and cost for a task across all turns.
-// Each container invocation in -p mode reports per-invocation totals (not
+// Each run of an agent in -p mode reports the totals of that run (not
 // session-cumulative), so values are accumulated directly without deltas.
 type TaskUsage struct {
 	InputTokens          int     `json:"input_tokens"`
@@ -49,8 +49,8 @@ func (u *TaskUsage) Add(other TaskUsage) {
 // It is recorded once at the start of Run() and stored alongside the task for
 // reproducibility auditing and debugging when results differ between runs.
 type ExecutionEnvironment struct {
-	ContainerImage  string     `json:"container_image"`  // e.g. "wallfacer-sandbox"
-	ContainerDigest string     `json:"container_digest"` // sha256 of image, empty if unavailable
+	ContainerImage  string     `json:"container_image"`  // set by earlier versions only
+	ContainerDigest string     `json:"container_digest"` // set by earlier versions only
 	ModelName       string     `json:"model_name"`       // e.g. "claude-opus-4-6"
 	APIBaseURL      string     `json:"api_base_url"`     // empty string = default Anthropic endpoint
 	Sandbox         harness.ID `json:"sandbox"`          // configured sandbox: "claude", "codex", etc.
@@ -152,7 +152,7 @@ const (
 	TaskKindRoutine TaskKind = "routine" // scheduler template; spawns instance tasks on its interval
 )
 
-// SandboxActivity identifies which phase of a task a container run belongs to.
+// SandboxActivity identifies which phase of a task a run of an agent belongs to.
 // The routing constants (Implementation through AgentSession) are used for
 // sandbox-per-activity configuration. Test and OversightTest are
 // usage-attribution-only values that appear in UsageBreakdown and turn logs.

@@ -87,7 +87,7 @@ func runWeb(args []string, frontendFS fs.FS) error {
 	// ids, stamps the principal, and fans out per org+repo.
 	commentStore := newCommentStore(context.Background(), logger)
 	coord.SetCommentService(coordinator.NewCommentService(commentStore, coordReg))
-	mux.Handle("GET /api/coordination/ws", auth.Auth(jwtValidator, http.HandlerFunc(coord.HandleWS)))
+	mux.Handle("GET /api/coordination/ws", auth.Auth(jwtValidator, handler.RefuseSignedOut, http.HandlerFunc(coord.HandleWS)))
 
 	// Same-origin RUM ingest for the SPA; forwards browser OTLP to the
 	// in-cluster collector. POST-scoped to avoid a ServeMux conflict with the
@@ -104,7 +104,7 @@ func runWeb(args []string, frontendFS fs.FS) error {
 		mux.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {
 			user := authClient.UserFromRequest(w, r)
 			if user == nil {
-				handler.RefuseSignedOut(w, r)
+				handler.RefuseSignedOut(w, r, nil)
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")

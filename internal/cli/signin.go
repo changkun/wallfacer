@@ -42,7 +42,9 @@ type account struct {
 	audience  string
 	validator *jwt.Validator
 	// tokens keeps the login of this machine, which `wallfacer auth login` and
-	// the latere command line share. It is nil when no file can hold it.
+	// the latere command line share. It is nil when no file can hold it, and in
+	// cloud mode, where a login belongs to the person who sent the request and
+	// is used for nobody else.
 	tokens cli.TokenStore
 	// ownRedirect is set when the redirect URL was derived from the listen
 	// address. One that was configured names the address the server is reached
@@ -67,14 +69,17 @@ func newAccount(settings serverSettings, addr, configDir string) (account, error
 		return account{}, errors.New("auth: client construction failed; check AUTH_* configuration")
 	}
 	audience := cmp.Or(settings.lookup("AUTH_AUDIENCE"), config.ClientID)
-	return account{
+	a := account{
 		config:      config,
 		client:      client,
 		audience:    audience,
 		validator:   auth.BuildValidator(config, settings.lookup("AUTH_JWKS_URL"), settings.lookup("AUTH_ISSUER"), audience),
-		tokens:      newCoordinationTokenStore(),
 		ownRedirect: configured.RedirectURL == "",
-	}, nil
+	}
+	if !settings.cloudMode {
+		a.tokens = newCoordinationTokenStore()
+	}
+	return a, nil
 }
 
 // offerDeviceSignIn lets the console sign in with a device code (RFC 8628). The
@@ -90,26 +95,25 @@ func offerDeviceSignIn(h *handler.Handler, a account) {
 
 // connectGitHub gives the console the GitHub connection of the signed-in
 // account. The credential comes from the identity service, which is asked with
-// the login of this machine.
+// the login of this machine or, when it keeps none, with the session of the
+// request.
 func connectGitHub(h *handler.Handler, configDir string, a account) {
 	if tokens, err := github.NewFileStore(filepath.Join(configDir, "github")); err != nil {
 		logger.Main.Warn("github: token store unavailable", "error", err)
 	} else {
 		h.SetGitHub(&github.Provider{Store: tokens})
 	}
-	if a.tokens == nil {
-		return
-	}
-	h.SetGitHubBroker(&github.HTTPBroker{
-		AuthBaseURL: a.config.AuthURL,
-		TokenSource: func(context.Context) (string, error) {
-			login, err := a.tokens.Load()
-			if err != nil || login == nil {
+	login := func(ctx context.Context) (string, error) { return auth.SessionToken(ctx), nil }
+	if a.tokens != nil {
+		login = func(context.Context) (string, error) {
+			token, err := a.tokens.Load()
+			if err != nil || token == nil {
 				return "", err
 			}
-			return login.AccessToken, nil
-		},
-	})
+			return token.AccessToken, nil
+		}
+	}
+	h.SetGitHubBroker(&github.HTTPBroker{AuthBaseURL: a.config.AuthURL, TokenSource: login})
 }
 
 // switchOffStrayRedirect switches the redirect sign-in off when the redirect URL

@@ -551,7 +551,7 @@ func TestAutoTester_SettleDelayDefersTrigger(t *testing.T) {
 	}
 
 	// Poll until the watcher transitions the task out of waiting.
-	// In the test environment the container runner is not available, so the
+	// In the test environment no agent is installed, so the
 	// task may end up in "failed" — the important thing is it left "waiting".
 	waittest.For(t, testwait.Limit, func() bool {
 		got, _ := h.store.GetTask(ctx, task.ID)

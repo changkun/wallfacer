@@ -15,7 +15,7 @@ A local server always has a key. When none is configured it generates one at the
 
 An identity stands in for the key in two cases: from the same computer, and from anywhere in cloud mode. A signed-in person on another computer therefore still needs the key of a local server, since that server does not decide by account who may use it.
 
-Some requests need neither: the console and its files, `/metrics`, and, from the same computer, `/login` and `/callback`. Signing out needs one of the two, because it signs the whole computer out. A sign-out that starts at latere.ai is announced through `/logout/notify` in a hidden frame, which can present neither, so a server with a key answers it 401 and its session stays until it is ended here.
+Some requests need neither: the console and its files, `/metrics`, and, from the same computer, `/login` and `/callback`. On a local server, signing out needs one of the two, because it signs the whole computer out. A sign-out that starts at latere.ai is announced through `/logout/notify` in a hidden frame, which can present neither, so a local server answers it 401 and its session stays until it is ended here. In cloud mode the sign-in and both ways to sign out are open to every computer.
 
 A request from another site is refused before all this: a changing request whose `Origin` or `Referer` names another host gets an error. A request without both headers, as from a script, passes.
 
@@ -61,7 +61,7 @@ A few routes refuse an anonymous caller although the server is local. Reading an
 
 ## GitHub
 
-Wallfacer has no GitHub sign-in of its own. A person connects GitHub to their latere.ai account, and the server asks there for a token with the sign-in of this computer (`github.HTTPBroker`). A token it got is kept per person in `~/.wallfacer/github`. Without a sign-in, or without that connection, the features that need GitHub say what is missing.
+Wallfacer has no GitHub sign-in of its own. A person connects GitHub to their latere.ai account, and the server asks there for a token with the sign-in of this computer (`github.HTTPBroker`), or in cloud mode with the session of the request. A token it got is kept per person in `~/.wallfacer/github`. Without a sign-in, or without that connection, the features that need GitHub say what is missing.
 
 ## Coordination
 
@@ -84,11 +84,11 @@ The coordinator runs inside `wallfacer web`, the server behind the public site. 
 
 - An anonymous browser that opens a page is sent to the sign-in and comes back to that page afterwards.
 - An identity is enough from any computer.
-- No server key is generated. **Set `WALLFACER_SERVER_API_KEY` as well.** Without a key nothing refuses an anonymous request to the API, and an anonymous caller sees all tasks.
+- No server key is generated. One that is configured stays valid for scripts, which then see the tasks of everybody. Without a key only a signed-in person reaches the API. `GET /api/debug/health` is then open, because a health check has nothing it could present.
 - The sign-in with a code and the folder chooser of the operating system are off.
 - Giving feedback to a task needs a signed-in person.
 
-The token file described above is one file also in cloud mode, and it holds the token of whoever made the last request with a session. The coordination connection and the requests for a GitHub token use that one.
+The token file described above belongs to one person, so a server in cloud mode neither reads nor writes it. It asks for a GitHub token with the session that came with the request, and gets none for a caller who has only the server key or a token. It has no connection to the coordinator, because that connection carries the comments of one person; the console shows no comments on specs.
 
 The sign-in is built for latere.ai through `latere.ai/x/pkg/authkit`. Another OpenID Connect provider does not work, because the cookie format, the list of organizations and the sign-out are specific to it.
 

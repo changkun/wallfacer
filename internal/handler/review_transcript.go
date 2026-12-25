@@ -105,10 +105,7 @@ type reviewTranscriptLine struct {
 // their markdown bodies, read from review's incrementally-written session dir.
 // A task without a review has an empty session ID and no forks.
 func (h *Handler) ReviewTranscript(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)

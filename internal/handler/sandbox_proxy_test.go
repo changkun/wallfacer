@@ -84,7 +84,7 @@ func proxyValidator(t *testing.T, jwksURL string) *jwt.Validator {
 	return auth.BuildValidator(oidc.Config{AuthURL: jwksURL}, jwksURL, "https://auth.latere.ai", "")
 }
 
-// proxyMux wires the three trust-plane routes exactly as
+// proxyMux wires the routes of the proxy exactly as
 // internal/cli/endpoints.go does, so tests exercise the same routing.
 func proxyMux(p *SandboxProxy) *http.ServeMux {
 	mux := http.NewServeMux()

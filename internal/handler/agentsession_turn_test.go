@@ -742,19 +742,24 @@ func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
 		}
 		t.Run(map[bool]string{false: "specs", true: "task"}[taskMode], func(t *testing.T) {
 			first, second := t.TempDir(), t.TempDir()
-			other, err := storetest.NewFileStore(t, t.TempDir())
+			wsMgr, err := workspace.NewManager(t.TempDir(), t.TempDir(), "", []string{first})
 			if err != nil {
 				t.Fatal(err)
 			}
-			var f *turnFixture
-			f = newTurnFixture(t, []string{first}, scriptedTurn{
+			opened := wsMgr.Snapshot()
+			other, err := wsMgr.Create("", []string{second}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f := newTurnFixtureWithStore(t, opened.Store, []string{first}, scriptedTurn{
 				stdout: agentSays("/spec-new specs/local/flow.md title=\"Flow\"\nBody.") + agentReply("s1", reply),
 				onLaunch: func() {
-					f.h.applySnapshot(workspace.Snapshot{Store: other, Workspaces: []string{second}, Key: "second", ScopedDataDir: "second"})
+					if _, err := wsMgr.SwitchByID(other.ID); err != nil {
+						t.Errorf("open the other workspace: %v", err)
+					}
 				},
 			})
-			f.h.workspace = nil // the switch below replaces what the handler reads
-			f.h.applySnapshot(workspace.Snapshot{Store: f.store, Workspaces: []string{first}, Key: "first", ScopedDataDir: "first"})
+			f.h.workspace = wsMgr
 			_, conversation := f.thread(t)
 			body := map[string]any{"message": "write it"}
 			id := seedTask(t, f.store, store.TaskStatusBacklog)
@@ -777,7 +782,7 @@ func TestAgentTurn_StaysInItsWorkspace(t *testing.T) {
 			if msgs, err := conversation.Messages(); err != nil || len(msgs) != 2 {
 				t.Errorf("messages = %+v (err %v), want the message and its reply", msgs, err)
 			}
-			for group, want := range map[string]int{"first": 1, "second": 0} {
+			for group, want := range map[string]int{opened.Key: 1, other.DataKey: 0} {
 				if recs, err := store.ReadAgentSessionUsage(f.h.configDir, group, time.Time{}); err != nil || len(recs) != want {
 					t.Errorf("usage records of %q = %d (err %v), want %d", group, len(recs), err, want)
 				}

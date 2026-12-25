@@ -4,15 +4,12 @@
 package auth
 
 import (
-	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/authkit/oidc"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // TestCookieAuth checks who a request is after CookieAuth. A caller a bearer
@@ -57,25 +54,5 @@ func TestCookieAuth(t *testing.T) {
 				t.Error("the request did not reach the next handler")
 			}
 		})
-	}
-}
-
-// TestUnauthorizedBodyIsJSON checks that a message with characters JSON
-// escapes still gives a body a client can parse.
-func TestUnauthorizedBodyIsJSON(t *testing.T) {
-	rec := httptest.NewRecorder()
-	writeUnauthorized(rec, "bad \"kid\" C:\\key\nnext\r\tend\x01")
-	var body struct {
-		Error   string `json:"error"`
-		Message string `json:"message"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &body, jsonopt.Read); err != nil {
-		t.Fatalf("body %q: %v", rec.Body.String(), err)
-	}
-	if want := "bad \"kid\" C:\\key\nnext\r\tend"; body.Error != "unauthorized" || body.Message != want {
-		t.Errorf("body = %+v, want error unauthorized and message %q", body, want)
-	}
-	if rec.Code != http.StatusUnauthorized || rec.Header().Get("Content-Type") != "application/json" {
-		t.Errorf("status = %d, content type = %q", rec.Code, rec.Header().Get("Content-Type"))
 	}
 }
