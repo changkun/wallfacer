@@ -66,19 +66,19 @@ fi
 # --- Resolve version ---
 BINARY="wallfacer-${OS}-${ARCH}${EXT}"
 if [ "$VERSION" = "latest" ]; then
-  # Use GitHub API to get the most recent release including prereleases/betas.
-  API_URL="https://api.github.com/repos/${REPO}/releases"
+  # A pre-release is installed only when WALLFACER_VERSION names it.
+  API_URL="https://api.github.com/repos/${REPO}/releases/latest"
   if command -v curl >/dev/null 2>&1; then
-    RELEASES="$(curl -fsSL "$API_URL")"
+    RELEASE="$(curl -fsSL "$API_URL")"
   elif command -v wget >/dev/null 2>&1; then
-    RELEASES="$(wget -qO- "$API_URL")"
+    RELEASE="$(wget -qO- "$API_URL")"
   else
     echo "Error: curl or wget is required." >&2
     exit 1
   fi
   # Consume the whole response before selecting a tag. An early-exiting grep
   # closes curl's pipe and hides download failures behind the parser's status.
-  VERSION="$(printf '%s\n' "$RELEASES" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | sed -n '1p')"
+  VERSION="$(printf '%s\n' "$RELEASE" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | sed -n '1p')"
   if [ -z "$VERSION" ]; then
     echo "Error: could not determine latest release version." >&2
     exit 1
@@ -127,6 +127,5 @@ esac
 
 echo ""
 echo "Get started:"
-echo "  wallfacer run"
-echo "  Open Settings to add a provider credential and select an installed harness."
-echo "  Check prerequisites with: wallfacer doctor"
+echo "  wallfacer run       opens the console in your browser"
+echo "  wallfacer doctor    checks the setup if something does not work"
