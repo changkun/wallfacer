@@ -24,11 +24,11 @@
 
 :where(.page-shell) .setup-list li {
   font-size: 14px;
-  color: var(--text-secondary);
+  color: var(--ink-2);
   line-height: 1.7;
   margin-bottom: 8px;
 }
 
 :where(.page-shell) .setup-list li strong {
-  color: var(--text);
+  color: var(--ink);
 }

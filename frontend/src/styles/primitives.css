@@ -22,9 +22,6 @@ button {
   text-transform: uppercase;
   color: var(--ink-3);
 }
-.muted {
-  color: var(--ink-3);
-}
 .link {
   display: inline-flex;
   align-items: center;
@@ -229,10 +226,6 @@ button {
   background: var(--tint-neutral);
   border-color: var(--rule-2);
   color: var(--ink-2);
-}
-.pill-brand {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
 }
 .pill-ok {
   background: var(--tint-green);

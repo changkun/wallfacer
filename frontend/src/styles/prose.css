@@ -87,7 +87,7 @@
 }
 
 .prose-content code {
-  background: var(--bg-input);
+  background: var(--bg-sunk);
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: 0.9em;
@@ -117,7 +117,7 @@
   margin: 0 0 14px;
   padding: 8px 14px;
   border-radius: var(--r-sm);
-  background: var(--bg-raised);
+  background: var(--bg-sunk);
   color: var(--ink-2);
   font-family: var(--font-sans);
   font-style: normal;
@@ -138,7 +138,7 @@
   text-align: left;
 }
 .prose-content th {
-  background: var(--bg-input);
+  background: var(--bg-sunk);
   font-weight: 600;
   color: var(--ink);
 }

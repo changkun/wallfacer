@@ -274,14 +274,14 @@ function copyInstall() {
   font-weight: 500;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .product-hero-text {
   margin-bottom: 44px;
 }
 .product-hero-text :deep(h1) {
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: clamp(2.2rem, 5.5vw, 3.8rem);
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -289,7 +289,7 @@ function copyInstall() {
 }
 .product-hero-text :deep(p) {
   font-size: clamp(1rem, 2.2vw, 1.2rem);
-  color: var(--text-secondary);
+  color: var(--ink-2);
   max-width: 42ch;
   margin: 18px auto 0;
   line-height: 1.5;
@@ -323,13 +323,13 @@ function copyInstall() {
 .section--spectrum {
   background:
     radial-gradient(ellipse 50% 60% at 50% 100%, var(--accent-glow) 0%, transparent 70%),
-    var(--bg-surface);
+    var(--bg-card);
   border-top: 1px solid var(--rule);
   border-bottom: 1px solid var(--rule);
 }
 .spectrum-heading {
   margin: 12px 0 8px;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: clamp(1.9rem, 3.5vw, 2.6rem);
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -339,7 +339,7 @@ function copyInstall() {
   margin: 0 auto 44px;
   max-width: 52ch;
   text-align: center;
-  color: var(--text-secondary);
+  color: var(--ink-2);
   line-height: 1.6;
 }
 
@@ -361,7 +361,7 @@ function copyInstall() {
 /* Larger section headlines */
 .harness-heading {
   margin: 12px 0 8px;
-  font-family: var(--font-display);
+  font-family: var(--font-sans);
   font-size: clamp(1.9rem, 3.5vw, 2.6rem);
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -399,7 +399,7 @@ function copyInstall() {
 .harness-card__name {
   font-size: 13px;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--ink-2);
   letter-spacing: 0.01em;
 }
 

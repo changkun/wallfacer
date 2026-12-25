@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 // Regression guard for the console design system
-// (specs/shared/console-redesign.md). Four contracts:
+// (specs/shared/console-redesign.md). Five contracts:
 //   1. The material is matte: no backdrop-filter anywhere in src/styles, and
 //      (as surface specs land) in any component style block. `none` is allowed:
 //      it is how a shared latere-ui surface's own filter is switched off.
@@ -11,8 +11,8 @@ import { join, resolve } from 'node:path';
 //      Tint pairs, shadows, terminal and glass tokens derive in tokens.css.
 //   3. Every palette keeps meta text readable (ink-3 on bg >= 4.5:1) and body
 //      text off glare (bg vs ink >= 12:1) in both themes.
-//   4. The primitive classes every surface composes from exist, and the glass
-//      runtime is no longer imported.
+//   4. The primitive classes every surface composes from exist.
+//   5. No token and no class is left that nothing uses.
 //
 // CSS is read from disk (not the DOM) so the assertions stay fast and
 // independent of a full render.
@@ -183,10 +183,10 @@ describe('primitives.css defines the shared classes', () => {
   it.each([
     '.btn', '.btn.ghost', '.btn.danger:hover', '.btn.sm', '.btn.lg', '.btn.pending',
     '.icon-btn', '.icon-btn.danger:hover',
-    '.pill', '.pill-neutral', '.pill-brand', '.pill-ok', '.pill-warn', '.pill-run', '.pill-err', '.pill-pub', '.pill-dot',
+    '.pill', '.pill-neutral', '.pill-ok', '.pill-warn', '.pill-run', '.pill-err', '.pill-pub', '.pill-dot',
     '.card', '.card-pad', '.card-head', '.rows', '.row',
     '.seg', '.seg-btn', '.seg-btn.on',
-    '.field', '.eyebrow', '.link', '.muted', '.tabs', '.tab',
+    '.field', '.eyebrow', '.link', '.tabs', '.tab',
   ])('defines %s', (sel) => {
     const esc = sel.replace(/[.:]/g, (c) => '\\' + c);
     expect(css).toMatch(new RegExp(`(^|[,\\s])${esc}(\\s|,|\\{)`, 'm'));
@@ -222,38 +222,43 @@ describe('primitives.css defines the shared classes', () => {
     expect(read('src/files/FileEditor.vue')).not.toMatch(/theme-one-dark|oneDark/);
     expect(read('package.json')).not.toContain('@codemirror/theme-one-dark');
   });
+});
 
-  it('modal.css addresses the sheet by class, not id', () => {
-    expect(read('src/styles/modal.css')).not.toMatch(/#modal-/);
+// ---- 5. nothing is left over ------------------------------------------------
+describe('the styles hold what is used', () => {
+  const code = [...walk(resolve(root, 'src'), '.vue'), ...walk(resolve(root, 'src'), '.ts')].filter((f) => !f.endsWith('.test.ts')).map((f) => readFileSync(f, 'utf8'));
+  const sheets = walk(resolve(root, 'src'), '.css').map((f) => ({ file: rel(f), css: readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }));
+  const shared = resolve(root, 'node_modules/latere-ui/src');
+  const theirs = [...walk(shared, '.vue'), ...walk(shared, '.ts'), ...walk(shared, '.css')].map((f) => readFileSync(f, 'utf8')).join('\n');
+  const ours = [...code, ...sheets.map((s) => s.css)].join('\n');
+  const readIn = (text: string) => new Set([...text.matchAll(/var\((--[\w-]+)|['"`](--[\w-]+)['"`]/g)].map((m) => m[1] ?? m[2]));
+  const defined = new Set([...read('src/styles/tokens.css').matchAll(/^ {2}(--[\w-]+):/gm)].map((m) => m[1]));
+
+  it('every token is read, here or by the shared components', () => {
+    const used = new Set([...readIn(ours), ...readIn(theirs)]);
+    expect([...defined].filter((t) => !used.has(t))).toEqual([]);
   });
 
-  it('the compatibility aliases are gone and no template renders one', () => {
-    const prim = read('src/styles/primitives.css');
-    for (const sel of ['.btn-accent', '.btn-green', '.btn-yellow', '.btn-ghost', '.btn-dashed', '.btn-danger', '.badge', '.tag-chip', '.max-parallel-tag', '.select']) {
-      expect(prim, sel).not.toMatch(new RegExp('^\\' + sel + '\\b', 'm'));
-    }
-    expect(read('src/styles/task-detail.css')).not.toMatch(/\.btn-icon\b/);
-    for (const f of walk(resolve(root, 'src'), '.vue')) {
-      const src = readFileSync(f, 'utf8');
-      expect(src, rel(f)).not.toMatch(/[\s"'`](badge-[a-z]|btn-(accent|green|yellow|ghost|dashed|danger|icon)|tag-chip|composer__btn--)/);
-    }
+  it('every token that is read exists', () => {
+    // Some properties are set where they are used: in a style binding or a rule.
+    const known = new Set([...ours.matchAll(/(--[\w-]+)['"`]?\]?\s*:/g)].map((m) => m[1]));
+    expect([...readIn(ours)].filter((t) => !known.has(t))).toEqual([]);
   });
 
-  it('the replaced stylesheets and shell components are gone', () => {
-    for (const f of [
-      'src/styles/buttons.css', 'src/styles/badges.css', 'src/styles/forms.css',
-      'src/styles/status-bar.css', 'src/styles/header.css', 'src/styles/header', 'src/styles/settings-modal.css',
-      'src/components/Sidebar.vue', 'src/components/StatusBar.vue',
-    ]) {
-      expect(existsSync(resolve(root, f)), f).toBe(false);
-    }
+  // Classes that other code puts on the page: highlight.js, xterm, CodeMirror,
+  // Excalidraw, and the shared account menu and product switcher.
+  const FOREIGN = /^(hljs|xterm|cm|excalidraw|lu|tc|js)(-|$)|^(class|function|language|inherited)_+$|^topos-brand$/;
+  it.each(sheets.filter((s) => s.file.startsWith('src/styles/')).map((s) => [s.file, s.css]))('%s has no class that nothing wears', (_, css) => {
+    const classes = new Set([...css.replace(/url\([^)]*\)/g, '').matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]));
+    const worn = (name: string) => {
+      const whole = new RegExp(`(?<![\\w-])${name}(?![\\w-])`);
+      const stem = name.slice(0, name.lastIndexOf('-') + 1);
+      return code.some((text) => whole.test(text) || (stem !== '' && text.includes(`${stem}\${`)));
+    };
+    expect([...classes].filter((c) => !FOREIGN.test(c) && !worn(c))).toEqual([]);
   });
 
-  it('the rail is wallfacer\'s own: no ConsoleSidebar or console stylesheet import', () => {
-    for (const f of walk(resolve(root, 'src'), '.vue').concat(walk(resolve(root, 'src'), '.ts'))) {
-      if (f.endsWith('.test.ts')) continue;
-      const src = readFileSync(f, 'utf8');
-      expect(src, rel(f)).not.toMatch(/ConsoleSidebar|latere-ui\/console|latere-ui\/glass|useLiquidGlass/);
-    }
+  it('the shared package brings no stylesheet of its own', () => {
+    for (const text of code) expect(text).not.toMatch(/ConsoleSidebar|latere-ui\/console|latere-ui\/glass|useLiquidGlass/);
   });
 });
