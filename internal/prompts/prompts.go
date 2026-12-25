@@ -1,14 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package prompts provides template-based rendering for all agent prompt
-// strings used throughout wallfacer. Templates live alongside this file as
-// *.tmpl files and are embedded into the binary at compile time via go:embed.
-//
-// The package exposes a Manager type that supports optional per-user overrides:
-// if ~/.wallfacer/prompts/<name>.tmpl exists it is used in place of the
-// embedded default. Package-level functions delegate to Default (no overrides)
-// for backward compatibility.
 package prompts
 
 import (

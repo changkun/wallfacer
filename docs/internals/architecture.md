@@ -175,15 +175,15 @@ sequenceDiagram
     B->>H: POST /api/tasks {prompt}
     H->>S: CreateTaskWithOptions()
     S->>S: saveTask() + notify()
-    S-->>SSE: SequencedDelta (new task)
+    S-->>SSE: TaskDelta (new task)
     H->>R: GenerateTitleBackground()
 
     B->>H: PATCH /api/tasks/{id} {status: in_progress}
     H->>S: UpdateTaskStatus()
-    S-->>SSE: SequencedDelta (status change)
+    S-->>SSE: TaskDelta (status change)
     H->>R: RunBackground()
 
-    R->>R: setupWorktrees() under worktreeMu
+    R->>R: ensureTaskWorktrees() under worktreeMu
     R->>G: CreateWorktree per workspace
     R->>S: UpdateTaskWorktrees()
 
@@ -217,7 +217,7 @@ sequenceDiagram
     R->>G: RemoveWorktree + delete branch
 
     R->>S: UpdateTaskStatus(done)
-    S-->>SSE: SequencedDelta (done)
+    S-->>SSE: TaskDelta (done)
 ```
 
 ### 1. Task creation

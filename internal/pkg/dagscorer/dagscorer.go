@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package dagscorer computes the longest downstream chain length (critical
-// path score) for nodes in a directed acyclic graph.
 package dagscorer
 
 // Score returns the length of the longest downstream dependency chain from

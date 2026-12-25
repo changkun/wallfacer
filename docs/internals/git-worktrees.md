@@ -17,7 +17,7 @@ graph LR
 
 ## Worktree Setup
 
-Called by `setupWorktrees()` in `internal/runner/worktree.go` when a task enters `in_progress`. Internally delegates to `ensureTaskWorktrees()` which is idempotent: if the worktree directory already exists and is a valid git repo, it is reused unchanged (e.g. when resuming a `waiting` task).
+A run starts with `prepareWorktrees()` (`internal/runner/execute.go`), which calls `ensureTaskWorktrees()` (`internal/runner/worktree.go`) unless the worktrees of an earlier run are in order. It is idempotent: if the worktree directory already exists and is a valid git repo, it is reused unchanged (e.g. when resuming a `waiting` task).
 
 For each configured workspace:
 

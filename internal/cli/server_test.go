@@ -626,8 +626,6 @@ func TestStatusResponseWriter_HijackSupported(t *testing.T) {
 	}
 }
 
-// TestNormalizeBrowserVisibleHostPort verifies address normalization for
-// different listener bind addresses.
 // fakeAddr is a net.Addr that returns a string without a host:port separator,
 // triggering the SplitHostPort error path in normalizeBrowserVisibleHostPort.
 type fakeAddr string

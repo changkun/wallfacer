@@ -1,28 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package envconfig reads and writes the wallfacer .env configuration file
-// (~/.wallfacer/.env).
+// Package envconfig reads and writes the settings file, ~/.wallfacer/.env: the
+// credentials, the models, the harness of each activity and the limits.
 //
-// The .env file holds authentication tokens, model selection, sandbox routing,
-// container resource limits, workspace paths, and other runtime settings.
-// [Parse] reads the file into a [Config] struct, and [Update] atomically modifies
-// it by merging an [Updates] struct, preserving fields whose pointer is left nil.
-// This ensures that concurrent reads and writes to the configuration file are safe.
+// [Parse] reads the file into a [Config]. [Update] changes the settings that an
+// [Updates] names and leaves the others, the comments and the unknown lines as
+// they are; the file is replaced as a whole, so a reader never sees half of it.
 //
-// # Connected packages
-//
-// Depends on [latere.ai/x/wallfacer/internal/pkg/atomicfile] for atomic writes
-// and [latere.ai/x/wallfacer/internal/harness] for agent-type parsing.
-// Consumed by [workspace] (env file path management), [runner] (container settings),
-// [handler] (serve/update env configuration), and [cli] (build container commands).
-// When adding a new .env variable, add the field to [Config], update [Parse],
-// add the key to knownKeys, and add the corresponding field to [Updates],
-// then update the handler and documentation.
-//
-// # Usage
-//
-//	cfg, err := envconfig.Parse("/path/to/.env")
-//	model := "claude-opus-5"
-//	err = envconfig.Update("/path/to/.env", envconfig.Updates{DefaultModel: &model})
+// A new setting needs a field in Config and one in Updates, a case in Parse and
+// its key in knownKeys. It is described in docs/guide/configuration.md.
 package envconfig
