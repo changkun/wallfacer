@@ -149,7 +149,7 @@ func TestCoordinator_FanOutPassesABrokenInstance(t *testing.T) {
 	broken := &refusingSender{}
 	reg.Join(Instance{
 		Principal: member,
-		Manifest:  NewManifest("inst_broken", "host", "dev", []WorkspaceRef{{Remote: testRepo}}, nil),
+		Manifest:  NewManifest("inst_broken", "dev", []WorkspaceRef{{Remote: testRepo}}, nil),
 		Conn:      broken,
 	})
 	healthy := joinInst(reg, "inst_ok", "u_2", "org_1")
@@ -173,7 +173,7 @@ func TestCoordinator_SyncSkipsWhatFails(t *testing.T) {
 	svc := NewCommentService(&scriptedStore{repos: map[string][]speccomment.Thread{"r1": nil, "r3": threads}}, NewRegistry())
 	served := Instance{
 		Principal: member,
-		Manifest:  NewManifest("inst_a", "host", "dev", []WorkspaceRef{{Remote: "r1"}, {Remote: "r2"}, {Remote: ""}, {Remote: "r3"}}, nil),
+		Manifest:  NewManifest("inst_a", "dev", []WorkspaceRef{{Remote: "r1"}, {Remote: "r2"}, {Remote: ""}, {Remote: "r3"}}, nil),
 	}
 	sent := &captureSender{}
 	served.Conn = sent

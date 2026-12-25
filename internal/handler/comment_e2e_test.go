@@ -55,7 +55,7 @@ func TestCommentEndToEndCrossInstance(t *testing.T) {
 			OptedIn:   func() bool { return true },
 			OnInbound: relay.HandleInbound,
 			Manifest: func() coordinator.Manifest {
-				return coordinator.NewManifest("inst_"+sub, sub, "dev",
+				return coordinator.NewManifest("inst_"+sub, "dev",
 					[]coordinator.WorkspaceRef{{Remote: repo}}, []string{"comments"})
 			},
 		})

@@ -10,11 +10,11 @@ import (
 func inst(id, sub, org string, remotes ...string) Instance {
 	ws := make([]WorkspaceRef, len(remotes))
 	for i, r := range remotes {
-		ws[i] = WorkspaceRef{Remote: r, LocalKey: "k" + id}
+		ws[i] = WorkspaceRef{Remote: r}
 	}
 	return Instance{
 		Principal: Principal{Sub: sub, OrgID: org},
-		Manifest:  NewManifest(id, "host-"+id, "v", ws, []string{"presence"}),
+		Manifest:  NewManifest(id, "v", ws, []string{"presence"}),
 	}
 }
 
@@ -83,8 +83,8 @@ func TestRegistryUpdateManifest(t *testing.T) {
 	r := NewRegistry()
 	r.Join(inst("i1", "alice", "org1", "github.com/a/b"))
 	// Workspace switch: now serving a different repo.
-	r.UpdateManifest("i1", NewManifest("i1", "host", "v",
-		[]WorkspaceRef{{Remote: "github.com/x/y", LocalKey: "k"}}, []string{"presence"}))
+	r.UpdateManifest("i1", NewManifest("i1", "v",
+		[]WorkspaceRef{{Remote: "github.com/x/y"}}, []string{"presence"}))
 
 	if got := len(r.InstancesForRemote("github.com/a/b")); got != 0 {
 		t.Fatalf("old remote still present: %d", got)

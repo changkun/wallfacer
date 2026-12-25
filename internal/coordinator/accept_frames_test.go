@@ -79,7 +79,7 @@ func servingManifest(remotes ...string) Manifest {
 	for _, r := range remotes {
 		refs = append(refs, WorkspaceRef{Remote: r})
 	}
-	return NewManifest("inst_a", "laptop", "v1", refs, []string{"comments"})
+	return NewManifest("inst_a", "v1", refs, []string{"comments"})
 }
 
 func TestCoordinator_HandshakeNeedsAnIdentity(t *testing.T) {

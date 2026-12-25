@@ -49,6 +49,9 @@ committed: the commit log already holds that.
   Topos, Cella, Lux and Drive entries. Wallfacer's own footer rules, which
   overrode the shared layout, are removed.
 
+- The connection that shares spec comments no longer sends the name of the
+  computer or an identifier of the workspace. The service never used them.
+
 ### API
 
 - `GET /api/tasks?archived=true` answers a page of the archived tasks as

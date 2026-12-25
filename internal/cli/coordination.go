@@ -5,8 +5,6 @@ package cli
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -141,10 +139,6 @@ func startCoordinationClient(ctx context.Context, configDir string, wsMgr *works
 		url = defaultCoordinationURL
 	}
 
-	hostLabel, _ := os.Hostname()
-	if hostLabel == "" {
-		hostLabel = "wallfacer"
-	}
 	version := Version
 	if version == "" {
 		version = "dev"
@@ -156,7 +150,7 @@ func startCoordinationClient(ctx context.Context, configDir string, wsMgr *works
 		URL:      url,
 		Token:    tokenFunc,
 		OptedIn:  gate.OptedIn,
-		Manifest: coordinationManifestFunc(instanceID, hostLabel, version, wsMgr),
+		Manifest: coordinationManifestFunc(instanceID, version, wsMgr),
 		Logger:   logger,
 	}
 	// Wire the comment relay to the connection: coordinator pushes flow into the
@@ -342,31 +336,24 @@ func coordinationMinter(oidcClient *oidc.Client, audience string) actorMinter {
 // client-side and normalized to the canonical host/owner/repo cross-machine
 // join key; local folder paths never leave the machine. A folder with no remote
 // contributes no repo identity and never joins org collaboration.
-func coordinationManifestFunc(instanceID, hostLabel, version string, wsMgr *workspace.Manager) func() coordinator.Manifest {
+func coordinationManifestFunc(instanceID, version string, wsMgr *workspace.Manager) func() coordinator.Manifest {
 	caps := []string{"comments"}
 	return func() coordinator.Manifest {
 		var refs []coordinator.WorkspaceRef
 		seen := make(map[string]bool)
 		if wsMgr != nil {
 			for _, snap := range wsMgr.AllActiveSnapshots() {
-				// LocalKey is the instance's own routing handle. Derive it from the
-				// workspace's stable DataKey, not the folder paths: it must stay
-				// constant when the workspace's folders are edited, and must never
-				// carry raw local paths across the wire (the data boundary forbids
-				// them). hashLocalKey keeps it an opaque digest. The coordinator
-				// ignores it anyway; it joins on the canonical remote.
-				localKey := hashLocalKey(snap.Key)
 				for _, path := range snap.Workspaces {
 					remote := coordinator.RepoKey(path)
 					if remote == "" || seen[remote] {
 						continue
 					}
 					seen[remote] = true
-					refs = append(refs, coordinator.WorkspaceRef{Remote: remote, LocalKey: localKey})
+					refs = append(refs, coordinator.WorkspaceRef{Remote: remote})
 				}
 			}
 		}
-		return coordinator.NewManifest(instanceID, hostLabel, version, refs, caps)
+		return coordinator.NewManifest(instanceID, version, refs, caps)
 	}
 }
 
@@ -416,14 +403,6 @@ func newCommentStore(ctx context.Context, log *slog.Logger) coordinator.CommentS
 	log.Error("coordination: spec comments NON-DURABLE (in-memory store)",
 		"reason", reason)
 	return coordinator.NewMemCommentStore()
-}
-
-// hashLocalKey turns the path-bearing workspace.GroupKey into an opaque hex
-// digest so no local filesystem path crosses the wire (the data boundary). The
-// hash is stable per machine, which is all the instance's own routing needs.
-func hashLocalKey(groupKey string) string {
-	sum := sha256.Sum256([]byte(groupKey))
-	return hex.EncodeToString(sum[:])
 }
 
 // coordinationDefault reads the server-side default for a signed-in instance.

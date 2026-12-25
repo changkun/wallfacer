@@ -77,7 +77,7 @@ func TestAcceptRegistersManifest(t *testing.T) {
 	conn := dial(t, url)
 	defer closeConn(conn)
 
-	m := NewManifest("inst_a", "laptop", "wallfacer/v1",
+	m := NewManifest("inst_a", "wallfacer/v1",
 		servesTestRemote,
 		[]string{"presence", "comments"})
 	writeFrame(t, conn, m)
@@ -120,11 +120,11 @@ func TestAcceptManifestUpdate(t *testing.T) {
 	conn := dial(t, url)
 	defer closeConn(conn)
 
-	writeFrame(t, conn, NewManifest("inst_a", "laptop", "v1", servesTestRemote, []string{"comments"}))
+	writeFrame(t, conn, NewManifest("inst_a", "v1", servesTestRemote, []string{"comments"}))
 	waittest.For(t, 2*time.Second, func() bool { return serving(reg) == 1 })
 
 	// Workspace-set change: re-send the manifest with a new remote.
-	writeFrame(t, conn, NewManifest("inst_a", "laptop", "v1",
+	writeFrame(t, conn, NewManifest("inst_a", "v1",
 		[]WorkspaceRef{{Remote: "github.com/o/r2"}}, []string{"presence"}))
 
 	waittest.For(t, 2*time.Second, func() bool { return len(reg.InstancesForRemote("github.com/o/r2")) == 1 })
@@ -136,7 +136,7 @@ func TestAcceptManifestUpdate(t *testing.T) {
 func TestAcceptLeaveOnClose(t *testing.T) {
 	url, reg := acceptHarness(t, Principal{Sub: "u_1", OrgID: "org_1"})
 	conn := dial(t, url)
-	writeFrame(t, conn, NewManifest("inst_a", "laptop", "v1", servesTestRemote, nil))
+	writeFrame(t, conn, NewManifest("inst_a", "v1", servesTestRemote, nil))
 	waittest.For(t, 2*time.Second, func() bool { return serving(reg) == 1 })
 
 	closeConn(conn)
@@ -165,12 +165,12 @@ func TestAcceptIgnoresUnknownFrameType(t *testing.T) {
 	conn := dial(t, url)
 	defer closeConn(conn)
 
-	writeFrame(t, conn, NewManifest("inst_a", "laptop", "v1", servesTestRemote, nil))
+	writeFrame(t, conn, NewManifest("inst_a", "v1", servesTestRemote, nil))
 	waittest.For(t, 2*time.Second, func() bool { return serving(reg) == 1 })
 
 	// An unknown frame type must not drop the connection: the frame after it is
 	// still read.
 	writeFrame(t, conn, map[string]any{"type": "totally-unknown-future-type"})
-	writeFrame(t, conn, NewManifest("inst_a", "laptop", "v1", []WorkspaceRef{{Remote: "github.com/o/r2"}}, nil))
+	writeFrame(t, conn, NewManifest("inst_a", "v1", []WorkspaceRef{{Remote: "github.com/o/r2"}}, nil))
 	waittest.For(t, 2*time.Second, func() bool { return len(reg.InstancesForRemote("github.com/o/r2")) == 1 })
 }

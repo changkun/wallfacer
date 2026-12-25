@@ -43,7 +43,7 @@ func connected(reg *coordinator.Registry) int { return len(reg.InstancesForRemot
 
 func manifestFor(id string) func() coordinator.Manifest {
 	return func() coordinator.Manifest {
-		return coordinator.NewManifest(id, "laptop", "wallfacer/test",
+		return coordinator.NewManifest(id, "wallfacer/test",
 			[]coordinator.WorkspaceRef{{Remote: testRemote}}, []string{"presence"})
 	}
 }
