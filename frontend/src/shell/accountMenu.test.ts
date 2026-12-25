@@ -3,6 +3,7 @@ import type { ServerConfig } from '../api/types';
 import { en } from '../i18n/en';
 import { useConfigStore } from '../stores/config';
 import { usePrefsStore } from '../stores/prefs';
+import { useToastStore } from '../ui/toast';
 import { Refusal, control, press, serve, show, stores } from '../../tests/page';
 import AccountMenu from './AccountMenu.vue';
 
@@ -107,11 +108,24 @@ describe('the account in the menu', () => {
     expect(sentTo.href).toBe('/login?org_id=&return_to=%2F');
   });
 
-  it('signs in for the organization when the server does not make the change', async () => {
-    await menu({}, { 'GET /api/me': { ...ada, orgs: [{ id: 'a&b', name: 'Design Studio' }] }, [SWITCH]: new Refusal(502, 'no answer') });
+  it('stays and says why when the server does not make the change', async () => {
+    const answers: Record<string, unknown> = { 'GET /api/me': ada, [SWITCH]: new Refusal(502, 'The sign-in service did not answer.') };
+    const { server } = await menu({}, answers);
     await press(/^Ada Lovelace/);
     await press(/^Design Studio/, panel()!);
-    expect(sentTo.href).toBe('/login?return_to=%2F&org_id=a%26b');
+    expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The organization was not changed. The sign-in service did not answer.']);
+    expect(sentTo.href).toBe('');
+    expect(control(/^Design Studio/, panel()!).textContent).not.toContain('Opening');
+    await press(/^Design Studio/, panel()!);
+    expect(server.sent(SWITCH), 'it can be tried again').toHaveLength(2);
+  });
+
+  it('signs in for the organization once the session has ended', async () => {
+    await menu({}, { 'GET /api/me': { ...ada, orgs: [{ id: 'a&b', name: 'Design Studio' }] }, [SWITCH]: new Refusal(401, 'Sign in to do this.') });
+    await press(/^Ada Lovelace/);
+    await press(/^Design Studio/, panel()!);
+    expect(sentTo.href).toBe('/login?org_id=a%26b');
+    expect(useToastStore().toasts).toEqual([]);
   });
 
   it('says why where the server cannot go to the page of the sign-in', async () => {

@@ -34,17 +34,23 @@ export const useAuthStore = defineStore('auth', () => {
     window.location.href = '/logout';
   }
 
-  /** Goes over to an organization, or to the personal account with an empty id. */
+  /**
+   * Goes over to an organization, or to the personal account with an empty id.
+   * It fails when the server refuses, and the session stays as it is.
+   */
   async function switchOrg(id: string): Promise<void> {
-    let next: string;
+    window.location.href = await signInTo(id);
+  }
+
+  /** The address that signs in to an organization. */
+  async function signInTo(id: string): Promise<string> {
     try {
-      const { redirect } = await api<OrganizationSwitch>('POST', '/api/me/switch-org', { org_id: id });
-      next = redirect || '/';
-    } catch {
-      // The sign-in for that organization gets there as well, or says why not.
-      next = `/login?return_to=%2F&org_id=${encodeURIComponent(id)}`;
+      return (await api<OrganizationSwitch>('POST', '/api/me/switch-org', { org_id: id })).redirect;
+    } catch (e) {
+      // Without a session there is none to end first.
+      if (e instanceof ApiError && e.status === 401) return `/login?org_id=${encodeURIComponent(id)}`;
+      throw e;
     }
-    window.location.href = next;
   }
 
   return { me, loaded, fetchMe, login, logout, switchOrg };

@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import AppIcon from '../ui/AppIcon.vue';
+import { useAction } from '../ui/action';
 import { useLayer } from '../ui/layers';
 import { usePlace } from '../ui/place';
 import { hint } from '../ui/shortcuts';
@@ -46,13 +47,16 @@ const THEMES = [['light', 'Light'], ['dark', 'Dark'], ['auto', 'System']] as con
 
 const PERSONAL = { id: '', name: 'Personal' };
 const organizations = computed(() => (me.value?.orgs?.length ? [PERSONAL, ...me.value.orgs] : []));
-const switching = ref('');
-function switchTo(id: string) {
+const change = useAction((id: string) => auth.switchOrg(id), { failed: 'The organization was not changed.' });
+/** The id of the organization that is being opened. */
+const switching = ref<string | null>(null);
+async function switchTo(id: string) {
   if (id === (me.value?.org_id ?? '')) return;
   // The switch goes through the same redirect as a sign-in.
   if (!signIn.redirectEnabled.value) return signIn.failRedirectUnavailable();
-  switching.value = id || 'personal';
-  void auth.switchOrg(id);
+  switching.value = id;
+  // Once it went through, the browser is on its way to another page.
+  if (!await change.run(id)) switching.value = null;
 }
 
 function start() {
@@ -93,11 +97,11 @@ function leave() {
         <div class="eyebrow account-group">Organization</div>
         <button
           v-for="o in organizations" :key="o.id" type="button" class="account-row" :aria-pressed="o.id === (me?.org_id ?? '')"
-          :disabled="switching !== ''" @click="switchTo(o.id)"
+          :disabled="switching !== null" @click="switchTo(o.id)"
         >
           <AppIcon :name="o.id ? 'folder' : 'user'" :size="14" />
           <span class="account-title">{{ o.name || o.id }}</span>
-          <span v-if="switching === (o.id || 'personal')" class="account-line">Opening…</span>
+          <span v-if="switching === o.id" class="account-line">Opening…</span>
           <span v-else-if="'owner' in o && o.owner" class="account-line">Owner</span>
           <AppIcon v-if="o.id === (me?.org_id ?? '')" class="account-check" name="check" :size="14" />
         </button>

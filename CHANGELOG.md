@@ -106,6 +106,9 @@ you update.
   When its chats could not be read, those of the workspace before it stayed on
   screen and could be written in. The console now says that they could not be opened.
 
+- When a change of the organization fails, the menu says why and you stay signed in.
+  It sent you to the sign-in page without a word.
+
 ### Servers
 
 - No address of a comment server is built in any more. Comments on specs still
