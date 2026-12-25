@@ -1,6 +1,6 @@
 ---
 title: Hosted Board Deployment
-status: drafted
+status: stale
 depends_on:
   - specs/cloud/latere-integration.md
   - specs/cloud/latere-integration/topos-remote-executor.md
@@ -15,6 +15,13 @@ dispatched_task_id: null
 ---
 
 # Hosted Board Deployment
+
+> **What no longer fits.** This page takes `wallfacer run` with a cloud mode as the
+> server. That mode is gone: `wallfacer run` is for the one person at the computer and
+> refuses to start with `WALLFACER_CLOUD`. A server for several people is `wallfacer
+> web`, which runs no agents, and what it shows of a board is question 1 of
+> [Local Edge and Server](local-edge-and-server.md#open-questions). The questions about
+> repositories below stay open for whoever hosts a board.
 
 What it takes to run the task board (`wallfacer run`) as a hosted workload.
 
@@ -31,9 +38,9 @@ static pages.
 
 ## What a hosted board adds
 
-A workload that runs `wallfacer run` in cloud mode
-(`WALLFACER_CLOUD=true`: sign-in is forced, and records are scoped to the
-principal and organization).
+A workload that runs the board for several people, with a forced sign-in and
+records scoped to the principal and organization. It was to be `wallfacer run`
+in the cloud mode of that time.
 
 | Concern | Hosted board | Owner |
 |---|---|---|
@@ -47,10 +54,10 @@ principal and organization).
 
 An image, a Deployment, and what they need:
 
-- Command `wallfacer run`, serving the board API and UI on `:8080`.
+- The command that serves the board API and UI on `:8080`.
 - A mounted data volume for the store.
 - Resource requests sized for the store and the automation loops.
-- Environment: `WALLFACER_CLOUD=true`, the `AUTH_*` set with the board's
+- Environment: the `AUTH_*` set with the board's
   redirect address and audience, the hosted
   executor's variables (`WALLFACER_AGENTS_URL`, `WALLFACER_HOSTED_MODEL`,
   `WALLFACER_HOSTED_MAX_COST`), and no provider key. A hosted run's model

@@ -45,8 +45,8 @@ Beyond environment constraints, many power users simply prefer terminal interfac
   - `wallfacer web` - separate public OIDC frontend server (`internal/server/web.go`); not the local task board. Out of scope here.
 - **Runtime**: tasks run host-only in dedicated git worktrees via `internal/executor/` (the `executor.Backend` interface). The native harness runs inside the server process. A task's configured harness is stored as `Sandbox harness.ID` ("claude", "codex", etc.) on `store.Task`.
 - **HTTP API**: all operations are exposed via REST, declared in `internal/apicontract/routes.go`. The web UI is a pure API client.
-- **SSE streams**: `GET /api/tasks/stream` pushes a full snapshot then incremental task-updated/task-deleted events; `GET /api/git/stream` pushes git status updates; `GET /api/tasks/{id}/logs` streams the output of a task as plain text while its agent works.
-- **WebSocket terminal**: `GET /api/terminal/ws` provides interactive host shell access (PTY-backed, `internal/handler/terminal.go`). It is declared in `internal/apicontract/routes.go` with the other routes.
+- **SSE streams**: `GET …/tasks/stream` pushes a full snapshot then incremental task-updated/task-deleted events; `GET …/git/stream` pushes git status updates; `GET …/tasks/{id}/logs` streams the output of a task as plain text while its agent works.
+- **WebSocket terminal**: `GET …/terminal/ws` provides interactive host shell access (PTY-backed, `internal/edge/terminal.go`). It is declared in `internal/apicontract/routes.go` with the other routes.
 - **Server auth**: API requests authenticate via a Bearer token (`WALLFACER_SERVER_API_KEY`, or the key that a local server without one writes to `<configDir>/server-api-key`) or an OIDC cookie/JWT identity. The TUI client uses the Bearer path.
 
 The existing `wallfacer status -watch` is a minimal terminal view: it polls and reprints a text table. It has no interactivity, no task management, no log viewing.
@@ -159,17 +159,17 @@ Pressing `n` opens a multi-line text input at the bottom of the screen (similar 
 +---------------------------------------------------------------------+
 ```
 
-Fields map to the `POST /api/tasks` payload: prompt, timeout, and sandbox (the `harness.ID` to run: claude, codex, ...). The fresh-start field has no counterpart in that request: `fresh_start` is a field of `PATCH /api/tasks/{id}`, for a retry.
+Fields map to the `POST …/tasks` payload: prompt, timeout, and sandbox (the `harness.ID` to run: claude, codex, ...). The fresh-start field has no counterpart in that request: `fresh_start` is a field of `PATCH …/tasks/{id}`, for a retry.
 
 For multi-line prompts, the input area expands. `Ctrl+Enter` or a dedicated key submits; `Esc` cancels.
 
 ### Feedback Input
 
-When a task is in `waiting` state, pressing `f` opens a similar input area for feedback text (`POST /api/tasks/{id}/feedback`). Pressing `d` marks it done (`POST /api/tasks/{id}/done`, with a confirmation prompt).
+When a task is in `waiting` state, pressing `f` opens a similar input area for feedback text (`POST …/tasks/{id}/feedback`). Pressing `d` marks it done (`POST …/tasks/{id}/done`, with a confirmation prompt).
 
 ### Log Streaming
 
-The Logs sub-view in the detail panel reads `GET /api/tasks/{id}/logs` (plain text, sent as it is written) and renders the output in a scrollable viewport:
+The Logs sub-view in the detail panel reads `GET …/tasks/{id}/logs` (plain text, sent as it is written) and renders the output in a scrollable viewport:
 
 - Auto-scroll follows new output (like `tail -f`).
 - `Shift+G` jumps to bottom, `g g` jumps to top.
@@ -179,7 +179,7 @@ The Logs sub-view in the detail panel reads `GET /api/tasks/{id}/logs` (plain te
 
 ### Diff View
 
-The Diff sub-view shows `GET /api/tasks/{id}/diff` output with syntax-highlighted diff rendering:
+The Diff sub-view shows `GET …/tasks/{id}/diff` output with syntax-highlighted diff rendering:
 
 - `+` lines in green, `-` lines in red, `@@` headers in cyan.
 - Scrollable viewport with the same navigation as logs.
@@ -201,18 +201,18 @@ Pressing `g` opens a floating menu:
 
 Each action maps to the corresponding endpoint and shows the result inline:
 
-- Push -> `POST /api/git/push`
-- Sync -> `POST /api/git/sync`
-- Rebase on main -> `POST /api/git/rebase-on-main`
-- Browse branches -> `GET /api/git/branches`
+- Push -> `POST …/git/push`
+- Sync -> `POST …/git/sync`
+- Rebase on main -> `POST …/git/rebase-on-main`
+- Browse branches -> `GET …/git/branches`
 
 ### Workspace Switcher
 
-Pressing `w` opens a workspace selection dialog. Lists the workspaces from `GET /api/workspaces`. Selecting one calls `POST /api/workspaces/{id}/activate` and refreshes the board.
+Pressing `w` opens a workspace selection dialog. Lists the workspaces from `GET /api/workspaces`. Selecting one calls `POST /api/workspaces/{id}/open` and shows its board; other clients stay where they are.
 
 ### Search
 
-Pressing `/` activates a search bar at the top. Typing filters tasks in real-time (calls `GET /api/tasks/search?q=...`). `Enter` selects the first match, `Esc` clears the search.
+Pressing `/` activates a search bar at the top. Typing filters tasks in real-time (calls `GET …/tasks/search?q=...`). `Enter` selects the first match, `Esc` clears the search.
 
 ### Responsive Layout
 
@@ -230,9 +230,9 @@ Terminal height affects how many tasks are visible per column. Columns with many
 
 The TUI keeps these connections open for live updates:
 
-1. **Task stream** (`GET /api/tasks/stream`): Receives a full snapshot followed by incremental task-updated/task-deleted events. On each event, the TUI model updates its task list and triggers a re-render. No polling.
-2. **Git stream** (`GET /api/git/stream`): Receives git status updates for the header bar.
-3. **Log stream** (`GET /api/tasks/{id}/logs`, plain text): Connected when viewing a specific task's logs. Disconnected when switching away.
+1. **Task stream** (`GET …/tasks/stream`): Receives a full snapshot followed by incremental task-updated/task-deleted events. On each event, the TUI model updates its task list and triggers a re-render. No polling.
+2. **Git stream** (`GET …/git/stream`): Receives git status updates for the header bar.
+3. **Log stream** (`GET …/tasks/{id}/logs`, plain text): Connected when viewing a specific task's logs. Disconnected when switching away.
 
 SSE connections are managed by a background goroutine that feeds events into Bubble Tea's message channel via `tea.Cmd`. This keeps the update loop clean:
 
@@ -334,7 +334,7 @@ The `tasks` slice can decode the server's task JSON directly or use a local mirr
 | `main.go` | Dispatch `tui` subcommand to `cli.RunTUI` |
 | `internal/cli/cli.go` | Add `tui` to `PrintUsage` command list |
 
-**Deliverable:** Board panel renders tasks grouped by column. Navigation with `j`/`k`, column jumps with `1`-`6`. No detail panel yet. Reads task list via `GET /api/tasks` on startup.
+**Deliverable:** Board panel renders tasks grouped by column. Navigation with `j`/`k`, column jumps with `1`-`6`. No detail panel yet. Reads task list via `GET …/tasks` on startup.
 
 **Effort:** Medium.
 
@@ -369,7 +369,7 @@ The `tasks` slice can decode the server's task JSON directly or use a local mirr
 | File | Change |
 |------|--------|
 | `internal/tui/input.go` (new) | Task creation form, feedback input, confirmation dialogs |
-| `internal/tui/actions.go` (new) | API calls for task mutations (PATCH `/api/tasks/{id}`, POST feedback/done/resume/sync/test, DELETE) |
+| `internal/tui/actions.go` (new) | API calls for task mutations (PATCH `…/tasks/{id}`, POST feedback/done/resume/sync/test, DELETE) |
 | `internal/tui/model.go` | Wire action keybindings to input flows |
 | `internal/tui/statusbar.go` (new) | Context-sensitive key hints |
 
@@ -381,10 +381,10 @@ The `tasks` slice can decode the server's task JSON directly or use a local mirr
 
 | File | Change |
 |------|--------|
-| `internal/tui/diff.go` (new) | Diff viewer (`GET /api/tasks/{id}/diff`) with syntax highlighting and folding |
-| `internal/tui/events.go` (new) | Event timeline viewer (`GET /api/tasks/{id}/events`) |
-| `internal/tui/oversight.go` (new) | Oversight summary display (`GET /api/tasks/{id}/oversight`) |
-| `internal/tui/usage.go` (new) | Turn usage / cost display (`GET /api/tasks/{id}/turn-usage`) |
+| `internal/tui/diff.go` (new) | Diff viewer (`GET …/tasks/{id}/diff`) with syntax highlighting and folding |
+| `internal/tui/events.go` (new) | Event timeline viewer (`GET …/tasks/{id}/events`) |
+| `internal/tui/oversight.go` (new) | Oversight summary display (`GET …/tasks/{id}/oversight`) |
+| `internal/tui/usage.go` (new) | Turn usage / cost display (`GET …/tasks/{id}/turn-usage`) |
 
 **Deliverable:** All detail tabs are functional.
 
@@ -395,8 +395,8 @@ The `tasks` slice can decode the server's task JSON directly or use a local mirr
 | File | Change |
 |------|--------|
 | `internal/tui/git.go` (new) | Git operations floating menu (push, sync, rebase-on-main, branches) |
-| `internal/tui/workspace.go` (new) | Workspace selection dialog (`GET /api/workspaces`, `POST /api/workspaces/{id}/activate`) |
-| `internal/tui/search.go` (new) | Search bar with live filtering (`GET /api/tasks/search`) |
+| `internal/tui/workspace.go` (new) | Workspace selection dialog (`GET /api/workspaces`, `POST /api/workspaces/{id}/open`) |
+| `internal/tui/search.go` (new) | Search bar with live filtering (`GET …/tasks/search`) |
 
 **Deliverable:** Git push/sync/rebase, workspace switching, task search all work from TUI.
 
@@ -407,11 +407,11 @@ The `tasks` slice can decode the server's task JSON directly or use a local mirr
 | File | Change |
 |------|--------|
 | `internal/cli/tui.go` | Start server in-process on ephemeral port when `--addr` not given |
-| `internal/edge/server.go` | Reuse the existing `initServer` setup (already used by `run`); start it without the browser-open step |
+| `internal/edge/server.go` | Reuse the existing `Start` setup (already used by `run`); start it without the browser-open step |
 
 **Deliverable:** `wallfacer tui` works with zero flags: starts server internally, no browser.
 
-**Effort:** Low. `initServer` already exists and `run` already supports a no-browser path; this reuses it and connects the TUI client to `sc.ActualPort`.
+**Effort:** Low. `edge.Start` already exists and `run` already supports a no-browser path; this reuses it and connects the TUI client to `sc.ActualPort`.
 
 ### Phase 8 - Tests, docs, polish
 
@@ -430,12 +430,12 @@ The `tasks` slice can decode the server's task JSON directly or use a local mirr
 
 | Pattern | Source | Reused For |
 |---------|--------|------------|
-| SSE client | `frontend/src/shell/useLiveTasks.ts` (`/api/tasks/stream`) and `frontend/src/lib/useSse.ts` | Go SSE client for task/git streams |
+| SSE client | `frontend/src/shell/useLiveTasks.ts` (`…/tasks/stream`) and `frontend/src/lib/useSse.ts` | Go SSE client for task/git streams |
 | Task list rendering | `frontend/src/board/TaskCard.vue` and the columns in `BoardColumns.vue` | Board panel task grouping and display |
 | Log streaming | `frontend/src/task/open/TranscriptView.vue` | Log viewer with auto-scroll |
 | Diff rendering | `frontend/src/task/open/DiffFileView.vue` | Diff viewer with color highlighting |
 | API client patterns | `internal/apicontract/routes.go` (route catalog) | Go HTTP client for all endpoints |
-| Server startup | `internal/edge/server.go` (`initServer`) | Embedded server for standalone mode |
+| Server startup | `internal/edge/server.go` (`edge.Start`) | Embedded server for standalone mode |
 | Status display | `internal/cli/status.go` (`statusOrder`, ANSI colors) | Base patterns for terminal task display |
 
 ---
@@ -475,7 +475,7 @@ Both should be supported. The inline textarea for quick prompts, `$EDITOR` for c
 ### 5. SSH and remote access
 
 When connecting to a remote wallfacer server via `wallfacer tui --addr http://remote:8080`:
-- **Authentication**: The `--api-key` flag or `WALLFACER_SERVER_API_KEY` env var provides the Bearer token, matching the server's `BearerAuthMiddleware`.
+- **Authentication**: The `--api-key` flag or `WALLFACER_SERVER_API_KEY` env var provides the Bearer token, which the server asks for (`requireKey` in `internal/edge/access.go`).
 - **Latency**: SSE events may arrive with delay. The TUI should show "last updated" timestamps and handle reconnection gracefully.
 - **Network interruption**: The SSE client should reconnect with backoff. During disconnection, the board shows a "disconnected" indicator and the last-known state.
 
@@ -487,7 +487,7 @@ When connecting to a remote wallfacer server via `wallfacer tui --addr http://re
 
 ### 7. Concurrent terminal usage
 
-Users may run the TUI in one tmux pane while using a host shell or the web terminal (`/api/terminal/ws`) in another. The TUI must not interfere with other terminal sessions. Since it runs in an alternate screen buffer (Bubble Tea default), switching away and back should restore the display cleanly.
+Users may run the TUI in one tmux pane while using a host shell or the web terminal (`…/terminal/ws`) in another. The TUI must not interfere with other terminal sessions. Since it runs in an alternate screen buffer (Bubble Tea default), switching away and back should restore the display cleanly.
 
 ### 8. Startup time
 
@@ -531,6 +531,6 @@ The TUI should render the first frame within 200ms. This means:
 
 3. **Theme customization?** The Lip Gloss styles could be configurable via a `~/.wallfacer/tui-theme.toml` file. Power users expect this from terminal tools, but it adds scope. Could ship with a sensible default and add theming later.
 
-4. **Batch task creation?** The web UI supports batch task creation with dependency wiring (`POST /api/tasks/batch`). Replicating the full batch UI in a terminal is complex. Options: support a simpler single-task-at-a-time flow, or allow pasting/piping a JSON batch spec. The `$EDITOR` integration could open a YAML/JSON template for batch creation.
+4. **Batch task creation?** The web UI supports batch task creation with dependency wiring (`POST …/tasks/batch`). Replicating the full batch UI in a terminal is complex. Options: support a simpler single-task-at-a-time flow, or allow pasting/piping a JSON batch spec. The `$EDITOR` integration could open a YAML/JSON template for batch creation.
 
 5. **Integration with `wallfacer status -watch`?** The existing watch mode is a simpler, non-interactive terminal view. Should it be deprecated in favor of `tui`, or kept as a lightweight alternative for monitoring without interactivity? Keeping both seems reasonable: `status -watch` for passive monitoring, `tui` for active management.

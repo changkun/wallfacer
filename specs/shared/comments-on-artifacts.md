@@ -258,7 +258,7 @@ line is. This goes away:
 | `POST /api/comments/rounds` | Send threads to the agent |
 | `GET /api/comments/stream` | Threads that changed, for the visible workspaces only |
 
-`/api/spec-comments*` is removed in the step that moves specs over.
+`…/spec-comments*` is removed in the step that moves specs over.
 
 ## Assumptions
 

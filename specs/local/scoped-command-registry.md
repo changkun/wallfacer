@@ -22,7 +22,7 @@ dispatched_task_id: null
 
 ## Overview
 
-Slash commands (`/summarize`, `/break-down`, `/validate`, ...) today live in `internal/agentsession/commands.go` and are served only at `GET /api/agent/commands`. The chat is the only UI that can trigger them.
+Slash commands (`/summarize`, `/break-down`, `/validate`, ...) today live in `internal/agentsession/commands.go` and are served only at `GET …/agent/commands`. The chat is the only UI that can trigger them.
 
 This spec promotes the command registry to a cross-surface mechanism: commands declare which UI surfaces they apply to ("planning", "task create", "task waiting", ...), and each surface queries the registry scoped to itself. The immediate motivator is letting the task board's prompt input (`frontend/src/task/PromptField.vue`, the field in which a new task is written, a task is edited, and an open task is answered) trigger commands that make sense when drafting a task, without dragging planning-only commands along with them.
 
@@ -40,16 +40,16 @@ The concrete shape today is flat and has no scope concept anywhere:
 - `Expand(input, focusedSpec string) (string, bool)` takes the focused-spec string directly, not a context struct. Internally it builds an `expandData{ FocusedSpec, Args, WordLimit, Title, State }` and renders the matching template, returning the original input and `false` when the input is not a known slash command.
 - The registry is a `*agentsession.CommandRegistry`, constructed in `internal/handler/handler.go` and stored on the handler as `commandRegistry`.
 
-`GET /api/agent/commands` (declared in `internal/apicontract/routes.go`, `Name: "GetAgentCommands"`) returns the full list via `commandRegistry.Commands()`. The chat composer asks for it each time a word that begins with `/` is started.
+`GET …/agent/commands` (declared in `internal/apicontract/routes.go`, `Name: "GetAgentCommands"`) returns the full list via `commandRegistry.Commands()`. The chat composer asks for it each time a word that begins with `/` is started.
 
-On the frontend, `frontend/src/ui/markdown/MarkdownField.vue` is the field in which every text is written, and `useSuggestions.ts` beside it is its menu: it takes a list of sources, and a source says which word at the cursor it answers to, how its suggestions are loaded, and how they are matched. `ChatComposer.vue`, the composer of every chat, gives it two sources: one for `/`, which **hardcodes** `/api/agent/commands`, and `fileSource` for `@`.
+On the frontend, `frontend/src/ui/markdown/MarkdownField.vue` is the field in which every text is written, and `useSuggestions.ts` beside it is its menu: it takes a list of sources, and a source says which word at the cursor it answers to, how its suggestions are loaded, and how they are matched. `ChatComposer.vue`, the composer of every chat, gives it two sources: one for `/`, which **hardcodes** `…/agent/commands`, and `fileSource` for `@`.
 
 The fields of a task (`TaskForm.vue`, `ReplyForm.vue`) give the same menu the file source only, so `/` does nothing there. There is no command registry for the board and no surface-scoping concept anywhere.
 
 ## Problems
 
 1. **Commands are trapped in the planning namespace.** Adding a task-board command (e.g. `/describe foo` to inject a file description) requires inventing a parallel registry or awkwardly extending the planning one.
-2. **No scoping model.** Even if the task board queried `/api/agent/commands`, it would see planning-only commands (`/impact`, `/wrapup`) that reference `FocusedSpec` and have no meaning on the board.
+2. **No scoping model.** Even if the task board queried `…/agent/commands`, it would see planning-only commands (`/impact`, `/wrapup`) that reference `FocusedSpec` and have no meaning on the board.
 3. **Template context is monolithic.** The `expandData` struct mixes variables from different surfaces (`FocusedSpec`, `Args`, `WordLimit`, `Title`, `State`). Adding a task-board command with its own context (`WorkspaceGroup`, `TaskID`) means either bloating the struct or forking the expansion path.
 4. **Discovery is one-off.** The only way to see "what commands exist and where" is to read `commands.go`. No CLI or API surfaces the catalog with scope metadata.
 5. **Hidden coupling to planning.** The registry type is `*agentsession.CommandRegistry` and lives in the chat-session package. Other handlers that want commands (task board, waiting-task feedback) have no clean way to consume the same registry.
@@ -84,7 +84,7 @@ Commands that live in multiple scopes must only reference context variables avai
 
 ### API
 
-Replace (or alias) `GET /api/agent/commands` with `GET /api/commands?scope=<scope>`. The response is unchanged in shape (a list of `{name, description, usage}`); what changes is that the caller selects which slice of the catalog to receive.
+Replace (or alias) `GET …/agent/commands` with `GET /api/commands?scope=<scope>`. The response is unchanged in shape (a list of `{name, description, usage}`); what changes is that the caller selects which slice of the catalog to receive.
 
 Expansion remains server-side: each handler that accepts input from its surface calls `registry.Expand(scope, input, ctx)` which chooses the right template and renders it. The planning flow continues to expand at message-send time (`internal/handler/agentsession_send.go`); the task-board flow expands at task-create time before the prompt is persisted and sent to the executor.
 
@@ -126,7 +126,7 @@ A small file (`internal/commands/scopes.go`) enumerates the valid scopes and the
 
 The 12 existing planning commands move to `internal/commands/` with `scopes: ["planning"]`. The planning handler continues to call `registry.Commands("planning")` and `registry.Expand("planning", ...)`; behavior for existing callers is preserved.
 
-`GET /api/agent/commands` remains as an alias (or redirects to `/api/commands?scope=planning`) for a deprecation window, then is removed. `ChatComposer.vue` is updated alongside.
+`GET …/agent/commands` remains as an alias (or redirects to `/api/commands?scope=planning`) for a deprecation window, then is removed. `ChatComposer.vue` is updated alongside.
 
 ### New task-board commands (out of spec, but motivating example)
 
@@ -145,7 +145,7 @@ These commands are not part of this spec; they are justifications for why the re
   - `Expand` renders with the right context; unknown slash names are passed through unchanged.
   - Multi-scope commands are returned for each of their scopes and render correctly under each.
 - Handler tests:
-  - `/api/commands?scope=planning` returns the same payload the old `/api/agent/commands` did (golden-file comparison against a snapshot).
+  - `/api/commands?scope=planning` returns the same payload the old `…/agent/commands` did (golden-file comparison against a snapshot).
   - Invalid scope returns 400.
 - Migration regression:
   - All 12 existing planning commands expand to byte-identical output before and after the move.

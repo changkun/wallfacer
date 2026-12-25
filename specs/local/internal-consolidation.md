@@ -38,7 +38,7 @@ lifecycle of a spec and the change of a task's prompt from a chat share.
 
 - One helper for the lifecycle handlers. The per-handler delta is the target
   state and validation predicate, which parameterize cleanly. Risk: medium.
-  In the code: `POST /api/specs/transition` has one handler, `SpecTransition` in
+  In the code: `POST …/specs/transition` has one handler, `SpecTransition` in
   `internal/handler/specs_transition.go`, with a function per action in
   `specActions`.
 - One function that commits a change of specs. Risk: medium.

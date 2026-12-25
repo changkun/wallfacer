@@ -33,7 +33,7 @@ There is also no way to keep a development server running while iterating across
 - **Task execution**: Runs the selected harness CLI (Claude Code, Codex, Cursor, OpenCode or Pi) directly as a host process via `internal/executor` (`HostBackend`); the native harness runs in-process instead. There are no containers. The agent works on the code, and what it starts ends with its turn.
 - **Process lifecycle**: Each task turn launches one host process (an `os/exec.Cmd` wrapped by `executor.Handle`), torn down after the agent finishes the turn.
 - **Worktrees**: Per-task git worktrees provide isolated copies of the codebase on the host (under `<configDir>/worktrees/`). The host process runs with `cmd.Dir` set to the worktree (or workspace) path. See `internal/runner/worktree.go`, `workDir` in `internal/runner/home.go`, which picks the folder, and `processSpec` in `internal/runner/agent.go`, which describes the process.
-- **Log streaming**: `GET /api/tasks/{id}/logs` streams the output of a task as plain text while its agent works, backed by `internal/pkg/livelog`. Works for agent output, not for arbitrary processes.
+- **Log streaming**: `GET …/tasks/{id}/logs` streams the output of a task as plain text while its agent works, backed by `internal/pkg/livelog`. Works for agent output, not for arbitrary processes.
 - **Env file**: The agent process inherits a merged environment built from the environment of the server, `executor.Spec.EnvFile` (the wallfacer `.env` with LLM tokens, default `<configDir>/.env`) and `Spec.Env` on top. There is no separate app-level env file.
 - **Static artifacts**: self-contained HTML files under `<workspace>/artifacts/` are served and listed in a gallery ([static-artifacts](../.archive/local/static-artifacts.md)). That is the lightweight end of this feature: files only, no build step and no process.
 - **No**: Dev server, build pipeline, long-lived process manager, or any way to run user code as part of a serve session.
@@ -231,7 +231,7 @@ Response: `200 OK` with `ServeSession`. App-level secrets from `<configDir>/serv
 Stops the running process and moves the session to `"stopped"`. Response: `200 OK`.
 
 **`GET /api/serve/logs`**
-SSE stream. Tails the serve process output via `internal/pkg/livelog`, as `GET /api/tasks/{id}/logs` does for a task, with keepalive heartbeats. Streams stdout and stderr interleaved.
+SSE stream. Tails the serve process output via `internal/pkg/livelog`, as `GET …/tasks/{id}/logs` does for a task, with keepalive heartbeats. Streams stdout and stderr interleaved.
 
 **`PATCH /api/serve`**
 ```json
@@ -383,7 +383,7 @@ When a serve session is running, the panel exposes a log view (reuse the termina
 
 ### State Store + SSE Integration
 
-Add a small Pinia store (`frontend/src/serve/serve.ts`, new) for serve session state, mirroring `frontend/src/stores/tasks.ts`. The serve session state is broadcast over the existing task SSE stream (`GET /api/tasks/stream`) as a new event type so the sidebar control updates without polling:
+Add a small Pinia store (`frontend/src/serve/serve.ts`, new) for serve session state, mirroring `frontend/src/stores/tasks.ts`. The serve session state is broadcast over the existing task SSE stream (`GET …/tasks/stream`) as a new event type so the sidebar control updates without polling:
 
 ```json
 { "type": "serve", "data": { /* ServeSession */ } }

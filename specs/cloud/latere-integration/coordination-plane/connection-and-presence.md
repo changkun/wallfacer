@@ -45,14 +45,14 @@ and they do not merge:
 
 1. **Browser to local instance.** The board talks to its own serving instance
    over the SSE stream it already has (`internal/handler/stream.go`,
-   `GET /api/tasks/stream`), plus a planned `POST /api/presence/focus`. There is
+   `GET …/tasks/stream`), plus a planned `POST /api/presence/focus`. There is
    no second SSE endpoint and no WebSocket on this leg, as
    [multi-user-collaboration](../../../identity/multi-user-collaboration.md)
    plans it. The planned browser event is `event: presence` with
    `{present: [{id, name, avatar, role, focus}]}`.
 2. **Instance to coordinator.** A signed-in, opted-in instance holds one
    long-lived outbound WSS to the coordinator. It uses
-   `github.com/coder/websocket`, as `internal/handler/terminal.go` does, and is
+   `github.com/coder/websocket`, as `internal/edge/terminal.go` does, and is
    outbound-only, so it traverses NAT with no inbound exposure.
 
 The coordinator is the source of each browser's `present[]` list; the browser

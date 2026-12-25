@@ -53,7 +53,7 @@ the browser's event.
 Restating the parent's rule, because this leaf touches both:
 
 1. **Browser to its instance.** The board uses its SSE stream
-   (`internal/handler/stream.go`, `GET /api/tasks/stream`) and
+   (`internal/handler/stream.go`, `GET …/tasks/stream`) and
    `POST /api/presence/focus`. The browser-facing event is `event: presence` with
    `{present: [{id, name, avatar, role, focus}]}`.
 2. **Instance to coordinator: the presence frames** on leaf 1's WSS.

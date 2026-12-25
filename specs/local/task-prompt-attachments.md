@@ -39,7 +39,7 @@ Let users drag-and-drop or click-select files and images onto the form of a task
 - **Reading a task**: the open task (`frontend/src/task/open/TaskDialog.vue` and its tabs) has no attachment surface.
 - **Task model**: `internal/store/models.go`, `Task` struct. Every optional field uses `omitempty`, so adding a slice field needs no migration.
 - **Per-task blob storage**: a blob is a named byte payload of one task. `Store.ReadBlob(taskID, key)` and `Store.ListBlobs(taskID, prefix)` (`internal/store/store.go`) read them; `backend.SaveBlob(taskID, key, data)` writes them (used by `internal/store/io.go` `SaveTurnOutput` for `outputs/turn-NNNN.json`, and by `oversight.json`, `summary.json`, `tombstone.json`). Keys are slash-namespaced paths under the task data dir.
-- **Blob serving precedent**: `internal/handler/tasks_events.go` `ServeOutput` serves `outputs/<filename>` via `ReadBlob`, and refuses a file name with `/` or `..` in it. It is wired in `internal/edge/endpoints.go` (the `ServeOutput` entry pulls the `{id}` and `{filename}` path values). The route is declared in `internal/apicontract/routes.go` as `GET /api/tasks/{id}/outputs/{filename}`. The body limit of a route is set in the same entry of `endpoints.go`.
+- **Blob serving precedent**: `internal/handler/tasks_events.go` `ServeOutput` serves `outputs/<filename>` via `ReadBlob`, and refuses a file name with `/` or `..` in it. It is wired in `internal/edge/endpoints.go` (the `ServeOutput` entry pulls the `{id}` and `{filename}` path values). The route is declared in `internal/apicontract/routes.go` as `GET …/tasks/{id}/outputs/{filename}`. The body limit of a route is set in the same entry of `endpoints.go`.
 - **Worktree staging**: `prepareWorktrees` in `internal/runner/execute.go` calls `ensureTaskWorktrees` (`internal/runner/worktree.go`), which gives the task a worktree for every folder of its workspace, `<worktrees dir>/<taskID>/<basename>`. `workDir` in `internal/runner/home.go` picks the agent's working directory: the worktree of the first folder. The prompt is the `prompt` of the `taskRun` in `execute.go`, which `launch` hands to the agent.
 
 ## Design
@@ -77,9 +77,9 @@ Attachments are blobs keyed `attachments/<name>`, reusing the existing backend. 
 
 Three routes in `internal/apicontract/routes.go`, mirroring the `ServeOutput` shape, wired in `internal/edge/endpoints.go`:
 
-- `POST /api/tasks/{id}/attachments` (`UploadAttachment`): `multipart/form-data`, field `file`, one file per request (the frontend loops). Allowed only when the task is `backlog` or `waiting`. Validate content type / extension against an allowlist (images PNG/JPEG/GIF/WebP, PDF, common text and code types), sniff MIME with `http.DetectContentType`, enforce the size cap, call `SaveAttachment`, return `201` with the `Attachment` JSON.
-- `GET /api/tasks/{id}/attachments/{filename}` (`ServeAttachment`): same traversal guard as `ServeOutput`, `ReadBlob(id, "attachments/"+filename)`, `Content-Disposition: inline` so images preview in the detail view.
-- `DELETE /api/tasks/{id}/attachments/{filename}` (`DeleteAttachment`): `backlog` only, `204`.
+- `POST …/tasks/{id}/attachments` (`UploadAttachment`): `multipart/form-data`, field `file`, one file per request (the frontend loops). Allowed only when the task is `backlog` or `waiting`. Validate content type / extension against an allowlist (images PNG/JPEG/GIF/WebP, PDF, common text and code types), sniff MIME with `http.DetectContentType`, enforce the size cap, call `SaveAttachment`, return `201` with the `Attachment` JSON.
+- `GET …/tasks/{id}/attachments/{filename}` (`ServeAttachment`): same traversal guard as `ServeOutput`, `ReadBlob(id, "attachments/"+filename)`, `Content-Disposition: inline` so images preview in the detail view.
+- `DELETE …/tasks/{id}/attachments/{filename}` (`DeleteAttachment`): `backlog` only, `204`.
 
 Handlers live alongside `ServeOutput` in `internal/handler/tasks_events.go` (or a new `attachments.go`).
 
@@ -109,8 +109,8 @@ Subsequent auto-continue turns send an empty prompt and are unchanged. Feedback 
 
 ### Frontend (Vue)
 
-- **TaskForm.vue**: add a drop zone plus a hidden `<input type="file" multiple>` below the prompt textarea, and a `pendingFiles` ref rendered as removable chips (filename, size, image thumbnail via object URL). Client-side validate extension and size before staging. `add()` in `newTask.ts` creates the task, then loops `pendingFiles` issuing one `multipart/form-data` `fetch` per file to `POST /api/tasks/{id}/attachments` (the JSON `api` client cannot send multipart), then clears state.
-- **OverviewTab.vue** (the first tab of the open task): when `task.attachments` is non-empty, render a section listing each attachment with a thumbnail/icon, size, and a link to `GET /api/tasks/{id}/attachments/{filename}`. Backlog tasks get a per-file delete control calling `DELETE` and refreshing.
+- **TaskForm.vue**: add a drop zone plus a hidden `<input type="file" multiple>` below the prompt textarea, and a `pendingFiles` ref rendered as removable chips (filename, size, image thumbnail via object URL). Client-side validate extension and size before staging. `add()` in `newTask.ts` creates the task, then loops `pendingFiles` issuing one `multipart/form-data` `fetch` per file to `POST …/tasks/{id}/attachments` (the JSON `api` client cannot send multipart), then clears state.
+- **OverviewTab.vue** (the first tab of the open task): when `task.attachments` is non-empty, render a section listing each attachment with a thumbnail/icon, size, and a link to `GET …/tasks/{id}/attachments/{filename}`. Backlog tasks get a per-file delete control calling `DELETE` and refreshing.
 - **ReplyForm.vue**: the reply to a waiting task gets the same drop zone; on submit, upload files first, then post the feedback message.
 
 ### Harnesses and execution targets

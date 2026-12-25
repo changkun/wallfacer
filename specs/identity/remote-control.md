@@ -78,12 +78,12 @@ browser would. There is no special remote entry point.
 
 | Action | Instance-side route |
 |--------|---------------------|
-| View board (snapshot + live) | `GET /api/tasks`, `GET /api/tasks/stream` |
-| Inspect a task | `GET /api/tasks/{id}/events`, `GET /api/tasks/{id}/diff` |
-| Dispatch a task | `POST /api/tasks` (and `POST /api/specs/transition` for spec dispatch) |
-| Cancel a running task | `PATCH /api/tasks/{id}` with `status=cancelled` |
-| Answer a waiting task | `POST /api/tasks/{id}/feedback`, `POST /api/tasks/{id}/done` |
-| Resume a failed task | `POST /api/tasks/{id}/resume` |
+| View board (snapshot + live) | `GET …/tasks`, `GET …/tasks/stream` |
+| Inspect a task | `GET …/tasks/{id}/events`, `GET …/tasks/{id}/diff` |
+| Dispatch a task | `POST …/tasks` (and `POST …/specs/transition` for spec dispatch) |
+| Cancel a running task | `PATCH …/tasks/{id}` with `status=cancelled` |
+| Answer a waiting task | `POST …/tasks/{id}/feedback`, `POST …/tasks/{id}/done` |
+| Resume a failed task | `POST …/tasks/{id}/resume` |
 
 The action set is deliberately the routes a user would reach from the local
 board. Adding an action means mapping it to an existing route, not widening the
@@ -96,7 +96,7 @@ coordinator). That is necessary but not sufficient. When a routed command
 arrives, the instance invokes the target route through its **own** handler
 chain, so the same per-route authentication and authorization checks a local
 request goes through run again, instance-side. Remote control adds no authenticated path that
-skips them. The principal is already on every request (`authkit.Identity`), so
+skips them. The principal is already on every request (`auth.Identity`), so
 per-action authorization needs no new identity work.
 
 ## Audit

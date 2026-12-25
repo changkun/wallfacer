@@ -5,7 +5,7 @@ depends_on:
   - specs/identity/authentication.md
 affects:
   - internal/auth/
-  - internal/handler/login.go
+  - internal/edge/
   - internal/envconfig/
 effort: large
 created: 2026-04-19
@@ -16,9 +16,11 @@ dispatched_task_id: null
 
 # Third-Party OIDC
 
-> [Local edge and server](../cloud/local-edge-and-server.md) proposes to replace
-> this spec: any provider with a discovery document, GitHub, and sessions and
-> organizations of wallfacer's own. This page stays until that is decided.
+> [Local edge and server](../cloud/local-edge-and-server.md) replaces this spec for a
+> server with several people: any provider with a discovery document, GitHub, and
+> sessions and organizations of wallfacer's own, built in `internal/signin` and
+> `internal/server`. What is left here is the sign-in of `wallfacer run` itself, which
+> knows latere.ai only.
 
 > The bring-your-own-cloud posture for the Latere identity and sandbox
 > services is defined platform-side; align this spec with it when picked up.
@@ -45,9 +47,8 @@ login flow, without wallfacer owning a parallel OIDC implementation.
 The platform `authkit/oidc` RP stays the only relying party; the work is
 to configure it (and, where it falls short, extend it upstream) so it
 can point at a non-latere.ai issuer. Signing in against
-`https://auth.latere.ai` stays the default: a plain `wallfacer run` offers it
-through the public client with no configuration, and `WALLFACER_CLOUD=true`
-only forces it.
+`https://auth.latere.ai` stays the default: `wallfacer run` offers it through the
+public client with no configuration.
 
 ## Design space
 
@@ -59,9 +60,9 @@ transition:
 
 1. **Configure the platform RP at a third-party issuer.** Point
    `AUTH_URL` / `AUTH_JWKS_URL` / `AUTH_ISSUER` at the foreign provider
-   and let `oidc.New`, the token validator (`auth.BuildValidator`) and the
-   session reader (`auth.CookieAuth`, both in
-   `internal/auth/middleware.go`) do the rest. This works for any
+   and let `oidc.New`, the token validator (`latere.BuildValidator`) and the
+   session reader (`latere.CookieAuth`, both in
+   `internal/auth/latere`) do the rest. This works for any
    provider whose discovery document, claim names, and cookie semantics
    already match what the platform RP expects. Cheapest path; bounded by
    whatever the platform RP hard-codes.
@@ -70,7 +71,7 @@ transition:
    the change lands in `latere.ai/x/pkg/authkit/oidc` so every consumer
    benefits, and wallfacer only consumes the new configuration surface.
    Wallfacer-local code stays a thin handler layer
-   (`internal/handler/login.go`, the `AuthProvider` interface) plus env
+   (`internal/edge/login.go`, the `authProvider` interface) plus env
    plumbing.
 
 The platform package already has a part for other issuers that wallfacer does
@@ -99,7 +100,7 @@ ends up living:
   flow cookie (`__Host-latere-flow`) and the handling of the `__Host-` prefix
   are fixed in the platform package, so changing those is an upstream concern.
 - JWKS URL + issuer configuration for Bearer tokens. The settings exist:
-  `AUTH_JWKS_URL` and `AUTH_ISSUER`, read by `auth.BuildValidator`.
+  `AUTH_JWKS_URL` and `AUTH_ISSUER`, read by `latere.BuildValidator`.
 - Discovery document support (`.well-known/openid-configuration`) in the
   client wallfacer builds, so most providers configure with a single URL.
 
@@ -121,11 +122,11 @@ Until this ships, self-hosted non-latere.ai deployments continue to
 use `WALLFACER_SERVER_API_KEY` as a single shared bearer token. Once
 this ships, a third issuer row opens up:
 
-| `AUTH_URL` | `WALLFACER_CLOUD` unset | `WALLFACER_CLOUD=true` |
-|------------|-------------------------|------------------------|
-| (unset) | Anonymous board; sign-in to latere.ai offered through the public client | Sign-in to latere.ai forced |
-| `https://auth.latere.ai` | Same, with the configured client | Same, forced |
-| any OIDC issuer | Sign-in to that issuer offered | Sign-in to that issuer forced |
+| `AUTH_URL` | `wallfacer run` |
+|------------|-----------------|
+| (unset) | Anonymous board; sign-in to latere.ai offered through the public client |
+| `https://auth.latere.ai` | Same, with the configured client |
+| any OIDC issuer | Sign-in to that issuer offered |
 
 ## What this spec does NOT answer
 
@@ -141,9 +142,8 @@ this ships, a third issuer row opens up:
 ## Dependencies
 
 - Authentication is complete: JWT middleware, principal context
-  (`authkit.Identity`, resolved from a Bearer JWT or the session cookie),
-  org-scoped data, sign-in by default, and `WALLFACER_CLOUD` are all in
-  place.
+  (`auth.Identity`, resolved from a Bearer JWT or the session cookie),
+  org-scoped data and sign-in by default are all in place.
 - No cloud-track spec depends on this; the coordination plane and hosted
   execution always use latere.ai.
 - Unblocks: credible self-hosting story for non-latere.ai operators;

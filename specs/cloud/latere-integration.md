@@ -50,8 +50,8 @@ under one budget. Wallfacer therefore needs no second copy of that composition
 
 ## The rule: one client of the Agents capability
 
-In cloud mode wallfacer dispatches work to **Agents** and to nothing beneath
-it. Wallfacer never creates a sandbox, never stores a file in Storage on a
+For a run on the platform, wallfacer dispatches work to **Agents** and to nothing
+beneath it. Wallfacer never creates a sandbox, never stores a file in Storage on a
 task's behalf, never holds a provider key for a remote run, and never moves a
 worktree into a remote machine. The session does each of those for itself,
 under the platform's authorization and budget.
@@ -160,14 +160,14 @@ seam is inert and local behavior is byte-identical to a build without it.
    rule is restated when that migration lands.)
 2. **Config-gated, nil-safe selection.** A seam activates only when its
    configuration is present. Otherwise its client is nil and call sites
-   short-circuit, the way `AuthProvider` and `jwtValidator` already do.
+   short-circuit, the way the sign-in and the connection to GitHub already do.
 3. **One origin, addressed by capability root.** A platform call goes to a
    capability's root, by default under `https://api.latere.ai/v1/`. The
    configurable unit is the root (for example the Agents root), because a
    self-hosted core serves the same routes at the root of its own address.
    No code names a per-service host.
 4. **Interface first.** A seam implements an interface wallfacer already has
-   (`executor.Backend`, the `agentgraph` runner seam, `handler.AuthProvider`)
+   (`executor.Backend`, the `agentgraph` runner seam, `handler.Host`)
    before it introduces a new one.
 5. **Data boundary holds.** Anything leaving the machine obeys
    [data-boundary-enforcement.md](data-boundary-enforcement.md): metadata may
@@ -212,7 +212,7 @@ agent's tools are part of its configuration, so there is no tool catalog.
 ### Code without a caller
 
 One piece of a design above is in the code. The sandbox proxy
-(`internal/handler/sandbox_proxy.go`, routes under
+(`internal/edge/sandbox_proxy.go`, routes under
 `/internal/sandbox-proxy/llm/`) lets a cloud sandbox that wallfacer created
 reach a model provider without holding the provider's key: the sandbox
 presents a service token for the audience `wallfacer-sandbox-proxy`, and the

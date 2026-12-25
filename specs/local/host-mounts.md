@@ -108,7 +108,7 @@ The "Type" column is derived from `os.Stat` at augmentation time (file vs direct
 
 ## API Changes
 
-### `POST /api/tasks` (task creation)
+### `POST …/tasks` (task creation)
 
 The request body gains an optional `host_mounts` field:
 
@@ -127,11 +127,11 @@ When `label` is omitted, it defaults to the basename of `host_path`.
 
 Validation is applied before saving (see Path Validation below). Invalid entries are rejected with `400 Bad Request` and an error message identifying the offending path.
 
-### `POST /api/tasks/batch` (batch creation)
+### `POST …/tasks/batch` (batch creation)
 
 Each task object in the batch array gains the same `host_mounts` field. Validation is applied per-task. If any task in the batch fails validation, the entire batch is rejected (atomic).
 
-### `PATCH /api/tasks/{id}` (task update)
+### `PATCH …/tasks/{id}` (task update)
 
 `host_mounts` can be set or replaced when the task is in `backlog` or `waiting` status. The field is a full replacement (not a merge), so send the complete desired list. Sending `[]` or `null` clears all references.
 
@@ -183,14 +183,14 @@ Below the prompt textarea, add a "Host Paths" section:
 - **Browse button**: Opens the folder window of the system (`POST /api/workspaces/pick-folder`, in the console `useFolderChoice`). The chosen folder is added to the reference list. The path of a file is typed.
 - **Add button**: Validates the typed path client-side (non-empty, starts with `/`) and adds it to the staged list.
 - **Chips**: Each staged reference displays as a removable chip showing the path (or label if set) and a `×` button.
-- Chips are included as `host_mounts` in the `POST /api/tasks` request body.
+- Chips are included as `host_mounts` in the `POST …/tasks` request body.
 
 ### Open task (`frontend/src/task/open/OverviewTab.vue`)
 
 When viewing a task with host path references:
 
 - Display a "Host Paths" section listing each reference with its path, label, and type icon (file/directory).
-- For `backlog` and `waiting` tasks: show an "Edit" affordance that allows adding/removing references (sends `PATCH /api/tasks/{id}`).
+- For `backlog` and `waiting` tasks: show an "Edit" affordance that allows adding/removing references (sends `PATCH …/tasks/{id}`).
 - For other statuses: read-only display.
 
 ---

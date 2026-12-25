@@ -68,9 +68,9 @@ two CRUD APIs behind the page are deleted.
    migration starts from. Only the fleet entry points leave
    `internal/agentgraph`.
 4. **The run trace stays.** `task/open/FleetRun.vue` and
-   `GET /api/tasks/{id}/trace` show what a native run did. They are output,
+   `GET …/tasks/{id}/trace` show what a native run did. They are output,
    not authoring.
-5. **Mission Control stays.** `internal/graph` and `GET /api/graph` build the
+5. **Mission Control stays.** `internal/graph` and `GET …/graph` build the
    spec and task graph. They share a word with this feature and nothing else.
 6. **No data deletion.** Files a user wrote stay on disk, unread. Records keep
    their fields. See "User data".
@@ -137,7 +137,7 @@ two CRUD APIs behind the page are deleted.
 | `agentgraph.RunAgent`, `ModelConfig`, `Event`, `Result`, the boundary test | The native harness path |
 | `runInProcess`, `agenticEvent` | Same |
 | `task/open/FleetRun.vue`, the trace endpoint, `Task.Trace` | Run output |
-| `internal/graph`, `GET /api/graph`, the Map page | Mission Control |
+| `internal/graph`, `GET …/graph`, the Map page | Mission Control |
 | `harness/choices.ts` and the per-task harness pin | Until the harness migration |
 | `WALLFACER_SANDBOX_*` per-role variables | Same |
 

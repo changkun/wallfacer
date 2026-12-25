@@ -148,10 +148,10 @@ Two routes in `internal/apicontract/routes.go`, wired in the handler table in
 
 | Method | Path | Name | Description |
 |---|---|---|---|
-| `POST` | `/api/tasks/{id}/revert` | `RevertTask` | Start, or retry, the revert of a merged task |
-| `DELETE` | `/api/tasks/{id}/revert` | `CancelTaskRevert` | Cancel a revert that is running |
+| `POST` | `…/tasks/{id}/revert` | `RevertTask` | Start, or retry, the revert of a merged task |
+| `DELETE` | `…/tasks/{id}/revert` | `CancelTaskRevert` | Cancel a revert that is running |
 
-**`POST /api/tasks/{id}/revert`**
+**`POST …/tasks/{id}/revert`**
 
 - Checks eligibility. Not eligible: `422` with the reason. Already
   `reverted`: `409`. Already `reverting`: `409`.
@@ -161,7 +161,7 @@ Two routes in `internal/apicontract/routes.go`, wired in the handler table in
   `runner.Interface` method, `RevertTask(taskID uuid.UUID)`.
 - Returns `202` with `{"status": "reverting"}`.
 
-**`DELETE /api/tasks/{id}/revert`**
+**`DELETE …/tasks/{id}/revert`**
 
 - Not `reverting`: `409`.
 - Cancels the pipeline's context, which stops a running agent.
@@ -218,7 +218,7 @@ The subject is cut by rune, as `buildRevertSubject` in planning undo does.
    (the `Worktrees` option, as `resolveConflicts` does), with the
    prompt from `internal/prompts/revert.tmpl` and the activity
    `SandboxActivityRevert`. Its output is saved as a task turn so
-   `GET /api/tasks/{id}/logs` and the turn files show it.
+   `GET …/tasks/{id}/logs` and the turn files show it.
 3. On return, the host verifies: no revert is in progress, no unmerged paths
    remain (`gitutil.HasConflicts`), and the index differs from the branch
    head. Then it commits with the message above plus a line
@@ -305,7 +305,7 @@ among the actions, shown when the task has `commit_hashes`:
 which says in a few words what a card adds to its column: `reverting`,
 `reverted`, or `revert failed`, using the existing tones.
 
-**Updates.** The task stream (`GET /api/tasks/stream`) already pushes the
+**Updates.** The task stream (`GET …/tasks/stream`) already pushes the
 task on every change, so the new fields reach the UI without a new channel.
 
 ---

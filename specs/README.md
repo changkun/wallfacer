@@ -15,6 +15,9 @@ and unbuilt, or built in part, and the row says which; it does not mean
 scheduled. `Stale` means that premises of the design do not fit the code, and
 the spec says which.
 
+In a route, `…` stands for the address of a workspace,
+`/api/o/{org}/w/{workspace}`, so `…/tasks` is its tasks.
+
 ## Status Quo
 
 What has shipped vs what remains. ✅ = complete, ◐ = in progress, ○ = not started, ◌ = dormant (partly shipped, remainder gated), ⊘ = archived.
@@ -80,7 +83,8 @@ Shared Design
   ○ Messages Between Tasks (for every harness)
 
 Cloud Platform - two axes over one Latere platform (api.latere.ai)
-  ○ Local Edge and Server (any sign-in, organizations; no agents on the server)
+  ◐ Local Edge and Server (a board for each workspace and the two parts are built;
+    sign-in and organizations are not mounted yet)
   ○ Latere Platform Integration (umbrella; one client of the Agents capability)
   Axis A: Coordination plane (Cloud v1, lead; local stays source of truth)
     ◐ Coordination Plane (anchor)  ◐ Connection (built) + Presence (not)
@@ -88,7 +92,7 @@ Cloud Platform - two axes over one Latere platform (api.latere.ai)
     ○ Remote Control (see Identity) ◐ Data Boundary (switch built)
   Axis B: Remote execution (Cloud v2+, demand-gated)
     ○ Hosted Agents Executor (a task runs as a platform agent session)
-    ○ Hosted Board Deployment (blocked on a product decision)
+    ※ Hosted Board Deployment (stale; `wallfacer run` has no cloud mode)
   archived: Multi-Tenant, Billing Idempotency, Cella Runtime, Shared Cella
     Client, Tenant Filesystem, Tenant API (the platform owns the concern);
     Claude Managed Agents, Antigravity (third-party executors, outdated)
@@ -213,7 +217,7 @@ Desktop experience and developer workflow improvements. No cloud dependency. Shi
 | [task-prompt-attachments.md](local/task-prompt-attachments.md) | Drafted | Files and images dropped onto the prompt or the feedback of a task, copied into its working folder and named in the prompt. Unbuilt. |
 | [inline-file-panel.md](.archive/local/inline-file-panel.md) | Complete | Files open as tabs above the board, in an editor with a preview tab. |
 | [inline-diff-feedback.md](.archive/local/inline-diff-feedback.md) | **Complete** | Comments on lines of a task's changes, sent to the agent as one feedback message. |
-| [map-mission-control.md](.archive/local/map-mission-control.md) | **Complete** | The map of specs and tasks as one graph from the server (`GET /api/graph`), with actions on its nodes. |
+| [map-mission-control.md](.archive/local/map-mission-control.md) | **Complete** | The map of specs and tasks as one graph from the server (`GET …/graph`), with actions on its nodes. |
 | [mission-control.md](.archive/local/mission-control.md) | **Complete** | The map became Mission Control (`/mission`): every step of a spec can be taken from the graph, and running tasks move on it. |
 | [workspace-model.md](.archive/local/workspace-model.md) | **Complete** | A workspace has an id of its own and a list of folders that can change, and belongs to a person or an organization. Its data stays in place when the folders change. |
 | [dockable-panel-workspace.md](.archive/local/dockable-panel-workspace.md) | **Complete** | The terminal can be docked at any edge, by its buttons or by dragging, and can fill the page; the arrangement is remembered. |
@@ -299,7 +303,7 @@ Specs that serve both tracks. These define interfaces and behaviors that local p
 | ↳ [harness-abstraction/pi.md](.archive/shared/harness-abstraction/pi.md) | **Complete** | Both | Pi as a harness, with settings and docs. |
 | [token-cost-optimization.md](.archive/shared/token-cost-optimization.md) | **Archived** | Both | Ways to spend fewer tokens: cache figures, checks of resumed sessions, shorter shell output. Archived: the cost figures exist, and the rest depends on caching that Wallfacer does not control. |
 | [extensible-prompts.md](.archive/shared/extensible-prompts.md) | **Archived** | Both | Prompts that a user can add as files. Archived: agents described by a document took over that role, and the prompts in `internal/prompts/` stay part of the program. |
-| [agent-session-vocabulary.md](.archive/shared/agent-session-vocabulary.md) | **Complete** | Both | One name, agent session, for the chat in code and routes (`internal/agentsession/`, `/api/agent/*`), where it had been called planning. The git trailer `Plan-Round:` keeps its name. |
+| [agent-session-vocabulary.md](.archive/shared/agent-session-vocabulary.md) | **Complete** | Both | One name, agent session, for the chat in code and routes (`internal/agentsession/`, `…/agent/*`), where it had been called planning. The git trailer `Plan-Round:` keeps its name. |
 | [overlay-snapshots.md](.archive/shared/overlay-snapshots.md) | **Archived** | Both | Faster starts of task containers. Archived because agents run on the host, without containers. |
 | [topos-native-harness.md](shared/topos-native-harness.md) | Drafted | Both | Moves every agent that Wallfacer runs onto the rebuilt Topos, with models from Latere or from a provider, and then removes the five command line harnesses. The move is unbuilt; an older Topos can be chosen for a task today. |
 | [comments-on-artifacts.md](shared/comments-on-artifacts.md) | Drafted | Both | Comments on any place of a spec, the changes of a task, a page, a drawing or the console itself, sent to an agent that makes the next version. One system in place of three. Unbuilt and on hold; five questions are open. |
@@ -332,7 +336,7 @@ Specs that serve both tracks. These define interfaces and behaviors that local p
 
 ## Cloud Platform
 
-Integration track. Latere is one platform: one console (`platform.latere.ai`), one API origin (`https://api.latere.ai/v1/<capability>`), one issuer, one credential. Wallfacer is an application on it. In cloud mode it calls the platform's **Agents** capability and nothing beneath it: it creates no sandbox, stages no files, and holds no provider key for a remote run. Every seam is config-gated so local mode is unchanged.
+Integration track. Latere is one platform: one console (`platform.latere.ai`), one API origin (`https://api.latere.ai/v1/<capability>`), one issuer, one credential. Wallfacer is an application on it. For a run on the platform it calls the **Agents** capability and nothing beneath it: it creates no sandbox, stages no files, and holds no provider key for a remote run. Every seam is config-gated, so Wallfacer works without the platform.
 
 The track has **two axes** (see the umbrella). **Axis A, the coordination plane (Cloud v1, lead)** has signed-in local instances hold one outbound connection to a coordinator (`wallfacer web`, run by the team itself) for presence, remote control, an allow-listed metadata projection, and spec-comment collaboration; local stays source of truth (relay + projection, never mirror). It is wallfacer's own domain and not a platform capability. **Axis B, remote execution (Cloud v2+, demand-gated)** runs a task as a hosted agent session at `/v1/agents`: the task branch is pushed to the platform's git host, the session works on a branch of its own, and wallfacer fetches it back.
 
@@ -352,8 +356,8 @@ Specs for one client per Latere service (sandboxes, files, models, tools, each a
 | ↳ [latere-integration/topos-remote-executor.md](cloud/latere-integration/topos-remote-executor.md) | Drafted | A task that the person sends to the Latere platform runs there as an agent session; its events appear on the task, and its branch is fetched back. Unbuilt. |
 | [claude-managed-agents.md](.archive/cloud/claude-managed-agents.md) | **Archived** | Sending a task to Anthropic's Managed Agents API. Archived because a run on another machine is to go to the Latere platform only. |
 | [antigravity.md](.archive/cloud/antigravity.md) | **Archived** | Sending a task to Google's Antigravity Interactions API. Archived for the same reason. |
-| [cloud-infrastructure.md](cloud/cloud-infrastructure.md) | Drafted | The board itself hosted on the platform, with every agent running there too. Unbuilt, and blocked on whether it ships and on how it would reach repositories. |
-| [local-edge-and-server.md](cloud/local-edge-and-server.md) | Drafted | One core with two parts around it: the edge, which runs agents on the code of one person, and the server, where a team meets. Sign-in through any provider, and organizations of wallfacer itself. Unbuilt; four questions are open. |
+| [cloud-infrastructure.md](cloud/cloud-infrastructure.md) | Stale | The board itself hosted on the platform, with every agent running there too. Unbuilt. It takes the cloud mode of `wallfacer run` as the server, which is gone; whether a board is hosted at all is undecided. |
+| [local-edge-and-server.md](cloud/local-edge-and-server.md) | Drafted | One core with two parts around it: the edge, which runs agents on the code of one person, and the server, where a team meets. Sign-in through any provider, and organizations of wallfacer itself. A board and an address for each workspace and the two parts are built; sign-in and organizations are built and not reachable yet; three questions are open. |
 | [data-boundary-enforcement.md](cloud/data-boundary-enforcement.md) | Drafted | What may leave the machine: what the coordination connection carries, and hosted runs. The switch for the connection is built; the tests are not. |
 
 ### Cloud platform dependencies
