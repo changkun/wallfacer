@@ -51,6 +51,5 @@ function toggle(day: number) {
 .days-field__day[aria-pressed='true'] {
   background: var(--bg-active);
   color: var(--ink);
-  font-weight: var(--fw-medium);
 }
 </style>

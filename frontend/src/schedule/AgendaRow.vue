@@ -83,7 +83,7 @@ const over = computed(() => props.entry.end <= props.now && !whole.value);
   align-self: stretch;
   width: 3px;
   min-height: 18px;
-  border-radius: 2px;
+  border-radius: var(--r-xs);
   background: var(--of);
 }
 .agenda-row__what {

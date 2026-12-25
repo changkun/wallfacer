@@ -45,7 +45,7 @@ const before = (entries: Entry[]) => entries.filter((e) => e.allDay || e.start <
   margin: 0 0 4px;
   padding: 0 10px;
   font-size: var(--fs-base);
-  font-weight: var(--fw-strong);
+  font-weight: var(--fw-medium);
 }
 .agenda-day__name > span {
   margin-left: 4px;

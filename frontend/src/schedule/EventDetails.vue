@@ -110,7 +110,7 @@ async function remove(which: 'one' | 'all') {
   min-width: 0;
   margin: 1px 0 0;
   font-size: var(--fs-md);
-  font-weight: var(--fw-strong);
+  font-weight: var(--fw-medium);
   overflow-wrap: anywhere;
 }
 .event__facts {
