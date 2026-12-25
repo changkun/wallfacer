@@ -24,6 +24,7 @@ Start here for the full reading order.
 - [Plan](plan.md). Write specs, comment on them, and turn them into tasks.
 - [Agents and fleets](agent-graph.md). Define agents and put them together into fleets.
 - [Schedule](schedule.md). What is coming, reminders, and work that starts at a time.
+- [Calendars](calendars.md). Your meetings on the schedule: from a Mac, an address or Google.
 - [Routines](routines.md). Tasks that start again and again.
 - [Notes](notes.md). What was said in a meeting, and the tasks and specs that come of it.
 - [Whiteboard](whiteboard.md). A canvas to draw on, for each workspace.

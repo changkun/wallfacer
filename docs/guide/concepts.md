@@ -44,7 +44,7 @@ See [Agents and fleets](agent-graph.md), and [Configuration](configuration.md#ha
 
 ## Schedule and routine
 
-The **schedule** shows what is coming: your own events with their reminders, and the work that starts at a time. See [Schedule](schedule.md).
+The **schedule** shows what is coming: your own events and those of your [calendars](calendars.md) with their reminders, and the work that starts at a time. See [Schedule](schedule.md).
 
 A **routine** is a task that starts again and again, for example an audit of the dependencies each Monday. See [Routines](routines.md).
 

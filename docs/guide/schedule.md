@@ -1,6 +1,6 @@
 # Schedule
 
-The schedule shows what is coming: your own events, the tasks that start at a date, and the next run of each [routine](routines.md). You can be reminded of an event, and you can have an agent start work at a time.
+The schedule shows what is coming: your own events and those of the [calendars that you connect](calendars.md), the tasks that start at a date, and the next run of each [routine](routines.md). You can be reminded of an event, and you can have an agent start work at a time.
 
 ![The Schedule page with the agenda and an open event](images/schedule.png)
 
@@ -23,7 +23,7 @@ Press **New entry**, say what it is and when, and choose what should happen:
 
 A task that starts once needs the switch **Implement** of the [automation](automation.md), like every task that starts by itself. The dialog says when it is off. A routine starts its tasks without it.
 
-An event can take whole days, and it can repeat on days of the week, with or without a last day. When the place is the address of a call, such as `https://meet.example.org/tally`, it can be opened from the event.
+An event can take whole days, and it can repeat on days of the week, with or without a last day. A place that is an address on the web can be opened from the event. When the place or the text has the address of a call, for example in Google Meet, Zoom or Teams, you can join it from the event and from its reminder.
 
 ## Reminders
 
@@ -35,11 +35,12 @@ Wallfacer has to be running. After a break, for example because the computer was
 
 ## Changing and deleting
 
-Only events that were made here can be changed here. The pencil opens the event; for an event that repeats, a change holds for all of the series. The menu beside it deletes the event, or takes a single day out of a series.
+Only events that were made here can be changed here. Those of a connected calendar are changed in that calendar; what should happen at them is set here. The pencil opens the event; for an event that repeats, a change holds for all of the series. The menu beside it deletes the event, or takes a single day out of a series.
 
 A task and a routine are changed where they always were: choose one in the agenda to open it.
 
 ## See also
 
+- [Calendars](calendars.md): your meetings on the schedule
 - [Routines](routines.md): tasks that start again and again
 - [Automation](automation.md): what else happens without you

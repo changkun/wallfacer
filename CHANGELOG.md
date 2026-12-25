@@ -258,6 +258,10 @@ Before you update:
   time, once or again and again. Events can take whole days and repeat on days of the
   week.
 
+- **Calendars** in the settings connects the calendars that you have: everything in
+  Apple's Calendar on a Mac, a calendar at an address in the iCalendar format, or a
+  Google account through an app of your own. Wallfacer only reads them.
+
 - A reminder is shown in the page, as a notification of the browser when you allow it,
   and by macOS or Linux while no page is open.
 
@@ -275,6 +279,7 @@ Before you update:
 
 - API: `GET /api/schedule?from=…&to=…` has the events, `/api/schedule/events` makes,
   changes and deletes your own, and `PUT /api/schedule/plan` sets what happens at one.
+  `/api/calendars` has the connected calendars and the ways to connect more.
   `POST …/routines` and `PATCH …/routines/{id}` take `daily` with `at`, `days` and
   `zone` in place of `interval_minutes`. `POST …/tasks` takes a `title`.
 

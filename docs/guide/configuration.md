@@ -4,7 +4,7 @@ Wallfacer is configured through the Settings page, environment variables in `~/.
 
 ## Settings page
 
-Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,` (or `Ctrl+,`). The page has five tabs. A switch, a list or a number is saved as soon as it is changed; a number outside its range is refused beside its field. Only what was changed is sent, so an edit of `.env` made at the same time in another setting stays.
+Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,` (or `Ctrl+,`). The page has six tabs. A switch, a list or a number is saved as soon as it is changed; a number outside its range is refused beside its field. Only what was changed is sent, so an edit of `.env` made at the same time in another setting stays.
 
 ### Execution tab
 
@@ -112,6 +112,10 @@ What Wallfacer does on GitHub carries your name, and it reaches only what both y
 3. For a GitHub Enterprise Server, enter its address.
 
 Another app needs a new connection. [Shipping](shipping.md) describes what the connection is used for.
+
+### Calendars tab
+
+Connects the calendars whose events are on the [schedule](schedule.md). [Calendars](calendars.md) describes each way to do so.
 
 ### About tab
 
@@ -406,6 +410,8 @@ Where a variable is read from depends on what it is for:
 | `~/.wallfacer/github.secret` | The connection to GitHub, unless it is in the keyring |
 | `~/.wallfacer/server.json` | The server that this computer is connected to, and as whom |
 | `~/.wallfacer/server.secret` | The token for that server, unless it is in the keyring |
+| `~/.wallfacer/calendars/` | Your events, what is planned for them, and what was read from connected calendars |
+| `~/.wallfacer/calendar-….secret` | The addresses of calendars and connections to Google, unless they are in the keyring |
 | `~/.wallfacer/cookie-key` | Session cookie encryption key |
 | `~/.wallfacer/tmp/` | Scratch space |
 | `<UserConfigDir>/latere/token.json` | latere.ai sign-in token, shared with the `latere` CLI |
