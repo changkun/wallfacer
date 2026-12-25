@@ -31,6 +31,13 @@ export function inspect({ foreign }) {
   const wide = document.documentElement.scrollWidth - innerWidth;
   if (wide > 1) found.push(`the page is ${wide}px wider than the window`);
 
+  //    Nor does a list or a menu by the few pixels that its content is too wide.
+  //    A table is as wide as its text wants.
+  for (const el of all.filter((e) => !e.matches('table'))) {
+    const over = el.scrollWidth - el.clientWidth;
+    if (/auto|scroll/.test(style(el).overflowX) && over > 1 && over < 24 && el.clientWidth > 1) say('the content is a little too wide', el, `(${over}px)`);
+  }
+
   // 2. A control has a name, lies inside the window, and nothing covers it but
   //    what floats over the page: a menu, a window, the open navigation.
   const CONTROL = 'a[href], button, input:not([type=hidden]), select, textarea, [role=button], [role=tab], [role=option], [role=menuitem], [role=switch], [role=combobox]';
@@ -46,7 +53,7 @@ export function inspect({ foreign }) {
     if (!scrolls && real.right > innerWidth + 1) say('a control leaves the window', el, `by ${Math.round(real.right - innerWidth)}px`);
     const x = (box.left + box.right) / 2, y = (box.top + box.bottom) / 2;
     const hit = document.elementFromPoint(x, y);
-    const floats = hit && [hit, ...parents(hit)].some((p) => style(p).position === 'fixed' && !p.contains(el));
+    const floats = hit && [hit, ...parents(hit)].some((p) => (style(p).position === 'fixed' || (style(p).position === 'absolute' && style(p).zIndex >= 50)) && !p.contains(el));
     if (hit && !floats && !el.contains(hit) && !hit.contains(el) && !el.labels?.[0]?.contains(hit) && !hit.closest('label')?.contains(el)) {
       say('a control is covered', el, `by ${describe(hit)}`);
     }
