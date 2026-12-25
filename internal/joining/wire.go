@@ -28,14 +28,18 @@ type Claim struct {
 	Secret string `json:"secret"`
 }
 
-// A Grant is what a computer goes by once it has joined.
+// A Grant is what a computer goes by once it has joined. It is empty while nobody
+// has confirmed the code.
 type Grant struct {
-	Token string `json:"token"` // empty while nobody has confirmed the code
+	Token string `json:"token"`
+	Account
 }
 
-// An Account is whom a computer acts for.
+// An Account is a computer that has joined and whom it acts for.
 type Account struct {
-	Computer     string `json:"computer"`
+	ID           string `json:"id"`       // of the computer, a new one each time it joins
+	Computer     string `json:"computer"` // its name
+	PersonID     string `json:"person_id"`
 	Person       string `json:"person"`
 	Organization string `json:"organization"`
 }

@@ -40,7 +40,7 @@ func (s *Server) fetchToken(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	token, err := s.dir.FetchToken(r.Context(), body.Secret)
+	token, joined, err := s.dir.FetchToken(r.Context(), body.Secret)
 	if errors.Is(err, directory.ErrNotConfirmed) {
 		httpjson.Write(w, http.StatusOK, joining.Grant{})
 		return
@@ -49,7 +49,11 @@ func (s *Server) fetchToken(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, err, failJoinOver)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, joining.Grant{Token: token})
+	httpjson.Write(w, http.StatusOK, joining.Grant{Token: token, Account: accountOf(joined)})
+}
+
+func accountOf(e directory.Edge) joining.Account {
+	return joining.Account{ID: e.ID, Computer: e.Name, PersonID: e.Person.ID, Person: e.Person.Name, Organization: e.Org.Name}
 }
 
 // Edge returns the computer that sent a request, by the token in its header. The
@@ -68,7 +72,7 @@ func (s *Server) showEdge(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, err, failTokenInvalid)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, joining.Account{Computer: e.Name, Person: e.Person.Name, Organization: e.Org.Name})
+	httpjson.Write(w, http.StatusOK, accountOf(e))
 }
 
 // leaveAsEdge takes the computer that asks away, for a sign-out there.

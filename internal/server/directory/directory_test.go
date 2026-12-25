@@ -4,6 +4,7 @@
 package directory_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strconv"
@@ -285,7 +286,7 @@ func TestOrganizations_ARemovedMemberKeepsTheirOwnComputers(t *testing.T) {
 		ok(t, d.Confirm(ctx, bob.ID, "bob", code))
 		ok(t, d.RemoveMember(ctx, ada.ID, slug, bob.ID))
 		must[directory.Edge](t)(d.Edge(ctx, own))
-		must[string](t)(d.FetchToken(ctx, waiting))
+		must[string](t)(fetch(ctx, d, waiting))
 	})
 }
 
@@ -474,7 +475,13 @@ func join(t *testing.T, d *directory.Directory, person, slug string) string {
 	code, secret, err := d.AskToJoin(t.Context(), "laptop")
 	ok(t, err)
 	ok(t, d.Confirm(t.Context(), person, slug, code))
-	return must[string](t)(d.FetchToken(t.Context(), secret))
+	return must[string](t)(fetch(t.Context(), d, secret))
+}
+
+// fetch is FetchToken for a test that asks for the token alone.
+func fetch(ctx context.Context, d *directory.Directory, secret string) (string, error) {
+	token, _, err := d.FetchToken(ctx, secret)
+	return token, err
 }
 
 func TestEdges_Join(t *testing.T) {
@@ -483,8 +490,8 @@ func TestEdges_Join(t *testing.T) {
 		ctx := t.Context()
 		code, secret, err := d.AskToJoin(ctx, "laptop")
 		ok(t, err)
-		is(t, second(d.FetchToken(ctx, secret)), directory.ErrNotConfirmed)
-		is(t, second(d.FetchToken(ctx, code)), directory.ErrNotFound) // the code opens nothing
+		is(t, second(fetch(ctx, d, secret)), directory.ErrNotConfirmed)
+		is(t, second(fetch(ctx, d, code)), directory.ErrNotFound) // the code opens nothing
 
 		// It is typed as it comes.
 		typed := " " + strings.ToLower(strings.ReplaceAll(code, "-", " "))
@@ -495,11 +502,12 @@ func TestEdges_Join(t *testing.T) {
 		ok(t, d.Confirm(ctx, bob.ID, slug, typed))
 		is(t, d.Confirm(ctx, bob.ID, slug, typed), directory.ErrNotFound)
 
-		token := must[string](t)(d.FetchToken(ctx, secret))
-		is(t, second(d.FetchToken(ctx, secret)), directory.ErrNotFound)
+		token, joined, err := d.FetchToken(ctx, secret)
+		ok(t, err)
+		is(t, second(fetch(ctx, d, secret)), directory.ErrNotFound)
 		e := must[directory.Edge](t)(d.Edge(ctx, token))
-		if e.Name != "laptop" || e.Person.ID != bob.ID || e.Org.Slug != slug {
-			t.Errorf("got %+v", e)
+		if e != joined || e.Name != "laptop" || e.Person.ID != bob.ID || e.Org.Slug != slug {
+			t.Errorf("got %+v, and %+v with the token", e, joined)
 		}
 
 		if mine := must[[]directory.Edge](t)(d.Edges(ctx, bob.ID)); len(mine) != 1 || mine[0].ID != e.ID {
@@ -519,7 +527,7 @@ func TestEdges_ARemovedMemberCannotFinish(t *testing.T) {
 		ok(t, err)
 		ok(t, d.Confirm(t.Context(), bob.ID, slug, code))
 		ok(t, d.RemoveMember(t.Context(), ada.ID, slug, bob.ID))
-		is(t, second(d.FetchToken(t.Context(), secret)), directory.ErrNotFound)
+		is(t, second(fetch(t.Context(), d, secret)), directory.ErrNotFound)
 	})
 }
 
@@ -531,7 +539,7 @@ func TestEdges_ACodeRunsOut(t *testing.T) {
 		ok(t, err)
 		time.Sleep(directory.JoinLife)
 		is(t, d.Confirm(t.Context(), ada.ID, "ada", code), directory.ErrNotFound)
-		is(t, second(d.FetchToken(t.Context(), secret)), directory.ErrNotFound)
+		is(t, second(fetch(t.Context(), d, secret)), directory.ErrNotFound)
 	})
 }
 

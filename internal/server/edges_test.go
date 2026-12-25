@@ -48,8 +48,8 @@ func TestEdges_Join(t *testing.T) {
 		t.Fatalf("got %+v", j)
 	}
 	fetch := func() answer { return e.ask("POST", "/api/edge/token", joining.Claim{Secret: j.Secret}) }
-	if got := read[joining.Grant](fetch()); got.Token != "" {
-		t.Fatal("the computer joined without a person")
+	if got := read[joining.Grant](fetch()); got != (joining.Grant{}) {
+		t.Fatalf("the computer joined without a person: %+v", got)
 	}
 
 	if c := read[WaitingComputer](bob.ask("GET", "/api/connect/"+j.Code, nil)); c.Name != "laptop" {
@@ -57,14 +57,17 @@ func TestEdges_Join(t *testing.T) {
 	}
 	bob.ask("POST", "/api/connect/"+j.Code, OrganizationChoice{Organization: org}).ok()
 	bob.ask("GET", "/api/connect/"+j.Code, nil).refused(http.StatusNotFound, "join_code_over")
-	e.token = read[joining.Grant](fetch()).Token
+	grant := read[joining.Grant](fetch())
+	e.token = grant.Token
 	fetch().refused(http.StatusGone, "join_over")
 
-	if got := read[joining.Account](e.ask("GET", "/api/edge", nil)); got != (joining.Account{Computer: "laptop", Person: "bob", Organization: "The Team"}) {
-		t.Errorf("got %+v", got)
+	list := read[[]Computer](bob.ask("GET", "/api/me/computers", nil))
+	if len(list) != 1 || list[0].Name != "laptop" || list[0].Organization != "The Team" {
+		t.Fatalf("got %+v", list)
 	}
-	if list := read[[]Computer](bob.ask("GET", "/api/me/computers", nil)); len(list) != 1 || list[0].Name != "laptop" || list[0].Organization != "The Team" {
-		t.Errorf("got %+v", list)
+	want := joining.Account{ID: list[0].ID, Computer: "laptop", PersonID: bob.me().ID, Person: "bob", Organization: "The Team"}
+	if got := read[joining.Account](e.ask("GET", "/api/edge", nil)); got != want || grant.Account != want {
+		t.Errorf("got %+v, and %+v with the token; want %+v", got, grant.Account, want)
 	}
 }
 

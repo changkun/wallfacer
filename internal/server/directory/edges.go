@@ -115,10 +115,10 @@ func (t tx) waiting(ctx context.Context, code string) (join, error) {
 	return j, err
 }
 
-// FetchToken gives an edge the token that it goes by from now on. It does so
-// once. The error is ErrNotConfirmed while nobody has confirmed the code, and
+// FetchToken gives an edge the token that it goes by from now on, and says who it
+// is. It does so once. The error is ErrNotConfirmed while nobody has confirmed the code, and
 // ErrNotFound when it has run out.
-func (d *Directory) FetchToken(ctx context.Context, secret string) (token string, err error) {
+func (d *Directory) FetchToken(ctx context.Context, secret string) (token string, joined Edge, err error) {
 	token = rand.Text()
 	err = d.store.change(ctx, func(t tx) error {
 		j, err := joins.one(ctx, t, "id", hash(secret))
@@ -135,11 +135,14 @@ func (d *Directory) FetchToken(ctx context.Context, secret string) (token string
 		if err := joins.remove(ctx, t, "id", j.ID); err != nil {
 			return err
 		}
-		return edges.put(ctx, t, edge{
-			ID: uuid.NewString(), Secret: hash(token), Person: j.Person, Org: j.Org, Name: j.Name, Created: now, Seen: now,
-		})
+		e := edge{ID: uuid.NewString(), Secret: hash(token), Person: j.Person, Org: j.Org, Name: j.Name, Created: now, Seen: now}
+		if err := edges.put(ctx, t, e); err != nil {
+			return err
+		}
+		joined, err = t.describeEdge(ctx, e)
+		return err
 	})
-	return token, err
+	return token, joined, err
 }
 
 // Edge returns the edge that goes by a token. It is ErrNotFound once the edge

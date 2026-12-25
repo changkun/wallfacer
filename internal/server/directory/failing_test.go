@@ -124,7 +124,7 @@ func newScene(ctx context.Context, t *testing.T) *scene {
 	check(err)
 	s.identity = ways[0].ID
 	for _, p := range []Person{s.bob, s.ada} {
-		s.token, err = s.FetchToken(ctx, connect(p.ID))
+		s.token, _, err = s.FetchToken(ctx, connect(p.ID))
 		check(err)
 	}
 	mine, err := s.Edges(ctx, s.ada.ID)
@@ -178,7 +178,7 @@ func TestTheStorageGoesAway(t *testing.T) {
 		"AskToJoin":  func(ctx context.Context, s *scene) error { _, _, err := s.AskToJoin(ctx, "cellar"); return err },
 		"Waiting":    func(ctx context.Context, s *scene) error { _, err := s.Waiting(ctx, s.code); return err },
 		"Confirm":    func(ctx context.Context, s *scene) error { return s.Confirm(ctx, s.ada.ID, s.org, s.code) },
-		"FetchToken": func(ctx context.Context, s *scene) error { _, err := s.FetchToken(ctx, s.confirmed); return err },
+		"FetchToken": func(ctx context.Context, s *scene) error { _, _, err := s.FetchToken(ctx, s.confirmed); return err },
 		"Edge":       func(ctx context.Context, s *scene) error { _, err := s.Edge(ctx, s.token); return err },
 		"Edge, days later": func(ctx context.Context, s *scene) error {
 			time.Sleep(3 * 24 * time.Hour)
