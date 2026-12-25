@@ -94,60 +94,6 @@ func TestEdge_UpkeepReachesEveryOpenWorkspace(t *testing.T) {
 	runner.WaitUntil(t, "the cancelled task's worktree is gone", func() bool { return !exists(filepath.Dir(over)) })
 }
 
-// TestEdge_RecoveryOfACommit checks a restart in the middle of a commit to two
-// repositories: the task is done only when both hold the work, and otherwise
-// it fails and keeps its worktrees.
-func TestEdge_RecoveryOfACommit(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name   string
-		merge  int // how many of the repositories got the work
-		remove bool
-		want   store.TaskStatus
-	}{
-		{name: "none", merge: 0, want: store.TaskStatusFailed},
-		{name: "one of two", merge: 1, want: store.TaskStatusFailed},
-		{name: "both", merge: 2, want: store.TaskStatusDone},
-		{name: "both and the worktrees removed", merge: 2, remove: true, want: store.TaskStatusDone},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			ctx := context.Background()
-			repos := []string{runner.NewRepo(t), runner.NewRepo(t)}
-			b := newBench(t, repos, nil)
-			task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
-			hashes := map[string]string{}
-			for i, repo := range repos {
-				commit(t, task.WorktreePaths[repo], "work.txt", "work")
-				// A commit that is newer than the stored task says nothing about the merge.
-				git(t, task.WorktreePaths[repo], "commit", "-q", "--amend", "--no-edit", "--date=2040-01-01T00:00:00Z")
-				if i < tc.merge {
-					git(t, repo, "merge", "--ff-only", task.BranchName)
-					hashes[repo] = git(t, repo, "rev-parse", "HEAD")
-				}
-			}
-			if tc.remove {
-				if err := b.store.UpdateTaskCommitHashes(ctx, task.ID, hashes); err != nil {
-					t.Fatal(err)
-				}
-				b.CleanupWorktrees(task.ID, task.WorktreePaths, task.BranchName)
-			}
-			if err := b.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusCommitting); err != nil {
-				t.Fatal(err)
-			}
-			b.RecoverOrphanedTasks(ctx, b.store)
-			if got := b.task(task).Status; got != tc.want {
-				t.Fatalf("status = %s, want %s", got, tc.want)
-			}
-			for _, wt := range task.WorktreePaths {
-				if exists(wt) == (tc.want == store.TaskStatusDone) {
-					t.Errorf("worktree there: %v after the task is %s", exists(wt), tc.want)
-				}
-			}
-		})
-	}
-}
-
 // refusingBackend stores no task that has the given status.
 type refusingBackend struct {
 	store.StorageBackend
@@ -179,6 +125,8 @@ func TestEdge_NoChangeOnRecordWithoutTheChange(t *testing.T) {
 		}
 		task := b.addTask(from, store.TaskCreateOptions{})
 		b.RecoverOrphanedTasks(context.Background(), b.store)
+		b.Land(task.ID)
+		b.settle()
 		if got := b.events(task, store.EventTypeStateChange); strings.Contains(got, string(to)) {
 			t.Errorf("events = %s, though the store refused %s", got, to)
 		}

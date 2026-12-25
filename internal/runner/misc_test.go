@@ -79,50 +79,6 @@ func TestEnsureTaskWorktreesIdempotent(t *testing.T) {
 	}
 }
 
-// TestResolveConflictsSuccess verifies that resolveConflicts returns nil when
-// the agent exits successfully with a valid result.
-func TestResolveConflictsSuccess(t *testing.T) {
-	t.Parallel()
-	cmd := fakeCmdScript(t, endTurnOutput, 0)
-	s, r := setupRunnerWithCmd(t, nil, cmd)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "conflict resolve test", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	repoPath := t.TempDir()
-	worktreePath := t.TempDir()
-
-	if err := r.resolveConflicts(ctx, task.ID, repoPath, worktreePath, "", "main", []string{"a.go"}, ConflictResolverTriggerCommit, 1, 3); err != nil {
-		t.Fatalf("expected no error, got: %v", err)
-	}
-	events, err := s.GetEvents(ctx, task.ID)
-	if err != nil {
-		t.Fatalf("get events: %v", err)
-	}
-	var started, succeeded bool
-	for _, ev := range events {
-		if ev.EventType != store.EventTypeSystem {
-			continue
-		}
-		var data map[string]any
-		if err := json.Unmarshal(ev.Data, &data, jsonopt.Read); err != nil {
-			t.Fatalf("unmarshal event: %v", err)
-		}
-		if data["phase"] == "conflict_resolver" && data["status"] == "started" {
-			started = true
-		}
-		if data["phase"] == "conflict_resolver" && data["status"] == "succeeded" {
-			succeeded = true
-		}
-	}
-	if !started || !succeeded {
-		t.Fatalf("expected conflict_resolver started and succeeded events, got started=%v succeeded=%v", started, succeeded)
-	}
-}
-
 // ---------------------------------------------------------------------------
 // CleanupWorktrees (exported)
 // ---------------------------------------------------------------------------
@@ -154,24 +110,6 @@ func TestCleanupWorktreesExported(t *testing.T) {
 		t.Fatal("worktree should be removed after exported CleanupWorktrees")
 	}
 }
-
-// ---------------------------------------------------------------------------
-// Commit (exported) — error path
-// ---------------------------------------------------------------------------
-
-// TestCommitNonExistentTask verifies that the exported Commit does not panic
-// when the task does not exist in the store.
-func TestCommitNonExistentTask(t *testing.T) {
-	t.Parallel()
-	_, r := setupRunnerWithCmd(t, nil, program("echo"))
-	// Should return early without panicking.
-	_ = r.Commit(uuid.New(), "")
-
-}
-
-// ---------------------------------------------------------------------------
-// runAgent
-// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // GenerateTitle

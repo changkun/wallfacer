@@ -76,7 +76,7 @@ func TestStoreFailure_SessionTasksAnswer500(t *testing.T) {
 			if n := a.r.started(); n != 0 {
 				t.Errorf("%d runs or commits started although the request failed", n)
 			}
-			if _, synced := a.r.syncedWith(id); synced {
+			if a.r.wasSynced(id) {
 				t.Error("a sync started although the request failed")
 			}
 		})

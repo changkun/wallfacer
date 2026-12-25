@@ -13,6 +13,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/release"
+	"latere.ai/x/wallfacer/internal/store"
 )
 
 // A Page shows where accepted work is, for all repositories of a workspace.
@@ -37,21 +38,6 @@ type TaskName struct {
 	Title string    `json:"title"`
 }
 
-// A LandingStep is what is done with work at the head of the line.
-//
-//ts:export
-type LandingStep string
-
-// The steps in their order.
-const (
-	StepCommit  LandingStep = "commit"
-	StepBase    LandingStep = "base"
-	StepRebase  LandingStep = "rebase"
-	StepCheck   LandingStep = "check"
-	StepPublish LandingStep = "publish"
-	StepHere    LandingStep = "here"
-)
-
 // Coming is one piece of work on its way to a branch.
 //
 //ts:export ShippingComing
@@ -60,8 +46,8 @@ type Coming struct {
 	Task       *TaskName `json:"task"`       // null for the pull request of somebody else
 	// Place is the place in the line of this wallfacer, from 1, or 0 when the work
 	// is not in it. Step is what is done with the first one.
-	Place int         `json:"place"`
-	Step  LandingStep `json:"step,omitempty"`
+	Place int               `json:"place"`
+	Step  store.LandingStep `json:"step,omitempty"`
 	// Pull is the pull request, or null.
 	Pull *Pull `json:"pull"`
 }
@@ -247,7 +233,7 @@ type Work struct {
 	Branch, PullID string
 	// Place and Step are where it is in the line of this wallfacer.
 	Place int
-	Step  LandingStep
+	Step  store.LandingStep
 	// Told names what its agent was told, and Dropped is true when the task was
 	// cancelled.
 	Told    []string

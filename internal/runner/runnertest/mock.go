@@ -42,12 +42,17 @@ type MockRunner struct {
 	CleanupWorktreesCalls       []uuid.UUID
 	GenerateTitleCalls          []uuid.UUID
 	MaybeAutoPushWorkspaceCalls []string
-	CommitCalls                 []uuid.UUID
+	LandCalls                   []uuid.UUID
+	TakeOutCalls                []uuid.UUID
+	SettleCalls                 []string
 
 	// GenerateCommitMessageFn lets tests stub the task-free commit-message
 	// generator. When nil the method returns an empty string and a nil
 	// error so callers fall back to their deterministic path.
 	GenerateCommitMessageFn func(ctx context.Context, data prompts.CommitData) (string, error)
+
+	// Questions has what Question answers, by folder.
+	Questions map[string]*runner.Question
 
 	// AssessDriftFn lets tests stub the drift-assessment agent call.
 	AssessDriftFn func(ctx context.Context, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error)
@@ -91,23 +96,43 @@ func (m *MockRunner) RunBackground(taskID uuid.UUID) {
 // TestBackground records the test as a run, too.
 func (m *MockRunner) TestBackground(taskID uuid.UUID, _ string) { m.RunBackground(taskID) }
 
-// Commit records the call and returns nil.
-func (m *MockRunner) Commit(taskID uuid.UUID, _ string) error {
+// Land records the call. The task stays as it is.
+func (m *MockRunner) Land(taskID uuid.UUID) {
 	m.mu.Lock()
-	m.CommitCalls = append(m.CommitCalls, taskID)
+	m.LandCalls = append(m.LandCalls, taskID)
+	m.mu.Unlock()
+}
+
+// Landing returns a race-safe snapshot of the Land call IDs.
+func (m *MockRunner) Landing() []uuid.UUID {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.LandCalls)
+}
+
+// TakeOut records the call.
+func (m *MockRunner) TakeOut(_ context.Context, taskID uuid.UUID) error {
+	m.mu.Lock()
+	m.TakeOutCalls = append(m.TakeOutCalls, taskID)
 	m.mu.Unlock()
 	return nil
 }
 
-// CommitCallsSnapshot returns a race-safe snapshot of the Commit call IDs.
-func (m *MockRunner) CommitCallsSnapshot() []uuid.UUID {
+// Question answers from Questions.
+func (m *MockRunner) Question(_ context.Context, folder string) *runner.Question {
+	return m.Questions[folder]
+}
+
+// Settle records the call.
+func (m *MockRunner) Settle(_ context.Context, folder string) error {
 	m.mu.Lock()
-	defer m.mu.Unlock()
-	return slices.Clone(m.CommitCalls)
+	m.SettleCalls = append(m.SettleCalls, folder)
+	m.mu.Unlock()
+	return nil
 }
 
 // SyncWorktreesBackground is a no-op mock.
-func (m *MockRunner) SyncWorktreesBackground(_ uuid.UUID, _ string, _ store.TaskStatus, _ ...func()) {
+func (m *MockRunner) SyncWorktreesBackground(_ uuid.UUID, _ store.TaskStatus, _ ...func()) {
 }
 
 // EnsureTaskWorktrees returns the provided worktrees unchanged.

@@ -37,7 +37,9 @@ import (
 //  7. Name the outcome of a review that was stored by its number of attacks.
 //  8. Make what a failed test said a message, which it is since schema
 //     version 4.
-//  9. Stamp SchemaVersion = constants.CurrentTaskSchemaVersion.
+//  9. Give accepted work its landing, which it has since schema version 5. A
+//     task that failed because its work could not land waits for its person.
+//  10. Stamp SchemaVersion = constants.CurrentTaskSchemaVersion.
 func migrateTaskJSON(raw []byte, fileModTime time.Time) (Task, bool, error) {
 	var task Task
 	if err := json.Unmarshal(raw, &task, jsonopt.Read); err != nil {
@@ -132,7 +134,20 @@ func migrateTaskJSON(raw []byte, fileModTime time.Time) (Task, bool, error) {
 		changed = true
 	}
 
-	// (8) Guarantee SchemaVersion is current.
+	// (8) Accepted work had no place in a line, and failed when it did not land.
+	switch {
+	case task.Status == TaskStatusCommitting && task.Landing == nil:
+		task.Landing = &Landing{AcceptedAt: task.UpdatedAt}
+		changed = true
+	case task.Status == TaskStatusFailed && task.FailureCategory == FailureCategoryCommit && !task.Archived && len(task.WorktreePaths) > 0:
+		task.Status, task.FailureCategory = TaskStatusWaiting, ""
+		task.Landing = &Landing{AcceptedAt: task.UpdatedAt, Stop: &LandingStop{
+			Problem: ProblemOther, Text: "The work could not land. The history of the task says why. Accept it again to try once more.",
+		}}
+		changed = true
+	}
+
+	// (9) Guarantee SchemaVersion is current.
 	if task.SchemaVersion != constants.CurrentTaskSchemaVersion {
 		task.SchemaVersion = constants.CurrentTaskSchemaVersion
 		changed = true

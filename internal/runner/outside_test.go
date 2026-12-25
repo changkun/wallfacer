@@ -358,6 +358,23 @@ func (b *bench) tell(task *store.Task, text string) *store.Task {
 	return b.task(task)
 }
 
+// accept accepts the work of a task that waits. It lands in the background.
+func (b *bench) accept(task *store.Task) {
+	b.t.Helper()
+	if err := b.store.Accept(context.Background(), task.ID, "", store.TriggerUser); err != nil {
+		b.t.Fatal(err)
+	}
+	b.Land(task.ID)
+}
+
+// land is accept, and waits until the task is done or its person has to decide.
+func (b *bench) land(task *store.Task) *store.Task {
+	b.t.Helper()
+	b.accept(task)
+	b.settle()
+	return b.task(task)
+}
+
 // settle waits for all background work. Shutdown would do so once only: a runner
 // starts nothing in the background after it.
 func (b *bench) settle() {

@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,92 +20,6 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
-
-func TestTaskAction_CompleteCommitsTheWork(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name      string
-		commitErr error
-		status    store.TaskStatus
-		category  store.FailureCategory
-		event     store.EventType
-		text      string
-	}{
-		{"committed", nil, store.TaskStatusDone, "", store.EventTypeStateChange, `"to":"done"`},
-		{"commit fails", errors.New("hook refused"), store.TaskStatusFailed, store.FailureCategoryCommit, store.EventTypeStateChange, `"to":"failed"`},
-	}
-	repo := newRepo(t)
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			a := newAPI(t)
-			a.r.commitErr = tc.commitErr
-			id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, repo)
-			wantReply(t, a.post(id, "/done", ""), http.StatusOK, `"ok"`)
-			a.settle(t)
-			if got := a.task(t, id); got.Status != tc.status || got.FailureCategory != tc.category {
-				t.Errorf("status %s, category %q, want %s, %q", got.Status, got.FailureCategory, tc.status, tc.category)
-			}
-			if !a.hasEvent(t, id, tc.event, tc.text) {
-				t.Errorf("no %s event with %q", tc.event, tc.text)
-			}
-			if !a.hasEvent(t, id, store.EventTypeStateChange, `"to":"committing"`) {
-				t.Error("the move to committing is not recorded")
-			}
-		})
-	}
-}
-
-// The worktrees say whether there is work to commit. Some agents, and fleets
-// that work in a fixed sequence, name no session.
-func TestTaskAction_CompleteCommitsWhatHasWorktrees(t *testing.T) {
-	t.Parallel()
-	repo := newRepo(t)
-	for _, session := range []string{"", "sess-1"} {
-		a := newAPI(t)
-		worked := a.seedWith(t, store.TaskStatusWaiting, session, repo, repo)
-		wantReply(t, a.post(worked, "/done", ""), http.StatusOK, `"ok"`)
-		a.settle(t)
-		idle := a.seed(t, store.TaskStatusWaiting, session)
-		wantReply(t, a.post(idle, "/done", ""), http.StatusOK, `"ok"`)
-		if got := a.r.CommitCallsSnapshot(); !slices.Equal(got, []uuid.UUID{worked}) {
-			t.Errorf("session %q: committed %v, want only the task with a worktree", session, got)
-		}
-		if a.status(t, worked) != store.TaskStatusDone || a.status(t, idle) != store.TaskStatusDone {
-			t.Errorf("session %q: %s and %s, want both done", session, a.status(t, worked), a.status(t, idle))
-		}
-	}
-}
-
-// Work can only be committed from worktrees that are there.
-func TestTaskAction_CompleteNeedsWorktrees(t *testing.T) {
-	t.Parallel()
-	repo := newRepo(t)
-	cases := []struct {
-		name, worktree string
-		ensureErr      error
-		code           int
-		text           string
-	}{
-		{"never created", "", nil, http.StatusConflict, `"task_worktree_missing","message"`},
-		{"removed", filepath.Join(t.TempDir(), "gone"), nil, http.StatusConflict, `"task_worktree_missing","message"`},
-		{"not a git repository", t.TempDir(), nil, http.StatusConflict, `"task_worktree_missing","message"`},
-		{"cannot be restored", "", errors.New("branch is gone"), http.StatusInternalServerError, "branch is gone"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			a := newAPI(t)
-			a.r.ensureErr = tc.ensureErr
-			id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, tc.worktree)
-			wantReply(t, a.post(id, "/done", ""), tc.code, tc.text)
-			if got := a.task(t, id).Status; got != store.TaskStatusWaiting {
-				t.Errorf("status = %s, want it to stay waiting", got)
-			}
-			if a.r.started() != 0 {
-				t.Error("a commit started without a worktree")
-			}
-		})
-	}
-}
 
 // The test agent starts in a session of its own and is told what was asked,
 // what was reported and what changed.
@@ -160,7 +73,7 @@ func TestTaskAction_TestPromptDescribesTheWork(t *testing.T) {
 	}
 }
 
-func TestTaskAction_SyncContinuesTheSession(t *testing.T) {
+func TestTaskAction_SyncStartsOnce(t *testing.T) {
 	t.Parallel()
 	repo := newRepo(t)
 	a := newAPI(t)
@@ -168,8 +81,8 @@ func TestTaskAction_SyncContinuesTheSession(t *testing.T) {
 	if rec := a.post(id, "/sync", ""); rec.Code/100 != 2 {
 		t.Fatalf("answer = %d %s", rec.Code, rec.Body)
 	}
-	if session, _ := a.r.syncedWith(id); session != "sess-1" {
-		t.Errorf("synced with session %q, want sess-1", session)
+	if !a.r.wasSynced(id) {
+		t.Error("the task was not synced")
 	}
 	wantReply(t, a.post(id, "/sync", ""), http.StatusOK, "already_syncing")
 }

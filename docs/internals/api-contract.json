@@ -849,6 +849,24 @@
       ]
     },
     {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/git/line-questions",
+      "name": "GetLineQuestions",
+      "description": "The repositories in which no accepted work lands, because a person has to decide about their branch or their remote does not answer.",
+      "tags": [
+        "git"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/git/line-questions",
+      "name": "SettleLineQuestion",
+      "description": "Have accepted work land in a repository again: put the commits that only this computer has on top of those of the remote, or ask the remote once more.",
+      "tags": [
+        "git"
+      ]
+    },
+    {
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/git/rebase-on-main",
       "name": "GitRebaseOnMain",
@@ -1106,7 +1124,16 @@
       "method": "POST",
       "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/done",
       "name": "CompleteTask",
-      "description": "Mark a waiting task as done and trigger commit-and-push.",
+      "description": "Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along.",
+      "tags": [
+        "tasks"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/tasks/{id}/take-out",
+      "name": "TakeOutTask",
+      "description": "Take accepted work out of the line, before it is published. The task waits for its person again.",
       "tags": [
         "tasks"
       ]

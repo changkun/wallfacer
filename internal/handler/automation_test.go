@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -320,8 +321,8 @@ func submitsFinishedWork(t *testing.T, session string) {
 	}
 	a.switchOn(t, "autosubmit")
 
-	if got := a.status(t, want); got != store.TaskStatusDone || len(a.r.CommitCallsSnapshot()) != 1 {
-		t.Errorf("status = %s after %d commits, want done after one", got, len(a.r.CommitCallsSnapshot()))
+	if got := a.status(t, want); got != store.TaskStatusCommitting || !slices.Equal(a.r.Landing(), []uuid.UUID{want}) {
+		t.Errorf("status = %s, and %v land, want the finished task alone", got, a.r.Landing())
 	}
 	for name, id := range waiting {
 		if got := a.status(t, id); got != store.TaskStatusWaiting {
@@ -367,22 +368,22 @@ func mergeWithConflict(t *testing.T, dir, branch string) {
 	}
 }
 
-// A commit that fails while no one is watching pauses the automation.
-func TestAutomation_FailedCommitPausesSubmitting(t *testing.T) {
+// Work that was accepted and could not land stays with its person. Automation does
+// not accept it again, or it would go around in circles.
+func TestAutomation_LeavesWorkThatCouldNotLand(t *testing.T) {
 	t.Parallel()
 	repo := newRepo(t)
 	a := newAPI(t)
-	a.r.commitErr = errDiskFull
 	id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, repo)
 	a.switchOn(t, "autosubmit")
-	if got := a.status(t, id); got != store.TaskStatusFailed {
-		t.Errorf("status = %s, want failed", got)
+	if got := a.status(t, id); got != store.TaskStatusCommitting {
+		t.Fatalf("status = %s, want the work accepted", got)
 	}
-	if !a.hasEvent(t, id, store.EventTypeSystem, "Automation pauses because of this problem") {
-		t.Error("the history does not say that the automation pauses")
-	}
-	if reason, paused := a.pausedFor(t, "auto-submit"); !paused || reason != "disk full" {
-		t.Errorf("paused = %v for %q, want a pause with the cause", paused, reason)
+	must(t, a.s.StopLanding(t.Context(), id, store.LandingStop{Problem: store.ProblemRefused, Text: "The remote does not take it."}))
+	a.settle(t)
+	a.switchOn(t, "autosubmit")
+	if got := a.task(t, id); got.Status != store.TaskStatusWaiting || got.Landing == nil || got.Landing.Stop == nil {
+		t.Errorf("status %s with landing %+v, want the task waiting with the reason", got.Status, got.Landing)
 	}
 }
 
@@ -405,8 +406,8 @@ func TestAutomation_ReviewDecidesWhatIsSubmitted(t *testing.T) {
 	bad := a.seedWith(t, store.TaskStatusWaiting, "sess-2", repo, attacked)
 	a.switchOn(t, "review")
 	a.switchOn(t, "autotest", "autosubmit")
-	if got := a.status(t, good); got != store.TaskStatusDone {
-		t.Errorf("work with a clean review is %s, want done", got)
+	if got := a.status(t, good); got != store.TaskStatusCommitting {
+		t.Errorf("work with a clean review is %s, want it accepted", got)
 	}
 	if got := a.status(t, bad); got != store.TaskStatusWaiting {
 		t.Errorf("work with an open attack is %s, want it to wait for a person", got)
@@ -460,14 +461,14 @@ func TestAutomation_SyncsWorkThatFellBehind(t *testing.T) {
 	}
 	a.switchOn(t, "autosync")
 
-	if session, ok := a.r.syncedWith(want); !ok || session != "sess-1" {
-		t.Errorf("synced with %q (%v), want sess-1", session, ok)
+	if !a.r.wasSynced(want) {
+		t.Errorf("the task that is behind was not synced")
 	}
 	if !a.hasEvent(t, want, store.EventTypeStateChange, string(store.TriggerSync)) {
 		t.Error("the sync is not recorded")
 	}
 	for name, id := range skipped {
-		if _, ok := a.r.syncedWith(id); ok || a.status(t, id) != store.TaskStatusWaiting {
+		if a.r.wasSynced(id) || a.status(t, id) != store.TaskStatusWaiting {
 			t.Errorf("a task %s was synced", name)
 		}
 	}
@@ -488,7 +489,7 @@ func TestAutomation_SyncPausesWhenItCannotBeStored(t *testing.T) {
 	if reason, paused := a.pausedFor(t, "auto-sync"); !paused || reason != "disk full" {
 		t.Errorf("paused = %v for %q, want a pause with the cause", paused, reason)
 	}
-	if _, ok := a.r.syncedWith(id); ok {
+	if a.r.wasSynced(id) {
 		t.Error("the sync started although it could not be stored")
 	}
 }

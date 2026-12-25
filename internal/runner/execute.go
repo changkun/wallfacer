@@ -379,10 +379,14 @@ func (x *taskRun) wait() {
 	}
 }
 
-// end keeps whether the task goes on after its work ended.
-func (x *taskRun) end(goesOn bool, err error) {
+// end does what follows after the work of a run ended: another turn, or the
+// landing of work that was accepted before the agent had to touch it again.
+func (x *taskRun) end(next store.TaskStatus, err error) {
 	x.check("the end of a turn", err)
-	x.goesOn = goesOn && x.r.shutdownCtx.Err() == nil
+	x.goesOn = next == store.TaskStatusInProgress && x.r.shutdownCtx.Err() == nil
+	if next == store.TaskStatusCommitting {
+		x.r.Land(x.id)
+	}
 }
 
 // fail ends a run whose agent did not come to an end by itself.
@@ -410,6 +414,7 @@ func (x *taskRun) wasStopped(err error) bool {
 // stop ends a turn that a person has stopped. What the agent did so far stays.
 func (x *taskRun) stop(res *agentResult) {
 	x.note("The turn was stopped before the agent had answered.")
+	x.check("that the work does not land", x.store.GiveUpLanding(x.ctx, x.id))
 	if x.testing {
 		x.setTurns(x.turns)
 		x.dropTest()

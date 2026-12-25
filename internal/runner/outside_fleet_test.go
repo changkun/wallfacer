@@ -127,9 +127,7 @@ func TestEdge_FleetWorksOnABranch(t *testing.T) {
 				}
 			}
 
-			if err := b.Commit(task.ID, text(task.SessionID)); err != nil {
-				t.Fatal(err)
-			}
+			wantDone(t, b.land(task))
 			if got := readFile(filepath.Join(ws, "new.txt")); got != "written\n" {
 				t.Errorf("after the commit the file is %q", got)
 			}

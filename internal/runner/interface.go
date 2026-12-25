@@ -25,8 +25,13 @@ type Interface interface {
 	// Task execution.
 	RunBackground(taskID uuid.UUID)
 	TestBackground(taskID uuid.UUID, prompt string)
-	Commit(taskID uuid.UUID, sessionID string) error
-	SyncWorktreesBackground(taskID uuid.UUID, sessionID string, prevStatus store.TaskStatus, onDone ...func())
+	SyncWorktreesBackground(taskID uuid.UUID, prevStatus store.TaskStatus, onDone ...func())
+
+	// Accepted work.
+	Land(taskID uuid.UUID)
+	TakeOut(ctx context.Context, taskID uuid.UUID) error
+	Question(ctx context.Context, folder string) *Question
+	Settle(ctx context.Context, folder string) error
 
 	// Worktree management.
 	EnsureTaskWorktrees(taskID uuid.UUID, existing map[string]string, branchName string) (map[string]string, string, error)

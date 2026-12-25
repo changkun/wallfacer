@@ -10,15 +10,31 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // home is an open workspace: its store and its folders. Several are open at
 // once. What acts on a task uses the home of that task.
 type home struct {
+	id      string // of the workspace; empty without a workspace manager
 	key     string
 	store   *store.Store
 	folders []string
+}
+
+// shippingFor returns how the work in a folder gets to others. A workspace that
+// is not known any more has no choice of its own.
+func (r *Runner) shippingFor(h home, folder string) workspace.Shipping {
+	var w workspace.Workspace
+	if r.workspaceManager != nil {
+		var err error
+		if w, _, err = r.workspaceManager.WorkspaceByID(h.id); err != nil {
+			logger.Runner.Error("read the choices of a workspace; its work lands on this computer", "workspace", h.id, "error", err)
+		}
+	}
+	return w.ShippingFor(folder)
 }
 
 // homes returns every open workspace.
@@ -31,7 +47,7 @@ func (r *Runner) homes() []home {
 	}
 	var out []home
 	for _, s := range r.workspaceManager.Opened() {
-		out = append(out, home{key: s.Key, store: s.Store, folders: s.Workspaces})
+		out = append(out, home{id: s.WorkspaceID, key: s.Key, store: s.Store, folders: s.Workspaces})
 	}
 	return out
 }

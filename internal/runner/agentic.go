@@ -170,19 +170,12 @@ func (x *taskRun) runInProcess(ctx context.Context) {
 
 	x.keepGraph(res)
 	x.messagesRead()
-	x.end(x.store.EndTurn(x.ctx, x.id))
-	if x.goesOn || x.move(store.TaskStatusCommitting, store.TriggerSystem) != nil {
-		return
+	next, err := x.store.EndTurn(x.ctx, x.id)
+	if next == store.TaskStatusWaiting {
+		x.check("that the work is accepted", x.store.Accept(x.ctx, x.id, "", store.TriggerSystem))
+		next = store.TaskStatusCommitting
 	}
-	x.event(store.EventTypeSpanEnd, store.WaitingSpan)
-	// A task without a workspace has no worktree, and nothing to commit.
-	if len(x.worktrees) > 0 {
-		if err := x.r.Commit(x.id, ""); err != nil {
-			x.r.failTask(x.taskRecord, failure{err: err, category: store.FailureCategoryCommit, keep: true})
-			return
-		}
-	}
-	_ = x.move(store.TaskStatusDone, store.TriggerSystem) // logged
+	x.end(next, err)
 }
 
 // keepGraph stores the answer and which agents took part in it.

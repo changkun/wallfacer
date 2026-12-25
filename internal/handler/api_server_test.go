@@ -146,8 +146,8 @@ type agentRun struct{ prompt, session string }
 type stubRunner struct {
 	*runnertest.MockRunner
 
-	commitErr   error
-	ensureErr   error
+	takeOutErr  error
+	settleErr   error
 	containers  []executor.Process
 	circuitOpen bool
 	circuitTry  bool // open, with one launch allowed
@@ -160,14 +160,14 @@ type stubRunner struct {
 
 	mu     sync.Mutex
 	runs   map[uuid.UUID]agentRun
-	synced map[uuid.UUID]string // task to the session it was synced with
+	synced map[uuid.UUID]bool // task to the session it was synced with
 }
 
 func newStubRunner() *stubRunner {
 	return &stubRunner{
 		MockRunner: &runnertest.MockRunner{},
 		runs:       map[uuid.UUID]agentRun{},
-		synced:     map[uuid.UUID]string{},
+		synced:     map[uuid.UUID]bool{},
 	}
 }
 
@@ -213,21 +213,20 @@ func (r *stubRunner) run(id uuid.UUID) (agentRun, bool) {
 	return run, ok
 }
 
-func (r *stubRunner) SyncWorktreesBackground(id uuid.UUID, session string, _ store.TaskStatus, onDone ...func()) {
+func (r *stubRunner) SyncWorktreesBackground(id uuid.UUID, _ store.TaskStatus, onDone ...func()) {
 	r.mu.Lock()
-	r.synced[id] = session
+	r.synced[id] = true
 	r.mu.Unlock()
 	for _, fn := range onDone {
 		fn()
 	}
 }
 
-// syncedWith returns the session a task was synced with, and whether it was.
-func (r *stubRunner) syncedWith(id uuid.UUID) (string, bool) {
+// wasSynced reports whether a task was brought up to date.
+func (r *stubRunner) wasSynced(id uuid.UUID) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	session, ok := r.synced[id]
-	return session, ok
+	return r.synced[id]
 }
 
 func (r *stubRunner) StopAgents(id uuid.UUID) {
@@ -244,16 +243,14 @@ func (r *stubRunner) CleanupWorktrees(id uuid.UUID, worktrees map[string]string,
 	r.MockRunner.CleanupWorktrees(id, worktrees, branch)
 }
 
-func (r *stubRunner) Commit(id uuid.UUID, session string) error {
-	_ = r.MockRunner.Commit(id, session)
-	return r.commitErr
+func (r *stubRunner) TakeOut(ctx context.Context, id uuid.UUID) error {
+	_ = r.MockRunner.TakeOut(ctx, id) // it never fails
+	return r.takeOutErr
 }
 
-func (r *stubRunner) EnsureTaskWorktrees(id uuid.UUID, existing map[string]string, branch string) (map[string]string, string, error) {
-	if r.ensureErr != nil {
-		return nil, "", r.ensureErr
-	}
-	return r.MockRunner.EnsureTaskWorktrees(id, existing, branch)
+func (r *stubRunner) Settle(ctx context.Context, folder string) error {
+	_ = r.MockRunner.Settle(ctx, folder) // it never fails
+	return r.settleErr
 }
 
 func (r *stubRunner) ListProcesses() ([]executor.Process, error) { return r.containers, nil }
@@ -261,8 +258,8 @@ func (r *stubRunner) ListProcesses() ([]executor.Process, error) { return r.cont
 func (r *stubRunner) LaunchBreakerAllow() bool { return !r.circuitOpen }
 func (r *stubRunner) LaunchBreakerOpen() bool  { return r.circuitOpen || r.circuitTry }
 
-// started counts the agents and commits that were started.
-func (r *stubRunner) started() int { return len(r.RunCalls()) + len(r.CommitCallsSnapshot()) }
+// started counts the agents and landings that were started.
+func (r *stubRunner) started() int { return len(r.RunCalls()) + len(r.Landing()) }
 
 // api is a server without a network: a handler behind the real router, a store
 // that can be made to fail and a runner that starts nothing.
@@ -485,8 +482,8 @@ func (a *api) failTests(t *testing.T, id uuid.UUID, report string, times int) {
 	t.Helper()
 	for range times {
 		must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusInProgress))
-		if goesOn, err := a.s.EndTest(t.Context(), id, "fail", report); err != nil || goesOn {
-			t.Fatalf("the test ended with %v, %v", goesOn, err)
+		if next, err := a.s.EndTest(t.Context(), id, "fail", report); err != nil || next != store.TaskStatusWaiting {
+			t.Fatalf("the test ended with %q, %v", next, err)
 		}
 	}
 }

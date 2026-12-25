@@ -112,7 +112,7 @@ func (r *Runner) underWay(t taskRecord) (*store.Task, bool) {
 		t.check("a failure", err)
 		return nil, false
 	}
-	return task, task.Status == store.TaskStatusInProgress || task.Status == store.TaskStatusCommitting
+	return task, task.Status == store.TaskStatusInProgress
 }
 
 // failTask is the one way in which a task fails, and the last thing that a run

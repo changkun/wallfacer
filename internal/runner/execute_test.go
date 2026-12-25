@@ -334,7 +334,7 @@ func TestSyncWorktreesAlreadyUpToDate(t *testing.T) {
 	}
 
 	// Worktree was just created from HEAD — 0 commits behind main.
-	runner.SyncWorktrees(task.ID, "", "waiting")
+	runner.SyncWorktrees(task.ID, "waiting")
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Status != "waiting" {
@@ -375,7 +375,7 @@ func TestSyncWorktreesBehindMain(t *testing.T) {
 	gitRun(t, repo, "add", ".")
 	gitRun(t, repo, "commit", "-m", "advance main branch")
 
-	runner.SyncWorktrees(task.ID, "", "waiting")
+	runner.SyncWorktrees(task.ID, "waiting")
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Status != "waiting" {
@@ -419,7 +419,7 @@ func TestSyncWorktreesNonGitWorkspaceSkipped(t *testing.T) {
 	}
 
 	// Non-git workspace is skipped, sync completes, status is restored.
-	runner.SyncWorktrees(task.ID, "", "waiting")
+	runner.SyncWorktrees(task.ID, "waiting")
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Status != "waiting" {
@@ -444,7 +444,7 @@ func TestSyncWorktreesNoWorktreePaths(t *testing.T) {
 	}
 
 	// No WorktreePaths set — the sync loop is a no-op.
-	runner.SyncWorktrees(task.ID, "", "waiting")
+	runner.SyncWorktrees(task.ID, "waiting")
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Status != "waiting" {
@@ -498,7 +498,7 @@ func TestSyncWorktreesUnknownTask(t *testing.T) {
 	t.Parallel()
 	_, runner := setupRunnerWithCmd(t, nil, program("echo"))
 	// Should not panic.
-	runner.SyncWorktrees(uuid.New(), "", "waiting")
+	runner.SyncWorktrees(uuid.New(), "waiting")
 }
 
 // TestRunUsageAccumulation verifies that token usage returned by the agent
@@ -683,7 +683,7 @@ func TestSyncWorktreesPrevStatusRestored(t *testing.T) {
 
 	// A failed task should be restored to "waiting" after a successful sync,
 	// not back to "failed" (which would cause a retry loop).
-	runner.SyncWorktrees(task.ID, "", "failed")
+	runner.SyncWorktrees(task.ID, "failed")
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Status != store.TaskStatusWaiting {
@@ -1198,7 +1198,7 @@ func TestSyncWorktreesBehindMainDirtyWorktree(t *testing.T) {
 	gitRun(t, repo, "commit", "-m", "advance main for stash test")
 
 	// SyncWorktrees should: stash dirty change -> rebase -> restore (stash pop).
-	runner.SyncWorktrees(task.ID, "", "waiting")
+	runner.SyncWorktrees(task.ID, "waiting")
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Status != "waiting" {
@@ -1216,18 +1216,14 @@ func TestSyncWorktreesBehindMainDirtyWorktree(t *testing.T) {
 	}
 }
 
-// TestSyncWorktreesConflictDirtyWorktreePreservesStash verifies that when a
-// rebase conflict occurs AND the worktree had uncommitted changes, the stash
-// pop error is properly captured and the agent is informed about stashed work.
-// This is a regression test: previously the stash pop error was silently
-// swallowed in the failed-rebase path, causing uncommitted changes to be lost
-// without notifying the agent.
-func TestSyncWorktreesConflictDirtyWorktreePreservesStash(t *testing.T) {
+// TestSyncWorktreesConflictKeepsUncommittedChanges checks a sync that meets a
+// conflict while the worktree has changes that are in no commit: the agent finds
+// all of them as they were.
+func TestSyncWorktreesConflictKeepsUncommittedChanges(t *testing.T) {
 	t.Parallel()
 	repo := NewRepo(t)
 
-	// Resolver call (empty → fails) + Run() call → waiting output.
-	cmd := fakeStatefulCmd(t, []string{"", waitingOutput})
+	cmd := fakeStatefulCmd(t, []string{waitingOutput})
 	s, runner := setupRunnerWithCmd(t, []string{repo}, cmd)
 	ctx := context.Background()
 
@@ -1272,7 +1268,7 @@ func TestSyncWorktreesConflictDirtyWorktreePreservesStash(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	runner.SyncWorktrees(task.ID, "", "waiting")
+	runner.SyncWorktrees(task.ID, "waiting")
 
 	// The task committed change ("# Task version") must survive on the
 	// branch even after the rebase was aborted.
@@ -1284,81 +1280,11 @@ func TestSyncWorktreesConflictDirtyWorktreePreservesStash(t *testing.T) {
 		t.Fatalf("committed task changes should survive conflict sync, got: %q", readmeContent)
 	}
 
-	// The uncommitted wip.txt should either still be in the worktree
-	// (stash pop succeeded) or recoverable from the stash (pop failed).
-	if _, err := os.Stat(wipFile); err != nil {
-		// wip.txt is not in the worktree — check that it's in the stash.
-		stashList, _ := gitRunMayFail(worktreePath, "stash", "list")
-		if stashList == "" {
-			t.Fatal("uncommitted changes lost: wip.txt not in worktree and stash is empty")
-		}
-		// Verify the stash contains our file by showing the stash diff.
-		stashDiff, _ := gitRunMayFail(worktreePath, "stash", "show", "-p")
-		if !strings.Contains(stashDiff, "work in progress") {
-			t.Fatalf("stash does not contain the expected uncommitted changes, got: %s", stashDiff)
-		}
+	if content, err := os.ReadFile(wipFile); err != nil || string(content) != "work in progress\n" {
+		t.Errorf("wip.txt = %q, %v, want it as it was", content, err)
 	}
-}
-
-// TestSyncWorktreesConflictHandedOffToAgent verifies that when auto-resolution
-// of a rebase conflict fails, the task is kept in_progress and Run() is
-// invoked so the agent can resolve the conflict interactively. On completion
-// of Run() the task transitions to "waiting" (not "failed").
-func TestSyncWorktreesConflictHandedOffToAgent(t *testing.T) {
-	t.Parallel()
-	repo := NewRepo(t)
-
-	// First agent invocation: resolver call — empty output causes an
-	// "empty output" error, simulating a resolver that cannot fix conflicts.
-	// Second invocation: Run() — returns waitingOutput so the task ends up
-	// in "waiting" (agent reviewed the conflict and needs user feedback).
-	cmd := fakeStatefulCmd(t, []string{"", waitingOutput})
-	s, runner := setupRunnerWithCmd(t, []string{repo}, cmd)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "conflict handoff test", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	wt, br, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { runner.CleanupWorktrees(task.ID, wt, br) })
-
-	if err := s.UpdateTaskWorktrees(ctx, task.ID, wt, br); err != nil {
-		t.Fatal(err)
-	}
-
-	worktreePath := wt[repo]
-
-	// Commit a conflicting change on the task branch.
-	if err := os.WriteFile(filepath.Join(worktreePath, "README.md"), []byte("# Task version\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	gitRun(t, worktreePath, "add", ".")
-	gitRun(t, worktreePath, "commit", "-m", "task: modify README")
-
-	// Commit a conflicting change on main (same file, different content).
-	if err := os.WriteFile(filepath.Join(repo, "README.md"), []byte("# Main version\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	gitRun(t, repo, "add", ".")
-	gitRun(t, repo, "commit", "-m", "main: modify README")
-
-	if err := s.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
-		t.Fatal(err)
-	}
-
-	// SyncWorktrees detects the conflict, the resolver fails (empty agent
-	// output), and the new code hands off to Run() with a conflict prompt.
-	// Run() returns waitingOutput (stop_reason="") → task ends up in "waiting".
-	runner.SyncWorktrees(task.ID, "", "waiting")
-
-	updated, _ := s.GetTask(ctx, task.ID)
-	if updated.Status != "waiting" {
-		t.Fatalf("expected status=waiting after conflict handoff to agent, got %q", updated.Status)
+	if status := gitRun(t, worktreePath, "status", "--porcelain"); status != "?? wip.txt" {
+		t.Errorf("status = %q, want the file uncommitted and nothing else", status)
 	}
 }
 
@@ -1508,7 +1434,7 @@ func TestSyncWorktrees_PreservesTestVerdictAfterCleanSync(t *testing.T) {
 	gitRun(t, repo, "add", ".")
 	gitRun(t, repo, "commit", "-m", "main: upstream change")
 
-	runner.SyncWorktrees(task.ID, "", "waiting")
+	runner.SyncWorktrees(task.ID, "waiting")
 
 	updated, err := s.GetTask(ctx, task.ID)
 	if err != nil {

@@ -9,6 +9,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/release"
+	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -25,8 +26,8 @@ type Way struct {
 	Commit string  `json:"commit"`
 	Stages []Stage `json:"stages"`
 	// Place and Step are where it is in the line, as in Coming.
-	Place int         `json:"place"`
-	Step  LandingStep `json:"step,omitempty"`
+	Place int               `json:"place"`
+	Step  store.LandingStep `json:"step,omitempty"`
 	// Pull is the open pull request, or null.
 	Pull    *Pull       `json:"pull"`
 	Problem HostProblem `json:"problem,omitempty"`

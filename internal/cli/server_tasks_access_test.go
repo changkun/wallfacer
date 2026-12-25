@@ -114,7 +114,7 @@ func TestBuildMux_TasksOfAnotherPerson(t *testing.T) {
 		"HandleTerminalWS", "GetAgentSessionStatus", "GetAgentCommands",
 		"GetShippingProposals", "ReleaseRuns", "ShippingChecks", "ShippingCheckLog", "ShippingReviews",
 		"GetEnvConfig", "ListSystemPrompts", "GetSystemPrompt", "GetWhiteboard",
-		"GitStatus", "GitStatusStream", "GitBranches",
+		"GitStatus", "GitStatusStream", "GitBranches", "GetLineQuestions",
 		"ExplorerTree", "ExplorerStream", "ExplorerReadFile", "ExplorerFileStream",
 		"OAuthStatus", "Login", "Callback", "Logout", "LogoutNotify", "AuthMe", "AuthOrgs", "AuthDevicePoll", "GitHubConnection",
 	}

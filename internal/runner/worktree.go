@@ -22,6 +22,7 @@ import (
 	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
 )
 
 // errWorkLost is a recorded worktree whose folder is gone together with what
@@ -166,7 +167,7 @@ func createWorktree(ws, worktree, branch string, repo bool) error {
 		return fmt.Errorf("mkdir worktree parent: %w", err)
 	}
 	if !repo {
-		if err := setupNonGitSnapshot(ws, worktree); err != nil {
+		if err := foldercopy.Make(ws, worktree); err != nil {
 			return fmt.Errorf("snapshot for %s: %w", ws, err)
 		}
 		return nil
@@ -204,7 +205,7 @@ func relinkWorktree(ws, worktree, branch string) error {
 		if err != nil {
 			return failed(gitFailure("git worktree add", ws, err, out))
 		}
-	} else if err := setupNonGitSnapshot(ws, donor); err != nil {
+	} else if err := foldercopy.Make(ws, donor); err != nil {
 		return failed(err)
 	}
 

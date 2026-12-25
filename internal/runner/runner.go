@@ -121,7 +121,7 @@ type Runner struct {
 	codexAuthPath    string
 	promptsMgr       *prompts.Manager                 // prompt template manager
 	worktreeMu       sync.Mutex                       // serializes all worktree filesystem operations on worktreesDir
-	repoMu           syncmap.Map[string, *sync.Mutex] // per-repo mutex for serializing rebase+merge
+	line             line                             // the accepted work and its turn to land
 	working          workingAgents                    // the agents that work on a task right now
 	oversightMu      syncmap.Map[string, *sync.Mutex] // per-task mutex for serializing oversight generation
 	launchCB         *circuitbreaker.Breaker          // circuit breaker for launches of task agents
@@ -260,9 +260,9 @@ func (r *Runner) taskBackground(label string, taskID uuid.UUID, fn func()) {
 
 // SyncWorktreesBackground launches SyncWorktrees in a goroutine that Shutdown
 // waits for, and then calls onDone.
-func (r *Runner) SyncWorktreesBackground(taskID uuid.UUID, sessionID string, prevStatus store.TaskStatus, onDone ...func()) {
+func (r *Runner) SyncWorktreesBackground(taskID uuid.UUID, prevStatus store.TaskStatus, onDone ...func()) {
 	r.taskBackground("sync", taskID, func() {
-		r.SyncWorktrees(taskID, sessionID, prevStatus)
+		r.SyncWorktrees(taskID, prevStatus)
 		for _, fn := range onDone {
 			fn()
 		}
@@ -497,14 +497,6 @@ func isJWTExpired(raw string, now time.Time) bool {
 		return false
 	}
 	return now.Unix() >= claims.Exp
-}
-
-// repoLock returns a per-repo mutex, creating one on first access.
-// Commits and syncs hold it, so that one at a time moves the main branch and
-// uses the stash of a repository.
-func (r *Runner) repoLock(repoPath string) *sync.Mutex {
-	mu, _ := r.repoMu.LoadOrStore(repoPath, &sync.Mutex{})
-	return mu
 }
 
 // oversightLock returns the per-task mutex for serializing oversight generation.

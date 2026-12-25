@@ -43,12 +43,7 @@ func TestCommitPipelinePersistsCommitHistoryBeforeCleanup(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := s.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusCommitting); err != nil {
-		t.Fatal(err)
-	}
-	if err := r.commit(ctx, task.ID, "", 2, paths, branch); err != nil {
-		t.Fatal(err)
-	}
+	landWork(t, s, r, task.ID, store.TaskStatusDone)
 	if _, err := os.Stat(wt); !os.IsNotExist(err) {
 		t.Fatal("commit did not clean up worktree")
 	}
@@ -183,12 +178,7 @@ func TestCommitHistorySnapshotAndEmptyRepositoryE2E(t *testing.T) {
 			}
 			gitRun(t, wt, "add", ".")
 			gitRun(t, wt, "commit", "-m", "first implementation")
-			if err := s.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusCommitting); err != nil {
-				t.Fatal(err)
-			}
-			if err := r.commit(ctx, task.ID, "", 1, paths, branch); err != nil {
-				t.Fatal(err)
-			}
+			landWork(t, s, r, task.ID, store.TaskStatusDone)
 			content, err := os.ReadFile(filepath.Join(repo, "first.txt"))
 			if err != nil || string(content) != "first implementation\n" {
 				t.Fatalf("work did not reach original workspace: %v", err)
@@ -229,18 +219,12 @@ func TestCommitHistoryFailureKeepsWorktree(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(s.DataDir(), task.ID.String(), "commit-history.json"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.commit(ctx, task.ID, "", 1, paths, branch); err == nil {
-		t.Fatal("history persistence failure ignored")
-	}
+	got := landWork(t, s, r, task.ID, store.TaskStatusWaiting)
 	if _, err := os.Stat(wt); err != nil {
 		t.Fatal("worktree deleted despite history failure")
 	}
-	events, err := s.GetEvents(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if last := events[len(events)-1]; last.EventType != store.EventTypeError || !strings.Contains(string(last.Data), "worktrees were kept") {
-		t.Fatalf("history failure not visible: %s", last.Data)
+	if got.Landing.Stop == nil || !strings.Contains(got.Landing.Stop.Detail, "commit-history.json") {
+		t.Fatalf("history failure not visible: %+v", got.Landing.Stop)
 	}
 }
 

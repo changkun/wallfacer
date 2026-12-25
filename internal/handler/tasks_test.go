@@ -2009,12 +2009,7 @@ func TestTryAutoSubmit_ProcessesOnlyWaitingTasks(t *testing.T) {
 	_ = h.store.UpdateTaskTestRun(ctx, doneTask.ID, false, "pass")
 
 	h.tryAutoSubmit(ctx)
-	h.background.Wait()
-
-	gotWaiting, _ := h.store.GetTask(ctx, waitingTask.ID)
-	if gotWaiting.Status != store.TaskStatusDone {
-		t.Fatalf("expected waiting task to be auto-submitted, got %s", gotWaiting.Status)
-	}
+	waitLanded(t, h.store, waitingTask.ID)
 
 	gotDone, _ := h.store.GetTask(ctx, doneTask.ID)
 	if gotDone.Status != store.TaskStatusDone {
@@ -2180,7 +2175,7 @@ func TestTryAutoSubmit_SkipsBehindTip(t *testing.T) {
 }
 
 // TestTryAutoSubmit_SubmitsEligibleTaskNoSession verifies that a verified, up-to-date,
-// conflict-free waiting task with no session is committed and done, and that a
+// conflict-free waiting task with no session lands and is done, and that a
 // summary.json is written so the task appears in cost dashboards.
 func TestTryAutoSubmit_SubmitsEligibleTaskNoSession(t *testing.T) {
 	t.Parallel()
@@ -2200,12 +2195,7 @@ func TestTryAutoSubmit_SubmitsEligibleTaskNoSession(t *testing.T) {
 	_ = h.store.UpdateTaskTestRun(ctx, task.ID, false, "pass")
 
 	h.tryAutoSubmit(ctx)
-	h.background.Wait()
-
-	got, _ := h.store.GetTask(ctx, task.ID)
-	if got.Status != store.TaskStatusDone {
-		t.Errorf("expected eligible task to be moved to done, got %s", got.Status)
-	}
+	waitLanded(t, h.store, task.ID)
 
 	// summary.json must be present so the task shows up in ListSummaries / cost dashboards.
 	summary, err := h.store.LoadSummary(task.ID)

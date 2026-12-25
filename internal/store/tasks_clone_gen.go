@@ -37,6 +37,7 @@ func deepCloneTask(t *Task) Task {
 	cp.SnapshotDiffs = maps.Clone(t.SnapshotDiffs)
 	cp.Pulls = maps.Clone(t.Pulls)
 	cp.AutoRetryBudget = maps.Clone(t.AutoRetryBudget)
+	cp.Landing = t.Landing.clone()
 
 	if t.CurrentRefinement != nil {
 		currentRefinement := *t.CurrentRefinement

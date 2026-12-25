@@ -533,9 +533,9 @@ func TestRun_StopAgentsInProcess(t *testing.T) {
 	}
 }
 
-// TestRun_FailedCommitInProcess checks that a task whose work could not be
-// merged says so in its category, and keeps its answer.
-func TestRun_FailedCommitInProcess(t *testing.T) {
+// TestRun_AgentsInProcessLandTheirWork checks a fleet whose work cannot land: the
+// task waits with the reason, and keeps its answer.
+func TestRun_AgentsInProcessLandTheirWork(t *testing.T) {
 	t.Parallel()
 	repo := NewRepo(t)
 	s, r := setupTestRunner(t, []string{repo})
@@ -552,7 +552,7 @@ func TestRun_FailedCommitInProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Status != store.TaskStatusFailed || got.FailureCategory != store.FailureCategoryCommit || got.Result == nil || *got.Result == "" {
-		t.Errorf("status %s, category %q, result %v, want a failed commit and the answer", got.Status, got.FailureCategory, got.Result)
+	if got.Status != store.TaskStatusWaiting || got.Landing == nil || got.Landing.Stop == nil || got.Result == nil || *got.Result == "" {
+		t.Errorf("status %s, landing %+v, result %v, want the reason and the answer", got.Status, got.Landing, got.Result)
 	}
 }

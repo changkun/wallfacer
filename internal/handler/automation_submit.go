@@ -26,12 +26,12 @@ func (b *Board) StartAutoSubmitter(ctx context.Context) {
 	})
 }
 
-// tryAutoSubmit commits the work of waiting tasks that is verified, up to date
+// tryAutoSubmit accepts the work of waiting tasks that is verified, up to date
 // and free of conflicts.
 //
 // Git is asked before promoteMu is taken, and each task is looked at again
 // under the lock. A person who replies to a task holds the same lock, so their
-// reply never meets a commit that removes the worktrees.
+// reply never meets a landing that removes the worktrees.
 func (b *Board) tryAutoSubmit(ctx context.Context) {
 	if !b.AutosubmitEnabled() || b.breakers["auto-submit"].isOpen() {
 		return
@@ -66,9 +66,10 @@ func (b *Board) tryAutoSubmit(ctx context.Context) {
 // readyToSubmit reports whether automation may finish the task, and whether it
 // does so without a test. With reviews switched on, only a clean review counts.
 // Otherwise the test has to pass, or, with tests switched off as well, the agent
-// has to have ended its turn by itself.
+// has to have ended its turn by itself. Work that was accepted and came back to
+// its person stays with them.
 func (b *Board) readyToSubmit(t *store.Task) (ready, untested bool) {
-	if t.Status != store.TaskStatusWaiting || t.IsTestRun || len(t.WorktreePaths) == 0 || len(missingTaskWorktrees(t)) > 0 {
+	if t.Status != store.TaskStatusWaiting || t.IsTestRun || t.Landing != nil || len(t.WorktreePaths) == 0 || len(missingTaskWorktrees(t)) > 0 {
 		return false, false
 	}
 	if b.reviewSupersedesTest(t) {
@@ -102,7 +103,7 @@ func (h *Handler) mergesCleanly(t *store.Task) bool {
 	return true
 }
 
-// submit commits the work of a task if it is still ready, and reports whether it
+// submit accepts the work of a task if it is still ready, and reports whether it
 // did. The caller holds promoteMu.
 func (b *Board) submit(ctx context.Context, s *store.Store, id uuid.UUID) bool {
 	t, err := s.GetTask(ctx, id)
@@ -118,7 +119,7 @@ func (b *Board) submit(ctx context.Context, s *store.Store, id uuid.UUID) bool {
 			"result": "Automation finishes the task without a test, because tests are switched off.",
 		})
 	}
-	if err := b.startCommit(ctx, s, t, store.TriggerAutoSubmit); err != nil {
+	if err := b.accept(ctx, s, id, "", store.TriggerAutoSubmit); err != nil {
 		logger.Handler.Error("automation could not submit a task", "task", id, "error", err)
 		b.breakers["auto-submit"].recordFailure(&id, err.Error())
 		return false

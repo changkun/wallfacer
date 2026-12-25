@@ -164,11 +164,15 @@ func workOf(tasks []store.Task) []shipping.Work {
 }
 
 func workIn(t store.Task, name shipping.TaskName, folder string) shipping.Work {
-	return shipping.Work{
+	w := shipping.Work{
 		Task: name, Folder: folder, Branch: t.BranchName, PullID: t.Pulls[folder].ID,
 		Base: t.BaseCommitHashes[folder], Tip: t.CommitHashes[folder],
 		Told: t.Told, Dropped: t.Status == store.TaskStatusCancelled,
 	}
+	if t.Landing != nil {
+		w.Place, w.Step = t.Landing.In[folder].Place, t.Landing.Step
+	}
+	return w
 }
 
 // repositoryNames gives each folder a name of its own: its last element, with as

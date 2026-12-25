@@ -6,6 +6,7 @@ package runner
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,7 +15,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -35,7 +35,7 @@ func TestGenerateCommitMessageSuccess(t *testing.T) {
 	cmd := fakeCmdScript(t, validStreamJSON, 0)
 	_, runner := setupRunnerWithCmd(t, nil, cmd)
 
-	msg, err := runner.generateCommitMessage(context.Background(), uuid.New(), "Add authentication", "auth.go | 50 ++++", "")
+	msg, err := runner.generateCommitMessage(context.Background(), &store.Task{ID: uuid.New(), Prompt: "Add authentication"}, "auth.go | 50 ++++", "")
 	if err != nil {
 		t.Fatalf("generateCommitMessage error: %v", err)
 	}
@@ -50,11 +50,11 @@ func TestGenerateCommitMessageErrorsOnInvalidOutput(t *testing.T) {
 	t.Parallel()
 	_, runner := setupRunnerWithCmd(t, nil, program("echo")) // outputs its args, not valid JSON
 
-	_, err := runner.generateCommitMessage(context.Background(), uuid.New(), "Fix the login bug", "login.go | 3 +-", "")
+	_, err := runner.generateCommitMessage(context.Background(), &store.Task{ID: uuid.New(), Prompt: "Fix the login bug"}, "login.go | 3 +-", "")
 	if err == nil {
 		t.Fatal("expected error for invalid commit message output")
 	}
-	if !IsCommitMessageGenerationError(err) {
+	if !errors.Is(err, errNoMessage) {
 		t.Fatalf("expected commit message generation error, got %v", err)
 	}
 }
@@ -64,11 +64,11 @@ func TestGenerateCommitMessageErrorsOnCommandError(t *testing.T) {
 	cmd := fakeCmdScript(t, "", 1) // exits 1 with empty output
 	_, runner := setupRunnerWithCmd(t, nil, cmd)
 
-	_, err := runner.generateCommitMessage(context.Background(), uuid.New(), "Refactor database layer", "db/*.go | 120 ++--", "")
+	_, err := runner.generateCommitMessage(context.Background(), &store.Task{ID: uuid.New(), Prompt: "Refactor database layer"}, "db/*.go | 120 ++--", "")
 	if err == nil {
 		t.Fatal("expected error for failed commit message command")
 	}
-	if !IsCommitMessageGenerationError(err) {
+	if !errors.Is(err, errNoMessage) {
 		t.Fatalf("expected commit message generation error, got %v", err)
 	}
 }
@@ -79,7 +79,7 @@ func TestGenerateCommitMessageErrorsOnBlankResult(t *testing.T) {
 	cmd := fakeCmdScript(t, blankResult, 0)
 	_, runner := setupRunnerWithCmd(t, nil, cmd)
 
-	_, err := runner.generateCommitMessage(context.Background(), uuid.New(), "Update configuration", "config.go | 5 +-", "")
+	_, err := runner.generateCommitMessage(context.Background(), &store.Task{ID: uuid.New(), Prompt: "Update configuration"}, "config.go | 5 +-", "")
 	if err == nil {
 		t.Fatal("expected error for blank commit message result")
 	}
@@ -94,7 +94,7 @@ func TestGenerateCommitMessageMultiline(t *testing.T) {
 	cmd := fakeCmdScript(t, multilineResult, 0)
 	_, runner := setupRunnerWithCmd(t, nil, cmd)
 
-	msg, err := runner.generateCommitMessage(context.Background(), uuid.New(), "Add auth", "auth.go | 80 ++++", "")
+	msg, err := runner.generateCommitMessage(context.Background(), &store.Task{ID: uuid.New(), Prompt: "Add auth"}, "auth.go | 80 ++++", "")
 	if err != nil {
 		t.Fatalf("generateCommitMessage error: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestGenerateCommitMessageNDJSON(t *testing.T) {
 	cmd := fakeCmdScript(t, ndjson, 0)
 	_, runner := setupRunnerWithCmd(t, nil, cmd)
 
-	msg, err := runner.generateCommitMessage(context.Background(), uuid.New(), "Fix crash", "main.go | 2 +-", "")
+	msg, err := runner.generateCommitMessage(context.Background(), &store.Task{ID: uuid.New(), Prompt: "Fix crash"}, "main.go | 2 +-", "")
 	if err != nil {
 		t.Fatalf("generateCommitMessage error: %v", err)
 	}
@@ -152,7 +152,7 @@ func TestGenerateCommitMessageStripsPreambleAndFence(t *testing.T) {
 	cmd := fakeCmdScript(t, string(payload), 0)
 	_, runner := setupRunnerWithCmd(t, nil, cmd)
 
-	msg, err := runner.generateCommitMessage(context.Background(), uuid.New(), "add new-chat button", "frontend/x.vue | 10 ++--", "")
+	msg, err := runner.generateCommitMessage(context.Background(), &store.Task{ID: uuid.New(), Prompt: "add new-chat button"}, "frontend/x.vue | 10 ++--", "")
 	if err != nil {
 		t.Fatalf("generateCommitMessage error: %v", err)
 	}
@@ -251,11 +251,9 @@ func collectSpanKeys(events []store.TaskEvent) (started, ended map[[2]string]boo
 	return started, ended
 }
 
-// TestCommitPipelineEmitsStageRebaseMergeCleanupSpans verifies that the
-// commit pipeline emits span_start/span_end pairs for all three phases:
-// commit/stage, commit/rebase_merge, and commit/cleanup.
-// It also verifies that cleanupWorktrees emits a worktree_cleanup span.
-func TestCommitPipelineEmitsStageRebaseMergeCleanupSpans(t *testing.T) {
+// TestTheStepsOfALandingAreOnTheTimeline checks that each step of a landing, and
+// the removal of the worktrees, has its beginning and its end on record.
+func TestTheStepsOfALandingAreOnTheTimeline(t *testing.T) {
 	t.Parallel()
 	repo := NewRepo(t)
 	cmd := fakeCmdScript(t, validStreamJSON, 0) // for commit message generation
@@ -283,9 +281,7 @@ func TestCommitPipelineEmitsStageRebaseMergeCleanupSpans(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := runner.Commit(task.ID, "sess1"); err != nil {
-		t.Fatalf("Commit error: %v", err)
-	}
+	landWork(t, s, runner, task.ID, store.TaskStatusDone)
 
 	events, err := s.GetEvents(ctx, task.ID)
 	if err != nil {
@@ -293,11 +289,8 @@ func TestCommitPipelineEmitsStageRebaseMergeCleanupSpans(t *testing.T) {
 	}
 	started, ended := collectSpanKeys(events)
 
-	// All three commit pipeline phases must have matching start/end pairs.
 	for _, wantKey := range [][2]string{
-		{"commit", "stage"},
-		{"commit", "rebase_merge"},
-		{"commit", "cleanup"},
+		{"commit", "commit"}, {"commit", "base"}, {"commit", "rebase"}, {"commit", "publish"}, {"commit", "here"}, {"commit", "cleanup"},
 	} {
 		if !started[wantKey] {
 			t.Errorf("missing span_start for phase=%q label=%q", wantKey[0], wantKey[1])
@@ -338,7 +331,7 @@ func TestGenerateCommitMessageRespectsCallerContext(t *testing.T) {
 	}
 	done := make(chan result, 1)
 	go func() {
-		msg, err := runner.generateCommitMessage(ctx, taskID, "Add feature", "feature.go | 10 ++++", "")
+		msg, err := runner.generateCommitMessage(ctx, &store.Task{ID: taskID, Prompt: "Add feature"}, "feature.go | 10 ++++", "")
 		done <- result{msg, err}
 	}()
 
@@ -479,68 +472,5 @@ func TestMaybeAutoPushWorkspace_BelowThresholdIsNoOp(t *testing.T) {
 	log, _ := gitRunMayFail(origin, "log", "--oneline")
 	if strings.Contains(log, "local only") {
 		t.Errorf("expected no push below threshold; origin log:\n%s", log)
-	}
-}
-
-// doing is a backend whose agents do something before they answer.
-type doing struct {
-	executor.Backend
-	do func()
-}
-
-func (p doing) Launch(ctx context.Context, spec executor.Spec) (executor.Handle, error) {
-	p.do()
-	return p.Backend.Launch(ctx, spec)
-}
-
-// TestSync_ResolvedConflict checks a sync whose conflict an agent resolves. The
-// repository is locked meanwhile, because its stash belongs to all worktrees,
-// and neither the test nor the review of the work before counts any more.
-func TestSync_ResolvedConflict(t *testing.T) {
-	t.Parallel()
-	repo := NewRepo(t)
-	s, r := setupRunnerWithCmd(t, []string{repo}, program("echo"))
-	task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	paths, branch, err := r.EnsureTaskWorktrees(task.ID, nil, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	wt := paths[repo]
-	edit := func(dir, content string) {
-		t.Helper()
-		writeFakeFile(t, dir, "README.md", content)
-		gitRun(t, dir, "commit", "-qam", "edit")
-	}
-	edit(wt, "task side\n")
-	edit(repo, "main side\n")
-	for _, err := range []error{
-		s.UpdateTaskWorktrees(t.Context(), task.ID, paths, branch),
-		s.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress),
-		s.UpdateTaskTestRun(t.Context(), task.ID, false, "pass"),
-		s.UpdateTaskReview(t.Context(), task.ID, 0, "", "/sessions/1"),
-	} {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	ran := false
-	r.backend = doing{Backend: &MockSandboxBackend{responses: []LaunchResponse{{Stdout: []byte(happyHeadlessStdout)}}}, do: func() {
-		ran = true
-		if mu := r.repoLock(repo); mu.TryLock() {
-			mu.Unlock()
-			t.Error("the repository is not locked during the sync")
-		}
-		gitRun(t, wt, "rebase", "-X", "theirs", "main")
-	}}
-	r.SyncWorktrees(task.ID, "s0", store.TaskStatusWaiting)
-	got, err := s.GetTask(t.Context(), task.ID)
-	if err != nil || got.Status != store.TaskStatusWaiting || !ran {
-		t.Fatalf("status %s, %v, the resolver ran: %v", got.Status, err, ran)
-	}
-	if got.LastTestResult != "" || got.ReviewOutcome != "" {
-		t.Errorf("test %q, review %q, want both gone", got.LastTestResult, got.ReviewOutcome)
 	}
 }

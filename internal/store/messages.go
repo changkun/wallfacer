@@ -58,6 +58,7 @@ type MessageTopic string
 const (
 	AboutTest     MessageTopic = "test"     // a test of the work failed
 	AboutConflict MessageTopic = "conflict" // the work does not fit what others merged
+	AboutCheck    MessageTopic = "check"    // the check of the workspace failed on it
 )
 
 // ErrTaskClosed is returned for a message to a task that is over, or to a
@@ -123,6 +124,7 @@ func (t *Task) goOn() {
 	t.clearReview()
 	if slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && m.From.Kind == FromPerson }) {
 		t.TestFailCount = 0
+		t.Landing = nil // what they said may change the work that was accepted
 	}
 }
 
@@ -141,6 +143,9 @@ func (s *Store) Post(ctx context.Context, id uuid.UUID, m Message) (Posted, erro
 			return ErrTaskClosed
 		}
 		t.put(m)
+		if t.Status == TaskStatusInProgress && m.From.Kind == FromPerson {
+			t.Landing = nil // as in goOn
+		}
 		from = t.Status
 		if posted.Starts = m.starts(t.Status); posted.Starts {
 			t.goOn()
@@ -181,10 +186,11 @@ func (s *Store) Wake(ctx context.Context, id uuid.UUID, when func(*Task) bool) (
 	return true, nil
 }
 
-// EndTurn ends the work of a task that is in progress. It reports true when the
-// task goes on, because messages came in the meantime. Otherwise the task waits
-// for its person, also when messages wait but its limit is spent.
-func (s *Store) EndTurn(ctx context.Context, id uuid.UUID) (goesOn bool, err error) {
+// EndTurn ends the work of a task that is in progress, and returns the status
+// that follows. The task goes on when messages came in the meantime. It lands
+// when its work was accepted before. Otherwise it waits for its person, and does
+// so in any case when its limit is spent.
+func (s *Store) EndTurn(ctx context.Context, id uuid.UUID) (next TaskStatus, err error) {
 	return s.endWork(ctx, id, func(t *Task) bool {
 		return len(t.WaitingMessages()) > 0 && !t.CostSpent() && !t.TokensSpent()
 	})
@@ -193,7 +199,7 @@ func (s *Store) EndTurn(ctx context.Context, id uuid.UUID) (goesOn bool, err err
 // EndTest is EndTurn for a test, with its verdict: "pass", "fail", or "unknown"
 // when the test gave no answer. What a failed test said waits as a message for
 // the agent whose work it is. By itself it does not make the task go on.
-func (s *Store) EndTest(ctx context.Context, id uuid.UUID, verdict, report string) (goesOn bool, err error) {
+func (s *Store) EndTest(ctx context.Context, id uuid.UUID, verdict, report string) (next TaskStatus, err error) {
 	return s.endWork(ctx, id, func(t *Task) bool {
 		t.IsTestRun = false
 		t.LastTestResult = verdict
@@ -208,25 +214,29 @@ func (s *Store) EndTest(ctx context.Context, id uuid.UUID, verdict, report strin
 	})
 }
 
-func (s *Store) endWork(ctx context.Context, id uuid.UUID, end func(*Task) (goesOn bool)) (goesOn bool, err error) {
+func (s *Store) endWork(ctx context.Context, id uuid.UUID, end func(*Task) (goesOn bool)) (next TaskStatus, err error) {
 	err = s.mutateTask(id, func(t *Task) error {
 		if err := TaskMachine.Validate(t.Status, TaskStatusWaiting); err != nil {
 			return err
 		}
-		if goesOn = end(t); goesOn {
+		switch {
+		case end(t):
 			t.goOn()
-		} else {
+		case t.lands():
+			t.enter(TaskStatusCommitting)
+		default:
 			t.enter(TaskStatusWaiting)
 		}
+		next = t.Status
 		return nil
 	})
 	if err != nil {
-		return false, err
+		return "", err
 	}
-	if !goesOn {
-		s.recordChange(ctx, id, TaskStatusInProgress, TaskStatusWaiting, TriggerSystem)
+	if next != TaskStatusInProgress {
+		s.recordChange(ctx, id, TaskStatusInProgress, next, TriggerSystem)
 	}
-	return goesOn, nil
+	return next, nil
 }
 
 // GiveMessages returns the messages for the turn that begins, the first sent

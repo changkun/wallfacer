@@ -20,6 +20,7 @@ import (
 	"go/token"
 	"log"
 	"os"
+	"path/filepath"
 	"unicode"
 )
 
@@ -66,6 +67,8 @@ func main() {
 		log.Fatal("Task struct not found in " + inputFile)
 	}
 
+	cloners := typesWithClone()
+
 	// hasComplexFields reports whether a named struct type (looked up by name)
 	// contains any field that requires deep cloning: a slice, map, or pointer.
 	// This is used to decide whether a []ElemType field on Task should use
@@ -89,7 +92,7 @@ func main() {
 
 	// fieldOp records what the generator should emit for one Task field.
 	type fieldOp struct {
-		kind string // "slice" | "slice_custom" | "map" | "ptr"
+		kind string // "slice" | "slice_custom" | "map" | "ptr" | "clone"
 		name string // Go field name
 		aux  string // slice_custom: helper fn name; ptr: local variable name
 	}
@@ -127,7 +130,10 @@ func main() {
 				needMaps = true
 				ops = append(ops, fieldOp{"map", name, ""})
 			case *ast.StarExpr:
-				_ = t // the type assertion variable is unused; we only need the type match
+				if to, ok := t.X.(*ast.Ident); ok && cloners[to.Name] {
+					ops = append(ops, fieldOp{"clone", name, ""})
+					continue
+				}
 				// Each pointer field gets an explicit nil-guard + dereference copy
 				// so the caller gets a fully independent Task value.
 				ops = append(ops, fieldOp{"ptr", name, lowerFirst(name)})
@@ -186,6 +192,12 @@ func main() {
 		}
 	}
 
+	for _, op := range ops {
+		if op.kind == "clone" {
+			fmt.Fprintf(&buf, "\tcp.%s = t.%s.clone()\n", op.name, op.name)
+		}
+	}
+
 	// Pass 3: Emit pointer nil-guard + dereference-copy blocks.
 	buf.WriteString("\n")
 	for _, op := range ops {
@@ -211,6 +223,34 @@ func main() {
 		log.Fatalf("write %s: %v", outputFile, err)
 	}
 	fmt.Println("generated", outputFile)
+}
+
+// typesWithClone returns the types of the package that have a clone method of
+// their own, which copies what they point to and takes nil.
+func typesWithClone() map[string]bool {
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		log.Fatal(err)
+	}
+	found := map[string]bool{}
+	for _, file := range files {
+		parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.SkipObjectResolution)
+		if err != nil {
+			log.Fatalf("parse %s: %v", file, err)
+		}
+		for _, decl := range parsed.Decls {
+			method, ok := decl.(*ast.FuncDecl)
+			if !ok || method.Recv == nil || method.Name.Name != "clone" {
+				continue
+			}
+			if ptr, ok := method.Recv.List[0].Type.(*ast.StarExpr); ok {
+				if on, ok := ptr.X.(*ast.Ident); ok {
+					found[on.Name] = true
+				}
+			}
+		}
+	}
+	return found
 }
 
 // lowerFirst returns s with the first Unicode code point lowercased.

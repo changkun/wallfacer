@@ -409,7 +409,7 @@ func TestTaskMachine_ValidTransitions(t *testing.T) {
 		{TaskStatusInProgress, TaskStatusFailed},
 		{TaskStatusInProgress, TaskStatusCancelled},
 		{TaskStatusCommitting, TaskStatusDone},
-		{TaskStatusCommitting, TaskStatusFailed},
+		{TaskStatusCommitting, TaskStatusWaiting},
 		{TaskStatusWaiting, TaskStatusInProgress},
 		{TaskStatusWaiting, TaskStatusCommitting},
 		{TaskStatusWaiting, TaskStatusCancelled},

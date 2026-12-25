@@ -43,6 +43,7 @@ func (s *Store) ForceUpdateTaskStatus(_ context.Context, id uuid.UUID, status Ta
 // limit is still reached.
 func (t *Task) enter(status TaskStatus) {
 	t.Status = status
+	t.followLanding()
 	if status == TaskStatusInProgress && !t.CostSpent() && !t.TokensSpent() {
 		t.FailureCategory = ""
 	}
@@ -453,7 +454,7 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.RetryHistory = append(t.RetryHistory, record)
 	t.PromptHistory = append(t.PromptHistory, t.Prompt)
 
-	t.Status = TaskStatusBacklog
+	t.enter(TaskStatusBacklog)
 	t.Prompt = newPrompt
 	t.FreshStart = freshStart
 	t.FailureCategory = ""

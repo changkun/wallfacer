@@ -9,9 +9,6 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/circuitbreaker"
-
-	"latere.ai/x/wallfacer/internal/logger"
-	"latere.ai/x/wallfacer/internal/store"
 )
 
 // watcherBreaker stops one watcher after repeated failures and lets it try again
@@ -114,15 +111,4 @@ func (h *Handler) incAutoimplementPhase2Miss(watcher string) {
 	h.reg.Counter("wallfacer_autoimplement_phase2_miss_total", "").Inc(map[string]string{
 		"watcher": watcher,
 	})
-}
-
-// pauseWatcher stops a watcher for a while after a task of s failed under it,
-// and says so in the history of the task. The other watchers go on, and the
-// switch of the person stays as it is.
-func (b *Board) pauseWatcher(name string, s *store.Store, taskID uuid.UUID, reason string) {
-	failures := b.breakers[name].recordFailure(&taskID, reason)
-	b.insertEventOrLog(b.runner.ShutdownCtx(), s, taskID, store.EventTypeSystem, map[string]string{
-		"result": "Automation pauses because of this problem and tries again later.",
-	})
-	logger.Handler.Warn("a watcher pauses", "watcher", name, "task", taskID, "reason", reason, "failures", failures)
 }

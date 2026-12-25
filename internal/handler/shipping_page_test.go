@@ -187,6 +187,20 @@ func TestShippingPage_ATaskWithAPullRequestIsOnItsWay(t *testing.T) {
 	}
 }
 
+// Accepted work that is not on its branch yet has its place in the line, and the
+// step that it is at.
+func TestShippingPage_WorkInTheLine(t *testing.T) {
+	t.Parallel()
+	f := newShippingFixture(t, byTag)
+	id := f.seedWith(t, store.TaskStatusWaiting, "", f.repo, t.TempDir())
+	must(t, f.s.Accept(t.Context(), id, "", store.TriggerUser))
+	must(t, f.s.SetPlaces(t.Context(), id, map[string]store.LandingIn{f.repo: {Place: 2}}))
+	must(t, f.s.SetLandingStep(t.Context(), id, store.StepCheck))
+	if got := f.page(t).Coming; len(got) != 1 || got[0].Task.ID != id || got[0].Place != 2 || got[0].Step != store.StepCheck {
+		t.Errorf("on its way is %+v, want the task as the second", got)
+	}
+}
+
 func TestShippingPage_TasksOfAnotherPersonAreHidden(t *testing.T) {
 	t.Parallel()
 	f := newShippingFixture(t, byTag)

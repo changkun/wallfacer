@@ -1,0 +1,354 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package store
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"maps"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// A Landing is the way of accepted work onto its targets. A task has one from
+// the moment that its work is accepted until all of it is there, also while its
+// agent resolves a conflict. The tasks that are TaskStatusCommitting are the
+// line, in the order of AcceptedAt.
+//
+//ts:export
+type Landing struct {
+	AcceptedAt time.Time `json:"accepted_at"`
+	// Step is the one that runs. It is empty while the task waits for its turn.
+	Step LandingStep `json:"step,omitempty"`
+	// In is how the landing stands, by folder.
+	In map[string]LandingIn `json:"in,omitempty"`
+	// Message is the commit message, when a person has written it.
+	Message string `json:"message,omitempty"`
+	// Returned is how often the agent was told that the work does not land.
+	Returned int `json:"returned,omitzero"`
+	// Stop is why the work has left the line for a person to decide. The task
+	// waits then, and has no place in the line.
+	Stop *LandingStop `json:"stop,omitzero"`
+}
+
+// LandingIn is how a landing stands in one folder.
+//
+//ts:export
+type LandingIn struct {
+	// Place is the one in the line of the repository, from 1.
+	Place int `json:"place,omitzero"`
+	// Held is set while the line of the repository stands still, because a person
+	// has to answer a question about its branches or the remote does not answer.
+	Held bool `json:"held,omitzero"`
+	// Base and Tip are what is about to be published: the commit that the work was
+	// put on, and its last one. After a server that was stopped they tell whether
+	// the target has the work.
+	Base string `json:"base,omitempty"`
+	Tip  string `json:"tip,omitempty"`
+	// Done is set when the folder has the work, while others still wait for it.
+	Done bool `json:"done,omitzero"`
+}
+
+// LandingStep is what is done with accepted work.
+//
+//ts:export
+type LandingStep string
+
+// The steps of a landing, in their order.
+const (
+	StepCommit  LandingStep = "commit"  // the changes of the worktree become commits
+	StepBase    LandingStep = "base"    // the commit is found that the work is put on
+	StepRebase  LandingStep = "rebase"  // the work is put on it
+	StepCheck   LandingStep = "check"   // the command of the workspace runs on the result
+	StepPublish LandingStep = "publish" // others get it
+	StepHere    LandingStep = "here"    // the folder of the person gets it
+)
+
+// LandingStop is why accepted work has left the line.
+//
+//ts:export
+type LandingStop struct {
+	Problem LandingProblem `json:"problem"`
+	Text    string         `json:"text"`             // a sentence for the person
+	Detail  string         `json:"detail,omitempty"` // what git or a command said
+}
+
+// LandingProblem tells the reasons apart why work does not land.
+//
+//ts:export
+type LandingProblem string
+
+// The problems that a person decides about.
+const (
+	ProblemMessage  LandingProblem = "message"    // no commit message could be written; a person can
+	ProblemCommit   LandingProblem = "commit"     // git does not take the commit
+	ProblemConflict LandingProblem = "conflict"   // the agent could not resolve it
+	ProblemCheck    LandingProblem = "check"      // the agent could not make it pass
+	ProblemInTheWay LandingProblem = "in_the_way" // changes in the folder of the person
+	ProblemRefused  LandingProblem = "refused"    // the remote has a rule against it
+	ProblemLost     LandingProblem = "lost"       // the worktree or the target is gone
+	ProblemOther    LandingProblem = "other"
+)
+
+func (l *Landing) clone() *Landing {
+	if l == nil {
+		return nil
+	}
+	c := *l
+	c.In = maps.Clone(l.In)
+	if l.Stop != nil {
+		stop := *l.Stop
+		c.Stop = &stop
+	}
+	return &c
+}
+
+// hasArrived reports whether a folder has the work, while others may not.
+func (l *Landing) hasArrived() bool {
+	for _, in := range l.In {
+		if in.Done {
+			return true
+		}
+	}
+	return false
+}
+
+// followLanding keeps the landing of a task in step with its status: it begins
+// when the work is accepted, goes on while the agent works on a conflict, and is
+// over in every other status, except that a task which waits keeps the reason.
+func (t *Task) followLanding() {
+	stopped := t.Landing != nil && t.Landing.Stop != nil
+	switch t.Status {
+	case TaskStatusCommitting:
+		if t.Landing == nil || stopped {
+			t.Landing = &Landing{AcceptedAt: time.Now()}
+		}
+	case TaskStatusInProgress:
+		if stopped {
+			t.Landing = nil
+		}
+	case TaskStatusWaiting:
+		if !stopped {
+			t.Landing = nil
+		}
+	default:
+		t.Landing = nil
+	}
+}
+
+// lands reports whether the work goes on to land as soon as the agent has ended
+// its turn.
+func (t *Task) lands() bool {
+	return t.Landing != nil && t.Landing.Stop == nil && !t.CostSpent() && !t.TokensSpent()
+}
+
+var (
+	// ErrNotWaiting is returned for a task that does not wait for its person.
+	ErrNotWaiting = errors.New("the task does not wait")
+	// ErrNotLanding is returned for a task that is not in the line any more.
+	ErrNotLanding = errors.New("the work of the task does not land")
+	// ErrPublished is returned for a task whose work others may have by now.
+	ErrPublished = errors.New("the work of the task is being published")
+)
+
+// Accept puts the work of a task that waits at the end of the line. message is
+// the commit message of a person, or empty. It returns ErrNotWaiting for a task
+// that does not wait.
+func (s *Store) Accept(ctx context.Context, id uuid.UUID, message string, trigger Trigger) error {
+	err := s.mutateTask(id, func(t *Task) error {
+		if t.Status != TaskStatusWaiting {
+			return ErrNotWaiting
+		}
+		t.Landing = &Landing{AcceptedAt: time.Now(), Message: message}
+		t.enter(TaskStatusCommitting)
+		return nil
+	})
+	if err == nil {
+		s.recordChange(ctx, id, TaskStatusWaiting, TaskStatusCommitting, trigger)
+	}
+	return err
+}
+
+// leaveLine has a task that lands go to another status.
+func (s *Store) leaveLine(ctx context.Context, id uuid.UUID, trigger Trigger, leave func(*Task) error) error {
+	var to TaskStatus
+	err := s.setStatus(id, func(t *Task) error {
+		if t.Status != TaskStatusCommitting {
+			return ErrNotLanding
+		}
+		err := leave(t)
+		to = t.Status
+		return err
+	})
+	if err == nil {
+		s.recordChange(ctx, id, TaskStatusCommitting, to, trigger)
+	}
+	return err
+}
+
+// TakeOut takes a task out of the line on behalf of its person. The task waits
+// again. Once its work is being published it is too late.
+func (s *Store) TakeOut(ctx context.Context, id uuid.UUID) error {
+	return s.leaveLine(ctx, id, TriggerUser, func(t *Task) error {
+		if t.Landing.Step == StepPublish || t.Landing.Step == StepHere || t.Landing.hasArrived() {
+			return ErrPublished
+		}
+		t.enter(TaskStatusWaiting)
+		return nil
+	})
+}
+
+// StopLanding hands a task that lands to its person, with the reason.
+func (s *Store) StopLanding(ctx context.Context, id uuid.UUID, why LandingStop) error {
+	return s.leaveLine(ctx, id, TriggerSystem, func(t *Task) error {
+		t.Landing.Step, t.Landing.In, t.Landing.Stop = "", nil, &why
+		t.enter(TaskStatusWaiting)
+		return nil
+	})
+}
+
+// ReturnToAgent hands a task that lands to its agent, who is told m. With
+// comesBack the task has its old place in the line when the agent is finished,
+// unless a person has said something in the meantime. Without it a person has to
+// accept the work again.
+func (s *Store) ReturnToAgent(ctx context.Context, id uuid.UUID, m Message, comesBack bool) error {
+	return s.leaveLine(ctx, id, TriggerFeedback, func(t *Task) error {
+		m.ID, m.Sent, m.Turn = uuid.New(), time.Now(), 0
+		t.put(m)
+		t.Landing.Step, t.Landing.In = "", nil
+		t.Landing.Returned++
+		if !comesBack {
+			t.Landing = nil
+		}
+		t.goOn()
+		return nil
+	})
+}
+
+// Landed ends the way of a task whose work is on all of its targets.
+func (s *Store) Landed(ctx context.Context, id uuid.UUID) error {
+	return s.leaveLine(ctx, id, TriggerSystem, func(t *Task) error {
+		t.enter(TaskStatusDone)
+		return nil
+	})
+}
+
+// GiveUpLanding forgets that the work of a task was accepted, because the turn
+// that was to make it land has not come to its end.
+func (s *Store) GiveUpLanding(_ context.Context, id uuid.UUID) error {
+	return s.mutateTask(id, func(t *Task) error {
+		if t.Status == TaskStatusInProgress {
+			t.Landing = nil
+		}
+		return nil
+	})
+}
+
+// changeLanding changes the landing of a task that is in the line.
+func (s *Store) changeLanding(id uuid.UUID, change func(*Landing)) error {
+	return s.mutateTask(id, func(t *Task) error {
+		if t.Status != TaskStatusCommitting {
+			return ErrNotLanding
+		}
+		change(t.Landing)
+		return nil
+	})
+}
+
+// SetLandingStep stores the step that begins, or "" when the task waits for its
+// turn. It returns ErrNotLanding when the task was taken out.
+func (s *Store) SetLandingStep(_ context.Context, id uuid.UUID, step LandingStep) error {
+	return s.changeLanding(id, func(l *Landing) { l.Step = step })
+}
+
+// SetPlaces stores the places of a task that lands, by folder.
+func (s *Store) SetPlaces(_ context.Context, id uuid.UUID, places map[string]LandingIn) error {
+	return s.changeLanding(id, func(l *Landing) {
+		in := map[string]LandingIn{}
+		for folder, p := range places {
+			now := l.In[folder]
+			now.Place, now.Held = p.Place, p.Held
+			in[folder] = now
+		}
+		l.In = in
+	})
+}
+
+// SetLandingCommits stores what is about to be published from a folder.
+func (s *Store) SetLandingCommits(_ context.Context, id uuid.UUID, folder, base, tip string) error {
+	return s.changeLanding(id, func(l *Landing) {
+		l.change(folder, func(in *LandingIn) { in.Base, in.Tip = base, tip })
+	})
+}
+
+func (l *Landing) change(folder string, change func(*LandingIn)) {
+	if l.In == nil {
+		l.In = map[string]LandingIn{}
+	}
+	in := l.In[folder]
+	change(&in)
+	l.In[folder] = in
+}
+
+// LandedCommits is what a folder has got from a task.
+type LandedCommits struct {
+	Base string // the commit that the work was put on
+	Tip  string // the last commit of the work, or empty when there was none to land
+	Diff string // the change to a folder that is no repository
+}
+
+// LandedIn stores what a folder has got. What an earlier landing brought stays
+// on record when this one had nothing to add.
+func (s *Store) LandedIn(_ context.Context, id uuid.UUID, folder string, c LandedCommits) error {
+	put := func(m *map[string]string, value string) {
+		if value == "" {
+			return
+		}
+		if *m == nil {
+			*m = map[string]string{}
+		}
+		(*m)[folder] = value
+	}
+	return s.mutateTask(id, func(t *Task) error {
+		if c.Tip != "" || t.CommitHashes[folder] == "" {
+			put(&t.BaseCommitHashes, c.Base)
+		}
+		put(&t.CommitHashes, c.Tip)
+		put(&t.SnapshotDiffs, c.Diff)
+		if t.Status == TaskStatusCommitting {
+			t.Landing.change(folder, func(in *LandingIn) { in.Done = true })
+		}
+		return nil
+	})
+}
+
+// InLine is the place of a task in the line of one of its repositories.
+type InLine struct {
+	Task   uuid.UUID
+	Folder string
+	Target string // the branch; empty for a folder that is no repository
+	Place  int    // from 1
+	Held   bool   // see LandingIn
+	Step   LandingStep
+}
+
+// Line returns the tasks that land, once for each of their folders and in the
+// order of their places.
+func (s *Store) Line(ctx context.Context) []InLine {
+	accepted := map[uuid.UUID]time.Time{}
+	var line []InLine
+	for _, t := range s.ListTasksByStatus(ctx, TaskStatusCommitting) {
+		accepted[t.ID] = t.Landing.AcceptedAt
+		for folder, in := range t.Landing.In {
+			line = append(line, InLine{t.ID, folder, t.Targets[folder], in.Place, in.Held, t.Landing.Step})
+		}
+	}
+	slices.SortFunc(line, func(a, b InLine) int {
+		return cmp.Or(cmp.Compare(a.Place, b.Place), accepted[a.Task].Compare(accepted[b.Task]), cmp.Compare(a.Folder, b.Folder))
+	})
+	return line
+}

@@ -80,6 +80,27 @@ func TestEdge_ATaskStaysInItsWorkspace(t *testing.T) {
 	}
 }
 
+// TestEdge_WorkLandsWhereNobodyLooks checks accepted work of a workspace that was
+// closed meanwhile. The workspace stays open for it, and closes afterwards.
+func TestEdge_WorkLandsWhereNobodyLooks(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b, _, leave := newManagedBench(t, repo, nil)
+	task := b.addWork("work.txt", "edit")
+	release := b.hold(repo)
+	b.accept(task)
+	leave()
+	if b.store.IsClosed() {
+		t.Fatal("the workspace closed under the work that lands")
+	}
+	release()
+	b.settle()
+	wantDone(t, b.task(task))
+	if !b.store.IsClosed() {
+		t.Error("the workspace is still open after the last work for it")
+	}
+}
+
 // TestEdge_ATaskStartsInItsWorkspace checks a task that starts while another
 // workspace is open as well: it gets the folders of its own.
 func TestEdge_ATaskStartsInItsWorkspace(t *testing.T) {
@@ -93,27 +114,20 @@ func TestEdge_ATaskStartsInItsWorkspace(t *testing.T) {
 	}
 }
 
-// TestEdge_ConflictInAnotherRepository checks that the agent which resolves a
-// conflict works in the worktree that has it, whichever repository of the task
-// that is, and is told where it is.
+// TestEdge_ConflictInAnotherRepository checks that the agent which is told about a
+// conflict knows which worktree has it, whichever repository of the task that is.
 func TestEdge_ConflictInAnotherRepository(t *testing.T) {
 	t.Parallel()
 	first, second := runner.NewRepo(t), runner.NewRepo(t)
-	b := newBench(t, []string{first, second}, []rule{{Match: conflictPrompt, Replies: []reply{{
-		Git: [][]string{{"rebase", "-X", "theirs", "main"}}, Stdout: says("resolved").Stdout,
-	}}}})
-	task, _ := b.addWorktreeTask(store.TaskStatusCommitting)
+	b := newBench(t, []string{first, second}, taskRules(says("resolved")))
+	task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
 	wt := task.WorktreePaths[second]
 	commit(t, wt, "README.md", "task side\n")
 	commit(t, second, "README.md", "main side\n")
-	if err := b.Commit(task.ID, ""); err != nil {
-		t.Error(err)
-	}
-	if l := b.launches(); len(l) != 1 || realPath(t, l[0].Dir) != realPath(t, wt) || !strings.Contains(strings.Join(l[0].Args, " "), wt) {
-		t.Errorf("launches = %+v, want one in %s", l, wt)
-	}
-	if got := readFile(filepath.Join(second, "README.md")); got != "task side\n" {
-		t.Errorf("README.md = %q, want the resolved text", got)
+	b.accept(task)
+	runner.WaitUntil(t, "the agent is told", func() bool { return len(b.taskLaunches()) == 1 })
+	if told := strings.Join(b.taskLaunches()[0].Args, " "); !strings.Contains(told, wt) || strings.Contains(told, task.WorktreePaths[first]+" needs") {
+		t.Errorf("the agent was told %q, want the worktree %s", told, wt)
 	}
 }
 

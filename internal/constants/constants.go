@@ -51,6 +51,20 @@ const AutoSubmitInterval = 30 * time.Second
 // FetchErrorGracePeriod is how long after a fetch error before retrying.
 const FetchErrorGracePeriod = 5 * time.Minute
 
+// The limits on the time that one step of a landing takes. Others wait for it.
+const (
+	LandingStepTimeout  = 10 * time.Minute
+	LandingCheckTimeout = 30 * time.Minute
+)
+
+// LandingOutputLimit is how much an agent is told of what a failed check printed,
+// in bytes from its end.
+const LandingOutputLimit = 8 << 10
+
+// LineQuestionInterval is the time after which a repository is looked at again in
+// which nothing lands for now.
+const LineQuestionInterval = 30 * time.Second
+
 // DefaultWorktreeHealthInterval is the interval between worktree health checks.
 const DefaultWorktreeHealthInterval = 2 * time.Minute
 
@@ -87,8 +101,13 @@ const CommitsBehindCacheTTL = 20 * time.Second
 // failure categories and retry paths (runner and handler).
 const MaxAutoRetries = 3
 
-// MaxRebaseRetries is the maximum number of rebase attempts before giving up.
-const MaxRebaseRetries = 3
+// How often accepted work is tried before a person is asked.
+const (
+	// MaxLandingReturns is how often the agent is told that its work does not land.
+	MaxLandingReturns = 3
+	// MaxLandingTries is how often work is put on a target that moves meanwhile.
+	MaxLandingTries = 3
+)
 
 // MaxTestFailRetries is the maximum number of consecutive test failures before
 // the auto-resume cycle is halted.
@@ -180,7 +199,7 @@ const DefaultTombstoneRetentionDays = 7
 // ---------------------------------------------------------------------------
 
 // CurrentTaskSchemaVersion is the on-disk schema version for task.json.
-const CurrentTaskSchemaVersion = 4
+const CurrentTaskSchemaVersion = 5
 
 // DefaultRetryHistoryLimit, DefaultRefineSessionsLimit, and
 // DefaultPromptHistoryLimit cap the number of entries persisted for the three

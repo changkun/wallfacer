@@ -588,16 +588,8 @@ func TestTryAutoSubmit_LocalRepoIgnoresStaleFetchError(t *testing.T) {
 	}
 
 	h.tryAutoSubmit(ctx)
-	h.background.Wait()
-
-	got, err := h.store.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatalf("GetTask: %v", err)
-	}
 	// Local-only repos have no remote, so the stale-fetch guard must not apply.
-	if got.Status != store.TaskStatusDone {
-		t.Errorf("expected local-repo task to reach done despite stale fetch error, got %s", got.Status)
-	}
+	waitLanded(t, h.store, task.ID)
 }
 
 // TestTryAutoPromote_PromotesMultipleTasks verifies that a single call to
@@ -739,15 +731,7 @@ func TestTryAutoSubmit_AllowsTaskAfterFetchErrorCleared(t *testing.T) {
 	}
 
 	h.tryAutoSubmit(ctx)
-	h.background.Wait()
-
-	got, err := h.store.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatalf("GetTask after tryAutoSubmit: %v", err)
-	}
-	if got.Status != store.TaskStatusDone {
-		t.Errorf("expected task done after fetch error cleared, got %s", got.Status)
-	}
+	waitLanded(t, h.store, task.ID)
 }
 
 func TestAutoPromoter_SkipsLockedTask(t *testing.T) {

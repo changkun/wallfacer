@@ -565,6 +565,16 @@ var Routes = []Route{
 		Tags:        []string{"git"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/git/line-questions", Name: "GetLineQuestions",
+		Description: "The repositories in which no accepted work lands, because a person has to decide about their branch or their remote does not answer.",
+		Tags:        []string{"git"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/git/line-questions", Name: "SettleLineQuestion",
+		Description: "Have accepted work land in a repository again: put the commits that only this computer has on top of those of the remote, or ask the remote once more.",
+		Tags:        []string{"git"},
+	},
+	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/git/rebase-on-main", Name: "GitRebaseOnMain",
 		Description: "Fetch origin/<main> and rebase the current branch on top.",
 		Tags:        []string{"git"},
@@ -716,7 +726,12 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/done", Name: "CompleteTask",
-		Description: "Mark a waiting task as done and trigger commit-and-push.",
+		Description: "Accept the work of a waiting task, so that it lands when it is its turn. A commit message may come along.",
+		Tags:        []string{"tasks"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/take-out", Name: "TakeOutTask",
+		Description: "Take accepted work out of the line, before it is published. The task waits for its person again.",
 		Tags:        []string{"tasks"},
 	},
 	{

@@ -39,11 +39,12 @@ func TestMockRunner_RecordsWhatItIsAskedToDo(t *testing.T) {
 	m, id := &MockRunner{}, uuid.New()
 	m.RunBackground(id)
 	m.StopAgents(id)
-	if err := m.Commit(id, ""); err != nil {
+	m.Land(id)
+	if err := m.TakeOut(t.Context(), id); err != nil {
 		t.Fatal(err)
 	}
 	for name, got := range map[string][]uuid.UUID{
-		"started": m.RunCalls(), "stopped": m.KillCalls(), "committed": m.CommitCallsSnapshot(),
+		"started": m.RunCalls(), "stopped": m.KillCalls(), "landing": m.Landing(), "taken out": m.TakeOutCalls,
 	} {
 		if len(got) != 1 || got[0] != id {
 			t.Errorf("%s = %v, want %v", name, got, id)

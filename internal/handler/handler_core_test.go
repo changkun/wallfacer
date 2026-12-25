@@ -58,44 +58,6 @@ func TestSetAutoimplement_Toggle(t *testing.T) {
 	}
 }
 
-// TestPauseWatcher_LeavesTheOthersAndTheSwitches pauses one watcher only.
-func TestPauseWatcher_LeavesTheOthersAndTheSwitches(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	h.SetAutoimplement(true)
-	h.SetAutotest(true)
-	h.SetAutosubmit(true)
-
-	task, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "p", Timeout: 15})
-	if err != nil {
-		t.Fatal(err)
-	}
-	h.pauseWatcher("auto-submit", h.store, task.ID, "boom")
-
-	// The circuit breaker for the failing watcher should be open.
-	if !h.breakers["auto-submit"].isOpen() {
-		t.Error("expected auto-submit circuit breaker to be open")
-	}
-	// Other watchers must remain healthy.
-	if h.breakers["auto-promote"].isOpen() {
-		t.Error("expected auto-promote circuit breaker to remain closed")
-	}
-	if h.breakers["auto-test"].isOpen() {
-		t.Error("expected auto-test circuit breaker to remain closed")
-	}
-
-	// User-controlled toggles must NOT be disabled by a circuit breaker event.
-	if !h.AutoimplementEnabled() {
-		t.Error("expected autoimplement toggle to remain enabled")
-	}
-	if !h.AutotestEnabled() {
-		t.Error("expected autotest toggle to remain enabled")
-	}
-	if !h.AutosubmitEnabled() {
-		t.Error("expected autosubmit toggle to remain enabled")
-	}
-}
-
 // TestWriteJSON_SetsContentType verifies that writeJSON sets the correct content type.
 func TestWriteJSON_SetsContentType(t *testing.T) {
 	t.Parallel()

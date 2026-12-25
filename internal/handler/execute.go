@@ -9,7 +9,6 @@ import (
 	"errors"
 	"net/http"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -21,7 +20,6 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/prompts"
-	runnerpkg "latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -59,32 +57,6 @@ func worktreeMissing(path string) bool {
 	return err != nil || !gitutil.IsGitRepo(path)
 }
 
-// restoreTaskWorktreesForCommit re-creates any missing worktree directories
-// for a task that is about to enter the commit pipeline. Returns the updated
-// task with refreshed worktree paths, or the original task if no restoration
-// was needed.
-func (h *Handler) restoreTaskWorktreesForCommit(ctx context.Context, s *store.Store, task *store.Task) (*store.Task, error) {
-	if task == nil || len(task.WorktreePaths) == 0 || h.runner == nil {
-		return task, nil
-	}
-	if len(missingTaskWorktrees(task)) == 0 {
-		return task, nil
-	}
-
-	worktreePaths, branchName, err := h.runner.EnsureTaskWorktrees(task.ID, task.WorktreePaths, task.BranchName)
-	if err != nil {
-		return task, err
-	}
-	if err := s.UpdateTaskWorktrees(ctx, task.ID, worktreePaths, branchName); err != nil {
-		return task, err
-	}
-	updated, err := s.GetTask(ctx, task.ID)
-	if err != nil {
-		return task, err
-	}
-	return updated, nil
-}
-
 var (
 	failTaskNotWaiting = newFailure(http.StatusConflict, "task_not_waiting",
 		"This works only while the task waits for you. Look at its present state.")
@@ -96,10 +68,6 @@ var (
 		"The task has used up its limit, so it would stop again at once. Raise the limit, then resume it.")
 	failTaskWithoutWorktrees = newFailure(http.StatusConflict, "task_without_worktrees",
 		"This task has no working copy yet, so there is nothing to update.")
-	failTaskWorktreeRestore = newFailure(http.StatusInternalServerError, "task_worktree_not_restored",
-		"The working copy of the task is gone and could not be restored. Look at the state of its repository, or retry the task.")
-	failTaskWorktreeMissing = newFailure(http.StatusConflict, "task_worktree_missing",
-		"The working copy of the task is gone, so there is nothing to commit. Retry the task to do the work again.")
 	failReviewNeedsSession = newFailure(http.StatusConflict, "task_review_needs_session",
 		"A review questions the agent that did the work, and that agent left no conversation. Test the task instead.")
 	failReviewUnsupported = newFailure(http.StatusNotImplemented, "review_unsupported",
@@ -107,142 +75,6 @@ var (
 	failReviewRunning = newFailure(http.StatusConflict, "task_review_running",
 		"A review of this task is already running. Its result will show on the task.")
 )
-
-// runCommitTransition launches the commit pipeline in a background goroutine.
-// On success it transitions the task to done; on failure it transitions to
-// failed (or back to waiting for recoverable commit-message errors). The runner
-// has the reason on record by then, so only the change is recorded here. The
-// trigger identifies whether this was user-initiated or auto-submit.
-//
-// The goroutine runs under the runner's shutdown context and not the
-// request's: the pipeline starts after the response is sent and stops when
-// the server does.
-//
-//nolint:contextcheck // the commit pipeline outlives the request that started it
-func (b *Board) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionID string, trigger store.Trigger) {
-	b.goBackground("commit-transition", func() {
-		bgCtx := b.runner.ShutdownCtx()
-		task, err := s.GetTask(bgCtx, taskID)
-		if err == nil && task != nil {
-			task, err = b.restoreTaskWorktreesForCommit(bgCtx, s, task)
-			if err != nil {
-				logger.Handler.Error("restore task worktrees for commit", "task", taskID, "error", err)
-			}
-			if missing := missingTaskWorktrees(task); len(missing) > 0 {
-				for i, repo := range missing {
-					missing[i] = filepath.Base(repo)
-				}
-				gone := "Nothing was committed, because the working copy of the task is gone for " + strings.Join(missing, ", ") + "."
-				if waitErr := s.ForceUpdateTaskStatus(bgCtx, taskID, store.TaskStatusWaiting); waitErr != nil {
-					// Validation already established the worktrees are missing.
-					// If the recovery transition to waiting also failed, do not
-					// fall through to Commit with known-missing worktrees; log
-					// and leave the task in committing for the next reconcile.
-					logger.Handler.Error("commit: worktree validation failed and recovery to waiting failed",
-						"task", taskID, "validate_error", gone, "wait_error", waitErr)
-					return
-				}
-				b.insertEventOrLog(bgCtx, s, taskID, store.EventTypeStateChange,
-					store.NewStateChangeData(store.TaskStatusCommitting, store.TaskStatusWaiting, trigger, nil))
-				b.insertEventOrLog(bgCtx, s, taskID, store.EventTypeError, map[string]string{
-					"error": gone,
-				})
-				return
-			}
-		}
-		if err := b.runner.Commit(taskID, sessionID); err != nil {
-			if runnerpkg.IsCommitMessageGenerationError(err) {
-				if waitErr := s.ForceUpdateTaskStatus(bgCtx, taskID, store.TaskStatusWaiting); waitErr == nil {
-					b.insertEventOrLog(bgCtx, s, taskID, store.EventTypeStateChange,
-						store.NewStateChangeData(store.TaskStatusCommitting, store.TaskStatusWaiting, trigger, nil))
-					if trigger != store.TriggerUser {
-						b.pauseWatcher("auto-submit", s, taskID, err.Error())
-					}
-					return
-				}
-			}
-			// The status comes last, because others react to it.
-			if saveErr := s.SetTaskFailureCategory(bgCtx, taskID, store.FailureCategoryCommit); saveErr != nil {
-				logger.Handler.Error("save why the commit failed", "task", taskID, "error", saveErr)
-			}
-			if statusErr := s.UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed); statusErr != nil {
-				logger.Handler.Error("update task status to failed after commit error", "task", taskID, "error", statusErr)
-			}
-			b.insertEventOrLog(bgCtx, s, taskID, store.EventTypeStateChange,
-				store.NewStateChangeData(store.TaskStatusCommitting, store.TaskStatusFailed, trigger, nil))
-			if trigger != store.TriggerUser {
-				b.pauseWatcher("auto-submit", s, taskID, err.Error())
-			}
-			return
-		}
-		if statusErr := s.UpdateTaskStatus(bgCtx, taskID, store.TaskStatusDone); statusErr != nil {
-			logger.Handler.Error("update task status to done after commit", "task", taskID, "error", statusErr)
-		}
-		b.insertEventOrLog(bgCtx, s, taskID, store.EventTypeStateChange,
-			store.NewStateChangeData(store.TaskStatusCommitting, store.TaskStatusDone, trigger, nil))
-	})
-}
-
-// CompleteTask accepts the work of a waiting task. What is in its worktrees is
-// committed in the background, and a task without any is done at once.
-func (b *Board) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s := b.store
-
-	// The automatic submit changes a waiting task under the same lock. Without
-	// it, both could start a commit of the same worktrees.
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-
-	task, err := s.GetTask(r.Context(), id)
-	if err != nil {
-		fail(w, r, failTaskNotFound, nil)
-		return
-	}
-	if task.Status != store.TaskStatusWaiting {
-		fail(w, r, failTaskNotWaiting, nil)
-		return
-	}
-	if len(task.WorktreePaths) == 0 {
-		err = b.finishWithoutCommit(r.Context(), s, id)
-	} else {
-		task, err = b.restoreTaskWorktreesForCommit(r.Context(), s, task)
-		if err != nil {
-			fail(w, r, failTaskWorktreeRestore, err)
-			return
-		}
-		if missing := missingTaskWorktrees(task); len(missing) > 0 {
-			failWith(w, r, failTaskWorktreeMissing, nil, map[string]any{"repositories": missing})
-			return
-		}
-		err = b.startCommit(r.Context(), s, task, store.TriggerUser)
-	}
-	if err != nil {
-		fail(w, r, failTaskNotSaved, err)
-		return
-	}
-	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "ok"})
-}
-
-// finishWithoutCommit ends a waiting task that has no work to commit. The state
-// machine knows no way from waiting to done, so that no work is left behind.
-func (h *Handler) finishWithoutCommit(ctx context.Context, s *store.Store, id uuid.UUID) error {
-	if err := s.ForceUpdateTaskStatus(ctx, id, store.TaskStatusDone); err != nil {
-		return err
-	}
-	h.leftWaiting(ctx, s, id, store.TaskStatusDone, store.TriggerUser)
-	return nil
-}
-
-// startCommit commits the work of a waiting task in the background. The caller
-// holds promoteMu.
-func (b *Board) startCommit(ctx context.Context, s *store.Store, t *store.Task, trigger store.Trigger) error {
-	if err := s.UpdateTaskStatus(ctx, t.ID, store.TaskStatusCommitting); err != nil {
-		return err
-	}
-	b.leftWaiting(ctx, s, t.ID, store.TaskStatusCommitting, trigger)
-	b.runCommitTransition(s, t.ID, value(t.SessionID), trigger)
-	return nil
-}
 
 // leftWaiting records that a task no longer waits for a person.
 func (h *Handler) leftWaiting(ctx context.Context, s *store.Store, id uuid.UUID, to store.TaskStatus, trigger store.Trigger) {
@@ -718,6 +550,6 @@ func (h *Handler) startSync(ctx context.Context, s *store.Store, t *store.Task, 
 		}
 	}
 	forget()
-	h.runner.SyncWorktreesBackground(t.ID, value(t.SessionID), t.Status, forget)
+	h.runner.SyncWorktreesBackground(t.ID, t.Status, forget)
 	return nil
 }

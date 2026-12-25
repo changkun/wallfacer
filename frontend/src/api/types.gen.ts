@@ -517,8 +517,82 @@ export type GraphNodeKind = 'spec' | 'task';
  */
 export type HarnessID = 'claude' | 'codex' | 'cursor' | 'opencode' | 'pi' | 'topos';
 
-/** A LandingStep is what is done with work at the head of the line. */
+/**
+ * A Landing is the way of accepted work onto its targets. A task has one from
+ * the moment that its work is accepted until all of it is there, also while its
+ * agent resolves a conflict. The tasks that are TaskStatusCommitting are the
+ * line, in the order of AcceptedAt.
+ */
+export interface Landing {
+  accepted_at: string;
+  /** Step is the one that runs. It is empty while the task waits for its turn. */
+  step?: LandingStep;
+  /** In is how the landing stands, by folder. */
+  in?: Record<string, LandingIn>;
+  /** Message is the commit message, when a person has written it. */
+  message?: string;
+  /** Returned is how often the agent was told that the work does not land. */
+  returned?: number;
+  /**
+   * Stop is why the work has left the line for a person to decide. The task
+   * waits then, and has no place in the line.
+   */
+  stop?: LandingStop;
+}
+
+/** LandingIn is how a landing stands in one folder. */
+export interface LandingIn {
+  /** Place is the one in the line of the repository, from 1. */
+  place?: number;
+  /**
+   * Held is set while the line of the repository stands still, because a person
+   * has to answer a question about its branches or the remote does not answer.
+   */
+  held?: boolean;
+  /**
+   * Base and Tip are what is about to be published: the commit that the work was
+   * put on, and its last one. After a server that was stopped they tell whether
+   * the target has the work.
+   */
+  base?: string;
+  tip?: string;
+  /** Done is set when the folder has the work, while others still wait for it. */
+  done?: boolean;
+}
+
+/** LandingProblem tells the reasons apart why work does not land. */
+export type LandingProblem = 'check' | 'commit' | 'conflict' | 'in_the_way' | 'lost' | 'message' | 'other' | 'refused';
+
+/** LandingStep is what is done with accepted work. */
 export type LandingStep = 'base' | 'check' | 'commit' | 'here' | 'publish' | 'rebase';
+
+/** LandingStop is why accepted work has left the line. */
+export interface LandingStop {
+  problem: LandingProblem;
+  /** a sentence for the person */
+  text: string;
+  /** what git or a command said */
+  detail?: string;
+}
+
+/**
+ * lineQuestion is why no work lands in a folder of the workspace at present: the
+ * branch has commits on both sides, or the remote does not answer.
+ */
+export interface LineQuestion {
+  folder: string;
+  branch: string;
+  /** Here and Remote count the commits that only one side has. */
+  here: number;
+  remote: number;
+  /** NoAnswer is what git said when the remote did not answer. */
+  no_answer?: string;
+}
+
+/** lineQuestions has one entry for each folder in which no work lands. */
+export interface LineQuestions {
+  questions: LineQuestion[] | null;
+}
 
 /** A Place is where a pull request is in the merge queue. */
 export interface MergeQueuePlace {
@@ -566,7 +640,7 @@ export interface Message {
 }
 
 /** MessageTopic is what a message of Wallfacer is about. */
-export type MessageTopic = 'conflict' | 'test';
+export type MessageTopic = 'check' | 'conflict' | 'test';
 
 /** orgEntry is an organization of the signed-in user. */
 export interface Organization {
@@ -1567,17 +1641,19 @@ export interface Task {
    * folder that is no repository, and in tasks from before it was stored.
    */
   targets?: Record<string, string>;
-  /** host repoPath → commit hash after merge */
+  /** host repoPath → the last commit of the work that landed */
   commit_hashes?: Record<string, string>;
-  /** host repoPath → defBranch HEAD before merge */
+  /** host repoPath → the commit that it was put on */
   base_commit_hashes?: Record<string, string>;
   /** repoPath → diff text (non-git workspaces only) */
   snapshot_diffs?: Record<string, string>;
+  /** Landing is the way of accepted work onto its targets. */
+  landing?: Landing;
   /** Pulls are, by folder, the pull requests that the work is in. */
   pulls?: Record<string, PullRef>;
   /** Told names what the agent was told about the work on its host. */
   told?: string[];
-  /** generated commit message from the commit pipeline */
+  /** of the commit that a landing makes of what is uncommitted */
   commit_message?: string;
   mount_worktrees?: boolean;
   /** deprecated: retained for migration compatibility */

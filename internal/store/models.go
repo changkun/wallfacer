@@ -204,7 +204,7 @@ const (
 	TaskStatusBacklog    TaskStatus = "backlog"     // initial state; not yet started
 	TaskStatusInProgress TaskStatus = "in_progress" // an agent works on it
 	TaskStatusWaiting    TaskStatus = "waiting"     // agent stopped, waiting for user feedback
-	TaskStatusCommitting TaskStatus = "committing"  // commit pipeline running (merge, push)
+	TaskStatusCommitting TaskStatus = "committing"  // accepted, and in the line of the work that lands
 	TaskStatusDone       TaskStatus = "done"        // completed successfully
 	TaskStatusFailed     TaskStatus = "failed"      // execution failed; eligible for retry
 	TaskStatusCancelled  TaskStatus = "cancelled"   // user-cancelled; can be retried to backlog
@@ -221,8 +221,8 @@ const (
 	FailureCategoryContainerCrash FailureCategory = "container_crash"
 	FailureCategoryAgentError     FailureCategory = "agent_error"
 	FailureCategorySyncError      FailureCategory = "sync_error"
-	// FailureCategoryCommit marks work that could not be committed or merged. A
-	// person has to look at the repository, so it has no auto-retry budget.
+	// FailureCategoryCommit marks work that could not be committed or merged, in
+	// tasks that were stored when this was a failure. See Landing.Stop.
 	FailureCategoryCommit FailureCategory = "commit_error"
 	// FailureCategoryModelCredential marks an in-process run that was refused
 	// because no model credential is configured. Nothing ran, and a retry
@@ -254,8 +254,8 @@ func ParseFailureCategory(raw string) (FailureCategory, bool) {
 // present in this map are accepted by UpdateTaskStatus; all others are rejected.
 var TaskMachine = statemachine.New(map[TaskStatus][]TaskStatus{
 	TaskStatusBacklog:    {TaskStatusInProgress},
-	TaskStatusInProgress: {TaskStatusBacklog, TaskStatusWaiting, TaskStatusFailed, TaskStatusCancelled},
-	TaskStatusCommitting: {TaskStatusDone, TaskStatusFailed},
+	TaskStatusInProgress: {TaskStatusBacklog, TaskStatusWaiting, TaskStatusCommitting, TaskStatusFailed, TaskStatusCancelled},
+	TaskStatusCommitting: {TaskStatusDone, TaskStatusWaiting, TaskStatusInProgress}, // accepted work never fails
 	TaskStatusWaiting:    {TaskStatusInProgress, TaskStatusCommitting, TaskStatusCancelled},
 	TaskStatusFailed:     {TaskStatusInProgress, TaskStatusBacklog, TaskStatusCancelled},
 	TaskStatusDone:       {TaskStatusCancelled},
@@ -339,14 +339,16 @@ type Task struct {
 	// that was checked out when the task got its worktree. It is absent for a
 	// folder that is no repository, and in tasks from before it was stored.
 	Targets          map[string]string `json:"targets,omitempty"`
-	CommitHashes     map[string]string `json:"commit_hashes,omitempty"`      // host repoPath → commit hash after merge
-	BaseCommitHashes map[string]string `json:"base_commit_hashes,omitempty"` // host repoPath → defBranch HEAD before merge
+	CommitHashes     map[string]string `json:"commit_hashes,omitempty"`      // host repoPath → the last commit of the work that landed
+	BaseCommitHashes map[string]string `json:"base_commit_hashes,omitempty"` // host repoPath → the commit that it was put on
 	SnapshotDiffs    map[string]string `json:"snapshot_diffs,omitempty"`     // repoPath → diff text (non-git workspaces only)
+	// Landing is the way of accepted work onto its targets.
+	Landing *Landing `json:"landing,omitzero"`
 	// Pulls are, by folder, the pull requests that the work is in.
 	Pulls map[string]PullRef `json:"pulls,omitempty"`
 	// Told names what the agent was told about the work on its host.
 	Told           []string `json:"told,omitempty"`
-	CommitMessage  string   `json:"commit_message,omitempty"` // generated commit message from the commit pipeline
+	CommitMessage  string   `json:"commit_message,omitempty"` // of the commit that a landing makes of what is uncommitted
 	MountWorktrees bool     `json:"mount_worktrees,omitzero"`
 	Model          string   `json:"model,omitempty"`         // deprecated: retained for migration compatibility
 	ModelOverride  *string  `json:"model_override,omitzero"` // per-task model override; nil means use global default

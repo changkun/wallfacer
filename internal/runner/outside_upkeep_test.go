@@ -135,7 +135,7 @@ func TestEdge_WorktreesOfSeveralWorkspaces(t *testing.T) {
 
 // TestEdge_RecoveryAfterARestart checks what a start does with the tasks it
 // finds under way: an agent that stopped with the server leaves its task
-// waiting, and a task without its worktree or with work not merged yet fails.
+// waiting, a task without its worktree fails, and accepted work stays accepted.
 func TestEdge_RecoveryAfterARestart(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, nil)
@@ -148,6 +148,9 @@ func TestEdge_RecoveryAfterARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.RecoverOrphanedTasks(context.Background(), b.store)
+	if got := b.task(committing).Status; got != store.TaskStatusCommitting {
+		t.Errorf("a task that was landing is %s, want it in its place", got)
+	}
 	// The test ended without a verdict. While it counts as running, no other
 	// one starts and nothing is submitted.
 	if got := b.task(stopped); got.IsTestRun || got.LastTestResult != "" {
@@ -160,7 +163,6 @@ func TestEdge_RecoveryAfterARestart(t *testing.T) {
 		event  string
 	}{
 		{stopped, store.TaskStatusWaiting, store.EventTypeSystem, "The server was restarted while the agent worked"},
-		{committing, store.TaskStatusFailed, store.EventTypeError, "restarted during the commit"},
 		{lost, store.TaskStatusFailed, store.EventTypeError, "the working copy of the task is gone"},
 	} {
 		if got := b.task(tc.task).Status; got != tc.status {

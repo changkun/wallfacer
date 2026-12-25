@@ -1,0 +1,755 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package runner
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"latere.ai/x/pkg/cmdexec"
+	"latere.ai/x/pkg/gitutil"
+
+	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
+	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/pkg/gitremote"
+	"latere.ai/x/wallfacer/internal/pkg/shell"
+	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
+)
+
+// landing brings the accepted work of one task onto its targets. It waits for
+// nobody: when something is in the way, it leaves the line and says to the agent
+// or to the person what it is.
+//
+// It decides by what git has and not by what it has done, so it can begin at its
+// first step again at any time.
+type landing struct {
+	taskRecord
+	r        *Runner
+	home     home
+	ctx      context.Context // ends when the task is taken out or the server stops
+	cancel   context.CancelCauseFunc
+	accepted time.Time
+	repos    map[string]string // the repository of each folder, as repositoryOf names it
+	places   map[string]store.LandingIn
+
+	// Under the lock of the line.
+	ready   bool // the work is committed and waits for its turn
+	running bool
+	late    bool // others may have the work by now
+	again   bool // the task was accepted anew before this one was over
+	turn    chan struct{}
+
+	arrived bool          // a folder has the work, so the task cannot be taken out any more
+	done    chan struct{} // closed when nothing works on the task any more
+	taken   bool          // written before done is closed
+}
+
+func newLanding(r *Runner, h home, task store.Task) *landing {
+	l := &landing{
+		taskRecord: r.recordIn(h.store, task.ID), r: r, home: h, accepted: task.Landing.AcceptedAt,
+		repos: map[string]string{}, turn: make(chan struct{}), done: make(chan struct{}),
+	}
+	l.ctx, l.cancel = context.WithCancelCause(r.shutdownCtx)
+	for folder := range task.WorktreePaths {
+		l.repos[folder] = repositoryOf(l.ctx, folder)
+	}
+	return l
+}
+
+// tellPlaces stores the places of the task in the line, when they have changed.
+func (l *landing) tellPlaces(places map[string]store.LandingIn) {
+	if maps.Equal(places, l.places) {
+		return
+	}
+	l.places = places
+	if err := l.store.SetPlaces(l.ctx, l.id, places); err != nil && !errors.Is(err, store.ErrNotLanding) {
+		l.check("the place in the line", err)
+	}
+}
+
+// What a landing can end in, besides nil when all targets have the work.
+type (
+	// toAgent is a problem that the agent of the task can solve in a turn.
+	toAgent struct {
+		store.Message
+		note string // for the person
+		// looked is set when a person has to see the result before it lands.
+		looked bool
+	}
+	// toPerson is a problem that a person decides about.
+	toPerson struct{ store.LandingStop }
+)
+
+func (e *toAgent) Error() string { return e.note }
+
+func (e *toPerson) Error() string {
+	if e.Detail != "" {
+		return e.Text + " " + e.Detail
+	}
+	return e.Text
+}
+
+func forPerson(problem store.LandingProblem, err error, format string, args ...any) error {
+	stop := store.LandingStop{Problem: problem, Text: fmt.Sprintf(format, args...)}
+	if err != nil {
+		stop.Detail = err.Error()
+	}
+	return &toPerson{stop}
+}
+
+func (l *landing) run() {
+	defer close(l.done)
+	defer l.cancel(nil)
+	task, err := l.read()
+	if err != nil || task.Status != store.TaskStatusCommitting {
+		l.r.line.leave(l)
+		return // it was deleted, or an earlier landing has settled it
+	}
+	err = l.land(task)
+	if err != nil && l.ctx.Err() != nil {
+		err = context.Cause(l.ctx) // whatever was cut off says something else
+	}
+	after := l.settle(task, err)
+	if l.r.line.leave(l) {
+		l.r.Land(l.id)
+	}
+	if after != nil {
+		after()
+	}
+}
+
+// settle stores what a landing has ended in, and returns what follows when the
+// task has left the line.
+func (l *landing) settle(task *store.Task, err error) (after func()) {
+	agent, isAgent := errors.AsType[*toAgent](err)
+	person, isPerson := errors.AsType[*toPerson](err)
+	switch {
+	case err == nil:
+		// Every target holds the work, so the worktrees can go.
+		end := l.span("commit", "cleanup")
+		l.r.CleanupWorktrees(l.id, task.WorktreePaths, task.BranchName)
+		end()
+		l.check("that the work has landed", l.store.Landed(l.ctx, l.id))
+		return nil
+	case errors.Is(err, errTakenOut):
+		err = l.store.TakeOut(l.taskRecord.ctx, l.id)
+		l.check("that the task is out of the line", err)
+		l.taken = err == nil
+	case l.r.shutdownCtx.Err() != nil:
+		return nil // the next start goes on
+	case errors.Is(err, store.ErrNotLanding), errors.Is(err, store.ErrTaskNotFound):
+		return nil
+	case isAgent:
+		if task.Landing.Returned < constants.MaxLandingReturns {
+			l.note(agent.note)
+			l.check("that the agent goes on", l.store.ReturnToAgent(l.taskRecord.ctx, l.id, agent.Message, !agent.looked))
+			return func() { l.r.RunBackground(l.id) }
+		}
+		problem := store.ProblemConflict
+		if agent.About == store.AboutCheck {
+			problem = store.ProblemCheck
+		}
+		person = &toPerson{store.LandingStop{
+			Problem: problem, Text: fmt.Sprintf("%s The agent has tried %d times.", agent.note, task.Landing.Returned), Detail: agent.Text,
+		}}
+		l.stop(person.LandingStop)
+	case isPerson:
+		l.stop(person.LandingStop)
+	default:
+		l.stop(store.LandingStop{Problem: store.ProblemOther, Text: "The work could not land.", Detail: err.Error()})
+	}
+	return func() {
+		if l.r.wake(l.taskRecord) { // the person has written meanwhile
+			l.r.RunBackground(l.id)
+		}
+	}
+}
+
+func (l *landing) stop(why store.LandingStop) {
+	logger.Runner.Warn("accepted work waits for its person", "task", l.id, "problem", why.Problem, "text", why.Text, "detail", why.Detail)
+	l.event(store.EventTypeError, map[string]string{"error": (&toPerson{why}).Error()})
+	l.check("why the work does not land", l.store.StopLanding(l.taskRecord.ctx, l.id, why))
+}
+
+// step runs one step of the landing with a limit on its time.
+func (l *landing) step(name store.LandingStep, limit time.Duration, do func(context.Context) error) error {
+	if err := l.r.line.tooLate(l, l.arrived || name == store.StepPublish || name == store.StepHere); err != nil {
+		return err
+	}
+	if err := l.store.SetLandingStep(l.ctx, l.id, name); err != nil {
+		return err
+	}
+	defer l.span("commit", string(name))()
+	ctx, cancel := context.WithTimeoutCause(l.ctx, limit, fmt.Errorf("this took longer than %s", limit))
+	defer cancel()
+	err := do(ctx)
+	if l.ctx.Err() != nil {
+		return context.Cause(l.ctx)
+	}
+	if _, said := errors.AsType[*toPerson](err); err != nil && !said && ctx.Err() != nil {
+		return context.Cause(ctx)
+	}
+	return err
+}
+
+// part is the work of a task in one folder of its workspace.
+type part struct {
+	folder   string
+	worktree string
+	plain    bool   // the folder is no repository, and the worktree a copy of it
+	target   string // the branch; empty for a plain folder
+
+	base, tip string // what is published: the commit that the work is on, and its last one
+	empty     bool   // there is nothing to bring
+	changes   *foldercopy.Changes
+
+	published bool
+	landed    bool
+}
+
+func (p *part) name() string { return filepath.Base(p.folder) }
+
+// land does all steps, and waits for its turn after the first.
+func (l *landing) land(task *store.Task) error {
+	if len(task.WorktreePaths) == 0 {
+		return nil // a task without a folder has nothing to bring
+	}
+	parts, err := l.parts(task)
+	if err != nil {
+		return err
+	}
+	if err := l.step(store.StepCommit, constants.LandingStepTimeout, func(ctx context.Context) error {
+		return l.commit(ctx, task, parts)
+	}); err != nil {
+		return err
+	}
+	for {
+		if err := l.store.SetLandingStep(l.ctx, l.id, ""); err != nil {
+			return err
+		}
+		if err := l.r.line.waitTurn(l); err != nil {
+			return err
+		}
+		err := l.bringAll(task, parts)
+		if still, ok := errors.AsType[*standstill](err); ok {
+			logger.Runner.Warn("the line of a repository stands still", "task", l.id, "folder", still.Folder, "why", err)
+			l.r.line.stop(l, still.Question)
+			continue
+		}
+		return err
+	}
+}
+
+// parts returns the work of the task by folder, with that which a landing before
+// a restart has brought to its place already.
+func (l *landing) parts(task *store.Task) ([]*part, error) {
+	var parts []*part
+	for _, folder := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
+		p := &part{folder: folder, worktree: task.WorktreePaths[folder], landed: task.Landing.In[folder].Done}
+		p.plain = foldercopy.Is(p.worktree) || !gitutil.IsGitRepo(folder) || !gitutil.HasCommits(folder)
+		if !p.plain && !p.landed {
+			var err error
+			if p.target, err = Target(task, folder); err != nil {
+				return nil, forPerson(store.ProblemLost, err, "The branch of %s could not be found.", p.name())
+			}
+			at, err := readTips(l.ctx, folder, p.target)
+			if err != nil {
+				return nil, err
+			}
+			if at == (tips{}) {
+				return nil, p.hasNoTarget()
+			}
+			if p.landed, err = l.isThere(task, p, at.here); err != nil {
+				return nil, err
+			}
+		}
+		l.arrived = l.arrived || p.landed
+		parts = append(parts, p)
+	}
+	return parts, nil
+}
+
+func (p *part) hasNoTarget() error {
+	return forPerson(store.ProblemLost, nil, "%s has no branch %s any more, which this work belongs on.", p.name(), p.target)
+}
+
+// isThere reports whether a target, which is at the commit here, has the recorded
+// work of a task whose worktree is gone. The worktree is the last thing that a
+// landing removes.
+func (l *landing) isThere(task *store.Task, p *part, here string) (bool, error) {
+	recorded := cmp.Or(task.CommitHashes[p.folder], task.BaseCommitHashes[p.folder])
+	if recorded == "" || here == "" || onDisk(p.worktree) {
+		return false, nil
+	}
+	branch, err := gitbranch.Tip(l.ctx, p.folder, gitbranch.Local(task.BranchName))
+	if err != nil || branch != "" {
+		return false, err
+	}
+	return gitbranch.Has(l.ctx, p.folder, here, recorded)
+}
+
+// errMoved reports that a target has got commits after its base was found.
+var errMoved = errors.New("the target has moved")
+
+// bringAll does the steps after the first for all parts, again when a target
+// moves meanwhile. What has reached its place stays there.
+func (l *landing) bringAll(task *store.Task, parts []*part) error {
+	for try := 1; ; try++ {
+		open := slices.DeleteFunc(slices.Clone(parts), func(p *part) bool { return p.landed })
+		err := l.bring(task, open)
+		if !errors.Is(err, errMoved) {
+			return err
+		}
+		if try == constants.MaxLandingTries {
+			return forPerson(store.ProblemOther, nil, "Others were faster %d times in a row. Accept the work again.", try)
+		}
+	}
+}
+
+// bring does the steps after the first once. Nothing is published before all
+// parts are ready, because there is no way to publish to two places at once.
+func (l *landing) bring(task *store.Task, parts []*part) error {
+	each := func(name store.LandingStep, limit time.Duration, do func(context.Context, *part) error) error {
+		for _, p := range parts {
+			if err := l.step(name, limit, func(ctx context.Context) error { return do(ctx, p) }); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := each(store.StepBase, constants.LandingStepTimeout, l.findBase); err != nil {
+		return err
+	}
+	if err := each(store.StepRebase, constants.LandingStepTimeout, func(ctx context.Context, p *part) error {
+		return l.putOnBase(ctx, task, p)
+	}); err != nil {
+		return err
+	}
+	for _, p := range parts {
+		if line := l.shipping(p).Check; line != "" && !p.empty && !p.published {
+			if err := l.step(store.StepCheck, constants.LandingCheckTimeout, func(ctx context.Context) error {
+				return l.runCheck(ctx, p, line)
+			}); err != nil {
+				return err
+			}
+		}
+	}
+	if err := l.canPublish(parts); err != nil {
+		return err
+	}
+	for _, p := range parts {
+		if err := l.step(store.StepPublish, constants.LandingStepTimeout, func(ctx context.Context) error {
+			return l.publish(ctx, p)
+		}); err != nil {
+			return err
+		}
+		if err := l.step(store.StepHere, constants.LandingStepTimeout, func(ctx context.Context) error {
+			return l.moveHere(ctx, p)
+		}); err != nil {
+			return err
+		}
+		p.landed, l.arrived = true, true
+	}
+	return nil
+}
+
+func (l *landing) shipping(p *part) workspace.Shipping { return l.r.shippingFor(l.home, p.folder) }
+
+// way returns how the work of a part gets to others.
+func (l *landing) way(p *part) workspace.Land {
+	if p.plain {
+		return workspace.LandHere
+	}
+	return l.r.wayOf(l.home, p.folder)
+}
+
+// wayOf returns how the work in a repository gets to others. One without a remote
+// has nobody to publish to.
+func (r *Runner) wayOf(h home, folder string) workspace.Land {
+	land := r.shippingFor(h, folder).Land
+	if land != workspace.LandHere && !gitutil.HasOriginRemote(folder) {
+		return workspace.LandHere
+	}
+	return land
+}
+
+// findBase finds the commit that the work of a part is put on, and whether an
+// earlier try has published it.
+func (l *landing) findBase(ctx context.Context, p *part) error {
+	if p.plain {
+		return nil
+	}
+	p.base, p.published, p.empty = "", false, false
+	way := l.way(p)
+	if way != workspace.LandHere {
+		if err := gitremote.Fetch(ctx, p.folder); err != nil {
+			if ctx.Err() != nil {
+				return err
+			}
+			return &standstill{&Question{Folder: p.folder, Branch: p.target, NoAnswer: err.Error()}}
+		}
+	}
+	at, err := readTips(ctx, p.folder, p.target)
+	if err != nil {
+		return err
+	}
+	if p.base, err = baseOf(ctx, p.folder, p.target, at, way); err != nil {
+		return err
+	}
+	if p.base == "" {
+		return p.hasNoTarget()
+	}
+	if p.tip, err = gitbranch.Tip(ctx, p.worktree, "HEAD"); err != nil {
+		return err
+	}
+	if p.empty, err = gitbranch.Has(ctx, p.worktree, p.base, p.tip); err != nil || !p.empty {
+		return err
+	}
+	// The target has the last commit of the worktree: because nothing was changed,
+	// or because an earlier try has brought it there and could not say so.
+	task, err := l.read()
+	if err != nil {
+		return err
+	}
+	if task.Landing == nil {
+		return store.ErrNotLanding
+	}
+	if in := task.Landing.In[p.folder]; in.Tip == p.tip {
+		p.base, p.empty, p.published = in.Base, false, true
+	}
+	return nil
+}
+
+// baseOf returns the commit that work is put on, or "" when the branch does not
+// exist. Commits that only this computer has are pushed along with the work. When
+// the remote has others, a person decides.
+func baseOf(ctx context.Context, folder, branch string, at tips, way workspace.Land) (string, error) {
+	switch {
+	case way == workspace.LandHere || at.remote == "":
+		return at.here, nil
+	case at.here == "":
+		return at.remote, nil
+	}
+	here, remote, err := gitbranch.Apart(ctx, folder, at.here, at.remote)
+	switch {
+	case err != nil:
+		return "", err
+	case here > 0 && remote > 0:
+		return "", &standstill{&Question{Folder: folder, Branch: branch, Here: here, Remote: remote, at: at}}
+	case here > 0:
+		return at.here, nil
+	default:
+		return at.remote, nil
+	}
+}
+
+// putOnBase puts the work of a part on the base that was found for it.
+func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *part) error {
+	if p.plain {
+		return l.compareCopy(ctx, p)
+	}
+	if p.empty || p.published {
+		return nil
+	}
+	if err := returnToBranch(ctx, p.folder, p.worktree, task.BranchName); errors.Is(err, errLeftBranch) {
+		return &toAgent{
+			Message: store.Message{
+				From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
+				Text: fmt.Sprintf("Your work was accepted, but %s is not on the branch %s, and that branch has commits which your working copy does not have. "+
+					"Only this branch lands. Bring all of your work onto it and check it out.", p.worktree, task.BranchName),
+			},
+			note: fmt.Sprintf("The agent has left the branch of the task in %s.", p.name()),
+		}
+	} else if err != nil {
+		return err
+	}
+	err := gitbranch.Rebase(ctx, p.worktree, p.base)
+	if conflict, ok := errors.AsType[*gitbranch.Conflict](err); ok {
+		return l.r.conflictMessage(ctx, p.folder, p.worktree, p.target, p.base, conflict.Files)
+	}
+	if err != nil {
+		return err
+	}
+	p.tip, err = gitbranch.Tip(ctx, p.worktree, "HEAD")
+	return err
+}
+
+// conflictMessage tells the agent of a task that its work does not fit any more.
+func (r *Runner) conflictMessage(ctx context.Context, folder, worktree, target, base string, files []string) error {
+	fork, err := gitbranch.Fork(ctx, worktree, base)
+	if err != nil {
+		return err
+	}
+	came, err := gitbranch.Subjects(ctx, worktree, fork, base, 20)
+	if err != nil {
+		return err
+	}
+	return &toAgent{
+		Message: store.Message{
+			From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
+			Text: r.promptsMgr.ConflictResolution(prompts.ConflictData{
+				ContainerPath: worktree, DefaultBranch: target, Commit: base, Files: files, CameIn: came,
+			}),
+		},
+		note: fmt.Sprintf("The work conflicts with %s of %s in %s.", target, filepath.Base(folder), few(files)),
+	}
+}
+
+// few names some of the files.
+func few(files []string) string {
+	const most = 3
+	if len(files) <= most {
+		return strings.Join(files, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(files[:most], ", "), len(files)-most)
+}
+
+// compareCopy finds what a plain folder does not have yet. It has no history that
+// would keep what a person changed there, so their agent brings the two together
+// and they see the result before it is written over their files.
+func (l *landing) compareCopy(ctx context.Context, p *part) error {
+	var err error
+	if p.tip, err = gitbranch.Tip(ctx, p.worktree, "HEAD"); err != nil {
+		return err
+	}
+	if p.changes, err = foldercopy.Compare(p.worktree, p.folder); err != nil {
+		return err
+	}
+	if len(p.changes.Clash) == 0 {
+		return nil
+	}
+	theirs, err := p.changes.TakeTheirs()
+	if err != nil {
+		return err
+	}
+	var list strings.Builder
+	for _, t := range theirs {
+		at := "`" + t.At + "`"
+		if t.At == "" {
+			at = "removed"
+		}
+		fmt.Fprintf(&list, "- `%s`: %s\n", t.Path, at)
+	}
+	return &toAgent{
+		Message: store.Message{
+			From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
+			Text: fmt.Sprintf("Somebody has changed files in %s that you have changed as well. Bring both changes together in your files. "+
+				"Do not change anything below `.git`. Their version of each file, relative to %s:\n\n%s", p.folder, p.worktree, list.String()),
+		},
+		note:   fmt.Sprintf("Files in %s were changed by somebody else as well: %s. The agent brings both together; look at the result and accept it again.", p.name(), few(p.changes.Clash)),
+		looked: true,
+	}
+}
+
+// runCheck runs the command of the workspace on exactly what will be published.
+func (l *landing) runCheck(ctx context.Context, p *part, line string) error {
+	output, err := shell.Run(ctx, p.worktree, line)
+	// All of the work is committed, so what the command has left is not part of it.
+	if dropErr := dropChanges(context.WithoutCancel(ctx), p.worktree, p.tip); dropErr != nil {
+		return errors.Join(err, dropErr)
+	}
+	if err == nil || l.ctx.Err() != nil {
+		return err
+	}
+	if ctx.Err() != nil || cannotRun(err) {
+		return forPerson(store.ProblemCheck, err, "The check `%s` could not run to its end in %s.", line, p.name())
+	}
+	onto := p.name()
+	if !p.plain {
+		onto = p.target + " of " + p.name()
+	}
+	return &toAgent{
+		Message: store.Message{
+			From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutCheck,
+			Text: fmt.Sprintf("Your work was accepted and put onto %s, and `%s` fails on the result (%v). Find out why, and change your work so that it passes. "+
+				"You can run the command yourself. It ended with:\n\n```\n%s\n```", onto, line, err, lastPart(output, constants.LandingOutputLimit)),
+		},
+		note: fmt.Sprintf("`%s` fails with the work on %s.", line, onto),
+	}
+}
+
+// cannotRun reports whether a command line failed without having run, because
+// there is no such program.
+func cannotRun(err error) bool {
+	exit, ok := errors.AsType[*exec.ExitError](err)
+	return !ok || exit.ExitCode() == 126 || exit.ExitCode() == 127
+}
+
+// lastPart returns the end of a text, from the beginning of a line.
+func lastPart(text string, limit int) string {
+	if len(text) <= limit {
+		return text
+	}
+	text = text[len(text)-limit:]
+	if _, rest, ok := strings.Cut(text, "\n"); ok {
+		text = rest
+	}
+	return strings.ToValidUTF8(text, "")
+}
+
+// canPublish finds out what a person has in the way before the first part is
+// published, so that a task does not land by halves for a reason that was there
+// from the beginning. It then stores what is about to be published.
+func (l *landing) canPublish(parts []*part) error {
+	for _, p := range parts {
+		if p.plain || p.empty || l.way(p) != workspace.LandHere {
+			continue
+		}
+		if err := l.inTheWay(p, gitbranch.CanForward(l.ctx, p.folder, p.target, p.tip)); err != nil {
+			return err
+		}
+	}
+	for _, p := range parts {
+		if p.empty || p.published {
+			continue
+		}
+		if err := l.store.SetLandingCommits(l.ctx, l.id, p.folder, p.base, p.tip); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// publishers has one function for each way in which work gets to others. The
+// steps before are the same for all of them. Those that are missing are chosen
+// in the settings and not built yet.
+var publishers = map[workspace.Land]func(*landing, context.Context, *part) error{
+	workspace.LandHere: func(*landing, context.Context, *part) error { return nil }, // there are no others
+	workspace.LandPush: (*landing).push,
+}
+
+func (l *landing) publish(ctx context.Context, p *part) error {
+	if p.empty || p.published {
+		return nil
+	}
+	way := l.way(p)
+	do, ok := publishers[way]
+	if !ok {
+		return forPerson(store.ProblemOther, nil, "Work cannot land in this way yet. Choose another one in the settings of the workspace.")
+	}
+	return do(l, ctx, p)
+}
+
+func (l *landing) push(ctx context.Context, p *part) error {
+	onto := gitbranch.Upstream(ctx, p.folder, p.target)
+	err := gitremote.Push(ctx, p.folder, p.tip+":refs/heads/"+onto)
+	refused, isRefusal := errors.AsType[*gitremote.Refused](err)
+	switch {
+	case err == nil:
+		l.note(fmt.Sprintf("Pushed to %s of %s as commit %s.", onto, p.name(), short(p.tip)))
+		return nil
+	case isRefusal && refused.Moved:
+		return errMoved
+	case isRefusal:
+		return forPerson(store.ProblemRefused, errors.New(refused.Output), "The remote of %s does not take the push to %s.", p.name(), onto)
+	case ctx.Err() != nil:
+		return err
+	default:
+		return &standstill{&Question{Folder: p.folder, Branch: p.target, NoAnswer: err.Error()}}
+	}
+}
+
+// moveHere gives the folder of the person the work, and stores that it has it.
+func (l *landing) moveHere(ctx context.Context, p *part) error {
+	got := store.LandedCommits{Base: p.base, Tip: p.tip}
+	switch {
+	case p.plain:
+		var err error
+		if got.Diff, err = copyDiff(ctx, p.worktree); err != nil {
+			return err
+		}
+		if err := p.changes.Apply(); errors.Is(err, foldercopy.ErrChanged) {
+			return errMoved
+		} else if err != nil {
+			return err
+		}
+		l.note(fmt.Sprintf("The changes are in %s.", p.name()))
+	case p.empty:
+		got.Tip = "" // the base alone tells the diff view that there was nothing
+		l.note(fmt.Sprintf("%s has no changes to merge.", p.name()))
+	case l.way(p) == workspace.LandHere:
+		if err := l.inTheWay(p, gitbranch.Forward(ctx, p.folder, p.target, p.tip)); err != nil {
+			return err
+		}
+		l.note(fmt.Sprintf("Merged into %s of %s as commit %s.", p.target, p.name(), short(p.tip)))
+	default:
+		l.follow(ctx, p)
+	}
+	return l.store.LandedIn(l.taskRecord.ctx, l.id, p.folder, got)
+}
+
+// follow moves the branch of this computer to what was published. The work is
+// safe by now, so what keeps the branch where it is does not hold up the task.
+func (l *landing) follow(ctx context.Context, p *part) {
+	if here, err := gitbranch.Tip(ctx, p.folder, gitbranch.Local(p.target)); err == nil && here == "" {
+		return // the person has no such branch
+	}
+	err := gitbranch.Forward(ctx, p.folder, p.target, p.tip)
+	blocked, isBlocked := errors.AsType[*gitbranch.InTheWay](err)
+	switch {
+	case err == nil:
+	case isBlocked:
+		l.note(fmt.Sprintf("%s in %s stays where it was, because of %s.", p.target, p.name(), whatIsInTheWay(blocked)))
+	case errors.Is(err, gitbranch.ErrMoved):
+		l.note(fmt.Sprintf("%s in %s has got other commits meanwhile and stays where it is.", p.target, p.name()))
+	default:
+		l.note(fmt.Sprintf("%s in %s stays where it was: %v", p.target, p.name(), err))
+	}
+}
+
+// inTheWay puts into words what keeps a branch of this computer from moving.
+func (l *landing) inTheWay(p *part, err error) error {
+	if errors.Is(err, gitbranch.ErrMoved) {
+		return errMoved
+	}
+	blocked, ok := errors.AsType[*gitbranch.InTheWay](err)
+	if !ok {
+		return err
+	}
+	var detail error
+	if len(blocked.Files) == 0 && blocked.Said != "" {
+		detail = errors.New(blocked.Said)
+	}
+	return forPerson(store.ProblemInTheWay, detail, "%s of %s cannot move, because of %s. Clear that, then accept the work again.",
+		p.target, p.name(), whatIsInTheWay(blocked))
+}
+
+func whatIsInTheWay(b *gitbranch.InTheWay) string {
+	switch {
+	case b.Busy:
+		return "an unfinished rebase, merge or bisect"
+	case len(b.Files) > 0:
+		return "your uncommitted changes in " + few(b.Files)
+	default:
+		return "the state of the folder"
+	}
+}
+
+func short(commit string) string { return commit[:min(8, len(commit))] }
+
+// copyDiff returns what the work has changed in the copy of a folder. The copy is
+// gone afterwards, and with it the way to ask.
+func copyDiff(ctx context.Context, copied string) (string, error) {
+	first, err := foldercopy.FirstCommit(copied)
+	if err != nil {
+		return "", err
+	}
+	out, err := cmdexec.Git(copied, "diff", "--no-color", "--no-ext-diff", first, "HEAD", "--").WithContext(ctx).OutputBytes()
+	if err != nil {
+		return "", fmt.Errorf("read what has changed in %s: %w", copied, err)
+	}
+	return string(out), nil
+}

@@ -4,6 +4,7 @@
 package runner
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -11,6 +12,10 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/store"
 )
 
 // The names of this file are exported for the tests in package runner_test.
@@ -68,4 +73,26 @@ func WaitUntil(t *testing.T, what string, ok func() bool) {
 			t.Fatalf("gave up waiting until %s", what)
 		}
 	}
+}
+
+// landWork accepts the work of a task, and waits until it has landed or a person
+// has to decide, which ends in the status want.
+func landWork(t *testing.T, s *store.Store, r *Runner, id uuid.UUID, want store.TaskStatus) *store.Task {
+	t.Helper()
+	if err := errors.Join(
+		s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting),
+		s.Accept(t.Context(), id, "", store.TriggerUser),
+	); err != nil {
+		t.Fatal(err)
+	}
+	r.Land(id)
+	r.backgroundWg.Wait()
+	task, err := s.GetTask(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if task.Status != want {
+		t.Fatalf("status %s with landing %+v, want %s", task.Status, task.Landing, want)
+	}
+	return task
 }

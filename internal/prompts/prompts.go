@@ -250,6 +250,9 @@ func mockContextFor(apiName string) (any, bool) {
 		return ConflictData{
 			ContainerPath: "/workspace/example",
 			DefaultBranch: "main",
+			Commit:        "3f2a1bc",
+			Files:         []string{"hello.go"},
+			CameIn:        []string{"3f2a1bc Say hello"},
 		}, true
 	case "test_verification":
 		return TestData{OriginalPrompt: "example prompt"}, true
@@ -311,8 +314,11 @@ type CommitData struct {
 
 // ConflictData holds template variables for the conflict resolution prompt.
 type ConflictData struct {
-	ContainerPath string
-	DefaultBranch string
+	ContainerPath string // the worktree
+	DefaultBranch string // the branch that the work goes back onto
+	Commit        string // what to rebase onto, which can be ahead of the branch here
+	Files         []string
+	CameIn        []string // the commits that are new on the branch, "3f2a1bc Say hello"
 }
 
 // DriftData holds template variables for the drift-assessment prompt: the

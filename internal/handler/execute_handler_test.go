@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -20,7 +19,6 @@ import (
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
 )
@@ -126,8 +124,6 @@ func TestCompleteTask_AcquiresPromoteMu(t *testing.T) {
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-	// No session → CompleteTask takes the direct waiting→done branch (no
-	// background goroutine), keeping the post-release assertion race-free.
 
 	promoteMu.Lock()
 
@@ -158,9 +154,7 @@ func TestCompleteTask_AcquiresPromoteMu(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200 after lock release, got %d: %s", w.Code, w.Body.String())
 	}
-	if cur, _ := h.store.GetTask(ctx, task.ID); cur.Status != store.TaskStatusDone {
-		t.Fatalf("expected done after lock release, got %s", cur.Status)
-	}
+	waitLanded(t, h.store, task.ID)
 }
 
 // TestTestTask_AcquiresPromoteMu verifies TestTask serializes its waiting→
@@ -217,34 +211,6 @@ func TestCompleteTask_NotFound(t *testing.T) {
 	}
 }
 
-func TestCompleteTask_WithSession_GoesToCommitting(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	repo := setupRepo(t)
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "main")
-
-	setTaskSessionID(t, h, task.ID, "sess-123")
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/done", nil)
-	w := httptest.NewRecorder()
-	h.CompleteTask(w, req, task.ID)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	// After the request the task should be in committing (or possibly done/failed
-	// if the background goroutine ran fast — but committing is the initial state).
-	updated, _ := h.store.GetTask(ctx, task.ID)
-	if updated.Status != store.TaskStatusCommitting && updated.Status != store.TaskStatusDone && updated.Status != store.TaskStatusFailed {
-		t.Errorf("unexpected status %s", updated.Status)
-	}
-}
-
 func TestCompleteTask_WithSessionRestoresMissingWorktreeDir(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
@@ -270,10 +236,7 @@ func TestCompleteTask_WithSessionRestoresMissingWorktreeDir(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	waittest.For(t, testwait.Limit, func() bool {
-		updated, err := h.store.GetTask(ctx, task.ID)
-		return err == nil && updated.Status == store.TaskStatusDone
-	})
+	waitLanded(t, h.store, task.ID)
 }
 
 // --- WaitingToDone must go through commit pipeline ---
@@ -298,39 +261,13 @@ func TestWaitingToDone_StateMachineBlocked(t *testing.T) {
 	}
 }
 
-// TestWaitingToDone_CompleteTaskCommits verifies that POST /done (CompleteTask)
-// triggers the commit pipeline (waiting→committing) when a session exists,
-// rather than skipping directly to done.
-func TestWaitingToDone_CompleteTaskCommits(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	repo := setupRepo(t)
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting)
-
-	_ = h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: repo}, "main")
-
-	setTaskSessionID(t, h, task.ID, "sess-abc")
-
-	req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+task.ID.String()+"/done", nil)
-	w := httptest.NewRecorder()
-	h.CompleteTask(w, req, task.ID)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-
-	// Immediately after the handler returns, the task should be in committing
-	// (the commit goroutine runs in the background). It might also be done/failed
-	// if the goroutine completed very quickly.
-	updated, _ := h.store.GetTask(ctx, task.ID)
-	switch updated.Status {
-	case store.TaskStatusCommitting, store.TaskStatusDone, store.TaskStatusFailed:
-		// OK — commit pipeline was triggered.
-	default:
-		t.Errorf("expected committing/done/failed, got %s — commit pipeline was not triggered", updated.Status)
-	}
+// waitLanded waits until the accepted work of a task is where it belongs.
+func waitLanded(t *testing.T, s *store.Store, id uuid.UUID) {
+	t.Helper()
+	waittest.For(t, testwait.Limit, func() bool {
+		task, err := s.GetTask(t.Context(), id)
+		return err == nil && task.Status == store.TaskStatusDone
+	})
 }
 
 // waitReturned waits until a commit that failed has given the task back.
@@ -914,36 +851,6 @@ func TestSyncTask_SucceedsAtFullCapacity(t *testing.T) {
 	if resp["status"] != "syncing" {
 		t.Errorf("expected status=syncing, got %q", resp["status"])
 	}
-}
-
-// --- runCommitTransition ---
-
-// TestRunCommitTransition_SuccessWithMock verifies that runCommitTransition
-// transitions a committing task to done when the mock runner's Commit succeeds.
-func TestRunCommitTransition_SuccessWithMock(t *testing.T) {
-	t.Parallel()
-	m := &runnertest.MockRunner{}
-	h, s := newTestHandlerWithMockRunner(t, m)
-	ctx := context.Background()
-
-	task, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 30})
-	// Manually drive the task to committing status (bypassing the state machine).
-	s.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusCommitting) //nolint:errcheck
-
-	// Set up a real worktree path (must be a git repo) so
-	// validateTaskWorktreesForCommit does not reject the task.
-	worktreeDir := t.TempDir()
-	_ = exec.Command("git", "init", worktreeDir).Run()
-	_ = exec.Command("git", "-C", worktreeDir, "commit", "--allow-empty", "-m", "init").Run()
-	_ = s.UpdateTaskWorktrees(ctx, task.ID, map[string]string{worktreeDir: worktreeDir}, "task/branch")
-
-	h.runCommitTransition(s, task.ID, "session-1", store.TriggerUser)
-
-	// Poll until the background goroutine completes the commit transition.
-	waittest.For(t, testwait.Limit, func() bool {
-		updated, err := s.GetTask(ctx, task.ID)
-		return err == nil && updated.Status == store.TaskStatusDone
-	})
 }
 
 // --- Routine cascade cancel ---

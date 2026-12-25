@@ -195,12 +195,12 @@ func TestEndTurn(t *testing.T) {
 	for name, tc := range map[string]struct {
 		messages []store.Message
 		spent    bool
-		goesOn   bool
+		want     store.TaskStatus
 	}{
-		"nothing waits":      {},
-		"a person":           {messages: []store.Message{fromPerson("use a map")}, goesOn: true},
-		"wallfacer":          {messages: []store.Message{fromWallfacer(store.AboutConflict, "it does not fit")}, goesOn: true},
-		"the limit is spent": {messages: []store.Message{fromPerson("use a map")}, spent: true},
+		"nothing waits":      {want: store.TaskStatusWaiting},
+		"a person":           {messages: []store.Message{fromPerson("use a map")}, want: store.TaskStatusInProgress},
+		"wallfacer":          {messages: []store.Message{fromWallfacer(store.AboutConflict, "it does not fit")}, want: store.TaskStatusInProgress},
+		"the limit is spent": {messages: []store.Message{fromPerson("use a map")}, spent: true, want: store.TaskStatusWaiting},
 	} {
 		t.Run(name, func(t *testing.T) {
 			b := newMailbox(t, store.TaskStatusWaiting)
@@ -219,23 +219,19 @@ func TestEndTurn(t *testing.T) {
 			for _, m := range tc.messages {
 				b.post(m)
 			}
-			goesOn, err := b.EndTurn(t.Context(), b.id)
+			next, err := b.EndTurn(t.Context(), b.id)
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := store.TaskStatusWaiting
-			if tc.goesOn {
-				want = store.TaskStatusInProgress
-			}
-			if got := b.task().Status; goesOn != tc.goesOn || got != want {
-				t.Errorf("EndTurn = %v with the task %q, want %v with %q", goesOn, got, tc.goesOn, want)
+			if got := b.task().Status; next != tc.want || got != tc.want {
+				t.Errorf("EndTurn = %q with the task %q, want %q", next, got, tc.want)
 			}
 		})
 	}
 	t.Run("a task that was cancelled stays so", func(t *testing.T) {
 		b := newMailbox(t, store.TaskStatusCancelled)
-		if goesOn, err := b.EndTurn(t.Context(), b.id); goesOn || err == nil || b.task().Status != store.TaskStatusCancelled {
-			t.Errorf("EndTurn = %v, %v with the task %q", goesOn, err, b.task().Status)
+		if next, err := b.EndTurn(t.Context(), b.id); next != "" || err == nil || b.task().Status != store.TaskStatusCancelled {
+			t.Errorf("EndTurn = %q, %v with the task %q", next, err, b.task().Status)
 		}
 	})
 }
@@ -245,8 +241,8 @@ func TestEndTurn(t *testing.T) {
 func TestEndTest(t *testing.T) {
 	b := newMailbox(t, store.TaskStatusInProgress)
 	for i, want := range []string{"signs are not read", "signs are read twice"} {
-		if goesOn, err := b.EndTest(t.Context(), b.id, "fail", want); goesOn || err != nil {
-			t.Fatalf("EndTest = %v, %v", goesOn, err)
+		if _, err := b.EndTest(t.Context(), b.id, "fail", want); err != nil {
+			t.Fatal(err)
 		}
 		task := b.task()
 		if task.Status != store.TaskStatusWaiting || task.LastTestResult != "fail" || task.TestFailCount != i+1 {
@@ -260,8 +256,8 @@ func TestEndTest(t *testing.T) {
 		b.wantWaiting()
 	}
 	b.post(fromPerson("use a map"))
-	if goesOn, err := b.EndTest(t.Context(), b.id, "fail", "signs are lost"); !goesOn || err != nil {
-		t.Fatalf("EndTest = %v, %v, want the task to go on", goesOn, err)
+	if next, err := b.EndTest(t.Context(), b.id, "fail", "signs are lost"); next != store.TaskStatusInProgress || err != nil {
+		t.Fatalf("EndTest = %q, %v, want the task to go on", next, err)
 	}
 	task := b.task()
 	if task.Status != store.TaskStatusInProgress || task.IsTestRun || task.LastTestResult != "" || task.TestFailCount != 0 {
@@ -385,7 +381,7 @@ func TestPost_RemembersTheNews(t *testing.T) {
 // A new attempt hears what people said and not what was wrong with the work that
 // is given up.
 func TestRetryKeepsWhatPeopleSaid(t *testing.T) {
-	b := newMailbox(t, store.TaskStatusCommitting)
+	b := newMailbox(t, store.TaskStatusInProgress)
 	b.post(fromWallfacer(store.AboutConflict, "it does not fit"))
 	b.post(fromPerson("use a map"))
 	if err := b.UpdateTaskStatus(t.Context(), b.id, store.TaskStatusFailed); err != nil {
@@ -400,24 +396,13 @@ func TestRetryKeepsWhatPeopleSaid(t *testing.T) {
 // A task that an earlier version stored had what a failed test said in a field
 // of its own.
 func TestOldTaskKeepsWhatItsTestSaid(t *testing.T) {
-	dir := t.TempDir()
-	id := uuid.New()
-	old := `{"schema_version":3,"id":"` + id.String() + `","prompt":"count the signs","status":"waiting","session_id":"s1",
-		"result":"done","turns":2,"timeout":60,"last_test_result":"fail","test_fail_count":2,
-		"pending_test_feedback":"signs are not read","created_at":"2026-01-02T03:04:05Z","updated_at":"2026-01-02T03:05:05Z",
-		"auto_retry_budget":{},"position":0,"usage":{}}`
-	if err := os.MkdirAll(filepath.Join(dir, id.String()), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	file := filepath.Join(dir, id.String(), "task.json")
-	if err := os.WriteFile(file, []byte(old), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	s, err := storetest.NewFileStore(t, dir)
+	b := oldTask(t, `"schema_version":3,"status":"waiting","last_test_result":"fail","test_fail_count":2,
+		"pending_test_feedback":"signs are not read"`)
+	file := filepath.Join(b.dir, b.id.String(), "task.json")
+	old, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := &mailbox{Store: s, t: t, dir: dir, id: id}
 	for range 2 { // the second start reads what the first one has written
 		b.wantWaiting("signs are not read")
 		if m := b.task().Inbox[0]; m.About != store.AboutTest || m.From.Kind != store.FromWallfacer || m.ID == uuid.Nil {
@@ -425,7 +410,27 @@ func TestOldTaskKeepsWhatItsTestSaid(t *testing.T) {
 		}
 		b.restart()
 	}
-	if raw, err := os.ReadFile(file); err != nil || slices.Contains([]string{"", old}, string(raw)) {
+	if raw, err := os.ReadFile(file); err != nil || slices.Contains([]string{"", string(old)}, string(raw)) {
 		t.Errorf("the task was not stored in the new form: %v", err)
 	}
+}
+
+// oldTask is a store with a task as an earlier version wrote it. fields are the
+// ones that the test is about.
+func oldTask(t *testing.T, fields string) *mailbox {
+	t.Helper()
+	dir, id := t.TempDir(), uuid.New()
+	old := `{"id":"` + id.String() + `","prompt":"count the signs","session_id":"s1","result":"done","turns":2,"timeout":60,
+		"created_at":"2026-01-02T03:04:05Z","updated_at":"2026-01-02T03:05:05Z","auto_retry_budget":{},"position":0,"usage":{},` + fields + `}`
+	if err := os.MkdirAll(filepath.Join(dir, id.String()), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, id.String(), "task.json"), []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := storetest.NewFileStore(t, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &mailbox{Store: s, t: t, dir: dir, id: id}
 }
