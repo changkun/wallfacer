@@ -28,7 +28,6 @@ import (
 	"strings"
 	"time"
 
-	"latere.ai/x/pkg/authkit/oidc"
 	"latere.ai/x/pkg/otel"
 
 	"latere.ai/x/pkg/httpjson"
@@ -85,22 +84,15 @@ func (h *Handler) AuthOrgs(w http.ResponseWriter, r *http.Request) {
 	// service. Without a session we have no Bearer to present to
 	// /me/orgs, so 204 (matches the unauthenticated branch of
 	// /api/auth/me).
-	client, ok := h.auth.(sessionReader)
-	if !ok {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-	// Force a refresh first when the provider supports it. Otherwise
-	// an expired access token would produce a 401 from /me/orgs,
-	// which fetchOrgs would surface as a 502 — confusing "network
-	// error" signal for what is actually "your session needs to
-	// refresh". UserFromRequest internally calls RefreshToken with
+	//
+	// Force a refresh first. Otherwise an expired access token would
+	// produce a 401 from /me/orgs, which fetchOrgs would surface as a
+	// 502 — confusing "network error" signal for what is actually "your
+	// session needs to refresh". UserFromRequest internally calls RefreshToken with
 	// the stored refresh_token and updates the session cookie. The
 	// subsequent GetSession read picks up the freshly-minted token.
-	if refresher, ok := h.auth.(tokenRefresher); ok {
-		_ = refresher.UserFromRequest(w, r)
-	}
-	sess, err := client.GetSession(r)
+	_ = h.auth.UserFromRequest(w, r)
+	sess, err := h.auth.GetSession(r)
 	if err != nil || sess == nil || sess.AccessToken == "" {
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -133,25 +125,6 @@ func (h *Handler) AuthOrgs(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, orgsResponse{Orgs: orgs, CurrentID: currentID})
 }
 
-// sessionReader is the subset of AuthProvider the org-listing handler
-// needs. *oidc.Client satisfies it via its GetSession method; tests
-// substitute a fake. Kept narrow so the interface doesn't accidentally
-// grow.
-type sessionReader interface {
-	GetSession(*http.Request) (*oidc.Session, error)
-}
-
-// tokenRefresher is the optional subset of AuthProvider that can
-// auto-refresh an expired access token. *oidc.Client satisfies it via
-// oidc.Client.UserFromRequest, which internally refreshes with the
-// stored refresh token and updates the session cookie. When the
-// provider doesn't implement this (test fakes, older cores), we skip
-// the refresh step and the caller falls back to the stored access
-// token as-is.
-type tokenRefresher interface {
-	UserFromRequest(http.ResponseWriter, *http.Request) *oidc.User
-}
-
 type switchOrgRequest struct {
 	OrgID string `json:"org_id"` // empty for the personal account
 }
@@ -174,8 +147,7 @@ type patchAuthMeResponse struct {
 // the personal account, while an address without one would keep the last
 // organization.
 func (h *Handler) switchOrg(w http.ResponseWriter, r *http.Request) (redirect string, ok bool) {
-	sessions, ok := h.auth.(sessionReader)
-	if !ok {
+	if h.auth == nil {
 		fail(w, r, failSignInNotConfigured, nil)
 		return "", false
 	}
@@ -187,24 +159,22 @@ func (h *Handler) switchOrg(w http.ResponseWriter, r *http.Request) (redirect st
 		return "", false
 	}
 	target := strings.TrimSpace(req.OrgID)
-	if refresher, ok := h.auth.(tokenRefresher); ok {
-		_ = refresher.UserFromRequest(w, r) // the session tells below whether there is a user
-	}
+	_ = h.auth.UserFromRequest(w, r) // the session tells below whether there is a user
 	if target != "" {
-		if refused := h.membershipRefusal(r, sessions, target); refused != nil {
+		if refused := h.membershipRefusal(r, target); refused != nil {
 			refused.answer(w, r)
 			return "", false
 		}
 	}
-	h.clearSession(w)
+	h.auth.ClearSession(w)
 	return "/login?org_id=" + target, true
 }
 
 // membershipRefusal returns why the user cannot switch to the organization, or
 // nil when they are a member. The auth service would ignore another one without
 // a word.
-func (h *Handler) membershipRefusal(r *http.Request, sessions sessionReader, target string) *refusal {
-	session, err := sessions.GetSession(r)
+func (h *Handler) membershipRefusal(r *http.Request, target string) *refusal {
+	session, err := h.auth.GetSession(r)
 	if err != nil || session == nil || session.AccessToken == "" {
 		return &refusal{failure: failSignInRequired, cause: err}
 	}
@@ -216,28 +186,6 @@ func (h *Handler) membershipRefusal(r *http.Request, sessions sessionReader, tar
 		return &refusal{failure: failNotInOrg}
 	}
 	return nil
-}
-
-// sessionClearer is the optional subset of AuthProvider that expires the
-// session cookie under the name and Secure setting the provider set it with.
-// *oidc.Client satisfies it via its ClearSession method; test doubles that
-// set no cookie of their own do not.
-type sessionClearer interface {
-	ClearSession(http.ResponseWriter)
-}
-
-// clearSession expires the caller's session cookie through the provider that
-// set it. Over plain HTTP (a local instance) the client stores the session
-// without the "__Host-" name prefix and the Secure attribute, which browsers
-// refuse there, and the package-level oidc.ClearSession names only the
-// prefixed cookie, so it would leave that session in the browser. A provider
-// without the method falls back to the package-level default name.
-func (h *Handler) clearSession(w http.ResponseWriter) {
-	if c, ok := h.auth.(sessionClearer); ok {
-		c.ClearSession(w)
-		return
-	}
-	oidc.ClearSession(w)
 }
 
 // SwitchOrg switches the organization (POST /api/me/switch-org) and answers with

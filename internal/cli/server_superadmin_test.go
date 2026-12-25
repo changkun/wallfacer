@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"latere.ai/x/pkg/authkit"
-	"latere.ai/x/pkg/authkit/oidc"
 	"latere.ai/x/pkg/httpjson"
 	"latere.ai/x/pkg/metrics"
 
@@ -21,19 +20,11 @@ import (
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
 
-// fakeAuthProvider satisfies the handler.AuthProvider interface well
-// enough to flip h.HasAuth() to true. The individual method bodies are
-// never called by the routes exercised here; they exist only to
-// satisfy the interface.
-type fakeAuthProvider struct{}
+// fakeAuthProvider is a sign-in for routes that only ask whether there is one.
+// It embeds the interface without a value, so a test that signs in with it
+// fails.
+type fakeAuthProvider struct{ handler.AuthProvider }
 
-func (fakeAuthProvider) HandleLogin(http.ResponseWriter, *http.Request)        {}
-func (fakeAuthProvider) HandleCallback(http.ResponseWriter, *http.Request)     {}
-func (fakeAuthProvider) HandleLogout(http.ResponseWriter, *http.Request)       {}
-func (fakeAuthProvider) HandleLogoutNotify(http.ResponseWriter, *http.Request) {}
-func (fakeAuthProvider) UserFromRequest(http.ResponseWriter, *http.Request) *oidc.User {
-	return nil
-}
 func (fakeAuthProvider) AuthURL() string { return "https://auth.latere.ai" }
 
 // newSuperadminMuxHandler builds the Handler + BuildMux combo used

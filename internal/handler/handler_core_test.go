@@ -342,7 +342,7 @@ func TestTryAutoPromote_PromotesIdeaAgentTaggedTasks(t *testing.T) {
 func TestRequirePrincipalMiddleware_AuthConfigured(t *testing.T) {
 	t.Parallel()
 	h := &Handler{}
-	h.SetAuth(fakeAuthProvider{}) // HasAuth() == true
+	h.SetAuth(&fakeAuthProvider{}) // HasAuth() == true
 
 	called := false
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

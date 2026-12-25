@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"latere.ai/x/pkg/authkit"
-	"latere.ai/x/pkg/authkit/oidc"
 
 	"latere.ai/x/wallfacer/internal/auth"
 )
@@ -32,29 +31,14 @@ func ok204() http.Handler {
 	})
 }
 
-// newAuthHandler builds a Handler with auth enabled via the same
-// fakeAuthProvider already used in the superadmin test; a regular
-// newTestHandler yields h.HasAuth() == false which would make
-// ForceLogin collapse to identity.
+// newAuthHandler returns a handler with a sign-in, without which ForceLogin
+// asks for nothing.
 func newAuthHandler(t *testing.T) *Handler {
 	t.Helper()
 	h := newTestHandler(t)
-	h.SetAuth(fakeAuthProvider{})
+	h.SetAuth(&fakeAuthProvider{})
 	return h
 }
-
-// fakeAuthProvider locally satisfies AuthProvider. Duplicated from
-// internal/cli so this test doesn't cross the cli package boundary.
-type fakeAuthProvider struct{}
-
-func (fakeAuthProvider) HandleLogin(http.ResponseWriter, *http.Request)        {}
-func (fakeAuthProvider) HandleCallback(http.ResponseWriter, *http.Request)     {}
-func (fakeAuthProvider) HandleLogout(http.ResponseWriter, *http.Request)       {}
-func (fakeAuthProvider) HandleLogoutNotify(http.ResponseWriter, *http.Request) {}
-func (fakeAuthProvider) UserFromRequest(http.ResponseWriter, *http.Request) *oidc.User {
-	return nil
-}
-func (fakeAuthProvider) AuthURL() string { return "https://auth.latere.ai" }
 
 // TestForceLogin_AnonymousBrowserRedirectsToLogin covers the core
 // contract: cloud mode + anonymous HTML GET → 302 to /login with

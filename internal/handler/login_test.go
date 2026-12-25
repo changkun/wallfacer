@@ -20,14 +20,23 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// fakeMeAuth is an AuthProvider that also implements meBuilder, so AuthMe takes
-// the BuildMe branch (the real-client path) and returns the full principal.
-type fakeMeAuth struct {
-	fakeAuth
-	me *oidc.Me
+// fakeAuthProvider is a sign-in at which me is signed in, or nobody. It embeds
+// the interface without a value, so a test that reaches a method which is not
+// written here fails.
+type fakeAuthProvider struct {
+	AuthProvider
+	me         *oidc.Me
+	loginCalls int
 }
 
-func (f *fakeMeAuth) BuildMe(http.ResponseWriter, *http.Request) (*oidc.Me, error) {
+func (*fakeAuthProvider) AuthURL() string { return "https://auth.latere.ai" }
+
+func (f *fakeAuthProvider) HandleLogin(w http.ResponseWriter, _ *http.Request) {
+	f.loginCalls++
+	w.WriteHeader(http.StatusFound)
+}
+
+func (f *fakeAuthProvider) BuildMe(http.ResponseWriter, *http.Request) (*oidc.Me, error) {
 	return f.me, nil
 }
 
@@ -38,7 +47,7 @@ func (f *fakeMeAuth) BuildMe(http.ResponseWriter, *http.Request) (*oidc.Me, erro
 func TestAuthMe_BuildMe_IncludesOrgs(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
-	h.SetAuth(&fakeMeAuth{me: &oidc.Me{
+	h.SetAuth(&fakeAuthProvider{me: &oidc.Me{
 		Sub:     "u-1",
 		Email:   "a@b.com",
 		Name:    "Alice",
@@ -90,9 +99,12 @@ func TestAuthMe_SaysEverythingTheSignInLibraryKnows(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			h, _ := newTestHandlerWithWorkspaces(t)
-			h.SetAuth(&fakeMeAuth{me: me})
+			h.SetAuth(&fakeAuthProvider{me: me})
 			w := httptest.NewRecorder()
 			h.AuthMe(w, httptest.NewRequest(http.MethodGet, "/api/me", nil))
+			if kind, cache := w.Header().Get("Content-Type"), w.Header().Get("Cache-Control"); w.Code != http.StatusOK || kind != "application/json" || cache != "no-store" {
+				t.Errorf("GET /api/me = %d with the type %q and the caching %q, want 200, application/json and no-store", w.Code, kind, cache)
+			}
 
 			known, err := json.Marshal(me, jsonopt.Write)
 			if err != nil {
@@ -110,48 +122,14 @@ func TestAuthMe_SaysEverythingTheSignInLibraryKnows(t *testing.T) {
 	}
 }
 
-// fakeAuth implements AuthProvider so tests can exercise the handler branches
-// without constructing a real OIDC client (which would require a live auth
-// service for UserFromRequest to succeed).
-type fakeAuth struct {
-	user              *oidc.User
-	url               string
-	loginCalls        int
-	callbackCalls     int
-	logoutCalls       int
-	logoutNotifyCalls int
-}
-
-func (f *fakeAuth) HandleLogin(w http.ResponseWriter, _ *http.Request) {
-	f.loginCalls++
-	w.WriteHeader(http.StatusFound)
-}
-
-func (f *fakeAuth) HandleCallback(w http.ResponseWriter, _ *http.Request) {
-	f.callbackCalls++
-	w.WriteHeader(http.StatusFound)
-}
-
-func (f *fakeAuth) HandleLogout(w http.ResponseWriter, _ *http.Request) {
-	f.logoutCalls++
-	w.WriteHeader(http.StatusFound)
-}
-
-func (f *fakeAuth) HandleLogoutNotify(w http.ResponseWriter, _ *http.Request) {
-	f.logoutNotifyCalls++
-	oidc.ClearSession(w)
-	w.WriteHeader(http.StatusOK)
-}
-
-func (f *fakeAuth) UserFromRequest(_ http.ResponseWriter, _ *http.Request) *oidc.User {
-	return f.user
-}
-
-func (f *fakeAuth) AuthURL() string {
-	if f.url == "" {
-		return "https://auth.latere.ai"
-	}
-	return f.url
+// TestAuthMe_WithoutTheOrganizations says who is signed in when the sign-in
+// service does not tell their organizations, and that those are unknown.
+func TestAuthMe_WithoutTheOrganizations(t *testing.T) {
+	t.Parallel()
+	b := signedInBrowser(t, newTestHandler(t), &signInService{status: http.StatusInternalServerError})
+	w := b.send(b.h.AuthMe, b.request(http.MethodGet, "/api/me", ""))
+	wantResponse(t, w, http.StatusOK, `"sub":"u-1"`)
+	wantResponse(t, w, http.StatusOK, `"orgs":null`)
 }
 
 // TestAuthMe_NilClient_Returns204 confirms local mode silently reports no
@@ -172,45 +150,13 @@ func TestAuthMe_NilClient_Returns204(t *testing.T) {
 func TestAuthMe_NoSession_Returns204(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
-	h.SetAuth(&fakeAuth{user: nil})
+	h.SetAuth(&fakeAuthProvider{})
 
 	req := httptest.NewRequest(http.MethodGet, "/api/me", nil)
 	w := httptest.NewRecorder()
 	h.AuthMe(w, req)
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("code = %d; want 204", w.Code)
-	}
-}
-
-// TestAuthMe_WithSession_Returns200 verifies the JSON shape the frontend
-// consumes. Required keys: sub, email, name, picture.
-func TestAuthMe_WithSession_Returns200(t *testing.T) {
-	t.Parallel()
-	h, _ := newTestHandlerWithWorkspaces(t)
-	h.SetAuth(&fakeAuth{user: &oidc.User{
-		Sub:     "u-123",
-		Email:   "a@b.com",
-		Name:    "Alice",
-		Picture: "https://cdn/a.png",
-	}})
-
-	req := httptest.NewRequest(http.MethodGet, "/api/me", nil)
-	w := httptest.NewRecorder()
-	h.AuthMe(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("code = %d; want 200", w.Code)
-	}
-	if ct := w.Header().Get("Content-Type"); ct != "application/json" {
-		t.Errorf("Content-Type = %q; want application/json", ct)
-	}
-	var got struct {
-		Sub, Email, Name, Picture string
-	}
-	if err := json.UnmarshalRead(w.Body, &got, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if got.Sub != "u-123" || got.Email != "a@b.com" || got.Name != "Alice" || got.Picture != "https://cdn/a.png" {
-		t.Errorf("got %+v; want sub=u-123 email=a@b.com name=Alice picture=https://cdn/a.png", got)
 	}
 }
 
@@ -236,7 +182,7 @@ func TestLogin_NilClient_Returns503(t *testing.T) {
 func TestLogin_WithClient_Delegates(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
-	f := &fakeAuth{}
+	f := &fakeAuthProvider{}
 	h.SetAuth(f)
 
 	req := httptest.NewRequest(http.MethodGet, "/login", nil)
@@ -254,7 +200,7 @@ func TestLogin_WithClient_Delegates(t *testing.T) {
 func TestLogin_RedirectSignInOff_AnswersErrorEnvelope(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
-	f := &fakeAuth{}
+	f := &fakeAuthProvider{}
 	h.SetAuth(f)
 	h.SetRedirectSignInOff(map[string]any{
 		"redirect_url": "http://localhost:8080/callback",
@@ -416,7 +362,7 @@ func TestGetConfig_CloudFlagFalse(t *testing.T) {
 func TestGetConfig_CloudFlagTrue(t *testing.T) {
 	t.Parallel()
 	h, _ := newTestHandlerWithWorkspaces(t)
-	h.SetAuth(&fakeAuth{url: "https://auth.latere.ai"})
+	h.SetAuth(&fakeAuthProvider{})
 
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
 	w := httptest.NewRecorder()
@@ -458,7 +404,7 @@ func TestGetConfig_AuthRedirectEnabled(t *testing.T) {
 	if flag(t, h) {
 		t.Error("auth_redirect_enabled = true with no provider; want false")
 	}
-	h.SetAuth(&fakeAuth{})
+	h.SetAuth(&fakeAuthProvider{})
 	if !flag(t, h) {
 		t.Error("auth_redirect_enabled = false with a provider; want true")
 	}

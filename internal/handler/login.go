@@ -21,20 +21,52 @@ var (
 		"Sign-in is not set up on this server.")
 )
 
-// AuthProvider is the subset of *oidc.Client the HTTP handlers need. Kept
-// as an interface so tests can substitute a fake without spinning up a real
-// OIDC client. An untyped-nil value means auth is not configured.
+// AuthProvider is a sign-in service as the handlers use it. It keeps the session
+// of a person in their browser, in a cookie that only it can name, read and
+// clear.
 //
-// The Handle* methods stay on the interface so the Login/Callback/Logout/
-// LogoutNotify endpoints can apply wallfacer-specific behavior (503 when
-// unconfigured, fall back to a bare cookie-clear on Logout) that the
-// upstream pkg/oidc handlers do not provide.
+// A server without a sign-in has an untyped nil, for which the handlers answer
+// themselves. The provider in use is *oidc.Client.
 type AuthProvider interface {
+	// HandleLogin sends the browser to the sign-in service. The parameter
+	// return_to is the page to come back to, and one of another server is
+	// ignored. The parameter org_id is the organization to act for, or empty for
+	// the personal account. Without it the service decides.
 	HandleLogin(http.ResponseWriter, *http.Request)
+
+	// HandleCallback receives the browser from the sign-in service, starts the
+	// session and sends the browser on to the page that HandleLogin was given. A
+	// sign-in that failed starts none.
 	HandleCallback(http.ResponseWriter, *http.Request)
+
+	// HandleLogout ends the session here and at the sign-in service, and sends
+	// the browser to the page in the parameter return_to.
 	HandleLogout(http.ResponseWriter, *http.Request)
+
+	// HandleLogoutNotify ends the session here because the person signed out at
+	// the sign-in service, which loads this address in a frame.
 	HandleLogoutNotify(http.ResponseWriter, *http.Request)
+
+	// ClearSession ends the session here and leaves the answer to the caller. At
+	// the sign-in service the person stays signed in.
+	ClearSession(http.ResponseWriter)
+
+	// GetSession returns the session that came with the request, as it is.
+	GetSession(*http.Request) (*oidc.Session, error)
+
+	// UserFromRequest returns the person who is signed in, or nil. It renews a
+	// session that has run out.
 	UserFromRequest(http.ResponseWriter, *http.Request) *oidc.User
+
+	// BuildMe returns the person who is signed in and their organizations. Both
+	// results are nil when nobody is. It renews a session that has run out. An
+	// error beside a person means that the service did not tell everything, which
+	// the provider has logged. The organizations are nil when they are unknown
+	// and empty when there are none.
+	BuildMe(http.ResponseWriter, *http.Request) (*oidc.Me, error)
+
+	// AuthURL returns the address of the sign-in service, which is always the
+	// same.
 	AuthURL() string
 }
 
@@ -156,14 +188,6 @@ func (h *Handler) LogoutNotify(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
-// meBuilder is the optional subset of AuthProvider that assembles the full
-// principal (identity + /userinfo avatar + /me/orgs list) with correct
-// single-refresh token handling. *oidc.Client satisfies it via oidc.BuildMe;
-// test doubles don't and fall back to the identity-only branch below.
-type meBuilder interface {
-	BuildMe(http.ResponseWriter, *http.Request) (*oidc.Me, error)
-}
-
 // signedInAccount is who is signed in, as the console shows them: the person,
 // the organization they act for and those they can change to.
 //
@@ -215,34 +239,14 @@ func (h *Handler) AuthMe(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	// Real OIDC client: BuildMe resolves /userinfo + /me/orgs off one
-	// up-front token refresh. A degraded error still yields a usable `me`
-	// (identity present, org list possibly empty), so it is non-fatal here.
-	if mb, ok := h.auth.(meBuilder); ok {
-		me, _ := mb.BuildMe(w, r)
-		if me == nil {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		_ = json.MarshalWrite(w, newSignedInAccount(me, h.authURL), jsonopt.Write)
-		return
-	}
-
-	// Fallback for providers without BuildMe (test doubles): identity only.
-	u := h.auth.UserFromRequest(w, r)
-	if u == nil {
+	// What the sign-in service did not say is left out of the answer, and the
+	// provider has logged why.
+	me, _ := h.auth.BuildMe(w, r)
+	if me == nil {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	_ = json.MarshalWrite(w, struct {
-		Sub     string `json:"sub"`
-		Email   string `json:"email"`
-		Name    string `json:"name"`
-		Picture string `json:"picture"`
-		AuthURL string `json:"auth_url,omitempty"`
-	}{u.Sub, u.Email, u.Name, u.Picture, h.authURL}, jsonopt.Write)
+	_ = json.MarshalWrite(w, newSignedInAccount(me, h.authURL), jsonopt.Write)
 }
