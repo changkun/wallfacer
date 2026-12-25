@@ -216,7 +216,7 @@ Desktop experience and developer workflow improvements. No cloud dependency. Shi
 | [review-adversarial-verification.md](.archive/local/review-adversarial-verification.md) | **Complete** | After a run, agents look for faults in the result and the agent that wrote it answers, for a limited number of rounds. Off by default. |
 | [visual-verification.md](.archive/local/visual-verification.md) | **Complete** | Browser checks of every screen (`frontend/scripts/ui-shots/`, `make ui-test`) against rules instead of pictures. Runs in CI. |
 | [unified-transcript-rendering.md](.archive/local/unified-transcript-rendering.md) | **Complete** | The Activity tab shows the output of every harness as readable steps, with the raw output one press away. |
-| [internal-consolidation.md](local/internal-consolidation.md) | Drafted | Refactors that change no behavior: one place each for logic that was copied. Most of what it asks for is in the code; the spec says under each item what is left. |
+| [internal-consolidation.md](local/internal-consolidation.md) | Drafted | Refactors that change no behavior: one place each for logic that was copied. More than half of what it asks for is in the code; the spec says under each item what is left. |
 | [scoped-command-registry.md](local/scoped-command-registry.md) | Drafted | Slash commands for each place where one writes, so that the form of a task gets its own. Unbuilt: the commands belong to the chat (`internal/agentsession/commands.go`). |
 | [host-mounts.md](local/host-mounts.md) | Drafted | Paths on the machine that a task may read, named in its first prompt. Nothing is copied, and read-only is a request to the agent. Unbuilt. |
 | [live-serve.md](local/live-serve.md) | Drafted | Building and running the developed program from within Wallfacer, with an agent that finds the commands, a file for its secrets, and its log. Unbuilt; [static-artifacts](.archive/local/static-artifacts.md) covers plain files. |
@@ -404,7 +404,7 @@ Task revert is unbuilt and independent of the others.
 - Remote control is designed on the coordination connection and unbuilt; it follows presence and the metadata projection there.
 
 **Within local product:**
-- Five feature specs (task-prompt-attachments, scoped-command-registry, host-mounts, live-serve, terminal-ui) are designed and unbuilt. One refactor spec (internal-consolidation) is built for the most part. None is scheduled; each is dispatchable after validation.
+- Five feature specs (task-prompt-attachments, scoped-command-registry, host-mounts, live-serve, terminal-ui) are designed and unbuilt. One refactor spec (internal-consolidation) is built in part. None is scheduled; each is dispatchable after validation.
 - Agents and fleets are in use, and their removal is decided. The review behind the decision found that delegating fleets merge without a test, a summary or a stop for the person.
 
 **Within cloud platform:**

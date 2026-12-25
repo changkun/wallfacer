@@ -110,12 +110,12 @@ two CRUD APIs behind the page are deleted.
 
 **Frontend**
 
-- The folder `frontend/src/agents`: `AgentGraphPage.vue`,
-  `AgentGraphCanvas.vue`, `AgentEditor.vue`, `flowDraft.ts`, and their tests.
+- The folder `frontend/src/agents`: the page of agents and fleets, its drawing,
+  its editors, and their tests.
 - The `/agent-graph` route and the three redirects to it; the **Agents**
   entry in the rail.
-- The fleet picker in `task/TaskForm.vue`, the spawn-flow picker in
-  `routines/RoutinesPage.vue`, the fleet named in `task/open/TaskSide.vue`.
+- The fleet picker in `task/TaskForm.vue`, the choice of a fleet
+  for a routine in `routines/`, the fleet named in `task/open/TaskSide.vue`.
 - The flow and agent types in `api/types.ts`.
 
 **Verification and docs**
