@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 func git(t *testing.T, dir string, args ...string) string {
@@ -45,22 +47,12 @@ func read(t *testing.T, dir, path string) string {
 	return string(data)
 }
 
-// identify gives the repository what a new machine does not have: an author, and
-// the same line endings everywhere.
-func identify(t *testing.T, dir string) {
-	t.Helper()
-	git(t, dir, "config", "user.name", "Test")
-	git(t, dir, "config", "user.email", "test@example.com")
-	git(t, dir, "config", "core.autocrlf", "false")
-}
-
 // newRepo returns a repository with one commit, in which the user has staged
 // staged.txt, edited edited.txt and created new.txt.
 func newRepo(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	git(t, dir, "init", "-q", "-b", "main")
-	identify(t, dir)
+	testrepo.Init(t, dir)
 	write(t, dir, "edited.txt", "one\n")
 	write(t, dir, "staged.txt", "one\n")
 	write(t, dir, "specs/a.md", "one\n")
@@ -141,8 +133,7 @@ func TestFilesInANewRepository(t *testing.T) {
 	if changed, err := Files(t.Context(), dir, "none", []string{"a.md"}); err != nil || changed != nil {
 		t.Errorf("outside a repository: changed = %q, err = %v", changed, err)
 	}
-	git(t, dir, "init", "-q")
-	identify(t, dir)
+	testrepo.Init(t, dir)
 	write(t, dir, "a.md", "x\n")
 	write(t, dir, "b.md", "x\n")
 	if _, err := Files(t.Context(), dir, "first", []string{"a.md"}); err != nil {

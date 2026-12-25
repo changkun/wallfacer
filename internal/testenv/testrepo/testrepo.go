@@ -37,15 +37,29 @@ func Init(t testing.TB, dir string) {
 	made(t, "", func(dir string) { initialize(t, dir) }).copyTo(t, dir)
 }
 
+// With the default of Git for Windows, a file comes back from the stash with
+// other line endings than the test wrote. After a commit git tidies up in a
+// process of its own, while the test already copies or removes the folder.
+const config = `[user]
+	name = Test
+	email = test@example.com
+[commit]
+	gpgsign = false
+[core]
+	autocrlf = false
+[maintenance]
+	auto = false
+[gc]
+	auto = 0
+`
+
 func initialize(t testing.TB, dir string) {
 	t.Helper()
 	// Without the sample hooks a copy is a dozen small files.
 	git(t, dir, "init", "-q", "--template=", "-b", "main")
 	f, err := os.OpenFile(filepath.Join(dir, ".git", "config"), os.O_APPEND|os.O_WRONLY, 0)
 	must(t, err)
-	// With the default of Git for Windows, a file comes back from the stash
-	// with other line endings than the test wrote.
-	_, err = f.WriteString("[user]\n\tname = Test\n\temail = test@example.com\n[commit]\n\tgpgsign = false\n[core]\n\tautocrlf = false\n")
+	_, err = f.WriteString(config)
 	must(t, errors.Join(err, f.Close()))
 }
 
