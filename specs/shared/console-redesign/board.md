@@ -82,7 +82,7 @@ a routine when the task is to start again and again.
 
 ## Automation
 
-`AutomationMenu.vue` opens the five switches (`AutomationSwitches.vue`), which
+`AutomationMenu.vue` opens the six switches (`AutomationSwitches.vue`), which
 the Settings show too. A switch shows what the server has stored. The button is
 marked while one of them is on.
 

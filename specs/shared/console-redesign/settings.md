@@ -57,7 +57,7 @@ When the settings cannot be loaded, the page says so and shows no values.
 
 ## Execution
 
-Automation (the five switches, and how many commits a push waits for), Limits
+Automation (the six switches, and how many commits a push waits for), Limits
 (tasks and tests at the same time, minutes between summaries), Review (critics,
 rounds, tokens), System prompts, and the two actions for older tasks, which
 write missing titles and summaries.

@@ -210,6 +210,7 @@ export interface ServerConfig {
   prompts_dir?: string;
   autoimplement: boolean;
   autotest: boolean;
+  review: boolean;
   autosubmit: boolean;
   autosync: boolean;
   autopush: boolean;

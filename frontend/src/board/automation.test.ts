@@ -29,6 +29,16 @@ describe('the automation', () => {
     expect(control('Submit').getAttribute('aria-checked')).toBe('true');
   });
 
+  it('has a switch for each step, in the order in which they follow each other', async () => {
+    const server = serve({ 'PUT /api/config': {}, 'GET /api/config': { workspace_id: 'one', review: true } });
+    await show(AutomationMenu, { pinia });
+    await press('Automation: on');
+    expect([...document.querySelectorAll('[role=switch]')].map((s) => s.getAttribute('aria-label'))).toEqual(['Implement', 'Test', 'Review', 'Submit', 'Catch up', 'Push']);
+    await press('Review');
+    expect(server.sent('PUT /api/config')).toEqual([{ review: true }]);
+    expect(control('Review').getAttribute('aria-checked')).toBe('true');
+  });
+
   it('leaves the switch as it was when the server refuses, and says so', async () => {
     serve({ 'PUT /api/config': new Refusal(422, 'Automatic push is off for this server.') });
     await show(AutomationMenu, { pinia });
