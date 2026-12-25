@@ -72,6 +72,7 @@ type Node struct {
 	Ref              string   `json:"ref"`                 // spec path or task id, for deep-jumps + actions
 	Workspace        string   `json:"workspace,omitempty"` // the folder that the path of a spec is relative to
 	Depth            int      `json:"depth"`               // tree depth hint (specs); 0 for tasks
+	Archived         bool     `json:"archived,omitzero"`   // in the graph only because the archive was asked for
 	AvailableActions []string `json:"available_actions,omitempty"`
 }
 
@@ -159,6 +160,7 @@ func Build(specs []spec.NodeResponse, tasks []store.Task, includeArchived bool) 
 			Ref:              n.Path,
 			Workspace:        n.Workspace,
 			Depth:            n.Depth,
+			Archived:         s.Status == spec.StatusArchived,
 			AvailableActions: specActions(s, n.IsLeaf),
 		}
 		g.Nodes = append(g.Nodes, node)
@@ -208,11 +210,12 @@ func Build(specs []spec.NodeResponse, tasks []store.Task, includeArchived bool) 
 		}
 
 		node := Node{
-			ID:     id,
-			Kind:   NodeTask,
-			Label:  t.Label(),
-			Status: string(t.Status),
-			Ref:    tid,
+			ID:       id,
+			Kind:     NodeTask,
+			Label:    t.Label(),
+			Status:   string(t.Status),
+			Ref:      tid,
+			Archived: t.Archived,
 		}
 		if t.Status == store.TaskStatusBacklog && blocked {
 			g.Blocked = append(g.Blocked, id)

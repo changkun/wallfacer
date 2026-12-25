@@ -192,7 +192,7 @@ function onKeydown(e: KeyboardEvent) {
 // Selected in a list beside the drawing, it may be out of sight.
 watch(() => props.selected, (id) => { if (id && at.value.has(id)) show(id); });
 
-const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 'routine' ? 'Routine' : 'Task'} “${n.label}”, ${stateOf(n.status).label.toLowerCase()}${props.graph.blocked.has(n.id) ? ', blocked' : ''}`;
+const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 'routine' ? 'Routine' : 'Task'} “${n.label}”, ${stateOf(n.status).label.toLowerCase()}${n.archived && n.status !== 'archived' ? ', archived' : ''}${props.graph.blocked.has(n.id) ? ', blocked' : ''}`;
 </script>
 
 <template>
@@ -214,7 +214,7 @@ const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 
         />
         <g
           v-for="n in graph.nodes" :key="n.id" :data-node="n.id" :transform="`translate(${spot(n.id).x} ${spot(n.id).y})`"
-          class="graph__node" :class="{ 'graph__node--on': n.id === selected, 'graph__node--blocked': graph.blocked.has(n.id), 'graph__node--ready': ready.has(n.id) }"
+          class="graph__node" :class="{ 'graph__node--on': n.id === selected, 'graph__node--blocked': graph.blocked.has(n.id), 'graph__node--ready': ready.has(n.id), 'graph__node--archived': n.archived }"
           role="button" :tabindex="n.id === entry ? 0 : -1" :aria-label="describe(n)" :aria-pressed="n.id === selected"
           @click="emit('select', n.id)" @dblclick="emit('open', n.id)" @focus="onFocus(n.id, $event)" @blur="focused = null"
           @pointerenter="pointed = n.id" @pointerleave="pointed = null"
@@ -222,8 +222,8 @@ const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 
           <title>{{ describe(n) }}</title>
           <circle class="graph__reach" r="18" />
           <circle v-if="LIVE.has(n.status)" class="graph__pulse" :r="radius" :style="{ stroke: stateOf(n.status).color }" />
-          <circle v-if="n.kind === 'task'" class="graph__mark" :r="radius" :style="{ fill: stateOf(n.status).color }" />
-          <rect v-else class="graph__mark" :x="-radius * 0.9" :y="-radius * 0.9" :width="radius * 1.8" :height="radius * 1.8" :rx="radius * 0.35" :style="{ fill: stateOf(n.status).color }" />
+          <circle v-if="n.kind === 'task'" class="graph__mark" :r="radius" :style="{ '--state': stateOf(n.status).color }" />
+          <rect v-else class="graph__mark" :x="-radius * 0.9" :y="-radius * 0.9" :width="radius * 1.8" :height="radius * 1.8" :rx="radius * 0.35" :style="{ '--state': stateOf(n.status).color }" />
           <text v-if="names.has(n.id)" class="graph__name"><tspan v-for="(line, i) in names.get(n.id)" :key="i" x="0" :y="BELOW + i * LINE">{{ line }}</tspan></text>
         </g>
       </g>
@@ -296,8 +296,17 @@ const describe = (n: GraphNode) => `${n.kind === 'spec' ? 'Spec' : n.status === 
   fill: transparent;
 }
 .graph__mark {
+  fill: var(--state);
   stroke: var(--bg);
   stroke-width: 2;
+}
+/* The archive stands apart from what is still in use: an outline without filling. */
+.graph__node--archived .graph__mark {
+  fill: var(--bg);
+  stroke: var(--state);
+}
+.graph__node--archived .graph__name {
+  fill: var(--ink-3);
 }
 .graph__node--ready .graph__mark {
   stroke: var(--ink-2);

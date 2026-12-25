@@ -35,7 +35,7 @@ Drag a node to put it somewhere else. **Reset layout** puts all of them back.
 
 - **Shown** has a box for every state. Done and cancelled are hidden at first. The choice is kept in this browser, and a line in the graph says what is hidden.
 - **Find by name** keeps the specs and tasks with that text in their name.
-- **Show archived** adds archived specs and tasks.
+- **Show archived** adds archived specs and tasks. They are drawn as outlines without a filling.
 
 ## Acting
 

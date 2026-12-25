@@ -80,7 +80,7 @@ const SPEC_COLORS: Record<SpecStatus, string> = {
   testing: 'color-mix(in srgb, var(--purple) 50%, var(--run))',
   complete: 'color-mix(in srgb, var(--ok) 65%, var(--run))',
   stale: 'color-mix(in srgb, var(--err) 55%, var(--warn))',
-  archived: 'color-mix(in srgb, var(--ink-4) 30%, var(--bg))',
+  archived: 'var(--ink-4)',
 };
 const TASK_COLORS: Record<Task['status'], string> = {
   backlog: 'var(--ink-4)',

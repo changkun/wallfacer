@@ -442,6 +442,8 @@ export interface GraphNode {
   workspace?: string;
   /** tree depth hint (specs); 0 for tasks */
   depth: number;
+  /** in the graph only because the archive was asked for */
+  archived?: boolean;
   available_actions?: string[];
 }
 

@@ -216,6 +216,17 @@ test('a double click opens a task, also one that is not on the board', async () 
   expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Put away');
 });
 
+test('what is archived is an outline, and the details and the legend say so', async () => {
+  const old = aTask({ id: 't8', title: 'Put away', status: 'failed', archived: true });
+  await open({ 'GET /api/graph': { ...GRAPH, nodes: [...GRAPH.nodes!, node(old, { archived: true })] } });
+  expect(mark('Put away').getAttribute('aria-label')).toMatch(/failed, archived/);
+  expect(mark('Put away').classList).toContain('graph__node--archived');
+  expect(mark('Login').classList).not.toContain('graph__node--archived');
+  expect(document.querySelector('.key__archived')).toBeTruthy();
+  await select('Put away');
+  expect(details().textContent).toMatch(/Failed, archived/);
+});
+
 test('the graph follows a task that changes elsewhere', async () => {
   const { server } = await open();
   const before = server.sent('GET /api/graph').length;

@@ -2,7 +2,7 @@
 // What the marks and lines of the graph mean, and which states are shown.
 import type { statesIn } from './graph';
 
-defineProps<{ states: ReturnType<typeof statesIn>; hidden: ReadonlySet<string> }>();
+defineProps<{ states: ReturnType<typeof statesIn>; hidden: ReadonlySet<string>; archive: boolean }>();
 const emit = defineEmits<{ toggle: [status: string] }>();
 </script>
 
@@ -18,6 +18,7 @@ const emit = defineEmits<{ toggle: [status: string] }>();
     <ul class="key__signs">
       <li><svg aria-hidden="true"><rect x="8" y="2" width="10" height="10" rx="2" /></svg> a spec</li>
       <li><svg aria-hidden="true"><circle cx="13" cy="7" r="5" /></svg> a task</li>
+      <li v-if="archive"><svg aria-hidden="true"><g class="key__archived"><rect x="2" y="2.5" width="9" height="9" rx="2" /><circle cx="19" cy="7" r="4.5" /></g></svg> archived</li>
       <li><svg aria-hidden="true"><path d="M1 7h24" /></svg> comes before</li>
       <li><svg aria-hidden="true"><path d="M1 7h24" stroke-dasharray="2 3" /></svg> contains</li>
       <li><svg aria-hidden="true"><path class="key__dispatch" d="M1 7h24" /></svg> became a task</li>
@@ -81,6 +82,9 @@ const emit = defineEmits<{ toggle: [status: string] }>();
   fill: var(--ink-3);
   stroke: var(--ink-3);
   stroke-width: 1.5;
+}
+.key__signs .key__archived {
+  fill: none;
 }
 .key__signs .key__dispatch {
   stroke: var(--run);

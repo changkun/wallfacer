@@ -280,11 +280,15 @@ func TestBuild_ArchivedExcludedByDefault(t *testing.T) {
 	}
 
 	g = Build(specs, tasks, true)
-	if _, ok := nodeByID(g, SpecID("specs/x/old.md")); !ok {
-		t.Error("archived spec should appear when includeArchived")
+	for _, id := range []string{SpecID("specs/x/old.md"), TaskID(t4.String())} {
+		if n, ok := nodeByID(g, id); !ok || !n.Archived {
+			t.Errorf("%s should appear when includeArchived, marked as archived: %+v", id, n)
+		}
 	}
-	if _, ok := nodeByID(g, TaskID(t4.String())); !ok {
-		t.Error("archived task should appear when includeArchived")
+	for _, n := range g.Nodes {
+		if n.Archived && n.Ref != "specs/x/old.md" && n.Ref != t4.String() {
+			t.Errorf("%s is marked as archived and is not", n.ID)
+		}
 	}
 }
 
