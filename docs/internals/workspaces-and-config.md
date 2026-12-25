@@ -11,12 +11,12 @@ A record keeps three things apart:
 | Field | Meaning | Changes |
 |---|---|---|
 | `id` | What the API calls the workspace. A random UUID | Never |
-| `data_key` | Where its data is: `data/<key>/` for tasks and the whiteboard, `agent-sessions/<key>/` for chats | Never |
+| `data_key` | Where its data is: `data/<key>/` for tasks, [notes](notes.md) and the whiteboard, `agent-sessions/<key>/` for chats | Never |
 | `folders` | The folders the agents work on | Whenever the user edits them |
 
 So a user can add, remove or move folders without losing the history, and two workspaces may have the same folders and separate histories. A workspace that is created gets a random key. A key that was computed from the folder paths belongs to a workspace that was migrated from an older format, or opened by its paths alone. It names the data directory that already existed.
 
-The record also has the limits for parallel tasks, five of the [automation switches](automation.md#the-watchers), and in `created_by` and `org_id` its owner. Who sees which workspace is decided by `WorkspacesForPrincipal`, see [Sign-in and Identity](auth-and-identity.md).
+The record also has the limits for parallel tasks, five of the [automation switches](automation.md#the-watchers), in `notes_hidden` whether its agents are kept from knowing of the [notes](notes.md#what-agents-are-told), and in `created_by` and `org_id` its owner. Who sees which workspace is decided by `WorkspacesForPrincipal`, see [Sign-in and Identity](auth-and-identity.md).
 
 `opened_at` is when a person last went to the workspace. `GET /api/workspaces` sorts by it, the latest first, and a console that is opened without a workspace in its address begins with the first one that has a folder. It decides an order and nothing else: also which workspace `wallfacer status` prints, which one is taken when several have the same folder, and which opens first when the server starts. A record from before this field existed has none and comes after the others, in the order of the file.
 

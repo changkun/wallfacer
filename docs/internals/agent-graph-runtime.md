@@ -35,6 +35,8 @@ A definition says nothing about how the runner treats it. That is in a table of 
 
 A harness without sessions gets the whole request again in place of a short follow-up.
 
+A request says in `Permission` what the agent may do: everything, only reading, or nothing (`PermissionNone`), which is for a prompt with text of strangers. Claude Code gets no tools and no MCP servers then, Pi gets `--no-tools`, and Topos is given none. Codex has only its read-only sandbox, Cursor its mode `ask` and OpenCode its agent `plan`; `Toolless` is false for these three. Such a prompt can be long, so it goes to the program on its input and not as an argument.
+
 ### Starting one
 
 `runOn` in `internal/runner/agent.go` does one run on one harness, and every agent of the server is started there. `HostBackend` in `internal/executor/host.go` starts the program:
@@ -92,4 +94,4 @@ While the agents work, what they say, hand on and use appears as events of the t
 
 `internal/agentgraph` is the only package that runs Topos. It has types of its own for results and events, so the rest of the code does not depend on the library. `internal/adversarial` is the only one that uses its debate engine, for the [review](automation.md#review). `internal/agentgraph/boundary_test.go` fails when another package imports an inner part of the library.
 
-An agent that only reads its prompt, such as the one for titles, runs on Topos too when the task does. One that works in the folders is refused there, so a step of a fixed fleet on `topos` fails.
+An agent that only reads its prompt, such as the one for titles or for a [note](notes.md), runs on Topos too when the task does, and gets no tools. One that works in the folders is refused there, so a step of a fixed fleet on `topos` fails.

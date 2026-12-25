@@ -15,11 +15,12 @@ Read the first two pages in order. After that, read the page of the part you wan
 7. [Agents, Fleets and Harnesses](agent-graph-runtime.md): how an agent program is started and read, and how several agents share a task.
 8. [Automation](automation.md): what the server does with tasks by itself, and what makes it stop.
 9. [Schedule](schedule.md): the events of the person, what is planned for them, and how a reminder reaches them.
-10. [Plan Mode](plan-mode.md): specs, how they become tasks and are compared with the result, and how the chat works.
-11. [Workspaces and Configuration](workspaces-and-config.md): what a workspace is, and where settings, harness and prompts come from.
-12. [API and Transport](api-and-transport.md): what a request and an answer look like, how a client follows changes, and how a route is added.
-13. [Sign-in and Identity](auth-and-identity.md): the two servers of the program, who may use each, and what an account adds.
-14. [Sandbox Proxy Identity](service-identity.md): the proxy to the model providers for agents that run elsewhere.
+10. [Notes](notes.md): what was said, how an agent without tools writes it up, and what becomes of it.
+11. [Plan Mode](plan-mode.md): specs, how they become tasks and are compared with the result, and how the chat works.
+12. [Workspaces and Configuration](workspaces-and-config.md): what a workspace is, and where settings, harness and prompts come from.
+13. [API and Transport](api-and-transport.md): what a request and an answer look like, how a client follows changes, and how a route is added.
+14. [Sign-in and Identity](auth-and-identity.md): the two servers of the program, who may use each, and what an account adds.
+15. [Sandbox Proxy Identity](service-identity.md): the proxy to the model providers for agents that run elsewhere.
 
 ## Keeping These Pages True
 
