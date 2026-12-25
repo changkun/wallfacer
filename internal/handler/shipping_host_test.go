@@ -4,6 +4,7 @@
 package handler_test
 
 import (
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -114,4 +115,47 @@ func TestShippingHost_ARepositoryThatIsNotThere(t *testing.T) {
 	a.h.SetGitHub(github.NewConnection(func() github.App { return github.Public }, nil))
 	wantReply(t, a.do(http.MethodGet, "/shipping/checks?commit=x&folder="+folder, ""), http.StatusConflict, "repository_not_on_github")
 	wantReply(t, a.do(http.MethodGet, "/shipping/runs?tag=v1&folder=%2Felsewhere", ""), http.StatusBadRequest, "git_folder_not_in_workspace")
+}
+
+func TestShippingReviews_AreReadAndAnswered(t *testing.T) {
+	t.Parallel()
+	f := newShippingFixture(t, byTag)
+	f.pulls = []map[string]any{{"id": "PR_8", "number": 8, "state": "OPEN", "headRefName": "task/x"}}
+	f.answers = map[string]any{"node": data("node", map[string]any{
+		"reviews": map[string]any{"nodes": []map[string]any{{"id": "R1", "state": "CHANGES_REQUESTED", "body": "Two things", "author": map[string]any{"login": "anna"}}}},
+		"reviewThreads": map[string]any{"nodes": []map[string]any{{"id": "T1", "path": "a.go", "line": 7, "comments": map[string]any{
+			"nodes": []map[string]any{{"body": "Use a map", "pullRequestReview": map[string]any{"id": "R1"}}},
+		}}}},
+	})}
+	rec := f.do(http.MethodGet, "/shipping/reviews?number=8&folder="+queryEscape(f.repo), "")
+	wantReply(t, rec, http.StatusOK, "")
+	reviews := decode[struct {
+		Reviews []github.Review `json:"reviews"`
+	}](t, rec).Reviews
+	if len(reviews) != 1 || reviews[0].Author != "anna" || !reviews[0].Changes || len(reviews[0].Comments) != 1 || reviews[0].Comments[0].Thread != "T1" || reviews[0].Comments[0].Line != 7 {
+		t.Errorf("reviews = %+v", reviews)
+	}
+	wantReply(t, f.do(http.MethodGet, "/shipping/reviews?number=9&folder="+queryEscape(f.repo), ""), http.StatusNotFound, "pull_request_not_open")
+
+	answer := func(thread, text string, status int, want string) {
+		t.Helper()
+		wantReply(t, f.do(http.MethodPost, "/shipping/reviews/answer", toJSON(t, map[string]any{"folder": f.repo, "number": 8, "thread": thread, "text": text})), status, want)
+	}
+	f.answers["addPullRequestReviewThreadReply"] = data("addPullRequestReviewThreadReply", map[string]any{})
+	answer("T1", "Done", http.StatusCreated, "ok")
+	if v := f.sent[len(f.sent)-1]; v["thread"] != "T1" || v["text"] != "Done" {
+		t.Errorf("GitHub got %v", v)
+	}
+	var below string
+	f.gh.Handle("POST /api/v3/repos/o/r/issues/8/comments", func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		must(t, err)
+		below = string(body)
+		reply(http.StatusCreated, `{"html_url":"https://x/c"}`)(w, r)
+	})
+	answer("", "All of it is done", http.StatusCreated, "ok")
+	if !strings.Contains(below, "All of it is done") {
+		t.Errorf("GitHub got %s", below)
+	}
+	answer("T1", " ", http.StatusBadRequest, "review_answer_empty")
 }

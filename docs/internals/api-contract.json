@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 162,
+  "route_count": 164,
   "routes": [
     {
       "method": "GET",
@@ -756,6 +756,26 @@
       "pattern": "/api/o/{org}/w/{workspace}/shipping/checks/{job}/rerun",
       "name": "RunCheckAgain",
       "description": "Run a check in Actions once more.",
+      "tags": [
+        "shipping",
+        "github"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/reviews",
+      "name": "ShippingReviews",
+      "description": "What others wrote about an open pull request, by its folder and number.",
+      "tags": [
+        "shipping",
+        "github"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/reviews/answer",
+      "name": "AnswerReview",
+      "description": "Answer a comment of a review in its thread, or write below the pull request.",
       "tags": [
         "shipping",
         "github"

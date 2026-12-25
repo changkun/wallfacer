@@ -173,14 +173,8 @@ func (b *Board) TellOfPull(w http.ResponseWriter, r *http.Request) {
 	defer b.telling.Unlock()
 
 	tasks := b.store.TasksForPrincipal(r.Context(), principalFromRequest(r), false)
-	known := b.shipped.Get(r.Context(), place, "", pullsIn(tasks, req.Folder), shippingAge)
-	pull, open := openPull(known.State, req.Number)
-	if !open {
-		if known.Err != nil {
-			failGitHub(w, r, known.Err)
-			return
-		}
-		fail(w, r, failPullGone, nil)
+	pull, ok := b.openPull(w, r, place, req.Number, pullsIn(tasks, req.Folder))
+	if !ok {
 		return
 	}
 	task, ok := taskOf(tasks, req.Folder, pull)

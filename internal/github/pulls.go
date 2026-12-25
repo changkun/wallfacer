@@ -425,28 +425,32 @@ func (c *Connection) mergeMethod(ctx context.Context, id string) (string, error)
 }
 
 // A Review is what one person said about a pull request at one time.
+//
+//ts:export PullReview
 type Review struct {
-	ID     string
-	Author string
+	ID     string `json:"id"`
+	Author string `json:"author"`
 	// Known reports that the author may write to the repository. The text of
 	// everybody else is not shown to an agent without a person.
-	Known    bool
-	Changes  bool // asks for changes
-	Approves bool
-	Text     string
-	URL      string
-	At       time.Time
-	Comments []ReviewComment
+	Known    bool            `json:"known"`
+	Changes  bool            `json:"changes"` // asks for changes
+	Approves bool            `json:"approves"`
+	Text     string          `json:"text"`
+	URL      string          `json:"url"`
+	At       time.Time       `json:"at"`
+	Comments []ReviewComment `json:"comments"`
 }
 
 // A ReviewComment is a comment on a line of the changes.
+//
+//ts:export
 type ReviewComment struct {
-	Thread   string // to answer in
-	Resolved bool
-	Path     string
-	Line     int // 0 for a comment on the file, or on a line that is gone
-	Text     string
-	URL      string
+	Thread   string `json:"thread"` // to answer in
+	Resolved bool   `json:"resolved"`
+	Path     string `json:"path"`
+	Line     int    `json:"line"` // 0 for a comment on the file, or on a line that is gone
+	Text     string `json:"text"`
+	URL      string `json:"url"`
 }
 
 const reviewsQuery = `query($id: ID!) { node(id: $id) { ... on PullRequest {

@@ -87,6 +87,9 @@ type Pull struct {
 	// Merge is what a press on "Merge" does, or empty when there is nothing to
 	// press.
 	Merge github.MergeWay `json:"merge,omitempty"`
+	// Reviews is how many say something, for the pull request of a task. Those of
+	// others are read on the host.
+	Reviews int `json:"reviews"`
 	// Tell is true when there is something to send to the agent of its task.
 	Tell bool `json:"tell"`
 }
@@ -439,10 +442,9 @@ func (p *Page) coming(s Source, work []Work) {
 	inTask := map[string]bool{}
 	for _, w := range work {
 		c := Coming{Repository: s.Name, Task: &w.Task, Place: w.Place, Step: w.Step}
-		if i := slices.IndexFunc(s.Known.State.Pulls, w.Has); i >= 0 {
-			inTask[s.Known.State.Pulls[i].ID] = true
-			c.Pull = s.pull(s.Known.State.Pulls[i])
-			c.Pull.Tell = !w.Dropped && len(NewsOf(s.Known.State.Pulls[i], w.Told)) > 0
+		if pull, open := s.openPullOf(w); open {
+			inTask[pull.ID] = true
+			c.Pull = s.pullOf(w, pull)
 		}
 		if c.Place > 0 || c.Pull != nil {
 			p.Coming = append(p.Coming, c)
@@ -461,11 +463,26 @@ func (p *Page) coming(s Source, work []Work) {
 	p.OthersTotal += max(s.Known.State.PullsTotal-mine, 0)
 }
 
+func (s Source) openPullOf(w Work) (github.Pull, bool) {
+	i := slices.IndexFunc(s.Known.State.Pulls, w.Has)
+	if i < 0 {
+		return github.Pull{}, false
+	}
+	return s.Known.State.Pulls[i], true
+}
+
+// pullOf is pull for one that brings work to the branch.
+func (s Source) pullOf(w Work, p github.Pull) *Pull {
+	shown := s.pull(p)
+	shown.Tell = !w.Dropped && len(NewsOf(p, w.Told)) > 0
+	return shown
+}
+
 func (s Source) pull(p github.Pull) *Pull {
 	return &Pull{
 		Number: p.Number, Title: p.Title, URL: p.URL, Author: p.Author, Draft: p.Draft, Head: p.Head, Checks: p.Checks,
 		Review: p.Review, AskedBy: append([]string{}, p.AskedBy...), WaitsForMe: p.WaitsForMe, Conflict: p.Conflict, Ready: p.Ready, Auto: p.Auto, Queue: p.Queue,
-		Merge: s.Known.State.Rules.WayToMerge(p),
+		Merge: s.Known.State.Rules.WayToMerge(p), Reviews: len(p.Reviews),
 	}
 }
 

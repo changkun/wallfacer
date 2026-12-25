@@ -519,6 +519,16 @@ var Routes = []Route{
 		Tags:        []string{"shipping", "github"},
 	},
 	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/reviews", Name: "ShippingReviews",
+		Description: "What others wrote about an open pull request, by its folder and number.",
+		Tags:        []string{"shipping", "github"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/shipping/reviews/answer", Name: "AnswerReview",
+		Description: "Answer a comment of a review in its thread, or write below the pull request.",
+		Tags:        []string{"shipping", "github"},
+	},
+	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/shipping/merge", Name: "MergePull",
 		Description: "Merge an open pull request now, when it is ready, or through the merge queue. It is refused when the pull request has a newer commit than the request names.",
 		Tags:        []string{"shipping", "github"},

@@ -627,6 +627,29 @@ export interface PullRef {
   url: string;
 }
 
+/** A Review is what one person said about a pull request at one time. */
+export interface PullReview {
+  id: string;
+  author: string;
+  /**
+   * Known reports that the author may write to the repository. The text of
+   * everybody else is not shown to an agent without a person.
+   */
+  known: boolean;
+  /** asks for changes */
+  changes: boolean;
+  approves: boolean;
+  text: string;
+  url: string;
+  at: string;
+  comments: ReviewComment[] | null;
+}
+
+/** reviewList has the reviews of a pull request, oldest first. */
+export interface PullReviews {
+  reviews: PullReview[] | null;
+}
+
 /** PullState is whether a pull request is open. */
 export type PullState = 'closed' | 'merged' | 'open';
 
@@ -702,6 +725,29 @@ export interface RetryRecord {
   cost_usd: number;
   /** root cause of the retired run */
   failure_category?: FailureCategory;
+}
+
+/**
+ * A reviewAnswer is written in the name of the person, in the thread of a comment
+ * or, without one, below the pull request.
+ */
+export interface ReviewAnswer {
+  folder: string;
+  number: number;
+  thread?: string;
+  text: string;
+}
+
+/** A ReviewComment is a comment on a line of the changes. */
+export interface ReviewComment {
+  /** to answer in */
+  thread: string;
+  resolved: boolean;
+  path: string;
+  /** 0 for a comment on the file, or on a line that is gone */
+  line: number;
+  text: string;
+  url: string;
 }
 
 /** reviewFork is one critic fork's ordered rounds. */
@@ -1020,6 +1066,11 @@ export interface ShippingPull {
    * press.
    */
   merge?: MergeWay;
+  /**
+   * Reviews is how many say something, for the pull request of a task. Those of
+   * others are read on the host.
+   */
+  reviews: number;
   /** Tell is true when there is something to send to the agent of its task. */
   tell: boolean;
 }

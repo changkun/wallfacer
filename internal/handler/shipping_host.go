@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 
 	"latere.ai/x/pkg/httpjson"
 
@@ -27,6 +28,10 @@ var (
 		"This pull request is not open any more.")
 	failMerge = newFailure(http.StatusConflict, "pull_request_not_merged",
 		"GitHub did not merge the pull request.")
+	failAnswerEmpty = newFailure(http.StatusBadRequest, "review_answer_empty",
+		"The answer is empty. Write something first.")
+	failAnswer = newFailure(http.StatusConflict, "review_answer_not_posted",
+		"GitHub did not take the answer.")
 	failRunAgain = newFailure(http.StatusConflict, "check_not_run_again",
 		"GitHub did not run the check again.")
 )
@@ -180,14 +185,8 @@ func (b *Board) MergePull(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	known := b.shipped.Get(r.Context(), place, "", nil, shippingAge)
-	pull, open := openPull(known.State, req.Number)
-	if !open {
-		if known.Err != nil {
-			failGitHub(w, r, known.Err)
-			return
-		}
-		fail(w, r, failPullGone, nil)
+	pull, ok := b.openPull(w, r, place, req.Number, nil)
+	if !ok {
 		return
 	}
 	if err := b.github.Merge(r.Context(), pull.ID, req.Head, req.Way); err != nil {
@@ -198,12 +197,90 @@ func (b *Board) MergePull(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, savedResponse{Status: "ok"})
 }
 
-func openPull(s github.State, number int) (github.Pull, bool) {
-	i := slices.IndexFunc(s.Pulls, func(p github.Pull) bool { return p.Number == number && p.State == github.PullOpen })
-	if i < 0 {
-		return github.Pull{}, false
+// openPull returns an open pull request, with its reviews when its ID is in asked.
+// It answers the request when it returns false.
+func (b *Board) openPull(w http.ResponseWriter, r *http.Request, place shipping.Place, number int, asked []string) (github.Pull, bool) {
+	known := b.shipped.Get(r.Context(), place, "", asked, shippingAge)
+	pulls := known.State.Pulls
+	i := slices.IndexFunc(pulls, func(p github.Pull) bool { return p.Number == number && p.State == github.PullOpen })
+	switch {
+	case i >= 0:
+		return pulls[i], true
+	case known.Err != nil:
+		failGitHub(w, r, known.Err)
+	default:
+		fail(w, r, failPullGone, nil)
 	}
-	return s.Pulls[i], true
+	return github.Pull{}, false
+}
+
+// reviewList has the reviews of a pull request, oldest first.
+//
+//ts:export PullReviews
+type reviewList struct {
+	Reviews []github.Review `json:"reviews"`
+}
+
+// ShippingReviews answers with what others wrote about a pull request.
+func (b *Board) ShippingReviews(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	place, ok := b.placeOf(w, r, q.Get("folder"))
+	if !ok {
+		return
+	}
+	number, _ := strconv.Atoi(q.Get("number")) // 0 is no pull request
+	pull, ok := b.openPull(w, r, place, number, nil)
+	if !ok {
+		return
+	}
+	reviews, err := b.github.Reviews(r.Context(), pull.ID)
+	if err != nil {
+		failGitHub(w, r, err)
+		return
+	}
+	httpjson.Write(w, http.StatusOK, reviewList{Reviews: append([]github.Review{}, reviews...)})
+}
+
+// A reviewAnswer is written in the name of the person, in the thread of a comment
+// or, without one, below the pull request.
+//
+//ts:export ReviewAnswer
+type reviewAnswer struct {
+	Folder string `json:"folder"`
+	Number int    `json:"number"`
+	Thread string `json:"thread,omitempty"`
+	Text   string `json:"text"`
+}
+
+// AnswerReview writes an answer to a review.
+func (b *Board) AnswerReview(w http.ResponseWriter, r *http.Request) {
+	req, ok := decodeBody[reviewAnswer](w, r)
+	if !ok {
+		return
+	}
+	if strings.TrimSpace(req.Text) == "" {
+		fail(w, r, failAnswerEmpty, nil)
+		return
+	}
+	place, ok := b.placeOf(w, r, req.Folder)
+	if !ok {
+		return
+	}
+	pull, ok := b.openPull(w, r, place, req.Number, nil)
+	if !ok {
+		return
+	}
+	var err error
+	if req.Thread != "" {
+		err = b.github.Answer(r.Context(), req.Thread, req.Text)
+	} else {
+		_, err = b.github.Comment(r.Context(), place.Repo, pull.Number, req.Text)
+	}
+	if err != nil {
+		failSaid(w, r, failAnswer, err)
+		return
+	}
+	httpjson.Write(w, http.StatusCreated, savedResponse{Status: "ok"})
 }
 
 // failSaid answers with f and with the reason that GitHub gives in its own words.

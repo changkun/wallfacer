@@ -112,7 +112,7 @@ func TestBuildMux_TasksOfAnotherPerson(t *testing.T) {
 		"GetSpecTree", "SpecTreeStream", "StaleCandidates", "ListSpecComments", "StreamSpecComments", "GetCoordinationStatus",
 		"ListArtifacts", "ServeArtifact", "ListDocs", "GetDoc", "SearchDocs", "ServeDocAsset",
 		"HandleTerminalWS", "GetAgentSessionStatus", "GetAgentCommands",
-		"GetShippingProposals", "ReleaseRuns", "ShippingChecks", "ShippingCheckLog",
+		"GetShippingProposals", "ReleaseRuns", "ShippingChecks", "ShippingCheckLog", "ShippingReviews",
 		"GetEnvConfig", "ListSystemPrompts", "GetSystemPrompt", "GetWhiteboard",
 		"GitStatus", "GitStatusStream", "GitBranches",
 		"ExplorerTree", "ExplorerStream", "ExplorerReadFile", "ExplorerFileStream",
