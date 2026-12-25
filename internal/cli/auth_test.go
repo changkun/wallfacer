@@ -34,7 +34,7 @@ func TestRunAuthLogout_RemovesToken(t *testing.T) {
 		t.Fatalf("token not written to %s: %v", storePath, err)
 	}
 
-	if err := runAuthLogout(); err != nil {
+	if err := runAuthLogout(t.Context(), t.TempDir(), nil); err != nil {
 		t.Fatalf("runAuthLogout: %v", err)
 	}
 

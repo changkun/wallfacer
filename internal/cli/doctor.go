@@ -31,7 +31,7 @@ func RunDoctor(configDir string, args []string) {
 	fmt.Printf("wallfacer doctor (%s)\n\n", versionName())
 
 	issues := 0
-	envFile := cmp.Or(os.Getenv("ENV_FILE"), filepath.Join(configDir, ".env"))
+	envFile := defaultEnvFile(configDir)
 
 	// --- Paths ---
 	fmt.Printf("Config directory:  %s\n", configDir)

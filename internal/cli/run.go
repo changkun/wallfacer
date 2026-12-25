@@ -42,7 +42,7 @@ func RunServer(configDir string, args []string, vueDist, docsFS fs.FS) {
 	logFormat := fs.String("log-format", cmp.Or(os.Getenv("LOG_FORMAT"), "text"), `log output format: "text" or "json"`)
 	addr := fs.String("addr", cmp.Or(os.Getenv("ADDR"), ":8080"), "listen address")
 	dataDir := fs.String("data", cmp.Or(os.Getenv("DATA_DIR"), filepath.Join(configDir, "data")), "data directory")
-	envFile := fs.String("env-file", cmp.Or(os.Getenv("ENV_FILE"), filepath.Join(configDir, ".env")), "env file with credentials and runtime settings")
+	envFile := envFileFlag(fs, configDir)
 	noBrowser := fs.Bool("no-browser", false, "do not open browser on start")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: wallfacer run [flags]\n\n")

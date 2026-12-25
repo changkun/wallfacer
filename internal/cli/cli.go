@@ -6,6 +6,7 @@ package cli
 import (
 	"cmp"
 	"context"
+	"flag"
 	"fmt"
 	"os"
 	"os/exec"
@@ -31,6 +32,17 @@ func ConfigDir() string {
 	return filepath.Join(home, ".wallfacer")
 }
 
+// defaultEnvFile is the file of the settings that a command uses unless it is told
+// another one.
+func defaultEnvFile(configDir string) string {
+	return cmp.Or(os.Getenv("ENV_FILE"), filepath.Join(configDir, ".env"))
+}
+
+// envFileFlag adds the flag that names the file of the settings.
+func envFileFlag(fs *flag.FlagSet, configDir string) *string {
+	return fs.String("env-file", defaultEnvFile(configDir), "env file with credentials and runtime settings")
+}
+
 // PrintUsage writes the CLI help text to stderr.
 func PrintUsage() {
 	fmt.Fprintf(os.Stderr, "wallfacer %s\n\n", versionName())
@@ -39,8 +51,8 @@ func PrintUsage() {
 	fmt.Fprintf(os.Stderr, "  run          start the task board server\n")
 	fmt.Fprintf(os.Stderr, "  status       print running board state to terminal\n")
 	fmt.Fprintf(os.Stderr, "  spec         spec document tools (new, validate)\n")
-	fmt.Fprintf(os.Stderr, "  auth         sign in to latere.ai (login, logout, whoami)\n")
-	fmt.Fprintf(os.Stderr, "  web          start a server that shares comments on specs\n")
+	fmt.Fprintf(os.Stderr, "  auth         connect to a server or sign in at latere.ai (login, logout, whoami)\n")
+	fmt.Fprintf(os.Stderr, "  web          start a server where people sign in and share comments on specs\n")
 	fmt.Fprintf(os.Stderr, "  doctor       check prerequisites and configuration\n")
 	fmt.Fprintf(os.Stderr, "\nRun 'wallfacer <command> -help' for more information on a command.\n")
 }
