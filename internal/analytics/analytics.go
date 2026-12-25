@@ -75,7 +75,7 @@ type Task struct {
 type Row struct {
 	store.TaskUsage
 
-	Count int // of tasks, and of rounds in the row of the chats
+	Count int // of tasks, and of rounds in the rows of the chats and the notes
 }
 
 // Day is what was spent on one calendar day.
@@ -112,7 +112,8 @@ type spending struct {
 	usage    store.TaskUsage
 }
 
-// Of reports what tasks and chats spent in a period. folders are those of the
+// Of reports what tasks and chats spent in a period, and the write-ups of notes, whose
+// rounds are among those of the chats. folders are those of the
 // workspace, in its order; a task that works in several is counted under the
 // first of them, which is where its agent runs. Harness tests are left out.
 func Of(p Period, folders []string, tasks []Task, chats []store.TurnUsageRecord) Report {
@@ -171,7 +172,7 @@ func Of(p Period, folders []string, tasks []Task, chats []store.TurnUsageRecord)
 		}
 		u := round.Usage()
 		spend(spending{at: round.Timestamp, usage: u})
-		add(r.ByActivity, store.SandboxActivityAgentSession, u, 1)
+		add(r.ByActivity, cmp.Or(round.SubAgent, store.SandboxActivityAgentSession), u, 1)
 		add(r.ByStatus, Unattributed, u, 0)
 		add(r.ByFolder, Unattributed, u, 0)
 	}

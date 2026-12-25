@@ -50,7 +50,8 @@ func TestStats_ChatsOfTheWorkspacesOfTheCaller(t *testing.T) {
 	folder := t.TempDir()
 	a.ws = a.createWorkspace(t, "", folder).ID
 	unnamed := spend(store.TurnUsageRecord{Timestamp: base, InputTokens: 100, OutputTokens: 40, CostUSD: 0.5})
-	a.createWorkspace(t, "without a message", t.TempDir())
+	a.ws = a.createWorkspace(t, "without a message", t.TempDir()).ID
+	spend(store.TurnUsageRecord{Timestamp: base, CostUSD: 1, SubAgent: store.SandboxActivityNote})
 	a.ws = a.createWorkspace(t, "Parser", t.TempDir()).ID
 	named := spend( // written out of order
 		store.TurnUsageRecord{Timestamp: base.Add(2 * time.Minute), InputTokens: 20, OutputTokens: 8, CacheReadInputTokens: 3, CostUSD: 0.02},

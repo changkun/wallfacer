@@ -114,6 +114,7 @@ func (h *Handler) chatSpending(r *http.Request, since time.Time) (map[string]Age
 		if err != nil {
 			return nil, fmt.Errorf("read what the chats of the workspace %s have cost: %w", ws.ID, err)
 		}
+		rounds = slices.DeleteFunc(rounds, func(r store.TurnUsageRecord) bool { return r.SubAgent == store.SandboxActivityNote })
 		if len(rounds) > 0 {
 			spent[ws.DataKey] = spendingOfRounds(ws, rounds)
 		}

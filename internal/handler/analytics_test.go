@@ -129,18 +129,22 @@ func TestAnalytics_PagesAgree(t *testing.T) {
 	wantReply(t, a.do(http.MethodGet, "/stats?workspace=/elsewhere", ""), http.StatusBadRequest, `"code":"analytics_folder_without_tasks"`)
 }
 
-// The chats of the viewed workspace are part of what it spent, those of others
-// are not.
+// The chats and the write-ups of notes of the viewed workspace are part of what it
+// spent, those of others are not. A write-up is no message of a chat.
 func TestAnalytics_Chats(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
 	a := newAPI(t, ws)
 	for group, usd := range map[string]float64{prompts.WorkspaceDataKey([]string{ws}): 0.25, "another": 4} {
 		must(t, store.AppendAgentSessionUsage(a.config, group, store.TurnUsageRecord{Timestamp: time.Now(), CostUSD: usd}))
+		must(t, store.AppendAgentSessionUsage(a.config, group, store.TurnUsageRecord{Timestamp: time.Now(), CostUSD: 2 * usd, SubAgent: store.SandboxActivityNote}))
 	}
 	usage, stats := a.analytics(t, "?days=1")
-	if !same(usage.Total.CostUSD, 0.25) || !same(stats.TotalCostUSD, 0.25) || usage.TaskCount != 0 {
-		t.Errorf("%+v and %+v, want 0.25 and no task", usage, stats)
+	if !same(usage.Total.CostUSD, 0.75) || !same(stats.TotalCostUSD, 0.75) || usage.TaskCount != 0 {
+		t.Errorf("%+v and %+v, want 0.75 and no task", usage, stats)
+	}
+	if !same(usage.BySubAgent["note"].CostUSD, 0.5) || stats.ByActivity["note"].Count != 1 {
+		t.Errorf("notes = %+v and %+v", usage.BySubAgent, stats.ByActivity)
 	}
 	if !same(usage.BySubAgent["agent-session"].CostUSD, 0.25) || stats.ByActivity["agent-session"].Count != 1 {
 		t.Errorf("chats = %+v and %+v", usage.BySubAgent, stats.ByActivity)

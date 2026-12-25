@@ -72,6 +72,7 @@ export const ACTIVITY: Record<SandboxActivity, string> = {
   'oversight-test': 'Summary of the test',
   commit_message: 'Commit message',
   'agent-session': 'Chat',
+  note: 'Notes',
 };
 
 export const ROLE: Record<Role, string> = { owner: 'Owner', member: 'Member' };
