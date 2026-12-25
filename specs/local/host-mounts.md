@@ -9,11 +9,13 @@ affects:
   - internal/handler/tasks.go
   - internal/handler/workspace.go
   - internal/apicontract/routes.go
-  - frontend/src/board/TaskComposer.vue
-  - frontend/src/task/TaskDetail.vue
+  - frontend/src/task/TaskForm.vue
+  - frontend/src/task/taskForm.ts
+  - frontend/src/task/open/OverviewTab.vue
+  - frontend/src/shell/FolderBrowser.vue
 effort: medium
 created: 2026-03-25
-updated: 2026-10-02
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -32,21 +34,21 @@ Users need a lightweight way to say "this task should also look at `/data/traini
 
 ## Architecture note: host execution, no container boundary
 
-This spec was originally drafted against a container backend that bind-mounted host paths read-only into the agent's container at `/workspace/.mounts/<basename>`. That model is gone. `internal/sandbox/` was renamed to `internal/executor/`, `LocalBackend` was removed, and wallfacer now runs the agent **directly on the host** in a git worktree (`executor.HostBackend`). `executor.ContainerSpec` no longer carries any `Volumes`/`VolumeMount` field, container path translation, or mount options. `internal/runner/container.go` still exists and still builds the launch spec via `buildHostSpec`, but it composes a host process (WorkDir, Env, Cmd), not a container.
+wallfacer runs the agent **directly on the host** in a git worktree (`executor.HostBackend` in `internal/executor/host.go`). `executor.Spec`, which describes the process to start, carries its working directory, environment and arguments; it has no volumes and no path translation.
 
-Two consequences shape this feature:
+Three consequences shape this feature:
 
-1. **There is nothing to mount.** The agent already has ambient access to the entire host filesystem, including every configured workspace, its worktree, and any path the user names. A host path reference is therefore a *registration plus context-surfacing convenience*, not a plumbing step. The agent reaches the path by its literal absolute host path, not a remapped container path.
+1. **There is nothing to mount.** The agent already has ambient access to the entire host filesystem, including every configured workspace, its worktree, and any path the user names. A host path reference is therefore a *registration plus context-surfacing convenience*, not a plumbing step. The agent reaches the path by its literal absolute path.
 
-2. **Read-only is no longer enforced by the runtime.** With a container boundary gone, there is no `ro` mount option and no sandbox to confine the agent. "Read-only" can only be advisory (a hint in the prompt stanza). The sensitive-path blocklist (`/etc`, `~/.ssh`, ...) no longer *blocks* the agent from reading those paths; it only governs what wallfacer is willing to advertise as a registered reference. This feature is prompt-context ergonomics, not an isolation boundary. See Open Questions.
-
-`internal/runner/container_host_mode_test.go` (the existing host-mode tests) is the reference for how WorkDir, board context, and sibling worktrees are surfaced today: via `WALLFACER_*` env vars and turn-1 prompt text, not volumes.
+2. **The runtime cannot enforce read-only.** There is no `ro` mount option and no sandbox to confine the agent. "Read-only" can only be advisory (a hint in the prompt stanza). The sensitive-path blocklist (`/etc`, `~/.ssh`, ...) no longer *blocks* the agent from reading those paths; it only governs what wallfacer is willing to advertise as a registered reference. This feature is prompt-context ergonomics, not an isolation boundary. See Open Questions.
 
 3. **A path reference is local.** A task whose execution target is hosted
    ([topos-remote-executor](../cloud/latere-integration/topos-remote-executor.md))
    runs on a machine that has none of the host's filesystem. Host path
    references apply to the local target only; a hosted dispatch of a task that
    has them is refused with a message that names them.
+
+The board and the worktrees of sibling tasks reach the agent as files whose paths are in `WALLFACER_BOARD_JSON` and `WALLFACER_SIBLING_WORKTREES_JSON` (`internal/runner/board.go`).
 
 ---
 
@@ -81,11 +83,11 @@ HostMounts []HostMount `json:"host_mounts,omitempty"`
 
 `omitempty` means existing `task.json` files without the field deserialize cleanly with a nil slice. No schema migration needed.
 
-**What is NOT stored:** No derived container-side path. The agent uses the literal `HostPath`, so there is nothing else to persist.
+The agent uses the literal `HostPath`, so there is nothing else to persist.
 
 ### Prompt augmentation
 
-**`internal/runner/execute.go`** (on turn 1): when `task.HostMounts` is non-empty and at least one referenced path still exists, append a stanza to the user prompt (the same place board context and sibling-worktree context are surfaced today):
+**`internal/runner/execute.go`** (on turn 1): when `task.HostMounts` is non-empty and at least one referenced path still exists, append a stanza to the user prompt:
 
 ```
 ---
@@ -103,7 +105,7 @@ Use the Read tool (for files) or Glob/Grep (for directories) to explore them.
 ---
 ```
 
-The "Type" column is derived from `os.Stat` at augmentation time (file vs directory). Paths that no longer exist at launch are omitted from the stanza and a system event is logged. This follows the same augmentation pattern as the board-context and sibling-worktree stanzas already wired in `execute.go`. (Prompt augmentation, not an env-var manifest: nothing agent-side currently reads an arbitrary path manifest, so the prompt is the only wired surface.)
+The "Type" column is derived from `os.Stat` at augmentation time (file vs directory). Paths that no longer exist at launch are omitted from the stanza and a system event is logged. The prompt carries the list because an agent does not read a manifest that nobody tells it about.
 
 ---
 
@@ -186,7 +188,7 @@ A reference is rejected if any check fails:
 | Max count | At most 10 references per task | "too many host mounts (max 10)" |
 | No duplicates | No two references in the same task share the same `HostPath` | "duplicate host_path" |
 
-The workspace-overlap check uses the currently active workspace set from `envconfig`. This prevents the confusing case of registering a directory both as a read-write workspace and a host reference.
+The workspace-overlap check uses the folders of the active workspace, which the workspace manager (`internal/workspace`) knows. This prevents the confusing case of registering a directory both as a read-write workspace and a host reference.
 
 Sensitive-path checks are intentionally conservative: wallfacer simply declines to *advertise* these locations. They do not constrain the agent, which can read them anyway. Users who want a sensitive path surfaced can symlink it from a non-restricted location.
 
@@ -194,7 +196,7 @@ Sensitive-path checks are intentionally conservative: wallfacer simply declines 
 
 ## UI Flow
 
-### Task creation form (`frontend/src/board/TaskComposer.vue`)
+### Form of a task (`frontend/src/task/TaskForm.vue`)
 
 Below the prompt textarea, add a "Host Paths" section:
 
@@ -210,12 +212,12 @@ Below the prompt textarea, add a "Host Paths" section:
 ```
 
 - **Text input**: Accepts an absolute path typed directly.
-- **Browse button**: Opens a picker reusing the workspace browser (`GET /api/workspaces/browse` with `include_files=true`), allowing navigation and selection of a file or directory. The selected path is added to the reference list.
+- **Browse button**: Opens a picker reusing the folder browser (`frontend/src/shell/FolderBrowser.vue`, `GET /api/workspaces/browse` with `include_files=true`), allowing navigation and selection of a file or directory. The selected path is added to the reference list.
 - **Add button**: Validates the typed path client-side (non-empty, starts with `/`) and adds it to the staged list.
 - **Chips**: Each staged reference displays as a removable chip showing the path (or label if set) and a `×` button.
 - Chips are included as `host_mounts` in the `POST /api/tasks` request body.
 
-### Task detail view (`frontend/src/task/TaskDetail.vue`)
+### Open task (`frontend/src/task/open/OverviewTab.vue`)
 
 When viewing a task with host path references:
 
@@ -258,8 +260,7 @@ Both can be used on the same task. Their turn-1 prompt stanzas are appended as s
 
 This spec does **NOT** include:
 
-- **Runtime-enforced read-only access.** In host mode there is no sandbox to enforce it. "Read-only" is an advisory hint in the prompt stanza. A true read-only guarantee would require reintroducing a confinement boundary and is out of scope (see `internal/runner/container.go`, which still exists but whose container model is being phased out).
-- **Container path remapping.** There is no container, so no `/workspace/.mounts/<basename>` remapping. The agent uses the literal host path.
+- **Runtime-enforced read-only access.** In host mode there is no sandbox to enforce it. "Read-only" is an advisory hint in the prompt stanza. A true read-only guarantee would require reintroducing a confinement boundary and is out of scope.
 - **Global/workspace-level references.** References are per-task only. A "default references" feature (applied to all tasks in a workspace) could be added later as a configuration option.
 - **Remote/network mounts.** Only local filesystem paths are supported. NFS/SMB mounts that happen to appear as local paths work transparently, but there is no explicit network mount support.
 - **Reference quotas.** Beyond the 10-per-task limit, there is no global limit across tasks.
@@ -275,14 +276,15 @@ This spec does **NOT** include:
 | `internal/handler/tasks.go` | Validate `host_mounts` in create/batch/update handlers |
 | `internal/handler/workspace.go` | `include_files` query param and `is_file` field in `BrowseWorkspaces` |
 | `internal/apicontract/routes.go` | Document `include_files` param on browse route |
-| `frontend/src/board/TaskComposer.vue` | Host Paths section in the task creation form: input, browse, chips, include in create/update payload |
-| `frontend/src/task/TaskDetail.vue` | Display host path references in task detail; edit for backlog/waiting |
+| `frontend/src/task/TaskForm.vue`, `taskForm.ts` | Host Paths section in the form of a task: input, browse, chips, include in create/update payload |
+| `frontend/src/shell/FolderBrowser.vue` | Can list and select files as well |
+| `frontend/src/task/open/OverviewTab.vue` | Display host path references in the open task; edit for backlog/waiting |
 
-No changes to `go.mod`, git/worktree logic, or the instructions system. Because the change is prompt-only, `internal/runner/container.go`'s host spec builder (`buildHostSpec`) is unaffected; the references flow through `execute.go`'s prompt assembly.
+No changes to `go.mod`, git/worktree logic, or the instructions system. Because the change is prompt-only, `executor.Spec` is unaffected; the references flow through the prompt of the `taskRun` in `execute.go`.
 
 ---
 
 ## Open Questions
 
-- **Does the "read-only" guarantee still belong in scope?** In host mode there is no runtime that can enforce it (no `ro` mount, no sandbox). The spec currently treats "read-only" as an advisory hint in the prompt stanza and validation as input hygiene. If a real read-only guarantee is required, this feature would need to wait on (or reintroduce) a confinement boundary, which is a much larger change. The original title and framing ("Read-Only Host Mounts") assumed enforcement; this refinement reframes it as path registration plus prompt-context surfacing. Confirm that the reduced (advisory) guarantee is acceptable, or defer the feature until a confinement boundary exists.
-- **Title and "mounts" vocabulary.** The doc was renamed from "Per-Task Read-Only Host Mounts" to "Per-Task Host Path References" and the body now says "references" rather than "mounts", while the wire field, request key, and `HostMount` struct stay named `host_mounts` / `HostMount` for backward compatibility with any existing drafts. Confirm whether to keep the user-facing "references" wording or revert to "mounts" for naming consistency with the API field.
+- **Does the "read-only" guarantee still belong in scope?** In host mode there is no runtime that can enforce it (no `ro` mount, no sandbox). The spec currently treats "read-only" as an advisory hint in the prompt stanza and validation as input hygiene. If a real read-only guarantee is required, this feature would need to wait on (or reintroduce) a confinement boundary, which is a much larger change. Confirm that the reduced (advisory) guarantee is acceptable, or defer the feature until a confinement boundary exists.
+- **Title and "mounts" vocabulary.** The user-facing word is "references", while the wire field, request key, and struct are named `host_mounts` / `HostMount`. Confirm whether to keep the user-facing "references" wording or to use "mounts" for naming consistency with the API field.

@@ -4,13 +4,16 @@ status: drafted
 depends_on:
   - specs/cloud/latere-integration/coordination-plane.md
 affects:
+  - internal/coordinator/
   - internal/cli/web.go
+  - internal/cli/coordination.go
   - internal/auth/
   - internal/handler/
-  - frontend/src/
+  - frontend/src/shell/
+  - frontend/src/board/
 effort: xlarge
 created: 2026-06-14
-updated: 2026-10-02
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -21,13 +24,14 @@ Phase 1 (lead child) of the [coordination plane](../coordination-plane.md). It
 builds the **one outbound connection** every coordination capability rides, the
 coordinator-side **registry** that connection feeds, and the first capability on
 it: **org-wide presence**. Remote control, metadata projection, and spec
-comments are later children that reuse this connection unchanged; they are out
+comments are children that reuse this connection unchanged; they are out
 of scope here except where they constrain the wire shape.
 
-State as of 2026-10-02: the connection and the single-replica registry are
-built (see the state note in [connection](connection-and-presence/connection.md));
-presence, and the multi-replica directory it needs before `replicas` rises
-above 1, are not.
+The connection and the single-replica registry are built (see "What exists
+today" in [connection](connection-and-presence/connection.md)), and spec comments
+use them. Presence is not, and neither is the multi-replica directory it needs
+before `replicas` rises above 1. Everything below about presence, focus and the
+browser's `event: presence` is design.
 
 This spec settles the anchor's open question 1 (connection shape) as: long-lived
 WSS, because presence needs push. It does not re-decide anything else; the
@@ -39,54 +43,51 @@ identity decisions are inherited.
 The distinction this spec turns on. There are **two** wires
 and they do not merge:
 
-1. **Browser to local instance: unchanged.** The board still talks to its own
-   serving instance over the existing SSE stream (`internal/handler/stream.go`,
-   `GET /api/tasks/stream`) plus `POST /api/presence/focus`. [multi-user-collaboration](../../../identity/multi-user-collaboration.md)
-   said "No new SSE endpoint. No WebSocket" for presence, and that stays true for
-   this browser leg. The browser-facing `event: presence` payload
-   `{present: [{id, name, avatar, role, focus}]}` does **not** change shape.
-2. **Instance to coordinator: new.** A signed-in, opted-in instance holds one
-   long-lived outbound WSS to the coordinator. This is the new wire. It uses
-   `github.com/coder/websocket` (already a dependency, used by
-   `internal/handler/terminal.go`), outbound-only so it traverses NAT with no
-   inbound exposure.
+1. **Browser to local instance.** The board talks to its own serving instance
+   over the SSE stream it already has (`internal/handler/stream.go`,
+   `GET /api/tasks/stream`), plus a planned `POST /api/presence/focus`. There is
+   no second SSE endpoint and no WebSocket on this leg, as
+   [multi-user-collaboration](../../../identity/multi-user-collaboration.md)
+   plans it. The planned browser event is `event: presence` with
+   `{present: [{id, name, avatar, role, focus}]}`.
+2. **Instance to coordinator.** A signed-in, opted-in instance holds one
+   long-lived outbound WSS to the coordinator. It uses
+   `github.com/coder/websocket`, as `internal/handler/terminal.go` does, and is
+   outbound-only, so it traverses NAT with no inbound exposure.
 
-Only the **source** of each browser's `present[]` list changes: from a
-process-local map to a coordinator-aggregated one. The UI is re-homed, not
-rewritten.
+The coordinator is the source of each browser's `present[]` list; the browser
+does not learn that there is a second wire.
 
 ## 1. Connection lifecycle
 
 ### Where the code lives
 
-- **Coordinator (accept side):** a new package `internal/coordinator/`, mounted
+- **Coordinator (accept side):** the package `internal/coordinator/`, mounted
   on the wf.latere.ai front-end server (`internal/cli/web.go`, `RunWeb`, service
-  `wallfacer-web`, which already does OIDC login, `/api/me`, and serves the
-  SPA). The coordinator adds one handler, `GET /api/coordination/ws`, behind the
+  `wallfacer-web`, which also does OIDC login, `/api/me`, and serves the
+  SPA). The coordinator has one handler, `GET /api/coordination/ws`, behind the
   same auth path as the rest of that server.
-- **Client (dial side):** a connector started from the local instance's existing
-  cloud-mode block in `internal/cli/server.go` (the `cloudMode` /
-  `jwtValidator` / `authClient` wiring around line 189). Place it in
-  `internal/coordinator/client` (same package tree, client subpackage) so the
-  wire types are shared with the accept side. A hosted-shared `wallfacerd` runs
-  **both**: it serves browsers (server.go) and dials the coordinator (client).
+- **Client (dial side):** a connector in `internal/coordinator/client`, which
+  shares the wire types with the accept side. `startCoordination`
+  (`internal/cli/coordination.go`) starts it when `wallfacer run` comes up. A
+  hosted shared instance runs **both**: it serves browsers and dials the
+  coordinator.
 
 ### Open
 
 The connector opens when **both** hold:
 
-- The instance is signed in (a valid token exists, the same
-  `authkit`/`internal/auth` token the API uses, loaded as in
-  `internal/cli/auth.go`).
-- Coordination is explicitly **opted in** (the anchor's gate; one switch, see
-  open question 4 there). Anonymous instances and signed-in-but-opted-out
+- The instance is signed in (the login of this machine exists, from which the
+  connector mints a token for the coordinator).
+- Coordination is **opted in** (the anchor's gate; one switch, on by default for
+  a signed-in instance, see open question 4 there). Anonymous instances and signed-in-but-opted-out
   instances open nothing and phone home nothing. Local-anonymous behavior is
   byte-identical.
 
 On dial the connector sends the principal JWT (WSS handshake `Authorization`
 header). The coordinator validates it on the **same** `internal/auth` path as
-every API request (`auth.Validator`, the `PrincipalFromContext` principal). A
-failed validation closes the socket; this is not an auth bypass.
+every API request (`auth.Auth`, `PrincipalFromContext`). A failed validation
+opens no socket; this is not an auth bypass.
 
 ### Manifest registration
 
@@ -95,10 +96,8 @@ First frame after the handshake is the **manifest** (instance to coordinator):
 ```json
 {
   "type": "manifest",
-  "principal": "u_01J8B…",          // Identity.Sub
-  "org": "org_01J…",                // Identity.OrgID
   "instance_id": "inst_<persisted>",// stable per data-dir, survives restart
-  "host_label": "changkun-mbp",     // human label for the instance picker
+  "host_label": "changkun-mbp",     // planned: label for the instance picker
   "version": "wallfacer/<semver>",
   "workspaces": [                    // cross-machine identities served now
     {"remote": "github.com/latere-ai/wallfacer", "local_key": "<GroupKey>"}
@@ -107,18 +106,19 @@ First frame after the handshake is the **manifest** (instance to coordinator):
 }
 ```
 
-`workspaces[].remote` is the **canonical git remote URL** (cross-machine join
-key, below). `local_key` is the existing per-machine `GroupKey`
-(`internal/workspace/groups.go`), sent for the instance's own routing only; the
-coordinator never joins on it. `capabilities` lets later children negotiate
-without a protocol bump. The manifest is re-sent on any workspace-set change
+The principal and the org are not in it: the coordinator takes them from the
+validated token. `workspaces[].remote` is the **canonical git remote URL**
+(cross-machine join key, below). `local_key` is planned: the per-machine
+`GroupKey` (`internal/workspace/groups.go`), sent for the instance's own routing
+only; the coordinator never joins on it. `capabilities` lets later children
+negotiate without a protocol bump; it holds `comments` today. The manifest is re-sent on any workspace-set change
 (workspace switch) so the registry tracks what each instance currently serves.
 
 ### Heartbeat / liveness
 
 The connection itself is the liveness signal. The connector sends a ping frame
 every 20 s; the coordinator clears the instance from the registry on socket
-close or **60 s** of silence (the same liveness window multi-user uses for
+close or **60 s** of silence (the liveness window multi-user plans for
 SSE-based presence). No separate heartbeat endpoint.
 
 ### Reconnect / backoff
@@ -140,8 +140,10 @@ to peers (no 60 s wait on a graceful close).
 ## 2. Coordinator-side registry
 
 In-memory, ephemeral, rebuilt from reconnects. Never persisted (anchor: "lost
-on restart, rebuilt from reconnects"). Two indices, both keyed off the validated
-principal, both guarded by one mutex:
+on restart, rebuilt from reconnects"). It holds one map today, from instance id
+to connection, and answers which instances serve a repository, which is what spec
+comments need. Presence adds two indices, both keyed off the validated principal,
+both guarded by one mutex:
 
 - `principal -> []instance` : every live connection for a `Sub` (one person,
   many machines). Each entry carries the manifest plus the live socket handle
@@ -149,10 +151,9 @@ principal, both guarded by one mutex:
 - `org -> set<principal>` : derived membership of who is present in an org,
   recomputed as instances join and leave.
 
-A third index, `remote-url -> set<instance>`, joins instances on the
-cross-machine workspace key for collaboration (phase 4); it is built here so the
-registry shape is settled, even though presence aggregates per org, not per
-workspace.
+A third lookup, `remote-url -> set<instance>`, joins instances on the
+cross-machine workspace key for collaboration (phase 4). Presence aggregates per
+org, not per workspace.
 
 The registry exposes a narrow interface (Join, Leave, manifest update, snapshot,
 subscribe) so each capability child consumes it without touching socket
@@ -161,33 +162,32 @@ within one backoff cycle.
 
 ## 3. Org-wide presence
 
-### Goal (re-homed unchanged)
+### Goal
 
 Every member who opens a board served by a connected, opted-in instance appears
 in one org-wide presence list, even though each teammate runs their own instance
-on their own machine. multi-user's presence/focus/typing UI (the header avatar
-stack, the per-card viewer avatars, the "X is typing" indicator) ships
-**unchanged**. Only the list's source moves from process-local to
-coordinator-aggregated. multi-user's RBAC, audit, attribution, and
+on their own machine. The presence/focus/typing UI is multi-user's (the header
+avatar stack, the per-card viewer avatars, the "X is typing" indicator), with the
+coordinator as the list's source. multi-user's RBAC, audit, attribution, and
 optimistic-concurrency are unaffected and not touched here.
 
 ### The path of a focus hint
 
-The browser still does what multi-user specified; the new hops are appended on
-the instance-to-coordinator wire:
+The browser does what multi-user specifies; the further hops are on the
+instance-to-coordinator wire:
 
 1. Browser to its instance: `POST /api/presence/focus` with
-   `{task_id, thread_id, editing}`, unchanged semantics, server-side rate limit
-   **500 ms** per client, typing TTL **3 s** (multi-user's numbers, reused).
+   `{task_id, thread_id, editing}`, server-side rate limit **500 ms** per client,
+   typing TTL **3 s** (multi-user's numbers).
 2. Instance to coordinator: the instance relays the focus/typing hint up the WSS
    as a coordinator-wire delta (below). This is the "coordinator path" the
    browser endpoint feeds; the endpoint contract to the browser does not change.
 3. Coordinator aggregates the hint into the principal's registry entry and fans
    it to **peer instances** in the same org (and, phase 4, the same remote URL).
-4. Each peer instance emits the merged list on its **own** browser SSE as the
-   existing `event: presence`. The browser never learns there was a second wire.
+4. Each peer instance emits the merged list on its **own** browser SSE as
+   `event: presence`. The browser never learns there was a second wire.
 
-### Coordinator-wire shapes (new, distinct from the browser event)
+### Coordinator-wire shapes (distinct from the browser event)
 
 Instance to coordinator (presence delta):
 
@@ -245,7 +245,7 @@ where each browser's `present[]` is rendered for the SSE emit:
    (most recent wins per anchor, the same last-write semantics multi-user uses
    for fuzzy state).
 
-Because the merge happens at the emit point feeding the unchanged
+Because the merge happens at the emit point feeding
 `event: presence`, the browser UI is identical across both deployment models: it
 always renders one de-duplicated org list. Local-first sync (N laptops, no
 direct browsers on any) is just the degenerate case where the process-local set
@@ -256,21 +256,20 @@ is empty and the merge is the coordinator snapshot alone.
 The local key stays the local key. `GroupKey`
 (`internal/workspace/groups.go`, SHA-256 of sorted local paths) differs per
 machine and cannot mean "same workspace" to two teammates, so it stays the
-instance-local routing key only. A **new** normalized-origin-URL function (strip
-scheme/credentials/`.git` suffix, lowercase host, canonical
-`host/owner/repo`) derives the **cross-machine join key** from `git remote get-url
-origin` (the git helpers already live in `internal/handler/git.go`). A workspace
+instance-local routing key only. `NormalizeRemoteURL`
+(`internal/coordinator/identity.go`) strips scheme, credentials and the `.git`
+suffix and lowercases the host, which gives the canonical `host/owner/repo` as the
+**cross-machine join key** from `git remote get-url origin`. A workspace
 with no remote is local-only: it never registers a remote URL, never joins org
 presence or collaboration, and stays invisible to the coordinator.
 
 ## Data boundary
 
-Lands alongside the anchor's phase 5 widening of
-[data-boundary-enforcement](../../data-boundary-enforcement.md): this connection
-is the first governed phone-home channel.
+[data-boundary-enforcement](../../data-boundary-enforcement.md) governs this
+connection, the one channel by which a local instance phones home.
 
-- **Opt-in gate.** Connection requires sign-in **and** explicit coordination
-  opt-in. Off by default. A regression test asserts that an anonymous instance
+- **Opt-in gate.** Connection requires sign-in **and** the coordination opt-in,
+  which is on by default for a signed-in instance. A regression test asserts that an anonymous instance
   and a signed-in-but-opted-out instance open no outbound socket and emit no
   frame.
 - **Allow-list as the boundary.** Only the enumerated presence fields (sub, host
@@ -286,8 +285,8 @@ is the first governed phone-home channel.
   connection. Here we only reserve their capability strings and the registry
   indices they reuse.
 - **Durable presence or registry.** Ephemeral by decision; no database.
-- **A new browser transport.** The browser keeps SSE + `POST /api/presence/focus`
-  untouched. The WSS is instance-to-coordinator only.
+- **Another browser transport.** The browser uses its SSE stream and
+  `POST /api/presence/focus`. The WSS is instance-to-coordinator only.
 - **CRDT / live cursors.** Presence is awareness, not co-editing (inherited
   non-goal).
 
@@ -300,9 +299,10 @@ first:
   outbound WSS, opt-in gate, JWT auth, manifest (persisted instance id +
   git-remote identity), heartbeat, reconnect, teardown, and the coordinator
   registry with the narrow interface the capability leaves consume. No presence.
+  Built for one replica.
 - [presence.md](connection-and-presence/presence.md) (large): org-wide presence on
   top of the registry, the coordinator-wire deltas, focus/typing relay, the
-  browser-SSE re-home (event shape unchanged), and the two-deployment merge.
+  browser's `event: presence`, and the two-deployment merge.
 
 The acceptance criteria and open questions below are the umbrella view; each leaf
 carries its own slice.
@@ -327,8 +327,8 @@ carries its own slice.
 6. The allow-list regression test fails if any field outside the enumerated set
    (notably a local path or diff) is added to a coordinator-bound frame.
 7. A focus change made in one teammate's browser surfaces on a peer's card
-   viewer avatar within the existing rate-limit window, with the browser
-   `event: presence` payload shape unchanged from multi-user.
+   viewer avatar within the rate-limit window, with the browser
+   `event: presence` payload shape of multi-user.
 
 ## Instance identity (decided)
 
@@ -336,21 +336,24 @@ carries its own slice.
 re-takes the same registry slot and does not cause a presence flap or a dangling
 remote-control target. It is generated once and stored at
 `<configDir>/instance-id`, the same load-or-create pattern as the public-client
-cookie key (`loadOrCreateCookieKey`, `internal/cli/server.go`). The `host_label`
+cookie key (`loadOrCreateCookieKey`, `internal/cli/signin.go`). The `host_label`
 travels alongside for the picker UI but is not the identity.
 
-The coordinator keys the registry on `(principal, instance_id)`. On a new
+The coordinator is to key the registry on `(principal, instance_id)`; it keys it
+on `instance_id` alone today. On a new
 connection whose `instance_id` already has a (stale) socket registered, the
 coordinator **replaces** the old entry rather than adding a second, so a restart
 that reconnects before the 60 s liveness timeout does not briefly show two
-instances. Two instances on one machine with **different** `--data` dirs get
-different ids (each has its own `instance-id` file), which is the correct
-disambiguation; two instances sharing a data dir is unsupported (they would also
-race the store, already disallowed).
+instances. Two instances on one machine with **different** `--data` dirs are to
+get different ids, which is the correct disambiguation. The code does not do that:
+the `instance-id` file is in the config folder, which `--data` does not move, so
+such instances share one id and replace each other in the registry. Two instances
+sharing a data dir is unsupported (they would also race the store).
 
 ## Open questions
 
-1. **Opt-in surface.** Where the coordination switch lives (a settings toggle in
-   `frontend/src/` plus a server-side default) and whether it is org-policy
-   enforced or per-instance. Anchor open question 4 keeps it one switch; this
-   spec needs the concrete UI affordance and the server default (off).
+1. **Opt-in surface.** Where the coordination switch lives and whether it is
+   org-policy enforced or per-instance. Anchor open question 4 keeps it one
+   switch, with the server default on for a signed-in instance. The console offers
+   to turn it on beside the comments of a spec (`frontend/src/plan/CommentNotices.vue`)
+   and has no control that turns it off.

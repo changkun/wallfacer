@@ -4,11 +4,12 @@ status: drafted
 depends_on:
   - specs/cloud/latere-integration/coordination-plane.md
 affects:
+  - internal/coordinator/
   - internal/auth/
   - internal/handler/
 effort: large
 created: 2026-04-19
-updated: 2026-10-02
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -23,26 +24,27 @@ That link is the foundation for remote control, the latere.ai web UI (or a
 phone browser) observing and operating a user's local instances without
 exposing the machine to the public internet.
 
-The link is made but not exposed. There is no way for latere.ai to reach a
-signed-in local instance.
+Nothing uses the link for this yet. A signed-in instance holds a connection to
+the coordinator, and what travels on it is spec comments. There is no way for
+latere.ai to read its board or to run an action on it.
 
-## The wire moved
+## The connection it uses
 
-This spec no longer designs its own transport. The
+Remote control has no transport of its own. The
 [coordination plane](../cloud/latere-integration/coordination-plane.md) and its
 [connection-and-presence](../cloud/latere-integration/coordination-plane/connection-and-presence.md)
-child are the single source of truth for:
+child define:
 
 - the **one** long-lived outbound WSS every signed-in instance holds,
 - the coordinator **instance registry** (`principal_id -> [instances]`),
 - **routing** a command to a specific `instance_id`,
 - the instance **announce / manifest** (host label, OS, version, capability
-  list, served workspaces),
+  list, served workspaces; the host label is planned and not sent today),
 - the **heartbeat** and presence liveness,
 - **connection-level JWT** validation on the `internal/auth` path.
 
-Remote control is the **command-router capability** that rides that shared
-connection. It is not a separate wire. What stays here is everything specific
+Remote control is the **command-router capability** on that shared
+connection, and is not built. What this spec covers is everything specific
 to routing a UI action to a chosen instance and running it safely: the control
 UI, the instance picker, offline handling, per-action authorization, per-action
 audit, the action set, and the remote-control opt-out.
@@ -118,11 +120,9 @@ per-instance, evaluated instance-side.
 
 The connection shape is decided upstream: one long-lived outbound WSS per
 signed-in instance (outbound-only, NAT-friendly), shared by all coordination
-capabilities. Remote control rides it; it picks no transport of its own.
+capabilities. Remote control uses it.
 
 ## Non-goals
-
-Restated so this does not creep back into them:
 
 - **Paid-features gate.** Remote control is gated by identity alone. Wallfacer
   has no billing surface and no paid tier to gate on.

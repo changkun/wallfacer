@@ -4,12 +4,13 @@ status: drafted
 depends_on:
   - specs/cloud/latere-integration/coordination-plane/connection-and-presence.md
 affects:
+  - internal/coordinator/
   - internal/cli/web.go
-  - internal/cli/server.go
+  - internal/cli/coordination.go
   - internal/auth/
 effort: large
 created: 2026-06-14
-updated: 2026-10-02
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -25,7 +26,7 @@ later leaves that read the registry this one defines. The parent settled the
 shape decisions (long-lived WSS, persisted instance id, git-remote identity,
 relay-not-mirror); this leaf is their implementation contract.
 
-## State as of 2026-10-02
+## What exists today
 
 Built, single replica: the outbound connector and its opt-in gate
 (`internal/cli/coordination.go`, `internal/coordinator/client`), the accept
@@ -35,30 +36,31 @@ side with JWT-derived principal and ping-based liveness
 normalization, and the in-memory registry (`internal/coordinator/registry.go`).
 That covers acceptance criteria 1 to 6.
 
-Not built: the Valkey-backed directory, the cross-replica fan-out and the
-crash-expiry behavior (criteria 7 and 8). The deployment runs one replica on
-the in-memory registry. Everything under "Horizontal scaling" below is design.
+Not built: the `Directory` interface, its Valkey-backed form, the cross-replica
+fan-out and the crash-expiry behavior (criteria 7 and 8). The deployment runs one
+replica on the in-memory registry. Everything under "Horizontal scaling" below is
+design. The manifest has no `host_label`, no `local_key` and no `verified` field
+yet, and its only capability is `comments`.
 
 ## Package layout
 
-- `internal/coordinator/` (new): the accept side, mounted on the wf.latere.ai
+- `internal/coordinator/`: the accept side, mounted on the wf.latere.ai
   front-end server (`internal/cli/web.go`, `RunWeb`, service `wallfacer-web`). It
-  adds one handler, `GET /api/coordination/ws`, behind that server's existing
-  auth path. It owns the registry (below) and a wire codec shared with the client.
-- `internal/coordinator/client` (new subpackage): the dial side, started from the
-  local instance's cloud-mode block (`internal/cli/server.go`, around the
-  `cloudMode` / `authClient` wiring near line 189). Shares the wire types with the
-  accept side. A hosted-shared `wallfacerd` runs both (serves browsers via
-  server.go, dials the coordinator via client).
+  has one handler, `GET /api/coordination/ws`, behind that server's auth path. It
+  owns the registry (below) and a wire codec shared with the client.
+- `internal/coordinator/client`: the dial side, started by `startCoordination`
+  (`internal/cli/coordination.go`) when `wallfacer run` comes up. Shares the wire
+  types with the accept side. A hosted shared instance runs both: it serves
+  browsers and dials the coordinator.
 
 ## Opt-in gate and open precondition
 
 The connector dials only when **both** hold:
 
-1. The instance is signed in (a valid `authkit`/`internal/auth` token exists, the
-   same one the API uses, loaded as in `internal/cli/auth.go`).
-2. Coordination is explicitly **opted in** (the parent's gate; one switch, server
-   default **off**). Anonymous instances and signed-in-but-opted-out instances
+1. The instance is signed in (the login of this machine exists, from which the
+   connector mints a token addressed to the coordinator).
+2. Coordination is **opted in** (the parent's gate; one switch, default **on** for
+   a signed-in instance). Anonymous instances and signed-in-but-opted-out instances
    dial nothing and emit nothing; local-anonymous behavior is byte-identical.
 
 A regression test asserts zero outbound socket and zero frames when either
@@ -68,8 +70,9 @@ condition is false (the data-boundary gate, realized here).
 
 On dial the connector sets `Authorization: Bearer <jwt>` on the WSS handshake.
 The coordinator validates it on the **same** `internal/auth` path as every API
-request (`auth.Validator`, `PrincipalFromContext`). Validation failure closes the
-socket with a 4401 application close code; this is not an auth bypass. The
+request (`auth.Auth`, `PrincipalFromContext`). A failed validation is answered
+with HTTP 401 before a socket opens, and the connector reports the refusal; this
+is not an auth bypass. The
 validated principal (`Sub`, `OrgID`) is the registry key, never a value taken
 from the manifest body.
 
@@ -99,10 +102,10 @@ what each instance currently serves.
 ### Instance id (persisted)
 
 `instance_id` is generated once and stored at `<configDir>/instance-id`, the same
-load-or-create pattern as `loadOrCreateCookieKey` (`internal/cli/server.go`). It
+load-or-create pattern as `loadOrCreateCookieKey` (`internal/cli/signin.go`). It
 survives restart, so a reconnect re-takes the same registry slot. Two instances
-with different `--data` dirs get different ids (correct disambiguation); two
-sharing a data dir is unsupported (already disallowed by the store).
+with different `--data` dirs are to get different ids; today they share the one in
+the config folder. Two sharing a data dir is unsupported.
 
 ### Repo identity (per repo, verified)
 
@@ -137,13 +140,14 @@ this leaf just carries the claims and enforces the org boundary.
 Every frame is a JSON envelope with a `type` discriminator (`manifest`, and the
 capability frame types reserved by later leaves: `presence`, `projection`,
 `command`, `spec-comment`). The codec is shared by both sides in
-`internal/coordinator`. Unknown `type` is ignored with a logged warning so a
+`internal/coordinator`. An unknown `type` is ignored and logged, so a
 newer peer does not break an older one (forward-compatible).
 
 ## Two registry roles (the seam that survives multiple replicas)
 
-wallfacerd runs **more than one replica**. A local instance's WSS load-balances
-to **one** replica (its home replica) and stays there for the connection's life
+With **more than one replica** of wallfacerd, a local instance's WSS
+load-balances to **one** replica (its home replica) and stays there for the
+connection's life
 (a single long-lived socket needs no session affinity); only that replica can
 `Send` down that socket. So the registry splits into two roles that must not be
 conflated, or every cross-replica query returns a partial view:
@@ -184,8 +188,9 @@ content data.
 
 Cross-replica state reuses the **shared managed Valkey** (`latere-valkey`,
 Redis-compatible, TLS `rediss://`), a cluster other Latere services share;
-wallfacer adds its own `kubernetes_secret` and namespaces every key
-under `wf:coord:*`. Config-gated by `WALLFACER_REDIS_URL`: **absent** selects
+wallfacer has its own secret for it and namespaces every key
+under `wf:coord:*`. Config-gated by `WALLFACER_REDIS_URL`, which the deployment
+sets and no code reads yet: **absent** selects
 `memDirectory` (local dev, current `replicas: 1`, byte-identical to single
 process); **present** selects `redisDirectory`. Parsed with `redis.ParseURL`
 (TLS auto).
@@ -299,7 +304,6 @@ never on the critical path of a local task.
 
 ## Open questions
 
-1. **Opt-in surface.** The concrete UI affordance (a settings toggle in
-   `frontend/src/`) and whether the default is per-instance or org-policy
-   enforced. Server default is off; the UI is the open part (parent open
-   question 1).
+1. **Opt-in surface.** The concrete UI affordance and whether the default is
+   per-instance or org-policy enforced. The server default is on for a signed-in
+   instance; the UI is the open part (parent open question 1).

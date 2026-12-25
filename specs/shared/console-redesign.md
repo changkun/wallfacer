@@ -4,7 +4,10 @@ status: complete
 depends_on:
   - specs/shared/visual-identity/theme-system.md
 affects:
-  - frontend/src/
+  - frontend/src/styles/
+  - frontend/src/ui/
+  - frontend/src/lib/
+  - frontend/src/shell/
   - frontend/tests/
   - frontend/scripts/ui-shots/
   - docs/guide/
@@ -62,7 +65,7 @@ same source and uses the tokens, but has styles of its own.
 | [agent-graph](console-redesign/agent-graph.md) | Agents and fleets |
 | [secondary-screens](console-redesign/secondary-screens.md) | Analytics, Routines, Mission Control, Whiteboard, Artifacts, Docs |
 | [settings](console-redesign/settings.md) | Settings |
-| [panels-and-overlays](console-redesign/panels-and-overlays.md) | Files, editor and terminal |
+| [panels-and-overlays](console-redesign/panels-and-overlays.md) | Dialogs, menus, files, editor and terminal |
 | [verification-and-docs](console-redesign/verification-and-docs.md) | Tests, browser checks and pictures |
 
 ## The page

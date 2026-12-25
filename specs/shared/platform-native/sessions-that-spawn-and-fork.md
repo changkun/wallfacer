@@ -7,10 +7,11 @@ depends_on:
 affects:
   - internal/runner/
   - internal/store/
-  - frontend/src/
+  - frontend/src/board/
+  - frontend/src/task/
 effort: xlarge
 created: 2026-10-02
-updated: 2026-10-02
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
