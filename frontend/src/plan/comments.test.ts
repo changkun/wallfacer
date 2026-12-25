@@ -113,14 +113,14 @@ describe('a thread', () => {
   it('keeps an answer that was not sent, and says why', async () => {
     await open();
     answers[POST] = new Refusal(502, 'The comment server does not answer.');
-    await press(/^P1 ?Person 1/);
+    await press(/^Person 1/);
     await write('My answer');
     expect(alerts()[0]).toBe('This was not sent. The comment server does not answer.');
     expect(card().querySelector('textarea')!.value).toBe('My answer');
   });
   it('is resolved, and comes back when resolved ones are shown', async () => {
     await open();
-    await press(/^P1 ?Person 1/);
+    await press(/^Person 1/);
     await press('Resolve');
     expect(server.sent(POST)).toEqual([{ op: 'resolve', spec: 'specs/a.md', thread_id: 't' }]);
     threads = [aThread({ line: 3, resolved: true, status: 'resolved' })];

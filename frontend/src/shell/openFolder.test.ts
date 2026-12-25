@@ -6,7 +6,7 @@ import { useConfigStore } from '../stores/config';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
-import { Refusal, alerts, control, fill, key, press, serve, settle, show, stores } from '../../tests/page';
+import { Refusal, alerts, control, fill, key, press, serve, settle, show, stores, wordsOf } from '../../tests/page';
 import FirstRunPage from './FirstRunPage.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
 
@@ -28,8 +28,8 @@ beforeEach(() => {
 const showMenu = () => show(WorkspaceMenu, { pinia, props: { collapsed: false } });
 const openMenu = async () => { await showMenu(); await press(/^Workspace: app/); };
 const field = () => document.querySelector<HTMLInputElement>('[role="combobox"]')!;
-const rows = () => [...document.querySelectorAll('[role="option"]')].map((el) => el.textContent!.replace(/\s+/g, ' ').trim());
-const selected = () => document.querySelector('[aria-selected="true"]')?.textContent!.trim();
+const rows = () => [...document.querySelectorAll('[role="option"]')].map(wordsOf);
+const selected = () => wordsOf(document.querySelector('[aria-selected="true"]')!);
 const isOpen = () => document.querySelector('.workspace-panel') !== null;
 
 describe('the menu of workspaces', () => {

@@ -166,10 +166,17 @@ export async function settle() {
   await nextTick();
 }
 
+/** The words of an element without those that a screen reader leaves out. */
+export function wordsOf(el: Element): string {
+  const said = el.cloneNode(true) as Element;
+  for (const mute of said.querySelectorAll('[aria-hidden="true"]')) mute.remove();
+  return (said.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
 /** The control with that name, as a person or a screen reader would find it. */
 export function control(name: string | RegExp, within: ParentNode = document): HTMLElement {
   const found = [...within.querySelectorAll<HTMLElement>('button, a, [role="option"], [role^="menuitem"], [role="switch"]')].find((el) => {
-    const label = (el.getAttribute('aria-label') ?? el.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const label = (el.getAttribute('aria-label') ?? wordsOf(el)).replace(/\s+/g, ' ').trim();
     return typeof name === 'string' ? label === name : name.test(label);
   });
   if (!found) throw new Error(`no control named ${name} in ${(within as HTMLElement).innerHTML ?? document.body.innerHTML}`);

@@ -145,6 +145,14 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+/* A bar, because a round dot on a card is a state. */
+.task-card__tag > i {
+  display: inline-block;
+  width: 3px;
+  height: 9px;
+  margin-right: 4px;
+  vertical-align: -1px;
+}
 .task-card__tag--warn { color: var(--warn-ink); }
 .task-card__tag--err { color: var(--err-ink); }
 

@@ -119,6 +119,16 @@
   --err: #a9373b;
   --purple: #6b4fa8;
 
+  /* What people name, a workspace or a tag, has a color by its name (lib/hue.ts).
+     None is amber or red, since those ask for attention. */
+  --hue-1: #2f6fcf;
+  --hue-2: #0d7d7b;
+  --hue-3: #2b7d4c;
+  --hue-4: #6b7412;
+  --hue-5: #b43c80;
+  --hue-6: #7a50c4;
+  --hue-fg: #ffffff;
+
   /* Status column chips read the ramp. */
   --col-backlog: #8a8780;
   --col-progress: var(--run);
@@ -200,6 +210,14 @@
   --run: #45b8ab;
   --err: #db8385;
   --purple: #b9a6e6;
+
+  --hue-1: #74a9fb;
+  --hue-2: #52c0bb;
+  --hue-3: #6cc08d;
+  --hue-4: #b3bd52;
+  --hue-5: #e886b9;
+  --hue-6: #b594f3;
+  --hue-fg: #181818;
 
   --col-backlog: #7c7b75;
 

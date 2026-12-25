@@ -161,6 +161,7 @@ describe('text can be read on every surface of every palette', () => {
       if (ratio < 4.5) poor.push(`${what}: ${ratio.toFixed(2)}`);
     };
     check('--accent-fg on --accent', t['--accent-fg'], t['--accent']);
+    for (const hue of Object.keys(t).filter((k) => /^--hue-\d$/.test(k))) check(`--hue-fg on ${hue}`, t['--hue-fg'], t[hue]);
     for (const s of SURFACES) {
       for (const ink of ['--ink', '--ink-2', '--ink-3']) {
         check(`${ink} on ${s}`, t[ink], t[s]);

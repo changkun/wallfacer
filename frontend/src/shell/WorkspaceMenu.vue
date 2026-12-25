@@ -9,6 +9,7 @@ import { usePlace } from '../ui/place';
 import { useConnection } from '../lib/connection';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
+import WorkspaceInitial from './WorkspaceInitial.vue';
 import WorkspaceList from './WorkspaceList.vue';
 
 defineProps<{ collapsed: boolean }>();
@@ -32,7 +33,6 @@ watch(() => workspaces.activeId, (id, before) => {
 });
 
 const name = computed(() => workspaces.activeName || 'No workspace');
-const initial = computed(() => [...name.value][0]?.toUpperCase());
 const connection = computed(() =>
   ({ ok: 'Connected', reconnecting: 'Connecting…', closed: 'Not connected' })[link.state]);
 </script>
@@ -43,7 +43,7 @@ const connection = computed(() =>
     :title="`${name} · ${connection}`" :aria-label="`Workspace: ${name}. ${connection}.`"
     aria-haspopup="dialog" :aria-expanded="open" @click="open = !open"
   >
-    <span class="workspace-initial" aria-hidden="true">{{ initial }}</span>
+    <WorkspaceInitial :name="name" />
     <span v-if="!collapsed" class="workspace-name">{{ name }}</span>
     <span class="workspace-conn" :class="`workspace-conn--${link.state}`" :data-conn="link.state" />
     <AppIcon v-if="!collapsed" name="chevron-down" :size="12" />
@@ -86,17 +86,6 @@ const connection = computed(() =>
 .workspace-button--fold {
   justify-content: center;
   padding: 0;
-}
-.workspace-initial {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 18px;
-  height: 18px;
-  border-radius: var(--r-xs);
-  background: var(--accent);
-  color: var(--accent-fg);
-  font: var(--fw-medium) var(--fs-10) / 1 var(--font-sans);
 }
 .workspace-name {
   flex: 1;

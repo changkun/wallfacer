@@ -13,6 +13,7 @@ import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
+import WorkspaceInitial from './WorkspaceInitial.vue';
 import WorkspacesProblem from './WorkspacesProblem.vue';
 import { useFolderChoice } from './useFolderChoice';
 
@@ -119,7 +120,7 @@ function activity(of: string): string {
             :id="`${id}-${w.id}`" class="workspace-pick" role="option" :aria-selected="row === w.id" :aria-current="workspaces.isActive(w.id) || undefined"
             :title="[workspaces.partsOf(w.id).label, ...w.folders].join('\n')" @click="run(w.id)" @mousemove="selected = w.id"
           >
-            <AppIcon name="folder" :size="14" />
+            <WorkspaceInitial :name="workspaces.partsOf(w.id).label" />
             <span class="workspace-text">
               <span class="workspace-label">{{ workspaces.partsOf(w.id).label }}</span>
               <span v-if="workspaces.partsOf(w.id).place" class="workspace-quiet path-line">{{ workspaces.partsOf(w.id).place }}</span>
@@ -189,7 +190,7 @@ function activity(of: string): string {
   color: var(--ink-3);
 }
 .workspace-pick > .workspace-check {
-  color: var(--accent-ink);
+  color: var(--ink);
 }
 .workspace-text {
   flex: 1;

@@ -28,6 +28,7 @@ import MarkedText from '../ui/MarkedText.vue';
 import { matches, type ShortcutId } from '../ui/shortcuts';
 import { useBoardStore } from './board';
 import { moveFocus } from './cardFocus';
+import { hueOf } from '../lib/hue';
 import { orderTags } from './tagBadge';
 
 const props = defineProps<{
@@ -147,7 +148,7 @@ onBeforeUnmount(() => clearTimeout(calm));
         <button
           type="button" class="task-card__tag" :class="t.tone && `task-card__tag--${t.tone}`"
           :title="`Show the tasks with the tag ${t.rawTag}`" @click="board.filterByTag(t.rawTag)"
-        >{{ t.label }}</button>
+        ><i v-if="t.kind === 'label'" :style="{ background: hueOf(t.rawTag) }" />{{ t.label }}</button>
       </li>
     </ul>
 

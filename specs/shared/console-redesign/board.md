@@ -68,7 +68,8 @@ From top to bottom, each line only when there is something to say:
    menu at the top right.
 
 The state is not written on the card, because the column says it. Color is spent
-on notes only.
+on notes, and on the short bar before a tag that a person gave, which has the
+color of its name.
 
 The arrow keys go from card to card, Enter opens one, and the filter finds words
 in the title, the text and the tags, marking them on the card.
