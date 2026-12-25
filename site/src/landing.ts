@@ -9,7 +9,7 @@ import { FILES, INSTALL, REPOSITORY, type Text } from './text.ts';
 
 export function landing(text: Text, assets: Assets): string {
   const root = rootOf(text.path);
-  const body = [hero(text, root), film(text, root, assets), autonomy(text), screens(text, root, assets), facts(text), install(text, root)].join('\n');
+  const body = [hero(text, root), way(text), film(text, root, assets), autonomy(text), screens(text, root, assets), planned(text), facts(text), install(text, root)].join('\n');
   return page({ path: text.path, title: text.title, description: text.description, text, body, assets });
 }
 
@@ -28,6 +28,13 @@ ${command(INSTALL, text)}
 </div>
 </div>
 <p class="runs"><span>${text.hero.runs}</span> ${agents.map((a) => `<span class="agent">${a.mark}${a.name}</span>`).join(' ')}</p>
+</section>`;
+}
+
+function way({ way: w }: Text): string {
+  return `<section class="way wide" aria-labelledby="way-title">
+<div class="heading"><h2 id="way-title">${w.title}</h2><p>${w.text}</p></div>
+<ol>${w.steps.map((step) => `<li><b>${step.name}</b><span>${step.text}</span></li>`).join('')}</ol>
 </section>`;
 }
 
@@ -87,6 +94,14 @@ function screens(text: Text, root: string, assets: Assets): string {
 <div class="screen">${shot(screen.picture, screen.alt, picture, s.enlarge)}<p>${screen.text} <a href="${root}${screen.page}" aria-label="${s.read}: ${screen.name}">${s.read}</a>${text.english}</p></div>
 </li>`).join('\n')}</ul>
 <p class="note">${s.more}</p>
+</section>`;
+}
+
+function planned(text: Text): string {
+  const { planned: p } = text;
+  return `<section class="facts wide" aria-labelledby="planned-title">
+<div class="heading"><h2 id="planned-title">${p.title}</h2><p>${p.text}</p></div>
+<dl>${p.rows.map((row) => `<div><dt><a href="${REPOSITORY}/blob/main/specs/${row.spec}.md">${row.name}</a>${text.english}</dt><dd>${row.text}</dd></div>`).join('')}</dl>
 </section>`;
 }
 

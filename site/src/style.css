@@ -96,7 +96,19 @@ section.hero { margin-top: clamp(36px, 6vw, 68px); }
 .runs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 26px; margin-top: 30px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 15px; }
 .agent { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-weight: var(--medium); }
 
-section.film { margin-top: 52px; }
+section.way { margin-top: 60px; }
+.way ol { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 28px; }
+.way li { position: relative; padding: 24px 16px 0 0; }
+.way li::before { content: ""; position: absolute; left: 0; top: 0; z-index: 1; width: 11px; height: 11px; border: 2px solid var(--ink); border-radius: 50%; background: var(--ink); }
+.way li::after { content: ""; position: absolute; left: 0; right: 0; top: 5px; border-top: 1px solid var(--ink-3); }
+/* The last step is not taken by Wallfacer. */
+.way li:last-child::before { background: var(--ground); }
+.way li:nth-last-child(2)::after { border-top-style: dashed; }
+.way li:last-child::after { display: none; }
+.way b { display: block; margin-bottom: 3px; }
+.way li > span { display: block; color: var(--ink-2); font-size: 14px; line-height: 1.5; }
+
+section.film { margin-top: 72px; }
 .film-frame { position: relative; overflow: hidden; aspect-ratio: var(--desktop); border: 1px solid var(--line); border-radius: 12px; background: var(--sunk); box-shadow: var(--shadow); }
 /* The border makes the inside of the frame a little wider than the film. Fitted into
    it, the film would leave a line at its side, where the still below it shows. */
@@ -160,6 +172,7 @@ section.film { margin-top: 52px; }
 .shot img { width: 100%; height: auto; }
 .shot-hint { position: absolute; right: 10px; bottom: 10px; display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
 
+.facts .heading { margin-bottom: 22px; }
 .facts dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px 40px; padding-top: 22px; border-top: 1px solid var(--line); }
 .facts dt { margin-bottom: 4px; }
 .facts dd { color: var(--ink-2); font-size: 15px; }
@@ -260,6 +273,13 @@ section.film { margin-top: 52px; }
   .contents { display: none; }
   .hero-row, .heading, .install { grid-template-columns: minmax(0, 1fr); }
   .heading h2 { margin-bottom: 10px; }
+  .way ol { grid-template-columns: minmax(0, 1fr); margin-top: 22px; }
+  .way li { padding: 0 0 18px 28px; }
+  .way li:last-child { padding-bottom: 0; }
+  .way li::before { top: 7px; }
+  .way li::after { inset: 7px auto -7px 5px; border-top: 0; border-left: 1px solid var(--ink-3); }
+  .way li:nth-last-child(2)::after { border-left-style: dashed; }
+  .way li > span { font-size: 15px; }
   .film-parts { grid-template-columns: repeat(2, 1fr); }
   .switches, .facts dl { grid-template-columns: repeat(2, 1fr); }
   .bricks li:nth-child(n) { grid-column: span 6; }

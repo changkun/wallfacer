@@ -63,9 +63,15 @@ describe('both languages', () => {
   test('describe the same switches, steps and screens', () => {
     const outline = (t: typeof en) => ({
       switches: t.autonomy.switches.map((s) => s.id), steps: t.autonomy.steps.map((s) => s.id),
-      screens: t.screens.list.map((s) => [s.picture, s.page]), parts: t.film.parts.length, facts: t.facts.rows.length, first: t.install.first.steps.map((s) => s.command),
+      screens: t.screens.list.map((s) => [s.picture, s.page]), way: t.way.steps.length, parts: t.film.parts.length, planned: t.planned.rows.map((r) => r.spec), facts: t.facts.rows.length, first: t.install.first.steps.map((s) => s.command),
     });
     expect(outline(zh)).toEqual(outline(en));
+  });
+  // Once a plan is built, it belongs to what the page shows and no longer to what comes.
+  test('call planned only what is a draft', async () => {
+    for (const { spec } of en.planned.rows) {
+      expect(await Bun.file(`../specs/${spec}.md`).text().catch(() => 'missing'), spec).toMatch(/^status: drafted$/m);
+    }
   });
   test('have a switch behind every step that Wallfacer can take over', () => {
     const idle = en.autonomy.switches.filter((s) => !en.autonomy.steps.some((step) => doerOf(step.id, [s.id]) === 'wallfacer'));

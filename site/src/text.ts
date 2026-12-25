@@ -15,6 +15,8 @@ export interface Text {
   english: string;
   /** The title is two sentences, each on lines of its own. */
   hero: { title: [string, string]; text: string; guide: string; runs: string };
+  /** The way of a piece of work. The last step is taken outside of Wallfacer. */
+  way: { title: string; text: string; steps: { name: string; text: string }[] };
   film: { title: string; note: string; play: string; pause: string; label: string; parts: { title: string; text: string }[] };
   autonomy: {
     title: string;
@@ -28,6 +30,8 @@ export interface Text {
     between: string;
   };
   screens: { title: string; list: { picture: string; page: string; name: string; short: string; text: string; alt: string }[]; more: string; read: string; enlarge: string };
+  /** What is designed and not built. Each row names its spec, which has to be a draft. */
+  planned: { title: string; text: string; rows: { spec: string; name: string; text: string }[] };
   facts: { title: string; rows: { name: string; text: string }[] };
   install: {
     title: string;
@@ -60,9 +64,22 @@ export const en: Text = {
   copy: { label: 'Copy', done: 'Copied', failed: 'Selected, copy it now' },
   hero: {
     title: ['Full autonomy when you trust it.', 'Full control when you don’t.'],
-    text: 'Wallfacer is an autonomous engineering platform. Talk an idea through, write it down as a spec and split it into tasks. Agents write, test, review and merge the code. You decide which steps run by themselves, and you can always see each step, each changed line and the cost. It is open source and runs on your computer.',
+    text: 'Wallfacer is an autonomous engineering platform. Agents plan the work with you, build it, check it and merge it. You decide which of these steps run by themselves, and can look into each one at any time. It is open source and runs on your computer.',
     guide: 'Read the guide',
     runs: 'It runs the agents you already use:',
+  },
+  way: {
+    title: 'Every step from an idea to a release',
+    text: 'Agents write code faster than anyone can read it. So Wallfacer brings the engineering around the code as well: a plan before it, a way to check each task, a review before the merge, and a record of every step.',
+    steps: [
+      { name: 'Prompt', text: 'Talk an idea through with an agent that reads your code.' },
+      { name: 'Spec', text: 'Write down what to build, as a file in your repository.' },
+      { name: 'Task', text: 'Split it into tasks that know what they wait for and how they are checked.' },
+      { name: 'Code', text: 'Agents work side by side, each in its own copy of the project.' },
+      { name: 'Oversight', text: 'Other agents test and review the change. You read their findings and comment on any line.' },
+      { name: 'Ship', text: 'Accepted work is merged into your branch and pushed.' },
+      { name: 'Production', text: 'The push starts the deployment you already have.' },
+    ],
   },
   film: {
     title: 'One task, from description to merge',
@@ -108,6 +125,15 @@ export const en: Text = {
     more: 'The console also has chats with an agent, a file editor and a terminal. One search finds tasks, specs, commands and pages of the guide.',
     read: 'Read more in the guide', enlarge: 'Enlarge the picture',
   },
+  planned: {
+    title: 'Planned: the same steps for a whole team',
+    text: 'Today, each person runs a Wallfacer of their own. These parts are designed and not built yet.',
+    rows: [
+      { spec: 'cloud/local-edge-and-server', name: 'Teams and organizations', text: 'Everyone works on the same board, and the work of each organization stays apart. You sign in with GitHub or the sign-in of your company.' },
+      { spec: 'shared/comments-on-artifacts', name: 'Comments on everything', text: 'Point at a place in a spec, a change or a page and say what is wrong. The agent makes the next version from what the team wrote.' },
+      { spec: 'local/live-serve', name: 'Live preview', text: 'Start your app from the copy that a task works in, and try the change before you accept it.' },
+    ],
+  },
   facts: {
     title: 'Your code, your computer, your costs',
     rows: [
@@ -147,9 +173,22 @@ export const zh: Text = {
   copy: { label: '复制', done: '已复制', failed: '已选中，请手动复制' },
   hero: {
     title: ['放心时，它自主完成。', '不放心时，你全程掌控。'],
-    text: 'Wallfacer 是一个自主软件工程平台。先和 agent 聊清想法，写成设计文档，再拆分成任务，由 agent 编写、测试、评审并合并代码。哪些步骤自动进行由你决定，每一步操作、每一行改动和花费都随时可以查看。它是开源软件，在你自己的电脑上运行。',
+    text: 'Wallfacer 是一个自主软件工程平台。agent 和你一起设计，然后编写、检查并合并代码。哪些步骤自动进行由你决定，每一步也都可以随时查看。它是开源软件，在你自己的电脑上运行。',
     guide: '阅读指南',
     runs: '支持你已经在用的 agent：',
+  },
+  way: {
+    title: '从想法到发布的每一步',
+    text: 'agent 写代码的速度，已经超过了人阅读的速度。所以 Wallfacer 也负责代码前后的工程环节：动手前有设计，每个任务有检查标准，合并前有评审，每一步都有记录。',
+    steps: [
+      { name: '想法', text: '和读得懂你代码的 agent 一起讨论。' },
+      { name: '设计文档', text: '写清楚要做什么，作为文件保存在仓库里。' },
+      { name: '任务', text: '拆分成任务，写明先后依赖和检查方法。' },
+      { name: '代码', text: '多个 agent 同时工作，各用一份独立的项目副本。' },
+      { name: '监督', text: '其他 agent 测试并评审改动。你查看结论，可以评论任何一行。' },
+      { name: '交付', text: '验收后的改动合并到你的分支并推送。' },
+      { name: '上线', text: '推送后，由你现有的部署流程接手。' },
+    ],
   },
   film: {
     title: '一个任务，从创建到合并',
@@ -194,6 +233,15 @@ export const zh: Text = {
     ],
     more: '控制台里还有与 agent 的对话、文件编辑器和终端，并可以搜索任务、设计文档、命令和指南。控制台和指南目前只有英文。',
     read: '在指南中阅读', enlarge: '放大图片',
+  },
+  planned: {
+    title: '计划中：整个团队一起走完这些步骤',
+    text: '目前每个人各自运行自己的 Wallfacer。以下功能已有设计，尚未实现。',
+    rows: [
+      { spec: 'cloud/local-edge-and-server', name: '团队与组织', text: '所有人使用同一块看板，不同组织的工作互相隔离。可以用 GitHub 或公司自己的登录方式登录。' },
+      { spec: 'shared/comments-on-artifacts', name: '处处可以评论', text: '在设计文档、代码改动或页面上指出问题，agent 根据团队的意见做出下一版。' },
+      { spec: 'local/live-serve', name: '实时预览', text: '直接从任务的项目副本启动你的应用，先试用，再决定是否验收。' },
+    ],
   },
   facts: {
     title: '你的代码、电脑和花费',
