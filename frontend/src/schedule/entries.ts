@@ -2,7 +2,7 @@
 // routine and the tasks that start later, on the days on which they take place.
 import type { Calendar, PlannedEvent, Schedule, Task } from '../api/types';
 import { addDays, dayNamedBy, startOfDay } from '../lib/days';
-import { instant } from '../lib/format';
+import { date, dayName, instant, time } from '../lib/format';
 import { hueOf } from '../lib/hue';
 import { taskName } from '../task/dependencies';
 
@@ -31,6 +31,18 @@ export const colorOf = (calendar: Calendar) => calendar.color || (calendar.id ==
 
 /** What an event is called when its calendar does not say. */
 export const eventTitle = (event: Pick<PlannedEvent, 'title'>) => event.title || 'Busy';
+
+/** "Today, Dec 25, 14:00 to 15:00", "Today, Dec 25, all day" */
+export function eventWhen({ start, end, all_day }: Pick<PlannedEvent, 'start' | 'end' | 'all_day'>, now: number): string {
+  const day = (ms: number) => `${dayName(ms, now)}, ${date(ms, now)}`;
+  if (all_day) {
+    const [first, last] = [dayNamedBy(start), addDays(dayNamedBy(end), -1)];
+    return last > first ? `${day(first)} to ${date(last, now)}` : `${day(first)}, all day`;
+  }
+  const from = `${day(instant(start))}, ${time(start)}`;
+  if (instant(end) === instant(start)) return from;
+  return date(start) === date(end) ? `${from} to ${time(end)}` : `${from} to ${date(end, now)}, ${time(end)}`;
+}
 
 /** One event of a series is told apart by its time. */
 export const eventKey = (event: Pick<PlannedEvent, 'calendar' | 'uid' | 'start'>) => [event.calendar, event.uid, instant(event.start)].join('/');

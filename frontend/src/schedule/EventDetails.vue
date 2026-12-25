@@ -4,14 +4,12 @@
 import { computed, onMounted, ref } from 'vue';
 import { api } from '../api/client';
 import type { Calendar, PlannedEvent } from '../api/types';
-import { addDays, dayNamedBy } from '../lib/days';
-import { date, dayName, instant, time } from '../lib/format';
 import { ANSWER } from '../lib/labels';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import AppMenu from '../ui/AppMenu.vue';
 import { useDialogStore } from '../ui/dialog';
-import { colorOf, eventTitle, OWN } from './entries';
+import { colorOf, eventTitle, eventWhen, OWN } from './entries';
 import PlanField from './PlanField.vue';
 
 const props = defineProps<{ event: PlannedEvent; calendar?: Calendar; now: number }>();
@@ -25,18 +23,6 @@ const dialog = useDialogStore();
 const title = computed(() => eventTitle(props.event));
 const mine = computed(() => props.event.calendar === OWN);
 const isAddress = (text = '') => /^https?:\/\/\S+$/.test(text);
-
-const day = (ms: number) => `${dayName(ms, props.now)}, ${date(ms, props.now)}`;
-const when = computed(() => {
-  const { start, end, all_day } = props.event;
-  if (all_day) {
-    const [first, last] = [dayNamedBy(start), addDays(dayNamedBy(end), -1)];
-    return last > first ? `${day(first)} to ${date(last, props.now)}` : `${day(first)}, all day`;
-  }
-  const from = `${day(instant(start))}, ${time(start)}`;
-  if (instant(end) === instant(start)) return from;
-  return date(start) === date(end) ? `${from} to ${time(end)}` : `${from} to ${date(end, props.now)}, ${time(end)}`;
-});
 
 const repeats = computed(() => (props.event.occurrence ? 'One of a series' : ''));
 
@@ -67,7 +53,7 @@ async function remove(which: 'one' | 'all') {
       <button type="button" class="icon-btn sm" title="Close" aria-label="Close the event" @click="emit('close')"><AppIcon name="close" :size="14" /></button>
     </header>
     <ul class="event__facts">
-      <li title="When"><AppIcon name="routines" :size="13" /> {{ when }}</li>
+      <li title="When"><AppIcon name="routines" :size="13" /> {{ eventWhen(event, now) }}</li>
       <li v-if="repeats" title="How often"><AppIcon name="refresh" :size="13" /> {{ repeats }}</li>
       <li v-if="event.place" title="Where">
         <AppIcon name="pin" :size="13" /> <a v-if="isAddress(event.place)" :href="event.place" target="_blank" rel="noopener noreferrer">{{ event.place }}</a><template v-else>{{ event.place }}</template>
