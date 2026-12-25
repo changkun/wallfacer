@@ -221,6 +221,63 @@ It reads its settings from the environment only, not from `~/.wallfacer/.env`:
 
 `GET /` shows the value of `WALLFACER_COORDINATION_URL` that leads to the server. Behind a proxy it is right when the proxy passes on `Host` and sets `X-Forwarded-Proto`. `/livez` and `/readyz` are for health checks.
 
+#### Signing in
+
+People sign in to the server with an account they already have. Google and GitHub are known by name; any other service works that speaks OpenID Connect, such as Keycloak, Entra ID, Okta or latere.ai. Several can be on at once, and each gets a button.
+
+| Variable | Default | Description |
+|---|---|---|
+| `WALLFACER_URL` | | Address at which people open the server, such as `https://wallfacer.example.com`. The services send the browser back to it, and the links of invitations begin with it |
+| `WALLFACER_SIGNIN` | | Services to sign in with, in the order of their buttons: `google`, `github`, or a word of your own in letters and digits, such as `company` |
+| `WALLFACER_SIGNIN_<SERVICE>_CLIENT_ID` | | Client ID that the service gave you |
+| `WALLFACER_SIGNIN_<SERVICE>_CLIENT_SECRET` | | Client secret, where the service gave one. Google and GitHub always do |
+| `WALLFACER_SIGNIN_<SERVICE>_ISSUER` | that of Google, or `https://github.com` | Address of the service. It has to begin with `https://`. For GitHub, set it only to use a GitHub Enterprise Server |
+| `WALLFACER_SIGNIN_<SERVICE>_NAME` | `Google`, `GitHub`, or the word itself | Name on the button |
+
+For example:
+
+```
+WALLFACER_URL=https://wallfacer.example.com
+WALLFACER_SIGNIN=google,github,company
+WALLFACER_SIGNIN_GOOGLE_CLIENT_ID=…
+WALLFACER_SIGNIN_GOOGLE_CLIENT_SECRET=…
+WALLFACER_SIGNIN_GITHUB_CLIENT_ID=…
+WALLFACER_SIGNIN_GITHUB_CLIENT_SECRET=…
+WALLFACER_SIGNIN_COMPANY_ISSUER=https://login.example.com
+WALLFACER_SIGNIN_COMPANY_CLIENT_ID=…
+WALLFACER_SIGNIN_COMPANY_NAME=Example Inc.
+```
+
+The server does not start when a setting is missing or wrong, and says which one. People, organizations and sessions are kept in the database of `WALLFACER_DATABASE_URL`.
+
+A sign-in asks for the name, the email address and the picture of a person, and for no access to anything they have there. The email address is shown to the members of their organizations and is not used to recognize them: whoever signs in with two services has two accounts, unless they add the second service under **Account → Ways to sign in**.
+
+**Everybody whom a service lets in can sign in.** A new person gets an organization of their own and sees no other until somebody invites them. To let in fewer people, limit it at the service, as described below.
+
+##### Register at Google
+
+1. Open the [Google Cloud console](https://console.cloud.google.com/auth/clients), choose or create a project, and set up its consent screen when asked. **Internal** lets in the people of your Google Workspace only. **External** lets in every Google account once the app is published, and until then the test users that you list.
+2. Under **Clients**, choose **Create client** and the type **Web application**.
+3. Under **Authorized redirect URIs**, enter `<WALLFACER_URL>/signin/google/callback`, such as `https://wallfacer.example.com/signin/google/callback`.
+4. Copy the client ID and the client secret into the settings.
+
+Google accepts an address without `https://` only for `localhost`.
+
+##### Register at GitHub
+
+An OAuth app and a GitHub App both work. In your account or your organization, open **Settings → Developer settings**.
+
+- **OAuth app**: choose **OAuth Apps → New OAuth app**. Enter the address of the server as **Homepage URL**, and `<WALLFACER_URL>/signin/github/callback` as **Authorization callback URL**. Every GitHub account can sign in.
+- **GitHub App**: choose **GitHub Apps → New GitHub App**. Enter the address of the server as **Homepage URL**, and `<WALLFACER_URL>/signin/github/callback` as **Callback URL**. Turn off **Active** under **Webhook**, and give no permissions. **Only on this account** lets in the members of the organization that owns the app, **Any account** every GitHub account.
+
+Then choose **Generate a new client secret**, and copy it and the client ID into the settings. A GitHub App also shows an App ID, which is another number and does not work here.
+
+GitHub gives the email address only of people who show it on their profile. For the others it stays empty.
+
+##### Register at another service
+
+Create a client for a web application with the *authorization code* flow, and enter `<WALLFACER_URL>/signin/<service>/callback` as its redirect address, with the word from `WALLFACER_SIGNIN` in place of `<service>`. The issuer is the address below which the service has `/.well-known/openid-configuration`.
+
 ## Environment variables
 
 Where a variable is read from depends on what it is for:
