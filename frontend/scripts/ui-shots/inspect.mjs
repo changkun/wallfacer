@@ -1,0 +1,109 @@
+// What every screen of the console must keep, whatever it shows. The function
+// runs inside the page and returns a sentence for each thing that is wrong.
+export function inspect({ foreign }) {
+  const found = [];
+  const say = (rule, el, more = '') => found.push(`${rule}: ${describe(el)}${more && ` ${more}`}`);
+
+  function describe(el) {
+    const text = (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 50);
+    const mark = [...el.classList].slice(0, 2).map((c) => `.${c}`).join('');
+    return `<${el.tagName.toLowerCase()}${mark}>${text && ` “${text}”`}`;
+  }
+  const style = (el) => getComputedStyle(el);
+  const parents = function* (el) { for (let p = el.parentElement; p; p = p.parentElement) yield p; };
+  /** The part of an element that its scrolling and cutting parents let through. */
+  function shown(el) {
+    let { left, top, right, bottom } = el.getBoundingClientRect();
+    const cut = (r) => { left = Math.max(left, r.left); top = Math.max(top, r.top); right = Math.min(right, r.right); bottom = Math.min(bottom, r.bottom); };
+    for (const p of parents(el)) if (style(p).overflow !== 'visible') cut(p.getBoundingClientRect());
+    cut({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
+    return right - left > 1 && bottom - top > 1 ? { left, top, right, bottom } : null;
+  }
+  const visible = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0;
+  const outside = (el) => !foreign || !el.closest(foreign);
+
+  // A dialog takes all presses, so only what is on top of the page counts.
+  const dialogs = [...document.querySelectorAll('[aria-modal="true"]')].filter(visible);
+  const top = dialogs.at(-1) ?? document.body;
+  const all = [...top.querySelectorAll('*')].filter((el) => visible(el) && outside(el));
+
+  // 1. The page never scrolls sideways.
+  const wide = document.documentElement.scrollWidth - innerWidth;
+  if (wide > 1) found.push(`the page is ${wide}px wider than the window`);
+
+  // 2. A control has a name, lies inside the window, and nothing covers it but
+  //    what floats over the page: a menu, a window, the open navigation.
+  const CONTROL = 'a[href], button, input:not([type=hidden]), select, textarea, [role=button], [role=tab], [role=option], [role=menuitem], [role=switch], [role=combobox]';
+  for (const el of all.filter((e) => e.matches(CONTROL))) {
+    const label = el.labels?.[0]?.textContent ?? '';
+    const by = (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join('');
+    const name = [el.getAttribute('aria-label'), by, label, el.textContent, el.title, el.placeholder, el.querySelector('img')?.alt].find((t) => t?.trim());
+    if (!name) say('a control without a name', el, el.outerHTML.slice(0, 120));
+    const box = shown(el);
+    if (!box) continue;
+    const real = el.getBoundingClientRect();
+    const scrolls = [...parents(el)].some((p) => /auto|scroll/.test(style(p).overflowX) && p.scrollWidth > p.clientWidth + 1);
+    if (!scrolls && real.right > innerWidth + 1) say('a control leaves the window', el, `by ${Math.round(real.right - innerWidth)}px`);
+    const x = (box.left + box.right) / 2, y = (box.top + box.bottom) / 2;
+    const hit = document.elementFromPoint(x, y);
+    const floats = hit && [hit, ...parents(hit)].some((p) => style(p).position === 'fixed' && !p.contains(el));
+    if (hit && !floats && !el.contains(hit) && !hit.contains(el) && !el.labels?.[0]?.contains(hit) && !hit.closest('label')?.contains(el)) {
+      say('a control is covered', el, `by ${describe(hit)}`);
+    }
+  }
+
+  // 3. Text can be read against what is behind it, and what is cut off can be
+  //    read in full somewhere.
+  const canvas = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const rgba = (color) => {
+    canvas.clearRect(0, 0, 1, 1);
+    canvas.fillStyle = color;
+    canvas.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = canvas.getImageData(0, 0, 1, 1).data;
+    return [r, g, b, a / 255];
+  };
+  const over = ([r, g, b, a], [R, G, B]) => [r * a + R * (1 - a), g * a + G * (1 - a), b * a + B * (1 - a), 1];
+  const light = ([r, g, b]) => [r, g, b].map((c) => c / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  function behind(el) {
+    const layers = [];
+    for (const p of [el, ...parents(el)]) {
+      if (style(p).backgroundImage !== 'none') return null;
+      const c = rgba(style(p).backgroundColor);
+      if (c[3] > 0) layers.push(c);
+      if (c[3] === 1) break;
+    }
+    return layers.reverse().reduce((under, c) => over(c, under), [255, 255, 255, 1]);
+  }
+  const seen = new Set();
+  for (const el of all) {
+    const text = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.data).join('').trim();
+    if (!text || !shown(el) || el.closest('svg, [aria-hidden="true"], :disabled, [aria-disabled="true"], .shiki, .hljs')) continue;
+    const s = style(el);
+    const ground = behind(el);
+    if (ground) {
+      const faint = [el, ...parents(el)].reduce((o, p) => o * Number(style(p).opacity), 1);
+      const ink = rgba(s.color);
+      const [a, b] = [light(over([ink[0], ink[1], ink[2], ink[3] * faint], ground)), light(ground)].sort((x, y) => y - x);
+      const ratio = (a + 0.05) / (b + 0.05);
+      const size = parseFloat(s.fontSize);
+      const need = size >= 24 || (size >= 18.6 && Number(s.fontWeight) >= 700) ? 3 : 4.5;
+      const key = `${s.color} ${ground.map(Math.round)}`;
+      if (ratio < need - 0.02 && !seen.has(key)) { seen.add(key); say('text is too faint', el, `(${ratio.toFixed(1)}:1, wants ${need}:1)`); }
+    }
+    if (/hidden|clip/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 1) {
+      const full = [el, ...parents(el)].some((p) => p.title || p.getAttribute('aria-label')) || el.querySelector('[title]');
+      if (!full) say('text is cut off and nothing shows the rest', el, `(${el.scrollWidth - el.clientWidth}px missing)`);
+    }
+  }
+
+  // 4. The material is matte, and an id stands for one element.
+  for (const el of all) {
+    const glass = style(el).backdropFilter;
+    if (glass && glass !== 'none') say('an element blurs what is behind it', el);
+  }
+  const ids = new Map();
+  for (const el of document.querySelectorAll('[id]')) if (outside(el)) ids.set(el.id, (ids.get(el.id) ?? 0) + 1);
+  for (const [id, n] of ids) if (n > 1) found.push(`the id “${id}” is on ${n} elements`);
+  return [...new Set(found)];
+}

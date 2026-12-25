@@ -37,7 +37,7 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--accent);
+  color: var(--accent-ink);
   text-decoration: none;
   cursor: pointer;
 }
@@ -108,7 +108,7 @@ button {
 }
 .btn.ghost:hover {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   border-color: var(--accent-line);
 }
 .btn.ghost:disabled {
@@ -120,7 +120,7 @@ button {
    one beside it that cancels. */
 .btn.danger {
   background: var(--tint-red);
-  color: var(--err);
+  color: var(--err-ink);
   border-color: color-mix(in srgb, var(--err) 35%, transparent);
 }
 .btn.danger:hover {
@@ -187,12 +187,12 @@ button {
 }
 .icon-btn:hover,
 .icon-btn.on {
-  color: var(--accent);
+  color: var(--accent-ink);
   background: var(--accent-soft);
   border-color: var(--accent-line);
 }
 .icon-btn.danger:hover {
-  color: var(--err);
+  color: var(--err-ink);
   background: color-mix(in srgb, var(--err) 12%, transparent);
   border-color: color-mix(in srgb, var(--err) 35%, transparent);
 }
@@ -236,27 +236,27 @@ button {
 }
 .pill-brand {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .pill-ok {
   background: var(--tint-green);
-  color: var(--ok);
+  color: var(--ok-ink);
 }
 .pill-warn {
   background: var(--tint-amber);
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 .pill-run {
   background: var(--tint-blue);
-  color: var(--run);
+  color: var(--run-ink);
 }
 .pill-err {
   background: var(--tint-red);
-  color: var(--err);
+  color: var(--err-ink);
 }
 .pill-pub {
   background: var(--tint-plum);
-  color: var(--purple);
+  color: var(--purple-ink);
 }
 
 /* ---- cards and rows ---- */

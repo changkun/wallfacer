@@ -150,10 +150,8 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 			b := newBench(t, []string{t.TempDir()}, taskRules(tc.replies...), withEnv(t, "CODEX_DEFAULT_MODEL=codex-own"))
 			var stopped []string
 			b.SetStopReasonHandler(func(_ uuid.UUID, reason string) { stopped = append(stopped, reason) })
+			tc.opts.ModelOverride = tc.model
 			task := b.addTask(store.TaskStatusInProgress, tc.opts)
-			if err := b.store.UpdateTaskModelOverride(context.Background(), task.ID, tc.model); err != nil {
-				t.Fatal(err)
-			}
 			task = b.run(task, "go", tc.session)
 
 			if task.Status != tc.status {
@@ -460,5 +458,33 @@ func TestEdge_ShutdownStopsAgents(t *testing.T) {
 	b.settle()
 	if n := len(b.launches()); n > 1 {
 		t.Errorf("launched %d agents, want none after the shutdown", n)
+	}
+}
+
+// A task that was cancelled or deleted while its agent worked gets no further
+// turn, also when nothing stopped the agent.
+func TestRun_EndsWithItsTask(t *testing.T) {
+	t.Parallel()
+	for name, end := range map[string]func(*store.Store, uuid.UUID) error{
+		"cancelled": func(s *store.Store, id uuid.UUID) error { return s.CancelTask(context.Background(), id) },
+		"deleted":   func(s *store.Store, id uuid.UUID) error { return s.DeleteTask(context.Background(), id, "") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			first := ends("part", "max_tokens", false)
+			first.Hold = true
+			b := newBench(t, []string{t.TempDir()}, taskRules(first, says("too late")))
+			task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
+			b.RunBackground(task.ID, "go", "", false)
+			waitUntil(t, "the agent works", func() bool { return len(b.taskLaunches()) == 1 })
+			if err := end(b.store, task.ID); err != nil {
+				t.Fatal(err)
+			}
+			b.release()
+			b.settle()
+			if n := len(b.taskLaunches()); n != 1 {
+				t.Errorf("%d agents worked on the task, want the first alone", n)
+			}
+		})
 	}
 }

@@ -40,7 +40,7 @@ defineProps<{
   font-size: var(--fs-base);
 }
 .load-error > svg {
-  color: var(--err);
+  color: var(--err-ink);
 }
 .load-error__text {
   flex: 1;

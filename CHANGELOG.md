@@ -263,6 +263,29 @@ committed: the commit log already holds that.
 - The parallel limit of a workspace holds as soon as it is set. It was only used
   after a restart of the server.
 
+- A change to the prompt, the settings or the limits of a task that has left the
+  backlog is refused with a sentence. It was answered as done and dropped. The
+  limits of a task that waits or has failed can be raised, now also its time.
+
+- Deleting a running task stops its agent. The agent went on in a working copy
+  that was gone, and the task came back from the trash as running. A task whose
+  changes are being committed can be deleted when that is done, and one that
+  cannot be moved to the trash keeps its work.
+
+- A spec whose task is being committed can be taken back from the board when that
+  is done. The commit was cancelled halfway.
+
+- The changes of a task whose agent names no session are committed when the task
+  is done. They were left behind in its working copy, and the task was shown as
+  done.
+
+- The token budget of a review counts new tokens only, for the author of the work
+  as for its critics. The author reads its long session from the cache in every
+  round, which used the budget up and left many reviews unfinished.
+
+- A task that is cancelled between two turns of its agent does not start the
+  next one.
+
 - A routine runs an interval after its last run, also when the server was
   restarted in between; one that is overdue runs at once. Every restart began
   the interval again.

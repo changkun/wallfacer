@@ -28,8 +28,8 @@ func TestScheduledTaskPromotedOnTime(t *testing.T) {
 		t.Fatal(err)
 	}
 	due := time.Now().Add(200 * time.Millisecond)
-	if err := h.store.UpdateTaskScheduledAt(ctx, task.ID, &due); err != nil {
-		t.Fatalf("UpdateTaskScheduledAt: %v", err)
+	if err := h.store.EditTask(ctx, task.ID, store.TaskEdit{Schedule: &store.Schedule{At: &due}}); err != nil {
+		t.Fatalf("EditTask: %v", err)
 	}
 
 	// First call: task is not yet due, should stay in backlog.
@@ -65,8 +65,8 @@ func TestScheduledTaskTimerCancelsOnContextDone(t *testing.T) {
 		t.Fatal(err)
 	}
 	due := time.Now().Add(200 * time.Millisecond)
-	if err := h.store.UpdateTaskScheduledAt(ctx, task.ID, &due); err != nil {
-		t.Fatalf("UpdateTaskScheduledAt: %v", err)
+	if err := h.store.EditTask(ctx, task.ID, store.TaskEdit{Schedule: &store.Schedule{At: &due}}); err != nil {
+		t.Fatalf("EditTask: %v", err)
 	}
 
 	// Arm the timer.

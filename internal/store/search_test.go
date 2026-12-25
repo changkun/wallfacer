@@ -412,9 +412,9 @@ func TestSearchIndex_UpdateTaskTitle(t *testing.T) {
 	}
 }
 
-// TestSearchIndex_UpdateTaskBacklog verifies the search index is updated when a
-// task's prompt changes via UpdateTaskBacklog.
-func TestSearchIndex_UpdateTaskBacklog(t *testing.T) {
+// TestSearchIndex_EditTask verifies the search index is updated when a
+// task's prompt changes via EditTask.
+func TestSearchIndex_EditTask(t *testing.T) {
 	s := newTestStore(t)
 	task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original prompt content", Timeout: 60, Kind: TaskKindTask})
 	if err != nil {
@@ -422,8 +422,8 @@ func TestSearchIndex_UpdateTaskBacklog(t *testing.T) {
 	}
 
 	newPrompt := "completely-different-backlog-prompt"
-	if err := s.UpdateTaskBacklog(bg(), task.ID, &newPrompt, nil, nil, nil, nil, nil, nil); err != nil {
-		t.Fatalf("UpdateTaskBacklog: %v", err)
+	if err := s.EditTask(bg(), task.ID, TaskEdit{Prompt: &newPrompt}); err != nil {
+		t.Fatalf("EditTask: %v", err)
 	}
 
 	// Old prompt must not match.

@@ -111,12 +111,14 @@ Alternatively, the user can mark the task done from `waiting`, which skips furth
 
 Any task in `backlog`, `in_progress`, `waiting`, or `failed` can be cancelled via `PATCH /api/tasks/{id}` with `{"status": "cancelled"}`. The handler:
 
-1. **Kills the host process** (if `in_progress`). Sends `SIGTERM`, escalating to `SIGKILL` after 5 s if the process is still running (`internal/executor/host.go`). The running goroutine detects the cancelled status and exits without overwriting it to `failed`.
-2. **Cleans up worktrees**, removes the git worktree and deletes the task branch, discarding all prepared changes.
-3. **Sets status to `cancelled`** and appends a `state_change` event.
+1. **Sets status to `cancelled`**. A run that is between two turns has no process to stop; it reads the status before it starts the next one.
+2. **Stops the agents**. Sends `SIGTERM`, escalating to `SIGKILL` after 5 s if the process is still running (`internal/executor/host.go`), and appends a `state_change` event.
+3. **Cleans up worktrees**, removes the git worktree and deletes the task branch, discarding all prepared changes.
 4. **Preserves history**, `data/<uuid>/traces/` and `data/<uuid>/outputs/` are left intact so execution logs, token usage, and the event timeline remain visible.
 
 From `cancelled`, the user can retry the task (moves it back to `backlog`) to restart from scratch.
+
+Deleting a task takes the same steps in the same order. One that was `in_progress` is stored as cancelled as well, so that is what it is when it is restored. A task in `committing` cannot be deleted: its worktrees are in use.
 
 ## Failure Categorization
 
@@ -277,7 +279,7 @@ Tasks can declare dependencies on other tasks via `DependsOn []string` (a list o
 
 ### Checks When Tasks Are Created or Changed
 
-`POST /api/tasks`, `POST /api/tasks/batch` and `PATCH /api/tasks/{id}` take the same settings and check them in the same place (`checkSettings` and `checkDependencies` in `internal/handler/task_settings.go`). A value that cannot be used is refused, never dropped or corrected: a time limit outside 0 to 1440 minutes, a negative cost or token limit, an unknown agent, activity or flow, an agent that is not signed in, a pattern that does not compile, a dependency that does not exist, and a dependency that would make tasks wait for each other. Every check runs before anything is stored, so a refused request creates no task.
+`POST /api/tasks`, `POST /api/tasks/batch` and `PATCH /api/tasks/{id}` take the same settings and check them in the same place (`checkSettings` and `checkDependencies` in `internal/handler/task_settings.go`). A value that cannot be used is refused, never dropped or corrected: a time limit outside 0 to 1440 minutes, a negative cost or token limit, an unknown agent, activity or flow, an agent that is not signed in, a pattern that does not compile, a dependency that does not exist, and a dependency that would make tasks wait for each other. Every check runs before anything is stored, so a refused request creates no task. A change is one save (`Store.EditTask`): it is made as a whole or not at all.
 
 A task is created with everything the request asks for in one write. The tasks of a batch are created all or not at all (`Store.CreateTasks`).
 

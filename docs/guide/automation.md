@@ -53,7 +53,7 @@ Verified waiting tasks move to done automatically. The gate depends on the verif
 - **Test gate** (default): the task's last test result is `pass`. As a shortcut, a task that ended naturally (`end_turn` stop reason) and was never tested qualifies, but only while auto-test is off; with auto-test on, testing runs first.
 - **Review gate**: when Review supersedes the test agent for a task, the gate is a clean Review verdict: the critics finished and nothing they raised stands. The test-pass and natural-completion shortcuts do not apply.
 
-In addition, every worktree must be up to date with the default branch and free of merge conflicts. Tasks with a session go through the commit pipeline (committing state, commit message generation); sessionless tasks move straight to done. Tasks that failed testing are never auto-submitted.
+In addition, every worktree must be up to date with the default branch and free of merge conflicts. The task then goes through the commit pipeline (committing state, commit message generation). Tasks that failed testing are never auto-submitted.
 
 ### Catch up: the waiting-sync watcher
 
@@ -81,7 +81,7 @@ Depth knobs, as environment variables:
 |---|---|---|
 | `WALLFACER_REVIEW_FORKS` | 1 | Independent critic forks per run |
 | `WALLFACER_REVIEW_ROUNDS` | 3 | Round cap per fork (attack, rebuttal, re-assessment) |
-| `WALLFACER_REVIEW_COST_CAP` | 50000 | Soft token budget per run |
+| `WALLFACER_REVIEW_COST_CAP` | 50000 | Soft token budget per run. Tokens read from or written to the cache do not count |
 
 The defaults are a minimum-cost floor, not a recommended depth; fewer than 3 rounds would end a debate before the critic sees the rebuttal.
 

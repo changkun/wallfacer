@@ -110,7 +110,7 @@ function onEnter() {
   color: var(--ink);
 }
 .branch-button > svg {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .branch-button > span,
 .branch-item > span {
@@ -161,7 +161,7 @@ function onEnter() {
   color: var(--ink-3);
 }
 .branch-item[aria-current] > svg {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .branch-unchecked {
   visibility: hidden;

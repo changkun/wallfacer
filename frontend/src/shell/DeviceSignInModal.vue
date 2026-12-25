@@ -49,7 +49,7 @@ const reason = computed(() => t.value(REASONS[props.error || 'failed']));
   line-height: 1.5;
 }
 .device-error {
-  color: var(--err);
+  color: var(--err-ink);
 }
 .device-code {
   margin: 12px 0;

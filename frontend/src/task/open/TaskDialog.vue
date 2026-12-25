@@ -188,7 +188,7 @@ const age = computed(() => {
   background: var(--tint-red);
 }
 .open-task__problem > svg {
-  color: var(--err);
+  color: var(--err-ink);
 }
 .open-task__problem > span {
   flex: 1;

@@ -207,7 +207,7 @@ watch(() => props.target, async (at) => {
 }
 .diff-line__no {
   padding-right: 8px;
-  color: var(--ink-4);
+  color: var(--ink-3);
   text-align: right;
   user-select: none;
   font-variant-numeric: tabular-nums;

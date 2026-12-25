@@ -200,7 +200,7 @@ function add() {
   background: var(--bg-sunk);
 }
 .workspace-pick > svg {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .workspace-unchecked {
   visibility: hidden;
