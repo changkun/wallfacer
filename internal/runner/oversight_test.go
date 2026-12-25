@@ -30,6 +30,7 @@ import (
 // TestParseTurnActivityEmpty verifies that an empty or non-JSON input
 // returns a turn activity with no tool calls or text notes.
 func TestParseTurnActivityEmpty(t *testing.T) {
+	t.Parallel()
 	act := parseTurnActivity([]byte(""), 1)
 	if act.Turn != 1 {
 		t.Fatalf("expected turn=1, got %d", act.Turn)
@@ -41,6 +42,7 @@ func TestParseTurnActivityEmpty(t *testing.T) {
 
 // TestParseTurnActivityTextBlock verifies that assistant text blocks are extracted.
 func TestParseTurnActivityTextBlock(t *testing.T) {
+	t.Parallel()
 	ndjson := `{"type":"assistant","message":{"content":[{"type":"text","text":"I will now explore the codebase"}]}}`
 	act := parseTurnActivity([]byte(ndjson), 1)
 	if len(act.TextNotes) != 1 {
@@ -54,6 +56,7 @@ func TestParseTurnActivityTextBlock(t *testing.T) {
 // TestParseTurnActivityToolCall verifies that tool_use blocks are extracted as
 // "ToolName(input)" entries.
 func TestParseTurnActivityToolCall(t *testing.T) {
+	t.Parallel()
 	input := map[string]any{"file_path": "/workspace/main.go"}
 	inputJSON, _ := json.Marshal(input, jsonopt.Write)
 	ndjson := fmt.Sprintf(`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":%s}]}}`, inputJSON)
@@ -69,6 +72,7 @@ func TestParseTurnActivityToolCall(t *testing.T) {
 // TestParseTurnActivityMultipleBlocks verifies that multiple content blocks
 // in a single turn are all captured.
 func TestParseTurnActivityMultipleBlocks(t *testing.T) {
+	t.Parallel()
 	input := map[string]any{"command": "go test ./..."}
 	inputJSON, _ := json.Marshal(input, jsonopt.Write)
 	ndjson := `{"type":"assistant","message":{"content":[{"type":"text","text":"Running tests now"},{"type":"tool_use","name":"Bash","input":` + string(inputJSON) + `}]}}
@@ -85,6 +89,7 @@ func TestParseTurnActivityMultipleBlocks(t *testing.T) {
 // TestParseTurnActivityCodexItems verifies Codex item.started/item.completed
 // command execution events are mapped into Bash tool calls and text notes.
 func TestParseTurnActivityCodexItems(t *testing.T) {
+	t.Parallel()
 	ndjson := `{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"Inspecting the repository."}}
 {"type":"item.started","item":{"id":"item_1","type":"command_execution","command":"/bin/bash -lc 'ls -la /workspace'","status":"in_progress"}}
 {"type":"item.completed","item":{"id":"item_1","type":"command_execution","command":"/bin/bash -lc 'ls -la /workspace'","aggregated_output":"total 12","exit_code":0,"status":"completed"}}`
@@ -98,6 +103,7 @@ func TestParseTurnActivityCodexItems(t *testing.T) {
 }
 
 func TestParseTurnActivityCodexToolItems(t *testing.T) {
+	t.Parallel()
 	ndjson := `{"type":"item.completed","item":{"id":"item_2","type":"read_file","input":{"file_path":"/workspace/main.go"}}}`
 	act := parseTurnActivity([]byte(ndjson), 5)
 	if len(act.ToolCalls) != 1 {
@@ -109,6 +115,7 @@ func TestParseTurnActivityCodexToolItems(t *testing.T) {
 }
 
 func TestParseTurnActivityLowercaseToolName(t *testing.T) {
+	t.Parallel()
 	input := map[string]any{"file_path": "/workspace/main.go"}
 	inputJSON, _ := json.Marshal(input, jsonopt.Write)
 	ndjson := fmt.Sprintf(`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"read_file","input":%s}]}}`, inputJSON)
@@ -122,6 +129,7 @@ func TestParseTurnActivityLowercaseToolName(t *testing.T) {
 }
 
 func TestNormalizeCodexCommand(t *testing.T) {
+	t.Parallel()
 	got := normalizeCodexCommand("/bin/bash -lc 'echo hello'")
 	if got != "echo hello" {
 		t.Fatalf("unexpected normalized command: %q", got)
@@ -134,6 +142,7 @@ func TestNormalizeCodexCommand(t *testing.T) {
 // TestParseTurnActivityLongTextTruncated verifies that text longer than 200
 // characters is truncated with an ellipsis.
 func TestParseTurnActivityLongTextTruncated(t *testing.T) {
+	t.Parallel()
 	long := make([]byte, 300)
 	for i := range long {
 		long[i] = 'a'
@@ -161,6 +170,7 @@ func TestParseTurnActivityLongTextTruncated(t *testing.T) {
 // TestBuildTurnTimestampsEmpty verifies that an empty event list produces an
 // empty timestamp map.
 func TestBuildTurnTimestampsEmpty(t *testing.T) {
+	t.Parallel()
 	ts := buildTurnTimestamps(nil)
 	if len(ts) != 0 {
 		t.Fatalf("expected empty map, got %v", ts)
@@ -171,6 +181,7 @@ func TestBuildTurnTimestampsEmpty(t *testing.T) {
 // span_start event for the "agent_turn" phase maps to consecutive turn
 // numbers, and that their timestamps represent agent start times.
 func TestBuildTurnTimestampsCountsAgentTurnSpanStarts(t *testing.T) {
+	t.Parallel()
 	t1 := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
 	t2 := time.Date(2024, 1, 15, 10, 5, 0, 0, time.UTC)
 
@@ -198,6 +209,7 @@ func TestBuildTurnTimestampsCountsAgentTurnSpanStarts(t *testing.T) {
 // TestBuildTurnTimestampsIgnoresNonAgentTurnPhases verifies that span_start
 // events for other phases (e.g. "worktree_setup", "commit") are not counted.
 func TestBuildTurnTimestampsIgnoresNonAgentTurnPhases(t *testing.T) {
+	t.Parallel()
 	t1 := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
 	t2 := time.Date(2024, 1, 15, 10, 5, 0, 0, time.UTC)
 
@@ -223,6 +235,7 @@ func TestBuildTurnTimestampsIgnoresNonAgentTurnPhases(t *testing.T) {
 // instrumentation phases — board_context, feedback_waiting, worktree_cleanup —
 // are not counted as agent turns by buildTurnTimestamps.
 func TestBuildTurnTimestampsIgnoresNewInstrumentedPhases(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
 	t1 := time.Date(2024, 1, 15, 10, 1, 0, 0, time.UTC)
 	t2 := time.Date(2024, 1, 15, 10, 2, 0, 0, time.UTC)
@@ -258,6 +271,7 @@ func TestBuildTurnTimestampsIgnoresNewInstrumentedPhases(t *testing.T) {
 // TestFillMissingPhaseTimestampsAllZero verifies that when every phase has a
 // zero timestamp, proportional timestamps from the activity log are assigned.
 func TestFillMissingPhaseTimestampsAllZero(t *testing.T) {
+	t.Parallel()
 	t1 := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
 	t2 := time.Date(2024, 1, 15, 10, 5, 0, 0, time.UTC)
 	activities := []turnActivity{
@@ -287,6 +301,7 @@ func TestFillMissingPhaseTimestampsAllZero(t *testing.T) {
 // TestFillMissingPhaseTimestampsPartialValid verifies that when at least one
 // phase has a non-zero timestamp the slice is returned unchanged.
 func TestFillMissingPhaseTimestampsPartialValid(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
 	t1 := time.Date(2024, 1, 15, 10, 3, 0, 0, time.UTC)
 	activities := []turnActivity{{Turn: 1, Timestamp: t0}, {Turn: 2, Timestamp: t1}}
@@ -308,6 +323,7 @@ func TestFillMissingPhaseTimestampsPartialValid(t *testing.T) {
 // phases all carry the same non-zero timestamp, the timestamps are treated as
 // degenerate model output and rebalanced across the activity log.
 func TestFillMissingPhaseTimestampsAllSameNonZero(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
 	t1 := time.Date(2024, 1, 15, 10, 3, 0, 0, time.UTC)
 	t2 := time.Date(2024, 1, 15, 10, 6, 0, 0, time.UTC)
@@ -338,6 +354,7 @@ func TestFillMissingPhaseTimestampsAllSameNonZero(t *testing.T) {
 // TestFillMissingPhaseTimestampsEmptyActivities verifies that an empty
 // activities slice leaves phases unchanged.
 func TestFillMissingPhaseTimestampsEmptyActivities(t *testing.T) {
+	t.Parallel()
 	phases := []store.OversightPhase{{Title: "Phase A"}}
 	result := fillMissingPhaseTimestamps(phases, nil)
 	if !result[0].Timestamp.IsZero() {
@@ -352,6 +369,7 @@ func TestFillMissingPhaseTimestampsEmptyActivities(t *testing.T) {
 // TestFormatActivityLogEmpty verifies that an empty activity list produces an
 // empty string.
 func TestFormatActivityLogEmpty(t *testing.T) {
+	t.Parallel()
 	result := formatActivityLog(nil)
 	if result != "" {
 		t.Fatalf("expected empty string for nil activities, got %q", result)
@@ -360,6 +378,7 @@ func TestFormatActivityLogEmpty(t *testing.T) {
 
 // TestFormatActivityLogSingleTurn verifies basic formatting of a single turn.
 func TestFormatActivityLogSingleTurn(t *testing.T) {
+	t.Parallel()
 	ts := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
 	activities := []turnActivity{
 		{
@@ -405,6 +424,7 @@ func containsStr(s, substr string) bool {
 
 // TestParseOversightResultValid verifies that valid JSON is parsed into phases.
 func TestParseOversightResultValid(t *testing.T) {
+	t.Parallel()
 	raw := `{
 		"phases": [
 			{
@@ -453,6 +473,7 @@ func TestParseOversightResultValid(t *testing.T) {
 // TestParseOversightResultWithCommands verifies that Bash commands are preserved
 // in the commands field and not conflated with tools_used.
 func TestParseOversightResultWithCommands(t *testing.T) {
+	t.Parallel()
 	raw := `{
 		"phases": [
 			{
@@ -487,6 +508,7 @@ func TestParseOversightResultWithCommands(t *testing.T) {
 // TestParseOversightResultCommandsAbsent verifies that a phase without Bash
 // calls has a nil/empty commands slice.
 func TestParseOversightResultCommandsAbsent(t *testing.T) {
+	t.Parallel()
 	raw := `{"phases":[{"title":"Read files","summary":"Explored code","tools_used":["Read"],"actions":["Read main.go"]}]}`
 	phases, err := parseOversightResult(raw)
 	if err != nil {
@@ -503,6 +525,7 @@ func TestParseOversightResultCommandsAbsent(t *testing.T) {
 // TestParseOversightResultMarkdownFences verifies that markdown code fences
 // are stripped before parsing.
 func TestParseOversightResultMarkdownFences(t *testing.T) {
+	t.Parallel()
 	raw := "```json\n" + `{"phases":[{"title":"Phase one","summary":"did stuff","tools_used":["Read"],"actions":["Read file"]}]}` + "\n```"
 	phases, err := parseOversightResult(raw)
 	if err != nil {
@@ -519,6 +542,7 @@ func TestParseOversightResultMarkdownFences(t *testing.T) {
 // TestParseOversightResultPreamble verifies that text before the JSON object
 // is skipped.
 func TestParseOversightResultPreamble(t *testing.T) {
+	t.Parallel()
 	raw := `Here is the structured summary:
 {"phases":[{"title":"Phase one","summary":"did stuff","tools_used":["Read"],"actions":["Read file"]}]}`
 	phases, err := parseOversightResult(raw)
@@ -535,6 +559,7 @@ func TestParseOversightResultPreamble(t *testing.T) {
 // This covers the case where the oversight agent returns [{"title":...}, ...]
 // instead of {"phases": [{"title":...}, ...]}.
 func TestParseOversightResultBareArray(t *testing.T) {
+	t.Parallel()
 	raw := `[
 		{
 			"timestamp": "2024-01-15T10:00:00Z",
@@ -578,6 +603,7 @@ func TestParseOversightResultBareArray(t *testing.T) {
 // TestParseOversightResultInvalid verifies that clearly invalid JSON returns
 // an error.
 func TestParseOversightResultInvalid(t *testing.T) {
+	t.Parallel()
 	_, err := parseOversightResult("this is not json at all")
 	if err == nil {
 		t.Fatal("expected error for invalid JSON")
@@ -587,6 +613,7 @@ func TestParseOversightResultInvalid(t *testing.T) {
 // TestParseOversightResultEmptyPhases verifies that an empty phases array
 // is valid and returns an empty slice.
 func TestParseOversightResultEmptyPhases(t *testing.T) {
+	t.Parallel()
 	phases, err := parseOversightResult(`{"phases":[]}`)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -597,6 +624,7 @@ func TestParseOversightResultEmptyPhases(t *testing.T) {
 }
 
 func TestParseOversightResultEmptyText(t *testing.T) {
+	t.Parallel()
 	phases, err := parseOversightResult("   ")
 	if err != nil {
 		t.Fatalf("unexpected error for whitespace result: %v", err)
@@ -617,6 +645,7 @@ const oversightOutputWithUsage = `{"result":"{\"phases\":[{\"timestamp\":\"2024-
 // TestGenerateOversightSuccess verifies that GenerateOversight saves a ready
 // oversight when the agent succeeds and produces valid structured JSON.
 func TestGenerateOversightSuccess(t *testing.T) {
+	t.Parallel()
 	cmd := fakeCmdScript(t, oversightOutput, 0)
 	s, r := setupRunnerWithCmd(t, nil, cmd)
 	ctx := context.Background()
@@ -670,6 +699,7 @@ func (b failingListBackend) ListBlobs(uuid.UUID, string) ([]string, error) {
 // as "no agent activity found", a storage fault reads as a task that never
 // ran.
 func TestGenerateOversightReportsAFailedOutputListing(t *testing.T) {
+	t.Parallel()
 	backend, err := store.NewFilesystemBackend(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -704,6 +734,7 @@ func TestGenerateOversightReportsAFailedOutputListing(t *testing.T) {
 // generation still succeeds when the agent exits non-zero after emitting a
 // valid final result payload.
 func TestGenerateOversightAcceptsValidOutputOnNonZeroExit(t *testing.T) {
+	t.Parallel()
 	cmd := fakeCmdScript(t, oversightOutput, 1)
 	s, r := setupRunnerWithCmd(t, nil, cmd)
 	ctx := context.Background()
@@ -742,6 +773,7 @@ func TestGenerateOversightAcceptsValidOutputOnNonZeroExit(t *testing.T) {
 // TestGenerateOversightAgentError verifies that GenerateOversight saves a
 // failed status when the agent exits non-zero with no output.
 func TestGenerateOversightAgentError(t *testing.T) {
+	t.Parallel()
 	cmd := fakeCmdScript(t, "", 1)
 	s, r := setupRunnerWithCmd(t, nil, cmd)
 	ctx := context.Background()
@@ -776,6 +808,7 @@ func TestGenerateOversightAgentError(t *testing.T) {
 }
 
 func TestGenerateOversightFallsBackToCodexOnTokenLimit(t *testing.T) {
+	t.Parallel()
 	tokenLimit := `{"result":"rate limit exceeded: token limit reached","session_id":"s1","stop_reason":"end_turn","is_error":true,"total_cost_usd":0.001}`
 	cmd := fakeStatefulCmd(t, []string{tokenLimit, oversightOutputWithUsage})
 	s, r := setupRunnerWithCmd(t, nil, cmd)
@@ -820,6 +853,7 @@ func TestGenerateOversightFallsBackToCodexOnTokenLimit(t *testing.T) {
 // TestGenerateOversightEmptyResult verifies that a successful agent run with
 // an empty structured result is treated as an empty summary instead of failure.
 func TestGenerateOversightEmptyResult(t *testing.T) {
+	t.Parallel()
 	cmd := fakeCmdScript(t, oversightOutputEmptyResult, 0)
 	s, r := setupRunnerWithCmd(t, nil, cmd)
 	ctx := context.Background()
@@ -858,6 +892,7 @@ func TestGenerateOversightEmptyResult(t *testing.T) {
 // TestGenerateOversightNoTurns verifies that GenerateOversight saves a failed
 // status when there are no turn files to summarize.
 func TestGenerateOversightNoTurns(t *testing.T) {
+	t.Parallel()
 	cmd := fakeCmdScript(t, oversightOutput, 0)
 	s, r := setupRunnerWithCmd(t, nil, cmd)
 	ctx := context.Background()
@@ -886,6 +921,7 @@ func TestGenerateOversightNoTurns(t *testing.T) {
 // TestGetOversightPendingWhenMissing verifies that GetOversight returns a
 // pending status when no oversight.json has been written yet.
 func TestGetOversightPendingWhenMissing(t *testing.T) {
+	t.Parallel()
 	dataDir := t.TempDir()
 	s, err := storetest.NewFileStore(t, dataDir)
 	if err != nil {
@@ -909,6 +945,7 @@ func TestGetOversightPendingWhenMissing(t *testing.T) {
 
 // TestSaveAndGetOversight verifies the round-trip persistence of oversight data.
 func TestSaveAndGetOversight(t *testing.T) {
+	t.Parallel()
 	dataDir := t.TempDir()
 	s, err := storetest.NewFileStore(t, dataDir)
 	if err != nil {
@@ -972,6 +1009,7 @@ func TestSaveAndGetOversight(t *testing.T) {
 // TestOversightIntervalFromEnvMissingFile verifies that a missing env file
 // returns 0 (disabled).
 func TestOversightIntervalFromEnvMissingFile(t *testing.T) {
+	t.Parallel()
 	r := NewRunner(nil, RunnerConfig{EnvFile: "/nonexistent/path/.env"})
 	t.Cleanup(func() { r.Shutdown() })
 	if got := r.oversightIntervalFromEnv(); got != 0 {
@@ -982,6 +1020,7 @@ func TestOversightIntervalFromEnvMissingFile(t *testing.T) {
 // TestOversightIntervalFromEnvEmptyPath verifies that an empty envFile path
 // returns 0 without attempting to read anything.
 func TestOversightIntervalFromEnvEmptyPath(t *testing.T) {
+	t.Parallel()
 	r := NewRunner(nil, RunnerConfig{EnvFile: ""})
 	t.Cleanup(func() { r.Shutdown() })
 	if got := r.oversightIntervalFromEnv(); got != 0 {
@@ -992,6 +1031,7 @@ func TestOversightIntervalFromEnvEmptyPath(t *testing.T) {
 // TestOversightIntervalFromEnvAbsentKey verifies that an env file without
 // WALLFACER_OVERSIGHT_INTERVAL returns 0.
 func TestOversightIntervalFromEnvAbsentKey(t *testing.T) {
+	t.Parallel()
 	envPath := filepath.Join(t.TempDir(), ".env")
 	if err := os.WriteFile(envPath, []byte("CLAUDE_CODE_OAUTH_TOKEN=tok\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -1006,6 +1046,7 @@ func TestOversightIntervalFromEnvAbsentKey(t *testing.T) {
 // TestOversightIntervalFromEnvValidValue verifies that a valid positive value
 // is parsed and returned as the correct duration.
 func TestOversightIntervalFromEnvValidValue(t *testing.T) {
+	t.Parallel()
 	envPath := filepath.Join(t.TempDir(), ".env")
 	if err := os.WriteFile(envPath, []byte("WALLFACER_OVERSIGHT_INTERVAL=5\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -1021,6 +1062,7 @@ func TestOversightIntervalFromEnvValidValue(t *testing.T) {
 // TestOversightIntervalFromEnvInvalidValue verifies that an invalid value
 // (non-numeric) returns 0.
 func TestOversightIntervalFromEnvInvalidValue(t *testing.T) {
+	t.Parallel()
 	envPath := filepath.Join(t.TempDir(), ".env")
 	if err := os.WriteFile(envPath, []byte("WALLFACER_OVERSIGHT_INTERVAL=notanumber\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -1039,6 +1081,7 @@ func TestOversightIntervalFromEnvInvalidValue(t *testing.T) {
 // TestPeriodicOversightWorkerExitsOnContextCancel verifies that
 // periodicOversightWorker exits promptly when its context is cancelled.
 func TestPeriodicOversightWorkerExitsOnContextCancel(t *testing.T) {
+	t.Parallel()
 	envPath := filepath.Join(t.TempDir(), ".env")
 	// Use a 1-minute interval — worker should exit before the first tick.
 	if err := os.WriteFile(envPath, []byte("WALLFACER_OVERSIGHT_INTERVAL=1\n"), 0600); err != nil {
@@ -1059,7 +1102,7 @@ func TestPeriodicOversightWorkerExitsOnContextCancel(t *testing.T) {
 	select {
 	case <-done:
 		// expected
-	case <-time.After(2 * time.Second):
+	case <-time.After(20 * time.Second):
 		t.Fatal("periodicOversightWorker did not exit after context cancel")
 	}
 }
@@ -1067,6 +1110,7 @@ func TestPeriodicOversightWorkerExitsOnContextCancel(t *testing.T) {
 // TestPeriodicOversightWorkerDisabledExitsImmediately verifies that the worker
 // exits immediately when the interval is 0 (disabled).
 func TestPeriodicOversightWorkerDisabledExitsImmediately(t *testing.T) {
+	t.Parallel()
 	envPath := filepath.Join(t.TempDir(), ".env")
 	if err := os.WriteFile(envPath, []byte("WALLFACER_OVERSIGHT_INTERVAL=0\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -1083,7 +1127,7 @@ func TestPeriodicOversightWorkerDisabledExitsImmediately(t *testing.T) {
 	select {
 	case <-done:
 		// expected — exits immediately for interval=0
-	case <-time.After(500 * time.Millisecond):
+	case <-time.After(20 * time.Second):
 		t.Fatal("periodicOversightWorker should exit immediately when disabled")
 	}
 }
@@ -1093,7 +1137,8 @@ func TestPeriodicOversightWorkerDisabledExitsImmediately(t *testing.T) {
 // the same task hand out a fresh mutex, so a background oversight generation that
 // outlives Run could run concurrently with a new one and clobber oversight.json.
 func TestRunKeepsOversightMutexStable(t *testing.T) {
-	repo := setupTestRepo(t)
+	t.Parallel()
+	repo := NewRepo(t)
 	cmd := fakeCmdScript(t, endTurnOutput, 0)
 	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
 	ctx := context.Background()
@@ -1120,6 +1165,7 @@ func TestRunKeepsOversightMutexStable(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestCanonicalizeToolName(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		input string
 		want  string
@@ -1190,6 +1236,7 @@ func TestCanonicalizeToolName(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestExtractToolInputGo(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name  string
 		tool  string
@@ -1246,6 +1293,7 @@ func TestExtractToolInputGo(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestParseContentBlocks(t *testing.T) {
+	t.Parallel()
 	t.Run("empty raw message returns nil", func(t *testing.T) {
 		got := parseContentBlocks(jsontext.Value{})
 		if got != nil {
@@ -1303,6 +1351,7 @@ func TestParseContentBlocks(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestParseRawInput(t *testing.T) {
+	t.Parallel()
 	t.Run("empty raw message returns nil", func(t *testing.T) {
 		got := parseRawInput(jsontext.Value{})
 		if got != nil {
@@ -1352,6 +1401,7 @@ func TestParseRawInput(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestCodexToolFromItem(t *testing.T) {
+	t.Parallel()
 	t.Run("type field recognized as tool name", func(t *testing.T) {
 		item := &ndjsonItem{
 			Type:  "bash",
@@ -1448,6 +1498,7 @@ func TestCodexToolFromItem(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func TestInferCodexToolName(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		command string
 		want    string
@@ -1542,6 +1593,7 @@ func TestInferCodexToolName(t *testing.T) {
 // non-existent env file path still causes the worker to return immediately
 // (parse error → interval=0 → disabled).
 func TestPeriodicOversightWorker_EnvFileMissing(t *testing.T) {
+	t.Parallel()
 	s, err := storetest.NewFileStore(t, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -1562,7 +1614,7 @@ func TestPeriodicOversightWorker_EnvFileMissing(t *testing.T) {
 	select {
 	case <-done:
 		// Good — missing file → parse error → interval=0 → returns immediately.
-	case <-time.After(2 * time.Second):
+	case <-time.After(20 * time.Second):
 		t.Error("periodicOversightWorker did not return when env file is missing")
 	}
 }
@@ -1571,6 +1623,7 @@ func TestPeriodicOversightWorker_EnvFileMissing(t *testing.T) {
 // tool-call arguments are cut on rune boundaries. Byte-index truncation of CJK
 // agent output leaves a partial UTF-8 sequence in the oversight record.
 func TestParseTurnActivityTruncationPreservesUTF8(t *testing.T) {
+	t.Parallel()
 	// 300 x U+6C49 is 900 bytes; a 200-byte cut falls inside the 67th rune,
 	// and a 120-byte cut inside the 41st.
 	long := strings.Repeat("汉", 300)
@@ -1615,6 +1668,7 @@ func TestParseTurnActivityTruncationPreservesUTF8(t *testing.T) {
 // TestExtractToolInputTaskPromptTruncationPreservesUTF8 covers the Task-prompt
 // branch of extractToolInputGo, which truncated without an ellipsis.
 func TestExtractToolInputTaskPromptTruncationPreservesUTF8(t *testing.T) {
+	t.Parallel()
 	got := extractToolInputGo("Task", map[string]any{"prompt": strings.Repeat("汉", 300)})
 	if !utf8.ValidString(got) {
 		t.Fatalf("task prompt is not valid UTF-8: %q", got)

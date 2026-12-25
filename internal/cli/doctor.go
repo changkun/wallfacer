@@ -66,9 +66,9 @@ func RunDoctor(configDir string, args []string) {
 		fmt.Printf("[ok] Env file and credential storage readable\n")
 	}
 
-	// --- Claude Code sandbox credentials ---
+	// --- Claude Code credentials ---
 	fmt.Println()
-	fmt.Println("Claude Code sandbox:")
+	fmt.Println("Claude Code:")
 	oauthToken := vals["CLAUDE_CODE_OAUTH_TOKEN"]
 	apiKey := vals["ANTHROPIC_API_KEY"]
 	switch {
@@ -78,16 +78,16 @@ func RunDoctor(configDir string, args []string) {
 		fmt.Printf("[ok] ANTHROPIC_API_KEY is set (%s)\n", envconfig.MaskToken(apiKey))
 	default:
 		fmt.Printf("[!] No Claude credential (CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY)\n")
-		fmt.Printf("    Set one in Settings → API Configuration.\n")
+		fmt.Printf("    Set one in the console under Settings › Harness.\n")
 		issues++
 	}
 	printOptionalVar(vals, "ANTHROPIC_BASE_URL", "using default")
 	printOptionalVar(vals, "CLAUDE_DEFAULT_MODEL", "using Claude Code default")
 	printOptionalVar(vals, "CLAUDE_TITLE_MODEL", "falls back to default model")
 
-	// --- OpenAI Codex sandbox credentials ---
+	// --- Codex credentials ---
 	fmt.Println()
-	fmt.Println("OpenAI Codex sandbox:")
+	fmt.Println("Codex:")
 	if openAIKey := vals["OPENAI_API_KEY"]; openAIKey != "" {
 		fmt.Printf("[ok] OPENAI_API_KEY is set (%s)\n", envconfig.MaskToken(openAIKey))
 	} else {

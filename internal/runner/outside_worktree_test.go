@@ -6,8 +6,11 @@ package runner_test
 import (
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -34,7 +37,7 @@ func TestEdge_ABrokenLinkKeepsTheWork(t *testing.T) {
 				t.Parallel()
 				ws := t.TempDir()
 				if tc.repo {
-					ws = newRepo(t)
+					ws = runner.NewRepo(t)
 				}
 				b := newBench(t, []string{ws}, taskRules(says("done")))
 				task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
@@ -48,7 +51,7 @@ func TestEdge_ABrokenLinkKeepsTheWork(t *testing.T) {
 
 				if by == "watcher" {
 					stop := start(t, b.StartWorktreeHealthWatcher)
-					waitUntil(t, "the restore is on record", func() bool {
+					runner.WaitUntil(t, "the restore is on record", func() bool {
 						return strings.Contains(b.events(task, store.EventTypeSystem), "worktree restored")
 					})
 					stop()
@@ -75,12 +78,101 @@ func TestEdge_ABrokenLinkKeepsTheWork(t *testing.T) {
 	}
 }
 
+// TestEdge_ALostFolderComesBack checks a task that goes on after the folder of
+// its worktree was deleted: the run finds the committed work in the same place,
+// on the same branch.
+func TestEdge_ALostFolderComesBack(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := newBench(t, []string{repo}, taskRules(says("done")))
+	task, wt := b.addWorktreeTask(store.TaskStatusInProgress)
+	commit(t, wt, "work.txt", "committed")
+	work := git(t, wt, "rev-parse", "HEAD")
+	remove(t, wt)
+	got := b.run(task, "go on", "s1")
+	if got.Status != store.TaskStatusWaiting || got.WorktreePaths[repo] != wt || got.BranchName != task.BranchName {
+		t.Errorf("status %s in %v on %s, want waiting in %s on %s", got.Status, got.WorktreePaths, got.BranchName, wt, task.BranchName)
+	}
+	if git(t, wt, "rev-parse", task.BranchName) != work || git(t, wt, "branch", "--show-current") != task.BranchName || readFile(filepath.Join(wt, "work.txt")) != "committed" {
+		t.Error("the worktree does not hold the work on the task's branch")
+	}
+	if l := b.taskLaunches(); len(l) != 1 || realPath(t, l[0].Dir) != realPath(t, wt) {
+		t.Errorf("launches = %+v, want one in %s", l, wt)
+	}
+}
+
+// TestEdge_WorktreesComeAndGoDuringCollections checks that worktrees can be set
+// up and removed while others are collected: one of a task that is not over
+// outlives a collection, and of tasks that are over none stays.
+func TestEdge_WorktreesComeAndGoDuringCollections(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := newBench(t, []string{repo}, nil)
+	var changes, collections sync.WaitGroup
+	done := make(chan struct{})
+	var passes atomic.Int64
+	collections.Go(func() {
+		for {
+			select {
+			case <-done:
+				return
+			default:
+				b.CollectWorktrees()
+				passes.Add(1)
+			}
+		}
+	})
+	tasks := []*store.Task{
+		b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{}),
+		b.addTask(store.TaskStatusBacklog, store.TaskCreateOptions{}),
+	}
+	paths, branches := make([]map[string]string, len(tasks)), make([]string, len(tasks))
+	for i, task := range tasks {
+		changes.Go(func() {
+			var err error
+			if paths[i], branches[i], err = b.EnsureTaskWorktrees(task.ID, nil, ""); err != nil {
+				t.Error(err)
+			} else if err := b.store.UpdateTaskWorktrees(t.Context(), task.ID, paths[i], branches[i]); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	changes.Wait()
+	// The collection that ends first may have begun before the set-up.
+	seen := passes.Load()
+	runner.WaitUntil(t, "a whole collection passed", func() bool { return passes.Load() >= seen+2 })
+	for _, p := range paths {
+		if !exists(filepath.Join(p[repo], "README.md")) {
+			t.Errorf("%s was collected", p[repo])
+		}
+	}
+	// The worktree of the second task is left to the collections.
+	changes.Go(func() { b.CleanupWorktrees(tasks[0].ID, paths[0], branches[0]) })
+	for _, task := range tasks {
+		if err := b.store.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusCancelled); err != nil {
+			t.Error(err)
+		}
+	}
+	changes.Wait()
+	close(done)
+	collections.Wait()
+	b.CollectWorktrees()
+	for _, task := range tasks {
+		if exists(filepath.Join(b.WorktreesDir(), task.ID.String())) {
+			t.Errorf("the worktree of %s is still there", task.ID)
+		}
+	}
+	if got := git(t, repo, "branch", "--list", "task/*"); got != "" {
+		t.Errorf("branches left: %s", got)
+	}
+}
+
 // TestEdge_LostWorkIsNotReplaced checks a task whose worktree cannot come back,
 // because its branch or its copy is gone as well: that is an error, and no
 // fresh worktree takes the place of the work.
 func TestEdge_LostWorkIsNotReplaced(t *testing.T) {
 	t.Parallel()
-	repo, folder := newRepo(t), t.TempDir()
+	repo, folder := runner.NewRepo(t), t.TempDir()
 	b := newBench(t, []string{repo, folder}, nil)
 	task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
 	for ws, says := range map[string]string{repo: task.BranchName, folder: "copy"} {
@@ -104,7 +196,7 @@ func TestEdge_LostWorkIsNotReplaced(t *testing.T) {
 // cannot be set up does not cost the task the worktree of another.
 func TestEdge_AFailedSetUpKeepsOtherWorktrees(t *testing.T) {
 	t.Parallel()
-	good, bad := newRepo(t), newRepo(t)
+	good, bad := runner.NewRepo(t), runner.NewRepo(t)
 	b := newBench(t, []string{good, bad}, nil)
 	task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
 	draft := filepath.Join(task.WorktreePaths[good], "draft.txt")
@@ -126,7 +218,7 @@ func TestEdge_WorkspacesOfTheSameName(t *testing.T) {
 	var repos []string
 	for range 2 {
 		repo := filepath.Join(t.TempDir(), "app")
-		move(t, newRepo(t), repo)
+		move(t, runner.NewRepo(t), repo)
 		commit(t, repo, "where.txt", repo)
 		repos = append(repos, repo)
 	}

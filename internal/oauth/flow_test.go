@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -33,8 +34,8 @@ func TestManager_StartVerifierError(t *testing.T) {
 	randReader = failReader{}
 	defer func() { randReader = old }()
 
-	m := NewManager()
-	_, err := m.Start(context.Background(), testProvider)
+	m := NewManager(testProvider)
+	_, err := m.Start(context.Background(), testProvider.Name)
 	if err == nil {
 		t.Fatal("expected error when verifier generation fails")
 	}
@@ -62,8 +63,8 @@ func TestManager_StartStateError(t *testing.T) {
 	randReader = &partialReader{remaining: 1}
 	defer func() { randReader = old }()
 
-	m := NewManager()
-	_, err := m.Start(context.Background(), testProvider)
+	m := NewManager(testProvider)
+	_, err := m.Start(context.Background(), testProvider.Name)
 	if err == nil {
 		t.Fatal("expected error when state generation fails")
 	}
@@ -73,10 +74,10 @@ func TestManager_StartStateError(t *testing.T) {
 }
 
 func TestManager_StartBuildsCorrectURL(t *testing.T) {
-	m := NewManager()
+	m := NewManager(testProvider)
 	defer m.Cancel("test")
 
-	authURL, err := m.Start(context.Background(), testProvider)
+	authURL, err := m.Start(context.Background(), testProvider.Name)
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -115,15 +116,15 @@ func TestManager_StartBuildsCorrectURL(t *testing.T) {
 }
 
 func TestManager_StartCancelsPreviousFlow(t *testing.T) {
-	m := NewManager()
+	m := NewManager(testProvider)
 
-	_, err := m.Start(context.Background(), testProvider)
+	_, err := m.Start(context.Background(), testProvider.Name)
 	if err != nil {
 		t.Fatalf("Start 1: %v", err)
 	}
 
 	// Start a second flow — should cancel the first.
-	_, err = m.Start(context.Background(), testProvider)
+	_, err = m.Start(context.Background(), testProvider.Name)
 	if err != nil {
 		t.Fatalf("Start 2: %v", err)
 	}
@@ -132,10 +133,10 @@ func TestManager_StartCancelsPreviousFlow(t *testing.T) {
 }
 
 func TestManager_StatusPending(t *testing.T) {
-	m := NewManager()
+	m := NewManager(testProvider)
 	defer m.Cancel("test")
 
-	_, err := m.Start(context.Background(), testProvider)
+	_, err := m.Start(context.Background(), testProvider.Name)
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -147,7 +148,7 @@ func TestManager_StatusPending(t *testing.T) {
 }
 
 func TestManager_StatusNoFlow(t *testing.T) {
-	m := NewManager()
+	m := NewManager(testProvider)
 	status := m.Status("nonexistent")
 	if status.State != FlowError {
 		t.Errorf("State = %q; want %q", status.State, FlowError)
@@ -155,9 +156,9 @@ func TestManager_StatusNoFlow(t *testing.T) {
 }
 
 func TestManager_Cancel(t *testing.T) {
-	m := NewManager()
+	m := NewManager(testProvider)
 
-	_, err := m.Start(context.Background(), testProvider)
+	_, err := m.Start(context.Background(), testProvider.Name)
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -226,12 +227,12 @@ func TestExchangeToken_ErrorResponse(t *testing.T) {
 }
 
 func TestManager_StartNoScopes(t *testing.T) {
-	m := NewManager()
 	p := testProvider
 	p.Scopes = nil
+	m := NewManager(p)
 	defer m.Cancel(p.Name)
 
-	authURL, err := m.Start(context.Background(), p)
+	authURL, err := m.Start(context.Background(), p.Name)
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -242,12 +243,12 @@ func TestManager_StartNoScopes(t *testing.T) {
 }
 
 func TestManager_StartCustomCallbackPath(t *testing.T) {
-	m := NewManager()
 	p := testProvider
 	p.CallbackPath = "/auth/callback"
+	m := NewManager(p)
 	defer m.Cancel(p.Name)
 
-	authURL, err := m.Start(context.Background(), p)
+	authURL, err := m.Start(context.Background(), p.Name)
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -263,8 +264,8 @@ func TestManager_FlowOAuthError(t *testing.T) {
 	p := testProvider
 	p.TokenURL = "http://localhost:1/unused"
 
-	m := NewManager()
-	authURL, err := m.Start(context.Background(), p)
+	m := NewManager(p)
+	authURL, err := m.Start(context.Background(), p.Name)
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -290,8 +291,8 @@ func TestManager_FlowOAuthError(t *testing.T) {
 		}
 		status := m.Status(p.Name)
 		if status.State == FlowError {
-			if status.Error != "access_denied: User denied" {
-				t.Errorf("error = %q; want 'access_denied: User denied'", status.Error)
+			if status.Error != "The provider refused it: User denied." {
+				t.Errorf("error = %q; want the provider's reason", status.Error)
 			}
 			return
 		}
@@ -309,8 +310,8 @@ func TestManager_FlowStateMismatch(t *testing.T) {
 	p := testProvider
 	p.TokenURL = ts.URL
 
-	m := NewManager()
-	authURL, err := m.Start(context.Background(), p)
+	m := NewManager(p)
+	authURL, err := m.Start(context.Background(), p.Name)
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -336,8 +337,8 @@ func TestManager_FlowStateMismatch(t *testing.T) {
 		}
 		status := m.Status(p.Name)
 		if status.State == FlowError {
-			if status.Error != "state mismatch" {
-				t.Errorf("error = %q; want 'state mismatch'", status.Error)
+			if status.Error != "The answer belongs to another sign-in. Start again." {
+				t.Errorf("error = %q; want that the answer belongs elsewhere", status.Error)
 			}
 			return
 		}
@@ -355,8 +356,8 @@ func TestManager_FlowTokenExchangeError(t *testing.T) {
 	p := testProvider
 	p.TokenURL = ts.URL
 
-	m := NewManager()
-	authURL, err := m.Start(context.Background(), p)
+	m := NewManager(p)
+	authURL, err := m.Start(context.Background(), p.Name)
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -382,8 +383,8 @@ func TestManager_FlowTokenExchangeError(t *testing.T) {
 		}
 		status := m.Status(p.Name)
 		if status.State == FlowError {
-			if !strings.Contains(status.Error, "token exchange failed") {
-				t.Errorf("error = %q; want contains 'token exchange failed'", status.Error)
+			if !strings.Contains(status.Error, "gave no token") {
+				t.Errorf("error = %q; want contains that there is no token", status.Error)
 			}
 			return
 		}
@@ -401,12 +402,12 @@ func TestManager_FlowTokenWriterError(t *testing.T) {
 	p := testProvider
 	p.TokenURL = ts.URL
 
-	m := NewManager()
+	m := NewManager(p)
 	m.TokenWriter = func(_, _ string) error {
 		return fmt.Errorf("disk full")
 	}
 
-	authURL, err := m.Start(context.Background(), p)
+	authURL, err := m.Start(context.Background(), p.Name)
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -432,8 +433,8 @@ func TestManager_FlowTokenWriterError(t *testing.T) {
 		}
 		status := m.Status(p.Name)
 		if status.State == FlowError {
-			if !strings.Contains(status.Error, "failed to save token") {
-				t.Errorf("error = %q; want contains 'failed to save token'", status.Error)
+			if !strings.Contains(status.Error, "could not be saved") {
+				t.Errorf("error = %q; want contains that it was not saved", status.Error)
 			}
 			return
 		}
@@ -625,25 +626,34 @@ func TestExchangeToken_HungEndpointHonorsContext(t *testing.T) {
 	t.Run("json", func(t *testing.T) { run(t, true) })
 }
 
-func TestManager_StartCallbackServerError(t *testing.T) {
-	// Use a port that's already bound to force NewCallbackServer to fail.
+// TestManager_StartNeedsItsPort holds that a taken port is told apart from
+// other failures, and that a sign-in gives its port back when it is cancelled.
+func TestManager_StartNeedsItsPort(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = ln.Close() }()
-	port := ln.Addr().(*net.TCPAddr).Port
-
 	p := testProvider
-	p.FixedPort = port
-
-	m := NewManager()
-	_, err = m.Start(context.Background(), p)
-	if err == nil {
-		t.Fatal("expected error when callback server can't bind")
+	p.FixedPort = ln.Addr().(*net.TCPAddr).Port
+	m := NewManager(p)
+	if _, err = m.Start(t.Context(), p.Name); !errors.Is(err, ErrNoPort) {
+		t.Errorf("err = %v on a taken port, want ErrNoPort", err)
 	}
-	if !strings.Contains(err.Error(), "start callback server") {
-		t.Errorf("err = %v; want contains 'start callback server'", err)
+	if err := ln.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		m := NewManager(p)
+		if _, err := m.Start(t.Context(), p.Name); err != nil {
+			t.Fatalf("the port was not given back: %v", err)
+		}
+		m.Cancel(p.Name)
+	}
+}
+
+func TestManager_StartUnknownProvider(t *testing.T) {
+	if _, err := NewManager(testProvider).Start(t.Context(), "llama"); !errors.Is(err, ErrUnknownProvider) {
+		t.Errorf("err = %v, want ErrUnknownProvider", err)
 	}
 }
 
@@ -701,14 +711,14 @@ func TestManager_FullFlow(t *testing.T) {
 	p.TokenURL = ts.URL
 
 	var writtenKey, writtenToken string
-	m := NewManager()
+	m := NewManager(p)
 	m.TokenWriter = func(envKey, token string) error {
 		writtenKey = envKey
 		writtenToken = token
 		return nil
 	}
 
-	authURL, err := m.Start(context.Background(), p)
+	authURL, err := m.Start(context.Background(), p.Name)
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}

@@ -35,19 +35,19 @@ func registerMetrics(reg *metrics.Registry, wsMgr *workspace.Manager, r *runner.
 			return float64(active.SubscriberCount())
 		}))
 	reg.Gauge("wallfacer_running_containers",
-		"Number of wallfacer sandbox containers currently tracked by the container runtime.",
+		"Number of agent processes that run now.",
 		single(func() float64 {
-			containers, err := r.ListProcesses()
+			processes, err := r.ListProcesses()
 			if err != nil {
 				return 0
 			}
-			return float64(len(containers))
+			return float64(len(processes))
 		}))
 	reg.Gauge("wallfacer_background_goroutines",
 		"Number of outstanding background goroutines tracked by the runner.",
 		single(func() float64 { return float64(len(r.PendingGoroutines())) }))
 	reg.Gauge("wallfacer_circuit_breaker_open",
-		"1 when the container launch circuit breaker is open (runtime unavailable), 0 when closed.",
+		"1 when launches of agents are held back after repeated failures, 0 otherwise.",
 		single(func() float64 {
 			if r.LaunchBreakerOpen() {
 				return 1

@@ -199,9 +199,8 @@ func newBench(t *testing.T, workspaces []string, rules []rule, configure ...func
 		HostClaudeBinary: self, HostCodexBinary: self, AgentNice: -1,
 	}
 	b.cfg.EnvFile = filepath.Join(root, ".env")
-	// The agents get the lines of the env file as variables. A binary built with
-	// the race detector would sleep a second before it exits.
-	writeFile(t, b.cfg.EnvFile, agentDirVar+"="+b.dir+"\nGORACE=atexit_sleep_ms=0\n")
+	// The agents get the lines of the env file as variables.
+	writeFile(t, b.cfg.EnvFile, agentDirVar+"="+b.dir+"\n")
 	for _, c := range configure {
 		c(&b.cfg)
 	}
@@ -328,7 +327,7 @@ func (b *bench) run(task *store.Task, prompt, session string) *store.Task {
 // starts nothing in the background after it.
 func (b *bench) settle() {
 	b.t.Helper()
-	waitUntil(b.t, "the background work is done", func() bool { return len(b.PendingGoroutines()) == 0 })
+	runner.WaitUntil(b.t, "the background work is done", func() bool { return len(b.PendingGoroutines()) == 0 })
 }
 
 // events returns the payloads of a task's events of one type, one per line.
@@ -421,16 +420,6 @@ func exists(path string) bool {
 	return err == nil
 }
 
-// waitUntil polls until ok holds.
-func waitUntil(t *testing.T, what string, ok func() bool) {
-	t.Helper()
-	for deadline := time.Now().Add(20 * time.Second); !ok(); time.Sleep(5 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatalf("gave up waiting until %s", what)
-		}
-	}
-}
-
 // git runs one git command and returns its trimmed output.
 func git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
@@ -439,18 +428,6 @@ func git(t *testing.T, dir string, args ...string) string {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
 	return strings.TrimSpace(string(out))
-}
-
-// newRepo returns a repository with one commit on main.
-func newRepo(t *testing.T) string {
-	t.Helper()
-	dir := t.TempDir()
-	git(t, dir, "init", "-b", "main")
-	for k, v := range map[string]string{"user.name": "Test", "user.email": "test@test.com", "core.autocrlf": "false"} {
-		git(t, dir, "config", k, v)
-	}
-	commit(t, dir, "README.md", "start\n")
-	return dir
 }
 
 // commit commits one file on the branch checked out in dir.

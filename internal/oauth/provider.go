@@ -5,7 +5,7 @@ package oauth
 
 // Provider holds the OAuth 2.0 configuration for an identity provider.
 type Provider struct {
-	Name         string   // display name (e.g. "claude", "codex")
+	Name         string   // what the caller of Manager.Start names it by
 	AuthorizeURL string   // authorization endpoint
 	TokenURL     string   // token exchange endpoint
 	ClientID     string   // OAuth client ID
@@ -14,6 +14,11 @@ type Provider struct {
 	FixedPort    int      // fixed callback port (0 = random); some providers require a specific port
 	CallbackPath string   // callback URL path (default "/callback")
 	JSONTokenReq bool     // if true, POST token exchange as JSON instead of form-encoded
+}
+
+// Providers are the providers that Wallfacer can sign in to.
+func Providers() []Provider {
+	return []Provider{ClaudeProvider, CodexProvider}
 }
 
 // ClaudeProvider is the OAuth configuration for Claude.
