@@ -10,7 +10,7 @@ import AppIcon from '../../ui/AppIcon.vue';
 import LoadState from '../../ui/LoadState.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
 import { useResource } from '../../ui/resource';
-import { TASK_ACTIONS, actionsFor, useTaskActions } from '../actions';
+import { TASK_ACTIONS, useTaskActions } from '../actions';
 import { isWorking, keepFresh } from './live';
 import OpenSection from './OpenSection.vue';
 
@@ -58,7 +58,7 @@ const facts = computed(() => {
   <OpenSection title="Review" note="Agents argue about the result">
     <template #tools>
       <span v-if="verdict" class="pill" :class="`pill-${verdict.pill[1]}`">{{ verdict.pill[0] }}</span>
-      <button v-if="actionsFor(task).includes('review')" type="button" class="btn sm ghost" :title="TASK_ACTIONS.review.title" :disabled="actions.busy(task) || running" @click="actions.run(task, 'review')">
+      <button v-if="actions.offered(task).includes('review')" type="button" class="btn sm ghost" :title="TASK_ACTIONS.review.title" :disabled="actions.busy(task) || running" @click="actions.run(task, 'review')">
         <AppIcon name="review" :size="12" /> {{ verdict ? 'Review again' : 'Review' }}
       </button>
     </template>

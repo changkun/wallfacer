@@ -39,6 +39,13 @@ describe('the automation', () => {
     expect(control('Review').getAttribute('aria-checked')).toBe('true');
   });
 
+  it('has no switch for a review on a computer that cannot run one', async () => {
+    useConfigStore().server = { workspace_id: 'one', review_supported: false } as ServerConfig;
+    await show(AutomationMenu, { pinia });
+    await press('Automation: off');
+    expect([...document.querySelectorAll('[role=switch]')].map((s) => s.getAttribute('aria-label'))).toEqual(['Implement', 'Test', 'Submit', 'Catch up', 'Push']);
+  });
+
   it('leaves the switch as it was when the server refuses, and says so', async () => {
     serve({ 'PUT /api/config': new Refusal(422, 'Automatic push is off for this server.') });
     await show(AutomationMenu, { pinia });

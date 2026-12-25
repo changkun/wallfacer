@@ -15,7 +15,7 @@ import { useConfigStore } from '../../stores/config';
 import { useTaskStore } from '../../stores/tasks';
 import AppIcon from '../../ui/AppIcon.vue';
 import CopyButton from '../../ui/CopyButton.vue';
-import { TASK_ACTIONS, actionsFor, mainActionFor, useTaskActions } from '../actions';
+import { TASK_ACTIONS, mainActionFor, useTaskActions } from '../actions';
 import { dependencies, type Dependency } from '../dependencies';
 import { inputTokens } from '../notes';
 import PullRequest from './PullRequest.vue';
@@ -32,7 +32,7 @@ const actions = useTaskActions();
 const now = useNow();
 
 const main = computed(() => mainActionFor(props.task));
-const offered = computed(() => actionsFor(props.task));
+const offered = computed(() => actions.offered(props.task));
 
 watch(() => props.task.depends_on ?? [], (ids) => {
   for (const id of ids) tasks.load(id).catch(() => { /* It stays unknown. */ });
