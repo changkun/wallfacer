@@ -1,120 +1,95 @@
-# Agent Graph Runtime
+# Agents, Fleets and Harnesses
 
-Wallfacer embeds the topos runtime SDK (`latere.ai/x/topos`) as an in-process multi-agent execution engine. A topos run compiles a set of agents into a `topos.Region`, executes it inside the wallfacer server process, and returns a final text plus a trace graph of which agent did what and who delegated to whom. This is the execution engine behind the Agent Graph page (`/agent-graph`), agentic flows, and the native `topos` harness.
+This page explains how the server turns "do this task" into running agents: where agents and fleets are defined, how the program behind an agent is started and read, how the agents of a fleet follow each other, and how agents can run inside the server itself. What a task goes through around these runs is in [Task Lifecycle](task-lifecycle.md). The words on the screen are explained in the guide [Agent Graph](../guide/agent-graph.md).
 
-The integration is deliberately experimental and opt-in. The built-in `implement` flow does **not** run through it: an ordinary task keeps the multi-turn subprocess turn loop documented in [Task Lifecycle](task-lifecycle.md). Only a flow explicitly marked agentic, or a task explicitly pinned to the `topos` harness, reaches this runtime. Current constraints: static API-key credentials only (Bearer/OAuth deferred), a run with no model credential is refused before it starts, no session resume, no MCP, and no test step, oversight, or stop in `waiting` between the in-process run and the merge.
+Three things work together:
 
-## The Single Import Seam
+- An **agent** is a definition: what it is for, the text that goes before its work, and what it needs. The code calls it `agents.Role`.
+- A **fleet** is a list of agents and the way they work together. The code, the files and the API call it a **flow** (`flow.Flow`, `/api/flows`).
+- A **harness** is the program that does an agent's work, such as Claude Code. Which one a run gets is in [Choosing a Harness](workspaces-and-config.md#choosing-a-harness).
 
-`internal/agentgraph` is the only wallfacer package that imports topos. Everything the rest of the codebase consumes is a topos-free mirror type defined in the seam:
+## Where the definitions are
 
-| Seam type | Mirrors | Purpose |
-|---|---|---|
-| `agentgraph.Runner` | `topos.Runner` | `Run(ctx, region, task)` executes a region and returns the result |
-| `agentgraph.Result` | `topos.RunResult` | `Final` text + `Trace` graph |
-| `agentgraph.Trace` / `Node` / `Edge` | `topos.Trace` | Renderable run graph; marshals to the same JSON shape |
-| `agentgraph.Event` | `topos.Event` | One live observation (assistant text, delegation, tool use); `PayloadJSON` stays opaque |
-| `agentgraph.ModelConfig` / `ModelMode` | `topos.ModelOptions` / `ModelKind` | Host-side model selection; mapped in exactly one function, `modelOptions` |
+Agents and fleets are built into the server (`internal/agents/builtins.go`, `internal/flow/builtins.go`), and a user adds more as YAML files, one for each, in `~/.wallfacer/agents` and `~/.wallfacer/flows`. The console writes the same files. The server watches both folders and reads them again when something changes.
 
-Only the curated root package `latere.ai/x/topos` is a supported surface. `TestWallfacerImportsOnlyRootTopos` (`internal/agentgraph/boundary_test.go`) runs `go list` over every package and fails if any wallfacer package imports a topos engine subpackage (`latere.ai/x/topos/...`). This keeps the runtime an implementation detail: the engine can restructure internally without touching wallfacer, and no second seam can grow by accident.
+- A name (`slug`) is unique. A file cannot replace a built-in agent or fleet, and of two files with the same name the first counts.
+- A broken file defines nothing and harms no other. `GET /api/definitions/problems` lists such files with the reason.
+- If a folder cannot be read, the server keeps what it had.
+- An agent has at most one step in a fleet, because results are found by the agent's name. An agent that a fleet uses cannot be deleted through the API.
+- A task that names a deleted fleet runs with `implement`, the usual one.
 
-Consumers on the wallfacer side read the seam's exported entrypoints: `RunFlowWithModel` (multi-agent) and `RunAgent` (single agent). Both return `agentgraph.ErrNoModelCredential` for a `ModelConfig` that carries no credential, before a runner is built, so nothing executes in the working directory. `NewRunner` additionally refuses `topos.Options` that select no model, because the runtime would resolve those to its test model.
+A definition says nothing about how the runner treats it. That is in a table of its own, `agentBindings` in `internal/runner/agent_bindings.go`: the time limit, whether the agent works in the task's folders, how its answer is read, and which harness settings apply. An agent of the user is treated like the implementation agent. It gets the task's folders if it asks for `workspace.read` or `workspace.write`, and an empty folder otherwise. These two words limit nothing beyond that, so an agent with `workspace.read` can still write.
 
-## Model Resolution
+## Harnesses
 
-`ModelMode` (`internal/agentgraph/model.go`) selects how a run reaches a model:
+`internal/harness` hides the differences between the programs. Each one implements `harness.Harness`: it builds the command line for a request and turns each line of the program's output into an `Event` of a common kind (text, thinking, a tool call, the result). A line it does not know becomes an event of an unknown kind and is kept, since these programs change their output without notice. The runner reads the answer, the session, the tokens and the cost from the events (`parseHarnessOutput` in `internal/runner/harness_parse.go`).
 
-- `ModelModeLux` (`"lux"`): a provider reached through Lux, the model gateway. `BaseURL` points at a Lux endpoint and `APIKey` is a Lux virtual key (`lux_*`).
-- `ModelModeDirect` (`"direct"`): a provider endpoint reached directly with a BYO key.
+| Harness | Program | Continues a session | Reports cost |
+|---|---|---|---|
+| `claude` | `claude` | yes | yes |
+| `codex` | `codex` | no | no |
+| `cursor` | `cursor-agent` | yes | no |
+| `opencode` | `opencode` | yes | no |
+| `pi` | `pi` | yes | no |
+| `topos` | none, runs inside the server | no | no |
 
-The runner derives the config in `Runner.agenticModelConfig` (`internal/runner/agentic.go`) from the same `.env` file the subprocess harnesses read:
+A harness without sessions gets the whole request again in place of a short follow-up.
 
-1. No env file, unparseable env file, or no `ANTHROPIC_API_KEY`: `agentgraph.ErrNoModelCredential`. `Runner.Run` resolves the config before worktree setup, so the task fails with the `model_credential_missing` category and the fixed sentence `harness.ToposCredentialRequired` as its result, with no worktree created and nothing run. `sandboxUsable` (`internal/handler/sandbox_gate.go`) reports the `topos` harness unusable with the same sentence. A secret-store failure returns `envconfig.ErrSecretStore` and fails the task the same way under its own error text.
-2. `ANTHROPIC_API_KEY` set and `ANTHROPIC_BASE_URL` set: `ModelModeLux` through the gateway. The base URL is the Anthropic door that the CLIs dial; the runner drops only its trailing `/anthropic` segment and keeps any base path, so `https://api.latere.ai/v1/models/anthropic` becomes the gateway root `https://api.latere.ai/v1/models`.
-3. `ANTHROPIC_API_KEY` set, no base URL: `ModelModeDirect` against the provider.
+### Starting one
 
-`CLAUDE_DEFAULT_MODEL` supplies the model id; the provider is always `anthropic` today. The refusal is centralized in `modelOptions`: a real-mode config missing a credential returns `ErrNoModelCredential`, and a credential under an unset or unknown mode is an error as well, so no input degrades to the test model that topos has of its own.
+`runOn` in `internal/runner/agent.go` does one run on one harness, and every agent of the server is started there. `HostBackend` in `internal/executor/host.go` starts the program:
 
-Tests run against `graphtest.ServeModel` (`internal/agentgraph/graphtest`), a local gateway with a scripted model, through the same configuration as a real run.
+- It runs as an ordinary process of the user, in the working copy of the first folder of the workspace. The programs are started with the options that let them act without asking, since nobody is there to answer. Wallfacer does not lock them in. Codex alone is told to write only in its working copy, and enforces that itself.
+- Its environment is that of the server, then the `.env` file, then what the runner sets for this run. Later values win.
+- It has a lower priority than other programs (`WALLFACER_AGENT_NICE`), and `WALLFACER_MAX_AGENTS` can limit how many run at once. A run over the limit waits.
+- It starts in a process group of its own. To stop it, the group gets a request to end, and is killed five seconds later.
+- When it has ended, its output is read for two more seconds at most, because a program it left behind can hold the output open for good.
 
-Only the static `x-api-key` credential is wired. Bearer-style credentials (`ANTHROPIC_AUTH_TOKEN` gateway tokens, `CLAUDE_CODE_OAUTH_TOKEN`) require a per-call `BearerSource` and are deferred; a Claude subscription login therefore does not light up the agent-graph runtime, only a raw API key or Lux key does.
+A program that is missing makes that run fail, with a message that names the program. The server itself refuses to start without `claude`.
 
-## Flow Compilation
+When Claude Code reports that its usage limit is reached, the same work is given to Codex once. Repeated failures to start agents at all stop all starts for a while, see [Circuit Breakers](automation.md#circuit-breakers).
 
-`FromFlow` (`internal/agentgraph/adapter.go`) compiles a wallfacer `flow.Flow` plus the agents registry into a `topos.Region`. The flow's first step becomes the region entry, the remaining steps the ordered peer chain. Each step's `AgentSlug` resolves through the registry into an `agents.Role` and maps onto a `topos.AgentSpec`: the slug is the stable identity (trace node ids are `<session>/<slug>`), `PromptTmpl` becomes the system prompt, and `Capabilities` become permission scopes. Built-in roles leave `PromptTmpl` empty (they render through the prompts package); an empty system prompt is legal for every model and the headless path.
+### Adding one
 
-Three flow fields shape the region's autonomy (`internal/flow/flow.go`):
+Implement the interface in a new file of `internal/harness`, register it in that file's `init`, and give it an entry in `commands` and in `NewHostBackend` in `internal/executor/host.go`. The variable for the path of its program is read in `internal/envconfig`. The console lists it in `frontend/src/settings/harnessFields.ts`. The tests of the other harnesses in the same package show what to check, with recorded output in `testdata`.
 
-- `Agentic` routes the flow through this runtime at all. Default false runs the steps in a fixed sequence.
-- `Dynamic` opts an agentic flow into model-driven delegation (`topos.Dynamic`): the entry agent gets a delegate tool over the peer directory and the model decides handoffs. Default is the deterministic pinned chain (`topos.Pinned`), where `Optional` / `RunInParallelWith` hints are ignored.
-- `Topology` gates who may delegate on a dynamic flow: `orchestrator-worker` (default, only the entry agent delegates) or `mesh` (any agent delegates recursively, bounded by `MaxHandoffDepth`; zero passes through and topos applies its default of 3).
+## Fleets with a fixed order
 
-The autonomy switch in `FromFlow` (`adapter.go`) is the only place that names the topos autonomy constants, its authoring-model twin `coordination` (`graph.go`) the only place that names the graph coordination constants, and `runOptions` (`model.go`) the only place that names `topos.Options`.
+`flow.Execute` in `internal/flow/engine.go` walks the steps of a fleet. Steps that name each other in `run_in_parallel_with` form one stage and run at the same time. What a step does is left to the runner, `internal/runner/steps.go`.
 
-## Two Execution Paths in the Runner
+- A step gets the task's prompt, or the answer of the step in `input_from`. The built-in test agent is given what the agents before it said.
+- A step that fails ends the run and stops the others of its stage, unless it is `optional`.
+- After each stage the commits are recorded and the budget is checked. A task over its budget stops there and waits.
+- The answer of the last step that has one becomes the result of the task.
+- The built-in agents for the title, the summary and the commit message do nothing as steps. Every task gets their work anyway, at its own time.
 
-`Runner.Run` (`internal/runner/execute.go`) dispatches a task in priority order:
+The built-in fleet `implement` does not go through this code, although it lists steps. Its implementation agent takes turns until it has an answer, and a test is a run of its own.
 
-1. **In-process agents.** `taskRun.inProcess` picks them for a flow with `Agentic == true`, and for a task of the `implement` flow whose resolved harness is in-process (`harness.InProcess`, true only for `topos`). `runInProcess` (`internal/runner/agentic.go`) sets up the task's worktrees and hands the first one to the run as `topos.Options.Workdir`, so every tool call operates on the task branch. The agentic flow runs through `agentgraph.RunFlowWithModel`, the native harness through `agentgraph.RunAgent` as a one-node pinned region. A test run (`task.IsTestRun`) of a task on the native harness stays on the turn loop, where the testing activity resolves to the default subprocess harness. The periodic oversight worker is skipped for in-process runs, which produce their own live trace.
-2. **Fixed sequence.** Non-`implement`, non-agentic flows run their steps through `flow.Execute` (subprocess agents; `taskRun.runSteps`, `internal/runner/steps.go`). Unrelated to topos. The run sets up the task's worktrees like the turn loop, every launch is a turn, and the task ends in `waiting`, from where `Runner.Commit` works as for any other task. A test run of such a task goes through the turn loop.
-3. **Turn loop.** Everything else, including the built-in `implement` flow, stays on the subprocess turn loop (`takeTurns`).
+## Agents inside the server
 
-Because `flow/builtins.go` does not set `Agentic` on `implement`, and `harness.Default()` is still `Claude` (`internal/harness/registry.go`), the runtime only executes user-authored agentic flows and tasks explicitly pinned to the `topos` harness. Both kinds of in-process run work in the task worktree and commit and merge it through `Runner.Commit`. Neither has a test step or oversight, and neither stops in `waiting`: `runInProcess` walks the task from `in_progress` through `waiting` and `committing` to `done` in one pass, with no review point between the run and the merge. Those are the parity gaps with the turn loop.
+Topos (`latere.ai/x/topos`) is a library that runs agents in the server's own process and talks to the model directly. It is used in two cases only, both chosen by the user: a fleet that is marked `agentic`, and a task of the usual fleet on the harness `topos`. This path is experimental. `runInProcess` in `internal/runner/agentic.go` does the work.
 
-### runInProcess
+In an agentic fleet the first agent gets the task. Without `dynamic`, the others follow in the order of the list. With it, an agent hands work on by itself: only the first one may do so, or every agent when `topology` is `mesh`, to a depth of `max_handoff_depth` (3 when it is 0). `optional`, `run_in_parallel_with` and the harness of an agent have no meaning here. The built-in agents have no text of their own on this path, so one of them in an agentic fleet gets only the prompt.
 
-`runInProcess` (`internal/runner/agentic.go`) works within the timeout that `Run` sets for every task. It:
+It differs from the other runs in ways that matter:
 
-- forwards live trace events onto the task timeline. The topos observer is called synchronously on the run's goroutines, so it must not block: events are pushed into a 256-slot buffered channel and drained into the store by a separate goroutine, dropping on overflow rather than backpressuring the run;
-- on error, respects an already-cancelled task, classifies the failure (`classifyFailure`) and fails the task with an error event; the automation decides about a retry;
-- on success, persists the final text (`UpdateTaskResult` with stop reason `end_turn`) and the JSON-marshaled trace (`UpdateTaskTrace`) **before** transitioning, so the durable record is complete the moment the task reaches done;
-- walks `in_progress -> waiting -> committing`, runs `Runner.Commit` to stage, commit, rebase, merge, and clean up the task worktrees, then transitions to `done`. A commit failure transitions from `committing` to `failed`; the state machine forbids a direct `in_progress -> done` transition.
+- **There is no stop for review.** When the agents have finished, the work is committed and merged at once and the task is done, without a test.
+- **Cancelling does not reach the agents.** The task is cancelled and its working copy is removed, but the run goes on until it ends by itself or reaches the time limit.
+- It has no sessions, no MCP servers, no summary while it runs, and reports no tokens.
+- A test of a task on `topos` runs on another harness, because a test needs a process.
 
-## Task.Trace and the Graph Endpoint
+### The model
 
-`store.Task.Trace` (`internal/store/models.go`) holds the JSON-marshaled trace as an opaque `*string`, so the store never depends on topos types. Nil for every non-agentic task.
+The run uses `ANTHROPIC_API_KEY` and `CLAUDE_DEFAULT_MODEL` from the `.env` file. With `ANTHROPIC_BASE_URL` set, the requests go to a gateway at that address, called Lux, without the trailing `/anthropic` that Claude Code needs. Other credentials, such as the sign-in of Claude Code, do not work.
 
-`GET /api/tasks/{id}/trace` (`internal/handler/tasks_trace.go`, `TaskTrace`) reparses the stored string into the thin frontend shape: `nodes` (id, name, role, status `running|done|failed`, grants, sandbox) and `edges` (from, to, kind `delegate|deliver|next`). The stored JSON uses capitalized keys with no tags; `json.Unmarshal` matches case-insensitively, so it binds directly to the lowercase wire fields. A task with no trace returns 200 with empty arrays, never null, so the client renders nothing without special casing. `AgentTrace.vue` draws the graph in the task detail modal.
+Without a key the task fails before anything is set up, in the category `model_credential_missing`. Topos has a model for tests built in, which must never answer a real task. So every way into `internal/agentgraph` refuses a request without a key, and one that does not say where the model is. Tests use a small gateway with prepared answers from `internal/agentgraph/graphtest`.
 
-## Live Traces on the Task Timeline
+### What the user sees
 
-`agenticEvent` (`internal/runner/agentic.go`) maps an `Event` onto a task-timeline event, returning `ok=false` for anything that should not surface (lifecycle bookkeeping, empty payloads). Exactly three topos event names surface today:
+While the agents work, what they say, hand on and use appears as events of the task with `source: "agentgraph"`. If they come faster than they can be stored, some are dropped, because the agents must not wait for the disk. At the end the server stores who took part and who gave work to whom in `Task.Trace`. The store treats it as plain text. `GET /api/tasks/{id}/trace` returns it as nodes and edges, both empty for any other task.
 
-| Topos event | `kind` | Rendered line |
-|---|---|---|
-| `AssistantMessage` | `assistant` | `<agent>: <text>` (dropped when text is empty) |
-| `SubagentStart` | `delegate` | `delegated to <agent>` |
-| `PostToolUse` | `tool` | `<agent> used <tool>` (dropped when the tool name is missing) |
+### The border to the library
 
-Each surfaces as a `store.EventTypeSystem` event whose data carries `result` (the human-readable line, so the events tab reads naturally), `source: "agentgraph"` (marks it as an agent-graph trace), `kind`, `node` (the trace node id, the join key back to graph nodes), `agent`, and `text`. The agent label prefers `AgentID` and falls back to `Node`. This is what makes an agent-graph run visible as it proceeds, not only as a trace graph at the end.
+`internal/agentgraph` is the only package that runs Topos. It has types of its own for results and events, so the rest of the code does not depend on the library. `internal/adversarial` is the only one that uses its debate engine, for the [review](automation.md#review). `internal/agentgraph/boundary_test.go` fails when another package imports an inner part of the library.
 
-## The Topos In-Process Harness
-
-`internal/harness/topos.go` registers topos as a full registry citizen so the config UI selector, default resolution, and per-task pinning treat it uniformly with the five CLI harnesses. Its execution is not subprocess-shaped, so every subprocess-facing method is a guard:
-
-- `harness.InProcess(id)` reports whether an id runs in-process; the runner consults it to choose the agent-graph path over `BuildArgv` + the executor. Today only `Topos` qualifies.
-- `BuildArgv` returns `ErrInProcess`; any caller that reaches it has routed an in-process harness down the subprocess path by mistake.
-- `ParseEvent` returns `KindUnknown` (events come from the topos observer, not NDJSON stdout), recording rather than crashing on an accidental subprocess-path call.
-- `AuthEnv` returns an empty map: credentials resolve in-process through the model config, not via subprocess env injection.
-- `Capabilities` reports `SupportsSystemPrompt` and `EmitsUsage` only. No resume, no MCP: a native topos task cannot continue a previous session, and MCP servers configured for CLI harnesses do not apply.
-
-### Sub-Agent Roles of an In-Process Task
-
-A task's sub-agent roles inherit its harness, and the executor cannot launch an in-process one (`HostBackend.Launch` returns "unsupported agent"). `Runner.runAgent` (`internal/runner/agent.go`) therefore routes by what the role needs:
-
-| Role | What runs it for a `topos` task |
-|---|---|
-| Title, oversight, test oversight, commit message (prompt-only, mount mode none) | `Runner.runInProcess`: a one-agent `agentgraph.RunAgent` with no worktree. The role's binding parses the run's final text like a subprocess result. Title and oversight request the title model (`CLAUDE_TITLE_MODEL`, falling back to `CLAUDE_DEFAULT_MODEL`). |
-| Testing (a test run) | The configured default subprocess harness. `sandboxForTaskActivity` (`internal/runner/routing.go`) skips any tier that names an in-process harness for the testing activity, because verification is driven by the subprocess turn loop. |
-| Any other role that mounts the workspace | Refused by `Runner.runInProcess` with an error naming the harness. A fleet with a fixed sequence can ask for one on a `topos` task, which then fails. |
-
-An in-process role run needs the same model credential as the task itself and fails with `ErrNoModelCredential` without one. It reports no usage to the runner, so these roles add nothing to the task's usage ledger.
-
-## Agent and Flow CRUD Behind /agent-graph
-
-The Agent Graph page defines agents and composes graphs against two CRUD surfaces:
-
-- `/api/agents` (`internal/handler/agents.go`): the merged built-in + user-authored agents registry (preferring the runner's registry so the handler sees exactly the catalog the dispatcher executes against). `AgentResponse` intentionally hides runner plumbing: an earlier shape leaked `mount_mode` / `single_turn` / `activity`; the stable vocabulary is `capabilities` plus advisory `multiturn`. `harness` carries a per-agent harness pin. List responses include the inline `prompt_tmpl` only for user-authored agents; built-in prompt bodies render on demand via the per-agent GET.
-- `/api/flows` (`internal/handler/flows.go`): the merged flow registry. `FlowResponse` resolves each step's `agent_name` server-side and carries the agentic execution fields (`agentic`, `dynamic`, `topology`, `max_handoff_depth`) with `omitempty`, so ordinary flows serialize byte-identically to their pre-topos shape.
-
-A flow created here with `agentic: true` is the only way to route a board task through the multi-agent runtime; a routine can then spawn it on a schedule via `RoutineSpawnFlow`.
+An agent that only reads its prompt, such as the one for titles, runs on Topos too when the task does. One that works in the folders is refused there, so a step of a fixed fleet on `topos` fails.

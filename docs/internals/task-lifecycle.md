@@ -71,7 +71,7 @@ A run starts when a task goes to `in_progress`. It ends in `waiting` or `failed`
 |---|---|---|
 | `takeTurns` | the task uses the usual fleet, `implement`, and every test | one agent, turn after turn |
 | `runSteps` | another fleet | the agents of the fleet in the order that the fleet gives |
-| `runInProcess` | an agentic fleet, or the harness `topos` | agents inside the server's process, see [Agent Graph Runtime](agent-graph-runtime.md) |
+| `runInProcess` | an agentic fleet, or the harness `topos` | agents inside the server's process, see [Agents, Fleets and Harnesses](agent-graph-runtime.md) |
 
 The rest of this section is about the first two. The time limit of the task, 60 minutes unless it is set, is for one run. A run that is started later has the full time again.
 
@@ -101,7 +101,7 @@ An answer that was cut off at `max_tokens` also turns off the automatic start of
 
 ### A Run With Several Agents
 
-In a fleet other than `implement`, the runner starts each agent in turn, and agents that the fleet runs together at the same time. Each start counts as a turn and gets the results of the agents before it. Steps that write a title, a summary or a commit message are skipped, because the runner does that itself. The task ends in `waiting`. Feedback or a retry begins with the first agent again.
+In a fleet other than `implement`, the runner starts each agent in turn, and agents that the fleet runs together at the same time. Each start counts as a turn. An agent gets the task's prompt, or the answer of an earlier agent when the fleet names one. Steps that write a title, a summary or a commit message are skipped, because the runner does that itself. The task ends in `waiting`. Feedback or a retry begins with the first agent again.
 
 ## What a Person Can Do
 

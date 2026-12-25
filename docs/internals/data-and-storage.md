@@ -42,7 +42,7 @@ The rounds of the chat are counted in a separate place, `~/.wallfacer/agent-sess
 | Identity | `ID`, `Title`, `TitleGenerating`, `Tags`, `Kind`, `FlowID`, `SpecSourcePath` | `Kind` is empty for a task and `routine` for a routine. `FlowID` names the fleet; an empty or unknown one means `implement`. |
 | State | `Status`, `Archived`, `Position`, `CreatedAt`, `StartedAt`, `UpdatedAt`, `ScheduledAt`, `DependsOn` | Which status may follow which is in [Task Lifecycle](task-lifecycle.md). |
 | Request | `Prompt`, `Criteria`, `PromptHistory` | `Criteria` are the acceptance criteria. The test agent and the reviewers read them. |
-| Run | `SessionID`, `FreshStart`, `Result`, `StopReason`, `Turns`, `ExecutionAttempt`, `Trace`, `Environment`, `TruncatedTurns` | `ExecutionAttempt` counts the attempts, also those whose record was dropped. `Trace` is the record of a run in the server's own process, see [Agent Graph Runtime](agent-graph-runtime.md). |
+| Run | `SessionID`, `FreshStart`, `Result`, `StopReason`, `Turns`, `ExecutionAttempt`, `Trace`, `Environment`, `TruncatedTurns` | `ExecutionAttempt` counts the attempts, also those whose record was dropped. `Trace` is the record of a run in the server's own process, see [Agents, Fleets and Harnesses](agent-graph-runtime.md). |
 | Agent | `Sandbox`, `SandboxByActivity`, `ModelOverride` | `Sandbox` is the name in the code for the harness of a task. |
 | Limits | `Timeout`, `MaxCostUSD`, `MaxInputTokens` | `Timeout` is in minutes and holds for one run. Zero means no limit for the other two. `MaxInputTokens` counts tokens that were read from the cache or written to it as well. |
 | Failure and retry | `FailureCategory`, `AutoRetryBudget`, `AutoRetryCount`, `RetryHistory` | See [Auto-Retry](task-lifecycle.md#auto-retry). |

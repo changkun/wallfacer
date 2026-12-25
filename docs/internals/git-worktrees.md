@@ -41,7 +41,7 @@ The files are copied back over whatever is in the folder at that time. There is 
 
 ## Commit Pipeline
 
-`Runner.Commit` brings the work of a task into the user's folders. It runs when the user marks the task as done, when auto-submit does it, and at the end of a run inside the Wallfacer process (see [Agent Graph Runtime](agent-graph-runtime.md)). The end of an agent's turn alone commits nothing.
+`Runner.Commit` brings the work of a task into the user's folders. It runs when the user marks the task as done, when auto-submit does it, and at the end of a run inside the Wallfacer process (see [Agents, Fleets and Harnesses](agent-graph-runtime.md)). The end of an agent's turn alone commits nothing.
 
 ```mermaid
 flowchart TD
