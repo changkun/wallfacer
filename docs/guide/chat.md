@@ -22,12 +22,12 @@ Chats belong to their workspace. They are stored under `~/.wallfacer/agent-sessi
 
 Beside it you choose the harness for the next message. One that cannot be used on this computer is marked. Text that you have not sent is kept for each chat, also when you leave the page or reload it.
 
-- `@` offers the files of the workspace. The agent is told to look at the ones you name.
+- `@` offers the files of the workspace and puts the path of the one you choose into the message.
 - `/` at the beginning of a message offers the commands below.
 
 ## What a message is about
 
-The line **About** over the field says what goes with the message:
+The line **About** over the field says what goes with the message. It is there as soon as the workspace has a spec.
 
 - **The whole workspace**: nothing in particular.
 - **A spec**: the commands work on it. On Plan and in Mission Control it is the spec that is open there; elsewhere it is the one the chat was about last. Choose another one from the list at any time.

@@ -63,7 +63,8 @@ storage before it is sent, so that two tabs do not send it twice.
 `AboutLine.vue` names it over the field. A chat about the prompt of a task is
 about nothing else. Otherwise it is a spec or the whole workspace: the choice of
 the person, else the spec that Plan or Mission Control shows, else the one the
-chat was about last. A command that needs a spec is not sent without one.
+chat was about last. A command that needs a spec is not sent without one. The
+specs are loaded again when an answer ends, since it may have written one.
 
 While Plan shows the prompt of a task, the window shows the chat about it. That
 chat is made with its first message.
@@ -106,8 +107,9 @@ themes.
   watches, and the person could no longer change a message that waits.
 - After a reload nothing is sent without a word. A message may be hours old by
   then.
-- The subject is always written out, also when it is the whole workspace. An
-  agent that changes files must not work on something the person does not see.
+- As soon as there are specs the subject is written out, also when it is the whole
+  workspace. An agent that changes files must not work on something the person
+  does not see.
 - The window is no dialog: the page behind it stays in reach, which is the
   reason to have it.
 - Archiving has no question but an Undo; deleting has a question.
