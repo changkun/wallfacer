@@ -1,6 +1,6 @@
 ---
 title: "GitHub: Connection, Pull Requests, Checks and Reviews"
-status: validated
+status: complete
 depends_on:
   - specs/intent/shipping.md
   - specs/intent/landing-queue.md
@@ -289,10 +289,11 @@ to the edges later; the query stays for everybody else.
   the server.
 - Without a connection everything else works as before.
 
-## To be tried before building
+## Not tried yet
 
-GitHub's documentation does not say these things, and the design depends on them a
-little:
+The code was tested against a stand-in for GitHub, and its queries against the schema that
+GitHub publishes. GitHub's documentation does not say these things, and the design depends
+on them a little:
 
 1. Which permission `enqueuePullRequest` needs. The table of permissions names none for
    the merge queue.
@@ -317,13 +318,14 @@ Each is useful without the next.
    exists today (opening a pull request, its state, a comment) uses it. *Built; the
    public app is not registered yet.*
 2. **The query**: checks of `main` with their logs, for everybody, also without pull
-   requests.
+   requests. *Built.*
 3. **A pull request as a way to land**: push, open, wait, merged, closed. *Built.*
-4. **What comes back**: checks and reviews as messages. Needs the mailbox.
+4. **What comes back**: checks and reviews as messages. Needs the mailbox. *Built.*
 5. **Merging**: the button, "Merge when ready", the merge queue, and pull requests that
-   merge themselves.
-6. **What a tag or a landing started**, and deployments.
+   merge themselves. *Built.*
+6. **What a tag or a landing started**, and deployments. *Built.*
 7. **Answering**: replies to reviews, running failed checks again, *Continue in a task*.
+   *Built.*
 
 ## Tests
 

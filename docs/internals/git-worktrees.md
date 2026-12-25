@@ -90,6 +90,16 @@ Each step begins by asking git what is there and not what was stored, so a landi
 
 `publish` pushes the branch of the task and opens the pull request, or updates it. That is the end of the landing: the task leaves the line, waits, and holds up nobody while the host decides.
 
+When the pull request was merged or closed, the task enters the line once more, and that landing begins by asking the host (`askHost`):
+
+- **Merged with all of the work**: the commit that the host has made of it counts as published, and only the user's folder is still to be moved.
+- **Merged without the last commits**: the task goes to its person. Accepted again, what is left is put on the target and gets a pull request of its own.
+- **Closed**: the task goes to its person.
+
+A branch that was pushed is never rewritten, so that no push overwrites a commit of others and a review keeps its place. What is new on the target is therefore merged into it (`grow`) and not rebased. If the agent has rewritten its commits, they replace the earlier ones as a commit on top.
+
+[Shipping and GitHub](shipping.md) describes who notices that a pull request has ended, and the ones that merge themselves.
+
 ### The Base
 
 | The user's branch, compared with the remote's | The work is put on |

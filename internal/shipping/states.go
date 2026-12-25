@@ -66,9 +66,9 @@ type place struct {
 }
 
 // Get returns what is known about p, not older than age unless the host cannot
-// be asked now. tag is the newest release, or empty for whoever does not need it, and pulls are the IDs of the pull
-// requests that are wanted whatever became of them. Another tag or another pull
-// request is asked for at once.
+// be asked now. tag is the newest release, or empty for whoever does not need it,
+// and pulls are the IDs of the pull requests that are wanted whatever became of
+// them. Another tag or another pull request is asked for at once.
 func (s *States) Get(ctx context.Context, p Place, tag string, pulls []string, age time.Duration) Known {
 	at := s.place(p)
 	pulls = slices.Sorted(slices.Values(pulls))

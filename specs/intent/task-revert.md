@@ -1,6 +1,6 @@
 ---
 title: "Take Back the Work of a Task"
-status: drafted
+status: complete
 depends_on:
   - specs/intent/landing-queue.md
 affects:

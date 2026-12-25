@@ -100,6 +100,44 @@ Before you update:
   …/tasks/{id}/messages/{message}` and `POST …/tasks/{id}/stop`. A task has its
   unread messages in `inbox`.
 
+### Shipping
+
+- The page **Shipping** shows what is on its way: the tasks in line and in pull requests
+  with the one thing that holds each of them up, what is not released yet, and what is
+  released and deployed. It works without GitHub for commits, tags and releases.
+
+- Work can land by a pull request, or by one that merges itself. Wallfacer opens it when
+  you accept the task, adds later changes to it, and the task is done when it was merged.
+  It uses the merge queue and the automatic merge of the repository, if there are any.
+
+- A release is each landing, or a tag, or nothing, as you choose for the workspace. For a
+  tag there is **Release**: it offers the next versions, writes the notes from the tasks,
+  and makes the tag or runs the command of your project. Commits whose checks failed are
+  not offered.
+
+- When the checks of a branch fail, the page and a dot in the navigation say so, with the
+  tasks that can be the reason. **Fix it** has an agent repair it.
+
+- **Take back**, in the menu of a finished task, undoes what the task has changed. Without
+  a conflict no agent is needed. It lands like other work.
+
+- Failed checks, with the end of their logs, conflicts and reviews can be sent to the agent
+  of the task with one press. The new switches **Repair** and **Revise** do it by
+  themselves. Reviews of people who may not write to the repository always wait for you.
+
+- **Continue in a task** has an agent go on with a pull request that somebody else has
+  opened, when its checks fail, it has a conflict, or a review asks for a change.
+
+- When a repository takes pull requests only, or has a merge queue, or releases from tags,
+  Wallfacer proposes the choices that fit. Repositories of one workspace can differ.
+
+- The open task shows how far its work is, from the pull request to the release.
+
+- API: `GET …/shipping` has the state of the work, and the routes below it act on it:
+  `tell`, `continue`, `repair`, `merge`, `release`, `reviews` and `checks`. `GET
+  …/tasks/{id}/shipping` has the same for a task, and `POST …/tasks/{id}/take-back` takes
+  it back. A workspace has `shipping` and `shipping_of`.
+
 ### Landing
 
 - Work that you accept waits in a line and lands in the order in which you accepted it.
@@ -118,13 +156,16 @@ Before you update:
 - Work goes onto the branch that was checked out when the task started. It went onto
   the one that was checked out at the moment of the merge.
 
-- **Shipping**, in the settings of a workspace, says how work lands: on this computer, or
-  by a push. With a push, Wallfacer first gets the newest commits of the remote, and
+- **Shipping**, in the settings of a workspace, says how work lands: on this computer, by
+  a push, or by a pull request. With a push, Wallfacer first gets the newest commits of the remote, and
   tries again when somebody else was faster. If your branch and the remote have both
   gone on, nothing lands there until you press **Rebase my commits** below the branch.
 
 - A workspace can have a command that has to pass before work lands, such as
   `make check`. It runs on the work together with all that landed before it.
+
+- When the remote refuses a push, the task says so and what else you can choose, such as
+  pull requests for a protected branch.
 
 - The result of a test says how many changes of others came in after it.
 

@@ -11,13 +11,14 @@ Read the first two pages in order. After that, read the page of the part you wan
 3. [Task Lifecycle](task-lifecycle.md): the states of a task, what happens in a run, and what follows when it fails or the server stops.
 4. [Data and Storage](data-and-storage.md): what is stored about a task, in which files, how long, and how old files are brought up to date.
 5. [Working Copies and Git](git-worktrees.md): how a task gets its own copy of the project, and how its work is committed and merged.
-6. [Agents, Fleets and Harnesses](agent-graph-runtime.md): how an agent program is started and read, and how several agents share a task.
-7. [Automation](automation.md): what the server does with tasks by itself, and what makes it stop.
-8. [Plan Mode](plan-mode.md): specs, how they become tasks and are compared with the result, and how the chat works.
-9. [Workspaces and Configuration](workspaces-and-config.md): what a workspace is, and where settings, harness and prompts come from.
-10. [API and Transport](api-and-transport.md): what a request and an answer look like, how a client follows changes, and how a route is added.
-11. [Sign-in and Identity](auth-and-identity.md): the two servers of the program, who may use each, and what an account adds.
-12. [Sandbox Proxy Identity](service-identity.md): the proxy to the model providers for agents that run elsewhere.
+6. [Shipping and GitHub](shipping.md): how work goes through pull requests and into releases, and what the server asks GitHub.
+7. [Agents, Fleets and Harnesses](agent-graph-runtime.md): how an agent program is started and read, and how several agents share a task.
+8. [Automation](automation.md): what the server does with tasks by itself, and what makes it stop.
+9. [Plan Mode](plan-mode.md): specs, how they become tasks and are compared with the result, and how the chat works.
+10. [Workspaces and Configuration](workspaces-and-config.md): what a workspace is, and where settings, harness and prompts come from.
+11. [API and Transport](api-and-transport.md): what a request and an answer look like, how a client follows changes, and how a route is added.
+12. [Sign-in and Identity](auth-and-identity.md): the two servers of the program, who may use each, and what an account adds.
+13. [Sandbox Proxy Identity](service-identity.md): the proxy to the model providers for agents that run elsewhere.
 
 ## Keeping These Pages True
 

@@ -1,6 +1,6 @@
 ---
 title: "Shipping: Two Choices for Each Workspace"
-status: drafted
+status: validated
 depends_on:
   - specs/intent/landing-queue.md
   - specs/shared/messages-between-tasks.md
@@ -350,6 +350,8 @@ value or field, not another design.
 - Without a host, and without a network, landing on this computer works as today.
 
 ## Steps
+
+Steps 1 to 6 are built. Step 7 waits for the server.
 
 1. **The choices** of a workspace and its exceptions, with *this computer* and *push* from
    the landing queue behind them, and the sentence in the settings.
