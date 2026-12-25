@@ -20,6 +20,8 @@ Before you update:
   not opened for long. Switch **Implement** off where you do not want that.
 - If you run `wallfacer web`, or `wallfacer run` with `WALLFACER_CLOUD`, read
   "Servers" below. The second no longer exists.
+- If you sign in to latere.ai in the console, add `AUTH_URL=https://auth.latere.ai`
+  to `~/.wallfacer/.env`; see "Servers".
 - If you open pull requests from Wallfacer, connect GitHub once more; see "GitHub".
 - Scripts that use the API need the workspace in the address; see "Workspaces".
 
@@ -416,6 +418,31 @@ Before you update:
 
 ### Servers
 
+- People can sign in to `wallfacer web` with an account that they already have: at
+  Google, GitHub, or any service that speaks OpenID Connect, such as Keycloak, Entra
+  ID, Okta or latere.ai. `WALLFACER_URL` and `WALLFACER_SIGNIN` turn this on, and the
+  configuration guide says how to register the server at each. The server does not start
+  with settings that do not fit together, and says which.
+
+- On the server, everybody has an organization of their own, and can create others and
+  invite people with a link that works once. Owners manage the members. Going to another
+  organization needs no new sign-in, and somebody who is removed is out at once.
+
+- `wallfacer auth login --server <address>` connects your computer to such a server: a
+  page opens, and you confirm the code that the terminal shows. Comments on specs then
+  reach the people of your organization there, whatever service they sign in with, and
+  you need no account at latere.ai. A Wallfacer that is already running connects within
+  seconds. `wallfacer auth whoami` and `logout` say which server it is and disconnect it.
+
+- `wallfacer run` offers no sign-in any more until a setting asks for one. An account at
+  latere.ai works as before with `AUTH_URL=https://auth.latere.ai`, or any other `AUTH_`
+  variable or `WALLFACER_COORDINATION_URL`, in the environment or `~/.wallfacer/.env`.
+  Without a sign-in you see all workspaces, also those of an organization.
+
+- `wallfacer web` keeps people and organizations in the database of
+  `WALLFACER_DATABASE_URL`, and without one in memory. Where people sign in, it does not
+  start while the database cannot be used.
+
 - `wallfacer run` is for the one person who uses the computer. `WALLFACER_CLOUD`, which
   made it a server for several people, is gone, and `wallfacer run` does not start while
   the variable is on: every visitor who comes through a proxy would otherwise get the
@@ -433,16 +460,17 @@ Before you update:
 - No address of a comment server is built in any more. Comments on specs still
   went to the public server that was switched off in October 2026, so Plan only
   said that the connection was down. Without `WALLFACER_COORDINATION_URL`
-  Wallfacer now connects to nothing, and the line under a spec says that comments
-  need a server and leads to the part of the guide that explains how to run one.
+  Wallfacer connects only to a server that you connect it to, and the line under a
+  spec says how.
 
 - `WALLFACER_COORDINATION` and `WALLFACER_COORDINATION_URL` work in
   `~/.wallfacer/.env` as well. They were read from the environment only.
 
-- `wallfacer web` is the server for these comments and nothing else. The website,
-  the sign-in and the pages it served are gone, and `AUTH_CLIENT_SECRET`,
-  `AUTH_REDIRECT_URL` and `AUTH_COOKIE_KEY` mean nothing to it. Opened in a
-  browser, it shows the line that people add to their settings to connect to it.
+- The website and the sign-in with `AUTH_CLIENT_SECRET`, `AUTH_REDIRECT_URL` and
+  `AUTH_COOKIE_KEY` are gone from `wallfacer web`, and these variables mean nothing to
+  it. Computers that are signed in at latere.ai connect to it as before. Without
+  `WALLFACER_SIGNIN` its page shows the line that people add to their settings for that,
+  and what to set so that people can sign in.
 
 - `wallfacer web` accepts only sign-ins that were made for Wallfacer. With neither
   `AUTH_AUDIENCE` nor `AUTH_CLIENT_ID` set, it took a sign-in that was made for any
