@@ -10,7 +10,9 @@ affects:
   - internal/store/
   - frontend/src/schedule/
   - frontend/src/routines/
+  - frontend/src/settings/
   - docs/guide/schedule.md
+  - docs/guide/calendars.md
 effort: xlarge
 created: 2026-12-25
 updated: 2026-12-25
@@ -114,26 +116,29 @@ type Source interface {
 On a Mac the second one is offered first: it needs no app and has all accounts already.
 
 - **Asked every 5 minutes** while a page is open or something is planned for an event of the
-  next 24 hours, at once when a person presses Reload, and once an hour otherwise. An
+  next 24 hours, at once when a person presses Read now, and once an hour otherwise. An
   address is asked with `If-None-Match`.
 - **What was read last stays**, with the time of it, when a source cannot be reached. A
   calendar that fails is named with the reason and the others are shown.
 - **Kept**: 1 day back and 60 days ahead. Wallfacer is no archive of calendars.
 - **The same event in two sources is shown once.** Its UID and its start are the same.
-- An event that the person declined is not shown. One that was cancelled is not either,
-  and what was planned for it does not happen.
+- An event that the person declined is not shown, where the calendar says who of the people
+  they are. One that was cancelled is not either, and what was planned for it does not
+  happen.
 
 ### The address
 
 The files are read by a parser of our own, and `rrule-go` computes the repetitions. The
 rules that matter: `RRULE`, `RDATE`, `EXDATE`, a single changed occurrence
 (`RECURRENCE-ID`), whole days, and time zones by name or as the file describes them.
-Outlook names zones in a way of its own, so the description in the file is what counts when
-the name is unknown.
+Outlook names zones in a way of its own, for which there is a table. The description in the
+file counts only when a name is unknown, because services often write no more than the part
+of the rules that is valid now.
 
-An address is a secret. It is stored like a token, shown shortened, and is in no log. It
-has to be `https`, except on this computer, and it must not lead to an address of the
-local network by a redirect.
+An address is a secret. It is stored like a token and is in no log; the console shows only
+its host. It has to be `https`, except on this computer, and it must not lead to an
+address of the local network, neither by itself nor by a redirect. That is checked where it
+is dialled, so a proxy is not used, and a server in the network at home cannot be read.
 
 ### The calendar of the Mac
 
@@ -174,7 +179,9 @@ Set for one event or for the whole series, in the open workspace:
 All of it belongs to a `Plan`. It is kept with the calendars, names the calendar, the UID
 and, for a single one, the occurrence, and names the workspace for which it was made. An
 event that moves keeps its plan, because the UID stays. A plan whose event is gone is
-removed after 30 days, and one of a workspace that is deleted with it.
+removed after 30 days, and one of a workspace that is deleted with it. A plan for a series
+of a connected calendar stays for 400 days, because the next of a yearly one is not among
+the 60 days that are read.
 
 What was done is kept too, so a restart neither repeats nor forgets it. A reminder that
 comes too late is left out: it is of no use once the event has begun more than five minutes
