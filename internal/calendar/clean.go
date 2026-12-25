@@ -14,7 +14,7 @@ import (
 
 const (
 	maxLine   = 500 // characters of a title or a place
-	maxPeople = 200
+	mostPeople = 200
 )
 
 // Clean returns those of the events that take place between from and to, in the order
@@ -41,11 +41,11 @@ func clean(e Event) Event {
 	}
 	// The occurrences of a series share the list.
 	e.People = slices.DeleteFunc(slices.Clone(e.People), func(p Person) bool { return isGroupOrRoom(p.Email) })
-	if len(e.People) > maxPeople {
-		if me := slices.IndexFunc(e.People, func(p Person) bool { return p.Me }); me >= maxPeople {
-			e.People[maxPeople-1] = e.People[me]
+	if len(e.People) > mostPeople {
+		if me := slices.IndexFunc(e.People, func(p Person) bool { return p.Me }); me >= mostPeople {
+			e.People[mostPeople-1] = e.People[me]
 		}
-		e.People = e.People[:maxPeople]
+		e.People = e.People[:mostPeople]
 	}
 	return e
 }
