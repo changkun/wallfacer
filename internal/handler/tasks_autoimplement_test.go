@@ -917,13 +917,13 @@ func TestTryAutoSubmit_LocalRepoIgnoresStaleFetchError(t *testing.T) {
 	}
 
 	h.tryAutoSubmit(ctx)
+	h.WaitBackground()
 
 	got, err := h.store.GetTask(ctx, task.ID)
 	if err != nil {
 		t.Fatalf("GetTask: %v", err)
 	}
 	// Local-only repos have no remote, so the stale-fetch guard must not apply.
-	// No session → task should go directly to done.
 	if got.Status != store.TaskStatusDone {
 		t.Errorf("expected local-repo task to reach done despite stale fetch error, got %s", got.Status)
 	}
@@ -1122,12 +1122,12 @@ func TestTryAutoSubmit_AllowsTaskAfterFetchErrorCleared(t *testing.T) {
 	}
 
 	h.tryAutoSubmit(ctx)
+	h.WaitBackground()
 
 	got, err := h.store.GetTask(ctx, task.ID)
 	if err != nil {
 		t.Fatalf("GetTask after tryAutoSubmit: %v", err)
 	}
-	// No session → task should go directly to done.
 	if got.Status != store.TaskStatusDone {
 		t.Errorf("expected task done after fetch error cleared, got %s", got.Status)
 	}

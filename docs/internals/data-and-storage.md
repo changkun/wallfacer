@@ -576,7 +576,7 @@ Each task entry holds pre-lowercased copies of searchable text:
 ### Index Maintenance
 
 - **On startup**: `loadAll()` builds index entries for every task, including oversight text loaded from disk.
-- **On mutation**: Each write method that touches a search-indexed field (e.g. `UpdateTaskTitle`, `UpdateTaskBacklog`, `UpdateTaskTags`, `ApplyRefinement`) updates the corresponding index entry inline.
+- **On mutation**: Each write method that touches a search-indexed field (e.g. `UpdateTaskTitle`, `EditTask`, `UpdateTaskTags`, `ApplyRefinement`) updates the corresponding index entry inline.
 - **On oversight save**: `SaveOversight()` updates the oversight text in the index after writing to disk.
 - **On delete**: `DeleteTask()` removes the entry; `RestoreTask()` rebuilds it.
 - **Manual rebuild**: `POST /api/admin/rebuild-index` calls `RebuildSearchIndex()`, which re-reads oversight from disk for every task and reports how many entries changed.

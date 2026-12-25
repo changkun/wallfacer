@@ -80,11 +80,11 @@ func TestTaskRequest_InvalidFieldsAreRefused(t *testing.T) {
 	wantReply(t, a.do(http.MethodPost, "/api/tasks", `{"prompt":"x","custom_pass_patterns":["("]}`),
 		http.StatusBadRequest, `"task_pattern_invalid"`)
 	wantReply(t, a.patch(id, `{"scheduled_at":"tomorrow"}`),
-		http.StatusBadRequest, "invalid scheduled_at")
+		http.StatusBadRequest, "task_schedule_invalid")
 	wantReply(t, a.patch(id, `{"deleted":true}`),
 		http.StatusBadRequest, "soft-delete uses DELETE")
 	wantReply(t, a.do(http.MethodDelete, taskPath(id), `{"reason":`),
-		http.StatusBadRequest, "invalid JSON")
+		http.StatusBadRequest, "invalid_body")
 	if got := a.task(t, id); got.ScheduledAt != nil {
 		t.Errorf("scheduled_at = %v, want none", got.ScheduledAt)
 	}
@@ -189,6 +189,67 @@ func TestTaskRequest_RemovalCleansWorktrees(t *testing.T) {
 				t.Errorf("cleaned worktrees of %v, want %s", a.r.CleanupWorktreesCalls, id)
 			}
 		})
+	}
+}
+
+// The store says that a running task is over before its agent is stopped, so that
+// a run which is between two turns sees it. The working copy goes last. One that
+// was deleted comes back from the trash as cancelled, since nothing works on it.
+func TestTaskRequest_RemovalStopsTheAgentInOrder(t *testing.T) {
+	for stored, remove := range map[string]func(*api, uuid.UUID) *httptest.ResponseRecorder{
+		"deleted": func(a *api, id uuid.UUID) *httptest.ResponseRecorder {
+			return a.do(http.MethodDelete, taskPath(id), "")
+		},
+		"cancelled": func(a *api, id uuid.UUID) *httptest.ResponseRecorder {
+			return a.patch(id, `{"status":"cancelled"}`)
+		},
+	} {
+		t.Run(stored, func(t *testing.T) {
+			a := newAPI(t)
+			id := a.seed(t, store.TaskStatusInProgress, "")
+			must(t, a.s.UpdateTaskWorktrees(t.Context(), id, map[string]string{"/repo": "/wt"}, "task/x"))
+			var steps []string
+			a.r.onStop = func(id uuid.UUID) {
+				status := "deleted"
+				if task, err := a.s.GetTask(t.Context(), id); err == nil {
+					status = string(task.Status)
+				}
+				steps = append(steps, "stopped when "+status)
+			}
+			a.r.onCleanup = func(uuid.UUID) { steps = append(steps, "cleaned up") }
+			if rec := remove(a, id); rec.Code/100 != 2 {
+				t.Fatalf("status = %d (body %s)", rec.Code, rec.Body)
+			}
+			if want := []string{"stopped when " + stored, "cleaned up"}; !slices.Equal(steps, want) {
+				t.Errorf("steps = %q, want %q", steps, want)
+			}
+			if stored == "deleted" {
+				wantReply(t, a.patch(id, `{"deleted":false}`), http.StatusOK, `"status":"cancelled"`)
+			}
+		})
+	}
+}
+
+// While the work of a task is being committed, its working copy is in use.
+func TestTaskRequest_DeleteWaitsForTheCommit(t *testing.T) {
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusCommitting, "sess-1")
+	must(t, a.s.UpdateTaskWorktrees(t.Context(), id, map[string]string{"/repo": "/wt"}, "task/x"))
+	wantReply(t, a.do(http.MethodDelete, taskPath(id), ""), http.StatusConflict, "task_committing")
+	if len(a.r.CleanupWorktreesCalls) != 0 || a.status(t, id) != store.TaskStatusCommitting {
+		t.Error("the task was changed although it is being committed")
+	}
+}
+
+// A task that cannot be put in the trash keeps its work.
+func TestTaskRequest_FailedDeleteKeepsTheWork(t *testing.T) {
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusWaiting, "")
+	must(t, a.s.UpdateTaskWorktrees(t.Context(), id, map[string]string{"/repo": "/wt"}, "task/x"))
+	a.b.failBlobWrites()
+	wantReply(t, a.do(http.MethodDelete, taskPath(id), ""), http.StatusInternalServerError, "task_not_saved")
+	if len(a.r.CleanupWorktreesCalls) != 0 {
+		t.Error("the worktrees are gone although the task is still there")
 	}
 }
 

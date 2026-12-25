@@ -265,13 +265,9 @@ func (h *Handler) UpdateRoutine(w http.ResponseWriter, r *http.Request) {
 	if req.Title != nil {
 		*req.Title = strings.TrimSpace(*req.Title)
 	}
-	if err := s.EditRoutine(r.Context(), task.ID, store.RoutineEdit{
-		Title: req.Title, Prompt: req.Prompt, Criteria: req.Criteria,
-		Timeout: req.Timeout, Model: req.Model,
-		Sandbox: req.Sandbox, SandboxByActivity: req.SandboxByActivity,
-		MaxCostUSD: req.MaxCostUSD, MaxInputTokens: req.MaxInputTokens,
-		CustomPassPatterns: req.CustomPassPatterns, CustomFailPatterns: req.CustomFailPatterns,
-	}); err != nil {
+	edit := req.edit()
+	edit.Title, edit.Prompt, edit.Criteria = req.Title, req.Prompt, req.Criteria
+	if err := s.EditRoutine(r.Context(), task.ID, edit); err != nil {
 		fail(w, r, failRoutineNotSaved, err)
 		return
 	}

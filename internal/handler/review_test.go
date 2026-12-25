@@ -195,10 +195,10 @@ func TestBeginReview_DedupAndCap(t *testing.T) {
 
 // waitingTaskWithSession creates a waiting task that has a session ID and a
 // (non-git) worktree path, the minimum for runReview to reach the verifier.
-func waitingTaskWithSession(t *testing.T, s *store.Store) store.Task {
+func waitingTaskWithSession(t *testing.T, s *store.Store, criteria ...string) store.Task {
 	t.Helper()
 	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "verify", Timeout: 15})
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "verify", Criteria: strings.Join(criteria, "\n"), Timeout: 15})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
@@ -286,7 +286,7 @@ func TestRunReview_AttributesTokensFromEndJson(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(sessionDir, "end.json"), []byte(endJSON), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	v := &mockVerifier{result: &wadversarial.VerifyResult{Unresolved: 0, USD: 0.91, SessionDir: sessionDir}}
+	v := &mockVerifier{result: &wadversarial.VerifyResult{Unresolved: 0, USD: 0.91, SessionDir: sessionDir, Unbudgeted: wadversarial.CacheTokens{Read: 50, Creation: 6}}}
 	h.verifier = v
 
 	ctx := context.Background()
@@ -304,8 +304,8 @@ func TestRunReview_AttributesTokensFromEndJson(t *testing.T) {
 		t.Fatalf("GetTask: %v", err)
 	}
 	bd := got.UsageBreakdown[store.SandboxActivityReview]
-	if bd.InputTokens != 1500 || bd.OutputTokens != 300 || bd.CacheReadInputTokens != 900 || bd.CacheCreationTokens != 40 {
-		t.Errorf("review token breakdown = %+v, want input=1500 output=300 cacheRead=900 cacheCreate=40", bd)
+	if bd.InputTokens != 1500 || bd.OutputTokens != 300 || bd.CacheReadInputTokens != 950 || bd.CacheCreationTokens != 46 {
+		t.Errorf("review token breakdown = %+v, want input=1500 output=300 cacheRead=950 cacheCreate=46", bd)
 	}
 	if bd.CostUSD != 0.91 {
 		t.Errorf("review CostUSD = %v, want 0.91", bd.CostUSD)
@@ -437,10 +437,7 @@ func TestRunReview_ThreadsCriteria(t *testing.T) {
 	if !ok {
 		t.Fatal("no current store")
 	}
-	task := waitingTaskWithSession(t, s)
-	if err := s.UpdateTaskCriteria(ctx, task.ID, "the /health endpoint returns 200"); err != nil {
-		t.Fatalf("UpdateTaskCriteria: %v", err)
-	}
+	task := waitingTaskWithSession(t, s, "the /health endpoint returns 200")
 	fresh, err := s.GetTask(ctx, task.ID)
 	if err != nil {
 		t.Fatalf("GetTask: %v", err)

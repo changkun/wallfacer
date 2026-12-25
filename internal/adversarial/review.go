@@ -60,7 +60,7 @@ func (v *ReviewVerifier) Verify(ctx context.Context, in VerifyInput) (*VerifyRes
 	if in.SessionID == "" {
 		return nil, nil
 	}
-	proposer := NewSessionProposer(in.SessionID, in.Cwd)
+	proposer := &newTokensOnly{Proposer: NewSessionProposer(in.SessionID, in.Cwd)}
 
 	// Critics run in a throwaway copy of the work, not in in.Cwd (the
 	// real worktree). wallfacer's claude harness runs agents with
@@ -97,6 +97,7 @@ func (v *ReviewVerifier) Verify(ctx context.Context, in VerifyInput) (*VerifyRes
 		Headline:   sum.Headline,
 		SessionDir: sum.SessionDir,
 		USD:        sum.USD,
+		Unbudgeted: proposer.cache,
 	}, nil
 }
 
