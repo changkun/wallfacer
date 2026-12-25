@@ -1,26 +1,24 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { sortBacklog } from './backlogSort';
 
-const t = (id: string, impact_score?: number) => ({ id, impact_score });
+const t = (id: string, ...tags: string[]): { id: string; tags?: string[] } => (tags.length ? { id, tags } : { id });
+const order = (list: { id: string }[]) => list.map((x) => x.id).join(' ');
 
 describe('sortBacklog', () => {
-  it('manual mode returns the list unchanged', () => {
-    const list = [t('a', 1), t('b', 9)];
+  it('leaves the order of the person alone', () => {
+    const list = [t('a', 'impact:1'), t('b', 'impact:9')];
     expect(sortBacklog(list, 'manual')).toBe(list);
   });
 
-  it('impact mode sorts by descending impact_score', () => {
-    const r = sortBacklog([t('a', 1), t('b', 9), t('c', 5)], 'impact');
-    expect(r.map(x => x.id)).toEqual(['b', 'c', 'a']);
+  it('puts the highest impact first, by the tag that the card shows', () => {
+    expect(order(sortBacklog([t('a', 'impact:1'), t('b', 'ui', 'impact:10'), t('c', 'Impact: 5')], 'impact'))).toBe('b c a');
   });
 
-  it('tasks without a score sink to the bottom, original order preserved among them', () => {
-    const r = sortBacklog([t('a'), t('b', 3), t('c'), t('d', 7)], 'impact');
-    expect(r.map(x => x.id)).toEqual(['d', 'b', 'a', 'c']);
+  it('puts tasks without an impact last, in their order', () => {
+    expect(order(sortBacklog([t('a'), t('b', 'impact:3'), t('c'), t('d', 'impact:7')], 'impact'))).toBe('d b a c');
   });
 
-  it('is stable for equal scores', () => {
-    const r = sortBacklog([t('a', 5), t('b', 5), t('c', 5)], 'impact');
-    expect(r.map(x => x.id)).toEqual(['a', 'b', 'c']);
+  it('keeps the order of equal ones', () => {
+    expect(order(sortBacklog([t('a', 'impact:5'), t('b', 'impact:5'), t('c', 'impact:high')], 'impact'))).toBe('a b c');
   });
 });
