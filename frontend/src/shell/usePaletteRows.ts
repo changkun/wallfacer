@@ -62,7 +62,7 @@ export function usePaletteRows(query: Ref<string>, open: () => boolean) {
     foundTasks.value = [];
     foundDocs.value = [];
     failed.value = false;
-    if (!isOpen || text.trim().length < 2) return;
+    if (!isOpen || [...text.trim()].length < 2) return;
     const asking = new AbortController();
     const timer = setTimeout(async () => {
       const q = new URLSearchParams({ q: text.trim() });

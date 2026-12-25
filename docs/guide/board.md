@@ -1,25 +1,72 @@
 # Board
 
-The Board is the execution surface of wallfacer: a four-column kanban where tasks are created, run by coding agents, reviewed, and merged. Each running task executes as a host process inside its own git worktree, so an agent works on an isolated copy of the code without touching the default branch. For the mental model behind tasks, specs, and agents, see [Concepts](concepts.md); for first-run setup, see [Getting Started](getting-started.md).
+The board is where tasks are written, worked on by agents, checked and merged. Each task gets a working copy of its own (a git worktree on its own branch), so an agent never touches your checkout or the base branch before you accept the result. [Concepts](concepts.md) explains tasks, specs and agents; [Getting Started](getting-started.md) leads through the first run.
 
-![The four-column task board](images/board.png)
+![The four columns of the board](images/board.png)
 
 ## Columns
 
-| Column | Statuses shown | Meaning |
-|---|---|---|
-| **Backlog** | `backlog` | Queued tasks. Prompt, settings, and dependencies are editable here. |
-| **In Progress** | `in_progress`, `committing` | An agent is running in the task's worktree, or the commit pipeline is merging its result. |
-| **Waiting** | `waiting`, `failed` | The agent paused for input, a verdict, or a budget raise; failed tasks land here for retry. |
-| **Done** | `done`, `cancelled` | Terminal states. Done tasks have their changes merged; cancelled tasks keep their history. |
+| Column | What is in it |
+|---|---|
+| **Backlog** | Tasks that have not started, and [routines](routines.md). |
+| **In progress** | Tasks an agent is working on, and tasks whose result is being merged. |
+| **Waiting** | Tasks that wait for you: the agent has finished or has a question, a limit is reached, or the task has failed. |
+| **Done** | Finished and cancelled tasks. Under them stand the archived ones. |
 
-The In Progress column header shows a `max N` tag: the effective parallel-execution cap for the active workspace. The value resolves from the workspace's `max_parallel` override, then `WALLFACER_MAX_PARALLEL`, with a default of 5 (`0` renders as unlimited). The cap gates how many tasks automation promotes concurrently; see [Automation](automation.md) and [Workspaces](workspaces.md).
+The header of **In progress** names how many tasks may run at the same time. The number is set for all workspaces under Settings › Execution and can differ for each workspace; see [Workspaces](workspaces.md).
 
-The Done column header carries two controls: **Archive all** archives every done task at once, and **Show archived** reveals archived tasks, which are hidden by default.
+The header of **Done** adds up what the tasks in the column have cost.
 
-## Task lifecycle
+## Writing a task
 
-Tasks move through seven states. Only the transitions below are legal; the server rejects everything else.
+Press `n` or **New task** at the top of the Backlog. What you type is kept until the task is added, also when you close the dialog or reload the page.
+
+| Field | What it does |
+|---|---|
+| The text | What the agent is asked to do, in Markdown. `@` offers the files of the workspace. |
+| **One task for each paragraph** | Adds a task for every paragraph of the text, all of them or none. |
+| **Fleet** | The agents that work on it, one after another or together; see [Agents](agent-graph.md). |
+| **Tags** | Words to filter by. `priority:high` and `impact:8` are shown first on the card, and the backlog can be ordered by impact. |
+| **Starts** | By hand or by the automation, not before a date and time, or again and again as a [routine](routines.md). |
+| **Waits for** | Tasks that have to be done first. |
+
+**More options** holds what a test should check, the harness, the model, the time limit of a run (one hour unless you set another one), a cost limit in US dollars and a limit of input tokens.
+
+A task is named by the first words of its text until a title has been found for it. You can change the text and the settings while the task is in the backlog, with **Edit** on its card.
+
+## Starting a task
+
+Drag it into **In progress**, press **Start**, or let the automation start it. Wallfacer then makes a branch and a working copy for each folder of the workspace, starts the harness in it, and shows what the agent does while it works.
+
+A task that waits for others, or for a date, is not started by the automation before its turn. You can start it yourself; Wallfacer first asks and names what is still open. A start by the automation also needs room: no more tasks run than the limit allows.
+
+## What you can do with a task
+
+A card shows the next step as a button and the rest in its menu. The open task and the search offer the same actions.
+
+| Task | Actions |
+|---|---|
+| in the backlog | **Start**, **Plan** (work on the text in a chat), **Edit**, **Delete** |
+| in progress | **Cancel**, **Delete** |
+| waiting | **Done**, **Resume**, **Test**, **Review**, **Sync**, **Cancel**, **Delete** |
+| failed | **Resume**, **Run again**, **Sync**, **Cancel**, **Delete** |
+| done | **Archive**, **Run again**, **Delete** |
+| cancelled | **Run again**, **Archive**, **Delete** |
+| archived | **Unarchive**, **Delete** |
+
+- **Done** commits the changes, brings the branch up to date with the base branch, merges it and removes the working copy. If this fails, the task fails and keeps its working copy.
+- **Resume** goes on in the same session of the agent. When the task has stopped at a limit, **Raise the limit** stands in its place.
+- **Test** lets another agent check the result. You can say what it should look at.
+- **Review** lets agents argue about the result; see [below](#test-and-review).
+- **Sync** rebases the working copy on the base branch and merges nothing.
+- **Run again** puts the task back in the backlog.
+- **Cancel** stops the agent and throws its changes away. The history stays.
+
+**Resume** and **Review** need a session of the agent, **Sync** a working copy; without one they are not offered.
+
+## The states of a task
+
+The server knows seven states, and refuses every step that is not in this table.
 
 | From | To |
 |---|---|
@@ -49,151 +96,64 @@ stateDiagram-v2
     cancelled --> backlog : retry
 ```
 
-Note that `in_progress` never jumps straight to `committing` or `done`: completion always passes through `waiting`, where a review, a test verdict, or auto-submit decides whether to commit. **Mark as Done** (or the auto-submit watcher) moves a waiting task into `committing`, which rebases the task branch onto the default branch, fast-forward merges it, and cleans up the worktree. Details in [Task Lifecycle internals](../internals/task-lifecycle.md) and [Git Worktrees](../internals/git-worktrees.md).
+A task never goes from `in_progress` to `done` directly. It always waits first, for you, for a test, or for the automation that accepts tested work. [Task Lifecycle](../internals/task-lifecycle.md) and [Git Worktrees](../internals/git-worktrees.md) describe what happens inside.
 
-When a task fails, the failure is categorized: `timeout`, `budget_exceeded`, `worktree_setup`, `container_crash` (unexpected agent-process exit), `agent_error`, `sync_error`, `model_credential_missing` (an in-process run refused because no model credential is set), or `unknown`. Categories drive the auto-retry budgets described in [Automation](automation.md).
+A failed task says why on its card: it ran out of time or budget, the working copy could not be set up or brought up to date, the agent stopped unexpectedly or reported an error, or there was no access to the model. Some of these are tried again by themselves; see [Automation](automation.md).
 
-## Creating tasks
+## The open task
 
-Click **+ New Task** in the Backlog header, or press **n** anywhere on the board. The composer offers:
+A click on a card opens the task. On the left stand its state, the next step, the reply to the agent, the settings, what it waits for and its pull request. On the right are the tabs. The address of the page names the task and the tab, so you can send it to somebody or come back to it.
 
-- **Prompt**: the work description, with Markdown support and `@` file mentions. The draft auto-saves to local storage, so navigating away loses nothing.
-- **Agent graph**: which flow the task runs, populated from the flow catalog. The default is the built-in **implement** flow; custom graphs come from the [Agent Graph](agent-graph.md) page and lead/mesh graphs are marked experimental.
-- **Tags**: press Enter or comma to add a label. Tags are lowercase; `priority:N` and `impact:N` get special card styling.
-- **Timeout**: 15 min, 30 min, 1 hour, 2 hours, 5 hours, or a custom value. The default is no timeout.
-- **More** expands: test criteria, a model override, budget limits (max cost in USD and max input tokens), a **Depends on** picker, and a harness override.
+![A task, open at its overview](images/task-detail.png)
 
-Two toggles sit on the action row:
-
-- **Batch mode** splits the prompt on blank lines and creates one task per section in a single atomic call. The underlying `POST /api/tasks/batch` endpoint also supports symbolic dependency wiring: each task may carry a `ref` name, and `depends_on_refs` entries name those refs or existing task UUIDs. Cycles are rejected before anything is created.
-- **Schedule** does not create a one-shot task: it creates a recurring [routine](routines.md) with the given interval.
-
-Every task carries a short **Title** (auto-generated after creation, or set manually) and the full **Prompt**.
-
-## Starting, resuming, and completing
-
-A task starts when it moves from Backlog to In Progress: drag the card, click **Start task** in the detail view, or let the auto-implement watcher promote it. The server creates a branch `task/<uuid-prefix>` and a worktree per workspace folder, launches the selected harness as a host process, and streams live output into the detail view. Each prompt/response round-trip is a turn; token usage and cost accumulate per turn.
-
-When the agent pauses or finishes, the task lands in **Waiting**. From there:
-
-| Action | Effect |
+| Tab | What it shows |
 |---|---|
-| **Submit feedback** | Send a message (with `@` file mentions); the agent resumes in the same session. |
-| **Mark as Done** | Trigger the commit pipeline and merge the changes. |
-| **Test** | Launch a verification agent, optionally with acceptance criteria. |
-| **Review** | Run adversarial verification (experimental, see below). |
-| **Sync** | Rebase the task's worktree onto the latest default branch without merging. |
-| **Raise budget** | Shown when a cost or token limit was hit; adjust the limit and continue. |
-| **Cancel** | Discard the worktree and move to Cancelled; history and logs are preserved. |
+| **Overview** | The text of the task and the last answer of the agent. |
+| **Activity** | What the agent did, step by step, with a summary for each phase of its work. The output can also be read as it came. |
+| **Changes** | The commits of the task and all changes against the base branch, file by file. |
+| **Verification** | The result of the test and the rounds of the review. |
+| **History** | Every event with its time, what the work has cost, and earlier runs and texts. |
+| **Timeline** | How long each part of the work took, and how the cost grew. |
 
-Failed tasks offer **Resume** (continue the existing agent session with an extended timeout, available when a session exists), **Retry** (back to Backlog, optionally with an edited prompt and a fresh or resumed session), **Test**, and **Sync**. Done tasks can still be tested or archived; cancelled tasks can be retried.
+A task in the backlog has only **Overview** and **History**.
 
-Full per-state action availability in the detail view:
+### Replying to the agent
 
-| Status | Actions |
-|---|---|
-| `backlog` | Start task, Edit task, Delete |
-| `in_progress` / `committing` | Cancel, Delete |
-| `waiting` | Mark as Done, Test, Review (with session), Raise budget (when budget-hit), Sync, Cancel, Delete |
-| `failed` | Resume (with session), Test, Raise budget, Sync, Retry, Delete |
-| `done` | Test, Archive, Delete |
-| `cancelled` | Retry, Archive, Delete |
-| archived | Unarchive, Delete |
+While a task waits, you can write to the agent beside every tab. In **Changes** you can also write a comment on a line. All comments and the reply are sent together, and the agent goes on in the same session.
 
-## Dependencies
+### Commits
 
-The **Depends on** picker (in the composer's More section and the backlog Edit panel) declares prerequisite tasks. A task with unmet dependencies is not promoted by automation even when capacity is free: promotion requires every dependency to be `done`, the scheduled time (if any) to have passed, and a free parallel slot.
+The list of commits stays after the working copy is gone, and keeps commits that the agent has rewritten since. Each entry opens to its patch; a patch over 2 MiB is cut, and says so. Changes that are not committed are in the files below the list.
 
-Backlog cards show a dependency badge: amber **blocked** with the unmet count, green **ready** when all prerequisites are done, or a warning when a dependency was cancelled. The detail view lists prerequisites under **Blocked by** with live status. The cross-task dependency graph is visualized on [Mission Control](mission-control.md), not on the board itself.
+### Test and review
 
-## Scheduled tasks
+A **test** runs an agent in the working copy of the task. It ends with **passed** or **failed**, or without a verdict when it could not finish. A new test replaces the result of the last one.
 
-Set **Schedule start** in the backlog Edit panel to defer a task to a future date and time. The auto-promoter skips it until the time arrives (a precise one-shot timer fires within milliseconds of the due time), then treats it like any other backlog task. The card shows a relative indicator such as `in 3h` until then. Recurring work belongs in [Routines](routines.md) instead.
+A **review** is a debate: one agent defends the change, others attack it over several rounds. What nobody could answer stays open. It takes minutes and costs more than a test, and has a cost limit of its own; [Automation](automation.md) names the settings.
 
-## Search and filtering
+### Pull request
 
-The header search bar filters visible cards live by title, prompt, and tags. Every word you type has to match. Use `#tagname` to filter by tag, and `#"two words"` for a tag with spaces. Press `/` to focus the bar, Escape to clear. Prefixing a query with `@` hands it to the command palette's server-side search, which covers all tasks (including archived) and also looks into the oversight summaries. It reads the words and tags in the same way.
+When GitHub is connected and the task has a branch, you can open a pull request from here, see its state, and comment on it. The connection belongs to your latere.ai account; see [Configuration](configuration.md).
 
-## Command palette
+## Finding a task
 
-Press **Cmd+K** (Ctrl+K) to open the palette. It combines fuzzy local task search, server-side task search, spec matches from the Plan tree, and full-text docs search. When a task is highlighted, state-dependent actions appear:
+The field in the top bar filters the board while you type; `/` takes you to it, and Escape clears it. Every word has to be in the title, the text or the tags, or begin the ID of the task. `#bug` shows the tasks with that tag, `#"needs review"` is a tag with a space in it. A press on a tag of a card does the same.
 
-- Backlog: **Plan** (open task-mode chat in Plan), **Start**
-- Waiting: **Resume** (with session), **Test**, **Done**, **Sync**
-- Failed: **Resume** (with session), **Retry**, **Sync**
-- Done / Cancelled: **Retry**
-- Any non-backlog task: **Open changes**; once at least one turn has run, **Open verification** and **Open timeline**
+**Cmd+K** (Ctrl+K) searches everything: all tasks with the archived ones and the summaries of their work, commands and pages, workspaces, specs, and the text of these docs. An `@` at the start of the filter takes you there too.
 
-## Task detail view
+## The order of the backlog
 
-Click any card to open the detail view. A left rail carries the header (status, tags, elapsed time, cost, short ID), settings, dependency and PR panels, and the action buttons; the main pane switches between six tabs.
+**By hand** lets you drag the tasks into order, and each card shows its place. **By impact** puts the highest `impact:` tag first; the cards cannot be moved then. The choice is kept in this browser.
 
-![Task detail view with the tab bar and actions rail](images/task-detail.png)
+## Automation
 
-| Tab | Content |
-|---|---|
-| **Spec** | The prompt and latest result as rendered Markdown (raw toggle, copy), the agent trace graph, and, for waiting tasks, the inline feedback box. |
-| **Activity** | Oversight summaries per phase followed by the parsed agent transcript (thinking, tool calls, results) with a filter box; raw output fallback. |
-| **Changes** | Task commits with expandable patches, followed by the aggregate diff and a commits-behind warning. |
-| **Verification** | The Review panel and the test agent's per-turn results. |
-| **Events** | The event audit trail grouped by type, usage statistics, per-agent usage, retry history, and prompt history. |
-| **Timeline** | Execution spans rendered as a flamegraph with a time axis, an optional cumulative-cost overlay, and a span table sorted by duration. |
-
-### Commit history
-
-The **Task commits** list records commits across feedback turns and retries.
-Each entry shows its repository, hash, subject, author, date, execution attempt,
-and first observed turn. Expand an entry to read its patch. The list refreshes
-while the Changes tab is open and remains available after worktree cleanup or
-an agent amends a previously recorded commit.
-
-Uncommitted edits remain in the aggregate diff below the list. Existing tasks
-whose worktrees were removed before commit-history capture was introduced can
-have no recorded entries. Patch previews are limited to 2 MiB per commit, with
-an explicit notice when truncated. A history-storage failure keeps the worktree
-and marks the task failed so it can be retried after storage is repaired.
-
-### Inline diff comments
-
-While a task is waiting, each line in the **Changes** tab gets a gutter button that opens an inline comment box (Cmd+Enter saves). Comments collect in a **Review comments** panel grouped by file, alongside a general feedback box. **Submit** batches every line comment plus the general text into a single feedback message, and the agent resumes with the full review as its next input. When sign-in is enabled, reviewing requires a signed-in principal.
-
-### Verification and Review
-
-The **Test** action launches a separate verification agent against the task's worktree; it runs the relevant checks and reports a pass or fail verdict shown as a badge on the card. A test that crashed or ran out of budget shows **no verdict**, and the task waits for a decision. Acceptance criteria can be supplied when starting the run, and repeated runs overwrite the previous verdict.
-
-**Review** is an experimental adversarial verification layer, off by default and enabled as a runtime toggle. It forks proposer/critic debates over the change (fork count, rounds, and cost cap are configured via `WALLFACER_REVIEW_FORKS`, `WALLFACER_REVIEW_ROUNDS`, and `WALLFACER_REVIEW_COST_CAP`). The Verification tab shows its status, configuration, verdict headline, and the per-fork debate threads. When Review is enabled and the task has an agent session, its verdict supersedes the plain test verdict as the auto-submit gate; see [Automation](automation.md).
-
-### Timeline
-
-The **Timeline** tab renders every recorded span (worktree setup, agent turns, commits) as a Gantt-style flamegraph with idle time compressed, plus a detail table. Aggregated timing lives on the Analytics page; see [Oversight](oversight.md).
-
-## Pull requests
-
-When a task has a branch and GitHub is connected, the **PR panel** in the detail rail offers **Create PR** (for tasks not yet done), a state badge (open, closed, merged) linking to the pull request, and a comment box that posts to the PR. GitHub connectivity is borrowed from the signed-in latere.ai account; see [Configuration](configuration.md) for connecting.
-
-## Automation menu
-
-The lightning-bolt menu in the board header exposes five runtime toggles:
-
-| Toggle | Effect |
-|---|---|
-| **Implement** | Auto-promote eligible backlog tasks into In Progress. |
-| **Test** | Run the verification agent automatically when a task reaches Waiting. |
-| **Submit** | Move verified waiting tasks to Done automatically. |
-| **Catch up** | Rebase waiting tasks onto the default branch as it advances. |
-| **Push** | Push completed commits to the remote automatically. |
-
-Numeric knobs (parallelism, thresholds, intervals) live on the Execution settings tab. Auto-retry budgets, circuit breakers, and the Review toggle are covered in [Automation](automation.md).
-
-## Backlog sort
-
-The Backlog header toggles between two sort modes: **Manual** (drag to reorder; cards show their rank) and **Impact** (descending impact score; dragging is disabled). The choice persists per browser.
+The button in the top bar opens five switches: **Implement**, **Test**, **Submit**, **Catch up** and **Push**. Each of them lets Wallfacer do one part of the work by itself. [Automation](automation.md) explains them and their limits.
 
 ## Archive and trash
 
-Archiving hides a done or cancelled task from the Done column while keeping its full history; **Archive all** in the Done header archives every done task at once, and **Show archived** reveals them again. Unarchive restores a task to the column.
+**Archive** takes a finished or cancelled task off the board, and **Archive all** does so for the whole column; while a filter is on, only for the tasks shown. Archived tasks stand under **Archived tasks** at the end of the Done column, and the search finds them.
 
-Deleting a task is a soft delete: the task becomes a tombstone recoverable for 7 days (configurable via `WALLFACER_TOMBSTONE_RETENTION_DAYS`), after which it is purged on server startup. The trash icon in the board header opens the Trash modal, which lists deleted tasks with their remaining retention and a **Restore** button.
+**Delete** moves a task to the trash; the button in the top bar opens it. There you can restore the task until the time shown beside it, seven days unless `WALLFACER_TOMBSTONE_RETENTION_DAYS` says otherwise. The changes of a task that was not finished are not kept.
 
 ## See also
 
