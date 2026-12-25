@@ -11,7 +11,7 @@ import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
 import { changeOf, problemOf, type Drafts, type HarnessField, type HarnessSettings } from './harnessFields';
 import { useHarnessSignIn } from './harnessSignIn';
-import SettingsCard from './SettingsCard.vue';
+import SettingsCard from '../ui/SettingsCard.vue';
 
 const props = defineProps<{ of: HarnessSettings; env: EnvConfig; save: (patch: EnvUpdatePayload) => Promise<unknown>; reload: () => Promise<unknown> }>();
 const drafts = defineModel<Drafts>({ required: true });

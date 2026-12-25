@@ -9,7 +9,7 @@ import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 import { bytes, count, plural } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
-import SettingsCard from './SettingsCard.vue';
+import SettingsCard from '../ui/SettingsCard.vue';
 
 interface Runtime {
   active_containers: number;

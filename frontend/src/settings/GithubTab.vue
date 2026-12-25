@@ -11,7 +11,7 @@ import CopyButton from '../ui/CopyButton.vue';
 import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 import GithubApp from './GithubApp.vue';
-import SettingsCard from './SettingsCard.vue';
+import SettingsCard from '../ui/SettingsCard.vue';
 
 const connection = useResource((signal) => api<GitHubConnection>('GET', '/api/github', undefined, signal));
 

@@ -11,7 +11,7 @@ import LoadState from '../ui/LoadState.vue';
 import { useEnv } from './env';
 import HarnessCard from './HarnessCard.vue';
 import { changeOf, HARNESS_SETTINGS, type Drafts } from './harnessFields';
-import SettingsCard from './SettingsCard.vue';
+import SettingsCard from '../ui/SettingsCard.vue';
 import { useUnsaved } from './unsaved';
 
 const config = useConfigStore();

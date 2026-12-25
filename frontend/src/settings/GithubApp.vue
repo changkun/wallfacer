@@ -5,7 +5,7 @@ import { api } from '../api/client';
 import type { GitHubApp, GitHubConnection } from '../api/types';
 import { useAction } from '../ui/action';
 import AppIcon from '../ui/AppIcon.vue';
-import SettingsCard from './SettingsCard.vue';
+import SettingsCard from '../ui/SettingsCard.vue';
 
 const props = defineProps<{ app: GitHubApp }>();
 const emit = defineEmits<{ saved: [connection: GitHubConnection] }>();

@@ -9,7 +9,7 @@ import { useUiStore } from '../stores/ui';
 import BackfillSetting from './BackfillSetting.vue';
 import { useEnv } from './env';
 import NumberSetting from './NumberSetting.vue';
-import SettingsCard from './SettingsCard.vue';
+import SettingsCard from '../ui/SettingsCard.vue';
 
 const workspace = useOpenWorkspaceStore();
 const ui = useUiStore();

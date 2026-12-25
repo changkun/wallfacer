@@ -4,7 +4,7 @@ import { storeToRefs } from 'pinia';
 import { ENTER, MOD_ENTER, useChatPrefs } from '../chat/prefs';
 import { usePrefsStore, PALETTES, THEMES } from '../stores/prefs';
 import AppSegments from '../ui/AppSegments.vue';
-import SettingsCard from './SettingsCard.vue';
+import SettingsCard from '../ui/SettingsCard.vue';
 
 const prefs = usePrefsStore();
 const { theme, palette } = storeToRefs(prefs);
