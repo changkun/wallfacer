@@ -81,8 +81,13 @@ func program(name string) agentCmd {
 
 // fakeCmd is the test binary, started again as a fake agent that works in mode
 // with the files in dir.
-func fakeCmd(mode, dir string, exitCode int) agentCmd {
-	return agentCmd{path: os.Args[0], env: map[string]string{
+func fakeCmd(t *testing.T, mode, dir string, exitCode int) agentCmd {
+	t.Helper()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return agentCmd{path: self, env: map[string]string{
 		"WALLFACER_FAKE_MODE": mode, "WALLFACER_FAKE_DIR": dir, "WALLFACER_FAKE_EXIT": strconv.Itoa(exitCode),
 	}}
 }
@@ -125,7 +130,7 @@ func fakeCmdScript(t *testing.T, output string, exitCode int) agentCmd {
 	t.Helper()
 	dir := t.TempDir()
 	writeFakeFile(t, dir, "output.txt", output)
-	return fakeCmd("simple", dir, exitCode)
+	return fakeCmd(t, "simple", dir, exitCode)
 }
 
 // fakeStatefulCmd is an agent that writes the next of the outputs at each
@@ -138,7 +143,7 @@ func fakeStatefulCmd(t *testing.T, outputs []string) agentCmd {
 		writeFakeFile(t, dir, fmt.Sprintf("out%d.txt", i), o)
 	}
 	writeFakeFile(t, dir, "last.txt", outputs[len(outputs)-1])
-	return fakeCmd("stateful", dir, 0)
+	return fakeCmd(t, "stateful", dir, 0)
 }
 
 // fakeCmdScriptWithStderr is an agent that writes to both streams and exits
@@ -148,11 +153,11 @@ func fakeCmdScriptWithStderr(t *testing.T, stdout, stderr string, exitCode int) 
 	dir := t.TempDir()
 	writeFakeFile(t, dir, "stdout.txt", stdout)
 	writeFakeFile(t, dir, "stderr.txt", stderr)
-	return fakeCmd("stderr", dir, exitCode)
+	return fakeCmd(t, "stderr", dir, exitCode)
 }
 
 // fakeBlockingCmd is an agent that runs until it is killed.
 func fakeBlockingCmd(t *testing.T) agentCmd {
 	t.Helper()
-	return fakeCmd("blocking", t.TempDir(), 0)
+	return fakeCmd(t, "blocking", t.TempDir(), 0)
 }
