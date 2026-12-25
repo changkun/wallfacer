@@ -102,6 +102,10 @@ you update.
 - A page of the docs that the search finds by its title opens. It led to an address
   that does not exist.
 
+- After you open another workspace, the chats are always those of that workspace.
+  When its chats could not be read, those of the workspace before it stayed on
+  screen and could be written in. The console now says that they could not be opened.
+
 ### Servers
 
 - No address of a comment server is built in any more. Comments on specs still

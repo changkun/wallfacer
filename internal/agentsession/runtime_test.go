@@ -201,3 +201,46 @@ func TestBuildSpec_NoEnvFile(t *testing.T) {
 		t.Errorf("EnvFile = %q, want empty when not configured", spec.EnvFile)
 	}
 }
+
+// TestRuntimeUpdateWorkspaces_NeverKeepsTheChatsBefore moves on to a workspace
+// whose chats cannot be opened, to none, and to one that has them.
+func TestRuntimeUpdateWorkspaces_NeverKeepsTheChatsBefore(t *testing.T) {
+	configDir := t.TempDir()
+	p := New(Config{ConfigDir: configDir, Fingerprint: "first"})
+	first := p.Sessions()
+	if first == nil || p.SessionsError() != nil {
+		t.Fatalf("the first workspace has chats %v and error %v", first, p.SessionsError())
+	}
+	if err := os.WriteFile(filepath.Join(configDir, sessionsDirName, "damaged"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	p.UpdateWorkspaces(nil, "damaged")
+	if got := p.Sessions(); got != nil {
+		t.Errorf("a workspace whose chats cannot be opened has chats, those of the first: %v", got == first)
+	}
+	if p.SessionsError() == nil {
+		t.Error("SessionsError() = nil, want why the chats cannot be opened")
+	}
+
+	p.UpdateWorkspaces(nil, "first")
+	if p.Sessions() == nil || p.SessionsError() != nil {
+		t.Errorf("back in the first workspace: chats %v, error %v", p.Sessions(), p.SessionsError())
+	}
+
+	p.UpdateWorkspaces(nil, "")
+	if p.Sessions() != nil || p.SessionsError() != nil {
+		t.Errorf("without a workspace: chats %v, error %v, want neither", p.Sessions(), p.SessionsError())
+	}
+}
+
+func TestNew_ChatsThatCannotBeOpened(t *testing.T) {
+	configDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(configDir, sessionsDirName), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p := New(Config{ConfigDir: configDir, Fingerprint: "first"})
+	if p.Sessions() != nil || p.SessionsError() == nil {
+		t.Errorf("chats %v, error %v, want no chats and the reason", p.Sessions(), p.SessionsError())
+	}
+}

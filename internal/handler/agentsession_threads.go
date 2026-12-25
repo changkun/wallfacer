@@ -215,9 +215,16 @@ func threadMode(chats *agentsession.Manager, id string) (mode chatMode, taskID s
 // ?includeArchived=true also the archived ones.
 func (h *Handler) ListAgentSessions(w http.ResponseWriter, r *http.Request) {
 	list := threadList{Threads: []threadSummary{}}
-	chats := h.threadsManager()
 	// A hidden workspace looks like one without chats, as in /api/config.
-	if chats == nil || h.workspaceHiddenFromRequest(r) {
+	if h.workspaceHiddenFromRequest(r) {
+		httpjson.Write(w, http.StatusOK, list)
+		return
+	}
+	if h.chatsNotOpened(w, r) {
+		return
+	}
+	chats := h.threadsManager()
+	if chats == nil {
 		httpjson.Write(w, http.StatusOK, list)
 		return
 	}

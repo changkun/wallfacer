@@ -23,6 +23,8 @@ var (
 		"The agent is not writing a reply in this chat.")
 	failChatUnreadable = newFailure(http.StatusInternalServerError, "chat_unreadable",
 		"The messages of this chat could not be read. The server log has the reason.")
+	failChatsNotOpened = newFailure(http.StatusInternalServerError, "chats_not_opened",
+		"The chats of this workspace could not be opened. The server log has the reason.")
 	failChatNotSaved = newFailure(http.StatusInternalServerError, "chat_not_saved",
 		"The chat could not be saved. Check the free space on the disk, then try again.")
 	failChatTime = newFailure(http.StatusBadRequest, "chat_time_invalid",
@@ -35,12 +37,30 @@ func (h *Handler) requireChats(w http.ResponseWriter, r *http.Request) (*agentse
 	if !h.requireVisibleWorkspace(w, r) {
 		return nil, false
 	}
+	if h.chatsNotOpened(w, r) {
+		return nil, false
+	}
 	chats := h.threadsManager()
 	if chats == nil {
 		fail(w, r, failNoWorkspace, nil)
 		return nil, false
 	}
 	return chats, true
+}
+
+// chatsNotOpened answers the request when the open workspace has chats that
+// could not be opened, and reports whether it did. A workspace without chats is
+// something else.
+func (h *Handler) chatsNotOpened(w http.ResponseWriter, r *http.Request) bool {
+	if h.agentSession == nil {
+		return false
+	}
+	err := h.agentSession.SessionsError()
+	if err == nil {
+		return false
+	}
+	fail(w, r, failChatsNotOpened, err)
+	return true
 }
 
 //ts:export AgentSessionStatus
@@ -114,10 +134,17 @@ func (h *Handler) StopAgentSession(w http.ResponseWriter, r *http.Request) {
 // one. ?before= leaves out what is not older than a time in RFC 3339.
 func (h *Handler) GetAgentMessages(w http.ResponseWriter, r *http.Request) {
 	msgs := []agentsession.Message{}
+	// A hidden workspace looks like one without chats, as in /api/config.
+	if h.workspaceHiddenFromRequest(r) {
+		httpjson.Write(w, http.StatusOK, msgs)
+		return
+	}
+	if h.chatsNotOpened(w, r) {
+		return
+	}
 	id := h.threadIDFromRequest(r)
 	chat := h.lookupThreadStore(id)
-	// A hidden workspace looks like one without chats, as in /api/config.
-	if chat == nil || h.workspaceHiddenFromRequest(r) || h.chatHidden(r, id) {
+	if chat == nil || h.chatHidden(r, id) {
 		httpjson.Write(w, http.StatusOK, msgs)
 		return
 	}
@@ -175,7 +202,7 @@ func (h *Handler) StreamAgentMessages(w http.ResponseWriter, r *http.Request) {
 // ClearAgentMessages removes the messages of a chat and what the agent remembers
 // of it. ?thread= names the chat, else it is the active one.
 func (h *Handler) ClearAgentMessages(w http.ResponseWriter, r *http.Request) {
-	if !h.requireVisibleWorkspace(w, r) {
+	if !h.requireVisibleWorkspace(w, r) || h.chatsNotOpened(w, r) {
 		return
 	}
 	id := h.threadIDFromRequest(r)

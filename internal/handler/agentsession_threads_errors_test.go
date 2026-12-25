@@ -30,6 +30,38 @@ func TestThreadRoute_NoAgentSession(t *testing.T) {
 	wantResponse(t, callRoute(t, h.DeleteAgentSession, http.MethodDelete, "/api/agent/sessions/x", "", "id", "x"), http.StatusServiceUnavailable, unavailable)
 }
 
+// TestThreadRoute_ChatsNotOpened switches to a workspace whose chats cannot be
+// opened. No request reaches the chats of the workspace before it, and none
+// looks as if there were no chats.
+func TestThreadRoute_ChatsNotOpened(t *testing.T) {
+	t.Parallel()
+	f := newTurnFixture(t, nil)
+	before, conversation := f.thread(t)
+	if err := conversation.AppendMessage(agentsession.Message{Role: "user", Content: "of the first workspace"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(f.dir), "damaged"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f.session.UpdateWorkspaces(nil, "damaged")
+
+	ofChat := "?thread=" + before
+	for name, rec := range map[string]*httptest.ResponseRecorder{
+		"list":     callRoute(t, f.h.ListAgentSessions, http.MethodGet, "/api/agent/sessions", ""),
+		"create":   callRoute(t, f.h.CreateAgentSession, http.MethodPost, "/api/agent/sessions", "{}"),
+		"rename":   callRoute(t, f.h.PatchAgentSession, http.MethodPatch, "/api/agent/sessions/"+before, `{"name":"New"}`, "id", before),
+		"send":     callRoute(t, f.h.SendAgentMessage, http.MethodPost, "/api/agent/messages", `{"message":"hi"}`),
+		"messages": callRoute(t, f.h.GetAgentMessages, http.MethodGet, "/api/agent/messages"+ofChat, ""),
+		"clear":    callRoute(t, f.h.ClearAgentMessages, http.MethodDelete, "/api/agent/messages"+ofChat, ""),
+		"undo":     callRoute(t, f.h.UndoPlanningRound, http.MethodPost, "/api/agent/undo"+ofChat, ""),
+	} {
+		t.Run(name, func(t *testing.T) { wantResponse(t, rec, http.StatusInternalServerError, "chats_not_opened") })
+	}
+	if kept, err := conversation.Messages(); err != nil || len(kept) != 1 {
+		t.Errorf("the chat of the first workspace holds %v, %v, want its one message", kept, err)
+	}
+}
+
 // TestThreadRoute_RefusedRequests lists the thread requests that change nothing.
 func TestThreadRoute_RefusedRequests(t *testing.T) {
 	t.Parallel()

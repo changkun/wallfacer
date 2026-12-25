@@ -47,7 +47,7 @@ type undoPromptResponse struct {
 // commit of its specs, or the prompt of its task (POST /api/agent/undo).
 // ?thread= names the chat, else it is the active one.
 func (h *Handler) UndoPlanningRound(w http.ResponseWriter, r *http.Request) {
-	if !h.requireVisibleWorkspace(w, r) {
+	if !h.requireVisibleWorkspace(w, r) || h.chatsNotOpened(w, r) {
 		return
 	}
 	s := h.currentStore()

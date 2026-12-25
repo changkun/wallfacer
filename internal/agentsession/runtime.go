@@ -9,6 +9,8 @@
 package agentsession
 
 import (
+	"fmt"
+	"log/slog"
 	"path/filepath"
 	"sync"
 
@@ -45,9 +47,10 @@ type Runtime struct {
 	envFile     string
 	fingerprint string
 
-	active  bool     // true after Start, false after Stop
-	turn    *Turn    // the running turn, nil when idle
-	threads *Manager // multi-thread chat persistence (nil if configDir empty)
+	active     bool     // true after Start, false after Stop
+	turn       *Turn    // the running turn, nil when idle
+	threads    *Manager // the chats of the workspace, nil without any
+	threadsErr error    // why the chats of the workspace could not be opened
 
 	configDir string // root config directory; kept so UpdateWorkspaces can open a new ThreadManager
 }
@@ -64,21 +67,42 @@ func New(cfg Config) *Runtime {
 		fingerprint: cfg.Fingerprint,
 		configDir:   cfg.ConfigDir,
 	}
-	if cfg.ConfigDir != "" && cfg.Fingerprint != "" {
-		tm, err := NewThreadManager(filepath.Join(cfg.ConfigDir, sessionsDirName, cfg.Fingerprint))
-		if err == nil {
-			p.threads = tm
-		}
-	}
+	p.openThreads()
 	return p
 }
 
-// Sessions returns the multi-thread chat manager, or nil if thread
-// persistence is not configured.
+// openThreads opens the chats of the workspace that fingerprint names. Without
+// a workspace, and when they cannot be opened, there are none: those of the
+// workspace before it must not take their place. The caller holds mu, or is the
+// only one to know p.
+func (p *Runtime) openThreads() {
+	p.threads, p.threadsErr = nil, nil
+	if p.configDir == "" || p.fingerprint == "" {
+		return
+	}
+	threads, err := NewThreadManager(filepath.Join(p.configDir, sessionsDirName, p.fingerprint))
+	if err != nil {
+		p.threadsErr = fmt.Errorf("open the chats of the workspace: %w", err)
+		slog.Error("the workspace has no chats until it is opened again", "fingerprint", truncFingerprint(p.fingerprint), "err", p.threadsErr)
+		return
+	}
+	p.threads = threads
+}
+
+// Sessions returns the chats of the workspace. It is nil when no workspace is
+// open, and when its chats could not be opened, see SessionsError.
 func (p *Runtime) Sessions() *Manager {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.threads
+}
+
+// SessionsError returns why the chats of the open workspace could not be
+// opened. It is nil when they were, and when no workspace is open.
+func (p *Runtime) SessionsError() error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.threadsErr
 }
 
 // Start marks the runtime as active. The agent process is spawned lazily
@@ -188,12 +212,7 @@ func (p *Runtime) UpdateWorkspaces(workspaces []string, fingerprint string) {
 	defer p.mu.Unlock()
 	p.workspaces = workspaces
 	p.fingerprint = fingerprint
-	if p.configDir != "" && fingerprint != "" {
-		tm, err := NewThreadManager(filepath.Join(p.configDir, sessionsDirName, fingerprint))
-		if err == nil {
-			p.threads = tm
-		}
-	}
+	p.openThreads()
 }
 
 // truncFingerprint returns the first 12 characters of a fingerprint string,
