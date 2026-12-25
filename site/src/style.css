@@ -97,7 +97,7 @@ section.film { margin-top: 52px; }
 .film-frame > :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; }
 .film-frame video { cursor: pointer; }
 .film-frame [hidden], .narrow-only { display: none; }
-.film-play { position: absolute; right: 14px; bottom: 14px; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: var(--card); font-size: 18px; }
+.film-play { position: absolute; right: 14px; bottom: 14px; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 18px; }
 .film-play.is-playing svg:first-child, .film-play:not(.is-playing) svg:last-child { display: none; }
 .film-parts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 28px; margin-top: 16px; }
 .film-parts button { position: relative; display: flex; flex-direction: column; justify-content: flex-start; width: 100%; height: 100%; padding: 15px 0 8px; border: 0; background: none; text-align: left; }
