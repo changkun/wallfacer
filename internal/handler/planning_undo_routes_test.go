@@ -42,8 +42,8 @@ func TestUndoRoute_FailureLeavesTheWorkspace(t *testing.T) {
 		{"the spec was edited later", func(t *testing.T, ws string) {
 			writeTestSpec(t, ws, path, "third version\n")
 			runGit(t, ws, "commit", "-am", "edit by hand")
-		}, http.StatusConflict, "revert conflict; working tree left unchanged"},
-		{"a hook refuses the commit", rejectCommits, http.StatusInternalServerError, "git commit (revert)"},
+		}, http.StatusConflict, "chat_undo_conflict"},
+		{"a hook refuses the commit", rejectCommits, http.StatusInternalServerError, "chat_not_undone"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -129,7 +129,7 @@ func TestUndoRoute_TaskThatStarted(t *testing.T) {
 	if err := f.store.ForceUpdateTaskStatus(t.Context(), taskID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, f.undo(t), http.StatusUnprocessableEntity, "failed to restore task prompt")
+	wantResponse(t, f.undo(t), http.StatusConflict, "chat_task_started")
 	task, err := f.store.GetTask(t.Context(), taskID)
 	if err != nil {
 		t.Fatal(err)

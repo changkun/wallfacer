@@ -305,7 +305,7 @@ func TestAgentTurn_FocusedSpecPinsTheThread(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec := f.send(t, map[string]any{"message": "now the task", "focused_task": task.ID.String()})
-	wantResponse(t, rec, http.StatusConflict, "pinned to spec-mode")
+	wantResponse(t, rec, http.StatusConflict, "chat_about_specs")
 }
 
 // TestAgentTurn_CreateCommandScaffoldsTheSpec expands /create on the server:
@@ -336,10 +336,24 @@ func TestAgentTurn_CreateCommandScaffoldsTheSpec(t *testing.T) {
 	}
 
 	rec := f.send(t, map[string]any{"message": "/create"})
-	wantResponse(t, rec, http.StatusBadRequest, "slash command:")
+	wantResponse(t, rec, http.StatusBadRequest, "chat_spec_without_title")
 	if n := len(f.agent.commands()); n != 1 {
 		t.Errorf("agent launched %d times, want 1: a refused command starts no turn", n)
 	}
+}
+
+// TestAgentTurn_NoNewSpecInATaskChat refuses to create a spec from a chat about a
+// task. The chat stays about the task and takes the next message.
+func TestAgentTurn_NoNewSpecInATaskChat(t *testing.T) {
+	ws := t.TempDir()
+	f := newTurnFixture(t, []string{ws}, scriptedTurn{stdout: agentReply("s1", "Fine.")}, scriptedTurn{stdout: agentReply("s1", "Fine.")})
+	id := seedTask(t, f.store, store.TaskStatusBacklog)
+	f.sendAccepted(t, map[string]any{"message": "refine it", "focused_task": id})
+	wantResponse(t, f.send(t, map[string]any{"message": "/create Login", "focused_task": id}), http.StatusConflict, "chat_about_task")
+	if _, err := os.Stat(filepath.Join(ws, "specs")); err == nil {
+		t.Error("the refused command created a spec")
+	}
+	f.sendAccepted(t, map[string]any{"message": "go on", "focused_task": id})
 }
 
 // TestAgentTurn_CommandAfterASpace sends commands with a space before them. The
@@ -427,7 +441,7 @@ func TestAgentTurn_TaskModeRewritesTheTaskPrompt(t *testing.T) {
 		{ThreadID: threadID, Round: 1, PrevPrompt: "rough idea", NewPrompt: "Better prompt."},
 		{ThreadID: threadID, Round: 2, PrevPrompt: "Better prompt.", NewPrompt: "Best prompt."},
 	}
-	if rounds := promptRounds(t, f.store, task.ID); !slices.Equal(rounds, want) {
+	if rounds := recordedRounds(t, f.store, task.ID); !slices.Equal(rounds, want) {
 		t.Errorf("recorded rounds = %+v, want %+v", rounds, want)
 	}
 	msgs := f.messages(t)
@@ -442,8 +456,8 @@ func TestAgentTurn_TaskModeRewritesTheTaskPrompt(t *testing.T) {
 	}
 }
 
-// promptRounds returns the prompt rounds recorded for a task, in order.
-func promptRounds(t *testing.T, s *store.Store, id uuid.UUID) []store.PromptRoundData {
+// recordedRounds returns the prompt rounds recorded for a task, in order.
+func recordedRounds(t *testing.T, s *store.Store, id uuid.UUID) []store.PromptRoundData {
 	t.Helper()
 	events, err := s.GetEvents(t.Context(), id)
 	if err != nil {
@@ -493,13 +507,13 @@ func TestAgentTurn_TaskThatCannotChange(t *testing.T) {
 	f := newTurnFixture(t, []string{t.TempDir()})
 	started := seedTask(t, f.store, store.TaskStatusInProgress)
 	rec := f.send(t, map[string]any{"message": "refine it", "focused_task": started})
-	wantResponse(t, rec, http.StatusConflict, "already started")
+	wantResponse(t, rec, http.StatusConflict, "chat_task_started")
 
 	_, cs := f.thread(t)
 	if err := cs.SaveSession(agentsession.ResumeInfo{FocusedTask: uuid.NewString()}); err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, f.send(t, map[string]any{"message": "refine it"}), http.StatusConflict, "no longer exists")
+	wantResponse(t, f.send(t, map[string]any{"message": "refine it"}), http.StatusConflict, "chat_task_gone")
 
 	if msgs := f.messages(t); len(msgs) != 0 {
 		t.Errorf("messages = %+v, want none", msgs)
@@ -515,14 +529,14 @@ func TestAgentTurn_TaskThatCannotChange(t *testing.T) {
 func TestAgentTurn_TaskThatStartsMeanwhile(t *testing.T) {
 	for name, tc := range map[string]struct {
 		change func(s *store.Store, id uuid.UUID) error
-		reason string
+		reason failure
 	}{
 		"started": {func(s *store.Store, id uuid.UUID) error {
 			return s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusInProgress)
-		}, "already started"},
+		}, failChatTaskStarted},
 		"deleted": {func(s *store.Store, id uuid.UUID) error {
 			return s.DeleteTask(t.Context(), id, "")
-		}, "no longer exists"},
+		}, failChatTaskGone},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var f *turnFixture
@@ -540,7 +554,7 @@ func TestAgentTurn_TaskThatStartsMeanwhile(t *testing.T) {
 
 			msgs := f.messages(t)
 			if len(msgs) != 3 || msgs[1].Content != "new" || msgs[1].PlanRound != 0 ||
-				msgs[2].Role != "system" || !strings.Contains(msgs[2].Content, tc.reason) {
+				msgs[2].Role != "system" || msgs[2].Content != tc.reason.message {
 				t.Errorf("messages = %+v, want the reply without a round and why the task kept its prompt", msgs)
 			}
 			if task, err := f.store.GetTask(t.Context(), uuid.MustParse(id)); err == nil && task.Prompt != "seed" {
@@ -779,10 +793,10 @@ func TestAgentTurn_RefusedMessages(t *testing.T) {
 		code       int
 		text       string
 	}{
-		{"the body is not JSON", "{", http.StatusBadRequest, "invalid JSON"},
-		{"the task id is not a UUID", `{"message":"hi","focused_task":"7"}`, http.StatusBadRequest, "focused_task: invalid UUID"},
-		{"the command lacks its title", `{"message":"/create"}`, http.StatusBadRequest, "slash command"},
-		{"the thread does not exist", `{"message":"hi","thread":"nope"}`, http.StatusNotFound, "thread not found"},
+		{"the body is not JSON", "{", http.StatusBadRequest, "invalid_body"},
+		{"the task id is not a UUID", `{"message":"hi","focused_task":"7"}`, http.StatusBadRequest, "invalid_id"},
+		{"the command lacks its title", `{"message":"/create"}`, http.StatusBadRequest, "chat_spec_without_title"},
+		{"the thread does not exist", `{"message":"hi","thread":"nope"}`, http.StatusNotFound, "chat_not_found"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -798,7 +812,7 @@ func TestAgentTurn_RefusedMessages(t *testing.T) {
 
 	unconfigured := newTestHandler(t)
 	rec := callRoute(t, unconfigured.SendAgentMessage, http.MethodPost, "/api/agent/messages", `{"message":"hi"}`)
-	wantResponse(t, rec, http.StatusServiceUnavailable, "agent session not configured")
+	wantResponse(t, rec, http.StatusServiceUnavailable, "no_workspace")
 }
 
 // TestAgentTurn_UnusableMessageLog puts a directory where the message log
@@ -808,10 +822,10 @@ func TestAgentTurn_UnusableMessageLog(t *testing.T) {
 	f := newTurnFixture(t, []string{t.TempDir()})
 	replaceWithDir(t, f.messagesPath())
 
-	wantResponse(t, callRoute(t, f.h.GetAgentMessages, http.MethodGet, "/api/agent/messages", ""), http.StatusInternalServerError, "")
+	wantResponse(t, callRoute(t, f.h.GetAgentMessages, http.MethodGet, "/api/agent/messages", ""), http.StatusInternalServerError, "chat_unreadable")
 	wantResponse(t, callRoute(t, f.h.SendAgentMessage, http.MethodPost, "/api/agent/messages", `{"message":"hi"}`),
-		http.StatusInternalServerError, "failed to persist message")
-	wantResponse(t, callRoute(t, f.h.ClearAgentMessages, http.MethodDelete, "/api/agent/messages", ""), http.StatusInternalServerError, "")
+		http.StatusInternalServerError, "chat_not_saved")
+	wantResponse(t, callRoute(t, f.h.ClearAgentMessages, http.MethodDelete, "/api/agent/messages", ""), http.StatusInternalServerError, "chat_not_saved")
 	if n := len(f.agent.commands()); n != 0 {
 		t.Errorf("agent launched %d times, want 0", n)
 	}
@@ -837,7 +851,7 @@ func TestAgentTurn_FailureThatCannotBeStored(t *testing.T) {
 func TestAgentTurn_MessagesBeforeNeedsATimestamp(t *testing.T) {
 	f := newTurnFixture(t, nil)
 	rec := callRoute(t, f.h.GetAgentMessages, http.MethodGet, "/api/agent/messages?before=yesterday", "")
-	wantResponse(t, rec, http.StatusBadRequest, "invalid before timestamp")
+	wantResponse(t, rec, http.StatusBadRequest, "chat_time_invalid")
 }
 
 // TestAgentTurn_StoppedReply stops the agent in the middle of its answer. What
@@ -846,7 +860,7 @@ func TestAgentTurn_MessagesBeforeNeedsATimestamp(t *testing.T) {
 func TestAgentTurn_StoppedReply(t *testing.T) {
 	f := newTurnFixture(t, nil)
 	for name, stop := range map[string]func(){
-		"by an interrupt":        func() { _ = f.session.Interrupt() },
+		"by an interrupt":        func() { f.session.Interrupt("") },
 		"with the whole session": f.session.Stop,
 	} {
 		for _, said := range []string{"First I read the", ""} {
@@ -882,7 +896,7 @@ func TestAgentTurn_InterruptIsScopedToTheThread(t *testing.T) {
 	defer beginTurn(t, f.session, "t1").End()
 
 	rec := callRoute(t, f.h.InterruptAgentMessage, http.MethodPost, "/api/agent/messages/interrupt?thread=t2", "")
-	wantResponse(t, rec, http.StatusConflict, "a different thread is currently running")
+	wantResponse(t, rec, http.StatusConflict, "chat_not_running")
 	if !f.session.IsBusy() {
 		t.Fatal("the other thread's turn was stopped")
 	}

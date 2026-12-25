@@ -24,6 +24,8 @@ import (
 )
 
 // Message is a single entry in the agent-session conversation log.
+//
+//ts:export ChatMessage
 type Message struct {
 	Role        string    `json:"role"`                   // "user" or "assistant"
 	Content     string    `json:"content"`                // message text

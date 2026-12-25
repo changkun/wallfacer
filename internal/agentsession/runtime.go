@@ -9,8 +9,6 @@
 package agentsession
 
 import (
-	"context"
-	"fmt"
 	"path/filepath"
 	"sync"
 
@@ -85,11 +83,10 @@ func (p *Runtime) Sessions() *Manager {
 
 // Start marks the runtime as active. The agent process is spawned lazily
 // by [Turn.Run].
-func (p *Runtime) Start(_ context.Context) error {
+func (p *Runtime) Start() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.active = true
-	return nil
 }
 
 // Stop kills the agent process and marks the runtime as inactive.
@@ -165,13 +162,14 @@ func (p *Runtime) LogReader(threadID string) *livelog.Reader {
 
 // Interrupt kills the agent of the running turn, frees the runtime for the next
 // one and ends the live output. The stored session ID stays, so the next
-// message resumes the conversation.
-func (p *Runtime) Interrupt() error {
+// message resumes the conversation. It reports false when nothing is running, or
+// when threadID is given and another thread's turn is running.
+func (p *Runtime) Interrupt(threadID string) bool {
 	p.mu.Lock()
 	t := p.turn
-	if t == nil {
+	if t == nil || (threadID != "" && t.threadID != "" && threadID != t.threadID) {
 		p.mu.Unlock()
-		return fmt.Errorf("agentsession: not busy")
+		return false
 	}
 	p.turn = nil
 	t.stopped = true
@@ -182,7 +180,7 @@ func (p *Runtime) Interrupt() error {
 		_ = h.Kill() // it fails when the process has already exited
 	}
 	log.Close()
-	return nil
+	return true
 }
 
 // UpdateWorkspaces stops the current agent process (if any),

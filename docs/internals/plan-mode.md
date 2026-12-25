@@ -301,7 +301,7 @@ Every commit of specs the server makes goes through `internal/pkg/gitcommit` and
 
 ### Agent Session Chat
 
-`internal/handler/agentsession.go` exposes the chat endpoints. Every turn goes through `agentsession.AssemblePrompt(workspaces, focusedSpec, base)` which layers three system prompts:
+`internal/handler/agentsession.go` and `agentsession_threads.go` expose the chat endpoints; `startTurn` in `agentsession_send.go` turns an accepted message into a turn. Every turn goes through `agentsession.AssemblePrompt(workspaces, focusedSpec, base)` which layers three system prompts:
 
 ```
 [spec_system][archivedSpecGuard][base]

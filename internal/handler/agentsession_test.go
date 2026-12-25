@@ -274,7 +274,7 @@ func TestSendAgentMessage_AutoStarts(t *testing.T) {
 func TestSendAgentMessage_Busy(t *testing.T) {
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
-	_ = p.Start(context.Background())
+	p.Start()
 	defer beginTurn(t, p, "").End()
 	h.agentSession = p
 
@@ -287,19 +287,15 @@ func TestSendAgentMessage_Busy(t *testing.T) {
 		t.Errorf("status = %d, want %d (busy)", rec.Code, http.StatusConflict)
 	}
 
-	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
-		t.Fatalf("json decode: %v", err)
-	}
-	if resp["error"] != "agent is busy" {
-		t.Errorf("error = %v, want 'agent is busy'", resp["error"])
+	if got := decodeFailure(t, rec); got.Code != "chat_busy" {
+		t.Errorf("answer = %+v, want chat_busy", got)
 	}
 }
 
 func TestSendAgentMessage_EmptyMessage(t *testing.T) {
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
-	_ = p.Start(context.Background())
+	p.Start()
 	h.agentSession = p
 
 	rec := httptest.NewRecorder()
@@ -438,16 +434,12 @@ func TestGetAgentCommands(t *testing.T) {
 	}
 }
 
-func TestGetAgentCommands_NilRegistry(t *testing.T) {
-	h := newTestHandler(t)
-	// No agent session set — commandRegistry is nil.
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/agent/commands", nil)
-	h.GetAgentCommands(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+// TestGetAgentCommands_WithoutWorkspace lists the commands also before a
+// workspace is open.
+func TestGetAgentCommands_WithoutWorkspace(t *testing.T) {
+	rec := callRoute(t, newTestHandler(t).GetAgentCommands, http.MethodGet, "/api/agent/commands", "")
+	if commands := decodeResponse[[]agentsession.Command](t, rec); len(commands) == 0 {
+		t.Error("no commands were listed")
 	}
 }
 
@@ -471,7 +463,7 @@ func TestInterruptAgentMessage_NotBusy(t *testing.T) {
 func TestInterruptAgentMessage_Busy(t *testing.T) {
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
-	_ = p.Start(context.Background())
+	p.Start()
 	defer beginTurn(t, p, "").End()
 	h.agentSession = p
 
@@ -690,12 +682,8 @@ func TestSendAgentMessage_ModeMismatch(t *testing.T) {
 		t.Errorf("status = %d, want %d (mode mismatch)", rec.Code, http.StatusConflict)
 	}
 
-	var resp map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
-		t.Fatalf("json decode: %v", err)
-	}
-	if errMsg, _ := resp["error"].(string); !strings.Contains(errMsg, "task-mode") {
-		t.Errorf("error = %q, want mention of task-mode", errMsg)
+	if got := decodeFailure(t, rec); got.Code != "chat_about_task" {
+		t.Errorf("answer = %+v, want chat_about_task", got)
 	}
 }
 

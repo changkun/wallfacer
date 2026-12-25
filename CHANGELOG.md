@@ -283,6 +283,14 @@ committed: the commit log already holds that.
   gives a new one. Every reply replaced the prompt, so a question the agent
   asked back became the task.
 
+- `/create` in a chat about a task is refused. It created the spec and made the
+  chat one about a spec as well, after which it took no further message.
+
+- A chat, a spec or a file that cannot be read or saved says in a sentence what
+  happened and what to do, in place of the text of an internal error. Every
+  refused request answers `{"error": {"code", "message", "details"}}`; a script
+  that read `error` as a string reads `error.message` now.
+
 - A chat about a task whose prompt can no longer be changed says so. The reply
   looked as if it had been applied.
 

@@ -4,7 +4,6 @@
 package agentsession
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -39,9 +38,7 @@ func TestRuntimeIsRunningWhenNotStarted(t *testing.T) {
 func TestRuntimeStartStop(t *testing.T) {
 	p := New(Config{})
 
-	if err := p.Start(context.Background()); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
+	p.Start()
 	if !p.IsRunning() {
 		t.Error("IsRunning() = false after Start")
 	}
@@ -58,9 +55,7 @@ func TestRuntimeUpdateWorkspaces(t *testing.T) {
 		Fingerprint: "old",
 	})
 
-	if err := p.Start(context.Background()); err != nil {
-		t.Fatalf("Start: %v", err)
-	}
+	p.Start()
 
 	p.UpdateWorkspaces([]string{"/new/path"}, "new")
 	if len(p.workspaces) != 1 || p.workspaces[0] != "/new/path" {

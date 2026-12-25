@@ -80,7 +80,7 @@ func newAgentSessionHandlerWithThreads(t *testing.T) *Handler {
 	t.Helper()
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
-	_ = p.Start(context.Background())
+	p.Start()
 	h.agentSession = p
 	return h
 }
@@ -684,12 +684,7 @@ func TestUpdateTaskPromptTool_FailsOnCascadeArchivedThread(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest("POST", "/api/agent/tool/update_task_prompt", strings.NewReader(body))
 	h.UpdateTaskPromptTool(rec, req)
-	if rec.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("status = %d, want 422; body = %s", rec.Code, rec.Body.String())
-	}
-	if !strings.Contains(rec.Body.String(), "moved past backlog") {
-		t.Errorf("unexpected error body: %s", rec.Body.String())
-	}
+	wantResponse(t, rec, http.StatusConflict, "chat_task_started")
 
 	// On the non-cascade-archived state it should work fine (restore first).
 	if err := tm.Unarchive(threadID); err != nil {

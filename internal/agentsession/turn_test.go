@@ -63,9 +63,7 @@ func (b *backend) Launch(context.Context, executor.ContainerSpec) (executor.Hand
 func newStarted(t *testing.T, b executor.Backend) *Runtime {
 	t.Helper()
 	p := New(Config{Backend: b, Fingerprint: "abc123def456789"})
-	if err := p.Start(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	p.Start()
 	return p
 }
 
@@ -189,7 +187,7 @@ func TestRunThatDoesNotStart(t *testing.T) {
 func TestInterrupt(t *testing.T) {
 	first, second := newProcess(), newProcess()
 	p := newStarted(t, &backend{processes: []*process{first, second}})
-	if err := p.Interrupt(); err == nil {
+	if p.Interrupt("") {
 		t.Error("an idle runtime was interrupted")
 	}
 
@@ -206,8 +204,11 @@ func TestInterrupt(t *testing.T) {
 	if got, _ := readLog(t, live); got != "working" {
 		t.Errorf("live output = %q", got)
 	}
-	if err := p.Interrupt(); err != nil {
-		t.Fatal(err)
+	if p.Interrupt("t2") {
+		t.Error("a turn was interrupted by another thread")
+	}
+	if !p.Interrupt("t1") {
+		t.Fatal("the running turn was not interrupted")
 	}
 	if _, more := readLog(t, live); more {
 		t.Error("the live output goes on")
@@ -230,7 +231,7 @@ func TestInterrupt(t *testing.T) {
 // stopped, does not go on working.
 func TestStopWhileTheAgentStarts(t *testing.T) {
 	for name, stop := range map[string]func(p *Runtime){
-		"interrupt": func(p *Runtime) { _ = p.Interrupt() },
+		"interrupt": func(p *Runtime) { p.Interrupt("") },
 		"stop":      (*Runtime).Stop,
 	} {
 		t.Run(name, func(t *testing.T) {

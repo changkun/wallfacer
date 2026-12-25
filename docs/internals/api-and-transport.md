@@ -155,18 +155,18 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `POST /api/agent` | Start the agent session (idempotent) |
 | `DELETE /api/agent` | Stop the agent session |
 | `GET /api/agent/messages` | Retrieve conversation history. `?thread=<id>` selects the session; defaults to the active session. |
-| `POST /api/agent/messages` | Send user message (triggers agent execution). Body `thread` field (or `?thread=`) selects the session. 409 while another turn runs, and when the task the session refines has started or is gone. |
+| `POST /api/agent/messages` | Send user message (triggers agent execution). Body `thread` field (or `?thread=`) selects the session. Refused with 409 while another turn runs (`chat_busy`, with `details.thread_id`), when the session is about a task and the message about a spec or the other way round (`chat_about_task`, `chat_about_specs`), and when the task the session refines has started or is gone (`chat_task_started`, `chat_task_gone`). A refused message is not stored. |
 | `DELETE /api/agent/messages` | Clear a session's conversation history and resume state (`?thread=<id>`). |
 | `GET /api/agent/messages/stream` | Stream agent response tokens for the in-flight session. Returns 204 when `?thread=<id>` does not match the session that owns the exec. |
-| `POST /api/agent/messages/interrupt` | Interrupt current agent turn. `?thread=<id>` must match the in-flight session or 409. |
-| `POST /api/agent/undo` | Undo the caller session's most recent planning round via a forward `git revert` commit (original commit stays in history; revert commit carries `Plan-Thread: <id>` and an incremented `Plan-Round`). `?thread=<id>` selects the caller's session. Task-mode sessions rewind via events instead of git. Cancels dispatched board tasks whose linkage was added by the reverted commit. 409 on revert conflict or when there is nothing to undo. |
+| `POST /api/agent/messages/interrupt` | Interrupt current agent turn. `?thread=<id>` must match the in-flight session, else 409 `chat_not_running`. |
+| `POST /api/agent/undo` | Undo the caller session's most recent planning round via a forward `git revert` commit (original commit stays in history; revert commit carries `Plan-Thread: <id>` and an incremented `Plan-Round`). `?thread=<id>` selects the caller's session. Task-mode sessions rewind via events instead of git. Cancels dispatched board tasks whose linkage was added by the reverted commit. 409 with `chat_undo_conflict` when later changes are in the way and nothing was undone, `chat_undo_edits_stashed` when the round is undone and the uncommitted edits stay in the git stash, and `chat_nothing_to_undo`; the first two carry `details.workspace` and `details.round`. |
 | `GET /api/agent/commands` | List available slash commands |
 | `POST /api/agent/tool/update_task_prompt` | Change a task's prompt in the name of a task-mode agent session, for scripts; the chat itself changes it through the reply of the agent |
 | **Agent sessions** | |
-| `GET /api/agent/sessions` | List non-archived sessions; `?includeArchived=true` includes archived ones. Returns `{threads, active_id}`. |
-| `POST /api/agent/sessions` | Create a new session. Body `{name?}`; omitted name auto-generates `Chat N`. |
-| `PATCH /api/agent/sessions/{id}` | Mutate a session. Body `{name}` renames; `{state}` transitions it; `archived` hides it from the tab bar (409 if in-flight), `visible` restores it, `active` records the UI's active session. |
-| `DELETE /api/agent/sessions/{id}` | Delete a session and its stored conversation |
+| `GET /api/agent/sessions` | List non-archived sessions; `?includeArchived=true` includes archived ones. Returns `{threads, active_id, busy_thread_id}`. |
+| `POST /api/agent/sessions` | Create a new session. Body `{name?, focused_task?}`; an omitted name becomes `Chat N`, a task makes it a session about that task. |
+| `PATCH /api/agent/sessions/{id}` | Mutate a session. Body `{name}` renames; `{state}` transitions it; `archived` hides it from the tab bar (409 `chat_busy` if in-flight), `visible` restores it, `active` records the UI's active session (409 `chat_archived` for an archived one). |
+| `DELETE /api/agent/sessions/{id}` | Delete an archived session and its stored conversation; 409 `chat_not_archived` for a visible one |
 | **Principal & sign-in** (available by default against `auth.latere.ai`; `WALLFACER_CLOUD=true` only forces login, anonymous local use stays first-class) | |
 | `GET /login` | Begin the hosted sign-in flow. Answers 503 with the error `redirect_sign_in_unavailable` on an instance bound to a port its default redirect URL does not name; the org switch below answers the same error there, before clearing the session |
 | `GET /callback` | OAuth2 authorization-code callback; sets the session cookie |

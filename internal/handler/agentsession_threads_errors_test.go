@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/agentsession"
 )
 
 // TestThreadRoute_NoAgentSession answers every thread request without an agent
@@ -21,7 +23,7 @@ func TestThreadRoute_NoAgentSession(t *testing.T) {
 		t.Errorf("threads = %v, want an empty list", list["threads"])
 	}
 
-	const unavailable = "agent session not configured"
+	const unavailable = "no_workspace"
 	wantResponse(t, callRoute(t, h.CreateAgentSession, http.MethodPost, "/api/agent/sessions", "{}"), http.StatusServiceUnavailable, unavailable)
 	wantResponse(t, callRoute(t, h.PatchAgentSession, http.MethodPatch, "/api/agent/sessions/x", `{"state":"archived"}`, "id", "x"), http.StatusServiceUnavailable, unavailable)
 	wantResponse(t, callRoute(t, h.DeleteAgentSession, http.MethodDelete, "/api/agent/sessions/x", "", "id", "x"), http.StatusServiceUnavailable, unavailable)
@@ -32,7 +34,7 @@ func TestThreadRoute_RefusedRequests(t *testing.T) {
 	f := newTurnFixture(t, nil)
 	h, tm := f.h, f.session.Sessions()
 	first := tm.ActiveID()
-	archived, err := tm.Create("Old")
+	archived, err := tm.Create("Old", agentsession.ResumeInfo{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,13 +55,13 @@ func TestThreadRoute_RefusedRequests(t *testing.T) {
 		code int
 		text string
 	}{
-		{"create from broken JSON", create("{"), http.StatusBadRequest, "invalid JSON"},
-		{"create for a malformed task id", create(`{"focused_task":"7"}`), http.StatusBadRequest, "focused_task: invalid UUID"},
-		{"patch with broken JSON", patch(first, "{"), http.StatusBadRequest, "invalid JSON"},
-		{"rename to blanks", patch(first, `{"name":"  "}`), http.StatusBadRequest, "name is required"},
-		{"rename an unknown thread", patch("nope", `{"name":"New"}`), http.StatusNotFound, "not found"},
-		{"archive an unknown thread", patch("nope", `{"state":"archived"}`), http.StatusNotFound, "not found"},
-		{"activate an archived thread", patch(archived.ID, `{"state":"active"}`), http.StatusBadRequest, "cannot activate archived thread"},
+		{"create from broken JSON", create("{"), http.StatusBadRequest, "invalid_body"},
+		{"create for a malformed task id", create(`{"focused_task":"7"}`), http.StatusBadRequest, "invalid_id"},
+		{"patch with broken JSON", patch(first, "{"), http.StatusBadRequest, "invalid_body"},
+		{"rename to blanks", patch(first, `{"name":"  "}`), http.StatusBadRequest, "chat_name_missing"},
+		{"rename an unknown thread", patch("nope", `{"name":"New"}`), http.StatusNotFound, "chat_not_found"},
+		{"archive an unknown thread", patch("nope", `{"state":"archived"}`), http.StatusNotFound, "chat_not_found"},
+		{"activate an archived thread", patch(archived.ID, `{"state":"active"}`), http.StatusConflict, "chat_archived"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) { wantResponse(t, tc.rec, tc.code, tc.text) })
@@ -79,7 +81,7 @@ func TestThreadRoute_DamagedStorage(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(f.dir, "threads", badSession, "session.json"), []byte("{"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	noFolder, err := tm.Create("No folder")
+	noFolder, err := tm.Create("No folder", agentsession.ResumeInfo{})
 	if err != nil {
 		t.Fatal(err)
 	}

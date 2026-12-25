@@ -46,7 +46,7 @@ func TestUndoPlanningRound_Success(t *testing.T) {
 		t.Fatalf("status = %d, want 200\nbody: %s", rec.Code, rec.Body.String())
 	}
 
-	var resp undoResult
+	var resp undoResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
 		t.Fatalf("json decode: %v", err)
 	}
@@ -113,7 +113,7 @@ func TestUndoPlanningRound_RepeatedUndo(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("undo1 status = %d, want 200\nbody: %s", rec.Code, rec.Body.String())
 	}
-	var r1 undoResult
+	var r1 undoResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &r1, jsonopt.Read); err != nil {
 		t.Fatalf("undo1 decode: %v", err)
 	}
@@ -126,7 +126,7 @@ func TestUndoPlanningRound_RepeatedUndo(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("undo2 status = %d, want 200\nbody: %s", rec.Code, rec.Body.String())
 	}
-	var r2 undoResult
+	var r2 undoResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &r2, jsonopt.Read); err != nil {
 		t.Fatalf("undo2 decode: %v", err)
 	}
@@ -146,8 +146,8 @@ func TestUndoPlanningRound_RepeatedUndo(t *testing.T) {
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("undo3 status = %d, want 409\nbody: %s", rec.Code, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "no planning commits to undo") {
-		t.Errorf("undo3 body = %q, want 'no planning commits to undo'", rec.Body.String())
+	if got := decodeFailure(t, rec).Code; got != "chat_nothing_to_undo" {
+		t.Errorf("code of the third undo = %q, want chat_nothing_to_undo", got)
 	}
 }
 
@@ -162,8 +162,8 @@ func TestUndoPlanningRound_NoPlanningCommits(t *testing.T) {
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("status = %d, want 409", rec.Code)
 	}
-	if !strings.Contains(rec.Body.String(), "no planning commits to undo") {
-		t.Errorf("body = %q, want error about no planning commits to undo", rec.Body.String())
+	if got := decodeFailure(t, rec).Code; got != "chat_nothing_to_undo" {
+		t.Errorf("code = %q, want chat_nothing_to_undo", got)
 	}
 }
 
@@ -305,7 +305,7 @@ func seedPromptRound(t *testing.T, h *Handler, taskID uuid.UUID, threadID string
 func TestUndo_TaskMode_RewindsLastRound(t *testing.T) {
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
-	_ = p.Start(context.Background())
+	p.Start()
 	h.agentSession = p
 
 	ctx := context.Background()
@@ -375,7 +375,7 @@ func TestUndo_TaskMode_RewindsLastRound(t *testing.T) {
 func TestUndo_TaskMode_RepeatedUndo(t *testing.T) {
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
-	_ = p.Start(context.Background())
+	p.Start()
 	h.agentSession = p
 
 	ctx := context.Background()
@@ -437,7 +437,7 @@ func TestUndo_TaskMode_RepeatedUndo(t *testing.T) {
 func TestUndo_TaskMode_NothingToUndo(t *testing.T) {
 	h := newTestHandler(t)
 	p := newAgentSessionWithStore(t)
-	_ = p.Start(context.Background())
+	p.Start()
 	h.agentSession = p
 
 	ctx := context.Background()
@@ -459,8 +459,8 @@ func TestUndo_TaskMode_NothingToUndo(t *testing.T) {
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("status = %d, want 409\nbody: %s", rec.Code, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "no planning rounds to undo") {
-		t.Errorf("body = %q, want error about no planning rounds to undo", rec.Body.String())
+	if got := decodeFailure(t, rec).Code; got != "chat_nothing_to_undo" {
+		t.Errorf("code = %q, want chat_nothing_to_undo", got)
 	}
 }
 
@@ -476,7 +476,7 @@ func TestUndo_FileMode_Unchanged(t *testing.T) {
 	h := newStaticWorkspaceHandler(t, []string{ws})
 	// Attach a planner whose active thread is in spec-mode (no FocusedTask).
 	p := newAgentSessionWithStore(t)
-	_ = p.Start(context.Background())
+	p.Start()
 	h.agentSession = p
 
 	specThreadID := p.Sessions().ActiveID()
@@ -514,7 +514,7 @@ func TestUndo_TaskMode_DoesNotTouchGit(t *testing.T) {
 	h.workspaces = []string{ws}
 
 	p := newAgentSessionWithStore(t)
-	_ = p.Start(context.Background())
+	p.Start()
 	h.agentSession = p
 
 	ctx := context.Background()

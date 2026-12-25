@@ -32,7 +32,7 @@ func TestThreadManager_Delete(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewThreadManager: %v", err)
 	}
-	meta, err := tm.Create("Doomed")
+	meta, err := tm.Create("Doomed", ResumeInfo{})
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestThreadManager_CreateRenameArchive(t *testing.T) {
 	}
 	defaultID := threads[0].ID
 
-	meta, err := tm.Create("")
+	meta, err := tm.Create("", ResumeInfo{})
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -128,7 +128,7 @@ func TestThreadManager_SessionIsolation(t *testing.T) {
 		t.Fatalf("NewThreadManager: %v", err)
 	}
 	a := tm.List(false)[0].ID
-	b, _ := tm.Create("B")
+	b, _ := tm.Create("B", ResumeInfo{})
 	sa, err := tm.Store(a)
 	if err != nil {
 		t.Fatalf("Store(a): %v", err)
@@ -156,7 +156,7 @@ func TestThreadManager_ActiveFallsBackWhenArchived(t *testing.T) {
 		t.Fatalf("NewThreadManager: %v", err)
 	}
 	first := tm.ActiveID()
-	second, _ := tm.Create("Second")
+	second, _ := tm.Create("Second", ResumeInfo{})
 	// Archive the active thread — manager should pick the next available
 	// non-archived thread as the new active.
 	if err := tm.Archive(first); err != nil {
@@ -301,7 +301,7 @@ func TestThreadManager_SetActiveID_RejectsArchived(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := tm.List(false)[0].ID
-	b, _ := tm.Create("B")
+	b, _ := tm.Create("B", ResumeInfo{})
 	if err := tm.Archive(b.ID); err != nil {
 		t.Fatal(err)
 	}

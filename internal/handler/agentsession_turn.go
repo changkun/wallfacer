@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -161,7 +162,7 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, raw []byte) 
 	if t.pinnedTask != "" {
 		var prompt string
 		if text, prompt = agentsession.SplitTaskPrompt(text); prompt != "" {
-			round, promptErr = applyTaskPromptRound(ctx, t.store, t.pinnedTask, t.threadID, prompt)
+			round, promptErr = t.changePrompt(ctx, prompt)
 		}
 	} else {
 		round = h.applySpecRound(ctx, t, raw, text)
@@ -191,38 +192,24 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, raw []byte) 
 	h.maybeAutoTitleThread(ctx, t.threads, t.threadID, t.message)
 }
 
-// Reasons why a chat cannot change the prompt of its task.
-const (
-	promptTaskGone    = "The task of this chat no longer exists. Start a new chat to go on."
-	promptTaskStarted = "The prompt of this task can no longer be changed, because the task has already started. " +
-		"Create a new task to use another prompt."
-	promptNotSaved = "The task kept its old prompt, because the new one could not be saved. Send your message again."
-)
-
-// refusedPromptChange returns why the prompt of the task cannot be changed now,
-// or the empty string when it can.
-func refusedPromptChange(ctx context.Context, s *store.Store, taskID string) string {
-	id, err := uuid.Parse(taskID)
-	if err != nil {
-		return promptTaskGone
-	}
-	task, err := s.GetTask(ctx, id)
-	switch {
-	case err != nil:
-		return promptTaskGone
-	case task.Status != store.TaskStatusBacklog && task.Status != store.TaskStatusWaiting:
-		return promptTaskStarted
-	}
-	return ""
-}
-
 // explainKeptPrompt says why the task still has the prompt it had when the
 // message was sent.
 func (t agentTurn) explainKeptPrompt(ctx context.Context) string {
-	if reason := refusedPromptChange(ctx, t.store, t.pinnedTask); reason != "" {
-		return reason
+	if refused := promptRefusal(ctx, t.store, t.pinnedTask); refused != nil {
+		return refused.failure.message
 	}
-	return promptNotSaved
+	return failChatPromptNotSaved.message
+}
+
+// changePrompt gives the task of the chat a new prompt and returns the number of
+// the round.
+func (t agentTurn) changePrompt(ctx context.Context, prompt string) (int, error) {
+	id, err := uuid.Parse(t.pinnedTask)
+	if err != nil {
+		return 0, err
+	}
+	change, err := changeTaskPrompt(ctx, t.store, id, t.threadID, prompt)
+	return change.Round, err
 }
 
 func (t agentTurn) append(m agentsession.Message) {
@@ -260,10 +247,72 @@ func (h *Handler) applySpecRound(ctx context.Context, t agentTurn, raw []byte, t
 	return round
 }
 
-// firstWorkspace returns the workspace new specs are created in.
-func firstWorkspace(workspaces []string) string {
-	if len(workspaces) == 0 {
-		return ""
+// maybeAutoTitleThread names an untitled ("Chat N") agent session from its
+// opening user message, using the lightweight title model. It is a no-op when
+// the thread already has a user/auto-assigned title, the runner is absent, or
+// the message is blank. Runs inline on the caller's (already detached) exec
+// goroutine; title generation carries its own timeout and never blocks the
+// HTTP response.
+func (h *Handler) maybeAutoTitleThread(ctx context.Context, tm *agentsession.Manager, threadID, firstMessage string) {
+	if h.runner == nil || strings.TrimSpace(firstMessage) == "" {
+		return
 	}
-	return workspaces[0]
+	meta, err := tm.Meta(threadID)
+	if err != nil || !agentsession.IsDefaultThreadName(meta.Name) {
+		return
+	}
+	title, err := h.runner.GenerateAgentSessionTitle(ctx, firstMessage)
+	if err != nil {
+		slog.Warn("agent session auto-title failed", "thread", threadID, "err", err)
+		return
+	}
+	if title == "" {
+		return
+	}
+	if err := tm.Rename(threadID, title); err != nil {
+		slog.Warn("agent session rename failed", "thread", threadID, "err", err)
+	}
+}
+
+// persistAgentRoundUsage appends a record of one round, run on harness sb, to
+// the agent-session usage log of the workspace group with the storage key
+// groupKey. The record is attributed to sb. Token and cost figures are read only from a Claude round:
+// agentsession.ExtractUsage parses Claude's stream-json result line, and the
+// other harnesses' streams either lack a line it accepts or carry usage under
+// different field names, so their rounds are recorded with zero usage rather
+// than with figures read from the wrong fields. Failed rounds, a Claude round
+// with no result line, and a missing key short-circuit
+// silently. Append errors are logged so a persistence failure never fails the
+// user-facing round.
+func (h *Handler) persistAgentRoundUsage(groupKey string, raw []byte, sb harness.ID) {
+	if agentsession.IsErrorResult(raw) {
+		return
+	}
+	if groupKey == "" || h.configDir == "" {
+		return
+	}
+	var usage agentsession.RoundUsage
+	if sb == harness.Claude {
+		parsed, ok := agentsession.ExtractUsage(raw)
+		if !ok {
+			return
+		}
+		usage = parsed
+	}
+	existing, _ := store.ReadAgentSessionUsage(h.configDir, groupKey, time.Time{})
+	rec := store.TurnUsageRecord{
+		Turn:                 len(existing) + 1,
+		Timestamp:            time.Now().UTC(),
+		InputTokens:          usage.InputTokens,
+		OutputTokens:         usage.OutputTokens,
+		CacheReadInputTokens: usage.CacheReadInputTokens,
+		CacheCreationTokens:  usage.CacheCreationInputTokens,
+		CostUSD:              usage.CostUSD,
+		StopReason:           usage.StopReason,
+		Sandbox:              sb,
+		SubAgent:             store.SandboxActivityAgentSession,
+	}
+	if err := store.AppendAgentSessionUsage(h.configDir, groupKey, rec); err != nil {
+		slog.Warn("agentsession: failed to append round usage", "error", err)
+	}
 }

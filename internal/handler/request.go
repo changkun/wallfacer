@@ -16,7 +16,7 @@ import (
 // the workspace it works in.
 var (
 	failInvalidID = newFailure(http.StatusBadRequest, "invalid_id",
-		"The address does not name a task or routine. Reload the page and try again.")
+		"The request does not name a task or routine. Reload the page and try again.")
 	failNoStreaming = newFailure(http.StatusInternalServerError, "streaming_unsupported",
 		"Live updates do not work over this connection. Reload the page to see changes.")
 	failWorkspaceHidden = newFailure(http.StatusForbidden, "workspace_hidden",
