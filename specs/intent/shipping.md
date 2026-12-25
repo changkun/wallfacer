@@ -48,8 +48,8 @@ with none.
 |---|---|
 | **This computer** (the default) | The local branch has the work |
 | **Push** | The branch on the remote has the work |
-| **Pull request** | It was merged |
-| **Merge queue** | It was merged. The same as a pull request, which goes into the queue by itself |
+| **Pull request** | Somebody has merged it |
+| **Pull request that merges itself** | It was merged, by itself as soon as the rules of the repository are met. It goes through the merge queue where there is one |
 
 | How it is released | What wallfacer does |
 |---|---|
@@ -74,7 +74,7 @@ Wallfacer goes there, shows what they say, and brings back what fails.
 ```go
 // Shipping is how the work of one repository gets to its users.
 type Shipping struct {
-	Land    Land   // here, push, pull or queue
+	Land    Land   // here, push, pull or pull_auto
 	Check   string // a command that has to pass before it lands; empty for none
 	Release Release // none, landing or tag
 	Command string // makes the release in place of wallfacer; empty for a plain tag
@@ -128,12 +128,13 @@ the sentence. A repository that does not fit the workspace is proposed as an exc
 
 | Found | Proposed |
 |---|---|
-| `main` on the host needs a pull request, or has a merge queue | Pull request, or merge queue |
+| `main` on the host needs a pull request | Pull request |
+| `main` has a merge queue | Pull request that merges itself |
 | Tags in the form of a version, and a workflow that starts with a tag | A tag |
 | A deployment for most commits of `main` | Each landing |
 
-A proposal changes nothing until the person takes it. A push that `main` refuses
-proposes pull requests once more, with the sentence of the host.
+A proposal changes nothing until the person takes it. When `main` refuses a push, the
+task shows the sentence of the host and says where to choose pull requests.
 
 ### An organization
 
@@ -151,13 +152,15 @@ marked, and a card shows the one fact that matters now:
 
 | Choices | The line |
 |---|---|
-| This computer, not at all | Accepted ─ Merged |
-| Push, a tag | Accepted ─ Checked ─ On main ─ Checks ─ Released |
-| Pull request, each landing | Accepted ─ Pull request ─ Checks ─ Review ─ Merged ─ Deployed |
-| Merge queue, a tag | Accepted ─ Pull request ─ Checks ─ Review ─ Queue ─ Merged ─ Released |
+| This computer, not at all | On main |
+| Push, a tag | On main ─ Checks ─ Released |
+| Pull request, each landing | Pull request ─ Checks ─ Review ─ On main ─ Checks ─ Deployed |
+| Pull request that merges itself, a tag | Pull request ─ Checks ─ Review ─ Merge queue ─ On main ─ Checks ─ Released |
 
 - A step that the repository does not have is left out, for example the review where
   none is needed.
+- What comes before the first of them, the place in our line and the check command, is
+  told where the task tells of its landing.
 - **What a step is known by is a fact of git or of the host, never our own note.** "On
   main" is `git merge-base --is-ancestor`. "Released" is the first tag that contains the
   commit. "Deployed" is a deployment whose commit contains it. So a release that somebody
@@ -306,13 +309,32 @@ Buildkite, Jenkins and CircleCI do as statuses of a commit.
 | One person, no remote | This computer | A command | | Not at all, or a tag |
 | This repository | Push | `make check` | Checks on `main` | A tag, by its own command |
 | A library | Pull request | Checks, a review | | A tag, a workflow publishes it |
-| A web service, small team | Pull request, merged when ready | Checks | A deployment | Each landing |
-| A larger organization | Merge queue | Checks of the group, reviews of owners | Staging | A tag, or each landing with an approval on the host |
+| A web service, small team | Pull request that merges itself | Checks | A deployment | Each landing |
+| A larger organization | Pull request that merges itself, through the queue | Checks of the group, reviews of owners | Staging | A tag, or each landing with an approval on the host |
 | A plain git server | Push | A command | | A tag |
 
+### Where two cases meet
+
+| Case | What happens |
+|---|---|
+| The choice changes while work is on its way | The next landing follows the new one. A pull request that is open is followed to its end |
+| Work lands by a push while its pull request is open | The task says so, and the person closes the pull request |
+| A pull request is opened and merged by hand for work that nobody has accepted | What was merged is done. Changes that were not in it, also those in another repository, wait for the person |
+| It is closed, opened again and merged | Done, as with any merge |
+| A person cancels a task with an open pull request | The pull request stays open, and the shipping page shows it until somebody merges or closes it. Closing it is seen by others, so it needs a press on the host |
+| One repository is in two workspaces | It has one line and one release at a time. Each workspace follows its own choice for its own tasks |
+| A task works on another branch than the main one | It lands there. The page and the steps count from the main branch of the remote, so it says "waits" until that branch was merged |
+| Other pull requests are merged first, and the repository wants the newest `main` in each | One that merges itself is brought up to date by itself, one after the other, so that the checks do not run for all of them at once. For another one there is "Update" |
+| A task has many commits | A push keeps them as they are. With a pull request the repository decides how many remain |
+| A release is made by a command while work lands | The release waits for the landing, and the next landing for the release |
+| The connection to GitHub ends while work is in pull requests | The work waits, and the page says why. After connecting again everything goes on |
+
 **Not covered yet**: branches for old versions and moving a fix to them, several packages
-with tags of their own in one repository, and pull requests that build on each other.
-Each would be one more value or field, not another design.
+with tags of their own in one repository, pull requests that build on each other, a
+pull request from a fork to the original repository, the template that a repository has
+for pull requests, a time in which nothing may land, more than one account on a host, and
+telling somebody who does not look at wallfacer that `main` fails. Each would be one more
+value or field, not another design.
 
 ## Assumptions
 
@@ -335,7 +357,7 @@ Each would be one more value or field, not another design.
 3. **Releasing with a tag**, by wallfacer or by a command. No host is needed.
 4. **Checks of `main`** and "Fix it". From here on it needs the connection of
    [GitHub](github.md).
-5. **Pull request and merge queue** as ways to land, and the line of steps on a task.
+5. **Both kinds of pull request** as ways to land, and the line of steps on a task.
 6. **What a tag or a landing started**, deployments, and the proposals for a new
    workspace.
 7. **The choices of an organization**. Needs the server.
@@ -357,6 +379,7 @@ Each would be one more value or field, not another design.
 - A workspace with two repositories, one with *push* and one with *pull request*: the task
   is done when both have the work, and says until then what it waits for.
 - An exception stays as it is when the workspace changes its choice.
+- Each row of *Where two cases meet*.
 
 ## Open questions
 

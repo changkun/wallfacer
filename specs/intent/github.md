@@ -114,8 +114,8 @@ told about, and no prompt.
 
 ## Landing through a pull request
 
-This is for repositories that land by *pull request* or *merge queue*. The task is done
-when GitHub says that the pull request was merged.
+This is for repositories that land by *pull request*, whether a person merges it or it
+merges itself. The task is done when GitHub says that the pull request was merged.
 
 Steps 1 to 4 of a landing stay. Step 5 becomes: push the task's branch, open the pull
 request, or push again if there is one. Then the landing is over and the next one
@@ -137,13 +137,15 @@ and a message to it starts a turn as always. After such a turn it goes back into
 line by itself: the person has accepted the task, and GitHub has the last word now.
 
 ```go
-// A Pull is the pull request of a task in one repository.
-type Pull struct {
-	Repo   string // owner/name
+// A PullRef names the pull request that the work of a task is in, by folder.
+type PullRef struct {
+	ID     string
 	Number int
-	Head   string   // the commit that was pushed last
-	State  string   // open, merged or closed, as GitHub said last
-	Told   []string // reviews and check runs that the agent has been told of
+	URL    string
+	Head   string // the last commit that a landing has pushed to it
+	Merged string // the commit as which it was merged
+	Closed bool   // without a merge
+	Asked  string // the last commit that GitHub was asked to merge
 }
 ```
 
@@ -154,6 +156,9 @@ type Pull struct {
   their place. The repository decides whether its history gets one commit from it.
 - **Several repositories**: each lands in its own way, and the task is done when all have
   the work.
+- **It is pushed again only for a reason**: the agent has changed the work, a person asks
+  for it, or GitHub wants the newest target in it. That the target has moved is none, since
+  a push can take approvals back.
 - **After the merge** the target is fetched and the local branch moved forward by the
   rules of the landing queue. The commit of the task is the one that GitHub names,
   because a squash makes a new one. The worktree and the branch are kept until GitHub
@@ -192,7 +197,7 @@ pull request itself, which they asked for by accepting the task.
 
 ## Merging
 
-The task's window has one button, by what the repository allows:
+The task and the shipping page have one button, by what the repository allows:
 
 | The target | The button | What it does |
 |---|---|---|
@@ -200,12 +205,24 @@ The task's window has one button, by what the repository allows:
 | Allows auto-merge | Merge when ready | `enablePullRequestAutoMerge` |
 | Neither | Merge | Merges now, or shows GitHub's reason |
 
-A repository that lands by *merge queue* does the first by itself, and one that lands by
-*pull request* can have *Merge when ready* as its rule. Wallfacer
-has no waiting of its own for approvals and checks: GitHub knows the rules of the
-repository, and two places that know them would come to disagree. A pull request that
-GitHub takes out of its queue is open again, and the failed check of the group reaches
-the agent as above.
+With *pull request that merges itself* the same is done without a press, once for each
+last commit. Wallfacer has no rules of its own for approvals and checks: GitHub knows those
+of the repository, and two places that know them would come to disagree. Three things are
+not left to it, because GitHub would merge at once where a repository has no rules:
+
+- No check may have failed, or still run.
+- If the commits of `main` have checks, those of the pull request must have ended. Right
+  after a push GitHub knows of none, and that is not the same as "passed".
+- Nobody asks for changes.
+
+**Behind the target.** Some repositories want the newest target in a pull request before
+they merge it. GitHub does not do that by itself. The task goes through our line again,
+which merges the target into its branch and pushes. For those that merge themselves it is
+done without a press, for one at a time: after each merge the next one is behind again.
+
+A pull request that GitHub takes out of its queue is open again, and the failed check of
+the group reaches the agent as above. It goes back into the queue when the work was
+changed, or with a press.
 
 Our line and GitHub's do not stand in each other's way. Ours ends when the pull request
 is open, and theirs begins after that.
@@ -301,9 +318,10 @@ Each is useful without the next.
    public app is not registered yet.*
 2. **The query**: checks of `main` with their logs, for everybody, also without pull
    requests.
-3. **A pull request as a way to land**: push, open, wait, merged, closed.
+3. **A pull request as a way to land**: push, open, wait, merged, closed. *Built.*
 4. **What comes back**: checks and reviews as messages. Needs the mailbox.
-5. **Merging**: the button, "Merge when ready", the merge queue.
+5. **Merging**: the button, "Merge when ready", the merge queue, and pull requests that
+   merge themselves.
 6. **What a tag or a landing started**, and deployments.
 7. **Answering**: replies to reviews, running failed checks again, *Continue in a task*.
 
@@ -326,6 +344,10 @@ Against a stand-in for GitHub, and a bare repository as its git side:
 - GitHub does not answer, or says to wait: nothing fails, and the page and the task say
   how old their state is.
 - Ten tabs with the page open cause as many queries as one.
+- A repository without rules: a pull request that merges itself waits for its checks, and
+  one whose repository has no checks is merged.
+- Three pull requests that merge themselves and are behind: one is brought up to date at a
+  time.
 - A task that was squashed into a commit is in production as soon as a deployment has a
   later commit, and not before.
 - A repository that lands by push needs no permission to write pull requests: a missing
