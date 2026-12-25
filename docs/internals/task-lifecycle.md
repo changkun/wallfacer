@@ -141,7 +141,9 @@ A failed task has a category that says why. It decides whether a retry can help.
 | `agent_error` | The agent reported an error itself. |
 | `sync_error` | The working copy could not be updated. |
 | `model_credential_missing` | A run in the server's process had no API key. Nothing was started. |
-| `unknown` | Anything else, such as a commit that failed. |
+| `unknown` | Anything else. |
+
+A commit that fails sets no category. The reason is on the timeline.
 
 ### Auto-Retry
 

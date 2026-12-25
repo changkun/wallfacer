@@ -1,276 +1,108 @@
 # Automation
 
-Wallfacer runs seven background watchers that form an autonomous pipeline: **AutoPromoter**, **AutoRetrier**, **RoutineEngine**, **WaitingSyncWatcher**, **AutoTester**, **AutoSubmitter**, and **AutoReview** (started in that order in `internal/cli/startup.go`). Together with oversight generation and circuit breakers, these watchers let the task board operate hands-free, promoting backlog tasks, running tests or review verification, submitting results, retrying failures, syncing worktrees, firing scheduled routines, and generating oversight summaries without manual intervention. Auto-push is not a watcher; it runs inside the commit pipeline (see [Auto-Push](#auto-push)).
+This page explains the background jobs of the server: those that move tasks across the board without a person, the clock of the routines, the summaries, and the breakers that stop a job that keeps failing. The user's view of the same switches is in the guide [Automation](../guide/automation.md).
 
-## Background Goroutine Model
+Wallfacer has no job queue. Every run of a task and every background job is a goroutine of the server. Runs spend their time waiting for a model or for git, so there is no pool of workers. What limits the number of agents is described under [Parallel Tasks](#parallel-tasks).
 
-No message queue, no worker pool. Concurrency is plain Go goroutines:
+## The Watchers
 
-```go
-// Task execution (new or resumed)
-go h.runner.Run(id, prompt, sessionID, freshStart)
+A **watcher** is a loop that looks at the board and acts on what it finds. `startAutomation` in `internal/cli/startup.go` starts all of them, after the stores are open and [interrupted tasks are settled](task-lifecycle.md#crash-recovery).
 
-// Post-feedback resumption
-go h.runner.Run(id, feedbackMessage, sessionID, false)
+| Watcher | Looks at | Does | Switch |
+|---|---|---|---|
+| auto-promote | Backlog, and waiting tasks with a failed test | Starts the task, or sends the test result to its agent | `autoimplement` |
+| auto-retry | Failed tasks | Puts the task back into the backlog, see [Auto-Retry](task-lifecycle.md#auto-retry) | None, always on |
+| routines | Routine cards | Starts a task when a routine is due | Per routine |
+| waiting-sync | Waiting tasks | Rebases them, see [Sync](git-worktrees.md#sync) | `autosync` |
+| auto-test | Waiting tasks without a verdict | Starts a [test](task-lifecycle.md#test-verification) | `autotest` |
+| auto-review | Waiting tasks with a session and without an outcome | Starts a [review](#review) | `review` |
+| auto-submit | Waiting tasks that were found good | Commits them | `autosubmit` |
 
-// Commit pipeline after mark-done
-go func() {
-    h.runner.Commit(id)
-    store.UpdateStatus(id, "done")
-}()
-```
+Automatic push is not a watcher. It is the last step of the [commit pipeline](git-worktrees.md#commit-pipeline).
 
-Tasks are long-running and IO-bound (host-process agent runs, git operations), so goroutines are appropriate: no CPU contention, and Go's scheduler handles the rest.
+All switches are off at first and are changed with `PUT /api/config`. `autoimplement`, `autotest`, `autosubmit` and `autosync` are stored with the workspace. `review` is only in memory and is off again after a restart. `autopush` is in the `.env` file and holds for all workspaces. Switching something on runs its watcher at once.
 
-## Watcher Initialization & Startup
+### What Always Holds
 
-### Startup Sequence in `startup.go`
+- **Only the open workspace is automated.** `forCurrentStore` gives a watcher the store of the workspace that is on screen. Tasks that run elsewhere finish, and nothing more happens to them until their workspace is opened again.
+- **A watcher checks twice.** The first check may be slow, because it runs git, and holds no lock. The second reads the task again under `promoteMu` and then changes its state. Every path that starts or commits a task takes this lock, by hand or not, so two of them cannot act on the same state. The helper is `runTwoPhase` in `internal/handler/watcher.go`.
+- **A watcher never misses work for good.** Most wake up when the store changes and also at a fixed interval, because a change can be missed and because dates and commits on a remote do not change the store. The intervals are in `internal/constants`: 60 seconds for auto-promote and 30 for auto-test, auto-submit, auto-review and waiting-sync.
 
-The server starts watchers and recovery routines in a specific order after constructing the `Runner` and `Handler`:
+### Starting Tasks
 
-```mermaid
-flowchart TD
-    subgraph "Runner Construction (NewRunner)"
-        A1["Initialize circuit breaker<br/>(DefaultCBThreshold=5, 30s open)"]
-    end
+Auto-promote fills the free places in the backlog's order: first the task that the longest chain of others depends on, then the higher one, then the older one. It passes over routines, tasks whose date is in the future, tasks that depend on one that is not done, and tasks that a [chat](plan-mode.md#chats-about-a-task) is changing. A timer is set for the next date, so that a scheduled task starts on time.
 
-    subgraph "Pre-watcher Recovery"
-        B2["r.RecoverOrphanedTasks(ctx, s)<br/>for each store that opens"]
-        B3["go r.StartWorktreeGC(ctx)"]
-        B4["go r.StartWorktreeHealthWatcher(ctx)"]
-    end
+Before it looks at the backlog, it sends failed tests back to the agents of their tasks, until a task has failed three tests in a row. This needs no free place.
 
-    subgraph "Handler Watchers"
-        C1["h.StartAutoPromoter(ctx)"]
-        C2["h.StartAutoRetrier(ctx)"]
-        C3["h.StartRoutineEngine(ctx)"]
-        C4["h.StartWaitingSyncWatcher(ctx)"]
-        C5["h.StartAutoTester(ctx)"]
-        C6["h.StartAutoSubmitter(ctx)"]
-        C7["h.StartAutoReview(ctx)"]
-    end
+If an answer is cut off because the model reached its longest answer, the server switches `autoimplement` off in memory. Continuing would mostly cost money.
 
-    A1 --> B2 --> B3 --> B4
-    B4 --> C1 --> C2 --> C3 --> C4 --> C5 --> C6 --> C7
-```
+### Parallel Tasks
 
-### Recovery Scans
+Each workspace has a limit for tasks and one for tests, `max_parallel` and `max_test_parallel` in its record. A limit of 0 means none. Without a value of its own, the workspace uses `WALLFACER_MAX_PARALLEL` and `WALLFACER_MAX_TEST_PARALLEL`. Without those, one task and two tests run at a time.
 
-Before watchers begin, recovery runs synchronously:
+The limit holds for starting a task, by the watcher or by hand (409 `parallel_limit`). Feedback, resume, sync, commit and routines are not limited by it. `WALLFACER_MAX_AGENTS` limits the number of agent processes of the whole server and makes further ones wait.
 
-- **`RecoverOrphanedTasks()`**: Settles tasks left in `in_progress` or `committing` when their store opens, and collects the worktrees of finished tasks. See [RecoverOrphanedTasks](#recoverorphanedtasks) below.
+### Submitting
 
-### Subscription Patterns
+Auto-submit commits a waiting task when one of these holds:
 
-All handler-level watchers follow one of two patterns:
+- Its review is `clean`, if a review stands in for the test (see below).
+- Its test is `pass`.
+- It was never tested, its agent ended normally, and auto-test is off.
 
-**Store-driven (SubscribeWake)**: The auto-promoter, auto-retrier, auto-tester, auto-submitter, and auto-review call `store.SubscribeWake()` to get a capacity-1 channel that signals "something changed." They react to the signal by scanning tasks and taking action if conditions are met.
+In addition, the working copies must exist. Those of repositories with a remote must be level with their target branch and free of conflicts, and no fetch may have failed in the last five minutes, because the comparison would be out of date.
 
-```go
-// Auto-promoter pattern
-subID, ch := h.store.SubscribeWake()
-ticker := time.NewTicker(60 * time.Second)
-go func() {
-    defer h.store.UnsubscribeWake(subID)
-    defer ticker.Stop()
-    for {
-        select {
-        case <-ctx.Done(): return
-        case <-ch:         h.tryAutoPromote(ctx)
-        case <-ticker.C:   h.tryAutoPromote(ctx)
-        }
-    }
-}()
-```
+## Review
 
-The supplementary ticker (60 seconds for the promoter) ensures scheduled tasks are promoted even when no other state change occurs.
+A review lets agents argue about a change. One agent, the proposer, defends it, and one or more critics attack it in rounds. The proposer is always Claude Code and continues a copy of the session that wrote the change. The critics take turns between Claude Code and Codex. The debate itself is in `internal/adversarial`, the watcher and the storing of the result in `runReview` in `internal/handler/tasks_autoimplement.go`.
 
-**Startup recovery scan**: The auto-retrier additionally performs a startup scan. Immediately after subscribing, it lists all failed tasks and attempts to retry any that match the transient failure categories (`container_crash`, `worktree`, `sync_error`). This catches tasks that failed while the server was down.
+When the switch is on, a review takes the place of the test for every task with a session. A task without one is tested instead. At most two reviews run at once.
 
-### RecoverOrphanedTasks
-
-When a store opens, `Runner.RecoverOrphanedTasks` in `runner/recovery.go` settles the tasks that a server stop interrupted. Agents are children of the server and are not picked up again.
-
-| Status at restart | Condition | Outcome |
+| Outcome | Meaning | Then |
 |---|---|---|
-| `committing` | every repository of the task holds its work: the worktree is clean and has no commit that the main branch lacks, or the worktree is gone and the merge is on record | `done` |
-| `committing` | otherwise | `failed`, with an `error` event that names the repository. The worktrees stay. |
-| `in_progress` | the worktrees exist | `waiting`, so the user can review the partial output |
-| `in_progress` | a worktree is missing | `failed` with `FailureCategory = worktree_setup` |
+| `clean` | No attack is open | Auto-submit may commit |
+| `attacks` | At least one attack is open | Waits for a person |
+| `unfinished` | The token limit was reached or a critic failed. `ReviewReason` says which | Waits for a person. It is not repeated by itself |
 
-It ends with a collection of the worktrees of finished tasks, described in [Git Worktrees](git-worktrees.md#worktree-garbage-collection).
+Feedback and resume remove the outcome, so the changed work is reviewed again. An outcome is thrown away if the task left `waiting` during the review. The tokens are booked on the task as `review` in either case.
 
-### Circuit Breaker Initialization
+The numbers of critics, rounds and tokens are `WALLFACER_REVIEW_FORKS` (1), `WALLFACER_REVIEW_ROUNDS` (3) and `WALLFACER_REVIEW_COST_CAP` (50000). Fewer than three rounds make no sense: the critic has to see the answer to its attack. The records of a debate are in `.review`, beside the working copies of the task, and are removed with them. Reviews do not run on Windows.
 
-The launch circuit breaker is initialized in `NewRunner()` with:
-- **Threshold**: `WALLFACER_CONTAINER_CB_THRESHOLD` (default: 5 consecutive failures).
-- **Open duration**: `WALLFACER_CONTAINER_CB_OPEN_SECONDS` (default: 30 seconds).
+## Routines
 
-After the threshold is exceeded, the circuit opens and rejects further agent launches. After the open duration, it enters half-open state and allows a single probe. A successful probe resets the breaker; a failed probe re-opens it.
+A routine is a task with the kind `routine`. It never runs itself. Whenever it is due, the server creates a new task with its text and settings, tags it `spawned-by:<routine id>`, and starts it at once, without passing through the backlog. A new idea every morning, for example, is a routine whose prompt asks for ideas.
 
-## Autoimplement (Auto-Promotion)
+The timers are in the shared package `latere.ai/x/pkg/routine`. `reconcileRoutines` in `internal/handler/routines_engine.go` compares them with the cards after every change of the store, and is the only place that sets them.
 
-When autoimplement is enabled, the server automatically promotes backlog tasks to `in_progress` as capacity becomes available, without requiring the user to drag cards manually.
+- The interval is counted from the last run, or from the creation. The shortest is one minute.
+- A routine that became due while the server was off, or while another workspace was open, runs once when it is seen again. Missed runs are not made up.
+- A routine that is switched off, cancelled, done, failed or archived has no timer. When a timer fires for such a card, it removes itself.
+- The time of the run is stored before the task is created. A run that cannot be created is therefore not repeated until the next interval.
 
-```mermaid
-flowchart TD
-    Enable["PUT /api/config<br/>autoimplement: true"] --> Subscribe["StartAutoPromoter<br/>subscribes to store changes"]
-    Subscribe --> Check{"On each state change:<br/>autoimplement enabled?"}
-    Check -->|no| Skip[Skip]
-    Check -->|yes| Capacity{"in_progress count<br/>< MAX_PARALLEL?"}
-    Capacity -->|no| Skip
-    Capacity -->|yes| Pick["Pick lowest-position<br/>backlog task"]
-    Pick --> Deps{"DependsOn met?<br/>ScheduledAt reached?"}
-    Deps -->|no| Skip
-    Deps -->|yes| Promote["Promote to in_progress<br/>launch runner.Run"]
-```
+Cancelling a routine cancels its unfinished tasks. Cancelling its last unfinished task switches the routine off, because it would otherwise come back at the next interval.
 
-`WALLFACER_MAX_PARALLEL` defaults to 5; a workspace's `MaxParallel` field (workspaces.json) overrides it for that workspace only. The lock ensures two simultaneous state changes cannot both promote tasks, which would exceed the limit.
+## Oversight
 
-Autoimplement is off by default and is toggled via `PUT /api/config {"autoimplement": true/false}`. The autoimplement/autotest/autosubmit/autosync toggles are persisted per workspace (`persistCurrentGroupToggles` writes them to the viewed workspace's record), so switching away and back does not reset them, and a different workspace on the same server stays manual unless automation is turned on for it explicitly. The autopush toggle persists to the `.env` file instead, since push credentials are global.
+Oversight is the summary of what an agent did, divided into phases. It lets a person check a result without reading the whole output. `GenerateOversight` in `internal/runner/oversight.go` shortens the output of the turns and gives it to an agent.
 
-Tasks whose `DependsOn` list contains any task not yet in `done` status are skipped by the auto-promoter even when the in-progress count is below `WALLFACER_MAX_PARALLEL`.
+It is made when a run hands the task to its user, so when the task begins to wait. A test gets its own summary when it ends. With `WALLFACER_OVERSIGHT_INTERVAL` (in minutes, 0 is off) it is also renewed during a run. A task that fails or is cancelled gets none. `POST /api/tasks/generate-oversight` makes missing ones, for ten tasks unless the request gives another `limit`.
 
-Tasks whose `ScheduledAt` is in the future are also skipped.
-
-## Test Verification
-
-`POST /api/tasks/{id}/test` runs a separate verification agent on a `waiting` task without committing:
-
-```mermaid
-flowchart TD
-    Click["User clicks Test<br/>on waiting task"] --> Setup["Set IsTestRun=true<br/>clear LastTestResult"]
-    Setup --> Transition["waiting to in_progress"]
-    Transition --> Launch["Run a fresh test agent<br/>(no --resume, new session)<br/>with test prompt"]
-    Launch --> Loop["Runner loop<br/>(isTestRun=true)"]
-    Loop --> StopReason{"stop_reason?"}
-    StopReason -->|"max_tokens / pause_turn"| Loop
-    StopReason -->|end_turn| Parse["parseTestVerdict()<br/>extract PASS / FAIL"]
-    Parse --> Record["IsTestRun = false<br/>LastTestResult = verdict<br/>in_progress to waiting<br/>(no commit pipeline)"]
-
-    Note1["TestRunStartTurn marks boundary<br/>between implementation and test output"]
-    style Note1 fill:none,stroke-dasharray: 5 5
-```
-
-The UI splits the live output panel into "Implementation" and "Test" sections using `TestRunStartTurn` as the boundary.
-
-See [Task Lifecycle](task-lifecycle.md#test-verification) for the request
-contract, the verdict fields, and how the `review` toggle supersedes the test
-agent.
-
-## Auto-Submit
-
-Auto-submit is part of the autoimplement pipeline. When enabled via `PUT /api/config {"autosubmit": true}`, the `StartAutoSubmitter` watcher monitors tasks that reach `waiting` state and marks eligible ones as done, triggering the commit-and-push pipeline without manual intervention.
-
-The submit gate depends on which verifier owns the task (`internal/handler/tasks_autoimplement.go`):
-
-- **Test gate (default)**: the task's `LastTestResult` is `"pass"`, or the task completed naturally (`stop_reason = "end_turn"`, never tested) while auto-test is off. Tasks that failed testing are never auto-submitted.
-- **Review gate**: when review supersedes the test agent for the task (`reviewSupersedesTest`: the review toggle is on and the task has a `SessionID` to fork from), the gate is a clean review (`ReviewOutcome == "clean"`). Work with open attacks (`"attacks"`) or a review that ended before the critics were done (`"unfinished"`, with the reason in `ReviewReason`) waits for a person. The test-pass and natural-complete shortcuts do not apply; review must clear the task first.
-
-This completes the autonomous loop: autoimplement promotes → agent executes → auto-tester (or auto-review) verifies → auto-submit commits.
-
-## Auto-Review
-
-`StartAutoReview` is the seventh watcher. When the `review` runtime toggle is on (`PUT /api/config {"review": true}`; off by default), it picks up untested `waiting` tasks and launches adversarial review verification runs (`internal/adversarial`) instead of the plain test agent. At most `maxConcurrentReview` (2) review runs execute at once, with an in-flight set deduplicating repeated wake signals.
-
-Review supersedes the test agent only for tasks that have a `SessionID` the verifier can fork from; session-less tasks fall back to the ordinary test agent. When review owns a task, the auto-tester skips it (so the two verifiers never both run) and the auto-submitter gates on the review verdict as described above. Run depth is tuned via `WALLFACER_REVIEW_FORKS`, `WALLFACER_REVIEW_ROUNDS`, and `WALLFACER_REVIEW_COST_CAP`.
-
-## Auto-Push
-
-Auto-push is not a watcher. After a successful commit pipeline, `Runner.pushTask` (`internal/runner/commit.go`) pushes each affected repo that is at least `WALLFACER_AUTO_PUSH_THRESHOLD` commits ahead of its upstream, when `WALLFACER_AUTO_PUSH` is enabled. `MaybeAutoPushWorkspace` applies the same policy to a single workspace outside the commit path.
-
-## Auto-Retry
-
-The `StartAutoRetrier` watcher performs a startup recovery scan for tasks that failed with transient categories (`container_crash`, `worktree_setup`, `sync_error`) while the server was down, then follows the store for new failures. It is the only place that retries a task by itself.
-
-See [Task Lifecycle](task-lifecycle.md#auto-retry) for the retry budget model,
-the failure categories, and retry history.
-
-## Tip-Sync (Auto-Sync)
-
-The `StartWaitingSyncWatcher` monitors tasks in `waiting` or `failed` state and rebases their worktrees onto the latest default branch when upstream changes are detected. This keeps task branches up-to-date without merging, reducing conflict risk when the commit pipeline eventually runs.
-
-Multiple workspace paths can be passed at startup (`WALLFACER_WORKSPACES`) or switched at runtime via `POST /api/workspaces/{id}/activate`. For each workspace folder:
-
-- Git status is polled independently and shown in the UI header
-- A separate worktree is created per task per workspace
-- The commit pipeline runs phases 1-3 for each workspace in sequence
-
-Non-git directories are supported as plain mount targets (no worktree, no commit pipeline for that workspace).
-
-## RoutineEngine
-
-`StartRoutineEngine` (`internal/handler/routines_engine.go`) drives all scheduled, fire-and-forget routines on the board. It builds a single `routine.Engine` (`latere.ai/x/pkg/routine`) and attaches it to the store change stream: every store change reconciles the engine against the current routine cards.
-
-Each routine card carries `RoutineEnabled` and `RoutineIntervalSeconds`. The reconciler maps an active, enabled card with a positive interval to a schedule whose next run is one interval after the last one (`sinceLastRun`), and registers it; cancelled, done, failed, archived, or disabled cards become `routine.Disabled()` and are dropped. When a routine's timer elapses, the engine invokes `h.fireRoutine`, which spawns a fresh task for that routine's flow.
-
-The `routine` package is stateless about tasks and stores: it owns one `time.AfterFunc` timer per registered UUID and calls back a `FireFunc`. The handler is the only consumer and reconciles the engine via `Register` / `Unregister`. A recurring idea-generation routine is one instance of this primitive (see [Recurring idea generation](#recurring-idea-generation)).
-
-## Oversight Generation
-
-Oversight is generated asynchronously when the agent of a task hands it to its user, that is, when the task goes to `waiting`. Going on to `done` keeps that summary. A test gets a summary of its own when it ends. A task that fails or that is cancelled gets none by itself. The summary is also regenerated periodically during execution if `WALLFACER_OVERSIGHT_INTERVAL > 0` (minutes).
-
-`POST /api/tasks/generate-oversight` makes the missing summaries of tasks that are waiting, done, failed or cancelled and have at least one turn.
-
-```mermaid
-flowchart TD
-    Trigger["Agent ends,<br/>task goes to waiting"] --> BG["Background goroutine:<br/>GenerateOversight(taskID)"]
-    BG --> Status1["TaskOversight.Status<br/>= generating"]
-    Status1 --> Read["Read the output of the turns<br/>from outputs/turn-NNNN.json"]
-    Read --> Send["Ask the oversight agent<br/>for phases"]
-    Send --> Parse["Parse response into<br/>OversightPhase list"]
-    Parse --> Status2["TaskOversight.Status<br/>= ready"]
-    Status2 --> Store["SaveOversight → SaveBlob<br/>oversight.json"]
-```
-
-Served by:
-- `GET /api/tasks/{id}/oversight`, implementation run summary (default `?phase=impl`)
-- `GET /api/tasks/{id}/oversight?phase=test`, test-run summary (if a test was run)
-
-The UI renders phases in the Oversight tab and as an interactive flamegraph Timeline.
-
-The generator condenses the output of the task's turns, asks the oversight agent, on the harness set for it, for a summary in phases, and writes the result as a `TaskOversight` (`status`: `pending` → `generating` → `ready` | `failed`). `SaveOversight` persists it as a single blob via `SaveBlob`: the implementation summary lands in `oversight.json` and the test-agent summary in `oversight-test.json`, both directly under the task directory (`data/<uuid>/`), matching [Data & Storage](data-and-storage.md).
-
-`POST /api/tasks/generate-oversight` can be used to retroactively generate oversight for tasks that completed before this feature existed.
-
-## Recurring idea generation
-
-There is no dedicated ideation watcher and no separate ideation engine. Recurring idea generation is an ordinary [RoutineEngine](#routineengine) routine tagged `system:ideation`: a routine card on the `implement` flow whose prompt asks the agent to scan the repository and create tasks. Each fire spawns a normal task through the standard task-and-flow dispatch path. Legacy records written before the idea-agent subsystem was removed carry `Kind = "idea-agent"` or `FlowID = "brainstorm"`; both resolve to the default `implement` flow (`internal/flow/registry.go` falls back to `implement` when a pinned slug no longer names a registered flow), so existing routines keep firing.
-
-## Conflict Resolution
-
-When `git rebase` fails during the commit pipeline:
-
-```mermaid
-flowchart TD
-    Rebase["git rebase default-branch"] --> Result{"Rebase<br/>succeeded?"}
-    Result -->|yes| FFMerge["git merge --ff-only<br/>task branch into default"]
-    Result -->|no| Invoke["Invoke agent<br/>(same session ID)<br/>with conflict details"]
-    Invoke --> Resolve["Agent resolves conflicts<br/>and stages files"]
-    Resolve --> Continue["git rebase --continue"]
-    Continue --> Retry{"Still<br/>failing?"}
-    Retry -->|"no (resolved)"| FFMerge
-    Retry -->|"yes (attempt < 3)"| Invoke
-    Retry -->|"yes (attempts exhausted)"| Failed["Mark task failed<br/>clean up worktrees"]
-```
-
-Using the same session ID means the agent has full context of the original task when making conflict resolution decisions.
+Only one summary per task is made at a time. The task does not wait for it, and a summary that fails changes nothing but its own status (`generating`, `ready` or `failed`).
 
 ## Circuit Breakers
 
-Agent launches are protected by a circuit breaker. After a configurable number of consecutive failures (`WALLFACER_CONTAINER_CB_THRESHOLD`, default: 5), the circuit opens and rejects further launches until it resets. This prevents cascading failures when agent launches are persistently failing. The `CONTAINER` in the env var names is legacy vocabulary; the breaker guards host-process launches.
+A breaker stops something that keeps failing, and lets it try again later. There are two kinds.
 
-The circuit breaker lifecycle:
+**The launch breaker** counts agent processes that could not be started. One that starts and crashes later does not count. After `WALLFACER_CONTAINER_CB_THRESHOLD` failures in a row (5) no agent of a task is started for `WALLFACER_CONTAINER_CB_OPEN_SECONDS` (30), and auto-promote and the retry after a crash wait as well. Then the breaker admits one attempt. A success closes it, a failure blocks again. The names say "container", but the agents are ordinary processes.
 
-1. **Closed** (normal): All agent launches proceed. Each failure increments a counter; each success resets it.
-2. **Open** (tripped): After the threshold is exceeded, all launches are rejected for the open duration (`WALLFACER_CONTAINER_CB_OPEN_SECONDS`, default: 30 seconds).
-3. **Half-open** (probing): After the open duration expires, a single probe launch is allowed. Success resets the breaker to closed; failure re-opens it.
+**Each watcher has a breaker of its own**, except for the one of the routines. After an error the watcher rests for 30 seconds, and after each further one twice as long, up to five minutes. One success ends this. The others go on, and so does everything that a person does by hand. A commit that failed after auto-submit counts against auto-submit. `GET /api/config` lists the states in `watcher_health`, and the console shows them.
 
-See the circuit-breaker section of the [Automation](../guide/automation.md) guide for full details.
+## Adding a Watcher
+
+Start it in `startAutomation` through `Handler.startWatcher`, which stops it with the server. Give it `newResubscribingWakeSource`, or it stays with the workspace that was open at the start. Take candidates from `forCurrentStore`, use `runTwoPhase` when the check is slow, and add a breaker to the list in `NewHandler`.
 
 ## See Also
 
-- [Task Lifecycle](task-lifecycle.md), State machine, turn loop, data models, auto-retry details
-- [API & Transport](api-and-transport.md), HTTP API, SSE streams, host-process execution, environment configuration
-- [Git Worktrees](git-worktrees.md), Per-task worktree isolation and commit pipeline
-- [Architecture](architecture.md), High-level design decisions and persistence model
+- [Task Lifecycle](task-lifecycle.md): states, turns and retries
+- [Working Copies and Git](git-worktrees.md): sync and commit
+- [Workspaces and Configuration](workspaces-and-config.md): where the switches and limits are stored
