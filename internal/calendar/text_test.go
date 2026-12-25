@@ -62,6 +62,8 @@ func TestFindCall(t *testing.T) {
 		"another page":         {[]string{"https://zoom.us/download https://meet.google.com/ https://example.com/j/1"}, ""},
 		"a host that looks so": {[]string{"https://evil-zoom.us/j/1 https://zoom.us.example.com/j/1 https://zoom.us@example.com/j/1"}, ""},
 		"without encryption":   {[]string{"http://zoom.us/j/1"}, ""},
+		"http behind Google":   {[]string{"https://www.google.com/url?q=http://zoom.us/j/7"}, ""},
+		"with a name in it":    {[]string{"https://example.com%2f@zoom.us/j/1"}, ""},
 		"no address":           {[]string{"https://", "https://%zz", ""}, ""},
 	} {
 		if got := calendar.FindCall(c.texts...); got != c.want {
