@@ -6,7 +6,8 @@
 # Asserts every hop along the way.
 #
 # Prereq: a wallfacer that runs on this machine, because /login is open to no
-# other one, and an AUTH_URL that can be reached. Default:
+# other one, started with AUTH_URL=https://auth.latere.ai, because it offers no
+# sign-in otherwise. Default:
 #   http://localhost:8080  (wallfacer)
 #   the sign-in service that /login leads to
 #

@@ -84,7 +84,7 @@ flowchart LR
 
 Then come the checks of the single route. `Edge.guarded` in `internal/edge/endpoints.go` applies them in this order, and the tables in the same file say which ones a route has:
 
-1. `principal`: somebody is signed in, where sign-in is possible. This is for comments on specs.
+1. `principal`: somebody is signed in, where a sign-in is configured and the computer has joined no server. This is for comments on specs.
 2. `superadmin`: the caller administers the platform. This is for rebuilding the search index.
 3. The body is not longer than 1 MiB, or `bodyLimit`: 512 KiB for a message to a task, 13 MiB for saving a file, 32 MiB for the whiteboard. A longer one gets 413 `body_too_large`.
 4. The [workspace](#the-address-of-a-workspace) in the address, for every route that has one.

@@ -131,9 +131,9 @@ endif
 ui-test:
 	bash frontend/scripts/ui-shots/ui-test.sh
 
-# ---- wallfacer web, the comment server ----
+# ---- wallfacer web, the server for several people ----
 
-web-run:                                                                 ## Run the comment server locally
+web-run:                                                                 ## Run wallfacer web locally
 	go run . web -addr :8080
 
 # A release is made with `go tool lateregate release v0.7.0`, which moves the

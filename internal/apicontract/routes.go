@@ -274,7 +274,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/coordination/status", Name: "GetCoordinationStatus",
-		Description: "Report what stands between this server and shared comments: state is no-server without WALLFACER_COORDINATION_URL, signed-out, opted-out, connecting, unauthorized or connected.",
+		Description: "Report what stands between this server and shared comments: state is no-server when this computer has joined none and WALLFACER_COORDINATION_URL is not set, signed-out, opted-out, connecting, unauthorized or connected.",
 		Tags:        []string{"spec-comments"},
 	},
 	{

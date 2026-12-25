@@ -77,7 +77,7 @@ An arrow means that one part uses another. Three directions are worth knowing:
 
 Every package says at its top what it is for: `go doc ./internal/runner` prints it. What other projects of latere.ai use as well, such as git commands, sign-in and the hub that passes changes on, is in the module `latere.ai/x/pkg`. Small helpers of this project alone are in `internal/pkg`.
 
-Beside this server, the same program contains one for several people, over which they share comments (`wallfacer web`, in `internal/server`), and small commands that check the setup, create spec files and sign in. [Two parts and a core](auth-and-identity.md#two-parts-and-a-core) says what each may use and what the core knows of them.
+Beside this server, the same program contains one for several people, who sign in there and share comments over it (`wallfacer web`, in `internal/server`), and small commands that check the setup, create spec files and sign in. [Two parts and a core](auth-and-identity.md#two-parts-and-a-core) says what each may use and what the core knows of them.
 
 ## A Task From the First Click to the Merge
 

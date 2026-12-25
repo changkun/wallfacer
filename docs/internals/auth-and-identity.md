@@ -2,7 +2,7 @@
 
 This page explains who may send a request to the server, how a person signs in, what a sign-in adds, and what the server for several people does differently. The order of all checks is in [API and Transport](api-and-transport.md#the-way-of-a-request); what the environment variables mean to a user is in the [configuration guide](../guide/configuration.md#sign-in-oidc).
 
-Wallfacer works without an account. `wallfacer run` belongs to the one person at the computer, and signing in adds what needs a second party: comments shared between computers, and a name on tasks and events.
+Wallfacer works without an account, and `wallfacer run` offers none until a setting asks for it. It belongs to the one person at the computer. Comments shared between computers need a second party: the computer joins a [server](#people-and-organizations), or the person signs in at latere.ai, which also puts a name on tasks and events.
 
 ## Two parts and a core
 
@@ -30,7 +30,7 @@ A route that only one part has is registered by that part, see [Adding a Route](
 A request can carry two different things, and they answer different questions.
 
 - The **server key** says that the caller may use this server. It is `WALLFACER_SERVER_API_KEY`, sent as `Authorization: Bearer <key>`. It names nobody.
-- An **identity** says who the caller is. It comes from latere.ai, the service that holds the accounts of `wallfacer run`, either as the encrypted session cookie of a browser or as a signed token (a JWT) in the same header. `auth.PrincipalFromContext` returns it to a handler, and nothing for an anonymous caller.
+- An **identity** says who the caller is. It exists only where a sign-in is configured, and comes from latere.ai, the service that holds the accounts of `wallfacer run`, either as the encrypted session cookie of a browser or as a signed token (a JWT) in the same header. `auth.PrincipalFromContext` returns it to a handler, and nothing for an anonymous caller.
 
 `wallfacer run` always has a key. When none is configured it generates one at the first start and keeps it in `~/.wallfacer/server-api-key`, outside the env file, because agents receive the env file. The console gets the key inside its page, and the page holds it only for a caller on the same computer or one who already presents the key. A streaming route, an image or a download may carry the key as `?token=`, because a browser opens these without a way to set a header. An artifact is opened by a [ticket](api-and-transport.md#artifacts) instead, because the page in it must not learn the key.
 
@@ -42,7 +42,7 @@ A request from another site is refused before all this: a changing request whose
 
 ## Signing in
 
-There are three ways, and all of them end with a token in the same file, `latere/token.json` in the configuration folder of the user (`~/Library/Application Support` on macOS, `~/.config` on Linux). The `latere` command line uses the same file, so one sign-in serves all programs of a computer, and signing out in the console removes it for all of them.
+This section is about the sign-in of `wallfacer run` at latere.ai. There are three ways, and all of them end with a token in the same file, `latere/token.json` in the configuration folder of the user (`~/Library/Application Support` on macOS, `~/.config` on Linux). The `latere` command line uses the same file, so one sign-in serves all programs of a computer, and signing out in the console removes it for all of them.
 
 | Way | Where | How it works |
 |---|---|---|
@@ -52,7 +52,7 @@ There are three ways, and all of them end with a token in the same file, `latere
 
 Only one code sign-in runs at a time; a second one ends the first. The poll that sees the sign-in finished also sets the session cookie, because the request that started it was answered long before. After a redirect, the token reaches the file through the session token bridge, a middleware in `internal/edge/coordination.go` that copies the token of a session there whenever it has changed.
 
-Sign-in needs no setup. Every `AUTH_*` variable has a default that names latere.ai and a public client without a secret (`resolveAuthConfig` in `internal/edge/signin.go`). The key that encrypts the session cookie is generated once and kept in `~/.wallfacer/cookie-key`, so sessions outlive a restart. The sign-in uses `latere.ai/x/pkg/authkit` and works with latere.ai only, because the format of the cookie, the list of organizations and the sign-out are specific to it. Any other service is for the [server](#people-and-organizations).
+`newAccount` in `internal/edge/signin.go` offers a sign-in when one of `signInSettings` is set: an `AUTH_*` variable, or `WALLFACER_COORDINATION_URL`, whose comments are written in the name of an account. The others have defaults that name latere.ai and a public client without a secret (`resolveAuthConfig`), so `AUTH_URL=https://auth.latere.ai` is enough. A session or a token that is left from an earlier sign-in counts for nothing while there is none. The key that encrypts the session cookie is generated once and kept in `~/.wallfacer/cookie-key`, so sessions outlive a restart. The sign-in uses `latere.ai/x/pkg/authkit` and works with latere.ai only, because the format of the cookie, the list of organizations and the sign-out are specific to it. Any other service is for the [server](#people-and-organizations).
 
 The redirect can only come back to an address that latere.ai knows, `http://localhost:<port>/callback` for the port that was asked for. When that port is taken, the server listens on a free one and the redirect would reach whatever program holds the first. `strayRedirect` in `internal/edge/signin.go` then switches this way off: `/login` and the switch of organization answer `redirect_sign_in_unavailable`, and `/api/config` says so to the console. The code works on any port. A redirect address that was configured is trusted as it is.
 
@@ -78,7 +78,7 @@ New tasks and workspaces carry the person and the organization (`created_by`, `o
 
 To switch the organization, the server checks that the person is a member, ends the session, and returns the address of a new sign-in for that organization (`internal/edge/orgs.go`).
 
-A few routes refuse an anonymous caller although the server belongs to one person. Reading and writing spec comments needs a person, since the server keeps the comments it fetched with the last sign-in and must not show them to a browser that is signed out. Rebuilding the search index needs a platform administrator. Both are marked in the tables in `internal/edge/endpoints.go`.
+A few routes refuse an anonymous caller although the server belongs to one person. Where a sign-in is configured, reading and writing spec comments needs a person, since the server keeps the comments it fetched with the last sign-in and must not show them to a browser that is signed out. A computer that has joined a server fetches them with a token of its own, and then every caller who has the key may see them (`requirePerson` in `internal/edge/access.go`). Rebuilding the search index needs a platform administrator. Both are marked in the tables in `internal/edge/endpoints.go`.
 
 ## GitHub
 
@@ -95,27 +95,32 @@ A failed request has one meaning (`internal/github/errors.go`), and `failGitHub`
 
 People who work on the same repository can comment on each other's specs from their own computers. A central server, the coordinator, passes the comments on. `wallfacer run` holds one outgoing WebSocket connection to it.
 
-- `WALLFACER_COORDINATION_URL` names the coordinator. There is no default, because the server presents a token of the person to whatever answers there. Without the variable nothing is dialed and no token is asked for; `GET /api/coordination/status` answers with the state `no-server`, and the console names the variable below a spec.
-- With a coordinator, the connection is on by default for a signed-in person. `WALLFACER_COORDINATION=0` changes the default, and a choice made in the console is kept in `~/.wallfacer/coordination-opt-in` and wins. Without a sign-in nothing is ever sent.
+- `commentServers` in `internal/edge/commentserver.go` says which server that is and what it is shown. A server that the computer [has joined](#computers) comes first and gets the token that it gave. Otherwise `WALLFACER_COORDINATION_URL` names one, which gets an actor token of latere.ai. There is no default, because a token of the person goes to whatever answers there. Each token goes only to the server that it is for.
+- Without either, nothing is dialed and no token is asked for; `GET /api/coordination/status` answers with the state `no-server`, and the console says below a spec how to connect.
+- The connector asks for the access before each try and once a second while it is connected. Another login therefore counts without a restart: `Access.Login` names it, a connection ends when it is another one, and the comments that came with the one before are dropped. It stays the same when a token is renewed.
+- With a server and a login, the connection is on by default. `WALLFACER_COORDINATION=0` changes the default, and a choice made in the console is kept in `~/.wallfacer/coordination-opt-in` and wins. Without a login nothing is ever sent.
 - The server tells the coordinator a random id of the installation, its version and the Git remotes of the open workspaces, in the form `host/owner/repo`. Local paths stay on the computer. A folder without a remote takes no part.
-- It presents an actor token and renews the sign-in when it has expired.
+- For latere.ai it presents an actor token and renews the sign-in when it has expired. The token of a server that was joined does not end by time.
 - Comments are kept by the coordinator only. It stamps the author from the token, and passes a comment on within the same organization, or, for a person without one, between that person's own computers.
 - While the connection is down, writing a comment fails with an error that tells the person to try again.
-- Signing out removes the token, and the connection ends.
+- Signing out, or `wallfacer auth logout`, removes the token, and the connection ends.
 
 `internal/coordinator/client` is the local end, `internal/coordinator` the central one, and `internal/handler/commentrelay.go` stands between the connection and the console. `internal/edge/coordination.go` connects them and has the switch.
 
-The coordinator is what `wallfacer web` runs (`internal/server/web.go`). Beside `/api/coordination/ws` the server has the probes and one page at `/` that names the address to connect to; it has no console, no sign-in of its own and none of the task API. It checks the token of a connection like the API of `wallfacer run` does, against the audience in `AUTH_AUDIENCE`, else `AUTH_CLIENT_ID`, else `wallfacer`, which is what `wallfacer run` asks for by default. An audience is always required, because a token that was made out to another service would otherwise open the comments of its owner. It keeps comments in PostgreSQL when `WALLFACER_DATABASE_URL` is set. Without it, or when the database cannot be reached at the start, it keeps them in memory, where a restart loses them, and logs an error. `WALLFACER_DATABASE_POOL_URL` can name a connection pooler for the queries; migrations always use the direct address, because they hold a lock on one connection.
+`wallfacer web` mounts the coordinator at `/api/coordination/ws` (`internal/server/coordination.go`). A token of its own is tried first. When the database cannot be asked about one, the answer is 500 and not 401, so that a short outage does not tell the computer that it was disconnected. Every other token is checked like one at the API of `wallfacer run`, against the audience in `AUTH_AUDIENCE`, else `AUTH_CLIENT_ID`, else `wallfacer`, which is what `wallfacer run` asks for by default. An audience is always required, because a token that was made out to another service would otherwise open the comments of its owner. The two kinds of people do not meet: the comments of an organization of this server and of one at latere.ai are kept under different keys.
+
+Everything is kept in PostgreSQL when `WALLFACER_DATABASE_URL` is set. Without it, everything is in memory, where a restart loses it, and the server logs an error (`internal/server/storage.go`). When the database is configured and cannot be used, a server that only passes on comments goes on in memory as well. One where people sign in does not start: it would take everybody for a new person and tell their computers that they are no longer connected. `WALLFACER_DATABASE_POOL_URL` can name a connection pooler for the queries; migrations always use the direct address, because they hold a lock on one connection.
 
 ## People and organizations
 
-`internal/server` is the part of the program on which people meet: they sign in, belong to organizations, and connect their computers. The [spec](../../specs/cloud/local-edge-and-server.md) has the reasons. The packages stand by themselves. No command mounts them yet, so `wallfacer web` has no sign-in, and nothing above changes because of them.
+`internal/server` is the part of the program on which people meet: they sign in, belong to organizations, and connect their computers. The [spec](../../specs/cloud/local-edge-and-server.md) has the reasons. `wallfacer web` mounts it when a service to sign in with is configured (`internal/server/web.go`), with the console of the server. Without one it has a page at `/` that says what to set and how to connect with an account at latere.ai. It has none of the task API.
 
 | Package | Does |
 |---|---|
 | `internal/signin` | signs a person in with another service and says who they are |
 | `internal/server/directory` | keeps people, sessions, organizations, invitations and computers, in PostgreSQL or in memory |
 | `internal/server` | the routes and cookies over both |
+| `internal/joining` | what a computer and a server say to each other; `joining/client` is the side of the computer |
 | `internal/failure` | answers a failed request with a code, a sentence and the cause |
 
 ### Services
@@ -141,11 +146,14 @@ A person is the pair of issuer and subject. Two accounts with the same email add
 
 A computer proves itself with a token of this server, so that comments do not depend on the service somebody signed in with.
 
-1. `POST /api/edge/join` gives a code, the address where it is confirmed, and a secret. They last ten minutes.
-2. A signed-in person opens the address, compares the code, chooses an organization and confirms.
-3. `POST /api/edge/token` with the secret gives the token, once.
+1. `wallfacer auth login --server` sends `POST /api/edge/join`, which gives a code, the address where it is confirmed, and a secret. They last ten minutes.
+2. A signed-in person opens the address, compares the code, chooses an organization and confirms. A code has eight letters. After ten wrong ones the server answers that person for ten minutes with 429 `too_many_codes` (`internal/server/codetries.go`), so nobody finds the computer of somebody else by trying.
+3. The computer asks `POST /api/edge/token` with the secret once a second and gets the token, once, with the names of the person and the organization. The server keeps the hash of it.
+4. `client.Kept` writes the server and the names to `server.json` beside the settings file, and the token to the keyring or to `server.secret`, whichever the person uses for the other keys. The server that the computer was connected to before is told that it has left.
 
-`Server.Edge` reads the token of a request. The person has to be a member of that organization still; otherwise the token is worth nothing. `Coordinator.Serve` takes a connection together with a function that says whether its person may still take part, asks it before each message and at each ping, and ends the connection when the answer is no.
+`wallfacer auth whoami` asks `GET /api/edge`, and `wallfacer auth logout` sends `DELETE /api/edge`; when the server is away, the computer forgets its token all the same and says that it has to be removed there.
+
+`Server.Edge` reads the token of a request. The person has to be a member of that organization still; otherwise the token is worth nothing. `Coordinator.Serve` takes a connection together with `Peer.Still`, which says whether its person may still take part, asks it before each message and at each ping, and ends the connection when the answer is no. Only "not found" is a no. A database that cannot be asked ends no connection.
 
 ### Trying it
 
