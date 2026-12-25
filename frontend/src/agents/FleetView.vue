@@ -58,9 +58,11 @@ async function remove() {
         <h2>{{ fleet.name || fleet.slug }}</h2>
         <p v-if="fleet.description">{{ fleet.description }}</p>
       </div>
-      <button v-if="!fleet.builtin" type="button" class="btn ghost sm" @click="emit('edit')"><AppIcon name="edit" :size="12" /> Edit</button>
-      <button type="button" class="btn ghost sm" @click="emit('copy')"><AppIcon name="copy" :size="12" /> Make a copy</button>
-      <button v-if="!fleet.builtin" type="button" class="icon-btn danger" aria-label="Delete the fleet" title="Delete the fleet" :disabled="deleting.busy()" @click="remove"><AppIcon name="trash" /></button>
+      <div class="fleet__actions">
+        <button v-if="!fleet.builtin" type="button" class="btn ghost sm" @click="emit('edit')"><AppIcon name="edit" :size="12" /> Edit</button>
+        <button type="button" class="btn ghost sm" @click="emit('copy')"><AppIcon name="copy" :size="12" /> Make a copy</button>
+        <button v-if="!fleet.builtin" type="button" class="icon-btn danger" aria-label="Delete the fleet" title="Delete the fleet" :disabled="deleting.busy()" @click="remove"><AppIcon name="trash" /></button>
+      </div>
     </header>
     <p v-if="missing.length" class="fleet__warning" role="alert">
       <AppIcon name="alert" :size="14" /> This fleet names {{ missing.length > 1 ? 'agents that do' : 'an agent that does' }} not exist: {{ missing.join(', ') }}. Tasks that use it fail until you edit it.
@@ -105,6 +107,11 @@ async function remove() {
   font-size: var(--fs-base);
   color: var(--ink-2);
   overflow-wrap: anywhere;
+}
+.fleet__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .fleet__about,
 .fleet__hint {
