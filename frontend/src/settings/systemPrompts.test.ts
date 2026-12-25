@@ -20,11 +20,11 @@ async function open(answers: Record<string, unknown> = {}) {
   const pinia = stores();
   useConfigStore().server = { prompts_dir: '/home/me/.wallfacer/prompts' } as ServerConfig;
   const shown = ref(false);
-  await show({ render: () => h(SystemPromptsManager, { modelValue: shown.value, 'onUpdate:modelValue': (v: boolean) => { shown.value = v; } }) }, { pinia });
+  const { router } = await show({ render: () => h(SystemPromptsManager, { modelValue: shown.value, 'onUpdate:modelValue': (v: boolean) => { shown.value = v; } }) }, { pinia });
   expect(server.calls).toEqual([]);
   shown.value = true;
   await settle();
-  return { server, shown };
+  return { server, shown, router };
 }
 const area = () => document.querySelector('textarea')!;
 async function write(text: string) {
@@ -55,6 +55,27 @@ it('saves a changed prompt', async () => {
   expect(server.sent('PUT /api/system-prompts/commit_message')).toEqual([{ content: 'Shorter.' }]);
   expect(control('Restore the original…')).toBeTruthy();
   expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
+});
+
+it('keeps what is typed while the prompt is saved', async () => {
+  let answer = () => {};
+  await open({ 'PUT /api/system-prompts/title': () => new Promise<void>((done) => { answer = done; }) });
+  await write('Shorter.');
+  await press('Save');
+  await write('Shorter. And in English.');
+  answer();
+  await settle();
+  expect(area().value).toBe('Shorter. And in English.');
+});
+
+it('asks before the page is left with unsaved text', async () => {
+  const { router } = await open();
+  await write('Half a sentence');
+  const leaving = router.push('/agents');
+  await settle();
+  useDialogStore().dismiss();
+  await leaving;
+  expect(router.currentRoute.value.path).toBe('/board');
 });
 
 it('says what is wrong with a prompt that cannot be used, and keeps the text', async () => {
