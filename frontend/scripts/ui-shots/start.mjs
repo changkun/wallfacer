@@ -6,7 +6,8 @@ import { TASK } from './ids.mjs';
 const base = process.env.BASE;
 const key = /serverApiKey:\s*"([^"]*)"/.exec(await (await fetch(base)).text())?.[1];
 const headers = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
-const url = `${base}/api/tasks/${TASK.signOut}`;
+const { workspaces: [{ org, id }] } = await (await fetch(`${base}/api/workspaces`, { headers })).json();
+const url = `${base}/api/o/${org}/w/${id}/tasks/${TASK.signOut}`;
 const answer = await fetch(`${url}/feedback`, { method: 'POST', headers, body: JSON.stringify({ message: 'Yes. Tell the server, and remove the token here even if that fails.' }) });
 if (!answer.ok) throw new Error(`the reply was refused: ${answer.status} ${await answer.text()}`);
 // The output comes for as long as the agent works, so it is read up to its last

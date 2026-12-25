@@ -22,14 +22,14 @@ const write = (text) => (page) => page.getByRole('textbox', { name: 'Message', e
 const chatList = async (page) => { const show = button(page, 'Show the chats'); if (await show.isVisible()) await show.click(); };
 // The server says that the agent is at work in this chat, and the answer never comes.
 const answering = async (page) => {
-  await page.route('**/api/agent/sessions?*', async (route) => {
+  await page.route('**/agent/sessions?*', async (route) => {
     const answer = await route.fetch();
     await route.fulfill({ response: answer, json: { ...await answer.json(), busy_thread_id: CHAT.asked } });
   });
   // Nothing comes over the connection of the page for it.
   await page.routeWebSocket('**/api/live*', (socket) => {
     const server = socket.connectToServer();
-    socket.onMessage((message) => { if (!message.includes('/api/agent/messages/stream')) server.send(message); });
+    socket.onMessage((message) => { if (!message.includes('/agent/messages/stream')) server.send(message); });
   });
 };
 
@@ -55,10 +55,11 @@ async function changeBoth(page) {
   await page.keyboard.type('mine ');
   await page.evaluate(async () => {
     const headers = { Authorization: `Bearer ${window.__WALLFACER__.serverApiKey}` };
-    const { workspaces } = await (await fetch('/api/config', { headers })).json();
-    const file = { workspace: workspaces[0], path: `${workspaces[0]}/docs/usage.md` };
-    const text = await (await fetch(`/api/explorer/file?${new URLSearchParams(file)}`, { headers })).text();
-    await fetch('/api/explorer/file', { method: 'PUT', headers, body: JSON.stringify({ ...file, content: `${text}\n${Math.random()}\n` }) });
+    const { workspaces: [{ org, id, folders: [folder] }] } = await (await fetch('/api/workspaces', { headers })).json();
+    const address = `/api/o/${org}/w/${id}/explorer/file`;
+    const file = { workspace: folder, path: `${folder}/docs/usage.md` };
+    const text = await (await fetch(`${address}?${new URLSearchParams(file)}`, { headers })).text();
+    await fetch(address, { method: 'PUT', headers, body: JSON.stringify({ ...file, content: `${text}\n${Math.random()}\n` }) });
   });
   await page.getByText('This file was changed on disk').waitFor();
 }
@@ -71,13 +72,13 @@ const withComments = async (page) => {
   const thread = { id: 't1', spec_path: SPEC, anchor: {}, author_sub: 'a1b2c3d4', created_at: comment.created_at, resolved: false, resolved_at: '', status: 'active', line: 40, orphaned: false, outdated: false, comments: [comment] };
   await page.route('**/api/config', async (route) => route.fulfill({ json: { ...await (await route.fetch()).json(), auth_enabled: false } }));
   await page.route('**/api/coordination/status', (route) => route.fulfill({ json: { available: true, opted_in: true, signed_in: true, connected: true, state: 'connected' } }));
-  await page.route('**/api/spec-comments', (route) => route.fulfill({ json: { threads: [thread] } }));
+  await page.route('**/spec-comments', (route) => route.fulfill({ json: { threads: [thread] } }));
   // The console asks for the comments once the server has begun to listen for them.
   await page.routeWebSocket('**/api/live*', (socket) => {
     const server = socket.connectToServer();
     socket.onMessage((message) => {
       const { open, path } = JSON.parse(message);
-      if (path === '/api/spec-comments/stream') socket.send(JSON.stringify({ stream: open, status: 200 }));
+      if (path?.endsWith('/spec-comments/stream')) socket.send(JSON.stringify({ stream: open, status: 200 }));
       else server.send(message);
     });
   });
@@ -192,7 +193,7 @@ export const SCENES = {
     open: steps(press(/^Workspace:/), (page) => page.getByRole('combobox', { name: 'Search or enter a path' }).fill('~/projects/tally')),
   },
   'first-start': {
-    at: '/board', before: steps(answers('**/api/config', { workspaces: [], workspace_id: '' }), answers('**/api/workspaces', { workspaces: [] })),
+    at: '/board', before: answers('**/api/workspaces', { workspaces: [] }),
   },
   account: { at: '/board', open: press(/^Settings and docs/), wide: true },
   folded: { at: '/board', open: press('Narrow the navigation'), wide: true },
