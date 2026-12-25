@@ -22,7 +22,7 @@ Start here for the full reading order.
 - [Board](board.md). Write tasks, start them, check and accept the results.
 - [Chat](chat.md). Talk to an agent about the project, and let it write specs and tasks.
 - [Plan](plan.md). Write specs, comment on them, and turn them into tasks.
-- [Agent Graph](agent-graph.md). Define agents and put them together into fleets.
+- [Agents and fleets](agent-graph.md). Define agents and put them together into fleets.
 - [Routines](routines.md). Tasks that start again and again.
 - [Whiteboard](whiteboard.md). A canvas to draw on, for each workspace.
 - [Artifacts](artifacts.md). Pages that agents have made, to look at in the console.
