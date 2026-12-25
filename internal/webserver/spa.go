@@ -12,44 +12,26 @@ import (
 	"strings"
 )
 
-// emptyPage is the page of the build that has nothing rendered into it.
-const emptyPage = "app.html"
-
 // Mount serves the frontend built into frontend/dist of build for every GET
-// that mux has no better pattern for: a file of the build, a page for an
+// that mux has no better pattern for: a file of the build, the page for an
 // address without a file extension, and 404 for the rest. The page answers
 // addresses it does not know as well, because routing is done in the browser.
-//
-// The build renders the public pages of the website in advance, index.html for
-// "/" and install.html for "/install". With prerendered they are served at
-// these addresses. Everything else gets the empty page, so that no visitor sees
-// one page for a moment before another replaces it. write sends the page to its
-// caller.
+// write sends the page to its caller.
 //
 // Without a build nothing is mounted and the error says what is missing.
-func Mount(mux *http.ServeMux, build fs.FS, prerendered bool, write func(w http.ResponseWriter, r *http.Request, page string)) error {
+func Mount(mux *http.ServeMux, build fs.FS, write func(w http.ResponseWriter, r *http.Request, page string)) error {
 	dist, err := fs.Sub(build, "frontend/dist")
 	if err != nil {
 		return fmt.Errorf("frontend: %w", err)
 	}
-	pages, err := readPages(dist)
+	page, err := fs.ReadFile(dist, "index.html")
 	if err != nil {
 		return fmt.Errorf("frontend is not built: %w", err)
 	}
-	servePage := func(w http.ResponseWriter, r *http.Request, name string) {
-		page, ok := pages[name]
-		if !prerendered || !ok {
-			page = pages[emptyPage]
-		}
-		write(w, r, page)
-	}
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
-		if name == "" {
-			name = "index.html"
-		}
-		if _, ok := pages[name]; ok {
-			servePage(w, r, name)
+		if name == "" || name == "index.html" {
+			write(w, r, string(page))
 			return
 		}
 		if info, err := fs.Stat(dist, name); err == nil && !info.IsDir() {
@@ -63,27 +45,9 @@ func Mount(mux *http.ServeMux, build fs.FS, prerendered bool, write func(w http.
 			http.NotFound(w, r)
 			return
 		}
-		servePage(w, r, name+".html")
+		write(w, r, string(page))
 	})
 	return nil
-}
-
-// readPages returns the pages of the build by file name. The empty page has to
-// be among them.
-func readPages(dist fs.FS) (map[string]string, error) {
-	names, err := fs.Glob(dist, "*.html")
-	if err != nil {
-		return nil, err
-	}
-	pages := make(map[string]string, len(names))
-	for _, name := range append(names, emptyPage) {
-		page, err := fs.ReadFile(dist, name)
-		if err != nil {
-			return nil, err
-		}
-		pages[name] = string(page)
-	}
-	return pages, nil
 }
 
 // WritePage answers with page and the policy that goes with it. No cache keeps

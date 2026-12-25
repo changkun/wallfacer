@@ -34,7 +34,7 @@ describe('the artifacts', () => {
   });
 
   it('open without the key of the server and without the rights of the console', async () => {
-    window.__WALLFACER__ = { mode: 'local', serverApiKey: 'k3', version: '' };
+    window.__WALLFACER__ = { serverApiKey: 'k3', version: '' };
     try {
       await at();
       expect(document.documentElement.outerHTML).not.toContain('k3');

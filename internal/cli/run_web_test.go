@@ -107,11 +107,9 @@ func TestWebHome_Address(t *testing.T) {
 	}
 }
 
-// TestCommand_ForcedSignInReturnsToThePage opens a page of a hosted board while
-// signed out and follows the sign-in back: to that page with its query, and
-// never to another host.
-func TestCommand_ForcedSignInReturnsToThePage(t *testing.T) {
-	ids := newIdentityService(t)
+// startHostedRun starts `wallfacer run` in cloud mode, with nobody signed in.
+func startHostedRun(t *testing.T, ids *identityService) *liveServer {
+	t.Helper()
 	ownSignIn(t)
 	dir := t.TempDir()
 	env := filepath.Join(dir, ".env")
@@ -122,9 +120,17 @@ func TestCommand_ForcedSignInReturnsToThePage(t *testing.T) {
 		t.Setenv(k, v)
 	}
 	writeSpecFile(t, env, "WALLFACER_HOST_CLAUDE_BINARY="+env+"\n")
-	s := startCommand(t, func(addr string) {
+	return startCommand(t, func(addr string) {
 		RunServer(dir, []string{"-no-browser", "-addr", addr}, stubVueFS(t), testDocsFS())
 	})
+}
+
+// TestCommand_ForcedSignInReturnsToThePage opens a page of a hosted board while
+// signed out and follows the sign-in back: to that page with its query, and
+// never to another host. Signed in, the browser gets the console and what it
+// asks for first.
+func TestCommand_ForcedSignInReturnsToThePage(t *testing.T) {
+	s := startHostedRun(t, newIdentityService(t))
 	for _, tt := range []struct{ page, want string }{
 		{"/plan?spec=specs/local/a.md&tab=2", "/plan?spec=specs/local/a.md&tab=2"},
 		{"//evil.example/page", "/"},
@@ -143,6 +149,12 @@ func TestCommand_ForcedSignInReturnsToThePage(t *testing.T) {
 		resp, _ = s.withCookies(t, "/callback?code=c-1&state="+url.QueryEscape(to.Query().Get("state")), resp.Cookies())
 		if got := resp.Header.Get("Location"); got != tt.want {
 			t.Errorf("signing in from %s ends at %q, want %q", tt.page, got, tt.want)
+		}
+		signedIn := resp.Cookies()
+		for path, want := range map[string]string{"/board": `<div id="app">`, "/api/config": `"version"`, "/api/workspaces": `[`} {
+			if resp, body := s.withCookies(t, path, signedIn); resp.StatusCode != http.StatusOK || !strings.Contains(body, want) {
+				t.Errorf("GET %s signed in = %d %s, want 200 with %s", path, resp.StatusCode, body, want)
+			}
 		}
 	}
 }

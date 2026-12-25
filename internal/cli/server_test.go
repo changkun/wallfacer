@@ -915,37 +915,3 @@ func TestGauge_CircuitBreakerOpen(t *testing.T) {
 		t.Errorf("circuit breaker open = %v, want 1 (open)", vals[0].Value)
 	}
 }
-
-// TestMountConsole_Pages holds which page of the build an address gets. The page
-// of the product is for the website's start address only: under any other one,
-// and in a local console, it would show for a moment before the real page
-// replaces it.
-func TestMountConsole_Pages(t *testing.T) {
-	get := func(cloudMode bool, path string) string {
-		mux := http.NewServeMux()
-		mountConsole(mux, stubVueFS(t), "k", cloudMode)
-		rr := httptest.NewRecorder()
-		mux.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
-		if rr.Code != http.StatusOK {
-			t.Fatalf("GET %s (cloud=%v): status %d, want 200", path, cloudMode, rr.Code)
-		}
-		return rr.Body.String()
-	}
-	const product = "what the product does" // in index.html of stubVueFS
-	for _, tt := range []struct {
-		cloudMode bool
-		path      string
-		product   bool
-		mode      string
-	}{
-		{true, "/", true, "cloud"},
-		{true, "/dashboard", false, "cloud"},
-		{false, "/", false, "local"},
-		{false, "/board", false, "local"},
-	} {
-		body := get(tt.cloudMode, tt.path)
-		if strings.Contains(body, product) != tt.product || !strings.Contains(body, fmt.Sprintf("mode:%q", tt.mode)) {
-			t.Errorf("GET %s (cloud=%v) = %q, want the page of the product: %v, mode %s", tt.path, tt.cloudMode, body, tt.product, tt.mode)
-		}
-	}
-}

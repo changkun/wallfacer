@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
-import { localRoutes } from '../router';
+import { routes } from '../router';
 import { rememberRoute } from './home';
 
 const TASK = 'b4e13ac4-8bd6-46f5-a470-c7a31d53f0f6';
@@ -9,7 +9,7 @@ const TASK = 'b4e13ac4-8bd6-46f5-a470-c7a31d53f0f6';
 async function open(address: string) {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: localRoutes.map((r) => ('component' in r ? { ...r, component: { template: '<div />' } } : r)) as never,
+    routes: routes.map((r) => ('component' in r ? { ...r, component: { template: '<div />' } } : r)) as never,
   });
   router.afterEach(rememberRoute);
   await router.push(address);

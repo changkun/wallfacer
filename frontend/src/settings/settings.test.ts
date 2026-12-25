@@ -147,7 +147,7 @@ it('changes the theme and the colors at once, in the one place that keeps them',
 });
 
 it('says what runs and where, and that no agent is started while starting them fails', async () => {
-  vi.stubGlobal('__WALLFACER__', { mode: 'local', serverApiKey: '', version: 'v1.2.3' });
+  vi.stubGlobal('__WALLFACER__', { serverApiKey: '', version: 'v1.2.3' });
   await open('/settings?tab=about', {
     'GET /api/debug/runtime': {
       active_containers: 2, go_heap_alloc_bytes: 3 * 1024 * 1024, task_states: { waiting: 3, done: 2, failed: 0 },

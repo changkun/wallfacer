@@ -193,8 +193,8 @@ func TestCommand_RunOpensTheBoard(t *testing.T) {
 	if string(got) != s.URL+"\n" {
 		t.Errorf("the browser got %q, want %s", got, s.URL)
 	}
-	if resp, body := s.do(t, http.MethodGet, "/", ""); resp.StatusCode != http.StatusOK || !strings.Contains(body, `serverApiKey:"key-1"`) || !strings.Contains(body, `mode:"local"`) {
-		t.Errorf("page = %d %s, want the local board with the key", resp.StatusCode, body)
+	if resp, body := s.do(t, http.MethodGet, "/", ""); resp.StatusCode != http.StatusOK || !strings.Contains(body, `serverApiKey:"key-1"`) {
+		t.Errorf("page = %d %s, want the page with the key", resp.StatusCode, body)
 	}
 	if resp, body := s.doWith(t, http.MethodGet, "/api/config", "", http.Header{"Authorization": {"Bearer key-1"}}); resp.StatusCode != http.StatusOK || !strings.Contains(body, `"version":"dev"`) {
 		t.Errorf("configuration = %d %s, want it to name the version", resp.StatusCode, body)

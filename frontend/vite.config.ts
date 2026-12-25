@@ -1,11 +1,6 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
-import { cp, writeFile } from 'node:fs/promises';
-
-// The page without anything rendered into it, as the last step of the build
-// writes it. The server hands it out for every address that was not rendered in
-// advance: the console, whole, and the website's own pages behind a sign-in.
-let emptyPage = '';
+import { cp } from 'node:fs/promises';
 
 // Libraries do things that the policy of the pages forbids, and the browser
 // reports each try. Some run text as a script to find the global object, and
@@ -23,30 +18,24 @@ const withinPolicy = {
   } : null),
 };
 
+// The fonts of a drawing, which Excalidraw asks for by name at run time.
+const drawingFonts = {
+  name: 'drawing-fonts',
+  apply: 'build' as const,
+  writeBundle: () => cp('node_modules/@excalidraw/excalidraw/dist/prod/fonts', 'dist/fonts', { recursive: true }),
+};
+
 const wfProxy = process.env.WF_PROXY || 'http://localhost:8080';
 
 export default defineConfig({
-  plugins: [vue(), withinPolicy],
-  // latere-ui ships source SFCs; compile them for the SSG build and keep one Vue copy.
+  plugins: [vue(), withinPolicy, drawingFonts],
+  // latere-ui ships source SFCs; keep one copy of Vue.
   resolve: { dedupe: ['vue'] },
   // Pre-bundle the Vue ecosystem together so esbuild's lazy __esm init keeps
   // @vue/shared's helpers (isFunction, etc.) initialized before vue-router's
   // top-level defineComponent() calls run. Without this the optimized dev
   // chunks crash with "isFunction is not a function" and the app never mounts.
   optimizeDeps: { include: ['vue', 'pinia'], exclude: ['vue-router'] },
-  ssr: { noExternal: ['latere-ui'] },
-  ssgOptions: {
-    includedRoutes: () => ['/', '/install'],
-    onBeforePageRender(_address: string, page: string) {
-      emptyPage = page;
-      return page;
-    },
-    async onFinished() {
-      await writeFile('dist/app.html', emptyPage);
-      // The fonts of a drawing, which Excalidraw asks for by name at run time.
-      await cp('node_modules/@excalidraw/excalidraw/dist/prod/fonts', 'dist/fonts', { recursive: true });
-    },
-  },
   server: {
     port: 5173,
     fs: { allow: ['..'] },

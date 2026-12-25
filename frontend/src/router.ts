@@ -1,5 +1,5 @@
 import type { RouteRecordRaw } from 'vue-router';
-import { isLocal } from './lib/mode';
+import { BOARD } from './lib/links';
 import { homeRoute } from './shell/home';
 
 declare module 'vue-router' {
@@ -11,16 +11,9 @@ declare module 'vue-router' {
   }
 }
 
-const cloudRoutes: RouteRecordRaw[] = [
-  { path: '/', component: () => import('./site/ProductPage.vue') },
-  { path: '/install', component: () => import('./site/InstallPage.vue') },
-  { path: '/dashboard', component: () => import('./board/BoardPage.vue') },
-  { path: '/:pathMatch(.*)*', component: () => import('./site/NotFoundPage.vue') },
-];
-
 const needsWorkspace = { needsWorkspace: true };
 
-export const localRoutes: RouteRecordRaw[] = [
+export const routes: RouteRecordRaw[] = [
   { path: '/', redirect: homeRoute },
   { path: '/board', component: () => import('./board/BoardPage.vue'), meta: needsWorkspace },
   { path: '/chat', component: () => import('./chat/ChatPage.vue'), meta: needsWorkspace },
@@ -34,11 +27,10 @@ export const localRoutes: RouteRecordRaw[] = [
   { path: '/settings', component: () => import('./settings/SettingsPage.vue') },
   { path: '/docs/:slug(.*)?', component: () => import('./docs/LocalDocsPage.vue') },
   // Addresses these pages had before.
+  { path: '/dashboard', redirect: BOARD },
   { path: '/agents', redirect: '/agent-graph' },
   { path: '/workflows', redirect: '/agent-graph' },
   { path: '/flows', redirect: '/agent-graph' },
   { path: '/map', redirect: '/mission' },
   { path: '/:pathMatch(.*)*', component: () => import('./shell/UnknownPage.vue'), meta: { unknown: true } },
 ];
-
-export const routes: RouteRecordRaw[] = isLocal ? localRoutes : cloudRoutes;

@@ -21,7 +21,7 @@ func TestPolicy_AllowsTheScriptsOfThePageOnly(t *testing.T) {
 		more = "'sha256-tQCBHdhZF+YZA1SfmY9EcKxkOEB4SQok5ogPYW6m+QI='"
 	)
 	mux := http.NewServeMux()
-	if err := Mount(mux, fstest.MapFS{"frontend/dist/app.html": {Data: []byte(page)}}, false, WritePage); err != nil {
+	if err := Mount(mux, fstest.MapFS{"frontend/dist/index.html": {Data: []byte(page)}}, WritePage); err != nil {
 		t.Fatal(err)
 	}
 	answer := get(mux, "/board")

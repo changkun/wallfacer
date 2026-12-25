@@ -31,7 +31,7 @@ type IndexViewData struct {
 func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData, docsFS, vueDist fs.FS, cloudMode bool) *http.ServeMux {
 	mux := http.NewServeMux()
 	handler.MountUnknownAPI(mux)
-	mountConsole(mux, vueDist, indexData.ServerAPIKey, cloudMode)
+	mountConsole(mux, vueDist, indexData.ServerAPIKey)
 	mountContract(mux, h, endpoints(h, handler.NewDocs(docsFS), cloudMode))
 	mountArtifacts(mux, h)
 	mountSandboxProxy(mux)
@@ -40,11 +40,11 @@ func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData
 }
 
 // mountConsole mounts the console, if the binary holds a build of it.
-func mountConsole(mux *http.ServeMux, vueDist fs.FS, serverAPIKey string, cloudMode bool) {
+func mountConsole(mux *http.ServeMux, vueDist fs.FS, serverAPIKey string) {
 	if vueDist == nil {
 		return
 	}
-	if err := webserver.Mount(mux, vueDist, cloudMode, consolePage(serverAPIKey, cloudMode)); err != nil {
+	if err := webserver.Mount(mux, vueDist, consolePage(serverAPIKey)); err != nil {
 		logger.Main.Warn("the console is not served; run 'cd frontend && bun run build'", "error", err)
 	}
 }
