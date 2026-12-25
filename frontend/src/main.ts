@@ -19,7 +19,6 @@ import './styles/prose.css';
 import './styles/docs.css';
 import './styles/syntax.css';
 import './styles/scroll-fade.css';
-import './styles/brand.css';
 import { vScrollFade } from './lib/scrollFade';
 
 const router = createRouter({ history: createWebHistory(), routes });

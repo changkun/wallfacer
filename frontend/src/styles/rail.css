@@ -23,45 +23,22 @@
   padding-right: 8px;
 }
 
-/* head: mark, wordmark, fold */
+/* head: the workspace and the button that folds the rail, the branches below */
 .rail-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 2px 0 6px;
-}
-.rail-brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex: 1;
-  color: inherit;
-  text-decoration: none;
-}
-.rail-mark {
-  width: 18px;
-  height: 18px;
-  flex: none;
   display: grid;
-  place-items: center;
-}
-.rail-name {
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.rail-fold-btn {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px;
   flex: none;
+}
+.rail-head > .branches {
+  grid-column: 1 / -1;
 }
 .app-rail--fold .rail-head {
-  flex-direction: column;
-  gap: 8px;
-  padding: 0;
+  grid-template-columns: 1fr;
+  justify-items: center;
+  gap: 4px;
 }
-.app-rail--fold .rail-name,
 .app-rail--fold .rail-eyebrow,
 .app-rail--fold .nav-label,
 .app-rail--fold .nav-key,

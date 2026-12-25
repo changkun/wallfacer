@@ -241,7 +241,6 @@ describe('primitives.css defines the shared classes', () => {
       'PlanPage.vue .plan__none h1',
       'PlanStart.vue h1',
       'UnknownPage.vue h1',
-      'brand.css .wallfacer-brand',
       'modal.css .dialog-title',
       'syntax.css .hljs-section',
     ]);

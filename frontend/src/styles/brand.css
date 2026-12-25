@@ -1,6 +1,0 @@
-/* The name of the product beside its mark in the rail. */
-.wallfacer-brand {
-  font-size: var(--fs-md);
-  font-weight: var(--fw-strong);
-  letter-spacing: var(--ls-title);
-}

@@ -5,11 +5,9 @@
 import { computed, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
-import BrandMark from '../ui/BrandMark.vue';
 import { useLayer } from '../ui/layers';
 import { hint } from '../ui/shortcuts';
 import { useChatStore } from '../chat/chats';
-import { BOARD } from '../lib/links';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
@@ -58,20 +56,13 @@ watch(() => route.fullPath, closeDrawer);
     aria-label="Navigation" tabindex="-1"
   >
     <div class="rail-head">
-      <RouterLink :to="BOARD" class="rail-brand" aria-label="Wallfacer, to the board">
-        <BrandMark class="rail-mark" />
-        <span class="rail-name wallfacer-brand">Wallfacer</span>
-      </RouterLink>
+      <WorkspaceMenu :collapsed="folded" />
       <button
-        type="button" class="icon-btn sm rail-fold-btn" :aria-expanded="!collapsed"
+        type="button" class="icon-btn rail-fold-btn" :aria-expanded="!collapsed"
         :title="collapsed ? 'Widen the navigation' : 'Narrow the navigation'"
         :aria-label="collapsed ? 'Widen the navigation' : 'Narrow the navigation'" @click="emit('toggle')"
       ><AppIcon name="sidebar" :size="14" /></button>
-    </div>
-
-    <div class="rail-workspace">
-      <WorkspaceMenu :collapsed="collapsed && !ui.railOpen" />
-      <WorkspaceBranches v-if="!collapsed || ui.railOpen" />
+      <WorkspaceBranches v-if="!folded" />
     </div>
 
     <nav class="rail-nav" aria-label="Pages">
