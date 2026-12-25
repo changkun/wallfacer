@@ -62,7 +62,7 @@ type Pull struct {
 	Draft      bool               `json:"draft"`
 	Head       string             `json:"head"`
 	Checks     github.Checks      `json:"checks"`
-	Review     github.ReviewState `json:"review"`
+	Review     github.ReviewState `json:"review,omitempty"`
 	AskedBy    []string           `json:"asked_by"`
 	WaitsForMe bool               `json:"waits_for_me"`
 	Conflict   bool               `json:"conflict"`
@@ -82,9 +82,9 @@ type Repository struct {
 	// KnownAt is from when the state of the host is, and null when it is not
 	// known. Problem says why it is not known, or not newer.
 	KnownAt *time.Time  `json:"known_at"`
-	Problem HostProblem `json:"problem"`
+	Problem HostProblem `json:"problem,omitempty"`
 	// Checks is the state of the newest commit that is on the host.
-	Checks  github.CheckState `json:"checks"`
+	Checks  github.CheckState `json:"checks,omitempty"`
 	Failure *FailureNote      `json:"failure"`
 	// Waiting is what came onto the branch after the newest release, newest first.
 	Waiting      []Change `json:"waiting"`
@@ -150,7 +150,7 @@ type Change struct {
 	Title  string            `json:"title"`
 	Commit string            `json:"commit"` // the last one
 	At     time.Time         `json:"at"`
-	Checks github.CheckState `json:"checks"`
+	Checks github.CheckState `json:"checks,omitempty"`
 }
 
 // Released is one release.

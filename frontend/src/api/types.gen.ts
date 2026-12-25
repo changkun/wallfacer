@@ -171,6 +171,36 @@ export interface ChatUndoResult {
   workspace: string;
 }
 
+/** A Check is one check of a commit. */
+export interface Check {
+  /**
+   * ID is the job in Actions, or 0 for a check of another service. Only a job
+   * has a log here and can run again.
+   */
+  id: number;
+  name: string;
+  state: CheckState;
+  required: boolean;
+  /** what the check says about its result */
+  text: string;
+  url: string;
+  started_at?: string;
+  ended_at?: string;
+}
+
+/** Checks counts the checks of a commit. Those that were skipped are not in it. */
+export interface CheckCounts {
+  /** empty for a commit without checks */
+  state?: CheckState;
+  passed: number;
+  failed: number;
+  running: number;
+  no_result: number;
+}
+
+/** A CheckState is how a check stands, in the words of the console. */
+export type CheckState = 'failed' | 'no_result' | 'passed' | 'running';
+
 export interface CoordinationOptIn {
   opted_in: boolean;
 }
@@ -370,9 +400,34 @@ export interface GitBranches {
   current: string;
 }
 
+/** Code is what a person enters on a page of GitHub to connect their account. */
+export interface GitHubCode {
+  code: string;
+  url: string;
+  expires_at: string;
+}
+
 /** githubInstall names the page to connect GitHub on. */
 export interface GitHubConnectPage {
   install_url: string;
+}
+
+/** Status is what the settings show about the connection. */
+export interface GitHubConnection {
+  /** Available is false when no app is set, so that nobody can connect. */
+  available: boolean;
+  /** Login is the name of the connected account, or empty. */
+  login: string;
+  /** Ended is true when GitHub no longer accepts the connection of Login. */
+  ended: boolean;
+  /** Code is what the person has to enter on GitHub now, or null. */
+  code: GitHubCode | null;
+  /**
+   * RepositoriesURL is the page to choose the repositories on, and ForgetURL
+   * the one on which GitHub forgets the app.
+   */
+  repositories_url: string;
+  forget_url: string;
 }
 
 /**
@@ -458,6 +513,14 @@ export type GraphNodeKind = 'spec' | 'task';
  */
 export type HarnessID = 'claude' | 'codex' | 'cursor' | 'opencode' | 'pi' | 'topos';
 
+/** A Place is where a pull request is in the merge queue. */
+export interface MergeQueuePlace {
+  position: number;
+  /** Seconds is how long GitHub thinks it takes until it is merged, or 0. */
+  seconds: number;
+  fails: boolean;
+}
+
 /**
  * A Message is something said to a task. It waits on the task until its agent
  * has answered it, and is on the timeline from the turn on that it was given in.
@@ -529,6 +592,9 @@ export interface PickedFolder {
   path?: string;
   cancelled?: boolean;
 }
+
+/** PullState is whether a pull request is open. */
+export type PullState = 'closed' | 'merged' | 'open';
 
 /** RefinementJob is a run that reworked the prompt of a task in the backlog. */
 export interface RefinementJob {
@@ -624,6 +690,12 @@ export interface ReviewRunConfig {
 export interface ReviewStarted extends StatusAnswer {
   state_dir: string;
 }
+
+/**
+ * ReviewState is what the reviews say together. It is empty when no review is
+ * needed and none was written.
+ */
+export type ReviewState = 'approved' | 'changes_requested' | 'needed';
 
 /** reviewOutcome is the terminal result of a finished run, from end.json. */
 export interface ReviewTally {
@@ -778,8 +850,133 @@ export interface Shipping {
   command: string;
 }
 
+/** Change is the work of one task on the branch, or one commit that no task made. */
+export interface ShippingChange {
+  task: ShippingTask | null;
+  title: string;
+  /** the last one */
+  commit: string;
+  at: string;
+  checks?: CheckState;
+}
+
+/** Coming is one piece of work on its way to a branch. */
+export interface ShippingComing {
+  /** the name of the repository */
+  repository: string;
+  /** null for the pull request of somebody else */
+  task: ShippingTask | null;
+  /**
+   * Place is the place in the line of this wallfacer, from 1, or 0 when the work
+   * is not in it. Step is what is done with the first one.
+   */
+  place: number;
+  step: string;
+  /** Pull is the pull request, or null. */
+  pull: ShippingPull | null;
+}
+
+/**
+ * FailureNote says since when the branch fails, and whose work can be the
+ * reason.
+ */
+export interface ShippingFailure {
+  /** the first that failed */
+  commit: string;
+  subject: string;
+  since: string;
+  /**
+   * Tasks are those with a commit that can be the reason. When others have one
+   * too, Others is true.
+   */
+  tasks: ShippingTask[] | null;
+  others: boolean;
+}
+
 /** Land is the way in which accepted work gets onto its branch. */
 export type ShippingLand = 'here' | 'pull' | 'push' | 'queue';
+
+/** A Page shows where accepted work is, for all repositories of a workspace. */
+export interface ShippingPage {
+  repositories: ShippingRepository[] | null;
+  /**
+   * Coming is the work of tasks that is not on its branch yet, the closest to
+   * it first.
+   */
+  coming: ShippingComing[] | null;
+  /**
+   * Others are the open pull requests that no task made, and OthersTotal says
+   * how many there are.
+   */
+  others: ShippingComing[] | null;
+  others_total: number;
+}
+
+/** HostProblem is why the state of a host is missing or old. */
+export type ShippingProblem = 'connection_ended' | 'limited' | 'no_access' | 'no_answer' | 'not_connected';
+
+/** Pull is a pull request as the console shows it. */
+export interface ShippingPull {
+  number: number;
+  title: string;
+  url: string;
+  author: string;
+  draft: boolean;
+  head: string;
+  checks: CheckCounts;
+  review?: ReviewState;
+  asked_by: string[] | null;
+  waits_for_me: boolean;
+  conflict: boolean;
+  ready: boolean;
+  auto: boolean;
+  queue: MergeQueuePlace | null;
+}
+
+/** Released is one release. */
+export interface ShippingRelease {
+  tag: string;
+  at: string;
+  tasks: number;
+  /** its page on the host, or empty */
+  url: string;
+}
+
+/** Repository is one repository of the workspace, with its branch. */
+export interface ShippingRepository {
+  folder: string;
+  name: string;
+  branch: string;
+  /** its page on the host, or empty */
+  url: string;
+  /**
+   * KnownAt is from when the state of the host is, and null when it is not
+   * known. Problem says why it is not known, or not newer.
+   */
+  known_at: string | null;
+  problem?: ShippingProblem;
+  /** Checks is the state of the newest commit that is on the host. */
+  checks?: CheckState;
+  failure: ShippingFailure | null;
+  /** Waiting is what came onto the branch after the newest release, newest first. */
+  waiting: ShippingChange[] | null;
+  waiting_tasks: number;
+  /** in commits */
+  waiting_total: number;
+  /**
+   * Next are the versions that can follow. Releasable is the commit to release,
+   * or empty when none has passed its checks.
+   */
+  next: string[] | null;
+  releasable: string;
+  releases: ShippingRelease[] | null;
+}
+
+/** A TaskName is enough of a task to show it and to open it. */
+export interface ShippingTask {
+  id: string;
+  title: string;
+}
 
 /** Release is what makes a release of the work that is on the branch. */
 export type ShippingWhen = 'landing' | 'none' | 'tag';

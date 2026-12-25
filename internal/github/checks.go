@@ -25,17 +25,17 @@ const (
 	// CheckNoResult is a check that somebody or something ended before it knew.
 	// A newer push often ends the checks of the commit before it.
 	CheckNoResult CheckState = "no_result"
-	checkSkipped  CheckState = "skipped" // is not counted
 )
 
 // checkStates has the words of GitHub for the conclusion of a run, for a run
-// that has none yet, and for a status that another service reports.
+// that has none yet, and for a status that another service reports. A check that
+// was skipped has no state here, because it says nothing about the commit.
 var checkStates = map[string]CheckState{
 	"SUCCESS": CheckPassed, "NEUTRAL": CheckPassed,
 	"FAILURE": CheckFailed, "ERROR": CheckFailed, "TIMED_OUT": CheckFailed, "STARTUP_FAILURE": CheckFailed,
 	"IN_PROGRESS": CheckRunning, "PENDING": CheckRunning, "QUEUED": CheckRunning, "WAITING": CheckRunning,
 	"REQUESTED": CheckRunning, "EXPECTED": CheckRunning, "ACTION_REQUIRED": CheckRunning,
-	"SKIPPED": checkSkipped,
+	"SKIPPED": "",
 }
 
 func checkState(word string) CheckState {
@@ -49,7 +49,7 @@ func checkState(word string) CheckState {
 //
 //ts:export CheckCounts
 type Checks struct {
-	State    CheckState `json:"state"` // empty for a commit without checks
+	State    CheckState `json:"state,omitempty"` // empty for a commit without checks
 	Passed   int        `json:"passed"`
 	Failed   int        `json:"failed"`
 	Running  int        `json:"running"`
