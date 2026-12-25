@@ -62,7 +62,13 @@ With a connection to GitHub, a task can open a pull request, show its state and 
 2. Follow **Connect at latere.ai** on the same page, and choose the repositories.
 3. Come back and press **Check again**.
 
-The open task then has a part for its **pull request**. Its branch is pushed when you create the pull request, and the title and text come from the task and its commit message. You can change both first.
+The open task then shows its **pull request** and can open one, with the title of the task and its commit message as text. Wallfacer does not push the branch of a task. Do that first, from the folder of the project:
+
+```bash
+git push origin task/1a2b3c4d
+```
+
+The name of the branch stands at the top of the open task.
 
 ## See also
 
