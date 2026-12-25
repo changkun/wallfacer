@@ -1,6 +1,7 @@
 // The screens of the console: where each one is, what is set up before it is
-// opened (before), and what brings it up (open). The pictures (snap.mjs) and the checks (checks.mjs) use the same list. Controls
-// are found by the names a person sees.
+// opened (before), and what brings it up (open). The pictures (snap.mjs) and
+// the checks (checks.mjs) use the same list. Controls are found by the names a
+// person sees.
 import { CHAT, TASK } from './ids.mjs';
 
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
@@ -28,6 +29,13 @@ const answering = async (page) => {
 };
 
 const task = (id, tab) => `/board?task=${id}${tab ? `&tab=${tab}` : ''}`;
+/** Writes to the agent about a line that it has changed. */
+async function comment(page) {
+  const file = page.locator('.diff-file', { hasText: 'internal/cli/cli.go' });
+  await file.getByRole('button', { name: 'Comment on line 28' }).last().click();
+  await file.getByRole('textbox').fill('`tally help` has to name this command too.');
+  await file.getByRole('button', { name: 'OK', exact: true }).click();
+}
 const row = (name) => (page) => page.getByRole('treeitem', { name, exact: true }).first().click();
 const openFile = steps(press('Files'), row('docs'), row('usage.md'));
 /** Writes into the open file, and into the same file on disk. */
@@ -88,7 +96,8 @@ export const SCENES = {
   automation: { at: '/board', open: press(/^Automation/) },
   'task-detail': { at: task(TASK.signIn) },
   'task-activity': { at: task(TASK.signIn, 'activity') },
-  'task-changes': { at: task(TASK.signIn, 'changes') },
+  'task-changes': { at: task(TASK.csv, 'changes'), open: comment },
+  'task-commits': { at: task(TASK.signIn, 'changes') },
   'task-verification': { at: task(TASK.signIn, 'verification') },
   'task-history': { at: task(TASK.signIn, 'events') },
   'task-timeline': { at: task(TASK.signIn, 'timeline') },
