@@ -49,38 +49,6 @@ func catalogOf[T any](reg *T) *catalog[T] {
 	return c
 }
 
-// TestRunner_RunAgentAdapterResolvesSlug verifies the flow.AgentLauncher
-// adapter looks up the agents registry by slug and dispatches through
-// the runner's existing runAgent machinery. Unknown slugs surface a
-// clear error rather than running with zero-value fields.
-func TestRunner_RunAgentAdapterResolvesSlug(t *testing.T) {
-	r, backend, _ := newAgentTestRunner(t)
-	role := agents.Role{Slug: "t-adapter"}
-
-	// Replace the built-in registry with one that exposes our test
-	// role under its own slug. The built-in registry is agents-only,
-	// so we install the test role alongside it by swapping out to a
-	// registry that knows "t-adapter".
-	r.agents = catalogOf(agents.NewRegistry(role))
-
-	backend.responses = []ContainerResponse{{Stdout: []byte(happyHeadlessStdout)}}
-
-	parsed, err := r.RunAgent(context.Background(), "t-adapter", nil, "hi")
-	if err != nil {
-		t.Fatalf("RunAgent: %v", err)
-	}
-	if parsed != "hello world" {
-		t.Errorf("parsed = %v, want %q", parsed, "hello world")
-	}
-	if n := len(backend.RunArgsCalls()); n != 1 {
-		t.Errorf("expected 1 Launch call, got %d", n)
-	}
-
-	if _, err := r.RunAgent(context.Background(), "unknown-slug", nil, "hi"); err == nil {
-		t.Fatal("expected error for unknown slug, got nil")
-	}
-}
-
 // TestRun_CustomFlowExecutesViaEngine seeds a single-step flow that
 // references a test agent binding, hands it to the Runner, then
 // invokes Run(). The engine should fire the one step and leave the

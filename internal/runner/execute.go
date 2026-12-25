@@ -125,7 +125,7 @@ func (x *taskRun) inProcess() bool {
 // The steps work in the folders of the workspace themselves, and nothing is
 // committed. That is a gap in this kind of flow.
 func (x *taskRun) runSteps(ctx context.Context) {
-	if err := x.r.flowEngine.Execute(ctx, x.flow, x.task); err != nil {
+	if err := flow.Execute(ctx, x.flow, x.task.Prompt, x); err != nil {
 		x.r.failTask(x.taskRecord, failure{err: err})
 		return
 	}

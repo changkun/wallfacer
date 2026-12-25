@@ -7,20 +7,21 @@ import (
 	"context"
 	"fmt"
 
-	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/flow"
 )
 
-// RunAgent runs one step of a flow: the agent with the given slug on prompt. It
-// is what the flow engine calls. The result is what the role's answer is parsed
-// into, which is the plain text for all roles that write prose.
-func (r *Runner) RunAgent(ctx context.Context, slug string, task *store.Task, prompt string) (any, error) {
-	role, ok := r.agents.get().Get(slug)
+// RunStep runs the agent of one step of the task's flow.
+func (x *taskRun) RunStep(ctx context.Context, step flow.Step, prompt string) (string, error) {
+	role, ok := x.r.agents.get().Get(step.AgentSlug)
 	if !ok {
-		return nil, fmt.Errorf("runner: unknown agent slug %q", slug)
+		return "", fmt.Errorf("unknown agent %q", step.AgentSlug)
 	}
-	res, err := r.runAgent(ctx, role, task, prompt, runAgentOpts{})
+	res, err := x.r.runAgent(ctx, role, x.task, prompt, runAgentOpts{})
 	if err != nil {
-		return nil, err
+		return "", err
 	}
-	return res.Parsed, nil
+	return res.Output.Result, nil
 }
+
+// StageDone lets the next steps begin.
+func (x *taskRun) StageDone() error { return nil }

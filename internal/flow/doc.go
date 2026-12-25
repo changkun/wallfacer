@@ -4,11 +4,9 @@
 // Package flow defines the Flow primitive: an ordered composition of
 // sub-agent roles from internal/agents. A Flow is a user-facing
 // declaration (pick a sequence of agents, declare which can run in
-// parallel, mark which are optional). The flow engine — which lives
-// in a sibling task — walks a Flow at execute time and drives the
-// underlying agents via the runner's binding table.
+// parallel, mark which are optional).
 //
-// This package owns the data model and the built-in catalog. It
-// exposes no execution code, no HTTP surface, and no runner wiring;
-// those are sibling tasks on the agents-and-flows track.
+// The package owns the data model, the built-in catalog merged with the user's
+// files, and the order in which steps run. [Execute] walks a flow and leaves
+// the work of a step to its [Crew], which internal/runner implements.
 package flow

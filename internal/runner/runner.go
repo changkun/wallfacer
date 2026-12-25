@@ -150,11 +150,10 @@ type Runner struct {
 	// agents and flows are the built-in roles and flows merged with the user's
 	// files in agentsDir and flowsDir. The folder watchers and the API reload
 	// them while tasks and handlers read.
-	agents     *catalog[agents.Registry]
-	agentsDir  string
-	flows      *catalog[flow.Registry]
-	flowsDir   string
-	flowEngine *flow.Engine
+	agents    *catalog[agents.Registry]
+	agentsDir string
+	flows     *catalog[flow.Registry]
+	flowsDir  string
 
 	// allowTestModel lets an in-process run with no model credential use the
 	// runtime's deterministic test model instead of being refused. It keeps the
@@ -359,7 +358,6 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 		logger.Runner.Warn("flows: user dir load failed, using built-in registry", "dir", flowsDir, "error", err)
 	}
 	r.flowsDir = flowsDir
-	r.flowEngine = flow.NewEngine(r)
 	r.shutdownCtx, r.shutdownCancel = context.WithCancel(context.Background())
 
 	// Watch user-authored directories so edits made directly on

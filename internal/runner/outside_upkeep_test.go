@@ -268,8 +268,8 @@ func TestEdge_ReloadOfUserFiles(t *testing.T) {
 	}
 }
 
-// TestEdge_ReloadWhileRead checks that roles and flows can be read, and a flow
-// can run, while the folder watcher and the API replace them.
+// TestEdge_ReloadWhileRead checks that roles and flows can be read
+// while the folder watcher and the API replace them.
 func TestEdge_ReloadWhileRead(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, nil, nil)
@@ -289,10 +289,6 @@ func TestEdge_ReloadWhileRead(t *testing.T) {
 				}
 				if _, ok := b.FlowsRegistry().Get("implement"); !ok {
 					t.Error("a built-in flow is missing")
-					return
-				}
-				if _, err := b.RunAgent(context.Background(), "no-such-role", nil, ""); err == nil {
-					t.Error("an unknown role ran")
 					return
 				}
 			}
