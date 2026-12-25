@@ -1,77 +1,79 @@
 # Chat
 
-Chat is the dedicated conversational surface, reachable from the sidebar at `/chat`. It runs the same workspace-scoped agent session engine that powers the chat panel in [Plan](plan.md): the agent reads the workspace code, writes spec files, and drives the spec lifecycle through slash commands. Chat is the place for open-ended exploration and planning conversations; Plan wraps the identical engine in the spec tree and focused-spec context. See [Concepts](concepts.md) for how planning conversations relate to specs and tasks.
+In a chat you talk with an agent that reads the code of the workspace, answers questions, writes specs and takes them through their life. The same chats are in three places:
 
-## Sessions and threads
+- the **Chat** page, with the list of all chats of the workspace;
+- the **chat window** over every other page: the chat button in the top bar or the key `c` opens and closes it;
+- the start page of [Plan](plan.md), while the workspace has no specs.
 
-A session sidebar lists every conversation thread for the active workspace:
+A chat goes on when you leave the page, and every place shows the same messages.
 
-- **New chat** opens a draft thread. The draft exists only in the browser until the first message is sent, at which point the server creates the real thread; abandoned drafts leave nothing behind.
-- Rename a thread inline from its row.
-- **Archive** hides a thread from the list while keeping its files on disk; the **Archived (N)** section restores or permanently deletes archived threads.
-- A spinner marks the thread with an in-flight agent turn; an unread dot marks background threads that finished while another was active.
+## Chats
 
-Each thread keeps its own agent session and message history. Threads persist on disk under `~/.wallfacer/agent-sessions/<fingerprint>/threads/`, keyed by the active workspace paths, so reloading the page or restarting the server restores the full thread list. The agent process exits between turns; continuity comes from session resume, with history replay as a fallback when a session has expired.
+**New chat** begins one. It is made with its first message, so an unused one leaves nothing behind. A chat gets its name from what you asked. The heading of the page is the name; **Rename** and **Archive** are in the menu beside it and on the row in the list, and **Delete all messages** is in the menu.
 
-Only one agent turn runs at a time across all threads (they share a single agent runtime). Messages sent to a busy or background thread queue locally, remain editable or removable while queued, and drain oldest-first as turns complete.
+The list is ordered by the last message. A turning ring marks the chat in which the agent is answering, a dot one with an answer you have not seen. Archived chats are at the foot of the list, where they can be restored or deleted. Drag the edge of the list to change its width. On a narrow screen the list lies over the chat and closes when you choose one.
 
-## Sending messages and streaming
+Chats belong to their workspace. They are stored under `~/.wallfacer/agent-sessions/`, and are there again after a restart.
 
-Type in the composer and press **Enter** to send (**Shift+Enter** for a newline). The arrow next to the send button switches to **Cmd+Enter to send** mode; the preference persists per browser. Responses stream in as the agent produces them, with tool activity (file reads, commands, writes) collapsed under each response. The send button becomes a stop button during streaming; clicking it interrupts the turn while preserving everything streamed so far. Reloading the page mid-turn reattaches to the live stream automatically.
+## Writing a message
 
-## Quick actions
+**Enter** sends the message, **Shift+Enter** begins a new line. The keyboard button beside **Send** changes this to **Cmd+Enter** (**Ctrl+Enter** outside macOS). An Enter that belongs to an input method, such as one for Chinese or Japanese, does not send.
 
-An empty conversation offers three quick-action chips that pre-fill the composer:
+Beside it you choose the harness for the next message. One that cannot be used on this computer is marked. Text that you have not sent is kept for each chat, also when you leave the page or reload it.
 
-- **Draft a spec** inserts `/create `
-- **Break down** inserts `/break-down `
-- **Dispatch** inserts `/dispatch`
+- `@` offers the files of the workspace and puts the path of the one you choose into the message.
+- `/` at the beginning of a message offers the commands below.
 
-## Mentions
+## What a message is about
 
-Type `@` to autocomplete workspace file paths. Mentioned files are attached as context for the agent's next turn. The same mention syntax works in the board's feedback boxes.
+The line **About** over the field says what goes with the message. It is there as soon as the workspace has a spec.
 
-## Slash commands
+- **The whole workspace**: nothing in particular.
+- **A spec**: the commands work on it. On Plan and in Mission Control it is the spec that is open there; elsewhere it is the one the chat was about last. Choose another one from the list at any time.
+- **The prompt of a task**: a chat that belongs to a task. Open the prompt of a task on Plan and then the chat window; the chat is made with your first message. The agent can answer a question about the prompt, and the prompt changes only when the agent proposes a new one.
 
-Type `/` for an autocomplete menu of the twelve built-in commands. Each expands server-side into a structured prompt for the agent:
+A chat about the prompt of a task cannot be about a spec as well.
 
-| Command | Description |
+## Commands
+
+| Command | What the agent does |
 |---|---|
-| `/summarize [words]` | Produce a structured summary of the focused spec |
-| `/create <title>` | Create a new spec file with proper frontmatter |
-| `/refine [feedback]` | Update the spec against the current codebase state |
-| `/validate` | Check the focused spec against document model rules |
-| `/impact` | Analyze what code and specs would be affected |
-| `/status <state>` | Update the focused spec's lifecycle status |
-| `/break-down [design\|tasks]` | Decompose the focused spec into sub-specs or tasks |
-| `/review-breakdown` | Validate a task breakdown for correctness |
-| `/dispatch` | Dispatch the focused spec to the task board |
-| `/review-impl [commit-range]` | Review implementation against the spec's criteria |
-| `/diff [commit-range]` | Compare completed implementation against spec |
-| `/wrapup` | Finalize a completed spec with outcome and status |
+| `/create <title>` | writes a new spec |
+| `/summarize [words]` | sums the spec up |
+| `/refine [feedback]` | brings the spec up to date with the code |
+| `/validate` | checks the spec against the rules for specs |
+| `/impact` | finds the code and the specs that the spec affects |
+| `/status <state>` | changes the status of the spec |
+| `/break-down [design\|tasks]` | divides the spec into smaller specs or tasks |
+| `/review-breakdown` | checks how the spec was divided |
+| `/dispatch` | puts the spec on the board as a task |
+| `/review-impl [commits]` | checks the code against the criteria of the spec |
+| `/diff [commits]` | compares what was built with the spec |
+| `/wrapup` | completes the spec with its outcome |
 
-Most commands operate on the *focused spec*. Chat has no spec tree, so there is no way to focus a spec from this surface; `/create` works anywhere, while the spec-scoped commands are most useful in [Plan](plan.md), where clicking a spec in the explorer sets the focus. The command set is identical on both surfaces, served from the same registry.
+Every command except `/create` works on a spec. Without one the message is not sent, and you are asked to choose it. The buttons in an empty chat begin a message with `/create`, `/break-down` or `/dispatch`.
 
-## Relationship to Plan
+## While the agent answers
 
-Chat and Plan share one engine: the same threads, the same agent, the same commands. The differences are chrome and context:
+A line says what the agent is doing now and for how long. Its steps are listed below: a press on a step shows its details, a press on a file name opens the file. When the answer is complete, the steps are folded into one line. **Stop** ends the answer and keeps what has arrived. You can reload the page; the answer goes on.
 
-- Plan adds the spec explorer and focused view, so slash commands have a target and the agent's system prompt carries the spec-tree context (an empty tree switches the agent into a bootstrap variant that encourages drafting a first spec; the variant is selected per turn on both surfaces).
-- Chat shows a per-thread usage rollup in the header; Plan's panel instead offers a **Clear conversation** button that discards the visible history while keeping the underlying session.
-- Plan presents threads as horizontal tabs; Chat uses the session sidebar.
+The agent answers one message at a time in a workspace. A message that you send meanwhile, in the same chat or another one, waits above the field. It says what it waits for, and you can change or cancel it. The messages go out in the order in which you sent them, each with the spec and the harness it was sent with. They survive a reload. If no answer is running when you come back, they wait until you press **Send now**.
 
-## Undo
+If the agent cannot start or ends with an error, the chat shows the reason. **Try again** sends your last message once more, with the harness that is chosen now.
 
-Every assistant response that produced a planning round (spec files created or edited) carries an **undo** button, enabled for the thread's most recent round. Undo runs `git revert` against that round's commit: a forward revert commit is created rather than rewriting history, so both the original and the revert stay in the log. Dirty edits are stashed across the revert, and a revert conflict aborts cleanly with an error. Undo is scoped per thread.
+Opening another workspace stops the running answer.
 
-## Session cost
+## Taking a change back
 
-The conversation header shows a live rollup for the active thread: rounds, input and output tokens, cache-hit rate, and accumulated cost, with a detailed breakdown on hover. Workspace-wide agent-session cost reporting lives on the Analytics page, where the default reporting period is seeded from `WALLFACER_AGENT_SESSION_WINDOW_DAYS` (default 30 days; `0` means all time). See [Oversight](oversight.md) for analytics and [Configuration](configuration.md) for the variable.
+An answer that has changed specs, or the prompt of a task, has the button **Undo the changes**. The last change of a chat can be undone first, then the one before it. For specs this makes a new commit that reverts the first one, so both stay in the history. If your own edits are in the way they are put into the git stash, and the notice says so.
+
+## Costs
+
+Each answer shows its tokens and its cost, and the heading shows the sum for the chat; point at them for the details. The costs of all chats together are in [Analytics](oversight.md).
 
 ## See also
 
-- [Plan](plan.md): the spec-first surface built on the same engine
-- [Board](board.md): where dispatched specs execute as tasks
-- [Whiteboard](whiteboard.md): free-form sketching alongside conversations
-- [Oversight](oversight.md): usage, token, and cost analytics
-- [Plan Mode internals](../internals/plan-mode.md): session runtime, streaming protocol, and undo plumbing
+- [Plan](plan.md): the specs that chats write
+- [Board](board.md): where dispatched specs become tasks
+- [Configuration](configuration.md): the harnesses and their settings

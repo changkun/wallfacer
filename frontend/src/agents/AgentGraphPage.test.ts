@@ -1,349 +1,235 @@
-// AgentGraphPage is the read-only agent-graph scaffold (M6.1). It fetches the
-// agent registry and flow registry, lists the agents in the palette, and
-// renders the auto-selected flow as an agent-graph (one node per step, order
-// edges, topology indicator). The page is store-free and router-free, so the
-// test mounts it with a bare createApp and mocks fetch (the transport behind
-// api()), routing responses by URL.
-
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { createApp, type App } from 'vue';
+import { beforeEach, expect, test } from 'vitest';
+import { alerts, control, fill, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { aTask } from '../../tests/task';
+import { useTaskStore } from '../stores/tasks';
+import { useDialogStore } from '../ui/dialog';
 import AgentGraphPage from './AgentGraphPage.vue';
-import type { Agent, Flow } from '../api/types';
 
-let originalFetch: typeof globalThis.fetch;
-let agents: Agent[];
-let flows: Flow[];
-let tasks: unknown[];
-let traces: Record<string, unknown>;
+const agent = (slug: string, title: string, over = {}) => ({ slug, title, multiturn: false, builtin: false, ...over });
+const AGENTS = [
+  agent('impl', 'Implementation', { builtin: true, capabilities: ['workspace.write', 'board.context'], multiturn: true }),
+  agent('scout', 'Pathfinder', { description: 'Finds the places to change', harness: 'opencode', capabilities: ['workspace.read'] }),
+  agent('critic', 'Careful critic'),
+  agent('spare', 'Spare'),
+];
+const step = (agent_slug: string, agent_name: string, over = {}) => ({ agent_slug, agent_name, ...over });
+const IMPLEMENT = { slug: 'implement', name: 'Implement', builtin: true, steps: [step('impl', 'Implementation')] };
+const REVIEW = {
+  slug: 'review-twice', name: 'Review twice', builtin: false, description: 'Two looks at it',
+  steps: [step('scout', 'Pathfinder'), step('impl', 'Implementation', { input_from: 'scout', optional: true }), step('critic', 'Careful critic', { run_in_parallel_with: ['impl'] })],
+};
+const TEAM = { slug: 'team', name: 'Team', builtin: false, agentic: true, dynamic: true, topology: 'mesh', max_handoff_depth: 4, steps: [step('impl', 'Implementation'), step('scout', 'Pathfinder')] };
 
-beforeEach(() => {
-  agents = [];
-  flows = [];
-  tasks = [];
-  traces = {};
-  originalFetch = globalThis.fetch;
-  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const url = typeof input === 'string' ? input : input.toString();
-    const method = (init?.method || 'GET').toUpperCase();
-    let body: unknown = null;
-    const flowDetail = url.match(/\/api\/flows\/([^/?]+)/);
-    if (method === 'DELETE' && flowDetail) {
-      flows = flows.filter((f) => f.slug !== decodeURIComponent(flowDetail[1]));
-      return new Response(null, { status: 204 });
-    }
-    const lin = url.match(/\/api\/tasks\/([^/?]+)\/trace/);
-    if (url.includes('/api/agents')) body = agents;
-    else if (lin) body = traces[decodeURIComponent(lin[1])] ?? { nodes: [], edges: [] };
-    else if (url.includes('/api/tasks')) body = tasks;
-    else {
-      // GET /api/flows/<slug> returns a single flow (the detail route the editor
-      // fetches before cloning); GET /api/flows returns the list.
-      const m = url.match(/\/api\/flows\/([^/?]+)/);
-      if (m) body = flows.find((f) => f.slug === decodeURIComponent(m[1])) ?? null;
-      else if (url.includes('/api/flows')) body = flows;
-    }
-    return new Response(JSON.stringify(body ?? []), { status: 200 });
-  }) as unknown as typeof globalThis.fetch;
-});
+let pinia: ReturnType<typeof stores>;
+beforeEach(() => { pinia = stores(); });
 
-afterEach(() => {
-  globalThis.fetch = originalFetch;
-});
-
-async function mount(): Promise<{ app: App; host: HTMLElement }> {
-  const host = document.createElement('div');
-  document.body.appendChild(host);
-  const app = createApp(AgentGraphPage);
-  app.mount(host);
-  // Let the onMounted fetches + reactive updates settle.
-  for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
-  return { app, host };
+async function open(at = '/agent-graph', answers: Parameters<typeof serve>[0] = {}) {
+  const server = serve({
+    'GET /api/agents': AGENTS, 'GET /api/flows': [IMPLEMENT, REVIEW, TEAM], 'GET /api/definitions/problems': [], 'GET /api/tasks': [],
+    'GET /api/agents/impl': AGENTS[0], 'GET /api/agents/scout': { ...AGENTS[1], prompt_tmpl: 'Look first.' }, 'GET /api/agents/spare': AGENTS[3],
+    'POST /api/flows': {}, 'PUT /api/flows/review-twice': {}, 'PUT /api/flows/team': {}, 'DELETE /api/flows/review-twice': null,
+    'POST /api/agents': {}, 'PUT /api/agents/scout': {}, 'DELETE /api/agents/spare': null, ...answers,
+  });
+  return { ...await show(AgentGraphPage, { pinia, at }), server };
+}
+const text = () => document.body.textContent!.replace(/\s+/g, ' ');
+const field = (label: string) => [...document.querySelectorAll<HTMLInputElement>('input, textarea')].find((el) =>
+  (el.getAttribute('aria-label') ?? el.closest('label')?.textContent ?? '').trim().startsWith(label))!;
+async function answer(yes: boolean) {
+  const dialog = useDialogStore();
+  expect(dialog.active).not.toBeNull();
+  const { message } = dialog.active!;
+  if (yes) dialog.accept();
+  else dialog.dismiss();
+  await settle();
+  return message;
 }
 
-describe('AgentGraphPage (fleet)', () => {
-  it('renders a fleet: a lead plus members, with delegation edges', async () => {
-    agents = [
-      { slug: 'lead', title: 'Lead', description: 'Leads', builtin: true },
-      { slug: 'w1', title: 'Worker One', builtin: true },
-      { slug: 'w2', title: 'Worker Two', builtin: true },
-    ];
-    flows = [
-      {
-        slug: 'fleet',
-        name: 'A Fleet',
-        builtin: true,
-        agentic: true,
-        dynamic: true,
-        topology: 'orchestrator-worker',
-        steps: [
-          { agent_slug: 'lead', agent_name: 'Lead' },
-          { agent_slug: 'w1', agent_name: 'Worker One' },
-          { agent_slug: 'w2', agent_name: 'Worker Two' },
-        ],
-      },
-    ];
+test('agents and fleets are listed by what they are called', async () => {
+  await open();
+  for (const name of ['Implementation', 'Pathfinder', 'Careful critic', 'Review twice']) expect(text()).toContain(name);
+  expect(text()).toContain('OpenCode');
+  expect(text()).not.toMatch(/review-twice|\bimpl\b|\bscout\b|opencode/);
+  await fill(field('Search agents'), 'places');
+  expect(document.querySelector('[aria-labelledby="agents-title"]')!.textContent).not.toContain('Careful critic');
+  await fill(field('Search agents'), 'zebra');
+  expect(text()).toContain('No agent has “zebra” in its name or description.');
+});
 
-    const { app, host } = await mount();
-    const text = host.textContent ?? '';
+test('a list that could not be loaded is not called empty', async () => {
+  await open('/agent-graph', { 'GET /api/agents': new Refusal(500, 'The disk is full.') });
+  expect(alerts()[0]).toContain('The agents and fleets could not be loaded. The disk is full.');
+  expect(text()).not.toMatch(/There are no|No agents/);
+});
 
-    // Palette lists all three agents.
-    expect(host.querySelectorAll('.ag-card').length).toBe(3);
-    // One agent node per step (Task and Outcome are not agent nodes).
-    expect(host.querySelectorAll('.agc-node--agent').length).toBe(3);
-    // The first agent is the lead.
-    expect(host.querySelectorAll('.agc-node--lead').length).toBe(1);
-    expect(text).toContain('LEAD');
-    // The lead delegates to each member: two delegation edges.
-    expect(host.querySelectorAll('.agc-edge--delegate').length).toBe(2);
-    // Coordination mode is surfaced.
-    expect(text).toContain('Lead delegates');
+test('files that could not be used are named with the reason', async () => {
+  await open('/agent-graph', { 'GET /api/definitions/problems': [{ kind: 'flow', file: 'nightly.yaml', reason: 'line 3: did not find expected key' }] });
+  expect(alerts()[0]).toContain('1 file could not be used');
+  expect(alerts()[0]).toContain('Fleet nightly.yaml line 3: did not find expected key');
+});
 
-    app.unmount();
-    host.remove();
+test('the fleet that is shown is in the address', async () => {
+  const { router } = await open('/agent-graph?fleet=team');
+  expect(control(/^Team/).getAttribute('aria-current')).toBe('true');
+  expect(text()).toContain('up to 4 times in a row');
+  expect(text()).toContain('without waiting for your review');
+  await press(/^Review twice/);
+  expect(router.currentRoute.value.query.fleet).toBe('review-twice');
+  expect(text()).toContain('those side by side at the same time');
+  expect(text()).toContain('waits for your review');
+});
+
+test('a fleet that is gone is said to be gone', async () => {
+  await open('/agent-graph?fleet=gone');
+  expect(text()).toContain('There is no such fleet any more.');
+});
+
+test('a fleet that names a missing agent says so and cannot be saved with it', async () => {
+  await open('/agent-graph?fleet=review-twice', {
+    'GET /api/flows': [{ ...REVIEW, steps: [step('scout', 'Pathfinder'), step('lost', '')] }], 'GET /api/agents': AGENTS,
   });
+  expect(alerts()[0]).toContain('This fleet names an agent that does not exist: “lost”.');
+  await press('Edit');
+  await fill(field('Name'), 'Better');
+  expect(control('Save')).toHaveProperty('disabled', true);
+  expect(text()).toContain('There is no agent “lost” any more.');
+  await press('Remove lost');
+  expect(control('Save')).toHaveProperty('disabled', false);
+});
 
-  it('renders the simple case (fixed sequence) as a chain', async () => {
-    agents = [{ slug: 'a', title: 'A', builtin: true }, { slug: 'b', title: 'B', builtin: true }];
-    flows = [
-      {
-        slug: 'seq',
-        name: 'Seq',
-        builtin: true, // no agentic/dynamic -> sequence
-        steps: [
-          { agent_slug: 'a', agent_name: 'A' },
-          { agent_slug: 'b', agent_name: 'B' },
-        ],
-      },
-    ];
+test('saving a fleet keeps what each step gets and what runs beside it', async () => {
+  const { server } = await open('/agent-graph?fleet=review-twice');
+  await press('Edit');
+  await fill(field('Description'), 'Two looks');
+  await press('Save');
+  const [body] = server.sent('PUT /api/flows/review-twice') as { description: string; steps: unknown[] }[];
+  expect(body.description).toBe('Two looks');
+  expect(body.steps).toEqual([
+    { agent_slug: 'scout', optional: false, input_from: '', run_in_parallel_with: [] },
+    { agent_slug: 'impl', optional: true, input_from: 'scout', run_in_parallel_with: ['critic'] },
+    { agent_slug: 'critic', optional: false, input_from: '', run_in_parallel_with: ['impl'] },
+  ]);
+  expect(control('Edit')).toBeTruthy();
+});
 
-    const { app, host } = await mount();
-    expect((host.textContent ?? '')).toContain('Fixed sequence');
-    expect(host.querySelectorAll('.agc-node--agent').length).toBe(2);
-    // A sequence has no delegation edges.
-    expect(host.querySelectorAll('.agc-edge--delegate').length).toBe(0);
+test('a fleet goes back to a fixed order for good', async () => {
+  const { server } = await open('/agent-graph?fleet=team');
+  await press('Edit');
+  await press('How the agents share the work');
+  await press(/^In a fixed order/);
+  await press('Save');
+  expect(server.sent('PUT /api/flows/team')[0]).toMatchObject({ agentic: false, dynamic: false });
+});
 
-    app.unmount();
-    host.remove();
+test('a fixed order that still runs inside Wallfacer says so and is mended by saving it', async () => {
+  const { server } = await open('/agent-graph?fleet=team', { 'GET /api/flows': [{ ...TEAM, dynamic: false }] });
+  expect(text()).toContain('without waiting for your review. Edit and save it');
+  await press('Edit');
+  await press('Save');
+  expect(server.sent('PUT /api/flows/team')[0]).toMatchObject({ agentic: false, dynamic: false });
+});
+
+test('a new fleet is put together from agents and saved under a short name', async () => {
+  const { server, router } = await open();
+  await press('New fleet');
+  expect(control('Add the fleet')).toHaveProperty('disabled', true);
+  await fill(field('Name'), 'Scout first');
+  await press('Add an agent');
+  await press(/^Pathfinder/, document.querySelector('[role="menu"]')!);
+  await press('Add an agent');
+  await press(/^Careful critic/, document.querySelector('[role="menu"]')!);
+  await press('Move Careful critic up');
+  await press('Add the fleet');
+  expect(server.sent('POST /api/flows')[0]).toMatchObject({ slug: 'scout-first', name: 'Scout first', steps: [{ agent_slug: 'critic' }, { agent_slug: 'scout' }] });
+  expect(router.currentRoute.value.query.fleet).toBe('scout-first');
+});
+
+test('a fleet that the server refuses stays in the editor with the reason', async () => {
+  await open('/agent-graph', { 'POST /api/flows': new Refusal(409, 'There is already a file for this fleet, and it cannot be read.', 'flow_file_taken') });
+  await press('Make a copy');
+  expect(field('Name').value).toBe('Implement (copy)');
+  expect(field('Short name').value).toBe('implement-copy');
+  await press('Add the fleet');
+  expect(alerts()[0]).toContain('The fleet was not saved. There is already a file for this fleet');
+  expect(field('Name').value).toBe('Implement (copy)');
+});
+
+test('a fleet that is being edited is not lost without a question', async () => {
+  const { router } = await open('/agent-graph?fleet=review-twice');
+  await press('Edit');
+  await fill(field('Name'), 'Review three times');
+  void router.push('/board');
+  await settle();
+  expect(await answer(false)).toBe('What you changed in this fleet is lost.');
+  expect(router.currentRoute.value.path).toBe('/agent-graph');
+  await press(/^Team/);
+  await answer(false);
+  expect(field('Name').value).toBe('Review three times');
+  await press('Cancel');
+  await answer(true);
+  expect(control('Edit')).toBeTruthy();
+});
+
+test('a fleet is deleted after a question, and a built-in one cannot be', async () => {
+  const { server } = await open('/agent-graph?fleet=implement');
+  expect(() => control('Delete the fleet')).toThrow();
+  await press(/^Review twice/);
+  await press('Delete the fleet');
+  expect(await answer(true)).toContain('run with the built-in fleet');
+  expect(server.sent('DELETE /api/flows/review-twice')).toHaveLength(1);
+});
+
+test('an agent opens with one press, and all harnesses can be chosen', async () => {
+  const { server } = await open();
+  await press(/^Pathfinder/);
+  expect(field('Prompt').value).toBe('Look first.');
+  await press('Runs with');
+  for (const name of ['Claude Code', 'Codex', 'Cursor', 'OpenCode', 'Pi']) expect(control(name)).toBeTruthy();
+  await press('Cursor');
+  await press('Save');
+  expect(server.sent('PUT /api/agents/scout')[0]).toMatchObject({ slug: 'scout', harness: 'cursor', capabilities: ['workspace.read'], prompt_tmpl: 'Look first.' });
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+test('a built-in agent is only shown, and a copy of it can be changed', async () => {
+  const { server } = await open();
+  await press(/^Implementation\s*Built in/);
+  expect(document.querySelector('[role="dialog"] input')).toBeNull();
+  await press('Make a copy', document.querySelector('[role="dialog"]')!);
+  expect(field('Name').value).toBe('Implementation (copy)');
+  await press('Add the agent');
+  expect(server.sent('POST /api/agents')[0]).toMatchObject({ slug: 'implementation-copy', capabilities: ['workspace.write', 'board.context'] });
+});
+
+test('an agent that a fleet uses names the fleets instead of being deleted', async () => {
+  await open('/agent-graph', { 'DELETE /api/agents/spare': new Refusal(409, 'A fleet uses this agent.', 'agent_in_use', { flows: ['Nightly', 'Weekly'] }) });
+  await press(/^Pathfinder/);
+  expect(text()).toContain('Used by “Review twice” and “Team”.');
+  expect(control('Delete')).toHaveProperty('disabled', true);
+  await press('Cancel');
+  await press(/^Spare/);
+  await press('Delete');
+  await answer(true);
+  expect(alerts()[0]).toBe('The agent was not deleted. It is used by “Nightly” and “Weekly”. Remove it from there first.');
+});
+
+test('a changed agent is not closed without a question', async () => {
+  await open();
+  await press(/^Pathfinder/);
+  await fill(field('Prompt'), 'Look twice.');
+  await press('Cancel');
+  await answer(false);
+  expect(field('Prompt').value).toBe('Look twice.');
+});
+
+test('a run is shown on the drawing, with the name of its task', async () => {
+  useTaskStore().replace([aTask({ id: 'run-1', title: '', prompt: 'Mend the login\nand more', status: 'done', flow_id: 'team', trace: { nodes: [], edges: [] } as never })]);
+  await open('/agent-graph?fleet=team', {
+    'GET /api/tasks/run-1/trace': { nodes: [{ id: 'x/impl', name: 'impl', role: '', status: 'done' }, { id: 'x/scout', name: 'scout', role: '', status: 'failed' }], edges: [] },
   });
-
-  it('clones a built-in into an editable draft and offers a save action', async () => {
-    agents = [{ slug: 'impl', title: 'Implementation', builtin: true }];
-    flows = [
-      { slug: 'implement', name: 'Implement', builtin: true, steps: [{ agent_slug: 'impl', agent_name: 'Implementation' }] },
-    ];
-
-    const { app, host } = await mount();
-    const editBtn = host.querySelector('.ag-detail__edit') as HTMLButtonElement;
-    expect(editBtn.textContent).toContain('Clone & edit');
-    editBtn.click();
-    for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
-
-    expect(host.querySelector('.ag-edit')).toBeTruthy();
-    expect(host.querySelector('.ag-edit__btn--save')).toBeTruthy();
-    expect((host.textContent ?? '').toLowerCase()).toContain('clone of implement');
-    expect((host.querySelector('.ag-card') as HTMLElement).getAttribute('draggable')).toBe('true');
-
-    app.unmount();
-    host.remove();
-  });
-
-  it('removes an agent when its remove control is activated', async () => {
-    agents = [{ slug: 'impl', title: 'Implementation', builtin: true }, { slug: 'test', title: 'Testing', builtin: true }];
-    flows = [
-      {
-        slug: 'duo', name: 'Duo', builtin: false,
-        agentic: true, dynamic: true, topology: 'orchestrator-worker',
-        steps: [
-          { agent_slug: 'impl', agent_name: 'Implementation' },
-          { agent_slug: 'test', agent_name: 'Testing' },
-        ],
-      },
-    ];
-
-    const { app, host } = await mount();
-    expect(host.querySelectorAll('.agc-node--agent').length).toBe(2);
-    (host.querySelector('.ag-detail__edit') as HTMLButtonElement).click();
-    for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
-
-    const removers = host.querySelectorAll('.agc-node-remove');
-    expect(removers.length).toBe(2);
-    (removers[1] as SVGGElement).dispatchEvent(new Event('click', { bubbles: true }));
-    for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
-    expect(host.querySelectorAll('.agc-node--agent').length).toBe(1);
-
-    app.unmount();
-    host.remove();
-  });
-
-  it('promotes a member to lead via its set-lead control', async () => {
-    agents = [{ slug: 'a', title: 'Alpha', builtin: true }, { slug: 'b', title: 'Bravo', builtin: true }];
-    flows = [
-      {
-        slug: 'pair', name: 'Pair', builtin: false,
-        agentic: true, dynamic: true, topology: 'orchestrator-worker',
-        steps: [
-          { agent_slug: 'a', agent_name: 'Alpha' },
-          { agent_slug: 'b', agent_name: 'Bravo' },
-        ],
-      },
-    ];
-
-    const { app, host } = await mount();
-    (host.querySelector('.ag-detail__edit') as HTMLButtonElement).click();
-    for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
-
-    // Only the member (Bravo) exposes a set-lead control; Alpha is already lead.
-    const leadBtns = host.querySelectorAll('.agc-node-lead-btn');
-    expect(leadBtns.length).toBe(1);
-    (leadBtns[0] as SVGGElement).dispatchEvent(new Event('click', { bubbles: true }));
-    for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
-
-    // Bravo is now the lead, so it is the one that exposes no set-lead control.
-    expect(host.querySelectorAll('.agc-node-lead-btn').length).toBe(1);
-    // The lead node now reads Bravo.
-    const leadNode = host.querySelector('.agc-node--lead');
-    expect(leadNode?.textContent).toContain('Bravo');
-
-    app.unmount();
-    host.remove();
-  });
-
-  it('overlays a run: selecting a run colors the agent nodes by status', async () => {
-    agents = [{ slug: 'impl', title: 'Implementation', builtin: true }, { slug: 'test', title: 'Testing', builtin: true }];
-    flows = [
-      {
-        slug: 'runnable', name: 'Runnable', builtin: false,
-        agentic: true, dynamic: true, topology: 'orchestrator-worker',
-        steps: [
-          { agent_slug: 'impl', agent_name: 'Implementation' },
-          { agent_slug: 'test', agent_name: 'Testing' },
-        ],
-      },
-    ];
-    tasks = [
-      { id: 'task-1', title: 'A run', status: 'done', created_at: '2026-06-28T10:00:00Z', flow_id: 'runnable', trace: '{...}' },
-      { id: 'task-x', title: 'Other', status: 'done', created_at: '2026-06-28T09:00:00Z', flow_id: 'other', trace: '{...}' },
-    ];
-    traces['task-1'] = {
-      nodes: [
-        { id: 'n1', name: 'impl', role: 'Implementation', status: 'done' },
-        { id: 'n2', name: 'test', role: 'Testing', status: 'failed' },
-      ],
-      edges: [],
-    };
-
-    const { app, host } = await mount();
-
-    // The run picker lists only this fleet's run (task-x is a different flow).
-    const sel = host.querySelector('select[aria-label="Run overlay"]') as HTMLSelectElement;
-    expect(sel).toBeTruthy();
-    const opts = Array.from(sel.querySelectorAll('option')).map((o) => o.value);
-    expect(opts).toContain('task-1');
-    expect(opts).not.toContain('task-x');
-
-    // No overlay until a run is chosen.
-    expect(host.querySelectorAll('[class*="agc-node--run-"]').length).toBe(0);
-
-    sel.value = 'task-1';
-    sel.dispatchEvent(new Event('change', { bubbles: true }));
-    for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
-
-    // impl -> done, test -> failed (matched by trace node name == agent slug).
-    expect(host.querySelectorAll('.agc-node--run-done').length).toBe(1);
-    expect(host.querySelectorAll('.agc-node--run-failed').length).toBe(1);
-
-    app.unmount();
-    host.remove();
-  });
-
-  it('deletes a user fleet after an inline confirm; built-ins have no delete', async () => {
-    agents = [{ slug: 'a', title: 'Alpha', builtin: true }];
-    flows = [
-      { slug: 'builtin-one', name: 'Builtin', builtin: true, steps: [{ agent_slug: 'a', agent_name: 'Alpha' }] },
-      { slug: 'mine', name: 'Mine', builtin: false, steps: [{ agent_slug: 'a', agent_name: 'Alpha' }] },
-    ];
-
-    const { app, host } = await mount();
-    // Built-in (auto-selected first) exposes no Delete control.
-    expect(Array.from(host.querySelectorAll('button')).some((b) => b.textContent === 'Delete')).toBe(false);
-
-    // Switch to the user fleet.
-    const picker = host.querySelector('select.ag-mode__flow-select') as HTMLSelectElement;
-    picker.value = 'mine';
-    picker.dispatchEvent(new Event('change', { bubbles: true }));
-    for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
-
-    const delBtn = Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Delete') as HTMLButtonElement;
-    expect(delBtn).toBeTruthy();
-    delBtn.click(); // first click: arm the confirm
-    for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0));
-    const confirm = Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Confirm') as HTMLButtonElement;
-    expect(confirm).toBeTruthy();
-    confirm.click();
-    for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
-
-    // The fleet is gone from the registry; the picker no longer lists it.
-    const opts = Array.from((host.querySelector('select.ag-mode__flow-select') as HTMLSelectElement).querySelectorAll('option')).map((o) => o.value);
-    expect(opts).not.toContain('mine');
-
-    app.unmount();
-    host.remove();
-  });
-
-  it('switches coordination from the editor control', async () => {
-    agents = [{ slug: 'a', title: 'Alpha', builtin: true }, { slug: 'b', title: 'Bravo', builtin: true }];
-    flows = [
-      {
-        slug: 'pair2', name: 'Pair2', builtin: false,
-        agentic: true, dynamic: true, topology: 'orchestrator-worker',
-        steps: [
-          { agent_slug: 'a', agent_name: 'Alpha' },
-          { agent_slug: 'b', agent_name: 'Bravo' },
-        ],
-      },
-    ];
-
-    const { app, host } = await mount();
-    (host.querySelector('.ag-detail__edit') as HTMLButtonElement).click();
-    for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
-    expect((host.textContent ?? '')).toContain('Lead delegates');
-
-    const sel = host.querySelector('select[aria-label="Coordination"]') as HTMLSelectElement;
-    sel.value = 'mesh';
-    sel.dispatchEvent(new Event('change', { bubbles: true }));
-    for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
-    expect((host.textContent ?? '')).toContain('Open mesh');
-
-    app.unmount();
-    host.remove();
-  });
-
-  it('starts a brand-new empty fleet from the New fleet action', async () => {
-    agents = [{ slug: 'impl', title: 'Implementation', builtin: true }];
-    flows = []; // no fleets exist yet
-
-    const { app, host } = await mount();
-
-    // With no fleets, the detail prompts to start one.
-    expect((host.textContent ?? '')).toContain('start a New fleet');
-
-    const newBtn = Array.from(host.querySelectorAll('button')).find(
-      (b) => b.textContent?.trim() === '+ New fleet',
-    ) as HTMLButtonElement;
-    expect(newBtn).toBeTruthy();
-    newBtn.click();
-    for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
-
-    // The editor opens on an empty draft: edit toolbar present, no agent nodes.
-    expect(host.querySelector('.ag-edit')).toBeTruthy();
-    expect(host.querySelectorAll('.agc-node--agent').length).toBe(0);
-
-    // Saving an empty fleet is rejected until an agent is added.
-    (host.querySelector('.ag-edit__btn--save') as HTMLButtonElement).click();
-    for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
-    expect((host.textContent ?? '')).toContain('Add at least one agent');
-
-    app.unmount();
-    host.remove();
-  });
+  await press('Show a run');
+  await press(/^Mend the login/);
+  const drawing = document.querySelector('[aria-label="Drawing of the fleet"]')!;
+  expect(control(/^Implementation/, drawing).textContent).toContain('Done');
+  expect(control(/^Pathfinder/, drawing).textContent).toContain('Failed');
 });

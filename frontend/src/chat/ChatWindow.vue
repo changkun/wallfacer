@@ -1,75 +1,83 @@
 <script setup lang="ts">
 // The chat, floating over the page. The page behind stays in reach: this is a
 // window, not a dialog.
-import { computed, watch } from 'vue';
-import { storeToRefs } from 'pinia';
+import { computed, nextTick, ref, watch } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
-import AppMenu, { type MenuItem } from '../ui/AppMenu.vue';
+import { layerOpen } from '../ui/layers';
+import { useToastStore } from '../ui/toast';
+import { reason } from '../ui/action';
 import { hint } from '../ui/shortcuts';
-import { useAgentStore } from './agentSession';
-import { useChatSession } from './useChatSession';
+import { useWindowChat } from './about';
+import { useChatStore } from './chats';
+import ChatStart from './ChatStart.vue';
+import ChatTitle from './ChatTitle.vue';
 import { useChatWindowStore } from './chatWindow';
+import ConversationView from './ConversationView.vue';
+import { useChatPrefs } from './prefs';
 import { useWindowFrame, type Edges } from './windowFrame';
-import ChatMessageList from './ChatMessageList.vue';
-import ChatComposer from './ChatComposer.vue';
-import ChatModelBadge from './ChatModelBadge.vue';
 
-const NEW = 'new';
 const HANDLES: Exclude<Edges, ''>[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
 
-const { threads, threadOrder, activeThreadId } = storeToRefs(useAgentStore());
-const chat = useChatSession();
+const chats = useChatStore();
+const prefs = useChatPrefs();
+const toasts = useToastStore();
 const chatWindow = useChatWindowStore();
-const { style, drag } = useWindowFrame();
+const { style, drag, movable } = useWindowFrame();
+const { key, choose, forSaying } = useWindowChat();
+const visible = computed(() => chatWindow.open && !chatWindow.pageHasChat);
 
-const name = computed(() =>
-  chat.draft.value ? 'New chat' : ((activeThreadId.value && threads.value[activeThreadId.value]?.name) || 'Chat'));
-const chats = computed<MenuItem[]>(() => [
-  ...threadOrder.value.map((id) => ({
-    id,
-    label: threads.value[id]?.name || 'Chat',
-    checked: !chat.draft.value && id === activeThreadId.value,
-    hint: id !== activeThreadId.value && threads.value[id]?.unread ? 'new reply' : undefined,
-  })),
-  { id: NEW, label: 'New chat', icon: 'add', separated: threadOrder.value.length > 0 },
-]);
-
-function pick(id: string) {
-  void (id === NEW ? chat.createThread() : chat.switchToThread(id));
+// Opened by a press or a key, the window takes the focus and gives it back.
+const talk = ref<InstanceType<typeof ConversationView> | null>(null);
+let cameFrom: Element | null = null;
+watch(visible, async (on) => {
+  if (!on) {
+    if (cameFrom instanceof HTMLElement && cameFrom.isConnected) cameFrom.focus();
+    cameFrom = null;
+    return;
+  }
+  cameFrom = document.activeElement;
+  if (!cameFrom || cameFrom === document.body) return;
+  await nextTick();
+  talk.value?.focus();
+}, { immediate: true, flush: 'post' });
+function onEscape(e: KeyboardEvent) {
+  if (e.defaultPrevented || layerOpen()) return;
+  e.preventDefault();
+  chatWindow.show(false);
 }
 
-watch(() => chatWindow.outbox.length, () => {
-  for (const text of chatWindow.outbox.splice(0)) void chat.sendMessage(text);
+// Another screen has something to say. Which chat it belongs in is known once the list is there.
+watch([() => chatWindow.outbox.length, () => !!chats.list.data.value || !!chats.list.error.value], async ([waiting, ready]) => {
+  if (!waiting || !ready) return;
+  for (const text of chatWindow.outbox.splice(0)) {
+    const { key: to, spec } = forSaying();
+    try {
+      await chats.send(to, { text, harness: prefs.harness, spec });
+    } catch (e) {
+      toasts.push(`The message was not sent. ${reason(e)}`, { kind: 'error' });
+    }
+  }
 }, { immediate: true });
 </script>
 
 <template>
-  <section class="chat-window" :style="style" aria-label="Chat">
-    <header class="chat-window-header" @pointerdown.self="drag($event, '')">
-      <div class="chat-window-session" @pointerdown.self="drag($event, '')">
-        <AppMenu :items="chats" label="Chats" align="start" button-class="btn sm ghost chat-window-name" @select="pick">
-          <span>{{ name }}</span><AppIcon name="chevron-down" :size="12" />
-        </AppMenu>
-      </div>
-      <ChatModelBadge :model="chat.primaryModel.value" />
+  <section class="chat-window" :style="style" aria-label="Chat" @keydown.esc="onEscape">
+    <header class="chat-window-header" :class="{ movable }" @pointerdown.self="drag($event, '')">
+      <ChatTitle :chat="key" switcher @choose="choose" @pointerdown.self="drag($event, '')" />
       <button type="button" class="icon-btn sm" aria-label="Close the chat" :title="`Close the chat (${hint('chat')})`" @click="chatWindow.show(false)">
         <AppIcon name="close" />
       </button>
     </header>
-
-    <ChatMessageList :session="chat" />
-    <ChatComposer
-      :streaming="chat.streaming.value"
-      variant="compact"
-      @send="(text, harness) => chat.sendMessage(text, { harness })"
-      @interrupt="chat.onInterrupt"
-    />
-
-    <span
-      v-for="edges in HANDLES" :key="edges"
-      class="chat-window-rz" :class="[`chat-window-rz-${edges}`, { 'chat-window-rz-c': edges.length === 2 }]"
-      @pointerdown.stop="drag($event, edges)"
-    />
+    <ConversationView ref="talk" class="chat-window-talk" :chat="key" :visible="visible">
+      <template #start="{ begin }"><ChatStart title="What should we work on?" @begin="begin" /></template>
+    </ConversationView>
+    <template v-if="movable">
+      <span
+        v-for="edges in HANDLES" :key="edges"
+        class="chat-window-rz" :class="[`chat-window-rz-${edges}`, { 'chat-window-rz-c': edges.length === 2 }]"
+        @pointerdown.stop="drag($event, edges)"
+      />
+    </template>
   </section>
 </template>
 
@@ -98,24 +106,13 @@ watch(() => chatWindow.outbox.length, () => {
   gap: 8px;
   padding: 8px 10px;
   border-bottom: 1px solid var(--rule);
-  cursor: grab;
   user-select: none;
-  touch-action: none;
 }
-.chat-window-header:active { cursor: grabbing; }
+.movable { cursor: grab; touch-action: none; }
+.movable:active { cursor: grabbing; }
 
-.chat-window-session {
-  flex: 1;
-  min-width: 0;
-}
-
-.chat-window-session :deep(.chat-window-name) {
-  max-width: 100%;
-}
-.chat-window-session :deep(.chat-window-name) > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.chat-window-talk {
+  --talk-side: 12px;
 }
 
 /* Resize handles line the edges and corners. Kept inside the frame so the

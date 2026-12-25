@@ -1,66 +1,47 @@
 # Routines
 
-A routine is a scheduled card that spawns a fresh task on a cadence. Routines live on the Routines page (`/routines`) and are the mechanism for recurring work: nightly dependency audits, periodic idea generation, scheduled housekeeping.
+A routine makes the same task again and again, for example an audit of the dependencies once a day. Each run is a new task of its own, which starts at once and then behaves like every other task on the [board](board.md). The routine itself is never worked on.
 
-Under the hood a routine is a task with `kind: routine`. It acts as a schedule template, not a unit of work: the routine card itself never runs. Each time it fires, a brand-new instance task is created and works the routine's prompt from scratch.
+![The Routines page](images/routines.png)
 
-![Routines page with scheduled cards and the create form](images/routines.png)
+## Making a routine
 
-## Creating a routine
+Open the Routines page and choose **New routine**. The form is that of a task:
 
-Create routines from the Routines page. The form takes:
+| Field | What it means |
+|---|---|
+| Name | What the routine and its tasks are called. Without one, they go by the first line of the prompt. |
+| Prompt | What every task should do. A task knows nothing of the runs before it, so the prompt has to say everything. |
+| Fleet | The agents that work on the tasks, see [Agents and fleets](agent-graph.md). |
+| Tags | Given to every task of the routine. |
+| Runs | How often, from once a minute upwards. **Other…** takes any number of minutes. |
+| More options | What a test should check, the harness, the model, and limits of time, cost and tokens. |
 
-- **Prompt**: what each spawned task should do. Write it as a self-contained task prompt; every instance starts fresh with no memory of previous runs.
-- **Interval**: the firing cadence, chosen from presets between 1 minute and 1440 minutes (24 hours). The API enforces a 1 minute minimum to keep instance-task churn reasonable.
-- **Title, criteria, model, agent and limits**: what else each spawned task is given. They work as on an ordinary task and can be changed later; tasks that already exist keep what they were given.
-- **Agent graph**: which fleet the spawned tasks execute against (see [Agent Graph](agent-graph.md)). Defaults to `implement`.
+**Use an example** fills in a prompt that asks for the three most useful improvements of the repository, with a task for each.
 
-New routines are switched on, and run for the first time one interval after they were created.
+A routine can also be made with **New task** on the board, by choosing **Again and again** as its start.
 
-The next run is always one interval after the last one, also when the server was stopped in between. A routine whose time passed while the server was off, while another workspace was open, or while it was paused runs once as soon as it can.
+A new routine is switched on. Its first run is one interval after it was made. A time of day cannot be set.
 
-## The routine card
+## Changing and pausing it
 
-Each routine renders as a card with schedule controls in its footer:
+The list shows when each routine runs next, when it ran last, and which fleet its tasks go to.
 
-- A **routine** badge and the spawn fleet label.
-- A live **countdown** to the next scheduled fire, or `paused` when disabled.
-- The **last fired** time, once the routine has fired at least once.
-- An **interval** picker to change the cadence in place.
-- An **enabled** toggle to pause and resume the schedule.
-- A **Run now** button that fires the routine immediately and re-arms the timer.
+- The interval and the switch in the row take effect at once.
+- **Edit** opens the prompt, the name, the interval and the limits. Tasks that exist already keep what they were given. The fleet and the tags of a routine stay as they are; make a new routine to change them.
+- **Run now** makes a task at once. The next run is then one interval later.
+- **Delete** moves the routine to the trash of the board, from which it can be restored. Its tasks stay.
 
-## Pausing
+The card of a routine on the board has the same controls. Changes show in both places.
 
-Turn the **enabled** toggle off to pause a routine; the timer disarms and nothing spawns until it is re-enabled. At the storage level an interval of 0 seconds also means paused (the engine treats a non-positive interval as disabled), but the API and UI keep the interval at 1 minute or more and use the enabled flag as the pause switch.
+## When it runs
 
-Deleting a routine stops it permanently and removes the card.
+The next run is one interval after the last one, also when the server was stopped in between. A routine whose time has passed while the server was off, while another workspace was open or while it was paused runs once as soon as it can.
 
-## What happens on fire
+Runs go past the backlog: their task starts at once, whatever is set under [Automation](automation.md). A run does not wait for the one before it, so an interval shorter than the work leads to several tasks at a time.
 
-When a routine's timer elapses (or **Run now** is pressed):
+When you cancel the only task of a routine that is still open, the routine is switched off. Switch it on again to go on.
 
-1. A fresh instance task is created in Backlog with the routine's prompt, title, criteria, model, agent and limits.
-2. The instance is tagged `spawned-by:<routine-id>`, so all runs of one routine can be found together.
-3. The instance executes against the routine's agent graph. An unknown or since-removed fleet slug resolves to `implement`.
-4. The routine records its last-fired time and re-arms for the next interval.
+When the fleet of a routine has been deleted, its tasks go to the fleet Implement.
 
-From that point the instance is an ordinary task: it obeys the same lifecycle, automation, and review flow as anything else on the [board](board.md).
-
-## What routines stay out of
-
-Routine cards are deliberately inert on the board side:
-
-- **Autoimplement never promotes them.** The auto-promoter skips `kind: routine` cards; only the routine engine drives them.
-- **Archiving ignores them.** "Archive all done" and the archive lifecycle apply to work tasks, not schedule templates.
-- **They take no part in the dependency graph.** Routines cannot be depended on and do not block other tasks.
-
-## Note on ideation
-
-Earlier releases shipped "ideation" as a distinct scheduled feature with its own engine. That feature is now expressed as a plain routine: a recurring prompt (for example, "Review the repository for the three highest-impact improvements and create a task for each") on whatever interval fits. The Routines page offers a one-click example prompt for exactly this pattern. Legacy ideation state migrated to a `system:ideation` routine.
-
-## Related pages
-
-- [Board](board.md) for the lifecycle of spawned instance tasks.
-- [Agent Graph](agent-graph.md) for composing the fleet a routine spawns.
-- [Automation](automation.md) for the watchers that pick spawned tasks up automatically.
+A routine is not part of any chain of tasks: nothing can wait for it, and it waits for nothing. Every task it makes has the tag `spawned-by:` with the ID of the routine, which finds all of its runs.

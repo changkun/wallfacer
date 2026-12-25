@@ -1,0 +1,163 @@
+/* How rendered Markdown looks, everywhere it is shown: compact, for a chat or a
+   dialog. A page that is read in full sets larger sizes on top. */
+.prose-content {
+  color: var(--ink);
+  font-size: var(--fs-md);
+  line-height: 1.65;
+}
+
+.prose-content h1,
+.prose-content h2,
+.prose-content h3,
+.prose-content h4,
+.prose-content h5,
+.prose-content h6 {
+  font-family: var(--font-sans);
+  font-style: normal;
+  color: var(--ink);
+  line-height: 1.3;
+}
+.prose-content h1 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  margin: 0 0 10px;
+}
+.prose-content h2 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.003em;
+  margin: 22px 0 8px;
+}
+.prose-content h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 18px 0 6px;
+}
+.prose-content h4 {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 14px 0 4px;
+}
+.prose-content h5,
+.prose-content h6 {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+  margin: 12px 0 4px;
+}
+
+.prose-content p {
+  margin: 0 0 12px;
+}
+.prose-content p:first-child {
+  margin-top: 0;
+}
+.prose-content p:last-child {
+  margin-bottom: 0;
+}
+
+.prose-content strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+.prose-content em {
+  font-style: italic;
+}
+
+.prose-content ul,
+.prose-content ol {
+  margin: 0 0 12px;
+  padding-left: 22px;
+}
+.prose-content ul {
+  list-style-type: disc;
+}
+.prose-content ol {
+  list-style-type: decimal;
+}
+.prose-content ul ul {
+  list-style-type: circle;
+}
+.prose-content li {
+  margin: 2px 0;
+}
+.prose-content li > p {
+  margin: 2px 0;
+}
+
+.prose-content code {
+  background: var(--bg-sunk);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  padding: 1px 6px;
+  border-radius: var(--r-xs);
+}
+.prose-content pre {
+  background: var(--bg-sunk);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
+  padding: 12px 14px;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow: auto;
+  margin: 0 0 14px;
+  color: var(--ink-2);
+}
+.prose-content pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+  border-radius: 0;
+}
+
+.prose-content blockquote {
+  margin: 0 0 14px;
+  padding: 8px 14px;
+  border-radius: var(--r-sm);
+  background: var(--bg-sunk);
+  color: var(--ink-2);
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-size: 1em;
+  line-height: 1.55;
+}
+
+.prose-content table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0 0 14px;
+  font-size: 12px;
+}
+.prose-content th,
+.prose-content td {
+  border: 1px solid var(--rule);
+  padding: 6px 12px;
+  text-align: left;
+}
+.prose-content th {
+  background: var(--bg-sunk);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.prose-content a {
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+.prose-content a:hover {
+  text-decoration: underline;
+}
+
+.prose-content img {
+  max-width: 100%;
+  border-radius: var(--r-sm);
+}
+
+.prose-content hr {
+  border: none;
+  border-top: 1px solid var(--rule);
+  margin: 20px 0;
+}

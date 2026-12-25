@@ -1,5 +1,5 @@
 import { ref, onUnmounted } from 'vue';
-import { isLeader, onLeadershipChange, relay, subscribeAsFollower } from './tabLeader';
+import { share } from './tabLeader';
 import { withAuthToken } from '../api/client';
 
 /** Tri-state SSE health, mirroring the legacy status-bar conn dot. */
@@ -41,8 +41,8 @@ export function useSse(opts: UseSseOptions) {
   let watchdog: ReturnType<typeof setInterval> | null = null;
   let lastEventAt = 0;
 
-  // Per-stream relay namespace so the tasks and git streams don't cross-talk.
-  const relayChannel = opts.url;
+  // One tab holds the stream for all that listen to it.
+  const shared = share(opts.url, () => activate());
   // Track follower unsubscribes so leadership changes can tear them down.
   let followerUnsubs: Array<() => void> = [];
 
@@ -89,7 +89,7 @@ export function useSse(opts: UseSseOptions) {
       opts.onMessage?.(ev);
       // Relay default (unnamed) message events under a sentinel key so
       // followers can mirror onMessage consumers if they register one.
-      relay(relayChannel, '', ev.data, ev.lastEventId || null);
+      shared.relay('', ev.data, ev.lastEventId || null);
     };
 
     // The server's heartbeat event has no payload — listening for it here
@@ -107,7 +107,7 @@ export function useSse(opts: UseSseOptions) {
           dispatch(name, data, ev.lastEventId);
           // Relay the already-parsed object so followers run the identical
           // handler with no second parse.
-          relay(relayChannel, name, data, ev.lastEventId || null);
+          shared.relay(name, data, ev.lastEventId || null);
         }) as EventListener);
       }
     }
@@ -135,7 +135,7 @@ export function useSse(opts: UseSseOptions) {
     if (opts.listeners) {
       for (const name of Object.keys(opts.listeners)) {
         followerUnsubs.push(
-          subscribeAsFollower(relayChannel, name, (data, lastEventId) => {
+          shared.listen(name, (data, lastEventId) => {
             dispatch(name, data, lastEventId);
           }),
         );
@@ -143,7 +143,7 @@ export function useSse(opts: UseSseOptions) {
     }
     if (opts.onMessage) {
       followerUnsubs.push(
-        subscribeAsFollower(relayChannel, '', (data, lastEventId) => {
+        shared.listen('', (data, lastEventId) => {
           opts.onMessage?.({ data, lastEventId: lastEventId ?? '' } as MessageEvent);
         }),
       );
@@ -169,7 +169,7 @@ export function useSse(opts: UseSseOptions) {
   // Pick the right transport for the current leadership state.
   function activate() {
     if (stopped) return;
-    if (isLeader()) {
+    if (shared.isLeader()) {
       teardownFollower();
       connectLeader();
     } else {
@@ -180,6 +180,7 @@ export function useSse(opts: UseSseOptions) {
 
   function stop() {
     stopped = true;
+    shared.leave();
     teardownLeader();
     teardownFollower();
     if (watchdog) clearInterval(watchdog);
@@ -187,15 +188,11 @@ export function useSse(opts: UseSseOptions) {
     connState.value = 'closed';
   }
 
-  // Re-activate on leadership transitions: a promoted follower opens the real
-  // stream; a demoted leader (rare) drops to relay.
-  const offLeadership = onLeadershipChange(() => activate());
-
   activate();
   if (staleMs > 0 && typeof setInterval === 'function') {
     watchdog = setInterval(() => {
       // Watchdog only matters for the leader's real connection.
-      if (!isLeader() || !lastEventAt || stopped) return;
+      if (!shared.isLeader() || !lastEventAt || stopped) return;
       if (Date.now() - lastEventAt > staleMs) {
         // Reset so we don't restart again before the next event arrives.
         lastEventAt = Date.now();
@@ -203,10 +200,7 @@ export function useSse(opts: UseSseOptions) {
       }
     }, stalenessIntervalMs);
   }
-  onUnmounted(() => {
-    offLeadership();
-    stop();
-  });
+  onUnmounted(stop);
 
   return { connected, connState, stop };
 }

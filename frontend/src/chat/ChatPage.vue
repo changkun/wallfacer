@@ -1,437 +1,148 @@
 <script setup lang="ts">
-// ChatPage — the dedicated Claude-style chat surface (/chat). A session
-// sub-sidebar plus a conversation that starts from a centered entry screen
-// (greeting + hero composer + quick actions) and morphs into the message
-// stream on the first send. Supersedes chat-first mode as the single empty
-// state. All conversation behavior comes from the shared chat core.
-import { ref, computed } from 'vue';
+// The Chat page: the list of the chats beside the one that is open. On a narrow
+// screen the list lies over the chat and closes when one is chosen.
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { getStored, setStored } from '../lib/storage';
+import AppIcon from '../ui/AppIcon.vue';
+import { useLayer } from '../ui/layers';
+import ChatList from './ChatList.vue';
+import { useChatStore } from './chats';
+import ChatStart from './ChatStart.vue';
+import ChatTitle from './ChatTitle.vue';
 import { usePageChat } from './chatWindow';
-import { useChatSession } from './useChatSession';
-import { aggregateUsage, formatTokens, formatCost, formatPercent } from './agentUsage';
-import BrandMark from '../ui/BrandMark.vue';
-import SessionList from './SessionList.vue';
-import ChatMessageList from './ChatMessageList.vue';
-import ChatComposer from './ChatComposer.vue';
-import ChatModelBadge from './ChatModelBadge.vue';
+import ConversationView from './ConversationView.vue';
+import { fitList, LIST_FOLDS, LIST_WIDTH, listWidth } from './listWidth';
 
-const chat = useChatSession();
+const HIDDEN = 'wallfacer-chat-sessions-collapsed';
+const WIDTH = 'wallfacer-chat-sessions-width';
+
+const chats = useChatStore();
 usePageChat(() => true);
 
-// Fold the session sub-sidebar to a thin rail, mirroring the Board's file
-// explorer and the Plan spec tree: collapsed, a left-edge strip advertises that
-// the list can be reopened. Persisted so the choice survives reloads.
-const SESSIONS_COLLAPSED_KEY = 'wallfacer-chat-sessions-collapsed';
-const sessionsCollapsed = ref<boolean>(
-  typeof localStorage !== 'undefined' && localStorage.getItem(SESSIONS_COLLAPSED_KEY) === '1',
-);
-function collapseSessions() {
-  sessionsCollapsed.value = true;
-  if (typeof localStorage !== 'undefined') localStorage.setItem(SESSIONS_COLLAPSED_KEY, '1');
-}
-function expandSessions() {
-  sessionsCollapsed.value = false;
-  if (typeof localStorage !== 'undefined') localStorage.setItem(SESSIONS_COLLAPSED_KEY, '0');
-}
+const query = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 900px)') : null;
+const narrow = ref(!!query?.matches);
+const onQuery = () => { narrow.value = !!query?.matches; };
+query?.addEventListener('change', onQuery);
+onBeforeUnmount(() => query?.removeEventListener('change', onQuery));
 
-// Drag-resize the session list. Dragging narrower than SESSIONS_FOLD collapses
-// it to the rail rather than bottoming out at the min width, so a single gesture
-// can both size and fold the list. Width is persisted; only valid (unfolded)
-// widths are stored so expanding restores the last real size.
-const SESSIONS_WIDTH_KEY = 'wallfacer-chat-sessions-width';
-const SESSIONS_MIN = 200;
-const SESSIONS_MAX = 480;
-const SESSIONS_FOLD = 150; // raw drag width below this auto-folds
-const sessionsWidth = ref<number>(
-  parseInt((typeof localStorage !== 'undefined' && localStorage.getItem(SESSIONS_WIDTH_KEY)) || '248', 10),
-);
-
-function startSessionsResize(ev: MouseEvent) {
-  ev.preventDefault();
-  const startX = ev.clientX;
-  const startW = sessionsWidth.value;
-  document.body.style.userSelect = 'none';
-  document.body.style.cursor = 'col-resize';
-  function onMove(mv: MouseEvent) {
-    const raw = startW + (mv.clientX - startX);
-    if (raw < SESSIONS_FOLD) {
-      // Dragged past the fold threshold: collapse and end the gesture so the
-      // list snaps to the rail instead of sticking at the min width.
-      onUp();
-      collapseSessions();
-      return;
-    }
-    sessionsWidth.value = Math.min(SESSIONS_MAX, Math.max(SESSIONS_MIN, raw));
-  }
-  function onUp() {
-    document.removeEventListener('mousemove', onMove);
-    document.removeEventListener('mouseup', onUp);
-    document.body.style.userSelect = '';
-    document.body.style.cursor = '';
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(SESSIONS_WIDTH_KEY, String(sessionsWidth.value));
-    }
-  }
-  document.addEventListener('mousemove', onMove);
-  document.addEventListener('mouseup', onUp);
-}
-
-// Entry screen while the active session has no messages; the first user bubble
-// flips this to the conversation view, producing the centered→docked morph.
-const showEntry = computed(() => chat.renderedMessages.value.length === 0);
-
-// Per-thread token/cost rollup for the header, summed from each turn's usage.
-const usage = computed(() => aggregateUsage(chat.renderedMessages.value));
-const usageTooltip = computed(() => {
-  const u = usage.value;
-  return [
-    `${u.rounds} assistant ${u.rounds === 1 ? 'round' : 'rounds'}`,
-    `Input: ${u.inputTokens.toLocaleString()} fresh + ${u.cacheReadTokens.toLocaleString()} from cache`,
-    `Output: ${u.outputTokens.toLocaleString()} (includes reasoning)`,
-    u.cacheCreationTokens ? `Cache writes: ${u.cacheCreationTokens.toLocaleString()}` : '',
-    `Cache hit: ${formatPercent(u.cacheHitRatio)} of input served from cache`,
-    `Cost: ${formatCost(u.costUSD)}`,
-  ].filter(Boolean).join('\n');
+const hidden = ref(getStored(HIDDEN) === '1');
+watch(hidden, (on) => setStored(HIDDEN, on ? '1' : '0'));
+const over = ref(false);
+const shown = computed({
+  get: () => (narrow.value ? over.value : !hidden.value),
+  set: (on) => { if (narrow.value) over.value = on; else hidden.value = !on; },
 });
+const panel = ref<HTMLElement | null>(null);
+useLayer(panel, () => narrow.value && over.value, { modal: true, close: () => { over.value = false; } });
 
-const heroComposer = ref<{ setText: (t: string) => void } | null>(null);
+// --- The width of the list -----------------------------------------------------
 
-const QUICK_ACTIONS = [
-  { label: 'Draft a spec', icon: '✎', insert: '/create ' },
-  { label: 'Break down', icon: '⊞', insert: '/break-down ' },
-  { label: 'Dispatch', icon: '↗', insert: '/dispatch' },
-];
-
-function applyQuick(insert: string) {
-  heroComposer.value?.setText(insert);
+const width = ref(listWidth(getStored(WIDTH)));
+let endDrag: (() => void) | null = null;
+function resize(e: PointerEvent) {
+  e.preventDefault();
+  const [from, x] = [width.value, e.clientX];
+  const move = (ev: PointerEvent) => {
+    const to = from + ev.clientX - x;
+    if (to < LIST_FOLDS) { endDrag?.(); hidden.value = true; } else width.value = fitList(to);
+  };
+  endDrag = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', endDrag!);
+    window.removeEventListener('pointercancel', endDrag!);
+    endDrag = null;
+    setStored(WIDTH, String(width.value));
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
 }
+function resizeBy(step: number) {
+  width.value = fitList(width.value + step);
+  setStored(WIDTH, String(width.value));
+}
+onBeforeUnmount(() => endDrag?.());
 </script>
 
 <template>
-  <div class="chat-page">
-    <template v-if="!sessionsCollapsed">
-      <SessionList
-        :session="chat"
-        :style="{ '--chat-sessions-width': sessionsWidth + 'px' }"
-        @collapse="collapseSessions"
-      />
-      <div
-        class="chat-sessions-resize"
-        role="separator"
-        aria-orientation="vertical"
-        title="Drag to resize · drag left to fold"
-        @mousedown="startSessionsResize"
-      />
-    </template>
-    <!-- Collapsed rail: a persistent left-edge affordance to reopen the session
-         list, occupying the same slot the list would. Mirrors the Board explorer
-         and Plan spec-tree rails. -->
-    <button
-      v-else
-      type="button"
-      class="chat-sessions-rail"
-      title="Show sessions"
-      aria-label="Show sessions"
-      @click="expandSessions"
+  <main class="chat-page">
+    <div v-if="narrow && shown" class="chat-page__scrim" aria-hidden="true" @click="shown = false" />
+    <div
+      v-if="shown" ref="panel" class="chat-page__list" :class="{ 'chat-page__list--over': narrow }" :style="narrow ? undefined : { width: `${width}px` }"
+      :role="narrow ? 'dialog' : undefined" :aria-modal="narrow || undefined" :aria-label="narrow ? 'Chats' : undefined" tabindex="-1"
     >
-      <svg
-        class="chat-sessions-rail__icon"
-        width="18" height="18" viewBox="0 0 24 24"
-        fill="none" stroke="currentColor" stroke-width="2"
-        stroke-linecap="round" stroke-linejoin="round"
-      >
-        <line x1="8" y1="6" x2="21" y2="6"></line>
-        <line x1="8" y1="12" x2="21" y2="12"></line>
-        <line x1="8" y1="18" x2="21" y2="18"></line>
-        <line x1="3" y1="6" x2="3.01" y2="6"></line>
-        <line x1="3" y1="12" x2="3.01" y2="12"></line>
-        <line x1="3" y1="18" x2="3.01" y2="18"></line>
-      </svg>
-      <svg
-        class="chat-sessions-rail__chevron"
-        width="13" height="13" viewBox="0 0 24 24"
-        fill="none" stroke="currentColor" stroke-width="2"
-        stroke-linecap="round" stroke-linejoin="round"
-      >
-        <polyline points="9 18 15 12 9 6"></polyline>
-      </svg>
-    </button>
-
-    <div class="chat-main">
-      <Transition name="chat-morph" mode="out-in">
-        <!-- Entry screen -->
-        <div v-if="showEntry" key="entry" class="chat-entry">
-          <div class="chat-entry-inner">
-            <div class="chat-entry-mark" aria-hidden="true">
-              <BrandMark :size="34" />
-            </div>
-            <h1 class="chat-entry-greeting">What should we work on?</h1>
-            <ChatComposer
-              ref="heroComposer"
-              :streaming="chat.streaming.value"
-              variant="hero"
-              placeholder="Message the agent…"
-              @send="(t, h) => chat.sendMessage(t, { harness: h })"
-              @interrupt="chat.onInterrupt"
-            />
-            <div class="chat-entry-quick">
-              <button
-                v-for="q in QUICK_ACTIONS"
-                :key="q.label"
-                type="button"
-                class="chat-entry-chip"
-                @click="applyQuick(q.insert)"
-              >
-                <span class="chat-entry-chip-icon">{{ q.icon }}</span> {{ q.label }}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Conversation -->
-        <div v-else key="conversation" class="chat-conversation">
-          <header class="chat-conversation-head">
-            <span class="eyebrow chat-conversation-title">Chat</span>
-            <ChatModelBadge class="chat-head-model" :model="chat.primaryModel.value" />
-            <div v-if="usage.rounds > 0" class="chat-usage" :title="usageTooltip">
-              <span class="chat-usage-item">{{ usage.rounds }} {{ usage.rounds === 1 ? 'round' : 'rounds' }}</span>
-              <span class="chat-usage-item">↑ {{ formatTokens(usage.inputTokens) }}</span>
-              <span class="chat-usage-item">↓ {{ formatTokens(usage.outputTokens) }}</span>
-              <span v-if="usage.cacheReadTokens" class="chat-usage-item chat-usage-cache">♻ {{ formatPercent(usage.cacheHitRatio) }} cached</span>
-              <span class="chat-usage-item chat-usage-cost">{{ formatCost(usage.costUSD) }}</span>
-            </div>
-          </header>
-          <ChatMessageList :session="chat" />
-          <div class="chat-conversation-composer">
-            <ChatComposer
-              :streaming="chat.streaming.value"
-              variant="docked"
-              placeholder="Message the agent…"
-              @send="(t, h) => chat.sendMessage(t, { harness: h })"
-              @interrupt="chat.onInterrupt"
-            />
-          </div>
-        </div>
-      </Transition>
+      <ChatList @close="shown = false" @chosen="over = false" />
     </div>
-  </div>
+    <div
+      v-if="shown && !narrow" class="chat-page__edge" role="separator" aria-orientation="vertical" aria-label="Width of the list" tabindex="0"
+      :aria-valuenow="width" :aria-valuemin="LIST_WIDTH.min" :aria-valuemax="LIST_WIDTH.max"
+      @pointerdown="resize" @keydown.left.prevent="resizeBy(-16)" @keydown.right.prevent="resizeBy(16)"
+    />
+    <section class="chat-page__chat" aria-label="Chat">
+      <header class="chat-page__head">
+        <button v-if="!shown || narrow" type="button" class="icon-btn sm" aria-label="Show the chats" title="Show the chats" @click="shown = true"><AppIcon name="sidebar" /></button>
+        <ChatTitle :chat="chats.open" />
+      </header>
+      <ConversationView :chat="chats.open">
+        <template #start="{ begin }"><ChatStart title="What should we work on?" @begin="begin" /></template>
+      </ConversationView>
+    </section>
+  </main>
 </template>
 
 <style scoped>
 .chat-page {
+  position: relative;
   display: flex;
   height: 100%;
   overflow: hidden;
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--font-sans);
 }
-
-.chat-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
+.chat-page__list {
+  flex: none;
+  min-height: 0;
+  border-right: 1px solid var(--rule);
 }
-
-/* Drag handle between the session list and the conversation; matches the Plan
-   spec-tree resize handle. */
-.chat-sessions-resize {
-  width: 4px;
-  background: transparent;
+.chat-page__list--over {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 5;
+  width: min(300px, 85%);
+  outline: none;
+  background: var(--bg-sunk);
+  box-shadow: var(--sh-pop);
+}
+.chat-page__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: color-mix(in srgb, var(--ink) 25%, transparent);
+}
+.chat-page__edge {
+  flex: none;
+  width: 6px;
+  margin: 0 -3px;
+  z-index: 2;
   cursor: col-resize;
-  flex-shrink: 0;
+  touch-action: none;
 }
-
-.chat-sessions-resize:hover {
+.chat-page__edge:hover,
+.chat-page__edge:focus-visible {
+  outline: none;
   background: var(--accent-line);
 }
-
-/* Collapsed rail: persistent left-edge strip that reopens the session list,
-   matching the Board explorer and Plan spec-tree rails. */
-.chat-sessions-rail {
-  flex-shrink: 0;
-  width: 28px;
+.chat-page__chat {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 7px;
-  padding: 9px 0;
-  border: none;
-  border-right: 1px solid var(--rule);
-  background: var(--bg-sunk);
-  color: var(--ink-3);
-  cursor: pointer;
-}
-
-.chat-sessions-rail:hover {
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.chat-sessions-rail__chevron {
-  opacity: 0.55;
-}
-
-/* ── Entry screen ──────────────────────────────────────────────────── */
-
-.chat-entry {
   flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.chat-page__head {
   display: flex;
+  flex: none;
   align-items: center;
-  justify-content: center;
-  padding: 24px;
-}
-
-.chat-entry-inner {
-  width: 100%;
-  max-width: 680px;
-}
-
-.chat-entry-inner {
-  position: relative;
-}
-
-.chat-entry-mark {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  justify-content: center;
-  margin-bottom: 16px;
-}
-
-.chat-entry-greeting {
-  position: relative;
-  z-index: 1;
-  text-align: center;
-  font-family: var(--font-display);
-  font-size: var(--fs-3xl);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--ink);
-  margin: 0 0 22px;
-}
-
-.chat-entry-inner :deep(.pcp-composer) {
-  position: relative;
-  z-index: 1;
-}
-
-.chat-entry-quick {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
   gap: 8px;
-  justify-content: center;
-  margin-top: 16px;
-}
-
-.chat-entry-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 14px;
-  font-size: 12.5px;
-  font-weight: 500;
-  background: var(--bg-sunk);
-  border: 1px solid var(--rule-2);
-  border-radius: var(--r-pill);
-  color: var(--ink);
-  cursor: pointer;
-  transition: background var(--dur-hover), color var(--dur-hover), border-color var(--dur-hover);
-}
-
-.chat-entry-chip:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-color: var(--accent-line);
-}
-
-.chat-entry-chip-icon {
-  color: var(--accent);
-}
-
-/* ── Conversation ──────────────────────────────────────────────────── */
-
-.chat-conversation {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.chat-conversation-head {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 16px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   border-bottom: 1px solid var(--rule);
-}
-
-.chat-conversation-title {
-  color: var(--ink-2);
-}
-
-/* The model badge sits next to the title; margin-left gives the brand mark room
-   so it does not crowd "Chat", and margin-right:auto absorbs the free space so
-   the usage rollup still aligns to the right. Empty (renders nothing) until a
-   model is observed, in which case the title and usage flank the head. */
-.chat-head-model { margin-left: 10px; margin-right: auto; }
-
-.chat-usage {
-  display: flex;
-  gap: 10px;
-  font: 400 var(--fs-10) / 1 var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-4);
-  cursor: default;
-  white-space: nowrap;
-  overflow: hidden;
-}
-.chat-usage-cache { color: var(--ok); }
-.chat-usage-cost { color: var(--ink-3); font-weight: 500; }
-
-.chat-conversation :deep(.pcp-stream) {
-  max-width: 760px;
-  width: 100%;
-  margin: 0 auto;
-}
-
-.chat-conversation-composer {
-  padding: 8px 16px 16px;
-  max-width: 760px;
-  width: 100%;
-  margin: 0 auto;
-  box-sizing: border-box;
-}
-
-/* ── Morph transition ──────────────────────────────────────────────── */
-
-.chat-morph-enter-active,
-.chat-morph-leave-active {
-  transition: opacity 180ms ease, transform 240ms var(--ease-fluid);
-}
-
-.chat-morph-enter-from {
-  opacity: 0;
-  transform: translateY(8px);
-}
-
-.chat-morph-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .chat-morph-enter-active,
-  .chat-morph-leave-active {
-    transition: none;
-  }
-  .chat-morph-enter-from,
-  .chat-morph-leave-to {
-    transform: none;
-  }
 }
 </style>

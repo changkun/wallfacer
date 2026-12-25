@@ -126,7 +126,7 @@ function onKeydown(e: KeyboardEvent) {
   transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 .spectrum-stop--passed .spectrum-dot { border-color: var(--accent); }
-.spectrum-stop--active { color: var(--accent); }
+.spectrum-stop--active { color: var(--accent-ink); }
 .spectrum-stop--active .spectrum-dot {
   border-color: var(--accent);
   box-shadow: 0 0 0 5px var(--accent-tint);
@@ -144,7 +144,7 @@ function onKeydown(e: KeyboardEvent) {
   max-width: 52ch;
   font-size: 15px;
   line-height: 1.6;
-  color: var(--text-secondary);
+  color: var(--ink-2);
 }
 .spectrum-human {
   margin: 10px auto 0;
@@ -156,7 +156,7 @@ function onKeydown(e: KeyboardEvent) {
   font-size: 10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-ink);
   margin-right: 6px;
 }
 

@@ -66,6 +66,27 @@ export function withAuthToken(url: string): string {
   return url + (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(key);
 }
 
+/**
+ * Sends a request and gives the answer as it came, for what api() cannot give:
+ * the exact text of a file, or the version of it in a header. A refusal, or no
+ * answer at all, throws an ApiError.
+ */
+export async function request(method: string, path: string, init: Omit<RequestInit, 'method'> = {}): Promise<Response> {
+  const headers = { ...authHeaders(), ...init.headers as Record<string, string> | undefined };
+  let res: Response;
+  try {
+    res = await fetch(path, { credentials: 'same-origin', ...init, method, headers });
+  } catch (e) {
+    if (init.signal?.aborted) throw e;
+    throw noAnswer();
+  }
+  if (res.ok) return res;
+  const data = parsed(await textOf(res, init.signal));
+  // Prefer a server-provided message over the status text.
+  const { message, code } = errorFields(data);
+  throw new ApiError(res.status, data, message || `The server answered with an error (${res.status}).`, code);
+}
+
 export async function api<T = unknown>(
   method: string,
   path: string,
@@ -73,32 +94,23 @@ export async function api<T = unknown>(
   signal?: AbortSignal,
 ): Promise<T> {
   const headers: Record<string, string> = { 'Accept': 'application/json' };
-  const key = getServerApiKey();
-  if (key) {
-    headers['Authorization'] = `Bearer ${key}`;
-  }
-  let payload: BodyInit | undefined;
-  if (body !== undefined) {
-    headers['Content-Type'] = 'application/json';
-    payload = JSON.stringify(body);
-  }
-  let res: Response;
-  let text: string;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await request(method, path, { headers, body: body === undefined ? undefined : JSON.stringify(body), signal });
+  return parsed(await textOf(res, signal)) as T;
+}
+
+const noAnswer = () => new ApiError(0, null, 'Wallfacer does not answer. Check that it is running, then try again.', 'unreachable');
+
+async function textOf(res: Response, signal?: AbortSignal | null): Promise<string> {
   try {
-    res = await fetch(path, { method, credentials: 'same-origin', headers, body: payload, signal });
-    text = await res.text();
+    return await res.text();
   } catch (e) {
     if (signal?.aborted) throw e;
-    throw new ApiError(0, null, 'Wallfacer does not answer. Check that it is running, then try again.', 'unreachable');
+    throw noAnswer();
   }
-  let data: unknown = null;
-  if (text) {
-    try { data = JSON.parse(text); } catch { data = text; }
-  }
-  if (!res.ok) {
-    // Prefer a server-provided message over the status text.
-    const { message, code } = errorFields(data);
-    throw new ApiError(res.status, data, message || `The server answered with an error (${res.status}).`, code);
-  }
-  return data as T;
+}
+
+function parsed(text: string): unknown {
+  if (!text) return null;
+  try { return JSON.parse(text); } catch { return text; }
 }

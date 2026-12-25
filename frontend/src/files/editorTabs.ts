@@ -1,312 +1,238 @@
-// Source of truth for the board's VS Code-style editor tabs. Lives in a store
-// (not BoardPage) so open files, their buffers, and dirty state survive
-// BoardPage unmounting (navigating to /chat and back) and editor DOM teardown:
-// the editor component rehydrates its text from `tab.content` on (re)mount.
-//
-// The board is a synthetic, pinned, non-closeable tab (id `board`) that is
-// always the implicit first tab; file tabs key off their workspace-relative
-// path. See specs/local/inline-file-panel.md.
+// The files that are open beside the board, with the text the person has
+// written in them. They live here and not in the editor, so that nothing is
+// lost when another page is opened. The board itself is the first tab.
 import { defineStore } from 'pinia';
-import { ref, computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { api } from '../api/client';
+import { basename, parentOf } from '../lib/paths';
+import { getStored, removeStored, setStored } from '../lib/storage';
+import { useConfigStore } from '../stores/config';
 import { useDialogStore } from '../ui/dialog';
+import { hasChanged, isGone, readFile, saveFile, whyNot } from './file';
 
 export const BOARD_TAB_ID = 'board';
 
-// Open tabs are persisted here so an accidental Cmd/Ctrl+W — which the browser
-// reserves to close the whole tab and a web page cannot intercept — is
-// recoverable: reopening the board restores the session. Only the tab identity
-// (path/workspace/preview) and the active tab are stored; content is re-fetched
-// from disk on restore, and unsaved edits are guarded separately by
-// beforeUnloadGuard (see below).
+// Browsers keep ⌘W for themselves, so a page can only bring the tabs back.
 const STORAGE_KEY = 'wallfacer-editor-tabs';
 
-interface PersistedTab {
-  path: string;
-  workspace: string;
-  preview: boolean;
-}
-interface PersistedSession {
-  tabs: PersistedTab[];
-  activeId: string;
-}
-
-function hasStorage(): boolean {
-  try { return typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function'; }
-  catch { return false; }
-}
-
-// beforeunload fires for every page-leave (Cmd/Ctrl+W, refresh, navigation).
-// Warn only when there are unsaved edits — a clean board is fully restored on
-// reopen, so nagging there would be noise. Returning a value (and setting the
-// deprecated returnValue) is what triggers the browser's native confirm dialog.
-export function beforeUnloadGuard(e: BeforeUnloadEvent, anyDirty: boolean): void {
-  if (!anyDirty) return;
-  e.preventDefault();
-  e.returnValue = '';
-}
-
 export interface FileTab {
-  path: string;        // workspace-relative path; tab identity
+  /** The whole path, which also tells the tab from the others. */
+  path: string;
+  /** The folder of the workspace that the file is in. */
   workspace: string;
-  name: string;        // basename; disambiguated by parent dir on collision
-  content: string;     // live buffer; the editor reads/writes this
-  baseline: string;    // last-saved content; dirty = content !== baseline
-  // Preview (VS Code "temporary") tab: a single-click opens here in italics and
-  // the next single-click reuses this slot. Saving, double-click, or editing-
-  // then-navigating-away promotes it to a permanent (kept) tab.
+  /** Opened with one click: the next file opened so takes its place. */
   preview: boolean;
-  loading: boolean;
-  loadError: string | null;
+  /** 'waiting' until the tab is first looked at. */
+  state: 'waiting' | 'loading' | 'text' | 'binary' | 'failed';
+  problem: string;
+  size: number;
+  /** What the editor shows, and what of it is on disk under which version. */
+  text: string;
+  saved: string;
+  version: string;
+  /** What is on disk now, when it is neither what was read nor what was saved. */
+  disk: { text: string; version: string; gone: boolean } | null;
   saving: boolean;
-  saveError: string | null;
+  /** Why the last save failed. */
+  failure: string;
+  savedAt: number;
 }
 
-function basename(path: string): string {
-  const parts = path.split('/');
-  return parts[parts.length - 1] || path;
+function newTab(path: string, workspace: string, preview: boolean): FileTab {
+  return {
+    path, workspace, preview, state: 'waiting', problem: '', size: 0,
+    text: '', saved: '', version: '', disk: null, saving: false, failure: '', savedAt: 0,
+  };
 }
+
+const edited = (tab: FileTab) => tab.text !== tab.saved;
 
 export const useEditorTabsStore = defineStore('editorTabs', () => {
-  const tabs = ref<FileTab[]>([]);
-  const activeId = ref<string>(BOARD_TAB_ID);
+  const config = useConfigStore();
+  const dialog = useDialogStore();
 
-  function find(path: string): FileTab | undefined {
-    return tabs.value.find((t) => t.path === path);
-  }
+  // A file of another workspace stays open, with its text, until that
+  // workspace is opened again: the server gives and takes files of the open one.
+  const all = ref<FileTab[]>([]);
+  const tabs = computed(() => all.value.filter((t) => config.folders.includes(t.workspace)));
+  const chosen = ref(BOARD_TAB_ID);
+  const find = (path: string) => tabs.value.find((t) => t.path === path);
+  const activeId = computed<string>({
+    get: () => (find(chosen.value) ? chosen.value : BOARD_TAB_ID),
+    set: (id) => { chosen.value = id; },
+  });
+  /** The file whose editor is to take the focus. */
+  const focusWanted = ref('');
 
-  // Tab label, disambiguated by immediate parent directory only when two open
-  // tabs share a basename (e.g. two `index.ts`).
+  /** The folders in which the server makes a commit of each save. */
+  const repositories = ref<string[]>([]);
+  watch(() => tabs.value.length > 0 && config.foldersKey, async (needed) => {
+    if (!needed) return;
+    try {
+      const folders = await api<{ path: string; is_git_repo: boolean }[]>('GET', '/api/git/status');
+      repositories.value = folders.filter((f) => f.is_git_repo).map((f) => f.path);
+    } catch { /* Then the editor says nothing about commits. */ }
+  });
+
+  const isDirty = (path: string) => { const t = find(path); return !!t && edited(t); };
+
+  /** The name of the file, after its folder when another open one has the same. */
   function labelFor(tab: FileTab): string {
-    const collides = tabs.value.some((t) => t !== tab && t.name === tab.name);
-    if (!collides) return tab.name;
-    const parent = tab.path.split('/').slice(-2, -1)[0];
-    return parent ? `${parent}/${tab.name}` : tab.name;
+    const name = basename(tab.path);
+    const alone = tabs.value.every((t) => t === tab || basename(t.path) !== name);
+    return alone ? name : `${basename(parentOf(tab.path))}/${name}`;
   }
 
-  function isDirty(path: string): boolean {
-    const t = find(path);
-    return !!t && t.content !== t.baseline;
-  }
-
-  const anyDirty = computed(() => tabs.value.some((t) => t.content !== t.baseline));
-
-  // Open a file tab, or focus it if already open (no duplicate). Single-click
-  // (preview, the default) opens a temporary tab that the next preview reuses;
-  // pass { preview: false } (double-click) to open a kept tab. Content is
-  // fetched lazily; the tab appears immediately in a loading state.
-  async function openFile(
-    workspace: string,
-    path: string,
-    opts: { preview?: boolean } = {},
-  ): Promise<void> {
-    const asPreview = opts.preview ?? true;
-    const existing = find(path);
-    if (existing) {
-      activeId.value = path;
-      if (!asPreview) existing.preview = false; // an explicit open pins it
-      return;
+  /** Opens a file, or shows it when it is open. With keep it stays open when the next one is looked at. */
+  function openFile(workspace: string, path: string, options: { keep?: boolean; focus?: boolean } = {}) {
+    const there = find(path);
+    if (there) {
+      if (options.keep) there.preview = false;
+    } else {
+      const slot = all.value.findIndex((t) => t.preview && tabs.value.includes(t));
+      const tab = newTab(path, workspace, !options.keep);
+      if (slot >= 0 && !options.keep) all.value.splice(slot, 1, tab);
+      else all.value.push(tab);
     }
-    // Reuse the existing preview slot: a clean preview is replaced in place; a
-    // dirty preview is kept (promoted) so its edits survive.
-    let insertAt = tabs.value.length;
-    if (asPreview) {
-      const pvIdx = tabs.value.findIndex((t) => t.preview);
-      if (pvIdx >= 0) {
-        const pv = tabs.value[pvIdx];
-        if (pv.content !== pv.baseline) {
-          pv.preview = false;
-        } else {
-          tabs.value.splice(pvIdx, 1);
-          insertAt = pvIdx;
-        }
+    chosen.value = path;
+    if (options.focus) focusWanted.value = path;
+  }
+
+  watch(() => find(activeId.value), (tab) => { if (tab?.state === 'waiting') void look(tab); });
+
+  const looks = new Map<string, number>();
+  /** Reads a file, for the first time or because it may have changed. */
+  async function look(tab: FileTab) {
+    const turn = (looks.get(tab.path) ?? 0) + 1;
+    looks.set(tab.path, turn);
+    // An answer from before a save, or before a later look, is out of date.
+    const { version } = tab;
+    const late = () => looks.get(tab.path) !== turn || tab.saving || tab.version !== version || !all.value.includes(tab);
+    const first = tab.state !== 'text';
+    if (first) tab.state = 'loading';
+    try {
+      const now = await readFile(tab.workspace, tab.path);
+      if (late()) return;
+      if (now.kind === 'binary') {
+        if (first || !edited(tab)) Object.assign(tab, { state: 'binary', size: now.size });
+      } else if (first || !edited(tab) || now.text === tab.text) {
+        Object.assign(tab, { state: 'text', text: now.text, saved: now.text, version: now.version, disk: null });
+      } else {
+        tab.disk = now.version === tab.version ? null : { text: now.text, version: now.version, gone: false };
       }
+    } catch (e) {
+      if (late()) return;
+      if (first) Object.assign(tab, { state: 'failed', problem: whyNot(e) });
+      else if (isGone(e)) tab.disk = { text: '', version: '', gone: true };
+      // Otherwise the text that was read stays; the save will tell.
     }
-    tabs.value.splice(insertAt, 0, {
-      path,
-      workspace,
-      name: basename(path),
-      content: '',
-      baseline: '',
-      preview: asPreview,
-      loading: true,
-      loadError: null,
-      saving: false,
-      saveError: null,
-    });
-    activeId.value = path;
-    await loadContent(path);
   }
 
-  // Fetch a tab's content from disk into its live buffer. Mutates through the
-  // reactive proxy (find), not the pushed raw object — Vue wraps array elements
-  // in a proxy, so writing the raw reference changes the value without firing
-  // reactivity, leaving the editor stuck on "Loading…".
-  async function loadContent(path: string): Promise<void> {
-    const live = find(path);
-    if (!live) return;
+  /** Reads the open files again that are in one of these folders. */
+  function lookAgain(folders: string[] | null) {
+    for (const tab of tabs.value) {
+      if (tab.state === 'waiting' || tab.state === 'loading' || tab.saving) continue;
+      if (!folders || folders.includes(parentOf(tab.path))) void look(tab);
+    }
+  }
+
+  function setText(path: string, text: string) {
+    const tab = find(path);
+    if (!tab) return;
+    tab.text = text;
+    if (edited(tab)) tab.preview = false;
+  }
+
+  /** Saves what was written. When the file has changed meanwhile, it is left alone and the tab says so. */
+  async function save(path: string) {
+    const tab = find(path);
+    if (!tab || tab.state !== 'text' || tab.saving) return;
+    tab.preview = false;
+    if (!edited(tab) || tab.disk) return;
+    await write(tab, tab.version);
+  }
+
+  /** Saves over what is on disk now. */
+  async function overwrite(path: string) {
+    const tab = find(path);
+    // It names what the person was told about; a still newer change is told too.
+    if (tab?.disk && !tab.saving) await write(tab, tab.disk.version);
+  }
+
+  async function write(tab: FileTab, startedFrom: string) {
+    const { text } = tab;
+    tab.saving = true;
+    tab.failure = '';
+    let changed = false;
     try {
-      const url = `/api/explorer/file?workspace=${encodeURIComponent(live.workspace)}&path=${encodeURIComponent(live.path)}`;
-      const res = await api<{ content: string }>('GET', url);
-      const text = typeof res === 'string' ? res : (res.content ?? JSON.stringify(res, null, 2));
-      live.content = text;
-      live.baseline = text;
-    } catch (e: unknown) {
-      live.loadError = e instanceof Error ? e.message : 'Failed to load file.';
+      const version = await saveFile(tab.workspace, tab.path, text, startedFrom);
+      // The person may have gone on writing.
+      Object.assign(tab, { saved: text, version, disk: null, savedAt: Date.now() });
+    } catch (e) {
+      changed = hasChanged(e);
+      if (!changed) tab.failure = whyNot(e);
     } finally {
-      live.loading = false;
+      tab.saving = false;
     }
+    if (changed) await look(tab);
   }
 
-  function focus(id: string): void {
-    if (id === BOARD_TAB_ID || find(id)) activeId.value = id;
+  const discard = (tab: FileTab) => dialog.confirm({
+    title: 'Discard your changes?',
+    message: `What you changed in ${basename(tab.path)} is not saved.`,
+    confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true,
+  });
+
+  /** Takes what is on disk instead of what was written. */
+  async function reload(path: string) {
+    const tab = find(path);
+    if (!tab?.disk || (edited(tab) && !(await discard(tab))) || !tab.disk) return;
+    Object.assign(tab, { text: tab.disk.text, saved: tab.disk.text, version: tab.disk.version, disk: null, failure: '' });
   }
 
-  // Promote a preview tab to a permanent (kept) one. Triggered by saving and by
-  // double-click.
-  function promote(path: string): void {
-    const t = find(path);
-    if (t) t.preview = false;
+  async function retry(path: string) {
+    const tab = find(path);
+    if (tab?.state === 'failed') await look(tab);
   }
 
-  function setContent(path: string, text: string): void {
-    const t = find(path);
-    if (t) t.content = text;
+  /** Closes a file and shows its neighbor. */
+  async function close(path: string) {
+    const tab = find(path);
+    if (!tab || (edited(tab) && !(await discard(tab)))) return;
+    const at = tabs.value.indexOf(tab);
+    const next = tabs.value[at + 1] ?? tabs.value[at - 1];
+    if (activeId.value === path) chosen.value = next?.path ?? BOARD_TAB_ID;
+    all.value.splice(all.value.indexOf(tab), 1);
   }
-
-  async function save(path: string): Promise<void> {
-    const t = find(path);
-    if (!t || t.saving || t.loading) return;
-    // A clean tab has nothing to write: just pin it (Cmd/Ctrl+S on a freshly
-    // opened preview). Skipping the PUT avoids touching the file's mtime and
-    // tripping the file-watch stream into a spurious reload.
-    if (t.content === t.baseline) {
-      t.preview = false;
-      return;
-    }
-    t.saving = true;
-    t.saveError = null;
-    try {
-      await api('PUT', '/api/explorer/file', { workspace: t.workspace, path: t.path, content: t.content });
-      t.baseline = t.content;
-      t.preview = false; // saving keeps the tab (VS Code preview → permanent)
-    } catch (e: unknown) {
-      t.saveError = e instanceof Error ? e.message : 'Failed to save file.';
-    } finally {
-      t.saving = false;
-    }
-  }
-
-  // Close a file tab. The board tab is pinned and never closes. A dirty tab runs
-  // the shared discard guard first; declining keeps the tab open. When the
-  // active tab closes, focus falls to its right neighbor, else left, else the
-  // board.
-  async function close(id: string): Promise<void> {
-    if (id === BOARD_TAB_ID) return;
-    const idx = tabs.value.findIndex((t) => t.path === id);
-    if (idx < 0) return;
-    const t = tabs.value[idx];
-    if (t.content !== t.baseline) {
-      const dialog = useDialogStore();
-      const ok = await dialog.confirm({
-        title: 'Discard changes?',
-        message: `You have unsaved edits to ${t.name}. Discard them?`,
-        confirmLabel: 'Discard',
-        cancelLabel: 'Keep editing',
-        danger: true,
-      });
-      if (!ok) return;
-    }
-    tabs.value.splice(idx, 1);
-    if (activeId.value === id) {
-      const next = tabs.value[idx] ?? tabs.value[idx - 1];
-      activeId.value = next ? next.path : BOARD_TAB_ID;
-    }
-  }
-
-  // --- Session persistence: survive an accidental browser-tab close ---
-
-  function persist(): void {
-    if (!hasStorage()) return;
-    try {
-      if (tabs.value.length === 0) {
-        localStorage.removeItem(STORAGE_KEY);
-        return;
-      }
-      const session: PersistedSession = {
-        tabs: tabs.value.map((t) => ({ path: t.path, workspace: t.workspace, preview: t.preview })),
-        activeId: activeId.value,
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
-    } catch { /* quota or serialization — best-effort */ }
-  }
-
-  // Persist on structural changes only. The getter reads path/workspace/preview
-  // and activeId, so editing a buffer (content) does not trigger a write.
-  watch(
-    () =>
-      tabs.value.map((t) => `${t.path} ${t.workspace} ${t.preview ? 1 : 0}`).join('') +
-      '|' +
-      activeId.value,
-    persist,
-  );
 
   let restored = false;
-  // Rebuild the open-tab session saved by a prior page (re-fetching content from
-  // disk). Once per app lifetime — the store outlives BoardPage, so repeat mounts
-  // must not re-restore over the live set.
-  function restore(): void {
+  /** Opens the files again that were open when the page was left. */
+  function restore() {
     if (restored) return;
     restored = true;
-    if (!hasStorage()) return;
-    let session: PersistedSession | null = null;
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) session = JSON.parse(raw) as PersistedSession;
-    } catch { return; }
-    if (!session || !Array.isArray(session.tabs)) return;
-    for (const s of session.tabs) {
-      if (!s || typeof s.path !== 'string' || typeof s.workspace !== 'string') continue;
-      if (find(s.path)) continue;
-      tabs.value.push({
-        path: s.path,
-        workspace: s.workspace,
-        name: basename(s.path),
-        content: '',
-        baseline: '',
-        preview: !!s.preview,
-        loading: true,
-        loadError: null,
-        saving: false,
-        saveError: null,
-      });
-      void loadContent(s.path);
+    let kept: { tabs?: Pick<FileTab, 'path' | 'workspace' | 'preview'>[]; activeId?: string };
+    try { kept = JSON.parse(getStored(STORAGE_KEY) ?? '{}'); } catch { return; }
+    for (const t of kept.tabs ?? []) {
+      if (all.value.every((open) => open.path !== t.path)) all.value.push(newTab(t.path, t.workspace, !!t.preview));
     }
-    if (session.activeId === BOARD_TAB_ID || find(session.activeId)) {
-      activeId.value = session.activeId;
-    }
+    if (kept.activeId && chosen.value === BOARD_TAB_ID) chosen.value = kept.activeId;
   }
+  watch(() => JSON.stringify({ tabs: all.value.map(({ path, workspace, preview }) => ({ path, workspace, preview })), activeId: chosen.value }), (now) => {
+    if (all.value.length) setStored(STORAGE_KEY, now);
+    else removeStored(STORAGE_KEY);
+  });
 
-  // Native confirm before unloading with unsaved edits. Long-lived so it guards
-  // any route (a dirty buffer survives navigating to /chat), unlike the board's
-  // own mount-scoped listeners.
+  // On every page, for the text is kept on every page.
   if (typeof window !== 'undefined') {
-    window.addEventListener('beforeunload', (e) => beforeUnloadGuard(e, anyDirty.value));
+    window.addEventListener('beforeunload', (e) => {
+      if (!all.value.some(edited)) return;
+      e.preventDefault();
+      e.returnValue = true; // Some browsers ask only for this one.
+    });
   }
 
   return {
-    tabs,
-    activeId,
-    labelFor,
-    find,
-    isDirty,
-    anyDirty,
-    openFile,
-    focus,
-    promote,
-    setContent,
-    save,
-    close,
-    restore,
+    tabs, activeId, focusWanted, repositories, find, isDirty, labelFor,
+    openFile, lookAgain, setText, save, overwrite, reload, retry, close, restore,
   };
 });

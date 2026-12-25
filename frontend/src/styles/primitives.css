@@ -22,9 +22,6 @@ button {
   text-transform: uppercase;
   color: var(--ink-3);
 }
-.muted {
-  color: var(--ink-3);
-}
 .link {
   display: inline-flex;
   align-items: center;
@@ -72,11 +69,6 @@ button {
     color var(--dur-hover),
     border-color var(--dur-hover),
     opacity 0.14s;
-}
-@media (max-width: 720px) {
-  .btn {
-    min-height: 36px;
-  }
 }
 .btn:hover {
   background: var(--accent);
@@ -153,6 +145,15 @@ button {
   padding: 0 11px;
   font-size: var(--fs-10);
 }
+/* A finger needs more room than a pointer. */
+@media (max-width: 720px) {
+  .btn,
+  .btn.sm {
+    height: 34px;
+    padding: 0 14px;
+    font-size: 12.5px;
+  }
+}
 .btn.block {
   width: 100%;
 }
@@ -225,10 +226,6 @@ button {
   background: var(--tint-neutral);
   border-color: var(--rule-2);
   color: var(--ink-2);
-}
-.pill-brand {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
 }
 .pill-ok {
   background: var(--tint-green);

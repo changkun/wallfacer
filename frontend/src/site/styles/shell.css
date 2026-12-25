@@ -19,7 +19,7 @@ html:has(.page-shell) {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-size: 16px;
   line-height: 1.6;
-  color: var(--text);
+  color: var(--ink);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -27,13 +27,13 @@ html:has(.page-shell) {
 }
 
 :where(.page-shell) a {
-  color: var(--accent);
+  color: var(--accent-ink);
   text-decoration: none;
   transition: color 0.2s;
 }
 
 :where(.page-shell) a:hover {
-  color: var(--accent-hover);
+  color: var(--accent-2);
 }
 
 /* ===== Typography ===== */
@@ -44,7 +44,7 @@ html:has(.page-shell) {
   font-family: 'Inter', sans-serif;
   font-weight: 600;
   line-height: 1.1;
-  color: var(--text);
+  color: var(--ink);
   letter-spacing: -0.025em;
 }
 
@@ -81,7 +81,7 @@ html:has(.page-shell) {
   transform: translateX(-50%);
   width: min(400px, 60%);
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--border-strong), transparent);
+  background: linear-gradient(90deg, transparent, var(--rule-2), transparent);
 }
 
 :where(.page-shell) .section-container {
@@ -96,7 +96,7 @@ html:has(.page-shell) {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.15em;
-  color: var(--accent);
+  color: var(--accent-ink);
   margin-bottom: 12px;
   text-align: center;
   font-family: ui-monospace, 'SF Mono', 'Fira Code', Menlo, monospace;

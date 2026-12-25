@@ -15,17 +15,14 @@ affects:
   - frontend/src/board/TrashModal.vue
   - frontend/src/terminal/DockWorkspace.vue
   - frontend/src/terminal/TerminalPanel.vue
-  - frontend/src/files/ExplorerPanel.vue
-  - frontend/src/files/EditorTabStrip.vue
-  - frontend/src/files/FileEditor.vue
+  - frontend/src/files/
   - frontend/src/styles/command-palette.css
   - frontend/src/styles/workspace-picker.css
-  - frontend/src/styles/explorer.css
   - frontend/src/styles/dock.css
   - frontend/src/styles/modal.css
 effort: large
 created: 2026-09-05
-updated: 2026-09-05
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -52,10 +49,7 @@ moves every overlay onto them.
   `KeyboardShortcutsModal.vue`, `DeviceSignInModal.vue` (3 hex),
   `TrashModal.vue`.
 - `DockWorkspace.vue` + `dock.css` (163): regions, gutters, maximize;
-  `TerminalPanel.vue` (xterm theme from `--terminal-*` tokens);
-  `ExplorerPanel.vue` (19 scoped, `explorer.css` 195 with 3
-  `backdrop-filter`); `EditorTabStrip.vue` (146 scoped), `FileEditor.vue`
-  (89 scoped, CodeMirror theme from `data-theme`).
+  `TerminalPanel.vue` (xterm theme from `--terminal-*` tokens).
 - `modal.css` overlay and `.modal-card` (the wide variant is owned by the
   task-detail child).
 
@@ -85,16 +79,69 @@ tasks as `.rows` with a Restore `.btn.sm.ghost`.
 
 `.dock-region` on `--bg-sunk` with a 1px `--rule` toward the editor; gutters
 4px, `--accent-line` on hover; the maximized state fills the main card. Panel
-headers (terminal tabs, explorer title) are `.tabs`. The explorer tree reuses
-the plan child's tree row (34px, radius 12, `--bg-card` active). The terminal
-reads the new `--terminal-*` tokens; the CodeMirror theme in `FileEditor`
-maps to the ramp and `--bg-sunk` instead of one-dark. Editor tabs are `.tabs`
-with a dirty dot in `--warn` and a close `.icon-btn` on hover.
+headers are `.tabs`. The terminal reads the `--terminal-*` tokens.
+
+### Files
+
+`ExplorerPanel.vue` stands beside the board and lists every folder of the
+workspace as one tree, each folder under its name, open at first. `fileTree.ts`
+holds which folders are open, so they are the same when the panel comes back.
+Git's own data is left out. A folder that is loading, empty or could not be read
+says so in its place.
+
+The tree works from the keyboard as the ARIA pattern describes: one row takes the
+focus with Tab, the arrow keys go on from there, Space looks at a file and Enter
+opens it to write in. A click looks at a file, a double click keeps it.
+
+Below the tree, `TaskPrompts.vue` lists the tasks whose prompt can still be
+changed. It is closed until the person opens it and takes less than half of the
+height, so that the files keep theirs.
+
+The edge of the panel sets its width, with the pointer and with the arrow keys,
+between 200 px and half of the window; the width is remembered. A window of 720
+px or less shows the panel in place of the board, until a file is chosen.
+
+### Editor
+
+Open files are tabs above the board (`EditorTabStrip.vue`), with the board as the
+first; without an open file there is no strip. The strip stands beside the panel,
+so the list does not move when the first file is opened. A file that was only
+looked at has its name in italics, and the next one takes its place. A dot marks
+text that is not saved, and closing such a file asks first.
+
+`editorTabs.ts` holds the text of each file, and not the editor, so that nothing
+is lost when another page is opened. A file belongs to a folder of a workspace;
+while another workspace is open its tab is hidden and its text is kept.
+
+The editor shows the text exactly as it is on disk: its line ends, a mark at its
+beginning, and JSON as it was written. What is not UTF-8 text is named as a
+binary file with its size, because a save would destroy it. A file above the limit
+is named with its size and the limit.
+
+| What happens | What the editor does |
+|---|---|
+| The file changes on disk, nothing is unsaved | It shows the new text and keeps the place in it. |
+| The file changes on disk, there is unsaved text | A bar says so and offers **See the differences**, **Reload** and **Overwrite**. Save rests until the person has chosen. |
+| The file is deleted | A bar says so and offers to save the text again. |
+| A save finds another version than it started from | As for a change with unsaved text. Nothing is overwritten. |
+| A save fails | The reason stands above the text, which stays unsaved. |
+| The person goes on writing during a save | What came after stays unsaved. |
+
+**Overwrite** names the version that the person was told about, so a still newer
+change is told as well. In a git repository each save makes a commit, and the
+editor says that before the save.
+
+`folderChanges.ts` keeps one stream of changes for the tree and all open files,
+because a browser has only six connections to a server. It rests while the page
+is out of sight; when it begins again, everything is read again. A file is read
+when a folder that holds it has changed, and its version tells whether it is new.
 
 ## Testing Strategy
 
 - Existing `stores/dock.test.ts`, `dialog.test.ts`, `toast.test.ts`,
-  `editorTabs.test.ts`, `useDeviceSignIn.test.ts` stay. Add
+  `useDeviceSignIn.test.ts` stay. `files/files.test.ts` drives the tree, the
+  tabs and the editor as a person does, against a server that checks versions;
+  `files/compare.test.ts` covers the differences of two texts. Add
   `components/CommandPalette.test.ts`: groups render, arrow keys move the
   selected row, Enter navigates; `components/ConfirmDialog.test.ts`: danger
   variant class.
@@ -122,11 +169,8 @@ the workspace picker and editor are 720 dialogs of `.rows` cards. The folder
 browser the picker and editor duplicated is one `FolderBrowser.vue` fed the
 parent's `useFolderBrowser` state. The dock regions sit on `--bg-sunk` with a
 hairline toward the editor and accent gutters; the terminal tab bar is the
-underline tab strip (its styles had been lost with the status bar); the
-explorer reuses the plan tree row; editor tabs are underline tabs with a warn
-dot for dirty files; `FileEditor` reads `lib/editorTheme.ts`, a CodeMirror
-theme and highlight style on the tokens, and `@codemirror/theme-one-dark` is
-gone. `lib/statusPill.ts` is the one status to pill map for the sheet, the
+underline tab strip; `files/editorTheme.ts` is a CodeMirror theme and highlight
+style on the tokens, and `@codemirror/theme-one-dark` is gone. `lib/statusPill.ts` is the one status to pill map for the sheet, the
 palette, the trash and the explorer. Tests: `CommandPalette.test.ts`,
 `ConfirmDialog.test.ts`, `editorTheme.test.ts`, `statusPill.test.ts`; the
 guard covers every listed file. Scenes `palette` and `dock` are new, `picker`

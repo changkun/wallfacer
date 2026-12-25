@@ -16,7 +16,7 @@ export const docIndex: DocEntry[] = [
   { slug: 'board', title: "Board", section: "Use Wallfacer", desc: "Write tasks, start them, check and accept the results." },
   { slug: 'chat', title: "Chat", section: "Use Wallfacer", desc: "Talk to an agent about the project, and let it write specs and tasks." },
   { slug: 'plan', title: "Plan", section: "Use Wallfacer", desc: "Write specs, comment on them, and turn them into tasks." },
-  { slug: 'agent-graph', title: "Agent Graph", section: "Use Wallfacer", desc: "Define agents and put them together into fleets." },
+  { slug: 'agent-graph', title: "Agents and fleets", section: "Use Wallfacer", desc: "Define agents and put them together into fleets." },
   { slug: 'routines', title: "Routines", section: "Use Wallfacer", desc: "Tasks that start again and again." },
   { slug: 'whiteboard', title: "Whiteboard", section: "Use Wallfacer", desc: "A canvas to draw on, for each workspace." },
   { slug: 'artifacts', title: "Artifacts", section: "Use Wallfacer", desc: "Pages that agents have made, to look at in the console." },

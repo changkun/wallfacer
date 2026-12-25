@@ -1,131 +1,97 @@
 <script setup lang="ts">
-// One open file tab's editor pane, backed by CodeMirror 6. The buffer lives in
-// the editorTabs store (the source of truth that survives BoardPage unmount),
-// so this component is a thin view: the store seeds the initial doc, edits flow
-// back via setContent, and async loads / external changes are pushed into the
-// view. CodeMirror is constructed in onMounted only, so vite-ssg's prerender
-// (which has no DOM) never touches it.
-import { onMounted, onBeforeUnmount, ref, shallowRef, computed, watch } from 'vue';
-import { EditorView, keymap } from '@codemirror/view';
-import { EditorState, Compartment } from '@codemirror/state';
-import { basicSetup } from 'codemirror';
-import { indentWithTab } from '@codemirror/commands';
-import { LanguageDescription } from '@codemirror/language';
-import { languages } from '@codemirror/language-data';
-import { consoleTheme } from './editorTheme';
+// One open file: what it is called, whether it is saved, and its text. When the
+// file was changed by someone else meanwhile, it says so and waits for the
+// person to choose.
+import { computed, nextTick, ref, watch } from 'vue';
+import { bytes, time } from '../lib/format';
+import { basename } from '../lib/paths';
+import AppDialog from '../ui/AppDialog.vue';
+import AppIcon from '../ui/AppIcon.vue';
+import { hint } from '../ui/shortcuts';
+import DiffFileView from '../task/open/DiffFileView.vue';
+import CodeEditor from './CodeEditor.vue';
+import { compare } from './compare';
 import { useEditorTabsStore } from './editorTabs';
+import { useFileTreeStore } from './fileTree';
 
 const props = defineProps<{ path: string }>();
 const tabs = useEditorTabsStore();
+const tree = useFileTreeStore();
 
 const tab = computed(() => tabs.find(props.path));
-const dirty = computed(() => tabs.isDirty(props.path));
+const edited = computed(() => tabs.isDirty(props.path));
+const name = computed(() => basename(props.path));
 
-const host = ref<HTMLElement | null>(null);
-const view = shallowRef<EditorView | null>(null);
-const languageConf = new Compartment();
-const themeConf = new Compartment();
-// True while we push store→view, so the update listener doesn't echo back into
-// the store (which would clobber the dirty baseline).
-let applyingExternal = false;
-let themeObserver: MutationObserver | null = null;
-
-// The app writes the resolved theme to <html data-theme>; the console theme
-// reads tokens, so only the dark flag (CodeMirror's own light/dark class)
-// needs to follow it.
-function activeTheme() {
-  return consoleTheme(document.documentElement.getAttribute('data-theme') === 'dark');
-}
-
-function onSave() {
-  void tabs.save(props.path);
-}
-
-// Lazily load the language for this filename (keeps grammars out of the main
-// bundle). Plain text when the extension is unknown.
-async function loadLanguage(path: string) {
-  const desc = LanguageDescription.matchFilename(languages, path.split('/').pop() || path);
-  if (!desc) return;
-  try {
-    const support = await desc.load();
-    view.value?.dispatch({ effects: languageConf.reconfigure(support) });
-  } catch {
-    /* unknown / failed grammar: leave as plain text */
-  }
-}
-
-onMounted(() => {
-  if (!host.value) return;
-  const state = EditorState.create({
-    doc: tab.value?.content ?? '',
-    extensions: [
-      basicSetup,
-      keymap.of([
-        { key: 'Mod-s', preventDefault: true, run: () => { onSave(); return true; } },
-        indentWithTab,
-      ]),
-      languageConf.of([]),
-      themeConf.of(activeTheme()),
-      EditorView.updateListener.of((u) => {
-        if (u.docChanged && !applyingExternal) {
-          tabs.setContent(props.path, u.state.doc.toString());
-        }
-      }),
-    ],
-  });
-  view.value = new EditorView({ state, parent: host.value });
-  void loadLanguage(props.path);
-
-  themeObserver = new MutationObserver(() => {
-    view.value?.dispatch({ effects: themeConf.reconfigure(activeTheme()) });
-  });
-  themeObserver.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ['data-theme', 'data-palette'],
-  });
+const said = computed(() => {
+  const t = tab.value;
+  if (t?.state !== 'text') return '';
+  if (t.saving) return 'Saving…';
+  if (edited.value) return tabs.repositories.includes(t.workspace) ? 'Not saved. Saving also makes a commit.' : 'Not saved';
+  return t.savedAt ? `Saved ${time(t.savedAt)}` : '';
 });
 
-// Push external content changes (async load completing, or a future reload)
-// into the view without echoing back through the update listener.
-watch(
-  () => tab.value?.content,
-  (next) => {
-    const v = view.value;
-    if (!v || next == null || next === v.state.doc.toString()) return;
-    applyingExternal = true;
-    v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: next } });
-    applyingExternal = false;
-  },
-);
+const comparing = ref(false);
+const changes = computed(() => (comparing.value && tab.value?.disk ? compare(tree.placeOf(tab.value.workspace, props.path), tab.value.text, tab.value.disk.text) : null));
+watch(() => tab.value?.disk, (disk) => { if (!disk) comparing.value = false; });
 
-onBeforeUnmount(() => {
-  themeObserver?.disconnect();
-  view.value?.destroy();
-});
+const editor = ref<InstanceType<typeof CodeEditor> | null>(null);
+watch(() => tabs.focusWanted === props.path && !!editor.value, async (wanted) => {
+  if (!wanted) return;
+  tabs.focusWanted = '';
+  await nextTick();
+  editor.value?.focus();
+}, { immediate: true, flush: 'post' });
 </script>
 
 <template>
-  <section v-if="tab" class="file-editor">
-    <div class="file-editor__toolbar">
-      <span class="file-editor__path" :title="tab.path">{{ tab.path }}</span>
-      <span class="file-editor__spacer" />
-      <span v-if="tab.saveError" class="file-editor__error" :title="tab.saveError">save failed</span>
+  <section v-if="tab" class="file-editor" :aria-label="name">
+    <header>
+      <span class="file-editor__path" :title="tab.path"><bdi>{{ tree.placeOf(tab.workspace, tab.path) }}</bdi></span>
+      <span class="file-editor__said" role="status">{{ said }}</span>
       <button
-        type="button"
-        class="btn sm file-editor__save"
-        :disabled="tab.saving || !dirty"
-        :title="dirty ? 'Save (Cmd/Ctrl+S)' : 'No unsaved changes'"
-        @click="onSave"
-      >{{ tab.saving ? 'Saving…' : 'Save' }}</button>
+        v-if="tab.state === 'text'" type="button" class="btn sm" :disabled="!edited || tab.saving || !!tab.disk"
+        :title="`Save (${hint('save')})`" @click="tabs.save(path)"
+      >Save</button>
+    </header>
+
+    <div v-if="tab.disk" class="file-editor__bar" role="alert">
+      <AppIcon name="warning" />
+      <p v-if="tab.disk.gone">This file was deleted on disk. {{ edited ? 'What you wrote is only here.' : 'Its text is only here.' }}</p>
+      <p v-else>This file was changed on disk while you were editing it. What you wrote is not saved.</p>
+      <template v-if="tab.disk.gone">
+        <button type="button" class="btn sm ghost" @click="tabs.close(path)">Close it</button>
+        <button type="button" class="btn sm" :disabled="tab.saving" @click="tabs.overwrite(path)">Save it again</button>
+      </template>
+      <template v-else>
+        <button type="button" class="btn sm ghost" @click="comparing = true">See the differences</button>
+        <button type="button" class="btn sm ghost" @click="tabs.reload(path)">Reload</button>
+        <button type="button" class="btn sm ghost danger" :disabled="tab.saving" @click="tabs.overwrite(path)">Overwrite</button>
+      </template>
     </div>
-    <div class="file-editor__body">
-      <div ref="host" class="file-editor__cm"></div>
-      <div v-if="tab.loading" class="file-editor__overlay">Loading…</div>
-      <div
-        v-else-if="tab.loadError"
-        class="file-editor__overlay file-editor__overlay--error"
-      >{{ tab.loadError }}</div>
+    <div v-if="tab.failure" class="file-editor__bar file-editor__bar--failed" role="alert">
+      <AppIcon name="alert" /><p>The file was not saved. {{ tab.failure }}</p>
     </div>
+
+    <CodeEditor v-if="tab.state === 'text'" ref="editor" class="file-editor__text" :text="tab.text" :name="name" @change="tabs.setText(path, $event)" />
+    <div v-else-if="tab.state === 'binary'" class="file-editor__none">
+      <AppIcon name="file" :size="24" />
+      <p>This is a binary file of {{ bytes(tab.size) }}. It has no text to show or change here.</p>
+    </div>
+    <div v-else-if="tab.state === 'failed'" class="file-editor__none" role="alert">
+      <AppIcon name="alert" :size="24" />
+      <p>The file cannot be shown. {{ tab.problem }}</p>
+      <button type="button" class="btn sm ghost" @click="tabs.retry(path)">Try again</button>
+    </div>
+    <p v-else class="file-editor__none" role="status">Loading…</p>
+
+    <AppDialog :open="comparing" size="wide" :title="name" description="Green lines are only on disk, red ones only in what you wrote." @close="comparing = false">
+      <DiffFileView v-if="changes" :file="changes" />
+      <template #foot>
+        <button type="button" class="btn ghost" @click="comparing = false">Keep editing</button>
+        <button type="button" class="btn ghost" @click="tabs.reload(path)">Reload</button>
+        <button type="button" class="btn ghost danger" :disabled="tab.saving" @click="tabs.overwrite(path)">Overwrite</button>
+      </template>
+    </AppDialog>
   </section>
 </template>
 
@@ -133,65 +99,89 @@ onBeforeUnmount(() => {
 .file-editor {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  background: var(--bg);
 }
-.file-editor__toolbar {
+.file-editor > header {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 36px;
-  padding: 0 12px;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 5px 12px 5px 16px;
   border-bottom: 1px solid var(--rule);
-  background: var(--bg-sunk);
-  font-size: 12px;
 }
+/* A long path loses its beginning, not the name of the file. */
 .file-editor__path {
-  font-family: var(--font-mono);
-  color: var(--ink-3);
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
+  direction: rtl;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
-  min-width: 0;
+  font: 12px var(--font-mono);
+  color: var(--ink-3);
 }
-.file-editor__spacer {
-  flex: 1;
+.file-editor__said {
+  font-size: 12px;
+  color: var(--ink-3);
 }
-.file-editor__error {
-  color: var(--err);
-  font-size: var(--fs-10);
-}
-.file-editor__body {
-  position: relative;
-  flex: 1;
-  min-height: 0;
+.file-editor__bar {
+  flex: none;
   display: flex;
-}
-.file-editor__cm {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
-.file-editor__cm :deep(.cm-editor) {
-  height: 100%;
-}
-.file-editor__cm :deep(.cm-editor.cm-focused) {
-  outline: none;
-}
-.file-editor__overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  background: var(--bg);
-  color: var(--ink-4);
+  gap: 8px;
+  padding: 7px 12px 7px 16px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--tint-amber);
   font-size: var(--fs-base);
 }
-.file-editor__overlay--error {
+.file-editor__bar > svg {
+  color: var(--warn);
+}
+.file-editor__bar--failed {
+  background: var(--tint-red);
+}
+.file-editor__bar--failed > svg {
   color: var(--err);
+}
+.file-editor__bar > p {
+  flex: 1 1 240px;
+  margin: 0;
+}
+.file-editor__text {
+  flex: 1;
+}
+.file-editor__none {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  padding: 24px;
+  color: var(--ink-3);
+  text-align: center;
+}
+.file-editor__none > p {
+  max-width: 46ch;
+  margin: 0;
+}
+@media (max-width: 720px) {
+  .file-editor > header:has(.file-editor__said:not(:empty)) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  header:has(.file-editor__said:not(:empty)) > .file-editor__path {
+    flex-basis: 100%;
+  }
+  .file-editor__said {
+    flex: 1;
+  }
 }
 </style>

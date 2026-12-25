@@ -17,7 +17,7 @@ Open Settings from the bottom of the sidebar or press `Cmd+,` (or `Ctrl+,`). The
 
 ### Harness tab
 
-**Default harness** is used by tasks and agents that name none (`WALLFACER_DEFAULT_SANDBOX`); not set, it is Claude Code. The harness of a task wins over that of its agent, and both win over the default. **Where keys are kept** is described under [System keyring storage](#system-keyring-storage).
+**Default harness** is used by tasks and agents that name none (`WALLFACER_DEFAULT_SANDBOX`); not set, it is Claude Code. The harness of a task wins over that of its agent, and both win over the default. The place of the keys is described under [Where keys are kept](#where-keys-are-kept).
 
 Below, each harness has a card. It says when the harness cannot be used and why. **Test** asks its agent a short question with the values in the card, before they are saved, and shows whether it answers. A test starts the same program as a task and leaves no card on the board. **Save** and **Discard** appear once something in the card is changed.
 
@@ -54,6 +54,27 @@ OpenRouter, and select a provider model using
 [OpenRouter's OpenCode setup](https://openrouter.ai/docs/cookbook/coding-agents/opencode-integration).
 Use the configured default or enter its provider/model identifier on the task.
 Wallfacer passes the model through to OpenCode.
+
+#### Where keys are kept
+
+In **Settings → Harness → Where keys are kept**, choose **Keyring of this
+computer**. Wallfacer moves saved provider tokens into the operating system keyring
+and leaves only `WALLFACER_SECRET_STORE=keyring` and a
+`WALLFACER_SECRET_BUNDLE` reference in `.env`. Ordinary settings remain in the
+file. This covers Claude, Anthropic gateway, OpenAI, Cursor, and OpenCode
+credentials saved by Wallfacer. Native CLI sign-ins and server authentication
+have their own storage.
+
+Unlock the keyring before saving or starting agents. On Linux, a running Secret
+Service and session bus are required. If a credential cannot be read, Wallfacer
+reports an error and prevents agent launch. It does not fall back to plaintext.
+Settings connection tests use temporary credentials without changing saved ones.
+
+For headless deployments, configuration-file storage remains the default. To
+move credentials back into the private `.env` file, explicitly select
+**Settings file** while the keyring is available. Moving a
+keyring-backed `.env` file to another machine also requires transferring or
+recreating its credential bundle; the reference alone is insufficient.
 
 ### Appearance tab
 
@@ -273,68 +294,59 @@ A plain `wallfacer run` fills these with the public secret-less client against `
 
 ## Keyboard shortcuts
 
-Press `?` anywhere to open this reference in the app. Shortcuts without modifiers are suppressed while focus is in a text input or a modal is open.
+Press `?` for this list. Keys without `Cmd` or `Ctrl` do nothing while you write in a field or while a dialog is open.
 
-### Global
+### Everywhere
 
 | Key | Action |
 |---|---|
-| `Cmd+K` / `Ctrl+K` | Command palette (tasks, specs, docs) |
-| `Cmd+,` / `Ctrl+,` | Open Settings |
-| `` Ctrl+` `` | Toggle the terminal panel (also the terminal button at the right of the top bar) |
-| `/` | Focus search |
-| `?` | Show keyboard shortcuts (also the keyboard button at the right of the top bar) |
+| `Cmd+K` / `Ctrl+K` | Search and run commands |
+| `Cmd+,` / `Ctrl+,` | Settings |
+| `` Ctrl+` `` | Open or close the terminal |
+| `?` | The list of keys |
 | `n` | New task |
-| `e` | Toggle file explorer |
-| `p` | Switch to Plan mode |
-| `Escape` | Close modal / cancel |
+| `e` | Open or close the files |
+| `p` | Switch between Board and Plan |
+| `c` | Open or close the chat |
+| `Escape` | Close what is on top |
 
-### Card navigation (Board)
-
-| Key | Action |
-|---|---|
-| `Enter` / `Space` | Open the focused task |
-| Arrow keys | Move focus between cards |
-| `s` | Start a backlog task |
-| `d` | Mark a waiting task done |
-| `r` | Resume a waiting task with a session, otherwise retry to backlog |
-| `t` | Run test verification |
-| `p` | Open the task in Plan mode |
-| `Escape` | Blur the card |
-
-### Forms
+### On the board
 
 | Key | Action |
 |---|---|
-| `Ctrl+Enter` / `Cmd+Enter` | Save |
-| `Escape` | Cancel |
+| `/` | Filter the tasks |
+| `Cmd+S` / `Ctrl+S` | Save the open file |
+
+### On a card with the focus
+
+| Key | Action |
+|---|---|
+| `Enter` | Open the task |
+| Arrow keys | Go to the next card |
+| `s` | Start |
+| `d` | Mark as done |
+| `r` | Resume or retry |
+| `t` | Test |
+| `p` | Plan |
+
+### In Plan
+
+| Key | Action |
+|---|---|
+| `d` | Dispatch the open spec |
+| `b` | Break the open spec down |
+
+### While writing
+
+| Key | Action |
+|---|---|
+| `Ctrl+Enter` / `Cmd+Enter` | Save or send |
 
 ## See also
 
 - [Getting Started](getting-started.md): installation and first run
 - [Concepts](concepts.md): the mental model and primitives
 - [Automation](automation.md): toggles, retries, and guard rails
-- [Agent Graph](agent-graph.md): custom agents, flows, and harness pinning
+- [Agents and fleets](agent-graph.md): your own agents and fleets, and the harness of each
 - [Workspaces](workspaces.md): folder sets and per-workspace settings
 - [Architecture](../internals/architecture.md): internals for contributors
-
-### System keyring storage
-
-In **Settings → Harness → Where keys are kept**, choose **Keyring of this
-computer**. Wallfacer moves saved provider tokens into the operating system keyring
-and leaves only `WALLFACER_SECRET_STORE=keyring` and a
-`WALLFACER_SECRET_BUNDLE` reference in `.env`. Ordinary settings remain in the
-file. This covers Claude, Anthropic gateway, OpenAI, Cursor, and OpenCode
-credentials saved by Wallfacer. Native CLI sign-ins and server authentication
-have their own storage.
-
-Unlock the keyring before saving or starting agents. On Linux, a running Secret
-Service and session bus are required. If a credential cannot be read, Wallfacer
-reports an error and prevents agent launch. It does not fall back to plaintext.
-Settings connection tests use temporary credentials without changing saved ones.
-
-For headless deployments, configuration-file storage remains the default. To
-move credentials back into the private `.env` file, explicitly select
-**Settings file** while the keyring is available. Moving a
-keyring-backed `.env` file to another machine also requires transferring or
-recreating its credential bundle; the reference alone is insufficient.

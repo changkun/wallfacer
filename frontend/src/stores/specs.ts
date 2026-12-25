@@ -1,205 +1,139 @@
-// The specs of the workspace, and the one that has the focus. Plan shows them;
-// the chat, the palette and Mission Control talk about the same one.
-
+// The specs of the workspace, folder by folder, and the one that has the focus.
+// Plan shows them; the chat, the palette and Mission Control talk about the
+// same one. Two folders can have a spec at the same path, so a spec is known by
+// both.
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { api } from '../api/client';
+import type { SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecStaleCandidate, SpecStaleCandidates, SpecTree } from '../api/types';
+import { reason } from '../ui/action';
 import { useToastStore } from '../ui/toast';
 
-export interface SpecMeta {
-  title?: string;
-  status?: string;
-  track?: string;
-  depends_on?: string[];
-  affects?: string[];
-  effort?: string;
-  created?: string;
-  updated?: string;
-  author?: string;
-  dispatched_task_id?: string | null;
-  // Drift-pipeline markers, present only while a spec is in testing.
-  implementation_commit?: string | null;
-  testing_pending?: string | null;
-  // doc marks a free-form, frontmatter-less file surfaced as a render-only
-  // node: no status, no lifecycle. The backend sets it; migrating the file
-  // (adopting frontmatter) turns it into a normal managed spec.
-  doc?: boolean;
-}
+/** A spec of the tree, with the lists that the server leaves out when they are empty. */
+export type Spec = SpecNode & { workspace: string; spec: SpecHeader; children: string[] };
 
-export interface SpecNode {
-  path: string;
-  spec: SpecMeta;
-  children: string[];
-  is_leaf: boolean;
-  depth: number;
-}
-
-export interface SpecProgress {
-  Complete: number;
-  Total: number;
-}
-
-export interface SpecIndexMeta {
-  path: string;
-  workspace: string;
-  title?: string;
-  modified?: string;
-}
-
-// SpecGroup is one workspace folder's self-contained spec tree. When a
-// workspace spans multiple folders that each have specs/, the navigation
-// renders each group separately (keyed by workspace) instead of merging them.
-export interface SpecGroup {
+/** The specs of one folder of the workspace. */
+export interface SpecFolder {
   workspace: string;
   label: string;
-  nodes: SpecNode[];
+  nodes: Spec[];
   progress: Record<string, SpecProgress>;
-  index: SpecIndexMeta | null;
+  /** Its specs/README.md. */
+  roadmap?: SpecIndex;
 }
 
-export interface SpecTreeData {
-  // Flat merged view (kept for the common single-folder case + back-compat).
-  nodes: SpecNode[];
-  index: SpecIndexMeta | null;
-  progress: Record<string, SpecProgress>;
-  // Per-folder groups; present when the server splits specs by folder.
-  groups?: SpecGroup[];
+function folderOf(group: SpecGroup): SpecFolder {
+  const nodes = (group.nodes ?? []).filter((n) => n.spec)
+    .map((n) => ({ ...n, workspace: group.workspace, spec: n.spec!, children: n.children ?? [] }));
+  return { workspace: group.workspace, label: group.label, nodes, progress: group.progress ?? {}, roadmap: group.index };
 }
 
 export const useSpecStore = defineStore('specs', () => {
-  const tree = ref<SpecNode[]>([]);
-  const treeProgress = ref<Record<string, SpecProgress>>({});
-  const treeIndex = ref<SpecIndexMeta | null>(null);
-  // Per-folder spec groups (empty/single for the common one-folder workspace;
-  // multiple when the workspace spans several folders with their own specs/).
-  const treeGroups = ref<SpecGroup[]>([]);
-  const treeLoading = ref(true);
+  const folders = ref<SpecFolder[]>([]);
+  /** The specs of all folders. */
+  const tree = ref<Spec[]>([]);
+  /** Whether the server has answered for this workspace. */
+  const loaded = ref(false);
+  const loading = ref(false);
+  /** Why the last load failed. What was there before stays. */
+  const error = ref('');
 
-  // Advisory stale-candidate scan results, keyed by spec path. Populated on
-  // demand (plan mount + manual rescan), not on every tree poll — the scan
-  // runs git log per complete spec.
-  const staleCandidates = ref<Record<string, { files: string[]; reason: string }>>({});
+  const focusedSpecPath = ref('');
+  const askedFolder = ref('');
+  const focusedTaskId = ref('');
+  const focusedTaskTitle = ref('');
+  const focusedTaskPrompt = ref('');
 
-  const focusedSpecPath = ref<string>('');
-  const focusedIsIndex = ref(false);
-  const focusedTaskId = ref<string>('');
-  const focusedTaskTitle = ref<string>('');
-  const focusedTaskPrompt = ref<string>('');
+  /** The spec at a path; without a folder, the first folder that has one. */
+  function find(path: string, folder = ''): Spec | undefined {
+    return folders.value.find((f) => (!folder || f.workspace === folder) && f.nodes.some((n) => n.path === path))
+      ?.nodes.find((n) => n.path === path);
+  }
+  const roadmapAt = (path: string, folder = '') => folders.value
+    .find((f) => f.roadmap?.path === path && (!folder || f.workspace === folder))?.roadmap;
 
-  const nodesByPath = computed(() => {
-    const m = new Map<string, SpecNode>();
-    for (const n of tree.value) m.set(n.path, n);
-    return m;
-  });
+  const focusedNode = computed(() => (focusedSpecPath.value ? find(focusedSpecPath.value, askedFolder.value) : undefined));
+  const focusedIndex = computed(() => (focusedSpecPath.value ? roadmapAt(focusedSpecPath.value, askedFolder.value) : undefined));
+  const focusedSpecFolder = computed(() => focusedNode.value?.workspace ?? focusedIndex.value?.workspace ?? askedFolder.value);
 
-  const focusedNode = computed(() =>
-    focusedSpecPath.value ? nodesByPath.value.get(focusedSpecPath.value) ?? null : null,
-  );
+  // Whether the workspace was seen without specs, so that the next one is its first.
+  let wasEmpty = false;
+  let announced = false;
 
-  // First-spec bootstrap choreography: when a previously empty spec tree
-  // gains its first node, auto-focus that node and surface a toast so the
-  // workspace transition reads as a single fluid event.
-  // Idempotent per session — reconnect-induced re-snapshots are ignored.
-  let bootstrapFired = false;
-  // The initial load (first applyTree) only establishes the baseline —
-  // whether the workspace already has specs or none. It must never be
-  // mistaken for the user creating their very first spec, or every fresh
-  // page load on a populated workspace would fire the bootstrap toast.
-  let initialLoadDone = false;
-
-  function maybeFireBootstrap(nextNodes: SpecNode[]) {
-    if (!initialLoadDone) {
-      initialLoadDone = true;
-      return;
-    }
-    if (bootstrapFired) return;
-    if (tree.value.length > 0 || nextNodes.length === 0) return;
-    bootstrapFired = true;
-    const first = [...nextNodes].sort((a, b) => a.path.localeCompare(b.path))[0];
-    if (!first?.path) return;
-    setTimeout(() => focusSpec(first.path), 130);
-    setTimeout(() => {
-      try {
-        useToastStore().push(
-          `Your first spec was created at ${first.path}. Rename or move it anytime.`,
-          { kind: 'success', timeout: 6000 },
-        );
-      } catch {
-        // toast store not ready (e.g. tests without pinia) — silently skip
-      }
-    }, 160);
+  function applyTree(answer: Partial<SpecTree>) {
+    const first = wasEmpty && !announced;
+    folders.value = (answer.groups ?? []).map(folderOf);
+    tree.value = folders.value.flatMap((f) => f.nodes);
+    loaded.value = true;
+    error.value = '';
+    wasEmpty = tree.value.length === 0;
+    if (first && !wasEmpty) announceFirst();
   }
 
-  function applyTree(data: Partial<SpecTreeData>) {
-    const nextNodes = data.nodes ?? [];
-    maybeFireBootstrap(nextNodes);
-    tree.value = nextNodes;
-    treeIndex.value = data.index ?? null;
-    treeProgress.value = data.progress ?? {};
-    treeGroups.value = data.groups ?? [];
-    treeLoading.value = false;
+  function announceFirst() {
+    announced = true;
+    const [spec] = [...tree.value].sort((a, b) => a.path.localeCompare(b.path));
+    focusSpec(spec.path, spec.workspace);
+    useToastStore().push(`Your first spec was created at ${spec.path}. You can rename or move the file.`, { kind: 'success' });
   }
 
   async function fetchTree() {
+    loading.value = true;
     try {
-      const data = await api<SpecTreeData>('GET', '/api/specs/tree');
-      applyTree(data);
+      applyTree(await api<SpecTree>('GET', '/api/specs/tree'));
     } catch (e) {
-      console.error('spec tree:', e);
-      treeLoading.value = false;
+      error.value = reason(e);
+    } finally {
+      loading.value = false;
     }
   }
 
-  interface StaleCandidatesResponse {
-    candidates: { path: string; files: string[]; reason: string }[];
+  /** Forgets everything, for another workspace. */
+  function clear() {
+    folders.value = [];
+    tree.value = [];
+    loaded.value = false;
+    error.value = '';
+    stale.value = [];
+    wasEmpty = false;
+    announced = false;
+    focusSpec('');
   }
 
-  async function fetchStaleCandidates() {
-    try {
-      const data = await api<StaleCandidatesResponse>('GET', '/api/specs/stale-candidates');
-      const map: Record<string, { files: string[]; reason: string }> = {};
-      for (const c of data.candidates ?? []) {
-        map[c.path] = { files: c.files, reason: c.reason };
-      }
-      staleCandidates.value = map;
-    } catch (e) {
-      console.error('stale candidates:', e);
-    }
+  // Asked for apart from the tree: the server reads the history of git for it.
+  const stale = ref<SpecStaleCandidate[]>([]);
+  /**
+   * What has changed since a complete spec was last updated. The server names
+   * only the path, so nothing is said where two folders have the same one.
+   */
+  function staleOf(spec: Spec): SpecStaleCandidate | undefined {
+    const candidate = stale.value.find((c) => c.path === spec.path);
+    return candidate && folders.value.filter((f) => f.nodes.some((n) => n.path === spec.path)).length === 1 ? candidate : undefined;
+  }
+  async function findStale(): Promise<number> {
+    stale.value = (await api<SpecStaleCandidates>('GET', '/api/specs/stale-candidates')).candidates ?? [];
+    return stale.value.length;
   }
 
-  async function dismissAllStaleCandidates(): Promise<number> {
-    const res = await api<{ dismissed: number }>('POST', '/api/specs/dismiss-stale-candidates');
-    await fetchStaleCandidates();
-    return res.dismissed ?? 0;
-  }
-
-  function focusSpec(path: string) {
+  /** Gives a spec, or the roadmap of a folder, the focus; '' takes it away. */
+  function focusSpec(path: string, folder = '') {
     focusedSpecPath.value = path;
-    focusedIsIndex.value = false;
-    focusedTaskId.value = '';
-    focusedTaskTitle.value = '';
-    focusedTaskPrompt.value = '';
-  }
-
-  function focusIndex() {
-    focusedSpecPath.value = treeIndex.value?.path ?? '';
-    focusedIsIndex.value = true;
+    askedFolder.value = folder;
     focusedTaskId.value = '';
     focusedTaskTitle.value = '';
     focusedTaskPrompt.value = '';
   }
 
   function focusTask(id: string, title: string, prompt: string) {
-    focusedSpecPath.value = '';
-    focusedIsIndex.value = false;
+    focusSpec('');
     focusedTaskId.value = id;
     focusedTaskTitle.value = title;
     focusedTaskPrompt.value = prompt;
   }
 
   return {
-    tree, treeProgress, treeIndex, treeGroups, treeLoading, staleCandidates,
-    focusedSpecPath, focusedIsIndex, focusedNode, focusedTaskId, focusedTaskTitle, focusedTaskPrompt,
-    applyTree, fetchTree, fetchStaleCandidates, dismissAllStaleCandidates, focusSpec, focusIndex, focusTask,
+    folders, tree, loaded, loading, error, find, applyTree, fetchTree, clear,
+    stale, staleOf, findStale,
+    focusedSpecPath, focusedSpecFolder, focusedNode, focusedIndex, focusedTaskId, focusedTaskTitle, focusedTaskPrompt, focusSpec, focusTask,
   };
 });

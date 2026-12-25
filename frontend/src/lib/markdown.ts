@@ -93,11 +93,3 @@ export function renderMarkdown(text: string): string {
 export function renderDocument(text: string, options: DocumentOptions = {}): string {
   return DOMPurify.sanitize(files.render(text, options), { ADD_ATTR: ['target'], FORBID_TAGS: ['style', 'form'], FORBID_ATTR: ['style'] });
 }
-
-export function stripFirstHeading(src: string): string {
-  const lines = src.split('\n');
-  if (lines.length > 0 && lines[0].startsWith('# ')) {
-    return lines.slice(1).join('\n');
-  }
-  return src;
-}
