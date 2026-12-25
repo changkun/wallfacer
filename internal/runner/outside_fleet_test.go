@@ -69,7 +69,7 @@ const inSequence = "  - agent_slug: writer\n  - agent_slug: checker\n  - agent_s
 func TestEdge_FleetWorksOnABranch(t *testing.T) {
 	t.Parallel()
 	for name, folder := range map[string]func(*testing.T) string{
-		"repository": newRepo,
+		"repository": runner.NewRepo,
 		"plain folder": func(t *testing.T) string {
 			dir := t.TempDir()
 			writeFile(t, filepath.Join(dir, "README.md"), "start\n")
@@ -165,7 +165,7 @@ func TestEdge_FleetKeepsTheBudget(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			b := newBench(t, []string{newRepo(t)}, fleetRules(tc.first, says("too much")), fleet(t, tc.steps))
+			b := newBench(t, []string{runner.NewRepo(t)}, fleetRules(tc.first, says("too much")), fleet(t, tc.steps))
 			task := b.run(b.addFleetTask(store.TaskCreateOptions{MaxCostUSD: 0.4}), "go", "")
 			if task.Status != store.TaskStatusWaiting || task.FailureCategory != store.FailureCategoryBudget || b.crew() != "writer" {
 				t.Errorf("status %s, category %q, launched %q, want one agent and a task that waits for more budget", task.Status, task.FailureCategory, b.crew())
@@ -192,10 +192,10 @@ func TestEdge_StopAFleet(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			b := newBench(t, []string{newRepo(t)}, fleetRules(reply{Hold: true}, says("too late")), fleet(t, tc.steps))
+			b := newBench(t, []string{runner.NewRepo(t)}, fleetRules(reply{Hold: true}, says("too late")), fleet(t, tc.steps))
 			task := b.addFleetTask(store.TaskCreateOptions{})
 			b.RunBackground(task.ID, "go", "", false)
-			waitUntil(t, "the writer works", func() bool { return len(b.launches()) == 1 })
+			runner.WaitUntil(t, "the writer works", func() bool { return len(b.launches()) == 1 })
 			if tc.cancel {
 				if err := b.store.CancelTask(context.Background(), task.ID); err != nil {
 					t.Fatal(err)
@@ -215,7 +215,7 @@ func TestEdge_StopAFleet(t *testing.T) {
 // agent is told what the round is for.
 func TestEdge_FleetStartsOver(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{newRepo(t)}, []rule{
+	b := newBench(t, []string{runner.NewRepo(t)}, []rule{
 		{Match: oversightPrompt, Replies: []reply{oversightReply, oversightReply, oversightReply}},
 		{Match: writer, Replies: []reply{{Files: map[string]string{"new.txt": "written\n"}, Stdout: says("wrote it").Stdout}, says("wrote again"), says("and again")}},
 		{Match: checker, Replies: []reply{{Exit: 1, Stderr: "segfault"}, says("good"), says("better")}},
@@ -269,14 +269,14 @@ const sideBySide = "  - agent_slug: writer\n    run_in_parallel_with: [checker]\
 // listed, both are in the live log line by line, and each has a turn of its own.
 func TestEdge_FleetSideBySide(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{newRepo(t)}, []rule{
+	b := newBench(t, []string{runner.NewRepo(t)}, []rule{
 		{Match: oversightPrompt, Replies: []reply{oversightReply}},
 		{Match: writer, Replies: []reply{{Hold: true, Stdout: says("wrote it").Stdout}}},
 		{Match: checker, Replies: []reply{{Hold: true, Stdout: says("it is good").Stdout}}},
 	}, fleet(t, sideBySide))
 	task := b.addFleetTask(store.TaskCreateOptions{})
 	b.RunBackground(task.ID, "go", "", false)
-	waitUntil(t, "both work", func() bool { return len(b.launches()) == 2 && len(b.running()) == 2 })
+	runner.WaitUntil(t, "both work", func() bool { return len(b.launches()) == 2 && len(b.running()) == 2 })
 	seen := readLines(t, b.TaskLogReader(task.ID), 2)
 	if !strings.Contains(seen, "wrote it") || !strings.Contains(seen, "it is good") {
 		t.Errorf("the live log is %q, want both answers", seen)
@@ -313,13 +313,13 @@ func readLines(t *testing.T, log *livelog.Reader, n int) string {
 // time can be stopped after one of them has ended.
 func TestEdge_StopAFleetSideBySide(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{newRepo(t)}, []rule{
+	b := newBench(t, []string{runner.NewRepo(t)}, []rule{
 		{Match: writer, Replies: []reply{says("wrote it")}},
 		{Match: checker, Replies: []reply{{Hold: true, Stdout: started}}},
 	}, fleet(t, sideBySide))
 	task := b.addFleetTask(store.TaskCreateOptions{})
 	b.RunBackground(task.ID, "go", "", false)
-	waitUntil(t, "the writer has ended", func() bool {
+	runner.WaitUntil(t, "the writer has ended", func() bool {
 		return len(b.launches()) == 2 && strings.Contains(b.turn(task, 1)+b.turn(task, 2), "wrote it") && len(b.running()) == 1
 	})
 	if b.TaskLogReader(task.ID) == nil {
@@ -339,7 +339,7 @@ func TestEdge_StopAFleetSideBySide(t *testing.T) {
 // fleet has one agent, the tester, and stores its verdict.
 func TestEdge_TestOfAFleetsWork(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{newRepo(t)}, fleetRules(says("wrote it"), says("it is good"), says("all done"), says("**PASS**")), fleet(t, inSequence))
+	b := newBench(t, []string{runner.NewRepo(t)}, fleetRules(says("wrote it"), says("it is good"), says("all done"), says("**PASS**")), fleet(t, inSequence))
 	task := b.run(b.addFleetTask(store.TaskCreateOptions{}), "go", "")
 	ctx := context.Background()
 	if err := b.store.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
@@ -363,7 +363,7 @@ func TestEdge_TestOfAFleetsWork(t *testing.T) {
 // message come when they do for every task, not from agents in the sequence.
 func TestEdge_FleetLikeImplement(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{newRepo(t)}, fleetRules(says("wrote it"), says("**PASS**")),
+	b := newBench(t, []string{runner.NewRepo(t)}, fleetRules(says("wrote it"), says("**PASS**")),
 		fleet(t, "  - agent_slug: impl\n  - agent_slug: test\n"+
 			"  - agent_slug: commit-msg\n    run_in_parallel_with: [title, oversight]\n"+
 			"  - agent_slug: title\n    run_in_parallel_with: [commit-msg, oversight]\n"+
@@ -389,7 +389,7 @@ func TestEdge_FleetLikeImplement(t *testing.T) {
 // end of what it said.
 func TestEdge_AStepGoesOnAfterACut(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{newRepo(t)}, fleetRules(ends("the first half", "max_tokens", false), says("the rest"), says("all done")),
+	b := newBench(t, []string{runner.NewRepo(t)}, fleetRules(ends("the first half", "max_tokens", false), says("the rest"), says("all done")),
 		fleet(t, "  - agent_slug: checker\n  - agent_slug: thinker\n    input_from: checker\n"))
 	task := b.run(b.addFleetTask(store.TaskCreateOptions{}), "go", "")
 	ran := b.taskLaunches()
@@ -409,7 +409,7 @@ func TestEdge_AStepGoesOnAfterACut(t *testing.T) {
 // gets the whole prompt of the step.
 func TestEdge_ACutStepThatCodexTakesOver(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{newRepo(t)}, fleetRules(ends("the first half", "max_tokens", false), ends("You have hit your limit", "", true), codexSays("done")),
+	b := newBench(t, []string{runner.NewRepo(t)}, fleetRules(ends("the first half", "max_tokens", false), ends("You have hit your limit", "", true), codexSays("done")),
 		fleet(t, "  - agent_slug: writer\n"))
 	task := b.addFleetTask(store.TaskCreateOptions{})
 	task = b.run(task, task.Prompt, "")

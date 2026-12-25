@@ -100,9 +100,9 @@ ifndef WORKSPACE
 endif
 	sh scripts/e2e-dependency-dag.sh $(WORKSPACE)
 
-# UI regression checks: boot wallfacer against seeded demo data and assert UI
-# invariants (render-crash + broken-layout) in a real browser. Catches the class
-# of bug jsdom unit tests cannot. SKIP_BUILD=1 reuses an existing ./wallfacer.
+# Opens every screen of the console on demo data in a browser and checks it, see
+# frontend/scripts/ui-shots/README.md. SKIP_BUILD=1 uses the ./wallfacer that is
+# there.
 #   make ui-test
 #   SKIP_BUILD=1 make ui-test
 ui-test:

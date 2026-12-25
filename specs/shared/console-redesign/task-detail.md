@@ -100,8 +100,8 @@ programs.
 presses what a person presses. `diff`, `events`, `spans`, `reply`, `graph` and
 `transcript` have tests of their own, and `dialogs.test.ts` covers the dialogs
 that change a task. `lib/markdown.test.ts` holds the rules for text from
-agents. The scene `task-detail` in `scripts/ui-shots/checks.mjs` opens a task in
-a browser.
+agents. The scenes `task-…` in `frontend/scripts/ui-shots/scenes.mjs` open tasks in
+their states in a browser.
 
 ## Decisions
 

@@ -14,61 +14,52 @@ Start here for the full reading order.
 
 ### Get Started
 
-- [Getting Started](getting-started.md). Installation, credentials, sign-in, first task end to end.
-- [Concepts](concepts.md). The mental model: workspaces, tasks, specs, agents, and the autonomy spectrum.
+- [Getting Started](getting-started.md). Install Wallfacer and finish a first task.
+- [Concepts](concepts.md). What workspaces, tasks, specs, agents and fleets are, and how they fit together.
 
 ### Use Wallfacer
 
-- [Board](board.md). The task board: lifecycle, dependencies, batch creation, search, the task detail view.
-- [Chat](chat.md). The dedicated chat surface: sessions, slash commands, @mentions.
-- [Plan](plan.md). Spec mode: the spec tree, lifecycle states, dispatch, and planning conversations.
-- [Agent Graph](agent-graph.md). Defining agents, composing fleets, harness pinning, live traces.
-- [Routines](routines.md). Scheduled cards that spawn fresh tasks on an interval.
-- [Whiteboard](whiteboard.md). The free-form drawing canvas.
-- [Artifacts](artifacts.md). The gallery for self-contained pages produced in the workspace.
+- [Board](board.md). Write tasks, start them, check and accept the results.
+- [Chat](chat.md). Talk to an agent about the project, and let it write specs and tasks.
+- [Plan](plan.md). Write specs, comment on them, and turn them into tasks.
+- [Agent Graph](agent-graph.md). Define agents and put them together into fleets.
+- [Routines](routines.md). Tasks that start again and again.
+- [Whiteboard](whiteboard.md). A canvas to draw on, for each workspace.
+- [Artifacts](artifacts.md). Pages that agents have made, to look at in the console.
 
 ### Operate
 
-- [Automation](automation.md). Autoimplement, auto-test, auto-submit, auto-retry, circuit breakers.
-- [Oversight](oversight.md). Oversight summaries, timelines, logs, diff review, cost and usage analytics.
-- [Mission Control](mission-control.md). The unified spec and task graph, acting on the pipeline.
-- [Workspaces](workspaces.md). Workspace management, git integration, branches, GitHub.
-- [Configuration](configuration.md). Settings, environment variables, harness selection, CLI reference, keyboard shortcuts.
+- [Automation](automation.md). What Wallfacer does by itself, how results are checked, retries, and what stops it.
+- [Oversight](oversight.md). What the agents did and changed, what it cost, how long it took.
+- [Mission Control](mission-control.md). All specs and tasks in one graph, with what holds up what.
+- [Workspaces](workspaces.md). Folders, branches, working copies and GitHub.
+- [Configuration](configuration.md). Settings, harnesses, commands, variables and shortcuts.
 
-## Common Workflows
+## Common ways to work
 
-### Plan mode workflow
+### One change
 
-1. Sketch the idea in the agent chat (Plan mode, press **P**).
-2. Issue `/create` to scaffold a first draft.
-3. Refine with `/refine`, `/impact`, then `/validate`.
-4. If the spec is too large, `/break-down` into sub-specs or leaf tasks.
-5. When leaves are ready, `/dispatch` to push them to the board with dependency wiring.
-6. After tasks finish, `/review-impl` and `/wrapup` to close out the parent.
+Write a task, start it, look at **Changes**, reply until it is right, and press **Done**.
 
-### Parallel feature development
+### Many changes at once
 
-Create multiple Backlog tasks, enable [Autoimplement](automation.md), and let Wallfacer run them concurrently. Each task works in its own git worktree, so there are no conflicts during execution. Conflicts (if any) are resolved at merge time.
+Put them on the board as tasks, all in one go with **One task for each paragraph**. Say which has to wait for which. Switch **Implement** on, and Wallfacer starts as many as may run at the same time. Each works in its own copy, and a conflict is settled when it is merged.
 
-### Iterative refinement
+### A large change
 
-1. Create a task and run it.
-2. Review the diff and mark it Done if it looks right, or send feedback if it needs adjustment.
-3. Continue the feedback loop until the result is satisfactory, then mark Done.
+1. Talk it over in the [chat](chat.md), and let the agent write a spec with `/create`.
+2. Read it under [Plan](plan.md), comment on it, and let the agent improve it with `/refine`. `/validate` checks its form.
+3. Split it with `/break-down` until each part is one task.
+4. **Dispatch** it. The tasks appear on the board, in the order in which they depend on each other.
 
-### Test-driven acceptance
+### Changes that check themselves
 
-1. Write a task prompt that includes clear acceptance criteria.
-2. Run the task; when it reaches Waiting, click Test (see [Oversight](oversight.md)).
-3. If it fails, send feedback with the test output; re-run until passing.
-4. Mark Done to commit.
+Say in the text, or under **More options**, how to see that the result is right. With **Test** on, an agent checks exactly that. With **Submit** on, only what passed is merged, and the rest waits for you with the report.
 
-### Fully automated pipeline
+### Everything by itself
 
-1. Enable Autoimplement, Auto-Test, and Auto-Submit (see [Automation](automation.md)).
-2. Create backlog tasks with dependencies (see [Board](board.md)).
-3. Tasks are automatically promoted, tested, and submitted as they complete.
+Switch on all of the [automation](automation.md), and set a limit for the cost of a task. Look at [Mission Control](mission-control.md) and [Analytics](oversight.md) from time to time.
 
-## For Developers
+## For developers
 
-Architecture details, the HTTP API reference, the task state machine, the execution model, and data models are documented in the [internals documentation](../internals/internals.md).
+The [internals](../internals/internals.md) describe the architecture, the HTTP API, the states of a task and the data that is stored.

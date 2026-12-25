@@ -9,26 +9,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
-
-// newTestHandlerForOversight creates a Handler and registers a cleanup that
-// waits briefly for untracked oversight goroutines (launched via
-// go h.runner.GenerateOversight) to finish writing files before TempDir
-// cleanup removes the store directory.
-func newTestHandlerForOversight(t *testing.T) *Handler {
-	t.Helper()
-	h := newTestHandler(t)
-	// This cleanup is registered AFTER the TempDir and Shutdown cleanups
-	// so it runs FIRST (LIFO), giving goroutines time to finish before removal.
-	t.Cleanup(func() { time.Sleep(200 * time.Millisecond) })
-	return h
-}
 
 // --- GetOversight ---
 
@@ -201,7 +188,7 @@ func TestGetOversight_TestPhase_ServedByBaseRoute(t *testing.T) {
 // --- GenerateMissingOversight ---
 
 func TestGenerateMissingOversight_NoEligible(t *testing.T) {
-	h := newTestHandlerForOversight(t)
+	h := newTestHandler(t)
 	ctx := context.Background()
 	// Backlog task with 0 turns — not eligible.
 	_, _ = h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 15})
@@ -222,7 +209,7 @@ func TestGenerateMissingOversight_NoEligible(t *testing.T) {
 }
 
 func TestGenerateMissingOversight_SkipsAlreadyReady(t *testing.T) {
-	h := newTestHandlerForOversight(t)
+	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "done task", Timeout: 15})
 	_ = h.store.UpdateTaskResult(ctx, task.ID, "done", "sess", "end_turn", 1)
@@ -249,7 +236,7 @@ func TestGenerateMissingOversight_SkipsAlreadyReady(t *testing.T) {
 }
 
 func TestGenerateMissingOversight_QueuesEligibleTasks(t *testing.T) {
-	h := newTestHandlerForOversight(t)
+	h := newTestHandler(t)
 	ctx := context.Background()
 
 	// Task done with turns — oversight is pending (no file).
@@ -276,10 +263,19 @@ func TestGenerateMissingOversight_QueuesEligibleTasks(t *testing.T) {
 	if total, ok := resp["total_without_oversight"].(float64); !ok || total != 2 {
 		t.Errorf("expected total_without_oversight=2, got %v", resp["total_without_oversight"])
 	}
+
+	// A server that stops waits for the summaries it was asked for.
+	h.runner.(*runner.Runner).Shutdown()
+	for _, id := range []uuid.UUID{task1.ID, task2.ID} {
+		o, err := h.store.GetOversight(id)
+		if err != nil || (o.Status != store.OversightStatusFailed && o.Status != store.OversightStatusReady) {
+			t.Errorf("oversight after the shutdown = %+v, %v, want a finished attempt", o, err)
+		}
+	}
 }
 
 func TestGenerateMissingOversight_LimitParam(t *testing.T) {
-	h := newTestHandlerForOversight(t)
+	h := newTestHandler(t)
 	ctx := context.Background()
 
 	for range 4 {
@@ -306,7 +302,7 @@ func TestGenerateMissingOversight_LimitParam(t *testing.T) {
 }
 
 func TestGenerateMissingOversight_SkipsZeroTurns(t *testing.T) {
-	h := newTestHandlerForOversight(t)
+	h := newTestHandler(t)
 	ctx := context.Background()
 
 	// Done task but 0 turns.

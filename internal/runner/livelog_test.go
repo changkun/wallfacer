@@ -15,6 +15,7 @@ import (
 )
 
 func TestLiveLogWriteAndRead(t *testing.T) {
+	t.Parallel()
 	ll := livelog.New()
 
 	// Write some data before creating a reader.
@@ -54,6 +55,7 @@ func TestLiveLogWriteAndRead(t *testing.T) {
 }
 
 func TestLiveLogMultipleReaders(t *testing.T) {
+	t.Parallel()
 	ll := livelog.New()
 	_, _ = ll.Write([]byte("data"))
 
@@ -71,6 +73,7 @@ func TestLiveLogMultipleReaders(t *testing.T) {
 }
 
 func TestLiveLogContextCancellation(t *testing.T) {
+	t.Parallel()
 	ll := livelog.New()
 	r := ll.NewReader()
 
@@ -88,6 +91,7 @@ func isContextErr(err error) bool {
 }
 
 func TestLiveLogConcurrentWriteAndRead(t *testing.T) {
+	t.Parallel()
 	ll := livelog.New()
 	r := ll.NewReader()
 	ctx := context.Background()

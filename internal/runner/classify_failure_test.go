@@ -15,6 +15,7 @@ import (
 // TestClassifyFailure checks that the kind of a failure decides its category,
 // also through a wrap, and that words in an error's text decide nothing.
 func TestClassifyFailure(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		err  error
 		want store.FailureCategory

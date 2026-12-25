@@ -34,6 +34,7 @@ func newRunnerForArgTest(t *testing.T, cfg RunnerConfig) *Runner {
 // vanished by launch time (e.g. a mktemp ENV_FILE under /var/folders that
 // macOS's tmp-reaper purges after a few idle days).
 func TestResolveEnvFileFallback(t *testing.T) {
+	t.Parallel()
 	// A real, on-disk default config env file (the survivor).
 	defaultEnv := filepath.Join(t.TempDir(), ".env")
 	if err := os.WriteFile(defaultEnv, []byte("CLAUDE_CODE_OAUTH_TOKEN=tok\n"), 0o600); err != nil {

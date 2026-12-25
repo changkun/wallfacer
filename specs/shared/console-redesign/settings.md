@@ -57,7 +57,7 @@ When the settings cannot be loaded, the page says so and shows no values.
 
 ## Execution
 
-Automation (the five switches, and how many commits a push waits for), Limits
+Automation (the six switches, and how many commits a push waits for), Limits
 (tasks and tests at the same time, minutes between summaries), Review (critics,
 rounds, tokens), System prompts, and the two actions for older tasks, which
 write missing titles and summaries.
@@ -101,8 +101,9 @@ of agents is suspended.
 
 The tests in `src/settings/` drive the page as a person does and look at what
 the server was sent: `settings.test.ts`, `harness.test.ts`, `github.test.ts`,
-`systemPrompts.test.ts`. `src/ui/PageTabs.test.ts` covers the tabs. The scene
-`settings` in `scripts/ui-shots/checks.mjs` opens every tab in a browser.
+`systemPrompts.test.ts`. `src/ui/PageTabs.test.ts` covers the tabs. The scenes
+`settings` and `settings-…` in `frontend/scripts/ui-shots/scenes.mjs` open every
+tab in a browser.
 
 ## Decisions
 

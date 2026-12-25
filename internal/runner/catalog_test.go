@@ -16,6 +16,7 @@ import (
 // "brainstorm") falls back to "implement" rather than a slug that no
 // longer exists, and everything else defaults to "implement".
 func TestRunner_FlowRegistryResolvesTasks(t *testing.T) {
+	t.Parallel()
 	_, _, _ = newAgentTestRunner(t) // ensure package init works
 	r := &Runner{flows: catalogOf(flow.NewBuiltinRegistry())}
 

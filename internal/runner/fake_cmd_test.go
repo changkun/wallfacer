@@ -4,13 +4,18 @@
 package runner
 
 import (
+	"context"
 	"fmt"
+	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"latere.ai/x/wallfacer/internal/executor"
 )
 
 // runFakeCmd handles the re-exec mode where the test binary acts as a fake
@@ -59,78 +64,100 @@ func runFakeCmd(mode string) {
 	}
 }
 
-// testBinary returns the path to the current test binary (os.Args[0]).
-func testBinary() string { return os.Args[0] }
-
-// fakeCmdScript creates a fake agent command that writes output to stdout
-// and exits with exitCode. The test binary is re-executed in "simple" mode.
-func fakeCmdScript(t *testing.T, output string, exitCode int) string {
-	t.Helper()
-	dir := t.TempDir()
-
-	if err := os.WriteFile(filepath.Join(dir, "output.txt"), []byte(output), 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	t.Setenv("WALLFACER_FAKE_MODE", "simple")
-	t.Setenv("WALLFACER_FAKE_DIR", dir)
-	t.Setenv("WALLFACER_FAKE_EXIT", strconv.Itoa(exitCode))
-	return testBinary()
+// agentCmd is the command a test runs in place of every agent. env goes to its
+// processes alone, so tests with different agents can run side by side.
+type agentCmd struct {
+	path string
+	env  map[string]string
 }
 
-// fakeStatefulCmd creates a fake agent command that returns different JSON
-// outputs on successive invocations.
-func fakeStatefulCmd(t *testing.T, outputs []string) string {
-	t.Helper()
-	dir := t.TempDir()
+// program is a command found on PATH.
+func program(name string) agentCmd {
+	if p, err := exec.LookPath(name); err == nil {
+		name = p
+	}
+	return agentCmd{path: name}
+}
 
-	if err := os.WriteFile(filepath.Join(dir, "counter"), []byte("0"), 0644); err != nil {
+// fakeCmd is the test binary, started again as a fake agent that works in mode
+// with the files in dir.
+func fakeCmd(t *testing.T, mode, dir string, exitCode int) agentCmd {
+	t.Helper()
+	self, err := os.Executable()
+	if err != nil {
 		t.Fatal(err)
 	}
+	return agentCmd{path: self, env: map[string]string{
+		"WALLFACER_FAKE_MODE": mode, "WALLFACER_FAKE_DIR": dir, "WALLFACER_FAKE_EXIT": strconv.Itoa(exitCode),
+	}}
+}
 
+// backend returns a backend that runs the command for claude and codex.
+func (c agentCmd) backend(t testing.TB) executor.Backend {
+	t.Helper()
+	// Without a lower priority, the deadlines of the tests hold on a busy machine.
+	host, err := executor.NewHostBackend(executor.HostBackendConfig{ClaudeBinary: c.path, CodexBinary: c.path, AgentNice: -1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cmdBackend{Backend: host, env: c.env}
+}
+
+// cmdBackend adds env to what every launch passes to its process.
+type cmdBackend struct {
+	executor.Backend
+	env map[string]string
+}
+
+func (b cmdBackend) Launch(ctx context.Context, spec executor.Spec) (executor.Handle, error) {
+	env := maps.Clone(spec.Env)
+	maps.Copy(env, b.env)
+	spec.Env = env
+	return b.Backend.Launch(ctx, spec)
+}
+
+// writeFakeFile gives the fake agent one of its files.
+func writeFakeFile(t *testing.T, dir, name, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// fakeCmdScript is an agent that writes output to stdout and exits with
+// exitCode.
+func fakeCmdScript(t *testing.T, output string, exitCode int) agentCmd {
+	t.Helper()
+	dir := t.TempDir()
+	writeFakeFile(t, dir, "output.txt", output)
+	return fakeCmd(t, "simple", dir, exitCode)
+}
+
+// fakeStatefulCmd is an agent that writes the next of the outputs at each
+// launch, and the last one from then on.
+func fakeStatefulCmd(t *testing.T, outputs []string) agentCmd {
+	t.Helper()
+	dir := t.TempDir()
+	writeFakeFile(t, dir, "counter", "0")
 	for i, o := range outputs {
-		p := filepath.Join(dir, fmt.Sprintf("out%d.txt", i))
-		if err := os.WriteFile(p, []byte(o), 0644); err != nil {
-			t.Fatal(err)
-		}
+		writeFakeFile(t, dir, fmt.Sprintf("out%d.txt", i), o)
 	}
-
-	// last.txt is the fallback when the counter exceeds the number of outputs.
-	if err := os.WriteFile(filepath.Join(dir, "last.txt"), []byte(outputs[len(outputs)-1]), 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	t.Setenv("WALLFACER_FAKE_MODE", "stateful")
-	t.Setenv("WALLFACER_FAKE_DIR", dir)
-	t.Setenv("WALLFACER_FAKE_EXIT", "0")
-	return testBinary()
+	writeFakeFile(t, dir, "last.txt", outputs[len(outputs)-1])
+	return fakeCmd(t, "stateful", dir, 0)
 }
 
-// fakeCmdScriptWithStderr creates a fake agent command that writes stdout
-// and stderr, then exits with exitCode.
-func fakeCmdScriptWithStderr(t *testing.T, stdout, stderr string, exitCode int) string {
+// fakeCmdScriptWithStderr is an agent that writes to both streams and exits
+// with exitCode.
+func fakeCmdScriptWithStderr(t *testing.T, stdout, stderr string, exitCode int) agentCmd {
 	t.Helper()
 	dir := t.TempDir()
-
-	if err := os.WriteFile(filepath.Join(dir, "stdout.txt"), []byte(stdout), 0644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "stderr.txt"), []byte(stderr), 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	t.Setenv("WALLFACER_FAKE_MODE", "stderr")
-	t.Setenv("WALLFACER_FAKE_DIR", dir)
-	t.Setenv("WALLFACER_FAKE_EXIT", strconv.Itoa(exitCode))
-	return testBinary()
+	writeFakeFile(t, dir, "stdout.txt", stdout)
+	writeFakeFile(t, dir, "stderr.txt", stderr)
+	return fakeCmd(t, "stderr", dir, exitCode)
 }
 
-// fakeBlockingCmd creates a fake agent command that blocks indefinitely
-// (until killed via context cancellation). Lifecycle calls are skipped.
-func fakeBlockingCmd(t *testing.T) string {
+// fakeBlockingCmd is an agent that runs until it is killed.
+func fakeBlockingCmd(t *testing.T) agentCmd {
 	t.Helper()
-	t.Setenv("WALLFACER_FAKE_MODE", "blocking")
-	t.Setenv("WALLFACER_FAKE_DIR", t.TempDir())
-	t.Setenv("WALLFACER_FAKE_EXIT", "0")
-	return testBinary()
+	return fakeCmd(t, "blocking", t.TempDir(), 0)
 }

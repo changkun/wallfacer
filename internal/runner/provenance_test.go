@@ -14,6 +14,7 @@ import (
 // TestCaptureExecutionEnvironment_ModelFromEnvconfig verifies that ModelName is
 // populated from the env file when no per-task override is present.
 func TestCaptureExecutionEnvironment_ModelFromEnvconfig(t *testing.T) {
+	t.Parallel()
 	envFile := filepath.Join(t.TempDir(), ".env")
 	if err := os.WriteFile(envFile, []byte("CLAUDE_DEFAULT_MODEL=claude-test-model\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -38,6 +39,7 @@ func TestCaptureExecutionEnvironment_ModelFromEnvconfig(t *testing.T) {
 // TestCaptureExecutionEnvironment_Sandbox verifies that the Sandbox field is
 // resolved via sandboxForTaskActivity (defaulting to "claude").
 func TestCaptureExecutionEnvironment_Sandbox(t *testing.T) {
+	t.Parallel()
 	r := NewRunner(nil, RunnerConfig{})
 	t.Cleanup(func() { r.Shutdown() })
 
@@ -58,6 +60,7 @@ func TestCaptureExecutionEnvironment_Sandbox(t *testing.T) {
 // model pin overrides the envconfig default, through both the live
 // ModelOverride field and the deprecated Model spelling.
 func TestCaptureExecutionEnvironment_TaskModelOverride(t *testing.T) {
+	t.Parallel()
 	override := "override-model"
 	cases := []struct {
 		name string
@@ -93,6 +96,7 @@ func TestCaptureExecutionEnvironment_TaskModelOverride(t *testing.T) {
 // recorded model is that of the harness the task runs on, also when the env
 // file and not the task chooses it.
 func TestCaptureExecutionEnvironment_ModelOfTheHarnessThatRuns(t *testing.T) {
+	t.Parallel()
 	r := NewRunner(nil, RunnerConfig{EnvFile: writeEnvFile(t,
 		"WALLFACER_DEFAULT_SANDBOX=codex\nCLAUDE_DEFAULT_MODEL=claude-default\nCODEX_DEFAULT_MODEL=codex-default\n")})
 	t.Cleanup(r.Shutdown)
