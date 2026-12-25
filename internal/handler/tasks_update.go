@@ -278,6 +278,9 @@ func (h *Handler) startTask(ctx context.Context, s *store.Store, id uuid.UUID) *
 // as it was before. The chats about it are archived when its prompt can no longer
 // be changed, which it can in the backlog and while it waits.
 func (h *Handler) recordMove(ctx context.Context, s *store.Store, task *store.Task, to store.TaskStatus) {
+	if task.Status == store.TaskStatusWaiting {
+		h.closeFeedbackWaitingSpan(ctx, s, task.ID)
+	}
 	h.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange,
 		store.NewStateChangeData(task.Status, to, store.TriggerUser, nil))
 	h.diffCache.invalidate(task.ID)

@@ -177,3 +177,18 @@ func TestTaskChange_StoppedTestNeedsAnAction(t *testing.T) {
 		t.Errorf("status = %s with %d more agents, want it to wait", a.status(t, id), a.r.started()-started)
 	}
 }
+
+// The time a task waits for its user is over when the user retries it.
+func TestTaskChange_RetryEndsTheWaiting(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusWaiting, "sess-1")
+	must(t, a.s.InsertEvent(t.Context(), id, store.EventTypeSpanStart, store.SpanData{Phase: "feedback_waiting", Label: "feedback_waiting"}))
+	wantReply(t, a.patch(id, `{"status":"backlog"}`), http.StatusOK, `"status":"backlog"`)
+	spans := decode[struct {
+		Spans []store.SpanResult `json:"spans"`
+	}](t, a.get(id, "/spans")).Spans
+	if len(spans) != 1 || spans[0].EndedAt.IsZero() {
+		t.Errorf("spans = %+v, want the waiting with its end", spans)
+	}
+}
