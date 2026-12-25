@@ -173,7 +173,7 @@ func (r *Runner) harnessForRole(role AgentRole, task *store.Task, activity store
 // limit, codex gets the work once; before is called in between.
 func codexAfterLimit(sb harness.ID, attempt func(harness.ID) (*agentResult, error), before func()) (*agentResult, error) {
 	res, err := attempt(sb)
-	if sb != harness.Claude || !errors.Is(err, errLimit) {
+	if sb != harness.Claude || !errors.Is(err, ErrLimit) {
 		return res, err
 	}
 	before()
@@ -352,25 +352,25 @@ func (r *Runner) recordUsage(taskID uuid.UUID, activity store.SandboxActivity, t
 		activity = store.SandboxActivityTest // the name of test runs in the accounts
 	}
 	t := r.record(taskID)
-	t.check("the use of tokens", t.store.AccumulateSubAgentUsage(t.ctx, taskID, activity, store.TaskUsage{
-		InputTokens:          out.Usage.InputTokens,
-		OutputTokens:         out.Usage.OutputTokens,
-		CacheReadInputTokens: out.Usage.CacheReadInputTokens,
-		CacheCreationTokens:  out.Usage.CacheCreationInputTokens,
-		CostUSD:              out.TotalCostUSD,
-	}))
-	t.check("the use of tokens of a turn", t.store.AppendTurnUsage(taskID, store.TurnUsageRecord{
-		Turn:                 max(turn, 1),
+	turnUsage := out.record(activity)
+	turnUsage.Turn = max(turn, 1)
+	t.check("the use of tokens", t.store.AccumulateSubAgentUsage(t.ctx, taskID, activity, turnUsage.Usage()))
+	t.check("the use of tokens of a turn", t.store.AppendTurnUsage(taskID, turnUsage))
+}
+
+// record is what a run has used, for the accounts.
+func (o *agentOutput) record(activity store.SandboxActivity) store.TurnUsageRecord {
+	return store.TurnUsageRecord{
 		Timestamp:            time.Now().UTC(),
-		InputTokens:          out.Usage.InputTokens,
-		OutputTokens:         out.Usage.OutputTokens,
-		CacheReadInputTokens: out.Usage.CacheReadInputTokens,
-		CacheCreationTokens:  out.Usage.CacheCreationInputTokens,
-		CostUSD:              out.TotalCostUSD,
-		StopReason:           out.StopReason,
-		Sandbox:              out.ActualSandbox,
+		InputTokens:          o.Usage.InputTokens,
+		OutputTokens:         o.Usage.OutputTokens,
+		CacheReadInputTokens: o.Usage.CacheReadInputTokens,
+		CacheCreationTokens:  o.Usage.CacheCreationInputTokens,
+		CostUSD:              o.TotalCostUSD,
+		StopReason:           o.StopReason,
+		Sandbox:              o.ActualSandbox,
 		SubAgent:             activity,
-	}))
+	}
 }
 
 // resolveEnvFile returns the path of the env file for an agent,
