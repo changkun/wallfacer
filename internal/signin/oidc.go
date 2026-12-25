@@ -143,7 +143,7 @@ type claims struct {
 
 func (c claims) identity(issuer, subject string) Identity {
 	id := Identity{Issuer: issuer, Subject: subject, Name: cmp.Or(c.Name, c.Username), Email: c.Email, Picture: c.Picture}
-	// It is shown to the owners of an organization, who would take it for true.
+	// It is shown to the members of an organization, who would take it for true.
 	if c.EmailVerified == false || c.EmailVerified == "false" {
 		id.Email = ""
 	}
