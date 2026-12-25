@@ -61,7 +61,7 @@ A few routes refuse an anonymous caller although the server is local. Reading an
 
 ## GitHub
 
-Wallfacer has no GitHub sign-in of its own. A person connects GitHub to their latere.ai account, and the server asks there for a token with the sign-in of this computer (`github.HTTPBroker`). A token it got is kept per person in `~/.wallfacer/github`. Without a sign-in, or without that connection, the features that need GitHub say what is missing.
+Wallfacer has no GitHub sign-in of its own. A person connects GitHub to their latere.ai account, and the server asks there for a token with the sign-in of this computer (`github.HTTPBroker`), or in cloud mode with the session of the request. A token it got is kept per person in `~/.wallfacer/github`. Without a sign-in, or without that connection, the features that need GitHub say what is missing.
 
 ## Coordination
 
@@ -88,7 +88,7 @@ The coordinator runs inside `wallfacer web`, the server behind the public site. 
 - The sign-in with a code and the folder chooser of the operating system are off.
 - Giving feedback to a task needs a signed-in person.
 
-The token file described above is one file also in cloud mode, and it holds the token of whoever made the last request with a session. The coordination connection and the requests for a GitHub token use that one.
+The token file described above belongs to one person, so a server in cloud mode neither reads nor writes it. It asks for a GitHub token with the session that came with the request, and gets none for a caller who has only the server key or a token. It has no connection to the coordinator, because that connection carries the comments of one person; the console shows no comments on specs.
 
 The sign-in is built for latere.ai through `latere.ai/x/pkg/authkit`. Another OpenID Connect provider does not work, because the cookie format, the list of organizations and the sign-out are specific to it.
 

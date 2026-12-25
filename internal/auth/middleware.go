@@ -24,6 +24,9 @@ import (
 // from authkit.IdentityFromContext, which cannot tell "absent" from "zero".
 type identityCtxKey struct{}
 
+// sessionTokenCtxKey carries the access token of the session a request came with.
+type sessionTokenCtxKey struct{}
+
 // BuildValidator constructs a jwt.Validator from the OIDC configuration.
 // JWKS endpoint is auto-derived from cfg.AuthURL when not passed
 // explicitly. Issuer validation is optional and only applied when an
@@ -117,6 +120,8 @@ func Auth(v *jwt.Validator, next http.Handler) http.Handler {
 //	identity already in ctx     -> pass through unchanged
 //	no cookie / decode failure  -> pass through anonymous
 //	cookie decodes              -> inject *authkit.Identity, proceed
+//
+// The access token of the session goes along, for [SessionToken].
 func CookieAuth(client *oidc.Client, next http.Handler) http.Handler {
 	if client == nil {
 		return next
@@ -127,12 +132,30 @@ func CookieAuth(client *oidc.Client, next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if id, err := sess.Authenticate(r); err == nil {
-			next.ServeHTTP(w, withIdentity(r, &id))
+		id, err := sess.Authenticate(r)
+		if err != nil {
+			next.ServeHTTP(w, r)
 			return
+		}
+		r = withIdentity(r, &id)
+		if session, err := client.GetSession(r); err == nil {
+			r = r.WithContext(context.WithValue(r.Context(), sessionTokenCtxKey{}, session.AccessToken))
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// SessionToken returns the access token with which the server can ask the
+// identity service in the name of the person who sent the request, or "" when
+// that person was not identified by a session. A bearer token wins over a
+// session, and the session may then be the one of somebody else.
+func SessionToken(ctx context.Context) string {
+	id, ok := PrincipalFromContext(ctx)
+	if !ok || id.AuthMethod != authkit.MethodCookie {
+		return ""
+	}
+	token, _ := ctx.Value(sessionTokenCtxKey{}).(string)
+	return token
 }
 
 // PrincipalFromContext returns the resolved Identity if the request was

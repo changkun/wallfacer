@@ -54,6 +54,11 @@ committed: the commit log already holds that.
   read and change all tasks, workspaces and settings. The sign-in now works from
   other computers when a server key is set as well; it was refused there.
 
+- In cloud mode an action on GitHub uses the sign-in of the person who asked for
+  it. The server kept the sign-in of the last visitor and used it for everyone.
+  Comments on specs went out under that sign-in too, over one connection for the
+  whole server, so they are not available in cloud mode.
+
 ### Changed
 
 - A routine, the tasks it makes and the tasks made from specs belong to the
