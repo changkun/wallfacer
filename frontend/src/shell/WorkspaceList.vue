@@ -110,7 +110,7 @@ function activity(of: string): string {
         v-if="rows[0] === PATH" :id="`${id}-${PATH}`" class="workspace-pick" role="option" :aria-selected="row === PATH"
         :aria-disabled="busy('path') || undefined" :title="text" @click="run(PATH)" @mousemove="selected = PATH"
       >
-        <AppIcon name="folder" :size="14" /><span class="workspace-text workspace-path">Open {{ text }}</span>
+        <AppIcon name="folder" :size="14" /><span>Open{{ ' ' }}</span><span class="workspace-text path-line">{{ text }}</span>
       </div>
       <div v-if="found.length" role="group" aria-label="Recent">
         <div class="eyebrow workspace-group">Recent</div>
@@ -202,9 +202,6 @@ function activity(of: string): string {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.workspace-path {
-  overflow-wrap: anywhere;
 }
 .workspace-quiet {
   font-size: 12px;

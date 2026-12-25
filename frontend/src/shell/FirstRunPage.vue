@@ -35,7 +35,8 @@ function open(id: string, folders: string[]) {
           >
             <span class="row-main">
               <span class="row-title">{{ workspaces.partsOf(w.id).label }}</span>
-              <span class="row-help">{{ w.folders.length ? w.folders.map(shortPath).join(', ') : 'Needs a folder' }}</span>
+              <span v-for="path in w.folders" :key="path" class="row-help path-line">{{ shortPath(path) }}</span>
+              <span v-if="!w.folders.length" class="row-help">Needs a folder</span>
             </span>
           </button>
         </div>
@@ -76,8 +77,5 @@ function open(id: string, folders: string[]) {
   color: var(--ink);
   font: inherit;
   text-align: left;
-}
-.first-run-row .row-help {
-  overflow-wrap: anywhere;
 }
 </style>

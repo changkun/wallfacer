@@ -307,14 +307,19 @@ button {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* A path in one line. Its end says more than its beginning, so that is kept. */
+/* A path in one line. Its end says more than its beginning, so that is kept:
+   the line runs from right to left. The marks around the text keep a slash at
+   either end of it in its place. */
 .path-line {
   overflow: hidden;
   direction: rtl;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
-  unicode-bidi: plaintext;
+}
+.path-line::before,
+.path-line::after {
+  content: '\200E';
 }
 .row-meta {
   font-size: var(--fs-10);
