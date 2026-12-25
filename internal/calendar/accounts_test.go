@@ -742,7 +742,7 @@ func TestAccounts_WithDamagedFiles(t *testing.T) {
 	if _, err := a.State(); err == nil {
 		t.Error("the list is damaged and nobody says so")
 	}
-	if _, _, problems := a.Read(today(0), today(24)); len(problems) != 1 || problems[0].Code != calendar.NotKept {
+	if _, _, problems := a.Read(today(0), today(24)); len(problems) != 1 || problems[0].Code != calendar.Failed {
 		t.Errorf("got %+v", problems)
 	}
 	if err := a.Add(t.Context(), calendar.KindAddress, "secret-2", "", ""); err == nil {

@@ -176,7 +176,7 @@ func (a *Accounts) Read(from, to time.Time) ([]Calendar, []Event, []Problem) {
 	saved, err := a.list.view()
 	if err != nil {
 		logger.Main.Error("calendar: the list of the accounts cannot be read", "error", err)
-		return nil, nil, []Problem{{Code: NotKept}}
+		return nil, nil, []Problem{{Code: Failed}}
 	}
 	var calendars []Calendar
 	var events []Event
