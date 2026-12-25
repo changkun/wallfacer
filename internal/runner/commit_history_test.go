@@ -241,6 +241,37 @@ func TestCommitHistoryFailureKeepsWorktree(t *testing.T) {
 	}
 }
 
+// A task that ends has its working copies removed while its history is read.
+func TestTaskCommitsWhileTheWorktreeGoes(t *testing.T) {
+	t.Parallel()
+	repo := NewRepo(t)
+	s, _ := setupTestRunner(t, []string{repo})
+	ctx := context.Background()
+	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "history"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Git has begun to remove it: the folder stands, and is no repository.
+	if err := s.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: t.TempDir()}, "task"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AppendTaskCommits(task.ID, []store.TaskCommit{{Repository: repo, Hash: "a1", Subject: "saved before"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := TaskCommits(ctx, s, task.ID); err == nil {
+		t.Error("the broken worktree of a task that goes on is not reported")
+	}
+	for _, status := range []store.TaskStatus{store.TaskStatusCommitting, store.TaskStatusDone, store.TaskStatusCancelled} {
+		if err := s.ForceUpdateTaskStatus(ctx, task.ID, status); err != nil {
+			t.Fatal(err)
+		}
+		commits, err := TaskCommits(ctx, s, task.ID)
+		if err != nil || len(commits) != 1 {
+			t.Errorf("%s: %d commits, %v", status, len(commits), err)
+		}
+	}
+}
+
 func TestCommitPatchLimitIsExplicit(t *testing.T) {
 	t.Parallel()
 	w := &boundedPatch{}

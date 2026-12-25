@@ -140,10 +140,21 @@ func TaskCommits(ctx context.Context, s *store.Store, id uuid.UUID) ([]store.Tas
 		return nil, err
 	}
 	live, err := discoverTaskCommits(ctx, task, task.WorktreePaths, task.Turns, saved)
-	if err != nil {
-		return nil, err
+	if err == nil {
+		return store.MergeTaskCommits(saved, live), nil
 	}
-	return store.MergeTaskCommits(saved, live), nil
+	// A task that ends takes its working copies along, perhaps while git reads
+	// them. What it leaves was saved before.
+	if now, readErr := s.GetTask(ctx, id); readErr == nil && ending(now.Status) {
+		return s.GetTaskCommits(id)
+	}
+	return nil, err
+}
+
+// ending reports whether the working copies of a task with this status are
+// being removed or are gone.
+func ending(status store.TaskStatus) bool {
+	return status == store.TaskStatusCommitting || status == store.TaskStatusDone || status == store.TaskStatusCancelled
 }
 
 // commitHistoryFailure is a task whose commits cannot be recorded. Its answer
