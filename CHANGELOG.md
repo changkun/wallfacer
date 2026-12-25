@@ -95,10 +95,34 @@ Before you update:
 - Three failed tests in a row end the automatic attempts. The count began again after
   each attempt, so they did not end.
 
-- API: `POST …/tasks/{id}/feedback` takes a message in every state but done and
-  cancelled, and answers `waits` when it is read later. New are `DELETE
+- Agents of the same workspace can write to each other, for example to ask whether a
+  function will be renamed. This works between different harnesses. The task that asked
+  waits for the answer, and its card says whose. The messages are under **History** on
+  both tasks.
+
+- Each agent sees which other tasks there are and which files they have changed. When
+  two tasks at work change the same file, both agents are told.
+
+- After five turns in a row without a word of yours, such a task pauses and says so.
+  **Turns without you**, in the settings of a workspace, sets another number.
+
+- You can write to the agent of a task that is done. It goes on in the same
+  conversation, with a new copy of the project, and the work lands a second time. Tasks
+  that waited for the first landing do not wait again.
+
+- Tasks with Codex start again. The newest versions of Codex refused an option that
+  Wallfacer gave them.
+
+- API: `POST …/tasks/{id}/feedback` takes a message in every state but cancelled, and
+  answers `waits` when it is read later. New are `DELETE
   …/tasks/{id}/messages/{message}` and `POST …/tasks/{id}/stop`. A task has its
-  unread messages in `inbox`.
+  unread messages in `inbox`, its open questions in `asked` and its landings in `merges`.
+  A workspace has `max_turns_alone`, and `turns_alone` is the number that counts. The
+  event `letter` is a message that a task has written to another one.
+
+- An agent finds the other tasks and its messages in the folder `WALLFACER_TASK_DIR`.
+  `WALLFACER_BOARD_JSON` names the same `board.json` as before, which is now kept up to
+  date while the agent works.
 
 ### Shipping
 
