@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -23,7 +23,7 @@ import (
 // -race it reported a data race, and a mid-flight workspace switch could point
 // the transition at the wrong group's store. Now the store is passed in.
 func TestRunCommitTransition_UsesCapturedStoreAcrossSnapshotSwap(t *testing.T) {
-	m := &runner.MockRunner{}
+	m := &runnertest.MockRunner{}
 	h, sA := newTestHandlerWithMockRunner(t, m)
 	ctx := context.Background()
 
@@ -94,7 +94,7 @@ func (e errInjected) Error() string { return string(e) }
 // mock) returns nil and drove the task to done. With the fix it returns early
 // and leaves the task in committing for the next reconcile.
 func TestRunCommitTransition_MissingWorktreesAndFailedRecoveryDoesNotCommit(t *testing.T) {
-	m := &runner.MockRunner{}
+	m := &runnertest.MockRunner{}
 
 	fsBackend, err := store.NewFilesystemBackend(t.TempDir())
 	if err != nil {

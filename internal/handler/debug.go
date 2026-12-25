@@ -326,7 +326,7 @@ func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Running containers (errors treated as empty list).
-	containers, _ := h.runner.ListContainers()
+	containers, _ := h.runner.ListProcesses()
 	runningItems := make([]containerSummary, 0)
 	for _, c := range containers {
 		if c.State == "running" {

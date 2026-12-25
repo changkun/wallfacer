@@ -21,7 +21,7 @@ type HarnessCheck struct {
 // belongs to no task. An error means that the agent gave no answer.
 func (r *Runner) CheckHarness(ctx context.Context, sb harness.ID, envFile, prompt string) (HarnessCheck, error) {
 	// Not r with another file set: tasks are reading the settings of r meanwhile.
-	probe := &Runner{backend: r.backend, envFile: envFile, allowTestModel: r.allowTestModel}
+	probe := &Runner{backend: r.backend, envFile: envFile}
 	out, err := probe.ask(ctx, sb, agentRun{
 		role: "check", prompt: prompt, labels: map[string]string{"wallfacer.task.activity": "check"},
 	}, false)

@@ -21,17 +21,16 @@ func (r *Runner) captureExecutionEnvironment(task store.Task) store.ExecutionEnv
 		RecordedAt: time.Now(),
 	}
 
-	// Model: read from env config, with per-task override taking precedence.
+	env.Sandbox = r.sandboxForTaskActivity(&task, activityImplementation)
+
+	// The model of the harness in the env file, unless the task names one.
 	if r.envFile != "" {
 		cfg, _ := envconfig.Parse(r.envFile)
-		env.ModelName = r.modelFromEnvForSandbox(task.Sandbox)
+		env.ModelName = r.modelFromEnvForSandbox(env.Sandbox)
 		env.APIBaseURL = cfg.BaseURL
 	}
 	if model := task.EffectiveModel(); model != "" {
 		env.ModelName = model
 	}
-	// Sandbox: record the configured sandbox for this task.
-	env.Sandbox = r.sandboxForTaskActivity(&task, activityImplementation)
-
 	return env
 }

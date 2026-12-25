@@ -397,11 +397,11 @@ func looksLikePreamble(line string) bool {
 	return strings.HasSuffix(t, ":") || len([]rune(t)) > 72
 }
 
-// generateCommitMessage runs a lightweight container to produce a descriptive
+// generateCommitMessage has an agent write a descriptive
 // git commit message from the task prompt, staged diff stats, and recent git
 // log history (used to match the project's commit style).
 // ctx is the caller-supplied task context; a 90-second sub-deadline is derived
-// from it so that task cancellation or timeout propagates into the container.
+// from it so that task cancellation or timeout stops the agent.
 func (r *Runner) generateCommitMessage(ctx context.Context, taskID uuid.UUID, prompt, diffStat, recentLog string) (string, error) {
 	task, err := r.taskStore(taskID).GetTask(ctx, taskID)
 	if err != nil {

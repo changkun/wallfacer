@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"latere.ai/x/pkg/atomicfile"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -23,8 +24,8 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// BoardManifest is the JSON structure written to board.json inside each
-// task container, giving Claude visibility into sibling tasks on the board.
+// BoardManifest is the JSON structure written to board.json for each agent
+// that works on a task. It shows the agent the other tasks of the workspace.
 type BoardManifest struct {
 	GeneratedAt time.Time   `json:"generated_at"`
 	SelfTaskID  string      `json:"self_task_id"`
@@ -34,20 +35,22 @@ type BoardManifest struct {
 // BoardTask is a sanitized view of a single task exposed in board.json.
 // SessionID is deliberately absent to prevent session hijacking.
 type BoardTask struct {
-	ID            string           `json:"id"`
-	ShortID       string           `json:"short_id"`
-	Title         string           `json:"title,omitempty"`
-	Prompt        string           `json:"prompt"`
-	Status        store.TaskStatus `json:"status"`
-	IsSelf        bool             `json:"is_self"`
-	Turns         int              `json:"turns"`
-	Result        *string          `json:"result"`
-	StopReason    *string          `json:"stop_reason"`
-	Usage         store.TaskUsage  `json:"usage"`
-	BranchName    string           `json:"branch_name,omitempty"`
-	WorktreeMount *string          `json:"worktree_mount"`
-	CreatedAt     time.Time        `json:"created_at"`
-	UpdatedAt     time.Time        `json:"updated_at"`
+	ID         string           `json:"id"`
+	ShortID    string           `json:"short_id"`
+	Title      string           `json:"title,omitempty"`
+	Prompt     string           `json:"prompt"`
+	Status     store.TaskStatus `json:"status"`
+	IsSelf     bool             `json:"is_self"`
+	Turns      int              `json:"turns"`
+	Result     *string          `json:"result"`
+	StopReason *string          `json:"stop_reason"`
+	Usage      store.TaskUsage  `json:"usage"`
+	BranchName string           `json:"branch_name,omitempty"`
+	// WorktreeMount is the folder of the sibling's first repository. All of them
+	// are in the list of sibling worktrees that the agent gets as well.
+	WorktreeMount *string   `json:"worktree_mount"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 }
 
 // sharesWorkspace reports whether a task's worktree paths overlap with any of
@@ -140,15 +143,8 @@ func (r *Runner) generateBoardContextAndMounts(selfTaskID uuid.UUID, mountWorktr
 
 		var worktreeMount *string
 		if mountWorktrees && !isSelf && canMountWorktree(t.Status, t.WorktreePaths) && len(t.WorktreePaths) > 0 {
-			// Compute the container mount path for the first workspace.
-			// All sibling worktrees are mounted under /workspace/.tasks/worktrees/<short-id>/.
-			for repoPath := range t.WorktreePaths {
-				basename := filepath.Base(repoPath)
-				p := "/workspace/.tasks/worktrees/" + shortID + "/" + basename
-				worktreeMount = &p
-				break // just indicate the mount root; multiple repos follow the same pattern
-			}
-			// Record host-side mount paths for sibling worktrees.
+			first := t.WorktreePaths[slices.Min(slices.Collect(maps.Keys(t.WorktreePaths)))]
+			worktreeMount = &first
 			mounts[shortID] = make(map[string]string, len(t.WorktreePaths))
 			maps.Copy(mounts[shortID], t.WorktreePaths)
 		}
@@ -268,7 +264,6 @@ func logBoardManifestSizeWarning(sizes []struct {
 
 // writeBoardDir writes board.json to a new temp directory under baseDir and
 // returns the directory path. The caller must defer os.RemoveAll(dir).
-// baseDir must be a path accessible to Docker bind mounts (e.g. under $HOME).
 // When baseDir is empty, os.TempDir() is used as the fallback.
 func writeBoardDir(data []byte, baseDir string) (string, error) {
 	dir, err := os.MkdirTemp(baseDir, "wallfacer-board-*")
@@ -281,4 +276,43 @@ func writeBoardDir(data []byte, baseDir string) (string, error) {
 		return "", err
 	}
 	return dir, nil
+}
+
+// boardEnv tells an agent where the board and the worktrees of the other tasks
+// are described. dir is the folder of the board; without one there is neither.
+func boardEnv(dir string, siblings map[string]map[string]string) map[string]string {
+	env := map[string]string{}
+	if dir == "" {
+		return env
+	}
+	board := filepath.Join(dir, "board.json")
+	if _, err := os.Stat(board); err == nil {
+		env["WALLFACER_BOARD_JSON"] = board
+	}
+	manifest, err := writeSiblingManifest(dir, siblings)
+	if err != nil {
+		logger.Runner.Warn("write the list of sibling worktrees", "error", err)
+	}
+	if manifest != "" {
+		env["WALLFACER_SIBLING_WORKTREES_JSON"] = manifest
+	}
+	return env
+}
+
+// writeSiblingManifest serializes the siblingMounts map to
+// boardDir/sibling_worktrees.json. Returns the absolute path and nil on
+// success, or "" and nil when the map is empty (nothing to write).
+func writeSiblingManifest(boardDir string, siblingMounts map[string]map[string]string) (string, error) {
+	if len(siblingMounts) == 0 {
+		return "", nil
+	}
+	path := filepath.Join(boardDir, "sibling_worktrees.json")
+	data, err := json.Marshal(siblingMounts, jsonopt.Write, jsonopt.Indent)
+	if err != nil {
+		return "", err
+	}
+	if err := atomicfile.Write(path, data, 0o600); err != nil {
+		return "", err
+	}
+	return path, nil
 }

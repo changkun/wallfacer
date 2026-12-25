@@ -60,8 +60,7 @@ func (h *Handler) insertEventOrLogTo(ctx context.Context, s *store.Store, taskID
 // middleware does not currently propagate a principal; handler-layer
 // writes from that path stamp as anonymous, matching today's
 // attribution (the event records simply tell us "someone with the
-// key" did it). Future specs can extend the static-key middleware
-// to stamp ActorAPIKey if richer attribution is needed.
+// key" did it).
 func stampEventActor(ctx context.Context) context.Context {
 	if c, ok := auth.PrincipalFromContext(ctx); ok && c != nil {
 		return store.WithActorPrincipal(ctx, c.Sub, actorTypeFor(c))

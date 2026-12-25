@@ -26,14 +26,6 @@ import (
 // Runner getters
 // ---------------------------------------------------------------------------
 
-// TestRunnerCommand verifies that Command() returns the configured binary path.
-func TestRunnerCommand(t *testing.T) {
-	r := newTestRunner(t)
-	if r.Command() != "podman" {
-		t.Fatalf("expected command 'podman', got %q", r.Command())
-	}
-}
-
 // TestWorkspacesEmpty verifies that Workspaces() returns nil when no
 // workspaces are configured.
 func TestWorkspacesEmpty(t *testing.T) {
@@ -43,7 +35,7 @@ func TestWorkspacesEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
-	r := NewRunner(s, RunnerConfig{Command: "echo"})
+	r := NewRunner(s, RunnerConfig{})
 	t.Cleanup(func() { r.Shutdown() })
 	if r.Workspaces() != nil {
 		t.Fatal("expected nil when workspaces is empty")
@@ -60,7 +52,6 @@ func TestWorkspacesMultiple(t *testing.T) {
 	}
 	t.Cleanup(func() { s.Close() })
 	r := NewRunner(s, RunnerConfig{
-		Command:    "echo",
 		Workspaces: []string{"/a", "/b", "/c"},
 	})
 	t.Cleanup(func() { r.Shutdown() })
@@ -84,7 +75,6 @@ func TestWorkspacesMethod_PathsWithSpaces(t *testing.T) {
 	t.Cleanup(func() { s.Close() })
 	pathWithSpaces := "/home/user/My Project/repo"
 	r := NewRunner(s, RunnerConfig{
-		Command:    "echo",
 		Workspaces: []string{pathWithSpaces, "/normal/path"},
 	})
 	t.Cleanup(func() { r.Shutdown() })
@@ -122,26 +112,26 @@ func TestCmdexecGitInvalidDir(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// setupWorktrees — idempotent path
+// EnsureTaskWorktrees — idempotent path
 // ---------------------------------------------------------------------------
 
-// TestSetupWorktreesIdempotent verifies that calling setupWorktrees twice for
+// TestEnsureTaskWorktreesIdempotent verifies that calling EnsureTaskWorktrees twice for
 // the same taskID returns the same paths without error (idempotent behavior).
-func TestSetupWorktreesIdempotent(t *testing.T) {
+func TestEnsureTaskWorktreesIdempotent(t *testing.T) {
 	repo := setupTestRepo(t)
 	_, runner := setupTestRunner(t, []string{repo})
 	taskID := uuid.New()
 
-	wt1, br1, err := runner.setupWorktrees(taskID)
+	wt1, br1, err := runner.EnsureTaskWorktrees(taskID, nil, "")
 	if err != nil {
-		t.Fatal("first setupWorktrees:", err)
+		t.Fatal("first EnsureTaskWorktrees:", err)
 	}
 	t.Cleanup(func() { runner.CleanupWorktrees(taskID, wt1, br1) })
 
 	// Second call — worktree directory already exists, should be reused.
-	wt2, _, err := runner.setupWorktrees(taskID)
+	wt2, _, err := runner.EnsureTaskWorktrees(taskID, nil, "")
 	if err != nil {
-		t.Fatal("second (idempotent) setupWorktrees:", err)
+		t.Fatal("second (idempotent) EnsureTaskWorktrees:", err)
 	}
 	if wt1[repo] != wt2[repo] {
 		t.Errorf("expected same worktree path on second call: %q vs %q", wt1[repo], wt2[repo])
@@ -149,7 +139,7 @@ func TestSetupWorktreesIdempotent(t *testing.T) {
 }
 
 // TestResolveConflictsSuccess verifies that resolveConflicts returns nil when
-// the container exits successfully with a valid result.
+// the agent exits successfully with a valid result.
 func TestResolveConflictsSuccess(t *testing.T) {
 	cmd := fakeCmdScript(t, endTurnOutput, 0)
 	s, r := setupRunnerWithCmd(t, nil, cmd)
@@ -202,7 +192,7 @@ func TestCleanupWorktreesExported(t *testing.T) {
 	_, runner := setupTestRunner(t, []string{repo})
 	taskID := uuid.New()
 
-	wt, br, err := runner.setupWorktrees(taskID)
+	wt, br, err := runner.EnsureTaskWorktrees(taskID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +222,7 @@ func TestCommitNonExistentTask(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// runContainer
+// runAgent
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
@@ -274,7 +264,7 @@ func TestGenerateTitlePublishesLoadingState(t *testing.T) {
 	}
 }
 
-// TestGenerateTitleSuccess verifies that a valid container output sets the
+// TestGenerateTitleSuccess verifies that a valid agent output sets the
 // task title.
 func TestGenerateTitleSuccess(t *testing.T) {
 	cmd := fakeCmdScript(t, titleOutput, 0)
@@ -331,7 +321,7 @@ func TestGenerateTitleSkipsExistingTitle(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Should return immediately without calling the container.
+	// Should return immediately without calling the agent.
 	r.GenerateTitle(task.ID, task.Prompt)
 
 	updated, _ := s.GetTask(ctx, task.ID)
@@ -340,9 +330,9 @@ func TestGenerateTitleSkipsExistingTitle(t *testing.T) {
 	}
 }
 
-// TestGenerateTitleFallbackOnContainerError verifies that GenerateTitle does
-// not set a title (silently drops the error) when the container fails.
-func TestGenerateTitleFallbackOnContainerError(t *testing.T) {
+// TestGenerateTitleFallbackOnAgentError verifies that GenerateTitle does
+// not set a title (silently drops the error) when the agent fails.
+func TestGenerateTitleFallbackOnAgentError(t *testing.T) {
 	cmd := fakeCmdScript(t, "", 1) // always fails
 	s, r := setupRunnerWithCmd(t, nil, cmd)
 	ctx := context.Background()
@@ -356,11 +346,11 @@ func TestGenerateTitleFallbackOnContainerError(t *testing.T) {
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Title != "" {
-		t.Fatalf("expected empty title when container fails, got %q", updated.Title)
+		t.Fatalf("expected empty title when agent fails, got %q", updated.Title)
 	}
 }
 
-// TestGenerateTitleBlankResult verifies that a blank result from the container
+// TestGenerateTitleBlankResult verifies that a blank result from the agent
 // does not set the title.
 func TestGenerateTitleBlankResult(t *testing.T) {
 	blankOutput := `{"result":"","session_id":"s1","stop_reason":"end_turn","is_error":false}`
@@ -377,11 +367,11 @@ func TestGenerateTitleBlankResult(t *testing.T) {
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Title != "" {
-		t.Fatalf("expected empty title for blank container result, got %q", updated.Title)
+		t.Fatalf("expected empty title for blank agent result, got %q", updated.Title)
 	}
 }
 
-// TestGenerateTitleNDJSONOutput verifies that NDJSON output from the container
+// TestGenerateTitleNDJSONOutput verifies that NDJSON output from the agent
 // is parsed correctly and the result is used as the title.
 func TestGenerateTitleNDJSONOutput(t *testing.T) {
 	ndjson := `{"type":"system","subtype":"init"}
@@ -414,7 +404,7 @@ func TestGenerateTitleUnknownTask(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// runContainer additional paths
+// runAgent additional paths
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
@@ -510,7 +500,7 @@ func TestRunnerEnvFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
-	r := NewRunner(s, RunnerConfig{Command: "echo", EnvFile: envFile})
+	r := NewRunner(s, RunnerConfig{EnvFile: envFile})
 	t.Cleanup(func() { r.Shutdown() })
 	if r.EnvFile() != envFile {
 		t.Errorf("EnvFile() = %q, want %q", r.EnvFile(), envFile)
@@ -526,7 +516,7 @@ func TestRunnerWorktreesDir(t *testing.T) {
 	}
 	t.Cleanup(func() { s.Close() })
 	wtDir := filepath.Join(t.TempDir(), "worktrees")
-	r := NewRunner(s, RunnerConfig{Command: "echo", WorktreesDir: wtDir})
+	r := NewRunner(s, RunnerConfig{WorktreesDir: wtDir})
 	t.Cleanup(func() { r.Shutdown() })
 	if r.WorktreesDir() != wtDir {
 		t.Errorf("WorktreesDir() = %q, want %q", r.WorktreesDir(), wtDir)
@@ -543,44 +533,43 @@ func TestRunnerPendingGoroutines(t *testing.T) {
 	}
 }
 
-// TestContainerCircuitBreaker verifies that the container circuit breaker
-// accessors work correctly: Allow/Open/State/Failures/RecordContainerFailure.
-func TestContainerCircuitBreaker(t *testing.T) {
+// TestLaunchBreaker verifies the accessors of the circuit breaker.
+func TestLaunchBreaker(t *testing.T) {
 	_, r := setupTestRunner(t, nil)
 
 	// Initially circuit should be closed (Allow=true, Open=false).
-	if !r.ContainerCircuitAllow() {
-		t.Error("expected ContainerCircuitAllow=true initially")
+	if !r.LaunchBreakerAllow() {
+		t.Error("expected LaunchBreakerAllow=true initially")
 	}
-	if r.ContainerCircuitOpen() {
-		t.Error("expected ContainerCircuitOpen=false initially")
+	if r.LaunchBreakerOpen() {
+		t.Error("expected LaunchBreakerOpen=false initially")
 	}
-	if r.ContainerCircuitFailures() != 0 {
-		t.Errorf("expected 0 failures initially, got %d", r.ContainerCircuitFailures())
+	if r.LaunchBreakerFailures() != 0 {
+		t.Errorf("expected 0 failures initially, got %d", r.LaunchBreakerFailures())
 	}
-	if r.ContainerCircuitState() == "" {
+	if r.LaunchBreakerState() == "" {
 		t.Error("expected non-empty circuit state")
 	}
 
 	// Record a failure.
-	r.RecordContainerFailure()
-	if r.ContainerCircuitFailures() != 1 {
-		t.Errorf("expected 1 failure after RecordContainerFailure, got %d", r.ContainerCircuitFailures())
+	r.launchCB.RecordFailure()
+	if r.LaunchBreakerFailures() != 1 {
+		t.Errorf("expected 1 failure after a failure, got %d", r.LaunchBreakerFailures())
 	}
 }
 
-// TestContainerCircuitOpen_DoesNotConsumeProbe verifies that the read-only
-// ContainerCircuitOpen accessor (used by the Prometheus gauge on every scrape)
+// TestLaunchBreakerOpen_DoesNotConsumeProbe verifies that the read-only
+// LaunchBreakerOpen accessor (used by the Prometheus gauge on every scrape)
 // does not steal the half-open recovery probe. Before the fix it delegated to
 // the mutating Allow(), so a scrape on an elapsed-open breaker performed the
 // open->half-open transition itself, consuming the probe meant for a real
 // launch and making the gauge flap.
-func TestContainerCircuitOpen_DoesNotConsumeProbe(t *testing.T) {
+func TestLaunchBreakerOpen_DoesNotConsumeProbe(t *testing.T) {
 	_, r := setupTestRunner(t, nil)
 	// Trip the breaker after one failure with a short open window so a probe
 	// becomes available quickly.
-	r.containerCB = circuitbreaker.New(1, 10*time.Millisecond)
-	r.RecordContainerFailure()
+	r.launchCB = circuitbreaker.New(1, 10*time.Millisecond)
+	r.launchCB.RecordFailure()
 
 	// Wait past the open window so the half-open probe is available.
 	time.Sleep(25 * time.Millisecond)
@@ -588,13 +577,13 @@ func TestContainerCircuitOpen_DoesNotConsumeProbe(t *testing.T) {
 	// Repeated metrics scrapes must keep reading "open" and must NOT consume
 	// the probe.
 	for i := range 5 {
-		if !r.ContainerCircuitOpen() {
+		if !r.LaunchBreakerOpen() {
 			t.Fatalf("scrape %d: expected circuit to read open", i)
 		}
 	}
 
 	// The real launch decision must still get the half-open probe.
-	if !r.ContainerCircuitAllow() {
+	if !r.LaunchBreakerAllow() {
 		t.Fatal("recovery probe was stolen by read-only scrapes; real launch blocked")
 	}
 }
@@ -664,7 +653,6 @@ func TestModelFromEnv_WithEnvFile(t *testing.T) {
 	}
 	t.Cleanup(func() { s.Close() })
 	r := NewRunner(s, RunnerConfig{
-		Command: "echo",
 		EnvFile: envFile,
 	})
 	t.Cleanup(func() { r.Shutdown() })
@@ -685,7 +673,6 @@ func TestModelFromEnv_BadEnvFile(t *testing.T) {
 	}
 	t.Cleanup(func() { s.Close() })
 	r := NewRunner(s, RunnerConfig{
-		Command: "echo",
 		EnvFile: "/nonexistent/path/.env",
 	})
 	t.Cleanup(func() { r.Shutdown() })
@@ -720,7 +707,6 @@ func TestTitleModelFromEnv_WithTitleModel(t *testing.T) {
 	}
 	t.Cleanup(func() { s.Close() })
 	r := NewRunner(s, RunnerConfig{
-		Command: "echo",
 		EnvFile: envFile,
 	})
 	t.Cleanup(func() { r.Shutdown() })
@@ -744,7 +730,6 @@ func TestTitleModelFromEnv_FallsBackToDefaultModel(t *testing.T) {
 	}
 	t.Cleanup(func() { s.Close() })
 	r := NewRunner(s, RunnerConfig{
-		Command: "echo",
 		EnvFile: envFile,
 	})
 	t.Cleanup(func() { r.Shutdown() })

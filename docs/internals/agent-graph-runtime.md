@@ -26,17 +26,16 @@ Consumers on the wallfacer side read the seam's exported entrypoints: `RunFlowWi
 
 - `ModelModeLux` (`"lux"`): a provider reached through Lux, the model gateway. `BaseURL` points at a Lux endpoint and `APIKey` is a Lux virtual key (`lux_*`).
 - `ModelModeDirect` (`"direct"`): a provider endpoint reached directly with a BYO key.
-- `ModelModeFake` (`"fake"`): the runtime's deterministic, network-free test model. It is reachable only by naming it. The zero value of `ModelMode` selects nothing, and no missing credential resolves to this mode.
 
 The runner derives the config in `Runner.agenticModelConfig` (`internal/runner/agentic.go`) from the same `.env` file the subprocess harnesses read:
 
 1. No env file, unparseable env file, or no `ANTHROPIC_API_KEY`: `agentgraph.ErrNoModelCredential`. `Runner.Run` resolves the config before worktree setup, so the task fails with the `model_credential_missing` category and the fixed sentence `harness.ToposCredentialRequired` as its result, with no worktree created and nothing run. `sandboxUsable` (`internal/handler/sandbox_gate.go`) reports the `topos` harness unusable with the same sentence. A secret-store failure returns `envconfig.ErrSecretStore` and fails the task the same way under its own error text.
-2. `ANTHROPIC_API_KEY` set and `ANTHROPIC_BASE_URL` set: `ModelModeLux` through the gateway. The base URL is the Anthropic door the container harness dials; the runner drops only its trailing `/anthropic` segment and keeps any base path, so `https://api.latere.ai/v1/models/anthropic` becomes the gateway root `https://api.latere.ai/v1/models`.
+2. `ANTHROPIC_API_KEY` set and `ANTHROPIC_BASE_URL` set: `ModelModeLux` through the gateway. The base URL is the Anthropic door that the CLIs dial; the runner drops only its trailing `/anthropic` segment and keeps any base path, so `https://api.latere.ai/v1/models/anthropic` becomes the gateway root `https://api.latere.ai/v1/models`.
 3. `ANTHROPIC_API_KEY` set, no base URL: `ModelModeDirect` against the provider.
 
-`CLAUDE_DEFAULT_MODEL` supplies the model id; the provider is always `anthropic` today. The refusal is centralized in `modelOptions`: a real-mode config missing a credential returns `ErrNoModelCredential`, and a credential under an unset or unknown mode is an error as well, so no input degrades to another model.
+`CLAUDE_DEFAULT_MODEL` supplies the model id; the provider is always `anthropic` today. The refusal is centralized in `modelOptions`: a real-mode config missing a credential returns `ErrNoModelCredential`, and a credential under an unset or unknown mode is an error as well, so no input degrades to the test model that topos has of its own.
 
-The test model stays available to tests through an explicit opt-in. Tests of the seam pass `ModelConfig{Mode: ModelModeFake}`. Tests of the runner set the unexported `Runner.allowTestModel` field, which makes `agenticModelConfig` return that config when no key is configured. No `RunnerConfig` field, env-file key, or environment variable sets the field, so a production runner always refuses.
+Tests run against `graphtest.ServeModel` (`internal/agentgraph/graphtest`), a local gateway with a scripted model, through the same configuration as a real run.
 
 Only the static `x-api-key` credential is wired. Bearer-style credentials (`ANTHROPIC_AUTH_TOKEN` gateway tokens, `CLAUDE_CODE_OAUTH_TOKEN`) require a per-call `BearerSource` and are deferred; a Claude subscription login therefore does not light up the agent-graph runtime, only a raw API key or Lux key does.
 
@@ -106,8 +105,8 @@ A task's sub-agent roles inherit its harness, and the executor cannot launch an 
 | Role | What runs it for a `topos` task |
 |---|---|
 | Title, oversight, test oversight, commit message (prompt-only, mount mode none) | `Runner.runInProcess`: a one-agent `agentgraph.RunAgent` with no worktree. The role's binding parses the run's final text like a subprocess result. Title and oversight request the title model (`CLAUDE_TITLE_MODEL`, falling back to `CLAUDE_DEFAULT_MODEL`). |
-| Testing (a test run) | The configured default subprocess harness. `sandboxForTaskActivity` (`internal/runner/container.go`) skips any tier that names an in-process harness for the testing activity, because verification is driven by the subprocess turn loop. |
-| Any other role that mounts the workspace | Refused by `Runner.runInProcess` with an error naming the harness. Only the flow engine can request one for a `topos` task. |
+| Testing (a test run) | The configured default subprocess harness. `sandboxForTaskActivity` (`internal/runner/routing.go`) skips any tier that names an in-process harness for the testing activity, because verification is driven by the subprocess turn loop. |
+| Any other role that mounts the workspace | Refused by `Runner.runInProcess` with an error naming the harness. A fleet with a fixed sequence can ask for one on a `topos` task, which then fails. |
 
 An in-process role run needs the same model credential as the task itself and fails with `ErrNoModelCredential` without one. It reports no usage to the runner, so these roles add nothing to the task's usage ledger.
 

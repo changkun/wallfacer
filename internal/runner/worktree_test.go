@@ -14,15 +14,15 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// TestWorktreeConcurrency verifies that concurrent calls to setupWorktrees,
-// CleanupWorktrees, and PruneUnknownWorktrees do not cause data races, panics,
+// TestWorktreeConcurrency verifies that concurrent calls to EnsureTaskWorktrees,
+// CleanupWorktrees, and CollectWorktrees do not cause data races, panics,
 // or spurious errors. Run with -race to catch unsynchronised accesses.
 func TestWorktreeConcurrency(t *testing.T) {
 	repo := setupTestRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
 	ctx := context.Background()
 
-	// Pre-create a known task so PruneUnknownWorktrees has something to
+	// Pre-create a known task so CollectWorktrees has something to
 	// preserve, making it do meaningful read+compare work during the race.
 	knownTask, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "known task for concurrency test", Timeout: 5})
 	if err != nil {
@@ -31,7 +31,7 @@ func TestWorktreeConcurrency(t *testing.T) {
 
 	const (
 		numSetup = 5 // goroutines that set up then clean up worktrees
-		numPrune = 5 // goroutines that call PruneUnknownWorktrees
+		numPrune = 5 // goroutines that call CollectWorktrees
 	)
 
 	var wg sync.WaitGroup
@@ -42,12 +42,12 @@ func TestWorktreeConcurrency(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			taskID := uuid.New()
-			wt, br, err := runner.setupWorktrees(taskID)
+			wt, br, err := runner.EnsureTaskWorktrees(taskID, nil, "")
 			if err != nil {
-				// setupWorktrees may fail if the git branch already exists from
+				// EnsureTaskWorktrees may fail if the git branch already exists from
 				// a concurrent call with the same taskID prefix — but since we
 				// use unique UUIDs here it should always succeed.
-				t.Errorf("setupWorktrees: %v", err)
+				t.Errorf("EnsureTaskWorktrees: %v", err)
 				return
 			}
 			runner.CleanupWorktrees(taskID, wt, br)
@@ -58,7 +58,7 @@ func TestWorktreeConcurrency(t *testing.T) {
 	for range numPrune {
 		go func() {
 			defer wg.Done()
-			runner.PruneUnknownWorktrees()
+			runner.CollectWorktrees()
 		}()
 	}
 
@@ -66,7 +66,7 @@ func TestWorktreeConcurrency(t *testing.T) {
 
 	// The known task's directory should not have been pruned (it has no
 	// on-disk worktree dir, so there is nothing to remove — but the ID must
-	// still be in the store so PruneUnknownWorktrees leaves it alone).
+	// still be in the store so CollectWorktrees leaves it alone).
 	_ = knownTask
 }
 
@@ -88,9 +88,9 @@ func TestWorktreeConcurrencySetupAndPrune(t *testing.T) {
 		defer wg.Done()
 		for i := range iterations {
 			taskID := uuid.New()
-			wt, br, err := runner.setupWorktrees(taskID)
+			wt, br, err := runner.EnsureTaskWorktrees(taskID, nil, "")
 			if err != nil {
-				t.Errorf("goroutine A setupWorktrees iteration %d: %v", i, err)
+				t.Errorf("goroutine A EnsureTaskWorktrees iteration %d: %v", i, err)
 				return
 			}
 			runner.CleanupWorktrees(taskID, wt, br)
@@ -101,7 +101,7 @@ func TestWorktreeConcurrencySetupAndPrune(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		for range iterations {
-			runner.PruneUnknownWorktrees()
+			runner.CollectWorktrees()
 		}
 	}()
 

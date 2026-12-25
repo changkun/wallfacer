@@ -17,7 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
@@ -147,9 +147,9 @@ func (w *nonFlushingWriter) Body() string                { return w.body.String(
 // --- Additional StreamLogs coverage tests ---
 
 // newTestHandlerWithMockRunner creates a Handler backed by a temp-dir store and
-// a MockRunner (not a real Runner), so individual fields like ContainerNameFn
-// can be configured per-test.
-func newTestHandlerWithMockRunner(t *testing.T, mock *runner.MockRunner) (*Handler, *store.Store) {
+// a MockRunner (not a real Runner), so individual fields can be
+// configured per-test.
+func newTestHandlerWithMockRunner(t *testing.T, mock *runnertest.MockRunner) (*Handler, *store.Store) {
 	t.Helper()
 	// t.TempDir registers its removal first, so it runs after the compaction
 	// wait below (cleanups run last-in first-out), and it fails the test if
@@ -314,14 +314,9 @@ func TestStreamLogs_InProgress_NoFlusher(t *testing.T) {
 
 // TestStreamLogs_InProgress_NoLiveReader_ServesStoredLogs verifies that an
 // in-progress task with no live log reader serves stored turn output rather
-// than shelling out to a container runtime. Host execution has no container
-// log to stream, so the runner's Cmd (a nonexistent binary here) must never be
-// exec'd — a 200 with the stored output proves the container fallback is gone.
+// than shelling out to a container runtime.
 func TestStreamLogs_InProgress_NoLiveReader_ServesStoredLogs(t *testing.T) {
-	mock := &runner.MockRunner{
-		Cmd:             "/nonexistent-binary-that-must-not-run",
-		ContainerNameFn: func(_ uuid.UUID) string { return "ignored-name" },
-	}
+	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
 
 	ctx := context.Background()

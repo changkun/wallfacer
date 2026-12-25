@@ -99,7 +99,7 @@ func newBackend(t *testing.T) *executor.HostBackend {
 }
 
 // agentSpec describes a run of the agent id that prints stdout.
-func agentSpec(t *testing.T, id harness.ID, stdout string, env ...string) executor.ContainerSpec {
+func agentSpec(t *testing.T, id harness.ID, stdout string, env ...string) executor.Spec {
 	t.Helper()
 	if len(stdout) > 10_000 { // more than a variable may hold
 		path := filepath.Join(t.TempDir(), "stdout")
@@ -108,7 +108,7 @@ func agentSpec(t *testing.T, id harness.ID, stdout string, env ...string) execut
 		}
 		stdout = "@" + path
 	}
-	spec := executor.ContainerSpec{
+	spec := executor.Spec{
 		Name:    "wallfacer-outside-" + string(id),
 		Labels:  map[string]string{"wallfacer.task.id": "task-1"},
 		Env:     map[string]string{"WALLFACER_AGENT": string(id), stdoutVar: stdout},

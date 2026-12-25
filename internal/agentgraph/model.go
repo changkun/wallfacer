@@ -32,12 +32,6 @@ const (
 	ModelModeLux ModelMode = "lux"
 	// ModelModeDirect talks to a provider endpoint directly (BYO key).
 	ModelModeDirect ModelMode = "direct"
-	// ModelModeFake selects the runtime's deterministic, network-free test
-	// model. It exists for tests and for exercising the seam without a
-	// credential, and it is reachable only by naming it: no other mode and no
-	// missing credential resolves to it, and the runner's production wiring
-	// never sets it.
-	ModelModeFake ModelMode = "fake"
 )
 
 // ModelConfig is wallfacer's topos-free description of the model an agentic run
@@ -59,15 +53,10 @@ type ModelConfig struct {
 }
 
 // modelOptions maps a topos-free ModelConfig onto topos.ModelOptions. It is the
-// single place that names topos.ModelOptions. A config must either name the test
-// model explicitly (ModelModeFake) or carry a credential for a real mode: a
-// config without a credential returns ErrNoModelCredential, and a credential
-// under an unset or unknown mode is an error too, so no input degrades to the
-// test model.
+// single place that names topos.ModelOptions. A config without a credential
+// returns ErrNoModelCredential, and a credential under an unset or unknown mode
+// is an error too: topos would take its own test model for either.
 func modelOptions(c ModelConfig) (topos.ModelOptions, error) {
-	if c.Mode == ModelModeFake {
-		return topos.ModelOptions{Kind: topos.ModelFake}, nil
-	}
 	if c.APIKey == "" {
 		return topos.ModelOptions{}, fmt.Errorf("%w (mode %q)", ErrNoModelCredential, c.Mode)
 	}

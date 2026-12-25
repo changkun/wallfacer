@@ -20,7 +20,7 @@ import (
 
 // launchCodexAndDrain runs Launch for codex, drains both streams, and
 // returns (all NDJSON records, final synthesized Claude record).
-func launchCodexAndDrain(t *testing.T, b *HostBackend, spec ContainerSpec) ([]map[string]any, map[string]any) {
+func launchCodexAndDrain(t *testing.T, b *HostBackend, spec Spec) ([]map[string]any, map[string]any) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -78,7 +78,7 @@ func TestHostBackend_LaunchCodex_WrapsResult(t *testing.T) {
 		t.Fatalf("new: %v", err)
 	}
 
-	spec := ContainerSpec{
+	spec := Spec{
 		Name:    "wallfacer-codex-ok",
 		Env:     map[string]string{"WALLFACER_AGENT": "codex"},
 		Cmd:     []string{"-p", "hello codex", "--verbose", "--output-format", "stream-json", "--model", "gpt-5"},
@@ -125,7 +125,7 @@ func TestHostBackend_LaunchCodex_MissingPromptFails(t *testing.T) {
 	b, _ := NewHostBackend(HostBackendConfig{AgentNice: -1, ClaudeBinary: bin, CodexBinary: bin})
 
 	// No -p flag in Cmd.
-	spec := ContainerSpec{
+	spec := Spec{
 		Name:    "wallfacer-codex-noprompt",
 		Env:     map[string]string{"WALLFACER_AGENT": "codex"},
 		Cmd:     []string{"--verbose"},

@@ -169,7 +169,7 @@ func TestBuildTurnTimestampsEmpty(t *testing.T) {
 
 // TestBuildTurnTimestampsCountsAgentTurnSpanStarts verifies that each
 // span_start event for the "agent_turn" phase maps to consecutive turn
-// numbers, and that their timestamps represent container start times.
+// numbers, and that their timestamps represent agent start times.
 func TestBuildTurnTimestampsCountsAgentTurnSpanStarts(t *testing.T) {
 	t1 := time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)
 	t2 := time.Date(2024, 1, 15, 10, 5, 0, 0, time.UTC)
@@ -607,7 +607,7 @@ func TestParseOversightResultEmptyText(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// GenerateOversight — integration (uses fake container)
+// GenerateOversight — integration (uses fake agent)
 // ---------------------------------------------------------------------------
 
 const oversightOutput = `{"result":"{\"phases\":[{\"timestamp\":\"2024-01-15T10:00:00Z\",\"title\":\"Explored codebase\",\"summary\":\"Read key files\",\"tools_used\":[\"Read\"],\"actions\":[\"Read main.go\"]}]}","session_id":"s1","stop_reason":"end_turn","is_error":false}`
@@ -615,7 +615,7 @@ const oversightOutputEmptyResult = `{"result":"","session_id":"s1","stop_reason"
 const oversightOutputWithUsage = `{"result":"{\"phases\":[{\"timestamp\":\"2024-01-15T10:00:00Z\",\"title\":\"Explored codebase\",\"summary\":\"Read key files\",\"tools_used\":[\"Read\"],\"actions\":[\"Read main.go\"]}]}","session_id":"s1","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001,"usage":{"input_tokens":123,"output_tokens":45}}`
 
 // TestGenerateOversightSuccess verifies that GenerateOversight saves a ready
-// oversight when the container succeeds and produces valid structured JSON.
+// oversight when the agent succeeds and produces valid structured JSON.
 func TestGenerateOversightSuccess(t *testing.T) {
 	cmd := fakeCmdScript(t, oversightOutput, 0)
 	s, r := setupRunnerWithCmd(t, nil, cmd)
@@ -739,9 +739,9 @@ func TestGenerateOversightAcceptsValidOutputOnNonZeroExit(t *testing.T) {
 	}
 }
 
-// TestGenerateOversightContainerError verifies that GenerateOversight saves a
-// failed status when the container exits non-zero with no output.
-func TestGenerateOversightContainerError(t *testing.T) {
+// TestGenerateOversightAgentError verifies that GenerateOversight saves a
+// failed status when the agent exits non-zero with no output.
+func TestGenerateOversightAgentError(t *testing.T) {
 	cmd := fakeCmdScript(t, "", 1)
 	s, r := setupRunnerWithCmd(t, nil, cmd)
 	ctx := context.Background()
@@ -817,7 +817,7 @@ func TestGenerateOversightFallsBackToCodexOnTokenLimit(t *testing.T) {
 	}
 }
 
-// TestGenerateOversightEmptyResult verifies that a successful container run with
+// TestGenerateOversightEmptyResult verifies that a successful agent run with
 // an empty structured result is treated as an empty summary instead of failure.
 func TestGenerateOversightEmptyResult(t *testing.T) {
 	cmd := fakeCmdScript(t, oversightOutputEmptyResult, 0)

@@ -8,7 +8,7 @@ Each agent turn runs as a host `os/exec` of the selected CLI (`claude`, `codex`,
 
 The runner uses `executor.HostBackend`, the only `executor.Backend` implementation. The backend execs the CLI directly (`internal/executor/host.go`). Cancellation is `SIGTERM` then `SIGKILL` on the host process (`internal/executor/host.go`), not a runtime kill command.
 
-Several Go symbols keep the word "Container" as deliberate legacy vocabulary: `ContainerSpec`, `ContainerInfo`, `ListContainers`, and the launch circuit breaker's `WALLFACER_CONTAINER_CB_*` env vars. These name code, not behavior. The behavior is a host process.
+Stored and public names from before host execution keep the word "container", because files, clients and dashboards use them: the failure category `container_crash`, the span `container_run`, the fields `active_containers` and `container_circuit` of the runtime endpoint, the metric `wallfacer_running_containers`, the prompt variable `{{.ContainerPath}}`, and the `WALLFACER_CONTAINER_CB_*` variables of the launch circuit breaker. All of them describe host processes.
 
 ## System Overview
 
@@ -189,15 +189,15 @@ sequenceDiagram
 
     loop Turn loop
         R->>R: generateBoardContextAndMounts()
-        R->>C: buildContainerSpecForSandbox() + backend.Launch() (os/exec)
+        R->>C: processSpec() + backend.Launch() (os/exec)
         C-->>R: stream-json stdout (agentOutput)
         R->>S: SaveTurnOutput() + AccumulateSubAgentUsage()
         R->>R: parse stop_reason
     end
 
     alt end_turn
-        R->>S: UpdateTaskStatus(waiting)
         R->>R: GenerateOversightBackground()
+        R->>S: UpdateTaskStatus(waiting)
     end
 
     B->>H: POST /api/tasks/{id}/done
@@ -331,7 +331,7 @@ Every `internal/` package and its role in the system:
 | `cli` | CLI subcommand implementations (run, status, doctor/env, spec, auth, web) and shared helpers | `RunServer()`, `RunStatus()`, `RunDoctor()`, `RunSpec()`, `RunAuth()`, `RunWeb()`, `BuildMux()`, `ConfigDir()` |
 | `coordinator` | Cloud coordination plane: the part of wallfacerd that signed-in local instances connect to over one outbound WebSocket. It keeps spec comments and passes them on | `Registry`, `CommentStore` (memory + Postgres) |
 | `envconfig` | `.env` file parsing and atomic update | `Config`, `Parse()`, `Update()` |
-| `executor` | Agent-launch seam plus the single host-process implementation | `Backend`, `HostBackend`, `NewHostBackend()`, `ContainerSpec`, `Handle` |
+| `executor` | Agent-launch seam plus the single host-process implementation | `Backend`, `HostBackend`, `NewHostBackend()`, `Spec`, `Process`, `Handle` |
 | `flow` | Merged built-in + user-authored flow registry; composes agents into ordered step chains. One built-in flow: `implement`; unregistered slugs resolve to it | `Registry`, `Flow`, `Step`, `NewBuiltinRegistry()` |
 | `github` | GitHub integration: principal-scoped token store for the brokered "Latere AI" GitHub App credential, API client, PR/comment read-write surfaces | `Store`, `HTTPBroker`, `Client` |
 | `graph` | Server-side unified spec+task dependency graph (nodes, typed edges, critical path, blocked set) behind `GET /api/graph` | `Build()` |

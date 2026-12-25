@@ -17,10 +17,10 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"latere.ai/x/pkg/metrics"
 
-	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -153,7 +153,6 @@ func TestBuildMux_RoutesServeKnownPaths(t *testing.T) {
 	}
 
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		Command:      "true",
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
@@ -215,7 +214,6 @@ func TestBuildMux_DocsEndpoints(t *testing.T) {
 		t.Fatalf("NewStore: %v", err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		Command:      "true",
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
@@ -276,7 +274,7 @@ func TestBuildMux_DocsAsset(t *testing.T) {
 		t.Fatalf("NewStore: %v", err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		Command: "true", EnvFile: filepath.Join(workdir, ".env"),
+		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: filepath.Join(workdir, "worktrees"), Workspaces: []string{workdir},
 	})
 	h := handler.NewHandler(s, r, workdir, []string{workdir}, nil)
@@ -350,7 +348,7 @@ func TestBuildMux_ArtifactRoute(t *testing.T) {
 		t.Fatalf("NewStore: %v", err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		Command: "true", EnvFile: filepath.Join(workdir, ".env"),
+		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: filepath.Join(workdir, "worktrees"), Workspaces: []string{workdir},
 	})
 	h := handler.NewHandler(s, r, workdir, []string{workdir}, nil)
@@ -396,7 +394,6 @@ func TestBuildMux_WithIDInvalidUUID(t *testing.T) {
 		t.Fatalf("NewStore: %v", err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		Command:      "true",
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
@@ -426,7 +423,6 @@ func TestBuildMux_ServeOutputInvalidUUID(t *testing.T) {
 		t.Fatalf("NewStore: %v", err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		Command:      "true",
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
@@ -456,7 +452,6 @@ func TestBuildMux_MetricsEndpoint(t *testing.T) {
 		t.Fatalf("NewStore: %v", err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		Command:      "true",
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
@@ -489,7 +484,6 @@ func TestBuildMux_DocsInternals(t *testing.T) {
 		t.Fatalf("NewStore: %v", err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		Command:      "true",
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
@@ -521,7 +515,6 @@ func TestBuildMux_ServesVueSPA(t *testing.T) {
 		t.Fatalf("NewStore: %v", err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		Command:      "true",
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
@@ -820,7 +813,6 @@ func TestGauge_BackgroundGoroutines(t *testing.T) {
 	}
 
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		Command:      "true",
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: filepath.Join(workdir, "worktrees"),
 		Workspaces:   []string{workdir},
@@ -863,6 +855,7 @@ func TestGauge_StoreSubscribers(t *testing.T) {
 // TestGauge_CircuitBreakerOpen validates the circuit-breaker gauge: starts at
 // 0 (closed), then flips to 1 (open) after exceeding the failure threshold.
 func TestGauge_CircuitBreakerOpen(t *testing.T) {
+	t.Setenv("WALLFACER_CONTAINER_CB_THRESHOLD", "1")
 	workdir := t.TempDir()
 	s, err := storetest.NewFileStore(t, filepath.Join(workdir, "data"))
 	if err != nil {
@@ -870,16 +863,17 @@ func TestGauge_CircuitBreakerOpen(t *testing.T) {
 	}
 
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		Command:      "true",
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: filepath.Join(workdir, "worktrees"),
-		Workspaces:   []string{workdir},
+		Workspaces:   []string{t.TempDir()},
+
+		HostClaudeBinary: filepath.Join(workdir, "not-installed"),
 	})
 
 	// Circuit should be closed initially.
 	collector := func() []metrics.LabeledValue {
 		v := 0.0
-		if r.ContainerCircuitOpen() {
+		if r.LaunchBreakerOpen() {
 			v = 1.0
 		}
 		return []metrics.LabeledValue{{Value: v}}
@@ -893,10 +887,19 @@ func TestGauge_CircuitBreakerOpen(t *testing.T) {
 		t.Errorf("circuit breaker open = %v, want 0 (closed)", vals[0].Value)
 	}
 
-	// Trip the circuit breaker by recording failures above the threshold.
-	for range constants.DefaultCBThreshold + 1 {
-		r.RecordContainerFailure()
+	// The agent is not installed, so the launch for a task fails.
+	task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "hello", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
 	}
+	if err := s.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	r.RunBackground(task.ID, "hello", "", false)
+	for deadline := time.Now().Add(20 * time.Second); len(r.PendingGoroutines()) > 0 && time.Now().Before(deadline); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	r.Shutdown()
 
 	vals = collector()
 	if len(vals) != 1 {

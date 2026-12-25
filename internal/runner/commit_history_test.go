@@ -24,7 +24,7 @@ func TestCommitPipelinePersistsCommitHistoryBeforeCleanup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	paths, branch, err := r.setupWorktrees(task.ID)
+	paths, branch, err := r.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestTaskCommitsAmendRetryAndMultipleRepositories(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	paths, branch, err := r.setupWorktrees(task.ID)
+	paths, branch, err := r.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +164,7 @@ func TestCommitHistorySnapshotAndEmptyRepositoryE2E(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			paths, branch, err := r.setupWorktrees(task.ID)
+			paths, branch, err := r.EnsureTaskWorktrees(task.ID, nil, "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -210,7 +210,7 @@ func TestCommitHistoryFailureKeepsWorktree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	paths, branch, err := r.setupWorktrees(task.ID)
+	paths, branch, err := r.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

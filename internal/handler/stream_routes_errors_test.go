@@ -16,13 +16,13 @@ import (
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
 // liveRunner is a runner whose tasks write to one live log.
 type liveRunner struct {
-	*runner.MockRunner
+	*runnertest.MockRunner
 	log *livelog.Log
 }
 
@@ -50,7 +50,7 @@ func newRunningTask(t *testing.T, agent harness.ID, storedTurn string) runningTa
 		t.Fatal(err)
 	}
 	live := livelog.New()
-	h := newHandler(t, f.store, liveRunner{&runner.MockRunner{}, live}, t.TempDir(), []string{f.ws}, nil)
+	h := newHandler(t, f.store, liveRunner{&runnertest.MockRunner{}, live}, t.TempDir(), []string{f.ws}, nil)
 	return runningTask{h: h, id: task.ID, live: live}
 }
 

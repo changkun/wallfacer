@@ -17,7 +17,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -1101,7 +1101,7 @@ func TestSyncTask_SucceedsAtFullCapacity(t *testing.T) {
 // TestRunCommitTransition_SuccessWithMock verifies that runCommitTransition
 // transitions a committing task to done when the mock runner's Commit succeeds.
 func TestRunCommitTransition_SuccessWithMock(t *testing.T) {
-	m := &runner.MockRunner{}
+	m := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, m)
 	ctx := context.Background()
 

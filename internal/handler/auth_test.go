@@ -45,7 +45,6 @@ func newAuthTestServer(t *testing.T) *httptest.Server {
 		EnvFile:    envPath,
 		Workspaces: []string{ws},
 	})
-	t.Cleanup(r.WaitBackground)
 	t.Cleanup(r.Shutdown)
 
 	h := newHandler(t, s, r, t.TempDir(), []string{ws}, nil)

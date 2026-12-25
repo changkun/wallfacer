@@ -69,13 +69,13 @@ func TestRuntimeUpdateWorkspaces(t *testing.T) {
 	}
 }
 
-// TestBuildContainerSpec_HostBackend verifies that when the runtime is
+// TestBuildSpec_HostBackend verifies that when the runtime is
 // configured with the sandbox HostBackend, its WorkDir is a real host
 // path rather than the container-only /workspace/<basename>. Without
 // this, runtime execs fail with "host backend: WorkDir is a container
 // path; runner must translate to a host path" as the HostBackend
 // actively rejects container paths to prevent silent CWD drift.
-func TestBuildContainerSpec_HostBackend(t *testing.T) {
+func TestBuildSpec_HostBackend(t *testing.T) {
 	tmpDir := t.TempDir()
 	if err := os.Mkdir(filepath.Join(tmpDir, "specs"), 0o755); err != nil {
 		t.Fatal(err)
@@ -104,7 +104,7 @@ func TestBuildContainerSpec_HostBackend(t *testing.T) {
 	}
 }
 
-func TestBuildContainerSpec(t *testing.T) {
+func TestBuildSpec(t *testing.T) {
 	// Create a temp workspace with a specs/ subdirectory.
 	tmpDir := t.TempDir()
 	specsDir := filepath.Join(tmpDir, "specs")
@@ -160,10 +160,10 @@ func TestTruncFingerprint(t *testing.T) {
 
 // --- buildSpec workspace selection, empty workspace, no env file ---
 
-// TestBuildContainerSpec_MultiWorkspaceUsesFirst documents that the host
+// TestBuildSpec_MultiWorkspaceUsesFirst documents that the host
 // runtime runs in the first configured workspace; subsequent workspaces are
 // reachable as siblings but do not change the process CWD.
-func TestBuildContainerSpec_MultiWorkspaceUsesFirst(t *testing.T) {
+func TestBuildSpec_MultiWorkspaceUsesFirst(t *testing.T) {
 	first := t.TempDir()
 	second := t.TempDir()
 	p := New(Config{
@@ -177,7 +177,7 @@ func TestBuildContainerSpec_MultiWorkspaceUsesFirst(t *testing.T) {
 	}
 }
 
-func TestBuildContainerSpec_EmptyWorkspace(t *testing.T) {
+func TestBuildSpec_EmptyWorkspace(t *testing.T) {
 	p := New(Config{
 		Workspaces:  []string{"", "  "},
 		Fingerprint: "fp",
@@ -190,7 +190,7 @@ func TestBuildContainerSpec_EmptyWorkspace(t *testing.T) {
 	}
 }
 
-func TestBuildContainerSpec_NoEnvFile(t *testing.T) {
+func TestBuildSpec_NoEnvFile(t *testing.T) {
 	p := New(Config{
 		Workspaces:  []string{t.TempDir()},
 		Fingerprint: "fp",

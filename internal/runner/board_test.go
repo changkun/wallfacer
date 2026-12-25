@@ -257,7 +257,7 @@ func TestGenerateBoardContext_AllStatuses(t *testing.T) {
 }
 
 // TestGenerateBoardContext_WorktreeMountPath verifies that generateBoardContext
-// sets worktree_mount to the correct container-side path for eligible siblings,
+// names the folder of the first repository of an eligible sibling,
 // and that the self task has no worktree_mount.
 func TestGenerateBoardContext_WorktreeMountPath(t *testing.T) {
 	s, r := setupRunnerWithCmd(t, nil, "echo")
@@ -271,8 +271,8 @@ func TestGenerateBoardContext_WorktreeMountPath(t *testing.T) {
 	_ = s.ForceUpdateTaskStatus(ctx, sibling.ID, store.TaskStatusWaiting)
 
 	wtDir := t.TempDir()
-	repoPath := "/home/user/myrepo"
-	_ = s.UpdateTaskWorktrees(ctx, sibling.ID, map[string]string{repoPath: wtDir}, "task/"+sibling.ID.String()[:8])
+	_ = s.UpdateTaskWorktrees(ctx, sibling.ID, map[string]string{"/repos/b": t.TempDir(), "/repos/a": wtDir, "/repos/c": t.TempDir()},
+		"task/"+sibling.ID.String()[:8])
 
 	// Create a self task (stays in backlog).
 	self, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "self task", Timeout: 5})
@@ -290,17 +290,14 @@ func TestGenerateBoardContext_WorktreeMountPath(t *testing.T) {
 		t.Fatalf("invalid JSON: %v", err)
 	}
 
-	shortID := sibling.ID.String()[:8]
-	expectedMount := "/workspace/.tasks/worktrees/" + shortID + "/" + filepath.Base(repoPath)
-
 	for _, bt := range manifest.Tasks {
 		switch bt.ID {
 		case sibling.ID.String():
 			if bt.WorktreeMount == nil {
 				t.Fatal("sibling WorktreeMount should not be nil")
 			}
-			if *bt.WorktreeMount != expectedMount {
-				t.Errorf("WorktreeMount = %q, want %q", *bt.WorktreeMount, expectedMount)
+			if *bt.WorktreeMount != wtDir {
+				t.Errorf("WorktreeMount = %q, want %q", *bt.WorktreeMount, wtDir)
 			}
 		case self.ID.String():
 			if bt.WorktreeMount != nil {

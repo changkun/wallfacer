@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package runner
+// Package runnertest has a stand-in for the runner, for the tests of packages
+// that use one.
+package runnertest
 
 import (
 	"context"
@@ -17,25 +19,21 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/prompts"
+	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
-// MockRunner is a lightweight test double that implements Interface. It records
+// MockRunner is a lightweight test double that implements [runner.Interface]. It records
 // calls to the most useful methods so tests can assert that handlers triggered
-// the expected side-effects (e.g. RunBackground, KillContainer). All other
+// the expected side-effects (e.g. RunBackground, StopAgents). All other
 // methods are no-ops that return safe zero values.
-//
-// MockRunner is intentionally placed in a non-_test.go file so that it can be
-// imported from integration tests in package main_test (or any other package).
-// It is not intended for production use.
 type MockRunner struct {
 	mu sync.Mutex
 
 	// Configuration fields — set these before calling NewHandler.
 	EnvFilePath string
-	Cmd         string
 	WtDir       string
 	CodexPath   string
 
@@ -46,16 +44,11 @@ type MockRunner struct {
 
 	// Recorded call arguments (mutex-protected for race-safety).
 	RunBackgroundCalls          []uuid.UUID
-	KillContainerCalls          []uuid.UUID
+	StopAgentsCalls             []uuid.UUID
 	CleanupWorktreesCalls       []uuid.UUID
 	GenerateTitleCalls          []uuid.UUID
 	MaybeAutoPushWorkspaceCalls []string
 	CommitCalls                 []uuid.UUID
-
-	// Optional override for ContainerName return value.
-	// When nil the method returns "" (no container active), matching the default
-	// behavior expected by most tests.
-	ContainerNameFn func(taskID uuid.UUID) string
 
 	// GenerateCommitMessageFn lets tests stub the task-free commit-message
 	// generator. When nil the method returns an empty string and a nil
@@ -66,11 +59,11 @@ type MockRunner struct {
 	AssessDriftFn func(ctx context.Context, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error)
 
 	// CheckHarnessFn answers CheckHarness when it is set.
-	CheckHarnessFn func(ctx context.Context, sb harness.ID, envFile, prompt string) (HarnessCheck, error)
+	CheckHarnessFn func(ctx context.Context, sb harness.ID, envFile, prompt string) (runner.HarnessCheck, error)
 
 	// RunCriticRoundFn lets tests stub review critic invocations and assert the
 	// working directory the critic is run in.
-	RunCriticRoundFn func(ctx context.Context, prompt string, sb harness.ID, cwd string, deadline time.Duration) (CriticRoundResult, error)
+	RunCriticRoundFn func(ctx context.Context, prompt string, sb harness.ID, cwd string, deadline time.Duration) (runner.CriticRoundResult, error)
 
 	// GenerateAgentSessionTitleFn lets tests stub the task-free agent-session
 	// thread title generation. When nil, the method returns ("", nil).
@@ -78,7 +71,7 @@ type MockRunner struct {
 }
 
 // compile-time assertion.
-var _ Interface = (*MockRunner)(nil)
+var _ runner.Interface = (*MockRunner)(nil)
 
 // RunCalls returns a race-safe snapshot of the RunBackground call IDs.
 func (m *MockRunner) RunCalls() []uuid.UUID {
@@ -87,11 +80,11 @@ func (m *MockRunner) RunCalls() []uuid.UUID {
 	return slices.Clone(m.RunBackgroundCalls)
 }
 
-// KillCalls returns a race-safe snapshot of the KillContainer call IDs.
+// KillCalls returns a race-safe snapshot of the StopAgents call IDs.
 func (m *MockRunner) KillCalls() []uuid.UUID {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return slices.Clone(m.KillContainerCalls)
+	return slices.Clone(m.StopAgentsCalls)
 }
 
 // RunBackground records the call and returns immediately.
@@ -132,53 +125,33 @@ func (m *MockRunner) CleanupWorktrees(taskID uuid.UUID, _ map[string]string, _ s
 	m.mu.Unlock()
 }
 
-// PruneUnknownWorktrees is a no-op mock.
-func (m *MockRunner) PruneUnknownWorktrees() {}
+// CollectWorktrees is a no-op mock.
+func (m *MockRunner) CollectWorktrees() {}
 
-// ListContainers returns an empty list.
-func (m *MockRunner) ListContainers() ([]executor.ContainerInfo, error) { return nil, nil }
-
-// ContainerName returns the container name for a task, using ContainerNameFn if set.
-func (m *MockRunner) ContainerName(taskID uuid.UUID) string {
-	if m.ContainerNameFn != nil {
-		return m.ContainerNameFn(taskID)
-	}
-	return ""
-}
+// ListProcesses returns an empty list.
+func (m *MockRunner) ListProcesses() ([]executor.Process, error) { return nil, nil }
 
 // TaskLogReader returns nil in the mock (no live logs).
 func (m *MockRunner) TaskLogReader(_ uuid.UUID) *livelog.Reader { return nil }
 
-// KillContainer records a kill-container call.
-func (m *MockRunner) KillContainer(taskID uuid.UUID) {
+// StopAgents records the call.
+func (m *MockRunner) StopAgents(taskID uuid.UUID) {
 	m.mu.Lock()
-	m.KillContainerCalls = append(m.KillContainerCalls, taskID)
+	m.StopAgentsCalls = append(m.StopAgentsCalls, taskID)
 	m.mu.Unlock()
 }
 
-// StopTaskWorker is a no-op in the mock.
-func (m *MockRunner) StopTaskWorker(_ uuid.UUID) {}
+// LaunchBreakerAllow always returns true in the mock.
+func (m *MockRunner) LaunchBreakerAllow() bool { return true }
 
-// WorkerStats returns empty stats in the mock.
-func (m *MockRunner) WorkerStats() executor.WorkerStatsInfo { return executor.WorkerStatsInfo{} }
+// LaunchBreakerState returns the circuit breaker state.
+func (m *MockRunner) LaunchBreakerState() string { return "closed" }
 
-// ContainerCircuitAllow always returns true in the mock.
-func (m *MockRunner) ContainerCircuitAllow() bool { return true }
-
-// ContainerCircuitState returns the circuit breaker state.
-func (m *MockRunner) ContainerCircuitState() string { return "closed" }
-
-// ContainerCircuitFailures returns the failure count.
-func (m *MockRunner) ContainerCircuitFailures() int { return 0 }
-
-// RecordContainerFailure is a no-op in the mock.
-func (m *MockRunner) RecordContainerFailure() {}
+// LaunchBreakerFailures returns the failure count.
+func (m *MockRunner) LaunchBreakerFailures() int { return 0 }
 
 // PendingGoroutines returns nil in the mock.
 func (m *MockRunner) PendingGoroutines() []string { return nil }
-
-// WaitBackground is a no-op in the mock.
-func (m *MockRunner) WaitBackground() {}
 
 // GenerateTitleBackground records a title-generation call.
 func (m *MockRunner) GenerateTitleBackground(taskID uuid.UUID, _ string) {
@@ -191,8 +164,8 @@ func (m *MockRunner) GenerateTitleBackground(taskID uuid.UUID, _ string) {
 func (m *MockRunner) GenerateOversight(_ uuid.UUID) {}
 
 // GenerateBoardManifest returns an empty manifest in the mock.
-func (m *MockRunner) GenerateBoardManifest(_ context.Context, _ uuid.UUID, _ bool) (*BoardManifest, error) {
-	return &BoardManifest{}, nil
+func (m *MockRunner) GenerateBoardManifest(_ context.Context, _ uuid.UUID, _ bool) (*runner.BoardManifest, error) {
+	return &runner.BoardManifest{}, nil
 }
 
 // HostCodexAuthStatus returns false in the mock.
@@ -204,16 +177,10 @@ func (m *MockRunner) CodexAuthPath() string { return m.CodexPath }
 // ShutdownCtx returns a background context in the mock.
 func (m *MockRunner) ShutdownCtx() context.Context { return context.Background() }
 
-// Command returns the configured command.
-func (m *MockRunner) Command() string { return m.Cmd }
-
-// SandboxBackend returns nil (mock does not provide a real backend).
-func (m *MockRunner) SandboxBackend() executor.Backend { return nil }
-
 // WorktreesDir returns the configured worktrees directory.
 func (m *MockRunner) WorktreesDir() string { return m.WtDir }
 
-// TmpDir returns the base directory for ephemeral container-mounted files.
+// TmpDir returns no folder, which means the one of the system.
 func (m *MockRunner) TmpDir() string { return "" }
 
 // EnvFile returns the configured env file path.
@@ -246,19 +213,19 @@ func (m *MockRunner) AssessDrift(ctx context.Context, specBody string, affects, 
 
 // RunCriticRound delegates to RunCriticRoundFn when set; otherwise it returns
 // a zero result so callers that do not exercise the critic path are unaffected.
-func (m *MockRunner) RunCriticRound(ctx context.Context, prompt string, sb harness.ID, cwd string, deadline time.Duration) (CriticRoundResult, error) {
+func (m *MockRunner) RunCriticRound(ctx context.Context, prompt string, sb harness.ID, cwd string, deadline time.Duration) (runner.CriticRoundResult, error) {
 	if m.RunCriticRoundFn != nil {
 		return m.RunCriticRoundFn(ctx, prompt, sb, cwd, deadline)
 	}
-	return CriticRoundResult{}, nil
+	return runner.CriticRoundResult{}, nil
 }
 
 // CheckHarness delegates to CheckHarnessFn when set; otherwise every harness works.
-func (m *MockRunner) CheckHarness(ctx context.Context, sb harness.ID, envFile, prompt string) (HarnessCheck, error) {
+func (m *MockRunner) CheckHarness(ctx context.Context, sb harness.ID, envFile, prompt string) (runner.HarnessCheck, error) {
 	if m.CheckHarnessFn != nil {
 		return m.CheckHarnessFn(ctx, sb, envFile, prompt)
 	}
-	return HarnessCheck{Answer: "PASS", Verdict: "pass"}, nil
+	return runner.HarnessCheck{Answer: "PASS", Verdict: "pass"}, nil
 }
 
 // GenerateAgentSessionTitle delegates to GenerateAgentSessionTitleFn when

@@ -60,7 +60,7 @@ func TestRunEmitsSystemEventForNonEmptyStderr(t *testing.T) {
 }
 
 // TestRunNoSystemEventWhenStderrEmpty verifies that no stderr system event is
-// emitted when the container produces no stderr output.
+// emitted when the agent produces no stderr output.
 func TestRunNoSystemEventWhenStderrEmpty(t *testing.T) {
 	repo := setupTestRepo(t)
 	// Use fakeCmdScript (no stderr) to ensure clean baseline.

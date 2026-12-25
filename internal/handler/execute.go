@@ -379,8 +379,8 @@ var cancellableStatuses = map[store.TaskStatus]bool{
 	store.TaskStatusFailed:     true,
 }
 
-// applyCancel runs the full cancellation cascade for a task: kill its
-// container, clean worktrees, archive task-mode threads, and cascade to
+// applyCancel runs the full cancellation cascade for a task: stop its
+// agents, clean worktrees, archive task-mode threads, and cascade to
 // routine children / disarm the parent routine. The caller must verify
 // the task is in a cancellableStatuses state. Invoked from the PATCH
 // status=cancelled path (UpdateTask).
@@ -493,7 +493,7 @@ func (h *Handler) cascadeDisableRoutineIfLastLiveInstance(ctx context.Context, c
 		"routine", routineID, "instance", canceled.ID)
 }
 
-// cancelTaskInternal runs the full cancel pipeline (container kill, store
+// cancelTaskInternal runs the full cancel pipeline (stopping the agents, store
 // update, event emission, worktree cleanup) without writing an HTTP response.
 // It is shared by applyCancel (the PATCH status=cancelled path) and the
 // routine-cascade path. The caller validates that task.Status is cancellable.
@@ -503,11 +503,10 @@ func (h *Handler) cancelTaskInternal(ctx context.Context, task store.Task) error
 		h.closeFeedbackWaitingSpan(ctx, task.ID)
 	}
 
-	// Kill any active container for this task before persisting the new status.
+	// Stop the agents of this task before persisting the new status.
 	if oldStatus == store.TaskStatusInProgress {
-		h.runner.KillContainer(task.ID)
+		h.runner.StopAgents(task.ID)
 	}
-	h.runner.StopTaskWorker(task.ID)
 
 	s, ok := h.currentStore()
 	if !ok {
@@ -620,10 +619,6 @@ func (h *Handler) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 // task exists and (for archived=true) is in a done/cancelled status.
 // Invoked from the PATCH archived path (UpdateTask).
 func (h *Handler) applyArchive(ctx context.Context, s *store.Store, task store.Task, archived bool) error {
-	if archived {
-		// Safety net: stop any leaked worker containers.
-		h.runner.StopTaskWorker(task.ID)
-	}
 	if err := s.SetTaskArchived(ctx, task.ID, archived); err != nil {
 		return err
 	}

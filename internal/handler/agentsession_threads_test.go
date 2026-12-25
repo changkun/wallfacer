@@ -13,7 +13,7 @@ import (
 	"testing"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -25,7 +25,7 @@ func TestMaybeAutoTitleThread(t *testing.T) {
 	id := tm.List(false)[0].ID // default "Chat 1"
 
 	var gotMsg string
-	h.runner = &runner.MockRunner{
+	h.runner = &runnertest.MockRunner{
 		GenerateAgentSessionTitleFn: func(_ context.Context, msg string) (string, error) {
 			gotMsg = msg
 			return "Auth Refactor", nil
@@ -55,7 +55,7 @@ func TestMaybeAutoTitleThread_Skips(t *testing.T) {
 	id := tm.List(false)[0].ID
 
 	called := false
-	h.runner = &runner.MockRunner{
+	h.runner = &runnertest.MockRunner{
 		GenerateAgentSessionTitleFn: func(_ context.Context, _ string) (string, error) {
 			called = true
 			return "", nil // blank model response

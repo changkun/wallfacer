@@ -6,7 +6,7 @@ Wallfacer records what agents do while they work: structured summaries of each t
 
 An oversight summary is a phase-by-phase account of what an agent did during a task, produced by a lightweight oversight agent that reads the task's transcript. Each phase carries a title, a short summary, and a timestamp, plus the tools used, commands run, and key actions taken where available.
 
-Summaries are generated automatically when a task reaches the waiting, done, or failed state. Test runs produce a separate testing oversight summary covering only the test agent's activity.
+A summary is generated automatically when the agent ends and the task starts to wait for review. A task that fails gets none by itself; it can be generated afterwards, as described below. Test runs produce a separate testing oversight summary covering only the test agent's activity.
 
 A summary has one of four statuses:
 
@@ -25,11 +25,11 @@ Open a task card and select the **Activity** tab in the detail modal. The summar
 
 ### Periodic regeneration
 
-By default a summary is generated only when the task reaches waiting, done, or failed. To also refresh the summary while a task runs, open **Settings > Execution** and set the oversight interval in minutes (0 to 120; 0 disables periodic generation), or set `WALLFACER_OVERSIGHT_INTERVAL`. The value is re-read on every tick, so changes take effect without a restart. A tick is skipped when a generation is already in progress or the task has produced no output yet.
+By default a summary is generated only when the task starts to wait for review. To also refresh the summary while a task runs, open **Settings > Execution** and set the oversight interval in minutes (0 to 120; 0 disables periodic generation), or set `WALLFACER_OVERSIGHT_INTERVAL`. The value is re-read on every tick, so changes take effect without a restart. A tick is skipped when a generation is already in progress or the task has produced no output yet.
 
 ### Backfilling missing summaries
 
-Tasks completed before oversight existed, or tasks whose generation failed, can be backfilled. In **Settings > Execution**, set a limit and click **Generate Missing**, or call the API directly:
+Tasks that failed, tasks completed before oversight existed, and tasks whose generation failed can be backfilled. In **Settings > Execution**, set a limit and click **Generate Missing**, or call the API directly:
 
 ```
 POST /api/tasks/generate-oversight?limit=10

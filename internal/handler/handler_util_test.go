@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"latere.ai/x/pkg/metrics"
 
@@ -78,7 +79,6 @@ func TestIncAutoimplementPhase2Miss_WithRegistry(t *testing.T) {
 	// Cleanups run LIFO: remove store dir last, after compaction and background work finish.
 	t.Cleanup(func() { _ = os.RemoveAll(storeDir) })
 	t.Cleanup(s.WaitCompaction)
-	t.Cleanup(r.WaitBackground)
 	t.Cleanup(r.Shutdown)
 
 	h := newHandler(t, s, r, t.TempDir(), nil, reg)
@@ -222,5 +222,15 @@ func TestBrowseWorkspaces_EmptyDirReturnsEmptyEntries(t *testing.T) {
 
 	if resp["path"] != dir {
 		t.Errorf("expected path=%q in response, got %q", dir, resp["path"])
+	}
+}
+
+// settle waits until the runner has no work in the background.
+func settle(t *testing.T, r runner.Interface) {
+	t.Helper()
+	for deadline := time.Now().Add(20 * time.Second); len(r.PendingGoroutines()) > 0; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("still running: %v", r.PendingGoroutines())
+		}
 	}
 }

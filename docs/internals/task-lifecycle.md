@@ -142,7 +142,7 @@ A run that fails ends as `failed` with its `FailureCategory`. The auto-retry wat
 1. The category is `container_crash`, `sync_error` or `worktree_setup`.
 2. The task has retries left for that category. `AutoRetryBudget` starts at two for the first two and at one for the third, and each retry spends one.
 3. `AutoRetryCount`, the number of automatic retries in all, is below `constants.MaxAutoRetries` (3).
-4. After a crash, agents can be started at all (the container circuit breaker is closed).
+4. After a crash, agents can be started at all (the launch circuit breaker is closed).
 
 `Store.AutoRetryTask` checks and spends in one change. Automatic retries never grant new ones; a retry by a person does.
 
@@ -348,7 +348,7 @@ Each `BoardTask` entry includes:
 | `stop_reason` | Last stop reason |
 | `usage` | Token/cost usage |
 | `branch_name` | Git branch name |
-| `worktree_mount` | Sibling worktree path exposed to the agent (if eligible) |
+| `worktree_mount` | Folder of the first repository of an eligible sibling |
 | `created_at` / `updated_at` | Timestamps |
 
 `SessionID` is deliberately excluded from `BoardTask` to prevent session hijacking between tasks.

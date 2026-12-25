@@ -17,7 +17,7 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -753,7 +753,7 @@ func TestDispatchSpecs_RunStatusWriteFailureSkipsRunner(t *testing.T) {
 		t.Fatalf("NewStore: %v", err)
 	}
 
-	mock := &runner.MockRunner{}
+	mock := &runnertest.MockRunner{}
 	h := newHandler(t, s, mock, configDir, []string{ws}, nil)
 
 	writeTestSpec(t, ws, "specs/local/test.md", testSpecValidated)
@@ -801,7 +801,7 @@ func TestUndispatchSpecs_KeepsLinkageWhenCancelFails(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewStore: %v", err)
 	}
-	h := newHandler(t, s, &runner.MockRunner{}, t.TempDir(), []string{ws}, nil)
+	h := newHandler(t, s, &runnertest.MockRunner{}, t.TempDir(), []string{ws}, nil)
 
 	writeTestSpec(t, ws, "specs/local/cancel.md", testSpecValidated)
 	dw, dresp := doDispatch(t, h, []string{"specs/local/cancel.md"}, false)

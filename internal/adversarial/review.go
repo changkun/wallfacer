@@ -33,7 +33,7 @@ import (
 // (wallfacer runner one-shot) into the engine and calls Run.
 type ReviewVerifier struct {
 	runner          runner.Interface
-	criticHarnesses []harness.ID // rotated per fork for perspective diversity
+	criticHarnesses []harness.ID // rotated per fork for perspective diversity; never empty
 }
 
 // NewReviewVerifier creates a verifier whose critics rotate across the given
@@ -51,14 +51,7 @@ func NewReviewVerifier(r runner.Interface, criticHarnesses ...harness.ID) Verifi
 // criticHarnessForFork maps a 1-based fork index onto the configured critic
 // harness rotation.
 func (v *ReviewVerifier) criticHarnessForFork(forkIdx int) harness.ID {
-	n := len(v.criticHarnesses)
-	if n == 0 {
-		return harness.Claude
-	}
-	if forkIdx < 1 {
-		forkIdx = 1
-	}
-	return v.criticHarnesses[(forkIdx-1)%n]
+	return v.criticHarnesses[(forkIdx-1)%len(v.criticHarnesses)]
 }
 
 // Verify runs adversarial verification on a completed task's implementation.

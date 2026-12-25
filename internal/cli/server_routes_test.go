@@ -37,7 +37,6 @@ func TestContractRoutes_AllRegisteredInMux(t *testing.T) {
 	defer s.Close()
 
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		Command:      "true",
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
@@ -97,7 +96,6 @@ func TestIdeateRoutesRemoved(t *testing.T) {
 	defer s.Close()
 
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		Command:      "true",
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},
@@ -146,7 +144,6 @@ func TestRefineRoutesRemoved(t *testing.T) {
 	defer s.Close()
 
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		Command:      "true",
 		EnvFile:      filepath.Join(workdir, ".env"),
 		WorktreesDir: worktrees,
 		Workspaces:   []string{workdir},

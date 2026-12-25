@@ -117,7 +117,6 @@ func newTestHandler(t *testing.T) *Handler {
 	// Order: remove store dir → wait compaction → wait background → shutdown.
 	t.Cleanup(func() { _ = os.RemoveAll(storeDir) })
 	t.Cleanup(s.WaitCompaction)
-	t.Cleanup(r.WaitBackground)
 	t.Cleanup(r.Shutdown)
 
 	return newHandler(t, s, r, t.TempDir(), nil, nil)
@@ -147,7 +146,6 @@ func newStaticWorkspaceHandler(t *testing.T, workspaces []string) *Handler {
 	// Cleanups run LIFO: remove store dir last, after compaction and background work finish.
 	t.Cleanup(func() { _ = os.RemoveAll(storeDir) })
 	t.Cleanup(s.WaitCompaction)
-	t.Cleanup(r.WaitBackground)
 	t.Cleanup(r.Shutdown)
 
 	return newHandler(t, s, r, t.TempDir(), workspaces, nil)

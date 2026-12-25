@@ -24,6 +24,7 @@ import (
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
 )
 
 // AgentRole is the descriptor of a role in the agents catalog.
@@ -312,9 +313,9 @@ func (r *Runner) runInProcess(ctx context.Context, sb harness.ID, run agentRun) 
 }
 
 // processSpec describes the process of a run on one harness.
-func (r *Runner) processSpec(sb harness.ID, run agentRun) executor.ContainerSpec {
+func (r *Runner) processSpec(sb harness.ID, run agentRun) executor.Spec {
 	model := run.model(sb)
-	spec := executor.ContainerSpec{
+	spec := executor.Spec{
 		Name:    run.name,
 		EnvFile: r.resolveEnvFile(),
 		Env:     map[string]string{"WALLFACER_AGENT": string(sb)},
@@ -362,4 +363,68 @@ func (r *Runner) recordUsage(taskID uuid.UUID, activity store.SandboxActivity, t
 		Sandbox:              out.ActualSandbox,
 		SubAgent:             activity,
 	}))
+}
+
+// resolveEnvFile returns the path of the env file for an agent,
+// guarding against a configured path that has vanished by launch time.
+//
+// The configured envFile may be overridden (via ENV_FILE / --env-file) to a
+// transient location — most notably a mktemp path under /var/folders that
+// macOS's periodic tmp-reaper purges after ~3 idle days. A long-idle scheduled
+// task that fires after that window would otherwise not start. When the configured path is
+// missing but the canonical default (<configDir>/.env) exists, fall back to it.
+//
+// The fallback only *redirects* to a known-good default; it never silently
+// suppresses a configured path, so an unrelated missing env file still reaches
+// the backend unchanged (preserving prior pass-through behavior and letting
+// the backend surface its own diagnostic). Returns "" only when envFile itself
+// is empty.
+func (r *Runner) resolveEnvFile() string {
+	if r.envFile == "" {
+		return ""
+	}
+	if workspace.FileExists(r.envFile) {
+		return r.envFile
+	}
+	if r.defaultEnvFile != "" && r.defaultEnvFile != r.envFile && workspace.FileExists(r.defaultEnvFile) {
+		logger.Runner.Warn("configured env file missing; falling back to default",
+			"configured", r.envFile, "fallback", r.defaultEnvFile)
+		return r.defaultEnvFile
+	}
+	return r.envFile
+}
+
+// runTaskAgent runs an agent that works on the task itself. While it runs, its
+// output is in the task's live log, and StopAgents stops it.
+func (r *Runner) runTaskAgent(ctx context.Context, role AgentRole, task *store.Task, prompt string, opts runAgentOpts) (*agentResult, error) {
+	// Until there is a process to ask, stopping the agent ends the wait for a
+	// free place.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	agent := &workingAgent{stop: cancel}
+	live, leave := r.working.join(task.ID, agent)
+	defer leave()
+	if r.isCancelled(task.ID) {
+		return nil, errStopped
+	}
+
+	if opts.Name == "" {
+		opts.Name = "wallfacer-" + slugifyPrompt(prompt, 30) + "-" + task.ID.String()[:8]
+	}
+	opts.Live = live
+	opts.Breaker = r.launchCB
+	opts.Launched = func(h executor.Handle) {
+		agent.setStop(func() { _ = h.Kill() }) // never an error
+	}
+	res, err := r.runAgent(ctx, role, task, prompt, opts)
+	if err != nil && agent.wasStopped() {
+		err = fmt.Errorf("%w: %w", errStopped, err)
+	}
+	return res, err
+}
+
+// isCancelled reports whether the user has cancelled the task.
+func (r *Runner) isCancelled(taskID uuid.UUID) bool {
+	task, err := r.taskStore(taskID).GetTask(r.shutdownCtx, taskID)
+	return err == nil && task.Status == store.TaskStatusCancelled
 }

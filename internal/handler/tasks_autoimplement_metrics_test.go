@@ -38,7 +38,6 @@ func newTestHandlerWithRegistry(t *testing.T) (*Handler, *metrics.Registry) {
 	// Cleanups run LIFO: remove store dir last, after compaction and background work finish.
 	t.Cleanup(func() { _ = os.RemoveAll(storeDir) })
 	t.Cleanup(s.WaitCompaction)
-	t.Cleanup(r.WaitBackground)
 	t.Cleanup(r.Shutdown)
 
 	reg := metrics.NewRegistry()

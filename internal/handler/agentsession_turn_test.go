@@ -23,7 +23,7 @@ import (
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -47,7 +47,7 @@ type scriptedAgent struct {
 	cmds  [][]string
 }
 
-func (a *scriptedAgent) Launch(_ context.Context, s executor.ContainerSpec) (executor.Handle, error) {
+func (a *scriptedAgent) Launch(_ context.Context, s executor.Spec) (executor.Handle, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.cmds = append(a.cmds, s.Cmd)
@@ -107,7 +107,7 @@ type turnFixture struct {
 	store   *store.Store
 	session *agentsession.Runtime
 	agent   *scriptedAgent
-	runner  *runner.MockRunner
+	runner  *runnertest.MockRunner
 	dir     string // storage directory of the agent sessions
 }
 
@@ -136,7 +136,7 @@ func newTurnFixtureWithStore(t *testing.T, s *store.Store, workspaces []string, 
 	f := &turnFixture{
 		store:  s,
 		agent:  &scriptedAgent{turns: turns},
-		runner: &runner.MockRunner{},
+		runner: &runnertest.MockRunner{},
 		dir:    filepath.Join(configDir, "agent-sessions", "turns"),
 	}
 	f.session = agentsession.New(agentsession.Config{Backend: f.agent, ConfigDir: configDir, Fingerprint: "turns"})

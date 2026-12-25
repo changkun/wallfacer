@@ -411,7 +411,7 @@ func (h *Handler) tryAutoPromote(ctx context.Context) {
 				// Without this guard, slot openings caused by failures would trigger
 				// back-to-back promotions that all immediately fail, cascading across
 				// every backlog task.
-				if !h.runner.ContainerCircuitAllow() {
+				if !h.runner.LaunchBreakerAllow() {
 					logger.Handler.Warn("auto-promote skipped: container circuit breaker open")
 					break
 				}
@@ -466,7 +466,7 @@ func (h *Handler) tryAutoRetry(ctx context.Context, s *store.Store, task store.T
 		suppressed = "suppressed_max_count"
 	case !store.IsAutoRetryEligible(task, task.FailureCategory):
 		suppressed = "suppressed_budget"
-	case task.FailureCategory == store.FailureCategoryContainerCrash && !h.runner.ContainerCircuitAllow():
+	case task.FailureCategory == store.FailureCategoryContainerCrash && !h.runner.LaunchBreakerAllow():
 		suppressed = "suppressed_circuit"
 	}
 	if suppressed != "" {
@@ -1049,8 +1049,7 @@ func (h *Handler) submitAutoSubmitCandidate(ctx context.Context, c autoSubmitCan
 			store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusCommitting, store.TriggerAutoSubmit, nil))
 		h.runCommitTransition(c.store, t.ID, *t.SessionID, store.TriggerAutoSubmit, "auto-submit: commit failed: ")
 	} else {
-		// No session — skip commit pipeline. Stop the worker directly.
-		h.runner.StopTaskWorker(t.ID)
+		// No session — skip commit pipeline.
 		if err := c.store.ForceUpdateTaskStatus(ctx, t.ID, store.TaskStatusDone); err != nil {
 			logger.Handler.Error("auto-submit: update task status to done", "task", t.ID, "error", err)
 			h.breakers["auto-submit"].recordFailure(&t.ID, err.Error())
