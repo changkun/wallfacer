@@ -278,6 +278,10 @@ you could do before you can still do.
   switched on together with Submit, or while Submit was looking at a task, the
   task could be finished before its review had started.
 
+- A spec is not marked as possibly out of date for a change of the same day. The
+  day ended by the clock in Greenwich, so west of it the work of an afternoon
+  that finished a spec marked it at once.
+
 - The verdict of a test is the last line of the answer that says PASS or FAIL.
   A quoted `**PASS**` counted although the answer ended in `**FAIL**`, "BYPASS"
   was a pass, and an answer without a verdict could pass on phrases such as "5
