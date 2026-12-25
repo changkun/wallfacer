@@ -44,12 +44,12 @@ Select a spec or a task to see its state, what it waits for, what needs it, and 
 For a spec:
 
 - **Validate**, **Dispatch**, **Undispatch**, **Mark as complete**, **Reopen as draft** and **Unarchive** are offered when its state allows them. They are the same as in [Plan](plan.md).
-- Dispatching makes a task on the board, which waits there to be started. When the spec builds on others that are not done and have no task, you are asked first, because the task will not wait for them.
-- Undispatching cancels the task and throws its changes away, so you are asked too.
+- Dispatching asks first and then makes a task in the backlog of the board, which waits there to be started. When the spec builds on others that are not done and have no task, the question names them, because the task will not wait for them.
+- Undispatching asks too, and says whether a task is cancelled by it.
 - **Open** shows its text, **Open in Plan** goes to it, and **Discuss** opens the chat about it.
 
 For a task, the same actions are offered as on its card on the [board](board.md), and its pull request is linked when there is one. A [routine](routines.md) can be run and switched off and on.
 
 **Next steps** lists everything that waits for you, tasks first.
 
-The graph follows the tasks while they run. A spec that is changed outside the console shows its new state after the next change of a task, or when you reload the page.
+The graph follows the tasks while they run, and the specs when their files change.

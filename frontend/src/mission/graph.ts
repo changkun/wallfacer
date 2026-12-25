@@ -2,6 +2,7 @@
 // the page shows them.
 import type { Graph as Answer, GraphEdge, GraphNode, SpecStatus, Task } from '../api/types';
 import { TASK_STATUS } from '../lib/labels';
+import { SPEC_STATUS } from '../plan/specStatus';
 import { mainActionFor, TASK_ACTIONS } from '../task/actions';
 import { SPEC_ACTIONS } from './specActions';
 
@@ -72,14 +73,14 @@ export function nextStep(node: GraphNode, graph: Graph, find: Find): string | nu
   return action ? TASK_ACTIONS[action].label : null;
 }
 
-const SPEC_STATES: Record<SpecStatus, { label: string; color: string }> = {
-  vague: { label: 'Vague', color: 'color-mix(in srgb, var(--ink-4) 45%, var(--bg))' },
-  drafted: { label: 'Drafted', color: 'var(--ink-3)' },
-  validated: { label: 'Validated', color: 'var(--purple)' },
-  testing: { label: 'Testing', color: 'color-mix(in srgb, var(--purple) 50%, var(--run))' },
-  complete: { label: 'Complete', color: 'color-mix(in srgb, var(--ok) 65%, var(--run))' },
-  stale: { label: 'Stale', color: 'color-mix(in srgb, var(--err) 55%, var(--warn))' },
-  archived: { label: 'Archived', color: 'color-mix(in srgb, var(--ink-4) 30%, var(--bg))' },
+const SPEC_COLORS: Record<SpecStatus, string> = {
+  vague: 'color-mix(in srgb, var(--ink-4) 45%, var(--bg))',
+  drafted: 'var(--ink-3)',
+  validated: 'var(--purple)',
+  testing: 'color-mix(in srgb, var(--purple) 50%, var(--run))',
+  complete: 'color-mix(in srgb, var(--ok) 65%, var(--run))',
+  stale: 'color-mix(in srgb, var(--err) 55%, var(--warn))',
+  archived: 'color-mix(in srgb, var(--ink-4) 30%, var(--bg))',
 };
 const TASK_COLORS: Record<Task['status'], string> = {
   backlog: 'var(--ink-4)',
@@ -92,7 +93,7 @@ const TASK_COLORS: Record<Task['status'], string> = {
 };
 /** Every state a node can be in, in the order in which work goes through them. */
 const STATES = new Map<string, { label: string; color: string }>([
-  ...Object.entries(SPEC_STATES),
+  ...Object.entries(SPEC_COLORS).map(([status, color]) => [status, { label: SPEC_STATUS[status as SpecStatus].label, color }] as const),
   ...Object.entries(TASK_COLORS).map(([status, color]) => [status, { label: TASK_STATUS[status as Task['status']].label, color }] as const),
   ['routine', { label: 'Routine', color: 'color-mix(in srgb, var(--run) 45%, var(--ink-4))' }],
 ]);

@@ -1,24 +1,19 @@
 <script setup lang="ts">
 // The text of a spec, over the graph.
 import { computed, nextTick, ref, watch } from 'vue';
-import { api } from '../api/client';
 import { renderDocument } from '../lib/markdown';
 import { enhanceMermaid } from '../lib/mermaidRender';
+import { nameOf } from '../plan/specStatus';
 import { specText, withoutTitle } from '../plan/specText';
+import { useSpecFile } from '../plan/useSpecFile';
+import type { Spec } from '../stores/specs';
 import AppDialog from '../ui/AppDialog.vue';
 import LoadState from '../ui/LoadState.vue';
-import { useResource } from '../ui/resource';
-import { findSpec } from './specActions';
 
-const props = defineProps<{ path: string; name: string }>();
+const props = defineProps<{ spec: Spec }>();
 const emit = defineEmits<{ close: []; discuss: []; plan: [] }>();
 
-const text = useResource(async (signal) => {
-  const { spec } = await findSpec(props.path, signal);
-  const query = new URLSearchParams({ path: `${spec.workspace}/${spec.path}`, workspace: spec.workspace ?? '' });
-  return api<string>('GET', `/api/explorer/file?${query}`, undefined, signal);
-});
-/** Without the fields at its head, and without the title, which the dialog has. */
+const text = useSpecFile(props.spec.workspace, props.spec.path);
 const body = computed(() => withoutTitle(specText(text.data.value ?? '').body));
 
 const host = ref<HTMLElement | null>(null);
@@ -29,7 +24,7 @@ watch(body, async () => {
 </script>
 
 <template>
-  <AppDialog open :title="name" :description="path" size="wide" @close="emit('close')">
+  <AppDialog open :title="nameOf(spec)" :description="spec.path" size="wide" @close="emit('close')">
     <LoadState :of="text" failed="The spec could not be loaded." :is-empty="() => !body.trim()">
       <!-- eslint-disable-next-line vue/no-v-html -->
       <div ref="host" class="prose-content spec-text" v-html="renderDocument(body)" />

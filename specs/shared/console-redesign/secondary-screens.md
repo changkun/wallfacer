@@ -86,7 +86,7 @@ names them for one that exists. Closing it asks before changes are lost.
 `MapPage.vue` is a `PageFrame` of full width: the graph at the left and a panel
 of 320px at the right, both as high as the window. Below 1180px the panel goes
 under the graph. The graph is the answer of `GET /api/graph` with the generated
-types, asked for again when a task changes. `graph.ts` holds what the page makes
+types, asked for again when a task or a spec changes. `graph.ts` holds what the page makes
 of it without drawing: names, the filter, the neighbors of a node, its next step,
 and the name and color of every state.
 
@@ -105,9 +105,11 @@ with the meaning of the signs (`StateFilter.vue`), and the critical path and the
 next steps as lists (`NodeList.vue`). The hidden states are kept in the browser.
 
 What can be done with a task comes from `task/actions.ts`, and with a routine
-from `routines/schedule.ts`. For a spec the server names the actions;
-`specActions.ts` labels them, asks before a dispatch over open dependencies and
-before an undispatch, and shows the reason of a refusal. The text of a spec is an
+from `routines/schedule.ts`. For a spec the server names the actions, and
+`plan/useSpecActions.ts` asks and sends them as it does in Plan. The specs come
+from the spec store, kept up by the stream of `/api/specs/stream`; the graph is
+asked for again when one changes. The graph does not name the folder of a spec, so
+where two folders have the same path, the first is meant. The text of a spec is an
 `AppDialog`, and a task opens as `TaskDialog` over the page. The page has no chat
 button; Discuss gives the spec the focus and opens the chat.
 

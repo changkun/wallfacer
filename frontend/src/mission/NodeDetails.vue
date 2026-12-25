@@ -5,6 +5,7 @@ import { computed } from 'vue';
 import type { GraphNode, TaskRecord } from '../api/types';
 import { useNow } from '../lib/useNow';
 import { interval, intervalOf, nextRun, useRoutineActions } from '../routines/schedule';
+import type { Spec } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { actionsFor, mainActionFor, TASK_ACTIONS, useTaskActions, type TaskAction } from '../task/actions';
 import { loadPull } from '../task/pull';
@@ -13,9 +14,14 @@ import AppMenu from '../ui/AppMenu.vue';
 import AppSwitch from '../ui/AppSwitch.vue';
 import { useResource } from '../ui/resource';
 import { around, stateOf, type Graph } from './graph';
-import { SPEC_ACTIONS, specActionsOf, useSpecActions } from './specActions';
+import { SPEC_ACTIONS, specActionsOf, useSpecSteps } from './specActions';
 
-const props = defineProps<{ node: GraphNode; graph: Graph }>();
+const props = defineProps<{
+  node: GraphNode;
+  graph: Graph;
+  /** The spec of the node, once the specs are loaded. */
+  spec?: Spec;
+}>();
 const emit = defineEmits<{ select: [id: string]; open: []; discuss: []; plan: []; changed: [] }>();
 
 const tasks = useTaskStore();
@@ -23,7 +29,7 @@ const now = useNow();
 const state = computed(() => stateOf(props.node.status));
 const links = computed(() => around(props.graph, props.node.id));
 
-const spec = useSpecActions(() => emit('changed'));
+const steps = useSpecSteps();
 const specActions = computed(() => (props.node.kind === 'spec' ? specActionsOf(props.node) : []));
 
 // Archived tasks are in the graph and not among those of the board.
@@ -59,7 +65,7 @@ const pull = useResource(async (signal) => (task.value?.branch_name ? (await loa
       <template v-if="node.kind === 'spec'">
         <button
           v-for="(a, i) in specActions" :key="a" type="button" class="btn sm" :class="{ ghost: i > 0 || (a !== 'dispatch' && a !== 'validate') }"
-          :title="SPEC_ACTIONS[a].title" :disabled="spec.busy()" @click="spec.run(node, a)"
+          :title="SPEC_ACTIONS[a].title" :disabled="!spec || steps.busy()" @click="steps.run(spec!, a)"
         >{{ SPEC_ACTIONS[a].label }}</button>
         <button type="button" class="btn sm ghost" title="Read it here" @click="emit('open')">Open</button>
         <button type="button" class="btn sm ghost" @click="emit('plan')">Open in Plan</button>

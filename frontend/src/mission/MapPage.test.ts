@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
-import { alerts, control, fill, key, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, control, FakeEventSource, fill, key, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { Graph, GraphNode, Task } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
@@ -13,8 +13,9 @@ const spec = (name: string, status: string, over: Partial<GraphNode> = {}): Grap
   ({ id: `spec:specs/${name}.md`, kind: 'spec', ref: `specs/${name}.md`, label: name, status, depth: 0, ...over });
 const node = (task: Task, over: Partial<GraphNode> = {}): GraphNode =>
   ({ id: `task:${task.id}`, kind: 'task', ref: task.id, label: task.title ?? '', status: task.status, depth: 0, ...over });
+const treeOf = (...nodes: unknown[]) => ({ nodes, groups: [{ workspace: '/repo', label: 'repo', nodes, progress: {} }] });
 const treeNode = (name: string, over = {}) =>
-  ({ path: `specs/${name}.md`, workspace: '/repo', spec: { title: name }, children: [], is_leaf: true, depth: 0, dispatchable: true, blocked_by: [], ...over });
+  ({ path: `specs/${name}.md`, workspace: '/repo', spec: { title: name, status: 'validated' }, children: [], is_leaf: true, depth: 0, dispatchable: true, blocked_by: [], ...over });
 
 const backlog = aTask({ id: 't1', title: 'Add the page' });
 const finished = aTask({ id: 't2', title: 'Old work', status: 'done' });
@@ -29,7 +30,7 @@ let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 
 async function open(answers: Parameters<typeof serve>[0] = {}, tasks = [backlog, finished, routine]) {
-  const server = serve({ 'GET /api/graph': GRAPH, 'GET /api/config': {}, 'GET /api/specs/tree': { nodes: [treeNode('Login'), treeNode('Logout')] }, 'POST /api/specs/transition': {}, ...answers });
+  const server = serve({ 'GET /api/graph': GRAPH, 'GET /api/config': {}, 'GET /api/specs/tree': treeOf(treeNode('Login'), treeNode('Logout')), 'POST /api/specs/transition': {}, ...answers });
   useTaskStore().replace(tasks);
   const page = await show(MapPage, { pinia, at: '/mission' });
   return { ...page, server };
@@ -85,40 +86,58 @@ test('lists that the server leaves out are empty ones', async () => {
   expect(document.body.textContent).toContain('There are no specs and no tasks yet.');
 });
 
-test('a spec is validated under its own path, in its own folder', async () => {
-  const { server } = await open();
+test('a spec is validated under its own path, in its own folder, and the graph follows', async () => {
+  let status = 'drafted';
+  const { server } = await open({
+    'GET /api/specs/tree': () => treeOf(treeNode('Login'), treeNode('Logout', { spec: { title: 'Logout', status } })),
+    'POST /api/specs/transition': () => { status = 'validated'; return {}; },
+  });
+  const before = server.sent('GET /api/graph').length;
   await select('Logout');
   await press('Validate', details());
   expect(server.sent('POST /api/specs/transition')).toEqual([{ action: 'validate', path: 'specs/Logout.md', workspace: '/repo' }]);
-  expect(server.sent('GET /api/graph')).toHaveLength(2);
+  expect(server.sent('GET /api/graph')).toHaveLength(before + 1);
 });
 
-test('dispatching makes a task and leads to it', async () => {
+test('dispatching asks, makes a task and leads to it', async () => {
   const { server, router } = await open({ 'POST /api/specs/transition': { dispatched: [{ spec_path: 'specs/Login.md', task_id: 't9' }], errors: [] } });
   await select('Login');
   await press('Dispatch', details());
-  expect(server.sent('POST /api/specs/transition')).toEqual([{ action: 'dispatch', paths: ['specs/Login.md'], workspace: '/repo' }]);
-  const [toast] = useToastStore().toasts;
-  expect(toast.message).toBe('1 task added to the board.');
-  toast.action!.run();
+  useDialogStore().accept();
+  await settle();
+  expect(server.sent('POST /api/specs/transition')).toEqual([{ action: 'dispatch', paths: ['specs/Login.md'], workspace: '/repo', run: false }]);
+  useToastStore().toasts[0].action!.run();
   await settle();
   expect(router.currentRoute.value.fullPath).toContain('task=t9');
 });
 
-test('a spec is not dispatched before its turn without a question', async () => {
-  const { server } = await open({ 'GET /api/specs/tree': { nodes: [treeNode('Login', { blocked_by: ['specs/Logout.md'] }), treeNode('Logout')] } });
+test('before a dispatch, the specs that should come first are named', async () => {
+  const { server } = await open({ 'GET /api/specs/tree': treeOf(treeNode('Login', { blocked_by: ['specs/Logout.md'] }), treeNode('Logout')) });
   await select('Login');
   await press('Dispatch', details());
-  const question = useDialogStore();
-  expect(JSON.stringify(question.$state)).toContain('“Logout”');
+  expect(useDialogStore().active!.message).toContain('“Logout” has to come first');
   expect(server.sent('POST /api/specs/transition')).toEqual([]);
 });
 
-test('a refused dispatch gives the reason of the spec', async () => {
-  await open({ 'POST /api/specs/transition': new Refusal(400, 'Nothing was sent to the board.', 'spec_dispatch_refused', { errors: [{ spec_path: 'specs/Login.md', code: 'spec_already_dispatched', message: 'This spec has a task on the board already.' }] }) });
+test('undispatching says that a task which still runs is cancelled', async () => {
+  const { server } = await open({
+    'GET /api/graph': { ...GRAPH, nodes: [spec('Login', 'validated', { available_actions: ['undispatch'] })], edges: [], critical_path: [], blocked: [] },
+    'GET /api/specs/tree': treeOf(treeNode('Login', { spec: { title: 'Login', status: 'validated', dispatched_task_id: 't1' } })), 'GET /api/tasks/t1': backlog,
+  });
   await select('Login');
-  await press('Dispatch', details());
-  expect(useToastStore().toasts[0].message).toBe('The spec was not changed. This spec has a task on the board already.');
+  await press('Undispatch', details());
+  expect(useDialogStore().active!.message).toContain('Its task is cancelled');
+  useDialogStore().accept();
+  await settle();
+  expect(server.sent('POST /api/specs/transition')).toEqual([{ action: 'undispatch', paths: ['specs/Login.md'], workspace: '/repo' }]);
+});
+
+test('a spec that changes elsewhere changes in the graph', async () => {
+  const { server } = await open();
+  const before = server.sent('GET /api/graph').length;
+  FakeEventSource.of('/api/specs/stream').send('snapshot', treeOf(treeNode('Login'), treeNode('Logout', { spec: { title: 'Logout', status: 'complete' } })));
+  await settle();
+  expect(server.sent('GET /api/graph')).toHaveLength(before + 1);
 });
 
 test('a task offers what its card on the board offers', async () => {
@@ -185,7 +204,8 @@ test('a double click opens a task, also one that is not on the board', async () 
 
 test('the graph follows a task that changes elsewhere', async () => {
   const { server } = await open();
+  const before = server.sent('GET /api/graph').length;
   useTaskStore().put({ ...backlog, status: 'in_progress' });
   await settle();
-  expect(server.sent('GET /api/graph')).toHaveLength(2);
+  expect(server.sent('GET /api/graph')).toHaveLength(before + 1);
 });

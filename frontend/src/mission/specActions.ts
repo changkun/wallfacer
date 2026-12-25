@@ -1,13 +1,9 @@
 // What can be done with a spec from the graph. The server says which of these
-// a spec allows; this names them, asks what has to be asked, and sends them.
-import { useRouter } from 'vue-router';
-import { api, ApiError } from '../api/client';
-import type { GraphNode, SpecDispatchResult, SpecNode, SpecRefusal, SpecTree, SpecUndispatchResult } from '../api/types';
-import { plural } from '../lib/format';
-import { taskLink } from '../lib/links';
-import { useAction } from '../ui/action';
-import { useDialogStore } from '../ui/dialog';
-import { useToastStore } from '../ui/toast';
+// a spec allows; Plan has what each of them asks and sends.
+import type { GraphNode } from '../api/types';
+import { useSpecActions } from '../plan/useSpecActions';
+import type { Spec } from '../stores/specs';
+import { useTaskStore } from '../stores/tasks';
 
 export type SpecAction = 'validate' | 'dispatch' | 'undispatch' | 'force-complete' | 'unstale' | 'unarchive';
 
@@ -23,69 +19,18 @@ export const SPEC_ACTIONS: Record<SpecAction, { label: string; title: string }> 
 export const specActionsOf = (node: GraphNode) =>
   (Object.keys(SPEC_ACTIONS) as SpecAction[]).filter((a) => node.available_actions?.includes(a));
 
-/** The spec with that path, and the folder it is in, which the graph does not name. */
-export async function findSpec(path: string, signal?: AbortSignal): Promise<{ spec: SpecNode; title: (path: string) => string }> {
-  const nodes = (await api<SpecTree>('GET', '/api/specs/tree', undefined, signal)).nodes ?? [];
-  const spec = nodes.find((n) => n.path === path);
-  if (!spec) throw new Error('The spec is not there any more.');
-  return { spec, title: (of) => nodes.find((n) => n.path === of)?.spec?.title || of };
-}
+export function useSpecSteps() {
+  const actions = useSpecActions();
+  const tasks = useTaskStore();
 
-/** The reasons for each spec, in place of the general sentence. */
-const said = (refused: SpecRefusal[]) => [...new Set(refused.map((r) => r.message))].join(' ');
-function explained(e: unknown): unknown {
-  const refused = e instanceof ApiError ? e.details.errors as SpecRefusal[] | undefined : undefined;
-  return refused?.length ? new Error(said(refused)) : e;
-}
-
-export function useSpecActions(changed: () => unknown) {
-  const router = useRouter();
-  const dialog = useDialogStore();
-  const toasts = useToastStore();
-
-  async function agreed(node: GraphNode, what: SpecAction, spec: SpecNode, title: (path: string) => string): Promise<boolean> {
-    if (what === 'undispatch') {
-      return dialog.confirm({
-        title: 'Cancel its task?',
-        message: `The task of “${node.label}” is cancelled, and the changes that its agent made are thrown away. The spec stays validated.`,
-        confirmLabel: 'Cancel task', cancelLabel: 'Keep', danger: true,
-      });
-    }
-    if (what !== 'dispatch' || !spec.blocked_by?.length) return true;
-    return dialog.confirm({
-      title: 'Dispatch before its turn?',
-      message: `“${node.label}” builds on specs that are not done and have no task: ${spec.blocked_by.map((p) => `“${title(p)}”`).join(', ')}. Its task will not wait for them.`,
-      confirmLabel: 'Dispatch anyway',
-    });
+  async function undispatch(spec: Spec) {
+    const id = spec.spec.dispatched_task_id;
+    // A task that cannot be read is taken for one that still runs.
+    const task = id ? await tasks.load(id).catch(() => undefined) : null;
+    await actions.undispatch(spec, task === undefined || (!!task && !['done', 'cancelled'].includes(task.status)));
   }
-
-  const sending = useAction(async (node: GraphNode, what: SpecAction) => {
-    const { spec, title } = await findSpec(node.ref);
-    if (!await agreed(node, what, spec, title)) return;
-    const several = what === 'dispatch' || what === 'undispatch';
-    let answer: Partial<SpecDispatchResult & SpecUndispatchResult>;
-    try {
-      answer = await api('POST', '/api/specs/transition', {
-        action: what, workspace: spec.workspace, ...(several ? { paths: [node.ref] } : { path: node.ref }),
-      });
-    } catch (e) {
-      throw explained(e);
-    }
-    if (answer.errors?.length) toasts.push(said(answer.errors), { kind: 'error' });
-    const made = answer.dispatched ?? [];
-    if (made.length) {
-      toasts.pushWithAction(`${plural(made.length, 'task')} added to the board.`, 'Show', () => {
-        void router.push(made.length === 1 ? taskLink(made[0].task_id) : '/board');
-      }, { kind: 'success' });
-    }
-  }, { failed: 'The spec was not changed.' });
-
-  return {
-    busy: () => sending.busy(),
-    async run(node: GraphNode, what: SpecAction) {
-      await sending.run(node, what);
-      // A refusal means that what is shown is old.
-      await changed();
-    },
+  const run: Record<SpecAction, (spec: Spec) => unknown> = {
+    validate: actions.validate, dispatch: actions.dispatch, undispatch, 'force-complete': actions.markComplete, unstale: actions.reopen, unarchive: actions.unarchive,
   };
+  return { busy: actions.busy, run: (spec: Spec, what: SpecAction) => run[what](spec) };
 }

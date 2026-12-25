@@ -1,15 +1,16 @@
 <script setup lang="ts">
 // Mission Control: every spec and task of the workspace, in the order in which
 // they depend on each other, and what the person can do next.
-import { computed, ref, watch } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../api/client';
-import type { Graph as Answer, GraphNode } from '../api/types';
+import type { Graph as Answer, GraphNode, SpecTree } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
-import { specLink } from '../lib/links';
 import { getStored, setStored } from '../lib/storage';
+import { useSse } from '../lib/useSse';
+import { useSpecLink } from '../plan/useSpecLink';
 import { useConfigStore } from '../stores/config';
-import { useSpecStore } from '../stores/specs';
+import { useSpecStore, type Spec } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import TaskDialog from '../task/open/TaskDialog.vue';
 import { reason } from '../ui/action';
@@ -31,12 +32,22 @@ const specs = useSpecStore();
 const chat = useChatWindowStore();
 const dialog = useDialogStore();
 const router = useRouter();
+const specLink = useSpecLink();
 
 const archived = ref(false);
-// The server works the graph out from the specs and the tasks. What the stream
-// tells of the tasks is a reason to ask again.
+useSse({
+  url: '/api/specs/stream',
+  listeners: { snapshot: (data) => specs.applyTree(data as SpecTree) },
+  onStaleRestart: () => { void specs.fetchTree(); },
+});
+void specs.fetchTree();
+// The server works the graph out from the specs and the tasks. What the streams
+// tell of them is a reason to ask again.
 const answer = useResource((signal) => api<Answer>('GET', `/api/graph${archived.value ? '?archived=1' : ''}`, undefined, signal), {
-  reloadOn: [archived, () => tasks.tasks.map((t) => [t.id, t.status, t.title, t.depends_on].join()).join()],
+  reloadOn: [
+    archived, () => specs.tree.map((s) => [s.path, s.spec.title, s.spec.status, s.spec.dispatched_task_id, s.spec.depends_on].join()).join(),
+    () => tasks.tasks.map((t) => [t.id, t.status, t.title, t.depends_on].join()).join(),
+  ],
   forgetOn: [() => config.foldersKey],
 });
 const graph = computed(() => graphOf(answer.data.value ?? { nodes: [], edges: [], critical_path: [], blocked: [] }, tasks.find));
@@ -69,13 +80,16 @@ const critical = computed(() => graph.value.critical.flatMap((id) => {
 const selected = ref<string | null>(null);
 const selectedNode = computed(() => graph.value.nodes.find((n) => n.id === selected.value) ?? null);
 
-const openSpec = ref<GraphNode | null>(null);
+/** The graph does not name the folder of a spec, so it is the first that has the path. */
+const specOf = (node: GraphNode) => (node.kind === 'spec' ? specs.find(node.ref) : undefined);
+const openSpec = shallowRef<Spec | null>(null);
 const openTaskId = ref<string | null>(null);
 const openTask = computed(() => (openTaskId.value ? tasks.find(openTaskId.value) ?? null : null));
 const tab = ref('');
 async function open(node: GraphNode) {
   if (node.kind === 'spec') {
-    openSpec.value = node;
+    openSpec.value = specOf(node) ?? null;
+    if (!openSpec.value) await dialog.alert(specs.error || 'It is not among the specs any more.', 'The spec cannot be opened');
     return;
   }
   tab.value = '';
@@ -87,15 +101,20 @@ async function open(node: GraphNode) {
   }
 }
 const openById = (id: string) => { const node = graph.value.nodes.find((n) => n.id === id); if (node) void open(node); };
-const plan = (node: GraphNode) => router.push(specLink(node.ref));
+const plan = (path: string, folder?: string) => router.push(specLink(path, folder));
 // The chat talks about the spec that has the focus.
-function discuss(node: GraphNode) {
+function discuss(path: string, folder?: string) {
   openSpec.value = null;
-  specs.focusSpec(node.ref);
+  specs.focusSpec(path, folder);
   chat.show();
 }
 
-watch(() => config.foldersKey, () => { selected.value = null; });
+watch(() => config.foldersKey, (_now, before) => {
+  selected.value = null;
+  if (!before) return;
+  specs.clear();
+  void specs.fetchTree();
+});
 </script>
 
 <template>
@@ -124,8 +143,8 @@ watch(() => config.foldersKey, () => { selected.value = null; });
         </div>
         <aside class="mission__side" aria-label="Details">
           <NodeDetails
-            v-if="selectedNode" :key="selectedNode.id" :node="selectedNode" :graph="graph" @select="selected = $event"
-            @open="open(selectedNode)" @plan="plan(selectedNode)" @discuss="discuss(selectedNode)" @changed="answer.reload()"
+            v-if="selectedNode" :key="selectedNode.id" :node="selectedNode" :graph="graph" :spec="specOf(selectedNode)" @select="selected = $event"
+            @open="open(selectedNode)" @plan="plan(selectedNode.ref, specOf(selectedNode)?.workspace)" @discuss="discuss(selectedNode.ref, specOf(selectedNode)?.workspace)" @changed="answer.reload()"
           />
           <p v-else class="mission__hint">Select a spec or a task to see what it depends on and what can be done with it.</p>
           <StateFilter :states="states" :hidden="hidden" @toggle="toggle" />
@@ -138,7 +157,7 @@ watch(() => config.foldersKey, () => { selected.value = null; });
       </template>
     </LoadState>
 
-    <SpecDialog v-if="openSpec" :path="openSpec.ref" :name="openSpec.label" @close="openSpec = null" @plan="plan(openSpec)" @discuss="discuss(openSpec)" />
+    <SpecDialog v-if="openSpec" :spec="openSpec" @close="openSpec = null" @plan="plan(openSpec.path, openSpec.workspace)" @discuss="discuss(openSpec.path, openSpec.workspace)" />
     <TaskDialog v-if="openTask" :key="openTask.id" v-model:tab="tab" :task="openTask" @close="openTaskId = null" />
   </PageFrame>
 </template>
