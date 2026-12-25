@@ -10,6 +10,8 @@ affects:
   - frontend/src/ui/ConfirmDialog.vue
   - frontend/src/ui/Toaster.vue
   - frontend/src/shell/CommandPalette.vue
+  - frontend/src/shell/PaletteRow.vue
+  - frontend/src/shell/PaletteTypes.vue
   - frontend/src/terminal/
   - frontend/src/files/
   - frontend/src/styles/dock.css
@@ -42,10 +44,13 @@ describes.
 A popover has a border, the radius `--r-lg` and the shadow `--sh-pop`. What does
 not fit scrolls inside it.
 
-- **Search** (`CommandPalette.vue`, 680 px wide, near the top of the window): the
-  field, groups of rows under small titles, and a foot with what else can be done
-  with the chosen row. The chosen row lies on `--bg-sunk`. How it finds things is
-  part of the [shell](shell.md).
+- **Search** (`CommandPalette.vue`, 720 px wide, at most 76% of the height of
+  the window, near its top): a field without a frame, the types, groups of rows,
+  and a foot with the keys. The chosen type and the chosen row lie on
+  `--bg-active`. The ground of a row reaches a little beyond the edge that the
+  field, the types, the headings and the foot share. On a phone the panel is
+  almost as wide as the window, the types scroll sideways and there is no foot.
+  How it finds things is part of the [shell](shell.md).
 - **Menus and lists** (`AppMenu.vue` for commands, `AppSelect.vue` for a value):
   `ui/place.ts` puts them beside their button and keeps them inside the window.
 - **Notices** (`Toaster.vue`): at the bottom right, at most five, each with a dot
@@ -150,7 +155,9 @@ when a folder that holds it has changed, and its version tells whether it is new
 - `ui/layers.test.ts`, `ui/AppDialog.test.ts`, `ui/AppMenu.test.ts`,
   `ui/AppSelect.test.ts`, `ui/ConfirmDialog.test.ts` and `ui/toast.test.ts`: the
   keys, the focus, and what may refuse to close.
-- `shell/CommandPalette.test.ts` and `shell/palette.test.ts`: the search.
+- `shell/CommandPalette.test.ts` covers the keys, the focus and the menu of the
+  search, `shell/usePaletteRows.test.ts` its groups and what the server adds, and
+  `shell/palette.test.ts` how a name is matched.
 - `terminal/*.test.ts`: the arrangement, the drag to an edge, and the connection
   with several shells.
 - `files/files.test.ts` uses the tree, the tabs and the editor as a person does,
@@ -158,10 +165,10 @@ when a folder that holds it has changed, and its version tells whether it is new
   differences between two texts, `files/editorTheme.test.ts` the colors of the
   editor.
 - `tests/designSystem.test.ts`: no blur, and colors only from the tokens.
-- The browser checks (`frontend/scripts/ui-shots/`) open `search`, `shortcuts`,
+- The browser checks (`frontend/scripts/ui-shots/`) open `search`,
+  `search-type`, `search-typed`, `search-nothing`, `search-actions`, `shortcuts`,
   `trash`, `workspaces`, `workspaces-path`, `workspace-settings`, `first-start`,
-  `terminal`,
-  `board-files`, `task-prompts`, `file-open` and `file-changed`.
+  `terminal`, `board-files`, `task-prompts`, `file-open` and `file-changed`.
 
 ## Decisions
 

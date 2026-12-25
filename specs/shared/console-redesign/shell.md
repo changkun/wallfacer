@@ -72,11 +72,56 @@ are the chat window, the terminal and the list of shortcuts.
 
 ## Search
 
-`CommandPalette.vue` finds tasks, commands, pages, workspaces, specs and docs
-(`usePaletteRows.ts`). What the browser has is found at once; the server adds
-archived tasks and text inside docs. The focus stays in the field while the
-arrows move through the rows, so typing always goes on. The row that is chosen
-shows what else can be done with it.
+`CommandPalette.vue` finds everything in the workspace by a few letters, from
+every page: tasks, chats, specs, artifacts, routines and docs, and the actions,
+which are pages, commands and other workspaces.
+
+```mermaid
+flowchart LR
+  P[CommandPalette] --> R[usePaletteRows]
+  R --> T["paletteTasks<br/>tasks, routines"]
+  R --> O["paletteSources<br/>chats, specs, artifacts, docs"]
+  R --> S["useServerSearch<br/>archived tasks, text of the docs"]
+  P --> Y[PaletteTypes]
+  P --> W["PaletteRow, with AppMenu"]
+```
+
+From the top it has the field, a row of types (All, Tasks, Chats, Specs,
+Artifacts, Routines, Docs), the rows in groups, and the keys that work.
+
+| Type | Nothing typed | A text |
+|---|---|---|
+| All | Needs attention: tasks that wait or have failed. Active: running tasks and the chat that answers. Recent: the tasks and chats changed last. Actions: where work begins. | A group for each type, then the actions |
+| One type | Its things, the newest first | What it has for the text, the best first |
+
+A group without rows is not shown, and one that shows only its first rows says
+how many there are. When there is nothing at all, one sentence says so.
+
+What the browser has is found at once. The server adds archived tasks and the
+text of the docs, from two letters on; when it does not answer, the panel names
+what was not searched. The chats and the artifacts are loaded each time the
+panel opens. Archived chats are not listed, because the server opens none.
+
+**Rows.** A row has an icon, the name and a short context: the state and the age
+of a task, the path of a spec, the section of a page of the docs. A dot at the
+icon stands for a state that matters now: accent when the thing needs the person,
+the color of running, the color of an error. The same state stands in words in
+the context. A match outside the name shows its place in the text on a second
+line, with the match marked. The pointer and the arrows choose a row. The chosen
+one has a button that opens it and, when it has other actions, one for their
+menu. On a phone the context stands below the name.
+
+**Keys.** The focus stays in the field.
+
+| Key | Does |
+|---|---|
+| ↑ ↓ | The row before or after, round the ends |
+| Enter | Opens the row |
+| ← → | The type before or after, when the caret is at that end of the text and nothing is selected |
+| Alt+Enter | The other actions of the row |
+| Escape | Closes the menu when it is open, else the panel |
+
+While an input method composes a word, the keys belong to it.
 
 ## Workspace
 
@@ -131,4 +176,9 @@ windows.
   found without an account.
 - There is no status bar. What it showed stands where it belongs: the connection
   and the branches at the workspace, the counts at the Board.
+- The types of the search are a group of radio buttons, since one of them is
+  always chosen. The rows are a grid and not a list of options, because a row has
+  buttons of its own.
+- The panel of the search has the same height with every text and type, so that
+  the rows stay where the eye is.
 - The crumb is derived from the workspace and `nav.ts`. Pages do not write it.
