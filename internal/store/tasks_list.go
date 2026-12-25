@@ -187,7 +187,7 @@ func (s *Store) GetTask(_ context.Context, id uuid.UUID) (*Task, error) {
 
 	t, ok := s.tasks[id]
 	if !ok {
-		return nil, fmt.Errorf("task not found: %s", id)
+		return nil, fmt.Errorf("%w: %s", ErrTaskNotFound, id)
 	}
 	cp := deepCloneTask(t)
 	return &cp, nil

@@ -39,6 +39,7 @@ func TestTaskMachine_Validate(t *testing.T) {
 		{TaskStatusWaiting, TaskStatusInProgress},
 		{TaskStatusWaiting, TaskStatusCommitting},
 		{TaskStatusWaiting, TaskStatusCancelled},
+		{TaskStatusFailed, TaskStatusInProgress},
 		{TaskStatusFailed, TaskStatusBacklog},
 		{TaskStatusFailed, TaskStatusCancelled},
 		{TaskStatusDone, TaskStatusCancelled},
@@ -116,7 +117,7 @@ func TestTaskMachine_Allowed(t *testing.T) {
 		{TaskStatusInProgress, []TaskStatus{TaskStatusBacklog, TaskStatusWaiting, TaskStatusFailed, TaskStatusCancelled}},
 		{TaskStatusCommitting, []TaskStatus{TaskStatusDone, TaskStatusFailed}},
 		{TaskStatusWaiting, []TaskStatus{TaskStatusInProgress, TaskStatusCommitting, TaskStatusCancelled}},
-		{TaskStatusFailed, []TaskStatus{TaskStatusBacklog, TaskStatusCancelled}},
+		{TaskStatusFailed, []TaskStatus{TaskStatusInProgress, TaskStatusBacklog, TaskStatusCancelled}},
 		{TaskStatusDone, []TaskStatus{TaskStatusCancelled}},
 		{TaskStatusCancelled, []TaskStatus{TaskStatusBacklog}},
 	}

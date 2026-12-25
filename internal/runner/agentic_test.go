@@ -156,7 +156,7 @@ func TestRun_NativeToposHarnessReachesDoneInProcess(t *testing.T) {
 		t.Fatalf("UpdateTaskStatus: %v", err)
 	}
 
-	r.Run(task.ID, "native topos task", "", false)
+	r.Run(task.ID)
 	r.backgroundWg.Wait()
 	s.WaitCompaction()
 
@@ -218,7 +218,7 @@ func TestRun_AgenticFlowReachesDoneWithTrace(t *testing.T) {
 		t.Fatalf("UpdateTaskStatus: %v", err)
 	}
 
-	r.Run(task.ID, "agentic dispatch", "", false)
+	r.Run(task.ID)
 	r.backgroundWg.Wait()
 	s.WaitCompaction()
 
@@ -283,7 +283,7 @@ func TestRun_NativeToposHarnessCommitsWorktreeEdits(t *testing.T) {
 		t.Fatalf("UpdateTaskStatus: %v", err)
 	}
 
-	r.Run(task.ID, task.Prompt, "", false)
+	r.Run(task.ID)
 	r.backgroundWg.Wait()
 	s.WaitCompaction()
 
@@ -342,7 +342,7 @@ func TestRun_AgenticFlowCommitsWorktreeEdits(t *testing.T) {
 		t.Fatalf("UpdateTaskStatus: %v", err)
 	}
 
-	r.Run(task.ID, task.Prompt, "", false)
+	r.Run(task.ID)
 	r.backgroundWg.Wait()
 	s.WaitCompaction()
 
@@ -405,7 +405,7 @@ func TestRun_ToposWithoutModelCredentialIsRefused(t *testing.T) {
 				t.Fatalf("UpdateTaskStatus: %v", err)
 			}
 
-			r.Run(task.ID, task.Prompt, "", false)
+			r.Run(task.ID)
 			r.backgroundWg.Wait()
 			s.WaitCompaction()
 
@@ -509,7 +509,7 @@ func TestRun_StopAgentsInProcess(t *testing.T) {
 	if err := s.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.RunBackground(task.ID, "go", "", false)
+	r.RunBackground(task.ID)
 	select {
 	case <-asked:
 	case <-time.After(20 * time.Second):
@@ -546,7 +546,7 @@ func TestRun_FailedCommitInProcess(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFakeFile(t, filepath.Join(repo, ".git"), "index.lock", "")
-	r.Run(task.ID, task.Prompt, "", false)
+	r.Run(task.ID)
 	r.backgroundWg.Wait()
 	got, err := s.GetTask(t.Context(), task.ID)
 	if err != nil {

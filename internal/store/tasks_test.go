@@ -413,6 +413,7 @@ func TestTaskMachine_ValidTransitions(t *testing.T) {
 		{TaskStatusWaiting, TaskStatusInProgress},
 		{TaskStatusWaiting, TaskStatusCommitting},
 		{TaskStatusWaiting, TaskStatusCancelled},
+		{TaskStatusFailed, TaskStatusInProgress},
 		{TaskStatusFailed, TaskStatusBacklog},
 		{TaskStatusFailed, TaskStatusCancelled},
 		{TaskStatusDone, TaskStatusCancelled},
@@ -966,73 +967,17 @@ func TestSetTaskArchived_NotFound(t *testing.T) {
 	}
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// ResumeTask
-// ─────────────────────────────────────────────────────────────────────────────
-
-func TestResumeTask_SetsInProgress(t *testing.T) {
+// A run takes at least a minute and at most a day.
+func TestSetTaskTimeout(t *testing.T) {
 	s := newTestStore(t)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
-	_ = s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusFailed)
-
-	if err := s.ResumeTask(bg(), task.ID, nil); err != nil {
-		t.Fatalf("ResumeTask: %v", err)
-	}
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.Status != TaskStatusInProgress {
-		t.Errorf("Status = %q, want 'in_progress'", got.Status)
-	}
-}
-
-// A limit that was raised no longer holds the task, and one that is still
-// reached does.
-func TestResumeTask_ForgetsWhyTheTaskStopped(t *testing.T) {
-	for limit, want := range map[float64]FailureCategory{9: "", 0.2: FailureCategoryBudget} {
-		s := newTestStore(t)
-		task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", MaxCostUSD: limit})
-		_ = s.AccumulateSubAgentUsage(bg(), task.ID, SandboxActivityImplementation, TaskUsage{CostUSD: 0.4})
-		_ = s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusWaiting)
-		_ = s.SetTaskFailureCategory(bg(), task.ID, FailureCategoryBudget)
-		if err := s.ResumeTask(bg(), task.ID, nil); err != nil {
-			t.Fatalf("ResumeTask: %v", err)
+	for minutes, want := range map[int]int{60: 60, 9999: 1440} {
+		if err := s.SetTaskTimeout(bg(), task.ID, minutes); err != nil {
+			t.Fatal(err)
 		}
-		got, _ := s.GetTask(bg(), task.ID)
-		if got.FailureCategory != want {
-			t.Errorf("limit %v: FailureCategory = %q, want %q", limit, got.FailureCategory, want)
+		if got, _ := s.GetTask(bg(), task.ID); got.Timeout != want {
+			t.Errorf("SetTaskTimeout(%d): Timeout = %d, want %d", minutes, got.Timeout, want)
 		}
-	}
-}
-
-func TestResumeTask_WithTimeout(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
-	timeout := 60
-
-	_ = s.ResumeTask(bg(), task.ID, &timeout)
-
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.Timeout != 60 {
-		t.Errorf("Timeout = %d, want 60", got.Timeout)
-	}
-}
-
-func TestResumeTask_TimeoutClamped(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})
-	timeout := 9999
-
-	_ = s.ResumeTask(bg(), task.ID, &timeout)
-
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.Timeout != 1440 {
-		t.Errorf("Timeout = %d, want 1440 (clamped)", got.Timeout)
-	}
-}
-
-func TestResumeTask_NotFound(t *testing.T) {
-	s := newTestStore(t)
-	if err := s.ResumeTask(bg(), uuid.New(), nil); err == nil {
-		t.Error("expected error for unknown task")
 	}
 }
 

@@ -630,12 +630,22 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/tasks/{id}/events", Name: "GetEvents",
-		Description: "Task event timeline (state changes, outputs, feedback, errors).",
+		Description: "Task event timeline (state changes, outputs, messages, errors).",
 		Tags:        []string{"tasks"},
 	},
 	{
 		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/feedback", Name: "SubmitFeedback",
-		Description: "Submit a feedback message to a waiting task.",
+		Description: "Write to a task. One that waits or has failed goes on with the message (resumed), and any other that is not over reads it with its next turn (waits).",
+		Tags:        []string{"tasks"},
+	},
+	{
+		Method: http.MethodDelete, Pattern: InWorkspace + "/tasks/{id}/messages/{message}", Name: "TakeMessageBack",
+		Description: "Remove a message that the agent of a task has not been given yet.",
+		Tags:        []string{"tasks"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/tasks/{id}/stop", Name: "StopTurn",
+		Description: "End the present turn of a task. Its agent then reads the messages that wait, and without any the task waits for its person.",
 		Tags:        []string{"tasks"},
 	},
 	{

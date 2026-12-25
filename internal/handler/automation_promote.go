@@ -59,8 +59,8 @@ func (b *Board) tryAutoPromote(ctx context.Context) {
 // failedTest reports whether a test sent the work of a task back and the agent
 // has not heard of it.
 func failedTest(t *store.Task) bool {
-	return t.Status == store.TaskStatusWaiting && !t.IsTestRun && t.LastTestResult == "fail" &&
-		t.PendingTestFeedback != "" && value(t.SessionID) != ""
+	return t.Status == store.TaskStatusWaiting && t.LastTestResult == "fail" && value(t.SessionID) != "" &&
+		slices.ContainsFunc(t.WaitingMessages(), func(m store.Message) bool { return m.About == store.AboutTest })
 }
 
 func (h *Handler) findFailedTests(ctx context.Context, s *store.Store) []uuid.UUID {
@@ -71,7 +71,7 @@ func (h *Handler) findFailedTests(ctx context.Context, s *store.Store) []uuid.UU
 		}
 		if t.TestFailCount >= constants.MaxTestFailRetries {
 			h.recordOnce(ctx, s, t.ID, fmt.Sprintf(
-				"The test failed %d times in a row, so automation does not go on. Reply to the agent to continue.", t.TestFailCount))
+				"The test failed %d times in a row, so automation does not go on. Write to the agent to continue.", t.TestFailCount))
 			continue
 		}
 		found = append(found, t.ID)
@@ -83,15 +83,20 @@ func (h *Handler) findFailedTests(ctx context.Context, s *store.Store) []uuid.UU
 // many went on. The caller holds promoteMu.
 func (b *Board) replyToFailedTests(ctx context.Context, s *store.Store, tasks []uuid.UUID) (started int) {
 	for _, id := range tasks {
-		t, err := s.GetTask(ctx, id)
-		if err != nil || !failedTest(t) || t.TestFailCount >= constants.MaxTestFailRetries {
-			continue
-		}
-		if err := b.resumeWaitingTaskWithFeedbackLocked(ctx, s, t, t.PendingTestFeedback, store.TriggerFeedback,
-			"The reply came from automation, because the test failed."); err != nil {
+		goesOn, err := s.Wake(ctx, id, func(t *store.Task) bool {
+			return failedTest(t) && t.TestFailCount < constants.MaxTestFailRetries
+		})
+		if err != nil {
 			b.promoteFailed(id, err)
 			continue
 		}
+		if !goesOn {
+			continue
+		}
+		b.insertEventOrLog(ctx, s, id, store.EventTypeSystem, map[string]string{
+			"result": "Automation sent the agent what the test said.",
+		})
+		b.runner.RunBackground(id)
 		b.incAutoimplementAction("auto_promoter", "resumed_failed_test")
 		b.breakers["auto-promote"].recordSuccess()
 		started++

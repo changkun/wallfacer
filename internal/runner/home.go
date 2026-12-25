@@ -4,6 +4,7 @@
 package runner
 
 import (
+	"context"
 	"maps"
 	"slices"
 
@@ -33,6 +34,27 @@ func (r *Runner) homes() []home {
 		out = append(out, home{key: s.Key, store: s.Store, folders: s.Workspaces})
 	}
 	return out
+}
+
+// atEveryOpening calls do for every open workspace, and does so again each time
+// that one is opened. It returns when ctx ends.
+func (r *Runner) atEveryOpening(ctx context.Context, do func(home)) {
+	var opened <-chan struct{} // none without a manager
+	if r.workspaceManager != nil {
+		id, ch := r.workspaceManager.Subscribe()
+		defer r.workspaceManager.Unsubscribe(id)
+		opened = ch
+	}
+	for {
+		for _, h := range r.homes() {
+			do(h)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-opened:
+		}
+	}
 }
 
 // homeOf returns the workspace that holds the task. For a task that no open

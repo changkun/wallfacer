@@ -177,34 +177,6 @@ func TestPurgeTask_FailsForUnknownID(t *testing.T) {
 	}
 }
 
-func TestUpdateTaskPendingTestFeedback_SetAndClear(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "feedback task", Timeout: 5})
-
-	if err := s.UpdateTaskPendingTestFeedback(bg(), task.ID, "tests failed: assert eq"); err != nil {
-		t.Fatalf("UpdateTaskPendingTestFeedback set: %v", err)
-	}
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.PendingTestFeedback != "tests failed: assert eq" {
-		t.Errorf("PendingTestFeedback = %q, want tests failed: assert eq", got.PendingTestFeedback)
-	}
-
-	if err := s.UpdateTaskPendingTestFeedback(bg(), task.ID, ""); err != nil {
-		t.Fatalf("UpdateTaskPendingTestFeedback clear: %v", err)
-	}
-	got, _ = s.GetTask(bg(), task.ID)
-	if got.PendingTestFeedback != "" {
-		t.Errorf("PendingTestFeedback should be empty after clear, got %q", got.PendingTestFeedback)
-	}
-}
-
-func TestUpdateTaskPendingTestFeedback_UnknownID(t *testing.T) {
-	s := newTestStore(t)
-	if err := s.UpdateTaskPendingTestFeedback(bg(), uuid.New(), "msg"); err == nil {
-		t.Error("expected error for unknown task ID")
-	}
-}
-
 // --- IsAutoRetryEligible ---
 
 func TestIsAutoRetryEligible_Eligible(t *testing.T) {
@@ -395,59 +367,6 @@ func TestCancelTask_RemovesOrphanedDependents(t *testing.T) {
 func TestCancelTask_UnknownID(t *testing.T) {
 	s := newTestStore(t)
 	if err := s.CancelTask(bg(), uuid.New()); err == nil {
-		t.Error("expected error for unknown task ID")
-	}
-}
-
-// --- IncrementTestFailCount / ResetTestFailCount ---
-
-func TestIncrementTestFailCount(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test fail", Timeout: 5})
-
-	if err := s.IncrementTestFailCount(bg(), task.ID); err != nil {
-		t.Fatalf("IncrementTestFailCount: %v", err)
-	}
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.TestFailCount != 1 {
-		t.Errorf("TestFailCount = %d, want 1", got.TestFailCount)
-	}
-
-	if err := s.IncrementTestFailCount(bg(), task.ID); err != nil {
-		t.Fatalf("IncrementTestFailCount: %v", err)
-	}
-	got, _ = s.GetTask(bg(), task.ID)
-	if got.TestFailCount != 2 {
-		t.Errorf("TestFailCount = %d, want 2", got.TestFailCount)
-	}
-}
-
-func TestIncrementTestFailCount_UnknownID(t *testing.T) {
-	s := newTestStore(t)
-	if err := s.IncrementTestFailCount(bg(), uuid.New()); err == nil {
-		t.Error("expected error for unknown task ID")
-	}
-}
-
-func TestResetTestFailCount(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "test fail", Timeout: 5})
-
-	s.IncrementTestFailCount(bg(), task.ID) //nolint:errcheck
-	s.IncrementTestFailCount(bg(), task.ID) //nolint:errcheck
-
-	if err := s.ResetTestFailCount(bg(), task.ID); err != nil {
-		t.Fatalf("ResetTestFailCount: %v", err)
-	}
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.TestFailCount != 0 {
-		t.Errorf("TestFailCount = %d, want 0", got.TestFailCount)
-	}
-}
-
-func TestResetTestFailCount_UnknownID(t *testing.T) {
-	s := newTestStore(t)
-	if err := s.ResetTestFailCount(bg(), uuid.New()); err == nil {
 		t.Error("expected error for unknown task ID")
 	}
 }
@@ -869,22 +788,6 @@ func TestListTasksAndSeq_ExcludesArchived(t *testing.T) {
 	}
 	if !found {
 		t.Error("archived task should be included when requested")
-	}
-}
-
-// --- ResumeTask ---
-
-func TestResumeTask_NilTimeoutCoverage(t *testing.T) {
-	s := newTestStore(t)
-	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "resume", Timeout: 15})
-	s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusFailed) //nolint:errcheck
-
-	if err := s.ResumeTask(bg(), task.ID, nil); err != nil {
-		t.Fatalf("ResumeTask: %v", err)
-	}
-	got, _ := s.GetTask(bg(), task.ID)
-	if got.Timeout != 15 {
-		t.Errorf("Timeout = %d, want 15 (unchanged)", got.Timeout)
 	}
 }
 

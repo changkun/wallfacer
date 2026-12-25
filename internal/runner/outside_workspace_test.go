@@ -55,7 +55,7 @@ func TestEdge_ATaskStaysInItsWorkspace(t *testing.T) {
 		{Match: "", Replies: []reply{first, says("whole")}},
 	})
 	task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
-	b.RunBackground(task.ID, "go", "", false)
+	b.RunBackground(task.ID)
 	runner.WaitUntil(t, "the agent runs", func() bool { return len(b.launches()) == 1 })
 	openFolder(t, mgr, other)
 	b.GenerateTitleBackground(task.ID, "go")
@@ -88,7 +88,7 @@ func TestEdge_ATaskStartsInItsWorkspace(t *testing.T) {
 	b, mgr, _ := newManagedBench(t, mine, taskRules(says("done")))
 	task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
 	openFolder(t, mgr, other)
-	if got := b.run(task, "go", ""); got.Status != store.TaskStatusWaiting || got.WorktreePaths[mine] == "" || len(got.WorktreePaths) != 1 {
+	if got := b.run(task); got.Status != store.TaskStatusWaiting || got.WorktreePaths[mine] == "" || len(got.WorktreePaths) != 1 {
 		t.Errorf("status %s with worktrees %v, want one of %s", got.Status, got.WorktreePaths, mine)
 	}
 }
@@ -145,7 +145,7 @@ func TestEdge_ADeletedWorkspaceLeavesNothing(t *testing.T) {
 		t.Errorf("folders = %v, %v, want that of the other workspace", entries, err)
 	}
 
-	b.RunBackground(running.ID, "go", "", false)
+	b.RunBackground(running.ID)
 	runner.WaitUntil(t, "the agent runs", func() bool { return len(b.launches()) == 1 })
 	if err := mgr.Delete(second); err != nil {
 		t.Fatal(err)

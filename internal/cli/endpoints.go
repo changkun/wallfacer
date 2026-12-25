@@ -230,6 +230,8 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs, cloudMo
 		// one user, who can create and start tasks without an account and must be
 		// able to answer them.
 		"SubmitFeedback":   {board: handler.WithTask((*handler.Board).SubmitFeedback), bodyLimit: handler.BodyLimitFeedback, principal: cloudMode, needsFolder: true},
+		"TakeMessageBack":  {board: handler.WithTask((*handler.Board).TakeMessageBack), principal: cloudMode},
+		"StopTurn":         {board: handler.WithTask((*handler.Board).StopTurn), principal: cloudMode},
 		"CompleteTask":     {board: handler.WithTask((*handler.Board).CompleteTask)},
 		"ResumeTask":       {board: handler.WithTask((*handler.Board).ResumeTask), needsFolder: true},
 		"SyncTask":         {board: handler.WithTask((*handler.Board).SyncTask), needsFolder: true},

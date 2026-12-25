@@ -479,7 +479,7 @@ func TestRunEndToEndNonGitWorkspace(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "modify init.txt", "", false)
+	r.Run(task.ID)
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Status != "waiting" {

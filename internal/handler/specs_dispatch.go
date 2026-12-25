@@ -156,7 +156,7 @@ func (h *Handler) startDispatched(ctx context.Context, s *store.Store, task stor
 	}
 	h.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange,
 		store.NewStateChangeData(store.TaskStatusBacklog, store.TaskStatusInProgress, store.TriggerUser, nil))
-	h.runner.RunBackground(task.ID, task.Prompt, "", false)
+	h.runner.RunBackground(task.ID)
 	return nil
 }
 

@@ -180,6 +180,16 @@ func (s *Store) UpdateTaskResult(_ context.Context, id uuid.UUID, result, sessio
 	})
 }
 
+// UpdateTaskSession stores the session and the turns of a task whose agent did
+// not come to an answer. The last answer stays.
+func (s *Store) UpdateTaskSession(_ context.Context, id uuid.UUID, sessionID string, turns int) error {
+	return s.mutateTask(id, func(t *Task) error {
+		t.SessionID = &sessionID
+		t.Turns = turns
+		return nil
+	})
+}
+
 // UpdateTaskTrace stores the JSON-marshaled topos trace graph produced by
 // an agentic-flow run (see internal/agentgraph). The store keeps it as an opaque
 // string so it never imports the topos package; the graph endpoint unmarshals it.
@@ -361,7 +371,7 @@ func (s *Store) AreDependenciesSatisfied(_ context.Context, id uuid.UUID) (bool,
 
 	t, ok := s.tasks[id]
 	if !ok {
-		return false, fmt.Errorf("task not found: %s", id)
+		return false, fmt.Errorf("%w: %s", ErrTaskNotFound, id)
 	}
 	for _, depStr := range t.DependsOn {
 		depID, err := uuid.Parse(depStr)
@@ -454,7 +464,9 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.BaseCommitHashes = nil
 	t.IsTestRun = false
 	t.LastTestResult = ""
-	t.PendingTestFeedback = ""
+	// What people said is still to be read; the rest was about the work that is
+	// given up.
+	t.Inbox = slices.DeleteFunc(t.Inbox, func(m Message) bool { return !m.waits() || m.From.Kind == FromWallfacer })
 	t.TestFailCount = 0
 	t.clearReview()
 	t.CurrentRefinement = nil
@@ -473,14 +485,10 @@ func (s *Store) SetTaskArchived(_ context.Context, id uuid.UUID, archived bool) 
 	})
 }
 
-// ResumeTask puts a task back to work from any status, with a new timeout when
-// one is given.
-func (s *Store) ResumeTask(_ context.Context, id uuid.UUID, timeout *int) error {
+// SetTaskTimeout sets how long one run of a task may take, in minutes.
+func (s *Store) SetTaskTimeout(_ context.Context, id uuid.UUID, minutes int) error {
 	return s.mutateTask(id, func(t *Task) error {
-		t.enter(TaskStatusInProgress)
-		if timeout != nil {
-			t.Timeout = clampTimeout(*timeout)
-		}
+		t.Timeout = clampTimeout(minutes)
 		return nil
 	})
 }

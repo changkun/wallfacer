@@ -55,8 +55,16 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		{name: "CancelTask", status: store.TaskStatusWaiting, update: func(s *store.Store, id uuid.UUID) error {
 			return s.CancelTask(ctx, id)
 		}},
-		{name: "ResumeTask", status: store.TaskStatusFailed, update: func(s *store.Store, id uuid.UUID) error {
-			return s.ResumeTask(ctx, id, &number)
+		{name: "SetTaskTimeout", update: func(s *store.Store, id uuid.UUID) error {
+			return s.SetTaskTimeout(ctx, id, number)
+		}},
+		{name: "Post", status: store.TaskStatusFailed, update: func(s *store.Store, id uuid.UUID) error {
+			_, err := s.Post(ctx, id, fromPerson(text))
+			return err
+		}},
+		{name: "EndTurn", status: store.TaskStatusInProgress, update: func(s *store.Store, id uuid.UUID) error {
+			_, err := s.EndTurn(ctx, id)
+			return err
 		}},
 		{name: "ResetTaskForRetry", status: store.TaskStatusFailed, update: func(s *store.Store, id uuid.UUID) error {
 			return s.ResetTaskForRetry(ctx, id, text, true)
@@ -140,11 +148,9 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		{name: "UpdateTaskTestRun", update: func(s *store.Store, id uuid.UUID) error {
 			return s.UpdateTaskTestRun(ctx, id, true, "fail")
 		}},
-		{name: "UpdateTaskPendingTestFeedback", update: func(s *store.Store, id uuid.UUID) error {
-			return s.UpdateTaskPendingTestFeedback(ctx, id, text)
-		}},
-		{name: "IncrementTestFailCount", update: func(s *store.Store, id uuid.UUID) error {
-			return s.IncrementTestFailCount(ctx, id)
+		{name: "EndTest", status: store.TaskStatusInProgress, update: func(s *store.Store, id uuid.UUID) error {
+			_, err := s.EndTest(ctx, id, "fail", text)
+			return err
 		}},
 		{name: "SetTaskFailureCategory", update: func(s *store.Store, id uuid.UUID) error {
 			return s.SetTaskFailureCategory(ctx, id, store.FailureCategoryTimeout)

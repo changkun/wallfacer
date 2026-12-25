@@ -1152,7 +1152,7 @@ func TestRunKeepsOversightMutexStable(t *testing.T) {
 	}
 
 	before := r.oversightLock(task.ID)
-	r.Run(task.ID, "do the task", "", false)
+	r.Run(task.ID)
 	after := r.oversightLock(task.ID)
 
 	if before != after {

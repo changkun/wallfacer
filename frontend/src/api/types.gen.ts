@@ -274,7 +274,7 @@ export interface EnvConfig {
 }
 
 /** EventType identifies the kind of event stored in a task's audit trail. */
-export type EventType = 'error' | 'feedback' | 'output' | 'prompt_round' | 'prompt_round_revert' | 'span_end' | 'span_start' | 'state_change' | 'system';
+export type EventType = 'error' | 'feedback' | 'message' | 'output' | 'prompt_round' | 'prompt_round_revert' | 'span_end' | 'span_start' | 'state_change' | 'system';
 
 /**
  * ExecutionEnvironment captures the runtime environment used for a task execution.
@@ -453,6 +453,27 @@ export type GraphNodeKind = 'spec' | 'task';
  * existing sandbox.Type values for forward compatibility.
  */
 export type HarnessID = 'claude' | 'codex' | 'cursor' | 'opencode' | 'pi' | 'topos';
+
+/**
+ * A Message is something said to a task. It waits on the task until its agent
+ * has answered it, and is on the timeline from the turn on that it was given in.
+ */
+export interface Message {
+  id: string;
+  from: Sender;
+  text: string;
+  /**
+   * About is set on what Wallfacer itself has to say. A task has one message
+   * about each topic: what is said later takes the place of what still waits.
+   */
+  about?: MessageTopic;
+  sent: string;
+  /** Turn is the turn that it was given to the agent in, 0 while it waits. */
+  turn?: number;
+}
+
+/** MessageTopic is what a message of Wallfacer is about. */
+export type MessageTopic = 'conflict' | 'test';
 
 /** orgEntry is an organization of the signed-in user. */
 export interface Organization {
@@ -704,6 +725,16 @@ export interface Saved {
   /** always "ok" */
   status: string;
 }
+
+/** Sender is who a message is from. */
+export interface Sender {
+  kind: SenderKind;
+  /** Person is the principal id of a person who is signed in. */
+  person?: string;
+}
+
+/** SenderKind tells people from programs. */
+export type SenderKind = 'person' | 'wallfacer';
 
 /** configResponse is what the console needs to know about the server. */
 export interface ServerSettings {
@@ -1132,13 +1163,21 @@ export interface Task {
   model?: string;
   /** per-task model override; nil means use global default */
   model_override?: string;
+  /**
+   * Inbox holds what was said to the task and its agent has not answered yet,
+   * the first sent first. The timeline has the messages that were given to it.
+   */
+  inbox?: Message[];
   /** Test verification fields. */
   is_test_run?: boolean;
   /** "pass", "fail", "unknown" (the test gave no answer), or "" (not yet tested) */
   last_test_result?: string;
   /** turn count when the test run started (implementation turn boundary) */
   test_run_start_turn?: number;
-  /** failing test outcome awaiting auto-resume as feedback */
+  /**
+   * PendingTestFeedback is what a failed test said, in tasks stored before it
+   * was a message, and empty once one is read.
+   */
   pending_test_feedback?: string;
   /**
    * CustomPassPatterns are user-supplied regex patterns applied to test output

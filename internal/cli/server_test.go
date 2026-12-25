@@ -902,7 +902,7 @@ func TestGauge_CircuitBreakerOpen(t *testing.T) {
 	if err := s.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.RunBackground(task.ID, "hello", "", false)
+	r.RunBackground(task.ID)
 	for deadline := time.Now().Add(20 * time.Second); len(r.PendingGoroutines()) > 0 && time.Now().Before(deadline); {
 		time.Sleep(5 * time.Millisecond)
 	}

@@ -75,6 +75,8 @@ func (x *taskRun) runSteps(ctx context.Context) {
 		x.r.failTask(x.taskRecord, commitHistoryFailure(run.history))
 	case run.spent != "":
 		x.pauseForBudget(run.spent)
+	case x.wasStopped(err):
+		x.stop(nil)
 	case err != nil:
 		x.r.failTask(x.taskRecord, failure{err: err, session: x.session, turns: x.turns})
 	default:
@@ -196,6 +198,7 @@ func (x *stepsRun) keep() error {
 	x.session = session
 	if out != nil {
 		x.setResult(out.Result, session, out.StopReason, x.turns)
+		x.messagesRead()
 	} else {
 		x.setTurns(x.turns)
 	}

@@ -82,11 +82,14 @@ func (m *MockRunner) KillCalls() []uuid.UUID {
 }
 
 // RunBackground records the call and returns immediately.
-func (m *MockRunner) RunBackground(taskID uuid.UUID, _, _ string, _ bool) {
+func (m *MockRunner) RunBackground(taskID uuid.UUID) {
 	m.mu.Lock()
 	m.RunBackgroundCalls = append(m.RunBackgroundCalls, taskID)
 	m.mu.Unlock()
 }
+
+// TestBackground records the test as a run, too.
+func (m *MockRunner) TestBackground(taskID uuid.UUID, _ string) { m.RunBackground(taskID) }
 
 // Commit records the call and returns nil.
 func (m *MockRunner) Commit(taskID uuid.UUID, _ string) error {

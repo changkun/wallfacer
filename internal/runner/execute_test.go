@@ -86,7 +86,7 @@ func TestRunEndTurnTransitionsToDone(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "do the task", "", false)
+	r.Run(task.ID)
 
 	updated, err := s.GetTask(ctx, task.ID)
 	if err != nil {
@@ -114,7 +114,7 @@ func TestRunWaitingTransitionsToWaiting(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "some prompt", "", false)
+	r.Run(task.ID)
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Status != "waiting" {
@@ -139,7 +139,7 @@ func TestRunIsErrorTransitionsToFailed(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "do something", "", false)
+	r.Run(task.ID)
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Status != "failed" {
@@ -165,7 +165,7 @@ func TestRunMaxTokensAutoContinues(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "prompt", "", false)
+	r.Run(task.ID)
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Status != "waiting" {
@@ -198,7 +198,7 @@ func TestRunMaxTokensTriggersStopReasonHandler(t *testing.T) {
 			seen = true
 		}
 	})
-	r.Run(task.ID, "prompt", "", false)
+	r.Run(task.ID)
 
 	if !seen {
 		t.Fatal("expected max_tokens stop-reason handler to be called")
@@ -211,7 +211,7 @@ func TestRunUnknownTaskDoesNotPanic(t *testing.T) {
 	t.Parallel()
 	_, r := setupRunnerWithCmd(t, nil, program("echo"))
 	// UUID does not exist in the store — should not panic.
-	r.Run(uuid.New(), "prompt", "", false)
+	r.Run(uuid.New())
 }
 
 // TestRunWorktreeSetupFailureTransitionsToFailed verifies that a worktree
@@ -233,7 +233,7 @@ func TestRunWorktreeSetupFailureTransitionsToFailed(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "prompt", "", false)
+	r.Run(task.ID)
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Status != "failed" {
@@ -258,7 +258,7 @@ func TestRunEndTurnRecordsResult(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "do the task", "", false)
+	r.Run(task.ID)
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Result == nil || *updated.Result == "" {
@@ -291,7 +291,7 @@ func TestRunRecordsObservedModel(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "do the task", "", false)
+	r.Run(task.ID)
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Environment == nil {
@@ -480,7 +480,7 @@ func TestRunWithPreexistingWorktrees(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "continue task", "", false)
+	r.Run(task.ID)
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	// With waitingOutput, task ends in waiting.
@@ -519,7 +519,7 @@ func TestRunUsageAccumulation(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "task prompt", "", false)
+	r.Run(task.ID)
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Usage.InputTokens == 0 {
@@ -554,7 +554,7 @@ func TestRunCostMultiTurn(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "prompt", "", false)
+	r.Run(task.ID)
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	// Cost should be 0.05 (sum of per-invocation: 0.03 + 0.02).
@@ -603,7 +603,7 @@ func TestRunCostResumedFromWaiting(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "prompt", "", false)
+	r.Run(task.ID)
 	// The summary takes the next output. Waiting on the group would end it.
 	WaitUntil(t, "the summary is written", func() bool { return len(r.PendingGoroutines()) == 0 })
 	waiting, _ := s.GetTask(ctx, task.ID)
@@ -612,10 +612,10 @@ func TestRunCostResumedFromWaiting(t *testing.T) {
 	}
 
 	// Second Run (feedback resume): goes to waiting (pending review).
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+	if _, err := s.Post(ctx, task.ID, store.Message{From: store.Sender{Kind: store.FromPerson}, Text: "continue"}); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "continue", *waiting.SessionID, false)
+	r.Run(task.ID)
 	// Wait for all background goroutines (oversight) to finish so the
 	// cost totals are deterministic before we read the final values.
 	r.backgroundWg.Wait()
@@ -712,7 +712,7 @@ func TestRunWaitingFeedbackDonePreservesChanges(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "do the task", "", false)
+	r.Run(task.ID)
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Status != "waiting" {
@@ -731,10 +731,10 @@ func TestRunWaitingFeedbackDonePreservesChanges(t *testing.T) {
 
 	// Second Run (feedback resume): produces endTurnOutput → task goes to waiting
 	// (pending review) instead of directly committing. Changes remain in the worktree.
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+	if _, err := s.Post(ctx, task.ID, store.Message{From: store.Sender{Kind: store.FromPerson}, Text: "continue"}); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "continue", *updated.SessionID, false)
+	r.Run(task.ID)
 
 	final, _ := s.GetTask(ctx, task.ID)
 	if final.Status != "waiting" {
@@ -789,7 +789,7 @@ func TestRunTestRunPreservesImplementationResult(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "implement the feature", "", false)
+	r.Run(task.ID)
 
 	afterImpl, _ := s.GetTask(ctx, task.ID)
 	if afterImpl.Status != "waiting" {
@@ -810,7 +810,7 @@ func TestRunTestRunPreservesImplementationResult(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r.Run(task.ID, "verify the implementation", "", false)
+	r.Test(task.ID, "verify the implementation")
 
 	afterTest, _ := s.GetTask(ctx, task.ID)
 	if afterTest.Status != "waiting" {
@@ -832,8 +832,8 @@ func TestRunTestRunPreservesImplementationResult(t *testing.T) {
 	if !hasNote(t, s, task.ID, "The test passed.") {
 		t.Error("the history does not say how the test ended")
 	}
-	if afterTest.PendingTestFeedback != "" {
-		t.Fatalf("expected no pending test feedback on pass, got %q", afterTest.PendingTestFeedback)
+	if len(afterTest.Inbox) != 0 {
+		t.Fatalf("expected no message of a test that passed, got %+v", afterTest.Inbox)
 	}
 	// IsTestRun must be cleared after the test completes.
 	if afterTest.IsTestRun {
@@ -860,7 +860,7 @@ func TestRunTestRunFailStoresPendingFeedback(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "implement the feature", "", false)
+	r.Run(task.ID)
 
 	if err := s.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
 		t.Fatal(err)
@@ -869,7 +869,7 @@ func TestRunTestRunFailStoresPendingFeedback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r.Run(task.ID, "verify the implementation", "", false)
+	r.Test(task.ID, "verify the implementation")
 
 	afterTest, _ := s.GetTask(ctx, task.ID)
 	if afterTest.Status != "waiting" {
@@ -881,11 +881,13 @@ func TestRunTestRunFailStoresPendingFeedback(t *testing.T) {
 	if !hasNote(t, s, task.ID, "The test failed.") {
 		t.Error("the history does not say how the test ended")
 	}
-	if !strings.Contains(afterTest.PendingTestFeedback, "Automated test verification failed.") {
-		t.Fatalf("expected pending feedback header, got %q", afterTest.PendingTestFeedback)
+	if len(afterTest.Inbox) != 1 || afterTest.Inbox[0].About != store.AboutTest {
+		t.Fatalf("expected a message about the test, got %+v", afterTest.Inbox)
 	}
-	if !strings.Contains(afterTest.PendingTestFeedback, "expected 200, got 500") {
-		t.Fatalf("expected failing test details in pending feedback, got %q", afterTest.PendingTestFeedback)
+	for _, part := range []string{"Automated test verification failed.", "expected 200, got 500"} {
+		if got := afterTest.Inbox[0].Text; !strings.Contains(got, part) {
+			t.Fatalf("expected the message to say %q, got %q", part, got)
+		}
 	}
 }
 
@@ -913,7 +915,7 @@ func TestRunTestRunFailVerdictWhenNoMarker(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "implement the feature", "", false)
+	r.Run(task.ID)
 
 	// Mark as test run and run the test agent.
 	if err := s.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
@@ -923,7 +925,7 @@ func TestRunTestRunFailVerdictWhenNoMarker(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r.Run(task.ID, "verify the implementation", "", false)
+	r.Test(task.ID, "verify the implementation")
 
 	afterTest, _ := s.GetTask(ctx, task.ID)
 	if afterTest.Status != "waiting" {
@@ -966,7 +968,7 @@ func TestRunTestRunDefaultStopReasonSetsFail(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "implement the feature", "", false)
+	r.Run(task.ID)
 
 	// Mark as test run and run the test agent.
 	if err := s.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
@@ -976,7 +978,7 @@ func TestRunTestRunDefaultStopReasonSetsFail(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r.Run(task.ID, "verify the implementation", "", false)
+	r.Test(task.ID, "verify the implementation")
 
 	afterTest, _ := s.GetTask(ctx, task.ID)
 	if afterTest.Status != "waiting" {
@@ -1018,7 +1020,7 @@ func TestRunTestRunMultiTurnContinuesWithTestSession(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "implement the feature", "", false)
+	r.Run(task.ID)
 
 	// Mark as test run and run the test agent.
 	if err := s.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
@@ -1028,7 +1030,7 @@ func TestRunTestRunMultiTurnContinuesWithTestSession(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r.Run(task.ID, "verify the implementation", "", false)
+	r.Test(task.ID, "verify the implementation")
 
 	afterTest, _ := s.GetTask(ctx, task.ID)
 	if afterTest.Status != "waiting" {
@@ -1072,7 +1074,7 @@ func TestRunTestRunOversightTerminalBeforeWaiting(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "implement feature", "", false)
+	r.Run(task.ID)
 
 	if err := s.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
 		t.Fatal(err)
@@ -1081,7 +1083,7 @@ func TestRunTestRunOversightTerminalBeforeWaiting(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r.Run(task.ID, "verify implementation", "", false)
+	r.Test(task.ID, "verify implementation")
 
 	afterTest, _ := s.GetTask(ctx, task.ID)
 	if afterTest.Status != "waiting" {
@@ -1130,7 +1132,7 @@ func TestRunTestRunDefaultStopReasonTestOversightTerminal(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "implement feature", "", false)
+	r.Run(task.ID)
 
 	if err := s.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
 		t.Fatal(err)
@@ -1139,7 +1141,7 @@ func TestRunTestRunDefaultStopReasonTestOversightTerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r.Run(task.ID, "verify implementation", "", false)
+	r.Test(task.ID, "verify implementation")
 
 	afterTest, _ := s.GetTask(ctx, task.ID)
 	if afterTest.Status != "waiting" {
@@ -1386,7 +1388,7 @@ func TestRunBudgetCostExceededTransitionsToWaiting(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "do the task", "", false)
+	r.Run(task.ID)
 
 	updated2, err := s.GetTask(ctx, task.ID)
 	if err != nil {
@@ -1444,7 +1446,7 @@ func TestRunBudgetTokensExceededTransitionsToWaiting(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "do the task", "", false)
+	r.Run(task.ID)
 
 	updated2, err := s.GetTask(ctx, task.ID)
 	if err != nil {
@@ -1572,7 +1574,7 @@ func TestMockMaxTokensAutoContinue(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "do the task", "", false)
+	r.Run(task.ID)
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Status != store.TaskStatusWaiting {
@@ -1609,7 +1611,7 @@ func TestMockPauseTurnAutoContinue(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "do the task", "", false)
+	r.Run(task.ID)
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Status != store.TaskStatusWaiting {
@@ -1641,7 +1643,7 @@ func TestAPanicFailsTheTask(t *testing.T) {
 			if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 				t.Fatal(err)
 			}
-			r.Run(task.ID, "do the task", "", false)
+			r.Run(task.ID)
 			got, err := s.GetTask(ctx, task.ID)
 			if err != nil || got.Status != store.TaskStatusFailed || got.FailureCategory != store.FailureCategoryUnknown {
 				t.Fatalf("task = %+v, %v, want it failed for an unknown reason", got, err)
@@ -1677,7 +1679,7 @@ func TestMockSessionIDPassedToResume(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "do the task", "", false)
+	r.Run(task.ID)
 
 	calls := filterTaskCalls(mock.RunArgsCalls())
 	if len(calls) != 2 {
@@ -1711,7 +1713,7 @@ func TestRun_CrashFailsTheTask(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "do the task", "", false)
+	r.Run(task.ID)
 
 	got, err := s.GetTask(ctx, task.ID)
 	if err != nil {

@@ -124,7 +124,7 @@ func TestEdge_WorktreesOfSeveralWorkspaces(t *testing.T) {
 	}
 
 	b = newBench(t, []string{repo, filepath.Join(folder, "gone")}, nil)
-	task = b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}), "go", "")
+	task = b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}))
 	if task.Status != store.TaskStatusFailed || task.FailureCategory != store.FailureCategoryWorktree || len(b.launches()) != 0 {
 		t.Errorf("status %s, category %q after %d launches, want the failed set-up", task.Status, task.FailureCategory, len(b.launches()))
 	}

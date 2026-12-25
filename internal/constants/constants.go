@@ -176,7 +176,7 @@ const DefaultTombstoneRetentionDays = 7
 // ---------------------------------------------------------------------------
 
 // CurrentTaskSchemaVersion is the on-disk schema version for task.json.
-const CurrentTaskSchemaVersion = 3
+const CurrentTaskSchemaVersion = 4
 
 // DefaultRetryHistoryLimit, DefaultRefineSessionsLimit, and
 // DefaultPromptHistoryLimit cap the number of entries persisted for the three

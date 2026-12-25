@@ -25,19 +25,10 @@ func (x *taskRun) finishTest(answer string) {
 	if verdict == "" {
 		verdict = "fail"
 	}
-	x.check("the verdict", x.store.UpdateTaskTestRun(x.ctx, x.id, false, verdict))
-	if verdict == "fail" {
-		x.check("the count of failed tests", x.store.IncrementTestFailCount(x.ctx, x.id))
-		x.check("the feedback of the test", x.store.UpdateTaskPendingTestFeedback(x.ctx, x.id, buildTestFailureFeedback(answer)))
-	} else {
-		x.check("the count of failed tests", x.store.ResetTestFailCount(x.ctx, x.id))
-	}
 	// The summary of the test is there when the task shows its verdict.
 	x.r.GenerateTestOversight(x.id, x.task.TestRunStartTurn)
 	x.note("The test " + map[string]string{"pass": "passed.", "fail": "failed."}[verdict])
-	if x.move(store.TaskStatusWaiting, store.TriggerSystem) == nil {
-		x.beginWaiting()
-	}
+	x.end(x.store.EndTest(x.ctx, x.id, verdict, buildTestFailureFeedback(answer)))
 }
 
 // failTest ends a test whose agent failed. The failure is on the task's
@@ -62,10 +53,7 @@ func (x *taskRun) failTest(err error) {
 // task to its user: it submits after a pass, sends the work back after a
 // failure, and tests what has no verdict yet.
 func (x *taskRun) dropTest() {
-	x.check("the verdict", x.store.UpdateTaskTestRun(x.ctx, x.id, false, "unknown"))
-	if x.move(store.TaskStatusWaiting, store.TriggerSystem) == nil {
-		x.beginWaiting()
-	}
+	x.end(x.store.EndTest(x.ctx, x.id, "unknown", ""))
 }
 
 // parseTestVerdict returns "pass" or "fail", or "" when the answer has no

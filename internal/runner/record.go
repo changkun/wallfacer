@@ -70,11 +70,11 @@ func (t taskRecord) span(phase, label string) (end func()) {
 	return func() { t.event(store.EventTypeSpanEnd, data) }
 }
 
-// beginWaiting and endWaiting mark the time that the task waits for its user.
-func (t taskRecord) beginWaiting() { t.event(store.EventTypeSpanStart, waitingSpan) }
-func (t taskRecord) endWaiting()   { t.event(store.EventTypeSpanEnd, waitingSpan) }
-
-var waitingSpan = store.SpanData{Phase: "feedback_waiting", Label: "feedback_waiting"}
+// messagesRead takes the messages off the task that its agent was given and
+// has in its conversation.
+func (t taskRecord) messagesRead() {
+	t.check("that messages were read", t.store.MessagesRead(t.ctx, t.id))
+}
 
 // saveTurn stores what an agent printed in a turn. The event for what it wrote
 // to stderr also carries the given fields.
@@ -86,16 +86,6 @@ func (t taskRecord) saveTurn(turn int, res *agentResult, fields map[string]strin
 	data := map[string]string{"stderr_file": fmt.Sprintf("turn-%04d.stderr.txt", turn), "turn": strconv.Itoa(turn)}
 	maps.Copy(data, fields)
 	t.event(store.EventTypeSystem, data)
-}
-
-// moveAlong makes several moves in a row and stops at one that is refused.
-func (t taskRecord) moveAlong(steps ...store.TaskStatus) error {
-	for _, to := range steps {
-		if err := t.move(to, store.TriggerSystem); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // move changes the task's status and records the change. The event is written

@@ -257,7 +257,7 @@ var TaskMachine = statemachine.New(map[TaskStatus][]TaskStatus{
 	TaskStatusInProgress: {TaskStatusBacklog, TaskStatusWaiting, TaskStatusFailed, TaskStatusCancelled},
 	TaskStatusCommitting: {TaskStatusDone, TaskStatusFailed},
 	TaskStatusWaiting:    {TaskStatusInProgress, TaskStatusCommitting, TaskStatusCancelled},
-	TaskStatusFailed:     {TaskStatusBacklog, TaskStatusCancelled},
+	TaskStatusFailed:     {TaskStatusInProgress, TaskStatusBacklog, TaskStatusCancelled},
 	TaskStatusDone:       {TaskStatusCancelled},
 	TaskStatusCancelled:  {TaskStatusBacklog},
 })
@@ -343,11 +343,17 @@ type Task struct {
 	Model            string            `json:"model,omitempty"`         // deprecated: retained for migration compatibility
 	ModelOverride    *string           `json:"model_override,omitzero"` // per-task model override; nil means use global default
 
+	// Inbox holds what was said to the task and its agent has not answered yet,
+	// the first sent first. The timeline has the messages that were given to it.
+	Inbox []Message `json:"inbox,omitempty"`
+
 	// Test verification fields.
-	IsTestRun           bool   `json:"is_test_run,omitzero"`            // true while the task is running as a test verifier
-	LastTestResult      string `json:"last_test_result,omitempty"`      // "pass", "fail", "unknown" (the test gave no answer), or "" (not yet tested)
-	TestRunStartTurn    int    `json:"test_run_start_turn,omitzero"`    // turn count when the test run started (implementation turn boundary)
-	PendingTestFeedback string `json:"pending_test_feedback,omitempty"` // failing test outcome awaiting auto-resume as feedback
+	IsTestRun        bool   `json:"is_test_run,omitzero"`         // true while the task is running as a test verifier
+	LastTestResult   string `json:"last_test_result,omitempty"`   // "pass", "fail", "unknown" (the test gave no answer), or "" (not yet tested)
+	TestRunStartTurn int    `json:"test_run_start_turn,omitzero"` // turn count when the test run started (implementation turn boundary)
+	// PendingTestFeedback is what a failed test said, in tasks stored before it
+	// was a message, and empty once one is read.
+	PendingTestFeedback string `json:"pending_test_feedback,omitempty"`
 
 	// CustomPassPatterns are user-supplied regex patterns applied to test output
 	// before its verdict line is read. A match on any pattern returns "pass".
@@ -602,7 +608,8 @@ type EventType string
 const (
 	EventTypeStateChange       EventType = "state_change"
 	EventTypeOutput            EventType = "output"
-	EventTypeFeedback          EventType = "feedback"
+	EventTypeFeedback          EventType = "feedback" // written by earlier versions; now a message
+	EventTypeMessage           EventType = "message"
 	EventTypeError             EventType = "error"
 	EventTypeSystem            EventType = "system"
 	EventTypeSpanStart         EventType = "span_start"
@@ -622,7 +629,7 @@ const (
 	TriggerAutoRetry   Trigger = "auto_retry"   // auto-retrier re-queued a failed task
 	TriggerAutoTest    Trigger = "auto_test"    // auto-tester initiated a test run
 	TriggerAutoSubmit  Trigger = "auto_submit"  // auto-submitter marked a waiting task as done
-	TriggerFeedback    Trigger = "feedback"     // user feedback resumed a waiting task
+	TriggerFeedback    Trigger = "feedback"     // the task went on with a message
 	TriggerSync        Trigger = "sync"         // worktree sync/rebase operation
 	TriggerRecovery    Trigger = "recovery"     // server startup recovery of orphaned tasks
 	TriggerSystem      Trigger = "system"       // internal system action

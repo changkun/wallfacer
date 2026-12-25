@@ -89,8 +89,6 @@ var (
 		"This works only while the task waits for you. Look at its present state.")
 	failTaskNotStopped = newFailure(http.StatusConflict, "task_not_stopped",
 		"This works only for a task that waits for you or has failed. Look at its present state.")
-	failFeedbackEmpty = newFailure(http.StatusBadRequest, "task_feedback_empty",
-		"The feedback is empty. Write what the agent should do next.")
 	failTaskWithoutSession = newFailure(http.StatusConflict, "task_without_session",
 		"The agent left no conversation that could go on. Send feedback, or retry the task.")
 	failTaskBudgetSpent = newFailure(http.StatusConflict, "task_budget_spent",
@@ -108,89 +106,6 @@ var (
 	failReviewRunning = newFailure(http.StatusConflict, "task_review_running",
 		"A review of this task is already running. Its result will show on the task.")
 )
-
-// SubmitFeedback resumes a waiting task with user-provided feedback.
-func (b *Board) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	req, ok := decodeBody[struct {
-		Message string `json:"message"`
-	}](w, r)
-	if !ok {
-		return
-	}
-	if strings.TrimSpace(req.Message) == "" {
-		fail(w, r, failFeedbackEmpty, nil)
-		return
-	}
-
-	s := b.store
-
-	// The automatic submit changes a waiting task under the same lock. Without
-	// it, a commit could remove the worktrees that the agent is to go on in.
-	promoteMu.Lock()
-	defer promoteMu.Unlock()
-
-	task, err := s.GetTask(r.Context(), id)
-	if err != nil {
-		fail(w, r, failTaskNotFound, nil)
-		return
-	}
-	if task.Status != store.TaskStatusWaiting {
-		fail(w, r, failTaskNotWaiting, nil)
-		return
-	}
-	// There is no limit for this: the task had its place before it asked, and
-	// automation could keep all places taken.
-	if err := b.resumeWaitingTaskWithFeedbackLocked(r.Context(), s, task, req.Message, store.TriggerFeedback, ""); err != nil {
-		fail(w, r, failTaskNotSaved, err)
-		return
-	}
-	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "resumed"})
-}
-
-// resumeWaitingTaskWithFeedbackLocked transitions a waiting task back to
-// in_progress with the given feedback message and launches the runner in
-// the background. Must be called with promoteMu held to prevent races
-// with tryAutoSubmit.
-func (h *Handler) resumeWaitingTaskWithFeedbackLocked(ctx context.Context, s *store.Store, task *store.Task, message string, trigger store.Trigger, systemMessage string) error {
-	if err := s.UpdateTaskTestRun(ctx, task.ID, false, ""); err != nil {
-		return err
-	}
-	if err := s.UpdateTaskPendingTestFeedback(ctx, task.ID, ""); err != nil {
-		return err
-	}
-	// Clear the review verdict: it was computed against the pre-resume diff and is
-	// stale once this resumed run lands new commits, so the task should be
-	// re-verified after it returns to waiting.
-	if err := s.ClearReviewResult(ctx, task.ID); err != nil {
-		return err
-	}
-	// Reset the consecutive test failure counter so the auto-resume cycle
-	// can start fresh after manual intervention.
-	if err := s.ResetTestFailCount(ctx, task.ID); err != nil {
-		return err
-	}
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		return err
-	}
-
-	h.insertEventOrLog(ctx, s, task.ID, store.EventTypeFeedback, map[string]string{
-		"message": message,
-	})
-	h.insertEventOrLog(ctx, s, task.ID, store.EventTypeStateChange,
-		store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusInProgress, trigger, nil))
-	if systemMessage != "" {
-		h.insertEventOrLog(ctx, s, task.ID, store.EventTypeSystem, map[string]string{
-			"result": systemMessage,
-		})
-	}
-
-	sessionID := ""
-	if task.SessionID != nil {
-		sessionID = *task.SessionID
-	}
-	h.runner.RunBackground(task.ID, message, sessionID, true)
-	return nil
-}
 
 // runCommitTransition launches the commit pipeline in a background goroutine.
 // On success it transitions the task to done; on failure it transitions to
@@ -508,7 +423,8 @@ func (b *Board) cascadeCancelRoutineChildren(ctx context.Context, routineID uuid
 	}
 }
 
-// ResumeTask resumes a failed task using its existing session.
+// ResumeTask has the agent of a task that stopped go on in the conversation that
+// it had, with a new time limit if there is one.
 func (b *Board) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	// Body is optional — empty body is accepted; present body is decoded strictly.
 	req, ok := decodeOptionalBody[struct {
@@ -542,30 +458,13 @@ func (b *Board) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		})
 		return
 	}
-	prevStatus := task.Status
-
-	// Resuming a failed task is always allowed even when max concurrent tasks
-	// is reached. When autoimplement is on, all slots are filled by auto-promotion
-	// and the user would otherwise be unable to resume any failed task. The
-	// autoimplement will naturally refrain from promoting another backlog task while
-	// this resumed task is running, so the over-capacity is transient.
-	if err := s.ResumeTask(r.Context(), id, req.Timeout); err != nil {
-		fail(w, r, failTaskNotSaved, err)
-		return
+	if req.Timeout != nil {
+		if err := s.SetTaskTimeout(r.Context(), id, *req.Timeout); err != nil {
+			fail(w, r, failTaskNotSaved, err)
+			return
+		}
 	}
-
-	// Clear any stale review verdict so the resumed task is re-verified once it
-	// returns to waiting (no-op for a failed task, which never had one set).
-	if err := s.ClearReviewResult(r.Context(), id); err != nil {
-		logger.Handler.Warn("resume: clear review result", "task", id, "error", err)
-	}
-
-	b.insertEventOrLog(r.Context(), s, id, store.EventTypeStateChange,
-		store.NewStateChangeData(prevStatus, store.TaskStatusInProgress, store.TriggerUser, nil))
-
-	b.runner.RunBackground(id, "continue", *task.SessionID, false)
-
-	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "resumed"})
+	b.say(w, r, s, id, "Continue where you stopped.")
 }
 
 // applyArchive flips a task's archived flag and runs the matching thread
@@ -662,8 +561,7 @@ func (h *Handler) startTest(ctx context.Context, s *store.Store, id uuid.UUID, p
 		"result":      "A test of the work was started.",
 		"test_prompt": prompt,
 	})
-	// Without a session, so that the agent does not go on with the work.
-	h.runner.RunBackground(id, prompt, "", false)
+	h.runner.TestBackground(id, prompt)
 	return nil
 }
 

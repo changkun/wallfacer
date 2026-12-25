@@ -31,7 +31,7 @@ func TestRunEmitsSystemEventForNonEmptyStderr(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "do the task", "", false)
+	r.Run(task.ID)
 
 	events, err := s.GetEvents(ctx, task.ID)
 	if err != nil {
@@ -78,7 +78,7 @@ func TestRunNoSystemEventWhenStderrEmpty(t *testing.T) {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	r.Run(task.ID, "do the task", "", false)
+	r.Run(task.ID)
 
 	events, err := s.GetEvents(ctx, task.ID)
 	if err != nil {

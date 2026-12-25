@@ -268,19 +268,14 @@ func (b *Board) startTask(ctx context.Context, s *store.Store, id uuid.UUID) *re
 	return taskRefusal(b.startFromBacklog(ctx, s, task, store.TriggerUser))
 }
 
-// startFromBacklog starts the agent of a task. It goes on in the session it had,
-// unless the task is to start afresh. The caller holds promoteMu and has seen
+// startFromBacklog starts the agent of a task. The caller holds promoteMu and has seen
 // that there is room for one more.
 func (b *Board) startFromBacklog(ctx context.Context, s *store.Store, task *store.Task, trigger store.Trigger) error {
 	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		return err
 	}
 	b.recordMove(ctx, s, task, store.TaskStatusInProgress, trigger)
-	session := value(task.SessionID)
-	if task.FreshStart {
-		session = ""
-	}
-	b.runner.RunBackground(task.ID, task.Prompt, session, false)
+	b.runner.RunBackground(task.ID)
 	return nil
 }
 

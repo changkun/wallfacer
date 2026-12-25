@@ -159,11 +159,7 @@ func TestAutomation_FailedTestSendsTheTaskBack(t *testing.T) {
 	failed := func(session string, times int) uuid.UUID {
 		t.Helper()
 		id := a.seed(t, store.TaskStatusWaiting, session)
-		must(t, a.s.UpdateTaskTestRun(t.Context(), id, false, "fail"))
-		must(t, a.s.UpdateTaskPendingTestFeedback(t.Context(), id, "signs are not read"))
-		for range times {
-			must(t, a.s.IncrementTestFailCount(t.Context(), id))
-		}
+		a.failTests(t, id, "signs are not read", times)
 		return id
 	}
 	resumed, noSession, tooOften := failed("sess-1", 1), failed("", 1), failed("sess-2", 3)
@@ -172,16 +168,21 @@ func TestAutomation_FailedTestSendsTheTaskBack(t *testing.T) {
 	if run, _ := a.r.run(resumed); run != (agentRun{"signs are not read", "sess-1"}) {
 		t.Errorf("run = %+v, want the feedback in sess-1", run)
 	}
-	if !a.hasEvent(t, resumed, store.EventTypeFeedback, "signs are not read") ||
-		!a.hasEvent(t, resumed, store.EventTypeSystem, "The reply came from automation") {
-		t.Error("the feedback is not recorded as one of the automation")
+	if !a.hasEvent(t, resumed, store.EventTypeSystem, "Automation sent the agent what the test said") {
+		t.Error("it is not recorded that automation went on")
 	}
 	// The watcher looks at the task again, and says it only once.
 	a.switchOn(t, "autoimplement")
 	events, err := a.s.GetEvents(t.Context(), tooOften)
 	must(t, err)
-	if len(events) != 1 || !strings.Contains(string(events[0].Data), "The test failed 3 times in a row") {
-		t.Errorf("the history of the task that failed too often has %d entries, want one with the reason", len(events))
+	said := 0
+	for _, e := range events {
+		if strings.Contains(string(e.Data), "The test failed 3 times in a row") {
+			said++
+		}
+	}
+	if said != 1 {
+		t.Errorf("the history of the task that failed too often has the reason %d times, want it once", said)
 	}
 	for name, id := range map[string]uuid.UUID{"without a session": noSession, "that failed too often": tooOften} {
 		if got := a.status(t, id); got != store.TaskStatusWaiting {
@@ -201,10 +202,9 @@ func TestAutomation_PausesWhenItsChangeCannotBeStored(t *testing.T) {
 		seed            func(*api) uuid.UUID
 	}{
 		{"autoimplement", "auto-promote", 0, func(a *api) uuid.UUID { return a.seed(t, store.TaskStatusBacklog, "") }},
-		{"autoimplement", "auto-promote", 1, func(a *api) uuid.UUID {
+		{"autoimplement", "auto-promote", 0, func(a *api) uuid.UUID {
 			id := a.seed(t, store.TaskStatusWaiting, "sess-1")
-			must(t, a.s.UpdateTaskTestRun(t.Context(), id, false, "fail"))
-			must(t, a.s.UpdateTaskPendingTestFeedback(t.Context(), id, "signs are not read"))
+			a.failTests(t, id, "signs are not read", 1)
 			return id
 		}},
 		{"autotest", "auto-test", 0, func(a *api) uuid.UUID { return a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, repo) }},
@@ -343,7 +343,7 @@ func TestAutomation_LeavesATestWithoutAnAnswerToThePerson(t *testing.T) {
 			tested := func(branch, session, verdict string) uuid.UUID {
 				t.Helper()
 				id := a.seedWith(t, store.TaskStatusWaiting, session, repo, addWorktree(t, repo, branch))
-				must(t, a.s.UpdateTaskPendingTestFeedback(t.Context(), id, "found by an earlier test"))
+				a.failTests(t, id, "found by an earlier test", 1)
 				must(t, a.s.UpdateTaskTestRun(t.Context(), id, false, verdict))
 				return id
 			}

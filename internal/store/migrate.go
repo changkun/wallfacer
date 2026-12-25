@@ -35,7 +35,9 @@ import (
 //  6. Fold the deprecated Lineage field into Trace, renamed in schema
 //     version 3.
 //  7. Name the outcome of a review that was stored by its number of attacks.
-//  8. Stamp SchemaVersion = constants.CurrentTaskSchemaVersion.
+//  8. Make what a failed test said a message, which it is since schema
+//     version 4.
+//  9. Stamp SchemaVersion = constants.CurrentTaskSchemaVersion.
 func migrateTaskJSON(raw []byte, fileModTime time.Time) (Task, bool, error) {
 	var task Task
 	if err := json.Unmarshal(raw, &task, jsonopt.Read); err != nil {
@@ -120,7 +122,17 @@ func migrateTaskJSON(raw []byte, fileModTime time.Time) (Task, bool, error) {
 		changed = true
 	}
 
-	// (7) Guarantee SchemaVersion is current.
+	// (7) What a failed test said waited in a field of its own.
+	if task.PendingTestFeedback != "" {
+		task.put(Message{
+			ID: uuid.New(), From: Sender{Kind: FromWallfacer}, About: AboutTest,
+			Text: task.PendingTestFeedback, Sent: task.UpdatedAt,
+		})
+		task.PendingTestFeedback = ""
+		changed = true
+	}
+
+	// (8) Guarantee SchemaVersion is current.
 	if task.SchemaVersion != constants.CurrentTaskSchemaVersion {
 		task.SchemaVersion = constants.CurrentTaskSchemaVersion
 		changed = true

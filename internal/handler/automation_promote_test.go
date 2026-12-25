@@ -103,10 +103,17 @@ func TestTryAutoPromote_PromotedCounterIncrements(t *testing.T) {
 // promptRunner tells with which prompt a task is started.
 type promptRunner struct {
 	*runnertest.MockRunner
+	tasks   *store.Store
 	started chan string
 }
 
-func (r promptRunner) RunBackground(_ uuid.UUID, prompt, _ string, _ bool) { r.started <- prompt }
+func (r promptRunner) RunBackground(id uuid.UUID) {
+	task, err := r.tasks.GetTask(context.Background(), id)
+	if err != nil {
+		panic(err)
+	}
+	r.started <- task.Prompt
+}
 
 // Automation finds the tasks to start without the lock that a person's changes
 // take. What counts is how a task is when it starts.
@@ -129,7 +136,7 @@ func TestTryAutoPromote_LooksAgainUnderTheLock(t *testing.T) {
 				t.Fatal(err)
 			}
 			reg := metrics.NewRegistry()
-			r := promptRunner{&runnertest.MockRunner{}, make(chan string, 2)}
+			r := promptRunner{&runnertest.MockRunner{}, s, make(chan string, 2)}
 			h := newHandler(t, s, r, t.TempDir(), nil, reg)
 			h.SetAutoimplement(true)
 			ready, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "as listed", Timeout: 15})

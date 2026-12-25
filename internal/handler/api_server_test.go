@@ -156,6 +156,8 @@ type stubRunner struct {
 	// task are stopped and its worktrees are removed.
 	onStop, onCleanup func(uuid.UUID)
 
+	workspaces *workspace.Manager // where the tasks are that it is asked to run
+
 	mu     sync.Mutex
 	runs   map[uuid.UUID]agentRun
 	synced map[uuid.UUID]string // task to the session it was synced with
@@ -169,11 +171,38 @@ func newStubRunner() *stubRunner {
 	}
 }
 
-func (r *stubRunner) RunBackground(id uuid.UUID, prompt, session string, resumed bool) {
+// RunBackground notes what the agent would be told at this moment: the messages
+// that wait or, without any, what the task is.
+func (r *stubRunner) RunBackground(id uuid.UUID) {
+	var task *store.Task
+	for _, open := range r.workspaces.Opened() {
+		if open.Store.Knows(id) {
+			task, _ = open.Store.GetTask(context.Background(), id)
+		}
+	}
+	if task == nil {
+		panic("no open workspace has the task " + id.String())
+	}
+	run := agentRun{prompt: task.Prompt}
+	if messages := task.WaitingMessages(); len(messages) > 0 {
+		run.prompt = messages[len(messages)-1].Text
+	}
+	if task.SessionID != nil && !task.FreshStart {
+		run.session = *task.SessionID
+	}
+	r.record(id, run)
+	r.MockRunner.RunBackground(id)
+}
+
+func (r *stubRunner) TestBackground(id uuid.UUID, prompt string) {
+	r.record(id, agentRun{prompt: prompt})
+	r.MockRunner.TestBackground(id, prompt)
+}
+
+func (r *stubRunner) record(id uuid.UUID, run agentRun) {
 	r.mu.Lock()
-	r.runs[id] = agentRun{prompt, session}
-	r.mu.Unlock()
-	r.MockRunner.RunBackground(id, prompt, session, resumed)
+	defer r.mu.Unlock()
+	r.runs[id] = run
 }
 
 // run returns what was started for the task, and whether anything was.
@@ -330,7 +359,7 @@ func buildAPI(t *testing.T, s *store.Store, folders []string) *api {
 
 func (a *api) start(t *testing.T, workspaces *workspace.Manager) {
 	t.Helper()
-	a.m = workspaces
+	a.m, a.r.workspaces = workspaces, workspaces
 	a.env = filepath.Join(t.TempDir(), ".env")
 	must(t, os.WriteFile(a.env, nil, 0o600))
 	a.r.EnvFilePath = a.env
@@ -449,6 +478,17 @@ func (a *api) hasEvent(t *testing.T, id uuid.UUID, typ store.EventType, text str
 		}
 	}
 	return false
+}
+
+// failTests has the work of a waiting task fail its test, times in a row.
+func (a *api) failTests(t *testing.T, id uuid.UUID, report string, times int) {
+	t.Helper()
+	for range times {
+		must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusInProgress))
+		if goesOn, err := a.s.EndTest(t.Context(), id, "fail", report); err != nil || goesOn {
+			t.Fatalf("the test ended with %v, %v", goesOn, err)
+		}
+	}
 }
 
 func must(t *testing.T, err error) {

@@ -23,7 +23,8 @@ import (
 // put a stand-in from runnertest in its place, which starts no agent.
 type Interface interface {
 	// Task execution.
-	RunBackground(taskID uuid.UUID, prompt, sessionID string, resumedFromWaiting bool)
+	RunBackground(taskID uuid.UUID)
+	TestBackground(taskID uuid.UUID, prompt string)
 	Commit(taskID uuid.UUID, sessionID string) error
 	SyncWorktreesBackground(taskID uuid.UUID, sessionID string, prevStatus store.TaskStatus, onDone ...func())
 

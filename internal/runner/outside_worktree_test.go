@@ -57,7 +57,7 @@ func TestEdge_ABrokenLinkKeepsTheWork(t *testing.T) {
 					stop()
 				} else if err := b.store.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
 					t.Fatal(err)
-				} else if got := b.run(task, "go on", "s1").Status; got != store.TaskStatusWaiting {
+				} else if got := b.run(task).Status; got != store.TaskStatusWaiting {
 					t.Errorf("status after the run = %s", got)
 				}
 
@@ -89,7 +89,7 @@ func TestEdge_ALostFolderComesBack(t *testing.T) {
 	commit(t, wt, "work.txt", "committed")
 	work := git(t, wt, "rev-parse", "HEAD")
 	remove(t, wt)
-	got := b.run(task, "go on", "s1")
+	got := b.run(task)
 	if got.Status != store.TaskStatusWaiting || got.WorktreePaths[repo] != wt || got.BranchName != task.BranchName {
 		t.Errorf("status %s in %v on %s, want waiting in %s on %s", got.Status, got.WorktreePaths, got.BranchName, wt, task.BranchName)
 	}

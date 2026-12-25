@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"net/url"
 	"strings"
 
@@ -158,15 +159,22 @@ func (x *taskRun) runInProcess(ctx context.Context) {
 		x.r.failTask(x.taskRecord, commitHistoryFailure(err))
 		return
 	}
+	if x.wasStopped(runErr) {
+		x.stop(nil)
+		return
+	}
 	if runErr != nil {
 		x.r.failTask(x.taskRecord, inProcessFailure(runErr))
 		return
 	}
 
 	x.keepGraph(res)
-	if x.moveAlong(store.TaskStatusWaiting, store.TaskStatusCommitting) != nil {
+	x.messagesRead()
+	x.end(x.store.EndTurn(x.ctx, x.id))
+	if x.goesOn || x.move(store.TaskStatusCommitting, store.TriggerSystem) != nil {
 		return
 	}
+	x.event(store.EventTypeSpanEnd, store.WaitingSpan)
 	// A task without a workspace has no worktree, and nothing to commit.
 	if len(x.worktrees) > 0 {
 		if err := x.r.Commit(x.id, ""); err != nil {
@@ -216,14 +224,22 @@ func (x *taskRun) runGraph(ctx context.Context, cfg agentgraph.ModelConfig) (age
 	// What the agents do is on the timeline, not in the live log.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	_, leave := x.r.working.join(x.id, &workingAgent{stop: cancel, silent: true})
+	agent := &workingAgent{stop: cancel, silent: true}
+	_, leave := x.r.working.join(x.id, agent)
 	defer leave()
 	if x.r.isCancelled(x.id) {
 		return agentgraph.Result{}, errStopped
 	}
 	dir := x.r.homeOf(x.id).workDir(x.worktrees)
+	var res agentgraph.Result
+	var err error
 	if x.flow.Agentic {
-		return agentgraph.RunFlowWithModel(ctx, x.id.String(), cfg, x.flow, x.r.agents.get(), x.prompt, dir, onEvent)
+		res, err = agentgraph.RunFlowWithModel(ctx, x.id.String(), cfg, x.flow, x.r.agents.get(), x.fresh, dir, onEvent)
+	} else {
+		res, err = agentgraph.RunAgent(ctx, x.id.String(), cfg, "implement", "", x.fresh, dir, onEvent)
 	}
-	return agentgraph.RunAgent(ctx, x.id.String(), cfg, "implement", "", x.prompt, dir, onEvent)
+	if err != nil && agent.wasStopped() {
+		err = fmt.Errorf("%w: %w", errStopped, err)
+	}
+	return res, err
 }

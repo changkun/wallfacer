@@ -37,7 +37,7 @@ func TestMockRunner_NothingSetFailsNothing(t *testing.T) {
 
 func TestMockRunner_RecordsWhatItIsAskedToDo(t *testing.T) {
 	m, id := &MockRunner{}, uuid.New()
-	m.RunBackground(id, "", "", false)
+	m.RunBackground(id)
 	m.StopAgents(id)
 	if err := m.Commit(id, ""); err != nil {
 		t.Fatal(err)

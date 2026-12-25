@@ -37,11 +37,8 @@ func TestStoreFailure_TaskChangesAnswer500(t *testing.T) {
 		{"budget", store.TaskStatusWaiting, 0, update, `{"max_cost_usd":1}`},
 		{"retry", store.TaskStatusWaiting, 0, update, `{"status":"backlog"}`},
 		{"archive", store.TaskStatusDone, 0, update, `{"archived":true}`},
-		{"feedback: test verdict", store.TaskStatusWaiting, 0, feedback, `{"message":"go on"}`},
-		{"feedback: pending feedback", store.TaskStatusWaiting, 1, feedback, `{"message":"go on"}`},
-		{"feedback: review verdict", store.TaskStatusWaiting, 2, feedback, `{"message":"go on"}`},
-		{"feedback: failure count", store.TaskStatusWaiting, 3, feedback, `{"message":"go on"}`},
-		{"feedback: status", store.TaskStatusWaiting, 4, feedback, `{"message":"go on"}`},
+		{"feedback", store.TaskStatusWaiting, 0, feedback, `{"message":"go on"}`},
+		{"feedback while the agent works", store.TaskStatusInProgress, 0, feedback, `{"message":"go on"}`},
 		{"test: test run flag", store.TaskStatusWaiting, 0, test, ""},
 		{"test: status", store.TaskStatusWaiting, 1, test, ""},
 		{"complete without session", store.TaskStatusWaiting, 0, "/done", ""},
@@ -83,19 +80,6 @@ func TestStoreFailure_SessionTasksAnswer500(t *testing.T) {
 				t.Error("a sync started although the request failed")
 			}
 		})
-	}
-}
-
-// The review verdict is cleared after the task has been resumed. Failing to
-// clear it is logged and does not stop the resumed task.
-func TestStoreFailure_ResumeSurvivesStaleReviewVerdict(t *testing.T) {
-	t.Parallel()
-	a := newAPI(t)
-	id := a.seed(t, store.TaskStatusFailed, "sess-1")
-	a.b.failSavesAfter(1)
-	wantReply(t, a.post(id, "/resume", ""), http.StatusOK, "resumed")
-	if run, _ := a.r.run(id); run.session != "sess-1" {
-		t.Errorf("resumed session = %q, want sess-1", run.session)
 	}
 }
 

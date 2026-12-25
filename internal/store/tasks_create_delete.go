@@ -267,7 +267,7 @@ func (s *Store) DeleteTask(ctx context.Context, id uuid.UUID, reason string) err
 	t, ok := s.tasks[id]
 	if !ok {
 		s.mu.Unlock()
-		return fmt.Errorf("task not found: %s", id)
+		return fmt.Errorf("%w: %s", ErrTaskNotFound, id)
 	}
 	tomb := Tombstone{DeletedAt: time.Now(), Reason: reason}
 	tombData, err := json.Marshal(tomb, jsonopt.Write)

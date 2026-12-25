@@ -5,6 +5,7 @@ package store
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -139,6 +140,9 @@ func NewStore(backend StorageBackend) (*Store, error) {
 
 	return s, nil
 }
+
+// ErrTaskNotFound is returned for a task that does not exist or was deleted.
+var ErrTaskNotFound = errors.New("task not found")
 
 // NewFileStore creates a Store backed by a FilesystemBackend rooted at dir.
 // This is the standard constructor for local deployments.
@@ -307,7 +311,7 @@ func (s *Store) mutateTask(id uuid.UUID, fn func(t *Task) error) error {
 func (s *Store) applyLocked(id uuid.UUID, fn func(t *Task) error) (*Task, error) {
 	current, ok := s.tasks[id]
 	if !ok {
-		return nil, fmt.Errorf("task not found: %s", id)
+		return nil, fmt.Errorf("%w: %s", ErrTaskNotFound, id)
 	}
 	next := deepCloneTask(current)
 	if err := fn(&next); err != nil {

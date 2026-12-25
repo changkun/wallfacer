@@ -387,6 +387,9 @@ func TestEdge_SyncHandsAConflictToTheAgent(t *testing.T) {
 	task, wt := b.addWorktreeTask(store.TaskStatusInProgress)
 	commit(t, wt, "README.md", "task side\n")
 	commit(t, repo, "README.md", "main side\n")
+	if err := b.store.UpdateTaskResult(t.Context(), task.ID, "changed it", "s0", "end_turn", 0); err != nil {
+		t.Fatal(err)
+	}
 	b.SyncWorktreesBackground(task.ID, "s0", store.TaskStatusWaiting)
 	b.settle()
 	if got := b.task(task); got.Status != store.TaskStatusWaiting || text(got.Result) != "merged by hand" {

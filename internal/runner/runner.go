@@ -233,9 +233,15 @@ func (r *Runner) Shutdown() {
 	})
 }
 
-// RunBackground starts the task's agent and returns at once.
-func (r *Runner) RunBackground(taskID uuid.UUID, prompt, sessionID string, resumedFromWaiting bool) {
-	r.taskBackground("run", taskID, func() { r.Run(taskID, prompt, sessionID, resumedFromWaiting) })
+// RunBackground starts the agent of a task that is in progress and returns at
+// once. See [Runner.Run].
+func (r *Runner) RunBackground(taskID uuid.UUID) {
+	r.taskBackground("run", taskID, func() { r.Run(taskID) })
+}
+
+// TestBackground starts the test of a task and returns at once. See [Runner.Test].
+func (r *Runner) TestBackground(taskID uuid.UUID, prompt string) {
+	r.taskBackground("run", taskID, func() { r.Test(taskID, prompt) })
 }
 
 // taskBackground runs fn for a task on a goroutine that Shutdown waits for,
@@ -509,5 +515,6 @@ func (r *Runner) oversightLock(taskID uuid.UUID) *sync.Mutex {
 }
 
 // StopAgents asks the agents that work on the task to end. It does nothing
-// when none runs.
+// when none runs. A task that is still in progress then goes on with the
+// messages that wait, or waits for its person when there are none.
 func (r *Runner) StopAgents(taskID uuid.UUID) { r.working.stop(taskID) }

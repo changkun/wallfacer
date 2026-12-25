@@ -26,6 +26,7 @@ func TestTaskAction_Refusals(t *testing.T) {
 		failed     = store.TaskStatusFailed
 		committing = store.TaskStatusCommitting
 		done       = store.TaskStatusDone
+		cancelled  = store.TaskStatusCancelled
 	)
 	a := newAPI(t)
 	cases := []struct {
@@ -39,7 +40,11 @@ func TestTaskAction_Refusals(t *testing.T) {
 		{waiting, "s", "/feedback", `{`, http.StatusBadRequest, "invalid_body"},
 		{waiting, "s", "/feedback", `{"message":" "}`, http.StatusBadRequest, "task_feedback_empty"},
 		{waiting, "s", "/feedback", `{"message":"` + strings.Repeat("x", int(handler.BodyLimitFeedback)) + `"}`, http.StatusRequestEntityTooLarge, "body_too_large"},
-		{committing, "s", "/feedback", `{"message":"x"}`, http.StatusConflict, "task_not_waiting"},
+		{done, "s", "/feedback", `{"message":"x"}`, http.StatusConflict, "task_reads_no_messages"},
+		{cancelled, "s", "/feedback", `{"message":"x"}`, http.StatusConflict, "task_reads_no_messages"},
+
+		{"", "", "/stop", "", http.StatusNotFound, "task_not_found"},
+		{waiting, "s", "/stop", "", http.StatusConflict, "task_not_running"},
 
 		{"", "", "/done", "", http.StatusNotFound, "task_not_found"},
 		{failed, "s", "/done", "", http.StatusConflict, "task_not_waiting"},

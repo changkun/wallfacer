@@ -276,6 +276,6 @@ func (b *Board) fireRoutine(ctx context.Context, routineID uuid.UUID) {
 		"instance": instance.ID.String(),
 	})
 
-	b.runner.RunBackground(instance.ID, prompt, "", false)
+	b.runner.RunBackground(instance.ID)
 	logger.Handler.Info("routine: fired", "routine", routineID, "instance", instance.ID)
 }

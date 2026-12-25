@@ -113,19 +113,6 @@ func TestSubmitFeedback_Success(t *testing.T) {
 	if updated.Status != store.TaskStatusInProgress && updated.Status != store.TaskStatusFailed {
 		t.Errorf("expected in_progress or failed, got %s", updated.Status)
 	}
-
-	// A feedback event should exist.
-	events, _ := h.store.GetEvents(ctx, task.ID)
-	found := false
-	for _, ev := range events {
-		if ev.EventType == store.EventTypeFeedback {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Error("expected a feedback event")
-	}
 }
 
 // --- CompleteTask ---

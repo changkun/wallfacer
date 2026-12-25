@@ -169,7 +169,7 @@ func TestRunTestRun_ToposPinnedTask(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r.Run(task.ID, "verify the implementation", "", false)
+	r.Test(task.ID, "verify the implementation")
 	r.backgroundWg.Wait()
 
 	after, err := s.GetTask(ctx, task.ID)

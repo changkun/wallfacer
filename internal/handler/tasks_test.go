@@ -1858,9 +1858,12 @@ func TestTryAutoPromote_ResumesFailedTestFeedbackWhenAutoimplementEnabled(t *tes
 
 	_ = h.store.UpdateTaskResult(ctx, task.ID, "implementation result", "impl-sess", "", 2)
 
-	_ = h.store.UpdateTaskTestRun(ctx, task.ID, false, "fail")
-
-	_ = h.store.UpdateTaskPendingTestFeedback(ctx, task.ID, "Automated test verification failed.\n\n- fix the broken assertion")
+	if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.store.EndTest(ctx, task.ID, "fail", "Automated test verification failed.\n\n- fix the broken assertion"); err != nil {
+		t.Fatal(err)
+	}
 
 	h.tryAutoPromote(ctx)
 
@@ -1874,33 +1877,21 @@ func TestTryAutoPromote_ResumesFailedTestFeedbackWhenAutoimplementEnabled(t *tes
 	if got.LastTestResult != "" {
 		t.Fatalf("expected last_test_result to be cleared on resume, got %q", got.LastTestResult)
 	}
-	if got.PendingTestFeedback != "" {
-		t.Fatalf("expected pending test feedback to be cleared on resume, got %q", got.PendingTestFeedback)
-	}
 
+	settle(t, r) // the agent has been told by then
 	events, err := h.store.GetEvents(ctx, task.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	foundFeedback := false
 	for _, event := range events {
-		if event.EventType != store.EventTypeFeedback {
-			continue
-		}
-		var data map[string]string
-		if err := json.Unmarshal(event.Data, &data, jsonopt.Read); err != nil {
-			t.Fatalf("json.Unmarshal(feedback): %v", err)
-		}
-		if strings.Contains(data["message"], "fix the broken assertion") {
+		if event.EventType == store.EventTypeMessage && strings.Contains(string(event.Data), "fix the broken assertion") {
 			foundFeedback = true
-			break
 		}
 	}
 	if !foundFeedback {
-		t.Fatal("expected failed test outcome to be recorded as feedback")
+		t.Fatal("expected failed test outcome to be told to the agent")
 	}
-
-	settle(t, r)
 }
 
 // TestAutotest_SetAndGet verifies the SetAutotest / AutotestEnabled accessors.

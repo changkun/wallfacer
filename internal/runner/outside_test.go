@@ -176,6 +176,7 @@ type bench struct {
 	store *store.Store
 	cfg   runner.RunnerConfig
 	dir   string // the folder of the fake agents
+	data  string // the folder of the store
 }
 
 // newBench builds a runner on the given workspaces whose agents follow rules.
@@ -209,7 +210,8 @@ func newBench(t *testing.T, workspaces []string, rules []rule, configure ...func
 			t.Fatal(err)
 		}
 	}
-	if b.store, err = storetest.NewFileStore(t, filepath.Join(root, "data")); err != nil {
+	b.data = filepath.Join(root, "data")
+	if b.store, err = storetest.NewFileStore(t, b.data); err != nil {
 		t.Fatal(err)
 	}
 	b.Runner = runner.NewRunner(b.store, b.cfg)
@@ -318,10 +320,40 @@ func (b *bench) task(task *store.Task) *store.Task {
 	return got
 }
 
-// run starts a turn on the task and waits for it and its follow-up work.
-func (b *bench) run(task *store.Task, prompt, session string) *store.Task {
+// run has the agent of a task in progress work, and waits for it and its
+// follow-up work.
+func (b *bench) run(task *store.Task) *store.Task {
 	b.t.Helper()
-	b.RunBackground(task.ID, prompt, session, false)
+	b.RunBackground(task.ID)
+	b.settle()
+	return b.task(task)
+}
+
+// test is run for a test of the task.
+func (b *bench) test(task *store.Task, prompt string) *store.Task {
+	b.t.Helper()
+	b.TestBackground(task.ID, prompt)
+	b.settle()
+	return b.task(task)
+}
+
+// say writes to the task as its person, and starts its agent when that has the
+// task go on.
+func (b *bench) say(task *store.Task, text string) {
+	b.t.Helper()
+	posted, err := b.store.Post(context.Background(), task.ID, store.Message{From: store.Sender{Kind: store.FromPerson}, Text: text})
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	if posted.Starts {
+		b.RunBackground(task.ID)
+	}
+}
+
+// tell is say, and waits for what follows from it.
+func (b *bench) tell(task *store.Task, text string) *store.Task {
+	b.t.Helper()
+	b.say(task, text)
 	b.settle()
 	return b.task(task)
 }

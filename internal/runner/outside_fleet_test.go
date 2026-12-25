@@ -87,7 +87,7 @@ func TestEdge_FleetWorksOnABranch(t *testing.T) {
 				head = git(t, ws, "rev-parse", "HEAD")
 			}
 			task := b.addFleetTask(store.TaskCreateOptions{})
-			task = b.run(task, task.Prompt, "")
+			task = b.run(task)
 
 			if task.Status != store.TaskStatusWaiting || text(task.Result) != "all done" || text(task.SessionID) != "s1" {
 				t.Fatalf("status %s, result %q, session %q, want it to wait with the last answer", task.Status, text(task.Result), text(task.SessionID))
@@ -166,7 +166,7 @@ func TestEdge_FleetKeepsTheBudget(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			b := newBench(t, []string{runner.NewRepo(t)}, fleetRules(tc.first, says("too much")), fleet(t, tc.steps))
-			task := b.run(b.addFleetTask(store.TaskCreateOptions{MaxCostUSD: 0.4}), "go", "")
+			task := b.run(b.addFleetTask(store.TaskCreateOptions{MaxCostUSD: 0.4}))
 			if task.Status != store.TaskStatusWaiting || task.FailureCategory != store.FailureCategoryBudget || b.crew() != "writer" {
 				t.Errorf("status %s, category %q, launched %q, want one agent and a task that waits for more budget", task.Status, task.FailureCategory, b.crew())
 			}
@@ -178,7 +178,8 @@ func TestEdge_FleetKeepsTheBudget(t *testing.T) {
 }
 
 // TestEdge_StopAFleet checks a task that is stopped while a step works: the
-// agent ends, no other starts, and a cancelled task stays cancelled. The stop
+// agent ends, no other starts, and a cancelled task stays cancelled. Any other
+// task waits for its person. The stop
 // comes before the task is stored as cancelled.
 func TestEdge_StopAFleet(t *testing.T) {
 	t.Parallel()
@@ -188,13 +189,13 @@ func TestEdge_StopAFleet(t *testing.T) {
 		want   store.TaskStatus
 	}{
 		"cancelled":               {inSequence, true, store.TaskStatusCancelled},
-		"during an optional step": {"  - agent_slug: writer\n    optional: true\n  - agent_slug: checker\n", false, store.TaskStatusFailed},
+		"during an optional step": {"  - agent_slug: writer\n    optional: true\n  - agent_slug: checker\n", false, store.TaskStatusWaiting},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			b := newBench(t, []string{runner.NewRepo(t)}, fleetRules(reply{Hold: true}, says("too late")), fleet(t, tc.steps))
 			task := b.addFleetTask(store.TaskCreateOptions{})
-			b.RunBackground(task.ID, "go", "", false)
+			b.RunBackground(task.ID)
 			runner.WaitUntil(t, "the writer works", func() bool { return len(b.launches()) == 1 })
 			if tc.cancel {
 				if err := b.store.CancelTask(context.Background(), task.ID); err != nil {
@@ -221,7 +222,7 @@ func TestEdge_FleetStartsOver(t *testing.T) {
 		{Match: checker, Replies: []reply{{Exit: 1, Stderr: "segfault"}, says("good"), says("better")}},
 	}, fleet(t, "  - agent_slug: writer\n  - agent_slug: checker\n"))
 	task := b.addFleetTask(store.TaskCreateOptions{})
-	task = b.run(task, task.Prompt, "")
+	task = b.run(task)
 	if task.Status != store.TaskStatusFailed || task.FailureCategory != store.FailureCategoryContainerCrash || !strings.Contains(text(task.Result), "segfault") {
 		t.Fatalf("status %s, category %q, result %q, want the crash", task.Status, task.FailureCategory, text(task.Result))
 	}
@@ -236,21 +237,18 @@ func TestEdge_FleetStartsOver(t *testing.T) {
 	if err := b.store.UpdateTaskStatus(context.Background(), task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	task = b.run(task, task.Prompt, text(task.SessionID))
+	task = b.run(task)
 	if task.Status != store.TaskStatusWaiting || text(task.Result) != "good" || b.crew() != "writer checker writer checker" {
 		t.Fatalf("status %s, result %q after %q, want a second round", task.Status, text(task.Result), b.crew())
 	}
 
-	if err := b.store.UpdateTaskStatus(context.Background(), task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
 	turns := task.Turns
-	task = b.run(task, "add a test", text(task.SessionID))
+	task = b.tell(task, "add a test")
 	if text(task.Result) != "better" || task.Turns != turns+2 {
 		t.Errorf("result %q after %d turns, want the third round after the %d before", text(task.Result), task.Turns, turns)
 	}
 	ran := b.taskLaunches()
-	if got := strings.Join(ran[4].Args, " "); !strings.Contains(got, task.Prompt+"\n\nadd a test") {
+	if got := strings.Join(ran[4].Args, " "); !strings.Contains(got, task.Prompt+"\n\nYou have worked on this before. Your last turn ended with:\n\ngood\n\nadd a test") {
 		t.Errorf("the writer got %q, want the task and the feedback", got)
 	}
 	for _, l := range ran {
@@ -275,7 +273,7 @@ func TestEdge_FleetSideBySide(t *testing.T) {
 		{Match: checker, Replies: []reply{{Hold: true, Stdout: says("it is good").Stdout}}},
 	}, fleet(t, sideBySide))
 	task := b.addFleetTask(store.TaskCreateOptions{})
-	b.RunBackground(task.ID, "go", "", false)
+	b.RunBackground(task.ID)
 	runner.WaitUntil(t, "both work", func() bool { return len(b.launches()) == 2 && len(b.running()) == 2 })
 	seen := readLines(t, b.TaskLogReader(task.ID), 2)
 	if !strings.Contains(seen, "wrote it") || !strings.Contains(seen, "it is good") {
@@ -318,7 +316,7 @@ func TestEdge_StopAFleetSideBySide(t *testing.T) {
 		{Match: checker, Replies: []reply{{Hold: true, Stdout: started}}},
 	}, fleet(t, sideBySide))
 	task := b.addFleetTask(store.TaskCreateOptions{})
-	b.RunBackground(task.ID, "go", "", false)
+	b.RunBackground(task.ID)
 	runner.WaitUntil(t, "the writer has ended", func() bool {
 		return len(b.launches()) == 2 && strings.Contains(b.turn(task, 1)+b.turn(task, 2), "wrote it") && len(b.running()) == 1
 	})
@@ -340,7 +338,7 @@ func TestEdge_StopAFleetSideBySide(t *testing.T) {
 func TestEdge_TestOfAFleetsWork(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, fleetRules(says("wrote it"), says("it is good"), says("all done"), says("**PASS**")), fleet(t, inSequence))
-	task := b.run(b.addFleetTask(store.TaskCreateOptions{}), "go", "")
+	task := b.run(b.addFleetTask(store.TaskCreateOptions{}))
 	ctx := context.Background()
 	if err := b.store.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
 		t.Fatal(err)
@@ -348,7 +346,7 @@ func TestEdge_TestOfAFleetsWork(t *testing.T) {
 	if err := b.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
 		t.Fatal(err)
 	}
-	task = b.run(task, "check the work", "")
+	task = b.test(task, "check the work")
 	if task.Status != store.TaskStatusWaiting || task.LastTestResult != "pass" || text(task.Result) != "all done" {
 		t.Errorf("status %s, verdict %q, result %q, want a pass beside the fleet's answer", task.Status, task.LastTestResult, text(task.Result))
 	}
@@ -369,7 +367,7 @@ func TestEdge_FleetLikeImplement(t *testing.T) {
 			"  - agent_slug: title\n    run_in_parallel_with: [commit-msg, oversight]\n"+
 			"  - agent_slug: oversight\n    run_in_parallel_with: [commit-msg, title]\n"))
 	task := b.addFleetTask(store.TaskCreateOptions{Criteria: "it compiles"})
-	task = b.run(task, task.Prompt, "")
+	task = b.run(task)
 	if task.Status != store.TaskStatusWaiting || text(task.Result) != "**PASS**" || task.Turns != 2 {
 		t.Fatalf("status %s, result %q, %d turns, want it to wait after two", task.Status, text(task.Result), task.Turns)
 	}
@@ -391,7 +389,7 @@ func TestEdge_AStepGoesOnAfterACut(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{runner.NewRepo(t)}, fleetRules(ends("the first half", "max_tokens", false), says("the rest"), says("all done")),
 		fleet(t, "  - agent_slug: checker\n  - agent_slug: thinker\n    input_from: checker\n"))
-	task := b.run(b.addFleetTask(store.TaskCreateOptions{}), "go", "")
+	task := b.run(b.addFleetTask(store.TaskCreateOptions{}))
 	ran := b.taskLaunches()
 	if task.Status != store.TaskStatusWaiting || task.Turns != 3 || len(ran) != 3 {
 		t.Fatalf("status %s after %d turns and %d launches, want three", task.Status, task.Turns, len(ran))
@@ -412,7 +410,7 @@ func TestEdge_ACutStepThatCodexTakesOver(t *testing.T) {
 	b := newBench(t, []string{runner.NewRepo(t)}, fleetRules(ends("the first half", "max_tokens", false), ends("You have hit your limit", "", true), codexSays("done")),
 		fleet(t, "  - agent_slug: writer\n"))
 	task := b.addFleetTask(store.TaskCreateOptions{})
-	task = b.run(task, task.Prompt, "")
+	task = b.run(task)
 	ran := b.taskLaunches()
 	if text(task.Result) != "done" || len(ran) != 3 || ran[2].Harness != "codex" {
 		t.Fatalf("result %q after %d launches, want codex to finish the work", text(task.Result), len(ran))

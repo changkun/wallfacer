@@ -34,7 +34,7 @@ func (s *Store) InsertEvent(ctx context.Context, taskID uuid.UUID, eventType Eve
 	defer s.mu.Unlock()
 
 	if _, ok := s.tasks[taskID]; !ok {
-		return fmt.Errorf("task not found: %s", taskID)
+		return fmt.Errorf("%w: %s", ErrTaskNotFound, taskID)
 	}
 
 	actorSub, actorType := actorFromContext(ctx)

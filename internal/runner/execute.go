@@ -38,51 +38,70 @@ type taskRun struct {
 	fresh   string // for an agent that does not know the conversation
 	session string // the conversation to go on with
 	turns   int
+	goesOn  bool // messages came during the run, and the task did not stop
 
 	worktrees map[string]string
 	boardDir  string // where the board is described to the agent; empty without one
 	siblings  map[string]map[string]string
 }
 
-// Run executes a task that is in progress and returns when it is not any more.
-// The prompt is what the run was started for: the task itself, the user's
-// feedback, or a test to run. With a session the agent goes on in it.
+// Run works on a task that is in progress until it is not any more. The agent
+// is told the task or, when it has worked on it before, what was said to the task
+// since. What is said during a turn starts the next one.
 //
 // A task without a flow of its own takes turns with one agent until it has an
 // answer. The steps of another flow run in their order. Either way the task then
 // waits for review. An agentic flow runs in this process and ends in done.
-func (r *Runner) Run(taskID uuid.UUID, prompt, sessionID string, resumedFromWaiting bool) {
-	t := r.record(taskID)
-	if resumedFromWaiting {
-		t.endWaiting()
-	}
-	// Whatever happens, the task does not stay in progress without a run.
-	defer func() {
-		if p := recover(); p != nil {
-			r.failTask(t, failure{err: fmt.Errorf("the run broke down: %v", p)})
-		}
-	}()
-
-	run, err := r.newTaskRun(t, prompt, sessionID)
-	if err != nil {
-		r.failTask(t, failure{err: err})
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.shutdownCtx, taskTimeout(run.task))
-	defer cancel()
-
-	switch {
-	case run.inProcess():
-		run.runInProcess(ctx)
-	case run.flow.Slug != "implement" && !run.testing: // a test has one agent, whatever did the work
-		run.runSteps(ctx)
-	default:
-		run.takeTurns(ctx)
+func (r *Runner) Run(taskID uuid.UUID) {
+	for t := r.record(taskID); r.runOnce(t, ""); {
 	}
 }
 
-// newTaskRun reads the task and records what it runs with.
-func (r *Runner) newTaskRun(t taskRecord, prompt, sessionID string) (*taskRun, error) {
+// Test has an agent of its own judge the work of a task. The task then waits
+// again, or goes on when its person wrote to it meanwhile.
+func (r *Runner) Test(taskID uuid.UUID, prompt string) {
+	if r.runOnce(r.record(taskID), prompt) {
+		r.Run(taskID)
+	}
+}
+
+// runOnce runs the agents of a task until their work is over, and reports
+// whether the task goes on with messages that came meanwhile. testPrompt is for
+// a test; other runs take their prompt from the task.
+func (r *Runner) runOnce(t taskRecord, testPrompt string) (goesOn bool) {
+	run, err := r.newTaskRun(t, testPrompt)
+	if err != nil {
+		r.failTask(t, failure{err: err})
+		return false
+	}
+	run.work()
+	// Also when it failed, so that nothing that was said to it is left unread.
+	return run.goesOn || r.wake(t)
+}
+
+func (x *taskRun) work() {
+	// Whatever happens, the task does not stay in progress without a run.
+	defer func() {
+		if p := recover(); p != nil {
+			x.r.failTask(x.taskRecord, failure{err: fmt.Errorf("the run broke down: %v", p)})
+		}
+	}()
+	ctx, cancel := context.WithTimeout(x.r.shutdownCtx, taskTimeout(x.task))
+	defer cancel()
+
+	switch {
+	case x.inProcess():
+		x.runInProcess(ctx)
+	case x.flow.Slug != "implement" && !x.testing: // a test has one agent, whatever did the work
+		x.runSteps(ctx)
+	default:
+		x.takeTurns(ctx)
+	}
+}
+
+// newTaskRun reads the task and what was said to it, and records what it runs
+// with.
+func (r *Runner) newTaskRun(t taskRecord, testPrompt string) (*taskRun, error) {
 	task, err := t.read()
 	if err != nil {
 		return nil, err
@@ -94,15 +113,25 @@ func (r *Runner) newTaskRun(t taskRecord, prompt, sessionID string) (*taskRun, e
 	}
 	run := &taskRun{
 		taskRecord: t, r: r, task: task, flow: f, testing: task.IsTestRun,
-		env:    r.captureExecutionEnvironment(*task),
-		prompt: prompt, fresh: prompt, session: sessionID, turns: task.Turns,
+		env: r.captureExecutionEnvironment(*task), turns: task.Turns,
 	}
 	t.check("the environment", t.store.UpdateTaskEnvironment(t.ctx, t.id, run.env))
-	// An agent that starts over, or one without sessions, has to be told the
-	// whole task again and what this run was started for. A test says all of
-	// it by itself.
-	if !run.testing && prompt != task.Prompt {
-		run.fresh = task.Prompt + "\n\n" + prompt
+	if run.testing {
+		// Without a session, so that the agent does not go on with the work. A
+		// test says all of what it is about by itself.
+		run.prompt, run.fresh = testPrompt, testPrompt
+		return run, nil
+	}
+	messages, err := t.store.GiveMessages(t.ctx, t.id, task.Turns+1)
+	if err != nil {
+		return nil, fmt.Errorf("give the agent its messages: %w", err)
+	}
+	run.prompt, run.fresh = promptsFor(task, messages)
+	if task.SessionID != nil && (task.Turns > 0 || !task.FreshStart) {
+		run.session = *task.SessionID
+	}
+	if run.session == "" {
+		run.prompt = run.fresh
 	}
 	return run, nil
 }
@@ -204,6 +233,10 @@ func (x *taskRun) turn(ctx context.Context) (goOn bool) {
 		x.r.failTask(x.taskRecord, commitHistoryFailure(err))
 		return false
 	}
+	if x.wasStopped(err) {
+		x.stop(res)
+		return false
+	}
 	// The verdict of a finished test counts, whatever it cost.
 	verdict := x.testing && err == nil && !cut(res.Output)
 	if answered && !verdict {
@@ -281,6 +314,7 @@ func (x *taskRun) keepAnswer(out *agentOutput) {
 		x.setTurns(x.turns)
 	} else {
 		x.setResult(out.Result, x.session, out.StopReason, x.turns)
+		x.messagesRead()
 	}
 	// The harness may have chosen the model itself.
 	if out.ObservedModel != "" && out.ObservedModel != x.env.ModelName {
@@ -336,12 +370,19 @@ func (x *taskRun) pauseForBudget(spent string) {
 	x.wait()
 }
 
-// wait hands the task to its user, with a summary of what was done.
+// wait hands the task to its user, with a summary of what was done. When
+// something was said to the task meanwhile, it goes on with that instead.
 func (x *taskRun) wait() {
-	x.r.GenerateOversightBackground(x.id)
-	if x.move(store.TaskStatusWaiting, store.TriggerSystem) == nil {
-		x.beginWaiting()
+	x.end(x.store.EndTurn(x.ctx, x.id))
+	if !x.goesOn {
+		x.r.GenerateOversightBackground(x.id)
 	}
+}
+
+// end keeps whether the task goes on after its work ended.
+func (x *taskRun) end(goesOn bool, err error) {
+	x.check("the end of a turn", err)
+	x.goesOn = goesOn && x.r.shutdownCtx.Err() == nil
 }
 
 // fail ends a run whose agent did not come to an end by itself.
@@ -359,6 +400,29 @@ func (x *taskRun) fail(res *agentResult, err error) {
 		}
 	}
 	x.r.failTask(x.taskRecord, f)
+}
+
+// wasStopped reports whether a person ended the turn, and not the task.
+func (x *taskRun) wasStopped(err error) bool {
+	return errors.Is(err, errStopped) && x.r.shutdownCtx.Err() == nil && !x.r.isCancelled(x.id)
+}
+
+// stop ends a turn that a person has stopped. What the agent did so far stays.
+func (x *taskRun) stop(res *agentResult) {
+	x.note("The turn was stopped before the agent had answered.")
+	if x.testing {
+		x.setTurns(x.turns)
+		x.dropTest()
+		return
+	}
+	if res != nil && res.Output != nil && res.Output.SessionID != "" {
+		x.session = res.Output.SessionID
+	}
+	x.check("the session", x.store.UpdateTaskSession(x.ctx, x.id, x.session, x.turns))
+	if h, ok := harness.Lookup(x.r.sandboxForTask(x.task)); ok && h.Resumes() && x.session != "" {
+		x.messagesRead() // they are in the conversation that it goes on with
+	}
+	x.wait()
 }
 
 // cut reports whether the agent stopped at a limit on one answer, and so has

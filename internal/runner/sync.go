@@ -80,8 +80,11 @@ func (r *Runner) SyncWorktrees(taskID uuid.UUID, sessionID string, prevStatus st
 // leave returns the task to the status it had before. One that was cancelled in
 // the meantime stays so.
 func (x *syncRun) leave(back store.TaskStatus) {
-	if _, ok := x.r.underWay(x.taskRecord); ok {
-		_ = x.move(back, store.TriggerSystem) // logged
+	if _, ok := x.r.underWay(x.taskRecord); !ok || x.move(back, store.TriggerSystem) != nil {
+		return
+	}
+	if x.r.wake(x.taskRecord) {
+		x.r.RunBackground(x.id)
 	}
 }
 
@@ -208,7 +211,16 @@ func (x *syncRun) handOver(u *unsettled, left []string, waiting bool) {
 		x.skip(filepath.Base(repo), "the sync stopped before it. Sync again when the agent is done")
 	}
 	x.dropVerdicts()
-	x.r.Run(x.id, u.prompt, x.session, waiting)
+	if waiting {
+		x.event(store.EventTypeSpanEnd, store.WaitingSpan)
+	}
+	if _, err := x.store.Post(x.ctx, x.id, store.Message{
+		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict, Text: u.prompt,
+	}); err != nil {
+		x.r.failTask(x.taskRecord, failure{err: err})
+		return
+	}
+	x.r.Run(x.id)
 }
 
 // What the task's agent is told about an unsettled worktree.
