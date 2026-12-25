@@ -17,7 +17,7 @@ Everything about a workspace has an address that begins with `/api/o/{org}/w/{wo
 
 The server has no open workspace of its own. Two tabs can therefore show two workspaces, and a script reads one without changing what somebody else sees. `Handler.InWorkspace` in `internal/handler/scope.go` is the only code that reads this address. It answers 404 `workspace_not_found` when there is no such workspace, when the caller may not see it, and when `{org}` is not the organization they work in now, always with the same words. Otherwise it hands the request to the [board](workspaces-and-config.md#open-workspaces) of the workspace.
 
-What is about no workspace has a plain address: the list of workspaces, the settings, agents and fleets, the docs, the sign-in, GitHub, and the state of the server.
+What is about no workspace has a plain address: the list of workspaces, the settings, agents and fleets, the docs, the sign-in, GitHub, the [schedule](schedule.md) of the person, and the state of the server.
 
 ### Work That Takes Long
 

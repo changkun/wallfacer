@@ -104,8 +104,11 @@ A routine is a task with the kind `routine`. It never runs itself. Whenever it i
 
 The timers are in the shared package `latere.ai/x/pkg/routine`. `reconcileRoutines` in `internal/handler/routines_engine.go` compares them with the cards after every change of the store, and is the only place that sets them.
 
-- The interval is counted from the last run, or from the creation. The shortest is one minute.
-- A routine with a next time keeps its workspace open, so it runs whether somebody looks at the workspace or not. One that became due while the server was off runs once at the next start. Missed runs are not made up.
+- A routine has an interval or a time of day (`RoutineDaily`), never both.
+- **An interval** is counted from the last run, or from the creation. The shortest is one minute. A routine that became due while the server was off runs once at the next start.
+- **A time of day** has the name of a time zone, so that nine o'clock stays nine o'clock when the clocks change. A time that the change leaves out is taken an hour later, and one that comes twice is taken once. `Daily` in `internal/schedule` computes it. A missed run is made up for once, while it is nearer than the next one; later it would do the same work twice in a short time. It counts from the last run or from `RoutineSetAt`, when the time was chosen or the routine switched on, so a new time does not make up for a run of today.
+- The timers follow the clock on the wall (`schedule.Clock`). Those of package `time` stand still while the computer sleeps, and would start the work of the morning hours later.
+- A routine with a next time keeps its workspace open, so it runs whether somebody looks at the workspace or not.
 - A routine that is switched off, cancelled, done, failed or archived has no timer. When a timer fires for such a card, it removes itself.
 - The time of the run is stored before the task is created. A run that cannot be created is therefore not repeated until the next interval.
 

@@ -52,7 +52,7 @@ The rounds of the chat are counted in a separate place, `~/.wallfacer/agent-sess
 | Landings | `Merges` | Each time that work of the task has landed, with its commits. It is filled when the task is done, and for a task of an earlier version when it goes on. |
 | Test | `IsTestRun`, `LastTestResult`, `TestRunStartTurn`, `TestFailCount`, `CustomPassPatterns`, `CustomFailPatterns` | `LastTestResult` is `pass`, `fail`, `unknown` (the test gave no answer) or empty (not tested). |
 | Review | `ReviewOutcome`, `ReviewReason`, `ReviewUnresolved`, `ReviewHeadline`, `ReviewSessionDir` | The outcome is `clean`, `attacks`, `unfinished` or empty. Only a clean one lets work be submitted. |
-| Routine | `RoutineIntervalSeconds`, `RoutineEnabled`, `RoutineNextRun`, `RoutineLastFiredAt`, `RoutineSpawnKind`, `RoutineSpawnFlow` | Set only when `Kind` is `routine`. See [Automation](automation.md). |
+| Routine | `RoutineIntervalSeconds`, `RoutineDaily`, `RoutineSetAt`, `RoutineEnabled`, `RoutineNextRun`, `RoutineLastFiredAt`, `RoutineSpawnKind`, `RoutineSpawnFlow` | Set only when `Kind` is `routine`, which has either an interval or a time of day. See [Automation](automation.md#routines). |
 | Owner | `CreatedBy`, `OrgID` | Empty when nobody was signed in. See [Tenant Filtering](#tenant-filtering). |
 
 Five fields are only read from older files or never filled: `Model`, `Lineage`, `RefineSessions`, `CurrentRefinement` and `PendingTestFeedback`, which becomes a message when the task is loaded. Leave them in place, because stored tasks still have them.

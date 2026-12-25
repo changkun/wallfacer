@@ -38,9 +38,11 @@ A chat is a conversation with an agent that knows the open workspace. It reads t
 
 See [Agents and fleets](agent-graph.md), and [Configuration](configuration.md#harness-tab) for the harnesses.
 
-## Routine
+## Schedule and routine
 
-A routine makes the same task again and again, for example an audit of the dependencies once a day. See [Routines](routines.md).
+The **schedule** shows what is coming: your own events with their reminders, and the work that starts at a time. See [Schedule](schedule.md).
+
+A **routine** is a task that starts again and again, for example an audit of the dependencies each Monday. See [Routines](routines.md).
 
 ## How much happens by itself
 

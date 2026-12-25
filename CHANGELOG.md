@@ -246,9 +246,35 @@ Before you update:
   comment is answered with its address alone. `GET …/shipping` has the pull requests of
   all tasks, with their checks and reviews, in place of `GET /api/tasks/pulls`.
 
+### Schedule
+
+- **Schedule** has taken the place of Routines in the navigation. It shows what is
+  coming as a list of the next days or as a week: your own events, tasks that start
+  at a date, and the next run of each routine. The list of the routines is a tab of it.
+
+- **New entry** adds an event that you are reminded of, or a task that starts at that
+  time, once or again and again. Events can take whole days and repeat on days of the
+  week.
+
+- A reminder is shown in the page, as a notification of the browser when you allow it,
+  and by macOS or Linux while no page is open.
+
+- A routine can run at a time of day, on every day or on the days that you choose. The
+  time stays the same when the clocks change. A run that was missed is made up for once,
+  while it is nearer than the next one. New routines run every day at 9 instead of every
+  hour. Those that you have keep their interval.
+
+- What is due at a time starts within half a minute after the computer wakes up. The
+  time it was asleep did not count before, so it came hours late.
+
+- API: `GET /api/schedule?from=…&to=…` has the events, `/api/schedule/events` makes,
+  changes and deletes your own, and `PUT /api/schedule/plan` sets what happens at one.
+  `POST …/routines` and `PATCH …/routines/{id}` take `daily` with `at`, `days` and
+  `zone` in place of `interval_minutes`. `POST …/tasks` takes a `title`.
+
 ### Changed
 
-- The navigation has the search, Artifacts and Routines at the top, and the other
+- The navigation has the search, Artifacts and Schedule at the top, and the other
   pages in a group below. Settings, Docs, the theme and the account are in the menu
   at its foot.
 

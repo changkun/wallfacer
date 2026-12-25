@@ -1,5 +1,5 @@
 // The schedule of a routine: how it reads, and what can be done with it. The
-// card on the board and the Routines page share it.
+// card on the board and the list of routines share it.
 import { api } from '../api/client';
 import type { Daily, Task } from '../api/types';
 import { ago, daily, every, instant, until } from '../lib/format';
