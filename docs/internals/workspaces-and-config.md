@@ -148,6 +148,7 @@ There is no `--image` flag and no container start. The host backend selects the 
 
 - Claude: `CLAUDE_DEFAULT_MODEL` (title generation uses `CLAUDE_TITLE_MODEL` with fallback to the default).
 - Codex: `CODEX_DEFAULT_MODEL` (title generation uses `CODEX_TITLE_MODEL` with fallback to the default).
+- Cursor, OpenCode, Pi: none; without a model on the task the CLI chooses.
 
 ### Credential gate
 

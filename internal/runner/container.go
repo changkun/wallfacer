@@ -4,6 +4,7 @@
 package runner
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"fmt"
@@ -182,45 +183,39 @@ func (r *Runner) sandboxFromEnvForActivity(activity store.SandboxActivity) harne
 	return cfg.DefaultSandbox
 }
 
-// modelFromEnvForSandbox reads the default model for the given sandbox.
-// Supports "claude" and "codex" values.
+// modelFromEnvForSandbox returns the default model that the env file sets for
+// the harness, or "" when the harness chooses its model itself.
 func (r *Runner) modelFromEnvForSandbox(sb harness.ID) string {
-	if r.envFile == "" {
-		return ""
-	}
-	cfg, err := envconfig.Parse(r.envFile)
-	if err != nil {
-		return ""
-	}
-	switch sb {
-	case harness.Codex:
-		return cfg.CodexDefaultModel
-	default:
-		return cfg.DefaultModel
-	}
+	model, _ := r.modelsFromEnv(sb)
+	return model
 }
 
-// titleModelFromEnvForSandbox returns the sandbox-specific title model.
-// Supports "claude" and "codex" values.
+// titleModelFromEnvForSandbox returns the model that the env file sets for
+// titles, which is the default model unless it names another one.
 func (r *Runner) titleModelFromEnvForSandbox(sb harness.ID) string {
+	model, title := r.modelsFromEnv(sb)
+	return cmp.Or(title, model)
+}
+
+// modelsFromEnv returns the default model and the title model that the env file
+// sets for the harness. The env file has models for Claude, which agents in
+// this process use as well, and for Codex. The name of a Claude model means
+// nothing to the others.
+func (r *Runner) modelsFromEnv(sb harness.ID) (model, title string) {
 	if r.envFile == "" {
-		return ""
+		return "", ""
 	}
 	cfg, err := envconfig.Parse(r.envFile)
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	switch sb {
+	case harness.Claude, harness.Topos:
+		return cfg.DefaultModel, cfg.TitleModel
 	case harness.Codex:
-		if cfg.CodexTitleModel != "" {
-			return cfg.CodexTitleModel
-		}
-		return cfg.CodexDefaultModel
+		return cfg.CodexDefaultModel, cfg.CodexTitleModel
 	default:
-		if cfg.TitleModel != "" {
-			return cfg.TitleModel
-		}
-		return cfg.DefaultModel
+		return "", ""
 	}
 }
 

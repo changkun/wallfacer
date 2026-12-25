@@ -92,3 +92,15 @@ func TestCaptureExecutionEnvironment_TaskModelOverride(t *testing.T) {
 		})
 	}
 }
+
+// TestCaptureExecutionEnvironment_ModelOfTheHarnessThatRuns checks that the
+// recorded model is that of the harness the task runs on, also when the env
+// file and not the task chooses it.
+func TestCaptureExecutionEnvironment_ModelOfTheHarnessThatRuns(t *testing.T) {
+	r := NewRunner(nil, RunnerConfig{EnvFile: writeEnvFile(t,
+		"WALLFACER_DEFAULT_SANDBOX=codex\nCLAUDE_DEFAULT_MODEL=claude-default\nCODEX_DEFAULT_MODEL=codex-default\n")})
+	t.Cleanup(r.Shutdown)
+	if env := r.captureExecutionEnvironment(store.Task{}); env.Sandbox != "codex" || env.ModelName != "codex-default" {
+		t.Errorf("recorded %s with model %q, want codex with codex-default", env.Sandbox, env.ModelName)
+	}
+}

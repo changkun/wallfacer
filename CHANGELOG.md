@@ -375,6 +375,11 @@ committed: the commit log already holds that.
   next command of a pipe, and `wallfacer status -watch` clears the screen only
   in a terminal.
 
+- Cursor, OpenCode and Pi are no longer started with the default model of
+  Claude. `CLAUDE_DEFAULT_MODEL` and `CLAUDE_TITLE_MODEL` were passed to every
+  harness but Codex; these three now choose their model themselves unless the
+  task names one.
+
 ## v0.6.1 - 2026-09-26
 
 ### Fixed

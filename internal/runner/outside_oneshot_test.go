@@ -6,6 +6,7 @@ package runner_test
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -204,5 +205,42 @@ func TestEdge_HarnessCheck(t *testing.T) {
 	}
 	if _, err := b.CheckHarness(context.Background(), harness.Topos, file, "Reply with PASS."); err == nil {
 		t.Error("topos without a key: no error")
+	}
+}
+
+// TestEdge_ModelOfAnotherHarness checks that an agent is started with a model
+// of its own harness: the default of Claude means nothing to Cursor, OpenCode
+// or Pi, which choose their model themselves.
+func TestEdge_ModelOfAnotherHarness(t *testing.T) {
+	t.Parallel()
+	models := []string{"CLAUDE_DEFAULT_MODEL=claude-default", "CLAUDE_TITLE_MODEL=claude-title", "CODEX_DEFAULT_MODEL=codex-default"}
+	for id, want := range map[harness.ID][2]string{
+		harness.Claude: {"claude-default", "claude-title"},
+		harness.Codex:  {"codex-default", "codex-default"},
+		harness.Cursor: {}, harness.OpenCode: {}, harness.Pi: {},
+	} {
+		t.Run(string(id), func(t *testing.T) {
+			t.Parallel()
+			b := newBench(t, nil, always(says("PASS"), says("A title")), withEnv(t, append(models, "WALLFACER_SANDBOX_TITLE="+string(id))...),
+				func(c *runner.RunnerConfig) {
+					c.HostCursorBinary, c.HostOpenCodeBinary, c.HostPiBinary = c.HostClaudeBinary, c.HostClaudeBinary, c.HostClaudeBinary
+				})
+			// Only the command lines matter, so the answers may be unreadable.
+			_, _ = b.CheckHarness(context.Background(), id, b.cfg.EnvFile, "Reply with PASS.")
+			_, _ = b.GenerateAgentSessionTitle(context.Background(), "the login is broken")
+			ran := b.launches()
+			if len(ran) != 2 {
+				t.Fatalf("%d launches, want a check and a title", len(ran))
+			}
+			for i, l := range ran {
+				got := ""
+				if k := slices.Index(l.Args, "--model"); k >= 0 {
+					got = l.Args[k+1]
+				}
+				if l.Harness != string(id) || got != want[i] {
+					t.Errorf("launch %d: %s with model %q, want %s with %q", i+1, l.Harness, got, id, want[i])
+				}
+			}
+		})
 	}
 }
