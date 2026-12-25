@@ -19,7 +19,11 @@ const search = keys('ControlOrMeta+k');
 const write = (text) => (page) => page.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
 
 // On a phone the list of the chats is behind a button.
-const chatList = async (page) => { const show = button(page, 'Show the chats'); if (await show.isVisible()) await show.click(); };
+const chatList = async (page) => {
+  await page.getByRole('region', { name: 'Chat', exact: true }).waitFor(); // isVisible does not wait
+  const show = button(page, 'Show the chats');
+  if (await show.isVisible()) await show.click();
+};
 // The server says that the agent is at work in this chat, and the answer never
 // comes. So what is sent waits.
 const answering = async (page) => {
