@@ -39,7 +39,7 @@ func (b *Board) tryAutoSubmit(ctx context.Context) {
 	s := b.store
 	var verified []uuid.UUID
 	for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
-		if ready, _ := b.readyToSubmit(&t); ready && b.upToDate(&t) && b.mergesCleanly(&t) {
+		if ready, _ := b.readyToSubmit(&t); ready && b.upToDate(ctx, &t) && b.mergesCleanly(&t) {
 			verified = append(verified, t.ID)
 		}
 	}

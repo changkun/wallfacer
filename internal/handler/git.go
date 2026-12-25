@@ -26,7 +26,9 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -229,40 +231,15 @@ func (b *Board) requireGitFolder(w http.ResponseWriter, r *http.Request, folder 
 // refuseIfUnfinished answers the request when a git operation waits in the
 // folder for the user to finish it, and reports whether it did.
 func refuseIfUnfinished(w http.ResponseWriter, r *http.Request, folder string) bool {
-	unfinished, err := unfinishedGitOperation(r.Context(), folder)
+	unfinished, err := gitbranch.Unfinished(r.Context(), folder)
 	if err != nil {
 		fail(w, r, failInternal, err)
 		return true
 	}
-	if unfinished {
+	if unfinished != "" {
 		fail(w, r, failGitUnfinished, nil)
 	}
-	return unfinished
-}
-
-// unfinishedGitOperation reports whether a rebase, merge, cherry-pick or revert
-// has stopped in a repository or worktree and waits to be continued.
-func unfinishedGitOperation(ctx context.Context, folder string) (bool, error) {
-	out, err := cmdexec.Git(folder, "rev-parse",
-		"--git-path", "rebase-merge", "--git-path", "rebase-apply").WithContext(ctx).Output()
-	if err != nil {
-		return false, fmt.Errorf("locate the rebase state of %s: %w", folder, err)
-	}
-	for dir := range strings.Lines(out) {
-		dir = strings.TrimSpace(dir)
-		if !filepath.IsAbs(dir) {
-			dir = filepath.Join(folder, dir)
-		}
-		if _, err := os.Stat(dir); err == nil {
-			return true, nil
-		}
-	}
-	for _, ref := range []string{"MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"} {
-		if cmdexec.Git(folder, "rev-parse", "-q", "--verify", ref).WithContext(ctx).Run() == nil {
-			return true, nil
-		}
-	}
-	return false, nil
+	return unfinished != ""
 }
 
 // failGit answers a request with f and with what git printed.
@@ -341,11 +318,7 @@ func (b *Board) rebaseFolder(w http.ResponseWriter, r *http.Request, folder, ups
 // outlives the request that started it: a client that goes away must not leave
 // the folder in the middle of a rebase.
 func undoRebase(ctx context.Context, folder string) {
-	unfinished, err := unfinishedGitOperation(context.WithoutCancel(ctx), folder)
-	if err == nil && !unfinished {
-		return // git refused before it began
-	}
-	if err := cmdexec.Git(folder, "rebase", "--abort").Run(); err != nil {
+	if err := gitbranch.Abandon(context.WithoutCancel(ctx), folder); err != nil {
 		logger.Git.Error("rebase abort failed", "workspace", folder, "error", err)
 	}
 }
@@ -368,7 +341,7 @@ func rebaseLeftConflicts(workspace, out string) bool {
 
 // diffFromStoredRefs reconstructs a diff from stored commit hashes or branch
 // names when the worktree directory no longer exists (cleaned up after done/cancel).
-// Priority: base..commit hash > git show commit > merge-base..branch > default..branch.
+// Priority: base..commit hash > git show commit > merge-base..branch > target..branch.
 func diffFromStoredRefs(ctx context.Context, repoPath string, task *store.Task) string {
 	commitHash := task.CommitHashes[repoPath]
 	if commitHash != "" {
@@ -388,22 +361,19 @@ func diffFromStoredRefs(ctx context.Context, repoPath string, task *store.Task) 
 	if task.BranchName == "" {
 		return ""
 	}
-	defBranch, err := gitutil.DefaultBranch(repoPath)
+	target, err := runner.Target(task, repoPath)
 	if err != nil {
 		return ""
 	}
-	// Use merge-base so we only see changes introduced on the task
-	// branch, not the inverse of commits that advanced main.
-	if base, mbErr := gitutil.MergeBase(repoPath, defBranch, task.BranchName); mbErr == nil {
-		out, gitErr := cmdexec.Git(repoPath, "diff", base, task.BranchName).WithContext(ctx).Output()
-		if gitErr != nil {
-			logger.Git.Debug("git diff merge-base..branch failed", "repo", repoPath, "error", gitErr)
-		}
-		return out
+	// From the last commit in common we only see what the task did, not the
+	// inverse of what came onto the target since.
+	base, err := gitutil.MergeBase(repoPath, target, task.BranchName)
+	if err != nil {
+		base = target
 	}
-	out, gitErr := cmdexec.Git(repoPath, "diff", defBranch+".."+task.BranchName).WithContext(ctx).Output()
+	out, gitErr := cmdexec.Git(repoPath, "diff", base, task.BranchName).WithContext(ctx).Output()
 	if gitErr != nil {
-		logger.Git.Debug("git diff default..branch failed", "repo", repoPath, "error", gitErr)
+		logger.Git.Debug("git diff of the task branch failed", "repo", repoPath, "error", gitErr)
 	}
 	return out
 }
@@ -414,12 +384,12 @@ func diffFromStoredRefs(ctx context.Context, repoPath string, task *store.Task) 
 type taskDiff struct {
 	Diff string `json:"diff"`
 	// BehindCounts is the number of commits each repository's task branch is
-	// behind the default branch, by the name of the folder. Those up to date are
-	// left out.
+	// behind its target, by the name of the folder. Those up to date are left
+	// out.
 	BehindCounts map[string]int `json:"behind_counts"`
 }
 
-// TaskDiff returns the git diff for a task's worktrees versus the default branch.
+// TaskDiff returns the git diff for a task's worktrees versus their targets.
 // Responses are cached: terminal tasks (done/cancelled/archived) are cached
 // indefinitely; active tasks are cached for constants.DiffCacheTTL (10 s), and
 // both only until the task changes. ETag and
@@ -473,7 +443,7 @@ func (b *Board) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		if _, err := os.Stat(worktreePath); err != nil || !gitutil.IsGitRepo(repoPath) {
 			continue
 		}
-		if n, err := gitutil.CommitsBehind(repoPath, worktreePath); err == nil && n > 0 {
+		if n, err := b.countBehind(r.Context(), task, repoPath); err == nil && n > 0 {
 			behindCounts[filepath.Base(repoPath)] = n
 		}
 	}

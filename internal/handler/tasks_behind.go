@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -36,19 +38,19 @@ func (b *Board) ListTasksBehind(w http.ResponseWriter, r *http.Request) {
 	behind := map[uuid.UUID]int{}
 	var checks errgroup.Group
 	checks.SetLimit(8) // each runs git
-	count := func(task uuid.UUID, repo, worktree string) {
+	count := func(task *store.Task, repo, worktree string) {
 		if _, err := os.Stat(worktree); err != nil || !gitutil.IsGitRepo(repo) {
 			return
 		}
 		// The board asks right after a merge, which an earlier count misses.
-		n, err := b.commitsBehindCache.countCommitsBehind(repo, worktree)
+		n, err := b.countBehind(r.Context(), task, repo)
 		if err != nil {
-			logger.Handler.Warn("count the commits a task is behind", "task", task, "repo", repo, "error", err)
+			logger.Handler.Warn("count the commits a task is behind", "task", task.ID, "repo", repo, "error", err)
 			return
 		}
 		if n > 0 {
 			mu.Lock()
-			behind[task] += n
+			behind[task.ID] += n
 			mu.Unlock()
 		}
 	}
@@ -58,7 +60,7 @@ func (b *Board) ListTasksBehind(w http.ResponseWriter, r *http.Request) {
 		}
 		for repo, worktree := range task.WorktreePaths {
 			checks.Go(func() error {
-				count(task.ID, repo, worktree)
+				count(&task, repo, worktree)
 				return nil
 			})
 		}
@@ -79,12 +81,20 @@ func worktreesWithRemote(t *store.Task) map[string]string {
 	return found
 }
 
-// commitsBehind counts the commits that the base branches of a task have and its
-// worktrees have not, as of the last fetch. It counts what it can: with an error
-// comes the number for the other repositories.
-func (h *Handler) commitsBehind(t *store.Task) (behind int, err error) {
+// countBehind counts the commits that the target of a task has in repo and its
+// worktree has not, as of the last fetch.
+func (b *Board) countBehind(ctx context.Context, t *store.Task, repo string) (int, error) {
+	n, err := runner.Behind(ctx, t, repo, b.record().ShippingFor(repo).Land)
+	b.commitsBehindCache.set(repo, t.WorktreePaths[repo], n, err)
+	return n, err
+}
+
+// commitsBehind adds up countBehind over the repositories of a task that have a
+// remote. An earlier count will do. It counts what it can: with an error comes
+// the number for the other repositories.
+func (b *Board) commitsBehind(ctx context.Context, t *store.Task) (behind int, err error) {
 	for repo, worktree := range worktreesWithRemote(t) {
-		n, countErr := h.commitsBehindCache.cachedCommitsBehind(repo, worktree)
+		n, countErr := b.commitsBehindCache.cached(repo, worktree, func() (int, error) { return b.countBehind(ctx, t, repo) })
 		if countErr != nil {
 			err = errors.Join(err, countErr)
 			continue
@@ -94,12 +104,11 @@ func (h *Handler) commitsBehind(t *store.Task) (behind int, err error) {
 	return behind, err
 }
 
-// upToDate reports whether a task is known to have all that its base branches
-// have.
-func (h *Handler) upToDate(t *store.Task) bool {
-	n, err := h.commitsBehind(t)
+// upToDate reports whether a task is known to have all that its targets have.
+func (b *Board) upToDate(ctx context.Context, t *store.Task) bool {
+	n, err := b.commitsBehind(ctx, t)
 	if err != nil {
-		logger.Handler.Warn("automation leaves a task alone, because its base branch cannot be compared", "task", t.ID, "error", err)
+		logger.Handler.Warn("automation leaves a task alone, because its target cannot be compared", "task", t.ID, "error", err)
 	}
 	return err == nil && n == 0
 }

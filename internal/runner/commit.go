@@ -87,7 +87,7 @@ func (r *Runner) commit(
 	if err != nil {
 		return refuse("The changes could not be committed", err)
 	}
-	if err := r.captureTaskCommits(ctx, taskID, turn, worktreePaths); err != nil {
+	if err := r.captureTaskCommits(ctx, taskID, turn); err != nil {
 		t.event(store.EventTypeError, map[string]string{"error": commitHistoryText(err)})
 		return fmt.Errorf("commit history: %w", err)
 	}

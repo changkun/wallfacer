@@ -56,8 +56,12 @@ func TestCmdexecGitInvalidDir(t *testing.T) {
 func TestEnsureTaskWorktreesIdempotent(t *testing.T) {
 	t.Parallel()
 	repo := NewRepo(t)
-	_, runner := setupTestRunner(t, []string{repo})
-	taskID := uuid.New()
+	s, runner := setupTestRunner(t, []string{repo})
+	task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "work"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	taskID := task.ID
 
 	wt1, br1, err := runner.EnsureTaskWorktrees(taskID, nil, "")
 	if err != nil {
@@ -128,8 +132,12 @@ func TestResolveConflictsSuccess(t *testing.T) {
 func TestCleanupWorktreesExported(t *testing.T) {
 	t.Parallel()
 	repo := NewRepo(t)
-	_, runner := setupTestRunner(t, []string{repo})
-	taskID := uuid.New()
+	s, runner := setupTestRunner(t, []string{repo})
+	task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "work"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	taskID := task.ID
 
 	wt, br, err := runner.EnsureTaskWorktrees(taskID, nil, "")
 	if err != nil {

@@ -17,6 +17,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -62,9 +63,7 @@ func taskRepoRef(task *store.Task) (owner, name, base, head string, ok bool) {
 		if owner, name, ok = githubRepo(repoPath); !ok {
 			continue
 		}
-		if b, err := gitutil.DefaultBranch(repoPath); err == nil && b != "" {
-			base = b
-		} else {
+		if base, _ = runner.Target(task, repoPath); base == "" {
 			base = "main"
 		}
 		return owner, name, base, head, true

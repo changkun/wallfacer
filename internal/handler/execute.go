@@ -19,6 +19,7 @@ import (
 
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 	"latere.ai/x/wallfacer/internal/prompts"
 	runnerpkg "latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -651,8 +652,8 @@ func unfinishedInWorktrees(ctx context.Context, task *store.Task) (bool, error) 
 		if !gitutil.IsGitRepo(worktree) {
 			continue
 		}
-		if unfinished, err := unfinishedGitOperation(ctx, worktree); err != nil || unfinished {
-			return unfinished, err
+		if unfinished, err := gitbranch.Unfinished(ctx, worktree); err != nil || unfinished != "" {
+			return true, err
 		}
 	}
 	return false, nil

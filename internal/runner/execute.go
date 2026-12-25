@@ -298,7 +298,7 @@ func (x *taskRun) keepOutput(res *agentResult) {
 // keepCommits records the commits that the agent made up to a turn, also when
 // the time of the run is up.
 func (x *taskRun) keepCommits(turn int) error {
-	return x.r.captureTaskCommits(x.ctx, x.id, turn, x.worktrees)
+	return x.r.captureTaskCommits(x.ctx, x.id, turn)
 }
 
 // keepAnswer stores the agent's answer, with the session it can be resumed in.

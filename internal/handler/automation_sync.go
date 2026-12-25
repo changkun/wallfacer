@@ -47,11 +47,11 @@ func (b *Board) checkAndSyncWaitingTasks(ctx context.Context) {
 
 // canSync fetches the base branches of a task, and reports whether they moved on
 // and no unfinished git operation of the agent is in the way.
-func (h *Handler) canSync(ctx context.Context, s *store.Store, t *store.Task) bool {
-	if len(t.WorktreePaths) == 0 || !h.fetchBases(ctx, s, t) {
+func (b *Board) canSync(ctx context.Context, s *store.Store, t *store.Task) bool {
+	if len(t.WorktreePaths) == 0 || !b.fetchBases(ctx, s, t) {
 		return false
 	}
-	behind, err := h.commitsBehind(t)
+	behind, err := b.commitsBehind(ctx, t)
 	if err != nil {
 		logger.Handler.Warn("a base branch cannot be compared", "task", t.ID, "error", err)
 	}

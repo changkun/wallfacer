@@ -39,7 +39,7 @@ func TestCommitPipelinePersistsCommitHistoryBeforeCleanup(t *testing.T) {
 		}
 		gitRun(t, wt, "add", ".")
 		gitRun(t, wt, "commit", "-m", name+" feedback change")
-		if err := r.captureTaskCommits(ctx, task.ID, turn+1, paths); err != nil {
+		if err := r.captureTaskCommits(ctx, task.ID, turn+1); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -110,7 +110,7 @@ func TestTaskCommitsAmendRetryAndMultipleRepositories(t *testing.T) {
 		gitRun(t, wt, args...)
 	}
 	writeCommit(a, "original", false)
-	if err := r.captureTaskCommits(ctx, task.ID, 1, paths); err != nil {
+	if err := r.captureTaskCommits(ctx, task.ID, 1); err != nil {
 		t.Fatal(err)
 	}
 	writeCommit(a, "amended", true)
@@ -123,7 +123,7 @@ func TestTaskCommitsAmendRetryAndMultipleRepositories(t *testing.T) {
 	if len(saved) != 1 {
 		t.Fatal("GET discovery mutated saved history")
 	}
-	if err := r.captureTaskCommits(ctx, task.ID, 2, paths); err != nil {
+	if err := r.captureTaskCommits(ctx, task.ID, 2); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusFailed); err != nil {
@@ -132,8 +132,11 @@ func TestTaskCommitsAmendRetryAndMultipleRepositories(t *testing.T) {
 	if err := s.ResetTaskForRetry(ctx, task.ID, "retry", true); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.UpdateTaskWorktrees(ctx, task.ID, paths, branch); err != nil {
+		t.Fatal(err)
+	}
 	writeCommit(a, "retry change", false)
-	if err := r.captureTaskCommits(ctx, task.ID, 1, paths); err != nil {
+	if err := r.captureTaskCommits(ctx, task.ID, 1); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.GetTaskCommits(task.ID)

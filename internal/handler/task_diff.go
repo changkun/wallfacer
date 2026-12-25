@@ -19,6 +19,7 @@ import (
 	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -60,7 +61,7 @@ func workspaceDiff(ctx context.Context, task *store.Task, workspace, worktree st
 	case isRepo && (!exists || hasLanded(ctx, task, workspace, worktree)):
 		return diffFromStoredRefs(ctx, workspace, task), nil
 	case isRepo:
-		return worktreeDiff(ctx, worktree, taskBase(workspace, worktree))
+		return worktreeDiff(ctx, worktree, taskBase(ctx, task, workspace))
 	case exists && gitutil.IsGitRepo(worktree):
 		// The worktree is a copy of a plain folder, and its first commit is
 		// the folder as the task found it.
@@ -75,8 +76,8 @@ func workspaceDiff(ctx context.Context, task *store.Task, workspace, worktree st
 }
 
 // hasLanded reports whether the work in a worktree is merged and recorded. The
-// worktree is of no use from then on: nothing in it differs from the default
-// branch, and it is about to be removed or already half gone.
+// worktree is of no use from then on: nothing in it differs from the
+// target, and it is about to be removed or already half gone.
 func hasLanded(ctx context.Context, task *store.Task, workspace, worktree string) bool {
 	hash := task.CommitHashes[workspace]
 	if hash == "" || task.Status != store.TaskStatusCommitting && task.Status != store.TaskStatusDone {
@@ -87,17 +88,16 @@ func hasLanded(ctx context.Context, task *store.Task, workspace, worktree string
 	return !errors.As(err, &exit) || exit.ExitCode() != 1 // 1: it holds work that is not merged
 }
 
-// taskBase returns the commit a task's worktree began from, or the default
-// branch when the two share no history.
-func taskBase(repo, worktree string) string {
-	branch, err := gitutil.DefaultBranch(repo)
-	if err != nil {
-		return "HEAD"
-	}
-	if base, err := gitutil.MergeBase(worktree, "HEAD", branch); err == nil {
+// taskBase returns the commit that a task's changes in repo begin after, or the
+// target when the two share no history.
+func taskBase(ctx context.Context, task *store.Task, repo string) string {
+	if base, err := runner.ForkPoint(ctx, task, repo); err == nil {
 		return base
 	}
-	return branch
+	if target, err := runner.Target(task, repo); err == nil {
+		return target
+	}
+	return "HEAD"
 }
 
 // worktreeDiff returns the difference between base and the files of the

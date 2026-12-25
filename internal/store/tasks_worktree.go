@@ -29,6 +29,18 @@ func (s *Store) UpdateTaskWorktrees(_ context.Context, id uuid.UUID, worktreePat
 	})
 }
 
+// SetTargets stores the branches that the work goes back onto, by folder, beside
+// those that are stored already.
+func (s *Store) SetTargets(_ context.Context, id uuid.UUID, targets map[string]string) error {
+	return s.mutateTask(id, func(t *Task) error {
+		if t.Targets == nil {
+			t.Targets = map[string]string{}
+		}
+		maps.Copy(t.Targets, targets)
+		return nil
+	})
+}
+
 // UpdateTaskCommitHashes stores the post-merge commit hash per repo path.
 func (s *Store) UpdateTaskCommitHashes(_ context.Context, id uuid.UUID, hashes map[string]string) error {
 	return s.mutateTask(id, func(t *Task) error {

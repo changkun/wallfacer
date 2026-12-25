@@ -6,6 +6,7 @@ package runner
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"slices"
@@ -34,21 +35,16 @@ func (w *boundedPatch) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func discoverTaskCommits(ctx context.Context, task *store.Task, paths map[string]string, turn int, saved []store.TaskCommit) ([]store.TaskCommit, error) {
+func discoverTaskCommits(ctx context.Context, task *store.Task, turn int, saved []store.TaskCommit) ([]store.TaskCommit, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	known := make(map[string]bool, len(saved))
 	for _, c := range saved {
 		known[c.Repository+"\x00"+c.Hash] = true
 	}
-	repos := make([]string, 0, len(paths))
-	for repo := range paths {
-		repos = append(repos, repo)
-	}
-	slices.Sort(repos)
 	commits := []store.TaskCommit{}
-	for _, repo := range repos {
-		wt := paths[repo]
+	for _, repo := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
+		wt := task.WorktreePaths[repo]
 		if _, err := os.Stat(wt); os.IsNotExist(err) {
 			continue
 		} else if err != nil {
@@ -56,12 +52,8 @@ func discoverTaskCommits(ctx context.Context, task *store.Task, paths map[string
 		}
 		var base string
 		if gitutil.IsGitRepo(repo) && gitutil.HasCommits(repo) {
-			branch, err := gitutil.DefaultBranch(repo)
-			if err != nil {
-				return nil, err
-			}
-			base, err = cmdexec.Git(wt, "merge-base", "HEAD", branch).WithContext(ctx).Output()
-			if err != nil {
+			var err error
+			if base, err = ForkPoint(ctx, task, repo); err != nil {
 				return nil, fmt.Errorf("commit history merge base: %w", err)
 			}
 		} else {
@@ -106,20 +98,19 @@ func discoverTaskCommits(ctx context.Context, task *store.Task, paths map[string
 	return commits, nil
 }
 
-func (r *Runner) captureTaskCommits(ctx context.Context, id uuid.UUID, turn int, paths map[string]string) error {
+// captureTaskCommits saves the commits that are in the worktrees of a task and
+// not on record yet.
+func (r *Runner) captureTaskCommits(ctx context.Context, id uuid.UUID, turn int) error {
 	s := r.taskStore(id)
 	task, err := s.GetTask(ctx, id)
 	if err != nil {
 		return err
 	}
-	if paths == nil {
-		paths = task.WorktreePaths
-	}
 	saved, err := s.GetTaskCommits(id)
 	if err != nil {
 		return err
 	}
-	commits, err := discoverTaskCommits(ctx, task, paths, turn, saved)
+	commits, err := discoverTaskCommits(ctx, task, turn, saved)
 	if err != nil {
 		return err
 	}
@@ -139,7 +130,7 @@ func TaskCommits(ctx context.Context, s *store.Store, id uuid.UUID) ([]store.Tas
 	if err != nil {
 		return nil, err
 	}
-	live, err := discoverTaskCommits(ctx, task, task.WorktreePaths, task.Turns, saved)
+	live, err := discoverTaskCommits(ctx, task, task.Turns, saved)
 	if err == nil {
 		return store.MergeTaskCommits(saved, live), nil
 	}

@@ -473,6 +473,7 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	if freshStart {
 		t.WorktreePaths = nil
 		t.BranchName = ""
+		t.Targets = nil
 		t.RefineSessions = nil
 	}
 }

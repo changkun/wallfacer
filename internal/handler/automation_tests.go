@@ -38,7 +38,7 @@ func (b *Board) tryAutoTest(ctx context.Context) {
 	prompts := map[uuid.UUID]string{}
 	var untested []uuid.UUID
 	for _, t := range s.ListTasksByStatus(ctx, store.TaskStatusWaiting) {
-		if !b.needsTest(&t) || !b.upToDate(&t) {
+		if !b.needsTest(&t) || !b.upToDate(ctx, &t) {
 			continue
 		}
 		prompt, err := b.testPrompt(ctx, &t, t.Criteria)

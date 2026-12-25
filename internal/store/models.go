@@ -333,8 +333,12 @@ type Task struct {
 	OrgID string `json:"org_id,omitempty"`
 
 	// Worktree isolation fields (populated when task moves to in_progress).
-	WorktreePaths    map[string]string `json:"worktree_paths,omitempty"`     // host repoPath → worktree path
-	BranchName       string            `json:"branch_name,omitempty"`        // "task/<uuid8>"
+	WorktreePaths map[string]string `json:"worktree_paths,omitempty"` // host repoPath → worktree path
+	BranchName    string            `json:"branch_name,omitempty"`    // "task/<uuid8>"
+	// Targets is, by folder, the branch that the work goes back onto: the one
+	// that was checked out when the task got its worktree. It is absent for a
+	// folder that is no repository, and in tasks from before it was stored.
+	Targets          map[string]string `json:"targets,omitempty"`
 	CommitHashes     map[string]string `json:"commit_hashes,omitempty"`      // host repoPath → commit hash after merge
 	BaseCommitHashes map[string]string `json:"base_commit_hashes,omitempty"` // host repoPath → defBranch HEAD before merge
 	SnapshotDiffs    map[string]string `json:"snapshot_diffs,omitempty"`     // repoPath → diff text (non-git workspaces only)

@@ -57,19 +57,38 @@ func (r *Runner) ensureTaskWorktrees(taskID uuid.UUID, existing map[string]strin
 	}
 
 	var created []func()
-	for _, ws := range slices.Sorted(maps.Keys(planned)) {
-		undo, err := ensureWorktree(ws, planned[ws], branchName, startOver)
-		if err != nil {
-			for _, undo := range created {
-				undo()
-			}
-			return nil, "", err
+	undoAll := func(err error) (map[string]string, string, error) {
+		for _, undo := range created {
+			undo()
 		}
-		if undo != nil {
-			created = append(created, undo)
+		return nil, "", err
+	}
+	targets := map[string]string{}
+	for _, ws := range slices.Sorted(maps.Keys(planned)) {
+		made, err := ensureWorktree(ws, planned[ws], branchName, startOver)
+		if err != nil {
+			return undoAll(err)
+		}
+		if made.undo != nil {
+			created = append(created, made.undo)
+		}
+		if made.target != "" {
+			targets[ws] = made.target
+		}
+	}
+	if len(targets) > 0 {
+		t := r.record(taskID)
+		if err := t.store.SetTargets(t.ctx, taskID, targets); err != nil {
+			return undoAll(fmt.Errorf("store the branches that the work goes back onto: %w", err))
 		}
 	}
 	return maps.Clone(planned), branchName, nil
+}
+
+// worktreeMade is what ensureWorktree had to do.
+type worktreeMade struct {
+	undo   func() // removes the worktree again; nil when it was there
+	target string // the branch that new work begins from; empty for work that goes on
 }
 
 // planWorktrees names a folder for the worktree of each workspace. Workspaces
@@ -92,16 +111,15 @@ func (r *Runner) planWorktrees(taskID uuid.UUID, workspaces []string) map[string
 }
 
 // ensureWorktree makes worktree a usable checkout of the task's branch in ws.
-// undo is set when it had to be created, and removes it.
-func ensureWorktree(ws, worktree, branch string, startOver bool) (undo func(), err error) {
+func ensureWorktree(ws, worktree, branch string, startOver bool) (made worktreeMade, err error) {
 	if _, statErr := os.Stat(worktree); statErr == nil {
 		if isWorktreeRoot(worktree) {
-			return nil, nil
+			return made, nil
 		}
 		logger.Runner.Warn("worktree lost its link to the repository, linking it again", "workspace", ws, "path", worktree)
-		return nil, relinkWorktree(ws, worktree, branch)
+		return made, relinkWorktree(ws, worktree, branch)
 	} else if !os.IsNotExist(statErr) {
-		return nil, fmt.Errorf("the worktree of %s cannot be read: %w", ws, statErr)
+		return made, fmt.Errorf("the worktree of %s cannot be read: %w", ws, statErr)
 	}
 
 	repo := gitutil.IsGitRepo(ws) && gitutil.HasCommits(ws)
@@ -109,14 +127,19 @@ func ensureWorktree(ws, worktree, branch string, startOver bool) (undo func(), e
 	switch {
 	case startOver || hadBranch:
 	case repo:
-		return nil, fmt.Errorf("%w: %s has neither the worktree nor the branch %s", errWorkLost, ws, branch)
+		return made, fmt.Errorf("%w: %s has neither the worktree nor the branch %s", errWorkLost, ws, branch)
 	default:
-		return nil, fmt.Errorf("%w: the copy of %s is not at %s", errWorkLost, ws, worktree)
+		return made, fmt.Errorf("%w: the copy of %s is not at %s", errWorkLost, ws, worktree)
+	}
+	if repo && !hadBranch {
+		if made.target, err = gitutil.DefaultBranch(ws); err != nil {
+			return made, fmt.Errorf("find the branch that %s has checked out: %w", ws, err)
+		}
 	}
 	if err := createWorktree(ws, worktree, branch, repo); err != nil {
-		return nil, err
+		return made, err
 	}
-	return func() {
+	made.undo = func() {
 		if repo {
 			if out, err := cmdexec.Git(ws, "worktree", "remove", "--force", worktree).Combined(); err != nil {
 				logger.Runner.Warn("remove worktree after a failed set-up", "repo", ws, "error", err, "output", out)
@@ -132,7 +155,8 @@ func ensureWorktree(ws, worktree, branch string, startOver bool) (undo func(), e
 		}
 		// Only an empty folder of the task goes with it.
 		_ = os.Remove(filepath.Dir(worktree))
-	}, nil
+	}
+	return made, nil
 }
 
 // createWorktree checks branch out at worktree, or copies ws there when it is

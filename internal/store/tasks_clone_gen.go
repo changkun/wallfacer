@@ -30,6 +30,7 @@ func deepCloneTask(t *Task) Task {
 	cp.SandboxByActivity = maps.Clone(t.SandboxByActivity)
 	cp.UsageBreakdown = maps.Clone(t.UsageBreakdown)
 	cp.WorktreePaths = maps.Clone(t.WorktreePaths)
+	cp.Targets = maps.Clone(t.Targets)
 	cp.CommitHashes = maps.Clone(t.CommitHashes)
 	cp.BaseCommitHashes = maps.Clone(t.BaseCommitHashes)
 	cp.SnapshotDiffs = maps.Clone(t.SnapshotDiffs)

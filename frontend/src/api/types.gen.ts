@@ -1173,6 +1173,12 @@ export interface Task {
   worktree_paths?: Record<string, string>;
   /** "task/<uuid8>" */
   branch_name?: string;
+  /**
+   * Targets is, by folder, the branch that the work goes back onto: the one
+   * that was checked out when the task got its worktree. It is absent for a
+   * folder that is no repository, and in tasks from before it was stored.
+   */
+  targets?: Record<string, string>;
   /** host repoPath → commit hash after merge */
   commit_hashes?: Record<string, string>;
   /** host repoPath → defBranch HEAD before merge */
@@ -1358,8 +1364,8 @@ export interface TaskDiff {
   diff: string;
   /**
    * BehindCounts is the number of commits each repository's task branch is
-   * behind the default branch, by the name of the folder. Those up to date are
-   * left out.
+   * behind its target, by the name of the folder. Those up to date are left
+   * out.
    */
   behind_counts: Record<string, number> | null;
 }

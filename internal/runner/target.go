@@ -1,0 +1,92 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package runner
+
+import (
+	"context"
+	"fmt"
+
+	"latere.ai/x/pkg/gitutil"
+
+	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
+)
+
+// Target returns the branch of a repository that the work of a task goes back
+// onto. It is stored with the task, so that a person who checks out another
+// branch meanwhile does not redirect the work. A task from before it was stored
+// has the one that is checked out now.
+func Target(task *store.Task, repo string) (string, error) {
+	if branch := task.Targets[repo]; branch != "" {
+		return branch, nil
+	}
+	branch, err := gitutil.DefaultBranch(repo)
+	if err != nil {
+		return "", fmt.Errorf("find the branch that %s has checked out: %w", repo, err)
+	}
+	return branch, nil
+}
+
+// tips are the commits that a target is at, each empty where it does not exist.
+type tips struct {
+	here   string // the branch of this computer
+	remote string // that of the remote, as it was fetched last
+}
+
+func readTips(ctx context.Context, repo, branch string) (t tips, err error) {
+	if t.here, err = gitbranch.Tip(ctx, repo, gitbranch.Local(branch)); err != nil {
+		return t, err
+	}
+	t.remote, err = gitbranch.Tip(ctx, repo, gitbranch.Remote(gitbranch.Upstream(ctx, repo, branch)))
+	return t, err
+}
+
+// that returns the commits that work with this way to land builds on. Where the
+// branch is only on the remote, that one counts in any case.
+func (t tips) that(land workspace.Land) []string {
+	switch {
+	case t.here == "" && t.remote == "":
+		return nil
+	case t.here == "":
+		return []string{t.remote}
+	case t.remote == "" || land == workspace.LandHere:
+		return []string{t.here}
+	default:
+		return []string{t.here, t.remote}
+	}
+}
+
+// ForkPoint returns the last commit of the target that the work of a task in
+// repo contains, on this computer or on the remote. What comes after it is the
+// work.
+func ForkPoint(ctx context.Context, task *store.Task, repo string) (string, error) {
+	branch, err := Target(task, repo)
+	if err != nil {
+		return "", err
+	}
+	t, err := readTips(ctx, repo, branch)
+	if err != nil {
+		return "", err
+	}
+	all := t.that(workspace.LandPush)
+	if len(all) == 0 {
+		return "", fmt.Errorf("%s has no branch %s any more", repo, branch)
+	}
+	return gitbranch.Fork(ctx, task.WorktreePaths[repo], all...)
+}
+
+// Behind counts the commits that the target of a task has in repo and its work
+// has not, as of the last fetch. A target that does not exist has none.
+func Behind(ctx context.Context, task *store.Task, repo string, land workspace.Land) (int, error) {
+	branch, err := Target(task, repo)
+	if err != nil {
+		return 0, err
+	}
+	t, err := readTips(ctx, repo, branch)
+	if err != nil {
+		return 0, err
+	}
+	return gitbranch.Missing(ctx, task.WorktreePaths[repo], t.that(land)...)
+}
