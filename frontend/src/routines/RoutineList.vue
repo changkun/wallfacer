@@ -8,7 +8,6 @@ import { instant } from '../lib/format';
 import { useTaskStore } from '../stores/tasks';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
-import PageFrame from '../ui/PageFrame.vue';
 import { useResource } from '../ui/resource';
 import RoutineDialog from './RoutineDialog.vue';
 import RoutineRow from './RoutineRow.vue';
@@ -36,10 +35,11 @@ const open = ref<Task | 'new' | null>(null);
 </script>
 
 <template>
-  <PageFrame title="Routines" description="A routine makes a new task at a set interval, for example an audit of the dependencies once a day.">
-    <template #actions>
-      <button type="button" class="btn" @click="open = 'new'"><AppIcon name="add" :size="13" /> New routine</button>
-    </template>
+  <div>
+    <div class="routines__head">
+      <p>A routine makes a new task at a time of day or at an interval, for example an audit of the dependencies each Monday.</p>
+      <button type="button" class="btn quiet" @click="open = 'new'"><AppIcon name="add" :size="13" /> New routine</button>
+    </div>
     <LoadState :of="list" failed="The routines could not be loaded." :is-empty="(all) => !all.length">
       <ul class="card routines">
         <RoutineRow v-for="routine in routines" :key="routine.id" :routine="routine" :fleet="fleetOf(routine)" @edit="open = routine" />
@@ -49,10 +49,22 @@ const open = ref<Task | 'new' | null>(null);
       </template>
     </LoadState>
     <RoutineDialog v-if="open" :routine="open === 'new' ? undefined : open" :fleet="open === 'new' ? undefined : fleetOf(open)" @close="open = null" />
-  </PageFrame>
+  </div>
 </template>
 
 <style scoped>
+.routines__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 10px;
+}
+.routines__head > p {
+  margin: 0;
+  color: var(--ink-3);
+}
 .routines {
   margin: 0;
   padding: 0;

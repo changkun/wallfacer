@@ -1,0 +1,32 @@
+// What the person should know now, such as that a meeting begins: as a message in
+// the page and, while they look at something else, as a notification of the browser.
+import { useRouter } from 'vue-router';
+import type { Notice } from '../api/types';
+import { mayNotify } from '../lib/notifications';
+import { useSse } from '../lib/useSse';
+import { useToastStore } from '../ui/toast';
+
+/** Long enough for somebody who comes back to the page. */
+const STAYS_MS = 5 * 60_000;
+
+export function useNotices() {
+  const router = useRouter();
+  const toasts = useToastStore();
+
+  function tell({ id, title, text, path, call }: Notice) {
+    const open = () => { if (path) void router.push(path); };
+    const looksHere = document.visibilityState === 'visible' && document.hasFocus();
+    if (mayNotify.value && !looksHere) {
+      // Each tab of the console shows it. With one tag they are one notification.
+      const shown = new Notification(title, { body: text, tag: id, icon: '/static/wallfacer-icon.png' });
+      shown.onclick = () => { window.focus(); open(); shown.close(); };
+    }
+    const words = text ? `${title}: ${text}` : title;
+    if (call) toasts.pushWithAction(words, 'Join', () => { window.open(call, '_blank', 'noopener'); }, { timeout: STAYS_MS });
+    else if (path) toasts.pushWithAction(words, 'Open', open, { timeout: STAYS_MS });
+    else toasts.push(words, { timeout: STAYS_MS });
+  }
+
+  // The computer shows it by itself when no page says that it can.
+  useSse({ url: () => `/api/notices/stream?shows=${mayNotify.value}`, always: true, listeners: { notice: (data) => tell(data as Notice) } });
+}

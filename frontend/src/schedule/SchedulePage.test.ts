@@ -1,0 +1,197 @@
+import { beforeEach, expect, test, vi } from 'vitest';
+import { alerts, control, FakeStream, field, fill, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
+import { aTask } from '../../tests/task';
+import type { PlannedEvent, Schedule, Task } from '../api/types';
+import { addDays, dateField, startOfDay, withOffset } from '../lib/days';
+import { time } from '../lib/format';
+import { useTaskStore } from '../stores/tasks';
+import { useDialogStore } from '../ui/dialog';
+import SchedulePage from './SchedulePage.vue';
+
+const today = startOfDay(Date.now());
+const at = (days: number, hour: number, minute = 0) => new Date(addDays(today, days)).setHours(hour, minute);
+const anEvent = (over: Partial<PlannedEvent> = {}): PlannedEvent => ({
+  calendar: 'own', uid: 'e1', title: 'Review', start: withOffset(at(1, 10)), end: withOffset(at(1, 11)), ...over,
+});
+const CALENDARS = [{ id: 'own', account: '', name: 'Wallfacer', writable: true }, { id: 'work', account: 'a', name: 'Work', color: '#0b8043' }];
+
+let pinia: ReturnType<typeof stores>;
+beforeEach(() => { pinia = stores(); });
+
+async function open(events: PlannedEvent[], { at: address = '/schedule', tasks = [], ...answers }: Record<string, unknown> & { at?: string; tasks?: Task[] } = {}) {
+  const server = serve({
+    'GET /api/schedule': { calendars: CALENDARS, events } satisfies Schedule, 'PUT /api/schedule/plan': null, 'GET /api/flows': [],
+    'POST /api/schedule/events': (e: object) => ({ id: 'new', ...e }), 'PUT /api/schedule/events/e1': (e: object) => ({ id: 'e1', ...e }),
+    'DELETE /api/schedule/events/e1': null, 'POST /tasks': {}, 'POST /routines': {}, ...answers,
+  });
+  useTaskStore().replace(tasks);
+  const page = await show(SchedulePage, { pinia, at: address });
+  return { ...page, server };
+}
+const days = () => [...document.querySelectorAll('section h2')].map((h) => wordsOf(h.parentElement!));
+const details = () => document.querySelector<HTMLElement>('aside')!;
+
+test('the agenda has the next days with what takes place, and today even when nothing does', async () => {
+  await open([anEvent(), anEvent({ uid: 'e2', title: '', start: withOffset(at(3, 9)), end: withOffset(at(3, 9)) })], {
+    tasks: [aTask({ id: 't1', title: 'Tidy up', status: 'backlog', scheduled_at: withOffset(at(1, 8)) })],
+  });
+  expect(days()).toHaveLength(3);
+  expect(days()[0]).toMatch(/^Today .*Nothing today\.$/);
+  expect(days()[1]).toMatch(new RegExp(`^Tomorrow .*${time(at(1, 8))} ?Tidy up ?The task starts ?${time(at(1, 10))} ?${time(at(1, 11))} ?Review`));
+  expect(days()[2]).toContain('Busy');
+});
+
+test('a schedule that cannot be read is not called empty', async () => {
+  await open([], { 'GET /api/schedule': new Refusal(500, 'The disk is full.') });
+  expect(alerts()[0]).toContain('The events could not be loaded. The disk is full.');
+  expect(document.body.textContent).not.toContain('Nothing today');
+});
+
+test('it follows what is changed elsewhere', async () => {
+  const { server } = await open([]);
+  const before = server.sent('GET /api/schedule').length;
+  FakeStream.of('/api/schedule/stream').send('changed', {});
+  await settle();
+  expect(server.sent('GET /api/schedule')).toHaveLength(before + 1);
+});
+
+test('an event of a series is opened, and the reminder is for each of them or for one', async () => {
+  const occurrence = withOffset(at(1, 10));
+  const { server, router } = await open([anEvent({
+    calendar: 'work', occurrence, place: 'Room 4', call: 'https://meet.example/x', people: [{ name: 'Ada', answer: 'declined' }, { email: 'me@example.org', me: true }], text: 'Bring the numbers.',
+  })]);
+  await press(/Review/);
+  expect(router.currentRoute.value.query).toMatchObject({ event: 'e1', at: occurrence });
+  expect(wordsOf(details())).toMatch(/Room 4 Work .*Ada ?Does not come ?me@example\.org \(you\).*Bring the numbers\./);
+  expect(control('Join the call').getAttribute('href')).toBe('https://meet.example/x');
+  expect(() => control('Edit the event')).toThrow();
+
+  await press('When to be reminded');
+  await press('30 minutes before');
+  await press('Only this time');
+  await press('When to be reminded');
+  await press('5 minutes before');
+  const plan = { calendar: 'work', uid: 'e1', workspace: 'one' };
+  expect(server.sent('PUT /api/schedule/plan')).toEqual([{ ...plan, remind: 30 }, { ...plan, occurrence, remind: 5 }]);
+});
+
+test('a reminder leads to its event also when that was moved meanwhile', async () => {
+  await open([anEvent()], { at: `/schedule?event=e1&at=${encodeURIComponent(withOffset(at(1, 7)))}` });
+  expect(details().getAttribute('aria-label')).toBe('Review');
+});
+
+test('an event of the person is changed, and its plan only when that changed', async () => {
+  const own = { id: 'e1', title: 'Review', start: withOffset(at(1, 10)), end: withOffset(at(1, 11)) };
+  const { server } = await open([anEvent({ plan: { calendar: 'own', uid: 'e1', workspace: 'one', remind: 10 } })], { 'GET /api/schedule/events/e1': own });
+  await press(/Review/);
+  await press('Edit the event');
+  await fill(field('Title'), 'Final review');
+  await press('Save');
+  expect(server.sent('PUT /api/schedule/events/e1')).toEqual([{ title: 'Final review', place: '', text: '', start: own.start, end: own.end }]);
+  expect(server.sent('PUT /api/schedule/plan')).toEqual([]);
+});
+
+test('one of a series can be deleted, and all of them after a question', async () => {
+  const occurrence = withOffset(at(1, 10));
+  const { server } = await open([anEvent({ occurrence })]);
+  await press(/Review/);
+  await press('More for the event');
+  await press('Delete only this one');
+  await press(/Review/);
+  await press('More for the event');
+  await press('Delete all of them');
+  expect(useDialogStore().active?.title).toBe('Delete “Review”?');
+  useDialogStore().accept();
+  await settle();
+  expect(server.calls.filter((c) => c.call === 'DELETE /api/schedule/events/e1').map((c) => c.query)).toEqual([{ occurrence }, {}]);
+});
+
+test('a new event is made with its reminder', async () => {
+  const { server } = await open([]);
+  await press('New entry');
+  expect((control('Add the event') as HTMLButtonElement).disabled).toBe(true);
+  await fill(field('Title'), 'Dentist');
+  await fill(field('Day'), '2030-03-04');
+  await fill(field('From'), '14:00');
+  await fill(field('To'), '14:45');
+  await press('Add the event');
+  expect(server.sent('POST /api/schedule/events')).toEqual([
+    { title: 'Dentist', place: '', text: '', start: withOffset(Date.parse('2030-03-04T14:00')), end: withOffset(Date.parse('2030-03-04T14:45')) },
+  ]);
+  expect(server.sent('PUT /api/schedule/plan')).toEqual([{ calendar: 'own', uid: 'new', workspace: 'one', all_day: false, remind: 10 }]);
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+test('an event whose reminder was not saved is not made twice', async () => {
+  let works = false;
+  const { server } = await open([], { 'PUT /api/schedule/plan': () => (works ? null : new Refusal(500, 'The disk is full.')), 'PUT /api/schedule/events/new': (e: object) => ({ id: 'new', ...e }) });
+  await press('New entry');
+  await fill(field('Title'), 'Dentist');
+  await press('Add the event');
+  expect(alerts()).toContain('It was not saved. The disk is full.');
+  works = true;
+  await press('Add the event');
+  expect(server.sent('POST /api/schedule/events')).toHaveLength(1);
+  expect(server.sent('PUT /api/schedule/events/new')).toHaveLength(1);
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+test('work that is put on the schedule is a task, and again and again a routine', async () => {
+  const { server } = await open([]);
+  for (const again of [false, true]) {
+    await press('New entry');
+    await fill(field('Title'), 'Check the links');
+    await fill(field('Day'), '2030-03-04');
+    await press('Start a task');
+    await fill(field('Time'), '07:30');
+    await fill(field('What the agent should do'), 'Look for links that are dead.');
+    if (again) {
+      await press('How often');
+      await press('Again and again');
+    }
+    await press(again ? 'Add the routine' : 'Add the task');
+  }
+  const common = { title: 'Check the links', prompt: 'Look for links that are dead.' };
+  expect(server.sent('POST /tasks')).toEqual([{ ...common, flow: 'implement', scheduled_at: withOffset(Date.parse('2030-03-04T07:30')) }]);
+  expect(server.sent('POST /routines')).toEqual([{ ...common, spawn_flow: 'implement', daily: expect.objectContaining({ at: '07:30' }) }]);
+});
+
+test('the week shows seven days, goes to the next one, and begins an entry where it is pressed', async () => {
+  const { server, router } = await open([], { at: '/schedule?tab=week&day=2027-01-06' });
+  const asked = () => server.calls.filter((c) => c.call === 'GET /api/schedule').at(-1)!.query;
+  expect(addDays(Date.parse(asked().from), 7)).toBe(Date.parse(asked().to));
+  const first = asked().from.slice(0, 10);
+  await press('The week after');
+  expect(asked().from.slice(0, 10)).toBe(dateField(addDays(Date.parse(`${first}T00:00`), 7)));
+  expect(router.currentRoute.value.query.tab).toBe('week');
+
+  const column = document.querySelectorAll('.week__column')[2];
+  const pressed = new MouseEvent('click', { bubbles: true });
+  Object.defineProperty(pressed, 'offsetY', { value: 44 * 13 + 30 });
+  column.dispatchEvent(pressed);
+  await settle();
+  expect(textIn(field('From'))).toBe('13:30');
+  expect(textIn(field('Day'))).toBe(dateField(addDays(Date.parse(`${first}T00:00`), 9)));
+});
+
+test('a routine is opened from the day on which it runs, and all of them have a tab', async () => {
+  const routine = aTask({ id: 'r1', kind: 'routine', title: 'Audit', routine_enabled: true, routine_daily: { at: '09:00', days: [], zone: 'UTC' }, routine_next_run: withOffset(at(1, 9)) });
+  await open([], { tasks: [routine] });
+  await press(/Audit/);
+  expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Edit the routine');
+  await press('Cancel');
+  document.querySelector<HTMLElement>('[role="tab"]:nth-child(3)')!.click();
+  await settle();
+  expect(control('Runs “Audit” on schedule')).toBeTruthy();
+});
+
+test('the browser is asked whether it may show reminders when the first one is set', async () => {
+  const ask = vi.fn(async () => 'granted');
+  vi.stubGlobal('Notification', { permission: 'default', requestPermission: ask });
+  await open([anEvent()]);
+  expect(ask).not.toHaveBeenCalled();
+  await press(/Review/);
+  await press('When to be reminded');
+  await press('When it begins');
+  expect(ask).toHaveBeenCalledTimes(1);
+});

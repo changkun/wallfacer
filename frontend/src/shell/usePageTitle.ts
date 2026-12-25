@@ -5,7 +5,7 @@ import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { pageOf } from './nav';
 
-/** Titles the browser's tab with the running tasks, the page and the workspace: "(2) Routines · demo · Wallfacer". */
+/** Titles the browser's tab with the running tasks, the page and the workspace: "(2) Schedule · demo · Wallfacer". */
 export function usePageTitle() {
   const route = useRoute();
   const tasks = useTaskStore();

@@ -13,7 +13,7 @@ export interface NavItem {
 /** At the top of the rail, below the search. */
 export const TOP_PAGES: NavItem[] = [
   { id: 'artifacts', label: 'Artifacts', to: '/artifacts', icon: 'artifacts' },
-  { id: 'routines', label: 'Routines', to: '/routines', icon: 'routines' },
+  { id: 'schedule', label: 'Schedule', to: '/schedule', icon: 'calendar' },
 ];
 
 /** The group below it. */

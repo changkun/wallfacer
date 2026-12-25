@@ -17,9 +17,9 @@ describe('the top bar', () => {
     useWorkspacesStore().workspaces = [{ id: 'one', name: 'demo', folders: ['/srv/demo'] } as Workspace];
     const { host, router } = await show(Topbar, { pinia, at: '/plan' });
     expect(host.querySelector('.crumb')!.textContent).toBe('demo›Plan');
-    await router.push('/routines');
+    await router.push('/schedule');
     await nextTick();
-    expect(host.querySelector('.crumb')!.textContent).toBe('demo›Routines');
+    expect(host.querySelector('.crumb')!.textContent).toBe('demo›Schedule');
   });
 
   it('shows the controls of the page while it is there', async () => {

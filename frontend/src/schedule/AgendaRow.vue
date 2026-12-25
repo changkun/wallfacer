@@ -1,0 +1,116 @@
+<script setup lang="ts">
+// An entry in the agenda: when, what, and that something happens then.
+import { computed } from 'vue';
+import { time } from '../lib/format';
+import { timesText } from '../routines/schedule';
+import AppIcon from '../ui/AppIcon.vue';
+import { coversDay, callIsOn, type Entry } from './entries';
+
+const props = defineProps<{ entry: Entry; day: number; now: number; chosen?: boolean }>();
+const emit = defineEmits<{ open: [] }>();
+
+const whole = computed(() => coversDay(props.entry, props.day));
+const from = computed(() => (whole.value ? 'All day' : props.entry.start < props.day ? `until ${time(props.entry.end)}` : time(props.entry.start)));
+const until = computed(() => (whole.value || props.entry.end === props.entry.start || props.entry.start < props.day ? '' : time(props.entry.end)));
+const facts = computed(() => {
+  const { event, task } = props.entry;
+  if (!task) return event?.place && !/^https?:/.test(event.place) ? event.place : '';
+  return task.kind === 'routine' ? `Routine · ${timesText(task)}` : 'The task starts';
+});
+const over = computed(() => props.entry.end <= props.now && !whole.value);
+</script>
+
+<template>
+  <li class="agenda-row" :class="{ over, chosen }">
+    <button type="button" class="agenda-row__open" :aria-current="chosen || undefined" @click="emit('open')">
+      <span class="agenda-row__time"><span>{{ from }}</span><span v-if="until" class="agenda-row__until">{{ until }}</span></span>
+      <AppIcon v-if="entry.task" class="agenda-row__mark" :name="entry.task.kind === 'routine' ? 'routines' : 'play'" :size="13" />
+      <span v-else class="agenda-row__color" :style="{ '--of': entry.color }" />
+      <span class="agenda-row__what">
+        <span class="agenda-row__title">{{ entry.title }}</span>
+        <span v-if="facts" class="agenda-row__facts">{{ facts }}</span>
+      </span>
+      <span v-if="entry.event?.plan?.remind !== undefined" class="agenda-row__bell" role="img" aria-label="You are reminded" title="You are reminded"><AppIcon name="bell" :size="13" /></span>
+    </button>
+    <a v-if="callIsOn(entry, now)" class="btn quiet" :href="entry.event!.call" target="_blank" rel="noopener noreferrer"><AppIcon name="call" :size="13" /> Join</a>
+  </li>
+</template>
+
+<style scoped>
+.agenda-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: var(--r-sm);
+}
+.agenda-row:hover {
+  background: var(--bg-hover);
+}
+.agenda-row.chosen {
+  background: var(--bg-active);
+}
+.agenda-row__open {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 72px 13px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 10px;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.agenda-row__time {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+.agenda-row__until {
+  color: var(--ink-3);
+}
+.agenda-row__mark {
+  color: var(--ink-3);
+}
+.agenda-row__color {
+  justify-self: center;
+  align-self: stretch;
+  width: 3px;
+  min-height: 18px;
+  border-radius: 2px;
+  background: var(--of, var(--accent));
+}
+.agenda-row__what {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.agenda-row__title,
+.agenda-row__facts {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agenda-row__title {
+  font-size: var(--fs-base);
+}
+.agenda-row__facts {
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+.agenda-row__bell {
+  color: var(--ink-3);
+}
+.agenda-row.over :is(.agenda-row__title, .agenda-row__time) {
+  color: var(--ink-3);
+}
+.agenda-row.over .agenda-row__color {
+  opacity: 0.45;
+}
+</style>

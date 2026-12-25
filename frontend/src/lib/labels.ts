@@ -1,7 +1,7 @@
 // The words the console shows for the values the server sends. A screen never
 // prints a value itself. Each table must name every value of its type, so the
 // type check fails when the server gains one.
-import type { FailureCategory, HarnessID, LandingProblem, LandingStep, Role, SandboxActivity, SignInFailure, TaskStatus } from '../api/types.gen';
+import type { Answer, FailureCategory, HarnessID, LandingProblem, LandingStep, Role, SandboxActivity, SignInFailure, TaskStatus } from '../api/types.gen';
 
 export type Tone = 'neutral' | 'run' | 'warn' | 'ok' | 'err' | 'pub';
 
@@ -75,6 +75,9 @@ export const ACTIVITY: Record<SandboxActivity, string> = {
 };
 
 export const ROLE: Record<Role, string> = { owner: 'Owner', member: 'Member' };
+
+/** What somebody said to an invitation. */
+export const ANSWER: Record<Answer, string> = { accepted: 'Comes', declined: 'Does not come', tentative: 'Comes perhaps' };
 
 export const SIGN_IN_FAILURE: Record<SignInFailure, string> = {
   declined: 'The sign-in was cancelled.',

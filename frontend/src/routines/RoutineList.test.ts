@@ -5,7 +5,7 @@ import type { Task } from '../api/types';
 import { time } from '../lib/format';
 import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
-import RoutinesPage from './RoutinesPage.vue';
+import RoutineList from './RoutineList.vue';
 
 const clock = (hour: number, minute = 0) => time(new Date(2026, 0, 1, hour, minute).getTime());
 const inMinutes = (n: number) => new Date(Date.now() + n * 60_000 + 500).toISOString();
@@ -25,7 +25,7 @@ async function open(routines: Task[], answers: Parameters<typeof serve>[0] = {})
   });
   const tasks = useTaskStore();
   tasks.replace(routines);
-  const page = await show(RoutinesPage, { pinia, at: '/routines' });
+  const page = await show(RoutineList, { pinia, at: '/schedule?tab=routines' });
   return { ...page, server, tasks };
 }
 const row = (name: string) => [...document.querySelectorAll('li')].find((el) => el.textContent!.includes(name))!;
@@ -53,7 +53,7 @@ test('the list follows a routine that is changed or added elsewhere', async () =
 test('a list that could not be loaded is not called empty', async () => {
   serve({ 'GET /api/flows': FLEETS, 'GET /tasks': new Refusal(500, 'The disk is full.') });
   await useTaskStore().refresh();
-  await show(RoutinesPage, { pinia, at: '/routines' });
+  await show(RoutineList, { pinia, at: '/schedule?tab=routines' });
   expect(alerts()[0]).toContain('The routines could not be loaded. The disk is full.');
   expect(document.body.textContent).not.toContain('No routines yet');
 });
@@ -160,6 +160,6 @@ test('it asks before the page is left with a routine that is not saved', async (
   await settle();
   useDialogStore().dismiss();
   await leaving;
-  expect(router.currentRoute.value.path).toBe('/routines');
+  expect(router.currentRoute.value.path).toBe('/schedule');
   expect(textIn(field('Name'))).toBe('Three ideas');
 });

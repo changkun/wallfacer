@@ -22,7 +22,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/whiteboard', component: () => import('./whiteboard/WhiteboardPage.vue'), meta: needsWorkspace },
   { path: '/artifacts', component: () => import('./artifacts/ArtifactsView.vue'), meta: needsWorkspace },
   { path: '/agent-graph', component: () => import('./agents/AgentGraphPage.vue'), meta: needsWorkspace },
-  { path: '/routines', component: () => import('./routines/RoutinesPage.vue'), meta: needsWorkspace },
+  { path: '/schedule', component: () => import('./schedule/SchedulePage.vue'), meta: needsWorkspace },
   { path: '/mission', component: () => import('./mission/MapPage.vue'), meta: needsWorkspace },
   { path: '/analytics', component: () => import('./analytics/AnalyticsPage.vue'), meta: needsWorkspace },
   { path: '/settings', component: () => import('./settings/SettingsPage.vue') },
@@ -33,5 +33,6 @@ export const routes: RouteRecordRaw[] = [
   { path: '/workflows', redirect: '/agent-graph' },
   { path: '/flows', redirect: '/agent-graph' },
   { path: '/map', redirect: '/mission' },
+  { path: '/routines', redirect: { path: '/schedule', query: { tab: 'routines' } } },
   { path: '/:pathMatch(.*)*', component: () => import('./shell/UnknownPage.vue'), meta: { unknown: true } },
 ];

@@ -19,11 +19,11 @@ const rail = (props: { collapsed: boolean }, at = '/board') =>
   show(AppRail, { pinia, props, at });
 
 describe('the rail', () => {
-  it('has the search first, then Artifacts and Routines, and the other pages in a group below', async () => {
+  it('has the search first, then Artifacts and Schedule, and the other pages in a group below', async () => {
     const { host } = await rail({ collapsed: false });
     const groups = [...host.querySelectorAll('.rail-group')].map((g) => [...g.querySelectorAll('.nav-label')].map((l) => l.textContent));
     expect(groups).toEqual([
-      ['Search', 'Artifacts', 'Routines'],
+      ['Search', 'Artifacts', 'Schedule'],
       ['Chat', 'Plan', 'Shipping', 'Whiteboard', 'Board', 'Agents', 'Mission Control', 'Analytics'],
     ]);
   });

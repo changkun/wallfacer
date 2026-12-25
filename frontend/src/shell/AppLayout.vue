@@ -27,6 +27,7 @@ import WorkspaceDialog from './WorkspaceDialog.vue';
 import { usePageLoading } from './usePageLoading';
 import { usePageTitle } from './usePageTitle';
 import { useLiveTasks } from './useLiveTasks';
+import { useNotices } from './useNotices';
 import { useWorkspaceAddress } from './useWorkspaceAddress';
 
 const FOLDED_KEY = 'wallfacer-sidebar-collapsed';
@@ -42,6 +43,7 @@ const folded = ref(getStored(FOLDED_KEY) === '1');
 watch(folded, (on) => setStored(FOLDED_KEY, on ? '1' : '0'));
 
 useLiveTasks();
+useNotices();
 const connection = useConnection();
 const ready = useWorkspaceAddress();
 usePageTitle();

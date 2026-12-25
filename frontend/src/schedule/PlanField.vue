@@ -1,0 +1,88 @@
+<script setup lang="ts">
+// What should happen at an event. A choice is saved at once, for this event or for
+// each of its series.
+import { computed, ref } from 'vue';
+import { api } from '../api/client';
+import type { EventPlan, PlannedEvent } from '../api/types';
+import { askToNotify, notificationsRefused } from '../lib/notifications';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { useWorkspacesStore } from '../stores/workspaces';
+import { useAction } from '../ui/action';
+import AppSegments from '../ui/AppSegments.vue';
+import AppSelect from '../ui/AppSelect.vue';
+import { NO_REMINDER, reminders } from './reminders';
+
+const props = defineProps<{ event: PlannedEvent }>();
+const emit = defineEmits<{ saved: [] }>();
+
+const workspace = useOpenWorkspaceStore();
+const workspaces = useWorkspacesStore();
+
+const plan = computed(() => props.event.plan);
+// A plan for one alone was made on purpose, so that is what is changed first.
+const reach = ref<'all' | 'one'>(plan.value?.occurrence ? 'one' : 'all');
+const REACH = [{ value: 'all', label: 'Every time' }, { value: 'one', label: 'Only this time' }] as const;
+
+const remind = computed(() => plan.value?.remind ?? NO_REMINDER);
+const choices = computed(() => {
+  const usual = reminders(!!props.event.all_day);
+  return usual.some((c) => c.value === remind.value) ? usual : [...usual, { value: remind.value, label: `${remind.value} minutes before` }];
+});
+const elsewhere = computed(() => (plan.value && plan.value.workspace !== workspace.id
+  ? workspaces.workspaces.find((w) => w.id === plan.value!.workspace)?.name : ''));
+
+const saving = useAction(async (change: Partial<EventPlan>) => {
+  const { calendar, uid, occurrence, all_day } = props.event;
+  await api('PUT', '/api/schedule/plan', {
+    ...plan.value, calendar, uid, occurrence: reach.value === 'one' ? occurrence : undefined, workspace: workspace.id, all_day, ...change,
+  });
+  emit('saved');
+}, { failed: 'What should happen was not saved.' });
+
+function setReminder(minutes: number) {
+  if (minutes !== NO_REMINDER) void askToNotify();
+  void saving.run({ remind: minutes === NO_REMINDER ? undefined : minutes });
+}
+</script>
+
+<template>
+  <section class="plan-field" aria-label="What should happen">
+    <h3 class="plan-field__title">What should happen</h3>
+    <AppSegments v-if="event.occurrence" v-model="reach" label="For which of the series" :options="REACH" compact />
+    <div class="plan-field__row">
+      <span>Remind me</span>
+      <AppSelect :model-value="remind" :options="choices" aria-label="When to be reminded" small :disabled="saving.busy()" @update:model-value="setReminder" />
+    </div>
+    <p v-if="plan?.remind !== undefined && notificationsRefused()" class="plan-field__note">
+      This browser does not show notifications of Wallfacer. The reminder is shown on this page and, while no page is open, by the computer.
+    </p>
+    <p v-if="elsewhere" class="plan-field__note">Planned in the workspace {{ elsewhere }}. A change here moves it to this one.</p>
+  </section>
+</template>
+
+<style scoped>
+.plan-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.plan-field__title {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--ink-3);
+}
+.plan-field__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  align-self: stretch;
+}
+.plan-field__note {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+</style>

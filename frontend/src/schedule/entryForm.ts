@@ -1,0 +1,105 @@
+// What a person puts on the schedule, as the form holds it, and what is sent for
+// it. An event with a reminder is one of their own; a task is a task with a start
+// time, or a routine when it is to be done again and again.
+import type { Daily, OwnEvent } from '../api/types';
+import { addDays, dateField, dayNamedBy, timeField, withOffset, zoneHere } from '../lib/days';
+import { instant } from '../lib/format';
+import { NO_REMINDER, usualReminder } from './reminders';
+
+export interface EntryForm {
+  title: string;
+  /** Tell the person, or have agents do something. */
+  then: 'tell' | 'task';
+  /** "2026-12-25" */
+  day: string;
+  lastDay: string;
+  allDay: boolean;
+  /** "14:03" */
+  from: string;
+  /** One before "from" is on the day after. */
+  to: string;
+  again: boolean;
+  days: number[];
+  /** The last day on which it takes place, or ''. */
+  until: string;
+  place: string;
+  text: string;
+  remind: number;
+  prompt: string;
+  fleet: string;
+}
+
+const HOUR = 3_600_000;
+
+/** Begins at the next full hour, or at the moment that was chosen. */
+export function emptyEntry(now: number, at?: number): EntryForm {
+  const start = at ?? new Date(now + HOUR).setMinutes(0, 0, 0);
+  return {
+    title: '', then: 'tell', day: dateField(start), lastDay: dateField(start), allDay: false, from: timeField(start), to: timeField(start + HOUR),
+    again: false, days: [], until: '', place: '', text: '', remind: usualReminder(false), prompt: '', fleet: 'implement',
+  };
+}
+
+export function entryFormOf(event: OwnEvent, remind: number | undefined): EntryForm {
+  const [start, end] = event.all_day ? [dayNamedBy(event.start), addDays(dayNamedBy(event.end), -1)] : [instant(event.start), instant(event.end)];
+  return {
+    ...emptyEntry(start, start), title: event.title, allDay: !!event.all_day, day: dateField(start), lastDay: dateField(event.all_day ? end : start),
+    ...(event.all_day ? {} : { from: timeField(start), to: timeField(end) }),
+    again: !!event.repeat, days: event.repeat?.days ?? [], until: event.until ? dateField(instant(event.until)) : '',
+    place: event.place ?? '', text: event.text ?? '', remind: remind ?? NO_REMINDER,
+  };
+}
+
+const at = (day: string, time: string) => new Date(`${day}T${time}`).getTime();
+
+const daily = (form: EntryForm, time: string): Daily => ({ at: time, days: form.days, zone: zoneHere() });
+
+/** Why the form cannot be sent yet, or ''. */
+export function problemOfEntry(form: EntryForm, now: number): string {
+  const task = form.then === 'task';
+  if (!form.title.trim()) return 'Write what it is.';
+  if (!form.day || (!form.allDay && !form.from) || (!task && !form.allDay && !form.to)) return 'Choose the day and the time.';
+  if (task && !form.prompt.trim()) return 'Write what the agent should do.';
+  if (task && !form.again && at(form.day, form.from) < now) return 'Choose a time that is still to come.';
+  if (!task && form.allDay && !form.again && form.lastDay < form.day) return 'The last day is before the first.';
+  if (!task && form.again && form.until && form.until < form.day) return 'It ends before it begins.';
+  return '';
+}
+
+/** Which day, which time and how often, for whether any of them was changed. */
+const times = ({ day, lastDay, allDay, from, to, again, days }: EntryForm) => JSON.stringify([day, lastDay, allDay, from, to, again, days]);
+
+/** The event that the form describes. One whose times were not touched keeps them, also when they are those of another time zone. */
+export function eventOf(form: EntryForm, before?: { form: EntryForm; event: OwnEvent }): Omit<OwnEvent, 'id'> {
+  const same = before && times(before.form) === times(form);
+  return {
+    title: form.title.trim(), place: form.place.trim(), text: form.text.trim(),
+    ...(same ? timesOfEvent(before.event) : newTimes(form)),
+    ...(form.again && form.until ? { until: withOffset(at(form.until, '23:59')) } : {}),
+  };
+}
+
+const timesOfEvent = ({ start, end, all_day, repeat }: OwnEvent) => ({ start, end, all_day, repeat });
+
+function newTimes(form: EntryForm): Pick<OwnEvent, 'start' | 'end' | 'all_day' | 'repeat'> {
+  if (form.allDay) {
+    const last = form.again ? form.day : form.lastDay;
+    return {
+      start: withOffset(at(form.day, '00:00')), end: withOffset(addDays(at(last, '00:00'), 1)), all_day: true,
+      ...(form.again ? { repeat: daily(form, '00:00') } : {}),
+    };
+  }
+  const start = at(form.day, form.from);
+  const end = at(form.day, form.to);
+  return {
+    start: withOffset(start), end: withOffset(end < start ? addDays(end, 1) : end),
+    ...(form.again ? { repeat: daily(form, form.from) } : {}),
+  };
+}
+
+/** The request that makes the task or the routine. */
+export function workOf(form: EntryForm): { path: string; body: Record<string, unknown> } {
+  const common = { title: form.title.trim(), prompt: form.prompt.trim() };
+  if (form.again) return { path: '/routines', body: { ...common, spawn_flow: form.fleet, daily: daily(form, form.from) } };
+  return { path: '/tasks', body: { ...common, flow: form.fleet, scheduled_at: withOffset(at(form.day, form.from)) } };
+}

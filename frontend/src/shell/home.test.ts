@@ -29,8 +29,8 @@ describe('the bare address', () => {
   });
 
   it('keeps the workspace a link names', async () => {
-    await open('/routines?ws=one');
-    expect((await open('/?ws=two')).currentRoute.value.fullPath).toBe('/routines?ws=two');
+    await open('/shipping?ws=one');
+    expect((await open('/?ws=two')).currentRoute.value.fullPath).toBe('/shipping?ws=two');
   });
 
   it('is never where an unknown page is remembered', async () => {

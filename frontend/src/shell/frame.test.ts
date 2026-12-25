@@ -218,13 +218,13 @@ it('the title counts the running tasks and names the page and the workspace', as
   const { createApp } = await import('vue');
   const { createMemoryHistory, createRouter } = await import('vue-router');
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:rest(.*)*', component: titled }] });
-  await router.push('/routines');
+  await router.push('/schedule');
   const app = createApp(titled).use(pinia).use(router).use(head);
   app.mount(document.createElement('div'));
   await settle();
-  expect(document.title).toBe('Routines · app · Wallfacer');
+  expect(document.title).toBe('Schedule · app · Wallfacer');
   useTaskStore().replace([task, { ...task, id: 'b' }]);
   await settle();
-  expect(document.title).toBe('(2) Routines · app · Wallfacer');
+  expect(document.title).toBe('(2) Schedule · app · Wallfacer');
   app.unmount();
 });
