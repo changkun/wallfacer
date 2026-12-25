@@ -126,6 +126,9 @@ committed: the commit log already holds that.
 - `POST /api/tasks` and `POST /api/tasks/batch` take the harness and the
   dependencies of a task as well, and create it complete or not at all.
 
+- `wallfacer_tasks_total` leaves out the records that tests of a harness left as
+  tasks in earlier versions, as every other count does.
+
 - `PATCH /api/routines/{id}` changes the prompt of a routine and what its tasks are
   given. It was in the documentation and answered 405.
 
