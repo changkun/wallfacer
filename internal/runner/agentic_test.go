@@ -75,7 +75,7 @@ func TestAgenticModelConfig(t *testing.T) {
 	})
 
 	t.Run("key plus base url routes through lux at the gateway root", func(t *testing.T) {
-		// The .env carries the anthropic-wire URL the container harness
+		// The .env carries the anthropic-wire URL the CLI
 		// dials; the model leg must reduce it to the gateway root the
 		// lux-native dialect lives under.
 		r := &Runner{envFile: writeEnvFile(t,
@@ -124,10 +124,10 @@ func TestAgenticModelConfig(t *testing.T) {
 // flow is marked Agentic. The runner must route it through the topos
 // agent-graph runtime (with the deterministic test model), reach done via the
 // normal state machine, record the final text, and persist a trace graph with
-// the expected two-node / one-next-edge shape. No container backend is invoked.
+// the expected two-node / one-next-edge shape. No process is started.
 // TestRun_NativeToposHarnessReachesDoneInProcess covers the native-harness
 // dispatch: a plain implement-path task pinned to the topos harness runs
-// in-process as a single topos agent (zero container launches), reaches done, and
+// in-process as a single topos agent (zero agent launches), reaches done, and
 // persists a one-node trace (no delegation edges). End-to-end worktree
 // execution (the agent's tools running in the worktree via topos Options.Workdir)
 // is proven directly at the agentgraph layer by TestRunAgent_WithWorktreeExecutesInRepo,
@@ -160,9 +160,9 @@ func TestRun_NativeToposHarnessReachesDoneInProcess(t *testing.T) {
 	if updated.Result == nil || *updated.Result == "" {
 		t.Error("result was not recorded")
 	}
-	// The native harness runs in-process via topos; it must not launch a container.
+	// The native harness runs in-process via topos; it must not launch an agent.
 	if n := len(filterTaskCalls(backend.RunArgsCalls())); n != 0 {
-		t.Errorf("expected 0 container launches for the native topos harness, got %d", n)
+		t.Errorf("expected 0 agent launches for the native topos harness, got %d", n)
 	}
 
 	if updated.Trace == nil {
@@ -222,9 +222,9 @@ func TestRun_AgenticFlowReachesDoneWithTrace(t *testing.T) {
 		t.Error("result was not recorded")
 	}
 	// The agentic path runs in-process via topos; it must not touch the
-	// container backend at all.
+	// backend at all.
 	if n := len(filterTaskCalls(backend.RunArgsCalls())); n != 0 {
-		t.Errorf("expected 0 container launches for an agentic flow, got %d", n)
+		t.Errorf("expected 0 agent launches for an agentic flow, got %d", n)
 	}
 
 	if updated.Trace == nil {

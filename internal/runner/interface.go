@@ -20,9 +20,8 @@ import (
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
-// Interface is the set of methods on *Runner that internal/handler/ calls. It
-// allows tests to substitute a lightweight mock without spinning up a real
-// container runtime.
+// Interface is the set of methods on *Runner that internal/handler/ calls. Tests
+// put a stand-in from runnertest in its place, which starts no agent.
 type Interface interface {
 	// Task execution.
 	RunBackground(taskID uuid.UUID, prompt, sessionID string, resumedFromWaiting bool)
@@ -34,12 +33,12 @@ type Interface interface {
 	CleanupWorktrees(taskID uuid.UUID, worktreePaths map[string]string, branchName string)
 	CollectWorktrees()
 
-	// Container management.
+	// The agents that run.
 	ListProcesses() ([]executor.Process, error)
 	TaskLogReader(taskID uuid.UUID) *livelog.Reader
 	StopAgents(taskID uuid.UUID)
 
-	// Container circuit breaker.
+	// The circuit breaker of launches.
 	LaunchBreakerAllow() bool
 	LaunchBreakerState() string
 	LaunchBreakerFailures() int

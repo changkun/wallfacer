@@ -33,7 +33,7 @@ func resolveTestCmd(cmd string) string {
 }
 
 // runnerWithCmd creates a minimal Runner backed by a fresh store using the
-// given container command string. No workspaces are configured, which is fine
+// given agent command. No workspaces are configured, which is fine
 // for commit message generation tests that don't touch git worktrees.
 func runnerWithCmd(t *testing.T, cmd string) *Runner {
 	t.Helper()
@@ -58,7 +58,7 @@ func runnerWithCmd(t *testing.T, cmd string) *Runner {
 }
 
 // validStreamJSON is a minimal well-formed stream-json result object that
-// generateCommitMessage expects to receive from the container.
+// generateCommitMessage expects to receive from the agent.
 const validStreamJSON = `{"result":"Add authentication endpoint","session_id":"abc123","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001}`
 
 // ---------------------------------------------------------------------------
@@ -66,7 +66,7 @@ const validStreamJSON = `{"result":"Add authentication endpoint","session_id":"a
 // ---------------------------------------------------------------------------
 
 // TestGenerateCommitMessageSuccess verifies that a valid stream-json response
-// from the container is parsed and its result returned as the commit message.
+// from the agent is parsed and its result returned as the commit message.
 func TestGenerateCommitMessageSuccess(t *testing.T) {
 	cmd := fakeCmdScript(t, validStreamJSON, 0)
 	runner := runnerWithCmd(t, cmd)
@@ -119,7 +119,7 @@ func TestGenerateCommitMessageErrorsOnBlankResult(t *testing.T) {
 }
 
 // TestGenerateCommitMessageMultiline verifies that a multiline commit message
-// (subject + blank line + body) produced by the container is returned intact.
+// (subject + blank line + body) produced by the agent is returned intact.
 func TestGenerateCommitMessageMultiline(t *testing.T) {
 	// JSON \n sequences decode to real newlines via json.Unmarshal.
 	multilineResult := `{"result":"Add auth endpoint\n\nImplements OAuth2 flow.\nUpdates token validation.","session_id":"abc","stop_reason":"end_turn","is_error":false}`
@@ -368,9 +368,7 @@ func TestCommitPipelineEmitsStageRebaseMergeCleanupSpans(t *testing.T) {
 
 // TestGenerateCommitMessageRespectsCallerContext verifies that
 // generateCommitMessage returns promptly when the caller-supplied context is
-// cancelled. The commit container is intentionally not registered in
-// r.taskContainers (to avoid overwriting the main execution container entry
-// used by StreamLogs), so cancellation relies on exec.CommandContext.
+// cancelled.
 func TestGenerateCommitMessageRespectsCallerContext(t *testing.T) {
 	cmd := fakeBlockingCmd(t)
 	runner := runnerWithCmd(t, cmd)
@@ -391,7 +389,7 @@ func TestGenerateCommitMessageRespectsCallerContext(t *testing.T) {
 	// Give the goroutine a moment to start.
 	time.Sleep(200 * time.Millisecond)
 
-	// Cancel the context — the blocking container should be terminated.
+	// Cancel the context — the blocking agent should be terminated.
 	cancel()
 
 	select {

@@ -38,7 +38,7 @@ const happyHeadlessStdout = `{"type":"result","subtype":"success","is_error":fal
 const tokenLimitStdout = `{"type":"result","subtype":"error","is_error":true,"result":"rate limit exceeded","session_id":"s-1","stop_reason":"","total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0}}
 `
 
-func TestRunAgent_ContainerNameHasUUIDSuffix(t *testing.T) {
+func TestRunAgent_AgentNameHasUUIDSuffix(t *testing.T) {
 	r, backend, _ := newAgentTestRunner(t)
 	backend.responses = []LaunchResponse{{Stdout: []byte(happyHeadlessStdout)}}
 
@@ -57,7 +57,7 @@ func TestRunAgent_ContainerNameHasUUIDSuffix(t *testing.T) {
 	}
 	re := regexp.MustCompile(`^wallfacer-t-title-[0-9a-f]{8}$`)
 	if !re.MatchString(calls[0].Name) {
-		t.Fatalf("container name = %q, want wallfacer-t-title-<uuid8>", calls[0].Name)
+		t.Fatalf("agent name = %q, want wallfacer-t-title-<uuid8>", calls[0].Name)
 	}
 }
 
@@ -133,7 +133,7 @@ func TestRunAgent_HarnessPinOverridesTaskSandbox(t *testing.T) {
 
 // TestRunAgent_PromptTmplPrepend verifies a user-authored agent
 // with a non-empty PromptTmpl prepends that body to the caller's
-// prompt before handing it to the container CLI. Built-in roles
+// prompt before handing it to the agent CLI. Built-in roles
 // leave PromptTmpl empty, so the default path is unaffected.
 func TestRunAgent_PromptTmplPrepend(t *testing.T) {
 	r, backend, _ := newAgentTestRunner(t)
@@ -157,7 +157,7 @@ func TestRunAgent_PromptTmplPrepend(t *testing.T) {
 		t.Fatalf("expected 1 Launch call, got %d", len(calls))
 	}
 	joined := strings.Join(calls[0].Args, " ")
-	// The preamble must reach the container verbatim, separated
+	// The preamble must reach the agent verbatim, separated
 	// from the user prompt by a blank line.
 	want := "You are a terse reviewer.\nReply in bullet points.\n\nreview this diff"
 	if !strings.Contains(joined, want) {

@@ -33,7 +33,7 @@ type LaunchCall struct {
 
 // MockSandboxBackend implements SandboxBackend for tests. It pops pre-configured
 // LaunchResponse entries from a queue and records all Launch calls so tests
-// can assert on the exact container spec and args passed.
+// can assert on the exact agent spec and args passed.
 type MockSandboxBackend struct {
 	mu        sync.Mutex
 	responses []LaunchResponse
@@ -72,7 +72,7 @@ func (m *MockSandboxBackend) Launch(_ context.Context, spec executor.Spec) (exec
 	return h, nil
 }
 
-// List returns an empty container list.
+// List returns an empty agent list.
 func (m *MockSandboxBackend) List(_ context.Context) ([]executor.Process, error) {
 	return nil, nil
 }

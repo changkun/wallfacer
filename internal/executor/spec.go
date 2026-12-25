@@ -3,13 +3,10 @@
 
 package executor
 
-// Spec is a declarative description of a host process launch: the
+// Spec describes the launch of a host process: the
 // agent binary is selected by Env["WALLFACER_AGENT"], invoked with Cmd, in
 // WorkDir, with Env (and EnvFile) merged into its environment. Labels carry
 // task metadata surfaced by List().
-//
-// The container-era fields (image, volumes, network, resource limits,
-// entrypoint) were removed when wallfacer moved to host-only execution.
 type Spec struct {
 	Name    string            // process / handle name
 	Labels  map[string]string // task metadata (e.g. wallfacer.task.id)

@@ -8,32 +8,30 @@ import (
 	"io"
 )
 
-// Backend launches and lists sandbox containers.
+// Backend starts agents and lists the ones that run.
 type Backend interface {
-	// Launch starts a new sandbox container from the given spec and returns
-	// a handle for interacting with it.
+	// Launch starts an agent and returns a handle to watch and stop it.
 	Launch(ctx context.Context, spec Spec) (Handle, error)
-	// List returns info about all running wallfacer containers.
+	// List describes the agents that run.
 	List(ctx context.Context) ([]Process, error)
 }
 
-// Handle is a stateful reference to a running sandbox container.
+// Handle is a running agent.
 type Handle interface {
-	// Stdout returns a reader for the container's stdout stream.
+	// Stdout returns a reader for the agent's stdout stream.
 	Stdout() io.ReadCloser
-	// Stderr returns a reader for the container's stderr stream.
+	// Stderr returns a reader for the agent's stderr stream.
 	Stderr() io.ReadCloser
-	// Wait blocks until the container exits and returns its exit code.
+	// Wait blocks until the agent exits and returns its exit code.
 	Wait() (exitCode int, err error)
-	// Kill forcibly stops the container.
+	// Kill forcibly stops the agent.
 	Kill() error
-	// Name returns the container name.
+	// Name returns the name of the process.
 	Name() string
 }
 
-// WorkerStatsInfo is the legacy worker-stats response shape, retained as
-// the JSON contract for the runtime endpoint. Always zero under the host
-// backend.
+// WorkerStatsInfo is a part of the answer of the runtime endpoint. Agents have
+// no workers, so it is always zero.
 type WorkerStatsInfo struct {
 	Enabled       bool                       `json:"enabled"`
 	ActiveWorkers int                        `json:"active_workers"`
@@ -49,12 +47,11 @@ type ActivityCounter struct {
 	Execs   uint64 `json:"execs"`
 }
 
-// Process holds runtime metadata about a container, used by List()
-// and the container monitor UI.
+// Process describes a running agent. The debug endpoint answers with it.
 type Process struct {
-	ID     string `json:"id"`      // short container ID
-	Name   string `json:"name"`    // full container name (e.g. wallfacer-<slug>-<uuid8>)
-	TaskID string `json:"task_id"` // task UUID from label, empty if not a task container
+	ID     string `json:"id"`      // short name
+	Name   string `json:"name"`    // full name (e.g. wallfacer-<slug>-<uuid8>)
+	TaskID string `json:"task_id"` // task UUID from label, empty if it works on no task
 	Image  string `json:"image"`   // image name
 	State  string `json:"state"`   // running | exited | paused | …
 	Status string `json:"status"`  // human-readable status (e.g. "Up 5 minutes")

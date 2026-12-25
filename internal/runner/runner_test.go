@@ -58,7 +58,7 @@ func setupTestRepo(t *testing.T) string {
 }
 
 // setupTestRunner creates a Store and Runner for testing.
-// The container command is a dummy since we're testing host-side operations.
+// The agent command is a dummy since we're testing host-side operations.
 func setupTestRunner(t *testing.T, workspaces []string) (*store.Store, *Runner) {
 	t.Helper()
 	return setupTestRunnerWithManager(t, workspaces, nil)
@@ -879,7 +879,7 @@ func TestConcurrentCompleteTaskCommitErrorPropagated(t *testing.T) {
 	gitRun(t, repo, "add", ".")
 	gitRun(t, repo, "commit", "-m", "conflicting change on main")
 	// The commit pipeline should fail because the rebase will encounter a
-	// conflict that the test runner can't resolve (no container available).
+	// conflict that the test runner can't resolve (no agent available).
 	commitErr := runner.Commit(task.ID, "")
 	if commitErr == nil {
 		t.Fatal("expected Commit to return an error for conflicting changes, got nil")
@@ -971,7 +971,7 @@ func TestRunnerShutdownWaitsForBackground(t *testing.T) {
 	started := make(chan struct{})
 	finish := make(chan struct{})
 	// Directly manipulate backgroundWg to simulate an in-flight background
-	// goroutine (e.g. oversight generation) without launching a real container.
+	// goroutine (e.g. oversight generation) without launching a real agent.
 	r.backgroundWg.Add("test:goroutine")
 	go func() {
 		defer r.backgroundWg.Done("test:goroutine")

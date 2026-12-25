@@ -199,7 +199,7 @@ func (r *Runner) buildActivityLog(ctx context.Context, taskID uuid.UUID, fromTur
 
 // buildTurnTimestamps maps turn number → timestamp by scanning span_start
 // events for the "agent_turn" phase. Using span_start times (when the
-// container began) rather than output event times (when the container
+// agent began) rather than output event times (when the agent
 // finished) ensures that phase timestamps align with span.StartedAt in the
 // flamegraph, preventing the first span of each phase from being
 // misattributed to the preceding phase.
@@ -562,7 +562,7 @@ func parseOversight(answer string) (any, error) {
 	return phases, nil
 }
 
-// runOversightAgent runs a lightweight agent container with the activity log and
+// runOversightAgent asks an agent about the activity log and
 // parses the structured JSON it produces. agent is the sub-agent activity used for
 // usage attribution (SandboxActivityOversight or SandboxActivityOversightTest).
 func (r *Runner) runOversightAgent(taskID uuid.UUID, agent store.SandboxActivity, activities []turnActivity) ([]store.OversightPhase, error) {
@@ -585,7 +585,7 @@ func (r *Runner) runOversightAgent(taskID uuid.UUID, agent store.SandboxActivity
 		SmallModel: true,
 	})
 	if err != nil {
-		logger.Runner.Warn("oversight: agent container failed",
+		logger.Runner.Warn("oversight: agent failed",
 			"task", taskID, "agent", agent, "error", err)
 		return nil, err
 	}

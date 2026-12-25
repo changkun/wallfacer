@@ -408,7 +408,7 @@ func TestCommitPipelineNonGitWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Simulate Claude modifying files inside the snapshot (the "container").
+	// Simulate Claude modifying files inside the snapshot.
 	snapshotPath := wt[ws]
 	if err := os.WriteFile(filepath.Join(snapshotPath, "app.txt"), []byte("modified\n"), 0644); err != nil {
 		t.Fatal(err)
@@ -448,7 +448,7 @@ func TestCommitPipelineNonGitWorkspace(t *testing.T) {
 }
 
 // TestRunEndToEndNonGitWorkspace verifies that the full Run() → commit flow
-// works for a non-git workspace: the container (fake) triggers end_turn,
+// works for a non-git workspace: the agent (fake) triggers end_turn,
 // and the snapshot changes are extracted back to the original directory.
 func TestRunEndToEndNonGitWorkspace(t *testing.T) {
 	ws := t.TempDir() // non-git workspace

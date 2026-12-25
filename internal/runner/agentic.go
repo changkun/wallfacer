@@ -69,7 +69,7 @@ func inProcessFailure(err error) failure {
 }
 
 // gatewayRoot reduces the .env's ANTHROPIC_BASE_URL, which is shaped for the
-// container harness (Claude Code dials the gateway's anthropic-wire door, e.g.
+// CLIs (Claude Code dials the gateway's anthropic-wire door, e.g.
 // https://api.latere.ai/v1/models/anthropic), to the gateway root the
 // lux-native dialect (POST /lux/v1/generate) lives under, e.g.
 // https://api.latere.ai/v1/models. Only the trailing /anthropic door segment

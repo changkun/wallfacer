@@ -24,8 +24,8 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// BoardManifest is the JSON structure written to board.json inside each
-// task container, giving Claude visibility into sibling tasks on the board.
+// BoardManifest is the JSON structure written to board.json for each agent
+// that works on a task. It shows the agent the other tasks of the workspace.
 type BoardManifest struct {
 	GeneratedAt time.Time   `json:"generated_at"`
 	SelfTaskID  string      `json:"self_task_id"`
@@ -264,7 +264,6 @@ func logBoardManifestSizeWarning(sizes []struct {
 
 // writeBoardDir writes board.json to a new temp directory under baseDir and
 // returns the directory path. The caller must defer os.RemoveAll(dir).
-// baseDir must be a path accessible to Docker bind mounts (e.g. under $HOME).
 // When baseDir is empty, os.TempDir() is used as the fallback.
 func writeBoardDir(data []byte, baseDir string) (string, error) {
 	dir, err := os.MkdirTemp(baseDir, "wallfacer-board-*")

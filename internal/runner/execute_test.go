@@ -21,7 +21,7 @@ import (
 )
 
 // setupRunnerWithCmd creates a Store and Runner for testing with a custom
-// container command. Useful when tests need to control container output.
+// agent command. Useful when tests need to control agent output.
 // Accepts testing.TB so it can be used from both *testing.T and *testing.B.
 func setupRunnerWithCmd(t testing.TB, workspaces []string, cmd string) (*store.Store, *Runner) {
 	t.Helper()
@@ -62,7 +62,7 @@ func setupRunnerWithCmd(t testing.TB, workspaces []string, cmd string) (*store.S
 	return s, r
 }
 
-// JSON fixtures for container output tests.
+// JSON fixtures for agent output tests.
 const (
 	endTurnOutput   = `{"result":"task complete","session_id":"sess1","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001}`
 	waitingOutput   = `{"result":"need feedback","session_id":"sess1","stop_reason":"","is_error":false,"total_cost_usd":0.001}`
@@ -75,7 +75,7 @@ const (
 // ---------------------------------------------------------------------------
 
 // TestRunEndTurnTransitionsToDone verifies that Run moves the task to "done"
-// when the container exits with stop_reason=end_turn.
+// when the agent exits with stop_reason=end_turn.
 func TestRunEndTurnTransitionsToDone(t *testing.T) {
 	repo := setupTestRepo(t)
 	cmd := fakeCmdScript(t, endTurnOutput, 0)
@@ -491,7 +491,7 @@ func TestSyncWorktreesUnknownTask(t *testing.T) {
 	runner.SyncWorktrees(uuid.New(), "", "waiting")
 }
 
-// TestRunUsageAccumulation verifies that token usage returned by the container
+// TestRunUsageAccumulation verifies that token usage returned by the agent
 // is accumulated in the task store.
 func TestRunUsageAccumulation(t *testing.T) {
 	repo := setupTestRepo(t)
@@ -520,7 +520,7 @@ func TestRunUsageAccumulation(t *testing.T) {
 }
 
 // TestRunCostMultiTurn verifies that per-invocation cost and token values from
-// each container invocation are accumulated correctly. The agent's -p mode
+// each agent invocation are accumulated correctly. The agent's -p mode
 // reports per-invocation totals (not session-cumulative), so each turn's values
 // represent only that turn's consumption and should be summed directly.
 func TestRunCostMultiTurn(t *testing.T) {
@@ -560,7 +560,7 @@ func TestRunCostMultiTurn(t *testing.T) {
 
 // TestRunCostResumedFromWaiting verifies that cost/token values are summed
 // correctly when a task goes waiting → in_progress (feedback resume). Each
-// container invocation reports per-invocation values that are accumulated,
+// agent invocation reports per-invocation values that are accumulated,
 // including oversight sub-agent calls that are now also tracked.
 func TestRunCostResumedFromWaiting(t *testing.T) {
 	repo := setupTestRepo(t)
@@ -901,7 +901,7 @@ func TestRunTestRunFailVerdictWhenNoMarker(t *testing.T) {
 }
 
 // TestRunTestRunDefaultStopReasonSetsFail verifies that when the test
-// agent's container produces an empty stop_reason (the "default" case), the
+// agent produces an empty stop_reason (the "default" case), the
 // task is still correctly transitioned to "waiting" with last_test_result set
 // to "fail" — NOT left as "" ("unverified"). This covers the scenario where
 // the agent's --verbose flag appends extra JSON after the result message and
@@ -1261,7 +1261,7 @@ func TestSyncWorktreesConflictDirtyWorktreePreservesStash(t *testing.T) {
 func TestSyncWorktreesConflictHandedOffToAgent(t *testing.T) {
 	repo := setupTestRepo(t)
 
-	// First container invocation: resolver call — empty output causes an
+	// First agent invocation: resolver call — empty output causes an
 	// "empty output" error, simulating a resolver that cannot fix conflicts.
 	// Second invocation: Run() — returns waitingOutput so the task ends up
 	// in "waiting" (agent reviewed the conflict and needs user feedback).
@@ -1304,7 +1304,7 @@ func TestSyncWorktreesConflictHandedOffToAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// SyncWorktrees detects the conflict, the resolver fails (empty container
+	// SyncWorktrees detects the conflict, the resolver fails (empty agent
 	// output), and the new code hands off to Run() with a conflict prompt.
 	// Run() returns waitingOutput (stop_reason="") → task ends up in "waiting".
 	runner.SyncWorktrees(task.ID, "", "waiting")
@@ -1476,9 +1476,9 @@ func TestSyncWorktrees_PreservesTestVerdictAfterCleanSync(t *testing.T) {
 // Mock executor tests
 // ---------------------------------------------------------------------------
 
-// setupRunnerWithMockBackend creates a Store and Runner whose container calls
+// setupRunnerWithMockBackend creates a Store and Runner whose agent calls
 // are routed through the provided MockSandboxBackend instead of a real
-// container runtime. The runner still needs a real git workspace for worktree
+// process. The runner still needs a real git workspace for worktree
 // setup; pass a repo returned by setupTestRepo(t) (or nil for tasks that skip
 // worktree setup).
 func setupRunnerWithMockBackend(t testing.TB, workspaces []string, mock *MockSandboxBackend) (*store.Store, *Runner) {
@@ -1488,8 +1488,8 @@ func setupRunnerWithMockBackend(t testing.TB, workspaces []string, mock *MockSan
 	return s, r
 }
 
-// filterTaskCalls returns only Launch calls for task execution containers,
-// excluding oversight, title, and other background agent containers.
+// filterTaskCalls returns only Launch calls for task execution agents,
+// excluding oversight, title, and other background agents.
 func filterTaskCalls(calls []LaunchCall) []LaunchCall {
 	var filtered []LaunchCall
 	for _, c := range calls {

@@ -34,8 +34,7 @@ import (
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
-// ListProcesses returns structured info for each wallfacer container known
-// to the sandbox backend. Supports both Podman and Docker JSON output formats.
+// ListProcesses describes the agents that run.
 func (r *Runner) ListProcesses() ([]executor.Process, error) {
 	return r.backend.List(context.Background())
 }
@@ -53,10 +52,10 @@ type RunnerConfig struct {
 	EnvFile string
 	// DefaultEnvFile is the canonical config env file (typically
 	// <configDir>/.env). It is used as a fallback when EnvFile is set to an
-	// override path that has gone missing at container-launch time — e.g. a
+	// override path that has gone missing when an agent starts — e.g. a
 	// mktemp path under /var/folders that macOS's tmp-reaper purges after a few
-	// idle days, which otherwise kills long-idle scheduled tasks with an opaque
-	// podman "--env-file ... no such file" exit 125. Empty disables the fallback.
+	// idle days, which otherwise makes long-idle scheduled tasks fail. Empty disables
+	// the fallback.
 	DefaultEnvFile     string
 	Workspaces         []string // workspace directory paths
 	WorktreesDir       string
@@ -68,7 +67,7 @@ type RunnerConfig struct {
 	HostPiBinary       string           // optional override for the `pi` binary path
 	AgentNice          int              // niceness for agent processes (0 ⇒ default, negative disables)
 	MaxAgents          int              // global concurrent agent-process budget (0 ⇒ unlimited)
-	TmpDir             string           // base dir for ephemeral files bind-mounted into containers (must be Docker-accessible)
+	TmpDir             string           // base dir for the temporary files of agents
 	Prompts            *prompts.Manager // prompt template manager; nil = use prompts.Default
 	WorkspaceManager   *workspace.Manager
 	Reg                *metrics.Registry // optional metrics registry; nil disables metric collection
@@ -111,8 +110,8 @@ func defaultAgentsDir() string {
 	return filepath.Join(home, ".wallfacer", "agents")
 }
 
-// Runner orchestrates agent container execution for tasks.
-// It manages worktree isolation, container lifecycle, and the commit pipeline.
+// Runner has agents work on tasks. It manages their worktrees, their processes
+// and the commit pipeline.
 type Runner struct {
 	fixed            home // the only workspace of a runner without a workspace manager
 	envFile          string
@@ -126,8 +125,8 @@ type Runner struct {
 	repoMu           syncmap.Map[string, *sync.Mutex] // per-repo mutex for serializing rebase+merge
 	working          workingAgents                    // the agents that work on a task right now
 	oversightMu      syncmap.Map[string, *sync.Mutex] // per-task mutex for serializing oversight generation
-	launchCB         *circuitbreaker.Breaker          // circuit breaker for container launch operations
-	backend          executor.Backend                 // pluggable sandbox backend (local podman/docker, host, future: k8s)
+	launchCB         *circuitbreaker.Breaker          // circuit breaker for launches of task agents
+	backend          executor.Backend                 // starts the agents
 	backgroundWg     trackedwg.WaitGroup              // tracks fire-and-forget background goroutines
 	stopReasonMu     sync.RWMutex
 	onStopReason     func(taskID uuid.UUID, stopReason string)
@@ -154,15 +153,15 @@ func (r *Runner) ShutdownCtx() context.Context {
 	return r.shutdownCtx
 }
 
-// LaunchBreakerAllow returns true when the container circuit breaker
+// LaunchBreakerAllow reports whether the circuit breaker
 // permits a new launch. Use this in handlers before promoting a task to
 // in-progress to avoid firing launches that would immediately fail.
 func (r *Runner) LaunchBreakerAllow() bool {
 	return r.launchCB.Allow()
 }
 
-// LaunchBreakerOpen reports whether the container launch circuit breaker
-// is currently open (runtime considered unavailable). It reads the breaker
+// LaunchBreakerOpen reports whether the circuit breaker is open,
+// that is, whether agents failed to start again and again. It reads the breaker
 // state WITHOUT side effects — unlike LaunchBreakerAllow, it never consumes
 // the half-open probe or restarts the open window. Read-only callers such as
 // the Prometheus gauge (scraped on a fixed interval) must use this; calling the
@@ -172,14 +171,14 @@ func (r *Runner) LaunchBreakerOpen() bool {
 	return r.launchCB.State() != circuitbreaker.Closed
 }
 
-// LaunchBreakerState returns the human-readable state of the container
-// circuit breaker ("closed", "open", or "half-open").
+// LaunchBreakerState returns the state of the circuit breaker
+// ("closed", "open", or "half-open").
 func (r *Runner) LaunchBreakerState() string {
 	return r.launchCB.State().String()
 }
 
-// LaunchBreakerFailures returns the current consecutive failure count of
-// the container circuit breaker.
+// LaunchBreakerFailures returns the number of launches that failed in a
+// row.
 func (r *Runner) LaunchBreakerFailures() int {
 	return r.launchCB.Failures()
 }
@@ -209,8 +208,7 @@ func (r *Runner) notifyStopReason(taskID uuid.UUID, stopReason string) {
 	}
 }
 
-// SetAgentSession registers the agent session so that chat runs through
-// the long-lived agent-session worker container instead of ephemeral containers.
+// SetAgentSession registers the agent session that chat runs through.
 func (r *Runner) SetAgentSession(p *agentsession.Runtime) {
 	r.agentSession = p
 }
@@ -219,9 +217,8 @@ func (r *Runner) SetAgentSession(p *agentsession.Runtime) {
 // returning. Call this after the HTTP server has stopped accepting new requests
 // to ensure that oversight generation, title generation, and other
 // fire-and-forget work finishes before the process exits.
-// In-progress task containers are intentionally left running; they continue
-// to completion independently and will be recovered on the next server start.
-// must be called at most once.
+// Agents at work are stopped. Their tasks stay in progress in the store, and the
+// next start of the server recovers them. Further calls do nothing.
 func (r *Runner) Shutdown() {
 	r.shutdownOnce.Do(func() {
 		r.shutdownCancel()
@@ -347,7 +344,7 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 		logger.Runner.Warn("flows watcher: setup failed", "dir", flowsDir, "error", err)
 	}
 
-	// Initialize container circuit breaker.
+	// The circuit breaker for launches of task agents.
 	// Defaults: 5 consecutive failures trip the breaker; it stays open for
 	// 30 s before allowing a single probe (half-open).
 	// Both values can be overridden via environment variables.
@@ -417,7 +414,7 @@ func (r *Runner) WorkspaceManager() *workspace.Manager {
 	return r.workspaceManager
 }
 
-// EnvFile returns the path to the env file used for containers.
+// EnvFile returns the path to the env file with the settings of agents.
 func (r *Runner) EnvFile() string {
 	return r.envFile
 }
@@ -427,7 +424,7 @@ func (r *Runner) WorktreesDir() string {
 	return r.worktreesDir
 }
 
-// TmpDir returns the base directory for ephemeral files bind-mounted into containers.
+// TmpDir returns the base directory for the temporary files of agents.
 func (r *Runner) TmpDir() string {
 	return r.tmpDir
 }
@@ -437,13 +434,13 @@ func (r *Runner) Prompts() *prompts.Manager {
 	return r.promptsMgr
 }
 
-// SandboxBackend returns the sandbox backend used for container operations.
+// SandboxBackend returns the backend that starts the agents.
 func (r *Runner) SandboxBackend() executor.Backend {
 	return r.backend
 }
 
-// CodexAuthPath returns the validated host path used for codex auth cache
-// mounts, or an empty string when unavailable.
+// CodexAuthPath returns the validated host path of the codex auth
+// cache, or an empty string when unavailable.
 func (r *Runner) CodexAuthPath() string {
 	return r.hostCodexAuthPath()
 }

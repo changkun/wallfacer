@@ -134,7 +134,7 @@ func (m *MockRunner) ListProcesses() ([]executor.Process, error) { return nil, n
 // TaskLogReader returns nil in the mock (no live logs).
 func (m *MockRunner) TaskLogReader(_ uuid.UUID) *livelog.Reader { return nil }
 
-// StopAgents records a kill-container call.
+// StopAgents records the call.
 func (m *MockRunner) StopAgents(taskID uuid.UUID) {
 	m.mu.Lock()
 	m.StopAgentsCalls = append(m.StopAgentsCalls, taskID)
@@ -180,7 +180,7 @@ func (m *MockRunner) ShutdownCtx() context.Context { return context.Background()
 // WorktreesDir returns the configured worktrees directory.
 func (m *MockRunner) WorktreesDir() string { return m.WtDir }
 
-// TmpDir returns the base directory for ephemeral container-mounted files.
+// TmpDir returns no folder, which means the one of the system.
 func (m *MockRunner) TmpDir() string { return "" }
 
 // EnvFile returns the configured env file path.

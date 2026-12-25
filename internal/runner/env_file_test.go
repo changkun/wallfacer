@@ -12,7 +12,7 @@ import (
 )
 
 // newRunnerForArgTest creates a Runner for testing arg-building functions.
-// It does not need a real container runtime; the store is backed by a temp dir.
+// The store is backed by a temp dir.
 func newRunnerForArgTest(t *testing.T, cfg RunnerConfig) *Runner {
 	t.Helper()
 	dataDir := t.TempDir()
@@ -77,7 +77,7 @@ func TestResolveEnvFileFallback(t *testing.T) {
 			want:       gone,
 		},
 		{
-			name:       "empty config -> empty (no --env-file)",
+			name:       "empty config -> empty",
 			envFile:    "",
 			defaultEnv: defaultEnv,
 			want:       "",

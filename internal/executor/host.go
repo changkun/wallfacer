@@ -74,27 +74,21 @@ type HostBackendConfig struct {
 // without being fully starved.
 const DefaultAgentNice = 10
 
-// HostBackend runs the agent CLI directly as a host process — no container.
-// It reinterprets Spec fields as host semantics:
+// HostBackend runs the agent CLI as processes on the host. Of a [Spec],
 //
-//   - spec.Env["WALLFACER_AGENT"] selects the binary (claude or codex).
+//   - spec.Env["WALLFACER_AGENT"] names the harness, whose CLI is started.
 //   - spec.EnvFile is parsed and merged into cmd.Env.
 //   - spec.Env is overlaid on top (wins on collision).
 //   - spec.WorkDir becomes cmd.Dir and MUST be an absolute host path;
-//     a leftover container path (/workspace/...) is rejected so bugs in
-//     the caller's path translation fail fast instead of silently running
-//     in the wrong directory.
-//
-// spec.CPUs / spec.Memory / spec.Network / spec.Entrypoint / spec.Volumes /
-// spec.Labels are ignored by this backend (labels are surfaced via
-// Process.TaskID on List()).
+//     the path of a container (/workspace/...) is rejected.
+//   - spec.Labels name the task, which List() reports.
 type HostBackend struct {
 	binaries  map[harness.ID]string // empty path: not found when the server started
 	agentNice int                   // resolved niceness passed to applyAgentPriority (0 ⇒ disabled)
 	agentSem  chan struct{}         // global concurrency budget; nil ⇒ unlimited
 
 	procMu sync.Mutex
-	procs  map[string]*hostHandle // keyed by container name
+	procs  map[string]*hostHandle // keyed by name
 }
 
 // commands names the CLI of each harness that runs as a process, and the
@@ -204,8 +198,8 @@ func (b *HostBackend) Launch(ctx context.Context, spec Spec) (Handle, error) {
 	if harness.InProcess(agent) {
 		return nil, fmt.Errorf("host backend: unsupported agent %q", agent)
 	}
-	// Reject container paths early: a leftover /workspace/<basename> here
-	// would run the agent in the wrong directory and produce confusing diffs.
+	// Older versions stored paths of a container. An agent there would work in
+	// the wrong folder.
 	if strings.HasPrefix(spec.WorkDir, "/workspace/") || spec.WorkDir == "/workspace" {
 		return nil, fmt.Errorf("host backend: WorkDir %q is a container path; runner must translate to a host path", spec.WorkDir)
 	}
@@ -355,8 +349,7 @@ func (b *HostBackend) buildChildEnv(spec Spec) ([]string, error) {
 }
 
 // List returns info about the host processes currently tracked by the
-// backend. Image is reported as "host" so the container monitor UI can
-// distinguish these from podman-managed containers.
+// backend. Their Image is always "host".
 func (b *HostBackend) List(_ context.Context) ([]Process, error) {
 	b.procMu.Lock()
 	defer b.procMu.Unlock()

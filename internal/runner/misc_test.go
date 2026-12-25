@@ -139,7 +139,7 @@ func TestEnsureTaskWorktreesIdempotent(t *testing.T) {
 }
 
 // TestResolveConflictsSuccess verifies that resolveConflicts returns nil when
-// the container exits successfully with a valid result.
+// the agent exits successfully with a valid result.
 func TestResolveConflictsSuccess(t *testing.T) {
 	cmd := fakeCmdScript(t, endTurnOutput, 0)
 	s, r := setupRunnerWithCmd(t, nil, cmd)
@@ -222,7 +222,7 @@ func TestCommitNonExistentTask(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// runContainer
+// runAgent
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
@@ -264,7 +264,7 @@ func TestGenerateTitlePublishesLoadingState(t *testing.T) {
 	}
 }
 
-// TestGenerateTitleSuccess verifies that a valid container output sets the
+// TestGenerateTitleSuccess verifies that a valid agent output sets the
 // task title.
 func TestGenerateTitleSuccess(t *testing.T) {
 	cmd := fakeCmdScript(t, titleOutput, 0)
@@ -321,7 +321,7 @@ func TestGenerateTitleSkipsExistingTitle(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Should return immediately without calling the container.
+	// Should return immediately without calling the agent.
 	r.GenerateTitle(task.ID, task.Prompt)
 
 	updated, _ := s.GetTask(ctx, task.ID)
@@ -330,9 +330,9 @@ func TestGenerateTitleSkipsExistingTitle(t *testing.T) {
 	}
 }
 
-// TestGenerateTitleFallbackOnContainerError verifies that GenerateTitle does
-// not set a title (silently drops the error) when the container fails.
-func TestGenerateTitleFallbackOnContainerError(t *testing.T) {
+// TestGenerateTitleFallbackOnAgentError verifies that GenerateTitle does
+// not set a title (silently drops the error) when the agent fails.
+func TestGenerateTitleFallbackOnAgentError(t *testing.T) {
 	cmd := fakeCmdScript(t, "", 1) // always fails
 	s, r := setupRunnerWithCmd(t, nil, cmd)
 	ctx := context.Background()
@@ -346,11 +346,11 @@ func TestGenerateTitleFallbackOnContainerError(t *testing.T) {
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Title != "" {
-		t.Fatalf("expected empty title when container fails, got %q", updated.Title)
+		t.Fatalf("expected empty title when agent fails, got %q", updated.Title)
 	}
 }
 
-// TestGenerateTitleBlankResult verifies that a blank result from the container
+// TestGenerateTitleBlankResult verifies that a blank result from the agent
 // does not set the title.
 func TestGenerateTitleBlankResult(t *testing.T) {
 	blankOutput := `{"result":"","session_id":"s1","stop_reason":"end_turn","is_error":false}`
@@ -367,11 +367,11 @@ func TestGenerateTitleBlankResult(t *testing.T) {
 
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Title != "" {
-		t.Fatalf("expected empty title for blank container result, got %q", updated.Title)
+		t.Fatalf("expected empty title for blank agent result, got %q", updated.Title)
 	}
 }
 
-// TestGenerateTitleNDJSONOutput verifies that NDJSON output from the container
+// TestGenerateTitleNDJSONOutput verifies that NDJSON output from the agent
 // is parsed correctly and the result is used as the title.
 func TestGenerateTitleNDJSONOutput(t *testing.T) {
 	ndjson := `{"type":"system","subtype":"init"}
@@ -404,7 +404,7 @@ func TestGenerateTitleUnknownTask(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// runContainer additional paths
+// runAgent additional paths
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
@@ -533,9 +533,8 @@ func TestRunnerPendingGoroutines(t *testing.T) {
 	}
 }
 
-// TestContainerCircuitBreaker verifies that the container circuit breaker
-// accessors work correctly: Allow/Open/State/Failures/RecordContainerFailure.
-func TestContainerCircuitBreaker(t *testing.T) {
+// TestLaunchBreaker verifies the accessors of the circuit breaker.
+func TestLaunchBreaker(t *testing.T) {
 	_, r := setupTestRunner(t, nil)
 
 	// Initially circuit should be closed (Allow=true, Open=false).
@@ -555,17 +554,17 @@ func TestContainerCircuitBreaker(t *testing.T) {
 	// Record a failure.
 	r.launchCB.RecordFailure()
 	if r.LaunchBreakerFailures() != 1 {
-		t.Errorf("expected 1 failure after RecordContainerFailure, got %d", r.LaunchBreakerFailures())
+		t.Errorf("expected 1 failure after a failure, got %d", r.LaunchBreakerFailures())
 	}
 }
 
-// TestContainerCircuitOpen_DoesNotConsumeProbe verifies that the read-only
+// TestLaunchBreakerOpen_DoesNotConsumeProbe verifies that the read-only
 // LaunchBreakerOpen accessor (used by the Prometheus gauge on every scrape)
 // does not steal the half-open recovery probe. Before the fix it delegated to
 // the mutating Allow(), so a scrape on an elapsed-open breaker performed the
 // open->half-open transition itself, consuming the probe meant for a real
 // launch and making the gauge flap.
-func TestContainerCircuitOpen_DoesNotConsumeProbe(t *testing.T) {
+func TestLaunchBreakerOpen_DoesNotConsumeProbe(t *testing.T) {
 	_, r := setupTestRunner(t, nil)
 	// Trip the breaker after one failure with a short open window so a probe
 	// becomes available quickly.

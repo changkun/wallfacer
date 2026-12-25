@@ -20,7 +20,7 @@ func parseTitle(answer string) (any, error) {
 	return strings.TrimSpace(strings.Trim(strings.TrimSpace(answer), `"'`)), nil
 }
 
-// GenerateTitle runs a lightweight container to produce a 2-5 word
+// GenerateTitle has an agent write a 2-5 word
 // title summarizing the task prompt, then persists it via the store.
 func (r *Runner) GenerateTitle(taskID uuid.UUID, prompt string) {
 	task, err := r.taskStore(taskID).GetTask(r.shutdownCtx, taskID)

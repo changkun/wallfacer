@@ -365,14 +365,13 @@ func (r *Runner) recordUsage(taskID uuid.UUID, activity store.SandboxActivity, t
 	}))
 }
 
-// resolveEnvFile returns the env-file path to hand the sandbox backend,
+// resolveEnvFile returns the path of the env file for an agent,
 // guarding against a configured path that has vanished by launch time.
 //
 // The configured envFile may be overridden (via ENV_FILE / --env-file) to a
 // transient location — most notably a mktemp path under /var/folders that
 // macOS's periodic tmp-reaper purges after ~3 idle days. A long-idle scheduled
-// task that fires after that window would otherwise hand podman a dead
-// --env-file path and die with an opaque exit 125. When the configured path is
+// task that fires after that window would otherwise not start. When the configured path is
 // missing but the canonical default (<configDir>/.env) exists, fall back to it.
 //
 // The fallback only *redirects* to a known-good default; it never silently
