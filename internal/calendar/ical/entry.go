@@ -6,7 +6,6 @@ package ical
 import (
 	"cmp"
 
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -127,8 +126,7 @@ func callOf(c *component) string {
 	return cmp.Or(c.value("X-GOOGLE-CONFERENCE"), c.value("X-MICROSOFT-SKYPETEAMSMEETINGURL"))
 }
 
-// peopleOf returns those who were invited, with the one who did it. An event of one
-// person has none.
+// peopleOf returns those who were invited, with the one who did it.
 func peopleOf(c *component) []calendar.Person {
 	var people []calendar.Person
 	for p := range c.all("ATTENDEE") {
@@ -146,19 +144,11 @@ func peopleOf(c *component) []calendar.Person {
 		}
 		people = append(people, person)
 	}
-	organizer, ok := c.property("ORGANIZER")
-	if !ok || len(people) == 0 {
-		return people
+	host := calendar.Person{}
+	if organizer, ok := c.property("ORGANIZER"); ok {
+		host = personOf(organizer)
 	}
-	host := personOf(organizer)
-	if slices.ContainsFunc(people, func(p calendar.Person) bool {
-		// Without an address, as in iCloud, the name is all there is to know them by.
-		return strings.EqualFold(p.Email, host.Email) && (p.Email != "" || p.Name == host.Name)
-	}) {
-		return people
-	}
-	host.Answer = calendar.Accepted
-	return append([]calendar.Person{host}, people...)
+	return calendar.WithHost(host, people)
 }
 
 func personOf(p property) calendar.Person {

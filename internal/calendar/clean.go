@@ -69,3 +69,16 @@ func isGroupOrRoom(email string) bool {
 func (e Event) Declined() bool {
 	return slices.ContainsFunc(e.People, func(p Person) bool { return p.Me && p.Answer == Declined })
 }
+
+// WithHost returns the people of an event with the one who invited them, who often is
+// not in the list of a service. The event of one person has none.
+func WithHost(host Person, invited []Person) []Person {
+	if len(invited) == 0 || host == (Person{}) || slices.ContainsFunc(invited, func(p Person) bool {
+		// Without an address, as in iCloud, the name is all there is to know them by.
+		return strings.EqualFold(p.Email, host.Email) && (p.Email != "" || p.Name == host.Name)
+	}) {
+		return invited
+	}
+	host.Answer = Accepted
+	return append([]Person{host}, invited...)
+}
