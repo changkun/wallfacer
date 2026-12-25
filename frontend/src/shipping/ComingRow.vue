@@ -1,0 +1,22 @@
+<script setup lang="ts">
+// One piece of work on its way to a branch, wherever it is: in the line of this
+// wallfacer, in review, or in the merge queue of the host.
+import { computed } from 'vue';
+import { taskLink } from '../lib/links';
+import ShippingRow from './ShippingRow.vue';
+import { factOf, type Coming } from './facts';
+
+const props = defineProps<{ work: Coming; branch: string; /** Its name, when the workspace has several. */ repository?: string }>();
+const fact = computed(() => factOf(props.work, props.branch));
+const pull = computed(() => props.work.pull);
+const text = computed(() => [props.repository, !props.work.task && pull.value?.author, fact.value.text].filter(Boolean).join(' · '));
+</script>
+
+<template>
+  <ShippingRow
+    :dot="fact.dot" :name="work.task?.title || pull?.title || 'Untitled'" :to="work.task ? taskLink(work.task.id) : undefined" :href="pull?.url"
+    :mark="pull ? `#${pull.number}` : ''" :mark-href="work.task ? pull?.url : undefined" :fact="text"
+  >
+    <a v-if="pull?.waits_for_me" class="btn quiet" :href="`${pull.url}/files`" target="_blank" rel="noopener">Review</a>
+  </ShippingRow>
+</template>

@@ -20,6 +20,7 @@ export const TOP_PAGES: NavItem[] = [
 export const WORK_PAGES: NavItem[] = [
   { id: 'chat', label: 'Chat', to: '/chat', icon: 'chat' },
   { id: 'plan', label: 'Plan', to: '/plan', icon: 'plan' },
+  { id: 'shipping', label: 'Shipping', to: '/shipping', icon: 'shipping' },
   { id: 'whiteboard', label: 'Whiteboard', to: '/whiteboard', icon: 'whiteboard' },
   { id: 'board', label: 'Board', to: BOARD, icon: 'board' },
   { id: 'agent-graph', label: 'Agents', to: '/agent-graph', icon: 'graph' },

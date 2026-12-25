@@ -513,6 +513,9 @@ export type GraphNodeKind = 'spec' | 'task';
  */
 export type HarnessID = 'claude' | 'codex' | 'cursor' | 'opencode' | 'pi' | 'topos';
 
+/** A LandingStep is what is done with work at the head of the line. */
+export type LandingStep = 'base' | 'check' | 'commit' | 'here' | 'publish' | 'rebase';
+
 /** A Place is where a pull request is in the merge queue. */
 export interface MergeQueuePlace {
   position: number;
@@ -635,6 +638,22 @@ export interface RefinementSession {
   messages?: RefinementMessage[];
   result?: string;
   result_prompt?: string;
+}
+
+/** A ReleaseRequest is what a person chose in the dialog. */
+export interface ReleaseRequest {
+  folder: string;
+  commit: string;
+  version: string;
+  /** Notes is the message of the tag. A command writes its own. */
+  notes: string;
+}
+
+/** A ReleaseResult is a release that was made. */
+export interface ReleaseResult {
+  tag: string;
+  /** Output is what the command said, or empty. */
+  output: string;
 }
 
 /**
@@ -871,7 +890,7 @@ export interface ShippingComing {
    * is not in it. Step is what is done with the first one.
    */
   place: number;
-  step: string;
+  step?: LandingStep;
   /** Pull is the pull request, or null. */
   pull: ShippingPull | null;
 }
@@ -964,12 +983,18 @@ export interface ShippingRepository {
   /** in commits */
   waiting_total: number;
   /**
-   * Next are the versions that can follow. Releasable is the commit to release,
-   * or empty when none has passed its checks.
+   * Next are the versions that can follow, and none when no release is made from
+   * here. Releasable is the commit to release, or empty when none has passed its
+   * checks.
    */
   next: string[] | null;
   releasable: string;
   releases: ShippingRelease[] | null;
+  /**
+   * Command makes the release in place of wallfacer, and is empty when it only
+   * makes the tag.
+   */
+  command: string;
 }
 
 /** A TaskName is enough of a task to show it and to open it. */

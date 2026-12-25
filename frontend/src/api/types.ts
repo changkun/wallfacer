@@ -13,8 +13,10 @@ export type {
 } from './types.gen';
 import type { EnvConfig, HarnessID, ReviewTranscript as Transcript, TaskTrace as Trace, WorkspaceRecord, WorkspaceState as OpenWorkspace } from './types.gen';
 
-// Full is a type whose lists are never null: the server writes an empty one.
-type Full<T> = { [K in keyof T]: Exclude<T[K], null> extends (infer E)[] ? Full<E>[] : Exclude<T[K], null> };
+// Full is a type whose lists, at any depth, are never null: the server writes an
+// empty one.
+type Listed<T> = Exclude<T, null> extends unknown[] ? Exclude<T, null> : T;
+export type Full<T> = T extends (infer E)[] ? Full<E>[] : T extends object ? { [K in keyof T]: Full<Listed<T[K]>> } : T;
 
 export type Workspace = Full<WorkspaceRecord>;
 export type WorkspaceState = Omit<OpenWorkspace, 'workspace'> & { workspace: Workspace };

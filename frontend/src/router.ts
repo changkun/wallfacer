@@ -18,6 +18,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/board', component: () => import('./board/BoardPage.vue'), meta: needsWorkspace },
   { path: '/chat', component: () => import('./chat/ChatPage.vue'), meta: needsWorkspace },
   { path: '/plan', component: () => import('./plan/PlanPage.vue'), meta: needsWorkspace },
+  { path: '/shipping', component: () => import('./shipping/ShippingPage.vue'), meta: needsWorkspace },
   { path: '/whiteboard', component: () => import('./whiteboard/WhiteboardPage.vue'), meta: needsWorkspace },
   { path: '/artifacts', component: () => import('./artifacts/ArtifactsView.vue'), meta: needsWorkspace },
   { path: '/agent-graph', component: () => import('./agents/AgentGraphPage.vue'), meta: needsWorkspace },

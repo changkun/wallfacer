@@ -46,7 +46,7 @@ func titles(changes []shipping.Change) string {
 
 func TestCommitsAreShownAsTheirTask(t *testing.T) {
 	logo, menus := task("New logo"), task("Smaller menus")
-	r := one(t, shipping.Source{History: release.History{
+	r := one(t, shipping.Source{Tags: true, Command: "make release", History: release.History{
 		Waiting: commits("f e d c b"), WaitingTotal: 5, Next: []string{"v0.7.1"},
 		Releases: []release.Release{{Tag: "v0.7.0", Commits: commits("a9 a8 a7")}},
 	}},
@@ -59,6 +59,12 @@ func TestCommitsAreShownAsTheirTask(t *testing.T) {
 	}
 	if r.WaitingTasks != 1 || r.WaitingTotal != 5 || r.Releases[0].Tasks != 1 {
 		t.Errorf("%d tasks of %d commits wait, %d were released", r.WaitingTasks, r.WaitingTotal, r.Releases[0].Tasks)
+	}
+	if fmt.Sprint(r.Next) != "[v0.7.1]" || r.Command != "make release" {
+		t.Errorf("next is one of %v by %q", r.Next, r.Command)
+	}
+	if other := one(t, shipping.Source{History: release.History{Waiting: commits("f"), Next: []string{"v0.7.1"}}}); len(other.Next) != 0 {
+		t.Errorf("no release is made from here, and %v is offered", other.Next)
 	}
 	if r.Releasable != "f" {
 		t.Errorf("without checks, %q can be released", r.Releasable)

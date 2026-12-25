@@ -37,6 +37,21 @@ type TaskName struct {
 	Title string    `json:"title"`
 }
 
+// A LandingStep is what is done with work at the head of the line.
+//
+//ts:export
+type LandingStep string
+
+// The steps in their order.
+const (
+	StepCommit  LandingStep = "commit"
+	StepBase    LandingStep = "base"
+	StepRebase  LandingStep = "rebase"
+	StepCheck   LandingStep = "check"
+	StepPublish LandingStep = "publish"
+	StepHere    LandingStep = "here"
+)
+
 // Coming is one piece of work on its way to a branch.
 //
 //ts:export ShippingComing
@@ -45,8 +60,8 @@ type Coming struct {
 	Task       *TaskName `json:"task"`       // null for the pull request of somebody else
 	// Place is the place in the line of this wallfacer, from 1, or 0 when the work
 	// is not in it. Step is what is done with the first one.
-	Place int    `json:"place"`
-	Step  string `json:"step"`
+	Place int         `json:"place"`
+	Step  LandingStep `json:"step,omitempty"`
 	// Pull is the pull request, or null.
 	Pull *Pull `json:"pull"`
 }
@@ -90,11 +105,15 @@ type Repository struct {
 	Waiting      []Change `json:"waiting"`
 	WaitingTasks int      `json:"waiting_tasks"`
 	WaitingTotal int      `json:"waiting_total"` // in commits
-	// Next are the versions that can follow. Releasable is the commit to release,
-	// or empty when none has passed its checks.
+	// Next are the versions that can follow, and none when no release is made from
+	// here. Releasable is the commit to release, or empty when none has passed its
+	// checks.
 	Next       []string   `json:"next"`
 	Releasable string     `json:"releasable"`
 	Releases   []Released `json:"releases"`
+	// Command makes the release in place of wallfacer, and is empty when it only
+	// makes the tag.
+	Command string `json:"command"`
 }
 
 // HostProblem is why the state of a host is missing or old.
@@ -172,6 +191,10 @@ type Source struct {
 	OnHost  bool   // the remote is on a host that can be asked
 	History release.History
 	Known   Known
+	// Tags is true when releases are made by a tag here, and Command is the one
+	// that makes them, or empty.
+	Tags    bool
+	Command string
 }
 
 // Work is what a task did, or does, in one repository.
@@ -185,7 +208,7 @@ type Work struct {
 	PullID string
 	// Place and Step are where it is in the line of this wallfacer.
 	Place int
-	Step  string
+	Step  LandingStep
 }
 
 // Build makes the page from what is known.
@@ -203,7 +226,10 @@ func Build(sources []Source, work []Work) Page {
 func repository(s Source, work []Work) Repository {
 	r := Repository{
 		Folder: s.Folder, Name: s.Name, Branch: s.Branch, URL: s.URL,
-		Next: append([]string{}, s.History.Next...), WaitingTotal: s.History.WaitingTotal, Releases: []Released{},
+		Next: []string{}, WaitingTotal: s.History.WaitingTotal, Releases: []Released{}, Command: s.Command,
+	}
+	if s.Tags {
+		r.Next = append(r.Next, s.History.Next...)
 	}
 	if s.OnHost {
 		r.Problem = problemOf(s.Known.Err)
@@ -383,4 +409,24 @@ func (c Coming) distance() int {
 	default:
 		return 2 * step
 	}
+}
+
+// A ReleaseRequest is what a person chose in the dialog.
+//
+//ts:export
+type ReleaseRequest struct {
+	Folder  string `json:"folder"`
+	Commit  string `json:"commit"`
+	Version string `json:"version"`
+	// Notes is the message of the tag. A command writes its own.
+	Notes string `json:"notes"`
+}
+
+// A ReleaseResult is a release that was made.
+//
+//ts:export
+type ReleaseResult struct {
+	Tag string `json:"tag"`
+	// Output is what the command said, or empty.
+	Output string `json:"output"`
 }
