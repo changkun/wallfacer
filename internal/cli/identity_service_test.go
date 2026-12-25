@@ -73,8 +73,6 @@ func newIdentityService(t *testing.T) *identityService {
 			reply(w, map[string]any{"actor_token": s.token(t, ask.Audience), "expires_in": 300})
 		case "/userinfo":
 			reply(w, map[string]any{"sub": "u-1", "name": "Ada", "email": "ada@example.com"})
-		case "/me/integrations/github/token":
-			reply(w, map[string]any{"access_token": "gh-secret", "login": "ada-on-github"})
 		case "/.well-known/jwks.json":
 			jwks.Config.Handler.ServeHTTP(w, r)
 		default:

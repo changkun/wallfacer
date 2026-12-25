@@ -17,13 +17,14 @@ import { inWorkspace } from '../../stores/openWorkspace';
 
 const props = defineProps<{ task: Task }>();
 
+const UNCONNECTED = new Set(['github_no_app', 'github_not_connected', 'github_connection_ended']);
 const NONE: TaskPullRequest = { repository: '', branch: '', branch_on_github: false, pull_request: null };
 const pull = useResource<TaskPullRequest | 'not connected'>(async (signal) => {
   if (!props.task.branch_name) return NONE;
   try {
     return await loadPull(props.task.id, signal);
   } catch (e) {
-    if (e instanceof ApiError && (e.code === 'github_not_connected' || e.code === 'github_connection_ended')) return 'not connected';
+    if (e instanceof ApiError && UNCONNECTED.has(e.code)) return 'not connected';
     throw e;
   }
 }, { reloadOn: [() => props.task.branch_name, () => props.task.status] });

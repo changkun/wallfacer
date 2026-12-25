@@ -1,70 +1,119 @@
-// GitHub is borrowed from the latere.ai account, so the tab leads to the one
-// sign-in the console has, and follows it.
-import { afterEach, expect, it, vi } from 'vitest';
-import type { ServerConfig } from '../api/types';
-import { en } from '../i18n/en';
-import { useAuthStore } from '../stores/auth';
-import { useConfigStore } from '../stores/config';
-import { alerts, control, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { GitHubConnection } from '../api/types';
+import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import GithubTab from './GithubTab.vue';
 
-const ME = { sub: 'u-1', name: 'Ada', email: 'ada@example.com' };
-const CODE = {
-  user_code: 'ABCD-1234', verification_uri: 'https://auth.example.com/device',
-  verification_uri_complete: 'https://auth.example.com/device?user_code=ABCD-1234', expires_in: 600,
+const NOBODY: GitHubConnection = {
+  available: true, login: '', ended: false, code: null, app: { url: '', client_id: 'Iv1.a', name: 'wallfacer' },
+  repositories_url: 'https://github.com/apps/wallfacer/installations/new', forget_url: 'https://github.com/settings/apps/authorizations',
 };
+const OCTO = { ...NOBODY, login: 'octocat' };
+const WAITING = { ...NOBODY, code: { code: 'ABCD-1234', url: 'https://github.com/login/device', expires_at: new Date(Date.now() + 9e5).toISOString() } };
 
-async function open(answers: Record<string, unknown>, options: { signedIn?: boolean; redirect?: boolean } = {}) {
-  const server = serve({ 'GET /api/me': ME, 'POST /api/auth/device/start': CODE, 'POST /api/auth/device/cancel': null, ...answers });
-  const pinia = stores();
-  useConfigStore().server = { auth_enabled: true, auth_redirect_enabled: options.redirect ?? true } as ServerConfig;
-  if (options.signedIn) await useAuthStore().fetchMe();
-  await show(GithubTab, { pinia });
-  return server;
+async function open(first: unknown, answers: Record<string, unknown> = {}) {
+  const github = { is: first };
+  const server = serve({
+    'GET /api/github': () => github.is,
+    'POST /api/github/connect': () => (github.is = WAITING),
+    'DELETE /api/github': () => { github.is = NOBODY; },
+    ...answers,
+  });
+  await show(GithubTab, { pinia: stores() });
+  return { server, github };
 }
 const text = () => document.body.textContent!.replace(/\s+/g, ' ');
 
+beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true }));
 afterEach(() => vi.useRealTimers());
+async function later() {
+  await vi.advanceTimersByTimeAsync(2100);
+  await settle();
+}
 
-it('shows the account that is connected, and where to manage it', async () => {
-  await open({ 'GET /api/github/auth/status': { connected: true, login: 'octocat', can_connect: true, manage_url: 'https://auth.example.com/me' } }, { signedIn: true });
+it('shows a code, and the account once the person has entered it', async () => {
+  const { server, github } = await open(NOBODY);
+  await press('Connect');
+  expect(text()).toContain('ABCD-1234');
+  expect(control(/Open GitHub/).getAttribute('href')).toBe('https://github.com/login/device');
+  await later();
+  expect(text()).toContain('ABCD-1234');
+  github.is = OCTO;
+  await later();
   expect(text()).toContain('@octocat');
-  expect(control('Manage at latere.ai').getAttribute('href')).toBe('https://auth.example.com/me');
+  const asked = server.sent('GET /api/github').length;
+  await later();
+  expect(server.sent('GET /api/github').length).toBe(asked);
 });
 
-it('leads to where GitHub is connected, and looks again when asked', async () => {
-  let connected = false;
-  await open({ 'GET /api/github/auth/status': () => ({ connected, login: 'octocat', can_connect: true }) }, { signedIn: true });
-  expect(control('Connect at latere.ai').getAttribute('href')).toBe('https://auth.latere.ai/me');
-  connected = true;
-  await press('Check again');
+it('says so when the code was not entered', async () => {
+  const { github } = await open(WAITING);
+  github.is = NOBODY;
+  await later();
+  expect(text()).toContain('refused, or not entered in time');
+  await press('Connect');
+  expect(text()).toContain('ABCD-1234');
+});
+
+it('asks again after a question that failed', async () => {
+  const { github } = await open(WAITING);
+  github.is = new Refusal(502, 'GitHub cannot be reached.');
+  await later();
+  expect(text()).toContain('ABCD-1234');
+  github.is = OCTO;
+  await later();
   expect(text()).toContain('@octocat');
+});
+
+it('stops waiting for a code without a word about it', async () => {
+  await open(WAITING);
+  await press('Cancel');
+  expect(text()).not.toContain('ABCD-1234');
+  expect(text()).not.toContain('not entered in time');
+});
+
+it('leads to the repositories, and after disconnecting to where GitHub forgets the app', async () => {
+  await open(OCTO);
+  expect(control(/Choose repositories/).getAttribute('href')).toBe(NOBODY.repositories_url);
+  await press('Disconnect');
+  expect(text()).not.toContain('@octocat');
+  expect(control('Remove the app on GitHub').getAttribute('href')).toBe(NOBODY.forget_url);
+});
+
+it('says that a connection has ended, and connects again', async () => {
+  await open({ ...OCTO, ended: true });
+  expect(text()).toContain('GitHub no longer accepts this connection');
+  await press('Connect again');
+  expect(text()).toContain('ABCD-1234');
+});
+
+it('says why there is no code', async () => {
+  await open(NOBODY, { 'POST /api/github/connect': new Refusal(409, 'GitHub gives no code for this app.') });
+  await press('Connect');
+  expect(alerts()).toEqual(['GitHub is not connected. GitHub gives no code for this app.']);
 });
 
 it('does not say "not connected" when the connection could not be read', async () => {
-  await open({ 'GET /api/github/auth/status': new Refusal(502, 'latere.ai cannot be reached.') }, { signedIn: true });
-  expect(alerts()[0]).toContain('The connection to GitHub could not be read. latere.ai cannot be reached.');
+  await open(new Refusal(500, 'The keyring is locked.'));
+  expect(alerts()[0]).toContain('The connection to GitHub could not be read. The keyring is locked.');
   expect(text()).not.toMatch(/not connected/i);
 });
 
-it('signs in with a code, and shows the connection of that account', async () => {
-  const server = await open({
-    'GET /api/auth/device/poll': { status: 'done' },
-    'GET /api/github/auth/status': { connected: true, login: 'octocat', can_connect: true },
-  });
-  expect(server.sent('GET /api/github/auth/status')).toEqual([]);
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
-  control('Sign in via latere.ai').click();
-  await vi.advanceTimersByTimeAsync(50);
-  expect(text()).toContain('ABCD-1234');
-  await vi.advanceTimersByTimeAsync(5000);
-  vi.useRealTimers();
-  await settle();
-  expect(text()).toContain('@octocat');
-});
-
-it('says why nobody can sign in here', async () => {
-  await open({ 'POST /api/auth/device/start': new Refusal(503, 'not configured') }, { redirect: false });
-  await press('Sign in via latere.ai');
-  expect(text()).toContain(en['auth.redirect_unavailable']);
+it('takes an app of a team, and keeps what was typed when it is refused', async () => {
+  const mine = { ...NOBODY, app: { url: 'https://git.example.com', client_id: 'Iv1.b', name: '' } };
+  const put = { is: new Refusal(400, 'The address is wrong.') as unknown };
+  const { server } = await open({ ...NOBODY, available: false, app: { url: '', client_id: '', name: 'wallfacer' } }, { 'PUT /api/github/app': () => put.is });
+  expect(text()).toContain('Enter the client ID of one below');
+  expect(document.querySelector('footer')).toBeNull();
+  await fill(field('Client ID'), 'Iv1.b');
+  await fill(field('Name in its address'), '');
+  await fill(field('GitHub Enterprise Server'), 'https://git.example.com');
+  expect(control(/Register an app/).getAttribute('href')).toMatch(/^https:\/\/git\.example\.com\/settings\/apps\/new\?.*pull_requests=write/);
+  await press('Save');
+  expect(alerts()).toEqual(['The app was not saved. The address is wrong.']);
+  expect((field('Client ID') as HTMLInputElement).value).toBe('Iv1.b');
+  put.is = mine;
+  await press('Save');
+  expect(server.sent('PUT /api/github/app').at(-1)).toEqual(mine.app);
+  expect(control('Connect')).toBeTruthy();
+  expect(document.querySelector('footer')).toBeNull();
 });

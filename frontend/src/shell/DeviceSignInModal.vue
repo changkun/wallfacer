@@ -4,6 +4,7 @@
 import { computed } from 'vue';
 import { useT } from '../i18n';
 import AppDialog from '../ui/AppDialog.vue';
+import CodeToEnter from '../ui/CodeToEnter.vue';
 import type { DeviceSignInError, DeviceSignInStatus } from './useDeviceSignIn';
 
 const props = defineProps<{
@@ -32,7 +33,7 @@ const reason = computed(() => t(REASONS[props.error || 'failed']));
     <p v-else-if="status === 'error'" class="device-text device-error" role="alert">{{ reason }}</p>
     <template v-else>
       <p class="device-text">{{ t('auth.device.step') }}</p>
-      <div class="device-code">{{ userCode }}</div>
+      <p class="device-code"><CodeToEnter :code="userCode" /></p>
       <a class="btn" :href="verificationUriComplete || verificationUri" target="_blank" rel="noopener">{{ t('auth.device.open') }}</a>
       <p class="device-waiting" role="status">{{ t('auth.device.waiting') }}</p>
     </template>
@@ -54,15 +55,10 @@ const reason = computed(() => t(REASONS[props.error || 'failed']));
 .device-code {
   margin: 12px 0;
   padding: 14px;
-  font: var(--fw-strong) 26px / 1 var(--font-sans);
-  font-variant-numeric: tabular-nums slashed-zero;
-  letter-spacing: 0.08em;
   text-align: center;
   background: var(--bg-sunk);
   border: 1px solid var(--rule);
   border-radius: var(--r-lg);
-  /* One press selects the whole code. */
-  user-select: all;
 }
 .device-waiting {
   margin: 10px 0 0;

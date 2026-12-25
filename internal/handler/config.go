@@ -79,10 +79,9 @@ type configResponse struct {
 	TerminalEnabled        bool `json:"terminal_enabled"`
 	AgentSessionWindowDays int  `json:"agent_session_window_days"`
 
-	AuthEnabled         bool             `json:"auth_enabled"`
-	AuthRedirectEnabled bool             `json:"auth_redirect_enabled"`
-	AuthURL             string           `json:"auth_url,omitempty"`
-	GitHub              githubAuthStatus `json:"github"`
+	AuthEnabled         bool   `json:"auth_enabled"`
+	AuthRedirectEnabled bool   `json:"auth_redirect_enabled"`
+	AuthURL             string `json:"auth_url,omitempty"`
 }
 
 // serverSettings returns the settings of the server as they are now. Those of an
@@ -104,7 +103,6 @@ func (h *Handler) serverSettings(ctx context.Context) configResponse {
 		AuthEnabled:            h.auth != nil,
 		AuthRedirectEnabled:    h.auth != nil && !h.redirectSignInOff,
 		AuthURL:                h.authURL,
-		GitHub:                 h.githubStatus(ctx),
 	}
 	cfg, err := envconfig.Parse(h.envFile)
 	if h.envFile == "" || err != nil {

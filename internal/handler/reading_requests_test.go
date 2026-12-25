@@ -4,7 +4,6 @@
 package handler_test
 
 import (
-	"context"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -14,7 +13,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -156,39 +154,5 @@ func TestReadRequest_StatsForTheLastDays(t *testing.T) {
 		if got := decode[stats](t, rec).Sessions[key].Rounds; got != want {
 			t.Errorf("stats%s count %d rounds, want %d", query, got, want)
 		}
-	}
-}
-
-// identityService knows the GitHub account of the person asking.
-type identityService struct{ token *github.Token }
-
-func (i identityService) Token(context.Context, github.Principal) (*github.Token, error) {
-	return i.token, nil
-}
-
-// lastToken is a token store that holds what was saved last.
-type lastToken struct{ savedToken }
-
-func (l *lastToken) Save(_ context.Context, _ github.Principal, token *github.Token) error {
-	l.token = token
-	return nil
-}
-
-func TestReadRequest_GitHubConnection(t *testing.T) {
-	t.Parallel()
-	const path = "/api/github/auth/status"
-	a := newAPI(t)
-	wantReply(t, a.do(http.MethodGet, path, ""), http.StatusOK, `"available":false`)
-
-	a.h.SetGitHub(&github.Provider{Store: savedToken{}})
-	wantReply(t, a.do(http.MethodGet, path, ""), http.StatusOK, `"connected":false`)
-
-	// The connection made on the identity service is found without a step here.
-	a.h.SetGitHub(&github.Provider{Store: &lastToken{}})
-	a.h.SetGitHubBroker(identityService{&github.Token{AccessToken: "ghu_secret", Login: "octo", Expiry: time.Now().Add(time.Hour)}})
-	rec := a.do(http.MethodGet, path, "")
-	wantReply(t, rec, http.StatusOK, `"connected":true`)
-	if body := rec.Body.String(); !strings.Contains(body, `"login":"octo"`) || strings.Contains(body, "ghu_secret") {
-		t.Errorf("status = %s, want the login and no token", body)
 	}
 }

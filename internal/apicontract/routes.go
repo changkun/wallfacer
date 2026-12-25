@@ -862,18 +862,23 @@ var Routes = []Route{
 		Tags:        []string{"login"},
 	},
 	{
-		Method: http.MethodGet, Pattern: "/api/github/auth/status", Name: "GitHubAuthStatus",
-		Description: "GitHub connection state for the principal: connected, login, account, granted permissions, and whether the connect flow is available.",
+		Method: http.MethodGet, Pattern: "/api/github", Name: "GitHubConnection",
+		Description: "The connection to GitHub: whether an app is set, the connected account, and the code that waits for the person.",
 		Tags:        []string{"github"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/github/auth/connect", Name: "GitHubAuthConnect",
-		Description: "Start the brokered \"Latere AI\" GitHub App install + grant flow. Gated on the Latere identity broker.",
+		Method: http.MethodPost, Pattern: "/api/github/connect", Name: "GitHubConnect",
+		Description: "Get a code that the person enters on GitHub to connect their account. GitHubConnection says when they did.",
 		Tags:        []string{"github"},
 	},
 	{
-		Method: http.MethodPost, Pattern: "/api/github/auth/disconnect", Name: "GitHubAuthDisconnect",
-		Description: "Disconnect GitHub by clearing the principal's stored token.",
+		Method: http.MethodDelete, Pattern: "/api/github", Name: "GitHubDisconnect",
+		Description: "Delete the connection to GitHub, and the code that waits.",
+		Tags:        []string{"github"},
+	},
+	{
+		Method: http.MethodPut, Pattern: "/api/github/app", Name: "SetGitHubApp",
+		Description: "Set the GitHub App to connect through, and the address of a GitHub Enterprise Server. Without a client ID the public app is used.",
 		Tags:        []string{"github"},
 	},
 	{

@@ -5,7 +5,6 @@ package cli
 
 import (
 	"cmp"
-	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -18,6 +17,7 @@ import (
 	"latere.ai/x/pkg/authkit/jwt"
 
 	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -93,27 +93,20 @@ func offerDeviceSignIn(h *handler.Handler, a account) {
 	}
 }
 
-// connectGitHub gives the console the GitHub connection of the signed-in
-// account. The credential comes from the identity service, which is asked with
-// the login of this machine or, when it keeps none, with the session of the
-// request.
-func connectGitHub(h *handler.Handler, configDir string, a account) {
-	if tokens, err := github.NewFileStore(filepath.Join(configDir, "github")); err != nil {
-		logger.Main.Warn("github: token store unavailable", "error", err)
-	} else {
-		h.SetGitHub(&github.Provider{Store: tokens})
-	}
-	login := func(ctx context.Context) (string, error) { return auth.SessionToken(ctx), nil }
-	if a.tokens != nil {
-		login = func(context.Context) (string, error) {
-			token, err := a.tokens.Load()
-			if err != nil || token == nil {
-				return "", err
-			}
-			return token.AccessToken, nil
+// connectGitHub gives the console the connection to GitHub of the person whose
+// computer this is. The settings can name another app at any time.
+func connectGitHub(h *handler.Handler, envFile string) {
+	app := func() github.App {
+		cfg, err := envconfig.Parse(envFile)
+		if err != nil {
+			logger.Main.Warn("github: the settings cannot be read", "error", err)
 		}
+		if cfg.GitHubClientID == "" {
+			return github.Public
+		}
+		return github.App{URL: cfg.GitHubURL, ClientID: cfg.GitHubClientID, Name: cfg.GitHubApp}
 	}
-	h.SetGitHubBroker(&github.HTTPBroker{AuthBaseURL: a.config.AuthURL, TokenSource: login})
+	h.SetGitHub(github.NewConnection(app, envconfig.Secret{EnvFile: envFile, Name: "github"}))
 }
 
 // switchOffStrayRedirect switches the redirect sign-in off when the redirect URL

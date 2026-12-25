@@ -23,10 +23,10 @@ import (
 	"testing/fstest"
 	"time"
 
-	"golang.org/x/oauth2"
-
 	"latere.ai/x/pkg/wait/waittest"
 
+	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/github/githubtest"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/prompts"
@@ -529,31 +529,43 @@ func TestCommand_RunOpensFilesInTheBrowser(t *testing.T) {
 	}
 }
 
-// TestCommand_RunGitHubConnection holds that the board asks the sign-in
-// service for the GitHub connection with the user's own sign-in, and never
-// shows the credential it gets.
+// TestCommand_RunGitHubConnection holds that the connection goes through the app
+// of the settings, that nobody has to be signed in for it, and that it is there
+// after a restart. The tokens of the connection that was borrowed before are
+// deleted.
 func TestCommand_RunGitHubConnection(t *testing.T) {
-	ids, signIn := newIdentityService(t), ownSignIn(t)
-	dir := t.TempDir()
-	s := startRun(t, dir, testDocsFS(), "AUTH_URL="+ids.URL, "WALLFACER_COORDINATION=0")
-	var status struct {
-		Connected bool `json:"connected"`
+	gh, dir := githubtest.New(t), t.TempDir()
+	start := func(t *testing.T) *liveServer {
+		return startRun(t, dir, testDocsFS(), "WALLFACER_COORDINATION=0", "WALLFACER_GITHUB_URL="+gh.App.URL, "WALLFACER_GITHUB_CLIENT_ID="+gh.App.ClientID, "WALLFACER_GITHUB_APP="+gh.App.Name)
 	}
-	s.createWorkspace(t, t.TempDir())
-	s.getJSON(t, "/api/github/auth/status", &status)
-	if status.Connected {
-		t.Error("connected without a sign-in")
-	}
-	if err := signIn.Save(&oauth2.Token{AccessToken: "login-1", Expiry: time.Now().Add(time.Hour)}); err != nil {
+	borrowed := filepath.Join(dir, "github", "1f3a.json")
+	if err := os.MkdirAll(filepath.Dir(borrowed), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	s.getJSON(t, "/api/github/auth/status", &status)
-	if _, bearers := ids.asked("/me/integrations/github/token"); !status.Connected || !slices.Equal(bearers, []string{"login-1"}) {
-		t.Errorf("connected = %v after asking with %q, want one question as login-1", status.Connected, bearers)
+	if err := os.WriteFile(borrowed, []byte(`{"access_token":"ghu_old"}`), 0o600); err != nil {
+		t.Fatal(err)
 	}
-	if _, body := s.do(t, http.MethodGet, "/api/github/auth/status", ""); strings.Contains(body, "gh-secret") {
-		t.Errorf("the status shows the credential: %s", body)
-	}
+	var status github.Status
+	t.Run("connect", func(t *testing.T) {
+		s := start(t)
+		if _, err := os.Stat(borrowed); !os.IsNotExist(err) {
+			t.Errorf("the borrowed token is still there (%v)", err)
+		}
+		if resp, body := s.do(t, http.MethodPost, "/api/github/connect", ""); resp.StatusCode != http.StatusOK {
+			t.Fatalf("connect: %d %s", resp.StatusCode, body)
+		}
+		gh.Allow("octo")
+		waittest.For(t, 20*time.Second, func() bool {
+			s.getJSON(t, "/api/github", &status)
+			return status.Login == "octo"
+		})
+	})
+	t.Run("after a restart", func(t *testing.T) {
+		start(t).getJSON(t, "/api/github", &status)
+		if status.Login != "octo" || status.App != gh.App {
+			t.Errorf("status = %+v, want the account and the app from before", status)
+		}
+	})
 }
 
 // createWorkspace creates a workspace of one folder and returns its address.

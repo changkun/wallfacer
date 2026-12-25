@@ -114,7 +114,7 @@ func TestBuildMux_TasksOfAnotherPerson(t *testing.T) {
 		"GetEnvConfig", "ListSystemPrompts", "GetSystemPrompt", "GetWhiteboard",
 		"GitStatus", "GitStatusStream", "GitBranches",
 		"ExplorerTree", "ExplorerStream", "ExplorerReadFile", "ExplorerFileStream",
-		"OAuthStatus", "Login", "Callback", "Logout", "LogoutNotify", "AuthMe", "AuthOrgs", "AuthDevicePoll", "GitHubAuthStatus",
+		"OAuthStatus", "Login", "Callback", "Logout", "LogoutNotify", "AuthMe", "AuthOrgs", "AuthDevicePoll", "GitHubConnection",
 	}
 
 	for _, route := range apicontract.Routes {

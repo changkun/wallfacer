@@ -233,11 +233,11 @@ func TestProposeOpensOrFindsAPullRequest(t *testing.T) {
 			_, _ = w.Write([]byte(`{"message": "Validation Failed"}`))
 			return
 		}
-		var in map[string]string
+		var in map[string]any
 		if err := json.UnmarshalRead(r.Body, &in); err != nil {
 			t.Error(err)
 		}
-		if in["head"] != "task/logo" || in["base"] != "main" || in["title"] != "New logo" || in["body"] != "Tested." {
+		if in["head"] != "task/logo" || in["base"] != "main" || in["title"] != "New logo" || in["body"] != "Tested." || in["draft"] != true {
 			t.Errorf("sent %v", in)
 		}
 		exists = true
@@ -250,12 +250,12 @@ func TestProposeOpensOrFindsAPullRequest(t *testing.T) {
 	})
 	c := open(gh, gh.Connected("octo"))
 	for _, again := range []bool{false, true} {
-		p, err := c.Propose(t.Context(), tally, "task/logo", "main", "New logo", "Tested.")
+		p, err := c.Propose(t.Context(), tally, github.Proposal{Branch: "task/logo", Onto: "main", Title: "New logo", Text: "Tested.", Draft: true})
 		if err != nil || p.ID != "PR_8" || p.Number != 8 || p.Head != "h8" || p.State != github.PullOpen {
 			t.Errorf("again %v: %+v, %v", again, p, err)
 		}
 	}
-	if _, err := c.Propose(t.Context(), tally, "task/other", "main", "Other", ""); !errors.Is(err, github.ErrRefused) {
+	if _, err := c.Propose(t.Context(), tally, github.Proposal{Branch: "task/other", Onto: "main", Title: "Other"}); !errors.Is(err, github.ErrRefused) {
 		t.Errorf("a refusal without a pull request: %v", err)
 	}
 }

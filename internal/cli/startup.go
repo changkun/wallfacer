@@ -77,10 +77,10 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *S
 	h.SetTombstoneRetention(tombstoneRetentionDays())
 	h.SetAuth(signIn.client)
 	h.SetCloudMode(settings.cloudMode)
-	connectGitHub(h, configDir, signIn)
-	// One connection carries the comments of one person, so a server for several
-	// people has none.
+	// The connections to GitHub and to the comments are those of one person, so a
+	// server for several people has none.
 	if !settings.cloudMode {
+		connectGitHub(h, cfg.EnvFile)
 		startCoordination(ctx, h, configDir, wsMgr, signIn, settings)
 		offerDeviceSignIn(h, signIn)
 	}
@@ -180,6 +180,11 @@ func migrateConfigDir(configDir, dataDir string) {
 		logger.Main.Warn("workspace migration failed", "error", err)
 	} else if migrated {
 		logger.Main.Info("migrated workspace groups to workspaces.json")
+	}
+	// The tokens of GitHub that were borrowed from latere.ai. Nothing reads them,
+	// so nobody would notice that they are still on the disk.
+	if err := os.RemoveAll(filepath.Join(configDir, "github")); err != nil {
+		logger.Main.Warn("the old tokens of GitHub could not be deleted", "error", err)
 	}
 }
 

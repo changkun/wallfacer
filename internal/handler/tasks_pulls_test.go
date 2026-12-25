@@ -14,15 +14,16 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/github/githubtest"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-func (a *api) pulls(t *testing.T) map[uuid.UUID]github.PullRequest {
+func (a *api) pulls(t *testing.T) map[uuid.UUID]taskPull {
 	t.Helper()
 	rec := a.do(http.MethodGet, "/tasks/pulls", "")
 	wantReply(t, rec, http.StatusOK, `{"pulls":{`)
 	return decode[struct {
-		Pulls map[uuid.UUID]github.PullRequest `json:"pulls"`
+		Pulls map[uuid.UUID]taskPull `json:"pulls"`
 	}](t, rec).Pulls
 }
 
@@ -32,13 +33,6 @@ func (f *taskPRFixture) onBranch(t *testing.T, repo, branch string) uuid.UUID {
 	id := f.seed(t, store.TaskStatusDone, "")
 	must(t, f.s.UpdateTaskWorktrees(context.Background(), id, map[string]string{repo: repo}, branch))
 	return id
-}
-
-func githubClone(t *testing.T, name string) string {
-	t.Helper()
-	repo := newRepo(t)
-	git(t, repo, "remote", "add", "origin", "https://github.com/"+name+".git")
-	return repo
 }
 
 // GitHub is asked once for each repository, and further pages only while a
@@ -51,24 +45,24 @@ func TestTaskPulls_OneListForEachRepository(t *testing.T) {
 			if r.URL.Query().Get("page") == "1" { // a full page
 				others := strings.Repeat(`{"number":9,"state":"open","head":{"label":"fork:task/parser"}},`, 99)
 				reply(http.StatusOK, `[`+others+`
-					{"number":8,"state":"open","draft":true,"body":"A long text.","html_url":"https://github.com/o/r/pull/8","head":{"label":"o:task/lexer"}}]`)(w, r)
+					{"number":8,"state":"open","draft":true,"body":"A long text.","html_url":"https://github.com/o/r/pull/8","user":{"login":"bob"},"head":{"label":"o:task/lexer"}}]`)(w, r)
 				return
 			}
 			reply(http.StatusOK, openPull)(w, r)
 		},
 		"GET /repos/o/closed/pulls": reply(http.StatusNotFound, `{"message":"Not Found"}`),
 	}
-	repo := githubClone(t, "o/r")
+	repo := f.clone(t, "o/r")
 	lexer := f.onBranch(t, repo, "task/lexer")
 	f.onBranch(t, repo, "")
 	f.onBranch(t, newRepo(t), "task/elsewhere")
-	f.onBranch(t, githubClone(t, "o/closed"), "task/hidden")
+	f.onBranch(t, f.clone(t, "o/closed"), "task/hidden")
 	archived := f.onBranch(t, repo, "task/old")
 	must(t, f.s.SetTaskArchived(t.Context(), archived, true))
 
-	want := map[uuid.UUID]github.PullRequest{
+	want := map[uuid.UUID]taskPull{
 		f.id:  {Number: 7, Title: "Parser", Author: "me", State: "open", HTMLURL: "https://github.com/o/r/pull/7"},
-		lexer: {Number: 8, State: "open", HTMLURL: "https://github.com/o/r/pull/8", Draft: true},
+		lexer: {Number: 8, Author: "bob", State: "open", HTMLURL: "https://github.com/o/r/pull/8", Draft: true},
 	}
 	if got := f.pulls(t); !maps.Equal(got, want) {
 		t.Errorf("pulls = %+v, want %+v", got, want)
@@ -82,8 +76,8 @@ func TestTaskPulls_OneListForEachRepository(t *testing.T) {
 func TestTaskPulls_WithoutGitHub(t *testing.T) {
 	t.Parallel()
 	f := newTaskPRFixture(t, nil)
-	for name, provider := range map[string]*github.Provider{"not set up": nil, "not connected": {Store: savedToken{}}} {
-		f.h.SetGitHub(provider)
+	for name, c := range map[string]*github.Connection{"not set up": nil, "not connected": f.connection(&githubtest.Kept{})} {
+		f.h.SetGitHub(c)
 		if got := f.pulls(t); len(got) != 0 {
 			t.Errorf("%s: pulls = %v, want none", name, got)
 		}

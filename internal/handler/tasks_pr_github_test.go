@@ -6,48 +6,53 @@ package handler_test
 import (
 	"context"
 	"encoding/json/v2"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/github/githubtest"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/store"
 )
+
+// taskPull is an open pull request in the answers of the server.
+type taskPull struct {
+	Number  int    `json:"number"`
+	Title   string `json:"title"`
+	State   string `json:"state"`
+	Author  string `json:"author"`
+	Draft   bool   `json:"draft"`
+	HTMLURL string `json:"html_url"`
+}
 
 // openPull is GitHub's answer to a list of the open pull requests of a branch.
 const openPull = `[{"number":7,"title":"Parser","state":"open","html_url":"https://github.com/o/r/pull/7","user":{"login":"me"},"head":{"label":"o:task/parser"}}]`
 
 // taskPRFixture is a handler connected to a fake GitHub, and a task whose
-// branch belongs to the GitHub repository o/r.
+// branch belongs to the repository o/r there.
 type taskPRFixture struct {
 	*api
 	id uuid.UUID
 
-	connected *github.Provider // the signed-in connection to the fake GitHub
+	gh        *githubtest.Server
+	connected *github.Connection
 
 	routes map[string]http.HandlerFunc // GitHub's answers, by method and path
 	seen   []string                    // method and path of each request GitHub received
 	sent   map[string]any              // last request body GitHub received
 }
 
-// savedToken is a token store that holds one token for everyone.
-type savedToken struct{ token *github.Token }
-
-func (s savedToken) Load(context.Context, github.Principal) (*github.Token, error) {
-	return s.token, nil
-}
-func (savedToken) Save(context.Context, github.Principal, *github.Token) error { return nil }
-func (savedToken) Clear(context.Context, github.Principal) error               { return nil }
-
 func newTaskPRFixture(t *testing.T, routes map[string]http.HandlerFunc) *taskPRFixture {
 	t.Helper()
-	f := &taskPRFixture{routes: routes}
-	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		key := r.Method + " " + r.URL.Path
+	f := &taskPRFixture{gh: githubtest.New(t), routes: routes}
+	f.gh.Handle("/api/v3/", func(w http.ResponseWriter, r *http.Request) {
+		key := r.Method + " " + strings.TrimPrefix(r.URL.Path, "/api/v3")
 		f.seen = append(f.seen, key)
 		if r.Method == http.MethodPost {
 			f.sent = map[string]any{}
@@ -62,23 +67,29 @@ func newTaskPRFixture(t *testing.T, routes map[string]http.HandlerFunc) *taskPRF
 			return
 		}
 		fn(w, r)
-	}))
-	t.Cleanup(gh.Close)
-
+	})
 	f.api = newAPI(t)
-	f.connected = &github.Provider{
-		Store:  savedToken{&github.Token{AccessToken: "ghu_x", Expiry: time.Now().Add(time.Hour)}},
-		Client: &github.Client{BaseURL: gh.URL},
-	}
+	f.connected = f.connection(f.gh.Connected("me"))
 	f.h.SetGitHub(f.connected)
 
-	repo := newRepo(t)
-	git(t, repo, "remote", "add", "origin", "https://github.com/o/r.git")
+	repo := f.clone(t, "o/r")
 	f.id = f.seed(t, store.TaskStatusWaiting, "")
 	ctx := context.Background()
 	must(t, f.s.UpdateTaskWorktrees(ctx, f.id, map[string]string{repo: repo}, "task/parser"))
 	must(t, f.s.UpdateTaskCommitMessage(ctx, f.id, "parser: read numbers"))
 	return f
+}
+
+func (f *taskPRFixture) connection(kept *githubtest.Kept) *github.Connection {
+	return github.NewConnection(func() github.App { return f.gh.App }, kept)
+}
+
+// clone returns a repository that comes from the fake GitHub.
+func (f *taskPRFixture) clone(t *testing.T, name string) string {
+	t.Helper()
+	repo := newRepo(t)
+	git(t, repo, "remote", "add", "origin", f.gh.URL+"/"+name+".git")
+	return repo
 }
 
 // reply answers with a status code and a JSON body.
@@ -102,15 +113,16 @@ func TestTaskPR_StatusReturnsTheOpenPull(t *testing.T) {
 	rec := f.get(f.id, "/pr")
 	wantReply(t, rec, http.StatusOK, "")
 	got := decode[struct {
-		Repository     string              `json:"repository"`
-		BranchOnGitHub bool                `json:"branch_on_github"`
-		PullRequest    *github.PullRequest `json:"pull_request"`
+		Repository     string    `json:"repository"`
+		BranchOnGitHub bool      `json:"branch_on_github"`
+		PullRequest    *taskPull `json:"pull_request"`
 	}](t, rec)
 	if got.Repository != "o/r" || !got.BranchOnGitHub {
 		t.Errorf("answer = %+v, want a branch in o/r", got)
 	}
-	if got.PullRequest == nil || got.PullRequest.Number != 7 {
-		t.Errorf("pull_request = %+v, want number 7", got.PullRequest)
+	want := taskPull{Number: 7, Title: "Parser", State: "open", Author: "me", HTMLURL: "https://github.com/o/r/pull/7"}
+	if got.PullRequest == nil || *got.PullRequest != want {
+		t.Errorf("pull_request = %+v, want %+v", got.PullRequest, want)
 	}
 }
 
@@ -159,10 +171,10 @@ func TestTaskPR_CreateNeedsThePushedBranch(t *testing.T) {
 func TestTaskPR_StatusWhereThereCanBeNone(t *testing.T) {
 	t.Parallel()
 	f := newTaskPRFixture(t, nil)
-	f.h.SetGitHub(&github.Provider{Store: savedToken{}})
+	f.h.SetGitHub(f.connection(&githubtest.Kept{}))
 	fresh := f.seed(t, store.TaskStatusBacklog, "")
 	elsewhere := f.onBranch(t, newRepo(t), "task/x")
-	noBranch := f.onBranch(t, githubClone(t, "o/r"), "")
+	noBranch := f.onBranch(t, f.clone(t, "o/r"), "")
 	for _, id := range []uuid.UUID{fresh, elsewhere, noBranch} {
 		wantReply(t, f.get(id, "/pr"), http.StatusOK, `{"repository":"","branch":"","branch_on_github":false,"pull_request":null}`)
 	}
@@ -216,10 +228,10 @@ func TestTaskPR_CommentGoesToTheOpenPull(t *testing.T) {
 	t.Parallel()
 	f := newTaskPRFixture(t, map[string]http.HandlerFunc{
 		"GET /repos/o/r/pulls":              reply(http.StatusOK, openPull),
-		"POST /repos/o/r/issues/7/comments": reply(http.StatusCreated, `{"body":"ready","user":{"login":"me"}}`),
+		"POST /repos/o/r/issues/7/comments": reply(http.StatusCreated, `{"html_url":"https://github.com/o/r/pull/7#issuecomment-1"}`),
 	})
 	rec := f.post(f.id, "/pr/comment", `{"body":"ready"}`)
-	wantReply(t, rec, http.StatusOK, `"body":"ready"`)
+	wantReply(t, rec, http.StatusOK, `{"html_url":"https://github.com/o/r/pull/7#issuecomment-1"}`)
 	if f.sent["body"] != "ready" {
 		t.Errorf("comment sent to GitHub = %v, want ready", f.sent["body"])
 	}
@@ -277,7 +289,7 @@ func TestTaskPR_Preconditions(t *testing.T) {
 				return f.do(ep.method, taskPath(id)+ep.path, ep.body)
 			}
 			wantReply(t, call(uuid.New()), http.StatusNotFound, `"task_not_found"`)
-			f.h.SetGitHub(&github.Provider{Store: savedToken{}})
+			f.h.SetGitHub(f.connection(&githubtest.Kept{}))
 			wantReply(t, call(f.id), http.StatusUnauthorized, `"github_not_connected"`)
 
 			if ep.method == http.MethodPost {
@@ -290,6 +302,20 @@ func TestTaskPR_Preconditions(t *testing.T) {
 				t.Errorf("GitHub received %v, want nothing", f.seen)
 			}
 		})
+	}
+}
+
+// Before the first connection there may be no app either. The console offers the
+// settings for both.
+func TestTaskPR_WithoutAnApp(t *testing.T) {
+	t.Parallel()
+	f := newTaskPRFixture(t, nil)
+	app := f.gh.App
+	app.ClientID = ""
+	f.h.SetGitHub(github.NewConnection(func() github.App { return app }, &githubtest.Kept{}))
+	wantReply(t, f.get(f.id, "/pr"), http.StatusConflict, `"github_no_app"`)
+	if got := f.pulls(t); len(got) != 0 {
+		t.Errorf("pulls = %v, want none", got)
 	}
 }
 
@@ -328,4 +354,47 @@ func TestTaskPR_GitHubErrorsKeepTheirMeaning(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A task with several repositories always means the same one: the first of them,
+// by path, that is on GitHub.
+func TestTaskPR_ChoosesTheFirstRepositoryOnGitHub(t *testing.T) {
+	t.Parallel()
+	f := newTaskPRFixture(t, nil)
+	folders := map[string]string{}
+	for _, name := range []string{"o/one", "o/two", "o/three"} {
+		folders[f.clone(t, name)] = name
+	}
+	elsewhere := newRepo(t)
+	git(t, elsewhere, "remote", "add", "origin", "https://gitlab.com/o/r.git")
+	worktrees := map[string]string{elsewhere: elsewhere}
+	for folder := range folders {
+		worktrees[folder] = folder
+	}
+	id := f.seed(t, store.TaskStatusWaiting, "")
+	must(t, f.s.UpdateTaskWorktrees(t.Context(), id, worktrees, "task/parser"))
+	want := folders[slices.Min(slices.Collect(maps.Keys(folders)))]
+	f.routes = map[string]http.HandlerFunc{"GET /repos/" + want + "/pulls": reply(http.StatusOK, openPull)}
+	for range 5 {
+		wantReply(t, f.get(id, "/pr"), http.StatusOK, `"repository":"`+want+`"`)
+	}
+}
+
+// Requests that name a repository and a branch need no task.
+func TestGitHubRequests_ForAnyRepository(t *testing.T) {
+	t.Parallel()
+	f := newTaskPRFixture(t, map[string]http.HandlerFunc{
+		"POST /repos/a/b/pulls":              reply(http.StatusCreated, `{"number":7,"title":"T","html_url":"u7","user":{"login":"me"}}`),
+		"POST /repos/a/b/issues/42/comments": reply(http.StatusCreated, `{"html_url":"u42"}`),
+	})
+	wantReply(t, f.do(http.MethodPost, "/api/github/pulls", `{"repo":"a/b","base":"main","head":"x","title":"T","body":"B"}`), http.StatusOK, `"number":7`)
+	if f.sent["head"] != "x" || f.sent["base"] != "main" || f.sent["body"] != "B" {
+		t.Errorf("sent %v", f.sent)
+	}
+	wantReply(t, f.do(http.MethodPost, "/api/github/comments", `{"repo":"a/b","number":42,"body":"hi"}`), http.StatusOK, `"html_url":"u42"`)
+	if f.sent["body"] != "hi" {
+		t.Errorf("sent %v", f.sent)
+	}
+	f.h.SetGitHub(f.connection(&githubtest.Kept{}))
+	wantReply(t, f.do(http.MethodPost, "/api/github/comments", `{"repo":"a/b","number":42,"body":"hi"}`), http.StatusUnauthorized, `"github_not_connected"`)
 }

@@ -19,13 +19,17 @@ import (
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// The reasons why a person cannot be connected.
+// The reasons why there is no connection.
 var (
 	// ErrNoApp means that no GitHub App is set.
 	ErrNoApp = errors.New("github: no app is set")
 	// ErrAppRefused means that GitHub does not know the app, or that its owner
 	// has not switched on the sign-in with a code.
 	ErrAppRefused = errors.New("github: the app cannot connect with a code")
+	// ErrNotConnected means that the person has not connected an account.
+	ErrNotConnected = errors.New("github: not connected")
+	// ErrNotRead means that what was kept of the connection cannot be read.
+	ErrNotRead = errors.New("github: the connection cannot be read")
 )
 
 // Keeper is where the connection survives a restart.
@@ -113,6 +117,8 @@ type Status struct {
 	// the one on which GitHub forgets the app.
 	RepositoriesURL string `json:"repositories_url"`
 	ForgetURL       string `json:"forget_url"`
+	// App is the person's own app, and empty while the public one is used.
+	App App `json:"app"`
 }
 
 // Code is what a person enters on a page of GitHub to connect their account.
@@ -257,6 +263,9 @@ func (c *Connection) show() Status {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	s := Status{Available: app.ClientID != "", RepositoriesURL: app.installPage(), ForgetURL: app.forgetPage()}
+	if app != Public {
+		s.App = app
+	}
 	if c.grant != nil && c.grant.isFor(app) {
 		s.Login, s.Ended = c.grant.Login, c.grant.Ended
 	}
@@ -378,13 +387,13 @@ func (c *Connection) reload() error {
 	}
 	data, err := c.keep.Load()
 	if err != nil {
-		return fmt.Errorf("read the connection to GitHub: %w", err)
+		return fmt.Errorf("%w: %w", ErrNotRead, err)
 	}
 	var g *grant
 	if data != "" {
 		g = &grant{}
 		if err := json.Unmarshal([]byte(data), g, jsonopt.Read); err != nil {
-			return fmt.Errorf("read the connection to GitHub: %w", err)
+			return fmt.Errorf("%w: %w", ErrNotRead, err)
 		}
 	}
 	c.mu.Lock()

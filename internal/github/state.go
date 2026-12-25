@@ -23,6 +23,19 @@ type Repo struct {
 
 func (r Repo) String() string { return r.Owner + "/" + r.Name }
 
+// Repo returns the repository that a git remote names, given as host/owner/name.
+// It is false for one that is not on the GitHub of the connection.
+func (c *Connection) Repo(remote string) (Repo, bool) {
+	host, rest, _ := strings.Cut(remote, "/")
+	owner, name, ok := strings.Cut(rest, "/")
+	if !ok || strings.Contains(name, "/") {
+		return Repo{}, false
+	}
+	// Where a firewall blocks the port of SSH, people use this name.
+	host = strings.TrimPrefix(host, "ssh.")
+	return Repo{Owner: owner, Name: name}, strings.EqualFold(host, c.app().host())
+}
+
 // path returns an address below that of the repository in the REST API.
 func (r Repo) path(format string, args ...any) string {
 	return "/repos/" + url.PathEscape(r.Owner) + "/" + url.PathEscape(r.Name) + fmt.Sprintf(format, args...)

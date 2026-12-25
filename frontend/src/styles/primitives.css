@@ -302,9 +302,6 @@ button {
   border-radius: var(--r-lg);
   overflow: hidden;
 }
-.card-pad {
-  padding: 14px;
-}
 .card-head {
   display: flex;
   align-items: center;

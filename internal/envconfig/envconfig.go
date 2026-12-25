@@ -69,6 +69,11 @@ type Config struct {
 
 	Workspaces []string // WALLFACER_WORKSPACES (path-list separated absolute paths)
 
+	// The GitHub App for the connection to GitHub, when it is not the public one.
+	GitHubURL      string // WALLFACER_GITHUB_URL, of a GitHub Enterprise Server
+	GitHubClientID string // WALLFACER_GITHUB_CLIENT_ID
+	GitHubApp      string // WALLFACER_GITHUB_APP, the name in the address of its page
+
 	// Cloud marks a hosted deployment: sign-in is forced on every route
 	// and the SPA boots in cloud mode, which turns on its cloud-only
 	// surfaces. Sourced from WALLFACER_CLOUD; parsed here so the CLI
@@ -120,6 +125,9 @@ var knownKeys = []string{
 	"WALLFACER_TERMINAL_ENABLED",
 	"WALLFACER_WORKSPACES",
 	"WALLFACER_CLOUD",
+	"WALLFACER_GITHUB_URL",
+	"WALLFACER_GITHUB_CLIENT_ID",
+	"WALLFACER_GITHUB_APP",
 }
 
 // Parse reads the env file at path and returns the known configuration values.
@@ -218,6 +226,12 @@ func Parse(path string) (Config, error) {
 			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 				cfg.AgentSessionWindowDays = n
 			}
+		case "WALLFACER_GITHUB_URL":
+			cfg.GitHubURL = v
+		case "WALLFACER_GITHUB_CLIENT_ID":
+			cfg.GitHubClientID = v
+		case "WALLFACER_GITHUB_APP":
+			cfg.GitHubApp = v
 		case "OPENAI_API_KEY":
 			cfg.OpenAIAPIKey = v
 		case "OPENAI_BASE_URL":
@@ -469,6 +483,9 @@ type Updates struct {
 	AutoPushThreshold    *string
 	TerminalEnabled      *string
 	Workspaces           *string
+	GitHubURL            *string
+	GitHubClientID       *string
+	GitHubApp            *string
 }
 
 // Update merges changes into the env file at path.
@@ -501,6 +518,9 @@ func Update(path string, u Updates) error {
 		"WALLFACER_AUTO_PUSH_THRESHOLD":     u.AutoPushThreshold,
 		"WALLFACER_TERMINAL_ENABLED":        u.TerminalEnabled,
 		"WALLFACER_WORKSPACES":              u.Workspaces,
+		"WALLFACER_GITHUB_URL":              u.GitHubURL,
+		"WALLFACER_GITHUB_CLIENT_ID":        u.GitHubClientID,
+		"WALLFACER_GITHUB_APP":              u.GitHubApp,
 	}
 	return updateFile(path, updates)
 }

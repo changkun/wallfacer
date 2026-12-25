@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 151,
+  "route_count": 152,
   "routes": [
     {
       "method": "GET",
@@ -1336,27 +1336,36 @@
     },
     {
       "method": "GET",
-      "pattern": "/api/github/auth/status",
-      "name": "GitHubAuthStatus",
-      "description": "GitHub connection state for the principal: connected, login, account, granted permissions, and whether the connect flow is available.",
+      "pattern": "/api/github",
+      "name": "GitHubConnection",
+      "description": "The connection to GitHub: whether an app is set, the connected account, and the code that waits for the person.",
       "tags": [
         "github"
       ]
     },
     {
       "method": "POST",
-      "pattern": "/api/github/auth/connect",
-      "name": "GitHubAuthConnect",
-      "description": "Start the brokered \"Latere AI\" GitHub App install + grant flow. Gated on the Latere identity broker.",
+      "pattern": "/api/github/connect",
+      "name": "GitHubConnect",
+      "description": "Get a code that the person enters on GitHub to connect their account. GitHubConnection says when they did.",
       "tags": [
         "github"
       ]
     },
     {
-      "method": "POST",
-      "pattern": "/api/github/auth/disconnect",
-      "name": "GitHubAuthDisconnect",
-      "description": "Disconnect GitHub by clearing the principal's stored token.",
+      "method": "DELETE",
+      "pattern": "/api/github",
+      "name": "GitHubDisconnect",
+      "description": "Delete the connection to GitHub, and the code that waits.",
+      "tags": [
+        "github"
+      ]
+    },
+    {
+      "method": "PUT",
+      "pattern": "/api/github/app",
+      "name": "SetGitHubApp",
+      "description": "Set the GitHub App to connect through, and the address of a GitHub Enterprise Server. Without a client ID the public app is used.",
       "tags": [
         "github"
       ]

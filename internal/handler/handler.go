@@ -84,12 +84,8 @@ type Handler struct {
 	redirectSignInOff     bool
 	redirectSignInDetails map[string]any
 
-	// github backs the /api/github/* surface with a principal-scoped GitHub
-	// App token provider. Nil until SetGitHub; endpoints then report the
-	// GitHub surface unavailable. The live connect flow additionally needs the
-	// identity-service broker (github.Provider.Broker); status and disconnect
-	// work with the token store alone.
-	github *github.Provider
+	// github is the connection of the person to GitHub. Nil until SetGitHub.
+	github *github.Connection
 
 	diffCache          *diffCache
 	commitsBehindCache *commitsBehindCache

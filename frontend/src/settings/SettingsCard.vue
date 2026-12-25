@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // A group of settings under one heading: rows, and a foot for what is done
-// with all of them.
+// with all of them. A row of the class row-stacks has more beside its text than
+// fits on a phone, such as a field, and puts it below the text there.
 defineProps<{ title: string }>();
 </script>
 
@@ -28,5 +29,22 @@ defineProps<{ title: string }>();
 }
 .settings-card__rows :deep(.row-help) {
   line-height: 1.45;
+}
+.settings-card__rows :deep(.row-stacks > .field) {
+  width: 340px;
+}
+@media (max-width: 720px) {
+  .settings-card__rows :deep(.row-stacks) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .settings-card__rows :deep(.row-stacks > .field) {
+    width: 100%;
+    margin: 0;
+  }
+  .settings-card__rows :deep(.row-stacks > .row-end) {
+    margin: 0;
+  }
 }
 </style>

@@ -45,59 +45,79 @@ type taskPullRequest struct {
 	// request can be opened.
 	BranchOnGitHub bool `json:"branch_on_github"`
 	// PullRequest is the open pull request, if there is one.
-	PullRequest *github.PullRequest `json:"pull_request"`
+	PullRequest *taskPull `json:"pull_request"`
 }
 
-// taskRepoRef resolves the GitHub owner/name, base, and head branch for a task
-// from its primary git worktree. ok is false when the task has no branch or no
-// GitHub (github.com) origin.
-func taskRepoRef(task *store.Task) (owner, name, base, head string, ok bool) {
-	head = task.BranchName
-	if head == "" {
-		return "", "", "", "", false
+// taskPull is an open pull request as a task shows it.
+//
+//ts:export TaskPull
+type taskPull struct {
+	Number int              `json:"number"`
+	Title  string           `json:"title"`
+	State  github.PullState `json:"state"`
+	Author string           `json:"author"`
+	Draft  bool             `json:"draft"`
+	URL    string           `json:"html_url"`
+}
+
+func newTaskPull(p github.Pull) taskPull {
+	return taskPull{Number: p.Number, Title: p.Title, State: p.State, Author: p.Author, Draft: p.Draft, URL: p.URL}
+}
+
+// githubBranch is the branch of a task in its repository on GitHub.
+type githubBranch struct {
+	repo github.Repo
+	name string
+	onto string // the branch that it is merged into
+}
+
+// branchOnGitHub returns the branch of a task in the first of its repositories, by
+// path, that is on GitHub. It is false when there can be no pull request.
+func (h *Handler) branchOnGitHub(task *store.Task) (githubBranch, bool) {
+	if task.BranchName == "" || h.github == nil {
+		return githubBranch{}, false
 	}
-	// Iterate worktree paths in a stable order so a multi-repo task resolves to
-	// the same GitHub repo on every call; ranging a map directly would pick a
-	// nondeterministic origin. The same rule as in primaryWorktree.
-	for _, repoPath := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
-		if owner, name, ok = githubRepo(repoPath); !ok {
+	for _, folder := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
+		repo, ok := h.repoOnGitHub(folder)
+		if !ok {
 			continue
 		}
-		if base, _ = runner.Target(task, repoPath); base == "" {
-			base = "main"
+		onto, _ := runner.Target(task, folder)
+		if onto == "" {
+			onto = "main"
 		}
-		return owner, name, base, head, true
+		return githubBranch{repo: repo, name: task.BranchName, onto: onto}, true
 	}
-	return "", "", "", "", false
+	return githubBranch{}, false
 }
 
-// githubRepo returns the repository on github.com that a folder comes from.
-func githubRepo(repoPath string) (owner, name string, ok bool) {
-	if !gitutil.IsGitRepo(repoPath) {
-		return "", "", false
+// repoOnGitHub returns the repository that a folder comes from.
+func (h *Handler) repoOnGitHub(folder string) (github.Repo, bool) {
+	if !gitutil.IsGitRepo(folder) {
+		return github.Repo{}, false
 	}
-	parts := strings.SplitN(coordinator.RepoKey(repoPath), "/", 3) // host/owner/name
-	if len(parts) != 3 || parts[0] != "github.com" {
-		return "", "", false
-	}
-	return parts[1], parts[2], true
+	return h.github.Repo(coordinator.RepoKey(folder))
 }
 
-// taskForPR returns the task and where its pull request belongs. It answers the
-// request when it returns false.
-func (b *Board) taskForPR(w http.ResponseWriter, r *http.Request, id uuid.UUID) (task *store.Task, owner, name, base, head string, ok bool) {
+// taskForPR returns the task and its branch on GitHub. It answers the request
+// when it returns false.
+func (b *Board) taskForPR(w http.ResponseWriter, r *http.Request, id uuid.UUID) (*store.Task, githubBranch, bool) {
 	s := b.store
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)
-		return nil, "", "", "", "", false
+		return nil, githubBranch{}, false
 	}
-	owner, name, base, head, ok = taskRepoRef(task)
+	if b.github == nil {
+		fail(w, r, failGitHubNotSetUp, nil)
+		return nil, githubBranch{}, false
+	}
+	branch, ok := b.branchOnGitHub(task)
 	if !ok {
 		fail(w, r, failTaskNotOnGitHub, nil)
-		return nil, "", "", "", "", false
+		return nil, githubBranch{}, false
 	}
-	return task, owner, name, base, head, true
+	return task, branch, true
 }
 
 // TaskPRStatus answers GET /api/tasks/{id}/pr with the open pull request of the
@@ -109,36 +129,32 @@ func (b *Board) TaskPRStatus(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		fail(w, r, failTaskNotFound, nil)
 		return
 	}
-	owner, name, _, head, ok := taskRepoRef(task)
-	if !ok || b.github == nil {
+	branch, ok := b.branchOnGitHub(task)
+	if !ok {
 		httpjson.Write(w, http.StatusOK, taskPullRequest{})
 		return
 	}
-	token, ok := b.githubToken(w, r)
-	if !ok {
-		return
-	}
-	pull, err := github.PullForBranch(r.Context(), b.github.APIClient(), token, owner, name, head)
-	if err != nil {
+	answer := taskPullRequest{Repository: branch.repo.String(), Branch: branch.name, BranchOnGitHub: true}
+	pull, err := b.github.PullOf(r.Context(), branch.repo, branch.name)
+	switch {
+	case err != nil:
 		failGitHub(w, r, err)
 		return
-	}
-	pushed := pull != nil
-	if !pushed {
-		if pushed, err = github.HasBranch(r.Context(), b.github.APIClient(), token, owner, name, head); err != nil {
+	case pull != nil:
+		answer.PullRequest = new(newTaskPull(*pull))
+	default:
+		if answer.BranchOnGitHub, err = b.github.HasBranch(r.Context(), branch.repo, branch.name); err != nil {
 			failGitHub(w, r, err)
 			return
 		}
 	}
-	httpjson.Write(w, http.StatusOK, taskPullRequest{
-		Repository: owner + "/" + name, Branch: head, BranchOnGitHub: pushed, PullRequest: pull,
-	})
+	httpjson.Write(w, http.StatusOK, answer)
 }
 
 // CreateTaskPR creates (or returns the existing) PR for the task's branch.
 // Title/body default from the task; a request body may override them.
 func (b *Board) CreateTaskPR(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	task, owner, name, base, head, ok := b.taskForPR(w, r, id)
+	task, branch, ok := b.taskForPR(w, r, id)
 	if !ok {
 		return
 	}
@@ -158,17 +174,13 @@ func (b *Board) CreateTaskPR(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	if strings.TrimSpace(prBody) == "" {
 		prBody = task.CommitMessage
 	}
-	tok, ok := b.githubToken(w, r)
-	if !ok {
-		return
-	}
-	pr, err := github.CreatePull(r.Context(), b.github.APIClient(), tok, owner, name, github.CreatePullParams{
-		Title: title, Body: prBody, Head: head, Base: base, Draft: body.Draft,
+	pull, err := b.github.Propose(r.Context(), branch.repo, github.Proposal{
+		Title: title, Text: prBody, Branch: branch.name, Onto: branch.onto, Draft: body.Draft,
 	})
 	if errors.Is(err, github.ErrRefused) {
 		// GitHub does not say which of the possible reasons it is.
-		if pushed, lookupErr := github.HasBranch(r.Context(), b.github.APIClient(), tok, owner, name, head); lookupErr == nil && !pushed {
-			failWith(w, r, failTaskBranchNotPushed, err, map[string]any{"branch": head})
+		if pushed, lookupErr := b.github.HasBranch(r.Context(), branch.repo, branch.name); lookupErr == nil && !pushed {
+			failWith(w, r, failTaskBranchNotPushed, err, map[string]any{"branch": branch.name})
 			return
 		}
 	}
@@ -176,12 +188,12 @@ func (b *Board) CreateTaskPR(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		failGitHub(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, pr)
+	httpjson.Write(w, http.StatusOK, newTaskPull(pull))
 }
 
 // TaskPRComment posts a comment to the task's PR.
 func (b *Board) TaskPRComment(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	_, owner, name, _, head, ok := b.taskForPR(w, r, id)
+	_, branch, ok := b.taskForPR(w, r, id)
 	if !ok {
 		return
 	}
@@ -195,25 +207,21 @@ func (b *Board) TaskPRComment(w http.ResponseWriter, r *http.Request, id uuid.UU
 		fail(w, r, failPullCommentEmpty, nil)
 		return
 	}
-	tok, ok := b.githubToken(w, r)
-	if !ok {
-		return
-	}
-	pr, err := github.PullForBranch(r.Context(), b.github.APIClient(), tok, owner, name, head)
+	pull, err := b.github.PullOf(r.Context(), branch.repo, branch.name)
 	if err != nil {
 		failGitHub(w, r, err)
 		return
 	}
-	if pr == nil {
+	if pull == nil {
 		fail(w, r, failTaskWithoutPull, nil)
 		return
 	}
-	cm, err := github.CreateComment(r.Context(), b.github.APIClient(), tok, owner, name, pr.Number, body.Body)
+	address, err := b.github.Comment(r.Context(), branch.repo, pull.Number, body.Body)
 	if err != nil {
 		failGitHub(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, cm)
+	httpjson.Write(w, http.StatusOK, pullComment{URL: address})
 }
 
 // prTitleForTask derives a PR title from the task, preferring its title, then a

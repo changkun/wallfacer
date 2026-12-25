@@ -12,14 +12,6 @@ import (
 	"latere.ai/x/wallfacer/internal/github"
 )
 
-// GitHub write surface (spec: github-integration component 4):
-//
-//	POST /api/github/pulls     create a pull request (existing-PR detection)
-//	POST /api/github/comments  comment on a PR or issue
-//
-// Both require a connected token and the selected repo as "owner/name". PR
-// title/body are taken from the request; sandbox auto-generation is a follow-up.
-
 var (
 	failGitHubRepository = newFailure(http.StatusBadRequest, "github_repository_invalid",
 		"Name the repository as owner/name.")
@@ -30,13 +22,13 @@ var (
 )
 
 // splitRepo parses "owner/name". It answers the request when it returns false.
-func splitRepo(w http.ResponseWriter, r *http.Request, repo string) (owner, name string, ok bool) {
+func splitRepo(w http.ResponseWriter, r *http.Request, repo string) (github.Repo, bool) {
 	o, n, found := strings.Cut(strings.TrimSpace(repo), "/")
 	if !found || o == "" || n == "" {
 		fail(w, r, failGitHubRepository, nil)
-		return "", "", false
+		return github.Repo{}, false
 	}
-	return o, n, true
+	return github.Repo{Owner: o, Name: n}, true
 }
 
 type createPullRequest struct {
@@ -56,7 +48,7 @@ func (h *Handler) GitHubCreatePull(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	owner, name, ok := splitRepo(w, r, body.Repo)
+	repo, ok := splitRepo(w, r, body.Repo)
 	if !ok {
 		return
 	}
@@ -64,18 +56,18 @@ func (h *Handler) GitHubCreatePull(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failGitHubPullIncomplete, nil)
 		return
 	}
-	tok, ok := h.githubToken(w, r)
-	if !ok {
+	if h.github == nil {
+		fail(w, r, failGitHubNotSetUp, nil)
 		return
 	}
-	pr, err := github.CreatePull(r.Context(), h.github.APIClient(), tok, owner, name, github.CreatePullParams{
-		Title: body.Title, Body: body.Body, Head: body.Head, Base: body.Base, Draft: body.Draft,
+	pull, err := h.github.Propose(r.Context(), repo, github.Proposal{
+		Title: body.Title, Text: body.Body, Branch: body.Head, Onto: body.Base, Draft: body.Draft,
 	})
 	if err != nil {
 		failGitHub(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, pr)
+	httpjson.Write(w, http.StatusOK, newTaskPull(pull))
 }
 
 type createCommentRequest struct {
@@ -84,13 +76,20 @@ type createCommentRequest struct {
 	Body   string `json:"body"`
 }
 
+// pullComment is a comment that was written.
+//
+//ts:export TaskPullComment
+type pullComment struct {
+	URL string `json:"html_url"`
+}
+
 // GitHubCreateComment posts a conversation comment to a PR or issue.
 func (h *Handler) GitHubCreateComment(w http.ResponseWriter, r *http.Request) {
 	body, ok := decodeBody[createCommentRequest](w, r)
 	if !ok {
 		return
 	}
-	owner, name, ok := splitRepo(w, r, body.Repo)
+	repo, ok := splitRepo(w, r, body.Repo)
 	if !ok {
 		return
 	}
@@ -102,14 +101,14 @@ func (h *Handler) GitHubCreateComment(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failPullCommentEmpty, nil)
 		return
 	}
-	tok, ok := h.githubToken(w, r)
-	if !ok {
+	if h.github == nil {
+		fail(w, r, failGitHubNotSetUp, nil)
 		return
 	}
-	cm, err := github.CreateComment(r.Context(), h.github.APIClient(), tok, owner, name, body.Number, body.Body)
+	address, err := h.github.Comment(r.Context(), repo, body.Number, body.Body)
 	if err != nil {
 		failGitHub(w, r, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, cm)
+	httpjson.Write(w, http.StatusOK, pullComment{URL: address})
 }

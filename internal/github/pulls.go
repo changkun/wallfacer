@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -178,39 +179,82 @@ func (n pullNode) pull(me string) Pull {
 	return p
 }
 
-// Propose opens a pull request for a branch that was pushed, or returns the one
-// that is open for it already.
-func (c *Connection) Propose(ctx context.Context, repo Repo, branch, onto, title, text string) (Pull, error) {
+// A Proposal is a pull request that is to be opened.
+type Proposal struct {
+	Branch string // was pushed already
+	Onto   string
+	Title  string
+	Text   string
+	Draft  bool
+}
+
+// Propose opens a pull request, or returns the one that is open for the branch
+// already.
+func (c *Connection) Propose(ctx context.Context, repo Repo, p Proposal) (Pull, error) {
 	var made pullREST
 	err := c.rest(ctx, http.MethodPost, repo.path("/pulls"), map[string]any{
-		"title": title, "body": text, "head": branch, "base": onto,
+		"title": p.Title, "body": p.Text, "head": p.Branch, "base": p.Onto, "draft": p.Draft,
 	}, &made)
 	if err == nil {
 		return made.pull(), nil
 	}
 	if errors.Is(err, ErrRefused) {
-		open, findErr := c.openPull(ctx, repo, branch)
+		open, findErr := c.PullOf(ctx, repo, p.Branch)
 		if findErr == nil && open != nil {
 			return *open, nil
 		}
 	}
-	return Pull{}, fmt.Errorf("open a pull request for %s: %w", branch, err)
+	return Pull{}, fmt.Errorf("open a pull request for %s: %w", p.Branch, err)
 }
 
-func (c *Connection) openPull(ctx context.Context, repo Repo, branch string) (*Pull, error) {
+// PullOf returns the open pull request of a branch, or nil when it has none. The
+// branch is one of the repository, or "owner:branch" for one of a fork.
+func (c *Connection) PullOf(ctx context.Context, repo Repo, branch string) (*Pull, error) {
+	head := branch
+	if !strings.Contains(branch, ":") {
+		head = repo.Owner + ":" + branch
+	}
 	var found []pullREST
-	if err := c.rest(ctx, http.MethodGet, repo.path("/pulls?state=open&per_page=10&head=%s", url.QueryEscape(repo.Owner+":"+branch)), nil, &found); err != nil {
+	if err := c.rest(ctx, http.MethodGet, repo.path("/pulls?state=open&per_page=10&head=%s", url.QueryEscape(head)), nil, &found); err != nil {
 		return nil, err
 	}
 	// GitHub lists every open pull request when it does not understand the
 	// filter, so what it returns is compared.
 	for _, f := range found {
-		owner, name, _ := strings.Cut(f.Head.Label, ":")
-		if name == branch && strings.EqualFold(owner, repo.Owner) {
+		if strings.EqualFold(f.Head.Label, head) && strings.HasSuffix(f.Head.Label, head[strings.Index(head, ":"):]) {
 			return new(f.pull()), nil
 		}
 	}
 	return nil, nil
+}
+
+// How much of a repository's list of open pull requests is read.
+const (
+	pullPages    = 10
+	pullsPerPage = 100 // the most that GitHub allows
+)
+
+// PullsOf returns the open pull requests of the given branches of repo, by
+// branch. It reads the list of the repository, the last changed first, until
+// each branch has its pull request, and so asks once however many there are.
+func (c *Connection) PullsOf(ctx context.Context, repo Repo, branches []string) (map[string]Pull, error) {
+	found := map[string]Pull{}
+	for page := 1; page <= pullPages && len(found) < len(branches); page++ {
+		var listed []pullREST
+		if err := c.rest(ctx, http.MethodGet, repo.path("/pulls?state=open&sort=updated&direction=desc&per_page=%d&page=%d", pullsPerPage, page), nil, &listed); err != nil {
+			return nil, err
+		}
+		for _, p := range listed {
+			owner, branch, _ := strings.Cut(p.Head.Label, ":")
+			if _, known := found[branch]; !known && strings.EqualFold(owner, repo.Owner) && slices.Contains(branches, branch) {
+				found[branch] = p.pull()
+			}
+		}
+		if len(listed) < pullsPerPage {
+			break
+		}
+	}
+	return found, nil
 }
 
 // pullREST is a pull request as the REST API has it. It has fewer facts, and the
@@ -220,6 +264,7 @@ type pullREST struct {
 	Number int      `json:"number"`
 	Title  string   `json:"title"`
 	URL    string   `json:"html_url"`
+	Draft  bool     `json:"draft"`
 	User   *account `json:"user"`
 	Head   struct {
 		Label string `json:"label"` // "owner:branch"
@@ -229,7 +274,7 @@ type pullREST struct {
 }
 
 func (p pullREST) pull() Pull {
-	return Pull{ID: p.NodeID, Number: p.Number, Title: p.Title, URL: p.URL, Author: p.User.name(), Branch: p.Head.Ref, Head: p.Head.SHA, State: PullOpen}
+	return Pull{ID: p.NodeID, Number: p.Number, Title: p.Title, URL: p.URL, Draft: p.Draft, Author: p.User.name(), Branch: p.Head.Ref, Head: p.Head.SHA, State: PullOpen}
 }
 
 // A MergeWay is how a pull request gets into its branch.
@@ -400,10 +445,14 @@ func (c *Connection) Answer(ctx context.Context, thread, text string) error {
 	return nil
 }
 
-// Comment writes below the pull request.
-func (c *Connection) Comment(ctx context.Context, repo Repo, number int, text string) error {
-	if err := c.rest(ctx, http.MethodPost, repo.path("/issues/%d/comments", number), map[string]string{"body": text}, nil); err != nil {
-		return fmt.Errorf("comment on the pull request: %w", err)
+// Comment writes below a pull request, or an issue, and returns the address of
+// what it wrote.
+func (c *Connection) Comment(ctx context.Context, repo Repo, number int, text string) (address string, err error) {
+	var made struct {
+		URL string `json:"html_url"`
 	}
-	return nil
+	if err := c.rest(ctx, http.MethodPost, repo.path("/issues/%d/comments", number), map[string]string{"body": text}, &made); err != nil {
+		return "", fmt.Errorf("comment on %s#%d: %w", repo, number, err)
+	}
+	return made.URL, nil
 }

@@ -13,15 +13,21 @@ const PublicURL = "https://github.com"
 
 // An App is the GitHub App through which wallfacer acts for a person, and the
 // GitHub on which it is registered.
+//
+//ts:export GitHubApp
 type App struct {
 	// URL is the address of a GitHub Enterprise Server, and empty for github.com.
-	URL string
+	URL string `json:"url"`
 	// ClientID names the app. It is not a secret.
-	ClientID string
+	ClientID string `json:"client_id"`
 	// Name is the app's name in the address of its page, such as "wallfacer". It
 	// is needed only for the page on which a person chooses repositories.
-	Name string
+	Name string `json:"name"`
 }
+
+// Public is the app for everybody on github.com. It has no client ID until it is
+// registered there, and until then each installation names an app of its own.
+var Public = App{Name: "wallfacer"}
 
 func (a App) url() string {
 	if a.URL == "" {
@@ -54,13 +60,13 @@ func (a App) graph() string {
 	}
 }
 
-// host is the name that the address of a repository on this GitHub has.
+// host is the name of the machine in the address of a repository.
 func (a App) host() string {
 	u, err := url.Parse(a.url())
 	if err != nil {
 		return ""
 	}
-	return u.Host
+	return u.Hostname()
 }
 
 // installPage is where a person chooses the repositories that the app may reach.

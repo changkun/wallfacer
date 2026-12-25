@@ -11,7 +11,6 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -206,9 +205,9 @@ func TestInitServer_KeyLeavesTheSandboxProxyToItsOwnCheck(t *testing.T) {
 	}
 }
 
-// TestInitServer_CloudKeepsPeopleApart holds that the identity service is asked
-// for a GitHub credential with the session of the request it is for, and that
-// the login file of the machine is neither used nor changed.
+// TestInitServer_CloudKeepsPeopleApart holds that a server for several people
+// has no connection to GitHub, which would be that of one of them, and that the
+// login file of the machine is not changed by the people who use the server.
 func TestInitServer_CloudKeepsPeopleApart(t *testing.T) {
 	ids := newIdentityService(t)
 	isolateKeyGateEnv(t)
@@ -216,31 +215,10 @@ func TestInitServer_CloudKeepsPeopleApart(t *testing.T) {
 	if err := logins.Save(&oauth2.Token{AccessToken: "login-operator", Expiry: time.Now().Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
-	const key = "key-1"
-	sc, configDir := runServerOn(t, 0, "WALLFACER_CLOUD=true\nWALLFACER_SERVER_API_KEY="+key+"\nAUTH_URL="+ids.URL+"\n")
+	sc, configDir := runServerOn(t, 0, "WALLFACER_CLOUD=true\nWALLFACER_SERVER_API_KEY=key-1\nWALLFACER_GITHUB_CLIENT_ID=Iv1.a\nAUTH_URL="+ids.URL+"\n")
 	ada := sessionCookiesOf(t, 0, configDir, "u-ada", "login-ada")
-	bob := sessionCookiesOf(t, 0, configDir, "u-bob", "login-bob")
-	// The key names nobody, and a token names a person who is not the one of
-	// the session beside it.
-	carol := signJWTFor(t, ids.key, "u-carol", "wallfacer", time.Now().Add(time.Hour))
-
-	for _, tt := range []struct {
-		name, bearer string
-		cookies      []*http.Cookie
-		connected    string
-	}{
-		{"ada", "", ada, `"connected":true`},
-		{"bob", "", bob, `"connected":true`},
-		{"a script with the key", key, nil, `"connected":false`},
-		{"carol by token beside the session of bob", carol, bob, `"connected":false`},
-	} {
-		w := serve(sc, keyGateRequest(t, "/api/github/auth/status", keyGateRemotePeer, tt.bearer, tt.cookies))
-		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), tt.connected) {
-			t.Errorf("GitHub status for %s = %d %s, want %s", tt.name, w.Code, w.Body.String(), tt.connected)
-		}
-	}
-	if _, asked := ids.asked("/me/integrations/github/token"); !slices.Equal(asked, []string{"login-ada", "login-bob"}) {
-		t.Errorf("credentials were asked for with %q, want those of Ada and Bob in turn", asked)
+	if w := serve(sc, keyGateRequest(t, "/api/github", keyGateRemotePeer, "", ada)); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"available":false`) {
+		t.Errorf("GitHub connection = %d %s, want none", w.Code, w.Body.String())
 	}
 
 	serve(sc, keyGateRequest(t, "/logout", keyGateRemotePeer, "", ada))

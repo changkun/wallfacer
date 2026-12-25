@@ -279,10 +279,11 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs, cloudMo
 		"AuthDeviceCancel": {serve: h.AuthDeviceCancel},
 
 		// GitHub.
-		"GitHubAuthStatus":     {serve: h.GitHubAuthStatus},
-		"GitHubAuthConnect":    {serve: h.GitHubAuthConnect},
-		"GitHubAuthDisconnect": {serve: h.GitHubAuthDisconnect},
-		"GitHubCreatePull":     {serve: h.GitHubCreatePull},
-		"GitHubCreateComment":  {serve: h.GitHubCreateComment},
+		"GitHubConnection":    {serve: h.GitHubConnection},
+		"GitHubConnect":       {serve: h.GitHubConnect},
+		"GitHubDisconnect":    {serve: h.GitHubDisconnect},
+		"SetGitHubApp":        {serve: h.SetGitHubApp},
+		"GitHubCreatePull":    {serve: h.GitHubCreatePull},
+		"GitHubCreateComment": {serve: h.GitHubCreateComment},
 	}
 }

@@ -400,16 +400,27 @@ export interface GitBranches {
   current: string;
 }
 
+/**
+ * An App is the GitHub App through which wallfacer acts for a person, and the
+ * GitHub on which it is registered.
+ */
+export interface GitHubApp {
+  /** URL is the address of a GitHub Enterprise Server, and empty for github.com. */
+  url: string;
+  /** ClientID names the app. It is not a secret. */
+  client_id: string;
+  /**
+   * Name is the app's name in the address of its page, such as "wallfacer". It
+   * is needed only for the page on which a person chooses repositories.
+   */
+  name: string;
+}
+
 /** Code is what a person enters on a page of GitHub to connect their account. */
 export interface GitHubCode {
   code: string;
   url: string;
   expires_at: string;
-}
-
-/** githubInstall names the page to connect GitHub on. */
-export interface GitHubConnectPage {
-  install_url: string;
 }
 
 /** Status is what the settings show about the connection. */
@@ -428,31 +439,8 @@ export interface GitHubConnection {
    */
   repositories_url: string;
   forget_url: string;
-}
-
-/**
- * githubAuthStatus is the connection state surfaced to the UI and mirrored into
- * /api/config. available is false when the GitHub surface is not wired at all.
- */
-export interface GitHubStatus {
-  available: boolean;
-  connected: boolean;
-  login?: string;
-  account?: string;
-  permissions?: string[];
-  expires_at?: string;
-  /**
-   * CanConnect reports whether the live connect flow can run (the identity
-   * broker is wired). When false the UI shows connect as unavailable.
-   */
-  can_connect: boolean;
-  /**
-   * ManageURL is the identity service account page where the user
-   * connects/manages GitHub centrally. wallfacer does not connect GitHub
-   * itself; it borrows the connection from the signed-in latere.ai account
-   * and points here.
-   */
-  manage_url?: string;
+  /** App is the person's own app, and empty while the public one is used. */
+  app: GitHubApp;
 }
 
 /** gitReport is what git printed about an operation that went through. */
@@ -853,7 +841,6 @@ export interface ServerSettings {
   auth_enabled: boolean;
   auth_redirect_enabled: boolean;
   auth_url?: string;
-  github: GitHubStatus;
 }
 
 /** Shipping is how the work in a repository gets to its users. */
@@ -1661,18 +1648,19 @@ export interface TaskPromptEntry {
   updated_at: string;
 }
 
-/** PullRequest is a pull request projected to the fields the task UI renders. */
+/** taskPull is an open pull request as a task shows it. */
 export interface TaskPull {
   number: number;
   title: string;
-  /** as GitHub names it */
-  state: string;
+  state: PullState;
   author: string;
   draft: boolean;
-  created_at?: string;
-  updated_at?: string;
-  html_url?: string;
-  body?: string;
+  html_url: string;
+}
+
+/** pullComment is a comment that was written. */
+export interface TaskPullComment {
+  html_url: string;
 }
 
 /** taskPullRequest answers for the branch of a task. */
@@ -1694,8 +1682,8 @@ export interface TaskPullRequest {
 }
 
 /**
- * taskPulls holds the open pull requests of the tasks, by task id and without
- * their text. Tasks without one are left out.
+ * taskPulls holds the open pull requests of the tasks, by task id. Tasks without
+ * one are left out.
  */
 export interface TaskPulls {
   pulls: Record<string, TaskPull> | null;

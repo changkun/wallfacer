@@ -204,7 +204,7 @@ describe('primitives.css defines the shared classes', () => {
     '.btn', '.btn.ghost', '.btn.quiet', '.btn.quiet.lead', '.btn.quiet.block', '.btn.danger:hover', '.btn.sm', '.btn.pending',
     '.icon-btn', '.icon-btn.solid', '.icon-btn.danger:hover', '.prompt-box',
     '.pill', '.pill-neutral', '.pill-ok', '.pill-warn', '.pill-run', '.pill-err', '.pill-pub', '.pill-dot',
-    '.card', '.card-pad', '.card-head', '.rows', '.row',
+    '.card', '.card-head', '.rows', '.row',
     '.seg', '.seg-btn', '.seg-btn.on',
     '.field', '.eyebrow', '.link', '.tabs', '.tab',
   ])('defines %s', (sel) => {
@@ -258,8 +258,8 @@ describe('primitives.css defines the shared classes', () => {
   it('only the title of a page or a dialog is strong, and what is set as prose', () => {
     const strong = where('--fw-strong').filter((at) => !at.startsWith('prose.css'));
     expect(strong).toEqual([
+      'CodeToEnter.vue .code-to-enter',
       'ConversationView.vue .talk__title',
-      'DeviceSignInModal.vue .device-code',
       'EmptyBoard.vue .empty-board__title',
       'FirstRunPage.vue .first-run h1, .first-run h2',
       'FleetEditor.vue .fleet-editor > h2, .fleet-editor > h3',
@@ -282,7 +282,7 @@ describe('primitives.css defines the shared classes', () => {
 
   it('small text and code are set as the tokens say', () => {
     const spaced = rules.filter(({ does }) => /letter-spacing:(?!\s*(0;|inherit|var\())/.test(does)).map(({ at }) => at);
-    expect(spaced, 'only the code to type in at a sign-in is set wide').toEqual(['DeviceSignInModal.vue .device-code']);
+    expect(spaced, 'only the code to type in at a sign-in is set wide').toEqual(['CodeToEnter.vue .code-to-enter']);
     const sizes = rules.filter(({ does }) => /font-size:\s*(1[1-57]|12\.5)px/.test(does)).map(({ at }) => at);
     expect(sizes, 'sizes that have a token').toEqual([]);
   });

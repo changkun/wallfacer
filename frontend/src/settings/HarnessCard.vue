@@ -95,7 +95,7 @@ const signIn = useHarnessSignIn(props.of.signIn?.provider ?? '', async () => {
       </span>
     </div>
 
-    <label v-for="f in of.fields" :key="f.id" class="row harness-field">
+    <label v-for="f in of.fields" :key="f.id" class="row row-stacks harness-field">
       <span class="row-main">
         <span class="row-title">{{ f.label }}</span>
         <span v-if="problem(f)" class="row-help harness-wrong" role="alert">{{ problem(f) }}</span>
@@ -128,9 +128,6 @@ const signIn = useHarnessSignIn(props.of.signIn?.provider ?? '', async () => {
 </template>
 
 <style scoped>
-.harness-field > .field {
-  width: 340px;
-}
 .harness-field > .field[aria-invalid='true'] {
   border-color: var(--err);
 }
@@ -156,16 +153,5 @@ const signIn = useHarnessSignIn(props.of.signIn?.provider ?? '', async () => {
 }
 .harness-wrong {
   color: var(--err-ink);
-}
-@media (max-width: 720px) {
-  .harness-field {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
-  }
-  .harness-field > .field {
-    width: 100%;
-    margin: 0;
-  }
 }
 </style>
