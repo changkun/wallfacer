@@ -3,6 +3,7 @@
 // takes the last one away.
 import { ref } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
+import { isComposing } from '../ui/composing';
 
 const props = defineProps<{ modelValue: string[] }>();
 const emit = defineEmits<{ 'update:modelValue': [string[]] }>();
@@ -25,6 +26,7 @@ function finish() {
   text.value = '';
 }
 function onKeydown(e: KeyboardEvent) {
+  if (isComposing(e)) return;
   if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && text.value.trim()) {
     e.preventDefault();
     finish();

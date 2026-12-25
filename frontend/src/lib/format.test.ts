@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ago, bytes, cost, count, date, dateTime, duration, elapsed, every, exactCost, minutes, percent, plural, time, tokens, until } from './format';
+import { ago, bytes, cost, count, date, dateTime, duration, elapsed, every, minutes, percent, plural, time, tokens, until } from './format';
 
 const S = 1000, M = 60 * S, H = 60 * M, D = 24 * H;
 const now = new Date(2026, 11, 25, 14, 3, 27).getTime();
@@ -49,8 +49,9 @@ describe('format', () => {
   ])('%d seconds is %s', (s, want) => expect(every(s)).toBe(want));
 
   it('never shows a small amount as nothing', () => {
-    expect([0, 0.004, 0.42, 1234.5, null].map(cost)).toEqual(['$0', '<$0.01', '$0.42', '$1,234.50', '$0']);
-    expect(exactCost(0.0042)).toBe('$0.0042');
+    expect([0, 0.03, 0.42, 15.08, 1234.5, null].map(cost)).toEqual(['$0', '$0.03', '$0.42', '$15.08', '$1,234.50', '$0']);
+    // Below one cent, two digits would say nothing.
+    expect([0.0042, 0.005, 0.00999, 0.00001].map(cost)).toEqual(['$0.0042', '$0.005', '$0.01', '<$0.0001']);
     expect([0, 0.004, 0.5, 1].map(percent)).toEqual(['0%', '<1%', '50%', '100%']);
   });
 

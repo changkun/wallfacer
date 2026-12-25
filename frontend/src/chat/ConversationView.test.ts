@@ -278,6 +278,23 @@ describe('messages that wait', () => {
     await server.finish();
     expect(server.posted()).toHaveLength(1);
   });
+
+  it('are not sent while they are being changed', async () => {
+    const server = serveChats([aChat('a', 'Rail')]);
+    await page();
+    await write('first');
+    await press('Send');
+    await write('second');
+    await press('Send');
+    await press('Edit the message');
+    const field = () => document.querySelector<HTMLInputElement>('textarea[aria-label="The message that waits"]')!;
+    await fill(field(), 'better');
+    await server.finish();
+    expect(server.posted()).toHaveLength(1);
+    expect(field().value).toBe('better');
+    await press('Save');
+    expect(server.posted().slice(1)).toMatchObject([{ thread: 'a', message: 'better' }]);
+  });
 });
 
 describe('the page', () => {

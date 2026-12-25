@@ -30,7 +30,12 @@ const files = useEditorTabsStore();
 
 const controls = markRaw(BoardActions);
 onMounted(() => { ui.setTopbarActions(controls); void files.restore(); });
-onUnmounted(() => ui.clearTopbarActions(controls));
+onUnmounted(() => {
+  ui.clearTopbarActions(controls);
+  // The Back button leaves the page with a dialog open, which must not come back with it.
+  ui.newTask = false;
+  ui.showTrash = false;
+});
 // A new task is written on the board, not beside an open file.
 watch(() => ui.newTask, (on) => { if (on) files.activeId = BOARD_TAB_ID; }, { immediate: true });
 

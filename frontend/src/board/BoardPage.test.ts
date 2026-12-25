@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { h, ref } from 'vue';
 import { Refusal, alerts, control, press, serve, settle, show, stores } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { ServerConfig, Task } from '../api/types';
@@ -80,6 +81,21 @@ describe('the board', () => {
     await settle();
     expect(document.querySelector('.explorer-panel')).not.toBeNull();
     expect(cards('Backlog')).toEqual(['a']);
+  });
+});
+
+describe('the dialogs of the board', () => {
+  it('do not come back with it after the person has gone to another page', async () => {
+    serve({});
+    const ui = useUiStore();
+    const shown = ref(true);
+    useTaskStore().replace([aTask({ id: 'a' })]);
+    await show({ render: () => (shown.value ? h(BoardPage) : null) }, { pinia });
+    [ui.newTask, ui.showTrash] = [true, true];
+    await settle();
+    shown.value = false;
+    await settle();
+    expect([ui.newTask, ui.showTrash]).toEqual([false, false]);
   });
 });
 

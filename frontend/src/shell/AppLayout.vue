@@ -42,7 +42,7 @@ const folded = ref(getStored(FOLDED_KEY) === '1');
 watch(folded, (on) => setStored(FOLDED_KEY, on ? '1' : '0'));
 
 const { connState, offline } = useLiveTasks();
-const { openAsked } = useWorkspaceAddress();
+const { openAsked, opening } = useWorkspaceAddress();
 usePageTitle();
 usePageLoading();
 
@@ -82,7 +82,7 @@ useShortcuts({
       <p v-if="offline" class="app-offline" role="status">
         <AppIcon name="warning" /> No connection to Wallfacer. What you see may be out of date. Trying again…
       </p>
-      <DockWorkspace><slot /></DockWorkspace>
+      <DockWorkspace><slot v-if="!opening" /></DockWorkspace>
       <div v-if="ui.switchingWorkspace" class="app-switching" role="status">
         <AppIcon name="spinner" :size="24" /> Opening the workspace…
       </div>

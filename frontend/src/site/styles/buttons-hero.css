@@ -57,7 +57,7 @@
   border: 1px solid var(--rule-2);
   border-radius: 999px;
   background: var(--accent-tint);
-  font-family: ui-monospace, 'SF Mono', 'Fira Code', Menlo, monospace;
+  font-family: var(--font-mono);
 }
 
 :where(.page-shell) .hero-title {
@@ -78,6 +78,7 @@
   max-width: 480px;
   margin: 0 auto 28px;
   line-height: 1.6;
+  text-wrap: balance;
 }
 
 :where(.page-shell) .wallfacer-hero-icon {
@@ -129,15 +130,12 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  border-radius: 6px;
-  border: 1px solid var(--rule-2);
   color: var(--ink-3);
-  transition: color 0.15s, border-color 0.15s;
+  transition: color 0.15s, transform 0.15s;
 }
 
 :where(.page-shell) .download-icon-btn:hover {
   color: var(--ink);
-  border-color: var(--accent);
 }
 
 :where(.page-shell) .download-icon-btn svg {

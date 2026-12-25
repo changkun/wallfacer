@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The dialogs that change a task, over whatever page asked for them.
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import EditTaskDialog from './EditTaskDialog.vue';
@@ -10,6 +10,10 @@ const tasks = useTaskStore();
 const ui = useUiStore();
 const edited = computed(() => (ui.editTaskId ? tasks.find(ui.editTaskId) : null));
 const limited = computed(() => (ui.limitsTaskId ? tasks.find(ui.limitsTaskId) : null));
+// One that is deleted or left behind in another workspace takes its dialog with
+// it, which must not come back with the task.
+watch(edited, (task) => { if (!task) ui.editTaskId = null; });
+watch(limited, (task) => { if (!task) ui.limitsTaskId = null; });
 </script>
 
 <template>

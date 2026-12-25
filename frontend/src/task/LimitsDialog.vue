@@ -26,7 +26,7 @@ const TIMES = [30, 60, 120, 300, 720].map((value) => ({ value, label: minutes(va
 // An empty field is no limit.
 const enough = computed(() => (late
   ? !!timeout.value && timeout.value > (props.task.timeout || 60)
-  : (maxCost.value === '' || maxCost.value > spent.cost) && (maxTokens.value === '' || maxTokens.value > spent.tokens)));
+  : (maxCost.value === '' || maxCost.value > spent.cost) && (maxTokens.value === '' || (maxTokens.value > spent.tokens && Number.isInteger(maxTokens.value)))));
 const going = useAction(async () => {
   const limits = late ? { timeout: timeout.value } : { max_cost_usd: Number(maxCost.value), max_input_tokens: Number(maxTokens.value) };
   await tasks.send(props.task.id, api<Task>('PATCH', `/api/tasks/${props.task.id}`, limits));

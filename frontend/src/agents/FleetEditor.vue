@@ -161,4 +161,10 @@ defineExpose({ mayLeave });
   font-size: var(--fs-base);
   color: var(--err-ink);
 }
+@media (max-width: 560px) {
+  /* Both buttons stay in one row, below the words. */
+  .fleet-editor > footer > p:not(:empty) {
+    flex-basis: 100%;
+  }
+}
 </style>

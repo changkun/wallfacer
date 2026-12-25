@@ -253,6 +253,9 @@ you could do before you can still do.
 
 ### Fixed
 
+- A task that goes on after its limit was raised is no longer marked as having
+  used up its budget.
+
 - A task on several repositories is merged into all of them or into none.
   When one repository refused the commit, could not be staged or had lost its
   worktree, the task was marked done, and that repository's worktree was
@@ -671,6 +674,14 @@ you could do before you can still do.
   port the sign-in needs, and works again when the port is free. It answered with
   an internal error.
 
+- The website describes Wallfacer as it is, in English and in Chinese, and
+  gives the install command of the README. Its titles, descriptions and the
+  page for an unknown address follow the language, and the copy button says
+  when the browser does not let it copy.
+
+- A cost reads the same on every screen, "$15.08". Only one below a cent has
+  more digits, "$0.0042". Tables wrote "$15.0800" beside a total of "$18.79".
+
 - Cancelling a task whose agents run inside the server, on the `topos` harness
   or a delegating fleet, stops them. They went on asking the model, at a cost,
   until they were done.
@@ -712,6 +723,12 @@ you could do before you can still do.
 
 - Settings show the number of tasks that run at the same time as it is. Without
   a value of its own it said 5, while one task ran at a time.
+
+- Two folders of a workspace can have a spec at the same path. Mission Control
+  gave both the same place in its graph, with the lines of both, and a task made
+  from the second opened the spec of the first. Each now stands for itself, and
+  a task keeps the folder of its spec. `GET /api/graph` names the folder of a
+  spec in `workspace`, and a task has it in `spec_source_folder`.
 
 ## v0.6.1 - 2026-09-26
 

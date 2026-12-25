@@ -19,9 +19,13 @@ export const useConfigStore = defineStore('config', () => {
     if (server.value) server.value = { ...server.value, active_groups: groups ?? [] };
   }
 
+  let asked = 0;
   async function load(): Promise<void> {
+    const [mine, here] = [++asked, workspaceId.value];
     try {
-      server.value = await api<ServerConfig>('GET', '/api/config');
+      const got = await api<ServerConfig>('GET', '/api/config');
+      // A later request, or a workspace opened meanwhile, knows better.
+      if (mine === asked && here === workspaceId.value) server.value = got;
     } catch {
       // The banner over the page says that the server does not answer.
     }

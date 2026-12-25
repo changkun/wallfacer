@@ -4,6 +4,7 @@
 import { computed, ref } from 'vue';
 import { api } from '../api/client';
 import type { Task } from '../api/types';
+import { useUnsaved } from '../settings/unsaved';
 import { problemOf } from '../task/taskForm';
 import TaskForm from '../task/TaskForm.vue';
 import { useAction } from '../ui/action';
@@ -53,8 +54,10 @@ async function save() {
   if (problem.value || busy.value) return;
   if (props.routine ? await change() : await making.run()) emit('close');
 }
+const lost = props.routine ? 'The changes to this routine are lost.' : 'The new routine is lost.';
+useUnsaved(() => changed.value, lost);
 const mayLeave = () => !changed.value || dialog.confirm({
-  title: 'Leave without saving?', message: props.routine ? 'The changes to this routine are lost.' : 'The new routine is lost.',
+  title: 'Leave without saving?', message: lost,
   confirmLabel: 'Leave', cancelLabel: 'Go on writing', danger: true,
 });
 async function cancel() {

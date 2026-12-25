@@ -8,6 +8,7 @@ import AppIcon from '../ui/AppIcon.vue';
 import BrandMark from '../ui/BrandMark.vue';
 import { useLayer } from '../ui/layers';
 import { hint, keysOf } from '../ui/shortcuts';
+import { useChatStore } from '../chat/chats';
 import { BOARD } from '../lib/links';
 import type { ConnState } from '../lib/useSse';
 import { useAuthStore } from '../stores/auth';
@@ -21,7 +22,7 @@ import { NAV_GROUPS, pageOf } from './nav';
 import { derivePresence } from './presence';
 import { useNewTasks } from './useNewTasks';
 
-defineProps<{ collapsed: boolean; connState: ConnState }>();
+const props = defineProps<{ collapsed: boolean; connState: ConnState }>();
 const emit = defineEmits<{ toggle: [] }>();
 
 const route = useRoute();
@@ -36,7 +37,14 @@ const boardCount = computed(() => {
   const { running, waiting, failed } = tasks.counts;
   return { total: running + waiting + failed, text: `${running} running, ${waiting} waiting, ${failed} failed` };
 });
-const presence = computed(() => derivePresence(tasks.tasks.filter((t) => t.status === 'in_progress'), auth.me));
+const chats = useChatStore();
+const folded = computed(() => props.collapsed && !ui.railOpen);
+const presence = computed(() => derivePresence({
+  tasks: tasks.tasks,
+  chat: chats.running ? { id: chats.running, name: chats.nameOf(chats.running) } : null,
+  me: auth.me,
+  harness: config.server?.default_sandbox || 'claude',
+}).filter((p) => !folded.value || p.to));
 
 const signInOffered = computed(() => config.server?.auth_enabled === true);
 watch(signInOffered, (on) => { if (on && !auth.loaded) void auth.fetchMe(); }, { immediate: true });
@@ -94,15 +102,22 @@ watch(() => route.fullPath, closeDrawer);
           </template>
         </RouterLink>
       </div>
-
-      <div v-if="presence.length && (!collapsed || ui.railOpen)" class="rail-presence">
-        <div class="eyebrow rail-eyebrow">At work</div>
-        <div v-for="p in presence" :key="p.id" class="rail-presence-item" :class="'rail-presence-item--' + p.kind">
-          <span class="pill-dot" aria-hidden="true" />
-          <span class="rail-presence-name">{{ p.label }}</span>
-        </div>
-      </div>
     </nav>
+
+    <div v-if="presence.length" class="rail-presence" role="group" aria-label="At work">
+      <div class="eyebrow rail-eyebrow" aria-hidden="true">At work</div>
+      <component
+        :is="p.to ? RouterLink : 'div'" v-for="p in presence" :key="p.id" :to="p.to" class="rail-presence-item" :class="{ 'rail-presence-item--self': p.kind === 'self' }"
+        :title="p.doing ? `${p.name}\n${p.doing}` : p.name" :aria-label="p.doing ? `${p.name}. ${p.doing}` : undefined"
+        @click="p.kind === 'chat' && chats.choose(p.id)"
+      >
+        <span class="pill-dot" aria-hidden="true" />
+        <span class="rail-presence-text">
+          <span class="rail-presence-name">{{ p.name }}</span>
+          <span v-if="p.doing" class="rail-presence-doing">{{ p.doing }}</span>
+        </span>
+      </component>
+    </div>
 
     <div v-if="signInOffered" class="rail-foot">
       <AccountControl placement="bottom-start" />

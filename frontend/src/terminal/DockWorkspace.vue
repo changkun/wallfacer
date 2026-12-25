@@ -3,8 +3,7 @@
 // "editor") and lays dockable panels around the four edges, each in a
 // resizable region. A maximized panel eclipses everything via an absolute
 // overlay. The live panel (terminal) is mounted once here and teleported into
-// its current region's mount point so its xterm + WebSocket survive moves
-// (see specs/local/dockable-panel-workspace.md).
+// its current region's mount point so its xterm + WebSocket survive moves.
 import { ref, computed, reactive, provide } from 'vue';
 import TerminalPanel from './TerminalPanel.vue';
 import { useDockStore } from './dock';

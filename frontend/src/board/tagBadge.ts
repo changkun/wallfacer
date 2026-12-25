@@ -2,7 +2,7 @@
 // tags that lead the card's meta line; spawned-by:* holds the ID of the routine
 // that made the task, which says nothing to a reader; everything else is a label the reader can filter by.
 // Tags are one mono meta line under the title, never a row of tinted chips:
-// the card's color budget is spent on state (specs/shared/console-redesign/board.md).
+// the card's color budget is spent on state.
 
 export type TagKind = 'priority' | 'impact' | 'spawned' | 'label';
 

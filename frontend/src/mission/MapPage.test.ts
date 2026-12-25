@@ -111,6 +111,20 @@ test('dispatching asks, makes a task and leads to it', async () => {
   expect(router.currentRoute.value.fullPath).toContain('task=t9');
 });
 
+test('of two specs at the same path, the one that was selected is changed and opened', async () => {
+  const at = (folder: string) => spec('Login', 'drafted', { id: `spec:${folder}/specs/Login.md`, label: `Login of ${folder}`, workspace: folder, available_actions: ['validate'] });
+  const group = (workspace: string) => ({ workspace, label: workspace.slice(1), nodes: [treeNode('Login', { workspace })], progress: {} });
+  const { server, router } = await open({
+    'GET /api/graph': { nodes: [at('/api'), at('/web')], edges: [], critical_path: [], blocked: [] },
+    'GET /api/specs/tree': { nodes: [], groups: [group('/api'), group('/web')] },
+  });
+  await select('Login of /web');
+  await press('Validate', details());
+  expect(server.sent('POST /api/specs/transition')).toEqual([{ action: 'validate', path: 'specs/Login.md', workspace: '/web' }]);
+  await press('Open in Plan', details());
+  expect(router.currentRoute.value.query).toEqual({ spec: 'specs/Login.md', folder: '/web' });
+});
+
 test('before a dispatch, the specs that should come first are named', async () => {
   const { server } = await open({ 'GET /api/specs/tree': treeOf(treeNode('Login', { blocked_by: ['specs/Logout.md'] }), treeNode('Logout')) });
   await select('Login');

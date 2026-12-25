@@ -107,17 +107,12 @@ export function every(seconds: number): string {
   return `every ${plural(n, name)}`;
 }
 
-/** "$12.34"; an amount too small for cents is "<$0.01", never "$0.00". */
+/** "$12.34". Below one cent it has the digits it needs, "$0.0042", and never reads "$0.00". */
 export function cost(usd: number | null | undefined): string {
   const n = usd ?? 0;
   if (n === 0) return '$0';
-  if (n < 0.01) return '<$0.01';
-  return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-/** The amount with four decimals, for a tooltip or a table whose rows must add up. */
-export function exactCost(usd: number | null | undefined): string {
-  return `$${(usd ?? 0).toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`;
+  if (n < 0.0001) return '<$0.0001';
+  return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: n < 0.01 ? 4 : 2 })}`;
 }
 
 /** "1,234" */

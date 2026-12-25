@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import type { SpecStatus } from '../api/types';
 import { plural } from '../lib/format';
+import { folderNames } from '../lib/paths';
 import { getStored, setStored } from '../lib/storage';
 import { useSpecStore, type Spec, type SpecFolder } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
@@ -49,6 +50,7 @@ watch(archived, (on) => setStored(ARCHIVED_KEY, String(on)));
 watch(opened, (keys) => setStored(OPEN_KEY, JSON.stringify([...keys])));
 
 const several = computed(() => specs.folders.length > 1);
+const folderName = computed(() => folderNames(specs.folders.map((f) => f.workspace)));
 const prefix = (folder: string) => (several.value ? folder : '');
 const filter = computed<TreeFilter>(() => ({ status: status.value, text: text.value, archived: archived.value }));
 const lists = computed(() => specs.folders.map((folder) => ({ folder, rows: rowsOf(folder, filter.value, opened.value, prefix(folder.workspace)) })));
@@ -116,13 +118,13 @@ async function dispatchSelected() {
     <div class="list__body">
       <TaskPrompts />
       <section v-for="{ folder, rows } in lists" :key="folder.workspace" class="list__folder">
-        <h2 v-if="several" :title="folder.workspace"><AppIcon name="folder" :size="13" /> {{ folder.label }}</h2>
+        <h2 v-if="several" :title="folder.workspace"><AppIcon name="folder" :size="13" /> {{ folderName.get(folder.workspace) }}</h2>
         <button
           v-if="folder.roadmap" type="button" class="list__roadmap" :class="{ 'is-current': isRoadmap(folder) }"
           :aria-current="isRoadmap(folder) ? 'page' : undefined" @click="router.push(link(folder.roadmap.path, folder.workspace))"
         ><AppIcon name="docs" :size="13" /> Roadmap</button>
         <SpecTree
-          v-if="rows.length" :label="several ? `Specs of ${folder.label}` : 'Specs'" :rows="rows" :progress="folder.progress" :stale-of="specs.staleOf"
+          v-if="rows.length" :label="several ? `Specs of ${folderName.get(folder.workspace)}` : 'Specs'" :rows="rows" :progress="folder.progress" :stale-of="specs.staleOf"
           :current="current" :selected="keys" @open="(s) => router.push(link(s.path, s.workspace))" @toggle="toggle" @select="(row, range) => select(rows, row, range)"
         />
       </section>

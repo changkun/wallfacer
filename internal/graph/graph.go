@@ -9,6 +9,9 @@
 package graph
 
 import (
+	"path/filepath"
+	"slices"
+
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -62,12 +65,13 @@ const (
 //
 //ts:export GraphNode
 type Node struct {
-	ID               string   `json:"id"`     // "spec:<path>" or "task:<uuid>"
-	Kind             NodeKind `json:"kind"`   // spec | task
-	Label            string   `json:"label"`  // display label
-	Status           string   `json:"status"` // spec lifecycle or task status
-	Ref              string   `json:"ref"`    // spec path or task id, for deep-jumps + actions
-	Depth            int      `json:"depth"`  // tree depth hint (specs); 0 for tasks
+	ID               string   `json:"id"`                  // "spec:<path>" or "task:<uuid>"; see SpecID
+	Kind             NodeKind `json:"kind"`                // spec | task
+	Label            string   `json:"label"`               // display label
+	Status           string   `json:"status"`              // spec lifecycle or task status
+	Ref              string   `json:"ref"`                 // spec path or task id, for deep-jumps + actions
+	Workspace        string   `json:"workspace,omitempty"` // the folder that the path of a spec is relative to
+	Depth            int      `json:"depth"`               // tree depth hint (specs); 0 for tasks
 	AvailableActions []string `json:"available_actions,omitempty"`
 }
 
@@ -91,8 +95,8 @@ type Graph struct {
 	Blocked      []string `json:"blocked"`       // node IDs whose prerequisites are unmet
 }
 
-// SpecID and TaskID are the node-ID conventions, exported so the handler and
-// tests don't reinvent the prefixes.
+// SpecID returns the node ID of the spec at path. Where several folders have a
+// spec at the same path, the ID has the path with the folder in front.
 func SpecID(path string) string { return "spec:" + path }
 
 // TaskID returns the node ID for a task UUID string.
@@ -130,32 +134,30 @@ func Build(specs []spec.NodeResponse, tasks []store.Task, includeArchived bool) 
 	}
 
 	// --- spec nodes + spec edges ---
-	specPresent := make(map[string]bool, len(specs))
+	specs = slices.DeleteFunc(slices.Clone(specs), func(n spec.NodeResponse) bool {
+		return n.Spec == nil || n.Spec.Doc || (n.Spec.Status == spec.StatusArchived && !includeArchived)
+	})
+	foldersOf := make(map[string][]string, len(specs)) // path → the folders that have it
 	for _, n := range specs {
-		if n.Spec == nil || n.Spec.Doc {
-			continue
+		foldersOf[n.Path] = append(foldersOf[n.Path], n.Workspace)
+	}
+	specID := func(folder, path string) string {
+		if len(foldersOf[path]) > 1 {
+			return SpecID(filepath.Join(folder, path))
 		}
-		if n.Spec.Status == spec.StatusArchived && !includeArchived {
-			continue
-		}
-		specPresent[n.Path] = true
+		return SpecID(path)
 	}
 
 	for _, n := range specs {
 		s := n.Spec
-		if s == nil || s.Doc {
-			continue
-		}
-		if s.Status == spec.StatusArchived && !includeArchived {
-			continue
-		}
-		id := SpecID(n.Path)
+		id := specID(n.Workspace, n.Path)
 		node := Node{
 			ID:               id,
 			Kind:             NodeSpec,
 			Label:            specLabel(n),
 			Status:           string(s.Status),
 			Ref:              n.Path,
+			Workspace:        n.Workspace,
 			Depth:            n.Depth,
 			AvailableActions: specActions(s, n.IsLeaf),
 		}
@@ -163,15 +165,22 @@ func Build(specs []spec.NodeResponse, tasks []store.Task, includeArchived bool) 
 
 		// containment: parent → each child spec present in the set.
 		for _, child := range n.Children {
-			if specPresent[child] {
-				g.Edges = append(g.Edges, Edge{From: id, To: SpecID(child), Kind: EdgeContainment})
+			if slices.Contains(foldersOf[child], n.Workspace) {
+				g.Edges = append(g.Edges, Edge{From: id, To: specID(n.Workspace, child), Kind: EdgeContainment})
 			}
 		}
-		// spec_dep: each prerequisite spec → this spec.
+		// spec_dep: each prerequisite spec → this spec. The one in the same folder
+		// is meant, and only without it one in another, as when a spec is dispatched.
 		for _, dep := range s.DependsOn {
-			if specPresent[dep] {
-				g.Edges = append(g.Edges, Edge{From: SpecID(dep), To: id, Kind: EdgeSpecDep})
+			in := foldersOf[dep]
+			if len(in) == 0 {
+				continue
 			}
+			folder := in[0]
+			if slices.Contains(in, n.Workspace) {
+				folder = n.Workspace
+			}
+			g.Edges = append(g.Edges, Edge{From: specID(folder, dep), To: id, Kind: EdgeSpecDep})
 		}
 		// dispatch: leaf spec → its materialized task, when displayed.
 		if s.DispatchedTaskID != nil && shown[*s.DispatchedTaskID] {

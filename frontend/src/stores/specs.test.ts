@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { SpecNode, SpecTree } from '../api/types';
 import { Refusal, serve, settle, stores } from '../../tests/page';
 import { useToastStore } from '../ui/toast';
+import { useConfigStore } from './config';
 import { useSpecStore } from './specs';
 
 const node = (workspace: string, path: string, title: string): SpecNode => ({
@@ -67,11 +68,29 @@ describe('loading the specs', () => {
     expect([specs.loaded, specs.error, specs.tree.length]).toEqual([true, '', 1]);
   });
 
-  it('shows nothing of the last workspace after a change', () => {
-    specs.applyTree(answer({ workspace: '/a', nodes: [node('/a', 'specs/x.md', 'X')] }));
-    specs.focusSpec('specs/x.md');
-    specs.clear();
-    expect([specs.loaded, specs.tree.length, specs.focusedSpecPath]).toEqual([false, 0, '']);
+  it('keeps the answer that was asked for last, whichever comes first', async () => {
+    const answers: ((tree: SpecTree) => void)[] = [];
+    serve({ 'GET /api/specs/tree': () => new Promise((done) => { answers.push(done); }) });
+    const both = [specs.fetchTree(), specs.fetchTree()];
+    await settle();
+    answers[1](answer({ workspace: '/b', nodes: [node('/b', 'specs/new.md', 'New')] }));
+    await settle();
+    answers[0](answer({ workspace: '/a', nodes: [node('/a', 'specs/old.md', 'Old')] }));
+    await Promise.all(both);
+    expect(specs.tree.map((n) => n.spec.title)).toEqual(['New']);
+  });
+
+  it('belong to the workspace that is open, whichever page is shown', async () => {
+    const config = useConfigStore();
+    config.$patch({ server: { workspaces: ['/a'] } as never });
+    specs.applyTree(answer());
+    config.$patch({ server: { workspaces: ['/b'] } as never });
+    expect(specs.loaded).toBe(false);
+    specs.applyTree(answer({ workspace: '/b', nodes: [node('/b', 'specs/x.md', 'X')] }));
+    expect(useToastStore().toasts).toEqual([]);
+    specs.focusSpec('specs/x.md', '/b');
+    config.$patch({ server: { workspaces: ['/a'] } as never });
+    expect([specs.tree.length, specs.focusedSpecPath]).toEqual([0, '']);
   });
 });
 
