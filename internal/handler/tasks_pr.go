@@ -12,13 +12,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/pkg/gitutil"
 	"latere.ai/x/pkg/httpjson"
 
-	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -91,10 +90,7 @@ func (h *Handler) branchOnGitHub(task *store.Task) (githubBranch, bool) {
 
 // repoOnGitHub returns the repository that a folder comes from.
 func (h *Handler) repoOnGitHub(folder string) (github.Repo, bool) {
-	if !gitutil.IsGitRepo(folder) {
-		return github.Repo{}, false
-	}
-	return h.github.Repo(coordinator.RepoKey(folder))
+	return shipping.GitHub{Connection: h.github}.RepoOf(folder)
 }
 
 // taskForPR returns the task and its branch on GitHub. It answers the request
@@ -164,16 +160,15 @@ func (b *Board) CreateTaskPR(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	if !ok {
 		return
 	}
-	title := strings.TrimSpace(body.Title)
-	if title == "" {
-		title = prTitleForTask(task)
+	title, text := shipping.PullText(task, "")
+	if own := strings.TrimSpace(body.Title); own != "" {
+		title = own
 	}
-	prBody := body.Body
-	if strings.TrimSpace(prBody) == "" {
-		prBody = task.CommitMessage
+	if strings.TrimSpace(body.Body) != "" {
+		text = body.Body
 	}
 	pull, err := b.github.Propose(r.Context(), branch.repo, github.Proposal{
-		Title: title, Text: prBody, Branch: branch.name, Onto: branch.onto, Draft: body.Draft,
+		Title: title, Text: text, Branch: branch.name, Onto: branch.onto, Draft: body.Draft,
 	})
 	if errors.Is(err, github.ErrRefused) {
 		// GitHub does not say which of the possible reasons it is.
@@ -191,22 +186,4 @@ func (b *Board) CreateTaskPR(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		logger.Handler.WarnContext(r.Context(), "the pull request of a task is not stored", "task", id, "error", err)
 	}
 	httpjson.Write(w, http.StatusOK, newTaskPull(pull))
-}
-
-// prTitleForTask derives a PR title from the task, preferring its title, then a
-// trimmed prompt, then a branch-based fallback.
-func prTitleForTask(task *store.Task) string {
-	if t := strings.TrimSpace(task.Title); t != "" {
-		return t
-	}
-	if p := strings.TrimSpace(task.Prompt); p != "" {
-		// Truncate by rune, not byte, so a multi-byte (e.g. CJK) prompt is not
-		// cut mid-rune into an invalid-UTF-8 title. Mirrors stats.go's TopTasks.
-		if r := []rune(p); len(r) > 72 {
-			p = string(r[:72])
-		}
-		firstLine, _, _ := strings.Cut(p, "\n")
-		return firstLine
-	}
-	return "Changes from " + task.BranchName
 }

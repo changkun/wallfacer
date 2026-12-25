@@ -76,7 +76,7 @@ func newTaskPRFixture(t *testing.T, routes map[string]http.HandlerFunc) *taskPRF
 	f.id = f.seed(t, store.TaskStatusWaiting, "")
 	ctx := context.Background()
 	must(t, f.s.UpdateTaskWorktrees(ctx, f.id, map[string]string{repo: repo}, "task/parser"))
-	must(t, f.s.UpdateTaskCommitMessage(ctx, f.id, "parser: read numbers"))
+	must(t, f.s.UpdateTaskCommitMessage(ctx, f.id, "parser: read numbers\n\nIt needs them."))
 	return f
 }
 
@@ -189,8 +189,7 @@ func TestTaskPR_CreateFillsMissingFieldsFromTheTask(t *testing.T) {
 		title, body              string
 		draft                    bool
 	}{
-		{"empty request uses the prompt and commit message", "", "", "add a parser", "parser: read numbers", false},
-		{"task title wins over the prompt", "", "Number parser", "Number parser", "parser: read numbers", false},
+		{"empty request uses the commit message", "", "Number parser", "parser: read numbers", "It needs them.", false},
 		{"request wins over the task", `{"title":" Mine ","body":"Why","draft":true}`, "Number parser", "Mine", "Why", true},
 	}
 	f := newTaskPRFixture(t, map[string]http.HandlerFunc{
