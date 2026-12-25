@@ -23,6 +23,8 @@ import (
 var (
 	failWorkspaceLimit = newFailure(http.StatusUnprocessableEntity, "workspace_limit_out_of_range",
 		"A limit has to be a whole number, 0 or more. Leave it empty to use the limit of the settings.")
+	failNoTeam = newFailure(http.StatusConflict, "server_not_joined",
+		"This computer has not joined a server, so there is nobody to show the workspace to.")
 	failWorkspaceNotFound = newFailure(http.StatusNotFound, "workspace_not_found",
 		"This workspace does not exist or was deleted.")
 	failWorkspaceNoFolder = newFailure(http.StatusBadRequest, "workspace_without_folder",
@@ -143,6 +145,8 @@ type workspaceDTO struct {
 	ShippingOf map[string]workspace.Shipping `json:"shipping_of"`
 	// NotesHidden is whether the agents are not told of the notes.
 	NotesHidden bool `json:"notes_hidden"`
+	// Shown is whether the organization that this computer has joined sees the tasks.
+	Shown bool `json:"shown"`
 }
 
 func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspaceDTO {
@@ -164,6 +168,7 @@ func (h *Handler) workspaceDTO(r *http.Request, ws workspace.Workspace) workspac
 		Shipping:        ws.ShippingFor(""), // no folder has this name, so it has no choice of its own
 		ShippingOf:      of,
 		NotesHidden:     ws.NotesHidden,
+		Shown:           ws.ShownTo != "" && ws.ShownTo == h.organization(),
 	}
 }
 
@@ -254,6 +259,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		Shipping    *workspace.Shipping           `json:"shipping"`
 		ShippingOf  map[string]workspace.Shipping `json:"shipping_of"`
 		NotesHidden *bool                         `json:"notes_hidden"`
+		Shown       *bool                         `json:"shown"`
 	}](w, r)
 	if !ok {
 		return
@@ -271,6 +277,11 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		limits[field] = limit
+	}
+	organization := h.organization()
+	if value(req.Shown) && organization == "" {
+		fail(w, r, failNoTeam, nil)
+		return
 	}
 	ws, err := h.workspace.Update(id, func(ws *workspace.Workspace) {
 		if req.Name != nil {
@@ -297,11 +308,18 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 		if req.NotesHidden != nil {
 			ws.NotesHidden = *req.NotesHidden
 		}
+		if req.Shown != nil {
+			ws.ShownTo = ""
+			if *req.Shown {
+				ws.ShownTo = organization
+			}
+		}
 	})
 	if err != nil {
 		failWorkspace(w, r, err, before.Folders, failWorkspaceNotSaved)
 		return
 	}
+	h.boards.changed.Publish(struct{}{})
 	httpjson.Write(w, http.StatusOK, h.workspaceDTO(r, ws))
 }
 
@@ -317,6 +335,7 @@ func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 		failWorkspace(w, r, err, nil, failWorkspaceNotDeleted)
 		return
 	}
+	h.boards.changed.Publish(struct{}{})
 	httpjson.Write(w, http.StatusOK, savedResponse{Status: "ok"})
 }
 

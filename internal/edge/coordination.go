@@ -114,6 +114,7 @@ func startCoordination(ctx context.Context, h *handler.Handler, configDir, envFi
 		logger.Main.Warn("coordination: instance id unavailable; connector disabled", "err", err)
 		return gate
 	}
+	begun := make(chan struct{}, 1)
 	connector := client.NewConnector(client.Config{
 		Access:   gate.servers.access,
 		OptedIn:  gate.OptedIn,
@@ -122,7 +123,13 @@ func startCoordination(ctx context.Context, h *handler.Handler, configDir, envFi
 		// flow up via the connector's Send.
 		OnInbound: relay.HandleInbound,
 		Forget:    relay.Forget,
-		Logger:    logger.Main,
+		OnConnect: func() {
+			select {
+			case begun <- struct{}{}:
+			default: // the one before is not noticed yet, and counts for both
+			}
+		},
+		Logger: logger.Main,
 	})
 	gate.connected = connector.Connected
 	gate.authRejected = connector.AuthRejected
@@ -136,6 +143,7 @@ func startCoordination(ctx context.Context, h *handler.Handler, configDir, envFi
 		}
 		return err
 	})
+	h.SetTeam(ctx, teamOver(gate, connector, begun))
 	go connector.Run(ctx)
 	go announceWorkspaceChanges(ctx, wsMgr, connector)
 	return gate

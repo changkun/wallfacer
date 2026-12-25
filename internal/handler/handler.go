@@ -73,6 +73,8 @@ type Handler struct {
 	// crier shows a message to the person, also when they do not look. Nil until
 	// SetCrier.
 	crier func(context.Context, notice.Notice)
+	// team is the organization that sees some workspaces. It is empty until SetTeam.
+	team Team
 	// wishes is what they want to be told. It is read again after the settings
 	// were changed.
 	wishes *lazy[wishes]

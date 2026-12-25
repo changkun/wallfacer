@@ -1,0 +1,287 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler_test
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/coordinator"
+	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+// team is an organization at a server, and what it was sent.
+type team struct {
+	mu           sync.Mutex
+	organization string
+	away         bool
+	frames       []coordinator.SharedWork
+	connected    chan struct{}
+	leave        func()
+}
+
+// joins has the computer be one of an organization that it is connected to.
+func (a *api) joins(t *testing.T) *team {
+	t.Helper()
+	ctx, leave := context.WithCancel(t.Context())
+	others := &team{organization: "acme", connected: make(chan struct{}, 1), leave: leave}
+	a.h.SetTeam(ctx, handler.Team{
+		Organization: func() string {
+			others.mu.Lock()
+			defer others.mu.Unlock()
+			return others.organization
+		},
+		Show: func(organization string, w coordinator.SharedWork) error {
+			others.mu.Lock()
+			defer others.mu.Unlock()
+			if others.away || organization != others.organization {
+				return errors.New("no connection")
+			}
+			others.frames = append(others.frames, w)
+			return nil
+		},
+		Connected: others.connected,
+	})
+	others.connected <- struct{}{}
+	return others
+}
+
+func (o *team) set(change func()) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	change()
+}
+
+// got returns what they were sent since it was asked last.
+func (o *team) got() (frames []coordinator.SharedWork) {
+	time.Sleep(aMoment)
+	o.set(func() { frames, o.frames = o.frames, nil })
+	return frames
+}
+
+// one expects a single frame.
+func (o *team) one(t *testing.T) coordinator.SharedWork {
+	t.Helper()
+	frames := o.got()
+	if len(frames) != 1 {
+		t.Fatalf("they were sent %d times: %+v", len(frames), frames)
+	}
+	return frames[0]
+}
+
+func (o *team) nothing(t *testing.T, when string) {
+	t.Helper()
+	if frames := o.got(); len(frames) != 0 {
+		t.Errorf("%s, others are sent %+v", when, frames)
+	}
+}
+
+func (a *api) show(t *testing.T, shown string) {
+	t.Helper()
+	wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, `{"shown":`+shown+`}`), http.StatusOK, `"shown":`+shown)
+}
+
+func shows(t *testing.T, test func(t *testing.T, a *api, others *team)) {
+	t.Helper()
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		a := newManagedAPI(t, t.TempDir())
+		wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, `{"name":"parser"}`), http.StatusOK, `"shown":false`)
+		others := a.joins(t)
+		a.automate(t)
+		test(t, a, others)
+	})
+}
+
+// Nobody sees a workspace before its person says so, nor after they have taken it
+// back, nor once it is deleted.
+func TestSharedWork_IsAChoice(t *testing.T) {
+	shows(t, func(t *testing.T, a *api, others *team) {
+		a.makes(t, "add a parser", store.TaskStatusWaiting)
+		others.nothing(t, "without a word of the person")
+		a.show(t, "true")
+		if w := others.one(t); w.Type != coordinator.FrameWork || w.Workspace != a.ws || w.Name != "parser" || !w.Shown || len(w.Tasks) != 1 {
+			t.Errorf("others are sent %+v", w)
+		}
+		others.nothing(t, "while nothing changes")
+		a.show(t, "false")
+		if w := others.one(t); w.Shown || w.Workspace != a.ws || len(w.Tasks) != 0 {
+			t.Errorf("they are sent %+v", w)
+		}
+		a.makes(t, "a secret", store.TaskStatusWaiting)
+		others.nothing(t, "once it is taken back")
+		a.show(t, "true")
+		others.one(t)
+		wantReply(t, a.do(http.MethodDelete, "/api/workspaces/"+a.ws, ""), http.StatusOK, "")
+		if w := others.one(t); w.Shown {
+			t.Errorf("they still see %+v", w)
+		}
+	})
+}
+
+func TestSharedWork_FollowsTheTasks(t *testing.T) {
+	shows(t, func(t *testing.T, a *api, others *team) {
+		a.show(t, "true")
+		if w := others.one(t); !w.Shown || len(w.Tasks) != 0 {
+			t.Errorf("others see %+v", w)
+		}
+		id := a.makes(t, "add a parser", store.TaskStatusBacklog)
+		see := func(status store.TaskStatus, needsPerson bool) coordinator.SharedTask {
+			t.Helper()
+			w := others.one(t)
+			if len(w.Tasks) != 1 || w.Tasks[0].Status != string(status) || w.Tasks[0].NeedsPerson != needsPerson {
+				t.Fatalf("others see %+v, want one that is %s", w, status)
+			}
+			return w.Tasks[0]
+		}
+		if task := see(store.TaskStatusBacklog, false); task.ID != id.String() || !task.Since.Equal(a.task(t, id).CreatedAt) {
+			t.Errorf("they see %+v", task)
+		}
+		must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusInProgress))
+		if task := see(store.TaskStatusInProgress, false); !task.Since.Equal(*a.task(t, id).StartedAt) {
+			t.Errorf("they see %+v", task)
+		}
+		must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting))
+		see(store.TaskStatusWaiting, true)
+		must(t, a.s.SetPull(t.Context(), id, "/srv/app", store.PullRef{ID: "P7", Number: 7, URL: "https://github.com/acme/app/pull/7"}))
+		if task := see(store.TaskStatusWaiting, true); !slices.Equal(task.Pulls, []string{"https://github.com/acme/app/pull/7"}) {
+			t.Errorf("its pull requests are %v", task.Pulls)
+		}
+
+		must(t, a.s.Accept(t.Context(), id, "", store.TriggerUser))
+		see(store.TaskStatusCommitting, false)
+		must(t, a.s.LandedIn(t.Context(), id, "/srv/app", store.LandedCommits{Base: "a1", Tip: "b2"}))
+		must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusDone))
+		if task := see(store.TaskStatusDone, false); len(task.Pulls) != 1 {
+			t.Errorf("its pull requests are %v", task.Pulls)
+		}
+		must(t, a.s.SetTaskArchived(t.Context(), id, true))
+		others.nothing(t, "when landed work is archived")
+		time.Sleep(7 * 24 * time.Hour)
+		if w := others.one(t); len(w.Tasks) != 0 {
+			t.Errorf("a week later they see %+v", w)
+		}
+	})
+}
+
+// A task says a lot that is for its person alone. Whatever is added to it later must
+// not get out either.
+func TestSharedWork_LeavesTheRestHere(t *testing.T) {
+	shows(t, func(t *testing.T, a *api, others *team) {
+		const secret = "Zanzibar"
+		folder := a.folders(t)[0]
+		task, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{
+			Prompt: "Tell " + secret + "\nabout it", Criteria: secret, Tags: []string{secret}, Timeout: 5, CustomPassPatterns: []string{secret},
+		})
+		must(t, err)
+		must(t, a.s.UpdateTaskWorktrees(t.Context(), task.ID, map[string]string{folder: "/" + secret}, "task/"+secret))
+		must(t, a.s.UpdateTaskResult(t.Context(), task.ID, secret, secret, "end_turn", 1))
+		must(t, a.s.ForceUpdateTaskStatus(t.Context(), task.ID, store.TaskStatusCommitting))
+		must(t, a.s.StopLanding(t.Context(), task.ID, store.LandingStop{Problem: store.ProblemRefused, Text: secret}))
+		must(t, a.s.SetPull(t.Context(), task.ID, "/"+secret, store.PullRef{ID: secret, Number: 7, URL: "https://example.com/7", Branch: secret}))
+		a.show(t, "true")
+		text, err := json.Marshal(others.one(t), jsonopt.Write)
+		must(t, err)
+		if !strings.Contains(string(text), `"title":""`) || strings.Contains(string(text), secret) || strings.Contains(string(text), folder) {
+			t.Errorf("others are sent %s", text)
+		}
+		must(t, a.s.UpdateTaskTitle(t.Context(), task.ID, "Tell them"))
+		if w := others.one(t); w.Tasks[0].Title != "Tell them" {
+			t.Errorf("the title is %q", w.Tasks[0].Title)
+		}
+	})
+}
+
+// What was said over a connection is gone with it.
+func TestSharedWork_IsSaidAgainOverANewConnection(t *testing.T) {
+	shows(t, func(t *testing.T, a *api, others *team) {
+		a.makes(t, "add a parser", store.TaskStatusBacklog)
+		a.show(t, "true")
+		others.one(t)
+		others.set(func() { others.away = true })
+		a.makes(t, "add a printer", store.TaskStatusBacklog)
+		// Nobody looks at the workspace for long, and nothing is at work there.
+		time.Sleep(2 * constants.BoardIdleTimeout)
+		others.nothing(t, "without a connection")
+		others.set(func() { others.away = false })
+		others.connected <- struct{}{}
+		if w := others.one(t); len(w.Tasks) != 2 {
+			t.Errorf("others see %+v", w)
+		}
+	})
+}
+
+// A workspace was shown to one organization, and not to the next one that the
+// computer joins.
+func TestSharedWork_IsForOneOrganization(t *testing.T) {
+	shows(t, func(t *testing.T, a *api, others *team) {
+		a.show(t, "true")
+		others.one(t)
+		others.set(func() { others.organization = "chess" })
+		others.connected <- struct{}{}
+		a.makes(t, "add a parser", store.TaskStatusBacklog)
+		others.nothing(t, "after another organization was joined")
+		wantReply(t, a.do(http.MethodGet, "/api/workspaces", ""), http.StatusOK, `"shown":false`)
+		others.set(func() { others.organization = "" })
+		wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, `{"shown":true}`), http.StatusConflict, `"server_not_joined"`)
+		others.set(func() { others.organization = "acme" })
+		others.connected <- struct{}{}
+		if w := others.one(t); len(w.Tasks) != 1 {
+			t.Errorf("the first one sees %+v", w)
+		}
+	})
+}
+
+// What others see is looked at again each minute. A workspace that closed in between
+// would open and close all day.
+func TestSharedWork_KeepsTheWorkspaceOpen(t *testing.T) {
+	shows(t, func(t *testing.T, a *api, others *team) {
+		other := a.in(a.createWorkspace(t, "printer", t.TempDir()))
+		other.show(t, "true")
+		others.one(t)
+		open := func() *store.Store {
+			t.Helper()
+			for _, w := range a.m.Opened() {
+				if w.WorkspaceID == other.ws {
+					return w.Store
+				}
+			}
+			t.Fatal("the workspace is closed")
+			return nil
+		}
+		before := open()
+		time.Sleep(5 * constants.BoardIdleTimeout)
+		if open() != before {
+			t.Error("the workspace was closed and opened again")
+		}
+	})
+}
+
+// A shown workspace is there for others also after a restart, when nobody has opened
+// it here yet.
+func TestSharedWork_IsThereAfterARestart(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		a := newManagedAPI(t, t.TempDir())
+		others := a.joins(t)
+		a.makes(t, "add a parser", store.TaskStatusBacklog)
+		a.show(t, "true")
+		others.one(t)
+		others.leave()
+		if w := a.restart(t).joins(t).one(t); len(w.Tasks) != 1 {
+			t.Errorf("others see %+v", w)
+		}
+	})
+}

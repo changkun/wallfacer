@@ -1,0 +1,217 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler
+
+import (
+	"cmp"
+	"context"
+	"encoding/json/v2"
+	"fmt"
+	"maps"
+	"slices"
+	"time"
+
+	"latere.ai/x/pkg/wait"
+
+	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/coordinator"
+	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+// A Team is the organization at a server that this computer has joined.
+type Team struct {
+	// Organization names it, always in the same way. It is empty while this computer
+	// has joined none.
+	Organization func() string
+	// Show sends the organization with this name what it sees of a workspace. It
+	// fails while there is no connection to it.
+	Show func(organization string, work coordinator.SharedWork) error
+	// Connected tells that a new connection has begun, over which nothing is known
+	// yet of what was shown before.
+	Connected <-chan struct{}
+}
+
+// landedIsNews is how long others see a task that has landed.
+const landedIsNews = 7 * 24 * time.Hour
+
+// SetTeam has the workspaces that the person wants to show be shown to the
+// organization that this computer has joined, until ctx ends.
+func (h *Handler) SetTeam(ctx context.Context, team Team) {
+	h.team = team
+	h.background.Go("show-work", func() { h.showWork(ctx) })
+}
+
+// organization names the one that this computer has joined, and is empty without one.
+func (h *Handler) organization() string {
+	if h.team.Organization == nil {
+		return ""
+	}
+	return h.team.Organization()
+}
+
+func (h *Handler) showWork(ctx context.Context) {
+	id, changes := h.boards.changed.SubscribeWake()
+	defer h.boards.changed.UnsubscribeWake(id)
+	// Some of what is shown changes without a change of a task, such as the end of a
+	// test, or that a week is over.
+	tick := time.NewTicker(constants.NeedsInterval)
+	defer tick.Stop()
+	var shown shownWork // nil while there is no connection
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-h.team.Connected:
+			shown = shownWork{}
+		case <-changes:
+		case <-tick.C:
+		}
+		if shown == nil {
+			continue
+		}
+		if err := h.show(ctx, shown); err != nil {
+			logger.Handler.Debug("what others see of the work here is not up to date before the next connection", "error", err)
+			shown = nil
+		}
+		// An agent at work changes its task many times a second.
+		if wait.Sleep(ctx, time.Second) != nil {
+			return
+		}
+	}
+}
+
+// shownWork is what the server was sent last of each workspace, by its ID. Of one that
+// cannot be read it is empty.
+type shownWork map[string]string
+
+// show sends what is different from what was shown.
+func (h *Handler) show(ctx context.Context, shown shownWork) error {
+	organization := h.organization()
+	if organization == "" {
+		return nil
+	}
+	list, err := h.workspace.ListWorkspaces(nil)
+	if err != nil {
+		return fmt.Errorf("list the workspaces: %w", err)
+	}
+	gone := maps.Clone(shown)
+	for _, ws := range list {
+		if ws.Dormant || ws.ShownTo != organization {
+			continue
+		}
+		delete(gone, ws.ID)
+		var work coordinator.SharedWork
+		if err := h.AtWorkspace(ws.ID, func(b *Board) error { work = b.sharedWork(ctx, time.Now()); return nil }); err != nil {
+			// Its tasks stay as they are for as long as it cannot be opened, such as one on
+			// a disk that is not connected.
+			if _, said := shown[ws.ID]; !said {
+				logger.Handler.Warn("others cannot be shown a workspace", "workspace", ws.ID, "error", err)
+				shown[ws.ID] = ""
+			}
+			continue
+		}
+		text, err := json.Marshal(work, jsonopt.Write)
+		if err != nil {
+			return fmt.Errorf("write down what others see: %w", err)
+		}
+		if shown[ws.ID] == string(text) {
+			continue
+		}
+		if err := h.team.Show(organization, work); err != nil {
+			return err
+		}
+		shown[ws.ID] = string(text)
+	}
+	for id := range gone {
+		if err := h.team.Show(organization, coordinator.SharedWork{Type: coordinator.FrameWork, Workspace: id}); err != nil {
+			return err
+		}
+		delete(shown, id)
+	}
+	return nil
+}
+
+// isShown reports whether others see the workspace.
+func (b *Board) isShown() bool {
+	to := b.record().ShownTo
+	return to != "" && to == b.organization()
+}
+
+// sharedWork is what others see of the workspace. Nothing of a task goes along that is
+// not named in [coordinator.SharedTask].
+func (b *Board) sharedWork(ctx context.Context, now time.Time) coordinator.SharedWork {
+	work := coordinator.SharedWork{Type: coordinator.FrameWork, Workspace: b.id, Name: b.record().Label(), Shown: true}
+	for _, t := range b.store.TasksForPrincipal(ctx, nil, true) {
+		if concernsOthers(&t, now) {
+			why, after := b.whyItNeedsPerson(&t)
+			work.Tasks = append(work.Tasks, coordinator.SharedTask{
+				// Not the label, which can be the beginning of the prompt.
+				ID: t.ID.String(), Title: t.Title, Status: string(t.Status), Since: standsSince(&t), Pulls: pullsOf(&t),
+				NeedsPerson: why != "" && now.Sub(t.UpdatedAt) >= after,
+			})
+		}
+	}
+	// The first of them are what others see when there are too many.
+	slices.SortFunc(work.Tasks, func(a, b coordinator.SharedTask) int {
+		return cmp.Or(rankForOthers(a)-rankForOthers(b), b.Since.Compare(a.Since), cmp.Compare(a.ID, b.ID))
+	})
+	return work.Cleaned()
+}
+
+// concernsOthers reports whether a task is work that others see: what is planned or at
+// work, and what has landed lately, also when it is archived since.
+func concernsOthers(t *store.Task, now time.Time) bool {
+	switch {
+	case t.IsRoutine() || t.IsHarnessTest() || t.Status == store.TaskStatusCancelled:
+		return false
+	case t.Status == store.TaskStatusDone:
+		return now.Sub(lastLanding(t)) < landedIsNews
+	}
+	return !t.Archived
+}
+
+func rankForOthers(t coordinator.SharedTask) int {
+	switch store.TaskStatus(t.Status) {
+	case store.TaskStatusBacklog:
+		return 2
+	case store.TaskStatusDone:
+		return 1
+	}
+	return 0
+}
+
+// standsSince is what the card of a task says on the own board, too: when it was made,
+// when its agent started, or when it came to rest.
+func standsSince(t *store.Task) time.Time {
+	switch t.Status {
+	case store.TaskStatusBacklog:
+		return t.CreatedAt
+	case store.TaskStatusDone:
+		return lastLanding(t)
+	case store.TaskStatusInProgress, store.TaskStatusCommitting:
+		if t.StartedAt != nil {
+			return *t.StartedAt
+		}
+	}
+	return t.UpdatedAt
+}
+
+// pullsOf returns the addresses of the pull requests that the work of a task is in, or
+// went through when it landed last.
+func pullsOf(t *store.Task) []string {
+	of := t.Pulls
+	if landings := t.Landings(); len(of) == 0 && t.Status == store.TaskStatusDone && len(landings) > 0 {
+		of = landings[len(landings)-1].Pulls
+	}
+	addresses := []string{}
+	for _, p := range of {
+		if p.URL != "" {
+			addresses = append(addresses, p.URL)
+		}
+	}
+	slices.Sort(addresses)
+	return slices.Compact(addresses)
+}

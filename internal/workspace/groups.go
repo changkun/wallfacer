@@ -66,6 +66,10 @@ type Workspace struct {
 
 	// NotesHidden keeps from the agents of the workspace that it has notes.
 	NotesHidden bool `json:"notes_hidden,omitzero"`
+	// ShownTo names the organization whose members see the tasks of the workspace,
+	// and is empty while nobody else does. It is not one that this computer joins
+	// later.
+	ShownTo string `json:"shown_to,omitempty"`
 
 	// CreatedBy is the subject of the person who made the workspace, empty when
 	// nobody was signed in. It means the same as store.Task.CreatedBy.

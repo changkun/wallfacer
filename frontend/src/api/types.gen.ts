@@ -1642,6 +1642,24 @@ export interface ServerSettings {
   auth_url?: string;
 }
 
+/**
+ * SharedTask is all that others see of a task. The prompt, the results, the folders and
+ * the reasons of failures stay where the task is.
+ */
+export interface SharedTask {
+  id: string;
+  /** empty for one without */
+  title: string;
+  /** as store.TaskStatus has it */
+  status: string;
+  /** NeedsPerson is set when it goes no further without the person whose task it is. */
+  needs_person: boolean;
+  /** when the work began, or came to rest */
+  since: string;
+  /** the addresses of its pull requests */
+  pulls: string[] | null;
+}
+
 /** Shipping is how the work in a repository gets to its users. */
 export interface Shipping {
   land: ShippingLand;
@@ -2797,6 +2815,32 @@ export interface TasksUnarchived {
   unarchived: string[] | null;
 }
 
+/** A TeamPerson is a member on the board of their organization. */
+export interface TeamPerson {
+  id: string;
+  name: string;
+  picture?: string;
+  /**
+   * Connected is whether a computer of theirs is. Without one there is no word of
+   * what they work on.
+   */
+  connected: boolean;
+}
+
+/** A TeamWorkspace is what a member shows of a workspace. */
+export interface TeamWorkspace {
+  id: string;
+  name: string;
+  /** the ID of the member */
+  person: string;
+  tasks: SharedTask[] | null;
+}
+
+/** A TeamWorkspaceGone names a workspace that is no longer shown. */
+export interface TeamWorkspaceGone {
+  id: string;
+}
+
 /** Tested is what the test of a task has seen of the target in one folder. */
 export interface Tested {
   /** On is the commit of the target that the tested work was built on. */
@@ -2961,6 +3005,8 @@ export interface WorkspaceRecord {
   shipping_of: Record<string, Shipping> | null;
   /** NotesHidden is whether the agents are not told of the notes. */
   notes_hidden: boolean;
+  /** Shown is whether the organization that this computer has joined sees the tasks. */
+  shown: boolean;
 }
 
 /**

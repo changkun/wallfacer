@@ -29,7 +29,8 @@ type boards struct {
 	automation context.Context
 	closed     bool // the server stops, and no board opens any more
 
-	// changed is told of every change of a task on any board.
+	// changed is told of every change of a task on any board, and of the settings of a
+	// workspace.
 	changed *pubsub.Hub[struct{}]
 }
 
