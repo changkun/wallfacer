@@ -1,0 +1,65 @@
+// Package oauth signs a person in at an identity server.
+package oauth
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+)
+
+// A Client asks one identity server.
+type Client struct {
+	Server string // such as https://id.example.com
+	ID     string // the client id of tally
+	HTTP   *http.Client
+}
+
+// A Token proves who the person is until it expires.
+type Token struct {
+	Access  string    `json:"access_token"`
+	Expires time.Time `json:"expires"`
+}
+
+// An Error is a refusal of the identity server, by its code.
+type Error string
+
+func (e Error) Error() string { return "the identity server answered " + string(e) }
+
+// post sends a form and reads the JSON answer into value.
+func (c *Client) post(ctx context.Context, path string, form url.Values, value any) error {
+	form.Set("client_id", c.ID)
+	req, err := http.NewRequestWithContext(ctx, "POST", c.Server+path, strings.NewReader(form.Encode()))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	res, err := c.HTTP.Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	if res.StatusCode == http.StatusOK {
+		return json.NewDecoder(res.Body).Decode(value)
+	}
+	var refusal struct{ Error string }
+	if json.NewDecoder(res.Body).Decode(&refusal) != nil || refusal.Error == "" {
+		return fmt.Errorf("the identity server answered with status %d", res.StatusCode)
+	}
+	return Error(refusal.Error)
+}
+
+// token exchanges a grant for a token.
+func (c *Client) token(ctx context.Context, form url.Values) (Token, error) {
+	var answer struct {
+		Access    string `json:"access_token"`
+		ExpiresIn int    `json:"expires_in"`
+	}
+	if err := c.post(ctx, "/token", form, &answer); err != nil {
+		return Token{}, err
+	}
+	return Token{answer.Access, time.Now().Add(time.Duration(answer.ExpiresIn) * time.Second)}, nil
+}

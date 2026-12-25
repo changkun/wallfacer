@@ -12,6 +12,7 @@ import (
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
+	"latere.ai/x/wallfacer/internal/testenv/testwait"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -50,7 +51,7 @@ func TestRunCommitTransition_UsesCapturedStoreAcrossSnapshotSwap(t *testing.T) {
 	h.applySnapshot(workspace.Snapshot{Store: sB, Key: "b"})
 
 	var updated *store.Task
-	for range 100 {
+	for deadline := time.Now().Add(testwait.Limit); time.Now().Before(deadline); {
 		updated, _ = sA.GetTask(ctx, task.ID)
 		if updated != nil && updated.Status == store.TaskStatusDone {
 			break

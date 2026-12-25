@@ -14,6 +14,11 @@ here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../../.." && pwd)"
 cd "$repo"
 
+# It is afternoon in the demo at any hour, so that a day of work lies behind it.
+zone=$((15 - 10#$(date -u +%H)))
+[ "$zone" -le 12 ] || zone=$((zone - 24))
+TZ="Etc/GMT$(printf '%+d' $((-zone)))"
+export TZ
 export PORT="${PORT:-8097}"
 export BASE="http://localhost:$PORT"
 # Playwright must not be installed under frontend/, where the build of the pages
@@ -40,10 +45,7 @@ if [ "${SKIP_BUILD:-}" != "1" ]; then
 fi
 
 echo "==> Writing the demo data"
-node "$here/seed.mjs" --data "$demo/data" --home "$demo/home" --ws "$demo/acme" >/dev/null
-# The agents are a stand-in that ends at once, so that nothing here calls a model.
-go build -o "$demo/agent" ./internal/executor/testdata/fakeagent/main.go
-printf 'WALLFACER_HOST_CLAUDE_BINARY=%s\nWALLFACER_HOST_CODEX_BINARY=%s\n' "$demo/agent" "$demo/agent" >> "$demo/home/.wallfacer/.env"
+node "$here/seed.mjs" --data "$demo/data" --home "$demo/home" --ws "$demo/tally" >/dev/null
 
 echo "==> Preparing Playwright in $tools"
 mkdir -p "$tools"
@@ -66,6 +68,8 @@ if ! curl -sf "$BASE/" >/dev/null; then
   tail -20 "$demo/server.log" >&2
   exit 1
 fi
+
+node "$here/start.mjs"
 
 cd "$tools"
 "$@"

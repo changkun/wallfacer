@@ -1,0 +1,65 @@
+package oauth
+
+import (
+	"context"
+	"errors"
+	"net/url"
+	"time"
+)
+
+// A DeviceCode is what the identity server gives a program without a browser
+// (RFC 8628, section 3.2). The person types UserCode at VerificationURI.
+type DeviceCode struct {
+	Code            string `json:"device_code"`
+	UserCode        string `json:"user_code"`
+	VerificationURI string `json:"verification_uri"`
+	ExpiresIn       int    `json:"expires_in"`
+	Interval        int    `json:"interval"`
+}
+
+// ErrExpired is returned when nobody typed the code in time.
+var ErrExpired = errors.New("the code has expired, sign in again")
+
+// wait is replaced in tests.
+var wait = func(ctx context.Context, d time.Duration) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(d):
+		return nil
+	}
+}
+
+// RequestDeviceCode asks for a code to show to the person.
+func (c *Client) RequestDeviceCode(ctx context.Context) (DeviceCode, error) {
+	code := DeviceCode{Interval: 5}
+	err := c.post(ctx, "/device/code", url.Values{}, &code)
+	return code, err
+}
+
+// PollToken asks for the token until the person has typed the code.
+func (c *Client) PollToken(ctx context.Context, code DeviceCode) (Token, error) {
+	interval := time.Duration(code.Interval) * time.Second
+	for {
+		if err := wait(ctx, interval); err != nil {
+			return Token{}, err
+		}
+		token, err := c.token(ctx, url.Values{
+			"grant_type":  {"urn:ietf:params:oauth:grant-type:device_code"},
+			"device_code": {code.Code},
+		})
+		var refusal Error
+		if !errors.As(err, &refusal) {
+			return token, err
+		}
+		switch refusal {
+		case "authorization_pending":
+		case "slow_down":
+			interval += 5 * time.Second // section 3.5
+		case "expired_token":
+			return Token{}, ErrExpired
+		default:
+			return Token{}, err
+		}
+	}
+}

@@ -1,0 +1,36 @@
+package report
+
+import (
+	"testing"
+	"time"
+
+	"example.com/tally/internal/entries"
+)
+
+// Wednesday, March 4.
+var noon = time.Date(2026, 3, 4, 12, 0, 0, 0, time.UTC)
+
+func entry(project string, daysAgo int, length time.Duration) entries.Entry {
+	start := noon.AddDate(0, 0, -daysAgo).Add(-3 * time.Hour)
+	return entries.Entry{Project: project, Start: start, End: start.Add(length)}
+}
+
+func TestWeekLeavesOutLastWeek(t *testing.T) {
+	rows := Week([]entries.Entry{
+		entry("website", 5, 8*time.Hour),
+		entry("website", 1, time.Hour),
+		entry("books", 0, 2*time.Hour),
+	}, noon)
+	if len(rows) != 2 || rows[0].Project != "books" || rows[1].Total != time.Hour {
+		t.Errorf("rows = %+v, want books with two hours before website with one", rows)
+	}
+}
+
+func TestWeekStartsOnMonday(t *testing.T) {
+	for day := range 7 {
+		at := time.Date(2026, 3, 2+day, 23, 0, 0, 0, time.UTC)
+		if got := WeekStart(at); got.Day() != 2 {
+			t.Errorf("the week of %s starts on %s", at.Weekday(), got)
+		}
+	}
+}
