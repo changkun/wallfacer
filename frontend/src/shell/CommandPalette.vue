@@ -5,6 +5,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import AppIcon from '../ui/AppIcon.vue';
 import { useLayer } from '../ui/layers';
+import { isComposing } from '../ui/composing';
 import { useSpecStore } from '../stores/specs';
 import { useUiStore } from '../stores/ui';
 import { usePaletteRows, type PaletteRow } from './usePaletteRows';
@@ -47,8 +48,7 @@ async function move(step: number) {
   list.value?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' });
 }
 function onEnter(e: KeyboardEvent) {
-  // While a word is being composed, Enter belongs to the input method.
-  if (!e.isComposing) run(row.value);
+  if (!isComposing(e)) run(row.value);
 }
 const domId = (r: PaletteRow | undefined) => (r ? `palette-${r.id}` : undefined);
 </script>

@@ -5,7 +5,7 @@ import AppIcon from '../ui/AppIcon.vue';
 import { useAction } from '../ui/action';
 import { useSpecNames } from './about';
 import { useChatStore } from './chats';
-import { isComposing } from './useSuggestions';
+import { isComposing } from '../ui/composing';
 
 const props = defineProps<{ chat: string }>();
 const chats = useChatStore();

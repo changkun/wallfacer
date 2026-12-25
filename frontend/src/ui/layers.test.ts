@@ -52,6 +52,14 @@ beforeEach(async () => {
 afterEach(() => { app.unmount(); document.body.innerHTML = ''; });
 
 describe('layers', () => {
+  it('leaves Escape to an input method that is composing a word', async () => {
+    open.task = true;
+    await settle();
+    press('Escape', { isComposing: true });
+    await settle();
+    expect(open.task).toBe(true);
+  });
+
   it('closes only the topmost on Escape', async () => {
     open.task = true;
     await settle();
