@@ -69,6 +69,8 @@ var (
 	ErrRateLimited = errors.New("github: rate limited")
 	// ErrNotFound is a 404.
 	ErrNotFound = errors.New("github: not found")
+	// ErrRefused is a 422: GitHub understood the request and does not do it.
+	ErrRefused = errors.New("github: refused")
 )
 
 // Is matches an APIError against the package status sentinels so callers can
@@ -85,6 +87,8 @@ func (e *APIError) Is(target error) bool {
 		return e.StatusCode == http.StatusForbidden && e.Remaining != 0
 	case ErrNotFound:
 		return e.StatusCode == http.StatusNotFound
+	case ErrRefused:
+		return e.StatusCode == http.StatusUnprocessableEntity
 	}
 	return false
 }

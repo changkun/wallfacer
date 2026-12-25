@@ -100,8 +100,30 @@ committed: the commit log already holds that.
 - `GET /api/tasks/behind` says for all waiting and failed tasks at once how many
   commits their base branches are ahead.
 
+- What cannot be done to a task in its present state is refused with a code and a
+  sentence that says what to do: feedback, done, resume, test, review, sync, a
+  move, archive and restore. A wrong state is 409 now where it was 400. Starting
+  a task while no more may run is 409 `parallel_limit` with the limit.
+
+- A task that has spent its limit on cost or tokens is not resumed until the limit
+  is raised, 409 `task_budget_spent`. It started, and stopped again after one turn.
+
+- On Windows a review and its switch are refused with 501 `review_unsupported`, and
+  tasks are tested instead. Every review ended there with an error.
+
+- `GET /api/tasks/{id}/review/transcript` answers a task that had no review with an
+  empty transcript instead of 404.
+
+- `GET /api/tasks/{id}/pr` answers a task that can have no pull request with an
+  empty `repository` and no longer with an error, and says whether GitHub has the
+  branch. Opening a pull request for a branch that was not pushed is refused with
+  that reason, 409 `task_branch_not_pushed`. All refusals of the GitHub
+  routes have a code and a sentence that says what to do.
+
 - `GET /api/tasks/pulls` answers the open pull requests of all tasks, with one
   request to GitHub for each repository.
+
+- `GET /api/config` names the `version` of the server.
 
 - `GET /api/config` has `max_parallel`, the number of tasks that may run at the
   same time in the open workspace.
@@ -117,6 +139,12 @@ committed: the commit log already holds that.
 
 - `POST /api/tasks` and `POST /api/tasks/batch` take the harness and the
   dependencies of a task as well, and create it complete or not at all.
+
+- `wallfacer_tasks_total` leaves out the records that tests of a harness left as
+  tasks in earlier versions, as every other count does.
+
+- `PATCH /api/routines/{id}` changes the prompt of a routine and what its tasks are
+  given. It was in the documentation and answered 405.
 
 - `POST /api/routines` keeps a title, criteria, model, harness and limits, and
   gives them to the tasks the routine creates.

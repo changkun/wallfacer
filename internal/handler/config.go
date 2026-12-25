@@ -12,6 +12,7 @@ import (
 
 	"latere.ai/x/pkg/httpjson"
 
+	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
@@ -272,6 +273,7 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 	}
 
 	resp := map[string]any{
+		"version":                   h.version,
 		"workspaces":                workspaces,
 		"workspace_id":              h.activeWorkspaceID(),
 		"workspace_browser_path":    workspaceBrowserPath,
@@ -334,6 +336,9 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 	return resp
 }
 
+// SetVersion names the version of the server in the configuration it answers.
+func (h *Handler) SetVersion(version string) { h.version = version }
+
 // GetConfig returns the server configuration (workspaces, instructions path).
 func (h *Handler) GetConfig(w http.ResponseWriter, r *http.Request) {
 	var cfg *envconfig.Config
@@ -359,6 +364,10 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 		WorkspaceGroups  []workspace.Workspace `json:"workspace_groups"`
 	}](w, r)
 	if !ok {
+		return
+	}
+	if value(req.Review) && !wadversarial.Supported.Load() {
+		fail(w, r, failReviewUnsupported, nil)
 		return
 	}
 	// First, because it is the only switch that can fail to be saved.

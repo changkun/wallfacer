@@ -28,6 +28,11 @@ type TaskUsage struct {
 	CostUSD              float64 `json:"cost_usd"`
 }
 
+// AllInputTokens counts what was sent to the model, from the cache or not.
+func (u TaskUsage) AllInputTokens() int {
+	return u.InputTokens + u.CacheReadInputTokens + u.CacheCreationTokens
+}
+
 // Add accumulates every field of other into u. Centralized so callers
 // can't accidentally drop one of the cache-token fields when summing
 // usage across tasks (a bug the per-bucket aggregations in

@@ -144,6 +144,11 @@ var Routes = []Route{
 		Tags:        []string{"routines"},
 	},
 	{
+		Method: http.MethodPatch, Pattern: "/api/routines/{id}", Name: "UpdateRoutine",
+		Description: "Change the prompt of a routine or what its tasks are given; unset fields are left unchanged.",
+		Tags:        []string{"routines"},
+	},
+	{
 		Method: http.MethodPatch, Pattern: "/api/routines/{id}/schedule", Name: "UpdateRoutineSchedule",
 		Description: "Update a routine's interval or enabled flag; unset fields are left unchanged.",
 		Tags:        []string{"routines"},
@@ -674,7 +679,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/tasks/{id}/pr", Name: "TaskPRStatus",
-		Description: "The GitHub pull request for the task's branch, or null.",
+		Description: "The open GitHub pull request of the task's branch, or null; repository is empty when there can be none.",
 		Tags:        []string{"tasks", "github"},
 	},
 	{

@@ -17,29 +17,12 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-var (
-	failGitHubPulls = newFailure(http.StatusBadGateway, "github_unavailable",
-		"GitHub did not list the pull requests. Try again in a few minutes.")
-	failGitHubConnection = newFailure(http.StatusUnauthorized, "github_connection_ended",
-		"GitHub no longer accepts the connection to your account. Connect GitHub again in the settings.")
-)
-
-// taskPull is the open pull request of a task's branch.
-//
-//ts:export TaskPull
-type taskPull struct {
-	Number int    `json:"number"`
-	State  string `json:"state"` // as GitHub names it
-	URL    string `json:"url"`
-	Draft  bool   `json:"draft"`
-}
-
-// taskPulls holds the open pull requests of the tasks, by task id. Tasks without
-// one are left out.
+// taskPulls holds the open pull requests of the tasks, by task id and without
+// their text. Tasks without one are left out.
 //
 //ts:export TaskPulls
 type taskPulls struct {
-	Pulls map[uuid.UUID]taskPull `json:"pulls"`
+	Pulls map[uuid.UUID]github.PullRequest `json:"pulls"`
 }
 
 // githubRepoID is a repository on github.com.
@@ -53,7 +36,7 @@ func (h *Handler) ListTaskPulls(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	answer := taskPulls{Pulls: map[uuid.UUID]taskPull{}}
+	answer := taskPulls{Pulls: map[uuid.UUID]github.PullRequest{}}
 	branches := tasksByBranch(s.TasksForPrincipal(r.Context(), principalFromRequest(r), false))
 	if h.github == nil || len(branches) == 0 {
 		httpjson.Write(w, http.StatusOK, answer)
@@ -65,7 +48,7 @@ func (h *Handler) ListTaskPulls(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		fail(w, r, failGitHubPulls, err)
+		failGitHub(w, r, err)
 		return
 	}
 	for repo, tasks := range branches {
@@ -74,17 +57,14 @@ func (h *Handler) ListTaskPulls(w http.ResponseWriter, r *http.Request) {
 			logger.Handler.Info("no access to the pull requests of a repository", "repo", repo.owner+"/"+repo.name, "error", err)
 			continue
 		}
-		if errors.Is(err, github.ErrUnauthorized) {
-			fail(w, r, failGitHubConnection, err)
-			return
-		}
 		if err != nil {
-			fail(w, r, failGitHubPulls, err)
+			failGitHub(w, r, err)
 			return
 		}
 		for branch, pull := range found {
+			pull.Body = ""
 			for _, id := range tasks[branch] {
-				answer.Pulls[id] = taskPull{Number: pull.Number, State: pull.State, URL: pull.HTMLURL, Draft: pull.Draft}
+				answer.Pulls[id] = pull
 			}
 		}
 	}

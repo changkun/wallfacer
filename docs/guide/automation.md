@@ -36,7 +36,7 @@ Every waiting task that has not been tested gets a test, once its working copy i
 
 ### Review
 
-Every waiting task with a session of its agent gets a review, two at the same time at most. The review takes the place of the test for these tasks; one without a session is tested instead, if **Test** is on. See [How a review works](#how-a-review-works).
+Every waiting task with a session of its agent gets a review, two at the same time at most. The review takes the place of the test for these tasks; one without a session is tested instead, if **Test** is on. See [How a review works](#how-a-review-works). Reviews do not run on Windows yet, so **Review** cannot be switched on there.
 
 ### Submit
 

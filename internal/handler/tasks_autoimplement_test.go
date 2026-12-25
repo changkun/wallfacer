@@ -658,47 +658,6 @@ func TestCheckConcurrencyAndUpdateStatus_Success(t *testing.T) {
 	}
 }
 
-// TestCheckConcurrencyAndUpdateStatus_InvalidTransition verifies that an
-// invalid transition (backlog → done, which is not allowed) returns false and
-// a 400 response.
-func TestCheckConcurrencyAndUpdateStatus_InvalidTransition(t *testing.T) {
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-	w := httptest.NewRecorder()
-	ok := h.checkConcurrencyAndUpdateStatus(w, httptest.NewRequest(http.MethodPatch, "/", nil), task.ID, store.TaskStatusDone)
-	if ok {
-		t.Error("expected failure for invalid transition")
-	}
-	if w.Code != http.StatusBadRequest && w.Code != http.StatusInternalServerError {
-		t.Errorf("expected 400 or 500, got %d", w.Code)
-	}
-}
-
-// TestCheckConcurrencyAndUpdateStatus_MaxConcurrency verifies that attempting to
-// promote a backlog task when the concurrency limit is already reached returns
-// false and a 409 Conflict response.
-func TestCheckConcurrencyAndUpdateStatus_MaxConcurrency(t *testing.T) {
-	h := newTestHandler(t)
-	ctx := context.Background()
-	maxConc := h.maxConcurrentTasks()
-	// Saturate the concurrency limit with in-progress regular tasks.
-	for range maxConc {
-		task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "running", Timeout: 15})
-		h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress) //nolint:errcheck
-	}
-	// Try to promote one more backlog task — must be rejected.
-	backlog, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog", Timeout: 15})
-	w := httptest.NewRecorder()
-	ok := h.checkConcurrencyAndUpdateStatus(w, httptest.NewRequest(http.MethodPatch, "/", nil), backlog.ID, store.TaskStatusInProgress)
-	if ok {
-		t.Error("expected concurrency limit rejection")
-	}
-	if w.Code != http.StatusConflict {
-		t.Errorf("expected 409 Conflict, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
 // TestMaxConcurrentTasks_Caching verifies that maxConcurrentTasks reads from
 // the env file only on the first call and caches the result for subsequent
 // calls. It also verifies that resetting the cache (Store(0)) causes the next

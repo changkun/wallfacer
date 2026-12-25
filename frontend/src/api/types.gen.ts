@@ -1054,18 +1054,41 @@ export interface TaskPromptEntry {
   updated_at: string;
 }
 
-/** taskPull is the open pull request of a task's branch. */
+/** PullRequest is a pull request projected to the fields the task UI renders. */
 export interface TaskPull {
   number: number;
+  title: string;
   /** as GitHub names it */
   state: string;
-  url: string;
+  author: string;
   draft: boolean;
+  created_at?: string;
+  updated_at?: string;
+  html_url?: string;
+  body?: string;
+}
+
+/** taskPullRequest answers for the branch of a task. */
+export interface TaskPullRequest {
+  /**
+   * Repository is "owner/name", or empty when there can be no pull request:
+   * the task has no branch, or none of its folders comes from GitHub.
+   */
+  repository: string;
+  /** Branch is the branch of the task in that repository. */
+  branch: string;
+  /**
+   * BranchOnGitHub is whether GitHub has the branch. Without it no pull
+   * request can be opened.
+   */
+  branch_on_github: boolean;
+  /** PullRequest is the open pull request, if there is one. */
+  pull_request: TaskPull | null;
 }
 
 /**
- * taskPulls holds the open pull requests of the tasks, by task id. Tasks without
- * one are left out.
+ * taskPulls holds the open pull requests of the tasks, by task id and without
+ * their text. Tasks without one are left out.
  */
 export interface TaskPulls {
   pulls: Record<string, TaskPull> | null;

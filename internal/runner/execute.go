@@ -307,13 +307,11 @@ func (x *taskRun) overBudget() string {
 	if err != nil {
 		return ""
 	}
-	u := task.Usage
-	input := u.InputTokens + u.CacheReadInputTokens + u.CacheCreationTokens
 	switch {
-	case task.MaxCostUSD > 0 && u.CostUSD >= task.MaxCostUSD:
-		return fmt.Sprintf("cost budget exceeded: $%.4f of $%.4f", u.CostUSD, task.MaxCostUSD)
-	case task.MaxInputTokens > 0 && input >= task.MaxInputTokens:
-		return fmt.Sprintf("token budget exceeded: %d of %d input tokens", input, task.MaxInputTokens)
+	case task.CostSpent():
+		return fmt.Sprintf("cost budget exceeded: $%.4f of $%.4f", task.Usage.CostUSD, task.MaxCostUSD)
+	case task.TokensSpent():
+		return fmt.Sprintf("token budget exceeded: %d of %d input tokens", task.Usage.AllInputTokens(), task.MaxInputTokens)
 	default:
 		return ""
 	}

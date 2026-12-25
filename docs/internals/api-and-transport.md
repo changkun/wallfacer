@@ -21,8 +21,8 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | **File listing** | |
 | `GET /api/files` | File listing for @ mention autocomplete |
 | **Server configuration** | |
-| `GET /api/config` | Get server configuration (workspaces, autoimplement flags, harness list, payload limits). `max_parallel` is how many tasks may run at the same time in the open workspace, 0 without a workspace or without a limit |
-| `PUT /api/config` | Update server configuration (autoimplement, autotest, autosubmit, harness assignments) |
+| `GET /api/config` | Get server configuration (`version`, workspaces, autoimplement flags, harness list, payload limits). `max_parallel` is how many tasks may run at the same time in the open workspace, 0 without a workspace or without a limit |
+| `PUT /api/config` | Update server configuration (autoimplement, autotest, autosubmit, harness assignments). `review: true` answers 501 `review_unsupported` on Windows |
 | **Workspace management** | |
 | `GET /api/workspaces/browse` | List child directories for an absolute host path |
 | `POST /api/workspaces/pick-folder` | Open the native OS folder picker and return the chosen path |
@@ -83,7 +83,7 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `POST /api/tasks/generate-titles` | Bulk-generate titles for tasks that lack one |
 | `POST /api/tasks/generate-oversight` | Bulk-generate oversight summaries for eligible tasks |
 | `GET /api/tasks/behind` | `{"behind": {"<task id>": n}}`: how many commits the base branches of each waiting or failed task have that it has not, over all its repositories. Tasks that are up to date are left out |
-| `GET /api/tasks/pulls` | `{"pulls": {"<task id>": {"number", "state", "url", "draft"}}}`: the open pull requests of all live tasks with a branch. One list is read per GitHub repository. Empty when GitHub is not connected |
+| `GET /api/tasks/pulls` | `{"pulls": {"<task id>": <pull request>}}`: the open pull requests of all live tasks with a branch, in the form of `/api/tasks/{id}/pr` without their text. One list is read per GitHub repository. Empty when GitHub is not connected |
 | `GET /api/tasks/search` | Search tasks, archived ones included; see [Task Search](#task-search) |
 | `POST /api/tasks/archive-done` | Archive finished tasks: all of them, or with `{"ids": […]}` those among the named ones. Answers `{"archived": [ids]}` |
 | `POST /api/tasks/unarchive` | Take the tasks named in `{"ids": […]}` out of the archive. Answers `{"unarchived": [ids]}` |
@@ -95,10 +95,10 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `PATCH /api/tasks/{id}` | Update task fields: status, prompt, timeout, harness, dependencies, fresh_start. Also absorbs the pure transitions: `status=cancelled` (kills the worker, discards worktrees, cascades to routine children), `archived=true`/`false` (archive/unarchive a done or cancelled task), and `deleted=false` (restore a soft-deleted task). Prompt, criteria, harness, model, patterns and schedule can be changed only in the backlog, the limits (`timeout`, `max_cost_usd`, `max_input_tokens`) also while the task waits or has failed; anything else answers 409 `task_not_in_backlog` and changes nothing. |
 | `DELETE /api/tasks/{id}` | Soft-delete a task (tombstone); data retained within retention window. A running task is cancelled first; one in `committing` answers 409 `task_committing` |
 | `GET /api/tasks/{id}/events` | Task event timeline; supports cursor pagination (`after`, `limit`) and type filtering (`types`) |
-| `POST /api/tasks/{id}/feedback` | Submit a feedback message to a waiting task |
+| `POST /api/tasks/{id}/feedback` | Submit a feedback message to a waiting task. In another state 409 `task_not_waiting`, as for `done`, `test` and `review` |
 | `POST /api/tasks/{id}/done` | Mark a waiting task as done and trigger commit-and-push |
-| `POST /api/tasks/{id}/resume` | Resume a failed or waiting task using its existing session |
-| `POST /api/tasks/{id}/sync` | Rebase task worktrees onto the latest default branch |
+| `POST /api/tasks/{id}/resume` | Resume a failed or waiting task using its existing session. 409 `task_budget_spent` while what it has spent is at or over a limit, with `cost_usd`, `max_cost_usd`, `input_tokens` (with those from and into the cache) and `max_input_tokens` in `details` |
+| `POST /api/tasks/{id}/sync` | Rebase the worktrees of a waiting or failed task onto the latest default branch; 409 `task_not_stopped` otherwise |
 | `POST /api/tasks/{id}/test` | Trigger the test agent for a task |
 | `GET /api/tasks/{id}/commits` | Task commits and patches kept across feedback turns and retries |
 | `GET /api/tasks/{id}/diff` | Git diff of task worktrees versus the default branch |
@@ -107,11 +107,11 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `GET /api/tasks/{id}/turn-usage` | Per-turn token usage breakdown for a task |
 | `GET /api/tasks/{id}/spans` | Span timing statistics for a task |
 | `GET /api/tasks/{id}/oversight` | Oversight summary for a task; `?phase=impl` (default) or `?phase=test` selects the implementation- or test-agent summary |
-| `POST /api/tasks/{id}/review` | Trigger an adversarial review verification run for a waiting task |
-| `GET /api/tasks/{id}/review/transcript` | Review run transcript. `truncated: true` when the transcript file could not be read to its end (an I/O error, or a record over the line cap `maxReviewTranscriptLineBytes` in `internal/handler/review_transcript.go`); `forks` then holds the rounds before that point, and the server logs the error with the session directory |
+| `POST /api/tasks/{id}/review` | Trigger an adversarial review verification run for a waiting task; 501 `review_unsupported` on Windows |
+| `GET /api/tasks/{id}/review/transcript` | Transcript of the newest review of a task. A task without a review answers an empty `session_id` and no `forks`. `truncated: true` when the transcript file could not be read to its end (an I/O error, or a record over the line cap `maxReviewTranscriptLineBytes` in `internal/handler/review_transcript.go`); `forks` then holds the rounds before that point, and the server logs the error with the session directory |
 | `GET /api/tasks/{id}/trace` | Agent trace graph recorded by an agentic (topos) run |
-| `GET /api/tasks/{id}/pr` | Pull-request status for the task branch |
-| `POST /api/tasks/{id}/pr` | Create a pull request from the task branch (brokered GitHub credential) |
+| `GET /api/tasks/{id}/pr` | `{"repository": "owner/name", "branch": "…", "branch_on_github": true, "pull_request": {…} \| null}`: the open pull request of the task's branch, and whether GitHub has the branch. `repository` is empty when there can be none, because the task has no branch or no folder from github.com |
+| `POST /api/tasks/{id}/pr` | Create a pull request from the task branch (brokered GitHub credential). The branch has to be on GitHub: 409 `task_branch_not_pushed` otherwise |
 | `POST /api/tasks/{id}/pr/comment` | Comment on the task's pull request |
 | **File Explorer** | |
 | `GET /api/explorer/tree` | List one level of a workspace directory |

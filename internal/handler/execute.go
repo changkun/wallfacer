@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/pkg/gitutil"
 	"latere.ai/x/pkg/httpjson"
 
+	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/prompts"
 	runnerpkg "latere.ai/x/wallfacer/internal/runner"
@@ -34,21 +35,6 @@ func (h *Handler) closeFeedbackWaitingSpan(ctx context.Context, taskID uuid.UUID
 	}
 	_ = s.InsertEvent(ctx, taskID, store.EventTypeSpanEnd,
 		store.SpanData{Phase: "feedback_waiting", Label: "feedback_waiting"})
-}
-
-// validateTaskWorktreesForCommit verifies that the task has worktrees and
-// that all worktree directories exist on disk. Returns an HTTP-friendly error
-// if any are missing.
-func validateTaskWorktreesForCommit(task *store.Task) error {
-	if len(task.WorktreePaths) == 0 {
-		return httpErrorf(http.StatusConflict, "task has no worktrees to commit")
-	}
-
-	missing := missingTaskWorktrees(task)
-	if len(missing) > 0 {
-		return httpErrorf(http.StatusConflict, "task worktree missing for: %s", strings.Join(missing, ", "))
-	}
-	return nil
 }
 
 // missingTaskWorktrees returns the repo paths whose worktree directories are
@@ -99,35 +85,41 @@ func (h *Handler) restoreTaskWorktreesForCommit(ctx context.Context, s *store.St
 	return updated, nil
 }
 
-// statusError is an error that carries an HTTP status code. Used by
-// validateTaskWorktreesForCommit and similar helpers to propagate
-// structured errors that map directly to HTTP responses.
-type statusError struct {
-	code int
-	msg  string
-}
-
-func (e *statusError) Error() string { return e.msg }
-
-// httpErrorf creates a statusError with the given HTTP status code and
-// formatted message.
-func httpErrorf(code int, format string, args ...any) error {
-	return &statusError{
-		code: code,
-		msg:  fmt.Sprintf(format, args...),
-	}
-}
+var (
+	failTaskNotWaiting = newFailure(http.StatusConflict, "task_not_waiting",
+		"This works only while the task waits for you. Look at its present state.")
+	failTaskNotStopped = newFailure(http.StatusConflict, "task_not_stopped",
+		"This works only for a task that waits for you or has failed. Look at its present state.")
+	failFeedbackEmpty = newFailure(http.StatusBadRequest, "task_feedback_empty",
+		"The feedback is empty. Write what the agent should do next.")
+	failTaskWithoutSession = newFailure(http.StatusConflict, "task_without_session",
+		"The agent left no conversation that could go on. Send feedback, or retry the task.")
+	failTaskBudgetSpent = newFailure(http.StatusConflict, "task_budget_spent",
+		"The task has used up its limit, so it would stop again at once. Raise the limit, then resume it.")
+	failTaskWithoutWorktrees = newFailure(http.StatusConflict, "task_without_worktrees",
+		"This task has no working copy yet, so there is nothing to update.")
+	failTaskWorktreeRestore = newFailure(http.StatusInternalServerError, "task_worktree_not_restored",
+		"The working copy of the task is gone and could not be restored. Look at the state of its repository, or retry the task.")
+	failTaskWorktreeMissing = newFailure(http.StatusConflict, "task_worktree_missing",
+		"The working copy of the task is gone, so there is nothing to commit. Retry the task to do the work again.")
+	failReviewNeedsSession = newFailure(http.StatusConflict, "task_review_needs_session",
+		"A review questions the agent that did the work, and that agent left no conversation. Test the task instead.")
+	failReviewUnsupported = newFailure(http.StatusNotImplemented, "review_unsupported",
+		"Reviews do not run on Windows yet. Test the task instead.")
+	failReviewRunning = newFailure(http.StatusConflict, "task_review_running",
+		"A review of this task is already running. Its result will show on the task.")
+)
 
 // SubmitFeedback resumes a waiting task with user-provided feedback.
 func (h *Handler) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	req, ok := httpjson.DecodeBody[struct {
+	req, ok := decodeBody[struct {
 		Message string `json:"message"`
 	}](w, r)
 	if !ok {
 		return
 	}
 	if strings.TrimSpace(req.Message) == "" {
-		http.Error(w, "message is required", http.StatusBadRequest)
+		fail(w, r, failFeedbackEmpty, nil)
 		return
 	}
 
@@ -146,12 +138,12 @@ func (h *Handler) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		promoteMu.Unlock()
-		http.Error(w, "task not found", http.StatusNotFound)
+		fail(w, r, failTaskNotFound, nil)
 		return
 	}
 	if task.Status != store.TaskStatusWaiting {
 		promoteMu.Unlock()
-		http.Error(w, "task is not in waiting status", http.StatusBadRequest)
+		fail(w, r, failTaskNotWaiting, nil)
 		return
 	}
 
@@ -160,7 +152,7 @@ func (h *Handler) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid
 	// when the transition will fail (e.g. task already moved to committing).
 	if err := s.UpdateTaskTestRun(r.Context(), id, false, ""); err != nil {
 		promoteMu.Unlock()
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failTaskNotSaved, err)
 		return
 	}
 
@@ -170,7 +162,7 @@ func (h *Handler) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid
 	// fills all slots.
 	if err := h.resumeWaitingTaskWithFeedbackLocked(r.Context(), task, req.Message, store.TriggerFeedback, ""); err != nil {
 		promoteMu.Unlock()
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failTaskNotSaved, err)
 		return
 	}
 	promoteMu.Unlock()
@@ -250,7 +242,8 @@ func (h *Handler) runCommitTransition(s *store.Store, taskID uuid.UUID, sessionI
 			if err != nil {
 				logger.Handler.Error("restore task worktrees for commit", "task", taskID, "error", err)
 			}
-			if err := validateTaskWorktreesForCommit(task); err != nil {
+			if missing := missingTaskWorktrees(task); len(missing) > 0 {
+				err := fmt.Errorf("the working copy is missing for: %s", strings.Join(missing, ", "))
 				if waitErr := s.ForceUpdateTaskStatus(bgCtx, taskID, store.TaskStatusWaiting); waitErr != nil {
 					// Validation already established the worktrees are missing.
 					// If the recovery transition to waiting also failed, do not
@@ -323,11 +316,11 @@ func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.U
 
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
-		http.Error(w, "task not found", http.StatusNotFound)
+		fail(w, r, failTaskNotFound, nil)
 		return
 	}
 	if task.Status != store.TaskStatusWaiting {
-		http.Error(w, "only waiting tasks can be completed", http.StatusBadRequest)
+		fail(w, r, failTaskNotWaiting, nil)
 		return
 	}
 
@@ -336,22 +329,18 @@ func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.U
 	if len(task.WorktreePaths) > 0 {
 		task, err = h.restoreTaskWorktreesForCommit(r.Context(), s, task)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			fail(w, r, failTaskWorktreeRestore, err)
 			return
 		}
-		if err := validateTaskWorktreesForCommit(task); err != nil {
-			if se, ok := errors.AsType[*statusError](err); ok {
-				http.Error(w, se.msg, se.code)
-				return
-			}
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+		if missing := missingTaskWorktrees(task); len(missing) > 0 {
+			failWith(w, r, failTaskWorktreeMissing, nil, map[string]any{"repositories": missing})
 			return
 		}
 		// Transition to "committing" while auto-commit runs in the background.
 		// Use ForceUpdateTaskStatus since waiting → committing is a legitimate
 		// user-initiated flow not in the automated state machine.
 		if err := s.ForceUpdateTaskStatus(r.Context(), id, store.TaskStatusCommitting); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			fail(w, r, failTaskNotSaved, err)
 			return
 		}
 		h.insertEventOrLogTo(r.Context(), s, id, store.EventTypeStateChange,
@@ -361,7 +350,7 @@ func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.U
 		// There is no work to commit. The state machine knows no way from
 		// waiting to done, so that no work is left behind.
 		if err := s.ForceUpdateTaskStatus(r.Context(), id, store.TaskStatusDone); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			fail(w, r, failTaskNotSaved, err)
 			return
 		}
 		h.insertEventOrLogTo(r.Context(), s, id, store.EventTypeStateChange,
@@ -561,7 +550,7 @@ func (h *Handler) cascadeCancelRoutineChildren(ctx context.Context, routineID uu
 // ResumeTask resumes a failed task using its existing session.
 func (h *Handler) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	// Body is optional — empty body is accepted; present body is decoded strictly.
-	req, ok := httpjson.DecodeOptionalBody[struct {
+	req, ok := decodeOptionalBody[struct {
 		Timeout *int `json:"timeout"`
 	}](w, r)
 	if !ok {
@@ -573,17 +562,26 @@ func (h *Handler) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		return
 	}
 
+	promoteMu.Lock()
+	defer promoteMu.Unlock()
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
-		http.Error(w, "task not found", http.StatusNotFound)
+		fail(w, r, failTaskNotFound, nil)
 		return
 	}
 	if task.Status != store.TaskStatusFailed && task.Status != store.TaskStatusWaiting {
-		http.Error(w, "only failed or waiting tasks can be resumed", http.StatusBadRequest)
+		fail(w, r, failTaskNotStopped, nil)
 		return
 	}
-	if task.SessionID == nil || *task.SessionID == "" {
-		http.Error(w, "task has no session to resume", http.StatusBadRequest)
+	if value(task.SessionID) == "" {
+		fail(w, r, failTaskWithoutSession, nil)
+		return
+	}
+	if task.CostSpent() || task.TokensSpent() {
+		failWith(w, r, failTaskBudgetSpent, nil, map[string]any{
+			"cost_usd": task.Usage.CostUSD, "max_cost_usd": task.MaxCostUSD,
+			"input_tokens": task.Usage.AllInputTokens(), "max_input_tokens": task.MaxInputTokens,
+		})
 		return
 	}
 	prevStatus := task.Status
@@ -593,13 +591,10 @@ func (h *Handler) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	// and the user would otherwise be unable to resume any failed task. The
 	// autoimplement will naturally refrain from promoting another backlog task while
 	// this resumed task is running, so the over-capacity is transient.
-	promoteMu.Lock()
 	if err := s.ResumeTask(r.Context(), id, req.Timeout); err != nil {
-		promoteMu.Unlock()
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failTaskNotSaved, err)
 		return
 	}
-	promoteMu.Unlock()
 
 	// Clear any stale review verdict so the resumed task is re-verified once it
 	// returns to waiting (no-op for a failed task, which never had one set).
@@ -656,7 +651,7 @@ func (h *Handler) applyArchive(ctx context.Context, s *store.Store, task store.T
 // "waiting" (instead of "done") and records a pass/fail verdict.
 func (h *Handler) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	// Body is optional — empty body is accepted; present body is decoded strictly.
-	req, ok := httpjson.DecodeOptionalBody[struct {
+	req, ok := decodeOptionalBody[struct {
 		Criteria string `json:"criteria"`
 	}](w, r)
 	if !ok {
@@ -678,11 +673,11 @@ func (h *Handler) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
-		http.Error(w, "task not found", http.StatusNotFound)
+		fail(w, r, failTaskNotFound, nil)
 		return
 	}
 	if task.Status != store.TaskStatusWaiting {
-		http.Error(w, "only waiting tasks can be tested", http.StatusBadRequest)
+		fail(w, r, failTaskNotWaiting, nil)
 		return
 	}
 
@@ -712,13 +707,13 @@ func (h *Handler) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 
 	// Mark task as a test run and clear any previous verdict.
 	if err := s.UpdateTaskTestRun(r.Context(), id, true, ""); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failTaskNotSaved, err)
 		return
 	}
 
 	// Transition waiting → in_progress.
 	if err := s.UpdateTaskStatus(r.Context(), id, store.TaskStatusInProgress); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failTaskNotSaved, err)
 		return
 	}
 	h.insertEventOrLog(r.Context(), id, store.EventTypeStateChange,
@@ -739,6 +734,10 @@ func (h *Handler) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 // The run happens asynchronously; 202 Accepted is returned immediately with
 // the planned state directory path so callers can poll or watch .review/.
 func (h *Handler) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	if !wadversarial.Supported.Load() {
+		fail(w, r, failReviewUnsupported, nil)
+		return
+	}
 	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
@@ -746,22 +745,22 @@ func (h *Handler) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
-		http.Error(w, "task not found", http.StatusNotFound)
+		fail(w, r, failTaskNotFound, nil)
 		return
 	}
 	if task.Status != store.TaskStatusWaiting {
-		http.Error(w, "only waiting tasks can be verified by review", http.StatusConflict)
+		fail(w, r, failTaskNotWaiting, nil)
 		return
 	}
 	if task.SessionID == nil || *task.SessionID == "" {
-		http.Error(w, "task has no session ID (claude fork-session required)", http.StatusBadRequest)
+		fail(w, r, failReviewNeedsSession, nil)
 		return
 	}
 
 	// Reserve the in-flight slot so a manual trigger neither double-fires on a
 	// double-click nor stacks on top of an auto-review run for the same task.
 	if !h.beginReview(id) {
-		http.Error(w, "review verification already running for this task", http.StatusConflict)
+		fail(w, r, failReviewRunning, nil)
 		return
 	}
 
@@ -823,7 +822,7 @@ func (h *Handler) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	}
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
-		http.Error(w, "task not found", http.StatusNotFound)
+		fail(w, r, failTaskNotFound, nil)
 		return
 	}
 	if task.Status == store.TaskStatusInProgress {
@@ -831,11 +830,11 @@ func (h *Handler) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		return
 	}
 	if task.Status != store.TaskStatusWaiting && task.Status != store.TaskStatusFailed {
-		http.Error(w, "only waiting or failed tasks with worktrees can be synced", http.StatusBadRequest)
+		fail(w, r, failTaskNotStopped, nil)
 		return
 	}
 	if len(task.WorktreePaths) == 0 {
-		http.Error(w, "task has no worktrees to sync", http.StatusBadRequest)
+		fail(w, r, failTaskWithoutWorktrees, nil)
 		return
 	}
 
@@ -859,7 +858,7 @@ func (h *Handler) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	promoteMu.Lock()
 	if err := s.ForceUpdateTaskStatus(r.Context(), id, store.TaskStatusInProgress); err != nil {
 		promoteMu.Unlock()
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failTaskNotSaved, err)
 		return
 	}
 	promoteMu.Unlock()

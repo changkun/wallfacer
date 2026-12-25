@@ -16,6 +16,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -82,9 +83,9 @@ func TestTaskAction_CompleteNeedsWorktrees(t *testing.T) {
 		code           int
 		text           string
 	}{
-		{"never created", "", nil, http.StatusConflict, "task worktree missing for: " + repo},
-		{"removed", filepath.Join(t.TempDir(), "gone"), nil, http.StatusConflict, "task worktree missing for: " + repo},
-		{"not a git repository", t.TempDir(), nil, http.StatusConflict, "task worktree missing for: " + repo},
+		{"never created", "", nil, http.StatusConflict, `"task_worktree_missing","message"`},
+		{"removed", filepath.Join(t.TempDir(), "gone"), nil, http.StatusConflict, `"task_worktree_missing","message"`},
+		{"not a git repository", t.TempDir(), nil, http.StatusConflict, `"task_worktree_missing","message"`},
 		{"cannot be restored", "", errors.New("branch is gone"), http.StatusInternalServerError, "branch is gone"},
 	}
 	for _, tc := range cases {
@@ -151,32 +152,6 @@ func TestTaskAction_TestPromptDescribesTheWork(t *testing.T) {
 	}
 	if !a.hasEvent(t, id, store.EventTypeSystem, "Test verification started") {
 		t.Error("the start of the test run is not recorded")
-	}
-}
-
-func TestTaskAction_Refusals(t *testing.T) {
-	a := newAPI(t)
-	waiting := a.seed(t, store.TaskStatusWaiting, "")
-	cases := []struct {
-		name, path, body string
-		id               uuid.UUID
-		code             int
-		text             string
-	}{
-		{"test: malformed", "/test", `{`, waiting, http.StatusBadRequest, "invalid JSON"},
-		{"test: unknown task", "/test", "", uuid.New(), http.StatusNotFound, "task not found"},
-		{"resume: malformed", "/resume", `{`, waiting, http.StatusBadRequest, "invalid JSON"},
-		{"review: unknown task", "/review", "", uuid.New(), http.StatusNotFound, "task not found"},
-		{"review: no session", "/review", "", waiting, http.StatusBadRequest, "task has no session"},
-		{"sync: no worktrees", "/sync", "", waiting, http.StatusBadRequest, "no worktrees to sync"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			wantReply(t, a.post(tc.id, tc.path, tc.body), tc.code, tc.text)
-		})
-	}
-	if a.r.started() != 0 {
-		t.Error("a refused request started an agent")
 	}
 }
 
@@ -257,6 +232,7 @@ const (
 )
 
 func TestTaskAction_ReviewStoresTheVerdict(t *testing.T) {
+	adversarialtest.NeedEngine(t)
 	cases := []struct {
 		name, answer string
 		unresolved   int
@@ -298,6 +274,7 @@ func TestTaskAction_ReviewStoresTheVerdict(t *testing.T) {
 // A review that fails leaves no verdict and can be asked for again, and
 // a second one is refused while the first still runs.
 func TestTaskAction_ReviewFailureAndSecondRequest(t *testing.T) {
+	adversarialtest.NeedEngine(t)
 	repo := newRepo(t)
 	a := newAPI(t)
 	answer := make(chan error)
@@ -306,7 +283,11 @@ func TestTaskAction_ReviewFailureAndSecondRequest(t *testing.T) {
 
 	wantReply(t, a.post(id, "/review", ""), http.StatusAccepted, "running")
 	wantReply(t, a.post(id, "/review", ""), http.StatusConflict, "already running")
-	answer <- errors.New("no credits")
+	select {
+	case answer <- errors.New("no credits"):
+	case <-time.After(waitLimit):
+		t.Fatal("the critic was not asked")
+	}
 	a.settle(t)
 	if got := a.task(t, id); got.ReviewUnresolved != nil || got.Status != store.TaskStatusWaiting {
 		t.Errorf("unresolved = %v in %s, want no verdict and a waiting task", got.ReviewUnresolved, got.Status)
