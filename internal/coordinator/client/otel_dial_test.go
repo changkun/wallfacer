@@ -34,16 +34,16 @@ func TestDialPropagatesTraceContext(t *testing.T) {
 		coord.HandleWS(w, r.WithContext(ctx))
 	}))
 
+	access := Access{URL: "ws" + strings.TrimPrefix(srv.URL, "http"), Token: "token", Login: "u1"}
 	c := NewConnector(Config{
-		URL:      "ws" + strings.TrimPrefix(srv.URL, "http"),
-		Token:    func() (string, bool) { return "token", true },
+		Access:   func() (Access, bool) { return access, true },
 		OptedIn:  func() bool { return true },
 		Manifest: manifestFor("inst-1"),
 	})
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan bool, 1)
-	go func() { done <- c.connectOnce(ctx) }()
+	go func() { done <- c.connectOnce(ctx, access) }()
 	waittest.For(t, 3*time.Second, func() bool { return connected(reg) > 0 })
 	cancel()
 	if !<-done {

@@ -17,13 +17,15 @@ type connection struct{ noServer, optedIn, signedIn, connected, authRejected boo
 
 func (c *connection) gate() *coordinationGate {
 	g := &coordinationGate{
-		server:       "wss://comments.example",
-		signedIn:     func() bool { return c.signedIn },
+		servers: commentServers{
+			configured: "wss://comments.example",
+			latere:     func() (string, bool) { return "t", c.signedIn },
+		},
 		connected:    func() bool { return c.connected },
 		authRejected: func() bool { return c.authRejected },
 	}
 	if c.noServer {
-		g.server = ""
+		g.servers.configured = ""
 	}
 	g.optedIn.Store(c.optedIn)
 	return g

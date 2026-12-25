@@ -51,7 +51,7 @@ func (e *Edge) guarded(p endpoint) http.Handler {
 		next = requireAdministrator(next)
 	}
 	if p.principal {
-		next = e.account.requirePerson(next)
+		next = e.requirePerson(next)
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The policy of the console allows the scripts of this server. A file

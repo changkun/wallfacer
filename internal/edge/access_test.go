@@ -436,14 +436,14 @@ func TestMaxBytesMiddleware_AllowsSmallBody(t *testing.T) {
 // even though the instance still holds a coordination token.
 func TestRequirePerson_AuthConfigured(t *testing.T) {
 	t.Parallel()
-	a := &accountRoutes{provider: &fakeAuthProvider{}}
+	e := &Edge{account: accountRoutes{provider: &fakeAuthProvider{}}, sharing: &coordinationGate{}}
 
 	called := false
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		called = true
 		w.WriteHeader(http.StatusOK)
 	})
-	mw := a.requirePerson(next)
+	mw := e.requirePerson(next)
 
 	// Anonymous: no principal in context -> 401, next not called.
 	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "/api/spec-comments", nil)
@@ -475,13 +475,13 @@ func TestRequirePerson_AuthConfigured(t *testing.T) {
 // passes through, preserving permissive local behavior.
 func TestRequirePerson_LocalMode(t *testing.T) {
 	t.Parallel()
-	a := &accountRoutes{}
+	e := &Edge{sharing: &coordinationGate{}}
 	called := false
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		called = true
 		w.WriteHeader(http.StatusOK)
 	})
-	mw := a.requirePerson(next)
+	mw := e.requirePerson(next)
 	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "/api/spec-comments", nil)
 	w := httptest.NewRecorder()
 	mw.ServeHTTP(w, req)
@@ -490,6 +490,19 @@ func TestRequirePerson_LocalMode(t *testing.T) {
 	}
 	if w.Code != http.StatusOK {
 		t.Errorf("local mode: status = %d, want 200", w.Code)
+	}
+}
+
+// A computer that has joined a server goes by its own token there, so a browser
+// that is signed in nowhere may comment, as it may do all else here.
+func TestRequirePerson_AfterJoiningAServer(t *testing.T) {
+	t.Parallel()
+	e := &Edge{account: accountRoutes{provider: &fakeAuthProvider{}}, sharing: &coordinationGate{servers: commentServers{joined: &joinedServer{kept: joinedAt(t, "https://wallfacer.example.com")}}}}
+	rec := httptest.NewRecorder()
+	e.requirePerson(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })).
+		ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/spec-comments", nil))
+	if rec.Code != http.StatusNoContent {
+		t.Errorf("status = %d %s, want 204", rec.Code, rec.Body)
 	}
 }
 

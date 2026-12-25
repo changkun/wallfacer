@@ -93,7 +93,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 	})
 	e := New(h, book)
 	e.account = signIn.routes()
-	e.sharing = startCoordination(ctx, h, configDir, cmp.Or(cfg.Version, "dev"), wsMgr, signIn, settings)
+	e.sharing = startCoordination(ctx, h, configDir, cfg.EnvFile, cmp.Or(cfg.Version, "dev"), wsMgr, signIn, settings)
 
 	// A task that used up its context will not get further on its own, so
 	// starting the next ones would spend the budget without progress.

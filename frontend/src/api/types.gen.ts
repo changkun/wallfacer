@@ -285,10 +285,7 @@ export interface CoordinationOptIn {
 /** coordinationState is what a person has to know about the connection. */
 export type CoordinationState = 'connected' | 'connecting' | 'no-server' | 'opted-out' | 'signed-out' | 'unauthorized';
 
-/**
- * coordinationStatus has nothing but State when no comment server is
- * configured.
- */
+/** coordinationStatus has nothing but State when there is no comment server. */
 export interface CoordinationStatus {
   available: boolean;
   opted_in: boolean;
@@ -296,6 +293,11 @@ export interface CoordinationStatus {
   connected: boolean;
   auth_rejected: boolean;
   state?: CoordinationState;
+  /**
+   * Joined is set when this computer has joined a server of its own. Otherwise
+   * the comments go by the sign-in at latere.ai.
+   */
+  joined?: JoinedServer;
 }
 
 /** A Daily is a time of day, on every day or on some days of the week. */
@@ -624,6 +626,15 @@ export interface Invitation {
   by: string;
   created: string;
   ends: string;
+}
+
+/** joinedAs is a server that this computer has joined, and whom it acts for there. */
+export interface JoinedServer {
+  /** its address */
+  server: string;
+  person_id: string;
+  person: string;
+  organization: string;
 }
 
 /**

@@ -318,10 +318,6 @@ func specRepo(t *testing.T, origin, specName string) string {
 // returns it with the address of the workspace. lines are added to its env file.
 func startSignedInRun(t *testing.T, ids *identityService, web *liveServer, lines ...string) (_ *liveServer, in string) {
 	t.Helper()
-	repo, dir := specRepo(t, "git@github.com:acme/app.git", "a.md"), t.TempDir()
-	if err := workspace.SaveGroups(dir, []workspace.Workspace{{ID: workspacetest.ID, Folders: []string{repo}, DataKey: "tasks"}}); err != nil {
-		t.Fatal(err)
-	}
 	if err := ownSignIn(t).Save(&oauth2.Token{AccessToken: "login-1", Expiry: time.Now().Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
@@ -329,9 +325,69 @@ func startSignedInRun(t *testing.T, ids *identityService, web *liveServer, lines
 	if web != nil {
 		lines = append(lines, "WALLFACER_COORDINATION_URL=ws"+strings.TrimPrefix(web.URL, "http")+"/api/coordination/ws")
 	}
-	s := startRun(t, dir, edgetest.Docs(), lines...)
+	s, _ := startRunOnASpec(t, lines...)
 	s.key = ids.token(t, "wallfacer") // comments are for a signed-in user, the key alone does not open them
 	return s, "/api/o/personal/w/" + workspacetest.ID
+}
+
+// startRunOnASpec starts a board on a repository with one spec, and returns it
+// with its config directory. lines are added to its env file.
+func startRunOnASpec(t *testing.T, lines ...string) (_ *liveServer, dir string) {
+	t.Helper()
+	repo, dir := specRepo(t, "git@github.com:acme/app.git", "a.md"), t.TempDir()
+	if err := workspace.SaveGroups(dir, []workspace.Workspace{{ID: workspacetest.ID, Folders: []string{repo}, DataKey: "tasks"}}); err != nil {
+		t.Fatal(err)
+	}
+	return startRun(t, dir, edgetest.Docs(), lines...), dir
+}
+
+// TestCommand_SpecCommentOverAServerOfTheirOwn follows a board that joins a server
+// while it runs: comments go there in the name of the person who confirmed it,
+// with nobody signed in at latere.ai. The board says when the server no longer
+// takes it, comes back after another login, and is on its own after a logout.
+func TestCommand_SpecCommentOverAServerOfTheirOwn(t *testing.T) {
+	ownSignIn(t)
+	web, company := startWebWithSignIn(t, newIdentityService(t))
+	ada := arrive(t, web, company, "Ada")
+	var me struct{ ID, Open string }
+	ada.ask(t, http.MethodGet, "/api/me", "", &me)
+	s, dir := startRunOnASpec(t)
+	s.waitForCoordination(t, coordination{State: "no-server"})
+
+	in := "/api/o/local/w/" + workspacetest.ID
+	connected := coordination{State: "connected", OptedIn: true, SignedIn: true}
+	logInAt(t, dir, ada, me.Open)
+	s.waitForCoordination(t, connected)
+	events := s.commentStream(t, in)
+	const comment = `{"op":"create","spec":"specs/local/a.md","body":"why?","start_line":1,"end_line":1}`
+	if resp, body := s.do(t, http.MethodPost, in+"/spec-comments", comment); resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("post a comment: %d %s", resp.StatusCode, body)
+	}
+	if ev := nextEvent(t, events, speccomment.OpCreate); ev.Thread == nil || ev.Thread.AuthorSub != me.ID {
+		t.Errorf("event = %+v, want a thread of %s", ev, me.ID)
+	}
+	var status struct {
+		Joined struct {
+			Server   string
+			PersonID string `json:"person_id"`
+		}
+	}
+	s.getJSON(t, "/api/coordination/status", &status)
+	if status.Joined.Server != web.URL || status.Joined.PersonID != me.ID {
+		t.Errorf("status = %+v, want %s and %s", status, web.URL, me.ID)
+	}
+
+	// The server hears of the next comment first, and does not take it.
+	ada.ask(t, http.MethodDelete, "/api/me/computers/"+ada.computers(t)[0].ID, "", nil)
+	if resp, body := s.do(t, http.MethodPost, in+"/spec-comments", comment); resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("post a comment: %d %s", resp.StatusCode, body)
+	}
+	s.waitForCoordination(t, coordination{State: "unauthorized", OptedIn: true, SignedIn: true})
+	logInAt(t, dir, ada, me.Open)
+	s.waitForCoordination(t, connected)
+
+	auth(dir, "logout", "--server")
+	s.waitForCoordination(t, coordination{State: "no-server"})
 }
 
 // TestCommand_SpecCommentRoundTrip posts a comment on one board and reads it

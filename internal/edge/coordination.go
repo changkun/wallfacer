@@ -6,7 +6,6 @@ package edge
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -24,6 +23,8 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/speccomment"
 	"latere.ai/x/wallfacer/internal/workspace"
+
+	joining "latere.ai/x/wallfacer/internal/joining/client"
 )
 
 // coordinationGate holds the runtime opt-in switch. It is the data-boundary
@@ -34,21 +35,20 @@ import (
 type coordinationGate struct {
 	optedIn atomic.Bool
 	path    string // persistence file; empty disables persistence
-	// server is the address of the comment server from
-	// WALLFACER_COORDINATION_URL. There is no default: the connector shows the
-	// server a token of the person, and no name is known to be held by somebody
-	// whom that person trusts.
-	server string
+	servers commentServers
 
-	// connected and signedIn report live state for the status surface, set once
-	// the connector exists. Nil-safe: a disabled connector reports false for both.
+	// connected and authRejected report live state for the status surface, set once
+	// the connector exists. Nil-safe: without one both are false.
 	connected    func() bool
-	signedIn     func() bool
 	authRejected func() bool
 }
 
 // HasServer reports whether there is a comment server to connect to.
-func (g *coordinationGate) HasServer() bool { return g.server != "" }
+func (g *coordinationGate) HasServer() bool { return g.servers.any() }
+
+// Joined returns the server that this computer has joined, and false when
+// comments go by a sign-in at latere.ai or nowhere.
+func (g *coordinationGate) Joined() (joining.Membership, bool) { return g.servers.membership() }
 
 func (g *coordinationGate) OptedIn() bool { return g.optedIn.Load() }
 
@@ -56,7 +56,7 @@ func (g *coordinationGate) OptedIn() bool { return g.optedIn.Load() }
 func (g *coordinationGate) Connected() bool { return g.connected != nil && g.connected() }
 
 // SignedIn reports whether a usable token exists for the coordination connection.
-func (g *coordinationGate) SignedIn() bool { return g.signedIn != nil && g.signedIn() }
+func (g *coordinationGate) SignedIn() bool { _, ok := g.servers.access(); return ok }
 
 // AuthRejected reports whether the coordinator is rejecting the token (401/403)
 // rather than the connection still being established.
@@ -92,78 +92,64 @@ func loadOptIn(path, configured string) bool {
 }
 
 // startCoordination connects the instance to the coordinator, over which people
-// share spec comments. Nothing is dialed unless one is configured, there is a
-// login and the user has not opted out.
-func startCoordination(ctx context.Context, h *handler.Handler, configDir, version string, wsMgr *workspace.Manager, a account, settings serverSettings) *coordinationGate {
+// share spec comments. It returns the gate so the settings layer can toggle
+// opt-in. The connector always runs, and dials nothing unless there is a server
+// with a login and the user has not opted out: any of these can come while the
+// program runs.
+func startCoordination(ctx context.Context, h *handler.Handler, configDir, envFile, version string, wsMgr *workspace.Manager, a account, settings serverSettings) *coordinationGate {
 	relay := handler.NewCommentRelay()
 	h.SetCommentRelay(relay)
-	return startCoordinationClient(ctx, configDir, version, settings, wsMgr, relay, a.tokens,
-		authConfigForRefresh{AuthURL: a.config.AuthURL, ClientID: a.config.ClientID, Audience: a.audience},
-		logger.Main)
-}
-
-// startCoordinationClient wires and runs the outbound coordination connector in
-// a goroutine. It returns the gate so the settings layer can toggle opt-in. The
-// connector self-gates on sign-in (a stored token) and opt-in, so calling this
-// unconditionally is safe: nothing dials until both hold. Without a comment
-// server there is no connector.
-func startCoordinationClient(ctx context.Context, configDir, version string, settings serverSettings, wsMgr *workspace.Manager, relay *handler.CommentRelay, tokenStore cli.TokenStore, authCfg authConfigForRefresh, logger *slog.Logger) *coordinationGate {
 	gate := &coordinationGate{
-		path:   filepath.Join(configDir, "coordination-opt-in"),
-		server: settings.lookup("WALLFACER_COORDINATION_URL"),
+		path: filepath.Join(configDir, "coordination-opt-in"),
+		servers: commentServers{
+			joined:     &joinedServer{kept: joining.In(envFile)},
+			configured: settings.lookup("WALLFACER_COORDINATION_URL"),
+			latere:     latereToken(ctx, a),
+		},
 	}
 	gate.optedIn.Store(loadOptIn(gate.path, settings.lookup("WALLFACER_COORDINATION")))
 
-	if !gate.HasServer() {
-		logger.Info("coordination: no comment server; WALLFACER_COORDINATION_URL is not set")
-		return gate
-	}
-	if tokenStore == nil {
-		logger.Warn("coordination: token store unavailable; connector disabled")
-		return gate
-	}
 	instanceID, err := coordinator.LoadOrCreateInstanceID(configDir)
 	if err != nil {
-		logger.Warn("coordination: instance id unavailable; connector disabled", "err", err)
+		logger.Main.Warn("coordination: instance id unavailable; connector disabled", "err", err)
 		return gate
 	}
-
-	// oidcClient refreshes an expired access token using the stored refresh
-	// token, so a long-running instance stays connected past token expiry.
-	oidcClient := oidc.New(oidc.Config{AuthURL: authCfg.AuthURL, ClientID: authCfg.ClientID})
-
-	tokenFunc := coordinationTokenFunc(ctx, tokenStore, oidcClient, coordinationMinter(oidcClient, authCfg.Audience))
-	gate.signedIn = func() bool { _, ok := tokenFunc(); return ok }
-	cfg := client.Config{
-		URL:      gate.server,
-		Token:    tokenFunc,
+	connector := client.NewConnector(client.Config{
+		Access:   gate.servers.access,
 		OptedIn:  gate.OptedIn,
 		Manifest: coordinationManifestFunc(instanceID, version, wsMgr),
-		Logger:   logger,
-	}
-	// Wire the comment relay to the connection: coordinator pushes flow into the
-	// relay (cache + browser SSE), browser ops flow up via the connector's Send.
-	if relay != nil {
-		cfg.OnInbound = relay.HandleInbound
-	}
-	connector := client.NewConnector(cfg)
+		// Coordinator pushes flow into the relay (cache + browser SSE), browser ops
+		// flow up via the connector's Send.
+		OnInbound: relay.HandleInbound,
+		Logger:    logger.Main,
+	})
 	gate.connected = connector.Connected
 	gate.authRejected = connector.AuthRejected
-	if relay != nil {
-		// Translate "no live connection" into the handler's transient-unavailable
-		// error so a browser op while disconnected surfaces as 503 (retry), not a
-		// 502 bad-gateway.
-		relay.SetSendUp(func(ev speccomment.Event) error {
-			err := connector.Send(ev)
-			if errors.Is(err, client.ErrNotConnected) {
-				return handler.ErrCoordinatorUnavailable
-			}
-			return err
-		})
-	}
+	// Translate "no live connection" into the handler's transient-unavailable
+	// error so a browser op while disconnected surfaces as 503 (retry), not a
+	// 502 bad-gateway.
+	relay.SetSendUp(func(ev speccomment.Event) error {
+		err := connector.Send(ev)
+		if errors.Is(err, client.ErrNotConnected) {
+			return handler.ErrCoordinatorUnavailable
+		}
+		return err
+	})
 	go connector.Run(ctx)
 	go announceWorkspaceChanges(ctx, wsMgr, connector)
 	return gate
+}
+
+// latereToken returns what gives the token that a server of
+// WALLFACER_COORDINATION_URL is shown, or nil when no token can be kept here.
+func latereToken(ctx context.Context, a account) func() (string, bool) {
+	if a.tokens == nil {
+		return nil
+	}
+	// The client refreshes an expired access token using the stored refresh token,
+	// so a long-running instance stays connected past token expiry.
+	oidcClient := oidc.New(oidc.Config{AuthURL: a.config.AuthURL, ClientID: a.config.ClientID})
+	return coordinationTokenFunc(ctx, a.tokens, oidcClient, coordinationMinter(oidcClient, a.audience))
 }
 
 // announceWorkspaceChanges sends the coordinator a new manifest whenever the
@@ -251,18 +237,6 @@ func (b *sessionTokenBridge) sync(accessToken, refreshToken string, expiry time.
 		Expiry:       expiry,
 	})
 	b.last.Store(accessToken)
-}
-
-// authConfigForRefresh is the subset of auth config the connector needs to
-// refresh the login token and to mint the token it presents. Declared
-// locally so coordination.go does not import the auth package's full Config
-// shape.
-type authConfigForRefresh struct {
-	AuthURL  string
-	ClientID string
-	// Audience is the coordinator's: the connector presents an actor token
-	// minted for it, never the login token.
-	Audience string
 }
 
 // actorMinter mints the token the connector presents from the login token:

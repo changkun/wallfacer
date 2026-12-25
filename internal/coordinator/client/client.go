@@ -59,15 +59,24 @@ const (
 	enabledRecheck = 1 * time.Second
 )
 
-// Config wires the connector to the host instance. The function fields are
-// re-evaluated on each connect, so a token refresh or an opt-in toggle is
-// picked up on the next cycle without restarting Run. A change of the
-// workspaces is sent at once by Announce.
-type Config struct {
+// Access is where an instance connects, and what it shows there.
+type Access struct {
 	// URL is the coordinator WebSocket endpoint (wss://<host>/api/coordination/ws).
-	URL string
-	// Token returns the current bearer JWT and whether the instance is signed in.
-	Token func() (string, bool)
+	URL   string
+	Token string
+	// Login names what the token stands for: who, and at which server. It stays
+	// when a token is renewed. A connection ends once the login is another one.
+	Login string
+}
+
+// Config wires the connector to the host instance. The function fields are
+// re-evaluated on each connect and while a connection is held, so a token
+// refresh, another login or an opt-in toggle is picked up without restarting
+// Run. A change of the workspaces is sent at once by Announce.
+type Config struct {
+	// Access returns where to connect now. It is false when the instance is
+	// signed in nowhere.
+	Access func() (Access, bool)
 	// OptedIn reports the coordination opt-in (the data-boundary gate).
 	OptedIn func() bool
 	// Manifest builds the registration frame, sent first on every connection
@@ -132,14 +141,14 @@ func NewConnector(cfg Config) *Connector {
 	return &Connector{cfg: cfg}
 }
 
-// enabled is the opt-in gate: both signed in and opted in. A disabled connector
-// dials nothing and emits nothing (the data-boundary guarantee).
-func (c *Connector) enabled() bool {
+// access is the gate: where to connect while the instance is both signed in and
+// opted in. Without it the connector dials nothing and emits nothing (the
+// data-boundary guarantee).
+func (c *Connector) access() (Access, bool) {
 	if !c.cfg.OptedIn() {
-		return false
+		return Access{}, false
 	}
-	_, ok := c.cfg.Token()
-	return ok
+	return c.cfg.Access()
 }
 
 // Run drives the connect/reconnect loop until ctx is cancelled. It is the only
@@ -147,18 +156,24 @@ func (c *Connector) enabled() bool {
 // and reconnects with full-jitter exponential backoff on every drop.
 func (c *Connector) Run(ctx context.Context) {
 	schedule := retry.Policy{Base: c.cfg.BaseBackoff, Max: c.cfg.MaxBackoff, Jitter: -1}
-	failures := 0
+	failures, last := 0, ""
 	for {
 		if ctx.Err() != nil {
 			return
 		}
-		if !c.enabled() {
+		access, ok := c.access()
+		if !ok {
 			if wait.Sleep(ctx, disabledRecheck) != nil {
 				return
 			}
 			continue
 		}
-		connected := c.connectOnce(ctx)
+		if access.Login != last {
+			// What was refused before says nothing about this login.
+			failures, last = 0, access.Login
+			c.authRejected.Store(false)
+		}
+		connected := c.connectOnce(ctx, access)
 		if ctx.Err() != nil {
 			return
 		}
@@ -167,8 +182,26 @@ func (c *Connector) Run(ctx context.Context) {
 		} else {
 			failures++ // dial keeps failing; back off
 		}
-		if wait.Sleep(ctx, c.jitter(schedule.Delay(failures))) != nil {
+		if c.rest(ctx, c.jitter(schedule.Delay(failures)), access.Login) != nil {
 			return
+		}
+	}
+}
+
+// rest waits before the next dial, but no longer than until there is another
+// login: a person who has just signed in again looks at whether it helped. It
+// fails when ctx ends.
+func (c *Connector) rest(ctx context.Context, d time.Duration, login string) error {
+	for end := time.Now().Add(d); ; {
+		left := time.Until(end)
+		if left <= 0 {
+			return ctx.Err()
+		}
+		if err := wait.Sleep(ctx, min(left, enabledRecheck)); err != nil {
+			return err
+		}
+		if access, ok := c.access(); ok && access.Login != login {
+			return nil
 		}
 	}
 }
@@ -177,15 +210,11 @@ func (c *Connector) Run(ctx context.Context) {
 // drops, the gate closes, or a ping goes unanswered. It returns true once a
 // connection was actually established (used to reset backoff), false if the dial
 // never succeeded.
-func (c *Connector) connectOnce(ctx context.Context) bool {
-	token, ok := c.cfg.Token()
-	if !ok {
-		return false
-	}
+func (c *Connector) connectOnce(ctx context.Context, access Access) bool {
 	dctx, dcancel := context.WithTimeout(ctx, dialTimeout)
 	//nolint:bodyclose // Dial closes the body itself and hands back one that is safe to drop
-	conn, resp, err := websocket.Dial(dctx, c.cfg.URL, &websocket.DialOptions{
-		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + token}},
+	conn, resp, err := websocket.Dial(dctx, access.URL, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": []string{"Bearer " + access.Token}},
 		HTTPClient: dialClient,
 	})
 	dcancel()
@@ -196,7 +225,7 @@ func (c *Connector) connectOnce(ctx context.Context) bool {
 		// an eternal "connecting" status. Transient dial errors stay at Debug.
 		if resp != nil && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) {
 			c.authRejected.Store(true)
-			c.cfg.Logger.Warn("coordinator client: authentication rejected", "status", resp.StatusCode, "url", c.cfg.URL)
+			c.cfg.Logger.Warn("coordinator client: authentication rejected", "status", resp.StatusCode, "url", access.URL)
 		} else {
 			c.cfg.Logger.Debug("coordinator client: dial failed", "err", err)
 		}
@@ -215,7 +244,7 @@ func (c *Connector) connectOnce(ctx context.Context) bool {
 	defer c.clearConn()
 
 	go c.pinger(connCtx, cancel, conn)
-	go c.watchGate(connCtx, cancel)
+	go c.watchGate(connCtx, cancel, access.Login)
 
 	for {
 		typ, data, err := conn.Read(connCtx)
@@ -327,9 +356,10 @@ func (c *Connector) pinger(ctx context.Context, cancel context.CancelFunc, conn 
 	}
 }
 
-// watchGate cancels the connection when the opt-in gate closes (sign-out or
-// opt-out), giving a clean, prompt teardown rather than waiting for a drop.
-func (c *Connector) watchGate(ctx context.Context, cancel context.CancelFunc) {
+// watchGate cancels the connection when the gate closes (sign-out or opt-out) or
+// the login is another one, giving a clean, prompt teardown rather than waiting
+// for a drop.
+func (c *Connector) watchGate(ctx context.Context, cancel context.CancelFunc, login string) {
 	t := time.NewTicker(enabledRecheck)
 	defer t.Stop()
 	for {
@@ -337,7 +367,7 @@ func (c *Connector) watchGate(ctx context.Context, cancel context.CancelFunc) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if !c.enabled() {
+			if access, ok := c.access(); !ok || access.Login != login {
 				cancel()
 				return
 			}

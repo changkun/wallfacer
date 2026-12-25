@@ -49,8 +49,7 @@ func TestCommentEndToEndCrossInstance(t *testing.T) {
 
 	connFor := func(sub string, relay *CommentRelay) *client.Connector {
 		c := client.NewConnector(client.Config{
-			URL:       wsURL,
-			Token:     func() (string, bool) { return sub, true },
+			Access:    func() (client.Access, bool) { return client.Access{URL: wsURL, Token: sub, Login: sub}, true },
 			OptedIn:   func() bool { return true },
 			OnInbound: relay.HandleInbound,
 			Manifest: func() coordinator.Manifest {

@@ -58,11 +58,15 @@ func runConnector(t *testing.T, cfg Config) {
 	go c.Run(ctx)
 }
 
+// signedInAt is the access of an instance that is signed in at one server.
+func signedInAt(url string) func() (Access, bool) {
+	return func() (Access, bool) { return Access{URL: url, Token: "tok", Login: "u_1"}, true }
+}
+
 func TestConnectorRegistersWhenEnabled(t *testing.T) {
 	url, reg := acceptHarness(t, "u_1", "org_1")
 	runConnector(t, Config{
-		URL:      url,
-		Token:    func() (string, bool) { return "tok", true },
+		Access:   signedInAt(url),
 		OptedIn:  func() bool { return true },
 		Manifest: manifestFor("inst_client"),
 	})
@@ -79,8 +83,7 @@ func TestConnectorAnnouncesTheWorkspacesOfNow(t *testing.T) {
 	var remote atomic.Value
 	remote.Store(testRemote)
 	c := NewConnector(Config{
-		URL:     url,
-		Token:   func() (string, bool) { return "tok", true },
+		Access:  signedInAt(url),
 		OptedIn: func() bool { return true },
 		Manifest: func() coordinator.Manifest {
 			return coordinator.NewManifest("inst_client", "wallfacer/test",
@@ -107,8 +110,7 @@ func TestConnectorWaitsForTheOptIn(t *testing.T) {
 	url, reg := acceptHarness(t, "u_1", "org_1")
 	var optedIn atomic.Bool
 	runConnector(t, Config{
-		URL:      url,
-		Token:    func() (string, bool) { return "tok", true },
+		Access:   signedInAt(url),
 		OptedIn:  optedIn.Load,
 		Manifest: manifestFor("inst_client"),
 	})
@@ -127,8 +129,7 @@ func TestConnectorWaitsForTheOptIn(t *testing.T) {
 func TestConnectorGateBlocksWhenSignedOut(t *testing.T) {
 	url, reg := acceptHarness(t, "u_1", "org_1")
 	runConnector(t, Config{
-		URL:      url,
-		Token:    func() (string, bool) { return "", false }, // opted in but not signed in
+		Access:   func() (Access, bool) { return Access{URL: url}, false }, // opted in but not signed in
 		OptedIn:  func() bool { return true },
 		Manifest: manifestFor("inst_client"),
 	})
@@ -144,8 +145,7 @@ func TestConnectorTearsDownOnOptOut(t *testing.T) {
 	var optedIn atomic.Bool
 	optedIn.Store(true)
 	runConnector(t, Config{
-		URL:          url,
-		Token:        func() (string, bool) { return "tok", true },
+		Access:       signedInAt(url),
 		OptedIn:      optedIn.Load,
 		Manifest:     manifestFor("inst_client"),
 		PingInterval: 100 * time.Millisecond,
@@ -176,8 +176,7 @@ func TestConnectorReplacesASilentConnection(t *testing.T) {
 	t.Cleanup(srv.Close)
 	t.Cleanup(func() { close(over) })
 	runConnector(t, Config{
-		URL:          "ws" + strings.TrimPrefix(srv.URL, "http"),
-		Token:        func() (string, bool) { return "tok", true },
+		Access:       signedInAt("ws" + strings.TrimPrefix(srv.URL, "http")),
 		OptedIn:      func() bool { return true },
 		Manifest:     manifestFor("inst_client"),
 		PingInterval: 20 * time.Millisecond,
@@ -198,8 +197,7 @@ func TestConnectorFlagsAuthRejection(t *testing.T) {
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http")
 
 	c := NewConnector(Config{
-		URL:         wsURL,
-		Token:       func() (string, bool) { return "tok", true },
+		Access:      signedInAt(wsURL),
 		OptedIn:     func() bool { return true },
 		Manifest:    manifestFor("inst_client"),
 		BaseBackoff: 10 * time.Millisecond,
@@ -223,4 +221,45 @@ func TestJitterFullRange(t *testing.T) {
 	if got := c.jitter(10 * time.Second); got != 5*time.Second {
 		t.Errorf("jitter at rand=0.5 = %v, want 5s", got)
 	}
+}
+
+// Whoever signs in at another server, or as somebody else, is connected as that
+// without a restart, and also when the connection before was refused. A token
+// that is renewed ends nothing.
+func TestConnectorFollowsTheLogin(t *testing.T) {
+	first, atFirst := acceptHarness(t, "u_1", "org_1")
+	second, atSecond := acceptHarness(t, "u_2", "org_2")
+	refusing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) }))
+	t.Cleanup(refusing.Close)
+
+	var access atomic.Value
+	var asked atomic.Int32
+	access.Store(Access{URL: "ws" + strings.TrimPrefix(refusing.URL, "http"), Token: "old", Login: "refused"})
+	c := NewConnector(Config{
+		Access:      func() (Access, bool) { asked.Add(1); return access.Load().(Access), true },
+		OptedIn:     func() bool { return true },
+		Manifest:    manifestFor("inst_client"),
+		BaseBackoff: time.Hour,
+		MaxBackoff:  time.Hour,
+		Rand:        func() float64 { return 0.99 },
+	})
+	go c.Run(t.Context())
+	waittest.For(t, 5*time.Second, c.AuthRejected)
+
+	// A server that is away has refused nobody.
+	access.Store(Access{URL: "ws://127.0.0.1:1", Token: "tok", Login: "away"})
+	waittest.For(t, 5*time.Second, func() bool { return !c.AuthRejected() })
+
+	access.Store(Access{URL: first, Token: "tok", Login: "first"})
+	waittest.For(t, 5*time.Second, func() bool { return connected(atFirst) == 1 })
+	held := atFirst.InstancesForRemote(testRemote)[0]
+	access.Store(Access{URL: first, Token: "renewed", Login: "first"})
+	before := asked.Load()
+	waittest.For(t, 5*time.Second, func() bool { return asked.Load() > before+1 })
+	if now := atFirst.InstancesForRemote(testRemote); len(now) != 1 || now[0].Conn != held.Conn {
+		t.Error("the connection ended with the token that was renewed")
+	}
+
+	access.Store(Access{URL: second, Token: "tok", Login: "second"})
+	waittest.For(t, 5*time.Second, func() bool { return connected(atSecond) == 1 && connected(atFirst) == 0 })
 }

@@ -50,8 +50,9 @@ func TestCommentRoundTripThroughCoordinator(t *testing.T) {
 	// wires them in production (SetSendUp -> Send, OnInbound -> HandleInbound).
 	relay := NewCommentRelay()
 	conn := coordclient.NewConnector(coordclient.Config{
-		URL:     wsURL,
-		Token:   func() (string, bool) { return "tok", true },
+		Access: func() (coordclient.Access, bool) {
+			return coordclient.Access{URL: wsURL, Token: "tok", Login: "tok"}, true
+		},
 		OptedIn: func() bool { return true },
 		Manifest: func() coordinator.Manifest {
 			return coordinator.NewManifest("inst_test", "v1",
