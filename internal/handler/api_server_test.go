@@ -140,6 +140,7 @@ type stubRunner struct {
 	ensureErr   error
 	containers  []executor.Process
 	circuitOpen bool
+	circuitTry  bool // open, with one launch allowed
 
 	// onStop and onCleanup, when set, see the state in which the agents of a
 	// task are stopped and its worktrees are removed.
@@ -219,6 +220,7 @@ func (r *stubRunner) EnsureTaskWorktrees(id uuid.UUID, existing map[string]strin
 func (r *stubRunner) ListProcesses() ([]executor.Process, error) { return r.containers, nil }
 
 func (r *stubRunner) LaunchBreakerAllow() bool { return !r.circuitOpen }
+func (r *stubRunner) LaunchBreakerOpen() bool  { return r.circuitOpen || r.circuitTry }
 
 // started counts the agents and commits that were started.
 func (r *stubRunner) started() int { return len(r.RunCalls()) + len(r.CommitCallsSnapshot()) }

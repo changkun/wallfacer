@@ -25,6 +25,13 @@ committed: the commit log already holds that.
   knew an id could still read the logs, the diff and the outputs, and start,
   change or delete the task. The same holds for routines and for chats about a
   task.
+- Summaries, costs, timings, counts and the debug pages cover only the tasks
+  that the person who asks may see, and the live board no longer reports the
+  deletion of a hidden task. An agent sees the tasks that the owner of its own
+  task may see. Without a signed-in person, the health check of a server in
+  cloud mode counts the tasks and names none.
+- Taking a spec off the board no longer cancels a task of somebody else, and
+  stopping the agent no longer stops its reply in a chat about one.
 
 - When a sign-in to an agent's account ends without a token, the log names only
   the fields of the provider's answer. It had the whole answer, which can hold
@@ -277,6 +284,10 @@ you could do before you can still do.
 - Work is not finished without the review that is asked for. When Review was
   switched on together with Submit, or while Submit was looking at a task, the
   task could be finished before its review had started.
+
+- A spec is not marked as possibly out of date for a change of the same day. The
+  day ended by the clock in Greenwich, so west of it the work of an afternoon
+  that finished a spec marked it at once.
 
 - The verdict of a test is the last line of the answer that says PASS or FAIL.
   A quoted `**PASS**` counted although the answer ended in `**FAIL**`, "BYPASS"
@@ -667,6 +678,48 @@ you could do before you can still do.
 
 - A cost reads the same on every screen, "$15.08". Only one below a cent has
   more digits, "$0.0042". Tables wrote "$15.0800" beside a total of "$18.79".
+
+- Cancelling a task whose agents run inside the server, on the `topos` harness
+  or a delegating fleet, stops them. They went on asking the model, at a cost,
+  until they were done.
+
+- After agents could not be started several times in a row, tasks start again
+  once the cause is gone. The automation took the single trial for itself, and
+  nothing started until the server was restarted. While that trial is open, only
+  one task is started for it.
+
+- The verdict of a review is dropped when a task is retried, and when an agent
+  resolves a conflict while the task is synced. Changed work could be submitted
+  automatically on the strength of the review of an earlier version.
+
+- Syncing two tasks of one repository at the same time, or syncing one while
+  another is committed, no longer mixes up their uncommitted changes. One waits
+  for the other now, because all working copies of a repository share one git
+  stash.
+
+- Changes that a task makes to `AGENTS.md` or `CLAUDE.md` are in its diff, and
+  in what the test and the review are shown. They were left out, and were
+  committed unseen.
+
+- Deleting a workspace also removes the working copies and the branches of its
+  tasks, and stops the agents that work on them. They stayed on the disk and in
+  the repositories, where nothing would remove them any more.
+
+- The harness that the console names for a task without one of its own is the
+  one that runs it. With only a default model for Codex in the settings it named
+  Codex while Claude ran, and it did not regard the harness set for
+  implementation.
+
+- Changed prompts apply everywhere. The test of a task, started by hand or by
+  the automation, and the chat about specs or a task used the built-in prompts,
+  whatever was changed in Settings or in `~/.wallfacer/prompts/`.
+
+- A task whose work could not be committed or merged says so on its card. It has
+  the new category `commit_error`, where it had none or `unknown` before. It is
+  not tried again by itself.
+
+- Settings show the number of tasks that run at the same time as it is. Without
+  a value of its own it said 5, while one task ran at a time.
 
 ## v0.6.1 - 2026-09-26
 

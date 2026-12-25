@@ -90,11 +90,13 @@ The task is in progress for that time. For each repository, `SyncWorktrees` does
 3. It rebases the task branch. An agent resolves conflicts, as in the commit pipeline.
 4. It takes the changes out of the stash again.
 
+The lock of the repository is held from step 2 to step 4, because its worktrees share one stash and a commit moves its main branch.
+
 Afterwards the task waits again. The timeline has one entry for each repository, also for one that was skipped: a folder without git, a missing copy, or one that cannot be compared with its target.
 
 If the conflict remains after three attempts, or the stashed changes do not fit any more, the task's own agent gets a turn with a prompt about it. The repositories after that one are not synced. Any other error fails the task with the category `sync_error`.
 
-A test result is dropped when a conflict was resolved, because no test has seen that code. After a rebase without conflicts it stays.
+The results of the last test and the last review are dropped when a conflict was resolved, because neither has seen that code. After a rebase without conflicts they stay.
 
 A sync is refused while a rebase, merge, cherry-pick or revert is unfinished in a working copy.
 

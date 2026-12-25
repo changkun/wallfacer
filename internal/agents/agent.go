@@ -46,13 +46,11 @@ type Role struct {
 	// source of truth for dispatch.
 	Multiturn bool
 
-	// Harness pins this agent to a specific coding harness
-	// ("claude" or "codex"). Empty means inherit from the runner's
-	// 4-tier resolver (task sandbox → activity env → default env →
-	// Claude). The pin layers above every other tier so a role
-	// that lists Harness="codex" always reaches Codex regardless
-	// of per-task or global settings. Built-in roles leave this
-	// empty; user-authored clones populate it to pin a harness.
+	// Harness is the ID of the harness that this agent always runs
+	// on, such as "codex", whatever the task and the settings say.
+	// Empty, as in the built-in roles: the harness of the task for
+	// the activity, else the one of the task, else that of the
+	// settings (envconfig.Config.HarnessFor).
 	Harness string
 
 	// PromptTmpl is the inline system prompt body for a user-

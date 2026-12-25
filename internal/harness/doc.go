@@ -6,13 +6,14 @@
 //
 // A [Harness] implementation owns three things: how to build the CLI's
 // argv from a canonical [Request], how to parse one line of its
-// NDJSON event stream into a canonical [Event], and how to project
-// stored credentials into the env vars the CLI expects.
+// NDJSON event stream into a canonical [Event], and which env vars
+// its credentials go into.
 //
-// [Lookup] finds a harness by its ID.
+// [Lookup] finds a harness by its ID. internal/executor builds the
+// command of every launch with it, and passes the env file on whole
+// instead of asking for the credentials. internal/runner and
+// internal/handler parse the output with it.
 //
-// This package is the canonical agent-CLI abstraction wired throughout
-// production: the runner looks a [Harness] up to build
-// argv, parse the NDJSON event stream, and project credentials for every
-// sub-agent launch.
+// [Topos] is the exception: its agents run inside the server, by
+// internal/agentgraph, and have no command.
 package harness

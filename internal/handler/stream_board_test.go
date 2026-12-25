@@ -263,6 +263,34 @@ func TestTaskStream_OfAnotherOrganizationIsHidden(t *testing.T) {
 	}
 }
 
+// Whatever happens to a task of somebody else, its deletion included, is not
+// heard of: not live, not after coming back, and not by its id.
+func TestTaskStream_OfAnotherPersonIsHidden(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	create := func(owner string) uuid.UUID {
+		t.Helper()
+		task, err := a.s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: owner, CreatedBy: owner})
+		must(t, err)
+		return task.ID
+	}
+	theirs, own := create("alice"), create("bob")
+	a.user = &authkit.Identity{Sub: "bob"}
+	c := a.connect(t, "", "")
+	event := c.next(t, "snapshot")
+	if strings.Contains(event.data, theirs.String()) {
+		t.Errorf("the snapshot holds %s", event.data)
+	}
+	a.rename(t, theirs, "secret")
+	must(t, a.s.DeleteTask(t.Context(), theirs, ""))
+	must(t, a.s.DeleteTask(t.Context(), own, ""))
+	for _, c := range []*boardClient{c, a.connect(t, "", event.id)} {
+		if got := c.next(t, "task-deleted").data; !strings.Contains(got, own.String()) {
+			t.Errorf("sent the deletion %s, want only that of the own task", got)
+		}
+	}
+}
+
 // The stream goes on with the workspace that is opened. A task of the one that
 // was left keeps changing and is not heard of again.
 func TestTaskStream_FollowsTheWorkspace(t *testing.T) {

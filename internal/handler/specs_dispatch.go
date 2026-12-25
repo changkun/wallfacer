@@ -207,7 +207,9 @@ func (h *Handler) undispatchSpec(ctx context.Context, s *store.Store, folders []
 		return f, "", &refusal{failure: failSpecNotDispatched}
 	}
 	id := *parsed.DispatchedTaskID
-	if err := h.cancelLinkedTask(ctx, s, id); errors.Is(err, errNotCancellable) {
+	if err := h.cancelLinkedTask(ctx, s, id); errors.Is(err, errTaskHidden) {
+		return f, "", &refusal{failure: failTaskNotFound}
+	} else if errors.Is(err, errNotCancellable) {
 		return f, "", &refusal{failure: failSpecTaskCommitting, cause: err}
 	} else if err != nil {
 		return f, "", &refusal{failure: failSpecTaskNotCancelled, cause: err}
@@ -218,8 +220,12 @@ func (h *Handler) undispatchSpec(ctx context.Context, s *store.Store, folders []
 	return f, id, nil
 }
 
+// errTaskHidden is returned for a task that the caller may not see.
+var errTaskHidden = errors.New("the task belongs to somebody else")
+
 // cancelLinkedTask cancels the task that a spec names, with the agent that works
-// on it. Nothing is left to do for a task that is finished or gone.
+// on it. Nothing is left to do for a task that is finished or gone. It fails with
+// errTaskHidden for one that the caller may not see.
 func (h *Handler) cancelLinkedTask(ctx context.Context, s *store.Store, link string) error {
 	id, err := uuid.Parse(link)
 	if err != nil {
@@ -228,6 +234,9 @@ func (h *Handler) cancelLinkedTask(ctx context.Context, s *store.Store, link str
 	task, err := s.GetTask(ctx, id)
 	if err != nil {
 		return nil //nolint:nilerr // the task was deleted
+	}
+	if !principalFrom(ctx).Sees(task) {
+		return errTaskHidden
 	}
 	if task.Status == store.TaskStatusDone || task.Status == store.TaskStatusCancelled {
 		return nil

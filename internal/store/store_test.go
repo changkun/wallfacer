@@ -323,7 +323,7 @@ func TestListSummaries_ReturnsOnlyDoneTasks(t *testing.T) {
 		t.Fatalf("UpdateTaskStatus: %v", err)
 	}
 
-	summaries, err := s.ListSummaries()
+	summaries, err := s.ListSummaries(t.Context(), nil)
 	if err != nil {
 		t.Fatalf("ListSummaries: %v", err)
 	}

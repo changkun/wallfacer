@@ -24,7 +24,7 @@ import (
 // Unparseable spec files (broken frontmatter) are silently dropped by
 // BuildTree and therefore also don't count, which matches the
 // chat-first-mode spec's definition of an "effectively empty" tree.
-func selectSpecSystemPrompt(workspaces []string) string {
+func selectSpecSystemPrompt(templates *prompts.Manager, workspaces []string) string {
 	for _, ws := range workspaces {
 		tree, err := spec.BuildTree(filepath.Join(ws, "specs"))
 		if err != nil {
@@ -36,7 +36,7 @@ func selectSpecSystemPrompt(workspaces []string) string {
 			// safer to assume non-empty and surface the failure in logs.
 			slog.Warn("agentsession: spec tree read failed; defaulting to nonempty prompt",
 				"workspace", ws, "err", err)
-			return prompts.SpecSystemNonempty()
+			return templates.SpecSystemNonempty()
 		}
 		for _, node := range tree.All {
 			if node.Value == nil {
@@ -45,10 +45,10 @@ func selectSpecSystemPrompt(workspaces []string) string {
 			if node.Value.Status == spec.StatusArchived {
 				continue
 			}
-			return prompts.SpecSystemNonempty()
+			return templates.SpecSystemNonempty()
 		}
 	}
-	return prompts.SpecSystemEmpty()
+	return templates.SpecSystemEmpty()
 }
 
 // AssemblePrompt layers the per-turn system prompts on top of
@@ -61,12 +61,13 @@ func selectSpecSystemPrompt(workspaces []string) string {
 // the model reads the user's request. The spec_system prompt wraps
 // the whole turn from the outside. Empty layers are skipped, so an
 // unfocused or non-archived spec produces just [spec_system][base].
-func AssemblePrompt(workspaces []string, focusedSpec, base string) string {
+// templates has the prompt files of the person, where there are any.
+func AssemblePrompt(templates *prompts.Manager, workspaces []string, focusedSpec, base string) string {
 	out := base
 	if guard := archivedSpecGuard(workspaces, focusedSpec); guard != "" {
 		out = guard + out
 	}
-	if prefix := selectSpecSystemPrompt(workspaces); prefix != "" {
+	if prefix := selectSpecSystemPrompt(templates, workspaces); prefix != "" {
 		out = prefix + "\n\n" + out
 	}
 	return out

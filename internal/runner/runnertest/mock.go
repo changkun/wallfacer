@@ -144,6 +144,9 @@ func (m *MockRunner) StopAgents(taskID uuid.UUID) {
 // LaunchBreakerAllow always returns true in the mock.
 func (m *MockRunner) LaunchBreakerAllow() bool { return true }
 
+// LaunchBreakerOpen always returns false in the mock.
+func (m *MockRunner) LaunchBreakerOpen() bool { return false }
+
 // LaunchBreakerState returns the circuit breaker state.
 func (m *MockRunner) LaunchBreakerState() string { return "closed" }
 

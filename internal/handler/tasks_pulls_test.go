@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"latere.ai/x/pkg/authkit"
 
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/store"
@@ -104,5 +105,16 @@ func TestTaskPulls_GitHubRefuses(t *testing.T) {
 	} {
 		f := newTaskPRFixture(t, map[string]http.HandlerFunc{"GET /repos/o/r/pulls": reply(answer, `{}`)})
 		wantReply(t, f.do(http.MethodGet, "/api/tasks/pulls", ""), want.status, want.code)
+	}
+}
+
+// The pull requests of somebody else's tasks are left out, and GitHub is not
+// asked for them.
+func TestTaskPulls_OfAnotherPersonAreHidden(t *testing.T) {
+	t.Parallel()
+	f := newTaskPRFixture(t, nil)
+	f.user = &authkit.Identity{Sub: "bob", OrgID: "globex"}
+	if got := f.pulls(t); len(got) != 0 || len(f.seen) != 0 {
+		t.Errorf("pulls = %+v after the requests %v, want none", got, f.seen)
 	}
 }

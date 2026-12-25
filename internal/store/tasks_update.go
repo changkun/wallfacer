@@ -452,6 +452,7 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	t.LastTestResult = ""
 	t.PendingTestFeedback = ""
 	t.TestFailCount = 0
+	t.clearReview()
 	t.CurrentRefinement = nil
 	if freshStart {
 		t.WorktreePaths = nil

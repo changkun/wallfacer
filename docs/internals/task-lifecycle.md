@@ -140,10 +140,9 @@ A failed task has a category that says why. It decides whether a retry can help.
 | `container_crash` | The program of the agent ended with an error code or without output. |
 | `agent_error` | The agent reported an error itself. |
 | `sync_error` | The working copy could not be updated. |
+| `commit_error` | The work could not be committed or merged. The error is on the timeline. |
 | `model_credential_missing` | A run in the server's process had no API key. Nothing was started. |
 | `unknown` | Anything else. |
-
-A commit that fails sets no category. The reason is on the timeline.
 
 ### Auto-Retry
 
