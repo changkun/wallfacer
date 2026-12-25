@@ -10,8 +10,7 @@
 :root,
 [data-theme="light"] {
   /* Typography — Inter for UI, the system monospace stack for data and code.
-     Instrument Serif is only used by the shared latere-ui footer wordmark on
-     the cloud landing. */
+     Instrument Serif is for the names of the products only. */
   --font-sans:
     "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-serif: "Instrument Serif", Georgia, serif;
@@ -137,11 +136,6 @@
   --err-ink: color-mix(in srgb, var(--err) 70%, var(--ink));
   --purple-ink: color-mix(in srgb, var(--purple) 70%, var(--ink));
 
-  /* The website */
-  --accent-glow: rgba(196, 90, 51, 0.15);
-  --accent-glow-strong: rgba(196, 90, 51, 0.3);
-  --grid-color: rgba(0, 0, 0, 0.035);
-
   /* Terminal surface follows the active theme. */
   --terminal-bg: var(--bg-sunk);
   --terminal-fg: var(--ink);
@@ -233,10 +227,6 @@
   --glass-dim: rgba(0, 0, 0, 0.55);
 
   --tint-neutral: color-mix(in srgb, var(--ink) 8%, transparent);
-
-  --accent-glow: rgba(224, 122, 81, 0.1);
-  --accent-glow-strong: rgba(224, 122, 81, 0.2);
-  --grid-color: rgba(255, 255, 255, 0.025);
 
   --terminal-bg: var(--bg-deep);
 }

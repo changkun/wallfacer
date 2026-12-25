@@ -1,26 +1,11 @@
-/* Wallfacer — Font Faces.
+/* The faces of the console: Inter for body and headings, Instrument Serif italic
+   for the names of the products. Data and code use the monospace face of the
+   system. This is the type of latere.ai and its other consoles.
 
-   The type system mirrors the Latere platform (latere.ai): Inter for body
-   and headings, Instrument Serif (italic) for the wordmark and display
-   emphasis, and the system monospace stack for data and code. This keeps
-   every Latere surface — the marketing site and each product console —
-   rendering the same identity.
+   They are WOFF2 with `font-display: block`, and index.html preloads them, so
+   they arrive with the application and the first paint already uses them. */
 
-   WOFF2 + `font-display: block` for the Latin faces, paired with the
-   <link rel="preload"> tags in index.html: they download in parallel
-   with the app bundle so first paint already uses the right font
-   instead of flashing a system fallback (FOUT). The CJK face stays
-   `swap` (it is large and lazy-loaded only for zh, so a fallback is
-   better than blocking on a multi-MB download). */
-
-/* Instrument Serif — display / wordmark face (headline emphasis, brand marks) */
-@font-face {
-    font-family: 'Instrument Serif';
-    font-style: normal;
-    font-weight: 400;
-    font-display: block;
-    src: url('/fonts/instrument-serif-regular.woff2') format('woff2');
-}
+/* Instrument Serif, italic only */
 @font-face {
     font-family: 'Instrument Serif';
     font-style: italic;
@@ -57,13 +42,4 @@
     font-weight: 700;
     font-display: block;
     src: url('/fonts/inter-700.woff2') format('woff2');
-}
-
-/* LXGW WenKai TC (Chinese) */
-@font-face {
-    font-family: 'LXGW WenKai TC';
-    font-style: normal;
-    font-weight: 400;
-    font-display: swap;
-    src: url('/fonts/lxgw-wenkai-tc-400.woff2') format('woff2');
 }

@@ -1,8 +1,6 @@
-// Safe localStorage access. During vite-ssg prerender the code runs in Node,
-// where `localStorage` may be absent OR present as a partial shim whose
-// methods are undefined — so `typeof localStorage !== 'undefined'` alone is
-// not enough (calling .getItem throws "is not a function"). Every helper
-// here feature-detects the method and swallows quota / privacy-mode errors.
+// Safe localStorage access. A browser can refuse it by throwing, and Node, where
+// the tests run, can have a partial one without methods, so every helper looks
+// for the method first and swallows the errors of a full or forbidden store.
 
 function usable(): boolean {
   try {

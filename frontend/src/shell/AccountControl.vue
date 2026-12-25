@@ -5,30 +5,13 @@
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
-import { AccountMenu, type AccountMenuItem, type AccountMenuLabelOverrides, type Principal } from 'latere-ui';
+import { AccountMenu, type Principal } from 'latere-ui';
 
 import { useAuthStore } from '../stores/auth';
 import { accountRole } from './accountRole';
 import { usePrefsStore } from '../stores/prefs';
 import { useSignIn } from './useSignIn';
 import DeviceSignInModal from './DeviceSignInModal.vue';
-
-withDefaults(
-  defineProps<{
-    placement?: 'top-end' | 'bottom-start';
-    /** App-specific rows (e.g. Me / Admin) rendered inside the menu. */
-    extraItems?: AccountMenuItem[];
-    /** The words of the menu, where the page around it is not in English. */
-    labels?: AccountMenuLabelOverrides;
-    themeWords?: { theme: string; light: string; dark: string; auto: string };
-  }>(),
-  {
-    placement: 'bottom-start',
-    extraItems: () => [],
-    labels: () => ({ signIn: 'Sign in via latere.ai' }),
-    themeWords: () => ({ theme: 'Theme', light: 'Light', dark: 'Dark', auto: 'System' }),
-  },
-);
 
 const auth = useAuthStore();
 
@@ -48,7 +31,7 @@ const switching = ref<string | null>(null);
 const signIn = useSignIn();
 const { modalOpen: signInModalOpen, modalProps: signInModalProps } = signIn;
 
-const THEMES = ['light', 'dark', 'auto'] as const;
+const THEMES = [['light', 'Light'], ['dark', 'Dark'], ['auto', 'System']] as const;
 
 function onSwitch(id: string) {
   // An org switch completes through /login, so it is not started where that
@@ -65,9 +48,8 @@ function onSwitch(id: string) {
 <template>
   <AccountMenu
     :principal="principal"
-    :placement="placement"
-    :extra-items="extraItems"
-    :labels="labels"
+    placement="bottom-start"
+    :labels="{ signIn: 'Sign in via latere.ai' }"
     :switching-org-id="switching"
     @switch-org="onSwitch"
     @logout="auth.logout()"
@@ -76,12 +58,12 @@ function onSwitch(id: string) {
   >
     <template #prefs>
       <div class="account-theme">
-        <span>{{ themeWords.theme }}</span>
-        <div class="seg compact" role="group" :aria-label="themeWords.theme">
+        <span>Theme</span>
+        <div class="seg compact" role="group" aria-label="Theme">
           <button
-            v-for="o in THEMES" :key="o" type="button" class="seg-btn" :class="{ on: theme === o }"
+            v-for="[o, label] in THEMES" :key="o" type="button" class="seg-btn" :class="{ on: theme === o }"
             :aria-pressed="theme === o" @click="prefs.setTheme(o)"
-          >{{ themeWords[o] }}</button>
+          >{{ label }}</button>
         </div>
       </div>
     </template>

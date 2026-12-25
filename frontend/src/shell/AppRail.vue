@@ -120,7 +120,7 @@ watch(() => route.fullPath, closeDrawer);
     </div>
 
     <div v-if="signInOffered" class="rail-foot">
-      <AccountControl placement="bottom-start" />
+      <AccountControl />
     </div>
   </aside>
 </template>

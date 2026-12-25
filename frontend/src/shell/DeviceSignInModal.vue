@@ -23,7 +23,7 @@ const REASONS = {
   redirect_unavailable: 'auth.redirect_unavailable',
   failed: 'auth.device.error.generic',
 } as const;
-const reason = computed(() => t.value(REASONS[props.error || 'failed']));
+const reason = computed(() => t(REASONS[props.error || 'failed']));
 </script>
 
 <template>

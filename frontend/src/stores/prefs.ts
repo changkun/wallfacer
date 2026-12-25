@@ -2,7 +2,6 @@ import { defineStore } from 'pinia';
 import { ref, watch } from 'vue';
 
 export type Theme = 'light' | 'dark' | 'auto';
-export type Locale = 'en' | 'zh';
 
 // Color palettes are a separate axis from light/dark: a palette defines the
 // hues, the theme picks the mode. `clay` (clay accent on a neutral canvas) is
@@ -29,13 +28,9 @@ export const PALETTES: PaletteInfo[] = [
   { name: 'copper', label: 'Copper', swatches: ['#9a5b2e', '#faf8f4', '#c88a4e', '#121009'] },
 ];
 
-// Theme key matches the legacy ui/ so both UIs read/write the same
-// preference. Without this, cloud and local mode (and the legacy and Vue
-// surfaces during the migration) end up with disagreeing themes when
-// opened in different tabs.
+// The script in index.html reads both before the first paint.
 const THEME_KEY = 'wallfacer-theme';
 const PALETTE_KEY = 'wallfacer-palette';
-const LOCALE_KEY = 'latere-lang';
 
 function hasStorage(): boolean {
   try { return typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function'; }
@@ -54,55 +49,29 @@ function readPalette(): PaletteName {
   return PALETTES.some((p) => p.name === v) ? (v as PaletteName) : 'clay';
 }
 
-function readLocale(): Locale {
-  if (!hasStorage()) return 'en';
-  const v = localStorage.getItem(LOCALE_KEY);
-  if (v === 'en' || v === 'zh') return v;
-  if (typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('zh')) return 'zh';
-  return 'en';
-}
-
 function resolveTheme(t: Theme): 'light' | 'dark' {
   if (t !== 'auto') return t;
-  // SSG (vite-ssg) prerenders without `window`. Defaulting to 'dark' here
-  // bakes `<html data-theme="dark">` into the static HTML and forces every
-  // first paint to dark, which then flips on hydration. Default to light
-  // so the prerendered page matches the no-attribute :root tokens.
-  if (typeof window === 'undefined') return 'light';
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
 function applyTheme(t: Theme) {
-  if (typeof document === 'undefined') return;
   document.documentElement.setAttribute('data-theme', resolveTheme(t));
 }
 
 function applyPalette(p: PaletteName) {
-  if (typeof document === 'undefined') return;
-  // The default palette carries no attribute so the SSG-prerendered page
-  // (no attribute) matches the default first paint exactly.
+  // The default palette carries no attribute, like the page before any script.
   if (p === 'clay') document.documentElement.removeAttribute('data-palette');
   else document.documentElement.setAttribute('data-palette', p);
 }
 
-function applyLocale(l: Locale) {
-  if (typeof document === 'undefined') return;
-  document.documentElement.setAttribute('lang', l);
-  document.cookie = `${LOCALE_KEY}=${l};path=/;max-age=31536000;SameSite=Lax`;
-}
-
-const mediaQuery = typeof window !== 'undefined' && window.matchMedia
-  ? window.matchMedia('(prefers-color-scheme: dark)')
-  : null;
+const mediaQuery = window.matchMedia?.('(prefers-color-scheme: dark)');
 
 export const usePrefsStore = defineStore('prefs', () => {
   const theme = ref<Theme>(readTheme());
   const palette = ref<PaletteName>(readPalette());
-  const locale = ref<Locale>(readLocale());
 
   applyTheme(theme.value);
   applyPalette(palette.value);
-  applyLocale(locale.value);
 
   watch(theme, (t) => {
     if (hasStorage()) localStorage.setItem(THEME_KEY, t);
@@ -111,10 +80,6 @@ export const usePrefsStore = defineStore('prefs', () => {
   watch(palette, (p) => {
     if (hasStorage()) localStorage.setItem(PALETTE_KEY, p);
     applyPalette(p);
-  });
-  watch(locale, (l) => {
-    if (hasStorage()) localStorage.setItem(LOCALE_KEY, l);
-    applyLocale(l);
   });
 
   if (mediaQuery) {
@@ -125,7 +90,6 @@ export const usePrefsStore = defineStore('prefs', () => {
 
   function setTheme(t: Theme) { theme.value = t; }
   function setPalette(p: PaletteName) { palette.value = p; }
-  function setLocale(l: Locale) { locale.value = l; }
 
-  return { theme, palette, locale, setTheme, setPalette, setLocale };
+  return { theme, palette, setTheme, setPalette };
 });

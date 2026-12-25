@@ -135,11 +135,6 @@ button {
 .btn svg {
   flex: none;
 }
-.btn.lg {
-  height: 38px;
-  padding: 0 18px;
-  font-size: var(--fs-base);
-}
 .btn.sm {
   height: 26px;
   padding: 0 11px;

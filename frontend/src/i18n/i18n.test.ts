@@ -1,8 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { useT } from '.';
 import { en } from './en';
 import { zh } from './zh';
 
 describe('i18n dictionaries', () => {
+  it('speaks the language of the browser, and English for any other than Chinese', () => {
+    for (const [language, words] of [['zh-CN', zh], ['en-US', en], ['sv', en]] as const) {
+      vi.stubGlobal('navigator', { language });
+      expect(useT()('auth.device.retry')).toBe(words['auth.device.retry']);
+    }
+    vi.unstubAllGlobals();
+  });
+
   it('en and zh have identical key sets', () => {
     const enKeys = Object.keys(en).sort();
     const zhKeys = Object.keys(zh).sort();
