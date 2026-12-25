@@ -17,6 +17,15 @@ const facts = computed(() => {
   if (!task) return event?.place && !/^https?:/.test(event.place) ? event.place : '';
   return task.kind === 'routine' ? `Routine · ${timesText(task)}` : 'The task starts';
 });
+/** What happens at an event, as small marks. */
+const planned = computed(() => {
+  const { remind, prepare, notes, write_up, task } = props.entry.event?.plan ?? {};
+  return [
+    remind !== undefined && { icon: 'bell', says: 'You are reminded' } as const,
+    (prepare || notes || write_up) && { icon: 'notes', says: 'Something is written for it' } as const,
+    task && { icon: 'play', says: 'A task starts' } as const,
+  ].filter((mark) => !!mark);
+});
 const over = computed(() => props.entry.end <= props.now && !whole.value);
 </script>
 
@@ -30,7 +39,7 @@ const over = computed(() => props.entry.end <= props.now && !whole.value);
         <span class="agenda-row__title">{{ entry.title }}</span>
         <span v-if="facts" class="agenda-row__facts">{{ facts }}</span>
       </span>
-      <span v-if="entry.event?.plan?.remind !== undefined" class="agenda-row__bell" role="img" aria-label="You are reminded" title="You are reminded"><AppIcon name="bell" :size="13" /></span>
+      <span v-for="{ icon, says } in planned" :key="icon" class="agenda-row__planned" role="img" :aria-label="says" :title="says"><AppIcon :name="icon" :size="13" /></span>
     </button>
     <a v-if="callIsOn(entry, now)" class="btn quiet" :href="entry.event!.call" target="_blank" rel="noopener noreferrer"><AppIcon name="call" :size="13" /> Join</a>
   </li>
@@ -104,7 +113,7 @@ const over = computed(() => props.entry.end <= props.now && !whole.value);
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
-.agenda-row__bell {
+.agenda-row__planned {
   color: var(--ink-3);
 }
 .agenda-row.over :is(.agenda-row__title, .agenda-row__time) {

@@ -41,6 +41,14 @@ test('the agenda has the next days with what takes place, and today even when no
   expect(days()[2]).toContain('Busy');
 });
 
+test('the agenda marks what is planned for an event', async () => {
+  const plan = { calendar: 'own', uid: 'e1', workspace: 'one' };
+  await open([anEvent({ title: 'All', plan: { ...plan, remind: 0, write_up: true, task: 'Do it.' } }), anEvent({ uid: 'e2', title: 'None' })]);
+  const marks = (title: string) => [...control(new RegExp(title)).querySelectorAll('[role="img"]')].map((mark) => mark.getAttribute('aria-label'));
+  expect(marks('All')).toEqual(['You are reminded', 'Something is written for it', 'A task starts']);
+  expect(marks('None')).toEqual([]);
+});
+
 test('a schedule that cannot be read is not called empty', async () => {
   await open([], { 'GET /api/schedule': new Refusal(500, 'The disk is full.') });
   expect(alerts()[0]).toContain('The events could not be loaded. The disk is full.');
