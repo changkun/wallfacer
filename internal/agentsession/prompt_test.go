@@ -33,7 +33,7 @@ dispatched_task_id: null
 func TestSelectSpecSystemPrompt_EmptyTree(t *testing.T) {
 	ws := t.TempDir()
 
-	got := selectSpecSystemPrompt([]string{ws})
+	got := selectSpecSystemPrompt(prompts.Default, []string{ws})
 	if !strings.Contains(got, "/spec-new") {
 		t.Errorf("empty-tree prompt missing /spec-new hint; got: %q", got)
 	}
@@ -46,7 +46,7 @@ func TestSelectSpecSystemPrompt_NonEmptyTree(t *testing.T) {
 	ws := t.TempDir()
 	spectest.Write(t, ws, "specs/local/one.md", spectest.Validated)
 
-	got := selectSpecSystemPrompt([]string{ws})
+	got := selectSpecSystemPrompt(prompts.Default, []string{ws})
 	if !strings.Contains(got, "existing") {
 		t.Errorf("non-empty prompt should mention 'existing'; got: %q", got)
 	}
@@ -65,7 +65,7 @@ func TestSelectSpecSystemPrompt_IgnoresArchived(t *testing.T) {
 	spectest.Write(t, ws, "specs/local/a.md", testSpecArchived)
 	spectest.Write(t, ws, "specs/local/b.md", testSpecArchived)
 
-	got := selectSpecSystemPrompt([]string{ws})
+	got := selectSpecSystemPrompt(prompts.Default, []string{ws})
 	if !strings.Contains(strings.ToLower(got), "clean slate") {
 		t.Errorf("archived-only tree should select empty variant; got: %q", got)
 	}
@@ -79,14 +79,14 @@ func TestSelectSpecSystemPrompt_MixedWorkspaces(t *testing.T) {
 	wsActive := t.TempDir()
 	spectest.Write(t, wsActive, "specs/local/live.md", spectest.Validated)
 
-	got := selectSpecSystemPrompt([]string{wsEmpty, wsActive})
+	got := selectSpecSystemPrompt(prompts.Default, []string{wsEmpty, wsActive})
 	if strings.Contains(strings.ToLower(got), "clean slate") {
 		t.Errorf("one active spec across any workspace should pick non-empty; got: %q", got)
 	}
 
 	// Reverse order — selection is still per-call, not workspace-order
 	// dependent, so the same non-empty variant should win.
-	got2 := selectSpecSystemPrompt([]string{wsActive, wsEmpty})
+	got2 := selectSpecSystemPrompt(prompts.Default, []string{wsActive, wsEmpty})
 	if got != got2 {
 		t.Errorf("selection should be order-insensitive; got %q vs %q", got, got2)
 	}
@@ -99,7 +99,7 @@ func TestAssemblePrompt_PrependsEmptyVariant(t *testing.T) {
 	ws := t.TempDir()
 	base := "USER MESSAGE"
 
-	got := AssemblePrompt([]string{ws}, "", base)
+	got := AssemblePrompt(prompts.Default, []string{ws}, "", base)
 
 	if !strings.HasSuffix(got, base) {
 		t.Errorf("user message must remain as the suffix; got: %q", got)
@@ -109,7 +109,7 @@ func TestAssemblePrompt_PrependsEmptyVariant(t *testing.T) {
 	}
 	// No focused-archived spec → archivedSpecGuard contributes nothing,
 	// so the prompt is just [spec_system_empty][\n\n][base].
-	if !strings.HasPrefix(got, prompts.SpecSystemEmpty()) {
+	if !strings.HasPrefix(got, prompts.Default.SpecSystemEmpty()) {
 		t.Errorf("spec_system_empty must wrap the turn from the outside; got prefix: %q", got[:min(120, len(got))])
 	}
 }
@@ -122,12 +122,12 @@ func TestAssemblePrompt_PrependsNonemptyVariant(t *testing.T) {
 	spectest.Write(t, ws, "specs/local/live.md", spectest.Validated)
 	base := "USER MESSAGE"
 
-	got := AssemblePrompt([]string{ws}, "", base)
+	got := AssemblePrompt(prompts.Default, []string{ws}, "", base)
 
 	if !strings.HasSuffix(got, base) {
 		t.Errorf("user message must remain as the suffix; got: %q", got)
 	}
-	if !strings.HasPrefix(got, prompts.SpecSystemNonempty()) {
+	if !strings.HasPrefix(got, prompts.Default.SpecSystemNonempty()) {
 		t.Errorf("spec_system_nonempty must wrap the turn from the outside; got prefix: %q", got[:min(120, len(got))])
 	}
 	if strings.Contains(strings.ToLower(got), "clean slate") {
@@ -148,9 +148,9 @@ func TestAssemblePrompt_GuardSitsBetween(t *testing.T) {
 	spectest.Write(t, ws, "specs/local/dead.md", testSpecArchived)
 	base := "USER MESSAGE"
 
-	got := AssemblePrompt([]string{ws}, "specs/local/dead.md", base)
+	got := AssemblePrompt(prompts.Default, []string{ws}, "specs/local/dead.md", base)
 
-	systemIdx := strings.Index(got, prompts.SpecSystemEmpty())
+	systemIdx := strings.Index(got, prompts.Default.SpecSystemEmpty())
 	guardIdx := strings.Index(got, "This spec is archived")
 	baseIdx := strings.Index(got, base)
 	if systemIdx == -1 {

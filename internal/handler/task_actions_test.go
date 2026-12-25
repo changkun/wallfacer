@@ -28,11 +28,12 @@ func TestTaskAction_CompleteCommitsTheWork(t *testing.T) {
 		name      string
 		commitErr error
 		status    store.TaskStatus
+		category  store.FailureCategory
 		event     store.EventType
 		text      string
 	}{
-		{"committed", nil, store.TaskStatusDone, store.EventTypeStateChange, `"to":"done"`},
-		{"commit fails", errors.New("hook refused"), store.TaskStatusFailed, store.EventTypeStateChange, `"to":"failed"`},
+		{"committed", nil, store.TaskStatusDone, "", store.EventTypeStateChange, `"to":"done"`},
+		{"commit fails", errors.New("hook refused"), store.TaskStatusFailed, store.FailureCategoryCommit, store.EventTypeStateChange, `"to":"failed"`},
 	}
 	repo := newRepo(t)
 	for _, tc := range cases {
@@ -42,8 +43,8 @@ func TestTaskAction_CompleteCommitsTheWork(t *testing.T) {
 			id := a.seedWith(t, store.TaskStatusWaiting, "sess-1", repo, repo)
 			wantReply(t, a.post(id, "/done", ""), http.StatusOK, `"ok"`)
 			a.settle(t)
-			if got := a.task(t, id).Status; got != tc.status {
-				t.Errorf("status = %s, want %s", got, tc.status)
+			if got := a.task(t, id); got.Status != tc.status || got.FailureCategory != tc.category {
+				t.Errorf("status %s, category %q, want %s, %q", got.Status, got.FailureCategory, tc.status, tc.category)
 			}
 			if !a.hasEvent(t, id, tc.event, tc.text) {
 				t.Errorf("no %s event with %q", tc.event, tc.text)

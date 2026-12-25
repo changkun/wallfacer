@@ -62,10 +62,10 @@ func (s *Store) CountRegularInProgress() int {
 	return count
 }
 
-// ListSummaries returns all task summaries by finding tasks that have a
-// summary.json blob, then reading each one. Tasks that completed before
+// ListSummaries returns the summaries of the tasks that p may see by finding
+// tasks that have a summary.json blob, then reading each one. Tasks that completed before
 // summary.json was introduced will simply have no entry in the returned slice.
-func (s *Store) ListSummaries() ([]TaskSummary, error) {
+func (s *Store) ListSummaries(ctx context.Context, p *Principal) ([]TaskSummary, error) {
 	owners, err := s.backend.ListBlobOwners("summary.json")
 	if err != nil {
 		return nil, fmt.Errorf("list summary owners: %w", err)
@@ -73,6 +73,9 @@ func (s *Store) ListSummaries() ([]TaskSummary, error) {
 
 	var summaries []TaskSummary
 	for _, id := range owners {
+		if _, ok := s.FindTask(ctx, p, id); p != nil && !ok {
+			continue
+		}
 		summary, err := s.LoadSummary(id)
 		if err != nil {
 			logger.Store.Warn("failed to load summary", "id", id, "error", err)

@@ -64,22 +64,6 @@ func allSandboxesUsable() map[harness.ID]bool {
 	return usable
 }
 
-// defaultSandbox determines which sandbox type should be pre-selected for new
-// tasks. Priority: explicit DefaultSandbox > Claude (if DefaultModel set) >
-// Codex (if CodexDefaultModel set) > Claude as fallback.
-func defaultSandbox(cfg envconfig.Config) harness.ID {
-	if cfg.DefaultSandbox != "" {
-		return cfg.DefaultSandbox
-	}
-	if cfg.DefaultModel != "" {
-		return harness.Claude
-	}
-	if cfg.CodexDefaultModel != "" {
-		return harness.Codex
-	}
-	return harness.Claude
-}
-
 // workspaceVisible reports whether the active workspace set (by its group key)
 // is present in the principal-visible group list. Used to drop a cross-org
 // active workspace from the config so an org switch doesn't carry the previous
@@ -140,7 +124,8 @@ type activeGroupInfo struct {
 }
 
 // activeGroupInfos returns per-group task counts for all active workspace
-// groups (the viewed group plus any groups with running tasks).
+// groups (the viewed group plus any groups with running tasks). It counts the
+// tasks that the caller may see.
 func (h *Handler) activeGroupInfos(ctx context.Context) []activeGroupInfo {
 	var infos []activeGroupInfo
 	if h.workspace == nil {
@@ -149,14 +134,12 @@ func (h *Handler) activeGroupInfos(ctx context.Context) []activeGroupInfo {
 	for _, snap := range h.workspace.AllActiveSnapshots() {
 		info := activeGroupInfo{Key: snap.Key}
 		if snap.Store != nil {
-			if tasks, err := snap.Store.ListTasks(ctx, false); err == nil {
-				for _, t := range tasks {
-					switch t.Status {
-					case store.TaskStatusInProgress, store.TaskStatusCommitting:
-						info.InProgress++
-					case store.TaskStatusWaiting:
-						info.Waiting++
-					}
+			for _, t := range snap.Store.TasksForPrincipal(ctx, principalFrom(ctx), false) {
+				switch t.Status {
+				case store.TaskStatusInProgress, store.TaskStatusCommitting:
+					info.InProgress++
+				case store.TaskStatusWaiting:
+					info.Waiting++
 				}
 			}
 		}
@@ -182,7 +165,7 @@ type configResponse struct {
 
 	SandboxActivities []store.SandboxActivity              `json:"sandbox_activities"`
 	Sandboxes         []harness.ID                         `json:"sandboxes"`
-	DefaultSandbox    harness.ID                           `json:"default_sandbox"`
+	DefaultSandbox    harness.ID                           `json:"default_sandbox"` // works on a task that names none
 	SandboxUsable     map[harness.ID]bool                  `json:"sandbox_usable"`
 	SandboxReasons    map[harness.ID]string                `json:"sandbox_reasons"` // why one cannot be used
 	ActivitySandboxes map[store.SandboxActivity]harness.ID `json:"activity_sandboxes"`
@@ -377,7 +360,7 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 			resp.SandboxReasons[id] = reason
 		}
 	}
-	resp.DefaultSandbox = defaultSandbox(*cfg)
+	resp.DefaultSandbox = cfg.HarnessFor(store.SandboxActivityImplementation)
 	resp.ActivitySandboxes = cfg.SandboxByActivity()
 	resp.DefaultModel = cfg.DefaultModel
 	resp.TerminalEnabled = cfg.TerminalEnabled

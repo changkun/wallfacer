@@ -29,6 +29,7 @@ func TestParseFailureCategory_KnownValues(t *testing.T) {
 		FailureCategoryContainerCrash,
 		FailureCategoryAgentError,
 		FailureCategorySyncError,
+		FailureCategoryCommit,
 		FailureCategoryModelCredential,
 		FailureCategoryUnknown,
 	}
@@ -741,7 +742,7 @@ func TestListSummaries_WithSummaries(t *testing.T) {
 	s.SaveSummary(task1.ID, TaskSummary{TaskID: task1.ID, TotalCostUSD: 1.0}) //nolint:errcheck
 	s.SaveSummary(task2.ID, TaskSummary{TaskID: task2.ID, TotalCostUSD: 2.0}) //nolint:errcheck
 
-	summaries, err := s.ListSummaries()
+	summaries, err := s.ListSummaries(t.Context(), nil)
 	if err != nil {
 		t.Fatalf("ListSummaries: %v", err)
 	}
@@ -755,7 +756,7 @@ func TestListSummaries_SkipsInvalidJSON(t *testing.T) {
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "bad", Timeout: 5})
 	s.backend.SaveBlob(task.ID, "summary.json", []byte("not json")) //nolint:errcheck
 
-	summaries, err := s.ListSummaries()
+	summaries, err := s.ListSummaries(t.Context(), nil)
 	if err != nil {
 		t.Fatalf("ListSummaries: %v", err)
 	}

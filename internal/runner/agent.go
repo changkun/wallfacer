@@ -233,7 +233,9 @@ func (r *Runner) runOn(ctx context.Context, sb harness.ID, run agentRun) (*agent
 	}
 	handle, err := r.backend.Launch(ctx, r.processSpec(sb, run))
 	if err != nil {
-		if run.breaker != nil && ctx.Err() == nil {
+		// A run that was stopped says nothing about launches. When it was the
+		// trial after a pause, though, only a result makes room for another.
+		if run.breaker != nil && (ctx.Err() == nil || run.breaker.State() == circuitbreaker.HalfOpen) {
 			run.breaker.RecordFailure()
 		}
 		return nil, fmt.Errorf("launch the %s agent: %w", run.role, err)

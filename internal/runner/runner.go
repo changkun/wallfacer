@@ -151,20 +151,15 @@ func (r *Runner) ShutdownCtx() context.Context {
 	return r.shutdownCtx
 }
 
-// LaunchBreakerAllow reports whether the circuit breaker
-// permits a new launch. Use this in handlers before promoting a task to
-// in-progress to avoid firing launches that would immediately fail.
+// LaunchBreakerAllow reports whether an agent could be started now. After
+// launches failed again and again it is false for some time, and then true for
+// a trial, which the next launch takes. Asking does not take it.
 func (r *Runner) LaunchBreakerAllow() bool {
-	return r.launchCB.Allow()
+	return r.launchCB.Admits()
 }
 
-// LaunchBreakerOpen reports whether the circuit breaker is open,
-// that is, whether agents failed to start again and again. It reads the breaker
-// state WITHOUT side effects — unlike LaunchBreakerAllow, it never consumes
-// the half-open probe or restarts the open window. Read-only callers such as
-// the Prometheus gauge (scraped on a fixed interval) must use this; calling the
-// mutating LaunchBreakerAllow on every scrape would steal the recovery probe
-// from a real launch and make the gauge flap.
+// LaunchBreakerOpen reports whether agents failed to start again and again and
+// none has started since.
 func (r *Runner) LaunchBreakerOpen() bool {
 	return r.launchCB.State() != circuitbreaker.Closed
 }
@@ -360,6 +355,9 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 	r.backend = hb
 	r.reg = cfg.Reg
 
+	if r.workspaceManager != nil {
+		r.workspaceManager.OnDelete(r.discardWork)
+	}
 	return r
 }
 
@@ -495,7 +493,8 @@ func isJWTExpired(raw string, now time.Time) bool {
 }
 
 // repoLock returns a per-repo mutex, creating one on first access.
-// Used to serialize rebase+merge operations on the same repository.
+// Commits and syncs hold it, so that one at a time moves the main branch and
+// uses the stash of a repository.
 func (r *Runner) repoLock(repoPath string) *sync.Mutex {
 	mu, _ := r.repoMu.LoadOrStore(repoPath, &sync.Mutex{})
 	return mu

@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
+	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -183,7 +184,7 @@ func TestTestTask_IncludesCriteriaInTestPrompt(t *testing.T) {
 func TestBuildTestPrompt(t *testing.T) {
 	t.Parallel()
 	t.Run("without criteria", func(t *testing.T) {
-		p := buildTestPrompt("build a widget", "", "", "")
+		p := buildTestPrompt(prompts.Default, "build a widget", "", "", "")
 		if !strings.Contains(p, "build a widget") {
 			t.Error("prompt should contain original task text")
 		}
@@ -193,7 +194,7 @@ func TestBuildTestPrompt(t *testing.T) {
 	})
 
 	t.Run("with criteria", func(t *testing.T) {
-		p := buildTestPrompt("build a widget", "must render in 100ms", "", "")
+		p := buildTestPrompt(prompts.Default, "build a widget", "must render in 100ms", "", "")
 		if !strings.Contains(p, "build a widget") {
 			t.Error("prompt should contain original task text")
 		}
@@ -206,21 +207,21 @@ func TestBuildTestPrompt(t *testing.T) {
 	})
 
 	t.Run("whitespace-only criteria treated as empty", func(t *testing.T) {
-		p := buildTestPrompt("build a widget", "   \n\t  ", "", "")
+		p := buildTestPrompt(prompts.Default, "build a widget", "   \n\t  ", "", "")
 		if strings.Contains(p, "Acceptance Criteria") {
 			t.Error("whitespace-only criteria should not produce Acceptance Criteria section")
 		}
 	})
 
 	t.Run("prompt instructs not to modify code", func(t *testing.T) {
-		p := buildTestPrompt("build a widget", "", "", "")
+		p := buildTestPrompt(prompts.Default, "build a widget", "", "", "")
 		if !strings.Contains(p, "Do not modify") {
 			t.Error("prompt should instruct test agent not to modify code")
 		}
 	})
 
 	t.Run("with implementation result", func(t *testing.T) {
-		p := buildTestPrompt("build a widget", "", "I added widget.go with a Widget struct", "")
+		p := buildTestPrompt(prompts.Default, "build a widget", "", "I added widget.go with a Widget struct", "")
 		if !strings.Contains(p, "Implementation Summary") {
 			t.Error("prompt should contain Implementation Summary section when implResult is set")
 		}
@@ -230,7 +231,7 @@ func TestBuildTestPrompt(t *testing.T) {
 	})
 
 	t.Run("whitespace-only implResult treated as empty", func(t *testing.T) {
-		p := buildTestPrompt("build a widget", "", "   \n  ", "")
+		p := buildTestPrompt(prompts.Default, "build a widget", "", "   \n  ", "")
 		if strings.Contains(p, "Implementation Summary") {
 			t.Error("whitespace-only implResult should not produce Implementation Summary section")
 		}
@@ -238,7 +239,7 @@ func TestBuildTestPrompt(t *testing.T) {
 
 	t.Run("with diff", func(t *testing.T) {
 		fakeDiff := "+func Widget() {}\n-old code"
-		p := buildTestPrompt("build a widget", "", "", fakeDiff)
+		p := buildTestPrompt(prompts.Default, "build a widget", "", "", fakeDiff)
 		if !strings.Contains(p, "Changes Made") {
 			t.Error("prompt should contain Changes Made section when diff is set")
 		}
@@ -251,7 +252,7 @@ func TestBuildTestPrompt(t *testing.T) {
 	})
 
 	t.Run("without diff uses git diff fallback", func(t *testing.T) {
-		p := buildTestPrompt("build a widget", "", "", "")
+		p := buildTestPrompt(prompts.Default, "build a widget", "", "", "")
 		if strings.Contains(p, "Changes Made") {
 			t.Error("prompt should not contain Changes Made section when diff is empty")
 		}

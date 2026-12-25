@@ -418,10 +418,10 @@ func (h *Handler) tryAutoPromote(ctx context.Context) {
 					break
 				}
 
-				// Abort promotion when the container runtime is known-unavailable.
-				// Without this guard, slot openings caused by failures would trigger
-				// back-to-back promotions that all immediately fail, cascading across
-				// every backlog task.
+				// While agents cannot be started, every promotion would fail at once
+				// and make room for the next. The first agent after a pause is a
+				// trial, and no other starts next to it.
+				trial := h.runner.LaunchBreakerOpen()
 				if !h.runner.LaunchBreakerAllow() {
 					logger.Handler.Warn("auto-promote skipped: container circuit breaker open")
 					break
@@ -457,6 +457,9 @@ func (h *Handler) tryAutoPromote(ctx context.Context) {
 				h.runner.RunBackground(c.task.ID, c.task.Prompt, sessionID, false)
 				h.breakers["auto-promote"].recordSuccess()
 				promoted = true
+				if trial {
+					break
+				}
 			}
 
 			return promoted, nil
@@ -762,7 +765,7 @@ func (h *Handler) tryAutoTest(ctx context.Context) {
 						logger.Handler.Warn("auto-test: read the changes", "task", t.ID, "error", err)
 						continue
 					}
-					testPrompt := buildTestPrompt(t.Prompt, t.Criteria, implResult, diff)
+					testPrompt := buildTestPrompt(h.runner.Prompts(), t.Prompt, t.Criteria, implResult, diff)
 					candidates = append(candidates, autoTestCandidate{task: *t, store: s, testPrompt: testPrompt})
 				}
 			})

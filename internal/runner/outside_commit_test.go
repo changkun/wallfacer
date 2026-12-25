@@ -601,3 +601,20 @@ func TestEdge_CommitOfAnotherCheckout(t *testing.T) {
 		})
 	}
 }
+
+// TestEdge_ACancelledTaskIsNotSynced checks a task that was cancelled before the
+// sync got to its repository: its worktree stays as it is.
+func TestEdge_ACancelledTaskIsNotSynced(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b := newBench(t, []string{repo}, nil)
+	task, wt := b.addWorktreeTask(store.TaskStatusInProgress)
+	commit(t, repo, "other.txt", "meanwhile")
+	if err := b.store.CancelTask(t.Context(), task.ID); err != nil {
+		t.Fatal(err)
+	}
+	b.SyncWorktrees(task.ID, "", store.TaskStatusWaiting)
+	if got := b.task(task).Status; got != store.TaskStatusCancelled || exists(filepath.Join(wt, "other.txt")) {
+		t.Errorf("status %s, synced %v, want it cancelled and untouched", got, exists(filepath.Join(wt, "other.txt")))
+	}
+}

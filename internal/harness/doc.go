@@ -8,5 +8,10 @@
 // argv from a canonical [Request], and how to parse one line of its
 // NDJSON event stream into a canonical [Event].
 //
-// [Lookup] finds a harness by its ID.
+// [Lookup] finds a harness by its ID. internal/executor builds the
+// command of every launch with it, and passes the env file on whole.
+// internal/runner and internal/handler parse the output with it.
+//
+// [Topos] is the exception: its agents run inside the server, by
+// internal/agentgraph, and have no command.
 package harness

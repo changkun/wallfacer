@@ -1,0 +1,165 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package cli
+
+import (
+	"net/http"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/apicontract"
+	"latere.ai/x/wallfacer/internal/executor"
+	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/store/storetest"
+)
+
+// workingRunner has an agent and a job in the background that work on a task.
+type workingRunner struct {
+	*runner.Runner
+	task string
+}
+
+func (r workingRunner) ListProcesses() ([]executor.Process, error) {
+	return []executor.Process{{TaskID: r.task, Name: "wallfacer-secret", State: "running"}}, nil
+}
+
+func (r workingRunner) PendingGoroutines() []string { return []string{"run:" + r.task[:8]} }
+
+// TestBuildMux_TasksOfAnotherPerson asks every route that answers about many
+// tasks at once. The owner of the tasks and a caller who is not signed in find
+// them in the answer, and somebody else does not. A new route that is read has
+// to be put into one of the two lists.
+func TestBuildMux_TasksOfAnotherPerson(t *testing.T) {
+	dir := t.TempDir()
+	s, err := storetest.NewFileStore(t, filepath.Join(dir, "data"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	create := func(o store.TaskCreateOptions) uuid.UUID {
+		t.Helper()
+		task, err := s.CreateTaskWithOptions(t.Context(), o)
+		must(err)
+		return task.ID
+	}
+	secret := func(status store.TaskStatus) uuid.UUID {
+		t.Helper()
+		id := create(store.TaskCreateOptions{Prompt: "a secret plan", CreatedBy: "alice"})
+		must(s.ForceUpdateTaskStatus(t.Context(), id, status))
+		return id
+	}
+	waiting, done, deleted := secret(store.TaskStatusWaiting), secret(store.TaskStatusDone), secret(store.TaskStatusDone)
+	must(s.SaveSummary(done, store.TaskSummary{TaskID: done, Title: "a secret title"}))
+	must(s.SaveSummary(deleted, store.TaskSummary{TaskID: deleted, Title: "a secret title"}))
+	must(s.AccumulateSubAgentUsage(t.Context(), done, store.SandboxActivityImplementation, store.TaskUsage{InputTokens: 4711, CostUSD: 1}))
+	must(s.InsertEvent(t.Context(), done, store.EventTypeSpanStart, store.SpanData{Phase: "secret_phase", Label: "x"}))
+	must(s.InsertEvent(t.Context(), done, store.EventTypeSpanEnd, store.SpanData{Phase: "secret_phase", Label: "x"}))
+	must(s.DeleteTask(t.Context(), deleted, "not needed"))
+	routine := create(store.TaskCreateOptions{
+		Prompt: "a secret routine", CreatedBy: "alice", Kind: store.TaskKindRoutine, RoutineIntervalSeconds: 3600,
+	})
+	mine := create(store.TaskCreateOptions{Prompt: "my own plan", CreatedBy: "bob"})
+
+	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
+	h := handler.NewHandler(s, workingRunner{r, waiting.String()}, dir, nil, nil)
+	ask := asker(t, h)
+
+	// What a route is asked with, and what of the tasks its answer holds.
+	type request struct{ query, holds string }
+	aboutTasks := map[string]request{
+		"ListTasks":           {holds: waiting.String()},
+		"ListDeletedTasks":    {holds: deleted.String()},
+		"SearchTasks":         {query: "?q=secret", holds: waiting.String()},
+		"ListSummaries":       {holds: deleted.String()},
+		"ListRoutines":        {holds: routine.String()},
+		"GetGraph":            {holds: waiting.String()},
+		"GetUsageStats":       {query: "?days=0", holds: "4711"},
+		"GetStats":            {query: "?days=0", holds: done.String()},
+		"Health":              {holds: waiting.String()},
+		"GetSpanStats":        {holds: "secret_phase"},
+		"GetRuntimeStatus":    {holds: "run:" + waiting.String()[:8]},
+		"BoardManifest":       {holds: waiting.String()},
+		"ExplorerTaskPrompts": {holds: routine.String()},
+	}
+	// These answer about tasks too and have a test of their own.
+	elsewhere := map[string]string{
+		"StreamTasks":         "TestTaskStream_OfAnotherPersonIsHidden",
+		"ListTasksBehind":     "TestTasksBehind",
+		"ListTaskPulls":       "TestTaskPulls_OfAnotherPersonAreHidden",
+		"GetConfig":           "TestActiveGroups_CountWhatTheCallerSees",
+		"ListAgentSessions":   "TestBuildMux_TaskOfAnotherPerson",
+		"GetAgentMessages":    "TestBuildMux_TaskOfAnotherPerson",
+		"StreamAgentMessages": "TestBuildMux_TaskOfAnotherPerson",
+	}
+	withoutTasks := []string{
+		"GetFiles", "BrowseWorkspaces", "ListWorkspaces",
+		"ListAgents", "GetAgent", "ListFlows", "GetFlow", "ListDefinitionProblems",
+		"GetSpecTree", "SpecTreeStream", "StaleCandidates", "ListSpecComments", "StreamSpecComments", "GetCoordinationStatus",
+		"ListArtifacts", "ServeArtifact", "ListDocs", "GetDoc", "SearchDocs", "ServeDocAsset",
+		"HandleTerminalWS", "GetAgentSessionStatus", "GetAgentCommands",
+		"GetEnvConfig", "ListSystemPrompts", "GetSystemPrompt", "GetWhiteboard",
+		"GitStatus", "GitStatusStream", "GitBranches",
+		"ExplorerTree", "ExplorerStream", "ExplorerReadFile", "ExplorerFileStream",
+		"OAuthStatus", "Login", "Callback", "Logout", "LogoutNotify", "AuthMe", "AuthOrgs", "AuthDevicePoll", "GitHubAuthStatus",
+	}
+
+	for _, route := range apicontract.Routes {
+		if route.Method != http.MethodGet || strings.HasPrefix(route.Pattern, "/api/tasks/{id}") ||
+			slices.Contains(withoutTasks, route.Name) || elsewhere[route.Name] != "" {
+			continue
+		}
+		req, ok := aboutTasks[route.Name]
+		if !ok {
+			t.Errorf("%s is in no list of this test", route.Name)
+			continue
+		}
+		// The owner asks first, so that an answer that is kept is theirs.
+		for _, who := range []string{"alice", "", "bob"} {
+			w := ask(who, route.Method, route.Pattern+req.query, "")
+			got := w.Body.String()
+			if w.Code != http.StatusOK {
+				t.Errorf("%s answers %q with %d %s", route.Name, who, w.Code, got)
+			}
+			if who != "bob" {
+				if !strings.Contains(got, req.holds) {
+					t.Errorf("%s hides %s from %q: %s", route.Name, req.holds, who, got)
+				}
+				continue
+			}
+			for _, hidden := range []string{req.holds, "secret", waiting.String()[:8], done.String()[:8], deleted.String()[:8], routine.String()[:8]} {
+				if strings.Contains(got, hidden) {
+					t.Errorf("%s shows %s to somebody else: %s", route.Name, hidden, got)
+				}
+			}
+		}
+	}
+
+	// The board of a task holds what its caller may see.
+	if got := ask("bob", http.MethodGet, "/api/tasks/"+mine.String()+"/board", "").Body.String(); strings.Contains(got, "secret") || !strings.Contains(got, mine.String()) {
+		t.Errorf("the board of the own task is %s", got)
+	}
+
+	// A check of a server in cloud mode has no signed-in person. It learns how
+	// much there is and not what.
+	h.SetCloudMode(true)
+	got := ask("", http.MethodGet, "/api/debug/health", "").Body.String()
+	if !strings.Contains(got, `"waiting":1`) || !strings.Contains(got, `"count":1`) || strings.Contains(got, "secret") || strings.Contains(got, waiting.String()) {
+		t.Errorf("the health of a server in cloud mode is %s", got)
+	}
+	if got := ask("alice", http.MethodGet, "/api/debug/health", "").Body.String(); !strings.Contains(got, waiting.String()) {
+		t.Errorf("the health hides from the owner what is theirs: %s", got)
+	}
+}

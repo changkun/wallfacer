@@ -91,7 +91,11 @@ func (h *Handler) startTurn(ctx context.Context, chats *agentsession.Manager, id
 	// What follows reads and changes the chat, so it needs the turn first.
 	turn, free := h.agentSession.Begin(id)
 	if !free {
-		return &refusal{failure: failChatBusy, details: map[string]any{"thread_id": h.agentSession.BusyThreadID()}}
+		busy := &refusal{failure: failChatBusy}
+		if other := h.agentSession.BusyThreadID(); !h.chatHiddenFrom(ctx, other) {
+			busy.details = map[string]any{"thread_id": other}
+		}
+		return busy
 	}
 	accepted := false
 	defer func() {
@@ -221,8 +225,8 @@ func (h *Handler) buildPrompt(ctx context.Context, t *agentTurn) (notice *agents
 	}
 
 	if t.pinnedTask == "" {
-		t.prompt = agentsession.AssemblePrompt(t.workspaces, t.focusedSpec, t.prompt)
-	} else if about := taskInstructions(ctx, t.store, t.pinnedTask); about != "" {
+		t.prompt = agentsession.AssemblePrompt(h.runner.Prompts(), t.workspaces, t.focusedSpec, t.prompt)
+	} else if about := taskInstructions(ctx, h.runner.Prompts(), t.store, t.pinnedTask); about != "" {
 		t.prompt = about + "\n\n" + t.prompt
 	}
 	return notice, nil

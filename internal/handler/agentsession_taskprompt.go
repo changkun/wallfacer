@@ -55,7 +55,7 @@ func promptRefusal(ctx context.Context, s *store.Store, taskID string) *refusal 
 // taskInstructions tells the agent about the task of the chat and how to change
 // its prompt. It is empty when the task cannot be read; the agent then gets the
 // user's message alone.
-func taskInstructions(ctx context.Context, s *store.Store, taskID string) string {
+func taskInstructions(ctx context.Context, templates *prompts.Manager, s *store.Store, taskID string) string {
 	id, err := uuid.Parse(taskID)
 	if err != nil {
 		return ""
@@ -65,7 +65,7 @@ func taskInstructions(ctx context.Context, s *store.Store, taskID string) string
 		return ""
 	}
 	now := time.Now().UTC()
-	return prompts.TaskPromptRefine(prompts.RefinementData{
+	return templates.TaskPromptRefine(prompts.RefinementData{
 		CreatedAt: task.CreatedAt.UTC().Format(time.DateTime),
 		Today:     now.Format(time.DateOnly),
 		AgeDays:   int(math.Round(now.Sub(task.CreatedAt).Hours() / 24)),

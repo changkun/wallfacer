@@ -287,13 +287,13 @@ func TestResetTaskForRetry_ClearsCurrentRefinement(t *testing.T) {
 				t.Fatalf("CreateTask: %v", err)
 			}
 
-			// Simulate a running refinement job.
+			// Older versions left such a job in the file.
 			job := &RefinementJob{
 				ID:     "job-1",
 				Status: RefinementJobStatusRunning,
 			}
 			if err := s.mutateTask(task.ID, func(t *Task) error { t.CurrentRefinement = job; return nil }); err != nil {
-				t.Fatalf("set CurrentRefinement: %v", err)
+				t.Fatal(err)
 			}
 
 			// Verify CurrentRefinement is set before reset.
@@ -323,27 +323,27 @@ func TestResetTaskForRetry_ClearsRefinementSessionsOnFreshStart(t *testing.T) {
 		t.Fatalf("CreateTask: %v", err)
 	}
 
-	session := RefinementSession{
-		ID:          "session-1",
-		StartPrompt: "original prompt",
-		Result:      "refined spec",
+	// Older versions left such sessions in the file.
+	refined := func(s *Store, id uuid.UUID) {
+		t.Helper()
+		if err := s.mutateTask(id, func(t *Task) error {
+			t.RefineSessions = []RefinementSession{{ID: "session-1", StartPrompt: "original prompt", Result: "refined spec"}}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	addSession := func(t *Task) error { t.RefineSessions = append(t.RefineSessions, session); return nil }
-	if err := s.mutateTask(task.ID, addSession); err != nil {
-		t.Fatalf("set RefineSessions: %v", err)
-	}
+	refined(s, task.ID)
 
 	before, _ := s.GetTask(bg(), task.ID)
 	if len(before.RefineSessions) == 0 {
-		t.Fatal("expected RefineSessions to be non-empty before reset")
+		t.Fatal("expected the RefineSessions of the file")
 	}
 
 	t.Run("freshStart=false preserves sessions", func(t *testing.T) {
 		s2 := newTestStore(t)
 		task2, _ := s2.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "original prompt", Timeout: 15, Kind: TaskKindTask})
-		if err := s2.mutateTask(task2.ID, addSession); err != nil {
-			t.Fatalf("set RefineSessions: %v", err)
-		}
+		refined(s2, task2.ID)
 
 		if err := s2.ResetTaskForRetry(bg(), task2.ID, "same prompt", false); err != nil {
 			t.Fatalf("ResetTaskForRetry(freshStart=false): %v", err)

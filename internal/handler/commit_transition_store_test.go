@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"latere.ai/x/pkg/wait/waittest"
+
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -50,17 +52,10 @@ func TestRunCommitTransition_UsesCapturedStoreAcrossSnapshotSwap(t *testing.T) {
 	h.runCommitTransition(sA, task.ID, "session-1", store.TriggerUser)
 	h.applySnapshot(workspace.Snapshot{Store: sB, Key: "b"})
 
-	var updated *store.Task
-	for deadline := time.Now().Add(testwait.Limit); time.Now().Before(deadline); {
-		updated, _ = sA.GetTask(ctx, task.ID)
-		if updated != nil && updated.Status == store.TaskStatusDone {
-			break
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	if updated == nil || updated.Status != store.TaskStatusDone {
-		t.Fatalf("task in captured store should reach done, got %v", updated)
-	}
+	waittest.For(t, testwait.Limit, func() bool {
+		updated, err := sA.GetTask(ctx, task.ID)
+		return err == nil && updated.Status == store.TaskStatusDone
+	})
 }
 
 // failOnWaitingBackend wraps a StorageBackend and fails SaveTask only when the
