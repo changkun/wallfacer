@@ -80,7 +80,7 @@ Shared Design
   ✅ Spec Workflow Plugin (spec@latere-ai; no copy in this repository)
   ✅ Console Redesign (how the console looks and what every screen promises)
   ○ Comments on Any Artifact (sent to an agent; three systems become one)
-  ○ Messages Between Tasks (for every harness)
+  ◐ Messages Between Tasks (built for every harness; faster adapters are not)
 
 Cloud Platform - two axes over one Latere platform (api.latere.ai)
   ◐ Local Edge and Server (a board for each workspace and the two parts are built;
@@ -307,7 +307,7 @@ Specs that serve both tracks. These define interfaces and behaviors that local p
 | [overlay-snapshots.md](.archive/shared/overlay-snapshots.md) | **Archived** | Both | Faster starts of task containers. Archived because agents run on the host, without containers. |
 | [topos-native-harness.md](shared/topos-native-harness.md) | Drafted | Both | Moves every agent that Wallfacer runs onto the rebuilt Topos, with models from Latere or from a provider, and then removes the five command line harnesses. The move is unbuilt; an older Topos can be chosen for a task today. |
 | [comments-on-artifacts.md](shared/comments-on-artifacts.md) | Drafted | Both | Comments on any place of a spec, the changes of a task, a page, a drawing or the console itself, sent to an agent that makes the next version. One system in place of three. Unbuilt and on hold; five questions are open. |
-| [messages-between-tasks.md](shared/messages-between-tasks.md) | Drafted | Both | Tasks that see what the others do and write to each other, and a person who can write to a task at any time. It uses only what every harness has. The mailbox of a task and of the chat is built; tasks that see and write to each other are not. |
+| [messages-between-tasks.md](shared/messages-between-tasks.md) | Drafted | Both | Tasks that see what the others do and write to each other, and a person who can write to a task at any time. It uses only what every harness has. Built, except for adapters that bring a message to a harness during a turn. |
 | [visual-identity.md](.archive/shared/visual-identity.md) | **Complete** | Both | Umbrella for a look of the console's own: new colors and type, an animated website, and the docs written anew. |
 | ↳ [visual-identity/design-tokens.md](.archive/shared/visual-identity/design-tokens.md) | **Complete** | Both | The colors and typefaces of the new look, as values of the existing tokens. |
 | ↳ [visual-identity/marketing-site.md](.archive/shared/visual-identity/marketing-site.md) | **Complete** | Cloud | The website with animated pictures of the board and the agents, still for people who ask for reduced motion. |
