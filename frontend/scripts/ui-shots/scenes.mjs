@@ -121,6 +121,24 @@ const changed = (changes) => (page) => page.routeWebSocket('**/api/live*', (sock
   });
 });
 
+/** Gives the note about the week what a recording has left. */
+const withSound = (sound) => answers('**/notes/*-plan-the-week', { sound });
+const LONG = { seconds: 2712, since: new Date(Date.now() - 4 * 60_000).toISOString() };
+// The sound of a test goes nowhere, so that the note is the same for the next one.
+const takesSound = async (page) => {
+  await page.route('**/notes/*/sound', async (route) => {
+    const { origin, pathname } = new URL(route.request().url());
+    const note = await (await route.fetch({ url: origin + pathname.replace(/\/sound$/, ''), method: 'GET', postData: '' })).json();
+    await route.fulfill({ status: 201, json: { note, recording: 'r1' } });
+  });
+  await page.route('**/notes/*/sound/*', (route) => route.fulfill({ status: 204 }));
+};
+const speaks = answers('**/api/config', { speech: true });
+const SPEECH = {
+  by: 'program', problem: 'no_model',
+  program: { found: '/opt/homebrew/bin/whisper-cli', path: '', model: '', models: [{ path: '/opt/homebrew/share/whisper.cpp/ggml-small.bin', name: 'small', size: 487_601_967 }] },
+};
+
 const now = () => new Date().toISOString();
 const inLine = (at) => (folder) => ({ status: 'committing', targets: { [folder]: 'main' }, landing: { accepted_at: now(), in: { [folder]: at } } });
 // Two tasks wait for a branch that has gone on here and on the remote.
@@ -288,6 +306,18 @@ export const SCENES = {
   'note-brief': { at: '/notes', open: steps(openNote(/^Look at the release/), (page) => page.getByRole('tab', { name: 'Brief' }).click()) },
   'note-changed': { at: '/notes', open: steps(openNote(/^Ideas for/), changeNote), refused: 409 },
   'note-failed': { at: '/notes', open: openNote(/^Call with/) },
+  'note-record': { at: '/notes', open: steps(openNote(/^Plan the week/), press('Record')) },
+  'note-recording': {
+    at: '/notes', before: takesSound,
+    open: steps(openNote(/^Plan the week/), press('Record'), press('All agree, record'), (page) => page.getByRole('region', { name: 'Recording' }).getByText('0:01').waitFor()),
+  },
+  'note-listening': { at: '/notes', before: withSound({ ...LONG, state: 'listening', done: 0.4 }), open: openNote(/^Plan the week/) },
+  'note-not-heard': { at: '/notes', before: withSound({ ...LONG, state: 'failed', problem: 'refused' }), open: openNote(/^Plan the week/) },
+  'note-sound': {
+    at: '/notes', before: withSound({ ...LONG, state: 'kept', heard: LONG.seconds, until: new Date(Date.now() + 7 * 86_400_000).toISOString() }),
+    open: steps(openNote(/^Plan the week/), (page) => page.getByRole('tab', { name: 'Transcript' }).click()),
+  },
+  'note-speaking': { at: '/notes', before: speaks, open: steps(openNote(/^Ideas for/), press('Speak'), (page) => button(page, 'Stop and write it down').waitFor()) },
   whiteboard: { at: '/whiteboard', settle: 1500, foreign: '.excalidraw' },
   artifacts: { at: '/artifacts' },
   'artifact-of-parts': { at: '/artifacts?file=month/index.html', open: pageOfParts },
@@ -336,6 +366,11 @@ export const SCENES = {
   'settings-notifications': { at: '/settings?tab=notifications', open: (page) => page.getByRole('switch', { name: 'Your day' }).click() },
   'settings-github': { at: '/settings?tab=github' },
   'settings-calendars': { at: '/settings?tab=calendars', before: answers('**/api/calendars', CALENDARS) },
+  'settings-recording': { at: '/settings?tab=recording' },
+  'settings-recording-program': { at: '/settings?tab=recording', before: steps(speaks, answers('**/api/speech', SPEECH)) },
+  'settings-recording-service': {
+    at: '/settings?tab=recording', before: steps(speaks, answers('**/api/speech', { by: 'service', problem: undefined, service: { address: 'https://speech.example.com', model: 'whisper-large', has_key: true } })),
+  },
   'settings-about': { at: '/settings?tab=about' },
   unknown: { at: '/no-such-page' },
 
@@ -360,6 +395,9 @@ export const SCENES = {
   folded: { at: '/board', open: press('Narrow the navigation'), wide: true },
   navigation: { at: '/board', open: press('Open the navigation'), narrow: true },
 };
+
+/** How the browser is started: with a microphone that is a stand-in, which nobody has to allow. */
+export const BROWSER = { executablePath: process.env.SHELL_BIN, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] };
 
 /** The value of --name on the command line. */
 export function arg(name, fallback) {

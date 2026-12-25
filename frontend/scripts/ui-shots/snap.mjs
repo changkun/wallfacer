@@ -8,7 +8,7 @@
 // come up.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { arg, chosen, inParallel, visit } from './scenes.mjs';
+import { BROWSER, arg, chosen, inParallel, visit } from './scenes.mjs';
 
 const base = arg('base', process.env.BASE ?? 'http://localhost:8099');
 const out = arg('out', './shots');
@@ -16,7 +16,7 @@ const theme = arg('theme', 'light');
 const view = { width: Number(arg('width', 1440)), height: Number(arg('height', 900)), scale: 2 };
 
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ executablePath: process.env.SHELL_BIN });
+const browser = await chromium.launch(BROWSER);
 const jobs = chosen().flatMap((name) => (theme === 'both' ? ['light', 'dark'] : [theme]).map((t) => ({ name, theme: t })));
 let missing = 0;
 await inParallel(jobs, 4, async (job) => {

@@ -9,7 +9,7 @@
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { inspect } from './inspect.mjs';
-import { SCENES, arg, chosen, inParallel, visit } from './scenes.mjs';
+import { BROWSER, SCENES, arg, chosen, inParallel, visit } from './scenes.mjs';
 
 const base = arg('base', process.env.BASE ?? 'http://localhost:8099');
 const shots = arg('shots', '');
@@ -25,7 +25,7 @@ const PHONE = VIEWS.at(-1);
 const fits = (scene, view) => !(scene.wide && view === PHONE) && !(scene.narrow && view !== PHONE);
 
 if (shots) mkdirSync(shots, { recursive: true });
-const browser = await chromium.launch({ executablePath: process.env.SHELL_BIN });
+const browser = await chromium.launch(BROWSER);
 const faults = new Map();
 const jobs = chosen().flatMap((name) => VIEWS.filter((v) => fits(SCENES[name], v)).map((view) => ({ name, view })));
 await inParallel(jobs, AT_ONCE, async ({ name, view }) => {
