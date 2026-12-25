@@ -1,62 +1,159 @@
 // What a person can do with a task in its present state. The card, the open
-// task and the search all offer the same, from here.
+// task and the search offer the same, ask the same questions and report the
+// same way, from here.
 import { useRouter } from 'vue-router';
 import { api } from '../api/client';
-import type { Task } from '../api/types';
+import type { Task, TaskStatus } from '../api/types';
+import { useTaskStore } from '../stores/tasks';
+import { useUiStore } from '../stores/ui';
 import { useAction } from '../ui/action';
+import { useDialogStore } from '../ui/dialog';
 import type { IconName } from '../ui/icons';
+import { dependencies, taskName } from './dependencies';
 
-export type TaskAction = 'plan' | 'start' | 'resume' | 'test' | 'done' | 'retry' | 'sync';
+export type TaskAction =
+  | 'plan' | 'edit' | 'start' | 'resume' | 'test' | 'review' | 'done' | 'sync' | 'retry' | 'archive' | 'unarchive' | 'cancel' | 'delete';
 
-export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; title: string }> = {
+export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; title: string; danger?: boolean }> = {
   plan: { label: 'Plan', icon: 'plan', title: 'Work on the prompt in a chat' },
+  edit: { label: 'Edit', icon: 'edit', title: 'Change the prompt and the settings' },
   start: { label: 'Start', icon: 'play', title: 'Let an agent work on it' },
   resume: { label: 'Resume', icon: 'play', title: 'Go on in the same session' },
   test: { label: 'Test', icon: 'test', title: 'Let an agent test the result' },
+  review: { label: 'Review', icon: 'review', title: 'Let agents argue about the result; takes minutes' },
   done: { label: 'Done', icon: 'check', title: 'Commit the result and close the task' },
-  retry: { label: 'Retry', icon: 'back', title: 'Put it back in the backlog' },
   sync: { label: 'Sync', icon: 'refresh', title: 'Bring the working copy up to date with the base branch' },
+  retry: { label: 'Run again', icon: 'back', title: 'Put it back in the backlog' },
+  archive: { label: 'Archive', icon: 'archive', title: 'Take it off the board' },
+  unarchive: { label: 'Unarchive', icon: 'restore', title: 'Put it back on the board' },
+  cancel: { label: 'Cancel', icon: 'stop', title: 'Stop the work and throw its changes away', danger: true },
+  delete: { label: 'Delete', icon: 'trash', title: 'Move it to the trash', danger: true },
 };
 
-type State = Pick<Task, 'status' | 'archived' | 'kind' | 'session_id'>;
+type State = Pick<Task, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths'>;
 
-/** In the order they are offered. A routine has controls of its own, and an archived task is only read. */
+/** Whether an agent has a working copy for the task, with changes that are nowhere else. */
+const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
+
+/** In the order they are offered. A routine is run and paused by controls of its own. */
 export function actionsFor(task: State): TaskAction[] {
-  if (task.archived || task.kind === 'routine') return [];
-  switch (task.status) {
-    case 'backlog': return ['plan', 'start'];
-    case 'waiting': return task.session_id ? ['resume', 'test', 'done'] : ['test', 'done'];
-    case 'failed': return task.session_id ? ['resume', 'retry'] : ['retry'];
-    case 'cancelled':
-    case 'done': return ['retry'];
-    default: return [];
-  }
+  if (task.archived) return ['unarchive', 'delete'];
+  if (task.kind === 'routine') return ['delete'];
+  const session = !!task.session_id;
+  const copy = hasWork(task);
+  const offered: Record<TaskStatus, (TaskAction | false)[]> = {
+    backlog: ['start', 'plan', 'edit', 'delete'],
+    in_progress: ['cancel', 'delete'],
+    committing: [],
+    waiting: ['done', session && 'resume', 'test', session && 'review', copy && 'sync', 'cancel', 'delete'],
+    failed: [session && 'resume', 'retry', copy && 'sync', 'cancel', 'delete'],
+    done: ['archive', 'retry', 'delete'],
+    cancelled: ['retry', 'archive', 'delete'],
+  };
+  return offered[task.status].filter((a) => a !== false);
 }
 
-/** The one that moves the task forward. */
+/** The steps of a task that is under way; a card shows them as buttons and keeps the rest in its menu. */
+export const STEPS: ReadonlySet<TaskAction> = new Set<TaskAction>(['plan', 'start', 'resume', 'test', 'done', 'retry']);
+
+/** The one that moves the task forward, which a card offers as a button. A task that is over needs none. */
 export function mainActionFor(task: State): TaskAction | null {
-  const offered = actionsFor(task);
-  const forward: Partial<Record<Task['status'], TaskAction>> = { backlog: 'start', waiting: 'done' };
-  return offered.find((a) => a === forward[task.status]) ?? offered[0] ?? null;
+  if (task.archived || task.kind === 'routine') return null;
+  switch (task.status) {
+    case 'backlog': return 'start';
+    case 'waiting': return 'done';
+    case 'failed': return task.session_id ? 'resume' : 'retry';
+    default: return null;
+  }
 }
 
 export function useTaskActions() {
   const router = useRouter();
+  const dialog = useDialogStore();
+  const tasks = useTaskStore();
+  const ui = useUiStore();
 
-  const action = useAction(async (task: Pick<Task, 'id'>, what: TaskAction): Promise<unknown> => {
-    const path = `/api/tasks/${task.id}`;
+  /** What the server needs to know, or null when the person changes their mind. */
+  async function ask(task: Task, what: TaskAction): Promise<object | null> {
+    const agreed = async (question: Parameters<typeof dialog.confirm>[0]) => (await dialog.confirm(question) ? {} : null);
+    switch (what) {
+      case 'start': {
+        // One that cannot be looked up counts as open, and the person decides.
+        await Promise.all((task.depends_on ?? []).map((id) => tasks.load(id).catch(() => null)));
+        const open = dependencies(task, tasks.find).filter((d) => d.state !== 'done');
+        if (!open.length) return {};
+        return agreed({
+          title: 'Start before its turn?',
+          message: `“${taskName(task)}” waits for work that is not done: ${open.map((d) => `“${d.name}”`).join(', ')}.`,
+          confirmLabel: 'Start anyway',
+        });
+      }
+      case 'test': {
+        const criteria = await dialog.prompt({
+          title: 'Test the result',
+          message: 'What should the test agent check? Leave it empty for a general test.',
+          initial: task.criteria, placeholder: 'All unit tests pass', confirmLabel: 'Test',
+        });
+        if (criteria === null) return null;
+        return criteria.trim() ? { criteria: criteria.trim() } : {};
+      }
+      case 'cancel': return agreed({
+        title: 'Cancel this task?',
+        message: hasWork(task)
+          ? `The changes that the agent made for “${taskName(task)}” are thrown away.`
+          : `“${taskName(task)}” will not be worked on.`,
+        confirmLabel: 'Cancel task', cancelLabel: 'Keep', danger: true,
+      });
+      case 'delete':
+        // The trash keeps the task, not its working copy.
+        if (!hasWork(task) || task.status === 'done' || task.status === 'cancelled') return {};
+        return agreed({
+          title: 'Delete this task?',
+          message: `“${taskName(task)}” moves to the trash. The changes that its agent made are thrown away.`,
+          confirmLabel: 'Delete', cancelLabel: 'Keep', danger: true,
+        });
+      default: return {};
+    }
+  }
+
+  const shown = (task: Task, patch: object) => tasks.send(task.id, api<Task>('PATCH', `/api/tasks/${task.id}`, patch));
+  const perform = async (task: Task, what: TaskAction, body: object): Promise<unknown> => {
     switch (what) {
       case 'plan': return router.push({ path: '/plan', query: { task: task.id } });
-      case 'start': return api('PATCH', path, { status: 'in_progress' });
-      case 'retry': return api('PATCH', path, { status: 'backlog' });
-      default: return api('POST', `${path}/${what}`);
+      case 'edit':
+        ui.editTaskId = task.id;
+        return undefined;
+      case 'start': return shown(task, { status: 'in_progress' });
+      case 'retry': return shown(task, { status: 'backlog' });
+      case 'cancel': return shown(task, { status: 'cancelled' });
+      case 'archive': return shown(task, { archived: true });
+      case 'unarchive': return shown(task, { archived: false });
+      case 'delete':
+        await api('DELETE', `/api/tasks/${task.id}`);
+        return tasks.remove(task.id);
+      default: return api('POST', `/api/tasks/${task.id}/${what}`, body);
     }
-  }, { failed: 'The task is unchanged.', key: (task) => task.id });
+  };
+  const options = { failed: 'Nothing was changed.', key: (task: Task) => task.id };
+  // What takes the task out of sight says where it went, and can be taken back.
+  const away = useAction(perform, {
+    ...options,
+    done: (_, task, what) => `“${taskName(task)}” is ${what === 'archive' ? 'archived' : 'in the trash'}.`,
+    undo: (_, task, what) => shown(task, what === 'archive' ? { archived: false } : { deleted: false }),
+  });
+  const here = useAction(perform, {
+    ...options, done: (_, __, what) => (what === 'review' ? 'The review has started. It takes some minutes.' : ''),
+  });
 
-  return { run: action.run, busy: (task: Pick<Task, 'id'>) => action.busy(task.id) };
-}
+  const busy = (task: Pick<Task, 'id'>) => away.busy(task.id) || here.busy(task.id);
 
-/** Whether the working copy can be brought up to date. Its card says so only when it is behind. */
-export function canSync(task: State): boolean {
-  return !task.archived && (task.status === 'waiting' || task.status === 'failed');
+  /** Answers whether it was done. */
+  async function run(task: Task, what: TaskAction): Promise<boolean> {
+    if (busy(task)) return false;
+    const body = await ask(task, what);
+    if (body === null) return false;
+    return (what === 'archive' || what === 'delete' ? away : here).run(task, what, body);
+  }
+
+  return { run, busy };
 }
