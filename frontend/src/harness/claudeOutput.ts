@@ -1,8 +1,10 @@
-// Pretty rendering of Claude Code's NDJSON output stream. Mirrors the
-// shape of ui/js/markdown.js's renderPrettyLogs in a structured form so
-// the chat panel can render rich activity rows instead of a raw text dump.
+// Reads what Claude Code prints while it works, one JSON object a line, into
+// steps and an answer. The chat and the open task show them.
 
-export type ActivityKind = 'tool' | 'tool_result' | 'thinking' | 'system' | 'text';
+import { basename } from '../lib/paths';
+
+/** A "turn" row stands between two turns of the agent. */
+export type ActivityKind = 'tool' | 'tool_result' | 'thinking' | 'system' | 'text' | 'turn';
 
 export interface ActivityRow {
   kind: ActivityKind;
@@ -16,8 +18,6 @@ export interface ActivityRow {
   preview?: string;
   /** Optional full body, only set when summary alone is truncated. */
   detail?: string;
-  /** Expander label, e.g. "+12 lines" (used by the task-detail activity stream). */
-  detailLabel?: string;
   /** True for entries that should default to expanded (errors). */
   defaultOpen?: boolean;
 }
@@ -35,6 +35,7 @@ interface ContentBlock {
 
 export interface Frame {
   type?: string;
+  subtype?: string;
   /** Session-primary model, carried top-level on the system/init line
    *  (e.g. "claude-opus-4-8[1m]"). */
   model?: string;
@@ -59,13 +60,6 @@ export function truncate(s: string, n = MAX_SUMMARY): string {
   if (!s) return '';
   const oneline = s.replace(/\s+/g, ' ').trim();
   return oneline.length > n ? oneline.slice(0, n) + '…' : oneline;
-}
-
-/** Last path segment, trailing slashes ignored. Empty for a bare "/". */
-export function basename(p: string): string {
-  const cleaned = p.replace(/\/+$/, '');
-  const i = cleaned.lastIndexOf('/');
-  return i >= 0 ? cleaned.slice(i + 1) : cleaned;
 }
 
 // A short, human-readable title for a tool call — Codex-style ("Open deck
@@ -121,79 +115,9 @@ function toolResultText(block: ContentBlock): string {
   return '';
 }
 
-// frameActivityRows returns the activity rows contributed by a single parsed
-// NDJSON frame. Shared by the one-shot parseActivity and the incremental
-// stream parser so both produce byte-identical rows in identical order.
-export function frameActivityRows(frame: Frame): ActivityRow[] {
-  const out: ActivityRow[] = [];
-  const blocks = frame.message?.content ?? [];
-  if (frame.type === 'assistant') {
-    for (const block of blocks) {
-      if (block.type === 'tool_use') {
-        out.push({
-          kind: 'tool',
-          label: block.name ?? 'tool',
-          summary: summariseToolInput(block.input),
-          preview: toolPreview(block.input),
-          detail: block.input ? JSON.stringify(block.input, null, 2) : undefined,
-        });
-      } else if (block.type === 'thinking') {
-        const text = block.thinking ?? '';
-        if (text.trim()) {
-          out.push({
-            kind: 'thinking',
-            label: 'Thinking',
-            summary: truncate(text),
-            detail: text.length > MAX_SUMMARY ? text : undefined,
-          });
-        }
-      }
-      // `text` blocks are the assistant's answer prose — rendered below the
-      // trajectory, not as activity. Skipping them here avoids the narration
-      // showing twice (once as a step, once in the answer).
-    }
-  } else if (frame.type === 'result') {
-    // A successful result just repeats the answer; only surface errors.
-    const text = frame.result ?? '';
-    if (frame.is_error && text.trim()) {
-      out.push({
-        kind: 'system',
-        label: 'error',
-        summary: truncate(text),
-        detail: text.length > MAX_SUMMARY ? text : undefined,
-        defaultOpen: true,
-      });
-    }
-  } else if (frame.type === 'user') {
-    for (const block of blocks) {
-      // Successful tool output is noise the agent's prose already summarizes;
-      // surface only failures.
-      if (block.type === 'tool_result' && block.is_error) {
-        const text = toolResultText(block);
-        out.push({
-          kind: 'tool_result',
-          label: 'error',
-          summary: truncate(text),
-          detail: text.length > MAX_SUMMARY ? text : undefined,
-          defaultOpen: true,
-        });
-      }
-    }
-  }
-  return out;
-}
-
-// ── Turn timeline (interleaved narration + steps) ──────────────────────
-//
-// frameActivityRows deliberately drops assistant `text` blocks (they are the
-// answer). But narration emitted *between* tool calls ("Let me check the
-// specs…") is part of the working trajectory, not the conclusion — rendering it
-// all as the trailing answer puts a preamble at the bottom, out of order.
-//
-// The accumulator below walks frames in order and flushes any pending narration
-// into a `text` row right before the next step, so intermediate narration lands
-// in the trajectory in chronological position. Whatever narration trails the
-// final step (with no step after it) is the answer.
+// What an agent says between two steps ("Let me check the specs…") is part of
+// its work and becomes a row at its place. What it says after the last step is
+// the answer.
 
 export interface TurnAccumulator {
   rows: ActivityRow[];
@@ -208,14 +132,22 @@ function flushPending(acc: TurnAccumulator): void {
   acc.pending = '';
 }
 
-// accumulateFrame folds one parsed frame into the turn timeline. Shared by the
-// one-shot parseTurn and the incremental stream parser so both interleave
-// identically.
+/** Begins another turn after the first, whose answer thereby becomes a row. */
+export function nextTurn(acc: TurnAccumulator): void {
+  if (!acc.rows.length && !acc.pending.trim()) return;
+  flushPending(acc);
+  acc.rows.push({ kind: 'turn', label: `Turn ${acc.rows.filter((r) => r.kind === 'turn').length + 2}` });
+}
+
+/** Adds one line of the output. */
 export function accumulateFrame(frame: Frame, acc: TurnAccumulator): void {
-  if (frame.type === 'assistant') {
+  if (frame.type === 'system' && frame.subtype === 'init') {
+    nextTurn(acc);
+  } else if (frame.type === 'assistant') {
     for (const block of frame.message?.content ?? []) {
       if (block.type === 'text') {
-        acc.pending += block.text ?? '';
+        // Each block is a paragraph of its own.
+        acc.pending += (acc.pending.trim() && block.text ? '\n\n' : '') + (block.text ?? '');
       } else if (block.type === 'thinking') {
         const text = block.thinking ?? '';
         if (text.trim()) {
@@ -296,28 +228,15 @@ export function parseFrameLine(line: string): Frame | null {
   }
 }
 
-export function parseActivity(raw: string): ActivityRow[] {
-  const out: ActivityRow[] = [];
-  for (const line of raw.split('\n')) {
-    const frame = parseFrameLine(line);
-    if (frame) out.push(...frameActivityRows(frame));
-  }
-  return out;
-}
-
-// TurnParser incrementally parses a Claude NDJSON stream into the full turn
-// timeline (steps + interleaved narration) AND the trailing answer, mirroring
-// the one-shot parseTurn but parsing each line once. Used by the task Activity
-// tab's rendered view so a Claude transcript shows both its trajectory and the
-// answer prose (the older createActivityParser dropped the answer entirely).
-export interface TurnParser {
+/** Reads the output while it arrives, each line once. */
+export interface OutputReader {
   push(chunk: string): void;
   finalize(): void;
   rows(): ActivityRow[];
   answer(): string;
 }
 
-export function createTurnParser(): TurnParser {
+export function createTurnParser(): OutputReader {
   const acc: TurnAccumulator = { rows: [], pending: '' };
   let buf = '';
   const consume = (line: string) => {

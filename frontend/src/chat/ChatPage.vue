@@ -7,7 +7,7 @@
 import { ref, computed } from 'vue';
 import { usePageChat } from './chatWindow';
 import { useChatSession } from './useChatSession';
-import { aggregateUsage, formatTokens, formatCost, formatPercent } from '../task/agentUsage';
+import { aggregateUsage, formatTokens, formatCost, formatPercent } from './agentUsage';
 import BrandMark from '../ui/BrandMark.vue';
 import SessionList from './SessionList.vue';
 import ChatMessageList from './ChatMessageList.vue';

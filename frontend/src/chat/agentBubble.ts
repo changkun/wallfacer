@@ -2,9 +2,9 @@
 // AgentChatPanel.vue so they can be unit-tested in isolation and reused
 // by the streaming code path (which also needs to parse incoming NDJSON).
 import { renderMarkdown } from '../lib/markdown';
-import { parseTurn, parseFrameLine, frameModel, type ActivityRow, type Frame } from './prettyNdjson';
+import { parseTurn, parseFrameLine, frameModel, type ActivityRow, type Frame } from '../harness/claudeOutput';
 import { parseTurnUsage, type TurnUsage } from './agentUsage';
-import type { AgentMessage } from '../chat/agentSession';
+import type { AgentMessage } from './agentSession';
 
 export interface RenderedBubble {
   role: 'user' | 'assistant' | 'system';

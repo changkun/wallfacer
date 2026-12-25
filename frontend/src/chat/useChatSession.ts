@@ -16,7 +16,7 @@ import { api, authHeaders } from '../api/client';
 import { renderMarkdown } from '../lib/markdown';
 import { startStreamingFetch, type StreamingFetchHandle } from '../lib/useStreamingFetch';
 import { createNdjsonStreamParser } from './ndjsonStream';
-import { parseTurnUsage } from '../task/agentUsage';
+import { parseTurnUsage } from './agentUsage';
 import { enhanceMermaid } from '../lib/mermaidRender';
 import { useAgentStore, isDefaultThreadName, truncateTitle } from './agentSession';
 import { useConfigStore } from '../stores/config';
@@ -27,7 +27,7 @@ import {
   bubbleFromMessage,
   applyStreamingUpdate,
   extractPrimaryModel,
-} from '../task/agentBubble';
+} from './agentBubble';
 
 export interface QueueItem { id: number; text: string }
 

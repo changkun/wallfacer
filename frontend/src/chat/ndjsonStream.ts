@@ -1,23 +1,13 @@
-// Incremental NDJSON stream parser for the agent-session chat.
-//
-// The one-shot extractAssistantText / extractError / parseActivity / hasActivity
-// helpers each re-split and re-JSON.parse the WHOLE accumulated buffer. Calling
-// all four on every network chunk is O(n^2) in frames over a streaming turn.
-//
-// This parser consumes the stream incrementally: it buffers a partial trailing
-// line across chunks and parses each NDJSON frame exactly once, accumulating the
-// same derived state (assistant text, activity rows, last error, hasActivity).
-// It reuses the exact per-frame helpers used by the one-shot functions, so the
-// final state is identical to running those functions over the full buffer.
+// Reads what an agent prints during a chat while it arrives, each line once.
 
-import { frameError } from '../task/agentBubble';
+import { frameError } from './agentBubble';
 import {
   parseFrameLine,
   accumulateFrame,
   frameModel,
   type ActivityRow,
   type TurnAccumulator,
-} from '../task/prettyNdjson';
+} from '../harness/claudeOutput';
 
 export interface NdjsonStreamState {
   /** Trailing assistant narration — the answer (narration before a step is

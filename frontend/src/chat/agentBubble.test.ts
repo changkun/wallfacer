@@ -10,7 +10,7 @@ import {
   extractPrimaryModel,
   type RenderedBubble,
 } from './agentBubble';
-import type { ActivityRow } from './prettyNdjson';
+import type { ActivityRow } from '../harness/claudeOutput';
 
 describe('applyStreamingUpdate', () => {
   const mk = (id: string, rawText: string): RenderedBubble => ({

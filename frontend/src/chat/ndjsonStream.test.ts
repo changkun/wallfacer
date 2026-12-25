@@ -4,8 +4,8 @@
 // byte stream is chunked.
 import { describe, it, expect } from 'vitest';
 import { createNdjsonStreamParser } from './ndjsonStream';
-import { extractError } from '../task/agentBubble';
-import { parseTurn } from '../task/prettyNdjson';
+import { extractError } from './agentBubble';
+import { parseTurn } from '../harness/claudeOutput';
 
 function frames(): string[] {
   return [

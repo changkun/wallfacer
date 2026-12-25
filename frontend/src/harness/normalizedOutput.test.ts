@@ -1,25 +1,19 @@
 import { describe, it, expect } from 'vitest';
-import {
-  createNormalizedParser,
-  type NormalizedEvent,
-  type NormalizedTurn,
-} from './normalizedActivity';
+import { createNormalizedParser } from './normalizedOutput';
 
-// One-shot drive of the streaming parser over a whole buffer. Lives here
-// because only these tests need it; production pushes chunks incrementally.
-function parseNormalized(raw: string): NormalizedTurn {
+function parseNormalized(raw: string) {
   const p = createNormalizedParser();
   p.push(raw);
   p.finalize();
-  return { rows: p.rows(), answer: p.answer(), usage: p.usage() };
+  return { rows: p.rows(), answer: p.answer() };
 }
 
-function ndjson(...events: NormalizedEvent[]): string {
+function ndjson(...events: object[]): string {
   return events.map((e) => JSON.stringify(e)).join('\n') + '\n';
 }
 
 describe('parseNormalized', () => {
-  it('folds a mixed stream into trajectory rows + answer + usage', () => {
+  it('folds a mixed stream into trajectory rows and an answer', () => {
     const raw = ndjson(
       { kind: 'system_init', session_id: 's1' },
       { kind: 'thinking', text: 'planning the work' },
@@ -28,7 +22,7 @@ describe('parseNormalized', () => {
       { kind: 'assistant', text: 'Listed the files.' },
       { kind: 'result', text: 'Listed the files.', usage: { input_tokens: 10, output_tokens: 5, cost_usd: 0.01 } },
     );
-    const { rows, answer, usage } = parseNormalized(raw);
+    const { rows, answer } = parseNormalized(raw);
 
     expect(rows.map((r) => r.kind)).toEqual(['thinking', 'tool', 'tool', 'tool_result']);
     // The thinking row carries the reasoning.
@@ -41,7 +35,6 @@ describe('parseNormalized', () => {
     expect(rows[3].defaultOpen).toBe(true);
     // Trailing assistant prose is the answer (not duplicated by the result).
     expect(answer).toBe('Listed the files.');
-    expect(usage?.input_tokens).toBe(10);
   });
 
   it('pairs tool_start/tool_end by id into a single row', () => {
@@ -86,5 +79,14 @@ describe('parseNormalized', () => {
     p.finalize();
     expect(p.rows()).toEqual(whole.rows);
     expect(p.answer()).toBe(whole.answer);
+  });
+
+  it('ends the answer of a turn where the next turn begins, whose tools may have the same names', () => {
+    const turn = (command: string, answer: string) => [
+      { kind: 'system_init' }, { kind: 'tool_end', tool: { id: 'item_0', name: 'shell', input: { command } } }, { kind: 'result', text: answer },
+    ];
+    const { rows, answer } = parseNormalized(ndjson(...turn('ls', 'First.'), ...turn('pwd', 'Second.')));
+    expect(rows.map((r) => r.summary ?? r.label)).toEqual(['ls', 'First.', 'Turn 2', 'pwd']);
+    expect(answer).toBe('Second.');
   });
 });
