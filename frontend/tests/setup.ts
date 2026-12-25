@@ -59,3 +59,27 @@ nodeConsole.error = (...args: unknown[]) => {
   if (/^Failed to load iframe page .* Iframe page loading is disabled\.$/.test((args[0] as Error | undefined)?.message ?? '')) return;
   print.apply(nodeConsole, args);
 };
+
+// happy-dom reports a selection while it is being set, and also one that is the same
+// as before. A browser reports a new one, and afterwards; the editor relies on both.
+const dispatch = document.dispatchEvent.bind(document);
+const selected = () => {
+  const s = window.getSelection();
+  return [s?.anchorNode, s?.anchorOffset, s?.focusNode, s?.focusOffset];
+};
+let reported = selected();
+let reporting = false;
+document.dispatchEvent = (event) => {
+  // happy-dom calls this again for each phase of an event.
+  if (event.type !== 'selectionchange' || event.eventPhase) return dispatch(event);
+  if (reporting) return true;
+  reporting = true;
+  setTimeout(() => {
+    reporting = false;
+    const now = selected();
+    if (now.every((part, i) => part === reported[i])) return;
+    reported = now;
+    dispatch(event);
+  }, 0);
+  return true;
+};

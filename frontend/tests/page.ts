@@ -1,5 +1,6 @@
 // What a component test needs around the component: a server that answers, a
 // router, and the document. Everything is taken down after the test.
+import { EditorView } from '@codemirror/view';
 import { afterEach, vi } from 'vitest';
 import { createApp, h, nextTick, type App, type Component } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
@@ -190,9 +191,28 @@ export async function press(name: string | RegExp, within?: ParentNode) {
   await settle();
 }
 
-/** Types into a field and leaves it. */
-export async function fill(field: HTMLInputElement, text: string) {
-  field.value = text;
+/** The editor of a field for Markdown. */
+const editorOf = (field: Element) => EditorView.findFromDOM(field as HTMLElement);
+
+/** A field, by the name a person reads or hears. */
+export function field(name: string, within: ParentNode = document): HTMLElement {
+  const named = (el: Element) => el.getAttribute('aria-label') ?? (el.closest('label')?.querySelector('span')?.textContent ?? '');
+  const found = [...within.querySelectorAll<HTMLElement>('input, textarea, [role="textbox"]')].find((el) => named(el).trim() === name);
+  if (!found) throw new Error(`no field named ${name}`);
+  return found;
+}
+
+/** What a field holds. */
+export const textIn = (el: Element) => editorOf(el)?.state.sliceDoc() ?? (el as HTMLInputElement).value;
+
+/** Puts a text into a field in place of what it has, and leaves it. */
+export async function fill(field: Element, text: string) {
+  const editor = editorOf(field);
+  if (editor) {
+    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: text }, selection: { anchor: text.length }, userEvent: 'input.type' });
+    return settle();
+  }
+  (field as HTMLInputElement).value = text;
   field.dispatchEvent(new Event('input', { bubbles: true }));
   field.dispatchEvent(new Event('change', { bubbles: true }));
   await settle();
