@@ -7,7 +7,9 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -47,7 +49,7 @@ func TestBuildMux_WorkspaceOfAnotherPerson(t *testing.T) {
 	h.SetAgentSession(agentsession.New(agentsession.Config{Fingerprint: ws.ID, ConfigDir: dir}))
 	ask := asker(t, h)
 
-	inFolder := `"workspace":"` + folder + `"`
+	inFolder := `"workspace":` + strconv.Quote(folder)
 	inWorkspace := map[string]string{ // the route and a request that would work
 		"UpdateConfig":              `{"autotest":true}`,
 		"CreateRoutine":             `{"prompt":"p","interval_minutes":60}`,
@@ -66,10 +68,13 @@ func TestBuildMux_WorkspaceOfAnotherPerson(t *testing.T) {
 		"GitRebaseOnMain":           `{` + inFolder + `}`,
 		"GitCheckout":               `{` + inFolder + `,"branch":"b"}`,
 		"GitCreateBranch":           `{` + inFolder + `,"branch":"b"}`,
-		"OpenFolder":                `{"path":"` + folder + `"}`,
-		"ExplorerWriteFile":         `{` + inFolder + `,"path":"` + filepath.Join(folder, "a.txt") + `","content":"c"}`,
+		"OpenFolder":                `{"path":` + strconv.Quote(folder) + `}`,
+		"ExplorerWriteFile":         `{` + inFolder + `,"path":` + strconv.Quote(filepath.Join(folder, "a.txt")) + `,"content":"c"}`,
 		"CreateTask":                `{"prompt":"p"}`,
 		"BatchCreateTasks":          `{"tasks":[{"ref":"a","prompt":"p"}]}`,
+	}
+	if runtime.GOOS == "windows" { // nobody has a terminal there
+		delete(inWorkspace, "HandleTerminalWS")
 	}
 	elsewhere := []string{
 		// The tasks, routines and chats of others: TestBuildMux_TaskOfAnotherPerson.
@@ -99,6 +104,9 @@ func TestBuildMux_WorkspaceOfAnotherPerson(t *testing.T) {
 		// A request that names a folder is told that no open workspace has it.
 		if w := ask("bob", route.Method, route.Pattern, body); !refused(w.Body.String()) {
 			t.Errorf("%s answers somebody who may not see the workspace with %d %s", route.Name, w.Code, w.Body)
+		}
+		if route.Name == "OpenFolder" { // it would open a window
+			continue
 		}
 		if w := ask("alice", route.Method, route.Pattern, body); refused(w.Body.String()) {
 			t.Errorf("%s refuses the owner with %d %s", route.Name, w.Code, w.Body)
