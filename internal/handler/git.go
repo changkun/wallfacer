@@ -136,22 +136,17 @@ func taskBlocksWorkspaceMutation(task store.Task, workspace string) bool {
 
 // workspaceMutationBlockingTasks returns all tasks that would block a git
 // mutation on the given workspace, checking tasks in all guard statuses.
-func workspaceMutationBlockingTasks(ctx context.Context, s *store.Store, workspace string) ([]gitBlockingTask, error) {
-	var blocking []gitBlockingTask
+func workspaceMutationBlockingTasks(ctx context.Context, s *store.Store, workspace string) ([]store.Task, error) {
+	var blocking []store.Task
 	for _, status := range workspaceMutationGuardStatuses() {
 		tasks, err := s.ListTasksByStatus(ctx, status)
 		if err != nil {
 			return nil, err
 		}
 		for _, task := range tasks {
-			if !taskBlocksWorkspaceMutation(task, workspace) {
-				continue
+			if taskBlocksWorkspaceMutation(task, workspace) {
+				blocking = append(blocking, task)
 			}
-			blocking = append(blocking, gitBlockingTask{
-				ID:     task.ID.String(),
-				Title:  task.Title,
-				Status: string(task.Status),
-			})
 		}
 	}
 	return blocking, nil
@@ -172,9 +167,16 @@ func (h *Handler) refuseIfTasksDepend(w http.ResponseWriter, r *http.Request, fo
 	if len(blocking) == 0 {
 		return false
 	}
+	// A task of somebody else stands in the way too, but is not named.
+	named := []gitBlockingTask{}
+	for _, task := range blocking {
+		if principalFromRequest(r).Sees(&task) {
+			named = append(named, gitBlockingTask{ID: task.ID.String(), Title: task.Title, Status: string(task.Status)})
+		}
+	}
 	failWith(w, r, failGitTasksDepend, nil, map[string]any{
 		"workspace":      folder,
-		"blocking_tasks": blocking,
+		"blocking_tasks": named,
 	})
 	return true
 }

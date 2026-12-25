@@ -25,6 +25,22 @@ import (
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
 
+// asker returns how a person asks the server. An empty name is nobody.
+func asker(t *testing.T, h *handler.Handler) func(who, method, target, body string) *httptest.ResponseRecorder {
+	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testDocsFS(), nil, false)
+	return func(who, method, target, body string) *httptest.ResponseRecorder {
+		// A stream that opens against the rule ends with the context.
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		if who != "" {
+			ctx = auth.WithIdentity(ctx, &authkit.Identity{Sub: who})
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequestWithContext(ctx, method, target, strings.NewReader(body)))
+		return w
+	}
+}
+
 // TestBuildMux_TaskOfAnotherPerson asks every route that is about one task for a
 // task, a routine or a chat of somebody else. Each answers as if there were
 // none. A new route under one of the prefixes has to be put into one of the two
@@ -72,15 +88,7 @@ func TestBuildMux_TaskOfAnotherPerson(t *testing.T) {
 	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: filepath.Join(dir, ".env"), WorktreesDir: filepath.Join(dir, "worktrees")})
 	h := handler.NewHandler(s, r, dir, nil, nil)
 	h.SetAgentSession(session)
-	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testDocsFS(), nil, false)
-	ask := func(who, method, target, body string) *httptest.ResponseRecorder {
-		// A stream that opens against the rule ends with the context.
-		ctx, cancel := context.WithTimeout(auth.WithIdentity(t.Context(), &authkit.Identity{Sub: who}), 5*time.Second)
-		defer cancel()
-		w := httptest.NewRecorder()
-		mux.ServeHTTP(w, httptest.NewRequestWithContext(ctx, method, target, strings.NewReader(body)))
-		return w
-	}
+	ask := asker(t, h)
 
 	// What a route is asked with, where its address does not say it all, and
 	// what it answers. The answer of a route that is left out here is
@@ -117,7 +125,7 @@ func TestBuildMux_TaskOfAnotherPerson(t *testing.T) {
 		"UndoPlanningRound":     {query: "?thread=" + chat.ID, want: noChat},
 		"UpdateTaskPromptTool":  {body: `{"task_id":"` + theirs + `","thread_id":"` + chat.ID + `","prompt":"x"}`},
 	}
-	// These name no task. The lists of tasks have tests of their own.
+	// These name no task. TestBuildMux_TasksOfAnotherPerson asks the lists of tasks.
 	withoutTask := []string{
 		"ListTasks", "StreamTasks", "SearchTasks", "ListDeletedTasks", "ListTasksBehind", "ListTaskPulls", "ListSummaries",
 		"GenerateMissingTitles", "GenerateMissingOversight",

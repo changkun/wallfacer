@@ -25,6 +25,13 @@ committed: the commit log already holds that.
   knew an id could still read the logs, the diff and the outputs, and start,
   change or delete the task. The same holds for routines and for chats about a
   task.
+- Summaries, costs, timings, counts and the debug pages cover only the tasks
+  that the person who asks may see, and the live board no longer reports the
+  deletion of a hidden task. An agent sees the tasks that the owner of its own
+  task may see. Without a signed-in person, the health check of a server in
+  cloud mode counts the tasks and names none.
+- Taking a spec off the board no longer cancels a task of somebody else, and
+  stopping the agent no longer stops its reply in a chat about one.
 
 - When a sign-in to an agent's account ends without a token, the log names only
   the fields of the provider's answer. It had the whole answer, which can hold

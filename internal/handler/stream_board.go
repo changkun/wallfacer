@@ -98,6 +98,9 @@ func (s *boardStream) follow(ctx context.Context, b board, lastEventID string) e
 		s.subscription, s.changes = b.store.Subscribe()
 		if missed, ok := b.missed(lastEventID); ok {
 			for _, delta := range missed {
+				if !s.viewer.Sees(delta.Value.Task) {
+					continue
+				}
 				if err := s.send(delta); err != nil {
 					return err
 				}
@@ -129,9 +132,10 @@ func (s *boardStream) sendSnapshot(ctx context.Context) error {
 	return s.out.EventID(s.board.eventID(seq), "snapshot", data)
 }
 
-// change passes on a change unless the client knows it already.
+// change passes on a change unless the client knows it already or may not see the
+// task.
 func (s *boardStream) change(ctx context.Context, delta pubsub.Sequenced[store.TaskDelta]) error {
-	if delta.Seq <= s.sent {
+	if delta.Seq <= s.sent || !s.viewer.Sees(delta.Value.Task) {
 		return nil
 	}
 	if err := s.send(delta); err != nil {
@@ -141,10 +145,6 @@ func (s *boardStream) change(ctx context.Context, delta pubsub.Sequenced[store.T
 }
 
 func (s *boardStream) send(delta pubsub.Sequenced[store.TaskDelta]) error {
-	// A deleted task comes without its owner; its id alone says nothing.
-	if !delta.Value.Deleted && !s.viewer.Sees(delta.Value.Task) {
-		return nil
-	}
 	name, body := "task-updated", any(delta.Value.Task)
 	if delta.Value.Deleted {
 		name, body = "task-deleted", map[string]string{"id": delta.Value.Task.ID.String()}
