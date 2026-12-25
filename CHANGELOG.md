@@ -10,6 +10,22 @@ committed: the commit log already holds that.
 
 ## Unreleased
 
+If you use v0.6.1 or earlier, update: a file or a web page that an agent read
+could run scripts in the console and start programs on your computer. This release
+closes that, and every screen of the console was gone through.
+
+Before you update:
+
+- A fleet that was switched back to a fixed order has to be edited and saved once
+  more. Until then its work is merged without your review.
+- Deleting a workspace now deletes the branches of its tasks as well, with work
+  that is not merged.
+- Saved links to artifacts no longer work. Open the page from **Artifacts** again.
+- Routines made before this release belong to nobody, so somebody signed in with
+  an organization does not see them. Make them again there.
+- Scripts that read errors of the API find the text in `error.message`; it was in
+  `error`. Several states that answered 400 answer 409 now.
+
 ### Security
 
 - The console no longer runs scripts that come in with a text. It put the HTML
@@ -27,9 +43,8 @@ committed: the commit log already holds that.
   `localStorage` or cookies. The address of the tab is good for at least six
   hours; one that was saved before no longer works.
 
-- The browser runs only the scripts that belong to the console and the website,
-  whatever else gets into a page, and no other page can show the console in a
-  frame.
+- The browser runs only the scripts that belong to the console, whatever else
+  gets into a page, and no other page can show the console in a frame.
 
 - On a server with several accounts, a request about one task answers only for
   someone who may see the task. The board hid the tasks of others, but whoever
@@ -77,6 +92,10 @@ committed: the commit log already holds that.
 
 ### Changed
 
+- Comments on specs need a server of your own that passes them on, named in
+  `WALLFACER_COORDINATION_URL`. The public one at wf.latere.ai was switched off
+  in October 2026, together with the website there.
+
 - Deleting a workspace also deletes the working copies and the branches of its
   tasks, unmerged work included, and stops the agents that work on them. The
   question before it says so. They stayed on the disk and in the repositories,
@@ -120,8 +139,8 @@ committed: the commit log already holds that.
 - The connection that shares spec comments no longer sends the name of the
   computer or an identifier of the workspace. The service never used them.
 
-- The pictures of the guide, the website and the README show three weeks of work
-  on a small project, with a running task, a review and costs.
+- The pictures of the guide and the README show three weeks of work on a small
+  project, with a running task, a review and costs.
 
 ### The console
 
@@ -324,9 +343,6 @@ you could do before you can still do.
 
 - Changing a switch of the automation no longer undoes a change to the list of
   workspaces that is made at the same moment.
-
-- The check of the live site after a release asks for addresses that the site
-  has. It asked for one of the board, got 404 and stopped the release.
 
 - The sandbox proxy works on a server that has a server key. The key was asked
   for first, so the token of a sandbox was refused before the proxy saw it.
@@ -749,11 +765,6 @@ you could do before you can still do.
 - Signing in to Claude or Codex from Settings says when another program holds the
   port the sign-in needs, and works again when the port is free. It answered with
   an internal error.
-
-- The website describes Wallfacer as it is, in English and in Chinese, and
-  gives the install command of the README. Its titles, descriptions and the
-  page for an unknown address follow the language, and the copy button says
-  when the browser does not let it copy.
 
 - A cost reads the same on every screen, "$15.08". Only one below a cent has
   more digits, "$0.0042". Tables wrote "$15.0800" beside a total of "$18.79".
