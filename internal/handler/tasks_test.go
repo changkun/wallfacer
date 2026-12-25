@@ -766,6 +766,31 @@ func TestGetEvents_AllValidTypes(t *testing.T) {
 	}
 }
 
+// TestGetEvents_ChangesOfThePrompt asks for each of the two kinds that a chat
+// about the prompt of a task leaves, and gets that one.
+func TestGetEvents_ChangesOfThePrompt(t *testing.T) {
+	t.Parallel()
+	h := newTestHandler(t)
+	task, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "test", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	kinds := []store.EventType{store.EventTypePromptRound, store.EventTypePromptRoundRevert}
+	for _, kind := range kinds {
+		if err := h.store.InsertEvent(t.Context(), task.ID, kind, map[string]string{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, kind := range kinds {
+		w := httptest.NewRecorder()
+		h.GetEvents(w, httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/events?types="+string(kind), nil), task.ID)
+		var got eventsPageResponse
+		if err := json.Unmarshal(w.Body.Bytes(), &got, jsonopt.Read); err != nil || len(got.Events) != 1 || got.Events[0].EventType != kind {
+			t.Errorf("types=%s: %d %s, want the one event of that kind", kind, w.Code, w.Body)
+		}
+	}
+}
+
 // TestGetEvents_EmptyTypesParamNoFilter verifies that ?types= (empty) is treated
 // as no type filter (returns all event types).
 func TestGetEvents_EmptyTypesParamNoFilter(t *testing.T) {

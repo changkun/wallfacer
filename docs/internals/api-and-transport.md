@@ -518,7 +518,7 @@ Key execution phases are instrumented with `span_start` / `span_end` trace event
 |---|---|---|---|
 | `after` | int64 | `0` | Exclusive event ID cursor. Only events with `id > after` are returned. Use `next_after` from the previous response to advance the cursor. |
 | `limit` | int | `200` | Maximum events per page. Must be >= 1; values > 1000 are silently capped to 1000. |
-| `types` | string | (all) | Comma-separated list of event types to include. Unknown types return 400. Valid values: `state_change`, `output`, `error`, `system`, `feedback`, `span_start`, `span_end`. The types `prompt_round` and `prompt_round_revert` cannot be asked for; they come only without `types`. |
+| `types` | string | (all) | Comma-separated list of event types to include. Unknown types return 400. Valid values: `state_change`, `output`, `error`, `system`, `feedback`, `span_start`, `span_end`, `prompt_round`, `prompt_round_revert`. |
 
 ### Response Fields
 

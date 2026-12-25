@@ -187,6 +187,9 @@ you could do before you can still do.
 
 ### API
 
+- `GET /api/tasks/{id}/events` takes `prompt_round` and `prompt_round_revert` in
+  `types`. Both kinds were in the history already and refused as a filter.
+
 - `GET /api/explorer/file` and `GET /api/whiteboard` answer the version of what
   they return in `ETag`. A save that sends it back in `If-Match` is refused with
   409 when somebody has changed the file or the whiteboard since. A save without

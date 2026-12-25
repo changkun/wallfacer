@@ -59,6 +59,9 @@ var validEventTypes = map[string]store.EventType{
 	string(store.EventTypeSystem):      store.EventTypeSystem,
 	string(store.EventTypeSpanStart):   store.EventTypeSpanStart,
 	string(store.EventTypeSpanEnd):     store.EventTypeSpanEnd,
+
+	string(store.EventTypePromptRound):       store.EventTypePromptRound,
+	string(store.EventTypePromptRoundRevert): store.EventTypePromptRoundRevert,
 }
 
 // GetEvents returns the event timeline for a task.
