@@ -81,6 +81,10 @@ func TestRoutes_WithoutTheDatabase(t *testing.T) {
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, req)
 		answer{t: t, what: pattern, status: w.Code, body: w.Body.Bytes()}.refused(http.StatusInternalServerError, "internal")
+		// Anybody can send these requests, and the reason names the database.
+		if text := w.Body.String(); strings.Contains(text, "127.0.0.1") || strings.Contains(text, "nobody") {
+			t.Errorf("%s: the answer tells what is behind the server: %s", pattern, text)
+		}
 	}
 }
 

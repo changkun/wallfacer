@@ -115,9 +115,24 @@ func (f Failure) AnswerWith(w http.ResponseWriter, r *http.Request, cause error,
 		}
 		details["reason"] = cause.Error()
 	}
+	f.log(r, cause)
+	f.write(w, details)
+}
+
+// AnswerStranger is Answer for a server whose callers do not run it. The cause
+// can name the database or another machine behind it, so it is in the log alone.
+func (f Failure) AnswerStranger(w http.ResponseWriter, r *http.Request, cause error) {
+	f.log(r, cause)
+	f.write(w, nil)
+}
+
+func (f Failure) log(r *http.Request, cause error) {
 	if f.status >= http.StatusInternalServerError {
 		slog.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "code", f.code, "error", cause)
 	}
+}
+
+func (f Failure) write(w http.ResponseWriter, details map[string]any) {
 	httpjson.WriteError(w, f.status, httpjson.Error{Code: f.code, Message: f.message, Details: details})
 }
 

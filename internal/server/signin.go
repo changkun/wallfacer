@@ -163,7 +163,7 @@ func (s *Server) admit(w http.ResponseWriter, r *http.Request, a attempt, who si
 
 func (s *Server) signOut(w http.ResponseWriter, r *http.Request) {
 	if err := s.dir.SignOut(r.Context(), s.cookie(r, sessionCookie)); err != nil {
-		failure.Internal.Answer(w, r, err)
+		failure.Internal.AnswerStranger(w, r, err)
 		return
 	}
 	s.setCookie(w, sessionCookie, "", -1)

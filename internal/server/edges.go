@@ -101,7 +101,7 @@ type Computer struct {
 func (s *Server) listComputers(w http.ResponseWriter, r *http.Request, who directory.Person) {
 	all, err := s.dir.Edges(r.Context(), who.ID)
 	if err != nil {
-		failure.Internal.Answer(w, r, err)
+		failure.Internal.AnswerStranger(w, r, err)
 		return
 	}
 	list := []Computer{}

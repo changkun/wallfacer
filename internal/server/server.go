@@ -112,7 +112,7 @@ func (s *Server) person(handle func(http.ResponseWriter, *http.Request, director
 			return
 		}
 		if err != nil {
-			failure.Internal.Answer(w, r, err)
+			failure.Internal.AnswerStranger(w, r, err)
 			return
 		}
 		handle(w, r, who)

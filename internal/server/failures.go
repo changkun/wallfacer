@@ -65,5 +65,5 @@ func refuse(w http.ResponseWriter, r *http.Request, err error, missing failure.F
 			return
 		}
 	}
-	failure.Internal.Answer(w, r, err)
+	failure.Internal.AnswerStranger(w, r, err)
 }

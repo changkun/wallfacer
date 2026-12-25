@@ -41,7 +41,7 @@ type OrganizationPlace struct {
 func (s *Server) showProfile(w http.ResponseWriter, r *http.Request, who directory.Person) {
 	places, err := s.dir.Organizations(r.Context(), who.ID)
 	if err != nil {
-		failure.Internal.Answer(w, r, err)
+		failure.Internal.AnswerStranger(w, r, err)
 		return
 	}
 	p := Profile{ID: who.ID, Name: who.Name, Email: who.Email, Picture: who.Picture, Organizations: []OrganizationPlace{}}
@@ -89,7 +89,7 @@ func (s *Server) openOrganization(w http.ResponseWriter, r *http.Request, who di
 
 func (s *Server) signOutEverywhere(w http.ResponseWriter, r *http.Request, who directory.Person) {
 	if err := s.dir.SignOutEverywhere(r.Context(), who.ID); err != nil {
-		failure.Internal.Answer(w, r, err)
+		failure.Internal.AnswerStranger(w, r, err)
 		return
 	}
 	s.setCookie(w, sessionCookie, "", -1)
@@ -111,7 +111,7 @@ type SignInIdentity struct {
 func (s *Server) listIdentities(w http.ResponseWriter, r *http.Request, who directory.Person) {
 	all, err := s.dir.Identities(r.Context(), who.ID)
 	if err != nil {
-		failure.Internal.Answer(w, r, err)
+		failure.Internal.AnswerStranger(w, r, err)
 		return
 	}
 	list := []SignInIdentity{}
@@ -156,7 +156,7 @@ func (s *Server) addIdentity(w http.ResponseWriter, r *http.Request, who directo
 	address, err := s.begin(w, r, service, attempt{Return: localPage(choice.Return), Person: who.ID})
 	if err != nil {
 		slog.WarnContext(r.Context(), "sign-in: a service cannot be reached", "service", service.ID, "error", err)
-		failServiceUnavailable.Answer(w, r, err)
+		failServiceUnavailable.AnswerStranger(w, r, err)
 		return
 	}
 	httpjson.Write(w, http.StatusOK, SignInAddress{Address: address})
