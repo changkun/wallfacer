@@ -115,7 +115,7 @@ Plan also looks for complete specs whose `affects` files have changed since. It 
 
 Select some text of a spec and press **Comment**. A comment belongs to the lines you selected; its card is beside them, and the lines are marked. Threads can be answered, resolved and opened again. **Resolved** shows the resolved ones too.
 
-Comments are shared through latere.ai with everybody who works on the repository, once somebody has turned them on under the text of a spec. They need an account where the server has sign-in; see [Configuration](configuration.md). When the lines of a comment are no longer in your copy of the spec, **Review** under the text lists it, to be resolved or filed away.
+Comments are shared with everybody who works on the repository, through a server that passes them on. The public one was switched off in October 2026, so comments need a server of your own, named in `WALLFACER_COORDINATION_URL`, and an account; see [Configuration](configuration.md). They are turned on under the text of a spec. When the lines of a comment are no longer in your copy of the spec, **Review** under the text lists it, to be resolved or filed away.
 
 ## Documents without a header
 
