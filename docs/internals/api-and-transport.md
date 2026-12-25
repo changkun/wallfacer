@@ -97,7 +97,7 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `GET /api/tasks/{id}/events` | Task event timeline; supports cursor pagination (`after`, `limit`) and type filtering (`types`) |
 | `POST /api/tasks/{id}/feedback` | Submit a feedback message to a waiting task. In another state 409 `task_not_waiting`, as for `done`, `test` and `review` |
 | `POST /api/tasks/{id}/done` | Mark a waiting task as done and trigger commit-and-push |
-| `POST /api/tasks/{id}/resume` | Resume a failed or waiting task using its existing session |
+| `POST /api/tasks/{id}/resume` | Resume a failed or waiting task using its existing session. 409 `task_budget_spent` while what it has spent is at or over a limit, with `cost_usd`, `max_cost_usd`, `input_tokens` (with those from and into the cache) and `max_input_tokens` in `details` |
 | `POST /api/tasks/{id}/sync` | Rebase the worktrees of a waiting or failed task onto the latest default branch; 409 `task_not_stopped` otherwise |
 | `POST /api/tasks/{id}/test` | Trigger the test agent for a task |
 | `GET /api/tasks/{id}/commits` | Task commits and patches kept across feedback turns and retries |

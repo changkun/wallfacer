@@ -101,6 +101,9 @@ committed: the commit log already holds that.
   move, archive and restore. A wrong state is 409 now where it was 400. Starting
   a task while no more may run is 409 `parallel_limit` with the limit.
 
+- A task that has spent its limit on cost or tokens is not resumed until the limit
+  is raised, 409 `task_budget_spent`. It started, and stopped again after one turn.
+
 - `GET /api/tasks/{id}/pr` answers a task that can have no pull request with an
   empty `repository` and no longer with an error. All refusals of the GitHub
   routes have a code and a sentence that says what to do.

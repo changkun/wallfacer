@@ -93,6 +93,8 @@ var (
 		"The feedback is empty. Write what the agent should do next.")
 	failTaskWithoutSession = newFailure(http.StatusConflict, "task_without_session",
 		"The agent left no conversation that could go on. Send feedback, or retry the task.")
+	failTaskBudgetSpent = newFailure(http.StatusConflict, "task_budget_spent",
+		"The task has used up its limit, so it would stop again at once. Raise the limit, then resume it.")
 	failTaskWithoutWorktrees = newFailure(http.StatusConflict, "task_without_worktrees",
 		"This task has no working copy yet, so there is nothing to update.")
 	failTaskWorktreeRestore = newFailure(http.StatusInternalServerError, "task_worktree_not_restored",
@@ -570,6 +572,13 @@ func (h *Handler) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	}
 	if value(task.SessionID) == "" {
 		fail(w, r, failTaskWithoutSession, nil)
+		return
+	}
+	if task.CostSpent() || task.TokensSpent() {
+		failWith(w, r, failTaskBudgetSpent, nil, map[string]any{
+			"cost_usd": task.Usage.CostUSD, "max_cost_usd": task.MaxCostUSD,
+			"input_tokens": task.Usage.AllInputTokens(), "max_input_tokens": task.MaxInputTokens,
+		})
 		return
 	}
 	prevStatus := task.Status

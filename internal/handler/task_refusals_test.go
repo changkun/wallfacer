@@ -89,3 +89,34 @@ func TestTaskAction_Refusals(t *testing.T) {
 		t.Error("a refused request started an agent")
 	}
 }
+
+// A task that stopped at its limit can be resumed when the limit was raised.
+// Before that it would only stop again.
+func TestTaskAction_ResumeNeedsRoomInTheBudget(t *testing.T) {
+	for _, tc := range []struct{ name, limits, raised, details string }{
+		{"cost", `{"max_cost_usd":2}`, `{"max_cost_usd":4}`,
+			`"details":{"cost_usd":2,"input_tokens":1000,"max_cost_usd":2,"max_input_tokens":0}`},
+		{"tokens", `{"max_input_tokens":900}`, `{"max_input_tokens":1001}`,
+			`"details":{"cost_usd":2,"input_tokens":1000,"max_cost_usd":0,"max_input_tokens":900}`},
+		{"one of two raised", `{"max_cost_usd":1,"max_input_tokens":900}`, `{"max_cost_usd":4,"max_input_tokens":0}`,
+			`"code":"task_budget_spent"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := newAPI(t)
+			id := a.seed(t, store.TaskStatusWaiting, "sess-1")
+			must(t, a.s.AccumulateSubAgentUsage(t.Context(), id, store.SandboxActivityImplementation, store.TaskUsage{
+				InputTokens: 100, CacheReadInputTokens: 850, CacheCreationTokens: 50, OutputTokens: 7, CostUSD: 2,
+			}))
+			wantReply(t, a.patch(id, tc.limits), http.StatusOK, "")
+			wantReply(t, a.post(id, "/resume", ""), http.StatusConflict, tc.details)
+			if a.r.started() != 0 {
+				t.Fatal("an agent started on a task that has nothing left to spend")
+			}
+			wantReply(t, a.patch(id, tc.raised), http.StatusOK, "")
+			wantReply(t, a.post(id, "/resume", ""), http.StatusOK, "resumed")
+			if run, ok := a.r.run(id); !ok || run.session != "sess-1" {
+				t.Errorf("run = %+v (%v), want one that goes on with the session", run, ok)
+			}
+		})
+	}
+}

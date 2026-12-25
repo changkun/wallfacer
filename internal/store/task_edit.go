@@ -117,3 +117,12 @@ func modelOverride(model string) *string {
 	}
 	return &model
 }
+
+// CostSpent reports whether the task has reached the limit on its cost. It stops
+// at the end of the turn that does.
+func (t *Task) CostSpent() bool { return t.MaxCostUSD > 0 && t.Usage.CostUSD >= t.MaxCostUSD }
+
+// TokensSpent is CostSpent for the limit on input tokens.
+func (t *Task) TokensSpent() bool {
+	return t.MaxInputTokens > 0 && t.Usage.AllInputTokens() >= t.MaxInputTokens
+}
