@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/metrics"
 
 	"latere.ai/x/wallfacer/internal/apicontract"
@@ -53,7 +52,7 @@ func aboutWorkspace(route apicontract.Route, org, id string) (string, bool) {
 
 // orgInAddress is the organization in the addresses that the console of a person
 // asks for.
-func orgInAddress(who *authkit.Identity) string {
+func orgInAddress(who *auth.Identity) string {
 	if who == nil {
 		return "local"
 	}
@@ -65,8 +64,8 @@ func orgInAddress(who *authkit.Identity) string {
 // even administer the server, and get the answer for a workspace that does not
 // exist, whichever organization the address names.
 func TestBuildMux_WorkspaceOfOthers(t *testing.T) {
-	person := func(sub, org string) *authkit.Identity {
-		return &authkit.Identity{Sub: sub, OrgID: org, Roles: []string{authkit.RolePlatformAdmin}}
+	person := func(sub, org string) *auth.Identity {
+		return &auth.Identity{Sub: sub, OrgID: org, Administrator: true}
 	}
 	dir := t.TempDir()
 	m := workspacetest.Manager(t, dir)
@@ -75,7 +74,7 @@ func TestBuildMux_WorkspaceOfOthers(t *testing.T) {
 	h := newHandler(t, m, r, dir)
 	h.SetAuth(fakeAuthProvider{})
 	mux := BuildMux(h, metrics.NewRegistry(), IndexViewData{}, testDocsFS(), nil)
-	ask := func(who *authkit.Identity, method, target string) (int, string) {
+	ask := func(who *auth.Identity, method, target string) (int, string) {
 		ctx, end := context.WithTimeout(t.Context(), 5*time.Second)
 		defer end()
 		if who != nil {
@@ -89,21 +88,21 @@ func TestBuildMux_WorkspaceOfOthers(t *testing.T) {
 
 	for name, tc := range map[string]struct {
 		owner   *workspace.Principal
-		in, out []*authkit.Identity
+		in, out []*auth.Identity
 	}{
 		"of a person": {
 			owner: &workspace.Principal{Sub: "alice"},
-			in:    []*authkit.Identity{person("alice", "")},
-			out:   []*authkit.Identity{person("bob", ""), person("alice", "acme")},
+			in:    []*auth.Identity{person("alice", "")},
+			out:   []*auth.Identity{person("bob", ""), person("alice", "acme")},
 		},
 		"of an organization": {
 			owner: &workspace.Principal{Sub: "alice", OrgID: "acme"},
-			in:    []*authkit.Identity{person("alice", "acme"), person("bob", "acme")},
-			out:   []*authkit.Identity{person("alice", ""), person("bob", "other")},
+			in:    []*auth.Identity{person("alice", "acme"), person("bob", "acme")},
+			out:   []*auth.Identity{person("alice", ""), person("bob", "other")},
 		},
 		"of nobody": { // from before there were accounts
-			in:  []*authkit.Identity{nil, person("alice", "")},
-			out: []*authkit.Identity{person("alice", "acme")},
+			in:  []*auth.Identity{nil, person("alice", "")},
+			out: []*auth.Identity{person("alice", "acme")},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -10,7 +10,6 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/authkit"
 
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -58,8 +57,8 @@ func stampEventActor(ctx context.Context) context.Context {
 // attributionally indistinguishable from the user at the audit log
 // level. Deeper delegated attribution went away with auth's agent
 // delegation.
-func actorTypeFor(c *authkit.Identity) store.ActorType {
-	if c.PrincipalType == "service" {
+func actorTypeFor(c *auth.Identity) store.ActorType {
+	if c.Service {
 		return store.ActorService
 	}
 	return store.ActorUser

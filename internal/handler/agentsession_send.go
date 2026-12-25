@@ -13,13 +13,13 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/spec"
+	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
 
@@ -173,7 +173,7 @@ func senderOf(ctx context.Context) agentsession.Sender {
 	if !ok {
 		return agentsession.Sender{}
 	}
-	return agentsession.Sender{Sub: who.Sub, Org: who.OrgID, Type: string(who.PrincipalType)}
+	return agentsession.Sender{Sub: who.Sub, Org: who.OrgID, Type: string(actorTypeFor(who))}
 }
 
 func contextOf(s agentsession.Sender) context.Context {
@@ -181,7 +181,7 @@ func contextOf(s agentsession.Sender) context.Context {
 	if s == (agentsession.Sender{}) {
 		return ctx
 	}
-	return auth.WithIdentity(ctx, &authkit.Identity{Sub: s.Sub, OrgID: s.Org, PrincipalType: authkit.PrincipalType(s.Type)})
+	return auth.WithIdentity(ctx, &auth.Identity{Sub: s.Sub, OrgID: s.Org, Service: s.Type == string(store.ActorService)})
 }
 
 // TakeChatMessageBack removes a message that waits.

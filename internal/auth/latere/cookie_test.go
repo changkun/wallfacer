@@ -1,15 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package auth
+package latere
 
 import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
-	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/authkit/oidc"
+	"latere.ai/x/wallfacer/internal/auth"
 )
 
 // TestCookieAuth checks who a request is after CookieAuth. A caller a bearer
@@ -24,11 +24,11 @@ func TestCookieAuth(t *testing.T) {
 	if client == nil {
 		t.Fatal("oidc.New returned no client for a complete configuration")
 	}
-	bearer := &authkit.Identity{Sub: "from-bearer"}
+	bearer := &auth.Identity{Sub: "from-bearer"}
 	cases := []struct {
 		name   string
 		client *oidc.Client
-		id     *authkit.Identity
+		id     *auth.Identity
 	}{
 		{"local mode, anonymous", nil, nil},
 		{"local mode, identified", nil, bearer},
@@ -40,14 +40,14 @@ func TestCookieAuth(t *testing.T) {
 			served := false
 			h := CookieAuth(c.client, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 				served = true
-				if got, _ := PrincipalFromContext(r.Context()); got != c.id {
+				if got, _ := auth.PrincipalFromContext(r.Context()); got != c.id {
 					t.Errorf("principal = %v, want %v", got, c.id)
 				}
 			}))
 			r := httptest.NewRequest(http.MethodGet, "/", nil)
 			r.AddCookie(&http.Cookie{Name: oidc.SessionCookieName, Value: "not a session"})
 			if c.id != nil {
-				r = withIdentity(r, c.id)
+				r = r.WithContext(auth.WithIdentity(r.Context(), c.id))
 			}
 			h.ServeHTTP(httptest.NewRecorder(), r)
 			if !served {

@@ -16,7 +16,6 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/authkit/oidc"
 
 	"latere.ai/x/wallfacer/internal/auth"
@@ -168,7 +167,7 @@ func TestAuthOrgs_MultiOrgReturns200(t *testing.T) {
 	b := signedInBrowser(t, h, &signInService{orgs: `[{"id":"org-a","name":"Alice Inc"},{"id":"org-b","name":"Bob Corp"}]`})
 
 	req := b.request(http.MethodGet, "/api/auth/orgs", "")
-	w := b.send(h.AuthOrgs, req.WithContext(auth.WithIdentity(req.Context(), &authkit.Identity{Sub: "u1", OrgID: "org-b"})))
+	w := b.send(h.AuthOrgs, req.WithContext(auth.WithIdentity(req.Context(), &auth.Identity{Sub: "u1", OrgID: "org-b"})))
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200: %s", w.Code, w.Body.String())

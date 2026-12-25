@@ -1,28 +1,39 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Finds out who sends a request: a valid Authorization: Bearer <jwt>, or the
-// cookie of a session, puts an *authkit.Identity into the context of the
-// request. A server without a sign-in has no validator, and its requests carry
-// no identity; WALLFACER_SERVER_API_KEY is its only gate.
-
-package auth
+// Package latere finds out who sends a request through the sign-in at
+// latere.ai: from a bearer token, which it checks against the public keys of the
+// service ([OptionalAuth], [Auth]), or from the session cookie of a browser
+// ([CookieAuth]). Either way auth.PrincipalFromContext returns who it is.
+//
+// It is a package of its own because the core of wallfacer reads who asks and
+// has no library for sign-in. The commands put it in front of the core.
+package latere
 
 import (
-	"context"
 	"net/http"
 	"strings"
 
 	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/authkit/jwt"
 	"latere.ai/x/pkg/authkit/oidc"
+
+	"latere.ai/x/wallfacer/internal/auth"
 )
 
-// identityCtxKey scopes the context value used to carry the resolved principal
-// through the middleware chain. A pointer (nil = anonymous) preserves the
-// (identity, ok) presence semantics PrincipalFromContext exposes — distinct
-// from authkit.IdentityFromContext, which cannot tell "absent" from "zero".
-type identityCtxKey struct{}
+// identityOf is what the core has to know of an identity of the service.
+func identityOf(id authkit.Identity) *auth.Identity {
+	return &auth.Identity{
+		Sub: id.Sub, OrgID: id.OrgID,
+		Service:       id.PrincipalType == "service",
+		Administrator: id.Has(authkit.RolePlatformAdmin),
+	}
+}
+
+// withIdentity attaches an identity to the context of the request.
+func withIdentity(r *http.Request, id authkit.Identity) *http.Request {
+	return r.WithContext(auth.WithIdentity(r.Context(), identityOf(id)))
+}
 
 // BuildValidator constructs a jwt.Validator from the OIDC configuration.
 // JWKS endpoint is auto-derived from cfg.AuthURL when not passed
@@ -67,7 +78,7 @@ func BuildValidator(cfg oidc.Config, jwksURL, issuer, audience string) *jwt.Vali
 //   - No Authorization header           -> pass through, no identity
 //   - Authorization header not "Bearer" -> pass through, no identity
 //   - Bearer present, validation fails  -> pass through, no identity
-//   - Bearer present, validation ok     -> inject *authkit.Identity into ctx
+//   - Bearer present, validation ok     -> inject the identity into ctx
 //
 // A nil validator returns next unchanged.
 func OptionalAuth(v *jwt.Validator, next http.Handler) http.Handler {
@@ -77,7 +88,7 @@ func OptionalAuth(v *jwt.Validator, next http.Handler) http.Handler {
 	bearerAuth := jwt.NewAuthenticator(v)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if id, err := bearerAuth.Authenticate(r); err == nil {
-			next.ServeHTTP(w, withIdentity(r, &id))
+			next.ServeHTTP(w, withIdentity(r, id))
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -98,28 +109,27 @@ func Auth(v *jwt.Validator, refuse func(w http.ResponseWriter, r *http.Request, 
 			refuse(w, r, err)
 			return
 		}
-		next.ServeHTTP(w, withIdentity(r, &id))
+		next.ServeHTTP(w, withIdentity(r, id))
 	})
 }
 
 // CookieAuth resolves the principal from the encrypted session cookie when no
 // Bearer-sourced identity is already present, via the shared
 // oidc.SessionAuthenticator (which trusts the AES-GCM-authenticated cookie —
-// the platform-canonical posture, replacing wallfacer's former bespoke
-// re-validation). A nil client (local mode) returns next unchanged.
+// the platform-canonical posture). A nil client returns next unchanged.
 //
 // Behavior matrix:
 //
 //	identity already in ctx     -> pass through unchanged
 //	no cookie / decode failure  -> pass through anonymous
-//	cookie decodes              -> inject *authkit.Identity, proceed
+//	cookie decodes              -> inject the identity, proceed
 func CookieAuth(client *oidc.Client, next http.Handler) http.Handler {
 	if client == nil {
 		return next
 	}
 	sess := oidc.NewSessionAuthenticator(client)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, already := PrincipalFromContext(r.Context()); already {
+		if _, already := auth.PrincipalFromContext(r.Context()); already {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -128,49 +138,6 @@ func CookieAuth(client *oidc.Client, next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		next.ServeHTTP(w, withIdentity(r, &id))
+		next.ServeHTTP(w, withIdentity(r, id))
 	})
-}
-
-// PrincipalFromContext returns the resolved Identity if the request was
-// authenticated by OptionalAuth, Auth, or CookieAuth. The second return is
-// false for anonymous requests (no header, expired token, local mode).
-func PrincipalFromContext(ctx context.Context) (*authkit.Identity, bool) {
-	c, ok := ctx.Value(identityCtxKey{}).(*authkit.Identity)
-	if !ok || c == nil {
-		return nil, false
-	}
-	return c, true
-}
-
-// WithIdentity returns a context carrying the given Identity. Exported so
-// handler-layer tests can exercise downstream middleware without standing up a
-// full JWKS server and signing a real token. Production code should only inject
-// an Identity via OptionalAuth / Auth / CookieAuth after validation.
-func WithIdentity(ctx context.Context, id *authkit.Identity) context.Context {
-	return context.WithValue(ctx, identityCtxKey{}, id)
-}
-
-// withIdentity attaches an Identity to the request's context.
-func withIdentity(r *http.Request, id *authkit.Identity) *http.Request {
-	return r.WithContext(WithIdentity(r.Context(), id))
-}
-
-// BearerToken extracts a token from an Authorization header value.
-// Returns (token, true) only when the header matches the "Bearer "
-// scheme with a non-empty token; other schemes (Basic, etc.) and
-// empty bearers return ("", false). Exported so consumers outside
-// this package (e.g. handler.SandboxProxy) can reuse the canonical
-// extractor instead of re-implementing it.
-func BearerToken(header string) (string, bool) {
-	const prefix = "Bearer "
-	rest, ok := strings.CutPrefix(header, prefix)
-	if !ok {
-		return "", false
-	}
-	tok := strings.TrimSpace(rest)
-	if tok == "" {
-		return "", false
-	}
-	return tok, true
 }

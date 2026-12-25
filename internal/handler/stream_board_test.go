@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/authkit"
 
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -272,7 +271,7 @@ func TestTaskStream_OfAnotherPersonIsHidden(t *testing.T) {
 		return task.ID
 	}
 	theirs, own := create("alice"), create("bob")
-	a.user = &authkit.Identity{Sub: "bob"}
+	a.user = &auth.Identity{Sub: "bob"}
 	c := a.connect(t, "", "")
 	event := c.next(t, "snapshot")
 	if strings.Contains(event.data, theirs.String()) {

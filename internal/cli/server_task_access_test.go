@@ -16,7 +16,6 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/metrics"
 
 	"latere.ai/x/wallfacer/internal/apicontract"
@@ -42,7 +41,7 @@ func asker(t *testing.T, h *handler.Handler) func(who, method, target, body stri
 		defer cancel()
 		org := "local"
 		if who != "" {
-			ctx = auth.WithIdentity(ctx, &authkit.Identity{Sub: who})
+			ctx = auth.WithIdentity(ctx, &auth.Identity{Sub: who})
 			org = "personal"
 		}
 		target = strings.NewReplacer("{org}", org, "{workspace}", workspacetest.ID).Replace(target)

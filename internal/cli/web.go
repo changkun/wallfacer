@@ -20,7 +20,7 @@ import (
 	"latere.ai/x/pkg/health"
 	"latere.ai/x/pkg/otel"
 
-	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/auth/latere"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/failure"
 )
@@ -83,7 +83,7 @@ func mountCoordinator(mux *http.ServeMux, logger *slog.Logger) {
 	registry := coordinator.NewRegistry()
 	coord := coordinator.NewCoordinator(registry)
 	coord.SetCommentService(coordinator.NewCommentService(newCommentStore(context.Background(), logger), registry))
-	mux.Handle("GET "+coordinatorPath, auth.Auth(webValidator(), failure.SignInRequired.Answer, http.HandlerFunc(coord.HandleWS)))
+	mux.Handle("GET "+coordinatorPath, latere.Auth(webValidator(), failure.SignInRequired.Answer, http.HandlerFunc(coord.HandleWS)))
 }
 
 // webValidator checks the tokens that local instances present. Such a token is
@@ -92,7 +92,7 @@ func mountCoordinator(mux *http.ServeMux, logger *slog.Logger) {
 // server: without an audience, a token that a person gave to any other service
 // would open the comments here.
 func webValidator() *jwt.Validator {
-	return auth.BuildValidator(
+	return latere.BuildValidator(
 		oidc.Config{AuthURL: cmp.Or(os.Getenv("AUTH_URL"), "https://auth.latere.ai")},
 		os.Getenv("AUTH_JWKS_URL"),
 		os.Getenv("AUTH_ISSUER"),

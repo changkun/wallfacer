@@ -20,7 +20,7 @@ import (
 
 	"latere.ai/x/pkg/authkit/oidc"
 
-	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/auth/latere"
 	"latere.ai/x/wallfacer/internal/handler"
 )
 
@@ -68,7 +68,7 @@ func sandboxCaller(t *testing.T) (token string, p *handler.SandboxProxy) {
 	must(t, err)
 
 	cfg := handler.SandboxProxyConfig{Enabled: true, AnthropicKey: "anthropic-key", OpenAIKey: "openai-key"}
-	return in + "." + enc(sig), handler.NewSandboxProxy(cfg, auth.BuildValidator(oidc.Config{AuthURL: srv.URL}, srv.URL, issuer, ""))
+	return in + "." + enc(sig), handler.NewSandboxProxy(cfg, latere.BuildValidator(oidc.Config{AuthURL: srv.URL}, srv.URL, issuer, ""))
 }
 
 // The provider gets the server's key and never the sandbox's token, and its

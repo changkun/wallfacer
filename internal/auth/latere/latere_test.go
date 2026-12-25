@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package auth_test
+package latere_test
 
 import (
 	"crypto"
@@ -10,16 +10,17 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json/v2"
+	"maps"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/authkit/oidc"
 
 	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/auth/latere"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -114,7 +115,7 @@ func defaultPayload(expAt time.Time) map[string]any {
 // claimsCapture is a tiny HandlerFunc that records whether claims were in
 // the context and exposes them for assertions.
 type claimsCapture struct {
-	seen *authkit.Identity
+	seen *auth.Identity
 	ok   bool
 }
 
@@ -128,13 +129,13 @@ func (c *claimsCapture) handler() http.Handler {
 // --- BuildValidator --------------------------------------------------------
 
 func TestBuildValidator_NilWhenAuthURLEmpty(t *testing.T) {
-	if v := auth.BuildValidator(oidc.Config{}, "", "", ""); v != nil {
+	if v := latere.BuildValidator(oidc.Config{}, "", "", ""); v != nil {
 		t.Fatalf("BuildValidator(empty) = %v, want nil", v)
 	}
 }
 
 func TestBuildValidator_UsesAuthURLDefaults(t *testing.T) {
-	v := auth.BuildValidator(oidc.Config{AuthURL: "https://auth.example.com"}, "", "", "")
+	v := latere.BuildValidator(oidc.Config{AuthURL: "https://auth.example.com"}, "", "", "")
 	if v == nil {
 		t.Fatal("BuildValidator returned nil with valid AuthURL")
 	}
@@ -145,12 +146,12 @@ func TestBuildValidator_UsesAuthURLDefaults(t *testing.T) {
 func TestOptionalAuth_ValidTokenInjectsClaims(t *testing.T) {
 	key := genKey(t)
 	srv := serveJWKS(t, key)
-	v := auth.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "")
+	v := latere.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "")
 
 	tok := signToken(t, key, defaultHeader(key), defaultPayload(time.Now().Add(time.Hour)))
 
 	capt := &claimsCapture{}
-	h := auth.OptionalAuth(v, capt.handler())
+	h := latere.OptionalAuth(v, capt.handler())
 	r := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
 	r.Header.Set("Authorization", "Bearer "+tok)
 	w := httptest.NewRecorder()
@@ -170,15 +171,43 @@ func TestOptionalAuth_ValidTokenInjectsClaims(t *testing.T) {
 	}
 }
 
+// What the core may ask about a caller is read from the claims of the service.
+func TestOptionalAuth_SaysWhatTheCallerIs(t *testing.T) {
+	key := genKey(t)
+	srv := serveJWKS(t, key)
+	v := latere.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "", "")
+	for name, tt := range map[string]struct {
+		claims map[string]any
+		want   auth.Identity
+	}{
+		"a person":                       {nil, auth.Identity{Sub: "user-abc", OrgID: "org-1"}},
+		"an owner of the organization":   {map[string]any{"roles": []string{"owner"}}, auth.Identity{Sub: "user-abc", OrgID: "org-1"}},
+		"an administrator":               {map[string]any{"roles": []string{"platform_admin", "member"}}, auth.Identity{Sub: "user-abc", OrgID: "org-1", Administrator: true}},
+		"a program with its own account": {map[string]any{"principal_type": "service"}, auth.Identity{Sub: "user-abc", OrgID: "org-1", Service: true}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			payload := defaultPayload(time.Now().Add(time.Hour))
+			maps.Copy(payload, tt.claims)
+			capt := &claimsCapture{}
+			r := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
+			r.Header.Set("Authorization", "Bearer "+signToken(t, key, defaultHeader(key), payload))
+			latere.OptionalAuth(v, capt.handler()).ServeHTTP(httptest.NewRecorder(), r)
+			if !capt.ok || *capt.seen != tt.want {
+				t.Errorf("the caller is %+v, want %+v", capt.seen, tt.want)
+			}
+		})
+	}
+}
+
 func TestOptionalAuth_ExpiredTokenPassesThroughAnonymous(t *testing.T) {
 	key := genKey(t)
 	srv := serveJWKS(t, key)
-	v := auth.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "")
+	v := latere.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "")
 
 	tok := signToken(t, key, defaultHeader(key), defaultPayload(time.Now().Add(-time.Hour)))
 
 	capt := &claimsCapture{}
-	h := auth.OptionalAuth(v, capt.handler())
+	h := latere.OptionalAuth(v, capt.handler())
 	r := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
 	r.Header.Set("Authorization", "Bearer "+tok)
 	w := httptest.NewRecorder()
@@ -195,14 +224,14 @@ func TestOptionalAuth_ExpiredTokenPassesThroughAnonymous(t *testing.T) {
 func TestOptionalAuth_AudienceMismatchPassesThroughAnonymous(t *testing.T) {
 	key := genKey(t)
 	srv := serveJWKS(t, key)
-	v := auth.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "")
+	v := latere.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "")
 
 	payload := defaultPayload(time.Now().Add(time.Hour))
 	payload["aud"] = "other-client"
 	tok := signToken(t, key, defaultHeader(key), payload)
 
 	capt := &claimsCapture{}
-	h := auth.OptionalAuth(v, capt.handler())
+	h := latere.OptionalAuth(v, capt.handler())
 	r := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
 	r.Header.Set("Authorization", "Bearer "+tok)
 	w := httptest.NewRecorder()
@@ -223,7 +252,7 @@ func TestOptionalAuth_AudienceMismatchPassesThroughAnonymous(t *testing.T) {
 func TestOptionalAuth_IssuerAudienceRejected(t *testing.T) {
 	key := genKey(t)
 	srv := serveJWKS(t, key)
-	v := auth.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, srv.URL, "")
+	v := latere.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, srv.URL, "")
 
 	payload := defaultPayload(time.Now().Add(time.Hour))
 	payload["iss"] = srv.URL
@@ -231,7 +260,7 @@ func TestOptionalAuth_IssuerAudienceRejected(t *testing.T) {
 	tok := signToken(t, key, defaultHeader(key), payload)
 
 	capt := &claimsCapture{}
-	h := auth.OptionalAuth(v, capt.handler())
+	h := latere.OptionalAuth(v, capt.handler())
 	r := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
 	r.Header.Set("Authorization", "Bearer "+tok)
 	w := httptest.NewRecorder()
@@ -251,7 +280,7 @@ func TestOptionalAuth_IssuerAudienceRejected(t *testing.T) {
 func TestOptionalAuth_ClientAndIssuerAudienceAccepted(t *testing.T) {
 	key := genKey(t)
 	srv := serveJWKS(t, key)
-	v := auth.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, srv.URL, "")
+	v := latere.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, srv.URL, "")
 
 	payload := defaultPayload(time.Now().Add(time.Hour))
 	payload["iss"] = srv.URL
@@ -259,7 +288,7 @@ func TestOptionalAuth_ClientAndIssuerAudienceAccepted(t *testing.T) {
 	tok := signToken(t, key, defaultHeader(key), payload)
 
 	capt := &claimsCapture{}
-	h := auth.OptionalAuth(v, capt.handler())
+	h := latere.OptionalAuth(v, capt.handler())
 	r := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
 	r.Header.Set("Authorization", "Bearer "+tok)
 	w := httptest.NewRecorder()
@@ -276,10 +305,10 @@ func TestOptionalAuth_ClientAndIssuerAudienceAccepted(t *testing.T) {
 func TestOptionalAuth_MalformedHeaderPassesThrough(t *testing.T) {
 	key := genKey(t)
 	srv := serveJWKS(t, key)
-	v := auth.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "")
+	v := latere.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "")
 
 	capt := &claimsCapture{}
-	h := auth.OptionalAuth(v, capt.handler())
+	h := latere.OptionalAuth(v, capt.handler())
 	r := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
 	r.Header.Set("Authorization", "Bearer junk-not-a-jwt")
 	w := httptest.NewRecorder()
@@ -296,10 +325,10 @@ func TestOptionalAuth_MalformedHeaderPassesThrough(t *testing.T) {
 func TestOptionalAuth_NoHeaderPassesThrough(t *testing.T) {
 	key := genKey(t)
 	srv := serveJWKS(t, key)
-	v := auth.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "")
+	v := latere.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "")
 
 	capt := &claimsCapture{}
-	h := auth.OptionalAuth(v, capt.handler())
+	h := latere.OptionalAuth(v, capt.handler())
 	r := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
@@ -314,7 +343,7 @@ func TestOptionalAuth_NoHeaderPassesThrough(t *testing.T) {
 
 func TestOptionalAuth_NilValidatorIsIdentity(t *testing.T) {
 	capt := &claimsCapture{}
-	h := auth.OptionalAuth(nil, capt.handler())
+	h := latere.OptionalAuth(nil, capt.handler())
 	r := httptest.NewRequest(http.MethodGet, "/api/tasks", nil)
 	r.Header.Set("Authorization", "Bearer anything")
 	w := httptest.NewRecorder()
@@ -333,12 +362,12 @@ func refuse(w http.ResponseWriter, _ *http.Request, cause error) {
 func TestAuth_ValidToken200(t *testing.T) {
 	key := genKey(t)
 	srv := serveJWKS(t, key)
-	v := auth.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "")
+	v := latere.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "")
 
 	tok := signToken(t, key, defaultHeader(key), defaultPayload(time.Now().Add(time.Hour)))
 
 	capt := &claimsCapture{}
-	h := auth.Auth(v, refuse, capt.handler())
+	h := latere.Auth(v, refuse, capt.handler())
 	r := httptest.NewRequest(http.MethodGet, "/api/admin/rebuild-index", nil)
 	r.Header.Set("Authorization", "Bearer "+tok)
 	w := httptest.NewRecorder()
@@ -355,9 +384,9 @@ func TestAuth_ValidToken200(t *testing.T) {
 func TestAuth_MissingTokenReturns401(t *testing.T) {
 	key := genKey(t)
 	srv := serveJWKS(t, key)
-	v := auth.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "")
+	v := latere.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "")
 
-	h := auth.Auth(v, refuse, (&claimsCapture{}).handler())
+	h := latere.Auth(v, refuse, (&claimsCapture{}).handler())
 	r := httptest.NewRequest(http.MethodGet, "/api/admin/rebuild-index", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
@@ -370,11 +399,11 @@ func TestAuth_MissingTokenReturns401(t *testing.T) {
 func TestAuth_ExpiredTokenReturns401(t *testing.T) {
 	key := genKey(t)
 	srv := serveJWKS(t, key)
-	v := auth.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "")
+	v := latere.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "")
 
 	tok := signToken(t, key, defaultHeader(key), defaultPayload(time.Now().Add(-time.Hour)))
 
-	h := auth.Auth(v, refuse, (&claimsCapture{}).handler())
+	h := latere.Auth(v, refuse, (&claimsCapture{}).handler())
 	r := httptest.NewRequest(http.MethodGet, "/api/admin/rebuild-index", nil)
 	r.Header.Set("Authorization", "Bearer "+tok)
 	w := httptest.NewRecorder()
@@ -388,13 +417,13 @@ func TestAuth_ExpiredTokenReturns401(t *testing.T) {
 func TestAuth_AudienceMismatchReturns401(t *testing.T) {
 	key := genKey(t)
 	srv := serveJWKS(t, key)
-	v := auth.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "")
+	v := latere.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "")
 
 	payload := defaultPayload(time.Now().Add(time.Hour))
 	payload["aud"] = "other-client"
 	tok := signToken(t, key, defaultHeader(key), payload)
 
-	h := auth.Auth(v, refuse, (&claimsCapture{}).handler())
+	h := latere.Auth(v, refuse, (&claimsCapture{}).handler())
 	r := httptest.NewRequest(http.MethodGet, "/api/admin/rebuild-index", nil)
 	r.Header.Set("Authorization", "Bearer "+tok)
 	w := httptest.NewRecorder()
@@ -407,7 +436,7 @@ func TestAuth_AudienceMismatchReturns401(t *testing.T) {
 
 func TestAuth_NilValidatorIsIdentity(t *testing.T) {
 	capt := &claimsCapture{}
-	h := auth.Auth(nil, refuse, capt.handler())
+	h := latere.Auth(nil, refuse, capt.handler())
 	r := httptest.NewRequest(http.MethodGet, "/api/admin/rebuild-index", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
@@ -432,7 +461,7 @@ func TestPrincipalFromContext_EmptyContextReturnsFalse(t *testing.T) {
 func TestBuildValidator_AcceptsOnlyTheConfiguredAudience(t *testing.T) {
 	key := genKey(t)
 	srv := serveJWKS(t, key)
-	v := auth.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "wf-api")
+	v := latere.BuildValidator(oidc.Config{AuthURL: srv.URL, ClientID: "my-client"}, srv.URL, "https://auth.latere.ai", "wf-api")
 
 	for name, c := range map[string]struct {
 		aud  any
@@ -449,7 +478,7 @@ func TestBuildValidator_AcceptsOnlyTheConfiguredAudience(t *testing.T) {
 			got := &claimsCapture{}
 			req := httptest.NewRequest(http.MethodGet, "/", nil)
 			req.Header.Set("Authorization", "Bearer "+tok)
-			auth.OptionalAuth(v, got.handler()).ServeHTTP(httptest.NewRecorder(), req)
+			latere.OptionalAuth(v, got.handler()).ServeHTTP(httptest.NewRecorder(), req)
 			if got.ok != c.want {
 				t.Fatalf("identity present = %v, want %v", got.ok, c.want)
 			}

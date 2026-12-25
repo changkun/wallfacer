@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/httpjson"
 	"latere.ai/x/pkg/metrics"
 
@@ -59,7 +58,7 @@ func newSuperadminMuxHandler(t *testing.T, cloud bool) http.Handler {
 func TestAdminRebuildIndex_CloudSuperadmin200(t *testing.T) {
 	mux := newSuperadminMuxHandler(t, true)
 	req := httptest.NewRequest(http.MethodPost, "/api/o/personal/w/"+workspacetest.ID+"/rebuild-index", nil)
-	req = req.WithContext(auth.WithIdentity(req.Context(), &authkit.Identity{Sub: "root", Roles: []string{authkit.RolePlatformAdmin}}))
+	req = req.WithContext(auth.WithIdentity(req.Context(), &auth.Identity{Sub: "root", Administrator: true}))
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
 
@@ -74,12 +73,12 @@ func TestAdminRebuildIndex_Refused(t *testing.T) {
 	mux := newSuperadminMuxHandler(t, true)
 	for _, tt := range []struct {
 		name   string
-		id     *authkit.Identity
+		id     *auth.Identity
 		status int
 		code   string
 	}{
 		{"nobody", nil, http.StatusUnauthorized, "sign_in_required"},
-		{"alice", &authkit.Identity{Sub: "alice"}, http.StatusForbidden, "administrator_required"},
+		{"alice", &auth.Identity{Sub: "alice"}, http.StatusForbidden, "administrator_required"},
 	} {
 		req := httptest.NewRequest(http.MethodPost, inWorkspace+"/rebuild-index", nil)
 		if tt.id != nil {

@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/wait/waittest"
+	"latere.ai/x/wallfacer/internal/auth"
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/store"
@@ -168,9 +168,9 @@ func TestBoards_OneLimitForTheServer(t *testing.T) {
 func TestBoards_CountsOfTheOtherWorkspaces(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t)
-	a.user = &authkit.Identity{Sub: "bob"}
+	a.user = &auth.Identity{Sub: "bob"}
 	hidden := a.in(a.createWorkspace(t, "of somebody else", t.TempDir()))
-	a.user = &authkit.Identity{Sub: "alice"}
+	a.user = &auth.Identity{Sub: "alice"}
 	shown, other := a.in(a.createWorkspace(t, "shown", t.TempDir())), a.in(a.createWorkspace(t, "other", t.TempDir()))
 	stream := shown.connect(t, "", "")
 	stream.next(t, "snapshot")

@@ -20,7 +20,7 @@ import (
 	"latere.ai/x/pkg/authkit/jwt"
 	"latere.ai/x/pkg/authkit/oidc"
 
-	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/auth/latere"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -81,7 +81,7 @@ func signProxyJWT(t *testing.T, key *rsa.PrivateKey, sub, aud string, scopes []s
 
 func proxyValidator(t *testing.T, jwksURL string) *jwt.Validator {
 	t.Helper()
-	return auth.BuildValidator(oidc.Config{AuthURL: jwksURL}, jwksURL, "https://auth.latere.ai", "")
+	return latere.BuildValidator(oidc.Config{AuthURL: jwksURL}, jwksURL, "https://auth.latere.ai", "")
 }
 
 // proxyMux wires the routes of the proxy exactly as

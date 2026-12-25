@@ -17,7 +17,6 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/httpjson"
 
 	"latere.ai/x/wallfacer/internal/apicontract"
@@ -369,7 +368,7 @@ func TestBearerAuthMiddleware_SignInRoutes(t *testing.T) {
 
 // TestBearerAuthMiddleware_IdentityBypass covers a request whose context
 // already carries a validated principal (populated upstream by
-// auth.CookieAuth or auth.OptionalAuth). The identity stands in for the key only
+// latere.CookieAuth or latere.OptionalAuth). The identity stands in for the key only
 // for a peer on this machine, which the index page hands the key to anyway; a
 // peer on another host needs the key whatever identity it presents, on JSON
 // routes and streaming paths alike.
@@ -409,7 +408,7 @@ func TestBearerAuthMiddleware_IdentityBypass(t *testing.T) {
 				req.Header.Set("Authorization", "Bearer "+tc.bearer)
 			}
 			if tc.identity {
-				req = req.WithContext(auth.WithIdentity(req.Context(), &authkit.Identity{Sub: "user-xyz"}))
+				req = req.WithContext(auth.WithIdentity(req.Context(), &auth.Identity{Sub: "user-xyz"}))
 			}
 			rec := httptest.NewRecorder()
 			next.ServeHTTP(rec, req)

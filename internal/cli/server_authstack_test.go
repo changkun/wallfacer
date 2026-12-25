@@ -16,11 +16,11 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/authkit/jwt"
 	"latere.ai/x/pkg/authkit/oidc"
 
 	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/auth/latere"
 	"latere.ai/x/wallfacer/internal/handler"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -36,7 +36,7 @@ import (
 
 // stackWithValidator returns the same handler chain initServer builds:
 // BearerAuth wraps next, OptionalAuth wraps BearerAuth.
-func stackWithValidator(t *testing.T, v *jwt.Validator, apiKey string, captured **authkit.Identity) http.Handler {
+func stackWithValidator(t *testing.T, v *jwt.Validator, apiKey string, captured **auth.Identity) http.Handler {
 	t.Helper()
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c, _ := auth.PrincipalFromContext(r.Context())
@@ -44,7 +44,7 @@ func stackWithValidator(t *testing.T, v *jwt.Validator, apiKey string, captured 
 		w.WriteHeader(http.StatusOK)
 	})
 	inner := handler.BearerAuthMiddleware(apiKey)(next)
-	return auth.OptionalAuth(v, inner)
+	return latere.OptionalAuth(v, inner)
 }
 
 // mintRSAKeyAndJWKS returns an RSA key and a JWKS server that exposes
@@ -111,14 +111,14 @@ func signJWTFor(t *testing.T, key *rsa.PrivateKey, sub, aud string, exp time.Tim
 // thanks to BearerAuth's claims bypass.
 func TestAPIRoutes_JWTWithStaticKeySet_BypassesKeyCheck(t *testing.T) {
 	key, jwks := mintRSAKeyAndJWKS(t)
-	v := auth.BuildValidator(
+	v := latere.BuildValidator(
 		oidc.Config{AuthURL: jwks.URL, ClientID: "my-client"},
 		jwks.URL,
 		"https://auth.latere.ai",
 		"",
 	)
 
-	var captured *authkit.Identity
+	var captured *auth.Identity
 	stack := stackWithValidator(t, v, "server-api-key-value", &captured)
 
 	tok := signJWT(t, key, "user-abc", time.Now().Add(time.Hour))
@@ -140,7 +140,7 @@ func TestAPIRoutes_JWTWithStaticKeySet_BypassesKeyCheck(t *testing.T) {
 // TestAPIRoutes_NoValidator holds that a nil validator leaves the check of the
 // key as it is and names nobody.
 func TestAPIRoutes_NoValidator(t *testing.T) {
-	var captured *authkit.Identity
+	var captured *auth.Identity
 	stack := stackWithValidator(t, nil, "server-api-key-value", &captured)
 
 	// No validator, so the key is not taken for a token either.

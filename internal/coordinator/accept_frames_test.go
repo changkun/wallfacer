@@ -21,7 +21,6 @@ import (
 
 	"github.com/coder/websocket"
 
-	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/auth"
@@ -40,7 +39,7 @@ func commentHarness(t *testing.T, p Principal) (url string, reg *Registry, store
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		open.Add(1)
 		defer open.Done()
-		ctx := auth.WithIdentity(r.Context(), &authkit.Identity{Sub: p.Sub, OrgID: p.OrgID})
+		ctx := auth.WithIdentity(r.Context(), &auth.Identity{Sub: p.Sub, OrgID: p.OrgID})
 		coord.HandleWS(w, r.WithContext(ctx))
 	}))
 	t.Cleanup(func() {
@@ -86,8 +85,8 @@ func TestCoordinator_HandshakeNeedsAnIdentity(t *testing.T) {
 	coord := NewCoordinator(NewRegistry())
 	tests := []struct {
 		name  string
-		ident *authkit.Identity
-	}{{"no identity", nil}, {"an identity without a subject", &authkit.Identity{OrgID: "org_1"}}}
+		ident *auth.Identity
+	}{{"no identity", nil}, {"an identity without a subject", &auth.Identity{OrgID: "org_1"}}}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/api/coordination/ws", nil)
@@ -104,7 +103,7 @@ func TestCoordinator_HandshakeNeedsAnIdentity(t *testing.T) {
 
 	// An identified caller that does not ask for a WebSocket.
 	req := httptest.NewRequest(http.MethodGet, "/api/coordination/ws", nil)
-	req = req.WithContext(auth.WithIdentity(req.Context(), &authkit.Identity{Sub: "u_1"}))
+	req = req.WithContext(auth.WithIdentity(req.Context(), &auth.Identity{Sub: "u_1"}))
 	rec := httptest.NewRecorder()
 	coord.HandleWS(rec, req)
 	if rec.Code != http.StatusUpgradeRequired {
@@ -276,7 +275,7 @@ func TestCoordinator_SilentPeerIsDropped(t *testing.T) {
 		coord := NewCoordinator(reg)
 		ln := &pipeListener{conns: make(chan net.Conn), done: make(chan struct{})}
 		srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			coord.HandleWS(w, r.WithContext(auth.WithIdentity(r.Context(), &authkit.Identity{Sub: "u_1", OrgID: "org_1"})))
+			coord.HandleWS(w, r.WithContext(auth.WithIdentity(r.Context(), &auth.Identity{Sub: "u_1", OrgID: "org_1"})))
 		})}
 		go func() { _ = srv.Serve(ln) }()
 

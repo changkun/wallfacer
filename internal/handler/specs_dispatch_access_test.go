@@ -10,8 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/pkg/authkit"
-
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
@@ -22,7 +20,7 @@ import (
 func askAs(who string, fn http.HandlerFunc, method, target, body string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(method, target, strings.NewReader(body))
 	w := httptest.NewRecorder()
-	fn(w, r.WithContext(auth.WithIdentity(r.Context(), &authkit.Identity{Sub: who})))
+	fn(w, r.WithContext(auth.WithIdentity(r.Context(), &auth.Identity{Sub: who})))
 	return w
 }
 

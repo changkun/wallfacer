@@ -15,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/wait/waittest"
 
 	"latere.ai/x/wallfacer/internal/auth"
@@ -208,7 +207,7 @@ func TestExplorerRoute_TaskPromptsOfOthers(t *testing.T) {
 	}
 	for org, want := range map[string]string{"org-a": "secret", "org-b": "[]"} {
 		list := func(w http.ResponseWriter, r *http.Request) {
-			h.ExplorerTaskPrompts(w, r.WithContext(auth.WithIdentity(r.Context(), &authkit.Identity{Sub: "someone", OrgID: org})))
+			h.ExplorerTaskPrompts(w, r.WithContext(auth.WithIdentity(r.Context(), &auth.Identity{Sub: "someone", OrgID: org})))
 		}
 		wantResponse(t, callRoute(t, list, http.MethodGet, "/api/explorer/task-prompts", ""), http.StatusOK, want)
 	}

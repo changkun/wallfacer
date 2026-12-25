@@ -100,7 +100,7 @@ func CSRFMiddleware(serverHostPort string) func(http.Handler) http.Handler {
 // itself, by a token that is not the key (see SandboxProxy).
 //
 // A request that already carries an identity, from the session cookie or a
-// token (see auth.CookieAuth and auth.OptionalAuth), passes without the key only
+// token (see latere.CookieAuth and latere.OptionalAuth), passes without the key only
 // when its TCP peer is loopback. The index page already hands such a peer the
 // key (see indexKeyAllowed in internal/cli), so the identity grants it nothing
 // it could not present anyway. A peer on another host needs the key whatever

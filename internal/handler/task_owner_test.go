@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"latere.ai/x/pkg/authkit"
+	"latere.ai/x/wallfacer/internal/auth"
 
 	"latere.ai/x/wallfacer/internal/spec/spectest"
 	"latere.ai/x/wallfacer/internal/store"
@@ -21,7 +21,7 @@ func TestTaskOwner_RoutinesAndSpecs(t *testing.T) {
 	repo := spectest.Repo(t)
 	spectest.WriteSpec(t, repo, "local/links.md", "validated", "Check the links.", nil, nil)
 	a := newManagedAPI(t)
-	a.user = &authkit.Identity{Sub: "user-1", OrgID: "org-1"}
+	a.user = &auth.Identity{Sub: "user-1", OrgID: "org-1"}
 	made := decode[struct {
 		ID string `json:"id"`
 	}](t, a.do(http.MethodPost, "/api/workspaces", `{"folders":["`+filepath.ToSlash(repo)+`"]}`))

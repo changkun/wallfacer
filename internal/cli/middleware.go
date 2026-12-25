@@ -15,7 +15,7 @@ import (
 	"latere.ai/x/pkg/metrics"
 	"latere.ai/x/pkg/otel"
 
-	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/auth/latere"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
 )
@@ -28,8 +28,8 @@ func withMiddleware(routes http.Handler, reg *metrics.Registry, settings serverS
 	// CookieAuth runs first and OptionalAuth after it, so a token wins over a
 	// cookie. The server key is checked behind both, because an identity can
 	// stand in for it.
-	next = auth.OptionalAuth(a.validator, next)
-	next = auth.CookieAuth(a.client, next)
+	next = latere.OptionalAuth(a.validator, next)
+	next = latere.CookieAuth(a.client, next)
 	// Signing in through the console signs in the machine as well.
 	next = newSessionTokenBridge(a.client, a.tokens).wrap(next)
 	next = handler.CSRFMiddleware(hostPort)(next)

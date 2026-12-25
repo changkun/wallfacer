@@ -15,8 +15,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/wait/waittest"
+	"latere.ai/x/wallfacer/internal/auth"
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
@@ -172,12 +172,12 @@ func TestWorkspaceRequest_AddFolderFromHome(t *testing.T) {
 func TestWorkspaceRequest_OthersWorkspacesAreHidden(t *testing.T) {
 	t.Parallel()
 	a := newManagedAPI(t, t.TempDir())
-	a.user = &authkit.Identity{Sub: "alice", OrgID: "acme"}
+	a.user = &auth.Identity{Sub: "alice", OrgID: "acme"}
 	ws := a.createWorkspace(t, "private", t.TempDir())
-	a.user = &authkit.Identity{Sub: "bob", OrgID: "globex"}
+	a.user = &auth.Identity{Sub: "bob", OrgID: "globex"}
 	wantReply(t, a.do(http.MethodPost, "/api/workspaces/"+ws.ID+"/open", ""), http.StatusNotFound, `"workspace_not_found"`)
 	wantReply(t, a.do(http.MethodDelete, "/api/workspaces/"+ws.ID, ""), http.StatusNotFound, `"workspace_not_found"`)
-	a.user = &authkit.Identity{Sub: "alice", OrgID: "acme"}
+	a.user = &auth.Identity{Sub: "alice", OrgID: "acme"}
 	wantReply(t, a.do(http.MethodGet, "/api/workspaces", ""), http.StatusOK, ws.ID)
 }
 

@@ -15,7 +15,7 @@ import (
 	"latere.ai/x/pkg/metrics"
 
 	"latere.ai/x/wallfacer/internal/apicontract"
-	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/auth/latere"
 	"latere.ai/x/wallfacer/internal/failure"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
@@ -88,7 +88,7 @@ func mountArtifacts(mux *http.ServeMux, h *handler.Handler) {
 func mountSandboxProxy(mux *http.ServeMux) {
 	var callers *jwt.Validator
 	if u := os.Getenv("SANDBOX_PROXY_AUTH_URL"); u != "" {
-		callers = auth.BuildValidator(
+		callers = latere.BuildValidator(
 			oidc.Config{AuthURL: u},
 			os.Getenv("SANDBOX_PROXY_AUTH_JWKS_URL"),
 			os.Getenv("SANDBOX_PROXY_AUTH_ISSUER"),

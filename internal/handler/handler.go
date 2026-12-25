@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/metrics"
 	"latere.ai/x/pkg/trackedwg"
 
@@ -177,7 +176,7 @@ func RequireSuperadmin(next http.Handler) http.Handler {
 			fail(w, r, failSignInRequired, nil)
 			return
 		}
-		if !c.Has(authkit.RolePlatformAdmin) {
+		if !c.Administrator {
 			fail(w, r, failNotAdministrator, nil)
 			return
 		}

@@ -16,7 +16,7 @@ import (
 	"latere.ai/x/pkg/authkit/cli"
 	"latere.ai/x/pkg/authkit/jwt"
 
-	"latere.ai/x/wallfacer/internal/auth"
+	"latere.ai/x/wallfacer/internal/auth/latere"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/handler"
@@ -70,7 +70,7 @@ func newAccount(settings serverSettings, addr, configDir string) (account, error
 		config:      config,
 		client:      client,
 		audience:    audience,
-		validator:   auth.BuildValidator(config, settings.lookup("AUTH_JWKS_URL"), settings.lookup("AUTH_ISSUER"), audience),
+		validator:   latere.BuildValidator(config, settings.lookup("AUTH_JWKS_URL"), settings.lookup("AUTH_ISSUER"), audience),
 		tokens:      newCoordinationTokenStore(),
 		ownRedirect: configured.RedirectURL == "",
 	}, nil

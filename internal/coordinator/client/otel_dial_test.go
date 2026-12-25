@@ -14,8 +14,6 @@ import (
 
 	"go.opentelemetry.io/otel/trace"
 
-	"latere.ai/x/pkg/authkit"
-
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/oteltest"
@@ -32,7 +30,7 @@ func TestDialPropagatesTraceContext(t *testing.T) {
 	reg := coordinator.NewRegistry()
 	coord := coordinator.NewCoordinator(reg)
 	srv := oteltest.NewServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := auth.WithIdentity(r.Context(), &authkit.Identity{Sub: "u1", OrgID: "o1"})
+		ctx := auth.WithIdentity(r.Context(), &auth.Identity{Sub: "u1", OrgID: "o1"})
 		coord.HandleWS(w, r.WithContext(ctx))
 	}))
 

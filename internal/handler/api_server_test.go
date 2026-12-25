@@ -22,7 +22,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/pkg/authkit"
 	"latere.ai/x/pkg/metrics"
 	"latere.ai/x/pkg/wait/waittest"
 
@@ -269,7 +268,7 @@ type api struct {
 	s    *store.Store
 	b    *brittleBackend
 	r    *stubRunner
-	user *authkit.Identity // signed-in caller, if any
+	user *auth.Identity // signed-in caller, if any
 	m    *workspace.Manager
 	ws   string // id of the workspace that the requests are about
 
@@ -397,7 +396,7 @@ func (a *api) signIn(t *testing.T, sub, org string) {
 		list[i].OrgID = org
 	}
 	must(t, workspace.SaveGroups(a.config, list))
-	a.user = &authkit.Identity{Sub: sub, OrgID: org}
+	a.user = &auth.Identity{Sub: sub, OrgID: org}
 }
 
 // do sends a request through the router, see address.
