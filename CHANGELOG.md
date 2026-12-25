@@ -10,15 +10,54 @@ committed: the commit log already holds that.
 
 ## Unreleased
 
-A folder is opened directly as a workspace, archived things can be told from the
-others, and only the area under the pointer scrolls. Wallfacer has a new website:
-<https://changkun.de/tools/wallfacer/>.
+Two tabs show two workspaces, and the automation works in all of them. A folder is
+opened directly as a workspace, and archived things can be told from the others.
+Wallfacer has a new website: <https://changkun.de/tools/wallfacer/>.
 
-If you run `wallfacer web` or a server in cloud mode, read "Servers" below before
-you update. If you open pull requests from Wallfacer, connect GitHub once more; see
-"GitHub".
+Before you update:
+
+- Workspaces whose switches are on start their tasks now, also those that you have
+  not opened for long. Switch **Implement** off where you do not want that.
+- If you run `wallfacer web`, or `wallfacer run` with `WALLFACER_CLOUD`, read
+  "Servers" below. The second no longer exists.
+- If you open pull requests from Wallfacer, connect GitHub once more; see "GitHub".
+- Scripts that use the API need the workspace in the address; see "Workspaces".
 
 ### Workspaces
+
+- Every tab of the browser shows a workspace of its own. Opening one in a tab no
+  longer changes what the others show.
+
+- Automation and routines work in every workspace, whether you look at it or not, and
+  again after a restart of the server. They worked only in the one that was open.
+  The answer of a chat goes on as well when you open another workspace; it was
+  stopped.
+
+- All workspaces together have at most eight agents at work, and the automation starts
+  no task while eight tasks and tests run. `WALLFACER_MAX_AGENTS` changes the number;
+  0 is no limit, as it was before without the variable.
+
+- A task whose answer was cut off at the longest length switches **Implement** off in
+  its own workspace, and no longer in the one that is open.
+
+- `wallfacer status -workspace <name>` prints the board of a workspace. Without it,
+  the command takes the one that was opened last.
+
+- API: everything about a workspace has an address that names it. `/api/tasks` is
+  `/api/o/{org}/w/{workspace}/tasks`, written `…/tasks` below, and `agent`, `artifacts`,
+  `debug/board`, `debug/spans`, `explorer`, `files`, `git`, `graph`, `routines`,
+  `spec-comments`, `specs`, `stats`, `terminal`, `usage` and `whiteboard` moved in the
+  same way. `/api/admin/rebuild-index` is `…/rebuild-index`. The old addresses are
+  gone. `GET /api/workspaces` gives `org`, which is `local` without a sign-in, and `id`.
+  A workspace that the caller may not see is answered like one that does not exist,
+  with 404 `workspace_not_found`.
+
+- API: `POST /api/workspaces/{id}/open` takes the place of `activate`. `GET
+  /api/o/{org}/w/{workspace}` has the folders, the limit and the switches of a workspace
+  and the state of its automation, which were in `GET /api/config`, and `PUT
+  …/automation` sets the switches. `autopush` stays in `PUT /api/config`. The stream of
+  tasks sends `counts` in place of `active_groups` and ends with its workspace; it has
+  no event `workspace` any more.
 
 - **Open a folder…** in the menu at the top of the navigation opens the folder
   window of your system, and the folder you choose is opened at once. If it has a
@@ -56,9 +95,9 @@ you update. If you open pull requests from Wallfacer, connect GitHub once more; 
 - Three failed tests in a row end the automatic attempts. The count began again after
   each attempt, so they did not end.
 
-- API: `POST /api/tasks/{id}/feedback` takes a message in every state but done and
+- API: `POST …/tasks/{id}/feedback` takes a message in every state but done and
   cancelled, and answers `waits` when it is read later. New are `DELETE
-  /api/tasks/{id}/messages/{message}` and `POST /api/tasks/{id}/stop`. A task has its
+  …/tasks/{id}/messages/{message}` and `POST …/tasks/{id}/stop`. A task has its
   unread messages in `inbox`.
 
 ### Search
@@ -89,9 +128,6 @@ you update. If you open pull requests from Wallfacer, connect GitHub once more; 
 
 - **Disconnect** ends the connection on your computer and leads to the page on which
   GitHub forgets the app.
-
-- A server in cloud mode has no connection to GitHub, because the connection belongs to
-  one person.
 
 - API: `GET /api/github` has the state of the connection, `POST /api/github/connect`
   gives a code, `DELETE /api/github` ends the connection and `PUT /api/github/app` sets
@@ -129,8 +165,8 @@ you update. If you open pull requests from Wallfacer, connect GitHub once more; 
 - Chat messages that wait until the agent is free are kept by the server and no
   longer by the browser. They are answered in their turn when the page is closed,
   and after a restart. The pencil puts one back into the field to change it. API:
-  `POST /api/agent/messages` answers `waits` where it refused with `chat_busy`, and
-  `GET /api/agent/sessions` lists what waits in each chat.
+  `POST …/agent/messages` answers `waits` where it refused with `chat_busy`, and
+  `GET …/agent/sessions` lists what waits in each chat.
 
 - New colors. The console is grey, light or dark, and its buttons and switches are
   too. Color is left for states and names: each workspace and each tag has a color of
@@ -223,7 +259,7 @@ you update. If you open pull requests from Wallfacer, connect GitHub once more; 
 - When you retry a task that waited for you, the time it waited ends on its
   timeline.
 
-- API: `PATCH /api/tasks/{id}` with a new prompt and `"status": "in_progress"`
+- API: `PATCH …/tasks/{id}` with a new prompt and `"status": "in_progress"`
   starts the agent with the new prompt. It got the old one. Of the statuses only
   `in_progress`, `backlog` and `cancelled` can be set; others left a task without
   an agent, or an agent at work on a task that seemed to wait. A request whose
@@ -247,9 +283,16 @@ you update. If you open pull requests from Wallfacer, connect GitHub once more; 
 
 ### Servers
 
-- Somebody who may not see the open workspace is refused there. They could create
-  tasks and routines in it, change its automation, draw on its whiteboard, and got
-  a terminal on the server.
+- `wallfacer run` is for the one person who uses the computer. `WALLFACER_CLOUD`, which
+  made it a server for several people, is gone, and `wallfacer run` does not start while
+  the variable is on: every visitor who comes through a proxy would otherwise get the
+  key of the server. Each person runs a Wallfacer of their own, and `wallfacer web`
+  passes their comments on. From another computer, `wallfacer run` always asks for
+  the server key.
+
+- Somebody who may not see a workspace is refused there. They could create tasks and
+  routines in it, change its automation, draw on its whiteboard, and got a terminal on
+  the server.
 
 - API: `PUT /api/config` takes no `workspace_groups` any more. It replaced the
   workspaces of everybody. Use the routes under `/api/workspaces`.
@@ -271,13 +314,6 @@ you update. If you open pull requests from Wallfacer, connect GitHub once more; 
 - `wallfacer web` accepts only sign-ins that were made for Wallfacer. With neither
   `AUTH_AUDIENCE` nor `AUTH_CLIENT_ID` set, it took a sign-in that was made for any
   other service of latere.ai.
-
-- `wallfacer run` in cloud mode shows the whole console to somebody who signed in,
-  with its navigation and all pages. It showed the old website, and only a bare
-  board at `/dashboard`. That address now leads to the board.
-
-- The console of a server in cloud mode no longer sends measurements of the browser
-  to an address that does not exist.
 
 ## v0.7.0 - 2026-12-25
 
