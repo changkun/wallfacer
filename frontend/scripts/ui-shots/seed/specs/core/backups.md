@@ -8,7 +8,7 @@ affects:
   - docs/backup.md
 effort: small
 created: {{day 10}}
-updated: {{day 7}}
+updated: {{day 6}}
 author: ada
 dispatched_task_id: null
 ---

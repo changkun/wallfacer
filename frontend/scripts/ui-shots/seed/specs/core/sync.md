@@ -1,5 +1,5 @@
 ---
-title: The same entries on two computers
+title: Entries on two computers
 status: drafted
 depends_on:
   - specs/api/device-sign-in.md
@@ -14,7 +14,7 @@ author: ada
 dispatched_task_id: null
 ---
 
-# The same entries on two computers
+# Entries on two computers
 
 A person who works on a laptop and a desktop wants one list of entries. Each computer keeps its own file and sends what is new to a small server, so tally still works without a network.
 

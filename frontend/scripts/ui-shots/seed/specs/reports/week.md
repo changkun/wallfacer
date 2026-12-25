@@ -7,7 +7,7 @@ affects:
   - internal/report/week.go
 effort: small
 created: {{day 22}}
-updated: {{day 3}}
+updated: {{day 2}}
 author: ada
 dispatched_task_id: null
 ---

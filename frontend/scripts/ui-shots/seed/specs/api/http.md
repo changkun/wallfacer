@@ -7,7 +7,7 @@ affects:
   - internal/api/
 effort: medium
 created: {{day 22}}
-updated: {{day 12}}
+updated: {{day 8}}
 author: ada
 dispatched_task_id: null
 ---
