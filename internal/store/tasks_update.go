@@ -265,6 +265,66 @@ func (s *Store) AccumulateSubAgentUsage(_ context.Context, id uuid.UUID, agent S
 	})
 }
 
+// Why MoveTask refuses.
+var (
+	ErrMoveTask  = errors.New("the task to move is not in the backlog")
+	ErrMoveAfter = errors.New("the task to move after is not another one in the backlog")
+)
+
+// MoveTask puts a backlog task right after another one, or first when after is
+// nil. The backlog is numbered anew from the top, so that no two tasks share a
+// place; when one of the new places cannot be saved, all stay where they were.
+func (s *Store) MoveTask(_ context.Context, id uuid.UUID, after *uuid.UUID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var backlog []Task
+	for taskID := range s.tasksByStatus[TaskStatusBacklog] {
+		if t := s.tasks[taskID]; t != nil && !t.Archived {
+			backlog = append(backlog, deepCloneTask(t))
+		}
+	}
+	slices.SortFunc(backlog, cmpTaskPositionCreatedAt)
+	from := slices.IndexFunc(backlog, func(t Task) bool { return t.ID == id })
+	if from < 0 {
+		return ErrMoveTask
+	}
+	moved := backlog[from]
+	backlog = slices.Delete(backlog, from, from+1)
+	to := 0
+	if after != nil {
+		to = 1 + slices.IndexFunc(backlog, func(t Task) bool { return t.ID == *after })
+		if to == 0 {
+			return ErrMoveAfter
+		}
+	}
+	backlog = slices.Insert(backlog, to, moved)
+
+	now := time.Now()
+	var changed []*Task
+	for i := range backlog {
+		t := &backlog[i]
+		if t.Position == i {
+			continue
+		}
+		t.Position, t.UpdatedAt = i, now
+		if err := s.saveTask(t); err != nil {
+			for _, saved := range changed {
+				if undoErr := s.saveTask(s.tasks[saved.ID]); undoErr != nil {
+					logger.Store.Error("put a task back to its place", "task", saved.ID, "error", undoErr)
+				}
+			}
+			return err
+		}
+		changed = append(changed, t)
+	}
+	for _, t := range changed {
+		s.tasks[t.ID] = t
+		s.notify(t, false)
+	}
+	return nil
+}
+
 // UpdateTaskPosition updates the task board column sort position.
 func (s *Store) UpdateTaskPosition(_ context.Context, id uuid.UUID, position int) error {
 	return s.mutateTask(id, func(t *Task) error {
