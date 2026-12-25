@@ -115,32 +115,58 @@ Plan also looks for complete specs whose `affects` files have changed since. It 
 
 Select some text of a spec and press **Comment**. A comment belongs to the lines you selected; its card is beside them, and the lines are marked. Threads can be answered, resolved and opened again. **Resolved** shows the resolved ones too.
 
-They are turned on under the text of a spec. When the lines of a comment are no longer in your copy of the spec, **Review** under the text lists it, to be resolved or filed away.
+The line under the text of a spec says when something is missing for them, and turns them on when they are off. When the lines of a comment are no longer in your copy of the spec, **Review** under the text lists it, to be resolved or filed away.
 
-Comments are not kept in the repository. A comment server passes them on to everybody in your organization at latere.ai who works on the same repository, that is, whose folder has the same git remote. Without an organization, they reach only your own computers. To write and read comments you need:
+Comments are not kept in the repository. A Wallfacer server passes them on to everybody in your organization on it who works on the same repository, that is, whose folder has the same git remote. There is no public server, so somebody in your team has to [run one](#running-a-server).
 
-- a comment server, named in the variable `WALLFACER_COORDINATION_URL`, for example in `~/.wallfacer/.env`. There is no public one, so somebody in your team has to run it. Until the variable is set, the line under a spec says so.
-- a [sign-in](getting-started.md#signing-in) to latere.ai.
+### Connecting to a server
 
-### Running a comment server
-
-The same program is the server. On a computer that all of you can reach:
+On your computer, run this command with the address of the server:
 
 ```bash
-WALLFACER_DATABASE_URL='postgres://user:password@localhost:5432/wallfacer' wallfacer web -addr :8080
+wallfacer auth login --server https://wallfacer.example.com
 ```
 
-Without `WALLFACER_DATABASE_URL` it keeps the comments in memory, and a restart loses them. That is enough to try it out.
+It opens a page of the server. Sign in there, check that the page shows the same code as the terminal, choose the organization to work for, and press **Connect**. A Wallfacer that is already running takes the connection up within a few seconds, and nobody has to sign in to the console for it.
 
-Open the address of the server in a browser. The page shows the line that everybody adds to `~/.wallfacer/.env` before starting Wallfacer again:
+The server learns the name of your computer, its version of Wallfacer and the git remotes of your workspaces. It gets your comments with the text of the spec that they are about, but no code, no tasks and no paths of your computer.
+
+`wallfacer auth whoami` says which server the computer is connected to and as whom, and `wallfacer auth logout` disconnects it. You can also disconnect a computer in the browser, on the server under **Account → Computers**. When you leave an organization, your computers that work for it are disconnected.
+
+Comments of others are shown as "Person 1", "Person 2" and so on; the server does not send their names yet.
+
+### Running a server
+
+The same program is the server. It needs a computer that all of you can reach, a PostgreSQL database, and a service that people sign in with, such as Google, GitHub or the sign-in of your company:
 
 ```bash
-WALLFACER_COORDINATION_URL=wss://comments.example.com/api/coordination/ws
+WALLFACER_URL=https://wallfacer.example.com \
+WALLFACER_DATABASE_URL='postgres://user:password@localhost:5432/wallfacer' \
+WALLFACER_SIGNIN=github \
+WALLFACER_SIGNIN_GITHUB_CLIENT_ID=… \
+WALLFACER_SIGNIN_GITHUB_CLIENT_SECRET=… \
+wallfacer web -addr :8080
 ```
 
-Wallfacer presents your sign-in to this address. Outside your own network, put the server behind a proxy that adds HTTPS and lets WebSocket connections through; the address then begins with `wss://`. Name only a server whose owner you trust.
+[Signing in](configuration.md#signing-in) says how to get the last two, and [wallfacer web](configuration.md#wallfacer-web) lists all variables. Without a database the server keeps everything in memory, and a restart loses it: people, organizations, connected computers and comments. That is enough to try it out.
 
-Anyone with an account at latere.ai who can reach the server can connect to it. They see the comments of their own organization only. All variables of the server are in [Configuration](configuration.md#wallfacer-web).
+Put the server behind a proxy that adds HTTPS and lets WebSocket connections through.
+
+On the server, everybody who signs in has an organization of their own. To work together, one of you opens the menu at the top right, chooses **New organization…**, and creates a link for each of the others under **Invitations**. A link lets one person join, within seven days. Owners can also change the role of members and remove them.
+
+### With an account at latere.ai
+
+People with an account at latere.ai can connect to a server without signing in on it. This works on each `wallfacer web`, also on one without `WALLFACER_SIGNIN`:
+
+1. Add the address of the server to `~/.wallfacer/.env` and start Wallfacer again:
+
+   ```bash
+   WALLFACER_COORDINATION_URL=wss://wallfacer.example.com/api/coordination/ws
+   ```
+
+2. [Sign in to latere.ai](getting-started.md#signing-in) in the console.
+
+Comments then reach the people of your organization at latere.ai, and without one only your own computers. They do not reach those who are connected as described above. Wallfacer presents your sign-in to this address, so name only a server whose owner you trust. A computer that is connected with `wallfacer auth login --server` uses that connection and not this one.
 
 ## Documents without a header
 

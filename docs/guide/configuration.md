@@ -186,19 +186,32 @@ Output marks passing checks `[ok]`, issues `[!]`, and unconfigured optional item
 
 ### wallfacer auth
 
-Sign the CLI (and the local web UI) in to auth.latere.ai using the device-authorization flow. The token is stored at `<UserConfigDir>/latere/token.json`, shared with the `latere` CLI.
+Connect this computer to a [server](#wallfacer-web), or sign in at latere.ai.
 
 ```
-wallfacer auth login    # Sign in (opens a browser for confirmation)
-wallfacer auth logout   # Remove the locally stored token
-wallfacer auth whoami   # Print the saved principal_id and org_id and the token's expiry
+wallfacer auth login --server <address>   # Connect this computer to a server
+wallfacer auth login                      # Sign in at latere.ai
+wallfacer auth logout                     # Undo both
+wallfacer auth whoami                     # Print who you are there
 ```
 
-Login flags: `-auth-url` (default `https://auth.latere.ai`), `-client-id` (default `wallfacer-cli`), `-scopes`, `-org` (scope the login to an organization), `-personal` (force personal context), `-no-browser` (print the verification URL instead of opening it).
+Both ways to log in open a page in the browser, where you confirm a code. [Connecting to a server](plan.md#connecting-to-a-server) describes the first.
+
+| Flag | Command | Description |
+|---|---|---|
+| `-server <address>` | `login` | Server to connect to, such as `https://wallfacer.example.com` |
+| `-name` | `login -server` | What the server calls this computer. The default is its own name |
+| `-server` | `logout` | Only disconnect from the server, and stay signed in at latere.ai |
+| `-no-browser` | `login` | Print the address of the page and do not open it |
+| `-env-file` | all | Env file of the Wallfacer that is connected, as for `wallfacer run` |
+| `-org`, `-personal` | `login` at latere.ai | Sign in for an organization, or for none |
+| `-auth-url`, `-client-id`, `-scopes` | `login` at latere.ai | Another service of the same kind (default `https://auth.latere.ai`), its client (default `wallfacer-cli`), and what to ask it for |
+
+`whoami` asks the server whether the computer is still connected. The sign-in at latere.ai is shared with the `latere` command.
 
 ### wallfacer web
 
-Start a comment server. It shares [comments on specs](plan.md#comments) between people who work on the same repository, each with a Wallfacer of their own, and does nothing else: it has no console and runs no tasks. How to set one up is in [Plan](plan.md#running-a-comment-server).
+Start a server for several people. They sign in to it with an account that they already have, belong to organizations, and connect their computers, on each of which a Wallfacer of their own runs. [Comments on specs](plan.md#comments) go over the server. It runs no tasks. How to set one up is in [Plan](plan.md#running-a-server).
 
 ```
 wallfacer web [flags]
@@ -212,14 +225,20 @@ It reads its settings from the environment only, not from `~/.wallfacer/.env`:
 
 | Variable | Default | Description |
 |---|---|---|
-| `WALLFACER_DATABASE_URL` | | PostgreSQL database for the comments. Without it, or when it cannot be reached at the start, comments are kept in memory and lost with a restart |
+| `WALLFACER_DATABASE_URL` | | PostgreSQL database for people, organizations, computers and comments. Without it all of this is kept in memory and lost with a restart |
 | `WALLFACER_DATABASE_POOL_URL` | | Address of a connection pooler in front of that database, if there is one |
+| `WALLFACER_URL`, `WALLFACER_SIGNIN…` | | How people sign in, see [below](#signing-in). Without them the server only passes on the comments of people with an account at latere.ai, and its page says what to set |
+
+Computers that are [signed in at latere.ai](plan.md#with-an-account-at-latereai) can connect too. These variables say which sign-ins the server accepts from them:
+
+| Variable | Default | Description |
+|---|---|---|
 | `AUTH_AUDIENCE` | `AUTH_CLIENT_ID`, or `wallfacer` | Whom a sign-in has to be meant for. It has to be the value that the connecting Wallfacers use, which is `wallfacer` unless they set `AUTH_AUDIENCE` or `AUTH_CLIENT_ID` |
 | `AUTH_URL` | `https://auth.latere.ai` | Service that signs people in |
 | `AUTH_JWKS_URL` | derived from `AUTH_URL` | Address of the public keys of that service |
 | `AUTH_ISSUER` | | Issuer a sign-in must come from; not checked when empty |
 
-`GET /` shows the value of `WALLFACER_COORDINATION_URL` that leads to the server. Behind a proxy it is right when the proxy passes on `Host` and sets `X-Forwarded-Proto`. `/livez` and `/readyz` are for health checks.
+Put the server behind a proxy that adds HTTPS and lets WebSocket connections through. `/livez` and `/readyz` are for health checks. Run one process only: a second one does not get the comments that arrive at the first.
 
 #### Signing in
 
@@ -248,7 +267,7 @@ WALLFACER_SIGNIN_COMPANY_CLIENT_ID=…
 WALLFACER_SIGNIN_COMPANY_NAME=Example Inc.
 ```
 
-The server does not start when a setting is missing or wrong, and says which one. People, organizations and sessions are kept in the database of `WALLFACER_DATABASE_URL`.
+The server does not start when one of these settings is missing or wrong, and says which one. It does not start either while the database in `WALLFACER_DATABASE_URL` cannot be used, because it would know nobody. An address without `https://` works, but others on the network can then take over a sign-in, so use one only to try the server out.
 
 A sign-in asks for the name, the email address and the picture of a person, and for no access to anything they have there. The email address is shown to the members of their organizations and is not used to recognize them: whoever signs in with two services has two accounts, unless they add the second service under **Account → Ways to sign in**.
 
@@ -348,12 +367,12 @@ Where a variable is read from depends on what it is for:
 | `WALLFACER_PROMPT_HISTORY_LIMIT` | | Cap on retained prompt revisions per task |
 | `WALLFACER_RETRY_HISTORY_LIMIT` | | Cap on retained retry records per task |
 | `WALLFACER_REFINE_SESSIONS_LIMIT` | | Cap on retained refine sessions per task |
-| `WALLFACER_COORDINATION_URL` | | Address of the comment server that shares [comments on specs](plan.md#comments), `wss://<host>/api/coordination/ws`. Without it there are no comments, and Wallfacer connects to no such server |
-| `WALLFACER_COORDINATION` | on | Set `0` to keep a signed-in Wallfacer from connecting to the comment server until somebody turns comments on in Plan |
+| `WALLFACER_COORDINATION_URL` | | Address of a server that shares [comments on specs](plan.md#with-an-account-at-latereai) between people with an account at latere.ai, `wss://<host>/api/coordination/ws`. It is not needed on a computer that is connected with `wallfacer auth login --server`, and has no effect there |
+| `WALLFACER_COORDINATION` | on | Set `0` to keep Wallfacer from connecting to a server until somebody turns comments on in Plan |
 
 ### Sign-in (OIDC)
 
-`wallfacer run` fills these with the public secret-less client against `https://auth.latere.ai`; explicit values take precedence. `AUTH_URL`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_REDIRECT_URL`, `AUTH_COOKIE_KEY` (auto-generated at `~/.wallfacer/cookie-key` for the public client), `AUTH_ISSUER`, and `AUTH_JWKS_URL`.
+`wallfacer run` offers no sign-in unless one of these variables or `WALLFACER_COORDINATION_URL` is set. `AUTH_URL=https://auth.latere.ai` is enough for an account at latere.ai: what is not set is filled in for its public client, which has no secret. The variables are `AUTH_URL`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_REDIRECT_URL`, `AUTH_COOKIE_KEY` (auto-generated at `~/.wallfacer/cookie-key` for the public client), `AUTH_AUDIENCE` (whom a token for the API has to be made out to, by default the client ID), `AUTH_ISSUER`, and `AUTH_JWKS_URL`.
 
 `AUTH_REDIRECT_URL` defaults to `http://localhost:<port>/callback` for the requested listen port. When that port is taken, for instance by another Wallfacer instance on the same machine, `wallfacer run` starts on a free port and the default callback URL no longer leads to it. Sign-in by browser redirect is off on such an instance: the server logs a warning at startup, `/login` and organization switching answer the error `redirect_sign_in_unavailable`, and the account menu shows the reason. Device-code sign-in from the account menu and `wallfacer auth login` work on any port. An explicitly set `AUTH_REDIRECT_URL` is used as given, whatever port the server is on.
 
@@ -372,6 +391,8 @@ Where a variable is read from depends on what it is for:
 | `~/.wallfacer/prompts/` | System prompt template overrides |
 | `~/.wallfacer/agent-sessions/` | Chat and Plan session history |
 | `~/.wallfacer/github.secret` | The connection to GitHub, unless it is in the keyring |
+| `~/.wallfacer/server.json` | The server that this computer is connected to, and as whom |
+| `~/.wallfacer/server.secret` | The token for that server, unless it is in the keyring |
 | `~/.wallfacer/cookie-key` | Session cookie encryption key |
 | `~/.wallfacer/tmp/` | Scratch space |
 | `<UserConfigDir>/latere/token.json` | latere.ai sign-in token, shared with the `latere` CLI |

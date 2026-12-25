@@ -44,12 +44,19 @@ If a task fails, its card says why; **Resume** and **Run again** try it again.
 
 ## Signing in
 
-Everything above works without an account. If you sign in to latere.ai, from the menu at the bottom of the navigation, you can also:
+Everything above works without an account, and Wallfacer asks for none. To share [comments on specs](plan.md#comments) with others, connect the computer to a server that one of you runs:
 
-- share comments on specs with others, over a [comment server of your own](plan.md#comments),
-- work for an organization, whose tasks its members see.
+```bash
+wallfacer auth login --server https://wallfacer.example.com
+```
 
-The console shows a code to confirm in the browser. On a computer without a browser, use `wallfacer auth login`. The sign-in is shared with the `latere` command.
+If you have an account at latere.ai, you can use it as well. Add this line to `~/.wallfacer/.env` and start Wallfacer again:
+
+```
+AUTH_URL=https://auth.latere.ai
+```
+
+Then sign in from the menu at the bottom of the navigation. The console shows a code to confirm in the browser. On a computer without a browser, use `wallfacer auth login`. You can then work for an organization there: new tasks and workspaces belong to it, and you see only its own while it is chosen. The sign-in is shared with the `latere` command.
 
 ## Where things are kept
 
