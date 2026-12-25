@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createApp, h, nextTick, type App } from 'vue';
+import { createApp, h, nextTick, ref, type App } from 'vue';
 import AppMenu, { type MenuItem } from './AppMenu.vue';
 
 const items: MenuItem[] = [
@@ -55,5 +55,18 @@ describe('AppMenu', () => {
     expect(chosen).toEqual(['edit']);
     expect(document.querySelector('[role="menu"]')).toBeNull();
     expect(document.activeElement).toBe(button);
+  });
+
+  it('can be opened by its screen, and says when it closes', async () => {
+    const open = ref(false);
+    app = createApp({ render: () => h(AppMenu, { items, label: 'More', open: open.value, 'onUpdate:open': (on: boolean) => { open.value = on; } }) });
+    app.mount(document.body.appendChild(document.createElement('div')));
+    open.value = true;
+    await settle();
+    expect(focused()).toBe('Edit');
+    press('Escape');
+    await settle();
+    expect(open.value).toBe(false);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
   });
 });

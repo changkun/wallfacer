@@ -30,8 +30,9 @@ const props = withDefaults(defineProps<{
   disabled?: boolean;
 }>(), { icon: 'more', align: 'end', buttonClass: 'icon-btn' });
 const emit = defineEmits<{ select: [Id] }>();
+/** For a screen that opens the menu by a key of its own. */
+const open = defineModel<boolean>('open', { default: false });
 
-const open = ref(false);
 const button = ref<HTMLElement | null>(null);
 const list = ref<HTMLElement | null>(null);
 const menuId = useId();
