@@ -5,9 +5,13 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { renderMarkdown } from '../lib/markdown';
 import { enhanceMermaid } from '../lib/mermaidRender';
 
-const props = defineProps<{ text: string }>();
+const props = defineProps<{
+  text: string;
+  /** A person typed it here: each line stays a line, as it was in the field. */
+  typed?: boolean;
+}>();
 const host = ref<HTMLElement | null>(null);
-const html = computed(() => renderMarkdown(props.text));
+const html = computed(() => renderMarkdown(props.text, props.typed));
 watch(html, async () => {
   await nextTick();
   void enhanceMermaid(host.value);

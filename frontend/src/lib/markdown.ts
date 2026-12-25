@@ -84,9 +84,14 @@ files.renderer.rules.image = (tokens, i, options, env, self) => {
   return `<span class="doc-shot">${one('light', name)}${one('dark', name.replace(/(\.[a-z0-9]+)$/i, '-dark$1'))}</span>`;
 };
 
-/** What a person or an agent wrote, as HTML that is safe to put in the page. */
-export function renderMarkdown(text: string): string {
-  return said.render(text);
+said.renderer.rules.softbreak = (_tokens, _i, _options, env: { lines?: boolean }) => (env.lines ? '<br>\n' : '\n');
+
+/**
+ * What a person or an agent wrote, as HTML that is safe to put in the page. With
+ * lines, the end of a line in a paragraph is one in the page as well.
+ */
+export function renderMarkdown(text: string, lines = false): string {
+  return said.render(text, { lines });
 }
 
 /** A file, as HTML that is safe to put in the page. */
