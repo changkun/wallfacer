@@ -31,6 +31,8 @@ type noSubtreeFS struct{ fstest.MapFS }
 
 func (noSubtreeFS) Sub(string) (fs.FS, error) { return nil, errors.New("no subtree") }
 
+func noSettings(*http.Request) Settings { return Settings{} }
+
 func get(h http.Handler, target string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
@@ -41,7 +43,7 @@ func get(h http.Handler, target string) *httptest.ResponseRecorder {
 // cache may keep it.
 func TestMount_Addresses(t *testing.T) {
 	mux := http.NewServeMux()
-	if err := Mount(mux, builtFrontend(), WritePage); err != nil {
+	if err := Mount(mux, builtFrontend(), noSettings); err != nil {
 		t.Fatal(err)
 	}
 	tests := []struct {
@@ -89,7 +91,7 @@ func TestMount_WithoutABuild(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			mux := http.NewServeMux()
-			if err := Mount(mux, frontend, WritePage); err == nil {
+			if err := Mount(mux, frontend, noSettings); err == nil {
 				t.Error("Mount = nil, want an error")
 			}
 			for _, target := range []string{"/", "/assets/app.js"} {
@@ -98,5 +100,26 @@ func TestMount_WithoutABuild(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The settings are a script of the page. Text in them ends neither the string
+// nor the script.
+func TestMount_TellsThePageItsSettings(t *testing.T) {
+	mux := http.NewServeMux()
+	build := fstest.MapFS{"frontend/dist/index.html": {Data: []byte("<head></head><body></body>")}}
+	err := Mount(mux, build, func(r *http.Request) Settings {
+		return Settings{ServerAPIKey: r.URL.Query().Get("key"), Version: `v1"</script><b>`}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for target, want := range map[string]string{
+		"/board":       `<head><script>window.__WALLFACER__={"version":"v1\"\u003c/script\u003e\u003cb\u003e"};</script></head>`,
+		"/board?key=k": `<head><script>window.__WALLFACER__={"serverApiKey":"k","version":"v1\"\u003c/script\u003e\u003cb\u003e"};</script></head>`,
+	} {
+		if body := get(mux, target).Body.String(); !strings.HasPrefix(body, want) {
+			t.Errorf("GET %s = %s, want %s", target, body, want)
+		}
 	}
 }

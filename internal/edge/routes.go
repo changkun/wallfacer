@@ -47,7 +47,7 @@ func mountConsole(mux *http.ServeMux, vueDist fs.FS, data IndexViewData) {
 	if vueDist == nil {
 		return
 	}
-	if err := webserver.Mount(mux, vueDist, consolePage(data)); err != nil {
+	if err := webserver.Mount(mux, vueDist, consoleSettings(data)); err != nil {
 		logger.Main.Warn("the console is not served; run 'cd frontend && bun run build'", "error", err)
 	}
 }

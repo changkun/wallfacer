@@ -571,8 +571,8 @@ func TestRoutes_ServesVueSPA(t *testing.T) {
 		if strings.Contains(body, "test-key") {
 			t.Fatalf("GET %s (remote peer): server API key leaked to an anonymous caller: %q", path, body)
 		}
-		if !strings.Contains(body, `serverApiKey:""`) {
-			t.Fatalf("GET %s (remote peer): expected empty serverApiKey, got %q", path, body)
+		if strings.Contains(body, "serverApiKey") {
+			t.Fatalf("GET %s (remote peer): the page speaks of a key that it does not have: %q", path, body)
 		}
 	}
 

@@ -18,15 +18,16 @@ func TestPolicy_AllowsTheScriptsOfThePageOnly(t *testing.T) {
 		page = "<!doctype html><head><script>\n  boot()\n</script><script type=\"module\" src=\"/assets/app.js\"></script></head>" +
 			"<body><SCRIPT id=\"data\">more()</SCRIPT></body>"
 		boot = "'sha256-DfLRn9JV9ClbJp2n5/IYCUOpB1lS6WQAkhExW1BMlxk='"
+		told = "'sha256-xvDgwwz6oeIv2cG2Ay+aEx7TGcl2cDHkvmB3r4GcWqA='" // its settings
 		more = "'sha256-tQCBHdhZF+YZA1SfmY9EcKxkOEB4SQok5ogPYW6m+QI='"
 	)
 	mux := http.NewServeMux()
-	if err := Mount(mux, fstest.MapFS{"frontend/dist/index.html": {Data: []byte(page)}}, WritePage); err != nil {
+	if err := Mount(mux, fstest.MapFS{"frontend/dist/index.html": {Data: []byte(page)}}, noSettings); err != nil {
 		t.Fatal(err)
 	}
 	answer := get(mux, "/board")
 	scripts, _, _ := strings.Cut(answer.Header().Get("Content-Security-Policy"), ";")
-	if want := "script-src 'self' " + boot + " " + more; scripts != want {
+	if want := "script-src 'self' " + boot + " " + told + " " + more; scripts != want {
 		t.Errorf("scripts = %s\nwant      %s", scripts, want)
 	}
 	if got := answer.Header().Get("Referrer-Policy"); got != "same-origin" {

@@ -5,21 +5,25 @@
 package webserver
 
 import (
+	"encoding/json/v2"
 	"fmt"
 	"io/fs"
 	"net/http"
 	"path"
 	"strings"
+
+	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // Mount serves the frontend built into frontend/dist of build for every GET
 // that mux has no better pattern for: a file of the build, the page for an
 // address without a file extension, and 404 for the rest. The page answers
 // addresses it does not know as well, because routing is done in the browser.
-// write sends the page to its caller.
+// settings returns what the page is told by the one who serves it.
 //
 // Without a build nothing is mounted and the error says what is missing.
-func Mount(mux *http.ServeMux, build fs.FS, write func(w http.ResponseWriter, r *http.Request, page string)) error {
+func Mount(mux *http.ServeMux, build fs.FS, settings func(r *http.Request) Settings) error {
 	dist, err := fs.Sub(build, "frontend/dist")
 	if err != nil {
 		return fmt.Errorf("frontend: %w", err)
@@ -28,10 +32,18 @@ func Mount(mux *http.ServeMux, build fs.FS, write func(w http.ResponseWriter, r 
 	if err != nil {
 		return fmt.Errorf("frontend is not built: %w", err)
 	}
+	write := func(w http.ResponseWriter, r *http.Request) {
+		text, err := configured(string(page), settings(r))
+		if err != nil {
+			failure.Internal.AnswerStranger(w, r, err)
+			return
+		}
+		writePage(w, text)
+	}
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 		if name == "" || name == "index.html" {
-			write(w, r, string(page))
+			write(w, r)
 			return
 		}
 		if info, err := fs.Stat(dist, name); err == nil && !info.IsDir() {
@@ -45,15 +57,34 @@ func Mount(mux *http.ServeMux, build fs.FS, write func(w http.ResponseWriter, r 
 			http.NotFound(w, r)
 			return
 		}
-		write(w, r, string(page))
+		write(w, r)
 	})
 	return nil
 }
 
-// WritePage answers with page and the policy that goes with it. No cache keeps
+// Settings are what the console learns from the page itself, before it asks for
+// anything. It finds them as window.__WALLFACER__.
+type Settings struct {
+	// ServerAPIKey opens the API of a server that runs agents.
+	ServerAPIKey string `json:"serverApiKey,omitempty"`
+	// Server is set on the server where people meet, whose pages are others.
+	Server  bool   `json:"server,omitzero"`
+	Version string `json:"version"` // of the program, empty in a development build
+}
+
+func configured(page string, settings Settings) (string, error) {
+	text, err := json.Marshal(settings, jsonopt.Write)
+	if err != nil {
+		return "", fmt.Errorf("write the settings into the page: %w", err)
+	}
+	return strings.Replace(page, "</head>", "<script>window.__WALLFACER__="+string(text)+";</script></head>", 1), nil
+}
+
+// writePage answers with page and the policy that goes with it. No cache keeps
 // it, so that the next build is picked up with the assets it names. Its address
-// can hold the server key, so other websites do not get to see it.
-func WritePage(w http.ResponseWriter, _ *http.Request, page string) {
+// can hold a secret, such as the server key or that of an invitation, so other
+// websites do not get to see it.
+func writePage(w http.ResponseWriter, page string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Security-Policy", policyFor(page))
