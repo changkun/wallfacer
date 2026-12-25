@@ -100,6 +100,13 @@ func (r *CommentRelay) apply(ev speccomment.Event) {
 	}
 }
 
+// Forget drops the threads. They were for the login that they came with.
+func (r *CommentRelay) Forget() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	clear(r.threads)
+}
+
 // ThreadsForRepo returns a snapshot of the cached threads for a repo, sorted by
 // id (ULID = creation order). Includes resolved/orphaned/outdated threads so the
 // caller can build the inline view and the triage list from one set.

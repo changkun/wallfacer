@@ -351,7 +351,7 @@ func TestCommand_SpecCommentOverAServerOfTheirOwn(t *testing.T) {
 	ada := arrive(t, web, company, "Ada")
 	var me struct{ ID, Open string }
 	ada.ask(t, http.MethodGet, "/api/me", "", &me)
-	s, dir := startRunOnASpec(t)
+	s, dir := startRunOnASpec(t, "AUTH_URL=")
 	s.waitForCoordination(t, coordination{State: "no-server"})
 
 	in := "/api/o/local/w/" + workspacetest.ID
@@ -386,8 +386,17 @@ func TestCommand_SpecCommentOverAServerOfTheirOwn(t *testing.T) {
 	logInAt(t, dir, ada, me.Open)
 	s.waitForCoordination(t, connected)
 
+	// The comments were for the person who had joined.
+	comments := func() (list struct{ Threads []speccomment.Thread }) {
+		s.getJSON(t, in+"/spec-comments", &list)
+		return list
+	}
+	if n := len(comments().Threads); n != 1 {
+		t.Errorf("%d threads, want the one that was accepted", n)
+	}
 	auth(dir, "logout", "--server")
 	s.waitForCoordination(t, coordination{State: "no-server"})
+	waittest.For(t, 10*time.Second, func() bool { return len(comments().Threads) == 0 })
 }
 
 // TestCommand_SpecCommentRoundTrip posts a comment on one board and reads it

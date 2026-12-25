@@ -121,6 +121,7 @@ func startCoordination(ctx context.Context, h *handler.Handler, configDir, envFi
 		// Coordinator pushes flow into the relay (cache + browser SSE), browser ops
 		// flow up via the connector's Send.
 		OnInbound: relay.HandleInbound,
+		Forget:    relay.Forget,
 		Logger:    logger.Main,
 	})
 	gate.connected = connector.Connected

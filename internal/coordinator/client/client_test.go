@@ -233,10 +233,11 @@ func TestConnectorFollowsTheLogin(t *testing.T) {
 	t.Cleanup(refusing.Close)
 
 	var access atomic.Value
-	var asked atomic.Int32
+	var asked, forgotten atomic.Int32
 	access.Store(Access{URL: "ws" + strings.TrimPrefix(refusing.URL, "http"), Token: "old", Login: "refused"})
 	c := NewConnector(Config{
 		Access:      func() (Access, bool) { asked.Add(1); return access.Load().(Access), true },
+		Forget:      func() { forgotten.Add(1) },
 		OptedIn:     func() bool { return true },
 		Manifest:    manifestFor("inst_client"),
 		BaseBackoff: time.Hour,
@@ -252,14 +253,20 @@ func TestConnectorFollowsTheLogin(t *testing.T) {
 
 	access.Store(Access{URL: first, Token: "tok", Login: "first"})
 	waittest.For(t, 5*time.Second, func() bool { return connected(atFirst) == 1 })
-	held := atFirst.InstancesForRemote(testRemote)[0]
+	held, forgot := atFirst.InstancesForRemote(testRemote)[0], forgotten.Load()
 	access.Store(Access{URL: first, Token: "renewed", Login: "first"})
 	before := asked.Load()
 	waittest.For(t, 5*time.Second, func() bool { return asked.Load() > before+1 })
 	if now := atFirst.InstancesForRemote(testRemote); len(now) != 1 || now[0].Conn != held.Conn {
 		t.Error("the connection ended with the token that was renewed")
 	}
+	if forgotten.Load() != forgot {
+		t.Error("what arrived was forgotten with the token that was renewed")
+	}
 
 	access.Store(Access{URL: second, Token: "tok", Login: "second"})
 	waittest.For(t, 5*time.Second, func() bool { return connected(atSecond) == 1 && connected(atFirst) == 0 })
+	if forgotten.Load() != forgot+1 {
+		t.Errorf("what arrived before was forgotten %d times, want once", forgotten.Load()-forgot)
+	}
 }

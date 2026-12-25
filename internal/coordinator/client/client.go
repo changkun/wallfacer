@@ -65,7 +65,8 @@ type Access struct {
 	URL   string
 	Token string
 	// Login names what the token stands for: who, and at which server. It stays
-	// when a token is renewed. A connection ends once the login is another one.
+	// when a token is renewed, and while there is none for a moment. A connection
+	// ends once the login is another one. It is empty when there is none.
 	Login string
 }
 
@@ -74,9 +75,12 @@ type Access struct {
 // refresh, another login or an opt-in toggle is picked up without restarting
 // Run. A change of the workspaces is sent at once by Announce.
 type Config struct {
-	// Access returns where to connect now. It is false when the instance is
-	// signed in nowhere.
+	// Access returns where to connect now. It is false when there is no token.
 	Access func() (Access, bool)
+	// Forget is called when the login is another one or none, and when the
+	// instance opts out: what has arrived until then was for the login before.
+	// Optional.
+	Forget func()
 	// OptedIn reports the coordination opt-in (the data-boundary gate).
 	OptedIn func() bool
 	// Manifest builds the registration frame, sent first on every connection
@@ -138,6 +142,9 @@ func NewConnector(cfg Config) *Connector {
 	if cfg.Rand == nil {
 		cfg.Rand = rand.Float64
 	}
+	if cfg.Forget == nil {
+		cfg.Forget = func() {}
+	}
 	return &Connector{cfg: cfg}
 }
 
@@ -152,8 +159,9 @@ func (c *Connector) access() (Access, bool) {
 }
 
 // Run drives the connect/reconnect loop until ctx is cancelled. It is the only
-// public entry point; call it in a goroutine. While the gate is closed it idles; while open it holds a connection
-// and reconnects with full-jitter exponential backoff on every drop.
+// public entry point; call it in a goroutine. While the gate is closed it
+// idles; while open it holds a connection and reconnects with full-jitter
+// exponential backoff on every drop.
 func (c *Connector) Run(ctx context.Context) {
 	schedule := retry.Policy{Base: c.cfg.BaseBackoff, Max: c.cfg.MaxBackoff, Jitter: -1}
 	failures, last := 0, ""
@@ -162,16 +170,17 @@ func (c *Connector) Run(ctx context.Context) {
 			return
 		}
 		access, ok := c.access()
+		if access.Login != last {
+			c.cfg.Forget()
+			// What was refused before says nothing about this login.
+			failures, last = 0, access.Login
+			c.authRejected.Store(false)
+		}
 		if !ok {
 			if wait.Sleep(ctx, disabledRecheck) != nil {
 				return
 			}
 			continue
-		}
-		if access.Login != last {
-			// What was refused before says nothing about this login.
-			failures, last = 0, access.Login
-			c.authRejected.Store(false)
 		}
 		connected := c.connectOnce(ctx, access)
 		if ctx.Err() != nil {
@@ -200,7 +209,7 @@ func (c *Connector) rest(ctx context.Context, d time.Duration, login string) err
 		if err := wait.Sleep(ctx, min(left, enabledRecheck)); err != nil {
 			return err
 		}
-		if access, ok := c.access(); ok && access.Login != login {
+		if access, _ := c.access(); access.Login != login {
 			return nil
 		}
 	}
