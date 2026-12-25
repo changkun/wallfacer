@@ -59,8 +59,11 @@ func tableExists(ctx context.Context, t *testing.T, pool *pgxpool.Pool, name str
 	return present
 }
 
-// TestNew_AppliesMigrations: New on an empty database creates the comment tables
-// and stamps version 1.
+// latest is the number of the last migration.
+const latest = 2
+
+// TestNew_AppliesMigrations: New on an empty database creates the tables and
+// stamps the latest version.
 func TestNew_AppliesMigrations(t *testing.T) {
 	ctx := context.Background()
 	dsn := postgrestest.URL(t)
@@ -74,14 +77,14 @@ func TestNew_AppliesMigrations(t *testing.T) {
 	if !tableExists(ctx, t, st.Pool(), "spec_comment_threads") || !tableExists(ctx, t, st.Pool(), "spec_comments") {
 		t.Fatal("comment tables not created")
 	}
-	if v, dirty := schemaVersion(ctx, t, st.Pool()); v != 1 || dirty {
-		t.Fatalf("version = %d dirty = %v, want 1 clean", v, dirty)
+	if v, dirty := schemaVersion(ctx, t, st.Pool()); v != latest || dirty {
+		t.Fatalf("version = %d dirty = %v, want %d clean", v, dirty, latest)
 	}
 }
 
 // TestNew_ExistingTablesUpgrade is the case that matters: a deployment that ran
 // the original inline schema has the tables but no schema_migrations row. New
-// must run 000001 against it as a no-op that stamps version 1, never erroring or
+// must run 000001 against it as a no-op and go on from there, never erroring or
 // going dirty. It fails if 000001 is ever rewritten to non-idempotent DDL.
 func TestNew_ExistingTablesUpgrade(t *testing.T) {
 	ctx := context.Background()
@@ -101,13 +104,13 @@ func TestNew_ExistingTablesUpgrade(t *testing.T) {
 		t.Fatalf("New against existing tables: %v", err)
 	}
 	defer st.Close()
-	if v, dirty := schemaVersion(ctx, t, st.Pool()); v != 1 || dirty {
-		t.Fatalf("version = %d dirty = %v, want 1 clean", v, dirty)
+	if v, dirty := schemaVersion(ctx, t, st.Pool()); v != latest || dirty {
+		t.Fatalf("version = %d dirty = %v, want %d clean", v, dirty, latest)
 	}
 }
 
 // TestNew_Idempotent: a second New against an already-migrated database is a
-// no-op (ErrNoChange tolerated) and keeps version 1.
+// no-op (ErrNoChange tolerated) and keeps the version.
 func TestNew_Idempotent(t *testing.T) {
 	ctx := context.Background()
 	dsn := postgrestest.URL(t)
@@ -123,13 +126,13 @@ func TestNew_Idempotent(t *testing.T) {
 		t.Fatalf("New 2 (should be a no-op): %v", err)
 	}
 	defer st2.Close()
-	if v, dirty := schemaVersion(ctx, t, st2.Pool()); v != 1 || dirty {
-		t.Fatalf("version = %d dirty = %v after re-run, want 1 clean", v, dirty)
+	if v, dirty := schemaVersion(ctx, t, st2.Pool()); v != latest || dirty {
+		t.Fatalf("version = %d dirty = %v after re-run, want %d clean", v, dirty, latest)
 	}
 }
 
-// TestDownMigration: the 000001 down migration drops both tables, child first,
-// with no foreign-key error.
+// TestDownMigration: the down migrations drop every table, child first, with no
+// foreign-key error.
 func TestDownMigration(t *testing.T) {
 	ctx := context.Background()
 	dsn := postgrestest.URL(t)
@@ -155,7 +158,11 @@ func TestDownMigration(t *testing.T) {
 		t.Fatalf("pool: %v", err)
 	}
 	defer pool.Close()
-	if tableExists(ctx, t, pool, "spec_comments") || tableExists(ctx, t, pool, "spec_comment_threads") {
-		t.Fatal("down migration left tables behind")
+	var left int
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'schema_migrations'").Scan(&left); err != nil {
+		t.Fatal(err)
+	}
+	if left != 0 {
+		t.Fatalf("the down migrations left %d tables behind", left)
 	}
 }
