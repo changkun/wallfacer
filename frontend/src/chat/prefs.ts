@@ -13,7 +13,8 @@ export type SendWith = 'enter' | 'cmd-enter';
 export const useChatPrefs = defineStore('chatPrefs', () => {
   const config = useConfigStore();
   const chosen = ref(getStored(HARNESS) ?? '');
-  const harnesses = computed(() => harnessChoices(config.server));
+  // Topos runs inside the server and works on tasks only.
+  const harnesses = computed(() => harnessChoices(config.server).filter((h) => h.value !== 'topos'));
   /** The chosen harness while it can be used, else the one of the settings, else any; '' before the settings are there. */
   const harness = computed({
     get() {

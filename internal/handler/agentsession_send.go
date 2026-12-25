@@ -25,6 +25,8 @@ var (
 		"The message is empty. Write something first.")
 	failChatTwoSubjects = newFailure(http.StatusUnprocessableEntity, "chat_two_subjects",
 		"A message can be about a spec or about a task, but not about both.")
+	failChatHarness = newFailure(http.StatusUnprocessableEntity, "chat_harness_unavailable",
+		"This harness works on tasks only and cannot answer in a chat. Choose another one.")
 	failChatAboutTask = newFailure(http.StatusConflict, "chat_about_task",
 		"This chat is about a task. Start a new chat to work on specs.")
 	failChatAboutSpecs = newFailure(http.StatusConflict, "chat_about_specs",
@@ -70,6 +72,8 @@ func (h *Handler) startTurn(ctx context.Context, chats *agentsession.Manager, id
 		return &refusal{failure: failChatMessageEmpty}
 	case req.FocusedSpec != "" && req.FocusedTask != "":
 		return &refusal{failure: failChatTwoSubjects}
+	case harness.InProcess(harness.ID(req.Harness)):
+		return &refusal{failure: failChatHarness}
 	}
 	task, refused := h.findChatTask(ctx, req.FocusedTask)
 	if refused != nil {
