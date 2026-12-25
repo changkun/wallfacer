@@ -257,7 +257,7 @@ var TaskMachine = statemachine.New(map[TaskStatus][]TaskStatus{
 	TaskStatusInProgress: {TaskStatusBacklog, TaskStatusWaiting, TaskStatusCommitting, TaskStatusFailed, TaskStatusCancelled},
 	TaskStatusCommitting: {TaskStatusDone, TaskStatusWaiting, TaskStatusInProgress}, // accepted work never fails
 	TaskStatusWaiting:    {TaskStatusInProgress, TaskStatusCommitting, TaskStatusCancelled},
-	TaskStatusFailed:     {TaskStatusInProgress, TaskStatusBacklog, TaskStatusCancelled},
+	TaskStatusFailed:     {TaskStatusInProgress, TaskStatusCommitting, TaskStatusBacklog, TaskStatusCancelled},
 	TaskStatusDone:       {TaskStatusCancelled},
 	TaskStatusCancelled:  {TaskStatusBacklog},
 })

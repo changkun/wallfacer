@@ -161,6 +161,64 @@ func TestStopLanding(t *testing.T) {
 	}
 }
 
+// Work in a pull request was accepted and stays so: what its agent changes after a
+// review goes there again, also when a person has asked for it, and a restart
+// forgets nothing.
+func TestWaitForHost(t *testing.T) {
+	b := accepted(t)
+	first := b.task().Landing.AcceptedAt
+	must(t, b.ReturnToAgent(t.Context(), b.id, fromWallfacer(store.AboutConflict, "it does not fit"), true),
+		b.SetPull(t.Context(), b.id, "/repo", store.PullRef{ID: "P7", Number: 7, Head: "c1"}))
+	_, err := b.EndTurn(t.Context(), b.id)
+	must(t, err, b.MessagesRead(t.Context(), b.id))
+	must(t, b.UpdateTaskStatus(t.Context(), b.id, store.TaskStatusWaiting), b.Accept(t.Context(), b.id, "count signs", store.TriggerUser),
+		b.WaitForHost(t.Context(), b.id))
+	b.restart()
+	task := b.task()
+	if task.Status != store.TaskStatusWaiting || task.Landing == nil || !task.Landing.OnHost || task.Landing.Message != "" || task.Landing.AcceptedAt.Before(first) {
+		t.Fatalf("status %q, landing %+v", task.Status, task.Landing)
+	}
+	if task.Pulls["/repo"].Head != "c1" || len(b.Line(t.Context())) != 0 {
+		t.Errorf("pull requests %+v, line %v", task.Pulls, b.Line(t.Context()))
+	}
+
+	b.post(fromPerson("use a map"))
+	_, err = b.GiveMessages(t.Context(), b.id, 3)
+	must(t, err, b.MessagesRead(t.Context(), b.id))
+	if next, err := b.EndTurn(t.Context(), b.id); next != store.TaskStatusCommitting || err != nil || !b.task().Landing.OnHost {
+		t.Fatalf("EndTurn = %q, %v, landing %+v, want the task to land again", next, err, b.task().Landing)
+	}
+	must(t, b.Landed(t.Context(), b.id))
+	if task := b.task(); task.Status != store.TaskStatusDone || task.Landing != nil {
+		t.Errorf("status %q, landing %+v", task.Status, task.Landing)
+	}
+}
+
+// A pull request can be opened by hand, and merged after the agent has failed.
+func TestHostHasDecided(t *testing.T) {
+	for _, status := range []store.TaskStatus{store.TaskStatusWaiting, store.TaskStatusFailed} {
+		b := newMailbox(t, status)
+		must(t, b.HostHasDecided(t.Context(), b.id))
+		if task := b.task(); task.Status != store.TaskStatusCommitting || task.Landing == nil || task.Landing.AcceptedAt.IsZero() || !task.Landing.OnHost {
+			t.Errorf("after %q: status %q, landing %+v", status, task.Status, task.Landing)
+		}
+		if err := b.HostHasDecided(t.Context(), b.id); !errors.Is(err, store.ErrNotWaiting) {
+			t.Errorf("err = %v for a task that lands", err)
+		}
+	}
+	b := accepted(t)
+	must(t, b.WaitForHost(t.Context(), b.id))
+	since := b.task().Landing.AcceptedAt
+	must(t, b.HostHasDecided(t.Context(), b.id))
+	if got := b.task().Landing.AcceptedAt; !got.Equal(since) {
+		t.Errorf("the task has lost its place: accepted at %v, before at %v", got, since)
+	}
+	must(t, b.StopLanding(t.Context(), b.id, store.LandingStop{Problem: store.ProblemClosed, Text: "closed"}), b.HostHasDecided(t.Context(), b.id))
+	if got := b.task().Landing; got.Stop != nil {
+		t.Errorf("reopened and merged, the task still has %+v", got.Stop)
+	}
+}
+
 func TestLandedIn(t *testing.T) {
 	b := accepted(t)
 	must(t, b.LandedIn(t.Context(), b.id, "/repo", store.LandedCommits{Base: "b1", Tip: "t1"}),

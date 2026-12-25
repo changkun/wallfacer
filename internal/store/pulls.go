@@ -16,7 +16,21 @@ type PullRef struct {
 	ID     string `json:"id"` // what the host calls it in its API
 	Number int    `json:"number"`
 	URL    string `json:"url"`
+	// Head is the last commit that a landing has pushed to it, or empty when
+	// somebody else has opened it. Once it is merged, it is the last commit that
+	// was merged.
+	Head string `json:"head,omitempty"`
+	// Merged is the commit as which it was merged, and empty before.
+	Merged string `json:"merged,omitempty"`
+	// Closed is set when it was closed without a merge.
+	Closed bool `json:"closed,omitzero"`
+	// Asked is the last commit that the host was asked to merge.
+	Asked string `json:"asked,omitempty"`
 }
+
+// IsOpen reports whether there is a pull request that has not ended, as far as the
+// host has said.
+func (p PullRef) IsOpen() bool { return p.ID != "" && p.Merged == "" && !p.Closed }
 
 // SetPull stores the pull request that the work in a folder is in.
 func (s *Store) SetPull(_ context.Context, id uuid.UUID, folder string, pull PullRef) error {

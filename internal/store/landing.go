@@ -16,8 +16,8 @@ import (
 
 // A Landing is the way of accepted work onto its targets. A task has one from
 // the moment that its work is accepted until all of it is there, also while its
-// agent resolves a conflict. The tasks that are TaskStatusCommitting are the
-// line, in the order of AcceptedAt.
+// agent resolves a conflict or answers what the host says. The tasks that are
+// TaskStatusCommitting are the line, in the order of AcceptedAt.
 //
 //ts:export
 type Landing struct {
@@ -30,6 +30,10 @@ type Landing struct {
 	Message string `json:"message,omitempty"`
 	// Returned is how often the agent was told that the work does not land.
 	Returned int `json:"returned,omitzero"`
+	// OnHost is set when the work is in pull requests, and the host has the last
+	// word. The task waits until they are merged. When its agent has changed the
+	// work after that, it goes there again without being accepted anew.
+	OnHost bool `json:"on_host,omitzero"`
 	// Stop is why the work has left the line for a person to decide. The task
 	// waits then, and has no place in the line.
 	Stop *LandingStop `json:"stop,omitzero"`
@@ -90,6 +94,9 @@ const (
 	ProblemCheck    LandingProblem = "check"      // the agent could not make it pass
 	ProblemInTheWay LandingProblem = "in_the_way" // changes in the folder of the person
 	ProblemRefused  LandingProblem = "refused"    // the remote has a rule against it
+	ProblemHost     LandingProblem = "host"       // there can be no pull request
+	ProblemClosed   LandingProblem = "closed"     // the pull request was, without a merge
+	ProblemMerged   LandingProblem = "merged"     // the pull request was, without the last changes
 	ProblemLost     LandingProblem = "lost"       // the worktree or the target is gone
 	ProblemOther    LandingProblem = "other"
 )
@@ -119,7 +126,8 @@ func (l *Landing) hasArrived() bool {
 
 // followLanding keeps the landing of a task in step with its status: it begins
 // when the work is accepted, goes on while the agent works on a conflict, and is
-// over in every other status, except that a task which waits keeps the reason.
+// over in every other status, except that a task which waits keeps the reason: for
+// its person, or for the host.
 func (t *Task) followLanding() {
 	stopped := t.Landing != nil && t.Landing.Stop != nil
 	switch t.Status {
@@ -132,7 +140,7 @@ func (t *Task) followLanding() {
 			t.Landing = nil
 		}
 	case TaskStatusWaiting:
-		if !stopped {
+		if !stopped && !t.isOnHost() {
 			t.Landing = nil
 		}
 	default:
@@ -144,6 +152,16 @@ func (t *Task) followLanding() {
 // its turn.
 func (t *Task) lands() bool {
 	return t.Landing != nil && t.Landing.Stop == nil && !t.CostSpent() && !t.TokensSpent()
+}
+
+func (t *Task) isOnHost() bool { return t.Landing != nil && t.Landing.OnHost }
+
+// hearPerson takes back that the work was accepted, because what the person has
+// said may change it. In a pull request that is looked at again there.
+func (t *Task) hearPerson() {
+	if !t.isOnHost() {
+		t.Landing = nil
+	}
 }
 
 var (
@@ -235,6 +253,36 @@ func (s *Store) Landed(ctx context.Context, id uuid.UUID) error {
 		t.enter(TaskStatusDone)
 		return nil
 	})
+}
+
+// WaitForHost has a task wait until its pull requests are merged.
+func (s *Store) WaitForHost(ctx context.Context, id uuid.UUID) error {
+	return s.leaveLine(ctx, id, TriggerSystem, func(t *Task) error {
+		t.Landing = &Landing{AcceptedAt: t.Landing.AcceptedAt, OnHost: true}
+		t.enter(TaskStatusWaiting)
+		return nil
+	})
+}
+
+// HostHasDecided puts a task back into the line after its pull request was merged
+// or closed. When it was opened by hand, nobody has accepted the work here, but
+// whoever merged it has. It returns ErrNotWaiting for a task that is at work.
+func (s *Store) HostHasDecided(ctx context.Context, id uuid.UUID) error {
+	var from TaskStatus
+	err := s.mutateTask(id, func(t *Task) error {
+		if from = t.Status; from != TaskStatusWaiting && from != TaskStatusFailed {
+			return ErrNotWaiting
+		}
+		if !t.isOnHost() || t.Landing.Stop != nil {
+			t.Landing = &Landing{AcceptedAt: time.Now(), OnHost: true}
+		}
+		t.enter(TaskStatusCommitting)
+		return nil
+	})
+	if err == nil {
+		s.recordChange(ctx, id, from, TaskStatusCommitting, TriggerSystem)
+	}
+	return err
 }
 
 // GiveUpLanding forgets that the work of a task was accepted, because the turn

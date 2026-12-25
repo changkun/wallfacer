@@ -124,7 +124,7 @@ func (t *Task) goOn() {
 	t.clearReview()
 	if slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && m.From.Kind == FromPerson }) {
 		t.TestFailCount = 0
-		t.Landing = nil // what they said may change the work that was accepted
+		t.hearPerson()
 	}
 }
 
@@ -144,7 +144,7 @@ func (s *Store) Post(ctx context.Context, id uuid.UUID, m Message) (Posted, erro
 		}
 		t.put(m)
 		if t.Status == TaskStatusInProgress && m.From.Kind == FromPerson {
-			t.Landing = nil // as in goOn
+			t.hearPerson()
 		}
 		from = t.Status
 		if posted.Starts = m.starts(t.Status); posted.Starts {
