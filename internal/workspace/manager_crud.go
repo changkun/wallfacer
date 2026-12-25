@@ -125,11 +125,22 @@ func (m *Manager) Create(name string, folders []string, p *Principal) (Workspace
 	if len(validated) == 0 {
 		return Workspace{}, ErrNoFolder
 	}
+	ws := newWorkspace(name, validated, p)
+	if err := m.mutateGroups(func(groups []Workspace) ([]Workspace, error) {
+		return append([]Workspace{ws}, groups...), nil
+	}); err != nil {
+		return Workspace{}, err
+	}
+	return ws, nil
+}
+
+// newWorkspace returns the record of a workspace that p sets up.
+func newWorkspace(name string, folders []string, p *Principal) Workspace {
 	now := nowStamp()
 	ws := Workspace{
 		ID:        newWorkspaceID(),
 		Name:      name,
-		Folders:   validated,
+		Folders:   folders,
 		DataKey:   prompts.NewDataKey(),
 		CreatedAt: now,
 		UpdatedAt: now,
@@ -138,12 +149,60 @@ func (m *Manager) Create(name string, folders []string, p *Principal) (Workspace
 		ws.CreatedBy = p.Sub
 		ws.OrgID = p.OrgID
 	}
-	if err := m.mutateGroups(func(groups []Workspace) ([]Workspace, error) {
+	return ws
+}
+
+// ForFolder returns the workspace that has this folder and no other, and makes
+// one, named after the folder, when p can see none. Where there are several, it
+// is the one opened last. Call SwitchByID to open it. Requests that come at the
+// same time get the same workspace.
+func (m *Manager) ForFolder(path string, p *Principal) (Workspace, error) {
+	validated, err := validate([]string{path})
+	if err != nil {
+		return Workspace{}, err
+	}
+	if len(validated) == 0 {
+		return Workspace{}, ErrNoFolder
+	}
+	folder := validated[0]
+	var ws Workspace
+	err = m.mutateGroups(func(groups []Workspace) ([]Workspace, error) {
+		known := slices.DeleteFunc(slices.Clone(WorkspacesForPrincipal(groups, p)), func(g Workspace) bool {
+			return g.ID == "" || g.Dormant || len(g.Folders) != 1
+		})
+		lastOpenedFirst(known)
+		i := slices.IndexFunc(known, func(g Workspace) bool { return g.Folders[0] == folder })
+		if i < 0 {
+			i = slices.IndexFunc(known, func(g Workspace) bool { return sameFolder(g.Folders[0], folder) })
+		}
+		if i >= 0 {
+			ws = known[i]
+			return nil, nil
+		}
+		ws = newWorkspace(folderName(folder), validated, p)
 		return append([]Workspace{ws}, groups...), nil
-	}); err != nil {
+	})
+	if err != nil {
 		return Workspace{}, err
 	}
 	return ws, nil
+}
+
+// sameFolder reports whether two paths lead to one folder. They may differ in
+// a link on the way, or in upper and lower case where the disk ignores it.
+func sameFolder(a, b string) bool {
+	inA, errA := os.Stat(a)
+	inB, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(inA, inB)
+}
+
+// folderName is what a folder is called: its last part, or the whole path for
+// the root of a drive.
+func folderName(path string) string {
+	if filepath.Dir(path) == path {
+		return path
+	}
+	return filepath.Base(path)
 }
 
 // UpdateFolders replaces a workspace's folder set. This is the membership edit
@@ -243,6 +302,7 @@ func (m *Manager) SwitchByID(id string) (Snapshot, error) {
 			ws.CreatedAt = now
 		}
 		ws.UpdatedAt = now
+		ws.OpenedAt = now
 		return append([]Workspace{ws}, append(groups[:i:i], groups[i+1:]...)...), nil
 	}); err != nil {
 		return Snapshot{}, err
@@ -302,7 +362,6 @@ type Switches struct {
 // SwitchesOf returns the stored switches of the workspace that snap shows. None
 // of them is set when it has not been stored.
 func (m *Manager) SwitchesOf(snap Snapshot) (Switches, error) {
-		ws.OpenedAt = now
 	groups, err := LoadGroups(m.configDir)
 	if err != nil {
 		return Switches{}, err

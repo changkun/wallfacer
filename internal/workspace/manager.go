@@ -519,6 +519,10 @@ var (
 	ErrNotFound = errors.New("workspace not found")
 	// ErrNoFolder is returned when a workspace would be left without a folder.
 	ErrNoFolder = errors.New("a workspace needs at least one folder")
+	// ErrPathNotAbsolute and ErrNotAFolder are what a [FolderError] has as its
+	// Err, beside the errors of the file system.
+	ErrPathNotAbsolute = errors.New("the path is not absolute")
+	ErrNotAFolder      = errors.New("not a folder")
 )
 
 // FolderError is returned for a folder that a workspace cannot have, because
@@ -531,9 +535,23 @@ type FolderError struct {
 func (e *FolderError) Error() string { return fmt.Sprintf("folder %s: %v", e.Path, e.Err) }
 func (e *FolderError) Unwrap() error { return e.Err }
 
-// validate checks that all workspace paths are absolute, existing directories,
-// normalizes each to its lexically clean form, and returns a deduplicated,
-// sorted slice. Returns an error for any invalid path.
+// fromHome returns path with a leading "~" replaced by the home folder of the
+// user that the server runs as.
+func fromHome(path string) string {
+	rest, ok := strings.CutPrefix(path, "~")
+	if !ok || rest != "" && !os.IsPathSeparator(rest[0]) {
+		return path
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return path // it is refused as a path that is not absolute
+	}
+	return home + rest
+}
+
+// validate checks that all workspace paths are absolute, existing directories
+// ("~" stands for the home folder), normalizes each to its lexically clean form,
+// and returns a deduplicated, sorted slice. Returns an error for any invalid path.
 func validate(paths []string) ([]string, error) {
 	if len(paths) == 0 {
 		return nil, nil
@@ -545,8 +563,9 @@ func validate(paths []string) ([]string, error) {
 		if path == "" {
 			continue
 		}
+		path = fromHome(path)
 		if !filepath.IsAbs(path) {
-			return nil, &FolderError{path, errors.New("the path is not absolute")}
+			return nil, &FolderError{path, ErrPathNotAbsolute}
 		}
 		// Normalize to the lexically clean form so callers may pass paths with a
 		// trailing slash or redundant separators (e.g. from a UI folder picker).
@@ -556,7 +575,7 @@ func validate(paths []string) ([]string, error) {
 			return nil, &FolderError{path, err}
 		}
 		if !info.IsDir() {
-			return nil, &FolderError{path, errors.New("not a folder")}
+			return nil, &FolderError{path, ErrNotAFolder}
 		}
 		if _, ok := seen[path]; ok {
 			continue
