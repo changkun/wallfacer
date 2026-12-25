@@ -5,9 +5,12 @@ What was said in a meeting or thought of by a person, how an agent writes it up,
 | Package | What it does |
 |---|---|
 | `internal/notes` | The folder of the notes (`Folder`), transcripts from other programs (`ParseTranscript`), the write-up and the proposals. It knows no HTTP and starts no agent |
+| `internal/speech` | Writes down what is said, with a program or a service. It knows no notes |
 | `internal/handler/notes*.go` | The routes, and what connects notes with the runner, the tasks and the specs of a workspace |
 | `internal/runner/answer.go` | An agent that answers a prompt without tools (`Answer`) |
 | `internal/prompts/note.tmpl` | What the agent is asked |
+| `internal/edge/speech.go` | What the person chose for that, and speaking in place of typing |
+| `frontend/src/recording` | The recorder of the console |
 
 Only the server for one person has the routes, by the same rule as for a [schedule](schedule.md): what people said stays on the computer of the person. They are in `ownEndpoints` in `internal/edge/endpoints.go`.
 
@@ -18,8 +21,12 @@ data/<data-key>/notes/
 ├── index.md                      # all notes, one line for each
 └── 2026-12-25-weekly-planning/   # the ID of the note
     ├── note.md                   # the title as a heading, then the text
-    ├── note.json                 # time, people, event, write-up, proposals
-    └── transcript.md             # one paragraph for each line, with time and speaker
+    ├── note.json                 # time, people, event, write-up, proposals, state of the sound
+    ├── transcript.md             # one paragraph for each line, with time and speaker
+    └── sound/                    # while there is any
+        ├── me.wav                # the microphone
+        ├── others.wav            # the sound of a call
+        └── sound.json            # the recordings in them, and what is written down already
 ```
 
 People edit these files with other programs, and agents read them. That decides most of the rest:
@@ -33,7 +40,60 @@ All changes of notes in the server go through one lock (`changing`), so reading 
 
 ## A Transcript From Elsewhere
 
-`ParseTranscript` makes lines of a text or of WebVTT and SubRip. A `Line` has a time, a speaker and a text, and both of the first two can be unknown. `Folder.AddTranscript` puts lines behind those that a note has. It is the only way in, also for a recording.
+`ParseTranscript` makes lines of a text or of WebVTT and SubRip. A `Line` has a time, a speaker and a text, and both of the first two can be unknown. `Folder.AddTranscript` puts lines behind those that a note has.
+
+## Recording
+
+The console records and the server only stores what arrives. All that is of the browser is in `recording/sound.ts`, behind a function that gives samples: the microphone, the shared sound, and an `AudioWorklet` that brings both to 16,000 samples a second. The browser could do that with an `AudioContext` of this rate, but Firefox takes no microphone at another rate than its own. The worklet is a file of the server, because the policy of the page allows no other scripts.
+
+The recorder is a store and belongs to the console, so it goes on when the page of the note is left. `Sending` holds what is not yet on the disk of the server. Every five seconds a side sends what it has:
+
+- **Each request says where its samples begin** (`?at=`), and `AddSound` writes them there. The same samples twice, or in the wrong order, change nothing.
+- **Each recording has an ID**, and the server refuses samples for another one with 409 `note_not_recorded`. So a tab that wakes up after hours cannot write into a recording that somebody else began.
+- **A server that does not answer** is tried again every three seconds. The samples stay in memory, 115 MB for an hour and side.
+
+`Sound.State` in `note.json` says where it is:
+
+| State | Meaning | What ends it |
+|---|---|---|
+| `recording` | Sound arrives | Stop, or two minutes without sound (`Folder.Follow`): the tab is gone |
+| `waiting` | It is to be written down | Its turn |
+| `listening` | It is being written down; `Done` says how far | The last piece |
+| `failed` | Nothing was written down, `Problem` says why | The person tries again |
+| `kept` | The sound is there and nobody is at it. With a `Problem` or `Missing` it is not all in the transcript | `Until`, or the person |
+| empty | There is no sound | |
+
+`Sound.Busy` is true for the first three. After a restart `resumeSound` goes on with all of them when the workspace is opened. `sound.json` has each piece that is written down already, so it is not sent a second time.
+
+A side that is shorter than the other is silent for the rest, so both files have the same time. A further recording goes on behind the one before. When that sound is deleted already, `Before` in `sound.json` keeps the times of the transcript going.
+
+A WAV file says in its first bytes how long it is. They are written again with each part, so other programs can play the files at any time. Wallfacer goes by the size of the file.
+
+## From Sound to Text
+
+`speech.Listener` is whoever writes down: `whisper-cli`, which gets a file in a temporary folder and is started without a shell, or a service. `Choice` keeps which one the person chose, in `recording.json`; the service with its key is one secret of `envconfig`. Nothing is chosen for them, because one takes gigabytes and the other gives the voices of strangers to a company.
+
+`speech.Cut` makes pieces of the sides of a recording:
+
+- **It leaves out what is silent.** Models for speech make up sentences for silence. A frame of 20 ms counts as a voice when it is 9 dB louder than the room, and the room is measured around each moment.
+- **It cuts at pauses**, after 5 minutes at most. That is 10 MB, and a service takes 25.
+- **A listener without times gets less at once.** The newest models of OpenAI answer with text alone, so `Timed` is false for every service, and the only time that is known is the beginning of a piece. Such a piece has one minute at most, and ends after a pause of 5 seconds or when the other side takes a turn.
+
+`speech.Hear` has one piece written down, tries again up to five times when that can help, and puts the lines at their time. What a model writes for sounds, such as `[BLANK_AUDIO]`, is left out.
+
+`Folder.Hear` does that for a note. The transcript is written once at the end, with both sides in the order of time. The person has their name when the event says who they are, and is `Me` otherwise; the sound of a call is `Others`. A microphone alone can have a whole room in it, so its lines have no name. The title of the note and the names of its people go along as words that can come up.
+
+**A piece that fails is marked** in the transcript with its time, and the sound is kept. When it is there later, it takes the place of its mark, unless somebody has edited that. After three failures in a row, or one that lasts such as a refused key, the rest is not tried.
+
+**A recording in which nobody speaks has failed** with `silent` and is kept. It is mostly the wrong microphone, and the person has to know.
+
+One recording is written down at a time on the whole computer (`Handler.hearing`), because a model takes all of its memory. `Board.heard` is called when nothing more comes from the sound of a note.
+
+`Until` is set when the last piece is in the transcript, from what the person chose at that time. `Handler.DeleteDueSound` looks every hour, in all workspaces and not only in those that are open.
+
+**The key and the sound go to one address only.** A redirect of the service is not followed. The key is in no answer, no log and no trace, and neither is what the service said, since that can repeat the request. A new address needs the key once more.
+
+**Speaking in place of typing** is `POST /api/speech` with the sound as the body and the text as the answer. The sound is in memory, and with `whisper-cli` in a temporary file. `ui/` imports from no feature, so `ui/dictation.ts` has only a place for somebody who listens, and the frame of the console fills it. The console of a server for several people does not.
 
 ## The Write-Up
 
@@ -57,7 +117,7 @@ A note of an event can have a `Brief`, which is kept in `note.json` beside the n
 
 Wallfacer collects everything itself: the earlier notes of the series and of the people in them, what became of their proposals, what has landed, and what is at work. The notes package asks for the last three through `Work`, which the board implements. The agent only puts it into words, and its answer is Markdown of any form, because nothing is read from it. `From` names the notes that it was made from.
 
-As long as nobody has written in a note, it follows its event: a new title, time or list of people is taken over when the event is read again.
+As long as a note has no write-up, no transcript and no sound, it follows its event: a new title, time or list of people is taken over when the event is read again.
 
 ## What Becomes of a Proposal
 
@@ -80,6 +140,7 @@ What is planned for an event works on a workspace that nobody may be looking at.
 | `Board.Notes().ForEvent` | The note of an event, made when there is none. It keeps the event as it was then |
 | `Board.Notes().AddTranscript` | Adds lines to it |
 | `Board.AtEvent` | Does one step of a plan: a brief, a note, a write-up or a task. An agent works in the background, and the person is told when it is done |
+| `Board.heard` | Is told when the sound of a note is in the transcript, or why it is not |
 | `Board.AnswerWithoutTools` | Another text by an agent without tools, for which the caller has collected everything |
 
 ## See Also

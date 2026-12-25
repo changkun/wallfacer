@@ -307,6 +307,16 @@ Before you update:
   thought of. You type it, or paste the transcript that Zoom, Google Meet, Teams or
   another program wrote, also as a `.vtt` or `.srt` file.
 
+- **Record** on a note records the microphone, and in Chrome and Edge also the sound of a
+  call. It goes on while you are on other pages, and what was said gets into the
+  transcript. The sound is deleted then, unless you want to keep it.
+
+- **Recording** in the settings says who writes it down: `whisper-cli` on this computer, or
+  a service with an address and a key. Nobody does until you choose.
+
+- You can speak in place of typing: the fields for Markdown have a microphone once that is
+  chosen.
+
 - An agent writes a note up when you ask for it: a summary, the decisions, the open
   questions and what there is to do. It has no tools, or on Codex, Cursor and OpenCode
   only those that read. What you typed stays below.
@@ -326,6 +336,12 @@ Before you update:
   …/notes/{id}/brief` has its brief written, `POST …/notes/event` opens the note of an
   event, and `POST …/notes/{id}/proposals/{proposal}/task` makes a task of a proposal. `GET /api/config` has
   `toolless`, the harnesses whose agents can work without tools.
+
+- API: `…/notes/{id}/sound` begins, plays and deletes a recording, `PUT
+  …/notes/{id}/sound/{side}` adds samples to it, `POST …/notes/{id}/sound/stop` ends it, and
+  `POST …/notes/{id}/sound/transcribe` has it written down again. `/api/speech` has who
+  writes down what is said, and `POST /api/speech` answers sound with its text. `GET
+  /api/config` has `speech`, whether anybody is chosen.
 
 ### Changed
 

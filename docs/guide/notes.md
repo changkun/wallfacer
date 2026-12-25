@@ -9,11 +9,37 @@ The list shows the notes by day, the latest first. The search looks at titles, p
 ## Making a note
 
 - **New note** opens an empty one. Give it a title and type; it is saved by itself.
+- **Record** on an open note records what is said. See [Recording](#recording).
 - **Paste a transcript** makes a note from the text that another program wrote of a meeting. Paste it, choose the file, or drop the file on the page.
 
 A transcript can be plain text, `.vtt` or `.srt`, as Zoom, Google Meet and Teams write them. Who speaks is recognized from `Name:` at the beginning of a line or from the marks in the file. It can have up to 2 MB, which is far more than a day of talking.
 
 An open note has a second tab, **Transcript**, with who said what and when. A transcript can be added there to a note that exists already.
+
+## Recording
+
+Press **Record** on an open note. Before the first recording in each note, Wallfacer reminds you that everybody who can be heard has to agree: without that, recording is a crime in some countries. It begins with **All agree, record**, and never by itself.
+
+You can record:
+
+- **The microphone**: you, and everybody in the room.
+- **The microphone and the sound of the call**: the others in a call too. Your browser then asks which tab or screen to share; switch on its sound there. The picture is not used. Chrome and Edge can do this. The sound of a whole Mac needs macOS 14.2 and a current version of either. Safari and Firefox record the microphone only.
+
+While it records, a line at the top of every page shows the time, the note and **Stop**. You can go to other pages and other workspaces. Closing the tab ends the recording, and the browser asks first. The line says when something is wrong, for example that the microphone is muted. When Wallfacer does not answer for a while, the sound stays in the tab and is sent later.
+
+After **Stop**, what was said is written down and gets into **Transcript**. The note shows how far that is. With the sound of the call, the transcript has your part under your name or **Me**, and that of all others under **Others**. With the microphone alone it does not say who speaks.
+
+A note can be recorded more than once, up to 8 hours in all. The new part gets behind the first.
+
+### Who writes it down
+
+Nobody does until you choose somebody in [Settings › Recording](configuration.md#recording-tab): a program on this computer, or a service. Until then a recording is kept. **Write it down** on the note does it later.
+
+When it did not work, the note says why, and **Try again** repeats it. A part that is missing has its time in the transcript. The sound is kept until all of it is written down.
+
+### How long the sound is kept
+
+The sound is deleted as soon as all of it is in the transcript. You can keep it for 7 or 30 days, or until you delete it. As long as it is there, you can hear it and delete it under **Transcript**.
 
 ## The note of an event
 
@@ -34,7 +60,7 @@ Press **Write up**. An agent then adds a summary, the decisions, the open questi
 
 The agent uses the [default harness](configuration.md#harness-tab) and gets what you typed, the transcript, the event the note comes from, and the titles of the specs and the open tasks. Claude Code and Pi get no tools for it. Codex, Cursor and OpenCode cannot switch all of them off; they work in an empty folder and can only read. The settings of each harness say so.
 
-A note is written up once. It can be done again when it failed, or when you have added a transcript. If it failed, the note says why, and your text is as it was.
+A note is written up once. It can be done again when it failed, or when there is more in the transcript. If it failed, the note says why, and your text is as it was.
 
 ## What there is to do
 
@@ -62,11 +88,11 @@ The agents of a workspace that has notes are told where they are, and that they 
 
 ## The files
 
-The notes are Markdown files on this computer, in the `notes` folder of the workspace's data under `~/.wallfacer/data/`, and not in your project. You can read and change them with any program. `index.md` lists them all and is written by Wallfacer.
+The notes are Markdown files on this computer, in the `notes` folder of the workspace's data under `~/.wallfacer/data/`, and not in your project. You can read and change them with any program. `index.md` lists them all and is written by Wallfacer. A recording is in the folder `sound` of its note while it is kept, as `.wav` files.
 
 If a note was changed elsewhere while you wrote in it, the page shows both texts and asks which one to keep.
 
-Deleting a note deletes its text and its transcript for good. The tasks and specs that came of it stay.
+Deleting a note deletes its text, its transcript and its recording for good. The tasks and specs that came of it stay.
 
 ## See also
 

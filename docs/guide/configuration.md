@@ -118,6 +118,25 @@ Another app needs a new connection. [Shipping](shipping.md) describes what the c
 
 Connects the calendars whose events are on the [schedule](schedule.md). [Calendars](calendars.md) describes each way to do so.
 
+### Recording tab
+
+Who writes down what is said, when you [record a note](notes.md#recording) or [speak in place of typing](chat.md). It holds for all workspaces.
+
+| Choice | What it means |
+|---|---|
+| **Nobody yet** | The first setting. A recording is kept and can be written down later. Fields have no microphone. |
+| **This computer** | The program `whisper-cli` of [whisper.cpp](https://github.com/ggml-org/whisper.cpp) does it. Nothing of what is said leaves this computer. |
+| **A service** | Each recording is sent to a service, with the title of the note and the names of its people, which it needs to write them correctly. The voices of others are then with that company. |
+
+For **This computer**, install the program, on macOS with `brew install whisper.cpp`, and download a model: a file whose name begins with `ggml-`. [The page of the models](https://huggingface.co/ggerganov/whisper.cpp) has them. A larger one makes fewer mistakes and takes longer. The list shows the models in `~/.cache/whisper.cpp`, in `~/whisper.cpp/models` and beside the program; **Another file** takes one from elsewhere.
+
+For **A service**, enter its address, the name of a model and your key. It can be OpenAI, Groq or any other with the same interface (`/v1/audio/transcriptions`), also one that you run yourself. The address begins with `https://`; with `http://` it can only be on this computer. The key is kept where the [API keys](#where-keys-are-kept) are and is not shown again. After a change of the address it has to be entered once more.
+
+**Try it** records up to ten seconds and shows what was understood.
+
+- **Language**: found out by itself. Choose one when all speak the same; short sentences are understood better then.
+- **Keep the sound**: until it is written down, for 7 or 30 days, or until you delete it. It holds for what is recorded from then on.
+
 ### About tab
 
 The version, the address of this server, the source and the license; and, as of now, how many agents run, the tasks of the workspace by status and the memory of the server. When starting agents keeps failing, it says so.
@@ -414,6 +433,8 @@ Where a variable is read from depends on what it is for:
 | `~/.wallfacer/server.secret` | The token for that server, unless it is in the keyring |
 | `~/.wallfacer/calendars/` | Your events, what is planned for them, and what was read from connected calendars |
 | `~/.wallfacer/calendar-….secret` | The addresses of calendars and connections to Google, unless they are in the keyring |
+| `~/.wallfacer/recording.json` | Who writes down what is said, and how long sound is kept |
+| `~/.wallfacer/speech-service.secret` | The service that writes it down, with its key, unless it is in the keyring |
 | `~/.wallfacer/cookie-key` | Session cookie encryption key |
 | `~/.wallfacer/tmp/` | Scratch space |
 | `<UserConfigDir>/latere/token.json` | latere.ai sign-in token, shared with the `latere` CLI |

@@ -34,6 +34,8 @@ The field shows Markdown the way it will be read while you type: `**bold**` is b
 - Paste an address over a selected word to make it a link.
 - **Aa** below the text hides the tools or brings them back.
 
+You can also speak. The microphone below the text is there once [something is chosen that writes down what is said](configuration.md#recording-tab). Press it, speak for up to five minutes and press it again: the text comes in where the cursor is, and you can change it before you send it. `Esc` gives up. The sound is not kept.
+
 The agent gets the text in Markdown, exactly as it was typed. Tasks, replies, comments and prompts are written in the same kind of field.
 
 ## What a message is about
