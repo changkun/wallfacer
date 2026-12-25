@@ -400,7 +400,7 @@ func servingDatabaseURL() string {
 // unnoticed precisely because it logged nothing.
 func newCommentStore(ctx context.Context, log *slog.Logger) coordinator.CommentStore {
 	dsn := os.Getenv("WALLFACER_DATABASE_URL")
-	var openErr error
+	reason := "WALLFACER_DATABASE_URL unset: comments are in-memory only (lost on restart, not shared across replicas)"
 	if dsn != "" {
 		// The shared store owns the pool and runs migrations; the comment store
 		// borrows the pool. The pool lives for the process, the same lifetime the
@@ -411,25 +411,11 @@ func newCommentStore(ctx context.Context, log *slog.Logger) coordinator.CommentS
 			log.Info("coordination: using Postgres comment store")
 			return coordinator.NewPostgresCommentStore(st.Pool())
 		}
-		openErr = err
+		reason = "Postgres comment store unavailable, using in-memory: " + err.Error()
 	}
 	log.Error("coordination: spec comments NON-DURABLE (in-memory store)",
-		"reason", commentStoreFallbackReason(dsn, openErr))
+		"reason", reason)
 	return coordinator.NewMemCommentStore()
-}
-
-// commentStoreFallbackReason explains why the coordinator runs without a durable
-// comment store, or "" when it has one. A non-empty result means spec comments
-// are in-memory only: lost on restart and not shared across replicas.
-func commentStoreFallbackReason(dsn string, openErr error) string {
-	switch {
-	case dsn == "":
-		return "WALLFACER_DATABASE_URL unset: comments are in-memory only (lost on restart, not shared across replicas)"
-	case openErr != nil:
-		return "Postgres comment store unavailable, using in-memory: " + openErr.Error()
-	default:
-		return ""
-	}
 }
 
 // hashLocalKey turns the path-bearing workspace.GroupKey into an opaque hex
