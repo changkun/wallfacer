@@ -603,6 +603,8 @@ func TestRunCostResumedFromWaiting(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.Run(task.ID, "prompt", "", false)
+	// The summary takes the next output. Waiting on the group would end it.
+	WaitUntil(t, "the summary is written", func() bool { return len(r.PendingGoroutines()) == 0 })
 	waiting, _ := s.GetTask(ctx, task.ID)
 	if waiting.Status != "waiting" {
 		t.Fatalf("expected waiting, got %q", waiting.Status)

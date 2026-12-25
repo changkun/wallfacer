@@ -130,11 +130,11 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 		},
 		{
 			name: "cost budget used up", opts: store.TaskCreateOptions{MaxCostUSD: 0.1}, replies: []reply{ends("part", "max_tokens", false)},
-			status: store.TaskStatusWaiting, category: store.FailureCategoryBudget, launches: "claude", event: "cost budget exceeded",
+			status: store.TaskStatusWaiting, category: store.FailureCategoryBudget, launches: "claude", event: "The cost limit of ",
 		},
 		{
 			name: "token budget used up", opts: store.TaskCreateOptions{MaxInputTokens: 5}, replies: []reply{ends("part", "max_tokens", false)},
-			status: store.TaskStatusWaiting, category: store.FailureCategoryBudget, launches: "claude", event: "token budget exceeded",
+			status: store.TaskStatusWaiting, category: store.FailureCategoryBudget, launches: "claude", event: "input tokens is reached",
 		},
 		{
 			name: "agent error", replies: []reply{ends("broken", "end_turn", true)},
@@ -216,7 +216,7 @@ func TestEdge_TestRunKeepsTheWork(t *testing.T) {
 		{name: "fail", reply: says("the sum is wrong\n\n**FAIL**"), verdict: "fail", feedback: "the sum is wrong"},
 		{name: "no verdict counts as a failure", reply: says("I looked at it"), verdict: "fail", feedback: "I looked at it"},
 		{name: "pass at the end of the budget", reply: says("**PASS**"), budget: 0.001, verdict: "pass"},
-		{name: "cut off at the end of the budget", reply: ends("half", "max_tokens", false), budget: 0.001, verdict: "unknown", event: "cost budget exceeded"},
+		{name: "cut off at the end of the budget", reply: ends("half", "max_tokens", false), budget: 0.001, verdict: "unknown", event: "The cost limit of "},
 		{name: "crash", reply: reply{Stdout: started, Stderr: "segfault", Exit: 3}, verdict: "unknown", event: "segfault"},
 		{name: "agent error", reply: ends("not signed in", "", true), verdict: "unknown", event: "not signed in"},
 	} {
