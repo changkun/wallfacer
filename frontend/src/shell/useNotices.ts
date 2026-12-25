@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import type { Notice } from '../api/types';
 import { mayNotify } from '../lib/notifications';
 import { useSse } from '../lib/useSse';
+import { useOpenPage } from '../stores/openPage';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useAction } from '../ui/action';
 import { useToastStore } from '../ui/toast';
@@ -15,11 +16,7 @@ export function useNotices() {
   const router = useRouter();
   const toasts = useToastStore();
   const workspaces = useWorkspacesStore();
-  // The addresses of the console do not say in which workspace they are.
-  const opening = useAction(async (path: string, workspace?: string) => {
-    if (workspace && !workspaces.isActive(workspace)) await workspaces.activate(workspace);
-    await router.push(path);
-  }, { failed: 'The page was not opened.' });
+  const opening = useAction(useOpenPage(), { failed: 'The page was not opened.' });
 
   function tell({ id, title, text, path, workspace, call }: Notice) {
     const open = () => { if (path) void opening.run(path, workspace); };

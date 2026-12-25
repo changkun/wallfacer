@@ -14,7 +14,7 @@ const ENV = {
   default_model: '', title_model: '', codex_default_model: '', codex_title_model: '', default_sandbox: '',
   sandbox_by_activity: { testing: 'codex' }, max_parallel_tasks: 7, max_test_parallel_tasks: 2, max_agents: 0, agent_nice: 10,
   review_forks: 1, review_rounds: 3, review_cost_cap: 50000, oversight_interval: 0, archived_tasks_per_page: 20,
-  notify_waiting: false, notify_failing: false,
+  notify_waiting: false, notify_failing: false, notify_day: { at: '' },
 };
 const CONFIG = { autoimplement: false, autotest: false, autosubmit: false, autosync: false, workspaces: [], sandboxes: [] };
 
@@ -222,6 +222,24 @@ describe('notifications', () => {
     expect(document.body.textContent).toContain('Shows notifications while you look at something else.');
     await press('Work needs you');
     expect(saved().at(-1)).toEqual({ notify_waiting: false });
+  });
+
+  it('tells the person of their day at the time and on the days that they choose', async () => {
+    const asks = browser('granted');
+    const { saved } = await open('/settings?tab=notifications');
+    await press('Your day');
+    expect(asks).toHaveBeenCalledOnce();
+    const time = () => document.querySelector<HTMLInputElement>('[aria-label="When you are told of your day"]');
+    expect(time()!.value).toBe('08:30');
+    await fill(time()!, '07:15');
+    await press('Friday');
+    await press('Your day');
+    expect(time()).toBeNull();
+    await press('Your day');
+    const [days, four] = [[1, 2, 3, 4, 5], [1, 2, 3, 4]];
+    expect(saved()).toEqual([{ at: '08:30', days }, { at: '07:15', days }, { at: '07:15', days: four }, { at: '' }, { at: '07:15', days: four }].map((notify_day) => ({ notify_day })));
+    await fill(time()!, '');
+    expect(saved()).toHaveLength(5);
   });
 
   it('says where a browser that refuses can be changed, and saves the choice all the same', async () => {

@@ -5,7 +5,7 @@ export type {
   ChatSession, ChatSessionList, ChatUndoResult, Computer, CoordinationOptIn, CoordinationState, CoordinationStatus, Daily, DefinitionProblem,
   DeviceSignInProgress as DevicePollResponse, DeviceSignIn as DeviceStartResponse, DocEntry, EnvConfig, EventPerson, EventPlan, ExecutionEnvironment, FailureCategory,
   FileEntry, FileSaved, FlowDefinition as Flow, FlowStep, FoldersChanged, GitHubApp, GitHubConnection, GoogleAppSettings, Graph, GraphEdge, GraphNode, HarnessID,
-  Invitation, Message, MessageTopic, Notice, OrganizationChoice, OrganizationMember, OrganizationPlace, OrganizationSwitch, OwnEvent, PlannedEvent, Profile, Question, RetryRecord, ReviewOutcome, Role, Sender,
+  Invitation, Message, MessageTopic, Morning, Notice, OrganizationChoice, OrganizationMember, OrganizationPlace, OrganizationSwitch, OwnEvent, PlannedEvent, Profile, Question, RetryRecord, ReviewOutcome, Role, Sender,
   SandboxActivity, SandboxTestResponse, ServerSettings as ServerConfig, SignInAddress, SignInFailure, SignInIdentity, SignInPage, SignInService,
   SpanResult, SpecComment, SpecCommentList, SpecCommentThread,
   SpecDispatchResult, SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecRefusal, SpecStaleCandidate, SpecStaleCandidates,
@@ -13,7 +13,7 @@ export type {
   TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskPromptEntry, TaskRecord, TasksArchived, TaskStatus, TasksUnarchived, TaskUsage,
   TurnUsageRecord, WaitingChatMessage, WaitingComputer,
 } from './types.gen';
-import type { CalendarSettings as ConnectedCalendars, EnvConfig, HarnessID, ReviewTranscript as Transcript, Schedule as ScheduleAnswer, TaskTrace as Trace, WorkspaceRecord, WorkspaceState as OpenWorkspace } from './types.gen';
+import type { CalendarSettings as ConnectedCalendars, Day as TheDay, EnvConfig, HarnessID, ReviewTranscript as Transcript, Schedule as ScheduleAnswer, TaskTrace as Trace, WorkspaceRecord, WorkspaceState as OpenWorkspace } from './types.gen';
 
 // Full is a type whose lists, at any depth, are never null: the server writes an
 // empty one.
@@ -26,6 +26,7 @@ export type TaskTrace = Full<Trace>;
 export type ReviewTranscript = Full<Transcript>;
 export type Schedule = Full<ScheduleAnswer>;
 export type CalendarSettings = Full<ConnectedCalendars>;
+export type Day = Full<TheDay>;
 
 // A field that is left out stays as it is; an empty harness is no choice.
 export type EnvUpdatePayload = Partial<Omit<EnvConfig, 'default_sandbox'>> & { default_sandbox?: HarnessID | '' };

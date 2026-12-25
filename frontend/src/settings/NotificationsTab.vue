@@ -6,7 +6,9 @@ import AppSwitch from '../ui/AppSwitch.vue';
 import LoadState from '../ui/LoadState.vue';
 import SettingsCard from '../ui/SettingsCard.vue';
 import { useAction } from '../ui/action';
+import type { EnvUpdatePayload } from '../api/types';
 import { askToNotify, mayAskToNotify, mayNotify, notificationsRefused, readPermission } from '../lib/notifications';
+import DayNotice from './DayNotice.vue';
 import { useEnv } from './env';
 
 const { env, save } = useEnv();
@@ -16,12 +18,11 @@ const NEEDS = [
   { id: 'notify_waiting', label: 'Work needs you', help: 'A task waits for you or has failed, or accepted work cannot land.' },
   { id: 'notify_failing', label: 'A branch fails', help: 'The checks on GitHub begin to fail on a branch that work lands on.' },
 ] as const;
-type Need = (typeof NEEDS)[number]['id'];
 
-const saving = useAction(async (id: Need, on: boolean) => {
+const saving = useAction(async (change: EnvUpdatePayload, on: boolean) => {
   if (on) await askToNotify();
-  await save({ [id]: on });
-}, { failed: 'The switch was not changed.', key: (id) => id });
+  await save(change);
+}, { failed: 'The setting was not saved.', key: (change) => Object.keys(change)[0] });
 const asking = useAction(askToNotify, { failed: 'The browser did not ask.' });
 </script>
 
@@ -34,8 +35,9 @@ const asking = useAction(askToNotify, { failed: 'The browser did not ask.' });
             <span class="row-title">{{ need.label }}</span>
             <span class="row-help">{{ need.help }}</span>
           </span>
-          <AppSwitch class="row-end" :on="value[need.id]" :label="need.label" hide-label :busy="saving.busy(need.id)" @change="saving.run(need.id, $event)" />
+          <AppSwitch class="row-end" :on="value[need.id]" :label="need.label" hide-label :busy="saving.busy(need.id)" @change="saving.run({ [need.id]: $event }, $event)" />
         </div>
+        <DayNotice :day="value.notify_day" :busy="saving.busy('notify_day')" @change="saving.run({ notify_day: $event }, !!$event.at)" />
       </SettingsCard>
     </template>
   </LoadState>

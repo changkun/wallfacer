@@ -1,10 +1,11 @@
 import { beforeEach, expect, test, vi } from 'vitest';
-import { alerts, control, FakeStream, field, fill, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
+import { alerts, aWorkspace, control, FakeStream, field, fill, press, Refusal, serve, settle, show, stores, textIn, wordsOf } from '../../tests/page';
 import { aTask } from '../../tests/task';
-import type { PlannedEvent, Schedule, Task } from '../api/types';
+import type { Day, PlannedEvent, Schedule, Task } from '../api/types';
 import { addDays, dateField, startOfDay, withOffset } from '../lib/days';
 import { time } from '../lib/format';
 import { useTaskStore } from '../stores/tasks';
+import { useWorkspacesStore } from '../stores/workspaces';
 import { useDialogStore } from '../ui/dialog';
 import SchedulePage from './SchedulePage.vue';
 
@@ -15,12 +16,14 @@ const anEvent = (over: Partial<PlannedEvent> = {}): PlannedEvent => ({
 });
 const CALENDARS = [{ id: 'own', account: '', name: 'Wallfacer', writable: true }, { id: 'work', account: 'a', name: 'Work', color: '#0b8043' }];
 
+const NOTHING: Day = { waiting: [], to_decide: [], landed: [], unread: [] };
+
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 
 async function open(events: PlannedEvent[], { at: address = '/schedule', tasks = [], ...answers }: Record<string, unknown> & { at?: string; tasks?: Task[] } = {}) {
   const server = serve({
-    'GET /api/schedule': { calendars: CALENDARS, events, problems: [] } satisfies Schedule, 'PUT /api/schedule/plan': null, 'GET /api/flows': [],
+    'GET /api/schedule': { calendars: CALENDARS, events, problems: [] } satisfies Schedule, 'GET /api/day': NOTHING, 'PUT /api/schedule/plan': null, 'GET /api/flows': [],
     'POST /api/schedule/events': (e: object) => ({ id: 'new', ...e }), 'PUT /api/schedule/events/e1': (e: object) => ({ id: 'e1', ...e }),
     'DELETE /api/schedule/events/e1': null, 'POST /tasks': {}, 'POST /routines': {}, ...answers,
   });
@@ -47,6 +50,62 @@ test('the agenda marks what is planned for an event', async () => {
   const marks = (title: string) => [...control(new RegExp(title)).querySelectorAll('[role="img"]')].map((mark) => mark.getAttribute('aria-label'));
   expect(marks('All')).toEqual(['You are reminded', 'Something is written for it', 'A task starts']);
   expect(marks('None')).toEqual([]);
+});
+
+const anItem = (over: Partial<Day['waiting'][number]> = {}) => ({ workspace: 'one', title: 'Add a search', text: 'The task failed', path: '/board?task=t1', at: withOffset(Date.now() - 2 * 3_600_000), ...over });
+const called = (id: string, name: string) => ({ ...aWorkspace(id, ['/srv/app']).workspace, name });
+const group = (name: string) => document.querySelector<HTMLElement>(`section[aria-label="${name}"]`);
+
+test('beside the agenda is what waits for the person in any workspace, and it opens there', async () => {
+  useWorkspacesStore().workspaces = [called('one', 'Parser'), called('two', 'Website')];
+  const { server, router } = await open([], {
+    'POST /api/workspaces/two/open': aWorkspace('two', ['/srv/app']),
+    'GET /api/day': {
+      ...NOTHING, waiting: [anItem(), anItem({ workspace: 'two', title: 'Fix the header', text: 'The task waits for you', path: '/board?task=t2' })],
+      landed: [1, 2, 3, 4].map((n) => anItem({ title: `Change ${n}`, text: '', path: `/board?task=l${n}` })),
+    } satisfies Day,
+  });
+  expect(wordsOf(group('Waits for you')!)).toMatch(/^Waits for you 2 ?Add a search ?2h ago ?The task failed · Parser ?Fix the header ?2h ago ?The task waits for you · Website$/);
+  expect(group('To decide')).toBeNull();
+  expect(wordsOf(group('Landed since yesterday')!)).not.toContain('Change 4');
+  await press('Show all 4');
+  expect(wordsOf(group('Landed since yesterday')!)).toContain('Change 4');
+  await press(/Fix the header/);
+  expect(router.currentRoute.value.fullPath).toBe('/board?task=t2');
+  expect(server.sent('POST /api/workspaces/two/open')).toHaveLength(1);
+});
+
+const DECIDE: Day = { ...NOTHING, to_decide: [anItem({ title: 'Planning', text: '2 things to decide' })] };
+test('the only workspace does not say its name', async () => {
+  useWorkspacesStore().workspaces = [called('one', 'Parser')];
+  await open([], { 'GET /api/day': DECIDE });
+  expect(wordsOf(group('To decide')!)).toMatch(/^To decide 1 ?Planning ?2h ago ?2 things to decide$/);
+});
+
+test('the week has the events alone', async () => {
+  await open([], { 'GET /api/day': DECIDE, at: '/schedule?tab=week' });
+  expect(group('To decide')).toBeNull();
+});
+
+test('an open event is in its place', async () => {
+  await open([anEvent()], { 'GET /api/day': DECIDE });
+  await press(/Review/);
+  expect(details().getAttribute('aria-label')).toBe('Review');
+  expect(group('To decide')).toBeNull();
+  await press('Close the event');
+  expect(group('To decide')).not.toBeNull();
+});
+
+test('a workspace that cannot be read is named', async () => {
+  useWorkspacesStore().workspaces = [called('one', 'Parser')];
+  await open([], { 'GET /api/day': { ...NOTHING, unread: ['one'] } });
+  expect(document.body.textContent).toContain('What waits for you in Parser could not be read.');
+});
+
+test('the events are there when what waits cannot be loaded', async () => {
+  await open([], { 'GET /api/day': new Refusal(500, 'The disk is full.') });
+  expect(alerts()[0]).toContain('What waits for you could not be loaded. The disk is full.');
+  expect(document.body.textContent).toContain('Nothing today.');
 });
 
 test('a schedule that cannot be read is not called empty', async () => {

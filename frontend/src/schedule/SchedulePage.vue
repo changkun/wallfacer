@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Everything that has a time: events, the runs of routines and tasks that start
-// later. As a list of the next days or as a week, with the open event beside it.
+// later. As a list of the next days or as a week, with the open event beside it, or
+// beside the list what else the person should look at.
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client';
@@ -22,6 +23,7 @@ import AgendaView from './AgendaView.vue';
 import { eventEntries, eventKey, OWN, taskEntries, type Entry } from './entries';
 import EntryDialog from './EntryDialog.vue';
 import EventDetails from './EventDetails.vue';
+import ForYou from './ForYou.vue';
 import { useSchedule } from './useSchedule';
 import WeekView from './WeekView.vue';
 
@@ -105,9 +107,10 @@ const editing = useAction(async () => {
           </LoadState>
         </div>
         <EventDetails
-          v-if="chosen" :key="eventKey(chosen)" class="schedule__event" :event="chosen" :calendar="calendar" :now="now"
+          v-if="chosen" :key="eventKey(chosen)" class="schedule__side schedule__event" :event="chosen" :calendar="calendar" :now="now"
           @close="show({})" @edit="editing.run()" @changed="schedule.reload()"
         />
+        <ForYou v-else-if="tab === 'agenda'" class="schedule__side" :now="now" />
       </div>
     </PageTabs>
     <EntryDialog v-if="writing" v-bind="writing" @close="writing = null" @saved="schedule.reload()" />
@@ -153,21 +156,25 @@ const editing = useAction(async () => {
   flex: none;
   color: var(--warn-ink);
 }
-.schedule__event {
-  position: sticky;
-  top: 16px;
+.schedule__side {
   flex: 0 0 320px;
   box-sizing: border-box;
 }
-/* The event comes over the list where there is no room beside it. */
+.schedule__event {
+  position: sticky;
+  top: 16px;
+}
+/* What is beside the list comes over it where there is no room. */
 @media (max-width: 860px) {
   .schedule {
     flex-direction: column-reverse;
     align-items: stretch;
   }
+  .schedule__side {
+    flex: none;
+  }
   .schedule__event {
     position: static;
-    flex: none;
   }
 }
 </style>
