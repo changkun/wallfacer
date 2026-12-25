@@ -76,6 +76,22 @@ The sign-in is that of an app for a computer: a port of `127.0.0.1` for the answ
 - **A step has a time after which it is of no use.** A reminder has none any more five minutes after its event has begun, or when it is over in the case of whole days. Until then it is made up for after a break.
 - **The callback must not wait**, because everything that comes next waits for it.
 
+`steps` in `internal/calendar/steps.go` turns a plan and an event into steps, each with its time and the time after which it is of no use:
+
+| Action | At | Until |
+|---|---|---|
+| `remind` | As long before the start as was chosen | 5 minutes after the start |
+| `prepare` | 20 minutes before the start | 5 minutes after the start |
+| `notes` | The start | 5 minutes after the end |
+| `task` | The start | 5 minutes after the end, or an hour after the start when that is later |
+| `write_up` | 5 minutes after the end | 20 hours later |
+
+At an event of whole days, "the start" is nine in the morning. `Since` of a plan is when its task was chosen: an event that had begun by then starts none.
+
+The edge does `remind` itself. Everything else is work in the workspace of the plan, so it opens that one and hands the step to [`Board.AtEvent`](notes.md#work-that-no-request-asked-for). When a step cannot be done, the person is told so with a sentence, because nobody waits for an answer.
+
+The task of an event gets the text of the plan and nothing of the event. Others can write into an event, and the agent of a task has tools.
+
 ## Bringing a Message to the Person
 
 `Crier.Say` gives a notice to every page that listens. A page says with `?shows=true` that the browser lets it show notifications. When none does, the system shows the notice: `osascript` on macOS and `notify-send` on Linux. Windows has no such command. A notice that nothing could show waits for the next page, for up to an hour.

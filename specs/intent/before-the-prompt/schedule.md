@@ -171,10 +171,10 @@ Set for one event or for the whole series, in the open workspace:
 | When | Choice | Level |
 |---|---|---|
 | Before | **Remind me** 5, 10, 30 or 60 minutes before | Remind |
-| Before | **Prepare**: a brief, ready 15 minutes before | Prepare |
-| Then | **Take notes**: a note is there, with the title and the people. It can be recorded | |
-| After | **Write up**: from what was typed and said | Propose |
-| Then | **Do**: a task with this prompt | Do |
+| Before | **Write a brief before it**, begun 20 minutes before so that it can be read in time | Prepare |
+| Then | **Open a note when it begins**, with the title and the people. It can be recorded | |
+| After | **Write the note up afterwards**, from what was typed and said, 5 minutes after the end | Propose |
+| Then | **Start a task when it begins**, with this prompt and nothing from the event | Do |
 
 All of it belongs to a `Plan`. It is kept with the calendars, names the calendar, the UID
 and, for a single one, the occurrence, and names the workspace for which it was made. An
@@ -190,7 +190,12 @@ ago.
 **The brief** is a page of text at most: what it is about, what was decided last time, what
 was promised and what became of it, what has landed since, and what is open. Wallfacer
 collects that from the notes of the series and its people, from the tasks that came from
-them, and from what has landed. The agent only writes it.
+them, and from what has landed. The agent only writes it. It is a tab of the note, can be
+asked for there at any time, and stays apart from what the person types.
+
+A task that is planned starts without the switch "Implement", as every task with a date does:
+a person has chosen the moment already. It starts late when there is no room, until the event
+is over or for an hour.
 
 ## Being reminded
 

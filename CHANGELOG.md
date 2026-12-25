@@ -262,6 +262,16 @@ Before you update:
   Apple's Calendar on a Mac, a calendar at an address in the iCalendar format, or a
   Google account through an app of your own. Wallfacer only reads them.
 
+- Choose what happens at an event, once or each time: an agent writes a brief before it, a
+  note is opened when it begins, the note is written up afterwards, or a task starts. You
+  are told when something is ready. **Open its note** is on every event.
+
+- A task that starts at a date does so without the switch **Implement**, up to twelve hours
+  late. It stayed in the backlog before when the switch was off.
+
+- A task that is tried again after a failure that passes by itself starts again also while
+  **Implement** is off. It stayed in the backlog, without a sign that it had failed.
+
 - A reminder is shown in the page, as a notification of the browser when you allow it,
   and by macOS or Linux while no page is open.
 
@@ -293,6 +303,10 @@ Before you update:
   questions and what there is to do. It has no tools, or on Codex, Cursor and OpenCode
   only those that read. What you typed stays below.
 
+- The note of an event has a **Brief**: what was decided and promised the last times, what
+  became of it, and what has landed since. An agent writes it when you ask, or before each
+  event.
+
 - What it proposes becomes a task, a chat or a spec when you say so. The note shows how far
   each of them is, and the task says which note it comes from.
 
@@ -300,8 +314,9 @@ Before you update:
   settings of the workspace switches that off.
 
 - API: `…/notes` has the notes of a workspace, `…/notes/{id}/transcript` who said what,
-  `POST …/notes/{id}/write-up` has one written up, and `POST
-  …/notes/{id}/proposals/{proposal}/task` makes a task of a proposal. `GET /api/config` has
+  `POST …/notes/{id}/write-up` has one written up, `POST
+  …/notes/{id}/brief` has its brief written, `POST …/notes/event` opens the note of an
+  event, and `POST …/notes/{id}/proposals/{proposal}/task` makes a task of a proposal. `GET /api/config` has
   `toolless`, the harnesses whose agents can work without tools.
 
 ### Changed

@@ -15,6 +15,19 @@ A transcript can be plain text, `.vtt` or `.srt`, as Zoom, Google Meet and Teams
 
 An open note has a second tab, **Transcript**, with who said what and when. A transcript can be added there to a note that exists already.
 
+## The note of an event
+
+A note can belong to an event of the [schedule](schedule.md#what-happens-at-an-event). It then has the title, the time and the people of the event, and a tab **Brief**.
+
+A brief is a page to read before you meet: what was decided and promised the last times, what became of it, and what has landed since. **Write a brief** has an agent write it, and the schedule can do that before each event. It is made from:
+
+- up to three notes of the same series, and up to three of the last 90 days with some of the same people
+- what became of the to-dos in them
+- the work that has landed since the last of these notes, or in the last seven days
+- the tasks at work
+
+Below the text are links to the notes that it was made from. The agent gets nothing else, and the same limits as for a write-up hold.
+
 ## Having it written up
 
 Press **Write up**. An agent then adds a summary, the decisions, the open questions and what there is to do. What you typed stays below that, under **My notes**, also what you type while the agent writes.

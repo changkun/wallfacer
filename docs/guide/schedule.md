@@ -25,6 +25,26 @@ A task starts at its time without the switch **Implement** of the [automation](a
 
 An event can take whole days, and it can repeat on days of the week, with or without a last day. A place that is an address on the web can be opened from the event. When the place or the text has the address of a call, for example in Google Meet, Zoom or Teams, you can join it from the event and from its reminder.
 
+## What happens at an event
+
+Open an event to choose what Wallfacer does at it. This works for your own events and for those of a connected calendar. For an event that repeats, the choice holds for each time, or with **Only this time** for one of them.
+
+| Choice | What it does |
+|---|---|
+| **Remind me** | Tells you some time before it. |
+| **Write a brief before it** | An agent writes a page about where things stand, 20 minutes before the event, or at 9:00 for a whole day. |
+| **Open a note when it begins** | Makes a [note](notes.md) with the title and the people of the event, and tells you where it is. |
+| **Write the note up afterwards** | An agent [writes the note up](notes.md#having-it-written-up) five minutes after the end. Nothing happens when the note is empty. |
+| **Start a task when it begins** | Makes a task from the text you give and starts it as soon as there is room for it. |
+
+Nothing of this happens unless you choose it. You are told when a brief, a note or a write-up is ready. It takes place in the workspace that was open when you chose it, whether or not that one is open at the time.
+
+**Open its note** opens the note of an event at any time, and makes it when there is none yet. If the event is moved, a note without text moves with it.
+
+The agent gets only the text that you wrote for the task, and not that of the event, which may come from somebody else.
+
+If Wallfacer was not running at the time, a note can still be written up for 20 hours after the event, and a task can start until the event is over, or for an hour. A brief is not begun any more five minutes after the start, and no note is made once the event is over.
+
 ## Reminders
 
 Open an event to change when you are reminded of it. An event that repeats is reminded of each time; choose **Only this time** to change one of them alone.

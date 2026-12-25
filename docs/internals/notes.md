@@ -51,6 +51,14 @@ A failure is a `Problem`, one of a few codes. The console has a sentence for eac
 
 What an agent used is booked with the rounds of the chat in `agent-sessions/<data-key>/usage.jsonl`, with `note` as its activity.
 
+## The Brief
+
+A note of an event can have a `Brief`, which is kept in `note.json` beside the note and never in its text. `Folder.BeginBrief` and `Folder.WriteBrief` follow the two steps of the write-up, with the same agent without tools, the same problems and the same states. The text that was there before stays until a new one is written.
+
+Wallfacer collects everything itself: the earlier notes of the series and of the people in them, what became of their proposals, what has landed, and what is at work. The notes package asks for the last three through `Work`, which the board implements. The agent only puts it into words, and its answer is Markdown of any form, because nothing is read from it. `From` names the notes that it was made from.
+
+As long as nobody has written in a note, it follows its event: a new title, time or list of people is taken over when the event is read again.
+
 ## What Becomes of a Proposal
 
 `Folder.Accept` writes the ID of the task into the note before the task is made, under the lock. So pressing twice makes one task, and a crash in between leaves an ID without a task, and the next press makes one. The task has the ID of the note in `NoteID`. Its status and its way into a release are asked from the task each time and are not kept in the note.
@@ -71,7 +79,7 @@ What is planned for an event works on a workspace that nobody may be looking at.
 |---|---|
 | `Board.Notes().ForEvent` | The note of an event, made when there is none. It keeps the event as it was then |
 | `Board.Notes().AddTranscript` | Adds lines to it |
-| `Board.WriteUp` | Has it written up in the background. How that ends is in the note |
+| `Board.AtEvent` | Does one step of a plan: a brief, a note, a write-up or a task. An agent works in the background, and the person is told when it is done |
 | `Board.AnswerWithoutTools` | Another text by an agent without tools, for which the caller has collected everything |
 
 ## See Also
