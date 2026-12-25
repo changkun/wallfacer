@@ -24,14 +24,16 @@
   flex-direction: row;
 }
 
-/* Center editor: hosts the page (board / plan). */
+/* The page. One that is longer than its place scrolls here; the board, the chat
+   and others that fill it have panes of their own that scroll. */
 .dock-editor {
   flex: 1;
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
 }
 
 .dock-region {

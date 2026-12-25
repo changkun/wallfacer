@@ -93,6 +93,9 @@ you update.
   cards say how far they are behind after a merge, and the changes and the commits
   no longer fail or go missing for a moment while a task is merged.
 
+- Settings, Analytics and other pages that are longer than the window scroll. What did
+  not fit in the window was cut off and could not be reached.
+
 - On a phone, each tab of a task begins at its top.
 
 - `wallfacer doctor` counts no problems on a fresh setup. The folder and the file

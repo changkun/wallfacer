@@ -19,6 +19,14 @@ export function inspect({ foreign }) {
     cut({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
     return right - left > 1 && bottom - top > 1 ? { left, top, right, bottom } : null;
   }
+  /** Whether an element begins below the edge of a box that cuts it off, and no scrolling brings it back. */
+  function lost(el, { top }) {
+    for (const p of parents(el)) {
+      if (/auto|scroll/.test(style(p).overflowY)) return false;
+      if (style(p).overflowY !== 'visible' && top >= p.getBoundingClientRect().bottom) return true;
+    }
+    return false;
+  }
   const visible = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0;
   const outside = (el) => !foreign || !el.closest(foreign);
 
@@ -38,7 +46,7 @@ export function inspect({ foreign }) {
     if (/auto|scroll/.test(style(el).overflowX) && over > 1 && over < 24 && el.clientWidth > 1) say('the content is a little too wide', el, `(${over}px)`);
   }
 
-  // 2. A control has a name, lies inside the window, and nothing covers it but
+  // 2. A control has a name, can be reached, lies inside the window, and nothing covers it but
   //    what floats over the page: a menu, a window, the open navigation. The
   //    head of a list that stays in view lies over the lines that were scrolled
   //    below it, until they are scrolled back.
@@ -48,9 +56,10 @@ export function inspect({ foreign }) {
     const by = (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join('');
     const name = [el.getAttribute('aria-label'), by, label, el.textContent, el.title, el.placeholder, el.querySelector('img')?.alt].find((t) => t?.trim());
     if (!name) say('a control without a name', el, el.outerHTML.slice(0, 120));
+    const real = el.getBoundingClientRect();
+    if (lost(el, real)) say('a control lies below the edge of a box that does not scroll', el);
     const box = shown(el);
     if (!box) continue;
-    const real = el.getBoundingClientRect();
     const scrolls = [...parents(el)].some((p) => /auto|scroll/.test(style(p).overflowX) && p.scrollWidth > p.clientWidth + 1);
     if (!scrolls && real.right > innerWidth + 1) say('a control leaves the window', el, `by ${Math.round(real.right - innerWidth)}px`);
     const x = (box.left + box.right) / 2, y = (box.top + box.bottom) / 2;

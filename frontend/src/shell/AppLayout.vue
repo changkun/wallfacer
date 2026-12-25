@@ -125,11 +125,6 @@ useShortcuts({
   /* The card clips its corners; the page scrolls inside its own column. */
   overflow: hidden;
 }
-.app-main > :deep(.dock-ws) {
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  overflow-x: hidden;
-}
 .rail-scrim {
   display: none;
 }
