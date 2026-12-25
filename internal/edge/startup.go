@@ -92,6 +92,7 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		}
 	})
 	e := New(h, book)
+	h.SetCrier(e.agenda.crier.Say)
 	e.account = signIn.routes()
 	e.sharing = startCoordination(ctx, h, configDir, cfg.EnvFile, cmp.Or(cfg.Version, "dev"), wsMgr, signIn, settings)
 

@@ -20,12 +20,15 @@ import (
 //
 //ts:export
 type Notice struct {
-	ID    string    `json:"id"`
-	Title string    `json:"title"`
-	Text  string    `json:"text,omitempty"`
-	Path  string    `json:"path,omitempty"` // the page of the console that it is about
-	Call  string    `json:"call,omitempty"` // the address of a call that begins
-	At    time.Time `json:"at"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Text  string `json:"text,omitempty"`
+	Path  string `json:"path,omitempty"` // the page of the console that it is about
+	// Workspace is the ID of the one in which the page is, when it is one of a
+	// workspace.
+	Workspace string    `json:"workspace,omitempty"`
+	Call      string    `json:"call,omitempty"` // the address of a call that begins
+	At        time.Time `json:"at"`
 }
 
 const (

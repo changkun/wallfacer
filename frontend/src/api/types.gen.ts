@@ -392,6 +392,10 @@ export interface EnvConfig {
   review_cost_cap: number;
   oversight_interval: number;
   archived_tasks_per_page: number;
+  /** tells the person when a task waits for them */
+  notify_waiting: boolean;
+  /** and when a branch fails */
+  notify_failing: boolean;
 }
 
 /** A Person takes part in an event. */
@@ -932,6 +936,11 @@ export interface Notice {
   text?: string;
   /** the page of the console that it is about */
   path?: string;
+  /**
+   * Workspace is the ID of the one in which the page is, when it is one of a
+   * workspace.
+   */
+  workspace?: string;
   /** the address of a call that begins */
   call?: string;
   at: string;

@@ -1,0 +1,241 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package handler_test
+
+import (
+	"context"
+	"net/http"
+	"slices"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/notice"
+	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+// aMoment is enough for the watcher to see a change.
+const aMoment = 10 * time.Second
+
+// listens has a person want to be told what the settings name. told returns what they
+// were told since it was asked last.
+func (a *api) listens(t *testing.T, settings string) (told func() []notice.Notice) {
+	t.Helper()
+	notices := make(chan notice.Notice, 16)
+	a.h.SetCrier(func(_ context.Context, n notice.Notice) { notices <- n })
+	wantReply(t, a.do(http.MethodPut, "/api/env", settings), http.StatusNoContent, "")
+	return func() (told []notice.Notice) {
+		for len(notices) > 0 {
+			told = append(told, <-notices)
+		}
+		return told
+	}
+}
+
+// waits runs a test on a workspace whose person wants to be told when work waits for
+// them. Its clock is not the real one.
+func waits(t *testing.T, test func(t *testing.T, a *api, told func() []notice.Notice)) {
+	t.Helper()
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		a := newManagedAPI(t, t.TempDir())
+		wantReply(t, a.do(http.MethodPut, "/api/workspaces/"+a.ws, `{"name":"parser"}`), http.StatusOK, "")
+		told := a.listens(t, `{"notify_waiting":true}`)
+		a.automate(t)
+		time.Sleep(aMoment)
+		test(t, a, told)
+	})
+}
+
+func wantTold(t *testing.T, got []notice.Notice, want ...notice.Notice) {
+	t.Helper()
+	if !slices.Equal(got, want) {
+		t.Errorf("the person is told:\n %+v\nwant:\n %+v", got, want)
+	}
+}
+
+func TestNeeds_WhyATaskWaits(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		status  store.TaskStatus
+		becomes func(ctx context.Context, s *store.Store, id uuid.UUID) error
+		why     string // is empty when the person is told nothing
+	}{
+		"waits":  {status: store.TaskStatusWaiting, why: "The task waits for you"},
+		"failed": {status: store.TaskStatusFailed, why: "The task failed"},
+		"runs":   {status: store.TaskStatusInProgress},
+		"done":   {status: store.TaskStatusDone},
+		"test did not pass": {status: store.TaskStatusWaiting, why: "The test did not pass", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+			return s.UpdateTaskTestRun(ctx, id, false, "fail")
+		}},
+		"review found faults": {status: store.TaskStatusWaiting, why: "The review found faults", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+			return s.UpdateTaskReview(ctx, id, 2, "", "")
+		}},
+		"review ended early": {status: store.TaskStatusWaiting, why: "The review came to no result", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+			return s.UpdateTaskReviewUnfinished(ctx, id, "", "")
+		}},
+		"did not land": {status: store.TaskStatusCommitting, why: "The remote does not take it.", becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+			return s.StopLanding(ctx, id, store.LandingStop{Problem: store.ProblemRefused, Text: "The remote does not take it."})
+		}},
+		"waits for another task": {status: store.TaskStatusWaiting, becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+			other, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "other"})
+			if err != nil {
+				return err
+			}
+			return s.Send(ctx, id, other.ID, store.Message{ID: uuid.New(), Text: "Is it Find now?", Asks: true})
+		}},
+		"failed and is tried again": {status: store.TaskStatusFailed, becomes: func(ctx context.Context, s *store.Store, id uuid.UUID) error {
+			return s.SetTaskFailureCategory(ctx, id, store.FailureCategoryWorktree)
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			waits(t, func(t *testing.T, a *api, told func() []notice.Notice) {
+				id := a.seed(t, test.status, "")
+				if test.becomes != nil {
+					must(t, test.becomes(t.Context(), a.s, id))
+				}
+				time.Sleep(aMoment)
+				if test.why == "" {
+					wantTold(t, told())
+					return
+				}
+				wantTold(t, told(), notice.Notice{Title: "add a parser", Text: test.why + " · parser", Path: "/board?task=" + id.String(), Workspace: a.ws})
+				time.Sleep(time.Hour)
+				wantTold(t, told())
+			})
+		})
+	}
+}
+
+func TestNeeds_AgainAfterTheTaskWentOn(t *testing.T) {
+	waits(t, func(t *testing.T, a *api, told func() []notice.Notice) {
+		id := a.seed(t, store.TaskStatusWaiting, "")
+		for range 2 {
+			time.Sleep(aMoment)
+			if got := told(); len(got) != 1 {
+				t.Fatalf("the person is told %+v, want one notice", got)
+			}
+			must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusInProgress))
+			time.Sleep(aMoment)
+			must(t, a.s.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusWaiting))
+		}
+	})
+}
+
+func TestNeeds_SeveralAreOneNotice(t *testing.T) {
+	waits(t, func(t *testing.T, a *api, told func() []notice.Notice) {
+		a.seed(t, store.TaskStatusWaiting, "")
+		a.seed(t, store.TaskStatusFailed, "")
+		time.Sleep(aMoment)
+		wantTold(t, told(), notice.Notice{Title: "2 tasks need you", Text: "add a parser, add a parser · parser", Path: "/board", Workspace: a.ws})
+	})
+}
+
+// Whoever switches the notices on hears of what comes, and not of all that has waited.
+func TestNeeds_OnlyWhatIsNew(t *testing.T) {
+	waits(t, func(t *testing.T, a *api, told func() []notice.Notice) {
+		wantReply(t, a.do(http.MethodPut, "/api/env", `{"notify_waiting":false}`), http.StatusNoContent, "")
+		a.seed(t, store.TaskStatusWaiting, "")
+		time.Sleep(aMoment)
+		wantReply(t, a.do(http.MethodPut, "/api/env", `{"notify_waiting":true}`), http.StatusNoContent, "")
+		synctest.Wait()
+		wantTold(t, told())
+		a.seed(t, store.TaskStatusWaiting, "")
+		time.Sleep(aMoment)
+		if got := told(); len(got) != 1 || got[0].Title != "add a parser" {
+			t.Errorf("the person is told %+v, want the new task alone", got)
+		}
+	})
+}
+
+// The person decides about a branch at once. That the remote does not answer often
+// ends by itself.
+func TestNeeds_NothingLands(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		question runner.Question
+		why      string
+		after    time.Duration
+	}{
+		"both have gone on": {question: runner.Question{Branch: "main", Here: 1, Remote: 2}, why: "main has gone on here and on the remote"},
+		"no answer":         {question: runner.Question{Branch: "main", NoAnswer: "timeout"}, why: "The remote does not answer", after: 10 * time.Minute},
+	} {
+		t.Run(name, func(t *testing.T) {
+			waits(t, func(t *testing.T, a *api, told func() []notice.Notice) {
+				test.question.Folder = "/src/lib"
+				a.r.Questions = map[string]*runner.Question{a.folders(t)[0]: &test.question}
+				a.seed(t, store.TaskStatusCommitting, "")
+				if test.after > 0 {
+					time.Sleep(test.after - time.Minute)
+					wantTold(t, told())
+					time.Sleep(3 * constants.NeedsInterval)
+				}
+				time.Sleep(aMoment)
+				wantTold(t, told(), notice.Notice{Title: "Nothing lands in lib", Text: test.why + " · parser", Path: "/board", Workspace: a.ws})
+			})
+		})
+	}
+}
+
+func TestNeeds_ABranchBeginsToFail(t *testing.T) {
+	t.Parallel()
+	f := newShippingFixture(t, byTag)
+	told := f.listens(t, `{"notify_failing":true}`)
+	looks := func() []notice.Notice {
+		f.connect("me") // forgets what GitHub said before
+		f.switchOn(t, "repair")
+		return told()
+	}
+	first := f.commit(t, "a.txt")
+	f.checks = map[string]string{first: "FAILURE"}
+	wantTold(t, looks()) // it failed before
+	good := f.commit(t, "b.txt")
+	f.checks[good] = "SUCCESS"
+	wantTold(t, looks())
+	bad := f.commit(t, "c.txt")
+	f.checks[bad] = "FAILURE"
+	want := notice.Notice{Title: "main fails in " + f.only(t).Name, Text: "Since “write c.txt” · " + f.only(t).Name, Path: "/shipping", Workspace: f.ws}
+	wantTold(t, looks(), want)
+	wantTold(t, looks())
+	f.checks[f.commit(t, "d.txt")] = "FAILURE" // which c.txt broke
+	wantTold(t, looks())
+}
+
+// The checks of work end some time after it has landed, when nobody may look at the
+// workspace any more.
+func TestNeeds_WatchesTheBranchAfterALanding(t *testing.T) {
+	t.Parallel()
+	for settings, stays := range map[string]bool{`{"notify_failing":true}`: true, `{"notify_failing":false}`: false} {
+		t.Run(settings, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				a := newManagedAPI(t)
+				a.listens(t, settings)
+				watched := a.in(a.createWorkspace(t, "parser", t.TempDir()))
+				a.automate(t)
+				id := watched.createTask(t, "add a parser")
+				opened, leave, err := a.m.Open(watched.ws)
+				must(t, err)
+				must(t, opened.Store.UpdateTaskCommitHashes(t.Context(), id, map[string]string{"/src/lib": "c1"}))
+				must(t, opened.Store.ForceUpdateTaskStatus(t.Context(), id, store.TaskStatusDone))
+				must(t, opened.Store.SetTaskArchived(t.Context(), id, true))
+				leave()
+				isOpen := func() bool { return slices.Contains(a.openWorkspaces(), watched.ws) }
+
+				time.Sleep(3 * constants.BoardIdleTimeout)
+				if isOpen() != stays {
+					t.Errorf("the workspace is open after the landing: %t, want %t", !stays, stays)
+				}
+				time.Sleep(3 * time.Hour)
+				if isOpen() {
+					t.Error("the workspace is still open long after its work has landed")
+				}
+			})
+		})
+	}
+}

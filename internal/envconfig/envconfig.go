@@ -64,6 +64,11 @@ type Config struct {
 	HostPiBinary       string // WALLFACER_HOST_PI_BINARY, optional override of $PATH lookup
 	TerminalEnabled    bool   // WALLFACER_TERMINAL_ENABLED ("true"/"false"), defaults to true when unset
 
+	// What the person is told while they do not look: that a task waits for them, and
+	// that a branch fails.
+	NotifyWaiting bool // WALLFACER_NOTIFY_WAITING
+	NotifyFailing bool // WALLFACER_NOTIFY_FAILING
+
 	// The GitHub App for the connection to GitHub, when it is not the public one.
 	GitHubURL      string // WALLFACER_GITHUB_URL, of a GitHub Enterprise Server
 	GitHubClientID string // WALLFACER_GITHUB_CLIENT_ID
@@ -110,6 +115,8 @@ var knownKeys = []string{
 	"WALLFACER_HOST_OPENCODE_BINARY",
 	"WALLFACER_HOST_PI_BINARY",
 	"WALLFACER_TERMINAL_ENABLED",
+	"WALLFACER_NOTIFY_WAITING",
+	"WALLFACER_NOTIFY_FAILING",
 	"WALLFACER_GITHUB_URL",
 	"WALLFACER_GITHUB_CLIENT_ID",
 	"WALLFACER_GITHUB_APP",
@@ -247,6 +254,10 @@ func Parse(path string) (Config, error) {
 			cfg.HostPiBinary = v
 		case "WALLFACER_TERMINAL_ENABLED":
 			cfg.TerminalEnabled = v != "false"
+		case "WALLFACER_NOTIFY_WAITING":
+			cfg.NotifyWaiting = ParseBoolFlag(v)
+		case "WALLFACER_NOTIFY_FAILING":
+			cfg.NotifyFailing = ParseBoolFlag(v)
 		}
 	}
 	cfg.OAuthToken = values["CLAUDE_CODE_OAUTH_TOKEN"]
@@ -423,6 +434,8 @@ type Updates struct {
 	OversightInterval    *string
 	ArchivedTasksPerPage *string
 	TerminalEnabled      *string
+	NotifyWaiting        *string
+	NotifyFailing        *string
 	GitHubURL            *string
 	GitHubClientID       *string
 	GitHubApp            *string
@@ -455,6 +468,8 @@ func Update(path string, u Updates) error {
 		"WALLFACER_OVERSIGHT_INTERVAL":      u.OversightInterval,
 		"WALLFACER_ARCHIVED_TASKS_PER_PAGE": u.ArchivedTasksPerPage,
 		"WALLFACER_TERMINAL_ENABLED":        u.TerminalEnabled,
+		"WALLFACER_NOTIFY_WAITING":          u.NotifyWaiting,
+		"WALLFACER_NOTIFY_FAILING":          u.NotifyFailing,
 		"WALLFACER_GITHUB_URL":              u.GitHubURL,
 		"WALLFACER_GITHUB_CLIENT_ID":        u.GitHubClientID,
 		"WALLFACER_GITHUB_APP":              u.GitHubApp,

@@ -140,6 +140,8 @@ type envConfigResponse struct {
 	ReviewCostCap        int                                  `json:"review_cost_cap"`
 	OversightInterval    int                                  `json:"oversight_interval"`
 	ArchivedTasksPerPage int                                  `json:"archived_tasks_per_page"`
+	NotifyWaiting        bool                                 `json:"notify_waiting"` // tells the person when a task waits for them
+	NotifyFailing        bool                                 `json:"notify_failing"` // and when a branch fails
 }
 
 // sandboxTestResponse is the JSON body returned after running a sandbox
@@ -234,6 +236,8 @@ func (h *Handler) GetEnvConfig(w http.ResponseWriter, r *http.Request) {
 		ReviewCostCap:        reviewCap,
 		OversightInterval:    cfg.OversightInterval,
 		ArchivedTasksPerPage: archivedTasksPerPage,
+		NotifyWaiting:        cfg.NotifyWaiting,
+		NotifyFailing:        cfg.NotifyFailing,
 	})
 }
 
@@ -401,6 +405,8 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		OversightInterval    *float64                             `json:"oversight_interval"`
 		ArchivedTasksPerPage *float64                             `json:"archived_tasks_per_page"`
 		TerminalEnabled      *bool                                `json:"terminal_enabled"`
+		NotifyWaiting        *bool                                `json:"notify_waiting"`
+		NotifyFailing        *bool                                `json:"notify_failing"`
 	}](w, r)
 	if !ok {
 		return
@@ -432,6 +438,8 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		CodexDefaultModel: req.CodexDefaultModel,
 		CodexTitleModel:   req.CodexTitleModel,
 		TerminalEnabled:   envBool(req.TerminalEnabled),
+		NotifyWaiting:     envBool(req.NotifyWaiting),
+		NotifyFailing:     envBool(req.NotifyFailing),
 	}
 	for _, n := range []envNumber{
 		{"max_parallel_tasks", req.MaxParallelTasks, 1, noMaximum, &updates.MaxParallel},
@@ -487,6 +495,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 	// maxConcurrentTasks / maxTestConcurrentTasks re-reads from the env file.
 	h.cachedMaxParallel.Invalidate()
 	h.cachedMaxTestParallel.Invalidate()
+	h.wishes.Invalidate()
 
 	// More tasks may run now, in every workspace that has no limit of its own.
 	h.eachBoard(func(b *Board) {
@@ -496,6 +505,7 @@ func (h *Handler) UpdateEnvConfig(w http.ResponseWriter, r *http.Request) {
 		if req.MaxTestParallelTasks != nil {
 			b.startPasses(b.tryAutoTest) //nolint:contextcheck // the pass outlives the request
 		}
+		b.startListening(value(req.NotifyWaiting), value(req.NotifyFailing)) //nolint:contextcheck // the pass outlives the request
 	})
 
 	w.WriteHeader(http.StatusNoContent)

@@ -65,10 +65,19 @@ type Board struct {
 
 	agentSession *agentsession.Runtime // its chats
 
-	// telling is held while an agent is told what became of its work on the host.
+	// telling is held while an agent, or the person, is told what became of work on
+	// the host.
 	telling sync.Mutex
 
 	spanCache spanStatsCache
+
+	// needs is what needs the person at present. Nil while they do not want to be
+	// told.
+	needsMu sync.Mutex
+	needs   map[string]*need
+	// failures has for each folder the failure of its branch that the person knows.
+	// Guarded by telling.
+	failures map[string]string
 
 	// routineEngine multiplexes per-routine scheduled fires. Nil until
 	// StartRoutineEngine runs at server start; guarded by routineMu so
@@ -104,6 +113,7 @@ func (h *Handler) newBoard(id string, slot *boardSlot) (*Board, error) {
 			"host":         newWatcherBreaker(),
 		},
 		reviewInFlight: make(map[uuid.UUID]struct{}),
+		failures:       map[string]string{},
 	}
 	b.agentSession = agentsession.New(agentsession.Config{
 		Backend:     h.runner.SandboxBackend(),
@@ -175,19 +185,26 @@ func (b *Board) automate() {
 		b.StartAutoReview(ctx)
 		b.startHostWatcher(ctx)
 		b.startPostman(ctx)
+		b.startNeedsWatcher(ctx)
 	})
 }
 
 // busy reports whether the board has something to do while nobody looks at it: a
 // switch that is on, a routine that has a next time, or a task that is at work or
 // waits for a person, whose number stands next to the name of the workspace. Work
-// in the background is a use of the board and no matter of this.
+// that has just landed counts too while the person wants to know whether the branch
+// fails. Work in the background is a use of the board and no matter of this.
 func (b *Board) busy() bool {
 	if b.AutoimplementEnabled() || b.AutotestEnabled() || b.AutosubmitEnabled() || b.AutosyncEnabled() || b.ReviewEnabled() || b.repairs.Load() || b.revises.Load() {
 		return true
 	}
-	return slices.ContainsFunc(b.store.ListTasks(b.open, false), func(t store.Task) bool {
+	follows := b.followsFailures()
+	return slices.ContainsFunc(b.store.ListTasks(b.open, follows), func(t store.Task) bool {
 		switch {
+		case follows && hasJustLanded(&t):
+			return true
+		case t.Archived:
+			return false
 		case t.IsRoutine():
 			return timesOf(t) != nil && !isRoutineStoppedStatus(t.Status)
 		default:

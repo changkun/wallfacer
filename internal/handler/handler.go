@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"context"
 	"sync"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/notice"
 	"latere.ai/x/wallfacer/internal/oauth"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/shipping"
@@ -63,6 +65,13 @@ type Handler struct {
 	commitsBehindCache *commitsBehindCache
 	fileIndex          *fileIndex
 
+	// crier shows a message to the person, also when they do not look. Nil until
+	// SetCrier.
+	crier func(context.Context, notice.Notice)
+	// wishes is what they want to be told. It is read again after the settings
+	// were changed.
+	wishes *lazy[wishes]
+
 	// cachedMaxParallel and cachedMaxTestParallel cache the configured parallel
 	// task limits so that maxConcurrentTasks/maxTestConcurrentTasks do not
 	// re-parse the env file on every call. Invalidate on env config update.
@@ -107,6 +116,7 @@ func NewHandler(workspaces *workspace.Manager, r runner.Interface, configDir str
 	oauthMgr := oauth.NewManager(oauth.Providers()...)
 	oauthMgr.TokenWriter = newOAuthTokenWriter(h.envFile)
 	h.oauthManager = oauthMgr
+	h.wishes = newLazy(func() wishes { return readWishes(h.envFile) })
 	h.cachedMaxParallel = newLazy(func() int {
 		cfg, err := envconfig.Parse(h.envFile)
 		if err != nil || cfg.MaxParallelTasks <= 0 {
