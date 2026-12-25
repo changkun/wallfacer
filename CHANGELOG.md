@@ -650,6 +650,10 @@ you could do before you can still do.
   nothing started until the server was restarted. While that trial is open, only
   one task is started for it.
 
+- The verdict of a review is dropped when a task is retried, and when an agent
+  resolves a conflict while the task is synced. Changed work could be submitted
+  automatically on the strength of the review of an earlier version.
+
 ## v0.6.1 - 2026-09-26
 
 ### Fixed

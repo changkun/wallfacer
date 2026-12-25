@@ -162,14 +162,16 @@ func (x *syncRun) rebase(ctx context.Context, repo, worktree, main string) error
 			prompt: fmt.Sprintf(stashPrompt, filepath.Base(worktree), main),
 		}
 	case conflicts:
-		// The resolution is code that no test has seen.
-		x.dropVerdict()
+		// The resolution is code that no test and no review has seen.
+		x.dropVerdicts()
 	}
 	return nil
 }
 
-func (x *syncRun) dropVerdict() {
+// dropVerdicts removes the results of the last test and the last review.
+func (x *syncRun) dropVerdicts() {
 	x.check("the verdict", x.store.UpdateTaskTestRun(x.ctx, x.id, false, ""))
+	x.check("the review", x.store.ClearReviewResult(x.ctx, x.id))
 }
 
 // unsettled is a worktree that the task's own agent has to put in order.
@@ -197,7 +199,7 @@ func (x *syncRun) handOver(u *unsettled, left []string, waiting bool) {
 	for _, repo := range left {
 		x.skip(filepath.Base(repo), "the sync stopped before it. Sync again when the agent is done")
 	}
-	x.dropVerdict()
+	x.dropVerdicts()
 	x.r.Run(x.id, u.prompt, x.session, waiting)
 }
 

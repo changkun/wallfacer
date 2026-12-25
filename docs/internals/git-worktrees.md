@@ -94,7 +94,7 @@ Afterwards the task waits again. The timeline has one entry for each repository,
 
 If the conflict remains after three attempts, or the stashed changes do not fit any more, the task's own agent gets a turn with a prompt about it. The repositories after that one are not synced. Any other error fails the task with the category `sync_error`.
 
-A test result is dropped when a conflict was resolved, because no test has seen that code. After a rebase without conflicts it stays.
+The results of the last test and the last review are dropped when a conflict was resolved, because neither has seen that code. After a rebase without conflicts they stay.
 
 A sync is refused while a rebase, merge, cherry-pick or revert is unfinished in a working copy.
 

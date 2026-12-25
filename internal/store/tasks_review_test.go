@@ -5,6 +5,8 @@ package store
 
 import (
 	"testing"
+
+	"github.com/google/uuid"
 )
 
 func TestListWaitingTasksWithSession_ReturnsEligible(t *testing.T) {
@@ -164,5 +166,33 @@ func TestUpdateTaskReview_ZeroUnresolved_IsClean(t *testing.T) {
 	}
 	if got.ReviewUnresolved == nil || *got.ReviewUnresolved != 0 {
 		t.Errorf("expected ReviewUnresolved=0 (clean), got %v", got.ReviewUnresolved)
+	}
+}
+
+// A retry starts the work over, so the review of the work before is gone.
+func TestRetry_ForgetsTheReview(t *testing.T) {
+	s := newTestStore(t)
+	for name, retry := range map[string]func(uuid.UUID) error{
+		"by a person": func(id uuid.UUID) error { return s.ResetTaskForRetry(bg(), id, "again", false) },
+		"by itself":   func(id uuid.UUID) error { return s.AutoRetryTask(bg(), id) },
+	} {
+		task, err := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, err := range []error{
+			s.UpdateTaskReview(bg(), task.ID, 0, "", "/sessions/1"),
+			s.SetTaskFailureCategory(bg(), task.ID, FailureCategorySyncError),
+			s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusFailed),
+			retry(task.ID),
+		} {
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+		}
+		got, err := s.GetTask(bg(), task.ID)
+		if err != nil || got.ReviewOutcome != "" || got.ReviewUnresolved != nil || got.ReviewSessionDir != "" {
+			t.Errorf("%s: review = %q, %v, want none", name, got.ReviewOutcome, err)
+		}
 	}
 }
