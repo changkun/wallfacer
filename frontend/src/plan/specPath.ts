@@ -1,0 +1,40 @@
+// Where a link in a spec, or one of its dependencies, leads.
+
+/** The path that `to` means in the file at `from`, or null when it leaves the folder. */
+function resolve(to: string, from: string): string | null {
+  const steps = to.startsWith('/') || to.startsWith('specs/') ? [] : from.split('/').slice(0, -1);
+  for (const part of to.split('/')) {
+    if (part === '..') {
+      if (!steps.length) return null;
+      steps.pop();
+    } else if (part && part !== '.') {
+      steps.push(part);
+    }
+  }
+  return steps.join('/');
+}
+
+/** The spec that a link in the text leads to, with the heading it names; null for any other link. */
+export function specTarget(href: string, from: string): { path: string; heading: string } | null {
+  const [, file, heading = ''] = /^([^?#]*)(?:\?[^#]*)?(?:#(.*))?$/.exec(href) ?? [];
+  if (!file?.endsWith('.md') || /^([a-z][a-z\d+.-]*:|\/)/i.test(file)) return null;
+  const path = resolve(decode(file), from);
+  return path ? { path, heading: decode(heading) } : null;
+}
+
+function decode(text: string): string {
+  try { return decodeURIComponent(text); } catch { return text; }
+}
+
+/** Whether a dependency is a file outside the folder, which cannot be opened here. */
+export const isOutside = (dependency: string): boolean => dependency.startsWith('/') || dependency.split('/').includes('..');
+
+/** A path that fits in a line: the first folder and the end, which tell it apart. */
+export function shortened(path: string, most = 44): string {
+  if (path.length <= most) return path;
+  const parts = path.split('/');
+  const [first] = parts;
+  let end = parts.pop()!;
+  while (parts.length > 1 && first.length + end.length + parts.at(-1)!.length + 4 <= most) end = `${parts.pop()}/${end}`;
+  return `${first}/…/${end}`;
+}

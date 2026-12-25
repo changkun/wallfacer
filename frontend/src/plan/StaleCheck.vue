@@ -1,0 +1,79 @@
+<script setup lang="ts">
+// Looks for complete specs whose files have changed since. It runs by itself
+// when the plan opens, and again when it is asked to.
+import { computed, onMounted, ref, watch } from 'vue';
+import { api } from '../api/client';
+import type { SpecStaleDismissed } from '../api/types';
+import { plural } from '../lib/format';
+import { useConfigStore } from '../stores/config';
+import { useSpecStore } from '../stores/specs';
+import { reason, useAction } from '../ui/action';
+import { useDialogStore } from '../ui/dialog';
+
+const config = useConfigStore();
+const specs = useSpecStore();
+const dialog = useDialogStore();
+
+// Finding nothing is worth a word only when somebody asked.
+const asked = ref(false);
+const checking = ref(false);
+const failed = ref('');
+async function check() {
+  if (checking.value) return;
+  checking.value = true;
+  failed.value = '';
+  try {
+    await specs.findStale();
+  } catch (e) {
+    failed.value = `The specs were not checked. ${reason(e)}`;
+  } finally {
+    checking.value = false;
+  }
+}
+onMounted(check);
+watch(() => config.foldersKey, check);
+
+const found = computed(() => specs.stale.length);
+const result = computed(() => {
+  if (checking.value) return '';
+  if (failed.value) return failed.value;
+  if (found.value) return `${plural(found.value, 'spec')} may be stale: files they affect have changed.`;
+  return asked.value ? 'No complete spec is stale.' : '';
+});
+
+const dismissAll = useAction(async () => {
+  await api<SpecStaleDismissed>('POST', '/api/specs/dismiss-stale-candidates');
+  await Promise.all([specs.fetchTree(), specs.findStale()]);
+}, { failed: 'The notes were not dismissed.' });
+async function askToDismiss() {
+  const ok = await dialog.confirm({
+    title: `Keep ${found.value === 1 ? 'this spec' : `these ${found.value} specs`} as complete?`,
+    message: 'You confirm that they still describe the code. Their date of change becomes today, and their status stays.',
+    confirmLabel: 'Keep as complete',
+  });
+  if (ok) await dismissAll.run();
+}
+</script>
+
+<template>
+  <div class="stale-check">
+    <button type="button" class="btn sm ghost" :disabled="checking" title="Find complete specs whose files have changed since" @click="asked = true; check()">{{ checking ? 'Checking…' : 'Check for stale specs' }}</button>
+    <button v-if="found && !checking" type="button" class="btn sm ghost" :disabled="dismissAll.busy()" @click="askToDismiss">Dismiss all</button>
+    <p v-if="result" class="stale-check__result" :role="failed ? 'alert' : 'status'">{{ result }}</p>
+  </div>
+</template>
+
+<style scoped>
+.stale-check {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stale-check__result {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+</style>
