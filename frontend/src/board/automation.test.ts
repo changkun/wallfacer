@@ -7,7 +7,7 @@ import { aWorkspace, control, openWorkspace, press, Refusal, serve, settle, show
 import AutomationMenu from './AutomationMenu.vue';
 
 const on = (...which: (keyof AutomationSwitches)[]) => {
-  const automation = { autoimplement: false, autotest: false, review: false, autosubmit: false, autosync: false };
+  const automation = { autoimplement: false, autotest: false, review: false, autosubmit: false, autosync: false, repair: false, revise: false };
   for (const id of which) automation[id] = true;
   return { automation };
 };
@@ -65,6 +65,18 @@ describe('the automation', () => {
     await show(AutomationMenu, { pinia });
     await press('Automation: on');
     expect(switches()).toEqual(['Implement', 'Test', 'Submit', 'Catch up', 'Push']);
+  });
+
+  it('has a switch for the checks and one for the reviews of a repository on GitHub', async () => {
+    openWorkspace('one', ['/srv/app'], { ...on('repair'), on_github: true });
+    const server = serve({ 'PUT /automation': aWorkspace('one', ['/srv/app'], { ...on('repair', 'revise'), on_github: true }) });
+    await show(AutomationMenu, { pinia });
+    await press('Automation: on');
+    expect(switches()).toEqual(['Implement', 'Test', 'Review', 'Submit', 'Catch up', 'Repair', 'Revise', 'Push']);
+    expect(control('Repair').getAttribute('aria-checked')).toBe('true');
+    await press('Revise');
+    expect(server.sent('PUT /automation')).toEqual([{ revise: true }]);
+    expect(control('Revise').getAttribute('aria-checked')).toBe('true');
   });
 
   it('leaves the switch as it was when the server refuses, and says so', async () => {

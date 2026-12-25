@@ -12,8 +12,11 @@ import { AUTOMATION, useAutomation, type Automation } from './automation';
 const config = useConfigStore();
 const workspace = useOpenWorkspaceStore();
 const automation = useAutomation();
-// Reviews do not run on every system.
-const possible = computed(() => AUTOMATION.filter((a) => a.id !== 'review' || config.server?.review_supported !== false));
+const possible = computed(() => AUTOMATION.filter(({ id }) => {
+  if (id === 'review') return config.server?.review_supported !== false; // not on every system
+  if (id === 'repair' || id === 'revise') return workspace.state?.on_github;
+  return true;
+}));
 const saving = useAction(async (id: Automation, on: boolean) => {
   if (id === 'autopush') {
     await api('PUT', '/api/config', { autopush: on });
