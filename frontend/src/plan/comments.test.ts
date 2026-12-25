@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SpecCommentThread } from '../api/types';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
-import { FakeStream, Refusal, alerts, control, press, serve, settle, show, stores } from '../../tests/page';
+import { alerts, control, FakeStream, field, fill, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
 import { aSpec, aThread, aTree } from '../../tests/specs';
 import PlanPage from './PlanPage.vue';
 
@@ -40,10 +40,7 @@ async function open(options: { auth?: boolean; me?: unknown; wide?: boolean } = 
 const asked = () => server.calls.map((c) => c.call).filter((c) => /comment|coordination/.test(c));
 const card = () => document.querySelector<HTMLElement>('article')!;
 async function write(text: string, within: ParentNode = card()) {
-  const field = within.querySelector('textarea')!;
-  field.value = text;
-  field.dispatchEvent(new Event('input', { bubbles: true }));
-  await settle();
+  await fill(within.querySelector('[role="textbox"]')!, text);
   await press('Send', within);
 }
 
@@ -108,7 +105,7 @@ describe('a thread', () => {
     expect(document.querySelector('mark')!.classList.contains('is-open')).toBe(true);
     await write('Because of the test.');
     expect(server.sent(POST)).toEqual([{ op: 'reply', spec: 'specs/a.md', thread_id: 't', body: 'Because of the test.' }]);
-    expect(card().querySelector('textarea')!.value).toBe('');
+    expect(textIn(field('Answer', card()))).toBe('');
   });
   it('keeps an answer that was not sent, and says why', async () => {
     await open();
@@ -116,7 +113,7 @@ describe('a thread', () => {
     await press(/^Person 1/);
     await write('My answer');
     expect(alerts()[0]).toBe('This was not sent. The comment server does not answer.');
-    expect(card().querySelector('textarea')!.value).toBe('My answer');
+    expect(textIn(field('Answer', card()))).toBe('My answer');
   });
   it('is resolved, and comes back when resolved ones are shown', async () => {
     await open();
@@ -156,7 +153,7 @@ describe('a comment on a selection', () => {
     await press('Comment');
     await write('When?', document.querySelector('.reading__side')!);
     expect(server.sent(POST)).toEqual([{ op: 'create', spec: 'specs/a.md', body: 'When?', start_line: 3, end_line: 3 }]);
-    expect(document.querySelector('textarea')).toBeNull();
+    expect(document.querySelector('[role="textbox"]')).toBeNull();
   });
 });
 

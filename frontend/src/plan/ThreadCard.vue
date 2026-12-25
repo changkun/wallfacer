@@ -37,11 +37,11 @@ const settle = useAction(() => comments.file(props.thread, resolved.value ? 'reo
       <span v-if="!open && said.length > 1" class="thread__note" :title="`${said.length} comments`">{{ said.length }}</span>
       <AppIcon name="chevron-down" :size="12" />
     </button>
-    <MarkdownText v-if="!open" class="thread__start" :text="said[0]?.body ?? ''" @click="emit('toggle')" />
+    <MarkdownText v-if="!open" typed class="thread__start" :text="said[0]?.body ?? ''" @click="emit('toggle')" />
     <template v-else>
       <div v-for="(comment, i) in said" :key="comment.id" class="thread__said">
         <p v-if="i > 0" class="thread__who">{{ comments.authorOf(comment.author_sub).name }}</p>
-        <MarkdownText :text="comment.body" />
+        <MarkdownText typed :text="comment.body" />
         <time :datetime="comment.created_at" :title="dateTime(comment.created_at, now)">{{ ago(comment.created_at, now) }}</time>
       </div>
       <CommentForm label="Answer" :send="(text) => comments.reply(thread, text)">
