@@ -11,17 +11,18 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"latere.ai/x/pkg/wait/waittest"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/runner/runnertest"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/testenv/testwait"
-
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // waitForBackground sleeps for ms milliseconds to allow untracked background
@@ -293,17 +294,10 @@ func TestCompleteTask_WithSessionRestoresMissingWorktreeDir(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	var updated *store.Task
-	for range 100 {
-		updated, _ = h.store.GetTask(ctx, task.ID)
-		if updated != nil && updated.Status == store.TaskStatusDone {
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	if updated == nil || updated.Status != store.TaskStatusDone {
-		t.Fatalf("expected done after restoring missing worktree, got %v", updated.Status)
-	}
+	waittest.For(t, testwait.Limit, func() bool {
+		updated, err := h.store.GetTask(ctx, task.ID)
+		return err == nil && updated.Status == store.TaskStatusDone
+	})
 }
 
 // --- WaitingToDone must go through commit pipeline ---
@@ -401,23 +395,12 @@ func TestCompleteTask_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 
 	// Wait for the commit pipeline to run and the recovery to return the task
 	// to waiting, signaled by the "returned to waiting" system event.
-	returned := false
-	for range 100 {
-		events, _ := h.store.GetEvents(ctx, task.ID)
-		for _, e := range events {
-			var data map[string]string
-			if err := json.Unmarshal(e.Data, &data, jsonopt.Read); err == nil && strings.Contains(data["result"], "returned to waiting") {
-				returned = true
-			}
-		}
-		if returned {
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	if !returned {
-		t.Fatal("expected a 'returned to waiting' event after commit message generation failed")
-	}
+	waittest.For(t, testwait.Limit, func() bool {
+		events, err := h.store.GetEvents(ctx, task.ID)
+		return err == nil && slices.ContainsFunc(events, func(e store.TaskEvent) bool {
+			return strings.Contains(string(e.Data), "returned to waiting")
+		})
+	})
 
 	updated, _ := h.store.GetTask(ctx, task.ID)
 	if updated == nil || updated.Status != store.TaskStatusWaiting {
@@ -978,18 +961,10 @@ func TestRunCommitTransition_SuccessWithMock(t *testing.T) {
 	h.runCommitTransition(s, task.ID, "session-1", store.TriggerUser, "commit error: ")
 
 	// Poll until the background goroutine completes the commit transition.
-	var updated *store.Task
-	for range 100 {
-		updated, _ = s.GetTask(ctx, task.ID)
-		if updated != nil && updated.Status == store.TaskStatusDone {
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	// MockRunner.Commit returns nil, so the task should reach done status.
-	if updated == nil || updated.Status != store.TaskStatusDone {
-		t.Errorf("expected done status, got %q", updated.Status)
-	}
+	waittest.For(t, testwait.Limit, func() bool {
+		updated, err := s.GetTask(ctx, task.ID)
+		return err == nil && updated.Status == store.TaskStatusDone
+	})
 }
 
 // --- Routine cascade cancel ---
