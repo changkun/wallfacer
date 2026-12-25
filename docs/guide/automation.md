@@ -55,7 +55,7 @@ After a task was merged, each folder whose branch is far enough ahead of the rem
 One agent defends the change, and one or more critics attack it over several rounds. Whatever the defender cannot answer stays open.
 
 - The defender is Claude Code and continues the session that wrote the change, without being able to edit it. The critics take turns between Claude Code and Codex.
-- A review in which nothing stays open lets the task be submitted. If something stays open, the task waits for you: close it yourself, or reply to the agent, which discards the verdict and leads to a new review.
+- A review in which nothing stays open lets the task be submitted. If something stays open, the task waits for you: close it yourself, or write to the agent, which discards the verdict and leads to a new review.
 - A review that ends early, because its tokens are used up or an agent failed, is **not finished**. It submits nothing and is not repeated by itself. Start it again on the task.
 - The tab **Verification** of the task shows the verdict and what was said. The cost is part of the cost of the task.
 

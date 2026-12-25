@@ -12,11 +12,11 @@ stateDiagram-v2
     backlog --> in_progress : start
     in_progress --> waiting : the agent has finished, or a limit is reached
     in_progress --> failed : error or timeout
-    waiting --> in_progress : feedback, resume, test, sync
+    waiting --> in_progress : message, resume, test, sync
     waiting --> committing : done
     committing --> done : the work is in your branch
     committing --> failed : it could not be merged
-    failed --> in_progress : resume, sync
+    failed --> in_progress : message, resume, sync
     failed --> backlog : retry
 ```
 
@@ -24,17 +24,16 @@ The drawing leaves out cancelling and retrying, which the table has.
 
 | State | Meaning | Leaves it by |
 |---|---|---|
-| `backlog` | nobody works on it | start, cancel |
+| `backlog` | nobody works on it; a message is read with the prompt | start, cancel |
 | `in_progress` | an agent works on it, or its working copy is being updated | the end of the run, cancel |
-| `waiting` | the agent has stopped and a person has to decide | feedback, resume, test, sync, done, retry, cancel |
+| `waiting` | the agent has stopped and a person has to decide | a message, resume, test, sync, done, retry, cancel |
 | `committing` | its changes are being committed and merged | the end of the commit |
 | `done` | the work is in the branch of the user | retry |
-| `failed` | the run or the commit failed; the changes are kept | resume, sync, retry, cancel |
+| `failed` | the run or the commit failed; the changes are kept | a message, resume, sync, retry, cancel |
 | `cancelled` | stopped by a person; the changes are gone, the record stays | retry |
 
 `TaskMachine` in the store lists the moves that `UpdateTaskStatus` accepts and refuses all others. A few moves are made with `ForceUpdateTaskStatus` or a store method of their own, because they depend on more than the two states:
 
-- `failed` to `in_progress`, for resume and sync
 - `waiting` to `done`, for a task that has no working copy and so nothing to commit
 - `committing` to `waiting`, when no commit message could be written or a working copy is missing
 - `waiting` or `done` to `backlog`, for a retry
@@ -86,31 +85,60 @@ The runner makes sure that the task has a working copy, a git worktree, of every
 A turn is one start of the harness and its answer. `turn` in `execute.go` does this:
 
 1. Write a fresh description of the board for the agent, see [Board Context](#board-context).
-2. Start the harness in the working copy, with the prompt and the session of the turn before.
-3. Store what it printed in `outputs/` and add its tokens and cost to the task.
-4. Store the answer, the session and any new commits.
-5. Decide what comes next, by the first line of this table that fits.
+2. Take the [messages](#messages) that wait, and make the prompt of them.
+3. Start the harness in the working copy, with this prompt and the session of the turn before.
+4. Store what it printed in `outputs/` and add its tokens and cost to the task.
+5. Store the answer, the session and any new commits, and take the answered messages off the task.
+6. Decide what comes next, by the first line of this table that fits.
 
 | The turn ended with | What happens |
 |---|---|
-| a session that the harness does not know any more, or no output in an earlier session | the agent starts again in a new session, with the whole task and what it was last asked |
+| a session that the harness does not know any more, or no output in an earlier session | the agent starts again in a new session, with the task, how its last turn ended, and the messages |
 | more cost or tokens than the task allows | `waiting`, with the category `budget_exceeded` |
 | an error, a crash or the time limit | `failed`, with a category |
 | `max_tokens` or `pause_turn` as the reason to stop | the next turn begins in the same session |
+| any other answer, and messages came in the meantime | the next turn begins with them |
 | any other answer | `waiting`, and a summary is written in the background |
 
 An answer that was cut off at `max_tokens` also turns off the automatic start of tasks for this workspace until it is turned on again or the server restarts.
 
 ### A Run With Several Agents
 
-In a fleet other than `implement`, the runner starts each agent in turn, and agents that the fleet runs together at the same time. Each start counts as a turn. An agent gets the task's prompt, or the answer of an earlier agent when the fleet names one. Steps that write a title, a summary or a commit message are skipped, because the runner does that itself. The task ends in `waiting`. Feedback or a retry begins with the first agent again.
+In a fleet other than `implement`, the runner starts each agent in turn, and agents that the fleet runs together at the same time. Each start counts as a turn. An agent gets the task's prompt, or the answer of an earlier agent when the fleet names one. Steps that write a title, a summary or a commit message are skipped, because the runner does that itself. The task ends in `waiting`. A message or a retry begins with the first agent again.
+
+### Messages
+
+Everything that is said to the agent of a task is a `Message` on that task (`Inbox`): what a person writes, what a failed test found, and the files in conflict after a sync. There is one way to start a turn, and it takes what waits there. `internal/store/messages.go` has the rules and `internal/runner/messages.go` the words.
+
+When a message is read depends on the state of the task:
+
+| State | A message of a person | A message of Wallfacer |
+|---|---|---|
+| `backlog` | with the prompt, in the first turn | does not occur |
+| `in_progress` | in the next turn, which begins when the present one ends | the same |
+| `waiting`, `failed` | starts a turn | waits for the next turn |
+| `committing` | after the commit, when it was refused | the same |
+| `done`, `cancelled` | is refused with `task_reads_no_messages` | does not occur |
+
+These hold for every message:
+
+- **It is stored before it is confirmed.** `Post` writes the task, and only then the request is answered.
+- **It is given once.** `GiveMessages` marks it with the turn, and `MessagesRead` takes it off the task when the agent has answered. A turn that ended without an answer leaves it there, and the next turn gives it again. After a restart, `StartWaitingTasks` has the tasks go on whose person wrote to them.
+- **It is on the timeline** as an event `message`, from the turn on that it was given in. A message that was given twice is there twice with the same ID.
+- **It can be taken back** until it is given, with `DELETE /api/tasks/{id}/messages/{message}`.
+- **Wallfacer has one message about each topic**, the test (`test`) and the conflict (`conflict`). A new one takes the place of the one that waits. It starts no turn by itself.
+
+A message that starts a turn clears the test result and the review, because they were about the work as it was. A task that has used up its cost or tokens keeps its messages until the limit is raised.
+
+`POST /api/tasks/{id}/stop` ends the present turn. The agent then reads what waits, and without any message the task waits for its person.
 
 ## What a Person Can Do
 
 | Action | Allowed from | What it does |
 |---|---|---|
 | start | `backlog` | Refused when the workspace already runs as many tasks as it may. |
-| feedback | `waiting` | The agent continues in its session with the message as the prompt. An earlier test result or review is cleared. |
+| message | all but `done` and `cancelled` | See [Messages](#messages). |
+| stop the turn | `in_progress` | The agent stops and reads the messages that wait. |
 | resume | `failed`, `waiting` | The agent continues in its session. Refused without a session, or when the task has used up its cost or tokens. |
 | test | `waiting` | See [Test Verification](#test-verification). |
 | review | `waiting` | Other agents question the work, see [Automation](automation.md#review). |
@@ -120,7 +148,7 @@ In a fleet other than `implement`, the runner starts each agent in turn, and age
 | cancel | `backlog`, `in_progress`, `waiting`, `failed` | See below. |
 | delete | all but `committing` | A running task is cancelled first. It can be restored for some days, see [Deleting and Restoring](data-and-storage.md#deleting-and-restoring). |
 
-Feedback, resume and sync do not wait for a free place. They work on something that has already begun.
+A message, resume and sync do not wait for a free place. They work on something that has already begun.
 
 **Cancel** stores the new state first and stops the agents afterwards. In this order a run that is between two turns sees the state and does not start another. Then the working copies and the branch of the task are removed. The events and outputs stay. Cancelling a routine cancels the tasks it has created that are still open, and turns it off.
 
@@ -128,7 +156,7 @@ Feedback, resume and sync do not wait for a free place. They work on something t
 
 ### Session Continuity
 
-The harness keeps a conversation and names it with a session ID. The next turn passes this ID on, so the agent remembers what it did. When the harness has lost the session, the agent starts a new one and is told the whole task again. A test always has a session of its own, and the session of the work stays on the task.
+The harness keeps a conversation and names it with a session ID. The next turn passes this ID on, so the agent remembers what it did. When the harness has lost the session, the agent starts a new one and is told the task, how its last turn ended and the messages. A test always has a session of its own, and the session of the work stays on the task.
 
 ## Failure Categories
 
@@ -159,7 +187,7 @@ A test is a second run of a waiting task with another agent, in a new session. I
 - **pass** or **fail** comes from the answer. The patterns that the user gave the task are tried first, those for a failure before those for a pass. Otherwise the last line that ends with PASS or FAIL counts. An answer without a verdict counts as a failure, so nothing is merged on the strength of it.
 - **unknown** means that the test agent failed or was cut off by a limit. This says nothing about the work. No automation acts on it.
 
-A failed test keeps the answer as feedback in `PendingTestFeedback` and raises `TestFailCount`. When the automatic start is on, the agent of the task gets this feedback and tries again, until three tests in a row have failed. A verdict that finished counts even when the test went over the limit of the task.
+A failed test leaves its answer as a [message](#messages) for the agent and raises `TestFailCount`. When the automatic start is on, the agent of the task goes to work on it, until three tests in a row have failed. A message of a person sets the count back. Without the automatic start, the answer is read together with the next message of the person. A verdict that finished counts even when the test went over the limit of the task.
 
 If the working copy changes after a test, for example because a sync had to resolve a conflict, the verdict is dropped.
 

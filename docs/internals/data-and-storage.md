@@ -45,15 +45,16 @@ The rounds of the chat are counted in a separate place, `~/.wallfacer/agent-sess
 | Run | `SessionID`, `FreshStart`, `Result`, `StopReason`, `Turns`, `ExecutionAttempt`, `Trace`, `Environment`, `TruncatedTurns` | `ExecutionAttempt` counts the attempts, also those whose record was dropped. `Trace` is the record of a run in the server's own process, see [Agents, Fleets and Harnesses](agent-graph-runtime.md). |
 | Agent | `Sandbox`, `SandboxByActivity`, `ModelOverride` | `Sandbox` is the name in the code for the harness of a task. |
 | Limits | `Timeout`, `MaxCostUSD`, `MaxInputTokens` | `Timeout` is in minutes and holds for one run. Zero means no limit for the other two. `MaxInputTokens` counts tokens that were read from the cache or written to it as well. |
+| Messages | `Inbox` | What was said to the agent and is not answered yet, see [Messages](task-lifecycle.md#messages). |
 | Failure and retry | `FailureCategory`, `AutoRetryBudget`, `AutoRetryCount`, `RetryHistory` | See [Auto-Retry](task-lifecycle.md#auto-retry). |
 | Usage | `Usage`, `UsageBreakdown` | The totals of the task, and the same by activity. |
 | Working copies | `WorktreePaths`, `BranchName`, `BaseCommitHashes`, `CommitHashes`, `SnapshotDiffs`, `CommitMessage`, `MountWorktrees`, `LastFetchError`, `LastFetchErrorAt` | The maps are keyed by the path of the folder. `SnapshotDiffs` is only for folders without git. `MountWorktrees` lets the agent see the files of related tasks, see [Worktrees & Git](git-worktrees.md#sibling-worktree-access). |
-| Test | `IsTestRun`, `LastTestResult`, `TestRunStartTurn`, `PendingTestFeedback`, `TestFailCount`, `CustomPassPatterns`, `CustomFailPatterns` | `LastTestResult` is `pass`, `fail`, `unknown` (the test gave no answer) or empty (not tested). |
+| Test | `IsTestRun`, `LastTestResult`, `TestRunStartTurn`, `TestFailCount`, `CustomPassPatterns`, `CustomFailPatterns` | `LastTestResult` is `pass`, `fail`, `unknown` (the test gave no answer) or empty (not tested). |
 | Review | `ReviewOutcome`, `ReviewReason`, `ReviewUnresolved`, `ReviewHeadline`, `ReviewSessionDir` | The outcome is `clean`, `attacks`, `unfinished` or empty. Only a clean one lets work be submitted. |
 | Routine | `RoutineIntervalSeconds`, `RoutineEnabled`, `RoutineNextRun`, `RoutineLastFiredAt`, `RoutineSpawnKind`, `RoutineSpawnFlow` | Set only when `Kind` is `routine`. See [Automation](automation.md). |
 | Owner | `CreatedBy`, `OrgID` | Empty when nobody was signed in. See [Tenant Filtering](#tenant-filtering). |
 
-Four fields are only read from older files or never filled: `Model`, `Lineage`, `RefineSessions` and `CurrentRefinement`. Leave them in place, because stored tasks still have them.
+Five fields are only read from older files or never filled: `Model`, `Lineage`, `RefineSessions`, `CurrentRefinement` and `PendingTestFeedback`, which becomes a message when the task is loaded. Leave them in place, because stored tasks still have them.
 
 ### Activities
 
@@ -141,7 +142,8 @@ What happened to a task is a list of events that only grows. An event has a numb
 |---|---|
 | `state_change` | the status before and after, and the trigger |
 | `output` | the answer at the end of a turn, with its stop reason and session |
-| `feedback` | what the user answered |
+| `message` | a message to the agent, when it is given to it: its ID, sender, topic and text |
+| `feedback` | the same in the tasks of earlier versions, with the text only |
 | `error`, `system` | a message |
 | `span_start`, `span_end` | a phase and a label that mark the beginning and end of a piece of work |
 | `prompt_round`, `prompt_round_revert` | a change of the prompt that was made in the chat, and its undoing |

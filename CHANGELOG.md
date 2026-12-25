@@ -38,6 +38,28 @@ you update.
   `folder_window`. The routes `browse`, `mkdir` and `rename` under
   `/api/workspaces` and `workspace_browser_path` in `GET /api/config` are removed.
 
+### Tasks
+
+- You can write to the agent of a task at any time, not only while the task waits.
+  While the agent works, your message is read after the present turn, and **Stop and
+  read now** ends that turn. In the backlog it is read with the text of the task, and a
+  failed task goes on with it. Until it is read you can change or cancel it, and the
+  card says how many messages are unread.
+
+- A message is kept when the page is closed or Wallfacer is restarted, and the agent
+  gets it once.
+
+- What a failed test found, and the files in conflict after a sync, are messages to the
+  agent as well. Without the automation they are read together with what you write next.
+
+- Three failed tests in a row end the automatic attempts. The count began again after
+  each attempt, so they did not end.
+
+- API: `POST /api/tasks/{id}/feedback` takes a message in every state but done and
+  cancelled, and answers `waits` when it is read later. New are `DELETE
+  /api/tasks/{id}/messages/{message}` and `POST /api/tasks/{id}/stop`. A task has its
+  unread messages in `inbox`.
+
 ### Search
 
 - `Cmd+K` opens a larger panel. Before anything is typed it shows the tasks and chats

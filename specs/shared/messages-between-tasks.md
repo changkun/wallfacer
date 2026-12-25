@@ -27,8 +27,10 @@ Cursor, OpenCode, Pi, Topos) runs on either side.
 
 ## Problem
 
-- **A task can be spoken to in one state only.** Feedback is accepted while the
-  task is `waiting`; in any other state the answer is 409.
+This was the state before the first step:
+
+- **A task could be spoken to in one state only.** Feedback was accepted while the
+  task was `waiting`; in any other state the answer was 409.
 - **Tasks do not know of each other.** The server writes `board.json` before each
   turn and puts its path into `WALLFACER_BOARD_JSON`, but no prompt mentions it, so
   agents are never told. A dependency only delays the start and hands over nothing.
@@ -71,16 +73,20 @@ Two ways are ruled out by this table and by a rule that exists:
 ```go
 // A Message is something said to a task.
 type Message struct {
-	ID      string
-	From    Sender // a person, a task, or wallfacer itself
-	To      uuid.UUID
+	ID      uuid.UUID
+	From    Sender       // a person, a task, or wallfacer itself
 	Text    string
-	Asks    bool   // the sender wants an answer
-	Answers string // the message this one answers
+	About   MessageTopic // the test or the conflict, when wallfacer says it
+	Asks    bool         // the sender wants an answer
+	Answers uuid.UUID    // the message this one answers
 	Sent    time.Time
-	Turn    int    // the turn it was given to the agent in; 0 while it waits
+	Turn    int          // the turn it was given to the agent in; 0 while it waits
 }
 ```
+
+A message is stored on the task that it is for. Wallfacer has one message about each
+topic: a second failed test takes the place of the first one, unless the agent has
+read that.
 
 Everything that is said to an agent is a message: feedback, the result of a test, a
 conflict ([landing queue](../intent/landing-queue.md)), a round of comments
@@ -212,8 +218,8 @@ messages *sooner*. A message is not delivered twice, and all tests pass without 
 
 ## Steps
 
-1. **The mailbox**: feedback in every state, and the server's own messages through
-   it. The queue of the chat moves from the browser to the server.
+1. **The mailbox** (built): feedback in every state, and the server's own messages
+   through it. The queue of the chat moved from the browser to the server.
 2. **Seeing**: the folder, the wider `board.json`, the lines in the prompt, and the
    message about the same file.
 3. **Writing**: `outbox/`, questions and answers, the limits.

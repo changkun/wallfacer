@@ -72,9 +72,9 @@ flowchart LR
 
 Then come the checks of the single route. `endpoint.guarded` in `internal/cli/endpoints.go` applies them in this order, and the table in the same file says which ones a route has:
 
-1. `principal`: somebody is signed in, where sign-in is possible. This is for comments on specs, and in cloud mode for feedback to a task.
-2. `needsFolder`: a workspace is open, otherwise 503 `no_workspace`. This is for what makes work run in its folders: creating tasks and routines, running a routine, and feedback, resume, sync, test and review of a task. Starting a task with `PATCH /api/tasks/{id}` asks the same in its handler. Every other route also answers without a workspace, with an empty board.
-3. The body is not longer than 1 MiB, or `bodyLimit`: 512 KiB for feedback, 13 MiB for saving a file, 32 MiB for the whiteboard. A longer one gets 413 `body_too_large`.
+1. `principal`: somebody is signed in, where sign-in is possible. This is for comments on specs, and in cloud mode for messages to a task.
+2. `needsFolder`: a workspace is open, otherwise 503 `no_workspace`. This is for what makes work run in its folders: creating tasks and routines, running a routine, and messages, resume, sync, test and review of a task. Starting a task with `PATCH /api/tasks/{id}` asks the same in its handler. Every other route also answers without a workspace, with an empty board.
+3. The body is not longer than 1 MiB, or `bodyLimit`: 512 KiB for a message to a task, 13 MiB for saving a file, 32 MiB for the whiteboard. A longer one gets 413 `body_too_large`.
 4. `superadmin`: the caller administers the platform. This is for rebuilding the search index.
 
 ### Routes Outside the Contract

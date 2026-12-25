@@ -87,7 +87,7 @@ The coordinator is what `wallfacer web` runs (`internal/cli/web.go`). Beside `/a
 - An identity is enough from any computer.
 - No server key is generated. One that is configured stays valid for scripts, which then see the tasks of everybody. Without a key only a signed-in person reaches the API. `GET /api/debug/health` is then open, because a health check has nothing it could present.
 - The sign-in with a code and the folder chooser of the operating system are off.
-- Giving feedback to a task needs a signed-in person.
+- Writing to the agent of a task needs a signed-in person.
 
 The token file described above belongs to one person, so a server in cloud mode neither reads nor writes it. It asks for a GitHub token with the session that came with the request, and gets none for a caller who has only the server key or a token. It has no connection to the coordinator, because that connection carries the comments of one person; the console shows no comments on specs.
 

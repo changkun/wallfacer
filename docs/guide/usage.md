@@ -39,7 +39,7 @@ Start here for the full reading order.
 
 ### One change
 
-Write a task, start it, look at **Changes**, reply until it is right, and press **Done**.
+Write a task, start it, look at **Changes**, write to the agent until it is right, and press **Done**.
 
 ### Many changes at once
 

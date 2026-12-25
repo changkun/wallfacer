@@ -74,7 +74,7 @@ The server knows seven states, and refuses every step that is not in this table.
 | `in_progress` | `backlog`, `waiting`, `failed`, `cancelled` |
 | `waiting` | `in_progress`, `committing`, `cancelled` |
 | `committing` | `done`, `failed` |
-| `failed` | `backlog`, `cancelled` |
+| `failed` | `in_progress`, `backlog`, `cancelled` |
 | `done` | `cancelled` |
 | `cancelled` | `backlog` |
 
@@ -85,11 +85,12 @@ stateDiagram-v2
     in_progress --> backlog
     in_progress --> failed
     in_progress --> cancelled
-    waiting --> in_progress : feedback / test
+    waiting --> in_progress : message / test
     waiting --> committing : mark as done
     waiting --> cancelled
     committing --> done
     committing --> failed
+    failed --> in_progress : message / resume
     failed --> backlog : retry
     failed --> cancelled
     done --> cancelled
@@ -112,7 +113,7 @@ The editor takes text files up to 2 MiB.
 
 ## The open task
 
-A click on a card opens the task. The tabs take most of the room. Beside them stand the next step, the reply to the agent, the details, what the task waits for and its pull request. The address of the page names the task and the tab, so you can send it to somebody or come back to it.
+A click on a card opens the task. The tabs take most of the room. Beside them stand the next step, the messages to the agent, the details, what the task waits for and its pull request. The address of the page names the task and the tab, so you can send it to somebody or come back to it.
 
 ![A task, open at its overview](images/task-detail.png)
 
@@ -127,9 +128,20 @@ A click on a card opens the task. The tabs take most of the room. Beside them st
 
 A task in the backlog has only **Overview** and **History**.
 
-### Replying to the agent
+### Writing to the agent
 
-While a task waits, you can write to the agent beside every tab. In **Changes** you can also write a comment on a line. All comments and the reply are sent together, and the agent goes on in the same session.
+You can write to the agent at any time, beside every tab, until the task is done or cancelled. In **Changes** you can also write a comment on a line. All comments and the message are sent together.
+
+| The task | When the agent reads the message |
+|---|---|
+| waits for you, or has failed | at once; the agent goes on in the same session |
+| is being worked on | after the present turn |
+| is in the backlog | with the text of the task, when it starts |
+| is being committed | after the commit, if it could not be merged |
+
+Until then the message stands above the field, and the card says that there is one. You can change it with the pencil or **Cancel** it. **Stop and read now** ends the present turn, so that the agent reads it at once. A message is kept when you close the page or restart Wallfacer.
+
+When a test has failed, what it found is there as a message **From Wallfacer**. The agent reads it with your next message, or by itself when the automation is on.
 
 ### Commits
 

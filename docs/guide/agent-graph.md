@@ -46,7 +46,7 @@ The agents work one after the other, from the top of the list to the bottom.
 - **Gets** is what an agent starts from: the task, or the answer of an agent before it. Testing is always asked to check what the agents before it did.
 - With **Go on when this agent fails** in its menu, a failure of the agent does not end the run.
 
-All of them work in the task's own copy of the folders. The answer of the last one is the result, and the task then waits for your review. When you send feedback or try again, the first agent begins again with the files as they are. The budget of the task is checked after every agent, and once it is spent, no other one starts.
+All of them work in the task's own copy of the folders. The answer of the last one is the result, and the task then waits for your review. When you write to the agent or try again, the first agent begins again with the files as they are. The budget of the task is checked after every agent, and once it is spent, no other one starts.
 
 Title, Oversight and Commit message start nothing in such a fleet, because every task gets their work anyway.
 

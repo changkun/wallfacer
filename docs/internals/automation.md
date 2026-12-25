@@ -40,7 +40,7 @@ If an answer is cut off because the model reached its longest answer, the server
 
 Each workspace has a limit for tasks and one for tests, `max_parallel` and `max_test_parallel` in its record. A limit of 0 means none. Without a value of its own, the workspace uses `WALLFACER_MAX_PARALLEL` and `WALLFACER_MAX_TEST_PARALLEL`. Without those, one task and two tests run at a time.
 
-The limit holds for starting a task, by the watcher or by hand (409 `parallel_limit`). Feedback, resume, sync, commit and routines are not limited by it. `WALLFACER_MAX_AGENTS` limits the number of agent processes of the whole server and makes further ones wait.
+The limit holds for starting a task, by the watcher or by hand (409 `parallel_limit`). Messages, resume, sync, commit and routines are not limited by it. `WALLFACER_MAX_AGENTS` limits the number of agent processes of the whole server and makes further ones wait.
 
 ### Submitting
 
@@ -64,7 +64,7 @@ When the switch is on, a review takes the place of the test for every task with 
 | `attacks` | At least one attack is open | Waits for a person |
 | `unfinished` | The token limit was reached or a critic failed. `ReviewReason` says which | Waits for a person. It is not repeated by itself |
 
-Feedback and resume remove the outcome, so the changed work is reviewed again. An outcome is thrown away if the task left `waiting` during the review. The tokens are booked on the task as `review` in either case.
+Resume, and a message that starts a turn, remove the outcome, so the changed work is reviewed again. An outcome is thrown away if the task left `waiting` during the review. The tokens are booked on the task as `review` in either case.
 
 The numbers of critics, rounds and tokens are `WALLFACER_REVIEW_FORKS` (1), `WALLFACER_REVIEW_ROUNDS` (3) and `WALLFACER_REVIEW_COST_CAP` (50000). Fewer than three rounds make no sense: the critic has to see the answer to its attack. The records of a debate are in `.review`, beside the working copies of the task, and are removed with them. Reviews do not run on Windows.
 
