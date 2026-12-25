@@ -127,6 +127,40 @@ func TestGenerateTitle_ToposPinnedTask(t *testing.T) {
 	}
 }
 
+// TestAnswer_InProcess asserts an agent of this process that answers a prompt outside any
+// task is offered no tool. The library gives every tool, also a shell, to one of which
+// nothing is said.
+func TestAnswer_InProcess(t *testing.T) {
+	t.Parallel()
+	_, r := setupRunnerWithCmd(t, nil, fakeCmdScript(t, "", 1))
+	envFile, requests := scriptedModel(t, "fine")
+	if err := os.WriteFile(envFile, append(readBytes(t, envFile), "WALLFACER_DEFAULT_SANDBOX=topos\n"...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.envFile = envFile
+	if got, err := r.Answer(t.Context(), store.SandboxActivityNote, "what they said"); err != nil || got.Text != "fine" || got.Usage.Sandbox != harness.Topos {
+		t.Fatalf("answer = %+v, %v", got, err)
+	}
+	got := requests()
+	if len(got) != 1 || !strings.Contains(got[0], "what they said") {
+		t.Fatalf("model requests = %q", got)
+	}
+	for _, tool := range []string{"bash", "read_file", "write_file"} {
+		if strings.Contains(got[0], tool) {
+			t.Errorf("the agent is offered %s: %s", tool, got[0])
+		}
+	}
+}
+
+func readBytes(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
 // TestGenerateTitle_ToposPinnedTaskWithoutCredential asserts the title role of
 // a topos-pinned task is not handed to a subprocess harness when the in-process
 // harness has no model credential: no title is set.

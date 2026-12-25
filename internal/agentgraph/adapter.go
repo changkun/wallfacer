@@ -64,7 +64,8 @@ func RunFlow(ctx context.Context, opts topos.Options, f flow.Flow, reg *agents.R
 // task with no multi-agent flow executes as one agent, sharing the same engine,
 // trace, observer, and model selection the multi-agent path uses. name is the
 // agent's trace identity (node ids are <session>/<name>); systemPrompt is its
-// system prompt; onEvent may be nil. Like RunFlowWithModel, a config without a
+// system prompt; onEvent may be nil. Without a worktree the agent has no tool and
+// can only answer its prompt. Like RunFlowWithModel, a config without a
 // credential returns ErrNoModelCredential before anything runs.
 func RunAgent(ctx context.Context, sessionID string, c ModelConfig, name, systemPrompt, prompt, worktree string, onEvent func(Event)) (Result, error) {
 	if name == "" {
@@ -82,9 +83,10 @@ func RunAgent(ctx context.Context, sessionID string, c ModelConfig, name, system
 		// Run the agent's tools in the task's git worktree (the real repo) rather
 		// than a temp dir, so a native run reads and writes actual files. Workdir
 		// is a plain root-level topos.Options field, so this stays within the
-		// embeddable boundary (no topos/sandbox subpackage import). Empty worktree
-		// keeps the default temp-dir sandbox.
+		// embeddable boundary (no topos/sandbox subpackage import).
 		opts.Workdir = worktree
+	} else {
+		region.Entry.Tools = []string{} // nil would grant every tool, a shell among them
 	}
 	if onEvent != nil {
 		// Same topos-free observer bridge as RunFlowWithModel; this seam is the
