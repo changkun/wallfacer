@@ -84,14 +84,14 @@ func (l *landing) pullOf(ctx context.Context, repo github.Repo, p *part) (*githu
 			return &pull, err
 		}
 	}
-	return l.r.host.PullOf(ctx, repo, p.branch)
+	return l.r.host.PullOf(ctx, repo, p.branchThere())
 }
 
 // hear stores what the host says about the pull request of a part.
 func (l *landing) hear(ctx context.Context, p *part, pull github.Pull, way workspace.Land) error {
 	ref := p.pull
 	if ref.ID != pull.ID {
-		ref = store.PullRef{ID: pull.ID, Number: pull.Number, URL: pull.URL}
+		ref = p.refTo(pull)
 	}
 	switch pull.State {
 	case github.PullMerged:
@@ -137,6 +137,15 @@ func nothingElse(parts []*part) error {
 		}
 	}
 	return nil
+}
+
+// branchThere returns the name that the branch of the work has on the host. It is
+// another one for a task that goes on with the pull request of somebody else.
+func (p *part) branchThere() string { return cmp.Or(p.pull.Branch, p.branch) }
+
+// refTo returns what a task stores of a pull request for the same branch.
+func (p *part) refTo(pull github.Pull) store.PullRef {
+	return store.PullRef{ID: pull.ID, Number: pull.Number, URL: pull.URL, Branch: p.pull.Branch}
 }
 
 func (l *landing) keepPull(p *part, ref store.PullRef) error {
@@ -217,7 +226,7 @@ func (r *Runner) grow(ctx context.Context, p *part, published string) error {
 		if err := gitbranch.Supersede(ctx, p.worktree, published, "Replace the earlier attempt"); err != nil {
 			return err
 		}
-	} else if err := r.merge(ctx, p, p.branch, published); err != nil {
+	} else if err := r.merge(ctx, p, p.branchThere(), published); err != nil {
 		return err
 	}
 	return r.merge(ctx, p, p.target, p.base)
@@ -256,7 +265,7 @@ func (r *Runner) goOn(ctx context.Context, p *part) error {
 // propose pushes the branch of a part and opens a pull request for it, unless it
 // has one.
 func (l *landing) propose(ctx context.Context, p *part) error {
-	if err := l.send(ctx, p, p.branch); err != nil {
+	if err := l.send(ctx, p, p.branchThere()); err != nil {
 		return err
 	}
 	ref, said := p.pull, "Pushed to the pull request #%d of %s: %s"
@@ -268,12 +277,12 @@ func (l *landing) propose(ctx context.Context, p *part) error {
 		repo, _ := l.r.repoOnHost(p.folder)
 		title, text := shipping.PullText(task, l.shipping(p).Check)
 		pull, err := l.r.host.Propose(ctx, repo, github.Proposal{
-			Branch: p.branch, Onto: gitbranch.Upstream(ctx, p.folder, p.target), Title: title, Text: text,
+			Branch: p.branchThere(), Onto: gitbranch.Upstream(ctx, p.folder, p.target), Title: title, Text: text,
 		})
 		if err != nil {
 			return l.hostRefuses(ctx, p, err)
 		}
-		ref, said = store.PullRef{ID: pull.ID, Number: pull.Number, URL: pull.URL}, "Opened the pull request #%d of %s: %s"
+		ref, said = p.refTo(pull), "Opened the pull request #%d of %s: %s"
 	}
 	ref.Head = p.tip
 	if err := l.keepPull(p, ref); err != nil {

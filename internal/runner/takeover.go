@@ -1,0 +1,32 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package runner
+
+import (
+	"context"
+
+	"github.com/google/uuid"
+
+	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+// TakeOver makes a worktree in which a new task with the given ID goes on with an
+// open pull request that somebody else has made for the branch target. The caller
+// creates the task. It has a branch of its own on this computer, where the person may
+// have one with the name of that of the pull request.
+func (r *Runner) TakeOver(ctx context.Context, id uuid.UUID, folder, target string, pull github.Pull) (store.Work, error) {
+	if err := fetchMissing(ctx, folder, pull.Head, pull.Ref()); err != nil {
+		return store.Work{}, err
+	}
+	work := store.Work{
+		Branch: branchOf(id), Worktrees: r.planWorktrees(id, []string{folder}), Targets: map[string]string{folder: target},
+		Pulls: map[string]store.PullRef{folder: {ID: pull.ID, Number: pull.Number, URL: pull.URL, Branch: pull.Branch}},
+	}
+	if err := r.beginAt(ctx, folder, work.Worktrees[folder], work.Branch, pull.Head); err != nil {
+		r.CleanupWorktrees(id, work.Worktrees, work.Branch)
+		return store.Work{}, err
+	}
+	return work, nil
+}

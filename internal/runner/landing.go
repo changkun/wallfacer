@@ -530,7 +530,7 @@ func (r *Runner) build(ctx context.Context, p *part, way workspace.Land) error {
 		return err
 	}
 	if way.ByPull() {
-		published, err := gitbranch.Tip(ctx, p.folder, gitbranch.Remote(p.branch))
+		published, err := gitbranch.Tip(ctx, p.folder, gitbranch.Remote(p.branchThere()))
 		if err != nil {
 			return err
 		}

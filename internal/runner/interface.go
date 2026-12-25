@@ -12,6 +12,7 @@ import (
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
+	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/prompts"
@@ -33,6 +34,7 @@ type Interface interface {
 	Question(ctx context.Context, folder string) *Question
 	Settle(ctx context.Context, folder string) error
 	TakeBack(ctx context.Context, id uuid.UUID, task *store.Task) (TakenBack, error)
+	TakeOver(ctx context.Context, id uuid.UUID, folder, target string, pull github.Pull) (store.Work, error)
 	HoldRepository(ctx context.Context, folder string) (release func(), err error)
 
 	// Worktree management.

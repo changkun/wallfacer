@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/executor"
 	"latere.ai/x/wallfacer/internal/flow"
+	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/livelog"
 	"latere.ai/x/wallfacer/internal/prompts"
@@ -54,6 +55,9 @@ type MockRunner struct {
 	// TakenBack and TakeBackErr are what TakeBack answers.
 	TakenBack   runner.TakenBack
 	TakeBackErr error
+
+	// TakeOverErr is what TakeOver fails with.
+	TakeOverErr error
 
 	// HoldErr is what HoldRepository fails with.
 	HoldErr error
@@ -141,6 +145,14 @@ func (m *MockRunner) Settle(_ context.Context, folder string) error {
 // TakeBack answers with what it was given.
 func (m *MockRunner) TakeBack(context.Context, uuid.UUID, *store.Task) (runner.TakenBack, error) {
 	return m.TakenBack, m.TakeBackErr
+}
+
+// TakeOver answers with a worktree that is not there.
+func (m *MockRunner) TakeOver(_ context.Context, id uuid.UUID, folder, target string, pull github.Pull) (store.Work, error) {
+	return store.Work{
+		Branch: "task/" + id.String()[:8], Worktrees: map[string]string{folder: "/worktrees/" + id.String()}, Targets: map[string]string{folder: target},
+		Pulls: map[string]store.PullRef{folder: {ID: pull.ID, Number: pull.Number, URL: pull.URL, Branch: pull.Branch}},
+	}, m.TakeOverErr
 }
 
 // HoldRepository holds the folder until release is called, or fails with HoldErr.

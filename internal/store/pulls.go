@@ -16,6 +16,9 @@ type PullRef struct {
 	ID     string `json:"id"` // what the host calls it in its API
 	Number int    `json:"number"`
 	URL    string `json:"url"`
+	// Branch is the one that it has on the host, and empty when that is the branch
+	// of the task.
+	Branch string `json:"branch,omitempty"`
 	// Head is the last commit that a landing has pushed to it, or empty when
 	// somebody else has opened it. Once it is merged, it is the last commit that
 	// was merged.
