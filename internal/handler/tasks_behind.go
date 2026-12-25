@@ -39,7 +39,8 @@ func (h *Handler) ListTasksBehind(w http.ResponseWriter, r *http.Request) {
 		if _, err := os.Stat(worktree); err != nil || !gitutil.IsGitRepo(repo) {
 			return
 		}
-		n, err := h.commitsBehindCache.cachedCommitsBehind(repo, worktree)
+		// The board asks right after a merge, which an earlier count misses.
+		n, err := h.commitsBehindCache.countCommitsBehind(repo, worktree)
 		if err != nil {
 			logger.Handler.Warn("count the commits a task is behind", "task", task, "repo", repo, "error", err)
 			return

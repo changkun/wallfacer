@@ -11,14 +11,16 @@ export function useBranchFacts() {
   const tasks = useTaskStore();
   const config = useConfigStore();
 
-  // Asked again when a task with a branch changes, and in another workspace.
+  // Asked again when a task with a branch changes, and in another workspace. A
+  // task that is done has moved the base branch of the others.
   const waiting = computed(() => tasks.tasks.filter((t) => t.status === 'waiting' || t.status === 'failed').map((t) => t.id + t.updated_at).sort().join());
+  const done = computed(() => tasks.tasks.filter((t) => t.status === 'done').length);
   const branched = computed(() => tasks.tasks.filter((t) => t.branch_name).map((t) => t.id + t.status).sort().join());
   const here = () => config.workspaceId;
 
   const behind = useResource(
     async (signal) => (waiting.value ? (await api<{ behind: Record<string, number> | null }>('GET', '/api/tasks/behind', undefined, signal)).behind ?? {} : {}),
-    { reloadOn: [waiting], forgetOn: [here] },
+    { reloadOn: [waiting, done], forgetOn: [here] },
   );
   const pulls = useResource(
     async (signal) => (branched.value ? (await api<{ pulls: Record<string, Pull> | null }>('GET', '/api/tasks/pulls', undefined, signal)).pulls ?? {} : {}),

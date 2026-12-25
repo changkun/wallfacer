@@ -58,6 +58,11 @@ func (c *commitsBehindCache) cachedCommitsBehind(repoPath, worktreePath string) 
 	if n, ok, err := c.get(repoPath, worktreePath); ok {
 		return n, err
 	}
+	return c.countCommitsBehind(repoPath, worktreePath)
+}
+
+// countCommitsBehind calls gitutil.CommitsBehind and caches the result.
+func (c *commitsBehindCache) countCommitsBehind(repoPath, worktreePath string) (int, error) {
 	n, err := gitutil.CommitsBehind(repoPath, worktreePath)
 	c.set(repoPath, worktreePath, n, err)
 	return n, err

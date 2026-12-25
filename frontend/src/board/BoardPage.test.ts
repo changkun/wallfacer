@@ -48,6 +48,15 @@ describe('the board', () => {
     expect(column('Waiting').textContent).toContain('#7');
   });
 
+  it('asks again how far the others are behind when a task is done', async () => {
+    const server = serve({ 'GET /api/tasks/behind': () => ({ behind: { w: server.calls.filter((c) => c.call.endsWith('/behind')).length } }) });
+    await board([{ id: 'w', status: 'waiting' }, { id: 'd', status: 'committing' }]);
+    expect(column('Waiting').textContent).toContain('1 commit behind');
+    useTaskStore().put(aTask({ id: 'd', status: 'done' }));
+    await settle();
+    expect(column('Waiting').textContent).toContain('2 commits behind');
+  });
+
   it('counts what the filter shows and offers to clear it when that is nothing', async () => {
     serve({});
     await board([{ id: 'a', tags: ['ui'] }, { id: 'b' }]);
