@@ -32,8 +32,7 @@ export function page({ path, title, description, text, active, body, assets, dia
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(description)}">
 <script>try{if(localStorage.getItem('theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}document.documentElement.classList.add('js')</script>
-<link rel="preload" href="${url('inter-400.woff2')}" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="${url('inter-600.woff2')}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="${url('inter.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${url('style.css')}">
 <link rel="icon" type="image/png" href="${url('icon.png')}">
 <link rel="apple-touch-icon" href="${url('icon.png')}">

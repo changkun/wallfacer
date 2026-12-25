@@ -145,7 +145,7 @@ export const zh: Text = {
   english: '（英文）',
   copy: { label: '复制', done: '已复制', failed: '已选中，请手动复制' },
   hero: {
-    title: '在一块看板上运行多个编程 agent',
+    title: '在一块看板上<wbr>运行多个编程 agent',
     text: 'Wallfacer 为每个任务分配一个编程 agent 和一份独立的项目副本。每一步操作、每一行改动和花费你都能看到，是否合并由你决定。它是开源软件，在你自己的电脑上运行，通过浏览器里的控制台使用。',
     guide: '阅读指南',
     runs: '支持你已经在用的 agent：',

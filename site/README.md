@@ -20,7 +20,7 @@ The site is a folder of files, `site/dist`, that any web server can hand out und
 | `src/style.css` | the whole look; the colors are those of the console |
 | `src/client/` | the scripts of the pages: theme, film, switches, pictures, diagrams |
 | `film/` | the recording of the film on the start page, see [film/README.md](film/README.md) |
-| `public/` | the film and the card that is shown when somebody shares a link |
+| `public/` | the font with its licence, the film and the card that is shown when somebody shares a link |
 
 The pictures of the console are those of the guide, from `docs/guide/images`. `frontend/scripts/ui-shots/regen.sh` takes them again.
 
