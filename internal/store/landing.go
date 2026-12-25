@@ -188,8 +188,18 @@ var (
 // the commit message of a person, or empty. It returns ErrNotWaiting for a task
 // that does not wait.
 func (s *Store) Accept(ctx context.Context, id uuid.UUID, message string, trigger Trigger) error {
+	return s.enterLine(ctx, id, TaskStatusWaiting, message, trigger)
+}
+
+// AcceptUnstarted is Accept for a task in the backlog that has work without an agent
+// having begun with it. It returns ErrNotWaiting for one that is not there any more.
+func (s *Store) AcceptUnstarted(ctx context.Context, id uuid.UUID, trigger Trigger) error {
+	return s.enterLine(ctx, id, TaskStatusBacklog, "", trigger)
+}
+
+func (s *Store) enterLine(ctx context.Context, id uuid.UUID, from TaskStatus, message string, trigger Trigger) error {
 	err := s.mutateTask(id, func(t *Task) error {
-		if t.Status != TaskStatusWaiting {
+		if t.Status != from {
 			return ErrNotWaiting
 		}
 		t.Landing = &Landing{AcceptedAt: time.Now(), Message: message}
@@ -197,7 +207,7 @@ func (s *Store) Accept(ctx context.Context, id uuid.UUID, message string, trigge
 		return nil
 	})
 	if err == nil {
-		s.recordChange(ctx, id, TaskStatusWaiting, TaskStatusCommitting, trigger)
+		s.recordChange(ctx, id, from, TaskStatusCommitting, trigger)
 	}
 	return err
 }

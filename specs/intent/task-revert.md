@@ -90,7 +90,8 @@ touched.
 not landed (`task_not_landed`), one that is being taken back (`task_taken_back`), and one
 whose changes are not on their branch any more (`task_nothing_to_take_back`).
 
-The new task has `takes_back`: the task, and for each repository the two commits.
+The new task has `takes_back`, the ID of the other one. Its prompt names the commits, so an
+agent that starts later has all that it needs.
 
 ## Not covered
 

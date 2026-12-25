@@ -343,6 +343,8 @@ type Task struct {
 	Landing *Landing `json:"landing,omitzero"`
 	// Pulls are, by folder, the pull requests that the work is in.
 	Pulls map[string]PullRef `json:"pulls,omitempty"`
+	// TakesBack is the task whose work this one undoes.
+	TakesBack *uuid.UUID `json:"takes_back,omitzero"`
 	// Told names what the host has said about the work and was passed on: to the
 	// agent, or to the line.
 	Told           []string `json:"told,omitempty"`

@@ -51,6 +51,10 @@ type MockRunner struct {
 	// error so callers fall back to their deterministic path.
 	GenerateCommitMessageFn func(ctx context.Context, data prompts.CommitData) (string, error)
 
+	// TakenBack and TakeBackErr are what TakeBack answers.
+	TakenBack   runner.TakenBack
+	TakeBackErr error
+
 	// HoldErr is what HoldRepository fails with.
 	HoldErr error
 
@@ -132,6 +136,11 @@ func (m *MockRunner) Settle(_ context.Context, folder string) error {
 	m.SettleCalls = append(m.SettleCalls, folder)
 	m.mu.Unlock()
 	return nil
+}
+
+// TakeBack answers with what it was given.
+func (m *MockRunner) TakeBack(context.Context, uuid.UUID, *store.Task) (runner.TakenBack, error) {
+	return m.TakenBack, m.TakeBackErr
 }
 
 // HoldRepository holds the folder until release is called, or fails with HoldErr.

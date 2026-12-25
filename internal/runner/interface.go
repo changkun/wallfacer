@@ -32,6 +32,7 @@ type Interface interface {
 	TakeOut(ctx context.Context, taskID uuid.UUID) error
 	Question(ctx context.Context, folder string) *Question
 	Settle(ctx context.Context, folder string) error
+	TakeBack(ctx context.Context, id uuid.UUID, task *store.Task) (TakenBack, error)
 	HoldRepository(ctx context.Context, folder string) (release func(), err error)
 
 	// Worktree management.

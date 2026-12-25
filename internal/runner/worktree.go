@@ -50,7 +50,7 @@ func (r *Runner) ensureTaskWorktrees(taskID uuid.UUID, existing map[string]strin
 	defer r.worktreeMu.Unlock()
 
 	if branchName == "" {
-		branchName = "task/" + taskID.String()[:8]
+		branchName = branchOf(taskID)
 	}
 	planned := existing
 	if len(planned) == 0 {
@@ -85,6 +85,9 @@ func (r *Runner) ensureTaskWorktrees(taskID uuid.UUID, existing map[string]strin
 	}
 	return maps.Clone(planned), branchName, nil
 }
+
+// branchOf returns the name of the branch that a new task works on.
+func branchOf(taskID uuid.UUID) string { return "task/" + taskID.String()[:8] }
 
 // worktreeMade is what ensureWorktree had to do.
 type worktreeMade struct {

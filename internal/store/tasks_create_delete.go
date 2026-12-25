@@ -71,6 +71,19 @@ type TaskCreateOptions struct {
 
 	// Told names what the prompt tells of work on its host, see Message.News.
 	Told []string
+
+	// Work is what the task has before an agent begins with it.
+	Work Work
+	// TakesBack is the task whose work this one undoes.
+	TakesBack *uuid.UUID
+}
+
+// Work is what a task has in its repositories, by folder.
+type Work struct {
+	Branch    string
+	Worktrees map[string]string
+	Targets   map[string]string  // the branches that it goes back onto
+	Pulls     map[string]PullRef // those that it is in already
 }
 
 // CreateTaskWithOptions creates a new backlog task in a single atomic write.
@@ -211,6 +224,9 @@ func newTask(opts TaskCreateOptions) *Task {
 	}
 
 	task.Told = slices.Clone(opts.Told)
+	task.TakesBack = opts.TakesBack
+	task.BranchName, task.WorktreePaths = opts.Work.Branch, maps.Clone(opts.Work.Worktrees)
+	task.Targets, task.Pulls = maps.Clone(opts.Work.Targets), maps.Clone(opts.Work.Pulls)
 
 	// Principal / org attribution. Copied as-is; zero values (empty
 	// strings) remain empty and JSON round-trips via omitempty.
