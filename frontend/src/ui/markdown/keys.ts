@@ -3,6 +3,7 @@ import { deleteMarkupBackward, insertNewlineContinueMarkupCommand } from '@codem
 import { syntaxTree } from '@codemirror/language';
 import type { ChangeSpec, EditorState, StateCommand } from '@codemirror/state';
 import type { KeyBinding } from '@codemirror/view';
+import { BEGUN, formatsAt, gapAbove } from './formats';
 
 type SyntaxNode = ReturnType<ReturnType<typeof syntaxTree>['resolveInner']>;
 
@@ -74,19 +75,33 @@ const closeBlock: StateCommand = ({ state, dispatch }) => {
   return true;
 };
 
+/** An item without words ends the list. One in another list or in a quote goes up a level first. */
+const endList: StateCommand = ({ state, dispatch }) => {
+  const { empty, head } = state.selection.main;
+  const line = state.doc.lineAt(head);
+  if (!empty || head !== line.to || !BEGUN.test(line.text) || formatsAt(state).includes('block')) return false;
+  const list = itemAt(state)?.parent;
+  if (list && list.parent!.name !== 'Document') return false;
+  const insert = gapAbove(state, line);
+  dispatch(state.update({ changes: { from: line.from, to: line.to, insert }, selection: { anchor: line.from + insert.length }, scrollIntoView: true, userEvent: 'delete' }));
+  return true;
+};
+
 /** A line of a quote without words ends the quote. */
 const endQuote: StateCommand = ({ state, dispatch }) => {
   const { empty, head } = state.selection.main;
   const line = state.doc.lineAt(head);
   const mark = /^(?:\s*> ?)*?(\s*> ?)$/.exec(line.text)?.[1];
   if (!empty || head !== line.to || !mark) return false;
-  dispatch(state.update({ changes: { from: line.to - mark.length, to: line.to }, scrollIntoView: true, userEvent: 'delete' }));
+  const from = line.to - mark.length;
+  const insert = from === line.from ? gapAbove(state, line) : '';
+  dispatch(state.update({ changes: { from, to: line.to, insert }, selection: { anchor: from + insert.length }, scrollIntoView: true, userEvent: 'delete' }));
   return true;
 };
 
 // A second item without words ends the list, also right after the first one.
 const goOn = insertNewlineContinueMarkupCommand({ nonTightLists: false });
-const enter: StateCommand = (target) => closeBlock(target) || endQuote(target) || goOn(target);
+const enter: StateCommand = (target) => closeBlock(target) || endList(target) || endQuote(target) || goOn(target);
 
 export const markdownKeys: KeyBinding[] = [
   { key: 'Enter', run: enter, shift: enter },

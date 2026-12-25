@@ -1,7 +1,7 @@
 // What the tools of a text field do to its Markdown, and which of them the cursor
 // is in. Each is a command on the text; how it looks is the work of live.ts.
 import { syntaxTree } from '@codemirror/language';
-import { EditorSelection, type ChangeSpec, type EditorState, type StateCommand, type TransactionSpec } from '@codemirror/state';
+import { EditorSelection, type ChangeSpec, type EditorState, type Line, type StateCommand, type TransactionSpec } from '@codemirror/state';
 
 type SyntaxNode = ReturnType<ReturnType<typeof syntaxTree>['resolveInner']>;
 
@@ -23,6 +23,8 @@ const HEADING = /^(#{1,6})(?:\s+|$)/;
 const BULLET = /^[-*+](?:\s+|$)/;
 const NUMBER = /^\d+[.)](?:\s+|$)/;
 const TICK = /^\[[ xX]\]\s+/;
+/** An item that has only its mark yet. Below other text it is no list before its first word. */
+export const BEGUN = /^(\s*)([-*+]|\d+[.)]) (\[[ xX]\] )?$/;
 
 /** The innermost node with one of these names that holds the whole selection. */
 function around(state: EditorState, names: string[]): SyntaxNode | null {
@@ -116,6 +118,18 @@ function toggleLink(state: EditorState): TransactionSpec | null {
 
 // --- Lines -------------------------------------------------------------------
 
+/**
+ * What separates a line without a mark from a list or a quote right above it. Without
+ * an empty line its words would belong there.
+ */
+export function gapAbove(state: EditorState, line: Line): string {
+  const above = line.number > 1 ? state.doc.line(line.number - 1) : null;
+  if (!above?.text.trim()) return '';
+  let node: SyntaxNode | null = syntaxTree(state).resolveInner(above.to, -1);
+  while (node && node.name !== 'ListItem' && node.name !== 'Blockquote') node = node.parent;
+  return node ? '\n' : '';
+}
+
 type Mark = (n: number) => string;
 
 /** Puts a mark at the start of each line in place of the one that it has. */
@@ -124,16 +138,18 @@ function remark(state: EditorState, mark: Mark, isOn: RegExp | null): Transactio
   const parts = filled.map((line) => ({ line, ...partsOf(line.text) }));
   const off = isOn !== null && parts.every((p) => isOn.test(p.rest));
   return keepingPlace(state, parts.map(({ line, at, mark: own, tick }, i) => ({
-    from: line.from + at, to: line.from + at + own.length + tick.length, insert: off ? '' : mark(i + 1),
+    from: line.from + at, to: line.from + at + own.length + tick.length, insert: (off ? '' : mark(i + 1)) || (i || at ? '' : gapAbove(state, line)),
   })));
 }
 
 function toggleQuote(state: EditorState): TransactionSpec {
   const { all, filled } = linesOf(state);
   const off = filled.every((l) => QUOTE.test(l.text));
-  return keepingPlace(state, all.map((line) => (off
-    ? { from: line.from, to: line.from + (/^\s*> ?/.exec(line.text)?.[0].length ?? 0) }
-    : { from: line.from, insert: '> ' })));
+  return keepingPlace(state, all.map((line, i) => {
+    if (!off) return { from: line.from, insert: '> ' };
+    const own = /^\s*> ?/.exec(line.text)?.[0].length ?? 0;
+    return { from: line.from, to: line.from + own, insert: i || QUOTE.test(line.text.slice(own)) ? '' : gapAbove(state, line) };
+  }));
 }
 
 /** A cursor before the new mark goes behind it. */

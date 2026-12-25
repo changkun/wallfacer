@@ -67,6 +67,9 @@ describe('a tool of the row', () => {
     ['Bullets', '## on|e', '- on|e'],
     ['Heading 1', '### on|e', '# on|e'],
     ['Text', '- on|e', 'on|e'],
+    ['Bullets', '- one\n- tw|o', '- one\n\ntw|o'],
+    ['Quote', '> one\n>\n> - two\n\n> thr|ee', '> one\n>\n> - two\n\nthr|ee'],
+    ['Quote', '- one\n> tw|o', '- one\n\ntw|o'],
   ])('%s takes the place of what the line was: %s', async (tool, before, after) => {
     await write(before);
     await choose(tool);
@@ -158,9 +161,11 @@ describe('the keys', () => {
     ['goes on with a list', '- one|', '- one\n- |'],
     ['goes on with the next number', '1. one|', '1. one\n2. |'],
     ['goes on with a box that is not ticked', '- [x] one|', '- [x] one\n- [ ] |'],
-    ['ends the list on an empty item', '- one\n- |', '- one\n|'],
+    ['ends the list on an empty item', '- one\n- |', '- one\n\n|'],
+    ['ends the inner list first', '- one\n  - two\n  - |', '- one\n  - two\n- |'],
+    ['takes the only bullet back', 'one\n- |', 'one\n|'],
     ['goes on with a quote', '> one|', '> one\n> |'],
-    ['ends the quote on an empty line', '> one\n> |', '> one\n|'],
+    ['ends the quote on an empty line', '> one\n> |', '> one\n\n|'],
     ['ends a block of code that begins', '```ts|\nbelow', '```ts\n|\n```\nbelow'],
   ])('Enter %s', async (_, before, after) => {
     await write(before);

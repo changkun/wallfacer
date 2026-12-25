@@ -6,6 +6,7 @@ import { EditorSelection, EditorState, Prec, RangeSet, StateEffect, StateField, 
 import { Decoration, EditorView, keymap, WidgetType, type DecorationSet } from '@codemirror/view';
 import { renderMarkdown } from '../../lib/markdown';
 import { enhanceMermaid } from '../../lib/mermaidRender';
+import { BEGUN } from './formats';
 
 type SyntaxNode = ReturnType<ReturnType<typeof syntaxTree>['resolveInner']>;
 
@@ -105,8 +106,6 @@ interface Look {
 
 const spacesAt = (text: string, at = 0) => /^[ \t]*/.exec(text.slice(at))![0].length;
 const QUOTES = /^(?:\s*> ?)+/;
-/** A list that has only its mark yet. Below other text it is no list before its first word. */
-const BEGUN = /^(\s*)([-*+]|\d+[.)]) (\[[ xX]\] )?$/;
 
 class Drawing {
   readonly #shown: Range<Decoration>[] = [];

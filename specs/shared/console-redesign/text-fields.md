@@ -66,8 +66,10 @@ line gets an indent. The text is never written from what is shown.
 | Table, Mermaid diagram | Drawn. The source is shown while the cursor is in it. |
 | HTML, `{{…}}` | As it was typed. |
 
-- **Enter** goes on with a list or a quote and ends it on an empty item. **Backspace**
-  at the start of an item removes its bullet.
+- **Enter** goes on with a list or a quote and ends it on an empty item. An empty line
+  stays below what was ended, and a tool that takes a mark away leaves one too: right
+  below a list or a quote, Markdown counts a plain line as part of it. **Backspace** at
+  the start of an item removes its bullet.
 - **Tab** at the start of an item puts it below the item before it, and **Shift+Tab**
   takes it back. Anywhere else Tab leaves the field, so that nobody is caught in it.
 - **A number is shown as it will be read**: `1.`, `1.`, `1.` are 1, 2 and 3.
