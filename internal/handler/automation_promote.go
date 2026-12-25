@@ -41,6 +41,7 @@ func (b *Board) tryAutoPromote(ctx context.Context) {
 	if !b.AutoimplementEnabled() || b.breakers["auto-promote"].isOpen() {
 		return
 	}
+	b.deliver(ctx) // before the backlog, so that no conversation waits for new work
 	s := b.store
 	failed := b.findFailedTests(ctx, s)
 	ready := b.findReadyTasks(ctx, s)

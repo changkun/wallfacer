@@ -166,13 +166,7 @@ func TestEdge_AMessageOutlivesTheServer(t *testing.T) {
 		b.store = again
 		b.Runner = runner.NewRunner(again, b.cfg)
 		b.RecoverOrphanedTasks(context.Background(), again)
-		stop := start(t, b.StartWaitingTasks)
-		runner.WaitUntil(t, "the message is answered", func() bool {
-			got := b.task(task)
-			return got.Status == store.TaskStatusWaiting && len(got.Inbox) == 0
-		})
-		b.settle()
-		stop()
+		b.carry()
 		if got := b.task(task); text(got.Result) != "after the restart" || got.Status != store.TaskStatusWaiting {
 			t.Errorf("status %s, result %q, want the answer to the message", got.Status, text(got.Result))
 		}

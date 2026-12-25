@@ -74,8 +74,7 @@ func (b *Board) say(w http.ResponseWriter, r *http.Request, s *store.Store, id u
 func (b *Board) post(ctx context.Context, s *store.Store, id uuid.UUID, m store.Message) (store.Posted, error) {
 	posted, err := s.Post(ctx, id, m)
 	if err == nil && posted.Starts {
-		b.diffCache.invalidate(id)
-		b.runner.RunBackground(id)
+		b.wake(id)
 	}
 	return posted, err
 }

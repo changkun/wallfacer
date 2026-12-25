@@ -75,13 +75,6 @@ func (t taskRecord) landedIn(folder string, got store.LandedCommits) error {
 	return t.store.LandedIn(t.ctx, t.id, folder, got)
 }
 
-// waitsForAnswer reports whether the task has asked another one something and has no
-// answer yet.
-func (t taskRecord) waitsForAnswer() bool {
-	task, err := t.read()
-	return err == nil && len(task.Asked) > 0
-}
-
 // accept has the work land without a person, for a run that decides itself.
 func (t taskRecord) accept() {
 	t.check("that the work is accepted", t.store.Accept(t.ctx, t.id, "", store.TriggerSystem))

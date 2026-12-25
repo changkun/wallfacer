@@ -170,6 +170,7 @@ func (b *Board) automate() {
 		b.StartAutoSubmitter(ctx)
 		b.StartAutoReview(ctx)
 		b.startHostWatcher(ctx)
+		b.startPostman(ctx)
 	})
 }
 

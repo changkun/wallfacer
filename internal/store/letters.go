@@ -87,6 +87,10 @@ func (s *Store) Send(ctx context.Context, from, to uuid.UUID, m Message) error {
 	})
 }
 
+// WaitsForAnswer reports whether the agent of the task has asked another one
+// something and has no answer yet. Its work is not finished then.
+func (t *Task) WaitsForAnswer() bool { return len(t.Asked) > 0 }
+
 // isOver reports whether nobody works on the task until a person says so.
 func (t *Task) isOver() bool {
 	return t.Status == TaskStatusDone || t.Status == TaskStatusFailed || t.Status == TaskStatusCancelled

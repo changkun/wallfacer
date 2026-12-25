@@ -71,7 +71,6 @@ func Start(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *Server
 		}
 	}()
 	prepareStores(ctx, wsMgr, r)
-	go r.StartWaitingTasks(ctx)
 	go r.KeepLine(ctx)
 	go r.StartWorktreeGC(ctx)
 	go r.StartWorktreeHealthWatcher(ctx)

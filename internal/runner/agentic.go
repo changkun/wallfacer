@@ -175,7 +175,7 @@ func (x *taskRun) runInProcess(ctx context.Context) {
 	x.keepGraph(res)
 	x.messagesRead()
 	next, err := x.endTurn()
-	if next == store.TaskStatusWaiting && !x.waitsForAnswer() {
+	if task, readErr := x.read(); next == store.TaskStatusWaiting && readErr == nil && !task.WaitsForAnswer() {
 		x.accept()
 		next = store.TaskStatusCommitting
 	}

@@ -4,14 +4,12 @@
 package runner
 
 import (
-	"context"
 	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -121,23 +119,4 @@ func (r *Runner) wake(t taskRecord) bool {
 	woke, err := t.store.Wake(t.ctx, t.id, (*store.Task).HasNews)
 	t.check("that the task goes on", err)
 	return woke
-}
-
-// StartWaitingTasks has the tasks go on whose person wrote to them, but whose
-// agent had not started when the server stopped. It does so for every workspace
-// that is open or opened later, and returns when ctx ends.
-func (r *Runner) StartWaitingTasks(ctx context.Context) {
-	r.atEveryOpening(ctx, func(h home) { r.startWaitingIn(ctx, h.store) })
-}
-
-//nolint:contextcheck // a turn belongs to the server and outlives who starts it
-func (r *Runner) startWaitingIn(ctx context.Context, s *store.Store) {
-	for _, status := range []store.TaskStatus{store.TaskStatusWaiting, store.TaskStatusFailed} {
-		for _, task := range s.ListTasksByStatus(ctx, status) {
-			if task.HasNews() && r.wake(r.recordIn(s, task.ID)) {
-				logger.Runner.Info("a message that waited starts a turn", "task", task.ID)
-				r.RunBackground(task.ID)
-			}
-		}
-	}
 }

@@ -43,8 +43,8 @@ func writes(text, letter string) reply {
 	return rep
 }
 
-// carry starts the tasks that another one has written to, as the board does, until
-// none is left.
+// carry starts the tasks that a person or another task has written to, as the board
+// does, until none is left.
 func (b *bench) carry() {
 	b.t.Helper()
 	for woke := true; woke; {
@@ -53,7 +53,7 @@ func (b *bench) carry() {
 			b.t.Fatal(err)
 		}
 		for _, task := range b.store.ListTasksByStatus(context.Background(), store.TaskStatusWaiting) {
-			goesOn, err := b.store.Wake(context.Background(), task.ID, func(t *store.Task) bool { return t.IsAsked(5) })
+			goesOn, err := b.store.Wake(context.Background(), task.ID, func(t *store.Task) bool { return t.HasNews() || t.IsAsked(5) })
 			if err != nil {
 				b.t.Fatal(err)
 			}

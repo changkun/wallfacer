@@ -270,7 +270,7 @@ func (s *Store) endWork(ctx context.Context, id uuid.UUID, end func(*Task) (goes
 		switch {
 		case end(t):
 			t.goOn()
-		case t.lands() && len(t.Asked) == 0:
+		case t.lands() && !t.WaitsForAnswer():
 			t.enter(TaskStatusCommitting)
 		default:
 			t.enter(TaskStatusWaiting)

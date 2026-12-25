@@ -69,7 +69,7 @@ func (b *Board) tryAutoSubmit(ctx context.Context) {
 // has to have ended its turn by itself. Work that was accepted and came back to
 // its person stays with them.
 func (b *Board) readyToSubmit(t *store.Task) (ready, untested bool) {
-	if t.Status != store.TaskStatusWaiting || t.IsTestRun || t.Landing != nil || len(t.WorktreePaths) == 0 || len(missingTaskWorktrees(t)) > 0 {
+	if t.Status != store.TaskStatusWaiting || t.IsTestRun || t.WaitsForAnswer() || t.Landing != nil || len(t.WorktreePaths) == 0 || len(missingTaskWorktrees(t)) > 0 {
 		return false, false
 	}
 	if b.reviewSupersedesTest(t) {
