@@ -233,7 +233,7 @@ flowchart TD
     InProgress --> Fetch["For each worktree:<br/>git fetch origin"]
     Fetch --> Rebase["git rebase default-branch"]
     Rebase --> Result{"Rebase<br/>succeeded?"}
-    Result -->|yes| Restore["Restore previous status<br/>(waiting or failed)"]
+    Result -->|yes| Restore["Task back to waiting"]
     Result -->|no| Resolve["Invoke agent<br/>(same session)<br/>to resolve conflicts"]
     Resolve --> Retry{"Resolved<br/>within 3 attempts?"}
     Retry -->|yes| Restore
@@ -241,7 +241,9 @@ flowchart TD
     RunAgent --> AgentResult["Agent resolves conflict<br/>task to waiting or done"]
 ```
 
-This is useful when other tasks have merged changes to the default branch and you want the current task to pick them up before continuing.
+This is useful when other tasks have merged changes to the default branch and the current task has to pick them up before it continues.
+
+The last event of a sync names every repository: rebased, already up to date, or not synced, with the reason. A repository is skipped when its worktree is gone, when it is no git repository, or when it cannot be compared with its default branch. A failed fetch is an event, and the sync goes on with the commits on this machine. When the agent takes over a conflict, the repositories that come after it are not synced. A task that is cancelled during a sync stays cancelled and gets no further agent.
 
 ## Task Diff
 

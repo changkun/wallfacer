@@ -99,6 +99,12 @@ committed: the commit log already holds that.
 - The output of each attempt to resolve a conflict is kept as a turn of its own.
   Each attempt, and then the next turn, replaced the one before.
 
+- A sync says for each repository whether it was rebased, was up to date or
+  could not be synced, and why. It ended with "Worktrees are up to date" also
+  when it had skipped one or could not reach the remote. A task that is
+  cancelled while a conflict is resolved stays cancelled; the task's own agent
+  was started on the conflict instead.
+
 - When Claude reaches its limit and Codex takes over, Codex gets its own
   configured model and the whole task. It was started with the task's Claude
   model, and with an empty prompt when Claude had been cut off before.

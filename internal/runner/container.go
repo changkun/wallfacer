@@ -6,9 +6,11 @@ package runner
 import (
 	"context"
 	"encoding/json/v2"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 
 	"latere.ai/x/wallfacer/internal/workspace"
 
@@ -236,19 +238,24 @@ func (r *Runner) runTaskAgent(ctx context.Context, role AgentRole, task *store.T
 	// free place.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	r.stopAgent.Store(task.ID, cancel)
+	var stopped atomic.Bool
+	r.stopAgent.Store(task.ID, func() { stopped.Store(true); cancel() })
 	defer r.stopAgent.Delete(task.ID)
 	if r.isCancelled(task.ID) {
-		return nil, context.Canceled
+		return nil, errStopped
 	}
 
 	opts.Name = "wallfacer-" + slugifyPrompt(prompt, 30) + "-" + task.ID.String()[:8]
 	opts.Live = live
 	opts.Breaker = r.containerCB
 	opts.Launched = func(h executor.Handle) {
-		r.stopAgent.Store(task.ID, func() { _ = h.Kill() })
+		r.stopAgent.Store(task.ID, func() { stopped.Store(true); _ = h.Kill() })
 	}
-	return r.runAgent(ctx, role, task, prompt, opts)
+	res, err := r.runAgent(ctx, role, task, prompt, opts)
+	if err != nil && stopped.Load() {
+		err = fmt.Errorf("%w: %w", errStopped, err)
+	}
+	return res, err
 }
 
 // isCancelled reports whether the user has cancelled the task.

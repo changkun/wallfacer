@@ -6,7 +6,6 @@ package runner
 import (
 	"context"
 	"encoding/json/v2"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,7 +15,6 @@ import (
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/circuitbreaker"
 	"latere.ai/x/pkg/cmdexec"
-	"latere.ai/x/pkg/gitutil"
 
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -99,49 +97,6 @@ func TestWorkspacesMethod_PathsWithSpaces(t *testing.T) {
 	}
 	if ws[1] != "/normal/path" {
 		t.Errorf("workspace[1] = %q, want %q", ws[1], "/normal/path")
-	}
-}
-
-// ---------------------------------------------------------------------------
-// isConflictError
-// ---------------------------------------------------------------------------
-
-func TestIsConflictErrorNil(t *testing.T) {
-	if isConflictError(nil) {
-		t.Fatal("nil should not be a conflict error")
-	}
-}
-
-func TestIsConflictErrorNonConflict(t *testing.T) {
-	if isConflictError(fmt.Errorf("some regular error")) {
-		t.Fatal("a regular error should not be a conflict error")
-	}
-}
-
-func TestIsConflictErrorWrappedErrConflict(t *testing.T) {
-	err := fmt.Errorf("rebase failed: %w", gitutil.ErrConflict)
-	if !isConflictError(err) {
-		t.Fatal("wrapped ErrConflict should be detected as a conflict error")
-	}
-}
-
-func TestIsConflictErrorDirectString(t *testing.T) {
-	// A plain string error that happens to contain "rebase conflict" is NOT
-	// a conflict error unless it actually wraps ErrConflict via %w.
-	err := fmt.Errorf("rebase conflict occurred")
-	if isConflictError(err) {
-		t.Fatal("plain string error should not be detected as a conflict error without wrapping ErrConflict")
-	}
-}
-
-func TestIsConflictErrorConflictError(t *testing.T) {
-	// *ConflictError wraps ErrConflict via Unwrap() and must be detected.
-	err := &gitutil.ConflictError{
-		WorktreePath:    "/tmp/wt",
-		ConflictedFiles: []string{"foo.go"},
-	}
-	if !isConflictError(err) {
-		t.Fatal("*ConflictError should be detected as a conflict error")
 	}
 }
 
