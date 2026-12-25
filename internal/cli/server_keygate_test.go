@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -165,6 +166,34 @@ func TestInitServer_CloudWithoutKey_AsksWhoIsCalling(t *testing.T) {
 			}
 			if w := serve(sc, req); w.Code != tt.want {
 				t.Errorf("GET %s = %d %s, want %d", tt.target, w.Code, w.Body.String(), tt.want)
+			}
+		})
+	}
+}
+
+// TestInitServer_KeyLeavesTheSandboxProxyToItsOwnCheck holds that the token of
+// a sandbox gets past a server key to the proxy, which refuses any other caller.
+func TestInitServer_KeyLeavesTheSandboxProxyToItsOwnCheck(t *testing.T) {
+	signer, jwks := mintRSAKeyAndJWKS(t)
+	isolateKeyGateEnv(t)
+	t.Setenv("ANTHROPIC_API_KEY", "provider-key")
+	t.Setenv("SANDBOX_PROXY_AUTH_URL", jwks.URL)
+	t.Setenv("SANDBOX_PROXY_AUTH_JWKS_URL", jwks.URL)
+	sc, configDir := runServerOn(t, 0, "AUTH_URL=http://127.0.0.1:1\n")
+
+	for _, tt := range []struct {
+		name, bearer string
+		want         int
+		code         string
+	}{
+		{"nobody", "", http.StatusUnauthorized, "sandbox_proxy_token_invalid"},
+		{"the server key", readServerAPIKey(configDir), http.StatusUnauthorized, "sandbox_proxy_token_invalid"},
+		{"a token without the scope", signJWTFor(t, signer, "u-1", "wallfacer-sandbox-proxy", time.Now().Add(time.Hour)), http.StatusForbidden, "sandbox_proxy_token_forbidden"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w := serve(sc, keyGateRequest(t, "/internal/sandbox-proxy/llm/anthropic/v1/messages", keyGateRemotePeer, tt.bearer, nil))
+			if w.Code != tt.want || !strings.Contains(w.Body.String(), tt.code) {
+				t.Errorf("status = %d %s, want %d with %s", w.Code, w.Body.String(), tt.want, tt.code)
 			}
 		})
 	}

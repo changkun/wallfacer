@@ -260,6 +260,8 @@ you could do before you can still do.
 
 - A task that goes on after its limit was raised is no longer marked as having
   used up its budget.
+- The sandbox proxy works on a server that has a server key. The key was asked
+  for first, so the token of a sandbox was refused before the proxy saw it.
 
 - A task on several repositories is merged into all of them or into none.
   When one repository refused the commit, could not be staged or had lost its

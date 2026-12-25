@@ -98,7 +98,8 @@ func CSRFMiddleware(serverHostPort string) func(http.Handler) http.Handler {
 // BearerAuthMiddleware requires the server key as a bearer token. Routes
 // marked KeyInURL in the route table also take it as ?token=. The console and
 // /metrics need no key (see openMatcher), and neither do the requests of the
-// redirect sign-in that signInRoute admits.
+// redirect sign-in that signInRoute admits. The sandbox proxy checks its callers
+// itself, by a token that is not the key (see SandboxProxy).
 //
 // A request that already carries an identity from the session cookie or a
 // bearer JWT (populated upstream by auth.CookieAuth and auth.OptionalAuth)
@@ -127,7 +128,8 @@ func BearerAuthMiddleware(apiKey string, cloudMode bool) func(http.Handler) http
 	keyInURL, isOpen := keyInURLMatcher(), openMatcher()
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if isOpen(r) || signInRoute(r, cloudMode) || (key == "" && healthProbe(r)) {
+			if isOpen(r) || signInRoute(r, cloudMode) || (key == "" && healthProbe(r)) ||
+				strings.HasPrefix(r.URL.Path, sandboxProxyPrefix) {
 				next.ServeHTTP(w, r)
 				return
 			}

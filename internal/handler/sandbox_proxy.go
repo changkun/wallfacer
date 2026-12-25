@@ -20,6 +20,9 @@ import (
 	"latere.ai/x/wallfacer/internal/auth"
 )
 
+// sandboxProxyPrefix is where the routes of the proxy begin.
+const sandboxProxyPrefix = "/internal/sandbox-proxy/llm/"
+
 // SandboxProxyConfig is everything the two trust-plane endpoints
 // need from the environment. Populated by the CLI boot path from
 // SANDBOX_PROXY_* env vars; left zero in local mode (handlers return
@@ -129,7 +132,7 @@ var (
 // the endpoints in anthropicEndpoints.
 func (p *SandboxProxy) LLMAnthropic(w http.ResponseWriter, r *http.Request) {
 	p.forwardLLM(w, r, "https://api.anthropic.com", p.Cfg.AnthropicKey,
-		"/internal/sandbox-proxy/llm/anthropic", "llm:proxy", anthropicEndpoints,
+		sandboxProxyPrefix+"anthropic", "llm:proxy", anthropicEndpoints,
 		func(req *http.Request) {
 			// Anthropic uses x-api-key, not Authorization.
 			req.Header.Set("x-api-key", p.Cfg.AnthropicKey)
@@ -142,7 +145,7 @@ func (p *SandboxProxy) LLMAnthropic(w http.ResponseWriter, r *http.Request) {
 // endpoints in openaiEndpoints.
 func (p *SandboxProxy) LLMOpenAI(w http.ResponseWriter, r *http.Request) {
 	p.forwardLLM(w, r, "https://api.openai.com", p.Cfg.OpenAIKey,
-		"/internal/sandbox-proxy/llm/openai", "llm:proxy", openaiEndpoints,
+		sandboxProxyPrefix+"openai", "llm:proxy", openaiEndpoints,
 		func(req *http.Request) {
 			req.Header.Set("Authorization", "Bearer "+p.Cfg.OpenAIKey)
 		})

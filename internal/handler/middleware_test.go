@@ -305,7 +305,7 @@ func TestBearerAuthMiddleware_PublicUIShell(t *testing.T) {
 			})
 		}
 	}
-	for _, target := range []string{"/api/config", "/api/tasks", "/api/docs/guide", "/artifact/private.html", "/internal/sandbox-proxy/llm/anthropic/v1/messages", "/assets/../api/config", "/static/../artifact/private.html", "//api/config", "/%61pi/config", "/api", "/api/", "/api/nope", "/logout", "/artifact/"} {
+	for _, target := range []string{"/api/config", "/api/tasks", "/api/docs/guide", "/artifact/private.html", "/internal/other", "/internal/sandbox-proxy/../other", "/assets/../api/config", "/static/../artifact/private.html", "//api/config", "/%61pi/config", "/api", "/api/", "/api/nope", "/logout", "/artifact/"} {
 		t.Run("protected"+target, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 			next.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
