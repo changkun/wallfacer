@@ -6,6 +6,7 @@ import { api, ApiError } from '../api/client';
 import type { Agent } from '../api/types';
 import { harnessChoicesWithDefault } from '../harness/choices';
 import { HARNESS, labelOf } from '../lib/labels';
+import { useUnsaved } from '../settings/unsaved';
 import { useConfigStore } from '../stores/config';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
@@ -83,8 +84,10 @@ async function remove() {
   const sure = await dialog.confirm({ title: 'Delete this agent?', message: `“${agent.data.value?.title}” and its prompt are deleted for good.`, confirmLabel: 'Delete', danger: true });
   if (sure && await deleting.run()) emit('saved');
 }
+const lost = isNew ? 'The new agent is lost.' : 'What you changed in this agent is lost.';
+useUnsaved(() => changed.value, lost);
 const mayLeave = () => !changed.value || dialog.confirm({
-  title: 'Leave without saving?', message: isNew ? 'The new agent is lost.' : 'What you changed in this agent is lost.',
+  title: 'Leave without saving?', message: lost,
   confirmLabel: 'Leave', cancelLabel: 'Go on editing', danger: true,
 });
 async function cancel() {

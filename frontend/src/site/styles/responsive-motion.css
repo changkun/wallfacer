@@ -97,23 +97,9 @@
   :where(.page-shell) .tour-item {
     margin-bottom: 48px;
   }
-  :where(.page-shell) .features-grid {
-    grid-template-columns: 1fr;
-  }
   :where(.page-shell) .cap-grid {
     grid-template-columns: repeat(2, 1fr);
     gap: 16px 20px;
-  }
-  :where(.page-shell) .docs-grid {
-    grid-template-columns: 1fr;
-  }
-  :where(.page-shell) .pricing-grid {
-    grid-template-columns: 1fr;
-    max-width: 360px;
-  }
-  :where(.page-shell) .download-grid {
-    grid-template-columns: 1fr;
-    max-width: 280px;
   }
 }
 
@@ -204,11 +190,6 @@
 
 :where(.page-shell) .download-icon-btn:hover {
   transform: scale(1.1);
-}
-
-/* Copy button feedback */
-:where(.page-shell) .copy-btn:active {
-  transform: scale(0.9);
 }
 
 /* Ambient glow behind hero screenshot */

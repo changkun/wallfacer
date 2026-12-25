@@ -233,3 +233,15 @@ test('a run is shown on the drawing, with the name of its task', async () => {
   expect(control(/^Implementation/, drawing).textContent).toContain('Done');
   expect(control(/^Pathfinder/, drawing).textContent).toContain('Failed');
 });
+
+test('it asks before the page is left with an agent that is not saved', async () => {
+  const { router } = await open();
+  await press('New agent');
+  await fill(field('Name'), 'Half an agent');
+  const leaving = router.push('/board');
+  await settle();
+  await answer(false);
+  await leaving;
+  expect(router.currentRoute.value.path).toBe('/agent-graph');
+  expect(field('Name').value).toBe('Half an agent');
+});

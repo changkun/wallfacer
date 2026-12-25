@@ -6,7 +6,7 @@ import { useRouter } from 'vue-router';
 import { useEditorTabsStore } from '../files/editorTabs';
 import { modelLabel } from '../harness/harness';
 import StepList from '../harness/StepList.vue';
-import { cost, count, elapsed, exactCost, tokens } from '../lib/format';
+import { cost, count, elapsed, tokens } from '../lib/format';
 import { HARNESS, labelOf } from '../lib/labels';
 import { BOARD } from '../lib/links';
 import type { Inside } from '../lib/paths';
@@ -68,7 +68,7 @@ const used = computed(() => {
   return {
     short: `${tokens(u.input)} in, ${tokens(u.output)} out${u.cacheRead ? `, ${tokens(u.cacheRead)} from the cache` : ''}`,
     long: [`${count(u.input)} new input tokens`, `${count(u.cacheRead)} input tokens from the cache`, `${count(u.cacheWrite)} written to the cache`,
-      `${count(u.output)} output tokens, thinking included`, exactCost(u.cost)].join('\n'),
+      `${count(u.output)} output tokens, thinking included`, cost(u.cost)].join('\n'),
     cost: cost(u.cost),
   };
 });
