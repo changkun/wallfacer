@@ -680,6 +680,9 @@ you could do before you can still do.
   the new category `commit_error`, where it had none or `unknown` before. It is
   not tried again by itself.
 
+- Settings show the number of tasks that run at the same time as it is. Without
+  a value of its own it said 5, while one task ran at a time.
+
 ## v0.6.1 - 2026-09-26
 
 ### Fixed

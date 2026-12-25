@@ -90,8 +90,11 @@ const MaxRebaseRetries = 3
 // the auto-resume cycle is halted.
 const MaxTestFailRetries = 3
 
-// DefaultMaxConcurrentTasks is the default parallel task limit.
-const DefaultMaxConcurrentTasks = 5
+// DefaultMaxConcurrentTasks is how many tasks run at once when the settings do
+// not say. The programs of the agents share their state in ~/.claude and
+// ~/.codex, and running several at once can go wrong there, so more than one is
+// for the user to choose.
+const DefaultMaxConcurrentTasks = 1
 
 // DefaultMaxTestConcurrentTasks is the default parallel test-run limit.
 const DefaultMaxTestConcurrentTasks = 2
