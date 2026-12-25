@@ -1,18 +1,19 @@
 // What a person puts on the schedule, as the form holds it, and what is sent for
-// it. An event with a reminder is one of their own; a task is a task with a start
-// time, or a routine when it is to be done again and again.
-import type { Daily, EditableEvent } from '../api/types';
+// it. An event can have things happen at it; a task is a task with a start time, or a
+// routine when it is to be done again and again.
+import type { Daily, EditableEvent, EventPlan } from '../api/types';
 import { addDays, dateField, dayNamedBy, timeField, withOffset, zoneHere } from '../lib/days';
 import { instant } from '../lib/format';
 import { OWN } from './entries';
+import type { Steps } from './PlanSteps.vue';
 import { NO_REMINDER, usualReminder } from './reminders';
 
 export interface EntryForm {
   /** The one into which an event goes. */
   calendar: string;
   title: string;
-  /** Tell the person, or have agents do something. */
-  then: 'tell' | 'task';
+  /** Something that takes place, or work for an agent. */
+  kind: 'event' | 'task';
   /** "2026-12-25" */
   day: string;
   lastDay: string;
@@ -30,6 +31,8 @@ export interface EntryForm {
   place: string;
   text: string;
   remind: number;
+  /** What Wallfacer does at the event besides. */
+  steps: Steps;
   prompt: string;
   fleet: string;
 }
@@ -40,20 +43,22 @@ const HOUR = 3_600_000;
 export function emptyEntry(now: number, at?: number, calendar = OWN): EntryForm {
   const start = at ?? new Date(now + HOUR).setMinutes(0, 0, 0);
   return {
-    calendar, title: '', then: 'tell', day: dateField(start), lastDay: dateField(start), allDay: false, from: timeField(start), to: timeField(start + HOUR), moreDays: 0,
-    again: false, days: [], until: '', place: '', text: '', remind: usualReminder(false), prompt: '', fleet: 'implement',
+    calendar, title: '', kind: 'event', day: dateField(start), lastDay: dateField(start), allDay: false, from: timeField(start), to: timeField(start + HOUR), moreDays: 0,
+    again: false, days: [], until: '', place: '', text: '', remind: usualReminder(false), steps: {}, prompt: '', fleet: 'implement',
   };
 }
 
-export function entryFormOf(event: EditableEvent, remind: number | undefined): EntryForm {
+export function entryFormOf(event: EditableEvent, plan?: EventPlan): EntryForm {
   const [start, end] = event.all_day ? [dayNamedBy(event.start), addDays(dayNamedBy(event.end), -1)] : [instant(event.start), instant(event.end)];
   return {
     ...emptyEntry(start, start, event.calendar), title: event.title, allDay: !!event.all_day, day: dateField(start), lastDay: dateField(event.all_day ? end : start),
     ...(event.all_day ? {} : { from: timeField(start), to: timeField(end), moreDays: wholeDays(start, end) }),
     again: !!event.repeat, days: event.repeat?.days ?? [], until: event.until ? dateField(instant(event.until)) : '',
-    place: event.place ?? '', text: event.text ?? '', remind: remind ?? NO_REMINDER,
+    place: event.place ?? '', text: event.text ?? '', ...happeningOf(plan),
   };
 }
+
+const happeningOf = ({ remind = NO_REMINDER, prepare, notes, write_up, task }: Partial<EventPlan> = {}) => ({ remind, steps: { prepare, notes, write_up, task } });
 
 function wholeDays(start: number, end: number): number {
   let days = 0;
@@ -63,20 +68,29 @@ function wholeDays(start: number, end: number): number {
 
 const at = (day: string, time: string) => new Date(`${day}T${time}`).getTime();
 
-/** When an event with a time ends. */
+/** When an event ends. */
 export function endOf(form: EntryForm): number {
+  if (form.allDay) return addDays(at(form.again ? form.day : form.lastDay, '00:00'), 1);
   const end = at(form.day, form.to);
   return addDays(end, form.moreDays + Number(end < at(form.day, form.from)));
+}
+
+/** Whether nothing can happen at the event any more. */
+export const isOver = (form: EntryForm, now: number) => !form.again && endOf(form) <= now;
+
+/** What should happen at the event, as it is planned. */
+export function planOf({ remind, steps }: EntryForm): Partial<EventPlan> {
+  return { ...steps, remind: remind === NO_REMINDER ? undefined : remind, task: steps.task?.trim() };
 }
 
 const daily = (form: EntryForm, time: string): Daily => ({ at: time, days: form.days, zone: zoneHere() });
 
 /** Why the form cannot be sent yet, or ''. */
 export function problemOfEntry(form: EntryForm, now: number): string {
-  const task = form.then === 'task';
+  const task = form.kind === 'task';
   if (!form.title.trim()) return 'Write what it is.';
   if (!form.day || (!form.allDay && !form.from) || (!task && !form.allDay && !form.to)) return 'Choose the day and the time.';
-  if (task && !form.prompt.trim()) return 'Write what the agent should do.';
+  if (task ? !form.prompt.trim() : !isOver(form, now) && form.steps.task?.trim() === '') return 'Write what the agent should do.';
   if (task && !form.again && at(form.day, form.from) < now) return 'Choose a time that is still to come.';
   if (!task && form.allDay && !form.again && form.lastDay < form.day) return 'The last day is before the first.';
   if (!task && form.again && form.until && form.until < form.day) return 'It ends before it begins.';
@@ -102,9 +116,8 @@ const timesOfEvent = ({ start, end, all_day, repeat }: EditableEvent) => ({ star
 
 function newTimes(form: EntryForm): Pick<EditableEvent, 'start' | 'end' | 'all_day' | 'repeat'> {
   if (form.allDay) {
-    const last = form.again ? form.day : form.lastDay;
     return {
-      start: withOffset(at(form.day, '00:00')), end: withOffset(addDays(at(last, '00:00'), 1)), all_day: true,
+      start: withOffset(at(form.day, '00:00')), end: withOffset(endOf(form)), all_day: true,
       ...(form.again ? { repeat: daily(form, '00:00') } : {}),
     };
   }

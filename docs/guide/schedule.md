@@ -26,12 +26,12 @@ To be told of this once a day, together with the number of your events, switch o
 
 ## Adding something
 
-Press **New entry**, say what it is and when, and choose what should happen:
+Press **New entry**, choose what to add, and say what it is and when:
 
-| Choice | What it does |
+| Choice | What it adds |
 |---|---|
-| **Remind me** | Adds an event. You are told before it begins. Choose **No reminder** for an event that you only want to see. |
-| **Start a task** | Adds a task to the [board](board.md) that an agent starts at that time. With **Again and again** it becomes a routine, which makes a new task each time. |
+| **Event** | Something that takes place. Choose with it [what should happen](#what-happens-at-an-event), such as a reminder, a brief before it or a task that starts when it begins. |
+| **Task** | A task on the [board](board.md) that an agent starts at that time. With **Again and again** it becomes a routine, which makes a new task each time. |
 
 A task starts at its time without the switch **Implement** of the [automation](automation.md), and so do the tasks of a routine. If Wallfacer was not running then, the task starts up to twelve hours late. After that it stays in the backlog, and its card says so.
 
@@ -41,7 +41,7 @@ An event can take whole days, and it can repeat on days of the week, with or wit
 
 ## What happens at an event
 
-Open an event to choose what Wallfacer does at it. This works for your own events and for those of a connected calendar. For an event that repeats, the choice holds for each time, or with **Only this time** for one of them.
+Choose what Wallfacer does at an event when you add it, or open one that is there. This works for your own events and for those of a connected calendar. For an event that repeats, the choice holds for each time, or with **Only this time** for one of them.
 
 | Choice | What it does |
 |---|---|

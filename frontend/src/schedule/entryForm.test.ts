@@ -34,7 +34,7 @@ describe('an event', () => {
     const event: EditableEvent = {
       id: 'a', title: 'Standup', start: '2027-01-04T09:00:00+09:00', end: '2027-01-04T09:30:00+09:00', repeat: { at: '09:00', days: [1], zone: 'Asia/Tokyo' },
     };
-    const before = entryFormOf(event, 10);
+    const before = entryFormOf(event, { calendar: 'own', uid: 'a', workspace: 'one', remind: 10 });
     expect(eventOf({ ...before, title: 'Weekly' }, { form: before, event })).toMatchObject({ title: 'Weekly', start: event.start, repeat: event.repeat });
     expect(eventOf({ ...before, from: '08:00', to: '08:30' }, { form: before, event }).repeat).toEqual({ at: '08:00', days: [1], zone: zoneHere() });
   });
@@ -42,14 +42,14 @@ describe('an event', () => {
   // Only those of other calendars go on for days, and the form has the time at which they end.
   it('that goes on for days still does when it begins later', () => {
     const event: EditableEvent = { id: 'a', calendar: 'work', title: 'Retreat', start: withOffset(at(8, 18)), end: withOffset(at(10, 14)) };
-    const before = entryFormOf(event, undefined);
+    const before = entryFormOf(event);
     expect(eventOf({ ...before, from: '19:00' }, { form: before, event })).toMatchObject({ calendar: 'work', start: withOffset(at(8, 19)), end: event.end });
     expect(eventOf({ ...before, day: '2027-01-09', to: '20:00' }, { form: before, event }).end).toBe(withOffset(at(10, 20)));
-    expect(entryFormOf({ ...event, end: withOffset(at(9, 17)) }, undefined).moreDays).toBe(0);
+    expect(entryFormOf({ ...event, end: withOffset(at(9, 17)) }).moreDays).toBe(0);
   });
 
   it('fills the form as it is', () => {
-    expect(entryFormOf({ id: 'a', title: 'Fair', place: 'Hall 2', all_day: true, start: withOffset(at(4)), end: withOffset(at(7)) }, undefined)).toMatchObject({
+    expect(entryFormOf({ id: 'a', title: 'Fair', place: 'Hall 2', all_day: true, start: withOffset(at(4)), end: withOffset(at(7)) })).toMatchObject({
       title: 'Fair', place: 'Hall 2', allDay: true, day: '2027-01-04', lastDay: '2027-01-06', remind: NO_REMINDER, again: false,
     });
   });
@@ -57,13 +57,13 @@ describe('an event', () => {
 
 describe('work', () => {
   it('that is done once is a task that starts then', () => {
-    expect(workOf(form({ then: 'task', prompt: ' Tidy up ' }))).toEqual({
+    expect(workOf(form({ kind: 'task', prompt: ' Tidy up ' }))).toEqual({
       path: '/tasks', body: { title: 'Review', prompt: 'Tidy up', flow: 'implement', scheduled_at: withOffset(at(4, 10)) },
     });
   });
 
   it('that is done again and again is a routine', () => {
-    expect(workOf(form({ then: 'task', prompt: 'Tidy up', again: true, days: [5], from: '16:00' }))).toEqual({
+    expect(workOf(form({ kind: 'task', prompt: 'Tidy up', again: true, days: [5], from: '16:00' }))).toEqual({
       path: '/routines', body: { title: 'Review', prompt: 'Tidy up', spawn_flow: 'implement', daily: { at: '16:00', days: [5], zone: zoneHere() } },
     });
   });
@@ -74,8 +74,9 @@ describe('what is missing is said', () => {
   it.each<[Partial<EntryForm>, RegExp | '']>([
     [{}, ''], [{ title: ' ' }, /what it is/], [{ day: '' }, /the day/], [{ to: '' }, /the time/], [{ allDay: true, from: '', to: '' }, ''],
     [{ allDay: true, lastDay: '2027-01-03' }, /last day/], [{ again: true, until: '2027-01-03' }, /before it begins/],
-    [{ then: 'task' }, /agent should do/], [{ then: 'task', prompt: 'x', to: '' }, ''], [{ then: 'task', prompt: 'x', from: '08:00' }, /still to come/],
-    [{ then: 'task', prompt: 'x', from: '08:00', again: true }, ''], [{ from: '08:00' }, ''],
+    [{ kind: 'task' }, /agent should do/], [{ kind: 'task', prompt: 'x', to: '' }, ''], [{ kind: 'task', prompt: 'x', from: '08:00' }, /still to come/],
+    [{ kind: 'task', prompt: 'x', from: '08:00', again: true }, ''], [{ from: '08:00' }, ''],
+    [{ steps: { task: ' ' } }, /agent should do/], [{ steps: { task: ' ' }, from: '08:00', to: '09:00' }, ''], [{ steps: { task: ' ' }, from: '08:00', to: '09:00', again: true }, /agent should do/],
   ])('%j', (over, want) => {
     if (want) expect(problemOfEntry(form(over), now)).toMatch(want);
     else expect(problemOfEntry(form(over), now)).toBe('');

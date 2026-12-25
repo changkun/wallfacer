@@ -62,7 +62,7 @@ test('an event goes into the calendar that was chosen, and the choice is remembe
 
   await add('Lunch');
   expect(chosen()).toBe('Private');
-  await press('Start a task');
+  await press('Task');
   expect(() => control('Calendar', dialog())).toThrow();
 });
 

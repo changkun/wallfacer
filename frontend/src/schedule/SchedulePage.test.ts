@@ -274,6 +274,45 @@ test('a new event is made with its reminder', async () => {
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
+test('what happens at a new event is chosen with it', async () => {
+  const { server } = await open([]);
+  await press('New entry');
+  await fill(field('Title'), 'Planning');
+  await press('Write a brief before it');
+  await press('Write the note up afterwards');
+  await press('Start a task when it begins');
+  expect((control('Add the event') as HTMLButtonElement).disabled).toBe(true);
+  await fill(field('What the agent should do'), 'Collect the open questions.');
+  await press('Add the event');
+  expect(server.sent('PUT /api/schedule/plan')).toEqual([
+    { calendar: 'own', uid: 'new', workspace: 'one', all_day: false, remind: 10, prepare: true, write_up: true, task: 'Collect the open questions.' },
+  ]);
+});
+
+test('nothing is planned for a new event that is over', async () => {
+  const { server } = await open([]);
+  await press('New entry');
+  await fill(field('Title'), 'Dentist');
+  await press('Write a brief before it');
+  await fill(field('Day'), '2020-03-04');
+  expect(() => control('Write a brief before it')).toThrow();
+  await press('Add the event');
+  expect(server.sent('POST /api/schedule/events')).toHaveLength(1);
+  expect(server.sent('PUT /api/schedule/plan')).toEqual([]);
+});
+
+test('what happens at an event is changed together with it', async () => {
+  const plan = { calendar: 'own', uid: 'e1', workspace: 'one', remind: 5, notes: true, task: 'Tidy up.' };
+  const { server } = await open([anEvent({ plan })], { 'GET /api/schedule/events/e1': { id: 'e1', title: 'Review', start: anEvent({}).start, end: anEvent({}).end }, 'PUT /api/schedule/events/e1': (e: object) => ({ id: 'e1', calendar: 'own', uid: 'e1', ...e }) });
+  await press(/Review/);
+  await press('Edit the event');
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  await press('Start a task when it begins', dialog);
+  await press('Write a brief before it', dialog);
+  await press('Save', dialog);
+  expect(server.sent('PUT /api/schedule/plan')).toEqual([{ calendar: 'own', uid: 'e1', workspace: 'one', all_day: false, remind: 5, notes: true, prepare: true }]);
+});
+
 test('an event whose reminder was not saved is not made twice', async () => {
   let works = false;
   const { server } = await open([], { 'PUT /api/schedule/plan': () => (works ? null : new Refusal(500, 'The disk is full.')), 'PUT /api/schedule/events/new': (e: object) => ({ id: 'new', calendar: 'own', uid: 'new', ...e }) });
@@ -294,7 +333,7 @@ test('work that is put on the schedule is a task, and again and again a routine'
     await press('New entry');
     await fill(field('Title'), 'Check the links');
     await fill(field('Day'), '2030-03-04');
-    await press('Start a task');
+    await press('Task');
     await fill(field('Time'), '07:30');
     await fill(field('What the agent should do'), 'Look for links that are dead.');
     if (again) {

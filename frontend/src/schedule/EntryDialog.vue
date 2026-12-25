@@ -20,7 +20,8 @@ import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import { hint } from '../ui/shortcuts';
 import CalendarField from './CalendarField.vue';
 import { newName, saveEvent, usualCalendar } from './changes';
-import { emptyEntry, endOf, entryFormOf, eventOf, problemOfEntry, workOf, type EntryForm } from './entryForm';
+import { emptyEntry, endOf, entryFormOf, eventOf, isOver, planOf, problemOfEntry, workOf, type EntryForm } from './entryForm';
+import PlanSteps from './PlanSteps.vue';
 import { NO_REMINDER, reminders, usualReminder } from './reminders';
 
 const props = defineProps<{
@@ -37,20 +38,23 @@ const emit = defineEmits<{ close: []; saved: [EditableEvent?] }>();
 const dialog = useDialogStore();
 const workspace = useOpenWorkspaceStore();
 
-const start = () => (props.event ? entryFormOf(props.event, props.plan?.remind) : emptyEntry(Date.now(), props.at, usualCalendar(props.calendars ?? [])));
+const start = () => (props.event ? entryFormOf(props.event, props.plan) : emptyEntry(Date.now(), props.at, usualCalendar(props.calendars ?? [])));
 const before = start();
 const form = ref<EntryForm>(start());
 const changed = computed(() => JSON.stringify(form.value) !== JSON.stringify(before));
 const problem = computed(() => problemOfEntry(form.value, Date.now()));
-const task = computed(() => form.value.then === 'task');
+const task = computed(() => form.value.kind === 'task');
+const over = computed(() => !task.value && isOver(form.value, Date.now()));
 
-const THEN = [{ value: 'tell', label: 'Remind me' }, { value: 'task', label: 'Start a task' }] as const;
+const KINDS = [{ value: 'event', label: 'Event' }, { value: 'task', label: 'Task' }] as const;
 const OFTEN = [{ value: 0, label: 'Once' }, { value: 1, label: 'Again and again' }];
 
 function setAllDay(on: boolean) {
   form.value.allDay = on;
   form.value.remind = form.value.remind === NO_REMINDER ? NO_REMINDER : usualReminder(on);
 }
+
+const planned = (of: EntryForm) => JSON.stringify([planOf(of), of.allDay]);
 
 /** The event once it is saved, so that a second try after half a failure makes no second one. */
 const there = ref(props.event);
@@ -62,16 +66,13 @@ const saving = useAction(async () => {
   }
   const event = eventOf(form.value, props.event && { form: before, event: props.event });
   const { calendar, uid, occurrence } = there.value = await saveEvent(event, name, there.value);
-  const { remind, allDay } = form.value;
-  if (props.event && remind === before.remind && allDay === before.allDay) return;
-  await api('PUT', '/api/schedule/plan', {
-    ...props.plan, calendar, uid, occurrence, workspace: workspace.id, all_day: allDay, remind: remind === NO_REMINDER ? undefined : remind,
-  });
+  if (over.value || (props.event && planned(form.value) === planned(before))) return;
+  await api('PUT', '/api/schedule/plan', { ...props.plan, ...planOf(form.value), calendar, uid, occurrence, workspace: workspace.id, all_day: form.value.allDay });
 }, { failed: 'It was not saved.', inline: true });
 
 async function save() {
   if (problem.value || saving.busy()) return;
-  if (!task.value && form.value.remind !== NO_REMINDER) void askToNotify();
+  if (!task.value && !over.value && Object.values(planOf(form.value)).some((v) => v !== undefined && v !== false)) void askToNotify();
   if (!await saving.run()) return;
   emit('saved', there.value);
   emit('close');
@@ -95,6 +96,7 @@ function onKeydown(e: KeyboardEvent) {
 <template>
   <AppDialog open :title="event ? 'Edit the event' : 'New entry'" size="wide" :before-close="mayLeave" @close="emit('close')">
     <div class="entry-form" @keydown="onKeydown">
+      <AppSegments v-if="!event" v-model="form.kind" class="entry-form__kind" label="What to add" :options="KINDS" compact />
       <input v-model="form.title" type="text" class="field entry-form__title" aria-label="Title" placeholder="What is it?" autocomplete="off" @keydown.enter="save">
 
       <div class="entry-form__line">
@@ -119,22 +121,22 @@ function onKeydown(e: KeyboardEvent) {
         </template>
       </div>
 
-      <div class="entry-form__then">
-        <div class="entry-form__line">
-          <span class="entry-form__label">What should happen</span>
-          <AppSegments v-if="!event" v-model="form.then" label="What should happen" :options="THEN" compact />
-          <AppSelect v-if="!task" v-model="form.remind" :options="reminders(form.allDay)" aria-label="When to be reminded" small />
-        </div>
-        <template v-if="task">
-          <MarkdownField v-model="form.prompt" :rows="4" label="What the agent should do" placeholder="Describe the task" :sources="[fileSource]" />
-          <div class="entry-form__line"><span class="entry-form__label">Fleet</span><div class="entry-form__fleet"><FleetField v-model="form.fleet" /></div></div>
-          <p class="entry-form__note">
-            {{ form.again ? 'This is a routine. It makes a new task each time and starts it.' : 'The task waits in the backlog and starts at that time.' }}
-          </p>
-        </template>
-      </div>
-
-      <template v-if="!task">
+      <template v-if="task">
+        <MarkdownField v-model="form.prompt" :rows="4" label="What the agent should do" placeholder="Describe the task" :sources="[fileSource]" />
+        <div class="entry-form__line"><span class="entry-form__label">Fleet</span><div class="entry-form__fleet"><FleetField v-model="form.fleet" /></div></div>
+        <p class="entry-form__note">
+          {{ form.again ? 'This is a routine. It makes a new task each time and starts it.' : 'The task waits in the backlog and starts at that time.' }}
+        </p>
+      </template>
+      <template v-else>
+        <section v-if="!over" class="entry-form__then" aria-label="What should happen">
+          <div class="entry-form__line">
+            <h3 class="entry-form__label">What should happen</h3>
+            <span class="entry-form__remind">Remind me</span>
+            <AppSelect v-model="form.remind" :options="reminders(form.allDay)" aria-label="When to be reminded" small />
+          </div>
+          <PlanSteps in-form :steps="form.steps" @change="Object.assign(form.steps, $event)" />
+        </section>
         <CalendarField v-if="!event" v-model="form.calendar" :calendars="calendars ?? []" :day="form.day" />
         <input v-model="form.place" type="text" class="field" aria-label="Place" placeholder="Place, or the address of a call" autocomplete="off">
         <textarea v-model="form.text" class="field" rows="3" aria-label="Notes" placeholder="Notes" />
@@ -190,11 +192,15 @@ function onKeydown(e: KeyboardEvent) {
   padding: 12px 0;
   border-block: 1px solid var(--rule);
 }
-.entry-form__then:last-child {
-  padding-bottom: 0;
-  border-bottom: none;
+.entry-form__kind {
+  align-self: flex-start;
+}
+.entry-form__remind {
+  margin-left: auto;
+  color: var(--ink);
 }
 .entry-form__label {
+  margin: 0;
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
 }

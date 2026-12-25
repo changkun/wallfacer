@@ -254,9 +254,9 @@ Before you update:
   coming as a list of the next days or as a week: your own events, tasks that start
   at a date, and the next run of each routine. The list of the routines is a tab of it.
 
-- **New entry** adds an event that you are reminded of, or a task that starts at that
-  time, once or again and again. Events can take whole days and repeat on days of the
-  week.
+- **New entry** adds an event with what should happen at it, or a task that starts at
+  that time, once or again and again. Events can take whole days and repeat on days of
+  the week.
 
 - **Calendars** in the settings connects the calendars that you have: everything in
   Apple's Calendar on a Mac, a calendar at an address in the iCalendar format, or a
@@ -289,8 +289,6 @@ Before you update:
   time stays the same when the clocks change. A run that was missed is made up for once,
   while it is nearer than the next one. New routines run every day at 9 instead of every
   hour. Those that you have keep their interval.
-
-- When a series of your own moves to another hour, a day that you took out stays out.
 
 - What is due at a time starts within half a minute after the computer wakes up. The
   time it was asleep did not count before, so it came hours late.
