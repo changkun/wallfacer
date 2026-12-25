@@ -73,14 +73,9 @@ type RoutineResponse struct {
 	RoutineEnabled         bool           `json:"routine_enabled"`
 	RoutineNextRun         *time.Time     `json:"routine_next_run,omitempty"`
 	RoutineLastFiredAt     *time.Time     `json:"routine_last_fired_at,omitempty"`
-	// RoutineSpawnKind is the legacy Kind the routine spawns. Kept in
-	// the response for older UIs that still read it; new clients should
-	// read RoutineSpawnFlow instead.
+	// RoutineSpawnKind is the Kind of the tasks an older routine creates.
 	RoutineSpawnKind store.TaskKind `json:"routine_spawn_kind,omitempty"`
-	// RoutineSpawnFlow is the flow slug the routine spawns. When a
-	// record has no explicit RoutineSpawnFlow the response populates it
-	// via the legacy-Kind resolver so UIs can render "flow: implement"
-	// uniformly.
+	// RoutineSpawnFlow is the flow of the tasks the routine creates.
 	RoutineSpawnFlow string    `json:"routine_spawn_flow,omitempty"`
 	CreatedAt        time.Time `json:"created_at"`
 	UpdatedAt        time.Time `json:"updated_at"`
