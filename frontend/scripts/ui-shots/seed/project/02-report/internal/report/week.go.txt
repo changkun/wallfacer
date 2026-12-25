@@ -1,0 +1,44 @@
+// Package report adds up entries.
+package report
+
+import (
+	"sort"
+	"time"
+
+	"example.com/tally/internal/entries"
+)
+
+// A Row is the time that went into one project.
+type Row struct {
+	Project string
+	Total   time.Duration
+}
+
+// WeekStart is the Monday before t, at midnight.
+func WeekStart(t time.Time) time.Time {
+	days := (int(t.Weekday()) + 6) % 7
+	return time.Date(t.Year(), t.Month(), t.Day()-days, 0, 0, 0, 0, t.Location())
+}
+
+// Week adds up the week that now is in, the project with the most hours first.
+func Week(all []entries.Entry, now time.Time) []Row {
+	from := WeekStart(now)
+	totals := map[string]time.Duration{}
+	for _, e := range all {
+		if e.Start.Before(from) {
+			continue
+		}
+		totals[e.Project] += e.Length(now)
+	}
+	rows := make([]Row, 0, len(totals))
+	for project, total := range totals {
+		rows = append(rows, Row{project, total})
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].Total != rows[j].Total {
+			return rows[i].Total > rows[j].Total
+		}
+		return rows[i].Project < rows[j].Project
+	})
+	return rows
+}

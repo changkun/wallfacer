@@ -1,0 +1,12 @@
+// Command tally keeps track of what the hours of a week went into.
+package main
+
+import (
+	"os"
+
+	"example.com/tally/internal/cli"
+)
+
+func main() {
+	os.Exit(cli.Run(os.Args[1:], os.Stdout, os.Stderr))
+}

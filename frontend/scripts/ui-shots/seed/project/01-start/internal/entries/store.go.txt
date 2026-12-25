@@ -1,0 +1,88 @@
+// Package entries keeps the time entries in one file.
+package entries
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"time"
+)
+
+// An Entry is the time from Start to End that went into a project. End is zero
+// while the entry is running.
+type Entry struct {
+	Project string    `json:"project"`
+	Note    string    `json:"note,omitempty"`
+	Start   time.Time `json:"start"`
+	End     time.Time `json:"end"`
+}
+
+// Running reports whether the entry has not been stopped.
+func (e Entry) Running() bool { return e.End.IsZero() }
+
+// Length is how long the entry took, up to now when it is running.
+func (e Entry) Length(now time.Time) time.Duration {
+	if e.Running() {
+		return now.Sub(e.Start)
+	}
+	return e.End.Sub(e.Start)
+}
+
+// ErrNothingRunning is returned by Stop when no entry is running.
+var ErrNothingRunning = errors.New("nothing is running")
+
+// A Store holds the entries of one file, oldest first.
+type Store struct {
+	path    string
+	entries []Entry
+	running bool
+}
+
+// Open reads the file. One that does not exist yet has no entries.
+func Open(path string) (*Store, error) {
+	s := &Store{path: path}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return s, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s, json.Unmarshal(data, &s.entries)
+}
+
+// All returns the entries, oldest first.
+func (s *Store) All() []Entry { return s.entries }
+
+// Start begins an entry and stops the one that is running.
+func (s *Store) Start(project, note string, at time.Time) error {
+	if s.running {
+		s.entries[len(s.entries)-1].End = at
+	}
+	s.entries = append(s.entries, Entry{Project: project, Note: note, Start: at})
+	s.running = true
+	return s.save()
+}
+
+// Stop ends the running entry and returns it.
+func (s *Store) Stop(at time.Time) (Entry, error) {
+	if !s.running {
+		return Entry{}, ErrNothingRunning
+	}
+	last := &s.entries[len(s.entries)-1]
+	last.End = at
+	s.running = false
+	return *last, s.save()
+}
+
+func (s *Store) save() error {
+	data, err := json.MarshalIndent(s.entries, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(s.path, data, 0o600)
+}

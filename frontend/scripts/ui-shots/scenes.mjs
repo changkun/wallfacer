@@ -1,6 +1,8 @@
 // The screens of the console: where each one is, what is set up before it is
 // opened (before), and what brings it up (open). The pictures (snap.mjs) and the checks (checks.mjs) use the same list. Controls
 // are found by the names a person sees.
+import { CHAT, TASK } from './ids.mjs';
+
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
 const press = (name) => (page) => button(page, name).first().click();
 const chooseIn = (list, name) => async (page) => {
@@ -17,23 +19,17 @@ const write = (text) => (page) => page.getByRole('textbox', { name: 'Message', e
 // On a phone the list of the chats is behind a button.
 const chatList = async (page) => { const show = button(page, 'Show the chats'); if (await show.isVisible()) await show.click(); };
 // The server says that the agent is at work in this chat, and the answer never comes.
-const CHAT = 'c3333333-3333-4333-8333-333333333333';
 const answering = async (page) => {
   await page.route('**/api/agent/sessions?*', async (route) => {
     const answer = await route.fetch();
-    await route.fulfill({ response: answer, json: { ...await answer.json(), busy_thread_id: CHAT } });
+    await route.fulfill({ response: answer, json: { ...await answer.json(), busy_thread_id: CHAT.asked } });
   });
   await page.route('**/api/agent/messages/stream?*', () => {});
 };
 
-// The tasks that seed.mjs writes.
-const OAUTH = '11111111-1111-4111-8111-111111111111';
-const WAITING = '44444444-4444-4444-8444-444444444444';
-const FAILED = '55555555-5555-4555-8555-555555555555';
-const BACKLOG = '66666666-6666-4666-8666-666666666666';
 const task = (id, tab) => `/board?task=${id}${tab ? `&tab=${tab}` : ''}`;
 const row = (name) => (page) => page.getByRole('treeitem', { name, exact: true }).first().click();
-const openFile = steps(press('Files'), row('specs'), row('README.md'));
+const openFile = steps(press('Files'), row('docs'), row('usage.md'));
 /** Writes into the open file, and into the same file on disk. */
 async function changeBoth(page) {
   await page.locator('.cm-content').click();
@@ -41,13 +37,13 @@ async function changeBoth(page) {
   await page.evaluate(async () => {
     const headers = { Authorization: `Bearer ${window.__WALLFACER__.serverApiKey}` };
     const { workspaces } = await (await fetch('/api/config', { headers })).json();
-    const file = { workspace: workspaces[0], path: `${workspaces[0]}/specs/README.md` };
+    const file = { workspace: workspaces[0], path: `${workspaces[0]}/docs/usage.md` };
     const text = await (await fetch(`/api/explorer/file?${new URLSearchParams(file)}`, { headers })).text();
     await fetch('/api/explorer/file', { method: 'PUT', headers, body: JSON.stringify({ ...file, content: `${text}\n${Math.random()}\n` }) });
   });
   await page.getByText('This file was changed on disk').waitFor();
 }
-const SPEC = 'specs/shared/console-redesign.md';
+const SPEC = 'specs/api/device-sign-in.md';
 
 // Comments come from latere.ai, which the demo is not connected to, so the
 // answers of the server are given here.
@@ -70,29 +66,34 @@ export const SCENES = {
   'task-prompts': { at: '/board', open: steps(press('Files'), press(/^Task prompts/)) },
   'new-task': { at: '/board', open: steps(keys('n'), press(/^More options/)) },
   trash: { at: '/board', open: press('Trash') },
+  archive: { at: '/board', open: steps(press(/^Archived tasks/), (page) => button(page, /^Archived tasks/).scrollIntoViewIfNeeded()) },
   automation: { at: '/board', open: press(/^Automation/) },
-  'task-detail': { at: task(OAUTH) },
-  'task-activity': { at: task(OAUTH, 'activity') },
-  'task-changes': { at: task(OAUTH, 'changes') },
-  'task-verification': { at: task(OAUTH, 'verification') },
-  'task-history': { at: task(OAUTH, 'events') },
-  'task-timeline': { at: task(OAUTH, 'timeline') },
-  'task-waiting': { at: task(WAITING) },
-  'task-failed': { at: task(FAILED) },
-  'task-backlog': { at: task(BACKLOG) },
+  'task-detail': { at: task(TASK.signIn) },
+  'task-activity': { at: task(TASK.signIn, 'activity') },
+  'task-changes': { at: task(TASK.signIn, 'changes') },
+  'task-verification': { at: task(TASK.signIn, 'verification') },
+  'task-history': { at: task(TASK.signIn, 'events') },
+  'task-timeline': { at: task(TASK.signIn, 'timeline') },
+  'task-waiting': { at: task(TASK.csv) },
+  'task-running': { at: task(TASK.signOut, 'activity') },
+  'task-review': { at: task(TASK.csv, 'verification'), open: (page) => page.locator('.debate').last().scrollIntoViewIfNeeded() },
+  'task-review-unfinished': { at: task(TASK.running, 'verification') },
+  'task-failed': { at: task(TASK.tags) },
+  'task-backlog': { at: task(TASK.signInPage) },
 
   chat: { at: '/chat' },
-  plan: { at: `/plan?spec=${SPEC}`, settle: 2000 },
-  'plan-list': { at: '/plan', open: async (page) => { await page.getByRole('treeitem', { name: /^shared/ }).click(); } },
-  'plan-prompt': { at: `/plan?task=${BACKLOG}` },
+  plan: { at: '/plan?spec=specs/core/sync.md', settle: 2000 },
+  'plan-complete': { at: `/plan?spec=${SPEC}`, settle: 2000 },
+  'plan-list': { at: '/plan', open: async (page) => { await page.getByRole('treeitem', { name: /^api/ }).click(); } },
+  'plan-prompt': { at: `/plan?task=${TASK.signInPage}` },
   'plan-roadmap': { at: '/plan?spec=specs/README.md' },
-  'plan-archived': { at: '/plan?spec=specs/identity/authentication.md' },
-  'plan-dispatched': { at: '/plan?spec=specs/local/analytics-export.md' },
+  'plan-archived': { at: '/plan?spec=specs/core/sqlite.md' },
+  'plan-dispatched': { at: '/plan?spec=specs/reports/csv-export.md' },
   'plan-comments': { at: `/plan?spec=${SPEC}`, open: withComments },
   'chat-new': { at: '/chat', open: steps(chatList, press('New chat')) },
   'chat-steps': { at: '/chat', open: (page) => page.locator('summary').first().click() },
-  'chat-failed': { at: '/chat', open: steps(chatList, press('Rails of the docs')) },
-  'chat-running': { at: '/chat', before: answering, open: steps(chatList, press(/^Export of the usage/)) },
+  'chat-failed': { at: '/chat', open: steps(chatList, press('Links in the docs')) },
+  'chat-running': { at: '/chat', before: answering, open: steps(chatList, press(/^Columns of the export/)) },
   'chat-waiting': { at: '/chat', before: answering, open: steps(write('And who may read it?'), keys('Enter')) },
   'chat-commands': { at: '/chat', open: write('/') },
   'chat-list': { at: '/chat', open: press('Show the chats'), narrow: true },
@@ -105,6 +106,8 @@ export const SCENES = {
   'fleet-new': { at: '/agent-graph', open: press('New fleet') },
   'fleet-edit': { at: '/agent-graph', open: press('Make a copy') },
   'fleet-hands-on': { at: '/agent-graph', open: steps(press('Make a copy'), chooseIn('How the agents share the work', /^Every agent/)) },
+  'fleet-own': { at: '/agent-graph?fleet=careful-change' },
+  'agent-own': { at: '/agent-graph', open: press(/^Planner/) },
   'fleet-gone': { at: '/agent-graph?fleet=gone' },
   routines: { at: '/routines' },
   'routine-new': { at: '/routines', open: steps(press('New routine'), press(/^More options/)) },
@@ -112,8 +115,8 @@ export const SCENES = {
   mission: { at: '/mission' },
   'mission-task': { at: '/mission', open: node('Task “') },
   'mission-routine': { at: '/mission', open: node('Routine “') },
-  'mission-spec': { at: '/mission', open: node('Spec “Platform-Native') },
-  'mission-spec-text': { at: '/mission', open: steps(node('Spec “Platform-Native'), press('Open')) },
+  'mission-spec': { at: '/mission', open: node('Spec “The same entries') },
+  'mission-spec-text': { at: '/mission', open: steps(node('Spec “The same entries'), press('Open')) },
   analytics: { at: '/analytics' },
   'analytics-time': { at: '/analytics?tab=time' },
   docs: { at: '/docs' },

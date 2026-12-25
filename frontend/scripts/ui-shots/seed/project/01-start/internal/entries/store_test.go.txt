@@ -1,0 +1,40 @@
+package entries
+
+import (
+	"errors"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+var nine = time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
+
+func newStore(t *testing.T) (*Store, string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "entries.json")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, path
+}
+
+func TestStartStopsTheRunningEntry(t *testing.T) {
+	s, _ := newStore(t)
+	if err := s.Start("website", "", nine); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Start("books", "", nine.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if first := s.All()[0]; first.Running() || first.Length(nine) != time.Hour {
+		t.Errorf("the first entry is %+v, want one hour", first)
+	}
+}
+
+func TestStopWithNothingRunning(t *testing.T) {
+	s, _ := newStore(t)
+	if _, err := s.Stop(nine); !errors.Is(err, ErrNothingRunning) {
+		t.Errorf("err = %v, want ErrNothingRunning", err)
+	}
+}

@@ -1,0 +1,23 @@
+package cli
+
+import (
+	"fmt"
+	"io"
+	"time"
+
+	"example.com/tally/internal/report"
+)
+
+func week(_ []string, out io.Writer) error {
+	store, err := open()
+	if err != nil {
+		return err
+	}
+	var total time.Duration
+	for _, row := range report.Week(store.All(), time.Now()) {
+		fmt.Fprintf(out, "%-12s %6.2f h\n", row.Project, row.Total.Hours())
+		total += row.Total
+	}
+	fmt.Fprintf(out, "%-12s %6.2f h\n", "all", total.Hours())
+	return nil
+}
