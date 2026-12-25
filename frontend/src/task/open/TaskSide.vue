@@ -124,7 +124,7 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
           </template>
           <template v-if="tokenLimit"><dt>Token limit</dt><dd>{{ tokens(tokenLimit.most) }} in, {{ percent(tokenLimit.share) }} used</dd></template>
           <dt>Time limit</dt><dd>{{ minutes(task.timeout || 60) }} for a run</dd>
-          <template v-if="task.scheduled_at && task.status === 'backlog'"><dt>Not before</dt><dd>{{ dateTime(task.scheduled_at, now) }}</dd></template>
+          <template v-if="task.scheduled_at && task.status === 'backlog'"><dt>Starts</dt><dd>{{ dateTime(task.scheduled_at, now) }}</dd></template>
           <template v-if="landings.length"><dt>Landed</dt><dd><span v-for="m in landings" :key="m.at" class="side__line" :title="Object.entries(m.commits ?? {}).map(([folder, commit]) => `${basename(folder)}: ${commit.slice(0, 7)}`).join(', ')">{{ dateTime(m.at, now) }}</span></dd></template>
           <template v-if="task.branch_name"><dt>Branch</dt><dd class="side__copy"><span :title="task.branch_name">{{ task.branch_name }}</span><CopyButton :text="task.branch_name" label="Copy the name of the branch" /></dd></template>
           <template v-if="repositories.length"><dt>{{ repositories.length === 1 ? 'Folder' : 'Folders' }}</dt><dd><span v-for="r in repositories" :key="r.path" class="side__line" :title="r.path">{{ r.name }}</span></dd></template>

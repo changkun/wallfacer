@@ -25,7 +25,7 @@ A task is started when all of this holds:
 - Fewer tasks run than the number allows, which is set under Settings › Execution and can differ for each [workspace](workspaces.md).
 - Fewer than eight tasks and tests run in all workspaces together. `WALLFACER_MAX_AGENTS` changes this number, and 0 takes it away.
 - The work of every task that it waits for has landed.
-- Its date, if it has one, has come.
+- Its date, if it has one, has come. A task with a date starts then without this switch as well.
 - No agent is just changing its text.
 
 Of several such tasks, the one that most others wait for goes first, then the one that stands higher in the backlog. Routines are never started this way; they have a [clock of their own](routines.md).

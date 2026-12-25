@@ -97,7 +97,7 @@ const timeline = computed(() => timelineOf(spans.data.value ?? [], usage.data.va
 const status = computed(() => TASK_STATUS[props.task.status]);
 const notes = computed(() => (props.task.deleted_at ? [] : notesOf(props.task, {
   now: now.value, dependencies: dependencies(props.task, tasks.find), takenBack: takenBackBy(props.task, tasks.tasks),
-  turnsAlone: workspace.state?.workspace.turns_alone,
+  turnsAlone: workspace.state?.workspace.turns_alone, implement: workspace.state?.automation.autoimplement,
 })));
 const age = computed(() => {
   const { task } = props;

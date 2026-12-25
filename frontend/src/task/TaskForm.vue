@@ -9,7 +9,6 @@ import { CLAUDE_MODELS, CODEX_MODELS } from '../harness/knownModels';
 import { minutes, plural } from '../lib/format';
 import RunTimes from '../routines/RunTimes.vue';
 import { useConfigStore } from '../stores/config';
-import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import MinutesField from '../ui/MinutesField.vue';
@@ -29,12 +28,11 @@ const props = defineProps<{
 const emit = defineEmits<{ submit: [] }>();
 
 const config = useConfigStore();
-const workspace = useOpenWorkspaceStore();
 
 const beginnings = computed(() => {
   const all: { value: Beginning; label: string; hint?: string }[] = [
     { value: 'manual', label: 'When it is started' },
-    { value: 'at', label: 'Not before a set time' },
+    { value: 'at', label: 'At a set time', hint: 'By itself, when there is room and what it waits for is done' },
   ];
   if (!props.taskId) all.push({ value: 'repeat', label: 'Again and again', hint: 'A routine, which makes a new task each time' });
   return all;
@@ -80,11 +78,8 @@ function onKeydown(e: KeyboardEvent) {
       <div class="task-form__cell">
         <span class="task-form__label">{{ routine ? 'Runs' : 'Starts' }}</span>
         <AppSelect v-if="!routine" v-model="form.begin" :options="beginnings" aria-label="When it starts" block />
-        <input v-if="form.begin === 'at'" v-model="form.at" type="datetime-local" class="field" aria-label="Not before">
+        <input v-if="form.begin === 'at'" v-model="form.at" type="datetime-local" class="field" aria-label="Date and time">
         <RunTimes v-else-if="repeats" v-model:daily="form.daily" v-model:every="form.every" />
-        <p v-if="form.begin === 'at' && !workspace.state?.automation.autoimplement" class="task-form__quiet">
-          It starts by itself only while “Implement” is on under Automation. It is off now.
-        </p>
       </div>
       <div v-if="!repeats" class="task-form__cell">
         <span class="task-form__label">Waits for</span>

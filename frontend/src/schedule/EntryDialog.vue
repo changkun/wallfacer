@@ -123,8 +123,7 @@ function onKeydown(e: KeyboardEvent) {
           <MarkdownField v-model="form.prompt" :rows="4" label="What the agent should do" placeholder="Describe the task" :sources="[fileSource]" />
           <div class="entry-form__line"><span class="entry-form__label">Fleet</span><div class="entry-form__fleet"><FleetField v-model="form.fleet" /></div></div>
           <p class="entry-form__note">
-            {{ form.again ? 'This is a routine. It makes a new task each time and starts it.' : 'The task is in the backlog until then.' }}
-            <template v-if="!form.again && !workspace.state?.automation.autoimplement"> It starts by itself only while “Implement” is on under Automation. It is off now.</template>
+            {{ form.again ? 'This is a routine. It makes a new task each time and starts it.' : 'The task waits in the backlog and starts at that time.' }}
           </p>
         </template>
       </div>

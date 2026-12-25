@@ -66,6 +66,7 @@ const notes = computed(() => [
   ...notesOf(props.task, {
     now: now.value, dependencies: dependencies(props.task, tasks.find), takenBack: takenBackBy(props.task, tasks.tasks),
     pull: props.task.status === 'committing' ? undefined : props.pull, turnsAlone: workspace.state?.workspace.turns_alone,
+    implement: workspace.state?.automation.autoimplement,
   }),
 ]);
 // A pull request may be behind, unless its repository wants it otherwise, and then it says so itself.

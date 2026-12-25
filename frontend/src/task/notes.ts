@@ -29,6 +29,8 @@ export interface Around {
   pull?: TaskPull;
   /** After how many turns without a person a task of the workspace waits for one; 0 is never. */
   turnsAlone?: number;
+  /** Whether the workspace starts the tasks of its backlog. */
+  implement?: boolean;
 }
 
 function waitsFor(dependencies: Dependency[]): Note | null {
@@ -46,11 +48,15 @@ function waitsFor(dependencies: Dependency[]): Note | null {
   };
 }
 
-function starts(at: string | undefined, now: number): Note | null {
+/** How long the server still starts a task after its date while “Implement” is off (`dateLasts`). */
+const DATE_LASTS = 12 * 3600_000;
+
+function starts(at: string | undefined, now: number, implement: boolean): Note | null {
   const ms = instant(at);
   if (Number.isNaN(ms)) return null;
-  const text = ms > now ? `Starts ${until(ms, now)}` : 'Starts when there is room';
-  return { text, tone: 'neutral', title: `Not before ${dateTime(ms, now)}, and only while “Implement” is on under Automation` };
+  if (ms > now) return { text: `Starts ${until(ms, now)}`, tone: 'neutral', title: `${dateTime(ms, now)}. It starts by itself, when there is room` };
+  if (implement || now - ms < DATE_LASTS) return { text: 'Starts when there is room', tone: 'neutral', title: `Its time was ${dateTime(ms, now)}` };
+  return { text: 'Did not start at its date', tone: 'warn', title: `Its time was ${dateTime(ms, now)}, and Wallfacer was not running. Start it, or give it another date` };
 }
 
 /** How many commits of others the work was put on after its test, so that no test has seen the two together. */
@@ -99,11 +105,11 @@ function paused(task: Task, turnsAlone: number): Note | null {
   return text ? { text, tone: 'warn', title: 'Other tasks have written to it. It goes on when you write, too' } : null;
 }
 
-export function notesOf(task: Task, { now, dependencies, takenBack, pull, turnsAlone = 0 }: Around): Note[] {
+export function notesOf(task: Task, { now, dependencies, takenBack, pull, turnsAlone = 0, implement = false }: Around): Note[] {
   const notes: (Note | null)[] = [];
   switch (task.status) {
     case 'backlog':
-      notes.push(waitsFor(dependencies), starts(task.scheduled_at, now));
+      notes.push(waitsFor(dependencies), starts(task.scheduled_at, now, implement));
       break;
     case 'in_progress':
       if (task.is_test_run) notes.push({ text: 'Being tested', tone: 'run' });

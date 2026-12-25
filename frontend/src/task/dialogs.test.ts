@@ -115,17 +115,16 @@ describe('a new task', () => {
     expect(codex.textContent).toContain('No key is set.');
   });
 
-  it('says that a task with a set time needs the automation, while that is off', async () => {
-    server();
+  it('gives a task a time at which it starts', async () => {
+    const s = server();
     await open();
+    await fill(prompt(), 'Greet');
     await press('When it starts');
-    options().find((o) => o.textContent!.includes('Not before'))!.click();
+    options().find((o) => o.textContent!.includes('At a set time'))!.click();
     await settle();
-    expect(says()).toContain('It starts by itself only while “Implement” is on');
-    expect((control('Add the task') as HTMLButtonElement).title).toBe('Write what the agent should do.');
-    openWorkspace('one', ['/srv/app'], { automation: { autoimplement: true, autotest: false, autosubmit: false, autosync: false, review: false, repair: false, revise: false } });
-    await settle();
-    expect(says()).not.toContain('It starts by itself only');
+    await fill(field('Date and time'), '2027-01-04T09:30');
+    await press('Add the task');
+    expect(s.sent('POST /tasks')).toMatchObject([{ prompt: 'Greet', scheduled_at: new Date('2027-01-04T09:30').toISOString() }]);
   });
 
   it('can wait for others', async () => {

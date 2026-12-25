@@ -27,7 +27,7 @@ Press `n` or **New task** at the top of the Backlog. What you type is kept until
 | **One task for each paragraph** | Adds a task for every paragraph of the text, all of them or none. |
 | **Fleet** | The agents that work on it, one after another or together; see [Agents](agent-graph.md). |
 | **Tags** | Words to filter by. `priority:high` and `impact:8` are shown first on the card, and the backlog can be ordered by impact. |
-| **Starts** | By hand or by the automation, not before a date and time, or again and again as a [routine](routines.md). The [schedule](schedule.md) shows what is coming. |
+| **Starts** | By hand or by the automation, at a date and time, or again and again as a [routine](routines.md). The [schedule](schedule.md) shows what is coming. |
 | **Waits for** | Tasks whose work has to land first. |
 
 **More options** holds what a test should check, the harness, the model, the time limit of a run (one hour unless you set another one), a cost limit in US dollars and a limit of input tokens.

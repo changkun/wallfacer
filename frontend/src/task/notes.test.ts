@@ -37,6 +37,8 @@ describe('the notes on a card', () => {
   it('say when a task may start', () => {
     expect(notes({ scheduled_at: '2026-12-25T15:20:00Z' })).toEqual(['neutral: Starts in 3h 20m']);
     expect(notes({ scheduled_at: '2026-12-25T11:00:00Z' })).toEqual(['neutral: Starts when there is room']);
+    expect(notes({ scheduled_at: '2026-12-24T11:00:00Z' })).toEqual(['warn: Did not start at its date']);
+    expect(notes({ scheduled_at: '2026-12-24T11:00:00Z' }, { implement: true })).toEqual(['neutral: Starts when there is room']);
     expect(notes({ scheduled_at: '0001-01-01T00:00:00Z' })).toEqual([]);
   });
 

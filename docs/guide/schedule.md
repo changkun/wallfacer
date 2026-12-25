@@ -21,7 +21,7 @@ Press **New entry**, say what it is and when, and choose what should happen:
 | **Remind me** | Adds an event. You are told before it begins. Choose **No reminder** for an event that you only want to see. |
 | **Start a task** | Adds a task to the [board](board.md) that an agent starts at that time. With **Again and again** it becomes a routine, which makes a new task each time. |
 
-A task that starts once needs the switch **Implement** of the [automation](automation.md), like every task that starts by itself. The dialog says when it is off. A routine starts its tasks without it.
+A task starts at its time without the switch **Implement** of the [automation](automation.md), and so do the tasks of a routine. If Wallfacer was not running then, the task starts up to twelve hours late. After that it stays in the backlog, and its card says so.
 
 An event can take whole days, and it can repeat on days of the week, with or without a last day. A place that is an address on the web can be opened from the event. When the place or the text has the address of a call, for example in Google Meet, Zoom or Teams, you can join it from the event and from its reminder.
 
