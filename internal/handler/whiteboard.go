@@ -9,9 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"sync"
 
-	"latere.ai/x/pkg/atomicfile"
 	"latere.ai/x/pkg/httpjson"
 )
 
@@ -19,14 +17,12 @@ import (
 // persisted as a single opaque JSON file in the active workspace's scoped data
 // directory: ~/.wallfacer/data/<workspace-key>/whiteboard.json. This is
 // workspace-level (not task-level) data, so it lives directly under
-// ScopedDataDir rather than under a task UUID. There is a single writer (the
-// one local browser session), so the server stores the bytes verbatim and never
-// parses or validates the scene.
+// ScopedDataDir rather than under a task UUID. The server stores the bytes
+// verbatim and never parses or validates the scene. Several tabs may draw in
+// it; a save that starts from an older version is refused (see saveFile).
 
-// whiteboardMu serializes reads and writes to the whiteboard scene file. It is
-// package-level (like templatesMu) because the file is shared across handler
-// instances.
-var whiteboardMu sync.RWMutex
+var failWhiteboardChanged = newFailure(http.StatusConflict, "whiteboard_changed",
+	"The whiteboard was changed in another window since you opened it. Load it again before you save.")
 
 // currentWhiteboardPath returns the path to the active workspace's whiteboard
 // scene file, or "" when no workspace is configured. The whiteboard is
@@ -56,14 +52,12 @@ func (h *Handler) GetWhiteboard(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 
-	whiteboardMu.RLock()
 	data, err := os.ReadFile(path)
-	whiteboardMu.RUnlock()
-
 	if errors.Is(err, os.ErrNotExist) {
 		// No scene yet: empty 200 body. The client treats this as a blank
 		// canvas, mirroring the empty-content convention used elsewhere for
 		// missing workspace-scoped files.
+		w.Header().Set("ETag", fileVersion(nil))
 		w.WriteHeader(http.StatusOK)
 		return
 	}
@@ -72,6 +66,7 @@ func (h *Handler) GetWhiteboard(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 
+	w.Header().Set("ETag", fileVersion(data))
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(data)
@@ -79,8 +74,8 @@ func (h *Handler) GetWhiteboard(w http.ResponseWriter, _ *http.Request) {
 
 // PutWhiteboard handles PUT /api/whiteboard. The request body is the raw
 // Excalidraw scene JSON; it is written atomically and overwrites any existing
-// scene. Returns 503 when no workspace is configured, 400 on an empty body, and
-// 200 ({"status":"ok"}) on success.
+// scene. Returns 503 when no workspace is configured, 400 on an empty body, 409
+// when If-Match names another version than the saved one, and 200 ({"status":"ok"}) on success.
 func (h *Handler) PutWhiteboard(w http.ResponseWriter, r *http.Request) {
 	path := h.currentWhiteboardPath()
 	if path == "" {
@@ -112,13 +107,15 @@ func (h *Handler) PutWhiteboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	whiteboardMu.Lock()
-	err = atomicfile.Write(path, data, 0o644)
-	whiteboardMu.Unlock()
-	if err != nil {
+	switch err := saveFile(path, data, r.Header.Get("If-Match")); {
+	case errors.Is(err, errFileChanged):
+		fail(w, r, failWhiteboardChanged, nil)
+		return
+	case err != nil:
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
+	w.Header().Set("ETag", fileVersion(data))
 	httpjson.Write(w, http.StatusOK, map[string]string{"status": "ok"})
 }

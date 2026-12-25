@@ -4,11 +4,11 @@
 package handler
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -20,7 +20,6 @@ import (
 	"latere.ai/x/pkg/relpath"
 
 	"github.com/fsnotify/fsnotify"
-	"latere.ai/x/pkg/atomicfile"
 	"latere.ai/x/pkg/httpjson"
 	"latere.ai/x/pkg/sanitize"
 
@@ -292,12 +291,6 @@ func (h *Handler) validatedExpandedDirs(ctx context.Context, raw string) []strin
 	return out
 }
 
-// isBinaryContent reports whether data contains a null byte, indicating
-// binary content.
-func isBinaryContent(data []byte) bool {
-	return slices.Contains(data, 0)
-}
-
 // resolveSpecArchiveFallback rewrites a spec path to its specs/.archive/
 // location when the live path is absent but the archived twin exists. Archived
 // specs are referenced by their logical path; their bytes live under .archive/.
@@ -373,23 +366,12 @@ func (h *Handler) ExplorerReadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	f, err := os.Open(resolved)
+	data, err := os.ReadFile(resolved)
 	if err != nil {
 		http.Error(w, "failed to open file", http.StatusInternalServerError)
 		return
 	}
-	defer func() { _ = f.Close() }()
-
-	// Read first 8192 bytes to detect binary content.
-	head := make([]byte, 8192)
-	n, err := f.Read(head)
-	if err != nil && !errors.Is(err, io.EOF) {
-		http.Error(w, "failed to read file", http.StatusInternalServerError)
-		return
-	}
-	head = head[:n]
-
-	if isBinaryContent(head) {
+	if bytes.IndexByte(data, 0) >= 0 {
 		w.Header().Set("X-File-Binary", "true")
 		httpjson.Write(w, http.StatusOK, map[string]any{
 			"binary": true,
@@ -397,12 +379,9 @@ func (h *Handler) ExplorerReadFile(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-
-	// Text file: write the head we already read, then copy the rest.
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(head)
-	_, _ = io.Copy(w, f)
+	w.Header().Set("ETag", fileVersion(data))
+	_, _ = w.Write(data) // it fails when the client has gone
 }
 
 // fileFingerprint returns a size:mtime fingerprint of the file at path, or ""
@@ -579,6 +558,8 @@ func (h *Handler) ExplorerWriteFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A save goes to the file that a read of the same path shows.
+	req.Path = resolveSpecArchiveFallback(req.Path, req.Workspace)
 	// The target may not exist yet; isWithinWorkspace resolves the parent
 	// through symlinks, so a symlinked parent cannot redirect the write
 	// outside the tree.
@@ -603,12 +584,19 @@ func (h *Handler) ExplorerWriteFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Atomic write: temp file in the same directory, then rename.
 	data := []byte(req.Content)
-	if err := atomicfile.Write(resolved, data, 0o644); err != nil {
+	switch err := saveFile(resolved, data, r.Header.Get("If-Match")); {
+	case errors.Is(err, errFileChanged):
+		fail(w, r, failFileChanged, nil)
+		return
+	case errors.Is(err, errFileNotText):
+		fail(w, r, failFileNotText, nil)
+		return
+	case err != nil:
 		http.Error(w, "failed to write file", http.StatusInternalServerError)
 		return
 	}
+	w.Header().Set("ETag", fileVersion(data))
 
 	// Best-effort auto-commit so the manual edit is attributed and revertible,
 	// mirroring the planning-round path. Runs before the response so the commit
