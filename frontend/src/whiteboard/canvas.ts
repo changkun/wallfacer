@@ -39,6 +39,8 @@ function library(): LibraryItems | undefined {
 const theme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' as const : 'light' as const);
 
 export async function openCanvas(host: HTMLElement, saved: Drawing | null, drafts: Draft[], changed: () => void): Promise<Canvas> {
+  // The build puts the fonts of Excalidraw into /fonts/.
+  window.EXCALIDRAW_ASSET_PATH = '/';
   const [{ createElement }, { createRoot }, excalidraw] = await Promise.all([
     import('react'), import('react-dom/client'), import('@excalidraw/excalidraw'), import('@excalidraw/excalidraw/index.css'),
   ]);

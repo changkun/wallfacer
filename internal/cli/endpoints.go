@@ -43,7 +43,12 @@ func (e endpoint) guarded(h *handler.Handler) http.Handler {
 	if e.principal {
 		next = h.RequirePrincipalMiddleware(next)
 	}
-	return next
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The policy of the console allows the scripts of this server. A file
+		// of the workspace is an answer of it too, and is text.
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // endpoints returns the endpoint of every route in apicontract.Routes by the

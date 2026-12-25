@@ -86,11 +86,14 @@ func readPages(dist fs.FS) (map[string]string, error) {
 	return pages, nil
 }
 
-// WritePage answers with page. No cache keeps it, so that the next build is
-// picked up with the assets it names.
+// WritePage answers with page and the policy that goes with it. No cache keeps
+// it, so that the next build is picked up with the assets it names. Its address
+// can hold the server key, so other websites do not get to see it.
 func WritePage(w http.ResponseWriter, _ *http.Request, page string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Security-Policy", policyFor(page))
+	w.Header().Set("Referrer-Policy", "same-origin")
 	_, _ = w.Write([]byte(page)) // the browser went away
 }
 

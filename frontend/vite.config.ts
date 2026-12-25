@@ -1,16 +1,27 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
-import { writeFile } from 'node:fs/promises';
+import { cp, writeFile } from 'node:fs/promises';
 
 // The page without anything rendered into it, as the last step of the build
 // writes it. The server hands it out for every address that was not rendered in
 // advance: the console, whole, and the website's own pages behind a sign-in.
 let emptyPage = '';
 
+// Libraries do two things that the policy of the pages forbids, and the browser
+// reports each try. Some run text as a script to find the global object, and
+// Excalidraw names esm.sh as a second place for each of its fonts.
+const withinPolicy = {
+  name: 'within-policy',
+  transform: (code: string) => (/return this|esm\.sh/.test(code) ? {
+    code: code.replace(/(?:new )?Function\((["'])return this\1\)\(\)/g, 'globalThis').replace('`https://esm.sh/', '`${location.origin}/'),
+    map: null,
+  } : null),
+};
+
 const wfProxy = process.env.WF_PROXY || 'http://localhost:8080';
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), withinPolicy],
   // latere-ui ships source SFCs; compile them for the SSG build and keep one Vue copy.
   resolve: { dedupe: ['vue'] },
   // Pre-bundle the Vue ecosystem together so esbuild's lazy __esm init keeps
@@ -25,7 +36,11 @@ export default defineConfig({
       emptyPage = page;
       return page;
     },
-    onFinished: () => writeFile('dist/app.html', emptyPage),
+    async onFinished() {
+      await writeFile('dist/app.html', emptyPage);
+      // The fonts of a drawing, which Excalidraw asks for by name at run time.
+      await cp('node_modules/@excalidraw/excalidraw/dist/prod/fonts', 'dist/fonts', { recursive: true });
+    },
   },
   server: {
     port: 5173,
@@ -33,6 +48,7 @@ export default defineConfig({
     proxy: {
       // WF_PROXY overrides the backend target for dev (default: local wallfacer run on :8080).
       '/api':      { target: wfProxy, changeOrigin: true },
+      '/artifact/': wfProxy,
       '/login':    wfProxy,
       '/callback': wfProxy,
       '/logout':   wfProxy,
