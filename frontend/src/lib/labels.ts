@@ -92,7 +92,7 @@ export function labelOf<K extends string>(table: Record<K, string>, value: strin
   return value ? (table as Record<string, string>)[value] ?? otherwise : '';
 }
 
-export const CALENDAR_KIND: Record<CalendarKind, string> = { address: 'Address', mac: 'This Mac', google: 'Google' };
+export const CALENDAR_KIND: Record<CalendarKind, string> = { address: 'Address', mac: 'Apple Calendar', google: 'Google' };
 
 /** Why the calendars of an account could not be read or connected, and what helps. */
 export const CALENDAR_PROBLEM: Record<CalendarProblemCode, string> = {
@@ -102,14 +102,14 @@ export const CALENDAR_PROBLEM: Record<CalendarProblemCode, string> = {
   too_large: 'The calendar is too large to be read.',
   local_network: 'The address leads into the local network, where no calendar is read.',
   limited: 'The service takes no more requests for now. Wallfacer tries again later.',
-  ended: 'The connection has ended. Connect it again below.',
-  not_asked: 'macOS has not asked you yet. Connect it again below.',
+  ended: 'The connection has ended. Connect it again.',
+  not_asked: 'macOS has not asked you yet. Connect it again.',
   not_permitted: 'macOS does not allow it. Change that in System Settings, Privacy & Security, Calendars, then connect it again.',
   write_only: 'macOS allows only to add events. Allow full access in System Settings, Privacy & Security, Calendars, then connect it again.',
   no_answer: 'There was no answer in time.',
   denied: 'The access was not allowed.',
-  bad_app: 'Google does not know this app. Check the client ID and the secret below.',
+  bad_app: 'Google does not know this app. Check its client ID and its secret.',
   api_off: 'The app may not use the Google Calendar API yet. Switch it on for the app at Google.',
   not_kept: 'What belongs to it is missing on this computer. Remove it and connect it again.',
-  failed: 'It could not be read. The server log has the reason.',
+  failed: 'Something went wrong. The server log has the reason.',
 };

@@ -7,6 +7,7 @@ import { api } from '../api/client';
 import type { EventPlan, OwnEvent, Task } from '../api/types';
 import { addDays, dateField, startOfDay, startOfWeek } from '../lib/days';
 import { date, instant } from '../lib/format';
+import { CALENDAR_PROBLEM } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { useNow } from '../lib/useNow';
 import RoutineDialog from '../routines/RoutineDialog.vue';
@@ -18,7 +19,7 @@ import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import PageTabs from '../ui/PageTabs.vue';
 import AgendaView from './AgendaView.vue';
-import { eventEntries, eventKey, taskEntries, type Entry } from './entries';
+import { eventEntries, eventKey, OWN, taskEntries, type Entry } from './entries';
 import EntryDialog from './EntryDialog.vue';
 import EventDetails from './EventDetails.vue';
 import { useSchedule } from './useSchedule';
@@ -28,6 +29,7 @@ const TABS = [{ id: 'agenda', label: 'Agenda' }, { id: 'week', label: 'Week' }, 
 const DAYS = 14;
 /** The server reads this much at once, and calendars are read about as far ahead. */
 const MOST_DAYS = 56;
+const CALENDARS = '/settings?tab=calendars';
 
 const route = useRoute();
 const router = useRouter();
@@ -51,6 +53,8 @@ const chosen = computed(() => {
   // One that was moved meanwhile is found by its series.
   return same.find((e) => instant(e.start) === instant(String(at))) ?? same[0];
 });
+/** One that could not be read has no calendars here, but is connected. */
+const connected = computed(() => schedule.data.value?.problems.length || schedule.data.value?.calendars.some((c) => c.id !== OWN));
 const calendar = computed(() => schedule.data.value?.calendars.find((c) => c.id === chosen.value?.calendar));
 const show = (query: { event?: string; at?: string }) => router.replace({ query: { ...route.query, event: undefined, at: undefined, ...query } });
 
@@ -86,9 +90,16 @@ const editing = useAction(async () => {
             <button v-if="week !== startOfWeek(today)" type="button" class="btn quiet" @click="toWeek(today)">This week</button>
           </div>
           <LoadState :of="schedule" failed="The events could not be loaded.">
+            <p v-for="p in schedule.data.value?.problems" :key="p.account" class="schedule__problem" role="status">
+              <AppIcon name="alert" :size="13" />
+              <span>{{ p.name || 'Connected calendars' }}: {{ CALENDAR_PROBLEM[p.code] }} <RouterLink class="link" :to="CALENDARS">Settings of the calendars</RouterLink></span>
+            </p>
             <WeekView v-if="tab === 'week'" :key="week" :entries="entries" :from="week" :now="now" :chosen="chosen ? eventKey(chosen) : ''" @open="open" @begin="writing = { at: $event }" />
             <template v-else>
               <AgendaView :entries="entries" :from="today" :to="agendaEnd" :now="now" :chosen="chosen ? eventKey(chosen) : ''" @open="open" />
+              <p v-if="!entries.length && !connected" class="schedule__connect">
+                Your meetings can be here too. <RouterLink class="btn sm" :to="CALENDARS">Connect a calendar</RouterLink>
+              </p>
               <button v-if="shown < MOST_DAYS" type="button" class="btn quiet" @click="shown += DAYS">Show two more weeks</button>
             </template>
           </LoadState>
@@ -126,6 +137,21 @@ const editing = useAction(async () => {
 }
 .schedule__week > span {
   margin: 0 8px 0 4px;
+}
+.schedule__problem,
+.schedule__connect {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0 10px;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+.schedule__problem > svg {
+  flex: none;
+  color: var(--warn-ink);
 }
 .schedule__event {
   position: sticky;

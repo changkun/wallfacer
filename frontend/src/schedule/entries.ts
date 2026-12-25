@@ -47,7 +47,7 @@ export function eventWhen({ start, end, all_day }: Pick<PlannedEvent, 'start' | 
 /** One event of a series is told apart by its time. */
 export const eventKey = (event: Pick<PlannedEvent, 'calendar' | 'uid' | 'start'>) => [event.calendar, event.uid, instant(event.start)].join('/');
 
-export function eventEntries({ calendars, events }: Schedule): Entry[] {
+export function eventEntries({ calendars, events }: Pick<Schedule, 'calendars' | 'events'>): Entry[] {
   const colors = new Map(calendars.map((c) => [c.id, colorOf(c)]));
   return events.map((event) => ({
     key: eventKey(event), title: eventTitle(event), color: colors.get(event.calendar), event, allDay: !!event.all_day,

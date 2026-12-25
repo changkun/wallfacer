@@ -20,7 +20,7 @@ beforeEach(() => { pinia = stores(); });
 
 async function open(events: PlannedEvent[], { at: address = '/schedule', tasks = [], ...answers }: Record<string, unknown> & { at?: string; tasks?: Task[] } = {}) {
   const server = serve({
-    'GET /api/schedule': { calendars: CALENDARS, events } satisfies Schedule, 'PUT /api/schedule/plan': null, 'GET /api/flows': [],
+    'GET /api/schedule': { calendars: CALENDARS, events, problems: [] } satisfies Schedule, 'PUT /api/schedule/plan': null, 'GET /api/flows': [],
     'POST /api/schedule/events': (e: object) => ({ id: 'new', ...e }), 'PUT /api/schedule/events/e1': (e: object) => ({ id: 'e1', ...e }),
     'DELETE /api/schedule/events/e1': null, 'POST /tasks': {}, 'POST /routines': {}, ...answers,
   });
@@ -45,6 +45,31 @@ test('a schedule that cannot be read is not called empty', async () => {
   await open([], { 'GET /api/schedule': new Refusal(500, 'The disk is full.') });
   expect(alerts()[0]).toContain('The events could not be loaded. The disk is full.');
   expect(document.body.textContent).not.toContain('Nothing today');
+});
+
+test('a calendar that fails is named with the way to its settings, and the others are shown', async () => {
+  const problems = [{ account: 'a', name: 'Work', code: 'refused' as const, since: withOffset(at(0, 8)) }, { account: '', name: '', code: 'failed' as const, since: '' }];
+  await open([], { 'GET /api/schedule': { calendars: CALENDARS, events: [anEvent()], problems } });
+  const said = [...document.querySelectorAll('[role="status"]')].map(wordsOf);
+  expect(said[0]).toMatch(/^Work: The service does not give out this calendar any more\./);
+  expect(said[1]).toMatch(/^Connected calendars: Something went wrong\./);
+  expect(control('Settings of the calendars').getAttribute('href')).toBe('/settings?tab=calendars');
+  expect(document.body.textContent).toContain('Review');
+});
+
+const own = { calendars: CALENDARS.slice(0, 1), events: [], problems: [] };
+test('an empty agenda offers to connect a calendar', async () => {
+  await open([], { 'GET /api/schedule': own });
+  expect(control('Connect a calendar').getAttribute('href')).toBe('/settings?tab=calendars');
+});
+
+test.each([
+  ['an event', { ...own, events: [anEvent()] }],
+  ['a connected calendar', { ...own, calendars: CALENDARS }],
+  ['a connected calendar that fails', { ...own, problems: [{ account: '', name: '', code: 'failed', since: '' }] }],
+])('an agenda with %s does not', async (_, answer) => {
+  await open([], { 'GET /api/schedule': answer });
+  expect(() => control('Connect a calendar')).toThrow();
 });
 
 test('it follows what is changed elsewhere', async () => {

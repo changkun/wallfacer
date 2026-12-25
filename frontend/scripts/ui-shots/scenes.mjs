@@ -52,6 +52,22 @@ const answers = (address, what) => (page) => page.route(address, async (route) =
   await route.fulfill({ response: answer, json: { ...await answer.json(), ...what } });
 });
 
+// The calendars of somebody on a Mac: one that is read, one with a choice, and one that
+// macOS has to be asked about again.
+const CALENDARS = {
+  mac: true,
+  google: { client_id: '1234-tally.apps.googleusercontent.com', has_secret: true },
+  connecting: { kind: 'google', page: 'https://accounts.google.com/o/oauth2/v2/auth' },
+  accounts: [
+    { id: 'a1', kind: 'address', name: 'Team', of: 'calendar.google.com', read_at: new Date(Date.now() - 3 * 60_000).toISOString(), calendars: [{ id: 'a1/1', name: 'Team', account: 'Team' }] },
+    {
+      id: 'a2', kind: 'mac', name: 'Calendar of this Mac', read_at: new Date(Date.now() - 26 * 3_600_000).toISOString(),
+      problem: { account: 'a2', name: 'Calendar of this Mac', code: 'not_permitted', since: new Date(Date.now() - 25 * 3_600_000).toISOString() },
+      calendars: [{ id: 'a2/1', name: 'Family', account: 'iCloud' }, { id: 'a2/2', name: 'Work', account: 'Exchange' }, { id: 'a2/3', name: 'Birthdays', account: 'Other', hidden: true }],
+    },
+  ],
+};
+
 /** Has the server say that a task has changed, once the page has them all. change gets the task and its folder. */
 const changed = (changes) => (page) => page.routeWebSocket('**/api/live*', (socket) => {
   const server = socket.connectToServer();
@@ -260,6 +276,10 @@ export const SCENES = {
   'fleet-gone': { at: '/agent-graph?fleet=gone' },
   schedule: { at: '/schedule', open: press(/Talk to an accountant/) },
   'schedule-week': { at: '/schedule?tab=week' },
+  'schedule-failing': {
+    at: '/schedule',
+    before: answers('**/api/schedule?*', { problems: [{ account: 'a1', name: 'Team', code: 'refused', since: new Date().toISOString() }] }),
+  },
   'schedule-new': { at: '/schedule', open: press('New entry') },
   'schedule-work': { at: '/schedule', open: steps(press('New entry'), press('Start a task'), chooseIn('How often', 'Again and again')) },
   routines: { at: '/schedule?tab=routines' },
@@ -281,6 +301,7 @@ export const SCENES = {
   'settings-appearance': { at: '/settings?tab=appearance' },
   'settings-notifications': { at: '/settings?tab=notifications' },
   'settings-github': { at: '/settings?tab=github' },
+  'settings-calendars': { at: '/settings?tab=calendars', before: answers('**/api/calendars', CALENDARS) },
   'settings-about': { at: '/settings?tab=about' },
   unknown: { at: '/no-such-page' },
 
