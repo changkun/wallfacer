@@ -75,9 +75,11 @@ it('connects the computer whose code it shows, in the chosen organization', asyn
 
 it('asks for the code when the address has none', async () => {
   const { at } = await open('/connect', { 'GET /api/connect/BCDF-GHJK': { name: 'studio' } });
-  await fill(field('Code that the computer shows'), ' BCDF-GHJK ');
+  // The code is typed in any case, and is shown as the computer shows it.
+  await fill(field('Code that the computer shows'), ' bcdf-ghjk ');
   await press('Next');
-  expect(at()).toBe('/connect?code=BCDF-GHJK');
+  expect(at()).toBe('/connect?code=bcdf-ghjk');
+  expect(document.querySelector('samp')!.textContent).toBe('BCDF-GHJK');
   expect(words()).toContain('studio');
 });
 

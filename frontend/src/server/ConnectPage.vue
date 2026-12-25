@@ -15,7 +15,8 @@ const profile = useProfileStore();
 const route = useRoute();
 const router = useRouter();
 
-const code = computed(() => route.query.code?.toString() ?? '');
+// Written as the computer shows it, so that the two can be compared.
+const code = computed(() => (route.query.code?.toString() ?? '').toUpperCase());
 const typed = ref('');
 const address = computed(() => `/api/connect/${encodeURIComponent(code.value)}`);
 const computer = useResource(
