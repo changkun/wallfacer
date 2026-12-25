@@ -18,12 +18,18 @@ type TreeResponse struct {
 }
 
 // NodeResponse represents a single spec node in the API response.
+//
+//ts:export SpecNode
 type NodeResponse struct {
-	Path     string   `json:"path"`
-	Spec     *Spec    `json:"spec"`
-	Children []string `json:"children"`
-	IsLeaf   bool     `json:"is_leaf"`
-	Depth    int      `json:"depth"`
+	// Workspace is the folder that Path is relative to. Requests about the spec
+	// name it, because two folders can have a spec at the same path.
+	Workspace string   `json:"workspace,omitempty"`
+	Path      string   `json:"path"`
+	Spec      *Spec    `json:"spec"`
+	Children  []string `json:"children"`
+	IsLeaf    bool     `json:"is_leaf"`
+	Depth     int      `json:"depth"`
+	Readiness
 }
 
 // SerializeTree converts a spec tree into a flat API response with
@@ -39,11 +45,12 @@ func SerializeTree(tree *Tree) TreeResponse {
 			children = append(children, child.Key)
 		}
 		nodes = append(nodes, NodeResponse{
-			Path:     node.Key,
-			Spec:     node.Value,
-			Children: children,
-			IsLeaf:   node.IsLeaf,
-			Depth:    node.Depth,
+			Path:      node.Key,
+			Spec:      node.Value,
+			Children:  children,
+			IsLeaf:    node.IsLeaf,
+			Depth:     node.Depth,
+			Readiness: tree.Readiness(node),
 		})
 	}
 

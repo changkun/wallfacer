@@ -4,7 +4,7 @@
 package handler
 
 import (
-	"net/http"
+	"io"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -23,18 +23,17 @@ func TestRelayLiveChunks_KeepaliveBetweenLines(t *testing.T) {
 	const first, second = `{"type":"item.completed","item":{"type":"agent_`, `message","text":"whole"}}` + "\n"
 	codex, _ := harness.Lookup(harness.Codex)
 	for name, tc := range map[string]struct {
-		wrap func(w http.ResponseWriter) http.ResponseWriter
+		wrap func(w io.Writer) io.Writer
 		line string // what the client must find
 		idle int    // newlines sent beside it
 	}{
-		"raw":        {func(w http.ResponseWriter) http.ResponseWriter { return w }, first + second, 3},
-		"normalized": {func(w http.ResponseWriter) http.ResponseWriter { return &normalizingWriter{w: w, h: codex} }, `"text":"whole"`, 6},
+		"raw":        {func(w io.Writer) io.Writer { return w }, first + second, 3},
+		"normalized": {func(w io.Writer) io.Writer { return &normalizingWriter{w: w, h: codex} }, `"text":"whole"`, 6},
 	} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				log := livelog.New()
 				rec := httptest.NewRecorder()
-				req := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(t.Context())
 				idle := func() { time.Sleep(3*constants.SSEKeepaliveInterval + time.Second) }
 				go func() {
 					_, _ = log.Write([]byte(first))
@@ -43,7 +42,7 @@ func TestRelayLiveChunks_KeepaliveBetweenLines(t *testing.T) {
 					idle()
 					log.Close()
 				}()
-				relayLiveChunks(tc.wrap(rec), rec, req, log.NewReader())
+				relayLiveChunks(t.Context(), tc.wrap(rec), rec, log.NewReader())
 
 				got := rec.Body.String()
 				if !strings.Contains(got, tc.line) {

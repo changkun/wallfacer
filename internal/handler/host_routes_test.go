@@ -26,7 +26,7 @@ func TestHostRoute_PickFolder(t *testing.T) {
 	pick := func() *httptest.ResponseRecorder {
 		return callRoute(t, h.PickFolder, http.MethodPost, "/api/workspaces/pick-folder", "")
 	}
-	wantResponse(t, pick(), http.StatusNotImplemented, "native folder picker not")
+	wantResponse(t, pick(), http.StatusNotImplemented, "folder_picker_unavailable")
 	if !ok {
 		t.Skip("no folder dialog on this platform")
 	}
@@ -52,18 +52,18 @@ func TestHostRoute_SwitchOrgFailures(t *testing.T) {
 	}
 
 	h := newTestHandler(t)
-	wantResponse(t, switchOrg(h, body), http.StatusServiceUnavailable, "auth not configured")
+	wantResponse(t, switchOrg(h, body), http.StatusServiceUnavailable, "sign_in_not_configured")
 	h.SetAuth(signedIn)
-	wantResponse(t, switchOrg(h, "{"), http.StatusBadRequest, "invalid JSON")
+	wantResponse(t, switchOrg(h, "{"), http.StatusBadRequest, "invalid_body")
 
 	for name, upstream := range map[string]struct {
 		status int
 		body   string
 		text   string
 	}{
-		"the auth service fails":       {http.StatusInternalServerError, "down", "returned 500"},
-		"the auth service sends junk":  {http.StatusOK, "<html>", "decode /me/orgs"},
-		"the organization is not ours": {http.StatusOK, `[{"id":"org-b"}]`, "not a member"},
+		"the auth service fails":       {http.StatusInternalServerError, "down", "organizations_unavailable"},
+		"the auth service sends junk":  {http.StatusOK, "<html>", "organizations_unavailable"},
+		"the organization is not ours": {http.StatusOK, `[{"id":"org-b"}]`, "organization_not_member"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			stubOrgsHTTPCapture(t, upstream.status, upstream.body)
@@ -82,7 +82,7 @@ func TestHostRoute_SwitchOrgFailures(t *testing.T) {
 		original := httpGet
 		httpGet = func(*http.Request) (*http.Response, error) { return nil, errors.New("connection refused") }
 		t.Cleanup(func() { httpGet = original })
-		wantResponse(t, switchOrg(h, body), http.StatusBadGateway, "connection refused")
+		wantResponse(t, switchOrg(h, body), http.StatusBadGateway, "organizations_unavailable")
 	})
 }
 
@@ -94,8 +94,8 @@ func TestHostRoute_WhiteboardFailures(t *testing.T) {
 		return callRoute(t, h.PutWhiteboard, http.MethodPut, "/api/whiteboard", body)
 	}
 	wantResponse(t, put(`{"elements":[]}`), http.StatusOK, "ok")
-	wantResponse(t, callWithBrokenBody(h.PutWhiteboard, http.MethodPut, "/api/whiteboard", errors.New("connection reset")), http.StatusBadRequest, "connection reset")
-	wantResponse(t, callWithBrokenBody(h.PutWhiteboard, http.MethodPut, "/api/whiteboard", &http.MaxBytesError{Limit: 1}), http.StatusRequestEntityTooLarge, "request body too large")
+	wantResponse(t, callWithBrokenBody(h.PutWhiteboard, http.MethodPut, "/api/whiteboard", errors.New("connection reset")), http.StatusBadRequest, "invalid_body")
+	wantResponse(t, callWithBrokenBody(h.PutWhiteboard, http.MethodPut, "/api/whiteboard", &http.MaxBytesError{Limit: 1}), http.StatusRequestEntityTooLarge, "body_too_large")
 	get := callRoute(t, h.GetWhiteboard, http.MethodGet, "/api/whiteboard", "")
 	wantResponse(t, get, http.StatusOK, `{"elements":[]}`)
 
@@ -118,7 +118,7 @@ func TestHostRoute_SystemPromptFailures(t *testing.T) {
 	h, _ := newTestHandlerWithPrompts(t)
 	names := decodeResponse[[]systemPromptResponse](t, callRoute(t, h.ListSystemPrompts, http.MethodGet, "/api/system-prompts", ""))
 	name := names[0].Name
-	wantResponse(t, callRoute(t, h.UpdateSystemPrompt, http.MethodPut, "/", "{", "name", name), http.StatusBadRequest, "invalid JSON")
+	wantResponse(t, callRoute(t, h.UpdateSystemPrompt, http.MethodPut, "/", "{", "name", name), http.StatusBadRequest, "invalid_body")
 
 	replaceWithDir(t, filepath.Join(h.configDir, "prompts", name+".tmpl"))
 	if rec := callRoute(t, h.DeleteSystemPrompt, http.MethodDelete, "/", "", "name", name); rec.Code != http.StatusInternalServerError {

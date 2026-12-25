@@ -12,7 +12,7 @@ import (
 // The completion gate: validated → complete is not a legal edge. A spec
 // reaches complete only through testing, where the drift pipeline renders a
 // verdict. validated → stale stays legal because stale propagation
-// (FanOutStale) marks validated dependents stale when an upstream changes.
+// (SpreadStale) marks validated dependents stale when an upstream changes.
 var StatusMachine = statemachine.New(map[Status][]Status{
 	StatusVague:     {StatusDrafted, StatusArchived},
 	StatusDrafted:   {StatusValidated, StatusStale, StatusArchived},

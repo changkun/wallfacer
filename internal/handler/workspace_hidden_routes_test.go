@@ -67,7 +67,7 @@ func TestHiddenWorkspaceRoute(t *testing.T) {
 	}
 	for _, r := range routes {
 		t.Run(r.name, func(t *testing.T) {
-			wantResponse(t, call(r.fn, outsider, r.body), http.StatusForbidden, "no workspace selected")
+			wantResponse(t, call(r.fn, outsider, r.body), http.StatusForbidden, `"code":"workspace_hidden"`)
 			if rec := call(r.fn, member, r.body); rec.Code == http.StatusForbidden {
 				t.Errorf("a member of the organization is refused too: %s", rec.Body.String())
 			}

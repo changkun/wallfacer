@@ -171,7 +171,7 @@ When a task is created, a background goroutine (`runner.GenerateTitle`) runs a l
 
 ## Prompt Refinement
 
-Prompt refinement is the Plan task-mode chat. There are no dedicated refine routes or background refinement jobs. The agent session converses with the user about the task, and when both agree on an improved prompt the agent calls the `update_task_prompt` tool, which the console forwards as `POST /api/agent/tool/update_task_prompt` (`internal/handler/agentsession_tool.go`). The handler moves the prior prompt into history and sets the task's prompt to the new text. See [Plan Mode](plan-mode.md) for the task-mode chat flow.
+The prompt of a task that has not started is worked on in a task-mode chat in Plan. The user talks about the task, and a reply that marks a new prompt replaces the one of the task. The `prompt_round` event keeps the old prompt, so that the round can be undone. See [Plan Mode](plan-mode.md) for how a reply marks the prompt.
 
 ## Test Verification
 

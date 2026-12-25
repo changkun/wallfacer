@@ -196,11 +196,12 @@ type forms struct {
 	} ` + "`json:\"nested\"`" + `
 	Lists  [][]string              ` + "`json:\"lists,omitempty\"`" + `
 	Fixed  [2]h.Kind               ` + "`json:\"fixed\"`" + `
+	Day    h.Day                   ` + "`json:\"day\"`" + `
 	Any    interface{}             ` + "`json:\"any\"`" + `
 	h.Base
 }
 `,
-		"b/b.go":          "package b\n\ntype (\n\tKind string\n\tBase struct {\n\t\tPath string `json:\"path\"`\n\t}\n)\n\nconst K Kind = \"it's\"\n",
+		"b/b.go":          "package b\n\ntype (\n\tKind string\n\tBase struct {\n\t\tPath string `json:\"path\"`\n\t}\n\n\t// Day has no time.\n\t//\n\t//ts:type string\n\tDay struct{ t int }\n)\n\nconst K Kind = \"it's\"\n",
 		"a/testdata/x.go": "package broken {",
 	})
 	got, err := Generate(root)
@@ -214,6 +215,8 @@ type forms struct {
 		"  nested: {\n    n: number;\n  };\n",
 		"  lists?: (string[] | null)[];\n",
 		"  fixed: Kind[];\n",
+		"  day: Day;\n",
+		"/** Day has no time. */\nexport type Day = string;\n",
 		"  any: unknown;\n",
 		"  path: string;\n",
 		`export type Kind = 'it\'s';`,

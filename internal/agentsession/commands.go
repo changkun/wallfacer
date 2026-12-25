@@ -59,6 +59,8 @@ func Slugify(title string) string {
 var commandTemplatesFS embed.FS
 
 // Command describes a slash command available in the agent session.
+//
+//ts:export ChatCommand
 type Command struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`

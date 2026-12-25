@@ -4,6 +4,7 @@
 package spec
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -23,6 +24,10 @@ import (
 // values are replaced with sensible defaults (see Scaffold). Path is the
 // only required field.
 type ScaffoldOptions struct {
+	// Folder is the workspace folder that Path is relative to. Empty means the
+	// current directory.
+	Folder string
+
 	// Path is the target spec file, e.g. "specs/local/auth-refactor.md".
 	// Must end in .md and live under a track directory (specs/<track>/...).
 	Path string
@@ -49,80 +54,86 @@ type ScaffoldOptions struct {
 	// value here so generated content is stable.
 	Now time.Time
 
+	// Body follows the skeleton of the new file.
+	Body string
+
 	// Force overwrites an existing file at Path. Without it, Scaffold
 	// returns an error when the path is already taken.
 	Force bool
 }
 
-// Scaffold creates a new spec file at opts.Path with valid frontmatter
-// and a minimal body skeleton. It validates the path, resolves defaults,
-// creates the parent directory if needed, and writes atomically-enough
-// for the common case (single WriteFile). Returns the final path and a
-// nil error on success.
-//
-// Both the CLI (`wallfacer spec new`) and the server-side chat hooks
-// consume this function so there is a single source of truth for spec
-// frontmatter. The agent never composes frontmatter itself.
+var (
+	// ErrExists is returned for a path that is taken.
+	ErrExists = errors.New("already exists")
+	// ErrNotWritten is returned when the file system refuses the file.
+	ErrNotWritten = errors.New("the file could not be written")
+)
+
+// Scaffold creates the spec file at opts.Path with a valid header, a skeleton
+// and the given body, and returns where it is. It is the only place that writes
+// a new spec, so an agent never composes a header itself. An error that is
+// neither ErrExists nor ErrNotWritten names what is wrong with the options.
 func Scaffold(opts ScaffoldOptions) (string, error) {
-	if err := ValidateSpecPath(opts.Path); err != nil {
+	if err := opts.complete(); err != nil {
 		return "", err
 	}
-
-	if opts.Status == "" {
-		opts.Status = StatusVague
-	}
-	if !slices.Contains(ValidStatuses(), opts.Status) {
-		return "", fmt.Errorf("invalid status %q (want one of: %s)",
-			opts.Status, strings.Join(statusStrings(), ", "))
-	}
-
-	if opts.Effort == "" {
-		opts.Effort = EffortMedium
-	}
-	if !slices.Contains(ValidEfforts(), opts.Effort) {
-		return "", fmt.Errorf("invalid effort %q (want one of: %s)",
-			opts.Effort, strings.Join(effortStrings(), ", "))
-	}
-
-	if opts.Title == "" {
-		opts.Title = TitleFromFilename(opts.Path)
-	}
-	if opts.Author == "" {
-		opts.Author = ResolveAuthor()
-	}
-	if opts.Now.IsZero() {
-		opts.Now = time.Now()
-	}
-
 	content := RenderSkeleton(opts.Title, opts.Status, opts.Effort, opts.Author, opts.DependsOn, opts.Now)
-
-	if err := os.MkdirAll(filepath.Dir(opts.Path), 0o755); err != nil {
-		return "", fmt.Errorf("mkdir %s: %w", filepath.Dir(opts.Path), err)
+	if opts.Body != "" {
+		content += "\n" + strings.Trim(opts.Body, "\n") + "\n"
 	}
-
-	// Open with O_EXCL when Force is false so the kernel atomically
-	// rejects a race where two concurrent Scaffold calls both stat
-	// ENOENT and then both write — the second one would silently
-	// clobber the first. Force=true falls back to plain WriteFile,
-	// which is the documented "overwrite if present" behavior.
-	if opts.Force {
-		if err := os.WriteFile(opts.Path, []byte(content), 0o644); err != nil {
-			return "", fmt.Errorf("write %s: %w", opts.Path, err)
-		}
-		return opts.Path, nil
+	path := filepath.Join(opts.Folder, filepath.FromSlash(opts.Path))
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return "", errors.Join(ErrNotWritten, err)
 	}
-	f, err := os.OpenFile(opts.Path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-	if err != nil {
+	if err := writeNew(path, content, opts.Force); err != nil {
 		if errors.Is(err, os.ErrExist) {
-			return "", fmt.Errorf("%s already exists (pass Force=true to overwrite)", opts.Path)
+			return "", fmt.Errorf("%s %w", opts.Path, ErrExists)
 		}
-		return "", fmt.Errorf("create %s: %w", opts.Path, err)
+		return "", errors.Join(ErrNotWritten, err)
 	}
-	defer func() { _ = f.Close() }()
-	if _, err := f.Write([]byte(content)); err != nil {
-		return "", fmt.Errorf("write %s: %w", opts.Path, err)
+	return path, nil
+}
+
+// complete checks the options and fills in the defaults.
+func (o *ScaffoldOptions) complete() error {
+	if err := ValidateSpecPath(o.Path); err != nil {
+		return err
 	}
-	return opts.Path, nil
+	o.Status = cmp.Or(o.Status, StatusVague)
+	if !slices.Contains(ValidStatuses(), o.Status) {
+		return fmt.Errorf("invalid status %q (want one of: %s)", o.Status, strings.Join(statusStrings(), ", "))
+	}
+	o.Effort = cmp.Or(o.Effort, EffortMedium)
+	if !slices.Contains(ValidEfforts(), o.Effort) {
+		return fmt.Errorf("invalid effort %q (want one of: %s)", o.Effort, strings.Join(effortStrings(), ", "))
+	}
+	o.Title = cmp.Or(o.Title, TitleFromFilename(o.Path))
+	if o.Author == "" {
+		o.Author = ResolveAuthor()
+	}
+	if o.Now.IsZero() {
+		o.Now = time.Now()
+	}
+	return nil
+}
+
+// writeNew creates a file, or replaces it when overwrite is set. Of two calls
+// for one path at the same time only one creates it. A file that could not be
+// written whole is removed again.
+func writeNew(path, content string, overwrite bool) error {
+	flags := os.O_CREATE | os.O_WRONLY | os.O_EXCL
+	if overwrite {
+		flags = os.O_CREATE | os.O_WRONLY | os.O_TRUNC
+	}
+	f, err := os.OpenFile(path, flags, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteString(content)
+	if err = errors.Join(err, f.Close()); err != nil && !overwrite {
+		err = errors.Join(err, os.Remove(path))
+	}
+	return err
 }
 
 // ValidateSpecPath reports whether path is a legal spec location: must

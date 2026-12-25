@@ -14,6 +14,7 @@ package sse
 import (
 	"bytes"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -21,28 +22,39 @@ import (
 )
 
 // Writer writes Server-Sent Events to an http.ResponseWriter. Construct
-// one with NewWriter; methods return the underlying io.Writer error so
+// one with New; methods return the underlying io.Writer error so
 // callers can break out of their stream loop on client disconnect.
 type Writer struct {
 	w       http.ResponseWriter
 	flusher http.Flusher
 }
 
-// NewWriter sets the standard SSE response headers on w and returns a
-// Writer. If w does not implement http.Flusher (streaming unsupported
-// by the transport, e.g. some test recorders or buffered proxies), the
-// helper writes a 500 to w and returns nil so callers can `if s ==
-// nil { return }` and exit cleanly.
-func NewWriter(w http.ResponseWriter) *Writer {
+// ErrNoFlush is returned by New for a connection that cannot send an answer
+// piece by piece.
+var ErrNoFlush = errors.New("sse: the connection cannot be flushed")
+
+// New sets the response headers of an event stream and returns its writer. It
+// writes nothing when it fails.
+func New(w http.ResponseWriter) (*Writer, error) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		http.Error(w, "streaming not supported", http.StatusInternalServerError)
-		return nil
+		return nil, ErrNoFlush
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
-	return &Writer{w: w, flusher: flusher}
+	return &Writer{w: w, flusher: flusher}, nil
+}
+
+// NewWriter is New for a caller that leaves the answer to it: it answers 500
+// and returns nil when the connection cannot be flushed.
+func NewWriter(w http.ResponseWriter) *Writer {
+	s, err := New(w)
+	if err != nil {
+		http.Error(w, "streaming not supported", http.StatusInternalServerError)
+		return nil
+	}
+	return s
 }
 
 // Event writes a named SSE event with the given pre-encoded data

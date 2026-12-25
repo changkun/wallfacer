@@ -398,7 +398,10 @@ Each handler file in `internal/handler/` owns a specific concern area. The table
 | `tasks.go` | Task CRUD, batch create, status transitions. Cancel/archive/unarchive/restore fold into `PATCH /api/tasks/{id}`; resume/sync/test/done stay dedicated side-effect endpoints | `POST /api/tasks`, `PATCH /api/tasks/{id}`, `POST /api/tasks/{id}/resume`, etc. |
 | `tasks_events.go` | Task event timeline, per-turn output serving, turn usage | `GET /api/tasks/{id}/events`, `GET /api/tasks/{id}/outputs/{filename}`, `GET /api/tasks/{id}/turn-usage` |
 | `tasks_autoimplement.go` | Automation watchers: auto-promoter, auto-retrier, auto-tester, auto-submitter, auto-review, waiting-sync | `StartAutoPromoter()`, `StartAutoRetrier()`, `StartAutoReview()`, etc. |
-| `stream.go`, `stream_board.go` | SSE streaming for live task updates and agent logs | `GET /api/tasks/stream`, `GET /api/tasks/{id}/logs` |
+| `stream.go`, `stream_board.go` | SSE stream of the tasks and their changes | `GET /api/tasks/stream` |
+| `stream_logs.go`, `stream_normalized.go` | The stored and live output of a task, as it is or as one event per line | `GET /api/tasks/{id}/logs` |
+| `explorer.go`, `explorer_stream.go` | The files of the workspace: list, read, save, and the streams that report changes | `GET /api/explorer/tree`, `GET/PUT /api/explorer/file`, `GET /api/explorer/stream`, `GET /api/explorer/file/stream` |
+| `failure.go` | The one form of a refused request: status, code, sentence and details | (used by every handler) |
 | `config.go` | Server configuration (autoimplement flags, harness list, watcher health) | `GET /api/config`, `PUT /api/config` |
 | `env.go` | Environment configuration (API tokens, model settings, harness routing) | `GET /api/env`, `PUT /api/env`, `POST /api/env/test` |
 | `git.go` | Git workspace operations (status, push, sync, rebase, branches, checkout) | `GET /api/git/status`, `POST /api/git/push`, `POST /api/git/sync`, etc. |
@@ -408,12 +411,13 @@ Each handler file in `internal/handler/` owns a specific concern area. The table
 | `debug.go` | Health check and board manifest | `GET /api/debug/health`, `GET /api/debug/board`, `GET /api/tasks/{id}/board` |
 | `sandbox_gate.go` | Harness usability checks (auth validation before task launch) |, (internal helpers) |
 | `watcher.go` | Shared two-phase watcher helper used by the autoimplement loops in `tasks_autoimplement.go` | `TwoPhaseWatcherConfig`, `runTwoPhase()` |
-| `agentsession.go` | Agent session chat: messages, streaming, interrupt, commands | `GET/POST/DELETE /api/agent/messages`, `GET /api/agent/messages/stream`, `POST /api/agent/messages/interrupt`, `GET /api/agent/commands` |
-| `agentsession_tool.go` | Plan task-mode tools, including prompt refinement | `POST /api/agent/tool/update_task_prompt` |
+| `agentsession.go`, `agentsession_send.go`, `agentsession_turn.go` | Agent session chat: messages, streaming, interrupt, commands; how a message becomes a turn; the turn and its stored reply | `GET/POST/DELETE /api/agent/messages`, `GET /api/agent/messages/stream`, `POST /api/agent/messages/interrupt`, `GET /api/agent/commands` |
+| `agentsession_taskprompt.go` | Rounds of work on the prompt of a task: from a reply, from a script in the name of a task-mode session, and their undo | `POST /api/agent/tool/update_task_prompt` |
 | `agentsession_threads.go` | Agent session CRUD (list, create, rename, archive, unarchive, activate) | `GET/POST /api/agent/sessions`, `PATCH /api/agent/sessions/{id}` |
 | `planning_undo.go` | Undo the caller session's most recent planning round via `git revert`; cancels board tasks whose `dispatched_task_id` was added in the reverted commit | `POST /api/agent/undo` |
-| `specs.go` | Spec tree with metadata, progress, and archive/unarchive transitions | `GET /api/specs/tree`, `GET /api/specs/stream`, `POST /api/specs/transition` |
-| `specs_dispatch.go` | Atomic dispatch/undispatch pipeline that creates board tasks from validated leaf specs and writes `dispatched_task_id` back into the spec frontmatter | `POST /api/specs/transition` (`action: dispatch\|undispatch`) |
+| `specs.go` | Spec tree with metadata and progress | `GET /api/specs/tree`, `GET /api/specs/stream` |
+| `specs_transition.go` | Every step in the life of a spec; the steps themselves are in `internal/spec` | `POST /api/specs/transition` |
+| `specs_dispatch.go` | Makes board tasks of the specs that `spec.PlanDispatch` allows, and takes them back | `POST /api/specs/transition` (`action: dispatch\|undispatch`) |
 | `terminal.go` | WebSocket terminal relay for the host shell | `GET /api/terminal/ws` |
 | `device_auth.go` | Local device-code sign-in (RFC 8628) against the latere.ai auth service; the done-poll mints the session cookie | `POST /api/auth/device/start`, `GET /api/auth/device/poll`, `POST /api/auth/device/cancel` |
 | `github.go` / `github_auth.go` / `github_write.go` | GitHub connection status and brokered write surfaces | `GET /api/github/auth/status`, `POST /api/github/auth/connect`, `POST /api/github/pulls`, `POST /api/github/comments` |

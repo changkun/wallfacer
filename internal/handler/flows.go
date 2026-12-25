@@ -5,7 +5,6 @@ package handler
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 	"sync"
 
@@ -43,10 +42,41 @@ func flowRegistry() *flow.Registry {
 	return flowReg
 }
 
-// StepResponse is the wire shape for a single step in a Flow. Fields
-// match flow.Step with the addition of AgentName, which the handler
-// resolves from the agents registry so the UI doesn't need a second
-// round-trip per step.
+// In the console a flow is called a fleet.
+var (
+	failFlowNotFound = newFailure(http.StatusNotFound, "flow_not_found",
+		"This fleet does not exist or was deleted.")
+	failFlowBuiltIn = newFailure(http.StatusConflict, "flow_built_in",
+		"This fleet is built in and stays as it is. Make a copy and change the copy.")
+	failFlowExists = newFailure(http.StatusConflict, "flow_exists",
+		"There is already a fleet with this short name. Choose another one.")
+	failFlowFileTaken = newFailure(http.StatusConflict, "flow_file_taken",
+		"There is already a file for this fleet, and it cannot be read. Repair or delete the file, or use another name.")
+	failFlowSlug = newFailure(http.StatusUnprocessableEntity, "flow_slug_invalid",
+		"The short name of a fleet has 2 to 40 lower-case letters, digits and hyphens, like build-and-test.")
+	failFlowNameMissing = newFailure(http.StatusUnprocessableEntity, "flow_name_missing",
+		"The fleet has no name. Write one and save again.")
+	failFlowStepsMissing = newFailure(http.StatusUnprocessableEntity, "flow_steps_missing",
+		"The fleet has no steps. Add at least one agent.")
+	failFlowStepAgent = newFailure(http.StatusUnprocessableEntity, "flow_step_agent_unknown",
+		"A step of the fleet has no agent, or one that does not exist. Choose an agent for it.")
+	failFlowAgentTwice = newFailure(http.StatusUnprocessableEntity, "flow_agent_repeated",
+		"The same agent has two steps. Every step needs an agent of its own; make a copy of the agent for the second one.")
+	failFlowParallel = newFailure(http.StatusUnprocessableEntity, "flow_parallel_invalid",
+		"A step runs next to a step that is not in the fleet, or next to itself. Choose another step of the fleet.")
+	failFlowTopology = newFailure(http.StatusUnprocessableEntity, "flow_topology_unknown",
+		"The fleet names a way of working together that does not exist. Choose one of those listed.")
+	failFlowHandoffDepth = newFailure(http.StatusUnprocessableEntity, "flow_handoff_depth_invalid",
+		"The number of handoffs cannot be negative. Enter 0 or more.")
+	failFlowNotSaved = newFailure(http.StatusInternalServerError, "flow_not_saved",
+		"The change to the fleet could not be saved. Check its folder and the free space on the disk, then try again.")
+	failFlowsNotReloaded = newFailure(http.StatusInternalServerError, "flows_not_reloaded",
+		"The change is saved, but the fleets could not be read again. Restart Wallfacer to use it.")
+)
+
+// StepResponse is one step of a flow, with the title of its agent.
+//
+//ts:export FlowStep
 type StepResponse struct {
 	AgentSlug         string   `json:"agent_slug"`
 	AgentName         string   `json:"agent_name,omitempty"`
@@ -55,15 +85,16 @@ type StepResponse struct {
 	RunInParallelWith []string `json:"run_in_parallel_with,omitempty"`
 }
 
-// FlowResponse is the wire shape for a Flow surfaced on the agent-graph surface.
+// FlowResponse is a flow as the console shows it.
+//
+//ts:export FlowDefinition
 type FlowResponse struct {
 	Slug        string         `json:"slug"`
 	Name        string         `json:"name"`
 	Description string         `json:"description,omitempty"`
 	Builtin     bool           `json:"builtin"`
 	Steps       []StepResponse `json:"steps"`
-	// Agentic execution fields (run the flow through the topos runtime). Omitted
-	// for ordinary flows so their responses are byte-identical.
+	// Agentic runs the flow in the topos runtime, which the fields after it set.
 	Agentic         bool   `json:"agentic,omitzero"`
 	Dynamic         bool   `json:"dynamic,omitzero"`
 	Topology        string `json:"topology,omitempty"`
@@ -108,12 +139,11 @@ func (h *Handler) ListFlows(w http.ResponseWriter, _ *http.Request) {
 	httpjson.Write(w, http.StatusOK, out)
 }
 
-// GetFlow returns one flow by slug. 404 when the slug is unknown.
+// GetFlow returns one flow.
 func (h *Handler) GetFlow(w http.ResponseWriter, r *http.Request) {
-	slug := r.PathValue("slug")
-	f, ok := h.flowsRegistry().Get(slug)
+	f, ok := h.flowsRegistry().Get(r.PathValue("slug"))
 	if !ok {
-		http.Error(w, "unknown flow: "+slug, http.StatusNotFound)
+		fail(w, r, failFlowNotFound, nil)
 		return
 	}
 	httpjson.Write(w, http.StatusOK, describeFlow(f, h.agentsRegistry()))
@@ -123,17 +153,14 @@ func (h *Handler) GetFlow(w http.ResponseWriter, r *http.Request) {
 // the same field names as FlowResponse so UI forms can round-trip
 // without renaming.
 type flowWriteRequest struct {
-	Slug        string               `json:"slug"`
-	Name        string               `json:"name"`
-	Description string               `json:"description"`
-	Steps       []flowStepWriteInput `json:"steps"`
-	// Agentic execution fields (mirror FlowResponse). They round-trip the
-	// topos runtime knobs through the flow editor; omitting them keeps a
-	// flow on the legacy engine, byte-identical to before.
-	Agentic         bool   `json:"agentic"`
-	Dynamic         bool   `json:"dynamic"`
-	Topology        string `json:"topology"`
-	MaxHandoffDepth int    `json:"max_handoff_depth"`
+	Slug            string               `json:"slug"`
+	Name            string               `json:"name"`
+	Description     string               `json:"description"`
+	Steps           []flowStepWriteInput `json:"steps"`
+	Agentic         bool                 `json:"agentic"`
+	Dynamic         bool                 `json:"dynamic"`
+	Topology        string               `json:"topology"`
+	MaxHandoffDepth int                  `json:"max_handoff_depth"`
 }
 
 type flowStepWriteInput struct {
@@ -165,157 +192,116 @@ func (req flowWriteRequest) toFlow() flow.Flow {
 	}
 }
 
-func (h *Handler) validateFlowWrite(req flowWriteRequest) error {
-	if !sanitize.IsSlug(req.Slug) {
-		return fmt.Errorf("slug %q is not kebab-case (2-40 chars, lowercase, digits, hyphens)", req.Slug)
+// refusal returns why the flow cannot be stored as it is, or nil. A refusal about
+// a step has its number, counted from 1, in details.step.
+func (req flowWriteRequest) refusal(known *agents.Registry) *refusal {
+	switch {
+	case !sanitize.IsSlug(req.Slug):
+		return &refusal{failure: failFlowSlug}
+	case req.Name == "":
+		return &refusal{failure: failFlowNameMissing}
+	case len(req.Steps) == 0:
+		return &refusal{failure: failFlowStepsMissing}
 	}
-	if req.Name == "" {
-		return errors.New("name is required")
-	}
-	if len(req.Steps) == 0 {
-		return errors.New("flow must have at least one step")
-	}
-	aReg := h.agentsRegistry()
-	seen := make(map[string]int, len(req.Steps))
+	// The result of a step is found by its agent, so an agent has one step.
+	hasStep := make(map[string]bool, len(req.Steps))
 	for i, s := range req.Steps {
-		if s.AgentSlug == "" {
-			return fmt.Errorf("step %d: agent_slug is required", i)
+		details := map[string]any{"step": i + 1, "agent": s.AgentSlug}
+		if _, ok := known.Get(s.AgentSlug); !ok {
+			return &refusal{failure: failFlowStepAgent, details: details}
 		}
-		if _, ok := aReg.Get(s.AgentSlug); !ok {
-			return fmt.Errorf("step %d: agent %q is not registered", i, s.AgentSlug)
+		if hasStep[s.AgentSlug] {
+			return &refusal{failure: failFlowAgentTwice, details: details}
 		}
-		// Reject before the seen[] overwrite below: AgentSlug is the unique key
-		// for result wiring and parallel grouping, so two steps on the same
-		// agent would silently corrupt the flow.
-		if _, dup := seen[s.AgentSlug]; dup {
-			return fmt.Errorf("step %d: duplicate agent_slug %q (each step must use a distinct agent)", i, s.AgentSlug)
-		}
-		seen[s.AgentSlug] = i
+		hasStep[s.AgentSlug] = true
 	}
-	// Parallel-sibling references must resolve to a sibling in the
-	// same flow, and a step must not list itself.
 	for i, s := range req.Steps {
 		for _, peer := range s.RunInParallelWith {
-			if peer == s.AgentSlug {
-				return fmt.Errorf("step %d: run_in_parallel_with cannot reference itself (%q)", i, peer)
-			}
-			if _, ok := seen[peer]; !ok {
-				return fmt.Errorf("step %d: run_in_parallel_with %q is not a sibling step", i, peer)
+			if peer == s.AgentSlug || !hasStep[peer] {
+				return &refusal{failure: failFlowParallel, details: map[string]any{"step": i + 1, "agent": peer}}
 			}
 		}
 	}
-	// Agentic knobs. Topology is a closed enum; an empty value maps to the
-	// orchestrator-worker default. A negative depth is meaningless. The
-	// runtime ignores these on a non-agentic flow, so they are validated for
-	// shape regardless of the flag rather than rejected when unused.
 	switch flow.Topology(req.Topology) {
 	case "", flow.TopologyOrchestratorWorker, flow.TopologyMesh:
 	default:
-		return fmt.Errorf("topology %q is not one of %q or %q", req.Topology, flow.TopologyOrchestratorWorker, flow.TopologyMesh)
+		return &refusal{failure: failFlowTopology, details: map[string]any{"topology": req.Topology}}
 	}
 	if req.MaxHandoffDepth < 0 {
-		return fmt.Errorf("max_handoff_depth must be >= 0, got %d", req.MaxHandoffDepth)
+		return &refusal{failure: failFlowHandoffDepth}
 	}
 	return nil
 }
 
-var failFlowFileTaken = newFailure(http.StatusConflict, "flow_file_taken",
-	"There is already a file for this fleet, and it cannot be read. Repair or delete the file, or use another name.")
-
-// CreateFlow handles POST /api/flows.
+// CreateFlow stores a new flow of the user.
 func (h *Handler) CreateFlow(w http.ResponseWriter, r *http.Request) {
-	req, ok := httpjson.DecodeBody[flowWriteRequest](w, r)
+	req, ok := decodeBody[flowWriteRequest](w, r)
 	if !ok {
 		return
 	}
-	if err := h.validateFlowWrite(*req); err != nil {
-		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+	if _, taken := h.flowsRegistry().Get(req.Slug); taken {
+		fail(w, r, failFlowExists, nil)
 		return
 	}
-	if flow.IsBuiltin(req.Slug) {
-		http.Error(w, fmt.Sprintf("slug %q is a built-in; pick a different slug", req.Slug), http.StatusConflict)
-		return
-	}
-	if _, dup := h.flowsRegistry().Get(req.Slug); dup {
-		http.Error(w, fmt.Sprintf("slug %q already exists", req.Slug), http.StatusConflict)
-		return
-	}
-	dir := h.runner.FlowsDir()
-	if dir == "" {
-		http.Error(w, "flows directory not configured", http.StatusServiceUnavailable)
-		return
-	}
-	f := req.toFlow()
-	if err := flow.WriteUserFlow(dir, f); errors.Is(err, yamldir.ErrFileTaken) {
-		fail(w, r, failFlowFileTaken, err)
-		return
-	} else if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	if err := h.runner.ReloadFlows(); err != nil {
-		http.Error(w, "wrote flow but reload failed: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-	httpjson.Write(w, http.StatusCreated, describeFlow(f, h.agentsRegistry()))
+	h.saveFlow(w, r, *req, http.StatusCreated)
 }
 
-// UpdateFlow handles PUT /api/flows/{slug}. Built-in flows are
-// read-only.
+// UpdateFlow replaces a flow of the user. The slug in the address counts, so a
+// flow cannot be renamed.
 func (h *Handler) UpdateFlow(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
 	if flow.IsBuiltin(slug) {
-		http.Error(w, fmt.Sprintf("flow %q is built-in and read-only; clone it first", slug), http.StatusConflict)
+		fail(w, r, failFlowBuiltIn, nil)
 		return
 	}
 	if _, exists := h.flowsRegistry().Get(slug); !exists {
-		http.Error(w, "unknown flow: "+slug, http.StatusNotFound)
+		fail(w, r, failFlowNotFound, nil)
 		return
 	}
-	req, ok := httpjson.DecodeBody[flowWriteRequest](w, r)
+	req, ok := decodeBody[flowWriteRequest](w, r)
 	if !ok {
 		return
 	}
 	req.Slug = slug
-	if err := h.validateFlowWrite(*req); err != nil {
-		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
-		return
-	}
-	dir := h.runner.FlowsDir()
-	if dir == "" {
-		http.Error(w, "flows directory not configured", http.StatusServiceUnavailable)
+	h.saveFlow(w, r, *req, http.StatusOK)
+}
+
+// saveFlow stores the flow and answers with it and the given status.
+func (h *Handler) saveFlow(w http.ResponseWriter, r *http.Request, req flowWriteRequest, status int) {
+	known := h.agentsRegistry()
+	if refused := req.refusal(known); refused != nil {
+		refused.answer(w, r)
 		return
 	}
 	f := req.toFlow()
-	if err := flow.WriteUserFlow(dir, f); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+	if err := flow.WriteUserFlow(h.runner.FlowsDir(), f); errors.Is(err, yamldir.ErrFileTaken) {
+		fail(w, r, failFlowFileTaken, err)
+		return
+	} else if err != nil {
+		fail(w, r, failFlowNotSaved, err)
 		return
 	}
 	if err := h.runner.ReloadFlows(); err != nil {
-		http.Error(w, "wrote flow but reload failed: "+err.Error(), http.StatusInternalServerError)
+		fail(w, r, failFlowsNotReloaded, err)
 		return
 	}
-	httpjson.Write(w, http.StatusOK, describeFlow(f, h.agentsRegistry()))
+	httpjson.Write(w, status, describeFlow(f, known))
 }
 
-// DeleteFlow handles DELETE /api/flows/{slug}.
+// DeleteFlow deletes a flow of the user, or its broken file. It is no error when
+// there is none.
 func (h *Handler) DeleteFlow(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
 	if flow.IsBuiltin(slug) {
-		http.Error(w, fmt.Sprintf("flow %q is built-in and cannot be deleted", slug), http.StatusConflict)
+		fail(w, r, failFlowBuiltIn, nil)
 		return
 	}
-	dir := h.runner.FlowsDir()
-	if dir == "" {
-		http.Error(w, "flows directory not configured", http.StatusServiceUnavailable)
-		return
-	}
-	if err := flow.DeleteUserFlow(dir, slug); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+	if err := flow.DeleteUserFlow(h.runner.FlowsDir(), slug); err != nil {
+		fail(w, r, failFlowNotSaved, err)
 		return
 	}
 	if err := h.runner.ReloadFlows(); err != nil {
-		http.Error(w, "deleted flow but reload failed: "+err.Error(), http.StatusInternalServerError)
+		fail(w, r, failFlowsNotReloaded, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

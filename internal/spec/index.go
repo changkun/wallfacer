@@ -17,6 +17,8 @@ import (
 // (`specs/README.md`). Distinct from [Spec] because the roadmap has no
 // frontmatter, no lifecycle, and no dependency edges — it's a plain
 // markdown document pinned as a first-class entry in the spec explorer.
+//
+//ts:export SpecIndex
 type Index struct {
 	// Path is the roadmap file's location relative to the repo root,
 	// e.g. "specs/README.md". Always ends in "README.md".

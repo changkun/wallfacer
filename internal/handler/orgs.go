@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -49,18 +50,25 @@ var httpGet = func(req *http.Request) (*http.Response, error) {
 	return authHTTPClient.Do(req)
 }
 
-// orgEntry is the subset of the auth service's /me/orgs payload the
-// UI actually renders. Other fields (owner_id, joined_at) flow through
-// unused today.
+var (
+	failOrgsUnavailable = newFailure(http.StatusBadGateway, "organizations_unavailable",
+		"The sign-in service did not answer. Wait a moment, then switch again.")
+	failNotInOrg = newFailure(http.StatusForbidden, "organization_not_member",
+		"You are not a member of this organization. Ask one of its administrators for an invitation.")
+)
+
+// orgEntry is an organization of the signed-in user.
+//
+//ts:export Organization
 type orgEntry struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Slug string `json:"slug,omitempty"`
 }
 
-// orgsResponse is what GET /api/auth/orgs returns to the frontend.
-// CurrentID is the caller's current org claim, so the renderer can
-// mark it as active without a second round trip.
+// orgsResponse lists the organizations and names the one in use.
+//
+//ts:export OrganizationList
 type orgsResponse struct {
 	Orgs      []orgEntry `json:"orgs"`
 	CurrentID string     `json:"current_id"`
@@ -144,81 +152,70 @@ type tokenRefresher interface {
 	UserFromRequest(http.ResponseWriter, *http.Request) *oidc.User
 }
 
-// patchAuthMeRequest is the PATCH /api/auth/me body. Only org_id is
-// supported today; the target is looked up and verified server-side.
-type patchAuthMeRequest struct {
-	OrgID string `json:"org_id"`
+type switchOrgRequest struct {
+	OrgID string `json:"org_id"` // empty for the personal account
 }
 
-// patchAuthMeResponse is returned with 200 when the switch request is
-// accepted. The frontend follows RedirectURL; we don't 302 directly
-// because the frontend PATCHes via fetch, which would make the browser
-// follow silently instead of navigating.
+//ts:export OrganizationSwitch
+type switchOrgResponse struct {
+	Redirect string `json:"redirect"`
+}
+
+//ts:export OrganizationSwitchPatch
 type patchAuthMeResponse struct {
 	RedirectURL string `json:"redirect_url"`
 }
 
-// doOrgSwitch validates the requested org switch, clears the local session
-// cookie, and returns the /login URL the browser should follow. On any failure
-// it has already written the error response and returns ok=false. Shared by the
-// canonical SwitchOrg (POST /api/me/switch-org) and the legacy PatchAuthMe.
+// switchOrg ends the session and returns the address that signs the user in to
+// the organization they chose. It answers the request when it returns false; the
+// browser then keeps the session it has.
 //
-// The actual token refresh happens as part of the redirect: the auth service
-// honors org_id on /authorize and mints a new token. /login?org_id=<uuid>
-// scopes to that org; /login?org_id= (explicit empty) resets the SSO session's
-// active_org to NULL (personal view). The explicit `?` matters: an absent
-// ?org_id is a no-op on the auth side and would keep the prior org.
-func (h *Handler) doOrgSwitch(w http.ResponseWriter, r *http.Request) (string, bool) {
-	if h.auth == nil {
-		httpjson.Write(w, http.StatusServiceUnavailable, map[string]string{"error": "auth not configured"})
+// The auth service issues a token for the org_id of /login. An empty org_id is
+// the personal account, while an address without one would keep the last
+// organization.
+func (h *Handler) switchOrg(w http.ResponseWriter, r *http.Request) (redirect string, ok bool) {
+	sessions, ok := h.auth.(sessionReader)
+	if !ok {
+		fail(w, r, failSignInNotConfigured, nil)
 		return "", false
 	}
-	// The switch completes through /login. Where that sign-in cannot return to
-	// this instance, refuse before the session is cleared, so the browser keeps
-	// the session it has.
 	if h.redirectSignInUnavailable(w, r) {
 		return "", false
 	}
-	req, ok := httpjson.DecodeBody[patchAuthMeRequest](w, r)
+	req, ok := decodeBody[switchOrgRequest](w, r)
 	if !ok {
 		return "", false
 	}
-	req.OrgID = strings.TrimSpace(req.OrgID)
-	client, ok := h.auth.(sessionReader)
-	if !ok {
-		httpjson.Write(w, http.StatusServiceUnavailable, map[string]string{"error": "auth not configured"})
-		return "", false
-	}
+	target := strings.TrimSpace(req.OrgID)
 	if refresher, ok := h.auth.(tokenRefresher); ok {
-		_ = refresher.UserFromRequest(w, r)
+		_ = refresher.UserFromRequest(w, r) // the session tells below whether there is a user
 	}
-	if req.OrgID != "" {
-		// Membership check: give a clean 403 rather than letting the auth
-		// service silently ignore the param.
-		sess, err := client.GetSession(r)
-		if err != nil || sess == nil || sess.AccessToken == "" {
-			httpjson.Write(w, http.StatusUnauthorized, map[string]string{"error": "not signed in"})
-			return "", false
-		}
-		orgs, err := fetchOrgs(r.Context(), h.authURL, sess.AccessToken)
-		if err != nil {
-			httpjson.Write(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
-			return "", false
-		}
-		isMember := false
-		for _, o := range orgs {
-			if o.ID == req.OrgID {
-				isMember = true
-				break
-			}
-		}
-		if !isMember {
-			httpjson.Write(w, http.StatusForbidden, map[string]string{"error": "not a member of target org"})
+	if target != "" {
+		if refused := h.membershipRefusal(r, sessions, target); refused != nil {
+			refused.answer(w, r)
 			return "", false
 		}
 	}
 	h.clearSession(w)
-	return "/login?org_id=" + req.OrgID, true
+	return "/login?org_id=" + target, true
+}
+
+// membershipRefusal returns why the user cannot switch to the organization, or
+// nil when they are a member. The auth service would ignore another one without
+// a word.
+func (h *Handler) membershipRefusal(r *http.Request, sessions sessionReader, target string) *refusal {
+	session, err := sessions.GetSession(r)
+	if err != nil || session == nil || session.AccessToken == "" {
+		return &refusal{failure: failSignInRequired, cause: err}
+	}
+	orgs, err := fetchOrgs(r.Context(), h.authURL, session.AccessToken)
+	if err != nil {
+		return &refusal{failure: failOrgsUnavailable, cause: err}
+	}
+	if !slices.ContainsFunc(orgs, func(o orgEntry) bool { return o.ID == target }) {
+		return &refusal{failure: failNotInOrg}
+	}
+	return nil
 }
 
 // sessionClearer is the optional subset of AuthProvider that expires the
@@ -243,18 +240,18 @@ func (h *Handler) clearSession(w http.ResponseWriter) {
 	oidc.ClearSession(w)
 }
 
-// SwitchOrg is the canonical active-org switch (POST /api/me/switch-org) the
-// latere-ui session store calls. Returns {redirect} for the SPA to follow.
+// SwitchOrg switches the organization (POST /api/me/switch-org) and answers with
+// the address the browser has to open.
 func (h *Handler) SwitchOrg(w http.ResponseWriter, r *http.Request) {
-	if redirect, ok := h.doOrgSwitch(w, r); ok {
-		httpjson.Write(w, http.StatusOK, map[string]string{"redirect": redirect})
+	if redirect, ok := h.switchOrg(w, r); ok {
+		httpjson.Write(w, http.StatusOK, switchOrgResponse{Redirect: redirect})
 	}
 }
 
-// PatchAuthMe is the legacy org-switch endpoint (PATCH /api/auth/me), kept for
-// the generated client; identical logic, {redirect_url} body.
+// PatchAuthMe does the same under an older address (PATCH /api/auth/me), with
+// another name for the field.
 func (h *Handler) PatchAuthMe(w http.ResponseWriter, r *http.Request) {
-	if redirect, ok := h.doOrgSwitch(w, r); ok {
+	if redirect, ok := h.switchOrg(w, r); ok {
 		httpjson.Write(w, http.StatusOK, patchAuthMeResponse{RedirectURL: redirect})
 	}
 }

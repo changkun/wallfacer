@@ -116,8 +116,8 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | **File Explorer** | |
 | `GET /api/explorer/tree` | List one level of a workspace directory |
 | `GET /api/explorer/stream` | SSE stream of file tree change notifications |
-| `GET /api/explorer/file` | Read file contents from a workspace |
-| `PUT /api/explorer/file` | Write file contents to a workspace |
+| `GET /api/explorer/file` | Text of a file of the workspace as it is, with its version in `ETag`; for a file that is no text the header `X-File-Binary` and `{binary, size}` |
+| `PUT /api/explorer/file` | Save the text of a file. `If-Match` names the version the text started from; 409 `file_changed` when the file has changed since. Without the header the file is replaced |
 | `GET /api/explorer/file/stream` | SSE stream of change notifications for a single file |
 | `GET /api/explorer/task-prompts` | List backlog (and optionally waiting) tasks as virtual entries for the explorer Task Prompts section |
 | **OAuth authentication** (agent CLI sign-in) | |
@@ -127,12 +127,12 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | **Admin** | |
 | `POST /api/admin/rebuild-index` | Rebuild the in-memory search index from disk |
 | **Spec tree & graph** | |
-| `GET /api/specs/tree` | Full spec tree with metadata, progress, and dependency edges |
+| `GET /api/specs/tree` | Full spec tree: per spec its folder, header, progress, whether it can be dispatched and what blocks it |
 | `GET /api/specs/stream` | SSE: spec tree change notifications |
 | `GET /api/graph` | Unified spec+task dependency graph (nodes, typed edges, critical path, blocked set) for Mission Control |
-| `GET /api/specs/stale-candidates` | List specs flagged as potentially stale by the drift pipeline |
+| `GET /api/specs/stale-candidates` | List complete specs whose files changed after the spec was last updated |
 | `POST /api/specs/dismiss-stale-candidates` | Dismiss all pending stale-candidate flags |
-| `POST /api/specs/transition` | Spec lifecycle transition. Body `{action, ...}`: dispatch/undispatch take `paths[]` (and `run` for dispatch) and return per-spec arrays; archive/unarchive take a single path and return `{path, status}` |
+| `POST /api/specs/transition` | Spec lifecycle transition. Body `{action, workspace?, ...}`: dispatch and undispatch take `paths[]` (dispatch also `run`) and return the specs with their tasks, and those left out with a code and a message; every other action takes one `path` and returns `{path, status}` |
 | **Spec comments & coordination** | |
 | `GET /api/spec-comments` | List inline spec comment threads |
 | `POST /api/spec-comments` | Forward a spec-comment op (create/reply/resolve/reopen) up the coordination connection; the coordinator is authoritative and echoes the result over SSE |
@@ -148,25 +148,25 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `GET /api/docs-search` | Search titles and text for `?q=`, at most 20 hits; backs the command palette |
 | `GET /api/docs-asset/{path...}` | Serve a picture that a page refers to; other files are 404 |
 | **Whiteboard** | |
-| `GET /api/whiteboard` | Read the per-workspace whiteboard document |
-| `PUT /api/whiteboard` | Write the per-workspace whiteboard document (dedicated body limit) |
+| `GET /api/whiteboard` | Read the whiteboard of the workspace, with its version in `ETag` |
+| `PUT /api/whiteboard` | Save the whiteboard (it has a body limit of its own); `If-Match` as for a file, 409 `whiteboard_changed` |
 | **Agent session** | |
 | `GET /api/agent` | Agent session status (running or not) |
 | `POST /api/agent` | Start the agent session (idempotent) |
 | `DELETE /api/agent` | Stop the agent session |
 | `GET /api/agent/messages` | Retrieve conversation history. `?thread=<id>` selects the session; defaults to the active session. |
-| `POST /api/agent/messages` | Send user message (triggers agent execution). Body `thread` field (or `?thread=`) selects the session. 409 while another turn runs, and when the task the session refines has started or is gone. |
+| `POST /api/agent/messages` | Send user message (triggers agent execution). Body `thread` field (or `?thread=`) selects the session. Refused with 409 while another turn runs (`chat_busy`, with `details.thread_id`), when the session is about a task and the message about a spec or the other way round (`chat_about_task`, `chat_about_specs`), and when the task the session refines has started or is gone (`chat_task_started`, `chat_task_gone`). A refused message is not stored. |
 | `DELETE /api/agent/messages` | Clear a session's conversation history and resume state (`?thread=<id>`). |
 | `GET /api/agent/messages/stream` | Stream agent response tokens for the in-flight session. Returns 204 when `?thread=<id>` does not match the session that owns the exec. |
-| `POST /api/agent/messages/interrupt` | Interrupt current agent turn. `?thread=<id>` must match the in-flight session or 409. |
-| `POST /api/agent/undo` | Undo the caller session's most recent planning round via a forward `git revert` commit (original commit stays in history; revert commit carries `Plan-Thread: <id>` and an incremented `Plan-Round`). `?thread=<id>` selects the caller's session. Task-mode sessions rewind via events instead of git. Cancels dispatched board tasks whose linkage was added by the reverted commit. 409 on revert conflict or when there is nothing to undo. |
+| `POST /api/agent/messages/interrupt` | Interrupt current agent turn. `?thread=<id>` must match the in-flight session, else 409 `chat_not_running`. |
+| `POST /api/agent/undo` | Undo the caller session's most recent planning round via a forward `git revert` commit (original commit stays in history; revert commit carries `Plan-Thread: <id>` and an incremented `Plan-Round`). `?thread=<id>` selects the caller's session. Task-mode sessions rewind via events instead of git. Cancels dispatched board tasks whose linkage was added by the reverted commit. 409 with `chat_undo_conflict` when later changes are in the way and nothing was undone, `chat_undo_edits_stashed` when the round is undone and the uncommitted edits stay in the git stash, and `chat_nothing_to_undo`; the first two carry `details.workspace` and `details.round`. |
 | `GET /api/agent/commands` | List available slash commands |
-| `POST /api/agent/tool/update_task_prompt` | Tool endpoint: update a task's prompt from a task-mode agent session (the prompt-refinement path) |
+| `POST /api/agent/tool/update_task_prompt` | Change a task's prompt in the name of a task-mode agent session, for scripts; the chat itself changes it through the reply of the agent |
 | **Agent sessions** | |
-| `GET /api/agent/sessions` | List non-archived sessions; `?includeArchived=true` includes archived ones. Returns `{threads, active_id}`. |
-| `POST /api/agent/sessions` | Create a new session. Body `{name?}`; omitted name auto-generates `Chat N`. |
-| `PATCH /api/agent/sessions/{id}` | Mutate a session. Body `{name}` renames; `{state}` transitions it; `archived` hides it from the tab bar (409 if in-flight), `visible` restores it, `active` records the UI's active session. |
-| `DELETE /api/agent/sessions/{id}` | Delete a session and its stored conversation |
+| `GET /api/agent/sessions` | List non-archived sessions; `?includeArchived=true` includes archived ones. Returns `{threads, active_id, busy_thread_id}`. |
+| `POST /api/agent/sessions` | Create a new session. Body `{name?, focused_task?}`; an omitted name becomes `Chat N`, a task makes it a session about that task. |
+| `PATCH /api/agent/sessions/{id}` | Mutate a session. Body `{name}` renames; `{state}` transitions it; `archived` hides it from the tab bar (409 `chat_busy` if in-flight), `visible` restores it, `active` records the UI's active session (409 `chat_archived` for an archived one). |
+| `DELETE /api/agent/sessions/{id}` | Delete an archived session and its stored conversation; 409 `chat_not_archived` for a visible one |
 | **Principal & sign-in** (available by default against `auth.latere.ai`; `WALLFACER_CLOUD=true` only forces login, anonymous local use stays first-class) | |
 | `GET /login` | Begin the hosted sign-in flow. Answers 503 with the error `redirect_sign_in_unavailable` on an instance bound to a port its default redirect URL does not name; the org switch below answers the same error there, before clearing the session |
 | `GET /callback` | OAuth2 authorization-code callback; sets the session cookie |
@@ -335,9 +335,15 @@ Implemented in `Handler.GitStatusStream()` (`internal/handler/git.go`). Unlike t
 
 ### Explorer Stream (`GET /api/explorer/stream`)
 
-Implemented in `Handler.ExplorerStream()` (`internal/handler/explorer.go`). Uses a **polling ticker** (every 3 seconds) to fingerprint workspace root directories (hashing entry names, types, sizes, and modification times). Only sends a `refresh` event when a directory's fingerprint changes, so the frontend can re-fetch affected nodes. This replaces the previous approach where the frontend polled `GET /api/explorer/tree` every 3 seconds for each expanded directory.
+Implemented in `Handler.ExplorerStream()` (`internal/handler/explorer_stream.go`). Every 3 seconds it compares the names, types, sizes and modification times in each watched folder with those of the last time: the folders of the workspace, and the ones that `?paths=` names because they are open in the list.
 
-**Events:** `connected` (on first connect), `refresh` (with `{workspaces: [...]}` payload listing changed workspace paths), `heartbeat` (every 15 seconds).
+**Events:** `connected` (on first connect), `refresh` (with `{"paths": [...]}`, the folders that changed), `heartbeat` (every 15 seconds).
+
+### File Stream (`GET /api/explorer/file/stream`)
+
+Implemented in `Handler.ExplorerFileStream()` (`internal/handler/explorer_stream.go`). Tells the browser when one file has changed, from the file events of the system; a comparison every 3 seconds finds the changes that the system does not report.
+
+**Events:** `connected` (on first connect), `changed` (with `{"path": "..."}`), `heartbeat` (every 15 seconds).
 
 ### Spec Tree Stream (`GET /api/specs/stream`)
 
@@ -347,7 +353,7 @@ Implemented in `Handler.SpecTreeStream()` (`internal/handler/specs.go`). Uses a 
 
 ### Live Task Logs (`GET /api/tasks/{id}/logs`)
 
-Not SSE in the strict sense; this endpoint streams raw `text/plain` output. Execution is host-process, so there is no container to shell out to. When a turn is running, the handler prefers the in-process live-log reader: `h.runner.TaskLogReader(id)` returns a `*livelog.Reader`, and `streamLiveLog` first writes the completed turns saved on disk (so the client has full history), then relays the current turn's live chunks. When no turn is running, it falls back to the stored turn outputs on disk. While nothing arrives, a newline keeps the connection open and detects a client that left; it is sent only between lines, never inside one. With `?format=normalized` each line is one event, and a task without output gets one that says so.
+Implemented in `Handler.StreamLogs()` (`internal/handler/stream_logs.go`). The answer is `text/plain`, not SSE: the stored turns of the task first, then, while a turn is running, what its agent writes (`h.runner.TaskLogReader(id)`). `?phase=impl` and `?phase=test` select the turns before and after the start of the test. While nothing arrives, a newline keeps the connection open and detects a client that left; it is sent only between lines, never inside one. With `?format=normalized` each line is one event, and a task without output gets one that says so.
 
 ## WebSocket Terminal
 

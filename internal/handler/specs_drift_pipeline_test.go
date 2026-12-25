@@ -12,14 +12,15 @@ import (
 	"strings"
 	"testing"
 
+	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
 // funcTester is a drift tester that runs a function.
-type funcTester func(DriftTestInput) (spec.DriftVerdict, error)
+type funcTester func(spec.DriftTestInput) (spec.DriftVerdict, error)
 
-func (f funcTester) AssessDrift(_ context.Context, in DriftTestInput) (spec.DriftVerdict, error) {
+func (f funcTester) AssessDrift(_ context.Context, in spec.DriftTestInput) (spec.DriftVerdict, error) {
 	return f(in)
 }
 
@@ -47,15 +48,13 @@ func newDriftWorkspace(t *testing.T) string {
 }
 
 // completeTask fires the completion hook for the source spec's task.
-func completeTask(ws string, tester DriftTester, enabled func() bool, base, tip string) {
-	SpecCompletionHook(func() []string { return []string{ws} }, tester, enabled)(store.Task{
+func completeTask(ws string, tester spec.DriftTester, base, tip string) {
+	SpecCompletionHook(func() []string { return []string{ws} }, tester)(store.Task{
 		SpecSourcePath:   driftSource,
 		BaseCommitHashes: map[string]string{ws: base},
 		CommitHashes:     map[string]string{ws: tip},
 	})
 }
-
-func driftOn() bool { return true }
 
 // TestDriftRoute_TesterSeesTheTaskChanges gives the tester the diff of the
 // task's commits, while the spec is in testing and names the commit range.
@@ -69,15 +68,15 @@ func TestDriftRoute_TesterSeesTheTaskChanges(t *testing.T) {
 	runGit(t, ws, "commit", "-m", "implement")
 	tip := gitOutput(t, ws, "rev-parse", "HEAD")
 
-	var got DriftTestInput
-	completeTask(ws, funcTester(func(in DriftTestInput) (spec.DriftVerdict, error) {
+	var got spec.DriftTestInput
+	completeTask(ws, funcTester(func(in spec.DriftTestInput) (spec.DriftVerdict, error) {
 		got = in
 		s := readSpec(t, ws, driftSource)
 		if s.Status != spec.StatusTesting || s.ImplementationCommit == nil || *s.ImplementationCommit != base+".."+tip {
 			t.Errorf("spec during the test: status %q, commits %v; want testing %s..%s", s.Status, s.ImplementationCommit, base, tip)
 		}
 		return driftFree, nil
-	}), driftOn, base, tip)
+	}), base, tip)
 
 	if want := []string{"internal/x/a.go", "internal/x/b.go"}; !slices.Equal(got.ChangedFiles, want) {
 		t.Errorf("changed files = %v, want %v", got.ChangedFiles, want)
@@ -106,7 +105,7 @@ func TestDriftRoute_VerdictWithoutCommit(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ws := newDriftWorkspace(t)
 			lockGitIndex(t, ws)
-			completeTask(ws, stubTester{verdict: tc.verdict, err: tc.err}, driftOn, "HEAD", "HEAD")
+			completeTask(ws, stubTester{verdict: tc.verdict, err: tc.err}, "HEAD", "HEAD")
 			s := readSpec(t, ws, driftSource)
 			if s.Status != tc.status {
 				t.Errorf("status = %q, want %q", s.Status, tc.status)
@@ -128,14 +127,12 @@ func TestDriftRoute_SpecThatCannotBeWritten(t *testing.T) {
 		name    string
 		during  bool // the folder turns read-only while the tester runs
 		testErr error
-		enabled bool
 		want    spec.Status
 		tested  bool
 	}{
-		{"pipeline off", false, nil, false, spec.StatusValidated, false},
-		{"before the test", false, nil, true, spec.StatusValidated, false},
-		{"before the verdict", true, nil, true, spec.StatusTesting, true},
-		{"before the tester's error", true, errors.New("no answer"), true, spec.StatusTesting, true},
+		{"before the test", false, nil, spec.StatusValidated, false},
+		{"before the verdict", true, nil, spec.StatusTesting, true},
+		{"before the tester's error", true, errors.New("no answer"), spec.StatusTesting, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -149,13 +146,13 @@ func TestDriftRoute_SpecThatCannotBeWritten(t *testing.T) {
 				}
 			}
 			tested := false
-			completeTask(ws, funcTester(func(DriftTestInput) (spec.DriftVerdict, error) {
+			completeTask(ws, funcTester(func(spec.DriftTestInput) (spec.DriftVerdict, error) {
 				tested = true
 				if err := os.Chmod(dir, 0o555); err != nil {
 					t.Error(err)
 				}
 				return driftFree, tc.testErr
-			}), func() bool { return tc.enabled }, "HEAD", "HEAD")
+			}), "HEAD", "HEAD")
 			s := readSpec(t, ws, driftSource)
 			if s.Status != tc.want || s.TestingPending != nil || tested != tc.tested {
 				t.Errorf("status %q, pending %v, tested %v; want %q, none, %v", s.Status, s.TestingPending, tested, tc.want, tc.tested)
@@ -171,7 +168,7 @@ func TestDriftRoute_DependentThatCannotBeWritten(t *testing.T) {
 	writeDriftSource(t, ws)
 	writeFanoutSpec(t, ws, "other/dep.md", "validated", "Dep.", []string{driftSource}, nil)
 	makeReadOnlyDir(t, filepath.Join(ws, "specs", "other"))
-	completeTask(ws, stubTester{verdict: driftLarge}, driftOn, "HEAD", "HEAD")
+	completeTask(ws, stubTester{verdict: driftLarge}, "HEAD", "HEAD")
 	if got := readStatus(t, ws, driftSource); got != spec.StatusStale {
 		t.Errorf("source status = %q, want stale", got)
 	}
@@ -185,37 +182,42 @@ func TestDriftRoute_UnparseableSpec(t *testing.T) {
 	ws := t.TempDir()
 	writeDriftSource(t, ws)
 	writeTestSpec(t, ws, driftSource, unparseableSpec)
-	completeTask(ws, funcTester(func(DriftTestInput) (spec.DriftVerdict, error) {
+	completeTask(ws, funcTester(func(spec.DriftTestInput) (spec.DriftVerdict, error) {
 		t.Error("the tester was asked about a spec that does not parse")
 		return driftFree, nil
-	}), driftOn, "HEAD", "HEAD")
+	}), "HEAD", "HEAD")
 	if raw, _ := os.ReadFile(filepath.Join(ws, filepath.FromSlash(driftSource))); string(raw) != unparseableSpec {
 		t.Errorf("the file was rewritten to %q", raw)
 	}
 }
 
-// TestDriftRoute_SwitchedByEnvironment runs the tester only when the
-// environment asks for it and there is one; otherwise the spec completes.
-func TestDriftRoute_SwitchedByEnvironment(t *testing.T) {
-	large := stubTester{verdict: driftLarge}
-	cases := []struct {
-		env    string
-		tester DriftTester
-		want   spec.Status
-	}{
-		{"", large, spec.StatusComplete},
-		{"0", large, spec.StatusComplete},
-		{" TRUE ", large, spec.StatusStale},
-		{"on", large, spec.StatusStale},
-		{"1", NewRunnerDriftTester(nil), spec.StatusComplete},
+// TestDriftRoute_WithoutTester completes the spec, and leaves one alone that
+// cannot be written.
+func TestDriftRoute_WithoutTester(t *testing.T) {
+	ws := t.TempDir()
+	writeDriftSource(t, ws)
+	completeTask(ws, nil, "", "")
+	if got := readStatus(t, ws, driftSource); got != spec.StatusComplete {
+		t.Errorf("status = %q, want complete", got)
 	}
-	for _, tc := range cases {
-		ws := t.TempDir()
-		writeDriftSource(t, ws)
-		t.Setenv("WALLFACER_DRIFT_TESTER", tc.env)
-		completeTask(ws, tc.tester, nil, "", "")
-		if got := readStatus(t, ws, driftSource); got != tc.want {
-			t.Errorf("WALLFACER_DRIFT_TESTER=%q: status = %q, want %q", tc.env, got, tc.want)
+	writeDriftSource(t, ws)
+	makeReadOnlyDir(t, filepath.Join(ws, "specs", "local"))
+	completeTask(ws, nil, "", "")
+	if got := readStatus(t, ws, driftSource); got != spec.StatusValidated {
+		t.Errorf("status = %q, want it unchanged", got)
+	}
+}
+
+// TestDriftRoute_SwitchedByEnvironment has a tester only when the environment
+// asks for it.
+func TestDriftRoute_SwitchedByEnvironment(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		want  bool
+	}{{"", false}, {"0", false}, {" TRUE ", true}, {"on", true}} {
+		t.Setenv("WALLFACER_DRIFT_TESTER", tc.value)
+		if got := NewDriftTester(&runner.MockRunner{}) != nil; got != tc.want {
+			t.Errorf("WALLFACER_DRIFT_TESTER=%q: tester = %v, want %v", tc.value, got, tc.want)
 		}
 	}
 }

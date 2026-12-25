@@ -246,7 +246,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPost, Pattern: "/api/specs/transition", Name: "SpecTransition",
-		Description: "Spec lifecycle transition. Body {action, ...}: dispatch/undispatch take paths[] (and run for dispatch) and return per-spec arrays; archive/unarchive/validate/stale/dismiss-stale/force-complete take a single path and return {path, status}.",
+		Description: "Spec lifecycle transition. Body {action, ...}: dispatch and undispatch take paths[] (dispatch also run) and return the specs with their tasks and those left out with a code and a message; validate, stale, unstale, dismiss-stale, force-complete, archive, unarchive and migrate take one path and return {path, status}. workspace names the folder that the paths are relative to.",
 		Tags:        []string{"specs"},
 	},
 
@@ -383,7 +383,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPost, Pattern: "/api/agent/tool/update_task_prompt", Name: "UpdateTaskPromptTool",
-		Description: "Tool endpoint: update a task's prompt from a task-mode agent session.",
+		Description: "Change a task's prompt in the name of a task-mode agent session, for scripts.",
 		Tags:        []string{"agent"},
 	},
 

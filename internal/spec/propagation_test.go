@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
 )
 
 func TestNormalizeAffect(t *testing.T) {
@@ -122,52 +121,47 @@ func TestAffectsImpact_ArchivedExcluded(t *testing.T) {
 	}
 }
 
-func TestFanOutStale(t *testing.T) {
-	dir := t.TempDir()
-	// Statuses chosen to exercise legal/illegal transitions to stale.
-	files := map[string]Status{
-		"validated.md": StatusValidated, // → stale (legal)
-		"complete.md":  StatusComplete,  // → stale (legal)
-		"vague.md":     StatusVague,     // vague → stale is illegal; skipped
-		"stale.md":     StatusStale,     // already stale; same-to-same skipped
-		"archived.md":  StatusArchived,  // skipped (archived)
+// TestSpreadStale marks the specs that may become stale, once each, and leaves
+// the others as they are.
+func TestSpreadStale(t *testing.T) {
+	folder := t.TempDir()
+	dir := filepath.Join(folder, "specs", "local")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
 	}
-	specs := make(map[string]*Spec, len(files))
-	resolve := func(p string) string { return filepath.Join(dir, filepath.Base(p)) }
-	for name, st := range files {
-		writeStatusSpec(t, dir, name, st)
-		key := "local/" + name
-		specs[key] = &Spec{Status: st}
+	want := map[string]Status{ // status after
+		"validated.md": StatusStale,
+		"complete.md":  StatusStale,
+		"vague.md":     StatusVague,
+		"stale.md":     StatusStale,
+		"archived.md":  StatusArchived,
 	}
-	tree := buildTestTree(specs)
-
-	impacted := []string{
-		"local/validated.md", "local/complete.md", "local/vague.md",
-		"local/stale.md", "local/archived.md",
+	impacted := []string{"specs/local/gone.md", "specs/local/validated.md"}
+	for name, before := range map[string]Status{
+		"validated.md": StatusValidated,
+		"complete.md":  StatusComplete,
+		"vague.md":     StatusVague,
+		"stale.md":     StatusStale,
+		"archived.md":  StatusArchived,
+	} {
+		writeStatusSpec(t, dir, name, before)
+		impacted = append(impacted, "specs/local/"+name)
 	}
-	now := time.Date(2026, 6, 25, 0, 0, 0, 0, time.UTC)
-	applied, err := FanOutStale(tree, impacted, resolve, now)
-	if err != nil {
-		t.Fatalf("FanOutStale: %v", err)
+	written := SpreadStale(folder, func(*Tree) []string { return impacted })
+	if !slices.Equal(written, []string{"specs/local/complete.md", "specs/local/validated.md"}) {
+		t.Errorf("wrote %v, want the complete and the validated spec", written)
 	}
-	want := []string{"local/complete.md", "local/validated.md"}
-	if !slices.Equal(applied, want) {
-		t.Fatalf("applied = %v, want %v", applied, want)
-	}
-	// The two legal transitions must have actually been written to disk.
-	for _, name := range []string{"validated.md", "complete.md"} {
-		s, perr := ParseFile(filepath.Join(dir, name))
-		if perr != nil {
-			t.Fatalf("parse %s: %v", name, perr)
+	for name, status := range want {
+		s, err := ParseFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
 		}
-		if s.Status != StatusStale {
-			t.Errorf("%s status = %q, want stale", name, s.Status)
+		if s.Status != status {
+			t.Errorf("%s is %q, want %q", name, s.Status, status)
 		}
 	}
-	// vague stays vague (illegal transition not applied).
-	s, _ := ParseFile(filepath.Join(dir, "vague.md"))
-	if s.Status != StatusVague {
-		t.Errorf("vague.md should be untouched, got %q", s.Status)
+	if got := SpreadStale(t.TempDir(), func(*Tree) []string { return impacted }); got != nil {
+		t.Errorf("wrote %v in a folder without specs", got)
 	}
 }
 
