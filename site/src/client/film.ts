@@ -8,6 +8,7 @@ export function mountFilm(): void {
   if (!box) return;
   const video = box.querySelector('video')!;
   const play = box.querySelector<HTMLButtonElement>('.film-play')!;
+  const stills = box.querySelectorAll<HTMLImageElement>('.film-still');
   const parts = [...box.querySelectorAll<HTMLButtonElement>('[data-part]')];
   const recordings = JSON.parse(box.dataset.parts!) as Record<string, Recording>;
   const narrow = matchMedia('(max-width: 640px)');
@@ -33,6 +34,9 @@ export function mountFilm(): void {
       return source;
     }));
     video.poster = file('webp');
+    // The page comes with the light stills. One lies below the film and shows at an
+    // edge that falls between two pixels of the screen.
+    for (const still of stills) still.src = file('webp');
     video.hidden = play.hidden = false;
     video.load();
     if (part > 0 || within > 0) video.currentTime = now().parts[part] + within;

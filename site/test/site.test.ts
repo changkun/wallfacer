@@ -38,6 +38,13 @@ describe('the built site', () => {
     expect(files.filter((f) => !/\.[a-z0-9]{8,}\.[a-z0-9]+$/.test(f))).toEqual([]);
   });
 
+  // Fitted into the frame, the dark film leaves a line at its side that shows the light still.
+  test('fills the frame of the film with the still and the film', async () => {
+    const style = (await readdir(join(out, 'a'))).find((f) => f.startsWith('style.'))!;
+    const css = await Bun.file(join(out, 'a', style)).text();
+    expect(css.match(/\.film-frame > :is\(img, video\) \{[^}]*\}/)?.[0]).toContain('object-fit: cover');
+  });
+
   test('keeps the English pages in English, but for the way to the other edition', () => {
     for (const [path, html] of pages) {
       if (path === zh.path) continue;

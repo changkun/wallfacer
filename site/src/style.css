@@ -97,7 +97,9 @@ section.hero { margin-top: clamp(36px, 6vw, 68px); }
 
 section.film { margin-top: 52px; }
 .film-frame { position: relative; overflow: hidden; aspect-ratio: var(--desktop); border: 1px solid var(--line); border-radius: 12px; background: var(--sunk); box-shadow: var(--shadow); }
-.film-frame > :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The border makes the inside of the frame a little wider than the film. Fitted into
+   it, the film would leave a line at its side, where the still below it shows. */
+.film-frame > :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .film-frame video { cursor: pointer; }
 .film-frame [hidden], .narrow-only { display: none; }
 .film-play { position: absolute; right: 14px; bottom: 14px; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font-size: 18px; }
