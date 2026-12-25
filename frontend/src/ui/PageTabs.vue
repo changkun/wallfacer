@@ -52,4 +52,13 @@ async function onKey(e: KeyboardEvent) {
 .page-tabs > .tab {
   margin-bottom: 0;
 }
+/* Closer together, so that the five tabs of Settings fit a phone. */
+@media (max-width: 480px) {
+  .page-tabs {
+    gap: 0;
+  }
+  .page-tabs > .tab {
+    padding: 0 8px;
+  }
+}
 </style>
