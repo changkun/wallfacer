@@ -1,7 +1,7 @@
 // The types of what the server sends. Those that the server's Go types are
 // written out to come from types.gen.ts; the rest is still kept by hand here.
 export type {
-  ServerSettings as ServerConfig, KeyedWorkspace as WorkspaceGroup, AgentDefinition as Agent, ArtifactInfo, ArtifactList, ChatAcknowledgement, ChatCommand, ChatMessage, ChatMode, ChatOutcome, ChatPromptUndoResult,
+  ServerSettings as ServerConfig, SignInPage, KeyedWorkspace as WorkspaceGroup, AgentDefinition as Agent, ArtifactInfo, ArtifactList, ChatAcknowledgement, ChatCommand, ChatMessage, ChatMode, ChatOutcome, ChatPromptUndoResult,
   ChatSession, ChatSessionList, ChatUndoResult, CoordinationOptIn, CoordinationState, CoordinationStatus, DefinitionProblem, DocEntry,
   ExecutionEnvironment, FailureCategory, FileEntry, FileSaved, FlowDefinition as Flow, FlowStep, FoldersChanged, Graph, GraphEdge, GraphNode, HarnessID,
   RetryRecord, ReviewOutcome, SandboxActivity, SpanResult, SpecComment, SpecCommentList, SpecCommentThread, SpecDispatchResult, SpecGroup, SpecHeader,
