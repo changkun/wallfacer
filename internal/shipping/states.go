@@ -66,7 +66,7 @@ type place struct {
 }
 
 // Get returns what is known about p, not older than age unless the host cannot
-// be asked now. tag is the newest release and pulls are the IDs of the pull
+// be asked now. tag is the newest release, or empty for whoever does not need it, and pulls are the IDs of the pull
 // requests that are wanted whatever became of them. Another tag or another pull
 // request is asked for at once.
 func (s *States) Get(ctx context.Context, p Place, tag string, pulls []string, age time.Duration) Known {
@@ -120,7 +120,7 @@ func (p *place) fresh(tag string, pulls []string, age time.Duration) (Known, boo
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := time.Now()
-	same := p.tag == tag && !slices.ContainsFunc(pulls, func(id string) bool { return !slices.Contains(p.asked, id) })
+	same := (tag == "" || p.tag == tag) && !slices.ContainsFunc(pulls, func(id string) bool { return !slices.Contains(p.asked, id) })
 	return p.known, now.Before(p.again) || same && now.Sub(p.tried) < age
 }
 

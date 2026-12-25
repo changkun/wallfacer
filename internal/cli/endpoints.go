@@ -194,6 +194,11 @@ func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs, cloudMo
 		// Git workspace operations.
 		"GetShipping":      {board: (*handler.Board).GetShipping},
 		"MakeRelease":      {board: (*handler.Board).MakeRelease},
+		"ReleaseRuns":      {board: (*handler.Board).ReleaseRuns},
+		"ShippingChecks":   {board: (*handler.Board).ShippingChecks},
+		"ShippingCheckLog": {board: (*handler.Board).ShippingCheckLog},
+		"RunCheckAgain":    {board: (*handler.Board).RunCheckAgain},
+		"MergePull":        {board: (*handler.Board).MergePull},
 		"GitStatus":        {board: (*handler.Board).GitStatus},
 		"GitStatusStream":  {board: (*handler.Board).GitStatusStream},
 		"GitPush":          {board: (*handler.Board).GitPush},

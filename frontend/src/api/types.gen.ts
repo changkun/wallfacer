@@ -198,6 +198,16 @@ export interface CheckCounts {
   no_result: number;
 }
 
+/** checkList has the checks of a commit, those that failed first. */
+export interface CheckList {
+  checks: Check[] | null;
+}
+
+/** checkLog is the end of the log of a check. */
+export interface CheckLog {
+  log: string;
+}
+
 /** A CheckState is how a check stands, in the words of the console. */
 export type CheckState = 'failed' | 'no_result' | 'passed' | 'running';
 
@@ -511,6 +521,20 @@ export interface MergeQueuePlace {
   seconds: number;
   fails: boolean;
 }
+
+/**
+ * A mergeRequest says what the person saw when they pressed: the pull request with
+ * its last commit, and what the button said it does.
+ */
+export interface MergeRequest {
+  folder: string;
+  number: number;
+  head: string;
+  way: MergeWay;
+}
+
+/** A MergeWay is how a pull request gets into its branch. */
+export type MergeWay = 'now' | 'queue' | 'when_ready';
 
 /**
  * A Message is something said to a task. It waits on the task until its agent
@@ -883,6 +907,20 @@ export interface ShippingComing {
 }
 
 /**
+ * Deployed is the last deployment to an environment. State is passed for one that
+ * runs there now.
+ */
+export interface ShippingDeployment {
+  environment: string;
+  commit: string;
+  at: string;
+  url: string;
+  state: CheckState;
+  /** for an approval on the host */
+  waits: boolean;
+}
+
+/**
  * FailureNote says since when the branch fails, and whose work can be the
  * reason.
  */
@@ -937,6 +975,11 @@ export interface ShippingPull {
   ready: boolean;
   auto: boolean;
   queue: MergeQueuePlace | null;
+  /**
+   * Merge is what a press on "Merge" does, or empty when there is nothing to
+   * press.
+   */
+  merge?: MergeWay;
 }
 
 /** Released is one release. */
@@ -978,6 +1021,8 @@ export interface ShippingRepository {
   next: string[] | null;
   releasable: string;
   releases: ShippingRelease[] | null;
+  /** Deployed has the last deployment to each environment. */
+  deployed: ShippingDeployment[] | null;
   /**
    * Command makes the release in place of wallfacer, and is empty when it only
    * makes the tag.
@@ -1874,6 +1919,19 @@ export interface WatcherHealth {
   failures?: number;
   retry_at?: string;
   last_reason?: string;
+}
+
+/** A Run is one run of a workflow in Actions. */
+export interface WorkflowRun {
+  name: string;
+  state: CheckState;
+  url: string;
+  at: string;
+}
+
+/** runList has what a tag started. */
+export interface WorkflowRuns {
+  runs: WorkflowRun[] | null;
 }
 
 /**

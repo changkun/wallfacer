@@ -193,3 +193,19 @@ func TestARepositoryThatGitCannotReadSaysSo(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+func TestEachEnvironmentShowsItsLastDeployment(t *testing.T) {
+	r := one(t, shipping.Source{Known: shipping.Known{State: github.State{Deployments: []github.Deployment{
+		{Environment: "production", Commit: "c", Waits: true},
+		{Environment: "staging", Commit: "c", Active: true},
+		{Environment: "production", Commit: "b", Active: true},
+		{Environment: "preview", Commit: "a", Failed: true},
+	}}}})
+	var got []string
+	for _, d := range r.Deployed {
+		got = append(got, fmt.Sprintf("%s %s %s %v", d.Environment, d.Commit, d.State, d.Waits))
+	}
+	if want := "production c running true, staging c passed false, preview a failed false"; strings.Join(got, ", ") != want {
+		t.Errorf("deployed: %s, want %s", strings.Join(got, ", "), want)
+	}
+}

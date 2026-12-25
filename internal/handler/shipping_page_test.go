@@ -32,7 +32,10 @@ type shippingFixture struct {
 	// pulls are the open pull requests.
 	checks map[string]string
 	pulls  []map[string]any
-	asked  int
+	asked  int // how often GitHub was asked for the state of the branch
+	// answers are those to other questions, by their first field.
+	answers map[string]any
+	sent    []map[string]any // with the variables of those questions
 }
 
 func newShippingFixture(t *testing.T, choice workspace.Shipping) *shippingFixture {
@@ -47,7 +50,14 @@ func newShippingFixture(t *testing.T, choice workspace.Shipping) *shippingFixtur
 	address := f.gh.URL + "/o/r.git"
 	git(t, f.repo, "remote", "set-url", "origin", address)
 	git(t, f.repo, "config", "url."+f.origin+".pushInsteadOf", address)
-	f.gh.Graph(func(string, string, map[string]any) any { f.asked++; return f.state(t) })
+	f.gh.Graph(func(field, _ string, vars map[string]any) any {
+		if field == "viewer" {
+			f.asked++
+			return f.state(t)
+		}
+		f.sent = append(f.sent, vars)
+		return f.answers[field]
+	})
 
 	f.api = newManagedAPI(t, f.repo)
 	f.repo = f.folders(t)[0]

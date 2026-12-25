@@ -84,6 +84,9 @@ type Pull struct {
 	Ready      bool               `json:"ready"`
 	Auto       bool               `json:"auto"`
 	Queue      *github.Place      `json:"queue"`
+	// Merge is what a press on "Merge" does, or empty when there is nothing to
+	// press.
+	Merge github.MergeWay `json:"merge,omitempty"`
 }
 
 // Repository is one repository of the workspace, with its branch.
@@ -112,6 +115,8 @@ type Repository struct {
 	Next       []string   `json:"next"`
 	Releasable string     `json:"releasable"`
 	Releases   []Released `json:"releases"`
+	// Deployed has the last deployment to each environment.
+	Deployed []Deployed `json:"deployed"`
 	// Command makes the release in place of wallfacer, and is empty when it only
 	// makes the tag.
 	Command string `json:"command"`
@@ -188,6 +193,19 @@ type Released struct {
 	URL   string    `json:"url"` // its page on the host, or empty
 }
 
+// Deployed is the last deployment to an environment. State is passed for one that
+// runs there now.
+//
+//ts:export ShippingDeployment
+type Deployed struct {
+	Environment string            `json:"environment"`
+	Commit      string            `json:"commit"`
+	At          time.Time         `json:"at"`
+	URL         string            `json:"url"`
+	State       github.CheckState `json:"state"`
+	Waits       bool              `json:"waits"` // for an approval on the host
+}
+
 // A Source is what git and the host know about one repository.
 type Source struct {
 	Folder  string
@@ -240,6 +258,7 @@ func repository(s Source, work []Work) Repository {
 	r := Repository{
 		Folder: s.Folder, Name: s.Name, Branch: s.Branch, URL: s.URL,
 		Next: []string{}, WaitingTotal: s.History.WaitingTotal, Releases: []Released{}, Command: s.Command, Releasing: s.Releasing,
+		Deployed: deployed(s.Known.State.Deployments),
 	}
 	if s.Tags {
 		r.ByTag, r.Next = true, append(r.Next, s.History.Next...)
@@ -268,6 +287,26 @@ func repository(s Source, work []Work) Repository {
 		r.Releases[0].URL = page.URL
 	}
 	return r
+}
+
+// deployed keeps the newest deployment to each environment, of all with the newest
+// first.
+func deployed(all []github.Deployment) []Deployed {
+	list := []Deployed{}
+	for _, d := range all {
+		if slices.ContainsFunc(list, func(known Deployed) bool { return known.Environment == d.Environment }) {
+			continue
+		}
+		last := Deployed{Environment: d.Environment, Commit: d.Commit, At: d.At, URL: d.URL, State: github.CheckRunning, Waits: d.Waits}
+		switch {
+		case d.Active:
+			last.State = github.CheckPassed
+		case d.Failed:
+			last.State = github.CheckFailed
+		}
+		list = append(list, last)
+	}
+	return list
 }
 
 // releasable is the newest commit that waits and whose checks passed. Where
@@ -381,7 +420,7 @@ func (p *Page) coming(s Source, work []Work) {
 		c := Coming{Repository: s.Name, Task: &w.Task, Place: w.Place, Step: w.Step}
 		if i := slices.IndexFunc(s.Known.State.Pulls, w.has); i >= 0 {
 			inTask[s.Known.State.Pulls[i].ID] = true
-			c.Pull = pullOf(s.Known.State.Pulls[i])
+			c.Pull = s.pull(s.Known.State.Pulls[i])
 		}
 		if c.Place > 0 || c.Pull != nil {
 			p.Coming = append(p.Coming, c)
@@ -394,16 +433,17 @@ func (p *Page) coming(s Source, work []Work) {
 		case inTask[pull.ID]:
 			mine++
 		default:
-			p.Others = append(p.Others, Coming{Repository: s.Name, Pull: pullOf(pull)})
+			p.Others = append(p.Others, Coming{Repository: s.Name, Pull: s.pull(pull)})
 		}
 	}
 	p.OthersTotal += max(s.Known.State.PullsTotal-mine, 0)
 }
 
-func pullOf(p github.Pull) *Pull {
+func (s Source) pull(p github.Pull) *Pull {
 	return &Pull{
 		Number: p.Number, Title: p.Title, URL: p.URL, Author: p.Author, Draft: p.Draft, Head: p.Head, Checks: p.Checks,
 		Review: p.Review, AskedBy: append([]string{}, p.AskedBy...), WaitsForMe: p.WaitsForMe, Conflict: p.Conflict, Ready: p.Ready, Auto: p.Auto, Queue: p.Queue,
+		Merge: s.Known.State.Rules.WayToMerge(p),
 	}
 }
 

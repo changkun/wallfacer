@@ -267,11 +267,13 @@ func (p *Partial) missing() []string {
 }
 
 // A Run is one run of a workflow in Actions.
+//
+//ts:export WorkflowRun
 type Run struct {
-	Name  string
-	State CheckState
-	URL   string
-	At    time.Time
+	Name  string     `json:"name"`
+	State CheckState `json:"state"`
+	URL   string     `json:"url"`
+	At    time.Time  `json:"at"`
 }
 
 // RunsOf returns what the push of tag started.

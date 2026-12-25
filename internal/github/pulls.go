@@ -278,6 +278,8 @@ func (p pullREST) pull() Pull {
 }
 
 // A MergeWay is how a pull request gets into its branch.
+//
+//ts:export MergeWay
 type MergeWay string
 
 // The ways to merge.
@@ -286,6 +288,22 @@ const (
 	MergeWhenReady MergeWay = "when_ready" // GitHub does it when its rules are met
 	MergeQueued    MergeWay = "queue"
 )
+
+// WayToMerge returns what a press on "Merge" does to p by the rules of its branch,
+// or "" when p is on its way already or cannot be merged as it is.
+func (r Rules) WayToMerge(p Pull) MergeWay {
+	switch {
+	case p.State != PullOpen, p.Draft, p.Conflict, p.Queue != nil, p.Auto:
+		return ""
+	case p.Ready && !r.Queue:
+		return MergeNow
+	case r.Auto && !p.Ready:
+		return MergeWhenReady
+	case r.Queue:
+		return MergeQueued
+	}
+	return ""
+}
 
 // Merge merges the pull request in one of the ways, if its last commit is still
 // head: nobody has seen what was pushed since.

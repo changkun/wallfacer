@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 154,
+  "route_count": 159,
   "routes": [
     {
       "method": "GET",
@@ -710,6 +710,56 @@
       "description": "Make a release of a commit with a tag, or with the command of the repository. The answer comes when it is made.",
       "tags": [
         "shipping"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/runs",
+      "name": "ReleaseRuns",
+      "description": "What the push of the version tag started on GitHub.",
+      "tags": [
+        "shipping",
+        "github"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/checks",
+      "name": "ShippingChecks",
+      "description": "The checks of a commit in a folder of the workspace, those that failed first. pull is the number of its pull request, if any.",
+      "tags": [
+        "shipping",
+        "github"
+      ]
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/checks/{job}/log",
+      "name": "ShippingCheckLog",
+      "description": "The end of the log of a check in Actions, up to its last error.",
+      "tags": [
+        "shipping",
+        "github"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/checks/{job}/rerun",
+      "name": "RunCheckAgain",
+      "description": "Run a check in Actions once more.",
+      "tags": [
+        "shipping",
+        "github"
+      ]
+    },
+    {
+      "method": "POST",
+      "pattern": "/api/o/{org}/w/{workspace}/shipping/merge",
+      "name": "MergePull",
+      "description": "Merge an open pull request now, when it is ready, or through the merge queue. It is refused when the pull request has a newer commit than the request names.",
+      "tags": [
+        "shipping",
+        "github"
       ]
     },
     {

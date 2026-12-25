@@ -336,3 +336,32 @@ func TestALimitSaysWhenToAskAgain(t *testing.T) {
 		t.Errorf("asks again in %v", wait)
 	}
 }
+
+func TestTheButtonFollowsTheRulesOfTheBranch(t *testing.T) {
+	open := github.Pull{State: github.PullOpen}
+	ready := github.Pull{State: github.PullOpen, Ready: true}
+	queue, auto := github.Rules{Queue: true}, github.Rules{Auto: true}
+	both := github.Rules{Queue: true, Auto: true}
+	for i, c := range []struct {
+		rules github.Rules
+		pull  github.Pull
+		want  github.MergeWay
+	}{
+		{github.Rules{}, ready, github.MergeNow},
+		{github.Rules{}, open, ""},
+		{auto, ready, github.MergeNow},
+		{auto, open, github.MergeWhenReady},
+		{queue, ready, github.MergeQueued},
+		{queue, open, github.MergeQueued},
+		{both, open, github.MergeWhenReady}, // GitHub puts it into the queue then
+		{both, github.Pull{State: github.PullOpen, Ready: true, Draft: true}, ""},
+		{both, github.Pull{State: github.PullOpen, Conflict: true}, ""},
+		{both, github.Pull{State: github.PullOpen, Auto: true}, ""},
+		{both, github.Pull{State: github.PullOpen, Queue: &github.Place{Position: 1}}, ""},
+		{auto, github.Pull{State: github.PullMerged, Ready: true}, ""},
+	} {
+		if got := c.rules.WayToMerge(c.pull); got != c.want {
+			t.Errorf("%d: %q, want %q", i, got, c.want)
+		}
+	}
+}

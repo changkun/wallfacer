@@ -493,6 +493,31 @@ var Routes = []Route{
 		Description: "Make a release of a commit with a tag, or with the command of the repository. The answer comes when it is made.",
 		Tags:        []string{"shipping"},
 	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/runs", Name: "ReleaseRuns",
+		Description: "What the push of the version tag started on GitHub.",
+		Tags:        []string{"shipping", "github"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/checks", Name: "ShippingChecks",
+		Description: "The checks of a commit in a folder of the workspace, those that failed first. pull is the number of its pull request, if any.",
+		Tags:        []string{"shipping", "github"},
+	},
+	{
+		Method: http.MethodGet, Pattern: InWorkspace + "/shipping/checks/{job}/log", Name: "ShippingCheckLog",
+		Description: "The end of the log of a check in Actions, up to its last error.",
+		Tags:        []string{"shipping", "github"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/shipping/checks/{job}/rerun", Name: "RunCheckAgain",
+		Description: "Run a check in Actions once more.",
+		Tags:        []string{"shipping", "github"},
+	},
+	{
+		Method: http.MethodPost, Pattern: InWorkspace + "/shipping/merge", Name: "MergePull",
+		Description: "Merge an open pull request now, when it is ready, or through the merge queue. It is refused when the pull request has a newer commit than the request names.",
+		Tags:        []string{"shipping", "github"},
+	},
 
 	{
 		Method: http.MethodGet, Pattern: InWorkspace + "/git/status", Name: "GitStatus",
