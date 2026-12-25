@@ -78,6 +78,10 @@ committed: the commit log already holds that.
 - `POST /api/routines` keeps a title, criteria, model, harness and limits, and
   gives them to the tasks the routine creates.
 
+- `GET /api/me` of `wallfacer web` answers a signed-out caller with the error
+  format of every other route and the code `sign_in_required`. The status is
+  still 401.
+
 ### Fixed
 
 - A task on several repositories is merged into all of them or into none.
