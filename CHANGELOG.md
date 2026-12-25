@@ -265,6 +265,9 @@ you could do before you can still do.
 
 - A task that goes on after its limit was raised is no longer marked as having
   used up its budget.
+- The check of the live site after a release asks for addresses that the site
+  has. It asked for one of the board, got 404 and stopped the release.
+
 - The sandbox proxy works on a server that has a server key. The key was asked
   for first, so the token of a sandbox was refused before the proxy saw it.
 
