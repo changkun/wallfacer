@@ -10,29 +10,35 @@ committed: the commit log already holds that.
 
 ## Unreleased
 
-If you run `wallfacer web` or a server in cloud mode, read this section before you
-update. For everybody else little changes.
+A folder is opened directly as a workspace, archived things can be told from the
+others, and only the area under the pointer scrolls. Wallfacer has a new website:
+<https://changkun.de/tools/wallfacer/>.
+
+If you run `wallfacer web` or a server in cloud mode, read "Servers" below before
+you update.
+
+### Workspaces
+
+- **Open a folder…** in the menu at the top of the navigation opens the folder
+  window of your system, and the folder you choose is opened at once. If it has a
+  workspace, you get that one.
+
+- The menu lists the workspaces with the one opened last first. Its field finds
+  one by name or folder, and opens the folder of a path you type, such as
+  `~/projects/my-app`. The arrow keys, Enter and Escape work in it.
+
+- The form for a new workspace and the list that walked through the folders of
+  the computer are gone. More folders are added in the settings of a workspace.
+
+- When a folder cannot be opened, the message says whether the path leads to
+  nothing, to a file, or to a folder that Wallfacer may not read.
+
+- API: `POST /api/workspaces/open` opens the workspace of a folder and makes one
+  if there is none. `GET /api/workspaces` gives `opened_at` for each workspace and
+  `folder_window`. The routes `browse`, `mkdir` and `rename` under
+  `/api/workspaces` and `workspace_browser_path` in `GET /api/config` are removed.
 
 ### Changed
-
-- No address of a comment server is built in any more. Comments on specs still
-  went to the public server that was switched off in October 2026, so Plan only
-  said that the connection was down. Without `WALLFACER_COORDINATION_URL`
-  Wallfacer now connects to nothing, and the line under a spec says that comments
-  need a server and leads to the part of the guide that explains how to run one.
-
-- `wallfacer web` is the server for these comments and nothing else. The website,
-  the sign-in and the pages it served are gone, and `AUTH_CLIENT_SECRET`,
-  `AUTH_REDIRECT_URL` and `AUTH_COOKIE_KEY` mean nothing to it. Opened in a
-  browser, it shows the line that people add to their settings to connect to it.
-
-- `wallfacer run` in cloud mode shows the whole console to somebody who signed in,
-  with its navigation and all pages. It showed the public website, and only a bare
-  board at `/dashboard`. That address now leads to the board.
-
-- The program is about 8 MB smaller, without the website, its pictures and its
-  Chinese font. The website is now at <https://changkun.de/tools/wallfacer/>, with
-  this changelog and the documentation.
 
 - Archived specs and tasks can be told from the others. In Plan they stand below the
   other specs of their track, with a box in place of the dot; in Mission Control
@@ -42,16 +48,19 @@ update. For everybody else little changes.
 
 - The menu of other products at the top of the navigation is gone.
 
-- The install script takes the newest full release. It also took a pre-release if
-  that was newer. `WALLFACER_VERSION` still names any other one.
-
-### Fixed
-
 - In the changes of a task, a press on the number of a line opens a comment, and the
   mark of a comment has its own place. On a phone the marks covered the numbers.
 
+- The install script takes the newest full release. It also took a pre-release if
+  that was newer. `WALLFACER_VERSION` still names any other one.
+
+- The program is about 8 MB smaller, without the old website, its pictures and its
+  Chinese font.
+
+### Fixed
+
 - On a Mac, a scroll beyond the end of a list or a page moved the whole console.
-  Only the part under the pointer gives way now.
+  Only the area under the pointer gives way now.
 
 - The changes of a task are up to date when an agent finishes a short turn, the
   cards say how far they are behind after a merge, and the list of commits no longer
@@ -63,15 +72,32 @@ update. For everybody else little changes.
   that the first start makes, and a sign-in that Claude Code already has, were
   reported as faults.
 
+- A page of the docs that the search finds by its title opens. It led to an address
+  that does not exist.
+
+### Servers
+
+- No address of a comment server is built in any more. Comments on specs still
+  went to the public server that was switched off in October 2026, so Plan only
+  said that the connection was down. Without `WALLFACER_COORDINATION_URL`
+  Wallfacer now connects to nothing, and the line under a spec says that comments
+  need a server and leads to the part of the guide that explains how to run one.
+
 - `WALLFACER_COORDINATION` and `WALLFACER_COORDINATION_URL` work in
   `~/.wallfacer/.env` as well. They were read from the environment only.
+
+- `wallfacer web` is the server for these comments and nothing else. The website,
+  the sign-in and the pages it served are gone, and `AUTH_CLIENT_SECRET`,
+  `AUTH_REDIRECT_URL` and `AUTH_COOKIE_KEY` mean nothing to it. Opened in a
+  browser, it shows the line that people add to their settings to connect to it.
 
 - `wallfacer web` accepts only sign-ins that were made for Wallfacer. With neither
   `AUTH_AUDIENCE` nor `AUTH_CLIENT_ID` set, it took a sign-in that was made for any
   other service of latere.ai.
 
-- A page of the docs that the search finds by its title opens. It led to an address
-  that does not exist.
+- `wallfacer run` in cloud mode shows the whole console to somebody who signed in,
+  with its navigation and all pages. It showed the old website, and only a bare
+  board at `/dashboard`. That address now leads to the board.
 
 - The console of a server in cloud mode no longer sends measurements of the browser
   to an address that does not exist.

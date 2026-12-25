@@ -374,7 +374,7 @@ In the code: the three routes of `/api/instructions` do not exist. `AGENTS.md` i
 
 | Endpoint | V | E | A | Notes |
 |---|:-:|:-:|:-:|---|
-| `GET /api/workspaces/browse` | - | - | ✓ | Reveals server filesystem layout |
+| `POST /api/workspaces/open` | - | - | ✓ | Makes a workspace of any folder of the server |
 | `POST /api/workspaces/{id}/activate` | - | - | ✓ | Opening a workspace affects every member |
 
 ### Git Operations

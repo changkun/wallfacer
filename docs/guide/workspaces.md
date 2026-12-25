@@ -4,15 +4,19 @@ A workspace holds the folders that belong to one project, and everything Wallfac
 
 ## Switching
 
-The button at the top of the navigation names the open workspace. Its menu lists all of them, with what is going on in each, and opens the one you choose. Tasks that run in the other one go on; the [automation](automation.md) takes no new step there until you open it again. The dot on the button shows the connection to the server.
+The button at the top of the navigation names the open workspace. Its menu lists all of them, the one you opened last first, with what is going on in each, and opens the one you choose. Type in the field above the list to find one by its name or its folder. The arrow keys go through the list, and Enter opens the marked one.
+
+Tasks that run in the other one go on; the [automation](automation.md) takes no new step there until you open it again. The dot on the button shows the connection to the server.
 
 The address of the page contains the workspace, so a link or a bookmark opens the right one.
 
 ## Setting one up
 
-**New workspace** in the menu asks for a folder. You can type its path, search, or walk through the folders; git repositories are marked. Add every folder that belongs to the project, give the workspace a name if you like, and open it. Without a name it is called like its folders.
+**Open a folder…** in the menu opens the folder window of your system. The folder you choose is opened at once. If there is a workspace with this folder alone, you get that one, and otherwise a new one with the name of the folder. You can also type the path into the field of the menu, such as `~/projects/my-app`, and press Enter.
 
-A path can belong to several workspaces. Two workspaces with the same folders still have boards of their own.
+The folder window opens on the computer where Wallfacer runs. It is not available on Windows, on Linux without `zenity`, or when the console is open on another computer. The menu then asks for the path.
+
+A project with several folders gets the others in the settings of the workspace. You can change its name there as well. A folder can belong to several workspaces, and each of them has a board of its own.
 
 ## Changing one
 
@@ -23,7 +27,7 @@ The gear beside a workspace in the menu opens its settings. Every change is save
 | **Name** | What the workspace is called. |
 | **Tasks at the same time** | How many tasks may run here. Without a number, the one under Settings › Execution holds. |
 | **Tests at the same time** | The same for tests. |
-| **Folders** | Add or remove folders. The tasks stay, whatever you change. |
+| **Folders** | Add folders, with the folder window or by their path, or remove them. The tasks stay, whatever you change. |
 | **Delete the workspace…** | Deletes its tasks, with their working copies and branches, their history and its chats for good. The files in its folders stay as they are. |
 
 A workspace that says **needs a folder** was found in the stored data of an older version, without knowing where its project is now. Open its settings and add the folder to use it again.

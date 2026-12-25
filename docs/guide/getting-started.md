@@ -27,7 +27,7 @@ wallfacer run
 
 The console opens in the browser at `http://localhost:8080`. `-addr :9090` chooses another port, and `-no-browser` opens nothing. If something does not work, `wallfacer doctor` checks the setup: a line with `[!]` names something to fix, and one with `[ ]` something optional that is missing.
 
-1. **Choose the folder** the agents should work in. It becomes your first [workspace](workspaces.md). More folders and workspaces can follow later.
+1. **Open the folder** the agents should work in, with the button or by its path. It becomes your first [workspace](workspaces.md). More folders and workspaces can follow later.
 2. **Give Claude Code access to the model**, unless you already use it on this computer: then it keeps its sign-in. Under Settings › Harness you can set a token from `claude setup-token` for a subscription, or an API key. **Test** says whether it works.
 
 ![The board](images/board.png)

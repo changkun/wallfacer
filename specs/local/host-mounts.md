@@ -7,12 +7,9 @@ affects:
   - internal/store/models.go
   - internal/runner/execute.go
   - internal/handler/tasks.go
-  - internal/handler/workspace.go
-  - internal/apicontract/routes.go
   - frontend/src/task/TaskForm.vue
   - frontend/src/task/taskForm.ts
   - frontend/src/task/open/OverviewTab.vue
-  - frontend/src/shell/FolderBrowser.vue
 effort: medium
 created: 2026-03-25
 updated: 2026-12-25
@@ -140,35 +137,6 @@ Each task object in the batch array gains the same `host_mounts` field. Validati
 
 Attempting to modify `host_mounts` on a task in any other status returns `409 Conflict`.
 
-### `GET /api/workspaces/browse` (extend with file listing)
-
-Add an optional query parameter `include_files=true`. When set, the response includes file entries alongside directory entries so the picker can select a file as well as a directory.
-
-Current response shape (unchanged when `include_files` is absent or `false`):
-
-```json
-{
-  "path": "/data",
-  "entries": [
-    { "name": "training-set", "path": "/data/training-set", "is_git_repo": false }
-  ]
-}
-```
-
-Extended response when `include_files=true`:
-
-```json
-{
-  "path": "/data",
-  "entries": [
-    { "name": "training-set", "path": "/data/training-set", "is_git_repo": false, "is_file": false },
-    { "name": "config.json",  "path": "/data/config.json",  "is_git_repo": false, "is_file": true }
-  ]
-}
-```
-
-The `is_file` field is added to `workspaceBrowseEntry` in `internal/handler/workspace.go`. It is `false` for directories and `true` for regular files. Existing callers that do not pass `include_files=true` see no change (files are still filtered out by default). Document the new query param on the browse route in `internal/apicontract/routes.go`.
-
 ---
 
 ## Path Validation
@@ -212,7 +180,7 @@ Below the prompt textarea, add a "Host Paths" section:
 ```
 
 - **Text input**: Accepts an absolute path typed directly.
-- **Browse button**: Opens a picker reusing the folder browser (`frontend/src/shell/FolderBrowser.vue`, `GET /api/workspaces/browse` with `include_files=true`), allowing navigation and selection of a file or directory. The selected path is added to the reference list.
+- **Browse button**: Opens the folder window of the system (`POST /api/workspaces/pick-folder`, in the console `useFolderChoice`). The chosen folder is added to the reference list. The path of a file is typed.
 - **Add button**: Validates the typed path client-side (non-empty, starts with `/`) and adds it to the staged list.
 - **Chips**: Each staged reference displays as a removable chip showing the path (or label if set) and a `×` button.
 - Chips are included as `host_mounts` in the `POST /api/tasks` request body.
@@ -274,10 +242,7 @@ This spec does **NOT** include:
 | `internal/store/models.go` | Add `HostMount` struct, `HostMounts` field on `Task` |
 | `internal/runner/execute.go` | Turn-1 prompt augmentation for host path references; stat-and-omit missing paths |
 | `internal/handler/tasks.go` | Validate `host_mounts` in create/batch/update handlers |
-| `internal/handler/workspace.go` | `include_files` query param and `is_file` field in `BrowseWorkspaces` |
-| `internal/apicontract/routes.go` | Document `include_files` param on browse route |
 | `frontend/src/task/TaskForm.vue`, `taskForm.ts` | Host Paths section in the form of a task: input, browse, chips, include in create/update payload |
-| `frontend/src/shell/FolderBrowser.vue` | Can list and select files as well |
 | `frontend/src/task/open/OverviewTab.vue` | Display host path references in the open task; edit for backlog/waiting |
 
 No changes to `go.mod`, git/worktree logic, or the instructions system. Because the change is prompt-only, `executor.Spec` is unaffected; the references flow through the prompt of the `taskRun` in `execute.go`.

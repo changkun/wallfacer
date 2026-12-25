@@ -41,8 +41,10 @@ remembered. From top to bottom:
 - The name of the product, with the menu to the other products of latere.ai and
   the button that folds the rail.
 - **The workspace** (`WorkspaceMenu.vue`) with the state of the connection. The
-  menu shows the other workspaces and what goes on in them, opens one, and leads
-  to its settings.
+  menu (`WorkspaceList.vue`) shows the workspaces, the one opened last first, and
+  what goes on in them, opens one, and leads to its settings. Its field finds one
+  by name or path and takes the path of another folder; "Open a folder…" opens
+  the folder window of the system. A folder that has no workspace gets one.
 - **Branches** (`WorkspaceBranches.vue`): one row for each folder that is a git
   repository. The branch opens a menu to switch or create one. Beside it stands
   how far it is ahead of the remote or behind it, with the step that evens it

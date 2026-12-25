@@ -18,6 +18,8 @@ So a user can add, remove or move folders without losing the history, and two wo
 
 The record also has the limits for parallel tasks, four of the [automation switches](automation.md#the-watchers), and in `created_by` and `org_id` its owner. Who sees which workspace is decided by `WorkspacesForPrincipal`, see [Sign-in and Identity](auth-and-identity.md).
 
+`opened_at` is when the workspace was last opened. `GET /api/workspaces` sorts by it, the latest first. A record from before this field existed has none and comes after the others, in the order of the file.
+
 A workspace marked `dormant` was found by the migration: its data was there, but no record named it. The user has to set its folders before it can be opened.
 
 ### Opening a Workspace
@@ -31,6 +33,10 @@ A workspace marked `dormant` was found by the migration: its data was there, but
 5. It closes the previous store, unless a task of it is in progress, committing or waiting, or a background job still uses it.
 
 If a step before the third fails, the current workspace stays open.
+
+`POST /api/workspaces/open` takes the path of a folder and opens the workspace that has this folder and no other. `Manager.ForFolder` looks for it among those the caller can see and makes one if there is none, under one lock, so that two requests at the same time make only one. When several have the folder, it takes the one opened last. `~` stands for the home folder of the server's user, here and wherever folders are set.
+
+The path comes from the folder window of the system (`POST /api/workspaces/pick-folder`) or from the user. `folderWindow` in `internal/handler/folderpicker.go` knows where there is no such window, and `folder_window` in the answer of `GET /api/workspaces` tells the console. In the console, `shell/useFolderChoice.ts` does this for the menu, the first page and the settings of a workspace.
 
 Because of the last step, several stores can be open at once. A task belongs to the store that holds it, whichever workspace is on screen. The runner therefore finds the store and the folders of a task with `homeOf` (`internal/runner/home.go`), and must not ask the manager for the current ones. `holdHome` keeps the store open while something runs for a task.
 
