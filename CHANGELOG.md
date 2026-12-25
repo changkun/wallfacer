@@ -729,6 +729,9 @@ you could do before you can still do.
   from the second opened the spec of the first. Each now stands for itself, and
   a task keeps the folder of its spec. `GET /api/graph` names the folder of a
   spec in `workspace`, and a task has it in `spec_source_folder`.
+- The live status of git and the live comments on specs stay connected behind
+  a proxy that closes a quiet connection. Both now send a heartbeat, as the
+  stream of the tasks does.
 
 ## v0.6.1 - 2026-09-26
 
