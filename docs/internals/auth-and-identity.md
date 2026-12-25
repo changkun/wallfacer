@@ -101,3 +101,47 @@ The token file described above belongs to one person, so a server in cloud mode 
 The sign-in is built for latere.ai through `latere.ai/x/pkg/authkit`. Another OpenID Connect provider does not work, because the cookie format, the list of organizations and the sign-out are specific to it.
 
 The server also holds a proxy for sandboxes in the cloud, which [Sandbox Proxy Identity](service-identity.md) describes.
+
+## People and organizations
+
+`internal/server` is the part of a server on which people meet: they sign in, belong to organizations, and connect their computers. The [spec](../../specs/cloud/local-edge-and-server.md) has the reasons. The packages stand by themselves. No command mounts them yet, so `wallfacer web` has no sign-in, and nothing above changes because of them.
+
+| Package | Does |
+|---|---|
+| `internal/signin` | signs a person in with another service and says who they are |
+| `internal/server/directory` | keeps people, sessions, organizations, invitations and computers, in PostgreSQL or in memory |
+| `internal/server` | the routes and cookies over both |
+| `internal/failure` | answers a failed request with a code, a sentence and the cause |
+
+### Services
+
+`signin.Provider` has two methods. `Address` is where the browser goes, and `Finish` reads what it brings back. Between the two stands an `Attempt`: the state, the nonce and the PKCE verifier. The server keeps it in a cookie for ten minutes and removes it when the browser comes back, so an answer counts once and only in the browser that asked.
+
+- **OpenID Connect** (`oidc.go`) reads the discovery document and checks the signature, issuer, audience, end and nonce of the ID token. It asks for `openid profile email`. The access token may be opaque; it is used only where the ID token has no name, to ask for the person. Google is this one with its address filled in.
+- **GitHub** (`github.go`) has no ID token. The person is read from `GET /user`, and the subject is the number of the account, because a login name can go to somebody else. No scope is asked for. A GitHub App therefore works like an OAuth app, and the email address is there only when the account shows it.
+
+The tokens of a service are dropped as soon as the person is known. Access to repositories is no part of a sign-in.
+
+A person is the pair of issuer and subject. Two accounts with the same email address are two people, because a service that does not check addresses would otherwise let one take the place of the other. Somebody who is signed in can add a second account to their own.
+
+### Sessions and rights
+
+- A session is a random id in the cookie `wallfacer_session`. The table has its hash only. It lasts 30 days from its last use. Over TLS the cookies are `Secure` and have the prefix `__Host-`, so that no other server of the domain can set them.
+- The open organization is a field of the person, not of the session or of a token. Going to another one needs no new sign-in.
+- The membership is read for each request. Somebody who was removed gets 404 at the next one, the same as for an organization that does not exist.
+- An organization always has an owner. The last one can neither leave nor become a member. PostgreSQL runs each change as a serializable transaction and repeats it after a conflict, so that two owners who leave at the same moment do not both succeed.
+- A request that changes something is refused when it comes from a page of another site (`http.CrossOriginProtection`). The page to return to after a sign-in has to be a path of this server.
+
+### Computers
+
+A computer proves itself with a token of this server, so that comments do not depend on the service somebody signed in with.
+
+1. `POST /api/edge/join` gives a code, the address where it is confirmed, and a secret. They last ten minutes.
+2. A signed-in person opens the address, compares the code, chooses an organization and confirms.
+3. `POST /api/edge/token` with the secret gives the token, once.
+
+`Server.Edge` reads the token of a request. The person has to be a member of that organization still; otherwise the token is worth nothing. `Coordinator.Serve` takes a connection together with a function that says whether its person may still take part, asks it before each message and at each ping, and ends the connection when the answer is no.
+
+### Trying it
+
+`internal/signin/signintest` has a stand-in for an OpenID Connect service and one for GitHub. They hold the server to the standard: a code works once, for its client and callback, and with its verifier. Both can be told who signs in next, and the first can be told to forge a claim. The tests of `directory` run in memory and, with `WALLFACER_TEST_DATABASE_URL`, against PostgreSQL.

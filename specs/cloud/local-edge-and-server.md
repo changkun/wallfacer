@@ -117,11 +117,15 @@ core has no special case for "nobody".
 ```go
 // A Provider signs a person in through another service.
 type Provider interface {
-	// Start sends the browser to the service. The state comes back unchanged.
-	Start(w http.ResponseWriter, r *http.Request, state string)
+	// Address is where the browser goes to sign in.
+	Address(ctx context.Context, a Attempt) (string, error)
 	// Finish reads the answer that the browser brings back.
-	Finish(r *http.Request) (Identity, error)
+	Finish(ctx context.Context, a Attempt, answer url.Values) (Identity, error)
 }
+
+// An Attempt is one sign-in on its way. The server keeps it in a cookie of the
+// browser that began, and an answer counts for that one only.
+type Attempt struct{ State, Nonce, Verifier string }
 
 // An Identity is what a provider says about a person. Issuer and Subject name
 // them for good; the others can change.
@@ -131,13 +135,26 @@ type Identity struct {
 }
 ```
 
+A provider sees no request and no answer of the server. Cookies, redirects and the
+address to return to are written once, for all of them.
+
 Two implementations are enough:
 
 - **`oidc`** for each service that has a discovery document: latere.ai, Google,
   Keycloak, Entra ID, Okta, Authelia. It checks the ID token and asks for nothing
   that is not in the standard.
 - **`github`**, where the person is read from `GET /user` with the token that the
-  sign-in gives, and the subject is their numeric id.
+  sign-in gives, and the subject is their numeric id. It asks for no scope, so an
+  OAuth app and a GitHub App both work, and the address can be that of a GitHub
+  Enterprise Server.
+
+Google and GitHub are named choices with a button each. For any other service the
+person who runs the server gives an issuer, a client and a name. Several can be on
+at once, and each has a callback address of its own, so that an answer of one is
+not taken for that of another.
+
+A sign-in asks who the person is and for nothing else. Access to repositories, a
+calendar or a drive is a connection of its own, made where it is needed.
 
 **Everything after `Finish` is wallfacer's own.** The session is a random id in a
 cookie and a row in the database. The provider's tokens are not kept. This makes
@@ -161,7 +178,9 @@ missing without harm.
 | `sessions` | The hash of the id, the person, the end |
 | `organizations` | Name, short name for the address |
 | `memberships` | Organization, person, role |
-| `invitations` | The hash of the link, the organization, the end, who used it |
+| `invitations` | The hash of the link, the organization, the end, who made it. A used one is removed |
+| `edge_joins` | A computer that waits for its code to be confirmed, for ten minutes |
+| `edges` | A computer: the hash of its token, the person, the organization |
 
 - **Two roles.** An *owner* manages members, invitations and the organization. A
   *member* does everything else. A third role is added when somebody needs it.
@@ -237,9 +256,15 @@ person's repositories is a connection of its own, kept on the edge:
 1. **Scope and board.** The workspace is in the address, and what belongs to one
    workspace leaves `Handler`. Useful on an edge alone: two workspaces in two tabs.
 2. **Two parts.** `internal/edge` and `internal/server`; the flag goes away.
-3. **Sign-in** with `oidc` and `github`, and wallfacer's sessions.
-4. **Organizations**, invitations and the switch.
-5. **Edges join a server** with its token; comments work for all providers.
+3. **Sign-in** with `oidc` and `github`, and wallfacer's sessions. Built in
+   `internal/signin`, `internal/server` and `frontend/src/server`.
+4. **Organizations**, invitations and the switch. Built in the same places.
+5. **Edges join a server** with its token; comments work for all providers. The
+   server's half is built. The edge's half is not: `wallfacer auth login --server`,
+   and the token in place of that of Latere at the coordinator.
+
+   Steps 3 to 5 are not reachable yet. `wallfacer web` has to mount them, which
+   waits for step 2.
 6. **The board of a team**, in the form that question 1 decides.
 
 ## Tests

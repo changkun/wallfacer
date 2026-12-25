@@ -124,6 +124,8 @@ What happens when the server stops is in [Graceful Shutdown](api-and-transport.m
 
 `stores` holds what several screens need from the server, such as the tasks and the open workspace. `shell` is the frame around the pages, and `harness` shows the output of agents. `router.ts` lists the pages. The build makes one `index.html` of it all, and the server hands that out, at every address that is no file. It writes its version into the page, and its key for a caller who may have it (`internal/webserver`, `internal/cli/console_page.go`).
 
+A server on which people meet has a console of its own in `server`: the sign-in, the account, and the members and invitations of organizations. The page says which one it is for (`server: true` in its configuration), and `main.ts` loads that one only. `edge.ts` is the way into the console of a computer, `server/index.ts` into the other.
+
 The board does not ask again and again for tasks. `shell/useLiveTasks.ts` opens one stream, which sends all tasks once and every change after that.
 
 ## Seeing What Happens
@@ -147,4 +149,5 @@ The board does not ask again and again for tasks. `shell/useLiveTasks.ts` opens 
 | a prompt | `internal/prompts`, see [Prompts](workspaces-and-config.md#prompts) |
 | a setting | `internal/envconfig`, see [Settings](workspaces-and-config.md#settings) |
 | the sign-in | `internal/cli/signin.go`, `internal/cli/middleware.go`, `internal/auth` |
+| the people and organizations of a server | `internal/server`, see [People and organizations](auth-and-identity.md#people-and-organizations) |
 | a screen | its folder in `frontend/src` |
