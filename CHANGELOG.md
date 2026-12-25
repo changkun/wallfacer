@@ -36,11 +36,13 @@ committed: the commit log already holds that.
   knew an id could still read the logs, the diff and the outputs, and start,
   change or delete the task. The same holds for routines and for chats about a
   task.
+
 - Summaries, costs, timings, counts and the debug pages cover only the tasks
   that the person who asks may see, and the live board no longer reports the
   deletion of a hidden task. An agent sees the tasks that the owner of its own
   task may see. Without a signed-in person, the health check of a server in
   cloud mode counts the tasks and names none.
+
 - Taking a spec off the board no longer cancels a task of somebody else, and
   stopping the agent no longer stops its reply in a chat about one.
 
@@ -71,6 +73,11 @@ committed: the commit log already holds that.
   whole server, so they are not available in cloud mode.
 
 ### Changed
+
+- Deleting a workspace also deletes the working copies and the branches of its
+  tasks, unmerged work included, and stops the agents that work on them. The
+  question before it says so. They stayed on the disk and in the repositories,
+  where nothing would remove them any more.
 
 - A routine, the tasks it makes and the tasks made from specs belong to the
   person who made them. They had no owner, so that members of an organization
@@ -109,6 +116,9 @@ committed: the commit log already holds that.
 
 - The connection that shares spec comments no longer sends the name of the
   computer or an identifier of the workspace. The service never used them.
+
+- The pictures of the guide, the website and the README show three weeks of work
+  on a small project, with a running task, a review and costs.
 
 ### The console
 
@@ -286,6 +296,12 @@ you could do before you can still do.
 
 ### Fixed
 
+- What is typed into the terminal right after a shell has ended reaches the shell
+  that takes its place. It could get lost.
+
+- A command that is cut off in the steps of an agent, and the subject of a
+  commit that is cut off under Changes, can be read in full as a tooltip.
+
 - An artifact can be made of several files. The styles, scripts, pictures and
   further pages next to an HTML file were refused, because the browser asked
   for them without the key of the server.
@@ -298,6 +314,7 @@ you could do before you can still do.
 
 - A task that goes on after its limit was raised is no longer marked as having
   used up its budget.
+
 - The **Review** switch is kept with its workspace, like the other switches of
   the automation. It was off again after a restart, and stayed on when another
   workspace was opened.
@@ -699,6 +716,7 @@ you could do before you can still do.
 - A client on another host needs the server key to reach the API of a local
   instance whatever account it is signed in with; a sign-in stands in for the
   key only on the machine Wallfacer runs on, and on a cloud-mode deployment.
+
 - `wallfacer status` and `wallfacer spec` write colors only to a terminal, and
   none when `NO_COLOR` is set. Escape codes no longer end up in a file or in the
   next command of a pipe, and `wallfacer status -watch` clears the screen only
@@ -759,10 +777,6 @@ you could do before you can still do.
   in what the test and the review are shown. They were left out, and were
   committed unseen.
 
-- Deleting a workspace also removes the working copies and the branches of its
-  tasks, and stops the agents that work on them. They stayed on the disk and in
-  the repositories, where nothing would remove them any more.
-
 - The harness that the console names for a task without one of its own is the
   one that runs it. With only a default model for Codex in the settings it named
   Codex while Claude ran, and it did not regard the harness set for
@@ -784,6 +798,7 @@ you could do before you can still do.
   from the second opened the spec of the first. Each now stands for itself, and
   a task keeps the folder of its spec. `GET /api/graph` names the folder of a
   spec in `workspace`, and a task has it in `spec_source_folder`.
+
 - The live status of git and the live comments on specs stay connected behind
   a proxy that closes a quiet connection. Both now send a heartbeat, as the
   stream of the tasks does.
