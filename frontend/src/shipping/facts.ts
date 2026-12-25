@@ -51,16 +51,19 @@ export function people(names: string[]): string {
   return `${names[0]} and ${names.length - 1} others`;
 }
 
+/** ", about 6 min", or nothing when GitHub does not say how long it takes. */
+export const queueLeft = (seconds: number) => (seconds ? `, about ${duration(Math.max(1, Math.round(seconds / 60)) * 60_000)}` : '');
+export const askedText = (pull: Full<ShippingPull>) => (pull.asked_by.length ? `${people(pull.asked_by)} asked for changes` : 'Changes are asked for');
+
 function ofPull(pull: Full<ShippingPull>, branch: string): Fact {
   const { checks } = pull;
   if (pull.queue) {
-    if (pull.queue.fails) return { dot: 'err', text: 'Failed in the merge queue' };
-    const left = pull.queue.seconds ? `, about ${duration(Math.max(1, Math.round(pull.queue.seconds / 60)) * 60_000)}` : '';
-    return { dot: 'run', text: `${nth(pull.queue.position)} in the merge queue${left}` };
+    return pull.queue.fails ? { dot: 'err', text: 'Failed in the merge queue' }
+      : { dot: 'run', text: `${nth(pull.queue.position)} in the merge queue${queueLeft(pull.queue.seconds)}` };
   }
   if (pull.conflict) return { dot: 'err', text: `Conflicts with ${branch}` };
   if (checks.failed) return { dot: 'err', text: `${checks.failed} of ${plural(all(checks), 'check')} failed` };
-  if (pull.review === 'changes_requested') return { dot: 'warn', text: pull.asked_by.length ? `${people(pull.asked_by)} asked for changes` : 'Changes are asked for' };
+  if (pull.review === 'changes_requested') return { dot: 'warn', text: askedText(pull) };
   if (checks.running) return { dot: 'run', text: `${checks.passed} of ${plural(all(checks), 'check')} passed` };
   if (pull.waits_for_me) return { dot: 'warn', text: 'Waits for your review' };
   if (pull.draft) return { dot: 'none', text: 'Draft' };
@@ -71,7 +74,7 @@ function ofPull(pull: Full<ShippingPull>, branch: string): Fact {
 }
 
 /** What holds a piece of work up. branch is the one it is on its way to. */
-export function factOf(work: Coming, branch: string): Fact {
+export function factOf(work: Pick<Coming, 'place' | 'step' | 'pull'>, branch: string): Fact {
   if (work.place === 1 && work.step) return { dot: 'run', text: STEP[work.step] };
   if (work.place) return { dot: 'none', text: `${nth(work.place)} in line` };
   return work.pull ? ofPull(work.pull, branch) : { dot: 'none', text: '' };
@@ -82,7 +85,11 @@ export function mergeable(pull: Full<ShippingPull>): pull is Full<ShippingPull> 
   return !!pull.merge && !pull.checks.failed && pull.review !== 'changes_requested';
 }
 
-export const hasChecks = (checks: CheckCounts) => all(checks) > 0;
+/** What a row has below it, when it has something. */
+export function moreOf(pull: Full<ShippingPull> | null): string | undefined {
+  const parts = [pull?.reviews && 'Reviews', pull && all(pull.checks) && 'Checks'].filter(Boolean);
+  return parts.length === 2 ? 'Reviews and checks' : parts[0] || undefined;
+}
 
 /** How far that is what a tag started; nothing when it started nothing. */
 export function runsFact(runs: WorkflowRun[]): Fact | undefined {

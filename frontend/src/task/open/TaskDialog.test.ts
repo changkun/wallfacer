@@ -28,7 +28,7 @@ async function open(over: Partial<TaskRecord> = {}, answers: Record<string, unkn
   const at = `/tasks/${task.id}`;
   const server = serve({
     [`GET ${at}/events`]: [], [`GET ${at}/spans`]: { spans: [] }, [`GET ${at}/turn-usage`]: [], [`GET ${at}/commits`]: [],
-    [`GET ${at}/diff`]: { diff: '', behind_counts: {} }, [`GET ${at}/oversight`]: { status: 'pending' }, [`GET ${at}/pr`]: { repository: '', branch: '', branch_on_github: false, pull_request: null }, [`GET ${at}/review/transcript`]: { session_id: '', running: false, forks: [] },
+    [`GET ${at}/diff`]: { diff: '', behind_counts: {} }, [`GET ${at}/oversight`]: { status: 'pending' }, [`GET ${at}/pr`]: { repository: '', branch: '', branch_on_github: false, pull_request: null }, [`GET ${at}/shipping`]: { ways: [] }, [`GET ${at}/review/transcript`]: { session_id: '', running: false, forks: [] },
     ...answers,
   });
   const close = vi.fn();
@@ -318,42 +318,6 @@ describe('beside the task', () => {
     expect(document.querySelector('.side__bar i')!.className).toBe('is-mid');
     expect(fact('Folder')).toBe('greeting');
     expect(fact('Tags')).toBe('priority:high');
-    expect(says()).not.toContain('Pull request');
-  });
-
-  const pull = { number: 7, title: 'Greet', state: 'open', html_url: 'https://github.com/o/r/pull/7' };
-
-  it('stands its pull request, which can be opened and commented', async () => {
-    const { server } = await open({ branch_name: 'task/1' }, {
-      'GET /tasks/t1/pr': { repository: 'o/r', branch: 'task/1', branch_on_github: true, pull_request: null }, 'POST /tasks/t1/pr': pull, 'POST /tasks/t1/pr/comment': {},
-    });
-    await press('Open a pull request');
-    expect(control(/#7 Greet/).getAttribute('href')).toBe(pull.html_url);
-    await fill(document.querySelector('[aria-label="Comment on the pull request"]')!, 'Ready');
-    await press('Post');
-    expect(server.sent('POST /tasks/t1/pr/comment')).toEqual([{ body: 'Ready' }]);
-  });
-
-  it('tells to push the branch first, and looks again', async () => {
-    let there = false;
-    await open({ branch_name: 'task/1' }, {
-      'GET /tasks/t1/pr': () => ({ repository: 'o/r', branch: 'task/1', branch_on_github: there, pull_request: null }),
-    });
-    expect(says()).toContain('git push origin task/1');
-    expect(() => control('Open a pull request')).toThrow();
-    there = true;
-    await press('Look again');
-    expect(control('Open a pull request')).toBeTruthy();
-  });
-
-  it('tells how to connect GitHub', async () => {
-    await open({ branch_name: 'task/1' }, { 'GET /tasks/t1/pr': new Refusal(401, 'Not connected', 'github_not_connected') });
-    expect(says()).toContain('Connect GitHub under Settings to open one from here.');
-    expect(alerts()).toEqual([]);
-  });
-
-  it('offers no pull request for what is merged already', async () => {
-    await open({ status: 'done', branch_name: 'task/1' }, { 'GET /tasks/t1/pr': { repository: 'o/r', branch: 'task/1', branch_on_github: true, pull_request: null } });
     expect(says()).not.toContain('Pull request');
   });
 });

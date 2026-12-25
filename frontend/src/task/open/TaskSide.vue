@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Beside the open task: what can be done with it, what it waits for, its pull
-// request, and its facts.
+// Beside the open task: what can be done with it, what it waits for, how far its
+// work is on the way to its users, and its facts.
 import { computed, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { api } from '../../api/client';
@@ -21,7 +21,7 @@ import { useResource } from '../../ui/resource';
 import { TASK_ACTIONS, mainActionFor, useTaskActions } from '../actions';
 import { dependencies, type Dependency } from '../dependencies';
 import { inputTokens } from '../notes';
-import PullRequest from './PullRequest.vue';
+import TaskShipping from './TaskShipping.vue';
 
 const props = defineProps<{
   task: TaskRecord;
@@ -92,7 +92,7 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
         </ul>
       </section>
 
-      <PullRequest :task="task" />
+      <TaskShipping :task="task" />
 
       <section>
         <h3>Details</h3>

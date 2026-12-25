@@ -1,0 +1,60 @@
+// How far the work of a task has come, one line for each stage.
+import type { Full } from '../api/types';
+import type { CheckCounts, ShippingStage, ShippingStageName, ShippingStageState, ShippingWay } from '../api/types.gen';
+import { plural } from '../lib/format';
+import { askedText, factOf, nth, queueLeft, type Dot, type Fact } from './facts';
+
+export type Way = Full<ShippingWay>;
+type Stage = Full<ShippingStage>;
+
+export interface StageLine extends Fact {
+  key: string;
+  name: string;
+  /** Nothing has happened there yet. */
+  ahead: boolean;
+  /** Where the text leads. */
+  href?: string;
+  /** What can be opened below the line. */
+  below?: 'reviews' | 'checks';
+}
+
+const DOT: Record<ShippingStageState, Dot> = { ahead: 'none', waits: 'none', runs: 'run', failed: 'err', done: 'ok' };
+
+function checksText(checks: CheckCounts | undefined, state: ShippingStageState): string {
+  if (!checks) return '';
+  const all = checks.passed + checks.failed + checks.running + checks.no_result;
+  return state === 'failed' ? `${checks.failed} of ${all} failed` : `${checks.passed} of ${all} passed`;
+}
+
+function reviewText({ pull }: Way): string {
+  if (!pull) return '';
+  if (pull.review === 'approved') return 'Approved';
+  if (pull.review === 'changes_requested') return askedText(pull);
+  if (pull.waits_for_me) return 'Waits for you';
+  return pull.reviews ? plural(pull.reviews, 'review') : 'Is waited for';
+}
+
+type Told = Pick<StageLine, 'name' | 'text'> & Partial<StageLine>;
+const TELL: Record<ShippingStageName, (way: Way, stage: Stage) => Told> = {
+  pull: ({ pull }, { state }) => ({
+    name: 'Pull request', text: pull ? `#${pull.number}` : { failed: 'Closed without a merge', done: 'Merged', ahead: '', waits: '', runs: '' }[state], href: pull?.url,
+  }),
+  pull_checks: ({ pull }, { state }) => ({ name: 'Checks', text: checksText(pull?.checks, state), below: pull ? 'checks' : undefined }),
+  review: (way, { state }) => ({
+    name: 'Review', text: reviewText(way), below: way.pull?.reviews ? 'reviews' : undefined, dot: state === 'failed' ? 'warn' : DOT[state],
+  }),
+  queue: ({ pull }) => ({ name: 'Merge queue', text: !pull?.queue ? '' : pull.queue.fails ? 'Failed' : `${nth(pull.queue.position)}${queueLeft(pull.queue.seconds)}` }),
+  branch: (way, { state }) => ({
+    name: `On ${way.branch}`, text: state === 'done' ? way.commit.slice(0, 8) : way.place ? factOf(way, way.branch).text : state === 'waits' ? 'Only on this computer' : '',
+  }),
+  checks: ({ branch }, { state }) => ({
+    name: `Checks of ${branch}`, text: { failed: 'Failed', done: 'Passed', runs: 'Running', waits: 'No result yet', ahead: '' }[state],
+    below: state === 'ahead' || state === 'waits' ? undefined : 'checks',
+  }),
+  released: (_, { state, of }) => ({ name: 'Released', text: of || (state === 'waits' ? 'Not yet' : '') }),
+  deployed: (_, { state, of }) => ({ name: of ?? '', text: { failed: 'Failed', done: 'Deployed', runs: 'Started', waits: 'Not yet', ahead: '' }[state] }),
+};
+
+export const linesOf = (way: Way): StageLine[] => way.stages.map((stage) => ({
+  key: `${stage.name} ${stage.of ?? ''}`, dot: DOT[stage.state], ahead: stage.state === 'ahead', ...TELL[stage.name](way, stage),
+}));

@@ -6,8 +6,9 @@ import { taskLink } from '../lib/links';
 import AgentButton from './AgentButton.vue';
 import CommitChecks from './CommitChecks.vue';
 import MergeButton from './MergeButton.vue';
+import PullReviews from './PullReviews.vue';
 import ShippingRow from './ShippingRow.vue';
-import { factOf, hasChecks, mergeable, type Coming, type Repository } from './facts';
+import { factOf, mergeable, moreOf, type Coming, type Repository } from './facts';
 
 const props = defineProps<{ work: Coming; repository: Repository; /** The workspace has several, so the row names its own. */ several: boolean }>();
 defineEmits<{ changed: [] }>();
@@ -19,13 +20,14 @@ const text = computed(() => [props.several && props.repository.name, !props.work
 <template>
   <ShippingRow
     :dot="fact.dot" :name="work.task?.title || pull?.title || 'Untitled'" :to="work.task ? taskLink(work.task.id) : undefined" :href="pull?.url"
-    :mark="pull ? `#${pull.number}` : ''" :mark-href="work.task ? pull?.url : undefined" :fact="text" :more="pull && hasChecks(pull.checks) ? 'Checks' : undefined"
+    :mark="pull ? `#${pull.number}` : ''" :mark-href="work.task ? pull?.url : undefined" :fact="text" :more="moreOf(pull)"
   >
     <a v-if="pull?.waits_for_me" class="btn quiet" :href="`${pull.url}/files`" target="_blank" rel="noopener">Review</a>
     <AgentButton v-else-if="work.task && pull?.tell" class="quiet" :of="{ folder: repository.folder, number: pull.number }" @told="$emit('changed')">Send to the agent</AgentButton>
     <MergeButton v-else-if="pull && mergeable(pull)" :pull="pull" :folder="repository.folder" :branch="repository.branch" @merged="$emit('changed')" />
     <template #below>
-      <CommitChecks v-if="pull" :folder="repository.folder" :commit="pull.head" :pull="pull.number" @changed="$emit('changed')" />
+      <PullReviews v-if="pull?.reviews" :folder="repository.folder" :number="pull.number" />
+      <CommitChecks v-if="pull && moreOf(pull) !== 'Reviews'" :folder="repository.folder" :commit="pull.head" :pull="pull.number" @changed="$emit('changed')" />
     </template>
   </ShippingRow>
 </template>

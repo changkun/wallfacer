@@ -99,3 +99,12 @@ test('nothing is offered to merge that has failed, or that waits for this person
   expect(control('Review')).toBeTruthy();
   expect(alerts()).toEqual([]);
 });
+
+test('a row opens for its reviews, above the checks', async () => {
+  const reviews = { told: [], reviews: [{ id: 'R1', author: 'bob', known: false, changes: false, approves: true, text: 'Nice', url: '', at: minutesAgo(5), comments: [] }] };
+  const server = await open(aPage({ coming: [work('New logo', { pull: aPull({ reviews: 1, review: 'approved' }) })] }), { 'GET /shipping/reviews': reviews, 'GET /shipping/checks': CHECKS });
+  await press(/^Reviews and checks of New logo/);
+  expect(server.calls.find((c) => c.call === 'GET /shipping/reviews')!.query).toEqual({ folder: '/code/tally', number: '8' });
+  for (const text of ['bob approved', '5m ago', 'Nice']) expect(wordsOf(document.querySelector('.reviews')!)).toContain(text);
+  expect(checks().length).toBeGreaterThan(0);
+});
