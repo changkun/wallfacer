@@ -6,6 +6,7 @@ package envconfig
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 
@@ -56,9 +57,13 @@ func (s Secret) Load() (string, error) {
 	if value != "" || err != nil {
 		return value, err
 	}
-	// A keyring that cannot be opened is no reason to fail when the person does
-	// not use it.
-	if value, err = other.load(); err != nil || value == "" {
+	value, err = other.load()
+	if err != nil {
+		// A keyring that cannot be opened is no reason to fail when the person does
+		// not use it.
+		slog.Debug("a secret is only looked for in one place", "secret", s.Name, "error", err)
+	}
+	if value == "" {
 		return "", nil
 	}
 	return value, s.Save(value)
