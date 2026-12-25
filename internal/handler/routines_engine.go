@@ -113,11 +113,7 @@ func (h *Handler) reconcileRoutines(ctx context.Context) {
 
 	s := h.currentStore()
 
-	tasks, err := s.ListTasks(ctx, false)
-	if err != nil {
-		logger.Handler.Warn("routine: reconcile list tasks", "error", err)
-		return
-	}
+	tasks := s.ListTasks(ctx, false)
 
 	seen := make(map[uuid.UUID]struct{})
 	armed := make(map[uuid.UUID]sinceLastRun)

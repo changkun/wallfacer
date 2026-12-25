@@ -157,8 +157,8 @@ func TestSettings_UnusableAddressIsRefused(t *testing.T) {
 			wantReply(t, a.do(method, path, toJSON(t, map[string]string{field: address})), http.StatusUnprocessableEntity, `"field":"`+field+`"`)
 		}
 	}
-	if tasks, err := a.s.ListTasks(t.Context(), true); err != nil || len(tasks) != 0 {
-		t.Errorf("a refused check created %d tasks (%v)", len(tasks), err)
+	if tasks := a.s.ListTasks(t.Context(), true); len(tasks) != 0 {
+		t.Errorf("a refused check created %d tasks", len(tasks))
 	}
 }
 
@@ -260,8 +260,8 @@ func TestHarnessTest_AsksTheAgent(t *testing.T) {
 			}
 		})
 	}
-	if tasks, err := a.s.ListTasks(t.Context(), true); err != nil || len(tasks) != 0 {
-		t.Errorf("the tests left %d tasks (%v)", len(tasks), err)
+	if tasks := a.s.ListTasks(t.Context(), true); len(tasks) != 0 {
+		t.Errorf("the tests left %d tasks", len(tasks))
 	}
 	wantReply(t, a.do(http.MethodPost, "/api/env/test", `{"timeout":0}`), http.StatusUnprocessableEntity, `"field":"timeout"`)
 }

@@ -205,10 +205,7 @@ func TestMetricsGauge_TasksTotal(t *testing.T) {
 
 	reg := metrics.NewRegistry()
 	reg.Gauge("wallfacer_tasks_total", "Task count.", func() []metrics.LabeledValue {
-		tasks, err := h.store.ListTasks(ctx, false)
-		if err != nil {
-			return nil
-		}
+		tasks := h.store.ListTasks(ctx, false)
 		counts := make(map[string]int)
 		for _, task := range tasks {
 			counts[string(task.Status)]++

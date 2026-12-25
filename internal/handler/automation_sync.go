@@ -55,10 +55,7 @@ func (h *Handler) checkAndSyncWaitingTasks(ctx context.Context) {
 	var syncCandidates []syncCandidate
 
 	h.forCurrentStore(func(s *store.Store, _ []string) {
-		tasks, err := s.ListTasksByStatus(ctx, store.TaskStatusWaiting)
-		if err != nil {
-			return
-		}
+		tasks := s.ListTasksByStatus(ctx, store.TaskStatusWaiting)
 		for i := range tasks {
 			t := &tasks[i]
 			if len(t.WorktreePaths) == 0 {

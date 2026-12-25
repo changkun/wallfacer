@@ -104,9 +104,6 @@ func activeTasks(wsMgr *workspace.Manager, archived bool) []store.Task {
 	if !ok {
 		return nil
 	}
-	tasks, err := active.ListTasks(context.Background(), archived)
-	if err != nil {
-		return nil
-	}
+	tasks := active.ListTasks(context.Background(), archived)
 	return slices.DeleteFunc(tasks, func(t store.Task) bool { return t.IsHarnessTest() })
 }

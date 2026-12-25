@@ -733,7 +733,7 @@ func TestArchiveTask_ArchivesDoneTask(t *testing.T) {
 	}
 
 	// Archived tasks should not appear in the default list.
-	tasks, _ := h.store.ListTasks(ctx, false)
+	tasks := h.store.ListTasks(ctx, false)
 	if len(tasks) != 0 {
 		t.Errorf("expected 0 tasks after archive, got %d", len(tasks))
 	}
@@ -782,7 +782,7 @@ func TestUnarchiveTask_Success(t *testing.T) {
 	}
 
 	// Task should be visible in non-archived list.
-	tasks, _ := h.store.ListTasks(ctx, false)
+	tasks := h.store.ListTasks(ctx, false)
 	if len(tasks) != 1 {
 		t.Errorf("expected 1 task after unarchive, got %d", len(tasks))
 	}

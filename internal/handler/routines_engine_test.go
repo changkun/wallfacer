@@ -133,7 +133,7 @@ func TestFireRoutine_CreatesAndRunsInstanceTask(t *testing.T) {
 
 	h.fireRoutine(ctx, routineTask.ID)
 
-	tasks, _ := s.ListTasks(ctx, false)
+	tasks := s.ListTasks(ctx, false)
 	var instance *store.Task
 	for i := range tasks {
 		t := &tasks[i]
@@ -216,7 +216,7 @@ func TestFireRoutine_SpawnsOrdinaryInstance(t *testing.T) {
 
 	h.fireRoutine(ctx, routineTask.ID)
 
-	tasks, _ := s.ListTasks(ctx, false)
+	tasks := s.ListTasks(ctx, false)
 	var instance *store.Task
 	for i := range tasks {
 		if !tasks[i].IsRoutine() {
@@ -246,9 +246,9 @@ func TestFireRoutine_UnknownRoutineIsNoop(t *testing.T) {
 	h, s := newTestHandlerWithMockRunner(t, mock)
 	installRoutineEngine(t, h, nil, h.fireRoutine)
 
-	before, _ := s.ListTasks(context.Background(), false)
+	before := s.ListTasks(context.Background(), false)
 	h.fireRoutine(context.Background(), uuid.New())
-	after, _ := s.ListTasks(context.Background(), false)
+	after := s.ListTasks(context.Background(), false)
 
 	if len(before) != len(after) {
 		t.Fatalf("task count changed after firing unknown routine")
@@ -339,7 +339,7 @@ func TestFireRoutine_StoppedRoutineSelfUnregisters(t *testing.T) {
 	}
 
 	// Sanity: no instance was spawned and RunBackground was not called.
-	tasks, _ := s.ListTasks(ctx, false)
+	tasks := s.ListTasks(ctx, false)
 	for _, tk := range tasks {
 		for _, tag := range tk.Tags {
 			if tag == "spawned-by:"+routineTask.ID.String() {
@@ -371,9 +371,9 @@ func TestFireRoutine_CancelledRoutineDoesNotSpawn(t *testing.T) {
 		t.Fatalf("cancel: %v", err)
 	}
 
-	before, _ := s.ListTasks(ctx, false)
+	before := s.ListTasks(ctx, false)
 	h.fireRoutine(ctx, routineTask.ID)
-	after, _ := s.ListTasks(ctx, false)
+	after := s.ListTasks(ctx, false)
 
 	if len(after) != len(before) {
 		t.Fatalf("cancelled routine spawned instance task: before=%d after=%d", len(before), len(after))
@@ -405,9 +405,9 @@ func TestFireRoutine_ArchivedRoutineDoesNotSpawn(t *testing.T) {
 		t.Fatalf("archive: %v", err)
 	}
 
-	beforeAll, _ := s.ListTasks(ctx, true)
+	beforeAll := s.ListTasks(ctx, true)
 	h.fireRoutine(ctx, routineTask.ID)
-	afterAll, _ := s.ListTasks(ctx, true)
+	afterAll := s.ListTasks(ctx, true)
 
 	if len(afterAll) != len(beforeAll) {
 		t.Fatalf("archived routine spawned instance task: before=%d after=%d", len(beforeAll), len(afterAll))
@@ -521,9 +521,9 @@ func TestFireRoutine_DoneRoutineDoesNotSpawn(t *testing.T) {
 		t.Fatalf("walk routine to done: %v", err)
 	}
 
-	before, _ := s.ListTasks(ctx, false)
+	before := s.ListTasks(ctx, false)
 	h.fireRoutine(ctx, routineTask.ID)
-	after, _ := s.ListTasks(ctx, false)
+	after := s.ListTasks(ctx, false)
 
 	if len(after) != len(before) {
 		t.Fatalf("done routine spawned instance task: before=%d after=%d", len(before), len(after))

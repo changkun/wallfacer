@@ -315,9 +315,9 @@ func TestRoutineRequest_RunNow(t *testing.T) {
 	waittest.For(t, waitLimit, func() bool { return a.r.started() == 1 })
 	stop()
 	a.settle(t)
-	tasks, err := a.s.ListTasksByStatus(t.Context(), store.TaskStatusInProgress)
-	if err != nil || len(tasks) != 1 {
-		t.Fatalf("tasks in progress = %v (%v), want one", tasks, err)
+	tasks := a.s.ListTasksByStatus(t.Context(), store.TaskStatusInProgress)
+	if len(tasks) != 1 {
+		t.Fatalf("tasks in progress = %v, want one", tasks)
 	}
 	if !slices.Contains(tasks[0].Tags, "docs") || !slices.Contains(tasks[0].Tags, "spawned-by:"+id) {
 		t.Errorf("tags = %v, want the routine's and its origin", tasks[0].Tags)
@@ -348,8 +348,7 @@ func TestRoutineRequest_SettingsReachTheTasks(t *testing.T) {
 	wantReply(t, a.do(http.MethodPost, "/api/routines/"+id+"/trigger", ""), http.StatusAccepted, "")
 	waittest.For(t, waitLimit, func() bool { return a.r.started() == 1 })
 	a.settle(t)
-	tasks, err := a.s.ListTasksByStatus(t.Context(), store.TaskStatusInProgress)
-	must(t, err)
+	tasks := a.s.ListTasksByStatus(t.Context(), store.TaskStatusInProgress)
 	got := tasks[0]
 	if got.Title != "Links" || got.Criteria != "none is broken" || got.ModelOverride == nil || *got.ModelOverride != "opus" ||
 		got.Sandbox != harness.Claude || got.MaxCostUSD != 3 || got.MaxInputTokens != 2000 || got.Timeout != 15 {

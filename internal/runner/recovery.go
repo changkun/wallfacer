@@ -12,7 +12,6 @@ import (
 
 	"latere.ai/x/pkg/gitutil"
 
-	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -26,11 +25,7 @@ import (
 //
 // The worktrees of tasks that are over are collected at the end.
 func (r *Runner) RecoverOrphanedTasks(ctx context.Context, s *store.Store) {
-	tasks, err := s.ListTasks(ctx, true)
-	if err != nil {
-		logger.Recovery.Error("list tasks", "error", err)
-		return
-	}
+	tasks := s.ListTasks(ctx, true)
 	for _, task := range tasks {
 		switch task.Status {
 		case store.TaskStatusCommitting:

@@ -46,7 +46,7 @@ func TestTaskRequest_BatchRefusals(t *testing.T) {
 			wantReply(t, a.do(http.MethodPost, "/api/tasks/batch", tc.body), tc.code, tc.text)
 		})
 	}
-	if tasks, _ := a.s.ListTasks(t.Context(), true); len(tasks) != 0 {
+	if tasks := a.s.ListTasks(t.Context(), true); len(tasks) != 0 {
 		t.Errorf("refused batches left %d tasks behind", len(tasks))
 	}
 }

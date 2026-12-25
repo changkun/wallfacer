@@ -69,10 +69,7 @@ func (f *dispatchFixture) dispatch(t *testing.T, run bool, paths ...string) disp
 // tasks returns the tasks on the board.
 func (f *dispatchFixture) tasks(t *testing.T) []store.Task {
 	t.Helper()
-	tasks, err := f.store.ListTasks(t.Context(), true)
-	if err != nil {
-		t.Fatal(err)
-	}
+	tasks := f.store.ListTasks(t.Context(), true)
 	return tasks
 }
 

@@ -211,10 +211,7 @@ func checkDependencies(ctx context.Context, s *store.Store, id uuid.UUID, depend
 	if id == uuid.Nil || len(ids) == 0 {
 		return nil // nothing waits for a task that does not exist
 	}
-	all, err := s.ListTasks(ctx, true)
-	if err != nil {
-		return &refusal{failure: failInternal, cause: err}
-	}
+	all := s.ListTasks(ctx, true)
 	if i := slices.IndexFunc(ids, func(dep uuid.UUID) bool { return taskReachable(all, dep, id) }); i >= 0 {
 		return about(failTaskDependencyCycle, dependsOn[i])
 	}

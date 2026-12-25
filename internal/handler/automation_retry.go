@@ -29,7 +29,7 @@ var retryableCategories = map[store.FailureCategory]bool{
 func (h *Handler) StartAutoRetrier(ctx context.Context) {
 	retryAll := func(ctx context.Context) {
 		h.forCurrentStore(func(s *store.Store, _ []string) {
-			failed, _ := s.ListTasksByStatus(ctx, store.TaskStatusFailed)
+			failed := s.ListTasksByStatus(ctx, store.TaskStatusFailed)
 			for _, t := range failed {
 				h.tryAutoRetry(ctx, s, t)
 			}

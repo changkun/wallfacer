@@ -75,10 +75,7 @@ func (h *Handler) tryAutoTest(ctx context.Context) {
 			// happens here so we don't hold promoteMu during potentially slow
 			// filesystem operations.
 			h.forCurrentStore(func(s *store.Store, _ []string) {
-				waitingTasks, err := s.ListTasksByStatus(ctx, store.TaskStatusWaiting)
-				if err != nil {
-					return
-				}
+				waitingTasks := s.ListTasksByStatus(ctx, store.TaskStatusWaiting)
 
 				for i := range waitingTasks {
 					t := &waitingTasks[i]

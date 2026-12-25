@@ -42,10 +42,7 @@ func TestTestTask_StartsTestRunOnSameTask(t *testing.T) {
 	parentID := createWaitingTask(t, h, parentPrompt)
 
 	// Count tasks before — should be exactly 1.
-	tasksBefore, err := h.store.ListTasks(context.Background(), false)
-	if err != nil {
-		t.Fatalf("list tasks before: %v", err)
-	}
+	tasksBefore := h.store.ListTasks(context.Background(), false)
 	if len(tasksBefore) != 1 {
 		t.Fatalf("expected 1 task before test, got %d", len(tasksBefore))
 	}
@@ -69,10 +66,7 @@ func TestTestTask_StartsTestRunOnSameTask(t *testing.T) {
 	}
 
 	// No new task should have been created.
-	tasksAfter, err := h.store.ListTasks(context.Background(), false)
-	if err != nil {
-		t.Fatalf("list tasks after: %v", err)
-	}
+	tasksAfter := h.store.ListTasks(context.Background(), false)
 	if len(tasksAfter) != 1 {
 		t.Errorf("expected still 1 task after test start, got %d", len(tasksAfter))
 	}

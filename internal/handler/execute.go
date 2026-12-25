@@ -427,11 +427,7 @@ func (h *Handler) cascadeDisableRoutineIfLastLiveInstance(ctx context.Context, c
 		return
 	}
 	wantTag := "spawned-by:" + routineID.String()
-	tasks, err := s.ListTasks(ctx, false)
-	if err != nil {
-		logger.Handler.Warn("cascade disable routine: list tasks", "routine", routineID, "error", err)
-		return
-	}
+	tasks := s.ListTasks(ctx, false)
 	for _, t := range tasks {
 		if t.ID == canceled.ID || t.ID == routineID {
 			continue
@@ -500,11 +496,7 @@ func markCancelled(ctx context.Context, s *store.Store, id uuid.UUID) (*store.Ta
 // inspectable. Errors are logged but not returned; cascade is best-effort.
 func (h *Handler) cascadeCancelRoutineChildren(ctx context.Context, routineID uuid.UUID) {
 	s := h.currentStore()
-	tasks, err := s.ListTasks(ctx, false)
-	if err != nil {
-		logger.Handler.Warn("cascade cancel: list tasks", "routine", routineID, "error", err)
-		return
-	}
+	tasks := s.ListTasks(ctx, false)
 	wantTag := "spawned-by:" + routineID.String()
 	for _, t := range tasks {
 		if t.ID == routineID {

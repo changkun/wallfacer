@@ -481,7 +481,7 @@ func TestDeleteTask_Success(t *testing.T) {
 		t.Fatalf("expected 204, got %d", w.Code)
 	}
 
-	tasks, _ := h.store.ListTasks(ctx, false)
+	tasks := h.store.ListTasks(ctx, false)
 	if len(tasks) != 0 {
 		t.Errorf("expected 0 tasks after delete, got %d", len(tasks))
 	}
@@ -1211,7 +1211,7 @@ func TestTryAutoPromote_SkipsBlockedTask(t *testing.T) {
 
 	h.tryAutoPromote(ctx)
 
-	tasks, _ := h.store.ListTasks(ctx, false)
+	tasks := h.store.ListTasks(ctx, false)
 	statusOf := func(id interface{ String() string }) store.TaskStatus {
 		for _, t := range tasks {
 			if t.ID.String() == id.String() {
@@ -1755,7 +1755,7 @@ func TestTryAutoTest_RespectsMaxTestConcurrencyLimit(t *testing.T) {
 	h.tryAutoTest(ctx)
 
 	// With test max=1 and no prior test-run in-progress tasks, exactly one test run should start.
-	tasks, _ := h.store.ListTasks(ctx, false)
+	tasks := h.store.ListTasks(ctx, false)
 	testInProgress := 0
 	for _, task := range tasks {
 		if task.Status == store.TaskStatusInProgress && task.IsTestRun {
@@ -2487,10 +2487,7 @@ func TestTryAutoPromote_ConcurrentPhase1DoesNotBlock(t *testing.T) {
 	// transition the task from in_progress to failed very quickly in
 	// environments without an agent installed (e.g. CI),
 	// which would make an "in_progress == 1" check flaky.
-	tasks, err := h.store.ListTasks(ctx, false)
-	if err != nil {
-		t.Fatalf("list tasks: %v", err)
-	}
+	tasks := h.store.ListTasks(ctx, false)
 	promoted := 0
 	for _, task := range tasks {
 		if task.Status != store.TaskStatusBacklog {
@@ -3015,10 +3012,7 @@ func callBatchCreate(t *testing.T, h *Handler, body string) *httptest.ResponseRe
 // storeTaskCount returns the number of tasks currently in the store.
 func storeTaskCount(t *testing.T, h *Handler) int {
 	t.Helper()
-	tasks, err := h.store.ListTasks(context.Background(), true)
-	if err != nil {
-		t.Fatalf("ListTasks: %v", err)
-	}
+	tasks := h.store.ListTasks(context.Background(), true)
 	return len(tasks)
 }
 

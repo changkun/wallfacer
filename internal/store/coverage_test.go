@@ -1068,7 +1068,7 @@ func TestLoadAll_SkipsNonDirEntries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewFileStore: %v", err)
 	}
-	tasks, _ := s.ListTasks(bg(), true)
+	tasks := s.ListTasks(bg(), true)
 	if len(tasks) != 0 {
 		t.Errorf("expected 0 tasks, got %d", len(tasks))
 	}

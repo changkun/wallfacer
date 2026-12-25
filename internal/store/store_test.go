@@ -24,10 +24,7 @@ import (
 
 func TestNewStore_EmptyDir(t *testing.T) {
 	s := newTestStore(t)
-	tasks, err := s.ListTasks(bg(), false)
-	if err != nil {
-		t.Fatalf("ListTasks: %v", err)
-	}
+	tasks := s.ListTasks(bg(), false)
 	if len(tasks) != 0 {
 		t.Errorf("expected 0 tasks, got %d", len(tasks))
 	}
@@ -54,7 +51,7 @@ func TestNewStore_SkipsNonUUIDDirectories(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewStore: %v", err)
 	}
-	tasks, _ := s.ListTasks(bg(), false)
+	tasks := s.ListTasks(bg(), false)
 	if len(tasks) != 0 {
 		t.Errorf("expected 0 tasks, got %d", len(tasks))
 	}
@@ -70,7 +67,7 @@ func TestNewStore_SkipsUUIDDirWithMissingTaskJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewStore: %v", err)
 	}
-	tasks, _ := s.ListTasks(bg(), false)
+	tasks := s.ListTasks(bg(), false)
 	if len(tasks) != 0 {
 		t.Errorf("expected 0 tasks, got %d", len(tasks))
 	}
@@ -90,7 +87,7 @@ func TestNewStore_SkipsCorruptTaskJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewStore: %v", err)
 	}
-	tasks, _ := s.ListTasks(bg(), false)
+	tasks := s.ListTasks(bg(), false)
 	if len(tasks) != 0 {
 		t.Errorf("expected 0 tasks, got %d", len(tasks))
 	}
@@ -732,10 +729,7 @@ func TestStatusIndex_CountsAndContents(t *testing.T) {
 
 	// Verify ListTasksByStatus: count and that every returned task has the right status.
 	for status, wantCount := range want {
-		tasks, err := s.ListTasksByStatus(bg(), status)
-		if err != nil {
-			t.Fatalf("ListTasksByStatus(%s): %v", status, err)
-		}
+		tasks := s.ListTasksByStatus(bg(), status)
 		if len(tasks) != wantCount {
 			t.Errorf("ListTasksByStatus(%s) returned %d tasks, want %d", status, len(tasks), wantCount)
 		}
@@ -750,10 +744,7 @@ func TestStatusIndex_CountsAndContents(t *testing.T) {
 	if n := s.CountByStatus(TaskStatusCancelled); n != 0 {
 		t.Errorf("CountByStatus(cancelled) = %d, want 0", n)
 	}
-	tasks, err := s.ListTasksByStatus(bg(), TaskStatusCancelled)
-	if err != nil {
-		t.Fatalf("ListTasksByStatus(cancelled): %v", err)
-	}
+	tasks := s.ListTasksByStatus(bg(), TaskStatusCancelled)
 	if len(tasks) != 0 {
 		t.Errorf("ListTasksByStatus(cancelled) = %d tasks, want 0", len(tasks))
 	}
@@ -839,10 +830,7 @@ func TestStatusIndex_SortedByPositionThenCreatedAt(t *testing.T) {
 		_ = s.UpdateTaskPosition(bg(), task.ID, (2-i)*5)
 	}
 
-	tasks, err := s.ListTasksByStatus(bg(), TaskStatusBacklog)
-	if err != nil {
-		t.Fatalf("ListTasksByStatus: %v", err)
-	}
+	tasks := s.ListTasksByStatus(bg(), TaskStatusBacklog)
 	if len(tasks) != 3 {
 		t.Fatalf("expected 3 tasks, got %d", len(tasks))
 	}
@@ -925,9 +913,7 @@ func seedBenchmarkStore(b *testing.B, n int) *Store {
 func BenchmarkListTasksByStatus(b *testing.B) {
 	s := seedBenchmarkStore(b, 200)
 	for b.Loop() {
-		if _, err := s.ListTasksByStatus(bg(), TaskStatusWaiting); err != nil {
-			b.Fatal(err)
-		}
+		s.ListTasksByStatus(bg(), TaskStatusWaiting)
 	}
 }
 
@@ -936,10 +922,7 @@ func BenchmarkListTasksByStatus(b *testing.B) {
 func BenchmarkListTasksFilterWaiting(b *testing.B) {
 	s := seedBenchmarkStore(b, 200)
 	for b.Loop() {
-		all, err := s.ListTasks(bg(), false)
-		if err != nil {
-			b.Fatal(err)
-		}
+		all := s.ListTasks(bg(), false)
 		result := all[:0]
 		for j := range all {
 			if all[j].Status == TaskStatusWaiting {
@@ -962,10 +945,7 @@ func BenchmarkCountByStatus(b *testing.B) {
 func BenchmarkCountByStatusFullScan(b *testing.B) {
 	s := seedBenchmarkStore(b, 200)
 	for b.Loop() {
-		all, err := s.ListTasks(bg(), false)
-		if err != nil {
-			b.Fatal(err)
-		}
+		all := s.ListTasks(bg(), false)
 		count := 0
 		for j := range all {
 			if all[j].Status == TaskStatusWaiting {

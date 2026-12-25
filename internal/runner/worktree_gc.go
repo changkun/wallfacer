@@ -28,11 +28,7 @@ import (
 func (r *Runner) repairWorktrees(ctx context.Context) {
 	for _, h := range r.homes() {
 		for _, status := range []store.TaskStatus{store.TaskStatusInProgress, store.TaskStatusWaiting, store.TaskStatusCommitting} {
-			tasks, err := h.store.ListTasksByStatus(ctx, status)
-			if err != nil {
-				logger.Runner.Warn("worktree health: list tasks", "status", status, "error", err)
-				continue
-			}
+			tasks := h.store.ListTasksByStatus(ctx, status)
 			for _, task := range tasks {
 				if task.BranchName == "" || !brokenWorktree(task) {
 					continue
@@ -105,10 +101,7 @@ func (r *Runner) collectAllWorktrees(ctx context.Context) {
 // that is being merged goes on, and removes its worktrees itself.
 func (r *Runner) discardWork(s *store.Store) {
 	ctx := context.WithoutCancel(r.shutdownCtx)
-	tasks, err := s.ListTasks(ctx, true)
-	if err != nil {
-		logger.Runner.Warn("discard work: list tasks", "error", err)
-	}
+	tasks := s.ListTasks(ctx, true)
 	deleted, err := s.ListDeletedTasks(ctx)
 	if err != nil {
 		logger.Runner.Warn("discard work: list deleted tasks", "error", err)

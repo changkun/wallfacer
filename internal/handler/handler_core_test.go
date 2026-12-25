@@ -324,10 +324,7 @@ func TestTryAutoPromote_PromotesIdeaAgentTaggedTasks(t *testing.T) {
 
 	h.tryAutoPromote(ctx)
 
-	tasks, err := h.store.ListTasks(ctx, false)
-	if err != nil {
-		t.Fatalf("ListTasks: %v", err)
-	}
+	tasks := h.store.ListTasks(ctx, false)
 
 	taskMap := make(map[string]store.TaskStatus)
 	for _, task := range tasks {

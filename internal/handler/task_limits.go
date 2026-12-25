@@ -99,7 +99,7 @@ func (h *Handler) countGlobalInProgress() int {
 func (h *Handler) countGlobalTestsInProgress(ctx context.Context) int {
 	total := 0
 	h.forCurrentStore(func(s *store.Store, _ []string) {
-		inProgress, _ := s.ListTasksByStatus(ctx, store.TaskStatusInProgress)
+		inProgress := s.ListTasksByStatus(ctx, store.TaskStatusInProgress)
 		for i := range inProgress {
 			if inProgress[i].IsTestRun {
 				total++

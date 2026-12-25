@@ -37,8 +37,8 @@ func TestNoWorkspace_NothingIsMadeToWork(t *testing.T) {
 		})
 	}
 	wantReply(t, a.do(http.MethodPatch, task, `{"archived":false}`), http.StatusOK, `"status":"backlog"`)
-	if tasks, err := a.s.ListTasks(t.Context(), true); err != nil || len(tasks) != 1 {
-		t.Errorf("the store holds %d tasks (%v), want the one from before", len(tasks), err)
+	if tasks := a.s.ListTasks(t.Context(), true); len(tasks) != 1 {
+		t.Errorf("the store holds %d tasks, want the one from before", len(tasks))
 	}
 	if n := a.r.started(); n != 0 {
 		t.Errorf("%d agents started without a folder", n)

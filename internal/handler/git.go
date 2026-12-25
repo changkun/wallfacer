@@ -140,10 +140,7 @@ func taskBlocksWorkspaceMutation(task store.Task, workspace string) bool {
 func workspaceMutationBlockingTasks(ctx context.Context, s *store.Store, workspace string) ([]store.Task, error) {
 	var blocking []store.Task
 	for _, status := range workspaceMutationGuardStatuses() {
-		tasks, err := s.ListTasksByStatus(ctx, status)
-		if err != nil {
-			return nil, err
-		}
+		tasks := s.ListTasksByStatus(ctx, status)
 		for _, task := range tasks {
 			if taskBlocksWorkspaceMutation(task, workspace) {
 				blocking = append(blocking, task)

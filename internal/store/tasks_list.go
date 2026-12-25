@@ -23,7 +23,7 @@ func cmpTaskPositionCreatedAt(a, b Task) int {
 }
 
 // ListTasksByStatus returns all tasks with the given status, sorted by position then creation time.
-func (s *Store) ListTasksByStatus(_ context.Context, status TaskStatus) ([]Task, error) {
+func (s *Store) ListTasksByStatus(_ context.Context, status TaskStatus) []Task {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -37,7 +37,7 @@ func (s *Store) ListTasksByStatus(_ context.Context, status TaskStatus) ([]Task,
 		tasks = append(tasks, cloneTask(t))
 	}
 	slices.SortFunc(tasks, cmpTaskPositionCreatedAt)
-	return tasks, nil
+	return tasks
 }
 
 // CountByStatus returns the number of active tasks with the given status in O(1).
@@ -89,7 +89,7 @@ func (s *Store) ListSummaries(ctx context.Context, p *Principal) ([]TaskSummary,
 }
 
 // ListTasks returns all tasks, optionally including archived ones.
-func (s *Store) ListTasks(_ context.Context, includeArchived bool) ([]Task, error) {
+func (s *Store) ListTasks(_ context.Context, includeArchived bool) []Task {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -101,7 +101,7 @@ func (s *Store) ListTasks(_ context.Context, includeArchived bool) ([]Task, erro
 		tasks = append(tasks, cloneTask(t))
 	}
 	slices.SortFunc(tasks, cmpTaskPositionCreatedAt)
-	return tasks, nil
+	return tasks
 }
 
 // ListTasksAndSeq returns the tasks that p may see together with the number of

@@ -47,10 +47,7 @@ func TestMoveTask_AllPlacesOrNone(t *testing.T) {
 	}
 	last, first := created[0].ID, created[3].ID
 	order := func(s *store.Store) (prompts string) {
-		tasks, err := s.ListTasks(ctx, false)
-		if err != nil {
-			t.Fatal(err)
-		}
+		tasks := s.ListTasks(ctx, false)
 		for _, task := range tasks {
 			prompts += task.Prompt
 		}

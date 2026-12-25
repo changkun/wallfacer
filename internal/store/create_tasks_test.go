@@ -46,8 +46,8 @@ func TestCreateTasks_AllOrNone(t *testing.T) {
 	if created, err := s.CreateTasks(ctx, three); !errors.Is(err, errDiskFull) || created != nil {
 		t.Fatalf("created %v, %v, want none and the reason", created, err)
 	}
-	if tasks, err := s.ListTasks(ctx, true); err != nil || len(tasks) != 0 {
-		t.Errorf("%d tasks exist (%v), want none", len(tasks), err)
+	if tasks := s.ListTasks(ctx, true); len(tasks) != 0 {
+		t.Errorf("%d tasks exist, want none", len(tasks))
 	}
 	if left, err := fs.LoadAll(); err != nil || len(left) != 0 {
 		t.Errorf("%d tasks are left on the disk (%v), want none", len(left), err)

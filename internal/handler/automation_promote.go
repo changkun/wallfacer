@@ -112,10 +112,7 @@ func (h *Handler) tryAutoPromote(ctx context.Context) {
 			// Check for auto-resume candidates first (waiting tasks with failed test feedback).
 			// Automation is scoped to the currently viewed workspace group.
 			h.forCurrentStore(func(s *store.Store, _ []string) {
-				waitingTasks, err := s.ListTasksByStatus(ctx, store.TaskStatusWaiting)
-				if err != nil {
-					return
-				}
+				waitingTasks := s.ListTasksByStatus(ctx, store.TaskStatusWaiting)
 				for i := range waitingTasks {
 					t := &waitingTasks[i]
 					if t.IsTestRun || t.PendingTestFeedback == "" || t.LastTestResult != "fail" {
@@ -156,10 +153,7 @@ func (h *Handler) tryAutoPromote(ctx context.Context) {
 				var cpCandidates []cpCandidate
 				var nextScheduled *time.Time
 				h.forCurrentStore(func(s *store.Store, _ []string) {
-					backlogTasks, err := s.ListTasksByStatus(ctx, store.TaskStatusBacklog)
-					if err != nil {
-						return
-					}
+					backlogTasks := s.ListTasksByStatus(ctx, store.TaskStatusBacklog)
 					for i := range backlogTasks {
 						t := &backlogTasks[i]
 						// Skip task-kinds that the auto-promoter must not touch:

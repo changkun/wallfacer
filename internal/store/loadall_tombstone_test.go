@@ -41,10 +41,7 @@ func TestLoadAll_CorruptTombstoneKeepsTaskDeleted(t *testing.T) {
 	}
 	t.Cleanup(s2.Close)
 
-	live, err := s2.ListTasks(ctx, true)
-	if err != nil {
-		t.Fatalf("ListTasks: %v", err)
-	}
+	live := s2.ListTasks(ctx, true)
 	for _, lt := range live {
 		if lt.ID == task.ID {
 			t.Fatalf("soft-deleted task with corrupt tombstone resurrected as live")

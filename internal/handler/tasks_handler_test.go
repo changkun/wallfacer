@@ -105,10 +105,7 @@ func TestRestoreTask_Success(t *testing.T) {
 	}
 
 	// Task should now be active again.
-	tasks, err := h.store.ListTasks(ctx, false)
-	if err != nil {
-		t.Fatalf("ListTasks: %v", err)
-	}
+	tasks := h.store.ListTasks(ctx, false)
 	found := false
 	for _, tsk := range tasks {
 		if tsk.ID == task.ID {

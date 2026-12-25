@@ -91,10 +91,7 @@ func (h *Handler) tryAutoSubmit(ctx context.Context) {
 				store *store.Store
 			}
 			h.forCurrentStore(func(s *store.Store, _ []string) {
-				tasks, err := s.ListTasks(ctx, false)
-				if err != nil {
-					return
-				}
+				tasks := s.ListTasks(ctx, false)
 				for i := range tasks {
 					allTasks = append(allTasks, struct {
 						task  store.Task

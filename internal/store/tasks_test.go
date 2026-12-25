@@ -187,7 +187,7 @@ func TestListTasks_SortedByPosition(t *testing.T) {
 	_, _ = s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "b", Timeout: 5})
 	_, _ = s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "c", Timeout: 5})
 
-	tasks, _ := s.ListTasks(bg(), false)
+	tasks := s.ListTasks(bg(), false)
 	if len(tasks) != 3 {
 		t.Fatalf("expected 3 tasks, got %d", len(tasks))
 	}
@@ -207,7 +207,7 @@ func TestListTasks_SamePositionSortedByCreatedAt(t *testing.T) {
 	_ = s.UpdateTaskPosition(bg(), t1.ID, 10)
 	_ = s.UpdateTaskPosition(bg(), t2.ID, 10)
 
-	tasks, _ := s.ListTasks(bg(), false)
+	tasks := s.ListTasks(bg(), false)
 	if len(tasks) != 2 {
 		t.Fatalf("expected 2 tasks, got %d", len(tasks))
 	}
@@ -221,7 +221,7 @@ func TestListTasks_ExcludesArchivedByDefault(t *testing.T) {
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "archive me", Timeout: 5})
 	_ = s.SetTaskArchived(bg(), task.ID, true)
 
-	visible, _ := s.ListTasks(bg(), false)
+	visible := s.ListTasks(bg(), false)
 	if len(visible) != 0 {
 		t.Errorf("expected 0 visible tasks, got %d", len(visible))
 	}
@@ -232,7 +232,7 @@ func TestListTasks_IncludesArchivedWhenRequested(t *testing.T) {
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "archive me", Timeout: 5})
 	_ = s.SetTaskArchived(bg(), task.ID, true)
 
-	all, _ := s.ListTasks(bg(), true)
+	all := s.ListTasks(bg(), true)
 	if len(all) != 1 {
 		t.Errorf("expected 1 archived task, got %d", len(all))
 	}
@@ -246,10 +246,7 @@ func TestListTasks_ReturnsDeepCloneForNestedFields(t *testing.T) {
 	want := setTaskCloneFixture(t, s.tasks[task.ID])
 	s.mu.Unlock()
 
-	tasks, err := s.ListTasks(bg(), false)
-	if err != nil {
-		t.Fatalf("ListTasks: %v", err)
-	}
+	tasks := s.ListTasks(bg(), false)
 	if len(tasks) != 1 {
 		t.Fatalf("expected 1 task, got %d", len(tasks))
 	}
@@ -1153,7 +1150,7 @@ func TestConcurrentCreateTask(t *testing.T) {
 	}
 	wg.Wait()
 
-	tasks, _ := s.ListTasks(bg(), false)
+	tasks := s.ListTasks(bg(), false)
 	if len(tasks) != n {
 		t.Errorf("expected %d tasks, got %d", n, len(tasks))
 	}
@@ -1196,7 +1193,7 @@ func TestSoftDelete(t *testing.T) {
 	}
 
 	// Must not appear in ListTasks.
-	tasks, _ := s.ListTasks(bg(), true)
+	tasks := s.ListTasks(bg(), true)
 	for _, tsk := range tasks {
 		if tsk.ID == task.ID {
 			t.Error("soft-deleted task still appears in ListTasks")
@@ -1237,7 +1234,7 @@ func TestRestoreRoundtrip(t *testing.T) {
 	}
 
 	// Must be back in ListTasks.
-	tasks, _ := s.ListTasks(bg(), true)
+	tasks := s.ListTasks(bg(), true)
 	found := false
 	for _, tsk := range tasks {
 		if tsk.ID == task.ID {

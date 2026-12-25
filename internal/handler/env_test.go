@@ -98,10 +98,7 @@ func TestUpdateEnvConfig_TriggersAutoPromote(t *testing.T) {
 	promoted := false
 	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
-		tasks, err := h.store.ListTasks(ctx, false)
-		if err != nil {
-			t.Fatal(err)
-		}
+		tasks := h.store.ListTasks(ctx, false)
 		if len(tasks) > 0 && tasks[0].Status != "backlog" {
 			promoted = true
 			break
@@ -110,7 +107,7 @@ func TestUpdateEnvConfig_TriggersAutoPromote(t *testing.T) {
 	}
 
 	if !promoted {
-		tasks, _ := h.store.ListTasks(ctx, false)
+		tasks := h.store.ListTasks(ctx, false)
 		status := store.TaskStatus("unknown")
 		if len(tasks) > 0 {
 			status = tasks[0].Status
@@ -144,10 +141,7 @@ func TestUpdateEnvConfig_NoAutoPromoteWhenAutoimplementOff(t *testing.T) {
 	// Wait long enough that a goroutine would have run.
 	time.Sleep(100 * time.Millisecond)
 
-	tasks, err := h.store.ListTasks(ctx, false)
-	if err != nil {
-		t.Fatal(err)
-	}
+	tasks := h.store.ListTasks(ctx, false)
 	if len(tasks) > 0 && tasks[0].Status == "in_progress" {
 		t.Errorf("expected task to remain in backlog when autoimplement is off, got in_progress")
 	}

@@ -156,7 +156,7 @@ func TestDispatchSpecs_SingleSpec(t *testing.T) {
 	}
 
 	// Verify task was created with correct prompt.
-	tasks, _ := h.store.ListTasks(context.Background(), false)
+	tasks := h.store.ListTasks(context.Background(), false)
 	if len(tasks) != 1 {
 		t.Fatalf("task count = %d, want 1", len(tasks))
 	}
@@ -232,7 +232,7 @@ Depends on A.
 
 	// Find task B and verify it depends on task A.
 	taskAID := resp.Dispatched[0].TaskID
-	tasks, _ := h.store.ListTasks(context.Background(), false)
+	tasks := h.store.ListTasks(context.Background(), false)
 	var taskB *struct {
 		DependsOn []string
 	}
@@ -371,7 +371,7 @@ func TestDispatchSpecs_FolderDispatch_RejectsUnvalidatedParent(t *testing.T) {
 		t.Fatalf("errors = %+v, want the parent as not validated", resp.Errors)
 	}
 	// Nothing dispatched — atomic rejection.
-	tasks, _ := h.store.ListTasks(context.Background(), false)
+	tasks := h.store.ListTasks(context.Background(), false)
 	if len(tasks) != 0 {
 		t.Errorf("task count = %d, want 0 (atomic rejection)", len(tasks))
 	}
@@ -388,7 +388,7 @@ func TestDispatchSpecs_SpecSourcePath(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusCreated, w.Body.String())
 	}
 
-	tasks, _ := h.store.ListTasks(context.Background(), false)
+	tasks := h.store.ListTasks(context.Background(), false)
 	if len(tasks) != 1 {
 		t.Fatalf("task count = %d, want 1", len(tasks))
 	}
@@ -437,7 +437,7 @@ func TestDispatchSpecs_Tags(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body: %s", w.Code, http.StatusCreated, w.Body.String())
 	}
 
-	tasks, _ := h.store.ListTasks(context.Background(), false)
+	tasks := h.store.ListTasks(context.Background(), false)
 	if len(tasks) != 1 {
 		t.Fatalf("task count = %d, want 1", len(tasks))
 	}
@@ -686,7 +686,7 @@ Depends on an archived spec, should still dispatch without blocker edge.
 	}
 
 	// Verify no blocker edge was added for the archived dep.
-	tasks, _ := h.store.ListTasks(context.Background(), false)
+	tasks := h.store.ListTasks(context.Background(), false)
 	if len(tasks) != 1 {
 		t.Fatalf("task count = %d, want 1", len(tasks))
 	}

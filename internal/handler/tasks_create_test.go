@@ -80,8 +80,8 @@ func TestTaskRequest_EverySettingIsChecked(t *testing.T) {
 	wantReply(t, a.do(http.MethodPost, "/api/tasks", `{"prompt":"x","flow":"nowhere"}`),
 		http.StatusUnprocessableEntity, `"task_flow_unknown"`)
 
-	if tasks, err := a.s.ListTasks(t.Context(), true); err != nil || len(tasks) != 1 {
-		t.Errorf("%d tasks exist (%v), want only the first", len(tasks), err)
+	if tasks := a.s.ListTasks(t.Context(), true); len(tasks) != 1 {
+		t.Errorf("%d tasks exist, want only the first", len(tasks))
 	}
 	if after := toJSON(t, a.task(t, id)); after != before {
 		t.Errorf("the task changed:\n%s\n%s", before, after)
@@ -95,8 +95,8 @@ func TestTaskRequest_BatchIsCreatedWholeOrNotAtAll(t *testing.T) {
 	a.b.failSavesAfter(1)
 	rec := a.do(http.MethodPost, "/api/tasks/batch", `{"tasks":[{"prompt":"one"},{"prompt":"two"}]}`)
 	wantReply(t, rec, http.StatusInternalServerError, `"task_not_saved"`)
-	if tasks, err := a.s.ListTasks(t.Context(), true); err != nil || len(tasks) != 0 {
-		t.Errorf("%d tasks exist (%v), want none", len(tasks), err)
+	if tasks := a.s.ListTasks(t.Context(), true); len(tasks) != 0 {
+		t.Errorf("%d tasks exist, want none", len(tasks))
 	}
 	if strings.Contains(rec.Body.String(), "store") {
 		t.Errorf("the answer speaks of the inside: %s", rec.Body.String())
