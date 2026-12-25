@@ -6,6 +6,7 @@ package harness
 import (
 	"encoding/json/v2"
 	"io"
+	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -49,6 +50,7 @@ func (claudeHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
 // that downstream consumers act on.
 type claudeResultLine struct {
 	Result       string       `json:"result"`
+	Errors       []string     `json:"errors"` // in place of a result when the run failed
 	SessionID    string       `json:"session_id"`
 	ThreadID     string       `json:"thread_id"`
 	StopReason   string       `json:"stop_reason"`
@@ -66,16 +68,17 @@ type claudeUsage struct {
 }
 
 // claudeStreamLine is the discriminator for non-terminal stream-json
-// events. The terminal result line has no `type` field. The model is
+// events. Every line carries the session. The model is
 // reported in two shapes: the system/init line carries it top-level
 // (`model`, including a context-window variant suffix such as "[1m]"),
 // while each assistant line carries the per-turn model nested under
 // `message.model`.
 type claudeStreamLine struct {
-	Type    string `json:"type"`
-	Subtype string `json:"subtype"`
-	Model   string `json:"model"`
-	Message *struct {
+	Type      string `json:"type"`
+	Subtype   string `json:"subtype"`
+	SessionID string `json:"session_id"`
+	Model     string `json:"model"`
+	Message   *struct {
 		Model string `json:"model"`
 	} `json:"message"`
 }
@@ -92,6 +95,8 @@ func (claudeHarness) ParseEvent(raw []byte) (Event, error) {
 		return evt, nil
 	}
 
+	evt.SessionID = line.SessionID
+
 	switch line.Type {
 	case "system":
 		evt.Kind = KindSystemInit
@@ -105,6 +110,11 @@ func (claudeHarness) ParseEvent(raw []byte) (Event, error) {
 		return evt, nil
 	case "user":
 		evt.Kind = KindUserResult
+		return evt, nil
+	case "", "result":
+	default:
+		// A kind of line that is not read here, such as rate_limit_event. It
+		// carries the session too, and must not pass for a result.
 		return evt, nil
 	}
 
@@ -124,13 +134,15 @@ func (claudeHarness) ParseEvent(raw []byte) (Event, error) {
 		return evt, nil
 	}
 	evt.Kind = KindResult
-	evt.SessionID = res.SessionID
 	if evt.SessionID == "" {
 		evt.SessionID = res.ThreadID
 	}
 	evt.StopReason = res.StopReason
 	evt.Subtype = res.Subtype
 	evt.Text = res.Result
+	if evt.Text == "" {
+		evt.Text = strings.Join(res.Errors, "\n")
+	}
 	// total_cost_usd is a top-level field independent of the token usage
 	// object; surface it even when usage is absent so cost-budget
 	// accounting still sees it.

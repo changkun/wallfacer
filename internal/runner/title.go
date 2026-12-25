@@ -5,8 +5,6 @@ package runner
 
 import (
 	"context"
-	"fmt"
-	"io"
 	"strings"
 	"time"
 
@@ -17,12 +15,9 @@ import (
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
-// parseTitleResult extracts the trimmed title string from an
-// agentOutput.
-func parseTitleResult(o *agentOutput) (any, error) {
-	title := strings.TrimSpace(o.Result)
-	title = strings.Trim(title, `"'`)
-	return strings.TrimSpace(title), nil
+// parseTitle returns the title without the quotes that agents put around it.
+func parseTitle(answer string) (any, error) {
+	return strings.TrimSpace(strings.Trim(strings.TrimSpace(answer), `"'`)), nil
 }
 
 // GenerateTitle runs a lightweight container to produce a 2-5 word
@@ -31,10 +26,6 @@ func (r *Runner) GenerateTitle(taskID uuid.UUID, prompt string) {
 	task, err := r.taskStore(taskID).GetTask(r.shutdownCtx, taskID)
 	if err != nil {
 		logger.Runner.Warn("GenerateTitle get task failed", "task", taskID, "error", err)
-		return
-	}
-	if task == nil {
-		logger.Runner.Warn("GenerateTitle: task not found", "task", taskID)
 		return
 	}
 	if task.Title != "" {
@@ -52,10 +43,7 @@ func (r *Runner) GenerateTitle(taskID uuid.UUID, prompt string) {
 
 	titlePrompt := r.promptsMgr.Title(prompt)
 	res, err := r.runAgent(r.shutdownCtx, agents.Title, task, titlePrompt, runAgentOpts{
-		EmitSpanEvents: true,
-		TrackUsage:     true,
-		Turn:           1,
-		ModelResolver:  func(sb harness.ID) string { return r.titleModelFromEnvForSandbox(sb) },
+		SmallModel: true,
 	})
 	if err != nil {
 		logger.Runner.Warn("title generation failed", "task", taskID, "error", err)
@@ -87,30 +75,18 @@ func (r *Runner) GenerateAgentSessionTitle(ctx context.Context, firstUserMessage
 	if sb == "" {
 		sb = harness.Claude
 	}
-	model := r.titleModelFromEnvForSandbox(sb)
-	containerName := "wallfacer-planttitle-" + uuid.NewString()[:8]
-	titlePrompt := r.promptsMgr.Title(firstUserMessage)
-	labels := map[string]string{"wallfacer.task.activity": "title_planning"}
-
-	spec := r.buildBaseContainerSpec(containerName, model, sb)
-	spec.Labels = labels
-	spec.Cmd = buildAgentCmd(titlePrompt, model)
-
-	handle, err := r.backend.Launch(ctx, spec)
+	out, err := r.ask(ctx, sb, agentRun{
+		role:   "planttitle",
+		prompt: r.promptsMgr.Title(firstUserMessage),
+		labels: map[string]string{"wallfacer.task.activity": "title_planning"},
+		model:  r.titleModelFromEnvForSandbox,
+	}, true)
 	if err != nil {
-		return "", fmt.Errorf("launch agent-session title container: %w", err)
+		return "", err
 	}
-	rawStdout, _ := io.ReadAll(handle.Stdout())
-	_, _ = io.ReadAll(handle.Stderr())
-	_, _ = handle.Wait()
-
-	raw := strings.TrimSpace(string(rawStdout))
-	if raw == "" {
-		return "", fmt.Errorf("empty title output")
-	}
-	output, err := r.parseAgentStream(sb, raw)
+	title, err := parseTitle(out.Result)
 	if err != nil {
-		return "", fmt.Errorf("parse title output: %w", err)
+		return "", err
 	}
-	return strings.TrimSpace(strings.Trim(strings.TrimSpace(output.Result), `"'`)), nil
+	return title.(string), nil //nolint:errcheck // parseTitle returns nothing else
 }

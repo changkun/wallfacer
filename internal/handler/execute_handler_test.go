@@ -17,8 +17,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"latere.ai/x/wallfacer/internal/executor"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 
@@ -463,10 +461,7 @@ func TestWaitingToDone_CompleteTaskCommits(t *testing.T) {
 // fabricated message). A user-triggered completion leaves automation unchanged.
 func TestCompleteTask_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 	h := newTestHandler(t)
-	if hb, ok := h.runner.(*runner.Runner).SandboxBackend().(*executor.HostBackend); ok {
-		hb.SetBinaryForTest(harness.Claude, "/usr/bin/false")
-		hb.SetBinaryForTest(harness.Codex, "/usr/bin/false")
-	}
+	// No agent is installed here, so the commit message cannot be written.
 	h.SetAutoimplement(true)
 	h.SetAutotest(true)
 	h.SetAutosubmit(true)

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -80,7 +81,7 @@ func TestEdge_CollectionRemovesFinishedWorktrees(t *testing.T) {
 		"periodic": func(t *testing.T, b *bench) func() { return start(t, b.StartWorktreeGC) },
 		"prune":    func(_ *testing.T, b *bench) func() { b.PruneUnknownWorktrees(); return func() {} },
 		"recovery": func(_ *testing.T, b *bench) func() {
-			runner.RecoverOrphanedTasks(context.Background(), b.store, b.Runner)
+			b.RecoverOrphanedTasks(context.Background(), b.store)
 			return func() {}
 		},
 	} {
@@ -135,15 +136,24 @@ func TestEdge_WorktreesOfSeveralWorkspaces(t *testing.T) {
 
 // TestEdge_RecoveryAfterARestart checks what a start does with the tasks it
 // finds under way: an agent that stopped with the server leaves its task
-// waiting, and a task without its worktree or in the middle of a commit fails.
+// waiting, and a task without its worktree or with work not merged yet fails.
 func TestEdge_RecoveryAfterARestart(t *testing.T) {
 	t.Parallel()
 	b := newBench(t, []string{newRepo(t)}, nil)
 	stopped, _ := b.addWorktreeTask(store.TaskStatusInProgress)
-	committing, _ := b.addWorktreeTask(store.TaskStatusCommitting)
+	committing, wt := b.addWorktreeTask(store.TaskStatusCommitting)
+	writeFile(t, filepath.Join(wt, "work.txt"), "not committed yet")
 	lost, wt := b.addWorktreeTask(store.TaskStatusInProgress)
 	remove(t, wt)
-	runner.RecoverOrphanedTasks(context.Background(), b.store, b.Runner)
+	if err := b.store.UpdateTaskTestRun(t.Context(), stopped.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	b.RecoverOrphanedTasks(context.Background(), b.store)
+	// The test ended without a verdict. While it counts as running, no other
+	// one starts and nothing is submitted.
+	if got := b.task(stopped); got.IsTestRun || got.LastTestResult != "" {
+		t.Errorf("still testing %v, verdict %q, want neither", got.IsTestRun, got.LastTestResult)
+	}
 	for _, tc := range []struct {
 		task   *store.Task
 		status store.TaskStatus
@@ -256,4 +266,43 @@ func TestEdge_ReloadOfUserFiles(t *testing.T) {
 	if !known() {
 		t.Error("the broken file took the sound one with it")
 	}
+}
+
+// TestEdge_ReloadWhileRead checks that roles and flows can be read, and a flow
+// can run, while the folder watcher and the API replace them.
+func TestEdge_ReloadWhileRead(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, nil, nil)
+	done := make(chan struct{})
+	var readers sync.WaitGroup
+	for range 4 {
+		readers.Go(func() {
+			for {
+				select {
+				case <-done:
+					return
+				default:
+				}
+				if _, ok := b.AgentsRegistry().Get("title"); !ok {
+					t.Error("a built-in role is missing")
+					return
+				}
+				if _, ok := b.FlowsRegistry().Get("implement"); !ok {
+					t.Error("a built-in flow is missing")
+					return
+				}
+				if _, err := b.RunAgent(context.Background(), "no-such-role", nil, ""); err == nil {
+					t.Error("an unknown role ran")
+					return
+				}
+			}
+		})
+	}
+	for range 50 {
+		if err := errors.Join(b.ReloadAgents(), b.ReloadFlows()); err != nil {
+			t.Error(err)
+		}
+	}
+	close(done)
+	readers.Wait()
 }

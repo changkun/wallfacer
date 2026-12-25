@@ -16,7 +16,6 @@ import (
 	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/executor"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -109,13 +108,11 @@ func enableCommitMessageGeneration(t *testing.T, runner *Runner) {
 	t.Helper()
 	cmd := fakeCmdScript(t, `{"result":"wallfacer: generated commit","session_id":"abc123","stop_reason":"end_turn","is_error":false}`, 0)
 	runner.command = cmd
-	// Host backend resolved Claude/Codex binaries at construction; swap
-	// them to the fake script so commit-message generation does not shell
-	// out to the real CLI.
-	if hb, ok := runner.backend.(*executor.HostBackend); ok {
-		hb.SetBinaryForTest(harness.Claude, cmd)
-		hb.SetBinaryForTest(harness.Codex, cmd)
+	backend, err := executor.NewHostBackend(executor.HostBackendConfig{ClaudeBinary: cmd, CodexBinary: cmd, AgentNice: -1})
+	if err != nil {
+		t.Fatal(err)
 	}
+	runner.backend = backend
 }
 
 // newTestRunner creates a Runner backed by a fresh temporary file store.
@@ -132,17 +129,6 @@ func newTestRunner(t *testing.T) *Runner {
 	})
 	t.Cleanup(func() { r.Shutdown() })
 	return r
-}
-
-// containsConsecutive returns true if slice contains needle1 immediately
-// followed by needle2.
-func containsConsecutive(slice []string, needle1, needle2 string) bool {
-	for i := 0; i+1 < len(slice); i++ {
-		if slice[i] == needle1 && slice[i+1] == needle2 {
-			return true
-		}
-	}
-	return false
 }
 
 func TestHostCodexAuthStatus_Valid(t *testing.T) {
@@ -197,7 +183,7 @@ func TestWorktreeSetup(t *testing.T) {
 	if err != nil {
 		t.Fatal("setupWorktrees:", err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(taskID, worktreePaths, branchName) })
+	t.Cleanup(func() { runner.CleanupWorktrees(taskID, worktreePaths, branchName) })
 	if len(worktreePaths) != 1 {
 		t.Fatalf("expected 1 worktree, got %d", len(worktreePaths))
 	}
@@ -220,210 +206,9 @@ func TestWorktreeSetup(t *testing.T) {
 	}
 }
 
-// TestWorktreeGitFilePointsToHost verifies the root cause: the .git file in
-// a worktree contains an absolute host path. This proves that git commands
-// inside a container (where that host path doesn't exist) would fail.
-func TestWorktreeGitFilePointsToHost(t *testing.T) {
-	repo := setupTestRepo(t)
-	_, runner := setupTestRunner(t, []string{repo})
-	taskID := uuid.New()
-	worktreePaths, branchName, err := runner.setupWorktrees(taskID)
-	if err != nil {
-		t.Fatal("setupWorktrees:", err)
-	}
-	t.Cleanup(func() { runner.cleanupWorktrees(taskID, worktreePaths, branchName) })
-	wt := worktreePaths[repo]
-	gitFile := filepath.Join(wt, ".git")
-	content, err := os.ReadFile(gitFile)
-	if err != nil {
-		t.Fatal("reading .git file:", err)
-	}
-	// The .git file contains "gitdir: /absolute/host/path/..."
-	s := strings.TrimSpace(string(content))
-	if !strings.HasPrefix(s, "gitdir: ") {
-		t.Fatalf("unexpected .git file content: %s", s)
-	}
-	gitdirPath := strings.TrimPrefix(s, "gitdir: ")
-	// Verify it's an absolute host path (which would NOT exist inside a container).
-	if !filepath.IsAbs(gitdirPath) {
-		t.Fatal("expected absolute path in .git file, got:", gitdirPath)
-	}
-	// Verify the path exists on the host.
-	if _, err := os.Stat(gitdirPath); err != nil {
-		t.Fatal("gitdir path should exist on host:", err)
-	}
-}
-
-// TestHostStageAndCommit verifies that host-side staging and committing works
-// correctly in a worktree.
-func TestHostStageAndCommit(t *testing.T) {
-	repo := setupTestRepo(t)
-	_, runner := setupTestRunner(t, []string{repo})
-	enableCommitMessageGeneration(t, runner)
-	taskID := uuid.New()
-	worktreePaths, branchName, err := runner.setupWorktrees(taskID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { runner.cleanupWorktrees(taskID, worktreePaths, branchName) })
-	wt := worktreePaths[repo]
-	// Simulate Claude making changes.
-	if err := os.WriteFile(filepath.Join(wt, "hello.txt"), []byte("hello world\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	// Run host-side commit.
-	committed, err := runner.hostStageAndCommit(context.Background(), taskID, worktreePaths, "Add hello world file")
-	if err != nil {
-		t.Fatalf("hostStageAndCommit error: %v", err)
-	}
-	if !committed {
-		t.Fatal("expected commit to be created")
-	}
-	// Verify commit exists in worktree on the task branch.
-	log := gitRun(t, wt, "log", "--oneline")
-	if !strings.Contains(log, "wallfacer:") {
-		t.Fatalf("expected wallfacer commit message, got:\n%s", log)
-	}
-	// Verify the commit is on the task branch, not on main.
-	branch := gitRun(t, wt, "branch", "--show-current")
-	if branch != branchName {
-		t.Fatalf("should still be on task branch %q, got %q", branchName, branch)
-	}
-}
-
-// TestHostStageAndCommitNoChanges verifies that host-side commit is a no-op
-// when there are no changes in the worktree.
-func TestHostStageAndCommitNoChanges(t *testing.T) {
-	repo := setupTestRepo(t)
-	_, runner := setupTestRunner(t, []string{repo})
-	taskID := uuid.New()
-	worktreePaths, branchName, err := runner.setupWorktrees(taskID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { runner.cleanupWorktrees(taskID, worktreePaths, branchName) })
-	// No changes made — commit should be a no-op.
-	committed, err := runner.hostStageAndCommit(context.Background(), taskID, worktreePaths, "Nothing to do")
-	if err != nil {
-		t.Fatalf("hostStageAndCommit error: %v", err)
-	}
-	if committed {
-		t.Fatal("expected no commit when there are no changes")
-	}
-}
-
 // ---------------------------------------------------------------------------
 // Commit pipeline
 // ---------------------------------------------------------------------------
-
-// TestCommitPipelineBasic tests the full commit pipeline (Phase 1-3):
-// host commit → rebase → ff-merge → cleanup.
-func TestCommitPipelineBasic(t *testing.T) {
-	repo := setupTestRepo(t)
-	s, runner := setupTestRunner(t, []string{repo})
-	enableCommitMessageGeneration(t, runner)
-	initialHash := gitRun(t, repo, "rev-parse", "HEAD")
-	// Create a task.
-	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Add a greeting file", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Set up worktrees (simulates what Run() does when task starts).
-	worktreePaths, branchName, err := runner.setupWorktrees(task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.UpdateTaskWorktrees(ctx, task.ID, worktreePaths, branchName); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusCommitting); err != nil {
-		t.Fatal(err)
-	}
-	wt := worktreePaths[repo]
-	// Simulate Claude making changes in the worktree.
-	if err := os.WriteFile(filepath.Join(wt, "greeting.txt"), []byte("Hello, World!\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	// Run the commit pipeline.
-	commitCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
-	defer cancel()
-	_ = runner.commit(commitCtx, task.ID, "", 1, worktreePaths, branchName)
-	// Verify a new commit exists on the default branch.
-	finalHash := gitRun(t, repo, "rev-parse", "HEAD")
-	if finalHash == initialHash {
-		t.Fatal("expected new commit on default branch, but HEAD hasn't changed")
-	}
-	// Verify the file exists in the main repo's working tree.
-	content, err := os.ReadFile(filepath.Join(repo, "greeting.txt"))
-	if err != nil {
-		t.Fatal("greeting.txt should exist in the main repo after merge:", err)
-	}
-	if string(content) != "Hello, World!\n" {
-		t.Fatalf("unexpected content: %q", content)
-	}
-	// Verify the commit message references the task.
-	log := gitRun(t, repo, "log", "--oneline")
-	if !strings.Contains(log, "wallfacer:") {
-		t.Fatalf("expected wallfacer commit in log:\n%s", log)
-	}
-	// Verify worktree is cleaned up.
-	if _, err := os.Stat(wt); !os.IsNotExist(err) {
-		t.Fatal("worktree should have been cleaned up after commit pipeline")
-	}
-}
-
-// TestCommitPipelineDivergedBranch tests the pipeline when the default branch
-// has advanced since the worktree was created. The task's changes must be
-// rebased on top of the latest default branch.
-func TestCommitPipelineDivergedBranch(t *testing.T) {
-	repo := setupTestRepo(t)
-	s, runner := setupTestRunner(t, []string{repo})
-	enableCommitMessageGeneration(t, runner)
-	ctx := context.Background()
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Add feature", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Set up worktrees.
-	worktreePaths, branchName, err := runner.setupWorktrees(task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.UpdateTaskWorktrees(ctx, task.ID, worktreePaths, branchName); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusCommitting); err != nil {
-		t.Fatal(err)
-	}
-	wt := worktreePaths[repo]
-	// Simulate Claude making changes in the worktree.
-	if err := os.WriteFile(filepath.Join(wt, "feature.txt"), []byte("new feature\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	// Meanwhile, advance the default branch in the main repo.
-	if err := os.WriteFile(filepath.Join(repo, "other.txt"), []byte("other change\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	gitRun(t, repo, "add", ".")
-	gitRun(t, repo, "commit", "-m", "other change on main")
-	// Run the commit pipeline.
-	commitCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
-	defer cancel()
-	_ = runner.commit(commitCtx, task.ID, "", 1, worktreePaths, branchName)
-	// Verify BOTH files exist on main (task changes rebased on top of main).
-	for _, f := range []string{"feature.txt", "other.txt"} {
-		if _, err := os.Stat(filepath.Join(repo, f)); err != nil {
-			t.Fatalf("%s should exist on main: %v", f, err)
-		}
-	}
-	// Verify the task commit is on top of the other commit.
-	log := gitRun(t, repo, "log", "--oneline")
-	lines := strings.Split(log, "\n")
-	if len(lines) < 3 {
-		t.Fatalf("expected at least 3 commits, got %d:\n%s", len(lines), log)
-	}
-}
 
 // TestCommitPipelineNoChanges tests the pipeline when the worktree has no
 // changes. The pipeline should complete without errors and without creating
@@ -824,7 +609,7 @@ func TestSetupWorktreesRecreatesMissingDir(t *testing.T) {
 	if err != nil {
 		t.Fatalf("setupWorktrees after dir deletion: %v", err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(taskID, worktreePaths2, branchName2) })
+	t.Cleanup(func() { runner.CleanupWorktrees(taskID, worktreePaths2, branchName2) })
 	if branchName2 != branchName {
 		t.Fatalf("branch name changed: want %q, got %q", branchName, branchName2)
 	}
@@ -918,7 +703,7 @@ func TestRunDetectsMissingWorktreePaths(t *testing.T) {
 	if err != nil {
 		t.Fatalf("setupWorktrees after simulated restart: %v", err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(task.ID, newPaths, newBranch) })
+	t.Cleanup(func() { runner.CleanupWorktrees(task.ID, newPaths, newBranch) })
 	newWt := newPaths[repo]
 	// Verify the recreated worktree is on the correct branch.
 	branch := gitRun(t, newWt, "branch", "--show-current")
@@ -948,12 +733,12 @@ func TestParallelWorktreeIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(taskA, wtA, brA) })
+	t.Cleanup(func() { runner.CleanupWorktrees(taskA, wtA, brA) })
 	wtB, brB, err := runner.setupWorktrees(taskB)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(taskB, wtB, brB) })
+	t.Cleanup(func() { runner.CleanupWorktrees(taskB, wtB, brB) })
 	pathA := wtA[repo]
 	pathB := wtB[repo]
 	// Write a file in worktree A.

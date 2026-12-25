@@ -1,30 +1,28 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package runner orchestrates host-process AI agent execution for tasks.
+// Package runner runs the agents of a task as processes on the host and brings
+// their work into the task's repositories.
 //
-// It manages the complete task lifecycle: worktree setup, launching the
-// selected harness CLI as a host process via os/exec, agent communication,
-// commit pipelines, title and oversight generation, and error recovery with
-// failure classification. The [Runner] struct implements the [Interface] which
-// exposes a minimal surface for test mocking. Background operations (title gen,
-// oversight, sync) are tracked via a labeled WaitGroup for clean shutdown.
+// A task works in one worktree per repository, on a branch of its own. A
+// workspace folder that is no repository, or one without a commit, gets a copy
+// that is a repository. [Runner.RunBackground] sets the worktrees up and runs
+// the agent turn by turn; [Runner.Commit] brings the result in. Titles,
+// oversight summaries, commit messages, drift checks and reviews are short
+// agent runs of their own.
 //
-// # Connected packages
+// # What happens to the work
 //
-// Depends on [store] (task mutations and event sourcing), [workspace] (workspace
-// paths and instructions), [envconfig] (agent environment), [harness] (per-CLI
-// argv/event adapters), [constants] (timeouts and limits), [logger], [metrics],
-// [prompts] (system prompt templates), and several internal/pkg utilities:
-// [circuitbreaker] (launch protection), [cmdexec] (git and process commands),
-// [keyedmu] (per-task locking), [trackedwg] (goroutine tracking).
-// Consumed by [handler] (all task orchestration actions) and [cli] (server startup).
-// Changes to the [store.Task] state machine, harness adapters, or prompt
-// templates directly affect runner behavior.
+// The work of a task goes into all of its repositories or into none, up to the
+// merge. Commit first checks every worktree, then stages and commits all of
+// them, then rebases every branch, and moves the main branches only when all
+// of that went through. A repository that is missing, cannot be read or
+// refuses a step ends the commit with an error that names it and git's answer.
 //
-// # Usage
+// The merges themselves happen one after the other and are not undone. When
+// one fails after another succeeded, the error names the repositories that
+// hold the work already, their commits are stored, and committing the task
+// again goes on with the rest.
 //
-//	r := runner.New(store, workspaceMgr, envFile, configDir, registry)
-//	r.RunBackground(taskID, prompt, sessionID, false)
-//	r.Commit(taskID, sessionID)
+// Until every repository has the work, no worktree and no branch is removed.
 package runner

@@ -4,93 +4,28 @@
 package executor
 
 import (
-	"bufio"
-	"context"
 	"encoding/json/v2"
-	"fmt"
-	"io"
-	"os/exec"
 
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
-// launchOpenCode runs the opencode CLI in host mode. opencode's
-// `run --format json` emits NDJSON but never a terminal result event: the run
-// loop simply breaks when the session goes idle. The runner downstream needs a
-// terminal KindResult to derive the agent output (and trigger a commit), so we
-// tee opencode's stdout, accumulate the final text + token usage from its
-// `text` / `step_finish` events, and append a synthesized {"type":"result"}
-// line that harness.OpenCode.ParseEvent maps to KindResult. This mirrors the
-// codex output-last-message path.
-//
-// One opencode-specific adjustment to the shared Request:
-//
-//   - Permission is forced to Full so opencode runs with
-//     --dangerously-skip-permissions; without it opencode blocks on an
-//     interactive approval prompt and the task never produces a commit.
-func (b *HostBackend) launchOpenCode(ctx context.Context, spec ContainerSpec) (Handle, error) {
-	bin, err := b.binaryFor(harness.OpenCode)
-	if err != nil {
-		return nil, err
-	}
-
-	env, err := b.buildChildEnv(spec)
-	if err != nil {
-		return nil, err
-	}
-	req := requestFromClaudeSpec(spec)
-	if req.Prompt == "" {
-		return nil, fmt.Errorf("host backend: opencode launch requires a -p <prompt> argument in spec.Cmd")
-	}
-	req.Permission = harness.PermissionFull
-	req.Cwd = spec.WorkDir
-
-	openCodeH, _ := harness.Lookup(harness.OpenCode)
-	argv, _, argvErr := openCodeH.BuildArgv(req)
-	if argvErr != nil {
-		return nil, fmt.Errorf("host backend: opencode argv: %w", argvErr)
-	}
-
-	cmd := exec.CommandContext(ctx, bin, argv...)
-	cmd.Env = env
-	if spec.WorkDir != "" {
-		cmd.Dir = spec.WorkDir
-	}
-
-	// opencode's real stdout is consumed internally; a pipe exposes the tee'd
-	// stream (events + synthesized result) to the runner.
-	ocStdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return nil, fmt.Errorf("stdout pipe: %w", err)
-	}
-	ocStderr, err := cmd.StderrPipe()
-	if err != nil {
-		return nil, fmt.Errorf("stderr pipe: %w", err)
-	}
-
-	pipeR, pipeW := io.Pipe()
-
-	taskID := spec.Labels["wallfacer.task.id"]
-	h := newHostHandle(spec.Name, cmd, pipeR, ocStderr, taskID, b)
-
-	configureProcessGroup(cmd)
-	if err := cmd.Start(); err != nil {
-		transition(&h.state, StateFailed)
-		return nil, fmt.Errorf("start host agent: %w", err)
-	}
-	applyAgentPriority(cmd.Process.Pid, b.agentNice)
-	transition(&h.state, StateRunning)
-
-	b.procMu.Lock()
-	b.procs[spec.Name] = h
-	b.procMu.Unlock()
-
-	go teeOpenCodeAndAppendResult(ocStdout, pipeW)
-
-	return h, nil
+// openCodeResult gathers the result of an opencode run. opencode prints an event
+// for each step and stops without a result of its own; the last text is the
+// answer, and the usage is the sum of the steps.
+type openCodeResult struct {
+	record  openCodeResultRecord
+	lines   bool // opencode printed something
+	events  bool // some of it was an event that is known here
+	failed  bool
+	failure string
 }
+
+func newOpenCodeResult() *openCodeResult {
+	return &openCodeResult{record: openCodeResultRecord{Type: "result", StopReason: "end_turn"}}
+}
+
+func (*openCodeResult) discard() {}
 
 // openCodeResultRecord is the synthesized terminal line appended after
 // opencode's stdout closes. Its shape matches what harness.OpenCode.ParseEvent
@@ -121,102 +56,71 @@ type openCodeUsageBlock struct {
 type openCodeSniff struct {
 	Type      string `json:"type"`
 	SessionID string `json:"sessionID"`
-	Part      *struct {
+	Error     struct {
+		Name string `json:"name"`
+		Data struct {
+			Message string `json:"message"`
+		} `json:"data"`
+	} `json:"error,omitzero"`
+	Part *struct {
 		Text   string              `json:"text"`
 		Cost   float64             `json:"cost"`
 		Tokens *openCodeUsageBlock `json:"tokens"`
 	} `json:"part"`
 }
 
-// teeOpenCodeAndAppendResult forwards each opencode stdout line to `out` while
-// accumulating the final text + token usage. When opencode's stdout closes
-// (EOF), it synthesizes a {"type":"result"} record and writes it as the final
-// line so the runner's harness parser sees a terminal KindResult.
-//
-// opencode buffers its JSON output and flushes at the end of the run; the
-// scanner reads whatever arrives and the synthesis always runs on EOF, so the
-// buffering does not change correctness.
-func teeOpenCodeAndAppendResult(ocStdout io.Reader, out *io.PipeWriter) {
-	record := openCodeResultRecord{Type: "result", StopReason: "end_turn"}
-	hadStdout := false
-	sawError := false
-	sawRecognized := false
-
-	scanner := bufio.NewScanner(ocStdout)
-	// opencode events can be large (full assistant messages / tool output);
-	// lift the default 64 KiB line cap to 1 MiB.
-	scanner.Buffer(make([]byte, 0, 64*1024), 1<<20)
-	for scanner.Scan() {
-		hadStdout = true
-		line := scanner.Bytes()
-
-		if _, err := out.Write(append([]byte{}, line...)); err != nil {
-			_ = out.CloseWithError(err)
-			return
-		}
-		if _, err := out.Write([]byte("\n")); err != nil {
-			_ = out.CloseWithError(err)
-			return
-		}
-
-		var evt openCodeSniff
-		if err := json.Unmarshal(line, &evt, jsonopt.Read); err != nil {
-			continue
-		}
-		if evt.SessionID != "" {
-			record.SessionID = evt.SessionID
-		}
-		switch evt.Type {
-		case "text":
-			sawRecognized = true
-			if evt.Part != nil {
-				record.Result = evt.Part.Text
-			}
-		case "step_finish":
-			sawRecognized = true
-			if evt.Part != nil {
-				record.Cost += evt.Part.Cost
-				if t := evt.Part.Tokens; t != nil {
-					record.Usage.Input += t.Input
-					record.Usage.Output += t.Output
-					record.Usage.Reasoning += t.Reasoning
-					record.Usage.Cache.Read += t.Cache.Read
-					record.Usage.Cache.Write += t.Cache.Write
-				}
-			}
-		case "reasoning", "tool_use", "step_start":
-			sawRecognized = true
-		case "error":
-			sawRecognized = true
-			sawError = true
-		}
+func (o *openCodeResult) line(line []byte) {
+	o.lines = true
+	var evt openCodeSniff
+	if json.Unmarshal(line, &evt, jsonopt.Read) != nil {
+		return // a line that is no event is only passed on
 	}
-	if err := scanner.Err(); err != nil {
-		logger.Runner.Warn("host backend: scan opencode stdout", "error", err)
+	if evt.SessionID != "" {
+		o.record.SessionID = evt.SessionID
 	}
+	switch evt.Type {
+	case "text":
+		o.failed = false // the run went on after what failed
+		if evt.Part != nil {
+			o.record.Result = evt.Part.Text
+		}
+	case "step_finish":
+		if evt.Part == nil {
+			break
+		}
+		o.record.Cost += evt.Part.Cost
+		if t := evt.Part.Tokens; t != nil {
+			o.record.Usage.Input += t.Input
+			o.record.Usage.Output += t.Output
+			o.record.Usage.Reasoning += t.Reasoning
+			o.record.Usage.Cache.Read += t.Cache.Read
+			o.record.Usage.Cache.Write += t.Cache.Write
+		}
+	case "reasoning", "tool_use", "step_start":
+	case "error":
+		o.failed = true
+		o.failure = evt.Error.Data.Message
+		if o.failure == "" {
+			o.failure = evt.Error.Name
+		}
+	default:
+		return
+	}
+	o.events = true
+}
 
-	// Treat a run that produced no final text as a failure when the stream was
-	// empty, carried a session error, or carried only events we did not
-	// recognize. The last case is the schema-drift signature: opencode emitted
-	// output but none of it matched the events we parse, so synthesizing a
-	// success with empty text + zero usage would hide a broken read path.
-	if record.Result == "" && (sawError || !hadStdout || !sawRecognized) {
-		record.IsError = true
-		record.StopReason = "error_during_execution"
-		if hadStdout && !sawRecognized {
+func (o *openCodeResult) result() any {
+	if o.failed && o.failure != "" {
+		o.record.Result = o.failure
+	}
+	// Output without a single known event is what a new version of opencode
+	// with other events looks like. An empty success would hide it.
+	if o.failed || !o.events && o.record.Result == "" {
+		o.record.IsError = true
+		o.record.StopReason = "error_during_execution"
+		if o.lines && !o.events {
 			logger.Runner.Warn("host backend: opencode produced output but no recognized events; result/usage may be missing (schema drift?)")
 		}
 	}
-
-	final, err := json.Marshal(record, jsonopt.Write)
-	if err != nil {
-		_ = out.CloseWithError(fmt.Errorf("marshal opencode result: %w", err))
-		return
-	}
-	if _, err := out.Write(final); err != nil {
-		_ = out.CloseWithError(err)
-		return
-	}
-	_, _ = out.Write([]byte("\n"))
-	_ = out.Close()
+	return o.record
 }

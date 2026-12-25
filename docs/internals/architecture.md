@@ -259,14 +259,13 @@ After the commit pipeline succeeds, `runCommitTransition` transitions the task t
 | Mutex | Location | Protects | Lock pattern | Typical hold |
 |---|---|---|---|---|
 | `Store.mu` | `internal/store/store.go` | In-memory task map, status index, search index, event maps | Write lock for all mutations (`mutateTask`, `CreateTaskWithOptions`, status updates); read lock for queries (`ListTasks`, `GetTask`) | Microseconds (in-memory map ops + atomic file write) |
-| `Runner.worktreeMu` | `internal/runner/runner.go` | All worktree filesystem operations on `worktreesDir` | Exclusive lock in `setupWorktrees`, `ensureTaskWorktrees`, `cleanupWorktrees`, `CleanupWorktrees`, `PruneUnknownWorktrees` | Milliseconds to seconds (git worktree create/remove) |
+| `Runner.worktreeMu` | `internal/runner/runner.go` | All worktree filesystem operations on `worktreesDir` | Exclusive lock in `ensureTaskWorktrees`, `CleanupWorktrees` and, for each task, `collectWorktrees` | Milliseconds to seconds (git worktree create/remove) |
 | `Runner.repoMu` (per-repo) | `internal/runner/runner.go` | Rebase + merge serialization per repository | Exclusive lock via `repoLock(repoPath)` in `rebaseAndMerge`; tasks on different repos run concurrently | Seconds (rebase + merge + optional conflict resolution) |
 | `Runner.oversightMu` (per-task) | `internal/runner/runner.go` | Serializes oversight generation per task | Exclusive lock via `oversightLock(taskID)` in `GenerateOversight` | Seconds (host-process agent run) |
 | `Store.subMu` | `internal/store/subscribe.go` | SSE subscriber map | Exclusive lock during `Subscribe`, `Unsubscribe`, and the fan-out in `notify()` | Microseconds |
 | `Store.wakeSubMu` | `internal/store/subscribe.go` | Wake-only subscriber map | Exclusive lock during `SubscribeWake`, `UnsubscribeWake`, and the fan-out in `notify()` | Microseconds |
 | `Store.replayMu` | `internal/store/subscribe.go` | Replay buffer (ring of recent deltas) | Write lock in `notify()`; read lock in `DeltasSince()` | Microseconds |
 | `Runner.boardCache.mu` | `internal/runner/runner.go` | Board context JSON cache and mount cache | Exclusive lock for cache read/write in `generateBoardContextAndMounts` | Microseconds |
-| `Runner.storeMu` | `internal/runner/runner.go` | Runner's pointer to the active `*store.Store` (swapped on workspace switch) | Write lock in `applyWorkspaceSnapshot`; read lock in `currentStore` | Microseconds |
 
 ### Goroutine model
 
@@ -298,14 +297,12 @@ sequenceDiagram
     Note over Srv: SSE handlers exit via cancelled base context
     Srv->>R: r.Shutdown()
     R->>R: shutdownCancel() -> cancel shutdownCtx
-    R->>R: close(shutdownCh) -> board subscription exits
-    R->>R: boardSubscriptionWg.Wait()
     R->>BG: backgroundWg.Wait()
     Note over R: Logs pending goroutines every 3s while waiting
     R-->>Srv: Shutdown() returns
 ```
 
-The shutdown sequence is driven by `signal.NotifyContext(ctx, SIGTERM, Interrupt)` in `initServer` (`internal/cli/startup.go`) and `ServerComponents.Serve` (`internal/cli/server.go`). When a signal arrives, `ctx.Done()` fires. The HTTP server gets `srv.Shutdown(5s)` to drain in-flight requests; SSE handlers exit immediately because their request contexts derive from the now-cancelled base context. Then `Runner.Shutdown()` (`internal/runner/runner.go`) is called: it invokes `shutdownCancel()` to cancel `shutdownCtx` (which propagates to any agent launches or store operations using it), closes `shutdownCh` to stop the board-cache subscription goroutine, waits on `boardSubscriptionWg`, then waits on `backgroundWg` with a 3-second ticker that logs still-pending goroutine labels. In-progress agent processes are intentionally left running; they continue independently and are recovered by `RecoverOrphanedTasks` (`internal/runner/recovery.go`) on the next startup.
+The shutdown sequence is driven by `signal.NotifyContext(ctx, SIGTERM, Interrupt)` in `initServer` (`internal/cli/startup.go`) and `ServerComponents.Serve` (`internal/cli/server.go`). When a signal arrives, `ctx.Done()` fires. The HTTP server gets `srv.Shutdown(5s)` to drain in-flight requests; SSE handlers exit immediately because their request contexts derive from the now-cancelled base context. Then `Runner.Shutdown()` (`internal/runner/runner.go`) is called: it invokes `shutdownCancel()` to cancel `shutdownCtx` (which propagates to any agent launches or store operations using it), then waits on `backgroundWg` with a 3-second ticker that logs still-pending goroutine labels. Tasks that were in progress are settled by `RecoverOrphanedTasks` (`internal/runner/recovery.go`) on the next startup.
 
 ## Where to Look
 
@@ -471,7 +468,7 @@ The `internal/logger` package provides named loggers built on `log/slog`:
 
 **Concurrency**, `Store.mu` for task map integrity; `Runner.worktreeMu` for filesystem ops; per-repo mutex for rebase serialization; per-task mutex for oversight generation. See [Data & Storage](data-and-storage.md) for the concurrency model.
 
-**Recovery**, On startup, `RecoverOrphanedTasks` inspects `in_progress` and `committing` tasks against actual process and worktree state, recovering or failing them as appropriate.
+**Recovery**, On startup, `RecoverOrphanedTasks` settles `in_progress` and `committing` tasks from the state of their worktrees and repositories.
 
 **Security**, API key + cookie/JWT auth, SSRF-hardened gateway URLs, path traversal guards, CSRF protection, request body size limits, superadmin gating for admin routes.
 

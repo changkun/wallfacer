@@ -144,6 +144,9 @@ func ends(text, reason string, isError bool) reply {
 		`"usage":{"input_tokens":7,"output_tokens":3}}`+"\n", text, reason, isError)}
 }
 
+// started is what claude prints first.
+const started = `{"type":"system","subtype":"init","session_id":"s1"}` + "\n"
+
 // codexSays is a run of codex that ends with text.
 func codexSays(text string) reply {
 	return reply{Stdout: `{"type":"turn.completed","session_id":"c1"}` + "\n", Last: text}
@@ -386,6 +389,27 @@ func remove(t *testing.T, path string) {
 	if err := os.RemoveAll(path); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// move renames a file or a folder.
+func move(t *testing.T, from, to string) {
+	t.Helper()
+	if err := os.Rename(from, to); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// realPath resolves the links in the longest part of path that exists.
+func realPath(t *testing.T, path string) string {
+	t.Helper()
+	resolved, err := filepath.EvalSymlinks(path)
+	if os.IsNotExist(err) {
+		return filepath.Join(realPath(t, filepath.Dir(path)), filepath.Base(path))
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resolved
 }
 
 // exists reports whether something is at path.

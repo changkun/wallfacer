@@ -202,7 +202,6 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 		WorkspaceManager:   wsMgr,
 		Reg:                reg,
 	})
-	r.PruneUnknownWorktrees()
 	return r, nil
 }
 
@@ -218,7 +217,7 @@ func prepareStores(ctx context.Context, wsMgr *workspace.Manager, r *runner.Runn
 		//nolint:contextcheck // the hook runs when a task finishes and has no caller's context
 		snap.Store.OnDone = handler.SpecCompletionHook(folders, driftTester, nil)
 		snap.Store.PurgeExpiredTombstones(retentionDays)
-		runner.RecoverOrphanedTasks(ctx, snap.Store, r)
+		r.RecoverOrphanedTasks(ctx, snap.Store)
 	})
 }
 

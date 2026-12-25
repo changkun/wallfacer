@@ -5,11 +5,7 @@ package runner
 
 import (
 	"context"
-	"fmt"
-	"strings"
 	"time"
-
-	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/harness"
 )
@@ -27,48 +23,30 @@ type CriticRoundResult struct {
 	CostUSD           float64
 }
 
-// RunCriticRound runs a one-shot stateless agent invocation with the given
-// prompt and returns the raw markdown text plus the agent's reported usage. It
-// is the runner-side entry point for HarnessCritic.Round calls: no task
-// context, no session resumption, no span events. The usage is surfaced (not
-// dropped) so review's accounting includes the critic rather than undercounting
-// it — wallfacer runs the critics, so it is the only place that sees their
-// token spend.
-//
-// The deadline parameter caps total wall time; callers should set it from
-// CriticInput.Deadline (default 5 minutes in the engine).
-// The sb parameter selects which harness drives the critic invocation;
-// pass harness.Claude for the default path.
+// RunCriticRound asks an agent on harness sb for one round of a review, with
+// cwd as its folder so that it can read the code around the change. It stays on
+// that harness, because a review counts who said what. A deadline of 0 is none.
 func (r *Runner) RunCriticRound(ctx context.Context, prompt string, sb harness.ID, cwd string, deadline time.Duration) (CriticRoundResult, error) {
 	if deadline > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, deadline)
 		defer cancel()
 	}
-
-	containerName := "wallfacer-review-critic-" + uuid.NewString()[:8]
-	labels := map[string]string{"wallfacer.task.activity": "review_critic"}
-
-	output, err := r.runOneShotContainer(ctx, containerName, prompt, sb, cwd, labels)
+	out, err := r.ask(ctx, sb, agentRun{
+		role:   "review-critic",
+		prompt: prompt,
+		dir:    cwd,
+		labels: map[string]string{"wallfacer.task.activity": "review_critic"},
+	}, false)
 	if err != nil {
-		return CriticRoundResult{}, fmt.Errorf("review critic: %w", err)
-	}
-	if output == nil {
-		return CriticRoundResult{}, fmt.Errorf("review critic: nil output")
-	}
-	if output.IsError {
-		msg := strings.TrimSpace(output.Result)
-		if msg == "" {
-			msg = "agent returned an error result"
-		}
-		return CriticRoundResult{}, fmt.Errorf("review critic: %s", msg)
+		return CriticRoundResult{}, err
 	}
 	return CriticRoundResult{
-		Text:              output.Result,
-		InputTokens:       output.Usage.InputTokens,
-		OutputTokens:      output.Usage.OutputTokens,
-		CacheReadTokens:   output.Usage.CacheReadInputTokens,
-		CacheCreateTokens: output.Usage.CacheCreationInputTokens,
-		CostUSD:           output.TotalCostUSD,
+		Text:              out.Result,
+		InputTokens:       out.Usage.InputTokens,
+		OutputTokens:      out.Usage.OutputTokens,
+		CacheReadTokens:   out.Usage.CacheReadInputTokens,
+		CacheCreateTokens: out.Usage.CacheCreationInputTokens,
+		CostUSD:           out.TotalCostUSD,
 	}, nil
 }

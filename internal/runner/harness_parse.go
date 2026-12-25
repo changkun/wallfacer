@@ -4,113 +4,98 @@
 package runner
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/harness"
 )
 
-// parseAgentStream parses raw agent NDJSON output via the harness for sb.
-// Falls back to the legacy harness-agnostic parseOutput when no harness is
-// registered for sb (defensive; every production agent type is registered).
-func (r *Runner) parseAgentStream(sb harness.ID, raw string) (*agentOutput, error) {
-	if h, ok := harness.Lookup(sb); ok {
-		return parseHarnessOutput(h, raw)
-	}
-	return parseOutput(raw)
+// agentUsage is what a run spent.
+type agentUsage struct {
+	InputTokens              int
+	OutputTokens             int
+	CacheReadInputTokens     int
+	CacheCreationInputTokens int
 }
 
-// parseHarnessOutput derives an agentOutput from a harness's per-line
-// ParseEvent over the raw NDJSON stdout. This is the harness-based read
-// path: the runner no longer hard-codes Claude's wire format (parseOutput)
-// nor relies on the codex launcher synthesizing a Claude-shaped result
-// line — each harness owns the mapping from its own events to canonical
-// harness.Event values, and this accumulator collapses the event stream
-// into the result fields the runner acts on.
-//
-// Semantics mirror the legacy parseOutput:
-//   - the terminal result is the LAST KindResult / KindError event (codex
-//     and the waiting state both surface as such);
-//   - the result text prefers the terminal event's Text, falling back to
-//     the last assistant-text event (codex carries its final message as an
-//     assistant/result event, not a top-level result string);
-//   - session id is taken from any event that carries one (init events
-//     expose it even when a run is killed before producing a result);
-//   - if no line parses into a recognized event, it is an error, matching
-//     parseOutput's "no valid JSON object found".
-func parseHarnessOutput(h harness.Harness, raw string) (*agentOutput, error) {
-	var (
-		terminal      *harness.Event
-		sessionID     string
-		lastText      string
-		observedModel string
-		sawAnyResult  bool
-		sawAnyEvent   bool
-	)
+// agentOutput is what the runner reads from the output of an agent.
+type agentOutput struct {
+	Result        string
+	SessionID     string
+	StopReason    string
+	IsError       bool
+	Ended         bool // the agent printed the event that ends a run
+	TotalCostUSD  float64
+	Usage         agentUsage
+	ActualSandbox harness.ID // the harness that ran
+	ObservedModel string     // the model that ran, when the harness names one
+}
+
+// parseHarnessOutput reads the output of a run on harness sb, one event per
+// line. The last event that ends a run counts. When it has no text of its own,
+// the answer is the last text the agent wrote; what it wrote while thinking is
+// none. The session is read from any event, so a run that was cut off has it.
+func parseHarnessOutput(sb harness.ID, raw string) (*agentOutput, error) {
+	h, ok := harness.Lookup(sb)
+	if !ok {
+		return nil, fmt.Errorf("unknown harness %q", sb)
+	}
+	out := &agentOutput{ActualSandbox: sb}
+	var lastText, session string
+	known := false
 	for line := range strings.SplitSeq(raw, "\n") {
 		line = strings.TrimSpace(line)
-		if len(line) == 0 || line[0] != '{' {
+		if line == "" || line[0] != '{' {
 			continue
 		}
 		evt, err := h.ParseEvent([]byte(line))
 		if err != nil {
-			continue
-		}
-		if evt.Kind != harness.KindUnknown {
-			sawAnyEvent = true
+			continue // noise between the events
 		}
 		if evt.SessionID != "" {
-			sessionID = evt.SessionID
+			session = evt.SessionID
 		}
-		// First reported model wins: the init line carries the session
-		// primary, which is the value provenance should record.
-		if observedModel == "" && evt.Model != "" {
-			observedModel = evt.Model
+		if out.ObservedModel == "" {
+			// The first line names the model of the session, the later ones
+			// those of its helpers.
+			out.ObservedModel = evt.Model
 		}
-		// Only assistant prose is a candidate for the final-answer fallback.
-		// Thinking blocks (KindThinking) also carry Text but are reasoning, not
-		// the conclusion, so they must never be picked as the result.
-		if evt.Kind == harness.KindAssistantText && evt.Text != "" {
-			lastText = evt.Text
+		switch evt.Kind {
+		case harness.KindUnknown:
+			continue
+		case harness.KindAssistantText:
+			if evt.Text != "" {
+				lastText = evt.Text
+			}
+		case harness.KindResult, harness.KindError:
+			out.Ended = true
+			out.IsError = evt.Kind == harness.KindError
+			out.Result = evt.Text
+			out.StopReason = evt.StopReason
+			out.SessionID = evt.SessionID
+			out.TotalCostUSD, out.Usage = 0, agentUsage{}
+			if evt.Usage != nil {
+				out.TotalCostUSD = evt.Usage.CostUSD
+				out.Usage = agentUsage{
+					InputTokens:              evt.Usage.InputTokens,
+					OutputTokens:             evt.Usage.OutputTokens,
+					CacheReadInputTokens:     evt.Usage.CacheReadTokens,
+					CacheCreationInputTokens: evt.Usage.CacheCreationTokens,
+				}
+			}
+		default:
 		}
-		if evt.Kind == harness.KindResult || evt.Kind == harness.KindError {
-			e := evt
-			terminal = &e
-			sawAnyResult = true
-		}
+		known = true
 	}
-
-	if !sawAnyResult {
-		if !sawAnyEvent {
-			return nil, fmt.Errorf("no valid JSON object found in output")
-		}
-		// Recognized non-terminal events only (e.g. an init line with a
-		// session id but no result yet). Surface what we have so callers
-		// that tolerate a missing result still see the session id.
-		return &agentOutput{SessionID: sessionID, ObservedModel: observedModel}, nil
-	}
-
-	out := &agentOutput{
-		SessionID:     terminal.SessionID,
-		StopReason:    terminal.StopReason,
-		IsError:       terminal.Kind == harness.KindError,
-		Result:        terminal.Text,
-		ObservedModel: observedModel,
-	}
-	if out.Result == "" {
-		out.Result = lastText
+	if !known {
+		return nil, errors.New("no event of the agent in its output")
 	}
 	if out.SessionID == "" {
-		out.SessionID = sessionID
+		out.SessionID = session
 	}
-	if terminal.Usage != nil {
-		out.TotalCostUSD = terminal.Usage.CostUSD
-		out.Usage = agentUsage{
-			InputTokens:              terminal.Usage.InputTokens,
-			OutputTokens:             terminal.Usage.OutputTokens,
-			CacheReadInputTokens:     terminal.Usage.CacheReadTokens,
-			CacheCreationInputTokens: terminal.Usage.CacheCreationTokens,
-		}
+	if out.Ended && out.Result == "" {
+		out.Result = lastText
 	}
 	return out, nil
 }

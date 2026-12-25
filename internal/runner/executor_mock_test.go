@@ -94,9 +94,8 @@ type mockSandboxHandle struct {
 	parent   *MockSandboxBackend
 }
 
-func (h *mockSandboxHandle) State() executor.BackendState { return executor.StateRunning }
-func (h *mockSandboxHandle) Stdout() io.ReadCloser        { return h.stdout }
-func (h *mockSandboxHandle) Stderr() io.ReadCloser        { return h.stderr }
-func (h *mockSandboxHandle) Wait() (int, error)           { return h.exitCode, h.waitErr }
-func (h *mockSandboxHandle) Kill() error                  { return nil }
-func (h *mockSandboxHandle) Name() string                 { return h.name }
+func (h *mockSandboxHandle) Stdout() io.ReadCloser { return h.stdout }
+func (h *mockSandboxHandle) Stderr() io.ReadCloser { return h.stderr }
+func (h *mockSandboxHandle) Wait() (int, error)    { return h.exitCode, h.waitErr }
+func (h *mockSandboxHandle) Kill() error           { return nil }
+func (h *mockSandboxHandle) Name() string          { return h.name }

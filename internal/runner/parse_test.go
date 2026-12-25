@@ -4,24 +4,19 @@
 package runner
 
 import (
-	"bytes"
-	"encoding/json/v2"
 	"flag"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/testenv"
 )
 
-var update = flag.Bool("update", false, "regenerate golden files instead of comparing")
-
 func TestMain(m *testing.M) {
 	// Re-exec mode: when WALLFACER_FAKE_MODE is set, the test binary acts as a
-	// fake container command instead of running tests. This replaces shell scripts
-	// that are not portable to Windows.
+	// fake agent instead of running tests. This replaces shell scripts that are
+	// not portable to Windows.
 	if mode := os.Getenv("WALLFACER_FAKE_MODE"); mode != "" {
 		runFakeCmd(mode)
 		return
@@ -34,196 +29,69 @@ func TestMain(m *testing.M) {
 	os.Exit(testenv.RunIsolated(m))
 }
 
-// parseGolden wraps the result of parseOutput for golden-file comparison.
-// Err is omitted from JSON when empty so successful outputs stay clean.
-type parseGolden struct {
-	Output *agentOutput `json:"output"`
-	Err    string       `json:"err,omitempty"`
-}
-
-// sessionIDGolden wraps the result of extractSessionID for golden-file
-// comparison.
-type sessionIDGolden struct {
-	SessionID string `json:"session_id"`
-}
-
-// TestParseOutputGolden drives golden-file regression for parseOutput.
-// Every testdata/*.ndjson file is treated as a captured container stdout;
-// the expected result is stored in the sibling *.golden.json file.
-// Run with -update to regenerate golden files after an intentional format
-// change.
-func TestParseOutputGolden(t *testing.T) {
-	fixtures, err := filepath.Glob("testdata/*.ndjson")
-	if err != nil {
-		t.Fatal(err)
+// TestParseHarnessOutput checks what is read from the output of a run.
+func TestParseHarnessOutput(t *testing.T) {
+	const (
+		start  = `{"type":"system","subtype":"init","session_id":"s1","model":"big"}`
+		text   = `{"type":"assistant","session_id":"s1","message":{"model":"small","content":[{"type":"text","text":"hi"}]}}`
+		result = `{"type":"result","result":"done","session_id":"s1","stop_reason":"end_turn","total_cost_usd":0.5,` +
+			`"usage":{"input_tokens":1,"output_tokens":2,"cache_read_input_tokens":3,"cache_creation_input_tokens":4}}`
+	)
+	done := agentOutput{
+		Result: "done", SessionID: "s1", StopReason: "end_turn", Ended: true, TotalCostUSD: 0.5,
+		Usage: agentUsage{1, 2, 3, 4}, ActualSandbox: harness.Claude, ObservedModel: "big",
 	}
-	if len(fixtures) == 0 {
-		t.Fatal("no .ndjson fixture files found in testdata/")
-	}
-
-	for _, fixture := range fixtures {
-		t.Run(strings.TrimSuffix(filepath.Base(fixture), ".ndjson"), func(t *testing.T) {
-			content, err := os.ReadFile(fixture)
-			if err != nil {
-				t.Fatalf("read fixture: %v", err)
-			}
-
-			output, parseErr := parseOutput(string(content))
-			result := parseGolden{Output: output}
-			if parseErr != nil {
-				result.Err = parseErr.Error()
-			}
-
-			got, err := json.Marshal(result, jsonopt.Write, jsonopt.Indent)
-			if err != nil {
-				t.Fatalf("marshal result: %v", err)
-			}
-			got = append(got, '\n')
-
-			golden := strings.TrimSuffix(fixture, ".ndjson") + ".golden.json"
-
-			if *update {
-				if err := os.WriteFile(golden, got, 0o644); err != nil {
-					t.Fatalf("write golden: %v", err)
-				}
-				t.Logf("updated %s", golden)
-				return
-			}
-
-			want, err := os.ReadFile(golden)
-			if err != nil {
-				t.Fatalf("read golden %s: %v (run with -update to create)", golden, err)
-			}
-			if !bytes.Equal(got, want) {
-				t.Errorf("output mismatch:\ngot:\n%s\nwant:\n%s", got, want)
-			}
-		})
-	}
-}
-
-// TestExtractSessionIDGolden drives golden-file regression for
-// extractSessionID using the session_id_only and no_session_id fixtures.
-func TestExtractSessionIDGolden(t *testing.T) {
-	cases := []string{
-		"testdata/session_id_only.ndjson",
-		"testdata/no_session_id.ndjson",
-	}
-
-	for _, fixture := range cases {
-		t.Run(strings.TrimSuffix(filepath.Base(fixture), ".ndjson"), func(t *testing.T) {
-			content, err := os.ReadFile(fixture)
-			if err != nil {
-				t.Fatalf("read fixture: %v", err)
-			}
-
-			result := sessionIDGolden{SessionID: extractSessionID(content)}
-
-			got, err := json.Marshal(result, jsonopt.Write, jsonopt.Indent)
-			if err != nil {
-				t.Fatalf("marshal result: %v", err)
-			}
-			got = append(got, '\n')
-
-			golden := strings.TrimSuffix(fixture, ".ndjson") + ".sessionid.golden.json"
-
-			if *update {
-				if err := os.WriteFile(golden, got, 0o644); err != nil {
-					t.Fatalf("write golden: %v", err)
-				}
-				t.Logf("updated %s", golden)
-				return
-			}
-
-			want, err := os.ReadFile(golden)
-			if err != nil {
-				t.Fatalf("read golden %s: %v (run with -update to create)", golden, err)
-			}
-			if !bytes.Equal(got, want) {
-				t.Errorf("session_id mismatch:\ngot:\n%s\nwant:\n%s", got, want)
-			}
-		})
-	}
-}
-
-// TestParseOutputEdgeCases covers pure-string edge cases that do not need
-// fixture files.
-func TestParseOutputEdgeCases(t *testing.T) {
-	tests := []struct {
-		name        string
-		input       string
-		wantResult  string
-		wantSession string
-		wantStop    string
-		wantErr     bool
+	cutOff := agentOutput{SessionID: "s1", ActualSandbox: harness.Claude, ObservedModel: "big"}
+	for _, tc := range []struct {
+		name  string
+		sb    harness.ID
+		lines []string
+		want  *agentOutput // nil: an error
 	}{
-		{
-			name:    "empty input returns error",
-			input:   "",
-			wantErr: true,
-		},
-		{
-			name:    "whitespace-only input returns error",
-			input:   "   \n\t\n  ",
-			wantErr: true,
-		},
-		{
-			name:        "single valid JSON line with no stop_reason field uses fallback",
-			input:       `{"result":"some result","session_id":"sess-xyz"}`,
-			wantResult:  "some result",
-			wantSession: "sess-xyz",
-			wantStop:    "",
-		},
-		{
-			// A line with stop_reason explicitly set to "" must NOT be treated
-			// as the canonical result line; the line with a non-empty stop_reason
-			// must win.  Regression for the correctness bug fixed in 9603f10.
-			name: "empty stop_reason string is not selected over non-empty stop_reason",
-			input: `{"result":"first","session_id":"s1","stop_reason":""}` + "\n" +
-				`{"result":"second","session_id":"s2","stop_reason":"end_turn"}`,
-			wantResult:  "second",
-			wantSession: "s2",
-			wantStop:    "end_turn",
-		},
-		{
-			name: "thread id fallback is used when result line has empty session id",
-			input: `{"type":"thread.started","thread_id":"thread-123"}` + "\n" +
-				`{"result":"done","session_id":"","stop_reason":"end_turn","is_error":false}`,
-			wantResult:  "done",
-			wantSession: "thread-123",
-			wantStop:    "end_turn",
-		},
-	}
-
-	for _, tc := range tests {
+		{"finished", harness.Claude, []string{start, text, result}, &done},
+		{"noise around the result", harness.Claude, []string{"a word", start, "{broken", result, `{"type":"debug"}`, `{"type":"assistant","message`}, &done},
+		{"another line with the session after the result", harness.Claude, []string{start, result, `{"type":"rate_limit_event","session_id":"s1"}`}, &done},
+		{"cut off", harness.Claude, []string{start, text}, &cutOff},
+		{"the last result counts", harness.Claude, []string{`{"result":"first","session_id":"s0","stop_reason":"max_tokens","total_cost_usd":9}`, start, result}, &done},
+		{"without a type and a reason to stop", harness.Claude, []string{`{"result":"which?","session_id":"s1"}`},
+			&agentOutput{Result: "which?", SessionID: "s1", Ended: true, ActualSandbox: harness.Claude}},
+		{"error with its messages apart", harness.Claude, []string{`{"type":"result","subtype":"error_during_execution","is_error":true,"session_id":"s1","errors":["one","two"]}`},
+			&agentOutput{Result: "one\ntwo", SessionID: "s1", IsError: true, Ended: true, ActualSandbox: harness.Claude}},
+		{"session from an earlier line", harness.Codex, []string{`{"type":"thread.started","thread_id":"t1"}`, `{"type":"turn.completed","result":"done"}`},
+			&agentOutput{Result: "done", SessionID: "t1", StopReason: "end_turn", Ended: true, ActualSandbox: harness.Codex}},
+		{"the last text is the answer, a thought is not", harness.OpenCode, []string{
+			`{"type":"text","sessionID":"s","part":{"type":"text","text":"the answer"}}`,
+			`{"type":"reasoning","sessionID":"s","part":{"type":"reasoning","text":"a thought"}}`,
+			`{"type":"result","sessionID":"s","result":"","is_error":false,"stop_reason":"end_turn"}`,
+		}, &agentOutput{Result: "the answer", SessionID: "s", StopReason: "end_turn", Ended: true, ActualSandbox: harness.OpenCode}},
+		{"nothing", harness.Claude, nil, nil},
+		{"no event", harness.Claude, []string{"plain words", "{}", "{broken"}, nil},
+	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := parseOutput(tc.input)
-			if tc.wantErr {
-				if err == nil {
-					t.Errorf("expected error, got nil (output: %+v)", got)
+			got, err := parseHarnessOutput(tc.sb, strings.Join(tc.lines, "\n"))
+			if tc.want == nil {
+				if err == nil || got != nil {
+					t.Errorf("got %+v, %v, want an error", got, err)
 				}
 				return
 			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if got.Result != tc.wantResult {
-				t.Errorf("Result: got %q, want %q", got.Result, tc.wantResult)
-			}
-			if got.SessionID != tc.wantSession {
-				t.Errorf("SessionID: got %q, want %q", got.SessionID, tc.wantSession)
-			}
-			if got.StopReason != tc.wantStop {
-				t.Errorf("StopReason: got %q, want %q", got.StopReason, tc.wantStop)
+			if err != nil || *got != *tc.want {
+				t.Errorf("got  %+v, %v\nwant %+v", got, err, *tc.want)
 			}
 		})
 	}
 }
 
-func TestExtractSessionID_UsesThreadIDFallback(t *testing.T) {
-	raw := []byte(`{"type":"thread.started","thread_id":"thread-xyz"}` + "\n" +
-		`{"result":"done","session_id":"","stop_reason":"end_turn"}`)
-
-	if got := extractSessionID(raw); got != "thread-xyz" {
-		t.Fatalf("extractSessionID() = %q, want %q", got, "thread-xyz")
+// FuzzParseHarnessOutput checks that no output breaks the parser.
+func FuzzParseHarnessOutput(f *testing.F) {
+	for _, seed := range []string{"", "{", "{}\n{}", "\x00{\"session_id\":\"x\"}", `{"type":"result","usage":{}}`, `{"type":"assistant","message":"text"}`, `{"type":"item.completed","item":[]}`} {
+		f.Add(seed)
 	}
+	f.Fuzz(func(t *testing.T, raw string) {
+		for _, sb := range []harness.ID{harness.Claude, harness.Codex, harness.Cursor, harness.OpenCode, harness.Pi} {
+			if out, err := parseHarnessOutput(sb, raw); (out == nil) == (err == nil) {
+				t.Errorf("%s: output %+v with error %v", sb, out, err)
+			}
+		}
+	})
 }

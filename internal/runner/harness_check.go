@@ -6,11 +6,7 @@ package runner
 import (
 	"context"
 	"errors"
-	"strings"
 
-	"github.com/google/uuid"
-
-	"latere.ai/x/wallfacer/internal/agentgraph"
 	"latere.ai/x/wallfacer/internal/harness"
 )
 
@@ -26,31 +22,14 @@ type HarnessCheck struct {
 func (r *Runner) CheckHarness(ctx context.Context, sb harness.ID, envFile, prompt string) (HarnessCheck, error) {
 	// Not r with another file set: tasks are reading the settings of r meanwhile.
 	probe := &Runner{backend: r.backend, envFile: envFile, allowTestModel: r.allowTestModel}
-	name := "wallfacer-check-" + uuid.NewString()[:8]
-	if harness.InProcess(sb) {
-		cfg, err := probe.agenticModelConfig()
-		if err != nil {
-			return HarnessCheck{}, err
-		}
-		res, err := agentgraph.RunAgent(ctx, name, cfg, "check", "", prompt, "", nil)
-		if err != nil {
-			return HarnessCheck{}, err
-		}
-		return checked(res.Final), nil
-	}
-	out, err := probe.runOneShotContainer(ctx, name, prompt, sb, "", map[string]string{"wallfacer.task.activity": "check"})
+	out, err := probe.ask(ctx, sb, agentRun{
+		role: "check", prompt: prompt, labels: map[string]string{"wallfacer.task.activity": "check"},
+	}, false)
 	if err != nil {
+		if e, ok := errors.AsType[*agentError](err); ok {
+			return HarnessCheck{}, errors.New(failureText(e))
+		}
 		return HarnessCheck{}, err
 	}
-	if out.IsError {
-		if text := strings.TrimSpace(out.Result); text != "" {
-			return HarnessCheck{}, errors.New(text)
-		}
-		return HarnessCheck{}, errors.New("the agent reported an error without a text")
-	}
-	return checked(out.Result), nil
-}
-
-func checked(answer string) HarnessCheck {
-	return HarnessCheck{Answer: answer, Verdict: parseTestVerdict(answer, nil, nil)}
+	return HarnessCheck{Answer: out.Result, Verdict: parseTestVerdict(out.Result, nil, nil)}, nil
 }

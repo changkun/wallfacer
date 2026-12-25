@@ -24,8 +24,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/agentsession"
 	"latere.ai/x/wallfacer/internal/envconfig"
-	"latere.ai/x/wallfacer/internal/executor"
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
@@ -2425,11 +2423,7 @@ func TestTryAutoSubmit_SubmitsEligibleTaskNoSession(t *testing.T) {
 // (the recovery opens only the transient auto-submit circuit breaker).
 func TestTryAutoSubmit_CommitMessageFailureReturnsToWaiting(t *testing.T) {
 	h := newTestHandler(t)
-	// Point Claude/Codex at /bin/false so commit-message generation fails.
-	if hb, ok := h.runner.(*runner.Runner).SandboxBackend().(*executor.HostBackend); ok {
-		hb.SetBinaryForTest(harness.Claude, "/usr/bin/false")
-		hb.SetBinaryForTest(harness.Codex, "/usr/bin/false")
-	}
+	// No agent is installed here, so the commit message cannot be written.
 	h.SetAutoimplement(true)
 	h.SetAutotest(true)
 	h.SetAutosubmit(true)

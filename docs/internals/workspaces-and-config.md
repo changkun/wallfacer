@@ -86,7 +86,7 @@ After a successful swap:
 
 #### Runner task-to-store resolution
 
-Each task is associated with a workspace group key at dispatch time (captured in `RunBackground()`). The Runner's `taskStore(taskID)` method resolves the correct store by looking up the task's key in `Manager.StoreForKey()`, falling back to the currently viewed store if the mapping is missing or the group is no longer active. All execution-path code (`Run()`, `commit()`, `GenerateTitle()`, etc.) uses `taskStore()` instead of the mutable `r.store` field.
+The runner looks a task up in the stores of all open workspaces (`Runner.homeOf` in `internal/runner/home.go`) and takes the store and the folders of the one that holds it, so a task keeps to its workspace whichever is on screen. Everything that runs for a task in the background counts as a running task of its workspace, which keeps the store open until it is done.
 
 Subscribers (registered via `Manager.Subscribe()`) receive `Snapshot` values on a buffered channel whenever workspaces change, allowing other components (e.g. SSE streams, the runner, autoimplement watchers) to react to workspace switches.
 

@@ -51,6 +51,115 @@ committed: the commit log already holds that.
 
 ### Fixed
 
+- A task on several repositories is merged into all of them or into none.
+  When one repository refused the commit, could not be staged or had lost its
+  worktree, the task was marked done, and that repository's worktree was
+  deleted with its uncommitted work. The task now fails, the error names the
+  repository and git's answer, nothing is merged, and every worktree and
+  branch is kept, so the task can be committed again. If the last step, moving
+  the main branch, fails in one repository after another has already received
+  the work, the error says which ones have it.
+
+- A task keeps to its own workspace when another one is opened while it runs.
+  From the next turn on its agent was started in the first folder of the
+  workspace on screen, in the folder itself and not in a worktree. A task that
+  started after the switch got worktrees of the other workspace, and titles
+  and summaries written after a task had finished were lost.
+
+- The agent that resolves a conflict works in the worktree that has the
+  conflict. For any repository of a task but the first it was started in the
+  first repository's own folder, where it could rebase what was checked out
+  there, and it was told a path that does not exist.
+
+- A test run never replaces the answer of the work that it tests. When its
+  agent crashes or reports an error, the task waits for review as before with
+  the reason on its timeline, and the test counts as failed. A verdict counts
+  when the test spent the rest of the budget, and a test that the budget cut
+  off ends; both left the task marked as under test, and neither testing nor
+  submitting went on.
+
+- The verdict of a test is the last line of the answer that says PASS or FAIL.
+  A quoted `**PASS**` counted although the answer ended in `**FAIL**`, "BYPASS"
+  was a pass, and an answer without a verdict could pass on phrases such as "5
+  passed" or "no changes needed". Such an answer now counts as failed. The pass
+  and fail patterns of a task are applied before the verdict is read, as
+  documented; they were ignored when the answer had one.
+
+- Stopping the server leaves a running task for the next start, which hands it
+  to the user as after a crash. It was marked failed, or sent back to the
+  backlog to begin again. A test that was running can be started again; the
+  task was taken to be under test for good.
+
+- A run that breaks down in a fixed-sequence or agentic fleet fails its task,
+  which stayed in progress for ever, and every failed task says why.
+
+- A task whose commits cannot be recorded keeps its answer and its session. Both
+  were replaced by the error.
+
+- The output of each attempt to resolve a conflict is kept as a turn of its own.
+  Each attempt, and then the next turn, replaced the one before.
+
+- When Claude reaches its limit and Codex takes over, Codex gets its own
+  configured model and the whole task. It was started with the task's Claude
+  model, and with an empty prompt when Claude had been cut off before.
+
+- An agent that crashes after its first line of output is a crash, and the task
+  is tried again. It was taken for a finished turn and waited for review.
+
+- A chat title, a commit message, a drift check or a review round never uses the
+  text of an error as its answer.
+
+- When Claude no longer knows the conversation of a task, the new conversation
+  gets the task and the feedback it was started with. The feedback was dropped,
+  and an agent that answered nothing at all was not started again.
+
+- Agents that a user wrote run in fixed-sequence fleets. Every such task failed
+  with "no binding registered". An agent gets a workspace folder when it asks for
+  `workspace.read` or `workspace.write`.
+
+- A task that is cancelled while it waits for a free agent does not start any
+  more.
+
+- What an agent printed before it failed is kept with the turn, and the tokens of
+  failed runs and of conflict resolution are counted.
+
+- A commit takes the work of an agent that left the task's branch for a branch
+  of its own or a detached HEAD. The task was shown as merged and the work was
+  deleted with the worktree.
+
+- A failed turn of Codex, OpenCode or Pi is a failure. A Codex turn that failed
+  with half an answer, an OpenCode error after some text, and an aborted Pi run
+  counted as finished. The task shows the agent's own error message.
+
+- An agent cannot hang any more because it writes a lot to its error output,
+  prints a line of more than 1 MiB, or leaves a background process behind. The
+  task then stayed in progress until its timeout.
+
+- After a restart in the middle of a commit, a task is done only when every one
+  of its repositories has the work. It was marked done when one branch had a
+  recent commit, merged or not, and its worktrees were then deleted.
+
+- The clean-up of finished tasks keeps a worktree with work that is nowhere
+  else, and the worktrees of failed tasks that are archived. It also removes
+  the branches it left behind so far, and it covers every open workspace, as
+  does the repair of damaged worktrees.
+
+- A worktree that loses its link to the repository keeps its files. Every two
+  minutes the health check looked for such worktrees and, like the next run of
+  the task, deleted the folder and checked the branch out again, without the
+  changes nobody had committed. The folder is now linked again in place. A
+  worktree that is gone together with its branch is reported as lost; it is no
+  longer replaced by an empty one that then commits as "nothing to merge".
+
+- A task that cannot be set up in one repository keeps its worktrees in the
+  others. They were deleted with the failed one.
+
+- Two workspace folders with the same last name, such as `api/app` and
+  `web/app`, get a worktree each. The second one was given the first one's.
+
+- A `CLAUDE.md` or `AGENTS.md` that a task creates is committed. Until now it
+  was deleted before the commit.
+
 - Commits that Wallfacer makes in a workspace contain only the files it wrote.
   A chat round, a change of a spec's state and a spec saved in the explorer
   also took in what was staged or changed beside them; those files now stay as

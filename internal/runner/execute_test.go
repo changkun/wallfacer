@@ -6,7 +6,6 @@ package runner
 import (
 	"context"
 	"encoding/json/v2"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 
@@ -147,30 +147,6 @@ func TestRunIsErrorTransitionsToFailed(t *testing.T) {
 	updated, _ := s.GetTask(ctx, task.ID)
 	if updated.Status != "failed" {
 		t.Fatalf("expected status=failed, got %q", updated.Status)
-	}
-}
-
-// TestRunContainerErrorTransitionsToFailed verifies that a container error
-// (empty output + non-zero exit) moves the task to "failed".
-func TestRunContainerErrorTransitionsToFailed(t *testing.T) {
-	repo := setupTestRepo(t)
-	cmd := fakeCmdScript(t, "", 1) // empty output, exit 1
-	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Test container error", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	r.Run(task.ID, "prompt", "", false)
-
-	updated, _ := s.GetTask(ctx, task.ID)
-	if updated.Status != "failed" {
-		t.Fatalf("expected status=failed on container error, got %q", updated.Status)
 	}
 }
 
@@ -344,7 +320,7 @@ func TestSyncWorktreesAlreadyUpToDate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(task.ID, wt, br) })
+	t.Cleanup(func() { runner.CleanupWorktrees(task.ID, wt, br) })
 
 	if err := s.UpdateTaskWorktrees(ctx, task.ID, wt, br); err != nil {
 		t.Fatal(err)
@@ -378,7 +354,7 @@ func TestSyncWorktreesBehindMain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(task.ID, wt, br) })
+	t.Cleanup(func() { runner.CleanupWorktrees(task.ID, wt, br) })
 
 	if err := s.UpdateTaskWorktrees(ctx, task.ID, wt, br); err != nil {
 		t.Fatal(err)
@@ -427,7 +403,7 @@ func TestSyncWorktreesNonGitWorkspaceSkipped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(task.ID, wt, br) })
+	t.Cleanup(func() { runner.CleanupWorktrees(task.ID, wt, br) })
 
 	if err := s.UpdateTaskWorktrees(ctx, task.ID, wt, br); err != nil {
 		t.Fatal(err)
@@ -469,64 +445,6 @@ func TestSyncWorktreesNoWorktreePaths(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// failSync
-// ---------------------------------------------------------------------------
-
-// TestFailSync verifies that failSync sets the task status to "failed" and
-// records the error message in the task result.
-func TestFailSync(t *testing.T) {
-	s, runner := setupTestRunner(t, nil)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "fail sync test", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.UpdateTaskStatus(ctx, task.ID, "in_progress"); err != nil {
-		t.Fatal(err)
-	}
-
-	runner.failSync(ctx, task.ID, "", 0, "simulated sync failure")
-
-	updated, _ := s.GetTask(ctx, task.ID)
-	if updated.Status != "failed" {
-		t.Fatalf("expected status=failed after failSync, got %q", updated.Status)
-	}
-	if updated.Result == nil || !strings.Contains(*updated.Result, "Sync failed") {
-		t.Fatalf("expected result to contain 'Sync failed', got %v", updated.Result)
-	}
-	if updated.StopReason == nil || *updated.StopReason != "sync_failed" {
-		t.Fatalf("expected stop_reason=sync_failed, got %v", updated.StopReason)
-	}
-}
-
-// TestFailSyncRecordsErrorEvent verifies that failSync inserts an error event
-// into the task's event trace.
-func TestFailSyncRecordsErrorEvent(t *testing.T) {
-	s, runner := setupTestRunner(t, nil)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "failSync event test", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	runner.failSync(ctx, task.ID, "", 0, "disk full")
-
-	events, _ := s.GetEvents(ctx, task.ID)
-	foundError := false
-	for _, ev := range events {
-		if ev.EventType == "error" {
-			foundError = true
-			break
-		}
-	}
-	if !foundError {
-		t.Fatal("expected an error event to be recorded by failSync")
-	}
-}
-
 // TestRunWithPreexistingWorktrees verifies that Run reuses existing worktrees
 // if they are already on disk (idempotent path).
 func TestRunWithPreexistingWorktrees(t *testing.T) {
@@ -563,7 +481,7 @@ func TestRunWithPreexistingWorktrees(t *testing.T) {
 	}
 
 	// Cleanup (worktrees still exist since Run didn't commit).
-	r.cleanupWorktrees(task.ID, wt, br)
+	r.CleanupWorktrees(task.ID, wt, br)
 }
 
 // TestSyncWorktreesUnknownTask verifies that SyncWorktrees on a non-existent
@@ -739,7 +657,7 @@ func TestSyncWorktreesPrevStatusRestored(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(task.ID, wt, br) })
+	t.Cleanup(func() { runner.CleanupWorktrees(task.ID, wt, br) })
 
 	if err := s.UpdateTaskWorktrees(ctx, task.ID, wt, br); err != nil {
 		t.Fatal(err)
@@ -1092,42 +1010,6 @@ func TestRunTestRunMultiTurnContinuesWithTestSession(t *testing.T) {
 	}
 }
 
-// TestRunOversightTerminalBeforeWaiting verifies that when a task transitions
-// to "waiting", the oversight has already reached a terminal state (ready or
-// failed — never pending or generating). Oversight is generated synchronously
-// before the status update so it is always viewable when the task is waiting.
-func TestRunOversightTerminalBeforeWaiting(t *testing.T) {
-	repo := setupTestRepo(t)
-	cmd := fakeCmdScript(t, waitingOutput, 0)
-	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Oversight before waiting test", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	r.Run(task.ID, "some prompt", "", false)
-
-	updated, _ := s.GetTask(ctx, task.ID)
-	if updated.Status != "waiting" {
-		t.Fatalf("expected status=waiting, got %q", updated.Status)
-	}
-
-	// Oversight must be in a terminal state (ready or failed) — NOT pending or
-	// generating — because it is generated synchronously before the status update.
-	oversight, err := s.GetOversight(task.ID)
-	if err != nil {
-		t.Fatalf("unexpected error reading oversight: %v", err)
-	}
-	if oversight.Status == store.OversightStatusPending || oversight.Status == store.OversightStatusGenerating {
-		t.Fatalf("oversight should be in terminal state when task is waiting, got %q", oversight.Status)
-	}
-}
-
 // TestRunTestRunOversightTerminalBeforeWaiting verifies that when a test run
 // completes (end_turn path), the impl oversight is preserved in terminal state
 // and the test-agent oversight is also in terminal state before the task
@@ -1233,103 +1115,6 @@ func TestRunTestRunDefaultStopReasonTestOversightTerminal(t *testing.T) {
 	}
 }
 
-// TestFinalizeTestRunEventOrder verifies that finalizeTestRun emits events in
-// the required order: oversight reaches terminal state before the
-// "Test verification complete" system event, which precedes
-// UpdateTaskStatus(Waiting), the StateChange event, and the SpanStart event.
-func TestFinalizeTestRunEventOrder(t *testing.T) {
-	repo := setupTestRepo(t)
-	s, r := setupTestRunner(t, []string{repo})
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "finalize test run order", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Mark as in_progress so status transitions are valid.
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	// Mark as an active test run so the store reflects realistic state.
-	if err := s.UpdateTaskTestRun(ctx, task.ID, true, ""); err != nil {
-		t.Fatal(err)
-	}
-	task, err = s.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	r.finalizeTestRun(ctx, task.ID, *task, "All checks passed. **PASS**")
-
-	// 1. Task must be in waiting state.
-	after, err := s.GetTask(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if after.Status != store.TaskStatusWaiting {
-		t.Fatalf("expected status=waiting, got %q", after.Status)
-	}
-
-	// 2. Test oversight must be in terminal state (not pending/generating).
-	testOversight, err := s.GetTestOversight(task.ID)
-	if err != nil {
-		t.Fatalf("unexpected error reading test oversight: %v", err)
-	}
-	if testOversight.Status == store.OversightStatusPending || testOversight.Status == store.OversightStatusGenerating {
-		t.Fatalf("test oversight should be terminal before task is waiting, got %q", testOversight.Status)
-	}
-
-	// 3. Verify event order: system "Test verification complete" < StateChange(waiting) < SpanStart.
-	events, err := s.GetEvents(ctx, task.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var systemID, stateChangeID, spanStartID int64
-	for _, e := range events {
-		switch e.EventType {
-		case store.EventTypeSystem:
-			var d map[string]string
-			if jsonErr := json.Unmarshal(e.Data, &d, jsonopt.Read); jsonErr == nil {
-				if strings.Contains(d["result"], "Test verification complete") {
-					systemID = e.ID
-				}
-			}
-		case store.EventTypeStateChange:
-			// Only the inProgress→waiting transition.
-			var d map[string]string
-			if jsonErr := json.Unmarshal(e.Data, &d, jsonopt.Read); jsonErr == nil {
-				if d["to"] == string(store.TaskStatusWaiting) {
-					stateChangeID = e.ID
-				}
-			}
-		case store.EventTypeSpanStart:
-			var d store.SpanData
-			if jsonErr := json.Unmarshal(e.Data, &d, jsonopt.Read); jsonErr == nil {
-				if d.Phase == "feedback_waiting" {
-					spanStartID = e.ID
-				}
-			}
-		}
-	}
-
-	if systemID == 0 {
-		t.Fatal("expected a 'Test verification complete' system event, none found")
-	}
-	if stateChangeID == 0 {
-		t.Fatal("expected a StateChange(→waiting) event, none found")
-	}
-	if spanStartID == 0 {
-		t.Fatal("expected a SpanStart(feedback_waiting) event, none found")
-	}
-	if systemID >= stateChangeID {
-		t.Fatalf("system event (id=%d) must come before StateChange event (id=%d)", systemID, stateChangeID)
-	}
-	if stateChangeID >= spanStartID {
-		t.Fatalf("StateChange event (id=%d) must come before SpanStart event (id=%d)", stateChangeID, spanStartID)
-	}
-}
-
 // TestSyncWorktreesBehindMainDirtyWorktree verifies that uncommitted changes in
 // a worktree are stashed before the rebase and restored afterward (stash pop).
 func TestSyncWorktreesBehindMainDirtyWorktree(t *testing.T) {
@@ -1346,7 +1131,7 @@ func TestSyncWorktreesBehindMainDirtyWorktree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(task.ID, wt, br) })
+	t.Cleanup(func() { runner.CleanupWorktrees(task.ID, wt, br) })
 
 	if err := s.UpdateTaskWorktrees(ctx, task.ID, wt, br); err != nil {
 		t.Fatal(err)
@@ -1410,7 +1195,7 @@ func TestSyncWorktreesConflictDirtyWorktreePreservesStash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(task.ID, wt, br) })
+	t.Cleanup(func() { runner.CleanupWorktrees(task.ID, wt, br) })
 
 	if err := s.UpdateTaskWorktrees(ctx, task.ID, wt, br); err != nil {
 		t.Fatal(err)
@@ -1494,7 +1279,7 @@ func TestSyncWorktreesConflictHandedOffToAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(task.ID, wt, br) })
+	t.Cleanup(func() { runner.CleanupWorktrees(task.ID, wt, br) })
 
 	if err := s.UpdateTaskWorktrees(ctx, task.ID, wt, br); err != nil {
 		t.Fatal(err)
@@ -1790,64 +1575,31 @@ func TestMockPauseTurnAutoContinue(t *testing.T) {
 	}
 }
 
-// TestMockDeferredPanicRecovery verifies that a panic inside RunArgs is caught
-// by Run()'s deferred recover and the task transitions to failed with
-// FailureCategoryUnknown.
-func TestMockDeferredPanicRecovery(t *testing.T) {
-	repo := setupTestRepo(t)
-	mock := &MockSandboxBackend{
-		responses: []ContainerResponse{
-			{Panic: true},
-		},
-	}
-	s, r := setupRunnerWithMockBackend(t, []string{repo}, mock)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "panic recovery test", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	r.Run(task.ID, "do the task", "", false)
-
-	updated, _ := s.GetTask(ctx, task.ID)
-	if updated.Status != store.TaskStatusFailed {
-		t.Fatalf("expected status=failed after panic, got %q", updated.Status)
-	}
-	if updated.FailureCategory != store.FailureCategoryUnknown {
-		t.Fatalf("expected failure_category=unknown after panic, got %q", updated.FailureCategory)
-	}
-}
-
-// TestMockFailureCategoryContainerCrash verifies that empty stdout combined
-// with a non-zero exit error causes classifyFailure to return
-// FailureCategoryContainerCrash and the task to transition to failed.
-func TestMockFailureCategoryContainerCrash(t *testing.T) {
-	repo := setupTestRepo(t)
-	mock := &MockSandboxBackend{
-		responses: []ContainerResponse{{Err: fmt.Errorf("exit status 1")}},
-	}
-	s, r := setupRunnerWithMockBackend(t, []string{repo}, mock)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "container crash test", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
-		t.Fatal(err)
-	}
-	r.Run(task.ID, "do the task", "", false)
-
-	updated, _ := s.GetTask(ctx, task.ID)
-	if updated.Status != store.TaskStatusFailed {
-		t.Fatalf("expected status=failed, got %q", updated.Status)
-	}
-	if updated.FailureCategory != store.FailureCategoryContainerCrash {
-		t.Fatalf("expected failure_category=container_crash, got %q", updated.FailureCategory)
+// TestAPanicFailsTheTask checks that a run that breaks down, in a turn or in a
+// step of a flow, leaves a failed task and says so.
+func TestAPanicFailsTheTask(t *testing.T) {
+	for _, flowID := range []string{"", "steps"} {
+		t.Run("flow "+flowID, func(t *testing.T) {
+			mock := &MockSandboxBackend{responses: []ContainerResponse{{Panic: true}}}
+			s, r := setupRunnerWithMockBackend(t, []string{setupTestRepo(t)}, mock)
+			r.flows = withFlows(flow.Flow{Slug: "steps", Steps: []flow.Step{{AgentSlug: "impl"}}})
+			ctx := t.Context()
+			task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "break", Timeout: 5, FlowID: flowID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := s.UpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress); err != nil {
+				t.Fatal(err)
+			}
+			r.Run(task.ID, "do the task", "", false)
+			got, err := s.GetTask(ctx, task.ID)
+			if err != nil || got.Status != store.TaskStatusFailed || got.FailureCategory != store.FailureCategoryUnknown {
+				t.Fatalf("task = %+v, %v, want it failed for an unknown reason", got, err)
+			}
+			if got.Result == nil || !strings.Contains(*got.Result, "broke down") {
+				t.Errorf("result = %v, want what happened", got.Result)
+			}
+		})
 	}
 }
 
@@ -1918,62 +1670,5 @@ func TestRun_CrashFailsTheTask(t *testing.T) {
 	}
 	if got.AutoRetryCount != 0 {
 		t.Errorf("the run spent %d automatic retries, want none", got.AutoRetryCount)
-	}
-}
-
-// TestParseTestVerdictCustomPatterns verifies that user-supplied regex patterns
-// are evaluated before the built-in heuristics.
-func TestParseTestVerdictCustomPatterns(t *testing.T) {
-	cases := []struct {
-		name       string
-		input      string
-		customPass []string
-		customFail []string
-		expected   string
-	}{
-		{
-			name:       "custom fail pattern matches",
-			input:      "something went BOOM in the pipeline",
-			customFail: []string{"BOOM"},
-			expected:   "fail",
-		},
-		{
-			name:       "custom pass pattern matches",
-			input:      "compilation finished: BUILD OK",
-			customPass: []string{"BUILD OK"},
-			expected:   "pass",
-		},
-		{
-			name:       "custom fail takes precedence over built-in pass heuristic",
-			input:      "ok  github.com/foo/bar\t0.003s\nCUSTOM_FAIL_MARKER",
-			customFail: []string{"CUSTOM_FAIL_MARKER"},
-			expected:   "fail",
-		},
-		{
-			name:       "invalid custom regex is silently skipped, falls through to built-in",
-			input:      "ok  github.com/foo/bar\t0.003s",
-			customFail: []string{"[invalid"},
-			expected:   "pass", // built-in goTestOKPattern fires
-		},
-		{
-			name:     "empty custom slices reproduce existing behavior",
-			input:    "5 passing (23ms)",
-			expected: "pass",
-		},
-		{
-			name:     "empty custom slices, no match",
-			input:    "no verdict here",
-			expected: "",
-		},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := parseTestVerdict(tc.input, tc.customPass, tc.customFail)
-			if got != tc.expected {
-				t.Errorf("parseTestVerdict(%q, pass=%v, fail=%v) = %q, want %q",
-					tc.input, tc.customPass, tc.customFail, got, tc.expected)
-			}
-		})
 	}
 }

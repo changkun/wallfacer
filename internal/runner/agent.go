@@ -4,7 +4,9 @@
 package runner
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -14,6 +16,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/pkg/circuitbreaker"
+
 	"latere.ai/x/wallfacer/internal/agentgraph"
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/executor"
@@ -22,590 +26,332 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// taskIDString returns the task's UUID as a string, or empty when the
-// caller supplied a nil task (task-free invocations like the planning
-// commit-message helper).
-func taskIDString(task *store.Task) string {
-	if task == nil {
-		return ""
-	}
-	return task.ID.String()
-}
-
-// AgentRole aliases agents.Role so the runner stays decoupled from the
-// descriptor definitions. New roles are declared in internal/agents and
-// referenced from the runner via this alias.
+// AgentRole is the descriptor of a role in the agents catalog.
 type AgentRole = agents.Role
 
-// runAgentOpts carries per-invocation parameters that don't belong on
-// the role descriptor (they vary per call, not per role).
+// runAgentOpts is what one run of a role can set beyond the role.
 type runAgentOpts struct {
-	// Labels are merged onto the container spec's labels. The
-	// wallfacer.task.id and wallfacer.task.activity labels are
-	// populated automatically; callers supply role-specific extras.
-	Labels map[string]string
-	// Context is an optional per-call context. When nil, runAgent uses
-	// the runner's shutdown context with a role-derived timeout.
-	Context context.Context
-	// EmitSpanEvents controls whether runAgent records the
-	// span_start / span_end task events around the launch. Callers that
-	// own their own span accounting can disable this.
-	EmitSpanEvents bool
-	// TrackUsage controls whether runAgent calls AccumulateSubAgentUsage
-	// + AppendTurnUsage on success. Task-free callers (agent-session commit,
-	// health probes) set this to false.
-	TrackUsage bool
-	// Turn, when non-zero, is recorded as the TurnUsageRecord's turn
-	// index. Defaults to 1 for single-turn roles.
+	// Name is the name of the process. Empty: one made from the role.
+	Name string
+	// Session is the conversation to go on with. Fresh is the prompt for a
+	// harness that cannot go on with it, because it has no sessions or is not
+	// the one that began it.
+	Session string
+	Fresh   string
+	// Model replaces the configured model on the harness the task runs on.
+	Model string
+	// SmallModel selects the configured title model instead of the default one.
+	SmallModel bool
+	// Activity replaces the role's own activity in labels and accounts.
+	Activity store.SandboxActivity
+	// Turn is the turn that the tokens are booked on; 0 counts as 1.
 	Turn int
-	// ActivityOverride lets a caller attribute usage under a different
-	// activity tag than the role's default. Oversight uses this to
-	// split regular-run oversight and test-run oversight accounting
-	// while sharing a single descriptor.
-	ActivityOverride store.SandboxActivity
-	// ContainerName, when non-empty, overrides the default
-	// wallfacer-<role.Slug>-<uuid8> pattern. Refinement and ideation
-	// use this for slugged / disambiguated names that predate the
-	// migration. Prefer leaving it empty for new roles.
-	ContainerName string
-	// OnLaunch, when set, is invoked immediately after a successful
-	// backend.Launch and before Stdout/Stderr are drained. Callers use
-	// it to register the container handle in their per-role registries
-	// (e.g. refineContainers) so log streams and kill commands can
-	// attach to the in-flight container. Called for every launch
-	// attempt, including the codex fallback.
-	OnLaunch func(containerName string, handle executor.Handle)
-
-	// SessionID, when non-empty, is threaded into buildAgentCmd as
-	// --resume <id>. Used by the multi-turn heavyweight roles so the
-	// second turn attaches to the first turn's conversation.
-	SessionID string
-	// ModelOverride, when non-empty, takes priority over
-	// ModelResolver and the env-derived default. Heavyweight roles
-	// use this for per-task model pinning.
-	ModelOverride string
-	// ModelResolver, when set, provides a per-call model lookup
-	// used when ModelOverride is empty. Title and oversight use this
-	// to route to the small-model env var without mutating the role
-	// descriptor.
-	ModelResolver func(harness.ID) string
-	// WorktreeOverrides maps workspace host paths to the task's
-	// worktree paths. mountReadWrite roles mount the worktrees in
-	// place of the raw workspaces so commits land on the task's
-	// branch.
-	WorktreeOverrides map[string]string
-	// BoardDir is the host directory containing board.json, mounted
-	// read-only at /workspace/.tasks/ alongside any siblings. Only
-	// honored for mountReadWrite roles with MountBoard=true.
-	BoardDir string
-	// SiblingMounts maps shortID → (repoPath → worktreePath) for
-	// read-only mounts of other in-progress task worktrees, so the
-	// agent can reference sibling work without modifying it.
-	SiblingMounts map[string]map[string]string
-	// LiveLogWriter, when set, is tee'd alongside stdout and stderr
-	// during the container run so callers can stream output while the
-	// container is still alive. Heavyweight roles wire this to their
-	// liveLogs registry.
-	LiveLogWriter io.Writer
-	// CircuitBreaker, when set, is consulted before every launch
-	// attempt (Allow returning false short-circuits to an error) and
-	// notified of failures (RecordFailure) and successes
-	// (RecordSuccess). Only the heavyweight container-runtime CB is
-	// currently wired.
-	CircuitBreaker runAgentCircuitBreaker
+	// Worktrees are the worktrees to work in, by repository.
+	Worktrees map[string]string
+	// Env is passed to the agent.
+	Env map[string]string
+	// Live gets the output while the agent prints it.
+	Live io.Writer
+	// Launched is called with every process that is started.
+	Launched func(executor.Handle)
+	// Breaker keeps the agent from starting while launches keep failing.
+	Breaker *circuitbreaker.Breaker
 }
 
-// runAgentCircuitBreaker is the narrow surface runAgent needs from the
-// container-runtime circuit breaker. Defined as an interface so tests
-// and future backends can substitute a fake without importing the
-// circuitbreaker package.
-type runAgentCircuitBreaker interface {
-	Allow() bool
-	RecordFailure()
-	RecordSuccess()
-}
-
-// agentResult is runAgent's return envelope. It bundles the parsed
-// output, the role-specific structured result, and the raw streams so
-// callers that need to persist turn output (heavyweight roles) can
-// reach them without re-parsing.
+// agentResult is what a run left. A failed run has one as well when its
+// process ran: what it printed and spent until then.
 type agentResult struct {
-	Output      *agentOutput
-	Parsed      any
-	RawStdout   []byte
-	RawStderr   []byte
-	SandboxUsed harness.ID
+	Output    *agentOutput // nil when nothing could be read from the output
+	Parsed    any
+	RawStdout []byte
+	RawStderr []byte
 }
 
-// runAgent is the single launch primitive shared by every sub-agent
-// role in the runner. It handles: sandbox resolution, container spec
-// construction, Launch, stdout/stderr drain, wait, NDJSON parsing,
-// usage accumulation, and token-limit fallback. Spec construction
-// dispatches on the role's mount mode: mountReadWrite roles get the
-// full heavyweight spec (worktree mounts, board + sibling context,
-// per-task labels), while mountReadOnly and mountNone roles get an
-// inspector spec. A role that resolves to an in-process harness skips
-// the executor and runs through launchInProcess.
-func (r *Runner) runAgent(
-	ctx context.Context,
-	role AgentRole,
-	task *store.Task,
-	prompt string,
-	opts runAgentOpts,
-) (*agentResult, error) {
-	if role.Slug == "" {
-		return nil, fmt.Errorf("runAgent: role.Slug is required")
-	}
-	binding, ok := bindingFor(role.Slug)
-	if !ok {
-		return nil, fmt.Errorf("runAgent: no binding registered for agent %q", role.Slug)
-	}
-	if binding.ParseResult == nil {
-		return nil, fmt.Errorf("runAgent: binding for %s has no ParseResult", role.Slug)
-	}
-
-	// role.PromptTmpl carries a user-authored preamble that shapes
-	// the agent's behavior. When non-empty, prepend it to the
-	// caller's prompt so the agent sees the preamble first and
-	// the runtime input second, separated by a blank line. No
-	// template substitution — the preamble is whatever the user
-	// typed into the Agents-tab editor, verbatim. Built-in roles
-	// leave PromptTmpl empty, so the default path is a no-op.
-	//
-	// Effective for agents invoked via Runner.RunAgent (the flow
-	// engine's launcher). The turn-loop callers (GenerateTitle,
-	// GenerateCommitMessage, GenerateOversight, RunRefinement,
-	// RunIdeation) construct their own rendered prompts and
-	// bypass this preamble; they're scoped to built-in roles with
-	// empty PromptTmpl, so their behavior is unchanged.
-	if role.PromptTmpl != "" {
-		prompt = role.PromptTmpl + "\n\n" + prompt
-	}
-
-	// Resolve the sandbox, newest tier first:
-	//   1. role.Harness — the agent descriptor's explicit harness
-	//      pin (set by user-authored clones). Wins over every
-	//      per-task / env tier so a role marked "codex" always
-	//      reaches Codex.
-	//   2. Per-task per-activity override (SandboxByActivity).
-	//   3. Per-task sandbox.
-	//   4. Env-file per-activity setting.
-	//   5. Env-file default sandbox.
-	//   6. harness.Default() — the configured native default (final fallback).
-	primary := harness.Default()
-	if pin := harness.ID(strings.ToLower(strings.TrimSpace(role.Harness))); pin.IsValid() {
-		primary = pin
-	} else if task != nil {
-		primary = r.sandboxForTaskActivity(task, binding.Activity)
-	}
-
-	// Derive a per-call context with the role's timeout.
-	runCtx := ctx
-	if binding.Timeout != nil {
-		if d := binding.Timeout(task); d > 0 {
-			var cancel context.CancelFunc
-			runCtx, cancel = context.WithTimeout(runCtx, d)
-			defer cancel()
-		}
-	}
-	// The span events bracket a launch whether or not it ran out of time.
-	recordCtx := context.WithoutCancel(runCtx)
-
-	// Compose the container name once; the retry reuses it so users
-	// watching logs see the original name rather than two unrelated
-	// containers. Callers can provide an override (refinement uses a
-	// slugged prompt in its name).
-	containerName := opts.ContainerName
-	if containerName == "" {
-		containerName = "wallfacer-" + role.Slug + "-" + uuid.NewString()[:8]
-	}
-
-	// Activity used for sandbox resolution, label, span events, and
-	// usage attribution. Callers may override via opts to split
-	// sub-variants of the same role (oversight vs oversight-test).
+// runAgent runs a role once: on its own harness, else on the one the task or
+// the settings choose, and on codex when claude is at its limit. With a task,
+// the run is on the task's timeline and its tokens are in the task's accounts.
+func (r *Runner) runAgent(ctx context.Context, role AgentRole, task *store.Task, prompt string, opts runAgentOpts) (*agentResult, error) {
+	binding := bindingFor(role)
 	activity := binding.Activity
-	if opts.ActivityOverride != "" {
-		activity = opts.ActivityOverride
+	if opts.Activity != "" {
+		activity = opts.Activity
 	}
-
-	// Build labels. The activity label feeds the monitor UI.
-	labels := map[string]string{
-		"wallfacer.task.activity": string(activity),
+	preamble := ""
+	if role.PromptTmpl != "" {
+		preamble = role.PromptTmpl + "\n\n"
 	}
+	primary := r.harnessForRole(role, task, binding.Activity)
+	run := agentRun{
+		role:    role.Slug,
+		name:    opts.Name,
+		prompt:  preamble + prompt,
+		session: opts.Session,
+		env:     opts.Env,
+		labels:  map[string]string{"wallfacer.task.activity": string(activity)},
+		model: func(sb harness.ID) string {
+			switch {
+			case opts.Model != "" && sb == primary:
+				return opts.Model
+			case opts.SmallModel:
+				return r.titleModelFromEnvForSandbox(sb)
+			default:
+				return r.modelFromEnvForSandbox(sb)
+			}
+		},
+		live:     opts.Live,
+		launched: opts.Launched,
+		breaker:  opts.Breaker,
+	}
+	if opts.Fresh != "" {
+		run.fresh = preamble + opts.Fresh
+	}
+	if run.name == "" {
+		run.name = "wallfacer-" + role.Slug + "-" + uuid.NewString()[:8]
+	}
+	owner := uuid.Nil // no task: the workspace on screen
 	if task != nil {
-		labels["wallfacer.task.id"] = task.ID.String()
+		owner = task.ID
+		run.labels["wallfacer.task.id"] = task.ID.String()
+		run.labels["wallfacer.task.prompt"] = truncate(prompt, 80)
 	}
-	maps.Copy(labels, opts.Labels)
-
-	// span_start / span_end bracket each launch attempt so the event
-	// timeline shows a clean bar per container run — including retries.
-	// Callers can suppress this via opts when they own their own
-	// span accounting (the heavyweight turn loop will).
-	launchOnce := func(sb harness.ID) (*agentResult, error) {
-		if opts.EmitSpanEvents && task != nil {
-			_ = r.taskStore(task.ID).InsertEvent(recordCtx, task.ID, store.EventTypeSpanStart,
-				store.SpanData{Phase: "container_run", Label: string(activity)})
-			defer func() {
-				_ = r.taskStore(task.ID).InsertEvent(recordCtx, task.ID, store.EventTypeSpanEnd,
-					store.SpanData{Phase: "container_run", Label: string(activity)})
-			}()
-		}
-		// The executor has no in-process harness to launch, so a role that
-		// resolves to one runs through the agent-graph seam instead.
-		if harness.InProcess(sb) {
-			return r.launchInProcess(runCtx, role, binding, containerName, prompt, sb, opts)
-		}
-		return r.launchOne(runCtx, role, binding, containerName, prompt, sb, labels, task, opts)
+	if binding.Workspace {
+		run.dir = r.homeOf(owner).workDir(opts.Worktrees)
+	}
+	if binding.Timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, binding.Timeout)
+		defer cancel()
 	}
 
-	result, err := launchOnce(primary)
-	// Retry on token-limit-at-launch for Claude→Codex.
-	if err != nil && primary == harness.Claude && isLikelyTokenLimitError(err.Error()) {
-		logger.Runner.Warn("runAgent: claude token limit on launch; retrying with codex",
-			"role", role.Slug, "container", containerName)
+	attempt := func(sb harness.ID) (*agentResult, error) {
+		if task == nil {
+			return r.runOn(ctx, sb, run)
+		}
+		defer r.record(task.ID).span("container_run", string(activity))()
+		res, err := r.runOn(ctx, sb, run)
+		if res != nil && res.Output != nil {
+			r.recordUsage(task.ID, activity, opts.Turn, res.Output)
+		}
+		return res, err
+	}
+	res, err := codexAfterLimit(primary, attempt, func() {
+		logger.Runner.Warn("claude is at its limit; codex takes over", "role", role.Slug, "agent", run.name)
 		if task != nil {
-			r.recordFallbackEvent(task.ID, activity)
+			r.record(task.ID).note(fmt.Sprintf("Sandbox fallback: claude → codex (token/rate limit during %s)", activity))
 		}
-		result, err = launchOnce(harness.Codex)
+	})
+	if err != nil {
+		return res, err
+	}
+	if res.Parsed, err = binding.Parse(res.Output.Result); err != nil {
+		return res, fmt.Errorf("%s: %w", role.Slug, err)
+	}
+	return res, nil
+}
+
+// harnessForRole returns the harness a role runs on: the one it is pinned to,
+// else the task's or the configured one for the activity.
+func (r *Runner) harnessForRole(role AgentRole, task *store.Task, activity store.SandboxActivity) harness.ID {
+	if pin := harness.ID(strings.ToLower(strings.TrimSpace(role.Harness))); pin.IsValid() {
+		return pin
+	}
+	return r.sandboxForTaskActivity(task, activity)
+}
+
+// codexAfterLimit does attempt on sb. When that is claude and claude is at its
+// limit, codex gets the work once; before is called in between.
+func codexAfterLimit(sb harness.ID, attempt func(harness.ID) (*agentResult, error), before func()) (*agentResult, error) {
+	res, err := attempt(sb)
+	if sb != harness.Claude || !errors.Is(err, errLimit) {
+		return res, err
+	}
+	before()
+	res, codexErr := attempt(harness.Codex)
+	if codexErr != nil {
+		return res, fmt.Errorf("%w; codex could not take over: %w", codexErr, err)
+	}
+	return res, nil
+}
+
+// ask runs one agent outside any task and returns its answer. The answer is
+// the agent's last word of a run that succeeded, never an error message.
+func (r *Runner) ask(ctx context.Context, sb harness.ID, run agentRun, codexToo bool) (*agentOutput, error) {
+	run.name = "wallfacer-" + run.role + "-" + uuid.NewString()[:8]
+	if run.model == nil {
+		run.model = r.modelFromEnvForSandbox
+	}
+	attempt := func(sb harness.ID) (*agentResult, error) { return r.runOn(ctx, sb, run) }
+	var res *agentResult
+	var err error
+	if codexToo {
+		res, err = codexAfterLimit(sb, attempt, func() {
+			logger.Runner.Warn("claude is at its limit; codex takes over", "agent", run.name)
+		})
+	} else {
+		res, err = attempt(sb)
 	}
 	if err != nil {
 		return nil, err
 	}
-
-	// Retry on token-limit-in-output for Claude→Codex. Agents sometimes
-	// exit cleanly but signal a token-limit inside their result field
-	// (e.g. --continue backoff), which the parser surfaces as IsError.
-	if primary == harness.Claude && result.Output != nil && result.Output.IsError &&
-		isLikelyTokenLimitError(result.Output.Result, result.Output.Subtype) {
-		logger.Runner.Warn("runAgent: claude reported token limit in output; retrying with codex",
-			"role", role.Slug, "container", containerName)
-		if task != nil {
-			r.recordFallbackEvent(task.ID, activity)
-		}
-		result, err = launchOnce(harness.Codex)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	// Accumulate usage first so a downstream ParseResult failure still
-	// counts the tokens/cost the agent consumed. The legacy per-role
-	// call sites all billed before parsing and some tests depend on
-	// that ordering (e.g. TestRunCostResumedFromWaiting exercises an
-	// oversight failure path where the agent returned non-JSON output
-	// but we still charge the invocation).
-	if opts.TrackUsage && task != nil && result.Output != nil {
-		r.accumulateAgentUsage(task.ID, activity, opts.Turn, result.Output)
-	}
-
-	// Parse the role-specific structured output.
-	if result.Output != nil {
-		parsed, parseErr := binding.ParseResult(result.Output)
-		if parseErr != nil {
-			return nil, fmt.Errorf("%s: %w", role.Slug, parseErr)
-		}
-		result.Parsed = parsed
-	}
-
-	return result, nil
+	return res.Output, nil
 }
 
-// roleModel resolves the model for one launch of a role on harness sb:
-// the explicit override, then the per-call resolver, then the binding's
-// resolver, then the env-derived default for the harness. It returns ""
-// when none is configured, which leaves the choice to the harness.
-func (r *Runner) roleModel(binding agentBinding, sb harness.ID, opts runAgentOpts) string {
-	if opts.ModelOverride != "" {
-		return opts.ModelOverride
-	}
-	if opts.ModelResolver != nil {
-		if model := opts.ModelResolver(sb); model != "" {
-			return model
-		}
-	}
-	if binding.Model != nil {
-		if model := binding.Model(sb); model != "" {
-			return model
-		}
-	}
-	return r.modelFromEnvForSandbox(sb)
+// agentRun is a piece of work for an agent, on whichever harness.
+type agentRun struct {
+	role     string // names the run in errors
+	name     string // of the process
+	prompt   string
+	session  string
+	fresh    string // see runAgentOpts; empty: prompt serves every harness
+	dir      string // the folder to work in; empty for an agent that only reads its prompt
+	env      map[string]string
+	labels   map[string]string
+	model    func(harness.ID) string
+	live     io.Writer
+	launched func(executor.Handle)
+	breaker  *circuitbreaker.Breaker
 }
 
-// launchInProcess runs one sub-agent invocation on an in-process harness
-// through the agent-graph seam, for a role whose resolved harness the
-// executor cannot launch. Only prompt-only roles (mountNone: title,
-// oversight, commit message) qualify: the run gets no worktree, its
-// result is the run's final text, and the binding's ParseResult reads it
-// like a subprocess result. A role that mounts the workspace is driven
-// by the subprocess turn loop and has no in-process form here, so it is
-// refused. sessionID seeds the run's trace node ids.
-//
-// The in-process run reports no usage to the runner, so the returned
-// output carries zero tokens and cost.
-func (r *Runner) launchInProcess(
-	ctx context.Context,
-	role AgentRole,
-	binding agentBinding,
-	sessionID, prompt string,
-	sb harness.ID,
-	opts runAgentOpts,
-) (*agentResult, error) {
-	if binding.MountMode != mountNone {
-		return nil, fmt.Errorf("%s: harness %q runs in-process and cannot launch a role that mounts the workspace", role.Slug, sb)
+// runOn runs the agent on one harness and returns when it has ended. The error
+// is one of those in failures.go, the context's, or that of a launch.
+func (r *Runner) runOn(ctx context.Context, sb harness.ID, run agentRun) (*agentResult, error) {
+	if h, ok := harness.Lookup(sb); ok && !h.Capabilities().SupportsResume && run.fresh != "" {
+		run.prompt, run.session = run.fresh, ""
+	}
+	if harness.InProcess(sb) {
+		return r.runInProcess(ctx, sb, run)
+	}
+	if run.breaker != nil && !run.breaker.Allow() {
+		return nil, fmt.Errorf("%s: circuit breaker open: agents could not be started several times in a row", run.role)
+	}
+	handle, err := r.backend.Launch(ctx, r.processSpec(sb, run))
+	if err != nil {
+		if run.breaker != nil && ctx.Err() == nil {
+			run.breaker.RecordFailure()
+		}
+		return nil, fmt.Errorf("launch the %s agent: %w", run.role, err)
+	}
+	if run.breaker != nil {
+		run.breaker.RecordSuccess()
+	}
+	if run.launched != nil {
+		run.launched(handle)
+	}
+
+	res := &agentResult{}
+	var wg sync.WaitGroup
+	for _, stream := range []struct {
+		from io.Reader
+		to   *[]byte
+	}{{handle.Stdout(), &res.RawStdout}, {handle.Stderr(), &res.RawStderr}} {
+		wg.Go(func() {
+			var all bytes.Buffer
+			var to io.Writer = &all
+			if run.live != nil {
+				to = io.MultiWriter(&all, run.live)
+			}
+			_, _ = io.Copy(to, stream.from) // what was read until then is the output
+			*stream.to = all.Bytes()
+		})
+	}
+	wg.Wait()
+	code, waitErr := handle.Wait()
+
+	stdout := strings.TrimSpace(string(res.RawStdout))
+	out, parseErr := parseHarnessOutput(sb, stdout)
+	res.Output = out
+	switch {
+	case ctx.Err() != nil:
+		// The process may outlive the context by a moment.
+		_ = handle.Kill()
+		return res, fmt.Errorf("%s: the agent was stopped: %w", run.role, ctx.Err())
+	case waitErr != nil:
+		return res, fmt.Errorf("%s: wait for the agent: %w", run.role, waitErr)
+	case out != nil && out.IsError:
+		return res, &agentError{role: run.role, text: strings.TrimSpace(out.Result), reason: reasonIn(out.Result + "\n" + string(res.RawStderr))}
+	case code != 0 && (out == nil || !out.Ended):
+		return res, &exitError{role: run.role, code: code, stderr: string(res.RawStderr), stdout: stdout, reason: reasonIn(string(res.RawStderr) + "\n" + stdout)}
+	case stdout == "":
+		return res, fmt.Errorf("%s: %w", run.role, errEmptyOutput)
+	case parseErr != nil:
+		return res, fmt.Errorf("%s: parse output: %w (raw: %s)", run.role, parseErr, truncate(stdout, 200))
+	case code != 0:
+		logger.Runner.Warn("the agent gave its result and exited with an error", "role", run.role, "code", code, "harness", sb)
+	}
+	return res, nil
+}
+
+// runInProcess runs an agent on the harness that is a part of this program. It
+// can only answer a prompt here; a task that works in its folders on this
+// harness does not come through a role (see agentic.go). Such a run reports no
+// tokens.
+func (r *Runner) runInProcess(ctx context.Context, sb harness.ID, run agentRun) (*agentResult, error) {
+	if run.dir != "" {
+		return nil, fmt.Errorf("%s: harness %q runs in-process and cannot run a role that works in the workspace", run.role, sb)
 	}
 	cfg, err := r.agenticModelConfig()
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", role.Slug, err)
+		return nil, fmt.Errorf("%s: %w", run.role, err)
 	}
-	if model := r.roleModel(binding, sb, opts); model != "" {
+	if model := run.model(sb); model != "" {
 		cfg.Model = model
 	}
-	res, err := agentgraph.RunAgent(ctx, sessionID, cfg, role.Slug, "", prompt, "", nil)
+	res, err := agentgraph.RunAgent(ctx, run.name, cfg, run.role, "", run.prompt, "", nil)
 	if err != nil {
-		return nil, fmt.Errorf("%s: in-process run: %w", role.Slug, err)
+		return nil, fmt.Errorf("%s: in-process run: %w", run.role, err)
 	}
-	return &agentResult{
-		Output:      &agentOutput{Result: res.Final, StopReason: "end_turn", ActualSandbox: sb},
-		SandboxUsed: sb,
-	}, nil
+	return &agentResult{Output: &agentOutput{Result: res.Final, StopReason: "end_turn", Ended: true, ActualSandbox: sb}}, nil
 }
 
-// launchOne builds the container spec, invokes backend.Launch, drains
-// the streams, and parses the NDJSON result for a single sub-agent
-// invocation. It dispatches on binding.MountMode to add the right volume
-// mounts and feeds optional heavyweight concerns (live-log tee,
-// circuit breaker) when supplied via opts.
-func (r *Runner) launchOne(
-	ctx context.Context,
-	role AgentRole,
-	binding agentBinding,
-	containerName, prompt string,
-	sb harness.ID,
-	labels map[string]string,
-	task *store.Task,
-	opts runAgentOpts,
-) (*agentResult, error) {
-	// Short-circuit on an open container-runtime circuit breaker. Only
-	// heavyweight callers wire this today; the header roles pass nil.
-	if opts.CircuitBreaker != nil && !opts.CircuitBreaker.Allow() {
-		return nil, fmt.Errorf("%s: container circuit breaker open: container runtime may be unavailable", role.Slug)
+// processSpec describes the process of a run on one harness.
+func (r *Runner) processSpec(sb harness.ID, run agentRun) executor.ContainerSpec {
+	model := run.model(sb)
+	spec := executor.ContainerSpec{
+		Name:    run.name,
+		EnvFile: r.resolveEnvFile(),
+		Env:     map[string]string{"WALLFACER_AGENT": string(sb)},
+		Labels:  maps.Clone(run.labels),
+		WorkDir: run.dir,
+		Cmd:     []string{"-p", run.prompt, "--verbose", "--output-format", "stream-json"},
 	}
-
-	// Resolve the model with the explicit override > role-specific
-	// resolver > env-derived default. This mirrors the priority
-	// buildContainerSpecForSandbox applied before the migration.
-	model := r.roleModel(binding, sb, opts)
-
-	var spec executor.ContainerSpec
-	switch binding.MountMode {
-	case mountReadWrite:
-		// Heavyweight spec builder already handles worktree mounts,
-		// board + sibling context, and per-task labels.
-		spec = r.buildContainerSpecForSandbox(
-			containerName,
-			taskIDString(task),
-			prompt,
-			opts.SessionID,
-			opts.WorktreeOverrides,
-			opts.BoardDir,
-			opts.SiblingMounts,
-			opts.ModelOverride,
-			sb,
-		)
-	default:
-		spec = r.buildInspectorSpec(containerName, model, sb, binding.MountMode)
-		spec.Cmd = buildAgentCmd(prompt, model)
-		if opts.SessionID != "" {
-			spec.Cmd = append(spec.Cmd, "--resume", opts.SessionID)
-		}
+	maps.Copy(spec.Env, run.env)
+	if model != "" {
+		spec.Env["CLAUDE_CODE_MODEL"] = model
+		spec.Cmd = append(spec.Cmd, "--model", model)
 	}
-
-	// Clone the labels map so a caller that hands us a shared map (the
-	// migrated title/oversight/commit call sites do) cannot be mutated
-	// by the backend or by a later retry.
-	merged := make(map[string]string, len(spec.Labels)+len(labels))
-	maps.Copy(merged, spec.Labels)
-	maps.Copy(merged, labels)
-	spec.Labels = merged
-
-	handle, launchErr := r.backend.Launch(ctx, spec)
-	if launchErr != nil {
-		if opts.CircuitBreaker != nil {
-			opts.CircuitBreaker.RecordFailure()
-		}
-		return nil, fmt.Errorf("launch %s container: %w", role.Slug, launchErr)
-	}
-	if opts.OnLaunch != nil {
-		opts.OnLaunch(containerName, handle)
-	}
-
-	// Stdout / stderr are tee'd into the optional live-log writer so
-	// callers can stream output while the container is still alive.
-	// When no writer is supplied we fall back to a direct ReadAll.
-	var rawStdout, rawStderr []byte
-	if opts.LiveLogWriter != nil {
-		var wg sync.WaitGroup
-		wg.Add(2)
-		go func() {
-			defer wg.Done()
-			rawStdout, _ = io.ReadAll(io.TeeReader(handle.Stdout(), opts.LiveLogWriter))
-		}()
-		go func() {
-			defer wg.Done()
-			rawStderr, _ = io.ReadAll(io.TeeReader(handle.Stderr(), opts.LiveLogWriter))
-		}()
-		wg.Wait()
-	} else {
-		rawStdout, _ = io.ReadAll(handle.Stdout())
-		rawStderr, _ = io.ReadAll(handle.Stderr())
-	}
-	exitCode, waitErr := handle.Wait()
-
-	// Exit code 125 is the container runtime's "engine error" signal
-	// (podman / docker). Record it against the circuit breaker even
-	// when ctx is still alive so repeated engine failures trip it.
-	if exitCode == 125 && ctx.Err() == nil && opts.CircuitBreaker != nil {
-		opts.CircuitBreaker.RecordFailure()
-	}
-
-	// Context cancellation → report as terminated (matches the legacy
-	// title/oversight/commit behavior).
-	if ctx.Err() != nil {
-		_ = handle.Kill()
-		return nil, fmt.Errorf("%s container terminated: %w", role.Slug, ctx.Err())
-	}
-
-	raw := strings.TrimSpace(string(rawStdout))
-	if raw == "" {
-		// Surface the wait error when present — classifyFailure keys
-		// on "exit status" or "empty output" to bucket container
-		// crashes into the retry-eligible category, so keep those
-		// phrases in the message verbatim.
-		if waitErr != nil {
-			// Wait error carries "exit status N" which classifyFailure
-			// keys on to bucket container crashes.
-			return nil, fmt.Errorf("%s: exec container: %w", role.Slug, waitErr)
-		}
-		if exitCode != 0 {
-			// No wait error: distinguish this from a crash so the
-			// auto-retry classifier treats it as Unknown (no retry).
-			// Matches pre-migration behavior in the heavyweight
-			// runContainer path.
-			return nil, fmt.Errorf("%s: the agent exited with code %d: stderr=%s",
-				role.Slug, exitCode, truncate(string(rawStderr), 200))
-		}
-		return nil, fmt.Errorf("%s: empty output", role.Slug)
-	}
-
-	// Parse first so a non-zero exit with a valid final NDJSON payload
-	// still counts as success — several existing tests cover this
-	// tolerant behavior for title + oversight, and the legacy code
-	// paths all implemented it. Parsing is harness-owned: each harness
-	// maps its own event stream to canonical events, and
-	// parseHarnessOutput collapses them into the result fields below.
-	output, err := r.parseAgentStream(sb, raw)
-	if err != nil {
-		if exitCode != 0 {
-			return nil, fmt.Errorf("%s: the agent exited with code %d: stderr=%s stdout=%s",
-				role.Slug, exitCode, truncate(string(rawStderr), 200), truncate(raw, 200))
-		}
-		// Wording matches the pre-migration message so callers that
-		// grep on "parse output" (some tests do) still match.
-		return nil, fmt.Errorf("%s: parse output: %w (raw: %s)", role.Slug, err, truncate(raw, 200))
-	}
-	if exitCode != 0 {
-		logger.Runner.Warn(role.Slug+": container exited non-zero but produced valid output",
-			"code", exitCode, "sandbox", sb, "model", model)
-	}
-	// Successful happy-path → mark the circuit breaker healthy if one
-	// is configured. Opening-then-closing tracks runtime state when a
-	// transient engine issue resolved itself.
-	if opts.CircuitBreaker != nil {
-		opts.CircuitBreaker.RecordSuccess()
-	}
-	output.ActualSandbox = sb
-	return &agentResult{
-		Output:      output,
-		RawStdout:   rawStdout,
-		RawStderr:   rawStderr,
-		SandboxUsed: sb,
-	}, nil
-}
-
-// buildInspectorSpec produces a ContainerSpec for headless or read-only
-// inspector roles. For mountNone it returns the same spec
-// buildBaseContainerSpec produces. For mountReadOnly it layers every
-// configured workspace as a read-only volume plus the workspace
-// instructions file (CLAUDE.md / AGENTS.md) and sets WorkDir so the
-// agent has a natural CWD to inspect from. Worker-container mode is
-// intentionally not involved — inspector roles are short-lived and
-// cheap to spin up ephemerally.
-func (r *Runner) buildInspectorSpec(
-	containerName, model string,
-	sb harness.ID,
-	mode mountMode,
-) executor.ContainerSpec {
-	spec := r.buildBaseContainerSpec(containerName, model, sb)
-	if mode != mountReadOnly {
-		return spec
-	}
-
-	// Host backend runs in a real workspace directory; cwd is the first
-	// configured workspace.
-	for _, ws := range r.currentWorkspaces() {
-		ws = strings.TrimSpace(ws)
-		if ws != "" {
-			spec.WorkDir = ws
-			break
-		}
+	if run.session != "" {
+		spec.Cmd = append(spec.Cmd, "--resume", run.session)
 	}
 	return spec
 }
 
-// recordFallbackEvent writes a system event noting that the runner fell
-// back from Claude to Codex for this activity. Mirrors the inline
-// messages the role-specific code paths emit today so operators see
-// the same signal in the event trail after migration.
-func (r *Runner) recordFallbackEvent(taskID uuid.UUID, activity store.SandboxActivity) {
-	_ = r.taskStore(taskID).InsertEvent(r.shutdownCtx, taskID, store.EventTypeSystem, map[string]string{
-		"result": fmt.Sprintf("Sandbox fallback: claude → codex (token/rate limit during %s)", activity),
-	})
-}
-
-// accumulateAgentUsage bumps the per-sub-agent usage totals on the task
-// and appends a turn record so the UI's cost dashboard and the per-
-// turn drill-down both see the invocation.
-func (r *Runner) accumulateAgentUsage(
-	taskID uuid.UUID,
-	activity store.SandboxActivity,
-	turn int,
-	output *agentOutput,
-) {
-	if output.Usage.InputTokens == 0 && output.Usage.OutputTokens == 0 && output.TotalCostUSD == 0 {
+// recordUsage books the tokens and the cost of one run on the task and on the
+// turn. A run without any is not booked.
+func (r *Runner) recordUsage(taskID uuid.UUID, activity store.SandboxActivity, turn int, out *agentOutput) {
+	if out.Usage == (agentUsage{}) && out.TotalCostUSD == 0 {
 		return
 	}
-	if turn == 0 {
-		turn = 1
+	if activity == activityTesting {
+		activity = store.SandboxActivityTest // the name of test runs in the accounts
 	}
-	_ = r.taskStore(taskID).AccumulateSubAgentUsage(r.shutdownCtx, taskID, activity, store.TaskUsage{
-		InputTokens:          output.Usage.InputTokens,
-		OutputTokens:         output.Usage.OutputTokens,
-		CacheReadInputTokens: output.Usage.CacheReadInputTokens,
-		CacheCreationTokens:  output.Usage.CacheCreationInputTokens,
-		CostUSD:              output.TotalCostUSD,
-	})
-	if err := r.taskStore(taskID).AppendTurnUsage(taskID, store.TurnUsageRecord{
-		Turn:                 turn,
+	t := r.record(taskID)
+	t.check("the use of tokens", t.store.AccumulateSubAgentUsage(t.ctx, taskID, activity, store.TaskUsage{
+		InputTokens:          out.Usage.InputTokens,
+		OutputTokens:         out.Usage.OutputTokens,
+		CacheReadInputTokens: out.Usage.CacheReadInputTokens,
+		CacheCreationTokens:  out.Usage.CacheCreationInputTokens,
+		CostUSD:              out.TotalCostUSD,
+	}))
+	t.check("the use of tokens of a turn", t.store.AppendTurnUsage(taskID, store.TurnUsageRecord{
+		Turn:                 max(turn, 1),
 		Timestamp:            time.Now().UTC(),
-		InputTokens:          output.Usage.InputTokens,
-		OutputTokens:         output.Usage.OutputTokens,
-		CacheReadInputTokens: output.Usage.CacheReadInputTokens,
-		CacheCreationTokens:  output.Usage.CacheCreationInputTokens,
-		CostUSD:              output.TotalCostUSD,
-		Sandbox:              output.ActualSandbox,
+		InputTokens:          out.Usage.InputTokens,
+		OutputTokens:         out.Usage.OutputTokens,
+		CacheReadInputTokens: out.Usage.CacheReadInputTokens,
+		CacheCreationTokens:  out.Usage.CacheCreationInputTokens,
+		CostUSD:              out.TotalCostUSD,
+		StopReason:           out.StopReason,
+		Sandbox:              out.ActualSandbox,
 		SubAgent:             activity,
-	}); err != nil {
-		logger.Runner.Warn("runAgent: append turn usage failed",
-			"task", taskID, "activity", activity, "error", err)
-	}
+	}))
 }

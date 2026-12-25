@@ -337,7 +337,7 @@ export interface Task {
   pending_test_feedback?: string;
   /**
    * CustomPassPatterns are user-supplied regex patterns applied to test output
-   * before the built-in heuristics. A match on any pattern returns "pass".
+   * before its verdict line is read. A match on any pattern returns "pass".
    */
   custom_pass_patterns?: string[];
   /** CustomFailPatterns are checked first; a match returns "fail" immediately. */
@@ -641,7 +641,7 @@ export interface TaskSearchResult {
   pending_test_feedback?: string;
   /**
    * CustomPassPatterns are user-supplied regex patterns applied to test output
-   * before the built-in heuristics. A match on any pattern returns "pass".
+   * before its verdict line is read. A match on any pattern returns "pass".
    */
   custom_pass_patterns?: string[];
   /** CustomFailPatterns are checked first; a match returns "fail" immediately. */

@@ -5,8 +5,10 @@ package runner
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
-	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -19,267 +21,223 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// ScanMissingTaskWorktrees iterates over all tasks in in_progress, waiting,
-// and committing states and returns those where at least one WorktreePaths
-// entry is missing on disk. It does not remove anything.
-func (r *Runner) ScanMissingTaskWorktrees(ctx context.Context) ([]store.Task, error) {
-	s := r.currentStore()
-	if s == nil {
-		return nil, nil
-	}
-
-	activeStatuses := []store.TaskStatus{
-		store.TaskStatusInProgress,
-		store.TaskStatusWaiting,
-		store.TaskStatusCommitting,
-	}
-
-	var missing []store.Task
-	for _, status := range activeStatuses {
-		tasks, err := s.ListTasksByStatus(ctx, status)
-		if err != nil {
-			return nil, err
-		}
-		for _, task := range tasks {
-			for _, path := range task.WorktreePaths {
-				if _, statErr := os.Stat(path); os.IsNotExist(statErr) {
-					missing = append(missing, task)
-					break // one missing path is enough to flag the task
-				} else if statErr == nil && !gitutil.IsGitRepo(path) {
-					// Directory exists but .git link is broken — this happens
-					// when the container agent deletes or corrupts the .git
-					// file inside the worktree. Remove the broken directory
-					// so ensureTaskWorktrees can recreate it cleanly from
-					// the task branch (preserving committed work).
-					logger.Runner.Warn("worktree health: directory exists but is not a valid git repo, removing",
-						"task", task.ID, "path", path)
-					_ = os.RemoveAll(path)
-
-					missing = append(missing, task)
-					break
-				}
-			}
-		}
-	}
-	return missing, nil
-}
-
-// RestoreMissingTaskWorktrees attempts to recreate worktrees for each task in
-// the slice by calling ensureTaskWorktrees. On success it appends a system
-// event to the task's audit trail and increments the
-// wallfacer_worktree_restorations_total counter. Returns the count of
-// successfully restored tasks.
-func (r *Runner) RestoreMissingTaskWorktrees(ctx context.Context, tasks []store.Task) int {
-	s := r.currentStore()
-	if s == nil {
-		return 0
-	}
-
-	restored := 0
-	for _, task := range tasks {
-		if task.BranchName == "" {
-			logger.Runner.Debug("worktree health: skipping task with empty branch name", "task", task.ID)
-			continue
-		}
-		if _, _, err := r.ensureTaskWorktrees(task.ID, task.WorktreePaths, task.BranchName); err != nil {
-			logger.Runner.Warn("worktree health: restore failed", "task", task.ID, "error", err)
-			continue
-		}
-		if err := s.InsertEvent(ctx, task.ID, store.EventTypeSystem, map[string]string{
-			"message": "worktree restored by health watcher",
-		}); err != nil {
-			logger.Runner.Warn("worktree health: insert event failed", "task", task.ID, "error", err)
-		}
-		if r.reg != nil {
-			r.reg.Counter("wallfacer_worktree_restorations_total",
-				"Total number of task worktrees restored by the health watcher.").Inc(nil)
-		}
-		restored++
-	}
-	return restored
-}
-
-// StartWorktreeHealthWatcher proactively scans active tasks for missing
-// worktree directories and attempts to restore them. It runs an initial scan
-// at startup and then repeats every 2 minutes. Errors are logged at Warn level
-// and do not crash the loop. Keep this goroutine separate from StartWorktreeGC
-// since the two have distinct concerns (GC removes orphans; health watcher
-// restores missing paths for live tasks).
-func (r *Runner) StartWorktreeHealthWatcher(ctx context.Context) {
-	if !r.backgroundWg.Add("worktree-health") {
-		return
-	}
-	defer r.backgroundWg.Done("worktree-health")
-
-	runScan := func() {
-		missing, err := r.ScanMissingTaskWorktrees(ctx)
-		if err != nil {
-			logger.Runner.Warn("worktree health: scan failed", "error", err)
-			return
-		}
-		if len(missing) > 0 {
-			logger.Runner.Info("worktree health: missing worktrees detected", "count", len(missing))
-			r.RestoreMissingTaskWorktrees(ctx, missing)
-		}
-	}
-
-	// Run one scan immediately at startup before the first tick.
-	runScan()
-
-	ticker := time.NewTicker(constants.DefaultWorktreeHealthInterval)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			runScan()
-		}
-	}
-}
-
-// ScanOrphanedWorktrees inspects r.worktreesDir and returns the task IDs
-// whose worktree directories exist on disk but whose tasks are in a terminal
-// or non-existent state (done, cancelled, archived, or unknown to the store).
-// Tasks in backlog, in_progress, waiting, committing, or failed still need
-// their worktrees and are skipped.
-func (r *Runner) ScanOrphanedWorktrees(ctx context.Context) ([]uuid.UUID, error) {
-	s := r.currentStore()
-	if s == nil {
-		return nil, nil
-	}
-
-	entries, err := os.ReadDir(r.worktreesDir)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
-		}
-		return nil, err
-	}
-
-	var orphans []uuid.UUID
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		id, parseErr := uuid.Parse(entry.Name())
-		if parseErr != nil {
-			continue // skip non-UUID directories
-		}
-
-		task, getErr := s.GetTask(ctx, id)
-		if getErr != nil {
-			// Task not found in the current store — it may belong to a
-			// different workspace scope. Leave it alone; the next prune
-			// cycle after a workspace switch will clean it up if needed.
-			continue
-		}
-
-		// Terminal states whose worktrees should have been cleaned up.
-		if task.Status == store.TaskStatusDone ||
-			task.Status == store.TaskStatusCancelled ||
-			task.Archived {
-			orphans = append(orphans, id)
-		}
-		// backlog, in_progress, waiting, committing, failed: skip.
-	}
-
-	return orphans, nil
-}
-
-// PruneOrphanedWorktrees removes the on-disk worktree directories for the
-// given task IDs. It first attempts `git worktree remove --force` for each
-// registered worktree subdirectory, then falls back to os.RemoveAll.
-// Errors are logged as warnings; the function proceeds to the next ID.
-// Returns count of successfully removed task directories.
-func (r *Runner) PruneOrphanedWorktrees(ctx context.Context, orphans []uuid.UUID) int {
-	r.worktreeMu.Lock()
-	defer r.worktreeMu.Unlock()
-
-	// Build basename → workspace path lookup so we can match worktree
-	// subdirectories to their originating workspace.
-	basenames := make(map[string]string)
-	for _, ws := range r.Workspaces() {
-		basenames[filepath.Base(ws)] = ws
-	}
-
-	removed := 0
-	for _, id := range orphans {
-		if ctx.Err() != nil {
-			break
-		}
-		taskDir := filepath.Join(r.worktreesDir, id.String())
-
-		subdirs, err := os.ReadDir(taskDir)
-		if err != nil {
-			if !os.IsNotExist(err) {
-				logger.Runner.Warn("worktree GC: read task dir", "task", id, "error", err)
-			}
-			continue
-		}
-
-		for _, sub := range subdirs {
-			if !sub.IsDir() {
+// repairWorktrees rebuilds the worktrees that tasks under way have lost, in
+// every open workspace, and notes it on the task. A worktree whose work cannot
+// be found stays as it is; the next run or commit of its task fails and says
+// so.
+func (r *Runner) repairWorktrees(ctx context.Context) {
+	for _, h := range r.homes() {
+		for _, status := range []store.TaskStatus{store.TaskStatusInProgress, store.TaskStatusWaiting, store.TaskStatusCommitting} {
+			tasks, err := h.store.ListTasksByStatus(ctx, status)
+			if err != nil {
+				logger.Runner.Warn("worktree health: list tasks", "status", status, "error", err)
 				continue
 			}
-			subdirPath := filepath.Join(taskDir, sub.Name())
-			if wsPath, ok := basenames[sub.Name()]; ok {
-				// Best-effort: unregister the worktree from git's internal index.
-				if err := cmdexec.Git(wsPath, "worktree", "remove", "--force", subdirPath).WithContext(ctx).Run(); err != nil {
-					logger.Runner.Warn("worktree GC: git worktree remove", "task", id, "subdir", subdirPath, "error", err)
+			for _, task := range tasks {
+				if task.BranchName == "" || !brokenWorktree(task) {
+					continue
+				}
+				if _, _, err := r.EnsureTaskWorktrees(task.ID, task.WorktreePaths, task.BranchName); err != nil {
+					logger.Runner.Warn("worktree health: restore failed", "task", task.ID, "error", err)
+					continue
+				}
+				r.recordIn(h.store, task.ID).event(store.EventTypeSystem, map[string]string{"message": "worktree restored by health watcher"})
+				if r.reg != nil {
+					r.reg.Counter("wallfacer_worktree_restorations_total",
+						"Total number of task worktrees restored by the health watcher.").Inc(nil)
 				}
 			}
 		}
-
-		killWorktreeProcesses(taskDir)
-		if err := os.RemoveAll(taskDir); err != nil && !os.IsNotExist(err) {
-			logger.Runner.Warn("worktree GC: remove task dir", "task", id, "error", err)
-			continue
-		}
-		logger.Runner.Info("worktree GC: removed orphaned worktree", "task", id)
-		removed++
 	}
-
-	// NOTE: do NOT run a blanket `git worktree prune` here. The targeted
-	// `git worktree remove --force` above already cleans each orphan's
-	// tracking entry individually. A blanket prune can destroy entries
-	// for active tasks whose worktree paths share a basename with the
-	// just-removed orphan (e.g. both named "wallfacer"), breaking the
-	// active task's .git link and causing the health watcher to recreate
-	// the worktree from HEAD — losing all committed work.
-
-	return removed
 }
 
-// StartWorktreeGC runs ScanOrphanedWorktrees + PruneOrphanedWorktrees on a
-// periodic interval. interval defaults to 24h; override with
-// WALLFACER_WORKTREE_GC_INTERVAL (e.g. "6h", "30m").
-func (r *Runner) StartWorktreeGC(ctx context.Context) {
-	if !r.backgroundWg.Add("worktree-gc") {
+// brokenWorktree reports whether a worktree of the task is gone or has lost its
+// link to the repository.
+func brokenWorktree(task store.Task) bool {
+	for _, path := range task.WorktreePaths {
+		if !onDisk(path) || !isWorktreeRoot(path) {
+			return true
+		}
+	}
+	return false
+}
+
+// StartWorktreeHealthWatcher repairs worktrees at once and then every two
+// minutes, until ctx ends.
+func (r *Runner) StartWorktreeHealthWatcher(ctx context.Context) {
+	r.repairWorktrees(ctx)
+	r.every(ctx, "worktree-health", constants.DefaultWorktreeHealthInterval, r.repairWorktrees)
+}
+
+// every calls fn at each interval until ctx ends. Shutdown waits for it.
+func (r *Runner) every(ctx context.Context, label string, interval time.Duration, fn func(context.Context)) {
+	if !r.backgroundWg.Add(label) {
 		return
 	}
-	defer r.backgroundWg.Done("worktree-gc")
-
-	interval := envutil.Duration("WALLFACER_WORKTREE_GC_INTERVAL", constants.DefaultWorktreeGCInterval)
-
+	defer r.backgroundWg.Done(label)
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
-
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			orphans, err := r.ScanOrphanedWorktrees(ctx)
-			if err != nil {
-				logger.Runner.Warn("worktree GC: scan failed", "error", err)
-				continue
-			}
-			if len(orphans) > 0 {
-				removed := r.PruneOrphanedWorktrees(ctx, orphans)
-				logger.Runner.Info("worktree GC: complete", "scanned", len(orphans), "removed", removed)
-			}
+			fn(ctx)
 		}
 	}
+}
+
+// PruneUnknownWorktrees collects the worktrees of the tasks that are over, in
+// every open workspace. A folder of a task that no open workspace knows stays:
+// its workspace may be closed.
+func (r *Runner) PruneUnknownWorktrees() {
+	r.collectAllWorktrees(r.shutdownCtx)
+}
+
+func (r *Runner) collectAllWorktrees(ctx context.Context) {
+	for _, h := range r.homes() {
+		r.collectWorktrees(ctx, h.store)
+	}
+}
+
+// collectWorktrees removes the worktrees of the tasks of one store that are
+// over: cancelled and deleted ones, whose work was given up, and those done,
+// unless a worktree holds work that is nowhere else. An archived task that
+// failed keeps its worktrees, because it can come back.
+func (r *Runner) collectWorktrees(ctx context.Context, s *store.Store) {
+	entries, err := os.ReadDir(r.worktreesDir)
+	if err != nil && !os.IsNotExist(err) {
+		logger.Runner.Warn("worktree collection: read the folder of worktrees", "error", err)
+	}
+	if len(entries) == 0 {
+		return
+	}
+	deleted, err := s.ListDeletedTasks(ctx)
+	if err != nil {
+		logger.Runner.Warn("worktree collection: list deleted tasks", "error", err)
+	}
+	for _, entry := range entries {
+		if ctx.Err() != nil {
+			return
+		}
+		id, err := uuid.Parse(entry.Name())
+		if err != nil || !entry.IsDir() {
+			continue
+		}
+		if i := slices.IndexFunc(deleted, func(t store.Task) bool { return t.ID == id }); i >= 0 {
+			r.worktreeMu.Lock()
+			r.cleanupWorktrees(r.recordIn(s, id), deleted[i].WorktreePaths, deleted[i].BranchName)
+			r.worktreeMu.Unlock()
+			continue
+		}
+		r.collectTask(r.recordIn(s, id))
+	}
+}
+
+// collectTask removes the worktrees of one task if it is over. The task is read
+// under the lock that a run takes to set its worktrees up, so one that starts
+// again keeps them.
+func (r *Runner) collectTask(t taskRecord) {
+	r.worktreeMu.Lock()
+	defer r.worktreeMu.Unlock()
+	task, err := t.store.GetTask(t.ctx, t.id)
+	if err != nil {
+		return // a task of another workspace, the only reason not to find it
+	}
+	switch task.Status {
+	case store.TaskStatusCancelled:
+	case store.TaskStatusDone:
+		for repo := range task.WorktreePaths {
+			if err := checkSaved(*task, repo); err != nil {
+				logger.Runner.Warn("a worktree of a finished task holds work that is nowhere else and stays", "task", t.id, "error", err)
+				return
+			}
+		}
+	default:
+		return
+	}
+	logger.Runner.Info("removing the worktrees of a finished task", "task", t.id, "status", task.Status)
+	r.cleanupWorktrees(t, task.WorktreePaths, task.BranchName)
+}
+
+// onDisk reports whether path is there. A path that cannot be looked at counts
+// as there, so that nobody takes its content for lost.
+func onDisk(path string) bool {
+	_, err := os.Stat(path)
+	return !errors.Is(err, os.ErrNotExist)
+}
+
+// checkSaved returns the work that would be lost, if any, with the task's
+// worktree and branch of repo.
+func checkSaved(task store.Task, repo string) error {
+	worktree := task.WorktreePaths[repo]
+	if !gitutil.IsGitRepo(repo) || !gitutil.HasCommits(repo) {
+		if !onDisk(worktree) {
+			return nil
+		}
+		return checkCopied(task, repo)
+	}
+	var refs []string
+	if onDisk(worktree) {
+		if err := checkClean(repo, worktree); err != nil {
+			return err
+		}
+		head, err := gitutil.GetCommitHash(worktree)
+		if err != nil {
+			return fmt.Errorf("read the commit of the worktree of %s: %w", repo, err)
+		}
+		refs = append(refs, head)
+	}
+	if cmdexec.Git(repo, "rev-parse", "--verify", "--quiet", "refs/heads/"+task.BranchName).Run() == nil {
+		refs = append(refs, "refs/heads/"+task.BranchName)
+	}
+	for _, ref := range refs {
+		out, err := cmdexec.Git(repo, "rev-list", "--count", ref, "--not", "--exclude="+task.BranchName, "--branches", "--remotes").Output()
+		if err != nil {
+			return gitFailure("git rev-list", repo, err, out)
+		}
+		if out != "0" {
+			return fmt.Errorf("no other branch of %s has the %s commit(s) of %s", repo, out, ref)
+		}
+	}
+	return nil
+}
+
+// checkClean returns an error for a worktree with uncommitted changes.
+func checkClean(repo, worktree string) error {
+	if err := checkWorktree(repo, worktree); err != nil {
+		return err
+	}
+	out, err := cmdexec.Git(worktree, "status", "--porcelain").Combined()
+	if err != nil {
+		return gitFailure("git status", repo, err, out)
+	}
+	if out != "" {
+		return fmt.Errorf("the worktree of %s has uncommitted changes", repo)
+	}
+	return nil
+}
+
+// checkCopied returns an error when the copy of a folder that is no repository
+// holds something that was not copied back.
+func checkCopied(task store.Task, repo string) error {
+	worktree := task.WorktreePaths[repo]
+	if err := checkClean(repo, worktree); err != nil {
+		return err
+	}
+	head, err := gitutil.GetCommitHash(worktree)
+	if err != nil {
+		return fmt.Errorf("read the commit of the copy of %s: %w", repo, err)
+	}
+	if head != task.CommitHashes[repo] {
+		return fmt.Errorf("the changes to the copy of %s were not copied back", repo)
+	}
+	return nil
+}
+
+// StartWorktreeGC collects worktrees once a day, or at the interval that
+// WALLFACER_WORKTREE_GC_INTERVAL names (such as "6h"), until ctx ends.
+func (r *Runner) StartWorktreeGC(ctx context.Context) {
+	interval := envutil.Duration("WALLFACER_WORKTREE_GC_INTERVAL", constants.DefaultWorktreeGCInterval)
+	r.every(ctx, "worktree-gc", interval, r.collectAllWorktrees)
 }

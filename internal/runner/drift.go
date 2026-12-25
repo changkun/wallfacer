@@ -10,8 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 	"latere.ai/x/wallfacer/internal/prompts"
@@ -23,12 +21,9 @@ import (
 // truncated tail rarely changes the classification.
 const driftDiffMaxBytes = 60000
 
-// AssessDrift runs a one-shot agent that compares a spec against a task's
-// actual changes and returns a structured drift verdict. Mirrors the
-// GenerateCommitMessage one-shot pattern: a short-lived container with a
-// 120-second sub-deadline, claude first with a codex fallback on a token-limit
-// hit. The returned verdict's self-reported drift_level is advisory; the server
-// recomputes the authoritative level via spec.ClassifyDrift.
+// AssessDrift asks an agent to compare a spec with the changes of a task. The
+// drift_level in the verdict is the agent's opinion; the server computes the
+// level that counts with spec.ClassifyDrift.
 func (r *Runner) AssessDrift(ctx context.Context, specBody string, affects, changedFiles []string, diff string) (spec.DriftVerdict, error) {
 	ctx, cancel := context.WithTimeout(ctx, 120*time.Second)
 	defer cancel()
@@ -39,29 +34,15 @@ func (r *Runner) AssessDrift(ctx context.Context, specBody string, affects, chan
 		ChangedFiles: strings.Join(changedFiles, "\n"),
 		Diff:         truncate(diff, driftDiffMaxBytes),
 	})
-	containerName := "wallfacer-drift-" + uuid.NewString()[:8]
-	labels := map[string]string{"wallfacer.task.activity": "drift_assessment"}
-
-	output, err := r.runCommitContainer(ctx, containerName, prompt, harness.Claude, labels)
+	out, err := r.ask(ctx, harness.Claude, agentRun{
+		role:   "drift",
+		prompt: prompt,
+		labels: map[string]string{"wallfacer.task.activity": "drift_assessment"},
+	}, true)
 	if err != nil {
-		if isLikelyTokenLimitError(err.Error()) {
-			output, err = r.runCommitContainer(ctx, containerName, prompt, harness.Codex, labels)
-		}
-		if err != nil {
-			return spec.DriftVerdict{}, err
-		}
+		return spec.DriftVerdict{}, err
 	}
-	if output == nil {
-		return spec.DriftVerdict{}, fmt.Errorf("drift agent returned nil output")
-	}
-	if output.IsError {
-		msg := strings.TrimSpace(output.Result)
-		if msg == "" {
-			msg = "agent returned an error result"
-		}
-		return spec.DriftVerdict{}, fmt.Errorf("drift agent: %s", msg)
-	}
-	return parseDriftVerdict(output.Result)
+	return parseDriftVerdict(out.Result)
 }
 
 // parseDriftVerdict extracts a DriftVerdict JSON object from agent output,

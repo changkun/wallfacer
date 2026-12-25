@@ -88,33 +88,18 @@ func canMountWorktree(status store.TaskStatus, worktreePaths map[string]string) 
 
 // generateBoardContextAndMounts is the fused board-context generator.
 // It produces both the board.json bytes and the sibling-mount map in a single
-// store.ListTasks call. Results are cached by (boardChangeSeq, selfTaskID) so
-// that per-turn calls cost nearly nothing when no task has changed.
+// store.ListTasks call.
 //
 // Size-limiting design:
 //   - The self-task entry receives its full Prompt and Result.
 //   - Sibling task entries have Prompt truncated to 500 chars and Result to 1000.
 //   - After marshaling, if the manifest exceeds 64 KB a warning is logged.
 func (r *Runner) generateBoardContextAndMounts(selfTaskID uuid.UUID, mountWorktrees bool) ([]byte, map[string]map[string]string, error) {
-	// Cache check: if no store mutation has occurred since we last generated
-	// the board context for this task, return the cached result.
-	currentSeq := r.boardChangeSeq.Load()
-	r.boardCache.mu.Lock()
-	if r.boardCache.json != nil &&
-		r.boardCache.seq == currentSeq &&
-		r.boardCache.selfTaskID == selfTaskID {
-		jsonCopy := slices.Clone(r.boardCache.json)
-		mountsCopy := deepCopyMounts(r.boardCache.mounts)
-		r.boardCache.mu.Unlock()
-		return jsonCopy, mountsCopy, nil
-	}
-	r.boardCache.mu.Unlock()
-
-	s := r.currentStore()
-	if s == nil {
+	h := r.homeOf(selfTaskID)
+	if h.store == nil {
 		return nil, nil, nil
 	}
-	tasks, err := s.ListTasks(r.shutdownCtx, false)
+	tasks, err := h.store.ListTasks(r.shutdownCtx, false)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -131,8 +116,8 @@ func (r *Runner) generateBoardContextAndMounts(selfTaskID uuid.UUID, mountWorktr
 		}
 	}
 	// If the self task has no worktrees (e.g. backlog), fall back to the
-	// runner's configured workspace list so board context is still useful.
-	workspaces := r.currentWorkspaces()
+	// folders of its workspace so board context is still useful.
+	workspaces := h.folders
 	if len(selfWorkspaces) == 0 && len(workspaces) > 0 {
 		for _, ws := range workspaces {
 			ws = strings.TrimSpace(ws)
@@ -235,35 +220,12 @@ func (r *Runner) generateBoardContextAndMounts(selfTaskID uuid.UUID, mountWorktr
 		logBoardManifestSizeWarning(sizes, len(jsonBytes))
 	}
 
-	// Store in cache (caller gets a deep copy of mounts).
-	r.boardCache.mu.Lock()
-	r.boardCache.seq = currentSeq
-	r.boardCache.selfTaskID = selfTaskID
-	r.boardCache.json = jsonBytes
-	r.boardCache.mounts = mounts
-	r.boardCache.mu.Unlock()
-
-	return jsonBytes, deepCopyMounts(mounts), nil
-}
-
-// deepCopyMounts returns a deep copy of a shortID → (repoPath → worktreePath) map.
-func deepCopyMounts(m map[string]map[string]string) map[string]map[string]string {
-	if m == nil {
-		return nil
-	}
-	out := make(map[string]map[string]string, len(m))
-	for k, v := range m {
-		inner := make(map[string]string, len(v))
-		maps.Copy(inner, v)
-		out[k] = inner
-	}
-	return out
+	return jsonBytes, mounts, nil
 }
 
 // GenerateBoardManifest builds the board manifest for selfTaskID.
 // Pass uuid.Nil when there is no self-task (e.g. the debug endpoint).
 // Pass mountWorktrees=false when worktree paths are not needed.
-// Benefits from the same cache as generateBoardContextAndMounts.
 func (r *Runner) GenerateBoardManifest(ctx context.Context, selfTaskID uuid.UUID, mountWorktrees bool) (*BoardManifest, error) {
 	_ = ctx // context not forwarded; generateBoardContextAndMounts uses background context internally
 	jsonBytes, _, err := r.generateBoardContextAndMounts(selfTaskID, mountWorktrees)

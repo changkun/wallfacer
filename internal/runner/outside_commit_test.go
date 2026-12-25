@@ -154,21 +154,24 @@ func TestEdge_CommitKeepsTheWorkOnFailure(t *testing.T) {
 	}
 }
 
-// TestEdge_CommitWithoutAWorktree checks that a task whose worktree is gone, or
-// that never had one, cannot be committed.
+// TestEdge_CommitWithoutAWorktree checks that a task without a worktree, and
+// one whose server is stopping, is an error and no commit.
 func TestEdge_CommitWithoutAWorktree(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, nil, nil)
+	repo := newRepo(t)
+	b := newBench(t, []string{repo}, nil)
 	task := b.addTask(store.TaskStatusCommitting, store.TaskCreateOptions{})
 	if err := b.Commit(task.ID, ""); err == nil || !strings.Contains(err.Error(), "no worktrees") {
 		t.Errorf("without a worktree: err = %v", err)
 	}
-	gone := map[string]string{"repo": filepath.Join(t.TempDir(), "gone")}
-	if err := b.store.UpdateTaskWorktrees(context.Background(), task.ID, gone, "task/x"); err != nil {
-		t.Fatal(err)
+	task, wt := b.addWorktreeTask(store.TaskStatusCommitting)
+	writeFile(t, filepath.Join(wt, "work.txt"), "edit")
+	b.Shutdown()
+	if err := b.Commit(task.ID, ""); err == nil || !strings.Contains(err.Error(), context.Canceled.Error()) {
+		t.Errorf("after the shutdown: err = %v", err)
 	}
-	if err := b.Commit(task.ID, ""); err == nil || !strings.Contains(err.Error(), "all worktrees missing") {
-		t.Errorf("missing worktree: err = %v", err)
+	if git(t, wt, "status", "--porcelain") == "" || len(b.launches()) != 0 {
+		t.Error("the stopped commit went on")
 	}
 }
 
@@ -188,7 +191,8 @@ func TestEdge_PushAfterACommit(t *testing.T) {
 	}{
 		{"default threshold", "", false, true, store.EventTypeSystem, "Auto-push succeeded"},
 		{"below the threshold", "WALLFACER_AUTO_PUSH_THRESHOLD=2", false, false, store.EventTypeError, ""},
-		{"remote gone", "", true, false, store.EventTypeError, "auto-push failed for"},
+		{"remote gone", "", true, false, store.EventTypeError, "auto-push failed"},
+		{"switched off", "WALLFACER_AUTO_PUSH=false", false, false, store.EventTypeError, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -267,7 +271,176 @@ func TestEdge_SyncHandsAConflictToTheAgent(t *testing.T) {
 	if !strings.Contains(last, "conflicting changes") || !strings.Contains(last, "--resume s0") {
 		t.Errorf("the agent was told %q, want the conflict in its session", last)
 	}
+	// Both agents have a turn of their own, so neither output is lost.
+	for name, want := range map[string]string{"outputs/turn-0001.stderr.txt": "resolver died", "outputs/turn-0002.json": "merged by hand"} {
+		if got, err := b.store.ReadBlob(task.ID, name); err != nil || !strings.Contains(string(got), want) {
+			t.Errorf("%s = %q, %v, want %q", name, got, err, want)
+		}
+	}
 	if got := readFile(filepath.Join(wt, "README.md")); got != "task side\n" || git(t, wt, "branch", "--show-current") != task.BranchName {
 		t.Errorf("README.md = %q on %q", got, git(t, wt, "branch", "--show-current"))
+	}
+}
+
+// TestEdge_ASyncThatFailsSaysWhyFirst checks a sync that git refuses. What
+// failed is on the task when its status changes, since the automation decides
+// about a retry at that moment.
+func TestEdge_ASyncThatFailsSaysWhyFirst(t *testing.T) {
+	t.Parallel()
+	repo := newRepo(t)
+	b := newBench(t, []string{repo}, nil)
+	task, wt := b.addWorktreeTask(store.TaskStatusInProgress)
+	commit(t, wt, "work.txt", "edit")
+	commit(t, repo, "other.txt", "meanwhile")
+	lockIndex(t, wt)
+	id, changes := b.store.Subscribe()
+	defer b.store.Unsubscribe(id)
+	b.SyncWorktrees(task.ID, "s0", store.TaskStatusWaiting)
+	for {
+		select {
+		case d := <-changes:
+			got := d.Value.Task
+			if got.Status != store.TaskStatusFailed {
+				continue
+			}
+			if got.FailureCategory != store.FailureCategorySyncError || !strings.Contains(text(got.Result), "index.lock") {
+				t.Errorf("failed with category %q and result %q, want a sync error that names the lock", got.FailureCategory, text(got.Result))
+			}
+			if events := b.events(task, store.EventTypeError); text(got.StopReason) != "sync_failed" || !strings.Contains(events, "index.lock") {
+				t.Errorf("stop reason %q, errors on the timeline %q", text(got.StopReason), events)
+			}
+			return
+		default:
+			t.Fatalf("the task did not fail; it is %s", b.task(task).Status)
+		}
+	}
+}
+
+// TestEdge_CommitOfSeveralRepositoriesIsAllOrNothing checks a task on two
+// repositories of which one cannot go through. Neither is merged, both keep
+// their worktree, their branch and the work on it, and the error and an event
+// name the repository. The same commit goes through once the cause is gone.
+func TestEdge_CommitOfSeveralRepositoriesIsAllOrNothing(t *testing.T) {
+	t.Parallel()
+	index := func(t *testing.T, dir string) string {
+		return filepath.Join(git(t, dir, "rev-parse", "--absolute-git-dir"), "index.lock")
+	}
+	for _, tc := range []struct {
+		name          string
+		breakIt, mend func(t *testing.T, repo, wt string)
+		says          string
+	}{
+		{"commit refused", func(t *testing.T, _, wt string) { refuseCommits(t, wt) },
+			func(t *testing.T, _, wt string) { git(t, wt, "config", "commit.gpgsign", "false") }, "no-such-program"},
+		{"not staged", func(t *testing.T, _, wt string) { lockIndex(t, wt) },
+			func(t *testing.T, _, wt string) { remove(t, index(t, wt)) }, "index.lock"},
+		{"worktree gone", func(t *testing.T, _, wt string) { move(t, wt, wt+".away") },
+			func(t *testing.T, _, wt string) { move(t, wt+".away", wt) }, "missing"},
+		{"link to the repository gone", func(t *testing.T, _, wt string) { move(t, filepath.Join(wt, ".git"), wt+".link") },
+			func(t *testing.T, _, wt string) { move(t, wt+".link", filepath.Join(wt, ".git")) }, "no longer linked"},
+		{"main cannot move", func(t *testing.T, repo, _ string) { lockIndex(t, repo) },
+			func(t *testing.T, repo, _ string) { remove(t, index(t, repo)) }, "index.lock"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			good, bad := newRepo(t), newRepo(t)
+			b := newBench(t, []string{good, bad}, []rule{{Match: commitPrompt, Replies: []reply{says("add work"), says("add work")}}})
+			task, _ := b.addWorktreeTask(store.TaskStatusCommitting)
+			for _, wt := range task.WorktreePaths {
+				writeFile(t, filepath.Join(wt, "work.txt"), "edit")
+			}
+			tc.breakIt(t, bad, task.WorktreePaths[bad])
+
+			err := b.Commit(task.ID, "")
+			if err == nil || !strings.Contains(err.Error(), bad) || !strings.Contains(err.Error(), tc.says) {
+				t.Errorf("err = %v, want %s and %q", err, bad, tc.says)
+			}
+			if got := b.events(task, store.EventTypeError); !strings.Contains(got, filepath.Base(bad)) || !strings.Contains(got, tc.says) {
+				t.Errorf("error events = %s, want the repository and %q", got, tc.says)
+			}
+			if got := b.events(task, store.EventTypeSystem); strings.Contains(got, "Commit pipeline completed") {
+				t.Errorf("a success is on record: %s", got)
+			}
+			if !exists(filepath.Join(task.WorktreePaths[good], "work.txt")) {
+				t.Error("the worktree of the other repository is gone")
+			}
+			for _, repo := range []string{good, bad} {
+				if git(t, repo, "branch", "--list", task.BranchName) == "" {
+					t.Errorf("the branch in %s is gone", repo)
+				}
+			}
+			if tc.name != "main cannot move" && exists(filepath.Join(good, "work.txt")) {
+				t.Error("the other repository was merged alone")
+			}
+
+			tc.mend(t, bad, task.WorktreePaths[bad])
+			if err := b.Commit(task.ID, ""); err != nil {
+				t.Fatalf("second commit: %v", err)
+			}
+			got := b.task(task)
+			for _, repo := range []string{good, bad} {
+				if readFile(filepath.Join(repo, "work.txt")) != "edit" {
+					t.Errorf("%s does not hold the work", repo)
+				}
+				if head := git(t, repo, "rev-parse", "main"); got.CommitHashes[repo] != head || got.BaseCommitHashes[repo] == head {
+					t.Errorf("stored hashes of %s: %s on %s, main is at %s", repo, got.CommitHashes[repo], got.BaseCommitHashes[repo], head)
+				}
+			}
+		})
+	}
+}
+
+// TestEdge_CommitKeepsInstructionFiles checks that a CLAUDE.md or AGENTS.md the
+// task wrote is committed like any other file.
+func TestEdge_CommitKeepsInstructionFiles(t *testing.T) {
+	t.Parallel()
+	repo := newRepo(t)
+	b := newBench(t, []string{repo}, []rule{{Match: commitPrompt, Replies: []reply{says("add instructions")}}})
+	task, wt := b.addWorktreeTask(store.TaskStatusCommitting)
+	for _, name := range []string{"CLAUDE.md", "AGENTS.md"} {
+		writeFile(t, filepath.Join(wt, name), "rules")
+	}
+	if err := b.Commit(task.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"CLAUDE.md", "AGENTS.md"} {
+		if got := readFile(filepath.Join(repo, name)); got != "rules" {
+			t.Errorf("%s = %q, want what the task wrote", name, got)
+		}
+	}
+}
+
+// TestEdge_CommitOfAnotherCheckout checks a worktree that the agent did not
+// leave on the task's branch. Commits on top of the branch are merged, wherever
+// they are; when the branch holds others, nothing is merged and nothing goes.
+func TestEdge_CommitOfAnotherCheckout(t *testing.T) {
+	t.Parallel()
+	for name, leave := range map[string]func(t *testing.T, wt string){
+		"another branch": func(t *testing.T, wt string) { git(t, wt, "checkout", "-b", "mine") },
+		"no branch":      func(t *testing.T, wt string) { git(t, wt, "checkout", "--detach") },
+		"work on both of them": func(t *testing.T, wt string) {
+			commit(t, wt, "first.txt", "1")
+			git(t, wt, "checkout", "--detach", "HEAD~1")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo := newRepo(t)
+			b := newBench(t, []string{repo}, always())
+			task, wt := b.addWorktreeTask(store.TaskStatusCommitting)
+			leave(t, wt)
+			commit(t, wt, "work.txt", "edit")
+			commit(t, repo, "other.txt", "meanwhile")
+			err := b.Commit(task.ID, "")
+			if name == "work on both of them" {
+				if err == nil || !strings.Contains(err.Error(), repo) || !exists(wt) {
+					t.Errorf("err = %v, worktree there: %v, want an error that names %s and the worktree", err, exists(wt), repo)
+				}
+				return
+			}
+			if err != nil || readFile(filepath.Join(repo, "work.txt")) != "edit" {
+				t.Errorf("err = %v and work.txt = %q, want the work merged", err, readFile(filepath.Join(repo, "work.txt")))
+			}
+		})
 	}
 }

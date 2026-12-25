@@ -9,27 +9,12 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 
 	"latere.ai/x/wallfacer/internal/agents"
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
-
-// registerTestBinding installs a binding under a test-only slug and
-// clears it at the end of the test. Tests register their own bindings
-// so they can drive custom parse / mount-mode behavior without
-// mutating package-level state across tests.
-func registerTestBinding(t *testing.T, slug string, b agentBinding) {
-	t.Helper()
-	if _, exists := agentBindings[slug]; exists {
-		t.Fatalf("registerTestBinding: slug %q already in use", slug)
-	}
-	agentBindings[slug] = b
-	t.Cleanup(func() { delete(agentBindings, slug) })
-}
 
 func newAgentTestRunner(t *testing.T) (*Runner, *MockSandboxBackend, *store.Store) {
 	t.Helper()
@@ -41,14 +26,9 @@ func newAgentTestRunner(t *testing.T) (*Runner, *MockSandboxBackend, *store.Stor
 	t.Cleanup(func() { s.Close() })
 
 	backend := &MockSandboxBackend{}
-	shutdownCtx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	r := &Runner{
-		store:       s,
-		backend:     backend,
-		promptsMgr:  prompts.Default,
-		shutdownCtx: shutdownCtx,
-	}
+	r := NewRunner(s, RunnerConfig{AgentsDir: t.TempDir(), FlowsDir: t.TempDir()})
+	t.Cleanup(r.Shutdown)
+	r.backend = backend
 	return r, backend, s
 }
 
@@ -58,26 +38,11 @@ const happyHeadlessStdout = `{"type":"result","subtype":"success","is_error":fal
 const tokenLimitStdout = `{"type":"result","subtype":"error","is_error":true,"result":"rate limit exceeded","session_id":"s-1","stop_reason":"","total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0}}
 `
 
-// makeTestRole installs a headless-profile binding under a unique slug
-// and returns the matching agents.Role descriptor. Tests use this
-// instead of building AgentRole literals.
-func makeTestRole(t *testing.T, slug string, mode mountMode) agents.Role {
-	t.Helper()
-	registerTestBinding(t, slug, agentBinding{
-		Activity:    store.SandboxActivityTitle,
-		Timeout:     func(*store.Task) time.Duration { return 5 * time.Second },
-		MountMode:   mode,
-		SingleTurn:  true,
-		ParseResult: func(o *agentOutput) (any, error) { return o.Result, nil },
-	})
-	return agents.Role{Slug: slug, Title: slug}
-}
-
 func TestRunAgent_ContainerNameHasUUIDSuffix(t *testing.T) {
 	r, backend, _ := newAgentTestRunner(t)
 	backend.responses = []ContainerResponse{{Stdout: []byte(happyHeadlessStdout)}}
 
-	role := makeTestRole(t, "t-title", mountNone)
+	role := agents.Role{Slug: "t-title"}
 	res, err := r.runAgent(context.Background(), role, nil, "hi", runAgentOpts{})
 	if err != nil {
 		t.Fatalf("runAgent: %v", err)
@@ -107,13 +72,13 @@ func TestRunAgent_HeadlessHappyPath(t *testing.T) {
 		t.Fatalf("CreateTask: %v", err)
 	}
 
-	role := makeTestRole(t, "t-happy", mountNone)
+	role := agents.Role{Slug: "t-happy"}
 	res, err := r.runAgent(
 		context.Background(),
 		role,
 		task,
 		"prompt body",
-		runAgentOpts{TrackUsage: true, Turn: 1},
+		runAgentOpts{},
 	)
 	if err != nil {
 		t.Fatalf("runAgent: %v", err)
@@ -132,31 +97,8 @@ func TestRunAgent_HeadlessHappyPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetTurnUsages: %v", err)
 	}
-	if len(records) != 1 || records[0].SubAgent != store.SandboxActivityTitle {
+	if len(records) != 1 || records[0].SubAgent != activityImplementation {
 		t.Errorf("turn usage not attributed correctly: %+v", records)
-	}
-}
-
-// TestRunAgent_MountReadOnly_SetsWorkspaceCWD verifies the inspector
-// mount profile runs the agent in the configured workspace directory
-// (host mode has no mounts; the workspace is the process cwd).
-func TestRunAgent_MountReadOnly_SetsWorkspaceCWD(t *testing.T) {
-	r, backend, s := newAgentTestRunner(t)
-	ws := t.TempDir()
-	r.workspaces = []string{ws}
-	backend.responses = []ContainerResponse{{Stdout: []byte(happyHeadlessStdout)}}
-
-	role := makeTestRole(t, "t-ro", mountReadOnly)
-	task, _ := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p", Timeout: 5})
-	if _, err := r.runAgent(context.Background(), role, task, "hi", runAgentOpts{}); err != nil {
-		t.Fatalf("runAgent: %v", err)
-	}
-	calls := backend.RunArgsCalls()
-	if len(calls) != 1 {
-		t.Fatalf("expected 1 Launch call, got %d", len(calls))
-	}
-	if calls[0].WorkDir != ws {
-		t.Errorf("expected WorkDir %q, got %q", ws, calls[0].WorkDir)
 	}
 }
 
@@ -177,15 +119,15 @@ func TestRunAgent_HarnessPinOverridesTaskSandbox(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
 	}
-	role := makeTestRole(t, "t-harness-pin", mountNone)
+	role := agents.Role{Slug: "t-harness-pin"}
 	role.Harness = "codex"
 
 	res, err := r.runAgent(context.Background(), role, task, "hi", runAgentOpts{})
 	if err != nil {
 		t.Fatalf("runAgent: %v", err)
 	}
-	if res.SandboxUsed != harness.Codex {
-		t.Errorf("SandboxUsed = %q, want codex (role.Harness pin)", res.SandboxUsed)
+	if res.Output.ActualSandbox != harness.Codex {
+		t.Errorf("harness = %q, want codex (role.Harness pin)", res.Output.ActualSandbox)
 	}
 }
 
@@ -197,7 +139,7 @@ func TestRunAgent_PromptTmplPrepend(t *testing.T) {
 	r, backend, _ := newAgentTestRunner(t)
 	backend.responses = []ContainerResponse{{Stdout: []byte(happyHeadlessStdout)}}
 
-	role := makeTestRole(t, "t-tmpl", mountNone)
+	role := agents.Role{Slug: "t-tmpl"}
 	role.PromptTmpl = "You are a terse reviewer.\nReply in bullet points."
 
 	_, err := r.runAgent(
@@ -230,7 +172,7 @@ func TestRunAgent_PromptTmplEmptyUnchanged(t *testing.T) {
 	r, backend, _ := newAgentTestRunner(t)
 	backend.responses = []ContainerResponse{{Stdout: []byte(happyHeadlessStdout)}}
 
-	role := makeTestRole(t, "t-tmpl-empty", mountNone)
+	role := agents.Role{Slug: "t-tmpl-empty"}
 	// role.PromptTmpl left empty.
 	_, err := r.runAgent(
 		context.Background(),
@@ -264,14 +206,14 @@ func TestRunAgent_HarnessPinEmptyInherits(t *testing.T) {
 	task, _ := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{
 		Prompt: "inherit", Timeout: 10, Sandbox: harness.Codex,
 	})
-	role := makeTestRole(t, "t-harness-empty", mountNone)
+	role := agents.Role{Slug: "t-harness-empty"}
 	// role.Harness left empty → inherit from the task's Sandbox.
 	res, err := r.runAgent(context.Background(), role, task, "hi", runAgentOpts{})
 	if err != nil {
 		t.Fatalf("runAgent: %v", err)
 	}
-	if res.SandboxUsed != harness.Codex {
-		t.Errorf("SandboxUsed = %q, want codex (task sandbox)", res.SandboxUsed)
+	if res.Output.ActualSandbox != harness.Codex {
+		t.Errorf("harness = %q, want codex (task sandbox)", res.Output.ActualSandbox)
 	}
 }
 
@@ -289,7 +231,7 @@ func TestRunAgent_TokenLimitFallback(t *testing.T) {
 		t.Fatalf("CreateTask: %v", err)
 	}
 
-	role := makeTestRole(t, "t-tok", mountNone)
+	role := agents.Role{Slug: "t-tok"}
 	res, err := r.runAgent(context.Background(), role, task, "p", runAgentOpts{})
 	if err != nil {
 		t.Fatalf("runAgent: %v", err)
@@ -307,31 +249,12 @@ func TestRunAgent_LaunchErrorNoFallbackOnNonTokenLimit(t *testing.T) {
 	backend.responses = []ContainerResponse{
 		{Err: errors.New("some unrelated failure")},
 	}
-	role := makeTestRole(t, "t-err", mountNone)
+	role := agents.Role{Slug: "t-err"}
 	_, err := r.runAgent(context.Background(), role, nil, "p", runAgentOpts{})
 	if err == nil {
 		t.Fatal("expected launch failure to surface")
 	}
 	if n := len(backend.RunArgsCalls()); n != 1 {
 		t.Errorf("expected 1 Launch call (no retry for non-token-limit failure), got %d", n)
-	}
-}
-
-func TestRunAgent_RequiresRoleSlug(t *testing.T) {
-	r, _, _ := newAgentTestRunner(t)
-	_, err := r.runAgent(context.Background(), agents.Role{}, nil, "p", runAgentOpts{})
-	if err == nil {
-		t.Fatal("expected error when role.Slug is empty")
-	}
-}
-
-func TestRunAgent_RequiresBindingRegistered(t *testing.T) {
-	r, _, _ := newAgentTestRunner(t)
-	_, err := r.runAgent(context.Background(), agents.Role{Slug: "definitely-not-registered"}, nil, "p", runAgentOpts{})
-	if err == nil {
-		t.Fatal("expected error when no binding is registered for slug")
-	}
-	if !strings.Contains(err.Error(), "no binding") {
-		t.Errorf("error = %q, want one mentioning 'no binding'", err)
 	}
 }

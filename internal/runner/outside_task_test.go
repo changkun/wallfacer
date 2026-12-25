@@ -79,6 +79,7 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 		name     string
 		opts     store.TaskCreateOptions
 		session  string
+		model    string // the task's own model
 		replies  []reply
 		status   store.TaskStatus
 		category store.FailureCategory
@@ -97,6 +98,27 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 		{
 			name: "lost session", session: "old", replies: []reply{ends("No conversation found", "", true), says("done")},
 			status: store.TaskStatusWaiting, launches: "claude claude", last: "-p do the work", event: "Retrying with fresh session",
+		},
+		{
+			name: "no answer to a resume", session: "old", replies: []reply{{}, says("done")},
+			status: store.TaskStatusWaiting, launches: "claude claude", last: "-p do the work", event: "Retrying with fresh session",
+		},
+		{
+			name: "crash on the way", replies: []reply{{Stdout: started, Stderr: "segfault", Exit: 3}},
+			status: store.TaskStatusFailed, category: store.FailureCategoryContainerCrash, launches: "claude", event: "segfault",
+		},
+		{
+			name: "limit after a cut", replies: []reply{ends("part", "max_tokens", false), ends("rate limit exceeded", "", true), codexSays("done")},
+			status: store.TaskStatusWaiting, launches: "claude claude codex", last: "do the work\n\ngo",
+		},
+		{
+			name: "limit of a model of its own", model: "claude-large",
+			replies: []reply{ends("rate limit exceeded", "", true), codexSays("done")},
+			status:  store.TaskStatusWaiting, launches: "claude codex", last: "--model codex-own",
+		},
+		{
+			name: "answer with an exit code", replies: []reply{{Stdout: says("done").Stdout, Exit: 1}},
+			status: store.TaskStatusWaiting, launches: "claude",
 		},
 		{
 			name: "limit on stderr", replies: []reply{{Stderr: "rate limit exceeded", Exit: 1}, codexSays("done")},
@@ -125,10 +147,14 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			b := newBench(t, []string{t.TempDir()}, taskRules(tc.replies...))
+			b := newBench(t, []string{t.TempDir()}, taskRules(tc.replies...), withEnv(t, "CODEX_DEFAULT_MODEL=codex-own"))
 			var stopped []string
 			b.SetStopReasonHandler(func(_ uuid.UUID, reason string) { stopped = append(stopped, reason) })
-			task := b.run(b.addTask(store.TaskStatusInProgress, tc.opts), "go", tc.session)
+			task := b.addTask(store.TaskStatusInProgress, tc.opts)
+			if err := b.store.UpdateTaskModelOverride(context.Background(), task.ID, tc.model); err != nil {
+				t.Fatal(err)
+			}
+			task = b.run(task, "go", tc.session)
 
 			if task.Status != tc.status {
 				t.Fatalf("status = %s, want %s; result %q", task.Status, tc.status, text(task.Result))
@@ -145,10 +171,10 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 				t.Fatalf("launched %q, want %q", got, tc.launches)
 			}
 			last := strings.Join(ran[len(ran)-1].Args, " ")
-			if !strings.Contains(last, tc.last) || (tc.name == "lost session" && strings.Contains(last, "--resume")) {
+			if !strings.Contains(last, tc.last) || (tc.session != "" && strings.Contains(last, "--resume")) {
 				t.Errorf("last command line = %q, want %q", last, tc.last)
 			}
-			if got := b.events(task, store.EventTypeSystem); !strings.Contains(got, tc.event) {
+			if got := b.events(task, store.EventTypeSystem) + b.events(task, store.EventTypeError); !strings.Contains(got, tc.event) {
 				t.Errorf("events = %s, want %q", got, tc.event)
 			}
 			if tc.name == "cut off, then finished" && strings.Join(stopped, " ") != "max_tokens" {
@@ -159,33 +185,48 @@ func TestEdge_HowATurnEnds(t *testing.T) {
 }
 
 // TestEdge_CrashIsOnRecord checks that the exit code and the error output of a
-// crashed agent are in the task's error event.
+// crashed agent are in the task's error event, and that what it printed before
+// is kept.
 func TestEdge_CrashIsOnRecord(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{t.TempDir()}, taskRules(reply{Stderr: "segfault", Exit: 3}))
+	b := newBench(t, []string{t.TempDir()}, taskRules(reply{Stdout: started, Stderr: "segfault", Exit: 3}))
 	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}), "go", "")
 	if got := b.events(task, store.EventTypeError); !strings.Contains(got, "code 3") || !strings.Contains(got, "segfault") {
 		t.Errorf("error events = %s, want the exit code and stderr", got)
 	}
+	if out, err := b.store.ReadBlob(task.ID, "outputs/turn-0001.json"); err != nil || string(out) != started {
+		t.Errorf("output of the turn = %q, %v, want what the agent printed", out, err)
+	}
 }
 
-// TestEdge_TestRunKeepsTheWork checks a verification turn: the verdict and the
-// feedback of a failure are stored, while the answer and the session of the
-// implementation stay.
+// TestEdge_TestRunKeepsTheWork checks a verification: its verdict is stored,
+// also when it spent the rest of the budget, and the answer and the session of
+// the implementation stay, also when the verification itself fails. The task
+// waits in every case. Feedback for the implementation comes only from a test
+// that found something.
 func TestEdge_TestRunKeepsTheWork(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name, answer, verdict string
+		name     string
+		reply    reply
+		budget   float64
+		verdict  string
+		feedback string // empty: none
+		event    string // among the errors, or the budget's
 	}{
-		{"pass", "all good\n\n**PASS**", "pass"},
-		{"fail", "the sum is wrong\n\n**FAIL**", "fail"},
-		{"no verdict counts as a failure", "I looked at it", "fail"},
+		{name: "pass", reply: says("all good\n\n**PASS**"), verdict: "pass"},
+		{name: "fail", reply: says("the sum is wrong\n\n**FAIL**"), verdict: "fail", feedback: "the sum is wrong"},
+		{name: "no verdict counts as a failure", reply: says("I looked at it"), verdict: "fail", feedback: "I looked at it"},
+		{name: "pass at the end of the budget", reply: says("**PASS**"), budget: 0.001, verdict: "pass"},
+		{name: "cut off at the end of the budget", reply: ends("half", "max_tokens", false), budget: 0.001, verdict: "fail", event: "cost budget exceeded"},
+		{name: "crash", reply: reply{Stdout: started, Stderr: "segfault", Exit: 3}, verdict: "fail", event: "segfault"},
+		{name: "agent error", reply: ends("not signed in", "", true), verdict: "fail", event: "not signed in"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
-			b := newBench(t, []string{t.TempDir()}, taskRules(says(tc.answer)))
-			task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
+			b := newBench(t, []string{t.TempDir()}, taskRules(tc.reply))
+			task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{MaxCostUSD: tc.budget})
 			if err := b.store.UpdateTaskResult(ctx, task.ID, "implemented", "impl-session", "end_turn", 0); err != nil {
 				t.Fatal(err)
 			}
@@ -199,11 +240,38 @@ func TestEdge_TestRunKeepsTheWork(t *testing.T) {
 			if text(task.Result) != "implemented" || text(task.SessionID) != "impl-session" {
 				t.Errorf("result %q, session %q, want the implementation's", text(task.Result), text(task.SessionID))
 			}
-			if got := strings.Contains(task.PendingTestFeedback, tc.answer); got != (tc.verdict == "fail") {
-				t.Errorf("feedback = %q for the verdict %s", task.PendingTestFeedback, tc.verdict)
+			if got := task.PendingTestFeedback; !strings.Contains(got, tc.feedback) || tc.feedback == "" && got != "" {
+				t.Errorf("feedback = %q, want %q", got, tc.feedback)
+			}
+			if got := b.events(task, store.EventTypeError) + b.events(task, store.EventTypeSystem); !strings.Contains(got, tc.event) {
+				t.Errorf("events = %s, want %q", got, tc.event)
+			}
+			if tc.event != "" {
+				return
 			}
 			if o, err := b.store.GetTestOversight(task.ID); err != nil || o.Status != store.OversightStatusReady {
 				t.Errorf("test summary = %+v, %v, want it ready", o, err)
+			}
+		})
+	}
+}
+
+// TestEdge_AFailedSmokeCheckSaysWhy checks a test of a task that has no answer
+// yet, such as the check of a harness in the settings: there is nothing to
+// review, so the task fails, once, and the failure is its result.
+func TestEdge_AFailedSmokeCheckSaysWhy(t *testing.T) {
+	t.Parallel()
+	for why, r := range map[string]reply{"not signed in": ends("not signed in", "", true), "segfault": {Stderr: "segfault", Exit: 3}} {
+		t.Run(why, func(t *testing.T) {
+			t.Parallel()
+			b := newBench(t, []string{t.TempDir()}, taskRules(r))
+			task := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
+			if err := b.store.UpdateTaskTestRun(t.Context(), task.ID, true, ""); err != nil {
+				t.Fatal(err)
+			}
+			task = b.run(task, "say PASS", "")
+			if task.Status != store.TaskStatusFailed || !strings.Contains(text(task.Result), why) || task.IsTestRun || task.LastTestResult != "" {
+				t.Errorf("status %s, result %q, still testing %v, verdict %q, want it failed with the reason", task.Status, text(task.Result), task.IsTestRun, task.LastTestResult)
 			}
 		})
 	}
@@ -250,6 +318,54 @@ func TestEdge_StopARunningTask(t *testing.T) {
 	b.settle()
 	if got := b.task(task); got.Status != store.TaskStatusCancelled {
 		t.Errorf("status = %s, want cancelled", got.Status)
+	}
+}
+
+// TestEdge_StopAWaitingTask checks a task that is cancelled while it waits for
+// a free place: its agent never starts.
+func TestEdge_StopAWaitingTask(t *testing.T) {
+	t.Parallel()
+	b := newBench(t, []string{t.TempDir()}, taskRules(reply{Hold: true}, says("too late")), func(c *runner.RunnerConfig) { c.MaxAgents = 1 })
+	first, second := b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{}), b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{})
+	b.RunBackground(first.ID, "go", "", false)
+	waitUntil(t, "the first agent runs", func() bool { return len(b.running()) == 1 })
+	b.RunBackground(second.ID, "go", "", false)
+	waitUntil(t, "the second task waits", func() bool { return b.TaskLogReader(second.ID) != nil })
+	if err := b.store.CancelTask(context.Background(), second.ID); err != nil {
+		t.Fatal(err)
+	}
+	b.KillContainer(second.ID)
+	b.release()
+	b.settle()
+	if n := len(b.taskLaunches()); n != 1 {
+		t.Errorf("launched %d agents, want the first alone", n)
+	}
+	if got := b.task(second); got.Status != store.TaskStatusCancelled {
+		t.Errorf("status = %s, want cancelled", got.Status)
+	}
+}
+
+// TestEdge_AnAgentOfTheUser checks a flow with an agent that the user wrote:
+// it gets its own instructions, and a workspace folder only when it asks for
+// one.
+func TestEdge_AnAgentOfTheUser(t *testing.T) {
+	t.Parallel()
+	ws := t.TempDir()
+	b := newBench(t, []string{ws}, always(says("first"), says("second")), func(c *runner.RunnerConfig) {
+		writeFile(t, filepath.Join(c.AgentsDir, "reader.yaml"), "slug: reader\ntitle: Reader\nprompt_tmpl: be terse\ncapabilities: [workspace.read]\n")
+		writeFile(t, filepath.Join(c.AgentsDir, "thinker.yaml"), "slug: thinker\ntitle: Thinker\nprompt_tmpl: be bold\n")
+		writeFile(t, filepath.Join(c.FlowsDir, "own.yaml"), "slug: own\nname: Own\nsteps:\n  - agent_slug: reader\n  - agent_slug: thinker\n    input_from: reader\n")
+	})
+	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{FlowID: "own"}), "go", "")
+	if task.Status != store.TaskStatusDone {
+		t.Fatalf("status %s, result %q, want done", task.Status, text(task.Result))
+	}
+	ran := b.launches()
+	if args := strings.Join(ran[0].Args, " "); !sameFile(ran[0].Dir, ws) || !strings.Contains(args, "be terse\n\ndo the work") {
+		t.Errorf("the reader ran in %q with %q", ran[0].Dir, args)
+	}
+	if args := strings.Join(ran[1].Args, " "); sameFile(ran[1].Dir, ws) || !strings.Contains(args, "be bold\n\nfirst") {
+		t.Errorf("the thinker ran in %q with %q", ran[1].Dir, args)
 	}
 }
 
@@ -306,7 +422,7 @@ func TestEdge_StepsOfAUserFlow(t *testing.T) {
 		result  string
 	}{
 		{"finished", []reply{says("first"), says("second")}, store.TaskStatusDone, "<unset>"},
-		{"second step fails", []reply{says("first"), {Stderr: "segfault", Exit: 3}}, store.TaskStatusFailed, "segfault"},
+		{"second step fails", []reply{says("first"), ends("segfault", "", true)}, store.TaskStatusFailed, "segfault"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -388,6 +504,10 @@ func TestEdge_ShutdownStopsAgents(t *testing.T) {
 	}
 	if b.ShutdownCtx().Err() == nil || len(b.running()) != 0 {
 		t.Errorf("after the shutdown: context %v, running %v", b.ShutdownCtx().Err(), b.running())
+	}
+	// The next start hands the task to its user; the agent did not fail.
+	if got := b.task(task); got.Status != store.TaskStatusInProgress || got.FailureCategory != "" {
+		t.Errorf("status %s, failure %q, want the task left for the next start", got.Status, got.FailureCategory)
 	}
 	b.RunBackground(task.ID, "go", "", false)
 	b.settle()

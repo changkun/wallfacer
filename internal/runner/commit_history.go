@@ -146,10 +146,12 @@ func TaskCommits(ctx context.Context, s *store.Store, id uuid.UUID) ([]store.Tas
 	return store.MergeTaskCommits(saved, live), nil
 }
 
-func (r *Runner) failCommitHistory(ctx context.Context, id uuid.UUID, err error) {
-	message := "Could not preserve task commit history; worktrees were kept for retry. " + err.Error()
-	s := r.taskStore(id)
-	_ = s.InsertEvent(ctx, id, store.EventTypeError, map[string]string{"error": message})
-	_ = s.UpdateTaskStatus(ctx, id, store.TaskStatusFailed)
-	_ = s.UpdateTaskResult(ctx, id, message, "", "", 0)
+// commitHistoryFailure is a task whose commits cannot be recorded. Its answer
+// and its worktrees stay.
+func commitHistoryFailure(err error) failure {
+	return failure{err: err, text: commitHistoryText(err), keep: true}
+}
+
+func commitHistoryText(err error) string {
+	return "Could not preserve task commit history; worktrees were kept for retry. " + err.Error()
 }

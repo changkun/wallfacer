@@ -11,8 +11,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -29,6 +31,8 @@ const (
 	stdoutVar = "WALLFACER_OUTSIDE_STDOUT"
 	lastVar   = "WALLFACER_OUTSIDE_LAST"
 	stayVar   = "WALLFACER_OUTSIDE_STAY"
+	errVar    = "WALLFACER_OUTSIDE_STDERR" // bytes to write to stderr before anything else
+	childVar  = "WALLFACER_OUTSIDE_CHILD"  // leave a child behind that holds the output open
 )
 
 // printArgs as the text to print makes the agent print its command line.
@@ -44,6 +48,27 @@ func init() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+	}
+	if n, _ := strconv.Atoi(os.Getenv(errVar)); n > 0 {
+		fmt.Fprint(os.Stderr, strings.Repeat("e", n))
+	}
+	if os.Getenv(childVar) != "" {
+		child := exec.Command(os.Args[0])
+		child.Env = append(os.Environ(), childVar+"=", stdoutVar+"=", stayVar+"=1")
+		child.Stdout, child.Stderr = os.Stdout, os.Stderr
+		if err := child.Start(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Println(child.Process.Pid)
+	}
+	if path, isFile := strings.CutPrefix(out, "@"); isFile {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		out = string(data)
 	}
 	if out == printArgs {
 		out = strings.Join(os.Args[1:], " ") + "\n"
@@ -76,6 +101,13 @@ func newBackend(t *testing.T) *executor.HostBackend {
 // agentSpec describes a run of the agent id that prints stdout.
 func agentSpec(t *testing.T, id harness.ID, stdout string, env ...string) executor.ContainerSpec {
 	t.Helper()
+	if len(stdout) > 10_000 { // more than a variable may hold
+		path := filepath.Join(t.TempDir(), "stdout")
+		if err := os.WriteFile(path, []byte(stdout), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		stdout = "@" + path
+	}
 	spec := executor.ContainerSpec{
 		Name:    "wallfacer-outside-" + string(id),
 		Labels:  map[string]string{"wallfacer.task.id": "task-1"},
@@ -112,6 +144,28 @@ func TestEdge_StreamEndsInAResult(t *testing.T) {
 			map[string]any{"sessionID": "s2", "result": "hi", "is_error": false, "stop_reason": "end_turn"},
 		},
 		{
+			"codex with a failed turn", harness.Codex,
+			`{"type":"turn.completed"}` + "\n" + `{"type":"turn.failed","error":{"message":"model refused"}}` + "\n", "half an answer",
+			map[string]any{"result": "model refused", "is_error": true},
+		},
+		{
+			"codex that stopped after an error", harness.Codex, `{"type":"error","message":"stream lost"}` + "\n", "",
+			map[string]any{"result": "stream lost", "is_error": true},
+		},
+		{
+			"codex that got over an error", harness.Codex, `{"type":"error","message":"retrying 1/5"}` + "\n" + `{"type":"turn.completed"}` + "\n", "done",
+			map[string]any{"result": "done", "is_error": false},
+		},
+		{
+			"opencode with an error after an answer", harness.OpenCode,
+			`{"type":"text","part":{"text":"half"}}` + "\n" + `{"type":"error","error":{"name":"APIError","data":{"message":"overloaded"}}}` + "\n", "",
+			map[string]any{"result": "overloaded", "is_error": true},
+		},
+		{
+			"opencode with a very long line", harness.OpenCode, `{"type":"text","part":{"text":"` + strings.Repeat("a", 3<<19) + `"}}` + "\n", "",
+			map[string]any{"result": strings.Repeat("a", 3<<19), "is_error": false},
+		},
+		{
 			"opencode with a session error", harness.OpenCode, `{"type":"error","sessionID":"s3"}` + "\n", "",
 			map[string]any{"sessionID": "s3", "is_error": true, "stop_reason": "error_during_execution"},
 		},
@@ -143,6 +197,44 @@ func TestEdge_StreamEndsInAResult(t *testing.T) {
 				t.Errorf("usage = %v, want 4 cached tokens", usage)
 			}
 		})
+	}
+}
+
+// TestEdge_AnAgentAlwaysEnds checks what could keep a caller waiting that reads
+// one stream after the other: an agent that first writes more to stderr than a
+// pipe holds, and one that leaves a child behind with the output still open.
+func TestEdge_AnAgentAlwaysEnds(t *testing.T) {
+	b := newBackend(t)
+	for name, env := range map[string][]string{
+		"much on stderr": {errVar, strconv.Itoa(1 << 20)}, "a child left behind": {childVar, "1"},
+	} {
+		for _, id := range []harness.ID{harness.Claude, harness.Codex} {
+			t.Run(name+"/"+string(id), func(t *testing.T) {
+				ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+				defer cancel()
+				h, err := b.Launch(ctx, agentSpec(t, id, "answer\n", env...))
+				if err != nil {
+					t.Fatal(err)
+				}
+				out, _ := io.ReadAll(h.Stdout())
+				if first, _, _ := strings.Cut(string(out), "\n"); name != "much on stderr" {
+					if pid, err := strconv.Atoi(first); err == nil {
+						if child, err := os.FindProcess(pid); err == nil {
+							_ = child.Kill()
+							_, _ = child.Wait()
+						}
+					}
+				}
+				errOut, _ := io.ReadAll(h.Stderr())
+				code, err := h.Wait()
+				if code != 0 || err != nil || ctx.Err() != nil || !strings.Contains(string(out), "answer\n") {
+					t.Errorf("exit code %d, %v, %v with output %q", code, err, ctx.Err(), out)
+				}
+				if name == "much on stderr" && len(errOut) != 1<<20 {
+					t.Errorf("%d bytes on stderr, want all", len(errOut))
+				}
+			})
+		}
 	}
 }
 

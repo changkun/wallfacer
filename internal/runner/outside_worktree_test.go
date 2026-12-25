@@ -1,0 +1,140 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package runner_test
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"latere.ai/x/wallfacer/internal/store"
+)
+
+// TestEdge_ABrokenLinkKeepsTheWork checks worktrees that are no checkout any
+// more: the health watcher and the next run link them again, with the commits
+// on the branch and the files nobody committed.
+func TestEdge_ABrokenLinkKeepsTheWork(t *testing.T) {
+	t.Parallel()
+	link := func(t *testing.T, wt string) { remove(t, filepath.Join(wt, ".git")) }
+	registration := func(t *testing.T, wt string) {
+		remove(t, git(t, wt, "rev-parse", "--absolute-git-dir"))
+	}
+	for name, tc := range map[string]struct {
+		repo    bool
+		breakIt []func(*testing.T, string)
+	}{
+		"link":                  {true, []func(*testing.T, string){link}},
+		"registration":          {true, []func(*testing.T, string){registration}},
+		"link and registration": {true, []func(*testing.T, string){registration, link}},
+		"copy of a folder":      {false, []func(*testing.T, string){link}},
+	} {
+		for _, by := range []string{"watcher", "run"} {
+			t.Run(name+" by the "+by, func(t *testing.T) {
+				t.Parallel()
+				ws := t.TempDir()
+				if tc.repo {
+					ws = newRepo(t)
+				}
+				b := newBench(t, []string{ws}, taskRules(says("done")))
+				task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
+				if tc.repo {
+					commit(t, wt, "work.txt", "committed")
+				}
+				writeFile(t, filepath.Join(wt, "sub", "draft.txt"), "not committed")
+				for _, f := range tc.breakIt {
+					f(t, wt)
+				}
+
+				if by == "watcher" {
+					stop := start(t, b.StartWorktreeHealthWatcher)
+					waitUntil(t, "the restore is on record", func() bool {
+						return strings.Contains(b.events(task, store.EventTypeSystem), "worktree restored")
+					})
+					stop()
+				} else if err := b.store.UpdateTaskStatus(t.Context(), task.ID, store.TaskStatusInProgress); err != nil {
+					t.Fatal(err)
+				} else if got := b.run(task, "go on", "s1").Status; got != store.TaskStatusWaiting {
+					t.Errorf("status after the run = %s", got)
+				}
+
+				if got := readFile(filepath.Join(wt, "sub", "draft.txt")); got != "not committed" {
+					t.Errorf("draft.txt = %q, want what was there", got)
+				}
+				if got := git(t, wt, "status", "--porcelain"); got != "?? sub/" {
+					t.Errorf("git status = %q, want the one new folder", got)
+				}
+				if tc.repo && (git(t, wt, "branch", "--show-current") != task.BranchName || git(t, wt, "log", "-1", "--format=%s") != "change work.txt") {
+					t.Error("the worktree is not on the task's branch")
+				}
+				if left, _ := filepath.Glob(filepath.Join(filepath.Dir(wt), "*")); len(left) != 1 {
+					t.Errorf("the task's folder holds %v", left)
+				}
+			})
+		}
+	}
+}
+
+// TestEdge_LostWorkIsNotReplaced checks a task whose worktree cannot come back,
+// because its branch or its copy is gone as well: that is an error, and no
+// fresh worktree takes the place of the work.
+func TestEdge_LostWorkIsNotReplaced(t *testing.T) {
+	t.Parallel()
+	repo, folder := newRepo(t), t.TempDir()
+	b := newBench(t, []string{repo, folder}, nil)
+	task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
+	for ws, says := range map[string]string{repo: task.BranchName, folder: "copy"} {
+		wt := task.WorktreePaths[ws]
+		remove(t, wt)
+		if ws == repo {
+			git(t, repo, "worktree", "prune")
+			git(t, repo, "branch", "-D", task.BranchName)
+		}
+		_, _, err := b.EnsureTaskWorktrees(task.ID, map[string]string{ws: wt}, task.BranchName)
+		if err == nil || !strings.Contains(err.Error(), ws) || !strings.Contains(err.Error(), says) {
+			t.Errorf("err = %v, want %s and %q", err, ws, says)
+		}
+		if exists(wt) {
+			t.Errorf("%s was made anew", wt)
+		}
+	}
+}
+
+// TestEdge_AFailedSetUpKeepsOtherWorktrees checks that a repository that
+// cannot be set up does not cost the task the worktree of another.
+func TestEdge_AFailedSetUpKeepsOtherWorktrees(t *testing.T) {
+	t.Parallel()
+	good, bad := newRepo(t), newRepo(t)
+	b := newBench(t, []string{good, bad}, nil)
+	task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
+	draft := filepath.Join(task.WorktreePaths[good], "draft.txt")
+	writeFile(t, draft, "not committed")
+	remove(t, task.WorktreePaths[bad])
+	remove(t, bad)
+	if _, _, err := b.EnsureTaskWorktrees(task.ID, task.WorktreePaths, task.BranchName); err == nil {
+		t.Error("the set-up of a repository that is gone passed")
+	}
+	if readFile(draft) != "not committed" || git(t, good, "branch", "--list", task.BranchName) == "" {
+		t.Error("the other worktree or its branch is gone")
+	}
+}
+
+// TestEdge_WorkspacesOfTheSameName checks that two workspace folders with the
+// same last name get a worktree each.
+func TestEdge_WorkspacesOfTheSameName(t *testing.T) {
+	t.Parallel()
+	var repos []string
+	for range 2 {
+		repo := filepath.Join(t.TempDir(), "app")
+		move(t, newRepo(t), repo)
+		commit(t, repo, "where.txt", repo)
+		repos = append(repos, repo)
+	}
+	b := newBench(t, repos, nil)
+	task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
+	for _, repo := range repos {
+		if got := readFile(filepath.Join(task.WorktreePaths[repo], "where.txt")); got != repo {
+			t.Errorf("the worktree of %s is that of %s", repo, got)
+		}
+	}
+}

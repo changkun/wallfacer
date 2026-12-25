@@ -558,7 +558,7 @@ sequenceDiagram
     Note over Srv: Stop accepting new connections<br/>Wait up to 5s for in-flight requests
 
     Srv->>Runner: r.Shutdown()
-    Note over Runner: 1. Cancel shutdownCtx<br/>2. Close shutdownCh<br/>3. Wait for board-cache goroutine<br/>4. Wait for backgroundWg<br/>   (logs pending labels every 3s)
+    Note over Runner: 1. Cancel shutdownCtx<br/>2. Wait for backgroundWg<br/>   (logs pending labels every 3s)
 
     Note over Srv: "shutdown complete" logged
 ```
@@ -571,8 +571,6 @@ sequenceDiagram
 
 3. **Runner shutdown**. `r.Shutdown()` performs:
    - Cancels `shutdownCtx` via `shutdownCancel()`.
-   - Closes `shutdownCh` to signal the board-cache-invalidator goroutine to exit.
-   - Waits for the board subscription goroutine via `boardSubscriptionWg.Wait()`.
    - Waits for all tracked background goroutines via `backgroundWg.Wait()`, logging pending labels every 3 seconds so operators can see what is still running.
 
 4. **In-progress tasks survive**. Running task processes are intentionally left alive. They continue to completion independently and will be recovered on the next server start via `RecoverOrphanedTasks`.

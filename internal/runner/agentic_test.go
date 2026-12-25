@@ -201,11 +201,11 @@ func TestRun_NativeToposHarnessReachesDoneInProcess(t *testing.T) {
 func TestRun_AgenticFlowReachesDoneWithTrace(t *testing.T) {
 	r, backend, s := newAgentTestRunner(t)
 	r.allowTestModel = true
-	r.agentsReg = agents.NewRegistry(
+	r.agents = catalogOf(agents.NewRegistry(
 		agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan"},
 		agents.Role{Slug: "ag-builder", Title: "Builder", PromptTmpl: "you build"},
-	)
-	r.flows = flow.NewRegistry(flow.Flow{
+	))
+	r.flows = withFlows(flow.Flow{
 		Slug:    "agentic-pair",
 		Name:    "Agentic Pair",
 		Agentic: true,
@@ -322,11 +322,11 @@ func TestRun_AgenticFlowCommitsWorktreeEdits(t *testing.T) {
 	s, r := setupTestRunner(t, []string{repo})
 	r.allowTestModel = true
 	enableCommitMessageGeneration(t, r)
-	r.agentsReg = agents.NewRegistry(
+	r.agents = catalogOf(agents.NewRegistry(
 		agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan"},
 		agents.Role{Slug: "ag-builder", Title: "Builder", PromptTmpl: "you build"},
-	)
-	r.flows = flow.NewRegistry(flow.Flow{
+	))
+	r.flows = withFlows(flow.Flow{
 		Slug:    "agentic-pair",
 		Name:    "Agentic Pair",
 		Agentic: true,
@@ -387,11 +387,11 @@ func TestRun_ToposWithoutModelCredentialIsRefused(t *testing.T) {
 			repo := setupTestRepo(t)
 			s, r := setupTestRunner(t, []string{repo})
 			enableCommitMessageGeneration(t, r)
-			r.agentsReg = agents.NewRegistry(
+			r.agents = catalogOf(agents.NewRegistry(
 				agents.Role{Slug: "ag-planner", Title: "Planner", PromptTmpl: "you plan"},
 				agents.Role{Slug: "ag-builder", Title: "Builder", PromptTmpl: "you build"},
-			)
-			r.flows = flow.NewRegistry(flow.Flow{
+			))
+			r.flows = withFlows(flow.Flow{
 				Slug:    "agentic-pair",
 				Name:    "Agentic Pair",
 				Agentic: true,
@@ -478,4 +478,9 @@ func TestAgenticModelConfigRejectsUnavailableSecret(t *testing.T) {
 	if _, err := r.agenticModelConfig(); !errors.Is(err, envconfig.ErrSecretStore) {
 		t.Fatalf("err = %v, want ErrSecretStore", err)
 	}
+}
+
+// withFlows returns the flows that ship with the program and f.
+func withFlows(f flow.Flow) *catalog[flow.Registry] {
+	return catalogOf(flow.NewRegistry(append(flow.NewBuiltinRegistry().List(), f)...))
 }

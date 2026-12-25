@@ -9,16 +9,10 @@ import (
 	"errors"
 	"net/url"
 	"strings"
-	"time"
-
-	"github.com/google/uuid"
 
 	"latere.ai/x/wallfacer/internal/agentgraph"
-	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
-	"latere.ai/x/wallfacer/internal/flow"
 	"latere.ai/x/wallfacer/internal/harness"
-	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
@@ -69,32 +63,13 @@ func (r *Runner) agenticModelConfig() (agentgraph.ModelConfig, error) {
 	}, nil
 }
 
-// toposFailure maps the error of an in-process run onto the task's failure
-// record: the category, the text stored as the task result, and the developer
-// detail kept beside it on the error event. A missing model credential has its
-// own category and the one fixed sentence, with the underlying error as detail;
-// any other error is classified as usual and carries its own text.
-func toposFailure(err error) (category store.FailureCategory, message, detail string) {
+// inProcessFailure is a run in this process that did not start or did not
+// finish. A missing credential has a category and one fixed sentence of its own.
+func inProcessFailure(err error) failure {
 	if errors.Is(err, agentgraph.ErrNoModelCredential) {
-		return store.FailureCategoryModelCredential, harness.ToposCredentialRequired, err.Error()
+		return failure{err: err, category: store.FailureCategoryModelCredential, text: harness.ToposCredentialRequired, detail: err.Error()}
 	}
-	return classifyFailure(err, false, ""), err.Error(), ""
-}
-
-// failToposRun moves an in-progress task to failed for an in-process run that
-// did not start or did not finish, recording the category, result text, and
-// error event toposFailure derives from err. It applies the auto-retry budget
-// first and leaves the task in backlog when a retry was scheduled.
-func (r *Runner) failToposRun(bgCtx context.Context, taskID uuid.UUID, err error) {
-	logger.Runner.Error("topos run", "task", taskID, "error", err)
-	category, message, detail := toposFailure(err)
-	event := map[string]string{"error": message}
-	if detail != "" {
-		event["detail"] = detail
-	}
-	_ = r.taskStore(taskID).UpdateTaskResult(bgCtx, taskID, message, "", "", 0)
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, event)
-	r.failTask(bgCtx, taskID, category)
+	return failure{err: err}
 }
 
 // gatewayRoot reduces the .env's ANTHROPIC_BASE_URL, which is shaped for the
@@ -114,17 +89,6 @@ func gatewayRoot(harnessBase string) string {
 	}
 	path := strings.TrimSuffix(strings.TrimRight(u.Path, "/"), "/anthropic")
 	return u.Scheme + "://" + u.Host + path
-}
-
-// flowBySlug looks up a flow by slug, guarding against a nil flow registry
-// (hand-constructed Runners in tests may leave it unset). Returning ok=false for
-// nil keeps the dispatch falling through to the legacy paths exactly as it did
-// before the agentic branch existed.
-func (r *Runner) flowBySlug(slug string) (flow.Flow, bool) {
-	if r.flows == nil {
-		return flow.Flow{}, false
-	}
-	return r.flows.Get(slug)
 }
 
 // agenticEvent maps a topos trace event to a task-timeline event, returning
@@ -178,154 +142,83 @@ func agenticEvent(ev agentgraph.Event) (store.EventType, map[string]string, bool
 	}
 }
 
-// runAgenticFlow executes an agentic flow through the in-process topos
-// agent-graph runtime (internal/agentgraph): it compiles the flow into a
-// multi-agent topos.Region and drives the resulting run onto the task via
-// driveToposRun. The caller sets statusSet=true before invoking this.
-func (r *Runner) runAgenticFlow(bgCtx context.Context, taskID uuid.UUID, task store.Task, f flow.Flow, prompt, worktree string) {
-	r.driveToposRun(bgCtx, taskID, task, func(ctx context.Context, onEvent func(agentgraph.Event)) (agentgraph.Result, error) {
-		cfg, err := r.agenticModelConfig()
-		if err != nil {
-			return agentgraph.Result{}, err
-		}
-		return agentgraph.RunFlowWithModel(ctx, task.ID.String(), cfg, f, r.agentsReg, prompt, worktree, onEvent)
-	})
-}
-
-// runNativeTopos executes a plain task through the native Topos harness: a single
-// in-process agent (a one-node topos region) rather than a multi-agent flow. It
-// is the path a task resolves to when its harness is Topos (the native default,
-// once harness.Default() is flipped; until then only an explicit topos pin
-// reaches here). Like the agentic-flow path it produces a final text + trace
-// and walks the state machine; driveToposRun then runs the real commit pipeline
-// so the worktree edits land as a durable git commit. Verification (the test
-// step) parity with the subprocess harnesses is tracked in the
-// topos-native-harness spec.
-func (r *Runner) runNativeTopos(bgCtx context.Context, taskID uuid.UUID, task store.Task, prompt, worktree string) {
-	// worktree is the task's set-up worktree (the real repo) so the agent's tools
-	// edit actual files; an empty worktree falls back to the topos temp-dir sandbox.
-	r.driveToposRun(bgCtx, taskID, task, func(ctx context.Context, onEvent func(agentgraph.Event)) (agentgraph.Result, error) {
-		cfg, err := r.agenticModelConfig()
-		if err != nil {
-			return agentgraph.Result{}, err
-		}
-		return agentgraph.RunAgent(ctx, task.ID.String(), cfg, "implement", "", prompt, worktree, onEvent)
-	})
-}
-
-// firstWorktreePath returns one worktree path from the map (the primary repo's
-// worktree), or "" when none is set up. WorktreePaths is keyed by host repo path;
-// a single-repo task has one entry.
-func firstWorktreePath(worktreePaths map[string]string) string {
-	for _, wt := range worktreePaths {
-		return wt
+// runInProcess does the task with agents that run in this process: those of an
+// agentic flow, or a single one. They work in the task's worktree. What they do
+// is on the task's timeline as it happens, and what they changed is committed
+// and merged at the end, without a stop for review and without a test.
+func (x *taskRun) runInProcess(ctx context.Context) {
+	// Without a model nothing is set up on behalf of the task.
+	cfg, err := x.r.agenticModelConfig()
+	if err != nil {
+		x.r.failTask(x.taskRecord, inProcessFailure(err))
+		return
 	}
-	return ""
+	if err := x.prepareWorktrees(); err != nil {
+		x.r.failTask(x.taskRecord, failure{err: err, category: store.FailureCategoryWorktree, session: x.session})
+		return
+	}
+	res, runErr := x.runGraph(ctx, cfg)
+	if err := x.keepCommits(x.turns + 1); err != nil {
+		x.r.failTask(x.taskRecord, commitHistoryFailure(err))
+		return
+	}
+	if runErr != nil {
+		x.r.failTask(x.taskRecord, inProcessFailure(runErr))
+		return
+	}
+
+	x.keepGraph(res)
+	if x.moveAlong(store.TaskStatusWaiting, store.TaskStatusCommitting) != nil {
+		return
+	}
+	// A task without a workspace has no worktree, and nothing to commit.
+	if len(x.worktrees) > 0 {
+		if err := x.r.Commit(x.id, ""); err != nil {
+			x.r.failTask(x.taskRecord, failure{err: err, keep: true})
+			return
+		}
+	}
+	_ = x.move(store.TaskStatusDone, store.TriggerSystem) // logged
 }
 
-// driveToposRun executes an in-process topos run (a multi-agent agentic flow or a
-// single-agent native-harness run) supplied as runFn, and maps the outcome onto
-// the task. It forwards the run's live trace events onto the task timeline (so
-// the per-turn assistant text, delegations, and tool use are visible as the run
-// proceeds, not just as a trace graph at the end), persists the final text and
-// the JSON-marshaled trace graph, then walks the task through the same
-// in_progress -> waiting -> committing -> done state machine the flow-engine and
-// ideation branches use (the state machine forbids a direct in_progress -> done
-// transition). In the committing phase it runs the real commit pipeline
-// (r.Commit) when the run has a worktree, so a native run's edits land as a
-// durable git commit rather than reaching done uncommitted. runFn performs the
-// actual topos run, wired with the supplied non-blocking observer. The caller
-// sets statusSet=true before invoking this.
-func (r *Runner) driveToposRun(bgCtx context.Context, taskID uuid.UUID, task store.Task, runFn func(ctx context.Context, onEvent func(agentgraph.Event)) (agentgraph.Result, error)) {
-	timeout := time.Duration(task.Timeout) * time.Minute
-	if timeout <= 0 {
-		timeout = constants.DefaultTaskTimeout
+// keepGraph stores the answer and which agents took part in it.
+func (x *taskRun) keepGraph(res agentgraph.Result) {
+	x.setResult(res.Final, "", "end_turn", 0)
+	trace, err := json.Marshal(res.Trace, jsonopt.Write)
+	if err == nil {
+		err = x.store.UpdateTaskTrace(x.ctx, x.id, string(trace))
 	}
-	ctx, cancel := context.WithTimeout(bgCtx, timeout)
-	defer cancel()
+	x.check("the trace", err)
+	x.event(store.EventTypeOutput, map[string]string{"result": res.Final})
+}
 
-	// Forward the topos run's live events onto the task timeline. The topos
-	// observer is called synchronously on the run goroutine(s), so it must not
-	// block: push to a buffered channel and drain into the store from a separate
-	// goroutine (dropping on overflow rather than backpressuring the run).
-	traceCh := make(chan agentgraph.Event, 256)
-	traceDone := make(chan struct{})
+// runGraph runs the agents and puts their events on the task's timeline.
+func (x *taskRun) runGraph(ctx context.Context, cfg agentgraph.ModelConfig) (agentgraph.Result, error) {
+	// The agents must not wait for the store, so events that come faster than
+	// it takes them are dropped.
+	events := make(chan agentgraph.Event, 256)
+	written := make(chan struct{})
 	go func() {
-		defer close(traceDone)
-		for ev := range traceCh {
-			etype, data, ok := agenticEvent(ev)
-			if !ok {
-				continue
+		defer close(written)
+		for ev := range events {
+			if kind, data, ok := agenticEvent(ev); ok {
+				x.event(kind, data)
 			}
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, etype, data)
 		}
+	}()
+	defer func() {
+		close(events)
+		<-written
 	}()
 	onEvent := func(ev agentgraph.Event) {
 		select {
-		case traceCh <- ev:
-		default: // buffer full: drop rather than stall the run
+		case events <- ev:
+		default:
 		}
 	}
-
-	res, err := runFn(ctx, onEvent)
-	close(traceCh)
-	<-traceDone
-	if captureErr := r.captureTaskCommits(bgCtx, taskID, task.Turns+1, nil); captureErr != nil {
-		r.failCommitHistory(bgCtx, taskID, captureErr)
-		return
+	dir := x.r.homeOf(x.id).workDir(x.worktrees)
+	if x.flow.Agentic {
+		return agentgraph.RunFlowWithModel(ctx, x.id.String(), cfg, x.flow, x.r.agents.get(), x.prompt, dir, onEvent)
 	}
-	if err != nil {
-		if cur, _ := r.taskStore(taskID).GetTask(bgCtx, taskID); cur != nil && cur.Status == store.TaskStatusCancelled {
-			return
-		}
-		r.failToposRun(bgCtx, taskID, err)
-		return
-	}
-
-	// Persist the result and trace before transitioning so the durable record
-	// is complete the moment the task reaches done.
-	_ = r.taskStore(taskID).UpdateTaskResult(bgCtx, taskID, res.Final, "", "end_turn", 0)
-	if data, mErr := json.Marshal(res.Trace, jsonopt.Write); mErr == nil {
-		if lErr := r.taskStore(taskID).UpdateTaskTrace(bgCtx, taskID, string(data)); lErr != nil {
-			logger.Runner.Warn("agentic flow trace persist", "task", taskID, "error", lErr)
-		}
-	} else {
-		logger.Runner.Warn("agentic flow trace marshal", "task", taskID, "error", mErr)
-	}
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeOutput, map[string]string{
-		"result": res.Final,
-	})
-
-	_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusWaiting)
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-		store.NewStateChangeData(store.TaskStatusInProgress, store.TaskStatusWaiting, store.TriggerSystem, nil))
-	_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusCommitting)
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-		store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusCommitting, store.TriggerSystem, nil))
-
-	// Run the real commit pipeline so a native topos run produces a durable git
-	// commit of the agent's worktree edits (stage -> commit -> rebase -> merge
-	// into the default branch), matching the subprocess implement path's
-	// auto-submit. Without this the run edits the worktree but reaches done with
-	// the work uncommitted. r.Commit re-fetches the task, so it sees the worktree
-	// paths execute.go persisted after this snapshot was taken.
-	//
-	// The commit is gated on a worktree being present. Both the native
-	// single-agent and multi-agent flow paths run in the task worktree and commit
-	// here; tests without a configured workspace keep using a temporary sandbox.
-	if cur, gErr := r.taskStore(taskID).GetTask(bgCtx, taskID); gErr == nil && cur != nil && len(cur.WorktreePaths) > 0 {
-		if err := r.Commit(taskID, ""); err != nil {
-			logger.Runner.Error("topos run commit", "task", taskID, "error", err)
-			_ = r.taskStore(taskID).SetTaskFailureCategory(bgCtx, taskID, classifyFailure(err, false, ""))
-			_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusFailed)
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeError, map[string]string{"error": err.Error()})
-			_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-				store.NewStateChangeData(store.TaskStatusCommitting, store.TaskStatusFailed, store.TriggerSystem, nil))
-			return
-		}
-	}
-
-	_ = r.taskStore(taskID).UpdateTaskStatus(bgCtx, taskID, store.TaskStatusDone)
-	_ = r.taskStore(taskID).InsertEvent(bgCtx, taskID, store.EventTypeStateChange,
-		store.NewStateChangeData(store.TaskStatusCommitting, store.TaskStatusDone, store.TriggerSystem, nil))
+	return agentgraph.RunAgent(ctx, x.id.String(), cfg, "implement", "", x.prompt, dir, onEvent)
 }

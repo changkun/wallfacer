@@ -40,8 +40,7 @@ type errorSessionHandle struct {
 	code   int
 }
 
-func (*errorSessionHandle) State() executor.BackendState { return executor.StateRunning }
-func (h *errorSessionHandle) Stdout() io.ReadCloser      { return io.NopCloser(strings.NewReader(h.output)) }
+func (h *errorSessionHandle) Stdout() io.ReadCloser { return io.NopCloser(strings.NewReader(h.output)) }
 func (*errorSessionHandle) Stderr() io.ReadCloser {
 	return io.NopCloser(strings.NewReader("authentication failed"))
 }

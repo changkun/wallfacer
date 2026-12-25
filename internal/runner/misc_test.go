@@ -102,14 +102,6 @@ func TestWorkspacesMethod_PathsWithSpaces(t *testing.T) {
 	}
 }
 
-// TestKillContainer verifies that KillContainer does not panic when no
-// container is running (error from exec is silently ignored).
-func TestKillContainer(t *testing.T) {
-	_, r := setupRunnerWithCmd(t, nil, "echo")
-	// Should not panic or return an error.
-	r.KillContainer(uuid.New())
-}
-
 // ---------------------------------------------------------------------------
 // isConflictError
 // ---------------------------------------------------------------------------
@@ -189,7 +181,7 @@ func TestSetupWorktreesIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal("first setupWorktrees:", err)
 	}
-	t.Cleanup(func() { runner.cleanupWorktrees(taskID, wt1, br1) })
+	t.Cleanup(func() { runner.CleanupWorktrees(taskID, wt1, br1) })
 
 	// Second call — worktree directory already exists, should be reused.
 	wt2, _, err := runner.setupWorktrees(taskID)
@@ -244,54 +236,6 @@ func TestResolveConflictsSuccess(t *testing.T) {
 	}
 }
 
-// TestResolveConflictsContainerError verifies that resolveConflicts returns a
-// wrapped error when the container itself fails.
-func TestResolveConflictsContainerError(t *testing.T) {
-	cmd := fakeCmdScript(t, "", 1) // empty output, exit 1
-	s, r := setupRunnerWithCmd(t, nil, cmd)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "conflict error test", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	repoPath := t.TempDir()
-	worktreePath := t.TempDir()
-
-	err = r.resolveConflicts(ctx, task.ID, repoPath, worktreePath, "", "main", ConflictResolverTriggerCommit, 1, 3)
-	if err == nil {
-		t.Fatal("expected error from container failure")
-	}
-	if !strings.Contains(err.Error(), "conflict resolver container") {
-		t.Fatalf("expected 'conflict resolver container' error, got: %v", err)
-	}
-}
-
-// TestResolveConflictsIsError verifies that resolveConflicts returns an error
-// when the container reports is_error=true.
-func TestResolveConflictsIsError(t *testing.T) {
-	cmd := fakeCmdScript(t, isErrorOutput, 0)
-	s, r := setupRunnerWithCmd(t, nil, cmd)
-	ctx := context.Background()
-
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "conflict is_error test", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	repoPath := t.TempDir()
-	worktreePath := t.TempDir()
-
-	err = r.resolveConflicts(ctx, task.ID, repoPath, worktreePath, "", "main", ConflictResolverTriggerCommit, 1, 3)
-	if err == nil {
-		t.Fatal("expected error when container reports is_error=true")
-	}
-	if !strings.Contains(err.Error(), "conflict resolver reported error") {
-		t.Fatalf("expected 'conflict resolver reported error', got: %v", err)
-	}
-}
-
 // ---------------------------------------------------------------------------
 // CleanupWorktrees (exported)
 // ---------------------------------------------------------------------------
@@ -320,117 +264,6 @@ func TestCleanupWorktreesExported(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// PruneUnknownWorktrees
-// ---------------------------------------------------------------------------
-
-// TestPruneUnknownWorktrees verifies that directories for unknown task UUIDs
-// (not in store) are preserved, while archived/done/cancelled task directories
-// are removed.
-func TestPruneUnknownWorktrees(t *testing.T) {
-	repo := setupTestRepo(t)
-	s, runner := setupTestRunner(t, []string{repo})
-	ctx := context.Background()
-
-	// A backlog task — should be preserved.
-	backlogTask, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "backlog task", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// A done task — should be pruned.
-	doneTask, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "done task", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.ForceUpdateTaskStatus(ctx, doneTask.ID, store.TaskStatusDone); err != nil {
-		t.Fatal(err)
-	}
-
-	// An unknown UUID (not in store) — should be preserved (may belong to
-	// another workspace scope).
-	unknownDir := filepath.Join(runner.worktreesDir, uuid.New().String())
-
-	backlogDir := filepath.Join(runner.worktreesDir, backlogTask.ID.String())
-	doneDir := filepath.Join(runner.worktreesDir, doneTask.ID.String())
-
-	for _, d := range []string{backlogDir, doneDir, unknownDir} {
-		if err := os.MkdirAll(d, 0755); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	runner.PruneUnknownWorktrees()
-
-	if _, err := os.Stat(backlogDir); err != nil {
-		t.Fatal("backlog task worktree dir should be preserved:", err)
-	}
-	if _, err := os.Stat(unknownDir); err != nil {
-		t.Fatal("unknown UUID worktree dir should be preserved:", err)
-	}
-	if _, err := os.Stat(doneDir); !os.IsNotExist(err) {
-		t.Fatal("done task worktree dir should be pruned")
-	}
-}
-
-// TestPruneUnknownWorktreesMissingDir verifies PruneUnknownWorktrees handles
-// a missing worktrees directory gracefully (no panic).
-func TestPruneUnknownWorktreesMissingDir(t *testing.T) {
-	_, runner := setupRunnerWithCmd(t, nil, "echo")
-	// Point worktreesDir to a path that doesn't exist.
-	runner.worktreesDir = filepath.Join(t.TempDir(), "nonexistent_worktrees")
-	// Should not panic.
-	runner.PruneUnknownWorktrees()
-}
-
-func TestPruneUnknownWorktreesNilStore(t *testing.T) {
-	repo := setupTestRepo(t)
-	_, runner := setupRunnerWithCmd(t, []string{repo}, "echo")
-	runner.store = nil
-
-	orphanDir := filepath.Join(runner.worktreesDir, uuid.New().String())
-	if err := os.MkdirAll(orphanDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	runner.PruneUnknownWorktrees()
-
-	// With nil store we cannot determine task status, so nothing is pruned.
-	if _, err := os.Stat(orphanDir); err != nil {
-		t.Fatal("worktree dir should be preserved when store is nil:", err)
-	}
-}
-
-// TestPruneUnknownWorktrees_PreservesWaitingTasks is a regression test for a
-// bug where PruneUnknownWorktrees destroyed worktrees for tasks in waiting
-// status, losing all committed work.
-func TestPruneUnknownWorktrees_PreservesWaitingTasks(t *testing.T) {
-	repo := setupTestRepo(t)
-	s, runner := setupTestRunner(t, []string{repo})
-	ctx := context.Background()
-
-	// Create a task and move it to waiting status (simulating a task that
-	// paused for user feedback).
-	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "waiting task", Timeout: 5})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusWaiting); err != nil {
-		t.Fatal(err)
-	}
-
-	waitingDir := filepath.Join(runner.worktreesDir, task.ID.String())
-	if err := os.MkdirAll(waitingDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-
-	runner.PruneUnknownWorktrees()
-
-	if _, err := os.Stat(waitingDir); err != nil {
-		t.Fatal("waiting task worktree dir must be preserved:", err)
-	}
-}
-
-// ---------------------------------------------------------------------------
 // Commit (exported) — error path
 // ---------------------------------------------------------------------------
 
@@ -446,138 +279,6 @@ func TestCommitNonExistentTask(t *testing.T) {
 // ---------------------------------------------------------------------------
 // runContainer
 // ---------------------------------------------------------------------------
-
-// TestRunContainerSuccess verifies that runContainer parses valid JSON output
-// and returns the structured result.
-func TestRunContainerSuccess(t *testing.T) {
-	cmd := fakeCmdScript(t, endTurnOutput, 0)
-	r := runnerWithCmd(t, cmd)
-
-	out, stdout, stderr, err := r.runContainer(context.Background(), uuid.New(), "prompt", "", nil, "", nil, "", "")
-	if err != nil {
-		t.Fatalf("expected no error, got: %v", err)
-	}
-	if out.StopReason != "end_turn" {
-		t.Fatalf("expected stop_reason=end_turn, got %q", out.StopReason)
-	}
-	_ = stdout
-	_ = stderr
-}
-
-// TestRunContainerNonZeroExitWithValidOutput verifies that a non-zero exit is
-// tolerated when the container produced parseable JSON output.
-func TestRunContainerNonZeroExitWithValidOutput(t *testing.T) {
-	cmd := fakeCmdScript(t, endTurnOutput, 1)
-	r := runnerWithCmd(t, cmd)
-
-	out, _, _, err := r.runContainer(context.Background(), uuid.New(), "prompt", "", nil, "", nil, "", "")
-	if err != nil {
-		t.Fatalf("expected no error for non-zero exit with valid output, got: %v", err)
-	}
-	if out.StopReason != "end_turn" {
-		t.Fatalf("expected stop_reason=end_turn, got %q", out.StopReason)
-	}
-}
-
-// TestRunContainerEmptyOutputNonZeroExit verifies that empty stdout + exit 1
-// returns an appropriate error.
-func TestRunContainerEmptyOutputNonZeroExit(t *testing.T) {
-	cmd := fakeCmdScript(t, "", 1)
-	r := runnerWithCmd(t, cmd)
-
-	_, _, _, err := r.runContainer(context.Background(), uuid.New(), "prompt", "", nil, "", nil, "", "")
-	if err == nil {
-		t.Fatal("expected error for empty container output with non-zero exit")
-	}
-}
-
-// TestRunContainerEmptyOutputZeroExit verifies that empty stdout + exit 0
-// returns an "empty output" error.
-func TestRunContainerEmptyOutputZeroExit(t *testing.T) {
-	cmd := fakeCmdScript(t, "", 0)
-	r := runnerWithCmd(t, cmd)
-
-	_, _, _, err := r.runContainer(context.Background(), uuid.New(), "prompt", "", nil, "", nil, "", "")
-	if err == nil {
-		t.Fatal("expected error for empty container output with exit 0")
-	}
-	if !strings.Contains(err.Error(), "empty output") {
-		t.Fatalf("expected 'empty output' error, got: %v", err)
-	}
-}
-
-// TestRunContainerSessionID verifies that a non-empty sessionID is passed to
-// the container args as --resume.
-func TestRunContainerWithSessionID(t *testing.T) {
-	cmd := fakeCmdScript(t, endTurnOutput, 0)
-	r := runnerWithCmd(t, cmd)
-
-	// Should succeed; session ID is passed to args (verified via args tests).
-	out, _, _, err := r.runContainer(context.Background(), uuid.New(), "prompt", "sess-xyz", nil, "", nil, "", "")
-	if err != nil {
-		t.Fatalf("expected no error, got: %v", err)
-	}
-	if out.StopReason != "end_turn" {
-		t.Fatalf("expected stop_reason=end_turn, got %q", out.StopReason)
-	}
-}
-
-// TestRunContainerFallsBackToCodexOnTokenLimit verifies that when the initial
-// claude run reports a token/quota error, runContainer retries once using the
-// codex sandbox and returns the successful retry output.
-func TestRunContainerFallsBackToCodexOnTokenLimit(t *testing.T) {
-	tokenLimit := `{"result":"rate limit exceeded: token limit reached","session_id":"sess1","stop_reason":"end_turn","is_error":true,"total_cost_usd":0.001}`
-	cmd := fakeStatefulCmd(t, []string{tokenLimit, endTurnOutput})
-	r := runnerWithCmd(t, cmd)
-
-	out, _, _, err := r.runContainer(context.Background(), uuid.New(), "prompt", "", nil, "", nil, "", "")
-	if err != nil {
-		t.Fatalf("expected fallback success, got error: %v", err)
-	}
-	if out == nil || out.IsError {
-		t.Fatalf("expected non-error output after fallback, got: %+v", out)
-	}
-	if out.StopReason != "end_turn" {
-		t.Fatalf("expected stop_reason=end_turn after fallback, got %q", out.StopReason)
-	}
-}
-
-// TestRunContainerRegistersHandleForKill verifies that a heavyweight task
-// container registers its launch handle so KillContainer can actually signal
-// the running agent. Before OnLaunch was wired into runContainer the
-// registration was name-only, GetHandle returned nil, and KillContainer was a
-// permanent no-op — so a user cancel never stopped the running agent.
-func TestRunContainerRegistersHandleForKill(t *testing.T) {
-	cmd := fakeBlockingCmd(t)
-	r := runnerWithCmd(t, cmd)
-
-	taskID := uuid.New()
-	done := make(chan error, 1)
-	go func() {
-		_, _, _, err := r.runContainer(context.Background(), taskID, "prompt", "", nil, "", nil, "", "")
-		done <- err
-	}()
-
-	// OnLaunch fires after the process starts and upgrades the name-only entry
-	// to a handle entry. Before the fix GetHandle stays nil forever.
-	deadline := time.Now().Add(3 * time.Second)
-	for r.taskContainers.GetHandle(taskID) == nil {
-		if time.Now().After(deadline) {
-			t.Fatal("launch handle was never registered; KillContainer would be a no-op")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-
-	// KillContainer must now terminate the blocking agent.
-	r.KillContainer(taskID)
-
-	select {
-	case <-done:
-		// runContainer returned after the kill — success.
-	case <-time.After(3 * time.Second):
-		t.Fatal("KillContainer did not terminate the running container")
-	}
-}
 
 // ---------------------------------------------------------------------------
 // GenerateTitle
@@ -761,60 +462,6 @@ func TestGenerateTitleUnknownTask(t *testing.T) {
 // runContainer additional paths
 // ---------------------------------------------------------------------------
 
-// TestRunContainerParseErrorExitZero verifies that non-JSON stdout with exit 0
-// returns a parse error.
-func TestRunContainerParseErrorExitZero(t *testing.T) {
-	cmd := fakeCmdScript(t, "this is not valid json output at all", 0)
-	r := runnerWithCmd(t, cmd)
-
-	_, _, _, err := r.runContainer(context.Background(), uuid.New(), "prompt", "", nil, "", nil, "", "")
-	if err == nil {
-		t.Fatal("expected error for non-JSON output")
-	}
-	if !strings.Contains(err.Error(), "parse output") {
-		t.Fatalf("expected parse error, got: %v", err)
-	}
-}
-
-// TestRunContainerParseErrorWithExitCode verifies that non-JSON stdout with a
-// non-zero exit code returns an exit-code error (not a parse error), because
-// the exit code is more informative.
-func TestRunContainerParseErrorWithExitCode(t *testing.T) {
-	cmd := fakeCmdScript(t, "not valid json", 1)
-	r := runnerWithCmd(t, cmd)
-
-	_, _, _, err := r.runContainer(context.Background(), uuid.New(), "prompt", "", nil, "", nil, "", "")
-	if err == nil {
-		t.Fatal("expected error for invalid JSON with exit code 1")
-	}
-	if !strings.Contains(err.Error(), "agent exited with code") {
-		t.Fatalf("expected exit code error, got: %v", err)
-	}
-}
-
-// TestRunContainerContextCancelled verifies that cancelling the context while
-// the container is running causes runContainer to return a "container terminated"
-// error immediately.
-func TestRunContainerContextCancelled(t *testing.T) {
-	cmd := fakeBlockingCmd(t)
-	r := runnerWithCmd(t, cmd)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
-	defer cancel()
-
-	_, _, _, err := r.runContainer(ctx, uuid.New(), "prompt", "", nil, "", nil, "", "")
-	if err == nil {
-		t.Fatal("expected error when context is cancelled")
-	}
-	// The context may expire before Launch (yielding "launch container: …
-	// context deadline exceeded") or after Launch during Wait (yielding
-	// "container terminated: context deadline exceeded"). Both are correct.
-	errMsg := err.Error()
-	if !strings.Contains(errMsg, "container terminated") && !strings.Contains(errMsg, "context deadline exceeded") {
-		t.Fatalf("expected context cancellation error, got: %v", err)
-	}
-}
-
 // ---------------------------------------------------------------------------
 // slugifyPrompt
 // ---------------------------------------------------------------------------
@@ -850,105 +497,45 @@ func TestSlugifyPrompt(t *testing.T) {
 // parseTestVerdict
 // ---------------------------------------------------------------------------
 
+// TestParseTestVerdict checks what counts as a verdict: the last line that ends
+// with one, as the test prompt asks for it, and nothing else.
 func TestParseTestVerdict(t *testing.T) {
-	cases := []struct {
-		name     string
-		input    string
-		expected string
-	}{
-		{"bold PASS marker", "The implementation is complete. **PASS**", "pass"},
-		{"trailing PASS", "All tests passed.\nPASS", "pass"},
-		{"bold FAIL marker", "Build failed. **FAIL**", "fail"},
-		{"trailing FAIL", "Requirements not met.\nFAIL", "fail"},
-		{"no verdict", "Some output with no verdict", ""},
-		{"empty", "", ""},
-		{"lowercase trailing pass is matched", "everything looks good. pass", "pass"},
-		{"lowercase mid-sentence fail not matched", "fail detected in the middle", ""},
-		// Trailing punctuation cases.
-		{"PASS with period", "All tests pass.\n\n**PASS**.", "pass"},
-		{"PASS period no bold", "All tests pass. PASS.", "pass"},
-		{"FAIL exclamation", "Build failed. FAIL!", "fail"},
-		{"FAIL colon", "Requirements unmet. FAIL:", "fail"},
-		// Verdict after label on last line.
-		{"verdict label PASS", "Summary of checks.\nResult: PASS", "pass"},
-		{"verdict label FAIL", "Summary of checks.\nVerdict: FAIL", "fail"},
-		// Trailing blank lines should be skipped.
-		{"trailing blank lines", "All good.\nPASS\n\n\n", "pass"},
-		// Bold PASS/FAIL with details on subsequent lines.
-		{"bold PASS then details", "**PASS**\nDetails: all 5 tests passed.", "pass"},
-		{"bold FAIL then details", "**FAIL**\nDetails: test_foo failed.", "fail"},
-		{"labeled PASS", "Summary: PASS", "pass"},
-		{"labeled FAIL", "Status: failed", "fail"},
-		{"status PASSED", "Verification status: PASSED", "pass"},
-		{"outcome FAILURE", "Outcome: FAILURE", "fail"},
-		{"PASS with emoji", "All checks complete. PASS ✅", "pass"},
-		{"negated pass is fail", "NOT PASS: still missing one case", "fail"},
-		// Content-level inference: Mocha/Jest "N passing" style.
-		{"mocha N passing", "  5 passing (23ms)", "pass"},
-		{"mocha N passing with text", "Running suite\n  5 passing (100ms)\n  2 pending", "pass"},
-		{"mocha N passing N failing returns fail", "  5 passing\n  1 failing", "fail"},
-		// Content-level inference: "all tests passed" phrases.
-		{"all tests passed", "All tests passed", "pass"},
-		{"all N tests passed", "All 10 tests passed successfully.", "pass"},
-		{"all checks passed", "All checks passed", "pass"},
-		// Content-level inference: Go test "ok  package" at line start.
-		{"go test ok", "ok  github.com/foo/bar\t0.003s", "pass"},
-		{"go test ok multiline", "--- PASS: TestFoo (0.00s)\nok  github.com/foo/bar  0.003s", "pass"},
-		// Content-level inference: Maven/Gradle BUILD SUCCESS.
-		{"maven build success", "[INFO] BUILD SUCCESS", "pass"},
-		// Content-level inference: pytest/rspec "N passed".
-		{"pytest N passed", "5 passed in 0.23s", "pass"},
-		{"pytest N tests passed", "10 tests passed in 1.2s", "pass"},
-		{"rspec N examples passed", "5 examples, 3 passed", "pass"},
-		// Content-level inference: mixed pass/fail correctly returns fail.
-		{"mixed N passed N failed", "5 passed, 1 failed", "fail"},
-		{"mixed passed and failed text", "10 tests passed\n2 tests failed", "fail"},
-		// Content-level inference: informal pass indicators.
-		{"all green", "runs all 4 CLI cases against it (0.5 s, all green).", "pass"},
-		{"passes succeed", "Both passes succeed:\n- make test-integration\n- make test", "pass"},
-		{"tests succeed", "All tests succeed on first try.", "pass"},
-		// LLM-style verdict inference: test agent concludes pass without marker.
-		{"satisfies every requirement", "The workflow satisfies every requirement. No issues found.", "pass"},
-		{"satisfies all requirements", "The implementation satisfies all requirements listed above.", "pass"},
-		{"no changes needed", "No changes are needed — the code is correct.", "pass"},
-		{"no changes required", "No changes required to meet the acceptance criteria.", "pass"},
-		{"meets all requirements", "The code meets all requirements specified in the task.", "pass"},
-		{"all requirements met", "All requirements are met as verified by running the tests.", "pass"},
-		{"correct as written", "The workflow is correct as written.", "pass"},
-		{"correct as-is", "The implementation is correct as-is.", "pass"},
-		// LLM-style: failure guard prevents false pass.
-		{"satisfies but requirement not met", "Satisfies every requirement except one.\nRequirement not met: missing lint step.", ""},
-		{"no changes needed but fails to meet", "No changes needed for A, but fails to satisfy B.", ""},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := parseTestVerdict(tc.input, nil, nil)
-			if got != tc.expected {
-				t.Errorf("parseTestVerdict(%q) = %q, want %q", tc.input, got, tc.expected)
-			}
-		})
+	for _, tc := range []struct{ name, in, want string }{
+		{"as asked for", "All five checks hold.\n\n**PASS**", "pass"},
+		{"as asked for, failed", "The lint step is missing.\n\n**FAIL**\n", "fail"},
+		{"at the end of a sentence", "The implementation is complete. **PASS**.", "pass"},
+		{"after a label", "Summary of checks.\nVerdict: FAILED!", "fail"},
+		{"in small letters with a sign", "result: **passed** \u2705\r\n", "pass"},
+		{"with details below", "**FAIL**\n" + strings.Repeat("log line\n", 40), "fail"},
+		{"the last one counts", "Expected answer is **PASS**, but tests break. **FAIL**", "fail"},
+		{"after a quoted log", "FAIL\nThat was before the fix.\n**PASS**", "pass"},
+		{"part of a word", "The login page has a BYPASS", ""},
+		{"negated", "This does NOT PASS", ""},
+		{"in the middle of a line", "**PASS** is what I would say if it built", ""},
+		{"only good news", "All 10 tests passed. The code meets all requirements.", ""},
+		{"a log of go test", "--- PASS: TestFoo (0.00s)\nok  example.com/foo  0.003s", ""},
+		{"nothing", "", ""},
+	} {
+		if got := parseTestVerdict(tc.in, nil, nil); got != tc.want {
+			t.Errorf("%s: verdict of %q = %q, want %q", tc.name, tc.in, got, tc.want)
+		}
 	}
 }
 
-// TestParseOutputPrefersStopReason verifies that parseOutput returns the JSON
-// line with stop_reason set even when additional JSON lines appear after it
-// (e.g. verbose debug output appended by the agent's --verbose flag).
-func TestParseOutputPrefersStopReason(t *testing.T) {
-	// Simulate NDJSON stream where a debug/verbose line follows the result.
-	ndjson := `{"type":"system","session_id":"s1"}
-{"type":"assistant","session_id":"s1","message":{"content":[{"type":"text","text":"**PASS**"}]}}
-{"type":"result","subtype":"success","result":"All tests passed.\n\n**PASS**","session_id":"s1","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.01}
-{"type":"debug","data":{"elapsed_ms":1234}}`
-
-	out, err := parseOutput(ndjson)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if out.StopReason != "end_turn" {
-		t.Fatalf("expected stop_reason=end_turn, got %q", out.StopReason)
-	}
-	if !strings.Contains(out.Result, "**PASS**") {
-		t.Fatalf("expected PASS in result, got %q", out.Result)
+// TestParseTestVerdictCustomPatterns checks that the patterns of the user
+// decide before the verdict line, those for a failure first.
+func TestParseTestVerdictCustomPatterns(t *testing.T) {
+	pass, fail := []string{"[broken", "BUILD OK"}, []string{"[broken", "BOOM"}
+	for in, want := range map[string]string{
+		"BUILD OK\n**FAIL**":        "pass",
+		"BOOM\n**PASS**":            "fail",
+		"BUILD OK, and then BOOM":   "fail",
+		"nothing of that\n**PASS**": "pass",
+		"nothing at all":            "",
+	} {
+		if got := parseTestVerdict(in, pass, fail); got != want {
+			t.Errorf("verdict of %q = %q, want %q", in, got, want)
+		}
 	}
 }
 

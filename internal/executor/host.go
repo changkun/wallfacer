@@ -10,9 +10,9 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -89,38 +89,22 @@ const DefaultAgentNice = 10
 // spec.Labels are ignored by this backend (labels are surfaced via
 // ContainerInfo.TaskID on List()).
 type HostBackend struct {
-	binaryMu       sync.RWMutex
-	claudeBinary   string
-	codexBinary    string
-	cursorBinary   string
-	openCodeBinary string
-	piBinary       string
-
-	agentNice int           // resolved niceness passed to applyAgentPriority (0 ⇒ disabled)
-	agentSem  chan struct{} // global concurrency budget; nil ⇒ unlimited
+	binaries  map[harness.ID]string // empty path: not found when the server started
+	agentNice int                   // resolved niceness passed to applyAgentPriority (0 ⇒ disabled)
+	agentSem  chan struct{}         // global concurrency budget; nil ⇒ unlimited
 
 	procMu sync.Mutex
 	procs  map[string]*hostHandle // keyed by container name
 }
 
-// SetBinaryForTest overrides the resolved binary path for the given agent
-// type. Used by tests that need to swap in a fake-cmd script after the
-// backend is constructed.
-func (b *HostBackend) SetBinaryForTest(t harness.ID, path string) {
-	b.binaryMu.Lock()
-	defer b.binaryMu.Unlock()
-	switch t {
-	case harness.Claude:
-		b.claudeBinary = path
-	case harness.Codex:
-		b.codexBinary = path
-	case harness.Cursor:
-		b.cursorBinary = path
-	case harness.OpenCode:
-		b.openCodeBinary = path
-	case harness.Pi:
-		b.piBinary = path
-	}
+// commands names the CLI of each harness that runs as a process, and the
+// variable that names another place for it.
+var commands = map[harness.ID]MissingBinaryError{
+	harness.Claude:   {"claude", "WALLFACER_HOST_CLAUDE_BINARY"},
+	harness.Codex:    {"codex", "WALLFACER_HOST_CODEX_BINARY"},
+	harness.Cursor:   {"cursor-agent", "WALLFACER_HOST_CURSOR_BINARY"},
+	harness.OpenCode: {"opencode", "WALLFACER_HOST_OPENCODE_BINARY"},
+	harness.Pi:       {"pi", "WALLFACER_HOST_PI_BINARY"},
 }
 
 // NewHostBackend resolves binaries best-effort and returns a HostBackend
@@ -130,11 +114,13 @@ func (b *HostBackend) SetBinaryForTest(t harness.ID, path string) {
 // — on hosts without the agent CLI installed; `wallfacer run` enforces claude
 // availability up front via RequireClaude.
 func NewHostBackend(cfg HostBackendConfig) (*HostBackend, error) {
-	claude, _ := ResolveBinary(cfg.ClaudeBinary, "claude")
-	codex, _ := ResolveBinary(cfg.CodexBinary, "codex")
-	cursor, _ := ResolveBinary(cfg.CursorBinary, "cursor-agent")
-	opencode, _ := ResolveBinary(cfg.OpenCodeBinary, "opencode")
-	pi, _ := ResolveBinary(cfg.PiBinary, "pi")
+	binaries := map[harness.ID]string{}
+	for id, explicit := range map[harness.ID]string{
+		harness.Claude: cfg.ClaudeBinary, harness.Codex: cfg.CodexBinary, harness.Cursor: cfg.CursorBinary,
+		harness.OpenCode: cfg.OpenCodeBinary, harness.Pi: cfg.PiBinary,
+	} {
+		binaries[id], _ = ResolveBinary(explicit, commands[id].Command) // Launch reports the missing one
+	}
 	// Resolve niceness: 0 ⇒ default, negative ⇒ disabled (applyAgentPriority
 	// treats 0 as "no change").
 	nice := cfg.AgentNice
@@ -149,14 +135,10 @@ func NewHostBackend(cfg HostBackendConfig) (*HostBackend, error) {
 		sem = make(chan struct{}, cfg.MaxAgents)
 	}
 	return &HostBackend{
-		claudeBinary:   claude,
-		codexBinary:    codex,
-		cursorBinary:   cursor,
-		openCodeBinary: opencode,
-		piBinary:       pi,
-		agentNice:      nice,
-		agentSem:       sem,
-		procs:          make(map[string]*hostHandle),
+		binaries:  binaries,
+		agentNice: nice,
+		agentSem:  sem,
+		procs:     make(map[string]*hostHandle),
 	}, nil
 }
 
@@ -211,172 +193,146 @@ type MissingBinaryError struct {
 
 func (e *MissingBinaryError) Error() string { return e.Command + " binary not resolved" }
 
-// binaryFor returns the resolved binary path for the given agent type.
-// Returns an error when the type is unknown or when the binary for a known
-// type was not resolvable at construction time.
-func (b *HostBackend) binaryFor(t harness.ID) (string, error) {
-	b.binaryMu.RLock()
-	defer b.binaryMu.RUnlock()
-	switch t {
-	case harness.Claude:
-		if b.claudeBinary == "" {
-			return "", &MissingBinaryError{Command: "claude", Setting: "WALLFACER_HOST_CLAUDE_BINARY"}
-		}
-		return b.claudeBinary, nil
-	case harness.Codex:
-		if b.codexBinary == "" {
-			return "", &MissingBinaryError{Command: "codex", Setting: "WALLFACER_HOST_CODEX_BINARY"}
-		}
-		return b.codexBinary, nil
-	case harness.Cursor:
-		if b.cursorBinary == "" {
-			return "", &MissingBinaryError{Command: "cursor-agent", Setting: "WALLFACER_HOST_CURSOR_BINARY"}
-		}
-		return b.cursorBinary, nil
-	case harness.OpenCode:
-		if b.openCodeBinary == "" {
-			return "", &MissingBinaryError{Command: "opencode", Setting: "WALLFACER_HOST_OPENCODE_BINARY"}
-		}
-		return b.openCodeBinary, nil
-	case harness.Pi:
-		if b.piBinary == "" {
-			return "", &MissingBinaryError{Command: "pi", Setting: "WALLFACER_HOST_PI_BINARY"}
-		}
-		return b.piBinary, nil
-	default:
-		return "", fmt.Errorf("unknown sandbox type %q", t)
-	}
-}
-
-// Launch execs the selected agent binary and returns a Handle the runner
-// drains and reaps like any other backend. Dispatches to launchClaude or
-// launchCodex based on spec.Env["WALLFACER_AGENT"]; each sub-launcher
-// handles CLI-specific argv + output wrangling.
+// Launch starts the agent that spec.Env["WALLFACER_AGENT"] names and returns
+// once it runs. It waits for a free slot when the number of agents is limited.
 func (b *HostBackend) Launch(ctx context.Context, spec ContainerSpec) (Handle, error) {
 	agentStr := spec.Env["WALLFACER_AGENT"]
 	agent, ok := harness.ParseID(agentStr)
 	if !ok {
 		return nil, fmt.Errorf("host backend: spec.Env[WALLFACER_AGENT] is missing or unknown (got %q)", agentStr)
 	}
-
+	if harness.InProcess(agent) {
+		return nil, fmt.Errorf("host backend: unsupported agent %q", agent)
+	}
 	// Reject container paths early: a leftover /workspace/<basename> here
 	// would run the agent in the wrong directory and produce confusing diffs.
 	if strings.HasPrefix(spec.WorkDir, "/workspace/") || spec.WorkDir == "/workspace" {
 		return nil, fmt.Errorf("host backend: WorkDir %q is a container path; runner must translate to a host path", spec.WorkDir)
 	}
-
-	// Reserve a global budget slot before spawning. Held for the process
-	// lifetime and freed when the handle's Wait reaps it.
-	release, err := b.acquireSlot(ctx)
-	if err != nil {
-		return nil, err
+	bin := b.binaries[agent]
+	if bin == "" {
+		missing := commands[agent]
+		return nil, &missing
 	}
-
-	var h Handle
-	switch agent {
-	case harness.Claude:
-		h, err = b.launchClaude(ctx, spec)
-	case harness.Codex:
-		h, err = b.launchCodex(ctx, spec)
-	case harness.Cursor:
-		h, err = b.launchCursor(ctx, spec)
-	case harness.OpenCode:
-		h, err = b.launchOpenCode(ctx, spec)
-	case harness.Pi:
-		h, err = b.launchPi(ctx, spec)
-	default:
-		err = fmt.Errorf("host backend: unsupported agent %q", agent)
-	}
-	if err != nil {
-		release()
-		return nil, err
-	}
-	if hh, ok := h.(*hostHandle); ok {
-		hh.release = release
-	} else {
-		release() // unknown handle type cannot free the slot on exit
-	}
-	return h, nil
-}
-
-// launchClaude execs the claude CLI. The argv is assembled by
-// harness.Claude from a Request extracted from spec; this keeps the
-// claude wire knowledge in one place and lets the runner's spec.Cmd
-// stay a thin translation layer until upstream code passes Request
-// directly.
-func (b *HostBackend) launchClaude(ctx context.Context, spec ContainerSpec) (Handle, error) {
-	return b.launchPlainHostAgent(ctx, spec, plainHostLaunch{id: harness.Claude})
-}
-
-// plainHostLaunch carries the per-agent knobs for launchPlainHostAgent, which
-// covers the agents whose stdout is forwarded verbatim with no result synthesis
-// (claude, cursor, pi). The tee-and-wrap agents (codex, opencode) have their own
-// launchers because they substitute an io.Pipe and run a post-start goroutine.
-type plainHostLaunch struct {
-	id            harness.ID
-	requirePrompt bool // cursor/pi require a -p prompt in spec.Cmd; claude does not
-	forceFull     bool // cursor/pi force PermissionFull (host always runs with write access)
-}
-
-// launchPlainHostAgent runs a host CLI whose native stdout is the stream the
-// runner consumes directly, registering the process in b.procs. The startup
-// sequence (binary, child env, request, argv, cmd, pipes, handle, start,
-// register) is identical across claude/cursor/pi; only the knobs in p differ.
-func (b *HostBackend) launchPlainHostAgent(ctx context.Context, spec ContainerSpec, p plainHostLaunch) (Handle, error) {
-	bin, err := b.binaryFor(p.id)
-	if err != nil {
-		return nil, err
-	}
-
 	env, err := b.buildChildEnv(spec)
 	if err != nil {
 		return nil, err
 	}
-	req := requestFromClaudeSpec(spec)
-	if p.requirePrompt && req.Prompt == "" {
-		return nil, fmt.Errorf("host backend: %s launch requires a -p <prompt> argument in spec.Cmd", p.id)
+	release, err := b.acquireSlot(ctx)
+	if err != nil {
+		return nil, err
 	}
-	if p.forceFull {
+	argv, reader, err := agentCommand(agent, spec, env)
+	if err != nil {
+		release()
+		return nil, err
+	}
+	h, err := b.start(ctx, spec, bin, argv, env, reader, release)
+	if err != nil {
+		if reader != nil {
+			reader.discard()
+		}
+		release()
+		return nil, err
+	}
+	return h, nil
+}
+
+// agentCommand returns the arguments of the agent's CLI for spec, and what
+// gathers the result of an agent that prints none.
+func agentCommand(agent harness.ID, spec ContainerSpec, env []string) ([]string, resultReader, error) {
+	req := requestFromClaudeSpec(spec)
+	if req.Prompt == "" && agent != harness.Claude {
+		return nil, nil, fmt.Errorf("host backend: %s launch requires a -p <prompt> argument in spec.Cmd", agent)
+	}
+	switch agent {
+	case harness.Codex:
+		if req.Model == "" {
+			req.Model = lookupEnv(env, "CODEX_DEFAULT_MODEL")
+		}
+	case harness.OpenCode:
+		// Without the full permission the CLI waits for an approval that nobody
+		// can give.
+		req.Permission = harness.PermissionFull
+		req.Cwd = spec.WorkDir
+	case harness.Cursor, harness.Pi:
 		req.Permission = harness.PermissionFull
 	}
-
-	agentH, _ := harness.Lookup(p.id)
-	argv, _, argvErr := agentH.BuildArgv(req)
-	if argvErr != nil {
-		return nil, fmt.Errorf("host backend: %s argv: %w", p.id, argvErr)
-	}
-
-	cmd := exec.CommandContext(ctx, bin, argv...)
-	cmd.Env = env
-	if spec.WorkDir != "" {
-		cmd.Dir = spec.WorkDir
-	}
-
-	stdout, err := cmd.StdoutPipe()
+	h, _ := harness.Lookup(agent)
+	argv, _, err := h.BuildArgv(req)
 	if err != nil {
-		return nil, fmt.Errorf("stdout pipe: %w", err)
+		return nil, nil, fmt.Errorf("host backend: %s argv: %w", agent, err)
 	}
-	stderr, err := cmd.StderrPipe()
-	if err != nil {
-		return nil, fmt.Errorf("stderr pipe: %w", err)
+	switch agent {
+	case harness.Codex:
+		result, err := newCodexResult()
+		if err != nil {
+			return nil, nil, err
+		}
+		// The prompt is the last argument.
+		return slices.Insert(argv, len(argv)-1, "--output-last-message", result.lastMessageFile()), result, nil
+	case harness.OpenCode:
+		return argv, newOpenCodeResult(), nil
 	}
+	return argv, nil, nil
+}
 
-	taskID := spec.Labels["wallfacer.task.id"]
-	h := newHostHandle(spec.Name, cmd, stdout, stderr, taskID, b)
+// outputGrace is how long the output of an agent that has ended may stay open.
+// A child that it left behind can hold it open for good.
+const outputGrace = 2 * time.Second
 
-	configureProcessGroup(cmd)
-	if err := cmd.Start(); err != nil {
-		transition(&h.state, StateFailed)
+// start runs bin and follows it to its end. release is called when it is over.
+func (b *HostBackend) start(ctx context.Context, spec ContainerSpec, bin string, argv, env []string, reader resultReader, release func()) (*hostHandle, error) {
+	h := &hostHandle{
+		name: spec.Name, taskID: spec.Labels["wallfacer.task.id"],
+		cmd: exec.CommandContext(ctx, bin, argv...), stdout: newStream(), stderr: newStream(), done: make(chan struct{}),
+	}
+	h.cmd.Env, h.cmd.Dir = env, spec.WorkDir
+	h.cmd.Stdout, h.cmd.Stderr = h.stdout, h.stderr
+	h.cmd.WaitDelay = outputGrace
+	var result *resultWriter
+	if reader != nil {
+		result = &resultWriter{out: h.stdout, reader: reader}
+		h.cmd.Stdout = result
+	}
+	configureProcessGroup(h.cmd)
+	if err := h.cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start host agent: %w", err)
 	}
-	applyAgentPriority(cmd.Process.Pid, b.agentNice)
-	transition(&h.state, StateRunning)
-
+	applyAgentPriority(h.cmd.Process.Pid, b.agentNice)
 	b.procMu.Lock()
-	b.procs[spec.Name] = h
+	b.procs[h.name] = h
 	b.procMu.Unlock()
 
+	go func() {
+		h.code, h.err = exitOf(h.cmd, h.cmd.Wait())
+		if result != nil {
+			result.finish()
+			reader.discard()
+		}
+		h.stdout.end()
+		h.stderr.end()
+		b.procMu.Lock()
+		if b.procs[h.name] == h {
+			delete(b.procs, h.name)
+		}
+		b.procMu.Unlock()
+		release()
+		close(h.done)
+	}()
 	return h, nil
+}
+
+// exitOf turns the error of cmd.Wait into an exit code. Only what is no exit of
+// the process stays an error.
+func exitOf(cmd *exec.Cmd, err error) (int, error) {
+	if _, exited := errors.AsType[*exec.ExitError](err); exited || errors.Is(err, exec.ErrWaitDelay) {
+		return cmd.ProcessState.ExitCode(), nil
+	}
+	if err != nil {
+		return -1, err
+	}
+	return 0, nil
 }
 
 // buildChildEnv returns os.Environ() with spec.EnvFile values merged in
@@ -407,17 +363,13 @@ func (b *HostBackend) List(_ context.Context) ([]ContainerInfo, error) {
 
 	out := make([]ContainerInfo, 0, len(b.procs))
 	for name, h := range b.procs {
-		pid := 0
-		if h.cmd.Process != nil {
-			pid = h.cmd.Process.Pid
-		}
 		out = append(out, ContainerInfo{
 			ID:     shortName(name),
 			Name:   name,
 			TaskID: h.taskID,
 			Image:  "host",
 			State:  "running",
-			Status: fmt.Sprintf("Host PID %d", pid),
+			Status: fmt.Sprintf("Host PID %d", h.cmd.Process.Pid),
 		})
 	}
 	return out, nil
@@ -444,92 +396,50 @@ func setEnv(env []string, key, value string) []string {
 	return append(env, key+"="+value)
 }
 
+// lookupEnv returns the value of key in env, or "".
+func lookupEnv(env []string, key string) string {
+	for _, kv := range env {
+		if value, ok := strings.CutPrefix(kv, key+"="); ok {
+			return value
+		}
+	}
+	return ""
+}
+
 // hostHandle is a Handle backed by an os/exec.Cmd.
 type hostHandle struct {
-	name    string
-	cmd     *exec.Cmd
-	stdout  io.ReadCloser
-	stderr  io.ReadCloser
-	taskID  string
-	state   atomic.Int32
-	backend *HostBackend
+	name   string
+	cmd    *exec.Cmd
+	stdout *stream
+	stderr *stream
+	taskID string
 
 	killOnce sync.Once     // ensures SIGTERM→SIGKILL escalation runs at most once
-	done     chan struct{} // closed after cmd.Wait() returns
-	release  func()        // frees the global budget slot; set by Launch, nil ⇒ no-op
+	done     chan struct{} // closed when the process has ended and code and err are set
+	code     int
+	err      error
 }
 
-// newHostHandle constructs a hostHandle with state initialized to Creating.
-// All construction goes through this so the initial state is never ambiguous.
-func newHostHandle(name string, cmd *exec.Cmd, stdout, stderr io.ReadCloser, taskID string, backend *HostBackend) *hostHandle {
-	h := &hostHandle{
-		name:    name,
-		cmd:     cmd,
-		done:    make(chan struct{}),
-		stdout:  stdout,
-		stderr:  stderr,
-		taskID:  taskID,
-		backend: backend,
-	}
-	h.state.Store(int32(StateCreating))
-	return h
-}
-
-func (h *hostHandle) State() BackendState   { return BackendState(h.state.Load()) }
 func (h *hostHandle) Stdout() io.ReadCloser { return h.stdout }
 func (h *hostHandle) Stderr() io.ReadCloser { return h.stderr }
 func (h *hostHandle) Name() string          { return h.name }
 
-// Wait blocks on cmd.Wait, transitions state, and unregisters the handle
-// from the backend's map. A non-zero exit returns (code, nil) to match
-// LocalBackend's convention — only unexpected errors surface as non-nil.
+// Wait returns the exit code once the process has ended. An exit code other
+// than 0 is no error.
 func (h *hostHandle) Wait() (int, error) {
-	err := h.cmd.Wait()
-	close(h.done)
-	defer h.removeFromBackend()
-	if h.release != nil {
-		defer h.release()
-	}
-
-	terminal := func() bool {
-		s := BackendState(h.state.Load())
-		return s == StateStopped || s == StateFailed
-	}
-	if err != nil {
-		if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
-			if !terminal() {
-				transition(&h.state, StateStopped)
-			}
-			return exitErr.ExitCode(), nil
-		}
-		if !terminal() {
-			transition(&h.state, StateFailed)
-		}
-		return -1, err
-	}
-	if !terminal() {
-		transition(&h.state, StateStopped)
-	}
-	return 0, nil
+	<-h.done
+	return h.code, h.err
 }
 
-// Kill signals the process (SIGTERM, escalating to SIGKILL after 5 s) and
-// returns immediately. The caller's goroutine running Wait() reaps the
-// process and performs the final state transition. Matches the LocalBackend
-// pattern where Kill does not block on process exit.
+// Kill asks the process to end, forces it after 5 s, and does not wait for it.
 func (h *hostHandle) Kill() error {
-	if s := BackendState(h.state.Load()); s == StateStopped || s == StateFailed {
-		return nil
+	select {
+	case <-h.done:
+	default:
+		h.killOnce.Do(h.signalAndEscalate)
 	}
-	transition(&h.state, StateStopping)
-	h.killOnce.Do(h.signalAndEscalate)
 	return nil
 }
-
-// gracefulSig is the signal used to request a clean shutdown before the
-// SIGKILL escalation. It is a package var so tests can inject an unsupported
-// signal and exercise the immediate-escalation path on any platform.
-var gracefulSig os.Signal = syscall.SIGTERM
 
 // signalAndEscalate sends SIGTERM, waits 5 s, then SIGKILL if the process is
 // still running. Runs in a goroutine so Kill() stays non-blocking. When the
@@ -537,13 +447,10 @@ var gracefulSig os.Signal = syscall.SIGTERM
 // returns an error) there is no point waiting out the grace period, so
 // escalate to a hard kill immediately.
 func (h *hostHandle) signalAndEscalate() {
-	if h.cmd.Process == nil {
-		return
-	}
 	// Signal the whole process group, not just the leader: under Setpgid the
 	// agent's tool subprocesses (builds, test runners) are group members, and
 	// signaling only the leader would orphan them.
-	if err := terminateGroupSignal(h.cmd, gracefulSig); err != nil {
+	if err := terminateGroupSignal(h.cmd, syscall.SIGTERM); err != nil {
 		_ = terminateGroupKill(h.cmd)
 		return
 	}
@@ -559,12 +466,6 @@ func (h *hostHandle) signalAndEscalate() {
 			_ = terminateGroupKill(h.cmd)
 		}
 	}()
-}
-
-func (h *hostHandle) removeFromBackend() {
-	h.backend.procMu.Lock()
-	delete(h.backend.procs, h.name)
-	h.backend.procMu.Unlock()
 }
 
 // Compile-time interface checks.

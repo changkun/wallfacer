@@ -351,7 +351,7 @@ type Task struct {
 	PendingTestFeedback string `json:"pending_test_feedback,omitempty"` // failing test outcome awaiting auto-resume as feedback
 
 	// CustomPassPatterns are user-supplied regex patterns applied to test output
-	// before the built-in heuristics. A match on any pattern returns "pass".
+	// before its verdict line is read. A match on any pattern returns "pass".
 	CustomPassPatterns []string `json:"custom_pass_patterns,omitempty"`
 	// CustomFailPatterns are checked first; a match returns "fail" immediately.
 	CustomFailPatterns []string `json:"custom_fail_patterns,omitempty"`
