@@ -43,12 +43,6 @@ func readSpecStatus(t *testing.T, ws, relPath string) string {
 	return string(s.Status)
 }
 
-// dirtySpecs returns the specs that differ from HEAD.
-func dirtySpecs(t *testing.T, ws string) []string {
-	t.Helper()
-	return strings.Fields(gitOutput(t, ws, "ls-files", "--others", "--modified", "--", "specs"))
-}
-
 // gitLogSubjects returns commit subjects reachable from HEAD, newest first.
 func gitLogSubjects(t *testing.T, dir string) []string {
 	t.Helper()

@@ -182,7 +182,7 @@ func (h *Handler) UpdateTaskPromptTool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	threadID, prompt := strings.TrimSpace(req.ThreadID), strings.TrimSpace(req.Prompt)
-	taskID, refused := h.findPinnedTask(r.Context(), chats, threadID, req.TaskID)
+	taskID, refused := h.findPinnedTask(chats, threadID, req.TaskID)
 	switch {
 	case refused == nil && prompt == "":
 		refused = &refusal{failure: failTaskPromptMissing}
@@ -202,7 +202,7 @@ func (h *Handler) UpdateTaskPromptTool(w http.ResponseWriter, r *http.Request) {
 }
 
 // findPinnedTask returns the task when the chat is about it.
-func (h *Handler) findPinnedTask(ctx context.Context, chats *agentsession.Manager, threadID, named string) (uuid.UUID, *refusal) {
+func (h *Handler) findPinnedTask(chats *agentsession.Manager, threadID, named string) (uuid.UUID, *refusal) {
 	id, err := uuid.Parse(strings.TrimSpace(named))
 	if err != nil {
 		return uuid.Nil, &refusal{failure: failInvalidID, cause: err}

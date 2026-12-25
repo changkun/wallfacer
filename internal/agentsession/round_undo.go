@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/cmdexec"
+
 	"latere.ai/x/wallfacer/internal/pkg/gitcommit"
 )
 

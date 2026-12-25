@@ -211,10 +211,13 @@ func TestDriftRoute_WithoutTester(t *testing.T) {
 // TestDriftRoute_SwitchedByEnvironment has a tester only when the environment
 // asks for it.
 func TestDriftRoute_SwitchedByEnvironment(t *testing.T) {
-	for value, want := range map[string]bool{"": false, "0": false, " TRUE ": true, "on": true} {
-		t.Setenv("WALLFACER_DRIFT_TESTER", value)
-		if got := NewDriftTester(&runner.MockRunner{}) != nil; got != want {
-			t.Errorf("WALLFACER_DRIFT_TESTER=%q: tester = %v, want %v", value, got, want)
+	for _, tc := range []struct {
+		value string
+		want  bool
+	}{{"", false}, {"0", false}, {" TRUE ", true}, {"on", true}} {
+		t.Setenv("WALLFACER_DRIFT_TESTER", tc.value)
+		if got := NewDriftTester(&runner.MockRunner{}) != nil; got != tc.want {
+			t.Errorf("WALLFACER_DRIFT_TESTER=%q: tester = %v, want %v", tc.value, got, tc.want)
 		}
 	}
 }

@@ -22,7 +22,7 @@ import (
 
 // commitRound commits every spec that is not committed as one round, like after
 // a snapshot of a clean workspace.
-func commitRound(t *testing.T, ctx context.Context, ws, message, reply string, generate CommitMessageGenerator) (int, error) {
+func commitRound(ctx context.Context, t *testing.T, ws, message, reply string, generate CommitMessageGenerator) (int, error) {
 	t.Helper()
 	clean, err := gitcommit.Take(ctx, t.TempDir(), "specs")
 	if err != nil {
@@ -35,7 +35,7 @@ func TestCommitRound_DirtySpecs(t *testing.T) {
 	ws := spectest.Repo(t)
 	writeSpec(t, ws, "foo.md", "# Foo\n")
 
-	round, err := commitRound(t, context.Background(), ws, "user asked to draft foo", "drafted foo", nil)
+	round, err := commitRound(context.Background(), t, ws, "user asked to draft foo", "drafted foo", nil)
 	if err != nil {
 		t.Fatalf("commitRound: %v", err)
 	}
@@ -78,7 +78,7 @@ func TestCommitRound_NoOp(t *testing.T) {
 	ws := spectest.Repo(t)
 	before := headSubjects(t, ws)
 
-	round, err := commitRound(t, context.Background(), ws, "noop prompt", "nothing changed", nil)
+	round, err := commitRound(context.Background(), t, ws, "noop prompt", "nothing changed", nil)
 	if err != nil {
 		t.Fatalf("commitRound: %v", err)
 	}
@@ -97,7 +97,7 @@ func TestCommitRound_RoundNumbering(t *testing.T) {
 
 	// Three rounds, each adding a spec file.
 	writeSpec(t, ws, "a.md", "a\n")
-	r1, err := commitRound(t, context.Background(), ws, "p1", "first", nil)
+	r1, err := commitRound(context.Background(), t, ws, "p1", "first", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestCommitRound_RoundNumbering(t *testing.T) {
 		t.Errorf("first round = %d, want 1", r1)
 	}
 	writeSpec(t, ws, "b.md", "b\n")
-	r2, err := commitRound(t, context.Background(), ws, "p2", "second", nil)
+	r2, err := commitRound(context.Background(), t, ws, "p2", "second", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestCommitRound_RoundNumbering(t *testing.T) {
 		t.Errorf("second round = %d, want 2", r2)
 	}
 	writeSpec(t, ws, "c.md", "c\n")
-	r3, err := commitRound(t, context.Background(), ws, "p3", "third", nil)
+	r3, err := commitRound(context.Background(), t, ws, "p3", "third", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestCommitRound_SubjectTruncation(t *testing.T) {
 	// 200-char summary on a single line; subject should truncate at
 	// roundSubjectMax runes with an ellipsis suffix.
 	long := strings.Repeat("x", 200)
-	if _, err := commitRound(t, context.Background(), ws, "long prompt", long, nil); err != nil {
+	if _, err := commitRound(context.Background(), t, ws, "long prompt", long, nil); err != nil {
 		t.Fatalf("commitRound: %v", err)
 	}
 
@@ -171,7 +171,7 @@ func TestCommitRound_PrimaryPathFromEpic(t *testing.T) {
 	writeSpec(t, ws, "local/auth/overview.md", "a\n")
 	writeSpec(t, ws, "local/auth/oauth.md", "b\n")
 
-	if _, err := commitRound(t, context.Background(), ws, "user prompt", "draft auth epic", nil); err != nil {
+	if _, err := commitRound(context.Background(), t, ws, "user prompt", "draft auth epic", nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -191,7 +191,7 @@ func TestCommitRound_PrimaryPathMixedTracks(t *testing.T) {
 	writeSpec(t, ws, "local/foo.md", "a\n")
 	writeSpec(t, ws, "cloud/bar.md", "b\n")
 
-	if _, err := commitRound(t, context.Background(), ws, "user prompt", "cross-track note", nil); err != nil {
+	if _, err := commitRound(context.Background(), t, ws, "user prompt", "cross-track note", nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -215,7 +215,7 @@ func TestCommitRound_SubjectSkipsFrontmatterAndHeadings(t *testing.T) {
 	summary := "---\ntitle: foo\n---\n\n# Heading\n\n" +
 		"Add OAuth flow breakdown for auth epic.\n\n" +
 		"Second paragraph with detail.\n"
-	if _, err := commitRound(t, context.Background(), ws, "user prompt", summary, nil); err != nil {
+	if _, err := commitRound(context.Background(), t, ws, "user prompt", summary, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -235,7 +235,7 @@ func TestCommitRound_FallbackSubjectForEmptySummary(t *testing.T) {
 	ws := spectest.Repo(t)
 	writeSpec(t, ws, "local/auth/oauth.md", "x\n")
 
-	if _, err := commitRound(t, context.Background(), ws, "user prompt", "   \n\n---\n\n", nil); err != nil {
+	if _, err := commitRound(context.Background(), t, ws, "user prompt", "   \n\n---\n\n", nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -266,7 +266,7 @@ func TestCommitRound_AgentGeneratedMessage(t *testing.T) {
 			"implementation can be scheduled independently.", nil
 	}
 
-	round, err := commitRound(t, context.Background(), ws, "user asked for auth plan", "agent said stuff", gen)
+	round, err := commitRound(context.Background(), t, ws, "user asked for auth plan", "agent said stuff", gen)
 	if err != nil {
 		t.Fatalf("commitRound: %v", err)
 	}
@@ -296,7 +296,7 @@ func TestCommitRound_AgentMissingScopeGetsSpliced(t *testing.T) {
 		return "specs/local/auth: add OAuth breakdown\n\nwhy body", nil
 	}
 
-	if _, err := commitRound(t, context.Background(), ws, "prompt", "summary", gen); err != nil {
+	if _, err := commitRound(context.Background(), t, ws, "prompt", "summary", gen); err != nil {
 		t.Fatal(err)
 	}
 	subjects := headSubjects(t, ws)
@@ -314,7 +314,7 @@ func TestCommitRound_AgentErrorFallsBack(t *testing.T) {
 		return "", fmt.Errorf("agent timed out")
 	}
 
-	if _, err := commitRound(t, context.Background(), ws, "prompt", "agent summary text", gen); err != nil {
+	if _, err := commitRound(context.Background(), t, ws, "prompt", "agent summary text", gen); err != nil {
 		t.Fatal(err)
 	}
 	subjects := headSubjects(t, ws)
@@ -343,7 +343,7 @@ func TestCommitRound_SanitizesAgentFencedOutput(t *testing.T) {
 			"```\n", nil
 	}
 
-	if _, err := commitRound(t, context.Background(), ws, "user", "summary", gen); err != nil {
+	if _, err := commitRound(context.Background(), t, ws, "user", "summary", gen); err != nil {
 		t.Fatal(err)
 	}
 
@@ -376,7 +376,7 @@ func TestCommitRound_AgentPreambleOnlyFallsBack(t *testing.T) {
 		return "I'll write a commit message: it updates the auth spec with new content.", nil
 	}
 
-	if _, err := commitRound(t, context.Background(), ws, "user", "agent summary", gen); err != nil {
+	if _, err := commitRound(context.Background(), t, ws, "user", "agent summary", gen); err != nil {
 		t.Fatal(err)
 	}
 	subjects := headSubjects(t, ws)
@@ -501,7 +501,7 @@ func TestCommitRound_IgnoresPollutedLocalIdentity(t *testing.T) {
 	writeSpec(t, ws, "local/auth.md", "# auth spec\n")
 
 	ctx := context.Background()
-	n, err := commitRound(t, ctx, ws, "add auth spec", "added auth spec", nil)
+	n, err := commitRound(ctx, t, ws, "add auth spec", "added auth spec", nil)
 	if err != nil {
 		t.Fatalf("commitRound: %v", err)
 	}
@@ -536,7 +536,7 @@ func TestCommitRound_FansOutStale(t *testing.T) {
 	// A real semantic edit to A's body.
 	spectest.WriteSpec(t, ws, "a.md", "validated", "EDITED", nil, []string{"internal/x/"})
 
-	if _, err := commitRound(t, context.Background(), ws, "edit A", "edited A", nil); err != nil {
+	if _, err := commitRound(context.Background(), t, ws, "edit A", "edited A", nil); err != nil {
 		t.Fatalf("commitRound: %v", err)
 	}
 
@@ -580,7 +580,7 @@ func TestCommitRound_UpdatedOnlyBumpNoFanout(t *testing.T) {
 		t.Fatalf("bump updated: %v", err)
 	}
 
-	if _, err := commitRound(t, context.Background(), ws, "touch A", "touched A", nil); err != nil {
+	if _, err := commitRound(context.Background(), t, ws, "touch A", "touched A", nil); err != nil {
 		t.Fatalf("commitRound: %v", err)
 	}
 	if got := readStatus(t, ws, "specs/b.md"); got != "validated" {

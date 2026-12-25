@@ -46,8 +46,8 @@ type specTreeResponse struct {
 // when it has neither specs nor a roadmap (specs/README.md).
 func (h *Handler) specTree(ctx context.Context) specTreeResponse {
 	out := specTreeResponse{
-		TreeResponse: spec.TreeResponse{Progress: map[string]spec.Progress{}},
-		Groups:       []specGroup{},
+		Progress: map[string]spec.Progress{},
+		Groups:   []specGroup{},
 	}
 	for _, ws := range h.visibleWorkspaces(ctx) {
 		tree, err := spec.BuildTree(filepath.Join(ws, "specs"))
