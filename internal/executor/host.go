@@ -18,6 +18,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/pkg/procgroup"
 )
 
 // requestFromClaudeSpec translates a runner-built Spec (whose Cmd
@@ -289,7 +290,7 @@ func (b *HostBackend) start(ctx context.Context, spec Spec, bin string, argv, en
 		result = &resultWriter{out: h.stdout, reader: reader}
 		h.cmd.Stdout = result
 	}
-	configureProcessGroup(h.cmd)
+	procgroup.Configure(h.cmd)
 	if err := h.cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start host agent: %w", err)
 	}
@@ -443,8 +444,8 @@ func (h *hostHandle) signalAndEscalate() {
 	// Signal the whole process group, not just the leader: under Setpgid the
 	// agent's tool subprocesses (builds, test runners) are group members, and
 	// signaling only the leader would orphan them.
-	if err := terminateGroupSignal(h.cmd, syscall.SIGTERM); err != nil {
-		_ = terminateGroupKill(h.cmd)
+	if err := procgroup.Signal(h.cmd, syscall.SIGTERM); err != nil {
+		_ = procgroup.Kill(h.cmd)
 		return
 	}
 	go func() {
@@ -456,7 +457,7 @@ func (h *hostHandle) signalAndEscalate() {
 		case <-timer.C:
 			// Grace period elapsed without the process exiting. The group kill
 			// is safe against a race with Wait reaping the child.
-			_ = terminateGroupKill(h.cmd)
+			_ = procgroup.Kill(h.cmd)
 		}
 	}()
 }
