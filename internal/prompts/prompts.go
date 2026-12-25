@@ -332,6 +332,20 @@ type DriftData struct {
 	Diff         string
 }
 
+// NoteData holds template variables for the write-up of a note.
+type NoteData struct {
+	// Mark is on the lines around the text of others. Nobody can know it before, so
+	// that no text can end the data.
+	Mark        string
+	Part, Parts int
+	Together    bool     // Said is the answers for the parts
+	Event       string   // optional
+	Known       []string // the tasks and specs that there are, each with a label
+	Said        string
+	Most        int    // how many entries fit into a list
+	Wrong       string // optional; what was wrong with the last answer
+}
+
 // TestData holds template variables for the test verification prompt.
 type TestData struct {
 	OriginalPrompt string
@@ -364,6 +378,9 @@ func (m *Manager) CommitMessage(d CommitData) string { return m.render("commit.t
 
 // DriftAssessment renders the task-done drift-assessment prompt.
 func (m *Manager) DriftAssessment(d DriftData) string { return m.render("drift.tmpl", d) }
+
+// Note renders the prompt that has a note written up.
+func (m *Manager) Note(d NoteData) string { return m.render("note.tmpl", d) }
 
 // ConflictResolution renders the rebase conflict resolution prompt.
 func (m *Manager) ConflictResolution(d ConflictData) string { return m.render("conflict.tmpl", d) }
