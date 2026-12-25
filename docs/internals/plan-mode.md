@@ -105,7 +105,7 @@ stateDiagram-v2
 | stale     | drafted, validated, archived         |
 | archived  | drafted                              |
 
-`validated → complete` is deliberately absent: completion runs through `testing`, where the drift pipeline compares the landed implementation against the spec and renders the verdict. `validated → stale` stays legal so `FanOutStale` can mark validated dependents stale when an upstream spec changes.
+`validated → complete` is deliberately absent: completion runs through `testing`, where the drift pipeline compares the landed implementation against the spec and renders the verdict. `validated → stale` stays legal so `SpreadStale` can mark validated dependents stale when an upstream spec changes.
 
 The machine is built atop `latere.ai/x/pkg/statemachine.New`; handlers validate transitions through `spec.StatusMachine.Validate(from, to)` and convert `ErrInvalidTransition` errors into HTTP 422 responses.
 

@@ -6,13 +6,11 @@ package agentsession
 import (
 	"context"
 	"log/slog"
-	"maps"
 	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 
 	"latere.ai/x/pkg/cmdexec"
 
@@ -133,7 +131,7 @@ func (s SpecsSnapshot) CommitRound(ctx context.Context, round Round, generate Co
 		return 0, err
 	}
 	primary := primaryPlanPath(files)
-	files = append(files, fanOutPlanningStaleness(ctx, s.Workspace, files)...)
+	files = append(files, spreadStale(ctx, s.Workspace, files)...)
 	n := nextPlanRound(ctx, s.Workspace)
 	generated := ""
 	if generate != nil {
@@ -179,51 +177,22 @@ func planDiffStat(ctx context.Context, ws string, files []string) string {
 	return strings.TrimSpace(stat + "\nNew files:\n" + created)
 }
 
-// planFanOutBroadThreshold logs a notice when a single planning round marks
-// more than this many specs stale — a signal that an edited spec's coupling
-// (depends_on or affects) may be too broad.
-const planFanOutBroadThreshold = 20
-
-// fanOutPlanningStaleness marks the live dependents of the specs in files as
-// stale and returns the ones it wrote. A spec whose only change is its updated
-// timestamp does not fan out. A failure is logged and the round is committed
-// without the cascade.
-func fanOutPlanningStaleness(ctx context.Context, ws string, files []string) []string {
+// spreadStale marks the dependents of the specs in files as stale and returns the
+// ones it wrote. A spec with nothing but a new timestamp has no impact.
+func spreadStale(ctx context.Context, ws string, files []string) []string {
 	modified := planModifiedSpecs(files)
-	if len(modified) == 0 {
+	sources := slices.DeleteFunc(slices.Clone(modified), func(path string) bool { return planEditUpdatedOnly(ctx, ws, path) })
+	if len(sources) == 0 {
 		return nil
 	}
-	tree, err := spec.BuildTree(filepath.Join(ws, "specs"))
-	if err != nil {
-		slog.Warn("plan fan-out: build spec tree failed", "ws", ws, "err", err)
-		return nil
-	}
-
-	impacted := make(map[string]bool)
-	for _, src := range modified {
-		if planEditUpdatedOnly(ctx, ws, src) {
-			continue
+	return spec.SpreadStale(ws, func(tree *spec.Tree) []string {
+		var impacted []string
+		for _, source := range sources {
+			impacted = slices.Concat(impacted, spec.DependsOnImpact(tree, source), spec.AffectsImpactFromSpec(tree, source))
 		}
-		for _, p := range slices.Concat(spec.DependsOnImpact(tree, src), spec.AffectsImpactFromSpec(tree, src)) {
-			// Authors edited the modified specs themselves.
-			if !slices.Contains(modified, p) {
-				impacted[p] = true
-			}
-		}
-	}
-	if len(impacted) == 0 {
-		return nil
-	}
-
-	resolve := func(rel string) string { return filepath.Join(ws, filepath.FromSlash(rel)) }
-	applied, err := spec.FanOutStale(tree, slices.Sorted(maps.Keys(impacted)), resolve, time.Now())
-	if err != nil {
-		slog.Warn("plan fan-out: some stale writes failed", "ws", ws, "err", err)
-	}
-	if len(applied) > planFanOutBroadThreshold {
-		slog.Warn("plan fan-out: broad cascade", "ws", ws, "count", len(applied))
-	}
-	return applied
+		// The round itself says what the status of its own specs is.
+		return slices.DeleteFunc(impacted, func(path string) bool { return slices.Contains(modified, path) })
+	})
 }
 
 // planModifiedSpecs returns the spec documents among files, leaving out

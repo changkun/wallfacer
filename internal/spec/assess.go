@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -90,7 +89,9 @@ func (f File) applyVerdict(ctx context.Context, verdict DriftVerdict, changed []
 	}
 	written := []string{f.rel()}
 	if spreads {
-		written = append(written, f.markDependentsStale(changed)...)
+		written = append(written, SpreadStale(f.Folder, func(tree *Tree) []string {
+			return slices.Concat(DependsOnImpact(tree, f.Path), AffectsImpactFromDiff(tree, changed, f.Path))
+		})...)
 	}
 	subject := fmt.Sprintf("%s: mark %s", f.Path, status)
 	if status == StatusStale {
@@ -98,24 +99,6 @@ func (f File) applyVerdict(ctx context.Context, verdict DriftVerdict, changed []
 	}
 	Commit(ctx, f.Folder, subject, written...)
 	return nil
-}
-
-// markDependentsStale marks what depends on the spec, or covers the changed
-// files, as stale. It returns the paths that it wrote.
-func (f File) markDependentsStale(changed []string) []string {
-	tree, err := BuildTree(filepath.Join(f.Folder, "specs"))
-	if err != nil {
-		slog.Warn("spec: mark the dependents stale", "path", f.Path, "err", err)
-		return nil
-	}
-	impacted := slices.Concat(DependsOnImpact(tree, f.Path), AffectsImpactFromDiff(tree, changed, f.Path))
-	slices.Sort(impacted)
-	resolve := func(path string) string { return filepath.Join(f.Folder, filepath.FromSlash(path)) }
-	written, err := FanOutStale(tree, slices.Compact(impacted), resolve, time.Now())
-	if err != nil {
-		slog.Warn("spec: mark the dependents stale", "path", f.Path, "err", err)
-	}
-	return written
 }
 
 // diff compares two commits of the folder's repository. It is empty when there is

@@ -4,7 +4,7 @@
 package spec
 
 import (
-	"errors"
+	"log/slog"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -25,7 +25,7 @@ import (
 //
 // Results from both channels are unioned, the source is excluded, and archived
 // specs never participate (Adjacency prunes them; the affects index skips
-// them). FanOutStale then writes status: stale for every legal transition.
+// them). SpreadStale then writes status: stale for every legal transition.
 
 // normalizeAffect collapses trailing slashes and OS path separators so that
 // "internal/sandbox/" and "internal/sandbox" map to the same key.
@@ -146,45 +146,45 @@ func AffectsImpactFromSpec(tree *Tree, source string) []string {
 	return setToSorted(impacted)
 }
 
-// FanOutStale transitions each impacted spec to stale. resolve maps a spec's
-// tree path to its filesystem path; a spec that resolves to "" is skipped.
-// Archived specs and illegal transitions (including same-to-same on an
-// already-stale spec) are skipped. Status-only writes do not touch code, so
-// they trigger no further affects fan-out. Best-effort: a write failure is
-// collected and reported but does not stop the remaining writes. Returns the
-// paths actually transitioned, sorted.
-func FanOutStale(tree *Tree, impacted []string, resolve func(string) string, now time.Time) ([]string, error) {
-	sorted := slices.Clone(impacted)
-	slices.Sort(sorted)
-
-	var applied []string
-	var errs []error
-	for _, path := range sorted {
-		node, ok := tree.All[path]
-		if !ok || node.Value == nil {
-			continue
-		}
-		if node.Value.Status == StatusArchived {
-			continue
-		}
-		if StatusMachine.Validate(node.Value.Status, StatusStale) != nil {
-			continue
-		}
-		abs := resolve(path)
-		if abs == "" {
-			continue
-		}
-		if err := UpdateFrontmatter(abs, map[string]any{
-			"status":  string(StatusStale),
-			"updated": now,
-		}); err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		applied = append(applied, path)
+// SpreadStale marks the specs of a folder that impact names as stale, and
+// returns the paths that it wrote, sorted. Archived specs and those that cannot
+// become stale from their status are left alone. A failure is logged: the change
+// that has the impact stands without it.
+func SpreadStale(folder string, impact func(*Tree) []string) []string {
+	tree, err := BuildTree(filepath.Join(folder, "specs"))
+	if err != nil {
+		slog.Warn("spec: mark the dependents stale", "folder", folder, "err", err)
+		return nil
 	}
-	return applied, errors.Join(errs...)
+	impacted := slices.Clone(impact(tree))
+	slices.Sort(impacted)
+	var written []string
+	for _, path := range slices.Compact(impacted) {
+		node, ok := tree.All[path]
+		if !ok || node.Value == nil || node.Value.Status == StatusArchived ||
+			StatusMachine.Validate(node.Value.Status, StatusStale) != nil {
+			continue
+		}
+		err := UpdateFrontmatter(filepath.Join(folder, filepath.FromSlash(path)), map[string]any{
+			"status":  string(StatusStale),
+			"updated": time.Now(),
+		})
+		if err != nil {
+			slog.Warn("spec: mark a dependent stale", "path", path, "err", err)
+			continue
+		}
+		written = append(written, path)
+	}
+	if len(written) > broadImpact {
+		slog.Warn("spec: one change made many specs stale; their depends_on or affects may be too broad",
+			"folder", folder, "count", len(written))
+	}
+	return written
 }
+
+// broadImpact is the number of stale specs from which one change is worth a
+// warning.
+const broadImpact = 20
 
 func setToSorted(set map[string]bool) []string {
 	return slices.Sorted(maps.Keys(set))
