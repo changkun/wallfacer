@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/pkg/jsonfile"
 	"latere.ai/x/wallfacer/internal/schedule"
 )
 
@@ -141,7 +142,7 @@ func (e Event) overlaps(from, to time.Time) bool {
 
 // Own are the events that the person made here. It is a [Source].
 type Own struct {
-	file kept[[]Entry]
+	file jsonfile.Kept[[]Entry]
 }
 
 var _ Source = (*Own)(nil)
@@ -153,7 +154,7 @@ func (o *Own) Calendars(context.Context) ([]Calendar, error) {
 
 // Events implements [Source].
 func (o *Own) Events(_ context.Context, _ string, from, to time.Time) ([]Event, error) {
-	entries, err := o.file.view()
+	entries, err := o.file.View()
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +176,7 @@ func sortEvents(events []Event) {
 
 // find returns the entry with an ID.
 func (o *Own) find(id string) (Entry, error) {
-	entries, err := o.file.view()
+	entries, err := o.file.View()
 	if err != nil {
 		return Entry{}, err
 	}
@@ -202,7 +203,7 @@ func (o *Own) save(e Entry) (Entry, error) {
 		return Entry{}, err
 	}
 	e.Calendar, e.UID, e.Version, e.Occurrence, e.OtherRepeat = "", "", "", nil, false
-	err = o.file.change(func(entries []Entry) ([]Entry, error) {
+	err = o.file.Change(func(entries []Entry) ([]Entry, error) {
 		entries = slices.Clone(entries)
 		if e.ID == "" {
 			e.ID = uuid.NewString()
@@ -223,7 +224,7 @@ func (o *Own) save(e Entry) (Entry, error) {
 
 // remove deletes the entry with an ID, or takes one occurrence out of it.
 func (o *Own) remove(id string, occurrence *time.Time) error {
-	return o.file.change(func(entries []Entry) ([]Entry, error) {
+	return o.file.Change(func(entries []Entry) ([]Entry, error) {
 		entries = slices.Clone(entries)
 		i := indexOf(entries, id)
 		if i < 0 {

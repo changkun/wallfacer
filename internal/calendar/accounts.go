@@ -18,6 +18,7 @@ import (
 	"latere.ai/x/pkg/pubsub"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonfile"
 )
 
 // A Kind is a way in which calendars are connected.
@@ -71,7 +72,7 @@ type Accounts struct {
 	dir     string
 	secrets func(name string) Keeper
 	kinds   map[Kind]Access
-	list    kept[[]savedAccount]
+	list    jsonfile.Kept[[]savedAccount]
 	changed *pubsub.Hub[struct{}]
 	look    chan struct{} // has Run look for what is to be read
 
@@ -103,7 +104,7 @@ type savedAccount struct {
 func NewAccounts(dir string, secrets func(name string) Keeper, kinds map[Kind]Access) *Accounts {
 	return &Accounts{
 		dir: dir, secrets: secrets, kinds: kinds,
-		list:    kept[[]savedAccount]{path: filepath.Join(dir, "accounts.json")},
+		list:    jsonfile.Kept[[]savedAccount]{Path: filepath.Join(dir, "accounts.json")},
 		changed: pubsub.NewHub(pubsub.WithReplayCapacity[struct{}](0)),
 		look:    make(chan struct{}, 1),
 		readers: map[string]*reader{},
@@ -136,7 +137,7 @@ type Account struct {
 
 // State returns the accounts in the order in which they were connected.
 func (a *Accounts) State() ([]Account, error) {
-	saved, err := a.list.view()
+	saved, err := a.list.View()
 	if err != nil {
 		return nil, err
 	}
@@ -179,7 +180,7 @@ func (s savedAccount) problem(c content) *Problem {
 // Whole days are those of the zone of from. An event that is in several calendars is
 // there once.
 func (a *Accounts) Read(from, to time.Time) ([]Calendar, []Event, []Problem) {
-	saved, err := a.list.view()
+	saved, err := a.list.View()
 	if err != nil {
 		logger.Main.Error("calendar: the list of the accounts cannot be read", "error", err)
 		return nil, nil, []Problem{{Code: Failed}}
@@ -274,7 +275,7 @@ func (e Event) says() int {
 // Change gives an account another name, unless that is empty, and says which of its
 // calendars are hidden, by their IDs. Those that are not named stay as they are.
 func (a *Accounts) Change(id, name string, hidden map[string]bool) error {
-	err := a.list.change(func(saved []savedAccount) ([]savedAccount, error) {
+	err := a.list.Change(func(saved []savedAccount) ([]savedAccount, error) {
 		i := slices.IndexFunc(saved, func(s savedAccount) bool { return s.ID == id })
 		if i < 0 {
 			return nil, ErrNoSuchAccount
@@ -307,7 +308,7 @@ func (a *Accounts) Change(id, name string, hidden map[string]bool) error {
 
 // find returns the account with an ID.
 func (a *Accounts) find(id string) (savedAccount, error) {
-	saved, err := a.list.view()
+	saved, err := a.list.View()
 	if err != nil {
 		return savedAccount{}, err
 	}
@@ -334,7 +335,7 @@ func (a *Accounts) Remove(ctx context.Context, id string) error {
 	if err := a.secrets(secretName(id)).Delete(); err != nil {
 		return fmt.Errorf("calendar: delete the secret of the account: %w", err)
 	}
-	err = a.list.change(func(saved []savedAccount) ([]savedAccount, error) {
+	err = a.list.Change(func(saved []savedAccount) ([]savedAccount, error) {
 		return slices.DeleteFunc(slices.Clone(saved), func(s savedAccount) bool { return s.ID == id }), nil
 	})
 	if err != nil {

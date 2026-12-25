@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonfile"
 	"latere.ai/x/wallfacer/internal/schedule"
 )
 
@@ -43,7 +44,7 @@ type trouble struct {
 // A reader reads one account, once at a time.
 type reader struct {
 	source Source
-	file   kept[content]
+	file   jsonfile.Kept[content]
 	life   context.Context // until the account is removed or connected anew
 	stop   context.CancelFunc
 
@@ -61,7 +62,7 @@ func (a *Accounts) reader(s savedAccount) *reader {
 	if r, ok := a.readers[s.ID]; ok {
 		return r
 	}
-	r := &reader{file: kept[content]{path: filepath.Join(a.dir, "read-"+s.ID+".json")}}
+	r := &reader{file: jsonfile.Kept[content]{Path: filepath.Join(a.dir, "read-"+s.ID+".json")}}
 	r.life, r.stop = context.WithCancel(context.Background())
 	if access, ok := a.kinds[s.Kind]; ok {
 		r.source = access.Open(a.secrets(secretName(s.ID)))
@@ -87,7 +88,7 @@ func (nowhere) Events(context.Context, string, time.Time, time.Time) ([]Event, e
 // content returns what was read last. All of it can be read again, so a file that is
 // damaged is thrown away.
 func (r *reader) content() content {
-	c, err := r.file.view()
+	c, err := r.file.View()
 	if err != nil {
 		logger.Main.Warn("calendar: what was read last is damaged and is read again", "error", err)
 		r.forget()
@@ -97,7 +98,7 @@ func (r *reader) content() content {
 
 // forget deletes the file with what was read.
 func (r *reader) forget() {
-	if err := os.Remove(r.file.path); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := os.Remove(r.file.Path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		logger.Main.Warn("calendar: the events of an account are still on this computer", "error", err)
 	}
 }
@@ -113,7 +114,7 @@ func (r *reader) keep(c content) error {
 	r.mu.Lock()
 	r.tried = c.ReadAt
 	r.mu.Unlock()
-	return r.file.change(func(content) (content, error) { return c, nil })
+	return r.file.Change(func(content) (content, error) { return c, nil })
 }
 
 // retire ends the reader of an account, and returns it when it does not read any more.
@@ -206,7 +207,7 @@ func (a *Accounts) end() {
 }
 
 func (a *Accounts) readDue(ctx context.Context, now time.Time) {
-	saved, err := a.list.view()
+	saved, err := a.list.View()
 	if err != nil {
 		logger.Main.Error("calendar: the list of the accounts cannot be read", "error", err)
 		return
@@ -229,7 +230,7 @@ func (a *Accounts) readDue(ctx context.Context, now time.Time) {
 // Reload reads all accounts now, and returns when it is done. An account that cannot be
 // read has a problem then, which is no error of Reload.
 func (a *Accounts) Reload(ctx context.Context) error {
-	saved, err := a.list.view()
+	saved, err := a.list.View()
 	if err != nil {
 		return err
 	}

@@ -123,7 +123,7 @@ func (a *Accounts) readCalendar(ctx context.Context, w writable, calendar string
 	from, to := whatIsRead(schedule.Clock{}.Now())
 	events, err := w.source.Events(ctx, w.calendar, from, to)
 	if err == nil {
-		err = r.file.change(func(c content) (content, error) {
+		err = r.file.Change(func(c content) (content, error) {
 			if i := slices.IndexFunc(c.Calendars, func(c Calendar) bool { return c.ID == calendar }); i >= 0 {
 				c.Events = maps.Clone(c.Events)
 				c.Events[calendar] = asKept(events, c.Calendars[i])

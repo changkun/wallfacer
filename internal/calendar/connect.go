@@ -70,7 +70,7 @@ func (a *Accounts) Allow(ctx context.Context, id string) error {
 
 // changes reports whether the person allowed changes in an account of a kind.
 func (a *Accounts) changes(kind Kind) bool {
-	saved, err := a.list.view()
+	saved, err := a.list.View()
 	return err == nil && slices.ContainsFunc(saved, func(s savedAccount) bool {
 		return s.Kind == kind && slices.ContainsFunc(a.reader(s).content().Calendars, func(c Calendar) bool { return c.Writable })
 	})
@@ -173,7 +173,7 @@ func (a *Accounts) Add(ctx context.Context, kind Kind, secret, of, name string) 
 	}
 	a.adding.Lock()
 	defer a.adding.Unlock()
-	saved, err := a.list.view()
+	saved, err := a.list.View()
 	if err != nil {
 		return err
 	}
@@ -218,7 +218,7 @@ func (a *Accounts) allowed(ctx context.Context, about Connecting, secret string)
 		}
 		s.Name = cmp.Or(s.Of, "Google")
 	}
-	saved, err := a.list.view()
+	saved, err := a.list.View()
 	if err != nil {
 		return err
 	}
@@ -245,7 +245,7 @@ func (a *Accounts) put(ctx context.Context, source Source, secret *held, s saved
 	if err := r.keep(first); err != nil {
 		return err
 	}
-	err = a.list.change(func(saved []savedAccount) ([]savedAccount, error) {
+	err = a.list.Change(func(saved []savedAccount) ([]savedAccount, error) {
 		if slices.ContainsFunc(saved, func(old savedAccount) bool { return old.ID == s.ID }) {
 			return saved, nil
 		}

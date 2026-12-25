@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"latere.ai/x/wallfacer/internal/logger"
+	"latere.ai/x/wallfacer/internal/pkg/jsonfile"
 	"latere.ai/x/wallfacer/internal/schedule"
 )
 
@@ -31,9 +32,9 @@ type Book struct {
 // decides how often those are read.
 func NewBook(dir string, accounts *Accounts) *Book {
 	b := &Book{
-		own:      &Own{file: kept[[]Entry]{path: filepath.Join(dir, "own.json")}},
+		own:      &Own{file: jsonfile.Kept[[]Entry]{Path: filepath.Join(dir, "own.json")}},
 		accounts: accounts,
-		plans:    &plans{file: kept[planFile]{path: filepath.Join(dir, "plans.json")}},
+		plans:    &plans{file: jsonfile.Kept[planFile]{Path: filepath.Join(dir, "plans.json")}},
 	}
 	accounts.Watch(b.looked)
 	return b
@@ -88,7 +89,7 @@ func (b *Book) Read(ctx context.Context, from, to time.Time) ([]Calendar, []Plan
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	planned, err := b.plans.file.view()
+	planned, err := b.plans.file.View()
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -202,7 +203,7 @@ func (b *Book) Plan(p Plan, allDay bool) error {
 // TellDay notes that the person is told of their day at a time that they chose, before
 // they are. It reports false when they were told already.
 func (b *Book) TellDay(at time.Time) (first bool, err error) {
-	err = b.plans.file.change(func(f planFile) (planFile, error) {
+	err = b.plans.file.Change(func(f planFile) (planFile, error) {
 		first, f.Day = at.After(f.Day), at
 		return f, nil
 	})
@@ -282,7 +283,7 @@ func (b *Book) wanted(ctx context.Context, now time.Time) []Step {
 		logger.Main.Error("calendar: what is planned cannot be read", "error", err)
 		return nil
 	}
-	f, err := b.plans.file.view()
+	f, err := b.plans.file.View()
 	if err != nil {
 		return nil // Read has read the same file and was answered above.
 	}

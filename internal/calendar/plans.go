@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonfile"
 )
 
 // A Plan is what should happen at an event. Without one, nothing does.
@@ -79,7 +81,7 @@ type planFile struct {
 
 // plans are the plans of the person for all events.
 type plans struct {
-	file kept[planFile]
+	file jsonfile.Kept[planFile]
 }
 
 const (
@@ -113,7 +115,7 @@ func (f planFile) forEvent(e Event) *Plan {
 // that had one of their own. An empty plan for one occurrence stays: it says that
 // nothing happens there while the series has a plan.
 func (ps *plans) set(p Plan, now time.Time) error {
-	return ps.file.change(func(f planFile) (planFile, error) {
+	return ps.file.Change(func(f planFile) (planFile, error) {
 		f.Plans = slices.DeleteFunc(slices.Clone(f.Plans), func(old plannedFor) bool {
 			return old.isFor(p.Calendar, p.UID, p.Occurrence) || p.Occurrence == nil && old.isFor(p.Calendar, p.UID, old.Occurrence)
 		})
@@ -135,7 +137,7 @@ func (e Entry) isNamedLike(other Entry) bool {
 // name of its own by now takes the plan of the series with it.
 func (ps *plans) follow(before, after Entry, now time.Time) error {
 	alone := before.Occurrence != nil
-	return ps.file.change(func(f planFile) (planFile, error) {
+	return ps.file.Change(func(f planFile) (planFile, error) {
 		f.Plans, f.Did = slices.Clone(f.Plans), slices.Clone(f.Did)
 		if alone {
 			counts := f.forEvent(Event{Calendar: before.Calendar, UID: before.UID, Occurrence: before.Occurrence})
@@ -164,7 +166,7 @@ func (ps *plans) follow(before, after Entry, now time.Time) error {
 
 // forget takes away the plans that drop names.
 func (ps *plans) forget(drop func(Plan) bool) error {
-	return ps.file.change(func(f planFile) (planFile, error) {
+	return ps.file.Change(func(f planFile) (planFile, error) {
 		f.Plans = slices.DeleteFunc(slices.Clone(f.Plans), func(p plannedFor) bool { return drop(p.Plan) })
 		return f, nil
 	})
@@ -172,7 +174,7 @@ func (ps *plans) forget(drop func(Plan) bool) error {
 
 // note keeps that a step was taken.
 func (ps *plans) note(d did) error {
-	return ps.file.change(func(f planFile) (planFile, error) {
+	return ps.file.Change(func(f planFile) (planFile, error) {
 		f.Did = append(slices.Clone(f.Did), d)
 		return f, nil
 	})
@@ -180,7 +182,7 @@ func (ps *plans) note(d did) error {
 
 // tidy notes which plans still have an event, and drops what is of no use any more.
 func (ps *plans) tidy(now time.Time, there func(Plan) bool) error {
-	return ps.file.change(func(f planFile) (planFile, error) {
+	return ps.file.Change(func(f planFile) (planFile, error) {
 		var kept []plannedFor
 		for _, p := range f.Plans {
 			if there(p.Plan) {
