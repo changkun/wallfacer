@@ -721,74 +721,6 @@ func TestGetEvents_MultiTypeFilter(t *testing.T) {
 	}
 }
 
-// TestGetEvents_BadAfterParam verifies 400 for a non-integer after= value.
-func TestGetEvents_BadAfterParam(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-
-	req := httptest.NewRequest(http.MethodGet,
-		"/api/tasks/"+task.ID.String()+"/events?after=notanumber", nil)
-	w := httptest.NewRecorder()
-	h.GetEvents(w, req, task.ID)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", w.Code)
-	}
-}
-
-// TestGetEvents_NegativeAfterParam verifies 400 for a negative after= value.
-func TestGetEvents_NegativeAfterParam(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-
-	req := httptest.NewRequest(http.MethodGet,
-		"/api/tasks/"+task.ID.String()+"/events?after=-1", nil)
-	w := httptest.NewRecorder()
-	h.GetEvents(w, req, task.ID)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for negative after, got %d", w.Code)
-	}
-}
-
-// TestGetEvents_BadLimitParam verifies 400 for a non-integer limit= value.
-func TestGetEvents_BadLimitParam(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-
-	req := httptest.NewRequest(http.MethodGet,
-		"/api/tasks/"+task.ID.String()+"/events?limit=abc", nil)
-	w := httptest.NewRecorder()
-	h.GetEvents(w, req, task.ID)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", w.Code)
-	}
-}
-
-// TestGetEvents_ZeroLimitParam verifies 400 for limit=0.
-func TestGetEvents_ZeroLimitParam(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-
-	req := httptest.NewRequest(http.MethodGet,
-		"/api/tasks/"+task.ID.String()+"/events?limit=0", nil)
-	w := httptest.NewRecorder()
-	h.GetEvents(w, req, task.ID)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for limit=0, got %d", w.Code)
-	}
-}
-
 // TestGetEvents_LimitCappedAt1000 verifies that limit > 1000 is accepted but capped.
 func TestGetEvents_LimitCappedAt1000(t *testing.T) {
 	t.Parallel()
@@ -814,23 +746,6 @@ func TestGetEvents_LimitCappedAt1000(t *testing.T) {
 
 	if len(resp.Events) == 0 {
 		t.Error("expected some events")
-	}
-}
-
-// TestGetEvents_UnknownTypeParam verifies 400 for an unknown event type.
-func TestGetEvents_UnknownTypeParam(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-
-	req := httptest.NewRequest(http.MethodGet,
-		"/api/tasks/"+task.ID.String()+"/events?types=bogus_type", nil)
-	w := httptest.NewRecorder()
-	h.GetEvents(w, req, task.ID)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for unknown type, got %d", w.Code)
 	}
 }
 
@@ -932,54 +847,6 @@ func TestGetEvents_TotalFilteredAccountsForTypeFilter(t *testing.T) {
 	}
 	if !resp.HasMore {
 		t.Error("expected HasMore=true (6 output events, limit=2)")
-	}
-}
-
-// TestServeOutput_NotFound returns 404 for a missing file.
-func TestServeOutput_NotFound(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/outputs/turn-0001.json", nil)
-	w := httptest.NewRecorder()
-	h.ServeOutput(w, req, task.ID, "turn-0001.json")
-
-	if w.Code != http.StatusNotFound {
-		t.Errorf("expected 404, got %d", w.Code)
-	}
-}
-
-// TestServeOutput_PathTraversal verifies that path traversal filenames are rejected.
-func TestServeOutput_PathTraversal(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/outputs/../secret", nil)
-	w := httptest.NewRecorder()
-	h.ServeOutput(w, req, task.ID, "../secret")
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for path traversal, got %d", w.Code)
-	}
-}
-
-// TestServeOutput_WithSlash verifies that filenames with slashes are rejected.
-func TestServeOutput_WithSlash(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	ctx := context.Background()
-	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
-
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/outputs/sub/file.json", nil)
-	w := httptest.NewRecorder()
-	h.ServeOutput(w, req, task.ID, "sub/file.json")
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400 for filename with slash, got %d", w.Code)
 	}
 }
 
@@ -4121,19 +3988,8 @@ func TestPatchTask_RejectedWhenLocked(t *testing.T) {
 	req.SetPathValue("id", task.ID.String())
 	h.UpdateTask(rec, req, task.ID)
 
-	if rec.Code != http.StatusConflict {
-		t.Fatalf("status = %d, want 409; body = %s", rec.Code, rec.Body.String())
-	}
-	var resp map[string]string
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if resp["thread_id"] != threadID {
-		t.Errorf("thread_id = %q, want %q", resp["thread_id"], threadID)
-	}
-	if !strings.Contains(resp["error"], "in-flight") {
-		t.Errorf("error message = %q, want mention of in-flight", resp["error"])
-	}
+	wantResponse(t, rec, http.StatusConflict, `"code":"task_chat_busy"`)
+	wantResponse(t, rec, http.StatusConflict, `"thread_id":"`+threadID+`"`)
 
 	// Task must still be in backlog.
 	got, _ := h.store.GetTask(ctx, task.ID)

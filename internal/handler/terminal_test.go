@@ -89,8 +89,18 @@ func TestTerminalWS_Disabled(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error connecting to disabled terminal")
 	}
-	if resp != nil && resp.StatusCode != http.StatusForbidden {
-		t.Errorf("expected 403, got %d", resp.StatusCode)
+	wantRefusedDial(t, resp, http.StatusForbidden, "terminal_disabled")
+}
+
+// wantRefusedDial checks the answer to a connection that was not accepted.
+func wantRefusedDial(t *testing.T, resp *http.Response, status int, code string) {
+	t.Helper()
+	if resp == nil {
+		t.Fatal("the server gave no answer")
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil || resp.StatusCode != status || !strings.Contains(string(body), `"code":"`+code+`"`) {
+		t.Errorf("answer = %d %s (%v), want %d with %s", resp.StatusCode, body, err, status, code)
 	}
 }
 
@@ -162,9 +172,7 @@ func TestTerminalWS_OriginCheck(t *testing.T) {
 	if err == nil {
 		t.Fatal("dial with foreign Origin succeeded, want rejection")
 	}
-	if resp == nil || resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("foreign Origin: resp = %v, want 403", resp)
-	}
+	wantRefusedDial(t, resp, http.StatusForbidden, "foreign_origin")
 
 	// The test server listens on 127.0.0.1; a localhost origin on the same
 	// port is a loopback alias and must be accepted.

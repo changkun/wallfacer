@@ -15,6 +15,19 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
+var (
+	failTaskUsage = newFailure(http.StatusInternalServerError, "task_usage_unreadable",
+		"The usage of the task could not be read. The server log has the reason.")
+	failTaskHistory = newFailure(http.StatusInternalServerError, "task_history_unreadable",
+		"The history of the task could not be read. The server log has the reason.")
+	failTaskHistoryQuery = newFailure(http.StatusBadRequest, "task_history_query_invalid",
+		"The history cannot be asked for like this: after and limit are whole numbers, and types names kinds of entries.")
+	failTaskOutputName = newFailure(http.StatusBadRequest, "task_output_name_invalid",
+		"The name of an output has no slash and no two dots.")
+	failTaskOutputNotFound = newFailure(http.StatusNotFound, "task_output_not_found",
+		"The task has no output with this name.")
+)
+
 // GetTurnUsage returns token usage for a specific task turn.
 func (h *Handler) GetTurnUsage(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	s, ok := h.requireStore(w, r)
@@ -23,7 +36,7 @@ func (h *Handler) GetTurnUsage(w http.ResponseWriter, r *http.Request, id uuid.U
 	}
 	records, err := s.GetTurnUsages(id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failTaskUsage, err)
 		return
 	}
 	httpjson.Write(w, http.StatusOK, records)
@@ -74,7 +87,7 @@ func (h *Handler) GetEvents(w http.ResponseWriter, r *http.Request, id uuid.UUID
 		// Backward-compatible: return the full list as a plain JSON array.
 		events, err := s.GetEvents(r.Context(), id)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			fail(w, r, failTaskHistory, err)
 			return
 		}
 		if events == nil {
@@ -89,7 +102,7 @@ func (h *Handler) GetEvents(w http.ResponseWriter, r *http.Request, id uuid.UUID
 	if v := q.Get("after"); v != "" {
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || n < 0 {
-			http.Error(w, "after must be a non-negative integer", http.StatusBadRequest)
+			failWith(w, r, failTaskHistoryQuery, nil, map[string]any{"field": "after"})
 			return
 		}
 		afterID = n
@@ -99,7 +112,7 @@ func (h *Handler) GetEvents(w http.ResponseWriter, r *http.Request, id uuid.UUID
 	if v := q.Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 {
-			http.Error(w, "limit must be a positive integer", http.StatusBadRequest)
+			failWith(w, r, failTaskHistoryQuery, nil, map[string]any{"field": "limit"})
 			return
 		}
 		if n > 1000 {
@@ -118,7 +131,7 @@ func (h *Handler) GetEvents(w http.ResponseWriter, r *http.Request, id uuid.UUID
 			}
 			et, ok := validEventTypes[t]
 			if !ok {
-				http.Error(w, "unknown event type: "+t, http.StatusBadRequest)
+				failWith(w, r, failTaskHistoryQuery, nil, map[string]any{"field": "types", "value": t})
 				return
 			}
 			typeSet[et] = struct{}{}
@@ -130,7 +143,7 @@ func (h *Handler) GetEvents(w http.ResponseWriter, r *http.Request, id uuid.UUID
 
 	page, err := s.GetEventsPage(r.Context(), id, afterID, limit, typeSet)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failTaskHistory, err)
 		return
 	}
 
@@ -150,7 +163,7 @@ func (h *Handler) GetEvents(w http.ResponseWriter, r *http.Request, id uuid.UUID
 func (h *Handler) ServeOutput(w http.ResponseWriter, r *http.Request, id uuid.UUID, filename string) {
 	// Validate filename to prevent path traversal.
 	if strings.Contains(filename, "/") || strings.Contains(filename, "..") {
-		http.Error(w, "invalid filename", http.StatusBadRequest)
+		fail(w, r, failTaskOutputName, nil)
 		return
 	}
 
@@ -161,7 +174,7 @@ func (h *Handler) ServeOutput(w http.ResponseWriter, r *http.Request, id uuid.UU
 
 	data, err := s.ReadBlob(id, "outputs/"+filename)
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		fail(w, r, failTaskOutputNotFound, nil)
 		return
 	}
 

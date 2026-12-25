@@ -19,19 +19,6 @@ import (
 
 // --- GetOversight ---
 
-func TestGetOversight_NotFound(t *testing.T) {
-	t.Parallel()
-	h := newTestHandler(t)
-	id := uuid.New()
-	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+id.String()+"/oversight", nil)
-	w := httptest.NewRecorder()
-	h.GetOversight(w, req, id)
-
-	if w.Code != http.StatusNotFound {
-		t.Errorf("expected 404, got %d", w.Code)
-	}
-}
-
 func TestGetOversight_PendingWhenNoFile(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)

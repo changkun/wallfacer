@@ -402,6 +402,12 @@ committed: the commit log already holds that.
   in a sentence. A change that could not be stored answers 500 and no longer 400,
   and a folder that may not be read 403 and no longer 500.
 
+- Every refused request answers with a code and a sentence, the last of them in
+  the settings, the terminal, the history and outputs of a task and the proxy
+  for models. A test of an unknown harness answers 422 like the settings, and
+  no longer 400. A task that a chat is changing is refused with
+  `task_chat_busy` and the chat in `details.thread_id`.
+
 - A chat about a task whose prompt can no longer be changed says so. The reply
   looked as if it had been applied.
 

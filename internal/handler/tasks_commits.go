@@ -12,6 +12,9 @@ import (
 	"latere.ai/x/wallfacer/internal/runner"
 )
 
+var failTaskCommits = newFailure(http.StatusInternalServerError, "task_commits_unreadable",
+	"The commits of the task could not be read. The server log has the reason.")
+
 // TaskCommits serves the selected workspace's task history, including live
 // commits that have not reached an execution checkpoint yet.
 func (h *Handler) TaskCommits(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
@@ -20,12 +23,12 @@ func (h *Handler) TaskCommits(w http.ResponseWriter, r *http.Request, id uuid.UU
 		return
 	}
 	if _, err := s.GetTask(r.Context(), id); err != nil {
-		http.Error(w, "task not found", http.StatusNotFound)
+		fail(w, r, failTaskNotFound, nil)
 		return
 	}
 	commits, err := runner.TaskCommits(r.Context(), s, id)
 	if err != nil {
-		http.Error(w, "could not read task commit history: "+err.Error(), http.StatusInternalServerError)
+		fail(w, r, failTaskCommits, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")

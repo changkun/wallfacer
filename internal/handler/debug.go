@@ -113,40 +113,33 @@ type boardManifestResponse struct {
 	SizeWarn  bool                  `json:"size_warn"` // true when indented JSON exceeds 64 KB
 }
 
-// BoardManifest returns the board manifest as it would appear to a newly-started
-// task: no self-task, no worktree mounts. Useful for debugging the board state
-// without spinning up a container.
+var failTaskBoard = newFailure(http.StatusInternalServerError, "task_board_unreadable",
+	"The board as an agent sees it could not be put together. The server log has the reason.")
+
+// BoardManifest returns the board as a task that starts now would see it.
 func (h *Handler) BoardManifest(w http.ResponseWriter, r *http.Request) {
-	manifest, err := h.runner.GenerateBoardManifest(r.Context(), uuid.Nil, false)
-	if err != nil {
-		http.Error(w, "failed to generate board manifest: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-	b, _ := json.Marshal(manifest, jsonopt.Write, jsonopt.Indent)
-	const maxBytes = 64 * 1024
-	httpjson.Write(w, http.StatusOK, boardManifestResponse{
-		Manifest:  manifest,
-		SizeBytes: len(b),
-		SizeWarn:  len(b) > maxBytes,
-	})
+	h.answerBoard(w, r, uuid.Nil, false)
 }
 
-// TaskBoardManifest returns the board manifest as it would appear to the
-// specified task: is_self=true for that task's entry, MountWorktrees matching
-// the task's setting.
+// TaskBoardManifest returns the board as the task sees it, with its own entry
+// marked and, when it is set to, with the worktrees of the others.
 func (h *Handler) TaskBoardManifest(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	s, ok := h.requireStore(w, r)
 	if !ok {
 		return
 	}
 	task, err := s.GetTask(r.Context(), id)
-	if err != nil || task == nil {
-		http.Error(w, "task not found", http.StatusNotFound)
+	if err != nil {
+		fail(w, r, failTaskNotFound, nil)
 		return
 	}
-	manifest, err := h.runner.GenerateBoardManifest(r.Context(), id, task.MountWorktrees)
+	h.answerBoard(w, r, id, task.MountWorktrees)
+}
+
+func (h *Handler) answerBoard(w http.ResponseWriter, r *http.Request, self uuid.UUID, worktrees bool) {
+	manifest, err := h.runner.GenerateBoardManifest(r.Context(), self, worktrees)
 	if err != nil {
-		http.Error(w, "failed to generate board manifest: "+err.Error(), http.StatusInternalServerError)
+		fail(w, r, failTaskBoard, err)
 		return
 	}
 	b, _ := json.Marshal(manifest, jsonopt.Write, jsonopt.Indent)

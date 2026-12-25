@@ -432,9 +432,7 @@ func TestTestSandbox_InvalidSandboxRejected(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.TestSandbox(w, req)
 
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
-	}
+	wantResponse(t, w, http.StatusUnprocessableEntity, `"code":"settings_harness_unknown"`)
 }
 
 func TestTestSandbox_InvalidBaseURLRejected(t *testing.T) {

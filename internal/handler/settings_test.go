@@ -154,7 +154,7 @@ func TestSettings_UnusableAddressIsRefused(t *testing.T) {
 			if path == "/api/env/test" {
 				method = http.MethodPost
 			}
-			wantReply(t, a.do(method, path, toJSON(t, map[string]string{field: address})), http.StatusUnprocessableEntity, "invalid "+field)
+			wantReply(t, a.do(method, path, toJSON(t, map[string]string{field: address})), http.StatusUnprocessableEntity, `"field":"`+field+`"`)
 		}
 	}
 	if tasks, err := a.s.ListTasks(t.Context(), true); err != nil || len(tasks) != 0 {
@@ -167,8 +167,8 @@ func TestSettings_FileThatCannotBeReadOrWritten(t *testing.T) {
 	a := newAPI(t)
 	must(t, os.Remove(a.env))
 	must(t, os.Mkdir(a.env, 0o700))
-	wantReply(t, a.do(http.MethodGet, "/api/env", ""), http.StatusInternalServerError, "failed to read env file")
-	wantReply(t, a.do(http.MethodPut, "/api/env", `{"max_agents":2}`), http.StatusInternalServerError, "failed to update env file")
+	wantReply(t, a.do(http.MethodGet, "/api/env", ""), http.StatusInternalServerError, `"code":"settings_not_read"`)
+	wantReply(t, a.do(http.MethodPut, "/api/env", `{"max_agents":2}`), http.StatusInternalServerError, `"code":"settings_not_saved"`)
 }
 
 // Auto-push is one setting: what one screen writes the other one shows.

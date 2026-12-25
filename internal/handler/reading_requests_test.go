@@ -21,8 +21,8 @@ import (
 func TestReadRequest_UnknownTask(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
-	for _, suffix := range []string{"/diff", "/trace", "/spans", "/commits", "/oversight", "/review/transcript"} {
-		wantReply(t, a.get(uuid.New(), suffix), http.StatusNotFound, "task not found")
+	for _, suffix := range []string{"/diff", "/trace", "/spans", "/commits", "/oversight", "/review/transcript", "/board"} {
+		wantReply(t, a.get(uuid.New(), suffix), http.StatusNotFound, `"code":"task_not_found"`)
 	}
 }
 
@@ -58,6 +58,21 @@ func TestReadRequest_EventPages(t *testing.T) {
 	}
 }
 
+func TestReadRequest_WhatTheHistoryDoesNotKnow(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t)
+	id := a.seed(t, store.TaskStatusDone, "")
+	for query, field := range map[string]string{
+		"after=x": "after", "after=-1": "after", "limit=x": "limit", "limit=0": "limit", "types=error,none": "types",
+	} {
+		wantReply(t, a.get(id, "/events?"+query), http.StatusBadRequest, `"code":"task_history_query_invalid"`)
+		wantReply(t, a.get(id, "/events?"+query), http.StatusBadRequest, `"field":"`+field+`"`)
+	}
+	wantReply(t, a.get(id, "/outputs/turn-0009.json"), http.StatusNotFound, `"code":"task_output_not_found"`)
+	wantReply(t, a.get(id, "/outputs/..%2f..%2ftask.json"), http.StatusBadRequest, `"code":"task_output_name_invalid"`)
+	wantReply(t, a.get(id, "/outputs/a..json"), http.StatusBadRequest, `"code":"task_output_name_invalid"`)
+}
+
 func TestReadRequest_TraceOfATask(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -66,7 +81,7 @@ func TestReadRequest_TraceOfATask(t *testing.T) {
 		want        string
 	}{
 		{"no steps", `{}`, http.StatusOK, `"nodes":[],"edges":[]`},
-		{"damaged", `{`, http.StatusInternalServerError, "trace parse error"},
+		{"damaged", `{`, http.StatusInternalServerError, `"code":"task_trace_unreadable"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := newAPI(t)

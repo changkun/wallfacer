@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -107,6 +108,23 @@ func allowedLLMEndpoint(list []llmEndpoint, method, tail string) bool {
 	return slices.Contains(list, llmEndpoint{method: method, path: tail})
 }
 
+var (
+	failProxyDisabled = newFailure(http.StatusServiceUnavailable, "sandbox_proxy_disabled",
+		"This server passes no requests on to a model provider.")
+	failProxyUnchecked = newFailure(http.StatusServiceUnavailable, "sandbox_proxy_without_sign_in",
+		"This server cannot check who asks, so it passes nothing on. Set up its sign-in.")
+	failProxyEndpoint = newFailure(http.StatusNotFound, "sandbox_proxy_endpoint_unknown",
+		"This request is not one that is passed on to the provider.")
+	failProxyNoKey = newFailure(http.StatusServiceUnavailable, "sandbox_proxy_without_key",
+		"This server has no key for the provider.")
+	failProxyUpstream = newFailure(http.StatusBadGateway, "sandbox_proxy_provider_unreachable",
+		"The provider could not be reached. Try again.")
+	failProxyToken = newFailure(http.StatusUnauthorized, "sandbox_proxy_token_invalid",
+		"The request needs a valid token of this sandbox.")
+	failProxyScope = newFailure(http.StatusForbidden, "sandbox_proxy_token_forbidden",
+		"The token is not for this kind of request.")
+)
+
 // LLMAnthropic handles /internal/sandbox-proxy/llm/anthropic/... for
 // the endpoints in anthropicEndpoints.
 func (p *SandboxProxy) LLMAnthropic(w http.ResponseWriter, r *http.Request) {
@@ -143,7 +161,7 @@ func (p *SandboxProxy) forwardLLM(
 	mutateReq func(*http.Request),
 ) {
 	if !p.Cfg.Enabled {
-		http.Error(w, "sandbox proxy disabled", http.StatusServiceUnavailable)
+		fail(w, r, failProxyDisabled, nil)
 		return
 	}
 	if _, ok := p.requireClaims(w, r, scope); !ok {
@@ -151,23 +169,23 @@ func (p *SandboxProxy) forwardLLM(
 	}
 	tail := strings.TrimPrefix(r.URL.Path, trim)
 	if !allowedLLMEndpoint(allowed, r.Method, tail) {
-		http.Error(w, "endpoint not proxied", http.StatusNotFound)
+		fail(w, r, failProxyEndpoint, nil)
 		return
 	}
 	if key == "" {
-		http.Error(w, "provider key not configured", http.StatusServiceUnavailable)
+		fail(w, r, failProxyNoKey, nil)
 		return
 	}
 	target, err := url.Parse(upstream + tail)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failInternal, err)
 		return
 	}
 	target.RawQuery = r.URL.RawQuery
 
 	req, err := http.NewRequestWithContext(r.Context(), r.Method, target.String(), r.Body)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		fail(w, r, failInternal, err)
 		return
 	}
 	// Copy safe headers from the caller, then let the mutate hook
@@ -187,7 +205,7 @@ func (p *SandboxProxy) forwardLLM(
 
 	resp, err := p.Client.Do(req)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadGateway)
+		fail(w, r, failProxyUpstream, err)
 		return
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -223,25 +241,25 @@ func (p *SandboxProxy) forwardLLM(
 // anonymous-but-authorized.
 func (p *SandboxProxy) requireClaims(w http.ResponseWriter, r *http.Request, scope string) (*jwt.Claims, bool) {
 	if p.Validator == nil {
-		http.Error(w, "sandbox proxy JWT validator not configured", http.StatusServiceUnavailable)
+		fail(w, r, failProxyUnchecked, nil)
 		return nil, false
 	}
 	tok, ok := auth.BearerToken(r.Header.Get("Authorization"))
 	if !ok {
-		http.Error(w, "missing bearer", http.StatusUnauthorized)
+		fail(w, r, failProxyToken, errors.New("no bearer token"))
 		return nil, false
 	}
 	claims, err := p.Validator.Validate(tok)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusUnauthorized)
+		fail(w, r, failProxyToken, err)
 		return nil, false
 	}
 	if !slices.Contains(claims.Aud, "wallfacer-sandbox-proxy") {
-		http.Error(w, "aud mismatch", http.StatusForbidden)
+		fail(w, r, failProxyScope, errors.New("the audience is another"))
 		return nil, false
 	}
 	if !slices.Contains(proxyScopes(tok), scope) {
-		http.Error(w, fmt.Sprintf("missing scope %s", scope), http.StatusForbidden)
+		fail(w, r, failProxyScope, fmt.Errorf("the scope %s is missing", scope))
 		return nil, false
 	}
 	return claims, true

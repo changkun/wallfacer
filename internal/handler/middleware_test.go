@@ -32,23 +32,6 @@ func oversizedBody(fieldName string, size int) io.Reader {
 	return strings.NewReader(`{"` + fieldName + `":"` + padding + `"}`)
 }
 
-// assertBodyTooLarge verifies that the response is a 413 with the expected
-// JSON error body from httpjson.DecodeBody's MaxBytesError handling.
-func assertBodyTooLarge(t *testing.T, w *httptest.ResponseRecorder) {
-	t.Helper()
-	if w.Code != http.StatusRequestEntityTooLarge {
-		t.Fatalf("expected 413, got %d: %s", w.Code, w.Body.String())
-	}
-
-	var resp map[string]string
-	if err := json.UnmarshalRead(w.Body, &resp, jsonopt.Read); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	if resp["error"] != "request body too large" {
-		t.Fatalf("expected body-too-large error, got %#v", resp)
-	}
-}
-
 // TestCreateTask_BodyTooLarge verifies that CreateTask returns 413 when the
 // request body exceeds the default body size limit.
 func TestCreateTask_BodyTooLarge(t *testing.T) {
@@ -454,23 +437,7 @@ func TestUpdateEnvConfig_BodyTooLarge(t *testing.T) {
 
 	h.UpdateEnvConfig(w, r)
 
-	assertBodyTooLarge(t, w)
-}
-
-func TestDecodeJSONBody_Returns413ForMaxBytesError(t *testing.T) {
-	t.Parallel()
-	w := httptest.NewRecorder()
-	r := httptest.NewRequest(http.MethodPost, "/", oversizedBody("x", 100))
-	r.Body = http.MaxBytesReader(w, r.Body, 10)
-
-	_, ok := httpjson.DecodeBody[struct {
-		X string `json:"x"`
-	}](w, r)
-	if ok {
-		t.Fatal("expected DecodeBody to fail")
-	}
-
-	assertBodyTooLarge(t, w)
+	wantResponse(t, w, http.StatusRequestEntityTooLarge, `"code":"body_too_large"`)
 }
 
 // TestMaxBytesMiddleware_AllowsSmallBody verifies that small bodies pass through.

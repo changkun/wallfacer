@@ -19,6 +19,9 @@ type oversightResponse struct {
 	PhaseCount int `json:"phase_count"`
 }
 
+var failTaskOversight = newFailure(http.StatusInternalServerError, "task_oversight_unreadable",
+	"The summary of the task could not be read. The server log has the reason.")
+
 // GetOversight returns the oversight summary for a task. The `?phase=` query
 // parameter selects between the implementation-phase summary (default `impl`,
 // generated asynchronously when the task transitions to waiting or done) and
@@ -30,20 +33,18 @@ func (h *Handler) GetOversight(w http.ResponseWriter, r *http.Request, id uuid.U
 		return
 	}
 	if _, err := s.GetTask(r.Context(), id); err != nil {
-		http.Error(w, "task not found", http.StatusNotFound)
+		fail(w, r, failTaskNotFound, nil)
 		return
 	}
 
 	read := s.GetOversight
-	errMsg := "failed to read oversight"
 	if r.URL.Query().Get("phase") == "test" {
 		read = s.GetTestOversight
-		errMsg = "failed to read test oversight"
 	}
 
 	oversight, err := read(id)
 	if err != nil {
-		http.Error(w, errMsg, http.StatusInternalServerError)
+		fail(w, r, failTaskOversight, err)
 		return
 	}
 

@@ -217,7 +217,7 @@ func (h *Handler) CreateRoutine(w http.ResponseWriter, r *http.Request) {
 // requireRoutine returns the routine that the request is about, and answers the
 // request when it returns false.
 func (h *Handler) requireRoutine(w http.ResponseWriter, r *http.Request) (*store.Store, *store.Task, bool) {
-	id, ok := httpjson.PathUUID(w, r, "id")
+	id, ok := PathID(w, r)
 	if !ok {
 		return nil, nil, false
 	}

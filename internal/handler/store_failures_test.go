@@ -145,9 +145,9 @@ func TestStoreFailure_UnreadableTaskFiles(t *testing.T) {
 	id := a.seed(t, store.TaskStatusDone, "")
 	must(t, a.s.UpdateTaskTurns(t.Context(), id, 2))
 	a.b.failBlobReads()
-	wantReply(t, a.get(id, "/oversight"), http.StatusInternalServerError, "failed to read oversight")
-	wantReply(t, a.get(id, "/oversight?phase=test"), http.StatusInternalServerError, "failed to read test oversight")
-	wantReply(t, a.get(id, "/commits"), http.StatusInternalServerError, "could not read task commit history")
+	wantReply(t, a.get(id, "/oversight"), http.StatusInternalServerError, `"code":"task_oversight_unreadable"`)
+	wantReply(t, a.get(id, "/oversight?phase=test"), http.StatusInternalServerError, `"code":"task_oversight_unreadable"`)
+	wantReply(t, a.get(id, "/commits"), http.StatusInternalServerError, `"code":"task_commits_unreadable"`)
 
 	// A task whose oversight cannot be read is left out of the batch rather
 	// than being generated over the unreadable file.
