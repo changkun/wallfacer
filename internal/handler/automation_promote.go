@@ -160,13 +160,35 @@ func isDue(t *store.Task) bool {
 // startReadyTasks starts tasks until there is no more room, on the board or on the
 // server, and returns how many started. The caller holds promoteMu.
 func (b *Board) startReadyTasks(ctx context.Context, s *store.Store, tasks []uuid.UUID) (started int) {
-	for _, id := range tasks {
-		if !b.hasRoom(s) || !b.serverHasRoom() {
-			b.incAutoimplementAction("auto_promoter", "skipped_capacity")
-			return started
+	var t *store.Task
+	started, full := b.whileRoom(tasks, func(id uuid.UUID) bool {
+		var err error
+		t, err = s.GetTask(ctx, id)
+		return err == nil && b.canStart(ctx, s, t)
+	}, func(id uuid.UUID) error {
+		if err := b.startFromBacklog(ctx, s, t, store.TriggerAutoPromote); err != nil {
+			b.promoteFailed(id, err)
+			return err
 		}
-		t, err := s.GetTask(ctx, id)
-		if err != nil || !b.canStart(ctx, s, t) {
+		b.incAutoimplementAction("auto_promoter", "promoted")
+		b.breakers["auto-promote"].recordSuccess()
+		return nil
+	})
+	if full {
+		b.incAutoimplementAction("auto_promoter", "skipped_capacity")
+	}
+	return started
+}
+
+// whileRoom starts the tasks that are still ready until there is no more room, on
+// the board or on the server. It returns how many started, and whether the room
+// was the reason that no more did. The caller holds promoteMu.
+func (b *Board) whileRoom(tasks []uuid.UUID, ready func(uuid.UUID) bool, start func(uuid.UUID) error) (started int, full bool) {
+	for _, id := range tasks {
+		if !b.hasRoom(b.store) || !b.serverHasRoom() {
+			return started, true
+		}
+		if !ready(id) {
 			continue
 		}
 		// While agents cannot be started, every task would fail at once and make
@@ -175,20 +197,17 @@ func (b *Board) startReadyTasks(ctx context.Context, s *store.Store, tasks []uui
 		trial := b.runner.LaunchBreakerOpen()
 		if !b.runner.LaunchBreakerAllow() {
 			logger.Handler.Warn("no task is started, because agents cannot be started")
-			return started
+			return started, false
 		}
-		if err := b.startFromBacklog(ctx, s, t, store.TriggerAutoPromote); err != nil {
-			b.promoteFailed(id, err)
+		if start(id) != nil {
 			continue
 		}
-		b.incAutoimplementAction("auto_promoter", "promoted")
-		b.breakers["auto-promote"].recordSuccess()
 		started++
 		if trial {
-			return started
+			return started, false
 		}
 	}
-	return started
+	return started, false
 }
 
 func (b *Board) promoteFailed(task uuid.UUID, err error) {
