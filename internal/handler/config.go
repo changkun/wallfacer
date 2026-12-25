@@ -12,6 +12,7 @@ import (
 
 	"latere.ai/x/pkg/httpjson"
 
+	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
@@ -363,6 +364,10 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 		WorkspaceGroups  []workspace.Workspace `json:"workspace_groups"`
 	}](w, r)
 	if !ok {
+		return
+	}
+	if value(req.Review) && !wadversarial.Supported.Load() {
+		fail(w, r, failReviewUnsupported, nil)
 		return
 	}
 	// First, because it is the only switch that can fail to be saved.

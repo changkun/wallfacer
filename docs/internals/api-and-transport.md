@@ -22,7 +22,7 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `GET /api/files` | File listing for @ mention autocomplete |
 | **Server configuration** | |
 | `GET /api/config` | Get server configuration (`version`, workspaces, autoimplement flags, harness list, payload limits). `max_parallel` is how many tasks may run at the same time in the open workspace, 0 without a workspace or without a limit |
-| `PUT /api/config` | Update server configuration (autoimplement, autotest, autosubmit, harness assignments) |
+| `PUT /api/config` | Update server configuration (autoimplement, autotest, autosubmit, harness assignments). `review: true` answers 501 `review_unsupported` on Windows |
 | **Workspace management** | |
 | `GET /api/workspaces/browse` | List child directories for an absolute host path |
 | `POST /api/workspaces/pick-folder` | Open the native OS folder picker and return the chosen path |
@@ -107,7 +107,7 @@ The REST routes are canonically defined in `internal/apicontract/routes.go`. `Bu
 | `GET /api/tasks/{id}/turn-usage` | Per-turn token usage breakdown for a task |
 | `GET /api/tasks/{id}/spans` | Span timing statistics for a task |
 | `GET /api/tasks/{id}/oversight` | Oversight summary for a task; `?phase=impl` (default) or `?phase=test` selects the implementation- or test-agent summary |
-| `POST /api/tasks/{id}/review` | Trigger an adversarial review verification run for a waiting task |
+| `POST /api/tasks/{id}/review` | Trigger an adversarial review verification run for a waiting task; 501 `review_unsupported` on Windows |
 | `GET /api/tasks/{id}/review/transcript` | Transcript of the newest review of a task. A task without a review answers an empty `session_id` and no `forks`. `truncated: true` when the transcript file could not be read to its end (an I/O error, or a record over the line cap `maxReviewTranscriptLineBytes` in `internal/handler/review_transcript.go`); `forks` then holds the rounds before that point, and the server logs the error with the session directory |
 | `GET /api/tasks/{id}/trace` | Agent trace graph recorded by an agentic (topos) run |
 | `GET /api/tasks/{id}/pr` | `{"repository": "owner/name", "pull_request": {…} \| null}`: the open pull request of the task's branch. `repository` is empty when there can be none, because the task has no branch or no folder from github.com |

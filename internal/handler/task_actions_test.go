@@ -16,6 +16,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/adversarial/adversarialtest"
 	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/runner"
 	"latere.ai/x/wallfacer/internal/store"
@@ -231,6 +232,7 @@ const (
 )
 
 func TestTaskAction_ReviewStoresTheVerdict(t *testing.T) {
+	adversarialtest.NeedEngine(t)
 	cases := []struct {
 		name, answer string
 		unresolved   int
@@ -272,6 +274,7 @@ func TestTaskAction_ReviewStoresTheVerdict(t *testing.T) {
 // A review that fails leaves no verdict and can be asked for again, and
 // a second one is refused while the first still runs.
 func TestTaskAction_ReviewFailureAndSecondRequest(t *testing.T) {
+	adversarialtest.NeedEngine(t)
 	repo := newRepo(t)
 	a := newAPI(t)
 	answer := make(chan error)
@@ -280,7 +283,11 @@ func TestTaskAction_ReviewFailureAndSecondRequest(t *testing.T) {
 
 	wantReply(t, a.post(id, "/review", ""), http.StatusAccepted, "running")
 	wantReply(t, a.post(id, "/review", ""), http.StatusConflict, "already running")
-	answer <- errors.New("no credits")
+	select {
+	case answer <- errors.New("no credits"):
+	case <-time.After(waitLimit):
+		t.Fatal("the critic was not asked")
+	}
 	a.settle(t)
 	if got := a.task(t, id); got.ReviewUnresolved != nil || got.Status != store.TaskStatusWaiting {
 		t.Errorf("unresolved = %v in %s, want no verdict and a waiting task", got.ReviewUnresolved, got.Status)

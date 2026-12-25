@@ -104,6 +104,9 @@ committed: the commit log already holds that.
 - A task that has spent its limit on cost or tokens is not resumed until the limit
   is raised, 409 `task_budget_spent`. It started, and stopped again after one turn.
 
+- On Windows a review and its switch are refused with 501 `review_unsupported`, and
+  tasks are tested instead. Every review ended there with an error.
+
 - `GET /api/tasks/{id}/review/transcript` answers a task that had no review with an
   empty transcript instead of 404.
 

@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/pkg/gitutil"
 	"latere.ai/x/pkg/httpjson"
 
+	wadversarial "latere.ai/x/wallfacer/internal/adversarial"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/prompts"
 	runnerpkg "latere.ai/x/wallfacer/internal/runner"
@@ -103,6 +104,8 @@ var (
 		"The working copy of the task is gone, so there is nothing to commit. Retry the task to do the work again.")
 	failReviewNeedsSession = newFailure(http.StatusConflict, "task_review_needs_session",
 		"A review questions the agent that did the work, and that agent left no conversation. Test the task instead.")
+	failReviewUnsupported = newFailure(http.StatusNotImplemented, "review_unsupported",
+		"Reviews do not run on Windows yet. Test the task instead.")
 	failReviewRunning = newFailure(http.StatusConflict, "task_review_running",
 		"A review of this task is already running. Its result will show on the task.")
 )
@@ -731,6 +734,10 @@ func (h *Handler) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 // The run happens asynchronously; 202 Accepted is returned immediately with
 // the planned state directory path so callers can poll or watch .review/.
 func (h *Handler) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	if !wadversarial.Supported.Load() {
+		fail(w, r, failReviewUnsupported, nil)
+		return
+	}
 	s, ok := h.requireStore(w, r)
 	if !ok {
 		return

@@ -713,7 +713,9 @@ func (h *Handler) AutotestEnabled() bool { return h.autotest.Load() }
 func (h *Handler) SetAutotest(enabled bool) { h.autotest.Store(enabled) }
 
 // ReviewEnabled returns whether adversarial verification (review) is active.
-func (h *Handler) ReviewEnabled() bool { return h.reviewEnabled.Load() }
+func (h *Handler) ReviewEnabled() bool {
+	return h.reviewEnabled.Load() && wadversarial.Supported.Load()
+}
 
 // SetReview enables or disables adversarial verification (review).
 func (h *Handler) SetReview(enabled bool) { h.reviewEnabled.Store(enabled) }
