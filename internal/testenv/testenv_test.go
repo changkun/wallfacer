@@ -258,7 +258,7 @@ func TestRunIsolatedForgetsTheRepositoryOfAHook(t *testing.T) {
 	t.Setenv("GIT_DIR", gitDir)
 	t.Setenv("GIT_INDEX_FILE", filepath.Join(gitDir, "index"))
 	code := runIsolated(func() int {
-		for _, name := range strings.Fields(string(names)) {
+		for name := range strings.FieldsSeq(string(names)) {
 			if _, set := os.LookupEnv(name); set && name != "GIT_CONFIG_COUNT" {
 				t.Errorf("%s is set in the tests", name)
 			}
