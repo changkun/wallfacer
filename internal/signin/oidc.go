@@ -13,20 +13,10 @@ import (
 	"net/url"
 	"slices"
 	"sync/atomic"
-	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
-	"latere.ai/x/pkg/otel"
 )
-
-// A Client is this server as a service knows it, after somebody registered it
-// there.
-type Client struct {
-	ID       string
-	Secret   string // empty for one that has none and proves itself by PKCE alone
-	Callback string // the address that the service sends the browser back to
-}
 
 // openID is a service that speaks OpenID Connect. It uses what the standard
 // asks of every such service: the discovery document and a signed ID token.
@@ -44,11 +34,7 @@ type openID struct {
 
 // NewOpenID returns the provider for the service at issuer.
 func NewOpenID(issuer string, c Client) Provider {
-	return &openID{
-		client: c, issuer: issuer,
-		// A person looks at an empty page while the service is asked.
-		http: &http.Client{Timeout: 15 * time.Second, Transport: otel.Transport(nil)},
-	}
+	return &openID{client: c, issuer: issuer, http: newClient()}
 }
 
 func (p *openID) Address(ctx context.Context, a Attempt) (string, error) {

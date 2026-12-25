@@ -20,9 +20,12 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
+	"time"
 
 	"golang.org/x/oauth2"
+	"latere.ai/x/pkg/otel"
 )
 
 // An Identity is what a service says about a person. Issuer and Subject name
@@ -55,6 +58,20 @@ type Provider interface {
 	// Finish reads the parameters that the browser brings back, and asks the
 	// service who the person is.
 	Finish(ctx context.Context, a Attempt, answer url.Values) (Identity, error)
+}
+
+// A Client is this server as a service knows it, after somebody registered it
+// there.
+type Client struct {
+	ID       string
+	Secret   string // empty for one that has none and proves itself by PKCE alone
+	Callback string // the address that the service sends the browser back to
+}
+
+// newClient returns what a service is asked with. A person looks at an empty
+// page meanwhile, so it does not wait for long.
+func newClient() *http.Client {
+	return &http.Client{Timeout: 15 * time.Second, Transport: otel.Transport(nil)}
 }
 
 // A Service is a provider with the names it goes by.

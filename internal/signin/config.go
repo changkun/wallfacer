@@ -13,6 +13,13 @@ import (
 	"strings"
 )
 
+// known are the services that need no address and no name from whoever sets the
+// server up. Both ask for a secret.
+var known = map[string]struct{ name, address string }{
+	"google": {"Google", "https://accounts.google.com"},
+	"github": {"GitHub", gitHubAddress},
+}
+
 // serviceID is a word that can stand in an address and in the name of a
 // variable.
 var serviceID = regexp.MustCompile(`^[a-z][a-z0-9]*$`)
@@ -20,11 +27,14 @@ var serviceID = regexp.MustCompile(`^[a-z][a-z0-9]*$`)
 // Services returns the services that the settings turn on, in the order they
 // are listed there:
 //
-//	WALLFACER_SIGNIN=company,partner
+//	WALLFACER_SIGNIN=google,github,company
+//	WALLFACER_SIGNIN_GOOGLE_CLIENT_ID=…
+//	WALLFACER_SIGNIN_GOOGLE_CLIENT_SECRET=…    for others where they gave one
 //	WALLFACER_SIGNIN_COMPANY_ISSUER=https://login.example.com
-//	WALLFACER_SIGNIN_COMPANY_CLIENT_ID=…
-//	WALLFACER_SIGNIN_COMPANY_CLIENT_SECRET=…   where the service gave one
 //	WALLFACER_SIGNIN_COMPANY_NAME=Example      what the button says
+//
+// Google and GitHub have a name and an address already. An address given for
+// GitHub is that of a GitHub Enterprise Server.
 //
 // base is the address of this server. A mistake in the settings is an error
 // that names the variable, because a button that leads nowhere is found out by
@@ -57,7 +67,8 @@ func service(id string, lookup func(string) string, base string) (Service, error
 	variable := func(name string) string { return "WALLFACER_SIGNIN_" + strings.ToUpper(id) + "_" + name }
 	setting := func(name string) string { return strings.TrimSpace(lookup(variable(name))) }
 
-	issuer := setting("ISSUER")
+	preset, isKnown := known[id]
+	issuer := cmp.Or(setting("ISSUER"), preset.address)
 	if err := checkIssuer(issuer); err != nil {
 		return Service{}, fmt.Errorf("%s: %w", variable("ISSUER"), err)
 	}
@@ -65,7 +76,14 @@ func service(id string, lookup func(string) string, base string) (Service, error
 	if client.ID == "" {
 		return Service{}, fmt.Errorf("%s is not set, but WALLFACER_SIGNIN names %s", variable("CLIENT_ID"), id)
 	}
-	return Service{ID: id, Name: cmp.Or(setting("NAME"), id), Provider: NewOpenID(issuer, client)}, nil
+	if isKnown && client.Secret == "" {
+		return Service{}, fmt.Errorf("%s is not set, and %s asks for it", variable("CLIENT_SECRET"), preset.name)
+	}
+	s := Service{ID: id, Name: cmp.Or(setting("NAME"), preset.name, id), Provider: NewOpenID(issuer, client)}
+	if id == "github" {
+		s.Provider = NewGitHub(issuer, client)
+	}
+	return s, nil
 }
 
 // CallbackAddress is where a service sends the browser back to, and what has to
