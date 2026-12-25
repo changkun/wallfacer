@@ -10,6 +10,7 @@ import ComingRow from './ComingRow.vue';
 import BranchFailure from './BranchFailure.vue';
 import RepositoryPart from './RepositoryPart.vue';
 import ReleaseDialog from './ReleaseDialog.vue';
+import ShippingOffers from './ShippingOffers.vue';
 import ShippingSection from './ShippingSection.vue';
 import { PROBLEM, type Coming, type Page, type Repository } from './facts';
 import { useShippingStore } from './state';
@@ -36,6 +37,7 @@ function released() { releasing.value = null; void page.reload(); }
 
 <template>
   <PageFrame title="Shipping">
+    <ShippingOffers />
     <LoadState :of="page" failed="The state of the work could not be loaded." :is-empty="nothing">
       <template #default="{ value }">
         <template v-for="r in value.repositories" :key="r.folder">

@@ -1,0 +1,56 @@
+import { expect, test } from 'vitest';
+import type { Shipping } from '../api/types.gen';
+import { aWorkspace, control, openWorkspace, press, settle } from '../../tests/page';
+import { aPage, openShipping as open } from '../../tests/shipping';
+import type { Offer } from './choices';
+
+const byPull: Shipping = { land: 'pull', check: '', release: 'tag', command: '' };
+const proposal = (name: string, over: Partial<Offer> = {}) => ({ folder: `/code/${name}`, name, shipping: byPull, reasons: ['pull_only', 'tags'], ...over });
+const offers = () => [...document.querySelectorAll('[aria-label="Proposal"] .offer__text')].map((e) => [...e.children].map((p) => p.textContent).join(' '));
+
+test('a repository proposes how it ships, and nothing changes until a person takes it', async () => {
+  let taken: unknown;
+  const server = await open(aPage(), {
+    'GET /shipping/proposals': () => ({ proposals: taken ? [] : [proposal('tally')] }),
+    'PUT /api/workspaces/one': (body: { shipping: Shipping }) => { taken = body.shipping; return { ...aWorkspace('one', ['/srv/app']).workspace, ...body }; },
+    'GET /': () => { const w = aWorkspace('one', ['/srv/app']); return { ...w, workspace: { ...w.workspace, shipping: byPull } }; },
+  });
+  expect(offers()).toEqual(['The branch takes pull requests only, and a version tag starts a workflow. Work lands by a pull request. A tag is a release.']);
+  await press('Ship like this');
+  expect(server.sent('PUT /api/workspaces/one')).toEqual([{ shipping: byPull }]);
+  expect(offers()).toEqual([]);
+});
+
+test('one repository of several gets a choice of its own', async () => {
+  const server = await open(aPage(), { 'GET /shipping/proposals': { proposals: [proposal('web')] }, 'PUT /api/workspaces/one': {} });
+  openWorkspace('one', ['/code/api', '/code/web']);
+  await settle();
+  expect(offers()[0]).toContain('web: The branch takes pull requests only');
+  await press('Ship like this');
+  expect(server.sent('PUT /api/workspaces/one')).toEqual([{ shipping_of: { '/code/web': byPull } }]);
+});
+
+test('all repositories that say the same are one question', async () => {
+  const server = await open(aPage(), { 'GET /shipping/proposals': { proposals: [proposal('api'), proposal('web', { reasons: ['queue'] })] }, 'PUT /api/workspaces/one': {} });
+  openWorkspace('one', ['/code/api', '/code/web']);
+  await settle();
+  expect(offers()).toHaveLength(1);
+  await press('Ship like this');
+  expect(server.sent('PUT /api/workspaces/one')).toEqual([{ shipping: byPull }]);
+});
+
+test('a proposal that was put aside is not shown again, and another one is', async () => {
+  const proposals = [proposal('tally')];
+  const answers = { 'GET /shipping/proposals': () => ({ proposals }) };
+  await open(aPage(), answers);
+  await press('Not now');
+  expect(offers()).toEqual([]);
+  document.body.innerHTML = '';
+  await open(aPage(), answers);
+  expect(offers()).toEqual([]);
+  document.body.innerHTML = '';
+  proposals[0] = proposal('tally', { shipping: { ...byPull, land: 'queue' }, reasons: ['queue'] });
+  await open(aPage(), answers);
+  expect(offers()[0]).toContain('The branch has a merge queue.');
+  expect(control('Not now')).toBeTruthy();
+});

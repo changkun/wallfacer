@@ -8,6 +8,7 @@ import { workspaceLabel } from '../lib/workspaceName';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import WorkspaceFolders from './WorkspaceFolders.vue';
+import WorkspaceShipping from './WorkspaceShipping.vue';
 
 const LIMITS = [
   { id: 'max_parallel', label: 'Tasks at the same time', help: 'Empty: as in the settings. 0: no limit.' },
@@ -103,6 +104,11 @@ async function remove() {
         :folders="workspace.folders" :busy="saving.busy('folders')" :add="addFolder"
         @remove="save({ folders: workspace.folders.filter((f) => f !== $event) })"
       />
+
+      <template v-if="workspace.folders.length">
+        <h3 class="workspace-heading">Shipping</h3>
+        <WorkspaceShipping :workspace="workspace" :open="workspaces.isActive(workspace.id)" @save="save" />
+      </template>
     </template>
     <template #foot>
       <button type="button" class="btn ghost danger workspace-delete" :disabled="deletion.busy()" @click="remove">Delete the workspace…</button>

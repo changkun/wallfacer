@@ -5,7 +5,7 @@ import { useConnection } from '../lib/connection';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
-import { alerts, aWorkspace, connection, control, FakeStream, fill, gone, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, aWorkspace, connection, control, FakeStream, field, fill, gone, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { aRepository } from '../../tests/shipping';
 import type { Repository } from '../shipping/facts';
 import BranchMenu from './BranchMenu.vue';
@@ -287,6 +287,52 @@ describe('the settings of a workspace', () => {
     expect(path.value).toBe('');
     expect(control('Remove /Users/me/lib')).toBeTruthy();
     expect(server.sent('PUT /api/workspaces/two').at(-1)).toEqual({ folders: ['/Users/me/site', '~/lib'] });
+  });
+
+  it('says how work ships, and saves each change of the sentence', async () => {
+    const { server } = await dialog({ 'PUT /api/workspaces/two': ({ shipping }: Partial<Workspace>) => ({ ...two, shipping }) });
+    await press('How work lands');
+    await press('by a push');
+    await fill(field('Command that has to pass first'), ' make check ');
+    await press('What a release is');
+    await press('A tag is a release');
+    await fill(field('Command that makes the release'), 'make release V={version}');
+    expect(server.sent('PUT /api/workspaces/two')).toEqual([
+      { shipping: { land: 'push', check: '', release: 'none', command: '' } },
+      { shipping: { land: 'push', check: 'make check', release: 'none', command: '' } },
+      { shipping: { land: 'push', check: 'make check', release: 'tag', command: '' } },
+      { shipping: { land: 'push', check: 'make check', release: 'tag', command: 'make release V={version}' } },
+    ]);
+    // Only the repositories of the workspace that is open can be asked.
+    expect(server.calls.map((c) => c.call)).not.toContain('GET /shipping/proposals');
+    expect(() => control('Different for a repository')).toThrow();
+  });
+
+  it('keeps a command that the server does not take, and says why', async () => {
+    const tag = { land: 'here', check: '', release: 'tag', command: '' } as const;
+    useWorkspacesStore().workspaces = [{ ...two, shipping: tag }];
+    await dialog({ 'PUT /api/workspaces/two': new Refusal(422, 'The command needs {version}.') });
+    await fill(field('Command that makes the release'), 'make release');
+    expect(alerts().join()).toContain('The command needs {version}.');
+    expect((field('Command that makes the release') as HTMLInputElement).value).toBe('make release');
+  });
+
+  it('lets one repository differ, and follow the others again', async () => {
+    const both = { ...two, folders: ['/srv/api', '/srv/web'], shipping: { land: 'push', check: '', release: 'none', command: '' } as const };
+    useWorkspacesStore().workspaces = [both];
+    const { server } = await dialog({ 'PUT /api/workspaces/two': ({ shipping_of }: Partial<Workspace>) => ({ ...both, shipping_of }) });
+    await press('Different for a repository');
+    await press(/^web/);
+    const web = document.querySelector('[aria-label="How web ships"]')!;
+    await press('How work lands', web);
+    await press('by a pull request');
+    await press('Ship web like the others');
+    expect(server.sent('PUT /api/workspaces/two')).toEqual([
+      { shipping_of: { '/srv/web': both.shipping } },
+      { shipping_of: { '/srv/web': { ...both.shipping, land: 'pull' } } },
+      { shipping_of: {} },
+    ]);
+    expect(document.querySelector('[aria-label="How web ships"]')).toBeNull();
   });
 
   it('never takes the last folder away', async () => {

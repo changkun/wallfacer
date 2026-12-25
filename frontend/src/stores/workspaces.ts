@@ -9,7 +9,7 @@ import { useUiStore } from './ui';
 import { onReturn } from '../lib/connection';
 import { workspaceLabel, workspaceNames } from '../lib/workspaceName';
 import type { TaskCounts, Workspace, WorkspaceState } from '../api/types';
-import type { PickedFolder } from '../api/types.gen';
+import type { PickedFolder, Shipping } from '../api/types.gen';
 
 export const useWorkspacesStore = defineStore('workspaces', () => {
   const opened = useOpenWorkspaceStore();
@@ -81,7 +81,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     }
   }
 
-  /** Renames a workspace, or changes its folders or limits. What it has done stays with it. */
+  /** Renames a workspace, or changes its folders, its limits or how it ships. What it has done stays with it. */
   async function update(
     id: string,
     patch: {
@@ -89,6 +89,8 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
       folders?: string[];
       max_parallel?: number | null;
       max_test_parallel?: number | null;
+      shipping?: Shipping;
+      shipping_of?: Record<string, Shipping>;
     },
   ): Promise<Workspace> {
     error.value = null;

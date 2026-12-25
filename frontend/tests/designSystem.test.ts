@@ -233,6 +233,7 @@ describe('primitives.css defines the shared classes', () => {
       'OverviewTab.vue .overview__raw, .overview__problem > pre',
       'PullRequest.vue .pull__command > code',
       'ReleaseDialog.vue .release__error pre',
+      'ShippingSentence.vue .sentence__command',
       'StepList.vue .steps__line > code',
       'StepList.vue .steps__step > pre',
       'TranscriptView.vue .transcript__raw',
