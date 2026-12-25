@@ -174,3 +174,15 @@ it('saves with the Enter key', async () => {
   await key(input, 'Enter');
   expect(saved()).toEqual([{ max_test_parallel_tasks: 4 }]);
 });
+
+it('counts the tasks of the workspace that is open', async () => {
+  let waiting = 3;
+  await open('/settings?tab=about', {
+    'GET /api/debug/runtime': () => ({ active_containers: 0, go_heap_alloc_bytes: 1, task_states: { waiting }, container_circuit: { state: 'closed', failures: 0 } }),
+  });
+  expect(document.body.textContent).toContain('3 waiting');
+  waiting = 8;
+  useConfigStore().server = { ...CONFIG, workspace_id: 'other' } as unknown as ServerConfig;
+  await settle();
+  expect(document.body.textContent).toContain('8 waiting');
+});

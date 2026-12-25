@@ -9,6 +9,7 @@ import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 import { bytes, count, plural } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
+import { useConfigStore } from '../stores/config';
 import SettingsCard from './SettingsCard.vue';
 
 interface Runtime {
@@ -21,7 +22,8 @@ interface Runtime {
 const version = window.__WALLFACER__?.version;
 const address = window.location.origin;
 
-const runtime = useResource((signal) => api<Runtime>('GET', '/api/debug/runtime', undefined, signal));
+const config = useConfigStore();
+const runtime = useResource((signal) => api<Runtime>('GET', '/api/debug/runtime', undefined, signal), { forgetOn: [() => config.workspaceId] });
 const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
   .filter((s) => runtime.data.value?.task_states[s])
   .map((s) => `${count(runtime.data.value!.task_states[s])} ${TASK_STATUS[s].label.toLowerCase()}`)

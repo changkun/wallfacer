@@ -146,3 +146,15 @@ it('takes the numbers of the last period away when those of the next cannot be l
   expect(alerts()[0]).toContain('The costs could not be loaded.');
   expect(document.querySelector('table')).toBeNull();
 });
+
+it('shows the numbers of the workspace that is open', async () => {
+  let answer: unknown = SPENDING;
+  await open('/analytics', { 'GET /api/stats': () => answer });
+  answer = new Refusal(500, 'No answer.');
+  useConfigStore().server = { workspace_id: 'other', agent_session_window_days: 30 } as ServerConfig;
+  await settle();
+  expect(document.querySelector('table')).toBeNull();
+  answer = { ...SPENDING, task_count: 77 };
+  await press('Try again');
+  expect(tiles().Tasks).toBe('77');
+});
