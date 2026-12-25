@@ -645,6 +645,11 @@ you could do before you can still do.
   or a delegating fleet, stops them. They went on asking the model, at a cost,
   until they were done.
 
+- After agents could not be started several times in a row, tasks start again
+  once the cause is gone. The automation took the single trial for itself, and
+  nothing started until the server was restarted. While that trial is open, only
+  one task is started for it.
+
 ## v0.6.1 - 2026-09-26
 
 ### Fixed

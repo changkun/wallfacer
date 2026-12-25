@@ -6,6 +6,7 @@ package runner
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -771,5 +772,44 @@ func TestTitleModelFromEnv_FallsBackToDefaultModel(t *testing.T) {
 	result := r.titleModelFromEnvForSandbox(harness.Claude)
 	if result != "claude-opus-4-5" {
 		t.Errorf("titleModelFromEnvForSandbox fallback = %q, want %q", result, "claude-opus-4-5")
+	}
+}
+
+// TestLaunchBreakerAllow_LeavesTheTrial checks the way back after agents could
+// not be started: the automation asks whether an agent could be, and the launch
+// that follows is still let through. One that is stopped in the middle does not
+// keep others from being tried.
+func TestLaunchBreakerAllow_LeavesTheTrial(t *testing.T) {
+	t.Parallel()
+	_, r := setupRunnerWithCmd(t, nil, fakeCmdScript(t, happyHeadlessStdout, 0))
+	now := time.Now()
+	r.launchCB = circuitbreaker.New(1, time.Minute, circuitbreaker.WithClock(func() time.Time { return now }))
+	launch := func(ctx context.Context) error {
+		_, err := r.runOn(ctx, harness.Claude, agentRun{role: "test", prompt: "go", breaker: r.launchCB, model: func(harness.ID) string { return "" }})
+		return err
+	}
+	r.launchCB.RecordFailure()
+	if r.LaunchBreakerAllow() {
+		t.Fatal("an agent may be started right after the failure")
+	}
+
+	now = now.Add(2 * time.Minute)
+	for range 2 { // asking twice is no different
+		if !r.LaunchBreakerAllow() {
+			t.Fatal("no trial after the pause")
+		}
+	}
+	stopped, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := launch(stopped); !errors.Is(err, context.Canceled) {
+		t.Fatalf("the trial that was stopped = %v", err)
+	}
+
+	now = now.Add(2 * time.Minute)
+	if !r.LaunchBreakerAllow() {
+		t.Fatal("no other trial after one that was stopped")
+	}
+	if err := launch(t.Context()); err != nil || r.LaunchBreakerOpen() {
+		t.Errorf("the second trial = %v, breaker %s, want it closed", err, r.LaunchBreakerState())
 	}
 }
