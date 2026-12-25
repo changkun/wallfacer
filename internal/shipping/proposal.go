@@ -44,9 +44,10 @@ func (s Source) Propose(ctx context.Context, chosen workspace.Shipping) (Proposa
 	p := Proposal{Folder: s.Folder, Name: s.Name, Shipping: chosen}
 	rules := s.Known.State.Rules
 	switch {
+	case chosen.Land.ByPull():
 	case rules.Queue:
-		p.Shipping.Land, p.Reasons = workspace.LandQueue, append(p.Reasons, BecauseQueue)
-	case rules.Pull && chosen.Land != workspace.LandQueue:
+		p.Shipping.Land, p.Reasons = workspace.LandPullAuto, append(p.Reasons, BecauseQueue)
+	case rules.Pull:
 		p.Shipping.Land, p.Reasons = workspace.LandPull, append(p.Reasons, BecausePullOnly)
 	}
 	switch {

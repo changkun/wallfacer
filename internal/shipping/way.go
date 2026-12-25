@@ -94,12 +94,12 @@ func (s Source) Way(ctx context.Context, w Work, chosen workspace.Shipping) (Way
 		way.Pull = s.pullOf(w, pull)
 	}
 	landed := w.Tip != "" && (chosen.Land == workspace.LandHere || isAncestor(ctx, s.Folder, w.Tip, s.Sent))
-	byPull := chosen.Land == workspace.LandPull || chosen.Land == workspace.LandQueue || w.PullID != "" || open
+	byPull := chosen.Land.ByPull() || w.PullID != "" || open
 	if byPull {
 		way.Stages = append(way.Stages, Stage{Name: StagePull, State: s.pullStage(w, open, landed)})
 	}
 	if byPull && !landed {
-		way.Stages = append(way.Stages, inReview(way.Pull, chosen.Land == workspace.LandQueue)...)
+		way.Stages = append(way.Stages, inReview(way.Pull, chosen.Land == workspace.LandPullAuto && s.Known.State.Rules.Queue)...)
 	}
 	way.Stages = append(way.Stages,
 		Stage{Name: StageBranch, State: branchStage(w, byPull, landed)},

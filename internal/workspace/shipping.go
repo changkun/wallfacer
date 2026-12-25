@@ -18,14 +18,16 @@ type Land string
 
 // The ways to land.
 const (
-	LandHere  Land = "here"  // the branch on this computer
-	LandPush  Land = "push"  // a push to the branch on the remote
-	LandPull  Land = "pull"  // a pull request that is merged
-	LandQueue Land = "queue" // a pull request that goes through a merge queue
+	LandHere Land = "here" // the branch on this computer
+	LandPush Land = "push" // a push to the branch on the remote
+	LandPull Land = "pull" // a pull request that somebody merges
+	// LandPullAuto is a pull request that is merged as soon as the rules of its
+	// repository are met, through the merge queue where there is one.
+	LandPullAuto Land = "pull_auto"
 )
 
 // ByPull reports whether the host merges the work, and not wallfacer.
-func (l Land) ByPull() bool { return l == LandPull || l == LandQueue }
+func (l Land) ByPull() bool { return l == LandPull || l == LandPullAuto }
 
 // Release is what makes a release of the work that is on the branch.
 //
@@ -75,7 +77,7 @@ func (s Shipping) tidy() Shipping {
 
 func (s Shipping) valid() error {
 	switch {
-	case !slices.Contains([]Land{LandHere, LandPush, LandPull, LandQueue}, s.Land):
+	case !slices.Contains([]Land{LandHere, LandPush, LandPull, LandPullAuto}, s.Land):
 		return fmt.Errorf("%w: %q", ErrLand, s.Land)
 	case !slices.Contains([]Release{ReleaseNone, ReleaseLanding, ReleaseTag}, s.Release):
 		return fmt.Errorf("%w: %q", ErrRelease, s.Release)

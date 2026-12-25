@@ -11,7 +11,7 @@ import (
 var (
 	unchosen = Shipping{Land: LandHere, Release: ReleaseNone}
 	byPush   = Shipping{Land: LandPush, Check: "make check", Release: ReleaseTag, Command: "make release V={version}"}
-	byQueue  = Shipping{Land: LandQueue, Release: ReleaseLanding}
+	byQueue  = Shipping{Land: LandPullAuto, Release: ReleaseLanding}
 )
 
 func choose(all Shipping, of map[string]Shipping) func(*Workspace) {

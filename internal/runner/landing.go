@@ -682,10 +682,10 @@ func (l *landing) canPublish(parts []*part) error {
 // publishers has one function for each way in which work gets to others. The
 // steps before are the same for all of them.
 var publishers = map[workspace.Land]func(*landing, context.Context, *part) error{
-	workspace.LandHere:  func(*landing, context.Context, *part) error { return nil }, // there are no others
-	workspace.LandPush:  (*landing).push,
-	workspace.LandPull:  (*landing).propose,
-	workspace.LandQueue: (*landing).propose, // whoever watches the host puts it into the queue
+	workspace.LandHere:     func(*landing, context.Context, *part) error { return nil }, // there are no others
+	workspace.LandPush:     (*landing).push,
+	workspace.LandPull:     (*landing).propose,
+	workspace.LandPullAuto: (*landing).propose, // whoever watches the host has it merged
 }
 
 func (l *landing) publish(ctx context.Context, p *part) error {

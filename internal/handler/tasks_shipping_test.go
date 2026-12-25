@@ -87,7 +87,7 @@ func TestTaskShipping_ByAPushToATag(t *testing.T) {
 
 func TestTaskShipping_ByAPullRequestToAnEnvironment(t *testing.T) {
 	t.Parallel()
-	f := newShippingFixture(t, workspace.Shipping{Land: workspace.LandQueue, Release: workspace.ReleaseLanding})
+	f := newShippingFixture(t, workspace.Shipping{Land: workspace.LandPullAuto, Release: workspace.ReleaseLanding})
 	start := git(t, f.repo, "rev-parse", "HEAD")
 	f.deploys = []map[string]any{{"commitOid": start, "environment": "production", "state": "ACTIVE"}}
 	id := f.seedWith(t, store.TaskStatusWaiting, "", f.repo, addWorktree(t, f.repo, "task/x"))
@@ -101,6 +101,8 @@ func TestTaskShipping_ByAPullRequestToAnEnvironment(t *testing.T) {
 	checks := func(state string) map[string]any {
 		return map[string]any{"contexts": map[string]any{"checkRunCountsByState": []map[string]any{{"state": state, "count": 1}}}}
 	}
+	f.wantWay(t, id, "pull done, branch ahead, deployed ahead production")
+	f.queue = map[string]any{"id": "Q"}
 	f.wantWay(t, id, "pull done, queue ahead, branch ahead, deployed ahead production")
 	if ways := f.ways(t, id); ways[0].Pull == nil || ways[0].Pull.Number != 8 {
 		t.Errorf("the pull request is %+v", ways[0].Pull)

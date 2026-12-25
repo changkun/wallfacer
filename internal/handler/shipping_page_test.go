@@ -260,9 +260,11 @@ func TestShippingProposals_FollowTheRulesOfTheBranch(t *testing.T) {
 	f.queue = map[string]any{"id": "Q"}
 	f.connect("me") // forgets what GitHub said before
 	wantReply(t, f.do(http.MethodGet, "/shipping/proposals", ""), http.StatusOK,
-		`"shipping":{"land":"queue","check":"","release":"none","command":""},"reasons":["queue"]`)
-	f.choose(t, workspace.Shipping{Land: workspace.LandQueue, Release: workspace.ReleaseNone})
-	wantReply(t, f.do(http.MethodGet, "/shipping/proposals", ""), http.StatusOK, `{"proposals":[]}`)
+		`"shipping":{"land":"pull_auto","check":"","release":"none","command":""},"reasons":["queue"]`)
+	for _, land := range []workspace.Land{workspace.LandPullAuto, workspace.LandPull} { // who merges is for the person to say
+		f.choose(t, workspace.Shipping{Land: land, Release: workspace.ReleaseNone})
+		wantReply(t, f.do(http.MethodGet, "/shipping/proposals", ""), http.StatusOK, `{"proposals":[]}`)
+	}
 }
 
 func TestShippingPage_SeveralFolders(t *testing.T) {

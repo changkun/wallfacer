@@ -52,7 +52,7 @@ func TestARepositoryProposesHowItShips(t *testing.T) {
 		},
 		"a queue, and each commit is deployed": {
 			known: branchOf(github.Rules{Pull: true, Queue: true}, 3), chosen: here,
-			want:    workspace.Shipping{Land: workspace.LandQueue, Check: "make check", Release: workspace.ReleaseLanding},
+			want:    workspace.Shipping{Land: workspace.LandPullAuto, Check: "make check", Release: workspace.ReleaseLanding},
 			reasons: []shipping.Reason{shipping.BecauseQueue, shipping.BecauseDeploys},
 		},
 		"few are deployed":        {known: branchOf(github.Rules{}, 2), chosen: here, want: here},

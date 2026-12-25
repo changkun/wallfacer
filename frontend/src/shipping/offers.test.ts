@@ -49,7 +49,7 @@ test('a proposal that was put aside is not shown again, and another one is', asy
   await open(aPage(), answers);
   expect(offers()).toEqual([]);
   document.body.innerHTML = '';
-  proposals[0] = proposal('tally', { shipping: { ...byPull, land: 'queue' }, reasons: ['queue'] });
+  proposals[0] = proposal('tally', { shipping: { ...byPull, land: 'pull_auto' }, reasons: ['queue'] });
   await open(aPage(), answers);
   expect(offers()[0]).toContain('The branch has a merge queue.');
   expect(control('Not now')).toBeTruthy();

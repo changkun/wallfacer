@@ -561,6 +561,11 @@ export interface Landing {
    */
   on_host?: boolean;
   /**
+   * ByMerge is set when only a merge on the host has accepted the work. What was
+   * not in the pull request still waits for its person.
+   */
+  by_merge?: boolean;
+  /**
    * Stop is why the work has left the line for a person to decide. The task
    * waits then, and has no place in the line.
    */
@@ -1168,7 +1173,7 @@ export interface ShippingFailure {
 }
 
 /** Land is the way in which accepted work gets onto its branch. */
-export type ShippingLand = 'here' | 'pull' | 'push' | 'queue';
+export type ShippingLand = 'here' | 'pull' | 'pull_auto' | 'push';
 
 /** A Page shows where accepted work is, for all repositories of a workspace. */
 export interface ShippingPage {
@@ -1775,7 +1780,10 @@ export interface Task {
   landing?: Landing;
   /** Pulls are, by folder, the pull requests that the work is in. */
   pulls?: Record<string, PullRef>;
-  /** Told names what the agent was told about the work on its host. */
+  /**
+   * Told names what the host has said about the work and was passed on: to the
+   * agent, or to the line.
+   */
   told?: string[];
   /** of the commit that a landing makes of what is uncommitted */
   commit_message?: string;

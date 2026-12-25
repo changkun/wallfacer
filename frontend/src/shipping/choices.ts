@@ -6,7 +6,7 @@ export type Proposal = Full<ShippingProposal>;
 
 /** What follows "Work lands". */
 export const LANDS: Record<ShippingLand, string> = {
-  here: 'on this computer', push: 'by a push', pull: 'by a pull request', queue: 'through the merge queue',
+  here: 'on this computer', push: 'by a push', pull: 'by a pull request', pull_auto: 'by a pull request that merges itself',
 };
 export const RELEASES: Record<ShippingWhen, string> = {
   none: 'Nothing is released', landing: 'Each landing is released', tag: 'A tag is a release',
