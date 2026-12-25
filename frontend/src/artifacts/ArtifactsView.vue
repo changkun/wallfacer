@@ -3,8 +3,7 @@
 // the workspace, one at a time, as they look in a browser.
 import { computed, onScopeDispose, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import type { ArtifactInfo, ArtifactList } from '../api/types';
-import { api } from '../api/client';
+import type { ArtifactInfo } from '../api/types';
 import { ago, bytes, dateTime } from '../lib/format';
 import { basename } from '../lib/paths';
 import { useNow } from '../lib/useNow';
@@ -14,6 +13,7 @@ import AppSelect from '../ui/AppSelect.vue';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import { useResource } from '../ui/resource';
+import { loadArtifacts } from './artifactList';
 
 const LOOK_AGAIN = 5000;
 
@@ -22,13 +22,7 @@ const router = useRouter();
 const config = useConfigStore();
 const now = useNow();
 
-const isPage = (a: ArtifactInfo) => /\.html?$/i.test(a.name);
-const list = useResource(async (signal) => {
-  const { artifacts } = await api<ArtifactList>('GET', '/api/artifacts', undefined, signal);
-  const files = artifacts ?? [];
-  // The server puts the newest first; what the pages are made of comes last.
-  return [...files.filter(isPage), ...files.filter((a) => !isPage(a))];
-}, { forgetOn: [() => config.workspaceId] });
+const list = useResource(loadArtifacts, { forgetOn: [() => config.workspaceId] });
 
 const look = () => { if (document.visibilityState !== 'hidden') void list.reload(); };
 const timer = setInterval(look, LOOK_AGAIN);
