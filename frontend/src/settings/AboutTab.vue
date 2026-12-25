@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // What runs here: the version and its address, and how the server is doing.
-import { computed } from 'vue';
+import { computed, onActivated } from 'vue';
 import { api } from '../api/client';
 import type { TaskStatus } from '../api/types';
 import AppIcon from '../ui/AppIcon.vue';
@@ -24,6 +24,8 @@ const address = window.location.origin;
 
 const config = useConfigStore();
 const runtime = useResource((signal) => api<Runtime>('GET', '/api/debug/runtime', undefined, signal), { forgetOn: [() => config.workspaceId] });
+// The tab stays alive while another is looked at, and its numbers grow old.
+onActivated(() => { if (!runtime.loading.value) void runtime.reload(); });
 const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
   .filter((s) => runtime.data.value?.task_states[s])
   .map((s) => `${count(runtime.data.value!.task_states[s])} ${TASK_STATUS[s].label.toLowerCase()}`)
