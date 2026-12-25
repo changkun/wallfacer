@@ -327,3 +327,19 @@ describe('what a word can become', () => {
     expect(document.querySelector('[role="alert"]')!.textContent).toContain('The files could not be loaded.');
   });
 });
+
+describe('a text that changes from outside', () => {
+  it('leaves the cursor where somebody writes when something is put before their words', async () => {
+    const value = await write('my wo|rds');
+    value.value = 'A summary.\n\nmy words';
+    await settle();
+    expect(marked()).toBe('A summary.\n\nmy wo|rds');
+  });
+
+  it('begins anew with another text', async () => {
+    const value = await write('my wo|rds');
+    value.value = 'other';
+    await settle();
+    expect(marked()).toBe('other|');
+  });
+});

@@ -10,6 +10,7 @@ const tools = shared(getStored(TOOLS) !== 'off');
 <script setup lang="ts">
 // A field for Markdown. It looks as it reads while it is written, and what it holds
 // is the text as typed. The row of tools above it can be put away.
+import { Transaction } from '@codemirror/state';
 import { EditorView, type ViewUpdate } from '@codemirror/view';
 import { onBeforeUnmount, onMounted, ref, shallowRef, useId, watch, nextTick } from 'vue';
 import AppIcon from '../AppIcon.vue';
@@ -86,7 +87,16 @@ function begin() {
   view.setState(fresh(view.hasFocus));
   formats.value = formatsAt(view.state);
 }
-watch(() => props.modelValue, (to) => { if (to !== textOf()) begin(); });
+/** Text that comes in front of what somebody writes at this moment leaves the cursor in their words. */
+function putBefore(before: string) {
+  view.dispatch({ changes: { from: 0, insert: before }, annotations: Transaction.addToHistory.of(false) });
+}
+watch(() => props.modelValue, (to) => {
+  const now = textOf();
+  if (to === now) return;
+  if (now && view.hasFocus && to.endsWith(now)) putBefore(to.slice(0, -now.length));
+  else begin();
+});
 watch(() => [props.label, props.placeholder], begin);
 
 function use(format: Format) {
