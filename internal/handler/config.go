@@ -432,11 +432,29 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		h.reloadGroupLimits()
 	}
-	h.applyBoolToggle(req.Autoimplement, h.SetAutoimplement, h.AutoimplementEnabled, h.tryAutoPromote)
-	h.applyBoolToggle(req.Autotest, h.SetAutotest, h.AutotestEnabled, h.tryAutoTest)
-	h.applyBoolToggle(req.Autosubmit, h.SetAutosubmit, h.AutosubmitEnabled, h.tryAutoSubmit)
-	h.applyBoolToggle(req.Autosync, h.SetAutosync, h.AutosyncEnabled, h.checkAndSyncWaitingTasks)
-	h.applyBoolToggle(req.Review, h.SetReview, h.ReviewEnabled, h.tryAutoReview)
+	// All switches are set before the first pass starts: a pass that submits must
+	// know that the same request asks for reviews.
+	var passes []func(context.Context)
+	for _, sw := range []struct {
+		wanted *bool
+		set    func(bool)
+		pass   func(context.Context)
+	}{
+		{req.Autoimplement, h.SetAutoimplement, h.tryAutoPromote},
+		{req.Autotest, h.SetAutotest, h.tryAutoTest},
+		{req.Autosubmit, h.SetAutosubmit, h.tryAutoSubmit},
+		{req.Autosync, h.SetAutosync, h.checkAndSyncWaitingTasks},
+		{req.Review, h.SetReview, h.tryAutoReview},
+	} {
+		if sw.wanted == nil {
+			continue
+		}
+		sw.set(*sw.wanted)
+		if *sw.wanted {
+			passes = append(passes, sw.pass)
+		}
+	}
+	h.startPasses(passes)
 	// Persist any toggle changes to the viewed group so switching away
 	// and back does not reset the user's automation choices, and a
 	// different group on this server stays manual unless the user turns
@@ -448,21 +466,13 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, h.automationSwitches())
 }
 
-// applyBoolToggle applies a tri-state bool field from a config update: when
-// reqVal is non-nil it stores the value, and if the feature is then enabled it
-// kicks an immediate background pass via onEnable.
+// startPasses runs each pass of the automation once in the background. It has a
+// context of its own and not the request's: it outlives the request, and what it
+// records is the automation's doing and carries no caller.
 //
-// The pass runs under a context of its own and not the request's: it outlives
-// the request, and what it records is the automation's doing and carries no
-// caller.
-//
-//nolint:contextcheck // the background pass outlives the request that enabled it
-func (h *Handler) applyBoolToggle(reqVal *bool, set func(bool), enabled func() bool, onEnable func(context.Context)) {
-	if reqVal == nil {
-		return
-	}
-	set(*reqVal)
-	if enabled() {
-		h.goBackground("automation-enabled", func() { onEnable(context.Background()) })
+//nolint:contextcheck // the passes outlive the request that switched them on
+func (h *Handler) startPasses(passes []func(context.Context)) {
+	for _, pass := range passes {
+		h.goBackground("automation-enabled", func() { pass(context.Background()) })
 	}
 }

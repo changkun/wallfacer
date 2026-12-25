@@ -1,0 +1,72 @@
+package oauth
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
+
+// server answers the requests for a token with one refusal after the other,
+// and with a token once there is none left.
+func server(t *testing.T, refusals ...string) *Client {
+	t.Helper()
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if len(refusals) == 0 {
+			fmt.Fprint(w, `{"access_token": "secret", "expires_in": 3600}`)
+			return
+		}
+		w.WriteHeader(http.StatusBadRequest)
+		fmt.Fprintf(w, `{"error": %q}`, refusals[0])
+		refusals = refusals[1:]
+	}))
+	t.Cleanup(s.Close)
+	return &Client{Server: s.URL, ID: "tally", HTTP: s.Client()}
+}
+
+// waits records how long PollToken waits instead of waiting.
+func waits(t *testing.T) *[]time.Duration {
+	t.Helper()
+	var all []time.Duration
+	real := wait
+	wait = func(_ context.Context, d time.Duration) error { all = append(all, d); return nil }
+	t.Cleanup(func() { wait = real })
+	return &all
+}
+
+func TestPollTokenUntilTheCodeIsTyped(t *testing.T) {
+	waited := waits(t)
+	c := server(t, "authorization_pending", "authorization_pending")
+	token, err := c.PollToken(context.Background(), DeviceCode{Interval: 5})
+	if err != nil || token.Access != "secret" {
+		t.Fatalf("PollToken = %+v, %v", token, err)
+	}
+	if len(*waited) != 3 {
+		t.Errorf("waited %d times, want 3", len(*waited))
+	}
+}
+
+func TestPollTokenSlowsDown(t *testing.T) {
+	waited := waits(t)
+	c := server(t, "slow_down", "slow_down")
+	if _, err := c.PollToken(context.Background(), DeviceCode{Interval: 5}); err != nil {
+		t.Fatal(err)
+	}
+	want := []time.Duration{5 * time.Second, 10 * time.Second, 15 * time.Second}
+	for i, d := range want {
+		if (*waited)[i] != d {
+			t.Errorf("wait %d is %s, want %s", i+1, (*waited)[i], d)
+		}
+	}
+}
+
+func TestPollTokenAfterTheCodeExpired(t *testing.T) {
+	waits(t)
+	c := server(t, "expired_token")
+	if _, err := c.PollToken(context.Background(), DeviceCode{Interval: 5}); !errors.Is(err, ErrExpired) {
+		t.Errorf("err = %v, want ErrExpired", err)
+	}
+}

@@ -1,0 +1,4 @@
+- `slow_down` makes the interval five seconds longer each time.
+- An expired code ends with a sentence that says what to do.
+- The tests cover the three refusals and do not wait for real.
+- Neither the token nor the device code is printed.

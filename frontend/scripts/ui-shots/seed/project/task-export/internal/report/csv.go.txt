@@ -1,0 +1,30 @@
+package report
+
+import (
+	"encoding/csv"
+	"io"
+	"strconv"
+	"time"
+
+	"example.com/tally/internal/entries"
+)
+
+// CSV writes one line for each day and project of the week that now is in.
+func CSV(w io.Writer, all []entries.Entry, now time.Time) error {
+	out := csv.NewWriter(w)
+	if err := out.Write([]string{"date", "project", "hours"}); err != nil {
+		return err
+	}
+	from := WeekStart(now)
+	for day := range 7 {
+		start := from.AddDate(0, 0, day)
+		for _, row := range between(all, start, start.AddDate(0, 0, 1), now) {
+			hours := strconv.FormatFloat(row.Total.Hours(), 'f', 2, 64)
+			if err := out.Write([]string{start.Format("2006-01-02"), row.Project, hours}); err != nil {
+				return err
+			}
+		}
+	}
+	out.Flush()
+	return out.Error()
+}
