@@ -3,7 +3,7 @@ import { h, ref } from 'vue';
 import type { ServerConfig } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useDialogStore } from '../ui/dialog';
-import { alerts, control, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, control, fill, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
 import SystemPromptsManager from './SystemPromptsManager.vue';
 
 async function open(answers: Record<string, unknown> = {}) {
@@ -26,12 +26,8 @@ async function open(answers: Record<string, unknown> = {}) {
   await settle();
   return { server, shown, router };
 }
-const area = () => document.querySelector('textarea')!;
-async function write(text: string) {
-  area().value = text;
-  area().dispatchEvent(new Event('input'));
-  await settle();
-}
+const area = () => document.querySelector('[role="textbox"]')!;
+const write = (text: string) => fill(area(), text);
 async function choose(label: string) {
   await press('System prompt');
   await press(new RegExp(`^${label}`));
@@ -39,11 +35,11 @@ async function choose(label: string) {
 
 it('shows each prompt by what it is for, and which are changed', async () => {
   await open();
-  expect(area().value).toBe('My title');
+  expect(textIn(area())).toBe('My title');
   expect(control('System prompt').textContent).toContain('Write a title');
   expect(document.body.textContent).not.toContain('commit_message');
   await choose('Write a commit message');
-  expect(area().value).toBe('Write a message for {{.Prompt}}.');
+  expect(textIn(area())).toBe('Write a message for {{.Prompt}}.');
 });
 
 it('saves a changed prompt', async () => {
@@ -65,7 +61,7 @@ it('keeps what is typed while the prompt is saved', async () => {
   await write('Shorter. And in English.');
   answer();
   await settle();
-  expect(area().value).toBe('Shorter. And in English.');
+  expect(textIn(area())).toBe('Shorter. And in English.');
 });
 
 it('asks before the page is left with unsaved text', async () => {
@@ -83,7 +79,7 @@ it('says what is wrong with a prompt that cannot be used, and keeps the text', a
   await write('{{.Prompt');
   await press('Save');
   expect(alerts()).toEqual(['The prompt was not saved. Line 1: a "}}" is missing.']);
-  expect(area().value).toBe('{{.Prompt');
+  expect(textIn(area())).toBe('{{.Prompt');
 });
 
 it('restores the original after asking', async () => {
@@ -92,7 +88,7 @@ it('restores the original after asking', async () => {
   expect(server.sent('DELETE /api/system-prompts/title')).toEqual([]);
   useDialogStore().accept();
   await settle();
-  expect(area().value).toBe('The original');
+  expect(textIn(area())).toBe('The original');
 });
 
 it('asks before unsaved text is lost, on closing and on choosing another prompt', async () => {
@@ -107,7 +103,7 @@ it('asks before unsaved text is lost, on closing and on choosing another prompt'
   expect(dialog.active).not.toBeNull();
   dialog.dismiss();
   await settle();
-  expect(area().value).toBe('Half a sentence');
+  expect(textIn(area())).toBe('Half a sentence');
   await press('Close');
   dialog.accept();
   await settle();
@@ -119,12 +115,11 @@ it('says so when the prompts cannot be loaded', async () => {
   expect(alerts()[0]).toContain('The system prompts could not be loaded. The folder cannot be read.');
 });
 
-it('shows the tags of a prompt in the preview, and runs nothing in it', async () => {
+it('shows a prompt as it reads, and its tags as text', async () => {
   await open();
   await write('# Goal\n\n<task_context>\n\n<img src=x onerror=alert(1)>');
-  await press('Preview');
-  const shown = document.querySelector('[aria-label="Preview"]')!;
-  expect(shown.querySelector('h1')!.textContent).toBe('Goal');
-  expect(shown.textContent!.replaceAll('\u2060', '')).toContain('<task_context>');
-  expect(shown.querySelector('img')).toBeNull();
+  const lines = [...area().querySelectorAll('.cm-line')].map((l) => l.textContent);
+  expect(lines[0]).toBe('Goal');
+  expect(lines[2]).toBe('<task_context>');
+  expect(area().querySelector('img[src="x"]')).toBeNull();
 });

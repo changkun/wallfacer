@@ -1,18 +1,18 @@
 <script setup lang="ts">
 // What Wallfacer tells its agents. Each text comes with Wallfacer until it is
 // changed here; the changed one is kept in a file of the settings folder.
-import { computed, nextTick, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { api } from '../api/client';
 import type { SystemPromptTemplate } from '../api/types';
-import { renderMarkdown } from '../lib/markdown';
 import { useConfigStore } from '../stores/config';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
-import AppSegments from '../ui/AppSegments.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import { useDialogStore } from '../ui/dialog';
 import LoadState from '../ui/LoadState.vue';
+import MarkdownField from '../ui/markdown/MarkdownField.vue';
 import { useResource } from '../ui/resource';
+import { matches } from '../ui/shortcuts';
 import { useUnsaved } from './unsaved';
 
 const emit = defineEmits<{ close: [] }>();
@@ -48,11 +48,6 @@ const text = computed({
   get: () => draft.value ?? current.value?.content ?? '',
   set: (typed) => { draft.value = typed === current.value?.content ? null : typed; },
 });
-const VIEWS = [{ value: 'text', label: 'Text' }, { value: 'preview', label: 'Preview' }] as const;
-const preview = ref(false);
-/** The prompts mark their parts with tags, which are to be read and not to act as HTML. */
-const asText = (markdown: string) => markdown.replace(/<(?=[a-z/!?])/gi, '<\u2060');
-const field = ref<HTMLTextAreaElement | null>(null);
 
 const saving = useAction(async (name: string) => {
   const sent = text.value;
@@ -86,10 +81,10 @@ async function restore() {
   });
   if (sure) await restoring.run(current.value.name);
 }
-async function show(as: 'text' | 'preview') {
-  preview.value = as === 'preview';
-  await nextTick();
-  field.value?.focus();
+function onKeydown(e: KeyboardEvent) {
+  if (!matches('submit', e)) return;
+  e.preventDefault();
+  if (draft.value !== null) void saving.run(current.value.name);
 }
 const busy = computed(() => saving.busy() || restoring.busy());
 const error = computed(() => saving.error.value || restoring.error.value);
@@ -103,15 +98,9 @@ const frame = ref<InstanceType<typeof AppDialog> | null>(null);
         <div class="prompts-bar">
           <AppSelect :model-value="current.name" :options="options" aria-label="System prompt" @update:model-value="choose" />
           <span v-if="current.has_override" class="pill pill-neutral">Changed</span>
-          <AppSegments class="prompts-view" label="View" :options="VIEWS" compact :model-value="preview ? 'preview' : 'text'" @update:model-value="show" />
         </div>
         <p class="prompts-when">{{ PROMPTS[current.name]?.when }} Wallfacer fills in what is between <code v-pre>{{ and }}</code>.</p>
-        <!-- eslint-disable-next-line vue/no-v-html -- see asText: no tag gets through -->
-        <div v-if="preview" class="prompts-text prompts-preview prose-content" tabindex="0" aria-label="Preview" v-html="renderMarkdown(asText(text))" />
-        <textarea
-          v-else ref="field" v-model="text" class="field mono prompts-text" spellcheck="false" :aria-label="labelOf(current.name)"
-          @keydown.enter.meta.prevent="draft !== null && saving.run(current.name)" @keydown.enter.ctrl.prevent="draft !== null && saving.run(current.name)"
-        />
+        <MarkdownField v-model="text" class="prompts-text" small :rows="16" :label="labelOf(current.name)" @keydown="onKeydown" />
         <p v-if="error" class="prompts-error" role="alert">{{ error }}</p>
         <p v-if="folder" class="prompts-when">Changed prompts are files in {{ folder }}.</p>
       </template>
@@ -131,9 +120,6 @@ const frame = ref<InstanceType<typeof AppDialog> | null>(null);
   align-items: center;
   gap: 10px;
 }
-.prompts-view {
-  margin-left: auto;
-}
 .prompts-when {
   margin: 10px 0;
   font-size: var(--fs-sm);
@@ -145,16 +131,7 @@ const frame = ref<InstanceType<typeof AppDialog> | null>(null);
   margin-bottom: 0;
 }
 .prompts-text {
-  height: 52vh;
-  min-height: 200px;
-  overflow-y: auto;
-}
-.prompts-preview {
-  box-sizing: border-box;
-  padding: 10px 14px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-sm);
-  font-size: var(--fs-base);
+  --md-max: 50vh;
 }
 .prompts-error {
   margin: 10px 0 0;
