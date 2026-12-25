@@ -100,6 +100,50 @@ Before you update:
   …/tasks/{id}/messages/{message}` and `POST …/tasks/{id}/stop`. A task has its
   unread messages in `inbox`.
 
+### Landing
+
+- Work that you accept waits in a line and lands in the order in which you accepted it.
+  The card says its place, such as "2nd for main", and then what is done with it.
+  **Take out** in its menu lets the task wait for you again.
+
+- Accepted work does not fail any more. After a conflict the agent of the task goes on
+  in its own session, others land meanwhile, and the task lands in its old place. If
+  you have to decide something, the task waits and says what. Tasks that failed when
+  their work was committed wait for you now, and can be accepted again.
+
+- Your own uncommitted changes are left alone. Wallfacer put them into the stash of git
+  to merge, and took them out again. When they are in the way of a task, the task says
+  in which files.
+
+- Work goes onto the branch that was checked out when the task started. It went onto
+  the one that was checked out at the moment of the merge.
+
+- **Shipping**, in the settings of a workspace, says how work lands: on this computer, or
+  by a push. With a push, Wallfacer first gets the newest commits of the remote, and
+  tries again when somebody else was faster. If your branch and the remote have both
+  gone on, nothing lands there until you press **Rebase my commits** below the branch.
+
+- A workspace can have a command that has to pass before work lands, such as
+  `make check`. It runs on the work together with all that landed before it.
+
+- The result of a test says how many changes of others came in after it.
+
+- In a folder without git, a file that you changed while the task ran is not
+  overwritten. The agent brings both versions together, and you accept the result.
+
+- `WALLFACER_AUTO_PUSH` is gone, and with it the switch **Push** and the number of commits
+  before a push. If it was on, all your workspaces land by a push after the update, and
+  the line is removed from your settings file. If that cannot be done, Wallfacer does
+  not start and says why, so that no work stays here unnoticed.
+
+- Commits of a chat to your specs are pushed only in a workspace that lands by a push.
+
+- API: `POST /api/tasks/{id}/take-out` takes a task out of the line, and
+  `POST /api/tasks/{id}/done` takes a `message` for the commit. `GET` and `POST
+  /api/git/line-questions` tell why nothing lands in a repository, and settle it. A task
+  has `landing`, `targets` and `tested`. `PUT /api/config` is gone: the only thing it
+  still changed was the push.
+
 ### Search
 
 - `Cmd+K` opens a larger panel. Before anything is typed it shows the tasks and chats
@@ -264,10 +308,6 @@ Before you update:
   `in_progress`, `backlog` and `cancelled` can be set; others left a task without
   an agent, or an agent at work on a task that seemed to wait. A request whose
   status is refused changes nothing else either.
-
-- When your uncommitted changes in a folder do not fit with what a task merged,
-  the timeline of the task says so and how to get them back. Git kept them in its
-  stash, and nothing told you.
 
 - The agent that resolves a conflict is told correctly which side of it is the
   task's. It was told the opposite.

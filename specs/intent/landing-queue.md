@@ -1,16 +1,20 @@
 ---
 title: "Landing Queue: From Accepted to Merged and Pushed"
-status: drafted
+status: complete
 depends_on: []
 affects:
-  - internal/runner/commit.go
+  - internal/runner/line.go
+  - internal/runner/landing.go
+  - internal/runner/target.go
   - internal/runner/sync.go
   - internal/runner/recovery.go
-  - internal/handler/execute.go
+  - internal/store/landing.go
+  - internal/pkg/gitbranch/
+  - internal/pkg/foldercopy/
+  - internal/handler/task_landing.go
   - internal/handler/automation_submit.go
-  - internal/handler/git.go
-  - internal/store/models.go
   - internal/prompts/conflict.tmpl
+  - frontend/src/landing/
   - frontend/src/board/
   - frontend/src/task/
   - docs/
@@ -30,7 +34,8 @@ person as one question. Accepted work is never "failed".
 
 ## Problem
 
-Today "accept" starts a goroutine for each task, and these wait for a lock.
+This was the state before: "accept" started a goroutine for each task, and these waited
+for a lock.
 
 - **No order.** The lock gives no order, and nobody sees who waits for what.
 - **An agent works while the lock is held.** A conflict is resolved inside the merge,
@@ -89,7 +94,8 @@ the line is as it was. A landing that was interrupted starts from its first step
 which is safe because each step first looks at what git has.
 
 A task that comes back after a conflict takes its old place. After 3 tries it goes to
-the person.
+the person. A landing that has its turn keeps it, so a task that comes back does not
+push one aside that is on its way.
 
 ### One landing
 
@@ -118,9 +124,15 @@ back to step 2.
 |---|---|
 | Equal or behind | The remote's |
 | Ahead, by commits of the person or of chats about specs | The local one. They are pushed along, as today |
-| Both have commits of their own | Nothing yet. The line of this repository stops and asks once: "`main` here has 2 commits that are not on the remote, which has 5 others." with *Rebase my commits* and *I will do it* |
+| Both have commits of their own | Nothing yet. The line of this repository stops and asks once: "Nothing lands on `main`: it has 2 commits here that are not on the remote, which has 5 others." with *Rebase my commits* |
 
-Wallfacer does not rewrite commits of a person without asking.
+Wallfacer does not rewrite commits of a person without asking. There is no button for
+"I will do it", because it would do nothing: the server looks every 30 seconds whether
+the two sides fit together again. A remote that does not answer stops the line in the
+same way, and is asked again after 30 seconds or with *Ask again*.
+
+A problem of a repository stops its line, because it would stop each task after the
+first as well. A problem of a task takes that task out of the line.
 
 ### The person's folder
 
@@ -144,9 +156,9 @@ inside the merge, and "Sync" uses the same step.
 
 ### What was tested
 
-A test result stores the commit it was made for. If the base has moved since, it says
-"Passed, before 3 other changes came in". Whether that is good enough is decided by
-the workspace:
+A test result stores the commit of the target that the work was built on, and how many
+commits it was put on since. If there are any, it says "Test passed, before 3 other
+changes came in". Whether that is good enough is decided by the workspace:
 
 - **No command** (the default): the task lands. This is what happens today, only that
   it is now visible.
@@ -159,8 +171,11 @@ which is more than one person accepts.
 ### On screen
 
 A card in the line shows its place and step: "2nd for main", "Checking", "Pushing".
-A task can be taken out until step 5 begins. The branch menu shows the line of a
-repository and, if it stopped, the question.
+A task can be taken out until step 5 begins. The menu of a branch lists its line. If it
+stopped, the question stands below the branch and in each task that waits for it.
+
+A task that did not land says why in a few words on its card. The open task has the
+sentence and what git or the command said, above the buttons.
 
 ## Assumptions
 
@@ -175,8 +190,10 @@ repository and, if it stopped, the question.
   commit, and git is asked, not our own records.
 - No force push, to any branch.
 - Folders that are no repository have no target. Their changes are copied back in
-  step 6, and only if the folder did not change since the task began. Today a change
-  made meanwhile is overwritten.
+  step 6. A file that somebody else has changed since the task began is not
+  overwritten: the agent gets both versions and brings them together, and the person
+  looks at the result and accepts it again, because there is no history that would keep
+  what was there.
 
 ## What this changes in earlier decisions
 
@@ -214,13 +231,16 @@ With real repositories and a bare one as the remote:
   unchanged byte by byte.
 - The person switches the branch during a landing: the work is on the stored target.
 
-## Open questions
+## Decisions
 
-1. **Which is the default for a workspace with a remote?** Suggested: *this computer*,
-   because a push is visible to others and cannot be taken back.
-2. **A protected `main`** refuses each push. This is answered: a pull request is one
-   of the ways in [shipping](shipping.md). Until that is built, the task goes
-   to the person with what the remote said.
-3. **Must the check be an agent's test in some workspaces?** Suggested: no. A test by an
-   agent belongs before the acceptance. The check has to be quick and give the same
-   answer each time.
+1. **The default is *this computer***, also for a workspace with a remote, because a push
+   is visible to others and cannot be taken back.
+2. **A protected `main`** refuses each push, and the task goes to the person with what the
+   remote said. For such a branch there is a pull request, which is another way to land,
+   see [shipping](shipping.md).
+3. **The check is a command and never an agent's test.** A test by an agent belongs before
+   the acceptance. The check has to be quick and give the same answer each time.
+4. **Commits that a chat makes to specs are pushed only where work lands by a push.** The
+   remote gets nothing else from a workspace that did not choose it.
+5. **The server does not start when it cannot move `WALLFACER_AUTO_PUSH`** into the
+   workspaces. If it went on, work that used to be pushed would silently stay here.
