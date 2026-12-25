@@ -40,8 +40,6 @@ func MaxBytesMiddleware(limit int64) func(http.Handler) http.Handler {
 var (
 	failUnauthorized = newFailure(http.StatusUnauthorized, "unauthorized",
 		"Access needs a sign-in or the server key. Reload the page, or open it with ?token= followed by the key.")
-	failForeignOrigin = newFailure(http.StatusForbidden, "foreign_origin",
-		"The request came from another site and was refused.")
 )
 
 // CSRFMiddleware validates the Origin/Referer header against the expected host.

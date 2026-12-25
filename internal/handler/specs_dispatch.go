@@ -74,10 +74,10 @@ type undispatchResponse struct {
 // newSpecError lists a spec with the reason for leaving it out. A fault of the
 // server is logged, because the answer to the request does not tell of it.
 func newSpecError(path string, why *refusal) specError {
-	if why.failure.status >= http.StatusInternalServerError {
-		logger.Handler.Error("spec left out of a request", "spec", path, "code", why.failure.code, "error", why.cause)
+	if why.failure.Status() >= http.StatusInternalServerError {
+		logger.Handler.Error("spec left out of a request", "spec", path, "code", why.failure.Code(), "error", why.cause)
 	}
-	return specError{SpecPath: path, Code: why.failure.code, Message: why.failure.message}
+	return specError{SpecPath: path, Code: why.failure.Code(), Message: why.failure.Message()}
 }
 
 // dispatchSpecs makes a task of each spec, with the text of the spec as its

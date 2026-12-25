@@ -56,7 +56,7 @@ func TestFlowWrite_AgenticFieldsRoundTrip(t *testing.T) {
 	}
 	known := h.agentsRegistry()
 	if refused := req.refusal(known); refused != nil {
-		t.Errorf("a mesh was refused with %s", refused.failure.code)
+		t.Errorf("a mesh was refused with %s", refused.failure.Code())
 	}
 
 	unknown, negative, standard := req, req, req
@@ -70,7 +70,7 @@ func TestFlowWrite_AgenticFieldsRoundTrip(t *testing.T) {
 		t.Errorf("a negative depth: %+v", refused)
 	}
 	if refused := standard.refusal(known); refused != nil {
-		t.Errorf("no topology was refused with %s", refused.failure.code)
+		t.Errorf("no topology was refused with %s", refused.failure.Code())
 	}
 }
 

@@ -144,8 +144,8 @@ func (b *Board) answerNext() {
 			continue
 		}
 		if refused := b.startTurn(contextOf(next.Sender), chats, turn, next); refused != nil {
-			slog.Warn("chat: a message that waited cannot be answered", "thread", next.Thread, "reason", refused.failure.code, "err", refused.cause)
-			if err := chats.Refuse(next.ID, refused.failure.message); err != nil {
+			slog.Warn("chat: a message that waited cannot be answered", "thread", next.Thread, "reason", refused.failure.Code(), "err", refused.cause)
+			if err := chats.Refuse(next.ID, refused.failure.Message()); err != nil {
 				slog.Error("chat: store why a message was refused", "thread", next.Thread, "err", err)
 				return // it would be tried again at once
 			}

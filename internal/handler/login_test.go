@@ -224,8 +224,8 @@ func TestLogin_RedirectSignInOff_AnswersErrorEnvelope(t *testing.T) {
 	if env.Error.Code != "redirect_sign_in_unavailable" {
 		t.Errorf("code = %q; want redirect_sign_in_unavailable", env.Error.Code)
 	}
-	if env.Error.Message != failRedirectSignInOff.message {
-		t.Errorf("message = %q; want the fixed sentence %q", env.Error.Message, failRedirectSignInOff.message)
+	if env.Error.Message != failRedirectSignInOff.Message() {
+		t.Errorf("message = %q; want the fixed sentence %q", env.Error.Message, failRedirectSignInOff.Message())
 	}
 	if got := env.Error.Details["redirect_url"]; got != "http://localhost:8080/callback" {
 		t.Errorf("details.redirect_url = %v; want http://localhost:8080/callback", got)
@@ -241,19 +241,19 @@ func TestLogin_RedirectSignInOff_AnswersErrorEnvelope(t *testing.T) {
 // reads the same on both surfaces.
 func TestRedirectSignInUnavailable_UserSentence(t *testing.T) {
 	t.Parallel()
-	if failRedirectSignInOff.message == "" {
+	if failRedirectSignInOff.Message() == "" {
 		t.Fatal("redirect_sign_in_unavailable has no user sentence")
 	}
 	for _, tell := range []string{"localhost", "://", "/login", "/callback", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"} {
-		if strings.Contains(failRedirectSignInOff.message, tell) {
-			t.Errorf("user sentence %q carries %q, which belongs in the details", failRedirectSignInOff.message, tell)
+		if strings.Contains(failRedirectSignInOff.Message(), tell) {
+			t.Errorf("user sentence %q carries %q, which belongs in the details", failRedirectSignInOff.Message(), tell)
 		}
 	}
 	en, err := os.ReadFile(filepath.Join("..", "..", "frontend", "src", "i18n", "en.ts"))
 	if err != nil {
 		t.Fatalf("read the SPA's English dictionary: %v", err)
 	}
-	if entry := "'auth.redirect_unavailable': '" + failRedirectSignInOff.message + "'"; !strings.Contains(string(en), entry) {
+	if entry := "'auth.redirect_unavailable': '" + failRedirectSignInOff.Message() + "'"; !strings.Contains(string(en), entry) {
 		t.Errorf("the SPA's English dictionary has no entry %s", entry)
 	}
 }

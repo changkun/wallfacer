@@ -594,7 +594,7 @@ func TestAgentTurn_TaskThatStartsMeanwhile(t *testing.T) {
 
 			msgs := f.messages(t)
 			if len(msgs) != 3 || msgs[1].Content != "new" || msgs[1].PlanRound != 0 ||
-				msgs[2].Role != "system" || msgs[2].Content != tc.reason.message {
+				msgs[2].Role != "system" || msgs[2].Content != tc.reason.Message() {
 				t.Errorf("messages = %+v, want the reply without a round and why the task kept its prompt", msgs)
 			}
 			if task, err := f.store.GetTask(t.Context(), uuid.MustParse(id)); err == nil && task.Prompt != "seed" {

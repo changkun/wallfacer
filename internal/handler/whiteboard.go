@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 
 	"latere.ai/x/pkg/httpjson"
+
+	failures "latere.ai/x/wallfacer/internal/failure"
 )
 
 // The whiteboard is a per-workspace infinite drawing canvas. Its scene is
@@ -56,7 +58,7 @@ func (b *Board) GetWhiteboard(w http.ResponseWriter, r *http.Request) {
 // it started from; the answer is 409 when another one was saved since.
 func (b *Board) PutWhiteboard(w http.ResponseWriter, r *http.Request) {
 	path := b.whiteboardFile()
-	data, ok := readBody(w, r)
+	data, ok := failures.ReadBody(w, r)
 	if !ok {
 		return
 	}

@@ -203,9 +203,9 @@ func (h *Handler) storeAgentReply(ctx context.Context, t agentTurn, raw []byte) 
 // message was sent.
 func (t agentTurn) explainKeptPrompt(ctx context.Context) string {
 	if refused := promptRefusal(ctx, t.store, t.pinnedTask); refused != nil {
-		return refused.failure.message
+		return refused.failure.Message()
 	}
-	return failChatPromptNotSaved.message
+	return failChatPromptNotSaved.Message()
 }
 
 // changePrompt gives the task of the chat a new prompt and returns the number of
