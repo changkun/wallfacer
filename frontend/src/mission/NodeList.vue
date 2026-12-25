@@ -67,6 +67,9 @@ const emit = defineEmits<{ select: [id: string] }>();
 .nodes__row[aria-pressed='true'] {
   background: var(--accent-soft);
 }
+.nodes__row[aria-pressed='true'] > .nodes__quiet {
+  color: var(--ink-2);
+}
 .nodes__dot {
   flex: none;
   width: 9px;

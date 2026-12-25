@@ -3,6 +3,7 @@
 // are found by the names a person sees.
 const button = (page, name, options = {}) => page.getByRole('button', { name, exact: typeof name === 'string', ...options });
 const press = (name) => (page) => button(page, name).first().click();
+const node = (name) => (page) => page.locator(`svg [aria-label^="${name}"]`).first().click();
 const keys = (...all) => async (page) => { for (const k of all) await page.keyboard.press(k); };
 const steps = (...all) => async (page) => { for (const s of all) await s(page); };
 
@@ -36,7 +37,13 @@ export const SCENES = {
   artifacts: { at: '/artifacts' },
   agents: { at: '/agent-graph' },
   routines: { at: '/routines' },
+  'routine-new': { at: '/routines', open: steps(press('New routine'), press(/^More options/)) },
+  'routine-edit': { at: '/routines', open: press(/^Edit “/) },
   mission: { at: '/mission' },
+  'mission-task': { at: '/mission', open: node('Task “Wire') },
+  'mission-routine': { at: '/mission', open: node('Routine “') },
+  'mission-spec': { at: '/mission', open: node('Spec “Platform-Native') },
+  'mission-spec-text': { at: '/mission', open: steps(node('Spec “Platform-Native'), press('Open')) },
   analytics: { at: '/analytics' },
   'analytics-time': { at: '/analytics?tab=time' },
   docs: { at: '/docs' },

@@ -111,6 +111,6 @@ function useExample() {
 .routine-dialog__error {
   flex: 1;
   margin: 0;
-  color: var(--err);
+  color: var(--err-ink);
 }
 </style>
