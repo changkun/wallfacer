@@ -232,6 +232,10 @@ describe('what else can be done', () => {
     expect(menu()).toEqual([]);
     expect(isOpen()).toBe(true);
     expect(router.currentRoute.value.fullPath).toBe('/board');
+    // The pointer goes on choosing, as no menu holds the row.
+    rowOf('New task').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+    await settle();
+    expect(selected()).toBe('New task');
   });
 });
 
