@@ -76,7 +76,7 @@ People who work on the same repository can comment on each other's specs from th
 
 `internal/coordinator/client` is the local end, `internal/coordinator` the central one, and `internal/handler/commentrelay.go` stands between the connection and the console.
 
-The coordinator runs inside `wallfacer web`, the server behind the public site. It serves the console in cloud mode, the sign-in and `/api/coordination/ws`, and has none of the task API. It keeps comments in PostgreSQL when `WALLFACER_DATABASE_URL` is set. Without it, or when the database cannot be reached at the start, it keeps them in memory, where a restart loses them, and logs an error. `WALLFACER_DATABASE_POOL_URL` can name a connection pooler for the queries; migrations always use the direct address, because they hold a lock on one connection.
+The coordinator runs inside `wallfacer web`, the server behind the public site. It serves the website, the sign-in (when `AUTH_CLIENT_ID` is set) and `/api/coordination/ws`, and has none of the task API. It keeps comments in PostgreSQL when `WALLFACER_DATABASE_URL` is set. Without it, or when the database cannot be reached at the start, it keeps them in memory, where a restart loses them, and logs an error. `WALLFACER_DATABASE_POOL_URL` can name a connection pooler for the queries; migrations always use the direct address, because they hold a lock on one connection.
 
 ## Cloud mode
 

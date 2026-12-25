@@ -1,173 +1,119 @@
 # Development Setup
 
-This guide is for contributors who want to build Wallfacer from source, run tests, and create releases.
+This page explains how to build Wallfacer from its source, how to work on the server and on the console, what the checks are, and how a release is made. The conventions for code and commits are in [AGENTS.md](../../AGENTS.md).
 
-## Prerequisites
+## What you need
 
-- **Go 1.27+**, [go.dev](https://go.dev/)
-- **`claude` CLI** (and optionally `codex`, `cursor-agent`, `opencode`, and `pi`) on your `PATH`, tasks exec the selected CLI directly as a host process
-- **Bun**, for frontend install, build, typecheck, and tests
-- **A Claude credential**, OAuth token (`claude setup-token`) or API key from [console.anthropic.com](https://console.anthropic.com/)
+- Go 1.27 or newer
+- [Bun](https://bun.sh), which installs, builds and tests the console
+- the `claude` program and a sign-in or key for it, to run real tasks; `codex`, `cursor-agent`, `opencode` and `pi` are optional
 
-## Build from Source
+## Build and run
 
 ```bash
-# Clone the repository
 git clone https://github.com/changkun/wallfacer.git
 cd wallfacer
-
-# Build the frontend, then the server binary
-make build-binary
+make build-binary      # the console, then the program with the console inside
+./wallfacer run
 ```
 
-The Go binary embeds the built SPA from `frontend/dist/`. `make build-binary` builds the frontend first. A bare `go build .` on a fresh clone still compiles, because `frontend/dist/PLACEHOLDER.txt` is tracked, but the binary it produces serves no SPA. `make build` runs the full gate (fmt + frontend build + every lint + binary).
+The console is a part of the program: `make frontend-build` writes it to `frontend/dist/`, and `go build` embeds that folder. A plain `go build .` on a fresh clone works, but its server has no console, and says so in the log. `make server` builds the program and starts it with the console that was built last.
 
-At runtime the server execs the selected CLI directly as a host process, with the task's git worktree as the working directory; the binary per task is set via the `WALLFACER_AGENT` env var (`claude`, `codex`, `cursor`, `opencode`, or `pi`).
+The first start creates `~/.wallfacer/.env`. Credentials go into that file or into the Harness tab of the settings, see [Configuration](../guide/configuration.md#harness-tab).
 
-## Configure Credentials
+## Working on the console
+
+After a change under `frontend/src/`, build again and restart:
 
 ```bash
-# Start the server once to create ~/.wallfacer/.env
-wallfacer run
-# Stop with Ctrl-C, then edit the env file:
+make frontend-build && make server
 ```
+
+To see the console without your own tasks, and without starting a real agent:
 
 ```bash
-# ~/.wallfacer/.env, set one of:
-CLAUDE_CODE_OAUTH_TOKEN=<your-token>
-# ANTHROPIC_API_KEY=sk-ant-...
+frontend/scripts/ui-shots/demo.sh bash
 ```
 
-Alternatively, start the server and configure via **Settings → Sandbox** in the browser.
+This starts the server on demo data, with a home folder of its own and an agent that ends at once, until you close the shell. The [README beside it](../../frontend/scripts/ui-shots/README.md) also explains the browser checks and how the pictures of the guide are made.
 
-## Run Tests
+The development server of Vite, `make web-dev`, reloads a page as you edit it, but it shows the public website only. Whether a page is the console, and with which key it talks to the server, is written into the page by the Go server, which does not take part there.
 
-```bash
-make check          # The shared Go bar: every gate lateregate holds, reported together
-make test-frontend  # Frontend tests: cd frontend && bun run test
-make test-all       # Everything CI runs: the bar, the frontend suite and typecheck, the guardrails
-```
+## Generated files
 
-The Go gates live in [`latere-ai/ci-gate`](https://github.com/latere-ai/ci-gate), pinned in `go.mod` as a tool. `go tool lateregate list` prints which gates apply and which are waived, with the reason. `go tool lateregate <gate>` runs one gate on its own, and a single gate ignores the waivers, so the Makefile names only the whole bar. The decisions this repository has made about the bar are in `.lateregate.yaml`.
-
-Tests run with an isolated home. Every package whose tests reach a per-user location (`internal/cli`, `internal/handler`, `internal/runner`) calls `testenv.RunIsolated` from its `TestMain`, which points `HOME` and the per-user config, data and cache directories at a temporary directory, so a test run never touches the latere sign-in token shared with the `latere` command line or `~/.wallfacer`. A guard test in `internal/cli` fails when the isolation is missing. `RunIsolated` also removes from `PATH` every directory that holds one of the agent CLIs wallfacer launches (`claude`, `codex`, `cursor-agent`, `opencode`, `pi`), as on a CI runner where none is installed, so a runner or handler built without an explicit binary path never starts a real agent on the developer's account; `internal/executor` calls it as well, and guard tests in `internal/testenv` and `internal/handler` fail when one of the CLIs still resolves.
-
-### Tests that skip without setup
-
-Some packages skip silently when their dependency is absent, so a green
-`make check` does not mean every test ran:
-
-| Tests | Skipped unless | Effect |
+| After a change to | Run | It writes |
 |---|---|---|
-| `internal/store/postgres`, the coordinator comment-store contract tests | `WALLFACER_TEST_DATABASE_URL` points at a reachable PostgreSQL | The Postgres storage backend is exercised only through the filesystem-backed contract tests |
-| Harness integration tests in `internal/harness` and `internal/executor` | `cursor-agent`, `opencode`, or `pi` is on `PATH` (and authenticated) | Real subprocess launches for those harnesses are not covered |
-| `make e2e-lifecycle`, `make e2e-dependency-dag`, `make ui-test` | Run explicitly; they are not part of `make check` | End-to-end task execution and the screens in a browser are not covered |
+| a route in `internal/apicontract/routes.go`, or a type marked `//ts:export` | `make api-contract` | `docs/internals/api-contract.json` and `frontend/src/api/types.gen.ts` |
+| the fields of `Task` in `internal/store/models.go` | `go generate ./internal/store/` | `internal/store/tasks_clone_gen.go` |
 
-CI runs without a database, so the Postgres tests skip there too. To run them:
+A test fails when one of the first two is out of date.
+
+## Checks
+
+| Command | What it runs |
+|---|---|
+| `make check` | all checks of the Go code |
+| `make test-frontend` | the tests of the console |
+| `make lint-js` | the type check of the console |
+| `make lint-truncate` | a search for text cut at a byte, which can split a character |
+| `make test-all` | all of the above; run it before you push |
+| `make ui-test` | every screen on demo data in a real browser |
+| `make build` | formats the code, runs all but the tests of the console, and builds |
+
+On GitHub, `ci.yml` runs the Go checks on Linux, macOS and Windows, and `frontend.yml` the others, `make ui-test` included.
+
+The Go checks are a tool of their own, `lateregate`, which several projects share. Its version is in `go.mod`, so nothing has to be installed. `go tool lateregate list` prints which checks run here and why others do not. `go tool lateregate <check>` runs one of them. What this repository decided about them is in `.lateregate.yaml`. An exception there has an end date, and the check runs again after it.
+
+`make hooks` installs two Git hooks. Before a commit, the staged Go files are checked for format. Before a push, the changed packages are checked with golangci-lint, and a release tag without notes is refused.
+
+### Tests never touch your account
+
+A test must not read your sign-in, your settings or `~/.wallfacer`, and must not start a real agent, which could spend money on your account. `testenv.RunIsolated` in `internal/testenv` takes care of both. It points the home folder at a temporary one and removes every folder from `PATH` that holds an agent program. A package whose tests could reach either calls it from `TestMain`. Tests in `internal/testenv`, `internal/handler` and `internal/cli` fail when the protection is missing. A test that needs an agent gives the path of a stand-in.
+
+### Tests that do not run by themselves
+
+Some tests are skipped or left out of a usual run, so a green run does not cover them:
+
+| Test | Runs when |
+|---|---|
+| The PostgreSQL storage: `internal/store/postgres` and the comment store in `internal/coordinator` | `WALLFACER_TEST_DATABASE_URL` names a PostgreSQL database that may be emptied. GitHub has none. |
+| A real run of Cursor, OpenCode and Pi, in `internal/harness` and `internal/executor` | you name the build tag, for example `go test -tags cursor_integration ./internal/harness/`. The others are `opencode_integration` and `pi_integration`. They cost tokens. |
+| `make e2e-lifecycle`, `make e2e-dependency-dag WORKSPACE=<new repository>` | you start them, with a server running. They run real agents. |
+| `scripts/e2e-auth-flow.sh` | you start it, with a server in cloud mode. It asks for an email address and the code that is sent there. |
 
 ```bash
-WALLFACER_TEST_DATABASE_URL=postgres://user:pass@localhost:5432/wallfacer_test?sslmode=disable \
+WALLFACER_TEST_DATABASE_URL='postgres://user:pass@localhost:5432/wallfacer_test?sslmode=disable' \
   go test ./internal/store/postgres/ ./internal/coordinator/
 ```
 
-## Make Targets
+## The public site
 
-| Target | Description |
-|---|---|
-| `make build` | Full gate: fmt + the shared bar + Vue typecheck + guardrails + frontend build + binary |
-| `make build-binary` | Build just the Go binary, skipping fmt/lint (accepts optional `VERSION=`) |
-| `make server` | Build and run the server natively |
-| `make fmt` | Run `gofmt -w` over the repository |
-| `make check` | The shared Go bar: `go tool lateregate`, with the waivers in `.lateregate.yaml` |
-| `make lint-all` | The bar, the frontend typecheck, and the UTF-8 truncation guardrail |
-| `make test-frontend` | Frontend Vitest runner (`cd frontend && bun run test`) |
-| `make test-all` | Everything CI runs: `check`, the frontend suite and typecheck, the truncation guardrail |
-| `make frontend-build` | Build the Vue SPA into `frontend/dist/` for embedding |
-| `make api-contract` | Regenerate API route artifacts from `internal/apicontract/routes.go` |
-| `make e2e-lifecycle` | E2E task-lifecycle test (supports `SANDBOX=claude\|codex`) |
-| `make e2e-dependency-dag WORKSPACE=/path/to/repo` | E2E dependency DAG with conflict resolution |
-| `make ui-test` | Open every screen on demo data in a real browser and check it, see `frontend/scripts/ui-shots/README.md` (`SKIP_BUILD=1` uses the `./wallfacer` that is there) |
-| `make hooks` | Install the git hooks via `core.hooksPath`; the pre-commit runs `lateregate hook` (gofmt and the modernizers over the staged files) |
+`wallfacer web` is the server behind wf.latere.ai. What it does is in [Coordination](auth-and-identity.md#coordination). `make web-run` starts it on port 8080, and `make web-docker` builds its image.
 
-The repository's own checks, folded into `make lint-all` beside the bar (golangci-lint and the otel transport scan are gates of the bar):
+## Making a release
 
-| Target | Description |
-|---|---|
-| `make lint-js` | Frontend type check (`vue-tsc --noEmit`) |
-| `make lint-truncate` | Fail on byte-index truncation of strings, which can cut a multi-byte rune |
-
-The `wallfacerd` web-server variant and the release helpers:
-
-| Target | Description |
-|---|---|
-| `make web-frontend` | Build the wallfacerd frontend for embedding |
-| `make web-run` | Run wallfacerd locally on `:8080` with the embedded SPA |
-| `make web-dev` | Dev stack: Go on `:8080` plus Vite on `:5173` |
-| `make web-docker` | Build the `wallfacerd:dev` image from `Dockerfile.wallfacerd` |
-| `make release-prod` | Build and publish the prod image (`VERSION=`, else the short HEAD sha) |
-| `make commit-seq MSG=...` | Commit one staged scope with a required message |
-| `make push-once` | Push once via `scripts/push-once.sh` (`REMOTE=`, `BRANCH=`) |
-
-Not every E2E script has a make target. `scripts/e2e-auth-flow.sh` walks the
-full cloud-mode auth chain (`/login` → `/authorize` → email OTP → `/callback` →
-session → `/api/auth/me` → `/api/auth/orgs`), asserting every hop. It prompts
-for an email address and the six-digit code, so it is run by hand rather than
-from CI. It needs a local wallfacer with `WALLFACER_CLOUD=true` and `AUTH_URL`
-pointing at a reachable auth service.
-
-## Frontend Dev Mode
-
-The Vue SPA is built to `frontend/dist/` and embedded into the binary via
-`go:embed`, so an edit normally requires a rebuild. During active frontend
-work, run the Vite dev server instead:
+Write what changed for the users under `Unreleased` in `CHANGELOG.md` while you work. Then:
 
 ```bash
-make server                 # Go server on :8080 (serves the embedded SPA + the API)
-cd frontend && bun run dev  # Vite on :5173 with hot-reload, proxies /api → :8080
+go tool lateregate release v0.7.0
 ```
 
-Open `http://localhost:5173` and edit files under `frontend/src/`, Vite
-hot-reloads in the browser with no rebuild. The Go server only needs
-rebuilding when backend code changes.
+It refuses while the checks on GitHub are not green. It moves the notes into a section for the version, commits, tags, and pushes both. A pushed tag that begins with `v` starts `.github/workflows/release.yml`:
 
-## Release Workflow
-
-The entire release is automated by a single workflow, `release.yml`. Push a
-version tag (`v*`) and it runs end to end:
-
-```bash
-git tag v0.0.7
-git push origin v0.0.7
+```mermaid
+flowchart LR
+    verify["verify: type check, build"] --> binary["binary: Linux and macOS on amd64 and arm64, Windows on amd64"]
+    verify --> image["image: ghcr.io/changkun/wallfacerd"]
+    image --> deploy["deploy: wf.latere.ai, then a check of the live site"]
+    binary --> release["release: GitHub release"]
+    deploy --> release
 ```
 
-The pipeline runs as ordered jobs:
+- The release is published last, so there is none when the site could not be updated.
+- Its text is the section of `CHANGELOG.md` for the tag, followed by the result of the check of the live site (`tools/smoke/release.sh`). Without such a section the workflow fails.
+- The programs come with checksums and a list of all dependencies, both signed.
+- A tag with a suffix, such as `v0.7.0-rc.1`, becomes a pre-release.
 
-| Job | What it does |
-|---|---|
-| `verify` | Frontend typecheck + SSG build, `go build`, `go vet` (the gate; tag pushes are not covered by `ci.yml`) |
-| `binary` | Builds `wallfacer-{linux,darwin,windows}-{amd64,arm64}` and uploads them as artifacts |
-| `image` | Builds and pushes the `ghcr.io/changkun/wallfacerd` web-server image (semver + sha tags) |
-| `deploy` | Rolls the new image into the `latere` k8s namespace, smokes `wf.latere.ai`, and uploads a release-evidence artifact |
-| `release` | Publishes the GitHub release with notes + evidence and the binaries attached |
+The version is put into the program when it is linked, as `internal/cli.Version`. A build without one calls itself `dev`.
 
-`release` depends on both `binary` and `deploy`, so the release only ships
-once production is deployed and smoke-passing. Tags with a `-suffix`
-(`v0.0.7-alpha.6`, `v1.0.0-rc.1`) are published as pre-releases.
-
-**Version embedding.** CLI binaries are built with
-`-ldflags "-X latere.ai/x/wallfacer/internal/cli.Version=X.Y.Z"`,
-stamping the version for `wallfacer doctor` and usage output.
-
-**Release evidence.** `tools/smoke/release.sh` checks `/`, `/livez`, and
-`/api/debug/health` against the live deployment and, when `OUTPUT_MD` is set,
-writes a markdown evidence block (tag, commit, build/deploy links, served
-asset, smoke result). The `deploy` job mirrors it to the run summary and
-uploads it as the `release-evidence` artifact; the `release` job appends it to
-the release body. Because the evidence only exists when deploy is green, its
-presence on a release proves prod shipped before the release published.
-`release_evidence_test.go` runs the evidence script end to end.
-
-**Release notes.** The body of a release is the section of `CHANGELOG.md` for its
-tag, with the evidence block after it. A tag without a section is refused by the
-pre-push hook and fails the workflow. `docs/releases/` holds the notes of releases
-before this rule.
+`make release-prod` updates the site from your own computer when the workflow cannot. It builds the image, pushes it and changes the running deployment, so it needs access to both.
