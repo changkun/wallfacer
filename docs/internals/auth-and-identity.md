@@ -51,7 +51,7 @@ Whether an account is used or not decides what a request sees, in cloud mode and
 | signed in, no organization chosen | their own, and those without an owner |
 | signed in to an organization | those of the organization only |
 
-The rules stand in `internal/workspace/groups.go` for workspaces and in `internal/store/principal.go` for tasks. The limits of this filter are in [Data and Storage](data-and-storage.md#tenant-filtering). There is one open workspace per server, so after a switch of organization it can be one that the person may not see; the console then shows no workspace.
+The rules stand in `internal/workspace/groups.go` for workspaces and in `internal/store/principal.go` for tasks. The limits of this filter are in [Data and Storage](data-and-storage.md#tenant-filtering). The address of a request names its workspace. `Handler.InWorkspace` (`internal/handler/scope.go`) resolves it, and answers 404 `workspace_not_found` for a workspace that is not there and for one that the person may not see, with the same words. After a switch of organization the console therefore opens the first workspace of the new one.
 
 New tasks and workspaces carry the person and the organization (`created_by`, `org_id`). Every event carries the person who caused it and whether it was a user or a service (`actor_sub`, `actor_type`); both are empty for the runner and for a caller who has only the server key.
 
