@@ -80,7 +80,7 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *S
 	// One connection carries the comments of one person, so a server for several
 	// people has none.
 	if !settings.cloudMode {
-		startCoordination(ctx, h, configDir, wsMgr, signIn)
+		startCoordination(ctx, h, configDir, wsMgr, signIn, settings)
 		offerDeviceSignIn(h, signIn)
 	}
 

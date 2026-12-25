@@ -106,15 +106,12 @@ func startRun(t *testing.T, dir string, docs fs.FS, lines ...string) *liveServer
 	t.Helper()
 	for _, k := range []string{
 		"AUTH_URL", "AUTH_CLIENT_ID", "AUTH_CLIENT_SECRET", "AUTH_AUDIENCE", "AUTH_ISSUER", "AUTH_JWKS_URL", "AUTH_REDIRECT_URL", "AUTH_COOKIE_KEY",
-		"WALLFACER_CLOUD", "WALLFACER_SERVER_API_KEY", "WALLFACER_COORDINATION", "ADDR", "DATA_DIR", "ENV_FILE", "LOG_FORMAT",
+		"WALLFACER_CLOUD", "WALLFACER_SERVER_API_KEY", "WALLFACER_COORDINATION", "WALLFACER_COORDINATION_URL", "ADDR", "DATA_DIR", "ENV_FILE", "LOG_FORMAT",
 	} {
 		t.Setenv(k, "")
 	}
-	if os.Getenv("WALLFACER_COORDINATION_URL") == "" {
-		t.Setenv("WALLFACER_COORDINATION_URL", "ws://127.0.0.1:1/")
-	}
 	env := filepath.Join(dir, ".env")
-	lines = append([]string{"WALLFACER_HOST_CLAUDE_BINARY=" + env, "AUTH_URL=http://127.0.0.1:1", "WALLFACER_SERVER_API_KEY=key-1"}, lines...)
+	lines = append([]string{"WALLFACER_HOST_CLAUDE_BINARY=" + env, "AUTH_URL=http://127.0.0.1:1", "WALLFACER_COORDINATION_URL=ws://127.0.0.1:1/", "WALLFACER_SERVER_API_KEY=key-1"}, lines...)
 	if err := os.WriteFile(env, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

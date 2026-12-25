@@ -202,32 +202,29 @@ func TestCoordinationGatePersistence(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "coordination-opt-in")
 
 	// Default for a signed-in instance (no file, no env) is on.
-	t.Setenv("WALLFACER_COORDINATION", "")
-	if !loadOptIn(path) {
+	if !loadOptIn(path, "") {
 		t.Fatal("loadOptIn should default on for a signed-in instance with no file/env")
 	}
 	// An explicit env opt-out wins over the default.
-	t.Setenv("WALLFACER_COORDINATION", "0")
-	if loadOptIn(path) {
+	if loadOptIn(path, "0") {
 		t.Fatal("WALLFACER_COORDINATION=0 should force off")
 	}
-	t.Setenv("WALLFACER_COORDINATION", "")
 
 	// Flipping on persists, and a fresh load reads it back (survives restart).
 	g := &coordinationGate{path: path}
 	g.SetOptedIn(true)
-	if !loadOptIn(path) {
+	if !loadOptIn(path, "") {
 		t.Fatal("opt-in did not persist across a reload")
 	}
 	g2 := &coordinationGate{path: path}
-	g2.optedIn.Store(loadOptIn(path))
+	g2.optedIn.Store(loadOptIn(path, ""))
 	if !g2.OptedIn() {
 		t.Fatal("a restarted gate did not pick up the persisted opt-in")
 	}
 
 	// Flipping off persists too.
 	g.SetOptedIn(false)
-	if loadOptIn(path) {
+	if loadOptIn(path, "") {
 		t.Fatal("opt-out did not persist")
 	}
 }
@@ -250,15 +247,13 @@ func TestCoordinationManifest_SaysNothingAboutTheMachine(t *testing.T) {
 func TestCoordinationDefault(t *testing.T) {
 	// Explicit opt-out values force off.
 	for _, v := range []string{"0", "false", "FALSE", "no", "off"} {
-		t.Setenv("WALLFACER_COORDINATION", v)
-		if coordinationDefault() {
+		if coordinationDefault(v) {
 			t.Fatalf("WALLFACER_COORDINATION=%q should force off", v)
 		}
 	}
 	// Anything else (including unset) defaults on for a signed-in instance.
 	for _, v := range []string{"", "1", "true", "on", "garbage"} {
-		t.Setenv("WALLFACER_COORDINATION", v)
-		if !coordinationDefault() {
+		if !coordinationDefault(v) {
 			t.Fatalf("WALLFACER_COORDINATION=%q should default on", v)
 		}
 	}

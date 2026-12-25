@@ -238,8 +238,8 @@ func specRepo(t *testing.T, origin, specName string) string {
 }
 
 // startSignedInRun starts a board on a repository with one spec, signed in at
-// ids and pointed at the coordinator of web.
-func startSignedInRun(t *testing.T, ids *identityService, web *liveServer) *liveServer {
+// ids and pointed at the coordinator of web. lines are added to its env file.
+func startSignedInRun(t *testing.T, ids *identityService, web *liveServer, lines ...string) *liveServer {
 	t.Helper()
 	repo, dir := specRepo(t, "git@github.com:acme/app.git", "a.md"), t.TempDir()
 	groups, err := json.Marshal([]map[string]any{{"workspaces": []string{repo}}}, jsonopt.Write)
@@ -250,8 +250,8 @@ func startSignedInRun(t *testing.T, ids *identityService, web *liveServer) *live
 	if err := ownSignIn(t).Save(&oauth2.Token{AccessToken: "login-1", Expiry: time.Now().Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("WALLFACER_COORDINATION_URL", "ws"+strings.TrimPrefix(web.URL, "http")+"/api/coordination/ws")
-	s := startRun(t, dir, testDocsFS(), "AUTH_URL="+ids.URL)
+	lines = append([]string{"AUTH_URL=" + ids.URL, "WALLFACER_COORDINATION_URL=ws" + strings.TrimPrefix(web.URL, "http") + "/api/coordination/ws"}, lines...)
+	s := startRun(t, dir, testDocsFS(), lines...)
 	s.key = ids.token(t, "wallfacer") // comments are for a signed-in user, the key alone does not open them
 	return s
 }
@@ -354,6 +354,14 @@ func TestCommand_CoordinatorRefusesTheToken(t *testing.T) {
 	ids := newIdentityService(t)
 	s := startSignedInRun(t, ids, startWeb(t, ids, "another-service"))
 	s.waitForCoordination(t, coordination{State: "unauthorized", OptedIn: true, SignedIn: true})
+}
+
+// TestCommand_CoordinationOffInTheEnvFile holds that the switch counts in the
+// env file as it does in the environment.
+func TestCommand_CoordinationOffInTheEnvFile(t *testing.T) {
+	ids := newIdentityService(t)
+	s := startSignedInRun(t, ids, startWeb(t, ids, "wallfacer"), "WALLFACER_COORDINATION=0")
+	s.waitForCoordination(t, coordination{State: "opted-out", SignedIn: true})
 }
 
 // commentStream reads the board's comment events until the test ends.

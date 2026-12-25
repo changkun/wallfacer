@@ -4,6 +4,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -80,23 +81,23 @@ func (g *coordinationGate) SetOptedIn(v bool) {
 // loadOptIn seeds the gate: a persisted in-app choice wins if present, else the
 // server-side default. The default is ON for a signed-in instance (a deliberate
 // product decision: collaboration on by default once signed in), overridable to
-// off with WALLFACER_COORDINATION=0 or the in-app toggle. The connection still
+// off with configured, the value of WALLFACER_COORDINATION, or the in-app toggle. The connection still
 // requires sign-in, so an anonymous instance phones home nothing regardless
 // (the data-boundary floor that remains).
-func loadOptIn(path string) bool {
+func loadOptIn(path, configured string) bool {
 	if b, err := os.ReadFile(path); err == nil {
 		return strings.TrimSpace(string(b)) == "1"
 	}
-	return coordinationDefault()
+	return coordinationDefault(configured)
 }
 
 // startCoordination connects the instance to the coordinator, over which people
 // share spec comments. Nothing is dialed before there is a login and the user
 // has not opted out.
-func startCoordination(ctx context.Context, h *handler.Handler, configDir string, wsMgr *workspace.Manager, a account) {
+func startCoordination(ctx context.Context, h *handler.Handler, configDir string, wsMgr *workspace.Manager, a account, settings serverSettings) {
 	relay := handler.NewCommentRelay()
 	h.SetCommentRelay(relay)
-	h.SetCoordinationToggle(startCoordinationClient(ctx, configDir, wsMgr, relay, a.tokens,
+	h.SetCoordinationToggle(startCoordinationClient(ctx, configDir, settings, wsMgr, relay, a.tokens,
 		authConfigForRefresh{AuthURL: a.config.AuthURL, ClientID: a.config.ClientID, Audience: a.audience},
 		logger.Main))
 	if a.tokens == nil {
@@ -116,9 +117,9 @@ func startCoordination(ctx context.Context, h *handler.Handler, configDir string
 // a goroutine. It returns the gate so the settings layer can toggle opt-in. The
 // connector self-gates on sign-in (a stored token) and opt-in, so calling this
 // unconditionally is safe: nothing dials until both hold.
-func startCoordinationClient(ctx context.Context, configDir string, wsMgr *workspace.Manager, relay *handler.CommentRelay, tokenStore cli.TokenStore, authCfg authConfigForRefresh, logger *slog.Logger) *coordinationGate {
+func startCoordinationClient(ctx context.Context, configDir string, settings serverSettings, wsMgr *workspace.Manager, relay *handler.CommentRelay, tokenStore cli.TokenStore, authCfg authConfigForRefresh, logger *slog.Logger) *coordinationGate {
 	gate := &coordinationGate{path: filepath.Join(configDir, "coordination-opt-in")}
-	gate.optedIn.Store(loadOptIn(gate.path))
+	gate.optedIn.Store(loadOptIn(gate.path, settings.lookup("WALLFACER_COORDINATION")))
 
 	if tokenStore == nil {
 		logger.Warn("coordination: token store unavailable; connector disabled")
@@ -134,10 +135,7 @@ func startCoordinationClient(ctx context.Context, configDir string, wsMgr *works
 	// token, so a long-running instance stays connected past token expiry.
 	oidcClient := oidc.New(oidc.Config{AuthURL: authCfg.AuthURL, ClientID: authCfg.ClientID})
 
-	url := os.Getenv("WALLFACER_COORDINATION_URL")
-	if url == "" {
-		url = defaultCoordinationURL
-	}
+	url := cmp.Or(settings.lookup("WALLFACER_COORDINATION_URL"), defaultCoordinationURL)
 
 	tokenFunc := coordinationTokenFunc(ctx, tokenStore, oidcClient, coordinationMinter(oidcClient, authCfg.Audience))
 	gate.signedIn = func() bool { _, ok := tokenFunc(); return ok }
@@ -401,12 +399,12 @@ func newCommentStore(ctx context.Context, log *slog.Logger) coordinator.CommentS
 }
 
 // coordinationDefault reads the server-side default for a signed-in instance.
-// It defaults ON (deliberate product decision); WALLFACER_COORDINATION=0 (or
-// false/off/no) forces it off. The in-app toggle persists a per-instance
+// It defaults ON (deliberate product decision); a value of 0, false, off or no
+// for WALLFACER_COORDINATION forces it off. The in-app toggle persists a per-instance
 // override that wins (see loadOptIn). Anonymous instances never connect
 // regardless, so this only governs signed-in instances with no explicit choice.
-func coordinationDefault() bool {
-	switch os.Getenv("WALLFACER_COORDINATION") {
+func coordinationDefault(configured string) bool {
+	switch configured {
 	case "0", "false", "FALSE", "no", "off":
 		return false
 	default:
