@@ -14,7 +14,6 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/joining/client"
 )
 
@@ -155,7 +154,7 @@ func TestCommand_AuthPrintsNoTerminalCodes(t *testing.T) {
 
 	ownSignIn(t)
 	dir := t.TempDir()
-	m := client.Membership{Server: client.Server(bad.URL), Account: joining.Account{Person: "Ada\x1b]0;x\x07", Organization: "Acme"}}
+	m := client.Membership{Server: client.Server(bad.URL), Person: "Ada\x1b]0;x\x07", Organization: "Acme"}
 	if err := client.In(filepath.Join(dir, ".env")).Save(m, "t-1"); err != nil {
 		t.Fatal(err)
 	}

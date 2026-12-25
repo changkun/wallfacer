@@ -48,10 +48,10 @@ func RunAuth(configDir string, args []string) {
 	switch run, known := commands[args[0]]; {
 	case known:
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-		defer stop()
-		if err := run(ctx, configDir, args[1:]); err != nil {
-			fmt.Fprintf(plainText{os.Stderr}, "wallfacer auth %s: %v\n", args[0], err)
-			stop()
+		err := run(ctx, configDir, args[1:])
+		stop()
+		if err != nil {
+			_, _ = fmt.Fprintf(plainText{os.Stderr}, "wallfacer auth %s: %v\n", args[0], err)
 			os.Exit(1)
 		}
 	case slices.Contains([]string{"-help", "--help", "-h"}, args[0]):

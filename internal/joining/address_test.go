@@ -8,7 +8,7 @@ import "testing"
 func TestServerAddress(t *testing.T) {
 	for text, want := range map[string]string{
 		"https://wallfacer.example.com":      "https://wallfacer.example.com",
-		" https://Wallfacer.Example.com/ ":   "https://wallfacer.example.com",
+		"\thttps://Wallfacer.Example.com/\n": "https://wallfacer.example.com",
 		"https://wallfacer.example.com:443":  "https://wallfacer.example.com",
 		"https://wallfacer.example.com:8443": "https://wallfacer.example.com:8443",
 		"http://localhost:8080":              "http://localhost:8080",

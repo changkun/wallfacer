@@ -54,8 +54,9 @@ func (s *Server) withOwnToken(coord *coordinator.Coordinator, others http.Handle
 			return
 		}
 		coord.Serve(w, r, coordinator.Peer{
-			Principal: coordinator.Principal{Sub: joined.Person.ID, OrgID: joined.Org.ID},
-			Still:     func(ctx context.Context) bool { return s.stillJoined(r.WithContext(ctx)) },
+			Sub:   joined.Person.ID,
+			OrgID: joined.Org.ID,
+			Still: func(ctx context.Context) bool { return s.stillJoined(r.WithContext(ctx)) },
 		})
 	})
 }

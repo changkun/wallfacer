@@ -10,8 +10,6 @@ import (
 
 	"latere.ai/x/wallfacer/internal/coordinator/client"
 	joining "latere.ai/x/wallfacer/internal/joining/client"
-
-	wire "latere.ai/x/wallfacer/internal/joining"
 )
 
 // joinedAt returns where a computer keeps the server that it has joined.
@@ -26,7 +24,7 @@ func joinedAt(t *testing.T, server joining.Server) joining.Kept {
 // and that id.
 func join(t *testing.T, kept joining.Kept, server joining.Server, id string) {
 	t.Helper()
-	m := joining.Membership{Server: server, Account: wire.Account{ID: id, Computer: "laptop", PersonID: "p-1", Person: "Ada", Organization: "Acme"}}
+	m := joining.Membership{Server: server, ID: id, Computer: "laptop", PersonID: "p-1", Person: "Ada", Organization: "Acme"}
 	if err := kept.Save(m, "t-"+id); err != nil {
 		t.Fatal(err)
 	}
