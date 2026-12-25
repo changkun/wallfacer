@@ -4,7 +4,7 @@ SHELL            := /bin/bash
 -include .env
 export
 
-.PHONY: build build-binary server frontend-build api-contract fmt hooks check lint-js lint-truncate test-all lint-all test-frontend e2e-lifecycle e2e-dependency-dag ui-test web-run web-dev web-docker
+.PHONY: build build-binary server frontend-build api-contract fmt hooks check lint-js lint-truncate test-all lint-all test-frontend e2e-lifecycle e2e-dependency-dag ui-test web-run web-dev
 
 # Full build gate: fmt + frontend assets + the shared bar and the repo's own
 # checks + binary.
@@ -116,41 +116,7 @@ web-run: frontend-build                                                  ## Run 
 web-dev:                                                                 ## Run wallfacerd dev stack (Go :8080 + Vite :5173)
 	go run . web -addr :8080 & cd frontend && bun run dev
 
-web-docker:                                                              ## Build wallfacerd Docker image
-	docker build -f Dockerfile.wallfacerd -t wallfacerd:dev .
-
 # A release is made with `go tool lateregate release v0.7.0`, which moves the
 # notes of CHANGELOG.md into a section for the version, commits, tags and pushes.
 # The tag starts .github/workflows/release.yml. See
 # docs/internals/development.md.
-
-# ── Local production release ────────────────────────────────────────────────
-# Build natively (avoids the qemu bun/go crash when building Dockerfile.wallfacerd
-# on an arm64 host), push the image, and roll it out to a cluster via kubectl.
-# No deployment exists at present: apply deploy/prod/ first.
-#
-#   make release-prod                 # tag = short git sha
-#   make release-prod VERSION=0.0.7-alpha.24
-CONTAINER          ?= $(shell command -v podman 2>/dev/null || command -v docker 2>/dev/null)
-RELEASE_IMAGE      ?= ghcr.io/changkun/wallfacerd
-RELEASE_NS         ?= latere
-RELEASE_DEPLOYMENT ?= wallfacerd
-RELEASE_URL        ?= https://wf.latere.ai
-
-.PHONY: release-prod
-release-prod: REL_VER := $(if $(VERSION),$(VERSION),$(shell git rev-parse --short HEAD))
-release-prod:
-	@test -n "$(CONTAINER)" || { echo "release-prod: no podman/docker found"; exit 1; }
-	@echo ">> [1/5] building frontend (native)"
-	$(MAKE) frontend-build
-	@echo ">> [2/5] cross-compiling linux/amd64 binary ($(REL_VER))"
-	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
-		-ldflags "-s -w -X latere.ai/x/wallfacer/internal/cli.Version=$(REL_VER)" \
-		-o deploy/prebuilt/wallfacer .
-	@echo ">> [3/5] building + pushing $(RELEASE_IMAGE):$(REL_VER)"
-	cd deploy/prebuilt && $(CONTAINER) build --platform linux/amd64 -t $(RELEASE_IMAGE):$(REL_VER) .
-	$(CONTAINER) push $(RELEASE_IMAGE):$(REL_VER)
-	@echo ">> [4/5] rolling out to $(RELEASE_NS)/$(RELEASE_DEPLOYMENT) (watch)"
-	kubectl set image deployment/$(RELEASE_DEPLOYMENT) $(RELEASE_DEPLOYMENT)=$(RELEASE_IMAGE):$(REL_VER) -n $(RELEASE_NS)
-	kubectl rollout status deployment/$(RELEASE_DEPLOYMENT) -n $(RELEASE_NS) --timeout=200s
-	@echo ">> [5/5] smoke" && curl -fsS $(RELEASE_URL)/livez && echo " <- livez ok ($(REL_VER) live)"

@@ -9,7 +9,6 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"net/url"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -67,34 +66,6 @@ func TestCommand_WebServesThePageAndProbes(t *testing.T) {
 	}
 	s.fails(t, http.MethodGet, "/api/me", http.StatusUnauthorized, "sign_in_required")
 	s.fails(t, http.MethodGet, "/api/coordination/ws", http.StatusUnauthorized, "sign_in_required")
-}
-
-// TestCommand_WebPassesTheReleaseCheck runs the check that follows a deployment
-// against the server that is deployed, and reads the evidence it leaves for the
-// release.
-func TestCommand_WebPassesTheReleaseCheck(t *testing.T) {
-	for _, bin := range []string{"bash", "curl", "grep"} {
-		if _, err := exec.LookPath(bin); err != nil {
-			t.Skipf("%s not available: %v", bin, err)
-		}
-	}
-	s := startWeb(t, newIdentityService(t), "wallfacer")
-	out := filepath.Join(t.TempDir(), "evidence.md")
-	cmd := exec.CommandContext(t.Context(), "bash", filepath.Join("..", "..", "tools", "smoke", "release.sh"))
-	cmd.Env = append(os.Environ(), "BASE_URL="+s.URL, "TAG=v9.9.9-test", "COMMIT=abcdef0",
-		"BUILD_URL=https://build.example/run/1", "DEPLOY_URL=https://deploy.example", "OUTPUT_MD="+out)
-	if printed, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("the check fails: %v\n%s", err, printed)
-	}
-	evidence, err := os.ReadFile(out)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{"<!-- release-evidence -->", "v9.9.9-test", "abcdef0", "assets/app-1a.js", "/livez", "https://build.example/run/1"} {
-		if !strings.Contains(string(evidence), want) {
-			t.Errorf("the evidence lacks %q:\n%s", want, evidence)
-		}
-	}
 }
 
 // TestCommand_WebSignIn follows a browser through the sign-in: to the sign-in

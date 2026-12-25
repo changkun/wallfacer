@@ -21,9 +21,9 @@ license:
   holder: Changkun Ou
 
 hermetic:
-  # git for the tests that read the tree, and bash/curl/grep for the smoke
-  # release check in internal/cli/run_web_test.go, which skips without them but
-  # then proves nothing.
+  # git for the tests that work on a repository, and bash with the usual tools
+  # for those that run a script: install.sh, the publish step of the release
+  # workflow and the entry points in internal/cli/testdata.
   allow: [/usr/bin, /bin]
 
 golangci:
@@ -58,12 +58,6 @@ spec:
 identity:
   role: service
   audience: wallfacer
-  # The module is wallfacer and the deployment runs
-  # ghcr.io/changkun/wallfacerd, built from the package main at the
-  # module root. The name the image was built under is neither a
-  # directory under cmd/ nor the module's last segment, so the audience
-  # and bearers rules are told it.
-  image: wallfacerd
   roles_only: true
 
 # The database shape: which endpoint the serving path connects on.
@@ -71,6 +65,6 @@ postgres:
   # Serving traffic opens the pooled endpoint and falls back to the direct one;
   # the golang-migrate runner keeps the direct endpoint.
   role: pooled
-  # The Secret carries WALLFACER_DATABASE_URL and WALLFACER_DATABASE_POOL_URL,
+  # `wallfacer web` reads WALLFACER_DATABASE_URL and WALLFACER_DATABASE_POOL_URL,
   # so the names the checks look for carry the prefix.
   prefix: WALLFACER

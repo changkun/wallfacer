@@ -86,10 +86,6 @@ WALLFACER_TEST_DATABASE_URL='postgres://user:pass@localhost:5432/wallfacer_test?
   go test ./internal/store/postgres/ ./internal/coordinator/
 ```
 
-## The public site
-
-`wallfacer web` was the server behind wf.latere.ai, which was switched off in October 2026. What it does is in [Coordination](auth-and-identity.md#coordination). `make web-run` starts it on port 8080, and `make web-docker` builds its image. The files for a cluster are in `deploy/`; nothing applies them at present.
-
 ## Making a release
 
 Write what changed for the users under `Unreleased` in `CHANGELOG.md` while you work. Then:
@@ -111,5 +107,3 @@ flowchart LR
 - A tag with a suffix, such as `v0.7.0-rc.1`, becomes a pre-release.
 
 The version is put into the program when it is linked, as `internal/cli.Version`. A build without one calls itself `dev`.
-
-`make release-prod` puts the public site on a cluster from your own computer: it builds the image, pushes it, changes the running deployment and checks that it answers. It needs a deployment made from `deploy/`. `tools/smoke/release.sh` checks the site in more depth.
