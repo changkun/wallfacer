@@ -41,7 +41,7 @@ describes.
 
 ## Popovers
 
-A popover has a border, the radius `--r-lg` and the shadow `--sh-pop`. What does
+A popover has a hairline, the radius `--r-lg` and the shadow `--sh-pop`. What does
 not fit scrolls inside it.
 
 - **Search** (`CommandPalette.vue`, 720 px wide, at most 76% of the height of

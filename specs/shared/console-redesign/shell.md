@@ -36,7 +36,9 @@ flowchart LR
 ## Rail
 
 Its width is `--rail-w`, folded `--rail-w-fold`; whether it is folded is
-remembered. From top to bottom:
+remembered. It lies on the ground of the window, and its rows have an icon, a name
+and no frame. The row of the open page has a fill, also when the rail is folded.
+From top to bottom:
 
 - The name of the product and the button that folds the rail.
 - **The workspace** (`WorkspaceMenu.vue`) with the state of the connection. The

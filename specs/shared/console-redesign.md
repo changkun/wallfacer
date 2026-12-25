@@ -30,8 +30,9 @@ and what every screen of it promises. Each screen has a spec of its own.
 The look follows from the use. Many tasks in several states are on one screen,
 so color is kept for what has a meaning: one hue for what can be acted on, five
 for what the system reports. Everything else is ink on a neutral ground.
-Surfaces are matte, and depth is drawn with them and with one light shadow, not
-with lines around everything.
+Surfaces are matte. A hairline separates what lies side by side, a fill marks what
+is open, and only what floats over the page has a shadow. Rank is drawn with the
+grey of the text, so that a screen full of names stays calm.
 
 ## Parts
 
@@ -74,10 +75,10 @@ same source and uses the tokens, but has styles of its own.
 flowchart LR
   subgraph window["window, --bg-deep"]
     direction LR
-    rail["rail, 236px or 64px"]
-    subgraph main["page card, 8px from the edge, radius 20px, --bg"]
+    rail["rail, 228px or 52px"]
+    subgraph main["page card, 8px from the edge, radius 12px, --bg"]
       direction TB
-      topbar["top bar, 52px"]
+      topbar["top bar, 46px"]
       content["page, and the panels docked beside it"]
     end
   end
@@ -114,8 +115,8 @@ size that a finger can hit.
 - **Matte, without blur.** Text over blurred content has no fixed contrast, and
   blur costs the most on the screens that change all the time.
 - **The accent is not the color of the main button.** The button that starts work
-  is ink, the darkest thing on the bar. The accent marks the current page, the
-  focus and what the pointer is on. With five colors for states beside it, a
+  is ink, the darkest thing on the bar. The accent marks links, switches and the
+  focus. With five colors for states beside it, a
   colored button would read as a state.
 - **States are muted colors.** Five of them appear on one board and have to rank
   behind the text. As text they are drawn towards the ink, because a color that
