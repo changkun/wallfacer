@@ -33,9 +33,10 @@ describe('shortcuts', () => {
 
   it('gives no two actions of one place the same keys', () => {
     const seen = new Set<string>();
-    for (const s of Object.values(SHORTCUTS)) {
+    for (const [id, s] of Object.entries(SHORTCUTS)) {
       expect(seen.has(`${s.where} ${s.keys}`)).toBe(false);
-      expect(s.where !== 'Everywhere' && seen.has(`Everywhere ${s.keys}`)).toBe(false);
+      // On a card the key for the Plan page opens that page with the task.
+      expect(id !== 'cardPlan' && s.where !== 'Everywhere' && seen.has(`Everywhere ${s.keys}`)).toBe(false);
       seen.add(`${s.where} ${s.keys}`);
     }
   });

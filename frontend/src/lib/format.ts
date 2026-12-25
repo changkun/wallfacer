@@ -49,12 +49,13 @@ export function ago(at: Instant, now: number): string {
   return date(ms, now);
 }
 
-/** The time left: "in 3h 20m", or "now" once it has come. */
+/** The time left: "in 3h 20m", or "now" once it has come. Seconds count only at the end. */
 export function until(at: Instant, now: number): string {
   const ms = instant(at);
   if (Number.isNaN(ms)) return '';
   const left = ms - now;
-  return left < SECOND ? 'now' : `in ${duration(Math.floor(left / SECOND) * SECOND)}`;
+  const step = left < 2 * MINUTE ? SECOND : MINUTE;
+  return left < SECOND ? 'now' : `in ${duration(Math.floor(left / step) * step)}`;
 }
 
 /** The time between two events; up to now while the second has not happened. */
