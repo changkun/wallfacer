@@ -23,8 +23,9 @@ func TestShutdown_NoBoardOutlivesTheServer(t *testing.T) {
 	_, task := s.add("w", store.TaskStatusWaiting)
 	s.start()
 	w := s.ask(http.MethodGet, task)
-	if got := boardGoroutines(); w.Code != http.StatusOK || got <= before {
-		t.Fatalf("the board answers %d and %d goroutines work for it", w.Code, got-before)
+	// Not compared with before: what earlier tests left may have ended meanwhile.
+	if got := boardGoroutines(); w.Code != http.StatusOK || got == 0 {
+		t.Fatalf("the board answers %d and %d goroutines work for it", w.Code, got)
 	}
 	s.sc.Shutdown()
 
