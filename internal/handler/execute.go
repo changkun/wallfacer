@@ -167,7 +167,7 @@ func (h *Handler) SubmitFeedback(w http.ResponseWriter, r *http.Request, id uuid
 	}
 	promoteMu.Unlock()
 
-	httpjson.Write(w, http.StatusOK, map[string]string{"status": "resumed"})
+	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "resumed"})
 }
 
 // resumeWaitingTaskWithFeedbackLocked transitions a waiting task back to
@@ -357,7 +357,7 @@ func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.U
 			store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusDone, store.TriggerUser, nil))
 	}
 
-	httpjson.Write(w, http.StatusOK, map[string]string{"status": "ok"})
+	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "ok"})
 }
 
 // cancellableStatuses lists the statuses a task may be cancelled from.
@@ -607,7 +607,7 @@ func (h *Handler) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 
 	h.runner.RunBackground(id, "continue", *task.SessionID, false)
 
-	httpjson.Write(w, http.StatusOK, map[string]string{"status": "resumed"})
+	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "resumed"})
 }
 
 // applyArchive flips a task's archived flag and runs the matching thread
@@ -726,7 +726,15 @@ func (h *Handler) TestTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	// Run the test agent in a fresh session so it doesn't continue the implementation session.
 	h.runner.RunBackground(id, testPrompt, "", false)
 
-	httpjson.Write(w, http.StatusOK, map[string]string{"status": "testing"})
+	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "testing"})
+}
+
+// reviewStarted names the folder that the review writes to.
+//
+//ts:export ReviewStarted
+type reviewStarted struct {
+	statusAnswer
+	StateDir string `json:"state_dir"`
 }
 
 // ReviewTask triggers adversarial review verification for a waiting task.
@@ -779,9 +787,9 @@ func (h *Handler) ReviewTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 		}
 	})
 
-	httpjson.Write(w, http.StatusAccepted, map[string]string{
-		"status":    "running",
-		"state_dir": stateDir,
+	httpjson.Write(w, http.StatusAccepted, reviewStarted{
+		Status:   "running",
+		StateDir: stateDir,
 	})
 }
 
@@ -826,7 +834,7 @@ func (h *Handler) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 		return
 	}
 	if task.Status == store.TaskStatusInProgress {
-		httpjson.Write(w, http.StatusOK, map[string]string{"status": "already_syncing"})
+		httpjson.Write(w, http.StatusOK, statusAnswer{Status: "already_syncing"})
 		return
 	}
 	if task.Status != store.TaskStatusWaiting && task.Status != store.TaskStatusFailed {
@@ -880,5 +888,5 @@ func (h *Handler) SyncTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 			h.commitsBehindCache.invalidate(repoPath, worktreePath)
 		}
 	})
-	httpjson.Write(w, http.StatusOK, map[string]string{"status": "syncing"})
+	httpjson.Write(w, http.StatusOK, statusAnswer{Status: "syncing"})
 }

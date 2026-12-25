@@ -12,6 +12,13 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
+// taskSpans has the spans of a task by their start.
+//
+//ts:export TaskSpans
+type taskSpans struct {
+	Spans []store.SpanResult `json:"spans"`
+}
+
 // GetTaskSpans reads all events for a task, pairs span_start/span_end events
 // by phase+label, and returns a JSON object {"spans": [...]} sorted by started_at.
 // Unclosed spans are included with a zero ended_at and duration_ms=0.
@@ -35,5 +42,5 @@ func (h *Handler) GetTaskSpans(w http.ResponseWriter, r *http.Request, id uuid.U
 	if spans == nil {
 		spans = []store.SpanResult{}
 	}
-	httpjson.Write(w, http.StatusOK, map[string]any{"spans": spans})
+	httpjson.Write(w, http.StatusOK, taskSpans{Spans: spans})
 }

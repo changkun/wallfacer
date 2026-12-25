@@ -197,10 +197,19 @@ func (h *Handler) ServeOutput(w http.ResponseWriter, r *http.Request, id uuid.UU
 	_, _ = w.Write(data)
 }
 
+// titlesStarted says for which tasks a title is being written.
+//
+//ts:export TitlesStarted
+type titlesStarted struct {
+	backfilled
+	Total int `json:"total_without_title"` // before the limit
+}
+
 // GenerateMissingTitles triggers background title generation for untitled tasks.
 func (h *Handler) GenerateMissingTitles(w http.ResponseWriter, r *http.Request) {
-	h.runBackfillBatch(w, r, "total_without_title",
+	h.runBackfillBatch(w, r,
 		func(t store.Task) bool { return t.Title == "" },
 		func(t store.Task) { h.runner.GenerateTitleBackground(t.ID, t.Prompt) },
+		func(started backfilled, total int) any { return titlesStarted{started, total} },
 	)
 }

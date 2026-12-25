@@ -54,6 +54,14 @@ func (h *Handler) GetOversight(w http.ResponseWriter, r *http.Request, id uuid.U
 	})
 }
 
+// summariesStarted says for which tasks a summary is being written.
+//
+//ts:export SummariesStarted
+type summariesStarted struct {
+	backfilled
+	Total int `json:"total_without_oversight"` // before the limit
+}
+
 // GenerateMissingOversight triggers background oversight generation for completed
 // tasks that do not yet have a ready oversight summary (status pending or failed).
 // Only tasks in a terminal state (done, waiting, failed, cancelled) with at least
@@ -69,7 +77,7 @@ func (h *Handler) GenerateMissingOversight(w http.ResponseWriter, r *http.Reques
 		store.TaskStatusFailed:    true,
 		store.TaskStatusCancelled: true,
 	}
-	h.runBackfillBatch(w, r, "total_without_oversight",
+	h.runBackfillBatch(w, r,
 		func(t store.Task) bool {
 			if !terminal[t.Status] || t.Turns == 0 {
 				return false
@@ -81,5 +89,6 @@ func (h *Handler) GenerateMissingOversight(w http.ResponseWriter, r *http.Reques
 			return o.Status != store.OversightStatusReady && o.Status != store.OversightStatusGenerating
 		},
 		func(t store.Task) { h.runner.GenerateOversightBackground(t.ID) },
+		func(started backfilled, total int) any { return summariesStarted{started, total} },
 	)
 }

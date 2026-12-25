@@ -543,6 +543,60 @@ export interface RetryRecord {
 /** ReviewOutcome is what a review of a task's work came to. */
 export type ReviewOutcome = 'attacks' | 'clean' | 'unfinished';
 
+/** reviewStarted names the folder that the review writes to. */
+export interface ReviewStarted extends StatusAnswer {
+  state_dir: string;
+}
+
+/**
+ * RoutineResponse is the JSON shape returned by the routines API. It is
+ * a deliberate subset of store.Task: only the fields the UI needs to
+ * render a routine card.
+ */
+export interface Routine {
+  id: string;
+  /** empty when it was given none */
+  title: string;
+  prompt: string;
+  /** What the tasks of the routine are given besides the prompt. */
+  criteria: string;
+  /** minutes */
+  timeout: number;
+  /** empty for the default */
+  model: string;
+  /** empty for the default */
+  sandbox: HarnessID;
+  sandbox_by_activity?: Record<string, HarnessID>;
+  /** 0 for no limit */
+  max_cost_usd: number;
+  /** 0 for no limit */
+  max_input_tokens: number;
+  custom_pass_patterns?: string[];
+  custom_fail_patterns?: string[];
+  tags?: string[];
+  kind: TaskKind;
+  routine_interval_seconds: number;
+  routine_enabled: boolean;
+  routine_next_run?: string;
+  routine_last_fired_at?: string;
+  /** RoutineSpawnKind is the Kind of the tasks an older routine creates. */
+  routine_spawn_kind?: TaskKind;
+  /** RoutineSpawnFlow is the flow of the tasks the routine creates. */
+  routine_spawn_flow?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** routineList has the routines of the workspace, oldest first. */
+export interface RoutineList {
+  routines: Routine[] | null;
+}
+
+/** routineTriggered says that the routine runs as soon as it can. */
+export interface RoutineTriggered {
+  queued: boolean;
+}
+
 /**
  * SandboxActivity identifies which phase of a task a container run belongs to.
  * The routing constants (Implementation through AgentSession) are used for
@@ -894,6 +948,19 @@ export interface SpecTree {
 export interface SpecUndispatchResult {
   undispatched: SpecTask[] | null;
   errors: SpecRefusal[] | null;
+}
+
+/** statusAnswer says in a word what a request set off. */
+export interface StatusAnswer {
+  status: string;
+}
+
+/** summariesStarted says for which tasks a summary is being written. */
+export interface SummariesStarted {
+  queued: number;
+  task_ids: string[] | null;
+  /** before the limit */
+  total_without_oversight: number;
 }
 
 /** systemPromptResponse is a prompt that Wallfacer gives to its agents. */
@@ -1269,6 +1336,11 @@ export interface TaskSearchResult extends Task {
   snippet: string;
 }
 
+/** taskSpans has the spans of a task by their start. */
+export interface TaskSpans {
+  spans: SpanResult[] | null;
+}
+
 /** TaskStatus represents the lifecycle state of a task. */
 export type TaskStatus = 'backlog' | 'cancelled' | 'committing' | 'done' | 'failed' | 'in_progress' | 'waiting';
 
@@ -1347,6 +1419,14 @@ export interface Thread {
   resolved_at: string;
   status: string;
   comments: SpecComment[] | null;
+}
+
+/** titlesStarted says for which tasks a title is being written. */
+export interface TitlesStarted {
+  queued: number;
+  task_ids: string[] | null;
+  /** before the limit */
+  total_without_title: number;
 }
 
 /** TurnUsageRecord captures token consumption and stop reason for a single agent turn. */
