@@ -396,8 +396,8 @@ func TestCommitPipelineNonGitWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// setupWorktrees creates a snapshot of ws.
-	wt, br, err := runner.setupWorktrees(task.ID)
+	// EnsureTaskWorktrees creates a snapshot of ws.
+	wt, br, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -459,7 +459,6 @@ func TestRunEndToEndNonGitWorkspace(t *testing.T) {
 	cmd := fakeCmdScript(t, endTurnOutput, 0)
 	s, r := setupRunnerWithCmd(t, []string{ws}, cmd)
 	// Wait for background goroutines (e.g. oversight) before temp dir cleanup.
-	t.Cleanup(r.WaitBackground)
 	ctx := context.Background()
 
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "Non-git E2E test", Timeout: 5})

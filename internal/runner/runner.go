@@ -50,7 +50,6 @@ func (r *Runner) TaskLogReader(taskID uuid.UUID) *livelog.Reader {
 //
 //nolint:revive // name stutters but renaming would be too invasive
 type RunnerConfig struct {
-	Command string
 	EnvFile string
 	// DefaultEnvFile is the canonical config env file (typically
 	// <configDir>/.env). It is used as a fallback when EnvFile is set to an
@@ -116,7 +115,6 @@ func defaultAgentsDir() string {
 // It manages worktree isolation, container lifecycle, and the commit pipeline.
 type Runner struct {
 	fixed            home // the only workspace of a runner without a workspace manager
-	command          string
 	envFile          string
 	defaultEnvFile   string // fallback env file when envFile goes missing (see RunnerConfig.DefaultEnvFile)
 	worktreesDir     string
@@ -174,12 +172,6 @@ func (r *Runner) ContainerCircuitOpen() bool {
 	return r.containerCB.State() != circuitbreaker.Closed
 }
 
-// RecordContainerFailure records a single container launch failure against
-// the circuit breaker. Exposed primarily for testing.
-func (r *Runner) RecordContainerFailure() {
-	r.containerCB.RecordFailure()
-}
-
 // ContainerCircuitState returns the human-readable state of the container
 // circuit breaker ("closed", "open", or "half-open").
 func (r *Runner) ContainerCircuitState() string {
@@ -190,14 +182,6 @@ func (r *Runner) ContainerCircuitState() string {
 // the container circuit breaker.
 func (r *Runner) ContainerCircuitFailures() int {
 	return r.containerCB.Failures()
-}
-
-// WaitBackground blocks until all fire-and-forget background goroutines
-// (RunBackground, oversight generation, etc.) have completed. Intended for
-// use in tests to avoid cleanup races with goroutines that write to
-// temporary directories.
-func (r *Runner) WaitBackground() {
-	r.backgroundWg.Wait()
 }
 
 // PendingGoroutines returns a sorted slice of labels for all background
@@ -282,9 +266,8 @@ func (r *Runner) taskBackground(label string, taskID uuid.UUID, fn func()) {
 	})
 }
 
-// SyncWorktreesBackground launches SyncWorktrees in a background goroutine
-// tracked by backgroundWg so that WaitBackground can drain it before cleanup.
-// The optional onDone callbacks are called after SyncWorktrees returns.
+// SyncWorktreesBackground launches SyncWorktrees in a goroutine that Shutdown
+// waits for, and then calls onDone.
 func (r *Runner) SyncWorktreesBackground(taskID uuid.UUID, sessionID string, prevStatus store.TaskStatus, onDone ...func()) {
 	r.taskBackground("sync", taskID, func() {
 		r.SyncWorktrees(taskID, sessionID, prevStatus)
@@ -294,21 +277,21 @@ func (r *Runner) SyncWorktreesBackground(taskID uuid.UUID, sessionID string, pre
 	})
 }
 
-// GenerateOversightBackground launches GenerateOversight in a background goroutine
-// tracked by backgroundWg so that WaitBackground can drain it before cleanup.
+// GenerateOversightBackground launches GenerateOversight in a goroutine
+// that Shutdown waits for.
 func (r *Runner) GenerateOversightBackground(taskID uuid.UUID) {
 	r.taskBackground("oversight", taskID, func() { r.GenerateOversight(taskID) })
 }
 
-// GenerateTitleBackground launches GenerateTitle in a background goroutine
-// tracked by backgroundWg so that WaitBackground can drain it before cleanup.
+// GenerateTitleBackground launches GenerateTitle in a goroutine that Shutdown
+// waits for.
 func (r *Runner) GenerateTitleBackground(taskID uuid.UUID, prompt string) {
 	r.taskBackground("title", taskID, func() { r.GenerateTitle(taskID, prompt) })
 }
 
 // NewRunner constructs a Runner from the given store and config. The returned
-// Runner is ready for use: it has an initialized circuit breaker, sandbox
-// backend. Call Shutdown() to drain background work.
+// Runner is ready for use: it has an initialized circuit breaker and
+// a backend. Call Shutdown to wait for background work.
 func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 	mgr := cfg.Prompts
 	if mgr == nil {
@@ -316,7 +299,6 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 	}
 	r := &Runner{
 		fixed:            home{store: s, folders: cfg.Workspaces},
-		command:          cfg.Command,
 		envFile:          cfg.EnvFile,
 		defaultEnvFile:   cfg.DefaultEnvFile,
 		worktreesDir:     cfg.WorktreesDir,
@@ -435,11 +417,6 @@ func (r *Runner) WorkspaceManager() *workspace.Manager {
 	return r.workspaceManager
 }
 
-// Command returns the container runtime binary path (podman/docker).
-func (r *Runner) Command() string {
-	return r.command
-}
-
 // EnvFile returns the path to the env file used for containers.
 func (r *Runner) EnvFile() string {
 	return r.envFile
@@ -483,8 +460,7 @@ func (r *Runner) HostCodexAuthStatus(now time.Time) (bool, string) {
 		return false, "failed to read host codex auth cache"
 	}
 	var parsed struct {
-		AuthMode string `json:"auth_mode"`
-		Tokens   struct {
+		Tokens struct {
 			AccessToken  string `json:"access_token"`
 			RefreshToken string `json:"refresh_token"`
 		} `json:"tokens"`
@@ -550,12 +526,3 @@ func (r *Runner) oversightLock(taskID uuid.UUID) *sync.Mutex {
 // KillContainer asks the agents that work on the task to end. It does nothing
 // when none runs.
 func (r *Runner) KillContainer(taskID uuid.UUID) { r.working.stop(taskID) }
-
-// WorkerStats returns zero values. Retained on the interface for downstream
-// callers; the host backend does not manage worker containers.
-func (r *Runner) WorkerStats() executor.WorkerStatsInfo {
-	return executor.WorkerStatsInfo{}
-}
-
-// StopTaskWorker is a no-op under the host backend.
-func (r *Runner) StopTaskWorker(_ uuid.UUID) {}

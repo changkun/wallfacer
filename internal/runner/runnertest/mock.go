@@ -34,7 +34,6 @@ type MockRunner struct {
 
 	// Configuration fields — set these before calling NewHandler.
 	EnvFilePath string
-	Cmd         string
 	WtDir       string
 	CodexPath   string
 
@@ -50,11 +49,6 @@ type MockRunner struct {
 	GenerateTitleCalls          []uuid.UUID
 	MaybeAutoPushWorkspaceCalls []string
 	CommitCalls                 []uuid.UUID
-
-	// Optional override for ContainerName return value.
-	// When nil the method returns "" (no container active), matching the default
-	// behavior expected by most tests.
-	ContainerNameFn func(taskID uuid.UUID) string
 
 	// GenerateCommitMessageFn lets tests stub the task-free commit-message
 	// generator. When nil the method returns an empty string and a nil
@@ -137,14 +131,6 @@ func (m *MockRunner) PruneUnknownWorktrees() {}
 // ListContainers returns an empty list.
 func (m *MockRunner) ListContainers() ([]executor.ContainerInfo, error) { return nil, nil }
 
-// ContainerName returns the container name for a task, using ContainerNameFn if set.
-func (m *MockRunner) ContainerName(taskID uuid.UUID) string {
-	if m.ContainerNameFn != nil {
-		return m.ContainerNameFn(taskID)
-	}
-	return ""
-}
-
 // TaskLogReader returns nil in the mock (no live logs).
 func (m *MockRunner) TaskLogReader(_ uuid.UUID) *livelog.Reader { return nil }
 
@@ -155,12 +141,6 @@ func (m *MockRunner) KillContainer(taskID uuid.UUID) {
 	m.mu.Unlock()
 }
 
-// StopTaskWorker is a no-op in the mock.
-func (m *MockRunner) StopTaskWorker(_ uuid.UUID) {}
-
-// WorkerStats returns empty stats in the mock.
-func (m *MockRunner) WorkerStats() executor.WorkerStatsInfo { return executor.WorkerStatsInfo{} }
-
 // ContainerCircuitAllow always returns true in the mock.
 func (m *MockRunner) ContainerCircuitAllow() bool { return true }
 
@@ -170,14 +150,8 @@ func (m *MockRunner) ContainerCircuitState() string { return "closed" }
 // ContainerCircuitFailures returns the failure count.
 func (m *MockRunner) ContainerCircuitFailures() int { return 0 }
 
-// RecordContainerFailure is a no-op in the mock.
-func (m *MockRunner) RecordContainerFailure() {}
-
 // PendingGoroutines returns nil in the mock.
 func (m *MockRunner) PendingGoroutines() []string { return nil }
-
-// WaitBackground is a no-op in the mock.
-func (m *MockRunner) WaitBackground() {}
 
 // GenerateTitleBackground records a title-generation call.
 func (m *MockRunner) GenerateTitleBackground(taskID uuid.UUID, _ string) {
@@ -202,12 +176,6 @@ func (m *MockRunner) CodexAuthPath() string { return m.CodexPath }
 
 // ShutdownCtx returns a background context in the mock.
 func (m *MockRunner) ShutdownCtx() context.Context { return context.Background() }
-
-// Command returns the configured command.
-func (m *MockRunner) Command() string { return m.Cmd }
-
-// SandboxBackend returns nil (mock does not provide a real backend).
-func (m *MockRunner) SandboxBackend() executor.Backend { return nil }
 
 // WorktreesDir returns the configured worktrees directory.
 func (m *MockRunner) WorktreesDir() string { return m.WtDir }

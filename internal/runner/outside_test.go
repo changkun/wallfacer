@@ -324,8 +324,8 @@ func (b *bench) run(task *store.Task, prompt, session string) *store.Task {
 	return b.task(task)
 }
 
-// settle waits for all background work. WaitBackground would do so once only:
-// a runner starts nothing in the background after it.
+// settle waits for all background work. Shutdown would do so once only: a runner
+// starts nothing in the background after it.
 func (b *bench) settle() {
 	b.t.Helper()
 	waitUntil(b.t, "the background work is done", func() bool { return len(b.PendingGoroutines()) == 0 })

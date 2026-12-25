@@ -90,7 +90,6 @@ func TestResolveEnvFileFallback(t *testing.T) {
 				tc.setup()
 			}
 			r := newRunnerForArgTest(t, RunnerConfig{
-				Command:        "podman",
 				EnvFile:        tc.envFile,
 				DefaultEnvFile: tc.defaultEnv,
 			})

@@ -128,7 +128,7 @@ func newTestHandlerWithWorkspaces(t *testing.T) (*Handler, string) {
 		EnvFile:    envPath,
 		Workspaces: []string{ws},
 	})
-	t.Cleanup(r.WaitBackground)
+	t.Cleanup(r.Shutdown)
 	h := newHandler(t, s, r, configDir, []string{ws}, nil)
 	return h, ws
 }
@@ -1335,7 +1335,7 @@ func newTestHandlerWithWorkspacesFromRepo(t *testing.T, repo string) (*Handler, 
 		t.Fatal(err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{Workspaces: []string{repo}})
-	t.Cleanup(r.WaitBackground)
+	t.Cleanup(r.Shutdown)
 	return newHandler(t, s, r, configDir, []string{repo}, nil), repo
 }
 
@@ -1375,7 +1375,6 @@ func newTestHandlerWithRealWorkspaceManager(t *testing.T) (*Handler, *workspace.
 		EnvFile:          envFile,
 		WorkspaceManager: wsMgr,
 	})
-	t.Cleanup(r.WaitBackground)
 	t.Cleanup(r.Shutdown)
 
 	h := newHandler(t, s, r, configDir, []string{ws}, nil)
@@ -2129,7 +2128,7 @@ func TestConfigResponse_IncludesAgentSessionWindowDays(t *testing.T) {
 		EnvFile:    envPath,
 		Workspaces: []string{ws},
 	})
-	t.Cleanup(r.WaitBackground)
+	t.Cleanup(r.Shutdown)
 	h := newHandler(t, s, r, configDir, []string{ws}, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)

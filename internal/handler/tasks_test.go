@@ -1486,7 +1486,7 @@ func TestCheckAndSyncWaitingTasks_SyncsWhenBehind(t *testing.T) {
 		t.Logf("task returned to waiting — checking worktree is now up to date")
 	}
 	// At minimum the status must not be stuck at waiting-and-behind.
-	// After WaitBackground the sync goroutine has finished, so the task should
+	// Once the background work is done the sync has finished, so the task should
 	// be back in waiting (successfully synced) or in_progress (sync in flight).
 	if got.Status == store.TaskStatusBacklog || got.Status == store.TaskStatusDone {
 		t.Errorf("unexpected status %s after auto-sync trigger", got.Status)
@@ -1537,7 +1537,7 @@ func TestCheckAndSyncWaitingTasks_SyncsAtFullCapacity(t *testing.T) {
 	gitRun(t, repo, "push", "origin", "main")
 
 	h.checkAndSyncWaitingTasks(ctx)
-	h.runner.WaitBackground()
+	settle(t, h.runner)
 
 	got, _ := h.store.GetTask(ctx, task.ID)
 	if got.Status != store.TaskStatusWaiting {
@@ -1764,7 +1764,7 @@ func TestTryAutoTest_SkipsBehindTip(t *testing.T) {
 func TestTryAutoTest_TriggersForEligibleTask(t *testing.T) {
 	// The worktree parent is claimed before the handler exists, because
 	// cleanups run last-registered-first: registering it here puts its
-	// removal after the handler's Shutdown and WaitBackground, so the test
+	// removal after the handler's Shutdown, so the test
 	// agent this case starts has finished writing into the worktree by the
 	// time the directory goes. Claimed after the handler, the removal runs
 	// first and races the agent, which surfaces as "directory not empty".
@@ -1776,7 +1776,7 @@ func TestTryAutoTest_TriggersForEligibleTask(t *testing.T) {
 
 	// Use os.MkdirTemp instead of t.TempDir so that the directories survive
 	// until r.Shutdown drains the background goroutine started by RunBackground.
-	// t.TempDir cleanups run in LIFO order before the handler's Shutdown/WaitBackground
+	// t.TempDir cleanups run in LIFO order before the handler's Shutdown
 	// cleanups, causing races where the background goroutine accesses removed dirs.
 	repo, err := os.MkdirTemp("", "wallfacer-test-repo-*")
 	if err != nil {
@@ -1923,12 +1923,10 @@ func TestTryAutoPromote_ResumesFailedTestFeedbackWhenAutoimplementEnabled(t *tes
 	gitRun(t, repo, "worktree", "add", "-b", "task-branch", wt, "HEAD")
 
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		Command:          cmdPath,
 		Workspaces:       []string{repo},
 		HostClaudeBinary: cmdPath,
 		HostCodexBinary:  cmdPath,
 	})
-	t.Cleanup(r.WaitBackground)
 	t.Cleanup(r.Shutdown)
 
 	h := newHandler(t, s, r, t.TempDir(), []string{repo}, nil)
@@ -1989,7 +1987,7 @@ func TestTryAutoPromote_ResumesFailedTestFeedbackWhenAutoimplementEnabled(t *tes
 		t.Fatal("expected failed test outcome to be recorded as feedback")
 	}
 
-	r.WaitBackground()
+	settle(t, r)
 }
 
 // TestAutotest_SetAndGet verifies the SetAutotest / AutotestEnabled accessors.

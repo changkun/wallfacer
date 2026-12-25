@@ -38,18 +38,14 @@ type Interface interface {
 	ListContainers() ([]executor.ContainerInfo, error)
 	TaskLogReader(taskID uuid.UUID) *livelog.Reader
 	KillContainer(taskID uuid.UUID)
-	StopTaskWorker(taskID uuid.UUID)
-	WorkerStats() executor.WorkerStatsInfo
 
 	// Container circuit breaker.
 	ContainerCircuitAllow() bool
 	ContainerCircuitState() string
 	ContainerCircuitFailures() int
-	RecordContainerFailure()
 
 	// Background goroutine tracking.
 	PendingGoroutines() []string
-	WaitBackground()
 
 	// Title & oversight generation.
 	GenerateTitleBackground(taskID uuid.UUID, prompt string)
@@ -93,8 +89,6 @@ type Interface interface {
 	ShutdownCtx() context.Context
 
 	// Configuration accessors.
-	Command() string
-	SandboxBackend() executor.Backend
 	WorktreesDir() string
 	TmpDir() string
 	EnvFile() string

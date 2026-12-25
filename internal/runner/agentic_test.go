@@ -150,7 +150,7 @@ func TestRun_NativeToposHarnessReachesDoneInProcess(t *testing.T) {
 	}
 
 	r.Run(task.ID, "native topos task", "", false)
-	r.WaitBackground()
+	r.backgroundWg.Wait()
 	s.WaitCompaction()
 
 	updated, _ := s.GetTask(ctx, task.ID)
@@ -211,7 +211,7 @@ func TestRun_AgenticFlowReachesDoneWithTrace(t *testing.T) {
 	}
 
 	r.Run(task.ID, "agentic dispatch", "", false)
-	r.WaitBackground()
+	r.backgroundWg.Wait()
 	s.WaitCompaction()
 
 	updated, _ := s.GetTask(ctx, task.ID)
@@ -275,7 +275,7 @@ func TestRun_NativeToposHarnessCommitsWorktreeEdits(t *testing.T) {
 	}
 
 	r.Run(task.ID, task.Prompt, "", false)
-	r.WaitBackground()
+	r.backgroundWg.Wait()
 	s.WaitCompaction()
 
 	updated, _ := s.GetTask(ctx, task.ID)
@@ -333,7 +333,7 @@ func TestRun_AgenticFlowCommitsWorktreeEdits(t *testing.T) {
 	}
 
 	r.Run(task.ID, task.Prompt, "", false)
-	r.WaitBackground()
+	r.backgroundWg.Wait()
 	s.WaitCompaction()
 
 	updated, _ := s.GetTask(ctx, task.ID)
@@ -395,7 +395,7 @@ func TestRun_ToposWithoutModelCredentialIsRefused(t *testing.T) {
 			}
 
 			r.Run(task.ID, task.Prompt, "", false)
-			r.WaitBackground()
+			r.backgroundWg.Wait()
 			s.WaitCompaction()
 
 			updated, err := s.GetTask(ctx, task.ID)

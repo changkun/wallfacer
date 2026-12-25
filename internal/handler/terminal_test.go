@@ -63,7 +63,6 @@ func newTerminalTestServer(t *testing.T, apiKey string, terminalEnabled bool) (*
 	})
 	t.Cleanup(func() { _ = os.RemoveAll(storeDir) })
 	t.Cleanup(s.WaitCompaction)
-	t.Cleanup(r.WaitBackground)
 	t.Cleanup(r.Shutdown)
 
 	h := newHandler(t, s, r, t.TempDir(), []string{ws}, nil)

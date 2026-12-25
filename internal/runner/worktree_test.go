@@ -14,7 +14,7 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// TestWorktreeConcurrency verifies that concurrent calls to setupWorktrees,
+// TestWorktreeConcurrency verifies that concurrent calls to EnsureTaskWorktrees,
 // CleanupWorktrees, and PruneUnknownWorktrees do not cause data races, panics,
 // or spurious errors. Run with -race to catch unsynchronised accesses.
 func TestWorktreeConcurrency(t *testing.T) {
@@ -42,12 +42,12 @@ func TestWorktreeConcurrency(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			taskID := uuid.New()
-			wt, br, err := runner.setupWorktrees(taskID)
+			wt, br, err := runner.EnsureTaskWorktrees(taskID, nil, "")
 			if err != nil {
-				// setupWorktrees may fail if the git branch already exists from
+				// EnsureTaskWorktrees may fail if the git branch already exists from
 				// a concurrent call with the same taskID prefix — but since we
 				// use unique UUIDs here it should always succeed.
-				t.Errorf("setupWorktrees: %v", err)
+				t.Errorf("EnsureTaskWorktrees: %v", err)
 				return
 			}
 			runner.CleanupWorktrees(taskID, wt, br)
@@ -88,9 +88,9 @@ func TestWorktreeConcurrencySetupAndPrune(t *testing.T) {
 		defer wg.Done()
 		for i := range iterations {
 			taskID := uuid.New()
-			wt, br, err := runner.setupWorktrees(taskID)
+			wt, br, err := runner.EnsureTaskWorktrees(taskID, nil, "")
 			if err != nil {
-				t.Errorf("goroutine A setupWorktrees iteration %d: %v", i, err)
+				t.Errorf("goroutine A EnsureTaskWorktrees iteration %d: %v", i, err)
 				return
 			}
 			runner.CleanupWorktrees(taskID, wt, br)

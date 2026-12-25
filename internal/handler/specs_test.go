@@ -601,7 +601,7 @@ func newHandlerForFolders(t *testing.T, folders ...string) *Handler {
 		t.Fatal(err)
 	}
 	r := runner.NewRunner(s, runner.RunnerConfig{EnvFile: envPath, Workspaces: folders})
-	t.Cleanup(r.WaitBackground)
+	t.Cleanup(r.Shutdown)
 	return newHandler(t, s, r, configDir, folders, nil)
 }
 

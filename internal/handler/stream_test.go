@@ -252,8 +252,8 @@ func (w *nonFlushingWriter) Body() string                { return w.body.String(
 // --- Additional StreamLogs coverage tests ---
 
 // newTestHandlerWithMockRunner creates a Handler backed by a temp-dir store and
-// a MockRunner (not a real Runner), so individual fields like ContainerNameFn
-// can be configured per-test.
+// a MockRunner (not a real Runner), so individual fields can be
+// configured per-test.
 func newTestHandlerWithMockRunner(t *testing.T, mock *runnertest.MockRunner) (*Handler, *store.Store) {
 	t.Helper()
 	// t.TempDir registers its removal first, so it runs after the compaction
@@ -393,7 +393,7 @@ func TestStreamLogs_PhaseTestQueryParam(t *testing.T) {
 }
 
 // TestStreamLogs_InProgressNoContainerExitsOnContextCancel verifies that
-// StreamLogs for an in-progress task with no live container (runner returns "")
+// StreamLogs for an in-progress task with no live container
 // falls back gracefully (serveStoredLogs) rather than panicking.
 func TestStreamLogs_InProgressNoContainerExitsOnContextCancel(t *testing.T) {
 	h := newTestHandler(t)
@@ -401,7 +401,7 @@ func TestStreamLogs_InProgressNoContainerExitsOnContextCancel(t *testing.T) {
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "in progress no container", Timeout: 15})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
 
-	// The mock runner always returns "" for ContainerName, so StreamLogs
+	// No agent works on the task, so there is no live log, and StreamLogs
 	// falls back to serveStoredLogs (no turn files → 200 with message).
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/logs", nil)
 	w := httptest.NewRecorder()
@@ -417,10 +417,7 @@ func TestStreamLogs_InProgressNoContainerExitsOnContextCancel(t *testing.T) {
 // with a live container name. Uses nonFlushingWriter which deliberately omits
 // the http.Flusher interface.
 func TestStreamLogs_InProgress_NoFlusher(t *testing.T) {
-	mock := &runnertest.MockRunner{
-		Cmd:             "echo",
-		ContainerNameFn: func(_ uuid.UUID) string { return "test-container" },
-	}
+	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
 
 	ctx := context.Background()
@@ -444,14 +441,9 @@ func TestStreamLogs_InProgress_NoFlusher(t *testing.T) {
 
 // TestStreamLogs_InProgress_NoLiveReader_ServesStoredLogs verifies that an
 // in-progress task with no live log reader serves stored turn output rather
-// than shelling out to a container runtime. Host execution has no container
-// log to stream, so the runner's Cmd (a nonexistent binary here) must never be
-// exec'd — a 200 with the stored output proves the container fallback is gone.
+// than shelling out to a container runtime.
 func TestStreamLogs_InProgress_NoLiveReader_ServesStoredLogs(t *testing.T) {
-	mock := &runnertest.MockRunner{
-		Cmd:             "/nonexistent-binary-that-must-not-run",
-		ContainerNameFn: func(_ uuid.UUID) string { return "ignored-name" },
-	}
+	mock := &runnertest.MockRunner{}
 	h, s := newTestHandlerWithMockRunner(t, mock)
 
 	ctx := context.Background()

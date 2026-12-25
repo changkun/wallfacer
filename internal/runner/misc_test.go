@@ -26,14 +26,6 @@ import (
 // Runner getters
 // ---------------------------------------------------------------------------
 
-// TestRunnerCommand verifies that Command() returns the configured binary path.
-func TestRunnerCommand(t *testing.T) {
-	r := newTestRunner(t)
-	if r.Command() != "podman" {
-		t.Fatalf("expected command 'podman', got %q", r.Command())
-	}
-}
-
 // TestWorkspacesEmpty verifies that Workspaces() returns nil when no
 // workspaces are configured.
 func TestWorkspacesEmpty(t *testing.T) {
@@ -43,7 +35,7 @@ func TestWorkspacesEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
-	r := NewRunner(s, RunnerConfig{Command: "echo"})
+	r := NewRunner(s, RunnerConfig{})
 	t.Cleanup(func() { r.Shutdown() })
 	if r.Workspaces() != nil {
 		t.Fatal("expected nil when workspaces is empty")
@@ -60,7 +52,6 @@ func TestWorkspacesMultiple(t *testing.T) {
 	}
 	t.Cleanup(func() { s.Close() })
 	r := NewRunner(s, RunnerConfig{
-		Command:    "echo",
 		Workspaces: []string{"/a", "/b", "/c"},
 	})
 	t.Cleanup(func() { r.Shutdown() })
@@ -84,7 +75,6 @@ func TestWorkspacesMethod_PathsWithSpaces(t *testing.T) {
 	t.Cleanup(func() { s.Close() })
 	pathWithSpaces := "/home/user/My Project/repo"
 	r := NewRunner(s, RunnerConfig{
-		Command:    "echo",
 		Workspaces: []string{pathWithSpaces, "/normal/path"},
 	})
 	t.Cleanup(func() { r.Shutdown() })
@@ -122,26 +112,26 @@ func TestCmdexecGitInvalidDir(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// setupWorktrees — idempotent path
+// EnsureTaskWorktrees — idempotent path
 // ---------------------------------------------------------------------------
 
-// TestSetupWorktreesIdempotent verifies that calling setupWorktrees twice for
+// TestEnsureTaskWorktreesIdempotent verifies that calling EnsureTaskWorktrees twice for
 // the same taskID returns the same paths without error (idempotent behavior).
-func TestSetupWorktreesIdempotent(t *testing.T) {
+func TestEnsureTaskWorktreesIdempotent(t *testing.T) {
 	repo := setupTestRepo(t)
 	_, runner := setupTestRunner(t, []string{repo})
 	taskID := uuid.New()
 
-	wt1, br1, err := runner.setupWorktrees(taskID)
+	wt1, br1, err := runner.EnsureTaskWorktrees(taskID, nil, "")
 	if err != nil {
-		t.Fatal("first setupWorktrees:", err)
+		t.Fatal("first EnsureTaskWorktrees:", err)
 	}
 	t.Cleanup(func() { runner.CleanupWorktrees(taskID, wt1, br1) })
 
 	// Second call — worktree directory already exists, should be reused.
-	wt2, _, err := runner.setupWorktrees(taskID)
+	wt2, _, err := runner.EnsureTaskWorktrees(taskID, nil, "")
 	if err != nil {
-		t.Fatal("second (idempotent) setupWorktrees:", err)
+		t.Fatal("second (idempotent) EnsureTaskWorktrees:", err)
 	}
 	if wt1[repo] != wt2[repo] {
 		t.Errorf("expected same worktree path on second call: %q vs %q", wt1[repo], wt2[repo])
@@ -202,7 +192,7 @@ func TestCleanupWorktreesExported(t *testing.T) {
 	_, runner := setupTestRunner(t, []string{repo})
 	taskID := uuid.New()
 
-	wt, br, err := runner.setupWorktrees(taskID)
+	wt, br, err := runner.EnsureTaskWorktrees(taskID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -510,7 +500,7 @@ func TestRunnerEnvFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
-	r := NewRunner(s, RunnerConfig{Command: "echo", EnvFile: envFile})
+	r := NewRunner(s, RunnerConfig{EnvFile: envFile})
 	t.Cleanup(func() { r.Shutdown() })
 	if r.EnvFile() != envFile {
 		t.Errorf("EnvFile() = %q, want %q", r.EnvFile(), envFile)
@@ -526,7 +516,7 @@ func TestRunnerWorktreesDir(t *testing.T) {
 	}
 	t.Cleanup(func() { s.Close() })
 	wtDir := filepath.Join(t.TempDir(), "worktrees")
-	r := NewRunner(s, RunnerConfig{Command: "echo", WorktreesDir: wtDir})
+	r := NewRunner(s, RunnerConfig{WorktreesDir: wtDir})
 	t.Cleanup(func() { r.Shutdown() })
 	if r.WorktreesDir() != wtDir {
 		t.Errorf("WorktreesDir() = %q, want %q", r.WorktreesDir(), wtDir)
@@ -563,7 +553,7 @@ func TestContainerCircuitBreaker(t *testing.T) {
 	}
 
 	// Record a failure.
-	r.RecordContainerFailure()
+	r.containerCB.RecordFailure()
 	if r.ContainerCircuitFailures() != 1 {
 		t.Errorf("expected 1 failure after RecordContainerFailure, got %d", r.ContainerCircuitFailures())
 	}
@@ -580,7 +570,7 @@ func TestContainerCircuitOpen_DoesNotConsumeProbe(t *testing.T) {
 	// Trip the breaker after one failure with a short open window so a probe
 	// becomes available quickly.
 	r.containerCB = circuitbreaker.New(1, 10*time.Millisecond)
-	r.RecordContainerFailure()
+	r.containerCB.RecordFailure()
 
 	// Wait past the open window so the half-open probe is available.
 	time.Sleep(25 * time.Millisecond)
@@ -664,7 +654,6 @@ func TestModelFromEnv_WithEnvFile(t *testing.T) {
 	}
 	t.Cleanup(func() { s.Close() })
 	r := NewRunner(s, RunnerConfig{
-		Command: "echo",
 		EnvFile: envFile,
 	})
 	t.Cleanup(func() { r.Shutdown() })
@@ -685,7 +674,6 @@ func TestModelFromEnv_BadEnvFile(t *testing.T) {
 	}
 	t.Cleanup(func() { s.Close() })
 	r := NewRunner(s, RunnerConfig{
-		Command: "echo",
 		EnvFile: "/nonexistent/path/.env",
 	})
 	t.Cleanup(func() { r.Shutdown() })
@@ -720,7 +708,6 @@ func TestTitleModelFromEnv_WithTitleModel(t *testing.T) {
 	}
 	t.Cleanup(func() { s.Close() })
 	r := NewRunner(s, RunnerConfig{
-		Command: "echo",
 		EnvFile: envFile,
 	})
 	t.Cleanup(func() { r.Shutdown() })
@@ -744,7 +731,6 @@ func TestTitleModelFromEnv_FallsBackToDefaultModel(t *testing.T) {
 	}
 	t.Cleanup(func() { s.Close() })
 	r := NewRunner(s, RunnerConfig{
-		Command: "echo",
 		EnvFile: envFile,
 	})
 	t.Cleanup(func() { r.Shutdown() })

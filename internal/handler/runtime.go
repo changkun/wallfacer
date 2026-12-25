@@ -88,7 +88,7 @@ func (h *Handler) GetRuntimeStatus(w http.ResponseWriter, r *http.Request) {
 			State:    h.runner.ContainerCircuitState(),
 			Failures: h.runner.ContainerCircuitFailures(),
 		},
-		WorkerStats: h.runner.WorkerStats(),
+		WorkerStats: executor.WorkerStatsInfo{},
 		Timestamp:   time.Now().UTC(),
 	})
 }

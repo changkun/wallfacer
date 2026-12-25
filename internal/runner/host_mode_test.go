@@ -42,52 +42,12 @@ func newStoreForTest(t *testing.T) *store.Store {
 	return s
 }
 
-// TestRunner_BuildsHostBackend verifies that NewRunner wires up a host
-// backend from resolved binaries.
-func TestRunner_BuildsHostBackend(t *testing.T) {
-	bin := buildFakeAgentForTest(t)
-
-	s := newStoreForTest(t)
-	r := NewRunner(s, RunnerConfig{
-		Command:          "echo",
-		HostClaudeBinary: bin,
-		HostCodexBinary:  bin,
-	})
-	t.Cleanup(func() { r.Shutdown() })
-
-	if r.SandboxBackend() == nil {
-		t.Error("SandboxBackend() returned nil")
-	}
-}
-
-// TestNewRunner_UnresolvableClaudeDoesNotExit is a regression test for the
-// bug where NewRunner called logger.Fatal (os.Exit) when the claude binary
-// could not be resolved. That killed the whole test binary on any host
-// without the claude CLI installed (e.g. CI), failing the cli, handler, and
-// runner packages wholesale. Construction must now be best-effort: the runner
-// builds, and a launch surfaces the error instead.
-func TestNewRunner_UnresolvableClaudeDoesNotExit(t *testing.T) {
-	s := newStoreForTest(t)
-	r := NewRunner(s, RunnerConfig{
-		Command:          "true",
-		HostClaudeBinary: "/no/such/claude/binary",
-	})
-	t.Cleanup(func() { r.Shutdown() })
-
-	if r == nil {
-		t.Fatal("NewRunner returned nil")
-	}
-	if r.SandboxBackend() == nil {
-		t.Error("SandboxBackend() returned nil; runner must build a degraded backend")
-	}
-}
-
 // TestSandboxForTaskActivity_PassesCodexThrough verifies that codex routing is
 // not coerced — the host backend supports codex natively, so explicit or
 // env-routed codex choices pass through to the backend's codex launcher.
 func TestSandboxForTaskActivity_PassesCodexThrough(t *testing.T) {
 	s := newStoreForTest(t)
-	r := NewRunner(s, RunnerConfig{Command: "echo"})
+	r := NewRunner(s, RunnerConfig{})
 	t.Cleanup(func() { r.Shutdown() })
 
 	task := &store.Task{Sandbox: "codex"}

@@ -49,7 +49,6 @@ func runnerWithCmd(t *testing.T, cmd string) *Runner {
 	}
 	resolved := resolveTestCmd(cmd)
 	r := NewRunner(s, RunnerConfig{
-		Command:          cmd,
 		WorktreesDir:     worktreesDir,
 		HostClaudeBinary: resolved,
 		HostCodexBinary:  resolved,
@@ -301,7 +300,6 @@ func TestCommitPipelineEmitsStageRebaseMergeCleanupSpans(t *testing.T) {
 	}
 	resolved := resolveTestCmd(cmd)
 	runner := NewRunner(s, RunnerConfig{
-		Command:          cmd,
 		Workspaces:       []string{repo},
 		WorktreesDir:     worktreesDir,
 		HostClaudeBinary: resolved,
@@ -316,7 +314,7 @@ func TestCommitPipelineEmitsStageRebaseMergeCleanupSpans(t *testing.T) {
 	}
 
 	// Set up worktrees and persist them so Commit can read them.
-	worktreePaths, branchName, err := runner.setupWorktrees(task.ID)
+	worktreePaths, branchName, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

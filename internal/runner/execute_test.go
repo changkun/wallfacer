@@ -53,7 +53,6 @@ func setupRunnerWithCmd(t testing.TB, workspaces []string, cmd string) (*store.S
 	resolved := resolveTestCmd(cmd)
 	r := NewRunner(s, RunnerConfig{
 		AgentNice:        -1, // deterministic fake-process deadlines
-		Command:          cmd,
 		Workspaces:       workspaces,
 		WorktreesDir:     worktreesDir,
 		HostClaudeBinary: resolved,
@@ -316,7 +315,7 @@ func TestSyncWorktreesAlreadyUpToDate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wt, br, err := runner.setupWorktrees(task.ID)
+	wt, br, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +349,7 @@ func TestSyncWorktreesBehindMain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wt, br, err := runner.setupWorktrees(task.ID)
+	wt, br, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -399,7 +398,7 @@ func TestSyncWorktreesNonGitWorkspaceSkipped(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wt, br, err := runner.setupWorktrees(task.ID)
+	wt, br, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -460,7 +459,7 @@ func TestRunWithPreexistingWorktrees(t *testing.T) {
 
 	// Pre-create worktrees and persist them in the store (simulates a task
 	// that already started and has existing worktrees).
-	wt, br, err := r.setupWorktrees(task.ID)
+	wt, br, err := r.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -573,7 +572,7 @@ func TestRunCostResumedFromWaiting(t *testing.T) {
 	//   1 → call2: oversight for waiting  (synchronous)       +0.04, +150in, +70out
 	//   2 → call2: implementation turn 2  (→ done)            +0.04, +150in, +70out
 	//   3 → call2: commit message gen     (not accumulated)
-	//   4 → call2: oversight for done     (background goroutine, after WaitBackground)
+	//   4 → call2: oversight for done     (background goroutine)
 	//                                                          +0.04, +150in, +70out
 	// Grand total: 0.15, 550 input, 260 output.
 	call1 := `{"result":"need input","session_id":"s1","stop_reason":"","is_error":false,"total_cost_usd":0.03,"usage":{"input_tokens":100,"output_tokens":50}}`
@@ -604,7 +603,7 @@ func TestRunCostResumedFromWaiting(t *testing.T) {
 	r.Run(task.ID, "continue", *waiting.SessionID, false)
 	// Wait for all background goroutines (oversight) to finish so the
 	// cost totals are deterministic before we read the final values.
-	r.WaitBackground()
+	r.backgroundWg.Wait()
 	final, _ := s.GetTask(ctx, task.ID)
 	if final.Status != "waiting" {
 		t.Fatalf("expected waiting, got %q", final.Status)
@@ -653,7 +652,7 @@ func TestSyncWorktreesPrevStatusRestored(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wt, br, err := runner.setupWorktrees(task.ID)
+	wt, br, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1127,7 +1126,7 @@ func TestSyncWorktreesBehindMainDirtyWorktree(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wt, br, err := runner.setupWorktrees(task.ID)
+	wt, br, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1191,7 +1190,7 @@ func TestSyncWorktreesConflictDirtyWorktreePreservesStash(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wt, br, err := runner.setupWorktrees(task.ID)
+	wt, br, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1275,7 +1274,7 @@ func TestSyncWorktreesConflictHandedOffToAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wt, br, err := runner.setupWorktrees(task.ID)
+	wt, br, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

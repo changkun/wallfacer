@@ -80,8 +80,8 @@ func setupTestRunnerWithManager(t *testing.T, workspaces []string, mgr *workspac
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Cleanups run LIFO: we want Shutdown -> WaitBackground -> WaitCompaction
-	// -> Close -> RemoveAll, so register in reverse order.
+	// Cleanups run LIFO: we want Shutdown -> WaitCompaction -> Close
+	// -> RemoveAll, so register in reverse order.
 	t.Cleanup(func() { _ = os.RemoveAll(dataDir) })
 	t.Cleanup(func() { s.Close() })
 	t.Cleanup(s.WaitCompaction)
@@ -92,14 +92,12 @@ func setupTestRunnerWithManager(t *testing.T, workspaces []string, mgr *workspac
 	}
 
 	runner := NewRunner(s, RunnerConfig{
-		AgentNice:        -1,     // fake agents must not depend on OS background scheduling
-		Command:          "echo", // dummy — not used for host-side operations
+		AgentNice:        -1, // fake agents must not depend on OS background scheduling
 		EnvFile:          "",
 		Workspaces:       workspaces,
 		WorktreesDir:     worktreesDir,
 		WorkspaceManager: mgr,
 	})
-	t.Cleanup(runner.WaitBackground)
 	t.Cleanup(func() { runner.Shutdown() })
 	return s, runner
 }
@@ -107,7 +105,6 @@ func setupTestRunnerWithManager(t *testing.T, workspaces []string, mgr *workspac
 func enableCommitMessageGeneration(t *testing.T, runner *Runner) {
 	t.Helper()
 	cmd := fakeCmdScript(t, `{"result":"wallfacer: generated commit","session_id":"abc123","stop_reason":"end_turn","is_error":false}`, 0)
-	runner.command = cmd
 	backend, err := executor.NewHostBackend(executor.HostBackendConfig{ClaudeBinary: cmd, CodexBinary: cmd, AgentNice: -1})
 	if err != nil {
 		t.Fatal(err)
@@ -124,9 +121,7 @@ func newTestRunner(t *testing.T) *Runner {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
-	r := NewRunner(s, RunnerConfig{
-		Command: "podman",
-	})
+	r := NewRunner(s, RunnerConfig{})
 	t.Cleanup(func() { r.Shutdown() })
 	return r
 }
@@ -179,9 +174,9 @@ func TestWorktreeSetup(t *testing.T) {
 	repo := setupTestRepo(t)
 	_, runner := setupTestRunner(t, []string{repo})
 	taskID := uuid.New()
-	worktreePaths, branchName, err := runner.setupWorktrees(taskID)
+	worktreePaths, branchName, err := runner.EnsureTaskWorktrees(taskID, nil, "")
 	if err != nil {
-		t.Fatal("setupWorktrees:", err)
+		t.Fatal("EnsureTaskWorktrees:", err)
 	}
 	t.Cleanup(func() { runner.CleanupWorktrees(taskID, worktreePaths, branchName) })
 	if len(worktreePaths) != 1 {
@@ -221,7 +216,7 @@ func TestCommitPipelineNoChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	worktreePaths, branchName, err := runner.setupWorktrees(task.ID)
+	worktreePaths, branchName, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,7 +255,7 @@ func TestCompleteTaskE2E(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Step 2: Simulate task going to in_progress → worktree is created.
-	worktreePaths, branchName, err := runner.setupWorktrees(task.ID)
+	worktreePaths, branchName, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +317,7 @@ func TestCommitOnTopOfLatestMain(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Create worktree (branches from current HEAD of main).
-	worktreePaths, branchName, err := runner.setupWorktrees(task.ID)
+	worktreePaths, branchName, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,7 +378,7 @@ func TestParallelTasksSameRepo(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Set up worktrees for both (simulating two tasks starting at the same time).
-	wtA, brA, err := runner.setupWorktrees(taskA.ID)
+	wtA, brA, err := runner.EnsureTaskWorktrees(taskA.ID, nil, "")
 	if err != nil {
 		t.Fatal("setup worktree A:", err)
 	}
@@ -393,7 +388,7 @@ func TestParallelTasksSameRepo(t *testing.T) {
 	if err := s.ForceUpdateTaskStatus(ctx, taskA.ID, store.TaskStatusCommitting); err != nil {
 		t.Fatal(err)
 	}
-	wtB, brB, err := runner.setupWorktrees(taskB.ID)
+	wtB, brB, err := runner.EnsureTaskWorktrees(taskB.ID, nil, "")
 	if err != nil {
 		t.Fatal("setup worktree B:", err)
 	}
@@ -460,7 +455,7 @@ func TestParallelTasksTwoRepos(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wtPaths, brName, err := runner.setupWorktrees(task.ID)
+	wtPaths, brName, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -515,7 +510,7 @@ func TestParallelTasksConflictingChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wtA, brA, err := runner.setupWorktrees(taskA.ID)
+	wtA, brA, err := runner.EnsureTaskWorktrees(taskA.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -525,7 +520,7 @@ func TestParallelTasksConflictingChanges(t *testing.T) {
 	if err := s.ForceUpdateTaskStatus(ctx, taskA.ID, store.TaskStatusCommitting); err != nil {
 		t.Fatal(err)
 	}
-	wtB, brB, err := runner.setupWorktrees(taskB.ID)
+	wtB, brB, err := runner.EnsureTaskWorktrees(taskB.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -569,19 +564,19 @@ func TestParallelTasksConflictingChanges(t *testing.T) {
 	}
 }
 
-// TestSetupWorktreesRecreatesMissingDir reproduces the bug where a waiting
+// TestEnsureTaskWorktreesRecreatesMissingDir reproduces the bug where a waiting
 // task's worktree directory is deleted (e.g. server restart, OS tmpfs cleanup)
-// while the underlying git branch survives. setupWorktrees must recreate the
+// while the underlying git branch survives. EnsureTaskWorktrees must recreate the
 // directory by checking out the existing branch rather than failing with
 // "branch already exists".
-func TestSetupWorktreesRecreatesMissingDir(t *testing.T) {
+func TestEnsureTaskWorktreesRecreatesMissingDir(t *testing.T) {
 	repo := setupTestRepo(t)
 	_, runner := setupTestRunner(t, []string{repo})
 	taskID := uuid.New()
 	// First call: creates the worktree directory and branch.
-	worktreePaths, branchName, err := runner.setupWorktrees(taskID)
+	worktreePaths, branchName, err := runner.EnsureTaskWorktrees(taskID, nil, "")
 	if err != nil {
-		t.Fatal("initial setupWorktrees:", err)
+		t.Fatal("initial EnsureTaskWorktrees:", err)
 	}
 	wt := worktreePaths[repo]
 	// Simulate Claude making changes and committing in the worktree.
@@ -605,9 +600,9 @@ func TestSetupWorktreesRecreatesMissingDir(t *testing.T) {
 	}
 	// Second call with the same taskID: must recreate the directory by
 	// checking out the existing branch (not with -b, which would fail).
-	worktreePaths2, branchName2, err := runner.setupWorktrees(taskID)
+	worktreePaths2, branchName2, err := runner.EnsureTaskWorktrees(taskID, nil, "")
 	if err != nil {
-		t.Fatalf("setupWorktrees after dir deletion: %v", err)
+		t.Fatalf("EnsureTaskWorktrees after dir deletion: %v", err)
 	}
 	t.Cleanup(func() { runner.CleanupWorktrees(taskID, worktreePaths2, branchName2) })
 	if branchName2 != branchName {
@@ -640,7 +635,7 @@ func TestSetupWorktreesRecreatesMissingDir(t *testing.T) {
 
 // TestRunDetectsMissingWorktreePaths verifies the runner.go fix: when a task's
 // stored WorktreePaths point to directories that no longer exist on disk,
-// setupWorktrees is called again to recreate them, and the task can proceed.
+// EnsureTaskWorktrees is called again to recreate them, and the task can proceed.
 func TestRunDetectsMissingWorktreePaths(t *testing.T) {
 	repo := setupTestRepo(t)
 	s, runner := setupTestRunner(t, []string{repo})
@@ -650,9 +645,9 @@ func TestRunDetectsMissingWorktreePaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Simulate task going in_progress: create worktrees and persist paths.
-	worktreePaths, branchName, err := runner.setupWorktrees(task.ID)
+	worktreePaths, branchName, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
-		t.Fatal("initial setupWorktrees:", err)
+		t.Fatal("initial EnsureTaskWorktrees:", err)
 	}
 	if err := s.UpdateTaskWorktrees(ctx, task.ID, worktreePaths, branchName); err != nil {
 		t.Fatal(err)
@@ -686,7 +681,7 @@ func TestRunDetectsMissingWorktreePaths(t *testing.T) {
 		t.Fatal("worktree directory should be gone from disk")
 	}
 	// Replicate the needSetup detection logic from runner.go Run():
-	// if any stored path is missing, call setupWorktrees again.
+	// if any stored path is missing, call EnsureTaskWorktrees again.
 	needSetup := false
 	for _, p := range reloaded.WorktreePaths {
 		if _, statErr := os.Stat(p); statErr != nil {
@@ -697,11 +692,11 @@ func TestRunDetectsMissingWorktreePaths(t *testing.T) {
 	if !needSetup {
 		t.Fatal("needSetup should be true when a stored path is missing")
 	}
-	// Calling setupWorktrees must succeed and recreate the directory on the
+	// Calling EnsureTaskWorktrees must succeed and recreate the directory on the
 	// existing branch — this is what the fixed Run() does.
-	newPaths, newBranch, err := runner.setupWorktrees(task.ID)
+	newPaths, newBranch, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
-		t.Fatalf("setupWorktrees after simulated restart: %v", err)
+		t.Fatalf("EnsureTaskWorktrees after simulated restart: %v", err)
 	}
 	t.Cleanup(func() { runner.CleanupWorktrees(task.ID, newPaths, newBranch) })
 	newWt := newPaths[repo]
@@ -729,12 +724,12 @@ func TestParallelWorktreeIsolation(t *testing.T) {
 	_, runner := setupTestRunner(t, []string{repo})
 	taskA := uuid.New()
 	taskB := uuid.New()
-	wtA, brA, err := runner.setupWorktrees(taskA)
+	wtA, brA, err := runner.EnsureTaskWorktrees(taskA, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { runner.CleanupWorktrees(taskA, wtA, brA) })
-	wtB, brB, err := runner.setupWorktrees(taskB)
+	wtB, brB, err := runner.EnsureTaskWorktrees(taskB, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -787,7 +782,7 @@ func TestConcurrentCompleteTaskSameRepo(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Set up worktrees for both (branching from the same HEAD).
-	wtA, brA, err := runner.setupWorktrees(taskA.ID)
+	wtA, brA, err := runner.EnsureTaskWorktrees(taskA.ID, nil, "")
 	if err != nil {
 		t.Fatal("setup worktree A:", err)
 	}
@@ -797,7 +792,7 @@ func TestConcurrentCompleteTaskSameRepo(t *testing.T) {
 	if err := s.ForceUpdateTaskStatus(ctx, taskA.ID, store.TaskStatusCommitting); err != nil {
 		t.Fatal(err)
 	}
-	wtB, brB, err := runner.setupWorktrees(taskB.ID)
+	wtB, brB, err := runner.EnsureTaskWorktrees(taskB.ID, nil, "")
 	if err != nil {
 		t.Fatal("setup worktree B:", err)
 	}
@@ -862,7 +857,7 @@ func TestConcurrentCompleteTaskCommitErrorPropagated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wtPaths, brName, err := runner.setupWorktrees(task.ID)
+	wtPaths, brName, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -917,7 +912,7 @@ func TestCommitPipelineBaseHashUsesDefBranch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	worktreePaths, branchName, err := runner.setupWorktrees(task.ID)
+	worktreePaths, branchName, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1043,7 +1038,7 @@ func TestCommitPipelineNoChangesStoresBaseHash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	worktreePaths, branchName, err := runner.setupWorktrees(task.ID)
+	worktreePaths, branchName, err := runner.EnsureTaskWorktrees(task.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

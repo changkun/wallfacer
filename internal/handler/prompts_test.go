@@ -36,7 +36,7 @@ func newTestHandlerWithPrompts(t *testing.T) (*Handler, *prompts.Manager) {
 		AgentsDir: filepath.Join(dir, "agents"),
 		FlowsDir:  filepath.Join(dir, "flows"),
 	})
-	t.Cleanup(r.WaitBackground)
+	t.Cleanup(r.Shutdown)
 	h := newHandler(t, s, r, dir, []string{}, nil)
 	return h, mgr
 }
