@@ -17,6 +17,8 @@ var (
 		"This chat does not exist or was deleted.")
 	failChatBusy = newFailure(http.StatusConflict, "chat_busy",
 		"The agent is still working on a reply. Wait for it or stop it, then try again.")
+	failAgentElsewhere = newFailure(http.StatusConflict, "chat_agent_elsewhere",
+		"The agent is working for somebody else, so it was not stopped. Try again when it is done.")
 	failChatNotRunning = newFailure(http.StatusConflict, "chat_not_running",
 		"The agent is not writing a reply in this chat.")
 	failChatUnreadable = newFailure(http.StatusInternalServerError, "chat_unreadable",
@@ -91,12 +93,17 @@ func (h *Handler) StartAgentSession(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, status, sessionStatusResponse{Running: true})
 }
 
-// StopAgentSession stops the agent session and the reply it is writing.
+// StopAgentSession stops the agent session and the reply it is writing, unless
+// the caller may not see the chat of that reply.
 func (h *Handler) StopAgentSession(w http.ResponseWriter, r *http.Request) {
 	if !h.requireVisibleWorkspace(w, r) {
 		return
 	}
 	if h.agentSession != nil {
+		if h.chatHidden(r, h.agentSession.BusyThreadID()) {
+			fail(w, r, failAgentElsewhere, nil)
+			return
+		}
 		h.agentSession.Stop()
 	}
 	httpjson.Write(w, http.StatusOK, sessionStoppedResponse{Stopped: true})

@@ -5,6 +5,7 @@ package handler
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -81,7 +82,11 @@ func (h *Handler) threadIDFromRequest(r *http.Request) string {
 // chatHidden reports whether a chat is about a task that the caller may not see.
 // To the caller it is a chat that does not exist.
 func (h *Handler) chatHidden(r *http.Request, id string) bool {
-	p := principalFromRequest(r)
+	return h.chatHiddenFrom(r.Context(), id)
+}
+
+func (h *Handler) chatHiddenFrom(ctx context.Context, id string) bool {
+	p := principalFrom(ctx)
 	if p == nil {
 		return false
 	}
@@ -91,7 +96,7 @@ func (h *Handler) chatHidden(r *http.Request, id string) bool {
 		return false
 	}
 	// The chat of a task that is gone stays with everyone, as before.
-	task, exists := s.FindTask(r.Context(), nil, taskID)
+	task, exists := s.FindTask(ctx, nil, taskID)
 	return exists && !p.Sees(&task.Task)
 }
 
@@ -226,7 +231,9 @@ func (h *Handler) ListAgentSessions(w http.ResponseWriter, r *http.Request) {
 	if active := chats.ActiveID(); !h.chatHidden(r, active) {
 		list.ActiveID = active
 	}
-	list.BusyThreadID = h.agentSession.BusyThreadID()
+	if busy := h.agentSession.BusyThreadID(); !h.chatHidden(r, busy) {
+		list.BusyThreadID = busy
+	}
 	httpjson.Write(w, http.StatusOK, list)
 }
 
