@@ -81,7 +81,7 @@ function useExample() {
       To change that, make a new routine.
     </p>
     <template #foot>
-      <p class="routine-dialog__error" role="alert">{{ error }}</p>
+      <p v-if="error" class="routine-dialog__error" role="alert">{{ error }}</p>
       <button v-if="!routine && !form.task.prompt" type="button" class="btn ghost" @click="useExample">Use an example</button>
       <button type="button" class="btn ghost" @click="cancel">Cancel</button>
       <button type="button" class="btn" :disabled="!!problem || busy || (!!routine && !changed)" :title="problem || hint('submit')" @click="save">
@@ -109,7 +109,7 @@ function useExample() {
   color: var(--ink-3);
 }
 .routine-dialog__error {
-  flex: 1;
+  flex: 1 1 200px;
   margin: 0;
   color: var(--err-ink);
 }
