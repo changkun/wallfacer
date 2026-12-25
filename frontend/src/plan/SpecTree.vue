@@ -7,7 +7,7 @@ import { plural } from '../lib/format';
 import type { Spec } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
 import { nameOf, statusOf } from './specStatus';
-import type { TreeRow } from './tree';
+import { isArchived, type TreeRow } from './tree';
 
 const props = defineProps<{
   /** Names the tree. */
@@ -77,33 +77,39 @@ const describe = (spec: Spec) => {
 
 <template>
   <ul ref="tree" class="tree" role="tree" :aria-label="label" aria-multiselectable="true">
-    <li
-      v-for="row in rows" :key="row.key" class="tree__row" role="treeitem" :data-key="row.key"
-      :class="{ 'tree__row--track': !row.spec, 'is-current': row.key === current, 'is-archived': row.spec?.spec.status === 'archived' }"
-      :aria-level="row.level" :aria-expanded="row.open ?? undefined" :aria-current="row.key === current ? 'page' : undefined"
-      :aria-selected="row.spec?.dispatchable ? selected.has(row.key) : undefined"
-      :tabindex="row.key === active ? 0 : -1" :style="{ '--level': Math.max(0, row.level - 2) }"
-      :title="row.spec ? describe(row.spec) : undefined" @click="act(row)" @keydown="onKey($event, row)"
-    >
-      <span class="tree__fold" :class="{ 'is-open': row.open }" @click.stop="row.open === null ? act(row) : emit('toggle', row.key)">
-        <AppIcon v-if="row.open !== null" name="chevron-right" :size="12" />
-      </span>
-      <template v-if="row.spec">
-        <input
-          v-if="row.spec.dispatchable" type="checkbox" class="tree__check" tabindex="-1" :checked="selected.has(row.key)"
-          :aria-label="`Select “${row.label}” to dispatch it`" @click.stop.prevent="emit('select', row, $event.shiftKey)"
-        >
-        <span class="tree__dot" :class="`tree__dot--${statusOf(row.spec).tone}`" aria-hidden="true" />
-        <span class="tree__name">{{ row.label }}</span>
-        <span class="tree__status">{{ statusOf(row.spec).label }}</span>
-        <AppIcon v-if="staleOf(row.spec)" class="tree__stale" name="warning" :size="13" role="img" aria-hidden="false" aria-label="May be stale" />
-        <span v-if="!row.spec.is_leaf && progress[row.spec.path]?.Total" class="tree__count" :title="`${progress[row.spec.path].Complete} of ${plural(progress[row.spec.path].Total, 'spec')} complete`">{{ progress[row.spec.path].Complete }}/{{ progress[row.spec.path].Total }}</span>
-      </template>
-      <template v-else>
-        <span class="tree__name">{{ row.label }}</span>
-        <span class="tree__count">{{ row.count }}</span>
-      </template>
-    </li>
+    <template v-for="row in rows" :key="row.key">
+      <li v-if="row.archive" class="tree__archive" role="none">Archived</li>
+      <li
+        class="tree__row" role="treeitem" :data-key="row.key"
+        :class="{ 'tree__row--track': !row.spec, 'is-current': row.key === current, 'is-archived': row.spec && isArchived(row.spec) }"
+        :aria-level="row.level" :aria-expanded="row.open ?? undefined" :aria-current="row.key === current ? 'page' : undefined"
+        :aria-selected="row.spec?.dispatchable ? selected.has(row.key) : undefined"
+        :tabindex="row.key === active ? 0 : -1" :style="{ '--level': Math.max(0, row.level - 2) }"
+        :title="row.spec ? describe(row.spec) : undefined" @click="act(row)" @keydown="onKey($event, row)"
+      >
+        <span class="tree__fold" :class="{ 'is-open': row.open }" @click.stop="row.open === null ? act(row) : emit('toggle', row.key)">
+          <AppIcon v-if="row.open !== null" name="chevron-right" :size="12" />
+        </span>
+        <template v-if="row.spec">
+          <input
+            v-if="row.spec.dispatchable" type="checkbox" class="tree__check" tabindex="-1" :checked="selected.has(row.key)"
+            :aria-label="`Select “${row.label}” to dispatch it`" @click.stop.prevent="emit('select', row, $event.shiftKey)"
+          >
+          <span class="tree__mark" aria-hidden="true">
+            <AppIcon v-if="isArchived(row.spec)" name="archive" :size="12" />
+            <span v-else class="tree__dot" :class="`tree__dot--${statusOf(row.spec).tone}`" />
+          </span>
+          <span class="tree__name">{{ row.label }}</span>
+          <span class="tree__status">{{ statusOf(row.spec).label }}</span>
+          <AppIcon v-if="staleOf(row.spec)" class="tree__stale" name="warning" :size="13" role="img" aria-hidden="false" aria-label="May be stale" />
+          <span v-if="!row.spec.is_leaf && progress[row.spec.path]?.Total" class="tree__count" :title="`${progress[row.spec.path].Complete} of ${plural(progress[row.spec.path].Total, 'spec')} complete`">{{ progress[row.spec.path].Complete }}/{{ progress[row.spec.path].Total }}</span>
+        </template>
+        <template v-else>
+          <span class="tree__name">{{ row.label }}</span>
+          <span class="tree__count">{{ row.count }}</span>
+        </template>
+      </li>
+    </template>
   </ul>
 </template>
 
@@ -166,8 +172,22 @@ const describe = (spec: Spec) => {
 :root[data-theme='dark'] .tree__check {
   color-scheme: dark;
 }
-.tree__dot {
+/* A dot has the color of the status, and an archived spec has the archive box. */
+.tree__mark {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+}
+.tree__archive {
+  margin: 6px 0 2px 27px;
+  padding-top: 6px;
+  border-top: 1px solid var(--rule);
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.tree__dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;

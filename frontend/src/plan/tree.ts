@@ -24,6 +24,8 @@ export interface TreeRow {
   spec?: Spec;
   /** Of a track: how many specs of it the filter lets through. */
   count?: number;
+  /** The archived specs of the track begin here. */
+  archive?: boolean;
 }
 
 const narrows = (filter: TreeFilter) => filter.status !== 'all' || filter.text.trim() !== '';
@@ -36,6 +38,10 @@ function lets(filter: TreeFilter, spec: Spec): boolean {
   const words = filter.text.trim().toLowerCase();
   return !words || nameOf(spec).toLowerCase().includes(words) || spec.path.toLowerCase().includes(words);
 }
+
+export const isArchived = (spec: Spec): boolean => spec.spec.status === 'archived';
+/** The archived ones last, and otherwise in the order they have. */
+const archivedLast = (specs: Spec[]) => [...specs].sort((a, b) => Number(isArchived(a)) - Number(isArchived(b)));
 
 const keyOfTrack = (prefix: string, track: string) => `${prefix}__track__${track || 'other'}`;
 
@@ -61,18 +67,20 @@ export function rowsOf(folder: SpecFolder, filter: TreeFilter, opened: ReadonlyS
 
   const rows: TreeRow[] = [];
   const isOpen = (key: string) => narrows(filter) || opened.has(key);
-  const add = (spec: Spec, level: number, parent: string) => {
+  const add = (spec: Spec, level: number, parent: string, archive = false) => {
     const key = prefix + spec.path;
-    const below = childrenOf(spec).filter((child) => matches.get(child));
+    const below = archivedLast(childrenOf(spec).filter((child) => matches.get(child)));
     const open = below.length ? isOpen(key) : null;
-    rows.push({ key, level, label: nameOf(spec), open, parent, spec });
+    rows.push({ key, level, label: nameOf(spec), open, parent, spec, archive });
     if (open) for (const child of below) add(child, level + 1, key);
   };
-  for (const [track, roots] of tracks) {
+  for (const [track, unsorted] of tracks) {
+    const roots = archivedLast(unsorted);
+    const firstArchived = roots.find(isArchived);
     const key = keyOfTrack(prefix, track);
     const open = isOpen(key);
     rows.push({ key, level: 1, label: track || 'Other', open, parent: '', count: roots.reduce((sum, r) => sum + matches.get(r)!, 0) });
-    if (open) for (const root of roots) add(root, 2, key);
+    if (open) for (const root of roots) add(root, 2, key, root === firstArchived);
   }
   return rows;
 }
@@ -100,7 +108,7 @@ export function between(rows: TreeRow[], a: string, b: string): Spec[] {
 export function below(specs: Spec[], spec: Spec): Spec[] {
   return spec.children.flatMap((path) => {
     const child = specs.find((n) => n.path === path && n.workspace === spec.workspace);
-    return child ? [...(child.spec.status === 'archived' ? [] : [child]), ...below(specs, child)] : [];
+    return child ? [...(isArchived(child) ? [] : [child]), ...below(specs, child)] : [];
   });
 }
 

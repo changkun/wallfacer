@@ -8,7 +8,7 @@ Plan is where work is written down before an agent does it. It is in the sidebar
 
 On the left is the list, on the right what is open: a spec, the roadmap of a folder, or the prompt of a task. The address names it, so it can be bookmarked and sent, and Back returns to the spec before, at the place where you left it.
 
-- **The list** shows the prompts of the tasks in the backlog, then the roadmap and the specs of each folder of the workspace. Find a spec by its title or path, or choose a status. **Archived** also shows archived specs. In the list, the arrow keys move, Enter opens and Space selects. Drag the edge to change the width; draw it very narrow, or press the arrow at the top, to hide the list.
+- **The list** shows the prompts of the tasks in the backlog, then the roadmap and the specs of each folder of the workspace. Find a spec by its title or path, or choose a status. **Archived** also shows archived specs: they stand below the others of their track, in gray and with a box in place of the dot. In the list, the arrow keys move, Enter opens and Space selects. Drag the edge to change the width; draw it very narrow, or press the arrow at the top, to hide the list.
 - **A spec** starts with its title and what can be done with it, one step filled in as the next one. Below are its status, its task and pull request, the specs it depends on and the files it affects, then a line that says what comes next, then the text.
 - **The contents** of the text, and the comments on it, are in a column beside it. In a narrow window, both are behind a button above the text.
 - **The chat** opens above the page with **c**. It knows which spec is open, so `/refine` or `/validate` mean that one.

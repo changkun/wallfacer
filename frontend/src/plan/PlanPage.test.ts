@@ -374,7 +374,9 @@ describe('the list', () => {
     await open(several);
     expect(() => row('Delta')).toThrow();
     await press('Archived');
-    expect(row('Delta')).toBeTruthy();
+    expect(row('Delta').previousElementSibling!.textContent).toBe('Archived');
+    expect(row('Delta').querySelector('.tree__dot')).toBeNull();
+    expect(row('Alpha').querySelector('.tree__dot')).toBeTruthy();
   });
 
   it('is walked with the arrow keys, and Space selects', async () => {

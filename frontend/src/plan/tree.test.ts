@@ -36,6 +36,20 @@ describe('the list of specs', () => {
     expect(labels(rowsOf(folder(), { ...all, archived: true }, everything))).toContain('      Deep');
   });
 
+  it('has the archived specs of a track after the others, and says where they begin', () => {
+    setActivePinia(createPinia());
+    const specs = useSpecStore();
+    specs.applyTree(aTree({ '/a': [
+      aSpec('specs/local/a.md', { title: 'A', status: 'archived' }),
+      aSpec('specs/local/b.md', { title: 'B', status: 'validated' }),
+      aSpec('specs/local/c.md', { title: 'C', status: 'archived' }),
+      aSpec('specs/local/d.md', { title: 'D', status: 'drafted' }),
+    ] }));
+    const rows = rowsOf(specs.folders[0], { ...all, archived: true }, everything);
+    expect(labels(rows)).toEqual(['local 4', '  B', '  D', '  A', '  C']);
+    expect(rows.filter((r) => r.archive).map((r) => r.label)).toEqual(['A']);
+  });
+
   it('opens the way to every match of a filter, and leaves out tracks without one', () => {
     expect(labels(rowsOf(folder(), { ...all, status: 'testing' }, new Set()))).toEqual(['local 1', '  Big', '    One']);
     expect(labels(rowsOf(folder(), { ...all, text: 'cloud/' }, new Set()))).toEqual(['cloud 1', '  Done']);
