@@ -21,7 +21,7 @@ func githubHandlerWithMock(t *testing.T, mockGH *httptest.Server) *Handler {
 	h := &Handler{}
 	h.SetGitHub(&github.Provider{
 		Store:  store,
-		Client: &github.Client{BaseURL: mockGH.URL, HTTP: mockGH.Client()},
+		Client: &github.Client{BaseURL: mockGH.URL},
 	})
 	if err := store.Save(context.Background(), h.githubPrincipal(context.Background()),
 		&github.Token{AccessToken: "ghu_x", Expiry: time.Now().Add(time.Hour)}); err != nil {

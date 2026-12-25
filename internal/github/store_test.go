@@ -20,13 +20,12 @@ func TestFileStore_SaveLoadRoundTrip(t *testing.T) {
 	ctx := context.Background()
 	p := Principal{OrgID: "org-1", Sub: "user-1"}
 	want := &Token{
-		AccessToken:    "ghu_access",
-		RefreshToken:   "ghr_refresh",
-		Expiry:         time.Now().Add(time.Hour).Round(time.Second),
-		Login:          "octocat",
-		InstallationID: 42,
-		Account:        "latere",
-		Permissions:    []string{"contents", "pull_requests"},
+		AccessToken:  "ghu_access",
+		RefreshToken: "ghr_refresh",
+		Expiry:       time.Now().Add(time.Hour).Round(time.Second),
+		Login:        "octocat",
+		Account:      "latere",
+		Permissions:  []string{"contents", "pull_requests"},
 	}
 
 	if err := store.Save(ctx, p, want); err != nil {
@@ -40,7 +39,7 @@ func TestFileStore_SaveLoadRoundTrip(t *testing.T) {
 		t.Fatal("Load returned nil token after Save")
 	}
 	if got.AccessToken != want.AccessToken || got.RefreshToken != want.RefreshToken ||
-		got.Login != want.Login || got.InstallationID != want.InstallationID ||
+		got.Login != want.Login ||
 		got.Account != want.Account || !got.Expiry.Equal(want.Expiry) {
 		t.Errorf("round trip mismatch:\n got %+v\nwant %+v", got, want)
 	}

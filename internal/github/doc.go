@@ -3,8 +3,7 @@
 
 // Package github holds wallfacer's GitHub integration: the credential model
 // for the brokered "Latere AI" GitHub App token, a principal-scoped token
-// store, and (in later commits) the authenticated API client and read/write
-// surfaces over api.github.com.
+// store, and the client that opens pull requests and comments on api.github.com.
 //
 // The token this package stores is a distinct credential from the latere.ai
 // OIDC identity token (see [latere.ai/x/wallfacer/internal/handler] device
@@ -17,16 +16,12 @@
 //
 // # Connected packages
 //
-// The token model and [Store] are the foundation every other GitHub feature
-// builds on (repo selection, PR/issue read, PR/comment write). The HTTP
-// handlers in [latere.ai/x/wallfacer/internal/handler] mount the
+// The HTTP handlers in [latere.ai/x/wallfacer/internal/handler] mount the
 // /api/github/* routes over this package; [latere.ai/x/wallfacer/internal/auth]
 // supplies the principal a token is scoped to.
 //
 // # Storage
 //
-// [FileStore] is the local/self-hosted backend, keeping one credential file
-// per principal under a directory, mode 0600 (mirroring the authkit file token
-// store conventions). A durable [Store] over the Postgres coordination plane
-// is added when cloud/multi-user holds tokens for many principals.
+// [FileStore] keeps one credential file per principal under a directory, mode
+// 0600.
 package github
