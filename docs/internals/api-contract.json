@@ -1,6 +1,6 @@
 {
   "generated_from": "internal/apicontract/routes.go",
-  "route_count": 145,
+  "route_count": 146,
   "routes": [
     {
       "method": "GET",
@@ -428,6 +428,16 @@
       "description": "Serve a picture of the embedded docs; other files are refused.",
       "tags": [
         "docs"
+      ],
+      "key_in_url": true
+    },
+    {
+      "method": "GET",
+      "pattern": "/api/live",
+      "name": "OpenLive",
+      "description": "WebSocket that carries every stream a page follows: it asks for one by its address and gets the answer in pieces; 403 when the origin is another host.",
+      "tags": [
+        "streams"
       ],
       "key_in_url": true
     },

@@ -97,6 +97,7 @@ func TestBuildMux_TasksOfAnotherPerson(t *testing.T) {
 	// These answer about tasks too and have a test of their own.
 	elsewhere := map[string]string{
 		"StreamTasks":         "TestTaskStream_OfAnotherPersonIsHidden",
+		"OpenLive":            "TestLive_AsksAsTheOneWhoOpenedTheConnection",
 		"ListTasksBehind":     "TestTasksBehind",
 		"ListTaskPulls":       "TestTaskPulls_OfAnotherPersonAreHidden",
 		"GetConfig":           "TestActiveGroups_CountWhatTheCallerSees",

@@ -95,6 +95,7 @@ func TestInitServer_LocalKeyGate_IdentityDoesNotReplaceKeyFromAnotherHost(t *tes
 		{"token, another host", "/api/config", keyGateRemotePeer, token, nil, http.StatusUnauthorized},
 		{"token, another host, terminal", "/api/terminal/ws", keyGateRemotePeer, token, nil, http.StatusUnauthorized},
 		{"token, another host, task stream", "/api/tasks/stream", keyGateRemotePeer, token, nil, http.StatusUnauthorized},
+		{"token, another host, live", "/api/live", keyGateRemotePeer, token, nil, http.StatusUnauthorized},
 		{"session, another host", "/api/config", keyGateRemotePeer, "", cookies, http.StatusUnauthorized},
 		{"session, another host, terminal", "/api/terminal/ws", keyGateRemotePeer, "", cookies, http.StatusUnauthorized},
 		{"server key, another host", "/api/config", keyGateRemotePeer, key, nil, http.StatusOK},

@@ -32,7 +32,7 @@ func BuildMux(h *handler.Handler, reg *metrics.Registry, indexData IndexViewData
 	mux := http.NewServeMux()
 	handler.MountUnknownAPI(mux)
 	mountConsole(mux, vueDist, indexData.ServerAPIKey)
-	mountContract(mux, h, endpoints(h, handler.NewDocs(docsFS), cloudMode))
+	mountContract(mux, h, endpoints(h, mux, handler.NewDocs(docsFS), cloudMode))
 	mountArtifacts(mux, h)
 	mountSandboxProxy(mux)
 	mountMetrics(mux, reg)

@@ -305,6 +305,15 @@ var Routes = []Route{
 		KeyInURL:    true,
 	},
 
+	// --- Streams ---
+
+	{
+		Method: http.MethodGet, Pattern: "/api/live", Name: "OpenLive",
+		Description: "WebSocket that carries every stream a page follows: it asks for one by its address and gets the answer in pieces; 403 when the origin is another host.",
+		Tags:        []string{"streams"},
+		KeyInURL:    true,
+	},
+
 	// --- Terminal ---
 
 	{

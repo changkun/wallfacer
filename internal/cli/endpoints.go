@@ -52,8 +52,8 @@ func (e endpoint) guarded(h *handler.Handler) http.Handler {
 }
 
 // endpoints returns the endpoint of every route in apicontract.Routes by the
-// route's name.
-func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[string]endpoint {
+// route's name. all has the routes themselves, once they are mounted.
+func endpoints(h *handler.Handler, all http.Handler, docs *handler.Docs, cloudMode bool) map[string]endpoint {
 	return map[string]endpoint{
 		// Administration. A server without sign-in has nobody to tell apart.
 		"RebuildIndex": {serve: h.RebuildIndex, superadmin: h.HasAuth()},
@@ -131,6 +131,9 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 		"GetDoc":        {serve: docs.GetDoc},
 		"SearchDocs":    {serve: docs.SearchDocs},
 		"ServeDocAsset": {serve: docs.ServeDocAsset},
+
+		// Every stream of a page in one connection.
+		"OpenLive": {serve: handler.OpenLive(all)},
 
 		// The terminal.
 		"HandleTerminalWS": {serve: h.HandleTerminalWS},
