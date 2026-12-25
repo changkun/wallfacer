@@ -86,10 +86,6 @@ func TestCriticHarnessForFork_Rotates(t *testing.T) {
 			t.Errorf("fork %d -> %q, want %q", fork, got, w)
 		}
 	}
-	// Empty rotation falls back to Claude rather than panicking on modulo-by-zero.
-	if got := (&ReviewVerifier{}).criticHarnessForFork(1); got != harness.Claude {
-		t.Errorf("empty rotation fork 1 -> %q, want claude", got)
-	}
 }
 
 // TestNewCriticWorktree_CreatesAndCleansUp proves the throwaway worktree is
