@@ -2,6 +2,7 @@
 // The settings of one workspace. Each change is saved as it is made.
 import { computed, reactive, ref, watch } from 'vue';
 import AppDialog from '../ui/AppDialog.vue';
+import AppSwitch from '../ui/AppSwitch.vue';
 import { useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
 import { workspaceLabel } from '../lib/workspaceName';
@@ -97,6 +98,15 @@ async function remove() {
               <input v-model="limits[l.id]" class="field" type="text" inputmode="numeric" :aria-invalid="wrong[l.id]" @change="saveLimit(l.id)">
             </span>
           </label>
+          <div class="row">
+            <span class="row-main">
+              <span class="row-title">Agents know the notes</span>
+              <span class="row-help">Each chat and each new task is told where the notes of this workspace are.</span>
+            </span>
+            <span class="row-end">
+              <AppSwitch :on="!workspace.notes_hidden" label="Agents know the notes" hide-label :busy="saving.busy('notes_hidden')" @change="save({ notes_hidden: !$event })" />
+            </span>
+          </div>
         </div>
       </div>
 

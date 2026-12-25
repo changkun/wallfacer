@@ -298,6 +298,13 @@ describe('the settings of a workspace', () => {
     expect(server.sent('PUT /api/workspaces/two')).toEqual([{ max_turns_alone: 8 }]);
   });
 
+  it('keeps from the agents that there are notes', async () => {
+    const { server } = await dialog({ 'PUT /api/workspaces/two': () => ({ ...two, notes_hidden: true }) });
+    await press('Agents know the notes');
+    expect(server.sent('PUT /api/workspaces/two')).toEqual([{ notes_hidden: true }]);
+    expect(control('Agents know the notes').getAttribute('aria-checked')).toBe('false');
+  });
+
   it('keeps what was typed and says so when it is no number', async () => {
     const { server, tasks } = await dialog({});
     await fill(tasks, 'two');
