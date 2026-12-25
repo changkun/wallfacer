@@ -1,0 +1,309 @@
+import { EditorView } from '@codemirror/view';
+import { describe, expect, it, vi } from 'vitest';
+import { defineComponent, h, ref } from 'vue';
+import { fill, key, press, settle, show, stores, textIn } from '../../../tests/page';
+import type { Source } from './useSuggestions';
+import MarkdownField from './MarkdownField.vue';
+
+const text = () => document.querySelector<HTMLElement>('[role="textbox"]')!;
+const editor = () => EditorView.findFromDOM(text())!;
+const names = () => [...document.querySelectorAll('[role="toolbar"] button')].map((b) => b.getAttribute('aria-label'));
+const pressed = () => [...document.querySelectorAll('[role="toolbar"] [aria-pressed="true"]')].map((b) => b.getAttribute('aria-label'));
+
+/** Shows a field with a text; "|" is the cursor, or two of them the selection. */
+async function write(marked: string, props: Record<string, unknown> = {}) {
+  const [from, to] = [marked.indexOf('|'), marked.lastIndexOf('|') - 1];
+  const value = ref(marked.replaceAll('|', ''));
+  await show(defineComponent(() => () => h(MarkdownField, {
+    label: 'Text', modelValue: value.value, 'onUpdate:modelValue': (v: string) => { value.value = v; }, ...props,
+  })), { pinia: stores() });
+  editor().focus();
+  await select(from, Math.max(from, to));
+  return value;
+}
+async function select(from: number, to = from) {
+  editor().dispatch({ selection: { anchor: from, head: to } });
+  await settle();
+}
+/** The text with the cursor or the selection in it. */
+function marked(): string {
+  const { from, to } = editor().state.selection.main;
+  const all = textIn(text());
+  return from === to ? `${all.slice(0, from)}|${all.slice(from)}` : `${all.slice(0, from)}|${all.slice(from, to)}|${all.slice(to)}`;
+}
+/** The lines as they are seen. */
+const lines = () => [...document.querySelectorAll('.cm-line')].map((l) => (l.textContent ?? '').replaceAll('\u200b', ''));
+
+async function choose(tool: string) {
+  if (!/^(Text|Heading)/.test(tool)) return press(tool);
+  await press('Text or heading');
+  await press(tool);
+}
+
+describe('a tool of the row', () => {
+  it.each([
+    ['Bold', 'a |word| here', 'a **|word|** here'],
+    ['Bold', 'a wo|rd here', 'a **wo|rd** here'],
+    ['Bold', 'a | here', 'a **|** here'],
+    ['Italic', 'a |word| here', 'a *|word|* here'],
+    ['Strikethrough', 'a |word| here', 'a ~~|word|~~ here'],
+    ['Code', 'a |word| here', 'a `|word|` here'],
+    ['Heading 2', 'a t|itle', '## a t|itle'],
+    ['Bullets', '|one\ntwo|', '- |one\n- two|'],
+    ['Numbered list', '|one\ntwo|', '1. |one\n2. two|'],
+    ['Quote', '|one\n\ntwo|', '> |one\n> \n> two|'],
+    ['Code block', '|let a\nlet b|', '```\n|let a\nlet b|\n```'],
+  ])('%s changes the text, and a second press takes it back: %s', async (tool, before, after) => {
+    await write(before);
+    await choose(tool);
+    expect(marked()).toBe(after);
+    await choose(tool.startsWith('Heading') ? 'Text' : tool);
+    expect(textIn(text())).toBe(before.replaceAll('|', ''));
+  });
+
+  it.each([
+    ['Bullets', '1. on|e\n', '- on|e\n'],
+    ['Numbered list', '- [ ] on|e', '1. on|e'],
+    ['Bullets', '## on|e', '- on|e'],
+    ['Heading 1', '### on|e', '# on|e'],
+    ['Text', '- on|e', 'on|e'],
+  ])('%s takes the place of what the line was: %s', async (tool, before, after) => {
+    await write(before);
+    await choose(tool);
+    expect(marked()).toBe(after);
+  });
+
+  it('marks each line of a list by itself, and not its bullet', async () => {
+    await write('|- one\n- two|');
+    await press('Bold');
+    expect(textIn(text())).toBe('- **one**\n- **two**');
+  });
+
+  it('puts code with a backquote between two of them', async () => {
+    await write('|a ` b|');
+    await press('Code');
+    expect(textIn(text())).toBe('`` a ` b ``');
+  });
+
+  it('goes on without the style at its end', async () => {
+    await write('a **word|** here');
+    await press('Bold');
+    expect(marked()).toBe('a **word**| here');
+  });
+
+  it('makes a link and selects where its address goes', async () => {
+    await write('see |the page|');
+    await press('Link');
+    expect(marked()).toBe('see [the page](|url|)');
+    await press('Link');
+    expect(textIn(text())).toBe('see the page');
+  });
+
+  it('puts a divider under a text, and does not make a heading of it', async () => {
+    await write('abo|ve');
+    await press('Divider');
+    expect(marked()).toBe('above\n\n---\n|');
+  });
+
+  it('is pressed while the cursor is in what it makes', async () => {
+    await write('- a **wo|rd** here');
+    expect(pressed()).toEqual(['Bold', 'Bullets']);
+    await select(3);
+    expect(pressed()).toEqual(['Bullets']);
+  });
+
+  it('leaves the cursor in the text', async () => {
+    await write('a |word|');
+    await press('Bold');
+    expect(document.activeElement).toBe(text());
+  });
+});
+
+describe('the row of tools', () => {
+  it('is one stop for Tab, and the arrows move in it', async () => {
+    await write('|');
+    const buttons = [...document.querySelectorAll<HTMLElement>('[role="toolbar"] button')];
+    expect(buttons.filter((b) => b.tabIndex === 0)).toEqual([buttons[0]]);
+    buttons[0].focus();
+    await key(buttons[0], 'ArrowRight');
+    expect(document.activeElement).toBe(buttons[1]);
+    expect(buttons.filter((b) => b.tabIndex === 0)).toEqual([buttons[1]]);
+    await key(buttons[1], 'End');
+    expect(document.activeElement).toBe(buttons.at(-1));
+  });
+
+  it('is put away in every field, also in the next one', async () => {
+    await write('|');
+    expect(names()).toContain('Bold');
+    await press('Formatting');
+    expect(names()).toEqual([]);
+    await show(MarkdownField, { pinia: stores(), props: { label: 'Another', modelValue: '' } });
+    expect(names()).toEqual([]);
+    expect(localStorage.getItem('wallfacer-text-tools')).toBe('off');
+    await press('Formatting');
+    expect(names()).toContain('Bold');
+  });
+});
+
+describe('the keys', () => {
+  it.each([
+    ['b', {}, 'a **|word|**'], ['i', {}, 'a *|word|*'], ['e', {}, 'a `|word|`'], ['U', { shiftKey: true, keyCode: 85 }, 'a [word](|url|)'], ['X', { shiftKey: true, keyCode: 88 }, 'a ~~|word|~~'],
+  ])('Ctrl and %s does what the tool does', async (name, held, after) => {
+    await write('a |word|');
+    await key(text(), name, { ctrlKey: true, ...held });
+    expect(marked()).toBe(after);
+  });
+
+  it.each([
+    ['goes on with a list', '- one|', '- one\n- |'],
+    ['goes on with the next number', '1. one|', '1. one\n2. |'],
+    ['goes on with a box that is not ticked', '- [x] one|', '- [x] one\n- [ ] |'],
+    ['ends the list on an empty item', '- one\n- |', '- one\n|'],
+    ['goes on with a quote', '> one|', '> one\n> |'],
+    ['ends the quote on an empty line', '> one\n> |', '> one\n|'],
+    ['ends a block of code that begins', '```ts|\nbelow', '```ts\n|\n```\nbelow'],
+  ])('Enter %s', async (_, before, after) => {
+    await write(before);
+    await key(text(), 'Enter');
+    expect(marked()).toBe(after);
+  });
+
+  it('Tab puts an item below the one before it, and Shift and Tab takes it out', async () => {
+    await write('1. one\n2. |two\n3. three');
+    await key(text(), 'Tab');
+    expect(marked()).toBe('1. one\n   1. |two\n3. three');
+    expect(lines()).toEqual(['1.one', '1.two', '2.three']);
+    await key(text(), 'Tab', { shiftKey: true });
+    expect(marked()).toBe('1. one\n2. |two\n3. three');
+  });
+
+  it.each(['- |one', '- one\n- tw|o', 'plain|'])('Tab leaves the field where there is nothing to put below: %s', async (before) => {
+    await write(before);
+    const e = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    text().dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(false);
+    expect(marked()).toBe(before);
+  });
+
+  it('Backspace before the words of an item takes its bullet', async () => {
+    await write('- |one');
+    await key(text(), 'Backspace');
+    expect(marked()).toBe('|one');
+  });
+
+  it('the arrow to the left goes from the first word of an item to the line above', async () => {
+    await write('above\n- |one');
+    await select(6);
+    expect(marked()).toBe('above\n- |one');
+    await key(text(), 'ArrowLeft', { keyCode: 37 });
+    expect(marked()).toBe('above|\n- one');
+  });
+
+  it('gives a key to the screen first', async () => {
+    const onKeydown = vi.fn((e: KeyboardEvent) => { if (e.key === 'Enter') e.preventDefault(); });
+    await write('- one|', { onKeydown });
+    await key(text(), 'Enter');
+    expect(onKeydown).toHaveBeenCalledOnce();
+    expect(marked()).toBe('- one|');
+  });
+});
+
+describe('what is seen', () => {
+  it.each([
+    ['bold and italic', 'a **b** *c* ~~d~~ `e`\n|', 'a b c d e'],
+    ['a heading', '## Title ##\n|', 'Title'],
+    ['a link', '[the page](https://a.b/c)\n|', 'the page'],
+    ['a bullet', '- one\n\n|', '•one'],
+    ['a number as it is read', '3. a\n7. b\n\n|', '3.a'],
+    ['a quote', '> said\n\n|', 'said'],
+    ['a tag, as it was typed', '<goal>**x**</goal>\n|', '<goal>x</goal>'],
+    ['a word with underscores', 'src/a_b_c.go\n|', 'src/a_b_c.go'],
+  ])('is %s', async (_, before, first) => {
+    const value = await write(before);
+    expect(lines()[0]).toBe(first);
+    expect(value.value).toBe(before.replace('|', ''));
+  });
+
+  it('is the marks while the cursor is on them', async () => {
+    await write('## Title\na **b** c|');
+    expect(lines()).toEqual(['Title', 'a b c']);
+    await select(15);
+    expect(lines()).toEqual(['Title', 'a **b** c']);
+    await select(3);
+    expect(lines()).toEqual(['## Title', 'a b c']);
+    text().blur();
+    await vi.waitFor(() => expect(lines()).toEqual(['Title', 'a b c']));
+  });
+
+  it('is a bullet as soon as it is typed, also right below a text', async () => {
+    await write('text\n- |');
+    expect(lines()).toEqual(['text', '•']);
+  });
+
+  it('is a table, until the cursor is in it', async () => {
+    const table = '| a | b |\n|---|---|\n| 1 | 2 |';
+    await write('|');
+    await fill(text(), `${table}\n\nbelow`);
+    expect([...document.querySelectorAll('.md-drawn td')].map((c) => c.textContent)).toEqual(['1', '2']);
+    await select(3);
+    expect(document.querySelector('.md-drawn')).toBeNull();
+    expect(lines()[0]).toBe('| a | b |');
+  });
+
+  it('is a box that can be ticked', async () => {
+    const value = await write('- [ ] one\n- [x] two|');
+    const boxes = () => [...document.querySelectorAll<HTMLInputElement>('.cm-line input')];
+    expect(boxes().map((b) => b.checked)).toEqual([false, true]);
+    boxes()[0].click();
+    await settle();
+    expect(value.value).toBe('- [x] one\n- [x] two');
+  });
+});
+
+describe('another text from the screen', () => {
+  it('is shown, and Undo does not bring the one before it back', async () => {
+    const value = await write('of one chat|');
+    await fill(text(), 'of one chat, longer');
+    value.value = 'of another';
+    await settle();
+    expect(textIn(text())).toBe('of another');
+    await key(text(), 'z', { ctrlKey: true });
+    expect(textIn(text())).toBe('of another');
+  });
+});
+
+describe('what a word can become', () => {
+  const files: Source = {
+    sign: '@', icon: 'at', name: 'Name a file', failed: 'The files could not be loaded.',
+    at: (all, caret) => { const word = /(?:^|\s)@(\w*)$/.exec(all.slice(0, caret)); return word && { query: word[1], from: caret - word[1].length - 1 }; },
+    load: async () => ['main', 'other'].map((f) => ({ insert: `@${f} `, label: f, hint: f })),
+    match: (all, query) => all.filter((s) => s.label.startsWith(query)),
+  };
+  const offered = () => [...document.querySelectorAll('[role="option"] b')].map((o) => o.textContent);
+
+  it('is offered after the sign, and chosen with the keyboard', async () => {
+    const value = await write('see| it', { sources: [files] });
+    await press('Name a file');
+    expect(value.value).toBe('see @ it');
+    expect(offered()).toEqual(['main', 'other']);
+    await key(text(), 'ArrowDown');
+    await key(text(), 'Enter');
+    expect(marked()).toBe('see @other | it');
+    expect(offered()).toEqual([]);
+  });
+
+  it('goes away with Escape, which closes nothing else', async () => {
+    const onKeydown = vi.fn();
+    await write('|', { sources: [files], onKeydown });
+    await press('Name a file');
+    await key(text(), 'Escape');
+    expect(offered()).toEqual([]);
+    expect(onKeydown).not.toHaveBeenCalled();
+  });
+
+  it('says what could not be loaded', async () => {
+    await write('|', { sources: [{ ...files, load: async () => { throw new Error('No server.'); } }] });
+    await press('Name a file');
+    expect(document.querySelector('[role="alert"]')!.textContent).toContain('The files could not be loaded.');
+  });
+});

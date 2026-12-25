@@ -1,0 +1,114 @@
+/* Markdown while it is written. It looks like prose.css, line by line: an editor
+   has lines and no paragraphs or lists. */
+.md-field .cm-line {
+  --quote: 0;
+  padding: 0 var(--md-side) 0 calc(var(--md-side) + var(--depth, 0) * 22px + var(--quote) * 14px);
+}
+.md-strong {
+  font-weight: var(--fw-strong);
+}
+.md-em {
+  font-style: italic;
+}
+.md-strike {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+.md-code {
+  padding: 1px 4px;
+  border-radius: var(--r-xs);
+  background: var(--bg-sunk);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  letter-spacing: 0;
+}
+.md-link {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-line);
+  text-underline-offset: 2px;
+}
+
+.md-h1,
+.md-h2,
+.md-h3,
+.md-h4,
+.md-h5,
+.md-h6 {
+  font-weight: var(--fw-strong);
+}
+.md-h1 {
+  font-size: 1.4em;
+  letter-spacing: var(--ls-title);
+}
+.md-h2 {
+  font-size: 1.2em;
+  letter-spacing: var(--ls-title);
+}
+.md-h3 {
+  font-size: 1.05em;
+}
+
+/* The bullet hangs before the words, so that a line that wraps stays in line. */
+.md-mark {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 22px;
+  margin-left: -22px;
+  padding-right: 8px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.md-mark > input {
+  margin: 0;
+  vertical-align: -2px;
+  cursor: pointer;
+}
+
+.md-field .cm-line.md-quote {
+  --quote: 1;
+  color: var(--ink-2);
+  background: linear-gradient(var(--rule-2), var(--rule-2)) var(--md-side) 0 / 2px 100% no-repeat;
+}
+
+.md-field .cm-line.md-block {
+  position: relative;
+  z-index: 0;
+  padding-left: calc(var(--md-side) + 12px);
+  padding-right: calc(var(--md-side) + 12px);
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  line-height: 1.6;
+  letter-spacing: 0;
+}
+.md-block::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 var(--md-side);
+  background: var(--bg-sunk);
+}
+.md-block--first::before {
+  border-radius: var(--r-sm) var(--r-sm) 0 0;
+}
+.md-block--last::before {
+  border-radius: 0 0 var(--r-sm) var(--r-sm);
+}
+.md-block--first.md-block--last::before {
+  border-radius: var(--r-sm);
+}
+
+.md-rule {
+  display: inline-block;
+  width: 100%;
+  height: 1px;
+  background: var(--rule-2);
+  vertical-align: middle;
+}
+.md-drawn {
+  padding: 4px var(--md-side);
+  overflow-x: auto;
+  cursor: text;
+}

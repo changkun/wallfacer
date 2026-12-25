@@ -18,6 +18,7 @@ import './styles/modal.css';
 import './styles/mermaid.css';
 import './styles/search.css';
 import './styles/prose.css';
+import './styles/markdown-field.css';
 import './styles/docs.css';
 import './styles/syntax.css';
 import './styles/scroll-fade.css';

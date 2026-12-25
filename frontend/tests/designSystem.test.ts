@@ -236,6 +236,8 @@ describe('primitives.css defines the shared classes', () => {
       'TranscriptView.vue .transcript__raw',
       'WorkSummary.vue .summary__commands > pre',
       'base.css code, pre, samp',
+      'markdown-field.css .md-code',
+      'markdown-field.css .md-field .cm-line.md-block',
       'primitives.css .field.mono',
       'prose.css .prose-content code',
     ]);
@@ -267,6 +269,8 @@ describe('primitives.css defines the shared classes', () => {
       'PlanPage.vue .plan__none h1',
       'PlanStart.vue h1',
       'UnknownPage.vue h1',
+      'markdown-field.css .md-h1, .md-h2, .md-h3, .md-h4, .md-h5, .md-h6',
+      'markdown-field.css .md-strong',
       'modal.css .dialog-title',
       'syntax.css .hljs-section',
     ]);

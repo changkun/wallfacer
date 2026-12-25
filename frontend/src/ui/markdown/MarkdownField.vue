@@ -1,0 +1,232 @@
+<script lang="ts">
+import { ref as shared } from 'vue';
+import { getStored, setStored } from '../../lib/storage';
+
+const TOOLS = 'wallfacer-text-tools';
+// One choice for every field of the console.
+const tools = shared(getStored(TOOLS) !== 'off');
+</script>
+
+<script setup lang="ts">
+// A field for Markdown. It looks as it reads while it is written, and what it holds
+// is the text as typed. The row of tools above it can be put away.
+import { EditorView, type ViewUpdate } from '@codemirror/view';
+import { onBeforeUnmount, onMounted, ref, shallowRef, useId, watch, nextTick } from 'vue';
+import AppIcon from '../AppIcon.vue';
+import { usePlace } from '../place';
+import { stateOf } from './editor';
+import FormatBar from './FormatBar.vue';
+import { formatsAt, toggle, type Format } from './formats';
+import { useSuggestions, type Source } from './useSuggestions';
+
+const props = withDefaults(defineProps<{
+  modelValue: string;
+  label: string;
+  placeholder?: string;
+  /** How many lines it shows at least. It grows with the text. */
+  rows?: number;
+  /** What a word can become while it is typed, such as a file after "@". */
+  sources?: Source[];
+  /** One field of several, or a short text: smaller type and a plain frame. */
+  small?: boolean;
+}>(), { placeholder: undefined, rows: 3, sources: () => [] });
+const emit = defineEmits<{
+  'update:modelValue': [string];
+  /** Before the field uses the key. It does not when the default is prevented. */
+  keydown: [KeyboardEvent];
+}>();
+
+const box = ref<HTMLElement | null>(null);
+const host = ref<HTMLElement | null>(null);
+const list = ref<HTMLElement | null>(null);
+const listId = useId();
+const formats = shallowRef<Format[]>([]);
+let view: EditorView;
+
+const textOf = () => view.state.sliceDoc();
+
+const menu = useSuggestions(() => props.sources, (from, to, insert) => {
+  view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, scrollIntoView: true, userEvent: 'input.complete' });
+  view.focus();
+});
+const { open, items, activeIndex, error } = menu;
+const place = usePlace(box, list, () => open.value, { matchWidth: true, maxHeight: 260 });
+watch(activeIndex, async (i) => {
+  await nextTick();
+  list.value?.children[i]?.scrollIntoView({ block: 'nearest' });
+});
+watch(open, (now) => {
+  if (now) view.contentDOM.setAttribute('aria-controls', listId);
+  else view.contentDOM.removeAttribute('aria-controls');
+}, { flush: 'post' });
+
+function onUpdate(update: ViewUpdate) {
+  if (update.docChanged) emit('update:modelValue', textOf());
+  if (update.docChanged || (update.selectionSet && open.value)) void menu.look(textOf(), update.state.selection.main.head);
+  if (update.docChanged || update.selectionSet) formats.value = formatsAt(update.state);
+}
+function onKeydown(e: KeyboardEvent): boolean {
+  if (menu.onKeydown(e)) return true;
+  emit('keydown', e);
+  return e.defaultPrevented;
+}
+const fresh = (focused: boolean) => stateOf(props.modelValue, focused, {
+  label: props.label, placeholder: props.placeholder, onKeydown, onUpdate, onBlur: menu.close,
+});
+
+onMounted(() => {
+  view = new EditorView({ state: fresh(false), parent: host.value! });
+  formats.value = formatsAt(view.state);
+});
+onBeforeUnmount(() => view.destroy());
+
+/** Another text takes the place of this one, so that Undo does not bring this one back. */
+function begin() {
+  menu.close();
+  view.setState(fresh(view.hasFocus));
+  formats.value = formatsAt(view.state);
+}
+watch(() => props.modelValue, (to) => { if (to !== textOf()) begin(); });
+watch(() => [props.label, props.placeholder], begin);
+
+function use(format: Format) {
+  toggle(format)(view);
+  view.focus();
+}
+/** Puts the sign of a source at the cursor, as if it were typed. */
+function type({ sign, first }: Source) {
+  const at = first ? 0 : view.state.selection.main.head;
+  const insert = at > 0 && !/\s/.test(view.state.sliceDoc(at - 1, at)) ? ` ${sign}` : sign;
+  view.focus();
+  view.dispatch({ changes: { from: at, insert }, selection: { anchor: at + insert.length }, scrollIntoView: true, userEvent: 'input.type' });
+}
+function showTools() {
+  tools.value = !tools.value;
+  setStored(TOOLS, tools.value ? 'on' : 'off');
+}
+
+defineExpose({ focus: () => view.focus(), element: () => view.contentDOM });
+</script>
+
+<template>
+  <div ref="box" class="prompt-box md-field" :class="{ 'md-field--small': small }">
+    <FormatBar v-if="tools" class="md-field__tools" :on="formats" @use="use" />
+    <div ref="host" class="md-field__text" :style="{ '--rows': rows }" />
+    <div class="prompt-box__bar">
+      <button type="button" class="icon-btn sm" :class="{ on: tools }" aria-label="Formatting" :aria-pressed="tools" :title="tools ? 'Hide formatting' : 'Show formatting'" @mousedown.prevent @click="showTools"><AppIcon name="text-style" :size="16" /></button>
+      <button v-for="source in sources" :key="source.sign" type="button" class="icon-btn sm" :aria-label="source.name" :title="`${source.name} (${source.sign})`" @mousedown.prevent @click="type(source)"><AppIcon :name="source.icon" :size="15" /></button>
+      <slot />
+    </div>
+    <Teleport to="body">
+      <ul v-if="open" :id="listId" ref="list" class="suggestions" role="listbox" aria-label="Suggestions" :style="place">
+        <li v-if="error" class="suggestions__error" role="alert">{{ error }}</li>
+        <template v-else>
+          <li
+            v-for="(item, i) in items" :key="item.insert" role="option" :class="{ at: i === activeIndex }"
+            :aria-selected="i === activeIndex" @mousedown.prevent="menu.choose(item)" @pointermove="activeIndex = i"
+          ><b>{{ item.label }}</b> <span>{{ item.hint }}</span></li>
+        </template>
+      </ul>
+    </Teleport>
+  </div>
+</template>
+
+<style scoped>
+.md-field {
+  --md-size: var(--fs-lg);
+  --md-side: 16px;
+  font-family: var(--font-sans);
+}
+.md-field--small {
+  --md-size: var(--fs-base);
+  --md-side: 12px;
+  border-radius: var(--r-lg);
+  box-shadow: none;
+}
+.md-field__tools {
+  padding: 8px 8px 0;
+}
+.md-field--small > .md-field__tools {
+  padding: 5px 5px 0;
+}
+.md-field__text {
+  min-width: 0;
+  cursor: text;
+}
+.md-field__text :deep(.cm-editor) {
+  max-height: var(--md-max, 40vh);
+  outline: none;
+}
+.md-field__text :deep(.cm-editor .cm-scroller) {
+  overflow: auto;
+  overscroll-behavior-y: contain;
+  font-family: inherit;
+  line-height: 1.5;
+}
+.md-field__text :deep(.cm-editor .cm-content) {
+  min-width: 0;
+  min-height: calc(var(--rows) * 1.5em + 20px);
+  padding: 12px 0 8px;
+  color: var(--ink);
+  caret-color: var(--ink);
+  font-size: var(--md-size);
+}
+.md-field__text :deep(.cm-editor .cm-placeholder) {
+  color: var(--ink-4);
+}
+.md-field--small .md-field__text :deep(.cm-editor .cm-content) {
+  min-height: calc(var(--rows) * 1.5em + 14px);
+  padding: 8px 0 6px;
+}
+.md-field--small > .prompt-box__bar {
+  padding: 0 5px 5px;
+}
+/* A phone enlarges the page for smaller type when the field gets the focus. */
+@media (max-width: 720px) {
+  .md-field {
+    --md-size: 16px;
+  }
+}
+.suggestions {
+  z-index: var(--z-layer);
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  list-style: none;
+  background: var(--bg-card);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-pop);
+}
+.suggestions > li {
+  display: flex;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-base);
+  cursor: pointer;
+}
+.suggestions > li.at {
+  background: var(--bg-sunk);
+}
+.suggestions b {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  font-weight: var(--fw-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.suggestions span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.suggestions > .suggestions__error {
+  color: var(--err-ink);
+  cursor: default;
+}
+</style>

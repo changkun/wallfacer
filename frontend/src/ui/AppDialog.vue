@@ -32,7 +32,7 @@ async function close() {
   emit('close');
 }
 
-const firstField = () => (props.size === 'full' ? null : panel.value?.querySelector<HTMLElement>('.dialog-body :is(input, textarea, select):not([disabled], [type="hidden"])'));
+const firstField = () => (props.size === 'full' ? null : panel.value?.querySelector<HTMLElement>('.dialog-body :is(input, textarea, select, [contenteditable="true"]):not([disabled], [type="hidden"])'));
 useLayer(panel, () => props.open, { modal: true, close, initialFocus: () => props.initialFocus?.() ?? firstField() ?? panel.value });
 defineExpose({ close });
 </script>

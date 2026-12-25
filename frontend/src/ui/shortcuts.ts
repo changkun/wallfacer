@@ -7,7 +7,7 @@ import { onBeforeUnmount, onMounted } from 'vue';
 import { layerOpen } from './layers';
 
 export interface Shortcut {
-  /** "mod" is ⌘ on a Mac and Ctrl elsewhere; "ctrl" is Ctrl everywhere, "alt" is ⌥ or Alt. */
+  /** "mod" is ⌘ on a Mac and Ctrl elsewhere; "ctrl" is Ctrl everywhere, "alt" is ⌥ or Alt, "shift" is ⇧ or Shift. */
   keys: string;
   label: string;
   /** Where it works. */
@@ -38,6 +38,15 @@ export const SHORTCUTS = {
   dispatch: { keys: 'd', label: 'Dispatch the open spec', where: 'Plan' },
   breakdown: { keys: 'b', label: 'Break the open spec down', where: 'Plan' },
   submit: { keys: 'mod+enter', label: 'Save or send', where: 'Writing' },
+  strong: { keys: 'mod+b', label: 'Bold', where: 'Writing' },
+  em: { keys: 'mod+i', label: 'Italic', where: 'Writing' },
+  strike: { keys: 'mod+shift+x', label: 'Strikethrough', where: 'Writing' },
+  code: { keys: 'mod+e', label: 'Code', where: 'Writing' },
+  link: { keys: 'mod+shift+u', label: 'Link', where: 'Writing' },
+  numbers: { keys: 'mod+shift+7', label: 'Numbered list', where: 'Writing' },
+  bullets: { keys: 'mod+shift+8', label: 'Bullets', where: 'Writing' },
+  quote: { keys: 'mod+shift+9', label: 'Quote', where: 'Writing' },
+  nest: { keys: 'tab', label: 'Put a list item below the one before it', where: 'Writing' },
 } as const satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;
@@ -49,7 +58,7 @@ export function isMac(): boolean {
 /** The keys as they are printed on the keyboard: ["⌘", "K"]. */
 export function keysOf(id: ShortcutId, mac = isMac()): string[] {
   const names: Record<string, string | string[]> = {
-    mod: mac ? '⌘' : 'Ctrl', ctrl: mac ? '⌃' : 'Ctrl', alt: mac ? '⌥' : 'Alt', enter: mac ? '↩' : 'Enter', escape: 'Esc',
+    mod: mac ? '⌘' : 'Ctrl', ctrl: mac ? '⌃' : 'Ctrl', alt: mac ? '⌥' : 'Alt', shift: mac ? '⇧' : 'Shift', tab: 'Tab', enter: mac ? '↩' : 'Enter', escape: 'Esc',
     arrows: 'Arrow keys', sideways: ['←', '→'],
   };
   return SHORTCUTS[id].keys.split('+').flatMap((k) => names[k] ?? k.toUpperCase());
