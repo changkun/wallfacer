@@ -7,6 +7,8 @@ import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
 import { alerts, aWorkspace, connection, control, FakeStream, field, fill, gone, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { aRepository } from '../../tests/shipping';
+import { aTask } from '../../tests/task';
+import { useTaskStore } from '../stores/tasks';
 import type { Repository } from '../shipping/facts';
 import BranchMenu from './BranchMenu.vue';
 import WorkspaceBranches from './WorkspaceBranches.vue';
@@ -176,6 +178,42 @@ describe('the branches', () => {
     await show(WorkspaceBranches, { pinia });
     await press('Rebase');
     expect(toasts()).toEqual([expect.stringContaining('Tasks still depend on this branch. (Fix the rail)')]);
+  });
+
+  const landing = (id: string, title: string, over: object) => aTask({
+    id, title, status: 'committing', targets: { [folder.path]: 'main' }, landing: { accepted_at: '', in: { [folder.path]: over } },
+  });
+
+  it('say why nothing lands on one, and get it going again', async () => {
+    useTaskStore().replace([landing('a', 'Greet', { place: 1, held: true })]);
+    let answer: unknown = { questions: [{ folder: folder.path, branch: 'main', here: 0, remote: 0, no_answer: 'fatal: could not resolve host' }] };
+    const server = serve({
+      'GET /git/status': [folder], 'GET /git/line-questions': () => answer,
+      'POST /git/line-questions': new Refusal(409, 'Your commits change the same lines as those of the remote.', 'conflict', { files: ['greet.go', 'wave.go'] }),
+    });
+    const { host } = await show(WorkspaceBranches, { pinia });
+    expect(host.textContent).toContain('Nothing lands on main: the remote does not answer.');
+    expect(control('Ask again').title).toBe('fatal: could not resolve host');
+    answer = { questions: [{ folder: folder.path, branch: 'main', here: 2, remote: 1 }] };
+    await press('Ask again');
+    expect(host.textContent).toContain('it has 2 commits here that are not on the remote, which has 1 other.');
+    expect(toasts()).toEqual([expect.stringContaining('Your commits change the same lines as those of the remote. (greet.go, wave.go)')]);
+    expect(server.sent('POST /git/line-questions')).toEqual([{ folder: folder.path }]);
+  });
+
+  it('are asked about only while a task stands still', async () => {
+    useTaskStore().replace([landing('a', 'Greet', { place: 1 })]);
+    const server = serve({ 'GET /git/status': [folder] });
+    await show(WorkspaceBranches, { pinia });
+    expect(server.calls.map((c) => c.call)).not.toContain('GET /git/line-questions');
+  });
+
+  it('lead to the tasks that land on them, in their order', async () => {
+    useTaskStore().replace([landing('b', 'Wave', { place: 2 }), landing('a', 'Greet', { place: 1 }), aTask({ id: 'c', title: 'Rest' })]);
+    await branches();
+    const line = [...document.querySelectorAll('.branch-line a')];
+    expect(line.map((a) => a.textContent)).toEqual(['Greet1st', 'Wave2nd']);
+    expect(line[0].getAttribute('href')).toBe('/board?task=a');
   });
 
   const branches = async (answers: Parameters<typeof serve>[0] = {}) => {

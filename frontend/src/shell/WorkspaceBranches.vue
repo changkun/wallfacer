@@ -2,7 +2,9 @@
 // The branch of each folder of the workspace that is a git repository, how far
 // it is from its remote, and what brings them together again.
 import { computed } from 'vue';
-import { api, ApiError } from '../api/client';
+import { api } from '../api/client';
+import LineQuestion from '../landing/LineQuestion.vue';
+import { naming } from '../landing/naming';
 import AppIcon from '../ui/AppIcon.vue';
 import { useAction } from '../ui/action';
 import { plural } from '../lib/format';
@@ -66,7 +68,8 @@ const operation = useAction(async (f: Folder, id: keyof typeof OPERATIONS) => {
   try {
     await api('POST', inWorkspace(OPERATIONS[id].path), { workspace: f.path });
   } catch (e) {
-    throw withTasks(e);
+    // Tasks that need the folder as it is keep git from changing it.
+    throw naming(e, 'blocking_tasks', (t: { id: string; title?: string }) => t.title || t.id.slice(0, 8));
   } finally {
     await folders.reload();
   }
@@ -75,14 +78,6 @@ const operation = useAction(async (f: Folder, id: keyof typeof OPERATIONS) => {
   done: (_, f, id) => `${f.branch} ${OPERATIONS[id].done}.`,
   key: (f) => f.path,
 });
-
-/** Tasks that need the folder as it is keep git from changing it; the person needs their names. */
-function withTasks(e: unknown): unknown {
-  const blocking = e instanceof ApiError && e.details.blocking_tasks;
-  if (!Array.isArray(blocking) || blocking.length === 0) return e;
-  const names = blocking.map((t: { id: string; title?: string }) => t.title || t.id.slice(0, 8));
-  return new Error(`${(e as ApiError).message} (${names.join(', ')})`);
-}
 </script>
 
 <template>
@@ -102,6 +97,7 @@ function withTasks(e: unknown): unknown {
         v-for="o in offered(f)" :key="o.id" type="button" class="btn quiet" :title="o.title"
         :disabled="operation.busy(f.path)" @click="operation.run(f, o.id)"
       >{{ OPERATIONS[o.id].label }}</button>
+      <LineQuestion class="branch-question" :folder="f.path" />
     </li>
   </ul>
 </template>
@@ -117,6 +113,7 @@ function withTasks(e: unknown): unknown {
 }
 .branches li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   min-width: 0;
@@ -130,7 +127,11 @@ function withTasks(e: unknown): unknown {
   font-variant-numeric: tabular-nums;
   color: var(--ink-3);
 }
-.branches .btn {
+.branch-question {
+  flex-basis: 100%;
+  padding: 0 8px 6px 10px;
+}
+.branches li > .btn {
   height: 22px;
   padding: 0 8px;
   font-size: var(--fs-10);

@@ -2,7 +2,7 @@
 // chat, and the person who is signed in.
 import type { RouteLocationRaw } from 'vue-router';
 import type { Task } from '../api/types';
-import { HARNESS, labelOf } from '../lib/labels';
+import { HARNESS, TASK_STATUS, labelOf } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { taskName } from '../task/dependencies';
 
@@ -19,7 +19,7 @@ export interface PresenceEntry {
 type Working = Pick<Task, 'id' | 'title' | 'prompt' | 'status' | 'is_test_run' | 'sandbox'>;
 
 function doing(task: Working, harness: string): string {
-  if (task.status === 'committing') return 'Committing';
+  if (task.status === 'committing') return TASK_STATUS.committing.label;
   return `${task.is_test_run ? 'Testing' : 'Implementing'} · ${labelOf(HARNESS, task.sandbox || harness)}`;
 }
 

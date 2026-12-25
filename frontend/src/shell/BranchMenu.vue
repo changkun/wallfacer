@@ -2,6 +2,7 @@
 // The branch a folder is on, and the list to switch to another one, create one
 // or open the folder.
 import { computed, ref, watch } from 'vue';
+import { RouterLink } from 'vue-router';
 import { api } from '../api/client';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -10,13 +11,19 @@ import { useLayer } from '../ui/layers';
 import { usePlace } from '../ui/place';
 import { useResource } from '../ui/resource';
 import { isComposing } from '../ui/composing';
+import { lineIn } from '../landing/line';
+import { taskLink } from '../lib/links';
 import { inWorkspace } from '../stores/openWorkspace';
+import { useTaskStore } from '../stores/tasks';
+import { taskName } from '../task/dependencies';
 import StateDot from '../shipping/StateDot.vue';
 import type { Fact } from '../shipping/facts';
 
 const props = defineProps<{ folder: string; branch: string; label: string; /** What is wrong or unfinished on the branch that work lands on. */ state?: Fact }>();
 const emit = defineEmits<{ changed: [] }>();
 
+const tasks = useTaskStore();
+const line = computed(() => lineIn(props.folder, tasks.tasks));
 const open = ref(false);
 const query = ref('');
 const button = ref<HTMLElement | null>(null);
@@ -88,6 +95,12 @@ function onEnter(e: Event) {
       <button v-if="isNew" type="button" class="branch-item" :disabled="change.busy()" @click="onEnter">
         <AppIcon name="add" :size="14" /><span>Create the branch “{{ wanted }}”</span>
       </button>
+      <section v-if="line.length" class="branch-line" aria-labelledby="branch-line">
+        <h3 id="branch-line" class="eyebrow">Landing here</h3>
+        <RouterLink v-for="{ task, text } in line" :key="task.id" class="branch-item" :to="taskLink(task.id)" @click="close">
+          <span>{{ taskName(task) }}</span><small>{{ text }}</small>
+        </RouterLink>
+      </section>
       <button type="button" class="branch-item" :disabled="openFolder.busy()" @click="openFolder.run()">
         <AppIcon name="folder" :size="14" /><span>Open the folder</span>
       </button>
@@ -171,6 +184,24 @@ function onEnter(e: Event) {
 }
 .branch-item[aria-current] > svg {
   color: var(--ink);
+}
+.branch-line {
+  max-height: 160px;
+  overflow-y: auto;
+  border-top: 1px solid var(--rule);
+}
+.branch-line h3 {
+  margin: 0;
+  padding: 8px 8px 2px;
+}
+.branch-line .branch-item {
+  text-decoration: none;
+}
+.branch-line small {
+  flex: none;
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
 }
 .branch-unchecked {
   visibility: hidden;
