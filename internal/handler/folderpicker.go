@@ -5,8 +5,10 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"os/exec"
 	"runtime"
 	"strings"
@@ -34,7 +36,7 @@ func folderPickerArgs(goos, prompt string) (name string, args []string, ok bool)
 
 var (
 	failNoFolderPicker = newFailure(http.StatusNotImplemented, "folder_picker_unavailable",
-		"The folder window of your system cannot be opened here. Choose the folder in the list or enter its path.")
+		"The folder window of your system cannot be opened here. Enter the path of the folder.")
 )
 
 // pickedFolder is the folder the user chose, or Cancelled without one.
@@ -45,31 +47,58 @@ type pickedFolder struct {
 	Cancelled bool   `json:"cancelled,omitzero"`
 }
 
-// PickFolder opens the folder chooser of the operating system on the machine
-// that Wallfacer runs on. In the cloud and on a system without a chooser the
-// answer is 501.
-func (h *Handler) PickFolder(w http.ResponseWriter, r *http.Request) {
-	// The window would open on the server, where nobody sees it.
-	if h.cloudMode {
-		fail(w, r, failNoFolderPicker, nil)
-		return
+// folderWindow returns the command that opens the folder chooser for the person
+// who sends r, or nil when there is none. The window opens on the machine that
+// Wallfacer runs on, so it is of no use in the cloud, to a browser on another
+// machine, or without a screen.
+func (h *Handler) folderWindow(r *http.Request) []string {
+	if h.cloudMode || !IsLoopbackPeer(r.RemoteAddr) {
+		return nil
 	}
-	name, args, ok := folderPickerArgs(runtime.GOOS, "Select a folder for this workspace")
+	if runtime.GOOS == "linux" && os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
+		return nil
+	}
+	name, args, ok := folderPickerArgs(runtime.GOOS, "Choose a folder")
 	if !ok {
-		fail(w, r, failNoFolderPicker, nil)
-		return
+		return nil
 	}
 	if _, err := exec.LookPath(name); err != nil {
+		return nil
+	}
+	return append([]string{name}, args...)
+}
+
+// closedByUser reports whether the chooser ended with err because the user
+// closed it. Both choosers exit with 1 then, and osascript does so for every
+// error, so that only its message tells.
+func closedByUser(goos string, err error) bool {
+	exit, ok := errors.AsType[*exec.ExitError](err)
+	if !ok {
+		return false
+	}
+	if goos == "darwin" {
+		return strings.Contains(string(exit.Stderr), "(-128)")
+	}
+	return exit.ExitCode() == 1
+}
+
+// PickFolder opens the folder chooser of the operating system on the machine
+// that Wallfacer runs on. Where it cannot be opened the answer is 501.
+func (h *Handler) PickFolder(w http.ResponseWriter, r *http.Request) {
+	command := h.folderWindow(r)
+	if command == nil {
+		fail(w, r, failNoFolderPicker, nil)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, command[0], command[1:]...).Output()
+	if err != nil && ctx.Err() == nil && !closedByUser(runtime.GOOS, err) {
 		fail(w, r, failNoFolderPicker, err)
 		return
 	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, name, args...).Output()
 	path := strings.TrimSpace(string(out))
 	if err != nil || path == "" {
-		// Both choosers exit with an error when the user closes them.
 		httpjson.Write(w, http.StatusOK, pickedFolder{Cancelled: true})
 		return
 	}

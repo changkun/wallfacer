@@ -1597,11 +1597,16 @@ export interface WatcherHealth {
   last_reason?: string;
 }
 
-/** workspaceList has the workspaces that the caller may see. */
+/**
+ * workspaceList has the workspaces that the caller may see, the one opened last
+ * first.
+ */
 export interface WorkspaceList {
   workspaces: WorkspaceRecord[] | null;
   /** empty without an open one */
   active_id: string;
+  /** whether POST /api/workspaces/pick-folder can open a window */
+  folder_window: boolean;
 }
 
 /** workspaceDTO is the JSON shape of a workspace returned by the CRUD endpoints. */
@@ -1613,6 +1618,8 @@ export interface WorkspaceRecord {
   active: boolean;
   max_parallel?: number;
   max_test_parallel?: number;
+  /** when it was opened last, in RFC3339 */
+  opened_at?: string;
 }
 
 export type deviceStatus = 'denied' | 'done' | 'expired' | 'failed' | 'idle' | 'pending';

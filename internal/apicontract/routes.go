@@ -92,7 +92,12 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodPost, Pattern: "/api/workspaces/pick-folder", Name: "PickFolder",
-		Description: "Open the host OS native folder chooser and return the picked absolute path. Local-display only; 501 when no native picker is available (headless/cloud).",
+		Description: "Open the folder window of the operating system on the server's machine and return the chosen absolute path. 501 where it cannot be opened; folder_window of GET /api/workspaces says so beforehand.",
+		Tags:        []string{"workspaces"},
+	},
+	{
+		Method: http.MethodPost, Pattern: "/api/workspaces/open", Name: "OpenFolderAsWorkspace",
+		Description: "Open the workspace that has exactly the folder at a path (\"~\" is the home folder), and create one when there is none.",
 		Tags:        []string{"workspaces"},
 	},
 	{
@@ -107,7 +112,7 @@ var Routes = []Route{
 	},
 	{
 		Method: http.MethodGet, Pattern: "/api/workspaces", Name: "ListWorkspaces",
-		Description: "List workspaces visible to the caller, each flagged active or dormant.",
+		Description: "List workspaces visible to the caller, the one opened last first, each flagged active or dormant.",
 		Tags:        []string{"workspaces"},
 	},
 	{

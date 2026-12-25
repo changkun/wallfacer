@@ -51,9 +51,9 @@ func TestWorkspaceRequest_Refusals(t *testing.T) {
 		text                     string
 	}{
 		{"new one without folders", http.MethodPost, "/api/workspaces", `{"name":"x"}`, http.StatusBadRequest, `"workspace_without_folder"`},
-		{"new one on a missing folder", http.MethodPost, "/api/workspaces", toJSON(t, map[string]any{"folders": []string{missing}}), http.StatusBadRequest, `"workspace_folder_invalid"`},
+		{"new one on a missing folder", http.MethodPost, "/api/workspaces", toJSON(t, map[string]any{"folders": []string{missing}}), http.StatusBadRequest, `"folder_not_found"`},
 		{"new one with a broken body", http.MethodPost, "/api/workspaces", `{`, http.StatusBadRequest, `"invalid_body"`},
-		{"move to a missing folder", http.MethodPut, one, toJSON(t, map[string]any{"folders": []string{missing}}), http.StatusBadRequest, `"workspace_folder_invalid"`},
+		{"move to a missing folder", http.MethodPut, one, toJSON(t, map[string]any{"folders": []string{missing}}), http.StatusBadRequest, `"folder_not_found"`},
 		{"change with a broken body", http.MethodPut, one, `{`, http.StatusBadRequest, `"invalid_body"`},
 		{"change of an unknown one", http.MethodPut, "/api/workspaces/none", `{"name":"x"}`, http.StatusNotFound, `"workspace_not_found"`},
 		{"opening an unknown one", http.MethodPost, "/api/workspaces/none/activate", "", http.StatusNotFound, `"workspace_not_found"`},
@@ -85,12 +85,87 @@ func TestWorkspaceRequest_OpeningOneWhoseFolderIsGone(t *testing.T) {
 		Active string `json:"active_id"`
 	}
 	before := decode[registry](t, a.do(http.MethodGet, "/api/workspaces", "")).Active
-	if rec := a.do(http.MethodPost, "/api/workspaces/"+ws.ID+"/activate", ""); rec.Code != http.StatusBadRequest {
-		t.Errorf("opening = %d %s, want 400", rec.Code, rec.Body)
-	}
+	wantReply(t, a.do(http.MethodPost, "/api/workspaces/"+ws.ID+"/activate", ""), http.StatusBadRequest, `"workspace_folder_invalid"`)
 	if after := decode[registry](t, a.do(http.MethodGet, "/api/workspaces", "")).Active; after != before || before == "" {
 		t.Errorf("active workspace = %q, was %q", after, before)
 	}
+}
+
+// A folder is opened by its path. The second time it is the same workspace, and
+// what is wrong with a path is said in the answer.
+func TestWorkspaceRequest_OpenFolder(t *testing.T) {
+	home := home(t)
+	project, file := filepath.Join(home, "project"), filepath.Join(home, "notes.txt")
+	must(t, os.Mkdir(project, 0o700))
+	must(t, os.WriteFile(file, nil, 0o600))
+	a := newManagedAPI(t, t.TempDir())
+	open := func(path string) *httptest.ResponseRecorder {
+		return a.do(http.MethodPost, "/api/workspaces/open", toJSON(t, map[string]string{"path": path}))
+	}
+	type config struct {
+		ID      string   `json:"workspace_id"`
+		Folders []string `json:"workspaces"`
+	}
+	type registry struct {
+		Workspaces []struct {
+			ID       string `json:"id"`
+			Name     string `json:"name"`
+			OpenedAt string `json:"opened_at"`
+		} `json:"workspaces"`
+	}
+
+	rec := open("~/project")
+	wantReply(t, rec, http.StatusOK, "")
+	first := decode[config](t, rec)
+	if first.ID == "" || !slices.Equal(first.Folders, []string{project}) {
+		t.Fatalf("open now = %+v, want a workspace with %s", first, project)
+	}
+	a.createWorkspace(t, "another", t.TempDir())
+	rec = open(project + string(filepath.Separator))
+	wantReply(t, rec, http.StatusOK, "")
+	if again := decode[config](t, rec); again.ID != first.ID {
+		t.Errorf("the folder was opened as %s first and as %s again", first.ID, again.ID)
+	}
+
+	for path, code := range map[string]string{
+		filepath.Join(home, "missing"): "folder_not_found",
+		"~/missing":                    "folder_not_found",
+		file:                           "folder_is_file",
+		"project":                      "folder_path_invalid",
+		"~somebody/project":            "folder_path_invalid",
+		"":                             "workspace_without_folder",
+	} {
+		wantReply(t, open(path), http.StatusBadRequest, `"code":"`+code+`"`)
+	}
+
+	list := decode[registry](t, a.do(http.MethodGet, "/api/workspaces", "")).Workspaces
+	if len(list) != 3 {
+		t.Fatalf("workspaces = %+v, want the first, the project and another", list)
+	}
+	if got := list[0]; got.ID != first.ID || got.Name != "project" || got.OpenedAt == "" {
+		t.Errorf("first in the list = %+v, want the project that was opened last", got)
+	}
+	if got := list[2]; got.Name != "another" || got.OpenedAt != "" {
+		t.Errorf("last in the list = %+v, want the one that was never opened", got)
+	}
+}
+
+// The settings take a path the same way.
+func TestWorkspaceRequest_AddFolderFromHome(t *testing.T) {
+	home, folder := home(t), filepath.Join(t.TempDir(), "tools")
+	must(t, os.Mkdir(folder, 0o700))
+	must(t, os.Mkdir(filepath.Join(home, "lib"), 0o700))
+	a := newManagedAPI(t, t.TempDir())
+	ws := a.createWorkspace(t, "tools", folder)
+	rec := a.do(http.MethodPut, "/api/workspaces/"+ws.ID, toJSON(t, map[string]any{"folders": []string{folder, "~/lib"}}))
+	wantReply(t, rec, http.StatusOK, "")
+	if got := decode[workspaceReply](t, rec).Folders; !slices.Contains(got, filepath.Join(home, "lib")) || len(got) != 2 {
+		t.Errorf("folders = %v, want %s and the lib of the home folder", got, folder)
+	}
+	// A folder that has disappeared since is not blamed on the path just typed.
+	must(t, os.Remove(folder))
+	rec = a.do(http.MethodPut, "/api/workspaces/"+ws.ID, toJSON(t, map[string]any{"folders": []string{folder, home}}))
+	wantReply(t, rec, http.StatusBadRequest, `"workspace_folder_invalid"`)
 }
 
 // Another person's workspace answers like one that does not exist.

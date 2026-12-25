@@ -81,12 +81,6 @@ func (h *Handler) BrowseWorkspaces(w http.ResponseWriter, r *http.Request) {
 var (
 	failWorkspaceFolder = newFailure(http.StatusForbidden, "workspace_folder_out_of_reach",
 		"Folders can be created and renamed only in your home folder and inside the folders of a workspace. Choose one there.")
-	failFolderPath = newFailure(http.StatusBadRequest, "folder_path_invalid",
-		"Enter the full path of the folder, from the root of the drive.")
-	failFolderNotFound = newFailure(http.StatusBadRequest, "folder_not_found",
-		"There is no such folder on this computer. Choose another one.")
-	failFolderNotReadable = newFailure(http.StatusForbidden, "folder_not_readable",
-		"This folder cannot be read. Choose another one, or allow Wallfacer to read it.")
 	failFolderName = newFailure(http.StatusBadRequest, "folder_name_invalid",
 		"A folder needs a name without a slash. Enter another one.")
 	failFolderExists = newFailure(http.StatusConflict, "folder_exists",

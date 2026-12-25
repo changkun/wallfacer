@@ -7,7 +7,9 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"io/fs"
 	"net/http"
+	"slices"
 
 	"latere.ai/x/pkg/httpjson"
 
@@ -26,6 +28,14 @@ var (
 		"A workspace needs at least one folder. Choose one.")
 	failWorkspaceFolderGone = newFailure(http.StatusBadRequest, "workspace_folder_invalid",
 		"A folder of the workspace is not on this computer, or its path is not complete. Choose another folder.")
+	failFolderPath = newFailure(http.StatusBadRequest, "folder_path_invalid",
+		"Enter the full path of the folder. It starts with /, with ~ or with the letter of a drive.")
+	failFolderNotFound = newFailure(http.StatusBadRequest, "folder_not_found",
+		"There is no folder at this path. Check how it is written.")
+	failFolderIsFile = newFailure(http.StatusBadRequest, "folder_is_file",
+		"This path leads to a file. Enter the path of the folder that holds it.")
+	failFolderNotReadable = newFailure(http.StatusForbidden, "folder_not_readable",
+		"This folder cannot be read. Choose another one, or allow Wallfacer to read it.")
 	failWorkspaceNotRead = newFailure(http.StatusInternalServerError, "workspace_not_read",
 		"The workspaces could not be read. The server log has the reason.")
 	failWorkspaceNotSaved = newFailure(http.StatusInternalServerError, "workspace_not_saved",
@@ -36,11 +46,17 @@ var (
 		"The workspace could not be deleted. The server log has the reason.")
 )
 
-// failWorkspace answers a request whose change to a workspace was refused.
-// other is the failure when the request was not at fault.
-func failWorkspace(w http.ResponseWriter, r *http.Request, err error, other failure) {
+// failWorkspace answers a request whose change to a workspace was refused. had
+// are the folders that the workspace already has, so that the answer tells one
+// that has disappeared from one that the request names. other is the failure
+// when the request was not at fault.
+func failWorkspace(w http.ResponseWriter, r *http.Request, err error, had []string, other failure) {
 	if folder, ok := errors.AsType[*workspace.FolderError](err); ok {
-		failWith(w, r, failWorkspaceFolderGone, err, map[string]any{"folder": folder.Path})
+		f := failWorkspaceFolderGone
+		if !slices.Contains(had, folder.Path) {
+			f = folderFailure(folder)
+		}
+		failWith(w, r, f, err, map[string]any{"folder": folder.Path})
 		return
 	}
 	switch {
@@ -50,6 +66,20 @@ func failWorkspace(w http.ResponseWriter, r *http.Request, err error, other fail
 		fail(w, r, failWorkspaceNoFolder, nil)
 	default:
 		fail(w, r, other, err)
+	}
+}
+
+// folderFailure says what is wrong with the path of a folder.
+func folderFailure(err *workspace.FolderError) failure {
+	switch {
+	case errors.Is(err, workspace.ErrPathNotAbsolute):
+		return failFolderPath
+	case errors.Is(err, workspace.ErrNotAFolder):
+		return failFolderIsFile
+	case errors.Is(err, fs.ErrPermission):
+		return failFolderNotReadable
+	default:
+		return failFolderNotFound
 	}
 }
 
@@ -77,6 +107,7 @@ type workspaceDTO struct {
 	Active          bool     `json:"active"`
 	MaxParallel     *int     `json:"max_parallel,omitzero"`
 	MaxTestParallel *int     `json:"max_test_parallel,omitzero"`
+	OpenedAt        string   `json:"opened_at,omitzero"` // when it was opened last, in RFC3339
 }
 
 func (h *Handler) workspaceDTO(ws workspace.Workspace) workspaceDTO {
@@ -94,6 +125,7 @@ func (h *Handler) workspaceDTO(ws workspace.Workspace) workspaceDTO {
 		Active:          ws.ID != "" && ws.ID == h.activeWorkspaceID(),
 		MaxParallel:     ws.MaxParallel,
 		MaxTestParallel: ws.MaxTestParallel,
+		OpenedAt:        ws.OpenedAt,
 	}
 }
 
@@ -126,27 +158,25 @@ func (h *Handler) ownerPrincipal(r *http.Request) *workspace.Principal {
 	return nil
 }
 
-// workspaceVisibleByID reports whether the workspace with the given id is
-// visible to the request's principal. A missing or out-of-scope workspace is
-// reported as not visible so callers return 404 without leaking existence.
-func (h *Handler) workspaceVisibleByID(r *http.Request, id string) bool {
+// visibleWorkspace returns the workspace with the given id when the request's
+// principal may see it. A missing or out-of-scope workspace is reported as not
+// visible so callers return 404 without leaking existence.
+func (h *Handler) visibleWorkspace(r *http.Request, id string) (workspace.Workspace, bool) {
 	ws, found, err := h.workspace.WorkspaceByID(id)
 	if err != nil || !found {
-		return false
+		return workspace.Workspace{}, false
 	}
-	p := h.visibilityPrincipal(r)
-	if p == nil {
-		return true
-	}
-	return len(workspace.WorkspacesForPrincipal([]workspace.Workspace{ws}, p)) == 1
+	return ws, len(workspace.WorkspacesForPrincipal([]workspace.Workspace{ws}, h.visibilityPrincipal(r))) == 1
 }
 
-// workspaceList has the workspaces that the caller may see.
+// workspaceList has the workspaces that the caller may see, the one opened last
+// first.
 //
 //ts:export WorkspaceList
 type workspaceList struct {
-	Workspaces []workspaceDTO `json:"workspaces"`
-	ActiveID   string         `json:"active_id"` // empty without an open one
+	Workspaces   []workspaceDTO `json:"workspaces"`
+	ActiveID     string         `json:"active_id"`     // empty without an open one
+	FolderWindow bool           `json:"folder_window"` // whether POST /api/workspaces/pick-folder can open a window
 }
 
 // ListWorkspaces returns the workspaces visible to the request's principal,
@@ -161,7 +191,9 @@ func (h *Handler) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
 	for _, ws := range list {
 		out = append(out, h.workspaceDTO(ws))
 	}
-	httpjson.Write(w, http.StatusOK, workspaceList{Workspaces: out, ActiveID: h.activeWorkspaceID()})
+	httpjson.Write(w, http.StatusOK, workspaceList{
+		Workspaces: out, ActiveID: h.activeWorkspaceID(), FolderWindow: h.folderWindow(r) != nil,
+	})
 }
 
 // CreateWorkspace creates a new workspace owned by the request's principal. It
@@ -176,7 +208,7 @@ func (h *Handler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 	ws, err := h.workspace.Create(req.Name, req.Folders, h.ownerPrincipal(r))
 	if err != nil {
-		failWorkspace(w, r, err, failWorkspaceNotSaved)
+		failWorkspace(w, r, err, nil, failWorkspaceNotSaved)
 		return
 	}
 	httpjson.Write(w, http.StatusCreated, h.workspaceDTO(ws))
@@ -187,7 +219,8 @@ func (h *Handler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 // preserved. When it is the active workspace, the live view updates in place.
 func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !h.workspaceVisibleByID(r, id) {
+	before, visible := h.visibleWorkspace(r, id)
+	if !visible {
 		fail(w, r, failWorkspaceNotFound, nil)
 		return
 	}
@@ -223,14 +256,14 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 	updated := false
 	if req.Folders != nil {
 		if ws, err = h.workspace.UpdateFolders(id, req.Folders); err != nil {
-			failWorkspace(w, r, err, failWorkspaceNotSaved)
+			failWorkspace(w, r, err, before.Folders, failWorkspaceNotSaved)
 			return
 		}
 		updated = true
 	}
 	if req.Name != nil {
 		if ws, err = h.workspace.Rename(id, *req.Name); err != nil {
-			failWorkspace(w, r, err, failWorkspaceNotSaved)
+			failWorkspace(w, r, err, nil, failWorkspaceNotSaved)
 			return
 		}
 		updated = true
@@ -251,7 +284,7 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 			mtp = limit
 		}
 		if ws, err = h.workspace.SetLimits(id, mp, mtp); err != nil {
-			failWorkspace(w, r, err, failWorkspaceNotSaved)
+			failWorkspace(w, r, err, nil, failWorkspaceNotSaved)
 			return
 		}
 		updated = true
@@ -274,13 +307,13 @@ func (h *Handler) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
 // caller can refresh the sidebar and active board in one round-trip.
 func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if !h.workspaceVisibleByID(r, id) {
+	if _, visible := h.visibleWorkspace(r, id); !visible {
 		fail(w, r, failWorkspaceNotFound, nil)
 		return
 	}
 	snap, err := h.workspace.Delete(id)
 	if err != nil {
-		failWorkspace(w, r, err, failWorkspaceNotDeleted)
+		failWorkspace(w, r, err, nil, failWorkspaceNotDeleted)
 		return
 	}
 	h.reloadGroupLimits()
@@ -293,14 +326,35 @@ func (h *Handler) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 // ActivateWorkspace switches the active workspace by id and returns the updated
 // config payload (mirroring the legacy path-based switch).
 func (h *Handler) ActivateWorkspace(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	if !h.workspaceVisibleByID(r, id) {
+	ws, visible := h.visibleWorkspace(r, r.PathValue("id"))
+	if !visible {
 		fail(w, r, failWorkspaceNotFound, nil)
 		return
 	}
-	snap, err := h.workspace.SwitchByID(id)
+	h.openWorkspace(w, r, ws)
+}
+
+// OpenFolderAsWorkspace opens the workspace that has the folder at a path and no other,
+// and makes one when there is none. The answer is that of ActivateWorkspace.
+func (h *Handler) OpenFolderAsWorkspace(w http.ResponseWriter, r *http.Request) {
+	req, ok := decodeBody[struct {
+		Path string `json:"path"` // may start with "~"
+	}](w, r)
+	if !ok {
+		return
+	}
+	ws, err := h.workspace.ForFolder(req.Path, h.ownerPrincipal(r))
 	if err != nil {
-		failWorkspace(w, r, err, failWorkspaceNotOpened)
+		failWorkspace(w, r, err, nil, failWorkspaceNotOpened)
+		return
+	}
+	h.openWorkspace(w, r, ws)
+}
+
+func (h *Handler) openWorkspace(w http.ResponseWriter, r *http.Request, ws workspace.Workspace) {
+	snap, err := h.workspace.SwitchByID(ws.ID)
+	if err != nil {
+		failWorkspace(w, r, err, ws.Folders, failWorkspaceNotOpened)
 		return
 	}
 	if snap.Store != nil {

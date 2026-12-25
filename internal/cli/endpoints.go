@@ -69,12 +69,13 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 		"GetFiles": {serve: h.GetFiles},
 
 		// Server configuration.
-		"GetConfig":        {serve: h.GetConfig},
-		"UpdateConfig":     {serve: h.UpdateConfig},
-		"BrowseWorkspaces": {serve: h.BrowseWorkspaces},
-		"PickFolder":       {serve: h.PickFolder},
-		"MkdirWorkspace":   {serve: h.MkdirWorkspace},
-		"RenameWorkspace":  {serve: h.RenameWorkspace},
+		"GetConfig":             {serve: h.GetConfig},
+		"UpdateConfig":          {serve: h.UpdateConfig},
+		"BrowseWorkspaces":      {serve: h.BrowseWorkspaces},
+		"PickFolder":            {serve: h.PickFolder},
+		"OpenFolderAsWorkspace": {serve: h.OpenFolderAsWorkspace},
+		"MkdirWorkspace":        {serve: h.MkdirWorkspace},
+		"RenameWorkspace":       {serve: h.RenameWorkspace},
 
 		// Workspace management.
 		"ListWorkspaces":    {serve: h.ListWorkspaces},
