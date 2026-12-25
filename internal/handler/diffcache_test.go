@@ -18,7 +18,7 @@ import (
 func TestDiffCacheGetMiss(t *testing.T) {
 	t.Parallel()
 	c := newDiffCache()
-	entry, ok := c.get(uuid.New())
+	entry, ok := c.get(uuid.New(), time.Time{})
 	if ok {
 		t.Error("expected miss on empty cache, got hit")
 	}
@@ -39,7 +39,7 @@ func TestDiffCacheSetGetImmutable(t *testing.T) {
 	}
 	c.set(id, want)
 
-	got, ok := c.get(id)
+	got, ok := c.get(id, time.Time{})
 	if !ok {
 		t.Fatal("expected hit for immutable entry, got miss")
 	}
@@ -78,7 +78,7 @@ func TestDiffCacheImmutableNeverExpires(t *testing.T) {
 	// Advance time 100 years.
 	now = now.Add(100 * 365 * 24 * time.Hour)
 
-	_, ok := c.get(id)
+	_, ok := c.get(id, time.Time{})
 	if !ok {
 		t.Error("immutable entry must never expire, but get() returned miss 100 years in the future")
 	}
@@ -103,13 +103,13 @@ func TestDiffCacheTTLExpiryDirect(t *testing.T) {
 		immutable: false,
 	})
 
-	if _, ok := c.get(id); !ok {
+	if _, ok := c.get(id, time.Time{}); !ok {
 		t.Fatal("expected hit before expiry")
 	}
 
 	now = now.Add(constants.DiffCacheTTL + time.Millisecond)
 
-	if _, ok := c.get(id); ok {
+	if _, ok := c.get(id, time.Time{}); ok {
 		t.Error("expected miss after expiry, got hit")
 	}
 }
@@ -135,7 +135,7 @@ func TestDiffCacheTTLNotYetExpired(t *testing.T) {
 
 	now = now.Add(constants.DiffCacheTTL - time.Millisecond)
 
-	if _, ok := c.get(id); !ok {
+	if _, ok := c.get(id, time.Time{}); !ok {
 		t.Error("expected hit 1ms before expiry, got miss")
 	}
 }
@@ -152,7 +152,7 @@ func TestDiffCacheInvalidate(t *testing.T) {
 
 	c.invalidate(id)
 
-	if _, ok := c.get(id); ok {
+	if _, ok := c.get(id, time.Time{}); ok {
 		t.Error("expected miss after invalidate, got hit")
 	}
 
@@ -171,10 +171,10 @@ func TestDiffCacheInvalidateIsolation(t *testing.T) {
 
 	c.invalidate(id1)
 
-	if _, ok := c.get(id1); ok {
+	if _, ok := c.get(id1, time.Time{}); ok {
 		t.Error("id1 should be gone after invalidate")
 	}
-	if _, ok := c.get(id2); !ok {
+	if _, ok := c.get(id2, time.Time{}); !ok {
 		t.Error("id2 should still be present after invalidating id1")
 	}
 }
@@ -219,12 +219,12 @@ func TestDiffCacheLRUEviction(t *testing.T) {
 	}
 
 	// The oldest entry (ids[0]) must have been evicted.
-	if _, ok := c.get(ids[0]); ok {
+	if _, ok := c.get(ids[0], time.Time{}); ok {
 		t.Error("oldest entry should have been evicted but is still retrievable")
 	}
 
 	// The newest entry must still be present.
-	if _, ok := c.get(ids[constants.MaxImmutableDiffEntries]); !ok {
+	if _, ok := c.get(ids[constants.MaxImmutableDiffEntries], time.Time{}); !ok {
 		t.Error("newest entry should still be retrievable after eviction")
 	}
 }
@@ -237,7 +237,7 @@ func TestDiffCacheLRUResetOnDuplicateSet(t *testing.T) {
 	c.set(id, diffCacheEntry{immutable: true, payload: []byte(`"v1"`), etag: "e1"})
 	c.set(id, diffCacheEntry{immutable: true, payload: []byte(`"v2"`), etag: "e2"})
 
-	entry, ok := c.get(id)
+	entry, ok := c.get(id, time.Time{})
 	if !ok {
 		t.Fatal("entry should be retrievable")
 	}
@@ -267,7 +267,7 @@ func TestDiffCacheConcurrentAccess(_ *testing.T) {
 				})
 			} else {
 				if i%4 == 1 {
-					c.get(id)
+					c.get(id, time.Time{})
 				} else {
 					c.invalidate(id)
 				}

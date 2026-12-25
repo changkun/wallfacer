@@ -436,7 +436,8 @@ type taskDiff struct {
 
 // TaskDiff returns the git diff for a task's worktrees versus the default branch.
 // Responses are cached: terminal tasks (done/cancelled/archived) are cached
-// indefinitely; active tasks are cached for constants.DiffCacheTTL (10 s). ETag and
+// indefinitely; active tasks are cached for constants.DiffCacheTTL (10 s), and
+// both only until the task changes. ETag and
 // Cache-Control headers are set so browsers can issue conditional requests.
 func (h *Handler) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	s := h.currentStore()
@@ -451,7 +452,7 @@ func (h *Handler) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	}
 
 	// Serve from cache when available.
-	if entry, ok := h.diffCache.get(id); ok {
+	if entry, ok := h.diffCache.get(id, task.UpdatedAt); ok {
 		cacheControl := "no-cache"
 		if entry.immutable {
 			cacheControl = "immutable"
@@ -509,6 +510,7 @@ func (h *Handler) TaskDiff(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 			payload:   payload,
 			etag:      etag,
 			immutable: immutable,
+			taskAt:    task.UpdatedAt,
 		}
 		h.diffCache.set(id, entry)
 	}

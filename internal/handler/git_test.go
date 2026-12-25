@@ -1007,7 +1007,7 @@ func TestDiffCacheSkipsInProgress(t *testing.T) {
 	etag1 := w1.Header().Get("ETag")
 
 	// The diff cache should NOT have an entry for this task.
-	if _, ok := h.diffCache.get(task.ID); ok {
+	if _, ok := h.diffCache.c.Get(task.ID); ok {
 		t.Error("diff result for in_progress task should not be cached")
 	}
 
@@ -1145,6 +1145,44 @@ func TestDiffCacheTTLExpiry(t *testing.T) {
 	}
 	if !strings.Contains(resp.Diff, "file2.txt") {
 		t.Error("expected TTL-expired diff to include newly added file2.txt")
+	}
+}
+
+// An agent that goes on with a task and is done within the life of the entry has
+// changed the task, and the next answer shows what it did.
+func TestDiffCacheOfAnEarlierTurn(t *testing.T) {
+	t.Parallel()
+	repo := setupRepo(t)
+	h := newTestHandler(t)
+	ctx := context.Background()
+	worktree := filepath.Join(t.TempDir(), "wt")
+	gitRun(t, repo, "worktree", "add", "-b", "task", worktree, "HEAD")
+	task, err := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.store.UpdateTaskWorktrees(ctx, task.ID, map[string]string{repo: worktree}, "task"); err != nil {
+		t.Fatal(err)
+	}
+	turn := func(file string, statuses ...store.TaskStatus) string {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(worktree, file), []byte("text\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		for _, status := range statuses {
+			if err := h.store.ForceUpdateTaskStatus(ctx, task.ID, status); err != nil {
+				t.Fatal(err)
+			}
+		}
+		w := httptest.NewRecorder()
+		h.TaskDiff(w, httptest.NewRequest(http.MethodGet, "/", nil), task.ID)
+		return w.Body.String()
+	}
+	if got := turn("first.txt", store.TaskStatusInProgress, store.TaskStatusWaiting); !strings.Contains(got, "first.txt") {
+		t.Fatalf("the first turn is missing: %s", got)
+	}
+	if got := turn("second.txt", store.TaskStatusInProgress, store.TaskStatusWaiting); !strings.Contains(got, "second.txt") {
+		t.Errorf("the second turn is missing: %s", got)
 	}
 }
 

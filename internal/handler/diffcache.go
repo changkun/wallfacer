@@ -6,6 +6,7 @@ package handler
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"time"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/cache"
@@ -18,6 +19,9 @@ type diffCacheEntry struct {
 	payload   []byte // pre-serialized JSON response
 	etag      string // hex of sha256(payload)[:16]
 	immutable bool   // true for done/cancelled/archived tasks
+	// taskAt is when the task had last changed. Once an agent has gone on with
+	// it, the task is a later one, and the entry is of no use any more.
+	taskAt time.Time
 }
 
 // diffCache is a task-state-keyed in-memory cache for diff responses.
@@ -44,9 +48,11 @@ func newDiffCacheWithOpts(opts ...cache.Option[uuid.UUID, diffCacheEntry]) *diff
 	}
 }
 
-// get returns a cached entry for id if one exists and has not expired.
-func (d *diffCache) get(id uuid.UUID) (diffCacheEntry, bool) {
-	return d.c.Get(id)
+// get returns the entry for id if there is one of the task as it is, last
+// changed at taskAt, that has not expired.
+func (d *diffCache) get(id uuid.UUID, taskAt time.Time) (diffCacheEntry, bool) {
+	entry, ok := d.c.Get(id)
+	return entry, ok && entry.taskAt.Equal(taskAt)
 }
 
 // set stores an entry in the cache. Immutable entries are stored permanently
