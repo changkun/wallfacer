@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -37,6 +38,9 @@ func TestCheckSignIn(t *testing.T) {
 		t.Errorf("a process that is not isolated is told %q", open.said)
 	}
 
+	if runtime.GOOS == "darwin" {
+		return // the sign-in moves with the home
+	}
 	// Only the home was moved, and the sign-in is still in the first one.
 	startSignIn.home, startSignIn.file = filepath.Dir(startSignIn.file), "elsewhere"
 	t.Setenv("HOME", t.TempDir())

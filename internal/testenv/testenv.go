@@ -151,6 +151,10 @@ func runIsolated(run func() int, stderr io.Writer) int {
 			_, _ = fmt.Fprintf(stderr, "testenv: remove the isolated home %s: %v\n", root, err)
 		}
 	}()
+	if !filepath.IsAbs(root) {
+		_, _ = fmt.Fprintf(stderr, "testenv: the isolated home %s is another one as soon as a test changes the directory; no test ran\n", root)
+		return 1
+	}
 	if err := isolate(root); err != nil {
 		_, _ = fmt.Fprintf(stderr, "testenv: %v; no test ran\n", err)
 		return 1
