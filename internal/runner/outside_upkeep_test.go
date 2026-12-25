@@ -32,13 +32,13 @@ func TestEdge_HealthWatcherRestoresAWorktree(t *testing.T) {
 		t.Run("lost folder/"+lost, func(t *testing.T) {
 			t.Parallel()
 			reg := metrics.NewRegistry()
-			b := newBench(t, []string{newRepo(t)}, nil, func(c *runner.RunnerConfig) { c.Reg = reg })
+			b := newBench(t, []string{runner.NewRepo(t)}, nil, func(c *runner.RunnerConfig) { c.Reg = reg })
 			task, wt := b.addWorktreeTask(store.TaskStatusWaiting)
 			commit(t, wt, "work.txt", "committed work")
 			remove(t, filepath.Join(wt, lost))
 
 			stop := start(t, b.StartWorktreeHealthWatcher)
-			waitUntil(t, "the restore is on record", func() bool {
+			runner.WaitUntil(t, "the restore is on record", func() bool {
 				return strings.Contains(b.events(task, store.EventTypeSystem), "worktree restored")
 			})
 			stop()
@@ -71,30 +71,28 @@ func start(t *testing.T, watcher func(context.Context)) (stop func()) {
 	return stop
 }
 
-// TestEdge_CollectionRemovesFinishedWorktrees checks both ways in which the
-// folders of finished tasks go, the periodic collection and the one at start:
+// TestEdge_CollectionRemovesFinishedWorktrees checks the collection and the
+// recovery at start, which both remove the folders of finished tasks:
 // the folder of a cancelled task goes, while that of a waiting task, an
 // unknown task and a plain file stay.
 func TestEdge_CollectionRemovesFinishedWorktrees(t *testing.T) {
-	t.Setenv("WALLFACER_WORKTREE_GC_INTERVAL", "10ms")
-	for name, collect := range map[string]func(*testing.T, *bench) func(){
-		"periodic": func(t *testing.T, b *bench) func() { return start(t, b.StartWorktreeGC) },
-		"prune":    func(_ *testing.T, b *bench) func() { b.CollectWorktrees(); return func() {} },
-		"recovery": func(_ *testing.T, b *bench) func() {
-			b.RecoverOrphanedTasks(context.Background(), b.store)
-			return func() {}
-		},
+	t.Parallel()
+	for name, collect := range map[string]func(*bench){
+		"collection": func(b *bench) { b.CollectWorktrees() },
+		"recovery":   func(b *bench) { b.RecoverOrphanedTasks(context.Background(), b.store) },
 	} {
 		t.Run(name, func(t *testing.T) {
-			b := newBench(t, []string{newRepo(t)}, nil)
+			t.Parallel()
+			b := newBench(t, []string{runner.NewRepo(t)}, nil)
 			_, gone := b.addWorktreeTask(store.TaskStatusCancelled)
 			_, waiting := b.addWorktreeTask(store.TaskStatusWaiting)
 			unknown, plain := filepath.Join(b.WorktreesDir(), uuid.NewString(), "a.txt"), filepath.Join(b.WorktreesDir(), "file.txt")
 			writeFile(t, unknown, "x")
 			writeFile(t, plain, "x")
-			stop := collect(t, b)
-			waitUntil(t, "the folder is gone", func() bool { return !exists(filepath.Dir(gone)) })
-			stop()
+			collect(b)
+			if exists(filepath.Dir(gone)) {
+				t.Error("the folder of the cancelled task is still there")
+			}
 			for _, kept := range []string{waiting, unknown, plain} {
 				if !exists(kept) {
 					t.Errorf("%s was removed", kept)
@@ -112,7 +110,7 @@ func TestEdge_CollectionRemovesFinishedWorktrees(t *testing.T) {
 // worktrees before it back.
 func TestEdge_WorktreesOfSeveralWorkspaces(t *testing.T) {
 	t.Parallel()
-	repo, folder := newRepo(t), t.TempDir()
+	repo, folder := runner.NewRepo(t), t.TempDir()
 	writeFile(t, filepath.Join(folder, "a.txt"), "a")
 	b := newBench(t, []string{repo, folder}, nil)
 	task, _ := b.addWorktreeTask(store.TaskStatusWaiting)
@@ -139,7 +137,7 @@ func TestEdge_WorktreesOfSeveralWorkspaces(t *testing.T) {
 // waiting, and a task without its worktree or with work not merged yet fails.
 func TestEdge_RecoveryAfterARestart(t *testing.T) {
 	t.Parallel()
-	b := newBench(t, []string{newRepo(t)}, nil)
+	b := newBench(t, []string{runner.NewRepo(t)}, nil)
 	stopped, _ := b.addWorktreeTask(store.TaskStatusInProgress)
 	committing, wt := b.addWorktreeTask(store.TaskStatusCommitting)
 	writeFile(t, filepath.Join(wt, "work.txt"), "not committed yet")

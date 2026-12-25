@@ -160,8 +160,8 @@ func (m *MockRunner) GenerateTitleBackground(taskID uuid.UUID, _ string) {
 	m.mu.Unlock()
 }
 
-// GenerateOversight is a no-op in the mock.
-func (m *MockRunner) GenerateOversight(_ uuid.UUID) {}
+// GenerateOversightBackground is a no-op in the mock.
+func (m *MockRunner) GenerateOversightBackground(_ uuid.UUID) {}
 
 // GenerateBoardManifest returns an empty manifest in the mock.
 func (m *MockRunner) GenerateBoardManifest(_ context.Context, _ uuid.UUID, _ bool) (*runner.BoardManifest, error) {
