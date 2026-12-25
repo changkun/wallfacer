@@ -7,6 +7,7 @@ import { createTurnParser, type ActivityRow, type OutputReader } from '../../har
 import { createNormalizedParser } from '../../harness/normalizedOutput';
 import { followText } from '../../lib/followText';
 import { reason } from '../../ui/action';
+import { inWorkspace } from '../../stores/openWorkspace';
 
 export type View = 'steps' | 'raw';
 
@@ -90,7 +91,7 @@ export function useTranscript(task: () => Task, view: Ref<View>): Transcript {
 
     loading.value = !(steps ? rows.value.length || answer.value : raw.value);
     let tail = '';
-    unfollow = followText(`/api/tasks/${task().id}/logs${steps && !claude ? '?format=normalized' : ''}`, {
+    unfollow = followText(inWorkspace(`/tasks/${task().id}/logs${steps && !claude ? '?format=normalized' : ''}`), {
       onText: (chunk) => {
         broken ||= (tail + chunk).includes(CUT);
         tail = chunk.slice(-CUT.length);

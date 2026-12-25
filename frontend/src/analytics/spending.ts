@@ -1,7 +1,7 @@
 // The rows of the cost tables.
 import { ACTIVITY, FAILURE, labelOf, TASK_STATUS } from '../lib/labels';
 import { cost, count } from '../lib/format';
-import { UNATTRIBUTED, type ChatGroup, type Spending, type Usage } from './answers';
+import { UNATTRIBUTED, type Spending, type Usage } from './answers';
 import type { FigureRow } from './FigureTable.vue';
 
 export const USAGE_COLUMNS = ['Cost', 'Input', 'Output', 'Cache read', 'Cache written'] as const;
@@ -47,19 +47,11 @@ export function failures(s: Spending): FigureRow[] {
 
 export interface ChatRow extends FigureRow { costs: number[] }
 
-/** The open workspace, and all others together, because the server has no names for them. */
-export function chats(s: Spending): ChatRow[] {
-  const groups = Object.entries(s.agent_sessions).filter(([, g]) => g.timeline.length);
-  const row = (name: string, of: ChatGroup[], about?: string): ChatRow => {
-    const sum = (field: keyof Usage) => of.reduce((n, g) => n + g.usage[field], 0);
-    const usage: Usage = {
-      cost_usd: sum('cost_usd'), input_tokens: sum('input_tokens'), output_tokens: sum('output_tokens'),
-      cache_read_tokens: sum('cache_read_tokens'), cache_creation_tokens: sum('cache_creation_tokens'), count: sum('count'),
-    };
-    const rounds = of.flatMap((g) => g.timeline).sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
-    return { key: name, name, about, costs: rounds.map((r) => r.cost_usd), cells: [...usageCells(usage), count(usage.count), ''] };
-  };
-  const open = groups.filter(([key, g]) => g.label !== key).map(([, g]) => row(g.label, [g], g.paths?.join('\n')));
-  const others = groups.filter(([key, g]) => g.label === key).map(([, g]) => g);
-  return others.length ? [...open, row('Other workspaces', others)] : open;
-}
+/** The chats of each workspace that had any. */
+export const chats = (s: Spending): ChatRow[] => Object.entries(s.agent_sessions)
+  .filter(([, g]) => g.timeline.length)
+  .map(([key, g]) => ({
+    key, name: g.label, about: g.paths?.join('\n'),
+    costs: g.timeline.map((r) => r.cost_usd),
+    cells: [...usageCells(g.usage), count(g.usage.count), ''],
+  }));

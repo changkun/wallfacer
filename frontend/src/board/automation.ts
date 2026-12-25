@@ -1,6 +1,8 @@
-// The parts of the work that Wallfacer can do by itself; the server keeps
-// which of them are on in its configuration.
-import type { ServerConfig } from '../api/types';
+// The parts of the work that Wallfacer can do by itself. Each workspace has its
+// own switches; only the one that pushes holds for all of them.
+import { computed } from 'vue';
+import { useConfigStore } from '../stores/config';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 export const AUTOMATION = [
   { id: 'autoimplement', label: 'Implement', help: 'Start tasks from the backlog when there is room.' },
@@ -12,6 +14,12 @@ export const AUTOMATION = [
 ] as const;
 export type Automation = typeof AUTOMATION[number]['id'];
 
-export function anyAutomation(config: ServerConfig | null | undefined): boolean {
-  return AUTOMATION.some((a) => config?.[a.id]);
+/** Which of them are on in the open workspace. */
+export function useAutomation() {
+  const config = useConfigStore();
+  const workspace = useOpenWorkspaceStore();
+  return computed<Record<Automation, boolean>>(() => {
+    const { autoimplement = false, autotest = false, review = false, autosubmit = false, autosync = false } = workspace.state?.automation ?? {};
+    return { autoimplement, autotest, review, autosubmit, autosync, autopush: config.server?.autopush ?? false };
+  });
 }

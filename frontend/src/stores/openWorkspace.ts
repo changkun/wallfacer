@@ -1,0 +1,37 @@
+// The workspace that this tab shows, and the address of the requests about it.
+// Another tab may show another one. To go to one, see stores/workspaces.ts.
+import { defineStore } from 'pinia';
+import { computed, ref } from 'vue';
+import { api } from '../api/client';
+import type { WorkspaceState } from '../api/types';
+
+export const useOpenWorkspaceStore = defineStore('openWorkspace', () => {
+  /** What the server says about it, apart from its tasks. Null while none is open. */
+  const state = ref<WorkspaceState | null>(null);
+  const id = computed(() => state.value?.workspace.id ?? '');
+  const folders = computed(() => state.value?.workspace.folders ?? []);
+  // Compared by content, so that a new answer with the same folders reloads nothing.
+  const foldersKey = computed(() => folders.value.join('\n'));
+
+  let asked = 0;
+  /** Asks the server again. */
+  async function load(): Promise<void> {
+    const [mine, here] = [++asked, id.value];
+    if (!here) return;
+    try {
+      const got = await api<WorkspaceState>('GET', inWorkspace(''));
+      // A later request, or another workspace opened meanwhile, knows better.
+      if (mine === asked && here === id.value) state.value = got;
+    } catch {
+      // The stream of its tasks says when the server or the workspace is gone.
+    }
+  }
+
+  return { state, id, folders, foldersKey, load };
+});
+
+/** The address of a request about the open workspace. Without one the server answers that there is none. */
+export function inWorkspace(path: string): string {
+  const of = useOpenWorkspaceStore().state?.workspace;
+  return `/api/o/${encodeURIComponent(of?.org ?? 'local')}/w/${encodeURIComponent(of?.id ?? 'none')}${path}`;
+}

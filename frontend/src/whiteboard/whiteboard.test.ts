@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
-import { Refusal, alerts, connection, gone, press, serve, settle, show, stores } from '../../tests/page';
-import { useConfigStore } from '../stores/config';
+import { alerts, connection, gone, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { useUiStore } from '../stores/ui';
 import { hasOther, versionsOf, withoutDeleted, type Shape } from './merge';
 import WhiteboardPage from './WhiteboardPage.vue';
@@ -82,10 +81,23 @@ let server: ReturnType<typeof serve>;
 const version = (text: string) => `"${text.length}:${text}"`;
 const workspace = (id: string) => {
   open = id;
-  useConfigStore().server = { workspaces: [`/w/${id}`], workspace_id: id } as never;
+  openWorkspace(id, [`/w/${id}`]);
 };
 const stored = (id = open) => (JSON.parse(boards[id] || '{"elements":[]}') as { elements: Shape[] }).elements.map((s) => s.id).sort();
 const elsewhere = (...shapes: Shape[]) => { boards[open] = JSON.stringify({ elements: shapes, appState: { viewBackgroundColor: 'white' } }); };
+
+/** The drawing of a workspace, at the address where the server has it. */
+const board = (at: string, id: () => string) => ({
+  [`GET ${at}/whiteboard`]: () => new Response(boards[id()] ?? '', { headers: { ETag: version(boards[id()] ?? '') } }),
+  [`PUT ${at}/whiteboard`]: (body: unknown) => {
+    if (refusal instanceof Error) throw refusal;
+    if (refusal) return refusal;
+    const { headers } = server.calls.at(-1)!;
+    if (headers['If-Match'] && headers['If-Match'] !== version(boards[id()] ?? '')) return new Refusal(409, 'It was changed.', 'whiteboard_changed');
+    boards[id()] = JSON.stringify(body);
+    return Response.json({ status: 'ok' }, { headers: { ETag: version(boards[id()]) } });
+  },
+});
 
 beforeEach(() => {
   pinia = stores();
@@ -94,18 +106,7 @@ beforeEach(() => {
   refusal = null;
   workspace('one');
   elsewhere(shape('a'), shape('b'));
-  server = serve({
-    'GET /api/config': () => ({ workspaces: [`/w/${open}`], workspace_id: open }),
-    'GET /api/whiteboard': () => new Response(boards[open] ?? '', { headers: { ETag: version(boards[open] ?? '') } }),
-    'PUT /api/whiteboard': (body: unknown) => {
-      if (refusal instanceof Error) throw refusal;
-      if (refusal) return refusal;
-      const { headers } = server.calls.at(-1)!;
-      if (headers['If-Match'] && headers['If-Match'] !== version(boards[open] ?? '')) return new Refusal(409, 'It was changed.', 'whiteboard_changed');
-      boards[open] = JSON.stringify(body);
-      return Response.json({ status: 'ok' }, { headers: { ETag: version(boards[open]) } });
-    },
-  });
+  server = serve({ ...board('', () => open), ...board('/api/o/local/w/one', () => 'one'), ...board('/api/o/local/w/two', () => 'two') });
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], shouldAdvanceTime: true, advanceTimeDelta: 1 });
 });
 const shown = ref(true);
@@ -129,7 +130,7 @@ async function start() {
   return Board.last;
 }
 const wait = async (ms: number) => { vi.advanceTimersByTime(ms); await quiet(); };
-const saves = () => server.sent('PUT /api/whiteboard').length;
+const saves = () => server.sent('PUT /whiteboard').length;
 const says = () => document.querySelector('.whiteboard-status')?.textContent;
 const event = (name: string) => {
   const e = new Event(name, { cancelable: true });
@@ -263,7 +264,7 @@ describe('the whiteboard', () => {
     full.mockRestore();
   });
 
-  it('never saves a drawing into another workspace', async () => {
+  it('saves a drawing in its own workspace, also when the tab goes to another one', async () => {
     boards.two = JSON.stringify({ elements: [shape('z')] });
     const board = await start();
     board.draw('c');
@@ -272,6 +273,7 @@ describe('the whiteboard', () => {
     await quiet();
     expect(Board.last.ids()).toEqual(['z']);
     expect(stored('two')).toEqual(['z']);
+    expect(stored('one')).toEqual(['a', 'b', 'c']);
     expect(saves()).toBe(0);
     workspace('one');
     await vi.waitFor(() => { if (!Board.last.ids().includes('c')) throw new Error('not opened'); });
@@ -280,7 +282,7 @@ describe('the whiteboard', () => {
   });
 
   it('says why it cannot be loaded, and shows no empty canvas', async () => {
-    const answers = { 'GET /api/whiteboard': (): unknown => new Refusal(500, 'The file cannot be read.') };
+    const answers = { 'GET /whiteboard': (): unknown => new Refusal(500, 'The file cannot be read.') };
     serve(answers);
     shown.value = true;
     const before = Board.last;
@@ -288,13 +290,13 @@ describe('the whiteboard', () => {
     await quiet();
     expect(alerts()[0]).toContain('The whiteboard could not be loaded. The file cannot be read.');
     expect(Board.last).toBe(before);
-    answers['GET /api/whiteboard'] = () => new Response('');
+    answers['GET /whiteboard'] = () => new Response('');
     await press('Try again');
     await vi.waitFor(() => { if (Board.last === before) throw new Error('not opened'); });
   });
 
   it('opens by itself when the server is back', async () => {
-    const answers = { 'GET /api/whiteboard': (): unknown => gone() };
+    const answers = { 'GET /whiteboard': (): unknown => gone() };
     serve(answers);
     shown.value = true;
     const before = Board.last;
@@ -303,7 +305,7 @@ describe('the whiteboard', () => {
     await quiet();
     expect(document.body.textContent).toContain('The whiteboard could not be loaded.');
     expect(alerts()).toEqual([]);
-    answers['GET /api/whiteboard'] = () => new Response('');
+    answers['GET /whiteboard'] = () => new Response('');
     await connection('back');
     await vi.waitFor(() => { if (Board.last === before) throw new Error('not opened'); });
   });

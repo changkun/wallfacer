@@ -3,6 +3,7 @@
 // has lost the connection, sees all of it.
 import { followText } from '../lib/followText';
 import { createTurnReader, type Turn } from './turn';
+import { inWorkspace } from '../stores/openWorkspace';
 
 interface Followed {
   /** What there is of the answer; at most every SHOW_MS. */
@@ -35,7 +36,7 @@ export function followTurn(chat: string, { onTurn, onEnd }: Followed): () => voi
       clearTimeout(showing);
       showing = undefined;
     };
-    unfollow = followText(`/api/agent/messages/stream?thread=${encodeURIComponent(chat)}`, {
+    unfollow = followText(inWorkspace(`/agent/messages/stream?thread=${encodeURIComponent(chat)}`), {
       onText: (text) => {
         reader.push(text);
         length += text.length;

@@ -28,20 +28,20 @@ afterEach(() => {
 
 describe('the connection of a page', () => {
   it('is one for everything that is followed, and goes with the last of it', async () => {
-    const closes = ['/api/tasks/stream', '/api/git/stream', '/api/specs/stream'].map((url) => events(url));
-    text('/api/tasks/t1/logs');
+    const closes = ['/tasks/stream', '/git/stream', '/specs/stream'].map((url) => events(url));
+    text('/tasks/t1/logs');
     await vi.advanceTimersByTimeAsync(1);
     expect(FakeStream.held()).toHaveLength(4);
     expect(FakeSocket.held()).toHaveLength(1);
     closes[1]();
-    expect(FakeStream.held().map((s) => s.url)).toEqual(['/api/tasks/stream', '/api/specs/stream', '/api/tasks/t1/logs']);
+    expect(FakeStream.held().map((s) => s.url)).toEqual(['/tasks/stream', '/specs/stream', '/tasks/t1/logs']);
     for (const close of leave) close();
     expect(FakeSocket.held()).toHaveLength(0);
   });
 
   it('is one, with one of each stream, however long the server was away', async () => {
-    events('/api/tasks/stream');
-    events('/api/git/stream');
+    events('/tasks/stream');
+    events('/git/stream');
     await vi.advanceTimersByTimeAsync(1);
     FakeSocket.there = false;
     FakeSocket.held()[0].close();
@@ -52,12 +52,12 @@ describe('the connection of a page', () => {
     // It comes back within seconds, not after a pause that has grown for minutes.
     await vi.advanceTimersByTimeAsync(8000);
     expect(FakeSocket.held()).toHaveLength(1);
-    expect(FakeStream.held().map((s) => s.url)).toEqual(['/api/tasks/stream', '/api/git/stream']);
+    expect(FakeStream.held().map((s) => s.url)).toEqual(['/tasks/stream', '/git/stream']);
   });
 
   it('is replaced when nothing has come over it for too long', async () => {
     const opened = vi.fn();
-    events('/api/tasks/stream', {}, opened);
+    events('/tasks/stream', {}, opened);
     await vi.advanceTimersByTimeAsync(30_000);
     FakeSocket.held()[0].says('{}');
     await vi.advanceTimersByTimeAsync(30_000);
@@ -73,7 +73,7 @@ describe('the first connection of a page', () => {
   it('is made when the server comes, if it was away when the page was opened', async () => {
     FakeSocket.there = false;
     const got: unknown[] = [];
-    events('/api/tasks/stream', { message: (d) => got.push(d) });
+    events('/tasks/stream', { message: (d) => got.push(d) });
     await vi.advanceTimersByTimeAsync(20_000);
     expect(FakeStream.all).toHaveLength(0);
     FakeSocket.there = true;
@@ -86,15 +86,15 @@ describe('the first connection of a page', () => {
 describe('the events of the server', () => {
   it('are read from pieces that are cut anywhere', async () => {
     const got: unknown[] = [];
-    events('/api/tasks/stream', { message: (d) => got.push(d), changed: (d) => got.push(d) });
+    events('/tasks/stream', { message: (d) => got.push(d), changed: (d) => got.push(d) });
     await vi.advanceTimersByTimeAsync(1);
     const bytes = new TextEncoder().encode('data: ["é"]\n\nevent: other\ndata: 1\n\nid: 7\nevent: changed\ndata: {"to":\ndata: "你好"}\n\n');
-    for (const byte of bytes) FakeStream.of('/api/tasks/stream').print(Uint8Array.of(byte));
+    for (const byte of bytes) FakeStream.of('/tasks/stream').print(Uint8Array.of(byte));
     expect(got).toEqual([['é'], { to: '你好' }]);
   });
 
   it('are asked for again when the server has ended them, less and less often', async () => {
-    events('/api/specs/stream');
+    events('/specs/stream');
     let tries = 0;
     for (let seconds = 0; seconds < 300; seconds++) {
       await vi.advanceTimersByTimeAsync(1000);

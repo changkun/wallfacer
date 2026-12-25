@@ -12,6 +12,7 @@ import { CLAUDE_MODELS, CODEX_MODELS } from '../harness/knownModels';
 import { minutes, plural } from '../lib/format';
 import { INTERVALS, interval } from '../routines/schedule';
 import { useConfigStore } from '../stores/config';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import MinutesField from '../ui/MinutesField.vue';
@@ -31,6 +32,7 @@ const props = defineProps<{
 const emit = defineEmits<{ submit: [] }>();
 
 const config = useConfigStore();
+const workspace = useOpenWorkspaceStore();
 
 const flows = useResource((signal) => api<Flow[] | null>('GET', '/api/flows', undefined, signal));
 const HOW = {
@@ -97,7 +99,7 @@ function onKeydown(e: KeyboardEvent) {
         <AppSelect v-if="!routine" v-model="form.begin" :options="beginnings" aria-label="When it starts" block />
         <input v-if="form.begin === 'at'" v-model="form.at" type="datetime-local" class="field" aria-label="Not before">
         <MinutesField v-else-if="repeats" v-model="form.every" :presets="INTERVALS" :describe="interval" label="How often" block />
-        <p v-if="form.begin === 'at' && !config.server?.autoimplement" class="task-form__quiet">
+        <p v-if="form.begin === 'at' && !workspace.state?.automation.autoimplement" class="task-form__quiet">
           It starts by itself only while “Implement” is on under Automation. It is off now.
         </p>
       </div>

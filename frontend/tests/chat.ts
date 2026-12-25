@@ -34,8 +34,8 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
   const of = (url: URL) => url.searchParams.get('thread')!;
 
   const list: Record<string, unknown> = {
-    'GET /api/agent/sessions': () => ({ threads: state.chats.length ? state.chats : null, active_id: state.active, busy_thread_id: state.busy }),
-    'POST /api/agent/sessions': (body: { name?: string; focused_task?: string }) => {
+    'GET /agent/sessions': () => ({ threads: state.chats.length ? state.chats : null, active_id: state.active, busy_thread_id: state.busy }),
+    'POST /agent/sessions': (body: { name?: string; focused_task?: string }) => {
       const id = `made${state.chats.length}`;
       const chat = aChat(id, body.name ?? `Chat ${state.chats.length + 1}`, {
         updated: new Date().toISOString(), ...(body.focused_task && { mode: 'task', task_id: body.focused_task }),
@@ -43,15 +43,15 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
       state.chats = [...state.chats, chat];
       return chat;
     },
-    'GET /api/agent/messages': (_: unknown, url: URL) => state.messages[of(url)] ?? null,
-    'POST /api/agent/messages': (body: { thread: string; message: string; focused_spec?: string }) => {
+    'GET /agent/messages': (_: unknown, url: URL) => state.messages[of(url)] ?? null,
+    'POST /agent/messages': (body: { thread: string; message: string; focused_spec?: string }) => {
       if (state.busy) return new Refusal(409, 'The agent is answering in another chat.', 'chat_busy', { thread_id: state.busy });
       state.busy = body.thread;
       output = [];
       (state.messages[body.thread] ??= []).push(message('user', body.message, { focused_spec: body.focused_spec }));
       return { status: 'accepted' };
     },
-    'GET /api/agent/messages/stream': (_: unknown, url: URL) => {
+    'GET /agent/messages/stream': (_: unknown, url: URL) => {
       if (state.busy !== of(url)) return new Response(null, { status: 204 });
       return new Response(new ReadableStream<Uint8Array>({
         start(c) {
@@ -60,12 +60,12 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
         },
       }));
     },
-    'GET /api/agent/commands': [
+    'GET /agent/commands': [
       { name: 'create', description: 'Write a new spec', usage: '/create <what>' },
       { name: 'break-down', description: 'Divide the spec', usage: '/break-down' },
     ],
-    'GET /api/files': { files: ['app/token.go', 'app/rail.go'] },
-    'GET /api/specs/tree': specTree(),
+    'GET /files': { files: ['app/token.go', 'app/rail.go'] },
+    'GET /specs/tree': specTree(),
   };
   const patch = (id: string) => (body: { name?: string; state?: string }) => {
     state.chats = state.chats.map((c) => (c.id !== id ? c : {
@@ -73,7 +73,7 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
     }));
     return state.chats.find((c) => c.id === id);
   };
-  const PATCH = 'PATCH /api/agent/sessions/';
+  const PATCH = 'PATCH /agent/sessions/';
   const server = serve(new Proxy(Object.assign(list, answers), {
     has: (all, call: string) => call in all || call.startsWith(PATCH),
     get: (all, call: string) => all[call] ?? patch(call.slice(PATCH.length)),
@@ -82,7 +82,7 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
   return {
     ...server, state,
     /** The messages that were sent, with their chats. */
-    posted: () => server.sent('POST /api/agent/messages') as { thread: string; message: string; harness?: string; focused_spec?: string; focused_task?: string }[],
+    posted: () => server.sent('POST /agent/messages') as { thread: string; message: string; harness?: string; focused_spec?: string; focused_task?: string }[],
     async print(...frames: unknown[]) {
       const lines = frames.map((f) => `${JSON.stringify(f)}\n`);
       output.push(...lines);

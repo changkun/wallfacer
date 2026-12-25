@@ -9,7 +9,6 @@ import { isComposing } from '../ui/composing';
 import { isPath } from '../lib/paths';
 import { shortPath } from '../lib/workspaceName';
 import type { Workspace } from '../api/types';
-import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
@@ -19,7 +18,6 @@ import { useFolderChoice } from './useFolderChoice';
 
 const emit = defineEmits<{ close: [] }>();
 
-const config = useConfigStore();
 const tasks = useTaskStore();
 const ui = useUiStore();
 const workspaces = useWorkspacesStore();
@@ -83,8 +81,7 @@ function onEnter(e: KeyboardEvent) {
 /** The tasks at work and waiting in a workspace, also in one that is not on screen. */
 function activity(of: string): string {
   const { counts } = tasks;
-  const key = config.server?.workspace_groups?.find((g) => g.id === of)?.key;
-  const elsewhere = config.server?.active_groups?.find((g) => g.key === key);
+  const elsewhere = workspaces.counts.find((c) => c.workspace === of);
   const running = workspaces.isActive(of) ? counts.running : elsewhere?.in_progress ?? 0;
   const waiting = workspaces.isActive(of) ? counts.waiting + counts.failed : elsewhere?.waiting ?? 0;
   return [running && `${running} running`, waiting && `${waiting} waiting`].filter(Boolean).join(', ');

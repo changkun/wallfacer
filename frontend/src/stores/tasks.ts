@@ -2,10 +2,11 @@
 // not archived in step; one that a page asks for by its ID is loaded whatever
 // has become of it, and kept in step from then on.
 import { defineStore } from 'pinia';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { api, ApiError } from '../api/client';
 import type { Task, TaskRecord } from '../api/types';
 import { reason } from '../ui/action';
+import { inWorkspace, useOpenWorkspaceStore } from './openWorkspace';
 
 export const useTaskStore = defineStore('tasks', () => {
   /** Every task that is not archived. */
@@ -76,7 +77,6 @@ export const useTaskStore = defineStore('tasks', () => {
     if (at >= 0) tasks.value[at] = { ...tasks.value[at], ...change };
   }
 
-  /** Forgets everything; the workspace is another one. */
   function clear() {
     workspace++;
     tasks.value = [];
@@ -85,6 +85,8 @@ export const useTaskStore = defineStore('tasks', () => {
     error.value = '';
     loading.clear();
   }
+  // At once, so that no task is shown or changed in a workspace that is not its own.
+  watch(() => useOpenWorkspaceStore().id, clear, { flush: 'sync' });
 
   let lastRefresh = 0;
   async function refresh(): Promise<void> {
@@ -92,7 +94,7 @@ export const useTaskStore = defineStore('tasks', () => {
     const current = () => mine === lastRefresh && here === workspace;
     let list: Task[];
     try {
-      list = await api<Task[] | null>('GET', '/api/tasks') ?? [];
+      list = await api<Task[] | null>('GET', inWorkspace('/tasks')) ?? [];
     } catch (e) {
       if (current()) error.value = reason(e);
       return;
@@ -127,7 +129,7 @@ export const useTaskStore = defineStore('tasks', () => {
     const [asked, here] = [change, workspace];
     let task: TaskRecord | null = null;
     try {
-      task = await api<TaskRecord>('GET', `/api/tasks/${encodeURIComponent(id)}`);
+      task = await api<TaskRecord>('GET', inWorkspace(`/tasks/${encodeURIComponent(id)}`));
     } catch (e) {
       if (!(e instanceof ApiError && e.status === 404)) throw e;
     }
@@ -150,5 +152,5 @@ export const useTaskStore = defineStore('tasks', () => {
     return n;
   });
 
-  return { tasks, loaded, error, counts, archiveChanges, find, load, send, put, remove, replace, patch, clear, refresh };
+  return { tasks, loaded, error, counts, archiveChanges, find, load, send, put, remove, replace, patch, refresh };
 });

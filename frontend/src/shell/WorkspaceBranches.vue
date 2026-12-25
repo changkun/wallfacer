@@ -7,11 +7,11 @@ import AppIcon from '../ui/AppIcon.vue';
 import { useAction } from '../ui/action';
 import { plural } from '../lib/format';
 import { useSse } from '../lib/useSse';
-import { useConfigStore } from '../stores/config';
 import { useResource } from '../ui/resource';
 import BranchMenu from './BranchMenu.vue';
+import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 
-/** One folder, as GET /api/git/status reports it. */
+/** One folder, as …/git/status reports it. */
 interface Folder {
   path: string;
   name: string;
@@ -24,17 +24,17 @@ interface Folder {
   behind_main_count?: number;
 }
 
-const config = useConfigStore();
+const workspace = useOpenWorkspaceStore();
 // A failure is not shown: the stream below brings the same list every few seconds.
-const folders = useResource((signal) => api<Folder[] | null>('GET', '/api/git/status', undefined, signal), { forgetOn: [() => config.workspaceId] });
+const folders = useResource((signal) => api<Folder[] | null>('GET', inWorkspace('/git/status'), undefined, signal), { forgetOn: [() => workspace.id] });
 const repositories = computed(() => (folders.data.value ?? []).filter((f) => f.is_git_repo && f.branch));
-useSse({ url: '/api/git/stream', listeners: { message: (data) => { folders.data.value = data as Folder[] | null; } } });
+useSse({ url: () => inWorkspace('/git/stream'), listeners: { message: (data) => { folders.data.value = data as Folder[] | null; } } });
 
 interface Operation { label: string; path: string; done: string; failed: string }
 const OPERATIONS = {
-  sync: { label: 'Pull', path: '/api/git/sync', done: 'is up to date with its remote', failed: 'was not pulled' },
-  push: { label: 'Push', path: '/api/git/push', done: 'was pushed', failed: 'was not pushed' },
-  rebase: { label: 'Rebase', path: '/api/git/rebase-on-main', done: 'was rebased', failed: 'was not rebased' },
+  sync: { label: 'Pull', path: '/git/sync', done: 'is up to date with its remote', failed: 'was not pulled' },
+  push: { label: 'Push', path: '/git/push', done: 'was pushed', failed: 'was not pushed' },
+  rebase: { label: 'Rebase', path: '/git/rebase-on-main', done: 'was rebased', failed: 'was not rebased' },
 } satisfies Record<string, Operation>;
 
 function offered(f: Folder): { id: keyof typeof OPERATIONS; title: string }[] {
@@ -51,7 +51,7 @@ function offered(f: Folder): { id: keyof typeof OPERATIONS; title: string }[] {
 
 const operation = useAction(async (f: Folder, id: keyof typeof OPERATIONS) => {
   try {
-    await api('POST', OPERATIONS[id].path, { workspace: f.path });
+    await api('POST', inWorkspace(OPERATIONS[id].path), { workspace: f.path });
   } catch (e) {
     throw withTasks(e);
   } finally {

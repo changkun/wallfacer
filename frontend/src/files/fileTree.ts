@@ -6,8 +6,8 @@ import { computed, reactive, watch } from 'vue';
 import type { FileEntry } from '../api/types';
 import { api } from '../api/client';
 import { basename, folderNames } from '../lib/paths';
-import { useConfigStore } from '../stores/config';
 import { reason } from '../ui/action';
+import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 export interface FileRow {
   /** The path, after the folder of the workspace: one of these may lie in another. */
@@ -35,7 +35,7 @@ const inside = (folder: string, name: string) => `${folder.replace(/[\\/]+$/, ''
 const shown = (entry: FileEntry) => entry.name !== '.git';
 
 export const useFileTreeStore = defineStore('fileTree', () => {
-  const config = useConfigStore();
+  const workspace = useOpenWorkspaceStore();
   const entries = reactive(new Map<string, FileEntry[]>());
   const problems = reactive(new Map<string, string>());
   const open = reactive(new Set<string>());
@@ -45,7 +45,7 @@ export const useFileTreeStore = defineStore('fileTree', () => {
     const turn = (asked.get(folder) ?? 0) + 1;
     asked.set(folder, turn);
     try {
-      const list = await api<FileEntry[]>('GET', `/api/explorer/tree?${new URLSearchParams({ workspace: root, path: folder })}`);
+      const list = await api<FileEntry[]>('GET', inWorkspace(`/explorer/tree?${new URLSearchParams({ workspace: root, path: folder })}`));
       if (asked.get(folder) !== turn) return;
       entries.set(folder, list.filter(shown));
       problems.delete(folder);
@@ -56,8 +56,8 @@ export const useFileTreeStore = defineStore('fileTree', () => {
 
   // The folders of a workspace are open at first.
   const met = new Set<string>();
-  watch(() => config.foldersKey, () => {
-    for (const root of config.folders) {
+  watch(() => workspace.foldersKey, () => {
+    for (const root of workspace.folders) {
       if (met.has(root)) continue;
       met.add(root);
       open.add(root);
@@ -65,7 +65,7 @@ export const useFileTreeStore = defineStore('fileTree', () => {
     }
   }, { immediate: true });
 
-  const names = computed(() => folderNames(config.folders));
+  const names = computed(() => folderNames(workspace.folders));
 
   const rows = computed(() => {
     const list: FileRow[] = [];
@@ -78,7 +78,7 @@ export const useFileTreeStore = defineStore('fileTree', () => {
       list.push({ id, path, name, root, isFolder, open: isOpen, level, parent, place, of, note, problem });
       content?.forEach((entry, i) => add(root, inside(path, entry.name), entry.name, entry.type === 'dir', level + 1, id, i + 1, content.length));
     }
-    config.folders.forEach((root, i) => add(root, root, names.value.get(root)!, true, 1, '', i + 1, config.folders.length));
+    workspace.folders.forEach((root, i) => add(root, root, names.value.get(root)!, true, 1, '', i + 1, workspace.folders.length));
     return list;
   });
 

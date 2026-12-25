@@ -13,6 +13,7 @@ import { specLink, taskLink } from '../../lib/links';
 import { basename } from '../../lib/paths';
 import { useNow } from '../../lib/useNow';
 import { useConfigStore } from '../../stores/config';
+import { useOpenWorkspaceStore } from '../../stores/openWorkspace';
 import { useTaskStore } from '../../stores/tasks';
 import AppIcon from '../../ui/AppIcon.vue';
 import CopyButton from '../../ui/CopyButton.vue';
@@ -29,6 +30,7 @@ const props = defineProps<{
 }>();
 
 const config = useConfigStore();
+const workspace = useOpenWorkspaceStore();
 const tasks = useTaskStore();
 const actions = useTaskActions();
 const now = useNow();
@@ -65,7 +67,7 @@ const tokenLimit = computed(() => limit(usage.value.input, props.task.max_input_
 
 const repositories = computed(() => Object.keys(props.task.worktree_paths ?? {}).map((path) => ({ path, name: basename(path) })));
 // It matters only where another folder can have a spec at the same path.
-const specFolder = computed(() => (config.folders.length > 1 ? config.folders.find((f) => f === props.task.spec_source_folder) : undefined));
+const specFolder = computed(() => (workspace.folders.length > 1 ? workspace.folders.find((f) => f === props.task.spec_source_folder) : undefined));
 const tags = computed(() => orderTags(props.task.tags ?? []));
 </script>
 

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick, ref } from 'vue';
+import { stores } from '../../../tests/page';
 import { aTask } from '../../../tests/task';
 import type { Task } from '../../api/types';
 import { useTranscript, type View } from './transcript';
@@ -24,7 +25,7 @@ function open(over: Partial<Task> = {}, view = ref<View>('steps')) {
 }
 const names = (t: ReturnType<typeof open>) => t.rows.value.map((r) => r.label);
 
-beforeEach(() => { vi.useFakeTimers(); streams = []; scope = effectScope(); });
+beforeEach(() => { stores(); vi.useFakeTimers(); streams = []; scope = effectScope(); });
 afterEach(() => { scope.stop(); vi.useRealTimers(); });
 
 describe('the output of the agents', () => {
@@ -103,7 +104,7 @@ describe('the output of the agents', () => {
 
   it('comes from the server in one form for the other agents', () => {
     const t = open({ sandbox: 'codex' });
-    expect(last().url).toBe('/api/tasks/t1/logs?format=normalized');
+    expect(last().url).toBe('/api/o/local/w/one/tasks/t1/logs?format=normalized');
     last().onText(`${JSON.stringify({ kind: 'tool_end', tool: { name: 'shell', input: { command: 'ls' } } })}\n`);
     last().onEnd();
     expect(names(t)).toEqual(['shell']);
@@ -113,7 +114,7 @@ describe('the output of the agents', () => {
     const t = open({ sandbox: 'codex' });
     t.view.value = 'raw';
     await nextTick();
-    expect(last().url).toBe('/api/tasks/t1/logs');
+    expect(last().url).toBe('/api/o/local/w/one/tasks/t1/logs');
     last().onText('x'.repeat(500_000));
     last().onText('end');
     last().onEnd();

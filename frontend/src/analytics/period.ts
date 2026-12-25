@@ -3,8 +3,8 @@
 // would stand under its name.
 import { computed, type Ref } from 'vue';
 import { api } from '../api/client';
-import { useConfigStore } from '../stores/config';
 import { useResource, type Resource } from '../ui/resource';
+import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 export interface OfPeriod<T> {
   days: number;
@@ -12,11 +12,11 @@ export interface OfPeriod<T> {
 }
 
 export function useOfPeriod<T>(path: string, days: () => number): Resource<OfPeriod<T>> {
-  const config = useConfigStore();
+  const workspace = useOpenWorkspaceStore();
   const resource = useResource<OfPeriod<T>>(async (signal) => {
     const asked = days();
-    return { days: asked, figures: await api<T>('GET', `${path}?days=${asked}`, undefined, signal) };
-  }, { reloadOn: [days], forgetOn: [() => config.workspaceId] });
+    return { days: asked, figures: await api<T>('GET', inWorkspace(`${path}?days=${asked}`), undefined, signal) };
+  }, { reloadOn: [days], forgetOn: [() => workspace.id] });
   const data = computed(() => {
     const loaded = resource.data.value;
     return resource.error.value && loaded?.days !== days() ? undefined : loaded;

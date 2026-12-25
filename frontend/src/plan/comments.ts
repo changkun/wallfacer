@@ -8,6 +8,7 @@ import { api } from '../api/client';
 import type { CoordinationOptIn, CoordinationState, CoordinationStatus, SpecCommentList, SpecCommentThread } from '../api/types';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
+import { inWorkspace } from '../stores/openWorkspace';
 import { reason } from '../ui/action';
 
 export const useCommentStore = defineStore('specComments', () => {
@@ -36,7 +37,7 @@ export const useCommentStore = defineStore('specComments', () => {
       return;
     }
     try {
-      threads.value = (await api<SpecCommentList>('GET', '/api/spec-comments')).threads ?? [];
+      threads.value = (await api<SpecCommentList>('GET', inWorkspace('/spec-comments'))).threads ?? [];
       failed.value = '';
     } catch (e) {
       failed.value = `The comments could not be loaded. ${reason(e)}`;
@@ -62,7 +63,7 @@ export const useCommentStore = defineStore('specComments', () => {
     return { name: `Person ${people.value.indexOf(id) + 1}`, me: false };
   }
 
-  const send = (body: Record<string, unknown>) => api('POST', '/api/spec-comments', body);
+  const send = (body: Record<string, unknown>) => api('POST', inWorkspace('/spec-comments'), body);
   return {
     threads, status, signedOut, noServer, available, mayChange, on, trouble, authorOf, load, loadStatus, turnOn,
     create: (path: string, body: string, from: number, to: number) => send({ op: 'create', spec: path, body, start_line: from, end_line: to }),

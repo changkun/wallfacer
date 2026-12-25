@@ -6,7 +6,7 @@ import draggable from 'vuedraggable';
 import type { Task, TasksArchived, TasksUnarchived, TaskUsage } from '../api/types';
 import { api } from '../api/client';
 import { cost, count, plural } from '../lib/format';
-import { useConfigStore } from '../stores/config';
+import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import { useRoutineActions } from '../routines/schedule';
 import { useTaskActions } from '../task/actions';
@@ -25,7 +25,7 @@ import RoutineCard from './RoutineCard.vue';
 import TaskCard from './TaskCard.vue';
 
 const board = useBoardStore();
-const config = useConfigStore();
+const workspace = useOpenWorkspaceStore();
 const ui = useUiStore();
 const actions = useTaskActions();
 const routine = useRoutineActions();
@@ -42,7 +42,7 @@ const SORTS: { value: BacklogSortMode; label: string; hint?: string }[] = [
 const byHand = computed(() => board.sort === 'manual');
 const ranks = computed(() => new Map(columns.value.backlog.all.map((t, i) => [t.id, i + 1])));
 
-const limit = computed(() => config.server?.max_parallel ?? 0);
+const limit = computed(() => workspace.state?.parallel_limit ?? 0);
 
 // Where there is no room for four, the columns stand side by side and snap.
 const grid = ref<HTMLElement | null>(null);
@@ -71,11 +71,11 @@ const spent = computed(() => {
   return { text: cost(total), title: `${plural(done.value.length, 'task')}: ${count(sum(inputTokens))} tokens in, ${count(sum((u) => u.output_tokens))} out` };
 });
 const archiving = useAction(
-  async () => (await api<TasksArchived>('POST', '/api/tasks/archive-done', { ids: done.value.map((t) => t.id) })).archived ?? [],
+  async () => (await api<TasksArchived>('POST', inWorkspace('/tasks/archive-done'), { ids: done.value.map((t) => t.id) })).archived ?? [],
   {
     failed: 'Not all tasks were archived.',
     done: (ids) => (ids.length ? `${plural(ids.length, 'task')} archived.` : ''),
-    undo: async (ids) => { await api<TasksUnarchived>('POST', '/api/tasks/unarchive', { ids }); },
+    undo: async (ids) => { await api<TasksUnarchived>('POST', inWorkspace('/tasks/unarchive'), { ids }); },
   },
 );
 

@@ -6,6 +6,7 @@ import { api } from '../api/client';
 import type { Flow, TaskTrace } from '../api/types';
 import { instant } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
+import { inWorkspace } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
 import { useAction } from '../ui/action';
@@ -35,7 +36,7 @@ const choices = computed(() => [
   ...runs.value.map((t) => ({ value: t.id, label: taskName(t), hint: TASK_STATUS[t.status].label })),
 ]);
 const trace = useResource(
-  async (signal) => (run.value ? api<TaskTrace>('GET', `/api/tasks/${run.value}/trace`, undefined, signal) : null),
+  async (signal) => (run.value ? api<TaskTrace>('GET', inWorkspace(`/tasks/${run.value}/trace`), undefined, signal) : null),
   { reloadOn: [() => runs.value.find((t) => t.id === run.value)?.updated_at], forgetOn: [run] },
 );
 // The runtime names each agent of a run by its short name.

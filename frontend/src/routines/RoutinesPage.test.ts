@@ -18,8 +18,8 @@ beforeEach(() => { pinia = stores(); });
 
 async function open(routines: Task[], answers: Parameters<typeof serve>[0] = {}) {
   const server = serve({
-    'GET /api/flows': FLEETS, 'GET /api/config': {}, 'PATCH /api/routines/r1': {}, 'PATCH /api/routines/r1/schedule': {},
-    'POST /api/routines/r1/trigger': {}, 'POST /api/routines': {}, ...answers,
+    'GET /api/flows': FLEETS, 'GET /api/config': {}, 'PATCH /routines/r1': {}, 'PATCH /routines/r1/schedule': {},
+    'POST /routines/r1/trigger': {}, 'POST /routines': {}, ...answers,
   });
   const tasks = useTaskStore();
   tasks.replace(routines);
@@ -49,7 +49,7 @@ test('the list follows a routine that is changed or added elsewhere', async () =
 });
 
 test('a list that could not be loaded is not called empty', async () => {
-  serve({ 'GET /api/flows': FLEETS, 'GET /api/tasks': new Refusal(500, 'The disk is full.') });
+  serve({ 'GET /api/flows': FLEETS, 'GET /tasks': new Refusal(500, 'The disk is full.') });
   await useTaskStore().refresh();
   await show(RoutinesPage, { pinia, at: '/routines' });
   expect(alerts()[0]).toContain('The routines could not be loaded. The disk is full.');
@@ -59,9 +59,9 @@ test('a list that could not be loaded is not called empty', async () => {
 test('the switch pauses a routine and Run now makes its task', async () => {
   const { server } = await open([aRoutine()]);
   await press('Runs “Weekly cleanup” on schedule');
-  expect(server.sent('PATCH /api/routines/r1/schedule')).toEqual([{ enabled: false }]);
+  expect(server.sent('PATCH /routines/r1/schedule')).toEqual([{ enabled: false }]);
   await press('Run now');
-  expect(server.sent('POST /api/routines/r1/trigger')).toHaveLength(1);
+  expect(server.sent('POST /routines/r1/trigger')).toHaveLength(1);
 });
 
 test('a new routine is written in the form of a task and has a name of its own', async () => {
@@ -71,7 +71,7 @@ test('a new routine is written in the form of a task and has a name of its own',
   await press('Use an example');
   await fill(field('Name'), 'Three ideas');
   await press('Add the routine');
-  expect(server.sent('POST /api/routines')).toEqual([
+  expect(server.sent('POST /routines')).toEqual([
     expect.objectContaining({ title: 'Three ideas', prompt: expect.stringContaining('three highest-impact'), interval_minutes: 60, spawn_flow: 'implement' }),
   ]);
   expect(document.querySelector('[role="dialog"]')).toBeNull();
@@ -83,8 +83,8 @@ test('the prompt of a routine can be changed, and only what changed is sent', as
   expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Its tasks go to the fleet “Careful work” and get the tags chore.');
   await fill(field('What the agent should do'), 'Remove what nobody used for a year.');
   await press('Save');
-  expect(server.sent('PATCH /api/routines/r1')).toEqual([{ prompt: 'Remove what nobody used for a year.' }]);
-  expect(server.sent('PATCH /api/routines/r1/schedule')).toEqual([]);
+  expect(server.sent('PATCH /routines/r1')).toEqual([{ prompt: 'Remove what nobody used for a year.' }]);
+  expect(server.sent('PATCH /routines/r1/schedule')).toEqual([]);
 });
 
 test('an interval changed in the form goes to the schedule', async () => {
@@ -94,12 +94,12 @@ test('an interval changed in the form goes to the schedule', async () => {
   await press('How often', dialog);
   await press('Every day');
   await press('Save');
-  expect(server.sent('PATCH /api/routines/r1')).toEqual([]);
-  expect(server.sent('PATCH /api/routines/r1/schedule')).toEqual([{ interval_minutes: 1440 }]);
+  expect(server.sent('PATCH /routines/r1')).toEqual([]);
+  expect(server.sent('PATCH /routines/r1/schedule')).toEqual([{ interval_minutes: 1440 }]);
 });
 
 test('a refused change stays in the dialog with its reason', async () => {
-  await open([aRoutine()], { 'PATCH /api/routines/r1': new Refusal(404, 'This routine does not exist or was deleted.') });
+  await open([aRoutine()], { 'PATCH /routines/r1': new Refusal(404, 'This routine does not exist or was deleted.') });
   await press('Edit “Weekly cleanup”');
   await fill(field('Name'), 'Yearly cleanup');
   await press('Save');

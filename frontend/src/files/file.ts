@@ -5,6 +5,7 @@ import type { FileSaved } from '../api/types';
 import { ApiError, request } from '../api/client';
 import { bytes } from '../lib/format';
 import { reason } from '../ui/action';
+import { inWorkspace } from '../stores/openWorkspace';
 
 export type FileContent =
   | { kind: 'text'; text: string; version: string }
@@ -12,7 +13,7 @@ export type FileContent =
   | { kind: 'binary'; size: number };
 
 export async function readFile(folder: string, path: string): Promise<FileContent> {
-  const res = await request('GET', `/api/explorer/file?${new URLSearchParams({ workspace: folder, path })}`);
+  const res = await request('GET', inWorkspace(`/explorer/file?${new URLSearchParams({ workspace: folder, path })}`));
   if (res.headers.get('X-File-Binary')) return { kind: 'binary', size: Number(res.headers.get('X-File-Size')) };
   const content = await res.arrayBuffer();
   try {
@@ -29,7 +30,7 @@ export async function readFile(folder: string, path: string): Promise<FileConten
 export async function saveFile(folder: string, path: string, text: string, startedFrom: string): Promise<string> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (startedFrom) headers['If-Match'] = startedFrom;
-  const res = await request('PUT', '/api/explorer/file', { headers, body: JSON.stringify({ workspace: folder, path, content: text }) });
+  const res = await request('PUT', inWorkspace('/explorer/file'), { headers, body: JSON.stringify({ workspace: folder, path, content: text }) });
   await (res.json() as Promise<FileSaved>);
   return res.headers.get('ETag') ?? '';
 }

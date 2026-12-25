@@ -11,11 +11,11 @@ import { HARNESS, labelOf } from '../lib/labels';
 import { BOARD } from '../lib/links';
 import type { Inside } from '../lib/paths';
 import { useNow } from '../lib/useNow';
-import { useConfigStore } from '../stores/config';
 import AppIcon from '../ui/AppIcon.vue';
 import MarkdownText from '../ui/MarkdownText.vue';
 import type { Answer } from './talks';
 import { doing, stepsInShort, type Turn } from './turn';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 const props = defineProps<{
   turn: Turn;
@@ -33,7 +33,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ undo: []; retry: [] }>();
 
-const config = useConfigStore();
+const workspace = useOpenWorkspaceStore();
 const router = useRouter();
 const editor = useEditorTabsStore();
 const now = useNow();
@@ -86,7 +86,7 @@ function openFile(file: Inside) {
         <AppIcon v-if="live" name="spinner" :size="13" /><AppIcon v-else class="answer__fold" name="chevron-right" :size="13" />
         <span role="status">{{ line }}</span><span v-if="time" class="answer__time">{{ time }}</span>
       </summary>
-      <StepList opens :rows="turn.steps" :folders="config.folders" @open="openFile" />
+      <StepList opens :rows="turn.steps" :folders="workspace.folders" @open="openFile" />
     </details>
     <p v-else-if="live" class="answer__line"><AppIcon name="spinner" :size="13" /> <span role="status">{{ line }}</span><span v-if="time" class="answer__time">{{ time }}</span></p>
 

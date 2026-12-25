@@ -10,12 +10,13 @@ import { useResource } from '../../ui/resource';
 import { membersOf, messagesOf } from './graph';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
+import { inWorkspace } from '../../stores/openWorkspace';
 
 const props = defineProps<{ task: Task; events: TaskEvent[] }>();
 
 const trace = useResource(async (signal) => {
   try {
-    return await api<TaskTrace>('GET', `/api/tasks/${props.task.id}/trace`, undefined, signal);
+    return await api<TaskTrace>('GET', inWorkspace(`/tasks/${props.task.id}/trace`), undefined, signal);
   } catch (e) {
     // There is none before the run is over.
     if (e instanceof ApiError && e.status === 404) return null;

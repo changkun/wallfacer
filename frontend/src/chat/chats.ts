@@ -6,7 +6,7 @@ import { computed, markRaw, onScopeDispose, reactive, ref, watch } from 'vue';
 import { api, ApiError } from '../api/client';
 import type { ChatAcknowledgement, ChatPromptUndoResult, ChatSession, ChatSessionList, ChatUndoResult } from '../api/types';
 import { getStored, removeStored, setStored } from '../lib/storage';
-import { useConfigStore } from '../stores/config';
+import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
 import { useResource } from '../ui/resource';
@@ -18,13 +18,13 @@ import { isNew, messagesUrl, NEW, taskOfNew, useTalks, type Message } from './ta
 /** Set while the person is in a new chat, for the next visit. */
 const AT_NEW = 'wallfacer-chat-at-new';
 const POLL_MS = 3000;
-const chatUrl = (id: string) => `/api/agent/sessions/${encodeURIComponent(id)}`;
+const chatUrl = (id: string) => inWorkspace(`/agent/sessions/${encodeURIComponent(id)}`);
 
 export const useChatStore = defineStore('chats', () => {
-  const config = useConfigStore();
+  const workspace = useOpenWorkspaceStore();
   const tasks = useTaskStore();
   const toasts = useToastStore();
-  const talks = useTalks(() => config.workspaceId);
+  const talks = useTalks(() => workspace.id);
   const { talk, kept, keep } = talks;
 
   // --- The list -------------------------------------------------------------
@@ -35,7 +35,8 @@ export const useChatStore = defineStore('chats', () => {
 
   const list = useResource(async (signal) => {
     const asked = tick();
-    const answer = await api<ChatSessionList>('GET', '/api/agent/sessions?includeArchived=true', undefined, signal);
+    if (!workspace.id) return { chats: [], active: '', busy: '', asked };
+    const answer = await api<ChatSessionList>('GET', inWorkspace('/agent/sessions?includeArchived=true'), undefined, signal);
     return { chats: answer.threads ?? [], active: answer.active_id, busy: answer.busy_thread_id, asked };
   });
   const all = computed(() => list.data.value?.chats ?? []);
@@ -74,7 +75,7 @@ export const useChatStore = defineStore('chats', () => {
 
   function choose(key: string) {
     open.value = key;
-    if (isNew(key)) { setStored(AT_NEW, config.workspaceId); return; }
+    if (isNew(key)) { setStored(AT_NEW, workspace.id); return; }
     removeStored(AT_NEW);
     // Another tab may have gone on with it.
     if (talks.known(key)) void talk(key).history.reload();
@@ -87,7 +88,7 @@ export const useChatStore = defineStore('chats', () => {
   async function create(key: string, { text, spec }: Message): Promise<string> {
     const id = taskOfNew(key);
     const task = id && tasks.find(id);
-    const chat = await api<ChatSession>('POST', '/api/agent/sessions', id
+    const chat = await api<ChatSession>('POST', inWorkspace('/agent/sessions'), id
       ? { focused_task: id, ...(task && { name: titleFrom(`Prompt of ${taskName(task)}`) }) }
       : {});
     put(chat);
@@ -138,7 +139,7 @@ export const useChatStore = defineStore('chats', () => {
   async function undo(id: string, rounds: number[]): Promise<string> {
     const taken = (from: number) => keep(id, { undone: [...new Set([...kept(id).undone, ...rounds.filter((r) => r >= from)])] });
     try {
-      const done = await api<ChatUndoResult | ChatPromptUndoResult>('POST', `/api/agent/undo?thread=${encodeURIComponent(id)}`);
+      const done = await api<ChatUndoResult | ChatPromptUndoResult>('POST', inWorkspace(`/agent/undo?thread=${encodeURIComponent(id)}`));
       const prompt = 'reverted_round' in done;
       taken(prompt ? done.reverted_round : done.round);
       return prompt ? 'The task has its earlier prompt again.' : 'What this answer changed is as it was before.';
@@ -160,13 +161,13 @@ export const useChatStore = defineStore('chats', () => {
     if (!begun) {
       begun = true;
       const known = chats.value.some((c) => c.id === now.active);
-      if (known && getStored(AT_NEW) !== config.workspaceId) open.value = now.active;
+      if (known && getStored(AT_NEW) !== workspace.id) open.value = now.active;
       if (now.busy) planning.value = now.busy;
     }
     sending.learn(now.busy, now.asked);
   }, { flush: 'sync', immediate: true });
 
-  watch([() => config.workspaceId, () => config.foldersKey], () => {
+  watch([() => workspace.id, () => workspace.foldersKey], () => {
     sending.reset();
     talks.reset();
     open.value = NEW;

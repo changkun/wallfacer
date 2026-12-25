@@ -1,9 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aChat, message, said, serveChats } from '../../tests/chat';
-import { Refusal, settle, stores } from '../../tests/page';
+import { openWorkspace, Refusal, settle, stores } from '../../tests/page';
 import { aTask } from '../../tests/task';
-import type { ServerConfig } from '../api/types';
-import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useToastStore } from '../ui/toast';
 import { useChatStore } from './chats';
@@ -14,7 +12,7 @@ const wait = (ms: number) => new Promise((r) => { setTimeout(r, ms); });
 
 function open() {
   stores();
-  useConfigStore().server = { workspace_id: 'w', workspaces: ['/w'] } as unknown as ServerConfig;
+  openWorkspace('w', ['/w']);
   const chats = useChatStore();
   return chats;
 }
@@ -113,7 +111,7 @@ describe('the chats', () => {
     stores();
     const chats = useChatStore();
     await settle();
-    useConfigStore().server = { workspace_id: 'w', workspaces: ['/w'] } as unknown as ServerConfig;
+    openWorkspace('w', ['/w']);
     await settle();
     expect(chats.busy).toBe('a');
   });
@@ -133,7 +131,7 @@ describe('the chats', () => {
   });
 
   it('give a refused message back as the unsent text', async () => {
-    serveChats([aChat('a')], { 'POST /api/agent/messages': new Refusal(409, 'The task has started.', 'chat_task_started') });
+    serveChats([aChat('a')], { 'POST /agent/messages': new Refusal(409, 'The task has started.', 'chat_task_started') });
     const chats = open();
     await settle();
     await expect(chats.send('a', text('Hello'))).rejects.toThrow('The task has started.');
@@ -179,12 +177,12 @@ describe('the chats', () => {
     useTaskStore().tasks = [aTask({ id: 't1', title: 'Nightly audit' })];
     await settle();
     await chats.send(newAbout('t1'), text('Shorten it'));
-    expect(server.sent('POST /api/agent/sessions')).toEqual([{ focused_task: 't1', name: 'Prompt of Nightly audit' }]);
+    expect(server.sent('POST /agent/sessions')).toEqual([{ focused_task: 't1', name: 'Prompt of Nightly audit' }]);
     expect(server.posted()).toEqual([{ thread: 'made1', message: 'Shorten it', harness: 'claude', focused_task: 't1' }]);
   });
 
   it('wait for the note of an answer that was stopped', async () => {
-    const server = serveChats([aChat('a')], { 'POST /api/agent/messages/interrupt': { status: 'ok' } });
+    const server = serveChats([aChat('a')], { 'POST /agent/messages/interrupt': { status: 'ok' } });
     const chats = open();
     await settle();
     await chats.send('a', text('first'));
@@ -201,7 +199,7 @@ describe('the chats', () => {
   });
 
   it('remember that a change was undone', async () => {
-    serveChats([aChat('a')], { 'POST /api/agent/undo': { round: 2, summary: 'x', files_reverted: [], workspace: '/w' } });
+    serveChats([aChat('a')], { 'POST /agent/undo': { round: 2, summary: 'x', files_reverted: [], workspace: '/w' } });
     let chats = open();
     await settle();
     await chats.undo('a', [1, 2]);
@@ -211,7 +209,7 @@ describe('the chats', () => {
   });
 
   it('know of an undo that put edits of the person aside, and say so', async () => {
-    serveChats([aChat('a')], { 'POST /api/agent/undo': new Refusal(409, 'Your edits are in the stash.', 'chat_undo_edits_stashed', { round: 2 }) });
+    serveChats([aChat('a')], { 'POST /agent/undo': new Refusal(409, 'Your edits are in the stash.', 'chat_undo_edits_stashed', { round: 2 }) });
     const chats = open();
     await settle();
     expect(await chats.undo('a', [1, 2])).toBe('Your edits are in the stash.');
@@ -226,7 +224,7 @@ describe('the chats', () => {
     server.state.chats = [aChat('z', 'Elsewhere')];
     server.state.active = 'z';
     server.state.busy = '';
-    useConfigStore().server = { workspace_id: 'v', workspaces: ['/v'] } as unknown as ServerConfig;
+    openWorkspace('v', ['/v']);
     await settle();
     expect(chats.busy).toBe('');
     expect(chats.open).toBe('z');

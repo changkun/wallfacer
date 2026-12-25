@@ -7,16 +7,17 @@ export type {
   FileEntry, FileSaved, FlowDefinition as Flow, FlowStep, FoldersChanged, Graph, GraphEdge, GraphNode, HarnessID, OrganizationSwitch, RetryRecord, ReviewOutcome,
   SandboxActivity, SandboxTestResponse, ServerSettings as ServerConfig, SignInPage, SpanResult, SpecComment, SpecCommentList, SpecCommentThread,
   SpecDispatchResult, SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecRefusal, SpecStaleCandidate, SpecStaleCandidates,
-  SpecStaleDismissed, SpecStatus, SpecTransitionResult, SpecTree, SpecUndispatchResult, SystemPrompt as SystemPromptTemplate, Task, TaskCommit,
+  SpecStaleDismissed, SpecStatus, SpecTransitionResult, SpecTree, SpecUndispatchResult, SystemPrompt as SystemPromptTemplate, Task, TaskCommit, TaskCounts,
   TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskPromptEntry, TaskPulls, TaskRecord, TasksArchived, TaskStatus, TasksUnarchived, TaskUsage,
-  TurnUsageRecord, KeyedWorkspace as WorkspaceGroup,
+  TurnUsageRecord,
 } from './types.gen';
-import type { EnvConfig, HarnessID, ReviewTranscript as Transcript, TaskTrace as Trace, WorkspaceRecord } from './types.gen';
+import type { EnvConfig, HarnessID, ReviewTranscript as Transcript, TaskTrace as Trace, WorkspaceRecord, WorkspaceState as OpenWorkspace } from './types.gen';
 
 // Full is a type whose lists are never null: the server writes an empty one.
 type Full<T> = { [K in keyof T]: Exclude<T[K], null> extends (infer E)[] ? Full<E>[] : Exclude<T[K], null> };
 
 export type Workspace = Full<WorkspaceRecord>;
+export type WorkspaceState = Omit<OpenWorkspace, 'workspace'> & { workspace: Workspace };
 export type TaskTrace = Full<Trace>;
 export type ReviewTranscript = Full<Transcript>;
 

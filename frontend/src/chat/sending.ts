@@ -10,6 +10,7 @@ import { followTurn } from './follow';
 import { readKept, type Waiting } from './kept';
 import { isNew, messagesUrl, type Message, type Talks } from './talks';
 import { nothingYet } from './turn';
+import { inWorkspace } from '../stores/openWorkspace';
 
 interface Around {
   talks: Talks;
@@ -128,7 +129,7 @@ export function useSending({ talks, chats, ask, create, isShown, tick, refused }
     Object.assign(mine, { sent: { text, harness, spec }, answer: null });
     posting.value = id;
     try {
-      await api<ChatAcknowledgement>('POST', '/api/agent/messages', {
+      await api<ChatAcknowledgement>('POST', inWorkspace('/agent/messages'), {
         thread: id,
         message: text,
         ...(harness && { harness }),

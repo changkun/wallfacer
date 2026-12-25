@@ -194,14 +194,14 @@ describe('what else can be done', () => {
   });
 
   it('is chosen with the arrows and Enter', async () => {
-    const { server, router } = await openSearch({ answers: { 'POST /api/tasks/bbbbbbbb/sync': {} } });
+    const { server, router } = await openSearch({ answers: { 'POST /tasks/bbbbbbbb/sync': {} } });
     await key(field(), 'Enter', { altKey: true });
     await key(focused(), 'ArrowDown');
     await key(focused(), 'ArrowDown');
     expect(focused().textContent).toContain('Sync');
     focused().click(); // what a browser makes of Enter on a button
     await settle();
-    expect(server.calls.map((c) => c.call)).toContain('POST /api/tasks/bbbbbbbb/sync');
+    expect(server.calls.map((c) => c.call)).toContain('POST /tasks/bbbbbbbb/sync');
     expect(router.currentRoute.value.fullPath).toBe('/board');
     expect(isOpen()).toBe(false);
   });

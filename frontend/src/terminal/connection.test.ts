@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stores } from '../../tests/page';
 import { encode, useTerminalConnection } from './connection';
 
 class FakeSocket {
@@ -37,6 +38,7 @@ const list = (...ids: string[]) => ({
 });
 
 beforeEach(() => {
+  stores();
   vi.useFakeTimers();
   FakeSocket.all = [];
   vi.stubGlobal('WebSocket', FakeSocket);

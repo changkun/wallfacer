@@ -13,12 +13,13 @@ import { useResource } from '../../ui/resource';
 import { TASK_ACTIONS, useTaskActions } from '../actions';
 import { isWorking, keepFresh } from './live';
 import OpenSection from './OpenSection.vue';
+import { inWorkspace } from '../../stores/openWorkspace';
 
 const props = defineProps<{ task: Task }>();
 const actions = useTaskActions();
 
 const debate = keepFresh(useResource(
-  (signal) => api<ReviewTranscript>('GET', `/api/tasks/${props.task.id}/review/transcript`, undefined, signal),
+  (signal) => api<ReviewTranscript>('GET', inWorkspace(`/tasks/${props.task.id}/review/transcript`), undefined, signal),
   { reloadOn: [() => props.task.updated_at] },
 ), () => !isWorking(props.task) && props.task.status === 'waiting');
 

@@ -6,6 +6,7 @@ import { ref } from 'vue';
 import { api } from '../../api/client';
 import { getStored, removeStored, setStored } from '../../lib/storage';
 import type { DiffFile, DiffLine } from './diff';
+import { inWorkspace } from '../../stores/openWorkspace';
 
 export interface LineComment {
   /** Where it belongs: the repository, the file, the side and the line. */
@@ -97,7 +98,7 @@ export const useReplyStore = defineStore('replies', () => {
   /** Sends the reply; it is kept when that fails, and what was written meanwhile too. */
   async function send(taskId: string) {
     const sent = of(taskId);
-    await api('POST', `/api/tasks/${taskId}/feedback`, { message: messageOf(sent) });
+    await api('POST', inWorkspace(`/tasks/${taskId}/feedback`), { message: messageOf(sent) });
     if (of(taskId) === sent) clear(taskId);
   }
 

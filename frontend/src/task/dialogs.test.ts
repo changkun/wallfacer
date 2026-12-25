@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { alerts, control, field, fill, key, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
+import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
 import { aTask } from '../../tests/task';
 import type { ServerConfig } from '../api/types';
 import { useConfigStore } from '../stores/config';
@@ -28,7 +28,7 @@ const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"
 
 describe('a new task', () => {
   const open = () => show(NewTaskDialog, { pinia, props: { open: true, onClose: () => { closed++; } } });
-  const server = (over: Record<string, unknown> = {}) => serve({ 'GET /api/flows': flows, 'POST /api/tasks': aTask({ id: 'n' }), ...over });
+  const server = (over: Record<string, unknown> = {}) => serve({ 'GET /api/flows': flows, 'POST /tasks': aTask({ id: 'n' }), ...over });
 
   it('is sent with everything that was set, and the form is empty afterwards', async () => {
     const s = server();
@@ -41,7 +41,7 @@ describe('a new task', () => {
     await fill(field('Cost limit, in US dollars'), '2.5');
     await fill(field('Model'), 'opus');
     await key(prompt(), 'Enter', { metaKey: true });
-    expect(s.sent('POST /api/tasks')).toEqual([{ prompt: 'Greet', flow: 'implement', tags: ['ui', 'docs'], max_cost_usd: 2.5, model: 'opus' }]);
+    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', flow: 'implement', tags: ['ui', 'docs'], max_cost_usd: 2.5, model: 'opus' }]);
     expect(closed).toBe(1);
     expect(useNewTaskStore().untouched).toBe(true);
   });
@@ -49,7 +49,7 @@ describe('a new task', () => {
   it('does not wait for tasks of a workspace that is no longer open', async () => {
     const task = useNewTaskStore();
     Object.assign(task.form, { prompt: 'Greet', dependsOn: ['a'] });
-    useConfigStore().server = { ...useConfigStore().server!, workspace_id: 'other' };
+    openWorkspace('two');
     await settle();
     expect([task.form.prompt, task.form.dependsOn]).toEqual(['Greet', []]);
   });
@@ -79,7 +79,7 @@ describe('a new task', () => {
   });
 
   it('keeps what was written when it is closed, and when the server refuses', async () => {
-    server({ 'POST /api/tasks': new Refusal(400, 'The model is not known.') });
+    server({ 'POST /tasks': new Refusal(400, 'The model is not known.') });
     await open();
     await fill(prompt(), 'Greet');
     await press('Add the task');
@@ -94,7 +94,7 @@ describe('a new task', () => {
   });
 
   it('may be several, one for each paragraph', async () => {
-    const s = server({ 'POST /api/tasks/batch': { tasks: [] } });
+    const s = server({ 'POST /tasks/batch': { tasks: [] } });
     await open();
     await fill(prompt(), 'One\n\nTwo');
     const split = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
@@ -102,7 +102,7 @@ describe('a new task', () => {
     await settle();
     expect(says()).toContain('(2 tasks)');
     await press('Add 2 tasks');
-    expect(s.sent('POST /api/tasks/batch')).toEqual([{ tasks: [{ prompt: 'One', flow: 'implement' }, { prompt: 'Two', flow: 'implement' }] }]);
+    expect(s.sent('POST /tasks/batch')).toEqual([{ tasks: [{ prompt: 'One', flow: 'implement' }, { prompt: 'Two', flow: 'implement' }] }]);
   });
 
   it('says why a harness cannot be chosen', async () => {
@@ -123,7 +123,7 @@ describe('a new task', () => {
     await settle();
     expect(says()).toContain('It starts by itself only while “Implement” is on');
     expect((control('Add the task') as HTMLButtonElement).title).toBe('Write what the agent should do.');
-    useConfigStore().server!.autoimplement = true;
+    openWorkspace('one', ['/srv/app'], { automation: { autoimplement: true, autotest: false, autosubmit: false, autosync: false, review: false } });
     await settle();
     expect(says()).not.toContain('It starts by itself only');
   });
@@ -138,7 +138,7 @@ describe('a new task', () => {
     options()[1].click();
     await settle();
     await press('Add the task');
-    expect(s.sent('POST /api/tasks')).toEqual([{ prompt: 'Greet', flow: 'implement', depends_on: ['a'] }]);
+    expect(s.sent('POST /tasks')).toEqual([{ prompt: 'Greet', flow: 'implement', depends_on: ['a'] }]);
   });
 });
 
@@ -151,12 +151,12 @@ describe('a task in the backlog', () => {
   };
 
   it('is sent only what has changed', async () => {
-    const s = serve({ 'PATCH /api/tasks/a': aTask({ ...task, prompt: 'Wave' }) });
+    const s = serve({ 'PATCH /tasks/a': aTask({ ...task, prompt: 'Wave' }) });
     await open();
     expect((control('Save') as HTMLButtonElement).disabled).toBe(true);
     await fill(prompt(), 'Wave');
     await press('Save');
-    expect(s.sent('PATCH /api/tasks/a')).toEqual([{ prompt: 'Wave' }]);
+    expect(s.sent('PATCH /tasks/a')).toEqual([{ prompt: 'Wave' }]);
     expect(useTaskStore().find('a')?.prompt).toBe('Wave');
     expect(closed).toBe(1);
   });
@@ -175,7 +175,7 @@ describe('a task in the backlog', () => {
   });
 
   it('stays open with the reason when the server refuses', async () => {
-    serve({ 'PATCH /api/tasks/a': new Refusal(409, 'It has left the backlog.') });
+    serve({ 'PATCH /tasks/a': new Refusal(409, 'It has left the backlog.') });
     await open();
     await fill(prompt(), 'Wave');
     await press('Save');

@@ -10,6 +10,7 @@ import { useSse } from '../lib/useSse';
 import type { SpecTree } from '../api/types';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
+import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore } from '../stores/specs';
 import AppIcon from '../ui/AppIcon.vue';
 import LoadState from '../ui/LoadState.vue';
@@ -25,19 +26,20 @@ import { usePlanAddress } from './usePlanAddress';
 
 const auth = useAuthStore();
 const config = useConfigStore();
+const workspace = useOpenWorkspaceStore();
 const specs = useSpecStore();
 
 usePlanAddress();
 const { width, folded, fold, resize, drag } = usePaneWidth();
 
-useSse({ url: '/api/specs/stream', listeners: { snapshot: (data) => specs.applyTree(data as SpecTree) } });
+useSse({ url: () => inWorkspace('/specs/stream'), listeners: { snapshot: (data) => specs.applyTree(data as SpecTree) } });
 onMounted(() => {
   watchThemeReinit();
   if (!config.server) void config.load();
   if (!auth.loaded) void auth.fetchMe();
   void specs.fetchTree();
 });
-watch(() => config.foldersKey, (_now, before) => {
+watch(() => workspace.foldersKey, (_now, before) => {
   if (before) void specs.fetchTree();
 });
 
@@ -53,7 +55,7 @@ const empty = computed(() => specs.loaded && !specs.folders.some((f) => f.nodes.
 usePageChat(() => empty.value);
 
 const open = computed(() => !!(specs.focusedSpecPath || specs.focusedTaskId));
-const folder = computed(() => specs.focusedSpecFolder || config.folders[0] || '');
+const folder = computed(() => specs.focusedSpecFolder || workspace.folders[0] || '');
 </script>
 
 <template>

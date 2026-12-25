@@ -1,12 +1,11 @@
 // Opening a folder: in the menu of workspaces, from the search and on the first
 // page. The folder window is always a stand-in for the answer of the server.
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { ServerConfig, Workspace } from '../api/types';
-import { useConfigStore } from '../stores/config';
+import type { Workspace } from '../api/types';
 import { useUiStore } from '../stores/ui';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
-import { Refusal, alerts, control, fill, key, press, serve, settle, show, stores, wordsOf } from '../../tests/page';
+import { alerts, aWorkspace, control, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, wordsOf } from '../../tests/page';
 import FirstRunPage from './FirstRunPage.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
 
@@ -15,14 +14,14 @@ const all = [
   { id: 'two', name: 'site', folders: ['/Users/me/work/shop'] },
   { id: 'three', name: 'docs', folders: ['/srv/manual'] },
 ] as Workspace[];
-const list = (folder_window: boolean) => ({ 'GET /api/workspaces': { workspaces: all, active_id: 'one', folder_window } });
-const opened = { workspace_id: 'new', workspaces: ['/Users/me/new'] };
+const list = (folder_window: boolean) => ({ 'GET /api/workspaces': { workspaces: all, folder_window } });
+const opened = aWorkspace('new', ['/Users/me/new']);
 const noWindow = new Refusal(501, 'no desktop', 'folder_picker_unavailable');
 
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
-  useConfigStore().server = { workspace_id: 'one', workspaces: all[0].folders } as ServerConfig;
+  openWorkspace('one', all[0].folders);
   useWorkspacesStore().workspaces = [...all];
 });
 const showMenu = () => show(WorkspaceMenu, { pinia, props: { collapsed: false } });
@@ -62,7 +61,7 @@ describe('the menu of workspaces', () => {
   });
 
   it('goes through the rows with the arrows, round the ends, and opens one on Enter', async () => {
-    const server = serve({ ...list(true), 'POST /api/workspaces/two/activate': { workspace_id: 'two', workspaces: all[1].folders }, 'GET /api/tasks': [] });
+    const server = serve({ ...list(true), 'POST /api/workspaces/two/open': aWorkspace('two', all[1].folders), 'GET /tasks': [] });
     await openMenu();
     expect(selected()).toBe('app');
     await key(field(), 'ArrowUp');
@@ -71,7 +70,7 @@ describe('the menu of workspaces', () => {
     await key(field(), 'ArrowDown');
     expect(document.getElementById(field().getAttribute('aria-activedescendant')!)!.textContent).toContain('site');
     await key(field(), 'Enter');
-    expect(server.sent('POST /api/workspaces/two/activate')).toHaveLength(1);
+    expect(server.sent('POST /api/workspaces/two/open')).toHaveLength(1);
     expect(isOpen()).toBe(false);
   });
 
@@ -94,7 +93,7 @@ describe('the menu of workspaces', () => {
   });
 
   it('opens the folder of a path that is typed', async () => {
-    const server = serve({ ...list(true), 'POST /api/workspaces/open': opened, 'GET /api/tasks': [] });
+    const server = serve({ ...list(true), 'POST /api/workspaces/open': opened, 'GET /tasks': [] });
     await openMenu();
     await fill(field(), ' ~/new ');
     expect(selected()).toBe('Open ~/new');
@@ -118,7 +117,7 @@ describe('the menu of workspaces', () => {
   });
 
   it('opens the folder that is chosen in the folder window', async () => {
-    const server = serve({ ...list(true), 'POST /api/workspaces/pick-folder': { path: '/Users/me/new/' }, 'POST /api/workspaces/open': opened, 'GET /api/tasks': [] });
+    const server = serve({ ...list(true), 'POST /api/workspaces/pick-folder': { path: '/Users/me/new/' }, 'POST /api/workspaces/open': opened, 'GET /tasks': [] });
     await openMenu();
     await press('Open a folder…');
     expect(server.sent('POST /api/workspaces/open')).toEqual([{ path: '/Users/me/new/' }]);
@@ -174,11 +173,11 @@ describe('the menu of workspaces', () => {
 
 describe('the first page', () => {
   const path = () => document.querySelector<HTMLInputElement>('input')!;
-  beforeEach(() => { useConfigStore().server = { workspace_id: '', workspaces: [] as string[] } as ServerConfig; });
+  beforeEach(() => { openWorkspace(''); });
 
   it('asks for a folder, and opens the one that is chosen', async () => {
     useWorkspacesStore().workspaces = [];
-    const server = serve({ 'POST /api/workspaces/pick-folder': { path: '/Users/me/new' }, 'POST /api/workspaces/open': opened, 'GET /api/tasks': [] });
+    const server = serve({ 'POST /api/workspaces/pick-folder': { path: '/Users/me/new' }, 'POST /api/workspaces/open': opened, 'GET /tasks': [] });
     const { host } = await show(FirstRunPage, { pinia });
     expect(host.querySelector('h1')!.textContent).toBe('Which folder should the agents work in?');
     expect(host.textContent).not.toContain('Recent');
@@ -189,7 +188,7 @@ describe('the first page', () => {
 
   it('opens a path that is typed, or says what is wrong with it', async () => {
     let answer: unknown = new Refusal(400, 'This path leads to a file.', 'folder_is_file');
-    const server = serve({ 'POST /api/workspaces/open': () => answer, 'GET /api/tasks': [] });
+    const server = serve({ 'POST /api/workspaces/open': () => answer, 'GET /tasks': [] });
     await show(FirstRunPage, { pinia });
     expect((control('Open') as HTMLButtonElement).disabled).toBe(true);
     await fill(path(), '~/notes.txt');
@@ -212,11 +211,11 @@ describe('the first page', () => {
   });
 
   it('lists the workspaces there are', async () => {
-    const server = serve({ 'POST /api/workspaces/two/activate': { workspace_id: 'two' }, 'GET /api/tasks': [] });
+    const server = serve({ 'POST /api/workspaces/two/open': aWorkspace('two', all[1].folders), 'GET /tasks': [] });
     const { host } = await show(FirstRunPage, { pinia });
     expect(host.textContent).toContain('Recent');
     expect(host.textContent).toContain('~/work/shop');
     await press(/^site/);
-    expect(server.calls[0].call).toBe('POST /api/workspaces/two/activate');
+    expect(server.calls[0].call).toBe('POST /api/workspaces/two/open');
   });
 });

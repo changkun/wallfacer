@@ -5,7 +5,7 @@
 import { defineStore } from 'pinia';
 import { computed, reactive, ref, watch, type ComputedRef } from 'vue';
 import { useRoute } from 'vue-router';
-import { useConfigStore } from '../stores/config';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import { taskName } from '../task/dependencies';
@@ -15,7 +15,7 @@ import { NEW, newAbout, taskOfNew } from './talks';
 
 const useChoice = defineStore('chatAbout', () => {
   const specs = useSpecStore();
-  const config = useConfigStore();
+  const workspace = useOpenWorkspaceStore();
   const chats = useChatStore();
   /** The specs that were chosen by hand; '' is the workspace. */
   const chosen = reactive(new Map<string, string>());
@@ -23,7 +23,7 @@ const useChoice = defineStore('chatAbout', () => {
   const left = ref('');
   function forget() { chosen.clear(); left.value = ''; }
   watch(() => [specs.focusedSpecPath, specs.focusedTaskId], forget, { flush: 'sync' });
-  watch([() => config.workspaceId, () => config.foldersKey], () => { forget(); void specs.fetchTree(); });
+  watch([() => workspace.id, () => workspace.foldersKey], () => { forget(); void specs.fetchTree(); });
   // An answer may have written a spec.
   watch(() => chats.running, (_, before) => { if (before) void specs.fetchTree(); });
   return { chosen, left };

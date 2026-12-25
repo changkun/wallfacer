@@ -1,18 +1,28 @@
 <script setup lang="ts">
-// What Wallfacer does by itself in the workspace, each with its switch.
+// What Wallfacer does by itself in the open workspace, each with its switch.
 import { computed } from 'vue';
 import { api } from '../api/client';
 import AppSwitch from '../ui/AppSwitch.vue';
 import { useAction } from '../ui/action';
 import { useConfigStore } from '../stores/config';
-import { AUTOMATION, type Automation } from './automation';
+import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
+import type { WorkspaceState } from '../api/types';
+import { AUTOMATION, useAutomation, type Automation } from './automation';
 
 const config = useConfigStore();
+const workspace = useOpenWorkspaceStore();
+const automation = useAutomation();
 // Reviews do not run on every system.
 const possible = computed(() => AUTOMATION.filter((a) => a.id !== 'review' || config.server?.review_supported !== false));
 const saving = useAction(async (id: Automation, on: boolean) => {
-  await api('PUT', '/api/config', { [id]: on });
-  await config.load();
+  if (id === 'autopush') {
+    await api('PUT', '/api/config', { autopush: on });
+    await config.load();
+    return;
+  }
+  const here = workspace.id;
+  const now = await api<WorkspaceState>('PUT', inWorkspace('/automation'), { [id]: on });
+  if (here === workspace.id) workspace.state = now;
 }, { failed: 'The switch was not changed.', key: (id) => id });
 </script>
 
@@ -23,7 +33,7 @@ const saving = useAction(async (id: Automation, on: boolean) => {
         <span class="row-title">{{ a.label }}</span>
         <span class="row-help">{{ a.help }}</span>
       </span>
-      <AppSwitch :on="config.server?.[a.id] ?? false" :label="a.label" hide-label :busy="saving.busy(a.id)" @change="saving.run(a.id, $event)" />
+      <AppSwitch :on="automation[a.id]" :label="a.label" hide-label :busy="saving.busy(a.id)" @change="saving.run(a.id, $event)" />
     </li>
   </ul>
 </template>

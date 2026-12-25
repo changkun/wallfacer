@@ -10,6 +10,7 @@ import { useLayer } from '../ui/layers';
 import { usePlace } from '../ui/place';
 import { useResource } from '../ui/resource';
 import { isComposing } from '../ui/composing';
+import { inWorkspace } from '../stores/openWorkspace';
 
 const props = defineProps<{ folder: string; branch: string; label: string }>();
 const emit = defineEmits<{ changed: [] }>();
@@ -26,7 +27,7 @@ useLayer(panel, () => open.value, { modal: false, anchor: button, close, initial
 const branches = useResource(async (signal) => {
   if (!open.value) return [];
   const query = new URLSearchParams({ workspace: props.folder });
-  const got = await api<{ branches: string[] | null }>('GET', `/api/git/branches?${query}`, undefined, signal);
+  const got = await api<{ branches: string[] | null }>('GET', inWorkspace(`/git/branches?${query}`), undefined, signal);
   return got.branches ?? [];
 }, { reloadOn: [open] });
 watch(open, () => { query.value = ''; });
@@ -42,17 +43,17 @@ const change = useAction(async (path: string, branch?: string) => {
   emit('changed');
 }, { failed: 'The branch was not changed.' });
 const openFolder = useAction(async () => {
-  await api('POST', '/api/git/open-folder', { workspace: props.folder });
+  await api('POST', inWorkspace('/git/open-folder'), { workspace: props.folder });
   close();
 }, { failed: 'The folder was not opened.' });
 
 function switchTo(branch: string) {
   if (branch === props.branch) close();
-  else void change.run('/api/git/checkout', branch);
+  else void change.run(inWorkspace('/git/checkout'), branch);
 }
 function onEnter(e: Event) {
   if (e instanceof KeyboardEvent && isComposing(e)) return;
-  if (isNew.value) void change.run('/api/git/create-branch', wanted.value);
+  if (isNew.value) void change.run(inWorkspace('/git/create-branch'), wanted.value);
   else if (matching.value[0]) switchTo(matching.value[0]);
 }
 </script>

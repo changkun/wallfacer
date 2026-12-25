@@ -3,13 +3,12 @@
 // window has saved meanwhile is added to it, so that neither loses a shape.
 import { onBeforeUnmount, ref, type Ref } from 'vue';
 import { ApiError, request } from '../api/client';
-import { useConfigStore } from '../stores/config';
+import { inWorkspace } from '../stores/openWorkspace';
 import { reason } from '../ui/action';
 import { openCanvas, type Canvas, type Drawing } from './canvas';
 import { draftsOf, dropDrafts, keepDraft } from './drafts';
 import { hasOther, versionsOf, type Versions } from './merge';
 
-const ADDRESS = '/api/whiteboard';
 /** Saves when nothing has changed for a second, and during long work every ten. */
 const QUIET = 1000;
 const LONGEST = 10_000;
@@ -24,7 +23,8 @@ interface SavedNote { workspace: string; version: string }
 export type SaveState = 'saved' | 'saving' | 'failed';
 
 export function useDrawing(host: Ref<HTMLElement | null>, workspace: string) {
-  const config = useConfigStore();
+  // Also after the tab has gone to another workspace.
+  const address = inWorkspace('/whiteboard');
   const phase = ref<'loading' | 'ready' | 'failed'>('loading');
   const problem = ref('');
   const state = ref<SaveState>('saved');
@@ -49,25 +49,23 @@ export function useDrawing(host: Ref<HTMLElement | null>, workspace: string) {
   const keep = () => keepDraft(workspace, { drawing: canvas!.text(), common });
 
   async function read(): Promise<{ drawing: Drawing | null; at: string }> {
-    const res = await request('GET', ADDRESS);
+    const res = await request('GET', address);
     const text = await res.text();
     return { drawing: text ? JSON.parse(text) as Drawing : null, at: res.headers.get('ETag') ?? '' };
   }
 
   function put(text: string, more: RequestInit = {}) {
-    return request('PUT', ADDRESS, { ...more, headers: { 'Content-Type': 'application/json', ...(version ? { 'If-Match': version } : {}) }, body: text });
+    return request('PUT', address, { ...more, headers: { 'Content-Type': 'application/json', ...(version ? { 'If-Match': version } : {}) }, body: text });
   }
 
   // One at a time, because each save starts from the version of the last.
   let turn = Promise.resolve();
   const inTurn = (work: () => Promise<void>) => (turn = turn.then(work));
 
-  /** Adds what others have saved. The server gives the whiteboard of the open workspace, whichever that is. */
+  /** Adds what others have saved. */
   async function catchUp() {
     const theirs = await read();
     if (left || !canvas || theirs.at === version) return;
-    await config.load();
-    if (left || config.workspaceId !== workspace) return;
     canvas.add(theirs.drawing ?? { elements: [] }, common, canvas.settings() === settings);
     version = theirs.at;
     common = versionsOf(theirs.drawing?.elements ?? []);
@@ -82,7 +80,6 @@ export function useDrawing(host: Ref<HTMLElement | null>, workspace: string) {
       state.value = 'saved';
       return;
     }
-    if (config.workspaceId !== workspace) return;
     state.value = 'saving';
     const sent = { text: canvas.text(), common: versionsOf(canvas.shapes()), settings: canvas.settings(), added };
     try {
@@ -94,7 +91,7 @@ export function useDrawing(host: Ref<HTMLElement | null>, workspace: string) {
         } catch (e) {
           if (left || tries === 4 || !(e instanceof ApiError && e.code === 'whiteboard_changed')) throw e;
           await catchUp();
-          if (left || config.workspaceId !== workspace) return;
+          if (left) return;
           Object.assign(sent, { text: canvas.text(), common: versionsOf(canvas.shapes()), settings: canvas.settings() });
         }
       }
@@ -178,7 +175,7 @@ export function useDrawing(host: Ref<HTMLElement | null>, workspace: string) {
     if (!isDirty()) return;
     keep();
     const text = canvas!.text();
-    if (text.length < OUTLIVES && config.workspaceId === workspace) put(text, { keepalive: true }).then(() => dropDrafts(workspace, added), () => {});
+    if (text.length < OUTLIVES) put(text, { keepalive: true }).then(() => dropDrafts(workspace, added), () => {});
   }
   function onBeforeUnload(e: BeforeUnloadEvent) {
     if (!isDirty() || keep()) return;
@@ -204,14 +201,12 @@ export function useDrawing(host: Ref<HTMLElement | null>, workspace: string) {
       const names = added;
       // After a save that is under way, for the version that it brings. What
       // does not arrive stays a draft, and is added when the page opens again.
-      if (config.workspaceId === workspace) {
-        void inTurn(async () => {
-          try {
-            await put(text);
-            dropDrafts(workspace, names);
-          } catch { /* see above */ }
-        });
-      }
+      void inTurn(async () => {
+        try {
+          await put(text);
+          dropDrafts(workspace, names);
+        } catch { /* see above */ }
+      });
     }
     left = true;
     canvas?.close();

@@ -7,22 +7,22 @@ import type { ArtifactInfo } from '../api/types';
 import { ago, bytes, dateTime } from '../lib/format';
 import { basename } from '../lib/paths';
 import { useNow } from '../lib/useNow';
-import { useConfigStore } from '../stores/config';
 import AppIcon from '../ui/AppIcon.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import LoadState from '../ui/LoadState.vue';
 import PageFrame from '../ui/PageFrame.vue';
 import { useResource } from '../ui/resource';
 import { loadArtifacts } from './artifactList';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 const LOOK_AGAIN = 5000;
 
 const route = useRoute();
 const router = useRouter();
-const config = useConfigStore();
+const workspace = useOpenWorkspaceStore();
 const now = useNow();
 
-const list = useResource(loadArtifacts, { forgetOn: [() => config.workspaceId] });
+const list = useResource(loadArtifacts, { forgetOn: [() => workspace.id] });
 
 const look = () => { if (document.visibilityState !== 'hidden') void list.reload(); };
 const timer = setInterval(look, LOOK_AGAIN);
@@ -39,7 +39,7 @@ const current = computed(() => files.value.find((a) => a.path === path.value));
 
 // The address names the open file, so that a newer one does not take its place.
 watch([files, path], () => { if (!path.value && files.value.length) void open(files.value[0].path); }, { immediate: true });
-watch(() => config.workspaceId, (_, before) => { if (before) void open(undefined); });
+watch(() => workspace.id, (_, before) => { if (before) void open(undefined); });
 
 /** What the frame shows. It stays when the file changes, for a reload would lose the place in it. */
 const shown = ref<ArtifactInfo | null>(null);
@@ -47,7 +47,7 @@ watch(current, (file) => { if (file && file.path !== shown.value?.path) shown.va
 const frame = computed(() => (shown.value && shown.value.path === path.value ? shown.value : null));
 const isNewer = computed(() => !!current.value && !!frame.value && current.value.modified !== frame.value.modified);
 
-const folder = computed(() => `${basename(config.folders[0] ?? '')}/artifacts`);
+const folder = computed(() => `${basename(workspace.folders[0] ?? '')}/artifacts`);
 const about = computed(() => `Web pages from the folder ${folder.value}, such as slides and reports. Agents in Chat and Plan write there; what a task made comes with its merge.`);
 const choices = computed(() => files.value.map((a) => ({ value: a.path, label: a.path, hint: `${bytes(a.size)} · ${ago(a.modified, now.value)}` })));
 </script>

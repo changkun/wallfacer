@@ -3,6 +3,7 @@
 // again, and dials again when the connection is lost.
 import { computed, ref, shallowReactive } from 'vue';
 import { withAuthToken } from '../api/client';
+import { inWorkspace } from '../stores/openWorkspace';
 
 /** Bytes kept of each shell. */
 const KEPT = 100_000;
@@ -36,6 +37,8 @@ export function useTerminalConnection(screen: Screen, onEnd: () => void) {
   const activeId = ref('');
   const tabs = computed(() => shells.value.map(({ id, label }) => ({ id, label, active: id === activeId.value })));
 
+  // The shells stay in their workspace when the tab goes to another one.
+  const address = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}${inWorkspace('/terminal/ws')}`;
   let socket: WebSocket | null = null;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let retryMs = FIRST_RETRY_MS;
@@ -85,8 +88,7 @@ export function useTerminalConnection(screen: Screen, onEnd: () => void) {
     retry = undefined;
     if (socket) return;
     const { cols, rows } = screen.size();
-    const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const dialed = new WebSocket(withAuthToken(`${scheme}//${location.host}/api/terminal/ws?cols=${cols}&rows=${rows}`));
+    const dialed = new WebSocket(withAuthToken(`${address}?cols=${cols}&rows=${rows}`));
     socket = dialed;
     dialed.binaryType = 'arraybuffer';
     dialed.onopen = () => {
@@ -122,8 +124,8 @@ export function useTerminalConnection(screen: Screen, onEnd: () => void) {
     };
   }
 
-  function connect() {
-    asked = true;
+  function connect(focus = true) {
+    asked = focus;
     dial();
   }
 

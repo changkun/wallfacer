@@ -15,6 +15,7 @@ import OpenSection from './OpenSection.vue';
 import { useReplyStore, type LineComment } from './reply';
 import ReplyForm from './ReplyForm.vue';
 import TaskCommits from './TaskCommits.vue';
+import { inWorkspace } from '../../stores/openWorkspace';
 
 const props = defineProps<{ task: Task; target?: string }>();
 const emit = defineEmits<{ goto: [comment: LineComment] }>();
@@ -22,7 +23,7 @@ const emit = defineEmits<{ goto: [comment: LineComment] }>();
 const actions = useTaskActions();
 const replies = useReplyStore();
 const diff = keepFresh(
-  useResource((signal) => api<TaskDiff>('GET', `/api/tasks/${props.task.id}/diff`, undefined, signal), { reloadOn: [() => props.task.updated_at] }),
+  useResource((signal) => api<TaskDiff>('GET', inWorkspace(`/tasks/${props.task.id}/diff`), undefined, signal), { reloadOn: [() => props.task.updated_at] }),
   () => isWorking(props.task),
 );
 const text = computed(() => diff.data.value?.diff ?? '');

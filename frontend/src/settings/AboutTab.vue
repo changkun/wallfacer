@@ -9,7 +9,6 @@ import LoadState from '../ui/LoadState.vue';
 import { useResource } from '../ui/resource';
 import { bytes, count, plural } from '../lib/format';
 import { TASK_STATUS } from '../lib/labels';
-import { useConfigStore } from '../stores/config';
 import SettingsCard from './SettingsCard.vue';
 
 interface Runtime {
@@ -22,8 +21,7 @@ interface Runtime {
 const version = window.__WALLFACER__?.version;
 const address = window.location.origin;
 
-const config = useConfigStore();
-const runtime = useResource((signal) => api<Runtime>('GET', '/api/debug/runtime', undefined, signal), { forgetOn: [() => config.workspaceId] });
+const runtime = useResource((signal) => api<Runtime>('GET', '/api/debug/runtime', undefined, signal));
 // The tab stays alive while another is looked at, and its numbers grow old.
 onActivated(() => { if (!runtime.loading.value) void runtime.reload(); });
 const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
@@ -57,7 +55,7 @@ const tasks = computed(() => (Object.keys(TASK_STATUS) as TaskStatus[])
           </span>
           <span class="row-end"><span class="pill pill-warn">Waiting</span></span>
         </div>
-        <div v-if="tasks" class="row"><span class="row-title">Tasks in this workspace</span><span class="row-end about-tasks">{{ tasks }}</span></div>
+        <div v-if="tasks" class="row"><span class="row-title">Tasks in the open workspaces</span><span class="row-end about-tasks">{{ tasks }}</span></div>
         <div class="row"><span class="row-title">Memory used by the server</span><span class="row-end">{{ bytes(value.go_heap_alloc_bytes) }}</span></div>
       </template>
     </LoadState>

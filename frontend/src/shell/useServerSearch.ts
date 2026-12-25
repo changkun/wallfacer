@@ -3,6 +3,7 @@
 import { ref, shallowRef, watch, type Ref } from 'vue';
 import { api } from '../api/client';
 import type { DocSearchHit, Task, TaskSearchResult } from '../api/types.gen';
+import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 export type FoundTask = Task & Partial<Pick<TaskSearchResult, 'snippet' | 'matched_field'>>;
 
@@ -15,13 +16,15 @@ interface Answer<T> {
   state: Ref<'idle' | 'asking' | 'failed'>;
 }
 
-function useAnswer<T>(address: string, query: Ref<string>): Answer<T> {
+/** Without an address nothing is asked. */
+function useAnswer<T>(at: () => string, query: Ref<string>): Answer<T> {
   const found = shallowRef<T[]>([]);
   const state = ref<'idle' | 'asking' | 'failed'>('idle');
   watch(query, (text, _, onCleanup) => {
     const q = text.trim();
+    const address = at();
     found.value = [];
-    state.value = [...q].length < SHORTEST ? 'idle' : 'asking';
+    state.value = !address || [...q].length < SHORTEST ? 'idle' : 'asking';
     if (state.value === 'idle') return;
     const asking = new AbortController();
     const timer = setTimeout(async () => {
@@ -41,8 +44,9 @@ function useAnswer<T>(address: string, query: Ref<string>): Answer<T> {
 }
 
 export function useServerSearch(query: Ref<string>) {
+  const workspace = useOpenWorkspaceStore();
   return {
-    tasks: useAnswer<FoundTask>('/api/tasks/search', query),
-    docs: useAnswer<DocSearchHit>('/api/docs-search', query),
+    tasks: useAnswer<FoundTask>(() => workspace.id && inWorkspace('/tasks/search'), query),
+    docs: useAnswer<DocSearchHit>(() => '/api/docs-search', query),
   };
 }

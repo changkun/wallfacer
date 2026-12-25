@@ -16,7 +16,7 @@ import Trend from './Trend.vue';
 
 const props = defineProps<{ days: number }>();
 
-const spending = useOfPeriod<Spending>('/api/stats', () => props.days);
+const spending = useOfPeriod<Spending>('/stats', () => props.days);
 
 const tilesOf = (s: Spending) => [
   { name: 'Cost', value: cost(s.total_cost_usd) },

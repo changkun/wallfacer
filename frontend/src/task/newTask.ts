@@ -3,9 +3,9 @@
 import { defineStore } from 'pinia';
 import { computed, reactive, watch } from 'vue';
 import { api } from '../api/client';
-import { useConfigStore } from '../stores/config';
 import { getStored, removeStored, setStored } from '../lib/storage';
 import { useAction } from '../ui/action';
+import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { creationOf, emptyForm, paragraphs, problemOf } from './taskForm';
 
 const DRAFT_KEY = 'wallfacer-new-task-draft';
@@ -18,7 +18,7 @@ export const useNewTaskStore = defineStore('newTask', () => {
   }, { flush: 'sync' });
 
   // Another workspace has other tasks to wait for.
-  watch(() => useConfigStore().workspaceId, () => { form.dependsOn = []; });
+  watch(() => useOpenWorkspaceStore().id, () => { form.dependsOn = []; });
 
   const problem = computed(() => problemOf(form));
   const untouched = computed(() => JSON.stringify(form) === JSON.stringify(emptyForm()));
@@ -32,7 +32,7 @@ export const useNewTaskStore = defineStore('newTask', () => {
 
   const adding = useAction(async () => {
     const { path, body } = creationOf(form);
-    await api('POST', path, body);
+    await api('POST', inWorkspace(path), body);
     clear();
   }, { failed: 'Nothing was added.', inline: true });
 

@@ -2,14 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SpecCommentThread } from '../api/types';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
-import { alerts, control, FakeStream, field, fill, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
+import { alerts, control, FakeStream, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores, textIn } from '../../tests/page';
 import { aSpec, aThread, aTree } from '../../tests/specs';
 import PlanPage from './PlanPage.vue';
 
 vi.mock('../lib/mermaidRender', () => ({ enhanceMermaid: vi.fn(), watchThemeReinit: vi.fn() }));
 
 const WS = '/home/ada/shop';
-const POST = 'POST /api/spec-comments';
+const POST = 'POST /spec-comments';
 let threads: SpecCommentThread[];
 let status: Record<string, unknown>;
 let answers: Record<string, unknown>;
@@ -23,17 +23,18 @@ async function open(options: { auth?: boolean; me?: unknown; wide?: boolean } = 
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(options.wide === false ? 500 : 1000);
   const pinia = stores();
   answers = {
-    'GET /api/specs/tree': aTree({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' }), aSpec('specs/b.md', { title: 'Beta' })] }),
-    'GET /api/specs/stale-candidates': { candidates: [] },
-    'GET /api/explorer/task-prompts': [],
-    'GET /api/explorer/file': '---\ntitle: x\n---\n\nIntro.\n\nThe cart is emptied.\n\nLast.\n',
+    'GET /specs/tree': aTree({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' }), aSpec('specs/b.md', { title: 'Beta' })] }),
+    'GET /specs/stale-candidates': { candidates: [] },
+    'GET /explorer/task-prompts': [],
+    'GET /explorer/file': '---\ntitle: x\n---\n\nIntro.\n\nThe cart is emptied.\n\nLast.\n',
     'GET /api/auth/me': options.me ?? null,
     'GET /api/coordination/status': () => status,
-    'GET /api/spec-comments': () => ({ threads }),
+    'GET /spec-comments': () => ({ threads }),
     [POST]: {},
   };
   server = serve(answers);
-  useConfigStore().$patch({ server: { workspaces: [WS], auth_enabled: options.auth ?? false } as never });
+  openWorkspace('one', [WS]);
+  useConfigStore().$patch({ server: { auth_enabled: options.auth ?? false } as never });
   if (options.me) useAuthStore().$patch({ me: options.me, loaded: true } as never);
   return show(PlanPage, { pinia, at: '/plan?spec=specs/a.md' });
 }
@@ -121,7 +122,7 @@ describe('a thread', () => {
     await press('Resolve');
     expect(server.sent(POST)).toEqual([{ op: 'resolve', spec: 'specs/a.md', thread_id: 't' }]);
     threads = [aThread({ line: 3, resolved: true, status: 'resolved' })];
-    FakeStream.of('/api/spec-comments/stream').send('spec-comment', {});
+    FakeStream.of('/spec-comments/stream').send('spec-comment', {});
     await settle();
     expect(card()).toBeNull();
     await press('Comments');

@@ -9,11 +9,12 @@ import MarkdownText from '../../ui/MarkdownText.vue';
 import { useResource } from '../../ui/resource';
 import { keepFresh } from './live';
 import OpenSection from './OpenSection.vue';
+import { inWorkspace } from '../../stores/openWorkspace';
 
 const props = defineProps<{ task: Task; of: 'impl' | 'test' }>();
 
 const summary = keepFresh(useResource(
-  (signal) => api<TaskOversight>('GET', `/api/tasks/${props.task.id}/oversight${props.of === 'test' ? '?phase=test' : ''}`, undefined, signal),
+  (signal) => api<TaskOversight>('GET', inWorkspace(`/tasks/${props.task.id}/oversight${props.of === 'test' ? '?phase=test' : ''}`), undefined, signal),
   { reloadOn: [() => props.task.updated_at] },
 ), (shown) => ['pending', 'generating'].includes(shown?.status ?? ''));
 

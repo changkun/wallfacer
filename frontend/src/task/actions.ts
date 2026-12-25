@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router';
 import { api } from '../api/client';
 import type { Task, TaskRecord, TaskStatus } from '../api/types';
 import { useConfigStore } from '../stores/config';
+import { inWorkspace } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { useAction } from '../ui/action';
@@ -129,7 +130,7 @@ export function useTaskActions() {
     }
   }
 
-  const shown = (task: Task, patch: object) => tasks.send(task.id, api<Task>('PATCH', `/api/tasks/${task.id}`, patch));
+  const shown = (task: Task, patch: object) => tasks.send(task.id, api<Task>('PATCH', inWorkspace(`/tasks/${task.id}`), patch));
   const perform = async (task: Task, what: TaskAction, body: object): Promise<unknown> => {
     switch (what) {
       case 'plan': return router.push({ path: '/plan', query: { task: task.id } });
@@ -146,9 +147,9 @@ export function useTaskActions() {
       case 'archive': return shown(task, { archived: true });
       case 'unarchive': return shown(task, { archived: false });
       case 'delete':
-        await api('DELETE', `/api/tasks/${task.id}`);
+        await api('DELETE', inWorkspace(`/tasks/${task.id}`));
         return tasks.remove(task.id);
-      default: return api('POST', `/api/tasks/${task.id}/${what}`, body);
+      default: return api('POST', inWorkspace(`/tasks/${task.id}/${what}`), body);
     }
   };
   const options = { failed: 'Nothing was changed.', key: (task: Task) => task.id };

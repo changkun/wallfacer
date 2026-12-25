@@ -1,5 +1,5 @@
 // The events of the server: a text of blocks, each with a name and JSON data.
-import { onScopeDispose } from 'vue';
+import { onScopeDispose, toValue, watch, type MaybeRefOrGetter } from 'vue';
 import { follow } from './live';
 
 export interface Events {
@@ -7,6 +7,8 @@ export interface Events {
   listeners: Record<string, (data: unknown) => void>;
   /** The server has begun to look, the first time and each time after a loss. */
   onOpen?: () => void;
+  /** The server does not give this stream. It is asked again after a while. */
+  onRefused?: (status: number) => void;
 }
 
 const FIRST_RETRY_MS = 1000;
@@ -34,14 +36,14 @@ function eventReader(onEvent: (name: string, data: string) => void) {
 }
 
 /** Listens to the events at url until the function it returns is called. */
-export function openEvents(url: string, { listeners, onOpen }: Events): () => void {
+export function openEvents(url: string, { listeners, onOpen, onRefused }: Events): () => void {
   let retryMs = FIRST_RETRY_MS;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let stop = () => {};
 
   function begin() {
     stop = follow(url, {
-      onStart: (status) => { if (status === 200) onOpen?.(); },
+      onStart: (status) => { if (status === 200) onOpen?.(); else onRefused?.(status); },
       onText: eventReader((name, data) => {
         retryMs = FIRST_RETRY_MS;
         listeners[name]?.(JSON.parse(data));
@@ -65,22 +67,25 @@ export function openEvents(url: string, { listeners, onOpen }: Events): () => vo
 /**
  * Listens for as long as the caller is there and the page is in sight: for most
  * streams the server looks at files every few seconds, and that for each page.
- * One that a page needs out of sight too is opened with always.
+ * One that a page needs out of sight too is opened with always. It moves when the
+ * address does, and there is none while the address is empty.
  */
-export function useSse({ url, always, ...events }: Events & { url: string; always?: boolean }) {
+export function useSse({ url, always, ...events }: Events & { url: MaybeRefOrGetter<string>; always?: boolean }) {
   let close: (() => void) | undefined;
-  function look() {
-    if (always || document.visibilityState !== 'hidden') {
-      close ??= openEvents(url, events);
-    } else {
-      close?.();
-      close = undefined;
-    }
+  function stop() {
+    close?.();
+    close = undefined;
   }
-  look();
+  function look() {
+    const at = toValue(url);
+    if (at && (always || document.visibilityState !== 'hidden')) close ??= openEvents(at, events);
+    else stop();
+  }
+  // At once, so that no event of the old address is taken for one of the new.
+  watch(() => toValue(url), () => { stop(); look(); }, { immediate: true, flush: 'sync' });
   document.addEventListener('visibilitychange', look);
   onScopeDispose(() => {
     document.removeEventListener('visibilitychange', look);
-    close?.();
+    stop();
   });
 }

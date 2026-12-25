@@ -82,9 +82,9 @@ describe('doing it', () => {
   it('starts a task and shows it at once', async () => {
     const task = aTask({ id: 'a' });
     tasks.replace([task]);
-    const server = serve({ 'PATCH /api/tasks/a': aTask({ id: 'a', status: 'in_progress' }) });
+    const server = serve({ 'PATCH /tasks/a': aTask({ id: 'a', status: 'in_progress' }) });
     expect(await run(task, 'start')).toEqual({ done: true, question: undefined });
-    expect(server.sent('PATCH /api/tasks/a')).toEqual([{ status: 'in_progress' }]);
+    expect(server.sent('PATCH /tasks/a')).toEqual([{ status: 'in_progress' }]);
     expect(tasks.find('a')?.status).toBe('in_progress');
   });
 
@@ -92,38 +92,38 @@ describe('doing it', () => {
     const task = aTask({ id: 'a', title: 'Ship', depends_on: ['b', 'old'] });
     tasks.replace([task, aTask({ id: 'b', title: 'Build', status: 'waiting' })]);
     const server = serve({
-      'GET /api/tasks/old': aTask({ id: 'old', title: 'Old', status: 'done', archived: true }),
-      'PATCH /api/tasks/a': aTask({ id: 'a', status: 'in_progress' }),
+      'GET /tasks/old': aTask({ id: 'old', title: 'Old', status: 'done', archived: true }),
+      'PATCH /tasks/a': aTask({ id: 'a', status: 'in_progress' }),
     });
     expect(await run(task, 'start', false)).toEqual({ done: false, question: '“Ship” waits for work that is not done: “Build”.' });
-    expect(server.sent('PATCH /api/tasks/a')).toEqual([]);
+    expect(server.sent('PATCH /tasks/a')).toEqual([]);
     expect((await run(task, 'start', true)).done).toBe(true);
   });
 
   it('says why nothing happened', async () => {
-    serve({ 'PATCH /api/tasks/a': new Refusal(409, 'Five tasks run already.') });
+    serve({ 'PATCH /tasks/a': new Refusal(409, 'Five tasks run already.') });
     expect((await run(aTask({ id: 'a' }), 'start')).done).toBe(false);
     expect(toasts()).toEqual(['error: Nothing was changed. Five tasks run already.']);
   });
 
   it('does one thing with a task at a time', async () => {
-    const server = serve({ 'POST /api/tasks/a/done': {} });
+    const server = serve({ 'POST /tasks/a/done': {} });
     const task = aTask({ id: 'a', status: 'waiting' });
     await Promise.all([actions.run(task, 'done'), actions.run(task, 'done')]);
     expect(server.calls).toHaveLength(1);
   });
 
   it('sends what to test only when it was written', async () => {
-    const server = serve({ 'POST /api/tasks/a/test': {} });
+    const server = serve({ 'POST /tasks/a/test': {} });
     const task = aTask({ id: 'a', status: 'waiting', criteria: ' it greets ' });
     await run(task, 'test', true);
     await run(aTask({ id: 'a', status: 'waiting' }), 'test', true);
     await run(task, 'test', false);
-    expect(server.sent('POST /api/tasks/a/test')).toEqual([{ criteria: 'it greets' }, {}]);
+    expect(server.sent('POST /tasks/a/test')).toEqual([{ criteria: 'it greets' }, {}]);
   });
 
   it('asks before the changes of an agent are lost', async () => {
-    serve({ 'PATCH /api/tasks/a': aTask({ id: 'a', status: 'cancelled' }), 'DELETE /api/tasks/a': null });
+    serve({ 'PATCH /tasks/a': aTask({ id: 'a', status: 'cancelled' }), 'DELETE /tasks/a': null });
     const working = aTask({ id: 'a', title: 'Ship', status: 'waiting', ...copy });
     expect((await run(working, 'cancel', false)).question).toContain('The changes that the agent made for “Ship” are thrown away.');
     expect((await run(working, 'delete', false)).question).toContain('moves to the trash');
@@ -134,15 +134,15 @@ describe('doing it', () => {
     const task = aTask({ id: 'a', title: 'Ship', status: 'done' });
     tasks.replace([task]);
     const server = serve({
-      'PATCH /api/tasks/a': (body: { archived?: boolean }) => ({ ...task, archived: !!body.archived }),
-      'DELETE /api/tasks/a': null,
+      'PATCH /tasks/a': (body: { archived?: boolean }) => ({ ...task, archived: !!body.archived }),
+      'DELETE /tasks/a': null,
     });
     await run(task, 'archive');
     expect(tasks.tasks).toEqual([]);
     await run(task, 'delete');
     expect(toasts()).toEqual(['success: “Ship” is archived.', 'success: “Ship” is in the trash.']);
     for (const toast of [...useToastStore().toasts]) toast.action!.run();
-    await vi.waitFor(() => expect(server.sent('PATCH /api/tasks/a')).toEqual([{ archived: true }, { archived: false }, { deleted: false }]));
+    await vi.waitFor(() => expect(server.sent('PATCH /tasks/a')).toEqual([{ archived: true }, { archived: false }, { deleted: false }]));
     await settle();
     expect(tasks.tasks.map((t) => t.id)).toEqual(['a']);
   });

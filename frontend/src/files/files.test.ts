@@ -1,9 +1,8 @@
 import { EditorView } from '@codemirror/view';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { defineComponent, h } from 'vue';
-import { FakeStream, Refusal, alerts, control, key, press, serve, settle, show, stores } from '../../tests/page';
+import { alerts, control, FakeStream, key, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { aTask } from '../../tests/task';
-import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
 import EditorTabStrip from './EditorTabStrip.vue';
@@ -24,7 +23,7 @@ const version = (text: string) => `"${text.length}-${text}"`.replace(/[^\x20-\x7
 
 function start(more: Parameters<typeof serve>[0] = {}) {
   return serve({
-    'GET /api/explorer/tree': (_: never, url: URL) => {
+    'GET /explorer/tree': (_: never, url: URL) => {
       const folder = url.searchParams.get('path')!;
       const names = new Map<string, string>();
       for (const path of Object.keys(disk).filter((p) => p.startsWith(`${folder}/`))) {
@@ -33,7 +32,7 @@ function start(more: Parameters<typeof serve>[0] = {}) {
       }
       return [...names].map(([name, type]) => ({ name, type, modified: '' }));
     },
-    'GET /api/explorer/file': (_: never, url: URL) => {
+    'GET /explorer/file': (_: never, url: URL) => {
       const file = disk[url.searchParams.get('path')!];
       if (file === undefined) return new Refusal(404, 'This file does not exist any more.', 'file_not_found');
       if (file instanceof Refusal) return file;
@@ -41,7 +40,7 @@ function start(more: Parameters<typeof serve>[0] = {}) {
       if (file.includes('\0')) return Response.json({ binary: true, size: 7 }, { headers: { 'X-File-Binary': 'true', 'X-File-Size': '7' } });
       return new Response(file, { headers: { 'Content-Type': 'text/plain; charset=utf-8', ETag: version(file) } });
     },
-    'GET /api/git/status': [{ path: '/w/app', is_git_repo: true }],
+    'GET /git/status': [{ path: '/w/app', is_git_repo: true }],
     ...more,
   });
 }
@@ -55,7 +54,7 @@ const saving = (calls: () => ReturnType<typeof start>) => (body: { path: string;
 
 beforeEach(() => {
   pinia = stores();
-  useConfigStore().server = { workspaces: ['/w/app'], workspace_id: 'one' } as never;
+  openWorkspace('one', ['/w/app']);
   disk = { '/w/app/a.txt': 'hello\n', '/w/app/.git/HEAD': 'x', '/w/app/src/b.txt': 'b', '/w/app/z.txt': 'z' };
 });
 
@@ -67,11 +66,11 @@ const shownText = () => editor().state.sliceDoc();
 const write = async (text: string) => { const v = editor(); v.dispatch({ changes: { from: v.state.doc.length, insert: text } }); await settle(); };
 const said = () => document.querySelector('header [role="status"]')!.textContent;
 const tabNames = () => [...document.querySelectorAll('[role="tab"]')].map((t) => t.textContent!.replace(/\s+/g, ' ').trim());
-const changedOnDisk = async (folder = '/w/app') => { FakeStream.of('/api/explorer/stream').send('refresh', { paths: [folder] }); await settle(); };
+const changedOnDisk = async (folder = '/w/app') => { FakeStream.of('/explorer/stream').send('refresh', { paths: [folder] }); await settle(); };
 
 describe('the files', () => {
   it('shows every folder of the workspace, without the data of git', async () => {
-    useConfigStore().server = { workspaces: ['/w/app', '/w/lib'], workspace_id: 'one' } as never;
+    openWorkspace('one', ['/w/app', '/w/lib']);
     disk['/w/lib/util.go'] = 'x';
     start();
     await show(Page, { pinia });
@@ -79,19 +78,19 @@ describe('the files', () => {
   });
 
   it('tells two folders of one name apart', async () => {
-    useConfigStore().server = { workspaces: ['/x/app', '/w/app'], workspace_id: 'one' } as never;
+    openWorkspace('one', ['/x/app', '/w/app']);
     start();
     await show(Page, { pinia });
     expect(rows().filter((r) => r.endsWith('app'))).toEqual(['x/app', 'w/app']);
   });
 
   it('reads a file in the second folder from that folder', async () => {
-    useConfigStore().server = { workspaces: ['/w/app', '/w/lib'], workspace_id: 'one' } as never;
+    openWorkspace('one', ['/w/app', '/w/lib']);
     disk['/w/lib/util.go'] = 'x';
     const server = start();
     await show(Page, { pinia });
     await open('util.go');
-    expect(server.calls.find((c) => c.call === 'GET /api/explorer/file')!.query).toEqual({ workspace: '/w/lib', path: '/w/lib/util.go' });
+    expect(server.calls.find((c) => c.call === 'GET /explorer/file')!.query).toEqual({ workspace: '/w/lib', path: '/w/lib/util.go' });
   });
 
   it('is used with the keys', async () => {
@@ -118,7 +117,7 @@ describe('the files', () => {
 
   it('says why a folder cannot be read, and tries again', async () => {
     let fails = true;
-    start({ 'GET /api/explorer/tree': () => (fails ? new Refusal(500, 'No permission.') : [{ name: 'c.txt', type: 'file' }]) });
+    start({ 'GET /explorer/tree': () => (fails ? new Refusal(500, 'No permission.') : [{ name: 'c.txt', type: 'file' }]) });
     await show(Page, { pinia });
     expect(alerts()[0]).toContain('The folder could not be read. No permission.');
     fails = false;
@@ -159,7 +158,7 @@ describe('the editor', () => {
     ['the mark some files begin with', '\ufeffone\n'],
   ])('shows and saves the exact text: %s', async (_, text) => {
     disk['/w/app/a.txt'] = text;
-    const server: ReturnType<typeof start> = start({ 'PUT /api/explorer/file': saving(() => server) });
+    const server: ReturnType<typeof start> = start({ 'PUT /explorer/file': saving(() => server) });
     await show(Page, { pinia });
     await open('a.txt');
     expect(shownText()).toBe(text);
@@ -199,7 +198,7 @@ describe('the editor', () => {
   });
 
   it('keeps both texts when a file changes that is being edited', async () => {
-    const server: ReturnType<typeof start> = start({ 'PUT /api/explorer/file': saving(() => server) });
+    const server: ReturnType<typeof start> = start({ 'PUT /explorer/file': saving(() => server) });
     await show(Page, { pinia });
     await open('a.txt');
     await write('mine\n');
@@ -218,7 +217,7 @@ describe('the editor', () => {
   });
 
   it('tells of a change that came after the one it told about', async () => {
-    const server: ReturnType<typeof start> = start({ 'PUT /api/explorer/file': saving(() => server) });
+    const server: ReturnType<typeof start> = start({ 'PUT /explorer/file': saving(() => server) });
     await show(Page, { pinia });
     await open('a.txt');
     await write('mine');
@@ -249,7 +248,7 @@ describe('the editor', () => {
   });
 
   it('keeps the text of a file that was deleted, and can save it again', async () => {
-    const server: ReturnType<typeof start> = start({ 'PUT /api/explorer/file': saving(() => server) });
+    const server: ReturnType<typeof start> = start({ 'PUT /explorer/file': saving(() => server) });
     await show(Page, { pinia });
     await open('a.txt');
     delete disk['/w/app/a.txt'];
@@ -261,7 +260,7 @@ describe('the editor', () => {
 
   it('says that a save makes a commit, what went wrong, and when it is saved', async () => {
     let fails = true;
-    start({ 'PUT /api/explorer/file': () => (fails ? new Refusal(500, 'The disk is full.') : Response.json({}, { headers: { ETag: '"new"' } })) });
+    start({ 'PUT /explorer/file': () => (fails ? new Refusal(500, 'The disk is full.') : Response.json({}, { headers: { ETag: '"new"' } })) });
     await show(Page, { pinia });
     await open('a.txt');
     await write('mine');
@@ -276,7 +275,7 @@ describe('the editor', () => {
 
   it('still counts as not saved what was written during the save', async () => {
     let answer = () => {};
-    start({ 'PUT /api/explorer/file': () => new Promise((done) => { answer = () => done(Response.json({}, { headers: { ETag: '"new"' } })); }) });
+    start({ 'PUT /explorer/file': () => new Promise((done) => { answer = () => done(Response.json({}, { headers: { ETag: '"new"' } })); }) });
     await show(Page, { pinia });
     await open('a.txt');
     await write('one');
@@ -357,11 +356,21 @@ describe('the tabs', () => {
     await show(Page, { pinia });
     await open('a.txt');
     pinia = stores();
-    useConfigStore().server = { workspaces: ['/w/app'], workspace_id: 'one' } as never;
+    openWorkspace('one', ['/w/app']);
     document.body.innerHTML = '';
     await show(Page, { pinia });
     expect(tabNames()).toEqual(['Board', 'a.txt']);
     expect(shownText()).toBe('hello\n');
+  });
+
+  it('follows a folder in the workspace that is open now, also when both have it', async () => {
+    start();
+    await show(Page, { pinia });
+    openWorkspace('two', ['/w/app']);
+    await settle();
+    const [one, two] = FakeStream.all.filter((f) => f.address.includes('/explorer/stream'));
+    expect([one.address, two.address].map((a) => a.split('?')[0])).toEqual(['/api/o/local/w/one/explorer/stream', '/api/o/local/w/two/explorer/stream']);
+    expect([one.open, two.open]).toEqual([false, true]);
   });
 
   it('keeps the files of a workspace, with what was written, while another one is open', async () => {
@@ -369,15 +378,14 @@ describe('the tabs', () => {
     await show(Page, { pinia });
     await open('a.txt');
     await write('mine');
-    const config = useConfigStore();
-    config.server = { workspaces: ['/w/other'], workspace_id: 'two' } as never;
+    openWorkspace('two', ['/w/other']);
     await settle();
     expect(document.querySelectorAll('[role="tab"]')).toHaveLength(0);
     expect(useEditorTabsStore().activeId).toBe(BOARD_TAB_ID);
     const leaving = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(leaving);
     expect(leaving.defaultPrevented).toBe(true);
-    config.server = { workspaces: ['/w/app'], workspace_id: 'one' } as never;
+    openWorkspace('one', ['/w/app']);
     await settle();
     expect(shownText()).toBe('hello\nmine');
   });

@@ -25,7 +25,7 @@ beforeEach(() => { pinia = stores(); });
 
 async function open(at = '/agent-graph', answers: Parameters<typeof serve>[0] = {}) {
   const server = serve({
-    'GET /api/agents': AGENTS, 'GET /api/flows': [IMPLEMENT, REVIEW, TEAM], 'GET /api/definitions/problems': [], 'GET /api/tasks': [],
+    'GET /api/agents': AGENTS, 'GET /api/flows': [IMPLEMENT, REVIEW, TEAM], 'GET /api/definitions/problems': [], 'GET /tasks': [],
     'GET /api/agents/impl': AGENTS[0], 'GET /api/agents/scout': { ...AGENTS[1], prompt_tmpl: 'Look first.' }, 'GET /api/agents/spare': AGENTS[3],
     'POST /api/flows': {}, 'PUT /api/flows/review-twice': {}, 'PUT /api/flows/team': {}, 'DELETE /api/flows/review-twice': null,
     'POST /api/agents': {}, 'PUT /api/agents/scout': {}, 'DELETE /api/agents/spare': null, ...answers,
@@ -223,7 +223,7 @@ test('a changed agent is not closed without a question', async () => {
 test('a run is shown on the drawing, with the name of its task', async () => {
   useTaskStore().replace([aTask({ id: 'run-1', title: '', prompt: 'Mend the login\nand more', status: 'done', flow_id: 'team', trace: { nodes: [], edges: [] } as never })]);
   await open('/agent-graph?fleet=team', {
-    'GET /api/tasks/run-1/trace': { nodes: [{ id: 'x/impl', name: 'impl', role: '', status: 'done' }, { id: 'x/scout', name: 'scout', role: '', status: 'failed' }], edges: [] },
+    'GET /tasks/run-1/trace': { nodes: [{ id: 'x/impl', name: 'impl', role: '', status: 'done' }, { id: 'x/scout', name: 'scout', role: '', status: 'failed' }], edges: [] },
   });
   await press('Show a run');
   await press(/^Mend the login/);

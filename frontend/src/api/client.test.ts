@@ -55,7 +55,7 @@ describe('api error messages', () => {
   it('surfaces a plain-text error body (http.Error) instead of the status text', async () => {
     vi.stubGlobal('fetch', mockFetch(409, 'Conflict',
       'specs/local/x.md: cancel the dispatched task before archiving', 'text/plain'));
-    await expect(api('POST', '/api/specs/transition', { action: 'archive' }))
+    await expect(api('POST', '/api/o/local/w/one/specs/transition', { action: 'archive' }))
       .rejects.toMatchObject({
         status: 409,
         message: 'specs/local/x.md: cancel the dispatched task before archiving',

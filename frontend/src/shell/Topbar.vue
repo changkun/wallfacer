@@ -37,11 +37,11 @@ const crumb = computed(() => [workspaces.activeName, pageOf(route.path)?.label].
         <component :is="ui.topbarActions" />
       </div>
       <button
-        v-if="!chat.pageHasChat" type="button" class="icon-btn" :class="{ on: chat.open }" :aria-pressed="chat.open"
+        v-if="workspaces.activeId && !chat.pageHasChat" type="button" class="icon-btn" :class="{ on: chat.open }" :aria-pressed="chat.open"
         aria-label="Chat" :title="`Chat (${hint('chat')})`" @click="chat.toggle()"
       ><AppIcon name="chat" /></button>
       <button
-        type="button" class="icon-btn" :class="{ on: dock.terminalOpen }" :aria-pressed="dock.terminalOpen"
+        v-if="workspaces.activeId" type="button" class="icon-btn" :class="{ on: dock.terminalOpen }" :aria-pressed="dock.terminalOpen"
         aria-label="Terminal" :title="`Terminal (${hint('terminal')})`" @click="dock.toggleTerminal()"
       ><AppIcon name="terminal" /></button>
       <button

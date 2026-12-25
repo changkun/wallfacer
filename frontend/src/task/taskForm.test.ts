@@ -12,8 +12,8 @@ const settings = {
 
 describe('making', () => {
   it('a task sends everything in one request, and nothing that was left empty', () => {
-    expect(creationOf(form())).toEqual({ path: '/api/tasks', body: { prompt: 'Greet', flow: 'implement' } });
-    expect(creationOf(form(full))).toEqual({ path: '/api/tasks', body: { ...settings, flow: 'implement', depends_on: ['b'] } });
+    expect(creationOf(form())).toEqual({ path: '/tasks', body: { prompt: 'Greet', flow: 'implement' } });
+    expect(creationOf(form(full))).toEqual({ path: '/tasks', body: { ...settings, flow: 'implement', depends_on: ['b'] } });
   });
 
   it('a task that may start later sends the moment', () => {
@@ -24,7 +24,7 @@ describe('making', () => {
 
   it('several tasks gives each paragraph the same settings', () => {
     const { path, body } = creationOf(form({ prompt: 'One\nmore\n\n \nTwo\n', split: true, tags: ['ui'] }));
-    expect(path).toBe('/api/tasks/batch');
+    expect(path).toBe('/tasks/batch');
     expect(body.tasks).toEqual([
       { prompt: 'One\nmore', tags: ['ui'], flow: 'implement' }, { prompt: 'Two', tags: ['ui'], flow: 'implement' },
     ]);
@@ -32,7 +32,7 @@ describe('making', () => {
 
   it('a routine keeps every setting that a routine can have', () => {
     expect(creationOf(form({ ...full, begin: 'repeat', every: 30, split: true }))).toEqual({
-      path: '/api/routines', body: { ...settings, interval_minutes: 30, spawn_flow: 'implement' },
+      path: '/routines', body: { ...settings, interval_minutes: 30, spawn_flow: 'implement' },
     });
   });
 });

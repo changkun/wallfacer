@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import { api } from '../api/client';
 import type { Task, TaskStatus } from '../api/types';
 import { instant } from '../lib/format';
+import { inWorkspace } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useAction } from '../ui/action';
 import { loadBacklogSortMode, saveBacklogSortMode, sortBacklog, type BacklogSortMode } from './backlogSort';
@@ -61,7 +62,7 @@ export const useBoardStore = defineStore('board', () => {
   // The new order shows at once; the server is asked for the one step that makes it.
   const moving = useAction(async (task: Task, after: string | null) => {
     try {
-      await tasks.send(task.id, api<Task>('POST', `/api/tasks/${task.id}/move`, { after }));
+      await tasks.send(task.id, api<Task>('POST', inWorkspace(`/tasks/${task.id}/move`), { after }));
     } catch (e) {
       await tasks.refresh();
       throw e;

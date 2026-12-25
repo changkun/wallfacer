@@ -45,11 +45,11 @@ describe('a card', () => {
   });
 
   it('says how far the base branch has gone on, and catches up with it', async () => {
-    const server = serve({ 'POST /api/tasks/t1/sync': {} });
+    const server = serve({ 'POST /tasks/t1/sync': {} });
     await card({ status: 'waiting', worktree_paths: { '/r': '/w' } }, { behind: 3 });
     expect(text(document, '.task-notes > li').at(-1)).toMatch(/^3 commits behind/);
     await press('Sync');
-    expect(server.calls.map((c) => c.call)).toContain('POST /api/tasks/t1/sync');
+    expect(server.calls.map((c) => c.call)).toContain('POST /tasks/t1/sync');
   });
 
   it('lets a task that ran out of time go on by R, and does not begin it again', async () => {
@@ -68,7 +68,7 @@ describe('a card', () => {
   });
 
   it('looks up a finished task it waits for, which is not on the board any more', async () => {
-    const server = serve({ 'GET /api/tasks/b': aTask({ id: 'b', status: 'done', archived: true }) });
+    const server = serve({ 'GET /tasks/b': aTask({ id: 'b', status: 'done', archived: true }) });
     await card({ depends_on: ['b'] });
     expect(server.calls).toHaveLength(1);
     expect(text(document, '.task-notes > li')).toEqual(['What it waited for is done']);
@@ -86,7 +86,7 @@ describe('the buttons of a card', () => {
   });
 
   it('do not open the task', async () => {
-    serve({ 'PATCH /api/tasks/t1': aTask({ status: 'in_progress' }) });
+    serve({ 'PATCH /tasks/t1': aTask({ status: 'in_progress' }) });
     useTaskStore().replace([aTask()]);
     const { router } = await card({});
     await press('Start');
@@ -103,13 +103,13 @@ describe('the buttons of a card', () => {
 
 describe('the keys on a card', () => {
   it('do what its buttons do, and nothing that is not offered', async () => {
-    const server = serve({ 'PATCH /api/tasks/t1': aTask({ status: 'in_progress' }) });
+    const server = serve({ 'PATCH /tasks/t1': aTask({ status: 'in_progress' }) });
     const { host } = await card({ status: 'in_progress' });
     await key(control('Say hello', host), 's');
     expect(server.calls).toHaveLength(0);
     const other = await card({ title: 'Wave' });
     await key(control('Wave', other.host), 's');
-    expect(server.sent('PATCH /api/tasks/t1')).toEqual([{ status: 'in_progress' }]);
+    expect(server.sent('PATCH /tasks/t1')).toEqual([{ status: 'in_progress' }]);
   });
 
   it('open the task with the space bar', async () => {

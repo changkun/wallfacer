@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The terminal, a panel that can be docked at any edge. DockWorkspace mounts it
-// once and names the element it is shown in; Teleport moves it there, so the
+// The terminal of one workspace, a panel that can be docked at any edge.
+// DockWorkspace mounts it once and names the element it is shown in; Teleport moves it there, so the
 // screen and the shells go on. xterm must keep its DOM renderer: one that draws
 // on a canvas loses its content when it is moved.
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -14,14 +14,18 @@ import { DOCK_DRAG_KEY } from './drag';
 import { terminalTheme } from './theme';
 import type { DockRegion } from './types';
 
-const props = defineProps<{ target: HTMLElement | null }>();
+const props = defineProps<{
+  target: HTMLElement | null;
+  /** Whether the tab shows the workspace. The shells go on when it does not. */
+  here: boolean;
+}>();
 
 const EDGES: DockRegion[] = ['left', 'bottom', 'top', 'right'];
 const KILL_LINE = '\x15';
 const KILL_TO_END = '\x0b';
 
 const dock = useDockStore();
-const open = computed(() => dock.isOpen('terminal'));
+const open = computed(() => props.here && dock.isOpen('terminal'));
 const maximized = computed(() => dock.maximized === 'terminal');
 const region = computed(() => dock.regionOf('terminal'));
 
@@ -36,7 +40,7 @@ const shells = useTerminalConnection({
   // The last line stays on clear(); this empties the screen too.
   clear: () => { term?.clear(); term?.write('\x1b[2J\x1b[H'); },
   focus: () => term?.focus(),
-}, () => dock.closeTerminal());
+}, () => { if (props.here) dock.closeTerminal(); });
 
 function fit() {
   // A hidden panel has no size to fit.
@@ -75,21 +79,22 @@ async function start() {
   watchers.push(size, theme);
 }
 
-async function show() {
+async function show(focus: boolean) {
   await nextTick();
   if (!term) await start();
   else if (!shells.connected()) term.reset();
   fit();
-  shells.connect();
-  term?.focus();
+  shells.connect(focus);
+  if (focus) term?.focus();
 }
-watch(open, (on) => { if (on) void show(); });
+// Who goes to another workspace has not asked for the terminal.
+watch([open, () => props.here], ([on], [, wasHere]) => { if (on) void show(wasHere); });
 watch(() => props.target, async () => {
   await nextTick();
   fit();
   if (open.value) term?.focus();
 });
-onMounted(() => { if (open.value) void show(); });
+onMounted(() => { if (open.value) void show(true); });
 onBeforeUnmount(() => {
   for (const w of watchers) w.disconnect();
   shells.disconnect();

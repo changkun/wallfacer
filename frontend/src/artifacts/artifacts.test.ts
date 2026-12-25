@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ArtifactInfo } from '../api/types';
-import { Refusal, alerts, control, press, serve, settle, show, stores } from '../../tests/page';
-import { useConfigStore } from '../stores/config';
+import { alerts, control, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import ArtifactsView from './ArtifactsView.vue';
 
 // The frame has nothing to load here.
@@ -13,9 +12,9 @@ const file = (path: string, modified = '2026-01-02T10:00:00Z'): ArtifactInfo => 
 
 beforeEach(() => {
   pinia = stores();
-  useConfigStore().server = { workspaces: ['/w/app', '/w/lib'], workspace_id: 'one' } as never;
+  openWorkspace('one', ['/w/app', '/w/lib']);
   files = [file('style.css'), file('deck.html'), file('report/index.html')];
-  serve({ 'GET /api/artifacts': () => (files instanceof Refusal ? files : { artifacts: files }) });
+  serve({ 'GET /artifacts': () => (files instanceof Refusal ? files : { artifacts: files }) });
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
 });
 afterEach(() => { vi.useRealTimers(); });
@@ -119,7 +118,7 @@ describe('the artifacts', () => {
   it('are those of the workspace that is open', async () => {
     const { router } = await at('/artifacts?file=deck.html');
     files = [file('theirs.html')];
-    useConfigStore().server = { workspaces: ['/w/other'], workspace_id: 'two' } as never;
+    openWorkspace('two', ['/w/other']);
     await settle();
     expect(router.currentRoute.value.query.file).toBe('theirs.html');
     expect(frame()!.title).toBe('theirs.html');

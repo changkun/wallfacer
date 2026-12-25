@@ -2,6 +2,7 @@
 import { api } from '../api/client';
 import { basename } from '../lib/paths';
 import type { Source, Suggestion } from '../ui/markdown/useSuggestions';
+import { inWorkspace } from '../stores/openWorkspace';
 
 export interface MentionQuery {
   query: string;
@@ -55,7 +56,7 @@ export const fileSource: Source = {
     const word = mentionQueryAt(text, caret);
     return word && { query: word.query, from: word.atIdx };
   },
-  load: async () => ((await api<{ files: string[] | null }>('GET', '/api/files')).files ?? []).map(suggest),
+  load: async () => ((await api<{ files: string[] | null }>('GET', inWorkspace('/files'))).files ?? []).map(suggest),
   match: (all, query) => filterMentionFiles(all.map((s) => s.hint), query).map(suggest),
   failed: 'The files could not be loaded.',
 };

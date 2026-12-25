@@ -1,5 +1,5 @@
 // Reads the output of the other agents. Each has a format of its own, which the
-// server turns into one (GET /api/tasks/{id}/logs?format=normalized); this makes
+// server turns into one (…/tasks/{id}/logs?format=normalized); this makes
 // the same steps and answer of it as claudeOutput.ts.
 
 import { basename } from '../lib/paths';

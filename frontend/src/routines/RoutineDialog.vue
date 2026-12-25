@@ -12,6 +12,7 @@ import AppDialog from '../ui/AppDialog.vue';
 import { useDialogStore } from '../ui/dialog';
 import { hint } from '../ui/shortcuts';
 import { emptyRoutine, newRoutine, routineChanges, routineFormOf } from './routineForm';
+import { inWorkspace } from '../stores/openWorkspace';
 
 const props = defineProps<{
   /** The routine that is changed; without one, the dialog makes a new one. */
@@ -34,12 +35,12 @@ const problem = computed(() => problemOf(form.value.task));
 
 const making = useAction(() => {
   const { path, body } = newRoutine(form.value);
-  return api('POST', path, body);
+  return api('POST', inWorkspace(path), body);
 }, { failed: 'The routine was not added.', inline: true });
-const rewriting = useAction((text: object) => api('PATCH', `/api/routines/${props.routine!.id}`, text), {
+const rewriting = useAction((text: object) => api('PATCH', inWorkspace(`/routines/${props.routine!.id}`), text), {
   failed: 'The routine was not changed.', inline: true,
 });
-const timing = useAction((interval: number) => api('PATCH', `/api/routines/${props.routine!.id}/schedule`, { interval_minutes: interval }), {
+const timing = useAction((interval: number) => api('PATCH', inWorkspace(`/routines/${props.routine!.id}/schedule`), { interval_minutes: interval }), {
   failed: 'How often it runs was not changed.', inline: true,
 });
 const busy = computed(() => making.busy() || rewriting.busy() || timing.busy());

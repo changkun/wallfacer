@@ -6,12 +6,12 @@ import { api } from '../api/client';
 import type { SpecStaleDismissed } from '../api/types';
 import { onReturn, useConnection } from '../lib/connection';
 import { plural } from '../lib/format';
-import { useConfigStore } from '../stores/config';
+import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore } from '../stores/specs';
 import { reason, useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
 
-const config = useConfigStore();
+const workspace = useOpenWorkspaceStore();
 const specs = useSpecStore();
 const dialog = useDialogStore();
 const connection = useConnection();
@@ -33,7 +33,7 @@ async function check() {
   if (mine === last) checking.value = false;
 }
 onMounted(check);
-watch(() => config.foldersKey, check);
+watch(() => workspace.foldersKey, check);
 onReturn(() => { if (failed.value) void check(); });
 
 const found = computed(() => specs.stale.length);
@@ -45,7 +45,7 @@ const result = computed(() => {
 });
 
 const dismissAll = useAction(async () => {
-  await api<SpecStaleDismissed>('POST', '/api/specs/dismiss-stale-candidates');
+  await api<SpecStaleDismissed>('POST', inWorkspace('/specs/dismiss-stale-candidates'));
   await Promise.all([specs.fetchTree(), specs.findStale()]);
 }, { failed: 'The notes were not dismissed.' });
 async function askToDismiss() {

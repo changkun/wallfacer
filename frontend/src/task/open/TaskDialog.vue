@@ -7,6 +7,7 @@ import type { SpanResult, TaskEvent, TaskRecord, TurnUsageRecord } from '../../a
 import { ago, dateTime, duration } from '../../lib/format';
 import { TASK_STATUS } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
+import { inWorkspace } from '../../stores/openWorkspace';
 import { useTaskStore } from '../../stores/tasks';
 import AppDialog from '../../ui/AppDialog.vue';
 import AppIcon from '../../ui/AppIcon.vue';
@@ -77,7 +78,7 @@ function goto(comment: LineComment) {
 }
 
 const working = () => isWorking(props.task);
-const at = `/api/tasks/${props.task.id}`;
+const at = inWorkspace(`/tasks/${props.task.id}`);
 const changed = [() => props.task.updated_at];
 const events = keepFresh(useResource(async (signal) => (await api<TaskEvent[] | null>('GET', `${at}/events`, undefined, signal)) ?? [], { reloadOn: changed }), working);
 const spans = keepFresh(useResource(async (signal) => (await api<{ spans: SpanResult[] | null }>('GET', `${at}/spans`, undefined, signal)).spans ?? [], { reloadOn: changed }), working);

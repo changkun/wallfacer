@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick } from 'vue';
 import { aChat, aSpec, message, said, serveChats, specTree, used } from '../../tests/chat';
-import { alerts, control, field, fill, key, press, Refusal, settle, show, stores, textIn } from '../../tests/page';
+import { alerts, control, field, fill, key, openWorkspace, press, Refusal, settle, show, stores, textIn } from '../../tests/page';
 import type { ServerConfig } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useSpecStore } from '../stores/specs';
@@ -19,7 +19,7 @@ let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
   useConfigStore().server = {
-    workspace_id: 'w', workspaces: ['/w/app'], default_sandbox: 'claude', sandboxes: ['claude', 'codex'], sandbox_usable: { claude: true, codex: true },
+    default_sandbox: 'claude', sandboxes: ['claude', 'codex'], sandbox_usable: { claude: true, codex: true },
   } as unknown as ServerConfig;
 });
 const page = (at = '/chat') => show(ChatPage, { pinia, at });
@@ -80,7 +80,7 @@ describe('writing a message', () => {
   });
 
   it('gives the text back with the reason when it was refused', async () => {
-    serveChats([aChat('a')], { 'POST /api/agent/messages': new Refusal(409, 'The task has started.', 'chat_task_started') });
+    serveChats([aChat('a')], { 'POST /agent/messages': new Refusal(409, 'The task has started.', 'chat_task_started') });
     await page();
     await write('Hello');
     await press('Send');
@@ -120,7 +120,7 @@ describe('writing a message', () => {
   });
 
   it('is begun by a suggestion in an empty chat', async () => {
-    serveChats([], { 'GET /api/specs/tree': specTree(aSpec('specs/x.md', 'X')) });
+    serveChats([], { 'GET /specs/tree': specTree(aSpec('specs/x.md', 'X')) });
     await page();
     await press(/^Break a spec down/);
     expect(textIn(box())).toBe('/break-down ');
@@ -128,7 +128,7 @@ describe('writing a message', () => {
   });
 
   it('sends a command that is written in full with one Enter', async () => {
-    const server = serveChats([aChat('a')], { 'GET /api/specs/tree': specTree(aSpec('specs/x.md', 'X')) });
+    const server = serveChats([aChat('a')], { 'GET /specs/tree': specTree(aSpec('specs/x.md', 'X')) });
     server.state.messages.a = [message('user', 'Hello', { focused_spec: 'specs/x.md' })];
     await page();
     await write('/break-down');
@@ -137,7 +137,7 @@ describe('writing a message', () => {
   });
 
   it('says why no commands are offered', async () => {
-    serveChats([aChat('a')], { 'GET /api/agent/commands': new Refusal(500, 'The disk is full.') });
+    serveChats([aChat('a')], { 'GET /agent/commands': new Refusal(500, 'The disk is full.') });
     await page();
     await write('/');
     expect(alerts()).toEqual(['The commands could not be loaded. The disk is full.']);
@@ -148,7 +148,7 @@ describe('what a message is about', () => {
   const tree = specTree(aSpec('specs/x.md', 'Token rotation'), aSpec('specs/y.md', 'Rails'));
 
   it('is not the spec that was open on another page', async () => {
-    const server = serveChats([aChat('a')], { 'GET /api/specs/tree': tree });
+    const server = serveChats([aChat('a')], { 'GET /specs/tree': tree });
     useSpecStore().focusedSpecPath = 'specs/x.md';
     await page();
     await write('Hello');
@@ -157,7 +157,7 @@ describe('what a message is about', () => {
   });
 
   it('is chosen and shown, and a command that needs a spec asks for one', async () => {
-    const server = serveChats([aChat('a')], { 'GET /api/specs/tree': tree });
+    const server = serveChats([aChat('a')], { 'GET /specs/tree': tree });
     await page();
     await write('/break-down');
     await press('Send');
@@ -174,7 +174,7 @@ describe('what a message is about', () => {
 describe('the specs to choose from', () => {
   it('have a spec that an answer has just written', async () => {
     const nodes = [aSpec('specs/x.md', 'Token rotation')];
-    const server = serveChats([aChat('a')], { 'GET /api/specs/tree': () => specTree(...nodes) });
+    const server = serveChats([aChat('a')], { 'GET /specs/tree': () => specTree(...nodes) });
     await page();
     await write('/create Rails');
     await key(box(), 'Enter');
@@ -186,12 +186,12 @@ describe('the specs to choose from', () => {
 
   it('are those of the workspace that is open now', async () => {
     let nodes = [aSpec('specs/x.md', 'Token rotation')];
-    serveChats([aChat('a')], { 'GET /api/specs/tree': () => specTree(...nodes) });
+    serveChats([aChat('a')], { 'GET /specs/tree': () => specTree(...nodes) });
     await page();
     await press('What the message is about');
     await press('Token rotation');
     nodes = [aSpec('specs/z.md', 'Elsewhere')];
-    useConfigStore().server = { ...useConfigStore().server!, workspace_id: 'v', workspaces: ['/v'] };
+    openWorkspace('two', ['/v']);
     await settle();
     expect(control('What the message is about').textContent).toContain('The whole workspace');
     await press('What the message is about');
@@ -200,7 +200,7 @@ describe('the specs to choose from', () => {
   });
 
   it('are chosen for one new chat, not for the next', async () => {
-    const server = serveChats([aChat('a')], { 'GET /api/specs/tree': specTree(aSpec('specs/x.md', 'Token rotation')) });
+    const server = serveChats([aChat('a')], { 'GET /specs/tree': specTree(aSpec('specs/x.md', 'Token rotation')) });
     await page();
     await press('New chat');
     await press('What the message is about');
@@ -258,7 +258,7 @@ describe('an answer', () => {
   });
 
   it('can have its change taken back once, also after a reload', async () => {
-    const server = serveChats([aChat('a')], { 'POST /api/agent/undo': { round: 1, summary: 'x', files_reverted: [], workspace: '/w' } });
+    const server = serveChats([aChat('a')], { 'POST /agent/undo': { round: 1, summary: 'x', files_reverted: [], workspace: '/w' } });
     server.state.messages.a = [message('user', 'Hello'), message('assistant', 'Changed.', { plan_round: 1 })];
     await page();
     await press('Undo the changes');
@@ -271,7 +271,7 @@ describe('an answer', () => {
   });
 
   it('says that a change was undone although edits of the person went aside', async () => {
-    const server = serveChats([aChat('a')], { 'POST /api/agent/undo': new Refusal(409, 'The change was undone. Your edits are in the stash.', 'chat_undo_edits_stashed', { round: 1 }) });
+    const server = serveChats([aChat('a')], { 'POST /agent/undo': new Refusal(409, 'The change was undone. Your edits are in the stash.', 'chat_undo_edits_stashed', { round: 1 }) });
     server.state.messages.a = [message('user', 'Hello'), message('assistant', 'Changed.', { plan_round: 1 })];
     await page();
     await press('Undo the changes');
@@ -280,7 +280,7 @@ describe('an answer', () => {
   });
 
   it('is not an empty chat when the messages could not be loaded', async () => {
-    serveChats([aChat('a')], { 'GET /api/agent/messages': new Refusal(500, 'The disk is full.') });
+    serveChats([aChat('a')], { 'GET /agent/messages': new Refusal(500, 'The disk is full.') });
     await page();
     expect(log()).toContain('The messages could not be loaded.');
     expect(document.body.textContent).not.toContain('What should we work on?');
@@ -328,7 +328,7 @@ describe('messages that wait', () => {
 
 describe('the page', () => {
   it('has the name of the chat as its heading, and keeps a name that was not saved', async () => {
-    serveChats([aChat('a', 'Rail')], { 'PATCH /api/agent/sessions/a': (b: { name?: string }) => (b.name ? new Refusal(500, 'The disk is full.') : aChat('a', 'Rail')) });
+    serveChats([aChat('a', 'Rail')], { 'PATCH /agent/sessions/a': (b: { name?: string }) => (b.name ? new Refusal(500, 'The disk is full.') : aChat('a', 'Rail')) });
     await page();
     expect(document.querySelector('h1')!.textContent).toBe('Rail');
     await press('More for “Rail”');
@@ -340,7 +340,7 @@ describe('the page', () => {
   });
 
   it('asks before the messages are deleted', async () => {
-    const server = serveChats([aChat('a', 'Rail')], { 'DELETE /api/agent/messages': { status: 'ok' } });
+    const server = serveChats([aChat('a', 'Rail')], { 'DELETE /agent/messages': { status: 'ok' } });
     server.state.messages.a = [message('user', 'Hello'), message('assistant', 'Hi')];
     await page();
     await press('More for “Rail”');
@@ -363,7 +363,7 @@ describe('the page', () => {
   });
 
   it('says that the chats could not be loaded', async () => {
-    serveChats([], { 'GET /api/agent/sessions': new Refusal(500, 'The disk is full.') });
+    serveChats([], { 'GET /agent/sessions': new Refusal(500, 'The disk is full.') });
     await page();
     expect(document.querySelector('nav[aria-label="Chats"]')!.textContent).toContain('The chats could not be loaded.');
     expect(document.querySelector('nav[aria-label="Chats"]')!.textContent).not.toContain('No chats yet');

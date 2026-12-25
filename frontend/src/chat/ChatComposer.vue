@@ -14,6 +14,7 @@ import { useAbout } from './about';
 import { useChatStore } from './chats';
 import { fileSource } from './mentions';
 import { ENTER, MOD_ENTER, useChatPrefs } from './prefs';
+import { inWorkspace } from '../stores/openWorkspace';
 
 const props = defineProps<{ chat: string }>();
 const emit = defineEmits<{ sent: [] }>();
@@ -41,7 +42,7 @@ const commandSource: Source = {
     const word = COMMAND.exec(all.slice(0, caret));
     return word && { query: word[1], from: caret - word[1].length - 1 };
   },
-  load: async () => (await api<ChatCommand[] | null>('GET', '/api/agent/commands') ?? [])
+  load: async () => (await api<ChatCommand[] | null>('GET', inWorkspace('/agent/commands')) ?? [])
     .map((c) => ({ insert: `/${c.name} `, label: `/${c.name}`, hint: c.description })),
   match: (all, query) => all.filter((c) => c.label.slice(1).startsWith(query.toLowerCase())),
   failed: 'The commands could not be loaded.',

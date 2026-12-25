@@ -53,7 +53,7 @@ describe('a task that is dropped in another place', () => {
     const of = (one: string) => useTaskStore().tasks.find((t) => t.id === one)!;
     return board.drop(of(id), [...order].map(of));
   };
-  const moves = (id: string) => ({ [`POST /api/tasks/${id}/move`]: () => aTask({ id, position: 9, tags: ['ui'] }) });
+  const moves = (id: string) => ({ [`POST /tasks/${id}/move`]: () => aTask({ id, position: 9, tags: ['ui'] }) });
 
   it('moves in one step, and shows it before the server has answered', async () => {
     useTaskStore().replace(backlog());
@@ -61,14 +61,14 @@ describe('a task that is dropped in another place', () => {
     const done = drop('a', 'bcad');
     expect(all()).toBe('bcad');
     await done;
-    expect(server.calls.map((c) => [c.call, c.body])).toEqual([['POST /api/tasks/a/move', { after: 'c' }]]);
+    expect(server.calls.map((c) => [c.call, c.body])).toEqual([['POST /tasks/a/move', { after: 'c' }]]);
   });
 
   it('can become the first', async () => {
     useTaskStore().replace(backlog());
     const server = serve(moves('d'));
     await drop('d', 'dabc');
-    expect(server.sent('POST /api/tasks/d/move')).toEqual([{ after: null }]);
+    expect(server.sent('POST /tasks/d/move')).toEqual([{ after: null }]);
   });
 
   it('leaves the tasks that the filter hides where they are', async () => {
@@ -80,12 +80,12 @@ describe('a task that is dropped in another place', () => {
     void drop('a', 'dac');
     expect(all()).toBe('dabc');
     await settle();
-    expect([server.sent('POST /api/tasks/d/move'), server.sent('POST /api/tasks/a/move')]).toEqual([[{ after: 'a' }], [{ after: 'd' }]]);
+    expect([server.sent('POST /tasks/d/move'), server.sent('POST /tasks/a/move')]).toEqual([[{ after: 'a' }], [{ after: 'd' }]]);
   });
 
   it('goes back when the server refuses, and says so', async () => {
     useTaskStore().replace(backlog());
-    serve({ 'POST /api/tasks/a/move': new Refusal(409, 'This one has left the backlog.'), 'GET /api/tasks': backlog() });
+    serve({ 'POST /tasks/a/move': new Refusal(409, 'This one has left the backlog.'), 'GET /tasks': backlog() });
     await show(Toaster, { pinia });
     expect(await drop('a', 'bacd')).toBe(false);
     await settle();

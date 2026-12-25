@@ -95,11 +95,11 @@ export function creationOf(form: TaskForm): { path: string; body: Record<string,
   const { depends_on, scheduled_at, ...common } = values(form);
   const given = (all: object) => Object.fromEntries(Object.entries(all).filter(([, value]) => says(value)));
   if (form.begin === 'repeat') {
-    return { path: '/api/routines', body: { ...given(common), interval_minutes: form.every, spawn_flow: form.fleet } };
+    return { path: '/routines', body: { ...given(common), interval_minutes: form.every, spawn_flow: form.fleet } };
   }
   const task = { ...given({ ...common, depends_on, scheduled_at }), flow: form.fleet };
-  if (!form.split) return { path: '/api/tasks', body: task };
-  return { path: '/api/tasks/batch', body: { tasks: paragraphs(form.prompt).map((prompt) => ({ ...task, prompt })) } };
+  if (!form.split) return { path: '/tasks', body: task };
+  return { path: '/tasks/batch', body: { tasks: paragraphs(form.prompt).map((prompt) => ({ ...task, prompt })) } };
 }
 
 /** What the person has changed since the form was filled, for the server to change. */

@@ -41,10 +41,10 @@ describe('a reply', () => {
   it('is still there after the page has been loaded again, and gone once it was sent', async () => {
     useReplyStore().write('t1', 'Half a sentence');
     stores();
-    const server = serve({ 'POST /api/tasks/t1/feedback': {} });
+    const server = serve({ 'POST /tasks/t1/feedback': {} });
     expect(useReplyStore().of('t1').text).toBe('Half a sentence');
     await useReplyStore().send('t1');
-    expect(server.sent('POST /api/tasks/t1/feedback')).toEqual([{ message: 'Half a sentence' }]);
+    expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: 'Half a sentence' }]);
     expect(useReplyStore().of('t1').text).toBe('');
     stores();
     expect(useReplyStore().of('t1').text).toBe('');
@@ -53,10 +53,10 @@ describe('a reply', () => {
   it('is kept when it could not be sent, and when more was written meanwhile', async () => {
     const replies = useReplyStore();
     replies.write('t1', 'First');
-    serve({ 'POST /api/tasks/t1/feedback': new Refusal(400, 'The task does not wait.') });
+    serve({ 'POST /tasks/t1/feedback': new Refusal(400, 'The task does not wait.') });
     await expect(replies.send('t1')).rejects.toThrow('The task does not wait.');
     expect(replies.of('t1').text).toBe('First');
-    serve({ 'POST /api/tasks/t1/feedback': () => { replies.write('t1', 'First and more'); } });
+    serve({ 'POST /tasks/t1/feedback': () => { replies.write('t1', 'First and more'); } });
     await replies.send('t1');
     expect(replies.of('t1').text).toBe('First and more');
   });

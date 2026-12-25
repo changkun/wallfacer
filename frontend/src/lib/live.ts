@@ -8,7 +8,7 @@
 import { ref } from 'vue';
 import { request, withAuthToken } from '../api/client';
 
-/** 'closed' while the page follows nothing, 'reconnecting' while a connection is tried. */
+/** 'closed' while the page needs none, 'reconnecting' while a connection is tried. */
 export type ConnState = 'ok' | 'reconnecting' | 'closed';
 
 export interface Follower {
@@ -35,6 +35,9 @@ const SILENCE_MS = 35_000;
 export const connState = ref<ConnState>('closed');
 
 const streams = new Map<number, Stream>();
+/** How many want the connection also while nothing is followed. */
+let wanted = 0;
+const needed = () => wanted > 0 || streams.size > 0;
 let last = 0;
 let socket: WebSocket | null = null;
 let retry: ReturnType<typeof setTimeout> | undefined;
@@ -77,7 +80,7 @@ function lose() {
  * minute after several others have failed, but not a plain request.
  */
 async function ask() {
-  if (!streams.size) {
+  if (!needed()) {
     connState.value = 'closed';
     return;
   }
@@ -140,8 +143,22 @@ export function follow(path: string, follower: Follower): () => void {
   else send({ open: number, path });
   return () => {
     if (streams.delete(number)) send({ close: number });
-    if (streams.size) return;
-    hangUp();
-    connState.value = 'closed';
+    leave();
   };
+}
+
+/** Holds the connection, which tells whether the server answers, until the function it returns is called. */
+export function stayConnected(): () => void {
+  wanted++;
+  if (connState.value === 'closed') dial();
+  return () => {
+    wanted--;
+    leave();
+  };
+}
+
+function leave() {
+  if (needed()) return;
+  hangUp();
+  connState.value = 'closed';
 }

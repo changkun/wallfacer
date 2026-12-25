@@ -5,9 +5,33 @@ import { afterEach, vi } from 'vitest';
 import { createApp, h, nextTick, type App, type Component } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
+import type { WorkspaceState } from '../src/api/types';
 import { useConnection } from '../src/lib/connection';
+import { inWorkspace, useOpenWorkspaceStore } from '../src/stores/openWorkspace';
 
 type Answer = unknown | ((body: never, url: URL) => unknown);
+
+/**
+ * An address as the tests write it: /tasks for one in the workspace that the tab
+ * shows at that moment, and the whole of any other. So a request that goes to a
+ * workspace that is not open has no answer, unless a test gives one.
+ */
+function fromHere(path: string) {
+  const here = inWorkspace('');
+  return path.startsWith(`${here}/`) ? path.slice(here.length) : path === here ? '/' : path;
+}
+
+/** Has the tab show a workspace, as if it had been opened, or none for ''. */
+export function openWorkspace(id = 'one', folders = ['/srv/app'], over: Partial<WorkspaceState> = {}) {
+  useOpenWorkspaceStore().state = id ? aWorkspace(id, folders, over) : null;
+}
+
+/** What the server says about a workspace. */
+export const aWorkspace = (id: string, folders: string[], over: Partial<WorkspaceState> = {}): WorkspaceState => ({
+  workspace: { id, org: 'local', name: '', folders, dormant: !folders.length },
+  automation: { autoimplement: false, autotest: false, autosubmit: false, autosync: false, review: false },
+  parallel_limit: 5, watcher_health: [], payload_limits: { task_prompt_bytes: 0 } as never, ...over,
+});
 
 /** Whether serve() has an answer. */
 let served = (_call: string) => false;
@@ -26,7 +50,7 @@ export function serve(answers: Record<string, Answer>) {
   const calls: { call: string; body: unknown; query: Record<string, string>; headers: Record<string, string> }[] = [];
   vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
     const url = new URL(path, 'http://console');
-    const call = `${init.method ?? 'GET'} ${url.pathname}`;
+    const call = `${init.method ?? 'GET'} ${fromHere(url.pathname)}`;
     // The connection of the page asks this before it tries again.
     if (call === 'GET /api/debug/health') return FakeSocket.there ? Response.json({}) : gone();
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
@@ -67,7 +91,12 @@ export class FakeStream {
   /** Those that are followed now. */
   static held = () => FakeStream.all.filter((s) => s.open);
   open = true;
-  constructor(public url: string, private socket: FakeSocket, public number: number) { FakeStream.all.push(this); }
+  /** Where it comes from, as the calls of serve() are written. */
+  url: string;
+  constructor(public address: string, private socket: FakeSocket, public number: number) {
+    this.url = fromHere(address);
+    FakeStream.all.push(this);
+  }
   send(name: string, data: unknown) {
     this.print(`${name === 'message' ? '' : `event: ${name}\n`}data: ${JSON.stringify(data)}\n\n`);
   }
@@ -116,7 +145,7 @@ export class FakeSocket {
       stream.begin();
       return;
     }
-    const answer = await fetch(stream.url);
+    const answer = await fetch(stream.address);
     stream.begin(answer.status);
     try {
       for (const reader = answer.body?.getReader(); reader;) {
@@ -133,7 +162,7 @@ export class FakeSocket {
 
 let apps: App[] = [];
 
-/** Fresh stores; call it before a test fills one. */
+/** Fresh stores, and the workspace "one" open; call it before a test fills one. */
 export function stores() {
   const pinia = createPinia();
   setActivePinia(pinia);
@@ -141,6 +170,7 @@ export function stores() {
   FakeSocket.all = [];
   FakeSocket.there = true;
   vi.stubGlobal('WebSocket', FakeSocket);
+  openWorkspace();
   return pinia;
 }
 

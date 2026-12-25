@@ -9,7 +9,7 @@ import type { SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecStal
 import { onReturn } from '../lib/connection';
 import { reason } from '../ui/action';
 import { useToastStore } from '../ui/toast';
-import { useConfigStore } from './config';
+import { inWorkspace, useOpenWorkspaceStore } from './openWorkspace';
 
 /** A spec of the tree, with the lists that the server leaves out when they are empty. */
 export type Spec = SpecNode & { workspace: string; spec: SpecHeader; children: string[] };
@@ -84,7 +84,7 @@ export const useSpecStore = defineStore('specs', () => {
     const mine = ++asked;
     loading.value = true;
     try {
-      const answer = await api<SpecTree>('GET', '/api/specs/tree');
+      const answer = await api<SpecTree>('GET', inWorkspace('/specs/tree'));
       if (mine === asked) applyTree(answer);
     } catch (e) {
       if (mine === asked) error.value = reason(e);
@@ -95,7 +95,7 @@ export const useSpecStore = defineStore('specs', () => {
   onReturn(() => { if (error.value) void fetchTree(); });
 
   // Another workspace has other specs, whichever page is shown.
-  watch(() => useConfigStore().foldersKey, (_now, before) => { if (before) clear(); }, { flush: 'sync' });
+  watch(() => useOpenWorkspaceStore().foldersKey, (_now, before) => { if (before) clear(); }, { flush: 'sync' });
   function clear() {
     asked++;
     askedStale++;
@@ -123,7 +123,7 @@ export const useSpecStore = defineStore('specs', () => {
   }
   async function findStale() {
     const mine = ++askedStale;
-    const { candidates } = await api<SpecStaleCandidates>('GET', '/api/specs/stale-candidates');
+    const { candidates } = await api<SpecStaleCandidates>('GET', inWorkspace('/specs/stale-candidates'));
     if (mine === askedStale) stale.value = candidates ?? [];
   }
 

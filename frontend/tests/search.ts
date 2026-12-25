@@ -1,13 +1,12 @@
 // The search over a workspace that has one thing of every type, and what a
 // person sees and does in it.
 import { h } from 'vue';
-import type { ChatSession, ServerConfig, Task } from '../src/api/types';
+import type { ChatSession, Task } from '../src/api/types';
 import CommandPalette from '../src/shell/CommandPalette.vue';
-import { useConfigStore } from '../src/stores/config';
 import { useTaskStore } from '../src/stores/tasks';
 import { useUiStore } from '../src/stores/ui';
 import { aChat, aSpec, serveChats, specTree } from './chat';
-import { fill, settle, show, stores } from './page';
+import { fill, openWorkspace, settle, show, stores } from './page';
 import { aTask } from './task';
 
 const at = (day: number) => `2026-09-${String(day).padStart(2, '0')}T10:00:00Z`;
@@ -29,14 +28,14 @@ export async function openSearch({ tasks = TASKS, chats = [chat('one', 'Names of
 } = {}) {
   const pinia = stores();
   const server = serveChats(chats, {
-    'GET /api/tasks/search': [],
+    'GET /tasks/search': [],
     'GET /api/docs-search': [],
-    'GET /api/artifacts': { artifacts: [file('style.css', 2), file('week.html', 1)] },
-    'GET /api/specs/tree': specTree(aSpec('specs/a.md', 'Alpha')),
+    'GET /artifacts': { artifacts: [file('style.css', 2), file('week.html', 1)] },
+    'GET /specs/tree': specTree(aSpec('specs/a.md', 'Alpha')),
     ...answers,
   });
   server.state.busy = busy;
-  useConfigStore().server = { workspace_id: workspace, workspaces: workspace ? ['/srv/app'] : [] } as unknown as ServerConfig;
+  openWorkspace(workspace);
   useTaskStore().replace(tasks);
   const ui = useUiStore();
   const page = await show({ render: () => [h('button', { id: 'behind' }, 'Behind'), ui.showPalette ? h(CommandPalette) : null] }, { pinia });

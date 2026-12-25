@@ -1,38 +1,34 @@
-// The workspaces of this server and which of them is active. A workspace is a
-// name and a set of folders under an id that stays when either changes.
+// The workspaces of this server, and the way from one to another.
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 
 import { api, ApiError } from '../api/client';
-import { useConfigStore } from './config';
+import { useOpenWorkspaceStore } from './openWorkspace';
 import { useTaskStore } from './tasks';
 import { useUiStore } from './ui';
 import { onReturn } from '../lib/connection';
 import { workspaceLabel, workspaceNames } from '../lib/workspaceName';
-import type { ServerConfig, Workspace } from '../api/types';
+import type { TaskCounts, Workspace, WorkspaceState } from '../api/types';
 import type { PickedFolder } from '../api/types.gen';
 
 export const useWorkspacesStore = defineStore('workspaces', () => {
+  const opened = useOpenWorkspaceStore();
+
+  /** All that this person may see, the one opened last first. */
   const workspaces = ref<Workspace[]>([]);
+  /** Whether the list has arrived; until then an empty one says nothing. */
+  const loaded = ref(false);
   const loading = ref(false);
   const error = ref<string | null>(null);
   /** Whether the server can open the folder window of the system for this browser. */
   const folderWindow = ref(true);
+  /** The tasks at work and waiting, also in workspaces that no tab shows. One without any is left out. */
+  const counts = ref<TaskCounts[]>([]);
 
-  // The active workspace is whatever the server reports in /api/config
-  // (workspace_id) — the single source of truth. Deriving it (rather than
-  // caching a per-fetch `active` flag) keeps the sidebar, settings, and picker
-  // in agreement no matter which path performed the switch. Components should
-  // determine "is this workspace active" via isActive(), not the DTO's stale
-  // `active` field.
-  const activeId = computed(() => useConfigStore().workspaceId);
+  const activeId = computed(() => opened.id);
   function isActive(id: string): boolean {
     return id !== '' && id === activeId.value;
   }
-
-  const active = computed(() =>
-    workspaces.value.find(w => w.id === activeId.value) ?? null,
-  );
 
   /** What a workspace is called, and where it is when others have the same name. */
   function partsOf(id: string): { label: string; place: string } {
@@ -44,17 +40,16 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     return place ? `${label} (${place})` : label;
   }
   const names = computed(() => workspaceNames(workspaces.value));
-  // The registry may not be there yet; the configuration names the folders.
+  // One that was made a moment ago may not be in the list yet.
   const activeName = computed(() => {
-    const folders = useConfigStore().folders;
-    return nameOf(activeId.value) || (folders.length ? workspaceLabel(undefined, folders) : '');
+    const open = opened.state?.workspace;
+    return nameOf(activeId.value) || (open ? workspaceLabel(open.name, open.folders) : '');
   });
 
   function setError(e: unknown) {
     error.value = e instanceof Error ? e.message : String(e);
   }
 
-  // list loads the full workspace registry, the one opened last first.
   async function list(): Promise<void> {
     loading.value = true;
     error.value = null;
@@ -63,6 +58,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
         'GET', '/api/workspaces');
       workspaces.value = resp.workspaces ?? [];
       folderWindow.value = resp.folder_window;
+      loaded.value = true;
     } catch (e) {
       setError(e);
     } finally {
@@ -85,8 +81,7 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     }
   }
 
-  // update renames and/or replaces the folders of a workspace in place.
-  // History is preserved server-side; the returned DTO replaces the local copy.
+  /** Renames a workspace, or changes its folders or limits. What it has done stays with it. */
   async function update(
     id: string,
     patch: {
@@ -100,63 +95,50 @@ export const useWorkspacesStore = defineStore('workspaces', () => {
     const ws = await api<Workspace>('PUT', `/api/workspaces/${id}`, patch);
     const idx = workspaces.value.findIndex(w => w.id === id);
     if (idx >= 0) workspaces.value[idx] = ws;
-    // Editing the ACTIVE workspace's folders changes the active folder set
-    // server-side; refetch config so config.workspaces updates and every
-    // folder-derived view reacts (the Mission Control graph and spec tree watch
-    // it). Without this they stay stale until a tab switch re-mounts them.
-    if (patch.folders !== undefined && isActive(id)) {
-      await useConfigStore().load();
-    }
+    if (isActive(id)) await opened.load();
     return ws;
   }
 
-  // remove permanently deletes a workspace and wipes its data. The active
-  // workspace may be deleted: the server auto-switches the board (to the next
-  // workspace or the empty state) and returns the resulting config, which we
-  // apply so the sidebar + board reflect the deletion in one round-trip.
+  /** Deletes a workspace with all that it has done. When it is the open one, the next takes its place. */
   async function remove(id: string): Promise<void> {
     error.value = null;
-    const config = await api<ServerConfig>('DELETE', `/api/workspaces/${id}`);
+    await api('DELETE', `/api/workspaces/${id}`);
     workspaces.value = workspaces.value.filter(w => w.id !== id);
-    await show(config);
+    if (isActive(id)) await openNext();
   }
 
-  // Shows what the server has open now. The stream does the same for a switch
-  // made in another tab.
-  async function show(server: ServerConfig): Promise<void> {
-    const config = useConfigStore();
-    const before = config.workspaceId;
-    config.server = server;
-    if (config.workspaceId === before) return;
-    const tasks = useTaskStore();
-    tasks.clear();
-    if (config.folders.length) await tasks.refresh();
-    else tasks.replace([]);
+  /** Leaves the open workspace, which is gone, for the first of the list that has a folder. */
+  async function openNext(): Promise<void> {
+    const gone = activeId.value;
+    const next = workspaces.value.find((w) => w.folders.length && w.id !== gone);
+    try {
+      if (next) await activate(next.id);
+    } finally {
+      if (isActive(gone)) opened.state = null;
+    }
   }
 
-  const activate = (id: string) => change(`/api/workspaces/${id}/activate`);
+  const activate = (id: string) => open(`/api/workspaces/${id}/open`);
 
-  // openFolder opens the workspace of a folder. The server knows whether there
-  // is one, and makes it if not.
-  const openFolder = (path: string) => change('/api/workspaces/open', { path });
+  /** Opens the workspace of a folder. The server knows whether there is one, and makes it if not. */
+  const openFolder = (path: string) => open('/api/workspaces/open', { path });
 
-  async function change(call: string, body?: unknown): Promise<void> {
+  // The page is covered for the whole way, or it would show the new name over
+  // the old content.
+  async function open(call: string, body?: unknown): Promise<void> {
     error.value = null;
-    // Raise the blocking overlay for the whole switch so the UI never paints
-    // the new active state over stale old content; lower it in finally even on
-    // failure.
     const ui = useUiStore();
     ui.switchingWorkspace = true;
     try {
-      const config = await api<ServerConfig>('POST', call, body);
-      await show(config);
+      opened.state = await api<WorkspaceState>('POST', call, body);
+      await useTaskStore().refresh();
     } finally {
       ui.switchingWorkspace = false;
     }
   }
 
   return {
-    workspaces, activeId, isActive, loading, error, active, activeName, nameOf, partsOf, folderWindow,
-    list, update, remove, activate, openFolder, pickFolder,
+    workspaces, loaded, activeId, isActive, loading, error, counts, activeName, nameOf, partsOf, folderWindow,
+    list, update, remove, activate, openNext, openFolder, pickFolder,
   };
 });

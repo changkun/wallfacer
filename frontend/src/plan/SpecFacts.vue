@@ -8,6 +8,7 @@ import { date } from '../lib/format';
 import { labelOf, TASK_STATUS } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { folderNames } from '../lib/paths';
+import { inWorkspace } from '../stores/openWorkspace';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { taskName } from '../task/dependencies';
 import AppIcon from '../ui/AppIcon.vue';
@@ -43,7 +44,7 @@ const linked = computed(() => header.value.dispatched_task_id ?? '');
 const branched = computed(() => (props.task?.branch_name ? `${props.task.id} ${props.task.status}` : ''));
 const pull = useResource(
   // Without a branch there can be none. This answer also is no error where GitHub is not used.
-  async (signal) => (branched.value ? (await api<TaskPulls>('GET', '/api/tasks/pulls', undefined, signal)).pulls?.[linked.value] ?? null : null),
+  async (signal) => (branched.value ? (await api<TaskPulls>('GET', inWorkspace('/tasks/pulls'), undefined, signal)).pulls?.[linked.value] ?? null : null),
   { reloadOn: [branched] },
 );
 </script>

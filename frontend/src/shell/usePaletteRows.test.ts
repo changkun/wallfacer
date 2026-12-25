@@ -60,7 +60,7 @@ describe('a type without a text', () => {
   it('shows its things, the newest first', async () => {
     await openSearch({
       chats: [chat('one', 'Older', 3), chat('two', 'Newer', 4)],
-      answers: { 'GET /api/artifacts': { artifacts: [file('new.html', 5), file('style.css', 4), file('old.html', 1)] } },
+      answers: { 'GET /artifacts': { artifacts: [file('new.html', 5), file('style.css', 4), file('old.html', 1)] } },
     });
     const shown: Record<string, string[]> = {};
     for (const name of ['Tasks', 'Chats', 'Specs', 'Artifacts', 'Routines']) {
@@ -76,14 +76,14 @@ describe('a type without a text', () => {
   });
 
   it('says in one sentence that there are none', async () => {
-    await openSearch({ tasks: [], chats: [], answers: { 'GET /api/artifacts': { artifacts: null }, 'GET /api/specs/tree': { groups: [] } } });
+    await openSearch({ tasks: [], chats: [], answers: { 'GET /artifacts': { artifacts: null }, 'GET /specs/tree': { groups: [] } } });
     const said: unknown[] = [];
     for (const name of ['Tasks', 'Chats', 'Specs', 'Artifacts', 'Routines']) { await choose(name); said.push(nothing()); }
     expect(said).toEqual(['There are no tasks on the board.', 'No chats yet.', 'No specs yet.', 'No artifacts yet.', 'No routines yet.']);
   });
 
   it('says why its things could not be loaded, and not that there are none', async () => {
-    await openSearch({ answers: { 'GET /api/artifacts': new Refusal(500, 'The disk is gone.') } });
+    await openSearch({ answers: { 'GET /artifacts': new Refusal(500, 'The disk is gone.') } });
     expect(alerts()).toEqual([]);
     await choose('Artifacts');
     expect(alerts()).toEqual(['The artifacts could not be loaded. The disk is gone.']);
@@ -91,7 +91,7 @@ describe('a type without a text', () => {
   });
 
   it('says that its things are on their way', async () => {
-    await openSearch({ answers: { 'GET /api/artifacts': new Promise(() => {}) } });
+    await openSearch({ answers: { 'GET /artifacts': new Promise(() => {}) } });
     await choose('Artifacts');
     expect(nothing()).toBe('Loading…');
   });
@@ -102,7 +102,7 @@ describe('the search for a text', () => {
     await openSearch({
       tasks: [task('aaaaaaaa', 'Alpha task', 'done', 4), task('eeeeeeee', 'Alpha routine', 'backlog', 9, { kind: 'routine', routine_interval_seconds: 86400 })],
       chats: [chat('one', 'Alpha chat', 3)],
-      answers: { 'GET /api/artifacts': { artifacts: [file('alpha.css', 2)] }, 'GET /api/docs-search': [{ slug: 'guide/board', title: 'Board', snippet: 'the alpha of it' }] },
+      answers: { 'GET /artifacts': { artifacts: [file('alpha.css', 2)] }, 'GET /api/docs-search': [{ slug: 'guide/board', title: 'Board', snippet: 'the alpha of it' }] },
     });
     useWorkspacesStore().workspaces = [{ id: 'two', name: 'Alpha space', folders: ['/srv/alpha'] }] as never;
     await look('alpha');
@@ -147,7 +147,7 @@ describe('the search for a text', () => {
 
   it('names the folder of a spec when two folders have one at the same path', async () => {
     const spec = (title: string) => ({ path: 'specs/a.md', spec: { title, status: 'drafted' }, children: [] });
-    const { router } = await openSearch({ answers: { 'GET /api/specs/tree': { groups: [
+    const { router } = await openSearch({ answers: { 'GET /specs/tree': { groups: [
       { workspace: '/srv/app', label: 'app', nodes: [spec('Alpha')] }, { workspace: '/srv/web', label: 'web', nodes: [spec('Alpine')] },
     ] } } });
     await fill(field(), 'alpine');
@@ -166,7 +166,7 @@ describe('the search for a text', () => {
 
   it('adds archived tasks and the text of the docs from the server', async () => {
     await openSearch({ answers: {
-      'GET /api/tasks/search': [
+      'GET /tasks/search': [
         task('bbbbbbbb', 'Fix the rail', 'waiting', 5),
         { ...task('cccccccc', 'Sweep', 'done', 3, { archived: true }), matched_field: 'oversight', snippet: 'the rail &lt;b&gt; &amp; more' },
         { ...task('ffffffff', 'Rail check', 'backlog', 2, { kind: 'routine', routine_interval_seconds: 3600 }), matched_field: 'title', snippet: 'Rail check' },
@@ -182,7 +182,7 @@ describe('the search for a text', () => {
   });
 
   it('shows the tags of a task found by them as the board does', async () => {
-    await openSearch({ answers: { 'GET /api/tasks/search': [
+    await openSearch({ answers: { 'GET /tasks/search': [
       { ...task('cccccccc', 'Audit', 'waiting', 3, { tags: ['spawned-by:88888888', 'impact:4'] }), matched_field: 'tags', snippet: 'spawned-by:88888888' },
     ] } });
     await look('by');
@@ -190,7 +190,7 @@ describe('the search for a text', () => {
   });
 
   it('says what was not searched when the server does not answer', async () => {
-    await openSearch({ answers: { 'GET /api/tasks/search': new Refusal(500, 'broken') } });
+    await openSearch({ answers: { 'GET /tasks/search': new Refusal(500, 'broken') } });
     await look('rail');
     expect(alerts()).toEqual(['The server did not answer: archived tasks were not searched.']);
     expect(groups().Tasks).toEqual(['Fix the rail']);

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ServerConfig } from '../api/types';
 import { useConfigStore } from '../stores/config';
-import { alerts, control, key, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, control, key, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import AnalyticsPage from './AnalyticsPage.vue';
 
 const usage = (cost_usd: number, input_tokens = 0, count = 1) => ({
@@ -19,8 +19,8 @@ const SPENDING = {
   daily_usage: DAYS,
   agent_sessions: {
     abc: { label: 'shop', paths: ['/home/me/dev/shop'], usage: usage(0.75, 0, 2), timeline: [{ timestamp: '2026-12-24T10:00:00Z', cost_usd: 0.5 }, { timestamp: '2026-12-25T10:00:00Z', cost_usd: 0.25 }] },
-    '9f8e7d': { label: '9f8e7d', paths: null, usage: usage(0.1), timeline: [{ timestamp: '2026-12-24T10:00:00Z', cost_usd: 0.1 }] },
-    '1a2b3c': { label: '1a2b3c', paths: null, usage: usage(0.2), timeline: [{ timestamp: '2026-12-25T10:00:00Z', cost_usd: 0.2 }] },
+    '9f8e7d': { label: 'unused', paths: ['/home/me/dev/unused'], usage: usage(0, 0, 0), timeline: [] },
+    '1a2b3c': { label: 'site', paths: ['/home/me/dev/site'], usage: usage(0.2), timeline: [{ timestamp: '2026-12-25T10:00:00Z', cost_usd: 0.2 }] },
   },
 };
 const NOTHING = {
@@ -34,7 +34,7 @@ const TIMES = {
 };
 
 async function open(at = '/analytics', answers: Record<string, unknown> = {}, period = 30) {
-  const server = serve({ 'GET /api/stats': SPENDING, 'GET /api/debug/spans': TIMES, ...answers });
+  const server = serve({ 'GET /stats': SPENDING, 'GET /debug/spans': TIMES, ...answers });
   const pinia = stores();
   useConfigStore().server = { agent_session_window_days: period } as ServerConfig;
   return { ...(await show(AnalyticsPage, { pinia, at })), server };
@@ -72,9 +72,9 @@ it('tells what was read from the cache from what was written to it', async () =>
   expect(tiles()).toMatchObject({ 'Cache read': '235k', 'Cache written': '325k', 'Output tokens': '1.2M' });
 });
 
-it('puts the chats of workspaces without a name in one row, and shows no key', async () => {
+it('has a row for the chats of each workspace that had any, and shows no key', async () => {
   await open();
-  expect(rowsOf('Chats').map((r) => [r[0], r[1], r[6]])).toEqual([['shop', '$0.75', '2'], ['Other workspaces', '$0.30', '2']]);
+  expect(rowsOf('Chats').map((r) => [r[0], r[1], r[6]])).toEqual([['shop', '$0.75', '2'], ['site', '$0.20', '1']]);
   expect(words()).not.toMatch(/9f8e7d|1a2b3c/);
 });
 
@@ -85,7 +85,7 @@ it('has one period for the page, which starts as set and stays in the address', 
   await press('Last 7 days');
   expect(router.currentRoute.value.query.days).toBe('7');
   await press('Time');
-  expect(server.calls.map((c) => [c.call, c.query.days])).toEqual([['GET /api/stats', '90'], ['GET /api/stats', '7'], ['GET /api/debug/spans', '7']]);
+  expect(server.calls.map((c) => [c.call, c.query.days])).toEqual([['GET /stats', '90'], ['GET /stats', '7'], ['GET /debug/spans', '7']]);
   expect(control('Period').textContent).toContain('Last 7 days');
 });
 
@@ -113,7 +113,7 @@ it('shows the value of a day with the arrow keys and on hover, and all of them i
 });
 
 it('says so when nothing was spent, and leads to all time', async () => {
-  await open('/analytics', { 'GET /api/stats': (_: unknown, url: URL) => (url.searchParams.get('days') === '0' ? SPENDING : NOTHING) });
+  await open('/analytics', { 'GET /stats': (_: unknown, url: URL) => (url.searchParams.get('days') === '0' ? SPENDING : NOTHING) });
   expect(words()).toContain('No spend in this period.');
   expect(document.querySelector('table')).toBeNull();
   await press('Show all time');
@@ -122,7 +122,7 @@ it('says so when nothing was spent, and leads to all time', async () => {
 
 it('says that loading failed, and tries again', async () => {
   let down = true;
-  await open('/analytics', { 'GET /api/stats': () => (down ? new Refusal(500, 'The data folder cannot be read.') : SPENDING) });
+  await open('/analytics', { 'GET /stats': () => (down ? new Refusal(500, 'The data folder cannot be read.') : SPENDING) });
   expect(alerts()[0]).toContain('The costs could not be loaded. The data folder cannot be read.');
   expect(document.querySelector('table')).toBeNull();
   down = false;
@@ -139,7 +139,7 @@ it('writes times in one way, and names the steps in the order of a task', async 
 });
 
 it('takes the numbers of the last period away when those of the next cannot be loaded', async () => {
-  await open('/analytics?days=30', { 'GET /api/stats': (_: unknown, url: URL) => (url.searchParams.get('days') === '7' ? new Refusal(500, 'No answer.') : SPENDING) });
+  await open('/analytics?days=30', { 'GET /stats': (_: unknown, url: URL) => (url.searchParams.get('days') === '7' ? new Refusal(500, 'No answer.') : SPENDING) });
   expect(card('By folder')).toBeTruthy();
   await press('Period');
   await press('Last 7 days');
@@ -149,9 +149,9 @@ it('takes the numbers of the last period away when those of the next cannot be l
 
 it('shows the numbers of the workspace that is open', async () => {
   let answer: unknown = SPENDING;
-  await open('/analytics', { 'GET /api/stats': () => answer });
+  await open('/analytics', { 'GET /stats': () => answer });
   answer = new Refusal(500, 'No answer.');
-  useConfigStore().server = { workspace_id: 'other', agent_session_window_days: 30 } as ServerConfig;
+  openWorkspace('two');
   await settle();
   expect(document.querySelector('table')).toBeNull();
   answer = { ...SPENDING, task_count: 77 };

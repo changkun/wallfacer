@@ -4,14 +4,14 @@
 import type { EnvConfig } from '../api/types';
 import AutomationSwitches from '../board/AutomationSwitches.vue';
 import LoadState from '../ui/LoadState.vue';
-import { useConfigStore } from '../stores/config';
+import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useUiStore } from '../stores/ui';
 import BackfillSetting from './BackfillSetting.vue';
 import { useEnv } from './env';
 import NumberSetting from './NumberSetting.vue';
 import SettingsCard from './SettingsCard.vue';
 
-const config = useConfigStore();
+const workspace = useOpenWorkspaceStore();
 const ui = useUiStore();
 const { env, save } = useEnv();
 
@@ -35,7 +35,7 @@ const saveNumber = (row: NumberRow) => (n: number) => save({ [row.id]: n });
 
 <template>
   <SettingsCard title="Automation">
-    <AutomationSwitches v-if="config.server" />
+    <AutomationSwitches v-if="workspace.state" />
     <NumberSetting v-if="env.data.value" v-bind="PUSH" :value="Number(env.data.value[PUSH.id])" :save="saveNumber(PUSH)" />
   </SettingsCard>
   <LoadState :of="env" failed="The other settings could not be loaded.">
@@ -59,13 +59,13 @@ const saveNumber = (row: NumberRow) => (n: number) => save({ [row.id]: n });
       </span>
     </div>
   </SettingsCard>
-  <SettingsCard title="Older tasks">
+  <SettingsCard v-if="workspace.state" title="Older tasks">
     <BackfillSetting
-      label="Write missing titles" help="For tasks that have none." path="/api/tasks/generate-titles" total="total_without_title"
+      label="Write missing titles" help="For tasks that have none." :path="inWorkspace('/tasks/generate-titles')" total="total_without_title"
       many="Titles" none="Every task has a title."
     />
     <BackfillSetting
-      label="Write missing summaries" help="For finished tasks that have none." path="/api/tasks/generate-oversight" total="total_without_oversight"
+      label="Write missing summaries" help="For finished tasks that have none." :path="inWorkspace('/tasks/generate-oversight')" total="total_without_oversight"
       many="Summaries" none="Every finished task has a summary."
     />
   </SettingsCard>

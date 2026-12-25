@@ -53,7 +53,9 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   const { taskSource, routineSource, tasks, row: taskRow, changed } = usePaletteTasks(server.tasks.found, now);
   const chats = useChatSource(now);
   const docSource = useDocSource(server.docs.found);
-  const sources: PaletteSource[] = [taskSource, chats.source, useSpecSource(), useArtifactSource(now), routineSource, docSource];
+  const sources: PaletteSource[] = workspaces.activeId
+    ? [taskSource, chats.source, useSpecSource(), useArtifactSource(now), routineSource, docSource]
+    : [docSource];
 
   // --- Commands, pages and workspaces ---------------------------------------------
 
@@ -70,8 +72,8 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   const commands = computed<PaletteRow[]>(() => [
     ...beginnings.value,
     ...PAGES.map((p) => command(`page-${p.id}`, p.label, p.icon, () => router.push(p.to))),
-    command('terminal', dock.terminalOpen ? 'Close the terminal' : 'Open the terminal', 'terminal', () => dock.toggleTerminal(), 'terminal'),
-    ...(chatWindow.pageHasChat ? [] : [command('chat', chatWindow.open ? 'Close the chat window' : 'Open the chat window', 'chat', () => chatWindow.toggle(), 'chat')]),
+    ...(workspaces.activeId ? [command('terminal', dock.terminalOpen ? 'Close the terminal' : 'Open the terminal', 'terminal', () => dock.toggleTerminal(), 'terminal')] : []),
+    ...(!workspaces.activeId || chatWindow.pageHasChat ? [] : [command('chat', chatWindow.open ? 'Close the chat window' : 'Open the chat window', 'chat', () => chatWindow.toggle(), 'chat')]),
     ...workspaces.workspaces.filter((w) => !workspaces.isActive(w.id) && w.folders.length)
       .map((w) => command(`workspace-${w.id}`, `Open the workspace ${workspaces.nameOf(w.id)}`, 'folder', () => opening.run(w.id))),
     ...(workspaces.activeId ? [command('workspace-settings', 'Settings of this workspace', 'settings', () => { ui.editWorkspaceId = workspaces.activeId; })] : []),
@@ -115,7 +117,7 @@ export function usePaletteRows(text: Ref<string>, type: Ref<PaletteType>) {
   /** The sources that the groups are made of now. */
   const asked = computed(() => {
     if (type.value !== 'all') return sources.filter((s) => s.id === type.value);
-    return query.value ? sources : [taskSource, chats.source];
+    return query.value || !workspaces.activeId ? sources : [taskSource, chats.source];
   });
   const answers = computed(() => [
     { ...server.tasks, what: 'archived tasks', of: [taskSource, routineSource] },

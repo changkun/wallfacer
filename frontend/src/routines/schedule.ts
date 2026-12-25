@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import type { Task } from '../api/types';
 import { ago, every, instant, until } from '../lib/format';
 import { useAction } from '../ui/action';
+import { inWorkspace } from '../stores/openWorkspace';
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -31,11 +32,11 @@ export function lastRun(routine: Pick<Task, 'routine_last_fired_at'>, now: numbe
 export function useRoutineActions(changed?: () => unknown) {
   const key = (routine: Pick<Task, 'id'>) => routine.id;
   const setting = useAction(async (routine: Pick<Task, 'id'>, change: { interval_minutes?: number; enabled?: boolean }) => {
-    await api('PATCH', `/api/routines/${routine.id}/schedule`, change);
+    await api('PATCH', inWorkspace(`/routines/${routine.id}/schedule`), change);
     await changed?.();
   }, { failed: 'The routine was not changed.', key });
   const running = useAction(async (routine: Pick<Task, 'id'>) => {
-    await api('POST', `/api/routines/${routine.id}/trigger`);
+    await api('POST', inWorkspace(`/routines/${routine.id}/trigger`));
     await changed?.();
   }, { failed: 'The routine did not run.', done: 'The routine runs now. Its task appears on the board.', key });
   return {

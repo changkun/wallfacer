@@ -7,6 +7,7 @@ import { useResource, type Resource } from '../ui/resource';
 import { titleFrom } from './chatList';
 import { onKeptElsewhere, readKept, writeKept, type Kept } from './kept';
 import type { Turn } from './turn';
+import { inWorkspace } from '../stores/openWorkspace';
 
 /** The chat that begins with the next message. The server knows nothing of it yet. */
 export const NEW = 'new';
@@ -16,7 +17,7 @@ export const isNew = (key: string) => key === NEW || key.startsWith('task:');
 /** The task that a new chat will be about, or ''. */
 export const taskOfNew = (key: string) => (key.startsWith('task:') ? key.slice(5) : '');
 
-export const messagesUrl = (id: string, what = '') => `/api/agent/messages${what}?thread=${encodeURIComponent(id)}`;
+export const messagesUrl = (id: string, what = '') => inWorkspace(`/agent/messages${what}?thread=${encodeURIComponent(id)}`);
 
 export interface Message {
   text: string;

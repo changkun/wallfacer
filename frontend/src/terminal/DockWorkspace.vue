@@ -2,9 +2,12 @@
 // Dockable panel workspace shell. Wraps the RouterView page (the fixed center
 // "editor") and lays dockable panels around the four edges, each in a
 // resizable region. A maximized panel eclipses everything via an absolute
-// overlay. The live panel (terminal) is mounted once here and teleported into
-// its current region's mount point so its xterm + WebSocket survive moves.
-import { ref, computed, reactive, provide } from 'vue';
+// overlay. The live panel (terminal) is mounted once here for each workspace and
+// teleported into its current region's mount point so its xterm + WebSocket
+// survive moves.
+import { ref, computed, reactive, provide, watch } from 'vue';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
+import { useWorkspacesStore } from '../stores/workspaces';
 import TerminalPanel from './TerminalPanel.vue';
 import { useDockStore } from './dock';
 import { clampRegionSize } from './layout';
@@ -12,6 +15,8 @@ import { DOCK_DRAG_KEY, hitTestZone } from './drag';
 import type { DockRegion, PanelId } from './types';
 
 const dock = useDockStore();
+const workspace = useOpenWorkspaceStore();
+const workspaces = useWorkspacesStore();
 const wsEl = ref<HTMLElement | null>(null);
 
 // Mount points the panels teleport into. Each edge has one; `maxEl` hosts a
@@ -25,10 +30,19 @@ const regionEl: Record<DockRegion, typeof topEl> = {
   top: topEl, left: leftEl, right: rightEl, bottom: bottomEl,
 };
 
+// The panels are about a workspace. They come back when there is one.
 function occupied(region: DockRegion): boolean {
-  return dock.layout.regions[region] != null;
+  return workspace.id !== '' && dock.layout.regions[region] != null;
 }
-const maximized = computed(() => dock.maximized != null);
+const maximized = computed(() => workspace.id !== '' && dock.maximized != null);
+
+// The workspaces that the tab has shown. Their shells go on until they are ended
+// or the workspace is deleted.
+const visited = ref<string[]>([]);
+watch(() => workspace.id, (id) => { if (id && !visited.value.includes(id)) visited.value.push(id); }, { immediate: true });
+watch(() => workspaces.workspaces, (all) => {
+  visited.value = visited.value.filter((id) => id === workspace.id || all.some((w) => w.id === id));
+});
 
 // Live drag sizes: while dragging a gutter the size is driven locally (CSS only,
 // no store writes); the final value commits to the store on pointer-up.
@@ -170,7 +184,7 @@ function startResize(region: DockRegion, e: MouseEvent) {
     <!-- Maximized-panel overlay. Kept mounted (v-show) so its ref is stable. -->
     <div v-show="maximized" ref="maxEl" class="dock-max" />
 
-    <!-- Persistent panel host: mounted once, teleports into its current slot. -->
-    <TerminalPanel :target="terminalTarget" />
+    <!-- Persistent panel hosts: mounted once, teleport into their current slot. -->
+    <TerminalPanel v-for="id in visited" :key="id" :target="terminalTarget" :here="id === workspace.id" />
   </div>
 </template>

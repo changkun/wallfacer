@@ -4,13 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHead } from '@unhead/vue/client';
 import { h, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import type { ServerConfig, Task, Workspace } from '../api/types';
+import type { Task, Workspace } from '../api/types';
 import { useConnection } from '../lib/connection';
 import { useConfigStore } from '../stores/config';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useWorkspacesStore } from '../stores/workspaces';
 import { useToastStore } from '../ui/toast';
-import { FakeSocket, FakeStream, serve, settle, show, stores } from '../../tests/page';
+import { aWorkspace, FakeSocket, FakeStream, openWorkspace, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { useLiveTasks } from './useLiveTasks';
 import { usePageTitle } from './usePageTitle';
 import { useWorkspaceAddress } from './useWorkspaceAddress';
@@ -34,7 +35,7 @@ const task = { id: 'a', status: 'in_progress', title: 'A' } as Task;
 describe('the live tasks', () => {
   it('follow the stream', async () => {
     await use(useLiveTasks);
-    const stream = FakeStream.of('/api/tasks/stream');
+    const stream = FakeStream.of('/tasks/stream');
     stream.send('snapshot', [task]);
     stream.send('task-updated', { ...task, title: 'B' });
     expect(useTaskStore().tasks.map((t) => t.title)).toEqual(['B']);
@@ -42,27 +43,58 @@ describe('the live tasks', () => {
     expect(useTaskStore().tasks).toEqual([]);
   });
 
-  it('give way to those of a workspace that another tab has opened', async () => {
-    const server = serve({ 'GET /api/config': { workspace_id: 'two', workspaces: ['/srv/site'] } });
-    useConfigStore().server = { workspace_id: 'one', workspaces: ['/srv/app'] } as ServerConfig;
+  it('are those of the workspace that the tab goes to', async () => {
     await use(useLiveTasks);
-    const stream = FakeStream.of('/api/tasks/stream');
-    stream.send('snapshot', [task]);
-    stream.send('workspace', { id: 'one' });
-    expect(useTaskStore().tasks).toHaveLength(1);
-    stream.send('workspace', { id: 'two' });
+    FakeStream.of('/tasks/stream').send('snapshot', [task]);
+    openWorkspace('two', ['/srv/site']);
     expect(useTaskStore().tasks).toEqual([]);
-    await settle();
-    expect(useConfigStore().workspaceId).toBe('two');
-    expect(server.calls.map((c) => c.call)).toEqual(['GET /api/config']);
+    expect(FakeStream.held().map((s) => s.address)).toEqual(['/api/o/local/w/two/tasks/stream']);
+    FakeStream.held()[0].send('snapshot', [{ ...task, title: 'C' }]);
+    expect(useTaskStore().tasks.map((t) => t.title)).toEqual(['C']);
   });
 
   it('come with what goes on in the other workspaces', async () => {
-    useConfigStore().server = { workspace_id: 'one', workspaces: ['/srv/app'] } as ServerConfig;
     await use(useLiveTasks);
-    const groups = [{ key: 'k2', in_progress: 1, waiting: 0 }];
-    FakeStream.of('/api/tasks/stream').send('active_groups', groups);
-    expect(useConfigStore().server?.active_groups).toEqual(groups);
+    const counts = [{ workspace: 'two', in_progress: 1, waiting: 0 }];
+    FakeStream.of('/tasks/stream').send('counts', counts);
+    expect(useWorkspacesStore().counts).toEqual(counts);
+  });
+
+  const deleted = { 'GET /tasks/stream': new Refusal(404, 'There is no such workspace.', 'workspace_not_found') };
+  const toasts = () => useToastStore().toasts.map((t) => t.message);
+
+  it('end with the workspace when somebody deletes it, and the next one takes its place', async () => {
+    const [, two] = useWorkspacesStore().workspaces;
+    serve({
+      ...deleted, 'GET /api/workspaces': { workspaces: [two] },
+      'POST /api/workspaces/two/open': aWorkspace('two', two.folders), 'GET /tasks': [],
+    });
+    await use(useLiveTasks);
+    await settle();
+    expect(useWorkspacesStore().activeId).toBe('two');
+    expect(toasts()).toEqual(['The workspace app was deleted.']);
+  });
+
+  it('leave the tab without a workspace when there is no other', async () => {
+    serve({ ...deleted, 'GET /api/workspaces': { workspaces: [] } });
+    await use(useLiveTasks);
+    await settle();
+    expect(useWorkspacesStore().activeId).toBe('');
+  });
+
+  it('stay when only the stream was refused', async () => {
+    serve({ ...deleted, 'GET /api/workspaces': { workspaces: useWorkspacesStore().workspaces } });
+    await use(useLiveTasks);
+    await settle();
+    expect(useWorkspacesStore().activeId).toBe('one');
+    expect(toasts()).toEqual([]);
+  });
+
+  it('tell whether the server answers, also while no workspace is open', async () => {
+    openWorkspace('');
+    await use(useLiveTasks);
+    expect(FakeStream.held()).toEqual([]);
+    expect(useConnection().state).toBe('ok');
   });
 
   it('are out of date only once the server has been away for a moment', async () => {
@@ -86,70 +118,100 @@ describe('the live tasks', () => {
   });
 
   it('come with the settings of the server that was started again', async () => {
-    const server = serve({ 'GET /api/config': { workspace_id: 'one', workspaces: ['/srv/app'] } });
+    const server = serve({ 'GET /api/config': { autopush: true }, 'GET /': aWorkspace('one', ['/srv/app'], { parallel_limit: 9 }) });
     await use(useLiveTasks);
     expect(server.calls).toEqual([]);
     useConnection().now('reconnecting');
     useConnection().now('ok');
     await settle();
-    expect(server.calls.map((c) => c.call)).toEqual(['GET /api/config']);
+    expect(useConfigStore().server?.autopush).toBe(true);
+    expect(useOpenWorkspaceStore().state?.parallel_limit).toBe(9);
   });
 });
 
 describe('the address', () => {
-  const config = (id: string) => ({ workspace_id: id, workspaces: [`/srv/${id}`] }) as ServerConfig;
+  const list = () => ({ 'GET /api/workspaces': { workspaces: useWorkspacesStore().workspaces, folder_window: true } });
+  const opens = (id: string) => ({ [`POST /api/workspaces/${id}/open`]: aWorkspace(id, [`/srv/${id}`]), 'GET /tasks': [] });
+  const start = async (at: string, answers: Parameters<typeof serve>[0]) => {
+    openWorkspace('');
+    const server = serve({ ...list(), ...answers });
+    const page = await use(useWorkspaceAddress, at);
+    expect(page.got.value).toBe(false);
+    await useWorkspacesStore().list();
+    await settle();
+    return { ...page, opened: server.calls.map((c) => c.call).filter((c) => c.startsWith('POST')) };
+  };
+  const toasts = () => useToastStore().toasts.map((t) => t.message);
 
   it('names the workspace, and keeps the rest of itself', async () => {
     const { router } = await use(useWorkspaceAddress, '/docs/guide?q=a#limits');
-    useConfigStore().server = config('one');
+    openWorkspace('two');
     await settle();
-    expect(router.currentRoute.value.fullPath).toBe('/docs/guide?q=a&ws=one#limits');
+    expect(router.currentRoute.value.fullPath).toBe('/docs/guide?q=a&ws=two#limits');
     await router.push('/plan#top');
-    expect(router.currentRoute.value.fullPath).toBe('/plan?ws=one#top');
+    expect(router.currentRoute.value.fullPath).toBe('/plan?ws=two#top');
   });
 
   it('opens the workspace of a link', async () => {
-    const server = serve({ 'POST /api/workspaces/two/activate': config('two'), 'GET /api/tasks': [] });
-    const { got, router } = await use(useWorkspaceAddress, '/board?task=a&ws=two');
-    useConfigStore().server = config('one');
-    await settle();
-    await got.openAsked();
-    await settle();
-    expect(server.calls[0].call).toBe('POST /api/workspaces/two/activate');
+    const { got, router, opened } = await start('/board?task=a&ws=two', opens('two'));
+    expect(opened).toEqual(['POST /api/workspaces/two/open']);
     expect(router.currentRoute.value.fullPath).toBe('/board?task=a&ws=two');
+    expect(got.value).toBe(true);
+  });
+
+  it('opens the one that was opened last when it names none, and leaves out those without a folder', async () => {
+    useWorkspacesStore().workspaces.unshift({ id: 'old', name: 'old', folders: [] as string[] } as Workspace);
+    const { router } = await start('/board', opens('one'));
+    expect(useWorkspacesStore().activeId).toBe('one');
+    expect(router.currentRoute.value.fullPath).toBe('/board?ws=one');
   });
 
   it('keeps what a link names, although a page empties itself for another workspace', async () => {
-    serve({ 'POST /api/workspaces/two/activate': config('two'), 'GET /api/tasks': [] });
+    openWorkspace('');
+    serve({ ...list(), ...opens('two') });
     const page = { setup() {
       const router = useRouter();
-      watch(() => useConfigStore().foldersKey, (_now, before) => { if (before) void router.push('/plan'); });
+      watch(() => useOpenWorkspaceStore().foldersKey, () => { void router.push('/plan'); });
       return () => null;
     } };
-    let got!: ReturnType<typeof useWorkspaceAddress>;
     const { router } = await show({ setup() {
-      got = useWorkspaceAddress();
-      return () => (got.opening.value ? null : h(page));
+      const ready = useWorkspaceAddress();
+      return () => (ready.value ? h(page) : null);
     } }, { pinia, at: '/plan?spec=specs/a.md&ws=two' });
-    useConfigStore().server = config('one');
-    await settle();
-    await got.openAsked();
+    await useWorkspacesStore().list();
     await settle();
     expect(router.currentRoute.value.query).toEqual({ spec: 'specs/a.md', ws: 'two' });
-    expect(got.opening.value).toBe(false);
   });
 
-  it('says when a link names a workspace that is not here', async () => {
-    useConfigStore().server = config('one');
-    const { got } = await use(useWorkspaceAddress, '/board?ws=gone');
-    await got.openAsked();
-    expect(useToastStore().toasts.map((t) => t.message)).toEqual(['The workspace of this link does not exist here.']);
+  it('says when a link names a workspace that is not here, and opens the last one', async () => {
+    await start('/board?ws=gone', opens('one'));
+    expect(toasts()).toEqual(['The workspace of this link does not exist here.']);
+    expect(useWorkspacesStore().activeId).toBe('one');
+  });
+
+  it('says when the workspace cannot be opened, and leaves the choice to the person', async () => {
+    const { got } = await start('/board?ws=two', { ...opens('one'), 'POST /api/workspaces/two/open': new Refusal(500, 'The disk is gone.') });
+    expect(toasts()).toEqual(['The workspace of this link was not opened. The disk is gone.']);
+    expect([useWorkspacesStore().activeId, got.value]).toEqual(['one', true]);
+  });
+
+  it('waits for the list, and shows a page when it cannot be had', async () => {
+    let up = false;
+    openWorkspace('');
+    serve({ ...opens('one'), 'GET /api/workspaces': () => (up ? { workspaces: [{ id: 'one', name: 'app', folders: ['/srv/app'] }] } : new Refusal(500, 'broken')) });
+    const { got } = await use(useWorkspaceAddress, '/board');
+    await useWorkspacesStore().list();
+    expect(got.value).toBe(true);
+    up = true;
+    await useWorkspacesStore().list();
+    await settle();
+    expect(useWorkspacesStore().activeId).toBe('one');
   });
 });
 
 it('the title counts the running tasks and names the page and the workspace', async () => {
   const head = createHead();
-  useConfigStore().server = { workspace_id: 'one' } as ServerConfig;
+  openWorkspace();
   const titled = {
     setup() { usePageTitle(); return () => null; },
   };

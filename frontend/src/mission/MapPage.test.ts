@@ -30,7 +30,7 @@ let pinia: ReturnType<typeof stores>;
 beforeEach(() => { pinia = stores(); });
 
 async function open(answers: Parameters<typeof serve>[0] = {}, tasks = [backlog, finished, routine]) {
-  const server = serve({ 'GET /api/graph': GRAPH, 'GET /api/config': {}, 'GET /api/specs/tree': treeOf(treeNode('Login'), treeNode('Logout')), 'POST /api/specs/transition': {}, ...answers });
+  const server = serve({ 'GET /graph': GRAPH, 'GET /api/config': {}, 'GET /specs/tree': treeOf(treeNode('Login'), treeNode('Logout')), 'POST /specs/transition': {}, ...answers });
   useTaskStore().replace(tasks);
   const page = await show(MapPage, { pinia, at: '/mission' });
   return { ...page, server };
@@ -76,36 +76,36 @@ test('a search without a result says so', async () => {
 });
 
 test('a graph that could not be loaded is not called empty', async () => {
-  await open({ 'GET /api/graph': new Refusal(500, 'The specs could not be read.') });
+  await open({ 'GET /graph': new Refusal(500, 'The specs could not be read.') });
   expect(alerts()[0]).toContain('The graph could not be loaded. The specs could not be read.');
   expect(document.body.textContent).not.toContain('There are no specs');
 });
 
 test('lists that the server leaves out are empty ones', async () => {
-  await open({ 'GET /api/graph': { nodes: null, edges: null, critical_path: null, blocked: null } });
+  await open({ 'GET /graph': { nodes: null, edges: null, critical_path: null, blocked: null } });
   expect(document.body.textContent).toContain('There are no specs and no tasks yet.');
 });
 
 test('a spec is validated under its own path, in its own folder, and the graph follows', async () => {
   let status = 'drafted';
   const { server } = await open({
-    'GET /api/specs/tree': () => treeOf(treeNode('Login'), treeNode('Logout', { spec: { title: 'Logout', status } })),
-    'POST /api/specs/transition': () => { status = 'validated'; return {}; },
+    'GET /specs/tree': () => treeOf(treeNode('Login'), treeNode('Logout', { spec: { title: 'Logout', status } })),
+    'POST /specs/transition': () => { status = 'validated'; return {}; },
   });
-  const before = server.sent('GET /api/graph').length;
+  const before = server.sent('GET /graph').length;
   await select('Logout');
   await press('Validate', details());
-  expect(server.sent('POST /api/specs/transition')).toEqual([{ action: 'validate', path: 'specs/Logout.md', workspace: '/repo' }]);
-  expect(server.sent('GET /api/graph')).toHaveLength(before + 1);
+  expect(server.sent('POST /specs/transition')).toEqual([{ action: 'validate', path: 'specs/Logout.md', workspace: '/repo' }]);
+  expect(server.sent('GET /graph')).toHaveLength(before + 1);
 });
 
 test('dispatching asks, makes a task and leads to it', async () => {
-  const { server, router } = await open({ 'POST /api/specs/transition': { dispatched: [{ spec_path: 'specs/Login.md', task_id: 't9' }], errors: [] } });
+  const { server, router } = await open({ 'POST /specs/transition': { dispatched: [{ spec_path: 'specs/Login.md', task_id: 't9' }], errors: [] } });
   await select('Login');
   await press('Dispatch', details());
   useDialogStore().accept();
   await settle();
-  expect(server.sent('POST /api/specs/transition')).toEqual([{ action: 'dispatch', paths: ['specs/Login.md'], workspace: '/repo', run: false }]);
+  expect(server.sent('POST /specs/transition')).toEqual([{ action: 'dispatch', paths: ['specs/Login.md'], workspace: '/repo', run: false }]);
   useToastStore().toasts[0].action!.run();
   await settle();
   expect(router.currentRoute.value.fullPath).toContain('task=t9');
@@ -115,58 +115,58 @@ test('of two specs at the same path, the one that was selected is changed and op
   const at = (folder: string) => spec('Login', 'drafted', { id: `spec:${folder}/specs/Login.md`, label: `Login of ${folder}`, workspace: folder, available_actions: ['validate'] });
   const group = (workspace: string) => ({ workspace, label: workspace.slice(1), nodes: [treeNode('Login', { workspace })], progress: {} });
   const { server, router } = await open({
-    'GET /api/graph': { nodes: [at('/api'), at('/web')], edges: [], critical_path: [], blocked: [] },
-    'GET /api/specs/tree': { nodes: [], groups: [group('/api'), group('/web')] },
+    'GET /graph': { nodes: [at('/api'), at('/web')], edges: [], critical_path: [], blocked: [] },
+    'GET /specs/tree': { nodes: [], groups: [group('/api'), group('/web')] },
   });
   await select('Login of /web');
   await press('Validate', details());
-  expect(server.sent('POST /api/specs/transition')).toEqual([{ action: 'validate', path: 'specs/Login.md', workspace: '/web' }]);
+  expect(server.sent('POST /specs/transition')).toEqual([{ action: 'validate', path: 'specs/Login.md', workspace: '/web' }]);
   await press('Open in Plan', details());
   expect(router.currentRoute.value.query).toEqual({ spec: 'specs/Login.md', folder: '/web' });
 });
 
 test('before a dispatch, the specs that should come first are named', async () => {
-  const { server } = await open({ 'GET /api/specs/tree': treeOf(treeNode('Login', { blocked_by: ['specs/Logout.md'] }), treeNode('Logout')) });
+  const { server } = await open({ 'GET /specs/tree': treeOf(treeNode('Login', { blocked_by: ['specs/Logout.md'] }), treeNode('Logout')) });
   await select('Login');
   await press('Dispatch', details());
   expect(useDialogStore().active!.message).toContain('“Logout” has to come first');
-  expect(server.sent('POST /api/specs/transition')).toEqual([]);
+  expect(server.sent('POST /specs/transition')).toEqual([]);
 });
 
 test('undispatching says that a task which still runs is cancelled', async () => {
   const { server } = await open({
-    'GET /api/graph': { ...GRAPH, nodes: [spec('Login', 'validated', { available_actions: ['undispatch'] })], edges: [], critical_path: [], blocked: [] },
-    'GET /api/specs/tree': treeOf(treeNode('Login', { spec: { title: 'Login', status: 'validated', dispatched_task_id: 't1' } })), 'GET /api/tasks/t1': backlog,
+    'GET /graph': { ...GRAPH, nodes: [spec('Login', 'validated', { available_actions: ['undispatch'] })], edges: [], critical_path: [], blocked: [] },
+    'GET /specs/tree': treeOf(treeNode('Login', { spec: { title: 'Login', status: 'validated', dispatched_task_id: 't1' } })), 'GET /tasks/t1': backlog,
   });
   await select('Login');
   await press('Undispatch', details());
   expect(useDialogStore().active!.message).toContain('Its task is cancelled');
   useDialogStore().accept();
   await settle();
-  expect(server.sent('POST /api/specs/transition')).toEqual([{ action: 'undispatch', paths: ['specs/Login.md'], workspace: '/repo' }]);
+  expect(server.sent('POST /specs/transition')).toEqual([{ action: 'undispatch', paths: ['specs/Login.md'], workspace: '/repo' }]);
 });
 
 test('a spec that changes elsewhere changes in the graph', async () => {
   const { server } = await open();
-  const before = server.sent('GET /api/graph').length;
-  FakeStream.of('/api/specs/stream').send('snapshot', treeOf(treeNode('Login'), treeNode('Logout', { spec: { title: 'Logout', status: 'complete' } })));
+  const before = server.sent('GET /graph').length;
+  FakeStream.of('/specs/stream').send('snapshot', treeOf(treeNode('Login'), treeNode('Logout', { spec: { title: 'Logout', status: 'complete' } })));
   await settle();
-  expect(server.sent('GET /api/graph')).toHaveLength(before + 1);
+  expect(server.sent('GET /graph')).toHaveLength(before + 1);
 });
 
 test('a task offers what its card on the board offers', async () => {
-  const { server } = await open({ 'PATCH /api/tasks/t1': { ...backlog, status: 'in_progress' } });
+  const { server } = await open({ 'PATCH /tasks/t1': { ...backlog, status: 'in_progress' } });
   await select('Add the page');
   await press('Start', details());
-  expect(server.sent('PATCH /api/tasks/t1')).toEqual([{ status: 'in_progress' }]);
+  expect(server.sent('PATCH /tasks/t1')).toEqual([{ status: 'in_progress' }]);
 });
 
 test('a routine can be run, and is not offered a start', async () => {
-  const { server } = await open({ 'POST /api/routines/t3/trigger': {} });
+  const { server } = await open({ 'POST /routines/t3/trigger': {} });
   await select('Audit the packages');
   expect(() => control('Start', details())).toThrow();
   await press('Run now', details());
-  expect(server.sent('POST /api/routines/t3/trigger')).toHaveLength(1);
+  expect(server.sent('POST /routines/t3/trigger')).toHaveLength(1);
 });
 
 test('the details lead to what a spec waits for', async () => {
@@ -190,7 +190,7 @@ test('the keyboard walks through the graph and selects', async () => {
 });
 
 test('the text of a spec opens in a dialog, without its header fields', async () => {
-  await open({ 'GET /api/explorer/file': '---\ntitle: Login\nstatus: validated\n---\n# Login\n\nPeople sign in.' });
+  await open({ 'GET /explorer/file': '---\ntitle: Login\nstatus: validated\n---\n# Login\n\nPeople sign in.' });
   await select('Login');
   await press('Open', details());
   const dialog = document.querySelector('[role="dialog"]')!;
@@ -210,7 +210,7 @@ test('a spec is discussed in the chat, which then talks about it', async () => {
 
 test('a double click opens a task, also one that is not on the board', async () => {
   const old = aTask({ id: 't8', title: 'Put away', status: 'failed', archived: true });
-  await open({ 'GET /api/graph': { ...GRAPH, nodes: [node(old)] }, 'GET /api/tasks/t8': old, 'GET /api/tasks/t8/events': [], 'GET /api/tasks/t8/spans': { spans: [] }, 'GET /api/tasks/t8/turn-usage': [] });
+  await open({ 'GET /graph': { ...GRAPH, nodes: [node(old)] }, 'GET /tasks/t8': old, 'GET /tasks/t8/events': [], 'GET /tasks/t8/spans': { spans: [] }, 'GET /tasks/t8/turn-usage': [] });
   mark('Put away').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
   await settle();
   expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Put away');
@@ -218,7 +218,7 @@ test('a double click opens a task, also one that is not on the board', async () 
 
 test('what is archived is an outline, and the details and the legend say so', async () => {
   const old = aTask({ id: 't8', title: 'Put away', status: 'failed', archived: true });
-  await open({ 'GET /api/graph': { ...GRAPH, nodes: [...GRAPH.nodes!, node(old, { archived: true })] } });
+  await open({ 'GET /graph': { ...GRAPH, nodes: [...GRAPH.nodes!, node(old, { archived: true })] } });
   expect(mark('Put away').getAttribute('aria-label')).toMatch(/failed, archived/);
   expect(mark('Put away').classList).toContain('graph__node--archived');
   expect(mark('Login').classList).not.toContain('graph__node--archived');
@@ -229,8 +229,8 @@ test('what is archived is an outline, and the details and the legend say so', as
 
 test('the graph follows a task that changes elsewhere', async () => {
   const { server } = await open();
-  const before = server.sent('GET /api/graph').length;
+  const before = server.sent('GET /graph').length;
   useTaskStore().put({ ...backlog, status: 'in_progress' });
   await settle();
-  expect(server.sent('GET /api/graph')).toHaveLength(before + 1);
+  expect(server.sent('GET /graph')).toHaveLength(before + 1);
 });

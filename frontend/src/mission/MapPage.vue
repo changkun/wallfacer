@@ -9,7 +9,7 @@ import { useChatWindowStore } from '../chat/chatWindow';
 import { getStored, setStored } from '../lib/storage';
 import { useSse } from '../lib/useSse';
 import { useSpecLink } from '../plan/useSpecLink';
-import { useConfigStore } from '../stores/config';
+import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useSpecStore, type Spec } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
 import TaskDialog from '../task/open/TaskDialog.vue';
@@ -26,7 +26,7 @@ import NodeList from './NodeList.vue';
 import SpecDialog from './SpecDialog.vue';
 import StateFilter from './StateFilter.vue';
 
-const config = useConfigStore();
+const workspace = useOpenWorkspaceStore();
 const tasks = useTaskStore();
 const specs = useSpecStore();
 const chat = useChatWindowStore();
@@ -35,16 +35,16 @@ const router = useRouter();
 const specLink = useSpecLink();
 
 const archived = ref(false);
-useSse({ url: '/api/specs/stream', listeners: { snapshot: (data) => specs.applyTree(data as SpecTree) } });
+useSse({ url: () => inWorkspace('/specs/stream'), listeners: { snapshot: (data) => specs.applyTree(data as SpecTree) } });
 void specs.fetchTree();
 // The server works the graph out from the specs and the tasks. What the streams
 // tell of them is a reason to ask again.
-const answer = useResource((signal) => api<Answer>('GET', `/api/graph${archived.value ? '?archived=1' : ''}`, undefined, signal), {
+const answer = useResource((signal) => api<Answer>('GET', inWorkspace(`/graph${archived.value ? '?archived=1' : ''}`), undefined, signal), {
   reloadOn: [
     archived, () => specs.tree.map((s) => [s.path, s.spec.title, s.spec.status, s.spec.dispatched_task_id, s.spec.depends_on].join()).join(),
     () => tasks.tasks.map((t) => [t.id, t.status, t.title, t.depends_on].join()).join(),
   ],
-  forgetOn: [() => config.foldersKey],
+  forgetOn: [() => workspace.foldersKey],
 });
 const graph = computed(() => graphOf(answer.data.value ?? { nodes: [], edges: [], critical_path: [], blocked: [] }, tasks.find));
 const states = computed(() => statesIn(graph.value));
@@ -104,7 +104,7 @@ function discuss(path: string, folder?: string) {
   chat.show();
 }
 
-watch(() => config.foldersKey, (_now, before) => {
+watch(() => workspace.foldersKey, (_now, before) => {
   selected.value = null;
   if (before) void specs.fetchTree();
 });

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Refusal, serve, settle, stores } from '../../tests/page';
+import { openWorkspace, Refusal, serve, settle, stores } from '../../tests/page';
 import type { Task } from '../api/types';
 import { aTask } from '../../tests/task';
 import { useTaskStore } from './tasks';
@@ -41,7 +41,7 @@ describe('the list', () => {
 
   it('says why it could not be loaded, and keeps what it has', async () => {
     tasks.replace([aTask({ id: 'a' })]);
-    serve({ 'GET /api/tasks': new Refusal(500, 'The disk is gone.') });
+    serve({ 'GET /tasks': new Refusal(500, 'The disk is gone.') });
     await tasks.refresh();
     expect(tasks.error).toBe('The disk is gone.');
     expect(ids()).toBe('a');
@@ -49,7 +49,7 @@ describe('the list', () => {
 
   it('takes what the stream brought over an older answer', async () => {
     const { answer, give } = later<unknown>();
-    serve({ 'GET /api/tasks': () => answer });
+    serve({ 'GET /tasks': () => answer });
     tasks.replace([aTask({ id: 'a' }), aTask({ id: 'gone' })]);
     const done = tasks.refresh();
     tasks.put(aTask({ id: 'a', status: 'in_progress' }));
@@ -63,9 +63,9 @@ describe('the list', () => {
 
   it('drops the answer of a workspace that is no longer open', async () => {
     const { answer, give } = later<unknown>();
-    serve({ 'GET /api/tasks': () => answer });
+    serve({ 'GET /tasks': () => answer });
     const done = tasks.refresh();
-    tasks.clear();
+    openWorkspace('two');
     give([aTask({ id: 'a' })]);
     await done;
     expect(ids()).toBe('');
@@ -75,7 +75,7 @@ describe('the list', () => {
 
 describe('a task that is asked for', () => {
   it('is loaded once when it is not in the list', async () => {
-    const server = serve({ 'GET /api/tasks/old': aTask({ id: 'old', archived: true, status: 'done' }) });
+    const server = serve({ 'GET /tasks/old': aTask({ id: 'old', archived: true, status: 'done' }) });
     const [one, two] = await Promise.all([tasks.load('old'), tasks.load('old')]);
     await tasks.load('old');
     expect(one).toEqual(two);
@@ -85,7 +85,7 @@ describe('a task that is asked for', () => {
   });
 
   it('is null when there is none, and an error when the server fails', async () => {
-    serve({ 'GET /api/tasks/x': new Refusal(404, 'No such task.'), 'GET /api/tasks/y': new Refusal(500, 'The disk is gone.') });
+    serve({ 'GET /tasks/x': new Refusal(404, 'No such task.'), 'GET /tasks/y': new Refusal(500, 'The disk is gone.') });
     expect(await tasks.load('x')).toBeNull();
     expect(tasks.find('x')).toBeNull();
     await expect(tasks.load('y')).rejects.toThrow('The disk is gone.');
@@ -94,7 +94,7 @@ describe('a task that is asked for', () => {
 
   it('keeps a newer state that the stream brought meanwhile', async () => {
     const { answer, give } = later<unknown>();
-    serve({ 'GET /api/tasks/a': () => answer });
+    serve({ 'GET /tasks/a': () => answer });
     const asked = tasks.load('a');
     tasks.put(aTask({ id: 'a', status: 'waiting' }));
     give(aTask({ id: 'a', status: 'in_progress' }));
@@ -103,9 +103,9 @@ describe('a task that is asked for', () => {
   });
 
   it('is forgotten with the workspace', async () => {
-    serve({ 'GET /api/tasks/old': aTask({ id: 'old', archived: true }) });
+    serve({ 'GET /tasks/old': aTask({ id: 'old', archived: true }) });
     await tasks.load('old');
-    tasks.clear();
+    openWorkspace('two');
     await settle();
     expect(tasks.find('old')).toBeUndefined();
   });
@@ -144,13 +144,13 @@ describe('the archive and the trash', () => {
   });
 
   it('is not changed by looking at an archived task', async () => {
-    serve({ 'GET /api/tasks/old': aTask({ id: 'old', archived: true }) });
+    serve({ 'GET /tasks/old': aTask({ id: 'old', archived: true }) });
     await tasks.load('old');
     expect(tasks.archiveChanges).toBe(0);
   });
 
   it('keeps a deleted task off the board', async () => {
-    serve({ 'GET /api/tasks/x': { ...aTask({ id: 'x' }), deleted_at: new Date().toISOString() } });
+    serve({ 'GET /tasks/x': { ...aTask({ id: 'x' }), deleted_at: new Date().toISOString() } });
     expect((await tasks.load('x'))?.deleted_at).toBeTruthy();
     expect(ids()).toBe('');
     expect(tasks.find('x')?.deleted_at).toBeTruthy();

@@ -4,6 +4,7 @@
 import { computed, ref } from 'vue';
 import { api } from '../api/client';
 import type { Task } from '../api/types';
+import { inWorkspace } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
@@ -26,7 +27,7 @@ const problem = computed(() => problemOf(form.value));
 const fields = ref<InstanceType<typeof TaskForm> | null>(null);
 
 const saving = useAction(
-  () => tasks.send(props.task.id, api<Task>('PATCH', `/api/tasks/${props.task.id}`, changes.value)),
+  () => tasks.send(props.task.id, api<Task>('PATCH', inWorkspace(`/tasks/${props.task.id}`), changes.value)),
   { failed: 'The task was not changed.', inline: true },
 );
 async function save() {

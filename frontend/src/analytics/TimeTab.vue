@@ -11,7 +11,7 @@ import { useOfPeriod } from './period';
 
 const props = defineProps<{ days: number }>();
 
-const times = useOfPeriod<Times>('/api/debug/spans', () => props.days);
+const times = useOfPeriod<Times>('/debug/spans', () => props.days);
 
 // In the order in which a task goes through them.
 const STEPS: Record<string, { name: string; about: string }> = {

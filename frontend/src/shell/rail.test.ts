@@ -13,7 +13,7 @@ const task = (id: string, status: string) => ({ id, status, title: id, updated_a
 let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
-  serve({ 'GET /api/git/status': [] });
+  serve({ 'GET /git/status': [] });
 });
 const rail = (props: { collapsed: boolean }, at = '/board') =>
   show(AppRail, { pinia, props, at });
@@ -64,9 +64,9 @@ describe('the rail', () => {
 
   it('opens the chat in which an agent answers', async () => {
     serve({
-      'GET /api/git/status': [],
-      'GET /api/agent/sessions': { threads: [{ id: 'c1', name: 'Release plan' }], active_id: '', busy_thread_id: 'c1' },
-      'GET /api/agent/messages': [], 'PATCH /api/agent/sessions/c1': {},
+      'GET /git/status': [],
+      'GET /agent/sessions': { threads: [{ id: 'c1', name: 'Release plan' }], active_id: '', busy_thread_id: 'c1' },
+      'GET /agent/messages': [], 'PATCH /agent/sessions/c1': {},
     });
     const { router } = await rail({ collapsed: false }, '/plan');
     control(/^Chat\. Answering in “Release plan”/).click();

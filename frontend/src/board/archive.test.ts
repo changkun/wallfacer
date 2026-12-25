@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Refusal, alerts, connection, gone, press, serve, settle, show, stores } from '../../tests/page';
+import { alerts, connection, gone, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { aTask } from '../../tests/task';
-import type { ServerConfig } from '../api/types';
-import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import Toaster from '../ui/Toaster.vue';
 import ArchivedTasks from './ArchivedTasks.vue';
@@ -18,8 +16,8 @@ const later = async (check: () => void) => { await vi.waitFor(check, { timeout: 
 describe('the archive', () => {
   const old = (n: number) => aTask({ id: `z${n}`, title: `Old ${n}`, status: 'done', archived: true });
   const opened = (answer: unknown) => {
-    const server = serve({ 'GET /api/tasks': answer });
-    return { asked: () => server.calls.filter((c) => c.call === 'GET /api/tasks').map((c) => c.query) };
+    const server = serve({ 'GET /tasks': answer });
+    return { asked: () => server.calls.filter((c) => c.call === 'GET /tasks').map((c) => c.query) };
   };
 
   it('is loaded once it is opened, and in pages', async () => {
@@ -36,13 +34,13 @@ describe('the archive', () => {
   });
 
   it('shows nothing that was asked for in another workspace', async () => {
-    useConfigStore().server = { workspace_id: 'one' } as ServerConfig;
+    openWorkspace();
     let answer!: (page: unknown) => void;
     opened(() => new Promise((resolve) => { answer = resolve; }));
     await show(ArchivedTasks, { pinia });
     await press('Archived tasks');
     await later(() => expect(answer).toBeTruthy());
-    useConfigStore().server = { workspace_id: 'two' } as ServerConfig;
+    openWorkspace('two');
     await settle();
     answer({ tasks: [old(1)], next: '', total: 1 });
     await settle();
@@ -94,20 +92,20 @@ describe('the trash', () => {
   it('says when a task was deleted and until when it is kept, and puts it back', async () => {
     let deleted = [{ ...aTask({ id: 'd', title: 'Greet', updated_at: at(-30) }), deleted_at: at(-2), purge_at: at(5.01) }];
     const server = serve({
-      'GET /api/tasks/deleted': () => deleted,
-      'PATCH /api/tasks/d': () => { deleted = []; return aTask({ id: 'd', title: 'Greet' }); },
+      'GET /tasks/deleted': () => deleted,
+      'PATCH /tasks/d': () => { deleted = []; return aTask({ id: 'd', title: 'Greet' }); },
     });
     await show({ components: { TrashDialog, Toaster }, template: '<TrashDialog open /><Toaster />' }, { pinia });
     expect(says()).toMatch(/Greet\s*Deleted 2d ago\s*·\s*gone for good in 5d/);
     await press('Restore “Greet”');
-    expect(server.sent('PATCH /api/tasks/d')).toEqual([{ deleted: false }]);
+    expect(server.sent('PATCH /tasks/d')).toEqual([{ deleted: false }]);
     expect(says()).toContain('The trash is empty.');
     expect(says()).toContain('“Greet” is back on the board.');
     expect(useTaskStore().find('d')?.title).toBe('Greet');
   });
 
   it('is not empty when it cannot be loaded', async () => {
-    serve({ 'GET /api/tasks/deleted': new Refusal(500, 'The disk is full.') });
+    serve({ 'GET /tasks/deleted': new Refusal(500, 'The disk is full.') });
     await show(TrashDialog, { pinia, props: { open: true } });
     expect(alerts().join()).toContain('The trash could not be loaded. The disk is full.');
     expect(says()).not.toContain('The trash is empty.');
@@ -120,12 +118,12 @@ describe('a routine', () => {
   });
 
   it('says when it runs, and can be paused and run at once', async () => {
-    const server = serve({ 'PATCH /api/routines/r/schedule': routine({ routine_enabled: false }), 'POST /api/routines/r/trigger': { queued: true } });
+    const server = serve({ 'PATCH /routines/r/schedule': routine({ routine_enabled: false }), 'POST /routines/r/trigger': { queued: true } });
     await show(RoutineCard, { pinia, props: { task: routine() } });
     expect(says()).toContain('in 30m');
     await press('Runs “Tidy up” on schedule');
-    expect(server.sent('PATCH /api/routines/r/schedule')).toEqual([{ enabled: false }]);
+    expect(server.sent('PATCH /routines/r/schedule')).toEqual([{ enabled: false }]);
     await press('Run now');
-    expect(server.calls.map((c) => c.call)).toContain('POST /api/routines/r/trigger');
+    expect(server.calls.map((c) => c.call)).toContain('POST /routines/r/trigger');
   });
 });

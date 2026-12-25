@@ -12,11 +12,12 @@ import { useResource } from '../../ui/resource';
 import { parseDiff } from './diff';
 import DiffFileView from './DiffFileView.vue';
 import OpenSection from './OpenSection.vue';
+import { inWorkspace } from '../../stores/openWorkspace';
 
 const props = defineProps<{ task: Task }>();
 const now = useNow();
 const commits = useResource(
-  async (signal) => (await api<TaskCommit[] | null>('GET', `/api/tasks/${props.task.id}/commits`, undefined, signal)) ?? [],
+  async (signal) => (await api<TaskCommit[] | null>('GET', inWorkspace(`/tasks/${props.task.id}/commits`), undefined, signal)) ?? [],
   { reloadOn: [() => props.task.updated_at] },
 );
 const several = computed(() => new Set(commits.data.value?.map((c) => c.repository)).size > 1);

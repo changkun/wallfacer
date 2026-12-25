@@ -6,9 +6,9 @@ import { computed, ref, watch } from 'vue';
 import { api } from '../api/client';
 import { basename, parentOf } from '../lib/paths';
 import { getStored, removeStored, setStored } from '../lib/storage';
-import { useConfigStore } from '../stores/config';
 import { useDialogStore } from '../ui/dialog';
 import { hasChanged, isGone, readFile, saveFile, whyNot } from './file';
+import { inWorkspace, useOpenWorkspaceStore } from '../stores/openWorkspace';
 
 export const BOARD_TAB_ID = 'board';
 
@@ -48,13 +48,13 @@ function newTab(path: string, workspace: string, preview: boolean): FileTab {
 const edited = (tab: FileTab) => tab.text !== tab.saved;
 
 export const useEditorTabsStore = defineStore('editorTabs', () => {
-  const config = useConfigStore();
+  const workspace = useOpenWorkspaceStore();
   const dialog = useDialogStore();
 
   // A file of another workspace stays open, with its text, until that
   // workspace is opened again: the server gives and takes files of the open one.
   const all = ref<FileTab[]>([]);
-  const tabs = computed(() => all.value.filter((t) => config.folders.includes(t.workspace)));
+  const tabs = computed(() => all.value.filter((t) => workspace.folders.includes(t.workspace)));
   const chosen = ref(BOARD_TAB_ID);
   const find = (path: string) => tabs.value.find((t) => t.path === path);
   const activeId = computed<string>({
@@ -66,10 +66,10 @@ export const useEditorTabsStore = defineStore('editorTabs', () => {
 
   /** The folders in which the server makes a commit of each save. */
   const repositories = ref<string[]>([]);
-  watch(() => tabs.value.length > 0 && config.foldersKey, async (needed) => {
+  watch(() => tabs.value.length > 0 && workspace.foldersKey, async (needed) => {
     if (!needed) return;
     try {
-      const folders = await api<{ path: string; is_git_repo: boolean }[]>('GET', '/api/git/status');
+      const folders = await api<{ path: string; is_git_repo: boolean }[]>('GET', inWorkspace('/git/status'));
       repositories.value = folders.filter((f) => f.is_git_repo).map((f) => f.path);
     } catch { /* Then the editor says nothing about commits. */ }
   });

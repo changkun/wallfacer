@@ -13,6 +13,7 @@ import LoadState from '../../ui/LoadState.vue';
 import MarkdownField from '../../ui/markdown/MarkdownField.vue';
 import { useResource } from '../../ui/resource';
 import { loadPull } from '../pull';
+import { inWorkspace } from '../../stores/openWorkspace';
 
 const props = defineProps<{ task: Task }>();
 
@@ -37,7 +38,7 @@ const TONE: Record<string, string> = { open: 'ok', merged: 'pub', closed: 'neutr
 const word = computed(() => (current.value?.draft && current.value.state === 'open' ? 'draft' : current.value?.state));
 
 const creating = useAction(async () => {
-  const made = await api<TaskPull>('POST', `/api/tasks/${props.task.id}/pr`, {});
+  const made = await api<TaskPull>('POST', inWorkspace(`/tasks/${props.task.id}/pr`), {});
   pull.data.value = { ...(state.value ?? NONE), pull_request: made };
 }, { failed: 'No pull request was opened.', inline: true });
 
@@ -45,7 +46,7 @@ const push = computed(() => `git push origin ${state.value?.branch}`);
 
 const comment = ref('');
 const commenting = useAction(
-  () => api('POST', `/api/tasks/${props.task.id}/pr/comment`, { body: comment.value.trim() }),
+  () => api('POST', inWorkspace(`/tasks/${props.task.id}/pr/comment`), { body: comment.value.trim() }),
   { failed: 'The comment was not posted.', done: 'The comment is on the pull request.', inline: true },
 );
 async function post() {

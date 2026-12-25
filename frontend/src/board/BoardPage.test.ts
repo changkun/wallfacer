@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { h, ref } from 'vue';
-import { alerts, control, field, fill, press, Refusal, serve, settle, show, stores } from '../../tests/page';
+import { alerts, control, field, fill, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { aTask } from '../../tests/task';
-import type { ServerConfig, Task } from '../api/types';
-import { useConfigStore } from '../stores/config';
+import type { Task } from '../api/types';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
@@ -17,7 +16,7 @@ let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
   sessionStorage.clear();
-  useConfigStore().server = { workspaces: ['/repo'], max_parallel: 5, autoimplement: true } as ServerConfig;
+  openWorkspace('one', ['/repo'], { automation: { autoimplement: true, autotest: false, autosubmit: false, autosync: false, review: false } });
 });
 const board = (tasks: Partial<Task>[], at?: string) => {
   useTaskStore().replace(tasks.map((t) => aTask({ title: `Task ${t.id}`, ...t })));
@@ -40,16 +39,16 @@ describe('the board', () => {
 
   it('asks for the behind counts and the pull requests of all cards at once', async () => {
     const server = serve({
-      'GET /api/tasks/behind': { behind: { w: 2 } }, 'GET /api/tasks/pulls': { pulls: { w: { number: 7, state: 'open' } } },
+      'GET /tasks/behind': { behind: { w: 2 } }, 'GET /tasks/pulls': { pulls: { w: { number: 7, state: 'open' } } },
     });
     await board([{ id: 'w', status: 'waiting', branch_name: 'task/w' }, { id: 'v', status: 'waiting', branch_name: 'task/v' }]);
-    expect(server.calls.map((c) => c.call).filter((c) => /behind|pull/.test(c)).sort()).toEqual(['GET /api/tasks/behind', 'GET /api/tasks/pulls']);
+    expect(server.calls.map((c) => c.call).filter((c) => /behind|pull/.test(c)).sort()).toEqual(['GET /tasks/behind', 'GET /tasks/pulls']);
     expect(column('Waiting').textContent).toContain('2 commits behind');
     expect(column('Waiting').textContent).toContain('#7');
   });
 
   it('asks again how far the others are behind when a task is done', async () => {
-    const server = serve({ 'GET /api/tasks/behind': () => ({ behind: { w: server.calls.filter((c) => c.call.endsWith('/behind')).length } }) });
+    const server = serve({ 'GET /tasks/behind': () => ({ behind: { w: server.calls.filter((c) => c.call.endsWith('/behind')).length } }) });
     await board([{ id: 'w', status: 'waiting' }, { id: 'd', status: 'committing' }]);
     expect(column('Waiting').textContent).toContain('1 commit behind');
     useTaskStore().put(aTask({ id: 'd', status: 'done' }));
@@ -72,18 +71,18 @@ describe('the board', () => {
   });
 
   it('archives what is shown of the finished tasks, and can take that back', async () => {
-    const server = serve({ 'POST /api/tasks/archive-done': { archived: ['a'] }, 'POST /api/tasks/unarchive': { unarchived: ['a'] } });
+    const server = serve({ 'POST /tasks/archive-done': { archived: ['a'] }, 'POST /tasks/unarchive': { unarchived: ['a'] } });
     await board([{ id: 'a', status: 'done', tags: ['ui'] }, { id: 'b', status: 'done' }]);
     useBoardStore().filter = '#ui';
     await settle();
     await press('Archive these');
-    expect(server.sent('POST /api/tasks/archive-done')).toEqual([{ ids: ['a'] }]);
+    expect(server.sent('POST /tasks/archive-done')).toEqual([{ ids: ['a'] }]);
     await press('Undo');
-    expect(server.sent('POST /api/tasks/unarchive')).toEqual([{ ids: ['a'] }]);
+    expect(server.sent('POST /tasks/unarchive')).toEqual([{ ids: ['a'] }]);
   });
 
   it('shows the files beside the tasks', async () => {
-    serve({ 'GET /api/explorer/tree': [], 'GET /api/config': {} });
+    serve({ 'GET /explorer/tree': [], 'GET /api/config': {} });
     await board([{ id: 'a' }]);
     expect(document.querySelector('.explorer-panel')).toBeNull();
     useUiStore().showExplorer = true;
@@ -110,12 +109,12 @@ describe('the dialogs of the board', () => {
 
 describe('a workspace without a task', () => {
   it('asks what to work on, and adds it', async () => {
-    const server = serve({ 'POST /api/tasks': aTask({ id: 'n' }) });
+    const server = serve({ 'POST /tasks': aTask({ id: 'n' }) });
     await board([]);
     expect((control(/^Add the task/) as HTMLButtonElement).disabled).toBe(true);
     await fill(field('What the agent should do'), 'Say hello');
     await press('Add the task');
-    expect(server.sent('POST /api/tasks')).toEqual([{ prompt: 'Say hello', flow: 'implement' }]);
+    expect(server.sent('POST /tasks')).toEqual([{ prompt: 'Say hello', flow: 'implement' }]);
   });
 
   it('shows the empty board when that is wanted', async () => {
@@ -144,20 +143,20 @@ describe('the open task', () => {
   });
 
   it('may be an archived one', async () => {
-    serve({ 'GET /api/tasks/z': aTask({ id: 'z', title: 'Long ago', status: 'done', archived: true }) });
+    serve({ 'GET /tasks/z': aTask({ id: 'z', title: 'Long ago', status: 'done', archived: true }) });
     await board([{ id: 'a' }], '/board?task=z');
     expect(open()).toContain('Long ago');
   });
 
   it('says that there is none with that address', async () => {
-    serve({ 'GET /api/tasks/x': new Refusal(404, 'Not found.', 'task_not_found') });
+    serve({ 'GET /tasks/x': new Refusal(404, 'Not found.', 'task_not_found') });
     const { router } = await board([{ id: 'a' }], '/board?task=x');
     expect(says()).toContain('There is no such task in this workspace.');
     expect(router.currentRoute.value.query.task).toBeUndefined();
   });
 
   it('says why it cannot be loaded', async () => {
-    serve({ 'GET /api/tasks/x': new Refusal(500, 'The disk is full.') });
+    serve({ 'GET /tasks/x': new Refusal(500, 'The disk is full.') });
     await board([{ id: 'a' }], '/board?task=x');
     expect(says()).toContain('The disk is full.');
   });

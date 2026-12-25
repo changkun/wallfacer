@@ -11,6 +11,7 @@ import { hint } from '../ui/shortcuts';
 import { useChatStore } from '../chat/chats';
 import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
+import { useOpenWorkspaceStore } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import AccountMenu from './AccountMenu.vue';
@@ -27,6 +28,7 @@ const emit = defineEmits<{ toggle: [] }>();
 const route = useRoute();
 const config = useConfigStore();
 const tasks = useTaskStore();
+const workspace = useOpenWorkspaceStore();
 const auth = useAuthStore();
 const ui = useUiStore();
 
@@ -63,7 +65,7 @@ watch(() => route.fullPath, closeDrawer);
         :title="collapsed ? 'Widen the navigation' : 'Narrow the navigation'"
         :aria-label="collapsed ? 'Widen the navigation' : 'Narrow the navigation'" @click="emit('toggle')"
       ><AppIcon name="sidebar" :size="14" /></button>
-      <WorkspaceBranches v-if="!folded" />
+      <WorkspaceBranches v-if="!folded && workspace.id" />
     </div>
 
     <nav v-marker class="rail-nav" aria-label="Pages">

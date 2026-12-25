@@ -11,6 +11,7 @@ import MarkdownText from '../../ui/MarkdownText.vue';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
 import { useTranscript, type View } from './transcript';
+import { inWorkspace } from '../../stores/openWorkspace';
 
 const props = defineProps<{ task: Task }>();
 
@@ -59,7 +60,7 @@ onMounted(() => { first = isWorking(props.task); });
       <template #tools>
         <input v-if="view === 'steps' && output.rows.value.length > 5" v-model="words" type="search" class="field transcript__filter" placeholder="Filter the steps" aria-label="Filter the steps">
         <AppSegments v-model="view" label="How the output is shown" :options="VIEWS" />
-        <a class="btn quiet" :href="withAuthToken(`/api/tasks/${task.id}/logs`)" :download="`task-${task.id.slice(0, 8)}.log`" title="Save the whole output as a file"><AppIcon name="download" :size="12" /> Log</a>
+        <a class="btn quiet" :href="withAuthToken(inWorkspace(`/tasks/${task.id}/logs`))" :download="`task-${task.id.slice(0, 8)}.log`" title="Save the whole output as a file"><AppIcon name="download" :size="12" /> Log</a>
       </template>
 
       <div v-if="output.error.value" class="transcript__error" role="alert">

@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SpecNode } from '../api/types';
 import { useChatWindowStore } from '../chat/chatWindow';
-import { useConfigStore } from '../stores/config';
 import { useSpecStore } from '../stores/specs';
 import { useTaskStore } from '../stores/tasks';
-import { FakeStream, Refusal, alerts, connection, control, fill, gone, key, press, serve, settle, show, stores } from '../../tests/page';
+import { alerts, connection, control, FakeStream, fill, gone, key, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { aSpec, aTree } from '../../tests/specs';
 import { aTask } from '../../tests/task';
 import ConfirmDialog from '../ui/ConfirmDialog.vue';
@@ -19,7 +18,7 @@ const Page = { components: { PlanPage, ConfirmDialog, Toaster }, template: '<Pla
 const WS = '/home/ada/shop';
 const LIB = '/home/ada/lib';
 const HEADER = '---\ntitle: x\nstatus: drafted\n---\n\n';
-const TRANSITION = 'POST /api/specs/transition';
+const TRANSITION = 'POST /specs/transition';
 
 let pinia: ReturnType<typeof stores>;
 let server: ReturnType<typeof serve>;
@@ -35,16 +34,16 @@ beforeEach(() => {
 /** Opens the plan on these specs, with a server that knows them. */
 async function open(folders: Record<string, SpecNode[]>, at = '/plan', more: Record<string, unknown> = {}, roadmaps: string[] = []) {
   answers = {
-    'GET /api/specs/tree': aTree(folders, roadmaps),
-    'GET /api/specs/stale-candidates': { candidates: [] },
-    'GET /api/explorer/task-prompts': [],
-    'GET /api/explorer/file': (_b: never, url: URL) => files[url.searchParams.get('path')!] ?? `${HEADER}# x\n\nThe text of ${url.searchParams.get('path')}.\n`,
+    'GET /specs/tree': aTree(folders, roadmaps),
+    'GET /specs/stale-candidates': { candidates: [] },
+    'GET /explorer/task-prompts': [],
+    'GET /explorer/file': (_b: never, url: URL) => files[url.searchParams.get('path')!] ?? `${HEADER}# x\n\nThe text of ${url.searchParams.get('path')}.\n`,
     'GET /api/auth/me': null,
-    'GET /api/tasks/pulls': { pulls: {} },
+    'GET /tasks/pulls': { pulls: {} },
     ...more,
   };
   server = serve(answers);
-  useConfigStore().$patch({ server: { workspaces: Object.keys(folders), auth_enabled: false } as never });
+  openWorkspace('one', Object.keys(folders));
   useTaskStore().tasks = [];
   return show(Page, { pinia, at });
 }
@@ -130,7 +129,7 @@ describe('the address and what is open', () => {
   it('looking at the prompt of a task asks the chat for nothing', async () => {
     const task = aTask({ id: 't1', title: 'Tidy up', prompt: 'Remove what is **unused**.' });
     await open({ [WS]: [aSpec('specs/a.md')] }, '/plan', {
-      'GET /api/explorer/task-prompts': [{ task_id: 't1', title: 'Tidy up', status: 'backlog' }], 'GET /api/tasks/t1': task,
+      'GET /explorer/task-prompts': [{ task_id: 't1', title: 'Tidy up', status: 'backlog' }], 'GET /tasks/t1': task,
     });
     useTaskStore().tasks = [task];
     await settle();
@@ -142,7 +141,7 @@ describe('the address and what is open', () => {
   });
 
   it('says when the task of a prompt is gone', async () => {
-    await open({ [WS]: [aSpec('specs/a.md')] }, '/plan?task=gone', { 'GET /api/tasks/gone': new Refusal(404, 'no', 'not_found') });
+    await open({ [WS]: [aSpec('specs/a.md')] }, '/plan?task=gone', { 'GET /tasks/gone': new Refusal(404, 'no', 'not_found') });
     expect(text()).toContain('This task no longer exists.');
   });
 
@@ -167,7 +166,7 @@ describe('the text', () => {
     await open({ [WS]: [aSpec('specs/a.md')] }, '/plan?spec=specs/a.md');
     expect(mermaid.enhanceMermaid).toHaveBeenCalledTimes(1);
     files[`${WS}/specs/a.md`] = `${HEADER}Now new.\n`;
-    FakeStream.of('/api/explorer/file/stream').send('changed', {});
+    FakeStream.of('/explorer/file/stream').send('changed', {});
     await settle();
     expect(text()).toContain('Now new.');
     expect(mermaid.enhanceMermaid).toHaveBeenCalledTimes(2);
@@ -221,7 +220,7 @@ describe('what comes next', () => {
 
   it('a draft is validated, in its folder', async () => {
     await open(one({ status: 'drafted' }), at, { [TRANSITION]: {} });
-    answers['GET /api/specs/tree'] = aTree(one({ status: 'validated' }, { dispatchable: true }));
+    answers['GET /specs/tree'] = aTree(one({ status: 'validated' }, { dispatchable: true }));
     await press('Validate');
     expect(server.sent(TRANSITION)).toEqual([{ action: 'validate', workspace: WS, path: 'specs/a.md' }]);
     expect(control('Dispatch')).toBeTruthy();
@@ -262,7 +261,7 @@ describe('what comes next', () => {
 
   it('a dispatched spec leads to its task, and can be taken back', async () => {
     const task = aTask({ id: 't1', title: 'Build it', status: 'in_progress' });
-    await open(one({ status: 'validated', dispatched_task_id: 't1' }), at, { 'GET /api/tasks/t1': task, [TRANSITION]: {} });
+    await open(one({ status: 'validated', dispatched_task_id: 't1' }), at, { 'GET /tasks/t1': task, [TRANSITION]: {} });
     useTaskStore().tasks = [task];
     await settle();
     expect(control('Build it').getAttribute('href')).toBe('/board?task=t1');
@@ -275,7 +274,7 @@ describe('what comes next', () => {
   it('a dispatched spec shows the open pull request of its task', async () => {
     const task = aTask({ id: 't1', title: 'Build it', status: 'waiting', branch_name: 'task/1' });
     await open(one({ status: 'validated', dispatched_task_id: 't1' }), at, {
-      'GET /api/tasks/t1': task, 'GET /api/tasks/pulls': { pulls: { t1: { number: 7, title: 'Export', state: 'open', html_url: 'https://github.com/a/b/pull/7', draft: true } } },
+      'GET /tasks/t1': task, 'GET /tasks/pulls': { pulls: { t1: { number: 7, title: 'Export', state: 'open', html_url: 'https://github.com/a/b/pull/7', draft: true } } },
     });
     expect(control(/^#7/).getAttribute('href')).toBe('https://github.com/a/b/pull/7');
     expect(server.calls.some((c) => c.call.endsWith('/pr'))).toBe(false);
@@ -291,7 +290,7 @@ describe('what comes next', () => {
   });
 
   it('a link to a deleted task can be cleared', async () => {
-    await open(one({ status: 'validated', dispatched_task_id: 'gone' }), at, { 'GET /api/tasks/gone': new Refusal(404, 'no', 'not_found'), [TRANSITION]: {} });
+    await open(one({ status: 'validated', dispatched_task_id: 'gone' }), at, { 'GET /tasks/gone': new Refusal(404, 'no', 'not_found'), [TRANSITION]: {} });
     expect(text()).toContain('The linked task no longer exists.');
     expect(document.body.textContent).not.toContain('gone');
     await press('Clear the link');
@@ -327,7 +326,7 @@ describe('what comes next', () => {
 
   it('a spec that may be stale shows the files and both answers', async () => {
     await open(one({ status: 'complete' }), at, {
-      'GET /api/specs/stale-candidates': { candidates: [{ path: 'specs/a.md', title: 'Alpha', files: ['src/cart.ts'] }] }, [TRANSITION]: {},
+      'GET /specs/stale-candidates': { candidates: [{ path: 'specs/a.md', title: 'Alpha', files: ['src/cart.ts'] }] }, [TRANSITION]: {},
     });
     expect(text()).toContain('src/cart.ts');
     await press('Mark as stale');
@@ -338,8 +337,8 @@ describe('what comes next', () => {
     let up = false;
     const whenUp = (answer: unknown) => () => (up ? answer : gone());
     await open(one({ status: 'complete' }), at, {
-      'GET /api/specs/tree': whenUp(aTree(one({ status: 'complete' }))),
-      'GET /api/specs/stale-candidates': whenUp({ candidates: [{ path: 'specs/a.md', title: 'Alpha', files: ['src/cart.ts'] }] }),
+      'GET /specs/tree': whenUp(aTree(one({ status: 'complete' }))),
+      'GET /specs/stale-candidates': whenUp({ candidates: [{ path: 'specs/a.md', title: 'Alpha', files: ['src/cart.ts'] }] }),
     });
     await connection('away');
     expect(document.body.textContent).toContain('The specs could not be loaded.');
@@ -463,7 +462,7 @@ describe('the list', () => {
 
   it('follows the tree that the server streams', async () => {
     await open(several);
-    FakeStream.of('/api/specs/stream').send('snapshot', aTree({ [WS]: [aSpec('specs/z.md', { title: 'Zeta' })] }));
+    FakeStream.of('/specs/stream').send('snapshot', aTree({ [WS]: [aSpec('specs/z.md', { title: 'Zeta' })] }));
     await settle();
     expect(names()).toEqual(['Zeta']);
   });
@@ -478,10 +477,10 @@ describe('a plan without specs', () => {
   });
 
   it('is not what a failed request shows', async () => {
-    await open({ [WS]: [] }, '/plan', { 'GET /api/specs/tree': new Refusal(500, 'The folder cannot be read.') });
+    await open({ [WS]: [] }, '/plan', { 'GET /specs/tree': new Refusal(500, 'The folder cannot be read.') });
     expect(document.body.textContent).not.toContain('Turn an idea into tasks');
     expect(alerts()[0]).toContain('The specs could not be loaded. The folder cannot be read.');
-    answers['GET /api/specs/tree'] = aTree({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' })] });
+    answers['GET /specs/tree'] = aTree({ [WS]: [aSpec('specs/a.md', { title: 'Alpha' })] });
     await press('Try again');
     expect(row('Alpha')).toBeTruthy();
   });

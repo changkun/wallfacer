@@ -14,8 +14,8 @@ export interface Usage {
   count: number;
 }
 
+/** The chats of one workspace. */
 export interface ChatGroup {
-  /** The names of the folders; the key itself for a workspace that is not open. */
   label: string;
   paths: string[] | null;
   usage: Usage;

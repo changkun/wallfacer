@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { SpecNode, SpecTree } from '../api/types';
-import { Refusal, serve, settle, stores } from '../../tests/page';
+import { openWorkspace, Refusal, serve, settle, stores } from '../../tests/page';
 import { useToastStore } from '../ui/toast';
-import { useConfigStore } from './config';
 import { useSpecStore } from './specs';
 
 const node = (workspace: string, path: string, title: string): SpecNode => ({
@@ -59,7 +58,7 @@ describe('the specs of a workspace with two folders', () => {
 describe('loading the specs', () => {
   it('says why they are missing, and forgets it once they are there', async () => {
     let up = false;
-    serve({ 'GET /api/specs/tree': () => (up ? answer({ workspace: '/a', nodes: [node('/a', 'specs/x.md', 'X')] }) : new Refusal(500, 'The folder cannot be read.')) });
+    serve({ 'GET /specs/tree': () => (up ? answer({ workspace: '/a', nodes: [node('/a', 'specs/x.md', 'X')] }) : new Refusal(500, 'The folder cannot be read.')) });
     await specs.fetchTree();
     expect(specs.loaded).toBe(false);
     expect(specs.error).toBe('The folder cannot be read.');
@@ -70,7 +69,7 @@ describe('loading the specs', () => {
 
   it('keeps the answer that was asked for last, whichever comes first', async () => {
     const answers: ((tree: SpecTree) => void)[] = [];
-    serve({ 'GET /api/specs/tree': () => new Promise((done) => { answers.push(done); }) });
+    serve({ 'GET /specs/tree': () => new Promise((done) => { answers.push(done); }) });
     const both = [specs.fetchTree(), specs.fetchTree()];
     await settle();
     answers[1](answer({ workspace: '/b', nodes: [node('/b', 'specs/new.md', 'New')] }));
@@ -81,15 +80,14 @@ describe('loading the specs', () => {
   });
 
   it('belong to the workspace that is open, whichever page is shown', async () => {
-    const config = useConfigStore();
-    config.$patch({ server: { workspaces: ['/a'] } as never });
+    openWorkspace('one', ['/a']);
     specs.applyTree(answer());
-    config.$patch({ server: { workspaces: ['/b'] } as never });
+    openWorkspace('one', ['/b']);
     expect(specs.loaded).toBe(false);
     specs.applyTree(answer({ workspace: '/b', nodes: [node('/b', 'specs/x.md', 'X')] }));
     expect(useToastStore().toasts).toEqual([]);
     specs.focusSpec('specs/x.md', '/b');
-    config.$patch({ server: { workspaces: ['/a'] } as never });
+    openWorkspace('one', ['/a']);
     expect([specs.tree.length, specs.focusedSpecPath]).toEqual([0, '']);
   });
 });
@@ -100,7 +98,7 @@ describe('specs that may be stale', () => {
       { workspace: '/a', nodes: [node('/a', 'specs/same.md', 'A'), node('/a', 'specs/one.md', 'One')] },
       { workspace: '/b', nodes: [node('/b', 'specs/same.md', 'B')] },
     ));
-    serve({ 'GET /api/specs/stale-candidates': { candidates: ['specs/same.md', 'specs/one.md'].map((path) => ({ path, files: ['x.go'], reason: 'r' })) } });
+    serve({ 'GET /specs/stale-candidates': { candidates: ['specs/same.md', 'specs/one.md'].map((path) => ({ path, files: ['x.go'], reason: 'r' })) } });
     await specs.findStale();
     expect(specs.tree.filter((n) => specs.staleOf(n)).map((n) => n.spec.title)).toEqual(['One']);
   });

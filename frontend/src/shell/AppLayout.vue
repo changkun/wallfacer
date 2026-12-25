@@ -43,18 +43,17 @@ watch(folded, (on) => setStored(FOLDED_KEY, on ? '1' : '0'));
 
 useLiveTasks();
 const connection = useConnection();
-const { openAsked, opening } = useWorkspaceAddress();
+const ready = useWorkspaceAddress();
 usePageTitle();
 usePageLoading();
 
-onMounted(async () => {
-  if (!config.server) await config.load();
-  await workspaces.list();
-  await openAsked();
+onMounted(() => {
+  if (!config.server) void config.load();
+  void workspaces.list();
 });
 
 // Once opened, the window stays: an answer goes on while it is out of sight.
-const chatShown = computed(() => chat.open && !chat.pageHasChat);
+const chatShown = computed(() => workspaces.activeId !== '' && chat.open && !chat.pageHasChat);
 const chatStarted = ref(false);
 watch(chatShown, (on) => { if (on) chatStarted.value = true; }, { immediate: true });
 
@@ -62,13 +61,13 @@ const onBoard = () => router.currentRoute.value.path === BOARD;
 useShortcuts({
   palette: () => { ui.showPalette = true; },
   newTask: () => { ui.newTask = true; void router.push(BOARD); },
-  terminal: () => dock.toggleTerminal(),
+  terminal: () => { if (workspaces.activeId) dock.toggleTerminal(); },
   explorer: () => {
     ui.showExplorer = !(onBoard() && ui.showExplorer);
     if (!onBoard()) void router.push(BOARD);
   },
   plan: () => { void router.push(router.currentRoute.value.path === '/plan' ? BOARD : '/plan'); },
-  chat: () => { if (!chat.pageHasChat) chat.toggle(); },
+  chat: () => { if (workspaces.activeId && !chat.pageHasChat) chat.toggle(); },
   settings: () => { void router.push('/settings'); },
   help: () => { ui.showShortcuts = true; },
 });
@@ -83,7 +82,7 @@ useShortcuts({
       <p v-if="connection.offline" class="app-offline frost" role="status">
         <AppIcon name="warning" /> No connection to Wallfacer. What you see may be out of date. Trying again…
       </p>
-      <DockWorkspace><slot v-if="!opening" /></DockWorkspace>
+      <DockWorkspace><slot v-if="ready" /></DockWorkspace>
       <div v-if="ui.switchingWorkspace" class="app-switching" role="status">
         <AppIcon name="spinner" :size="24" /> Opening the workspace…
       </div>

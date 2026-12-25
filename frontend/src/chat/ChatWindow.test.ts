@@ -16,7 +16,7 @@ let pinia: ReturnType<typeof stores>;
 beforeEach(() => {
   pinia = stores();
   useConfigStore().server = {
-    workspace_id: 'w', workspaces: ['/w/app'], default_sandbox: 'claude', sandboxes: ['claude'], sandbox_usable: { claude: true },
+    default_sandbox: 'claude', sandboxes: ['claude'], sandbox_usable: { claude: true },
   } as unknown as ServerConfig;
 });
 const box = () => field('Message');
@@ -89,7 +89,7 @@ describe('the chat window', () => {
   });
 
   it('says that a message was refused', async () => {
-    serveChats([aChat('a')], { 'POST /api/agent/messages': new Refusal(409, 'The spec has no title.', 'chat_spec_without_title') });
+    serveChats([aChat('a')], { 'POST /agent/messages': new Refusal(409, 'The spec has no title.', 'chat_spec_without_title') });
     await show(ChatWindow, { pinia });
     useChatWindowStore().say('/validate');
     await settle();
@@ -104,7 +104,7 @@ describe('the chat window', () => {
     useSpecStore().focusTask('t1', 'Nightly audit');
     await show(ChatWindow, { pinia, at: '/plan' });
     expect(document.body.textContent).toContain('About the prompt of “Nightly audit”');
-    expect(server.sent('POST /api/agent/sessions')).toEqual([]);
+    expect(server.sent('POST /agent/sessions')).toEqual([]);
     expect(useChatStore().open).toBe('a');
     useChatWindowStore().say('Shorten it');
     await settle();

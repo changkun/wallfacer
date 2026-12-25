@@ -15,8 +15,7 @@ import {
 import { createPinia, setActivePinia, type Pinia } from 'pinia';
 import { routes } from '../router';
 import { useWorkspaceGate } from './useWorkspaceGate';
-import { useConfigStore } from '../stores/config';
-import type { ServerConfig } from '../api/types';
+import { openWorkspace } from '../../tests/page';
 
 let pinia: Pinia;
 
@@ -49,10 +48,6 @@ async function mountAt(path: string): Promise<{ app: App; router: Router; host: 
   return { app, router, host };
 }
 
-function setConfig(workspaces: string[] | null): void {
-  useConfigStore().server = workspaces == null ? null : ({ workspaces } as ServerConfig);
-}
-
 describe('useWorkspaceGate', () => {
   let app: App | null = null;
   let host: HTMLElement | null = null;
@@ -70,7 +65,7 @@ describe('useWorkspaceGate', () => {
   });
 
   it('blocks a workspace-scoped route when no workspace is visible', async () => {
-    setConfig([]);
+    openWorkspace('');
     let router: Router;
     ({ app, router, host } = await mountAt('/plan'));
     await router.isReady();
@@ -78,22 +73,22 @@ describe('useWorkspaceGate', () => {
     expect(host.textContent).toBe('BLOCKED');
   });
 
-  it('does not block while config is still loading', async () => {
-    setConfig(null);
+  it('blocks it for a workspace of which only the history is left', async () => {
+    openWorkspace('old', []);
     ({ app, host } = await mountAt('/plan'));
     await nextTick();
-    expect(host.textContent).toBe('PAGE');
+    expect(host.textContent).toBe('BLOCKED');
   });
 
   it('does not block when a workspace is present', async () => {
-    setConfig(['/some/workspace']);
+    openWorkspace();
     ({ app, host } = await mountAt('/plan'));
     await nextTick();
     expect(host.textContent).toBe('PAGE');
   });
 
   it('never blocks a workspace-independent route', async () => {
-    setConfig([]);
+    openWorkspace('');
     ({ app, host } = await mountAt('/settings'));
     await nextTick();
     expect(host.textContent).toBe('PAGE');

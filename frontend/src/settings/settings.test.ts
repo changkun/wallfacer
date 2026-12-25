@@ -104,15 +104,15 @@ it('has one switch for the automatic push, which stays where it was when saving 
 
 it('says how many titles and summaries are being written, and asks for as many as chosen', async () => {
   const { server } = await open('/settings', {
-    'POST /api/tasks/generate-titles': { queued: 2, total_without_title: 2, task_ids: [] },
-    'POST /api/tasks/generate-oversight': { queued: 5, total_without_oversight: 12, task_ids: [] },
+    'POST /tasks/generate-titles': { queued: 2, total_without_title: 2, task_ids: [] },
+    'POST /tasks/generate-oversight': { queued: 5, total_without_oversight: 12, task_ids: [] },
   });
   await press('Write missing titles');
   await press('Write missing summaries: for how many tasks');
   await press('5 tasks');
   await press('Write missing summaries');
-  expect(server.sent('POST /api/tasks/generate-titles')).toEqual([{ limit: 10 }]);
-  expect(server.sent('POST /api/tasks/generate-oversight')).toEqual([{ limit: 5 }]);
+  expect(server.sent('POST /tasks/generate-titles')).toEqual([{ limit: 10 }]);
+  expect(server.sent('POST /tasks/generate-oversight')).toEqual([{ limit: 5 }]);
   expect(useToastStore().toasts.map((t) => t.message)).toEqual([
     'Titles are being written for 2 tasks.', 'Summaries are being written for 5 of 12 tasks.',
   ]);
@@ -198,16 +198,12 @@ it('saves with the Enter key', async () => {
   expect(saved()).toEqual([{ max_test_parallel_tasks: 4 }]);
 });
 
-it('counts the tasks of the workspace that is open, as of now', async () => {
+it('counts the tasks of the open workspaces as of now', async () => {
   let waiting = 3;
   await open('/settings?tab=about', {
     'GET /api/debug/runtime': () => ({ active_containers: 0, go_heap_alloc_bytes: 1, task_states: { waiting }, container_circuit: { state: 'closed', failures: 0 } }),
   });
   expect(document.body.textContent).toContain('3 waiting');
-  waiting = 8;
-  useConfigStore().server = { ...CONFIG, workspace_id: 'other' } as unknown as ServerConfig;
-  await settle();
-  expect(document.body.textContent).toContain('8 waiting');
   waiting = 9;
   await press('GitHub');
   await press('About');
