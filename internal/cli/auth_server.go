@@ -11,7 +11,6 @@ import (
 	"io"
 	"net/url"
 	"os"
-	"time"
 
 	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/joining/client"
@@ -80,7 +79,7 @@ func (j joiner) confirm(ctx context.Context, server client.Server, name string) 
 			_, _ = fmt.Fprintf(j.out, "The browser did not open (%v). Open the page yourself.\n", err)
 		}
 	}
-	_, _ = fmt.Fprintf(j.out, "Waiting for %s …\n", time.Duration(offer.Seconds)*time.Second)
+	_, _ = fmt.Fprintf(j.out, "Waiting until somebody confirms it there. The code works for %d minutes.\n", offer.Seconds/60)
 	return server.Await(ctx, offer)
 }
 
