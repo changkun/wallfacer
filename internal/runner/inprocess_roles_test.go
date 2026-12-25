@@ -102,6 +102,7 @@ func writeTurnFile(t *testing.T, s *store.Store, task *store.Task, name string) 
 // The title role runs in-process, so the title is the model's reply and not
 // the fake subprocess binary's output, and the request names the title model.
 func TestGenerateTitle_ToposPinnedTask(t *testing.T) {
+	t.Parallel()
 	cmd := fakeCmdScript(t, `{"result":"Subprocess Title","session_id":"s1","stop_reason":"end_turn","is_error":false}`, 0)
 	s, r := setupRunnerWithCmd(t, nil, cmd)
 	envFile, requests := scriptedModel(t, `"Health Endpoint"`)
@@ -130,6 +131,7 @@ func TestGenerateTitle_ToposPinnedTask(t *testing.T) {
 // a topos-pinned task is not handed to a subprocess harness when the in-process
 // harness has no model credential: no title is set.
 func TestGenerateTitle_ToposPinnedTaskWithoutCredential(t *testing.T) {
+	t.Parallel()
 	cmd := fakeCmdScript(t, `{"result":"Subprocess Title","session_id":"s1","stop_reason":"end_turn","is_error":false}`, 0)
 	s, r := setupRunnerWithCmd(t, nil, cmd)
 	task := newToposPinnedTask(t, s, "add a health endpoint")
@@ -150,7 +152,8 @@ func TestGenerateTitle_ToposPinnedTaskWithoutCredential(t *testing.T) {
 // role falls back to the configured default one; the test oversight that
 // follows is prompt-only and runs in-process.
 func TestRunTestRun_ToposPinnedTask(t *testing.T) {
-	repo := setupTestRepo(t)
+	t.Parallel()
+	repo := NewRepo(t)
 	testOutput := `{"result":"All checks passed. **PASS**","session_id":"test-sess","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001}`
 	cmd := fakeCmdScript(t, testOutput, 0)
 	s, r := setupRunnerWithCmd(t, []string{repo}, cmd)
@@ -195,6 +198,7 @@ func TestRunTestRun_ToposPinnedTask(t *testing.T) {
 // a summary for a topos-pinned task that has turn output: the role runs
 // in-process and the phases are the ones the model returned.
 func TestGenerateOversight_ToposPinnedTask(t *testing.T) {
+	t.Parallel()
 	cmd := fakeCmdScript(t, `{"result":"not an oversight summary","session_id":"s1","stop_reason":"end_turn","is_error":false}`, 0)
 	s, r := setupRunnerWithCmd(t, nil, cmd)
 	envFile, _ := scriptedModel(t, `{"phases":[{"timestamp":"2024-01-15T10:00:00Z","title":"Explored codebase","summary":"Read key files","tools_used":["Read"],"actions":["Read main.go"]}]}`)
@@ -231,6 +235,7 @@ func TestGenerateOversight_ToposPinnedTask(t *testing.T) {
 // test-run fallback rests on: the testing activity never resolves to an
 // in-process harness, while every other activity keeps the task's pin.
 func TestSandboxForTaskActivity_TestingSkipsInProcess(t *testing.T) {
+	t.Parallel()
 	r := &Runner{}
 	pinned := &store.Task{Sandbox: harness.Topos}
 	if got := r.sandboxForTaskActivity(pinned, activityTesting); got != harness.Default() {

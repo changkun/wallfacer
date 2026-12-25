@@ -78,7 +78,6 @@ func (x *taskRun) runSteps(ctx context.Context) {
 	case err != nil:
 		x.r.failTask(x.taskRecord, failure{err: err, session: x.session, turns: x.turns})
 	default:
-		x.note("Task complete — awaiting review.")
 		x.wait()
 	}
 }

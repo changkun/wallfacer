@@ -31,6 +31,7 @@ func TestMain(m *testing.M) {
 
 // TestParseHarnessOutput checks what is read from the output of a run.
 func TestParseHarnessOutput(t *testing.T) {
+	t.Parallel()
 	const (
 		start  = `{"type":"system","subtype":"init","session_id":"s1","model":"big"}`
 		text   = `{"type":"assistant","session_id":"s1","message":{"model":"small","content":[{"type":"text","text":"hi"}]}}`

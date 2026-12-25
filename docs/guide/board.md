@@ -157,7 +157,7 @@ The field in the top bar filters the board while you type; `/` takes you to it, 
 
 ## Automation
 
-The button in the top bar opens five switches: **Implement**, **Test**, **Submit**, **Catch up** and **Push**. Each of them lets Wallfacer do one part of the work by itself. [Automation](automation.md) explains them and their limits.
+The button in the top bar opens six switches: **Implement**, **Test**, **Review**, **Submit**, **Catch up** and **Push**. Each of them lets Wallfacer do one part of the work by itself. [Automation](automation.md) explains them and their limits.
 
 ## Archive and trash
 

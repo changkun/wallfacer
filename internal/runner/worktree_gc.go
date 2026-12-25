@@ -41,7 +41,7 @@ func (r *Runner) repairWorktrees(ctx context.Context) {
 					logger.Runner.Warn("worktree health: restore failed", "task", task.ID, "error", err)
 					continue
 				}
-				r.recordIn(h.store, task.ID).event(store.EventTypeSystem, map[string]string{"message": "worktree restored by health watcher"})
+				r.recordIn(h.store, task.ID).note("The working copy was damaged or missing and is restored.")
 				if r.reg != nil {
 					r.reg.Counter("wallfacer_worktree_restorations_total",
 						"Total number of task worktrees restored by the health watcher.").Inc(nil)

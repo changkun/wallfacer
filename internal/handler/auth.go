@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 
 	"latere.ai/x/pkg/httpjson"
@@ -12,28 +13,26 @@ import (
 	"latere.ai/x/wallfacer/internal/oauth"
 )
 
-// providerByName maps URL path values to OAuth provider configs.
-var providerByName = map[string]oauth.Provider{
-	"claude": oauth.ClaudeProvider,
-	"codex":  oauth.CodexProvider,
-}
+var (
+	failSignInProviderUnknown = newFailure(http.StatusNotFound, "provider_unknown",
+		"Wallfacer cannot sign in to this provider.")
+	failSignInPort = newFailure(http.StatusConflict, "sign_in_port_in_use",
+		"The sign-in needs a port that another program on this computer uses. End that program, for example an agent that is signing in, and try again.")
+)
 
 // StartOAuth begins an OAuth authorization flow for the given provider.
 func (h *Handler) StartOAuth(w http.ResponseWriter, r *http.Request) {
-	name := r.PathValue("provider")
-	provider, ok := providerByName[name]
-	if !ok {
-		httpjson.Write(w, http.StatusBadRequest, map[string]string{"error": "unknown provider: " + name})
-		return
+	authorizeURL, err := h.oauthManager.Start(r.Context(), r.PathValue("provider"))
+	switch {
+	case errors.Is(err, oauth.ErrUnknownProvider):
+		fail(w, r, failSignInProviderUnknown, err)
+	case errors.Is(err, oauth.ErrNoPort):
+		fail(w, r, failSignInPort, err)
+	case err != nil:
+		fail(w, r, failInternal, err)
+	default:
+		httpjson.Write(w, http.StatusOK, map[string]string{"authorize_url": authorizeURL})
 	}
-
-	authorizeURL, err := h.oauthManager.Start(r.Context(), provider)
-	if err != nil {
-		httpjson.Write(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
-		return
-	}
-
-	httpjson.Write(w, http.StatusOK, map[string]string{"authorize_url": authorizeURL})
 }
 
 // OAuthStatus returns the current status of the OAuth flow for a provider.

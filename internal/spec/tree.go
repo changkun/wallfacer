@@ -47,10 +47,18 @@ func (e *FileError) Unwrap() error { return e.Err }
 func BuildTree(specsDir string) (*Tree, error) {
 	tree := &Tree{Tree: gentree.New[string, *Spec]()}
 
-	if _, err := os.ReadDir(specsDir); err != nil {
-		if os.IsNotExist(err) {
-			return tree, nil
-		}
+	// Windows reads a file as a folder that is missing, so ask what it is.
+	info, err := os.Stat(specsDir)
+	if os.IsNotExist(err) {
+		return tree, nil
+	}
+	if err == nil && !info.IsDir() {
+		err = fmt.Errorf("%s is not a folder", specsDir)
+	}
+	if err == nil {
+		_, err = os.ReadDir(specsDir)
+	}
+	if err != nil {
 		return nil, fmt.Errorf("read specs dir: %w", err)
 	}
 

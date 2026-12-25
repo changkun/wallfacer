@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json/v2"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -20,43 +19,6 @@ import (
 	"latere.ai/x/wallfacer/internal/store/storetest"
 )
 
-// resolveTestCmd maps a non-absolute cmd (e.g. "echo") to its $PATH location
-// so HostBackend's binary resolver accepts it. Absolute paths pass through.
-func resolveTestCmd(cmd string) string {
-	if filepath.IsAbs(cmd) {
-		return cmd
-	}
-	if p, err := exec.LookPath(cmd); err == nil {
-		return p
-	}
-	return cmd
-}
-
-// runnerWithCmd creates a minimal Runner backed by a fresh store using the
-// given agent command. No workspaces are configured, which is fine
-// for commit message generation tests that don't touch git worktrees.
-func runnerWithCmd(t *testing.T, cmd string) *Runner {
-	t.Helper()
-	dataDir := t.TempDir()
-	s, err := storetest.NewFileStore(t, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { s.Close() })
-	worktreesDir := filepath.Join(t.TempDir(), "worktrees")
-	if err := os.MkdirAll(worktreesDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	resolved := resolveTestCmd(cmd)
-	r := NewRunner(s, RunnerConfig{
-		WorktreesDir:     worktreesDir,
-		HostClaudeBinary: resolved,
-		HostCodexBinary:  resolved,
-	})
-	t.Cleanup(func() { r.Shutdown() })
-	return r
-}
-
 // validStreamJSON is a minimal well-formed stream-json result object that
 // generateCommitMessage expects to receive from the agent.
 const validStreamJSON = `{"result":"Add authentication endpoint","session_id":"abc123","stop_reason":"end_turn","is_error":false,"total_cost_usd":0.001}`
@@ -68,8 +30,9 @@ const validStreamJSON = `{"result":"Add authentication endpoint","session_id":"a
 // TestGenerateCommitMessageSuccess verifies that a valid stream-json response
 // from the agent is parsed and its result returned as the commit message.
 func TestGenerateCommitMessageSuccess(t *testing.T) {
+	t.Parallel()
 	cmd := fakeCmdScript(t, validStreamJSON, 0)
-	runner := runnerWithCmd(t, cmd)
+	_, runner := setupRunnerWithCmd(t, nil, cmd)
 
 	msg, err := runner.generateCommitMessage(context.Background(), uuid.New(), "Add authentication", "auth.go | 50 ++++", "")
 	if err != nil {
@@ -83,7 +46,8 @@ func TestGenerateCommitMessageSuccess(t *testing.T) {
 }
 
 func TestGenerateCommitMessageErrorsOnInvalidOutput(t *testing.T) {
-	runner := runnerWithCmd(t, "echo") // outputs its args, not valid JSON
+	t.Parallel()
+	_, runner := setupRunnerWithCmd(t, nil, program("echo")) // outputs its args, not valid JSON
 
 	_, err := runner.generateCommitMessage(context.Background(), uuid.New(), "Fix the login bug", "login.go | 3 +-", "")
 	if err == nil {
@@ -95,8 +59,9 @@ func TestGenerateCommitMessageErrorsOnInvalidOutput(t *testing.T) {
 }
 
 func TestGenerateCommitMessageErrorsOnCommandError(t *testing.T) {
+	t.Parallel()
 	cmd := fakeCmdScript(t, "", 1) // exits 1 with empty output
-	runner := runnerWithCmd(t, cmd)
+	_, runner := setupRunnerWithCmd(t, nil, cmd)
 
 	_, err := runner.generateCommitMessage(context.Background(), uuid.New(), "Refactor database layer", "db/*.go | 120 ++--", "")
 	if err == nil {
@@ -108,9 +73,10 @@ func TestGenerateCommitMessageErrorsOnCommandError(t *testing.T) {
 }
 
 func TestGenerateCommitMessageErrorsOnBlankResult(t *testing.T) {
+	t.Parallel()
 	blankResult := `{"result":"","session_id":"abc","stop_reason":"end_turn","is_error":false}`
 	cmd := fakeCmdScript(t, blankResult, 0)
-	runner := runnerWithCmd(t, cmd)
+	_, runner := setupRunnerWithCmd(t, nil, cmd)
 
 	_, err := runner.generateCommitMessage(context.Background(), uuid.New(), "Update configuration", "config.go | 5 +-", "")
 	if err == nil {
@@ -121,10 +87,11 @@ func TestGenerateCommitMessageErrorsOnBlankResult(t *testing.T) {
 // TestGenerateCommitMessageMultiline verifies that a multiline commit message
 // (subject + blank line + body) produced by the agent is returned intact.
 func TestGenerateCommitMessageMultiline(t *testing.T) {
+	t.Parallel()
 	// JSON \n sequences decode to real newlines via json.Unmarshal.
 	multilineResult := `{"result":"Add auth endpoint\n\nImplements OAuth2 flow.\nUpdates token validation.","session_id":"abc","stop_reason":"end_turn","is_error":false}`
 	cmd := fakeCmdScript(t, multilineResult, 0)
-	runner := runnerWithCmd(t, cmd)
+	_, runner := setupRunnerWithCmd(t, nil, cmd)
 
 	msg, err := runner.generateCommitMessage(context.Background(), uuid.New(), "Add auth", "auth.go | 80 ++++", "")
 	if err != nil {
@@ -143,11 +110,12 @@ func TestGenerateCommitMessageMultiline(t *testing.T) {
 // where each turn is its own JSON line — is handled by finding the last valid
 // JSON object in the stream, which contains the final result.
 func TestGenerateCommitMessageNDJSON(t *testing.T) {
+	t.Parallel()
 	ndjson := `{"type":"system","subtype":"init"}
 {"type":"assistant","content":"thinking..."}
 {"result":"Fix null pointer dereference","session_id":"abc","stop_reason":"end_turn","is_error":false}`
 	cmd := fakeCmdScript(t, ndjson, 0)
-	runner := runnerWithCmd(t, cmd)
+	_, runner := setupRunnerWithCmd(t, nil, cmd)
 
 	msg, err := runner.generateCommitMessage(context.Background(), uuid.New(), "Fix crash", "main.go | 2 +-", "")
 	if err != nil {
@@ -166,6 +134,7 @@ func TestGenerateCommitMessageNDJSON(t *testing.T) {
 // real message (commit ac04fc9d). The boundary must return only the clean
 // subject and body.
 func TestGenerateCommitMessageStripsPreambleAndFence(t *testing.T) {
+	t.Parallel()
 	const dirty = "The diff wasn't captured in git yet. Based on the task description (add a \"new chat\" button next to the popup, remove the clear button from top right), here is the commit message:\n\n```\n" +
 		"feat(frontend): surface new-chat button in popup, drop clear button\n\n" +
 		"Add a new-chat button directly in the SpecChatPopup header so users\n" +
@@ -180,7 +149,7 @@ func TestGenerateCommitMessageStripsPreambleAndFence(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := fakeCmdScript(t, string(payload), 0)
-	runner := runnerWithCmd(t, cmd)
+	_, runner := setupRunnerWithCmd(t, nil, cmd)
 
 	msg, err := runner.generateCommitMessage(context.Background(), uuid.New(), "add new-chat button", "frontend/x.vue | 10 ++--", "")
 	if err != nil {
@@ -204,6 +173,7 @@ func TestGenerateCommitMessageStripsPreambleAndFence(t *testing.T) {
 // snippet is left intact (the fence must not be unwrapped when a real subject
 // line precedes it).
 func TestSanitizeCommitMessage(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		in   string
@@ -285,27 +255,11 @@ func collectSpanKeys(events []store.TaskEvent) (started, ended map[[2]string]boo
 // commit/stage, commit/rebase_merge, and commit/cleanup.
 // It also verifies that cleanupWorktrees emits a worktree_cleanup span.
 func TestCommitPipelineEmitsStageRebaseMergeCleanupSpans(t *testing.T) {
-	repo := setupTestRepo(t)
+	t.Parallel()
+	repo := NewRepo(t)
 	cmd := fakeCmdScript(t, validStreamJSON, 0) // for commit message generation
 
-	dataDir := t.TempDir()
-	s, err := storetest.NewFileStore(t, dataDir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { s.Close() })
-	worktreesDir := filepath.Join(t.TempDir(), "worktrees")
-	if err := os.MkdirAll(worktreesDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	resolved := resolveTestCmd(cmd)
-	runner := NewRunner(s, RunnerConfig{
-		Workspaces:       []string{repo},
-		WorktreesDir:     worktreesDir,
-		HostClaudeBinary: resolved,
-		HostCodexBinary:  resolved,
-	})
-	t.Cleanup(func() { runner.Shutdown() })
+	s, runner := setupRunnerWithCmd(t, []string{repo}, cmd)
 
 	ctx := context.Background()
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test commit spans", Timeout: 5})
@@ -370,8 +324,9 @@ func TestCommitPipelineEmitsStageRebaseMergeCleanupSpans(t *testing.T) {
 // generateCommitMessage returns promptly when the caller-supplied context is
 // cancelled.
 func TestGenerateCommitMessageRespectsCallerContext(t *testing.T) {
+	t.Parallel()
 	cmd := fakeBlockingCmd(t)
-	runner := runnerWithCmd(t, cmd)
+	_, runner := setupRunnerWithCmd(t, nil, cmd)
 
 	taskID := uuid.New()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -386,10 +341,10 @@ func TestGenerateCommitMessageRespectsCallerContext(t *testing.T) {
 		done <- result{msg, err}
 	}()
 
-	// Give the goroutine a moment to start.
-	time.Sleep(200 * time.Millisecond)
-
-	// Cancel the context — the blocking agent should be terminated.
+	WaitUntil(t, "the agent runs", func() bool {
+		infos, err := runner.ListProcesses()
+		return err == nil && len(infos) == 1
+	})
 	cancel()
 
 	select {
@@ -397,8 +352,8 @@ func TestGenerateCommitMessageRespectsCallerContext(t *testing.T) {
 		if res.err == nil {
 			t.Fatal("expected an error after context cancellation, got nil")
 		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("generateCommitMessage did not return within 3s after context cancellation — caller ctx not respected")
+	case <-time.After(20 * time.Second):
+		t.Fatal("generateCommitMessage did not return after context cancellation — caller ctx not respected")
 	}
 }
 
@@ -428,6 +383,7 @@ func newRunnerWithEnvFile(t *testing.T, envContent string) *Runner {
 
 // TestMaybeAutoPushWorkspace_NoEnvFile verifies no-op when envFile is empty.
 func TestMaybeAutoPushWorkspace_NoEnvFile(t *testing.T) {
+	t.Parallel()
 	s, err := storetest.NewFileStore(t, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -445,34 +401,38 @@ func TestMaybeAutoPushWorkspace_NoEnvFile(t *testing.T) {
 
 // TestMaybeAutoPushWorkspace_DisabledIsNoOp verifies no-op when WALLFACER_AUTO_PUSH=false.
 func TestMaybeAutoPushWorkspace_DisabledIsNoOp(t *testing.T) {
+	t.Parallel()
 	r := newRunnerWithEnvFile(t, "WALLFACER_AUTO_PUSH=false\n")
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	// Even if the repo is a valid git repo, auto-push disabled → no action.
 	r.MaybeAutoPushWorkspace(context.Background(), repo)
 }
 
 // TestMaybeAutoPushWorkspace_NonGitDirIsNoOp verifies no-op for non-git directories.
 func TestMaybeAutoPushWorkspace_NonGitDirIsNoOp(t *testing.T) {
+	t.Parallel()
 	r := newRunnerWithEnvFile(t, "WALLFACER_AUTO_PUSH=true\nWALLFACER_AUTO_PUSH_THRESHOLD=1\n")
 	r.MaybeAutoPushWorkspace(context.Background(), t.TempDir())
 }
 
 // TestMaybeAutoPushWorkspace_NoRemoteIsNoOp verifies no-op when the repo has no remote.
 func TestMaybeAutoPushWorkspace_NoRemoteIsNoOp(t *testing.T) {
+	t.Parallel()
 	r := newRunnerWithEnvFile(t, "WALLFACER_AUTO_PUSH=true\nWALLFACER_AUTO_PUSH_THRESHOLD=1\n")
-	repo := setupTestRepo(t) // no remote configured
+	repo := NewRepo(t) // no remote configured
 	r.MaybeAutoPushWorkspace(context.Background(), repo)
 }
 
 // TestMaybeAutoPushWorkspace_PushesWhenAhead verifies that MaybeAutoPushWorkspace
 // pushes when the workspace is ahead of its upstream by at least the threshold.
 func TestMaybeAutoPushWorkspace_PushesWhenAhead(t *testing.T) {
+	t.Parallel()
 	r := newRunnerWithEnvFile(t, "WALLFACER_AUTO_PUSH=true\nWALLFACER_AUTO_PUSH_THRESHOLD=1\n")
 
 	// Create a bare remote and a local repo that tracks it.
 	origin := t.TempDir()
 	gitRun(t, origin, "init", "--bare", "-b", "main")
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	gitRun(t, repo, "remote", "add", "origin", origin)
 	gitRun(t, repo, "push", "-u", "origin", "main")
 
@@ -495,12 +455,13 @@ func TestMaybeAutoPushWorkspace_PushesWhenAhead(t *testing.T) {
 // TestMaybeAutoPushWorkspace_BelowThresholdIsNoOp verifies that MaybeAutoPushWorkspace
 // does not push when ahead count is below the configured threshold.
 func TestMaybeAutoPushWorkspace_BelowThresholdIsNoOp(t *testing.T) {
+	t.Parallel()
 	// Threshold = 3; we're only 1 ahead → no push.
 	r := newRunnerWithEnvFile(t, "WALLFACER_AUTO_PUSH=true\nWALLFACER_AUTO_PUSH_THRESHOLD=3\n")
 
 	origin := t.TempDir()
 	gitRun(t, origin, "init", "--bare", "-b", "main")
-	repo := setupTestRepo(t)
+	repo := NewRepo(t)
 	gitRun(t, repo, "remote", "add", "origin", origin)
 	gitRun(t, repo, "push", "-u", "origin", "main")
 

@@ -5,7 +5,8 @@ import type { ServerConfig } from '../api/types';
 export const AUTOMATION = [
   { id: 'autoimplement', label: 'Implement', help: 'Start tasks from the backlog when there is room.' },
   { id: 'autotest', label: 'Test', help: 'Let an agent test each result.' },
-  { id: 'autosubmit', label: 'Submit', help: 'Commit and close tasks whose test passed.' },
+  { id: 'review', label: 'Review', help: 'Let agents argue about each result, instead of the test.' },
+  { id: 'autosubmit', label: 'Submit', help: 'Commit and close finished tasks. With Test or Review on, only those that passed.' },
   { id: 'autosync', label: 'Catch up', help: 'Rebase waiting tasks on the base branch.' },
   { id: 'autopush', label: 'Push', help: 'Push the commits of finished tasks.' },
 ] as const;

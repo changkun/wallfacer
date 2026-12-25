@@ -83,8 +83,6 @@ func init() {
 // newBackend returns a backend for one agent at a time that runs this binary.
 func newBackend(t *testing.T) *executor.HostBackend {
 	t.Helper()
-	// A binary built with the race detector sleeps a second before it exits.
-	t.Setenv("GORACE", strings.TrimSpace(os.Getenv("GORACE")+" atexit_sleep_ms=0"))
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)

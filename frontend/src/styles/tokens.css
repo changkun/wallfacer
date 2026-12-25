@@ -1,23 +1,11 @@
 @import './fonts.css';
 
-/* =======================================================================
-   Wallfacer — Design Tokens
-
-   Ink carries the text; color carries the meaning. One accent hue (clay)
-   marks what the operator can act on: the primary control, the current page,
-   a focus ring. A five-tone semantic ramp marks what the system reports:
-   running, passed, needs attention, failed, published. Everything else is ink
-   on a neutral canvas, so the color that is there always means something.
-
-   The default palette is `clay` on a neutral canvas and carries no
-   data-palette attribute. Alternative palettes live in palettes.css and are
-   selected via <html data-palette>; a palette sets surfaces, ink, rules, the
-   accent family and the semantic ramp only. Tint pairs, shadows and every
-   non-color token derive from those, so a palette cannot drift from the
-   system. Existing CSS reads legacy aliases (--text, --border, --accent-hover,
-   --sh-1..3) which are defined alongside the canonical tokens.
-   See specs/shared/console-redesign.md.
-   ======================================================================= */
+/* The values the console is made of. Ink carries the text and color carries the
+   meaning: the accent marks what can be acted on, and five muted colors what the
+   system reports. This is the default palette, Clay. The others are in
+   palettes.css and set surfaces, ink, rules, the accent and the five colors;
+   everything else derives from those. See
+   specs/shared/console-redesign/tokens-and-primitives.md. */
 
 :root,
 [data-theme="light"] {

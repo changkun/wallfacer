@@ -34,6 +34,10 @@ committed: the commit log already holds that.
 
 ### Changed
 
+- The history of a task has one line for each thing that happened, in plain
+  words and with the names of folders instead of full paths. A commit, a merge
+  or a sync used to leave up to six lines each.
+
 - gRPC-Go v1.83.2, past GO-2026-6443 (GHSA-2v4p-qf9q-27wj), in which a gRPC
   xDS server crashes on a request that carries neither an `:authority` nor a
   Host header; Wallfacer runs no gRPC server and the affected code is not
@@ -499,6 +503,18 @@ committed: the commit log already holds that.
   Claude. `CLAUDE_DEFAULT_MODEL` and `CLAUDE_TITLE_MODEL` were passed to every
   harness but Codex; these three now choose their model themselves unless the
   task names one.
+
+- The model recorded for a task is that of the harness that runs it, also when
+  the env file and not the task chooses the harness. It was the default model of
+  Claude then.
+
+- A server that stops while summaries of older tasks are being made, started
+  with `POST /api/tasks/generate-oversight`, records how each attempt ended. A
+  task could keep a summary that said it was still being made.
+
+- The help texts of the metrics `wallfacer_running_containers` and
+  `wallfacer_circuit_breaker_open` speak of agent processes and their launches,
+  which is what the values count. The names stay.
 
 - The board that an agent reads names the real folder of another task's
   worktree in `worktree_mount`. It named a path below `/workspace`, which does

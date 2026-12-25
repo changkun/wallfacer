@@ -16,6 +16,7 @@ import (
 // a turn's output: a codex item is counted once however many of its events
 // arrive, and a line or block that cannot be read is passed over.
 func TestEdge_TurnActivityFormats(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name         string
 		lines        []string
@@ -64,6 +65,7 @@ func TestEdge_TurnActivityFormats(t *testing.T) {
 // TestEdge_TurnTimestampsSkipUnreadableEvents checks that a span event without
 // readable data does not shift the turns after it.
 func TestEdge_TurnTimestampsSkipUnreadableEvents(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	got := buildTurnTimestamps([]store.TaskEvent{
 		{EventType: store.EventTypeSpanStart, Data: []byte(`"text"`), CreatedAt: at.Add(-time.Hour)},
@@ -77,6 +79,7 @@ func TestEdge_TurnTimestampsSkipUnreadableEvents(t *testing.T) {
 // TestEdge_OversightKeepsDistinctTimestamps checks that phases that already
 // carry different times keep them.
 func TestEdge_OversightKeepsDistinctTimestamps(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 1, 2, 3, 0, 0, 0, time.UTC)
 	phases := []store.OversightPhase{{Timestamp: at}, {Timestamp: at.Add(time.Minute)}}
 	got := fillMissingPhaseTimestamps(phases, []turnActivity{{Turn: 1, Timestamp: at.Add(time.Hour)}})
@@ -88,6 +91,7 @@ func TestEdge_OversightKeepsDistinctTimestamps(t *testing.T) {
 // TestEdge_OversightResultMustBeJSON checks each accepted form of the answer
 // with broken JSON inside.
 func TestEdge_OversightResultMustBeJSON(t *testing.T) {
+	t.Parallel()
 	for _, in := range []string{`[{"title":]`, `{"phases":[}`, `Here it is: {"phases":[}`} {
 		if phases, err := parseOversightResult(in); err == nil || phases != nil {
 			t.Errorf("parse %q = %v, %v, want an error", in, phases, err)
