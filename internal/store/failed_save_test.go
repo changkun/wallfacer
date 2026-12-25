@@ -62,10 +62,6 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 		{name: "ResetTaskForRetry", status: store.TaskStatusFailed, update: func(s *store.Store, id uuid.UUID) error {
 			return s.ResetTaskForRetry(ctx, id, text, true)
 		}},
-		{name: "ArchiveAllDone", status: store.TaskStatusDone, update: func(s *store.Store, _ uuid.UUID) error {
-			_, err := s.ArchiveAllDone(ctx)
-			return err
-		}},
 		{name: "SetTaskArchived", status: store.TaskStatusDone, update: func(s *store.Store, id uuid.UUID) error {
 			return s.SetTaskArchived(ctx, id, true)
 		}},

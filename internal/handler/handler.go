@@ -224,6 +224,8 @@ type Handler struct {
 	agentSession    *agentsession.Runtime
 	commandRegistry *agentsession.CommandRegistry
 
+	retentionDays int // how long a deleted task is kept
+
 	// routineEngine multiplexes per-routine scheduled fires. Nil until
 	// StartRoutineEngine runs at server start; guarded by routineMu so
 	// tests that reinitialize the engine don't race with reconcile calls.
@@ -260,6 +262,7 @@ func NewHandler(s *store.Store, r runner.Interface, configDir string, workspaces
 		workspace:          wsMgr,
 		runner:             r,
 		configDir:          configDir,
+		retentionDays:      constants.DefaultTombstoneRetentionDays,
 		workspaces:         workspaces,
 		envFile:            r.EnvFile(),
 		diffCache:          newDiffCache(),

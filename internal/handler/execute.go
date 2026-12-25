@@ -614,41 +614,15 @@ func (h *Handler) ResumeTask(w http.ResponseWriter, r *http.Request, id uuid.UUI
 	httpjson.Write(w, http.StatusOK, map[string]string{"status": "resumed"})
 }
 
-// ArchiveAllDone archives all done and cancelled tasks in one operation.
-func (h *Handler) ArchiveAllDone(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
-	archived, err := s.ArchiveAllDone(r.Context())
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	for _, id := range archived {
-		// Safety net: stop any leaked worker containers.
-		h.runner.StopTaskWorker(id)
-		h.insertEventOrLog(r.Context(), id, store.EventTypeStateChange, map[string]string{
-			"to":      "archived",
-			"trigger": string(store.TriggerUser),
-		})
-	}
-	httpjson.Write(w, http.StatusOK, map[string]any{"archived": len(archived)})
-}
-
 // applyArchive flips a task's archived flag and runs the matching thread
 // cascade. Archiving (archived=true) also stops any leaked worker, halts
 // routine children, and disarms the routine card. The caller verifies the
 // task exists and (for archived=true) is in a done/cancelled status.
 // Invoked from the PATCH archived path (UpdateTask).
-func (h *Handler) applyArchive(ctx context.Context, task store.Task, archived bool) error {
+func (h *Handler) applyArchive(ctx context.Context, s *store.Store, task store.Task, archived bool) error {
 	if archived {
 		// Safety net: stop any leaked worker containers.
 		h.runner.StopTaskWorker(task.ID)
-	}
-	s, ok := h.currentStore()
-	if !ok {
-		return nil
 	}
 	if err := s.SetTaskArchived(ctx, task.ID, archived); err != nil {
 		return err

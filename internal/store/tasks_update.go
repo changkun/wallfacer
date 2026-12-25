@@ -514,33 +514,6 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	}
 }
 
-// ArchiveAllDone archives all done and cancelled tasks in a single operation.
-// Returns the IDs of tasks that were archived.
-func (s *Store) ArchiveAllDone(_ context.Context) ([]uuid.UUID, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	var archived []uuid.UUID
-	for id, t := range s.tasks {
-		if t.Archived {
-			continue
-		}
-		if t.Status != TaskStatusDone && t.Status != TaskStatusCancelled {
-			continue
-		}
-		next, err := s.applyLocked(id, func(t *Task) error {
-			t.Archived = true
-			return nil
-		})
-		if err != nil {
-			return archived, err
-		}
-		archived = append(archived, id)
-		s.notify(next, false)
-	}
-	return archived, nil
-}
-
 // SetTaskArchived sets the archived flag on a task.
 func (s *Store) SetTaskArchived(_ context.Context, id uuid.UUID, archived bool) error {
 	return s.mutateTask(id, func(t *Task) error {
