@@ -211,8 +211,8 @@ of the repository, and two places that know them would come to disagree. Three t
 not left to it, because GitHub would merge at once where a repository has no rules:
 
 - No check may have failed, or still run.
-- If the commits of `main` have checks, those of the pull request must have ended. Right
-  after a push GitHub knows of none, and that is not the same as "passed".
+- Right after a push GitHub knows of no checks, which is not the same as "passed". Only
+  after five minutes without one the repository counts as one that has none.
 - Nobody asks for changes.
 
 **Behind the target.** Some repositories want the newest target in a pull request before

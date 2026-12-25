@@ -161,6 +161,12 @@ func (t *Task) lands() bool {
 // host has the last word about it. No automation changes it then.
 func (t *Task) IsOnHost() bool { return t.Landing != nil && t.Landing.OnHost }
 
+// WaitsForHost reports whether the host is the only one the task waits for. When a
+// landing has stopped, it waits for its person.
+func (t *Task) WaitsForHost() bool {
+	return t.Status == TaskStatusWaiting && t.IsOnHost() && t.Landing.Stop == nil
+}
+
 // hearPerson takes back that the work was accepted, because what the person has
 // said may change it. In a pull request that is looked at again there.
 func (t *Task) hearPerson() {

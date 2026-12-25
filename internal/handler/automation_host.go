@@ -50,6 +50,7 @@ func (b *Board) lookAtRepository(ctx context.Context, place shipping.Place, fold
 	tasks := b.store.ListTasks(ctx, true)
 	broken, fails := b.brokenBranch(ctx, place, folder, tasks)
 	b.followPulls(ctx, []shipping.Source{broken.source}, tasks)
+	b.mergePulls(ctx, place, broken.source, tasks)
 	if fails && repairs {
 		b.repairByItself(ctx, broken, tasks)
 	}

@@ -33,11 +33,13 @@ type shippingFixture struct {
 	checks  map[string]string
 	pulls   []map[string]any
 	queue   map[string]any // of the branch, nil without one
+	auto    bool           // whether the repository lets GitHub merge
 	deploys []map[string]any
 	asked   int // how often GitHub was asked for the state of the branch
 	// answers are those to other questions, by their first field.
 	answers map[string]any
 	sent    []map[string]any // with the variables of those questions
+	merges  []string         // what GitHub was asked to merge, how, and up to which commit
 }
 
 func newShippingFixture(t *testing.T, choice workspace.Shipping) *shippingFixture {
@@ -58,6 +60,9 @@ func newShippingFixture(t *testing.T, choice workspace.Shipping) *shippingFixtur
 			return f.state(t, vars["asked"].([]any))
 		}
 		f.sent = append(f.sent, vars)
+		if vars["head"] != nil {
+			f.merges = append(f.merges, fmt.Sprint(field, " ", vars["id"], " ", vars["head"]))
+		}
 		return f.answers[field]
 	})
 
@@ -99,10 +104,11 @@ func (f *shippingFixture) state(t *testing.T, asked []any) any {
 		"asked":  slices.DeleteFunc(slices.Clone(f.pulls), func(p map[string]any) bool { return !slices.Contains(asked, p["id"]) }),
 		"viewer": map[string]any{"login": "me"},
 		"repository": map[string]any{
-			"mergeQueue":   f.queue,
-			"deployments":  map[string]any{"nodes": f.deploys},
-			"ref":          map[string]any{"target": map[string]any{"history": map[string]any{"nodes": commits}}},
-			"pullRequests": map[string]any{"totalCount": len(f.pulls), "nodes": f.pulls},
+			"autoMergeAllowed": f.auto,
+			"mergeQueue":       f.queue,
+			"deployments":      map[string]any{"nodes": f.deploys},
+			"ref":              map[string]any{"target": map[string]any{"history": map[string]any{"nodes": commits}}},
+			"pullRequests":     map[string]any{"totalCount": len(f.pulls), "nodes": f.pulls},
 		},
 	}}
 }

@@ -42,3 +42,15 @@ func (s *Store) SetPull(_ context.Context, id uuid.UUID, folder string, pull Pul
 		return nil
 	})
 }
+
+// AskedToMerge stores that the host was asked to merge a pull request with this
+// last commit. A landing can have opened another one meanwhile.
+func (s *Store) AskedToMerge(_ context.Context, id uuid.UUID, folder, pull, commit string) error {
+	return s.mutateTask(id, func(t *Task) error {
+		if ref := t.Pulls[folder]; ref.ID == pull {
+			ref.Asked = commit
+			t.Pulls[folder] = ref
+		}
+		return nil
+	})
+}

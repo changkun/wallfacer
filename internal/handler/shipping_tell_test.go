@@ -20,7 +20,9 @@ type toldTask struct {
 }
 
 // failedCheck has GitHub say that the job 42 failed, and why.
-func (f *shippingFixture) failedCheck() { f.failedCheckWith(reply(http.StatusOK, "--- FAIL: TestSum\n")) }
+func (f *shippingFixture) failedCheck() {
+	f.failedCheckWith(reply(http.StatusOK, "--- FAIL: TestSum\n"))
+}
 
 func (f *shippingFixture) failedCheckWith(log http.HandlerFunc) {
 	f.answers = map[string]any{"repository": data("repository", map[string]any{"object": map[string]any{"statusCheckRollup": map[string]any{"contexts": map[string]any{"nodes": []map[string]any{

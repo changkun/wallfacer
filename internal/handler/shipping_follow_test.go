@@ -207,4 +207,12 @@ func TestPulls_SyncGoesThroughTheLine(t *testing.T) {
 	if task := f.taskNow(t, id); !f.lands(id) || f.r.wasSynced(id) || task.Status != store.TaskStatusCommitting || task.Landing.OnHost {
 		t.Errorf("the task is %s with %+v, synced %v", task.Status, task.Landing, f.r.wasSynced(id))
 	}
+	// The person has not accepted the work again when the landing has stopped.
+	must(t, f.s.WaitForHost(t.Context(), id))
+	must(t, f.s.HostHasDecided(t.Context(), id, "closed"))
+	must(t, f.s.StopLanding(t.Context(), id, store.LandingStop{Problem: store.ProblemClosed, Text: "It was closed."}))
+	wantReply(t, f.post(id, "/sync", ""), http.StatusOK, "syncing")
+	if !f.r.wasSynced(id) || len(f.r.Landing()) != 1 {
+		t.Errorf("synced %v, %d landings", f.r.wasSynced(id), len(f.r.Landing()))
+	}
 }

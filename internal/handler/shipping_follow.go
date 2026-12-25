@@ -80,12 +80,11 @@ func endedPull(t store.Task, s shipping.Source) (github.Pull, bool) {
 	if !known || t.Status != store.TaskStatusWaiting && t.Status != store.TaskStatusFailed {
 		return github.Pull{}, false
 	}
-	waits := t.IsOnHost() && t.Landing.Stop == nil
 	switch pull.State {
 	case github.PullMerged:
-		return pull, ref.Merged == "" && (waits || !slices.Contains(t.Told, shipping.NewsOfMerge(pull.ID)))
+		return pull, ref.Merged == "" && (t.WaitsForHost() || !slices.Contains(t.Told, shipping.NewsOfMerge(pull.ID)))
 	case github.PullClosed:
-		return pull, waits && !ref.Closed
+		return pull, t.WaitsForHost() && !ref.Closed
 	}
 	return github.Pull{}, false
 }

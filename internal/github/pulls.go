@@ -36,6 +36,7 @@ type Pull struct {
 	// WaitsForMe reports that a review of the connected person is wanted.
 	WaitsForMe bool
 	Conflict   bool // it does not fit onto the branch any more
+	Behind     bool // the branch wants its newest commit in it first
 	Ready      bool // it can be merged now
 	Auto       bool // GitHub merges it when it is ready
 	Queue      *Place
@@ -203,7 +204,7 @@ func (n pullNode) pull(me string) Pull {
 	p := Pull{
 		ID: n.ID, Number: n.Number, Title: n.Title, URL: n.URL, Author: n.Author.name(), Draft: n.Draft, Fork: n.Fork,
 		Branch: n.HeadName, Head: n.HeadOid, State: PullState(strings.ToLower(n.State)),
-		Checks: n.Rollup.checks(), Conflict: n.Mergeable == "CONFLICTING", Auto: n.Auto != nil, UpdatedAt: n.UpdatedAt,
+		Checks: n.Rollup.checks(), Conflict: n.Mergeable == "CONFLICTING", Behind: n.MergeState == "BEHIND", Auto: n.Auto != nil, UpdatedAt: n.UpdatedAt,
 		// Unstable is a failed check that the repository does not require.
 		Ready: n.MergeState == "CLEAN" || n.MergeState == "HAS_HOOKS" || n.MergeState == "UNSTABLE",
 	}
