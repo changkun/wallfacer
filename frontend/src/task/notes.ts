@@ -3,6 +3,7 @@
 // details are in the tooltip and in the open task.
 import type { Task, TaskUsage } from '../api/types';
 import { dateTime, instant, plural, until } from '../lib/format';
+import { openPulls, waitsForHost } from '../landing/line';
 import { FAILURE, LANDING_PROBLEM, labelOf, type Tone } from '../lib/labels';
 import type { TaskPull } from '../shipping/state';
 import type { Dependency } from './dependencies';
@@ -96,6 +97,7 @@ export function notesOf(task: Task, { now, dependencies, pull }: Around): Note[]
     case 'waiting':
       if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
       if (outOfBudget(task)) notes.push({ text: FAILURE.budget_exceeded, tone: 'warn' });
+      if (waitsForHost(task) && !pull) notes.push({ text: `Waits for ${openPulls(task).join(' and ') || 'its pull request'} to be merged`, tone: 'neutral', title: 'The task is done when GitHub has merged it' });
       break;
     case 'cancelled':
       notes.push({ text: 'Cancelled', tone: 'pub' });

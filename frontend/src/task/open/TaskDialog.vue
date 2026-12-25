@@ -4,6 +4,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { api } from '../../api/client';
 import type { SpanResult, TaskEvent, TaskRecord, TurnUsageRecord } from '../../api/types';
+import { waitsForHost } from '../../landing/line';
 import { ago, dateTime, duration } from '../../lib/format';
 import { TASK_STATUS } from '../../lib/labels';
 import { useNow } from '../../lib/useNow';
@@ -97,7 +98,7 @@ const age = computed(() => {
   if (task.deleted_at) return `In the trash since ${dateTime(task.deleted_at, now.value)}${task.purge_at ? `, and gone for good after ${dateTime(task.purge_at, now.value)}` : ''}`;
   const began = task.status === 'in_progress' ? runStart(history.value) : NaN;
   if (!Number.isNaN(began)) return `Running for ${duration(Math.max(1000, Math.floor((now.value - began) / 1000) * 1000))}`;
-  if (task.status === 'committing') return `Accepted ${ago(task.landing?.accepted_at, now.value)}`;
+  if (task.status === 'committing' || waitsForHost(task)) return `Accepted ${ago(task.landing?.accepted_at, now.value)}`;
   if (task.status === 'backlog') return `Created ${ago(task.created_at, now.value)}`;
   return `Last changed ${ago(task.updated_at, now.value)}`;
 });

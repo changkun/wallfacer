@@ -13,7 +13,8 @@ export const commit = (n: number) => String(n).repeat(40);
 type Pull = Full<ShippingPull>;
 export const aPull = (over: Partial<Pull> = {}): Pull => ({
   number: 8, title: 'Quote in a reply', url: 'https://github.example/octo/tally/pull/8', author: 'anna', draft: false, head: commit(9),
-  checks: { state: 'passed', passed: 5, failed: 0, running: 0, no_result: 0 }, asked_by: [], waits_for_me: false, conflict: false, ready: false, auto: false, queue: null, reviews: 0, tell: false, ...over,
+  checks: { state: 'passed', passed: 5, failed: 0, running: 0, no_result: 0 }, asked_by: [], waits_for_me: false, conflict: false, behind: false, ready: false, auto: false, queue: null,
+  reviews: 0, tell: false, update: false, ...over,
 });
 export const work = (title: string, over: Partial<Coming> = {}): Coming => ({ repository: 'tally', task: { id: title, title }, place: 0, pull: null, ...over });
 export const aRepository = (over: Partial<Repository> = {}): Repository => ({

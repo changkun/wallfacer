@@ -2,6 +2,7 @@
 // How far the work of a task has come in one repository, from its pull request to
 // its users, with what the person can do about it now.
 import { computed, ref } from 'vue';
+import type { ShippingTask } from '../api/types.gen';
 import AppIcon from '../ui/AppIcon.vue';
 import AgentButton from './AgentButton.vue';
 import AnswerField from './AnswerField.vue';
@@ -10,9 +11,10 @@ import MergeButton from './MergeButton.vue';
 import PullReviews from './PullReviews.vue';
 import StateDot from './StateDot.vue';
 import { PROBLEM, mergeable } from './facts';
-import { linesOf, type Way } from './way';
+import UpdateButton from './UpdateButton.vue';
+import { linesOf, needsUpdate, type Way } from './way';
 
-const props = defineProps<{ way: Way; /** What the agent said last. */ answer?: string }>();
+const props = defineProps<{ way: Way; task: ShippingTask; /** What the agent said last. */ answer?: string }>();
 defineEmits<{ changed: [] }>();
 const lines = computed(() => linesOf(props.way));
 const pull = computed(() => props.way.pull);
@@ -46,6 +48,7 @@ const problem = computed(() => {
     <div v-if="pull" class="way__actions">
       <AgentButton v-if="pull.tell" class="quiet" :of="{ folder: way.folder, number: pull.number }" @told="$emit('changed')">Send to the agent</AgentButton>
       <MergeButton v-else-if="mergeable(pull)" :pull="pull" :folder="way.folder" :branch="way.branch" @merged="$emit('changed')" />
+      <UpdateButton v-else-if="pull.update && needsUpdate(way)" :task="task" :branch="way.branch" @updated="$emit('changed')" />
       <button v-if="!commenting" type="button" class="btn quiet" @click="commenting = true">Comment</button>
     </div>
     <AnswerField v-if="pull && commenting" :folder="way.folder" :number="pull.number" label="Comment on the pull request" @close="commenting = false" />

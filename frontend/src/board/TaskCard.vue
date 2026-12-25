@@ -11,7 +11,7 @@ import type { Task } from '../api/types';
 import HarnessLogo from '../harness/HarnessLogo.vue';
 import { modelLabel } from '../harness/harness';
 import { ago, cost, dateTime, percent, plural } from '../lib/format';
-import { standing } from '../landing/line';
+import { standing, waitsForHost } from '../landing/line';
 import { HARNESS, labelOf } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { plainText } from '../lib/plainText';
@@ -59,8 +59,11 @@ watch(() => (props.task.status === 'backlog' ? props.task.depends_on ?? [] : [])
 }, { immediate: true });
 const notes = computed(() => [
   ...(props.task.status === 'committing' ? [standing(props.task)] : []),
-  ...notesOf(props.task, { now: now.value, dependencies: dependencies(props.task, tasks.find), pull: props.pull }),
+  // In the line, its place there is what holds it up.
+  ...notesOf(props.task, { now: now.value, dependencies: dependencies(props.task, tasks.find), pull: props.task.status === 'committing' ? undefined : props.pull }),
 ]);
+// A pull request may be behind, unless its repository wants it otherwise, and then it says so itself.
+const late = computed(() => (waitsForHost(props.task) ? 0 : props.behind ?? 0));
 
 const excerpt = computed(() => {
   const { status, result, prompt, title } = props.task;
@@ -136,9 +139,9 @@ onBeforeUnmount(() => clearTimeout(calm));
       </div>
     </div>
 
-    <TaskNotes v-if="notes.length || behind" :notes="notes">
-      <li v-if="behind" data-tone="warn">
-        {{ plural(behind, 'commit') }} behind
+    <TaskNotes v-if="notes.length || late" :notes="notes">
+      <li v-if="late" data-tone="warn">
+        {{ plural(late, 'commit') }} behind
         <button type="button" class="task-card__inline" :title="TASK_ACTIONS.sync.title" :disabled="actions.busy(task)" @click="actions.run(task, 'sync')">Sync</button>
       </li>
     </TaskNotes>

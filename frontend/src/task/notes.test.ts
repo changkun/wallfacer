@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Task } from '../api/types';
 import type { Dependency } from './dependencies';
 import { aPull } from '../../tests/shipping';
-import { aTask, toTask } from '../../tests/task';
+import { aTask, onGitHub, toTask } from '../../tests/task';
 import { notesOf, type Around } from './notes';
 
 const now = Date.parse('2026-12-25T12:00:00Z');
@@ -69,6 +69,11 @@ describe('the notes on a card', () => {
   });
 
   it('say what holds up its pull request', () => {
+    expect(notes(onGitHub(7))).toEqual(['neutral: Waits for #7 to be merged']);
+    expect(notes(onGitHub(7, 9))).toEqual(['neutral: Waits for #7 and #9 to be merged']);
+    const [merged, open] = Object.values(onGitHub(7, 9).pulls!);
+    expect(notes({ ...onGitHub(), pulls: { '/a': { ...merged, merged: 'c1' }, '/b': open } })).toEqual(['neutral: Waits for #9 to be merged']);
+    expect(notes(onGitHub(7), { pull: { pull: aPull({ number: 7 }), fact: { dot: 'run', text: '2 of 5 checks passed' } } })).toEqual(['run: #7 · 2 of 5 checks passed']);
     const pull = aPull({ number: 7 });
     expect(notes({ status: 'waiting', last_test_result: 'pass' }, { pull: { pull, fact: { dot: 'err', text: 'Conflicts with main' } } }))
       .toEqual(['ok: Test passed', 'err: #7 · Conflicts with main']);

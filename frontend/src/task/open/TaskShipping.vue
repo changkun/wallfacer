@@ -10,6 +10,7 @@ import { useWhileSeen } from '../../shipping/whileSeen';
 import { inWorkspace } from '../../stores/openWorkspace';
 import LoadState from '../../ui/LoadState.vue';
 import { useResource } from '../../ui/resource';
+import { taskName } from '../dependencies';
 import OpenPull from './OpenPull.vue';
 
 const props = defineProps<{ task: TaskRecord }>();
@@ -32,7 +33,7 @@ const answer = computed(() => (props.task.status === 'waiting' ? props.task.resu
       <template #default>
         <div v-for="way in ways" :key="way.folder" class="shipping">
           <h3>{{ ways.length > 1 ? `Shipping ${way.repository}` : 'Shipping' }}</h3>
-          <WorkWay :way="way" :answer="answer" @changed="shipping.reload()" />
+          <WorkWay :way="way" :task="{ id: task.id, title: taskName(task) }" :answer="answer" @changed="shipping.reload()" />
         </div>
       </template>
     </LoadState>

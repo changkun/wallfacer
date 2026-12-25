@@ -67,6 +67,7 @@ type Pull struct {
 	AskedBy    []string           `json:"asked_by"`
 	WaitsForMe bool               `json:"waits_for_me"`
 	Conflict   bool               `json:"conflict"`
+	Behind     bool               `json:"behind"`
 	Ready      bool               `json:"ready"`
 	Auto       bool               `json:"auto"`
 	Queue      *github.Place      `json:"queue"`
@@ -78,6 +79,8 @@ type Pull struct {
 	Reviews int `json:"reviews"`
 	// Tell is true when there is something to send to the agent of its task.
 	Tell bool `json:"tell"`
+	// Update is true when it is behind and a sync of its task changes that.
+	Update bool `json:"update"`
 }
 
 // Repository is one repository of the workspace, with its branch.
@@ -238,6 +241,8 @@ type Work struct {
 	// cancelled.
 	Told    []string
 	Dropped bool
+	// Waits is true when the task only waits for the host.
+	Waits bool
 }
 
 // Build makes the page from what is known.
@@ -460,14 +465,14 @@ func (s Source) openPullOf(w Work) (github.Pull, bool) {
 // pullOf is pull for one that brings work to the branch.
 func (s Source) pullOf(w Work, p github.Pull) *Pull {
 	shown := s.pull(p)
-	shown.Tell = !w.Dropped && len(NewsOf(p, w.Told)) > 0
+	shown.Tell, shown.Update = !w.Dropped && len(NewsOf(p, w.Told)) > 0, p.Behind && w.Waits
 	return shown
 }
 
 func (s Source) pull(p github.Pull) *Pull {
 	return &Pull{
 		Number: p.Number, Title: p.Title, URL: p.URL, Author: p.Author, Draft: p.Draft, Head: p.Head, Checks: p.Checks,
-		Review: p.Review, AskedBy: append([]string{}, p.AskedBy...), WaitsForMe: p.WaitsForMe, Conflict: p.Conflict, Ready: p.Ready, Auto: p.Auto, Queue: p.Queue,
+		Review: p.Review, AskedBy: append([]string{}, p.AskedBy...), WaitsForMe: p.WaitsForMe, Conflict: p.Conflict, Behind: p.Behind, Ready: p.Ready, Auto: p.Auto, Queue: p.Queue,
 		Merge: s.Known.State.Rules.WayToMerge(p), Reviews: len(p.Reviews),
 	}
 }

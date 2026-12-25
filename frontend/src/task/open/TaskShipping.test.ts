@@ -33,6 +33,13 @@ test('the stages of a pull request, each with its fact', async () => {
   expect(says()).not.toContain('Open a pull request');
 });
 
+test('a pull request that is behind is updated there', async () => {
+  const server = await open([aWay({ pull: aPull({ behind: true, update: true }), stages: [stage('pull', 'done'), stage('branch', 'ahead')] })], { 'POST /tasks/t1/sync': {} });
+  expect(stages()).toEqual(['Pull request #8', 'On main After an update']);
+  await press('Update');
+  expect(server.calls.map((c) => c.call)).toContain('POST /tasks/t1/sync');
+});
+
 test('what is on the branch, in a release and in an environment', async () => {
   await open([
     aWay({ commit: commit(3), stages: [stage('branch', 'done'), stage('checks', 'runs'), stage('released', 'waits')] }),

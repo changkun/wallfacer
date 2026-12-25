@@ -11,7 +11,7 @@ export type Coming = Full<ShippingComing>;
 
 /** The dot in front of a row. "none" is an empty ring: nothing has happened yet. */
 export type Dot = 'ok' | 'err' | 'run' | 'warn' | 'none';
-export interface Fact { dot: Dot; text: string }
+export interface Fact { dot: Dot; text: string; /** An update is what it needs next. */ behind?: true }
 
 export const CHECK: Record<CheckState, Fact> = {
   passed: { dot: 'ok', text: 'Passed' },
@@ -53,6 +53,8 @@ function ofPull(pull: Full<ShippingPull>, branch: string): Fact {
   if (checks.running) return { dot: 'run', text: `${checks.passed} of ${plural(all(checks), 'check')} passed` };
   if (pull.waits_for_me) return { dot: 'warn', text: 'Waits for your review' };
   if (pull.draft) return { dot: 'none', text: 'Draft' };
+  // An update can take approvals back, so a review that is missing comes first.
+  if (pull.behind && pull.review !== 'needed') return { dot: 'warn', text: `Behind ${branch}`, behind: true };
   if (pull.auto) return { dot: 'run', text: 'Is merged when it is allowed' };
   if (pull.review === 'needed') return { dot: 'none', text: 'Waits for a review' };
   const good = [pull.review === 'approved' && 'Approved', checks.passed && `${plural(checks.passed, 'check')} passed`].filter(Boolean).join(', ');

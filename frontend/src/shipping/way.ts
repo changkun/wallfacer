@@ -34,6 +34,9 @@ function reviewText({ pull }: Way): string {
   return pull.reviews ? plural(pull.reviews, 'review') : 'Is waited for';
 }
 
+/** The host does not merge the pull request before it has what is new on the branch. */
+export const needsUpdate = (way: Way): boolean => !!factOf(way, way.branch).behind;
+
 type Told = Pick<StageLine, 'name' | 'text'> & Partial<StageLine>;
 const TELL: Record<ShippingStageName, (way: Way, stage: Stage) => Told> = {
   pull: ({ pull }, { state }) => ({
@@ -45,7 +48,8 @@ const TELL: Record<ShippingStageName, (way: Way, stage: Stage) => Told> = {
   }),
   queue: ({ pull }) => ({ name: 'Merge queue', text: !pull?.queue ? '' : pull.queue.fails ? 'Failed' : `${nth(pull.queue.position)}${queueLeft(pull.queue.seconds)}` }),
   branch: (way, { state }) => ({
-    name: `On ${way.branch}`, text: state === 'done' ? way.commit.slice(0, 8) : way.place ? factOf(way, way.branch).text : state === 'waits' ? 'Only on this computer' : '',
+    name: `On ${way.branch}`,
+    text: state === 'done' ? way.commit.slice(0, 8) : way.place ? factOf(way, way.branch).text : state === 'waits' ? 'Only on this computer' : needsUpdate(way) ? 'After an update' : '',
   }),
   checks: ({ branch }, { state }) => ({
     name: `Checks of ${branch}`, text: { failed: 'Failed', done: 'Passed', runs: 'Running', waits: 'No result yet', ahead: '' }[state],

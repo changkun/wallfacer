@@ -1226,6 +1226,7 @@ export interface ShippingPull {
   asked_by: string[] | null;
   waits_for_me: boolean;
   conflict: boolean;
+  behind: boolean;
   ready: boolean;
   auto: boolean;
   queue: MergeQueuePlace | null;
@@ -1241,6 +1242,8 @@ export interface ShippingPull {
   reviews: number;
   /** Tell is true when there is something to send to the agent of its task. */
   tell: boolean;
+  /** Update is true when it is behind and a sync of its task changes that. */
+  update: boolean;
 }
 
 /** A Reason is what was found in a repository that speaks for a choice. */

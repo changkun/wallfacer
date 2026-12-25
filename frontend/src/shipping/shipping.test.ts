@@ -89,6 +89,23 @@ test('what a pull request needs is sent to the agent of its task', async () => {
   expect(useToastStore().toasts.map((t) => t.message)).toEqual(['“Faster search” has it, and works on it later']);
 });
 
+test('a pull request that is behind is updated by a press', async () => {
+  const behind = (over = {}) => aPull({ behind: true, update: true, ...over });
+  const server = await open(aPage({
+    coming: [work('search', { pull: behind() }), work('soon', { pull: behind({ merge: 'when_ready' }) }), work('waits', { pull: behind({ review: 'needed' }) })],
+    others: [{ repository: 'tally', task: null, place: 0, pull: aPull({ number: 9, behind: true }) }], others_total: 1,
+  }), { 'POST /tasks/search/sync': { status: 'syncing' } });
+  // GitHub merges the second one by itself, and is given what is new for it.
+  expect(rows('On the way to main')).toEqual(['search #8 Behind main Update', 'soon #8 Behind main Merge when ready', 'waits #8 Waits for a review']);
+  expect(rows('By others')).toEqual(['Quote in a reply #9 anna · Behind main']);
+  const loads = () => server.calls.filter((c) => c.call === 'GET /shipping').length;
+  const before = loads();
+  await press('Update');
+  expect(server.calls.map((c) => c.call)).toContain('POST /tasks/search/sync');
+  expect(useToastStore().toasts.map((t) => t.message)).toEqual(['“search” gets what is new on main']);
+  expect(loads()).toBe(before + 1);
+});
+
 test('with several repositories each row names its own, and each has its own releases', async () => {
   await open(aPage({
     repositories: [aRepository(), aRepository({ folder: '/code/web', name: 'web', branch: 'trunk', waiting: [], by_tag: false, next: [], releases: [] })],

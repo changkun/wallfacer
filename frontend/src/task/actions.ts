@@ -4,7 +4,7 @@
 import { useRouter } from 'vue-router';
 import { api } from '../api/client';
 import type { Task, TaskRecord, TaskStatus } from '../api/types';
-import { canLeave } from '../landing/line';
+import { canLeave, openPulls, waitsForHost } from '../landing/line';
 import { useConfigStore } from '../stores/config';
 import { inWorkspace } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -43,6 +43,12 @@ type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'w
 /** Whether an agent has a working copy for the task, with changes that are nowhere else. */
 const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
 
+/** What a task leaves on GitHub when it ends here. */
+function staysOpen(task: Pick<Task, 'pulls'>): string {
+  const pulls = openPulls(task);
+  return !pulls.length ? '' : pulls.length === 1 ? ` Its pull request ${pulls[0]} stays open on GitHub.` : ` Its pull requests ${pulls.join(' and ')} stay open on GitHub.`;
+}
+
 /** Whether the task has stopped at a limit of its own, so that going on needs a higher one. */
 const atLimit = (task: State) => outOfBudget(task) || (task.status === 'failed' && task.failure_category === 'timeout');
 
@@ -57,7 +63,7 @@ export function actionsFor(task: State): TaskAction[] {
     backlog: ['start', 'plan', 'edit', 'delete'],
     in_progress: ['cancel', 'delete'],
     committing: [canLeave(task) && 'take-out'],
-    waiting: ['done', resume, 'test', !!task.session_id && 'review', copy && 'sync', 'cancel', 'delete'],
+    waiting: [!waitsForHost(task) && 'done', resume, 'test', !!task.session_id && 'review', copy && 'sync', 'cancel', 'delete'],
     failed: [resume, 'retry', copy && 'sync', 'cancel', 'delete'],
     done: ['archive', 'retry', 'delete'],
     cancelled: ['retry', 'archive', 'delete'],
@@ -76,7 +82,7 @@ export function mainActionFor(task: State): TaskAction | null {
   if (task.archived || task.kind === 'routine') return null;
   switch (task.status) {
     case 'backlog': return 'start';
-    case 'waiting': return outOfBudget(task) && task.session_id ? 'limits' : 'done';
+    case 'waiting': return outOfBudget(task) && task.session_id ? 'limits' : waitsForHost(task) ? null : 'done';
     case 'failed': return !task.session_id ? 'retry' : atLimit(task) ? 'limits' : 'resume';
     default: return null;
   }
@@ -122,9 +128,9 @@ export function useTaskActions() {
       }
       case 'cancel': return agreed({
         title: 'Cancel this task?',
-        message: hasWork(task)
+        message: (hasWork(task)
           ? `The changes that the agent made for “${taskName(task)}” are thrown away.`
-          : `“${taskName(task)}” will not be worked on.`,
+          : `“${taskName(task)}” will not be worked on.`) + staysOpen(task),
         confirmLabel: 'Cancel task', cancelLabel: 'Keep', danger: true,
       });
       case 'delete':
@@ -132,7 +138,7 @@ export function useTaskActions() {
         if (!hasWork(task) || task.status === 'done' || task.status === 'cancelled') return {};
         return agreed({
           title: 'Delete this task?',
-          message: `“${taskName(task)}” moves to the trash. The changes that its agent made are thrown away.`,
+          message: `“${taskName(task)}” moves to the trash. The changes that its agent made are thrown away.${staysOpen(task)}`,
           confirmLabel: 'Delete', cancelLabel: 'Keep', danger: true,
         });
       default: return {};

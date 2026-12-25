@@ -8,6 +8,7 @@ import CommitChecks from './CommitChecks.vue';
 import MergeButton from './MergeButton.vue';
 import PullReviews from './PullReviews.vue';
 import ShippingRow from './ShippingRow.vue';
+import UpdateButton from './UpdateButton.vue';
 import { factOf, mergeable, moreOf, type Coming, type Repository } from './facts';
 
 const props = defineProps<{ work: Coming; repository: Repository; /** The workspace has several, so the row names its own. */ several: boolean }>();
@@ -25,6 +26,7 @@ const text = computed(() => [props.several && props.repository.name, !props.work
     <a v-if="pull?.waits_for_me" class="btn quiet" :href="`${pull.url}/files`" target="_blank" rel="noopener">Review</a>
     <AgentButton v-else-if="work.task && pull?.tell" class="quiet" :of="{ folder: repository.folder, number: pull.number }" @told="$emit('changed')">Send to the agent</AgentButton>
     <MergeButton v-else-if="pull && mergeable(pull)" :pull="pull" :folder="repository.folder" :branch="repository.branch" @merged="$emit('changed')" />
+    <UpdateButton v-else-if="work.task && pull?.update && fact.behind" :task="work.task" :branch="repository.branch" @updated="$emit('changed')" />
     <template #below>
       <PullReviews v-if="pull?.reviews" :folder="repository.folder" :number="pull.number" />
       <CommitChecks v-if="pull && moreOf(pull) !== 'Reviews'" :folder="repository.folder" :commit="pull.head" :pull="pull.number" @changed="$emit('changed')" />

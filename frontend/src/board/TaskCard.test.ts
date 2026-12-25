@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { control, key, press, serve, settle, show, stores } from '../../tests/page';
-import { aTask } from '../../tests/task';
+import { aTask, onGitHub } from '../../tests/task';
 import type { ServerConfig, Task } from '../api/types';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
@@ -50,6 +50,14 @@ describe('a card', () => {
     expect(text(document, '.task-notes > li').at(-1)).toMatch(/^3 commits behind/);
     await press('Sync');
     expect(server.calls.map((c) => c.call)).toContain('POST /tasks/t1/sync');
+  });
+
+  it('waits for GitHub without a step for the person', async () => {
+    serve({});
+    // A pull request is only brought up to date when its repository wants it so.
+    await card({ ...onGitHub(7), worktree_paths: { '/r': '/w' } }, { behind: 3 });
+    expect(text(document, '.task-notes > li')).toEqual(['Waits for #7 to be merged']);
+    expect(() => control('Done')).toThrow();
   });
 
   it('says how far accepted work is, and lets it be taken out', async () => {

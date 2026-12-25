@@ -28,6 +28,14 @@ export function standing(task: Landing): { text: string; tone: Tone } {
   return { text: `${text}${branch(folder, 'for') || ' in line'}`, tone: 'neutral' };
 }
 
+/** Whether the work is in pull requests and has nothing to wait for but their merge. */
+export const waitsForHost = (task: Landing): boolean => task.status === 'waiting' && !!task.landing?.on_host && !task.landing.stop;
+
+/** The numbers of the pull requests of a task that have not ended, as in "#8 and #12". */
+export function openPulls(task: Pick<Task, 'pulls'>): string[] {
+  return Object.values(task.pulls ?? {}).filter((p) => !p.merged && !p.closed).map((p) => `#${p.number}`);
+}
+
 /** Whether it is still time to take the task out: nobody else has its work yet. */
 export function canLeave(task: Landing): boolean {
   const { step } = task.landing ?? {};

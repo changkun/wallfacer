@@ -193,6 +193,23 @@ func TestShippingPage_ATaskWithAPullRequestIsOnItsWay(t *testing.T) {
 	}
 }
 
+// Only a task that waits for the host brings its pull request up to date with a
+// sync: before the work was accepted, its worktree is all that changes.
+func TestShippingPage_APullRequestThatIsBehind(t *testing.T) {
+	t.Parallel()
+	for _, accepted := range []bool{true, false} {
+		f := newShippingFixture(t, byPull)
+		f.inPull(t, accepted)
+		if p := f.page(t).Coming[0].Pull; p.Behind || p.Update {
+			t.Errorf("accepted %v, up to date: %+v", accepted, p)
+		}
+		f.become("mergeStateStatus", "BEHIND")
+		if p := f.page(t).Coming[0].Pull; !p.Behind || p.Update != accepted {
+			t.Errorf("accepted %v, behind: %+v", accepted, p)
+		}
+	}
+}
+
 // Accepted work that is not on its branch yet has its place in the line, and the
 // step that it is at.
 func TestShippingPage_WorkInTheLine(t *testing.T) {

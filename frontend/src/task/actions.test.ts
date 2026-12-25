@@ -6,7 +6,7 @@ import { useTaskStore } from '../stores/tasks';
 import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
 import { Refusal, serve, settle, show, stores } from '../../tests/page';
-import { aTask } from '../../tests/task';
+import { aTask, onGitHub } from '../../tests/task';
 import { actionsFor, mainActionFor, useTaskActions, type TaskAction } from './actions';
 
 const copy = { worktree_paths: { '/repo': '/tmp/copy' } };
@@ -20,6 +20,8 @@ describe('what a task offers', () => {
     expect(offered({ status: 'committing', landing: { accepted_at: '', step: 'publish' }, ...copy })).toBe('');
     expect(offered({ status: 'waiting', session_id: 's', ...copy })).toBe('done resume test review sync cancel delete');
     expect(offered({ status: 'waiting' })).toBe('done test cancel delete');
+    expect(offered({ ...onGitHub(7), session_id: 's', ...copy })).toBe('resume test review sync cancel delete');
+    expect(offered({ ...onGitHub(7), landing: { accepted_at: '', on_host: true, stop: { problem: 'closed', text: '' } } })).toBe('done test cancel delete');
     expect(offered({ status: 'failed', session_id: 's', ...copy })).toBe('resume retry sync cancel delete');
     expect(offered({ status: 'failed' })).toBe('retry cancel delete');
     expect(offered({ status: 'done', session_id: 's' })).toBe('archive retry delete');
@@ -44,7 +46,7 @@ describe('what a task offers', () => {
     expect(main({ status: 'waiting' })).toBe('done');
     expect(main({ status: 'failed', session_id: 's' })).toBe('resume');
     expect(main({ status: 'failed' })).toBe('retry');
-    for (const over of [{ status: 'done' }, { status: 'cancelled' }, { status: 'in_progress' }, { archived: true }, { kind: 'routine' }] as const) {
+    for (const over of [{ status: 'done' }, { status: 'cancelled' }, { status: 'in_progress' }, onGitHub(7), { archived: true }, { kind: 'routine' }] as const) {
       expect(main(over)).toBeNull();
     }
   });
@@ -146,6 +148,9 @@ describe('doing it', () => {
     expect((await run(working, 'cancel', false)).question).toContain('The changes that the agent made for “Ship” are thrown away.');
     expect((await run(working, 'delete', false)).question).toContain('moves to the trash');
     expect((await run(aTask({ id: 'a' }), 'delete')).question).toBeUndefined();
+    const onHost = aTask({ id: 'a', title: 'Ship', ...onGitHub(7), ...copy });
+    expect((await run(onHost, 'cancel', false)).question).toContain('are thrown away. Its pull request #7 stays open on GitHub.');
+    expect((await run({ ...onHost, ...onGitHub(7, 9) }, 'delete', false)).question).toContain('Its pull requests #7 and #9 stay open on GitHub.');
   });
 
   it('takes an archived or a deleted task back', async () => {
