@@ -22,6 +22,10 @@ Decision 3 of [platform-native](../platform-native.md). A direction and the
 questions it raises, not a design. It is recorded so the board, the hosted
 board and the harness migration are not designed against the old picture.
 
+Messages between tasks no longer wait for this:
+[messages between tasks](../messages-between-tasks.md) proposes them for every
+harness, with the task as the unit. What stays here is spawning and forking.
+
 ## The observation
 
 The maintainer's, on 2026-10-02:
