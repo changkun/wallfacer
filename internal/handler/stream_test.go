@@ -177,15 +177,14 @@ func TestStreamLogs_UnknownTask(t *testing.T) {
 	}
 }
 
-// TestStreamLogs_DoneTaskServesStoredLogs verifies that StreamLogs falls back to
-// serveStoredLogs for tasks that are done (no live container).
+// TestStreamLogs_DoneTaskServesStoredLogs sends the stored turns of a finished
+// task.
 func TestStreamLogs_DoneTaskServesStoredLogs(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test", Timeout: 15})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusDone)
 
-	// Write a turn file so serveStoredLogs returns 200 instead of 404.
 	outputsDir := filepath.Join(h.store.DataDir(), task.ID.String(), "outputs")
 	_ = os.MkdirAll(outputsDir, 0755)
 
@@ -203,15 +202,14 @@ func TestStreamLogs_DoneTaskServesStoredLogs(t *testing.T) {
 	}
 }
 
-// TestStreamLogs_CancelledTaskServesStoredLogs verifies that StreamLogs falls
-// back to serveStoredLogs for cancelled tasks.
+// TestStreamLogs_CancelledTaskServesStoredLogs says that a cancelled task
+// has no output.
 func TestStreamLogs_CancelledTaskServesStoredLogs(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "cancel test", Timeout: 15})
 	_ = h.store.UpdateTaskStatus(ctx, task.ID, store.TaskStatusCancelled)
 
-	// No turn files; serveStoredLogs returns 200 with "no output" message.
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/logs", nil)
 	w := httptest.NewRecorder()
 	h.StreamLogs(w, req, task.ID)
@@ -224,9 +222,8 @@ func TestStreamLogs_CancelledTaskServesStoredLogs(t *testing.T) {
 	}
 }
 
-// TestStreamLogs_PhaseImplQueryParam verifies that ?phase=impl routes to
-// serveStoredLogsUpTo. With TestRunStartTurn=0 (default), maxTurn=0 means
-// no upper bound and all saved turns are served.
+// TestStreamLogs_PhaseImplQueryParam sends all turns with ?phase=impl
+// when the task was never tested.
 func TestStreamLogs_PhaseImplQueryParam(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -256,8 +253,8 @@ func TestStreamLogs_PhaseImplQueryParam(t *testing.T) {
 	}
 }
 
-// TestStreamLogs_PhaseTestQueryParam verifies that ?phase=test routes to
-// serveStoredLogsFrom for non-running tasks.
+// TestStreamLogs_PhaseTestQueryParam sends all turns with ?phase=test
+// when no turn is known as the start of the test.
 func TestStreamLogs_PhaseTestQueryParam(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
@@ -287,17 +284,14 @@ func TestStreamLogs_PhaseTestQueryParam(t *testing.T) {
 	}
 }
 
-// TestStreamLogs_InProgressNoContainerExitsOnContextCancel verifies that
-// StreamLogs for an in-progress task with no live container (runner returns "")
-// falls back gracefully (serveStoredLogs) rather than panicking.
+// TestStreamLogs_InProgressNoContainerExitsOnContextCancel ends the
+// output of a running task without a live turn after what is stored.
 func TestStreamLogs_InProgressNoContainerExitsOnContextCancel(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "in progress no container", Timeout: 15})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
 
-	// The mock runner always returns "" for ContainerName, so StreamLogs
-	// falls back to serveStoredLogs (no turn files → 200 with message).
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/logs", nil)
 	w := httptest.NewRecorder()
 	h.StreamLogs(w, req, task.ID)
@@ -360,21 +354,18 @@ func TestStreamLogs_InProgress_NoLiveReader_ServesStoredLogs(t *testing.T) {
 	}
 }
 
-// TestStreamLogs_PhaseTest_InProgress verifies that ?phase=test for an
-// in-progress task does NOT go to serveStoredLogsFrom but instead falls
-// through to the live container path (or stored logs if no container).
+// TestStreamLogs_PhaseTest_InProgress leaves out no turn of a task that
+// is running.
 func TestStreamLogs_PhaseTest_InProgress(t *testing.T) {
 	h := newTestHandler(t)
 	ctx := context.Background()
 	task, _ := h.store.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "phase-test in-progress", Timeout: 15})
 	_ = h.store.ForceUpdateTaskStatus(ctx, task.ID, store.TaskStatusInProgress)
 
-	// No container (real runner returns ""), so falls back to serveStoredLogs.
 	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/logs?phase=test", nil)
 	w := httptest.NewRecorder()
 	h.StreamLogs(w, req, task.ID)
 
-	// No turn files saved → serveStoredLogs → 200 with "no output" message.
 	if w.Code != http.StatusOK {
 		t.Errorf("expected 200 (no logs), got %d", w.Code)
 	}
