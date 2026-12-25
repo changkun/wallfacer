@@ -149,7 +149,11 @@ When GitHub is connected and the task has a branch, you can open a pull request 
 
 The field in the top bar filters the board while you type; `/` takes you to it, and Escape clears it. Every word has to be in the title, the text or the tags, or begin the ID of the task. `#bug` shows the tasks with that tag, `#"needs review"` is a tag with a space in it. A press on a tag of a card does the same.
 
-**Cmd+K** (Ctrl+K) searches everything: all tasks with the archived ones and the summaries of their work, commands and pages, workspaces, specs, and the text of these docs. An `@` at the start of the filter takes you there too.
+**Cmd+K** (Ctrl+K) opens the search. Before you type, it shows the tasks that wait for you or have failed, what is running, what was changed last, and a few actions such as **New task**. Type a few letters to find tasks, chats, specs, artifacts, routines, docs, pages, commands and other workspaces. Archived tasks, the summaries of their work and the text of the docs are searched too.
+
+Choose a type below the field, such as **Specs**, to see only that. The left and right arrow keys change the type as well, once the cursor is at the end or the start of your text. The up and down arrows choose a row and Enter opens it. **Alt+Enter** or the **…** button opens the other actions of a row; for a task they are the same as on its card.
+
+An `@` at the start of the filter takes you to the search too.
 
 ## The order of the backlog
 

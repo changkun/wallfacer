@@ -320,6 +320,15 @@ Press `?` for this list. Keys without `Cmd` or `Ctrl` do nothing while you write
 | `c` | Open or close the chat |
 | `Escape` | Close what is on top |
 
+### In the search
+
+| Key | Action |
+|---|---|
+| Up, down | Choose a row |
+| `Enter` | Open the row |
+| Left, right | Change the type, when the cursor is at that end of the text |
+| `Alt+Enter` | The other actions of the row |
+
 ### On the board
 
 | Key | Action |
