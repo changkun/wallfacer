@@ -171,7 +171,7 @@ Creating, repairing and removing all hold `worktreeMu`, and the collection reads
 
 ## Going On After a Landing
 
-When a person writes to a task that is done, `EnsureTaskWorktrees` makes new working copies at the same paths. They begin at the target branch in the user's repository as it is now. That is the stored target, whatever is checked out in the folder. If the target is gone, it is the branch that is checked out. The branch is `task/<first 8 characters of the task id>-<n>`, with 2 for the second time, because the host may know the first one by a pull request that is merged.
+When a person writes to a task that is done, `EnsureTaskWorktrees` makes new working copies at the same paths. They begin at the stored target, whatever is checked out in the folder. Of the target here and on the remote, the one counts whose history has the work that landed, and the remote comes first when work lands there. The host may have merged a pull request that this computer does not have yet. If neither has the work, it is the target here, and if that is gone, the branch that is checked out. The branch is `task/<first 8 characters of the task id>-<n>`, with 2 for the second time, because the host may know the first one by a pull request that is merged.
 
 The commits of each landing are in `Merges`. `CommitHashes` has the last commit of each repository; one that got nothing new in the last landing keeps the commit of an earlier one.
 

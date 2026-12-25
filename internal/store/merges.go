@@ -38,6 +38,22 @@ func (t *Task) LandedCommits() map[string]string {
 	return landed
 }
 
+// Landings returns each time that work of the task has landed, the first one first.
+// It has one more than Merges while a landing is not over yet, and for a task that was
+// done before they were stored.
+func (t *Task) Landings() []Merge {
+	last := Merge{At: t.UpdatedAt, Commits: map[string]string{}, Bases: map[string]string{}, Pulls: t.Pulls}
+	for folder, commit := range t.CommitHashes {
+		if !slices.ContainsFunc(t.Merges, func(m Merge) bool { return m.Commits[folder] == commit }) {
+			last.Commits[folder], last.Bases[folder] = commit, t.BaseCommitHashes[folder]
+		}
+	}
+	if len(last.Commits) == 0 {
+		return slices.Clone(t.Merges)
+	}
+	return append(slices.Clone(t.Merges), last)
+}
+
 // keepMerge adds the work that has landed to the merges. A folder that got nothing
 // new this time keeps what it got before.
 func (t *Task) keepMerge(at time.Time) {

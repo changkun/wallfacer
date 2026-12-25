@@ -152,6 +152,35 @@ func TestTakeBack_OfAPull(t *testing.T) {
 	}
 }
 
+// TestTakeBack_OfATaskThatLandedTwice takes back all of it. What others did in between
+// stays. Where one part conflicts the agent gets the repository as it was.
+func TestTakeBack_OfATaskThatLandedTwice(t *testing.T) {
+	t.Parallel()
+	for _, conflict := range []bool{false, true} {
+		repo := runner.NewRepo(t)
+		first, second := says("made it"), says("documented it")
+		first.Files, second.Files = map[string]string{"find.go": "package store\n"}, map[string]string{"find.md": "# Find\n"}
+		b := newBench(t, []string{repo}, among(rule{Match: "", Replies: []reply{first, second}}))
+		task := b.land(b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "find things"})))
+		wantDone(t, task)
+		name, want := "between.txt", "README.md\nbetween.txt"
+		if conflict {
+			name, want = "find.go", "README.md\nfind.go\nfind.md"
+		}
+		commit(t, repo, name, "of somebody else")
+		task = b.land(b.tell(task, "and the docs"))
+		wantDone(t, task)
+
+		made, done := b.takeBack(task)
+		if made == nil || (len(done.Conflicts) > 0) != conflict {
+			t.Fatalf("taken back: %+v, want a conflict: %v", done, conflict)
+		}
+		if files := git(t, made.WorktreePaths[repo], "ls-tree", "--name-only", "HEAD"); files != want {
+			t.Errorf("with a conflict %v, the files are %q, want %q", conflict, files, want)
+		}
+	}
+}
+
 // TestTakeBack_NothingThere asks for work whose commits are not on the branch.
 func TestTakeBack_NothingThere(t *testing.T) {
 	t.Parallel()

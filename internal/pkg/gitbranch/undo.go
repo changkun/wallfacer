@@ -31,6 +31,12 @@ func Undo(ctx context.Context, worktree, from, to, message string) (bool, error)
 	if err != nil || strings.TrimSpace(changed) != "" {
 		return err == nil, err
 	}
-	_, err = git(ctx, worktree, "reset", "--quiet", "--hard", "HEAD~1")
-	return false, err
+	return false, Reset(ctx, worktree, "HEAD~1")
+}
+
+// Reset puts the branch of worktree at a commit, and the files with it. What was
+// not committed is gone.
+func Reset(ctx context.Context, worktree, commit string) error {
+	_, err := git(ctx, worktree, "reset", "--quiet", "--hard", commit)
+	return err
 }

@@ -654,3 +654,39 @@ func TestPull_WhatTheHostRefuses(t *testing.T) {
 		wantOnHost(t, b.task(task), repo, 1)
 	})
 }
+
+// TestPull_ATaskThatGoesOn has a finished task go on, whose work the host has merged as
+// one commit that this computer does not have yet. The new work begins there, and gets a
+// pull request of its own.
+func TestPull_ATaskThatGoesOn(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	first, second := says("made it"), says("documented it")
+	first.Files, second.Files = map[string]string{"find.go": "package store\n"}, map[string]string{"find.md": "# Find\n"}
+	b, h := onHost(t, pull, among(rule{Match: "", Replies: []reply{first, second}}), repo)
+	task := b.land(b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "find things"})))
+	wantOnHost(t, task, repo, 1)
+	merged := h.merge(1, "squash")
+	task = b.decided(task)
+	wantDone(t, task)
+	git(t, repo, "reset", "-q", "--hard", "HEAD~1")
+
+	task = b.tell(task, "and the docs")
+	if got := git(t, task.WorktreePaths[repo], "merge-base", "HEAD", merged); got != merged {
+		t.Errorf("the new work begins at %s, want %s with the work so far", got, merged)
+	}
+	task = b.land(task)
+	wantOnHost(t, task, repo, 2)
+	if one, two := h.proposed()[0].Branch, h.proposed()[1].Branch; two != one+"-2" {
+		t.Errorf("the branches are %q and %q", one, two)
+	}
+	h.merge(2, "squash")
+	task = b.decided(task)
+	wantDone(t, task)
+	if len(task.Merges) != 2 || task.Merges[0].Pulls[repo].Number != 1 || task.Merges[1].Pulls[repo].Number != 2 {
+		t.Errorf("the merges are %+v", task.Merges)
+	}
+	if files := git(t, h.origins[repo], "ls-tree", "--name-only", "main"); files != "README.md\nfind.go\nfind.md" {
+		t.Errorf("main of the remote has %q", files)
+	}
+}

@@ -51,7 +51,17 @@ func (r *Runner) TakeBack(ctx context.Context, id uuid.UUID, task *store.Task) (
 // takeBackIn undoes the work in one folder, adds to done what is there afterwards,
 // and reports whether there was something to undo.
 func (r *Runner) takeBackIn(ctx context.Context, h home, task *store.Task, folder, worktree string, done TakenBack) (bool, error) {
-	target, start, err := r.whereToTakeBack(ctx, h, task, folder)
+	landings := slices.DeleteFunc(task.Landings(), func(m store.Merge) bool {
+		return m.Bases[folder] == "" || m.Bases[folder] == m.Commits[folder]
+	})
+	if len(landings) == 0 || !gitutil.IsGitRepo(folder) {
+		return false, nil
+	}
+	target, err := Target(task, folder)
+	if err != nil {
+		return false, err
+	}
+	start, err := r.tipWith(ctx, h, folder, target, landings[len(landings)-1].Commits[folder])
 	if err != nil || start == "" {
 		return false, err
 	}
@@ -59,40 +69,43 @@ func (r *Runner) takeBackIn(ctx context.Context, h home, task *store.Task, folde
 	if err := r.beginAt(ctx, folder, worktree, done.Branch, start); err != nil {
 		return false, err
 	}
-	from, to := task.BaseCommitHashes[folder], task.CommitHashes[folder]
-	message := fmt.Sprintf("Revert %q\n\nThis takes back the commits after %s up to %s.", task.Label(), short(from), short(to))
-	did, err := gitbranch.Undo(ctx, worktree, from, to, message)
-	if conflict, ok := errors.AsType[*gitbranch.Conflict](err); ok {
-		done.Conflicts[folder] = conflict.Files
-		return false, nil
+	undone := false
+	for _, m := range slices.Backward(landings) {
+		from, to := m.Bases[folder], m.Commits[folder]
+		message := fmt.Sprintf("Revert %q\n\nThis takes back the commits after %s up to %s.", task.Label(), short(from), short(to))
+		did, err := gitbranch.Undo(ctx, worktree, from, to, message)
+		if conflict, ok := errors.AsType[*gitbranch.Conflict](err); ok {
+			done.Conflicts[folder] = conflict.Files
+			return false, gitbranch.Reset(ctx, worktree, start)
+		}
+		if err != nil {
+			return false, err
+		}
+		undone = undone || did
 	}
-	return did, err
+	return undone, nil
 }
 
-// whereToTakeBack returns the branch that has the work of a task in a folder, and
-// the commit to begin at, or "" when there is nothing to take back.
-func (r *Runner) whereToTakeBack(ctx context.Context, h home, task *store.Task, folder string) (target, start string, err error) {
-	from, to := task.BaseCommitHashes[folder], task.CommitHashes[folder]
-	if from == "" || from == to || !gitutil.IsGitRepo(folder) {
-		return "", "", nil
+// tipWith returns the last commit of a branch that has the given one in its history,
+// or "" when there is none.
+func (r *Runner) tipWith(ctx context.Context, h home, folder, branch, commit string) (string, error) {
+	if commit == "" {
+		return "", nil
 	}
-	if target, err = Target(task, folder); err != nil {
-		return "", "", err
-	}
-	at, err := readTips(ctx, folder, target)
+	at, err := readTips(ctx, folder, branch)
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
-	if known, err := gitbranch.Tip(ctx, folder, to); err != nil || known == "" {
-		return "", "", err // the history was written anew
+	if known, err := gitbranch.Tip(ctx, folder, commit); err != nil || known == "" {
+		return "", err // the history was written anew
 	}
-	// The remote first, where the way back has to go. It can be behind this computer.
+	// The remote first, where the work has to go. It can be behind this computer.
 	for _, tip := range slices.Backward(at.that(r.wayOf(h, folder))) {
-		if has, err := gitbranch.Has(ctx, folder, tip, to); err != nil || has {
-			return target, tip, err
+		if has, err := gitbranch.Has(ctx, folder, tip, commit); err != nil || has {
+			return tip, err
 		}
 	}
-	return "", "", nil
+	return "", nil
 }
 
 // beginAt makes a worktree on a new branch that starts at a commit, whatever the
@@ -103,6 +116,6 @@ func (r *Runner) beginAt(ctx context.Context, folder, worktree, branch, commit s
 	if err := gitbranch.Create(ctx, folder, branch, commit); err != nil {
 		return err
 	}
-	_, err := ensureWorktree(folder, worktree, branch, "", false)
+	_, err := ensureWorktree(ctx, folder, worktree, branch, beginning{}, false)
 	return err
 }

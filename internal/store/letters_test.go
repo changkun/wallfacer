@@ -348,6 +348,9 @@ func TestPost_ToATaskOfAnEarlierVersion(t *testing.T) {
 	b.restart()
 	b.wantWaiting("and the docs")
 	task := b.task()
+	if got := task.Landings(); len(got) != 1 || got[0].Commits["/a"] != "a1" {
+		t.Errorf("landings = %+v, want the first", got)
+	}
 	if got := task.Merges; len(got) != 1 || got[0].Commits["/a"] != "a1" || got[0].Bases["/a"] != "a0" || got[0].At.IsZero() {
 		t.Errorf("merges = %+v, want the one of the earlier version", got)
 	}

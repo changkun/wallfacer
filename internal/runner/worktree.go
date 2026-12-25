@@ -23,6 +23,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/foldercopy"
+	"latere.ai/x/wallfacer/internal/pkg/gitbranch"
 )
 
 // errWorkLost is a recorded worktree whose folder is gone together with what
@@ -65,10 +66,17 @@ func (r *Runner) ensureTaskWorktrees(taskID uuid.UUID, existing map[string]strin
 		}
 		return nil, "", err
 	}
-	begins := r.whereItLanded(taskID, existing)
+	t := r.record(taskID)
+	begins := map[string]beginning{}
+	if len(existing) == 0 {
+		var err error
+		if begins, err = r.whereItLanded(t); err != nil {
+			return nil, "", err
+		}
+	}
 	targets := map[string]string{}
 	for _, ws := range slices.Sorted(maps.Keys(planned)) {
-		made, err := ensureWorktree(ws, planned[ws], branchName, begins[ws], startOver)
+		made, err := ensureWorktree(t.ctx, ws, planned[ws], branchName, begins[ws], startOver)
 		if err != nil {
 			return undoAll(err)
 		}
@@ -80,7 +88,6 @@ func (r *Runner) ensureTaskWorktrees(taskID uuid.UUID, existing map[string]strin
 		}
 	}
 	if len(targets) > 0 {
-		t := r.record(taskID)
 		if err := t.store.SetTargets(t.ctx, taskID, targets); err != nil {
 			return undoAll(fmt.Errorf("store the branches that the work goes back onto: %w", err))
 		}
@@ -91,14 +98,37 @@ func (r *Runner) ensureTaskWorktrees(taskID uuid.UUID, existing map[string]strin
 // branchOf returns the name of the branch that a new task works on.
 func branchOf(taskID uuid.UUID) string { return "task/" + taskID.String()[:8] }
 
-// whereItLanded returns the targets of a task that goes on after its work has
-// landed, which has no worktrees on record. There are none for any other task: when
-// it starts anew, it begins at the branch that its person has checked out now.
-func (r *Runner) whereItLanded(taskID uuid.UUID, existing map[string]string) map[string]string {
-	if task, err := r.record(taskID).read(); err == nil && len(existing) == 0 && len(task.Merges) > 0 {
-		return task.Targets
+// A beginning is where new work starts, and the branch that it goes back onto. The
+// zero value is what the person has checked out.
+type beginning struct{ target, commit string }
+
+// whereItLanded returns, by repository, where a task begins that goes on after its
+// work has landed. That is a commit with this work, which only the remote has when the
+// host has merged it and this computer is behind. There is none for any other task:
+// when it starts anew, it begins at the branch that its person has checked out now.
+func (r *Runner) whereItLanded(t taskRecord) (map[string]beginning, error) {
+	task, err := t.read()
+	if err != nil {
+		return nil, fmt.Errorf("read where the work has landed: %w", err)
 	}
-	return nil
+	begins := map[string]beginning{}
+	if len(task.Merges) == 0 {
+		return begins, nil
+	}
+	h, landed := r.homeOf(t.id), task.LandedCommits()
+	for repo, target := range task.Targets {
+		commit, err := r.tipWith(t.ctx, h, repo, target, landed[repo])
+		if err == nil && commit == "" {
+			commit, err = gitbranch.Tip(t.ctx, repo, gitbranch.Local(target))
+		}
+		if err != nil {
+			return nil, fmt.Errorf("find where the work has landed in %s: %w", repo, err)
+		}
+		if commit != "" {
+			begins[repo] = beginning{target: target, commit: commit}
+		}
+	}
+	return begins, nil
 }
 
 // worktreeMade is what ensureWorktree had to do.
@@ -127,9 +157,9 @@ func (r *Runner) planWorktrees(taskID uuid.UUID, workspaces []string) map[string
 	return planned
 }
 
-// ensureWorktree makes worktree a usable checkout of the task's branch in ws. A new
-// branch begins at the target, or at the head of ws when that is empty or gone.
-func ensureWorktree(ws, worktree, branch, target string, startOver bool) (made worktreeMade, err error) {
+// ensureWorktree makes worktree a usable checkout of the task's branch in ws, which
+// begins at begin when it is new.
+func ensureWorktree(ctx context.Context, ws, worktree, branch string, begin beginning, startOver bool) (made worktreeMade, err error) {
 	if _, statErr := os.Stat(worktree); statErr == nil {
 		if isWorktreeRoot(worktree) {
 			return made, nil
@@ -150,7 +180,7 @@ func ensureWorktree(ws, worktree, branch, target string, startOver bool) (made w
 		return made, fmt.Errorf("%w: the copy of %s is not at %s", errWorkLost, ws, worktree)
 	}
 	if repo && !hadBranch {
-		if made.target, err = beginBranch(ws, branch, target); err != nil {
+		if made.target, err = beginBranch(ctx, ws, branch, begin); err != nil {
 			return made, err
 		}
 	}
@@ -177,21 +207,17 @@ func ensureWorktree(ws, worktree, branch, target string, startOver bool) (made w
 	return made, nil
 }
 
-// beginBranch finds where new work begins, and returns the name of that branch. At
-// a target that is not checked out the branch for the work is made here.
-func beginBranch(ws, branch, target string) (string, error) {
+// beginBranch returns the branch that new work goes back onto. At a given commit the
+// branch for the work is made here, and else together with its worktree.
+func beginBranch(ctx context.Context, ws, branch string, begin beginning) (string, error) {
+	if begin.commit != "" {
+		return begin.target, gitbranch.Create(ctx, ws, branch, begin.commit)
+	}
 	head, err := gitutil.DefaultBranch(ws)
 	if err != nil {
 		return "", fmt.Errorf("find the branch that %s has checked out: %w", ws, err)
 	}
-	there := func() bool { return cmdexec.Git(ws, "rev-parse", "--verify", "-q", "refs/heads/"+target).Run() == nil }
-	if target == "" || target == head || !there() {
-		return head, nil
-	}
-	if out, err := cmdexec.Git(ws, "branch", "--no-track", branch, "refs/heads/"+target).Combined(); err != nil {
-		return "", gitFailure("git branch", ws, err, out)
-	}
-	return target, nil
+	return head, nil
 }
 
 // createWorktree checks branch out at worktree, or copies ws there when it is
