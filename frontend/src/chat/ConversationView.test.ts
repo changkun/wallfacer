@@ -305,14 +305,14 @@ describe('messages that wait', () => {
     await write('better');
     await press('Send');
     expect(waits()).toContain('better');
-    await press('Cancel');
+    await press('Cancel the message');
     expect(textIn(box())).toBe('better');
     await server.finish();
     expect(server.asked.map((m) => m.text)).toEqual(['first']);
   });
 
   it('are about the same spec again after they were changed', async () => {
-    const server = serveChats([aChat('a')], { 'GET /api/specs/tree': specTree(aSpec('specs/x.md', 'Rails'), aSpec('specs/y.md', 'Docs')) });
+    const server = serveChats([aChat('a')], { 'GET /specs/tree': specTree(aSpec('specs/x.md', 'Rails'), aSpec('specs/y.md', 'Docs')) });
     server.state.messages.a = [message('user', 'Hello', { focused_spec: 'specs/x.md' })];
     server.state.busy = 'a';
     server.state.waiting = [{ id: 'w', thread: 'a', text: 'shorten it', focused_spec: 'specs/y.md', sent: '' }];

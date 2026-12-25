@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../api/types';
 import type { Dependency } from './dependencies';
-import { aTask } from '../../tests/task';
+import { aTask, toTask } from '../../tests/task';
 import { notesOf, type Around } from './notes';
 
 const now = Date.parse('2026-12-25T12:00:00Z');
@@ -37,6 +37,13 @@ describe('the notes on a card', () => {
   it('say what an agent does apart from the work itself', () => {
     expect(notes({ status: 'in_progress', is_test_run: true })).toEqual(['run: Being tested']);
     expect(notes({ status: 'committing' })).toEqual(['run: Committing']);
+  });
+
+  it('say how many messages the agent has not read', () => {
+    const inbox = [toTask('m1', 'a'), toTask('m2', 'b', { turn: 3 }), toTask('m3', 'c', { from: { kind: 'wallfacer' } }), toTask('m4', 'd')];
+    expect(notes({ status: 'in_progress', inbox })).toEqual(['neutral: 2 unread messages']);
+    expect(notes({ status: 'in_progress', inbox: inbox.slice(0, 1) })).toEqual(['neutral: 1 unread message']);
+    expect(notes({ status: 'cancelled', inbox })).toEqual(['pub: Cancelled']);
   });
 
   it('say how it ended', () => {

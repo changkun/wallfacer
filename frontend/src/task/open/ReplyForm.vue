@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// The reply to the agent, with the comments on lines that go with it. The same
-// reply is written on the overview and beside the changes.
-import { computed } from 'vue';
+// The next message to the agent, with the comments on lines that go with it, and
+// above it those that it has not read. It is the same on the overview and beside
+// the changes.
+import { computed, ref } from 'vue';
 import type { Task } from '../../api/types';
 import { plural } from '../../lib/format';
 import { fileSource } from '../../chat/mentions';
@@ -9,8 +10,8 @@ import { useAction } from '../../ui/action';
 import AppIcon from '../../ui/AppIcon.vue';
 import MarkdownField from '../../ui/markdown/MarkdownField.vue';
 import { hint, matches } from '../../ui/shortcuts';
-import { isWorking } from './live';
-import { useReplyStore, type LineComment } from './reply';
+import { takesMessages, useReplyStore, type LineComment } from './reply';
+import UnreadMessages from './UnreadMessages.vue';
 
 const props = defineProps<{ task: Task }>();
 const emit = defineEmits<{ goto: [comment: LineComment] }>();
@@ -20,13 +21,13 @@ const reply = computed(() => replies.of(props.task.id));
 const written = computed(() => reply.value.comments.filter((c) => c.text.trim()));
 const text = computed({ get: () => reply.value.text, set: (v) => replies.write(props.task.id, v) });
 
+const open = computed(() => takesMessages(props.task));
 const problem = computed(() => {
-  if (props.task.status === 'waiting') return text.value.trim() || written.value.length ? '' : 'Write something first.';
-  return isWorking(props.task)
-    ? 'The agent is at work. What you write is kept until it stops, and can be sent then.'
-    : 'Only a task that waits takes a reply. What you wrote is kept.';
+  if (!open.value) return 'No agent works on this task any more. What you wrote is kept.';
+  return text.value.trim() || written.value.length ? '' : 'Write something first.';
 });
-const sending = useAction(() => replies.send(props.task.id), { failed: 'The reply was not sent.', inline: true });
+const field = ref<InstanceType<typeof MarkdownField> | null>(null);
+const sending = useAction(() => replies.send(props.task.id), { failed: 'The message was not sent.', inline: true });
 async function send() {
   if (!problem.value) await sending.run();
 }
@@ -39,14 +40,15 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <div class="reply" @keydown="onKeydown">
-    <MarkdownField v-model="text" :rows="2" :sources="[fileSource]" label="Reply to the agent" placeholder="Tell the agent what to change, or answer its question.">
+    <UnreadMessages :task="task" @edit="field?.focus()" />
+    <MarkdownField ref="field" v-model="text" :rows="2" :sources="[fileSource]" label="Message to the agent" placeholder="Tell the agent what to change, or answer its question.">
       <button type="button" class="btn sm reply__send" :disabled="!!problem || sending.busy()" :title="problem || hint('submit')" @click="send">
         <AppIcon name="send" :size="12" /> {{ sending.busy() ? 'Sending…' : written.length ? `Send with ${plural(written.length, 'comment')}` : 'Send' }}
       </button>
     </MarkdownField>
     <p v-if="sending.error.value" class="reply__error" role="alert">{{ sending.error.value }}</p>
-    <p v-else-if="task.status !== 'waiting'" class="reply__quiet">{{ problem }}</p>
-    <ul v-if="reply.comments.length" class="reply__comments" aria-label="Comments that go with the reply">
+    <p v-else-if="!open" class="reply__quiet">{{ problem }}</p>
+    <ul v-if="reply.comments.length" class="reply__comments" aria-label="Comments that go with the message">
       <li v-for="c in reply.comments" :key="c.at">
         <button type="button" class="reply__place" :title="`Show ${c.path}, line ${c.line}`" @click="emit('goto', c)">{{ c.path.split('/').at(-1) }}:{{ c.line }}</button>
         <span class="reply__comment">{{ c.text.trim() || 'Nothing written yet' }}</span>

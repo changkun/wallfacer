@@ -1,9 +1,11 @@
-// The reply to an agent while it is being written: a text, and comments on
-// lines of the changes. Both wait here until they are sent together, and stay
-// when the task is closed or the page is loaded again.
+// The message to an agent while it is being written: a text, and comments on
+// lines of the changes. Both stay here until they are sent together, also when
+// the task is closed or the page is loaded again. From then on it is on the task,
+// until the agent reads it.
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { api } from '../../api/client';
+import type { Message, Task } from '../../api/types';
 import { getStored, removeStored, setStored } from '../../lib/storage';
 import type { DiffFile, DiffLine } from './diff';
 import { inWorkspace } from '../../stores/openWorkspace';
@@ -67,6 +69,12 @@ export function messageOf({ text, comments }: Pick<Reply, 'text' | 'comments'>):
   return parts.join('\n\n');
 }
 
+/** The messages that the agent has not been given. */
+export const unreadOf = (task: Pick<Task, 'inbox'>): Message[] => (task.inbox ?? []).filter((m) => !m.turn);
+
+/** Whether an agent may still work on the task, and so read a message. */
+export const takesMessages = (task: Pick<Task, 'status'>) => task.status !== 'done' && task.status !== 'cancelled';
+
 export const useReplyStore = defineStore('replies', () => {
   const replies = ref(stored());
 
@@ -95,12 +103,20 @@ export const useReplyStore = defineStore('replies', () => {
   const remove = (taskId: string, at: string) => keep(taskId, { comments: of(taskId).comments.filter((c) => c.at !== at) });
   const clear = (taskId: string) => keep(taskId, { text: '', comments: [] });
 
-  /** Sends the reply; it is kept when that fails, and what was written meanwhile too. */
+  /** Takes a message back before the agent reads it; with `edit` into the field. */
+  async function takeBack({ id, inbox }: Pick<Task, 'id' | 'inbox'>, message: string, edit: boolean) {
+    await api('DELETE', inWorkspace(`/tasks/${id}/messages/${message}`));
+    const taken = edit && inbox?.find((m) => m.id === message)?.text;
+    if (taken) write(id, [taken, of(id).text].filter(Boolean).join('\n\n'));
+  }
+  const stopTurn = (taskId: string) => api('POST', inWorkspace(`/tasks/${taskId}/stop`));
+
+  /** Sends it; it is kept when that fails, and what was written meanwhile too. */
   async function send(taskId: string) {
     const sent = of(taskId);
     await api('POST', inWorkspace(`/tasks/${taskId}/feedback`), { message: messageOf(sent) });
     if (of(taskId) === sent) clear(taskId);
   }
 
-  return { of, write, comment, remove, clear, send };
+  return { of, write, comment, remove, clear, send, takeBack, stopTurn };
 });

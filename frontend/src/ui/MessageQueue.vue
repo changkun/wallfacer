@@ -1,0 +1,97 @@
+<script lang="ts">
+export interface QueuedMessage {
+  id: string;
+  text: string;
+  /** A few words on what it is about or whom it is from. */
+  note?: string;
+  /** Why it was not taken. */
+  refused?: string;
+  /** Written by the server, so a person does not change it. */
+  fixed?: boolean;
+}
+</script>
+
+<script setup lang="ts">
+// The messages to an agent that it has not read yet, above the field for the
+// next one. The pencil gives one back to the field; Cancel removes it.
+import AppIcon from './AppIcon.vue';
+import MarkdownText from './MarkdownText.vue';
+
+defineProps<{ messages: QueuedMessage[]; why: string; busy: (id: string) => boolean }>();
+const emit = defineEmits<{ edit: [id: string]; cancel: [id: string] }>();
+</script>
+
+<template>
+  <section v-if="messages.length" class="queue" aria-label="Messages that wait">
+    <header class="queue__head">
+      <AppIcon name="pause" :size="12" /> <span role="status">{{ why }}</span>
+      <slot name="action" />
+    </header>
+    <ul>
+      <li v-for="item in messages" :key="item.id">
+        <div class="queue__text">
+          <span v-if="item.note" class="queue__note">{{ item.note }}</span>
+          <MarkdownText typed :text="item.text" />
+          <span v-if="item.refused" class="queue__refused" role="alert">{{ item.refused }}</span>
+        </div>
+        <template v-if="!item.fixed">
+          <button type="button" class="icon-btn sm" aria-label="Edit the message" title="Back into the field, to change it" :disabled="busy(item.id)" @click="emit('edit', item.id)"><AppIcon name="edit" :size="13" /></button>
+          <button type="button" class="btn quiet" aria-label="Cancel the message" :disabled="busy(item.id)" @click="emit('cancel', item.id)">Cancel</button>
+        </template>
+      </li>
+    </ul>
+  </section>
+</template>
+
+<style scoped>
+.queue {
+  max-height: 180px;
+  overflow-y: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-lg);
+  background: var(--bg-sunk);
+  font-size: var(--fs-base);
+}
+.queue__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  padding: 6px 8px 2px 12px;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+.queue__head > :deep(.btn) {
+  margin-left: auto;
+}
+.queue ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.queue li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 6px 12px;
+}
+.queue__text {
+  flex: 1;
+  min-width: 0;
+  max-height: 4.5em;
+  overflow: hidden;
+}
+.queue__text > .markdown-text {
+  font-size: inherit;
+  line-height: 1.5;
+}
+.queue__note,
+.queue__refused {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+.queue__refused {
+  color: var(--err-ink);
+}
+</style>

@@ -1,4 +1,4 @@
-import type { Task } from '../src/api/types';
+import type { Message, Task } from '../src/api/types';
 
 /** A task as the server sends it: what is empty is left out. */
 export function aTask(over: Partial<Task> = {}): Task {
@@ -10,3 +10,7 @@ export function aTask(over: Partial<Task> = {}): Task {
     created_at: at, updated_at: at, ...over,
   };
 }
+
+/** A message that the agent has not read; one with a turn was given to it. */
+export const toTask = (id: string, text: string, over: Partial<Message> = {}): Message => (
+  { id, text, from: { kind: 'person' }, sent: new Date().toISOString(), ...over });

@@ -20,11 +20,20 @@ const write = (text) => (page) => page.getByRole('textbox', { name: 'Message', e
 
 // On a phone the list of the chats is behind a button.
 const chatList = async (page) => { const show = button(page, 'Show the chats'); if (await show.isVisible()) await show.click(); };
-// The server says that the agent is at work in this chat, and the answer never comes.
+// The server says that the agent is at work in this chat, and the answer never
+// comes. So what is sent waits.
 const answering = async (page) => {
+  const sent = [];
   await page.route('**/agent/sessions?*', async (route) => {
     const answer = await route.fetch();
-    await route.fulfill({ response: answer, json: { ...await answer.json(), busy_thread_id: CHAT.asked } });
+    const list = await answer.json();
+    const threads = list.threads.map((t) => ({ ...t, waiting: sent.filter((m) => m.thread === t.id) }));
+    await route.fulfill({ response: answer, json: { ...list, threads, busy_thread_id: CHAT.asked } });
+  });
+  await page.route('**/agent/messages', (route) => {
+    const { thread, message: text } = route.request().postDataJSON();
+    sent.push({ id: `m${sent.length}`, thread, text, sent: new Date().toISOString() });
+    return route.fulfill({ status: 202, json: { status: 'waits' } });
   });
   // Nothing comes over the connection of the page for it.
   await page.routeWebSocket('**/api/live*', (socket) => {
@@ -123,6 +132,7 @@ export const SCENES = {
   'task-timeline': { at: task(TASK.signIn, 'timeline') },
   'task-waiting': { at: task(TASK.csv) },
   'task-running': { at: task(TASK.signOut, 'activity') },
+  'task-message': { at: task(TASK.signOut, 'overview'), open: (page) => page.getByRole('textbox', { name: 'Message to the agent' }).scrollIntoViewIfNeeded() },
   'task-review': { at: task(TASK.csv, 'verification'), open: (page) => page.locator('.debate').last().scrollIntoViewIfNeeded() },
   'task-review-unfinished': { at: task(TASK.running, 'verification') },
   'task-failed': { at: task(TASK.tags) },

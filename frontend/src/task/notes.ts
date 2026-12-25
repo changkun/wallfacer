@@ -78,6 +78,12 @@ export function outOfBudget(task: Pick<Task, 'failure_category' | 'stop_reason'>
   return task.failure_category === 'budget_exceeded' || !!task.stop_reason?.toLowerCase().includes('budget');
 }
 
+function unread({ inbox, status }: Task): Note | null {
+  const messages = (inbox ?? []).filter((m) => !m.turn && m.from.kind === 'person').length;
+  if (!messages || status === 'done' || status === 'cancelled') return null;
+  return { text: plural(messages, 'unread message'), tone: 'neutral', title: 'The agent reads what you wrote with its next turn' };
+}
+
 export function notesOf(task: Task, { now, dependencies, pull }: Around): Note[] {
   const notes: (Note | null)[] = [];
   switch (task.status) {
@@ -101,6 +107,7 @@ export function notesOf(task: Task, { now, dependencies, pull }: Around): Note[]
       break;
   }
   if (task.status !== 'backlog' && task.status !== 'in_progress') notes.push(tested(task), reviewed(task));
+  notes.push(unread(task));
   if (pull) {
     notes.push({
       text: `Pull request #${pull.number} ${pull.draft && pull.state === 'open' ? 'is a draft' : pull.state}`,

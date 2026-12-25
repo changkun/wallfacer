@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
-import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores } from '../../../tests/page';
-import { aTask } from '../../../tests/task';
+import { alerts, control, field, fill, key, openWorkspace, press, Refusal, serve, settle, show, stores, textIn } from '../../../tests/page';
+import { aTask, toTask } from '../../../tests/task';
 import type { TaskEvent, TaskRecord } from '../../api/types';
 import { useTaskStore } from '../../stores/tasks';
+import { useToastStore } from '../../ui/toast';
 import TaskDialogs from '../TaskDialogs.vue';
 import TaskDialog from './TaskDialog.vue';
 
@@ -167,11 +168,11 @@ describe('the open task', () => {
 describe('what the agent said', () => {
   const answered = [event('output', { result: 'It greets **you**.', stop_reason: 'end_turn' })];
 
-  it('stands above the reply, which goes to the agent', async () => {
+  it('stands above the field for the next message, which goes to the agent', async () => {
     const { server } = await open({}, { 'GET /tasks/t1/events': answered, 'POST /tasks/t1/feedback': aTask({ status: 'in_progress' }) });
     expect(document.querySelector('.overview__answer strong')?.textContent).toBe('you');
     expect((control('Send') as HTMLButtonElement).disabled).toBe(true);
-    await fill(document.querySelector('[aria-label="Reply to the agent"]')!, 'Shorter, please');
+    await fill(document.querySelector('[aria-label="Message to the agent"]')!, 'Shorter, please');
     await press('Send');
     expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: 'Shorter, please' }]);
   });
@@ -186,8 +187,68 @@ describe('what the agent said', () => {
   });
 });
 
+describe('messages to the agent', () => {
+  const box = () => document.querySelector<HTMLElement>('[aria-label="Message to the agent"]')!;
+  const unread = () => document.querySelector('[aria-label="Messages that wait"]')?.textContent?.replace(/\s+/g, ' ') ?? '';
+  const working = { status: 'in_progress', turns: 2 } as const;
+
+  it('are sent while it works, and shown until it reads them', async () => {
+    const { server } = await open(working, { 'POST /tasks/t1/feedback': { status: 'waits' } }, 'overview');
+    await fill(box(), 'Use port 80');
+    await press('Send');
+    expect(server.sent('POST /tasks/t1/feedback')).toEqual([{ message: 'Use port 80' }]);
+    expect(textIn(box())).toBe('');
+    useTaskStore().put(aTask({ ...working, inbox: [toTask('m0', 'Read already', { turn: 2 }), toTask('m1', 'Use port 80')] }));
+    await settle();
+    expect(unread()).toContain('Read after this turn.');
+    expect(unread()).toContain('Use port 80');
+    expect(unread()).not.toContain('Read already');
+    useTaskStore().put(aTask({ ...working, turns: 3, inbox: [toTask('m1', 'Use port 80', { turn: 3 })] }));
+    await settle();
+    expect(unread()).toBe('');
+  });
+
+  it('can be changed and cancelled until then', async () => {
+    const at = 'DELETE /tasks/t1/messages';
+    const { server } = await open({ ...working, inbox: [toTask('m1', 'Use port 80')] }, {
+      [`${at}/m1`]: { status: 'ok' }, [`${at}/m2`]: new Refusal(409, 'The agent has this message already, or it was taken back.', 'task_message_gone'),
+    }, 'overview');
+    await fill(box(), 'And log it');
+    await press('Edit the message');
+    expect(server.calls.filter((c) => c.call === `${at}/m1`)).toHaveLength(1);
+    expect(textIn(box())).toBe('Use port 80\n\nAnd log it');
+    useTaskStore().put(aTask({ ...working, inbox: [toTask('m2', 'Too late')] }));
+    await settle();
+    await press('Cancel the message');
+    expect(useToastStore().toasts.map((t) => t.message).join()).toContain('The message was not taken back. The agent has this message already');
+    expect(textIn(box())).not.toContain('Too late');
+  });
+
+  it('can stop the turn, so that they are read now', async () => {
+    const { server } = await open({ ...working, inbox: [toTask('m1', 'Stop that')] }, { 'POST /tasks/t1/stop': { status: 'stopping' } }, 'overview');
+    await press('Stop and read now');
+    expect(server.calls.filter((c) => c.call === 'POST /tasks/t1/stop')).toHaveLength(1);
+    expect((control('Stopping…') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('of Wallfacer itself are shown with its name, and stay', async () => {
+    await open({ inbox: [toTask('m1', 'The greeting is missing', { from: { kind: 'wallfacer' }, about: 'test' })] });
+    expect(unread()).toContain('Read with your next message.');
+    expect(unread()).toContain('From Wallfacer');
+    expect(() => control('Edit the message')).toThrow();
+  });
+
+  it('are taken by no task that is over, or not begun', async () => {
+    await open({ status: 'done' }, {}, 'overview');
+    expect(box()).toBeNull();
+    useTaskStore().put(aTask({ status: 'backlog' }));
+    await settle();
+    expect(box()).toBeNull();
+  });
+});
+
 describe('the changes', () => {
-  it('take comments on lines, which go with the reply and lead back to their line', async () => {
+  it('take comments on lines, which go with the message and lead back to their line', async () => {
     const { server } = await open({}, {
       'GET /tasks/t1/diff': { diff: PATCH, behind_counts: {} }, 'POST /tasks/t1/feedback': aTask({ status: 'in_progress' }),
     }, 'changes');
@@ -349,7 +410,7 @@ describe('the history', () => {
       ],
     }, 'events');
     expect([...document.querySelectorAll('.history__day')].map((d) => d.textContent)).toEqual(['Dec 3', 'Dec 1']);
-    expect([...document.querySelectorAll('.history li:not(.history__day) > div')].map((d) => d.textContent!.trim())).toEqual(['Reply to the agentShorter', 'Created']);
+    expect([...document.querySelectorAll('.history li:not(.history__day) > div')].map((d) => d.textContent!.trim())).toEqual(['Message to the agentShorter', 'Created']);
     expect(says()).toMatch(/Attempt 1 ?Failed: .* ?2 turns · \$0.50/);
   });
 });

@@ -8,7 +8,7 @@ export interface Entry {
   id: number;
   at: string;
   text: string;
-  /** What was said, in full: an answer, a reply, the reason of a failure. */
+  /** What was said, in full: an answer, a message, the reason of a failure. */
   body?: string;
   tone: Tone;
 }
@@ -36,7 +36,7 @@ function change({ from, to, trigger }: Data): { text: string; tone: Tone } | nul
   switch (to) {
     case 'in_progress':
       if (trigger === 'sync') return { text: 'The working copy is being brought up to date', tone: 'run' };
-      if (trigger === 'feedback') return { text: 'Work went on with the reply', tone: 'run' };
+      if (trigger === 'feedback') return { text: 'Work went on with the message', tone: 'run' };
       if (trigger === 'auto_test') return { text: 'A test was started by automation', tone: 'run' };
       return { text: from === 'backlog' ? `Started${by}` : `Work went on${by && ', started by automation'}`, tone: 'run' };
     case 'waiting':
@@ -77,6 +77,12 @@ export function answersOf(events: TaskEvent[]): Answer[] {
   return answers;
 }
 
+/** What Wallfacer itself has told the agent. */
+const MESSAGE: Record<string, string> = {
+  test: 'The agent was told what the test found',
+  conflict: 'The agent was asked to resolve a conflict',
+};
+
 /** The history, the latest entry first. */
 export function entriesOf(events: TaskEvent[]): Entry[] {
   const tests = new Set(answersOf(events).filter((a) => a.test).map((a) => a.id));
@@ -87,6 +93,7 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
     if (last && last.text === sentence && (last.body ?? '') === body) { last.at = e.created_at; return; }
     entries.push({ id: e.id, at: e.created_at, text: sentence, tone, body: body || undefined });
   };
+  const given = new Set<string>();
   for (const e of events) {
     const d = data(e);
     switch (e.event_type) {
@@ -98,7 +105,14 @@ export function entriesOf(events: TaskEvent[]): Entry[] {
       case 'output':
         if (d.source !== 'agentgraph' && text(d.result)) add(e, tests.has(e.id) ? 'The test agent answered' : 'The agent answered', 'neutral', text(d.result));
         break;
-      case 'feedback': add(e, 'Reply to the agent', 'neutral', text(d.message)); break;
+      case 'feedback': add(e, 'Message to the agent', 'neutral', text(d.message)); break; // of an earlier version
+      case 'message': {
+        // One that the agent did not answer is given to it again.
+        const again = given.has(text(d.id));
+        given.add(text(d.id));
+        if (!again) add(e, MESSAGE[text(d.about)] ?? 'Message to the agent', 'neutral', text(d.text));
+        break;
+      }
       case 'error': add(e, 'A problem', 'err', text(d.error) || text(d.message)); break;
       case 'system': {
         if (d.test_prompt) {

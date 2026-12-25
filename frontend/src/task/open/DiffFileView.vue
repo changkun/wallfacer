@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The changes to one file. With comments allowed, each line has a button that
-// opens a field below it; what is written there goes with the next reply.
+// opens a field below it; what is written there goes with the next message.
 import { computed, nextTick, ref, watch } from 'vue';
 import { plural } from '../../lib/format';
 import { fileSource } from '../../chat/mentions';
@@ -13,7 +13,7 @@ import { placeOf, useReplyStore } from './reply';
 
 const props = defineProps<{
   file: DiffFile;
-  /** The task whose reply takes the comments; without it, lines cannot be commented on. */
+  /** The task whose agent gets the comments; without it, lines cannot be commented on. */
   taskId?: string;
   /** The line to show, as placeOf names it. */
   target?: string;
@@ -49,7 +49,7 @@ function finish(at: string) {
 }
 function onKeydown(e: KeyboardEvent, at: string) {
   if (e.key !== 'Escape' && !(e.key === 'Enter' && (e.metaKey || e.ctrlKey))) return;
-  // It ends the comment; the dialog and the reply stay as they are.
+  // It ends the comment; the dialog and the message stay as they are.
   e.preventDefault();
   e.stopPropagation();
   finish(at);
@@ -100,7 +100,7 @@ watch(() => props.target, async (at) => {
               :label="`Comment on line ${line.newLine ?? line.oldLine}`" placeholder="What should be different here?"
               @update:model-value="replies.comment(taskId, file, line, $event)" @keydown="onKeydown($event, place(line))"
             >
-              <span class="diff-file__quiet diff-comment__note">Goes with your next reply.</span>
+              <span class="diff-file__quiet diff-comment__note">Goes with your next message.</span>
               <button type="button" class="btn quiet" @click="replies.remove(taskId, place(line))">Remove</button>
               <button type="button" class="btn sm" @click="finish(place(line))">OK</button>
             </MarkdownField>

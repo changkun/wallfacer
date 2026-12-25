@@ -122,7 +122,7 @@ const TODAY = [
     },
   },
   {
-    // demo.sh sends the reply to it, so that it works while somebody looks.
+    // demo.sh writes to it, so that it works while somebody looks.
     id: TASK.signOut, title: 'Sign out and forget the token', status: 'waiting', at: minutesAgo(34), prompt: 'Add `tally logout`. It removes the token from this computer.\n\nSigning out twice is no error.',
     tags: ['cli', 'priority:medium', 'impact:3'], fields: { spec_source_path: 'specs/api/sign-out.md' },
     turns: [{

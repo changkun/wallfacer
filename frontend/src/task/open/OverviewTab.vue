@@ -12,7 +12,7 @@ import { outOfBudget } from '../notes';
 import { answersOf, entriesOf } from './events';
 import { isWorking } from './live';
 import OpenSection from './OpenSection.vue';
-import { useReplyStore, type LineComment } from './reply';
+import { takesMessages, unreadOf, useReplyStore, type LineComment } from './reply';
 import ReplyForm from './ReplyForm.vue';
 
 const props = defineProps<{ task: TaskRecord; events: TaskEvent[] }>();
@@ -22,6 +22,8 @@ const now = useNow();
 const replies = useReplyStore();
 const raw = ref(false);
 
+// The prompt of a task in the backlog can still be changed, so it needs no message.
+const writes = computed(() => (props.task.status !== 'backlog' && takesMessages(props.task)) || unreadOf(props.task).length > 0 || replies.of(props.task.id).at > 0);
 const stopped = computed(() => props.task.status !== 'backlog' && !isWorking(props.task));
 const problem = computed(() => {
   const { task } = props;
@@ -63,7 +65,7 @@ const answer = computed(() => {
       <div class="card overview__text"><MarkdownText :text="answer.text" /></div>
     </OpenSection>
 
-    <OpenSection v-if="task.status === 'waiting' || replies.of(task.id).at" class="overview__reply" title="Reply">
+    <OpenSection v-if="writes" class="overview__reply" title="Message">
       <ReplyForm :task="task" @goto="emit('goto', $event)" />
     </OpenSection>
 

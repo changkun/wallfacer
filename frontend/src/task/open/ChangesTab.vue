@@ -12,7 +12,7 @@ import { fileKey, parseDiff } from './diff';
 import DiffFileView from './DiffFileView.vue';
 import { isWorking, keepFresh } from './live';
 import OpenSection from './OpenSection.vue';
-import { useReplyStore, type LineComment } from './reply';
+import { takesMessages, useReplyStore, type LineComment } from './reply';
 import ReplyForm from './ReplyForm.vue';
 import TaskCommits from './TaskCommits.vue';
 import { inWorkspace } from '../../stores/openWorkspace';
@@ -38,7 +38,7 @@ const behindText = computed(() => (behind.value.length === 1
   : `The working copies are behind their base branches: ${behind.value.map(([name, n]) => `${name} by ${plural(n, 'commit')}`).join(', ')}.`));
 
 // Comments are for an agent that will still work on the task.
-const open = computed(() => props.task.status === 'waiting' || isWorking(props.task));
+const open = computed(() => props.task.status !== 'backlog' && takesMessages(props.task));
 const form = ref<HTMLElement | null>(null);
 const comments = computed(() => replies.of(props.task.id).comments.length);
 </script>
@@ -56,7 +56,7 @@ const comments = computed(() => replies.of(props.task.id).comments.length);
     <LoadState :of="diff" failed="The changes could not be loaded." :is-empty="() => !files.length">
       <template #empty><p class="changes__quiet">{{ isWorking(task) ? 'The agent has not changed anything yet.' : 'The task has not changed any file.' }}</p></template>
       <template #default>
-        <p v-if="open" class="changes__quiet">Press the number of a line to comment on it. The comments go to the agent together with your reply.</p>
+        <p v-if="open" class="changes__quiet">Press the number of a line to comment on it. The comments go to the agent together with your message.</p>
         <template v-for="name in repositories" :key="name">
           <h4 v-if="repositories.length > 1">{{ name }}</h4>
           <DiffFileView v-for="f in files.filter((o) => o.repository === name)" :key="fileKey(f)" :file="f" :task-id="open ? task.id : undefined" :target="target" />
@@ -64,8 +64,8 @@ const comments = computed(() => replies.of(props.task.id).comments.length);
       </template>
     </LoadState>
   </OpenSection>
-  <div v-if="task.status === 'waiting' || replies.of(task.id).at" ref="form">
-    <OpenSection title="Reply"><ReplyForm :task="task" @goto="emit('goto', $event)" /></OpenSection>
+  <div v-if="open || replies.of(task.id).at" ref="form">
+    <OpenSection title="Message"><ReplyForm :task="task" @goto="emit('goto', $event)" /></OpenSection>
   </div>
 </template>
 
