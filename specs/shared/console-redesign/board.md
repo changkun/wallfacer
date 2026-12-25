@@ -91,7 +91,7 @@ marked while one of them is on.
 The tests in `src/board/` and `src/task/` drive the columns, the card, the
 filter, the order, the archive, the trash and the forms through what a person
 sees and what the server is sent. The scene `board` in
-`scripts/ui-shots/checks.mjs` measures the columns and cards in a browser.
+`frontend/scripts/ui-shots/scenes.mjs` opens the board in a browser.
 
 ## Decisions
 

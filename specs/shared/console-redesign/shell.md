@@ -110,8 +110,9 @@ the panel is closed or moved.
 
 The tests in `src/shell/`, `src/ui/`, `src/stores/` and `src/terminal/` cover
 each part above by what a person does. `tests/structure.test.ts` holds the order
-of the folders: `api`, `lib` and `ui` know no feature. The scene `shell` in
-`scripts/ui-shots/checks.mjs` measures the frame in a browser.
+of the folders: `api`, `lib` and `ui` know no feature. The browser
+checks (`frontend/scripts/ui-shots/`) see the frame with every screen, in four
+windows.
 
 ## Decisions
 
