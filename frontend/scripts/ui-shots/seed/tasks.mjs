@@ -190,17 +190,18 @@ const DELETED = [
   },
 ];
 
-const routine = (id, title, prompt, tags, position, hours, fired, enabled = true) => ({
+/** Runs at a time of day, on some days of the week. */
+const routine = (id, title, prompt, tags, position, at, days, fired, enabled = true) => ({
   id, title, prompt, tags, position, status: 'backlog', at: day(18, '09:10'),
   fields: {
-    kind: 'routine', routine_interval_seconds: hours * 3600, routine_enabled: enabled, routine_spawn_flow: 'implement',
-    ...(fired && { routine_last_fired_at: fired }), ...(enabled && { routine_next_run: later(fired, hours * 3600) }),
+    kind: 'routine', routine_enabled: enabled, routine_spawn_flow: 'implement', routine_last_fired_at: fired, routine_set_at: day(18, '09:10'),
+    routine_daily: { at, days, zone: new Intl.DateTimeFormat().resolvedOptions().timeZone },
   },
 });
 const ROUTINES = [
-  routine(ROUTINE.links, 'Check the links of the docs', 'Open every link in README.md, docs/ and specs/. Correct those that lead nowhere.', ['docs'], 3, 24, minutesAgo(290)),
-  routine(ROUTINE.updates, 'Look for a newer Go', 'Look whether a newer version of Go is out. If there is one, change go.mod and run all tests with it.', ['chore'], 4, 168, day(3, '08:00')),
-  routine(ROUTINE.tidy, 'Look for code that nothing uses', 'Look for functions and files that nothing uses any more, and remove them one commit at a time.', ['chore'], 5, 168, day(12, '08:00'), false),
+  routine(ROUTINE.links, 'Check the links of the docs', 'Open every link in README.md, docs/ and specs/. Correct those that lead nowhere.', ['docs'], 3, '10:10', [], minutesAgo(290)),
+  routine(ROUTINE.updates, 'Look for a newer Go', 'Look whether a newer version of Go is out. If there is one, change go.mod and run all tests with it.', ['chore'], 4, '08:00', [1], day(3, '08:00')),
+  routine(ROUTINE.tidy, 'Look for code that nothing uses', 'Look for functions and files that nothing uses any more, and remove them one commit at a time.', ['chore'], 5, '08:00', [5], day(12, '08:00'), false),
 ];
 
 /** When a task was made that ended at this time. */

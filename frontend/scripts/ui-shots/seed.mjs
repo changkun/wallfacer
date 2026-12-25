@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { writeChats } from './seed/chats.mjs';
 import { writeFleets } from './seed/fleets.mjs';
 import { stories } from './seed/tasks.mjs';
+import { writeSchedule } from './seed/schedule.mjs';
 import { whiteboard } from './seed/whiteboard.mjs';
 import { writeTask } from './seed/write-task.mjs';
 import { writeWorkingCopies, writeWorkspace } from './seed/workspace.mjs';
@@ -50,6 +51,7 @@ const chats = join(config, 'agent-sessions', key);
 mkdirSync(chats, { recursive: true });
 writeChats(chats, workspace);
 writeFleets(config);
+writeSchedule(config, key);
 
 // The agents of the demo are a stand-in, so that nothing calls a model.
 const agent = join(home, 'agent');
