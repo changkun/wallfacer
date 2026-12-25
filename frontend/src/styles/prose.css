@@ -114,9 +114,10 @@
 }
 
 .prose-content blockquote {
-  border-left: 2px solid var(--accent);
   margin: 0 0 14px;
-  padding: 2px 0 2px 14px;
+  padding: 8px 14px;
+  border-radius: var(--r-sm);
+  background: var(--bg-raised);
   color: var(--ink-2);
   font-family: var(--font-sans);
   font-style: normal;
