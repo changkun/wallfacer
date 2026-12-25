@@ -7,9 +7,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -56,16 +58,17 @@ func (h *Handler) ExplorerStream(w http.ResponseWriter, r *http.Request) {
 	}
 	// The folders are read again each time, so a workspace that this user can
 	// no longer see is not named.
-	folders := func() []string {
-		return append(h.visibleWorkspaces(r.Context()), h.validatedExpandedDirs(r.Context(), r.URL.Query().Get("paths"))...)
+	open := r.URL.Query().Get("paths")
+	folders := func(ctx context.Context) []string {
+		return slices.Concat(h.visibleWorkspaces(ctx), h.validatedExpandedDirs(ctx, open))
 	}
 	watch := folderWatch{}
-	watch.changed(folders())
+	watch.changed(folders(r.Context()))
 	if err := stream.Event("connected", []byte("{}")); err != nil {
 		return
 	}
-	streamChanges(r.Context(), stream, nil, func() error {
-		if changed := watch.changed(folders()); len(changed) > 0 {
+	streamChanges(r.Context(), stream, nil, func(ctx context.Context) error {
+		if changed := watch.changed(folders(ctx)); len(changed) > 0 {
 			return stream.JSON("refresh", foldersChangedEvent{Paths: changed})
 		}
 		return nil
@@ -90,9 +93,7 @@ func (f folderWatch) changed(folders []string) []string {
 		}
 	}
 	clear(f)
-	for folder, fingerprint := range last {
-		f[folder] = fingerprint
-	}
+	maps.Copy(f, last)
 	return changed
 }
 
@@ -190,7 +191,7 @@ func (h *Handler) ExplorerFileStream(w http.ResponseWriter, r *http.Request) {
 	if err := stream.Event("connected", []byte("{}")); err != nil {
 		return
 	}
-	streamChanges(ctx, stream, events, func() error {
+	streamChanges(ctx, stream, events, func(context.Context) error {
 		now := fileFingerprint(path.real)
 		if now == last {
 			return nil
@@ -242,7 +243,7 @@ func watchFile(ctx context.Context, path string) <-chan struct{} {
 
 // streamChanges calls report at regular intervals and on every event, and keeps
 // the connection open, until the browser leaves or report fails.
-func streamChanges(ctx context.Context, stream *sse.Writer, events <-chan struct{}, report func() error) {
+func streamChanges(ctx context.Context, stream *sse.Writer, events <-chan struct{}, report func(context.Context) error) {
 	poll := time.NewTicker(explorerPollInterval)
 	defer poll.Stop()
 	keepalive := time.NewTicker(constants.SSEKeepaliveInterval)
@@ -255,9 +256,9 @@ func streamChanges(ctx context.Context, stream *sse.Writer, events <-chan struct
 		case <-keepalive.C:
 			err = stream.Heartbeat()
 		case <-poll.C:
-			err = report()
+			err = report(ctx)
 		case <-events:
-			err = report()
+			err = report(ctx)
 		}
 		if err != nil {
 			return
