@@ -1,14 +1,6 @@
-/* The name of the product in the rail: Instrument Serif italic in the gradient
-   of the accent. The styles of latere-ui that set it are not loaded, so it
-   stands here whole. */
+/* The name of the product beside its mark in the rail. */
 .wallfacer-brand {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-weight: 400;
-  letter-spacing: 0;
-  padding-right: 0.15em;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-image: var(--accent-gradient);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-strong);
+  letter-spacing: var(--ls-title);
 }

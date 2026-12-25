@@ -6,11 +6,16 @@ const root = process.cwd();
 const fontsCss = readFileSync(resolve(root, 'src/styles/fonts.css'), 'utf8');
 
 describe('font loading', () => {
-  it('serves its faces as WOFF2 with font-display: block', () => {
-    expect(fontsCss).toContain("url('/fonts/inter-400.woff2') format('woff2')");
-    expect(fontsCss).toContain("url('/fonts/instrument-serif-italic.woff2') format('woff2')");
+  it('serves one face, as WOFF2 with every weight and with font-display: block', () => {
+    expect(fontsCss.match(/@font-face/g)).toHaveLength(1);
+    expect(fontsCss).toContain("url('/fonts/inter.woff2') format('woff2')");
+    expect(fontsCss).toContain('font-weight: 100 900;');
     expect(fontsCss).toContain('font-display: block;');
     expect(fontsCss).not.toContain("format('truetype')");
+  });
+
+  it('asks for the face before the styles do', () => {
+    expect(readFileSync(resolve(root, 'index.html'), 'utf8')).toMatch(/<link rel="preload" href="\/fonts\/inter\.woff2" as="font"/);
   });
 
   it('ships the faces that the styles name, and no other', () => {

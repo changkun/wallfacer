@@ -1,45 +1,13 @@
-/* The faces of the console: Inter for body and headings, Instrument Serif italic
-   for the names of the products. Data and code use the monospace face of the
-   system. This is the type of latere.ai and its other consoles.
+/* The face of the console: Inter, in one file that holds every weight and the
+   drawing for large sizes, so that a title is set in the forms made for it.
+   What is run, edited or compared uses the monospace of the system.
 
-   They are WOFF2 with `font-display: block`, and index.html preloads them, so
-   they arrive with the application and the first paint already uses them. */
-
-/* Instrument Serif, italic only */
+   It has `font-display: block`, and index.html preloads it, so it arrives with
+   the application and the first paint already uses it. */
 @font-face {
-    font-family: 'Instrument Serif';
-    font-style: italic;
-    font-weight: 400;
-    font-display: block;
-    src: url('/fonts/instrument-serif-italic.woff2') format('woff2');
-}
-
-/* Inter — primary UI sans (body + headings) */
-@font-face {
-    font-family: 'Inter';
-    font-style: normal;
-    font-weight: 400;
-    font-display: block;
-    src: url('/fonts/inter-400.woff2') format('woff2');
-}
-@font-face {
-    font-family: 'Inter';
-    font-style: normal;
-    font-weight: 500;
-    font-display: block;
-    src: url('/fonts/inter-500.woff2') format('woff2');
-}
-@font-face {
-    font-family: 'Inter';
-    font-style: normal;
-    font-weight: 600;
-    font-display: block;
-    src: url('/fonts/inter-600.woff2') format('woff2');
-}
-@font-face {
-    font-family: 'Inter';
-    font-style: normal;
-    font-weight: 700;
-    font-display: block;
-    src: url('/fonts/inter-700.woff2') format('woff2');
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: block;
+  src: url('/fonts/inter.woff2') format('woff2');
 }
