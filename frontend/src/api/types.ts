@@ -1,8 +1,8 @@
 // The types of what the server sends. Those that the server's Go types are
 // written out to come from types.gen.ts; the rest is still kept by hand here.
 export type {
-  ExecutionEnvironment, FailureCategory, HarnessID, RetryRecord, ReviewOutcome, SandboxActivity,
-  SpanResult, Task, TaskCommit, TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskRecord, TaskStatus, TasksArchived, TasksUnarchived, TaskUsage, TurnUsageRecord,
+  ExecutionEnvironment, FailureCategory, Graph, GraphEdge, GraphNode, HarnessID, RetryRecord, ReviewOutcome, SandboxActivity,
+  SpanResult, SpecDispatchResult, SpecNode, SpecRefusal, SpecStatus, SpecTree, SpecUndispatchResult, Task, TaskCommit, TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskRecord, TaskStatus, TasksArchived, TasksUnarchived, TaskUsage, TurnUsageRecord,
 } from './types.gen';
 
 // --- Agent registry (GET /api/agents) ---
@@ -72,43 +72,6 @@ export interface DeviceStartResponse {
 export interface DevicePollResponse {
   status: 'idle' | 'pending' | 'done' | 'denied' | 'expired' | 'failed';
   error?: string;
-}
-
-// --- Unified spec+task graph (GET /api/graph) ---
-// Mirrors internal/graph.Graph. The Map renders and drives this.
-
-export type GraphNodeKind = 'spec' | 'task';
-export type GraphEdgeKind = 'containment' | 'dispatch' | 'spec_dep' | 'task_dep';
-export type GraphAction =
-  | 'dispatch'
-  | 'undispatch'
-  | 'validate'
-  | 'force-complete'
-  | 'unstale'
-  | 'unarchive'
-  | 'start';
-
-export interface GraphNode {
-  id: string; // "spec:<path>" or "task:<uuid>"
-  kind: GraphNodeKind;
-  label: string;
-  status: string; // spec lifecycle or task status
-  ref: string; // spec path or task id, for deep-jumps + actions
-  depth: number;
-  available_actions?: GraphAction[];
-}
-
-export interface GraphEdge {
-  from: string;
-  to: string;
-  kind: GraphEdgeKind;
-}
-
-export interface Graph {
-  nodes: GraphNode[];
-  edges: GraphEdge[];
-  critical_path: string[];
-  blocked: string[];
 }
 
 // Agent-graph trace of an agentic-flow run (GET /api/tasks/{id}/trace).

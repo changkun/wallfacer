@@ -1,262 +1,191 @@
-// MapPage is now a thin consumer of GET /api/graph drawn by GraphCanvas — no
-// legacy window shims, no vendored renderer. These tests prove the new wiring:
-// it fetches the graph and renders it, installs none of the old globals, and
-// the archived toggle refetches with ?archived=1.
-
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { createApp, nextTick, type App } from 'vue';
-import { createRouter, createMemoryHistory, type Router } from 'vue-router';
-import { createPinia, setActivePinia, type Pinia } from 'pinia';
-// Stub the shared planning chat popup: its setup initializes chat sessions and
-// threads, which is out of scope for these graph-wiring tests (and unmounted
-// without a real backend). The Map only sets focus + calls .open() on it.
-vi.mock('../chat/SpecChatPopup.vue', () => ({
-  default: { name: 'SpecChatPopup', setup: () => ({ open() {} }), render: () => null },
-}));
-
-import MapPage from './MapPage.vue';
-import type { Graph } from '../api/types';
+import { beforeEach, expect, test } from 'vitest';
+import { alerts, control, fill, key, press, Refusal, serve, settle, show, stores } from '../../tests/page';
 import { aTask } from '../../tests/task';
+import type { Graph, GraphNode, Task } from '../api/types';
+import { useChatWindowStore } from '../chat/chatWindow';
+import { useSpecStore } from '../stores/specs';
+import { useTaskStore } from '../stores/tasks';
+import { useDialogStore } from '../ui/dialog';
+import { useToastStore } from '../ui/toast';
+import MapPage from './MapPage.vue';
 
-const graphFixture: Graph = {
-  nodes: [
-    { id: 'spec:a', kind: 'spec', label: 'Spec A', status: 'validated', ref: 'specs/a.md', depth: 0, available_actions: ['dispatch'] },
-    { id: 'task:b', kind: 'task', label: 'Task B', status: 'backlog', ref: 'b', depth: 0, available_actions: ['start'] },
-    { id: 'task:d', kind: 'task', label: 'Task Done', status: 'done', ref: 'd', depth: 0 },
-    { id: 'task:c', kind: 'task', label: 'Task Cancelled', status: 'cancelled', ref: 'c', depth: 0 },
-  ],
-  edges: [{ from: 'spec:a', to: 'task:b', kind: 'dispatch' }],
-  critical_path: ['spec:a', 'task:b'],
-  blocked: [],
+const spec = (name: string, status: string, over: Partial<GraphNode> = {}): GraphNode =>
+  ({ id: `spec:specs/${name}.md`, kind: 'spec', ref: `specs/${name}.md`, label: name, status, depth: 0, ...over });
+const node = (task: Task, over: Partial<GraphNode> = {}): GraphNode =>
+  ({ id: `task:${task.id}`, kind: 'task', ref: task.id, label: task.title ?? '', status: task.status, depth: 0, ...over });
+const treeNode = (name: string, over = {}) =>
+  ({ path: `specs/${name}.md`, workspace: '/repo', spec: { title: name }, children: [], is_leaf: true, depth: 0, dispatchable: true, blocked_by: [], ...over });
+
+const backlog = aTask({ id: 't1', title: 'Add the page' });
+const finished = aTask({ id: 't2', title: 'Old work', status: 'done' });
+const routine = aTask({ id: 't3', kind: 'routine', title: '', prompt: 'Audit the packages', routine_interval_seconds: 3600, routine_enabled: true });
+const GRAPH: Graph = {
+  nodes: [spec('Login', 'validated', { available_actions: ['dispatch'] }), spec('Logout', 'drafted', { available_actions: ['validate'] }), node(backlog), node(finished), node(routine, { label: 'Audit the packages' })],
+  edges: [{ from: 'spec:specs/Login.md', to: 'spec:specs/Logout.md', kind: 'spec_dep' }],
+  critical_path: ['spec:specs/Login.md', 'spec:specs/Logout.md'], blocked: ['spec:specs/Logout.md'],
 };
 
-interface Call { method: string; url: string; body: unknown }
-const calls: Call[] = [];
+let pinia: ReturnType<typeof stores>;
+beforeEach(() => { pinia = stores(); });
 
-interface Mounted {
-  app: App;
-  router: Router;
-  host: HTMLElement;
+async function open(answers: Parameters<typeof serve>[0] = {}, tasks = [backlog, finished, routine]) {
+  const server = serve({ 'GET /api/graph': GRAPH, 'GET /api/config': {}, 'GET /api/specs/tree': { nodes: [treeNode('Login'), treeNode('Logout')] }, 'POST /api/specs/transition': {}, ...answers });
+  useTaskStore().replace(tasks);
+  const page = await show(MapPage, { pinia, at: '/mission' });
+  return { ...page, server };
 }
-
-let activePinia: Pinia;
-let originalFetch: typeof globalThis.fetch;
-const graphUrls: string[] = [];
-
-async function mountMapPage(): Promise<Mounted> {
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [
-      { path: '/', component: { template: '<div />' } },
-      { path: '/map', component: MapPage },
-      { path: '/plan', component: { template: '<div />' } },
-    ],
-  });
-  await router.push('/map');
-  await router.isReady();
-
-  const host = document.createElement('div');
-  document.body.appendChild(host);
-  const app = createApp(MapPage);
-  app.use(activePinia);
-  app.use(router);
-  app.mount(host);
-
-  for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
-  return { app, router, host };
+const drawn = () => [...document.querySelectorAll('svg [role="button"]')].map((el) => el.getAttribute('aria-label')!);
+const mark = (name: string) => [...document.querySelectorAll<SVGElement>('svg [role="button"]')].find((el) => el.getAttribute('aria-label')!.includes(`“${name}”`))!;
+async function select(name: string) {
+  mark(name).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  await settle();
 }
+const details = () => document.querySelector('aside')!;
+const box = (label: string) => [...document.querySelectorAll('label')].find((el) => el.textContent!.trim().startsWith(label))!.querySelector('input')!;
 
-beforeEach(() => {
-  activePinia = createPinia();
-  setActivePinia(activePinia);
-  graphUrls.length = 0;
-  calls.length = 0;
-  originalFetch = globalThis.fetch;
-  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const url = typeof input === 'string' ? input : input.toString();
-    const method = (init?.method ?? 'GET').toUpperCase();
-    let body: unknown;
-    try { body = init?.body ? JSON.parse(init.body as string) : undefined; } catch { body = init?.body; }
-    calls.push({ method, url, body });
-    if (url.includes('/api/graph')) {
-      graphUrls.push(url);
-      return new Response(JSON.stringify(graphFixture), { status: 200 });
-    }
-    if (url.includes('/api/specs/transition')) {
-      return new Response(JSON.stringify({ dispatched: [{ task_id: 'new-task' }] }), { status: 200 });
-    }
-    if (url.includes('/api/explorer/file')) {
-      return new Response('# Spec A\n\nBody of the spec.', { status: 200 });
-    }
-    if (url.includes('/api/config')) {
-      return new Response(JSON.stringify({ workspaces: ['/ws'] }), { status: 200 });
-    }
-    if (url.endsWith('/api/tasks/b')) {
-      return new Response(JSON.stringify(aTask({ id: 'b', title: 'An archived task', status: 'done', archived: true })), { status: 200 });
-    }
-    if (url.includes('/api/tasks')) return new Response('[]', { status: 200 });
-    return new Response('{}', { status: 200 });
-  }) as unknown as typeof globalThis.fetch;
+test('every spec and task is drawn with its name and its state in words', async () => {
+  await open();
+  expect(drawn()).toEqual(['Spec “Login”, validated', 'Spec “Logout”, drafted, blocked', 'Task “Add the page”, backlog', 'Routine “Audit the packages”, routine']);
 });
 
-afterEach(() => {
-  globalThis.fetch = originalFetch;
+test('what is finished is hidden, says so, and stays shown once it was asked for', async () => {
+  await open();
+  expect(document.body.textContent).toContain('1 hidden: done.');
+  await press('Show all');
+  expect(drawn()).toContain('Task “Old work”, done');
+  await show(MapPage, { pinia, at: '/mission' });
+  expect(drawn().filter((n) => n.includes('Old work'))).toHaveLength(2);
 });
 
-describe('MapPage', () => {
-  it('fetches /api/graph and renders a node per graph node', async () => {
-    const { app, host } = await mountMapPage();
-    expect(graphUrls.some((u) => u.includes('/api/graph'))).toBe(true);
-    expect(host.querySelectorAll('.gc-node').length).toBe(2);
-    expect(host.querySelectorAll('.gc-edge').length).toBe(1);
-    app.unmount();
-    host.remove();
-  });
+test('a state is hidden and shown by its box', async () => {
+  await open();
+  box('Drafted').click();
+  await settle();
+  expect(drawn().join()).not.toContain('Logout');
+  expect(document.body.textContent).toContain('hidden: drafted, done.');
+});
 
-  it('opens a task that is not on the board', async () => {
-    const { app, host } = await mountMapPage();
-    const node = [...host.querySelectorAll('.gc-node')].find((n) => n.textContent!.includes('Task B'))!;
-    node.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
-    const open = [...host.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Open in Board');
-    expect(open).toBeTruthy();
-    open!.click();
-    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
-    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('An archived task');
-    app.unmount();
-    host.remove();
-  });
+test('a search without a result says so', async () => {
+  await open();
+  await fill(document.querySelector('input[type="search"]')!, 'zebra');
+  expect(drawn()).toEqual([]);
+  expect(document.body.textContent).toContain('Nothing that is shown has “zebra” in its name.');
+  await press('Clear');
+  expect(drawn()).toHaveLength(4);
+});
 
-  it('hides done and cancelled nodes by default', async () => {
-    const { app, host } = await mountMapPage();
-    // 4 graph nodes, but done + cancelled are hidden → 2 rendered.
-    expect(host.querySelectorAll('.gc-node').length).toBe(2);
-    const labels = [...host.querySelectorAll('.gc-node__label')].map((e) => e.textContent).join(' ');
-    expect(labels).not.toContain('Done');
-    expect(labels).not.toContain('Cancelled');
-    app.unmount();
-    host.remove();
-  });
+test('a graph that could not be loaded is not called empty', async () => {
+  await open({ 'GET /api/graph': new Refusal(500, 'The specs could not be read.') });
+  expect(alerts()[0]).toContain('The graph could not be loaded. The specs could not be read.');
+  expect(document.body.textContent).not.toContain('There are no specs');
+});
 
-  it('toggles a state by clicking its legend row', async () => {
-    const { app, host } = await mountMapPage();
-    // The 'done' legend row starts in the off (filtered) state; clicking it
-    // reveals the done node.
-    const doneRow = [...host.querySelectorAll('.map-legend__item')].find((b) =>
-      b.textContent?.toLowerCase().includes('done'),
-    ) as HTMLButtonElement;
-    expect(doneRow.classList.contains('map-legend__item--off')).toBe(true);
-    doneRow.dispatchEvent(new Event('click', { bubbles: true }));
-    await nextTick();
-    expect(host.querySelectorAll('.gc-node').length).toBe(3); // done now visible
-    expect(doneRow.classList.contains('map-legend__item--off')).toBe(false);
-    // Clicking a visible state hides it.
-    const backlogRow = [...host.querySelectorAll('.map-legend__item')].find((b) =>
-      b.textContent?.toLowerCase().includes('backlog'),
-    ) as HTMLButtonElement | undefined;
-    if (backlogRow) {
-      backlogRow.dispatchEvent(new Event('click', { bubbles: true }));
-      await nextTick();
-      expect(backlogRow.classList.contains('map-legend__item--off')).toBe(true);
-    }
-    app.unmount();
-    host.remove();
-  });
+test('lists that the server leaves out are empty ones', async () => {
+  await open({ 'GET /api/graph': { nodes: null, edges: null, critical_path: null, blocked: null } });
+  expect(document.body.textContent).toContain('There are no specs and no tasks yet.');
+});
 
-  it('focuses the spec when "Refine / discuss" is clicked', async () => {
-    const { useSpecStore } = await import('../stores/specs');
-    const { app, host } = await mountMapPage();
-    const specs = useSpecStore();
-    const spy = vi.spyOn(specs, 'focusSpec');
-    await selectNode(host, 0); // spec:a
-    const btn = buttonByText(host, 'Refine / discuss');
-    expect(btn).not.toBeNull();
-    btn!.dispatchEvent(new Event('click', { bubbles: true }));
-    await nextTick();
-    expect(spy).toHaveBeenCalledWith('specs/a.md');
-    app.unmount();
-    host.remove();
-  });
+test('a spec is validated under its own path, in its own folder', async () => {
+  const { server } = await open();
+  await select('Logout');
+  await press('Validate', details());
+  expect(server.sent('POST /api/specs/transition')).toEqual([{ action: 'validate', path: 'specs/Logout.md', workspace: '/repo' }]);
+  expect(server.sent('GET /api/graph')).toHaveLength(2);
+});
 
-  it('opens a spec popup on double-clicking a spec node', async () => {
-    const { app, host } = await mountMapPage();
-    const specNode = host.querySelector('.gc-node') as SVGGElement; // first = spec:a
-    specNode.dispatchEvent(new Event('dblclick', { bubbles: true }));
-    await nextTick();
-    for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0));
-    expect(host.querySelector('.map-popup')).not.toBeNull();
-    expect(calls.some((c) => c.url.includes('/api/explorer/file'))).toBe(true);
-    app.unmount();
-    host.remove();
-  });
+test('dispatching makes a task and leads to it', async () => {
+  const { server, router } = await open({ 'POST /api/specs/transition': { dispatched: [{ spec_path: 'specs/Login.md', task_id: 't9' }], errors: [] } });
+  await select('Login');
+  await press('Dispatch', details());
+  expect(server.sent('POST /api/specs/transition')).toEqual([{ action: 'dispatch', paths: ['specs/Login.md'], workspace: '/repo' }]);
+  const [toast] = useToastStore().toasts;
+  expect(toast.message).toBe('1 task added to the board.');
+  toast.action!.run();
+  await settle();
+  expect(router.currentRoute.value.fullPath).toContain('task=t9');
+});
 
-  function buttonByText(host: HTMLElement, text: string): HTMLButtonElement | null {
-    return ([...host.querySelectorAll('button')] as HTMLButtonElement[]).find(
-      (b) => b.textContent?.trim() === text,
-    ) ?? null;
-  }
+test('a spec is not dispatched before its turn without a question', async () => {
+  const { server } = await open({ 'GET /api/specs/tree': { nodes: [treeNode('Login', { blocked_by: ['specs/Logout.md'] }), treeNode('Logout')] } });
+  await select('Login');
+  await press('Dispatch', details());
+  const question = useDialogStore();
+  expect(JSON.stringify(question.$state)).toContain('“Logout”');
+  expect(server.sent('POST /api/specs/transition')).toEqual([]);
+});
 
-  async function selectNode(host: HTMLElement, index: number) {
-    const node = host.querySelectorAll('.gc-node')[index] as SVGGElement;
-    node.dispatchEvent(new Event('click', { bubbles: true }));
-    await nextTick();
-  }
+test('a refused dispatch gives the reason of the spec', async () => {
+  await open({ 'POST /api/specs/transition': new Refusal(400, 'Nothing was sent to the board.', 'spec_dispatch_refused', { errors: [{ spec_path: 'specs/Login.md', code: 'spec_already_dispatched', message: 'This spec has a task on the board already.' }] }) });
+  await select('Login');
+  await press('Dispatch', details());
+  expect(useToastStore().toasts[0].message).toBe('The spec was not changed. This spec has a task on the board already.');
+});
 
-  it('dispatches a validated leaf spec and refetches the graph', async () => {
-    const { app, host } = await mountMapPage();
-    await selectNode(host, 0); // spec:a (available_actions: dispatch)
-    const before = graphUrls.length;
-    const btn = buttonByText(host, 'Dispatch');
-    expect(btn).not.toBeNull();
-    btn!.dispatchEvent(new Event('click', { bubbles: true }));
-    for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0));
+test('a task offers what its card on the board offers', async () => {
+  const { server } = await open({ 'PATCH /api/tasks/t1': { ...backlog, status: 'in_progress' } });
+  await select('Add the page');
+  await press('Start', details());
+  expect(server.sent('PATCH /api/tasks/t1')).toEqual([{ status: 'in_progress' }]);
+});
 
-    const dispatch = calls.find((c) => c.url.includes('/api/specs/transition'));
-    expect(dispatch?.method).toBe('POST');
-    expect((dispatch?.body as { action: string }).action).toBe('dispatch');
-    expect(graphUrls.length).toBeGreaterThan(before); // re-synced after action
-    app.unmount();
-    host.remove();
-  });
+test('a routine can be run, and is not offered a start', async () => {
+  const { server } = await open({ 'POST /api/routines/t3/trigger': {} });
+  await select('Audit the packages');
+  expect(() => control('Start', details())).toThrow();
+  await press('Run now', details());
+  expect(server.sent('POST /api/routines/t3/trigger')).toHaveLength(1);
+});
 
-  it('starts a ready backlog task via PATCH in_progress', async () => {
-    const { app, host } = await mountMapPage();
-    await selectNode(host, 1); // task:b (available_actions: start)
-    const btn = buttonByText(host, 'Start');
-    expect(btn).not.toBeNull();
-    btn!.dispatchEvent(new Event('click', { bubbles: true }));
-    for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0));
+test('the details lead to what a spec waits for', async () => {
+  await open();
+  await select('Logout');
+  expect(details().textContent).toContain('It waits for work that is not done.');
+  await press(/^Login/, details());
+  expect(mark('Login').getAttribute('aria-pressed')).toBe('true');
+  expect(details().textContent).toContain('Needed by');
+});
 
-    const patch = calls.find((c) => c.url.includes('/api/tasks/b') && c.method === 'PATCH');
-    expect(patch).toBeTruthy();
-    expect((patch?.body as { status: string }).status).toBe('in_progress');
-    app.unmount();
-    host.remove();
-  });
+test('the keyboard walks through the graph and selects', async () => {
+  await open();
+  const reachable = [...document.querySelectorAll<SVGElement>('svg [role="button"][tabindex="0"]')];
+  expect(reachable).toHaveLength(1);
+  reachable[0].focus();
+  await key(reachable[0], 'ArrowRight');
+  expect(document.activeElement).toBe(mark('Logout'));
+  await key(document.activeElement!, 'Enter');
+  expect(mark('Logout').getAttribute('aria-pressed')).toBe('true');
+});
 
-  it('lists actionable nodes under "Ready to act" with action chips', async () => {
-    const { app, host } = await mountMapPage();
-    // The ready section is the .mc-list that is not the critical-path list.
-    const readyList = [...host.querySelectorAll('.mc-list')].find((l) => !l.classList.contains('mc-crit'))!;
-    const rows = readyList.querySelectorAll('.mc-row');
-    expect(rows.length).toBe(2); // both fixture nodes carry a forward action
-    // Each row shows its action as a chip (Dispatch / Start), not raw text.
-    expect(readyList.querySelectorAll('.mc-chip').length).toBe(2);
-    app.unmount();
-    host.remove();
-  });
+test('the text of a spec opens in a dialog, without its header fields', async () => {
+  await open({ 'GET /api/explorer/file': '---\ntitle: Login\nstatus: validated\n---\n# Login\n\nPeople sign in.' });
+  await select('Login');
+  await press('Open', details());
+  const dialog = document.querySelector('[role="dialog"]')!;
+  expect(dialog.textContent).toContain('People sign in.');
+  expect(dialog.textContent).not.toContain('status: validated');
+  await key(document, 'Escape');
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
 
-  it('refetches with ?archived=1 when the archived toggle is checked', async () => {
-    const { app, host } = await mountMapPage();
-    const before = graphUrls.length;
-    const checkbox = host.querySelector('input[type="checkbox"]') as HTMLInputElement;
-    checkbox.checked = true;
-    checkbox.dispatchEvent(new Event('change', { bubbles: true }));
-    await nextTick();
-    for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r, 0));
-    expect(graphUrls.length).toBeGreaterThan(before);
-    expect(graphUrls.some((u) => u.includes('archived=1'))).toBe(true);
-    app.unmount();
-    host.remove();
-  });
+test('a spec is discussed in the chat, which then talks about it', async () => {
+  await open();
+  await select('Login');
+  await press('Discuss', details());
+  expect(useSpecStore().focusedSpecPath).toBe('specs/Login.md');
+  expect(useChatWindowStore().open).toBe(true);
+});
+
+test('a double click opens a task, also one that is not on the board', async () => {
+  const old = aTask({ id: 't8', title: 'Put away', status: 'failed', archived: true });
+  await open({ 'GET /api/graph': { ...GRAPH, nodes: [node(old)] }, 'GET /api/tasks/t8': old, 'GET /api/tasks/t8/events': [], 'GET /api/tasks/t8/spans': { spans: [] }, 'GET /api/tasks/t8/turn-usage': [] });
+  mark('Put away').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+  await settle();
+  expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Put away');
+});
+
+test('the graph follows a task that changes elsewhere', async () => {
+  const { server } = await open();
+  useTaskStore().put({ ...backlog, status: 'in_progress' });
+  await settle();
+  expect(server.sent('GET /api/graph')).toHaveLength(2);
 });

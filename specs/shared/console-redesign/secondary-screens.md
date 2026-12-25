@@ -6,9 +6,7 @@ depends_on:
 affects:
   - frontend/src/analytics/
   - frontend/src/routines/
-  - frontend/src/mission/MapPage.vue
-  - frontend/src/mission/GraphCanvas.vue
-  - frontend/src/mission/MapNodePopup.vue
+  - frontend/src/mission/
   - frontend/src/whiteboard/WhiteboardPage.vue
   - frontend/src/styles/whiteboard.css
   - frontend/src/artifacts/ArtifactsView.vue
@@ -34,8 +32,6 @@ land as one child so the console has no old screen left after it.
 
 ## Current State
 
-- `MapPage.vue` (529 lines, 187 scoped, 21 hex), `map/GraphCanvas.vue` (16
-  hex), `map/MapNodePopup.vue` (11 hex): the task dependency map.
 - `WhiteboardPage.vue` (Excalidraw host, 32 scoped) + `whiteboard.css`.
 - `ArtifactsView.vue` (259 lines, 157 scoped, 2 hex): artifact cards.
 - `LocalDocsPage.vue` (553 lines, 275 scoped) + `docs.css`: doc nav and
@@ -97,10 +93,33 @@ names them for one that exists. Closing it asks before changes are lost.
 
 ### Mission Control
 
-The map canvas reads every color from the ramp (node fill `--bg-card`, stroke `--rule-2`, state
-color on the dot and edge, selected `--accent`). The node popup is a `.pop`
-with the task's state pill, title and a `.btn.sm` Open. The legend is `.rows`
-of dot plus label. The 48 hex literals go to zero.
+`MapPage.vue` is a `PageFrame` of full width: the graph at the left and a panel
+of 320px at the right, both as high as the window. Below 1180px the panel goes
+under the graph. The graph is the answer of `GET /api/graph` with the generated
+types, asked for again when a task changes. `graph.ts` holds what the page makes
+of it without drawing: names, the filter, the neighbors of a node, its next step,
+and the name and color of every state.
+
+`GraphCanvas.vue` draws it as SVG. `layout.ts` puts the nodes into layers, folds
+a long layer into columns, and puts the nodes without any link beside or below;
+of all foldings it takes the one that fits the area at the largest scale.
+`view.ts` has the arithmetic of the part in sight. The graph starts with
+everything in sight and is fitted again when the window changes, unless the
+person has moved it. Marks and names keep their size on the screen, and
+`names.ts` leaves out the names that would cover others, the important ones
+last. The mouse, one and two fingers, and the keyboard all reach everything:
+one node is a stop for Tab, and the arrow keys go to the others.
+
+The panel has the selected node (`NodeDetails.vue`), the states as checkboxes
+with the meaning of the signs (`StateFilter.vue`), and the critical path and the
+next steps as lists (`NodeList.vue`). The hidden states are kept in the browser.
+
+What can be done with a task comes from `task/actions.ts`, and with a routine
+from `routines/schedule.ts`. For a spec the server names the actions;
+`specActions.ts` labels them, asks before a dispatch over open dependencies and
+before an undispatch, and shows the reason of a refusal. The text of a spec is an
+`AppDialog`, and a task opens as `TaskDialog` over the page. The page has no chat
+button; Discuss gives the spec the focus and opens the chat.
 
 ### Whiteboard
 
@@ -123,6 +142,9 @@ the ramp and the surfaces.
 
 ## Testing Strategy
 
+- `src/mission/MapPage.test.ts` drives the page: names and states, the filter,
+  every action with its questions and refusals, the keyboard. `layout.test.ts`,
+  `view.test.ts` and `names.test.ts` cover the drawing without a page.
 - `src/routines/RoutinesPage.test.ts` drives the page as a person does: the list
   that follows the store, a failed load, the schedule, a new routine and a
   changed one.
@@ -132,38 +154,27 @@ the ramp and the surfaces.
   guard turns on for all of them, which completes the app-wide `.vue`
   assertion.
 - `checks.mjs` scenes `analytics` (figures, a chart with an axis, tables aligned),
-  `routines` (rows, switches), `mission` (canvas renders nodes, popup
-  opens inside the viewport), `whiteboard` (Excalidraw mounts), `artifacts`
+  `routines` (rows, switches), `mission` (every node in sight,
+  the details of a selected one), `whiteboard` (Excalidraw mounts), `artifacts`
   (grid, empty state), `docs` (nav 260, prose ≤ 76ch). Screenshots for each,
   light and dark.
 
 ## Outcome
 
 **What shipped** (`0d1c2b81`, `fab2d54a`, `b84aaff0`, `384240a1`, `92fb38b2`).
-Mission Control's head carries the lede with `kbd.key` hints
-and a search field; the inspector is 300px of cards on `--bg-sunk` (selection
-with state and kind pills, ready and critical lists as rows, the legend as a
-two-column grid); the node popover is a `.pop`; `map/nodeColors.ts` maps
-every state to a token expression on the ramp, applied through `style` so
-`color-mix` works on SVG. The whiteboard variables, the artifact viewer, the
+The whiteboard variables, the artifact viewer, the
 local docs (a 260px nav of tree rows, the article at 76ch as the shared
-`.prose-content`) and the mermaid theme read tokens only. Tests: the
-rewritten `nodeColors.test.ts`; the guard covers all sixteen files. Scenes
+`.prose-content`) and the mermaid theme read tokens only. The guard
+covers all of these files. Scenes
 `analytics`, `routines`, `mission`, `whiteboard`, `artifacts` and `docs`
 replace the analytics smoke; `make ui-test` passes twenty scenes.
 
 **Decisions made during implementation.**
 - Analytics tables are `<table>` elements and not `.rows`: columns of numbers
   need real column alignment, which the scene asserts cell by cell.
-- The map's color map keeps a distinct expression per state (mixes toward a
-  neighbor where two states share a ramp hue) so the legend never shows two
-  identical dots.
-- The mission chrome moved from `docs.css` into `mission.css`; `docs.css`
-  keeps the screenshot pair rules only.
 
 **Deviations from the spec.** Artifacts keeps its preview-first layout (a
 picker, a tool bar and the iframe) instead of a grid of cards: artifacts have
-no thumbnails, so a grid would show sixteen identical placeholders. The
-inspector is 300px rather than the 272px it had; the spec set no width.
+no thumbnails, so a grid would show sixteen identical placeholders.
 
 **Follow-ups.** None beyond the verification child.

@@ -1,103 +1,97 @@
-// Layered (left-to-right) layout for the unified spec+task graph.
-//
-// Hierarchy/overlap fix (bug #1): nodes are assigned to dependency layers
-// (column = longest path from a root) so the flow of work reads left→right.
-//
-// Crucially, a layer is *grid-wrapped*: on the real repo the spec tree has
-// layers of 90+ independent nodes, and stacking those in one column produces an
-// 8000px-tall wall — exactly the "still a mess" the rebuild is meant to kill. A
-// layer wider than `maxRows` is packed into multiple sub-columns, bounding
-// column height to `maxRows * rowHeight`, and each layer's horizontal span is
-// accumulated so neighboring layers never overlap.
-//
-// Pure and deterministic: same graph in → same coordinates out.
+// Where the nodes of the graph go. Work flows from left to right: a node is in
+// a later layer than everything it waits for or is a part of. A layer with many
+// nodes is folded into several columns, as many as fit the shape of the area
+// the graph is shown in, and the nodes are spread over that area.
+import type { GraphEdge, GraphNode } from '../api/types';
+import type { Point, Size } from './view';
 
-import type { Graph } from '../api/types';
+/** The room for a node with its name, at full size. */
+const CELL = { width: 112, height: 66 };
+const BETWEEN_LAYERS = 36;
+/** How far the nodes are drawn apart where there is room to spare. */
+const MOST_SPREAD = 1.8;
 
-export interface Point {
-  x: number;
-  y: number;
-}
-
-export interface LayoutOptions {
-  colWidth?: number; // horizontal step between sub-columns
-  rowHeight?: number; // vertical step between nodes in a sub-column
-  layerGap?: number; // extra horizontal gap between dependency layers
-  maxRows?: number; // max nodes stacked in one sub-column before wrapping
-  originX?: number;
-  originY?: number;
-}
-
-const DEFAULTS: Required<LayoutOptions> = {
-  colWidth: 210,
-  rowHeight: 90,
-  layerGap: 70,
-  maxRows: 16,
-  originX: 60,
-  originY: 50,
-};
-
-// computeLayout returns a node-id → {x,y} map. The layer of a node is the
-// longest directed path reaching it (over all edges), so a node always sits to
-// the right of everything it depends on / is contained by. Cycles — which a
-// well-formed spec tree never has — are guarded so the assignment terminates.
-export function computeLayout(graph: Graph, opts: LayoutOptions = {}): Map<string, Point> {
-  const o = { ...DEFAULTS, ...opts };
-  const ids = graph.nodes.map((n) => n.id);
-  const idSet = new Set(ids);
-
-  // Incoming adjacency, restricted to edges between present nodes.
-  const incoming = new Map<string, string[]>();
-  for (const id of ids) incoming.set(id, []);
-  for (const e of graph.edges) {
-    if (idSet.has(e.from) && idSet.has(e.to)) {
-      incoming.get(e.to)!.push(e.from);
-    }
+/** The nodes in the order of the work, and apart from them those that nothing depends on. */
+export function layersOf(nodes: Pick<GraphNode, 'id'>[], edges: Pick<GraphEdge, 'from' | 'to'>[]): { layers: string[][]; alone: string[] } {
+  const before = new Map(nodes.map((n) => [n.id, [] as string[]]));
+  const linked = new Set<string>();
+  for (const { from, to } of edges) {
+    if (!before.has(from) || !before.has(to) || from === to) continue;
+    before.get(to)!.push(from);
+    linked.add(from).add(to);
   }
-
-  // layer(n) = 0 if no predecessors, else max(layer(pred)) + 1.
-  const layer = new Map<string, number>();
-  const visiting = new Set<string>();
-  const layerOf = (id: string): number => {
-    const cached = layer.get(id);
-    if (cached !== undefined) return cached;
-    if (visiting.has(id)) return 0; // cycle guard
-    visiting.add(id);
-    let best = 0;
-    for (const pred of incoming.get(id)!) {
-      best = Math.max(best, layerOf(pred) + 1);
-    }
-    visiting.delete(id);
-    layer.set(id, best);
-    return best;
+  const depth = new Map<string, number>();
+  const open = new Set<string>();
+  const depthOf = (id: string): number => {
+    const known = depth.get(id);
+    if (known !== undefined) return known;
+    if (open.has(id)) return 0; // specs that wait for each other in a circle
+    open.add(id);
+    const d = Math.max(-1, ...before.get(id)!.map(depthOf)) + 1;
+    open.delete(id);
+    depth.set(id, d);
+    return d;
   };
-  for (const id of ids) layerOf(id);
 
-  // Group by layer in stable node order.
-  const byLayer = new Map<number, string[]>();
-  for (const id of ids) {
-    const l = layer.get(id)!;
-    if (!byLayer.has(l)) byLayer.set(l, []);
-    byLayer.get(l)!.push(id);
+  const layers: string[][] = [];
+  for (const { id } of nodes) if (linked.has(id)) (layers[depthOf(id)] ??= []).push(id);
+  const full = layers.filter(Boolean);
+  // A node goes near the ones it comes from, so that fewer lines cross.
+  const place = new Map<string, number>();
+  for (const layer of full) {
+    const wish = (id: string) => {
+      const at = before.get(id)!.map((p) => place.get(p)).filter((p) => p !== undefined);
+      return at.length ? at.reduce((a, b) => a + b, 0) / at.length : 0.5;
+    };
+    const order = new Map(layer.map((id) => [id, wish(id)]));
+    layer.sort((a, b) => order.get(a)! - order.get(b)!);
+    layer.forEach((id, i) => place.set(id, (i + 0.5) / layer.length));
   }
+  return { layers: full, alone: nodes.filter((n) => !linked.has(n.id)).map((n) => n.id) };
+}
 
-  // Walk layers left→right, grid-wrapping each into sub-columns and advancing a
-  // running x cursor so a wide layer pushes later layers further right rather
-  // than overlapping them.
-  const pos = new Map<string, Point>();
-  let xCursor = o.originX;
-  for (const l of [...byLayer.keys()].sort((a, b) => a - b)) {
-    const members = byLayer.get(l)!;
-    const subCols = Math.max(1, Math.ceil(members.length / o.maxRows));
-    members.forEach((id, i) => {
-      const subCol = Math.floor(i / o.maxRows);
-      const row = i % o.maxRows;
-      pos.set(id, {
-        x: xCursor + subCol * o.colWidth,
-        y: o.originY + row * o.rowHeight,
-      });
+/** Layers from left to right, each folded into columns of so many rows. */
+function columnsOf(layers: string[][], rows: number): { at: Map<string, Point> } & Size {
+  const at = new Map<string, Point>();
+  const height = Math.min(rows, Math.max(...layers.map((layer) => layer.length))) * CELL.height;
+  let x = 0;
+  for (const layer of layers) {
+    layer.forEach((id, i) => {
+      const column = Math.floor(i / rows);
+      const inColumn = Math.min(rows, layer.length - column * rows);
+      at.set(id, { x: x + column * CELL.width, y: (height - inColumn * CELL.height) / 2 + (i % rows) * CELL.height });
     });
-    xCursor += subCols * o.colWidth + o.layerGap;
+    x += Math.ceil(layer.length / rows) * CELL.width + BETWEEN_LAYERS;
   }
-  return pos;
+  return { at, width: x - BETWEEN_LAYERS, height };
+}
+
+/** The same with the nodes that stand alone in rows under it, for an area that is high rather than wide. */
+function withRowsBelow(layers: string[][], alone: string[], rows: number): ReturnType<typeof columnsOf> {
+  const flow = columnsOf(layers, rows);
+  const columns = Math.max(1, Math.round(flow.width / CELL.width));
+  const step = flow.width / columns;
+  const top = flow.height + BETWEEN_LAYERS;
+  alone.forEach((id, i) => flow.at.set(id, { x: (i % columns) * step, y: top + Math.floor(i / columns) * CELL.height }));
+  return { ...flow, height: top + Math.ceil(alone.length / columns) * CELL.height };
+}
+
+export function layout(nodes: Pick<GraphNode, 'id'>[], edges: Pick<GraphEdge, 'from' | 'to'>[], area: Size): Map<string, Point> {
+  const { layers, alone } = layersOf(nodes, edges);
+  const all = alone.length ? [...layers, alone] : layers;
+  if (!all.length) return new Map();
+
+  const scaleOf = (size: Size) => Math.min(area.width / size.width, area.height / size.height);
+  const most = Math.max(...all.map((layer) => layer.length));
+  let best = columnsOf(all, 1);
+  for (let rows = 1; rows <= most; rows++) {
+    const tries = [columnsOf(all, rows)];
+    if (layers.length && alone.length) tries.push(withRowsBelow(layers, alone, rows));
+    for (const made of tries) if (scaleOf(made) > scaleOf(best)) best = made;
+  }
+
+  const scale = Math.min(1, scaleOf(best));
+  const spread = (room: number, used: number) => Math.min(MOST_SPREAD, Math.max(1, room / scale / used));
+  const [wide, high] = [spread(area.width, best.width), spread(area.height, best.height)];
+  return new Map([...best.at].map(([id, { x, y }]) => [id, { x: x * wide, y: y * high }]));
 }
