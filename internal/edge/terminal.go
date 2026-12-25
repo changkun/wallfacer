@@ -267,12 +267,12 @@ func HandleTerminalWS(b *handler.Board, w http.ResponseWriter, r *http.Request) 
 	// the same port) are accepted. The check runs here rather than through
 	// AcceptOptions.OriginPatterns because that matcher is filepath.Match,
 	// which reads the brackets in "[::1]:8080" as a character class.
-	if !handler.SameHostOrigin(r.Header.Get("Origin"), r.Host) {
+	if !fromOwnPage(r) {
 		failure.ForeignOrigin.Answer(w, r, nil)
 		return
 	}
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		InsecureSkipVerify: true, // Origin verified by handler.SameHostOrigin above.
+		InsecureSkipVerify: true, // fromOwnPage has done it.
 	})
 	if err != nil {
 		logger.Handler.Error("terminal: websocket accept failed", "error", err)

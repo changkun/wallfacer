@@ -1,23 +1,27 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package edge
 
 import (
 	"net"
+	"net/http"
 	"net/url"
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/loopback"
 )
 
-// SameHostOrigin reports whether a browser Origin belongs to this server:
+// fromOwnPage reports whether no page of another site has made a request.
+func fromOwnPage(r *http.Request) bool { return sameHostOrigin(r.Header.Get("Origin"), r.Host) }
+
+// sameHostOrigin reports whether a browser Origin belongs to this server:
 // the origin's host:port equals the request Host, or both are loopback
 // aliases (localhost, 127.0.0.1, ::1) on the same port. An empty Origin
 // passes, as in a request that changes something: browsers always send it on a WebSocket
 // upgrade, so an absent header is a non-browser client that could not have
 // been driven by a foreign page.
-func SameHostOrigin(origin, host string) bool {
+func sameHostOrigin(origin, host string) bool {
 	origin = strings.TrimSpace(origin)
 	if origin == "" {
 		return true

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package live
 
 import (
 	"context"
@@ -19,6 +19,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
+	"latere.ai/x/wallfacer/internal/pkg/sse"
 )
 
 // livePage is the page at the other end of a live connection.
@@ -31,6 +32,9 @@ type livePage struct {
 	ended  map[uint32]bool
 	beats  int
 }
+
+// anybody takes every page for one of this server.
+func anybody(*http.Request) bool { return true }
 
 // serveLive serves live and returns its address. The test ends when every
 // connection has, which closing the server does not wait for.
@@ -51,7 +55,7 @@ func serveLive(t *testing.T, live http.HandlerFunc) string {
 
 func openLivePage(t *testing.T, routes http.Handler) *livePage {
 	t.Helper()
-	conn, _, err := websocket.Dial(t.Context(), serveLive(t, OpenLive(routes)), nil)
+	conn, _, err := websocket.Dial(t.Context(), serveLive(t, Over(routes, anybody)), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +84,7 @@ func (p *livePage) until(done func() bool) {
 			p.text[binary.BigEndian.Uint32(data)] += string(data[4:])
 			continue
 		}
-		var note liveNote
+		var note note
 		if err := json.Unmarshal(data, &note, jsonopt.Read); err != nil {
 			p.t.Fatal(err)
 		}
@@ -100,9 +104,9 @@ func (p *livePage) until(done func() bool) {
 func liveRoutes(over chan string) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/open", func(w http.ResponseWriter, r *http.Request) {
-		stream, ok := openStream(w, r)
-		if !ok {
-			return
+		stream, err := sse.New(w)
+		if err != nil {
+			panic(err)
 		}
 		_ = stream.Event("hello", []byte(r.URL.Query().Get("name")))
 		<-r.Context().Done()
@@ -171,7 +175,7 @@ func TestLive_AsksAsTheOneWhoOpenedTheConnection(t *testing.T) {
 		seen <- fmt.Sprint(who, " ", r.Method, " ", r.URL, " ", r.Header.Get("Cookie"), " ", r.Header.Get("Upgrade"))
 	})
 	address := serveLive(t, func(w http.ResponseWriter, r *http.Request) {
-		OpenLive(routes)(w, r.WithContext(context.WithValue(r.Context(), person{}, "ada")))
+		Over(routes, anybody)(w, r.WithContext(context.WithValue(r.Context(), person{}, "ada")))
 	})
 	conn, _, err := websocket.Dial(t.Context(), address, &websocket.DialOptions{HTTPHeader: http.Header{"Cookie": {"session=1"}}})
 	if err != nil {
@@ -187,7 +191,7 @@ func TestLive_AsksAsTheOneWhoOpenedTheConnection(t *testing.T) {
 }
 
 func TestLive_RefusesAnotherSite(t *testing.T) {
-	_, res, err := websocket.Dial(t.Context(), serveLive(t, OpenLive(http.NotFoundHandler())), &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {"https://evil.example"}}})
+	_, res, err := websocket.Dial(t.Context(), serveLive(t, Over(http.NotFoundHandler(), func(r *http.Request) bool { return r.Header.Get("Origin") == "" })), &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {"https://evil.example"}}})
 	if err == nil || res == nil || res.StatusCode != http.StatusForbidden {
 		t.Errorf("a page of another site was answered with %v, %v", res, err)
 	}

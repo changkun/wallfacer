@@ -12,6 +12,7 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/handler"
+	"latere.ai/x/wallfacer/internal/live"
 )
 
 // endpoint is what stands behind one route of apicontract.Routes: its handler
@@ -255,7 +256,7 @@ func coreEndpoints(h *handler.Handler, all http.Handler, docs *handler.Docs) map
 		"ServeDocAsset": {serve: docs.ServeDocAsset},
 
 		// Every stream of a page in one connection.
-		"OpenLive": {serve: handler.OpenLive(all)},
+		"OpenLive": {serve: live.Over(all, fromOwnPage)},
 
 		// The agent session and its messages.
 		"GetAgentSessionStatus": {board: (*handler.Board).GetAgentSessionStatus},

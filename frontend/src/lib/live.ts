@@ -4,7 +4,7 @@
 // together, and a stream holds one for as long as it is open. A few tabs would
 // use them up, and then every request of every tab waits forever. A WebSocket is
 // not counted, and one is enough for all streams of a page. What goes over it is
-// described at OpenLive in internal/handler/live.go.
+// described at Over in internal/live/live.go.
 import { ref } from 'vue';
 import { request, withAuthToken } from '../api/client';
 

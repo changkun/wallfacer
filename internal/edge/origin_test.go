@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-package handler
+package edge
 
 import "testing"
 
@@ -30,8 +30,8 @@ func TestSameHostOrigin(t *testing.T) {
 		{"://bad", "localhost:8080", false},
 	}
 	for _, tc := range cases {
-		if got := SameHostOrigin(tc.origin, tc.host); got != tc.want {
-			t.Errorf("SameHostOrigin(%q, %q) = %v, want %v", tc.origin, tc.host, got, tc.want)
+		if got := sameHostOrigin(tc.origin, tc.host); got != tc.want {
+			t.Errorf("sameHostOrigin(%q, %q) = %v, want %v", tc.origin, tc.host, got, tc.want)
 		}
 	}
 }
