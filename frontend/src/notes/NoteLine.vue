@@ -23,6 +23,7 @@
   line-height: 1.5;
 }
 .note-line :slotted(p) > svg {
+  display: inline-block;
   vertical-align: -2px;
 }
 .note-line :slotted([role='alert']) {
