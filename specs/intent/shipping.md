@@ -77,10 +77,12 @@ type Shipping struct {
 	Land    Land   // here, push, pull or queue
 	Check   string // a command that has to pass before it lands; empty for none
 	Release Release // none, landing or tag
-	Version string // the form of a tag, such as v1.2.3; read from the last one
 	Command string // makes the release in place of wallfacer; empty for a plain tag
 }
 ```
+
+The form of a version is not a choice: the newest tag shows it. Before the first release
+a person types it.
 
 On screen it is a sentence, not a form:
 
