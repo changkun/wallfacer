@@ -72,6 +72,7 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *S
 	go r.StartWorktreeHealthWatcher(ctx)
 
 	h := handler.NewHandler(wsMgr.Snapshot().Store, r, configDir, nil, reg)
+	h.SetTombstoneRetention(tombstoneRetentionDays())
 	h.SetAuth(signIn.client)
 	h.SetCloudMode(settings.cloudMode)
 	connectGitHub(h, configDir, signIn)

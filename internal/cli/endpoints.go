@@ -210,10 +210,13 @@ func endpoints(h *handler.Handler, docs *handler.Docs, cloudMode bool) map[strin
 		"GenerateMissingOversight": {serve: h.GenerateMissingOversight},
 		"SearchTasks":              {serve: h.SearchTasks},
 		"ArchiveAllDone":           {serve: h.ArchiveAllDone},
+		"UnarchiveTasks":           {serve: h.UnarchiveTasks},
 		"ListSummaries":            {serve: h.ListSummaries},
 		"ListDeletedTasks":         {serve: h.ListDeletedTasks},
 
 		// One task.
+		"GetTask":    {serve: withID(h.GetTask)},
+		"MoveTask":   {serve: withID(h.MoveTask)},
 		"UpdateTask": {serve: withID(h.UpdateTask)},
 		"DeleteTask": {serve: withID(h.DeleteTask)},
 		"GetEvents":  {serve: withID(h.GetEvents)},
