@@ -8,8 +8,8 @@ import type { Flow, TaskRecord } from '../../api/types';
 import { orderTags } from '../../board/tagBadge';
 import { modelLabel } from '../../harness/harness';
 import { cost, count, dateTime, duration, minutes, percent, tokens } from '../../lib/format';
-import { HARNESS, labelOf, type Tone } from '../../lib/labels';
-import { specLink, taskLink } from '../../lib/links';
+import { HARNESS, labelOf } from '../../lib/labels';
+import { specLink } from '../../lib/links';
 import { basename } from '../../lib/paths';
 import { useNow } from '../../lib/useNow';
 import { useConfigStore } from '../../stores/config';
@@ -19,8 +19,9 @@ import AppIcon from '../../ui/AppIcon.vue';
 import CopyButton from '../../ui/CopyButton.vue';
 import { useResource } from '../../ui/resource';
 import { TASK_ACTIONS, mainActionFor, useTaskActions } from '../actions';
-import { dependencies, type Dependency } from '../dependencies';
+import { dependencies } from '../dependencies';
 import { inputTokens } from '../notes';
+import RelatedTasks from './RelatedTasks.vue';
 import TaskLanding from './TaskLanding.vue';
 import TaskShipping from './TaskShipping.vue';
 
@@ -44,9 +45,6 @@ watch(() => props.task.depends_on ?? [], (ids) => {
   for (const id of ids) tasks.load(id).catch(() => { /* It stays unknown. */ });
 }, { immediate: true });
 const waitsFor = computed(() => dependencies(props.task, tasks.find));
-const STATE: Record<Dependency['state'], [string, Tone]> = {
-  done: ['Done', 'ok'], open: ['Not done', 'warn'], never: ['Will not be done', 'err'], unknown: ['Unknown', 'neutral'],
-};
 
 const harness = computed(() => props.task.sandbox || props.task.environment?.sandbox || config.server?.default_sandbox || 'claude');
 const model = computed(() => props.task.model_override || props.task.environment?.model_name || '');
@@ -83,17 +81,7 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
     </section>
 
     <div class="side__rest">
-      <section v-if="waitsFor.length">
-        <h3>Waits for</h3>
-        <ul>
-          <li v-for="d in waitsFor" :key="d.id">
-            <RouterLink v-if="d.state !== 'never' || tasks.find(d.id)" class="link" :to="taskLink(d.id)">{{ d.name }}</RouterLink>
-            <span v-else>{{ d.name }}</span>
-            <span class="side__state" :data-tone="STATE[d.state][1]">{{ STATE[d.state][0] }}</span>
-          </li>
-        </ul>
-      </section>
-
+      <RelatedTasks title="Waits for" :tasks="waitsFor" />
       <TaskShipping :task="task" />
 
       <section>
@@ -159,30 +147,6 @@ h3 {
   font-weight: var(--fw-medium);
   color: var(--ink-3);
 }
-ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-li {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: 3px 0;
-}
-li > :first-child {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.side__state {
-  flex: none;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-}
-.side__state[data-tone="ok"] { color: var(--ok-ink); }
-.side__state[data-tone="warn"] { color: var(--warn-ink); }
-.side__state[data-tone="err"] { color: var(--err-ink); }
 dl {
   display: grid;
   grid-template-columns: auto 1fr;
