@@ -461,6 +461,28 @@ const tracesFor = (t) => {
 if (existsSync(specsSrc)) {
   rmSync(join(wsDir, 'specs'), { recursive: true, force: true });
   cpSync(specsSrc, join(wsDir, 'specs'), { recursive: true });
+  // One that is on the board, which none of the real ones is.
+  writeFileSync(join(wsDir, 'specs', 'local', 'analytics-export.md'), `---
+title: Analytics export
+status: validated
+depends_on: []
+affects:
+  - internal/analytics/
+effort: small
+created: 2026-06-01
+updated: 2026-06-02
+author: ada
+dispatched_task_id: ${ID.waiting}
+---
+
+# Analytics export
+
+The numbers of the Analytics page can be downloaded as CSV.
+
+## Acceptance
+
+- The file has one row for each day.
+`);
 }
 
 // The artifact lives beside the specs in the workspace.

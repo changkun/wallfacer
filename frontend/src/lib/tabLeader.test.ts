@@ -1,15 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
-// Regression test for the multi-tab SSE connection exhaustion bug.
-//
-// HTTP/1.1 caps ~6 connections per origin. Before the tab-leader relay every
-// tab opened its own EventSource for each stream, so 3+ tabs froze the data
-// pages. The relay elects ONE leader tab that holds the real EventSource and
-// relays events to followers. These tests prove:
-//   1. N tabs construct exactly ONE real EventSource (not N).
-//   2. A relayed event reaches every follower's listener.
-//   3. On leader close, a follower is promoted and opens a second EventSource.
-//
 // Each "tab" is a fresh module graph (vi.resetModules + dynamic import) so the
 // tabLeader singleton state is per-tab, while a shared in-memory bus stands in
 // for the real cross-tab BroadcastChannel.
@@ -39,7 +29,7 @@ class MockBroadcastChannel {
   }
 
   postMessage(data: unknown): void {
-    if (this.closed) return;
+    if (this.closed) throw new DOMException('Channel is closed', 'InvalidStateError');
     // Real BroadcastChannel does NOT deliver to the sender — only to other
     // instances on the same channel name. Deliver synchronously so the election
     // resolves deterministically under fake timers.
@@ -97,21 +87,23 @@ interface Tab {
   // followers fire it once on subscribe to seed the snapshot they missed.
   seedCount: number;
   closeTab: () => void;
+  /** The page with the stream goes, the tab stays. */
+  leavePage: () => void;
 }
 
-async function spawnTab(): Promise<Tab> {
+async function spawnTab(url = '/api/tasks/stream'): Promise<Tab> {
   vi.resetModules();
   // Real tabs each own a separate window, so one tab's unload fires only its
   // own listeners. happy-dom shares a single global window across the reset
-  // module graphs, so capture THIS tab's beforeunload handler at import time
+  // module graphs, so capture THIS tab's pagehide handler at import time
   // and let closeTab invoke just that one.
-  let beforeUnload: (() => void) | null = null;
+  let pageHide: (() => void) | null = null;
   const origAdd = window.addEventListener.bind(window);
   const addSpy = vi
     .spyOn(window, 'addEventListener')
     .mockImplementation((type: string, cb: EventListenerOrEventListenerObject, opts?: unknown) => {
-      if (type === 'beforeunload') {
-        beforeUnload = () => (cb as EventListener)(new Event('beforeunload'));
+      if (type === 'pagehide') {
+        pageHide = () => (cb as EventListener)(new Event('pagehide'));
         return;
       }
       return origAdd(type, cb as EventListener, opts as never);
@@ -121,8 +113,8 @@ async function spawnTab(): Promise<Tab> {
   const received: Tab['received'] = [];
   const unnamed: unknown[] = [];
   const seed = { count: 0 };
-  const { connState } = useSse({
-    url: '/api/tasks/stream',
+  const { connState, stop } = useSse({
+    url,
     onMessage: (e) => { unnamed.push(e.data); },
     listeners: {
       snapshot: (data, lastEventId) => { received.push({ data, lastEventId }); },
@@ -139,7 +131,8 @@ async function spawnTab(): Promise<Tab> {
     received,
     unnamed,
     get seedCount() { return seed.count; },
-    closeTab: () => beforeUnload?.(),
+    closeTab: () => pageHide?.(),
+    leavePage: stop,
   };
 }
 
@@ -257,5 +250,29 @@ describe('tabLeader cross-tab SSE relay', () => {
       data: [{ id: 'a' }, { id: 'b' }],
       lastEventId: 'evt-2',
     });
+  });
+
+  it('opens a stream that only a later tab asks for', async () => {
+    await spawnTab('/api/tasks/stream');
+    const plan = await spawnTab('/api/specs/stream');
+    expect(esInstances.map((e) => e.url)).toEqual(['/api/tasks/stream', '/api/specs/stream']);
+    esInstances[1].emit('snapshot', '"specs"');
+    expect(plan.received.map((r) => r.data)).toEqual(['specs']);
+  });
+
+  it('may still get an event while the page is being left', async () => {
+    const holder = await spawnTab();
+    holder.closeTab();
+    expect(() => esInstances[0].emit('snapshot', '[]')).not.toThrow();
+  });
+
+  it('hands a stream on when the page that held it is left', async () => {
+    const first = await spawnTab('/api/specs/stream');
+    const second = await spawnTab('/api/specs/stream');
+    first.leavePage();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(esInstances.map((e) => e.closed)).toEqual([true, false]);
+    esInstances[1].emit('snapshot', '"specs"');
+    expect([first.received.length, second.received.length]).toEqual([0, 1]);
   });
 });

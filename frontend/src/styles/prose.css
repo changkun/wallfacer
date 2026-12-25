@@ -1,17 +1,11 @@
-/* Reusable prose class: single source of truth for markdown rendering.
-   Paper-ink style, Inter body, clay accent. The canonical tier is compact
-   (modal / chat scale); surfaces that need display sizes scope their own
-   overrides on top. The floating TOC this partial was named for now lives
-   in FloatingToc.vue as .floating-toc__*. */
+/* How rendered Markdown looks, everywhere it is shown: compact, for a chat or a
+   dialog. A page that is read in full sets larger sizes on top. */
 .prose-content {
   color: var(--ink);
   font-size: var(--fs-md);
   line-height: 1.65;
 }
 
-/* Headings default to sans for legibility. Serif italic is only used on
-   display titles (the spec header title, docs h1 hero) — those are opted
-   in by scoped overrides, not by default. */
 .prose-content h1,
 .prose-content h2,
 .prose-content h3,
@@ -130,14 +124,6 @@
   line-height: 1.55;
 }
 
-/* Emphasis (markdown *italic*) stays italic but uses the default sans —
-   the italic variant of Inter is easier to read than Instrument Serif
-   italic for inline emphasis. */
-.prose-content em {
-  font-family: var(--font-sans);
-  font-style: italic;
-}
-
 .prose-content table {
   border-collapse: collapse;
   width: 100%;
@@ -157,7 +143,7 @@
 }
 
 .prose-content a {
-  color: var(--accent);
+  color: var(--accent-ink);
   text-decoration: none;
 }
 .prose-content a:hover {
@@ -174,4 +160,3 @@
   border-top: 1px solid var(--rule);
   margin: 20px 0;
 }
-

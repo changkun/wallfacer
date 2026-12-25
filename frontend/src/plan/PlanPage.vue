@@ -1,351 +1,191 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
-import { storeToRefs } from 'pinia';
-import { useAgentStore } from '../chat/agentSession';
-import { useSpecStore } from '../stores/specs';
-import type { SpecNode, SpecIndexMeta, SpecProgress, SpecGroup } from '../stores/specs';
-import { useConfigStore } from '../stores/config';
-import { useTaskStore } from '../stores/tasks';
-import { useSse } from '../lib/useSse';
+// The plan: the list of specs, and beside it the spec, the roadmap or the
+// prompt that the address names. On a narrow screen it is one or the other.
+import { computed, onMounted, toRef, watch } from 'vue';
+import { RouterLink } from 'vue-router';
+import { usePageChat } from '../chat/chatWindow';
 import { watchThemeReinit } from '../lib/mermaidRender';
-import SpecTreePanel from './SpecTreePanel.vue';
-import SpecFocusedView from './SpecFocusedView.vue';
-import AgentChatPanel from '../chat/AgentChatPanel.vue';
-import { useChatWindowStore, usePageChat } from '../chat/chatWindow';
-import { useShortcuts } from '../ui/shortcuts';
+import { PLAN } from '../lib/links';
+import { useSse } from '../lib/useSse';
+import type { SpecTree } from '../api/types';
+import { useAuthStore } from '../stores/auth';
+import { useConfigStore } from '../stores/config';
+import { useSpecStore } from '../stores/specs';
+import AppIcon from '../ui/AppIcon.vue';
+import LoadState from '../ui/LoadState.vue';
+import { useCommentStore } from './comments';
+import CommentNotices from './CommentNotices.vue';
+import LiveComments from './LiveComments.vue';
+import PlanStart from './PlanStart.vue';
+import PromptPage from './PromptPage.vue';
+import RoadmapPage from './RoadmapPage.vue';
+import SpecList from './SpecList.vue';
+import SpecPage from './SpecPage.vue';
+import { MAX, MIN, usePaneWidth } from './usePaneWidth';
+import { usePlanAddress } from './usePlanAddress';
 
-const route = useRoute();
-const router = useRouter();
-const agentStore = useAgentStore();
-const specs = useSpecStore();
+const auth = useAuthStore();
 const config = useConfigStore();
-const tasks = useTaskStore();
-const { tree, treeIndex, treeLoading, focusedSpecPath } = storeToRefs(specs);
+const specs = useSpecStore();
+const comments = useCommentStore();
 
-// ── Layout state machine ───────────────────────────────────────────
-//
-// Mirrors ui/js/spec-mode.js _applyLayout: chat-first when there are no
-// specs and no Roadmap index, three-pane otherwise. Chat-first force-
-// shows the chat pane.
-//
-// While the initial tree fetch is still in flight (treeLoading), keep
-// the three-pane layout so users with specs don't see a flash of
-// chat-first before their tree arrives.
-
-const layout = computed<'chat-first' | 'three-pane'>(() => {
-  if (treeLoading.value) return 'three-pane';
-  const hasSpecs = tree.value.length > 0;
-  const hasIndex = !!treeIndex.value;
-  return hasSpecs || hasIndex ? 'three-pane' : 'chat-first';
-});
-
-// Without specs the page is a chat, and the floating one stays away.
-usePageChat(() => layout.value === 'chat-first');
-const chatWindow = useChatWindowStore();
-
-// ── Spec tree sidebar resize (persisted) ──────────────────────────
-
-const SIDEBAR_WIDTH_KEY = 'wallfacer-spec-sidebar-width';
-const SIDEBAR_MIN = 200;
-const SIDEBAR_MAX = 520;
-// Dragging narrower than this folds the tree to the rail rather than bottoming
-// out at the min width, so one gesture can both size and collapse the tree.
-const SIDEBAR_FOLD = 150;
-
-const sidebarWidth = ref<number>(parseInt(localStorage.getItem(SIDEBAR_WIDTH_KEY) || '280', 10));
-
-// Collapse the spec tree to a thin rail, mirroring the Board's file explorer:
-// when folded, a 28px left-edge strip advertises that the tree can be reopened.
-// Persisted so the choice survives reloads.
-const SIDEBAR_COLLAPSED_KEY = 'wallfacer-spec-tree-collapsed';
-const sidebarCollapsed = ref<boolean>(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1');
-
-function collapseSidebar() {
-  sidebarCollapsed.value = true;
-  localStorage.setItem(SIDEBAR_COLLAPSED_KEY, '1');
-}
-function expandSidebar() {
-  sidebarCollapsed.value = false;
-  localStorage.setItem(SIDEBAR_COLLAPSED_KEY, '0');
-}
-
-function startSidebarResize(ev: MouseEvent) {
-  ev.preventDefault();
-  const startX = ev.clientX;
-  const startW = sidebarWidth.value;
-  document.body.style.userSelect = 'none';
-  document.body.style.cursor = 'col-resize';
-  function onMove(mv: MouseEvent) {
-    const raw = startW + (mv.clientX - startX);
-    if (raw < SIDEBAR_FOLD) {
-      // Dragged past the fold threshold: collapse and end the gesture so the
-      // tree snaps to the rail instead of sticking at the min width.
-      onUp();
-      collapseSidebar();
-      return;
-    }
-    sidebarWidth.value = Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, raw));
-  }
-  function onUp() {
-    document.removeEventListener('mousemove', onMove);
-    document.removeEventListener('mouseup', onUp);
-    document.body.style.userSelect = '';
-    document.body.style.cursor = '';
-    localStorage.setItem(SIDEBAR_WIDTH_KEY, String(sidebarWidth.value));
-  }
-  document.addEventListener('mousemove', onMove);
-  document.addEventListener('mouseup', onUp);
-}
-
-// ── Hash deep-link redirect ────────────────────────────────────────
-//
-// Old UI used #plan/<path> and #spec/<path> hash anchors to deep-link to
-// a focused spec. The new router uses query-string focusing (`?spec=`),
-// so on first mount we translate any legacy hash into the equivalent
-// query and clear the hash.
-
-function readHashPath(): string {
-  const hash = window.location.hash || '';
-  if (hash.startsWith('#plan/')) return decodeURIComponent(hash.slice('#plan/'.length));
-  if (hash.startsWith('#spec/')) return decodeURIComponent(hash.slice('#spec/'.length));
-  return '';
-}
-
-watch(focusedSpecPath, (path) => {
-  // Keep the URL in sync so refresh preserves focus and shift+click into
-  // the Map view round-trips back to the same spec.
-  if (path) {
-    void router.replace({ path: '/plan', query: { spec: path } });
-  } else if (route.query.spec) {
-    void router.replace({ path: '/plan' });
-  }
-});
-
-// ── Cross-component focus from spec-link clicks ────────────────────
-
-function focusSibling(path: string) {
-  // Match against the loaded tree; if unknown, ignore (could be a docs link
-  // we don't render in the tree).
-  if (specs.tree.find(n => n.path === path)) {
-    specs.focusSpec(path);
-  } else {
-    // Fall back to focusing anyway; loadCurrent will surface the error
-    // state if the path is invalid.
-    specs.focusSpec(path);
-  }
-}
-
-// ── Lifecycle ──────────────────────────────────────────────────────
-
-onMounted(async () => {
-  // The store needs config.workspaces[0] for the explorer/file API.
-  if (!config.server) await config.load();
-
-  // Once mounted, re-render mermaid diagrams whenever the theme attribute
-  // flips so SVGs stay legible against the new palette.
-  watchThemeReinit();
-
-  // Spec-tree fetch + SSE live on the page, not the tree panel, because
-  // SpecTreePanel only mounts under the three-pane layout but the layout
-  // itself is gated on tree.length > 0 || treeIndex. Without an
-  // unconditional initial fetch the page would deadlock on chat-first.
-  void specs.fetchTree();
-
-  // Translate legacy hash deep-link.
-  const hashPath = readHashPath();
-  if (hashPath) {
-    history.replaceState(null, '', window.location.pathname);
-    void router.replace({ path: '/plan', query: { spec: hashPath } });
-  }
-
-  // Honor ?task=<id>: open task-mode agent session pinned to that task.
-  const focusTask = typeof route.query.task === 'string' ? route.query.task : '';
-  if (focusTask) {
-    const t = await tasks.load(focusTask).catch(() => null);
-    void agentStore.openPlanForTask(focusTask, t?.title ?? '', t?.prompt ?? '');
-  }
-
-  // Honor ?spec=<path> when the tree finishes loading.
-  const focus = typeof route.query.spec === 'string' ? route.query.spec : '';
-  if (focus) {
-    const stop = watch(tree, (v) => {
-      if (v.length === 0) return;
-      if (v.find(n => n.path === focus)) {
-        specs.focusSpec(focus);
-      }
-      stop();
-    }, { immediate: true });
-  }
-});
+usePlanAddress();
+const { width, folded, fold, resize, drag } = usePaneWidth();
 
 useSse({
   url: '/api/specs/stream',
-  listeners: {
-    snapshot(data: unknown) {
-      if (data && typeof data === 'object') {
-        const d = data as {
-          nodes?: SpecNode[];
-          index?: SpecIndexMeta | null;
-          progress?: Record<string, SpecProgress>;
-          groups?: SpecGroup[];
-        };
-        specs.applyTree({
-          nodes: d.nodes ?? [],
-          index: d.index ?? null,
-          progress: d.progress ?? {},
-          groups: d.groups ?? [],
-        });
-      }
-    },
-    heartbeat() { /* keepalive */ },
-  },
+  listeners: { snapshot: (data) => specs.applyTree(data as SpecTree) },
+  onStaleRestart: () => { void specs.fetchTree(); },
+});
+onMounted(() => {
+  watchThemeReinit();
+  if (!config.server) void config.load();
+  if (!auth.loaded) void auth.fetchMe();
+  void specs.fetchTree();
+});
+watch(() => config.foldersKey, (_now, before) => {
+  if (!before) return;
+  specs.clear();
+  void specs.fetchTree();
 });
 
-const focusedViewRef = ref<{ dispatchFocused: () => void; breakdownFocused: () => void } | null>(null);
-useShortcuts({
-  dispatch: () => focusedViewRef.value?.dispatchFocused(),
-  breakdown: () => focusedViewRef.value?.breakdownFocused(),
-});
+const list = {
+  data: computed({ get: () => (specs.loaded ? specs.folders : undefined), set: () => {} }),
+  error: toRef(specs, 'error'),
+  loading: toRef(specs, 'loading'),
+  reload: specs.fetchTree,
+};
+// Only the server can say that there are no specs; a failed load is no reason
+// to start from nothing.
+const empty = computed(() => specs.loaded && !specs.folders.some((f) => f.nodes.length || f.roadmap) && !specs.focusedTaskId);
+usePageChat(() => empty.value);
+
+const open = computed(() => !!(specs.focusedSpecPath || specs.focusedTaskId));
+const folder = computed(() => specs.focusedSpecFolder || config.folders[0] || '');
 </script>
 
 <template>
-  <div class="plan-page" :data-layout="layout">
-    <template v-if="layout === 'three-pane'">
-      <template v-if="!sidebarCollapsed">
-        <SpecTreePanel
-          :style="{ '--stp-width': sidebarWidth + 'px' }"
-          @collapse="collapseSidebar"
-        />
-        <div
-          class="plan-resize-handle"
-          role="separator"
-          aria-orientation="vertical"
-          @mousedown="startSidebarResize"
-        />
-      </template>
-      <!-- Collapsed rail: a persistent left-edge affordance to reopen the spec
-           tree, occupying the same slot the panel would. Mirrors the Board's
-           explorer rail. -->
-      <button
-        v-else
-        type="button"
-        class="spec-tree-rail"
-        title="Show spec tree"
-        aria-label="Show spec tree"
-        @click="expandSidebar"
-      >
-        <svg
-          class="spec-tree-rail__icon"
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <line x1="8" y1="6" x2="21" y2="6"></line>
-          <line x1="8" y1="12" x2="21" y2="12"></line>
-          <line x1="8" y1="18" x2="21" y2="18"></line>
-          <line x1="3" y1="6" x2="3.01" y2="6"></line>
-          <line x1="3" y1="12" x2="3.01" y2="12"></line>
-          <line x1="3" y1="18" x2="3.01" y2="18"></line>
-        </svg>
-        <svg
-          class="spec-tree-rail__chevron"
-          width="13"
-          height="13"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <polyline points="9 18 15 12 9 6"></polyline>
-        </svg>
-      </button>
-    </template>
-    <SpecFocusedView
-      v-if="layout === 'three-pane'"
-      ref="focusedViewRef"
-      @focus-sibling="focusSibling"
-      @send-chat="chatWindow.say"
+  <LiveComments v-if="comments.allowed" />
+  <PlanStart v-if="empty" />
+  <div v-else class="plan" :class="{ 'has-page': open }">
+    <SpecList v-show="!folded" class="plan__list" :style="{ '--list-width': `${width}px` }" @fold="fold(true)" />
+    <div
+      v-show="!folded" class="plan__edge" role="separator" aria-orientation="vertical" aria-label="Width of the list" tabindex="0"
+      :aria-valuenow="width" :aria-valuemin="MIN" :aria-valuemax="MAX" @pointerdown="drag" @keydown.left.prevent="resize(width - 20)" @keydown.right.prevent="resize(width + 20)"
     />
-    <!-- No specs yet: the page explains itself and offers the chat. -->
-    <section v-if="layout === 'chat-first'" class="plan-start">
-      <div class="plan-intro">
-        <h1>Turn an idea into executable tasks</h1>
-        <p>Plan captures the intended behavior and acceptance criteria in specs before agents change code.</p>
-        <p>Describe an idea in the chat below, then use <code>/create</code> to draft a spec. Review it, choose Validate, and Dispatch it to the task board when it is ready.</p>
-      </div>
-      <AgentChatPanel :visible="true" class="chat-first" />
-    </section>
+    <button v-if="folded" type="button" class="plan__rail" title="Show the list" aria-label="Show the list" @click="fold(false)"><AppIcon name="sidebar" :size="15" /></button>
+
+    <div class="plan__page" data-plan-pane>
+      <RouterLink class="plan__back" :to="{ path: PLAN }"><AppIcon name="back" :size="13" /> All specs</RouterLink>
+      <div v-if="!specs.loaded || specs.error" class="plan__state"><LoadState :of="list" failed="The specs could not be loaded."><template #default /></LoadState></div>
+      <PromptPage v-if="specs.focusedTaskId" :id="specs.focusedTaskId" />
+      <template v-else-if="specs.loaded">
+        <RoadmapPage v-if="specs.focusedIndex" :key="specs.focusedIndex.workspace" :roadmap="specs.focusedIndex" />
+        <SpecPage v-else-if="specs.focusedSpecPath && folder" :key="`${folder}\n${specs.focusedSpecPath}`" :path="specs.focusedSpecPath" :folder="folder" />
+        <main v-else class="plan__none"><h1>Plan</h1><p>Choose a spec in the list to read it.</p></main>
+      </template>
+      <CommentNotices v-if="open && !specs.focusedTaskId" class="plan__comments" />
+    </div>
   </div>
 </template>
 
 <style scoped>
-.plan-start { display: flex; flex-direction: column; min-height: 0; width: 100%; max-width: 720px; }
-.plan-intro { padding: 24px; border-bottom: 1px solid var(--rule); }
-.plan-intro h1 { font-size: 20px; margin: 0 0 12px; }
-.plan-intro p { font-size: 13px; color: var(--ink-2); margin: 8px 0 0; }
-.plan-start :deep(.agent-chat-panel) { flex: 1; min-height: 0; }
-.plan-page {
+.plan {
+  position: relative;
   display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   height: 100%;
   overflow: hidden;
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--font-sans);
 }
-
-.plan-page[data-layout='chat-first'] {
-  justify-content: center;
+.plan__list {
+  flex: none;
+  width: var(--list-width);
+  border-right: 1px solid var(--rule);
 }
-
-.plan-page[data-layout='chat-first'] :deep(.agent-chat-panel) {
-  border-left: none;
-  width: 100%;
-  max-width: 720px;
-}
-
-.plan-resize-handle {
-  width: 4px;
-  background: transparent;
+.plan__edge {
+  flex: none;
+  z-index: 1;
+  width: 7px;
+  margin: 0 -4px;
   cursor: col-resize;
-  flex-shrink: 0;
-  position: relative;
+  touch-action: none;
 }
-
-.plan-resize-handle:hover {
+.plan__edge:hover,
+.plan__edge:focus-visible {
   background: var(--accent-line);
 }
-
-/* Collapsed rail: persistent left-edge strip that reopens the spec tree,
-   matching the Board explorer's collapsed rail. */
-.spec-tree-rail {
-  flex-shrink: 0;
-  width: 28px;
+.plan__rail {
+  flex: none;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 7px;
-  padding: 9px 0;
+  align-items: flex-start;
+  justify-content: center;
+  width: 30px;
+  padding: 12px 0;
   border: none;
   border-right: 1px solid var(--rule);
   background: var(--bg-sunk);
   color: var(--ink-3);
   cursor: pointer;
 }
-
-.spec-tree-rail:hover {
-  color: var(--accent);
-  background: var(--accent-soft);
+.plan__rail:hover {
+  color: var(--accent-ink);
 }
-
-.spec-tree-rail__chevron {
-  opacity: 0.55;
+.plan__page {
+  flex: 1;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.plan__state {
+  padding: 16px 28px 0;
+}
+.plan__none {
+  padding: 24px 28px;
+  color: var(--ink-3);
+}
+.plan__none h1 {
+  margin: 0 0 4px;
+  font-size: var(--fs-2xl);
+  font-weight: 600;
+  color: var(--ink);
+}
+.plan__none p {
+  margin: 0;
+}
+.plan__comments {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 0 28px 32px;
+}
+.plan__back {
+  display: none;
+}
+/* Shows the list or the page, whichever the address asks for. */
+@media (max-width: 900px) {
+  .plan__edge,
+  .plan .plan__rail,
+  .plan.has-page .plan__list,
+  .plan:not(.has-page) .plan__page {
+    display: none;
+  }
+  .plan:not(.has-page) .plan__list {
+    display: flex !important;
+    width: 100%;
+    border-right: none;
+  }
+  .plan__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin: 12px 14px 0;
+    font-size: var(--fs-base);
+    color: var(--ink-2);
+    text-decoration: none;
+  }
+  .plan__comments {
+    padding: 0 14px 24px;
+  }
 }
 </style>

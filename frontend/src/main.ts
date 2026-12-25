@@ -17,7 +17,7 @@ import './styles/task-detail.css';
 import './styles/mermaid.css';
 import './styles/search.css';
 import './styles/explorer.css';
-import './styles/spec-mode.css';
+import './styles/prose.css';
 import './styles/docs.css';
 import './styles/mission.css';
 import './styles/agents.css';

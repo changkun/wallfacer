@@ -14,6 +14,19 @@ const BACKLOG = '66666666-6666-4666-8666-666666666666';
 const task = (id, tab) => `/board?task=${id}${tab ? `&tab=${tab}` : ''}`;
 const SPEC = 'specs/shared/console-redesign.md';
 
+// Comments come from latere.ai, which the demo is not connected to, so the
+// answers of the server are given here.
+const withComments = async (page) => {
+  const comment = { id: 'c1', author_sub: 'a1b2c3d4', body: 'Is this still **needed**?', created_at: '2026-06-01T10:00:00Z' };
+  const thread = { id: 't1', spec_path: SPEC, anchor: {}, author_sub: 'a1b2c3d4', created_at: comment.created_at, resolved: false, resolved_at: '', status: 'active', line: 40, orphaned: false, outdated: false, comments: [comment] };
+  await page.route('**/api/config', async (route) => route.fulfill({ json: { ...await (await route.fetch()).json(), auth_enabled: false } }));
+  await page.route('**/api/coordination/status', (route) => route.fulfill({ json: { available: true, opted_in: true, signed_in: true, connected: true, state: 'connected' } }));
+  await page.route('**/api/spec-comments', (route) => route.fulfill({ json: { threads: [thread] } }));
+  await page.route('**/api/spec-comments/stream*', (route) => route.fulfill({ contentType: 'text/event-stream', body: '' }));
+  await page.reload();
+  await page.locator('mark').first().click();
+};
+
 export const SCENES = {
   board: { at: '/board' },
   'board-files': { at: '/board', open: press('Files') },
@@ -31,7 +44,13 @@ export const SCENES = {
   'task-backlog': { at: task(BACKLOG) },
 
   chat: { at: '/chat' },
-  plan: { at: `/plan?spec=${SPEC}` },
+  plan: { at: `/plan?spec=${SPEC}`, settle: 2000 },
+  'plan-list': { at: '/plan', open: async (page) => { await page.getByRole('treeitem', { name: /^shared/ }).click(); } },
+  'plan-prompt': { at: `/plan?task=${BACKLOG}` },
+  'plan-roadmap': { at: '/plan?spec=specs/README.md' },
+  'plan-archived': { at: '/plan?spec=specs/identity/authentication.md' },
+  'plan-dispatched': { at: '/plan?spec=specs/local/analytics-export.md' },
+  'plan-comments': { at: `/plan?spec=${SPEC}`, open: withComments },
   whiteboard: { at: '/whiteboard', settle: 1500, foreign: '.excalidraw' },
   artifacts: { at: '/artifacts' },
   agents: { at: '/agent-graph' },
