@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"latere.ai/x/wallfacer/internal/testenv/testrepo"
 )
 
 // Validated is a spec that can be dispatched.
@@ -34,18 +36,7 @@ Implement something useful.
 // Repo returns a git repository with one commit.
 func Repo(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
-	Git(t, dir, "init", "-b", "main")
-	Git(t, dir, "config", "user.email", "test@example.com")
-	Git(t, dir, "config", "user.name", "Test User")
-	Git(t, dir, "config", "commit.gpgsign", "false")
-	// With the default of Git for Windows, a file comes back from the stash
-	// with other line endings than the test wrote.
-	Git(t, dir, "config", "core.autocrlf", "false")
-	Write(t, dir, "README.md", "init\n")
-	Git(t, dir, "add", "README.md")
-	Git(t, dir, "commit", "-m", "init")
-	return dir
+	return testrepo.New(t, "README.md", "init\n")
 }
 
 // Git runs git in dir and returns its trimmed output.
