@@ -67,6 +67,6 @@ async function commit() {
   border-color: var(--err);
 }
 .number-setting__wrong {
-  color: var(--err);
+  color: var(--err-ink);
 }
 </style>

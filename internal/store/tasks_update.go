@@ -9,13 +9,11 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"latere.ai/x/pkg/sanitize"
 
-	"latere.ai/x/wallfacer/internal/harness"
 	"latere.ai/x/wallfacer/internal/logger"
 )
 
@@ -229,16 +227,6 @@ func (t *Task) clearReview() {
 	t.ReviewSessionDir = ""
 }
 
-// UpdateTaskCriteria sets a task's free-form acceptance Criteria. Callers gate
-// this to backlog status (same constraint as editing the prompt); the store
-// records it unconditionally.
-func (s *Store) UpdateTaskCriteria(_ context.Context, id uuid.UUID, criteria string) error {
-	return s.mutateTask(id, func(t *Task) error {
-		t.Criteria = criteria
-		return nil
-	})
-}
-
 // ClearReviewResult removes the outcome of a task's review, so that the task is
 // reviewed again. A review judges the work as it was, and says nothing about it
 // once a resumed task has changed it.
@@ -333,20 +321,6 @@ func (s *Store) UpdateTaskPosition(_ context.Context, id uuid.UUID, position int
 	})
 }
 
-// UpdateTaskScheduledAt sets or clears the scheduled start time for a task.
-// Pass nil to clear the schedule (task will be eligible for immediate promotion).
-func (s *Store) UpdateTaskScheduledAt(_ context.Context, id uuid.UUID, scheduledAt *time.Time) error {
-	return s.mutateTask(id, func(t *Task) error {
-		if scheduledAt == nil {
-			t.ScheduledAt = nil
-		} else {
-			ts := *scheduledAt
-			t.ScheduledAt = &ts
-		}
-		return nil
-	})
-}
-
 // UpdateTaskDependsOn sets the list of task UUID strings that must all reach
 // TaskStatusDone before this task is auto-promoted. An empty or nil slice clears
 // all dependencies.
@@ -403,94 +377,6 @@ func (s *Store) AreDependenciesSatisfied(_ context.Context, id uuid.UUID) (bool,
 		}
 	}
 	return true, nil
-}
-
-// UpdateTaskBacklog edits prompt, timeout, fresh_start, mount_worktrees, and budget limits for backlog tasks.
-func (s *Store) UpdateTaskBacklog(_ context.Context, id uuid.UUID, prompt *string, timeout *int, freshStart *bool, mountWorktrees *bool, sandboxByActivity *map[SandboxActivity]harness.ID, maxCostUSD *float64, maxInputTokens *int) error {
-	return s.mutateTask(id, func(t *Task) error {
-		if prompt != nil {
-			t.Prompt = *prompt
-		}
-		if timeout != nil {
-			t.Timeout = clampTimeout(*timeout)
-		}
-		if freshStart != nil {
-			t.FreshStart = *freshStart
-		}
-		if mountWorktrees != nil {
-			t.MountWorktrees = *mountWorktrees
-		}
-		if sandboxByActivity != nil {
-			t.SandboxByActivity = normalizeSandboxByActivity(*sandboxByActivity)
-		}
-		if maxCostUSD != nil {
-			v := *maxCostUSD
-			if v < 0 {
-				v = 0
-			}
-			t.MaxCostUSD = v
-		}
-		if maxInputTokens != nil {
-			v := max(*maxInputTokens, 0)
-			t.MaxInputTokens = v
-		}
-		return nil
-	})
-}
-
-// UpdateTaskBudget updates the max_cost_usd and max_input_tokens guardrails on
-// a task. Unlike UpdateTaskBacklog it is not gated on status, so it can be
-// called for waiting tasks to "raise the limit" from the UI.
-func (s *Store) UpdateTaskBudget(_ context.Context, id uuid.UUID, maxCostUSD *float64, maxInputTokens *int) error {
-	return s.mutateTask(id, func(t *Task) error {
-		if maxCostUSD != nil {
-			v := *maxCostUSD
-			if v < 0 {
-				v = 0
-			}
-			t.MaxCostUSD = v
-		}
-		if maxInputTokens != nil {
-			v := max(*maxInputTokens, 0)
-			t.MaxInputTokens = v
-		}
-		return nil
-	})
-}
-
-// UpdateTaskSandbox stores the task sandbox selection (e.g. "claude" or "codex").
-func (s *Store) UpdateTaskSandbox(_ context.Context, id uuid.UUID, sb harness.ID) error {
-	return s.mutateTask(id, func(t *Task) error {
-		t.Sandbox = harness.NormalizeID(string(sb))
-		return nil
-	})
-}
-
-// UpdateTaskModelOverride replaces the task's per-task model pin;
-// empty string clears it.
-func (s *Store) UpdateTaskModelOverride(_ context.Context, id uuid.UUID, model string) error {
-	return s.mutateTask(id, func(t *Task) error {
-		t.ModelOverride = modelOverride(model)
-		return nil
-	})
-}
-
-// UpdateTaskCustomPatterns replaces the custom pass/fail regex pattern slices on a task.
-// Passing a nil slice clears the corresponding field; passing a non-nil empty slice also clears it.
-func (s *Store) UpdateTaskCustomPatterns(_ context.Context, id uuid.UUID, passPatterns, failPatterns []string) error {
-	return s.mutateTask(id, func(t *Task) error {
-		if len(passPatterns) == 0 {
-			t.CustomPassPatterns = nil
-		} else {
-			t.CustomPassPatterns = append([]string(nil), passPatterns...)
-		}
-		if len(failPatterns) == 0 {
-			t.CustomFailPatterns = nil
-		} else {
-			t.CustomFailPatterns = append([]string(nil), failPatterns...)
-		}
-		return nil
-	})
 }
 
 // UpdateTaskEnvironment records the execution environment captured at the start of Run().
@@ -626,68 +512,15 @@ func (s *Store) UpdateRoutineEnabled(_ context.Context, id uuid.UUID, enabled bo
 	})
 }
 
-// RoutineEdit is a change to what a routine tells the tasks it makes. A nil
-// field stays as it is.
-type RoutineEdit struct {
-	Title              *string
-	Prompt             *string
-	Criteria           *string
-	Timeout            *int
-	Model              *string
-	Sandbox            *harness.ID
-	SandboxByActivity  *map[SandboxActivity]harness.ID
-	MaxCostUSD         *float64
-	MaxInputTokens     *int
-	CustomPassPatterns []string
-	CustomFailPatterns []string
-}
-
 // EditRoutine makes all the changes of e or, when they cannot be saved, none.
-func (s *Store) EditRoutine(_ context.Context, id uuid.UUID, e RoutineEdit) error {
+func (s *Store) EditRoutine(_ context.Context, id uuid.UUID, e TaskEdit) error {
 	return s.mutateTask(id, func(t *Task) error {
 		if !t.IsRoutine() {
 			return fmt.Errorf("task %s is not a routine", id)
 		}
-		set(&t.Title, e.Title)
-		set(&t.Prompt, e.Prompt)
-		set(&t.Criteria, e.Criteria)
-		set(&t.MaxCostUSD, e.MaxCostUSD)
-		set(&t.MaxInputTokens, e.MaxInputTokens)
-		if e.Timeout != nil {
-			t.Timeout = clampTimeout(*e.Timeout)
-		}
-		if e.Model != nil {
-			t.ModelOverride = modelOverride(*e.Model)
-		}
-		if e.Sandbox != nil {
-			t.Sandbox = harness.NormalizeID(string(*e.Sandbox))
-		}
-		if e.SandboxByActivity != nil {
-			t.SandboxByActivity = normalizeSandboxByActivity(*e.SandboxByActivity)
-		}
-		if e.CustomPassPatterns != nil {
-			t.CustomPassPatterns = slices.Clone(e.CustomPassPatterns)
-		}
-		if e.CustomFailPatterns != nil {
-			t.CustomFailPatterns = slices.Clone(e.CustomFailPatterns)
-		}
+		e.apply(t)
 		return nil
 	})
-}
-
-func set[T any](field, to *T) {
-	if to != nil {
-		*field = *to
-	}
-}
-
-// modelOverride is the stored form of a model that was asked for; nil means
-// the default.
-func modelOverride(model string) *string {
-	if model = strings.TrimSpace(model); model == "" {
-		return nil
-	}
-	return &model
 }
 
 // UpdateRoutineNextRun records the engine's computed next-fire time. nil
@@ -726,7 +559,7 @@ func (s *Store) UpdateRoutineLastFiredAt(_ context.Context, id uuid.UUID, fired 
 
 // UpdateTaskPromptDirect sets the prompt on a backlog or waiting task.
 // Returns the previous prompt and whether the task is in waiting state (resume_hint).
-// Unlike UpdateTaskBacklog it is not restricted to backlog status.
+// Unlike EditTask it is not restricted to backlog status.
 func (s *Store) UpdateTaskPromptDirect(_ context.Context, id uuid.UUID, newPrompt string) (prevPrompt string, resumeHint bool, err error) {
 	err = s.mutateTask(id, func(t *Task) error {
 		if t.Status != TaskStatusBacklog && t.Status != TaskStatusWaiting {

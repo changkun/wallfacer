@@ -71,7 +71,7 @@ const emit = defineEmits<{ select: [id: string] }>();
   flex: none;
   width: 9px;
   height: 9px;
-  border-radius: 25%;
+  border-radius: calc(var(--r-xs) / 3);
 }
 .nodes__dot--task {
   border-radius: 50%;

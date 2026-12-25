@@ -58,6 +58,7 @@ type brittleBackend struct {
 	mu        sync.Mutex
 	savesLeft int // task saves that still succeed; negative means all of them
 	blobReads bool
+	blobs     bool
 	events    bool
 }
 
@@ -73,6 +74,13 @@ func (b *brittleBackend) failSavesAfter(n int) {
 func (b *brittleBackend) failBlobReads() {
 	b.mu.Lock()
 	b.blobReads = true
+	b.mu.Unlock()
+}
+
+// failBlobWrites makes writing a task's files fail.
+func (b *brittleBackend) failBlobWrites() {
+	b.mu.Lock()
+	b.blobs = true
 	b.mu.Unlock()
 }
 
@@ -103,6 +111,13 @@ func (b *brittleBackend) ReadBlob(id uuid.UUID, key string) ([]byte, error) {
 	return b.FilesystemBackend.ReadBlob(id, key)
 }
 
+func (b *brittleBackend) SaveBlob(id uuid.UUID, key string, data []byte) error {
+	if b.isSet(&b.blobs) {
+		return errDiskFull
+	}
+	return b.FilesystemBackend.SaveBlob(id, key, data)
+}
+
 func (b *brittleBackend) SaveEvent(id uuid.UUID, seq int, ev store.TaskEvent) error {
 	if b.isSet(&b.events) {
 		return errDiskFull
@@ -127,6 +142,10 @@ type stubRunner struct {
 	ensureErr   error
 	containers  []executor.Process
 	circuitOpen bool
+
+	// onStop and onCleanup, when set, see the state in which the agents of a
+	// task are stopped and its worktrees are removed.
+	onStop, onCleanup func(uuid.UUID)
 
 	mu     sync.Mutex
 	runs   map[uuid.UUID]agentRun
@@ -171,6 +190,20 @@ func (r *stubRunner) syncedWith(id uuid.UUID) (string, bool) {
 	defer r.mu.Unlock()
 	session, ok := r.synced[id]
 	return session, ok
+}
+
+func (r *stubRunner) StopAgents(id uuid.UUID) {
+	if r.onStop != nil {
+		r.onStop(id)
+	}
+	r.MockRunner.StopAgents(id)
+}
+
+func (r *stubRunner) CleanupWorktrees(id uuid.UUID, worktrees map[string]string, branch string) {
+	if r.onCleanup != nil {
+		r.onCleanup(id)
+	}
+	r.MockRunner.CleanupWorktrees(id, worktrees, branch)
 }
 
 func (r *stubRunner) Commit(id uuid.UUID, session string) error {

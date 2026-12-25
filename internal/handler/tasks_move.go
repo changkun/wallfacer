@@ -13,12 +13,8 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-var (
-	failTaskMove = newFailure(http.StatusConflict, "task_not_in_backlog",
-		"Only a task in the backlog can be moved. This one has left it.")
-	failTaskMoveAfter = newFailure(http.StatusConflict, "task_move_after_gone",
-		"The task it should follow is not in the backlog any more. Choose another place.")
-)
+var failTaskMoveAfter = newFailure(http.StatusConflict, "task_move_after_gone",
+	"The task it should follow is not in the backlog any more. Choose another place.")
 
 // MoveTask answers POST /api/tasks/{id}/move: it puts a backlog task right after
 // another one, or first when after is null.
@@ -45,7 +41,7 @@ func (h *Handler) MoveTask(w http.ResponseWriter, r *http.Request, id uuid.UUID)
 	}
 	switch err := s.MoveTask(r.Context(), id, req.After); {
 	case errors.Is(err, store.ErrMoveTask):
-		fail(w, r, failTaskMove, nil)
+		fail(w, r, failTaskNotInBacklog, nil)
 		return
 	case errors.Is(err, store.ErrMoveAfter):
 		fail(w, r, failTaskMoveAfter, nil)

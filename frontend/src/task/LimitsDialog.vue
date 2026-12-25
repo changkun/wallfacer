@@ -9,24 +9,24 @@ import { useTaskStore } from '../stores/tasks';
 import { useAction } from '../ui/action';
 import AppDialog from '../ui/AppDialog.vue';
 import MinutesField from '../ui/MinutesField.vue';
-import { outOfBudget } from './notes';
+import { inputTokens, outOfBudget } from './notes';
 
 const props = defineProps<{ task: Task }>();
 const emit = defineEmits<{ close: [] }>();
 const tasks = useTaskStore();
 
-const spent = props.task.usage;
+const spent = { cost: props.task.usage.cost_usd, tokens: inputTokens(props.task.usage) };
 const late = !outOfBudget(props.task);
 // What is offered is as much again as the task was given at first.
-const maxCost = ref<number | ''>(props.task.max_cost_usd ? Math.ceil(Number(((spent.cost_usd + props.task.max_cost_usd) * 100).toFixed(4))) / 100 : '');
-const maxTokens = ref<number | ''>(props.task.max_input_tokens ? spent.input_tokens + props.task.max_input_tokens : '');
+const maxCost = ref<number | ''>(props.task.max_cost_usd ? Math.ceil(Number(((spent.cost + props.task.max_cost_usd) * 100).toFixed(4))) / 100 : '');
+const maxTokens = ref<number | ''>(props.task.max_input_tokens ? spent.tokens + props.task.max_input_tokens : '');
 const timeout = ref<number | null>(Math.min(1440, (props.task.timeout || 60) * 2));
 const TIMES = [30, 60, 120, 300, 720].map((value) => ({ value, label: minutes(value) }));
 
 // An empty field is no limit.
 const enough = computed(() => (late
   ? !!timeout.value && timeout.value > (props.task.timeout || 60)
-  : (maxCost.value === '' || maxCost.value > spent.cost_usd) && (maxTokens.value === '' || maxTokens.value > spent.input_tokens)));
+  : (maxCost.value === '' || maxCost.value > spent.cost) && (maxTokens.value === '' || maxTokens.value > spent.tokens)));
 const going = useAction(async () => {
   const limits = late ? { timeout: timeout.value } : { max_cost_usd: Number(maxCost.value), max_input_tokens: Number(maxTokens.value) };
   await tasks.send(props.task.id, api<Task>('PATCH', `/api/tasks/${props.task.id}`, limits));
@@ -51,12 +51,12 @@ async function go() {
         <label v-if="task.max_cost_usd" class="limits__cell">
           <span>Cost limit, in US dollars</span>
           <input v-model.number="maxCost" type="number" class="field" min="0" step="any" inputmode="decimal" placeholder="None">
-          <small>{{ cost(spent.cost_usd) }} are spent. Allow more than that, or leave it empty for no limit.</small>
+          <small>{{ cost(spent.cost) }} are spent. Allow more than that, or leave it empty for no limit.</small>
         </label>
         <label v-if="task.max_input_tokens" class="limits__cell">
           <span>Limit of input tokens</span>
           <input v-model.number="maxTokens" type="number" class="field" min="0" step="1" inputmode="numeric" placeholder="None">
-          <small>{{ tokens(spent.input_tokens) }} are used. Allow more than that, or leave it empty for no limit.</small>
+          <small>{{ tokens(spent.tokens) }} are used. Allow more than that, or leave it empty for no limit.</small>
         </label>
       </template>
       <p v-if="going.error.value" class="limits__error" role="alert">{{ going.error.value }}</p>
@@ -92,6 +92,6 @@ async function go() {
   color: var(--ink-3);
 }
 .limits__error {
-  color: var(--err);
+  color: var(--err-ink);
 }
 </style>

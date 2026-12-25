@@ -333,7 +333,7 @@ func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.U
 
 	h.closeFeedbackWaitingSpan(r.Context(), id)
 
-	if task.SessionID != nil && *task.SessionID != "" {
+	if len(task.WorktreePaths) > 0 {
 		task, err = h.restoreTaskWorktreesForCommit(r.Context(), s, task)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -356,10 +356,10 @@ func (h *Handler) CompleteTask(w http.ResponseWriter, r *http.Request, id uuid.U
 		}
 		h.insertEventOrLogTo(r.Context(), s, id, store.EventTypeStateChange,
 			store.NewStateChangeData(store.TaskStatusWaiting, store.TaskStatusCommitting, store.TriggerUser, nil))
-		h.runCommitTransition(s, id, *task.SessionID, store.TriggerUser, "commit failed: ")
+		h.runCommitTransition(s, id, value(task.SessionID), store.TriggerUser, "commit failed: ")
 	} else {
-		// No session to commit — go directly to done (bypasses state machine
-		// since waiting→done is deliberately blocked to protect the commit pipeline).
+		// There is no work to commit. The state machine knows no way from
+		// waiting to done, so that no work is left behind.
 		if err := s.ForceUpdateTaskStatus(r.Context(), id, store.TaskStatusDone); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -379,15 +379,17 @@ var cancellableStatuses = map[store.TaskStatus]bool{
 	store.TaskStatusFailed:     true,
 }
 
-// applyCancel runs the full cancellation cascade for a task: stop its
-// agents, clean worktrees, archive task-mode threads, and cascade to
-// routine children / disarm the parent routine. The caller must verify
-// the task is in a cancellableStatuses state. Invoked from the PATCH
-// status=cancelled path (UpdateTask).
-func (h *Handler) applyCancel(ctx context.Context, task store.Task) error {
-	if err := h.cancelTaskInternal(ctx, task); err != nil {
+// errNotCancellable refuses to cancel a task that is over or being committed.
+var errNotCancellable = errors.New("the task is not in a status that can be cancelled")
+
+// applyCancel cancels a task and what belongs to it: its threads, and the live
+// tasks of a routine or the routine whose last live task this was.
+func (h *Handler) applyCancel(ctx context.Context, s *store.Store, id uuid.UUID) error {
+	before, err := h.cancelTaskInternal(ctx, s, id)
+	if err != nil {
 		return err
 	}
+	task := *before
 	if task.Status == store.TaskStatusBacklog || task.Status == store.TaskStatusWaiting {
 		h.cascadeArchiveThreadsForTask(task.ID.String())
 	}
@@ -405,10 +407,6 @@ func (h *Handler) applyCancel(ctx context.Context, task store.Task) error {
 		// spawning instances if its status were ever moved back to an active
 		// lane (Done/Failed routines intentionally keep their flag so a move
 		// back to Backlog re-arms them; an explicit Cancel does not).
-		s, ok := h.currentStore()
-		if !ok {
-			return nil
-		}
 		if err := s.UpdateRoutineEnabled(ctx, task.ID, false); err != nil {
 			logger.Handler.Warn("cancel routine: clear enabled", "routine", task.ID, "error", err)
 		}
@@ -493,36 +491,40 @@ func (h *Handler) cascadeDisableRoutineIfLastLiveInstance(ctx context.Context, c
 		"routine", routineID, "instance", canceled.ID)
 }
 
-// cancelTaskInternal runs the full cancel pipeline (stopping the agents, store
-// update, event emission, worktree cleanup) without writing an HTTP response.
-// It is shared by applyCancel (the PATCH status=cancelled path) and the
-// routine-cascade path. The caller validates that task.Status is cancellable.
-func (h *Handler) cancelTaskInternal(ctx context.Context, task store.Task) error {
-	oldStatus := task.Status
-	if oldStatus == store.TaskStatusWaiting {
-		h.closeFeedbackWaitingSpan(ctx, task.ID)
+// cancelTaskInternal cancels the task and answers how it was before. The new
+// status is stored first, because a run that is between two turns has no agent
+// to stop and looks there before it starts the next. The working copy goes when
+// no agent uses it any more.
+func (h *Handler) cancelTaskInternal(ctx context.Context, s *store.Store, id uuid.UUID) (*store.Task, error) {
+	task, err := markCancelled(ctx, s, id)
+	if err != nil {
+		return nil, err
 	}
-
-	// Stop the agents of this task before persisting the new status.
-	if oldStatus == store.TaskStatusInProgress {
-		h.runner.StopAgents(task.ID)
+	h.runner.StopAgents(id)
+	if task.Status == store.TaskStatusWaiting {
+		h.closeFeedbackWaitingSpan(ctx, id)
 	}
-
-	s, ok := h.currentStore()
-	if !ok {
-		return nil
-	}
-	if err := s.CancelTask(ctx, task.ID); err != nil {
-		return err
-	}
-
-	h.insertEventOrLog(ctx, task.ID, store.EventTypeStateChange,
-		store.NewStateChangeData(oldStatus, store.TaskStatusCancelled, store.TriggerUser, nil))
-
+	h.insertEventOrLogTo(ctx, s, id, store.EventTypeStateChange,
+		store.NewStateChangeData(task.Status, store.TaskStatusCancelled, store.TriggerUser, nil))
 	if len(task.WorktreePaths) > 0 {
-		h.runner.CleanupWorktrees(task.ID, task.WorktreePaths, task.BranchName)
+		h.runner.CleanupWorktrees(id, task.WorktreePaths, task.BranchName)
 	}
-	return nil
+	return task, nil
+}
+
+// markCancelled stores that the task is cancelled and answers how it was. It
+// holds promoteMu, so that no automation starts or submits the task meanwhile.
+func markCancelled(ctx context.Context, s *store.Store, id uuid.UUID) (*store.Task, error) {
+	promoteMu.Lock()
+	defer promoteMu.Unlock()
+	task, err := s.GetTask(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if !cancellableStatuses[task.Status] {
+		return nil, errNotCancellable
+	}
+	return task, s.CancelTask(ctx, id)
 }
 
 // cascadeCancelRoutineChildren cancels any non-terminal instance tasks spawned
@@ -549,7 +551,7 @@ func (h *Handler) cascadeCancelRoutineChildren(ctx context.Context, routineID uu
 		}
 		switch t.Status {
 		case store.TaskStatusBacklog, store.TaskStatusInProgress, store.TaskStatusWaiting:
-			if err := h.cancelTaskInternal(ctx, t); err != nil {
+			if _, err := h.cancelTaskInternal(ctx, s, t.ID); err != nil {
 				logger.Handler.Warn("cascade cancel: cancel child", "routine", routineID, "child", t.ID, "error", err)
 			}
 		}

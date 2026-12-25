@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -44,14 +45,22 @@ func read(t *testing.T, dir, path string) string {
 	return string(data)
 }
 
+// identify gives the repository what a new machine does not have: an author, and
+// the same line endings everywhere.
+func identify(t *testing.T, dir string) {
+	t.Helper()
+	git(t, dir, "config", "user.name", "Test")
+	git(t, dir, "config", "user.email", "test@example.com")
+	git(t, dir, "config", "core.autocrlf", "false")
+}
+
 // newRepo returns a repository with one commit, in which the user has staged
 // staged.txt, edited edited.txt and created new.txt.
 func newRepo(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	git(t, dir, "init", "-q", "-b", "main")
-	git(t, dir, "config", "user.name", "Test")
-	git(t, dir, "config", "user.email", "test@example.com")
+	identify(t, dir)
 	write(t, dir, "edited.txt", "one\n")
 	write(t, dir, "staged.txt", "one\n")
 	write(t, dir, "specs/a.md", "one\n")
@@ -83,15 +92,20 @@ func wantOnly(t *testing.T, dir string, files ...string) {
 func TestFilesCommitsWhatItIsGiven(t *testing.T) {
 	t.Parallel()
 	dir := newRepo(t)
+	// A name that git would read as a pattern. Windows does not allow a star in one.
+	special := "specs/*.md"
+	if runtime.GOOS == "windows" {
+		special = "specs/[ag].md"
+	}
 	write(t, dir, "specs/a.md", "two\n")
-	write(t, dir, "specs/*.md", "new\n")
+	write(t, dir, special, "new\n")
 	write(t, dir, "specs/gone.md", "x\n")
 
-	changed, err := Files(t.Context(), dir, "first", []string{"specs/a.md", "specs/*.md", "specs/gone.md", "specs/never.md"})
+	changed, err := Files(t.Context(), dir, "first", []string{"specs/a.md", special, "specs/gone.md", "specs/never.md"})
 	if err != nil || len(changed) != 3 {
 		t.Fatalf("changed = %q, err = %v", changed, err)
 	}
-	wantOnly(t, dir, "specs/*.md", "specs/a.md", "specs/gone.md")
+	wantOnly(t, dir, special, "specs/a.md", "specs/gone.md")
 
 	if err := os.Rename(filepath.Join(dir, "specs/gone.md"), filepath.Join(dir, "specs/moved.md")); err != nil {
 		t.Fatal(err)
@@ -128,6 +142,7 @@ func TestFilesInANewRepository(t *testing.T) {
 		t.Errorf("outside a repository: changed = %q, err = %v", changed, err)
 	}
 	git(t, dir, "init", "-q")
+	identify(t, dir)
 	write(t, dir, "a.md", "x\n")
 	write(t, dir, "b.md", "x\n")
 	if _, err := Files(t.Context(), dir, "first", []string{"a.md"}); err != nil {

@@ -145,10 +145,10 @@ const signIn = useHarnessSignIn(props.of.signIn?.provider ?? '', async () => {
   vertical-align: -2px;
 }
 .harness-ok {
-  color: var(--ok);
+  color: var(--ok-ink);
 }
 .harness-wrong {
-  color: var(--err);
+  color: var(--err-ink);
 }
 @media (max-width: 720px) {
   .harness-field {

@@ -106,7 +106,7 @@ const pull = useResource(async (signal) => (task.value?.branch_name ? (await loa
   flex: none;
   width: 9px;
   height: 9px;
-  border-radius: 25%;
+  border-radius: calc(var(--r-xs) / 3);
 }
 .node__dot--task {
   border-radius: 50%;

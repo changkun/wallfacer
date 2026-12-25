@@ -4,19 +4,12 @@ status: complete
 depends_on:
   - specs/shared/console-redesign/shell.md
 affects:
-  - frontend/src/board/BoardPage.vue
-  - frontend/src/board/TaskCard.vue
-  - frontend/src/board/TaskComposer.vue
-  - frontend/src/board/SearchBar.vue
-  - frontend/src/board/AutomationMenu.vue
-  - frontend/src/harness/HarnessBadge.vue
-  - frontend/src/harness/HarnessLogo.vue
-  - frontend/src/styles/board.css
+  - frontend/src/board/
+  - frontend/src/task/
   - frontend/src/styles/search.css
-  - frontend/src/styles/palettes.css
 effort: medium
 created: 2026-09-05
-updated: 2026-09-05
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -25,138 +18,88 @@ dispatched_task_id: null
 
 ## Overview
 
-The kanban is the first screen and the densest one. It gets the card
-geometry, a badge budget, eyebrow column headers, and a composer that reads as
-one control. The four-column layout, drag and drop, sort modes, archive
-controls and the explorer rail keep their behavior.
+Four columns of tasks: Backlog, In progress, Waiting, Done. The board shows
+what needs a person, and lets the person move work forward without opening it.
 
-## Current State
+## Page
 
-- `BoardPage.vue` (566 lines, 59 scoped): `.app-header` (moves to the topbar
-  in the shell child), `.board-grid` four columns, `.col-hd` with dot, name,
-  count, stats, per-column buttons (`Sort`, `Show archived`, `Archive all`),
-  `draggable` lists of `TaskCard`, mobile column nav.
-- `TaskCard.vue` (647 lines, all styling in `board.css`): `.card` 6px radius
-  with hairline top, row 1 of `#rank`, status badge, verify badge, harness,
-  timeout, age; title; tag badges (priority, impact, labels) from the
-  `--tag-bg-N` slots; description; last output or error block; turns and
-  cost; action buttons per state (Plan, Start, Resume, Test, Done, Retry) in
-  `.card-action-*` color variants.
-- `TaskComposer.vue` (636 lines, 162 scoped): the "+ New Task" dashed button
-  expanding into a textarea with mentions, harness select, deps picker.
-- `board.css` 607 lines, `search.css` 78 lines.
+`BoardPage.vue` holds the columns, the files of the workspace beside them, and
+the open task above them (see [Task Detail](task-detail.md)). An open file takes
+the place of the board under a tab of its own; the board stays alive behind it.
+The page puts its controls into the top bar (`BoardActions.vue`): the filter,
+the files, the automation and the trash.
 
-## Components
+`board.ts` sorts the tasks of the store into columns, through the filter and in
+the order of the backlog. A workspace without a task shows a field to write the
+first one (`EmptyBoard.vue`).
 
-### Column header
+## Columns
 
-`.col-hd` becomes `.eyebrow` with the state dot (5px circle in the column's
-ramp color, `--col-*` now aliases of the ramp), the count as `.count`
-(mono, `--ink-3`), and the column controls as `.icon-btn`s that appear on
-hover of the header, matching replichai's borderless icon buttons. The
-"max N" parallel tag on In Progress is a `.pill-neutral`.
+A header has the dot of the column's color, the name, the count, and at most two
+controls: the order of the backlog; how many tasks may run; what the finished
+tasks have cost, and **Archive all**. While a filter is on, the count is "shown
+of all" and the button archives the tasks shown.
 
-### Card
+Dragging does two things. Inside the backlog it changes the order. From the
+backlog into In progress it starts the task, and the card stays where it was
+until the server has started it. In the order by impact, tasks cannot be moved
+within the backlog, since the place would mean nothing.
 
-`.card` from primitives: radius `--r-lg` (14), padding 12, `--bg-card`, 1px
-`--rule`, `--sh-card`; hover lifts to `--sh-pop` at 40% and `--rule-2`;
-dragging (`sortable-chosen`) uses `--sh-pop` and an `--accent-line` border.
+Under Done stands the archive (`ArchivedTasks.vue`), closed at first and loaded
+in pages, so its size never slows the board down.
 
-Badge budget. A card carries at most one state pill and one qualifier pill on
-its first row, then the title, then one meta line:
+Below the width of four columns they stand side by side and snap. A phone shows
+one, with a bar that names all four.
 
-```
-[ #12 ] [ ● waiting ] [ verified ]              claude · 15h · 30d
-Migrate frontend store to Pinia setup
-medium · impact 4 · frontend
-```
+## Card
 
-- Rank and status are `.pill-neutral` and the state pill in ramp color
-  (`backlog` neutral, `in_progress` run with `.pill-dot.pulse`, `waiting`
-  warn, `done` ok, `failed` err, `cancelled`/`archived` neutral).
-- Verification (`verified`, `unverified`, `verify failed`) is the qualifier
-  pill (`ok`, neutral, `err`).
-- Harness, timeout, age go to the right of row 1 as `.muted` mono text with
-  the harness logo at 12px.
-- Priority, impact and labels stop being tinted badges. They are one mono
-  meta line under the title, `--ink-3`, separated by `·`, with priority first
-  and colored only when it is `high` (`--warn`) or `critical` (`--err`). The
-  `--tag-bg-N` slots and the palette tag block in `palettes.css` are deleted.
-- The last output or error block is a `.card-out` well: `--bg-sunk`, radius
-  `--r-sm`, mono 11px, an `err` variant with `--err` text on its tint.
-- Turns and cost are `.tabular` on the meta line of the last row.
-- Actions: one `.btn.sm` for the primary transition of the column (Start,
-  Resume, Done) and `.btn.sm.ghost` for the rest (Plan, Test, Retry). The
-  `card-action-*` color variants are deleted.
+From top to bottom, each line only when there is something to say:
 
-### Composer
+1. The title, which is the link to the task and covers the card.
+2. Notes with a dot in the color of their tone (`task/notes.ts`): why it waits,
+   why it failed, the verdict of its test, what it waits for, how far the base
+   branch has gone on.
+3. The question or the answer of the agent, or the error.
+4. Tags as quiet text, priority and impact first. A press filters by the tag.
+5. A thin bar with the share of the budget that is spent.
+6. The place in the backlog, the harness, the model if it was chosen, the turns,
+   the cost, the age.
+7. The next step as a button, with the other steps beside it. The rest is in the
+   menu at the top right.
 
-The collapsed state is a `.btn.ghost` full-width row with a `+` glyph ("New
-task"). Expanded, it is a `.card` with the textarea borderless inside, and a
-footer row: harness select as `.seg` when there are three or fewer harnesses
-and a `.field` select otherwise, deps picker as `.pill-neutral` chips, the
-submit as `.btn.sm`. The scoped CSS drops to the layout of that footer.
+The state is not written on the card, because the column says it. Color is spent
+on notes only.
 
-### Search bar and automation menu
+The arrow keys go from card to card, Enter opens one, and the filter finds words
+in the title, the text and the tags, marking them on the card.
 
-`SearchBar` becomes a `.field` with the search glyph and the `/` kbd hint;
-`search.css` reduces to the dropdown results list on a `.card` with `--sh-pop`.
-`AutomationMenu` is a `.card` popover with `.rows` of label plus a toggle,
-the toggle being the `.seg` two-state form.
+## Writing a task
 
-## Testing Strategy
+`NewTaskDialog.vue` and `EditTaskDialog.vue` share `TaskForm.vue`. What is typed
+lives in `newTask.ts` and in the storage of the browser until the task is added.
+`taskForm.ts` turns the form into requests: one task, one for each paragraph, or
+a routine when the task is to start again and again.
 
-- `TaskCard` unit tests (existing `stores/tasks.test.ts` covers data; add
-  `components/TaskCard.test.ts`): the state pill class per status, the
-  qualifier pill per verification state, the meta line content for tags,
-  primary action per column.
-- `tests/designSystem.test.ts`: `board.css` has no hex literal and no
-  `border-radius` literal; `palettes.css` has no `--tag-bg-` key.
-- `checks.mjs` scene `board` extended: four columns equal width within 1px,
-  every `.card` has computed radius 14, first-row pills of the first card
-  count at most two, no card overflows its column, composer expands on click
-  and the textarea has focus. Screenshots `board` light and dark, and
-  `composer` open.
+## Automation
 
-## Outcome
+`AutomationMenu.vue` opens the six switches (`AutomationSwitches.vue`), which
+the Settings show too. A switch shows what the server has stored. The button is
+marked while one of them is on.
 
-**Status:** complete, 2026-09-05. Commits `d2a41f02` (tag classifier, primary
-action helper) and `1068e86a` (card, columns, composer, search, checks).
+## Tests
 
-**What shipped.** `TaskCard.vue` renders the badge budget: rank, one state pill
-(ramp color, pulsing dot while running) and one qualifier chosen from
-verification, failure category, dependency state, schedule and PR state, with
-the rest as plain text on the meta line. Tags are one mono meta line ordered
-priority, impact, labels, provenance; only `high` and `critical` carry color
-(`lib/tagBadge.ts`, `orderTags`). Actions are `.btn.sm` with the forward
-transition as the ink button (`primaryCardAction`). Column headers are
-eyebrows with quiet pill controls; the tray is 18px with 14px cards.
-`TaskComposer.vue` is a card with a borderless prompt and field controls; the
-collapsed state is a dashed ghost button. `search.css` is the field look. The
-task card class is `.task-card` (the `.card` primitive is free for cards).
-`tests/designSystem.test.ts` holds `board.css`, `search.css`, `rail.css` and
-`topbar.css` to tokens only. `checks.mjs` `board` asserts equal columns, 14px
-radii, the pill budget, no overflow and the composer focus. `make ui-test`
-passes eleven scenes.
+The tests in `src/board/` and `src/task/` drive the columns, the card, the
+filter, the order, the archive, the trash and the forms through what a person
+sees and what the server is sent. The scene `board` in
+`scripts/ui-shots/checks.mjs` measures the columns and cards in a browser.
 
-**Decisions made during implementation.**
-- The qualifier order is verification, failure category, dependency,
-  schedule, PR: the most decisive signal for the column wins the pill.
-- Waiting's primary is Done, failed's is Resume when a session exists and
-  Retry otherwise; a card never carries two ink buttons.
-- Column controls stay visible but quiet (ink-3 text pills) rather than
-  hover-only: Show archived and Archive all are the only way to reach those
-  states and hiding them costs discoverability.
-- `--accent-fg`, `--r-xs` and `--r-row` were added to the ladder for text on
-  an accent fill, nested 6px controls and 12px rows; no literal remains.
-- `.composer__btn` stays as a global alias in `board.css` for the task-detail
-  edit form and the workspace-required prompt until their specs land.
+## Decisions
 
-**Deviations from the spec.** The automation menu keeps its toggle switch
-rather than a two-state `.seg`; the switch already reads through tokens and a
-seg would widen every row for no gain.
-
-**Surprises.** The command palette bound `CardActionDef.cls` to a class; the
-field is gone and the binding with it.
-
-**Follow-ups.** None beyond the sibling specs.
+- A new task is written in a dialog, reachable from every page with `n`, and not
+  in a card at the top of the backlog. The form needs the width, and the board
+  behind it does not move.
+- Failed tasks stand in Waiting. Both need a person.
+- The archive is a part of the Done column and not a filter over it, so archived
+  tasks are never mixed with current ones.
+- One filled button per card. Two of them would make the person decide what the
+  board already knows.

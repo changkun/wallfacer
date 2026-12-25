@@ -1,132 +1,105 @@
 # Automation
 
-Wallfacer operates anywhere on the spectrum from fully manual to fully hands-off. At one end, every card is dragged by hand and every result reviewed before commit. At the other, the backlog is loaded, every toggle is on, and tasks execute, verify, submit, and push without intervention. This page covers the toggles, the background watchers behind them, adversarial verification with Review, and the safety systems that keep hands-off operation from running away.
+Wallfacer can take over the steps between the backlog and the pushed commit, one by one or all of them. This page explains the switches, how a result is checked, and what stops the automation when something goes wrong.
 
-## The automation toggles
+## The switches
 
-Five switches drive the pipeline. They live in the board's **Automation** popover (the lightning bolt in the header; a dot marks that at least one switch is on) and, together with the limits, in Settings under Execution (`/settings?tab=execution`). Both places show and change the same switches.
+The button with the bolt in the top bar of the [board](board.md) opens six switches; a dot on it says that at least one is on. The same switches are under Settings › Execution, together with their limits. They belong to the open workspace, apart from **Push**, which holds for all of them. All are off at first.
 
-| Label | Config key | What it controls |
+| Switch | What Wallfacer does by itself |
+|---|---|
+| **Implement** | Starts tasks from the backlog when there is room. |
+| **Test** | Lets an agent test each result. |
+| **Review** | Lets agents argue about each result. |
+| **Submit** | Commits and closes finished tasks. With **Test** or **Review** on, only those that passed. |
+| **Catch up** | Rebases waiting tasks on the base branch. |
+| **Push** | Pushes the commits of finished tasks. |
+
+The automation works on the workspace that is open. Tasks of another one that run already go on, but no further step is taken for them until you open it again.
+
+### Implement
+
+A task is started when all of this holds:
+
+- Fewer tasks run than the number allows, which is set under Settings › Execution and can differ for each [workspace](workspaces.md).
+- Everything it waits for is done.
+- Its date, if it has one, has come.
+- No agent is just changing its text.
+
+Of several such tasks, the one that most others wait for goes first, then the one that stands higher in the backlog. Routines are never started this way; they have a [clock of their own](routines.md).
+
+A task whose test failed goes back to its agent with the report of the test. After three failed tests in a row it waits for you.
+
+### Test
+
+Every waiting task that has not been tested gets a test, once its working copy is up to date with the base branch. Tests are counted apart from the other tasks and have a limit of their own.
+
+### Review
+
+Every waiting task with a session of its agent gets a review, two at the same time at most. The review takes the place of the test for these tasks; one without a session is tested instead, if **Test** is on. See [How a review works](#how-a-review-works).
+
+### Submit
+
+A waiting task is committed and closed when it passed its test, or its review if **Review** is on. When neither is on, it is enough that the agent finished in the usual way. In every case the working copy has to be up to date with the base branch and free of conflicts. A task whose test failed is never closed.
+
+### Catch up
+
+Every 30 seconds, waiting tasks that are behind the base branch are rebased on it, just as **Sync** does it. No agent runs for this, and it needs no free place. If the remote repository cannot be reached, the task says so and the rebase is tried again later.
+
+### Push
+
+After a task was merged, each folder whose branch is far enough ahead of the remote one is pushed. How far is **Commits before a push** under Settings › Execution, one at first. The history of the task says how the push went.
+
+## How a review works
+
+One agent defends the change, and one or more critics attack it over several rounds. Whatever the defender cannot answer stays open.
+
+- The defender is Claude Code and continues the session that wrote the change, without being able to edit it. The critics take turns between Claude Code and Codex.
+- A review in which nothing stays open lets the task be submitted. If something stays open, the task waits for you: close it yourself, or reply to the agent, which discards the verdict and leads to a new review.
+- A review that ends early, because its tokens are used up or an agent failed, is **not finished**. It submits nothing and is not repeated by itself. Start it again on the task.
+- The tab **Verification** of the task shows the verdict and what was said. The cost is part of the cost of the task.
+
+Settings › Execution has three numbers for it, which the environment can set too:
+
+| Setting | Variable | At first | Meaning |
+|---|---|---|---|
+| **Critics** | `WALLFACER_REVIEW_FORKS` | 1 | How many critics look at the change, each on its own. |
+| **Rounds** | `WALLFACER_REVIEW_ROUNDS` | 3 | An attack, an answer and a second look are three rounds. With fewer, the critic never sees the answer. |
+| **Tokens for a review** | `WALLFACER_REVIEW_COST_CAP` | 50000 | The review stops soon after it used this many. Tokens from the cache do not count. |
+
+These are the lowest useful values. More critics and rounds find more and cost more.
+
+## When a task fails
+
+Some failures pass by themselves. Such a task goes back to the backlog and is tried again, whether or not a switch is on, but three times at most:
+
+| What the card says | Kind | Tried again |
 |---|---|---|
-| Implement | `autoimplement` | Auto-promote backlog tasks into In Progress |
-| Test | `autotest` | Run verification on waiting tasks automatically |
-| Submit | `autosubmit` | Mark waiting tasks done once verified |
-| Catch up | `autosync` | Rebase waiting tasks onto the default branch |
-| Push | `autopush` | Push completed commits upstream |
+| The agent stopped unexpectedly | `container_crash` | twice |
+| Could not be brought up to date with the base branch | `sync_error` | twice |
+| The working copy could not be set up | `worktree_setup` | once |
+| Ran out of time | `timeout` | no |
+| Budget used up | `budget_exceeded` | no |
+| The agent reported an error | `agent_error` | no |
+| No access to the model | `model_credential_missing` | no |
+| Unknown reason | `unknown` | no |
 
-A sixth switch, `review`, enables adversarial verification (below). It is stored in the same runtime configuration but is not part of the board popover; toggle it through the configuration API (`PUT /api/config` with `{"review": true}`). A manual per-task **Review** action is also available on the task detail actions rail.
+**Run again** gives the task all its tries back. If agents keep stopping unexpectedly, `wallfacer doctor` checks the harness and its sign-in. A task that ran out of time or reported an error usually needs a clearer text, a smaller scope or a higher limit.
 
-Each toggle arms one server-side watcher. The watchers wake on store changes and on periodic tickers (30 to 60 seconds), scoped to the currently viewed workspace.
+## What stops the automation
 
-## What each watcher does
+**A step that keeps failing rests.** Each of the switches above and the retries count their own errors. After an error the step pauses for 30 seconds, then for twice as long each time, up to five minutes. One success ends the pause. The other steps go on, and everything you do by hand works.
 
-### Implement: the auto-promoter
+**Agents that cannot be started stop everything new.** When five starts in a row have failed, no task is started and no crash is retried for 30 seconds. `WALLFACER_CONTAINER_CB_THRESHOLD` and `WALLFACER_CONTAINER_CB_OPEN_SECONDS` change the two numbers.
 
-When capacity allows, the auto-promoter moves backlog tasks to In Progress and launches their agents. Eligibility and ordering:
+**An answer that was cut off switches Implement off.** If an agent stops because it reached the longest answer its model can give, going on would mostly spend money. The task itself goes on. Split it if it is too large, then switch **Implement** on again.
 
-- **Parallel cap**: the global limit is `WALLFACER_MAX_PARALLEL`; a workspace can override it with its own `MaxParallel` (0 means unlimited for that workspace).
-- **Dependencies**: a task is promoted only when every task it depends on is done.
-- **Scheduled time**: a task with a future `ScheduledAt` waits; a precise one-shot timer promotes it within milliseconds of the due time.
-- **Ordering**: candidates are ranked by critical-path score (tasks that unblock the most downstream work go first), then board position, then creation time.
-- **Skips**: routine cards (driven by the routine engine, see [Routines](routines.md)) and tasks currently locked by a planning agent are never promoted.
+**Long output is cut.** Of each turn, 8 MB are kept; `WALLFACER_MAX_TURN_OUTPUT_BYTES` changes that. The task says where something is missing.
 
-The same watcher also auto-resumes waiting tasks that carry failed-test feedback, feeding the feedback back into the session, up to a cap of 3 consecutive test failures. After the cap, the task parks until manual feedback arrives.
+## See also
 
-### Auto-retry (always on)
-
-Failed tasks with a transient infrastructure failure category are reset to Backlog for another attempt. This watcher has no toggle; it is bounded by budgets instead:
-
-- **Per-category budgets** per task: `container_crash` 2, `sync_error` 2, `worktree_setup` 1.
-- **Global cap**: at most 3 auto-retries per task across all categories.
-- Container-crash retries are suppressed while the agent-launch circuit breaker is open.
-
-Agent errors, timeouts, budget overruns, and unknown failures are never auto-retried; they wait for human review. A manual retry restores the full budget.
-
-### Test: the auto-tester
-
-Waiting tasks that have not been verified (`LastTestResult` empty), have all worktrees present, and are not behind the default branch get a test agent run. Test runs have their own concurrency limit (`WALLFACER_MAX_TEST_PARALLEL`), independent of the regular cap. When Review supersedes testing for a task (below), the auto-tester skips it so the two verifiers never double up.
-
-### Submit: the auto-submitter
-
-Verified waiting tasks move to done automatically. The gate depends on the verifier in play:
-
-- **Test gate** (default): the task's last test result is `pass`. As a shortcut, a task that ended naturally (`end_turn` stop reason) and was never tested qualifies, but only while auto-test is off; with auto-test on, testing runs first.
-- **Review gate**: when Review supersedes the test agent for a task, the gate is a clean Review verdict: the critics finished and nothing they raised stands. The test-pass and natural-completion shortcuts do not apply.
-
-In addition, every worktree must be up to date with the default branch and free of merge conflicts. Tasks with a session go through the commit pipeline (committing state, commit message generation); sessionless tasks move straight to done. Tasks that failed testing are never auto-submitted.
-
-### Catch up: the waiting-sync watcher
-
-Every 30 seconds, waiting tasks whose worktrees have fallen behind the default branch are rebased onto it, exactly as if **Sync** were clicked. Sync is a lightweight host-side git rebase; it does not launch an agent and bypasses the parallel cap, so waiting tasks stay current even at full capacity. A failed `git fetch` is recorded on the task and the sync is skipped until it clears.
-
-### Push: auto-push
-
-After the commit pipeline completes, each workspace repo whose local branch is at least the threshold number of commits ahead of upstream gets a `git push`. Configure with `WALLFACER_AUTO_PUSH` and `WALLFACER_AUTO_PUSH_THRESHOLD` (default threshold 1), or in Settings under Execution, with the switch **Push** and the number **Commits before a push**. Push results land on the task timeline.
-
-## Adversarial verification with Review
-
-Review replaces the single test agent with a structured debate about the change. A **proposer** (always Claude, forked from the task's session) defends the work; one or more **critics** (rotating Claude and Codex for perspective diversity) attack it over multiple rounds. Attacks a proposer cannot rebut remain *unresolved*.
-
-Scope and behavior:
-
-- Review supersedes the test agent **only for tasks with a session** (Review forks the session to build the proposer). Sessionless tasks fall back to the regular test agent even with Review on.
-- Eligible waiting tasks are verified automatically when the `review` toggle is on; at most 2 Review runs execute concurrently, outside the regular task caps.
-- A clean verdict (zero unresolved attacks) lets auto-submit proceed. Any unresolved attack is a hard barrier: the task stays parked in waiting and is not auto-resumed. Clearing the barrier is a human act, either confirming the work or resuming with steering, which discards the verdict and triggers fresh re-verification.
-- A run that ends before the critics are done, because the token budget is used up or an agent fails, is **not finished**. It submits nothing and is not repeated by itself: start Review again on the task, with a larger `WALLFACER_REVIEW_COST_CAP` if the budget was the reason.
-- The full debate transcript, verdict, and cost render in the task detail's Adversarial Verification panel; Review spend is attributed to the task's usage breakdown.
-
-Depth knobs, as environment variables:
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `WALLFACER_REVIEW_FORKS` | 1 | Independent critic forks per run |
-| `WALLFACER_REVIEW_ROUNDS` | 3 | Round cap per fork (attack, rebuttal, re-assessment) |
-| `WALLFACER_REVIEW_COST_CAP` | 50000 | Soft token budget per run |
-
-The defaults are a minimum-cost floor, not a recommended depth; fewer than 3 rounds would end a debate before the critic sees the rebuttal.
-
-## Circuit breakers and safety valves
-
-Two independent breaker systems pause automation when something goes wrong, and self-heal without intervention.
-
-### Watcher breakers
-
-Each watcher (auto-promote, auto-retry, auto-test, auto-submit, auto-sync, auto-review) has its own breaker. Repeated errors in one watcher's scan-and-act cycle open its breaker and suppress that watcher alone; all others keep running. Recovery uses exponential backoff: 30 seconds, doubling per failure, capped at 5 minutes. A single success resets the breaker. Per-watcher health (failure count, retry time, last reason) is reported in the config API response (`watcher_health`). Breakers only suppress automated actions; manual board operations keep working, and the toggles themselves are unaffected.
-
-### Agent-launch breaker
-
-The runner tracks consecutive agent-launch failures. After `WALLFACER_CONTAINER_CB_THRESHOLD` consecutive failures (default 5) the breaker opens for `WALLFACER_CONTAINER_CB_OPEN_SECONDS` (default 30). While open, auto-promotion halts and container-crash auto-retries are suppressed, preventing a runtime outage from cascading across the whole backlog. The state is exported as the `wallfacer_circuit_breaker_open` Prometheus gauge.
-
-### Other safety valves
-
-- **Context exhaustion**: if any task stops with the `max_tokens` reason, the Implement toggle is switched off automatically. Continuing blindly would burn budget without progress; re-enable after addressing the oversized task.
-- **Test-fail cap**: auto-resume from failed-test feedback stops after 3 consecutive failures per task.
-- **Turn output truncation**: per-turn agent output is capped by `WALLFACER_MAX_TURN_OUTPUT_BYTES` (default 8 MB); truncated turns are marked on the task record.
-
-## Failure categories and triage
-
-Every failed task carries a failure category, visible on the card and used to decide retry policy:
-
-| Category | Meaning | Auto-retried |
-|---|---|---|
-| `container_crash` | Agent process died unexpectedly | Yes (budget 2) |
-| `sync_error` | Rebase or merge failure during sync | Yes (budget 2) |
-| `worktree_setup` | Worktree creation failed | Yes (budget 1) |
-| `timeout` | Task exceeded its time limit | No |
-| `budget_exceeded` | Token or cost budget exhausted | No |
-| `agent_error` | The agent itself reported failure | No |
-| `model_credential_missing` | A run on the in-process `topos` harness was refused because no model credential is set; nothing ran | No |
-| `unknown` | Unclassified | No |
-
-Triage guidance: transient categories usually clear themselves via auto-retry; recurring `container_crash` suggests a runtime or credential problem (check `wallfacer doctor`); `agent_error` and `timeout` mean the task needs a better prompt, smaller scope, or manual feedback. Failed-task counts per category are exported on `/metrics` as `wallfacer_failed_tasks_by_category`.
-
-## Related pages
-
-- [Board](board.md) for the task lifecycle these watchers drive.
-- [Agent Graph](agent-graph.md) for the fleets tasks execute against.
-- [Routines](routines.md) for scheduled task creation, which automation deliberately ignores.
-- [Plan](plan.md) for dispatching specs into the board tasks automation picks up.
-- [Oversight](oversight.md) for timelines, verdicts, and cost attribution.
-- [Mission Control](mission-control.md) for a pipeline-wide view of specs and tasks in flight.
-- [Configuration](configuration.md) for the full environment variable reference.
-- [Internals: automation](../internals/automation.md) for watcher design and the two-phase protocol.
+- [Board](board.md): the states of a task and what you can do by hand
+- [Routines](routines.md): tasks that start again and again
+- [Oversight](oversight.md): what the agents did, and what it cost
+- [Configuration](configuration.md): all settings and variables
+- [Automation internals](../internals/automation.md): how the steps are built

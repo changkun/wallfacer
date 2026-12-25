@@ -27,10 +27,6 @@ func TestStoreFailure_TaskChangesAnswer500(t *testing.T) {
 		body   string
 	}{
 		{"prompt", store.TaskStatusBacklog, 0, update, `{"prompt":"new"}`},
-		{"criteria", store.TaskStatusBacklog, 1, update, `{"criteria":"builds"}`},
-		{"sandbox", store.TaskStatusBacklog, 1, update, `{"sandbox":"claude"}`},
-		{"model", store.TaskStatusBacklog, 1, update, `{"model":"m"}`},
-		{"patterns", store.TaskStatusBacklog, 1, update, `{"custom_pass_patterns":["ok"]}`},
 		{"schedule", store.TaskStatusBacklog, 0, update, `{"scheduled_at":"2099-01-01T00:00:00Z"}`},
 		{"position", store.TaskStatusBacklog, 0, update, `{"position":3}`},
 		{"dependencies", store.TaskStatusBacklog, 0, update, `{"depends_on":[]}`},

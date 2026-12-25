@@ -1,10 +1,15 @@
 // What a card says about its task beyond the column it stands in: why it waits,
 // what came of a test, what went wrong. Each is a few words with a tone; the
 // details are in the tooltip and in the open task.
-import type { Task } from '../api/types';
+import type { Task, TaskUsage } from '../api/types';
 import { dateTime, instant, plural, until } from '../lib/format';
 import { FAILURE, labelOf, type Tone } from '../lib/labels';
 import type { Dependency } from './dependencies';
+
+/** All that an agent was given to read, from its cache or not. The limit of a task counts all of it. */
+export function inputTokens(usage: TaskUsage): number {
+  return usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens;
+}
 
 export interface Note {
   text: string;
