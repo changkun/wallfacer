@@ -64,9 +64,8 @@ Because `flow/builtins.go` does not set `Agentic` on `implement`, and `harness.D
 
 ### runInProcess
 
-`runInProcess` (`internal/runner/agentic.go`):
+`runInProcess` (`internal/runner/agentic.go`) works within the timeout that `Run` sets for every task. It:
 
-- applies the task timeout (`task.Timeout` minutes, falling back to `constants.DefaultTaskTimeout`);
 - forwards live trace events onto the task timeline. The topos observer is called synchronously on the run's goroutines, so it must not block: events are pushed into a 256-slot buffered channel and drained into the store by a separate goroutine, dropping on overflow rather than backpressuring the run;
 - on error, respects an already-cancelled task, classifies the failure (`classifyFailure`) and fails the task with an error event; the automation decides about a retry;
 - on success, persists the final text (`UpdateTaskResult` with stop reason `end_turn`) and the JSON-marshaled trace (`UpdateTaskTrace`) **before** transitioning, so the durable record is complete the moment the task reaches done;

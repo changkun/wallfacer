@@ -11,7 +11,7 @@ stateDiagram-v2
     backlog --> in_progress : drag / autoimplement
 
     in_progress --> in_progress : auto-continue
-    in_progress --> waiting : end_turn
+    in_progress --> waiting : end_turn / limit reached
     in_progress --> failed : error
     in_progress --> backlog : reset
     in_progress --> cancelled : cancel

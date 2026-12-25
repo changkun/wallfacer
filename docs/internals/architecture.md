@@ -327,11 +327,11 @@ Every `internal/` package and its role in the system:
 | `analytics` | What was spent, when, and on what; every page that shows costs reads from it | `Period`, `Last()`, `Of()`, `Report` |
 | `agents` | Merged built-in + user-authored agent registry backed by YAML under `~/.wallfacer/agents/`; fsnotify reload. Five built-in roles: `title`, `oversight`, `commit-msg`, `impl`, `test` | `Registry`, `Role`, `BuiltinAgents`, `NewMergedRegistry()`, `LoadUserAgents()`, `WriteUserAgent()`, `DeleteUserAgent()` |
 | `apicontract` | Single source of truth for all HTTP API routes; generates `docs/internals/api-contract.json` | `Route`, `Routes` (slice), `Route.FullPattern()` |
-| `auth` | JWT + cookie principal resolution, optional auth, and superadmin gating for cloud mode | `OptionalAuth()`, `CookieAuth()`, `RequireSuperadmin()`, `Validator`, `Identity`, `PrincipalFromContext()` |
+| `auth` | JWT + cookie principal resolution, optional auth, and superadmin gating for cloud mode | `OptionalAuth()`, `CookieAuth()`, `RequireSuperadmin()`, `BuildValidator()`, `PrincipalFromContext()` |
 | `cli` | CLI subcommand implementations (run, status, doctor/env, spec, auth, web) and shared helpers | `RunServer()`, `RunStatus()`, `RunDoctor()`, `RunSpec()`, `RunAuth()`, `RunWeb()`, `BuildMux()`, `ConfigDir()` |
 | `coordinator` | Cloud coordination plane: the part of wallfacerd that signed-in local instances connect to over one outbound WebSocket. It keeps spec comments and passes them on | `Registry`, `CommentStore` (memory + Postgres) |
 | `envconfig` | `.env` file parsing and atomic update | `Config`, `Parse()`, `Update()` |
-| `executor` | Agent-launch seam plus the single host-process implementation | `Backend`, `HostBackend`, `NewHostBackend()`, `ContainerSpec`, `Request` |
+| `executor` | Agent-launch seam plus the single host-process implementation | `Backend`, `HostBackend`, `NewHostBackend()`, `ContainerSpec`, `Handle` |
 | `flow` | Merged built-in + user-authored flow registry; composes agents into ordered step chains. One built-in flow: `implement`; unregistered slugs resolve to it | `Registry`, `Flow`, `Step`, `NewBuiltinRegistry()` |
 | `github` | GitHub integration: principal-scoped token store for the brokered "Latere AI" GitHub App credential, API client, PR/comment read-write surfaces | `Store`, `HTTPBroker`, `Client` |
 | `graph` | Server-side unified spec+task dependency graph (nodes, typed edges, critical path, blocked set) behind `GET /api/graph` | `Build()` |
