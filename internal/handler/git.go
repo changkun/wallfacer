@@ -4,6 +4,7 @@
 package handler
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json/v2"
@@ -23,9 +24,9 @@ import (
 	"latere.ai/x/pkg/gitutil"
 	"latere.ai/x/pkg/httpjson"
 
+	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
-	"latere.ai/x/wallfacer/internal/pkg/sse"
 	"latere.ai/x/wallfacer/internal/store"
 )
 
@@ -184,60 +185,45 @@ func (h *Handler) GitStatus(w http.ResponseWriter, r *http.Request) {
 	httpjson.Write(w, http.StatusOK, collectWorkspaceStatuses(h.visibleWorkspaces(r.Context())))
 }
 
-// GitStatusStream streams git status for all workspaces as SSE (5-second poll).
+// gitPollInterval is how often GitStatusStream asks git.
+const gitPollInterval = 5 * time.Second
+
+// GitStatusStream sends the answer of GitStatus as an event without a name, and
+// again whenever it has changed.
 func (h *Handler) GitStatusStream(w http.ResponseWriter, r *http.Request) {
-	stream := sse.NewWriter(w)
-	if stream == nil {
+	stream, ok := openStream(w, r)
+	if !ok {
+		return
+	}
+	var sent []byte
+	sendChanged := func() error {
+		now, err := json.Marshal(collectWorkspaceStatuses(h.visibleWorkspaces(r.Context())), jsonopt.Write)
+		if err != nil || bytes.Equal(now, sent) {
+			return err
+		}
+		sent = now
+		return stream.Message(now)
+	}
+	if err := sendChanged(); err != nil {
 		return
 	}
 
-	collect := func(ctx context.Context) []gitutil.WorkspaceGitStatus {
-		return collectWorkspaceStatuses(h.visibleWorkspaces(ctx))
-	}
-
-	send := func(statuses []gitutil.WorkspaceGitStatus) bool {
-		data, err := json.Marshal(statuses, jsonopt.Write)
-		if err != nil {
-			return false
-		}
-		// Default (unnamed) "message" event — the frontend listens on
-		// EventSource.onmessage for git status updates.
-		if err := stream.Message(data); err != nil {
-			return false
-		}
-		return true
-	}
-
-	current := collect(r.Context())
-	if !send(current) {
-		return
-	}
-
-	ticker := time.NewTicker(5 * time.Second)
-	defer ticker.Stop()
-
+	poll := time.NewTicker(gitPollInterval)
+	defer poll.Stop()
+	keepalive := time.NewTicker(constants.SSEKeepaliveInterval)
+	defer keepalive.Stop()
 	for {
+		var err error
 		select {
 		case <-r.Context().Done():
 			return
-		case <-ticker.C:
-			next := collect(r.Context())
-			nextData, nextErr := json.Marshal(next, jsonopt.Write)
-			curData, curErr := json.Marshal(current, jsonopt.Write)
-			if nextErr != nil || curErr != nil {
-				logger.Git.Warn("git status marshal error", "next_err", nextErr, "cur_err", curErr)
-				if !send(next) {
-					return
-				}
-				current = next
-				continue
-			}
-			if string(nextData) != string(curData) {
-				if !send(next) {
-					return
-				}
-				current = next
-			}
+		case <-poll.C:
+			err = sendChanged()
+		case <-keepalive.C:
+			err = stream.Heartbeat()
+		}
+		if err != nil {
+			return
 		}
 	}
 }
