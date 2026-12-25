@@ -16,7 +16,8 @@ describe('what a task offers', () => {
   it('is what the server accepts in that state', () => {
     expect(offered({ status: 'backlog' })).toBe('start plan edit delete');
     expect(offered({ status: 'in_progress', ...copy })).toBe('cancel delete');
-    expect(offered({ status: 'committing', ...copy })).toBe('');
+    expect(offered({ status: 'committing', ...copy })).toBe('take-out');
+    expect(offered({ status: 'committing', landing: { accepted_at: '', step: 'publish' }, ...copy })).toBe('');
     expect(offered({ status: 'waiting', session_id: 's', ...copy })).toBe('done resume test review sync cancel delete');
     expect(offered({ status: 'waiting' })).toBe('done test cancel delete');
     expect(offered({ status: 'failed', session_id: 's', ...copy })).toBe('resume retry sync cancel delete');
@@ -63,10 +64,11 @@ describe('doing it', () => {
   });
 
   /** Runs it, and answers the question that comes, if any. */
-  async function run(task: Task, what: TaskAction, answer?: boolean) {
+  async function run(task: Task, what: TaskAction, answer?: boolean, typed?: string) {
     const running = actions.run(task, what);
     await settle();
     const question = dialog.active?.message;
+    if (typed !== undefined) dialog.setPromptValue(typed);
     if (answer) dialog.accept();
     else dialog.dismiss();
     return { done: await running, question };
@@ -111,6 +113,22 @@ describe('doing it', () => {
     const task = aTask({ id: 'a', status: 'waiting' });
     await Promise.all([actions.run(task, 'done'), actions.run(task, 'done')]);
     expect(server.calls).toHaveLength(1);
+  });
+
+  it('accepts work at once, and asks for the commit message only when no agent could write one', async () => {
+    const server = serve({ 'POST /tasks/a/done': {} });
+    expect(await run(aTask({ id: 'a', status: 'waiting' }), 'done')).toEqual({ done: true, question: undefined });
+    const stopped = aTask({ id: 'a', status: 'waiting', landing: { accepted_at: '', stop: { problem: 'message', text: 'No agent could write the message.' } } });
+    expect((await run(stopped, 'done', true, ' app: greet ')).question).toContain('Leave it empty to let an agent try again.');
+    await run(stopped, 'done', true, '');
+    expect((await run(stopped, 'done', false)).done).toBe(false);
+    expect(server.sent('POST /tasks/a/done')).toEqual([{}, { message: 'app: greet' }, { message: '' }]);
+  });
+
+  it('takes a task out of the line', async () => {
+    const server = serve({ 'POST /tasks/a/take-out': {} });
+    expect(await run(aTask({ id: 'a', status: 'committing' }), 'take-out')).toEqual({ done: true, question: undefined });
+    expect(server.sent('POST /tasks/a/take-out')).toHaveLength(1);
   });
 
   it('sends what to test only when it was written', async () => {

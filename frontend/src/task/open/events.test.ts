@@ -24,7 +24,16 @@ describe('the history of a task', () => {
     ])).toEqual([
       'Created', 'Started by automation', 'The agent answered: Which port?', 'The agent stopped and the task waits for you', 'Message to the agent: Port 80',
       'Work went on with the message', 'The agent answered: Built it.', 'The agent stopped and the task waits for you', 'A test was started by automation',
-      'The test agent answered: All good. PASS', 'The agent stopped and the task waits for you', 'The commit was started by automation', 'Done',
+      'The test agent answered: All good. PASS', 'The agent stopped and the task waits for you', 'Accepted by automation', 'Done',
+    ]);
+  });
+
+  it('says how accepted work fared', () => {
+    expect(said([
+      to('waiting', 'committing'), to('committing', 'in_progress', 'feedback'), to('in_progress', 'committing', 'system'), to('committing', 'waiting', 'system'),
+      to('waiting', 'committing'), to('committing', 'waiting'),
+    ])).toEqual([
+      'Accepted', 'The work did not land yet, and the agent goes on with it', 'Accepted', 'The work did not land, and the task waits for you', 'Accepted', 'Taken out of the line',
     ]);
   });
 

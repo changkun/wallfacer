@@ -36,12 +36,14 @@ function change({ from, to, trigger }: Data): { text: string; tone: Tone } | nul
   switch (to) {
     case 'in_progress':
       if (trigger === 'sync') return { text: 'The working copy is being brought up to date', tone: 'run' };
+      if (from === 'committing') return { text: 'The work did not land yet, and the agent goes on with it', tone: 'run' };
       if (trigger === 'feedback') return { text: 'Work went on with the message', tone: 'run' };
       if (trigger === 'auto_test') return { text: 'A test was started by automation', tone: 'run' };
       return { text: from === 'backlog' ? `Started${by}` : `Work went on${by && ', started by automation'}`, tone: 'run' };
     case 'waiting':
-      return { text: trigger === 'sync' || from === 'committing' ? 'Waits for you again' : 'The agent stopped and the task waits for you', tone: 'warn' };
-    case 'committing': return { text: `The commit was started${by}`, tone: 'run' };
+      if (from === 'committing') return trigger === 'user' ? { text: 'Taken out of the line', tone: 'neutral' } : { text: 'The work did not land, and the task waits for you', tone: 'warn' };
+      return { text: trigger === 'sync' ? 'Waits for you again' : 'The agent stopped and the task waits for you', tone: 'warn' };
+    case 'committing': return { text: `Accepted${by}`, tone: 'run' };
     case 'done': return { text: 'Done', tone: 'ok' };
     case 'failed': return { text: 'Failed', tone: 'err' };
     case 'cancelled': return { text: 'Cancelled', tone: 'pub' };

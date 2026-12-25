@@ -36,7 +36,7 @@ describe('the notes on a card', () => {
 
   it('say what an agent does apart from the work itself', () => {
     expect(notes({ status: 'in_progress', is_test_run: true })).toEqual(['run: Being tested']);
-    expect(notes({ status: 'committing' })).toEqual(['run: Committing']);
+    expect(notes({ status: 'in_progress', landing: { accepted_at: '' } })).toEqual(['run: Accepted, and lands after this turn']);
   });
 
   it('say how many messages the agent has not read', () => {
@@ -44,6 +44,18 @@ describe('the notes on a card', () => {
     expect(notes({ status: 'in_progress', inbox })).toEqual(['neutral: 2 unread messages']);
     expect(notes({ status: 'in_progress', inbox: inbox.slice(0, 1) })).toEqual(['neutral: 1 unread message']);
     expect(notes({ status: 'cancelled', inbox })).toEqual(['pub: Cancelled']);
+  });
+
+  it('say why accepted work did not land', () => {
+    const [note] = notesOf(aTask({ status: 'waiting', landing: { accepted_at: '', stop: { problem: 'in_the_way', text: 'main of app cannot move, because of greet.go.' } } }), { now, dependencies: [] });
+    expect(note).toEqual({ text: 'Your changes are in the way', tone: 'err', title: 'main of app cannot move, because of greet.go.' });
+  });
+
+  it('say how much came in after a test', () => {
+    const passed = { status: 'waiting', last_test_result: 'pass' } as const;
+    expect(notes({ ...passed, tested: { '/a': { on: 'c1' }, '/b': { on: 'c2' } } })).toEqual(['ok: Test passed']);
+    expect(notes({ ...passed, tested: { '/a': { on: 'c1', since: 1 } } })).toEqual(['ok: Test passed, before 1 other change came in']);
+    expect(notes({ ...passed, tested: { '/a': { on: 'c1', since: 1 }, '/b': { on: 'c2', since: 2 } } })).toEqual(['ok: Test passed, before 3 other changes came in']);
   });
 
   it('say how it ended', () => {

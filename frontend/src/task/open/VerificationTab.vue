@@ -7,6 +7,7 @@ import { useNow } from '../../lib/useNow';
 import AppIcon from '../../ui/AppIcon.vue';
 import MarkdownText from '../../ui/MarkdownText.vue';
 import { TASK_ACTIONS, actionsFor, useTaskActions } from '../actions';
+import { sinceTest } from '../notes';
 import { answersOf } from './events';
 import OpenSection from './OpenSection.vue';
 import ReviewDebate from './ReviewDebate.vue';
@@ -18,8 +19,9 @@ const now = useNow();
 const answers = computed(() => answersOf(props.events).filter((a) => a.test).reverse());
 const verdict = computed(() => {
   if (props.task.is_test_run && props.task.status === 'in_progress') return { pill: 'Running', tone: 'run', text: 'An agent is testing the result.' };
+  const since = sinceTest(props.task);
   switch (props.task.last_test_result) {
-    case 'pass': return { pill: 'Passed', tone: 'ok', text: '' };
+    case 'pass': return { pill: 'Passed', tone: 'ok', text: since ? `${plural(since, 'other change')} came in after the test.` : '' };
     case 'fail': return { pill: 'Failed', tone: 'err', text: '' };
     case 'unknown': return { pill: 'No verdict', tone: 'warn', text: 'The test ended without a verdict, so it says nothing about the result.' };
     default: return null;

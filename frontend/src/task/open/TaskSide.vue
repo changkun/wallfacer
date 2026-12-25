@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Beside the open task: what can be done with it, what it waits for, how far its
+// Beside the open task: why its work has not landed, what can be done with it, what it waits for, how far its
 // work is on the way to its users, and its facts.
 import { computed, watch } from 'vue';
 import { RouterLink } from 'vue-router';
@@ -21,6 +21,7 @@ import { useResource } from '../../ui/resource';
 import { TASK_ACTIONS, mainActionFor, useTaskActions } from '../actions';
 import { dependencies, type Dependency } from '../dependencies';
 import { inputTokens } from '../notes';
+import TaskLanding from './TaskLanding.vue';
 import TaskShipping from './TaskShipping.vue';
 
 const props = defineProps<{
@@ -73,6 +74,7 @@ const tags = computed(() => orderTags(props.task.tags ?? []));
 
 <template>
   <aside class="side">
+    <TaskLanding :task="task" />
     <section v-if="offered.length" class="side__actions" aria-label="What can be done">
       <button
         v-for="id in inOrder" :key="id" type="button" class="btn" :class="id === main ? 'side__main' : ['quiet', { danger: TASK_ACTIONS[id].danger }]"

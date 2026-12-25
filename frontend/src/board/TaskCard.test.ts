@@ -52,6 +52,15 @@ describe('a card', () => {
     expect(server.calls.map((c) => c.call)).toContain('POST /tasks/t1/sync');
   });
 
+  it('says how far accepted work is, and lets it be taken out', async () => {
+    const server = serve({ 'POST /tasks/t1/take-out': {} });
+    await card({ status: 'committing', targets: { '/r': 'main' }, landing: { accepted_at: '', in: { '/r': { place: 2 } } } });
+    expect(text(document, '.task-notes > li')).toEqual(['2nd for main']);
+    await press(/^More/);
+    await press('Take out');
+    expect(server.calls.map((c) => c.call)).toContain('POST /tasks/t1/take-out');
+  });
+
   it('lets a task that ran out of time go on by R, and does not begin it again', async () => {
     const server = serve({});
     await card({ status: 'failed', failure_category: 'timeout', session_id: 's' });

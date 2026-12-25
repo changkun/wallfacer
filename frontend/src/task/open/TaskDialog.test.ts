@@ -43,6 +43,27 @@ async function open(over: Partial<TaskRecord> = {}, answers: Record<string, unkn
 }
 
 describe('the open task', () => {
+  it('says why the work did not land, with the words of git', async () => {
+    const stop = { problem: 'refused' as const, text: 'The remote of tally does not take the push to main.', detail: 'remote: main is protected' };
+    await open({ landing: { accepted_at: '', stop } });
+    expect(says()).toContain('The remote refused it');
+    expect(says()).toContain(stop.text);
+    expect(document.querySelector('.landing pre')!.textContent).toBe(stop.detail);
+  });
+
+  it('settles there what keeps the work from landing', async () => {
+    let questions: object[] = [{ folder: '/code/tally', branch: 'main', here: 1, remote: 2 }];
+    const { server } = await open({ status: 'committing', targets: { '/code/tally': 'main' }, landing: { accepted_at: new Date().toISOString(), in: { '/code/tally': { place: 1, held: true } } } }, {
+      'GET /git/line-questions': () => ({ questions }), 'POST /git/line-questions': () => { questions = []; return {}; },
+    });
+    expect(says()).toContain('Accepted just now');
+    expect(actions()).toEqual(['Take out']);
+    expect(says()).toContain('Nothing lands on main: it has 1 commit here that is not on the remote, which has 2 others.');
+    await press('Rebase my commits');
+    expect(server.sent('POST /git/line-questions')).toEqual([{ folder: '/code/tally' }]);
+    expect(says()).not.toContain('Nothing lands on main');
+  });
+
   it('leads to its spec, in the folder that the spec is in', async () => {
     openWorkspace('one', ['/api', '/web']);
     await open({ spec_source_path: 'specs/login.md', spec_source_folder: '/web' });

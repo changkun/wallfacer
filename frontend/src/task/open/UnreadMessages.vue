@@ -20,7 +20,7 @@ const why = computed(() => {
   switch (task.status) {
     case 'backlog': return 'Read with the prompt when the task starts.';
     case 'in_progress': return task.is_test_run ? 'Read after the test.' : 'Read after this turn.';
-    case 'committing': return 'Read after the commit.';
+    case 'committing': return 'Read if the work comes back from landing.';
     default: return outOfBudget(task) ? 'Read when the limit is raised.' : 'Read with your next message.';
   }
 });

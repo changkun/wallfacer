@@ -3,7 +3,7 @@
 // details are in the tooltip and in the open task.
 import type { Task, TaskUsage } from '../api/types';
 import { dateTime, instant, plural, until } from '../lib/format';
-import { FAILURE, labelOf, type Tone } from '../lib/labels';
+import { FAILURE, LANDING_PROBLEM, labelOf, type Tone } from '../lib/labels';
 import type { Dependency } from './dependencies';
 
 /** All that an agent was given to read, from its cache or not. The limit of a task counts all of it. */
@@ -55,9 +55,13 @@ function starts(at: string | undefined, now: number): Note | null {
   return { text, tone: 'neutral', title: `Not before ${dateTime(ms, now)}, and only while “Implement” is on under Automation` };
 }
 
+/** How many commits of others the work was put on after its test, so that no test has seen the two together. */
+export const sinceTest = (task: Pick<Task, 'tested'>): number => Object.values(task.tested ?? {}).reduce((n, { since = 0 }) => n + since, 0);
+
 function tested(task: Task): Note | null {
+  const since = sinceTest(task);
   switch (task.last_test_result) {
-    case 'pass': return { text: 'Test passed', tone: 'ok' };
+    case 'pass': return { text: since ? `Test passed, before ${plural(since, 'other change')} came in` : 'Test passed', tone: 'ok' };
     case 'fail': return { text: 'Test failed', tone: 'err' };
     case 'unknown': return { text: 'Test gave no verdict', tone: 'warn' };
     default: return null;
@@ -92,14 +96,13 @@ export function notesOf(task: Task, { now, dependencies, pull }: Around): Note[]
       break;
     case 'in_progress':
       if (task.is_test_run) notes.push({ text: 'Being tested', tone: 'run' });
-      break;
-    case 'committing':
-      notes.push({ text: 'Committing', tone: 'run' });
+      else if (task.landing) notes.push({ text: 'Accepted, and lands after this turn', tone: 'run' });
       break;
     case 'failed':
       notes.push({ text: labelOf(FAILURE, task.failure_category, FAILURE.unknown) || 'Failed', tone: 'err' });
       break;
     case 'waiting':
+      if (task.landing?.stop) notes.push({ text: LANDING_PROBLEM[task.landing.stop.problem] ?? LANDING_PROBLEM.other, tone: 'err', title: task.landing.stop.text });
       if (outOfBudget(task)) notes.push({ text: FAILURE.budget_exceeded, tone: 'warn' });
       break;
     case 'cancelled':

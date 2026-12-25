@@ -4,6 +4,7 @@
 import { useRouter } from 'vue-router';
 import { api } from '../api/client';
 import type { Task, TaskRecord, TaskStatus } from '../api/types';
+import { canLeave } from '../landing/line';
 import { useConfigStore } from '../stores/config';
 import { inWorkspace } from '../stores/openWorkspace';
 import { useTaskStore } from '../stores/tasks';
@@ -16,7 +17,7 @@ import { outOfBudget } from './notes';
 
 export type TaskAction =
   | 'plan' | 'edit' | 'start' | 'resume' | 'test' | 'review' | 'done' | 'sync' | 'retry' | 'archive' | 'unarchive' | 'cancel' | 'delete'
-  | 'restore' | 'limits';
+  | 'restore' | 'limits' | 'take-out';
 
 export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; title: string; danger?: boolean }> = {
   plan: { label: 'Plan', icon: 'plan', title: 'Work on the prompt in a chat' },
@@ -25,18 +26,19 @@ export const TASK_ACTIONS: Record<TaskAction, { label: string; icon: IconName; t
   resume: { label: 'Resume', icon: 'play', title: 'Go on in the same session' },
   test: { label: 'Test', icon: 'test', title: 'Let an agent test the result' },
   review: { label: 'Review', icon: 'review', title: 'Let agents argue about the result; takes minutes' },
-  done: { label: 'Done', icon: 'check', title: 'Commit the result and close the task' },
+  done: { label: 'Done', icon: 'check', title: 'Accept the work, so that it lands and the task is done' },
   sync: { label: 'Sync', icon: 'refresh', title: 'Bring the working copy up to date with the base branch' },
   retry: { label: 'Run again', icon: 'restore', title: 'Put it back in the backlog' },
   archive: { label: 'Archive', icon: 'archive', title: 'Take it off the board' },
   unarchive: { label: 'Unarchive', icon: 'restore', title: 'Put it back on the board' },
   restore: { label: 'Restore', icon: 'restore', title: 'Take it out of the trash' },
   limits: { label: 'Raise the limit', icon: 'budget', title: 'Allow more, and go on in the same session' },
+  'take-out': { label: 'Take out', icon: 'back', title: 'Take it out of the line. It waits for you again' },
   cancel: { label: 'Cancel', icon: 'stop', title: 'Stop the work and throw its changes away', danger: true },
   delete: { label: 'Delete', icon: 'trash', title: 'Move it to the trash', danger: true },
 };
 
-type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'stop_reason'>;
+type State = Pick<TaskRecord, 'status' | 'archived' | 'kind' | 'session_id' | 'worktree_paths' | 'deleted_at' | 'failure_category' | 'stop_reason' | 'landing'>;
 
 /** Whether an agent has a working copy for the task, with changes that are nowhere else. */
 const hasWork = (task: Pick<Task, 'worktree_paths'>) => Object.keys(task.worktree_paths ?? {}).length > 0;
@@ -54,7 +56,7 @@ export function actionsFor(task: State): TaskAction[] {
   const offered: Record<TaskStatus, (TaskAction | false)[]> = {
     backlog: ['start', 'plan', 'edit', 'delete'],
     in_progress: ['cancel', 'delete'],
-    committing: [],
+    committing: [canLeave(task) && 'take-out'],
     waiting: ['done', resume, 'test', !!task.session_id && 'review', copy && 'sync', 'cancel', 'delete'],
     failed: [resume, 'retry', copy && 'sync', 'cancel', 'delete'],
     done: ['archive', 'retry', 'delete'],
@@ -110,6 +112,13 @@ export function useTaskActions() {
         });
         if (criteria === null) return null;
         return criteria.trim() ? { criteria: criteria.trim() } : {};
+      }
+      case 'done': {
+        if (task.landing?.stop?.problem !== 'message') return {};
+        const message = await dialog.prompt({
+          title: 'Write the commit message', message: 'No agent could write one. Leave it empty to let an agent try again.', placeholder: 'What the change does', confirmLabel: 'Done',
+        });
+        return message === null ? null : { message: message.trim() };
       }
       case 'cancel': return agreed({
         title: 'Cancel this task?',

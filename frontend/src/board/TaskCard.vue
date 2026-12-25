@@ -11,6 +11,7 @@ import type { Task } from '../api/types';
 import HarnessLogo from '../harness/HarnessLogo.vue';
 import { modelLabel } from '../harness/harness';
 import { ago, cost, dateTime, percent, plural } from '../lib/format';
+import { standing } from '../landing/line';
 import { HARNESS, labelOf } from '../lib/labels';
 import { taskLink } from '../lib/links';
 import { plainText } from '../lib/plainText';
@@ -54,9 +55,10 @@ const naming = computed(() => !props.task.title && !!props.task.title_generating
 watch(() => (props.task.status === 'backlog' ? props.task.depends_on ?? [] : []), (ids) => {
   for (const id of ids) tasks.load(id).catch(() => { /* It stays unknown, and starting asks again. */ });
 }, { immediate: true });
-const notes = computed(() => notesOf(props.task, {
-  now: now.value, dependencies: dependencies(props.task, tasks.find), pull: props.pull,
-}));
+const notes = computed(() => [
+  ...(props.task.status === 'committing' ? [standing(props.task)] : []),
+  ...notesOf(props.task, { now: now.value, dependencies: dependencies(props.task, tasks.find), pull: props.pull }),
+]);
 
 const excerpt = computed(() => {
   const { status, result, prompt, title } = props.task;

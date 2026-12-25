@@ -95,8 +95,9 @@ const notes = computed(() => (props.task.deleted_at ? [] : notesOf(props.task, {
 const age = computed(() => {
   const { task } = props;
   if (task.deleted_at) return `In the trash since ${dateTime(task.deleted_at, now.value)}${task.purge_at ? `, and gone for good after ${dateTime(task.purge_at, now.value)}` : ''}`;
-  const began = working() ? runStart(history.value) : NaN;
+  const began = task.status === 'in_progress' ? runStart(history.value) : NaN;
   if (!Number.isNaN(began)) return `Running for ${duration(Math.max(1000, Math.floor((now.value - began) / 1000) * 1000))}`;
+  if (task.status === 'committing') return `Accepted ${ago(task.landing?.accepted_at, now.value)}`;
   if (task.status === 'backlog') return `Created ${ago(task.created_at, now.value)}`;
   return `Last changed ${ago(task.updated_at, now.value)}`;
 });
@@ -224,6 +225,11 @@ const age = computed(() => {
   }
   .open-task__side {
     display: contents;
+  }
+  .open-task__side :deep(.landing) {
+    order: -1;
+    margin: 0;
+    padding: 14px 20px 0;
   }
   .open-task__side :deep(.side__actions) {
     order: -1;
