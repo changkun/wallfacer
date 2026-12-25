@@ -33,10 +33,7 @@ var failTaskLogUnreadable = newFailure(http.StatusInternalServerError, "task_log
 // ones before them once the task has stopped. ?format=normalized sends one event
 // per line in a form that is the same for every harness.
 func (h *Handler) StreamLogs(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	task, err := s.GetTask(r.Context(), id)
 	if err != nil {
 		fail(w, r, failTaskNotFound, nil)

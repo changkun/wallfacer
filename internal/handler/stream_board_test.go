@@ -212,11 +212,12 @@ func TestTaskStream_ComingBack(t *testing.T) {
 // A client whose last event cannot be placed gets the whole board.
 func TestTaskStream_SnapshotWhenTheGapIsUnknown(t *testing.T) {
 	t.Parallel()
-	a := newAPI(t)
+	folder := t.TempDir()
+	a := newAPI(t, folder)
 	id := a.seed(t, store.TaskStatusBacklog, "")
 	first := a.connect(t, "", "").next(t, "snapshot").id
 	place := first[:strings.LastIndex(first, ":")+1]
-	reopened := newAPI(t)
+	reopened := newAPI(t, folder)
 	reopened.seed(t, store.TaskStatusBacklog, "")
 	for name, tc := range map[string]struct {
 		a    *api

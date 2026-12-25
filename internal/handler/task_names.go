@@ -27,16 +27,9 @@ func (h *Handler) namedTasks(r *http.Request) taskNames {
 	if p == nil {
 		return taskNames{all: !h.cloudMode}
 	}
-	var stores []*store.Store
-	if s, ok := h.currentStore(); ok {
-		stores = append(stores, s)
-	}
-	if h.workspace != nil {
-		for _, snap := range h.workspace.AllActiveSnapshots() {
-			if snap.Store != nil {
-				stores = append(stores, snap.Store)
-			}
-		}
+	stores := []*store.Store{h.currentStore()}
+	for _, snap := range h.workspace.AllActiveSnapshots() {
+		stores = append(stores, snap.Store)
 	}
 	names := taskNames{signedIn: true, ids: map[string]bool{}}
 	for _, s := range stores {

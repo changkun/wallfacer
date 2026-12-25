@@ -20,10 +20,7 @@ import (
 func TestActiveGroups_CountWhatTheCallerSees(t *testing.T) {
 	t.Parallel()
 	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
-	s, ok := h.currentStore()
-	if !ok {
-		t.Fatal("no store")
-	}
+	s := h.currentStore()
 	task, err := s.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "secret", CreatedBy: "alice"})
 	if err != nil {
 		t.Fatal(err)

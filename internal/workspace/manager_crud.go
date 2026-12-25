@@ -4,6 +4,8 @@
 package workspace
 
 import (
+	"cmp"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -24,6 +26,9 @@ import (
 // not invoke other persisting manager methods from inside apply (persistMu is
 // not reentrant); do post-persist work after mutateGroups returns.
 func (m *Manager) mutateGroups(apply func(groups []Workspace) ([]Workspace, error)) error {
+	if m.configDir == "" {
+		return errNotStored
+	}
 	m.persistMu.Lock()
 	defer m.persistMu.Unlock()
 	groups, err := LoadGroups(m.configDir)
@@ -39,6 +44,10 @@ func (m *Manager) mutateGroups(apply func(groups []Workspace) ([]Workspace, erro
 	}
 	return SaveGroups(m.configDir, next)
 }
+
+// errNotStored is what a manager from [NewStatic] answers to a change: its
+// workspaces are in no file.
+var errNotStored = errors.New("the workspaces of this process are fixed")
 
 // newWorkspaceID mints a fresh stable workspace identity.
 func newWorkspaceID() string { return uuid.NewString() }
@@ -276,6 +285,66 @@ func (m *Manager) SetLimits(id string, maxParallel, maxTestParallel *int) (Works
 		return Workspace{}, err
 	}
 	return out, nil
+}
+
+// Switches are the switches of the automation of a workspace. One that is nil
+// has never been set, or is to stay as it is.
+type Switches struct {
+	Autoimplement *bool
+	Autotest      *bool
+	Autosubmit    *bool
+	Autosync      *bool
+	Review        *bool
+}
+
+// SwitchesOf returns the stored switches of the workspace that snap shows. None
+// of them is set when it has not been stored.
+func (m *Manager) SwitchesOf(snap Snapshot) (Switches, error) {
+	groups, err := LoadGroups(m.configDir)
+	if err != nil {
+		return Switches{}, err
+	}
+	i := findShown(groups, snap)
+	if i < 0 {
+		return Switches{}, nil
+	}
+	ws := groups[i]
+	return Switches{ws.Autoimplement, ws.Autotest, ws.Autosubmit, ws.Autosync, ws.Review}, nil
+}
+
+// SetSwitches stores the switches that are set in s for the open workspace.
+func (m *Manager) SetSwitches(s Switches) error {
+	open := m.Snapshot()
+	return m.mutateGroups(func(groups []Workspace) ([]Workspace, error) {
+		i := findShown(groups, open)
+		if i < 0 {
+			return nil, fmt.Errorf("%w: %s", ErrNotFound, open.WorkspaceID)
+		}
+		ws := &groups[i]
+		ws.Autoimplement = cmp.Or(s.Autoimplement, ws.Autoimplement)
+		ws.Autotest = cmp.Or(s.Autotest, ws.Autotest)
+		ws.Autosubmit = cmp.Or(s.Autosubmit, ws.Autosubmit)
+		ws.Autosync = cmp.Or(s.Autosync, ws.Autosync)
+		ws.Review = cmp.Or(s.Review, ws.Review)
+		return groups, nil
+	})
+}
+
+// ReplaceWorkspaces stores list in place of all workspaces.
+func (m *Manager) ReplaceWorkspaces(list []Workspace) error {
+	return m.mutateGroups(func([]Workspace) ([]Workspace, error) {
+		return append([]Workspace{}, list...), nil
+	})
+}
+
+// findShown returns the index of the workspace that snap shows, or -1. One that
+// was stored without an id is found by its folders.
+func findShown(groups []Workspace, snap Snapshot) int {
+	if i := findByID(groups, snap.WorkspaceID); i >= 0 || len(snap.Workspaces) == 0 {
+		return i
+	}
+	key := GroupKey(snap.Workspaces)
+	return slices.IndexFunc(groups, func(g Workspace) bool { return GroupKey(g.Folders) == key })
 }
 
 // Delete removes a workspace and permanently wipes its scoped data — the task

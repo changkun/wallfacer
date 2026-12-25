@@ -43,6 +43,7 @@ func TestHandler_StoreFieldRaceWithApplySnapshot(t *testing.T) {
 
 	h := &Handler{
 		store:     s1,
+		workspace: workspace.NewStatic(s1, nil),
 		runner:    r,
 		configDir: t.TempDir(),
 	}

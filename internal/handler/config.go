@@ -16,6 +16,7 @@ import (
 	"latere.ai/x/wallfacer/internal/auth"
 	"latere.ai/x/wallfacer/internal/envconfig"
 	"latere.ai/x/wallfacer/internal/harness"
+	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
@@ -251,10 +252,7 @@ func (h *Handler) buildConfigResponse(ctx context.Context, cfg *envconfig.Config
 	} else if cwd, err := os.Getwd(); err == nil {
 		workspaceBrowserPath = cwd
 	}
-	payloadLimits := store.PayloadLimits{}
-	if s, ok := h.currentStore(); ok && s != nil {
-		payloadLimits = s.GetPayloadLimits()
-	}
+	payloadLimits := h.currentStore().GetPayloadLimits()
 	if len(workspaces) > 0 {
 		key := workspace.GroupKey(workspaces)
 		found := false
@@ -410,7 +408,7 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if req.WorkspaceGroups != nil {
-		if err := workspace.SaveGroups(h.configDir, req.WorkspaceGroups); err != nil {
+		if err := h.workspace.ReplaceWorkspaces(req.WorkspaceGroups); err != nil {
 			fail(w, r, failWorkspaceNotSaved, err)
 			return
 		}
@@ -439,13 +437,16 @@ func (h *Handler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	h.startPasses(passes)
-	// Persist any toggle changes to the viewed group so switching away
-	// and back does not reset the user's automation choices, and a
-	// different group on this server stays manual unless the user turns
-	// automation on for it explicitly.
-	if req.Autoimplement != nil || req.Autotest != nil ||
-		req.Autosubmit != nil || req.Autosync != nil {
-		h.persistCurrentGroupToggles()
+	switches := workspace.Switches{
+		Autoimplement: req.Autoimplement, Autotest: req.Autotest,
+		Autosubmit: req.Autosubmit, Autosync: req.Autosync, Review: req.Review,
+	}
+	if switches != (workspace.Switches{}) && len(h.currentWorkspaces()) > 0 {
+		// The switches are in force either way; only a restart or a change of the
+		// workspace loses them.
+		if err := h.workspace.SetSwitches(switches); err != nil {
+			logger.Handler.Warn("the automation switches could not be saved", "error", err)
+		}
 	}
 	httpjson.Write(w, http.StatusOK, h.automationSwitches())
 }

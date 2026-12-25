@@ -127,8 +127,9 @@ func newTestHandlerWithWorkspaces(t *testing.T) (*Handler, string) {
 	}
 
 	r := runner.NewRunner(s, runner.RunnerConfig{
-		EnvFile:    envPath,
-		Workspaces: []string{ws},
+		EnvFile:      envPath,
+		Workspaces:   []string{ws},
+		WorktreesDir: t.TempDir(),
 	})
 	t.Cleanup(r.Shutdown)
 	h := newHandler(t, s, r, configDir, []string{ws}, nil)
@@ -277,7 +278,7 @@ func TestGetConfig_UsesCWDForWorkspaceBrowserPathWithoutWorkspaces(t *testing.T)
 
 func TestUpdateConfig_PersistsWorkspaceGroups(t *testing.T) {
 	t.Parallel()
-	h, ws := newTestHandlerWithWorkspaces(t)
+	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
 
 	type wsGroup struct {
 		Workspaces []string `json:"workspaces"`
@@ -1388,7 +1389,7 @@ func newTestHandlerWithWorkspacesFromRepo(t *testing.T, repo string) (*Handler, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := runner.NewRunner(s, runner.RunnerConfig{Workspaces: []string{repo}})
+	r := runner.NewRunner(s, runner.RunnerConfig{Workspaces: []string{repo}, WorktreesDir: t.TempDir()})
 	t.Cleanup(r.Shutdown)
 	return newHandler(t, s, r, configDir, []string{repo}, nil), repo
 }
@@ -1491,10 +1492,7 @@ func TestUpdateWorkspaces_AllowedDuringInProgress(t *testing.T) {
 	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
 
 	// Create a task and move it to in_progress.
-	s, ok := h.currentStore()
-	if !ok || s == nil {
-		t.Fatal("expected store to be available")
-	}
+	s := h.currentStore()
 	ctx := context.Background()
 	task, err := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "test task", Timeout: 15})
 	if err != nil {
@@ -1543,10 +1541,7 @@ func TestUpdateWorkspaces_SubscriptionUpdatesHandlerStore(t *testing.T) {
 	h, wsMgr, _ := newTestHandlerWithRealWorkspaceManager(t)
 
 	// Record the store pointer before the switch.
-	storeBefore, ok := h.currentStore()
-	if !ok || storeBefore == nil {
-		t.Fatal("expected initial store")
-	}
+	storeBefore := h.currentStore()
 
 	newWS := t.TempDir()
 	type wsReq struct {
@@ -1603,10 +1598,7 @@ func TestForCurrentStore_ScopesToViewedGroup(t *testing.T) {
 	ctx := context.Background()
 
 	// Create a backlog task in the initial group (A).
-	sA, ok := h.currentStore()
-	if !ok || sA == nil {
-		t.Fatal("expected initial store")
-	}
+	sA := h.currentStore()
 	taskA, err := sA.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task in group A", Timeout: 15})
 	if err != nil {
 		t.Fatalf("CreateTask A: %v", err)
@@ -1628,14 +1620,14 @@ func TestForCurrentStore_ScopesToViewedGroup(t *testing.T) {
 	// Wait for the subscription goroutine to propagate the snapshot.
 	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
-		if s, _ := h.currentStore(); s != nil && s != sA {
+		if s := h.currentStore(); s != sA {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	sB, ok := h.currentStore()
-	if !ok || sB == nil || sB == sA {
-		t.Fatalf("expected new store for group B; got sA=%p sB=%p", sA, sB)
+	sB := h.currentStore()
+	if sB == sA {
+		t.Fatal("the store of group A is still open")
 	}
 	if _, err := sB.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "task in group B", Timeout: 15}); err != nil {
 		t.Fatalf("CreateTask B: %v", err)
@@ -1672,7 +1664,7 @@ func TestCountInProgress_ScopedToViewedGroup(t *testing.T) {
 	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
 	ctx := context.Background()
 
-	sA, _ := h.currentStore()
+	sA := h.currentStore()
 	// Create one regular in-progress task and one test in-progress task in A.
 	tA, err := sA.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "regular A", Timeout: 15})
 	if err != nil {
@@ -1710,7 +1702,7 @@ func TestCountInProgress_ScopedToViewedGroup(t *testing.T) {
 	}
 	deadline := time.Now().Add(testwait.Limit)
 	for time.Now().Before(deadline) {
-		if s, _ := h.currentStore(); s != nil && s != sA {
+		if s := h.currentStore(); s != sA {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
@@ -1866,6 +1858,39 @@ func TestAutomationToggles_ScopedPerWorkspaceGroup(t *testing.T) {
 	_ = wsMgr
 }
 
+// TestAutomationSwitches_KeptOverARestart turns every switch of a workspace on
+// and reads the configuration of a server that starts afterwards on the same
+// files.
+func TestAutomationSwitches_KeptOverARestart(t *testing.T) {
+	t.Parallel()
+	h, _, ws := newTestHandlerWithRealWorkspaceManager(t)
+	w := httptest.NewRecorder()
+	h.UpdateConfig(w, httptest.NewRequest(http.MethodPut, "/api/config",
+		strings.NewReader(`{"autoimplement":true,"autotest":true,"autosubmit":true,"autosync":true,"review":true}`)))
+	if w.Code != http.StatusOK {
+		t.Fatalf("switch everything on: %d: %s", w.Code, w.Body)
+	}
+
+	wsMgr, err := workspace.NewManager(h.configDir, t.TempDir(), h.envFile, []string{ws})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := runner.NewRunner(nil, runner.RunnerConfig{EnvFile: h.envFile, WorkspaceManager: wsMgr})
+	t.Cleanup(r.Shutdown)
+	restarted := newHandler(t, wsMgr.Snapshot().Store, r, h.configDir, nil, nil)
+	w = httptest.NewRecorder()
+	restarted.GetConfig(w, httptest.NewRequest(http.MethodGet, "/api/config", nil))
+	var got map[string]any
+	if err := json.UnmarshalRead(w.Body, &got, jsonopt.Read); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"autoimplement", "autotest", "autosubmit", "autosync", "review"} {
+		if got[name] != true {
+			t.Errorf("after a restart %s = %v, want it on", name, got[name])
+		}
+	}
+}
+
 // --- strict JSON decoding ---
 
 // TestUpdateConfig_RejectsUnknownFields verifies that unknown JSON keys return 400.
@@ -2007,10 +2032,7 @@ func TestConfigResponseIncludesActiveGroups(t *testing.T) {
 	h, _, _ := newTestHandlerWithRealWorkspaceManager(t)
 	ctx := context.Background()
 
-	s, ok := h.currentStore()
-	if !ok || s == nil {
-		t.Fatal("expected store")
-	}
+	s := h.currentStore()
 	task1, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "p1", Timeout: 5})
 	_ = s.UpdateTaskStatus(ctx, task1.ID, store.TaskStatusInProgress)
 	task2, _ := s.CreateTaskWithOptions(ctx, store.TaskCreateOptions{Prompt: "p2", Timeout: 5})

@@ -172,10 +172,7 @@ func (h *Handler) checkNoOpenTask(ctx context.Context, path string, s *spec.Spec
 	if err != nil {
 		return nil //nolint:nilerr // not a link to any task
 	}
-	tasks, ok := h.currentStore()
-	if !ok {
-		return nil
-	}
+	tasks := h.currentStore()
 	task, err := tasks.GetTask(ctx, id)
 	if err != nil {
 		return nil //nolint:nilerr // the task was deleted

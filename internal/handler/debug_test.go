@@ -234,9 +234,9 @@ func TestPercentileIndex_EmptyInputClampsToZero(t *testing.T) {
 	}
 }
 
-// TestHealth_RunningContainersEmpty verifies running_containers has count=0 and
-// an empty items list when the runner has no container runtime configured (test env).
-func TestHealth_RunningContainersEmpty(t *testing.T) {
+// TestHealth_RunningAgentsEmpty verifies running_containers has count=0 and
+// an empty items list while no agent runs.
+func TestHealth_RunningAgentsEmpty(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
 	req := httptest.NewRequest(http.MethodGet, "/api/debug/health", nil)
@@ -248,10 +248,10 @@ func TestHealth_RunningContainersEmpty(t *testing.T) {
 		t.Fatalf("decode: %v", err)
 	}
 
-	if resp.RunningContainers.Count != 0 {
-		t.Errorf("expected 0 running containers, got %d", resp.RunningContainers.Count)
+	if resp.RunningAgents.Count != 0 {
+		t.Errorf("expected 0 running agents, got %d", resp.RunningAgents.Count)
 	}
-	if resp.RunningContainers.Items == nil {
+	if resp.RunningAgents.Items == nil {
 		t.Error("expected items to be an empty slice, not nil")
 	}
 }

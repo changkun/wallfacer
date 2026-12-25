@@ -28,10 +28,7 @@ var failTaskOversight = newFailure(http.StatusInternalServerError, "task_oversig
 // the test-phase summary (`test`, generated when a test run transitions back
 // to waiting). Both phases share the same JSON envelope.
 func (h *Handler) GetOversight(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	if _, err := s.GetTask(r.Context(), id); err != nil {
 		fail(w, r, failTaskNotFound, nil)
 		return
@@ -67,10 +64,7 @@ type summariesStarted struct {
 // Only tasks in a terminal state (done, waiting, failed, cancelled) with at least
 // one turn are eligible, since there must be agent activity to summarize.
 func (h *Handler) GenerateMissingOversight(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	terminal := map[store.TaskStatus]bool{
 		store.TaskStatusDone:      true,
 		store.TaskStatusWaiting:   true,

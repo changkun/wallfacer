@@ -185,10 +185,7 @@ func TestCreateTask_PersistsCriteria(t *testing.T) {
 func TestUpdateTask_PersistsCriteriaForBacklog(t *testing.T) {
 	t.Parallel()
 	h := newTestHandler(t)
-	s, ok := h.currentStore()
-	if !ok {
-		t.Fatal("no current store")
-	}
+	s := h.currentStore()
 	task, err := s.CreateTaskWithOptions(context.Background(), store.TaskCreateOptions{Prompt: "p", Timeout: 15})
 	if err != nil {
 		t.Fatalf("CreateTask: %v", err)
@@ -763,6 +760,31 @@ func TestGetEvents_AllValidTypes(t *testing.T) {
 
 	if w.Code != http.StatusOK {
 		t.Errorf("expected 200 for all valid types, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+// TestGetEvents_ChangesOfThePrompt asks for each of the two kinds that a chat
+// about the prompt of a task leaves, and gets that one.
+func TestGetEvents_ChangesOfThePrompt(t *testing.T) {
+	t.Parallel()
+	h := newTestHandler(t)
+	task, err := h.store.CreateTaskWithOptions(t.Context(), store.TaskCreateOptions{Prompt: "test", Timeout: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	kinds := []store.EventType{store.EventTypePromptRound, store.EventTypePromptRoundRevert}
+	for _, kind := range kinds {
+		if err := h.store.InsertEvent(t.Context(), task.ID, kind, map[string]string{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, kind := range kinds {
+		w := httptest.NewRecorder()
+		h.GetEvents(w, httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID.String()+"/events?types="+string(kind), nil), task.ID)
+		var got eventsPageResponse
+		if err := json.Unmarshal(w.Body.Bytes(), &got, jsonopt.Read); err != nil || len(got.Events) != 1 || got.Events[0].EventType != kind {
+			t.Errorf("types=%s: %d %s, want the one event of that kind", kind, w.Code, w.Body)
+		}
 	}
 }
 
@@ -1388,7 +1410,7 @@ func TestCheckAndSyncWaitingTasks_SyncsWhenBehind(t *testing.T) {
 
 // TestCheckAndSyncWaitingTasks_SyncsAtFullCapacity verifies that sync proceeds
 // even when regular task capacity is fully saturated. Sync operations are
-// lightweight host-side git rebases and do not compete for container slots.
+// lightweight git rebases and do not take the place of an agent.
 func TestCheckAndSyncWaitingTasks_SyncsAtFullCapacity(t *testing.T) {
 	t.Parallel()
 	h, envPath := newTestHandlerWithEnv(t)
@@ -2463,7 +2485,7 @@ func TestTryAutoPromote_ConcurrentPhase1DoesNotBlock(t *testing.T) {
 	// backlog. We count "non-backlog" tasks rather than "in_progress"
 	// specifically because the real runner started by RunBackground may
 	// transition the task from in_progress to failed very quickly in
-	// environments without a container runtime (e.g. CI without podman/docker),
+	// environments without an agent installed (e.g. CI),
 	// which would make an "in_progress == 1" check flaky.
 	tasks, err := h.store.ListTasks(ctx, false)
 	if err != nil {

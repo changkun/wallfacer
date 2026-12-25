@@ -93,6 +93,12 @@ func runServerOnFreePort(t *testing.T) (sc *ServerComponents, configDir string, 
 // there, so the server's cookie middleware accepts it.
 func sessionCookies(t *testing.T, port int, configDir string) []*http.Cookie {
 	t.Helper()
+	return sessionCookiesOf(t, port, configDir, "u-1", "access-token")
+}
+
+// sessionCookiesOf is sessionCookies for the person sub with their own token.
+func sessionCookiesOf(t *testing.T, port int, configDir, sub, token string) []*http.Cookie {
+	t.Helper()
 	cfg, err := resolveAuthConfig(oidc.Config{}, fmt.Sprintf(":%d", port), configDir)
 	if err != nil {
 		t.Fatalf("resolve auth config: %v", err)
@@ -103,9 +109,9 @@ func sessionCookies(t *testing.T, port int, configDir string) []*http.Cookie {
 	}
 	rec := httptest.NewRecorder()
 	if err := client.SetSession(rec, &oidc.Session{
-		AccessToken: "access-token",
+		AccessToken: token,
 		Expiry:      time.Now().Add(time.Hour),
-		User:        oidc.User{Identity: authkit.Identity{Sub: "u-1"}},
+		User:        oidc.User{Identity: authkit.Identity{Sub: sub}},
 	}); err != nil {
 		t.Fatalf("set session: %v", err)
 	}

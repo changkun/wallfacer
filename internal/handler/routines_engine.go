@@ -111,10 +111,7 @@ func (h *Handler) reconcileRoutines(ctx context.Context) {
 		return
 	}
 
-	s, ok := h.currentStore()
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 
 	tasks, err := s.ListTasks(ctx, false)
 	if err != nil {
@@ -227,12 +224,7 @@ func (h *Handler) unregisterRoutine(id uuid.UUID) {
 // the next timer tick self-cleans here. Bugs of the shape "cancelled
 // routine keeps firing" are prevented systemically, not per call site.
 func (h *Handler) fireRoutine(ctx context.Context, routineID uuid.UUID) {
-	s, ok := h.currentStore()
-	if !ok {
-		logger.Handler.Warn("routine: fire without active store", "routine", routineID)
-		h.unregisterRoutine(routineID)
-		return
-	}
+	s := h.currentStore()
 	routineTask, err := s.GetTask(ctx, routineID)
 	if err != nil {
 		logger.Handler.Warn("routine: fire task not found", "routine", routineID, "error", err)

@@ -52,7 +52,7 @@ type Process struct {
 	ID     string `json:"id"`      // short name
 	Name   string `json:"name"`    // full name (e.g. wallfacer-<slug>-<uuid8>)
 	TaskID string `json:"task_id"` // task UUID from label, empty if it works on no task
-	Image  string `json:"image"`   // image name
-	State  string `json:"state"`   // running | exited | paused | …
-	Status string `json:"status"`  // human-readable status (e.g. "Up 5 minutes")
+	Image  string `json:"image"`   // always "host"
+	State  string `json:"state"`   // always "running"
+	Status string `json:"status"`  // human-readable status (e.g. "Host PID 4711")
 }

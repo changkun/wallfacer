@@ -50,10 +50,7 @@ func (h *Handler) UndoPlanningRound(w http.ResponseWriter, r *http.Request) {
 	if !h.requireVisibleWorkspace(w, r) {
 		return
 	}
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	threadID := h.threadIDFromRequest(r)
 	if h.chatHidden(r, threadID) {
 		fail(w, r, failChatNotFound, nil)

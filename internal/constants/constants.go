@@ -95,8 +95,8 @@ const DefaultMaxConcurrentTasks = 1
 // DefaultMaxTestConcurrentTasks is the default parallel test-run limit.
 const DefaultMaxTestConcurrentTasks = 2
 
-// DefaultCBThreshold is the number of consecutive container launch failures
-// required to open the circuit breaker.
+// DefaultCBThreshold is how many agents in a row cannot be started before the
+// circuit breaker opens.
 const DefaultCBThreshold = 5
 
 // ---------------------------------------------------------------------------

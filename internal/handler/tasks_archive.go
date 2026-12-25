@@ -89,10 +89,7 @@ func (h *Handler) SetTombstoneRetention(days int) { h.retentionDays = days }
 // GetTask answers GET /api/tasks/{id} with a task that is live, archived or
 // deleted.
 func (h *Handler) GetTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	task, ok := s.FindTask(r.Context(), principalFromRequest(r), id)
 	if !ok {
 		fail(w, r, failTaskNotFound, nil)
@@ -104,10 +101,7 @@ func (h *Handler) GetTask(w http.ResponseWriter, r *http.Request, id uuid.UUID) 
 // ListDeletedTasks returns the tasks that were deleted and can still be
 // restored, the last deleted first.
 func (h *Handler) ListDeletedTasks(w http.ResponseWriter, r *http.Request) {
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	deleted := s.DeletedTasks(r.Context(), principalFromRequest(r))
 	out := make([]taskRecord, len(deleted))
 	for i, t := range deleted {
@@ -140,10 +134,7 @@ func (h *Handler) ArchiveAllDone(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	var tasks []store.Task
 	if req.IDs != nil {
 		tasks = findTasks(r, s, *req.IDs)
@@ -177,10 +168,7 @@ func (h *Handler) UnarchiveTasks(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, failTaskIDsMissing, nil)
 		return
 	}
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	var archived []store.Task
 	for _, t := range findTasks(r, s, req.IDs) {
 		if t.Archived {

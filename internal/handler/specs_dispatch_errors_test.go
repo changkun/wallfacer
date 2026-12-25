@@ -416,14 +416,11 @@ func TestDispatchRoute_RefusedRequests(t *testing.T) {
 	f := newDispatchFixture(t)
 	writeTestSpec(t, f.ws, "specs/local/a.md", testSpecValidated)
 	noWorkspace := &dispatchFixture{h: newTestHandler(t)}
-	noStore := newDispatchFixtureWithStore(t, nil)
-	writeTestSpec(t, noStore.ws, "specs/local/a.md", testSpecValidated)
 
 	for _, action := range []string{"dispatch", "undispatch"} {
 		wantResponse(t, f.post(t, action, false), http.StatusBadRequest, "spec_path_missing")
 		wantResponse(t, doSpecTransition(t, f.h, map[string]any{"action": action, "specs": "all"}), http.StatusBadRequest, "invalid_body")
 		wantResponse(t, noWorkspace.post(t, action, false, "specs/local/a.md"), http.StatusServiceUnavailable, "no_workspace")
-		wantResponse(t, noStore.post(t, action, false, "specs/local/a.md"), http.StatusServiceUnavailable, "")
 	}
 
 	const target = "/api/specs/transition"

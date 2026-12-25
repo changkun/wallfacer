@@ -50,6 +50,7 @@ type Workspace struct {
 	Autotest      *bool `json:"autotest,omitzero"`
 	Autosubmit    *bool `json:"autosubmit,omitzero"`
 	Autosync      *bool `json:"autosync,omitzero"`
+	Review        *bool `json:"review,omitzero"`
 
 	// CreatedBy records the principal sub of the user who first owned
 	// this workspace in cloud mode. Empty on workspaces created pre-cloud or in

@@ -36,13 +36,13 @@ import (
 // lags behind the workspace manager after a workspace switch.
 //
 // Before the fix all affected handlers read h.store directly and would
-// return storeB's (empty) data. After the fix they use h.requireStore()
+// return storeB's (empty) data. After the fix they use h.currentStore()
 // which routes through h.workspace.Store() → storeA.
 func newStaleStoreHandler(t *testing.T, storeA, storeB *store.Store) *Handler {
 	t.Helper()
 	h := newTestHandler(t)
 
-	// Step 1: replace the workspace manager so that h.requireStore() →
+	// Step 1: replace the workspace manager so that h.currentStore() →
 	// h.workspace.Store() returns storeA (the "current" workspace's store).
 	h.workspace = workspace.NewStatic(storeA, nil)
 

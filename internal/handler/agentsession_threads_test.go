@@ -80,7 +80,7 @@ func TestMaybeAutoTitleThread_Skips(t *testing.T) {
 // exercise the thread CRUD routes without spinning up a real sandbox.
 func newAgentSessionHandlerWithThreads(t *testing.T) *Handler {
 	t.Helper()
-	h := newTestHandler(t)
+	h, _ := newTestHandlerWithWorkspaces(t)
 	p := newAgentSessionWithStore(t)
 	p.Start()
 	h.agentSession = p

@@ -332,10 +332,7 @@ func (h *Handler) ExplorerTaskPrompts(w http.ResponseWriter, r *http.Request) {
 		}
 		statuses = append(statuses, status)
 	}
-	s, ok := h.requireStore(w, r)
-	if !ok {
-		return
-	}
+	s := h.currentStore()
 	entries := []taskPromptEntry{}
 	for _, t := range s.TasksForPrincipal(r.Context(), principalFromRequest(r), false) {
 		if !slices.Contains(statuses, t.Status) {

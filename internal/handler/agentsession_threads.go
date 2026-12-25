@@ -91,12 +91,11 @@ func (h *Handler) chatHiddenFrom(ctx context.Context, id string) bool {
 		return false
 	}
 	taskID, pinned := h.taskOfChat(id)
-	s, ok := h.currentStore()
-	if !pinned || !ok {
+	if !pinned {
 		return false
 	}
 	// The chat of a task that is gone stays with everyone, as before.
-	task, exists := s.FindTask(ctx, nil, taskID)
+	task, exists := h.currentStore().FindTask(ctx, nil, taskID)
 	return exists && !p.Sees(&task.Task)
 }
 
