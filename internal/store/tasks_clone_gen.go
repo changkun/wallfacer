@@ -23,6 +23,8 @@ func deepCloneTask(t *Task) Task {
 	cp.RefineSessions = cloneRefinementSessionSlice(t.RefineSessions)
 	cp.Told = slices.Clone(t.Told)
 	cp.Inbox = slices.Clone(t.Inbox)
+	cp.Asked = slices.Clone(t.Asked)
+	cp.Merges = slices.Clone(t.Merges)
 	cp.CustomPassPatterns = slices.Clone(t.CustomPassPatterns)
 	cp.CustomFailPatterns = slices.Clone(t.CustomFailPatterns)
 	cp.Tags = slices.Clone(t.Tags)

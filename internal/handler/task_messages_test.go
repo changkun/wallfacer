@@ -10,8 +10,8 @@ import (
 	"latere.ai/x/wallfacer/internal/store"
 )
 
-// What a person says reaches the agent in every state of a task that is not
-// over: it starts a turn where nothing runs, and waits for the next one
+// What a person says reaches the agent in every state of a task that was not
+// cancelled: it starts a turn where nothing runs, and waits for the next one
 // elsewhere.
 func TestMessages_InEveryState(t *testing.T) {
 	t.Parallel()
@@ -21,6 +21,7 @@ func TestMessages_InEveryState(t *testing.T) {
 		store.TaskStatusCommitting: "waits",
 		store.TaskStatusWaiting:    "resumed",
 		store.TaskStatusFailed:     "resumed",
+		store.TaskStatusDone:       "resumed",
 	} {
 		t.Run(string(status), func(t *testing.T) {
 			t.Parallel()

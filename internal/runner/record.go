@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/store"
 )
@@ -76,7 +77,9 @@ func (t taskRecord) landedIn(folder string, got store.LandedCommits) error {
 }
 
 // endTurn stores that the agent has ended, and returns what the task does next.
-func (t taskRecord) endTurn() (store.TaskStatus, error) { return t.store.EndTurn(t.ctx, t.id) }
+func (t taskRecord) endTurn() (store.TaskStatus, error) {
+	return t.store.EndTurn(t.ctx, t.id, constants.DefaultTurnsAlone)
+}
 
 // accept has the work land without a person, for a run that decides itself.
 func (t taskRecord) accept() {

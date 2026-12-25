@@ -108,7 +108,7 @@ func TestPost(t *testing.T) {
 		{store.TaskStatusWaiting, person, store.TaskStatusInProgress},
 		{store.TaskStatusCommitting, person, store.TaskStatusCommitting},
 		{store.TaskStatusFailed, person, store.TaskStatusInProgress},
-		{store.TaskStatusDone, person, ""},
+		{store.TaskStatusDone, person, store.TaskStatusInProgress},
 		{store.TaskStatusCancelled, person, ""},
 
 		{store.TaskStatusInProgress, wallfacer, store.TaskStatusInProgress},
@@ -219,7 +219,7 @@ func TestEndTurn(t *testing.T) {
 			for _, m := range tc.messages {
 				b.post(m)
 			}
-			next, err := b.EndTurn(t.Context(), b.id)
+			next, err := b.EndTurn(t.Context(), b.id, 5)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -230,7 +230,7 @@ func TestEndTurn(t *testing.T) {
 	}
 	t.Run("a task that was cancelled stays so", func(t *testing.T) {
 		b := newMailbox(t, store.TaskStatusCancelled)
-		if next, err := b.EndTurn(t.Context(), b.id); next != "" || err == nil || b.task().Status != store.TaskStatusCancelled {
+		if next, err := b.EndTurn(t.Context(), b.id, 5); next != "" || err == nil || b.task().Status != store.TaskStatusCancelled {
 			t.Errorf("EndTurn = %q, %v with the task %q", next, err, b.task().Status)
 		}
 	})

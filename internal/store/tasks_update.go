@@ -42,8 +42,18 @@ func (s *Store) ForceUpdateTaskStatus(_ context.Context, id uuid.UUID, status Ta
 // it started. A task that runs again has left behind why it stopped, unless its
 // limit is still reached.
 func (t *Task) enter(status TaskStatus) {
+	if t.Status == TaskStatusDone && status == TaskStatusInProgress {
+		t.beginAgain()
+	}
 	t.Status = status
 	t.followLanding()
+	switch status {
+	case TaskStatusCommitting, TaskStatusDone, TaskStatusFailed, TaskStatusCancelled:
+		t.Asked = nil // nobody waits for the answers any more
+	}
+	if status == TaskStatusDone {
+		t.keepMerge(time.Now())
+	}
 	if status == TaskStatusInProgress && !t.CostSpent() && !t.TokensSpent() {
 		t.FailureCategory = ""
 	}
@@ -467,7 +477,8 @@ func (t *Task) startOver(newPrompt string, freshStart bool) {
 	// What people said is still to be read; the rest was about the work that is
 	// given up.
 	t.Inbox = slices.DeleteFunc(t.Inbox, func(m Message) bool { return !m.waits() || m.From.Kind == FromWallfacer })
-	t.TestFailCount = 0
+	t.Asked = nil
+	t.TestFailCount, t.Alone = 0, 0
 	t.clearReview()
 	t.CurrentRefinement = nil
 	if freshStart {

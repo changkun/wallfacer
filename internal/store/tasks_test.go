@@ -417,6 +417,7 @@ func TestTaskMachine_ValidTransitions(t *testing.T) {
 		{TaskStatusFailed, TaskStatusBacklog},
 		{TaskStatusFailed, TaskStatusCancelled},
 		{TaskStatusDone, TaskStatusCancelled},
+		{TaskStatusDone, TaskStatusInProgress},
 		{TaskStatusCancelled, TaskStatusBacklog},
 	}
 	for _, tc := range valid {
@@ -428,7 +429,6 @@ func TestTaskMachine_ValidTransitions(t *testing.T) {
 
 func TestTaskMachine_InvalidTransitions(t *testing.T) {
 	cases := []struct{ from, to TaskStatus }{
-		{TaskStatusDone, TaskStatusInProgress},
 		{TaskStatusCommitting, TaskStatusBacklog},
 		{TaskStatusBacklog, TaskStatusDone},
 		{TaskStatusBacklog, TaskStatusFailed},

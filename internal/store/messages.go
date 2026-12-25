@@ -25,7 +25,15 @@ type Message struct {
 	// About is set on what Wallfacer itself has to say. A task has one message
 	// about each topic: what is said later takes the place of what still waits.
 	About MessageTopic `json:"about,omitempty"`
-	Sent  time.Time    `json:"sent"`
+	// Asks is set when the sender waits for an answer.
+	Asks bool `json:"asks,omitzero"`
+	// Answers is the message of this task that it answers.
+	Answers uuid.UUID `json:"answers,omitzero"`
+	// Aside is set on what is no part of the work, such as a question of another
+	// task. A turn about it that changes no file leaves the last answer of the
+	// task, its test and its review as they were.
+	Aside bool      `json:"aside,omitzero"`
+	Sent  time.Time `json:"sent"`
 	// Turn is the turn that it was given to the agent in, 0 while it waits.
 	Turn int `json:"turn,omitzero"`
 	// News names what it tells of the work on its host, such as a failed check.
@@ -40,6 +48,9 @@ type Sender struct {
 	Kind SenderKind `json:"kind"`
 	// Person is the principal id of a person who is signed in.
 	Person string `json:"person,omitempty"`
+	// Task is the task whose agent writes, and Name what it was called then.
+	Task uuid.UUID `json:"task,omitzero"`
+	Name string    `json:"name,omitempty"`
 }
 
 // SenderKind tells people from programs.
@@ -49,6 +60,7 @@ type SenderKind string
 const (
 	FromPerson    SenderKind = "person"
 	FromWallfacer SenderKind = "wallfacer"
+	FromTask      SenderKind = "task" // the agent of another task of the workspace
 )
 
 // MessageTopic is what a message of Wallfacer is about.
@@ -59,10 +71,12 @@ const (
 	AboutTest     MessageTopic = "test"     // a test of the work failed
 	AboutConflict MessageTopic = "conflict" // the work does not fit what others merged
 	AboutCheck    MessageTopic = "check"    // the check of the workspace failed on it
+	AboutFiles    MessageTopic = "files"    // another task changes the same files
 )
 
-// ErrTaskClosed is returned for a message to a task that is over, or to a
-// routine, which has no agent of its own.
+// ErrTaskClosed is returned for a message that nobody would read: to a task that
+// was cancelled, to a routine, which has no agent of its own, and to finished work
+// unless a person writes.
 var ErrTaskClosed = errors.New("no agent works on the task any more")
 
 // Posted is what became of a message.
@@ -76,11 +90,12 @@ type Posted struct {
 // waits reports whether the agent has not been given the message yet.
 func (m *Message) waits() bool { return m.Turn == 0 }
 
-// starts reports whether the message alone makes a task in this status go on.
-// In the backlog and while the task is under way it is read with the next turn.
+// starts reports whether the message alone makes a task in this status go on at
+// once. In the backlog and while the task is under way it is read with the next
+// turn.
 func (m *Message) starts(status TaskStatus) bool {
 	switch status {
-	case TaskStatusWaiting, TaskStatusFailed:
+	case TaskStatusWaiting, TaskStatusFailed, TaskStatusDone:
 		return m.From.Kind == FromPerson
 	default:
 		return false
@@ -96,13 +111,35 @@ func (t *Task) hasNewsIn(status TaskStatus) bool {
 		slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && m.starts(status) })
 }
 
+// IsAsked reports whether the task stands still while a question or an answer of
+// another task waits for it. It goes on as soon as there is room for one more,
+// unless it has had mostAlone turns in a row without its person; 0 is no limit.
+func (t *Task) IsAsked(mostAlone int) bool {
+	return t.Status == TaskStatusWaiting && t.mayGoOnAlone(mostAlone) &&
+		slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && (m.Asks || m.Answers != uuid.Nil) })
+}
+
+func (t *Task) mayGoOnAlone(mostAlone int) bool {
+	return !t.CostSpent() && !t.TokensSpent() && (mostAlone == 0 || t.Alone < mostAlone)
+}
+
+func (t *Task) hasWord() bool {
+	return slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && m.From.Kind == FromPerson })
+}
+
 // WaitingMessages returns the messages that the agent has not been given.
 func (t *Task) WaitingMessages() []Message {
 	return slices.DeleteFunc(slices.Clone(t.Inbox), func(m Message) bool { return !m.waits() })
 }
 
-// put adds a message. One of the same topic that waits is replaced.
+// put adds a message. One of the same topic that waits is replaced, and one that
+// the task has already changes nothing. A question that it answers is not open any
+// more.
 func (t *Task) put(m Message) {
+	if slices.ContainsFunc(t.Inbox, func(has Message) bool { return has.ID == m.ID }) {
+		return
+	}
+	t.Asked = slices.DeleteFunc(t.Asked, func(q Question) bool { return q.ID == m.Answers })
 	if m.About != "" {
 		t.dropWaiting(m.About)
 	}
@@ -115,34 +152,44 @@ func (t *Task) dropWaiting(about MessageTopic) {
 }
 
 // goOn puts a task to work on the messages that wait. What a test and a review
-// found out was about the work as it is now. When a person has spoken, the count
-// of failed tests in a row begins again.
+// found out was about the work as it is now, which only a message aside leaves
+// alone. When a person has spoken, the counts of failed tests and of turns without
+// a person begin again.
 func (t *Task) goOn() {
 	t.enter(TaskStatusInProgress)
-	t.dropTest()
-	t.clearReview()
-	if slices.ContainsFunc(t.Inbox, func(m Message) bool { return m.waits() && m.From.Kind == FromPerson }) {
-		t.TestFailCount = 0
+	if slices.ContainsFunc(t.WaitingMessages(), func(m Message) bool { return !m.Aside }) {
+		t.dropTest()
+		t.clearReview()
+	}
+	if t.hasWord() {
+		t.TestFailCount, t.Alone = 0, 0
 		t.hearPerson()
+	} else {
+		t.Alone++
 	}
 }
 
 // Post gives a task a message. It is stored when this returns. A task that
-// waits or has failed goes to work on what a person says, and in any other
-// status the message is read with the next turn. A task that is over takes none.
+// waits, has failed or is done goes to work on what a person says, and in any
+// other status the message is read with the next turn. A caller that may have to say
+// the same again gives the message an ID.
 func (s *Store) Post(ctx context.Context, id uuid.UUID, m Message) (Posted, error) {
-	m.ID, m.Sent, m.Turn = uuid.New(), time.Now(), 0
+	if m.ID == uuid.Nil {
+		m.ID = uuid.New()
+	}
+	m.Sent, m.Turn = time.Now(), 0
 	if m.From.Kind == FromPerson && m.From.Person == "" {
 		m.From.Person, _ = actorFromContext(ctx)
 	}
 	posted := Posted{Message: m}
 	var from TaskStatus
 	err := s.mutateTask(id, func(t *Task) error {
-		if t.Status == TaskStatusDone || t.Status == TaskStatusCancelled || t.IsRoutine() {
+		if t.Status == TaskStatusDone && m.From.Kind != FromPerson || t.Status == TaskStatusCancelled || t.IsRoutine() {
 			return ErrTaskClosed
 		}
 		t.put(m)
 		if t.Status == TaskStatusInProgress && m.From.Kind == FromPerson {
+			t.Alone = 0
 			t.hearPerson()
 		}
 		from = t.Status
@@ -168,7 +215,8 @@ var errAsleep = errors.New("the task does not go on")
 func (s *Store) Wake(ctx context.Context, id uuid.UUID, when func(*Task) bool) (bool, error) {
 	var from TaskStatus
 	err := s.mutateTask(id, func(t *Task) error {
-		if t.Status != TaskStatusWaiting && t.Status != TaskStatusFailed || len(t.WaitingMessages()) == 0 || !when(t) {
+		stands := t.Status == TaskStatusWaiting || t.Status == TaskStatusFailed || t.Status == TaskStatusDone
+		if !stands || len(t.WaitingMessages()) == 0 || !when(t) {
 			return errAsleep
 		}
 		from = t.Status
@@ -186,12 +234,13 @@ func (s *Store) Wake(ctx context.Context, id uuid.UUID, when func(*Task) bool) (
 }
 
 // EndTurn ends the work of a task that is in progress, and returns the status
-// that follows. The task goes on when messages came in the meantime. It lands
-// when its work was accepted before. Otherwise it waits for its person, and does
-// so in any case when its limit is spent.
-func (s *Store) EndTurn(ctx context.Context, id uuid.UUID) (next TaskStatus, err error) {
+// that follows. The task goes on when messages came in the meantime, unless it has
+// had mostAlone turns in a row without its person; 0 is no limit. It lands when its
+// work was accepted before and it waits for no answer. Otherwise it waits for its
+// person, and does so in any case when its limit is spent.
+func (s *Store) EndTurn(ctx context.Context, id uuid.UUID, mostAlone int) (next TaskStatus, err error) {
 	return s.endWork(ctx, id, func(t *Task) bool {
-		return len(t.WaitingMessages()) > 0 && !t.CostSpent() && !t.TokensSpent()
+		return t.hasNewsIn(TaskStatusWaiting) || len(t.WaitingMessages()) > 0 && t.mayGoOnAlone(mostAlone)
 	})
 }
 
@@ -221,7 +270,7 @@ func (s *Store) endWork(ctx context.Context, id uuid.UUID, end func(*Task) (goes
 		switch {
 		case end(t):
 			t.goOn()
-		case t.lands():
+		case t.lands() && len(t.Asked) == 0:
 			t.enter(TaskStatusCommitting)
 		default:
 			t.enter(TaskStatusWaiting)

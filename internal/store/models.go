@@ -256,7 +256,7 @@ var TaskMachine = statemachine.New(map[TaskStatus][]TaskStatus{
 	TaskStatusCommitting: {TaskStatusDone, TaskStatusWaiting, TaskStatusInProgress}, // accepted work never fails
 	TaskStatusWaiting:    {TaskStatusInProgress, TaskStatusCommitting, TaskStatusCancelled},
 	TaskStatusFailed:     {TaskStatusInProgress, TaskStatusCommitting, TaskStatusBacklog, TaskStatusCancelled},
-	TaskStatusDone:       {TaskStatusCancelled},
+	TaskStatusDone:       {TaskStatusInProgress, TaskStatusCancelled}, // in progress again when its person writes
 	TaskStatusCancelled:  {TaskStatusBacklog},
 })
 
@@ -356,6 +356,14 @@ type Task struct {
 	// Inbox holds what was said to the task and its agent has not answered yet,
 	// the first sent first. The timeline has the messages that were given to it.
 	Inbox []Message `json:"inbox,omitempty"`
+	// Asked holds what the agent has asked other tasks and has no answer to.
+	Asked []Question `json:"asked,omitempty"`
+	// Alone counts the turns in a row that messages have started and no person.
+	Alone int `json:"alone,omitzero"`
+
+	// Merges are the times that work of the task has landed, the first one first.
+	// A task that is done can go on, and then it lands again.
+	Merges []Merge `json:"merges,omitempty"`
 
 	// Test verification fields.
 	IsTestRun        bool   `json:"is_test_run,omitzero"`         // true while the task is running as a test verifier
@@ -622,6 +630,7 @@ const (
 	EventTypeOutput            EventType = "output"
 	EventTypeFeedback          EventType = "feedback" // written by earlier versions; now a message
 	EventTypeMessage           EventType = "message"
+	EventTypeLetter            EventType = "letter" // what the agent wrote to another task
 	EventTypeError             EventType = "error"
 	EventTypeSystem            EventType = "system"
 	EventTypeSpanStart         EventType = "span_start"

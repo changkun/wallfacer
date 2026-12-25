@@ -40,7 +40,6 @@ func TestTaskAction_Refusals(t *testing.T) {
 		{waiting, "s", "/feedback", `{`, http.StatusBadRequest, "invalid_body"},
 		{waiting, "s", "/feedback", `{"message":" "}`, http.StatusBadRequest, "task_feedback_empty"},
 		{waiting, "s", "/feedback", `{"message":"` + strings.Repeat("x", int(constants.BodyLimitFeedback)) + `"}`, http.StatusRequestEntityTooLarge, "body_too_large"},
-		{done, "s", "/feedback", `{"message":"x"}`, http.StatusConflict, "task_reads_no_messages"},
 		{cancelled, "s", "/feedback", `{"message":"x"}`, http.StatusConflict, "task_reads_no_messages"},
 
 		{"", "", "/stop", "", http.StatusNotFound, "task_not_found"},

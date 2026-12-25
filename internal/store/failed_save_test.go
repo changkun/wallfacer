@@ -63,7 +63,7 @@ func TestFailedSaveLeavesTheTaskAsItWas(t *testing.T) {
 			return err
 		}},
 		{name: "EndTurn", status: store.TaskStatusInProgress, update: func(s *store.Store, id uuid.UUID) error {
-			_, err := s.EndTurn(ctx, id)
+			_, err := s.EndTurn(ctx, id, 5)
 			return err
 		}},
 		{name: "ResetTaskForRetry", status: store.TaskStatusFailed, update: func(s *store.Store, id uuid.UUID) error {

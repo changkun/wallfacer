@@ -19,7 +19,7 @@ var (
 	failMessageEmpty = newFailure(http.StatusBadRequest, "task_feedback_empty",
 		"The message is empty. Write what the agent should do next.")
 	failTaskReadsNothing = newFailure(http.StatusConflict, "task_reads_no_messages",
-		"No agent works on this task any more, so nobody would read the message. Retry the task, or create another one.")
+		"No agent reads messages to this task. Retry the task if it was cancelled, or create another one.")
 	failMessageGone = newFailure(http.StatusConflict, "task_message_gone",
 		"The agent has this message already, or it was taken back.")
 	failTaskNotRunning = newFailure(http.StatusConflict, "task_not_running",

@@ -53,7 +53,7 @@ func TestReturnToAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	must(t, b.MessagesRead(t.Context(), b.id))
-	if next, err := b.EndTurn(t.Context(), b.id); next != store.TaskStatusCommitting || err != nil {
+	if next, err := b.EndTurn(t.Context(), b.id, 5); next != store.TaskStatusCommitting || err != nil {
 		t.Fatalf("EndTurn = %q, %v, want the task to land", next, err)
 	}
 	after := b.task().Landing
@@ -82,7 +82,7 @@ func TestLandingNeedsItsAcceptance(t *testing.T) {
 			must(t, b.ReturnToAgent(t.Context(), b.id, fromWallfacer(store.AboutConflict, "it does not fit"), true))
 			_, err := b.GiveMessages(t.Context(), b.id, 3)
 			must(t, err, b.MessagesRead(t.Context(), b.id), during(b))
-			if next, err := b.EndTurn(t.Context(), b.id); next != store.TaskStatusWaiting || err != nil {
+			if next, err := b.EndTurn(t.Context(), b.id, 5); next != store.TaskStatusWaiting || err != nil {
 				t.Errorf("EndTurn = %q, %v, want the task to wait", next, err)
 			}
 			if got := b.task().Landing; got != nil {
@@ -170,7 +170,7 @@ func TestWaitForHost(t *testing.T) {
 	first := b.task().Landing.AcceptedAt
 	must(t, b.ReturnToAgent(t.Context(), b.id, fromWallfacer(store.AboutConflict, "it does not fit"), true),
 		b.SetPull(t.Context(), b.id, "/repo", store.PullRef{ID: "P7", Number: 7, Head: "c1"}))
-	_, err := b.EndTurn(t.Context(), b.id)
+	_, err := b.EndTurn(t.Context(), b.id, 5)
 	must(t, err, b.MessagesRead(t.Context(), b.id))
 	must(t, b.UpdateTaskStatus(t.Context(), b.id, store.TaskStatusWaiting), b.Accept(t.Context(), b.id, "count signs", store.TriggerUser),
 		b.WaitForHost(t.Context(), b.id))
@@ -186,7 +186,7 @@ func TestWaitForHost(t *testing.T) {
 	b.post(fromPerson("use a map"))
 	_, err = b.GiveMessages(t.Context(), b.id, 3)
 	must(t, err, b.MessagesRead(t.Context(), b.id))
-	if next, err := b.EndTurn(t.Context(), b.id); next != store.TaskStatusCommitting || err != nil || !b.task().Landing.OnHost {
+	if next, err := b.EndTurn(t.Context(), b.id, 5); next != store.TaskStatusCommitting || err != nil || !b.task().Landing.OnHost {
 		t.Fatalf("EndTurn = %q, %v, landing %+v, want the task to land again", next, err, b.task().Landing)
 	}
 	must(t, b.Landed(t.Context(), b.id))
