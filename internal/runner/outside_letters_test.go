@@ -484,3 +484,48 @@ func TestEdge_TheBoardOfSeveralFolders(t *testing.T) {
 		}
 	}
 }
+
+// TestEdge_AFinishedTaskGoesOn checks a message to a task whose work is merged: the
+// same conversation goes on in a new worktree that begins at the target as it is
+// now, whatever the person has checked out, and its work is merged as well.
+func TestEdge_AFinishedTaskGoesOn(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	first, second := says("made it"), says("documented it")
+	first.Files, second.Files = map[string]string{"find.go": "package store"}, map[string]string{"find.md": "# Find"}
+	b := newBench(t, []string{repo}, among(rule{Match: "", Replies: []reply{first, second}}))
+	task := b.run(b.addTask(store.TaskStatusInProgress, store.TaskCreateOptions{Prompt: "find things"}))
+	done := b.land(task)
+	if done.Status != store.TaskStatusDone || len(done.Merges) != 1 {
+		t.Fatalf("status %s, merges %+v: %s", done.Status, done.Merges, b.events(task, store.EventTypeError))
+	}
+	main := done.Targets[repo]
+	git(t, repo, "commit", "--allow-empty", "-m", "of somebody else")
+	git(t, repo, "checkout", "-q", "-b", "elsewhere", "HEAD~2")
+
+	got := b.tell(task, "and the docs")
+	told := b.launchedWith("and the docs")
+	if got.Status != store.TaskStatusWaiting || text(got.Result) != "documented it" || len(told) != 1 || !strings.Contains(told[0], "--resume s1") {
+		t.Fatalf("status %s, result %q, told %q: %s", got.Status, text(got.Result), told, b.events(task, store.EventTypeError))
+	}
+	worktree := got.WorktreePaths[repo]
+	if worktree != done.WorktreePaths[repo] || readFile(filepath.Join(worktree, "find.go")) == "" {
+		t.Errorf("the worktree is %q, want it at %q with the work so far", worktree, done.WorktreePaths[repo])
+	}
+	if git(t, worktree, "merge-base", "HEAD", main) != git(t, repo, "rev-parse", main) {
+		t.Error("the new work does not begin at the target as it is now")
+	}
+
+	got = b.land(got)
+	if got.Status != store.TaskStatusDone || len(got.Merges) != 2 || got.Merges[0].Commits[repo] == got.Merges[1].Commits[repo] {
+		t.Fatalf("status %s, merges %+v: %s", got.Status, got.Merges, b.events(task, store.EventTypeError))
+	}
+	for _, file := range []string{"find.go", "find.md"} {
+		if git(t, repo, "ls-tree", "--name-only", main, file) != file {
+			t.Errorf("%s is not on %s", file, main)
+		}
+	}
+	if git(t, repo, "branch", "--show-current") != "elsewhere" || git(t, repo, "branch", "--list", "task/*") != "" {
+		t.Errorf("branches: %s", git(t, repo, "branch"))
+	}
+}

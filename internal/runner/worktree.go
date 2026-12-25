@@ -40,8 +40,9 @@ func (r *Runner) EnsureTaskWorktrees(taskID uuid.UUID, existing map[string]strin
 
 // ensureTaskWorktrees sets up or repairs the worktrees in existing, or one for
 // each workspace when existing is empty. startOver allows a worktree whose
-// folder and branch are both gone to begin again at the head of its
-// repository, which is right for a task that runs from its first turn.
+// folder and branch are both gone to begin again: at the head of the repository, or
+// at the target of a task whose work has landed there. That is right for a task
+// that runs from its first turn, and for one that goes on after a landing.
 //
 // When a workspace fails, the worktrees this call created are removed again
 // and all others stay.
@@ -64,9 +65,10 @@ func (r *Runner) ensureTaskWorktrees(taskID uuid.UUID, existing map[string]strin
 		}
 		return nil, "", err
 	}
+	begins := r.whereItLanded(taskID, existing)
 	targets := map[string]string{}
 	for _, ws := range slices.Sorted(maps.Keys(planned)) {
-		made, err := ensureWorktree(ws, planned[ws], branchName, startOver)
+		made, err := ensureWorktree(ws, planned[ws], branchName, begins[ws], startOver)
 		if err != nil {
 			return undoAll(err)
 		}
@@ -88,6 +90,16 @@ func (r *Runner) ensureTaskWorktrees(taskID uuid.UUID, existing map[string]strin
 
 // branchOf returns the name of the branch that a new task works on.
 func branchOf(taskID uuid.UUID) string { return "task/" + taskID.String()[:8] }
+
+// whereItLanded returns the targets of a task that goes on after its work has
+// landed, which has no worktrees on record. There are none for any other task: when
+// it starts anew, it begins at the branch that its person has checked out now.
+func (r *Runner) whereItLanded(taskID uuid.UUID, existing map[string]string) map[string]string {
+	if task, err := r.record(taskID).read(); err == nil && len(existing) == 0 && len(task.Merges) > 0 {
+		return task.Targets
+	}
+	return nil
+}
 
 // worktreeMade is what ensureWorktree had to do.
 type worktreeMade struct {
@@ -115,8 +127,9 @@ func (r *Runner) planWorktrees(taskID uuid.UUID, workspaces []string) map[string
 	return planned
 }
 
-// ensureWorktree makes worktree a usable checkout of the task's branch in ws.
-func ensureWorktree(ws, worktree, branch string, startOver bool) (made worktreeMade, err error) {
+// ensureWorktree makes worktree a usable checkout of the task's branch in ws. A new
+// branch begins at the target, or at the head of ws when that is empty or gone.
+func ensureWorktree(ws, worktree, branch, target string, startOver bool) (made worktreeMade, err error) {
 	if _, statErr := os.Stat(worktree); statErr == nil {
 		if isWorktreeRoot(worktree) {
 			return made, nil
@@ -137,8 +150,8 @@ func ensureWorktree(ws, worktree, branch string, startOver bool) (made worktreeM
 		return made, fmt.Errorf("%w: the copy of %s is not at %s", errWorkLost, ws, worktree)
 	}
 	if repo && !hadBranch {
-		if made.target, err = gitutil.DefaultBranch(ws); err != nil {
-			return made, fmt.Errorf("find the branch that %s has checked out: %w", ws, err)
+		if made.target, err = beginBranch(ws, branch, target); err != nil {
+			return made, err
 		}
 	}
 	if err := createWorktree(ws, worktree, branch, repo); err != nil {
@@ -162,6 +175,22 @@ func ensureWorktree(ws, worktree, branch string, startOver bool) (made worktreeM
 		_ = os.Remove(filepath.Dir(worktree))
 	}
 	return made, nil
+}
+
+// beginBranch finds where new work begins, and returns the name of that branch. At
+// a target that is not checked out the branch for the work is made here.
+func beginBranch(ws, branch, target string) (string, error) {
+	head, err := gitutil.DefaultBranch(ws)
+	if err != nil {
+		return "", fmt.Errorf("find the branch that %s has checked out: %w", ws, err)
+	}
+	if target == "" || target == head || cmdexec.Git(ws, "rev-parse", "--verify", "-q", "refs/heads/"+target).Run() != nil {
+		return head, nil
+	}
+	if out, err := cmdexec.Git(ws, "branch", "--no-track", branch, "refs/heads/"+target).Combined(); err != nil {
+		return "", gitFailure("git branch", ws, err, out)
+	}
+	return target, nil
 }
 
 // createWorktree checks branch out at worktree, or copies ws there when it is

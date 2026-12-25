@@ -103,6 +103,6 @@ func (r *Runner) beginAt(ctx context.Context, folder, worktree, branch, commit s
 	if err := gitbranch.Create(ctx, folder, branch, commit); err != nil {
 		return err
 	}
-	_, err := ensureWorktree(folder, worktree, branch, false)
+	_, err := ensureWorktree(folder, worktree, branch, "", false)
 	return err
 }

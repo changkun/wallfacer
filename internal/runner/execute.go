@@ -214,9 +214,10 @@ func (x *taskRun) prepareWorktrees() error {
 		return nil
 	}
 	defer x.span("worktree_setup", "worktree_setup")()
-	// A retry counts its turns from zero and may begin again at the head of
-	// the repository; a task that goes on must find its work.
-	worktrees, branch, err := x.r.ensureTaskWorktrees(x.id, x.task.WorktreePaths, x.task.BranchName, x.task.Turns == 0)
+	// A retry counts its turns from zero and may begin again, and so may a task
+	// whose work has landed, which has no worktree on record. Any other task that
+	// goes on must find its work.
+	worktrees, branch, err := x.r.ensureTaskWorktrees(x.id, x.task.WorktreePaths, x.task.BranchName, x.task.Turns == 0 || len(x.task.WorktreePaths) == 0)
 	if err != nil {
 		return err
 	}
