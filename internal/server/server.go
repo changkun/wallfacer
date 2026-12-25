@@ -11,13 +11,12 @@ package server
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 
 	"latere.ai/x/wallfacer/internal/failure"
+	"latere.ai/x/wallfacer/internal/joining"
 	"latere.ai/x/wallfacer/internal/server/directory"
 	"latere.ai/x/wallfacer/internal/signin"
 )
@@ -34,15 +33,12 @@ type Server struct {
 // New returns a server that people reach at address and that signs them in
 // through services.
 func New(dir *directory.Directory, services []signin.Service, address string) (*Server, error) {
-	u, err := url.Parse(address)
+	base, err := joining.ServerAddress(address)
 	if err != nil {
 		return nil, err
 	}
-	if u.Host == "" || u.Scheme != "https" && u.Scheme != "http" || strings.Trim(u.Path, "/") != "" {
-		return nil, fmt.Errorf("%q is not the address of a server, such as https://wallfacer.example.com", address)
-	}
 	s := &Server{
-		dir: dir, services: services, base: u.Scheme + "://" + u.Host, secure: u.Scheme == "https",
+		dir: dir, services: services, base: base, secure: strings.HasPrefix(base, "https://"),
 		sites: http.NewCrossOriginProtection(),
 	}
 	// A proxy in front can pass requests on under a name of its own.

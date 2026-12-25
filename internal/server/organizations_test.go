@@ -143,6 +143,31 @@ func TestRoutes_RefuseOtherWebsites(t *testing.T) {
 	}
 }
 
+// A proxy can pass requests on under a name of its own, so the pages are known by
+// the address that the server was given. However that is written, a browser names
+// the origin of a page in small letters and without the usual port.
+func TestRoutes_KnowTheirOwnPages(t *testing.T) {
+	for address, want := range map[string]int{
+		"https://wallfacer.example.com":     http.StatusNoContent,
+		"https://Wallfacer.Example.com:443": http.StatusNoContent,
+		"https://other.example.com":         http.StatusForbidden,
+	} {
+		s, err := New(directory.NewMemory(), nil, address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mux := http.NewServeMux()
+		s.Mount(mux)
+		req := httptest.NewRequest("POST", "http://10.0.0.7:8080/api/signout", nil)
+		req.Header.Set("Origin", "https://wallfacer.example.com")
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, req)
+		if w.Code != want {
+			t.Errorf("a page of https://wallfacer.example.com at %s: %d, want %d", address, w.Code, want)
+		}
+	}
+}
+
 func TestOrganizations_SwitchWithoutASignIn(t *testing.T) {
 	w := newWorld(t)
 	_, bob, org := w.found(t)
