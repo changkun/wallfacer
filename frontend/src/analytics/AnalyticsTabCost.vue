@@ -2,7 +2,7 @@
 import { ref, onMounted, watch, useTemplateRef, nextTick, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../api/client';
-import { basename } from '../lib/workspaceName';
+import { basename } from '../lib/paths';
 import AppSelect from '../ui/AppSelect.vue';
 import { chartPalette, watchPalette } from './chartPalette';
 import { statusPill } from '../task/statusPill';

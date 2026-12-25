@@ -7,8 +7,7 @@ import LoadState from '../ui/LoadState.vue';
 import { useAction } from '../ui/action';
 import { useDialogStore } from '../ui/dialog';
 import { useResource } from '../ui/resource';
-import { basename } from '../lib/workspaceName';
-import { parentOf, trail } from '../lib/paths';
+import { basename, parentOf, trail } from '../lib/paths';
 
 const props = defineProps<{ added: string[]; busy?: boolean }>();
 const emit = defineEmits<{ add: [path: string] }>();

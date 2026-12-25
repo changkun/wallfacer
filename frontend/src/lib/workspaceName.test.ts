@@ -1,17 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { basename, shortPath, workspaceLabel, workspaceNames } from './workspaceName';
-
-describe('basename', () => {
-  it('returns the last path segment', () => {
-    expect(basename('/Users/changkun/dev/latere.ai/wallfacer')).toBe('wallfacer');
-  });
-  it('ignores trailing slashes', () => {
-    expect(basename('/tmp/wf-playground/')).toBe('wf-playground');
-  });
-  it('returns the input when there is no separator', () => {
-    expect(basename('oblivion')).toBe('oblivion');
-  });
-});
+import { shortPath, workspaceLabel, workspaceNames } from './workspaceName';
 
 describe('shortPath', () => {
   it('writes the home directory as ~', () => {
@@ -44,19 +32,5 @@ describe('workspaceLabel', () => {
   it('never renders blank: placeholder when name and folders are empty', () => {
     expect(workspaceLabel('   ', [])).toBe('Untitled workspace');
     expect(workspaceLabel(undefined, [])).toBe('Untitled workspace');
-  });
-});
-
-describe('basename on Windows paths', () => {
-  it('splits on backslashes, which is how host paths arrive on Windows', () => {
-    expect(basename('C:\\Users\\dev\\projects\\wallfacer')).toBe('wallfacer');
-  });
-
-  it('ignores trailing backslashes', () => {
-    expect(basename('C:\\Users\\dev\\wallfacer\\\\')).toBe('wallfacer');
-  });
-
-  it('still handles posix paths', () => {
-    expect(basename('/Users/dev/wallfacer')).toBe('wallfacer');
   });
 });
