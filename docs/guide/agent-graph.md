@@ -1,6 +1,6 @@
 # Agents and fleets
 
-An **agent** is a prompt and the harness that runs it. A **fleet** is the agents that work on a task, and how they share the work. Every task runs with one fleet. The page **Agents** in the sidebar has both: the lists are on the left, and the fleet you select is on the right with a drawing of it.
+An **agent** is a prompt and the harness that runs it. A **fleet** is the agents that work on a task, and how they share the work. Every task runs with one fleet. The page **Agents** in the navigation has both: the lists are on the left, and the fleet you select is on the right with a drawing of it.
 
 ![Agents, and a fleet with its drawing](images/agents.png)
 

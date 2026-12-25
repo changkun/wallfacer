@@ -38,8 +38,7 @@ flowchart LR
 Its width is `--rail-w`, folded `--rail-w-fold`; whether it is folded is
 remembered. From top to bottom:
 
-- The name of the product, with the menu to the other products of latere.ai and
-  the button that folds the rail.
+- The name of the product and the button that folds the rail.
 - **The workspace** (`WorkspaceMenu.vue`) with the state of the connection. The
   menu (`WorkspaceList.vue`) shows the workspaces, the one opened last first, and
   what goes on in them, opens one, and leads to its settings. Its field finds one
@@ -49,11 +48,18 @@ remembered. From top to bottom:
   repository. The branch opens a menu to switch or create one. Beside it stands
   how far it is ahead of the remote or behind it, with the step that evens it
   out.
-- **Search**, which opens the palette.
-- **Pages** from `nav.ts`, the one list for the rail, the crumb, the title of
-  the browser tab and the search. Board has the number of tasks that run or
-  wait, over all of the workspace and without regard to the filter.
-- Who is working, and the account.
+- **Search**, Artifacts and Routines: what is looked for and what comes by
+  itself.
+- **Workspace**: the pages in which the work is planned, done and looked at.
+  Board has the number of tasks that run or wait, over all of the workspace and
+  without regard to the filter.
+- Who is working.
+- **The menu at the foot** (`AccountMenu.vue`): Settings, Docs, the theme, and
+  the account with its organizations where the server has a sign-in. It is there
+  without one, too. It is marked while Settings or Docs is on screen.
+
+`nav.ts` lists the pages, and is the one source for the rail, the menu, the
+crumb, the title of the browser tab and the search.
 
 Below 860 px the rail is a drawer that the top bar opens.
 
@@ -118,8 +124,11 @@ windows.
 
 ## Decisions
 
-- The rail belongs to Wallfacer. From `latere-ui` come only what all products
-  share: the account menu, the product switcher, the footer and the session.
+- The rail belongs to Wallfacer. Of `latere-ui` only the session is used.
+- Settings and Docs stand in the menu at the foot and not in the list, because
+  they are opened now and then, and the pages of the work all day. The button
+  says "Settings and docs" to somebody who is not signed in, so that they are
+  found without an account.
 - There is no status bar. What it showed stands where it belongs: the connection
   and the branches at the workspace, the counts at the Board.
 - The crumb is derived from the workspace and `nav.ts`. Pages do not write it.

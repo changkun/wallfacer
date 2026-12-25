@@ -44,7 +44,7 @@ If a task fails, its card says why; **Resume** and **Run again** try it again.
 
 ## Signing in
 
-Everything above works without an account. If you sign in to latere.ai, from the account menu at the bottom of the navigation, you can also:
+Everything above works without an account. If you sign in to latere.ai, from the menu at the bottom of the navigation, you can also:
 
 - open pull requests for tasks, over the GitHub connection of that account,
 - share comments on specs with others, over a [comment server of your own](plan.md#comments),

@@ -4,7 +4,7 @@ Wallfacer is configured through the Settings page, environment variables in `~/.
 
 ## Settings page
 
-Open Settings from the bottom of the sidebar or press `Cmd+,` (or `Ctrl+,`). The page has five tabs. A switch, a list or a number is saved as soon as it is changed; a number outside its range is refused beside its field. Only what was changed is sent, so an edit of `.env` made at the same time in another setting stays.
+Open **Settings** from the menu at the bottom of the navigation or press `Cmd+,` (or `Ctrl+,`). The page has five tabs. A switch, a list or a number is saved as soon as it is changed; a number outside its range is refused beside its field. Only what was changed is sent, so an edit of `.env` made at the same time in another setting stays.
 
 ### Execution tab
 
@@ -78,7 +78,7 @@ recreating its credential bundle; the reference alone is insufficient.
 
 ### Appearance tab
 
-- **Theme**: Light, Dark, or System (as the computer is). The account menu has the same choice; it is stored at `wallfacer-theme` in browser storage.
+- **Theme**: Light, Dark, or System (as the computer is). The menu at the bottom of the navigation has the same choice; it is stored at `wallfacer-theme` in browser storage.
 - **Colors**: named palettes for the whole console, in both themes. `Clay` (the clay accent on a neutral canvas) is the default; `Paper` is a cream canvas, and `Indigo`, `Amber`, `Rose`, and `Copper` are alternatives. Stored at `wallfacer-palette`; the choice is per browser.
 
 ### GitHub tab

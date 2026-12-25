@@ -6,7 +6,7 @@ import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
 import { control, serve, settle, show, stores } from '../../tests/page';
 import AppRail from './AppRail.vue';
-import { NAV_GROUPS } from './nav';
+import { TOP_PAGES, WORK_PAGES } from './nav';
 
 const task = (id: string, status: string) => ({ id, status, title: id, updated_at: '', created_at: '' }) as Task;
 
@@ -19,9 +19,18 @@ const rail = (props: { collapsed: boolean; connState?: string }, at = '/board') 
   show(AppRail, { pinia, props: { connState: 'ok', ...props }, at });
 
 describe('the rail', () => {
-  it('links every page and marks the one on screen', async () => {
+  it('has the search first, then Artifacts and Routines, and the other pages in a group below', async () => {
+    const { host } = await rail({ collapsed: false });
+    const groups = [...host.querySelectorAll('.rail-group')].map((g) => [...g.querySelectorAll('.nav-label')].map((l) => l.textContent));
+    expect(groups).toEqual([
+      ['Search', 'Artifacts', 'Routines'],
+      ['Chat', 'Plan', 'Whiteboard', 'Board', 'Agents', 'Mission Control', 'Analytics'],
+    ]);
+  });
+
+  it('links its pages and marks the one on screen', async () => {
     const { host } = await rail({ collapsed: false }, '/plan?spec=a.md');
-    for (const page of NAV_GROUPS.flatMap((g) => g.items)) {
+    for (const page of [...TOP_PAGES, ...WORK_PAGES]) {
       expect(host.querySelector(`[data-nav="${page.id}"]`)?.getAttribute('href')).toBe(page.to);
     }
     const current = [...host.querySelectorAll('[aria-current="page"]')].map((a) => a.getAttribute('data-nav'));

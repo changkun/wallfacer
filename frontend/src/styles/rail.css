@@ -63,53 +63,11 @@
   padding: 0;
 }
 .app-rail--fold .rail-name,
-.app-rail--fold .rail-search-label,
-.app-rail--fold .rail-search-hint,
 .app-rail--fold .rail-eyebrow,
 .app-rail--fold .nav-label,
+.app-rail--fold .nav-key,
 .app-rail--fold .nav-count {
   display: none;
-}
-
-/* palette trigger: a field-shaped button */
-.rail-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 32px;
-  padding: 0 8px 0 10px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-md);
-  background: var(--bg-sunk);
-  color: var(--ink-3);
-  font: inherit;
-  font-size: var(--fs-base);
-  cursor: pointer;
-  text-align: left;
-  transition:
-    border-color var(--dur-hover),
-    background var(--dur-hover),
-    color var(--dur-hover);
-}
-.rail-search:hover {
-  border-color: var(--rule-2);
-  background: var(--bg-card);
-  color: var(--ink);
-}
-.rail-search svg {
-  flex: none;
-}
-.rail-search-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.app-rail--fold .rail-search {
-  justify-content: center;
-  padding: 0;
 }
 
 /* nav */
@@ -128,12 +86,8 @@
   flex-direction: column;
   gap: 1px;
 }
-.rail-group--bottom {
-  margin-top: auto;
-}
 .rail-eyebrow {
-  letter-spacing: 0.16em;
-  padding: 0 8px 8px;
+  padding: 0 10px 6px;
 }
 .nav-btn {
   position: relative;
@@ -144,7 +98,7 @@
   min-height: 34px;
   padding: 0 10px;
   border: none;
-  border-radius: var(--r-row);
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--ink-2);
   font: inherit;
@@ -192,6 +146,11 @@
 .nav-count {
   margin-left: auto;
 }
+.nav-key {
+  flex: none;
+  font-size: var(--fs-10);
+  color: var(--ink-3);
+}
 .nav-dot {
   margin-left: auto;
   width: 7px;
@@ -229,7 +188,7 @@
   gap: 8px;
   min-width: 0;
   padding: 4px 10px;
-  border-radius: var(--r-row);
+  border-radius: var(--r-sm);
   color: var(--ink-2);
   font-size: 12px;
   line-height: 1.35;
@@ -276,24 +235,6 @@ a.rail-presence-item:hover {
   padding-top: 8px;
   border-top: 1px solid var(--rule);
 }
-/* latere-ui hides the name by the width of the window; here the rail decides. */
-.app-rail .lu-am-id {
-  display: flex;
-}
-/* The menu of latere-ui is as matte as the others here. */
-.app-rail .lu-am-dd {
-  background: var(--bg-card);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-.app-rail--fold .lu-am-id,
-.app-rail--fold .lu-am-chev {
-  display: none;
-}
-.app-rail--fold .lu-am-dd {
-  right: auto;
-  width: 260px;
-}
 
 /* --- Drawer below the phone breakpoint: the rail is never folded there, and it
    lies over its scrim (9). --- */
@@ -312,7 +253,7 @@ a.rail-presence-item:hover {
     box-shadow: var(--sh-pop);
   }
   .app-rail .rail-fold-btn,
-  .rail-search-hint {
+  .nav-key {
     display: none;
   }
 }

@@ -1,12 +1,13 @@
 <script setup lang="ts">
-// The rail: the workspace with its branches, the search, the pages, who is at
-// work, and the account. Below the phone breakpoint it is a drawer.
+// The rail: the workspace with its branches, the search and the pages, who is at
+// work, and the menu with Settings, Docs and the account. Below the phone
+// breakpoint it is a drawer.
 import { computed, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import AppIcon from '../ui/AppIcon.vue';
 import BrandMark from '../ui/BrandMark.vue';
 import { useLayer } from '../ui/layers';
-import { hint, keysOf } from '../ui/shortcuts';
+import { hint } from '../ui/shortcuts';
 import { useChatStore } from '../chat/chats';
 import { BOARD } from '../lib/links';
 import type { ConnState } from '../lib/useSse';
@@ -14,10 +15,11 @@ import { useAuthStore } from '../stores/auth';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
-import AccountControl from './AccountControl.vue';
+import AccountMenu from './AccountMenu.vue';
+import RailLink from './RailLink.vue';
 import WorkspaceBranches from './WorkspaceBranches.vue';
 import WorkspaceMenu from './WorkspaceMenu.vue';
-import { NAV_GROUPS, pageOf } from './nav';
+import { TOP_PAGES, WORK_PAGES, pageOf } from './nav';
 import { derivePresence } from './presence';
 import { useNewTasks } from './useNewTasks';
 
@@ -44,9 +46,6 @@ const presence = computed(() => derivePresence({
   me: auth.me,
   harness: config.server?.default_sandbox || 'claude',
 }).filter((p) => !folded.value || p.to));
-
-const signInOffered = computed(() => config.server?.auth_enabled === true);
-watch(signInOffered, (on) => { if (on && !auth.loaded) void auth.fetchMe(); }, { immediate: true });
 
 const rail = ref<HTMLElement | null>(null);
 const closeDrawer = () => { ui.railOpen = false; };
@@ -76,29 +75,26 @@ watch(() => route.fullPath, closeDrawer);
       <WorkspaceBranches v-if="!collapsed || ui.railOpen" />
     </div>
 
-    <button
-      type="button" class="rail-search" :title="`Search and run commands (${hint('palette')})`"
-      aria-label="Search and run commands" @click="closeDrawer(); ui.showPalette = true"
-    >
-      <AppIcon name="search" :size="14" />
-      <span class="rail-search-label">Search or command</span>
-      <kbd class="key rail-search-hint">{{ keysOf('palette').join('') }}</kbd>
-    </button>
-
     <nav class="rail-nav" aria-label="Pages">
-      <div v-for="group in NAV_GROUPS" :key="group.label ?? 'bottom'" class="rail-group" :class="{ 'rail-group--bottom': group.pin === 'bottom' }">
-        <div v-if="group.label" class="eyebrow rail-eyebrow">{{ group.label }}</div>
-        <RouterLink
-          v-for="item in group.items" :key="item.id" :to="item.to" class="nav-btn" :class="{ active: page === item.id }"
-          :aria-current="page === item.id ? 'page' : undefined" :title="collapsed ? item.label : undefined" :data-nav="item.id"
+      <div class="rail-group">
+        <button
+          type="button" class="nav-btn" :title="`Search and run commands (${hint('palette')})`"
+          aria-label="Search and run commands" @click="closeDrawer(); ui.showPalette = true"
         >
-          <span class="nav-ico"><AppIcon :name="item.icon" /></span>
-          <span class="nav-label">{{ item.label }}</span>
+          <span class="nav-ico"><AppIcon name="search" /></span>
+          <span class="nav-label">Search</span>
+          <kbd class="nav-key">{{ hint('palette') }}</kbd>
+        </button>
+        <RailLink v-for="item in TOP_PAGES" :key="item.id" :item="item" :current="page === item.id" :folded="folded" />
+      </div>
+      <div class="rail-group">
+        <div class="eyebrow rail-eyebrow">Workspace</div>
+        <RailLink v-for="item in WORK_PAGES" :key="item.id" :item="item" :current="page === item.id" :folded="folded">
           <template v-if="item.id === 'board'">
             <span v-if="boardCount.total > 0" class="count nav-count" :title="boardCount.text" :aria-label="boardCount.text">{{ boardCount.total }}</span>
             <span v-else-if="hasNewTasks" class="nav-dot" title="New tasks" aria-label="New tasks" />
           </template>
-        </RouterLink>
+        </RailLink>
       </div>
     </nav>
 
@@ -117,8 +113,8 @@ watch(() => route.fullPath, closeDrawer);
       </component>
     </div>
 
-    <div v-if="signInOffered" class="rail-foot">
-      <AccountControl />
+    <div class="rail-foot">
+      <AccountMenu :collapsed="folded" />
     </div>
   </aside>
 </template>

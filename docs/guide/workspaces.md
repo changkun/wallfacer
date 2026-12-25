@@ -62,7 +62,7 @@ The task works on a copy of the folder, with a git repository only for keeping t
 
 With a connection to GitHub, a task can open a pull request, show its state and comment on it. The connection belongs to your latere.ai account and is set up there once:
 
-1. Sign in to latere.ai, from the account menu or under Settings › GitHub.
+1. Sign in to latere.ai, from the menu at the bottom of the navigation or under Settings › GitHub.
 2. Follow **Connect at latere.ai** on the same page, and choose the repositories.
 3. Come back and press **Check again**.
 

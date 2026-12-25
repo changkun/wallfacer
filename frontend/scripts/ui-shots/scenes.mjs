@@ -177,7 +177,7 @@ export const SCENES = {
   'first-start': {
     at: '/board', before: steps(answers('**/api/config', { workspaces: [], workspace_id: '' }), answers('**/api/workspaces', { workspaces: [] })),
   },
-  account: { at: '/board', open: press(/Sign in via/), wide: true },
+  account: { at: '/board', open: press(/^Settings and docs/), wide: true },
   folded: { at: '/board', open: press('Narrow the navigation'), wide: true },
   navigation: { at: '/board', open: press('Open the navigation'), narrow: true },
 };
