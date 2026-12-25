@@ -186,7 +186,7 @@ describe('a new workspace', () => {
 
   it('lists the folders of the server where there is no folder dialog', async () => {
     serve({
-      'POST /api/workspaces/pick-folder': new Refusal(501, 'no desktop'),
+      'POST /api/workspaces/pick-folder': new Refusal(501, 'no desktop', 'folder_picker_unavailable'),
       'GET /api/workspaces/browse': { path: '/srv', entries: [{ name: 'app', path: '/srv/app', is_git_repo: true }, { name: '.cache', path: '/srv/.cache', is_git_repo: false }] },
     });
     const { host } = await show(NewWorkspaceForm, { pinia });
