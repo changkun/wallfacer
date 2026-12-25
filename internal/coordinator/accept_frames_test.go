@@ -265,6 +265,38 @@ func (l *pipeListener) dial(context.Context, string, string) (net.Conn, error) {
 	return l.client, nil
 }
 
+// connectOverPipe connects to handle over a network in memory, for a test on a
+// synthetic clock. Everything that it starts ends with the test.
+func connectOverPipe(t *testing.T, handle http.HandlerFunc) (*websocket.Conn, *pipeListener) {
+	t.Helper()
+	ln := &pipeListener{conns: make(chan net.Conn), done: make(chan struct{})}
+	srv := &http.Server{Handler: handle}
+	go func() { _ = srv.Serve(ln) }()
+	transport := &http.Transport{DialContext: ln.dial}
+	conn, _, err := websocket.Dial(t.Context(), "ws://coordinator/", &websocket.DialOptions{HTTPClient: &http.Client{Transport: transport}})
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = conn.CloseNow()
+		transport.CloseIdleConnections()
+		_ = srv.Close()
+	})
+	return conn, ln
+}
+
+// answerPings reads from conn until it ends, which is what answers pings.
+func answerPings(t *testing.T, conn *websocket.Conn) {
+	t.Helper()
+	go func() {
+		for {
+			if _, _, err := conn.Read(t.Context()); err != nil {
+				return
+			}
+		}
+	}()
+}
+
 // TestCoordinator_SilentPeerIsDropped holds the liveness rule on a synthetic
 // clock: a peer that answers pings stays registered however long it says
 // nothing, and one that stops answering is dropped once a ping has gone
@@ -273,25 +305,11 @@ func TestCoordinator_SilentPeerIsDropped(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		reg := NewRegistry()
 		coord := NewCoordinator(reg)
-		ln := &pipeListener{conns: make(chan net.Conn), done: make(chan struct{})}
-		srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, ln := connectOverPipe(t, func(w http.ResponseWriter, r *http.Request) {
 			coord.HandleWS(w, r.WithContext(auth.WithIdentity(r.Context(), &auth.Identity{Sub: "u_1", OrgID: "org_1"})))
-		})}
-		go func() { _ = srv.Serve(ln) }()
-
-		transport := &http.Transport{DialContext: ln.dial}
-		conn, _, err := websocket.Dial(t.Context(), "ws://coordinator/", &websocket.DialOptions{HTTPClient: &http.Client{Transport: transport}})
-		if err != nil {
-			t.Fatalf("dial: %v", err)
-		}
+		})
 		writeFrame(t, conn, servingManifest(testRepo))
-
-		// Reading is what answers pings.
-		readDone := make(chan struct{})
-		go func() {
-			defer close(readDone)
-			_, _, _ = conn.Read(t.Context())
-		}()
+		answerPings(t, conn)
 		registered := func() bool { synctest.Wait(); return len(reg.InstancesForRemote(testRepo)) == 1 }
 
 		time.Sleep(10*livenessTimeout + time.Second)
@@ -310,10 +328,6 @@ func TestCoordinator_SilentPeerIsDropped(t *testing.T) {
 		if registered() {
 			t.Error("a silent peer is still registered after the liveness timeout")
 		}
-		_ = conn.CloseNow()
-		<-readDone
-		transport.CloseIdleConnections()
-		_ = srv.Close()
 	})
 }
 

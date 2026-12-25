@@ -62,8 +62,25 @@ func (c *Coordinator) HandleWS(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	principal := Principal{Sub: ident.Sub, OrgID: ident.OrgID}
+	c.Serve(w, r, Peer{Sub: ident.Sub, OrgID: ident.OrgID})
+}
 
+// A Peer is whom an instance connects for.
+type Peer struct {
+	Principal
+	// Still reports whether the instance may stay connected. It is asked before
+	// each change that the instance sends and at each ping, because a connection
+	// outlives the check it began with: somebody who was removed from an
+	// organization changes nothing any more, and hears of it for one ping
+	// interval at most. Without it the peer stays until the connection ends.
+	Still func(ctx context.Context) bool
+}
+
+func (p Peer) still(ctx context.Context) bool { return p.Still == nil || p.Still(ctx) }
+
+// Serve connects the instance that sent r, for a peer that the caller has
+// checked.
+func (c *Coordinator) Serve(w http.ResponseWriter, r *http.Request, p Peer) {
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
 		// The dialer is a programmatic wallfacer instance authenticated by its
 		// bearer JWT, not a browser, so there is no Origin to check (this is not
@@ -76,24 +93,24 @@ func (c *Coordinator) HandleWS(w http.ResponseWriter, r *http.Request) {
 
 	connCtx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	c.serve(connCtx, cancel, conn, principal)
+	c.serve(connCtx, cancel, conn, p)
 }
 
 // serve runs one connection: read the manifest, register, then pump frames
 // until the socket closes or the peer goes silent.
-func (c *Coordinator) serve(ctx context.Context, cancel context.CancelFunc, conn *websocket.Conn, p Principal) {
+func (c *Coordinator) serve(ctx context.Context, cancel context.CancelFunc, conn *websocket.Conn, p Peer) {
 	m, err := c.readManifest(ctx, conn)
 	if err != nil {
 		_ = conn.Close(websocket.StatusPolicyViolation, "manifest required")
 		return
 	}
 
-	inst := Instance{Principal: p, Manifest: m, Conn: &wsSender{conn: conn, ctx: ctx}}
+	inst := Instance{Principal: p.Principal, Manifest: m, Conn: &wsSender{conn: conn, ctx: ctx}}
 	reg := c.reg.Join(inst)
 	defer c.reg.LeaveRegistration(reg)
 	defer func() { _ = conn.Close(websocket.StatusNormalClosure, "bye") }()
 
-	go c.pinger(ctx, cancel, conn)
+	go c.pinger(ctx, cancel, conn, p)
 
 	// Push the comment threads for the repos this instance serves, so a freshly
 	// connected board has its comments without a separate fetch.
@@ -109,7 +126,11 @@ func (c *Coordinator) serve(ctx context.Context, cancel context.CancelFunc, conn
 		if typ != websocket.MessageText {
 			continue
 		}
-		c.dispatch(ctx, p, m.InstanceID, data)
+		if !p.still(ctx) {
+			_ = conn.Close(websocket.StatusPolicyViolation, "no longer allowed")
+			return
+		}
+		c.dispatch(ctx, p.Principal, m.InstanceID, data)
 	}
 }
 
@@ -197,9 +218,10 @@ func (c *Coordinator) dispatchComment(ctx context.Context, p Principal, raw []by
 }
 
 // pinger drives liveness: it pings the peer every pingInterval and cancels the
-// connection if a ping is not answered within livenessTimeout, which unblocks
-// the read loop and drops the instance from the registry.
-func (c *Coordinator) pinger(ctx context.Context, cancel context.CancelFunc, conn *websocket.Conn) {
+// connection if a ping is not answered within livenessTimeout or the peer may no
+// longer take part, which unblocks the read loop and drops the instance from the
+// registry.
+func (c *Coordinator) pinger(ctx context.Context, cancel context.CancelFunc, conn *websocket.Conn, p Peer) {
 	t := time.NewTicker(pingInterval)
 	defer t.Stop()
 	for {
@@ -210,7 +232,7 @@ func (c *Coordinator) pinger(ctx context.Context, cancel context.CancelFunc, con
 			pctx, pcancel := context.WithTimeout(ctx, livenessTimeout)
 			err := conn.Ping(pctx)
 			pcancel()
-			if err != nil {
+			if err != nil || !p.still(ctx) {
 				cancel()
 				return
 			}
