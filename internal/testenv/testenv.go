@@ -28,11 +28,13 @@ package testenv
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -102,7 +104,23 @@ const isolatedHomeVar = "WALLFACER_TESTENV_HOME"
 // A test binary started by an isolated test process runs its tests in the
 // isolation it inherited: see isolatedHomeVar.
 func RunIsolated(m *testing.M) int {
+	if runtime.GOOS == "windows" {
+		if err := forgetOpenedFiles(); err != nil {
+			_, _ = fmt.Fprintf(os.Stderr, "testenv: %v; go test takes longer to end\n", err)
+		}
+	}
 	return runIsolated(m.Run, os.Stderr)
+}
+
+// forgetOpenedFiles turns off the record of the files that the tests open and
+// ask for. With it the go command decides whether a result can be used again, and
+// for that resolves each path when the tests are over. The tests of the handlers
+// touch a quarter of a million, which takes Windows more than ten minutes.
+func forgetOpenedFiles() error {
+	if !flag.Parsed() {
+		flag.Parse()
+	}
+	return flag.Set("test.testlogfile", "")
 }
 
 func runIsolated(run func() int, stderr io.Writer) int {

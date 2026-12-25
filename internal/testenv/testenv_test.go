@@ -6,6 +6,7 @@ package testenv
 import (
 	"bytes"
 	"errors"
+	"flag"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -214,5 +215,20 @@ func TestRunIsolatedDoesNotTrustAStaleMarker(t *testing.T) {
 	}
 	if _, err := os.Stat(home); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("isolated home %s still exists after the run: %v", home, err)
+	}
+}
+
+func TestForgetOpenedFiles(t *testing.T) {
+	record := flag.Lookup("test.testlogfile")
+	was := record.Value.String()
+	t.Cleanup(func() { _ = record.Value.Set(was) })
+	if err := record.Value.Set(filepath.Join(t.TempDir(), "log")); err != nil {
+		t.Fatal(err)
+	}
+	if err := forgetOpenedFiles(); err != nil {
+		t.Fatal(err)
+	}
+	if now := record.Value.String(); now != "" {
+		t.Errorf("the files are still recorded, in %s", now)
 	}
 }
