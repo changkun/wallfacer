@@ -18,6 +18,7 @@ import (
 	"github.com/coder/websocket"
 
 	"latere.ai/x/wallfacer/internal/constants"
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // livePage is the page at the other end of a live connection.
@@ -80,7 +81,7 @@ func (p *livePage) until(done func() bool) {
 			continue
 		}
 		var note liveNote
-		if err := json.Unmarshal(data, &note); err != nil {
+		if err := json.Unmarshal(data, &note, jsonopt.Read); err != nil {
 			p.t.Fatal(err)
 		}
 		switch {
