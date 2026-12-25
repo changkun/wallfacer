@@ -226,6 +226,9 @@ func isolate(root string) error {
 		{"XDG_CACHE_HOME", filepath.Join(root, ".cache")},
 		{"AppData", filepath.Join(root, "AppData", "Roaming")},
 		{"LocalAppData", filepath.Join(root, "AppData", "Local")},
+		// A test binary built with the race detector sleeps a second before it
+		// exits, once for every child a test starts from it.
+		{"GORACE", strings.TrimSpace(os.Getenv("GORACE") + " atexit_sleep_ms=0")},
 	}
 	for _, kv := range vars {
 		if err := os.Setenv(kv[0], kv[1]); err != nil {

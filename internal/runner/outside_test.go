@@ -199,9 +199,8 @@ func newBench(t *testing.T, workspaces []string, rules []rule, configure ...func
 		HostClaudeBinary: self, HostCodexBinary: self, AgentNice: -1,
 	}
 	b.cfg.EnvFile = filepath.Join(root, ".env")
-	// The agents get the lines of the env file as variables. A binary built with
-	// the race detector would sleep a second before it exits.
-	writeFile(t, b.cfg.EnvFile, agentDirVar+"="+b.dir+"\nGORACE=atexit_sleep_ms=0\n")
+	// The agents get the lines of the env file as variables.
+	writeFile(t, b.cfg.EnvFile, agentDirVar+"="+b.dir+"\n")
 	for _, c := range configure {
 		c(&b.cfg)
 	}

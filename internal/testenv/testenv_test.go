@@ -21,7 +21,7 @@ import (
 // run, which is the one that makes a home of its own.
 func restoreEnvAfter(t *testing.T) {
 	t.Helper()
-	for _, k := range append([]string{"HOME", "USERPROFILE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "AppData", "LocalAppData", "PATH"}, goEnvVars...) {
+	for _, k := range append([]string{"HOME", "USERPROFILE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "AppData", "LocalAppData", "GORACE", "PATH"}, goEnvVars...) {
 		t.Setenv(k, os.Getenv(k))
 	}
 	t.Setenv(isolatedHomeVar, "")
