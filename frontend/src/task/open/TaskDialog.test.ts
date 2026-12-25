@@ -3,6 +3,7 @@ import { defineComponent, h, ref } from 'vue';
 import { Refusal, alerts, control, fill, key, press, serve, settle, show, stores } from '../../../tests/page';
 import { aTask } from '../../../tests/task';
 import type { TaskEvent, TaskRecord } from '../../api/types';
+import { useConfigStore } from '../../stores/config';
 import { useTaskStore } from '../../stores/tasks';
 import TaskDialogs from '../TaskDialogs.vue';
 import TaskDialog from './TaskDialog.vue';
@@ -42,6 +43,18 @@ async function open(over: Partial<TaskRecord> = {}, answers: Record<string, unkn
 }
 
 describe('the open task', () => {
+  it('leads to its spec, in the folder that the spec is in', async () => {
+    useConfigStore().$patch({ server: { workspaces: ['/api', '/web'] } as never });
+    await open({ spec_source_path: 'specs/login.md', spec_source_folder: '/web' });
+    expect(control('login').getAttribute('href')).toBe('/plan?spec=specs/login.md&folder=/web');
+  });
+
+  it('leads to its spec by the path alone, when the folder is not part of the workspace any more', async () => {
+    useConfigStore().$patch({ server: { workspaces: ['/api', '/new'] } as never });
+    await open({ spec_source_path: 'specs/login.md', spec_source_folder: '/web' });
+    expect(control('login').getAttribute('href')).toBe('/plan?spec=specs/login.md');
+  });
+
   it('shows what goes on while an agent works, and what it said once it has stopped', async () => {
     await open({ status: 'in_progress' });
     expect(tabs()).toEqual(['Overview', '*Activity', 'Changes', 'Verification', 'History', 'Timeline']);

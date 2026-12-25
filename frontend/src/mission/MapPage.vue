@@ -80,8 +80,7 @@ const critical = computed(() => graph.value.critical.flatMap((id) => {
 const selected = ref<string | null>(null);
 const selectedNode = computed(() => graph.value.nodes.find((n) => n.id === selected.value) ?? null);
 
-/** The graph does not name the folder of a spec, so it is the first that has the path. */
-const specOf = (node: GraphNode) => (node.kind === 'spec' ? specs.find(node.ref) : undefined);
+const specOf = (node: GraphNode) => (node.kind === 'spec' ? specs.find(node.ref, node.workspace) : undefined);
 const openSpec = shallowRef<Spec | null>(null);
 const openTaskId = ref<string | null>(null);
 const openTask = computed(() => (openTaskId.value ? tasks.find(openTaskId.value) ?? null : null));
@@ -142,7 +141,7 @@ watch(() => config.foldersKey, (_now, before) => {
         <aside class="mission__side" aria-label="Details">
           <NodeDetails
             v-if="selectedNode" :key="selectedNode.id" :node="selectedNode" :graph="graph" :spec="specOf(selectedNode)" @select="selected = $event"
-            @open="open(selectedNode)" @plan="plan(selectedNode.ref, specOf(selectedNode)?.workspace)" @discuss="discuss(selectedNode.ref, specOf(selectedNode)?.workspace)" @changed="answer.reload()"
+            @open="open(selectedNode)" @plan="plan(selectedNode.ref, selectedNode.workspace)" @discuss="discuss(selectedNode.ref, selectedNode.workspace)" @changed="answer.reload()"
           />
           <p v-else class="mission__hint">Select a spec or a task to see what it depends on and what can be done with it.</p>
           <StateFilter :states="states" :hidden="hidden" @toggle="toggle" />

@@ -368,6 +368,10 @@ type Task struct {
 	// directly on the board. Enables reverse navigation from task → spec.
 	SpecSourcePath string `json:"spec_source_path,omitempty"`
 
+	// SpecSourceFolder is the workspace folder that SpecSourcePath is relative
+	// to. Empty when the task does not say it.
+	SpecSourceFolder string `json:"spec_source_folder,omitempty"`
+
 	// DependsOn lists UUIDs of tasks that must all reach TaskStatusDone
 	// before this task is eligible for auto-promotion.
 	// Nil/empty means no dependencies (backward-compatible default).

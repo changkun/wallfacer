@@ -390,7 +390,7 @@ export type GraphEdgeKind = 'containment' | 'dispatch' | 'spec_dep' | 'task_dep'
 
 /** Node is one vertex of the unified graph. */
 export interface GraphNode {
-  /** "spec:<path>" or "task:<uuid>" */
+  /** "spec:<path>" or "task:<uuid>"; see SpecID */
   id: string;
   /** spec | task */
   kind: GraphNodeKind;
@@ -400,6 +400,8 @@ export interface GraphNode {
   status: string;
   /** spec path or task id, for deep-jumps + actions */
   ref: string;
+  /** the folder that the path of a spec is relative to */
+  workspace?: string;
   /** tree depth hint (specs); 0 for tasks */
   depth: number;
   available_actions?: string[];
@@ -1085,6 +1087,11 @@ export interface Task {
    * directly on the board. Enables reverse navigation from task → spec.
    */
   spec_source_path?: string;
+  /**
+   * SpecSourceFolder is the workspace folder that SpecSourcePath is relative
+   * to. Empty when the task does not say it.
+   */
+  spec_source_folder?: string;
   /**
    * DependsOn lists UUIDs of tasks that must all reach TaskStatusDone
    * before this task is eligible for auto-promotion.

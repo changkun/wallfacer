@@ -138,12 +138,13 @@ func dispatchedTasks(plan spec.DispatchPlan) []store.TaskCreateOptions {
 			tags = append(tags, track)
 		}
 		options[i] = store.TaskCreateOptions{
-			ID:             p.TaskID,
-			Prompt:         p.Spec.Body,
-			Timeout:        60,
-			Tags:           tags,
-			SpecSourcePath: p.File.Path,
-			DependsOn:      p.WaitsFor,
+			ID:               p.TaskID,
+			Prompt:           p.Spec.Body,
+			Timeout:          60,
+			Tags:             tags,
+			SpecSourcePath:   p.File.Path,
+			SpecSourceFolder: p.File.Folder,
+			DependsOn:        p.WaitsFor,
 		}
 	}
 	return options
