@@ -30,15 +30,9 @@ type Result struct {
 	Message  string   `json:"message"`  // human-readable description
 }
 
-// ValidateSpec runs all per-spec validation rules and returns all violations.
-// The repoRoot is used to resolve depends_on and affects paths on disk.
-// isLeaf indicates whether the spec has no children in the tree.
-func ValidateSpec(s *Spec, repoRoot string, isLeaf bool) []Result {
-	return validateSpec(s, repoRoot, isLeaf, nil)
-}
-
-// validateSpec is ValidateSpec for a spec of tree, which may be nil. A
-// dependency found in tree exists, wherever the specs directory lies.
+// validateSpec runs the rules that concern one spec. depends_on and affects are
+// looked up below repoRoot; a dependency found in tree, which may be nil, exists
+// wherever the specs directory lies. isLeaf says that the spec has no children.
 func validateSpec(s *Spec, repoRoot string, isLeaf bool, tree *Tree) []Result {
 	var results []Result
 

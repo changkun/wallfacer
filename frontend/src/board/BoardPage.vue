@@ -1,431 +1,121 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, nextTick, watch, markRaw } from 'vue';
+// The board, with the files of the workspace beside it and the open task on
+// top. An open file takes the board's place under a tab of its own.
+import { computed, markRaw, onMounted, onUnmounted, ref, toRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import draggable from 'vuedraggable';
-import { useConfigStore } from '../stores/config';
+import { BOARD_TAB_ID, useEditorTabsStore } from '../files/editorTabs';
+import EditorTabStrip from '../files/EditorTabStrip.vue';
+import ExplorerPanel from '../files/ExplorerPanel.vue';
+import FileEditor from '../files/FileEditor.vue';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
-import { api } from '../api/client';
-import TaskCard from './TaskCard.vue';
-import TaskComposer from './TaskComposer.vue';
+import EditTaskDialog from '../task/EditTaskDialog.vue';
+import NewTaskDialog from '../task/NewTaskDialog.vue';
 import TaskDetail from '../task/TaskDetail.vue';
+import { reason } from '../ui/action';
+import { useDialogStore } from '../ui/dialog';
+import LoadState from '../ui/LoadState.vue';
+import { useBoardStore } from './board';
 import BoardActions from './BoardActions.vue';
-import ExplorerPanel from '../files/ExplorerPanel.vue';
-import EditorTabStrip from '../files/EditorTabStrip.vue';
-import FileEditor from '../files/FileEditor.vue';
-import TrashModal from './TrashModal.vue';
-import { useEditorTabsStore, BOARD_TAB_ID } from '../files/editorTabs';
-import { sortBacklog, loadBacklogSortMode, saveBacklogSortMode, type BacklogSortMode } from './backlogSort';
-import type { Task } from '../api/types';
+import BoardColumns from './BoardColumns.vue';
+import EmptyBoard from './EmptyBoard.vue';
+import TrashDialog from './TrashDialog.vue';
 
-// Empty-board composer dismissal, remembered for the tab session (survives SPA
-// route remounts but clears on tab close). Mirrors ui/js/board-composer.js's
-// _dismissedForSession flag.
-const COMPOSER_DISMISS_KEY = 'wallfacer-empty-composer-dismissed';
-function readComposerDismissed(): boolean {
-  try { return typeof sessionStorage !== 'undefined' && sessionStorage.getItem(COMPOSER_DISMISS_KEY) === '1'; }
-  catch { return false; }
-}
-const composerDismissed = ref(readComposerDismissed());
-function dismissComposer() {
-  composerDismissed.value = true;
-  try { sessionStorage.setItem(COMPOSER_DISMISS_KEY, '1'); } catch { /* ignore */ }
-}
-
-const config = useConfigStore();
-const store = useTaskStore();
-const ui = useUiStore();
-
-// The board's topbar controls live in BoardActions; the bar renders them while
-// this page is on screen.
-const boardActions = markRaw(BoardActions);
-onMounted(() => ui.setTopbarActions(boardActions));
-onUnmounted(() => ui.clearTopbarActions(boardActions));
-const editorTabs = useEditorTabsStore();
-// A new task is written on the board, not beside an open file.
-watch(() => ui.newTask, (on) => { if (on) editorTabs.activeId = BOARD_TAB_ID; }, { immediate: true });
 const route = useRoute();
 const router = useRouter();
+const tasks = useTaskStore();
+const board = useBoardStore();
+const ui = useUiStore();
+const dialog = useDialogStore();
+const files = useEditorTabsStore();
 
-// Board automation popover (restores the legacy on-board toggle menu).
-// Track the open task by id, not by a held object reference. A `task-updated`
-// SSE delta replaces the task object in the store (stores/tasks.ts updateTask),
-// so a captured reference goes stale and the detail panel would keep rendering
-// the old status — no visual feedback on Start/Done/etc. Deriving from the
-// store keeps the open panel live as the task transitions.
-const selectedTaskId = ref<string | null>(null);
-const selectedTask = computed<Task | null>(() =>
-  selectedTaskId.value ? store.tasks.find((t) => t.id === selectedTaskId.value) ?? null : null,
-);
-// Optional tab to open the detail modal on, carried via ?tab= (command-palette
-// tab-switch jumps). Read once when the task opens.
-const initialTab = computed(() => (typeof route.query.tab === 'string' ? route.query.tab : ''));
+const controls = markRaw(BoardActions);
+onMounted(() => { ui.setTopbarActions(controls); void files.restore(); });
+onUnmounted(() => ui.clearTopbarActions(controls));
+// A new task is written on the board, not beside an open file.
+watch(() => ui.newTask, (on) => { if (on) files.activeId = BOARD_TAB_ID; }, { immediate: true });
 
-// Open the detail modal for ?task=<id> so the command palette (and deep links)
-// can surface a task. Resolves the id against the loaded task list.
-function syncSelectedFromQuery() {
-  const id = typeof route.query.task === 'string' ? route.query.task : '';
-  if (!id) { selectedTaskId.value = null; return; }
-  if (selectedTaskId.value === id) return;
-  if (store.tasks.some((x) => x.id === id)) selectedTaskId.value = id;
+const list = {
+  data: computed({ get: () => (tasks.loaded ? tasks.tasks : undefined), set: () => {} }),
+  error: toRef(tasks, 'error'),
+  loading: computed({ get: () => !tasks.loaded && !tasks.error, set: () => {} }),
+  reload: tasks.refresh,
+};
+
+const DISMISSED_KEY = 'wallfacer-empty-composer-dismissed';
+const dismissed = ref(readDismissed());
+function readDismissed(): boolean {
+  try { return sessionStorage.getItem(DISMISSED_KEY) === '1'; } catch { return false; }
 }
-
-function closeDetail() {
-  selectedTaskId.value = null;
-  if (route.query.task || route.query.tab) {
-    const q = { ...route.query };
-    delete q.task; delete q.tab;
-    void router.replace({ path: route.path, query: q });
-  }
+function dismiss() {
+  dismissed.value = true;
+  try { sessionStorage.setItem(DISMISSED_KEY, '1'); } catch { /* Then it is shown again after a reload. */ }
 }
+const isEmpty = computed(() => Object.values(board.columns).every((c) => !c.all.length));
 
-const backlogSortMode = ref<BacklogSortMode>(loadBacklogSortMode());
-const displayedBacklog = computed(() => sortBacklog(store.backlog, backlogSortMode.value));
-function toggleBacklogSort() {
-  backlogSortMode.value = backlogSortMode.value === 'impact' ? 'manual' : 'impact';
-  saveBacklogSortMode(backlogSortMode.value);
+// The open task is in the address, so that it can be linked to and the back
+// button closes it.
+const text = (value: unknown) => (typeof value === 'string' ? value : '');
+const openId = computed(() => text(route.query.task));
+const openTask = computed(() => (openId.value ? tasks.find(openId.value) : null));
+function close() {
+  const { task: _task, tab: _tab, ...rest } = route.query;
+  void router.replace({ path: route.path, query: rest });
 }
-
-const doneCost = computed(() =>
-  store.done.reduce((sum, t) => sum + (t.usage?.cost_usd || 0), 0),
-);
-
-const doneInputTokens = computed(() =>
-  store.done.reduce((sum, t) => sum + (t.usage?.input_tokens || 0), 0),
-);
-
-const doneOutputTokens = computed(() =>
-  store.done.reduce((sum, t) => sum + (t.usage?.output_tokens || 0), 0),
-);
-
-const doneStats = computed(() => {
-  const i = doneInputTokens.value;
-  const o = doneOutputTokens.value;
-  const c = doneCost.value;
-  if (!i && !o && !c) return '';
-  return `${i.toLocaleString()} in / ${o.toLocaleString()} out / $${c.toFixed(2)}`;
-});
-
-// In-Progress "max N" cap. The live /api/config omits max_parallel, so the
-// authoritative value is /api/env's max_parallel_tasks, with an optional
-// per-group override from config.workspace_groups[].max_parallel. Mirrors the
-// old ui/js render.js + workspace.js read path.
-const envMaxParallel = ref<number>(0);
-const maxParallel = computed<string | number>(() => {
-  const cfg = config.server;
-  const activeKey = cfg?.active_groups?.[0]?.key;
-  const group = cfg?.workspace_groups?.find((g) => g.key === activeKey);
-  // A per-group override of 0 is a deliberate "unlimited" setting.
-  if (group?.max_parallel === 0) return '∞';
-  if (group?.max_parallel != null) return group.max_parallel;
-  if (envMaxParallel.value > 0) return envMaxParallel.value;
-  return cfg?.max_parallel ?? 5;
-});
-
-// Empty-state composer: when the whole board is empty (no tasks across
-// every column, archived or not), show a centered prompt + auto-expanded
-// composer instead of the four columns. Mirrors ui/js/board-composer.js's
-// #board-empty-composer slot.
-const isEmptyBoard = computed(() => store.tasks.length === 0 && !store.loading);
-
-async function archiveAllDone() {
-  await api('POST', '/api/tasks/archive-done');
-}
-
-// ── Mobile column navigation ──────────────────────────────────────
-// On narrow screens the board is a horizontal snap-scroll; this pill bar jumps
-// between columns and tracks the visible one via IntersectionObserver. Mirrors
-// ui/js/utils.js initMobileColNav.
-const MOBILE_COLS = ['Backlog', 'In Progress', 'Waiting', 'Done'];
-const activeCol = ref(0);
-let colObserver: IntersectionObserver | null = null;
-
-function boardColumns(): HTMLElement[] {
-  const board = document.getElementById('board');
-  return board ? Array.from(board.querySelectorAll<HTMLElement>('.col')) : [];
-}
-function scrollToColumn(i: number) {
-  boardColumns()[i]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' });
-}
-function setupColObserver() {
-  colObserver?.disconnect();
-  const board = document.getElementById('board');
-  const cols = boardColumns();
-  if (!board || cols.length === 0) return;
-  colObserver = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        const idx = cols.indexOf(e.target as HTMLElement);
-        if (idx >= 0) activeCol.value = idx;
-      }
-    },
-    { root: board, threshold: 0.5 },
-  );
-  cols.forEach((c) => colObserver!.observe(c));
-}
-
-onMounted(async () => {
-  editorTabs.restore(); // rebuild any open-file tabs from a prior page (once)
-  if (!store.tasks.length) await store.fetchTasks({ includeArchived: ui.showArchived });
-  if (!config.server) await config.load();
+watch(openId, async (id) => {
+  if (!id) return;
+  let problem = 'There is no such task in this workspace. It may have been deleted, or it belongs to another one.';
   try {
-    const env = await api<{ max_parallel_tasks?: number }>('GET', '/api/env');
-    if (typeof env.max_parallel_tasks === 'number') envMaxParallel.value = env.max_parallel_tasks;
-  } catch { /* env optional; fall back to config/default */ }
-  syncSelectedFromQuery();
-  await nextTick();
-  setupColObserver();
-});
-onUnmounted(() => colObserver?.disconnect());
-// Re-attach the observer when the board grid (re)appears, e.g. after the empty
-// state clears once the first task lands.
-watch(isEmptyBoard, () => { void nextTick(setupColObserver); });
-
-// Open/replace the detail modal whenever ?task= changes (command palette,
-// deep links) or once the task list arrives.
-watch(() => route.query.task, syncSelectedFromQuery);
-watch(() => store.tasks.length, syncSelectedFromQuery);
-
-// Toggling "Show archived" needs a server round-trip — the server only
-// returns archived rows when include_archived=true (see internal/handler/
-// tasks.go). Without this re-fetch the in-memory list stays archive-less
-// and the toggle does nothing.
-watch(
-  () => ui.showArchived,
-  async (enabled) => {
-    await store.fetchTasks({ includeArchived: enabled });
-  },
-);
-
-function selectTask(t: Task) {
-  selectedTaskId.value = t.id;
-}
-
-async function onBacklogChange(evt: { moved?: { element: Task } }) {
-  if (evt.moved) {
-    const ids = store.backlog.map(t => t.id);
-    // Optimistic: write the new positions into the local store before
-    // the SSE delta arrives so the order doesn't flicker back.
-    ids.forEach((id, i) => store.patchTaskLocal(id, { position: i }));
-    for (let i = 0; i < ids.length; i++) {
-      api('PATCH', `/api/tasks/${ids[i]}`, { position: i });
-    }
+    // Asked again when the workspace was switched before the answer came.
+    while (openId.value === id && tasks.find(id) === undefined) await tasks.load(id);
+  } catch (e) {
+    problem = reason(e);
   }
-}
+  if (openId.value !== id || tasks.find(id)) return;
+  close();
+  await dialog.alert(problem, 'The task cannot be opened');
+}, { immediate: true });
+// Deleted, or left behind in another workspace, while it was open.
+watch(openTask, (task, before) => { if (!task && before && before.id === openId.value) close(); });
 
-async function onInProgressAdd(evt: { added?: { element: Task } }) {
-  if (evt.added) {
-    // Optimistic: flip the status locally so the card stays in
-    // In Progress while the PATCH is in flight. Server SSE will
-    // re-confirm; a failed PATCH rolls it back via the next fetch.
-    store.patchTaskLocal(evt.added.element.id, { status: 'in_progress' });
-    try {
-      await api('PATCH', `/api/tasks/${evt.added.element.id}`, { status: 'in_progress' });
-    } catch {
-      store.patchTaskLocal(evt.added.element.id, { status: 'backlog' });
-    }
-  }
-}
-
+const edited = computed(() => (ui.editTaskId ? tasks.find(ui.editTaskId) : null));
 </script>
 
 <template>
-
-  <!-- Open editors: the pinned Board tab plus any files. Sits at the top edge
-       of the page body, under the topbar. -->
   <EditorTabStrip />
-
-  <TrashModal v-model="ui.showTrash" />
-
-  <div class="board-with-explorer">
-    <!-- Left side panel; only renders once a workspace exists (nothing to
-         browse before one is picked). The board stays visible beside it. -->
+  <div class="board-page">
     <ExplorerPanel v-if="ui.showExplorer" @close="ui.showExplorer = false" />
-
-    <!-- Center pane. The board itself is a tab; switching to a file tab swaps
-         it for that file's editor. v-show (not v-if) preserves board scroll and
-         filter, and each editor's buffer, across tab switches. -->
-    <div class="board-host" v-show="editorTabs.activeId === BOARD_TAB_ID">
-  <main v-if="isEmptyBoard && !composerDismissed" class="board-empty">
-    <div class="board-empty__inner">
-      <button type="button" class="board-empty__dismiss" title="Dismiss" aria-label="Dismiss composer" @click="dismissComposer">&times;</button>
-      <h1 class="board-empty__title">What do you want to work on?</h1>
-      <p class="board-empty__hint">
-        Describe a task to kick things off. The board fills in as soon as
-        you save the first one.
-      </p>
-      <TaskComposer auto-expand class="board-empty__composer" />
-    </div>
-  </main>
-
-  <main v-else class="board-grid" id="board">
-    <div class="col col-backlog">
-      <div class="col-hd">
-        <span class="col-dot" aria-hidden="true" />
-        <span class="col-name">Backlog</span>
-        <span class="col-count">{{ store.backlog.length }}</span>
-        <button
-          type="button"
-          class="col-btn"
-          title="Toggle backlog sort order"
-          @click="toggleBacklogSort"
-        >Sort: {{ backlogSortMode === 'impact' ? 'Impact' : 'Manual' }}</button>
-      </div>
-      <div class="column col-bg">
-        <TaskComposer />
-        <draggable
-          :list="displayedBacklog"
-          :group="{ name: 'board', pull: true, put: false }"
-          item-key="id"
-          class="col-list"
-          :animation="150"
-          :sort="backlogSortMode !== 'impact'"
-          ghost-class="card-drag-ghost"
-          chosen-class="card-drag-chosen"
-          @change="onBacklogChange"
-        >
-          <template #item="{ element, index }">
-            <TaskCard :task="element" :rank="backlogSortMode === 'impact' ? undefined : index + 1" @click="selectTask(element)" />
-          </template>
-        </draggable>
-      </div>
-    </div>
-
-    <div class="col col-progress">
-      <div class="col-hd">
-        <span class="col-dot" aria-hidden="true" />
-        <span class="col-name">In Progress</span>
-        <span class="col-count">{{ store.inProgress.length }}</span>
-        <span class="pill pill-neutral" title="Max parallel tasks for this workspace group">max {{ maxParallel }}</span>
-      </div>
-      <div class="column col-bg">
-        <draggable :list="store.inProgress" :group="{ name: 'board', pull: false, put: true }" item-key="id" class="col-list" :animation="150" :sort="false" @change="onInProgressAdd">
-          <template #item="{ element }">
-            <TaskCard :task="element" @click="selectTask(element)" />
-          </template>
-        </draggable>
-      </div>
-    </div>
-
-    <div class="col col-waiting">
-      <div class="col-hd">
-        <span class="col-dot" aria-hidden="true" />
-        <span class="col-name">Waiting</span>
-        <span class="col-count">{{ store.waiting.length }}</span>
-      </div>
-      <div class="column col-bg">
-        <TaskCard v-for="t in store.waiting" :key="t.id" :task="t" @click="selectTask(t)" />
-      </div>
-    </div>
-
-    <div class="col col-done">
-      <div class="col-hd">
-        <span class="col-dot" aria-hidden="true" />
-        <span class="col-name">Done</span>
-        <span class="col-count">{{ store.done.length }}</span>
-        <span v-if="doneStats" class="col-stats">{{ doneStats }}</span>
-        <button
-          type="button"
-          class="col-btn"
-          :class="{ 'col-btn--on': ui.showArchived }"
-          :aria-pressed="ui.showArchived"
-          :title="ui.showArchived ? 'Hide archived tasks' : 'Show archived tasks'"
-          @click="ui.setShowArchived(!ui.showArchived)"
-        >{{ ui.showArchived ? 'Hide archived' : 'Show archived' }}</button>
-        <button v-if="store.done.length > 0" class="col-btn" @click="archiveAllDone">Archive all</button>
-      </div>
-      <div class="column col-bg">
-        <TaskCard v-for="t in store.done" :key="t.id" :task="t" @click="selectTask(t)" />
-      </div>
-    </div>
-  </main>
-    </div>
-
-    <!-- One editor pane per open file; only the active tab's pane is shown. -->
-    <FileEditor
-      v-for="tab in editorTabs.tabs"
-      v-show="editorTabs.activeId === tab.path"
-      :key="tab.path"
-      :path="tab.path"
-    />
+    <!-- Kept in place while a file is on top, so that nothing on it is lost. -->
+    <main v-show="files.activeId === BOARD_TAB_ID" class="board-host">
+      <div v-if="!tasks.loaded || tasks.error" class="board-host__state"><LoadState :of="list" failed="The tasks could not be loaded."><template #default /></LoadState></div>
+      <template v-if="tasks.loaded">
+        <EmptyBoard v-if="isEmpty && !dismissed" @dismiss="dismiss" />
+        <BoardColumns v-else />
+      </template>
+    </main>
+    <FileEditor v-for="tab in files.tabs" v-show="files.activeId === tab.path" :key="tab.path" :path="tab.path" />
   </div>
 
-  <!-- Mobile-only column nav: jump between the snap-scrolled columns. -->
-  <nav
-    v-if="!isEmptyBoard && editorTabs.activeId === BOARD_TAB_ID"
-    class="board-mobile-nav"
-    aria-label="Board columns"
-  >
-    <button
-      v-for="(label, i) in MOBILE_COLS"
-      :key="label"
-      type="button"
-      class="board-mobile-nav__btn"
-      :class="{ active: activeCol === i }"
-      @click="scrollToColumn(i)"
-    >{{ label }}</button>
-  </nav>
-
-  <TaskDetail v-if="selectedTask" :task="selectedTask" :initial-tab="initialTab" @close="closeDetail" />
+  <TaskDetail v-if="openTask" :key="openTask.id" :task="openTask" :initial-tab="text(route.query.tab)" @close="close" />
+  <NewTaskDialog :open="ui.newTask" @close="ui.newTask = false" />
+  <EditTaskDialog v-if="edited" :key="edited.id" :task="edited" @close="ui.editTaskId = null" />
+  <TrashDialog :open="ui.showTrash" @close="ui.showTrash = false" />
 </template>
 
 <style scoped>
-/* Wraps the board so the tab strip can swap it out (v-show) for a file editor
-   without the board losing its place. Mirrors the flex sizing the board mains
-   relied on as direct children of .board-with-explorer. */
+.board-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
 .board-host {
   flex: 1;
   min-width: 0;
   min-height: 0;
   display: flex;
-}
-
-.board-empty {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--sp-5);
-}
-.board-empty__inner {
-  width: min(560px, 100%);
-  display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 12px;
-  text-align: center;
-  position: relative;
 }
-.board-empty__dismiss {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  width: 24px;
-  height: 24px;
-  border: none;
-  background: transparent;
-  color: var(--ink-3);
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-  border-radius: var(--r-xs);
-}
-.board-empty__dismiss:hover { color: var(--ink); background: var(--bg-hover); }
-.board-empty__title {
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: var(--fs-3xl, 28px);
-  color: var(--ink);
-  margin: 0;
-}
-.board-empty__hint {
-  margin: 0 0 4px;
-  color: var(--ink-3);
-  font-size: var(--fs-md);
-}
-.board-empty__composer {
-  text-align: left;
+.board-host__state {
+  padding: var(--sp-4) var(--sp-5) 0;
 }
 </style>

@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package envconfig provides helpers for reading and updating the wallfacer
-// .env file and provider credentials used by task agents.
 package envconfig
 
 import (
@@ -562,11 +560,9 @@ func updateFile(path string, updates map[string]*string) error {
 	return updateSecrets(path, raw, updates, false)
 }
 
-// updateRawWithUpdates applies a set of key updates to raw env file content.
-// It performs a three-phase merge:
-//  1. Scan existing lines, updating or clearing matched keys in-place.
-//  2. Append any new keys (not already in the file) in knownKeys order.
-//  3. Strip blank lines introduced by clearing, then write atomically.
+// renderUpdates returns the content of an env file with the updates made: a key
+// changes where it stands, an empty value removes its line, and a new key is
+// appended in the order of knownKeys. Every other line stays as it is.
 func renderUpdates(raw []byte, updates map[string]*string) []byte {
 	lines := strings.Split(string(raw), "\n")
 	seen := map[string]bool{}

@@ -27,6 +27,7 @@ export const SHORTCUTS = {
   filter: { keys: '/', label: 'Filter the tasks', where: 'Board' },
   cardOpen: { keys: 'enter', label: 'Open the task', where: 'A card with the focus' },
   cardMove: { keys: 'arrows', label: 'Go to the next card', where: 'A card with the focus' },
+  cardPlan: { keys: 'p', label: 'Plan', where: 'A card with the focus' },
   cardStart: { keys: 's', label: 'Start', where: 'A card with the focus' },
   cardDone: { keys: 'd', label: 'Mark as done', where: 'A card with the focus' },
   cardRetry: { keys: 'r', label: 'Resume or retry', where: 'A card with the focus' },

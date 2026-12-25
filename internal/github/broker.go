@@ -27,15 +27,6 @@ type HTTPBroker struct {
 	AuthBaseURL string
 	// TokenSource returns the current user bearer token to authenticate to auth.
 	TokenSource func(context.Context) (string, error)
-	// HTTP is the client used; nil means a 15s-timeout default.
-	HTTP *http.Client
-}
-
-func (b *HTTPBroker) httpClient() *http.Client {
-	if b.HTTP != nil {
-		return b.HTTP
-	}
-	return &http.Client{Timeout: 15 * time.Second, Transport: otel.Transport(nil)}
 }
 
 // Token fetches and maps the brokered GitHub credential. A missing/expired user
@@ -57,7 +48,8 @@ func (b *HTTPBroker) Token(ctx context.Context, _ Principal) (*Token, error) {
 	req.Header.Set("Authorization", "Bearer "+bearer)
 	req.Header.Set("Accept", "application/json")
 
-	resp, err := b.httpClient().Do(req)
+	client := http.Client{Timeout: 15 * time.Second, Transport: otel.Transport(nil)}
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("github: broker request: %w", err)
 	}

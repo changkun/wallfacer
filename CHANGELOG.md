@@ -49,6 +49,9 @@ committed: the commit log already holds that.
   Topos, Cella, Lux and Drive entries. Wallfacer's own footer rules, which
   overrode the shared layout, are removed.
 
+- The connection that shares spec comments no longer sends the name of the
+  computer or an identifier of the workspace. The service never used them.
+
 ### API
 
 - `GET /api/tasks?archived=true` answers a page of the archived tasks as
@@ -83,6 +86,10 @@ committed: the commit log already holds that.
 
 - `POST /api/routines` keeps a title, criteria, model, harness and limits, and
   gives them to the tasks the routine creates.
+
+- `GET /api/me` of `wallfacer web` answers a signed-out caller with the error
+  format of every other route and the code `sign_in_required`. The status is
+  still 401.
 
 ### Fixed
 
@@ -366,6 +373,10 @@ committed: the commit log already holds that.
 - A client on another host needs the server key to reach the API of a local
   instance whatever account it is signed in with; a sign-in stands in for the
   key only on the machine Wallfacer runs on, and on a cloud-mode deployment.
+- `wallfacer status` and `wallfacer spec` write colors only to a terminal, and
+  none when `NO_COLOR` is set. Escape codes no longer end up in a file or in the
+  next command of a pipe, and `wallfacer status -watch` clears the screen only
+  in a terminal.
 
 ## v0.6.1 - 2026-09-26
 

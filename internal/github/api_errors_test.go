@@ -21,38 +21,21 @@ func answer(t *testing.T, status int, body string) *Client {
 		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(srv.Close)
-	return &Client{BaseURL: srv.URL, HTTP: srv.Client()}
+	return &Client{BaseURL: srv.URL}
 }
 
-// transportFunc answers requests without a network.
-type transportFunc func(*http.Request) (*http.Response, error)
-
-func (f transportFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
-
-// TestGitHub_ClientResolvesTheRequestURL holds which address a path becomes:
-// the public API without a base URL, one slash after a base URL that ends in
-// one, and an absolute URL (a next-page link) as it is.
+// A base URL may end in a slash or not.
 func TestGitHub_ClientResolvesTheRequestURL(t *testing.T) {
-	tests := []struct{ name, base, path, want string }{
-		{"public API", "", "/user", "https://api.github.com/user"},
-		{"trailing slash", "https://ghe.example.test/api/v3/", "/user", "https://ghe.example.test/api/v3/user"},
-		{"absolute https", "https://ghe.example.test", "https://api.github.com/x?page=2", "https://api.github.com/x?page=2"},
-		{"absolute http", "https://ghe.example.test", "http://other.example.test/x", "http://other.example.test/x"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var got string
-			c := &Client{BaseURL: tt.base, HTTP: &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
-				got = r.URL.String()
-				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: http.NoBody}, nil
-			})}}
-			if _, err := c.Do(context.Background(), liveToken(), http.MethodGet, tt.path, nil); err != nil {
-				t.Fatalf("Do: %v", err)
-			}
-			if got != tt.want {
-				t.Errorf("requested %q, want %q", got, tt.want)
-			}
-		})
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = r.URL.String() }))
+	defer srv.Close()
+	for _, base := range []string{srv.URL + "/api/v3", srv.URL + "/api/v3/"} {
+		if _, err := (&Client{BaseURL: base}).Do(t.Context(), liveToken(), http.MethodGet, "/user?a=b", nil); err != nil {
+			t.Fatalf("Do: %v", err)
+		}
+		if want := "/api/v3/user?a=b"; got != want {
+			t.Errorf("below %s: requested %q, want %q", base, got, want)
+		}
 	}
 }
 
@@ -62,7 +45,7 @@ func TestGitHub_ClientContentTypeOnlyWithABody(t *testing.T) {
 		got = append(got, r.Header.Get("Content-Type"))
 	}))
 	defer srv.Close()
-	c := &Client{BaseURL: srv.URL} // no HTTP client: the default one is used
+	c := &Client{BaseURL: srv.URL}
 	if _, err := c.Do(context.Background(), liveToken(), http.MethodGet, "/x", nil); err != nil {
 		t.Fatalf("GET: %v", err)
 	}

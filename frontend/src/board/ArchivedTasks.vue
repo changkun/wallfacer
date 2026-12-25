@@ -1,0 +1,97 @@
+<script setup lang="ts">
+// The archive, below the tasks that are done. The server gives it in pages, the
+// latest first, and only while it is open here.
+import { computed, ref, watch } from 'vue';
+import { api } from '../api/client';
+import type { TaskPage } from '../api/types';
+import { count, plural } from '../lib/format';
+import { getStored, setStored } from '../lib/storage';
+import { useConfigStore } from '../stores/config';
+import { useTaskStore } from '../stores/tasks';
+import { reason } from '../ui/action';
+import AppIcon from '../ui/AppIcon.vue';
+import { useBoardStore } from './board';
+import TaskCard from './TaskCard.vue';
+
+const PAGE = 25;
+const WAIT_MS = 250;
+const OPEN_KEY = 'wallfacer-show-archived';
+
+const tasks = useTaskStore();
+const board = useBoardStore();
+const config = useConfigStore();
+
+const open = ref(getStored(OPEN_KEY) === 'true');
+watch(open, (on) => setStored(OPEN_KEY, String(on)));
+
+const page = ref<TaskPage | null>(null);
+const loading = ref(false);
+const error = ref('');
+const shown = computed(() => page.value?.tasks ?? []);
+
+let asked = 0;
+async function load(more = false) {
+  const mine = ++asked;
+  loading.value = true;
+  error.value = '';
+  // A reload brings as many as are on the screen.
+  const limit = more ? PAGE : Math.min(200, Math.max(PAGE, shown.value.length));
+  const query = new URLSearchParams({ archived: 'true', limit: String(limit) });
+  if (more && page.value?.next) query.set('before', page.value.next);
+  if (board.filter.trim()) query.set('q', board.filter.trim());
+  try {
+    const got = await api<TaskPage>('GET', `/api/tasks?${query}`);
+    if (mine !== asked) return;
+    page.value = more ? { ...got, tasks: [...shown.value, ...(got.tasks ?? [])] } : got;
+  } catch (e) {
+    if (mine === asked) error.value = reason(e);
+  } finally {
+    if (mine === asked) loading.value = false;
+  }
+}
+
+watch(() => config.workspaceId, () => { page.value = null; });
+watch([open, () => config.workspaceId, () => board.filter.trim(), () => tasks.archiveChanges], ([on], before, onCleanup) => {
+  if (!on) return;
+  // Several tasks may be archived at once, and the filter follows every key.
+  const timer = setTimeout(() => { void load(); }, before[0] ? WAIT_MS : 0);
+  onCleanup(() => clearTimeout(timer));
+}, { immediate: true });
+</script>
+
+<template>
+  <section class="archived" aria-label="Archived tasks">
+    <button type="button" class="btn sm ghost archived__toggle" :aria-expanded="open" @click="open = !open">
+      <AppIcon :name="open ? 'chevron-down' : 'chevron-right'" :size="12" />
+      Archived tasks<template v-if="open && page"> · {{ count(page.total) }}</template>
+    </button>
+    <template v-if="open">
+      <p v-if="error" class="archived__say" role="alert">
+        The archive could not be loaded. {{ error }} <button type="button" class="btn sm ghost" @click="load()">Try again</button>
+      </p>
+      <p v-else-if="!page" class="archived__say" role="status"><AppIcon name="spinner" :size="12" /> Loading…</p>
+      <p v-else-if="!shown.length" class="archived__say">{{ board.filtered ? 'No archived task matches the filter.' : 'No task is archived.' }}</p>
+      <TaskCard v-for="task in shown" :key="task.id" :task="task" />
+      <button v-if="page?.next" type="button" class="btn sm ghost" :disabled="loading" @click="load(true)">
+        {{ loading ? 'Loading…' : `Show more (${plural(page.total - shown.length, 'task')} left)` }}
+      </button>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.archived {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.archived__toggle {
+  align-self: flex-start;
+}
+.archived__say {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+</style>

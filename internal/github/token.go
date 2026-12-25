@@ -16,7 +16,7 @@ const expiryLeeway = 30 * time.Second
 //
 // AccessToken acts as the user for reads/writes; RefreshToken renews it when it
 // expires (GitHub App user tokens are short-lived). The metadata fields
-// (Login, InstallationID, Account, Permissions) describe the install the token
+// (Login, Account, Permissions) describe the install the token
 // came from and are surfaced on /api/config so the UI can show the connected
 // state without an extra round trip.
 type Token struct {
@@ -26,8 +26,6 @@ type Token struct {
 
 	// Login is the authenticated GitHub user login the token acts as.
 	Login string `json:"login,omitempty"`
-	// InstallationID is the GitHub App installation the grant belongs to.
-	InstallationID int64 `json:"installation_id,omitzero"`
 	// Account is the org/owner the "Latere AI" app is installed on.
 	Account string `json:"account,omitempty"`
 	// Permissions are the granted permission keys (e.g. "contents",

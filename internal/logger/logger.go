@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package logger provides structured logging utilities.
 package logger
 
 import (
@@ -109,7 +108,7 @@ type prettyHandler struct {
 	// slog's commonHandler shares a *sync.Mutex across clones.
 	mu       *sync.Mutex
 	preAttrs []slog.Attr
-	color    bool
+	color    ansi.Colour
 }
 
 // newPrettyHandler creates a prettyHandler that writes colored, human-friendly
@@ -119,27 +118,8 @@ func newPrettyHandler(w io.Writer, opts *slog.HandlerOptions) *prettyHandler {
 		w:     w,
 		opts:  opts,
 		mu:    &sync.Mutex{},
-		color: isColorEnabled(w),
+		color: ansi.ColourFor(w),
 	}
-}
-
-// isColorEnabled returns true when ANSI colors should be written to w.
-// It respects NO_COLOR and TERM=dumb, and only enables colors on real terminals.
-func isColorEnabled(w io.Writer) bool {
-	if os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb" {
-		return false
-	}
-	f, ok := w.(*os.File)
-	if !ok {
-		return false
-	}
-	fi, err := f.Stat()
-	if err != nil {
-		return false
-	}
-	// ModeCharDevice distinguishes real terminals (TTYs) from regular files
-	// and pipes, so colors are only emitted to interactive sessions.
-	return fi.Mode()&os.ModeCharDevice != 0
 }
 
 // clone returns a shallow copy with an independent preAttrs slice.
@@ -194,56 +174,48 @@ func (h *prettyHandler) Handle(_ context.Context, r slog.Record) error {
 		}
 	}
 
-	// col wraps s in an ANSI escape sequence when colors are enabled.
-	col := func(code, s string) string {
-		if h.color {
-			return code + s + ansi.Reset
-		}
-		return s
-	}
-
 	var b strings.Builder
 
 	// Timestamp: HH:MM:SS.mmm — dim, de-emphasized.
-	b.WriteString(col(ansi.Dim, r.Time.Format("15:04:05.000")))
+	b.WriteString(h.color.Paint(ansi.Dim, r.Time.Format("15:04:05.000")))
 	b.WriteString("  ")
 
 	// Level: 3-char badge with color.
 	switch r.Level {
 	case slog.LevelDebug:
-		b.WriteString(col(ansi.Gray, "DBG"))
+		b.WriteString(h.color.Paint(ansi.Gray, "DBG"))
 	case slog.LevelInfo:
-		b.WriteString(col(ansi.Green+ansi.Bold, "INF"))
+		b.WriteString(h.color.Paint(ansi.Green+ansi.Bold, "INF"))
 	case slog.LevelWarn:
-		b.WriteString(col(ansi.Yellow+ansi.Bold, "WRN"))
+		b.WriteString(h.color.Paint(ansi.Yellow+ansi.Bold, "WRN"))
 	default: // Error and above
-		b.WriteString(col(ansi.Red+ansi.Bold, "ERR"))
+		b.WriteString(h.color.Paint(ansi.Red+ansi.Bold, "ERR"))
 	}
 	b.WriteString("  ")
 
 	// Component: fixed 8-char column, dim cyan (de-emphasized label).
-	b.WriteString(col(ansi.Cyan+ansi.Dim, fmt.Sprintf("%-8s", component)))
+	b.WriteString(h.color.Paint(ansi.Cyan+ansi.Dim, fmt.Sprintf("%-8s", component)))
 	b.WriteString("  ")
 
 	// Source: file:line, dim so it does not dominate the message.
 	if r.PC != 0 {
 		frame := slogSource(r.PC)
-		b.WriteString(col(ansi.Dim, fmt.Sprintf("%s:%d", filepath.Base(frame.File), frame.Line)))
+		b.WriteString(h.color.Paint(ansi.Dim, fmt.Sprintf("%s:%d", filepath.Base(frame.File), frame.Line)))
 		b.WriteString("  ")
 	}
 
 	// Message: bold so it stands out from surrounding metadata.
-	b.WriteString(col(ansi.Bold, r.Message))
+	b.WriteString(h.color.Paint(ansi.Bold, r.Message))
 
 	// Key=value pairs, separated from the message by a dim pipe.
 	if len(extra) > 0 {
-		b.WriteString(col(ansi.Dim, "  │"))
+		b.WriteString(h.color.Paint(ansi.Dim, "  │"))
 		for _, a := range extra {
 			b.WriteString("  ")
-			b.WriteString(col(ansi.Dim, a.Key+"="))
+			b.WriteString(h.color.Paint(ansi.Dim, a.Key+"="))
 			v := prettyValue(a.Value.Resolve())
 			if a.Key == "error" {
-				b.WriteString(col(ansi.Red+ansi.Bold, v))
+				b.WriteString(h.color.Paint(ansi.Red+ansi.Bold, v))
 			} else {
 				b.WriteString(v)
 			}

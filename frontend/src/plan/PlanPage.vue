@@ -160,8 +160,7 @@ onMounted(async () => {
   // Honor ?task=<id>: open task-mode agent session pinned to that task.
   const focusTask = typeof route.query.task === 'string' ? route.query.task : '';
   if (focusTask) {
-    if (tasks.tasks.length === 0) await tasks.fetchTasks().catch(() => {});
-    const t = tasks.tasks.find(x => x.id === focusTask);
+    const t = await tasks.load(focusTask).catch(() => null);
     void agentStore.openPlanForTask(focusTask, t?.title ?? '', t?.prompt ?? '');
   }
 

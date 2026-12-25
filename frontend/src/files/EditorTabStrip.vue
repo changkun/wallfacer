@@ -79,15 +79,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
       </svg>
       <span class="editor-tab__label">Board</span>
       <span
-        v-if="store.inProgress.length"
+        v-if="store.counts.running"
         class="editor-tab__spinner"
-        :title="store.inProgress.length + ' task(s) in progress'"
+        :title="store.counts.running + ' task(s) in progress'"
         aria-label="tasks in progress"
       ></span>
       <span
-        v-if="store.waiting.length"
+        v-if="(store.counts.waiting + store.counts.failed)"
         class="editor-tab__wait-dot"
-        :title="store.waiting.length + ' task(s) waiting for feedback'"
+        :title="(store.counts.waiting + store.counts.failed) + ' task(s) waiting for feedback'"
         aria-label="tasks waiting for feedback"
       ></span>
     </button>

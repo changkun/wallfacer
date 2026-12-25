@@ -54,8 +54,8 @@ func TestCommentRoundTripThroughCoordinator(t *testing.T) {
 		Token:   func() (string, bool) { return "tok", true },
 		OptedIn: func() bool { return true },
 		Manifest: func() coordinator.Manifest {
-			return coordinator.NewManifest("inst_test", "laptop", "v1",
-				[]coordinator.WorkspaceRef{{Remote: repo, LocalKey: "k"}},
+			return coordinator.NewManifest("inst_test", "v1",
+				[]coordinator.WorkspaceRef{{Remote: repo}},
 				[]string{"comments"})
 		},
 		OnInbound:    relay.HandleInbound,
@@ -69,7 +69,7 @@ func TestCommentRoundTripThroughCoordinator(t *testing.T) {
 
 	// Wait until the instance has registered (the connector dialed and sent its
 	// manifest) before submitting; Send needs a live connection.
-	waittest.For(t, 3*time.Second, func() bool { return reg.Len() == 1 })
+	waittest.For(t, 3*time.Second, func() bool { return len(reg.InstancesForRemote(repo)) == 1 })
 
 	// Browser create op for a spec in the served repo.
 	if err := relay.Submit(speccomment.Event{

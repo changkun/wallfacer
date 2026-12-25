@@ -21,7 +21,7 @@ func TestCreatePull_Creates(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := &Client{BaseURL: srv.URL, HTTP: srv.Client()}
+	c := &Client{BaseURL: srv.URL}
 	pr, err := CreatePull(context.Background(), c, liveToken(), "o", "repo",
 		CreatePullParams{Title: "T", Body: "B", Head: "feature", Base: "main"})
 	if err != nil {
@@ -46,7 +46,7 @@ func TestCreatePull_ExistingReturnsOpenPR(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := &Client{BaseURL: srv.URL, HTTP: srv.Client()}
+	c := &Client{BaseURL: srv.URL}
 	pr, err := CreatePull(context.Background(), c, liveToken(), "o", "repo",
 		CreatePullParams{Title: "T", Head: "feature", Base: "main"})
 	if err != nil {
@@ -69,7 +69,7 @@ func TestCreatePull_422NoExistingErrors(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := &Client{BaseURL: srv.URL, HTTP: srv.Client()}
+	c := &Client{BaseURL: srv.URL}
 	_, err := CreatePull(context.Background(), c, liveToken(), "o", "repo",
 		CreatePullParams{Head: "feature", Base: "main"})
 	if err == nil {
@@ -91,7 +91,7 @@ func TestCreateComment_Posts(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := &Client{BaseURL: srv.URL, HTTP: srv.Client()}
+	c := &Client{BaseURL: srv.URL}
 	cm, err := CreateComment(context.Background(), c, liveToken(), "o", "repo", 42, "nice work")
 	if err != nil {
 		t.Fatalf("CreateComment: %v", err)
@@ -110,7 +110,7 @@ func TestCreateComment_PropagatesError(t *testing.T) {
 		_, _ = w.Write([]byte(`{"message":"no"}`))
 	}))
 	defer srv.Close()
-	c := &Client{BaseURL: srv.URL, HTTP: srv.Client()}
+	c := &Client{BaseURL: srv.URL}
 	if _, err := CreateComment(context.Background(), c, liveToken(), "o", "r", 1, "x"); err == nil {
 		t.Fatal("expected error")
 	}

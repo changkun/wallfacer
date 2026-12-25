@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -53,10 +54,9 @@ func TestTaskPulls_OneListForEachRepository(t *testing.T) {
 	f := newTaskPRFixture(t, nil)
 	f.routes = map[string]http.HandlerFunc{
 		"GET /repos/o/r/pulls": func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Query().Get("page") == "" {
-				w.Header().Set("Link", `<http://`+r.Host+`/repos/o/r/pulls?page=2>; rel="next"`)
-				reply(http.StatusOK, `[
-					{"number":9,"state":"open","head":{"label":"fork:task/parser"}},
+			if r.URL.Query().Get("page") == "1" { // a full page
+				others := strings.Repeat(`{"number":9,"state":"open","head":{"label":"fork:task/parser"}},`, 99)
+				reply(http.StatusOK, `[`+others+`
 					{"number":8,"state":"open","draft":true,"html_url":"https://github.com/o/r/pull/8","head":{"label":"o:task/lexer"}}]`)(w, r)
 				return
 			}

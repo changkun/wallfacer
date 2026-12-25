@@ -66,7 +66,7 @@ func joinInst(reg *Registry, id, sub, org string) *captureSender {
 	sender := &captureSender{}
 	reg.Join(Instance{
 		Principal: Principal{Sub: sub, OrgID: org},
-		Manifest:  NewManifest(id, "host", "dev", []WorkspaceRef{{Remote: testRepo}}, []string{"comments"}),
+		Manifest:  NewManifest(id, "dev", []WorkspaceRef{{Remote: testRepo}}, []string{"comments"}),
 		Conn:      sender,
 	})
 	return sender
@@ -288,7 +288,7 @@ func TestCommentPersonalScope(t *testing.T) {
 	bob := &captureSender{}
 	svc.SyncTo(context.Background(), Instance{
 		Principal: Principal{Sub: "u_bob", OrgID: ""},
-		Manifest:  NewManifest("inst_bob", "host", "dev", []WorkspaceRef{{Remote: testRepo}}, nil),
+		Manifest:  NewManifest("inst_bob", "dev", []WorkspaceRef{{Remote: testRepo}}, nil),
 		Conn:      bob,
 	})
 	sync := bob.opsFor(speccomment.OpSync)
@@ -313,7 +313,7 @@ func TestCommentSyncOnJoin(t *testing.T) {
 	newcomer := &captureSender{}
 	inst := Instance{
 		Principal: Principal{Sub: "u_alice", OrgID: "org_1"},
-		Manifest:  NewManifest("inst_new", "host", "dev", []WorkspaceRef{{Remote: testRepo}}, []string{"comments"}),
+		Manifest:  NewManifest("inst_new", "dev", []WorkspaceRef{{Remote: testRepo}}, []string{"comments"}),
 		Conn:      newcomer,
 	}
 	svc.SyncTo(context.Background(), inst)
@@ -330,7 +330,7 @@ func TestCommentSyncOnJoin(t *testing.T) {
 	otherOrg := &captureSender{}
 	svc.SyncTo(context.Background(), Instance{
 		Principal: Principal{Sub: "u_carol", OrgID: "org_2"},
-		Manifest:  NewManifest("inst_c", "host", "dev", []WorkspaceRef{{Remote: testRepo}}, nil),
+		Manifest:  NewManifest("inst_c", "dev", []WorkspaceRef{{Remote: testRepo}}, nil),
 		Conn:      otherOrg,
 	})
 	s2 := otherOrg.opsFor(speccomment.OpSync)

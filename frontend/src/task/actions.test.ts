@@ -1,65 +1,131 @@
-import { describe, it, expect } from 'vitest';
-import { actionsFor, canSync, mainActionFor } from './actions';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defineComponent, h } from 'vue';
+import type { Task } from '../api/types';
+import { useTaskStore } from '../stores/tasks';
+import { useDialogStore } from '../ui/dialog';
+import { useToastStore } from '../ui/toast';
+import { Refusal, serve, settle, show, stores } from '../../tests/page';
+import { aTask } from '../../tests/task';
+import { actionsFor, mainActionFor, useTaskActions, type TaskAction } from './actions';
 
-type T = Parameters<typeof actionsFor>[0];
-const task = (over: Partial<T>): T => ({ status: 'backlog', archived: false, session_id: null, ...over });
+const copy = { worktree_paths: { '/repo': '/tmp/copy' } };
+const offered = (over: Partial<Task>) => actionsFor(aTask(over)).join(' ');
 
-describe('actionsFor', () => {
-  it('backlog → Plan, Start', () => {
-    expect(actionsFor(task({ status: 'backlog' }))).toEqual(['plan', 'start']);
+describe('what a task offers', () => {
+  it('is what the server accepts in that state', () => {
+    expect(offered({ status: 'backlog' })).toBe('start plan edit delete');
+    expect(offered({ status: 'in_progress', ...copy })).toBe('cancel delete');
+    expect(offered({ status: 'committing', ...copy })).toBe('');
+    expect(offered({ status: 'waiting', session_id: 's', ...copy })).toBe('done resume test review sync cancel delete');
+    expect(offered({ status: 'waiting' })).toBe('done test cancel delete');
+    expect(offered({ status: 'failed', session_id: 's', ...copy })).toBe('resume retry sync cancel delete');
+    expect(offered({ status: 'failed' })).toBe('retry cancel delete');
+    expect(offered({ status: 'done', session_id: 's' })).toBe('archive retry delete');
+    expect(offered({ status: 'cancelled' })).toBe('retry archive delete');
+    expect(offered({ status: 'done', archived: true })).toBe('unarchive delete');
+    expect(offered({ kind: 'routine' })).toBe('delete');
   });
 
-  it('waiting with a session → Resume, Test, Done', () => {
-    expect(actionsFor(task({ status: 'waiting', session_id: 's1' }))).toEqual(['resume', 'test', 'done']);
-  });
-
-  it('waiting without a session → Test, Done (no Resume)', () => {
-    expect(actionsFor(task({ status: 'waiting', session_id: null }))).toEqual(['test', 'done']);
-  });
-
-  it('failed with a session → Resume, Retry', () => {
-    expect(actionsFor(task({ status: 'failed', session_id: 's1' }))).toEqual(['resume', 'retry']);
-  });
-
-  it('failed without a session → Retry only', () => {
-    expect(actionsFor(task({ status: 'failed', session_id: null }))).toEqual(['retry']);
-  });
-
-  it('done and cancelled → Retry', () => {
-    expect(actionsFor(task({ status: 'done' }))).toEqual(['retry']);
-    expect(actionsFor(task({ status: 'cancelled' }))).toEqual(['retry']);
-  });
-
-  it('in_progress / committing → no quick actions', () => {
-    expect(actionsFor(task({ status: 'in_progress' }))).toEqual([]);
-    expect(actionsFor(task({ status: 'committing' }))).toEqual([]);
-  });
-
-  it('routine and archived cards have no quick actions', () => {
-    expect(actionsFor(task({ status: 'waiting', kind: 'routine', session_id: 's1' }))).toEqual([]);
-    expect(actionsFor(task({ status: 'done', archived: true }))).toEqual([]);
+  it('has one step that moves it forward, and none once it is over', () => {
+    const main = (over: Partial<Task>) => mainActionFor(aTask(over));
+    expect(main({ status: 'backlog' })).toBe('start');
+    expect(main({ status: 'waiting' })).toBe('done');
+    expect(main({ status: 'failed', session_id: 's' })).toBe('resume');
+    expect(main({ status: 'failed' })).toBe('retry');
+    for (const over of [{ status: 'done' }, { status: 'cancelled' }, { status: 'in_progress' }, { archived: true }, { kind: 'routine' }] as const) {
+      expect(main(over)).toBeNull();
+    }
   });
 });
 
-describe('canSync', () => {
-  it('is for tasks whose working copy waits for a person', () => {
-    expect(canSync(task({ status: 'waiting' }))).toBe(true);
-    expect(canSync(task({ status: 'failed' }))).toBe(true);
-    expect(canSync(task({ status: 'in_progress' }))).toBe(false);
-    expect(canSync(task({ status: 'failed', archived: true }))).toBe(false);
-  });
-});
+describe('doing it', () => {
+  let actions: ReturnType<typeof useTaskActions>;
+  let tasks: ReturnType<typeof useTaskStore>;
+  let dialog: ReturnType<typeof useDialogStore>;
+  const toasts = () => useToastStore().toasts.map((t) => `${t.kind}: ${t.message}`);
 
-describe('mainActionFor', () => {
-  it('names the forward transition per column', () => {
-    expect(mainActionFor({ status: 'backlog', session_id: '' } as never)).toBe('start');
-    expect(mainActionFor({ status: 'waiting', session_id: 's' } as never)).toBe('done');
-    expect(mainActionFor({ status: 'failed', session_id: 's' } as never)).toBe('resume');
-    expect(mainActionFor({ status: 'failed', session_id: '' } as never)).toBe('retry');
-    expect(mainActionFor({ status: 'done', session_id: '' } as never)).toBe('retry');
+  beforeEach(async () => {
+    const pinia = stores();
+    tasks = useTaskStore();
+    dialog = useDialogStore();
+    await show(defineComponent({ setup() { actions = useTaskActions(); return () => h('div'); } }), { pinia });
   });
-  it('is null when the card has no actions', () => {
-    expect(mainActionFor({ status: 'in_progress', session_id: '' } as never)).toBeNull();
-    expect(mainActionFor({ status: 'backlog', archived: true } as never)).toBeNull();
+
+  /** Runs it, and answers the question that comes, if any. */
+  async function run(task: Task, what: TaskAction, answer?: boolean) {
+    const running = actions.run(task, what);
+    await settle();
+    const question = dialog.active?.message;
+    if (answer) dialog.accept();
+    else dialog.dismiss();
+    return { done: await running, question };
+  }
+
+  it('starts a task and shows it at once', async () => {
+    const task = aTask({ id: 'a' });
+    tasks.replace([task]);
+    const server = serve({ 'PATCH /api/tasks/a': aTask({ id: 'a', status: 'in_progress' }) });
+    expect(await run(task, 'start')).toEqual({ done: true, question: undefined });
+    expect(server.sent('PATCH /api/tasks/a')).toEqual([{ status: 'in_progress' }]);
+    expect(tasks.find('a')?.status).toBe('in_progress');
+  });
+
+  it('asks before it starts a task whose dependencies are not done, and looks up those off the board', async () => {
+    const task = aTask({ id: 'a', title: 'Ship', depends_on: ['b', 'old'] });
+    tasks.replace([task, aTask({ id: 'b', title: 'Build', status: 'waiting' })]);
+    const server = serve({
+      'GET /api/tasks/old': aTask({ id: 'old', title: 'Old', status: 'done', archived: true }),
+      'PATCH /api/tasks/a': aTask({ id: 'a', status: 'in_progress' }),
+    });
+    expect(await run(task, 'start', false)).toEqual({ done: false, question: '“Ship” waits for work that is not done: “Build”.' });
+    expect(server.sent('PATCH /api/tasks/a')).toEqual([]);
+    expect((await run(task, 'start', true)).done).toBe(true);
+  });
+
+  it('says why nothing happened', async () => {
+    serve({ 'PATCH /api/tasks/a': new Refusal(409, 'Five tasks run already.') });
+    expect((await run(aTask({ id: 'a' }), 'start')).done).toBe(false);
+    expect(toasts()).toEqual(['error: Nothing was changed. Five tasks run already.']);
+  });
+
+  it('does one thing with a task at a time', async () => {
+    const server = serve({ 'POST /api/tasks/a/done': {} });
+    const task = aTask({ id: 'a', status: 'waiting' });
+    await Promise.all([actions.run(task, 'done'), actions.run(task, 'done')]);
+    expect(server.calls).toHaveLength(1);
+  });
+
+  it('sends what to test only when it was written', async () => {
+    const server = serve({ 'POST /api/tasks/a/test': {} });
+    const task = aTask({ id: 'a', status: 'waiting', criteria: ' it greets ' });
+    await run(task, 'test', true);
+    await run(aTask({ id: 'a', status: 'waiting' }), 'test', true);
+    await run(task, 'test', false);
+    expect(server.sent('POST /api/tasks/a/test')).toEqual([{ criteria: 'it greets' }, {}]);
+  });
+
+  it('asks before the changes of an agent are lost', async () => {
+    serve({ 'PATCH /api/tasks/a': aTask({ id: 'a', status: 'cancelled' }), 'DELETE /api/tasks/a': null });
+    const working = aTask({ id: 'a', title: 'Ship', status: 'waiting', ...copy });
+    expect((await run(working, 'cancel', false)).question).toContain('The changes that the agent made for “Ship” are thrown away.');
+    expect((await run(working, 'delete', false)).question).toContain('moves to the trash');
+    expect((await run(aTask({ id: 'a' }), 'delete')).question).toBeUndefined();
+  });
+
+  it('takes an archived or a deleted task back', async () => {
+    const task = aTask({ id: 'a', title: 'Ship', status: 'done' });
+    tasks.replace([task]);
+    const server = serve({
+      'PATCH /api/tasks/a': (body: { archived?: boolean }) => ({ ...task, archived: !!body.archived }),
+      'DELETE /api/tasks/a': null,
+    });
+    await run(task, 'archive');
+    expect(tasks.tasks).toEqual([]);
+    await run(task, 'delete');
+    expect(toasts()).toEqual(['success: “Ship” is archived.', 'success: “Ship” is in the trash.']);
+    for (const toast of [...useToastStore().toasts]) toast.action!.run();
+    await vi.waitFor(() => expect(server.sent('PATCH /api/tasks/a')).toEqual([{ archived: true }, { archived: false }, { deleted: false }]));
+    await settle();
+    expect(tasks.tasks.map((t) => t.id)).toEqual(['a']);
   });
 });

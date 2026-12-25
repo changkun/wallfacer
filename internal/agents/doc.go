@@ -1,12 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package agents is the authoritative catalog of sub-agent role
-// descriptors. A Role names what an agent is, what prompt template
-// it renders, and what capabilities it needs — but not how the
-// runner dispatches it. Runner-side plumbing (mount profile, parse
-// function, sandbox-routing activity bucket) lives behind a
-// slug-keyed binding table in internal/runner so the descriptors
-// stay neutral enough for the Agents tab and the Flow composer to
-// consume without pulling in container orchestration knowledge.
+// Package agents is the catalog of agent roles: those that are built in, and
+// those that the user keeps as files in a directory.
+//
+// A [Role] says what an agent is for, which prompt goes in front of its work and
+// what it may do. How a role is run is decided in
+// [latere.ai/x/wallfacer/internal/runner], under the role's slug, so the pages
+// that show and combine roles do not depend on it.
 package agents

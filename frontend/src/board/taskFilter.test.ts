@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { matchesTaskFilter, type FilterableTask } from './taskFilter';
+import { parseFilter, passes, tagFilter } from './taskFilter';
 
-const t: FilterableTask = {
+const matchesTaskFilter = (task: Parameters<typeof passes>[0], text: string) => passes(task, parseFilter(text));
+
+const t = {
   id: 'abc12345-0000',
   title: 'Fix login timeout',
   prompt: 'The login flow times out after 30s under load',
@@ -52,5 +54,13 @@ describe('matchesTaskFilter', () => {
   it('is case-insensitive', () => {
     expect(matchesTaskFilter(t, 'LOGIN')).toBe(true);
     expect(matchesTaskFilter(t, '#BUG')).toBe(true);
+  });
+
+  it('finds a tag with a space in it, as the text for one tag writes it', () => {
+    const task = { ...t, tags: ['Needs review'] };
+    expect(tagFilter('Needs review')).toBe('#"needs review"');
+    expect(matchesTaskFilter(task, tagFilter('Needs review'))).toBe(true);
+    expect(matchesTaskFilter(t, tagFilter('Needs review'))).toBe(false);
+    expect(tagFilter('bug')).toBe('#bug');
   });
 });

@@ -14,7 +14,8 @@ import { useAgentStore } from '../chat/agentSession';
 import { useChatWindowStore } from '../chat/chatWindow';
 import { specStatusPill } from '../plan/specStatus';
 import { docIndex } from '../site/docs';
-import { TASK_ACTIONS, actionsFor, canSync, useTaskActions } from '../task/actions';
+import { STEPS, TASK_ACTIONS, actionsFor, useTaskActions } from '../task/actions';
+import { taskName } from '../task/dependencies';
 import { useDockStore } from '../terminal/dock';
 import { useTaskStore } from '../stores/tasks';
 import { useUiStore } from '../stores/ui';
@@ -82,14 +83,14 @@ export function usePaletteRows(query: Ref<string>, open: () => boolean) {
     const tabs = task.status === 'backlog' ? [] : [{ id: 'changes', label: 'Changes' }, { id: 'timeline', label: 'Timeline' }];
     return {
       id: `task-${task.id}`,
-      title: task.title || task.prompt || 'Untitled task',
+      title: taskName(task),
       pill: { label: task.archived ? 'Archived' : label, class: `pill-${tone}` },
       meta: `${task.id.slice(0, 8)} · ${ago(task.updated_at || task.created_at, Date.now())}`,
       snippetHtml: task.snippet,
       snippet: task.title ? task.prompt?.slice(0, 180) : undefined,
       run: () => router.push(taskLink(task.id)),
       more: [
-        ...[...actionsFor(task), ...(canSync(task) ? ['sync' as const] : [])].map((id) => ({
+        ...actionsFor(task).filter((id) => STEPS.has(id) || id === 'sync').map((id) => ({
           id, label: TASK_ACTIONS[id].label, title: TASK_ACTIONS[id].title, run: () => taskActions.run(task, id),
         })),
         ...tabs.map((t) => ({ id: t.id, label: t.label, title: `Open the task at ${t.label}`, run: () => router.push(taskLink(task.id, t.id)) })),
@@ -120,7 +121,7 @@ export function usePaletteRows(query: Ref<string>, open: () => boolean) {
   const groups = computed<PaletteGroup[]>(() => {
     const q = query.value;
     const typed = q.trim() !== '';
-    const here = find(recent.value, q, typed ? 8 : 5, (t) => ({ name: t.title || t.prompt || '', text: [t.prompt ?? '', t.id.slice(0, 8)] }));
+    const here = find(recent.value, q, typed ? 8 : 5, (t) => ({ name: taskName(t), text: [t.prompt ?? '', t.id.slice(0, 8)] }));
     const shown = new Set(here.map((t) => t.id));
     const specs = typed ? find(plans.tree.filter((n) => n.spec), q, 6, (n) => ({ name: n.spec.title || n.path, text: [n.path] })) : [];
     const docs = foundDocs.value.length ? foundDocs.value.slice(0, 6) : typed ? find(docIndex, q, 6, (d) => ({ name: d.title })) : [];

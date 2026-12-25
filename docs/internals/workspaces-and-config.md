@@ -113,7 +113,7 @@ Execution for the subprocess harnesses is host-process. The runner execs the sel
 
 ### Activity routing
 
-`Runner.runAgent()` resolves the effective harness per agent run, newest tier first (`internal/runner/agent.go:179-194`):
+`Runner.harnessForRole()` resolves the effective harness per agent run, newest tier first (`internal/runner/agent.go`):
 
 1. **Agent/role harness pin** (`role.Harness` if set and valid). This top tier wins over every per-task and env tier, so a role authored or cloned with harness `codex` always reaches Codex regardless of task or env settings.
 2. **Per-task per-activity override, deprecated** (`task.SandboxByActivity[activity]` if set and valid). Back-compat only: new tasks do not populate this map (matching `data-and-storage.md`), but the runner still reads it when present.
@@ -122,9 +122,9 @@ Execution for the subprocess harnesses is host-process. The runner execs the sel
 5. **Env-file default** (`WALLFACER_DEFAULT_SANDBOX`).
 6. **Hardcoded fallback** (`Claude`).
 
-Tiers 2-6 live in `Runner.sandboxForTaskActivity()` (`internal/runner/container.go:253`); tier 1 sits above them in `runAgent`, so the pin short-circuits the per-task chain entirely. `Task.SandboxByActivity` is typed `map[SandboxActivity]harness.ID` (`internal/store/models.go:283`).
+Tiers 2-6 live in `Runner.sandboxForTaskActivity()` (`internal/runner/container.go`); tier 1 sits above them in `harnessForRole`, so the pin short-circuits the per-task chain entirely. `Task.SandboxByActivity` is typed `map[SandboxActivity]harness.ID` (`internal/store/models.go`).
 
-Activities consulted by the env-file tier (`Runner.sandboxFromEnvForActivity()`, `internal/runner/container.go:275`):
+Activities consulted by the env-file tier (`Runner.sandboxFromEnvForActivity()`, `internal/runner/container.go`):
 
 | Activity | Env variable | Purpose |
 |---|---|---|

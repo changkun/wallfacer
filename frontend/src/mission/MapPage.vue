@@ -3,6 +3,8 @@ import { ref, computed, watch, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
+import { reason } from '../ui/action';
+import { useDialogStore } from '../ui/dialog';
 import { useToastStore } from '../ui/toast';
 import { useAgentStore } from '../chat/agentSession';
 import { api } from '../api/client';
@@ -23,6 +25,7 @@ import { taskLink } from '../lib/links';
 const config = useConfigStore();
 const store = useTaskStore();
 const toast = useToastStore();
+const dialog = useDialogStore();
 const agentStore = useAgentStore();
 const router = useRouter();
 const chatWindow = useChatWindowStore();
@@ -63,10 +66,6 @@ async function loadGraph() {
 }
 
 onMounted(async () => {
-  // Ensure the task store is populated even when /map is the first route hit:
-  // openInBoard / selectedTask / detailTask all read store.tasks, so a cold
-  // load would otherwise offer no Board deep-jump for task nodes.
-  if (!store.tasks.length) await store.fetchTasks();
   if (!config.server) await config.load(); // workspaces, for the spec popup
   await loadGraph();
 });
@@ -95,11 +94,15 @@ const selectedNode = computed<GraphNode | null>(
 const selectedTask = computed<Task | null>(() => {
   const n = selectedNode.value;
   if (!n || n.kind !== 'task') return null;
-  return store.tasks.find((t) => t.id === n.ref) ?? null;
+  return store.find(n.ref) ?? null;
+});
+// Archived tasks are on the map and not among those of the board.
+watch(selectedNode, (n) => {
+  if (n?.kind === 'task') store.load(n.ref).catch(() => { /* Then it is not offered to open it. */ });
 });
 const detailTaskId = ref<string | null>(null);
 const detailTask = computed<Task | null>(() =>
-  detailTaskId.value ? store.tasks.find((t) => t.id === detailTaskId.value) ?? null : null,
+  detailTaskId.value ? store.find(detailTaskId.value) ?? null : null,
 );
 
 function onSelect(id: string) {
@@ -121,7 +124,8 @@ function discussSpec(specPath: string) {
   chatWindow.show();
 }
 function openInBoard(taskId: string) {
-  if (store.tasks.some((t) => t.id === taskId)) detailTaskId.value = taskId;
+  detailTaskId.value = taskId;
+  store.load(taskId).catch((e) => dialog.alert(reason(e), 'The task cannot be opened'));
 }
 
 // --- inline actions: drive the pipeline from the graph ---

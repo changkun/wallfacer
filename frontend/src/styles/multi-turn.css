@@ -214,29 +214,6 @@ pre.result-entry-body {
 
 /* ===== Mobile Responsive ===== */
 @media (max-width: 768px) {
-  /* --- Board: horizontal scroll with snap --- */
-  .board-grid {
-    display: flex !important;
-    flex-direction: row !important;
-    overflow-x: auto !important;
-    overflow-y: hidden !important;
-    padding: 12px !important;
-    gap: 10px !important;
-    scroll-snap-type: x mandatory;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-  .board-grid::-webkit-scrollbar {
-    display: none;
-  }
-
-  .board-grid > div {
-    min-width: calc(100vw - 48px);
-    max-width: calc(100vw - 48px);
-    flex-shrink: 0;
-    scroll-snap-align: start;
-  }
-
   /* --- The sheet and dialogs become bottom sheets --- */
   .modal-overlay {
     align-items: flex-end !important;

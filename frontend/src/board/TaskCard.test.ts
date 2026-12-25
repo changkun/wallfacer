@@ -1,72 +1,119 @@
-import { describe, expect, it, vi } from 'vitest';
-import { createApp, nextTick } from 'vue';
-import { createRouter, createMemoryHistory } from 'vue-router';
-import { createPinia } from 'pinia';
-
-// The card's color budget (specs/shared/console-redesign/board.md): one
-// state pill and at most one qualifier pill on the first row, tags as a mono
-// meta line, and one ink action per column.
-vi.mock('../api/client', () => ({ api: vi.fn(async () => ({})), ApiError: class extends Error {} }));
-
-import TaskCard from './TaskCard.vue';
-import type { Task } from '../api/types';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { control, key, press, serve, settle, show, stores } from '../../tests/page';
 import { aTask } from '../../tests/task';
+import type { ServerConfig, Task } from '../api/types';
+import { useConfigStore } from '../stores/config';
+import { useTaskStore } from '../stores/tasks';
+import { useUiStore } from '../stores/ui';
+import { useBoardStore } from './board';
+import TaskCard from './TaskCard.vue';
 
-const task = (over: Partial<Task>) => aTask({ title: 'Wire dependency badges', prompt: 'Show a badge', ...over });
+let pinia: ReturnType<typeof stores>;
+beforeEach(() => {
+  pinia = stores();
+  useConfigStore().server = { default_sandbox: 'codex' } as ServerConfig;
+});
+const card = (over: Partial<Task>, props: Record<string, unknown> = {}) => show(TaskCard, { pinia, props: { task: aTask({ title: 'Say hello', ...over }), ...props } });
+const text = (host: ParentNode, selector: string) => [...host.querySelectorAll(selector)].map((el) => el.textContent!.replace(/\s+/g, ' ').trim());
 
-async function mountCard(t: Task, rank?: number) {
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div />' } }, { path: '/:rest(.*)', component: { template: '<div />' } }] });
-  await router.push('/'); await router.isReady();
-  const host = document.createElement('div');
-  document.body.appendChild(host);
-  const app = createApp(TaskCard, { task: t, rank });
-  app.use(createPinia()); app.use(router);
-  app.mount(host);
-  await nextTick();
-  return { host, app };
-}
-
-describe('TaskCard', () => {
-  it('shows title generation without hiding the task prompt', async () => {
-    const { host, app } = await mountCard(task({ title: '', title_generating: true } as Partial<Task>));
-    expect(host.querySelector('[role="status"]')?.textContent).toContain('Generating title');
-    expect(host.textContent).toContain('Show a badge');
-    app.unmount(); host.remove();
-  });
-  it('renders one state pill and at most one qualifier', async () => {
-    const { host, app } = await mountCard(task({ status: 'failed', last_test_result: 'fail', failure_category: 'agent_error', session_id: 's' }));
-    expect(host.querySelector('[data-role="state"]')!.classList.contains('pill-err')).toBe(true);
-    expect(host.querySelectorAll('.task-card__pills .pill').length).toBeLessThanOrEqual(2);
-    expect(host.querySelector('[data-role="qualifier"]')!.textContent).toContain('verify failed');
-    // The failure category did not vanish: it moved to the meta line.
-    expect(host.querySelector('.task-card__tags')!.textContent).toContain('Agent Error');
-    app.unmount(); host.remove();
+describe('a card', () => {
+  it('opens the task by a link, whose name is the task’s', async () => {
+    const { host } = await card({ id: 'a1' });
+    expect(control('Say hello', host).getAttribute('href')).toBe('/board?task=a1');
   });
 
-  it('puts tags on one meta line with priority first and only high colored', async () => {
-    const { host, app } = await mountCard(task({ tags: ['frontend', 'impact:3', 'priority:high'] }));
-    const tags = Array.from(host.querySelectorAll('.task-card__tag')).map((e) => e.textContent!.trim());
-    expect(tags).toEqual(['high', 'impact 3', 'frontend']);
-    expect(host.querySelector('[data-tag="priority:high"]')!.classList.contains('task-card__tag--warn')).toBe(true);
-    expect(host.querySelector('[data-tag="frontend"]')!.tagName).toBe('BUTTON');
-    expect(host.querySelector('.pill-brand, .badge')).toBeNull();
-    app.unmount(); host.remove();
+  it('shows the start of the prompt under a title, and never the first line twice', async () => {
+    expect(text((await card({ prompt: 'Greet **everyone**' })).host, '.task-card__excerpt')).toEqual(['Greet everyone']);
+    const { host } = await card({ title: '', prompt: 'Greet\nand wave' });
+    expect(text(host, '.task-card__link')).toEqual(['Greet']);
+    expect(text(host, '.task-card__excerpt')).toEqual(['and wave']);
   });
 
-  it('renders the forward transition as the ink button and the rest as ghosts', async () => {
-    const { host, app } = await mountCard(task({ status: 'waiting', session_id: 's' }));
-    const btns = Array.from(host.querySelectorAll<HTMLButtonElement>('.task-card__actions .btn'));
-    expect(btns.map((b) => b.dataset.action)).toEqual(['resume', 'test', 'done']);
-    expect(btns.filter((b) => !b.classList.contains('ghost')).map((b) => b.dataset.action)).toEqual(['done']);
-    app.unmount(); host.remove();
+  it('says that a title is being found, with the prompt below', async () => {
+    const { host } = await card({ title: '', title_generating: true, prompt: 'Greet\neveryone' });
+    expect(text(host, '.task-card__link')[0]).toMatch(/Finding a title/);
   });
 
-  it('pulses the running state and shows the rank pill on backlog', async () => {
-    const { host, app } = await mountCard(task({ status: 'in_progress' }), 3);
-    const state = host.querySelector('[data-role="state"]')!;
-    expect(state.classList.contains('pill-run')).toBe(true);
-    expect(state.classList.contains('pulse')).toBe(true);
-    expect(host.querySelector('.task-card__rank')!.textContent).toBe('#3');
-    app.unmount(); host.remove();
+  it('shows what the agent answered once it has', async () => {
+    const { host } = await card({ status: 'waiting', prompt: 'Greet', result: '## Done\n\nIt says hello.' });
+    expect(text(host, '.task-card__excerpt')).toEqual(['Done It says hello.']);
   });
+
+  it('names the harness that will run it, also when the task leaves it open', async () => {
+    expect(text((await card({})).host, '.task-card__harness')).toEqual(['Codex']);
+    expect(text((await card({ sandbox: 'claude' })).host, '.task-card__harness')).toEqual(['Claude Code']);
+  });
+
+  it('says how far the base branch has gone on, and catches up with it', async () => {
+    const server = serve({ 'POST /api/tasks/t1/sync': {} });
+    await card({ status: 'waiting', worktree_paths: { '/r': '/w' } }, { behind: 3 });
+    expect(text(document, '.task-card__note').at(-1)).toMatch(/^3 commits behind/);
+    await press('Sync');
+    expect(server.calls.map((c) => c.call)).toContain('POST /api/tasks/t1/sync');
+  });
+
+  it('filters the board by a tag that is pressed', async () => {
+    await card({ tags: ['ui', 'priority:high'] });
+    expect(text(document, '.task-card__tag')).toEqual(['high', 'ui']);
+    await press('high');
+    expect(useBoardStore().filter).toBe('#priority:high');
+  });
+
+  it('looks up a finished task it waits for, which is not on the board any more', async () => {
+    const server = serve({ 'GET /api/tasks/b': aTask({ id: 'b', status: 'done', archived: true }) });
+    await card({ depends_on: ['b'] });
+    expect(server.calls).toHaveLength(1);
+    expect(text(document, '.task-card__note')).toEqual(['What it waited for is done']);
+  });
+});
+
+describe('the buttons of a card', () => {
+  const buttons = (host: ParentNode) => [...host.querySelectorAll('.task-card__steps button')].map((b) => (b.classList.contains('ghost') ? '' : '*') + b.textContent);
+
+  it('are the steps of a task that is under way, the next one filled', async () => {
+    expect(buttons((await card({})).host)).toEqual(['*Start', 'Plan']);
+    expect(buttons((await card({ status: 'waiting', session_id: 's' })).host)).toEqual(['*Done', 'Resume', 'Test']);
+    expect(buttons((await card({ status: 'failed', session_id: 's' })).host)).toEqual(['*Resume', 'Run again']);
+    expect(buttons((await card({ status: 'done' })).host)).toEqual([]);
+  });
+
+  it('do not open the task', async () => {
+    serve({ 'PATCH /api/tasks/t1': aTask({ status: 'in_progress' }) });
+    useTaskStore().replace([aTask()]);
+    const { router } = await card({});
+    await press('Start');
+    expect(router.currentRoute.value.query.task).toBeUndefined();
+    expect(useTaskStore().find('t1')?.status).toBe('in_progress');
+  });
+
+  it('are followed by a menu with the rest', async () => {
+    const { host } = await card({ status: 'done' });
+    await press('More for “Say hello”', host);
+    expect([...document.querySelectorAll('[role^="menuitem"]')].map((el) => el.textContent!.trim())).toEqual(['Archive', 'Run again', 'Delete']);
+  });
+});
+
+describe('the keys on a card', () => {
+  it('do what its buttons do, and nothing that is not offered', async () => {
+    const server = serve({ 'PATCH /api/tasks/t1': aTask({ status: 'in_progress' }) });
+    const { host } = await card({ status: 'in_progress' });
+    await key(control('Say hello', host), 's');
+    expect(server.calls).toHaveLength(0);
+    const other = await card({ title: 'Wave' });
+    await key(control('Wave', other.host), 's');
+    expect(server.sent('PATCH /api/tasks/t1')).toEqual([{ status: 'in_progress' }]);
+  });
+
+  it('open the task with the space bar', async () => {
+    const { host, router } = await card({});
+    await key(control('Say hello', host), ' ');
+    await settle();
+    expect(router.currentRoute.value.query.task).toBe('t1');
+  });
+});
+
+it('marks a task that has just come from a spec, once', async () => {
+  useUiStore().markDispatched(['t1']);
+  const { host } = await card({});
+  expect(host.querySelector('.task-card--fresh')).not.toBeNull();
 });

@@ -28,7 +28,7 @@ func TestHTTPBroker_ReturnsMappedToken(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	b := &HTTPBroker{AuthBaseURL: srv.URL, HTTP: srv.Client(), TokenSource: staticSource("user-oidc")}
+	b := &HTTPBroker{AuthBaseURL: srv.URL, TokenSource: staticSource("user-oidc")}
 	tok, err := b.Token(context.Background(), Principal{Sub: "u"})
 	if err != nil {
 		t.Fatalf("Token: %v", err)
@@ -53,7 +53,7 @@ func TestHTTPBroker_NotConnectedOn404(t *testing.T) {
 		_, _ = w.Write([]byte(`{"error":"not_connected"}`))
 	}))
 	defer srv.Close()
-	b := &HTTPBroker{AuthBaseURL: srv.URL, HTTP: srv.Client(), TokenSource: staticSource("t")}
+	b := &HTTPBroker{AuthBaseURL: srv.URL, TokenSource: staticSource("t")}
 	if _, err := b.Token(context.Background(), Principal{}); !errors.Is(err, ErrNotConnected) {
 		t.Errorf("err = %v, want ErrNotConnected", err)
 	}
@@ -66,7 +66,7 @@ func TestHTTPBroker_NotConnectedOn401(t *testing.T) {
 		w.WriteHeader(http.StatusUnauthorized)
 	}))
 	defer srv.Close()
-	b := &HTTPBroker{AuthBaseURL: srv.URL, HTTP: srv.Client(), TokenSource: staticSource("t")}
+	b := &HTTPBroker{AuthBaseURL: srv.URL, TokenSource: staticSource("t")}
 	if _, err := b.Token(context.Background(), Principal{}); !errors.Is(err, ErrNotConnected) {
 		t.Errorf("err = %v, want ErrNotConnected", err)
 	}
@@ -77,7 +77,7 @@ func TestHTTPBroker_ErrorsOn500(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer srv.Close()
-	b := &HTTPBroker{AuthBaseURL: srv.URL, HTTP: srv.Client(), TokenSource: staticSource("t")}
+	b := &HTTPBroker{AuthBaseURL: srv.URL, TokenSource: staticSource("t")}
 	_, err := b.Token(context.Background(), Principal{})
 	if err == nil || errors.Is(err, ErrNotConnected) {
 		t.Errorf("err = %v, want a non-NotConnected error", err)
@@ -108,7 +108,7 @@ func TestProvider_WithHTTPBroker(t *testing.T) {
 	store, _ := NewFileStore(t.TempDir())
 	pr := &Provider{
 		Store:  store,
-		Broker: &HTTPBroker{AuthBaseURL: srv.URL, HTTP: srv.Client(), TokenSource: staticSource("t")},
+		Broker: &HTTPBroker{AuthBaseURL: srv.URL, TokenSource: staticSource("t")},
 	}
 	tok, err := pr.Get(context.Background(), Principal{Sub: "u"})
 	if err != nil || tok.AccessToken != "ghu_x" {

@@ -236,11 +236,12 @@ func countSeverities(results []spec.Result) (errors, warnings int) {
 // is true when the user didn't restrict the run to specific paths — it
 // adjusts the summary line to report the full tree size.
 func printValidateReport(tree *spec.Tree, results []spec.Result, errCount, warnCount int, fullScope bool) {
+	colour := ansi.ColourFor(os.Stdout)
 	if len(results) == 0 {
 		if fullScope {
-			fmt.Printf("%s✓%s %d specs, no issues\n", ansi.Green, ansi.Reset, len(tree.All))
+			fmt.Printf("%s %d specs, no issues\n", colour.Paint(ansi.Green, "✓"), len(tree.All))
 		} else {
-			fmt.Printf("%s✓%s no issues\n", ansi.Green, ansi.Reset)
+			fmt.Printf("%s no issues\n", colour.Paint(ansi.Green, "✓"))
 		}
 		return
 	}
@@ -266,13 +267,13 @@ func printValidateReport(tree *spec.Tree, results []spec.Result, errCount, warnC
 		if label == "" {
 			label = "(tree)"
 		}
-		fmt.Printf("%s%s%s\n", ansi.Bold, label, ansi.Reset)
+		fmt.Println(colour.Paint(ansi.Bold, label))
 		for _, r := range rs {
-			tag := ansi.Red + "error  "
+			tag := colour.Paint(ansi.Red, "error  ")
 			if r.Severity == spec.SeverityWarning {
-				tag = ansi.Yellow + "warning"
+				tag = colour.Paint(ansi.Yellow, "warning")
 			}
-			fmt.Printf("  %s%s  %-22s  %s\n", tag, ansi.Reset, r.Rule, r.Message)
+			fmt.Printf("  %s  %-22s  %s\n", tag, r.Rule, r.Message)
 		}
 	}
 
@@ -328,7 +329,7 @@ func runSpecNew(args []string) {
 		}
 		os.Exit(2)
 	}
-	fmt.Printf("%s✓%s created %s\n", ansi.Green, ansi.Reset, out)
+	fmt.Printf("%s created %s\n", ansi.ColourFor(os.Stdout).Paint(ansi.Green, "✓"), out)
 }
 
 // statusesForHelp / effortsForHelp project spec.ValidStatuses /

@@ -55,7 +55,7 @@ func TestCommentEndToEndCrossInstance(t *testing.T) {
 			OptedIn:   func() bool { return true },
 			OnInbound: relay.HandleInbound,
 			Manifest: func() coordinator.Manifest {
-				return coordinator.NewManifest("inst_"+sub, sub, "dev",
+				return coordinator.NewManifest("inst_"+sub, "dev",
 					[]coordinator.WorkspaceRef{{Remote: repo}}, []string{"comments"})
 			},
 		})
@@ -69,7 +69,7 @@ func TestCommentEndToEndCrossInstance(t *testing.T) {
 	go connA.Run(ctx)
 	go connB.Run(ctx)
 
-	waittest.For(t, 5*time.Second, func() bool { return reg.Len() == 2 })
+	waittest.For(t, 5*time.Second, func() bool { return len(reg.InstancesForRemote(repo)) == 2 })
 
 	// B subscribes to its browser SSE stream, exactly as a board would.
 	subID, events := relayB.Subscribe()

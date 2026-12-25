@@ -21,7 +21,7 @@ import { useRouter } from 'vue-router';
 import SpanFlamegraph from './SpanFlamegraph.vue';
 import ReviewVerification from './ReviewVerification.vue';
 import AgentTrace from './AgentTrace.vue';
-import DependencyPicker from '../board/DependencyPicker.vue';
+import DependencyPicker from './DependencyPicker.vue';
 import AppSelect from '../ui/AppSelect.vue';
 import TaskPrPanel from './TaskPrPanel.vue';
 import type { SpanResult, TurnUsageRecord } from './flamegraph';

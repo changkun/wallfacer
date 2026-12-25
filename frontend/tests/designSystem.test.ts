@@ -210,7 +210,6 @@ describe('primitives.css defines the shared classes', () => {
     for (const sel of ['.btn-accent', '.btn-green', '.btn-yellow', '.btn-ghost', '.btn-dashed', '.btn-danger', '.badge', '.tag-chip', '.max-parallel-tag', '.select']) {
       expect(prim, sel).not.toMatch(new RegExp('^\\' + sel + '\\b', 'm'));
     }
-    expect(read('src/styles/board.css')).not.toMatch(/\.composer__btn\b/);
     expect(read('src/styles/task-detail.css')).not.toMatch(/\.btn-icon\b/);
     for (const f of walk(resolve(root, 'src'), '.vue')) {
       const src = readFileSync(f, 'utf8');

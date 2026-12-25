@@ -12,7 +12,6 @@ import './styles/rail.css';
 import './styles/topbar.css';
 import './styles/dock.css';
 import './styles/primitives.css';
-import './styles/board.css';
 import './styles/modal.css';
 import './styles/analytics.css';
 import './styles/settings-page.css';

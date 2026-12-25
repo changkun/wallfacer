@@ -1,27 +1,18 @@
 // SPDX-FileCopyrightText: 2026 Changkun Ou
 // SPDX-License-Identifier: MIT
 
-// Package cli implements all wallfacer CLI subcommands: run (start server),
-// status (print board state), and doctor (check prerequisites).
+// Package cli has one function for each subcommand of wallfacer.
 //
-// The run subcommand wires together the HTTP server, workspace manager, task store,
-// runner, and handler into a running system. Other subcommands provide operational
-// tooling for inspecting and interacting with the running server or sandbox
-// containers. Platform-specific signal handling and process execution are isolated
-// in _unix.go and _windows.go files.
+//	run      the board: a server on the user's machine
+//	status   what is on the board of a running server
+//	doctor   what is missing before tasks can run
+//	spec     creating and checking spec files
+//	auth     signing in to latere.ai
+//	web      wallfacerd, the public site and the coordinator of signed-in boards
 //
-// # Connected packages
-//
-// This is the top-level orchestrator that depends on nearly every internal package:
-// [apicontract] for route registration, [handler] for HTTP handlers, [runner] for
-// task execution, [store] for persistence, [workspace] for workspace lifecycle,
-// [envconfig] for configuration, [logger] for logging, [metrics] for instrumentation,
-// [constants] for system parameters, and [prompts] for template management.
-// Changes to any of these packages may require corresponding updates in cli.
-//
-// # Usage
-//
-//	cli.RunServer(configDir, args, uiFS, docsFS)  // start HTTP server
-//	cli.RunStatus(configDir, args)                 // print board state
-//	cli.RunDoctor(configDir, args)                 // check prerequisites
+// run and web put a server together from the other packages; what a request
+// does is in [latere.ai/x/wallfacer/internal/handler]. The table endpoints says
+// which handler answers each route of
+// [latere.ai/x/wallfacer/internal/apicontract] and what a request needs before
+// it gets there.
 package cli

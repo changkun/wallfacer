@@ -11,7 +11,7 @@ stateDiagram-v2
     backlog --> in_progress : drag / autoimplement
 
     in_progress --> in_progress : auto-continue
-    in_progress --> waiting : end_turn
+    in_progress --> waiting : end_turn / limit reached
     in_progress --> failed : error
     in_progress --> backlog : reset
     in_progress --> cancelled : cancel
@@ -49,8 +49,8 @@ Transition labels are shortened for legibility. In full:
 |---|---|
 | `backlog` to `in_progress` | User drag, or autoimplement promoting a backlog card |
 | `in_progress` to `in_progress` | `stop_reason` of `max_tokens` or `pause_turn`, auto-continued in the same session |
-| `in_progress` to `waiting` | `stop_reason` of `end_turn`, or an empty/unknown `stop_reason` |
-| `in_progress` to `failed` | Process error, agent error, timeout, or a budget limit exceeded |
+| `in_progress` to `waiting` | `stop_reason` of `end_turn`, an empty/unknown `stop_reason`, or a cost or token limit reached |
+| `in_progress` to `failed` | Process error, agent error, or timeout |
 | `waiting` to `in_progress` | User feedback, or a test run (`IsTestRun`) |
 | `committing` to `done` / `failed` | Commit pipeline success or failure |
 | `failed` to `backlog` | Manual retry or auto-retry |
@@ -64,14 +64,14 @@ Transition labels are shortened for legibility. In full:
 | `waiting` | Claude paused mid-task, awaiting user feedback |
 | `committing` | Transient: commit pipeline running after mark-done |
 | `done` | Completed; changes committed and merged |
-| `failed` | Process error, Claude error, timeout, or budget exceeded |
+| `failed` | Process error, agent error, or timeout |
 | `cancelled` | Explicitly cancelled; worktree cleaned up, history preserved |
 
 **Note:** `archived` is a boolean flag (`Archived bool`) on the task, not a separate state. Tasks in `done` or `cancelled` state can have `Archived = true`, which moves them to the Archived column in the UI. The state machine has exactly 7 states (`backlog`, `in_progress`, `waiting`, `committing`, `done`, `failed`, `cancelled`).
 
 ## Turn Loop
 
-Each pass through the loop in `runner.go` `Run()`:
+Each pass through the loop in `internal/runner/execute.go` (`takeTurns()`):
 
 1. Increment turn counter
 2. Exec the selected CLI as a host process with the current prompt and session ID, using the task's git worktree as CWD
@@ -88,7 +88,7 @@ Each pass through the loop in `runner.go` `Run()`:
 
 5. Accumulate token usage (`input_tokens`, `output_tokens`, cache tokens, `cost_usd`)
 6. Record per-turn usage as `TurnUsageRecord`
-7. Check budget limits (`MaxCostUSD`, `MaxInputTokens`); if exceeded → `failed` with `FailureCategory = budget_exceeded`
+7. Check budget limits (`MaxCostUSD`, `MaxInputTokens`); if exceeded → `waiting` with `FailureCategory = budget_exceeded`
 
 ## Session Continuity
 

@@ -1,7 +1,7 @@
 Envelope zero {"type":""}
 Envelope full {"type":"s\u003c\u0026\u003e\u2028�é"}
-Manifest zero {"type":"","instance_id":"","host_label":"","version":"","workspaces":null,"capabilities":null}
-Manifest full {"type":"s\u003c\u0026\u003e\u2028�é","instance_id":"s\u003c\u0026\u003e\u2028�é","host_label":"s\u003c\u0026\u003e\u2028�é","version":"s\u003c\u0026\u003e\u2028�é","workspaces":[{"remote":"s\u003c\u0026\u003e\u2028�é","local_key":"s\u003c\u0026\u003e\u2028�é"}],"capabilities":["s\u003c\u0026\u003e\u2028�é"]}
-Manifest empty {"type":"","instance_id":"","host_label":"","version":"","workspaces":[],"capabilities":[]}
-WorkspaceRef zero {"remote":"","local_key":""}
-WorkspaceRef full {"remote":"s\u003c\u0026\u003e\u2028�é","local_key":"s\u003c\u0026\u003e\u2028�é"}
+Manifest zero {"type":"","instance_id":"","version":"","workspaces":null,"capabilities":null}
+Manifest full {"type":"s\u003c\u0026\u003e\u2028�é","instance_id":"s\u003c\u0026\u003e\u2028�é","version":"s\u003c\u0026\u003e\u2028�é","workspaces":[{"remote":"s\u003c\u0026\u003e\u2028�é"}],"capabilities":["s\u003c\u0026\u003e\u2028�é"]}
+Manifest empty {"type":"","instance_id":"","version":"","workspaces":[],"capabilities":[]}
+WorkspaceRef zero {"remote":""}
+WorkspaceRef full {"remote":"s\u003c\u0026\u003e\u2028�é"}

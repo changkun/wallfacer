@@ -22,11 +22,11 @@ const props = withDefaults(defineProps<{
   /** Shown when no option has the value. */
   placeholder?: string;
   disabled?: boolean;
-  /** Classes for the button. */
-  triggerClass?: string;
   /** Fills the width of its container. */
   block?: boolean;
-}>(), { ariaLabel: 'Select', placeholder: 'Select…', triggerClass: '', block: false });
+  /** As high as a small button. */
+  small?: boolean;
+}>(), { ariaLabel: 'Select', placeholder: 'Select…', block: false });
 const emit = defineEmits<{ 'update:modelValue': [T] }>();
 
 const open = ref(false);
@@ -93,9 +93,9 @@ watch([open, at], async () => {
 </script>
 
 <template>
-  <span class="app-select" :class="{ 'app-select--block': block }">
+  <span class="app-select" :class="{ 'app-select--block': block, 'app-select--small': small }">
     <button
-      ref="trigger" type="button" class="app-select__trigger" :class="triggerClass" role="combobox"
+      ref="trigger" type="button" class="app-select__trigger" role="combobox"
       :aria-label="ariaLabel" :title="title" aria-haspopup="listbox" :aria-expanded="open"
       :aria-controls="open ? id : undefined" :disabled="disabled"
       @click="toggle" @keydown.down.prevent="toggle" @keydown.up.prevent="toggle"
@@ -150,6 +150,12 @@ watch([open, at], async () => {
   cursor: pointer;
   text-align: left;
   transition: border-color var(--dur-hover), background var(--dur-hover), box-shadow var(--dur-hover);
+}
+.app-select--small > .app-select__trigger {
+  gap: 4px;
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 12px;
 }
 .app-select__trigger:hover {
   border-color: var(--rule-2);

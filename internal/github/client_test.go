@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"testing"
 	"time"
 )
@@ -29,8 +28,8 @@ func TestClient_Do_AttachesAuthAndHeaders(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := &Client{BaseURL: srv.URL, HTTP: srv.Client()}
-	resp, err := c.Do(context.Background(), liveToken(), http.MethodGet, "/user", nil)
+	c := &Client{BaseURL: srv.URL}
+	body, err := c.Do(context.Background(), liveToken(), http.MethodGet, "/user", nil)
 	if err != nil {
 		t.Fatalf("Do: %v", err)
 	}
@@ -43,8 +42,8 @@ func TestClient_Do_AttachesAuthAndHeaders(t *testing.T) {
 	if gotVersion != apiVersion {
 		t.Errorf("X-GitHub-Api-Version = %q, want %q", gotVersion, apiVersion)
 	}
-	if string(resp.Body) != `{"ok":true}` {
-		t.Errorf("body = %q", resp.Body)
+	if string(body) != `{"ok":true}` {
+		t.Errorf("body = %q", body)
 	}
 }
 
@@ -53,59 +52,6 @@ func TestClient_Do_RejectsInvalidToken(t *testing.T) {
 	_, err := c.Do(context.Background(), &Token{}, http.MethodGet, "/user", nil)
 	if !errors.Is(err, ErrNotConnected) {
 		t.Errorf("Do with invalid token = %v, want ErrNotConnected", err)
-	}
-}
-
-func TestClient_Do_ParsesRateLimit(t *testing.T) {
-	reset := time.Now().Add(time.Hour).Unix()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("X-RateLimit-Limit", "5000")
-		w.Header().Set("X-RateLimit-Remaining", "4987")
-		w.Header().Set("X-RateLimit-Reset", strconv.FormatInt(reset, 10))
-		_, _ = w.Write([]byte(`[]`))
-	}))
-	defer srv.Close()
-
-	c := &Client{BaseURL: srv.URL, HTTP: srv.Client()}
-	resp, err := c.Do(context.Background(), liveToken(), http.MethodGet, "/x", nil)
-	if err != nil {
-		t.Fatalf("Do: %v", err)
-	}
-	if resp.RateLimit.Limit != 5000 || resp.RateLimit.Remaining != 4987 {
-		t.Errorf("rate limit = %+v", resp.RateLimit)
-	}
-	if resp.RateLimit.Reset.Unix() != reset {
-		t.Errorf("reset = %v, want unix %d", resp.RateLimit.Reset, reset)
-	}
-}
-
-func TestClient_Do_ParsesNextPage(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Link", `<https://api.github.com/repositories?page=2>; rel="next", <https://api.github.com/repositories?page=9>; rel="last"`)
-		_, _ = w.Write([]byte(`[]`))
-	}))
-	defer srv.Close()
-
-	c := &Client{BaseURL: srv.URL, HTTP: srv.Client()}
-	resp, err := c.Do(context.Background(), liveToken(), http.MethodGet, "/x", nil)
-	if err != nil {
-		t.Fatalf("Do: %v", err)
-	}
-	if resp.NextPage != "https://api.github.com/repositories?page=2" {
-		t.Errorf("NextPage = %q", resp.NextPage)
-	}
-}
-
-func TestClient_Do_NoNextPageOnLastLink(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Link", `<https://api.github.com/x?page=1>; rel="prev"`)
-		_, _ = w.Write([]byte(`[]`))
-	}))
-	defer srv.Close()
-	c := &Client{BaseURL: srv.URL, HTTP: srv.Client()}
-	resp, _ := c.Do(context.Background(), liveToken(), http.MethodGet, "/x", nil)
-	if resp.NextPage != "" {
-		t.Errorf("NextPage = %q, want empty", resp.NextPage)
 	}
 }
 
@@ -131,7 +77,7 @@ func TestClient_Do_StatusToTypedError(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			c := &Client{BaseURL: srv.URL, HTTP: srv.Client()}
+			c := &Client{BaseURL: srv.URL}
 			_, err := c.Do(context.Background(), liveToken(), http.MethodGet, "/x", nil)
 			if !errors.Is(err, tt.sentinel) {
 				t.Errorf("err = %v, want Is(%v)", err, tt.sentinel)
@@ -147,11 +93,11 @@ func TestClient_Do_StatusToTypedError(t *testing.T) {
 // A 403 that is a rate limit must not also match ErrForbidden, and vice versa,
 // so handlers can branch cleanly on one or the other.
 func TestAPIError_403IsExclusive(t *testing.T) {
-	rateLimited := &APIError{StatusCode: http.StatusForbidden, RateLimit: RateLimit{Remaining: 0}}
+	rateLimited := &APIError{StatusCode: http.StatusForbidden, Remaining: 0}
 	if !errors.Is(rateLimited, ErrRateLimited) || errors.Is(rateLimited, ErrForbidden) {
 		t.Error("403 with 0 remaining should be ErrRateLimited only")
 	}
-	boundary := &APIError{StatusCode: http.StatusForbidden, RateLimit: RateLimit{Remaining: 42}}
+	boundary := &APIError{StatusCode: http.StatusForbidden, Remaining: 42}
 	if !errors.Is(boundary, ErrForbidden) || errors.Is(boundary, ErrRateLimited) {
 		t.Error("403 with remaining budget should be ErrForbidden only")
 	}

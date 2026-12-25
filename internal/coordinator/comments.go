@@ -205,7 +205,7 @@ func (s *CommentService) fanout(ctx context.Context, tenant, repo, op string, t 
 	thread := t
 	ev := speccomment.Event{Type: FrameSpecComment, Op: op, Repo: repo, Thread: &thread}
 	for _, inst := range s.reg.InstancesForRemote(repo) {
-		if tenantKey(inst.Principal) != tenant || inst.Conn == nil {
+		if tenantKey(inst.Principal) != tenant {
 			continue
 		}
 		if err := inst.Conn.Send(ev); err != nil {
@@ -218,9 +218,6 @@ func (s *CommentService) fanout(ctx context.Context, tenant, repo, op string, t 
 // the instance's org, right after it registers. An instance gets its repos'
 // comments on connect without a separate fetch (the relay-not-mirror load path).
 func (s *CommentService) SyncTo(ctx context.Context, inst Instance) {
-	if inst.Conn == nil {
-		return
-	}
 	for _, repo := range inst.Manifest.Remotes() {
 		threads, err := s.store.ThreadsForRepo(ctx, tenantKey(inst.Principal), repo)
 		if err != nil {

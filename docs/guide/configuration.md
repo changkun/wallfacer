@@ -121,6 +121,8 @@ wallfacer status [flags]
 | `-watch` | `false` | Re-render every 2 seconds until Ctrl-C |
 | `-json` | `false` | Emit raw JSON from `/api/tasks` for scripting |
 
+This command and `wallfacer spec` use colors in a terminal only. Set `NO_COLOR` to turn them off there as well.
+
 ### wallfacer spec
 
 Spec tooling for the [Plan](plan.md) workflow.

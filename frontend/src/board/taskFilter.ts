@@ -1,57 +1,33 @@
-// Board search/filter matching, ported from ui/js/search.js's matchesFilter.
-//
-// The query is whitespace-tokenized. Tokens starting with "#" are tag
-// filters — EVERY tag token must be present (exact, case-insensitive) in the
-// task's tags. The remaining text tokens must EACH be a substring of the
-// task's title, prompt, joined tags, or a prefix of its id. All conditions
-// are AND-ed, so `#bug login timeout` means: tagged "bug" AND title/prompt/
-// tags contain "login" AND contain "timeout". An empty query matches all.
+// The filter of the board. Its text is cut at spaces: "#bug" is a tag that the
+// task must have, #"needs review" one with a space in it, and every other word
+// must be somewhere in the title, the prompt or the tags, or begin the ID.
+import type { Task } from '../api/types';
 
-export interface FilterableTask {
-  id: string;
-  title?: string;
-  prompt?: string;
-  tags?: string[];
+export interface TaskFilter {
+  words: string[];
+  tags: string[];
 }
 
-export function matchesTaskFilter(t: FilterableTask, query: string): boolean {
-  const q = (query || '').trim().toLowerCase();
-  if (!q) return true;
-
-  const tokens = q.split(/\s+/).filter(Boolean);
-  const tagTokens = tokens
-    .filter((tok) => tok.startsWith('#'))
-    .map((tok) => tok.slice(1))
-    .filter(Boolean);
-  const textTokens = tokens.filter((tok) => !tok.startsWith('#'));
-
-  const taskTags = (t.tags || []).map((tag) => String(tag).toLowerCase());
-
-  // Every #tag token must match a tag exactly.
-  for (const tagTok of tagTokens) {
-    if (!taskTags.includes(tagTok)) return false;
+export function parseFilter(text: string): TaskFilter {
+  const filter: TaskFilter = { words: [], tags: [] };
+  for (const [part, quoted] of text.toLowerCase().matchAll(/#"([^"]*)"?|\S+/g)) {
+    if (quoted !== undefined) filter.tags.push(quoted.trim());
+    else if (part.startsWith('#')) filter.tags.push(part.slice(1));
+    else filter.words.push(part);
   }
+  filter.tags = filter.tags.filter(Boolean);
+  return filter;
+}
 
-  // A bare "#" with no text tokens (e.g. query was just "#") matches nothing
-  // useful; legacy treated it as no tag constraint. With at least one tag
-  // token and no text tokens, the tag check above is the whole predicate.
-  if (textTokens.length === 0) return true;
+/** The text that filters by one tag. */
+export function tagFilter(tag: string): string {
+  const t = tag.toLowerCase();
+  return /\s/.test(t) ? `#"${t}"` : `#${t}`;
+}
 
-  const title = (t.title || '').toLowerCase();
-  const prompt = (t.prompt || '').toLowerCase();
-  const tagText = taskTags.join(' ');
-  const id = (t.id || '').toLowerCase();
-
-  // Every text token must match somewhere.
-  for (const tok of textTokens) {
-    if (
-      !title.includes(tok) &&
-      !prompt.includes(tok) &&
-      !tagText.includes(tok) &&
-      !id.startsWith(tok)
-    ) {
-      return false;
-    }
-  }
-  return true;
+export function passes(task: Pick<Task, 'id' | 'title' | 'prompt' | 'tags'>, { words, tags }: TaskFilter): boolean {
+  const own = (task.tags ?? []).map((t) => t.toLowerCase());
+  if (!tags.every((t) => own.includes(t))) return false;
+  const text = [task.title ?? '', task.prompt, ...own].join('\n').toLowerCase();
+  return words.every((w) => text.includes(w) || task.id.startsWith(w));
 }
