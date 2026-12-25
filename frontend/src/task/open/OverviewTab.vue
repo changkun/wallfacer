@@ -26,7 +26,8 @@ const stopped = computed(() => props.task.status !== 'backlog' && !isWorking(pro
 const problem = computed(() => {
   const { task } = props;
   if (outOfBudget(task)) {
-    const limit = task.max_cost_usd ? `its limit of ${cost(task.max_cost_usd)}` : 'its limit of tokens';
+    const byCost = task.max_cost_usd && (!task.max_input_tokens || task.usage.cost_usd >= task.max_cost_usd);
+    const limit = byCost ? `its limit of ${cost(task.max_cost_usd)}` : 'its limit of tokens';
     return { title: 'The task has reached its limit', text: `The agent stopped at ${limit}. Raise the limit to let it go on where it was.`, detail: '' };
   }
   if (task.status !== 'failed') return null;

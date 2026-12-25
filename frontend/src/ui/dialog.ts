@@ -1,5 +1,4 @@
-// App-wide confirm/alert/prompt dialogs, replacing ui/js/utils.js's showConfirm,
-// showAlert, and showPrompt. A single <ConfirmDialog> mounted at the app root
+// App-wide confirm/alert/prompt dialogs. A single <ConfirmDialog> mounted at the app root
 // renders whatever request is active; callers await a promise that resolves
 // when the user picks.
 import { defineStore } from 'pinia';

@@ -3,6 +3,7 @@
 import { defineStore } from 'pinia';
 import { computed, reactive, watch } from 'vue';
 import { api } from '../api/client';
+import { useConfigStore } from '../stores/config';
 import { getStored, removeStored, setStored } from '../lib/storage';
 import { useAction } from '../ui/action';
 import { creationOf, emptyForm, paragraphs, problemOf } from './taskForm';
@@ -15,6 +16,9 @@ export const useNewTaskStore = defineStore('newTask', () => {
     if (text.trim()) setStored(DRAFT_KEY, text);
     else removeStored(DRAFT_KEY);
   }, { flush: 'sync' });
+
+  // Another workspace has other tasks to wait for.
+  watch(() => useConfigStore().workspaceId, () => { form.dependsOn = []; });
 
   const problem = computed(() => problemOf(form));
   const untouched = computed(() => JSON.stringify(form) === JSON.stringify(emptyForm()));

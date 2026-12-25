@@ -34,8 +34,15 @@ describe('the history of a task', () => {
       event('error', { error: 'exit status 1' }), event('system', { kind: 'routine:fired', instance: 'x' }), event('prompt_round', { new_prompt: 'x' }),
       event('system', { source: 'agentgraph', agent: 'lead', result: 'delegated' }), event('system', { kind: 'something:new' }),
     ])).toEqual([
-      'Test verification started', 'The cost limit of $1.00 is reached: the task has cost $1.20.', 'A problem: exit status 1', 'The routine started a task', 'The prompt was changed in a chat',
+      'A test was started', 'The cost limit of $1.00 is reached: the task has cost $1.20.', 'A problem: exit status 1', 'The routine started a task', 'The prompt was changed in a chat',
     ]);
+  });
+
+  it('says that a test began, and not that the work went on', () => {
+    const begun = event('system', { result: 'Test verification started', test_prompt: 'long' });
+    expect(said([to('waiting', 'in_progress'), begun])).toEqual(['A test was started']);
+    expect(said([to('waiting', 'in_progress', 'auto_test'), begun])).toEqual(['A test was started by automation']);
+    expect(said([to('waiting', 'in_progress')])).toEqual(['Work went on']);
   });
 
   it('writes what is reported over and over once, with the time of the last', () => {

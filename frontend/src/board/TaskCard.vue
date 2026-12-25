@@ -94,7 +94,7 @@ const menu = computed<MenuItem<TaskAction>[]>(() => offered.value.filter((a) => 
 })));
 
 const KEYS: [ShortcutId, TaskAction[]][] = [
-  ['cardStart', ['start']], ['cardPlan', ['plan']], ['cardDone', ['done']], ['cardTest', ['test']], ['cardRetry', ['resume', 'retry']],
+  ['cardStart', ['start']], ['cardPlan', ['plan']], ['cardDone', ['done']], ['cardTest', ['test']], ['cardRetry', ['resume', 'limits', 'retry']],
 ];
 function onKeydown(e: KeyboardEvent) {
   const link = e.target as HTMLElement;

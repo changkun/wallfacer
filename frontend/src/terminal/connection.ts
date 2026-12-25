@@ -40,6 +40,9 @@ export function useTerminalConnection(screen: Screen, onEnd: () => void) {
   let retry: ReturnType<typeof setTimeout> | undefined;
   let retryMs = FIRST_RETRY_MS;
   let opened = 0;
+  // Whether a person has asked for what comes next. A connection that comes back
+  // by itself must not take the focus from what they are writing meanwhile.
+  let asked = false;
 
   function send(message: Record<string, unknown>) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
@@ -62,7 +65,7 @@ export function useTerminalConnection(screen: Screen, onEnd: () => void) {
       screen.clear();
       for (const data of shells.value.find((s) => s.id === id)?.output ?? []) screen.write(data);
     }
-    screen.focus();
+    if (asked) screen.focus();
   }
 
   function receive(message: Message) {
@@ -77,7 +80,7 @@ export function useTerminalConnection(screen: Screen, onEnd: () => void) {
     }
   }
 
-  function connect() {
+  function dial() {
     clearTimeout(retry);
     retry = undefined;
     if (socket) return;
@@ -89,7 +92,7 @@ export function useTerminalConnection(screen: Screen, onEnd: () => void) {
     dialed.onopen = () => {
       retryMs = FIRST_RETRY_MS;
       resize();
-      screen.focus();
+      if (asked) screen.focus();
     };
     dialed.onmessage = ({ data }) => {
       if (data instanceof ArrayBuffer) {
@@ -113,9 +116,15 @@ export function useTerminalConnection(screen: Screen, onEnd: () => void) {
         return;
       }
       if (running) screen.write(note('The connection was lost, and with it the shell. Connecting again…'));
-      retry = setTimeout(connect, retryMs);
+      asked = false;
+      retry = setTimeout(dial, retryMs);
       retryMs = Math.min(retryMs * 2, LONGEST_RETRY_MS);
     };
+  }
+
+  function connect() {
+    asked = true;
+    dial();
   }
 
   function disconnect() {
@@ -133,8 +142,8 @@ export function useTerminalConnection(screen: Screen, onEnd: () => void) {
     tabs, connect, disconnect, resize,
     connected: () => socket !== null,
     input: (text: string) => send({ type: 'input', data: encode(text) }),
-    add: () => send({ type: 'create_session' }),
-    select: (id: string) => { if (id === activeId.value) screen.focus(); else send({ type: 'switch_session', session: id }); },
-    close: (id: string) => send({ type: 'close_session', session: id }),
+    add: () => { asked = true; send({ type: 'create_session' }); },
+    select: (id: string) => { asked = true; if (id === activeId.value) screen.focus(); else send({ type: 'switch_session', session: id }); },
+    close: (id: string) => { asked = true; send({ type: 'close_session', session: id }); },
   };
 }

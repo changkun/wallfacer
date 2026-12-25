@@ -3,6 +3,7 @@
 // the focus; the arrow keys, Enter, Tab and Escape work on the menu.
 import { computed, nextTick, ref, shallowRef } from 'vue';
 import { reason } from '../ui/action';
+import { isComposing } from '../ui/composing';
 
 export interface Suggestion {
   /** What takes the place of the word. */
@@ -19,9 +20,6 @@ export interface Source {
   /** What could not be loaded. */
   failed: string;
 }
-
-/** An input method uses Enter, Escape and the arrows for itself. Safari says so only by the key code. */
-export const isComposing = (e: KeyboardEvent) => e.isComposing || e.keyCode === 229;
 
 export function useSuggestions(sources: Source[], setValue: (text: string) => void) {
   const items = shallowRef<Suggestion[]>([]);

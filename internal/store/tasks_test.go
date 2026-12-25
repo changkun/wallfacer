@@ -987,6 +987,25 @@ func TestResumeTask_SetsInProgress(t *testing.T) {
 	}
 }
 
+// A limit that was raised no longer holds the task, and one that is still
+// reached does.
+func TestResumeTask_ForgetsWhyTheTaskStopped(t *testing.T) {
+	for limit, want := range map[float64]FailureCategory{9: "", 0.2: FailureCategoryBudget} {
+		s := newTestStore(t)
+		task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", MaxCostUSD: limit})
+		_ = s.AccumulateSubAgentUsage(bg(), task.ID, SandboxActivityImplementation, TaskUsage{CostUSD: 0.4})
+		_ = s.ForceUpdateTaskStatus(bg(), task.ID, TaskStatusWaiting)
+		_ = s.SetTaskFailureCategory(bg(), task.ID, FailureCategoryBudget)
+		if err := s.ResumeTask(bg(), task.ID, nil); err != nil {
+			t.Fatalf("ResumeTask: %v", err)
+		}
+		got, _ := s.GetTask(bg(), task.ID)
+		if got.FailureCategory != want {
+			t.Errorf("limit %v: FailureCategory = %q, want %q", limit, got.FailureCategory, want)
+		}
+	}
+}
+
 func TestResumeTask_WithTimeout(t *testing.T) {
 	s := newTestStore(t)
 	task, _ := s.CreateTaskWithOptions(bg(), TaskCreateOptions{Prompt: "p", Timeout: 5})

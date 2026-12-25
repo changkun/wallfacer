@@ -5,6 +5,7 @@ import { nextTick, ref, watch } from 'vue';
 import AppIcon from './AppIcon.vue';
 import { useLayer } from './layers';
 import { useDialogStore } from './dialog';
+import { isComposing } from './composing';
 
 const dialog = useDialogStore();
 const panel = ref<HTMLElement | null>(null);
@@ -27,6 +28,9 @@ watch(() => dialog.active, async (request) => {
   await nextTick();
   field.value?.select();
 }, { immediate: true });
+function onEnter(e: KeyboardEvent) {
+  if (!isComposing(e)) dialog.accept();
+}
 watch(text, (value) => dialog.setPromptValue(value), { flush: 'sync' });
 </script>
 
@@ -50,7 +54,7 @@ watch(text, (value) => dialog.setPromptValue(value), { flush: 'sync' });
             <input
               v-if="dialog.active.prompt" ref="field" v-model="text" type="text" class="field confirm-input"
               aria-labelledby="confirm-message" :placeholder="dialog.active.prompt.placeholder"
-              @keydown.enter.prevent="dialog.accept()"
+              @keydown.enter.prevent="onEnter"
             />
           </div>
         </div>

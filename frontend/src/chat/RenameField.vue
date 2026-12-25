@@ -4,7 +4,7 @@
 import { onMounted, ref } from 'vue';
 import { useAction } from '../ui/action';
 import { useChatStore } from './chats';
-import { isComposing } from './useSuggestions';
+import { isComposing } from '../ui/composing';
 
 const props = defineProps<{ chat: string }>();
 const emit = defineEmits<{ done: [] }>();

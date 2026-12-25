@@ -63,6 +63,57 @@ describe('the open task', () => {
     expect(tabs()[0]).toBe('*Overview');
   });
 
+  it('keeps the focus on the selected tab when the page takes a moment to change it', async () => {
+    useTaskStore().put(aTask({ status: 'waiting', turns: 1 }));
+    serve({});
+    const shown = ref('overview');
+    await show(defineComponent(() => () => h(TaskDialog, {
+      task: useTaskStore().find('t1') as TaskRecord, tab: shown.value,
+      // As the address does it, which changes after the guards of the router.
+      'onUpdate:tab': (t: string) => { setTimeout(() => { shown.value = t; }, 0); },
+    })), { pinia });
+    document.querySelector<HTMLElement>('[aria-selected="true"]')!.focus();
+    await key(document.activeElement!, 'ArrowRight');
+    expect(document.activeElement?.textContent?.trim()).toBe('Activity');
+  });
+
+  it('shows on the overview and the verification only what belongs to the present attempt', async () => {
+    const events = [
+      event('span_start', { phase: 'agent_turn', label: 'implementation_1' }), event('output', { result: 'An old answer' }),
+      event('span_start', { phase: 'agent_turn', label: 'test_2' }), event('output', { result: 'An old report' }),
+    ];
+    await open({
+      status: 'backlog', turns: 0, retry_history: [{ retired_at: '2026-12-25T11:00:00Z', prompt: 'P', status: 'failed', turns: 2, cost_usd: 0 }],
+    } as never, { 'GET /api/tasks/t1/events': events });
+    expect(says()).not.toContain('An old answer');
+    await press('Verification');
+    expect(says()).not.toContain('An old report');
+    await press('History');
+    expect(says()).toContain('An old answer');
+  });
+
+  it('does not open the editor again for a task that has come back from the trash', async () => {
+    await open({ status: 'backlog', turns: 0 }, { 'GET /api/flows': [] });
+    await press('Edit');
+    expect(says()).toContain('Edit the task');
+    const store = useTaskStore();
+    store.remove('t1');
+    await settle();
+    store.put(aTask());
+    await settle();
+    expect(says()).not.toContain('Edit the task');
+  });
+
+  it('names the limit at which the agent stopped', async () => {
+    await open({ failure_category: 'budget_exceeded', max_cost_usd: 5, max_input_tokens: 10, usage: { input_tokens: 12, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, cost_usd: 1 } } as never);
+    expect(says()).toContain('The agent stopped at its limit of tokens.');
+  });
+
+  it('calls the fleet by its name', async () => {
+    await open({ flow_id: 'crew-2' }, { 'GET /api/flows': [{ slug: 'crew-2', name: 'The crew', steps: [] }] });
+    expect(fact('Fleet')).toBe('The crew');
+  });
+
   it('names a commit in full where its line is cut off', async () => {
     const commit = { repository: '/work/app', hash: 'a1b2c3d4', subject: 'oauth: sign in with a device code', author: 'Ada', authored_at: '2026-12-25T10:00:00Z', attempt: 1, turn: 1, patch: PATCH };
     await open({ status: 'done' }, { 'GET /api/tasks/t1/commits': [commit] }, 'changes');

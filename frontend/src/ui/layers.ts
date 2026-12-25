@@ -11,6 +11,7 @@
 //
 // The page's own shortcuts rest while a layer is open; see shortcuts.ts.
 import { nextTick, onBeforeUnmount, shallowReactive, watch, type Ref } from 'vue';
+import { isComposing } from './composing';
 
 interface Layer {
   panel: Ref<HTMLElement | null>;
@@ -58,7 +59,7 @@ function keepTabInside(root: HTMLElement, e: KeyboardEvent) {
 
 function onKeydown(e: KeyboardEvent) {
   const top = stack.at(-1);
-  if (!top || e.defaultPrevented) return;
+  if (!top || e.defaultPrevented || isComposing(e)) return;
   if (e.key === 'Escape') {
     e.preventDefault();
     top.close();

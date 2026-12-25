@@ -29,7 +29,7 @@ const field = (name: string) => [...document.querySelectorAll('label')].find((l)
 
 describe('a new task', () => {
   const open = () => show(NewTaskDialog, { pinia, props: { open: true, onClose: () => { closed++; } } });
-  const server = (over: Record<string, unknown> = {}) => serve({ 'GET /api/flows': { flows }, 'POST /api/tasks': aTask({ id: 'n' }), ...over });
+  const server = (over: Record<string, unknown> = {}) => serve({ 'GET /api/flows': flows, 'POST /api/tasks': aTask({ id: 'n' }), ...over });
 
   it('is sent with everything that was set, and the form is empty afterwards', async () => {
     const s = server();
@@ -45,6 +45,38 @@ describe('a new task', () => {
     expect(s.sent('POST /api/tasks')).toEqual([{ prompt: 'Greet', flow: 'implement', tags: ['ui', 'docs'], max_cost_usd: 2.5, model: 'opus' }]);
     expect(closed).toBe(1);
     expect(useNewTaskStore().untouched).toBe(true);
+  });
+
+  it('does not wait for tasks of a workspace that is no longer open', async () => {
+    const task = useNewTaskStore();
+    Object.assign(task.form, { prompt: 'Greet', dependsOn: ['a'] });
+    useConfigStore().server = { ...useConfigStore().server!, workspace_id: 'other' };
+    await settle();
+    expect([task.form.prompt, task.form.dependsOn]).toEqual(['Greet', []]);
+  });
+
+  it('says when the fleets could not be loaded, and asks again', async () => {
+    let refuse = true;
+    server({ 'GET /api/flows': () => (refuse ? new Refusal(500, 'The disk is full.') : flows) });
+    await open();
+    expect(alerts().join()).toContain('The fleets could not be loaded. The disk is full.');
+    refuse = false;
+    await press('Try again');
+    expect(alerts().join()).not.toContain('fleets');
+  });
+
+  it('leaves Enter and Backspace to an input method while it composes a tag', async () => {
+    server();
+    await open();
+    const task = useNewTaskStore();
+    task.form.tags = ['ui'];
+    await settle();
+    const tag = document.querySelector<HTMLInputElement>('[aria-label="Add a tag"]')!;
+    await key(tag, 'Backspace', { isComposing: true });
+    expect(task.form.tags).toEqual(['ui']);
+    await fill(tag, 'jie');
+    await key(tag, 'Enter', { isComposing: true });
+    expect([task.form.tags, tag.value]).toEqual([['ui'], 'jie']);
   });
 
   it('keeps what was written when it is closed, and when the server refuses', async () => {

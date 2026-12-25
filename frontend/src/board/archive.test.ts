@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Refusal, alerts, press, serve, settle, show, stores } from '../../tests/page';
 import { aTask } from '../../tests/task';
+import type { ServerConfig } from '../api/types';
+import { useConfigStore } from '../stores/config';
 import { useTaskStore } from '../stores/tasks';
 import Toaster from '../ui/Toaster.vue';
 import ArchivedTasks from './ArchivedTasks.vue';
@@ -31,6 +33,20 @@ describe('the archive', () => {
     await press('Show more (1 task left)');
     expect(says()).toMatch(/Old 1.*Old 2/);
     expect(server.asked()).toEqual([{ archived: 'true', limit: '25' }, { archived: 'true', limit: '25', before: 'p1' }]);
+  });
+
+  it('shows nothing that was asked for in another workspace', async () => {
+    useConfigStore().server = { workspace_id: 'one' } as ServerConfig;
+    let answer!: (page: unknown) => void;
+    opened(() => new Promise((resolve) => { answer = resolve; }));
+    await show(ArchivedTasks, { pinia });
+    await press('Archived tasks');
+    await later(() => expect(answer).toBeTruthy());
+    useConfigStore().server = { workspace_id: 'two' } as ServerConfig;
+    await settle();
+    answer({ tasks: [old(1)], next: '', total: 1 });
+    await settle();
+    expect(says()).not.toContain('Old 1');
   });
 
   it('follows the filter of the board and the tasks that enter it', async () => {
