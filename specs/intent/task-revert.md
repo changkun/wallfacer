@@ -5,20 +5,21 @@ depends_on: []
 affects:
   - internal/runner/revert.go
   - internal/runner/interface.go
-  - internal/runner/mock.go
+  - internal/runner/runnertest/mock.go
   - internal/handler/tasks_revert.go
-  - internal/cli/server.go
+  - internal/cli/endpoints.go
   - internal/apicontract/routes.go
   - internal/store/models.go
   - internal/prompts/revert.tmpl
   - internal/prompts/prompts.go
-  - frontend/src/api/types.ts
-  - frontend/src/task/TaskDetail.vue
-  - frontend/src/board/TaskCard.vue
+  - frontend/src/api/types.gen.ts
+  - frontend/src/task/actions.ts
+  - frontend/src/task/notes.ts
+  - frontend/src/task/open/TaskSide.vue
   - docs/guide/board.md
 effort: medium
 created: 2026-04-01
-updated: 2026-10-02
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -37,7 +38,7 @@ which is error-prone when:
    the revert has to be repeated in each.
 2. **The task merged more than one commit.** The commit pipeline rebases the
    task branch onto the default branch and fast-forwards it
-   (`rebaseAndMergeOne`, `internal/runner/commit.go`). The branch holds
+   (`rebaseAndMerge`, `internal/runner/commit.go`). The branch holds
    whatever the agent committed during its turns plus one commit the pipeline
    adds for the remaining changes, so a task lands as a run of commits, not
    one. Reverting only the last one leaves the rest in place.
@@ -52,22 +53,24 @@ task, and no revert code in the runner.
 - **The task's merged range is recorded.** For each repository the pipeline
   stores `BaseCommitHashes[repoPath]`, the default-branch head read before
   the rebase, and `CommitHashes[repoPath]`, the default-branch head after the
-  fast-forward (`internal/store/models.go`, written in `rebaseAndMergeOne`).
+  fast-forward (`internal/store/models.go`, written by `saveLanding`).
   The task's commits are `base..tip`. Both survive completion; a retry back
   to backlog clears them (`ResetTaskForRetry`, `internal/store/tasks_update.go`).
 - **A per-repository merge lock.** `Runner.repoLock` serializes the rebase
-  and merge of concurrent tasks on one repository.
+  and merge of concurrent tasks on one repository. A task that spans several
+  repositories takes the locks of all of them, in sorted order.
 - **A fast-forward that tolerates a dirty checkout.** `gitutil.FFMerge`
   stashes uncommitted changes in the main checkout, checks out the default
   branch, merges `--ff-only`, and restores the stash.
 - **An agent-driven conflict resolver.** `Runner.resolveConflicts`
   (`internal/runner/commit.go`, prompt `internal/prompts/conflict.tmpl`)
-  mounts one worktree, runs an agent in it to finish a rebase, and records
+  runs an agent in one worktree to finish a rebase, and records
   its output as a task turn.
 - **A forward-revert precedent.** Planning undo
-  (`internal/handler/planning_undo.go`) reverts a planning round with
-  `git revert --no-commit`, aborts on conflict, and commits with its own
-  message.
+  (`internal/agentsession/round_undo.go`, with the git commands in
+  `internal/pkg/gitcommit/`) reverts a planning round with
+  `git revert --no-commit`, puts the files back on a conflict, and commits
+  with its own message.
 
 ## Goal
 
@@ -131,15 +134,16 @@ const (
 ```
 
 `ResetTaskForRetry` clears all five together with the commit hashes it
-already clears. The same fields are added to the `Task` type in
-`frontend/src/api/types.ts`, which today carries no commit hash fields.
+already clears. The console gets the fields with its generated types
+(`frontend/src/api/types.gen.ts`), which carry `commit_hashes` and
+`base_commit_hashes` already.
 
 The task's own status does not change. A reverted task stays `done`.
 
 ### API
 
 Two routes in `internal/apicontract/routes.go`, wired in the handler table in
-`internal/cli/server.go`, implemented in a new
+`internal/cli/endpoints.go`, implemented in a new file,
 `internal/handler/tasks_revert.go`:
 
 | Method | Path | Name | Description |
@@ -169,7 +173,7 @@ Two routes in `internal/apicontract/routes.go`, wired in the handler table in
 
 ### Pipeline
 
-`internal/runner/revert.go`. Repositories are processed one at a time in
+A new file, `internal/runner/revert.go`. Repositories are processed one at a time in
 sorted path order; a repository already present in `RevertCommits` is
 skipped, which is what makes a retry resume.
 
@@ -210,8 +214,8 @@ The subject is cut by rune, as `buildRevertSubject` in planning undo does.
 1. `git revert --abort` in the temporary worktree, so the agent starts from a
    clean tree. This follows the existing resolver, where the host aborts and
    the agent redoes the operation itself.
-2. Run the agent with `runContainer`, mounting only the temporary worktree
-   (the `worktreeOverrides` argument, as `resolveConflicts` does), with the
+2. Run the agent with `runTaskAgent`, giving it only the temporary worktree
+   (the `Worktrees` option, as `resolveConflicts` does), with the
    prompt from `internal/prompts/revert.tmpl` and the activity
    `SandboxActivityRevert`. Its output is saved as a task turn so
    `GET /api/tasks/{id}/logs` and the turn files show it.
@@ -229,12 +233,12 @@ fails after others succeeded, `RevertCommits` holds the ones that succeeded,
 that failed. A retry skips what is already reverted.
 
 **Auto-push.** After the last repository, the pipeline calls the existing
-auto-push check (`maybeAutoPush`), so a revert is pushed under the same rule
+auto-push check (`pushTask`), so a revert is pushed under the same rule
 as a task merge.
 
 ### Prompt template
 
-`internal/prompts/revert.tmpl`, embedded and registered in
+A new template, `internal/prompts/revert.tmpl`, embedded and registered in
 `internal/prompts/prompts.go` under the API name `revert`:
 
 ```
@@ -280,14 +284,15 @@ SandboxActivityRevert SandboxActivity = "revert"
 ```
 
 It is not added to `SandboxActivities`, so it gets no routing of its own:
-`sandboxForTaskActivity` (`internal/runner/container.go`) resolves it to the
+`sandboxForTaskActivity` (`internal/runner/routing.go`) resolves it to the
 task's harness, then the configured default. Its token usage appears under
 `revert` in the task's `UsageBreakdown`.
 
 ### UI
 
-**Task detail** (`frontend/src/task/TaskDetail.vue`). A Revert row in
-the task's action stack, shown when the task has `commit_hashes`:
+**Open task** (`frontend/src/task/open/TaskSide.vue`, the column with the
+task's actions, which come from `frontend/src/task/actions.ts`). A Revert row
+among the actions, shown when the task has `commit_hashes`:
 
 | `revert_status` | Row |
 |---|---|
@@ -296,9 +301,9 @@ the task's action stack, shown when the task has `commit_hashes`:
 | `reverted` | "Reverted", with the revert commit per repository and the time |
 | `revert_failed` | the error, the repositories already reverted, and "Retry" |
 
-**Board card** (`frontend/src/board/TaskCard.vue`). One more entry in
-the card's `signals` list: `reverting`, `reverted`, or `revert failed`, using
-the existing pill classes.
+**Board card**. One more note from `notesOf` (`frontend/src/task/notes.ts`),
+which says in a few words what a card adds to its column: `reverting`,
+`reverted`, or `revert failed`, using the existing tones.
 
 **Updates.** The task stream (`GET /api/tasks/stream`) already pushes the
 task on every change, so the new fields reach the UI without a new channel.
@@ -318,8 +323,8 @@ task on every change, so the new fields reach the UI without a new channel.
 - Reverting several tasks in one action.
 - Undoing a revert. A retry of the task back to backlog starts it over.
 - Interactive conflict resolution by the user.
-- Anything on a git host. Wallfacer has no GitHub integration; a pull
-  request the user opened for the task is theirs to close.
+- Anything on a git host. A pull request that was opened for the task is the
+  user's to close.
 
 ---
 
@@ -334,8 +339,9 @@ task on every change, so the new fields reach the UI without a new channel.
    confirm step; or have the commit pipeline record the exact rebased commit
    list per repository at merge time and revert that list, falling back to
    the range for tasks merged before the change.
-2. **Worktree garbage collection.** `internal/runner/worktree_gc.go` and
-   `PruneUnknownWorktrees` manage directories under the worktree root. The
+2. **Worktree garbage collection.** `internal/runner/worktree_gc.go` removes
+   the worktrees of tasks that are over, and a task whose revert runs is over:
+   its status is `done` or `cancelled`. The
    temporary revert worktree must be invisible to them while a revert runs.
    Whether it lives under the task's directory or under a separate root is
    left to implementation; the tests below pin the behavior.
