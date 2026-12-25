@@ -1,6 +1,6 @@
 # Sign-in and Identity
 
-This page explains who may send a request to the server, how a person signs in, what a sign-in adds, and what changes in cloud mode. The order of all middlewares is in [API and Transport](api-and-transport.md); what the environment variables mean to a user is in the [configuration guide](../guide/configuration.md#sign-in-and-cloud-oidc).
+This page explains who may send a request to the server, how a person signs in, what a sign-in adds, and what changes in cloud mode. The order of all checks is in [API and Transport](api-and-transport.md#the-way-of-a-request); what the environment variables mean to a user is in the [configuration guide](../guide/configuration.md#sign-in-and-cloud-oidc).
 
 Wallfacer works without an account. A plain `wallfacer run` belongs to the one person at the computer, and signing in adds what needs a second party: comments shared between computers, pull requests on GitHub, and a name on tasks and events.
 

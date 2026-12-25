@@ -43,7 +43,6 @@ export const useSpecStore = defineStore('specs', () => {
   const askedFolder = ref('');
   const focusedTaskId = ref('');
   const focusedTaskTitle = ref('');
-  const focusedTaskPrompt = ref('');
 
   /** The spec at a path; without a folder, the first folder that has one. */
   function find(path: string, folder = ''): Spec | undefined {
@@ -131,19 +130,17 @@ export const useSpecStore = defineStore('specs', () => {
     askedFolder.value = folder;
     focusedTaskId.value = '';
     focusedTaskTitle.value = '';
-    focusedTaskPrompt.value = '';
   }
 
-  function focusTask(id: string, title: string, prompt: string) {
+  function focusTask(id: string, title: string) {
     focusSpec('');
     focusedTaskId.value = id;
     focusedTaskTitle.value = title;
-    focusedTaskPrompt.value = prompt;
   }
 
   return {
     folders, tree, loaded, loading, error, find, applyTree, fetchTree,
     stale, staleOf, findStale,
-    focusedSpecPath, focusedSpecFolder, focusedNode, focusedIndex, focusedTaskId, focusedTaskTitle, focusedTaskPrompt, focusSpec, focusTask,
+    focusedSpecPath, focusedSpecFolder, focusedNode, focusedIndex, focusedTaskId, focusedTaskTitle, focusSpec, focusTask,
   };
 });

@@ -70,22 +70,6 @@ func TestOpenCode_BuildArgv_DirModelSession(t *testing.T) {
 	}
 }
 
-func TestOpenCode_BuildArgv_SystemPromptPrepended(t *testing.T) {
-	argv, _, _ := openCodeHarness{}.BuildArgv(Request{
-		Prompt:       "task body",
-		SystemPrompt: "be careful",
-	})
-	last := argv[len(argv)-1]
-	if !strings.Contains(last, "be careful") || !strings.Contains(last, "task body") {
-		t.Errorf("system prompt should be prepended into prompt; got %q", last)
-	}
-	// SystemPrompt must reach the prompt, not a flag — opencode has no
-	// append-system-prompt flag.
-	if strings.Contains(strings.Join(argv, " "), "--append-system-prompt") {
-		t.Errorf("opencode has no append-system-prompt flag: %v", argv)
-	}
-}
-
 func TestOpenCode_ParseEvent_Success(t *testing.T) {
 	evts := parseOpenCodeFixture(t, "success.jsonl")
 
@@ -212,9 +196,6 @@ func TestOpenCode_ParseEvent_Unknown(t *testing.T) {
 	if evt.Kind != KindUnknown {
 		t.Errorf("Kind = %v, want KindUnknown for unrecognised event", evt.Kind)
 	}
-	if string(evt.Raw) != string(raw) {
-		t.Errorf("Raw not preserved on unknown event")
-	}
 	// SessionID is still extracted so the runner can recover it.
 	if evt.SessionID != "s" {
 		t.Errorf("SessionID = %q, want s", evt.SessionID)
@@ -228,38 +209,6 @@ func TestOpenCode_ParseEvent_Garbage(t *testing.T) {
 	}
 	if evt.Kind != KindUnknown {
 		t.Errorf("Kind = %v, want KindUnknown", evt.Kind)
-	}
-}
-
-func TestOpenCode_AuthEnv(t *testing.T) {
-	// Provider auth is managed by opencode itself; only the server password
-	// is surfaced, and only when set.
-	env, err := openCodeHarness{}.AuthEnv(AuthConfig{})
-	if err != nil {
-		t.Fatalf("AuthEnv: %v", err)
-	}
-	if len(env) != 0 {
-		t.Errorf("AuthEnv with empty config = %v, want empty", env)
-	}
-	env, _ = openCodeHarness{}.AuthEnv(AuthConfig{OpenCodeServerPassword: "pw"})
-	if env["OPENCODE_SERVER_PASSWORD"] != "pw" {
-		t.Errorf("AuthEnv = %v, want OPENCODE_SERVER_PASSWORD=pw", env)
-	}
-}
-
-func TestOpenCode_Capabilities(t *testing.T) {
-	caps := openCodeHarness{}.Capabilities()
-	if !caps.SupportsResume {
-		t.Error("opencode should advertise resume")
-	}
-	if caps.SupportsSystemPrompt {
-		t.Error("opencode has no append-system-prompt flag")
-	}
-	if !caps.EmitsUsage {
-		t.Error("opencode should advertise usage")
-	}
-	if caps.EmitsCost {
-		t.Error("opencode cost is not surfaced reliably; EmitsCost should be false")
 	}
 }
 

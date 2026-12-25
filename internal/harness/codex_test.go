@@ -40,20 +40,15 @@ func TestCodex_BuildArgv_Basic(t *testing.T) {
 	}
 }
 
-func TestCodex_BuildArgv_ModelAndSystemPrompt(t *testing.T) {
+func TestCodex_BuildArgv_Model(t *testing.T) {
 	argv, _, _ := codexHarness{}.BuildArgv(Request{
-		Prompt:       "task",
-		Model:        "gpt-5",
-		SystemPrompt: "be careful",
+		Prompt: "task",
+		Model:  "gpt-5",
 	})
 
 	joined := strings.Join(argv, " ")
 	if !strings.Contains(joined, "--model gpt-5") {
 		t.Errorf("argv missing model: %v", argv)
-	}
-	// SystemPrompt prepended into prompt; the last arg holds the full thing.
-	if !strings.Contains(argv[len(argv)-1], "be careful") {
-		t.Errorf("system prompt should be prepended into prompt; got %q", argv[len(argv)-1])
 	}
 	if !strings.Contains(argv[len(argv)-1], "task") {
 		t.Errorf("prompt body should be present; got %q", argv[len(argv)-1])
@@ -182,29 +177,6 @@ func TestCodex_ParseEvent_Unknown(t *testing.T) {
 	}
 	if evt.Kind != KindUnknown {
 		t.Errorf("Kind = %v, want KindUnknown", evt.Kind)
-	}
-}
-
-func TestCodex_AuthEnv(t *testing.T) {
-	env, err := codexHarness{}.AuthEnv(AuthConfig{OpenAIAPIKey: "sk-test"})
-	if err != nil {
-		t.Fatalf("AuthEnv: %v", err)
-	}
-	if env["OPENAI_API_KEY"] != "sk-test" {
-		t.Errorf("AuthEnv = %v", env)
-	}
-}
-
-func TestCodex_Capabilities(t *testing.T) {
-	caps := codexHarness{}.Capabilities()
-	if caps.SupportsResume {
-		t.Error("Codex should not advertise resume")
-	}
-	if caps.SupportsSystemPrompt {
-		t.Error("Codex should not advertise system-prompt flag")
-	}
-	if !caps.EmitsUsage {
-		t.Error("Codex should advertise usage")
 	}
 }
 

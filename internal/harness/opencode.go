@@ -35,9 +35,7 @@ func (openCodeHarness) ID() ID { return OpenCode }
 //	             [--dangerously-skip-permissions]   (Permission Edit | Full)
 //	             <prompt>
 //
-// opencode has no append-system-prompt flag (Capabilities.SupportsSystemPrompt
-// == false), so SystemPrompt is prepended into the positional prompt. The
-// read-only "plan" agent maps ReadOnly; write modes auto-approve permissions
+// The read-only "plan" agent maps ReadOnly; write modes auto-approve permissions
 // so headless edits actually apply (without the flag opencode blocks on an
 // interactive approval prompt and produces no commit).
 //
@@ -45,7 +43,6 @@ func (openCodeHarness) ID() ID { return OpenCode }
 // selected via `--agent`. The default (build) agent is used for write modes.
 func (openCodeHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
 	prompt := req.Prompt
-	prompt = prependSystemPrompt(prompt, req.SystemPrompt)
 
 	argv := []string{"run", "--format", "json"}
 	if req.Cwd != "" {
@@ -125,14 +122,13 @@ type openCodeLine struct {
 // Recognized top-level types: text → KindAssistantText, reasoning →
 // KindThinking, tool_use → KindToolCall{Start,End}, step_start → KindSystemInit, error →
 // KindError, and the synthesized result → KindResult. Everything else
-// (step_finish, future event types) yields KindUnknown with Raw preserved,
-// matching the spec's tolerance for opencode's less-standardized schema.
+// (step_finish, future event types) yields KindUnknown.
 func (openCodeHarness) ParseEvent(raw []byte) (Event, error) {
-	evt := Event{Raw: append([]byte(nil), raw...)}
+	var evt Event
 
 	var line openCodeLine
 	if err := json.Unmarshal(raw, &line, jsonopt.Read); err != nil {
-		//nolint:nilerr // a line that does not parse is an unknown event, kept in Raw
+		//nolint:nilerr // a line that does not parse is an unknown event
 		return evt, nil
 	}
 	evt.SessionID = line.SessionID
@@ -213,26 +209,5 @@ func (openCodeHarness) ParseEvent(raw []byte) (Event, error) {
 	return evt, nil
 }
 
-// AuthEnv populates the env vars opencode reads at startup. opencode manages
-// per-provider credentials itself (`opencode auth login`, stored in its own
-// config), so wallfacer sets no provider keys here. OPENCODE_SERVER_PASSWORD
-// is surfaced for the future `opencode run --attach` warm-start path.
-func (openCodeHarness) AuthEnv(cfg AuthConfig) (map[string]string, error) {
-	env := map[string]string{}
-	if cfg.OpenCodeServerPassword != "" {
-		env["OPENCODE_SERVER_PASSWORD"] = cfg.OpenCodeServerPassword
-	}
-	return env, nil
-}
-
-// Capabilities reports opencode's optional-feature matrix.
-func (openCodeHarness) Capabilities() Capabilities {
-	return Capabilities{
-		SupportsResume:       true,
-		SupportsMCP:          true,
-		SupportsSystemPrompt: false, // no append-system-prompt flag; we prepend
-		EmitsUsage:           true,
-		EmitsCost:            false, // per-step cost is unreliable across providers
-		NeedsTTY:             false,
-	}
-}
+// Resumes implements [Harness].
+func (openCodeHarness) Resumes() bool { return true }

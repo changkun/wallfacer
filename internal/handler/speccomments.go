@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"latere.ai/x/pkg/relpath"
 
@@ -18,6 +19,7 @@ import (
 
 	"latere.ai/x/pkg/cmdexec"
 
+	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/coordinator"
 	"latere.ai/x/wallfacer/internal/spec"
 	"latere.ai/x/wallfacer/internal/speccomment"
@@ -328,10 +330,16 @@ func (h *Handler) StreamSpecComments(w http.ResponseWriter, r *http.Request) {
 	defer relay.Unsubscribe(id)
 	stream.Flush()
 
+	keepalive := time.NewTicker(constants.SSEKeepaliveInterval)
+	defer keepalive.Stop()
 	for {
 		select {
 		case <-r.Context().Done():
 			return
+		case <-keepalive.C:
+			if err := stream.Heartbeat(); err != nil {
+				return
+			}
 		case ev, ok := <-ch:
 			if !ok {
 				return

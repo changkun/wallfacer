@@ -1,15 +1,29 @@
 // The types of what the server sends. Those that the server's Go types are
-// written out to come from types.gen.ts; the rest is still kept by hand here.
+// written out to come from types.gen.ts, here under the names the console uses.
 export type {
-  ServerSettings as ServerConfig, SignInPage, KeyedWorkspace as WorkspaceGroup, AgentDefinition as Agent, ArtifactInfo, ArtifactList, ChatAcknowledgement, ChatCommand, ChatMessage, ChatMode, ChatOutcome, ChatPromptUndoResult,
-  ChatSession, ChatSessionList, ChatUndoResult, CoordinationOptIn, CoordinationState, CoordinationStatus, DefinitionProblem, DocEntry,
-  ExecutionEnvironment, FailureCategory, FileEntry, FileSaved, FlowDefinition as Flow, FlowStep, FoldersChanged, Graph, GraphEdge, GraphNode, HarnessID,
-  RetryRecord, ReviewOutcome, SandboxActivity, SpanResult, SpecComment, SpecCommentList, SpecCommentThread, SpecDispatchResult, SpecGroup, SpecHeader,
-  SpecIndex, SpecNode, SpecProgress, SpecRefusal, SpecStaleCandidate, SpecStaleCandidates, SpecStaleDismissed, SpecStatus, SpecTransitionResult,
-  SpecTree, SpecUndispatchResult, Task, TaskCommit, TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskPromptEntry, TaskPulls, TaskRecord, TasksArchived,
-  TaskStatus, TasksUnarchived, TaskUsage, TurnUsageRecord,
+  AgentDefinition as Agent, ArtifactInfo, ArtifactList, ChatAcknowledgement, ChatCommand, ChatMessage, ChatMode, ChatOutcome, ChatPromptUndoResult,
+  ChatSession, ChatSessionList, ChatUndoResult, CoordinationOptIn, CoordinationState, CoordinationStatus, DefinitionProblem,
+  DeviceSignInProgress as DevicePollResponse, DeviceSignIn as DeviceStartResponse, DocEntry, EnvConfig, ExecutionEnvironment, FailureCategory,
+  FileEntry, FileSaved, FlowDefinition as Flow, FlowStep, FoldersChanged, Graph, GraphEdge, GraphNode, HarnessID, RetryRecord, ReviewOutcome,
+  SandboxActivity, SandboxTestResponse, ServerSettings as ServerConfig, SignInPage, SpanResult, SpecComment, SpecCommentList, SpecCommentThread,
+  SpecDispatchResult, SpecGroup, SpecHeader, SpecIndex, SpecNode, SpecProgress, SpecRefusal, SpecStaleCandidate, SpecStaleCandidates,
+  SpecStaleDismissed, SpecStatus, SpecTransitionResult, SpecTree, SpecUndispatchResult, SystemPrompt as SystemPromptTemplate, Task, TaskCommit,
+  TaskDiff, TaskEvent, TaskOversight, TaskPage, TaskPromptEntry, TaskPulls, TaskRecord, TasksArchived, TaskStatus, TasksUnarchived, TaskUsage,
+  TurnUsageRecord, KeyedWorkspace as WorkspaceGroup,
 } from './types.gen';
+import type { EnvConfig, HarnessID, ReviewTranscript as Transcript, TaskTrace as Trace, WorkspaceRecord } from './types.gen';
 
+// Full is a type whose lists are never null: the server writes an empty one.
+type Full<T> = { [K in keyof T]: Exclude<T[K], null> extends (infer E)[] ? Full<E>[] : Exclude<T[K], null> };
+
+export type Workspace = Full<WorkspaceRecord>;
+export type TaskTrace = Full<Trace>;
+export type ReviewTranscript = Full<Transcript>;
+
+// A field that is left out stays as it is; an empty harness is no choice.
+export type EnvUpdatePayload = Partial<Omit<EnvConfig, 'default_sandbox'>> & { default_sandbox?: HarnessID | '' };
+
+// Written by the sign-in library, which has no type to write out.
 export interface Me {
   sub: string;
   email: string;
@@ -17,165 +31,3 @@ export interface Me {
   picture?: string;
   auth_url?: string;
 }
-
-// Local-mode RFC 8628 device-code sign-in. POST /api/auth/device/start returns
-// the code + verification URL; GET /api/auth/device/poll reports progress.
-export interface DeviceStartResponse {
-  verification_uri: string;
-  verification_uri_complete?: string;
-  user_code: string;
-  expires_in: number;
-}
-
-export interface DevicePollResponse {
-  status: 'idle' | 'pending' | 'done' | 'denied' | 'expired' | 'failed';
-  error?: string;
-}
-
-// Agent-graph trace of an agentic-flow run (GET /api/tasks/{id}/trace).
-// status is the node lifecycle; kind is the handoff type between agents.
-export type TraceNodeStatus = 'running' | 'done' | 'failed' | string;
-export type TraceEdgeKind = 'delegate' | 'deliver' | 'next' | string;
-export interface TraceNode {
-  id: string;
-  name: string;
-  role: string;
-  status: TraceNodeStatus;
-  grants?: string[];
-  sandbox?: string;
-}
-export interface TraceEdge {
-  from: string;
-  to: string;
-  kind: TraceEdgeKind;
-}
-export interface TaskTrace {
-  nodes: TraceNode[];
-  edges: TraceEdge[];
-}
-
-// Review verification trajectory (GET /api/tasks/{id}/review/transcript).
-export interface ReviewRound {
-  round: number;
-  role: 'critic' | 'proposer' | string;
-  body: string;
-  ts: string;
-}
-export interface ReviewFork {
-  index: number;
-  rounds: ReviewRound[];
-}
-export interface ReviewRunConfig {
-  forks: number;
-  max_rounds: number;
-  cost_cap: number;
-  proposer_model: string;
-  critic_models: string[];
-}
-export interface ReviewTally {
-  termination: string;
-  total_attacks: number;
-  by_status: Record<string, number>;
-  wall_seconds: number;
-  tokens: number;
-}
-export interface ReviewTranscript {
-  session_id: string;
-  running: boolean;
-  config?: ReviewRunConfig;
-  outcome?: ReviewTally;
-  forks: ReviewFork[];
-  // Set when the server could not read the transcript to its end; forks then
-  // holds only the rounds before that point.
-  truncated?: boolean;
-}
-
-// --- Workspace registry (GET/POST/PUT/DELETE /api/workspaces) ---
-// A workspace is a first-class object with a stable id, owned by a user/org,
-// holding a mutable set of folder paths. Identity is decoupled from membership:
-// editing folders never loses history. `dormant` marks a workspace recovered
-// from history whose folders may need re-pointing; `active` marks the one whose
-// board is currently shown.
-export interface Workspace {
-  id: string;
-  name: string;
-  folders: string[];
-  dormant: boolean;
-  active: boolean;
-  // Per-workspace parallelism overrides. null/absent means "use the global
-  // default". Surfaced as the registry editor's Max parallel / Max test
-  // parallel inputs.
-  max_parallel?: number | null;
-  max_test_parallel?: number | null;
-}
-
-export interface EnvConfig {
-  secret_store?: 'file' | 'keyring';
-  oauth_token: string;
-  api_key: string;
-  base_url: string;
-  openai_api_key: string;
-  openai_base_url: string;
-  cursor_api_key: string;
-  default_model: string;
-  title_model: string;
-  codex_default_model: string;
-  codex_title_model: string;
-  default_sandbox: string;
-  sandbox_by_activity?: Record<string, string>;
-  max_parallel_tasks: number;
-  max_test_parallel_tasks: number;
-  max_agents: number;
-  agent_nice: number;
-  review_forks: number;
-  review_rounds: number;
-  review_cost_cap: number;
-  oversight_interval: number;
-  archived_tasks_per_page: number;
-  auto_push_enabled: boolean;
-  auto_push_threshold: number;
-}
-
-export interface EnvUpdatePayload {
-  secret_store?: 'file' | 'keyring';
-  oauth_token?: string;
-  api_key?: string;
-  base_url?: string;
-  openai_api_key?: string;
-  openai_base_url?: string;
-  cursor_api_key?: string;
-  default_model?: string;
-  title_model?: string;
-  codex_default_model?: string;
-  codex_title_model?: string;
-  default_sandbox?: string;
-  sandbox_by_activity?: Record<string, string>;
-  max_parallel_tasks?: number;
-  max_test_parallel_tasks?: number;
-  max_agents?: number;
-  agent_nice?: number;
-  review_forks?: number;
-  review_rounds?: number;
-  review_cost_cap?: number;
-  oversight_interval?: number;
-  archived_tasks_per_page?: number;
-  auto_push_enabled?: boolean;
-  auto_push_threshold?: number;
-}
-
-export interface SystemPromptTemplate {
-  name: string;
-  has_override: boolean;
-  content: string;
-}
-
-export interface SandboxTestResponse {
-  task_id: string;
-  sandbox: string;
-  status: string;
-  last_test_result?: string;
-  result?: string;
-  stop_reason?: string;
-  reauth_available?: boolean;
-}
-

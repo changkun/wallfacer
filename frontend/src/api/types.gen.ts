@@ -216,6 +216,41 @@ export interface DocSearchHit {
   snippet: string;
 }
 
+/**
+ * envConfigResponse is the JSON representation of the env config sent to the UI.
+ * Sensitive tokens are masked so they are never exposed in full over HTTP.
+ */
+export interface EnvConfig {
+  secret_store: string;
+  /** masked */
+  oauth_token: string;
+  /** masked */
+  api_key: string;
+  base_url: string;
+  /** masked */
+  openai_api_key: string;
+  openai_base_url: string;
+  /** masked */
+  cursor_api_key: string;
+  default_model: string;
+  title_model: string;
+  codex_default_model: string;
+  codex_title_model: string;
+  default_sandbox: HarnessID;
+  sandbox_by_activity?: Record<string, HarnessID>;
+  max_parallel_tasks: number;
+  max_test_parallel_tasks: number;
+  max_agents: number;
+  agent_nice: number;
+  review_forks: number;
+  review_rounds: number;
+  review_cost_cap: number;
+  oversight_interval: number;
+  archived_tasks_per_page: number;
+  auto_push_enabled: boolean;
+  auto_push_threshold: number;
+}
+
 /** EventType identifies the kind of event stored in a task's audit trail. */
 export type EventType = 'error' | 'feedback' | 'output' | 'prompt_round' | 'prompt_round_revert' | 'span_end' | 'span_start' | 'state_change' | 'system';
 
@@ -535,12 +570,68 @@ export interface RetryRecord {
   failure_category?: FailureCategory;
 }
 
+/** reviewFork is one critic fork's ordered rounds. */
+export interface ReviewFork {
+  index: number;
+  rounds: ReviewRound[] | null;
+}
+
 /** ReviewOutcome is what a review of a task's work came to. */
 export type ReviewOutcome = 'attacks' | 'clean' | 'unfinished';
+
+/** reviewRound is one proposer-or-critic turn in a fork's debate. */
+export interface ReviewRound {
+  round: number;
+  /** "critic" | "proposer" */
+  role: string;
+  /** round markdown */
+  body: string;
+  ts: string;
+}
+
+/**
+ * reviewRunConfig describes how this task's review run is configured (what the
+ * trigger actually does): critic fork count, per-fork round cap, token budget,
+ * and the harnesses driving each role.
+ */
+export interface ReviewRunConfig {
+  forks: number;
+  max_rounds: number;
+  cost_cap: number;
+  proposer_model: string;
+  critic_models: string[] | null;
+}
 
 /** reviewStarted names the folder that the review writes to. */
 export interface ReviewStarted extends StatusAnswer {
   state_dir: string;
+}
+
+/** reviewOutcome is the terminal result of a finished run, from end.json. */
+export interface ReviewTally {
+  /** steady-state, max-turn, cost-cap, malformed-output or interrupted */
+  termination: string;
+  /** distinct attacks raised */
+  total_attacks: number;
+  /** open/conceded/rebutted/... */
+  by_status: Record<string, number> | null;
+  wall_seconds: number;
+  tokens: number;
+}
+
+/**
+ * reviewTranscriptResp is the GET /api/tasks/{id}/review/transcript body.
+ * SessionID is empty when the task had no review. Truncated is set when the
+ * transcript could not be read to its end: Forks then holds the rounds read
+ * before the failure and later rounds are missing.
+ */
+export interface ReviewTranscript {
+  session_id: string;
+  running: boolean;
+  config?: ReviewRunConfig;
+  outcome?: ReviewTally;
+  forks: ReviewFork[] | null;
+  truncated?: boolean;
 }
 
 /**
@@ -599,6 +690,18 @@ export interface RoutineTriggered {
  * usage-attribution-only values that appear in UsageBreakdown and turn logs.
  */
 export type SandboxActivity = 'agent-session' | 'commit_message' | 'implementation' | 'oversight' | 'oversight-test' | 'refinement' | 'review' | 'test' | 'testing' | 'title';
+
+/**
+ * sandboxTestResponse is the JSON body returned after running a sandbox
+ * smoke-check via POST /api/env/test.
+ */
+export interface SandboxTestResponse {
+  sandbox: HarnessID;
+  status: string;
+  last_test_result?: string;
+  result?: string;
+  reauth_available?: boolean;
+}
 
 /**
  * savedResponse answers a request that stored something and has nothing else to
@@ -1368,6 +1471,17 @@ export interface TaskSummary {
 }
 
 /**
+ * taskTraceResp is the GET /api/tasks/{id}/trace body: the agent-graph of a
+ * single agentic run. Nodes and edges are always non-nil so the frontend can
+ * render an empty graph without nil checks; a task with no trace yields both
+ * empty.
+ */
+export interface TaskTrace {
+  nodes: TraceNode[] | null;
+  edges: TraceEdge[] | null;
+}
+
+/**
  * TaskUsage tracks token consumption and cost for a task across all turns.
  * Each run of an agent in -p mode reports the totals of that run (not
  * session-cumulative), so values are accumulated directly without deltas.
@@ -1428,6 +1542,31 @@ export interface TitlesStarted {
   task_ids: string[] | null;
   /** before the limit */
   total_without_title: number;
+}
+
+/**
+ * traceEdge is one handoff between agents. Kind is "delegate", "deliver", or
+ * "next".
+ */
+export interface TraceEdge {
+  from: string;
+  to: string;
+  kind: string;
+}
+
+/**
+ * traceNode is one agent in an agentic run's trace graph. It is the thin,
+ * frontend-facing projection of the topos trace node persisted opaquely on the
+ * task (see internal/agentgraph and Task.Trace). Status is "running", "done",
+ * or "failed".
+ */
+export interface TraceNode {
+  id: string;
+  name: string;
+  role: string;
+  status: string;
+  grants?: string[];
+  sandbox?: string;
 }
 
 /** TurnUsageRecord captures token consumption and stop reason for a single agent turn. */

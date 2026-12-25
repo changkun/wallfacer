@@ -24,8 +24,8 @@ permissions:
   packages: write
 
 jobs:
-  # Gate: tag pushes are not covered by ci.yml (main/PR only), so the
-  # build/deploy must not run unchecked.
+  # A push of a tag does not start ci.yml and frontend.yml, so what is
+  # built and deployed is checked here.
   verify:
     runs-on: ubuntu-latest
     steps:

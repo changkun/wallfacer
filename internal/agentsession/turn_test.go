@@ -88,7 +88,7 @@ func readLog(t *testing.T, r *livelog.Reader) (string, bool) {
 
 func TestBeginGivesOutOneTurn(t *testing.T) {
 	p := New(Config{})
-	if p.IsBusy() || p.BusyThreadID() != "" || p.LogReader("") != nil {
+	if p.BusyThreadID() != "" || p.LogReader("") != nil {
 		t.Error("a new runtime has a turn")
 	}
 	const n = 32
@@ -105,11 +105,11 @@ func TestBeginGivesOutOneTurn(t *testing.T) {
 	if len(turns) != 1 {
 		t.Fatalf("%d turns were given out at the same time", len(turns))
 	}
-	if !p.IsBusy() || p.BusyThreadID() != "t1" {
-		t.Errorf("busy = %v in thread %q", p.IsBusy(), p.BusyThreadID())
+	if p.BusyThreadID() != "t1" {
+		t.Errorf("busy thread = %q", p.BusyThreadID())
 	}
 	(<-turns).End()
-	if p.IsBusy() || p.LogReader("") != nil {
+	if p.BusyThreadID() != "" || p.LogReader("") != nil {
 		t.Error("the runtime is busy after the turn ended")
 	}
 	begin(t, p, "t2").End()

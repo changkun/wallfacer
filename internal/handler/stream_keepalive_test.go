@@ -5,6 +5,7 @@ package handler
 
 import (
 	"io"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -51,6 +52,32 @@ func TestRelayLiveChunks_KeepaliveBetweenLines(t *testing.T) {
 				}
 				if n := strings.Count(got, "\n") - 1; n != tc.idle {
 					t.Errorf("sent %d newlines while idle, want %d: %q", n, tc.idle, got)
+				}
+			})
+		})
+	}
+}
+
+// TestStreams_SendHeartbeatsWhileIdle has nothing to report. The console takes a
+// stream that is silent for longer than two heartbeats for a dead one.
+func TestStreams_SendHeartbeatsWhileIdle(t *testing.T) {
+	t.Parallel()
+	h := newTestHandler(t)
+	h.SetCommentRelay(NewCommentRelay())
+	for path, serve := range map[string]http.HandlerFunc{
+		"/api/tasks/stream":         h.StreamTasks,
+		"/api/git/stream":           h.GitStatusStream,
+		"/api/specs/stream":         h.SpecTreeStream,
+		"/api/explorer/stream":      h.ExplorerStream,
+		"/api/spec-comments/stream": h.StreamSpecComments,
+	} {
+		t.Run(path, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				rec := newSyncSSERecorder()
+				startStream(t, serve, rec, path)
+				time.Sleep(3*constants.SSEKeepaliveInterval + time.Second)
+				if n := strings.Count(rec.body(), "event: heartbeat"); n != 3 {
+					t.Errorf("sent %d heartbeats in three intervals, want 3", n)
 				}
 			})
 		})

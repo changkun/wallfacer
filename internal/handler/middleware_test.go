@@ -9,6 +9,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -264,15 +265,13 @@ func TestStreams_AreMarkedInTheRouteTable(t *testing.T) {
 	}
 }
 
-// opensStream reports whether body calls sse.NewWriter or websocket.Accept.
+// opensStream reports whether body calls openStream or websocket.Accept.
 func opensStream(body *ast.BlockStmt) bool {
 	found := false
 	ast.Inspect(body, func(n ast.Node) bool {
-		if sel, ok := n.(*ast.SelectorExpr); ok {
-			if pkg, ok := sel.X.(*ast.Ident); ok {
-				call := pkg.Name + "." + sel.Sel.Name
-				found = found || call == "sse.NewWriter" || call == "websocket.Accept"
-			}
+		if call, ok := n.(*ast.CallExpr); ok {
+			name := types.ExprString(call.Fun)
+			found = found || name == "openStream" || name == "websocket.Accept"
 		}
 		return !found
 	})

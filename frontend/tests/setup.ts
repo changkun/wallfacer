@@ -1,3 +1,5 @@
+import nodeConsole from 'node:console';
+
 // Vitest global setup.
 //
 // Node exposes an experimental `localStorage` global that is an empty object
@@ -50,3 +52,11 @@ for (const target of [globalThis, globalThis.window].filter(Boolean)) {
 // share a stream elect one of them to hold it. Without it each page is alone;
 // tabLeader.test.ts brings a channel of its own.
 Reflect.deleteProperty(globalThis, 'BroadcastChannel');
+
+// happy-dom loads no page into a frame, reports each as an error on the console
+// of Node, and has no setting against the report. Other errors are printed.
+const print = nodeConsole.error;
+nodeConsole.error = (...args: unknown[]) => {
+  if (/^Failed to load iframe page .* Iframe page loading is disabled\.$/.test((args[0] as Error | undefined)?.message ?? '')) return;
+  print.apply(nodeConsole, args);
+};

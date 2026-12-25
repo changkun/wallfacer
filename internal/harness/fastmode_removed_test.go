@@ -15,7 +15,7 @@ import (
 func TestClaude_BuildArgv_NeverInjectsFast(t *testing.T) {
 	reqs := []Request{
 		{Prompt: "p"},
-		{Prompt: "p", Model: "sonnet", SessionID: "s", SystemPrompt: "sys"},
+		{Prompt: "p", Model: "sonnet", SessionID: "s"},
 	}
 	for _, req := range reqs {
 		argv, _, _ := claudeHarness{}.BuildArgv(req)
@@ -28,7 +28,7 @@ func TestClaude_BuildArgv_NeverInjectsFast(t *testing.T) {
 func TestCodex_BuildArgv_NeverSetsReasoningEffort(t *testing.T) {
 	reqs := []Request{
 		{Prompt: "p"},
-		{Prompt: "p", Model: "gpt-5", SystemPrompt: "sys"},
+		{Prompt: "p", Model: "gpt-5"},
 	}
 	for _, req := range reqs {
 		argv, _, _ := codexHarness{}.BuildArgv(req)

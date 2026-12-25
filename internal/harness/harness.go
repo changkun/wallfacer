@@ -41,46 +41,36 @@ type Harness interface {
 
 	// ParseEvent parses one NDJSON line of harness output into a
 	// canonical Event. Lines the harness does not recognize should be
-	// returned as Event{Kind: KindUnknown, Raw: raw} rather than an
-	// error, so callers can record but not crash on schema drift.
+	// returned as Event{Kind: KindUnknown} rather than an error, so that
+	// a new kind of line does not end a run.
 	ParseEvent(raw []byte) (Event, error)
 
-	// AuthEnv returns the env vars to set when launching the harness
-	// process, populated from the user's stored credentials.
-	AuthEnv(cfg AuthConfig) (map[string]string, error)
-
-	// Capabilities describes which optional features this harness
-	// supports. Callers should consult Capabilities before populating
-	// the corresponding Request fields.
-	Capabilities() Capabilities
+	// Resumes reports whether a session can be continued. Without it
+	// Request.SessionID is ignored.
+	Resumes() bool
 }
 
 // Request is the canonical task input handed to a harness or executor.
 // Fields not supported by a given harness are silently ignored — the
 // harness is responsible for choosing a reasonable degradation.
 type Request struct {
-	Prompt       string
-	Cwd          string
-	Model        string     // harness-specific format (e.g. "sonnet" vs "openai/gpt-5")
-	SessionID    string     // empty ⇒ new session; non-empty ⇒ resume
-	Permission   Permission // ReadOnly | Edit | Full
-	SystemPrompt string     // appended if SupportsSystemPrompt; otherwise prepended into Prompt
-	MCPServers   []MCPServer
-	MaxTurns     int     // 0 ⇒ no cap
-	MaxCostUSD   float64 // 0 ⇒ no cap
+	Prompt     string
+	Cwd        string
+	Model      string     // harness-specific format (e.g. "sonnet" vs "openai/gpt-5")
+	SessionID  string     // empty ⇒ new session; non-empty ⇒ resume
+	Permission Permission // ReadOnly | Edit | Full
 }
 
 // Event is one canonical update from a harness's output stream.
 type Event struct {
 	Kind       EventKind
 	SessionID  string
-	Text       string         // populated for KindAssistantText / KindResult
-	Subtype    string         // harness-specific result subtype (e.g. error_max_tokens)
-	Tool       *ToolCall      // populated for KindToolCall{Start,End}
-	Usage      *Usage         // populated on KindResult when EmitsUsage
-	StopReason string         // populated on KindResult
-	Model      string         // model the harness reports for this event: init lines carry the session primary, assistant lines the per-turn model; empty when the harness does not report one
-	Raw        jsontext.Value // original line — always preserved for replay / debugging
+	Text       string    // populated for KindAssistantText / KindResult
+	Subtype    string    // harness-specific result subtype (e.g. error_max_tokens)
+	Tool       *ToolCall // populated for KindToolCall{Start,End}
+	Usage      *Usage    // populated on KindResult
+	StopReason string    // populated on KindResult
+	Model      string    // model the harness reports for this event: init lines carry the session primary, assistant lines the per-turn model; empty when the harness does not report one
 }
 
 // EventKind enumerates canonical event types.
@@ -148,30 +138,4 @@ type Usage struct {
 	CacheCreationTokens int
 	CacheReadTokens     int
 	CostUSD             float64
-}
-
-// MCPServer is one MCP server configuration to surface to harnesses
-// that support MCP. Stdio servers populate Command + Args; HTTP / SSE
-// servers populate URL.
-type MCPServer struct {
-	Name    string
-	Command string
-	Args    []string
-	Env     map[string]string
-	URL     string
-}
-
-// systemPromptSeparator delimits a prepended system prompt from the user prompt
-// for harnesses whose CLI has no native append-system-prompt flag.
-const systemPromptSeparator = "\n\n---\n\n"
-
-// prependSystemPrompt returns systemPrompt joined ahead of prompt with the
-// canonical separator, or prompt unchanged when systemPrompt is empty. Shared by
-// every harness that reports SupportsSystemPrompt=false so the wire-format
-// separator cannot drift between them.
-func prependSystemPrompt(prompt, systemPrompt string) string {
-	if systemPrompt == "" {
-		return prompt
-	}
-	return systemPrompt + systemPromptSeparator + prompt
 }

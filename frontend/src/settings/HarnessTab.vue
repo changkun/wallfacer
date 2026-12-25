@@ -2,7 +2,7 @@
 // The programs whose agents do the work: which one is used when a task names
 // none, where their keys are kept, and each of them.
 import { computed, ref } from 'vue';
-import type { EnvUpdatePayload } from '../api/types';
+import type { EnvUpdatePayload, HarnessID } from '../api/types';
 import { harnessChoices } from '../harness/choices';
 import { useConfigStore } from '../stores/config';
 import { useAction } from '../ui/action';
@@ -46,7 +46,7 @@ const choosing = useAction((patch: EnvUpdatePayload) => save(patch), {
         <span class="row-end">
           <AppSelect
             :model-value="value.default_sandbox ?? ''" :options="harnesses" aria-label="Default harness" :disabled="choosing.busy('default_sandbox')"
-            @update:model-value="choosing.run({ default_sandbox: $event })"
+            @update:model-value="choosing.run({ default_sandbox: $event as HarnessID | '' })"
           />
         </span>
       </div>

@@ -81,7 +81,6 @@ export const useReplyStore = defineStore('replies', () => {
   }
 
   const write = (taskId: string, text: string) => keep(taskId, { text });
-  const commentAt = (taskId: string, at: string) => of(taskId).comments.find((c) => c.at === at);
 
   /** Writes the comment on a line; an empty one goes away when it is left. */
   function comment(taskId: string, file: DiffFile, line: DiffLine, text: string) {
@@ -102,5 +101,5 @@ export const useReplyStore = defineStore('replies', () => {
     if (of(taskId) === sent) clear(taskId);
   }
 
-  return { of, write, comment, commentAt, remove, clear, send };
+  return { of, write, comment, remove, clear, send };
 });

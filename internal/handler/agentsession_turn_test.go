@@ -166,7 +166,7 @@ func (f *turnFixture) send(t *testing.T, body map[string]any) *httptest.Response
 	}
 	rec := callRoute(t, f.h.SendAgentMessage, http.MethodPost, "/api/agent/messages", string(raw))
 	waittest.For(t, testwait.Limit, func() bool {
-		return !f.session.IsBusy() && f.session.LogReader("") == nil
+		return f.session.BusyThreadID() == "" && f.session.LogReader("") == nil
 	})
 	return rec
 }
@@ -716,7 +716,7 @@ func TestAgentTurn_MessagesSentTogether(t *testing.T) {
 	close(start)
 	wg.Wait()
 	close(answered)
-	waittest.For(t, testwait.Limit, func() bool { return !f.session.IsBusy() })
+	waittest.For(t, testwait.Limit, func() bool { return f.session.BusyThreadID() == "" })
 
 	slices.Sort(codes)
 	if codes[0] != http.StatusAccepted || codes[1] != http.StatusConflict || codes[n-1] != http.StatusConflict {
@@ -867,7 +867,7 @@ func TestAgentTurn_FailureThatCannotBeStored(t *testing.T) {
 		onLaunch:  func() { replaceWithDir(t, log) },
 	}}
 	f.sendAccepted(t, map[string]any{"message": "hi"})
-	if f.session.IsBusy() {
+	if f.session.BusyThreadID() != "" {
 		t.Error("the session is still busy")
 	}
 }
@@ -926,12 +926,12 @@ func TestAgentTurn_InterruptIsScopedToTheThread(t *testing.T) {
 
 	rec := callRoute(t, f.h.InterruptAgentMessage, http.MethodPost, "/api/agent/messages/interrupt?thread=t2", "")
 	wantResponse(t, rec, http.StatusConflict, "chat_not_running")
-	if !f.session.IsBusy() {
+	if f.session.BusyThreadID() == "" {
 		t.Fatal("the other thread's turn was stopped")
 	}
 	rec = callRoute(t, f.h.InterruptAgentMessage, http.MethodPost, "/api/agent/messages/interrupt?thread=t1", "")
 	wantResponse(t, rec, http.StatusOK, "interrupted")
-	if f.session.IsBusy() {
+	if f.session.BusyThreadID() != "" {
 		t.Error("the thread's own turn still runs")
 	}
 }

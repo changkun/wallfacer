@@ -81,7 +81,7 @@ func TestDriftRoute_TesterSeesTheTaskChanges(t *testing.T) {
 	if want := []string{"internal/x/a.go", "internal/x/b.go"}; !slices.Equal(got.ChangedFiles, want) {
 		t.Errorf("changed files = %v, want %v", got.ChangedFiles, want)
 	}
-	if !strings.Contains(got.Diff, "+package x") || got.SpecPath != driftSource {
+	if !strings.Contains(got.Diff, "+package x") {
 		t.Errorf("tester input = %+v, want the diff of the source spec", got)
 	}
 	if status := readStatus(t, ws, driftSource); status != spec.StatusComplete {

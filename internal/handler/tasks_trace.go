@@ -18,6 +18,8 @@ import (
 // frontend-facing projection of the topos trace node persisted opaquely on the
 // task (see internal/agentgraph and Task.Trace). Status is "running", "done",
 // or "failed".
+//
+//ts:export TraceNode
 type traceNode struct {
 	ID      string   `json:"id"`
 	Name    string   `json:"name"`
@@ -29,6 +31,8 @@ type traceNode struct {
 
 // traceEdge is one handoff between agents. Kind is "delegate", "deliver", or
 // "next".
+//
+//ts:export TraceEdge
 type traceEdge struct {
 	From string `json:"from"`
 	To   string `json:"to"`
@@ -39,6 +43,8 @@ type traceEdge struct {
 // single agentic run. Nodes and edges are always non-nil so the frontend can
 // render an empty graph without nil checks; a task with no trace yields both
 // empty.
+//
+//ts:export TaskTrace
 type taskTraceResp struct {
 	Nodes []traceNode `json:"nodes"`
 	Edges []traceEdge `json:"edges"`

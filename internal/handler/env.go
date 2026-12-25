@@ -115,6 +115,8 @@ func settingsURL(w http.ResponseWriter, r *http.Request, field string, address *
 
 // envConfigResponse is the JSON representation of the env config sent to the UI.
 // Sensitive tokens are masked so they are never exposed in full over HTTP.
+//
+//ts:export EnvConfig
 type envConfigResponse struct {
 	SecretStore          string                               `json:"secret_store"`
 	OAuthToken           string                               `json:"oauth_token"` // masked
@@ -144,6 +146,8 @@ type envConfigResponse struct {
 
 // sandboxTestResponse is the JSON body returned after running a sandbox
 // smoke-check via POST /api/env/test.
+//
+//ts:export SandboxTestResponse
 type sandboxTestResponse struct {
 	Sandbox         harness.ID `json:"sandbox"`
 	Status          string     `json:"status"`

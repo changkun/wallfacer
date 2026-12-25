@@ -85,4 +85,4 @@ Each step of the work has a bar on an axis of working time, with how long it too
 - [Board](board.md): the states of a task and the open task
 - [Automation](automation.md): tests, reviews and retries
 - [Configuration](configuration.md): settings and variables
-- [API and transport](../internals/api-and-transport.md): all addresses of the server
+- [API and transport](../internals/api-and-transport.md): how a program uses the server, with the list of all addresses

@@ -2,7 +2,7 @@
 // Harness brand marks. Geometry is the real official logomark for each
 // harness (sourced from the vendors' own brand assets), normalized to its
 // native viewBox. By default every mark renders in currentColor so it sits
-// cleanly inline with text (HarnessBadge) and adapts to light/dark. Pass
+// cleanly inline with text and adapts to light/dark. Pass
 // `color` to use the brand's own color where it has one (only Claude does;
 // the others are officially monochrome and stay theme-adaptive).
 import { computed, useId } from 'vue';

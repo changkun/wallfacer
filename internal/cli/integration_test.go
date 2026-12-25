@@ -56,7 +56,6 @@ func newTestServer(t *testing.T) (*httptest.Server, *runnertest.MockRunner, *sto
 
 	mock := &runnertest.MockRunner{
 		EnvFilePath: envPath,
-		WtDir:       filepath.Join(workdir, "wt"),
 	}
 
 	h := handler.NewHandler(s, mock, workdir, []string{workdir}, metrics.NewRegistry())

@@ -101,7 +101,7 @@ describe('the chat window', () => {
   it('is about the prompt of a task while Plan shows it, and makes no chat before the first message', async () => {
     const server = serveChats([aChat('a', 'Rail')]);
     useTaskStore().tasks = [aTask({ id: 't1', title: 'Nightly audit' })];
-    useSpecStore().focusTask('t1', 'Nightly audit', 'Do it');
+    useSpecStore().focusTask('t1', 'Nightly audit');
     await show(ChatWindow, { pinia, at: '/plan' });
     expect(document.body.textContent).toContain('About the prompt of “Nightly audit”');
     expect(server.sent('POST /api/agent/sessions')).toEqual([]);
@@ -114,7 +114,7 @@ describe('the chat window', () => {
 
   it('shows the chat that a task has, and lets the person leave it for another one', async () => {
     serveChats([aChat('a', 'Rail'), aChat('t', 'Prompt of Nightly audit', { mode: 'task', task_id: 't1' } as Partial<ChatSession>)]);
-    useSpecStore().focusTask('t1', 'Nightly audit', 'Do it');
+    useSpecStore().focusTask('t1', 'Nightly audit');
     await show(ChatWindow, { pinia, at: '/plan' });
     await press('Prompt of Nightly audit');
     await press('Rail');

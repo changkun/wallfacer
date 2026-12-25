@@ -1,7 +1,7 @@
 // Display metadata for the Tier-A harnesses. The canonical id is the
 // lowercase harness key used by the backend (harness.ID); the label is the
 // brand-cased name shown in the UI.
-export const HARNESS_LABELS: Record<string, string> = {
+const HARNESS_LABELS: Record<string, string> = {
   claude: 'Claude',
   codex: 'Codex',
   cursor: 'Cursor',
