@@ -267,7 +267,7 @@ sequenceDiagram
     Note over Handler: with replay buffer for reconnection
 ```
 
-`notify()` uses buffered channels of size 256 (`pubsub.DefaultChannelSize`). Each state change produces a `SequencedDelta` that is fanned out to all subscribers. A replay buffer (up to 512 entries, `pubsub.DefaultReplayCapacity`) enables reconnecting clients to catch up on missed deltas.
+`notify()` uses buffered channels of size 256 (`pubsub.DefaultChannelSize`). Each state change produces a `pubsub.Sequenced[TaskDelta]` that is fanned out to all subscribers. A replay buffer (up to 512 entries, `pubsub.DefaultReplayCapacity`) enables reconnecting clients to catch up on missed deltas.
 
 The same pattern applies to `GET /api/git/stream`, except the source is a time-based ticker (polling `git status` every few seconds) rather than a store write signal.
 
@@ -345,7 +345,7 @@ Implemented in `Handler.SpecTreeStream()` (`internal/handler/specs.go`). Uses a 
 
 ### Live Task Logs (`GET /api/tasks/{id}/logs`)
 
-Not SSE in the strict sense; this endpoint streams raw `text/plain` output. Execution is host-process, so there is no container to shell out to. When a turn is running, the handler prefers the in-process live-log reader: `h.runner.TaskLogReader(id)` returns a `*runner.LiveLogReader` (`internal/handler/stream.go`), and `streamLiveLog` first writes the completed turns saved on disk (so the client has full history), then relays the current turn's live chunks. When no turn is running, it falls back to the stored turn outputs on disk. While nothing arrives, a newline keeps the connection open and detects a client that left; it is sent only between lines, never inside one. With `?format=normalized` each line is one event, and a task without output gets one that says so.
+Not SSE in the strict sense; this endpoint streams raw `text/plain` output. Execution is host-process, so there is no container to shell out to. When a turn is running, the handler prefers the in-process live-log reader: `h.runner.TaskLogReader(id)` returns a `*livelog.Reader`, and `streamLiveLog` first writes the completed turns saved on disk (so the client has full history), then relays the current turn's live chunks. When no turn is running, it falls back to the stored turn outputs on disk. While nothing arrives, a newline keeps the connection open and detects a client that left; it is sent only between lines, never inside one. With `?format=normalized` each line is one event, and a task without output gets one that says so.
 
 ## WebSocket Terminal
 

@@ -181,7 +181,7 @@ Additionally, siblings must share at least one workspace with the requesting tas
 
 ### Safety Guards for Branch Switching
 
-Both `GitCheckout()` and `GitCreateBranch()` (`internal/handler/git.go`) call `refuseWorkspaceMutationIfBlocked()` before modifying the workspace. This function checks for tasks in `in_progress`, `waiting`, `committing`, or `failed` status that have worktree paths pointing to the target workspace.
+Both `GitCheckout()` and `GitCreateBranch()` (`internal/handler/git.go`) call `refuseIfTasksDepend()` before modifying the workspace. This function checks for tasks in `in_progress`, `waiting`, `committing`, or `failed` status that have worktree paths pointing to the target workspace.
 
 A task blocks workspace mutation if:
 - It has a `WorktreePaths` entry for the workspace, AND

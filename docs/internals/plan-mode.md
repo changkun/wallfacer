@@ -155,7 +155,7 @@ The write path uses `os.OpenFile(..., O_CREATE|O_EXCL|O_WRONLY, 0o644)` by defau
 
 ### Progress Tracking
 
-`internal/spec/progress.go` computes completion ratios for non-leaf specs. A node is a **leaf** when it has no children in the tree; `spec.IsLeafPath(absPath)` and `IsLeafRel(workspace, relPath)` provide the filesystem-only predicate used by the dispatch pipeline (which runs before a full `BuildTree`).
+`internal/spec/progress.go` computes completion ratios for non-leaf specs. A node is a **leaf** when it has no children in the tree; `spec.IsLeafPath(absPath)` is the filesystem-only predicate used by the dispatch pipeline (which runs before a full `BuildTree`).
 
 `NodeProgress(node)` returns `Progress{Complete, Total}`:
 

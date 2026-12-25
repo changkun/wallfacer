@@ -177,7 +177,7 @@ Review supersedes the test agent only for tasks that have a `SessionID` the veri
 
 ## Auto-Push
 
-Auto-push is not a watcher. After a successful commit pipeline, `Runner.maybeAutoPush` (`internal/runner/commit.go`) pushes each affected repo that is at least `WALLFACER_AUTO_PUSH_THRESHOLD` commits ahead of its upstream, when `WALLFACER_AUTO_PUSH` is enabled. `MaybeAutoPushWorkspace` applies the same policy to a single workspace outside the commit path.
+Auto-push is not a watcher. After a successful commit pipeline, `Runner.pushTask` (`internal/runner/commit.go`) pushes each affected repo that is at least `WALLFACER_AUTO_PUSH_THRESHOLD` commits ahead of its upstream, when `WALLFACER_AUTO_PUSH` is enabled. `MaybeAutoPushWorkspace` applies the same policy to a single workspace outside the commit path.
 
 ## Auto-Retry
 
