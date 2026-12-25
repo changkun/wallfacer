@@ -42,9 +42,7 @@ func Repo(t *testing.T) string {
 	// With the default of Git for Windows, a file comes back from the stash
 	// with other line endings than the test wrote.
 	Git(t, dir, "config", "core.autocrlf", "false")
-	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("init\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	Write(t, dir, "README.md", "init\n")
 	Git(t, dir, "add", "README.md")
 	Git(t, dir, "commit", "-m", "init")
 	return dir
@@ -64,10 +62,13 @@ func Git(t *testing.T, dir string, args ...string) string {
 func Write(t *testing.T, ws, path, content string) {
 	t.Helper()
 	abs := filepath.Join(ws, filepath.FromSlash(path))
-	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(abs, []byte(content), 0o644); err != nil {
+	must(t, os.MkdirAll(filepath.Dir(abs), 0o755))
+	must(t, os.WriteFile(abs, []byte(content), 0o644))
+}
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
 		t.Fatal(err)
 	}
 }
@@ -76,9 +77,7 @@ func Write(t *testing.T, ws, path, content string) {
 func Read(t *testing.T, ws, path string) string {
 	t.Helper()
 	content, err := os.ReadFile(filepath.Join(ws, filepath.FromSlash(path)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	must(t, err)
 	return string(content)
 }
 
