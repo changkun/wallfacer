@@ -118,3 +118,26 @@ func TestLeave_WhenItIsGoneAlready(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+// Whoever takes a computer away has to learn that the server still counts it.
+func TestLeave_WhenTheServerDidNotTakeItAway(t *testing.T) {
+	faulty := answering(t, says(http.StatusInternalServerError, `{"error":{"code":"internal","message":"The request could not be completed."}}`))
+	if err := faulty.Leave(t.Context(), "t-1"); err == nil {
+		t.Error("a fault of the server counts as left")
+	}
+	if err := Server("http://127.0.0.1:1").Leave(t.Context(), "t-1"); err == nil {
+		t.Error("a server that is away counts as left")
+	}
+}
+
+// What stands in front of a server can cut an answer short. What came until
+// then is not believed, even if it can be read.
+func TestAccount_WhenTheAnswerBreaksOff(t *testing.T) {
+	cut := answering(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", "100")
+		_, _ = io.WriteString(w, `{"id":"e-1"}`)
+	})
+	if account, err := cut.Account(t.Context(), "t-1"); err == nil {
+		t.Errorf("got %+v, %v", account, err)
+	}
+}

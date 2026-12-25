@@ -10,8 +10,13 @@ import (
 	"strings"
 	"testing"
 
-	"latere.ai/x/wallfacer/internal/joining"
+	"github.com/zalando/go-keyring"
 )
+
+func TestMain(m *testing.M) {
+	keyring.MockInit() // a test touches no keyring of the system
+	os.Exit(m.Run())
+}
 
 func TestKept(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "new") // before the first `wallfacer run`
@@ -19,7 +24,7 @@ func TestKept(t *testing.T) {
 	if _, joined, err := kept.Membership(); joined || err != nil {
 		t.Fatalf("joined = %v, %v before anything was kept", joined, err)
 	}
-	want := Membership{Server: "https://wallfacer.example.com", Account: joining.Account{ID: "e-1", Computer: "laptop", PersonID: "p-1", Person: "Ada", Organization: "Acme"}}
+	want := Membership{Server: "https://wallfacer.example.com", ID: "e-1", Computer: "laptop", PersonID: "p-1", Person: "Ada", Organization: "Acme"}
 	if err := kept.Save(want, "t-1"); err != nil {
 		t.Fatal(err)
 	}
@@ -70,5 +75,52 @@ func TestKept_ThatCannotBeRead(t *testing.T) {
 	}
 	if _, joined, err := In(filepath.Join(dir, ".env")).Membership(); joined || err == nil {
 		t.Errorf("joined = %v, %v", joined, err)
+	}
+}
+
+// blocked puts a folder that is not empty where Kept keeps a file, so that the
+// file can be neither written, read nor removed.
+func blocked(t *testing.T, name string) (dir string) {
+	t.Helper()
+	dir = t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, name, "x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// A running wallfacer takes the server and the token once the file with the
+// server has changed. Without the token that file must not appear.
+func TestKept_WithoutATokenThereIsNoServer(t *testing.T) {
+	kept := In(filepath.Join(blocked(t, "server.secret"), ".env"))
+	if err := kept.Save(Membership{Server: "https://wallfacer.example.com"}, "t-1"); err == nil {
+		t.Error("a token that was not written counts as kept")
+	}
+	if _, joined, err := kept.Membership(); joined || err != nil {
+		t.Errorf("joined = %v, %v", joined, err)
+	}
+	if token, err := kept.Token(); token != "" || err == nil {
+		t.Errorf("token = %q, %v", token, err)
+	}
+	if err := kept.Delete(); err == nil {
+		t.Error("a token that is still there counts as forgotten")
+	}
+}
+
+func TestKept_SaysThatNothingWasWritten(t *testing.T) {
+	kept := In(filepath.Join(blocked(t, "server.json"), ".env"))
+	if err := kept.Save(Membership{Server: "https://wallfacer.example.com"}, "t-1"); err == nil {
+		t.Error("a server that was not written counts as kept")
+	}
+	if err := kept.Delete(); err == nil {
+		t.Error("a server that is still there counts as forgotten")
+	}
+
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := In(filepath.Join(file, "settings", ".env")).Save(Membership{}, "t-1"); err == nil {
+		t.Error("a folder that cannot be made counts as made")
 	}
 }
