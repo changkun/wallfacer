@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"latere.ai/x/pkg/httpjson"
 )
 
 // A GitHubUser is what GitHub tells everybody about a person. Name and Email
@@ -110,5 +112,5 @@ func (g *GitHub) user(w http.ResponseWriter, r *http.Request) {
 			said[field] = nil
 		}
 	}
-	answer(w, said)
+	httpjson.Write(w, http.StatusOK, said)
 }

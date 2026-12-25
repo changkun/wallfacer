@@ -12,7 +12,7 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -23,6 +23,10 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/coreos/go-oidc/v3/oidc/oidctest"
+
+	"latere.ai/x/pkg/httpjson"
+
+	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
 
 // Somebody is a person as the service knows them.
@@ -108,7 +112,7 @@ func (s *Service) Forge(change func(claims map[string]any)) {
 }
 
 func (s *Service) describe(w http.ResponseWriter, _ *http.Request) {
-	answer(w, map[string]any{
+	httpjson.Write(w, http.StatusOK, map[string]any{
 		"issuer":                                s.URL,
 		"authorization_endpoint":                s.URL + "/authorize",
 		"token_endpoint":                        s.URL + "/token",
@@ -121,7 +125,7 @@ func (s *Service) describe(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *Service) keys(w http.ResponseWriter, _ *http.Request) {
-	answer(w, map[string]any{"keys": []map[string]any{{
+	httpjson.Write(w, http.StatusOK, map[string]any{"keys": []map[string]any{{
 		"kty": "RSA", "alg": oidc.RS256, "use": "sig", "kid": "test",
 		"n": base64.RawURLEncoding.EncodeToString(s.key.N.Bytes()), "e": "AQAB",
 	}}})
@@ -152,8 +156,7 @@ func (s *Service) token(w http.ResponseWriter, r *http.Request) {
 	proof := sha256.Sum256([]byte(r.PostFormValue("code_verifier")))
 	if !ok || id != s.ClientID || secret != url.QueryEscape(s.Secret) || r.PostFormValue("redirect_uri") != g.callback ||
 		base64.RawURLEncoding.EncodeToString(proof[:]) != g.challenge {
-		w.WriteHeader(http.StatusBadRequest)
-		answer(w, map[string]any{"error": "invalid_grant"})
+		httpjson.Write(w, http.StatusBadRequest, map[string]any{"error": "invalid_grant"})
 		return
 	}
 	claims := map[string]any{
@@ -163,10 +166,14 @@ func (s *Service) token(w http.ResponseWriter, r *http.Request) {
 	if s.change != nil {
 		s.change(claims)
 	}
-	text, _ := json.Marshal(claims) // a map of strings and numbers
+	text, err := json.Marshal(claims, jsonopt.Write)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 	access := rand.Text()
 	s.tokens[access] = g.who
-	answer(w, map[string]any{
+	httpjson.Write(w, http.StatusOK, map[string]any{
 		"access_token": access, "token_type": "Bearer", "expires_in": 60,
 		"id_token": oidctest.SignIDToken(s.key, "test", oidc.RS256, string(text)),
 	})
@@ -180,10 +187,5 @@ func (s *Service) userinfo(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	answer(w, map[string]any{"sub": who.Subject, "name": who.Name, "email": who.Email})
-}
-
-func answer(w http.ResponseWriter, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(v) // the test went away
+	httpjson.Write(w, http.StatusOK, map[string]any{"sub": who.Subject, "name": who.Name, "email": who.Email})
 }
