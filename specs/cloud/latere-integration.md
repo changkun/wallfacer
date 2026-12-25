@@ -11,7 +11,7 @@ affects:
   - internal/coordinator/
 effort: large
 created: 2026-05-30
-updated: 2026-10-02
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -19,19 +19,13 @@ dispatched_task_id: null
 # Latere Platform Integration
 
 Umbrella for the cloud track. It states what the Latere platform is, which
-parts of it wallfacer calls, and which earlier integration designs are
-retired. Read it before any other spec under `specs/cloud/`.
+parts of it wallfacer calls, and which it leaves to the platform. Read it
+before any other spec under `specs/cloud/`.
 
-## Problem
+## The platform
 
 Wallfacer is a Latere application that runs as a self-contained local binary.
-The first version of this umbrella (2026-05) planned one thin client per
-Latere service, because each service was then a product of its own with its
-own host: an identity provider, a sandbox runtime, a file data plane, a model
-gateway, and a tool registry. Five leaf specs followed that shape, one per
-service.
-
-Latere has since consolidated those services into **one platform**:
+Latere is **one platform**:
 
 | Surface | Address | What it is |
 |---|---|---|
@@ -49,12 +43,10 @@ Latere has since consolidated those services into **one platform**:
 | Storage | `/v1/storage` | Files, versions, shares and workspaces |
 | Apps | `/v1/apps` | Web applications hosted from a repository |
 
-The per-service hosts the old leaves targeted no longer answer, and the
-platform composes its own capabilities: a hosted agent session opens its own
-workload in Environments, clones from Repos, calls Models, and is billed
-under one budget. Three of the five old leaves designed a second copy of that
-composition inside wallfacer (sandbox creation, credential custody, worktree
-transport). They are archived, and this umbrella replaces their premise.
+The platform composes its own capabilities: a hosted agent session opens its
+own workload in Environments, clones from Repos, calls Models, and is billed
+under one budget. Wallfacer therefore needs no second copy of that composition
+(sandbox creation, credential custody, worktree transport).
 
 ## The rule: one client of the Agents capability
 
@@ -98,15 +90,11 @@ Cloud work has two independent axes that share only the signed-in principal.
 | **B. Remote execution** | A task runs as a hosted agent session on the platform | The repository the task works on, deliberately and per task | Drafted, gated by demand | [topos-remote-executor.md](latere-integration/topos-remote-executor.md) |
 
 Axis A is wallfacer's own domain (specs, tasks, board presence across a
-user's own instances) and is not a platform capability. The consolidation
-does not change it. Axis B is where the consolidation applies: it was two
-parallel executors (a sandbox backend and an agent backend) plus a file
-plane, and is now one executor over `/v1/agents`.
-
-Two specs for dispatching to another vendor's hosted agents
+user's own instances) and is not a platform capability. Axis B is one executor
+over `/v1/agents`, and it is the only remote executor. Dispatching to another
+vendor's hosted agents
 ([claude-managed-agents.md](../.archive/cloud/claude-managed-agents.md),
-[antigravity.md](../.archive/cloud/antigravity.md)) once sat beside Axis B. They are archived
-as outdated; the hosted executor is the only remote executor.
+[antigravity.md](../.archive/cloud/antigravity.md)) is archived as outdated.
 
 ## What wallfacer owns
 
@@ -164,8 +152,8 @@ seam is inert and local behavior is byte-identical to a build without it.
 
 1. **Local-first is invariant.** No seam changes local-anonymous behavior.
    The default build with no sign-in runs a host agent process over a
-   filesystem store with no network dependency on Latere. (True of the CLI
-   harnesses that exist today. Under
+   filesystem store with no network dependency on Latere. (This holds for the
+   CLI harnesses. Under
    [platform-native](../shared/platform-native.md), an agent run needs a
    model credential, from a Latere sign-in or a provider sign-in; an
    instance with neither keeps everything local that needs no model. This
@@ -207,24 +195,23 @@ seam is inert and local behavior is byte-identical to a build without it.
   agents can be given a budget, and a session's push credential covers the
   platform's git host only.
 
-## Retired by the consolidation
+## Archived designs, and why wallfacer does not build them
 
-| Retired | Was | Now |
+| Design | What it is | Why not |
 |---|---|---|
-| [cella-runtime.md](../.archive/cloud/latere-integration/cella-runtime.md) | A `CellaBackend` creating sandboxes at a standalone sandbox host, with secrets through its vault | Not built. The session opens its own workload |
-| [shared-cella-client.md](../.archive/cloud/latere-integration/shared-cella-client.md) | A sandbox wire client shared with the agent runtime | No wallfacer caller remains |
-| [tenant-filesystem.md](../.archive/cloud/tenant-filesystem.md) | Staging worktrees through a file plane's workspace API | The file plane is gone; a session clones and pushes |
-| [tenant-api.md](../.archive/cloud/tenant-api.md) | A wallfacer-issued API key per tenant | One platform key for every capability; wallfacer keeps no key store |
-| Model keys as a future seam | Credential injection into the task environment | Shipped as plain configuration for local runs; a hosted session's model access is the platform's |
-| Tool catalog as a future seam | Resolving approved tools from a registry service | No such service. A hosted agent's tools are part of its configuration |
+| [cella-runtime.md](../.archive/cloud/latere-integration/cella-runtime.md) | A `CellaBackend` that creates sandboxes, with secrets through a vault | The session opens its own workload |
+| [shared-cella-client.md](../.archive/cloud/latere-integration/shared-cella-client.md) | A sandbox client shared with the agent runtime | Nothing in wallfacer would call it |
+| [tenant-filesystem.md](../.archive/cloud/tenant-filesystem.md) | Staging worktrees through a file service | A session clones and pushes |
+| [tenant-api.md](../.archive/cloud/tenant-api.md) | A wallfacer-issued API key per tenant | One platform key covers every capability; wallfacer keeps no key store |
+| [multi-tenant.md](../.archive/cloud/multi-tenant.md), [billing-idempotency.md](../.archive/cloud/billing-idempotency.md) | One instance per tenant, billing | The concern is the platform's |
 
-Earlier retirements ([multi-tenant.md](../.archive/cloud/multi-tenant.md),
-[billing-idempotency.md](../.archive/cloud/billing-idempotency.md)) stand for
-the same reason: the concern is the platform's.
+Two more needs have no design of their own. Model keys are plain configuration
+for a local run, and a hosted session's model access is the platform's. A hosted
+agent's tools are part of its configuration, so there is no tool catalog.
 
-### Shipped code left without a caller
+### Code without a caller
 
-One piece of the retired design was built. The sandbox proxy
+One piece of a design above is in the code. The sandbox proxy
 (`internal/handler/sandbox_proxy.go`, routes under
 `/internal/sandbox-proxy/llm/`) lets a cloud sandbox that wallfacer created
 reach a model provider without holding the provider's key: the sandbox
@@ -263,6 +250,7 @@ and tests. It is listed here so the removal is a decision, not an oversight.
    a repository on another host without a credential, so only a public one,
    and cannot push to it. The executor spec states the v1 answer (a
    repository on the platform's git host). A repository on another host is
-   out of scope until the platform offers a connector for it: wallfacer
-   removed its own GitHub integration on 2026-10-02
+   out of scope until the platform offers a connector for it: wallfacer's own
+   GitHub integration, which opens pull requests for local tasks, is to be
+   removed
    ([remove-github-integration](../shared/platform-native/remove-github-integration.md)).

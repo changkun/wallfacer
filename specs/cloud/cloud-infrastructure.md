@@ -10,7 +10,7 @@ affects:
   - .github/workflows/release.yml
 effort: medium
 created: 2026-03-28
-updated: 2026-10-02
+updated: 2026-12-25
 author: changkun
 dispatched_task_id: null
 ---
@@ -20,14 +20,9 @@ dispatched_task_id: null
 What it takes to run the task board (`wallfacer run`) as a hosted workload,
 beside the public site and coordinator that are deployed today.
 
-This spec has been rescoped twice. Its first version had wallfacer provision
-its own sandbox execution in the cluster (Jobs, a node pool, network policy).
-Its second version (2026-05-30) removed that and dispatched to a standalone
-sandbox service through a `--executor cella` flag, with workspace files on a
-file data plane. Neither service exists as a separate product any more. Under
-the [platform integration](latere-integration.md), a hosted board has one
-execution path, a hosted agent session, and no sandbox or file-plane
-dependency of its own.
+Under the [platform integration](latere-integration.md), a hosted board has one
+execution path, an agent session that runs on the Latere platform, and no
+sandbox or file service of its own.
 
 ## What is deployed today
 
@@ -39,10 +34,11 @@ One workload, `wallfacerd`, which runs `wallfacer web` at `wf.latere.ai`:
 | Coordinator | The coordination plane's server role: the WebSocket endpoint local instances dial, the instance registry, and cloud-resident spec comments in Postgres |
 | Sign-in | The public OAuth client against `auth.latere.ai`; the API verifies actor tokens addressed to its own audience and nothing else |
 
-Its manifests are a kustomize base with production and staging overlays
-(`deploy/base`, `deploy/prod`, `deploy/staging`), its image is built by
-`Dockerfile.wallfacerd`, and `.github/workflows/release.yml` builds, applies
-and smoke-tests it on a release. It keeps no task data and runs no agent.
+Its manifests are a kustomize base with a production overlay (`deploy/base`,
+`deploy/prod`), its image is built by `Dockerfile.wallfacerd`, and
+`.github/workflows/release.yml` builds, applies and smoke-tests it on a
+release. The staging overlay (`deploy/staging`) is a placeholder that nothing
+applies. It keeps no task data and runs no agent.
 
 ## What a hosted board adds
 
