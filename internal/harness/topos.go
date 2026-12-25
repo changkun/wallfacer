@@ -54,3 +54,6 @@ func (toposHarness) ParseEvent([]byte) (Event, error) {
 
 // Resumes implements [Harness]. A run in the server cannot be continued.
 func (toposHarness) Resumes() bool { return false }
+
+// Toolless reports true: it has the tools that this program gives it, and gets none for a prompt.
+func (toposHarness) Toolless() bool { return true }

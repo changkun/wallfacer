@@ -7,6 +7,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"io"
+	"strings"
 
 	"latere.ai/x/wallfacer/internal/pkg/jsonopt"
 )
@@ -31,9 +32,9 @@ func (openCodeHarness) ID() ID { return OpenCode }
 //
 //	opencode run --format json
 //	             [--dir <cwd>] [--model <provider/model>] [--session <id>]
-//	             [--agent plan]                     (Permission ReadOnly)
+//	             [--agent plan]                     (Permission ReadOnly | None)
 //	             [--dangerously-skip-permissions]   (Permission Edit | Full)
-//	             <prompt>
+//	             <prompt>                           (on the input with Permission None)
 //
 // The read-only "plan" agent maps ReadOnly; write modes auto-approve permissions
 // so headless edits actually apply (without the flag opencode blocks on an
@@ -42,8 +43,6 @@ func (openCodeHarness) ID() ID { return OpenCode }
 // Note: opencode 1.17 has no `--mode build|plan` flag — build/plan are agents,
 // selected via `--agent`. The default (build) agent is used for write modes.
 func (openCodeHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
-	prompt := req.Prompt
-
 	argv := []string{"run", "--format", "json"}
 	if req.Cwd != "" {
 		argv = append(argv, "--dir", req.Cwd)
@@ -55,13 +54,15 @@ func (openCodeHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
 		argv = append(argv, "--session", req.SessionID)
 	}
 	switch req.Permission {
-	case PermissionReadOnly:
+	case PermissionReadOnly, PermissionNone:
 		argv = append(argv, "--agent", "plan")
 	case PermissionEdit, PermissionFull:
 		argv = append(argv, "--dangerously-skip-permissions")
 	}
-	argv = append(argv, prompt)
-	return argv, nil, nil
+	if req.Permission == PermissionNone {
+		return argv, strings.NewReader(req.Prompt), nil
+	}
+	return append(argv, req.Prompt), nil, nil
 }
 
 // openCodeTokens is opencode's token-accounting shape, carried on
@@ -211,3 +212,6 @@ func (openCodeHarness) ParseEvent(raw []byte) (Event, error) {
 
 // Resumes implements [Harness].
 func (openCodeHarness) Resumes() bool { return true }
+
+// Toolless reports false: the agent "plan" still reads files.
+func (openCodeHarness) Toolless() bool { return false }

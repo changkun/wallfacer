@@ -28,19 +28,26 @@ func (claudeHarness) ID() ID { return Claude }
 //	       [--model <model>] [--resume <session>]
 //	       [--append-system-prompt <system-prompt>]
 //
+// With PermissionNone it begins with -p --tools "" --strict-mcp-config, and the
+// prompt is on the input.
+//
 // The `--dangerously-skip-permissions` flag is required when claude runs in a
 // piped non-TTY context: without it claude waits for interactive permission
 // prompts and buffers all stream-json output until the task ends.
 func (claudeHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
-	argv := []string{"--dangerously-skip-permissions"}
-	argv = append(argv, "-p", req.Prompt, "--verbose", "--output-format", "stream-json")
+	argv := []string{"--dangerously-skip-permissions", "-p", req.Prompt}
+	var input io.Reader
+	if req.Permission == PermissionNone {
+		argv, input = []string{"-p", "--tools", "", "--strict-mcp-config"}, strings.NewReader(req.Prompt)
+	}
+	argv = append(argv, "--verbose", "--output-format", "stream-json")
 	if req.Model != "" {
 		argv = append(argv, "--model", req.Model)
 	}
 	if req.SessionID != "" {
 		argv = append(argv, "--resume", req.SessionID)
 	}
-	return argv, nil, nil
+	return argv, input, nil
 }
 
 // claudeResultLine is the subset of claude's terminal stream-json object
@@ -159,3 +166,6 @@ func (claudeHarness) ParseEvent(raw []byte) (Event, error) {
 
 // Resumes implements [Harness].
 func (claudeHarness) Resumes() bool { return true }
+
+// Toolless reports true: --tools "" leaves no tool, and --strict-mcp-config no server of tools.
+func (claudeHarness) Toolless() bool { return true }

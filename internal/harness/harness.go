@@ -36,7 +36,7 @@ type Harness interface {
 	ID() ID
 
 	// BuildArgv translates a canonical Request into the CLI's argv and
-	// optional stdin payload.
+	// what it reads from its input, which is nil when that is nothing.
 	BuildArgv(req Request) (argv []string, stdin io.Reader, err error)
 
 	// ParseEvent parses one NDJSON line of harness output into a
@@ -48,6 +48,10 @@ type Harness interface {
 	// Resumes reports whether a session can be continued. Without it
 	// Request.SessionID is ignored.
 	Resumes() bool
+
+	// Toolless reports whether an agent with [PermissionNone] has no tool at all.
+	// One that has can still read the files of the computer.
+	Toolless() bool
 }
 
 // Request is the canonical task input handed to a harness or executor.
@@ -59,7 +63,7 @@ type Request struct {
 	Writable   []string   // folders beside Cwd that a sandbox must let the agent write into
 	Model      string     // harness-specific format (e.g. "sonnet" vs "openai/gpt-5")
 	SessionID  string     // empty ⇒ new session; non-empty ⇒ resume
-	Permission Permission // ReadOnly | Edit | Full
+	Permission Permission // None | ReadOnly | Edit | Full
 }
 
 // Event is one canonical update from a harness's output stream.

@@ -25,20 +25,26 @@ func (codexHarness) ID() ID { return Codex }
 // BuildArgv assembles the codex argv for a Request. The shape mirrors
 // codex-agent.sh and host_codex.go:
 //
-//	codex exec --sandbox workspace-write --skip-git-repo-check
+//	codex exec --sandbox workspace-write|read-only --skip-git-repo-check
 //	           --json --color never
 //	           [--add-dir <folder>]... [--model <model>]
-//	           <prompt>
+//	           <prompt>|-
 //
 // The sandbox lets the agent write into its working folder, the temporary
-// folder and the ones that are added.
+// folder and the ones that are added. With PermissionNone it lets it write
+// nowhere, and "-" stands for the prompt, which is on the input.
 //
 // SessionID is ignored because
 // codex exec does not support session resume via a stable flag.
 func (codexHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
+	sandbox, prompt := "workspace-write", req.Prompt
+	var input io.Reader
+	if req.Permission == PermissionNone {
+		sandbox, prompt, input = "read-only", "-", strings.NewReader(req.Prompt)
+	}
 	argv := []string{
 		"exec",
-		"--sandbox", "workspace-write",
+		"--sandbox", sandbox,
 		"--skip-git-repo-check",
 		"--json",
 		"--color", "never",
@@ -50,7 +56,7 @@ func (codexHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
 		argv = append(argv, "--model", req.Model)
 	}
 
-	return append(argv, req.Prompt), nil, nil
+	return append(argv, prompt), input, nil
 }
 
 type codexUsageLine struct {
@@ -244,3 +250,6 @@ func codexParseItem(evt *Event, rawItem jsontext.Value) {
 
 // Resumes implements [Harness]. codex exec cannot continue a session.
 func (codexHarness) Resumes() bool { return false }
+
+// Toolless reports false: codex can only be kept from writing.
+func (codexHarness) Toolless() bool { return false }

@@ -32,19 +32,22 @@ func (cursorHarness) ID() ID { return Cursor }
 //	             [--force --trust --approve-mcps]   (Permission Full)
 //	             [--mode agent --force]             (Permission Edit)
 //	             [--mode plan]                      (Permission ReadOnly)
+//	             [--mode ask --trust]               (Permission None)
 //
 // `--force` is mandatory for headless edits:
 // without it cursor only *proposes* edits and exits without writing, so it
 // is injected for both Edit and Full permission. `--sandbox enabled`
-// matches cursor's default OS sandbox.
+// matches cursor's default OS sandbox. With PermissionNone the prompt is on
+// the input; `--trust` keeps the CLI from asking about a folder it has not seen.
 func (cursorHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
-	prompt := req.Prompt
-
-	argv := []string{
-		"-p", prompt,
-		"--output-format", "stream-json",
-		"--sandbox", "enabled",
+	argv := []string{"-p"}
+	var input io.Reader
+	if req.Permission == PermissionNone {
+		input = strings.NewReader(req.Prompt)
+	} else {
+		argv = append(argv, req.Prompt)
 	}
+	argv = append(argv, "--output-format", "stream-json", "--sandbox", "enabled")
 	if req.Cwd != "" {
 		argv = append(argv, "--workspace", req.Cwd)
 	}
@@ -64,9 +67,11 @@ func (cursorHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
 		argv = append(argv, "--mode", "agent", "--force")
 	case PermissionReadOnly:
 		argv = append(argv, "--mode", "plan")
+	case PermissionNone:
+		argv = append(argv, "--mode", "ask", "--trust")
 	}
 
-	return argv, nil, nil
+	return argv, input, nil
 }
 
 // cursorContent is one block of a cursor message's content array.
@@ -209,3 +214,6 @@ func cursorToolName(raw jsontext.Value) string {
 
 // Resumes implements [Harness].
 func (cursorHarness) Resumes() bool { return true }
+
+// Toolless reports false: the mode "ask" still searches and reads files.
+func (cursorHarness) Toolless() bool { return false }

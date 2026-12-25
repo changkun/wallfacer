@@ -38,8 +38,8 @@ func (piHarness) ID() ID { return Pi }
 //	pi -p --mode json
 //	   [--provider <name>] [--model <id>]
 //	   [--session <id>]
-//	   [--tools Read | --tools Read,Write,Edit]
-//	   <prompt>          (positional, last)
+//	   [--no-tools | --tools Read | --tools Read,Write,Edit]
+//	   <prompt>          (positional, last; on the input with Permission None)
 //
 // Pi's `-p` is a boolean ("print and exit"); the prompt is a positional
 // argument after the flags, not the value of `-p`. Model selection uses a
@@ -47,8 +47,6 @@ func (piHarness) ID() ID { return Pi }
 // into `--provider <provider> --model <model>`; a bare value (no "/") is
 // passed as `--model` alone, letting pi resolve the provider itself.
 func (piHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
-	prompt := req.Prompt
-
 	argv := []string{"-p", "--mode", "json"}
 
 	if req.Model != "" {
@@ -66,6 +64,8 @@ func (piHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
 	// Read; Edit grants Read,Write,Edit (no Bash); Full leaves the default
 	// (all four enabled) by omitting --tools.
 	switch req.Permission {
+	case PermissionNone:
+		return append(argv, "--no-tools"), strings.NewReader(req.Prompt), nil
 	case PermissionReadOnly:
 		argv = append(argv, "--tools", "Read")
 	case PermissionEdit:
@@ -75,8 +75,7 @@ func (piHarness) BuildArgv(req Request) ([]string, io.Reader, error) {
 	}
 
 	// The prompt is positional and must come last.
-	argv = append(argv, prompt)
-	return argv, nil, nil
+	return append(argv, req.Prompt), nil, nil
 }
 
 // piTextContent is one block of a pi message's content array. Only text
@@ -217,3 +216,6 @@ func piLastAssistant(msgs []piMessage) *piMessage {
 
 // Resumes implements [Harness].
 func (piHarness) Resumes() bool { return true }
+
+// Toolless reports true, by --no-tools.
+func (piHarness) Toolless() bool { return true }
