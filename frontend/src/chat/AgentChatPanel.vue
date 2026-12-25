@@ -14,7 +14,7 @@ const chats = useChatStore();
     <header class="plan-chat__head"><ChatTitle :chat="chats.planning" switcher @choose="(id) => { chats.planning = id; }" /></header>
     <ConversationView :chat="chats.planning">
       <template #start="{ begin }">
-        <ChatStart title="What should we plan?" hint="Describe what you want to build. “Draft a spec” writes the first one, and Plan shows it here." @begin="begin" />
+        <ChatStart title="What should we plan?" @begin="begin" />
       </template>
     </ConversationView>
   </section>

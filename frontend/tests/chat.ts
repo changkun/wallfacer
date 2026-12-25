@@ -17,6 +17,12 @@ export function message(role: string, content: string, over: Partial<ChatMessage
   return { role, content, timestamp: new Date().toISOString(), ...over } as ChatMessage;
 }
 
+export const aSpec = (path: string, title: string) => ({ path, spec: { title }, children: [], is_leaf: true, depth: 0 });
+
+/** The specs of a workspace with one folder. */
+export const specTree = (...nodes: ReturnType<typeof aSpec>[]) => (
+  { nodes, progress: {}, index: null, groups: [{ workspace: '/w/app', label: 'app', nodes, progress: {}, index: null }] });
+
 /** Answers can be replaced and added in `answers`, as for serve(). */
 export function serveChats(chats: ChatSession[], answers: Record<string, unknown> = {}) {
   const state = {
@@ -59,7 +65,7 @@ export function serveChats(chats: ChatSession[], answers: Record<string, unknown
       { name: 'break-down', description: 'Divide the spec', usage: '/break-down' },
     ],
     'GET /api/files': { files: ['app/token.go', 'app/rail.go'] },
-    'GET /api/specs/tree': { nodes: [], progress: {}, index: null },
+    'GET /api/specs/tree': specTree(),
   };
   const patch = (id: string) => (body: { name?: string; state?: string }) => {
     state.chats = state.chats.map((c) => (c.id !== id ? c : {

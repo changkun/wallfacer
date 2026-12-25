@@ -6,7 +6,7 @@ import AppIcon from '../ui/AppIcon.vue';
 import BrandMark from '../ui/BrandMark.vue';
 import type { IconName } from '../ui/icons';
 
-defineProps<{ title: string; hint?: string }>();
+defineProps<{ title: string }>();
 const emit = defineEmits<{ begin: [text: string] }>();
 
 const specs = useSpecStore();
@@ -22,7 +22,6 @@ const ways = computed(() => WAYS.filter((w) => !w.onSpec || specs.tree.length));
   <div class="start">
     <BrandMark :size="32" />
     <p class="start__title">{{ title }}</p>
-    <p v-if="hint" class="start__hint">{{ hint }}</p>
     <div class="start__ways">
       <button v-for="way in ways" :key="way.label" type="button" class="btn sm ghost" @click="emit('begin', way.text)"><AppIcon :name="way.icon" :size="13" /> {{ way.label }}</button>
     </div>
@@ -43,11 +42,6 @@ const ways = computed(() => WAYS.filter((w) => !w.onSpec || specs.tree.length));
   font-size: var(--fs-2xl);
   font-weight: 600;
   letter-spacing: -0.02em;
-}
-.start__hint {
-  max-width: 46ch;
-  margin: 0;
-  color: var(--ink-3);
 }
 .start__ways {
   display: flex;

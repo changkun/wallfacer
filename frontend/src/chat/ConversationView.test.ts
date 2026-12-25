@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { nextTick } from 'vue';
-import { aChat, message, said, serveChats, used } from '../../tests/chat';
+import { aChat, aSpec, message, said, serveChats, specTree, used } from '../../tests/chat';
 import { alerts, control, fill, key, press, Refusal, settle, show, stores } from '../../tests/page';
 import type { ServerConfig } from '../api/types';
 import { useConfigStore } from '../stores/config';
@@ -88,7 +88,7 @@ describe('writing a message', () => {
   });
 
   it('sends a command that is written in full with one Enter', async () => {
-    const server = serveChats([aChat('a')], { 'GET /api/specs/tree': { nodes: [{ path: 'specs/x.md', spec: { title: 'X' }, children: [], is_leaf: true, depth: 0 }], progress: {}, index: null } });
+    const server = serveChats([aChat('a')], { 'GET /api/specs/tree': specTree(aSpec('specs/x.md', 'X')) });
     server.state.messages.a = [message('user', 'Hello', { focused_spec: 'specs/x.md' })];
     await page();
     await write('/break-down');
@@ -105,8 +105,7 @@ describe('writing a message', () => {
 });
 
 describe('what a message is about', () => {
-  const node = (path: string, title: string) => ({ path, spec: { title }, children: [], is_leaf: true, depth: 0 });
-  const tree = { nodes: [node('specs/x.md', 'Token rotation'), node('specs/y.md', 'Rails')], progress: {}, index: null };
+  const tree = specTree(aSpec('specs/x.md', 'Token rotation'), aSpec('specs/y.md', 'Rails'));
 
   it('is not the spec that was open on another page', async () => {
     const server = serveChats([aChat('a')], { 'GET /api/specs/tree': tree });
@@ -133,27 +132,25 @@ describe('what a message is about', () => {
 });
 
 describe('the specs to choose from', () => {
-  const node = (path: string, title: string) => ({ path, spec: { title }, children: [], is_leaf: true, depth: 0 });
-
   it('have a spec that an answer has just written', async () => {
-    const nodes = [node('specs/x.md', 'Token rotation')];
-    const server = serveChats([aChat('a')], { 'GET /api/specs/tree': () => ({ nodes, progress: {}, index: null }) });
+    const nodes = [aSpec('specs/x.md', 'Token rotation')];
+    const server = serveChats([aChat('a')], { 'GET /api/specs/tree': () => specTree(...nodes) });
     await page();
     await write('/create Rails');
     await key(box(), 'Enter');
-    nodes.push(node('specs/y.md', 'Rails'));
+    nodes.push(aSpec('specs/y.md', 'Rails'));
     await server.finish();
     await press('What the message is about');
     expect(control('Rails')).toBeTruthy();
   });
 
   it('are those of the workspace that is open now', async () => {
-    let nodes = [node('specs/x.md', 'Token rotation')];
-    serveChats([aChat('a')], { 'GET /api/specs/tree': () => ({ nodes, progress: {}, index: null }) });
+    let nodes = [aSpec('specs/x.md', 'Token rotation')];
+    serveChats([aChat('a')], { 'GET /api/specs/tree': () => specTree(...nodes) });
     await page();
     await press('What the message is about');
     await press('Token rotation');
-    nodes = [node('specs/z.md', 'Elsewhere')];
+    nodes = [aSpec('specs/z.md', 'Elsewhere')];
     useConfigStore().server = { ...useConfigStore().server!, workspace_id: 'v', workspaces: ['/v'] };
     await settle();
     expect(control('What the message is about').textContent).toContain('The whole workspace');
@@ -163,7 +160,7 @@ describe('the specs to choose from', () => {
   });
 
   it('are chosen for one new chat, not for the next', async () => {
-    const server = serveChats([aChat('a')], { 'GET /api/specs/tree': { nodes: [node('specs/x.md', 'Token rotation')], progress: {}, index: null } });
+    const server = serveChats([aChat('a')], { 'GET /api/specs/tree': specTree(aSpec('specs/x.md', 'Token rotation')) });
     await page();
     await press('New chat');
     await press('What the message is about');
