@@ -1,0 +1,504 @@
+// SPDX-FileCopyrightText: 2026 Changkun Ou
+// SPDX-License-Identifier: MIT
+
+package runner_test
+
+import (
+	"context"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"latere.ai/x/wallfacer/internal/github"
+	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/store"
+	"latere.ai/x/wallfacer/internal/workspace"
+)
+
+// host has the pull requests of some folders, which come from bare repositories.
+type host struct {
+	t       *testing.T
+	origins map[string]string // by folder, which is also the name on the host
+
+	mu     sync.Mutex
+	fail   error // what every request gets
+	pulls  []*hosted
+	opened []github.Proposal
+}
+
+type hosted struct {
+	github.Pull
+	origin string // the bare repository
+}
+
+func (h *host) RepoOf(folder string) (github.Repo, bool) {
+	return github.Repo{Name: folder}, h.origins[folder] != ""
+}
+
+func (h *host) Propose(_ context.Context, repo github.Repo, p github.Proposal) (github.Pull, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.fail != nil {
+		return github.Pull{}, h.fail
+	}
+	n := len(h.pulls) + 1
+	pull := &hosted{origin: h.origins[repo.Name], Pull: github.Pull{
+		ID: fmt.Sprintf("P%d", n), Number: n, URL: fmt.Sprintf("https://host/pull/%d", n), Branch: p.Branch, State: github.PullOpen,
+	}}
+	h.pulls, h.opened = append(h.pulls, pull), append(h.opened, p)
+	return h.now(pull), nil
+}
+
+func (h *host) PullOf(_ context.Context, repo github.Repo, branch string) (*github.Pull, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.fail != nil {
+		return nil, h.fail
+	}
+	for _, pull := range h.pulls {
+		if pull.origin == h.origins[repo.Name] && pull.Branch == branch && pull.State == github.PullOpen {
+			now := h.now(pull)
+			return &now, nil
+		}
+	}
+	return nil, nil
+}
+
+func (h *host) Pull(_ context.Context, id string) (github.Pull, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.fail != nil {
+		return github.Pull{}, h.fail
+	}
+	for _, pull := range h.pulls {
+		if pull.ID == id {
+			return h.now(pull), nil
+		}
+	}
+	return github.Pull{}, github.ErrNotFound
+}
+
+func (h *host) now(pull *hosted) github.Pull {
+	if pull.State == github.PullOpen {
+		pull.Head = git(h.t, pull.origin, "rev-parse", pull.Branch)
+	}
+	return pull.Pull
+}
+
+// answers sets what every request gets from now on, nil for an answer.
+func (h *host) answers(err error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.fail = err
+}
+
+func (h *host) proposed() []github.Proposal {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.opened
+}
+
+// merge merges a pull request in one of the ways of a host, and removes its
+// branch. It returns the last commit on main.
+func (h *host) merge(number int, how string) string {
+	h.t.Helper()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	pull := h.pulls[number-1]
+	pull.Head = h.now(pull).Head
+	dir := clone(h.t, pull.origin)
+	switch how {
+	case "squash":
+		git(h.t, dir, "merge", "-q", "--squash", "origin/"+pull.Branch)
+		git(h.t, dir, "commit", "-q", "-m", fmt.Sprintf("the work (#%d)", number))
+	case "merge":
+		git(h.t, dir, "merge", "-q", "--no-ff", "-m", fmt.Sprintf("Merge #%d", number), "origin/"+pull.Branch)
+	case "rebase":
+		git(h.t, dir, "cherry-pick", "--allow-empty", "main..origin/"+pull.Branch)
+	}
+	git(h.t, dir, "push", "-q", "origin", "main")
+	git(h.t, pull.origin, "update-ref", fmt.Sprintf("refs/pull/%d/head", number), pull.Head)
+	git(h.t, pull.origin, "branch", "-q", "-D", pull.Branch)
+	pull.State, pull.Merged = github.PullMerged, git(h.t, dir, "rev-parse", "HEAD")
+	return pull.Merged
+}
+
+func (h *host) set(number int, state github.PullState) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.pulls[number-1].State = state
+}
+
+// onHost is a server whose work goes through pull requests to the remotes of the
+// folders.
+func onHost(t *testing.T, s workspace.Shipping, rules []rule, folders ...string) (*bench, *host) {
+	t.Helper()
+	h := &host{t: t, origins: map[string]string{}}
+	for _, folder := range folders {
+		h.origins[folder] = publish(t, folder)
+	}
+	return serverIn(t, shipsFrom(t, s, folders...), rules, h.serve), h
+}
+
+func (h *host) serve(c *runner.RunnerConfig) { c.Host = h }
+
+var pull = workspace.Shipping{Land: workspace.LandPull}
+
+// decided brings a task back into the line after its pull request has ended.
+func (b *bench) decided(task *store.Task) *store.Task {
+	b.t.Helper()
+	if err := b.store.HostHasDecided(b.t.Context(), task.ID); err != nil {
+		b.t.Fatal(err)
+	}
+	b.Land(task.ID)
+	b.settle()
+	return b.task(task)
+}
+
+// wantOnHost checks that the work waits in a pull request with this number.
+func wantOnHost(t *testing.T, got *store.Task, repo string, number int) {
+	t.Helper()
+	if got.Status != store.TaskStatusWaiting || got.Landing == nil || !got.Landing.OnHost || got.Landing.Stop != nil {
+		t.Fatalf("status %s with landing %+v, want it to wait for the host", got.Status, got.Landing)
+	}
+	if ref := got.Pulls[repo]; ref.Number != number || !ref.IsOpen() || ref.Head == "" {
+		t.Errorf("the pull request is %+v, want #%d", ref, number)
+	}
+}
+
+// TestPull_HoldsUpNobody has two tasks land through pull requests. The second gets
+// its own while the first waits for a review. The first is squashed into one
+// commit by the host, also after a restart, and is done as that one.
+func TestPull_HoldsUpNobody(t *testing.T) {
+	t.Parallel()
+	for _, how := range []string{"squash", "merge", "rebase"} {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			repo := runner.NewRepo(t)
+			h := &host{t: t, origins: map[string]string{repo: publish(t, repo)}}
+			dir := shipsFrom(t, workspace.Shipping{Land: workspace.LandPull, Check: "git log -1"}, repo)
+			b := serverIn(t, dir, nil, h.serve)
+			first, second := b.addWork("first.txt", "work"), b.addWork("second.txt", "work")
+			commit(t, first.WorktreePaths[repo], "more.txt", "work")
+			if err := b.store.UpdateTaskCommitMessage(t.Context(), first.ID, "Count signs\n\nThe parser needs them."); err != nil {
+				t.Fatal(err)
+			}
+			b.accept(first)
+			b.accept(second)
+			b.settle()
+			wantOnHost(t, b.task(first), repo, 1)
+			wantOnHost(t, b.task(second), repo, 2)
+			if got := h.proposed()[0]; got.Title != "Count signs" || got.Text != "The parser needs them.\n\n`git log -1` passes." || got.Onto != "main" || got.Branch != first.BranchName {
+				t.Errorf("the pull request is %+v", got)
+			}
+			if exists(filepath.Join(repo, "first.txt")) || !exists(filepath.Join(first.WorktreePaths[repo], "first.txt")) {
+				t.Error("the work is in the folder of the person, or no longer with the task")
+			}
+
+			before := git(t, h.origins[repo], "rev-parse", "main")
+			merged := h.merge(1, how)
+			b.Shutdown()
+			b = serverIn(t, dir, nil, h.serve)
+			wantOnHost(t, b.task(first), repo, 1)
+			got := b.decided(first)
+			wantDone(t, got)
+			if got.CommitHashes[repo] != merged || got.BaseCommitHashes[repo] != before {
+				t.Errorf("the work is %s..%s, want %s..%s", got.BaseCommitHashes[repo], got.CommitHashes[repo], before, merged)
+			}
+			if git(t, repo, "rev-parse", "main") != merged || exists(first.WorktreePaths[repo]) {
+				t.Error("main has not moved forward here, or the working copy is left")
+			}
+			wantOnHost(t, b.task(second), repo, 2)
+		})
+	}
+}
+
+// TestPull_TheBranchOnlyGrows changes work that is in a pull request, in each of
+// the ways in which that happens. No commit is ever taken from the branch.
+func TestPull_TheBranchOnlyGrows(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		agent  []string // the git command of its turn
+		others bool     // somebody has pushed to the branch as well
+		want   string   // files on the branch
+	}{
+		"a commit more":           {agent: []string{"commit", "-q", "--allow-empty", "-m", "better"}, want: "README.md new.txt work.txt"},
+		"the agent begins anew":   {agent: []string{"commit", "-q", "--amend", "-m", "all of it"}, want: "README.md new.txt work.txt"},
+		"with a commit of others": {agent: []string{"commit", "-q", "--amend", "-m", "all of it"}, others: true, want: "README.md new.txt theirs.txt work.txt"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo := runner.NewRepo(t)
+			turn := says("changed")
+			turn.Files, turn.Git = map[string]string{"new.txt": "new"}, [][]string{{"add", "-A"}, c.agent}
+			b, h := onHost(t, pull, taskRules(turn), repo)
+			task := b.land(b.addWork("work.txt", "work"))
+			wantOnHost(t, task, repo, 1)
+			had := []string{task.Pulls[repo].Head}
+			if c.others {
+				dir := clone(t, h.origins[repo])
+				git(t, dir, "switch", "-q", task.BranchName)
+				commit(t, dir, "theirs.txt", "theirs")
+				git(t, dir, "push", "-q")
+				had = append(had, git(t, dir, "rev-parse", "HEAD"))
+			}
+
+			got := b.tell(task, "a reviewer wants more")
+			wantOnHost(t, got, repo, 1)
+			tip := git(t, h.origins[repo], "rev-parse", task.BranchName)
+			if tip != got.Pulls[repo].Head || len(h.proposed()) != 1 {
+				t.Errorf("the branch is at %s, the task has %+v", tip, got.Pulls[repo])
+			}
+			for _, commit := range had {
+				git(t, h.origins[repo], "merge-base", "--is-ancestor", commit, tip)
+			}
+			if files := strings.Join(strings.Fields(git(t, h.origins[repo], "ls-tree", "--name-only", tip)), " "); files != c.want {
+				t.Errorf("the branch has %s, want %s", files, c.want)
+			}
+		})
+	}
+}
+
+// TestPull_AnEarlierAttempt has a branch of this name on the remote with work that
+// was given up, as after a fresh start. What it changes does not come back.
+func TestPull_AnEarlierAttempt(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b, h := onHost(t, pull, nil, repo)
+	task := b.addWork("work.txt", "second")
+	other := clone(t, h.origins[repo])
+	git(t, other, "switch", "-q", "-c", task.BranchName)
+	commit(t, other, "work.txt", "first")
+	commit(t, other, "given up.txt", "first")
+	git(t, other, "push", "-q", "origin", task.BranchName)
+	wantOnHost(t, b.land(task), repo, 1)
+	if got := git(t, h.origins[repo], "show", "--format=%P", "--name-only", task.BranchName); !strings.Contains(got, git(t, other, "rev-parse", "HEAD")) {
+		t.Errorf("the first attempt is not part of the branch any more:\n%s", got)
+	}
+	if diff := git(t, h.origins[repo], "diff", "main.."+task.BranchName); !strings.Contains(diff, "+second") || strings.Contains(diff, "first") || strings.Contains(diff, "given up") {
+		t.Errorf("the pull request has\n%s", diff)
+	}
+}
+
+// TestPull_MergedWithoutTheLastChanges has the host merge a pull request while the
+// agent has something newer. The work is kept, and lands in a second one that has
+// only the rest.
+func TestPull_MergedWithoutTheLastChanges(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b, h := onHost(t, pull, nil, repo)
+	task := b.land(b.addWork("work.txt", "one\ntwo\nthree\n"))
+	h.merge(1, "squash")
+	commit(t, task.WorktreePaths[repo], "work.txt", "one\ntwo, better\nthree\n")
+	got := b.decided(task)
+	wantStop(t, got, store.ProblemMerged, "#1")
+	if ref := got.Pulls[repo]; ref.Merged == "" {
+		t.Errorf("the task does not know that it was merged: %+v", ref)
+	}
+	got = b.land(got)
+	wantOnHost(t, got, repo, 2)
+	if diff := git(t, h.origins[repo], "diff", "--stat", "main.."+task.BranchName); !strings.Contains(diff, "1 file changed, 1 insertion(+), 1 deletion(-)") {
+		t.Errorf("the second pull request has\n%s", diff)
+	}
+	h.merge(2, "squash")
+	wantDone(t, b.decided(got))
+	if text := readFile(filepath.Join(repo, "work.txt")); text != "one\ntwo, better\nthree\n" {
+		t.Errorf("main has %q", text)
+	}
+}
+
+// TestPull_CommitsOfOthers has somebody push the last commit of a pull request,
+// which this computer never had, and the person commit to their own main meanwhile.
+// The first is part of the work and the second is not.
+func TestPull_CommitsOfOthers(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b, h := onHost(t, pull, nil, repo)
+	task := b.addWork("work.txt", "work")
+	commit(t, repo, "mine.txt", "not for others")
+	task = b.land(task)
+	wantOnHost(t, task, repo, 1)
+	if git(t, h.origins[repo], "ls-tree", "--name-only", task.BranchName, "mine.txt") != "" {
+		t.Error("the pull request has what the person has not pushed")
+	}
+	dir := clone(t, h.origins[repo])
+	git(t, dir, "switch", "-q", task.BranchName)
+	commit(t, dir, "theirs.txt", "theirs")
+	git(t, dir, "push", "-q")
+	merged := h.merge(1, "squash")
+	got := b.decided(task)
+	wantDone(t, got)
+	if got.CommitHashes[repo] != merged || got.Pulls[repo].Head != git(t, dir, "rev-parse", "HEAD") {
+		t.Errorf("the work is %s in %+v, want %s", got.CommitHashes[repo], got.Pulls[repo], merged)
+	}
+	if notes := b.events(task, store.EventTypeSystem); readFile(filepath.Join(repo, "mine.txt")) != "not for others" || !strings.Contains(notes, "stays where it") {
+		t.Errorf("the commit of the person is gone, or nobody says that main has not moved:\n%s", notes)
+	}
+}
+
+// TestPull_Closed has the person decide after a pull request was closed: they
+// accept the work again for another one, or open it again on the host.
+func TestPull_Closed(t *testing.T) {
+	t.Parallel()
+	for name, reopen := range map[string]bool{"another one": false, "the same one": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo := runner.NewRepo(t)
+			b, h := onHost(t, pull, nil, repo)
+			task := b.land(b.addWork("work.txt", "work"))
+			h.set(1, github.PullClosed)
+			got := b.decided(task)
+			wantStop(t, got, store.ProblemClosed, "#1")
+			if !got.Pulls[repo].Closed {
+				t.Error("the task does not know that it was closed")
+			}
+			want := 2
+			if reopen {
+				h.set(1, github.PullOpen)
+				want = 1
+			}
+			wantOnHost(t, b.land(got), repo, want)
+		})
+	}
+}
+
+// TestPull_SeveralRepositories opens a pull request in each repository with a
+// change. The task is done when all of them are merged.
+func TestPull_SeveralRepositories(t *testing.T) {
+	t.Parallel()
+	one, two, same := runner.NewRepo(t), runner.NewRepo(t), runner.NewRepo(t)
+	b, h := onHost(t, pull, nil, one, two, same)
+	task := b.addWork("work.txt", "work")
+	commit(t, task.WorktreePaths[two], "work.txt", "work")
+	if git(t, h.origins[same], "rev-parse", "main") != git(t, task.WorktreePaths[same], "rev-parse", "HEAD") {
+		t.Fatal("the third repository has a change")
+	}
+	task = b.land(task)
+	if len(task.Pulls) != 2 || len(h.proposed()) != 2 {
+		t.Fatalf("the pull requests are %+v", task.Pulls)
+	}
+	head := task.Pulls[two].Head
+	h.merge(1, "squash")
+	other := clone(t, h.origins[two]) // which is no reason to push the second again
+	commit(t, other, "theirs.txt", "theirs")
+	git(t, other, "push", "-q")
+	got := b.decided(task)
+	wantOnHost(t, got, two, 2)
+	if git(t, h.origins[two], "rev-parse", task.BranchName) != head || !exists(filepath.Join(one, "work.txt")) {
+		t.Error("the second pull request has changed, or the first folder has not got the work")
+	}
+	h.merge(2, "squash")
+	got = b.decided(got)
+	wantDone(t, got)
+	if got.CommitHashes[one] == "" || got.CommitHashes[two] == "" || got.CommitHashes[same] != "" {
+		t.Errorf("the commits are %v", got.CommitHashes)
+	}
+	if notes := b.events(task, store.EventTypeSystem); strings.Count(notes, "has no changes to merge") != 1 {
+		t.Errorf("the timeline says more than once what has no changes:\n%s", notes)
+	}
+}
+
+// TestPull_ThePersonBringsTheTarget accepts work again that is in a pull request
+// already. What is new on main is merged into the branch, and a conflict goes to
+// the agent, who is told not to rebase.
+func TestPull_ThePersonBringsTheTarget(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	turn := says("resolved")
+	turn.Git = [][]string{{"merge", "-q", "-X", "ours", "-m", "Merge main", "origin/main"}}
+	b, h := onHost(t, pull, []rule{
+		{Match: oversightPrompt, Replies: []reply{oversightReply}},
+		{Match: "Do NOT rebase", Replies: []reply{turn}},
+	}, repo)
+	task := b.land(b.addWork("work.txt", "mine"))
+	other := clone(t, h.origins[repo])
+	commit(t, other, "theirs.txt", "theirs")
+	git(t, other, "push", "-q")
+	task = b.land(task)
+	wantOnHost(t, task, repo, 1)
+	if git(t, h.origins[repo], "ls-tree", "--name-only", task.BranchName, "theirs.txt") == "" {
+		t.Error("the pull request does not have what is new on main")
+	}
+	commit(t, other, "work.txt", "theirs")
+	git(t, other, "push", "-q")
+	task = b.land(task)
+	wantOnHost(t, task, repo, 1)
+	if got := git(t, h.origins[repo], "show", task.BranchName+":work.txt"); got != "mine" {
+		t.Errorf("work.txt has %q, want what the agent has made of it", got)
+	}
+}
+
+// TestPull_ByHand has a person open and merge a pull request for work that would
+// land by a push. The task is done with it.
+func TestPull_ByHand(t *testing.T) {
+	t.Parallel()
+	repo := runner.NewRepo(t)
+	b, h := onHost(t, push, nil, repo)
+	task := b.addWork("work.txt", "work")
+	git(t, task.WorktreePaths[repo], "push", "-q", "origin", task.BranchName)
+	opened, err := h.Propose(t.Context(), github.Repo{Name: repo}, github.Proposal{Branch: task.BranchName})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.store.SetPull(t.Context(), task.ID, repo, store.PullRef{ID: opened.ID, Number: opened.Number}); err != nil {
+		t.Fatal(err)
+	}
+	merged := h.merge(1, "squash")
+	got := b.decided(task)
+	wantDone(t, got)
+	if got.CommitHashes[repo] != merged || git(t, h.origins[repo], "rev-parse", "main") != merged {
+		t.Errorf("the work is %s, want %s and nothing after it", got.CommitHashes[repo], merged)
+	}
+}
+
+// TestPull_WhatTheHostRefuses checks who has to act on an answer of the host.
+func TestPull_WhatTheHostRefuses(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		answer  error
+		problem store.LandingProblem
+		says    string
+	}{
+		"no connection": {github.ErrNotConnected, store.ProblemHost, "Connect it in the settings"},
+		"no access":     {github.ErrNotFound, store.ProblemHost, "Add the repository"},
+		"a rule":        {fmt.Errorf("%w: no", github.ErrRefused), store.ProblemRefused, "does not take the pull request"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			repo := runner.NewRepo(t)
+			b, h := onHost(t, pull, nil, repo)
+			h.answers(c.answer)
+			task := b.land(b.addWork("work.txt", "work"))
+			wantStop(t, task, c.problem, c.says)
+			h.answers(nil)
+			wantOnHost(t, b.land(task), repo, 1)
+		})
+	}
+	t.Run("nowhere to go", func(t *testing.T) {
+		t.Parallel()
+		repo := runner.NewRepo(t)
+		publish(t, repo)
+		b := ships(t, pull, nil, repo)
+		wantStop(t, b.land(b.addWork("work.txt", "work")), store.ProblemHost, "not on GitHub")
+	})
+	t.Run("no answer", func(t *testing.T) {
+		t.Parallel()
+		repo := runner.NewRepo(t)
+		b, h := onHost(t, pull, nil, repo)
+		h.answers(fmt.Errorf("no route to host"))
+		task := b.addWork("work.txt", "work")
+		b.accept(task)
+		runner.WaitUntil(t, "the line stands still", func() bool {
+			q := b.Question(t.Context(), repo)
+			return q != nil && strings.Contains(q.NoAnswer, "no route")
+		})
+		h.answers(nil)
+		if err := b.Settle(t.Context(), repo); err != nil {
+			t.Fatal(err)
+		}
+		b.settle()
+		wantOnHost(t, b.task(task), repo, 1)
+	})
+}

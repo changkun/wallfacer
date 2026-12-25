@@ -93,9 +93,9 @@ func offerDeviceSignIn(h *handler.Handler, a account) {
 	}
 }
 
-// connectGitHub gives the console the connection to GitHub of the person whose
-// computer this is. The settings can name another app at any time.
-func connectGitHub(h *handler.Handler, envFile string) {
+// newGitHub returns the connection to GitHub of the person whose computer this is.
+// The settings can name another app at any time.
+func newGitHub(envFile string) *github.Connection {
 	app := func() github.App {
 		cfg, err := envconfig.Parse(envFile)
 		if err != nil {
@@ -106,7 +106,7 @@ func connectGitHub(h *handler.Handler, envFile string) {
 		}
 		return github.App{URL: cfg.GitHubURL, ClientID: cfg.GitHubClientID, Name: cfg.GitHubApp}
 	}
-	h.SetGitHub(github.NewConnection(app, envconfig.Secret{EnvFile: envFile, Name: "github"}))
+	return github.NewConnection(app, envconfig.Secret{EnvFile: envFile, Name: "github"})
 }
 
 // switchOffStrayRedirect switches the redirect sign-in off when the redirect URL

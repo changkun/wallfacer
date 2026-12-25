@@ -44,6 +44,7 @@ type landing struct {
 	accepted time.Time
 	repos    map[string]string // the repository of each folder, as repositoryOf names it
 	places   map[string]store.LandingIn
+	onHost   bool // the work is in pull requests, and nobody has accepted it anew since
 
 	// Under the lock of the line.
 	ready   bool // the work is committed and waits for its turn
@@ -60,7 +61,7 @@ type landing struct {
 func newLanding(r *Runner, h home, task store.Task) *landing {
 	l := &landing{
 		taskRecord: r.recordIn(h.store, task.ID), r: r, home: h, accepted: task.Landing.AcceptedAt,
-		repos: map[string]string{}, turn: make(chan struct{}), done: make(chan struct{}),
+		onHost: task.Landing.OnHost, repos: map[string]string{}, turn: make(chan struct{}), done: make(chan struct{}),
 	}
 	l.ctx, l.cancel = context.WithCancelCause(r.shutdownCtx)
 	for folder := range task.WorktreePaths {
@@ -137,6 +138,8 @@ func (l *landing) settle(task *store.Task, err error) (after func()) {
 	agent, isAgent := errors.AsType[*toAgent](err)
 	person, isPerson := errors.AsType[*toPerson](err)
 	switch {
+	case errors.Is(err, errOnHost):
+		l.check("that the work waits for the host", l.store.WaitForHost(l.ctx, l.id))
 	case err == nil:
 		// Every target holds the work, so the worktrees can go.
 		end := l.span("commit", "cleanup")
@@ -210,14 +213,20 @@ type part struct {
 	folder   string
 	worktree string
 	plain    bool   // the folder is no repository, and the worktree a copy of it
-	target   string // the branch; empty for a plain folder
+	branch   string // of the task
+	target   string // the branch that the work belongs on; empty for a plain folder
+	recorded string // the last commit that an earlier landing has recorded here
 
 	base, tip string // what is published: the commit that the work is on, and its last one
 	empty     bool   // there is nothing to bring
 	changes   *foldercopy.Changes
 
+	pull   store.PullRef // as far as it is known; without an ID there is none
+	merged bool          // the pull request was, with all of the work
+
 	published bool
 	landed    bool
+	away      bool // it is in a pull request now, and nothing is left to do here
 }
 
 func (p *part) name() string { return filepath.Base(p.folder) }
@@ -249,6 +258,9 @@ func (l *landing) land(task *store.Task) error {
 			l.r.line.stop(l, still.Question)
 			continue
 		}
+		if err == nil && slices.ContainsFunc(parts, func(p *part) bool { return p.away }) {
+			return errOnHost
+		}
 		return err
 	}
 }
@@ -258,7 +270,10 @@ func (l *landing) land(task *store.Task) error {
 func (l *landing) parts(task *store.Task) ([]*part, error) {
 	var parts []*part
 	for _, folder := range slices.Sorted(maps.Keys(task.WorktreePaths)) {
-		p := &part{folder: folder, worktree: task.WorktreePaths[folder], landed: task.Landing.In[folder].Done}
+		p := &part{
+			folder: folder, worktree: task.WorktreePaths[folder], branch: task.BranchName, pull: task.Pulls[folder],
+			landed: task.Landing.In[folder].Done, recorded: cmp.Or(task.CommitHashes[folder], task.BaseCommitHashes[folder]),
+		}
 		p.plain = foldercopy.Is(p.worktree) || !gitutil.IsGitRepo(folder) || !gitutil.HasCommits(folder)
 		if !p.plain && !p.landed {
 			var err error
@@ -308,7 +323,7 @@ var errMoved = errors.New("the target has moved")
 // moves meanwhile. What has reached its place stays there.
 func (l *landing) bringAll(task *store.Task, parts []*part) error {
 	for try := 1; ; try++ {
-		open := slices.DeleteFunc(slices.Clone(parts), func(p *part) bool { return p.landed })
+		open := slices.DeleteFunc(slices.Clone(parts), func(p *part) bool { return p.landed || p.away })
 		err := l.bring(task, open)
 		if !errors.Is(err, errMoved) {
 			return err
@@ -356,6 +371,10 @@ func (l *landing) bring(task *store.Task, parts []*part) error {
 		}); err != nil {
 			return err
 		}
+		if p.away {
+			l.arrived = true
+			continue
+		}
 		if err := l.step(store.StepHere, constants.LandingStepTimeout, func(ctx context.Context) error {
 			return l.moveHere(ctx, p)
 		}); err != nil {
@@ -392,15 +411,25 @@ func (l *landing) findBase(ctx context.Context, p *part) error {
 	if p.plain {
 		return nil
 	}
-	p.base, p.published, p.empty = "", false, false
+	p.base, p.published, p.empty, p.merged = "", false, false, false
 	way := l.way(p)
-	if way != workspace.LandHere {
-		if err := gitremote.Fetch(ctx, p.folder); err != nil {
+	if way != workspace.LandHere || p.pull.IsOpen() {
+		if err := gitremote.Fetch(ctx, p.folder); err != nil && (ctx.Err() != nil || way != workspace.LandHere) {
 			if ctx.Err() != nil {
 				return err
 			}
 			return &standstill{&Question{Folder: p.folder, Branch: p.target, NoAnswer: err.Error()}}
 		}
+	}
+	var err error
+	if p.tip, err = gitbranch.Tip(ctx, p.worktree, "HEAD"); err != nil {
+		return err
+	}
+	if _, err := l.isMerged(ctx, p); err != nil || p.merged {
+		return err
+	}
+	if err := l.askHost(ctx, p, way); err != nil || p.published {
+		return err
 	}
 	at, err := readTips(ctx, p.folder, p.target)
 	if err != nil {
@@ -411,9 +440,6 @@ func (l *landing) findBase(ctx context.Context, p *part) error {
 	}
 	if p.base == "" {
 		return p.hasNoTarget()
-	}
-	if p.tip, err = gitbranch.Tip(ctx, p.worktree, "HEAD"); err != nil {
-		return err
 	}
 	if p.empty, err = gitbranch.Has(ctx, p.worktree, p.base, p.tip); err != nil || !p.empty {
 		return err
@@ -438,6 +464,8 @@ func (l *landing) findBase(ctx context.Context, p *part) error {
 // the remote has others, a person decides.
 func baseOf(ctx context.Context, folder, branch string, at tips, way workspace.Land) (string, error) {
 	switch {
+	case way.ByPull(): // the host merges into its own branch, whatever is here
+		return at.remote, nil
 	case way == workspace.LandHere || at.remote == "":
 		return at.here, nil
 	case at.here == "":
@@ -474,33 +502,62 @@ func (l *landing) putOnBase(ctx context.Context, task *store.Task, p *part) erro
 	} else if err != nil {
 		return err
 	}
-	err := gitbranch.Rebase(ctx, p.worktree, p.base)
-	if conflict, ok := errors.AsType[*gitbranch.Conflict](err); ok {
-		return l.r.conflictMessage(ctx, p.folder, p.worktree, p.target, p.base, conflict.Files)
-	}
-	if err != nil {
+	if err := l.r.build(ctx, p, l.way(p)); err != nil {
 		return err
 	}
+	var err error
 	p.tip, err = gitbranch.Tip(ctx, p.worktree, "HEAD")
 	return err
 }
 
+// build puts the commits of a part on its base, in one line unless others can have
+// them already.
+func (r *Runner) build(ctx context.Context, p *part, way workspace.Land) error {
+	if err := r.goOn(ctx, p); err != nil {
+		return err
+	}
+	if way.ByPull() {
+		published, err := gitbranch.Tip(ctx, p.folder, gitbranch.Remote(p.branch))
+		if err != nil {
+			return err
+		}
+		if published != "" {
+			return r.grow(ctx, p, published)
+		}
+	}
+	return r.rebase(ctx, p)
+}
+
+func (r *Runner) rebase(ctx context.Context, p *part) error {
+	err := gitbranch.Rebase(ctx, p.worktree, p.base)
+	if conflict, ok := errors.AsType[*gitbranch.Conflict](err); ok {
+		return r.conflictMessage(ctx, p, incoming{branch: p.target, commit: p.base}, conflict.Files)
+	}
+	return err
+}
+
+// incoming is a commit that work does not fit on.
+type incoming struct {
+	branch, commit string
+	merges         bool // it has to be merged, because others can have the branch of the task
+}
+
 // conflictMessage tells the agent of a task that its work does not fit any more.
-func (r *Runner) conflictMessage(ctx context.Context, folder, worktree, target, base string, files []string) error {
-	fork, err := gitbranch.Fork(ctx, worktree, base)
+func (r *Runner) conflictMessage(ctx context.Context, p *part, with incoming, files []string) error {
+	fork, err := gitbranch.Fork(ctx, p.worktree, with.commit)
 	if err != nil {
 		return err
 	}
-	came, err := gitbranch.Subjects(ctx, worktree, fork, base, 20)
+	came, err := gitbranch.Subjects(ctx, p.worktree, fork, with.commit, 20)
 	if err != nil {
 		return err
 	}
 	return &toAgent{
 		From: store.Sender{Kind: store.FromWallfacer}, About: store.AboutConflict,
 		Text: r.promptsMgr.ConflictResolution(prompts.ConflictData{
-			ContainerPath: worktree, DefaultBranch: target, Commit: base, Files: files, CameIn: came,
+			ContainerPath: p.worktree, DefaultBranch: with.branch, Commit: with.commit, Merge: with.merges, Files: files, CameIn: came,
 		}),
-		note: fmt.Sprintf("The work conflicts with %s of %s in %s.", target, filepath.Base(folder), few(files)),
+		note: fmt.Sprintf("The work conflicts with %s of %s in %s.", with.branch, p.name(), few(files)),
 	}
 }
 
@@ -597,7 +654,7 @@ func lastPart(text string, limit int) string {
 // from the beginning. It then stores what is about to be published.
 func (l *landing) canPublish(parts []*part) error {
 	for _, p := range parts {
-		if p.plain || p.empty || l.way(p) != workspace.LandHere {
+		if p.plain || p.empty || p.merged || l.way(p) != workspace.LandHere {
 			continue
 		}
 		if err := l.inTheWay(p, gitbranch.CanForward(l.ctx, p.folder, p.target, p.tip)); err != nil {
@@ -616,32 +673,36 @@ func (l *landing) canPublish(parts []*part) error {
 }
 
 // publishers has one function for each way in which work gets to others. The
-// steps before are the same for all of them. Those that are missing are chosen
-// in the settings and not built yet.
+// steps before are the same for all of them.
 var publishers = map[workspace.Land]func(*landing, context.Context, *part) error{
-	workspace.LandHere: func(*landing, context.Context, *part) error { return nil }, // there are no others
-	workspace.LandPush: (*landing).push,
+	workspace.LandHere:  func(*landing, context.Context, *part) error { return nil }, // there are no others
+	workspace.LandPush:  (*landing).push,
+	workspace.LandPull:  (*landing).propose,
+	workspace.LandQueue: (*landing).propose, // whoever watches the host puts it into the queue
 }
 
 func (l *landing) publish(ctx context.Context, p *part) error {
 	if p.empty || p.published {
 		return nil
 	}
-	way := l.way(p)
-	do, ok := publishers[way]
-	if !ok {
-		return forPerson(store.ProblemOther, nil, "Work cannot land in this way yet. Choose another one in the settings of the workspace.")
-	}
-	return do(l, ctx, p)
+	return publishers[l.way(p)](l, ctx, p)
 }
 
 func (l *landing) push(ctx context.Context, p *part) error {
 	onto := gitbranch.Upstream(ctx, p.folder, p.target)
+	if err := l.send(ctx, p, onto); err != nil {
+		return err
+	}
+	l.note(fmt.Sprintf("Pushed to %s of %s as commit %s.", onto, p.name(), short(p.tip)))
+	return nil
+}
+
+// send pushes the work of a part to a branch of the remote.
+func (l *landing) send(ctx context.Context, p *part, onto string) error {
 	err := gitremote.Push(ctx, p.folder, p.tip+":refs/heads/"+onto)
 	refused, isRefusal := errors.AsType[*gitremote.Refused](err)
 	switch {
 	case err == nil:
-		l.note(fmt.Sprintf("Pushed to %s of %s as commit %s.", onto, p.name(), short(p.tip)))
 		return nil
 	case isRefusal && refused.Moved:
 		return errMoved
@@ -671,7 +732,14 @@ func (l *landing) moveHere(ctx context.Context, p *part) error {
 		l.note(fmt.Sprintf("The changes are in %s.", p.name()))
 	case p.empty:
 		got.Tip = "" // the base alone tells the diff view that there was nothing
-		l.note(fmt.Sprintf("%s has no changes to merge.", p.name()))
+		if p.recorded == "" {
+			l.note(fmt.Sprintf("%s has no changes to merge.", p.name()))
+		}
+	case p.merged:
+		if p.recorded != p.tip {
+			l.note(fmt.Sprintf("The pull request #%d of %s was merged as commit %s.", p.pull.Number, p.name(), short(p.tip)))
+		}
+		return errors.Join(l.followMerge(ctx, p), l.store.LandedIn(l.taskRecord.ctx, l.id, p.folder, got))
 	case l.way(p) == workspace.LandHere:
 		if err := l.inTheWay(p, gitbranch.Forward(ctx, p.folder, p.target, p.tip)); err != nil {
 			return err
@@ -681,6 +749,20 @@ func (l *landing) moveHere(ctx context.Context, p *part) error {
 		l.follow(ctx, p)
 	}
 	return l.store.LandedIn(l.taskRecord.ctx, l.id, p.folder, got)
+}
+
+// followMerge is follow for a pull request, which somebody can have merged into
+// another branch.
+func (l *landing) followMerge(ctx context.Context, p *part) error {
+	at, err := readTips(ctx, p.folder, p.target)
+	if err != nil || at.remote == "" {
+		return err
+	}
+	if has, err := gitbranch.Has(ctx, p.folder, at.remote, p.tip); err != nil || !has {
+		return err
+	}
+	l.follow(ctx, p)
+	return nil
 }
 
 // follow moves the branch of this computer to what was published. The work is

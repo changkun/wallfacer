@@ -49,7 +49,7 @@ func (t tips) that(land workspace.Land) []string {
 	switch {
 	case t.here == "" && t.remote == "":
 		return nil
-	case t.here == "":
+	case t.here == "", t.remote != "" && land.ByPull():
 		return []string{t.remote}
 	case t.remote == "" || land == workspace.LandHere:
 		return []string{t.here}

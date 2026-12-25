@@ -21,7 +21,13 @@ import (
 // work lands.
 func ships(t *testing.T, s workspace.Shipping, rules []rule, folders ...string) *bench {
 	t.Helper()
-	dir := t.TempDir()
+	return serverIn(t, shipsFrom(t, s, folders...), rules)
+}
+
+// shipsFrom returns a folder in which serverIn finds this workspace.
+func shipsFrom(t *testing.T, s workspace.Shipping, folders ...string) (dir string) {
+	t.Helper()
+	dir = t.TempDir()
 	mgr := workspacetest.Manager(t, dir)
 	s.Release = workspace.ReleaseNone
 	ws, err := mgr.Create("", folders, nil)
@@ -31,21 +37,21 @@ func ships(t *testing.T, s workspace.Shipping, rules []rule, folders ...string) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	return serverIn(t, dir, rules)
+	return dir
 }
 
 // serverIn is a server whose workspace, tasks and worktrees are in dir. Another
 // one in the same dir goes on where the first has ended.
-func serverIn(t *testing.T, dir string, rules []rule) *bench {
+func serverIn(t *testing.T, dir string, rules []rule, configure ...func(*runner.RunnerConfig)) *bench {
 	t.Helper()
 	mgr := workspacetest.Manager(t, dir)
 	all, err := mgr.ListWorkspaces(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := newBench(t, all[0].Folders, rules, func(c *runner.RunnerConfig) {
+	b := newBench(t, all[0].Folders, rules, append(configure, func(c *runner.RunnerConfig) {
 		c.WorkspaceManager, c.WorktreesDir = mgr, filepath.Join(dir, "worktrees")
-	})
+	})...)
 	snap, leave, err := mgr.Open(all[0].ID)
 	if err != nil {
 		t.Fatal(err)

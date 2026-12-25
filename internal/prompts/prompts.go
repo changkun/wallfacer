@@ -317,6 +317,7 @@ type ConflictData struct {
 	ContainerPath string // the worktree
 	DefaultBranch string // the branch that the work goes back onto
 	Commit        string // what to rebase onto, which can be ahead of the branch here
+	Merge         bool   // it is to be merged instead, because others have the branch of the task
 	Files         []string
 	CameIn        []string // the commits that are new on the branch, "3f2a1bc Say hello"
 }

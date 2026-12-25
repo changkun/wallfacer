@@ -69,6 +69,7 @@ type RunnerConfig struct {
 	TmpDir             string           // base dir for the temporary files of agents
 	Prompts            *prompts.Manager // prompt template manager; nil = use prompts.Default
 	WorkspaceManager   *workspace.Manager
+	Host               Host              // where work gets pull requests; nil when nowhere
 	Reg                *metrics.Registry // optional metrics registry; nil disables metric collection
 	// AgentsDir is the filesystem directory scanned for user-authored
 	// agent descriptors (*.yaml). Empty falls back to the default
@@ -118,6 +119,7 @@ type Runner struct {
 	worktreesDir     string
 	tmpDir           string
 	workspaceManager *workspace.Manager
+	host             Host // nil when work can have no pull request
 	codexAuthPath    string
 	promptsMgr       *prompts.Manager                 // prompt template manager
 	worktreeMu       sync.Mutex                       // serializes all worktree filesystem operations on worktreesDir
@@ -298,6 +300,7 @@ func NewRunner(s *store.Store, cfg RunnerConfig) *Runner {
 		codexAuthPath:    strings.TrimSpace(cfg.CodexAuthPath),
 		promptsMgr:       mgr,
 		workspaceManager: cfg.WorkspaceManager,
+		host:             cfg.Host,
 	}
 	agentsDir := cfg.AgentsDir
 	if agentsDir == "" {

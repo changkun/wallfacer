@@ -24,6 +24,9 @@ const (
 	LandQueue Land = "queue" // a pull request that goes through a merge queue
 )
 
+// ByPull reports whether the host merges the work, and not wallfacer.
+func (l Land) ByPull() bool { return l == LandPull || l == LandQueue }
+
 // Release is what makes a release of the work that is on the branch.
 //
 //ts:export ShippingWhen

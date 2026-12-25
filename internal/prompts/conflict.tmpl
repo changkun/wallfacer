@@ -1,4 +1,9 @@
+{{- $new := or .Commit .DefaultBranch -}}
+{{- if .Merge -}}
+The task branch in {{.ContainerPath}} needs '{{.DefaultBranch}}' merged into it, but there are conflicts. The attempt was taken back, so your branch is as you left it.
+{{- else -}}
 The task branch in {{.ContainerPath}} needs to be rebased onto '{{.DefaultBranch}}', but there are conflicts. The attempt was taken back, so your branch is as you left it.
+{{- end}}
 {{- if .Files}}
 
 Files with conflicts:
@@ -16,10 +21,19 @@ What is new on '{{.DefaultBranch}}':
 
 Please resolve the conflicts by following these steps:
 1. If you have changes that are not committed, commit them first
-2. Run `git rebase {{or .Commit .DefaultBranch}}` to start the rebase
+{{- if .Merge}}
+2. Run `git merge {{$new}}` to start the merge
+3. Run `git status` to see which files are conflicted
+4. For each conflicted file: read it carefully, understand both sides of the conflict markers (<<<<<<< HEAD to ======= is what the task has, and ======= to >>>>>>> is what '{{.DefaultBranch}}' has), then edit the file to produce the correct merged result. Keep what both sides are for
+5. Run `git add <file>` to mark each file resolved
+6. Run `git commit --no-edit` to finish the merge
+Do NOT rebase and do NOT amend a commit: the branch was published, and others can have its commits. Do NOT push and do NOT switch branches. Leave no merge unfinished. Report what conflicts you found and how you resolved each one.
+{{- else}}
+2. Run `git rebase {{$new}}` to start the rebase
 3. When conflicts appear, run `git status` to see which files are conflicted
 4. For each conflicted file: read it carefully, understand both sides of the conflict markers (during this rebase, <<<<<<< HEAD to ======= is what '{{.DefaultBranch}}' has, with the commits of the task that were already moved onto it, and ======= to >>>>>>> is what the task changed), then edit the file to produce the correct merged result. Keep what both sides are for
 5. Run `git add <file>` to mark each file resolved
 6. Run `git rebase --continue` to proceed to the next commit
 7. Repeat steps 3–6 if more conflicts appear
 Do NOT merge and do NOT switch branches. Leave no rebase unfinished. Report what conflicts you found and how you resolved each one.
+{{- end}}

@@ -282,16 +282,21 @@ func TestPublish_ARuleOfTheRemote(t *testing.T) {
 	}
 }
 
-// TestPublish_AWayThatIsNotBuilt checks that work which would need a pull request
-// waits for its person and is nowhere yet.
-func TestPublish_AWayThatIsNotBuilt(t *testing.T) {
+// TestPublish_OnThisComputerOnly lands on this computer while the remote has other
+// commits. They are the person's to bring together, and nothing is pushed.
+func TestPublish_OnThisComputerOnly(t *testing.T) {
 	t.Parallel()
 	repo := runner.NewRepo(t)
 	origin := publish(t, repo)
-	b := ships(t, workspace.Shipping{Land: workspace.LandPull}, nil, repo)
-	wantStop(t, b.land(b.addWork("work.txt", "edit")), store.ProblemOther, "this way yet")
-	if n := git(t, origin, "rev-list", "--all", "--count"); n != "1" {
-		t.Errorf("the remote has %s commits", n)
+	other := clone(t, origin)
+	commit(t, other, "theirs.txt", "theirs")
+	git(t, other, "push", "-q")
+	b := ships(t, workspace.Shipping{Land: workspace.LandHere}, nil, repo)
+	task := b.addWork("work.txt", "edit")
+	git(t, repo, "fetch", "-q")
+	wantDone(t, b.land(task))
+	if here, there := strings.Join(history(t, repo, "main"), ","), strings.Join(history(t, origin, "main"), ","); here != "start,change work.txt" || there != "start,change theirs.txt" {
+		t.Errorf("this computer has %s and the remote %s", here, there)
 	}
 }
 

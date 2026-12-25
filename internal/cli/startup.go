@@ -22,10 +22,12 @@ import (
 
 	"latere.ai/x/wallfacer/internal/constants"
 	"latere.ai/x/wallfacer/internal/envconfig"
+	"latere.ai/x/wallfacer/internal/github"
 	"latere.ai/x/wallfacer/internal/handler"
 	"latere.ai/x/wallfacer/internal/logger"
 	"latere.ai/x/wallfacer/internal/prompts"
 	"latere.ai/x/wallfacer/internal/runner"
+	"latere.ai/x/wallfacer/internal/shipping"
 	"latere.ai/x/wallfacer/internal/store"
 	"latere.ai/x/wallfacer/internal/workspace"
 )
@@ -53,7 +55,13 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *S
 		return nil, err
 	}
 	reg := metrics.NewRegistry()
-	r, err := newRunner(configDir, cfg.EnvFile, settings.Config, wsMgr, reg)
+	// The connections to GitHub and to the comments are those of one person, so a
+	// server for several people has none.
+	var connection *github.Connection
+	if !settings.cloudMode {
+		connection = newGitHub(cfg.EnvFile)
+	}
+	r, err := newRunner(configDir, cfg.EnvFile, settings.Config, wsMgr, connection, reg)
 	if err != nil {
 		return nil, err
 	}
@@ -81,10 +89,8 @@ func initServer(configDir string, cfg ServerConfig, vueDist, docsFS fs.FS) (_ *S
 	h.SetTombstoneRetention(tombstoneRetentionDays())
 	h.SetAuth(signIn.client)
 	h.SetCloudMode(settings.cloudMode)
-	// The connections to GitHub and to the comments are those of one person, so a
-	// server for several people has none.
-	if !settings.cloudMode {
-		connectGitHub(h, cfg.EnvFile)
+	if connection != nil {
+		h.SetGitHub(connection)
 		startCoordination(ctx, h, configDir, wsMgr, signIn, settings)
 		offerDeviceSignIn(h, signIn)
 	}
@@ -208,7 +214,7 @@ func moveAutoPush(envFile string, m *workspace.Manager) error {
 	return retired.Remove(envFile)
 }
 
-func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace.Manager, reg *metrics.Registry) (*runner.Runner, error) {
+func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace.Manager, connection *github.Connection, reg *metrics.Registry) (*runner.Runner, error) {
 	worktreesDir, tmpDir := filepath.Join(configDir, "worktrees"), filepath.Join(configDir, "tmp")
 	for _, dir := range []string{worktreesDir, tmpDir} {
 		if err := os.MkdirAll(dir, 0755); err != nil {
@@ -218,6 +224,10 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 	codexAuthPath := ""
 	if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
 		codexAuthPath = filepath.Join(home, ".codex")
+	}
+	var host runner.Host
+	if connection != nil {
+		host = shipping.GitHub{Connection: connection}
 	}
 	r := runner.NewRunner(nil, runner.RunnerConfig{
 		EnvFile:            envFile,
@@ -234,6 +244,7 @@ func newRunner(configDir, envFile string, env envconfig.Config, wsMgr *workspace
 		MaxAgents:          env.MaxAgents,
 		Prompts:            prompts.NewManager(filepath.Join(configDir, "prompts")),
 		WorkspaceManager:   wsMgr,
+		Host:               host,
 		Reg:                reg,
 	})
 	return r, nil

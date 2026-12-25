@@ -144,7 +144,7 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 		x.note(fmt.Sprintf("%s was already up to date with %s.", name, target))
 		return nil
 	}
-	if err := x.rebase(ctx, repo, worktree, target, base); err != nil {
+	if err := x.rebase(ctx, &part{folder: repo, worktree: worktree, target: target, base: base, pull: task.Pulls[repo]}); err != nil {
 		return err
 	}
 	x.note(fmt.Sprintf("Brought %s of %s into %s.", commits(behind), target, name))
@@ -153,16 +153,16 @@ func (x *syncRun) syncRepo(ctx context.Context, task *store.Task, repo string) e
 
 // rebase rebases a worktree. Its uncommitted changes are in a commit of their own
 // meanwhile, so that they move along or are what the conflict is about.
-func (x *syncRun) rebase(ctx context.Context, repo, worktree, target, base string) error {
-	if err := gitbranch.Park(ctx, worktree); err != nil {
+func (x *syncRun) rebase(ctx context.Context, p *part) error {
+	if err := gitbranch.Park(ctx, p.worktree); err != nil {
 		return err
 	}
-	err := gitbranch.Rebase(ctx, worktree, base)
-	if unparkErr := gitbranch.Unpark(context.WithoutCancel(ctx), worktree); unparkErr != nil {
-		return errors.Join(err, unparkErr)
+	err := x.r.goOn(ctx, p)
+	if err == nil {
+		err = x.r.rebase(ctx, p)
 	}
-	if conflict, ok := errors.AsType[*gitbranch.Conflict](err); ok {
-		return x.r.conflictMessage(ctx, repo, worktree, target, base, conflict.Files)
+	if unparkErr := gitbranch.Unpark(context.WithoutCancel(ctx), p.worktree); unparkErr != nil {
+		return errors.Join(err, unparkErr)
 	}
 	return err
 }
