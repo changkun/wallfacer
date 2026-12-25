@@ -297,7 +297,7 @@ func TestCompleteTask_WithSessionRestoresMissingWorktreeDir(t *testing.T) {
 	}
 
 	var updated *store.Task
-	for range 100 {
+	for deadline := time.Now().Add(testwait.Limit); time.Now().Before(deadline); {
 		updated, _ = h.store.GetTask(ctx, task.ID)
 		if updated != nil && updated.Status == store.TaskStatusDone {
 			break
@@ -976,7 +976,7 @@ func TestRunCommitTransition_SuccessWithMock(t *testing.T) {
 
 	// Poll until the background goroutine completes the commit transition.
 	var updated *store.Task
-	for range 100 {
+	for deadline := time.Now().Add(testwait.Limit); time.Now().Before(deadline); {
 		updated, _ = s.GetTask(ctx, task.ID)
 		if updated != nil && updated.Status == store.TaskStatusDone {
 			break
