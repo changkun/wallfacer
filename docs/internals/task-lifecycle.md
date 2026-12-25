@@ -14,8 +14,9 @@ stateDiagram-v2
     in_progress --> failed : error or timeout
     waiting --> in_progress : message, resume, test, sync
     waiting --> committing : done
-    committing --> done : the work is in your branch
-    committing --> failed : it could not be merged
+    committing --> done : the work is on its branch
+    committing --> in_progress : conflict or failed check
+    committing --> waiting : a person has to decide
     failed --> in_progress : message, resume, sync
     failed --> backlog : retry
 ```
@@ -27,15 +28,15 @@ The drawing leaves out cancelling and retrying, which the table has.
 | `backlog` | nobody works on it; a message is read with the prompt | start, cancel |
 | `in_progress` | an agent works on it, or its working copy is being updated | the end of the run, cancel |
 | `waiting` | the agent has stopped and a person has to decide | a message, resume, test, sync, done, retry, cancel |
-| `committing` | its changes are being committed and merged | the end of the commit |
+| `committing` | its work was accepted and lands, or waits for its turn to | the end of the landing, take out |
 | `done` | the work is in the branch of the user | retry |
-| `failed` | the run or the commit failed; the changes are kept | a message, resume, sync, retry, cancel |
+| `failed` | the run failed; the changes are kept | a message, resume, sync, retry, cancel |
 | `cancelled` | stopped by a person; the changes are gone, the record stays | retry |
 
 `TaskMachine` in the store lists the moves that `UpdateTaskStatus` accepts and refuses all others. A few moves are made with `ForceUpdateTaskStatus` or a store method of their own, because they depend on more than the two states:
 
 - `waiting` to `done`, for a task that has no working copy and so nothing to commit
-- `committing` to `waiting`, when no commit message could be written or a working copy is missing
+- the ways into and out of `committing`, which also change what is stored about the [landing](git-worktrees.md#when-work-does-not-land)
 - `waiting` or `done` to `backlog`, for a retry
 - the moves that settle a task after the server was stopped, see [Crash Recovery](#crash-recovery)
 
@@ -108,7 +109,7 @@ In a fleet other than `implement`, the runner starts each agent in turn, and age
 
 ### Messages
 
-Everything that is said to the agent of a task is a `Message` on that task (`Inbox`): what a person writes, what a failed test found, and the files in conflict after a sync. There is one way to start a turn, and it takes what waits there. `internal/store/messages.go` has the rules and `internal/runner/messages.go` the words.
+Everything that is said to the agent of a task is a `Message` on that task (`Inbox`): what a person writes, what a failed test found, a conflict, and the output of a failed check. There is one way to start a turn, and it takes what waits there. `internal/store/messages.go` has the rules and `internal/runner/messages.go` the words.
 
 When a message is read depends on the state of the task:
 
@@ -117,7 +118,7 @@ When a message is read depends on the state of the task:
 | `backlog` | with the prompt, in the first turn | does not occur |
 | `in_progress` | in the next turn, which begins when the present one ends | the same |
 | `waiting`, `failed` | starts a turn | waits for the next turn |
-| `committing` | after the commit, when it was refused | the same |
+| `committing` | when the work does not land, or not yet | the same |
 | `done`, `cancelled` | is refused with `task_reads_no_messages` | does not occur |
 
 These hold for every message:
@@ -126,7 +127,7 @@ These hold for every message:
 - **It is given once.** `GiveMessages` marks it with the turn, and `MessagesRead` takes it off the task when the agent has answered. A turn that ended without an answer leaves it there, and the next turn gives it again. After a restart, `StartWaitingTasks` has the tasks go on whose person wrote to them.
 - **It is on the timeline** as an event `message`, from the turn on that it was given in. A message that was given twice is there twice with the same ID.
 - **It can be taken back** until it is given, with `DELETE …/tasks/{id}/messages/{message}`.
-- **Wallfacer has one message about each topic**, the test (`test`) and the conflict (`conflict`). A new one takes the place of the one that waits. It starts no turn by itself.
+- **Wallfacer has one message about each topic**: the test (`test`), the conflict (`conflict`) and the check (`check`). A new one takes the place of the one that waits. Only one from a landing starts a turn by itself.
 
 A message that starts a turn clears the test result and the review, because they were about the work as it was. A task that has used up its cost or tokens keeps its messages until the limit is raised.
 
@@ -143,7 +144,8 @@ A message that starts a turn clears the test result and the review, because they
 | test | `waiting` | See [Test Verification](#test-verification). |
 | review | `waiting` | Other agents question the work, see [Automation](automation.md#review). |
 | sync | `waiting`, `failed` | The newest changes of the main branch are brought into the working copy, see [Worktrees & Git](git-worktrees.md#sync). |
-| done | `waiting` | The [commit pipeline](git-worktrees.md#commit-pipeline) starts. |
+| done | `waiting` | The task enters the line, see [Commit Pipeline](git-worktrees.md#commit-pipeline). |
+| take out | `committing` | The task waits again. Refused with `task_being_published` once others may have the work. |
 | retry | `done`, `failed`, `waiting`, `cancelled` | The task goes back to the backlog, see below. |
 | cancel | `backlog`, `in_progress`, `waiting`, `failed` | See below. |
 | delete | all but `committing` | A running task is cancelled first. It can be restored for some days, see [Deleting and Restoring](data-and-storage.md#deleting-and-restoring). |
@@ -170,7 +172,7 @@ A failed task has a category that says why. It decides whether a retry can help.
 | `container_crash` | The program of the agent ended with an error code or without output. |
 | `agent_error` | The agent reported an error itself. |
 | `sync_error` | The working copy could not be updated. |
-| `commit_error` | The work could not be committed or merged. The error is on the timeline. |
+| `commit_error` | From an earlier version, in which accepted work could fail. |
 | `model_credential_missing` | A run in the server's process had no API key. Nothing was started. |
 | `unknown` | Anything else. |
 
@@ -189,7 +191,7 @@ A test is a second run of a waiting task with another agent, in a new session. I
 
 A failed test leaves its answer as a [message](#messages) for the agent and raises `TestFailCount`. When the automatic start is on, the agent of the task goes to work on it, until three tests in a row have failed. A message of a person sets the count back. Without the automatic start, the answer is read together with the next message of the person. A verdict that finished counts even when the test went over the limit of the task.
 
-If the working copy changes after a test, for example because a sync had to resolve a conflict, the verdict is dropped.
+If the working copy changes after a test, for example because a conflict had to be resolved, the verdict is dropped. If it was only put on newer commits, the verdict stays and counts them, see [What a Test Has Seen](git-worktrees.md#what-a-test-has-seen).
 
 ## Board Context
 
@@ -209,8 +211,7 @@ An agent is a child process of the server and ends with it. A task that was unde
 |---|---|---|
 | `in_progress` | the working copies are there | `waiting`, so that a person can look at what was done and continue |
 | `in_progress` | a working copy is missing | `failed` with `worktree_setup` |
-| `committing` | every repository has the work of the task | `done` |
-| `committing` | otherwise | `failed`; an event names the repository, and the working copies stay |
+| `committing` | in any case | `committing`; it lands from its first step on, in its old place |
 
 A test that was interrupted ends without a verdict.
 

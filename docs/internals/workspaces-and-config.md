@@ -105,7 +105,7 @@ What the agents are told is in templates (`internal/prompts/*.tmpl`), which are 
 | `title` | The title of a task |
 | `oversight` | The summary of a run |
 | `commit_message` | The commit message |
-| `conflict_resolution` | A conflict during a rebase |
+| `conflict_resolution` | The message to the agent about a conflict, in a landing or a sync |
 | `test_verification` | The test |
 | `task_prompt_refine` | The chat that improves the text of a task |
 | `spec_system_empty`, `spec_system_nonempty` | The planning chat, without and with specs |

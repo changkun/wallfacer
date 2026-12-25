@@ -7,22 +7,24 @@
 // A task works in one worktree per repository, on a branch of its own. A
 // workspace folder that is no repository, or one without a commit, gets a copy
 // that is a repository. [Runner.RunBackground] sets the worktrees up and runs
-// the agent turn by turn; [Runner.Commit] brings the result in. Titles,
+// the agent turn by turn; [Runner.Land] brings the result in. Titles,
 // oversight summaries, commit messages, drift checks and reviews are short
 // agent runs of their own.
 //
 // # What happens to the work
 //
-// The work of a task goes into all of its repositories or into none, up to the
-// merge. Commit first checks every worktree, then stages and commits all of
-// them, then rebases every branch, and moves the main branches only when all
-// of that went through. A repository that is missing, cannot be read or
-// refuses a step ends the commit with an error that names it and git's answer.
+// The work of a task that was accepted stands in a line, and lands when no
+// earlier work is on its way into one of the same repositories. A landing commits
+// in every worktree, puts the branches onto the newest commits of their targets,
+// runs the check of the workspace, publishes, and moves the branches of this
+// computer. Nothing is published before all repositories are ready.
 //
-// The merges themselves happen one after the other and are not undone. When
-// one fails after another succeeded, the error names the repositories that
-// hold the work already, their commits are stored, and committing the task
-// again goes on with the rest.
+// A landing waits for no agent and no person. What stops it leaves the line, to
+// the agent as a message or to the person with a reason. Only what is wrong with a
+// repository itself stops the line there, see [Question]. Accepted work never
+// fails, no push is forced, and a person's uncommitted changes are not touched.
 //
-// Until every repository has the work, no worktree and no branch is removed.
+// Until every repository has the work, no worktree and no branch is removed. A
+// landing that was cut off begins again with its first step, and each step asks
+// git what is there.
 package runner

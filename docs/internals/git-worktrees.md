@@ -13,10 +13,10 @@ graph LR
         TB["branch: task/a1b2c3d4<br/>the agent runs here"]
     end
     Main -->|"git worktree add"| Worktree
-    Worktree -->|"rebase, then fast-forward"| Main
+    Worktree -->|"rebase, then move the branch forward"| Main
 ```
 
-The code is in `internal/runner`: `worktree.go` (create and repair), `commit.go` (commit and merge), `sync.go` (bring a working copy up to date) and `worktree_gc.go` (repair and removal in the background). The git commands themselves are in the shared package `latere.ai/x/pkg/gitutil`.
+The code is in `internal/runner`: `worktree.go` (create and repair), `line.go` (whose turn it is to land), `landing.go` (one landing), `target.go` (the branch that the work belongs on), `sync.go` (bring a working copy up to date) and `worktree_gc.go` (repair and removal in the background). The git commands are in `internal/pkg/gitbranch` (branches and rebases), `internal/pkg/gitremote` (fetch and push) and the shared package `latere.ai/x/pkg/gitutil`.
 
 ## Creating a Working Copy
 
@@ -35,75 +35,109 @@ If one folder fails, the copies that this call created are removed, and the othe
 
 ### Folders That Are Not Git Repositories
 
-A folder without git, or a repository without a commit, is copied in full. The copy becomes a small git repository of its own, so that changes can be shown and committed in the same way. When the task is done, `rsync` copies the files back and also deletes what the agent deleted. A `.git` in the folder is never touched. Where `rsync` is missing, as on Windows, files that the agent deleted stay in the folder.
+A folder without git, or a repository without a commit, is copied in full by `internal/pkg/foldercopy`. The copy becomes a small git repository of its own, so that changes can be shown and committed in the same way. It remembers what the folder looked like. When the task is done, the files that the agent has changed are written back, and those that it deleted are removed. A `.git` in the folder is never touched.
 
-The files are copied back over whatever is in the folder at that time. There is no merge, so changes that the user made in the meantime are overwritten.
+A file that somebody else has changed in the folder in the meantime is not overwritten. The agent gets the other version of it, which is copied to `.git/theirs/` in the working copy, and brings both together. The task then waits, so that the person looks at the result before it replaces their file.
+
+## The Target Branch
+
+The **target** is the branch that the work of a task goes back onto. It is the branch that was checked out in the user's folder when the working copy was made, and it is stored on the task (`Targets`). A person who checks out another branch later does not redirect the work. A task from a version that did not store it has the branch that is checked out now.
 
 ## Commit Pipeline
 
-`Runner.Commit` brings the work of a task into the user's folders. It runs when the user marks the task as done, when auto-submit does it, and at the end of a run inside the Wallfacer process (see [Agents, Fleets and Harnesses](agent-graph-runtime.md)). The end of an agent's turn alone commits nothing.
+Accepted work is brought onto its target in a **landing**. The task is `committing` for as long. It gets there when the user marks it as done, when auto-submit does it, and at the end of a run inside the Wallfacer process (see [Agents, Fleets and Harnesses](agent-graph-runtime.md)). The end of an agent's turn alone commits nothing.
+
+One rule holds for every landing: **it waits for no agent and for no person.** It succeeds, or it leaves the line and says why. So one that has a problem does not hold up the others.
+
+### The Line
+
+A landing has its turn when no earlier one shares a repository with it. The work for one repository lands in the order in which it was accepted, and work for other repositories does not wait.
+
+The line is not stored. It is the tasks that are `committing`, sorted by the time that they were accepted (`Landing.AcceptedAt`), and `Runner.KeepLine` puts them in line again when a workspace is opened. Each task stores its place in each repository, which the board shows. Commits are made before the turn comes, because they concern the working copy alone.
+
+A person can take a task out of the line until its work is published, with `POST /api/tasks/{id}/take-out`. It then waits again. Other parts of the server that must not run while a branch moves, such as a release, take a repository with `Runner.HoldRepository`.
+
+### One Landing
 
 ```mermaid
 flowchart TD
-    Check["Check and stage every working copy"] --> Message["An agent writes one commit message"]
-    Message --> Commit["Commit in every working copy"]
-    Commit --> Rebase["Rebase every task branch onto its target"]
-    Rebase -->|conflict| Resolve["An agent resolves it, at most 3 attempts"]
-    Resolve --> Rebase
-    Rebase -->|all ready| Merge["Fast-forward every target branch"]
-    Merge --> Cleanup["Remove the working copies and branches"]
-    Cleanup --> Push["Push, if automatic push is on"]
+    Commit["Commit in every working copy"] --> Turn["Wait for the turn"]
+    Turn --> Base["Fetch, and find the base"]
+    Base --> Rebase["Rebase the task branches onto it"]
+    Rebase --> Check["Run the check on the result"]
+    Check --> Publish["Push"]
+    Publish -->|"the remote has moved, at most 3 tries"| Base
+    Publish --> Here["Move the branch of the user's folder"]
+    Here --> Cleanup["Remove the working copies and branches"]
 ```
 
-The **target branch** is the branch that is checked out in the user's folder. When none is checked out, it is the default branch of `origin`, or `main`.
-
-What always holds:
-
-- **No target moves before all branches are ready.** A conflict in one repository leaves the others as they were. If a merge fails after others went through, the error names the repositories that have the work.
-- **One task at a time lands in a repository.** The locks of all its repositories are held from the first rebase to the last merge, and are taken in sorted order so that two tasks cannot block each other.
-- **The working copies go last.** They are removed only when every repository has the work.
-- **The commit has the user's identity.** The name and address come from the global git configuration, even if the agent set others in the working copy.
-- **The user's uncommitted changes are kept.** The merge puts them into git's stash and takes them out again. If they do not fit with what was merged, they stay in the stash, and an error on the timeline of the task says so.
-- **The task branch is what gets merged.** If the agent switched to a branch of its own, the task branch is moved to its commit. If the task branch has commits that the agent's branch lacks, the commit fails.
-
-The resulting commits, the commits before them and the diffs of folders without git are stored on the task, because the diff view needs them after the working copies are gone.
-
-A conflict is resolved by an agent that runs in the working copy, in the session of the task. This is a turn of the task, and its tokens are counted under `commit_message`.
-
-### When It Fails
-
-| What failed | The task | The working copies |
+| Step | What it does | When it cannot |
 |---|---|---|
-| The commit message, or a working copy is missing | Waits again | Stay |
-| Anything else | Fails | Stay |
-| The push | Stays done, with an error on the timeline | Already removed |
+| `commit` | An agent writes one message for all repositories, and the changes are committed with it. The name and address are those of the user's git configuration, even if the agent set others | A person writes the message |
+| `base` | Fetches, if work is published, and chooses the commit to build on | The line of the repository stops, see below |
+| `rebase` | Puts the task branch onto the base, in the working copy | The agent gets a message with the files in conflict and what came in |
+| `check` | Runs the command of the workspace, if there is one, on exactly what will be published | The agent gets a message with the end of the output |
+| `publish` | `git push origin <commit>:<target>` if work lands by a push | The remote has moved: `base` again. It refuses for another reason: a person |
+| `here` | Moves the branch of the user's folder forward, or writes the files back to a folder without git | See [The User's Folder](#the-users-folder) |
 
-A pushed branch is not part of the result: the commits are in the user's folder and can be pushed by hand. Automatic push needs `WALLFACER_AUTO_PUSH` and a remote, and waits until `WALLFACER_AUTO_PUSH_THRESHOLD` commits (1 if unset) are ahead of it.
+The first four steps are done for all repositories before the first one is published, because there is no way to push to two places at once. After that each repository goes its own way, and one that has the work keeps it whatever happens to the next.
+
+How work lands and the check are chosen for the workspace, and a repository can differ. `Workspace.ShippingFor` answers which choice holds for a folder. A repository without a remote named `origin` always lands on this computer.
+
+Each step begins by asking git what is there and not what was stored, so a landing that was interrupted starts again from the first step. `Landing.In` keeps the commits that are about to be published. If the target has them after a restart, the push had arrived.
+
+### The Base
+
+| The user's branch, compared with the remote's | The work is put on |
+|---|---|
+| Work lands on this computer | The user's branch. The remote is not asked |
+| Equal or behind | The remote's |
+| Ahead | The user's. Its commits are pushed along with the work |
+| Both have commits of their own | Nothing |
+
+In the last case the line of this repository stops, because only a person may rewrite their commits. The same happens when the remote does not answer. The tasks keep their places. `GET /api/git/line-questions` has the reason and `POST` to the same address settles it: it puts the user's commits on top of the remote's, or asks the remote again. A person can also bring the two together by hand. Every 30 seconds the server looks whether that has happened, and asks a silent remote once more.
+
+### When Work Does Not Land
+
+Accepted work never fails. What stops it goes to whoever can do something about it:
+
+- **To the agent of the task**, as a [message](task-lifecycle.md#messages): a conflict, a failed check, or a branch that the agent has left. The task is in progress again, for an ordinary turn. After it, the task takes its old place in the line. After three such turns it goes to its person.
+- **To the person**: everything else. The task waits, and `Landing.Stop` has the kind of problem, a sentence and what git or the command said. When they accept it again, they can give a commit message along.
+
+The working copies and the branch stay until every target has the work.
+
+### The User's Folder
+
+Uncommitted changes are never touched. There is no stash and no checkout. `gitbranch.Forward` moves the target like this:
+
+- If the target is checked out, git moves it and changes only the files that the work has changed. If one of them has uncommitted changes, git refuses.
+- If it is not checked out, only the branch moves, and only from the commit where it was found.
+
+If git refuses and the work was pushed, the task is done and its timeline says that the branch on this computer stayed behind. If the work lands on this computer, the task goes to its person with the names of the files. This is found out for all repositories before the first one is published.
+
+The commits, the commits before them and the diffs of folders without git are stored on the task, because the diff view needs them after the working copies are gone.
+
+### What a Test Has Seen
+
+`Tested` has, for each repository, the commit that the work was built on when it was tested, and how many commits of others it was put on since. The console says so beside the result. The number says how much the test did not see; it does not keep the work from landing. A check does, because it runs on the result.
 
 ## Sync
 
 `POST …/tasks/{id}/sync`, with `…` for the [address of the workspace](api-and-transport.md#the-address-of-a-workspace), brings the commits of the target branch into the working copies of a task that waits or has failed. Nothing is merged. [Automation](automation.md) does the same for waiting tasks when auto-sync is on.
 
-The task is in progress for that time. For each repository, `SyncWorktrees` does this:
+The task is in progress for that time. `SyncWorktrees` uses the parts of a landing: for each repository it finds the [base](#the-base) and rebases the task branch onto it. Uncommitted changes in the working copy are in a commit of their own meanwhile, so that they move along. If the remote cannot be fetched, the sync goes on with the commits on this computer.
 
-1. It fetches from `origin`. If that fails, the sync goes on with the commits on this computer.
-2. It puts uncommitted changes into git's stash.
-3. It rebases the task branch. An agent resolves conflicts, as in the commit pipeline.
-4. It takes the changes out of the stash again.
+Afterwards the task waits again. The timeline has one entry for each repository, also for one that was skipped: a folder without git, a missing copy, or one whose user's branch and remote have both gone on.
 
-The lock of the repository is held from step 2 to step 4, because its worktrees share one stash and a commit moves its main branch.
+A conflict goes to the task's agent as a message, as in a landing. The repositories after that one are not synced. Any other error fails the task with the category `sync_error`.
 
-Afterwards the task waits again. The timeline has one entry for each repository, also for one that was skipped: a folder without git, a missing copy, or one that cannot be compared with its target.
-
-If the conflict remains after three attempts, or the stashed changes do not fit any more, the task's own agent gets a turn with a prompt about it. The repositories after that one are not synced. Any other error fails the task with the category `sync_error`.
-
-The results of the last test and the last review are dropped when a conflict was resolved, because neither has seen that code. After a rebase without conflicts they stay.
+The results of the last test and the last review are dropped when there was a conflict, because neither has seen its resolution. After a rebase without conflicts they stay, and the test counts what came in.
 
 A sync is refused while a rebase, merge, cherry-pick or revert is unfinished in a working copy.
 
 ## Repair and Removal
 
-A working copy is removed when its task is committed, cancelled or deleted, and when a retry asks for a fresh start. Processes that still run in it are stopped first. The records of the task stay (see [Data and Storage](data-and-storage.md)).
+A working copy is removed when its task has landed, was cancelled or deleted, and when a retry asks for a fresh start. Processes that still run in it are stopped first. The records of the task stay (see [Data and Storage](data-and-storage.md)).
 
 Two background jobs cover what a crash or a stray command leaves behind.
 

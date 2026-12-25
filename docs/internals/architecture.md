@@ -86,7 +86,7 @@ Beside this server, the same program contains one for several people, over which
 3. **Prepare.** The runner makes a working copy of each folder of the workspace, on the branch `task/` with the first eight letters of the task's id.
 4. **Work.** The runner starts the agent in the working copy, follows its output, and stores it with the tokens and commits. Each start is a turn. An agent that was cut off gets another one.
 5. **Wait.** When the agent has an answer, the task is `waiting`. A small agent writes a summary. The user reads the changes, answers the agent, or has the work tested or reviewed.
-6. **Commit.** When the user or the automation accepts the work, the state is `committing`. The runner commits, brings the branch up to date with the user's branch, lets an agent resolve conflicts, and merges.
+6. **Commit.** When the user or the automation accepts the work, the state is `committing`. The task stands in a line, and when it is its turn the runner commits, puts the work onto the newest commits, checks it if the workspace has a command for that, pushes it if the workspace says so, and moves the user's branch. A conflict goes back to the agent.
 7. **Done.** The working copy is removed and the state is `done`. If the task came from a spec, the spec moves on, usually to a comparison of the spec with the changes.
 
 Steps 2 to 5 are on [Task Lifecycle](task-lifecycle.md), step 6 is on [Working Copies and Git](git-worktrees.md#commit-pipeline), and what happens to the spec is on [Plan Mode](plan-mode.md#when-the-task-is-done).
@@ -108,7 +108,7 @@ There is no pool of workers. Each run of a task, each title and each summary is 
 | `Store.mu` | change the tasks of a workspace; many may read |
 | `promoteMu` in `internal/handler` | decide that a task starts, resumes, is tested, synced or submitted, so that two decisions together cannot pass the limit of parallel tasks |
 | `Runner.worktreeMu` | create or remove working copies |
-| `Runner.repoMu`, one for each repository | rebase and merge |
+| `Runner.line`, by repository | land work; other work on a branch takes its turn with `HoldRepository` |
 | `Runner.oversightMu`, one for each task | write the summary of that task |
 
 Never wait for an agent while holding `Store.mu` or `promoteMu`: the board would stand still for as long.
